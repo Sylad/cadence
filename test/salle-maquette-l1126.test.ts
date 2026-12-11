@@ -65,8 +65,8 @@ describe('L1126/t1 maquette : la structure de la page est celle de demo-v2.html'
   it('mêmes colonnes du ciel (les 7 de la maquette, dans son ordre) et mêmes cases « À bord » (les 6, mêmes couleurs)', () => {
     expect(COLONNES).toEqual(constante<string[]>('STAGES'));
     const ch = constante<[string, string, string][]>('CH');
-    // la spec (section 1.3) nomme deux cases sans le modèle ni l'outil : « Session », « Pré-lecture locale »
-    const nomSpec: Record<string, string> = { 'Session Opus': 'Session', 'IA locale': 'Pré-lecture locale' };
+    // la spec v2 nommait « Session » sans le modèle ; la maquette v3 (11-12) garde « IA locale », comme celle-ci
+    const nomSpec: Record<string, string> = { 'Session Opus': 'Session' };
     expect(CASES.map((c: Case) => [c.nom, c.couleur])).toEqual(ch.map(([nom, , couleur]) => [nomSpec[nom] ?? nom, couleur]));
   });
 
@@ -143,12 +143,14 @@ describe('L1126/t1 maquette : les vraies données', () => {
       ev(500, 'revue', 'moteur', 'run d’avant')];
     const v = vue([machine('portable', [r])], { evenements, sources: ['moteur', 'pré-lecture'] });
     expect(casesDuRun(r, v).map((c: Case) => [c.nom, c.etat, c.texte])).toEqual([['Moteur', 'ok', `✓ fait · ${hhmm(il(11))}`], ['Session', 'ok', '✓ fait'], ['Porte', 'on', '● en cours · 7 min'],
-      ['Revue auto', 'ok', '✓ fait · conforme'], ['Pré-lecture locale', 'ok', `✓ fait · ${hhmm(il(2))}`], ['Lead', 'attente', 'en attente']]);
+      ['Revue auto', 'ok', '✓ fait · conforme'], ['IA locale', 'ok', `✓ fait · ${hhmm(il(2))}`], ['Lead', 'attente', 'en attente']]);
     expect(casesDuRun(r, v)[1]!.quoi).toBe('opus · lit, code, lance les tests ciblés');
     expect(metaDuRun(r, v)).toBe(`portable · lancé par le moteur à ${hhmm(r.debut).replace(':', ' h ')}`);
-    // sans ligne LANCÉ pour ce lot : lancé par le lead, la case Moteur le dit ; sans ligne de revue ni de pré-lecture : en attente
+    // sans ligne LANCÉ pour ce lot : lancé par le lead, la case Moteur le dit (maquette v3 : faite, « lancé à la main par le lead ») ; sans ligne de
+    // revue ni de pré-lecture : en attente
     const sans = { ...v, evenements: [] };
-    expect(casesDuRun(r, sans).map((c: Case) => [c.nom, c.etat])).toEqual([['Moteur', 'sans'], ['Session', 'ok'], ['Porte', 'on'], ['Revue auto', 'attente'], ['Pré-lecture locale', 'attente'], ['Lead', 'attente']]);
+    expect(casesDuRun(r, sans).map((c: Case) => [c.nom, c.etat])).toEqual([['Moteur', 'ok'], ['Session', 'ok'], ['Porte', 'on'], ['Revue auto', 'attente'], ['IA locale', 'attente'], ['Lead', 'attente']]);
+    expect(casesDuRun(r, sans)[0]!.texte).toBe('lancé à la main par le lead');
     expect(metaDuRun(r, sans)).toMatch(/^portable · lancé par le lead à /);
     expect(metaDuRun(r, { ...sans, sources: [] })).toMatch(/^portable · lancé à /);
     // bloqué en porte : la case Porte est rouge et dit pourquoi ; intégré : tout est fait, le Lead dit le sha
@@ -183,11 +185,11 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 maquette : le tableau des états, sur la
     expect(await lire()).toEqual([false, 'Aucun run en vol', 2, 1, ['1', '3', '2', '4'], 1, true]);
   }, 60_000);
 
-  it('machine injoignable : sa ligne en pointillé ambre, « injoignable depuis HH:MM », ses derniers avions grisés ; les autres continuent', async () => {
+  it('machine non lue (spec v3, était « injoignable ») : sa ligne en pointillé ambre, « non lue depuis HH:MM », ses derniers avions grisés ; les autres continuent', async () => {
     const lu = il(12), { n } = await ouvrir(vue([machine('portable', [run('portable', 'api', 'L1', 'Session')]),
       machine('tour', [run('tour', 'api', 'L2', 'Porte')], { lire: 'ssh', erreur: 'Connection refused', lu })]));
     expect(await n.eval(`[...document.querySelectorAll('line.route')].map((l) => [l.getAttribute('stroke'), l.getAttribute('stroke-dasharray')])`)).toEqual([['#ff5ad9', null], [AMBRE, '6 6']]);
-    expect(await n.eval(`[...document.querySelectorAll('.etat-route')].map((t) => [...t.querySelectorAll('tspan')].map((s) => s.textContent).join(' '))`)).toEqual([`injoignable depuis ${hhmm(lu)}`]);
+    expect(await n.eval(`[...document.querySelectorAll('.etat-route')].map((t) => [...t.querySelectorAll('tspan')].map((s) => s.textContent).join(' '))`)).toEqual([`non lue depuis ${hhmm(lu)}`]);
     expect(await n.eval(AVIONS)).toEqual([['api-L1', VERT, 'api:L1'], ['api-L2', GRIS, 'api:L2']]);
   }, 60_000);
 
@@ -202,7 +204,8 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 maquette : le tableau des états, sur la
     const q = run('tour', 'api', 'L2', 'Session', { statut: 'attend', raison: 'question posée', reprendre: 'cadence run --reponse api-L2 "…"' });
     const { n, pousser } = await ouvrir(vue([machine('tour', [run('tour', 'api', 'L1', 'Porte'), q])]));
     // L1126/t2 : un avion à Porte est ambre (couleur par étape de la maquette) ; la question se dit par son étiquette
-    expect(await n.eval(AVIONS)).toEqual([['api-L1', AMBRE, 'api:L1'], ['api-L2', AMBRE, 'api:L2 · question posée']]);
+    // spec v3, R5 : une question récente reste un avion ambre, « question posée », et ne prend pas de place du moteur (« hors place »)
+    expect(await n.eval(AVIONS)).toEqual([['api-L1', AMBRE, 'api:L1'], ['api-L2', AMBRE, 'api:L2 · question posée · hors place']]);
     expect(await n.eval(`[${montre('#question')}, document.querySelector('#question code').textContent, document.getElementById('question').textContent.includes('api:L2')]`))
       .toEqual([true, 'cadence run --reponse api-L2 "…"', true]);
     // sous le titre, au-dessus du ciel
@@ -222,9 +225,10 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 maquette : le tableau des états, sur la
 
   it('run abandonné (plus de 24 h sans bouger) : pas dans le ciel ; ligne repliée « N runs abandonnés » sous le ciel, avec la commande pour nettoyer', async () => {
     const vieux = (lot: string, h: number) => run('tour', 'api', lot, 'Porte', { statut: 'bloque', raison: 'porte rouge, corrections épuisées', fin: il(h * 60), dernier: il(h * 60) });
-    // la limite, des deux côtés : 24 h moins une minute reste dans le ciel, 24 h plus une minute en sort ; un run en vol n'est jamais abandonné
+    // la limite, des deux côtés : 24 h moins une minute reste dans le ciel, 24 h plus une minute en sort ; un run en vol n'est jamais abandonné,
+    // une question non plus (spec v3, R5 : elle reste dans le bandeau tant qu'on n'y a pas répondu)
     const t = Date.now(), a = (min: number, statut: RunSalle['statut'] = 'bloque') => abandonne({ ...vieux('x', 0), statut, fin: undefined, dernier: il(min, t) } as RunSalle, t);
-    expect([a(24 * 60 - 1), a(24 * 60 + 1), a(24 * 60 + 1, 'attend'), a(24 * 60 + 1, 'vol'), a(24 * 60 + 1, 'fini')]).toEqual([false, true, true, false, false]);
+    expect([a(24 * 60 - 1), a(24 * 60 + 1), a(24 * 60 + 1, 'attend'), a(24 * 60 + 1, 'vol'), a(24 * 60 + 1, 'fini')]).toEqual([false, true, false, false, false]);
     const { n, pousser } = await ouvrir(vue([machine('tour', [run('tour', 'api', 'L1', 'Session'), vieux('L5', 30), vieux('L6', 50)])]));
     expect(await n.eval(AVIONS)).toEqual([['api-L1', VERT, 'api:L1']]);
     expect(await n.eval(`[${montre('#abandonnes')}, document.querySelector('#abandonnes').open, document.querySelector('#abandonnes summary').textContent,
@@ -236,15 +240,15 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 maquette : le tableau des états, sur la
     expect(await n.eval(montre('#abandonnes'))).toBe(false);
   }, 60_000);
 
-  it('pas de source moteur ni de pré-lecture déclarée : leurs cases (« Moteur », « Revue auto », « Pré-lecture locale ») et la colonne « Revue » sont absentes, pas vides ; déclarées, elles sont là', async () => {
+  it('pas de source moteur ni de pré-lecture déclarée : leurs cases (« Moteur », « Revue auto », « IA locale ») et la colonne « Revue » sont absentes, pas vides ; déclarées, elles sont là', async () => {
     const r = run('tour', 'api', 'L1', 'Session');
     const { n, pousser } = await ouvrir(vue([machine('tour', [r])]));
     const lire = () => n.eval(`[[...document.querySelectorAll('#chaine .st b')].map((b) => b.textContent), [...document.querySelectorAll('.lib-col')].map((t) => t.textContent)]`);
     expect(await lire()).toEqual([['Session', 'Porte', 'Lead'], ['Lecture', 'Code', 'Tests', 'Porte', 'Intégré']]);
     await pousser(vue([machine('tour', [r])], { sources: ['pré-lecture'] }));
-    expect(await lire()).toEqual([['Session', 'Porte', 'Pré-lecture locale', 'Lead'], ['Lecture', 'Code', 'Tests', 'Porte', 'Intégré']]);
+    expect(await lire()).toEqual([['Session', 'Porte', 'IA locale', 'Lead'], ['Lecture', 'Code', 'Tests', 'Porte', 'Intégré']]);
     await pousser(vue([machine('tour', [r])], { sources: ['moteur', 'pré-lecture'] }));
-    expect(await lire()).toEqual([['Moteur', 'Session', 'Porte', 'Revue auto', 'Pré-lecture locale', 'Lead'], ['Lecture', 'Code', 'Tests', 'Porte', 'Revue', 'Intégré']]);
+    expect(await lire()).toEqual([['Moteur', 'Session', 'Porte', 'Revue auto', 'IA locale', 'Lead'], ['Lecture', 'Code', 'Tests', 'Porte', 'Revue', 'Intégré']]);
   }, 60_000);
 
   it('pas de livraison connue : pas de colonne « En prod » ; une livraison connue : elle est là, en dernier', async () => {
@@ -310,7 +314,7 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 maquette : la page nourrie des données 
     const v = vueMaquette(), { n } = await pageDeVues(1440, v, fermer);
     await new Promise((ok) => setTimeout(ok, 700));
     const lue = await n.eval<Record<string, unknown>>(`({ colonnes: [...document.querySelectorAll('.lib-col')].map((t) => t.textContent), machines: [...document.querySelectorAll('.nom-machine')].map((t) => t.textContent),
-      descriptions: [...document.querySelectorAll('.desc-machine')].map((t) => t.textContent), compteurs: ['enVol', 'lances', 'integres', 'revues'].map((id) => document.getElementById(id).textContent),
+      descriptions: [...document.querySelectorAll('.desc-machine')].map((t) => [...t.querySelectorAll('tspan')].map((l) => l.textContent).join(' · ')), compteurs: ['enVol', 'lances', 'integres', 'revues'].map((id) => document.getElementById(id).textContent),
       avions: [...document.querySelectorAll('#avions .appareil')].map((g) => g.querySelector('.etiquette text').textContent).sort(), cases: [...document.querySelectorAll('#chaine .st b')].map((b) => b.textContent),
       fil: document.querySelectorAll('#fil li').length, premier: document.querySelector('#fil li').textContent, ocean: [...document.querySelectorAll('#echelle .bar .n')].map((e) => e.textContent),
       sousTitre: document.getElementById('sous-titre').textContent, defile: document.documentElement.scrollWidth > innerWidth })`);

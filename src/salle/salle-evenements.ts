@@ -81,7 +81,9 @@ export function etapesDesSources(runs: RunSalle[], evs: Evenement[]): RunSalle[]
  * plus récents tant qu'elles durent), puis les autres événements, du plus récent au plus ancien, sans doublon, 200 au plus.
  */
 export function filDeBord(runs: RunSalle[], sources: Evenement[], bloqueApresMin: number): Evenement[] {
-  const tous = [...runs.flatMap((r) => evenementsDuRun(r, bloqueApresMin)), ...sources.map((e) => (e.type === 'etape' ? { ...e, texte: `${e.texte} (source)` } : e))];
+  // un run vu par le moteur seulement ne prouve rien de plus que les lignes du moteur (spec v3, R2)
+  const tous = [...runs.filter((r) => !r.moteur).flatMap((r) => evenementsDuRun(r, bloqueApresMin)),
+    ...sources.map((e) => (e.type === 'etape' ? { ...e, texte: `${e.texte} (source)` } : e))];
   const vus = new Set<string>();
   const tries = tous
     .filter((e) => {
@@ -135,3 +137,44 @@ export function compteursDuJour(runs: RunSalle[], sources: Evenement[], maintena
 /** Une livraison est-elle connue : une ligne LIVRÉ d'une source, ou une étape de run rangée « En prod » (QA après livraison). */
 export const livraisonConnue = (runs: RunSalle[], sources: Evenement[]): boolean =>
   sources.some((e) => ETAPE_DE_TYPE[e.type] === 'En prod') || runs.some((r) => r.etapes.some((x) => x.nom === 'QA' || x.nom === 'En prod'));
+
+/**
+ * Le nom d'un projet tel que la salle le connaît (spec v3, R1) : un nom de dossier de travail qui commence par celui d'un projet du dossier suivi
+ * d'un tiret (« cadence-L1126_t1 », « atlas-web-Q4_admin-6-lead ») est ce projet ; le plus long gagne (« atlas-web » avant « atlas »).
+ */
+export function projetConnu(nom: string, connus: readonly string[]): string {
+  if (connus.includes(nom)) return nom;
+  return connus.filter((k) => nom.startsWith(`${k}-`)).sort((a, b) => b.length - a.length)[0] ?? nom;
+}
+
+/** « cadence-L1126_t1:L1126/t2 » → « cadence:L1126/t2 » : le projet d'une ligne de source, ramené à son dépôt (R1). */
+export function lotConnu(lot: string, connus: readonly string[]): string {
+  const i = lot.indexOf(':');
+  return i <= 0 ? lot : `${projetConnu(lot.slice(0, i), connus)}${lot.slice(i)}`;
+}
+
+const estLance = (e: Evenement) => /^lanc[ée]$/.test(e.type);
+
+/**
+ * Les runs d'une machine qu'on ne lit pas, connus par le journal du moteur (spec v3, R2) : pour chaque lot, la dernière ligne qui nomme cette
+ * machine ; si c'est un `LANCÉ`, le run vole encore (toute autre ligne de la machine sur ce lot — FINI, A_REVOIR, VIDE, RELANCE, ARRÊT… — l'a fini).
+ * Un run déjà lu (même lot, lancé à 10 min près) n'est pas ajouté deux fois. Posé en Session (colonne Code), son détail n'est pas lu.
+ */
+export function runsDuMoteur(machine: string, lignes: Evenement[], lus: RunSalle[]): RunSalle[] {
+  const derniere = new Map<string, Evenement>();
+  const siennes = lignes.filter((x) => !x.panne && x.machine === machine && x.lot.includes(':'));
+  for (const e of siennes.sort((a, b) => a.heure.localeCompare(b.heure))) derniere.set(e.lot, e);
+  const deja = (e: Evenement) => lus.some((r) => cleLot(r) === e.lot && Math.abs(Date.parse(r.debut) - Date.parse(e.heure)) <= AVANCE_ETAPE_MS);
+  return [...derniere.values()].filter((e) => estLance(e) && !deja(e)).map((e): RunSalle => {
+    const i = e.lot.indexOf(':');
+    return { id: `moteur ${e.heure} ${e.lot}`, projet: e.lot.slice(0, i), lot: e.lot.slice(i + 1), demande: '', machine, statut: 'vol', raison: '', etape: 'Session',
+      etapes: [{ nom: 'Lancé', etat: 'fait', debut: e.heure, source: 'journal' }, { nom: 'Session', etat: 'actif', debut: e.heure, source: 'journal' }],
+      debut: e.heure, dernier: e.heure, moteur: true };
+  });
+}
+
+/**
+ * Une pré-lecture est-elle connue (spec v3, case « IA locale ») : une source déclarée « pré-lecture », ou une ligne qui nomme le fichier d'une
+ * pré-lecture (« FINI … (pré-lecture <outil> : <dossier>/diff-….md) »).
+ */
+export const prelectureConnue = (lignes: Evenement[]): boolean => lignes.some((e) => !e.panne && /pr[ée]-?lecture[^:()]*:\s*\S/i.test(e.texte));

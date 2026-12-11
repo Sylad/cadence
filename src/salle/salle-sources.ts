@@ -39,9 +39,10 @@ function lireEtatMachine(texte: string, machine: string): EtatMachine {
   const e = x as Partial<EtatMachine> | null;
   if (!e || !Array.isArray(e.runs) || typeof e.lu !== 'string') throw new Error('réponse sans « lu » ni « runs » (la sortie de cadence salle --etat attendue)');
   const runs = e.runs.filter((r): r is RunSalle => !!r && typeof r.id === 'string' && Array.isArray(r.etapes)).map((r) => ({ ...r, machine }));
-  // une ligne garde la machine qu'elle nomme (un journal partagé nomme chaque machine) ; sans machine, c'est celle qui l'exporte
+  // une ligne garde la machine qu'elle nomme (un journal partagé nomme chaque machine) ; sans machine, aucune (spec v3, R3 : jamais celle qui
+  // l'exporte) ; une panne est celle de la machine qui l'exporte
   const evenements = (Array.isArray(e.evenements) ? e.evenements : []).filter((v) => !!v && typeof v.heure === 'string')
-    .map((v) => ({ ...v, machine: v.panne ? machine : v.machine || machine }));
+    .map((v) => ({ ...v, machine: v.panne ? machine : v.machine ?? '' }));
   const sources = Array.isArray(e.sources) ? e.sources.filter((n): n is string => typeof n === 'string') : [];
   return { lu: e.lu, runs, evenements, sources };
 }
@@ -122,8 +123,11 @@ function ligneEspaces(ligne: string): [string, string, string, string, string] |
   return [`${jour}T${h}`, mot, machine, lot, texte || mot.toLowerCase()];
 }
 
-/** Les lignes d'un journal au format documenté ; une ligne mal formée (moins de cinq champs, heure illisible) est sautée. */
-export function lireJournal(texte: string, o: { machine?: string; maintenant: Date; source?: string }): Evenement[] {
+/**
+ * Les lignes d'un journal au format documenté ; une ligne mal formée (moins de cinq champs, heure illisible) est sautée. La machine d'une ligne est
+ * celle qu'elle nomme, sinon aucune (spec v3, R3 : le 11-12, tout le fil était attribué à la machine de la source).
+ */
+export function lireJournal(texte: string, o: { maintenant: Date; source?: string }): Evenement[] {
   const evs: Evenement[] = [];
   for (const ligne of texte.split('\n')) {
     if (!ligne.trim() || ligne.startsWith('#')) continue;
@@ -131,7 +135,7 @@ export function lireJournal(texte: string, o: { machine?: string; maintenant: Da
     const heure = h ? heureDe(h.trim(), o.maintenant) : null;
     if (!heure || !vide(type) || reste.length === 0) continue;
     const source = o.source ? { source: o.source } : {};
-    evs.push({ heure, type: vide(type).toLowerCase(), machine: vide(machine) || o.machine || '', lot: vide(lot), texte: reste.join('\t').trim(), ...source });
+    evs.push({ heure, type: vide(type).toLowerCase(), machine: vide(machine), lot: vide(lot), texte: reste.join('\t').trim(), ...source });
   }
   return evs;
 }
@@ -171,7 +175,7 @@ export function lireSources(sources: SourceConfig[], maintenant: Date, pannes: P
   sources.forEach((s, i) => {
     const cle = `source ${i} ${s.fichier}`;
     try {
-      ok.push(...lireJournal(finDe(s.fichier), { ...(s.machine ? { machine: s.machine } : {}), maintenant, source: s.nom ?? 'moteur' }));
+      ok.push(...lireJournal(finDe(s.fichier), { maintenant, source: s.nom ?? 'moteur' }));
       pannes.delete(cle);
     } catch (e) {
       const texte = `${s.fichier} illisible : ${(e as Error).message}`;

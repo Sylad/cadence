@@ -1,0 +1,1256 @@
+{
+ "maintenant": "2026-12-11T08:11:30.000Z",
+ "demarrage": "2026-12-11T08:00:00.000Z",
+ "etats": [
+  {
+   "fichier": "cadence-20261202135747-247961.json",
+   "etat": {
+    "id": "20261202135747-247961",
+    "repo": "/srv/projets/cadence",
+    "lot": "L1013",
+    "demande": "Lot L1013",
+    "etat": "en-cours",
+    "debut": "2026-12-02T13:57:48.879Z",
+    "modele": "opus"
+   },
+   "mtime": "2026-12-02T13:57:48.885Z",
+   "vivant": false
+  },
+  {
+   "fichier": "atlas-web-20261207160152-3867605.json",
+   "etat": {
+    "id": "20261207160152-3867605",
+    "repo": "/srv/projets/atlas-web",
+    "lot": "E-NC1",
+    "demande": "Lot E-NC1",
+    "etat": "en-cours",
+    "debut": "2026-12-07T16:02:02.736Z",
+    "modele": "opus"
+   },
+   "mtime": "2026-12-07T16:02:02.749Z",
+   "vivant": false
+  },
+  {
+   "fichier": "fonds-ecran-20261207161650-4098531.json",
+   "etat": {
+    "id": "20261207161650-4098531",
+    "repo": "/srv/projets/fonds-ecran",
+    "lot": "L18",
+    "demande": "Lot L18",
+    "etat": "en-cours",
+    "debut": "2026-12-07T16:16:51.116Z",
+    "modele": "opus"
+   },
+   "mtime": "2026-12-07T16:16:51.118Z",
+   "vivant": false
+  },
+  {
+   "fichier": "atlas-web-20261207170648-2101511.json",
+   "etat": {
+    "id": "20261207170648-2101511",
+    "repo": "/srv/projets/atlas-web",
+    "lot": "FL6",
+    "demande": "Lot FL6",
+    "etat": "en-cours",
+    "debut": "2026-12-07T17:06:53.649Z",
+    "modele": "opus"
+   },
+   "mtime": "2026-12-07T17:06:53.649Z",
+   "vivant": false
+  },
+  {
+   "fichier": "atlas-web-20261207171403-2278303.json",
+   "etat": {
+    "id": "20261207171403-2278303",
+    "repo": "/srv/projets/atlas-web",
+    "lot": "N2",
+    "demande": "Lot N2",
+    "etat": "en-cours",
+    "debut": "2026-12-07T17:14:16.056Z",
+    "modele": "opus"
+   },
+   "mtime": "2026-12-07T17:14:16.075Z",
+   "vivant": false
+  },
+  {
+   "fichier": "alfred-20261210081347-3048320.json",
+   "etat": {
+    "id": "20261210081347-3048320",
+    "repo": "/srv/projets/alfred",
+    "lot": "L7",
+    "demande": "Lot L7",
+    "etat": "integre",
+    "debut": "2026-12-10T08:13:47.699Z",
+    "modele": "opus",
+    "integre": "71789b7",
+    "travail": [
+     {
+      "debut": "2026-12-10T08:13:47.714Z",
+      "fin": "2026-12-10T08:37:48.468Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T08:37:48.463Z"
+  },
+  {
+   "fichier": "alfred-20261210082024-3125471.json",
+   "etat": {
+    "id": "20261210082024-3125471",
+    "repo": "/srv/projets/alfred",
+    "lot": "L6",
+    "demande": "Lot L6",
+    "etat": "integre",
+    "debut": "2026-12-10T08:20:25.611Z",
+    "modele": "opus",
+    "integre": "ffc64c7",
+    "travail": [
+     {
+      "debut": "2026-12-10T08:20:25.625Z",
+      "fin": "2026-12-10T08:46:47.937Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T08:46:47.932Z"
+  },
+  {
+   "fichier": "alfred-20261210084143-3314585.json",
+   "etat": {
+    "id": "20261210084143-3314585",
+    "repo": "/srv/projets/alfred",
+    "lot": "L7",
+    "demande": "Lot L7",
+    "etat": "integre",
+    "debut": "2026-12-10T08:41:44.142Z",
+    "modele": "opus",
+    "integre": "5de8d66",
+    "travail": [
+     {
+      "debut": "2026-12-10T08:41:44.155Z",
+      "fin": "2026-12-10T08:59:07.643Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T08:59:07.641Z"
+  },
+  {
+   "fichier": "alfred-20261210091701-3662742.json",
+   "etat": {
+    "id": "20261210091701-3662742",
+    "repo": "/srv/projets/alfred",
+    "lot": "L7",
+    "demande": "Lot L7",
+    "etat": "integre",
+    "debut": "2026-12-10T09:17:01.856Z",
+    "modele": "opus",
+    "integre": "581e242",
+    "travail": [
+     {
+      "debut": "2026-12-10T09:17:01.871Z",
+      "fin": "2026-12-10T09:34:15.562Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T09:34:15.979Z"
+  },
+  {
+   "fichier": "cadence-20261210092957-3809171.json",
+   "etat": {
+    "id": "20261210092957-3809171",
+    "repo": "/srv/projets/cadence",
+    "lot": "L922",
+    "demande": "Lot L922",
+    "etat": "integre",
+    "debut": "2026-12-10T09:29:59.018Z",
+    "modele": "opus",
+    "integre": "b73d45f2",
+    "travail": [
+     {
+      "debut": "2026-12-10T09:29:59.047Z",
+      "fin": "2026-12-10T10:21:24.909Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T10:21:26.580Z"
+  },
+  {
+   "fichier": "alfred-20261210093834-3900112.json",
+   "etat": {
+    "id": "20261210093834-3900112",
+    "repo": "/srv/projets/alfred",
+    "lot": "L8",
+    "demande": "Lot L8",
+    "etat": "integre",
+    "debut": "2026-12-10T09:38:35.947Z",
+    "modele": "opus",
+    "integre": "7fe6d1e",
+    "travail": [
+     {
+      "debut": "2026-12-10T09:38:35.977Z",
+      "fin": "2026-12-10T10:17:04.978Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T10:17:04.973Z"
+  },
+  {
+   "fichier": "alfred-20261210101608-1557347.json",
+   "etat": {
+    "id": "20261210101608-1557347",
+    "repo": "/srv/projets/alfred",
+    "lot": "L10",
+    "demande": "Lot L10",
+    "etat": "integre",
+    "debut": "2026-12-10T10:16:09.431Z",
+    "modele": "opus",
+    "integre": "1537626",
+    "travail": [
+     {
+      "debut": "2026-12-10T11:39:59.642Z",
+      "fin": "2026-12-10T11:58:53.109Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T11:58:53.106Z"
+  },
+  {
+   "fichier": "alfred-20261210103233-2253794.json",
+   "etat": {
+    "id": "20261210103233-2253794",
+    "repo": "/srv/projets/alfred",
+    "lot": "L8/t2",
+    "demande": "Lot L8/t2",
+    "etat": "integre",
+    "debut": "2026-12-10T10:32:34.422Z",
+    "modele": "opus",
+    "integre": "cac3318",
+    "travail": [
+     {
+      "debut": "2026-12-10T10:32:34.439Z",
+      "fin": "2026-12-10T10:48:37.767Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T10:48:37.761Z"
+  },
+  {
+   "fichier": "alfred-20261210104946-2674956.json",
+   "etat": {
+    "id": "20261210104946-2674956",
+    "repo": "/srv/projets/alfred",
+    "lot": "L8/t3",
+    "demande": "Lot L8/t3",
+    "etat": "integre",
+    "debut": "2026-12-10T10:49:46.656Z",
+    "modele": "opus",
+    "integre": "6924503",
+    "travail": [
+     {
+      "debut": "2026-12-10T10:49:46.671Z",
+      "fin": "2026-12-10T11:32:34.990Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T11:32:34.986Z"
+  },
+  {
+   "fichier": "alfred-20261210113624-3072657.json",
+   "etat": {
+    "id": "20261210113624-3072657",
+    "repo": "/srv/projets/alfred",
+    "lot": "L8/t4",
+    "demande": "Lot L8/t4",
+    "etat": "integre",
+    "debut": "2026-12-10T11:36:24.641Z",
+    "modele": "opus",
+    "integre": "0748cdb",
+    "travail": [
+     {
+      "debut": "2026-12-10T11:39:59.374Z",
+      "fin": "2026-12-10T12:09:41.800Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T12:09:41.796Z"
+  },
+  {
+   "fichier": "alfred-20261210120742-217764.json",
+   "etat": {
+    "id": "20261210120742-217764",
+    "repo": "/srv/projets/alfred",
+    "lot": "L11",
+    "demande": "Lot L11",
+    "etat": "integre",
+    "debut": "2026-12-10T12:07:43.109Z",
+    "modele": "opus",
+    "integre": "5c4d700",
+    "travail": [
+     {
+      "debut": "2026-12-10T12:07:43.124Z",
+      "fin": "2026-12-10T12:46:26.744Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T12:46:26.740Z"
+  },
+  {
+   "fichier": "alfred-20261210123150-367486.json",
+   "etat": {
+    "id": "20261210123150-367486",
+    "repo": "/srv/projets/alfred",
+    "lot": "L12",
+    "demande": "Lot L12",
+    "etat": "integre",
+    "debut": "2026-12-10T12:31:51.023Z",
+    "modele": "opus",
+    "integre": "4c24fbf",
+    "travail": [
+     {
+      "debut": "2026-12-10T12:31:51.039Z",
+      "fin": "2026-12-10T12:59:37.410Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T12:59:37.408Z"
+  },
+  {
+   "fichier": "alfred-20261210142755-1000214.json",
+   "etat": {
+    "id": "20261210142755-1000214",
+    "repo": "/srv/projets/alfred",
+    "lot": "L11",
+    "demande": "Lot L11",
+    "etat": "en-cours",
+    "debut": "2026-12-10T14:27:56.551Z",
+    "modele": "opus"
+   },
+   "mtime": "2026-12-10T14:27:56.575Z",
+   "vivant": false
+  },
+  {
+   "fichier": ".po-atlas-web-N0_taf-echelle-20261210154208-1708655.json",
+   "etat": {
+    "id": "20261210154208-1708655",
+    "repo": "/srv/projets/.po-atlas-web-N0_taf-echelle",
+    "lot": "N0/taf-echelle",
+    "demande": "Lot N0/taf-echelle",
+    "etat": "integre",
+    "debut": "2026-12-10T15:42:10.635Z",
+    "modele": "opus",
+    "integre": "08b385f1",
+    "travail": [
+     {
+      "debut": "2026-12-10T15:42:10.681Z",
+      "fin": "2026-12-10T16:12:38.264Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T16:12:38.261Z"
+  },
+  {
+   "fichier": ".po-atlas-web-Q4_admin-1-20261210154353-1736700.json",
+   "etat": {
+    "id": "20261210154353-1736700",
+    "repo": "/srv/projets/.po-atlas-web-Q4_admin-1",
+    "lot": "Q4/admin-1",
+    "demande": "Lot Q4/admin-1",
+    "etat": "integre",
+    "debut": "2026-12-10T15:43:55.905Z",
+    "modele": "opus",
+    "integre": "1880d14d",
+    "travail": [
+     {
+      "debut": "2026-12-10T15:43:55.938Z",
+      "fin": "2026-12-10T16:07:32.670Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T16:07:32.666Z"
+  },
+  {
+   "fichier": ".po-atlas-web-Q4_admin-2-20261210154540-1765895.json",
+   "etat": {
+    "id": "20261210154540-1765895",
+    "repo": "/srv/projets/.po-atlas-web-Q4_admin-2",
+    "lot": "Q4/admin-2",
+    "demande": "Lot Q4/admin-2",
+    "etat": "integre",
+    "debut": "2026-12-10T15:45:42.760Z",
+    "modele": "opus",
+    "integre": "2183e574",
+    "travail": [
+     {
+      "debut": "2026-12-10T15:45:42.796Z",
+      "fin": "2026-12-10T16:21:34.860Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T16:21:34.856Z"
+  },
+  {
+   "fichier": ".po-atlas-web-Q4_admin-3-20261210155230-1832817.json",
+   "etat": {
+    "id": "20261210155230-1832817",
+    "repo": "/srv/projets/.po-atlas-web-Q4_admin-3",
+    "lot": "Q4/admin-3",
+    "demande": "Lot Q4/admin-3",
+    "etat": "integre",
+    "debut": "2026-12-10T15:52:35.982Z",
+    "modele": "opus",
+    "integre": "551551ba",
+    "travail": [
+     {
+      "debut": "2026-12-10T15:52:36.030Z",
+      "fin": "2026-12-10T16:17:41.465Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T16:17:41.463Z"
+  },
+  {
+   "fichier": ".po-atlas-web-Q4_admin-4-20261210155433-1872314.json",
+   "etat": {
+    "id": "20261210155433-1872314",
+    "repo": "/srv/projets/.po-atlas-web-Q4_admin-4",
+    "lot": "Q4/admin-4",
+    "demande": "Lot Q4/admin-4",
+    "etat": "integre",
+    "debut": "2026-12-10T15:54:36.267Z",
+    "modele": "opus",
+    "integre": "541bdfdb",
+    "travail": [
+     {
+      "debut": "2026-12-10T15:54:36.313Z",
+      "fin": "2026-12-10T16:27:45.418Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T16:27:45.415Z"
+  },
+  {
+   "fichier": ".po-atlas-web-Q4_admin-5-20261210155629-1908798.json",
+   "etat": {
+    "id": "20261210155629-1908798",
+    "repo": "/srv/projets/.po-atlas-web-Q4_admin-5",
+    "lot": "Q4/admin-5",
+    "demande": "Lot Q4/admin-5",
+    "etat": "integre",
+    "debut": "2026-12-10T15:56:32.838Z",
+    "modele": "opus",
+    "integre": "8373cd74",
+    "travail": [
+     {
+      "debut": "2026-12-10T15:56:32.905Z",
+      "fin": "2026-12-10T16:28:57.328Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T16:28:57.327Z"
+  },
+  {
+   "fichier": ".po-atlas-web-N0_taf-echelle-20261210162951-2444101.json",
+   "etat": {
+    "id": "20261210162951-2444101",
+    "repo": "/srv/projets/.po-atlas-web-N0_taf-echelle",
+    "lot": "N0/taf-echelle",
+    "demande": "Lot N0/taf-echelle",
+    "etat": "integre",
+    "debut": "2026-12-10T16:29:54.450Z",
+    "modele": "opus",
+    "integre": "57dc2746",
+    "travail": [
+     {
+      "debut": "2026-12-10T16:29:54.508Z",
+      "fin": "2026-12-10T16:50:35.811Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T16:50:35.807Z"
+  },
+  {
+   "fichier": ".po-cadence-L1061-20261210163145-2513758.json",
+   "etat": {
+    "id": "20261210163145-2513758",
+    "repo": "/srv/projets/.po-cadence-L1061",
+    "lot": "L1061",
+    "demande": "Lot L1061",
+    "etat": "integre",
+    "debut": "2026-12-10T16:31:47.857Z",
+    "modele": "opus",
+    "integre": "c608de70",
+    "travail": [
+     {
+      "debut": "2026-12-10T16:31:47.893Z",
+      "fin": "2026-12-10T17:01:25.217Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T17:01:25.215Z"
+  },
+  {
+   "fichier": ".po-atlas-web-Q4_admin-3-20261210163446-2547518.json",
+   "etat": {
+    "id": "20261210163446-2547518",
+    "repo": "/srv/projets/.po-atlas-web-Q4_admin-3",
+    "lot": "Q4/admin-3",
+    "demande": "Lot Q4/admin-3",
+    "etat": "integre",
+    "debut": "2026-12-10T16:34:49.059Z",
+    "modele": "opus",
+    "integre": "5de8fc39",
+    "travail": [
+     {
+      "debut": "2026-12-10T16:34:49.104Z",
+      "fin": "2026-12-10T16:54:35.617Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T16:54:35.615Z"
+  },
+  {
+   "fichier": ".po-atlas-web-Q4_admin-4-20261210165328-3077769.json",
+   "etat": {
+    "id": "20261210165328-3077769",
+    "repo": "/srv/projets/.po-atlas-web-Q4_admin-4",
+    "lot": "Q4/admin-4",
+    "demande": "Lot Q4/admin-4",
+    "etat": "integre",
+    "debut": "2026-12-10T16:53:31.315Z",
+    "modele": "opus",
+    "integre": "6d82dd39",
+    "travail": [
+     {
+      "debut": "2026-12-10T16:53:31.376Z",
+      "fin": "2026-12-10T17:19:19.512Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T17:19:19.511Z"
+  },
+  {
+   "fichier": ".po-cadence-L1062-20261210165827-3375054.json",
+   "etat": {
+    "id": "20261210165827-3375054",
+    "repo": "/srv/projets/.po-cadence-L1062",
+    "lot": "L1062",
+    "demande": "Lot L1062",
+    "etat": "integre",
+    "debut": "2026-12-10T16:58:30.173Z",
+    "modele": "opus",
+    "integre": "e533a42c",
+    "travail": [
+     {
+      "debut": "2026-12-10T16:58:30.208Z",
+      "fin": "2026-12-10T17:40:24.501Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T17:40:24.499Z"
+  },
+  {
+   "fichier": ".po-cadence-L1047-20261210170325-3502010.json",
+   "etat": {
+    "id": "20261210170325-3502010",
+    "repo": "/srv/projets/.po-cadence-L1047",
+    "lot": "L1047",
+    "demande": "Lot L1047",
+    "etat": "integre",
+    "debut": "2026-12-10T17:03:27.927Z",
+    "modele": "opus",
+    "integre": "f2603b81",
+    "travail": [
+     {
+      "debut": "2026-12-10T17:03:27.962Z",
+      "fin": "2026-12-10T17:39:17.424Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T17:39:17.423Z"
+  },
+  {
+   "fichier": ".po-atlas-web-N0_taf-echelle-20261210172142-156056.json",
+   "etat": {
+    "id": "20261210172142-156056",
+    "repo": "/srv/projets/.po-atlas-web-N0_taf-echelle",
+    "lot": "N0/taf-echelle",
+    "demande": "Lot N0/taf-echelle",
+    "etat": "integre",
+    "debut": "2026-12-10T17:21:45.221Z",
+    "modele": "opus",
+    "integre": "b71576b7",
+    "travail": [
+     {
+      "debut": "2026-12-10T17:21:45.262Z",
+      "fin": "2026-12-10T17:48:45.930Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T17:48:45.927Z"
+  },
+  {
+   "fichier": ".po-cadence-L1048-20261210174558-1250128.json",
+   "etat": {
+    "id": "20261210174558-1250128",
+    "repo": "/srv/projets/.po-cadence-L1048",
+    "lot": "L1048",
+    "demande": "Lot L1048",
+    "etat": "integre",
+    "debut": "2026-12-10T17:46:00.338Z",
+    "modele": "opus",
+    "integre": "9c798014",
+    "travail": [
+     {
+      "debut": "2026-12-10T17:46:00.372Z",
+      "fin": "2026-12-10T18:12:47.816Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T18:12:47.815Z"
+  },
+  {
+   "fichier": ".po-cadence-L1044-20261210174656-1273463.json",
+   "etat": {
+    "id": "20261210174656-1273463",
+    "repo": "/srv/projets/.po-cadence-L1044",
+    "lot": "L1044",
+    "demande": "Lot L1044",
+    "etat": "integre",
+    "debut": "2026-12-10T17:46:58.248Z",
+    "modele": "opus",
+    "integre": "f8ad794b",
+    "travail": [
+     {
+      "debut": "2026-12-10T17:46:58.277Z",
+      "fin": "2026-12-10T18:09:33.900Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T18:09:33.899Z"
+  },
+  {
+   "fichier": ".po-atlas-web-Q4_admin-1-20261210175355-1425791.json",
+   "etat": {
+    "id": "20261210175355-1425791",
+    "repo": "/srv/projets/.po-atlas-web-Q4_admin-1",
+    "lot": "Q4/admin-1",
+    "demande": "Lot Q4/admin-1",
+    "etat": "integre",
+    "debut": "2026-12-10T17:53:58.581Z",
+    "modele": "opus",
+    "integre": "dc96fc9d",
+    "travail": [
+     {
+      "debut": "2026-12-10T17:53:58.632Z",
+      "fin": "2026-12-10T18:11:32.648Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T18:11:32.647Z"
+  },
+  {
+   "fichier": ".po-atlas-web-Q4_admin-5-20261210181110-2171670.json",
+   "etat": {
+    "id": "20261210181110-2171670",
+    "repo": "/srv/projets/.po-atlas-web-Q4_admin-5",
+    "lot": "Q4/admin-5",
+    "demande": "Lot Q4/admin-5",
+    "etat": "attente",
+    "debut": "2026-12-10T18:11:13.278Z",
+    "modele": "opus",
+    "travail": [
+     {
+      "debut": "2026-12-10T18:11:13.332Z",
+      "fin": "2026-12-10T18:12:43.236Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T18:12:43.235Z"
+  },
+  {
+   "fichier": ".po-cadence-L1049-20261210181605-2251142.json",
+   "etat": {
+    "id": "20261210181605-2251142",
+    "repo": "/srv/projets/.po-cadence-L1049",
+    "lot": "L1049",
+    "demande": "Lot L1049",
+    "etat": "integre",
+    "debut": "2026-12-10T18:16:07.315Z",
+    "modele": "opus",
+    "integre": "874b2b87",
+    "travail": [
+     {
+      "debut": "2026-12-10T18:16:07.344Z",
+      "fin": "2026-12-10T18:42:48.374Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T18:42:48.370Z"
+  },
+  {
+   "fichier": ".po-cadence-L1047-20261210181642-2266579.json",
+   "etat": {
+    "id": "20261210181642-2266579",
+    "repo": "/srv/projets/.po-cadence-L1047",
+    "lot": "L1047",
+    "demande": "Lot L1047",
+    "etat": "integre",
+    "debut": "2026-12-10T18:16:44.678Z",
+    "modele": "opus",
+    "integre": "6dc04a9a",
+    "travail": [
+     {
+      "debut": "2026-12-10T18:16:44.712Z",
+      "fin": "2026-12-10T18:33:07.700Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T18:33:07.699Z"
+  },
+  {
+   "fichier": ".po-atlas-web-N0_taf-echelle-20261210181723-2290791.json",
+   "etat": {
+    "id": "20261210181723-2290791",
+    "repo": "/srv/projets/.po-atlas-web-N0_taf-echelle",
+    "lot": "N0/taf-echelle",
+    "demande": "Lot N0/taf-echelle",
+    "etat": "integre",
+    "debut": "2026-12-10T18:17:25.999Z",
+    "modele": "opus",
+    "integre": "ed06a4dd3",
+    "travail": [
+     {
+      "debut": "2026-12-10T18:17:26.051Z",
+      "fin": "2026-12-10T18:40:09.839Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T18:40:09.838Z"
+  },
+  {
+   "fichier": ".po-cadence-L1044-20261210183505-2934059.json",
+   "etat": {
+    "id": "20261210183505-2934059",
+    "repo": "/srv/projets/.po-cadence-L1044",
+    "lot": "L1044",
+    "demande": "Lot L1044",
+    "etat": "integre",
+    "debut": "2026-12-10T18:35:07.873Z",
+    "modele": "opus",
+    "integre": "1a94abde",
+    "travail": [
+     {
+      "debut": "2026-12-10T18:35:07.916Z",
+      "fin": "2026-12-10T19:19:16.634Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T19:19:16.630Z"
+  },
+  {
+   "fichier": ".po-cadence-L1048-20261210184506-3515785.json",
+   "etat": {
+    "id": "20261210184506-3515785",
+    "repo": "/srv/projets/.po-cadence-L1048",
+    "lot": "L1048",
+    "demande": "Lot L1048",
+    "etat": "integre",
+    "debut": "2026-12-10T18:45:08.550Z",
+    "modele": "fable",
+    "integre": "91e73af9",
+    "travail": [
+     {
+      "debut": "2026-12-10T18:45:08.581Z",
+      "fin": "2026-12-10T18:45:51.496Z"
+     },
+     {
+      "debut": "2026-12-10T18:48:45.301Z",
+      "fin": "2026-12-10T19:06:53.295Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T19:06:53.293Z"
+  },
+  {
+   "fichier": ".po-atlas-web-Q4_admin-6-20261210184700-3561354.json",
+   "etat": {
+    "id": "20261210184700-3561354",
+    "repo": "/srv/projets/.po-atlas-web-Q4_admin-6",
+    "lot": "Q4/admin-6",
+    "demande": "Lot Q4/admin-6",
+    "etat": "integre",
+    "debut": "2026-12-10T18:47:03.123Z",
+    "modele": "opus",
+    "integre": "ca6ffd45f",
+    "travail": [
+     {
+      "debut": "2026-12-10T18:47:03.167Z",
+      "fin": "2026-12-10T19:14:42.640Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T19:14:42.638Z"
+  },
+  {
+   "fichier": ".po-cadence-L1064-20261210191136-557715.json",
+   "etat": {
+    "id": "20261210191136-557715",
+    "repo": "/srv/projets/.po-cadence-L1064",
+    "lot": "L1064",
+    "demande": "Lot L1064",
+    "etat": "integre",
+    "debut": "2026-12-10T19:11:45.372Z",
+    "modele": "opus",
+    "integre": "35540522",
+    "travail": [
+     {
+      "debut": "2026-12-10T19:11:45.486Z",
+      "fin": "2026-12-10T19:34:05.260Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T19:34:05.259Z"
+  },
+  {
+   "fichier": ".po-atlas-web-R-M13-20261210192103-1198701.json",
+   "etat": {
+    "id": "20261210192103-1198701",
+    "repo": "/srv/projets/.po-atlas-web-R-M13",
+    "lot": "R-M13",
+    "demande": "Lot R-M13",
+    "etat": "integre",
+    "debut": "2026-12-10T19:21:06.286Z",
+    "modele": "opus",
+    "integre": "5ef388518",
+    "travail": [
+     {
+      "debut": "2026-12-10T19:21:06.332Z",
+      "fin": "2026-12-10T19:25:00.968Z"
+     },
+     {
+      "debut": "2026-12-10T19:28:30.156Z",
+      "fin": "2026-12-10T19:52:29.950Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T19:52:29.947Z"
+  },
+  {
+   "fichier": ".po-atlas-web-R-M14-20261210192603-1301939.json",
+   "etat": {
+    "id": "20261210192603-1301939",
+    "repo": "/srv/projets/.po-atlas-web-R-M14",
+    "lot": "R-M14",
+    "demande": "Lot R-M14",
+    "etat": "integre",
+    "debut": "2026-12-10T19:26:06.805Z",
+    "modele": "opus",
+    "integre": "f59fcc556",
+    "travail": [
+     {
+      "debut": "2026-12-10T19:26:06.864Z",
+      "fin": "2026-12-10T19:50:30.050Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T19:50:30.047Z"
+  },
+  {
+   "fichier": ".po-cadence-L1076-20261210193822-1713470.json",
+   "etat": {
+    "id": "20261210193822-1713470",
+    "repo": "/srv/projets/.po-cadence-L1076",
+    "lot": "L1076",
+    "demande": "Lot L1076",
+    "etat": "integre",
+    "debut": "2026-12-10T19:38:24.022Z",
+    "modele": "opus",
+    "integre": "b3c8dd56",
+    "travail": [
+     {
+      "debut": "2026-12-10T19:38:24.051Z",
+      "fin": "2026-12-10T20:13:05.705Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T20:13:05.702Z"
+  },
+  {
+   "fichier": ".po-cadence-L1126_t1-20261210195230-2183823.json",
+   "etat": {
+    "id": "20261210195230-2183823",
+    "repo": "/srv/projets/.po-cadence-L1126_t1",
+    "lot": "L1126/t1",
+    "demande": "Lot L1126/t1",
+    "etat": "integre",
+    "debut": "2026-12-10T19:52:32.441Z",
+    "modele": "opus",
+    "integre": "fca884a2",
+    "travail": [
+     {
+      "debut": "2026-12-10T19:52:32.474Z",
+      "fin": "2026-12-10T20:23:11.065Z"
+     },
+     {
+      "debut": "2026-12-10T20:23:30.678Z",
+      "fin": "2026-12-10T20:35:02.042Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T20:35:02.040Z"
+  },
+  {
+   "fichier": ".po-atlas-web-Q4_admin-6-20261210195602-2335863.json",
+   "etat": {
+    "id": "20261210195602-2335863",
+    "repo": "/srv/projets/.po-atlas-web-Q4_admin-6",
+    "lot": "Q4/admin-6",
+    "demande": "Lot Q4/admin-6",
+    "etat": "integre",
+    "debut": "2026-12-10T19:56:09.650Z",
+    "modele": "opus",
+    "integre": "040338703",
+    "travail": [
+     {
+      "debut": "2026-12-10T19:56:09.756Z",
+      "fin": "2026-12-10T20:29:57.092Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T20:29:57.087Z"
+  },
+  {
+   "fichier": ".po-atlas-web-R-M14-20261210201629-3459503.json",
+   "etat": {
+    "id": "20261210201629-3459503",
+    "repo": "/srv/projets/.po-atlas-web-R-M14",
+    "lot": "R-M14",
+    "demande": "Lot R-M14",
+    "etat": "integre",
+    "debut": "2026-12-10T20:16:36.528Z",
+    "modele": "opus",
+    "integre": "f67e2ff48",
+    "travail": [
+     {
+      "debut": "2026-12-10T20:16:36.719Z",
+      "fin": "2026-12-10T20:39:29.329Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T20:39:29.325Z"
+  },
+  {
+   "fichier": ".po-cadence-L1073-20261210203401-57187.json",
+   "etat": {
+    "id": "20261210203401-57187",
+    "repo": "/srv/projets/.po-cadence-L1073",
+    "lot": "L1073",
+    "demande": "Lot L1073",
+    "etat": "integre",
+    "debut": "2026-12-10T20:34:04.412Z",
+    "modele": "opus",
+    "integre": "8d9142cc",
+    "travail": [
+     {
+      "debut": "2026-12-10T20:34:04.461Z",
+      "fin": "2026-12-10T21:30:44.948Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T21:30:44.944Z"
+  },
+  {
+   "fichier": ".po-cadence-L1076-20261210203721-110813.json",
+   "etat": {
+    "id": "20261210203721-110813",
+    "repo": "/srv/projets/.po-cadence-L1076",
+    "lot": "L1076",
+    "demande": "Lot L1076",
+    "etat": "integre",
+    "debut": "2026-12-10T20:37:23.541Z",
+    "modele": "opus",
+    "integre": "755140c0",
+    "travail": [
+     {
+      "debut": "2026-12-10T20:37:23.575Z",
+      "fin": "2026-12-10T21:09:09.665Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T21:09:09.662Z"
+  },
+  {
+   "fichier": ".po-atlas-web-Q4_admin-6-20261210204023-167944.json",
+   "etat": {
+    "id": "20261210204023-167944",
+    "repo": "/srv/projets/.po-atlas-web-Q4_admin-6",
+    "lot": "Q4/admin-6",
+    "demande": "Lot Q4/admin-6",
+    "etat": "integre",
+    "debut": "2026-12-10T20:40:25.694Z",
+    "modele": "opus",
+    "integre": "9ac9e704b",
+    "travail": [
+     {
+      "debut": "2026-12-10T20:40:25.742Z",
+      "fin": "2026-12-10T21:10:38.798Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T21:10:38.794Z"
+  },
+  {
+   "fichier": ".po-cadence-L1126_t1-20261210204305-216090.json",
+   "etat": {
+    "id": "20261210204305-216090",
+    "repo": "/srv/projets/.po-cadence-L1126_t1",
+    "lot": "L1126/t1",
+    "demande": "Lot L1126/t1",
+    "etat": "integre",
+    "debut": "2026-12-10T20:43:07.426Z",
+    "modele": "fable",
+    "integre": "6b0bebed",
+    "travail": [
+     {
+      "debut": "2026-12-10T20:43:07.472Z",
+      "fin": "2026-12-10T21:24:47.056Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T21:24:47.054Z"
+  },
+  {
+   "fichier": ".po-atlas-web-R-M14-20261210211136-1730134.json",
+   "etat": {
+    "id": "20261210211136-1730134",
+    "repo": "/srv/projets/.po-atlas-web-R-M14",
+    "lot": "R-M14",
+    "demande": "Lot R-M14",
+    "etat": "integre",
+    "debut": "2026-12-10T21:11:43.087Z",
+    "modele": "opus",
+    "integre": "e41de98d0",
+    "travail": [
+     {
+      "debut": "2026-12-10T21:11:43.234Z",
+      "fin": "2026-12-10T21:32:52.045Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T21:32:52.043Z"
+  },
+  {
+   "fichier": ".po-cadence-L1126_t1-20261210212734-2778608.json",
+   "etat": {
+    "id": "20261210212734-2778608",
+    "repo": "/srv/projets/.po-cadence-L1126_t1",
+    "lot": "L1126/t1",
+    "demande": "Lot L1126/t1",
+    "etat": "en-cours",
+    "debut": "2026-12-10T21:27:37.801Z",
+    "modele": "opus"
+   },
+   "mtime": "2026-12-10T21:27:37.869Z",
+   "vivant": false
+  },
+  {
+   "fichier": ".po-cadence-L1062-20261210213238-2878445.json",
+   "etat": {
+    "id": "20261210213238-2878445",
+    "repo": "/srv/projets/.po-cadence-L1062",
+    "lot": "L1062",
+    "demande": "Lot L1062",
+    "etat": "integre",
+    "debut": "2026-12-10T21:32:40.887Z",
+    "modele": "opus",
+    "integre": "5d4f93c2",
+    "travail": [
+     {
+      "debut": "2026-12-10T21:32:40.923Z",
+      "fin": "2026-12-10T21:46:31.725Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T21:46:31.719Z"
+  },
+  {
+   "fichier": ".po-cadence-L1076-20261210213323-2894211.json",
+   "etat": {
+    "id": "20261210213323-2894211",
+    "repo": "/srv/projets/.po-cadence-L1076",
+    "lot": "L1076",
+    "demande": "Lot L1076",
+    "etat": "integre",
+    "debut": "2026-12-10T21:33:25.428Z",
+    "modele": "fable",
+    "integre": "ba95f307",
+    "travail": [
+     {
+      "debut": "2026-12-10T21:33:25.459Z",
+      "fin": "2026-12-10T22:18:24.287Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T22:18:24.281Z"
+  },
+  {
+   "fichier": ".po-cadence-L1126_t1-20261210213335-2904163.json",
+   "etat": {
+    "id": "20261210213335-2904163",
+    "repo": "/srv/projets/.po-cadence-L1126_t1",
+    "lot": "L1126/t1",
+    "demande": "Lot L1126/t1",
+    "etat": "en-cours",
+    "debut": "2026-12-10T21:33:37.913Z",
+    "modele": "fable"
+   },
+   "mtime": "2026-12-10T21:33:37.958Z",
+   "vivant": false
+  },
+  {
+   "fichier": ".po-cadence-L1126_t1-20261210213454-2943677.json",
+   "etat": {
+    "id": "20261210213454-2943677",
+    "repo": "/srv/projets/.po-cadence-L1126_t1",
+    "lot": "L1126/t1",
+    "demande": "Lot L1126/t1",
+    "etat": "en-cours",
+    "debut": "2026-12-10T21:34:57.255Z",
+    "modele": "fable"
+   },
+   "mtime": "2026-12-10T21:34:57.298Z",
+   "vivant": false
+  },
+  {
+   "fichier": ".po-atlas-web-R-M13-20261210214318-3309358.json",
+   "etat": {
+    "id": "20261210214318-3309358",
+    "repo": "/srv/projets/.po-atlas-web-R-M13",
+    "lot": "R-M13",
+    "demande": "Lot R-M13",
+    "etat": "integre",
+    "debut": "2026-12-10T21:43:21.090Z",
+    "modele": "opus",
+    "integre": "ecf915d1c",
+    "travail": [
+     {
+      "debut": "2026-12-10T21:43:21.165Z",
+      "fin": "2026-12-10T22:19:03.517Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T22:19:03.514Z"
+  },
+  {
+   "fichier": ".po-cadence-L1126_t1-20261210214404-3356235.json",
+   "etat": {
+    "id": "20261210214404-3356235",
+    "repo": "/srv/projets/.po-cadence-L1126_t1",
+    "lot": "L1126/t1",
+    "demande": "Lot L1126/t1",
+    "etat": "integre",
+    "debut": "2026-12-10T21:44:06.745Z",
+    "modele": "fable",
+    "integre": "d8217c04",
+    "travail": [
+     {
+      "debut": "2026-12-10T21:44:06.779Z",
+      "fin": "2026-12-10T22:35:43.534Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-10T22:35:43.532Z"
+  },
+  {
+   "fichier": ".po-cadence-L1126_t1-20261211064642-69758.json",
+   "etat": {
+    "id": "20261211064642-69758",
+    "repo": "/srv/projets/.po-cadence-L1126_t1",
+    "lot": "L1126/t2",
+    "demande": "Lot L1126/t2",
+    "etat": "integre",
+    "debut": "2026-12-11T06:46:44.877Z",
+    "modele": "opus",
+    "integre": "c27adbd9",
+    "travail": [
+     {
+      "debut": "2026-12-11T06:46:44.920Z",
+      "fin": "2026-12-11T08:00:46.255Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-11T08:00:46.250Z"
+  },
+  {
+   "fichier": ".po-status-L23-20261211073343-913254.json",
+   "etat": {
+    "id": "20261211073343-913254",
+    "repo": "/srv/projets/.po-status-L23",
+    "lot": "L23",
+    "demande": "Lot L23",
+    "etat": "integre",
+    "debut": "2026-12-11T07:33:44.341Z",
+    "modele": "opus",
+    "integre": "e54069a",
+    "travail": [
+     {
+      "debut": "2026-12-11T07:33:44.368Z",
+      "fin": "2026-12-11T07:59:08.252Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-11T07:59:08.246Z"
+  },
+  {
+   "fichier": ".po-atlas-web-Q4_admin-7-20261211073450-960508.json",
+   "etat": {
+    "id": "20261211073450-960508",
+    "repo": "/srv/projets/.po-atlas-web-Q4_admin-7",
+    "lot": "Q4/admin-7",
+    "demande": "Lot Q4/admin-7",
+    "etat": "integre",
+    "debut": "2026-12-11T07:34:52.832Z",
+    "modele": "opus",
+    "integre": "9bd1e1fd3",
+    "travail": [
+     {
+      "debut": "2026-12-11T07:34:52.876Z",
+      "fin": "2026-12-11T07:56:19.445Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-11T07:56:19.442Z"
+  },
+  {
+   "fichier": ".po-atlas-web-N0_taf-echelle-lead-20261211080601-2082108.json",
+   "etat": {
+    "id": "20261211080601-2082108",
+    "repo": "/srv/projets/.po-atlas-web-N0_taf-echelle-lead",
+    "lot": "N0/taf-echelle",
+    "demande": "Lot N0/taf-echelle",
+    "etat": "en-cours",
+    "debut": "2026-12-11T08:06:03.429Z",
+    "modele": "opus",
+    "travail": [
+     {
+      "debut": "2026-12-11T08:06:03.468Z"
+     }
+    ]
+   },
+   "mtime": "2026-12-11T08:11:30.000Z",
+   "vivant": true
+  },
+  {
+   "fichier": ".po-atlas-web-Q4_admin-6-lead-20261211080601-2081906.json",
+   "etat": {
+    "id": "20261211080601-2081906",
+    "repo": "/srv/projets/.po-atlas-web-Q4_admin-6-lead",
+    "lot": "Q4/admin-6",
+    "demande": "Lot Q4/admin-6",
+    "etat": "en-cours",
+    "debut": "2026-12-11T08:06:03.563Z",
+    "modele": "opus"
+   },
+   "mtime": "2026-12-11T08:11:30.000Z",
+   "vivant": true
+  }
+ ]
+}

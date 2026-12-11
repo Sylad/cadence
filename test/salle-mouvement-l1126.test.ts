@@ -78,7 +78,8 @@ describe('L1126/t1 rangées : un appareil garde sa rangée, une route garde sa h
     const h0 = h(deux, 2);
     expect(h([run('tour', 'a', 'Intégré', { statut: 'fini' }), deux[1]!], 2)).toBe(h0); // a s'intègre : son éclair est sur sa rangée
     expect(h([deux[1]!], 2)).toBe(h0); // a parti (éclair expiré) : la route ne rétrécit pas
-    expect(h([...deux, run('tour', 'c', 'Lancé')], 2)).toBeGreaterThan(h0); // un troisième run au-delà des 2 créneaux déclarés : elle grandit, une fois
+    // L1126/t3 (maquette v3) : toute voie a au moins la hauteur de 5 rangées — un troisième run au-delà des 2 créneaux déclarés n'y change rien
+    expect(h([...deux, run('tour', 'c', 'Lancé')], 2)).toBe(h0);
     // revue L1126/t1 (second avis) : sans créneaux déclarés, 5 rangées réservées — le 4e et le 5e run n'agrandissent pas la carte, le 6e oui
     const sans = memoireCarte(), hs = (n: number) => disposerCarte(m(Array.from({ length: n }, (_, i) => run('tour', `r${i}`, 'Porte', { lance: 40 - i }))), 1200, mesure, t, sans).hauteur;
     const h1 = hs(1);
@@ -160,9 +161,10 @@ describe('L1126/t1 rangées : un appareil garde sa rangée, une route garde sa h
     expect(new Set(c.appareils.map((a: { y: number }) => a.y)).size).toBe(2);
   });
 
-  it('un intégré reste 15 min à Intégré ; à 15 min, il part ; un fini sans intégration n’y est pas', () => {
+  // spec v3, R4 (était 15 min) : l'avion file vers Intégré, éclair, et quitte le ciel 2 min après
+  it('un intégré reste 2 min à Intégré ; à 2 min, il part ; un fini sans intégration n’y est pas', () => {
     const at = (fin: number) => disposerCarte([{ nom: 'tour', runs: [run('tour', 'a', 'Intégré', { statut: 'fini', fin })] }], 1200, mesure).appareils.length;
-    expect([at(14.9), at(15.1)]).toEqual([1, 0]);
+    expect([at(1.9), at(2.1)]).toEqual([1, 0]);
     const sans = { ...run('tour', 'b', 'Porte', { statut: 'fini' }), integre: undefined };
     expect(disposerCarte([{ nom: 'tour', runs: [sans] }], 1200, mesure).appareils).toEqual([]);
   });
@@ -183,7 +185,9 @@ describe('L1126/t1 rangées : un appareil garde sa rangée, une route garde sa h
     expect(b(avant(7, t))).toBe('bloqué depuis 7 min');
     expect(b(new Date(t - 20_000).toISOString())).toBe('bloqué depuis < 1 min');
     expect(b(avant(75, t))).toBe('bloqué depuis 1 h 15');
-    expect(sousEtiquette({ ...r1, statut: 'attend', raison: 'question posée' }, t)).toBe('question posée');
+    // spec v3, R5 : une question n'occupe pas de place du moteur (« hors place ») ; un quota, si
+    expect(sousEtiquette({ ...r1, statut: 'attend', raison: 'question posée' }, t)).toBe('question posée · hors place');
+    expect(sousEtiquette({ ...r1, statut: 'attend', raison: 'quota : reprise à 14:00' }, t)).toBe('quota : reprise à 14:00');
   });
 });
 
@@ -352,12 +356,12 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 la page dit les pannes : source illisibl
   };
   const ERREUR = 'ssh: connect to host tour port 22: Connection refused';
 
-  // passe « maquette + spec » : « injoignable depuis HH:MM » (l'heure de la dernière lecture réussie), l'erreur au survol, ses avions grisés
-  const DEPUIS = `injoignable depuis ${new Date('2026-12-10T14:27:41.000Z').toTimeString().slice(0, 5)}`;
+  // spec v3, R2 (était « injoignable ») : « non lue depuis HH:MM » (l'heure de la dernière lecture réussie), l'erreur au survol, ses avions grisés
+  const DEPUIS = `non lue depuis ${new Date('2026-12-10T14:27:41.000Z').toTimeString().slice(0, 5)}`;
   const ROUTES = `[...document.querySelectorAll('.etat-route')].map((t) => [t.querySelector('title').textContent, [...t.querySelectorAll('tspan')].map((s) => s.textContent).join(' ')])`;
   it('à 1440 px : une machine injoignable le dit sous sa route en pointillé ambre (ses derniers avions grisés, les autres non) ; lue, rien de tel', async () => {
     const { n, pousser } = await page(1440, injoignable([run('tour', 't', 'Porte')], ERREUR));
-    expect(await n.eval(ROUTES)).toEqual([[`injoignable : ${ERREUR}`, DEPUIS]]);
+    expect(await n.eval(ROUTES)).toEqual([[`non lue : ssh : ${ERREUR}`, DEPUIS]]);
     expect(await n.eval<number>(`document.querySelectorAll('#avions .appareil').length`)).toBe(2); // ses derniers runs restent
     expect(await n.eval(`[...document.querySelectorAll('#avions .appareil')].map((g) => [g.dataset.run, g.classList.contains('grise'), g.querySelector('path').getAttribute('fill')])`))
       .toEqual([['portable/p', false, '#3ee07a'], ['tour/t', true, '#8a9aab']]);
@@ -367,7 +371,7 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 la page dit les pannes : source illisibl
     expect(await n.eval(`(() => { const t = document.querySelector('.etat-route').getBoundingClientRect();
       return [...document.querySelectorAll('#avions [data-etiquette]')].filter((e) => { const b = e.getBoundingClientRect(); return t.left < b.right && b.left < t.right && t.top < b.bottom && b.top < t.bottom; }).length; })()`)).toBe(0);
     await pousser(injoignable([], ERREUR)); // sans aucun run lu : la route en pointillés le dit
-    expect(await n.eval(ROUTES)).toEqual([[`injoignable : ${ERREUR}`, DEPUIS]]);
+    expect(await n.eval(ROUTES)).toEqual([[`non lue : ssh : ${ERREUR}`, DEPUIS]]);
     await pousser(injoignable([run('tour', 't', 'Porte')]));
     expect(await n.eval<number>(`document.querySelectorAll('.etat-route').length`)).toBe(0);
     expect(await n.eval<number>(`document.querySelectorAll('#avions .appareil.grise, line.route.panne').length`)).toBe(0);
@@ -376,7 +380,7 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 la page dit les pannes : source illisibl
   it('à 390 px : la carte de la machine en panne dit « injoignable depuis » l’heure de sa dernière lecture (l’erreur au survol) ; lue, son sous-titre', async () => {
     const { n, pousser } = await page(390, injoignable([run('tour', 't', 'Porte')], ERREUR));
     expect(await n.eval(`[...document.querySelectorAll('#cartes-etroites .machine')].map((m) => [m.querySelector('.mt b').textContent, m.classList.contains('panne-m'), m.querySelector('.md').textContent, m.querySelector('.md').title])`))
-      .toEqual([['portable', false, '', ''], ['tour', true, DEPUIS, `injoignable : ${ERREUR}`]]);
+      .toEqual([['portable', false, '', ''], ['tour', true, DEPUIS, `non lue : ssh : ${ERREUR}`]]);
     expect(await n.eval<number>(`document.querySelectorAll('#cartes-etroites .machine.panne-m .lr.grise').length`)).toBe(1); // grisés
     expect(await n.eval<number>(`document.querySelectorAll('#cartes-etroites .machine.panne-m .lr').length`)).toBe(1); // ses derniers runs restent
     await pousser(injoignable([run('tour', 't', 'Porte')]));

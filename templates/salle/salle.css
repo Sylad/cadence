@@ -91,6 +91,10 @@ svg .arrive .anneaux{opacity:0;animation:apparait .3s ease-out .6s 1;animation-f
 .question[hidden],.panne[hidden],.sous-ciel[hidden],.connexion[hidden]{display:none}
 .question div{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}
 .question [data-run]{cursor:pointer;font-weight:700}
+/* spec v3 : les machines non lues, sous les questions, en gris (maquette v3, .alerte.gris) ; une case dont le détail n'est pas lu (R2) */
+.question.gris{border-color:var(--edge);background:var(--panel);color:var(--dim)}.question.gris b{color:var(--ink)}
+.question[hidden]{display:none}
+.st.na{opacity:.55;border-style:dashed}
 /* Hors du flux : la perte de connexion ne pousse rien. */
 .connexion{position:fixed;right:16px;bottom:16px;z-index:5;max-width:min(520px,calc(100vw - 32px));border:1px dashed var(--amber);color:var(--amber);
   background:#120e05;border-radius:8px;padding:8px 14px;font-size:14px}
@@ -98,7 +102,7 @@ svg .arrive .anneaux{opacity:0;animation:apparait .3s ease-out .6s 1;animation-f
 /* « À bord » : les cases de la maquette, plus l'état rouge (là où le run s'est arrêté) et « sans » (le moteur n'a pas lancé ce run). */
 .st .pb>span{width:0}
 .st.rouge{border-color:var(--red)}.st.rouge .ss{color:var(--red)}
-.st.ok .pb>span{width:100%;background:#1c7a45}
+.st.ok .pb>span{width:100%;background:var(--c)} /* la couleur de sa case, comme la maquette v3 */
 .st.on .pb>span{width:100%;background:repeating-linear-gradient(135deg,var(--c) 0 8px,transparent 8px 14px);opacity:.75}
 .st.rouge .pb>span{width:100%;background:var(--red)}
 /* Rien ne saute quand le run suivi change : chaque case garde sa hauteur (textes sur une ligne, coupés, entiers au survol). */

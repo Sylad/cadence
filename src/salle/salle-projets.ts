@@ -1,7 +1,8 @@
 // L1126 : l'échelle des projets. Les projets du dossier (ceux que lit le tour du lead), dans l'ordre priority: du cadence.yaml du dossier,
 // chacun avec ses commits des 30 derniers jours et ses runs intégrés aujourd'hui.
 import { execFile } from 'node:child_process';
-import { basename, dirname } from 'node:path';
+import { existsSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { findLeadDir, findProjects, isProject, readDepth } from '../lead/lead.js';
 import { priorityRank, readPriority } from '../lead/tirage.js';
 import type { ProjetSalle, RunSalle } from './salle-types.js';
@@ -38,3 +39,6 @@ export function echelle(dirs: string[], commits: Map<string, number | null>, run
     return { nom, rang: i + 1, commits30: commits.get(d) ?? null, integresAujourdhui: integres };
   });
 }
+
+/** Le journal de `cadence deliver` (<dépôt>/.git/cadence/deliveries.log) d'un des projets existe-t-il : une livraison est connue (spec v3, « En prod »). */
+export const journalDeLivraisons = (dirs: string[]): boolean => dirs.some((d) => existsSync(join(d, '.git', 'cadence', 'deliveries.log')));

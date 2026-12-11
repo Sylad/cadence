@@ -38,6 +38,11 @@ export interface RunSalle {
   reprendre?: string;
   /** Son processus est arrêté (interrompu, ou mort en cours de route) : ni en vol ni dans le ciel, dans la ligne repliée sous lui (L1126/t2, point 9). */
   arrete?: boolean;
+  /**
+   * Vu par le journal du moteur seulement (spec v3, R2) : une ligne `LANCÉ <machine> <projet>:<lot>` sans ligne ultérieure de ce lot sur cette
+   * machine, sur une machine qu'on ne lit pas. Dessiné en contour, son détail (session, porte) n'est pas lu.
+   */
+  moteur?: boolean;
 }
 
 /** Un événement du fil de bord : une ligne du journal documenté (heure, type, machine, lot, texte). */
@@ -65,6 +70,8 @@ export interface MachineSalle {
   lu?: string;
   /** La dernière lecture a échoué : pourquoi ; `runs` reste celui de la dernière lecture réussie. */
   erreur?: string;
+  /** Depuis quand la lecture échoue sans relâche (spec v3, R2 : « non lue depuis 09:00 ») : l'heure du premier échec de la suite en cours. */
+  erreurDepuis?: string;
   /**
    * Lue, mais son instantané n'est plus réécrit (portable fermé, synchro arrêtée) : l'heure de cet instantané, posée par la salle qui le lit
    * quand il a plus de 5 min et ne change plus (salle-fige.ts). La page dit « figée depuis HH:MM ».

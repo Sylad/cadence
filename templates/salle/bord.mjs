@@ -1,12 +1,14 @@
 // « À bord » d'un run et les états de la salle des machines (L1126/t1, passe « maquette + spec » du 10-12) : ce que la page montre pour une vue,
 // sans DOM (les tests jouent chaque ligne du tableau des états de la spec ici, puis sur la page). Les cases sont celles de la maquette ; celles
 // que remplit une source déclarée (`salle.sources[].nom` : « moteur », « pré-lecture ») sont absentes quand la source ne l'est pas.
-import { colonneDe, duree, horsDuCiel, minutesDepuis, remplacant } from './disposition.mjs';
+import { colonneDe, duree, estQuestion, horsDuCiel, minutesDepuis, remplacant } from './disposition.mjs';
 
 const runsDe = (vue) => (vue.machines ?? []).flatMap((m) => m.runs);
 const hhmm = (iso) => new Date(iso).toTimeString().slice(0, 5);
 const estPrelecture = (nom) => /^pr[ée]-?lecture/i.test(nom ?? '');
 const estLance = (e) => /^lanc[ée]$/.test(e.type);
+/** Le fichier d'une pré-lecture nommé dans une ligne (« pré-lecture <outil> : <dossier>/diff-….md »). */
+const PRELECTURE = /pr[ée]-?lecture[^:()]*:\s*([^\s)]+)/i;
 
 /** Les cases de « À bord », dans l'ordre de la maquette : nom, ce qu'elle fait, couleur, et la source qui la remplit quand il en faut une. */
 export const CASES = [
@@ -14,7 +16,7 @@ export const CASES = [
   { nom: 'Session', quoi: 'lit, code, lance les tests ciblés', couleur: '--green' },
   { nom: 'Porte', quoi: 'compilation + suite complète, une fois', couleur: '--amber' },
   { nom: 'Revue auto', quoi: 'lecture seule, verdict', couleur: '--ink', source: 'moteur' },
-  { nom: 'Pré-lecture locale', quoi: 'pré-lecture du diff, pistes au lead', couleur: '--dim', source: 'pré-lecture' },
+  { nom: 'IA locale', quoi: 'pré-lecture du diff, pistes au lead', couleur: '--dim', source: 'pré-lecture' },
   { nom: 'Lead', quoi: 'verdict, intégration, mise en prod', couleur: '--mag' },
 ];
 
@@ -62,12 +64,14 @@ function etatDe(etapes) {
 }
 
 /**
- * Les cases de « À bord » pour un run : { nom, quoi, couleur, etat, texte }, `etat` = ok (fait), on (en cours), rouge, attente, ou sans (le
- * moteur n'a pas lancé ce run). `sources` : les noms des sources déclarées ; `fige` : la machine du run n'est plus lue (aucune durée ne court).
+ * Les cases de « À bord » pour un run : { nom, quoi, couleur, etat, texte }, `etat` = ok (fait), on (en cours), rouge, attente, ou na (détail non lu : run vu par
+ * le moteur seulement, spec v3 R2). `sources` : les noms des sources déclarées ; `fige` : la machine du run n'est plus lue (aucune durée ne court).
  */
 export function casesDuRun(r, vue, maintenant = Date.now(), fige = false) {
   const sources = vue.sources ?? [], lignes = lignesDuRun(r, vue.evenements ?? [], runsDe(vue));
   const etapes = (noms) => r.etapes.filter((e) => noms.includes(e.nom));
+  // spec v3, R2 : un run vu par le moteur seulement — ce que seule sa machine sait (session, porte) n'est pas lu ; le journal remplit le reste
+  const nonLu = (base) => ({ ...base, etat: 'na', texte: 'détail non lu (machine non lue)' });
   const depuis = (es) => { const d = es.find((e) => e.etat === 'actif')?.debut ?? es.find((e) => e.debut)?.debut; return d && !fige ? ` · ${duree(minutesDepuis(d, maintenant))}` : ''; };
   const texte = (etat, es, fait = '') => ({ ok: `✓ fait${fait ? ` · ${fait}` : ''}`, on: `● en cours${depuis(es)}`, rouge: `✕ ${r.raison}`, attente: 'en attente' })[etat];
   const cases = [];
@@ -76,7 +80,9 @@ export function casesDuRun(r, vue, maintenant = Date.now(), fige = false) {
     if (c.nom === 'Moteur') {
       if (!sources.includes('moteur')) continue;
       const l = lignes.find((e) => e.source === 'moteur' && estLance(e));
-      cases.push({ ...base, etat: l ? 'ok' : 'sans', texte: l ? `✓ fait · ${hhmm(l.heure)}` : 'lancé à la main' });
+      cases.push({ ...base, etat: 'ok', texte: l ? `✓ fait · ${hhmm(l.heure)}` : 'lancé à la main par le lead' }); // maquette v3 : fait, à la main
+    } else if (r.moteur && (c.nom === 'Session' || c.nom === 'Porte')) {
+      cases.push(nonLu(base));
     } else if (c.nom === 'Session') {
       const es = etapes(['Session', 'Lecture', 'Code', 'Tests']), etat = etatDe(es);
       cases.push({ ...base, quoi: r.modele ? `${r.modele} · ${c.quoi}` : c.quoi, etat, texte: texte(etat, es) });
@@ -88,10 +94,11 @@ export function casesDuRun(r, vue, maintenant = Date.now(), fige = false) {
       if (!sources.includes('moteur') && !es.length) continue;
       const l = lignes.find((e) => e.type === 'revue'), etat = l ? 'ok' : etatDe(es);
       cases.push({ ...base, etat, texte: texte(etat, es, l?.texte ?? '') });
-    } else if (c.nom === 'Pré-lecture locale') {
+    } else if (c.nom === 'IA locale') {
       if (!sources.some(estPrelecture)) continue;
-      const l = lignes.find((e) => estPrelecture(e.source));
-      cases.push({ ...base, etat: l ? 'ok' : 'attente', texte: l ? `✓ fait · ${hhmm(l.heure)}` : 'en attente' });
+      // une ligne d'une source « pré-lecture », ou une ligne du run qui nomme le fichier de sa pré-lecture (« FINI … pré-lecture <outil> : <fichier> »)
+      const l = lignes.find((e) => estPrelecture(e.source) || PRELECTURE.test(e.texte)), fichier = l && PRELECTURE.exec(l.texte)?.[1];
+      cases.push({ ...base, etat: l ? 'ok' : 'attente', texte: l ? `✓ fait · ${hhmm(l.heure)}${fichier ? ` · ${fichier.split('/').at(-1)}` : ''}` : 'en attente' });
     } else {
       const es = r.etapes.filter((e) => ['Intégré', 'En prod'].includes(colonneDe(e.nom))), etat = r.statut === 'fini' && !r.integre ? 'attente' : etatDe(es);
       cases.push({ ...base, etat, texte: texte(etat, es, r.integre ? `intégré ${r.integre}` : '') });
@@ -112,7 +119,7 @@ export function metaDuRun(r, vue) {
  */
 export function caseDeLigne(e) {
   const c = (nom) => CASES.find((x) => x.nom === nom);
-  const k = e.source === 'moteur' && estLance(e) ? c('Moteur') : e.type === 'revue' ? c('Revue auto') : estPrelecture(e.source) ? c('Pré-lecture locale')
+  const k = e.source === 'moteur' && estLance(e) ? c('Moteur') : e.type === 'revue' ? c('Revue auto') : estPrelecture(e.source) ? c('IA locale')
     : e.type === 'porte' ? c('Porte') : /^int[ée]gr|^livr/.test(e.type) ? c('Lead') : c('Session');
   return { nom: k.nom, couleur: e.type === 'bloque' ? '--red' : k.couleur };
 }
@@ -136,8 +143,52 @@ export function etatsDeLaVue(vue, maintenant = Date.now()) {
   const runs = vue.machines.flatMap((m) => m.runs), perdus = runs.filter((r) => horsDuCiel(r, maintenant, runs));
   const ciel = runs.filter((r) => r.statut !== 'fini' && !horsDuCiel(r, maintenant, runs));
   return {
+    // les runs vus par le moteur sur une machine non lue comptent (spec v3, R2) : ils sont dans le ciel, en vol
     enVol: ciel.filter((r) => r.statut === 'vol').length, aucun: ciel.length === 0,
-    question: ciel.filter((r) => r.statut === 'attend'),
+    // toutes les questions en attente, même sorties du ciel (R5 : plus de 2 h), la plus ancienne d'abord
+    question: ciel.filter((r) => r.statut === 'attend').sort((a, b) => a.dernier.localeCompare(b.dernier)),
     abandonnes: perdus.map((r) => { const x = remplacant(r, runs); return { run: r, nettoyer: `cadence run --clore ${r.id}`, ...(x ? { relance: x.debut } : r.arrete ? { arrete: r.fin ?? r.dernier } : {}) }; }),
   };
+}
+
+const hm = (iso) => hhmm(iso).replace(':', ' h ');
+/** « depuis hier 18 h 11 », « depuis 08 h 40 », « depuis le 09/12 à 18 h 11 » : l'heure d'un fait, dite par rapport au jour de `maintenant`. */
+export function depuisQuand(iso, maintenant = Date.now()) {
+  const d = new Date(iso), jour = new Date(maintenant), hier = new Date(maintenant);
+  hier.setDate(jour.getDate() - 1);
+  if (d.toDateString() === jour.toDateString()) return `depuis ${hm(iso)}`;
+  if (d.toDateString() === hier.toDateString()) return `depuis hier ${hm(iso)}`;
+  return `depuis le ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} à ${hm(iso)}`;
+}
+
+/** Le bandeau d'une question (spec v3, R5) : « question posée depuis hier 18 h 11 · hors place ». */
+export const texteQuestion = (r, maintenant = Date.now()) => `${r.raison} ${depuisQuand(r.dernier, maintenant)}${estQuestion(r) ? ' · hors place' : ''}`;
+
+/** Pourquoi une machine n'est pas lue, en quelques mots (spec v3, R2) : « ssh : cadence absent » pour « bash: cadence: command not found ». */
+export function raisonNonLue(m) {
+  const e = m.erreur ?? '', par = m.lire === 'local' ? 'lecture' : m.lire;
+  if (/\bcadence\b.*(command not found|not found|introuvable)|(command not found|introuvable).*\bcadence\b/i.test(e)) return `${par} : cadence absent`;
+  return `${par} : ${e}`;
+}
+
+/** Depuis quand une machine n'est pas lue : sa dernière lecture réussie, sinon le premier échec (« non lue depuis 09:00 »). */
+export const nonLueDepuis = (m) => m.lu ?? m.erreurDepuis;
+
+/**
+ * Le bandeau des machines non lues (spec v3, zone 2) : une ligne par (heure, raison), ses machines nommées ensemble ; `moteur` quand leurs runs
+ * viennent du journal du moteur.
+ */
+export function bandeauNonLues(vue) {
+  const groupes = new Map();
+  for (const m of vue.machines.filter((x) => x.erreur)) {
+    const depuis = nonLueDepuis(m), raison = raisonNonLue(m), k = `${depuis ? hhmm(depuis) : ''}|${raison}`;
+    const g = groupes.get(k) ?? { noms: [], depuis: depuis ? hhmm(depuis) : '', raison, moteur: false };
+    g.noms.push(m.nom); g.moteur ||= m.runs.some((r) => r.moteur);
+    groupes.set(k, g);
+  }
+  return [...groupes.values()].map((g) => {
+    const n = g.noms.length;
+    return { ...g, texte: `${n > 1 ? 'non lues' : 'non lue'}${g.depuis ? ` depuis ${g.depuis}` : ''} (${g.raison})`
+      + (g.moteur ? ` — ${n > 1 ? 'leurs' : 'ses'} runs viennent du journal du moteur, dessinés en contour` : '') };
+  });
 }

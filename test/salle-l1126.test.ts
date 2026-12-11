@@ -112,7 +112,7 @@ describe('L1126 (c) les étapes viennent du run', () => {
 
   it('une étape « pré-lecture » n’existe que pour le run dont une source la déclare', () => {
     const p = dossier(), { racine } = troisMachines(p, MAINTENANT);
-    const evs = lireJournal(readFileSync(join(p, 'moteur.log'), 'utf8'), { machine: 'tour', maintenant: MAINTENANT });
+    const evs = lireJournal(readFileSync(join(p, 'moteur.log'), 'utf8'), { maintenant: MAINTENANT });
     const runs = [runDistant('t1', 'atlas-web', 'L212', 'Porte', 'bloque', MAINTENANT, { machine: 'tour' }),
       runDistant('t2', 'codex', 'L118', 'Revue', 'vol', MAINTENANT, { machine: 'tour' })];
     const [a, b] = etapesDesSources(runs, evs);
@@ -134,8 +134,9 @@ describe('L1126 (c) les étapes viennent du run', () => {
 describe('L1126 (d) les sources se branchent par un journal documenté', () => {
   it('une ligne = heure, type, machine, lot, texte (tabulations) ; « HH:MM » = aujourd’hui ; une ligne mal formée est sautée', () => {
     const t = '# commentaire\n14:27\tlance\ttour\tatlas:L2\tlancé par le moteur\n2026-12-10T08:00:00+01:00\tetape\t-\tatlas:L2\tpré-lecture\npas une ligne\n10:00\tx\n';
-    const evs = lireJournal(t, { machine: 'défaut', maintenant: new Date('2026-12-10T15:00:00') });
-    expect(evs.map((e) => [e.type, e.machine, e.lot, e.texte])).toEqual([['lance', 'tour', 'atlas:L2', 'lancé par le moteur'], ['etape', 'défaut', 'atlas:L2', 'pré-lecture']]);
+    const evs = lireJournal(t, { maintenant: new Date('2026-12-10T15:00:00') });
+    // spec v3, R3 : une ligne sans machine n'en a aucune (plus la machine de la source)
+    expect(evs.map((e) => [e.type, e.machine, e.lot, e.texte])).toEqual([['lance', 'tour', 'atlas:L2', 'lancé par le moteur'], ['etape', '', 'atlas:L2', 'pré-lecture']]);
     expect(new Date(evs[0]!.heure).getHours()).toBe(14);
   });
 
@@ -267,7 +268,7 @@ describe('L1126 disposition : deux étiquettes ne se recouvrent jamais', () => {
   it('la carte d’une route chargée n’a aucune boîte d’étiquette qui en recouvre une autre (1440, 1000, 760, 600 px)', () => {
     const runs = [runDistant('1', 'atlas-web', 'L212', 'Porte', 'bloque', MAINTENANT), runDistant('2', 'blue-fleet-et-son-long-nom', 'L14', 'Porte', 'vol', MAINTENANT),
       runDistant('3', 'codex', 'L118', 'Revue', 'vol', MAINTENANT), runDistant('4', 'x', 'L1', 'Intégré', 'vol', MAINTENANT), runDistant('5', 'y', 'L2', 'Session', 'attend', MAINTENANT),
-      runDistant('6', 'z', 'L3', 'Intégré', 'fini', MAINTENANT, { integre: 'abc', fin: avant(2) })];
+      runDistant('6', 'z', 'L3', 'Intégré', 'fini', MAINTENANT, { integre: 'abc', fin: avant(1) })]; // spec v3, R4 : un intégré quitte le ciel 2 min après
     for (const largeur of [1440, 1000, 760, 600]) {
       const c = disposerCarte([machine('tour', runs), machine('vide', [])], largeur, mesure, MAINTENANT.getTime());
       const b = boitesEtiquettes(c) as { id: string; x: number; y: number; l: number; h: number }[];
@@ -308,7 +309,7 @@ describe.skipIf(!CHROME || !existsSync(CHROME))('L1126 mesure dans un vrai navig
     expect(m.defilement).toBe(false);
     expect(m.bloques).toBe(2);
     expect(m.police).toBe(true);
-    if (largeur >= 600) expect(m.appareils).toBe(7); // L1126/t1 : le run intégré il y a 5 min est un appareil à Intégré (avec son éclair), plus un éclair seul
+    if (largeur >= 600) expect(m.appareils).toBe(6); // spec v3, R4 : le run intégré il y a 5 min a quitté le ciel (2 min après son éclair)
     else expect(m.lignes).toBe(7);
   }, 90_000);
 

@@ -85,7 +85,7 @@ The columns are those of the mock-up, and a run's step says which one its plane 
 | `Porte` | `Porte` |
 | `Revue` | `Revue`: shown only when a source is declared or a run has a review step |
 | `Intégré` | `Intégré`, ticked only once the run is integrated |
-| `En prod` | `QA`, `En prod`: shown only when a delivery is known (a `LIVRÉ` line of a source, a run at that step) |
+| `En prod` | `QA`, `En prod`: shown only when a delivery is known (a `LIVRÉ` line of a source, the `cadence deliver` log of a project, `.git/cadence/deliveries.log`, or a run at that step) |
 
 A column without a source is absent, not empty; once shown, it stays while the page is open. Inside its column, a plane in
 flight glides slowly towards the next beacon with the time spent in the step (it never reaches it); a run that is not in
@@ -100,9 +100,9 @@ A run's status:
 | Status | When |
 |---|---|
 | en vol (green) | `en-cours`, its process alive, a sign of life less than `bloqueApres` minutes ago |
-| attend (amber) | a question is waiting for an answer (`attente`), or a quota |
+| attend (amber) | a question is waiting for an answer (`attente`), or a quota; a question older than 2 h leaves the sky and stays in the amber banner (« question posée depuis hier 19 h 12 · hors place ») |
 | bloqué (red) | red gate with no correction left, unresolved conflict, refused integration, failed session, no commit, cost cap, dead process, or `bloqueApres` minutes without a sign of life (also on a frozen or unreachable machine, counted by the room) |
-| intégré (magenta) | integrated; its plane stays 15 min on the `Intégré` beacon, with its flash |
+| intégré (magenta) | integrated; its plane flashes on the `Intégré` beacon and leaves the sky 2 min later |
 
 A sign of life is the last write of the run's state, lock or `--fond` log, or of the transcript of its Claude Code session. A session
 that works writes, so a quiet hour of coding is not « bloqué ». A finished or stopped run stays on the page 24 h after its last sign
@@ -123,7 +123,8 @@ or an engine's line with spaces, `2026-12-10 11:16 LANCÉ [machine] project:lot 
 - **heure**: ISO 8601, or `HH:MM[:SS]` for today, local time. Lines older than 24 h are left out.
 - **type**: free (`lance`, `question`…). The type `etape` declares a step named by the text: it enters the chain of the run with the
   same machine and lot, at its time.
-- **machine**: the name of a declared machine; `-` or empty takes the source's `machine`.
+- **machine**: the name of a declared machine; `-` or empty: no machine. A line is never given the machine of its source (an engine
+  running on one machine writes the lines of all of them).
 - **lot**: `project:lot`, the lot alone, or `-`.
 - **texte**: the rest of the line.
 
@@ -142,6 +143,15 @@ line names one: only `LANCÉ` and `etape` lines get the 10 minutes ahead. « À 
 launch of the next run of the same lot. A line written once but read twice (two sources, or a local log also exported by a remote
 machine) is one line: same time, type, lot and text. An ISO time with `Z`, an offset or milliseconds is read at its instant.
 
+## A machine that cannot be read
+
+When the room cannot read a machine (`ssh` refused, `cadence` absent on it…), it keeps what the engine's log knows: a `LANCÉ <machine>
+<project>:<lot>` line with no later line of that lot on that machine is a run in flight there. Its plane is an outline with a dotted
+halo and no trail, in the `Code` column, named `project:lot · vu par le moteur`; it counts in « runs en vol », and « À bord » says
+« détail non lu (machine non lue) » for its Session and Porte boxes. The margin says « non lue depuis HH:MM » (the first failure in a
+row) and « runs du journal du moteur »; a grey banner names the machines not read, with the reason in a few words
+(« ssh : cadence absent »). A run already read is never added twice.
+
 ## The page, zone by zone
 
 - **Title and counters**: « N machines, M projets… » from the config and the folder; four counters, always shown: runs in flight
@@ -154,8 +164,9 @@ machine) is one line: same time, type, lot and text. An ISO time with `Z`, an of
   (its process interrupted or dead) is neither in flight nor in the sky: it is in the folded line under it (« arrêté vers HH:MM »),
   as is a stopped or waiting run whose lot was launched again (« relancé à HH:MM »). A route keeps room for its margin, even with
   one or two rows: its name above the line, its description, or instead its state, below.
-- **« À bord »**: the run launched last, or the one clicked. Six boxes (Moteur, Session, Porte, Revue auto, Pré-lecture
-  locale, Lead) on one row, each done, running, red or waiting; a box without a source is absent. Under them, the last 4 lines
+- **« À bord »**: the run launched last, or the one clicked. Six boxes (Moteur, Session, Porte, Revue auto, IA locale,
+  Lead) on one row, each done, running, red or waiting; a box without a source is absent: « IA locale » is there once a line names a pre-reading and its file
+  (`pré-lecture …: diff-….md`). Under them, the last 4 lines
   of this run, each named by the box that wrote it (Moteur, Session, Porte…). The engine's lines of a remote machine (`--etat`)
   open the Moteur box and « lancé par le moteur » as local ones do.
 - **Fil de bord**: the last 12 events, one line each (cut with « … », whole on hover). **L'océan**: the commits of each project over the last 30 days.
@@ -163,8 +174,8 @@ machine) is one line: same time, type, lot and text. An ISO time with `Z`, an of
 | State | What the page shows |
 |---|---|
 | no run | the routes, and « Aucun run en vol » under the sky |
-| machine out of reach or frozen | dashed amber route, « injoignable depuis HH:MM » / « figée depuis HH:MM », its planes greyed |
-| question | amber plane, a light banner under the title with the command to answer |
+| machine not read or frozen | dashed amber route, « non lue depuis HH:MM » / « figée depuis HH:MM », a grey banner with the reason; runs the engine's log says in flight drawn as outlines (below) |
+| question | amber plane « question posée · hors place », a light banner under the title with the command to answer; past 2 h, the banner only |
 | blocked, less than 24 h | red plane in the sky, « bloqué depuis N min » |
 | stopped (process interrupted or dead) | out of the sky, in the folded line « N runs arrêtés », « arrêté vers HH:MM » |
 | no sign of life for more than 24 h | out of the sky, in a folded line under it with `cadence run --clore <id>` |
@@ -182,14 +193,14 @@ machine) is one line: same time, type, lot and text. An ISO time with `Z`, an of
 - **The flash comes on arrival.** A run integrated while the page is open slides to `Intégré`, then flashes. Choosing another
   run meanwhile does not cut the flash. Two runs integrated at once each make their trip.
 - **Nothing jumps.** A route reserves its rows (`creneaux`, else 5, 26 px apart) and never shrinks while the page is open; it grows only when
-  a run arrives beyond them. « À bord » keeps its height
+  a run arrives beyond them. Every route has the height of the largest, 5 rows at least, as in the v3 mock-up. « À bord » keeps its height
   whatever run it follows: its six boxes stay on one row, never scrolled. On a phone, each machine card
   reserves its lines the same way.
 - **Columns from the start.** The map shows the columns of `cadence run` from the first view (`Lecture`, `Code`, `Tests`,
   `Porte`, `Intégré`): `Revue` and `En prod` enter when their source exists, and stay.
 - **One line per label**, above its plane as in the v2 mock-up: the lot alone in flight (the column says the step), then « bloqué depuis N min » or the reason it waits. It never
   crosses a trail; a remote machine that cannot be read, or whose state is frozen, says so in the margin under its name, in place
-  of its description (« injoignable » / « depuis HH:MM », the detail on hover).
+  of its description (« non lue depuis HH:MM », the detail on hover).
 - **Never under a neighbour.** A label passes neither under another plane nor under what surrounds it (its halo, the disc of a
   blocked run, the rings of an integrated one): it starts after the one that covers its start and stops before the next, cut
   with « … »; hovering a cut label shows its whole text. It never leaves the map either.

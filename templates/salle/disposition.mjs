@@ -32,7 +32,12 @@ export function colonnesDe(machines, o = {}, vues = []) {
 }
 /** Un run qui ne bouge plus depuis plus de 24 h n'est plus dans le ciel : il est compté sous le ciel (« N runs abandonnés »). */
 const ABANDON_MS = 24 * 3600_000;
-export const abandonne = (r, maintenant = Date.now()) => r.statut !== 'fini' && r.statut !== 'vol' && maintenant - Date.parse(r.fin ?? r.dernier) > ABANDON_MS;
+export const abandonne = (r, maintenant = Date.now()) => r.statut === 'bloque' && maintenant - Date.parse(r.fin ?? r.dernier) > ABANDON_MS;
+/** Une question posée il y a plus de 2 h (spec v3, R5) : elle sort du ciel et reste dans le bandeau du haut, en ambre, tant qu'on n'y a pas répondu. */
+const QUESTION_ANCIENNE_MS = 2 * 3600_000;
+export const questionAncienne = (r, maintenant = Date.now()) => r.statut === 'attend' && maintenant - Date.parse(r.dernier) > QUESTION_ANCIENNE_MS;
+/** Une question (pas un quota) : le run attend quelqu'un et n'occupe pas de place du moteur (« hors place »). */
+export const estQuestion = (r) => r.statut === 'attend' && !/^quota/.test(r.raison);
 /**
  * Un run arrêté (bloqué ou en attente) dont le lot a été relancé depuis, sur quelque machine que ce soit : remplacé, il n'est plus dans le ciel
  * (revue du 10-12 23 h 45 : trois runs arrêtés d'un lot relancé restaient dans le ciel et comptaient « en vol »). Rend le run qui l'a remplacé.
@@ -91,8 +96,8 @@ const hauteurVoie = (n) => dessusVoie(n) + dessousVoie(n);
  * au-dessus) : la rangée 0 sur la ligne, puis une au-dessus, une au-dessous, et ainsi de suite ; une rangée ne change pas quand un autre run arrive.
  */
 export const decalageRangee = (rang) => (rang === 0 ? 0 : (rang % 2 ? -1 : 1) * Math.ceil(rang / 2) * HAUTEUR_RANGEE);
-/** Un run intégré reste sur la balise Intégré, avec son éclair, 15 min. */
-const ECLAIR_MS = 15 * 60_000;
+/** Un run intégré file vers Intégré, son éclair part, et il quitte le ciel 2 min après (spec v3, R4 : trois intégrés empilés, illisibles). */
+const ECLAIR_MS = 2 * 60_000;
 
 /**
  * L'ordre des colonnes : chaque chaîne de run garde son ordre, une étape neuve se place juste après celle qui la précède dans sa chaîne
@@ -118,11 +123,15 @@ export const recouvre = (a, b) => a.x < b.x + b.l && b.x < a.x + a.l && a.y < b.
 /** La clé d'un run sur la page : sa machine et son id (deux machines peuvent donner le même id à deux runs, même seconde et même pid). */
 export const cleRun = (r) => `${encodeURIComponent(r.machine)}/${encodeURIComponent(r.id)}`;
 
-/** Un run intégré depuis moins de 15 min : il reste sur la carte, à la balise Intégré, avec son éclair. */
+/** Un run intégré depuis moins de 2 min : il reste sur la carte, à la balise Intégré, avec son éclair. */
 export const eclairRecent = (r, maintenant = Date.now()) => r.statut === 'fini' && !!r.integre && !!r.fin && maintenant - Date.parse(r.fin) < ECLAIR_MS;
 
-/** Les runs d'une machine posés sur la carte : ceux qui volent, attendent ou sont bloqués, et chaque intégré récent ; dans l'ordre de lancement. */
-export const surLaCarte = (m, maintenant = Date.now(), tous = m.runs) => m.runs.filter((r) => (r.statut !== 'fini' || eclairRecent(r, maintenant)) && !horsDuCiel(r, maintenant, tous))
+/**
+ * Les runs d'une machine posés sur la carte : ceux qui volent, attendent (une question de moins de 2 h) ou sont bloqués, et chaque intégré récent ;
+ * dans l'ordre de lancement.
+ */
+export const surLaCarte = (m, maintenant = Date.now(), tous = m.runs) => m.runs.filter((r) => (r.statut !== 'fini' || eclairRecent(r, maintenant))
+  && !questionAncienne(r, maintenant) && !horsDuCiel(r, maintenant, tous))
   .sort((a, b) => a.debut.localeCompare(b.debut) || a.id.localeCompare(b.id));
 
 /**
@@ -170,7 +179,8 @@ export const memoireCarte = () => ({ rangs: new Map(), reserve: new Map(), colon
  */
 export function disposerCarte(machines, largeur, mesurer, maintenant = Date.now(), memoire = memoireCarte(), o = {}) {
   const etroit = largeur < 760;
-  const gauche = Math.min(200, Math.max(120, ...machines.map((m) => mesurer(m.nom, 16) + 28))), droite = 40;
+  // la marge de la maquette (190 px) : le nom, la description sur deux lignes, « non lue depuis 09:00 » tiennent sans être coupés
+  const gauche = Math.min(200, Math.max(etroit ? 120 : 190, ...machines.map((m) => mesurer(m.nom, 16) + 28))), droite = 40;
   // les colonnes de cadence run d'emblée ; une colonne vue reste (un run qui part ne fait pas glisser les autres) ; une étape neuve s'insère à sa place
   const noms = colonnesDe(machines, o, memoire.colonnes);
   memoire.colonnes = noms;
@@ -182,12 +192,18 @@ export function disposerCarte(machines, largeur, mesurer, maintenant = Date.now(
   const plus = (memoire.lignes - 1) * 18, haut = HAUT_CIEL - 14 + plus;
   let y = HAUT_CIEL + plus;
   const routes = [], appareils = [], rangs = new Map(), tous = machines.flatMap((m) => m.runs);
-  for (const m of machines) {
+  const voies = machines.map((m) => {
     const runs = surLaCarte(m, maintenant, tous), aRangs = attribuerRangs(memoire.rangs, runs);
     const n = Math.max(m.creneaux ?? RANGEES_DEFAUT, memoire.reserve.get(m.nom) ?? 0, ...[...aRangs.values()].map((r) => r + 1));
     memoire.reserve.set(m.nom, n);
+    return { m, runs, aRangs, n };
+  });
+  // toutes les voies ont la même hauteur, comme la maquette v3 (une voie de 128 px par machine à 1440 px, quels que soient ses créneaux) :
+  // celle de la plus grande, 5 rangées au moins ; une machine à 1 créneau n'a plus une voie écrasée sous les autres
+  const nVoie = Math.max(RANGEES_DEFAUT, ...voies.map((v) => v.n));
+  for (const { m, runs, aRangs, n } of voies) {
     // la ligne au milieu de sa voie, ses rangées de part et d'autre (decalageRangee) : la rangée 0, le plus ancien, est sur la ligne
-    const hauteur = hauteurVoie(n), yLigne = y + dessusVoie(n);
+    const hauteur = hauteurVoie(nVoie), yLigne = y + dessusVoie(nVoie);
     // chaque route porte toutes les colonnes : une balise ne naît pas sous un appareil d'une autre route
     routes.push({ nom: m.nom, y: yLigne, haut: y, hauteur, rangees: n, balises: colonnes.map((c) => ({ nom: c.nom, x: c.x })) });
     const xLance = colonnes[0].x;
@@ -196,10 +212,11 @@ export function disposerCarte(machines, largeur, mesurer, maintenant = Date.now(
       // intégré : sur sa balise (« En prod » une fois livré) ; sinon dans la colonne de son étape, glissé du temps qu'il y a passé
       const nom = eclair ? (r.etapes.some((e) => colonneDe(e.nom) === 'En prod' && e.etat === 'fait') && xDe.has('En prod') ? 'En prod' : 'Intégré') : (colonneDe(r.etape) ?? 'Code');
       const i = Math.max(0, noms.indexOf(nom)), x0 = colonnes[i].x, x1 = colonnes[i + 1]?.x ?? x0;
-      const x = eclair ? x0 : x0 + (x1 - x0) * glisse(r, maintenant, !!perimeDepuis(m));
+      // un run vu par le moteur (R2) vole : il glisse avec le temps, même si sa machine n'est pas lue
+      const vuA = r.moteur ? undefined : perimeDepuis(m), x = eclair ? x0 : x0 + (x1 - x0) * glisse(r, maintenant, !!vuA);
       rangs.set(id, rang);
       appareils.push({ id, run: r, machine: m.nom, rang, x, y: yLigne + decalageRangee(rang), eclair, depart: Math.min(xLance, x),
-        vuA: perimeDepuis(m), colonne: nom, balise: x0 });
+        vuA, colonne: nom, balise: x0 });
     }
     y += hauteur;
   }
@@ -232,7 +249,8 @@ export const etiquetteRun = (r, eclair = false) => `${eclair ? '⚡ ' : ''}${r.l
  */
 export function sousEtiquette(r, maintenant = Date.now(), vuA = undefined) {
   if (r.statut === 'bloque') return `bloqué depuis ${duree(minutesDepuis(depuisBloque(r), maintenant))}`;
-  if (r.statut === 'attend') return r.raison;
+  if (r.moteur) return 'vu par le moteur';
+  if (r.statut === 'attend') return estQuestion(r) ? `${r.raison} · hors place` : r.raison;
   if (r.statut === 'fini') return r.integre && r.fin ? `intégré à ${hhmm(r.fin)}` : r.raison;
   return ''; // en vol : son nom seul, comme la maquette (machine figée ou injoignable : l'appareil est grisé, `vuA` reste dit au survol)
 }

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { parse } from 'yaml';
-import { RafError } from '../plan/plan.js';
+import { RafError } from '../plan/plan-types.js';
 
 /** Une clé de cadence.yaml qui vaut `true` ou `false` : toute autre valeur lève l'erreur donnée. */
 export function booleanKey(value: unknown, refusal: RafError): boolean {

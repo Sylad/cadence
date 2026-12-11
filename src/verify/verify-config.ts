@@ -1,5 +1,5 @@
 import { isObject, readYamlKey } from '../config/yaml-keys.js';
-import { RafError } from '../plan/plan.js';
+import { RafError } from '../plan/plan-types.js';
 
 /** Clé `verify:` de cadence.yaml. */
 export interface VerifyConfig {

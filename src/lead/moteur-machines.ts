@@ -1,9 +1,9 @@
 // Ce que le moteur de lots (L1081) demande à une machine déclarée : ses runs (commande `etat`, ou le registre local), lancer un lot
 // (commande `lancer`), récupérer un run fini (commande `recuperer`). Les commandes sont celles de la configuration ; rien n'est propre à une machine.
-import { readFileSync } from 'node:fs';
 import { spawnSync, type SpawnSyncOptionsWithStringEncoding, type SpawnSyncReturns } from 'node:child_process';
 import { resolve } from 'node:path';
 import { gitRoot } from '../git.js';
+import { identiteLue } from '../empreinte-du-code.js';
 import { isObject } from '../config/yaml-keys.js';
 import { liveRuns } from '../registre/registry.js';
 import type { MachineMoteur } from './moteur-config.js';
@@ -168,31 +168,36 @@ export function etatMachine(m: MachineMoteur, o: { cwd: string; env: NodeJS.Proc
 export const projetsParRacine = (entries: { dir?: string; row: { project: string } }[]): Map<string, string> =>
   new Map(entries.flatMap((e) => (e.dir ? [[resolve(gitRoot(e.dir) ?? e.dir), e.row.project] as [string, string]] : [])));
 
-/** La version de cadence qui joue ce moteur (et la porte du lead), lue dans son package.json. */
-export const versionIci = (): string => (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
-
 /**
- * La version imprimée par la commande `version` d'une machine (pur) : sa dernière ligne non vide, une version x.y.z (pré-version comprise, « v »
- * initial retiré) et rien d'autre ; null sinon. Jamais un nombre pris au milieu d'un texte : « node v22.1.0 » n'est pas une version de cadence.
- */
-export function versionLue(stdout: string): string | null {
-  const m = /^v?(\d+\.\d+\.\d+(?:-[\w.-]+)?)$/.exec(derniere(stdout));
-  return m ? m[1]! : null;
-}
-
-/**
- * L1073 : pourquoi rien n'est lancé sur `m` à cause de sa version de cadence, ou null (même version que `ici`, ou pas de commande `version`).
- * Comparaison exacte : 3.1.1 et 3.1.10, 3.1.1 et 3.1.1-rc1 diffèrent. Une commande en échec ou une sortie illisible n'est jamais lue comme la
- * même version (ni comme une autre) : elle le dit, rien n'est lancé.
+ * L1073 : pourquoi rien n'est lancé sur `m` à cause de sa cadence, ou null (même identité que `ici`, ou pas de commande `version`). `ici` : l'identité du
+ * code du lead (`identiteDuCode`, `3.1.1+<empreinte>`) ; la commande de la machine doit imprimer la sienne (`cadence --version --empreinte`). Comparaison
+ * exacte du numéro (3.1.1 et 3.1.10, 3.1.1 et 3.1.1-rc1 diffèrent), puis de l'empreinte : même numéro, sources d'un autre commit n'est
+ * pas la même porte. Un numéro sans empreinte n'est jamais pris pour le même code. Une commande en échec ou une sortie illisible n'est jamais lue
+ * comme une version : elle le dit, rien n'est lancé.
  */
 export function ecartDeVersion(m: MachineMoteur, ici: string, o: { cwd: string; env: NodeJS.ProcessEnv }): string | null {
   if (!m.version) return null;
+  const lead = identiteLue(ici);
   const r = jouerGroupe(m.version, { cwd: o.cwd, env: { ...process.env, ...o.env, CADENCE_MOTEUR_MACHINE: m.id }, delaiMs: DELAI_ETAT_MS });
   const suite = `rien lancé : la porte du lead (cadence ${ici}) pourrait refuser à la livraison ce que la porte du run accepte là-bas`;
   if (r.error || r.signal) return `version de cadence sans réponse en ${DELAI_ETAT_MS / 1000} s (${r.error?.message ?? r.signal}), ${suite}`;
   if (r.status !== 0) return `version de cadence en échec (code ${r.status}${derniere(r.stderr) ? ` : ${derniere(r.stderr)}` : ''}), ${suite}`;
-  const v = versionLue(r.stdout);
-  if (v === null) return `version de cadence illisible (« ${derniere(r.stdout).slice(0, 60)} », x.y.z attendu), ${suite}`;
-  if (v === ici) return null;
-  return `cadence ${v} sur ${m.id}, ${ici} ici : ${suite} — mettre ${m.id} en ${ici}`;
+  const v = identiteLue(r.stdout);
+  if (v === null) return `version de cadence illisible (« ${derniere(r.stdout).slice(0, 60)} », x.y.z+empreinte attendu), ${suite}`;
+  return ecartDIdentite(m.id, v, lead ?? { version: ici, empreinte: null }, suite);
+}
+
+type Identite = NonNullable<ReturnType<typeof identiteLue>>;
+
+/** L1073 : l'écart entre l'identité lue sur la machine `id` et celle du lead (pur), ou null quand c'est le même code. */
+function ecartDIdentite(id: string, v: Identite, lead: Identite, suite: string): string | null {
+  if (v.version !== lead.version) return `cadence ${v.version} sur ${id}, ${lead.version} ici : ${suite} — mettre ${id} en ${lead.version}`;
+  if (v.empreinte === null) {
+    return `cadence ${v.version} sur ${id} sans empreinte du code (même numéro, code peut-être d'un autre commit) : ${suite} — la commande version doit être « cadence --version --empreinte », depuis une copie git de cadence (un paquet publié n'a pas d'empreinte)`;
+  }
+  if (lead.empreinte === null) {
+    return `cadence ${lead.version} ici sans empreinte du code (paquet publié, pas une copie git), ${v.empreinte} sur ${id} : ${suite} — le lead doit tourner depuis une copie git de cadence, au même commit que ${id}`;
+  }
+  if (v.empreinte === lead.empreinte) return null;
+  return `cadence ${v.version} sur ${id} mais code différent (empreinte ${v.empreinte} là-bas, ${lead.empreinte} ici : sources d'un autre commit, ou changées sans commit) : ${suite} — mettre les deux copies au même commit, sans changement non commité dans src/, v2/src/, bin/, scripts/ ni package-lock.json`;
 }

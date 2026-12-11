@@ -3,7 +3,7 @@
 // (`leadTourEntries`, la ligne « tirables, ressources libres ») et y ajoute ce que le tour ne tranche pas — créneaux,
 // dépôts tenus (run, tâche locale, livraison, porte, banc ; un run aux fichiers disjoints du lot ne tient pas le dépôt, L892), lots en cours sans run ni commit,
 // runs des autres machines déclarées (clé `moteur:`, L1020 : un lot qui tourne ailleurs n'est jamais « à reprendre »).
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { planLoader } from '../plan/plan-config.js';
 import { PorteRefusee, porteRefuseeTexte } from '../porte/porte-config.js';
 import { porteDuTirage } from '../porte/porte-du-lead.js';
@@ -122,7 +122,7 @@ function fitsBeside(lot: Lot, p: Parallel): boolean {
  * la raison. L1073 : avant, seul l'ancien nom sautait le projet ; le reste était tu, le lot partait sur une machine dont la cadence l'acceptait
  * et la porte du lead le refusait à la livraison, après un run vert.
  */
-const drawSetting = (dir: string) => porteDuTirage(join(gitRoot(dir) ?? dir, 'cadence.yaml'));
+const drawSetting = (dir: string) => porteDuTirage(gitRoot(dir) ?? dir);
 
 /** Le lot est-il écarté du tirage (« à décider », continue.exclude, « non tirable », maxEstimate) ? */
 const excluded = (lot: Lot, x: Pick<OpenRepo, 'setting' | 'ecarte' | 'parallel'>): boolean =>

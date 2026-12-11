@@ -5,12 +5,12 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { RafError } from '../plan/plan.js';
+import { RafError } from '../plan/plan-types.js';
 
 const echec = (r: ReturnType<typeof spawnSync>): string => String(r.stderr ?? '').trim() || r.error?.message || `code ${r.status}`;
 
 /** Le texte du cadence.yaml de `sha`, null s'il n'y est pas ; un arbre ou un blob illisible (clone partiel) lève, jamais « absent ». */
-function texteAuSha(top: string, sha: string): string | null {
+export function texteAuSha(top: string, sha: string): string | null {
   const git = (...args: string[]) => spawnSync('git', args, { cwd: top, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   const short = sha.slice(0, 7);
   const present = git('ls-tree', '-z', sha, '--', 'cadence.yaml');
@@ -22,7 +22,7 @@ function texteAuSha(top: string, sha: string): string | null {
 }
 
 /** `lire` sur une copie jetable de `texte`, retirée avant de rendre ; un refus qui nomme la copie la nomme `nom`. */
-function lireCopie<T>(texte: string, nom: string, lire: (fichier: string, nom: string) => T): T {
+export function lireCopie<T>(texte: string, nom: string, lire: (fichier: string, nom: string) => T): T {
   const dossier = mkdtempSync(join(tmpdir(), 'cadence-porte-au-sha-'));
   const fichier = join(dossier, 'cadence.yaml');
   try {

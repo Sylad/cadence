@@ -22,6 +22,7 @@ import { briefRegistre, entreeCommitee, lignesEtatsRemis, preparerRegistre, regi
 import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-commite.mjs'; // même lecture que src/repo/repo-held.ts
 import { environnementDuRun, demarrerOuRefuser, refusReponse, refusTenuSansSession, vuSousVerrou, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // même lecture que src/verify/verify-gate.ts, au lancement aussi
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
+import { juges } from '../../../scripts/config-du-lead.mjs'; // L1073 : cadence.yaml jugé par la porte de livraison du lead
 import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } from '../../../scripts/commandes-du-brief.mjs'; // commandes cadence permises
 import { jouerPorte, lignesGelCommite, ligneTestsTouches, quelleSuite, sansCorrectionSurSignal, signalDe, TRAILER_GEL } from './porte-run.js'; // la porte jouée, son verdict et sa mesure
 import { clePorte as cleLue, lireEtapes } from '../../../scripts/etapes-porte.mjs'; // mêmes étapes que verify --gate ; porte: (orchestrate: refusée)
@@ -351,12 +352,11 @@ function suite(e: Etat, o: Opts): Etat {
   if (q) return q;
   if (git(e.worktree, 'rev-list', '--count', `${e.base}..HEAD`) === '0') { e.etat = 'sans-commit'; e.detail = 'la session n\'a rien commité'; return fin(e, o); }
   const arretSansCommande = () => {
-    const refus = etapesDeCadenceYaml(e.worktree).refus; // une porte que verify --gate refuserait n'est pas jouée à moitié
-    e.etat = 'sans-porte';
-    e.detail = `${refus ? `cadence.yaml du run : ${refus}` : 'cadence.yaml du run ne déclare ni porte.test, ni porte.build, ni analyse'} : relance avec --sans-porte pour intégrer quand même`;
+    e.etat = 'sans-porte'; // une porte que verify --gate refuserait n'est pas jouée à moitié ; L1073 : ni celle que refuserait la porte du lead, cible comprise
+    e.detail = juges.detailArret(e, etapesDeCadenceYaml(e.worktree));
     return fin(e, o);
   };
-  if (!commandesDeCadenceYaml(e.worktree).length && !o.sansPorte) return arretSansCommande();
+  if (juges.arretDuRun(commandesDeCadenceYaml(e.worktree).length, e, o.sansPorte)) return arretSansCommande(); // L1073 : un refus causé par le run est un rouge
   const br = git(e.worktree, 'rev-parse', '--abbrev-ref', 'HEAD');
   let disjoints = 0;
   for (let rebase = 1; ;) {
@@ -367,12 +367,12 @@ function suite(e: Etat, o: Opts): Etat {
     // Porte complète une fois ; rouge, la même session corrige une fois, la porte est rejouée (un seul site de porte) ; run.regenerate a sa propre correction.
     for (let rouges = 0, rougesRegeneration = 0; reprise === 'rejouer';) {
       const cmds = commandesDuRun(e, o.out); // relue à chaque essai, au commit qui sera intégré (après le rebase, après la correction)
-      if (!cmds.length && !o.sansPorte) return arretSansCommande();
+      if (juges.arretDuRun(cmds.length, e, o.sansPorte)) return arretSansCommande();
       sauver(noterEtape(e, 'porte')); const r = registreAIntegrer(e, cible, o.out); // sans option, rien au registre ; --registre D-n, aucune entrée neuve ; un état changé est remis
       const { vieux, rouge } = environnementDuRun(e, o.out, r); // npm ci joué ici sans r, seul son échec est rendu ; L963 : un verrou du lot que npm ci refuse est un rouge
       if (vieux) { e.etat = 'environnement-perime'; e.detail = vieux; return fin(e, o); } // pas de rouge trompeur, pas de correction demandée à la session
-      const g = rouge ? null : regenererRun(e, o.out); // avant la porte, qui juge le commit intégré, données générées comprises
-      const p = rouge ? { ok: false, sortie: rouge } : g && !g.ok ? g : jouerPorte(cmds, e, o.out);
+      const g = rouge ? null : regenererRun(e, o.out), rouges2 = juges.rougeAvecConfig(e, rouge, g); // avant la porte, qui juge le commit intégré, données générées comprises ; L1073 : config jugée après
+      const p = rouges2 ? { ok: false, sortie: rouges2 } : g && !g.ok ? g : jouerPorte(cmds, e, o.out);
       const c = e.corrections?.at(-1), attendue = c?.verte === undefined ? c : undefined;
       if (p.ok) {
         correctionVerte(e, attendue, o.out);

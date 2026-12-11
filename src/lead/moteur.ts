@@ -11,8 +11,9 @@ import { leadTourEntries, type TourEntry } from './lead.js';
 import { prochainLot, type Suivant } from './suivant.js';
 import { disponibilite, type Disponibilite } from './lancement.js';
 import { heureOuverte, trouverMoteur, type ConfigMoteur, type MachineMoteur } from './moteur-config.js';
-import { ecartDeVersion, enCours, enGraceNonVus, etatMachine, jouer, projetsParRacine, versionIci, vuSur, type Echec, type EtatMachine, type RunVu } from './moteur-machines.js';
+import { ecartDeVersion, enCours, enGraceNonVus, etatMachine, jouer, projetsParRacine, vuSur, type Echec, type EtatMachine, type RunVu } from './moteur-machines.js';
 import { gitRoot } from '../git.js';
+import { identiteDuCode } from '../empreinte-du-code.js';
 import { resolve } from 'node:path';
 import {
   cleLot, ecrireEtat, journaliser, lireEtat, lireJournal, minutesEntre, moteurConnu, porteurIci, prendreVerrou,
@@ -49,6 +50,8 @@ interface Passage {
   refusesIci: Map<string, string>;
   /** Lots écartés du tirage sans raison valable (refusé deux fois, lancé et fini : à intégrer) → cause : ils font d'une place libre un trou. */
   ecartes: Map<string, string>;
+  /** L1073 : l'identité du code du lead (`identiteDuCode`), appelée seulement pour une machine qui a la clé `version`. */
+  identite: () => string;
 }
 
 const iso = (d: Date): string => d.toISOString();
@@ -313,16 +316,38 @@ function noterRefus(p: Passage, m: MachineMoteur, x: { projet: string; lot: stri
 }
 
 /**
+ * L1073 : pourquoi rien n'est lancé sur `m` à cause de sa cadence (identité relue des deux côtés à chaque appel, jamais gardée), ou null.
+ * Revue du 10-12 : l'identité du lead n'est calculée que pour une machine qui a la clé `version` ; un calcul en échec (dist/ pas reconstruit, fichier
+ * retiré par un git pull pendant la lecture) est un trou qui le dit, jamais une exception qui ferait perdre les lancements déjà faits du passage.
+ */
+function ecartDeCadence(p: Passage, m: MachineMoteur): string | null {
+  if (!m.version) return null;
+  let ici: string;
+  try {
+    ici = p.identite();
+  } catch (e) {
+    return `identité du code du lead illisible (${String(e instanceof Error ? e.message : e).split('\n')[0]}) : rien lancé sur ${m.id}, sa cadence ne peut pas être comparée à celle du lead`;
+  }
+  return ecartDeVersion(m, ici, { cwd: dirname(p.cfg.file), env: p.env });
+}
+
+/**
  * Tire et lance des lots sur la machine jusqu'à remplir `libres` places ; rend ce qui reste libre et pourquoi. Un lancement refusé passe
  * au lot suivant ; un lancement sans réponse dans le délai de la machine (groupe tué) arrête la machine pour ce passage : un second lot
  * n'y est pas tiré. Plus de lot : raison valable seulement si aucun projet n'a été sauté. `douteux` : les places prises par un lancement
  * en échec qui a pu démarrer.
+ * L1073 : la cadence de la machine est relue avant chaque lancement après le premier (la première, par `passerMachine`) : un lancement dure
+ * jusqu'au délai de la machine, la machine a pu changer de code entre deux.
  */
 function remplir(p: Passage, m: MachineMoteur, libres: number): Reste & { douteux: number } {
   let reste = libres;
   let douteux = 0;
   let refus: string | undefined;
+  let premier = true;
   while (reste > 0) {
+    const ecart = premier ? null : ecartDeCadence(p, m);
+    premier = false;
+    if (ecart) return { reste, trou: ecart, douteux };
     p.ecartes.clear();
     const s: Suivant = prochainLot(p.parent, p.today, {
       cap: Number.POSITIVE_INFINITY, env: p.env, now: p.now, entries: p.entries, tenus: p.tenus, ecarte: (projet, lot) => ecarte(p, projet, lot),
@@ -421,7 +446,7 @@ function passerMachine(p: Passage, m: MachineMoteur, v: EtatMachine, d: () => Di
   if (c.chaude) return libre(c.chaude, null);
   if (c.inconnue) return libre(c.inconnue, c.inconnue);
   // L1073 : relue à chaque passage, jamais gardée : une machine mise à jour entre deux passages est vue au suivant
-  const version = ecartDeVersion(m, versionIci(), { cwd: dirname(p.cfg.file), env: p.env });
+  const version = ecartDeCadence(p, m);
   if (version) return libre(version, version);
   remplirMachine(p, m, { pris, libres, sousPlafond: c.sousPlafond, etatLigne });
 }
@@ -463,7 +488,7 @@ const texteDouteux = (n: number): string =>
  * met les trous à jour et écrit l'état. Rend les lignes à imprimer.
  */
 export function passage(
-  parent: string, today: Day, o: { env: NodeJS.ProcessEnv; now: Date; horloge: () => Date; home: string; depth?: number },
+  parent: string, today: Day, o: { env: NodeJS.ProcessEnv; now: Date; horloge: () => Date; home: string; depth?: number; identite?: () => string },
 ): string[] {
   const cfg = trouverMoteur(parent);
   if (!cfg) throw new RafError(`moteur : aucune clé moteur: dans le cadence.yaml de ${parent} ni de ses parents (docs/moteur.md)`);
@@ -473,7 +498,7 @@ export function passage(
     const p: Passage = {
       parent, today, now: o.now, horloge: o.horloge, env: o.env, home: o.home, cfg, etat: lireEtat(o.home),
       entries: leadTourEntries(parent, today, undefined, o.depth),
-      lignes: [], tenus: new Map(), vusAilleurs: new Map(), refusesIci: new Map(), ecartes: new Map(),
+      lignes: [], tenus: new Map(), vusAilleurs: new Map(), refusesIci: new Map(), ecartes: new Map(), identite: o.identite ?? (() => identiteDuCode()),
     };
     reprendreLancements(p);
     const vues = lireMachines(p);
@@ -492,8 +517,12 @@ export function passage(
       if (!('lu' in sondes)) sondes.lu = disponibilite(parent, o.env, { runs });
       return sondes.lu ?? null;
     };
-    for (const m of cfg.machines) passerMachine(p, m, vues.get(m.id)!, d, ouverte);
-    ecrireEtat(o.home, p.etat);
+    // L1073 (revue du 10-12) : l'état est écrit même quand une machine lève : un lot déjà lancé à ce passage reste noté, il n'est pas relancé au suivant
+    try {
+      for (const m of cfg.machines) passerMachine(p, m, vues.get(m.id)!, d, ouverte);
+    } finally {
+      ecrireEtat(o.home, p.etat);
+    }
     return p.lignes;
   } finally {
     rendre();

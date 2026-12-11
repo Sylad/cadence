@@ -29,7 +29,7 @@ moteur:
       lancer: 'ssh dark "cd ~/projets/{projet} && cadence run \"Lot {lot}\" --lot {lot} --hors-ordre --fond"'
       etat: 'ssh dark cat ~/.cadence/runs-en-cours.json'
       recuperer: 'ssh dark "cd ~/projets/{projet} && git push origin HEAD:refs/heads/lot/{lot}"'   # optional
-      version: 'ssh dark cadence --version'   # optional: nothing is launched there unless it prints the lead's version
+      version: 'ssh dark cadence --version --empreinte'   # optional: nothing is launched there unless it runs the lead's code
 ```
 
 - `lancer` is run with `sh -c` in the project's folder and must hand back within the machine's `delai` (600 s by default, room
@@ -51,15 +51,30 @@ moteur:
   included. A failing or unreadable `etat` is never read as an empty machine: nothing is launched there, and it is a hole.
   [`cadence suivant`](lead.md#suivant) runs the same commands (L1020): a lot running on a machine is never proposed to resume.
 - `recuperer` is run once when a lot the engine launched is no longer running on its machine (after `grace`).
-- `version` (L1073) prints the cadence version of the machine (30 s at most). The run there plays its gate with that cadence, the
-  lead delivers with its own: on 04-12 a `porte.testReplay` on a composed gate was accepted by a remote 2.0.x and refused at the
-  lead's gate (code 2) after a green run. Read again before each pass that would launch on the machine (never kept), it must be the
-  lead's version exactly (`3.1.1` is not `3.1.10` nor `3.1.1-rc1`; a leading `v` is allowed), alone on the last line of the output;
-  otherwise the place stays free and it is a hole: `cadence 2.0.21 sur dark, 3.1.1 ici : rien lancé : …` (update the machine). A
-  failing or unreadable command (ssh down: `version de cadence en échec (code 255 : …)`) is never read as a version: nothing is
-  launched. Without the key nothing is checked. Limit: two builds with the same version number (a lead on an unpublished dev copy)
-  look the same. Independently of this key, a project whose `cadence.yaml` the lead's delivery gate would refuse is skipped by
-  [`cadence suivant`](lead.md#suivant), so the engine never launches it.
+- `version` (L1073) prints the identity of the machine's cadence: `cadence --version --empreinte` gives `3.1.1+0a1b2c3d4e5f`, the
+  version and a fingerprint of the sources of the code it runs (30 s at most). The run there plays its gate with that code, the lead
+  delivers with its own: on 04-12 a `porte.testReplay` on a composed gate was accepted by a remote 2.0.x and refused at the lead's gate
+  (code 2) after a green run. The fingerprint covers the files git tracks in `src/`, `v2/src/`, `bin/`, the published scripts (`files`
+  of `package.json`) and `package-lock.json`, as they are in the folder. It never reads a built file: `tsc` does not empty `dist/`, so
+  two copies at the same commit have the same fingerprint whatever stale files their `dist/` keeps. A plan commit, a doc, a test or a
+  test tool of `scripts/` does not change it; an uncommitted change to a tracked source does. A published package has no git and so
+  no fingerprint: it prints its number alone and says why on stderr; to compare two machines, run each from a git copy of cadence at
+  the same commit. A dev copy whose `dist/` was not rebuilt after a source changed (a `git pull` without `npm run prepare`: a tracked
+  file of `src/` or `v2/src/` is newer than the last build) does not run what its fingerprint would say: the command fails (code 1)
+  with `dist/ pas reconstruit dans … (src/… modifié après le dernier build) — y lancer npm run prepare`. Both identities are read
+  again before each launch (never kept: a launch lasts up to `delai`, the machine may change code meanwhile; the lead's is computed
+  only for a machine that has the key) and must be equal, alone on the last line of the output; otherwise the place stays free and it
+  is a hole that says why: `cadence 2.0.21 sur dark, 3.1.1 ici : rien lancé : …` (update the machine), `… mais code différent
+  (empreinte … là-bas, … ici …)` (same number, sources of another commit or changed without a commit: put both copies at the same
+  commit; rebuilding does not change a fingerprint), `… sans empreinte du code …` (a bare `cadence --version`, a cadence that does not
+  know `--empreinte`, or a published package: never taken for the same code, on the machine or on the lead), `identité du
+  code du lead illisible (…)` (the lead's own identity could not be computed: its `dist/` is not rebuilt, or a file moved during a
+  `git pull`; lots already launched at this passage stay recorded).
+  A failing or unreadable command (ssh down: `version de cadence en échec (code 255 : …)`) is never read as a
+  version: nothing is launched. Without the key nothing is checked. Limit: the machine may still change between the last reading and
+  the launch itself. Independently of this key, a project whose `cadence.yaml` the lead's delivery gate would refuse, in the working
+  tree or at `HEAD`, is skipped by [`cadence suivant`](lead.md#suivant), so the engine never launches it; and the gate of
+  [`cadence run`](v2/2026-11-09-cadence-run.md) judges the `cadence.yaml` it integrates with the same rule.
 - A step proper to one plan (starting the lot in a plan kept by another tool, for instance) belongs to `lancer` or to the plan's
   adapter, not to the engine. The engine writes nothing to any plan.
 

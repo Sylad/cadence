@@ -4,7 +4,7 @@ import { checkTestRelated, checkTestReplay, readGateTest, type GateTest } from '
 import { readLanguage, type Language } from '../language.js';
 import { booleanKey, isObject, readYamlKey } from '../config/yaml-keys.js';
 import { clePorte, inconnuesDePorte, PORTE_KEYS, REFUS_ANCIENNE_CLE } from '../../scripts/cle-porte.mjs';
-import { RafError } from '../plan/plan.js';
+import { RafError } from '../plan/plan-types.js';
 
 /**
  * Clé `porte:` de cadence.yaml : ce que lisent la porte (`cadence verify --gate`, `cadence run`),
@@ -101,8 +101,12 @@ export interface PorteConfig {
  * lecteurs taisent (il a sa propre erreur) : ce refus-là, chaque lecteur le dit (`refus` : la raison, qui nomme `cadence migrate` ou la fusion à la main).
  */
 export class PorteRefusee extends RafError {
-  constructor(file: string, readonly refus: string) {
+  // champ déclaré, pas une propriété de paramètre : la porte de cadence run charge ce module en TypeScript effacé (node, strip-only) dans ses tests
+  // en vrais processus (v2/test/fond/ts.mjs, L1073)
+  readonly refus: string;
+  constructor(file: string, refus: string) {
     super(`${file} : ${refus}`);
+    this.refus = refus;
   }
 }
 

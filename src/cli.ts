@@ -34,6 +34,7 @@ import { canalLine, distTags, releaseStable } from './release/release-stable.js'
 import { buildCtx, parseCli, type Ctx, type EarlyCtx, type Io } from './cli/context.js';
 import { withDerivedHint } from './cli/derived-hint.js';
 import { RUN_SESSION_VAR } from './proc.js';
+import { imprimerIdentite } from './empreinte-du-code.js';
 
 export type { Io } from './cli/context.js';
 export { ensureGitignore } from './cli/setup-commands.js';
@@ -123,6 +124,7 @@ Une seule aide : « raf --help », « cadence --help » et « cadence help » im
   cadence ref corpus <dossier> [--sans-rendu]   écrit le corpus synthétique à vérité connue (7 pièges : texte ambigu levé par une figure, figure qui contredit, table en image, gabarit BUFR, contrôle translucide, page Proposal, scan bruité) : par cas document.html et attendu.json, puis document.pdf et page-<n>.png (1700×2200) rendus par Playwright (CADENCE_PLAYWRIGHT = dossier du paquet) ; dossier existant ou Playwright introuvable : code 2
   cadence release stable <x.y.z> [--reason "<correctif bloquant>"]   avance le canal stable (dist-tag npm) sur une version publiée, une fois par semaine après le banc du samedi (refus à moins de 6 jours de la précédente ou en arrière, sauf correctif avec sa raison) ; n'écrit rien, imprime le tag stable/v<x.y.z> et le npm dist-tag add du lead (L972, docs/canaux.md)
   cadence --version --canal   la version installée et son canal npm (stable, latest ou hors canal), lu au registre
+  cadence --version --empreinte   la version et l'empreinte des sources du code exécuté (3.1.1+0a1b2c3d4e5f : src/, v2/src/, bin/, scripts publiés, verrou des dépendances ; jamais dist/), comparée par le moteur entre le lead et une machine (L1073)
   cadence release patch|minor|major [--dry-run] [--force-niveau "<raison>"]   prépare le commit de version (package.json, package-lock.json, plugin.json, marketplace.json, CHANGELOG.md, qui assemble les fragments de changelog.d/ s'il existe et les retire) sans commiter ni publier ; écrit les formes manquantes de docs/whats-new.md (L753) et les vérifie, rejoue la CI de publication dans un clone jetable du commit de version (--dry-run aussi, sur le commit simulé, L918) et imprime les étapes du lead : refus sur un arbre sale, un [Unreleased] vide sans fragment, un fragment mal formé, une version déjà taguée ou un niveau sous celui que dicte le CHANGELOG (Added → minor, Removed ou entrée **Breaking** → major, L1041 ; --force-niveau et sa raison, écrite dans la section de la version, pour passer outre)
   cadence release patch|minor|major --suite | release --suite   prépare puis joue elle-même les étapes du lead (commit de version, tag, porte, éval enveloppée par scripts/eval-plugin.mjs, push, suivi du run, npm view, mise à jour du plugin), arrêtée au premier rouge (tag retiré à la porte ou à l'éval) ; sans patch|minor|major, reprend la release préparée là où git la montre (L924)
   cadence verify [--retry s] [--sha rév]   rejoue deliver.verify hors livraison : 0 vert (et, au sha de la dernière livraison rouge, l’inscrit au journal des livraisons), 1 effet rouge, 2 rien à vérifier
@@ -173,7 +175,9 @@ export function run(argv: string[], io: Io): number | Promise<number> {
     if (argv[0] === '--version' || argv[0] === '-v') {
       const own = ownPackage();
       // « --version --canal » demande au registre sur quel canal (stable, latest) est la version installée.
-      io.out(argv[1] === '--canal' ? canalLine(own.version, own.name, distTags(own.name, io.env)) : own.version);
+      // L1073 : « --version --empreinte » ajoute l'empreinte des sources du code exécuté, que le moteur compare entre le lead et une machine.
+      if (argv[1] === '--empreinte') return imprimerIdentite(io);
+      else io.out(argv[1] === '--canal' ? canalLine(own.version, own.name, distTags(own.name, io.env)) : own.version);
       return 0;
     }
     // Commande retirée : tous ses modes répondent par ce qui la remplace, avant toute lecture du plan.

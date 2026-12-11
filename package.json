@@ -63,6 +63,8 @@
     "scripts/contexte-runs.d.mts",
     "scripts/plafond-memoire.mjs",
     "scripts/plafond-memoire.d.mts",
+    "scripts/config-du-lead.mjs",
+    "scripts/config-du-lead.d.mts",
     "scripts/attente-fin-run.mjs",
     "scripts/creneau-run.mjs",
     "scripts/creneau-run.d.mts",

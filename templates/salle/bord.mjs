@@ -239,3 +239,16 @@ export function bandeauNonLues(vue, maintenant = Date.now()) {
       + (g.contour ? `les runs de ${p ? 'leur' : 'sa'} dernière lecture restent dessinés en contour (« lue à… »)` : 'runs inconnus') };
   });
 }
+
+/** La clé du navigateur (localStorage) où la page garde le tri de l'océan choisi. */
+export const CLE_TRI_OCEAN = 'cadence.salle.tri-ocean';
+/** Le tri de l'océan d'après le choix gardé : « priorite » s'il est écrit tel quel, sinon « commits », le défaut (D-63, spec v3 § 2 point 6). */
+export const triOcean = (garde) => (garde === 'priorite' ? 'priorite' : 'commits');
+/**
+ * L'océan dans l'ordre choisi (D-63, décision de Sylvain du 11-12) : « commits », du plus grand au plus petit compte des 30 derniers jours, à
+ * égalité dans l'ordre `priority:` (le rang), un compte illisible (git en échec, « — ») en dernier ; « priorite », l'ordre `priority:`.
+ */
+export function trierOcean(projets, tri) {
+  const rang = (a, b) => a.rang - b.rang;
+  return [...projets].sort(tri === 'priorite' ? rang : (a, b) => (b.commits30 ?? -1) - (a.commits30 ?? -1) || rang(a, b));
+}

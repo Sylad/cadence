@@ -125,17 +125,22 @@ function ligneEspaces(ligne: string): [string, string, string, string, string] |
 
 /**
  * Les lignes d'un journal au format documenté ; une ligne mal formée (moins de cinq champs, heure illisible) est sautée. La machine d'une ligne est
- * celle qu'elle nomme, sinon aucune (spec v3, R3 : le 11-12, tout le fil était attribué à la machine de la source).
+ * celle qu'elle nomme, sinon aucune (spec v3, R3 : le 11-12, tout le fil était attribué à la machine de la source). Un appel lit un fichier : la
+ * n-ième ligne identique (n ≥ 2) porte `fois: n`.
  */
 export function lireJournal(texte: string, o: { maintenant: Date; source?: string }): Evenement[] {
-  const evs: Evenement[] = [];
+  const evs: Evenement[] = [], vues = new Map<string, number>();
   for (const ligne of texte.split('\n')) {
     if (!ligne.trim() || ligne.startsWith('#')) continue;
     const [h, type, machine, lot, ...reste] = ligne.includes('\t') ? ligne.split('\t') : (ligneEspaces(ligne) ?? []);
     const heure = h ? heureDe(h.trim(), o.maintenant) : null;
     if (!heure || !vide(type) || reste.length === 0) continue;
     const source = o.source ? { source: o.source } : {};
-    evs.push({ heure, type: vide(type).toLowerCase(), machine: vide(machine), lot: vide(lot), texte: reste.join('\t').trim(), ...source });
+    const ev: Evenement = { heure, type: vide(type).toLowerCase(), machine: vide(machine), lot: vide(lot), texte: reste.join('\t').trim(), ...source };
+    // L1126/t4 (revue de t9) : une ligne identique à une ligne déjà lue de ce fichier est un autre événement, elle porte son rang (`fois`)
+    const cle = JSON.stringify([ev.heure, ev.type, ev.machine, ev.lot, ev.texte]), fois = (vues.get(cle) ?? 0) + 1;
+    vues.set(cle, fois);
+    evs.push(fois > 1 ? { ...ev, fois } : ev);
   }
   return evs;
 }

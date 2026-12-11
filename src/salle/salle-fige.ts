@@ -2,7 +2,7 @@
 // la machine qui l'écrit s'arrête (portable fermé, synchro coupée) : sans cette règle, ses runs resteraient « en vol » sans fin. Au-delà de
 // 5 min, l'instantané est dit figé. Les runs d'une machine figée ou injoignable ne sont jamais dits « bloqués » pour leur âge (L1126/t7) : ils
 // restent ceux de sa dernière lecture, et c'est la machine qui dit qu'elle n'est plus lue.
-import type { MachineSalle } from './salle-types.js';
+import type { EtatMachine, MachineSalle } from './salle-types.js';
 
 /** L'âge au-delà duquel un instantané qui ne change plus est dit figé (une machine distante est relue toutes les 10 s). */
 export const FIGE_APRES_MS = 5 * 60_000;
@@ -34,4 +34,28 @@ function estFigee(s: SuiviLu, maintenant: number): boolean {
 export function aLInstant(lue: MachineSalle | undefined, suivi: SuiviLu | undefined, t: Date): MachineSalle | undefined {
   const figee = !!lue && !lue.erreur && !!suivi && estFigee(suivi, t.getTime());
   return lue && figee ? { ...lue, figeDepuis: suivi!.lu } : lue;
+}
+
+/** L'instant le plus récent que connaît un instantané : le dernier signe de vie, la fin ou une étape d'un de ses runs, une de ses lignes (hors panne). */
+function avancee(e: EtatMachine): number {
+  const heures = [...e.runs.flatMap((r) => [r.debut, r.dernier, r.fin, ...r.etapes.map((x) => x.debut)]),
+    ...(e.evenements ?? []).filter((v) => !v.panne).map((v) => v.heure)];
+  return Math.max(0, ...heures.map((h) => (h ? Date.parse(h) : NaN)).filter((t) => !Number.isNaN(t)));
+}
+
+/**
+ * Pourquoi l'instantané reçu ne remplace pas celui qu'on garde, en mots pour la page (rien : il le remplace).
+ * - Plus ancien : son heure `lu` est plus ancienne (revue L1126/t1 : un fichier synchronisé en retard).
+ * - Moins avancé (L1126/t4, revue de t9) : même `lu`, contenu différent — avant, le dernier arrivé écrasait l'autre en silence. Le plus avancé
+ *   reste (`avancee`) ; aussi avancés, celui dont le texte JSON est le plus grand : le même gagne quel que soit l'ordre d'arrivée.
+ * Le même instantané relu, ou un `lu` plus récent, remplace.
+ */
+export function enRetard(recu: EtatMachine, garde: EtatMachine | undefined): string | undefined {
+  if (!garde) return undefined;
+  const d = Date.parse(recu.lu) - Date.parse(garde.lu);
+  if (d !== 0) return d < 0 ? 'plus ancien que celui affiché' : undefined;
+  const a = JSON.stringify(recu), b = JSON.stringify(garde);
+  if (a === b) return undefined;
+  const ecart = avancee(recu) - avancee(garde);
+  return ecart < 0 || (ecart === 0 && a < b) ? 'moins avancé que celui affiché, lu à la même heure' : undefined;
 }

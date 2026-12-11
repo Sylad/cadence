@@ -5,7 +5,7 @@
 // 24 h d'un run non prouvé) sont retirés avec ces comportements ; test/salle-t8-l1126.test.ts joue la règle qui les remplace. Restent ici les
 // signaux de bord : la clé d'une ligne (fil et compteurs du jour) et l'absence de règle d'âge dans le code.
 process.env.TZ = 'Europe/Paris';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ConfigSalle, MachineConfig } from '../src/salle/salle-config.js';
@@ -18,12 +18,16 @@ const a = (hm: string) => new Date(`2026-12-11T${hm}:00+01:00`);
 const fermer: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const f of fermer.splice(0).reverse()) await f(); });
 
-/** Une salle de deux machines distantes non lues, `big` et `tour`, et un journal du moteur : la vue à `hm`, le journal fait de `lignes`. */
-async function voir(hm: string, lignes: string[]): Promise<VueSalle> {
+/**
+ * Une salle de deux machines distantes non lues, `big` et `tour`, et un journal du moteur : la vue à `hm`, le journal fait de `lignes` ;
+ * `chemins` : le même journal déclaré sous autant de chemins (un journal partagé lu par deux chemins).
+ */
+async function voir(hm: string, lignes: string[], chemins = 1): Promise<VueSalle> {
   const d = tempDir(), journal = join(d, 'moteur.log');
   writeFileSync(journal, lignes.map((l) => `2026-12-11 ${l}\n`).join(''));
+  for (let i = 1; i < chemins; i++) symlinkSync(journal, join(d, `moteur-${i}.log`));
   const machines = [{ nom: 'big', libelle: '', lire: 'ssh', hote: 'big' }, { nom: 'tour', libelle: '', lire: 'ssh', hote: 'tour' }] as MachineConfig[];
-  const config: ConfigSalle = { machines, sources: [{ nom: 'moteur', fichier: journal }], bloqueApresMin: 20, port: 0, fichier: null };
+  const config: ConfigSalle = { machines, sources: [{ nom: 'moteur', fichier: journal }, ...Array.from({ length: chemins - 1 }, (_, i) => ({ nom: 'moteur', fichier: join(d, `moteur-${i + 1}.log`) }))], bloqueApresMin: 20, port: 0, fichier: null };
   const s = serveurSalle({ config, dossiers: [], projets: [], env: {}, maintenant: () => a(hm), compterCommits: async () => 0,
     lireDistante: () => Promise.reject(new Error('ssh: connect to host tour port 22: Connection refused')) });
   fermer.push(s.fermer);
@@ -39,9 +43,19 @@ describe('L1126/t7 mineur 3 : la clé d’une ligne inclut sa machine', () => {
     expect(v.machines.flatMap((m) => m.runs)).toEqual([]);
   });
 
-  it('l’autre côté : la même ligne écrite deux fois (un journal lu par deux chemins) reste une ligne, un lancé', async () => {
-    const v = await voir('08:10', ['08:00 LANCÉ tour p:L1', '08:00 LANCÉ tour p:L1']);
+  // L1126/t4 (revue de t9) : ce test écrivait la ligne deux fois dans UN fichier et attendait une ligne — c'était le défaut (deux vrais LANCÉ
+  // identiques n'en faisaient qu'un). Le cas qu'il nomme, un journal lu par deux chemins, est maintenant joué tel quel ; deux lignes d'un même
+  // fichier sont deux lancements.
+  it('l’autre côté : la même ligne lue deux fois (un journal lu par deux chemins) reste une ligne, un lancé', async () => {
+    const v = await voir('08:10', ['08:00 LANCÉ tour p:L1'], 2);
     expect([v.evenements.filter((e) => e.type === 'lancé').length, v.compteurs!.lances]).toEqual([1, 1]);
+  });
+
+  it('L1126/t4 : la même ligne écrite deux fois dans le journal est deux lancements, lue par un chemin ou par deux', async () => {
+    for (const chemins of [1, 2]) {
+      const v = await voir('08:10', ['08:00 LANCÉ tour p:L1', '08:00 LANCÉ tour p:L1'], chemins);
+      expect([v.evenements.filter((e) => e.type === 'lancé').length, v.compteurs!.lances], `${chemins} chemin(s)`).toEqual([2, 2]);
+    }
   });
 });
 

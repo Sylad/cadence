@@ -143,7 +143,9 @@ lot never share it, on one machine or on two.
 Every other line (`REVUE`, `LIVRÉ`, a question…) belongs to the last run of its lot launched before it, on its machine when the
 line names one: only `LANCÉ` and `etape` lines get the 10 minutes ahead. « À bord » shows the lines of one run only, up to the
 launch of the next run of the same lot. A line written once but read twice (two sources, or a local log also exported by a remote
-machine) is one line: same time, type, lot and text. An ISO time with `Z`, an offset or milliseconds is read at its instant.
+machine) is one line: same time, type, machine, lot and text, and same rank among the identical lines of its file. Two identical
+lines of one file are two events (two real `LANCÉ` of one lot on one machine in the same minute count for two): each reader of the
+file numbers them the same way (field `fois` of the second and next ones in `cadence salle --etat`). An ISO time with `Z`, an offset or milliseconds is read at its instant.
 
 ## A machine that cannot be read
 
@@ -218,7 +220,11 @@ machines are two lines: a line read through several machines counts once only wh
   (`pré-lecture …: diff-….md`). Under them, the last 4 lines
   of this run, each named by the box that wrote it (Moteur, Session, Porte…). The engine's lines of a remote machine (`--etat`)
   open the Moteur box and « lancé par le moteur » as local ones do.
-- **Fil de bord**: the last 12 events, one line each (cut with « … », whole on hover). **L'océan**: the commits of each project over the last 30 days.
+- **Fil de bord**: the last 12 events, one line each (cut with « … », whole on hover).
+- **L'océan**: the commits of each project over the last 30 days, sorted by commits, most first (ties: the order of `priority:`;
+  a project whose git cannot be read, « — », comes last). In the header of its card, « Trier : commits · priorité » switches to the
+  order of `priority:` and back. The choice is kept in the browser (localStorage, key `cadence.salle.tri-ocean`); with none kept,
+  commits. The active button is underlined and carries `aria-pressed`; each button is at least 28 px high and wide.
 
 | State | What the page shows |
 |---|---|
@@ -227,7 +233,7 @@ machines are two lines: a line read through several machines counts once only wh
 | question | amber plane « question posée · hors place », a light banner under the title with the command to answer; past 2 h, the banner only |
 | blocked, less than 24 h | red plane in the sky, « bloqué depuis N min » |
 | stopped (process interrupted or dead) | out of the sky, in the folded line « N runs arrêtés », « arrêté vers HH:MM » |
-| blocked or waiting for quota, no sign of life for more than 24 h | out of the sky, in a folded line under it with `cadence run --clore <id>`; a question never folds: past 2 h it is in the banner only |
+| blocked or waiting for quota, no sign of life for more than 24 h | out of the sky, in a folded line under it with `cadence run --clore <id>`; a question never folds by age (past 2 h it is in the banner only); it folds, like any stopped or waiting run, once its lot is launched again (« relancé à HH:MM ») |
 | no source for a box or a column | the box or the column is absent |
 | loading | grey shapes for 1 s at most, then « connexion… » |
 | wrong `salle:` key | the error and the path of the key, instead of the page |
@@ -258,7 +264,9 @@ machines are two lines: a line read through several machines counts once only wh
 ## Reliability and cost
 
 The room reads the state files and the sources every 2 s:
-- A remote snapshot older than the one shown (a file synced late) does not replace it.
+- A remote snapshot older than the one shown (a file synced late) does not replace it. Two different snapshots read at the same
+  time (same `lu`) no longer replace each other by order of arrival: the more advanced one stays (the latest sign of life, end,
+  step or log line it knows), and between two equally advanced ones always the same (their JSON text compared).
 - A state file caught while it is being written (cut JSON) gives the run of the previous read, not a run that vanishes and
   comes back.
 - With 0 runs, the page explains how to launch one; with 30 runs, every one is on the map, labels apart.

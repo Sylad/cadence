@@ -3,7 +3,7 @@
 // sa colonne avec le temps passé dans son étape, saute à la colonne suivante quand l'étape change (0,6 s, sa traînée avec lui), un éclair marque
 // une intégration, une ligne neuve entre dans le fil, un compteur qui change s'anime. Les règles (colonnes, cases, états) sont dans
 // disposition.mjs et bord.mjs, sans DOM.
-import { bandeauNonLues, caseDeLigne, casesDuRun, cielInconnu, couleurDuMot, etatsDeLaVue, journalDuRun, libelleEnVol, ligneRepliee, metaDuRun, motDe, panneDe as panneDeLaMachine, raisonNonLue, reponseQuestion, texteQuestion, titreReplies } from './bord.mjs';
+import { bandeauNonLues, caseDeLigne, casesDuRun, cielInconnu, CLE_TRI_OCEAN, couleurDuMot, etatsDeLaVue, journalDuRun, libelleEnVol, ligneRepliee, metaDuRun, motDe, panneDe as panneDeLaMachine, raisonNonLue, reponseQuestion, texteQuestion, titreReplies, trierOcean, triOcean } from './bord.mjs';
 import { boitesEtiquettes, cleRun, colonnesDe, couleurAppareil, couper as couperTexte, disposerCarte, etiquetteRun, horsDuCiel, lueA, memoireCarte,
   RANGEES_DEFAUT, recouvre, sousEtiquette, surLaCarte, texteLueA } from './disposition.mjs';
 
@@ -42,7 +42,7 @@ let vue = null, choisi = null, evVus = null, dureeRendu = 0, vuesRecues = 0, der
 const memoire = memoireCarte();
 /** Le statut de chaque run à la vue d'avant (les runs de cette vue seulement) : un run vu en vol puis intégré arrive à Intégré sous nos yeux. */
 let statutsVus = new Map();
-const cle = (e) => JSON.stringify([e.heure, e.type, e.machine, e.lot, e.texte, e.run ?? '']);
+const cle = (e) => JSON.stringify([e.heure, e.type, e.machine, e.lot, e.texte, e.run ?? '', e.fois ?? 1]);
 /** La clé du run d'un événement : celle de cleRun pour son run. */
 const cleEv = (e) => (e.run ? cleRun({ machine: e.machine, id: e.run }) : '');
 const tousRuns = () => (vue?.machines ?? []).flatMap((m) => m.runs);
@@ -282,10 +282,26 @@ function fil() {
   evVus = new Set(vue.evenements.map(cle));
 }
 
-/** L'océan : les commits des 30 derniers jours de chaque projet, dans l'ordre priority: (celui de la vue). */
+/**
+ * Le tri de l'océan (D-63) : « commits » par défaut, ou le choix gardé dans le navigateur. Un navigateur qui refuse localStorage garde le choix
+ * le temps de la page.
+ */
+let tri = 'commits';
+try { tri = triOcean(localStorage.getItem(CLE_TRI_OCEAN)); } catch { /* localStorage refusé : le défaut */ }
+function trier(choix) {
+  tri = triOcean(choix);
+  try { localStorage.setItem(CLE_TRI_OCEAN, tri); } catch { /* le choix vaut pour cette page */ }
+  if (vue) ocean();
+}
+
+/**
+ * L'océan : les commits des 30 derniers jours de chaque projet, du plus grand au plus petit compte, ou dans l'ordre priority: (le sélecteur
+ * « Trier : commits · priorité » de l'en-tête, dont le bouton actif est dit par aria-pressed et souligné).
+ */
 function ocean() {
+  for (const b of document.querySelectorAll('#tri button')) b.setAttribute('aria-pressed', String(b.dataset.tri === tri));
   const max = Math.max(1, ...vue.projets.map((p) => p.commits30 ?? 0));
-  $('echelle').innerHTML = vue.projets.map((p) => `<div class="bar"><span class="n" title="${esc(p.nom)}">${esc(p.nom)}</span><span class="track"><span class="fill" style="width:${((p.commits30 ?? 0) / max * 100).toFixed(1)}%;display:block">`
+  $('echelle').innerHTML = trierOcean(vue.projets, tri).map((p) => `<div class="bar"><span class="n" title="${esc(p.nom)}">${esc(p.nom)}</span><span class="track"><span class="fill" style="width:${((p.commits30 ?? 0) / max * 100).toFixed(1)}%;display:block">`
     + `</span></span><span class="v">${p.commits30 ?? '—'}</span></div>`).join('') || '<p class="dim">Aucun projet dans ce dossier.</p>';
 }
 
@@ -331,6 +347,7 @@ window.salleEtat = () => ({ vues: vuesRecues, rendreMs: dureeRendu, rangs: memoi
   noeuds: document.getElementsByTagName('*').length });
 
 document.addEventListener('click', (ev) => { const el = ev.target.closest('[data-run]'); if (el) choisir(el.dataset.run); });
+$('tri').addEventListener('click', (ev) => { const b = ev.target.closest('button[data-tri]'); if (b) trier(b.dataset.tri); });
 document.addEventListener('keydown', (ev) => { const el = ev.target.closest?.('[data-run]'); if (el && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); choisir(el.dataset.run); } });
 new ResizeObserver(() => { if (vue) carte(); }).observe($('fig')); // avant la première vue, rien à dessiner
 /** La relecture périodique : jamais pendant un saut de colonne (une vue vient d'arriver). */

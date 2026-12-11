@@ -50,7 +50,13 @@
       <ul class="feed" id="fil"><li class="squelette"><span class="sq"></span></li><li class="squelette"><span class="sq"></span></li><li class="squelette"><span class="sq"></span></li></ul>
     </div>
     <div class="box">
-      <h2>L'océan : commits des 30 derniers jours</h2>
+      <div class="oh">
+        <h2>L'océan : commits des 30 derniers jours</h2>
+        <div class="tri" id="tri" role="group" aria-label="Trier l'océan"><span>Trier :</span>
+          <button type="button" data-tri="commits" aria-pressed="true">commits</button>
+          <span aria-hidden="true">·</span>
+          <button type="button" data-tri="priorite" aria-pressed="false">priorité</button></div>
+      </div>
       <div class="bars" id="echelle"><span class="sq"></span><span class="sq"></span><span class="sq"></span></div>
     </div>
   </div>

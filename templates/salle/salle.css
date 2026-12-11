@@ -173,3 +173,11 @@ body.faux #chiffres,body.faux #sous-titre,body.faux #carte-bloc,body.faux #bord,
   .r{padding:6px 10px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* L'océan (D-63) : le titre et, à sa droite, « Trier : commits · priorité » ; le bouton actif est souligné (et aria-pressed), cibles de 28 px au moins */
+.oh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 14px;margin:0 0 10px}
+.oh h2{margin:0}
+.tri{display:flex;align-items:center;gap:4px;font-size:14px;color:var(--dim);white-space:nowrap}
+.tri button{min-height:28px;min-width:28px;padding:2px 6px;border:0;border-radius:4px;background:none;color:var(--dim);font:inherit;cursor:pointer}
+.tri button:hover{color:var(--ink)}
+.tri button[aria-pressed="true"]{color:var(--ink);font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
+.tri button:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}

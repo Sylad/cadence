@@ -9,7 +9,7 @@ import type { ConfigSalle, MachineConfig } from './salle-config.js';
 import {
   compteursDuJour, dedoublonner, etapesDesSources, filDeBord, livraisonConnue, lotConnu, prelectureConnue, projetConnu,
 } from './salle-evenements.js';
-import { aLInstant, suivreLu, type SuiviLu } from './salle-fige.js';
+import { aLInstant, enRetard, suivreLu, type SuiviLu } from './salle-fige.js';
 import { runsLocaux } from './salle-local.js';
 import { commits30, echelle, journalDeLivraisons, worktreesDesProjets } from './salle-projets.js';
 import { heurePanne, JOUR_MS, lireMachineDistante, lireSources, type Pannes } from './salle-sources.js';
@@ -160,7 +160,8 @@ export function serveurSalle(e: EntreesSalle) {
   const commits = new Map<string, number | null>(), clients = new Set<ServerResponse>();
   const memoire = new Map<string, unknown>(), pannes: Pannes = new Map(), pannesDistantes: Pannes = new Map();
   /** L'heure `lu` de chaque machine distante, suivie d'une lecture à l'autre : un instantané qui ne change plus est figé (salle-fige.ts). */
-  const suivi = new Map<string, SuiviLu>();
+  /** Et son dernier instantané retenu, celui que la vue dessine : enRetard lui compare le suivant. */
+  const suivi = new Map<string, SuiviLu>(), retenus = new Map<string, EtatMachine>();
   // le journal de cadence deliver d'un projet (colonne « En prod ») : relu avec les commits, toutes les 5 min
   let envoyee = '', comptage = false, ferme = false, livraisons = journalDeLivraisons(e.projets);
   let vue = composerVue(e.config.machines.map(() => undefined), [], { config: e.config, projets: e.projets, commits, maintenant: maintenant(), livraisons });
@@ -184,12 +185,12 @@ export function serveurSalle(e: EntreesSalle) {
     if (enCours.has(m.nom) || ferme) return;
     enCours.add(m.nom);
     try {
-      const lu = await lireDistante(m), avant = machines.get(m.nom);
-      // revue L1126/t1 : un instantané plus ancien que celui affiché (fichier synchronisé en retard) ne le remplace pas. Si la dernière lecture
-      // avait échoué, son erreur ne dit plus vrai : la machine dit qu'elle ne rend qu'un instantané plus ancien que les données dessinées.
-      if (avant?.lu && Date.parse(lu.lu) < Date.parse(avant.lu)) {
-        if (avant.erreur) machines.set(m.nom, { ...avant, erreur: `instantané du ${new Date(lu.lu).toTimeString().slice(0, 8)}, plus ancien que celui affiché` });
-      } else {
+      const lu = await lireDistante(m), avant = machines.get(m.nom), retard = enRetard(lu, retenus.get(m.nom));
+      // revue L1126/t1 : un instantané plus ancien que celui affiché (fichier synchronisé en retard) ne le remplace pas ; L1126/t4 : ni un instantané
+      // du même `lu` moins avancé que lui (enRetard). Si la dernière lecture avait échoué, son erreur ne dit plus vrai : la machine dit ce qu'elle rend.
+      if (retard && avant?.erreur) machines.set(m.nom, { ...avant, erreur: `instantané du ${new Date(lu.lu).toTimeString().slice(0, 8)}, ${retard}` });
+      if (!retard) {
+        retenus.set(m.nom, lu);
         evsDistants.set(m.nom, lu.evenements ?? []);
         sourcesDistantes.set(m.nom, lu.sources ?? []);
         suivi.set(m.nom, suivreLu(suivi.get(m.nom), lu.lu, maintenant().getTime()));

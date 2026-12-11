@@ -90,7 +90,7 @@ export function filDeBord(runs: RunSalle[], sources: Evenement[], bloqueApresMin
   const vus = new Set<string>();
   const tries = tous
     .filter((e) => {
-      const k = JSON.stringify([e.heure, e.type, e.machine, e.lot, e.texte, e.run ?? '', !!e.panne]); // deux runs d'un même lot lancés à la même seconde restent deux
+      const k = JSON.stringify([e.heure, e.type, e.machine, e.lot, e.texte, e.run ?? '', !!e.panne, e.fois ?? 1]); // deux runs d'un même lot lancés à la même seconde restent deux
       return !vus.has(k) && !!vus.add(k);
     })
     .sort((a, b) => b.heure.localeCompare(a.heure));
@@ -102,9 +102,11 @@ const memeJour = (iso: string, maintenant: Date) => new Date(iso).toDateString()
 /**
  * La clé d'une ligne de source, sans sa source : la même ligne d'un journal lue ici et par une machine distante est une ligne. La machine en
  * fait partie (L1126/t7, revue de t6, mineur 3) : c'est celle que la ligne écrit (spec v3, R3), la même d'où qu'on la lise, et deux `LANCÉ` du
- * même lot à la même minute sur deux machines sont deux lancements.
+ * même lot à la même minute sur deux machines sont deux lancements. Son rang dans son fichier aussi (`fois`, L1126/t4, revue de t9) : deux vrais
+ * `LANCÉ` du même lot, même machine, même minute, même texte sont deux lignes du journal, donc deux lancements ; chaque lecteur du fichier leur
+ * donne les mêmes rangs, et la n-ième d'un lecteur est la n-ième d'un autre.
  */
-const cleLigne = (e: Evenement) => JSON.stringify([e.heure, e.type, e.machine, e.lot, e.texte]);
+const cleLigne = (e: Evenement) => JSON.stringify([e.heure, e.type, e.machine, e.lot, e.texte, e.fois ?? 1]);
 
 /**
  * Les lignes des sources, chacune une fois (revue du 10-12 23 h 45 : un journal partagé, lu ici et exporté par `cadence salle --etat` de deux

@@ -54,6 +54,11 @@ export interface Evenement {
   source?: string;
   /** Une source illisible : un état qui dure, daté de l'apparition de son message, montré tant qu'il dure (même au-delà de 24 h). */
   panne?: boolean;
+  /**
+   * Le rang de cette ligne parmi les lignes identiques de son fichier (même heure, type, machine, lot et texte), à partir de la deuxième (L1126/t4) :
+   * deux vrais `LANCÉ` de la même minute sont deux événements, la même ligne lue par deux lecteurs du fichier n'en est qu'un.
+   */
+  fois?: number;
 }
 
 export interface MachineSalle {

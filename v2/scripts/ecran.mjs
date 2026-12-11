@@ -13,10 +13,14 @@
 // --remote-debugging-port), puis Chromium sans tête en SwiftShader ; chacun n'est gardé que si WebGL y marche, et la sortie dit lequel a servi.
 // Revue de L1086 : une capture ratée par CDP (l'app hors de vue d'un Chrome distant, le lien tombé) ou un canvas vide y est reprise une fois en SwiftShader ;
 // « dessiné » se lit sur le PNG écrit lui-même, aux seuls points où le canvas est au premier plan ; une capture n'en écrase jamais une autre (préfixe suivant).
+// Seconde revue (bd07e2a9) : « au premier plan » se mesure sur des pixels (le canvas repeint en noir puis en blanc après la capture), plus par elementFromPoint
+// (qui ne voit pas un calque en pointer-events: none et exigeait 32 px de canvas autour de chaque point) ; un canvas caché ou hors de la fenêtre n'est pas jugé ;
+// la reprise ne remplace une capture du Chrome joint que par une capture qui dessine au moins autant, largeur par largeur ; une page en erreur HTTP dans le
+// navigateur alors que la recette la reçoit au même moment est un échec ; un échec de --etapes est nommé comme tel, un fichier --etapes illisible sort en code 2.
 //
 // Codes : 0 captures écrites ; 2 option illisible ; 3 aucun Chromium avec WebGL ; 4 l'app ne répond pas (ou s'arrête) ; 5 page ou capture en échec.
 import { execFileSync, spawn } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
@@ -126,53 +130,86 @@ async function attendreUrl(url, delaiS, etat) {
   return `${url} ne répond pas après ${delaiS} s`;
 }
 
-/** Pour chaque canvas visible, les points (CSS, tous les PAS px, dans la fenêtre) où lui seul est au premier plan, lui et ses voisins à MARGE px :
- * ni contrôle, ni fiche, ni ombre portée d'une fiche ne comptent pour un dessin. Mesuré juste avant la capture. */
-const PAS = 8, MARGE = 32, ECART = 8;
-const zonesCanvas = (page) => page.evaluate(([pas, marge]) => [...document.querySelectorAll('canvas')].flatMap((c) => {
-  const r = c.getBoundingClientRect(), dessus = (x, y) => x >= 0 && y >= 0 && x < innerWidth && y < innerHeight && document.elementFromPoint(x, y) === c, pts = [];
+/** Les canvas de la page (2 px au moins), numérotés par `data-cadence-ecran` : taille, rectangle dans la fenêtre (px CSS), et `hors` quand la capture ne peut pas
+ * le montrer — caché (visibility, opacity nulle) ou entièrement hors de la fenêtre : celui-là n'est pas jugé, il ne compte ni pour un dessin ni pour un vide. */
+const PAS = 8, ECART = 8, CANVAS_MAX = 8, NOIR = 3, BLANC = 252;
+const listerCanvas = (page) => page.evaluate(() => [...document.querySelectorAll('canvas')].flatMap((c, i) => {
+  const r = c.getBoundingClientRect(), rect = [Math.max(0, r.left), Math.max(0, r.top), Math.min(innerWidth, r.right), Math.min(innerHeight, r.bottom)];
   if (r.width < 2 || r.height < 2) return [];
-  for (let y = Math.max(0, r.top) + pas / 2; y < Math.min(innerHeight, r.bottom); y += pas) {
-    for (let x = Math.max(0, r.left) + pas / 2; x < Math.min(innerWidth, r.right) && pts.length < 30_000; x += pas)
-      if (dessus(x, y) && dessus(x - marge, y) && dessus(x + marge, y) && dessus(x, y - marge) && dessus(x, y + marge)) pts.push([Math.floor(x), Math.floor(y)]);
-  }
-  return [{ taille: `${Math.round(r.width)}×${Math.round(r.height)}`, pts }];
-}), [PAS, MARGE]);
+  c.dataset.cadenceEcran = String(i);
+  const cache = getComputedStyle(c).visibility !== 'visible' || c.checkVisibility?.({ checkOpacity: true, opacityProperty: true }) === false;
+  return [{ i, taille: `${Math.round(r.width)}×${Math.round(r.height)}`, rect, hors: cache ? 'caché (visibility ou opacity)' : rect[2] - rect[0] < 1 || rect[3] - rect[1] < 1 ? 'hors de la fenêtre' : null }];
+}));
 
-/** Couleurs nettement distinctes (écart de plus de ECART sur un canal ; 256 au plus) du PNG écrit, aux points de chaque zone : 0 = canvas couvert, 1 = uniforme,
- * rien n'y est dessiné ; la traîne d'une ombre portée au-delà de MARGE (un ou deux niveaux) ne compte pas pour un dessin. Décodé dans une page vierge
- * (la CSP de l'app ne bloque pas l'image), ouverte après la capture : la page de l'app n'est jamais passée en arrière-plan avant elle. */
+/** Repeint le canvas `i` d'une couleur unie (`fond`), ou lui rend son style (`null`) : son image est sortie de sa boîte (object-position), seul son fond reste.
+ * Aucune de ces propriétés ne change l'ordre d'empilement : ce qui était dessus reste dessus. */
+const repeindre = (page, i, fond) => page.evaluate(([i, fond]) => {
+  const c = document.querySelector(`canvas[data-cadence-ecran="${i}"]`);
+  if (!c) return;
+  if (fond === null) { c.style.cssText = c.dataset.cadenceStyle ?? ''; return; }
+  c.dataset.cadenceStyle ??= c.style.cssText;
+  for (const [k, v] of [['transition', 'none'], ['animation', 'none'], ['object-fit', 'none'], ['object-position', '99999px 99999px'], ['background', fond]]) c.style.setProperty(k, v, 'important');
+}, [i, fond]);
+
+/** Les deux masques d'un canvas, pris après la capture : la page avec ce canvas noir, puis blanc. Un pixel noir sur l'un et blanc sur l'autre est un pixel
+ * où le canvas, et lui seul, est au premier plan — quoi que dise le hit-testing (calque en pointer-events: none, ombre portée, texte, voile translucide). */
+async function masques(page, zones) {
+  for (const z of zones.filter((x) => !x.hors).slice(0, CANVAS_MAX)) {
+    try {
+      await repeindre(page, z.i, '#000'); z.noir = (await page.screenshot()).toString('base64');
+      await repeindre(page, z.i, '#fff'); z.blanc = (await page.screenshot()).toString('base64');
+    } finally { await repeindre(page, z.i, null).catch(() => {}); }
+  }
+  for (const z of zones) if (!z.hors && !z.noir) z.hors = `non examiné (plus de ${CANVAS_MAX} canvas)`;
+}
+
+/** Pour chaque canvas jugé, [couleurs, points] : les couleurs nettement distinctes (écart de plus de ECART sur un canal ; 256 au plus) du PNG écrit, aux points
+ * (tous les PAS px, plus serrés dans un petit canvas) où ses masques le disent au premier plan, et le nombre de ces points. 0 couleur = canvas couvert,
+ * 1 = uniforme, rien n'y est dessiné. Décodé dans une page vierge (la CSP de l'app ne bloque pas l'image), ouverte après la capture. */
 async function couleurs(contexte, png, zones, largeur) {
   const vierge = await contexte.newPage();
   try {
-    return await vierge.evaluate(async ({ src, zones, largeur, ecart }) => { const i = new Image(); i.src = src; await i.decode(); const k = document.createElement('canvas'); k.width = i.width; k.height = i.height;
-      const g = k.getContext('2d'); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, k.width, k.height).data, e = i.width / largeur;
-      return zones.map((z) => {
-        const vues = [];
-        for (const [x, y] of z.pts) {
-          const p = (Math.floor(y * e) * k.width + Math.floor(x * e)) * 4, c = [d[p], d[p + 1], d[p + 2]];
-          if (!vues.some((v) => v.every((n, j) => Math.abs(n - c[j]) <= ecart)) && vues.push(c) >= 256) break;
+    return await vierge.evaluate(async ({ src, zones, largeur, pas, ecart, noir, blanc }) => {
+      const lire = async (b64) => { const i = new Image(); i.src = b64.startsWith('data:') ? b64 : `data:image/png;base64,${b64}`; await i.decode(); const k = document.createElement('canvas'); k.width = i.width; k.height = i.height;
+        const g = k.getContext('2d'); g.drawImage(i, 0, 0); return { d: g.getImageData(0, 0, k.width, k.height).data, w: k.width, h: k.height }; };
+      const a = await lire(src), e = a.w / largeur, rendu = [];
+      for (const z of zones) {
+        const n = await lire(z.noir), b = await lire(z.blanc), [x0, y0, x1, y1] = z.rect, p = Math.min(pas, Math.max(1, Math.floor(Math.min(x1 - x0, y1 - y0) / 4))), vues = [];
+        let pts = 0;
+        for (let y = y0 + p / 2; y < y1; y += p) for (let x = x0 + p / 2; x < x1; x += p) {
+          const o = (Math.min(a.h - 1, Math.floor(y * e)) * a.w + Math.min(a.w - 1, Math.floor(x * e))) * 4;
+          if (n.w !== a.w || b.w !== a.w || [0, 1, 2].some((j) => n.d[o + j] > noir || b.d[o + j] < blanc)) continue;
+          pts++;
+          const c = [a.d[o], a.d[o + 1], a.d[o + 2]];
+          if (vues.length < 256 && !vues.some((v) => v.every((m, j) => Math.abs(m - c[j]) <= ecart))) vues.push(c);
         }
-        return vues.length;
-      });
-    }, { src: `data:image/png;base64,${png.toString('base64')}`, zones, largeur, ecart: ECART });
+        rendu.push([vues.length, pts]);
+      }
+      return rendu;
+    }, { src: `data:image/png;base64,${png.toString('base64')}`, zones, largeur, pas: PAS, ecart: ECART, noir: NOIR, blanc: BLANC });
   } finally { await vierge.close(); }
 }
 
-const decrireCanvas = (taille, n) => (n > 1 ? ` · canvas ${taille} dessiné (${n}${n >= 256 ? '+' : ''} couleurs)`
+const decrireCanvas = (taille, n, hors) => (hors ? ` · canvas ${taille} ${hors} : non jugé` : n > 1 ? ` · canvas ${taille} dessiné (${n}${n >= 256 ? '+' : ''} couleurs)`
   : n === 1 ? ` · ⚠ canvas ${taille} uniforme : rien n'y est dessiné` : ` · ⚠ canvas ${taille} couvert : rien de lui n'est visible sur la capture`);
 const depuis = (t) => `${((Date.now() - t) / 1000).toFixed(1)} s`;
 
-/** Une capture par largeur : { lignes, vides (canvas non dessinés), echec (la raison, ou null) }. Rien n'est écrit sur la sortie : `main` décide d'abord du repli. */
-async function capturer(navigateur, url, o, sortie, cwd) {
-  const etapes = o.etapes ? (await import(pathToFileURL(resolve(cwd, o.etapes)).href)).default : null, lignes = [];
-  let vides = 0;
+/** Une capture par largeur : { prises: [{ largeur, f, ligne, vides (canvas jugés non dessinés), surface (points des canvas dessinés) }], echec (la raison, ou null),
+ * etapes (l'échec vient de --etapes) }. Une capture écrite dont les canvas n'ont pas pu être examinés est retirée : aucune image ne reste sans sa ligne.
+ * Rien n'est écrit sur la sortie : `main` décide d'abord du repli. */
+async function capturer(navigateur, url, o, sortie, etapes) {
+  const prises = [];
   for (const largeur of o.largeurs) {
-    let contexte = null;
+    const f = join(sortie, `${o.nom}-${largeur}.png`);
+    let contexte = null, ecrite = false, dansEtapes = false;
     try {
       contexte = await navigateur.newContext({ viewport: { width: largeur, height: largeur < 600 ? 844 : o.hauteur } });
       const page = await contexte.newPage();
-      await page.goto(url, { waitUntil: 'load', timeout: 60_000 });
+      const statut = (await page.goto(url, { waitUntil: 'load', timeout: 60_000 }))?.status?.() ?? 0;
+      if (statut >= 400) { // une page d'erreur n'est la page demandée que si la recette la reçoit aussi, relue à l'instant (pas le statut du départ : l'app a pu tomber depuis)
+        const ici = await fetch(url, { signal: AbortSignal.timeout(5000) }).then((x) => x.status, () => 0);
+        if (ici < 400) throw new Error(`HTTP ${statut} dans ce navigateur, ${ici ? `${ici} depuis la recette au même moment : il ne reçoit pas la page de l'app` : 'et l\'app ne répond plus à la recette'}`);
+      }
       if (o.attendre) {
         await page.waitForSelector(o.attendre, { state: 'visible', timeout: 60_000 }).catch(async (e) => {
           if (!(await page.$(o.attendre).catch(() => null))) throw e;
@@ -180,15 +217,37 @@ async function capturer(navigateur, url, o, sortie, cwd) {
             + 'attends un élément visible, ou --etapes avec page.waitForSelector(…, { state: \'attached\' })');
         });
       }
-      if (etapes) await etapes(page, { largeur });
+      if (etapes) { dansEtapes = true; await etapes(page, { largeur }); dansEtapes = false; }
       await page.waitForTimeout(o.pause);
-      const f = join(sortie, `${o.nom}-${largeur}.png`), zones = await zonesCanvas(page), png = await page.screenshot({ path: f });
-      const n = zones.length ? await couleurs(contexte, png, zones, largeur) : [];
-      vides += n.filter((x) => x <= 1).length;
-      lignes.push(`ecran : ${f}${zones.map((z, i) => decrireCanvas(z.taille, n[i])).join('')}`);
-    } catch (e) { return { lignes, vides, echec: `${largeur} px en échec : ${ligne1(e)}` }; } finally { await contexte?.close().catch(() => {}); }
+      const png = await page.screenshot({ path: f });
+      ecrite = true;
+      const zones = await listerCanvas(page);
+      await masques(page, zones);
+      const juges = zones.filter((z) => !z.hors), n = juges.length ? await couleurs(contexte, png, juges, largeur) : [];
+      const de = (z) => n[juges.indexOf(z)] ?? [0, 0];
+      prises.push({ largeur, f, vides: n.filter(([c]) => c <= 1).length, surface: n.reduce((t, [c, pts]) => t + (c > 1 ? pts : 0), 0),
+        ligne: `ecran : ${f}${zones.map((z) => decrireCanvas(z.taille, de(z)[0], z.hors)).join('')}` });
+    } catch (e) {
+      if (ecrite) rmSync(f, { force: true });
+      return { prises, etapes: dansEtapes, echec: `${largeur} px en échec : ${dansEtapes ? `--etapes ${o.etapes} : ` : ''}${ligne1(e)}${ecrite ? ' — capture écrite puis retirée : ses canvas n\'ont pas pu être examinés' : ''}` };
+    } finally { await contexte?.close().catch(() => {}); }
   }
-  return { lignes, vides, echec: null };
+  return { prises, echec: null };
+}
+
+/** Après une reprise : largeur par largeur, la capture de la reprise (`s`) remplace celle du Chrome joint (`r`, mise de côté sous `cote`) si elle dessine au moins
+ * autant ; sinon celle du Chrome joint reprend son nom, et sa ligne le dit. Rend { lignes, echec } : en échec seulement s'il manque une largeur. */
+function fusionner(r, s, o, cdp, cote) {
+  const lignes = [];
+  let manque = false;
+  for (const largeur of o.largeurs) {
+    const c = r.prises.find((x) => x.largeur === largeur), n = s.prises.find((x) => x.largeur === largeur);
+    if (n && (!c || n.surface >= c.surface)) { if (c) rmSync(cote(largeur), { force: true }); lignes.push(n.ligne); }
+    else if (c) { renameSync(cote(largeur), c.f); lignes.push(`${c.ligne} · capture du ${cdp} gardée (${n ? 'la reprise en Chromium sans tête y dessine moins' : `la reprise : ${s.echec}`})`); }
+    else manque = true;
+  }
+  const meme = r.etapes && s.etapes && r.echec === s.echec ? ` — même échec dans le ${cdp} et en Chromium sans tête : regarde d'abord le fichier --etapes (sélecteur, attente), le navigateur n'explique pas l'écart` : '';
+  return { lignes, echec: manque ? `${s.echec ?? r.echec}${meme}` : null };
 }
 
 const ligneNavigateur = (l) => `ecran : ${l.cdp ? l.chemin : `Chromium sans tête de ${l.chemin}`}, WebGL ${l.renderer}${l.essais?.length ? ` (avant : ${l.essais.join(' ; ')})` : ''}`;
@@ -197,6 +256,11 @@ const ligneNavigateur = (l) => `ecran : ${l.cdp ? l.chemin : `Chromium sans têt
 export async function main(argv, { env = process.env, cwd = process.cwd(), out = console.log, chemins, ici = ICI } = {}) {
   let o;
   try { o = lireOptions(argv, existsSync(join(ici, 'ecran.json')) ? JSON.parse(readFileSync(join(ici, 'ecran.json'), 'utf8')) : {}); } catch (e) { out(`ecran : ${ligne1(e)}`); return 2; }
+  let etapes = null; // lu avant de servir l'app : un fichier d'étapes illisible n'est la faute d'aucun navigateur
+  if (o.etapes) {
+    try { etapes = (await import(pathToFileURL(resolve(cwd, o.etapes)).href)).default; if (typeof etapes !== 'function') throw new Error('aucune fonction exportée par défaut (export default async (page, { largeur }) => { … })'); }
+    catch (e) { out(`ecran : --etapes ${o.etapes} illisible : ${ligne1(e)}`); return 2; }
+  }
   const sortie = resolve(cwd, o.sortie ?? ici), t0 = Date.now(), port = Number(env.CADENCE_PORT) || await portLibre(), p = (t) => t.replaceAll('{{PORT}}', String(port));
   const url = new URL((o.chemin ?? '').replace(/^\//, ''), p(o.url)).href;
   mkdirSync(sortie, { recursive: true });
@@ -213,20 +277,24 @@ export async function main(argv, { env = process.env, cwd = process.cwd(), out =
     out(`ecran : ${url} répond (${depuis(t0)})`);
     lance = await lancerWebgl(tous, ARGS_WEBGL, o.cdp ?? env.CADENCE_CDP);
     if (!lance.navigateur) { out(`ecran : aucun Chromium avec WebGL ; essayés : ${lance.essais.join(' ; ') || 'aucun paquet Playwright trouvé'} (CADENCE_PLAYWRIGHT=<dossier du paquet playwright>)`); return 3; }
-    let r = await capturer(lance.navigateur, url, o, sortie, cwd);
-    if (lance.cdp && (r.echec || r.vides)) { // revue L1086 : un Chrome joint qui ne voit pas l'app, perd le lien ou ne dessine pas : une reprise en SwiftShader, mêmes fichiers
-      const ecarte = `${lance.chemin} : écarté après sa capture (${r.echec ?? `${r.vides} canvas non dessiné${r.vides > 1 ? 's' : ''}`})`;
+    const r = await capturer(lance.navigateur, url, o, sortie, etapes);
+    let lignes = r.prises.map((x) => x.ligne), echec = r.echec;
+    const vides = r.prises.reduce((t, x) => t + x.vides, 0);
+    if (lance.cdp && (echec || vides)) { // un Chrome joint qui ne voit pas l'app, perd le lien ou ne dessine pas : une reprise en SwiftShader, comparée largeur par largeur
+      const cdp = lance.chemin, ecarte = `${cdp} : écarté après sa capture (${echec ?? `${vides} canvas non dessiné${vides > 1 ? 's' : ''}`})`;
       await lance.navigateur.close().catch(() => {});
       const repli = await lancerWebgl(tous, ARGS_WEBGL);
       if (repli.navigateur) {
-        for (const l of o.largeurs) rmSync(join(sortie, `${o.nom}-${l}.png`), { force: true }); // rien du Chrome écarté ne reste sous un nom que la reprise n'écrit pas
-        lance = { ...repli, essais: [ecarte, ...(repli.essais ?? [])] }; r = await capturer(lance.navigateur, url, o, sortie, cwd);
+        const cote = (l) => join(sortie, `${o.nom}-${l}.cdp.png`); // les captures du Chrome joint, de côté le temps de la reprise : jamais perdues si elle fait moins bien
+        for (const x of r.prises) renameSync(x.f, cote(x.largeur));
+        lance = { ...repli, essais: [ecarte, ...(repli.essais ?? [])] };
+        ({ lignes, echec } = fusionner(r, await capturer(lance.navigateur, url, o, sortie, etapes), o, cdp, cote));
       }
-      else { out(ligneNavigateur(lance)); lance = null; r.lignes.push(`ecran : ${ecarte}, et aucun Chromium sans tête avec WebGL pour la reprendre (${repli.essais.join(' ; ') || 'aucun paquet Playwright'})`); }
+      else { out(ligneNavigateur(lance)); lance = null; lignes.push(`ecran : ${ecarte}, et aucun Chromium sans tête avec WebGL pour la reprendre (${repli.essais.join(' ; ') || 'aucun paquet Playwright'})`); }
     }
     if (lance) out(ligneNavigateur(lance));
-    r.lignes.forEach((l) => out(l));
-    if (r.echec) { out(`ecran : ${r.echec}`); return 5; }
+    lignes.forEach((l) => out(l));
+    if (echec) { out(`ecran : ${echec}`); return 5; }
     out(`ecran : fini en ${depuis(t0)} ; regarde les images (outil Read)`);
     return 0;
   } finally {

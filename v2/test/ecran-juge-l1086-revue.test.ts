@@ -18,39 +18,13 @@ import { empreinte, empreinteArbres } from '../src/bench/cli.js';
 import { paragrapheEcran } from '../src/bench/ecran.js';
 import { nonCommite } from '../src/bench/refus-complet.js';
 import { ARGS_WEBGL, cheminsPlaywright, main, reserverNom } from '../scripts/ecran.mjs';
+import { factice } from './ecran-factice.js';
 import { dossierTemp } from './temp.js';
 
 const BRIEFS = join(import.meta.dirname, '..', 'briefs');
 const FIX = join(import.meta.dirname, 'fixtures', 'ecran');
 
-// Playwright factice : le comportement de chaque capture, navigateur par navigateur et largeur par largeur.
-//  'ok:<n>' : capture écrite, n couleurs au canvas ; 'goto' : l'app hors de vue du navigateur ; 'apres' : le lien tombe après l'écriture du PNG ;
-//  'attache' / 'absent' : --attendre échoue, l'élément étant dans la page ou non.
-type Comp = string;
-function factice(cfg: { cdp?: { gl: string | null; pages: Comp[] }; lance: { gl: string | null; pages: Comp[] } }) {
-  const d = join(dossierTemp('ecran-revue-pw-'), 'playwright'); mkdirSync(d);
-  writeFileSync(join(d, 'package.json'), '{ "name": "playwright", "main": "index.cjs" }');
-  writeFileSync(join(d, 'index.cjs'), `const fs = require('fs'); exports.journal = []; exports.sources = []; exports.prises = 0; const cfg = ${JSON.stringify(cfg)};
-const nav = (nom, c) => { let w = 0; return {
-  close: async () => { exports.journal.push('close ' + nom); },
-  newPage: async () => ({ close: async () => {}, evaluate: async () => c.gl }),
-  newContext: async ({ viewport }) => { const comp = c.pages[w++] || 'ok:200'; let n = 0; exports.journal.push(nom + ' ' + viewport.width + ' ' + comp); return {
-    close: async () => {},
-    newPage: async () => (n++ === 0 ? {
-      goto: async () => { if (comp === 'goto') throw new Error('page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:4200/\\nCall log'); },
-      waitForSelector: async () => { if (comp === 'attache' || comp === 'absent') throw new Error('page.waitForSelector: Timeout 60000ms exceeded.\\nCall log'); },
-      $: async () => (comp === 'attache' ? {} : null),
-      waitForTimeout: async () => {},
-      evaluate: async () => [{ taille: viewport.width + '×' + viewport.height, pts: [[1, 1]] }],
-      screenshot: async (o) => { const b = Buffer.from(nom + ' ' + viewport.width + (exports.prises++ ? ' #' + exports.prises : '')); if (o && o.path) fs.writeFileSync(o.path, b); return b; },
-    } : { close: async () => {}, evaluate: async (_f, a) => { exports.sources.push(a.src); if (comp === 'apres') throw new Error('Target page, context or browser has been closed\\nlog');
-      return [Number(comp.split(':')[1])]; } }),
-  }; } }; };
-exports.chromium = { launch: async () => { exports.journal.push('launch'); return nav('lancé', cfg.lance); },
-  ${cfg.cdp ? 'connectOverCDP: async (u) => { exports.journal.push(\'cdp \' + u); return nav(\'cdp\', cfg.cdp); },' : ''} };`);
-  return { d, pw: createRequire(join(d, 'package.json'))(d) as { journal: string[]; sources: string[] } };
-}
-
+// Playwright factice : v2/test/ecran-factice.ts (partagé avec la seconde revue, ecran-juge-l1086-revue2.test.ts).
 let app: Server, URL_APP = '';
 beforeAll(async () => { app = serveurHttp((_q, r) => r.end('ok')); await new Promise<void>((ok) => app.listen(0, '127.0.0.1', ok)); URL_APP = `http://127.0.0.1:${(app.address() as { port: number }).port}/`; });
 afterAll(() => app.close());
@@ -78,7 +52,8 @@ describe('M1 — un Chrome joint par CDP qui rate sa capture : reprise en SwiftS
     const { d } = factice({ cdp: { gl: 'ANGLE', pages: ['ok:200', 'apres'] }, lance: { gl: 'SwiftShader', pages: ['ok:150', 'goto'] } });
     const r = await jouer(d, ['--cdp', CDP]);
     expect(r.code).toBe(5);
-    expect(r.texte).toContain('écarté après sa capture (390 px en échec : Target page, context or browser has been closed)');
+    // seconde revue : la ligne dit aussi que la capture, écrite avant la chute du lien, a été retirée (ses canvas n'ont pas pu être examinés)
+    expect(r.texte).toContain('écarté après sa capture (390 px en échec : Target page, context or browser has been closed — capture écrite puis retirée : ses canvas n\'ont pas pu être examinés)');
     expect(r.texte).toContain('ecran : 390 px en échec : page.goto: net::ERR_CONNECTION_REFUSED'); // l'échec dit est celui de la reprise, le dernier vrai
     expect(readFileSync(join(r.sortie, 'ecran-1440.png'), 'utf8')).toMatch(/^lancé 1440/);
     expect(existsSync(join(r.sortie, 'ecran-390.png'))).toBe(false); // le PNG du Chrome écarté, écrit avant la chute du lien, retiré

@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>légende</title>
+<style>
+  body { margin: 0; background: #fff } #globe { display: block; width: 100vw; height: 100vh }
+  #barre { position: absolute; left: 20px; bottom: 20px; width: 200px; height: 24px }
+  #etincelle { position: absolute; left: 20px; bottom: 60px; width: 120px; height: 30px; background: #fff; display: none }
+  #loin { position: absolute; left: 0; top: 3000px; width: 60px; height: 40px }
+  #cache { position: absolute; right: 0; top: 0; width: 50px; height: 50px; visibility: hidden }
+</style>
+<canvas id="globe"></canvas>
+<canvas id="barre" width="200" height="24"></canvas>
+<canvas id="etincelle" width="120" height="30"></canvas>
+<canvas id="loin" width="60" height="40"></canvas>
+<canvas id="cache" width="50" height="50"></canvas>
+<script>
+  // L1086 (seconde revue) : une carte WebGL plein écran et, par-dessus, la petite légende en canvas d'une vraie page (barre de couleurs de 24 px de haut).
+  // #globe : la carte est dessinée ; « vide » dans le hash : un petit canvas opaque que rien ne dessine s'affiche aussi ; un canvas hors de la fenêtre et un
+  // canvas en visibility: hidden sont toujours là.
+  const b = document.getElementById('barre').getContext('2d'), d = b.createLinearGradient(0, 0, 200, 0);
+  d.addColorStop(0, '#00f'); d.addColorStop(0.5, '#0f0'); d.addColorStop(1, '#f00'); b.fillStyle = d; b.fillRect(0, 0, 200, 24);
+  for (const id of ['loin', 'cache']) { const x = document.getElementById(id).getContext('2d'); x.fillStyle = '#f0f'; x.fillRect(0, 0, 30, 20); x.fillStyle = '#0ff'; x.fillRect(30, 20, 30, 30); }
+  if (location.hash.includes('vide')) document.getElementById('etincelle').style.display = 'block';
+  const c = document.getElementById('globe'), g = c.getContext('webgl');
+  c.width = innerWidth; c.height = innerHeight;
+  const sh = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); return x; };
+  const p = g.createProgram();
+  g.attachShader(p, sh(g.VERTEX_SHADER, 'attribute vec2 a; attribute vec3 c; varying vec3 v; void main() { v = c; gl_Position = vec4(a, 0, 1); }'));
+  g.attachShader(p, sh(g.FRAGMENT_SHADER, 'precision mediump float; varying vec3 v; void main() { gl_FragColor = vec4(v, 1); }'));
+  g.linkProgram(p); g.useProgram(p);
+  const t = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, t);
+  g.bufferData(g.ARRAY_BUFFER, new Float32Array([0, 0.9, 1, 0, 0, -0.9, -0.9, 0, 1, 0, 0.9, -0.9, 0, 0, 1]), g.STATIC_DRAW);
+  const a = g.getAttribLocation(p, 'a'), k = g.getAttribLocation(p, 'c');
+  g.enableVertexAttribArray(a); g.vertexAttribPointer(a, 2, g.FLOAT, false, 20, 0);
+  g.enableVertexAttribArray(k); g.vertexAttribPointer(k, 3, g.FLOAT, false, 20, 8);
+  const globe = location.hash.includes('globe');
+  const dessiner = () => { g.viewport(0, 0, c.width, c.height); g.clearColor(0, 0, 0.2, 1); g.clear(g.COLOR_BUFFER_BIT); if (globe) g.drawArrays(g.TRIANGLES, 0, 3); requestAnimationFrame(dessiner); };
+  dessiner();
+</script>

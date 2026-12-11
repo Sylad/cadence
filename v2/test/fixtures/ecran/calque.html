@@ -1,0 +1,34 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>calque</title>
+<style>
+  body { margin: 0; background: #fff } canvas { display: block; width: 100vw; height: 100vh }
+  .avant { position: absolute; left: 0; top: 0; width: 150px; height: 60px; background: #060; color: #ff0; font: bold 16px sans-serif; pointer-events: none }
+  .cartouche { position: absolute; left: 20px; bottom: 20px; width: 300px; height: 80px; background: #123; color: #fff; font: 16px sans-serif; padding: 8px; pointer-events: none }
+  .voile { position: fixed; inset: 0; background: #eee; color: #c00; font: 20px sans-serif; padding: 40px; pointer-events: none; display: none }
+</style>
+<div class="avant">Avant le canvas, positionné</div>
+<canvas id="globe"></canvas>
+<div class="cartouche"><b>Validité</b><br>jeu. 11 déc. 12:00 UTC · GFS 0,25°</div>
+<div class="voile">Chargement de la carte…<br>patientez</div>
+<script>
+  // L1086 (seconde revue) : une carte que rien ne dessine sous des calques en pointer-events: none — le cartouche de validité d'AetherWX en mobile, un bloc
+  // positionné placé AVANT le canvas (non positionné) dans le document, et, avec « voile » dans le hash, un voile opaque bicolore plein écran.
+  // elementFromPoint ne voit aucun d'eux. #globe : le triangle est dessiné.
+  if (location.hash.includes('voile')) document.querySelector('.voile').style.display = 'block';
+  const c = document.getElementById('globe'), g = c.getContext('webgl');
+  c.width = innerWidth; c.height = innerHeight;
+  const sh = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); return x; };
+  const p = g.createProgram();
+  g.attachShader(p, sh(g.VERTEX_SHADER, 'attribute vec2 a; attribute vec3 c; varying vec3 v; void main() { v = c; gl_Position = vec4(a, 0, 1); }'));
+  g.attachShader(p, sh(g.FRAGMENT_SHADER, 'precision mediump float; varying vec3 v; void main() { gl_FragColor = vec4(v, 1); }'));
+  g.linkProgram(p); g.useProgram(p);
+  const t = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, t);
+  g.bufferData(g.ARRAY_BUFFER, new Float32Array([0, 0.9, 1, 0, 0, -0.9, -0.9, 0, 1, 0, 0.9, -0.9, 0, 0, 1]), g.STATIC_DRAW);
+  const a = g.getAttribLocation(p, 'a'), k = g.getAttribLocation(p, 'c');
+  g.enableVertexAttribArray(a); g.vertexAttribPointer(a, 2, g.FLOAT, false, 20, 0);
+  g.enableVertexAttribArray(k); g.vertexAttribPointer(k, 3, g.FLOAT, false, 20, 8);
+  const globe = location.hash.includes('globe');
+  const dessiner = () => { g.viewport(0, 0, c.width, c.height); g.clearColor(0, 0, 0.2, 1); g.clear(g.COLOR_BUFFER_BIT); if (globe) g.drawArrays(g.TRIANGLES, 0, 3); requestAnimationFrame(dessiner); };
+  dessiner();
+</script>

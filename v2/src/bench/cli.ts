@@ -457,20 +457,20 @@ export async function bench(args: string[], io: Io, repo = REPO, machine: Machin
   if (rep === null || demande === null) { io.err('usage : --repetitions N et --paralleles N (entiers ≥ 1) avec micro|mecanique|court|hebdo|eclair|lancer'); return 2; }
   const par = bancsALaFois(choix, demande, () => decisionCourt(racine, io.now()));
   if (typeof par === 'string') { io.err(`bench refusé : ${par}`); return 2; }
-  const avant = await avantLeBanc(reste, choix.niveau, io, machine); // pas de banc mécanique sous la charge (refus, --attendre, --malgre-charge)
+  const avant = await avantLeBanc(reste, choix.niveau, io, machine), empP = empreinte(repo); // pas de banc mécanique sous la charge (refus, --attendre, --malgre-charge) ; empP : l'empreinte relue APRÈS l'attente (un commit fait pendant --attendre est mesuré sous la sienne, revue L1086)
   if ('refus' in avant) { io.err(`bench refusé : ${avant.refus}`); return 2; }
   const { malgreCharge } = avant;
   const ref = option(reste, 'reference') ?? PUBLIE.reference; const cand = option(reste, 'candidat') ?? PUBLIE.candidat;
   let refus: string | null;
   try {
     const tous = chargerBras(racine);
-    refus = ref === cand ? `--candidat et --reference désignent le même bras (${ref})` : [ref, cand].find((n) => !tous[n]) ? `bras absent de ${racine}/bras.yaml` : emp === 'inconnue' ? 'empreinte inconnue (pas de dépôt git)'
+    refus = ref === cand ? `--candidat et --reference désignent le même bras (${ref})` : [ref, cand].find((n) => !tous[n]) ? `bras absent de ${racine}/bras.yaml` : empP === 'inconnue' ? 'empreinte inconnue (pas de dépôt git)'
       : pretAPasser(repo, { [ref]: tous[ref], [cand]: tous[cand] }, racine);
   } catch (e) { refus = e instanceof Error ? e.message : String(e); }
   if (refus) { io.err(`bench refusé : ${refus}`); return 2; }
   const v = await passage({ racine, numeros: choix.numeros, ...(malgreCharge && { malgreCharge }), niveau: choix.niveau, ref, cand, eclair: sous === 'eclair',
     hebdo: sous === 'hebdo', repetitions: rep, garderClones: reste.includes('--garder-clones'), juge: option(reste, 'juge') ?? 'opus', exec: executeurClaude, prep: preparer,
-    maintenant: io.now(), empreinte: emp, home: io.env.HOME ?? '', out: io.out, depot: depotMesure(repo),
+    maintenant: io.now(), empreinte: empP, home: io.env.HOME ?? '', out: io.out, depot: depotMesure(repo),
     reglagesCharge: { seuil: seuilCharge(machine.coeurs ?? nombreCoeurs(), io.env) }, // le seuil lu dans io.env, comme avant de lancer
     ...(par > 1 && { enfants: { lanceur: [process.execPath, join(repo, 'v2', 'bin', 'cadence2.js')], paralleles: par } }) });
   return v.non_mesurable ? 3 : v.vert && v.eclair_ok !== false ? 0 : 1;

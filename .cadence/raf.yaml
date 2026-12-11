@@ -7129,6 +7129,13 @@ lots:
     notes:
       - { date: 2026-12-11, text: "11-12 11 h (lead, après « c'est pas la première fois », Sylvain) — 3 causes mesurées sur L1061 : (1) le plan ne garde qu'UNE revue (champ review écrasé à chaque raf review) : 3 non conformes → 1 vue ; (2) les états des runs délégués (dark-blue, mini-blue) restent sur leur machine, runsDuLot n'en voit aucun ; (3) un run lancé depuis un worktree a repo = le worktree, pas le dépôt (filtre e.repo === repo, même famille que L1139). Correctif proposé : raf review garde l'historique (reviews: liste, ou compte des non conformes depuis la dernière conforme) et l'escalade le lit ; repo normalisé par git-common-dir. Garde en attendant : moteur-lots.sh passe --modele fable à ≥ 2 REVUE non conformes de son journal." }
     review: { date: 2026-12-11, verdict: "non conforme : revue auto 087e4202 (.cadence/revues/cadence-L1140.md), reporté sur main 9650b221", commit: 9650b22157829bcfcbba3f217a2a7c5cd46dbd63 }
+  - id: L1141
+    title: "Revues qui convergent (D-92) : la revue n° 2+ juge la revue précédente et le diff de la passe, le reste hors périmètre en lot à part ; cadence run refuse une 4e passe sans cause de fond"
+    status: todo
+    estimate: 1
+    created: 2026-12-11
+    notes:
+      - { date: 2026-12-11, text: "11-12 : 178 revues non conformes sur 396 du 04 au 11-12 (~90 h de passes), 25 % des lots à 3 revues ou plus (D-92 du dossier parent). Déjà posé côté moteur local : périmètre fermé dès la 2e revue, compte sur le lot entier, garde CAUSE_DE_FOND. À rendre générique dans cadence. Mesure : part des lots ≥ 3 revues, 25 % → < 10 %, relecture 18-12." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

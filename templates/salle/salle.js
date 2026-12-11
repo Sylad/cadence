@@ -29,8 +29,13 @@ const instant = () => Math.floor(horloge() / RELIRE_MS) * RELIRE_MS;
  * l'horloge diffère de celle du navigateur (ou une vue figée, rejouée par les tests) garde ses durées, ses éclairs et ses questions justes.
  */
 let decalage = 0;
-const horloge = () => Date.now() + decalage;
-const recevoir = (v) => { vue = v; decalage = Date.parse(v.maintenant) - Date.now() || 0; };
+/**
+ * Revue du 11-12 18 h 07 (mineur 5), maquette validée le 11-12 : quand le flux est coupé après la première vue, la page s'arrête à l'instant de la
+ * coupure (`coupeA`, à l'horloge du serveur) — l'horloge ne tourne plus, donc ni les avions ni les durées n'avancent ; la vue qui revient la relance.
+ */
+let coupeA = null;
+const horloge = () => coupeA ?? Date.now() + decalage;
+const recevoir = (v) => { vue = v; coupeA = null; decalage = Date.parse(v.maintenant) - Date.now() || 0; };
 /** Le fil montre les 12 derniers événements. */
 const FIL = 12;
 
@@ -343,7 +348,7 @@ function sousAppareils() {
 }
 
 /** Pour les tests dans un vrai navigateur : la durée du dernier rendu et ce que la page garde d'une vue à l'autre (rien ne doit croître). */
-window.salleEtat = () => ({ vues: vuesRecues, rendreMs: dureeRendu, rangs: memoire.rangs.size, statuts: statutsVus.size, evVus: evVus?.size ?? 0,
+window.salleEtat = () => ({ vues: vuesRecues, coupe: coupeA, rendreMs: dureeRendu, rangs: memoire.rangs.size, statuts: statutsVus.size, evVus: evVus?.size ?? 0,
   noeuds: document.getElementsByTagName('*').length });
 
 document.addEventListener('click', (ev) => { const el = ev.target.closest('[data-run]'); if (el) choisir(el.dataset.run); });
@@ -351,7 +356,7 @@ $('tri').addEventListener('click', (ev) => { const b = ev.target.closest('button
 document.addEventListener('keydown', (ev) => { const el = ev.target.closest?.('[data-run]'); if (el && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); choisir(el.dataset.run); } });
 new ResizeObserver(() => { if (vue) carte(); }).observe($('fig')); // avant la première vue, rien à dessiner
 /** La relecture périodique : jamais pendant un saut de colonne (une vue vient d'arriver). */
-function relire() { if (performance.now() - derniereVue > 2 * TRAJET_MS) rendre(); }
+function relire() { if (coupeA === null && performance.now() - derniereVue > 2 * TRAJET_MS) rendre(); } // flux coupé : rien n'avance
 if (!UNE_FOIS) setInterval(relire, RELIRE_MS); // les durées et le glissement dans la colonne ; aucun saut de colonne sans vue neuve
 // Chargement : les squelettes restent une seconde au plus ; sans vue passé ce délai, la page dit qu'elle attend le serveur.
 setTimeout(() => { if (!vue) { document.body.classList.remove('charge'); $('connexion').hidden = false; $('connexion').textContent = 'La salle attend sa première lecture (cadence salle arrêté ?)…'; } }, 1_000);
@@ -361,6 +366,17 @@ function brancher() {
   if (UNE_FOIS) { fetch('vue').then((r) => r.json()).then((v) => { recevoir(v); $('connexion').hidden = true; rendre(); }); return; }
   const flux = new EventSource('flux');
   flux.onmessage = (m) => { $('connexion').hidden = true; recevoir(JSON.parse(m.data)); vuesRecues++; derniereVue = performance.now(); rendre(); };
-  flux.onerror = () => { $('connexion').hidden = false; $('connexion').textContent = 'Connexion au serveur perdue (cadence salle arrêté ?) : nouvel essai en cours…'; };
+  flux.onerror = () => {
+    $('connexion').hidden = false;
+    if (!vue) $('connexion').textContent = 'Connexion au serveur perdue (cadence salle arrêté ?) : nouvel essai en cours…';
+    else if (coupeA === null) {
+      // l'instant de la coupure, une fois : les essais suivants qui échouent ne le déplacent pas
+      coupeA = horloge();
+      $('connexion').textContent = `Connexion au serveur perdue à ${hhmmss(coupeA)} (cadence salle arrêté ?) : la page reste à cet instant, les avions et les durées n’avancent plus. Nouvel essai en cours…`;
+      rendre();
+    }
+    // un flux que le navigateur a fermé pour de bon (réponse d'erreur du serveur) ne réessaie plus seul : on le rouvre
+    if (flux.readyState === EventSource.CLOSED) setTimeout(brancher, 3_000);
+  };
 }
 document.fonts.load('13px B612').finally(() => { document.fonts.load('12px "B612 Mono"').finally(brancher); });

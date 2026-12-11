@@ -85,8 +85,16 @@ export function etapesDesSources(runs: RunSalle[], evs: Evenement[]): RunSalle[]
  * salle --etat` les exporte tous, L1126/t6).
  */
 export function filDeBord(runs: RunSalle[], sources: Evenement[], bloqueApresMin: number, max = FIL_MAX): Evenement[] {
-  const tous = [...runs.flatMap((r) => evenementsDuRun(r, bloqueApresMin)),
-    ...sources.map((e) => (e.type === 'etape' ? { ...e, texte: `${e.texte} (source)` } : e))];
+  // revue du 11-12 18 h 07 (majeur 1) : « (source) » se dit une fois — une ligne qui le porte déjà ne le reçoit pas une seconde fois
+  return trier([...runs.flatMap((r) => evenementsDuRun(r, bloqueApresMin)),
+    ...sources.map((e) => (e.type === 'etape' && !e.texte.endsWith(SUFFIXE_SOURCE) ? { ...e, texte: `${e.texte}${SUFFIXE_SOURCE}` } : e))], max);
+}
+
+/** Ce que le fil ajoute au texte d'une étape déclarée par une source, à l'affichage seulement. */
+const SUFFIXE_SOURCE = ' (source)';
+
+/** Pannes d'abord, puis du plus récent au plus ancien, sans doublon, `max` au plus. */
+function trier(tous: Evenement[], max: number): Evenement[] {
   const vus = new Set<string>();
   const tries = tous
     .filter((e) => {
@@ -95,6 +103,24 @@ export function filDeBord(runs: RunSalle[], sources: Evenement[], bloqueApresMin
     })
     .sort((a, b) => b.heure.localeCompare(a.heure));
   return [...tries.filter((e) => e.panne), ...tries.filter((e) => !e.panne).slice(0, max)];
+}
+
+/**
+ * Les lignes des sources telles qu'elles sont écrites, toutes, rangées comme le fil : ce qu'exporte `cadence salle --etat` (revue du 11-12
+ * 18 h 07, majeur 1). La salle qui lit cette machine y retrouve la ligne brute : même clé (`cleLigne`) que la même ligne lue chez elle, même
+ * nom d'étape (« Pré-lecture », jamais « Pré-lecture (source) ») ; c'est son fil qui ajoute « (source) », une fois.
+ */
+export const lignesBrutes = (sources: Evenement[]): Evenement[] => trier(sources, Infinity);
+
+/**
+ * Une ligne exportée par une machine dont cadence date d'avant ce correctif : son étape porte « (source) », une ou plusieurs fois ; elle
+ * redevient la ligne brute (même clé, même étape que la ligne lue ici).
+ */
+export function ligneBrute(e: Evenement): Evenement {
+  if (e.type !== 'etape' || typeof e.texte !== 'string') return e;
+  let texte = e.texte;
+  while (texte.endsWith(SUFFIXE_SOURCE)) texte = texte.slice(0, -SUFFIXE_SOURCE.length);
+  return texte === e.texte ? e : { ...e, texte };
 }
 
 const memeJour = (iso: string, maintenant: Date) => new Date(iso).toDateString() === new Date(maintenant).toDateString();
@@ -129,7 +155,7 @@ const memeLot = (e: Evenement, r: RunSalle) => e.lot === cleLot(r) || (!!r.lot &
  * - Lancés (revue de L1126/t3, majeur 2) : chaque ligne LANCÉ du jour, plus chaque run lu lancé aujourd'hui qu'aucune d'elles ne nomme (même lot,
  *   à 10 min près, une ligne pour un run) : un lot lancé deux fois compte deux. Les lignes ne font que compter (L1126/t8) : aucune ne crée,
  *   ne retire ni ne change un run.
- * - Intégrés seuls : les runs intégrés aujourd'hui, plus les lignes INTÉGRÉ… d'un lot sans run intégré aujourd'hui.
+ * - Intégrés seuls : chaque ligne INTÉGRÉ… du jour, plus chaque run intégré aujourd'hui qu'aucune d'elles ne nomme : un lot intégré deux fois compte deux.
  * - Revues : les lignes REVUE, plus la revue notée par un run quand aucune ligne REVUE de son lot n'est du jour.
  */
 export function compteursDuJour(runs: RunSalle[], sources: Evenement[], maintenant: Date): { lances: number; integresSeuls: number; revues: number } {
@@ -143,11 +169,20 @@ export function compteursDuJour(runs: RunSalle[], sources: Evenement[], maintena
     return false;
   });
   const integres = tous.filter((r) => r.statut === 'fini' && !!r.integre && !!r.fin && memeJour(r.fin, maintenant));
-  const sans = (liste: RunSalle[]) => (e: Evenement) => !liste.some((r) => memeLot(e, r));
+  // revue du 11-12 18 h 07 (mineur 4) : chaque intégration compte — chaque ligne INTÉGRÉ… du jour, plus chaque run intégré aujourd'hui qu'aucune
+  // ne nomme (même lot, une ligne pour un run, écrite au plus tôt 10 min avant sa fin : la ligne d'une intégration d'avant n'est pas la sienne)
+  const integrees = lignes.filter((e) => /^int[ée]gr[ée]/.test(e.type)), prisesI = new Set<Evenement>();
+  const integresSansLigne = integres.filter((r) => {
+    const l = integrees.filter((e) => !prisesI.has(e) && memeLot(e, r) && Date.parse(e.heure) >= Date.parse(r.fin!) - AVANCE_ETAPE_MS)
+      .sort((x, y) => x.heure.localeCompare(y.heure))[0];
+    if (!l) return true;
+    prisesI.add(l);
+    return false;
+  });
   const revues = lignes.filter((e) => e.type === 'revue');
   return {
     lances: lancees.length + sansLigne.length,
-    integresSeuls: integres.length + lignes.filter((e) => /^int[ée]gr[ée]/.test(e.type)).filter(sans(integres)).length,
+    integresSeuls: integrees.length + integresSansLigne.length,
     revues: revues.length + tous.filter((r) => r.etapes.some((x) => x.nom === 'Revue' && !x.source && !!x.debut && memeJour(x.debut, maintenant))
       && !revues.some((e) => memeLot(e, r))).length,
   };

@@ -183,7 +183,8 @@ describe('L1126/t1 (2) robustesse : journal et état tronqués', () => {
 
   it('un journal de plus d’1 Mo : la ligne coupée au début de la fenêtre lue est sautée, les autres sont lues', () => {
     const p = dossier(), f = join(p, 'gros.tsv'), t = new Date('2026-12-10T15:00:00');
-    const ligne = (i: number) => `14:${String(i % 60).padStart(2, '0')}\tlance\ttour\ta:L${i}\t${'x'.repeat(80)}\n`;
+    // revue du 11-12 18 h 07 (majeur 2) : les heures d'un fichier se suivent — une heure qui recule est d'un autre jour ; ce test ne lit que la fenêtre d'1 Mo
+    const ligne = (i: number) => `14:${String(Math.floor(i / 240)).padStart(2, '0')}\tlance\ttour\ta:L${i}\t${'x'.repeat(80)}\n`;
     writeFileSync(f, Array.from({ length: 14_000 }, (_, i) => ligne(i)).join(''));
     const evs = lireSources([{ fichier: f }], t);
     expect(evs.length).toBeGreaterThan(9_000); // 1 Mo de lignes de 106 octets

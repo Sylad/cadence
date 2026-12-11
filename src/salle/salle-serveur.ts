@@ -7,7 +7,7 @@ import { basename, extname, join } from 'node:path';
 import { PACKAGE_ROOT } from '../session-claude/snapshot.js';
 import type { ConfigSalle, MachineConfig } from './salle-config.js';
 import {
-  compteursDuJour, dedoublonner, etapesDesSources, filDeBord, livraisonConnue, lotConnu, prelectureConnue, projetConnu,
+  compteursDuJour, dedoublonner, etapesDesSources, filDeBord, ligneBrute, livraisonConnue, lotConnu, prelectureConnue, projetConnu,
 } from './salle-evenements.js';
 import { aLInstant, enRetard, suivreLu, type SuiviLu } from './salle-fige.js';
 import { runsLocaux } from './salle-local.js';
@@ -29,6 +29,8 @@ interface EntreesSalle {
   /** Les dossiers dont on lit ../.cadence-run (le dépôt courant, le dossier des projets). */
   dossiers: string[];
   projets: string[];
+  /** La liste des projets, relue pendant que la salle tourne (revue du 11-12 18 h 07, mineur 3) ; absente : celle du démarrage reste. */
+  lireProjets?: () => string[];
   env: NodeJS.ProcessEnv;
   maintenant?: () => Date;
   /** cadence.yaml mal formé : la page entière le dit. */
@@ -133,8 +135,23 @@ function cheminDe(url: string | undefined): string | null {
   try { return decodeURIComponent((url ?? '/').split('?')[0]!).replace(/^\/+/, '') || 'index.html'; } catch { return null; }
 }
 
+/**
+ * Revue du 11-12 18 h 07 (mineur 6) : la salle ne répond qu'à une adresse qui la nomme, elle — `127.0.0.1:<port>` ou `localhost:<port>` (le port
+ * peut manquer quand c'est 80). Une page web dont le nom de domaine est redirigé vers 127.0.0.1 (rebinding DNS) envoie son propre nom dans
+ * `Host` : elle est refusée (403) et ne lit ni /vue ni /flux.
+ */
+export function hoteLocal(host: string | undefined, port: number | undefined): boolean {
+  const m = /^(127\.0\.0\.1|localhost)(?::(\d+))?$/i.exec(host ?? '');
+  return !!m && Number(m[2] ?? 80) === port;
+}
+
 /** Une requête : la vue (/vue), le flux des vues (/flux, gardé dans `clients`), un fichier de la page, ou 404. */
 function repondre(req: IncomingMessage, res: ServerResponse, vue: VueSalle, clients: Set<ServerResponse>): void {
+  if (!hoteLocal(req.headers.host, req.socket.localPort)) {
+    res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' });
+    res.end('hôte refusé : la salle ne répond qu’à 127.0.0.1 et localhost');
+    return;
+  }
   const chemin = cheminDe(req.url);
   if (chemin === 'vue') { res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(vue)); return; }
   if (chemin === 'flux') {
@@ -147,6 +164,33 @@ function repondre(req: IncomingMessage, res: ServerResponse, vue: VueSalle, clie
   if (chemin === null || !FICHIERS.has(chemin)) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); res.end('introuvable'); return; }
   res.writeHead(200, { 'content-type': TYPES[extname(chemin)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
   res.end(readFileSync(join(DOSSIER_PAGE, chemin)));
+}
+
+/** Une tâche qui ne se croise pas avec elle-même : appelée pendant qu'elle tourne, elle ne fait rien. */
+function unSeul(tache: () => Promise<void>): () => Promise<void> {
+  let enCours = false;
+  return async () => {
+    if (enCours) return;
+    enCours = true;
+    try { await tache(); } finally { enCours = false; }
+  };
+}
+
+/**
+ * Revue du 11-12 18 h 07 (mineur 3) : la liste des projets est relue toutes les 10 s ; quand elle a changé (un projet créé ou retiré pendant
+ * que la salle tourne), l'océan et « N projets » suivent. Rend la liste neuve, ou null quand rien n'a changé ; une liste illisible à cet instant
+ * laisse la dernière lue. Les commits d'un projet neuf sont comptés avant qu'il entre dans la vue (L1044 : pas de « git illisible » le temps du
+ * compte), ceux d'un projet retiré sont oubliés.
+ */
+async function projetsRelus(lire: (() => string[]) | undefined, projets: string[], commits: Map<string, number | null>,
+  compter: (dir: string) => Promise<number | null>): Promise<string[] | null> {
+  if (!lire) return null;
+  let lus: string[];
+  try { lus = lire(); } catch { return null; }
+  if (JSON.stringify(lus) === JSON.stringify(projets)) return null;
+  for (const d of lus) if (!commits.has(d)) commits.set(d, await compter(d));
+  for (const d of [...commits.keys()]) if (!lus.includes(d)) commits.delete(d);
+  return lus;
 }
 
 /**
@@ -163,8 +207,8 @@ export function serveurSalle(e: EntreesSalle) {
   /** Et son dernier instantané retenu, celui que la vue dessine : enRetard lui compare le suivant. */
   const suivi = new Map<string, SuiviLu>(), retenus = new Map<string, EtatMachine>();
   // le journal de cadence deliver d'un projet (colonne « En prod ») : relu avec les commits, toutes les 5 min
-  let envoyee = '', comptage = false, ferme = false, livraisons = journalDeLivraisons(e.projets);
-  let vue = composerVue(e.config.machines.map(() => undefined), [], { config: e.config, projets: e.projets, commits, maintenant: maintenant(), livraisons });
+  let envoyee = '', ferme = false, projets = e.projets, livraisons = journalDeLivraisons(projets);
+  let vue = composerVue(e.config.machines.map(() => undefined), [], { config: e.config, projets, commits, maintenant: maintenant(), livraisons });
   /** Une lecture en cours par machine distante : une machine lente ne retarde pas les autres, et deux lectures d'une même machine ne se croisent pas. */
   const enCours = new Set<string>();
   const minuteries: NodeJS.Timeout[] = [];
@@ -175,8 +219,8 @@ export function serveurSalle(e: EntreesSalle) {
     for (const m of e.config.machines) if (m.lire === 'local') machines.set(m.nom, machineLocale(m, e, t, memoire, machines.get(m.nom)));
     const sources = [...lireSources(e.config.sources, t, pannes), ...evenementsDistants(evsDistants, pannesDistantes, t)];
     const vues = e.config.machines.map((m) => aLInstant(machines.get(m.nom), suivi.get(m.nom), t));
-    vue = composerVue(vues, sources, { config: e.config, projets: e.projets, commits, maintenant: t, sourcesDistantes: [...sourcesDistantes.values()].flat(),
-      livraisons, worktrees: worktreesDesProjets(e.projets), ...(e.erreur ? { erreur: e.erreur } : {}) });
+    vue = composerVue(vues, sources, { config: e.config, projets, commits, maintenant: t, sourcesDistantes: [...sourcesDistantes.values()].flat(),
+      livraisons, worktrees: worktreesDesProjets(projets), ...(e.erreur ? { erreur: e.erreur } : {}) });
     const s = sansHeure(vue);
     if (s !== envoyee) { envoyee = s; const data = `data: ${JSON.stringify(vue)}\n\n`; for (const c of clients) c.write(data); }
     return vue;
@@ -191,7 +235,7 @@ export function serveurSalle(e: EntreesSalle) {
       if (retard && avant?.erreur) machines.set(m.nom, { ...avant, erreur: `instantané du ${new Date(lu.lu).toTimeString().slice(0, 8)}, ${retard}` });
       if (!retard) {
         retenus.set(m.nom, lu);
-        evsDistants.set(m.nom, lu.evenements ?? []);
+        evsDistants.set(m.nom, (lu.evenements ?? []).map(ligneBrute)); // une machine d'avant le correctif exporte encore « … (source) »
         sourcesDistantes.set(m.nom, lu.sources ?? []);
         suivi.set(m.nom, suivreLu(suivi.get(m.nom), lu.lu, maintenant().getTime()));
         machines.set(m.nom, { ...enTete(m), lu: lu.lu, runs: lu.runs });
@@ -204,17 +248,15 @@ export function serveurSalle(e: EntreesSalle) {
     recomposer();
   };
   const lireDistantes = () => Promise.all(e.config.machines.filter((m) => m.lire !== 'local').map((m) => lireUne(m)));
-  const lireCommits = async () => {
-    if (comptage) return; // un compte lent (15 s par projet au plus) ne se croise pas avec le suivant
-    comptage = true;
-    try {
-      for (const d of e.projets) if (!ferme) commits.set(d, await compter(d));
-      livraisons = journalDeLivraisons(e.projets);
-    } finally {
-      comptage = false;
-    }
+  const lireCommits = unSeul(async () => { // un compte lent (15 s par projet au plus) ne se croise pas avec le suivant
+    for (const d of projets) if (!ferme) commits.set(d, await compter(d));
+    livraisons = journalDeLivraisons(projets);
     recomposer();
-  };
+  });
+  const relireProjets = unSeul(async () => {
+    const lus = ferme ? null : await projetsRelus(e.lireProjets, projets, commits, compter);
+    if (lus && !ferme) { projets = lus; livraisons = journalDeLivraisons(projets); recomposer(); }
+  });
 
   const server: Server = createServer((req, res) => repondre(req, res, vue, clients));
 
@@ -229,6 +271,7 @@ export function serveurSalle(e: EntreesSalle) {
         if (ferme) return ok(`http://127.0.0.1:${typeof a === 'object' && a ? a.port : port}/`); // fermé pendant la lecture : aucune minuterie
         void lireDistantes();
         minuteries.push(setInterval(recomposer, 2_000), setInterval(() => void lireDistantes(), 10_000), setInterval(() => void lireCommits(), 300_000),
+          setInterval(() => void relireProjets(), 10_000),
           setInterval(() => { for (const c of clients) c.write(': veille\n\n'); }, 15_000));
         ok(`http://127.0.0.1:${typeof a === 'object' && a ? a.port : port}/`);
       });
@@ -236,6 +279,7 @@ export function serveurSalle(e: EntreesSalle) {
     relire: recomposer,
     relireDistantes: lireDistantes,
     relireCommits: lireCommits,
+    relireProjets,
     fermer: (): Promise<void> => new Promise((ok) => {
       ferme = true;
       minuteries.forEach(clearInterval);

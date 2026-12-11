@@ -30,14 +30,17 @@ export function readsUnreleasedOnly(source: string): boolean {
 
 /**
  * Le texte du CHANGELOG qu'un lot a écrit, sous ses deux formes (L778, correctif de publication : 2.0.16 refusée, ENOENT sur `changelog.d/L778.md`
- * dans le clone du commit de version) : avant la publication, son fragment `changelog.d/<lot>.md` ; après, les entrées qui citent le lot dans la
+ * dans le clone du commit de version) : avant la publication, son fragment `changelog.d/<lot>.md` (suivi, quand une release l'avait déjà
+ * assemblé une fois, des entrées publiées du lot) ; après, les entrées qui citent le lot dans la
  * section de `CHANGELOG.md` où `cadence release` a assemblé le fragment avant de le retirer. Seules les entrées du lot sont rendues, jamais
  * celles des autres lots de la même version : un test peut y affirmer ce que le texte ne dit pas. Un test qui lit l'entrée d'un lot passe par ici,
  * jamais par `changelog.d/<lot>.md` directement.
  */
 export function entreeDuLot(root: string, lot: string): string {
   const fragment = join(root, FRAGMENTS_DIR, `${lot}.md`);
-  if (existsSync(fragment)) return readFileSync(fragment, 'utf8');
+  // L1126 (revue du 11-12 18 h 07) : un fragment recréé après une release (changelog.d/README.md : « recreate it with only the fix's entry ») ne
+  // masque pas les entrées du lot déjà assemblées dans CHANGELOG.md — le texte du lot est le fragment, puis ses entrées publiées
+  const neuf = existsSync(fragment) ? readFileSync(fragment, 'utf8') : '';
   // L917 : une entrée est celle du lot quand elle le CITE, dans la parenthèse de ses références (« (L778, D-14) », « (`outils N`, L839, D-34) »),
   // un élément de cette liste (en tête ou après une virgule, suivi d'une virgule ou de la parenthèse fermante) ; pas quand elle le nomme en passant
   // (« the older guard of L778 », « (L779 unchanged) », « (L817, follow-up of L808) ») ni quand elle nomme son fragment (`changelog.d/L778.md`) : sinon l'entrée
@@ -48,6 +51,7 @@ export function entreeDuLot(root: string, lot: string): string {
   // Une entrée : une puce en début de ligne et ses lignes de suite, jusqu'à la puce, la rubrique ou la section suivante.
   const entreesDe = (section: string) => section.split(/\n(?=- |#{2,3} )/).filter((e) => e.startsWith('- ') && cite.test(e)).map((e) => e.trimEnd());
   const entrees = sections.map(entreesDe).find((l) => l.length > 0) ?? [];
+  if (neuf) return entrees.length ? `${neuf.trimEnd()}\n${entrees.join('\n')}\n` : neuf;
   if (!entrees.length) throw new Error(`entrée du lot ${lot} introuvable : ni ${FRAGMENTS_DIR}/${lot}.md, ni entrée qui cite ${lot} dans une section de CHANGELOG.md`);
   return `${entrees.join('\n')}\n`;
 }

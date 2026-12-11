@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util';
 import { gitRoot } from '../git.js';
 import type { Io } from '../cli/context.js';
 import { trouverSalle, type ConfigSalle } from './salle-config.js';
-import { filDeBord } from './salle-evenements.js';
+import { lignesBrutes } from './salle-evenements.js';
 import { runsLocaux } from './salle-local.js';
 import { dossierDesProjets, projetsDuDossier } from './salle-projets.js';
 import { serveurSalle } from './salle-serveur.js';
@@ -21,7 +21,7 @@ const USAGE = 'usage : cadence salle [--port <n>] | cadence salle --etat';
 export function etatDeCetteMachine(config: ConfigSalle, dossiers: string[], env: NodeJS.ProcessEnv, maintenant: Date): EtatMachine {
   const runs = runsLocaux({ dossiers, machine: 'locale', maintenant, bloqueApresMin: config.bloqueApresMin, env });
   const lignes = lireSources(config.sources, maintenant);
-  return { lu: maintenant.toISOString(), runs, evenements: filDeBord([], lignes, config.bloqueApresMin, Infinity),
+  return { lu: maintenant.toISOString(), runs, evenements: lignesBrutes(lignes),
     sources: [...new Set(config.sources.map((s) => s.nom ?? 'moteur'))] };
 }
 
@@ -50,7 +50,9 @@ export async function cmdSalle(args: string[], io: Io): Promise<number> {
   }
   const port = v.port === undefined ? config.port : Number(v.port);
   if (!Number.isInteger(port) || port < 0 || port > 65535) { io.err(`cadence salle : --port invalide : ${v.port}\n${USAGE}`); return 2; }
-  const s = serveurSalle({ config, dossiers, projets: projetsDuDossier(dossierProjets, racine), env: io.env, ...(erreur ? { erreur } : {}) });
+  // la liste des projets est relue pendant que la salle tourne (revue du 11-12 18 h 07, mineur 3)
+  const lireProjets = () => projetsDuDossier(dossierProjets, racine);
+  const s = serveurSalle({ config, dossiers, projets: lireProjets(), lireProjets, env: io.env, ...(erreur ? { erreur } : {}) });
   let url: string;
   try { url = await s.ecouter(port); } catch (e) { io.err(`cadence salle : port ${port} indisponible (${(e as Error).message}) ; --port <n> pour un autre`); return 1; }
   const quoi = config.fichier ? `${config.machines.length} machine(s) de ${config.fichier}` : 'zéro config : la machine locale';

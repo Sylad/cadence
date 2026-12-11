@@ -123,25 +123,93 @@ function ligneEspaces(ligne: string): [string, string, string, string, string] |
   return [`${jour}T${h}`, mot, machine, lot, texte || mot.toLowerCase()];
 }
 
+/** Une ligne de date : `AAAA-MM-JJ` seule sur sa ligne, ou en commentaire (`# AAAA-MM-JJ`) ; elle donne le jour des heures `HH:MM` qui la suivent. */
+const LIGNE_DE_DATE = /^#?\s*(\d{4})-(\d{2})-(\d{2})\s*$/;
+const HEURE_SEULE = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
+
+/** Une ligne lue, pas encore datée : son champ d'heure et, si une ligne de date la précède, le minuit local de ce jour. */
+interface LigneLue { h: string; jour?: number; champs: string[] }
+
+/**
+ * Les heures d'un fichier, dans l'ordre où il est écrit (revue du 11-12 18 h 07, majeur 2 : une heure `HH:MM` était toujours datée des dernières
+ * 24 h, la ligne « 09:00 » d'hier lue aujourd'hui à 10 h devenait d'aujourd'hui). Un journal s'écrit par la fin, ses lignes se suivent :
+ * - après une ligne de date, une heure `HH:MM` est de ce jour ; une heure qui recule de plus de 10 min est du jour suivant ;
+ * - sans ligne de date avant elle, on remonte depuis la fin : la dernière ligne est la dernière fois qu'il a été cette heure à la date de
+ *   modification du fichier (`ref` ; 10 min d'avance tolérées, heureDe), chaque ligne d'avant la dernière fois qu'il a été son heure à l'heure de
+ *   la ligne qui la suit. Une heure qui remonte (« 18:00 » avant « 09:40 ») est donc de la veille, et ainsi de suite ;
+ * - une heure ISO est lue telle quelle et sert de repère aux lignes voisines.
+ * Limite, dite dans docs/salle.md : sans ligne de date ni heure ISO, deux jours dont les heures se suivent en montant (« 09:00 » hier, « 09:40 »
+ * aujourd'hui, rien entre) ne se distinguent pas.
+ */
+function dater(lignes: LigneLue[], ref: Date): (string | null)[] {
+  const heures: (string | null)[] = lignes.map(() => null);
+  let avant = -Infinity, jourAvant: number | undefined;
+  lignes.forEach((l, i) => {
+    if (l.jour === undefined) return;
+    if (l.jour !== jourAvant) { jourAvant = l.jour; avant = l.jour; } // une ligne de date fait foi, même plus ancienne que la ligne d'avant
+    const hm = HEURE_SEULE.exec(l.h);
+    if (!hm) {
+      heures[i] = heureDe(l.h, ref);
+      if (heures[i]) avant = Date.parse(heures[i]!);
+      return;
+    }
+    const d = new Date(l.jour);
+    d.setHours(Number(hm[1]), Number(hm[2]), Number(hm[3] ?? 0), 0);
+    while (d.getTime() < avant - AVANCE_HORLOGE_MS) d.setDate(d.getDate() + 1);
+    heures[i] = d.toISOString(); avant = d.getTime();
+  });
+  // les lignes d'avant la première ligne de date (toutes, s'il n'y en a pas) : en remontant, depuis la fin du fichier ou depuis ce jour-là
+  const premier = lignes.findIndex((l) => l.jour !== undefined);
+  let repere = premier < 0 ? ref : new Date(Math.min(ref.getTime(), lignes[premier]!.jour!));
+  for (let i = (premier < 0 ? lignes.length : premier) - 1; i >= 0; i--) {
+    heures[i] = heureDe(lignes[i]!.h, repere);
+    if (heures[i]) repere = new Date(heures[i]!);
+  }
+  return heures;
+}
+
+/** Le minuit local d'une ligne de date, ou rien quand la ligne n'en est pas une. */
+function jourDe(ligne: string): number | undefined {
+  const date = LIGNE_DE_DATE.exec(ligne.trim());
+  if (!date) return undefined;
+  const j = new Date(Number(date[1]), Number(date[2]) - 1, Number(date[3])).getTime();
+  return Number.isNaN(j) ? undefined : j;
+}
+
+/** Les lignes d'un journal, découpées en champs, chacune avec le jour de la ligne de date qui la précède ; commentaires et lignes vides sautés. */
+function lignesLues(texte: string): LigneLue[] {
+  const lues: LigneLue[] = [];
+  let jour: number | undefined;
+  for (const ligne of texte.split('\n')) {
+    const j = jourDe(ligne);
+    if (j !== undefined) jour = j;
+    if (j !== undefined || !ligne.trim() || ligne.startsWith('#')) continue;
+    const champs = ligne.includes('\t') ? ligne.split('\t') : (ligneEspaces(ligne) ?? []);
+    if (champs[0]?.trim()) lues.push({ h: champs[0].trim(), champs, ...(jour === undefined ? {} : { jour }) });
+  }
+  return lues;
+}
+
 /**
  * Les lignes d'un journal au format documenté ; une ligne mal formée (moins de cinq champs, heure illisible) est sautée. La machine d'une ligne est
  * celle qu'elle nomme, sinon aucune (spec v3, R3 : le 11-12, tout le fil était attribué à la machine de la source). Un appel lit un fichier : la
- * n-ième ligne identique (n ≥ 2) porte `fois: n`.
+ * n-ième ligne identique (n ≥ 2) porte `fois: n`. `modifie` est la date de modification du fichier (`maintenant` à défaut, jamais après lui) :
+ * la dernière heure `HH:MM` se date par elle, les autres de proche en proche (dater).
  */
-export function lireJournal(texte: string, o: { maintenant: Date; source?: string }): Evenement[] {
-  const evs: Evenement[] = [], vues = new Map<string, number>();
-  for (const ligne of texte.split('\n')) {
-    if (!ligne.trim() || ligne.startsWith('#')) continue;
-    const [h, type, machine, lot, ...reste] = ligne.includes('\t') ? ligne.split('\t') : (ligneEspaces(ligne) ?? []);
-    const heure = h ? heureDe(h.trim(), o.maintenant) : null;
-    if (!heure || !vide(type) || reste.length === 0) continue;
+export function lireJournal(texte: string, o: { maintenant: Date; source?: string; modifie?: Date }): Evenement[] {
+  const evs: Evenement[] = [], vues = new Map<string, number>(), lues = lignesLues(texte);
+  const ref = new Date(Math.min(o.maintenant.getTime(), (o.modifie ?? o.maintenant).getTime()));
+  const heures = dater(lues, Number.isNaN(ref.getTime()) ? o.maintenant : ref);
+  lues.forEach((l, i) => {
+    const [, type, machine, lot, ...reste] = l.champs, heure = heures[i];
+    if (!heure || !vide(type) || reste.length === 0) return;
     const source = o.source ? { source: o.source } : {};
     const ev: Evenement = { heure, type: vide(type).toLowerCase(), machine: vide(machine), lot: vide(lot), texte: reste.join('\t').trim(), ...source };
     // L1126/t4 (revue de t9) : une ligne identique à une ligne déjà lue de ce fichier est un autre événement, elle porte son rang (`fois`)
     const cle = JSON.stringify([ev.heure, ev.type, ev.machine, ev.lot, ev.texte]), fois = (vues.get(cle) ?? 0) + 1;
     vues.set(cle, fois);
     evs.push(fois > 1 ? { ...ev, fois } : ev);
-  }
+  });
   return evs;
 }
 
@@ -149,12 +217,12 @@ export function lireJournal(texte: string, o: { maintenant: Date; source?: strin
  * La fin d'un fichier (au plus FIN_JOURNAL octets), en lignes entières : sans sa première ligne coupée quand la lecture commence au milieu, ni sa
  * dernière quand elle n'est pas encore finie (une ligne en cours d'écriture, relue entière à la lecture suivante, ferait deux événements).
  */
-function finDe(fichier: string): string {
-  const taille = statSync(fichier).size, debut = Math.max(0, taille - FIN_JOURNAL), buf = Buffer.alloc(taille - debut);
+function finDe(fichier: string): { texte: string; modifie: Date } {
+  const etat = statSync(fichier), taille = etat.size, debut = Math.max(0, taille - FIN_JOURNAL), buf = Buffer.alloc(taille - debut);
   const fd = openSync(fichier, 'r');
   try { readSync(fd, buf, 0, buf.length, debut); } finally { closeSync(fd); }
   const t = buf.toString('utf8'), entier = t.slice(0, t.lastIndexOf('\n') + 1);
-  return debut > 0 ? entier.slice(entier.indexOf('\n') + 1) : entier;
+  return { texte: debut > 0 ? entier.slice(entier.indexOf('\n') + 1) : entier, modifie: etat.mtime };
 }
 
 /** Une panne en cours : son message et l'heure où il est apparu. */
@@ -180,7 +248,8 @@ export function lireSources(sources: SourceConfig[], maintenant: Date, pannes: P
   sources.forEach((s, i) => {
     const cle = `source ${i} ${s.fichier}`;
     try {
-      ok.push(...lireJournal(finDe(s.fichier), { maintenant, source: s.nom ?? 'moteur' }));
+      const fin = finDe(s.fichier);
+      ok.push(...lireJournal(fin.texte, { maintenant, source: s.nom ?? 'moteur', modifie: fin.modifie }));
       pannes.delete(cle);
     } catch (e) {
       const texte = `${s.fichier} illisible : ${(e as Error).message}`;

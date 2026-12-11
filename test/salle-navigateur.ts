@@ -18,9 +18,10 @@ export const AVEC_CHROME = !!CHROME && existsSync(CHROME);
 /** Un serveur de la page : ses fichiers, et un flux /flux où le test pousse les vues qu'il veut. */
 export async function serveurDeVues() {
   const clients = new Set<ServerResponse>();
-  let derniere: VueSalle | null = null;
+  let derniere: VueSalle | null = null, coupe = false;
   const server = createServer((req, res) => {
     const chemin = (req.url ?? '/').split('?')[0]!.replace(/^\/+/, '') || 'index.html';
+    if (coupe) { req.socket.destroy(); return; } // serveur arrêté : la connexion tombe, le navigateur réessaie
     if (chemin === 'flux') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
       if (derniere) res.write(`data: ${JSON.stringify(derniere)}\n\n`);
@@ -36,6 +37,9 @@ export async function serveurDeVues() {
   const a = server.address() as { port: number };
   return {
     url: `http://127.0.0.1:${a.port}/`,
+    /** Le serveur tombe (flux coupé, connexions refusées) ; `retablir` le relève à la même adresse. */
+    couper: () => { coupe = true; for (const c of clients) c.destroy(); clients.clear(); },
+    retablir: () => { coupe = false; },
     pousser: (v: VueSalle) => { derniere = v; for (const c of clients) c.write(`data: ${JSON.stringify(v)}\n\n`); },
     fermer: () => new Promise<void>((ok) => { for (const c of clients) c.end(); server.close(() => ok()); }),
   };
@@ -100,5 +104,5 @@ export async function pageDeVues(largeur: number, premiere: VueSalle, fermer: ((
     s.pousser(v);
     await n.eval(quand(`window.salleEtat().vues > ${vues}`));
   };
-  return { n, pousser };
+  return { n, pousser, serveur: s };
 }

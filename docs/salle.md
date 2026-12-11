@@ -20,7 +20,10 @@ cadence salle --port 8080
 cadence salle --etat        # the runs of this machine, as JSON, for another room (below)
 ```
 
-The server listens on 127.0.0.1 only. It reads every 2 s and pushes the page only when something changed. The page loads nothing from
+The server listens on 127.0.0.1 only, and answers only a request whose `Host` header names it (`127.0.0.1:<port>` or
+`localhost:<port>`): a web page whose domain name is pointed at 127.0.0.1 (DNS rebinding) gets 403 and reads nothing. The list of
+projects is read again every 10 s: a project created while the room runs appears without a restart. Through an ssh tunnel, forward the same
+port (`ssh -L 4317:127.0.0.1:4317`), or the `Host` header no longer names the room. It reads every 2 s and pushes the page only when something changed. The page loads nothing from
 the network: its script, its style and its fonts come with the package. The fonts are B612 and B612 Mono, under the SIL Open Font License
 (`templates/salle/polices/OFL.txt`). It works behind a proxy and offline.
 
@@ -122,7 +125,7 @@ or an engine's line with spaces, `2026-12-10 11:16 LANCÉ [machine] project:lot 
 14:26	etape	tour	atlas-web:L212	Pré-lecture
 ```
 
-- **heure**: ISO 8601, or `HH:MM[:SS]` for today, local time. Lines older than 24 h are left out.
+- **heure**: ISO 8601, or `HH:MM[:SS]`, local time (dated as told below). Lines older than 24 h are left out.
 - **type**: free (`lance`, `question`…). The type `etape` declares a step named by the text: it enters the chain of the run with the
   same machine and lot, at its time.
 - **machine**: the name of a declared machine; `-` or empty: no machine. A line is never given the machine of its source (an engine
@@ -134,9 +137,16 @@ Each line appears in the log of the page, next to the events of the runs. The ro
 written waits for the next read. An unreadable source (missing, a folder, no right to read) gives one `source` line, dated from
 when its message appeared: read again every 2 s, it stays the same line and pushes nothing to the page; the title counts it
 (« 1 source illisible ») as long as it lasts, even past 24 h, and the log keeps it at the top, even under 200 newer events.
-A line with a time only (`23:58`) is the last time it was that hour: read at 00:01, it is yesterday's. Up to 10 minutes ahead
-is accepted as written, for clocks a little off, on both sides of midnight: `00:02` read at 23:55 is two minutes past the coming
-midnight, not this morning. A step declared by a source goes to one run only: the last run of that lot launched at most 10 minutes
+A line with a time only (`23:58`) is dated from its file, whose lines follow each other. The last line is the last time it was that
+hour when the file was last modified: a log written yesterday at 09:00 and read today at 10:00 holds a line of yesterday, 25 h
+old, left out. Each line before is the last time it was its hour at the time of the line after it: when the hour goes up while
+reading backwards (`18:00` above `09:05`), the line is of the day before, so a log that is never emptied keeps its days apart.
+Up to 10 minutes ahead is accepted as written, for clocks a little off, on both sides of midnight: `00:02` read at 23:55 is two
+minutes past the coming midnight, not this morning. A **date line**, `2026-12-10` alone on its line (or `# 2026-12-10`), gives
+the day of the times that follow it, up to the next date line; after it, an hour that goes back is of the next day. An ISO
+time is read as written and bounds the lines around it. One limit: without a date line or an ISO time, two days whose hours only
+go up (`09:00` yesterday, then `09:40` today, nothing between) cannot be told apart and are read as one day: write a date line
+each day, or ISO times, in a log you keep for more than a day. A step declared by a source goes to one run only: the last run of that lot launched at most 10 minutes
 after it (the engine picks the lot, then launches), on its machine when the line names one, on any machine otherwise; two runs of a
 lot never share it, on one machine or on two.
 
@@ -236,6 +246,7 @@ machines are two lines: a line read through several machines counts once only wh
 | blocked or waiting for quota, no sign of life for more than 24 h | out of the sky, in a folded line under it with `cadence run --clore <id>`; a question never folds by age (past 2 h it is in the banner only); it folds, like any stopped or waiting run, once its lot is launched again (« relancé à HH:MM ») |
 | no source for a box or a column | the box or the column is absent |
 | loading | grey shapes for 1 s at most, then « connexion… » |
+| server lost after the first view (`cadence salle` stopped, machine asleep) | the page stops at that instant: planes and durations no longer move, the counters are those of the last view, everything stays clickable; an amber banner at the bottom right says « Connexion au serveur perdue à HH:MM:SS … »; when the server is back the browser reconnects by itself, the banner leaves and the page resumes at the server's time |
 | wrong `salle:` key | the error and the path of the key, instead of the page |
 
 ## Movement

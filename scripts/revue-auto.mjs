@@ -18,9 +18,25 @@ const nomDuLot = (lot) => lot.replaceAll('/', '_');
  * l'en-tête ; `erreur` s'il ne se lit pas, s'il n'a pas encore de ligne VERDICT (revue en cours), ou si son en-tête nomme le lot sous son nom de fichier (`Q4_a` pour `Q4/a` : le fichier est aussi celui
  * d'un lot `Q4_a`, rien ne dit lequel a été relu). Le verdict rendu cite `revue auto <sha>`, le sha entier de l'en-tête : le raf review qui la reporte
  * sur main la cite aussi, c'est la même revue (cleRevue, memeCle). `time` : l'heure de `date:`, pour la placer parmi les revues du jour (sequence).
+ * Revue r3 : `precedente`, la revue que ce fichier a remplacée, lue dans `<fichier>.prec.md` quand le moteur l'y a gardée — deux non conformes de
+ * suite du moteur sans raf review entre elles comptent deux, même sans run local entre les deux.
  */
 export function revueAuto(repo, principal, lot) {
-  const ici = basename(principal), nom = `${ici}-${nomDuLot(lot)}.md`, f = join(dirname(principal), '.cadence', 'revues', nom);
+  const ici = basename(principal), nom = `${ici}-${nomDuLot(lot)}.md`, dossier = join(dirname(principal), '.cadence', 'revues');
+  const r = lireRevue(dossier, nom, ici, lot);
+  if (!r.revue) return r;
+  // Revue r3 : la revue d'avant, que le moteur garde à côté quand il réécrit le fichier — comptée si elle se lit, sinon rien (elle est remplacée).
+  const precedente = NOMS_PREC(nom).map((n) => lireRevue(dossier, n, ici, lot).revue).find((p) => !!p);
+  return precedente ? { ...r, precedente } : r;
+}
+
+/** Les noms que peut porter la revue précédente du fichier `nom` : `<fichier>.prec.md`, avec ou sans le `.md` du fichier. Hypothèse (revue-auto.sh
+ * est dans le moteur, hors du dépôt) : les deux sont lus, le premier trouvé qui donne une revue. */
+const NOMS_PREC = (nom) => [`${nom}.prec.md`, `${nom.slice(0, -'.md'.length)}.prec.md`];
+
+/** La revue du fichier `nom` de `dossier` pour le lot `lot` du dépôt `ici`, ou l'erreur à dire ; rien sans fichier ou pour un autre lot ou dépôt. */
+function lireRevue(dossier, nom, ici, lot) {
+  const f = join(dossier, nom);
   if (!existsSync(f)) return {};
   let texte;
   try { texte = readFileSync(f, 'utf8'); } catch (x) { return { erreur: `revue auto illisible (${f} : ${x.message.replace(/\s+/g, ' ').trim()})` }; }
@@ -59,15 +75,17 @@ function fichierApres(fichier, r) {
 
 /**
  * Les revues d'une sorte (de code, ou UX) dans l'ordre où elles valent : celles du plan (`plan` : l'historique puis la revue courante), les revues en
- * attente, et la revue du fichier placée à son heure (après la dernière revue antérieure ; écartée si l'une d'elles la cite). Chacune est posée
- * comme le plan la poserait (poser) : une conforme périmée restée en attente — refusée par raf, revue r2 — ne remet rien à zéro. Rend la dernière
- * revue et les non conformes écrites depuis la dernière conforme (chaine).
+ * attente, et la revue du fichier (r3 : précédée de celle qu'il a remplacée, `<fichier>.prec.md`), placée à son heure (après la dernière revue
+ * antérieure ; écartée si l'une d'elles la cite). Chacune est posée comme le plan la poserait (poser) : une conforme périmée restée en attente —
+ * refusée par raf, revue r2 — ne remet rien à zéro. Rend la dernière revue et les non conformes écrites depuis la dernière conforme (chaine).
  */
 export function sequence(plan, attente = [], fichier = undefined) {
   let toutes = [...plan, ...attente];
-  if (fichier && !toutes.some((r) => memeCle(cleRevue(r), cleRevue(fichier)))) {
-    const i = toutes.reduce((k, r, j) => (fichierApres(fichier, r) ? j + 1 : k), 0);
-    toutes = [...toutes.slice(0, i), fichier, ...toutes.slice(i)];
+  // un fichier, ou plusieurs dans leur ordre (la revue précédente du moteur, puis la courante) ; chacun placé parmi les revues déjà rangées
+  for (const f of [fichier ?? []].flat().filter(Boolean)) {
+    if (toutes.some((r) => memeCle(cleRevue(r), cleRevue(f)))) continue;
+    const i = toutes.reduce((k, r, j) => (fichierApres(f, r) ? j + 1 : k), 0);
+    toutes = [...toutes.slice(0, i), f, ...toutes.slice(i)];
   }
   let avant = [], courante;
   for (const r of toutes) ({ avant, courante } = poser(avant, courante, r));

@@ -74,7 +74,8 @@ export interface RevuesDuPlan { revue?: Revue; ux?: Revue; precedentes?: Revue[]
 /** Les revues d'un lot du plan : la dernière de chaque sorte et, L1140, les non conformes remplacées (`avant`, `avantUx`) ; ou l'erreur de lecture. */
 interface DuPlan { revue?: Revue; ux?: Revue; avant?: Revue[]; avantUx?: Revue[]; erreur?: string }
 /** L1140 r1 : la revue automatique déposée en fichier à côté du dépôt (scripts/revue-auto.mjs). */
-export const revueDuFichier = (repo: string, lot: string) => revueAuto(repo, depotPrincipal(repo), lot) as { revue?: Revue; erreur?: string };
+export const revueDuFichier = (repo: string, lot: string) =>
+  revueAuto(repo, depotPrincipal(repo), lot) as { revue?: Revue; precedente?: Revue; erreur?: string };
 
 /** Les revues du lot dans le plan (code et UX), lues par raf, celles du plan en attente et la revue auto du fichier ; `erreur` si l'un ne se lit pas
  * (le run part quand même, sans le compter). L1140 r1 : relu tant que la file d'attente change pendant la lecture (lectureStable). */
@@ -83,7 +84,7 @@ export const revueDuPlan = (repo: string, lot: string, raf: string): RevuesDuPla
 
 function lireDuPlan(repo: string, lot: string, raf: string): RevuesDuPlan {
   const attente = revuesEnAttente(repo, lot), auto = revueDuFichier(repo, lot), avec = (p: DuPlan): RevuesDuPlan => {
-    const code = sequence([...(p.avant ?? []), ...(p.revue ? [p.revue] : [])], attente.revues.filter((r) => !r.ux), auto.revue);
+    const code = sequence([...(p.avant ?? []), ...(p.revue ? [p.revue] : [])], attente.revues.filter((r) => !r.ux), [auto.precedente, auto.revue]);
     const ux = sequence([...(p.avantUx ?? []), ...(p.ux ? [p.ux] : [])].map((r) => ({ ...r, ux: true as const })), attente.revues.filter((r) => r.ux));
     const precedentes = [...code.precedentes, ...ux.precedentes], erreur = [p.erreur, attente.erreur, auto.erreur].filter(Boolean).join(' ; ');
     return { ...(code.derniere ? { revue: code.derniere } : {}), ...(ux.derniere ? { ux: ux.derniere } : {}),

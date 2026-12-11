@@ -44,19 +44,29 @@ export function memeCle(a, b) {
   return !!x && !!y && x[1] === y[1] && (x[2].startsWith(y[2]) || y[2].startsWith(x[2]));
 }
 
+/** La revue n'a pour clé que son jour et son texte : ni revue auto citée, ni commit relu. */
+const sansCommit = (r) => !shaRevueAuto(r.verdict) && !(typeof r.commit === 'string' && r.commit);
+/** `nouveau` a été tapé avant `ancien` : un jour d'avant, ou le même jour à une heure (`time`, HH:MM) strictement antérieure. Sans heure d'un côté,
+ * ou à la même minute, rien ne le prouve : il n'est pas en retard. */
+const enRetard = (nouveau, ancien) =>
+  nouveau.date !== ancien.date ? nouveau.date < ancien.date : !!nouveau.time && !!ancien.time && nouveau.time < ancien.time;
+
 /**
  * Le verdict `nouveau` posé sur un lot dont la revue courante est `ancien` et l'historique `avant` (les revues remplacées, dans l'ordre, conformes
  * comprises) : la règle du plan (src/plan/verdict.ts), rejouée par l'escalade de cadence run sur le plan en attente et la revue auto du fichier.
  * - même revue que la courante : elle la précise, l'historique ne bouge pas ;
  * - verdict conforme qui reprend une revue déjà remplacée (appliqué en retard, rejoué après une coupure) : `perime`, rien ne change — revue r2 :
  *   l'historique garde aussi les conformes remplacées, sans quoi une conforme rejouée après deux non conformes plus récentes les effaçait ;
+ *   revue r3 : sans commit ni revue auto citée (raf ux, lot sans commit), la clé — le jour et le texte — ne dit pas l'entrée : « conforme » redit
+ *   après une non conforme du même jour est une revue neuve, périmée seulement si elle a été tapée avant la courante (enRetard) ;
  * - sinon la courante rejoint l'historique ; une non conforme de la même revue que `nouveau` (ou qu'une entrée déjà gardée) n'y est qu'une fois.
  */
 export function poser(avant, ancien, nouveau) {
   if (!ancien) return { avant, courante: nouveau };
   const k = cleRevue(nouveau), meme = (v, cle) => memeCle(cleRevue(v), cle);
   if (meme(ancien, k)) return { avant, courante: nouveau };
-  if (conforme(nouveau.verdict) && avant.some((v) => meme(v, k))) return { perime: true, avant, courante: ancien };
+  const reprise = conforme(nouveau.verdict) && avant.some((v) => meme(v, k));
+  if (reprise && (!sansCommit(nouveau) || enRetard(nouveau, ancien))) return { perime: true, avant, courante: ancien };
   const garde = [];
   for (const v of [...avant, ancien]) {
     if (!conforme(v.verdict) && (meme(v, k) || garde.some((g) => !conforme(g.verdict) && meme(g, cleRevue(v))))) continue;

@@ -254,7 +254,9 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   without commits) two different verdicts of the same day, or the same text on two days, are two reviews. A compliant verdict
   on a review already replaced by a later one (applied late from the pending plan, or typed again after a cut, even after
   other compliant verdicts) is refused (`verdict périmé : …`, nothing written): it would open `raf done` on a newer
-  non-compliant review; `raf attente appliquer` drops such a queued verdict with its reason instead of keeping it pending.
+  non-compliant review. Without a commit the day and the text do not tell a replay from a new review: « conforme » typed
+  again after a non-compliant verdict of the same day is a new review, refused only when it was typed before the current
+  one (its `time`, or an earlier day); `raf attente appliquer` drops such a queued verdict with its reason instead of keeping it pending.
   `raf list --json` exports both keys; `cadence run` counts them for its move to Fable after two non-compliant reviews, so the
   reviews of runs played on another machine count too (11-12: L1061, three non-compliant reviews, kept one in the plan and
   restarted on Opus). It replays the pending reviews by the same rule (a stale compliant verdict resets nothing; a queued
@@ -268,9 +270,9 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   launch line says so. A run that sees the file keeps it in its state, so the next automatic review, which rewrites the
   file, makes two. Reviews seen by earlier runs of the lot still count after a compliant verdict (L874 decision: a lot that
   needed two non-compliant reviews gets Fable on its next correction). Limits: a UX review queued before midnight and applied
-  after it carries two days and counts twice (towards Fable, never against); two automatic reviews in a row that never
-  reached the plan, with no run of the lot started here between them, leave one file — only the second is seen (the engine
-  has to record each with `raf review`).
+  after it carries two days and counts twice (towards Fable, never against). Two automatic reviews in a row that never
+  reached the plan, with no run of the lot started here between them, both count: the engine keeps the review it replaces
+  in `<file>.prec.md`, read and placed at its time like the file (r3).
 - A queued `raf add` gets its id when it is applied, not when it is queued (L828, 24-11: L75 expected, L76 created, a commit
   message to amend). The queue line announces the id it would get (`id prévu : L76, attribué à l'application`) and keeps it
   in the pending file (`prevu:`); applied with another id because a write played before took that one, the add's output

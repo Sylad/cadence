@@ -152,12 +152,17 @@ When the room cannot read a machine (`ssh` refused, `cadence` absent on it…), 
 halo and no trail, in the `Code` column, named `project:lot · vu par le moteur`; it counts in « runs en vol », and « À bord » says
 « détail non lu (machine non lue) » for its Session and Porte boxes. The margin says « non lue depuis HH:MM » (the first failure in a
 row) and « runs du journal du moteur »; a grey banner names the machines not read, with the reason in a few words
-(« ssh : cadence absent »). A run already read is never added twice. Such a run follows the bound of a run read: its last sign of
-life is the last line of its log (the engine that launched it still writes and has not finished it); silent for `bloqueApres` minutes
-(an engine stopped or killed without a `FINI` line), it is « bloqué » (« sans événement depuis N min »): it stops moving, leaves
-« runs en vol », and folds under the sky 24 h later like any blocked run. Its project is the one the line names: a project of the
-folder, or the main repository of a worktree of one of them (read in git: `cadence-L1126_t1`, a worktree of `cadence`, is
-`cadence`); never a project whose name it merely starts with (`atlas-web-admin` stays `atlas-web-admin`). « Lancés aujourd'hui »
+(« ssh : cadence absent »). A run already read is never added twice. Such a run is judged on its own lines only: its `LANCÉ` and the
+later lines of its lot (any machine, or none: a `REVUE`), never the other runs of the log. The engine writes nothing while a run works,
+and a healthy run lasts 40 to 50 min, so it turns « bloqué » (« sans événement depuis N min ») only after 90 min without a line of its own
+(or `bloqueApres` if longer): it stops moving, leaves « runs en vol », and folds under the sky 24 h after its last line like any blocked
+run (the room keeps 48 h of the log for these runs only; the log and the counters keep 24 h). An engine restarted after being killed
+does not bring back a `LANCÉ` left without `FINI`: its new lines are not that run's; a later `LANCÉ` of the same lot on another machine
+ends it. Its project is the one the line names: a project of the folder, or the main repository of a worktree of one of them (read in
+git: `cadence-L1126_t1`, a worktree of `cadence`, is `cadence`); a worktree already removed by its name, when it is a project of the
+folder followed by the lot, without the `.<machine>-` prefix and the `-lead` and `--passe-<n>` suffixes (`atlas-web-Q4_admin-6-lead`
+for lot `Q4/admin-6` is `atlas-web`; `cadence-L1126_t1` for lot `L1126/t2`, a sibling task, is `cadence`) — the same for the project of
+a run; never a project whose name it merely starts with (`atlas-web-admin` stays `atlas-web-admin`). « Lancés aujourd'hui »
 counts every `LANCÉ` line of the day, plus each run read that no such line names (same lot, 10 min apart at most): a lot launched
 twice counts twice, and the count is the same whether its machine is read or not.
 

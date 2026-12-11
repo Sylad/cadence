@@ -33,6 +33,11 @@ interface OptionsFixture {
   journal?: (texte: string) => string;
   /** Le journal de `cadence deliver` d'atlas-web existe (comme chez nous) ; false : aucun projet n'a livré. */
   livraisons?: boolean;
+  /**
+   * Revue de L1126/t4 (majeur 2) : les dossiers de travail de WORKTREES sont déjà retirés (`git worktree remove` à l'intégration, comme à 09 h 25
+   * le 11-12 pour les deux « …-lead ») : leurs états restent, leur dépôt ne les connaît plus.
+   */
+  worktreesRetires?: boolean;
 }
 
 /**
@@ -61,7 +66,7 @@ function dossierFige(o: OptionsFixture = {}) {
     mkdirSync(join(parent, 'projets', 'atlas-web', '.git', 'cadence'), { recursive: true });
     writeFileSync(join(parent, 'projets', 'atlas-web', '.git', 'cadence', 'deliveries.log'), '2026-12-10 1a2b3c4d\n');
   }
-  for (const [n, p] of Object.entries(WORKTREES)) worktree(join(parent, 'projets', p), join(parent, n));
+  if (!o.worktreesRetires) for (const [n, p] of Object.entries(WORKTREES)) worktree(join(parent, 'projets', p), join(parent, n));
   mkdirSync(join(parent, '.cadence-run'), { recursive: true });
   for (const e of fige.etats) {
     const f = join(parent, '.cadence-run', e.fichier), quand = new Date(e.mtime);

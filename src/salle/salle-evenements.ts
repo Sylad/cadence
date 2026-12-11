@@ -1,5 +1,6 @@
 // L1126 : le fil de bord. Chaque ligne est un fait daté : l'entrée d'un run dans une étape (notée par cadence run), sa fin, une question,
 // un arrêt, ou une ligne d'une source déclarée. La page n'anime que les lignes nouvelles : rien ne bouge sans un événement d'ici.
+import { projetDuDossier } from './salle-etapes.js';
 import type { EtapeRun, Evenement, RunSalle } from './salle-types.js';
 
 const FIL_MAX = 200;
@@ -152,38 +153,54 @@ export const livraisonConnue = (runs: RunSalle[], sources: Evenement[]): boolean
 
 /**
  * Le nom d'un projet tel que la salle le connaît (spec v3, R1) : un projet du dossier tel quel, un dossier de travail (worktree) par le projet
- * dont il est le worktree (`worktrees`, lu dans git : salle-projets.ts), tout autre nom tel quel. Revue de L1126/t3 (majeur 1) : jamais par
- * préfixe — « atlas-web-admin » (un dépôt d'une autre machine) n'est pas « atlas-web », ni « status-page » « status ».
+ * dont il est le worktree (`worktrees`, lu dans git : salle-projets.ts), un dossier de travail déjà retiré par son nom quand il nomme un projet du
+ * dossier suivi du lot (`lot`, projetDuDossier : « atlas-web-Q4_admin-6-lead » du lot Q4/admin-6, revue de L1126/t4, majeur 2),
+ * tout autre nom tel quel. Revue de L1126/t3 (majeur 1) : jamais par préfixe — « atlas-web-admin » (un dépôt d'une autre machine) n'est pas
+ * « atlas-web », ni « status-page » « status ».
  */
-export function projetConnu(nom: string, connus: readonly string[], worktrees: ReadonlyMap<string, string> = new Map()): string {
-  return connus.includes(nom) ? nom : worktrees.get(nom) ?? nom;
+export function projetConnu(nom: string, connus: readonly string[], worktrees: ReadonlyMap<string, string> = new Map(), lot?: string): string {
+  if (connus.includes(nom)) return nom;
+  const wt = worktrees.get(nom);
+  if (wt) return wt;
+  const dossier = projetDuDossier(nom, lot);
+  return dossier && connus.includes(dossier) ? dossier : nom;
 }
 
-/** « cadence-L1126_t1:L1126/t2 » → « cadence:L1126/t2 » quand « cadence-L1126_t1 » est un worktree de cadence : le projet d'une ligne de source (R1). */
+/** « cadence-L1126_t1:L1126/t2 » → « cadence:L1126/t2 » quand « cadence-L1126_t1 » est un worktree de cadence, présent ou retiré : le projet d'une ligne de source (R1). */
 export function lotConnu(lot: string, connus: readonly string[], worktrees: ReadonlyMap<string, string> = new Map()): string {
   const i = lot.indexOf(':');
-  return i <= 0 ? lot : `${projetConnu(lot.slice(0, i), connus, worktrees)}${lot.slice(i)}`;
+  return i <= 0 ? lot : `${projetConnu(lot.slice(0, i), connus, worktrees, lot.slice(i + 1))}${lot.slice(i)}`;
 }
 
 /**
+ * Un run du moteur ne passe « bloqué » qu'après MOTEUR_MUET_MIN minutes sans ligne à lui (revue de L1126/t4, majeur 1) : le moteur n'écrit rien
+ * pendant qu'un run tourne, et un run sain dure 40 à 50 min (vrai journal du 11-12 : L1084 08:33→09:14, L1083 08:47→09:34). La borne d'un run
+ * lu (`bloqueApres`, 20 min par défaut) vaut pour un run qui écrit ses étapes, pas pour celui-ci ; une borne plus longue en config l'emporte.
+ */
+export const MOTEUR_MUET_MIN = 90;
+
+/**
  * Les runs d'une machine qu'on ne lit pas, connus par le journal du moteur (spec v3, R2) : pour chaque lot, la dernière ligne qui nomme cette
- * machine ; si c'est un `LANCÉ`, le run vole encore (toute autre ligne de la machine sur ce lot — FINI, A_REVOIR, VIDE, RELANCE, ARRÊT… — l'a fini).
+ * machine ; si c'est un `LANCÉ`, le run vole encore (toute autre ligne de la machine sur ce lot — FINI, A_REVOIR, VIDE, RELANCE, ARRÊT… — l'a fini ;
+ * un `LANCÉ` plus récent du même lot sur une autre machine aussi : le moteur ne joue pas un lot deux fois à la fois).
  * Un run déjà lu (même lot, lancé à 10 min près) n'est pas ajouté deux fois. Posé en Session (colonne Code), son détail n'est pas lu.
  *
- * Revue de L1126/t3 (majeur 3) : il suit la borne d'un run lu. Son dernier signe de vie est la dernière ligne de son journal (le moteur qui l'a
- * lancé écrit encore, sans l'avoir fini) ; muet depuis `bloqueApresMin` minutes à `maintenant` — moteur arrêté ou tué sans ligne FINI —, il est
- * bloqué : figé, hors de « runs en vol », replié 24 h plus tard comme un run lu.
+ * Revue de L1126/t4 (majeur 1) : il se juge sur SES lignes, jamais sur celles des autres runs. Son dernier signe de vie est la plus récente des
+ * lignes de son lot écrites depuis son `LANCÉ` (son `LANCÉ` compris, toute machine ou aucune) ; muet depuis `max(bloqueApresMin, MOTEUR_MUET_MIN)`
+ * minutes, il est bloqué : figé, hors de « runs en vol », replié 24 h plus tard comme un run lu. Un moteur relancé qui écrit pour d'autres lots ne
+ * rend donc pas « en vol » un run tué avec l'ancien (le journal n'a pas de ligne de démarrage du moteur : rien d'autre ne le dit).
  */
 export function runsDuMoteur(machine: string, lignes: Evenement[], lus: RunSalle[], maintenant: Date, bloqueApresMin: number): RunSalle[] {
+  const valides = lignes.filter((x) => !x.panne && x.lot.includes(':')).sort((a, b) => a.heure.localeCompare(b.heure));
   const derniere = new Map<string, Evenement>();
-  const siennes = lignes.filter((x) => !x.panne && x.machine === machine && x.lot.includes(':'));
-  for (const e of siennes.sort((a, b) => a.heure.localeCompare(b.heure))) derniere.set(e.lot, e);
+  for (const e of valides) if (e.machine === machine) derniere.set(e.lot, e);
   const deja = (e: Evenement) => lus.some((r) => cleLot(r) === e.lot && Math.abs(Date.parse(r.debut) - Date.parse(e.heure)) <= AVANCE_ETAPE_MS);
-  /** La dernière ligne de la source d'une ligne LANCÉ (toutes machines) : le dernier signe de vie du moteur qui l'a écrite. */
-  const vieDe = (e: Evenement) => lignes.filter((x) => !x.panne && x.source === e.source)
-    .reduce((m, x) => (x.heure > m ? x.heure : m), e.heure);
-  return [...derniere.values()].filter((e) => estLance(e) && !deja(e)).map((e): RunSalle => {
-    const i = e.lot.indexOf(':'), dernier = vieDe(e), muet = Math.floor((maintenant.getTime() - Date.parse(dernier)) / 60_000), bloque = muet >= bloqueApresMin;
+  const relanceAilleurs = (e: Evenement) => valides.some((x) => x.lot === e.lot && estLance(x) && x.machine !== machine && x.heure > e.heure);
+  /** Le dernier signe de vie d'un run du journal : la plus récente des lignes de son lot depuis son LANCÉ. */
+  const vieDe = (e: Evenement) => valides.filter((x) => x.lot === e.lot && x.heure >= e.heure).reduce((m, x) => (x.heure > m ? x.heure : m), e.heure);
+  const borne = Math.max(bloqueApresMin, MOTEUR_MUET_MIN);
+  return [...derniere.values()].filter((e) => estLance(e) && !deja(e) && !relanceAilleurs(e)).map((e): RunSalle => {
+    const i = e.lot.indexOf(':'), dernier = vieDe(e), muet = Math.floor((maintenant.getTime() - Date.parse(dernier)) / 60_000), bloque = muet >= borne;
     return { id: `moteur ${e.heure} ${e.lot}`, projet: e.lot.slice(0, i), lot: e.lot.slice(i + 1), demande: '', machine, statut: bloque ? 'bloque' : 'vol',
       raison: bloque ? `sans événement depuis ${muet} min` : '', etape: 'Session',
       etapes: [{ nom: 'Lancé', etat: 'fait', debut: e.heure, source: 'journal' }, { nom: 'Session', etat: bloque ? 'rouge' : 'actif', debut: e.heure, source: 'journal' }],

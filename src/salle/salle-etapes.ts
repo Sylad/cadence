@@ -114,10 +114,28 @@ export function chaineDuRun(e: EtatBrut, statut: StatutRun): { etape: string; et
   return { etape: NOMS[courante] ?? courante, etapes };
 }
 
+const echapper = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Le projet que nomme un dossier de travail de cadence run, sans son dépôt (revue de L1126/t4, majeur 2 : worktree retiré) : le nom sans le préfixe
+ * « .<machine>- » d'un dossier caché, sans les suffixes « --passe-<n> » et « -lead », puis sans le lot qui le termine (« / » écrit « _ »), ou sans un
+ * lot frère de la même tâche (« L1126_t1 » pour le lot L1126/t2 : les passes t2 à t5 tournent dans le dossier de t1). Rien quand le nom ne se
+ * termine pas ainsi : « atlas-web-admin » n'est pas un dossier de travail d'« atlas-web » pour le lot L1.
+ */
+export function projetDuDossier(nom: string, lot?: string): string | null {
+  if (!lot) return null;
+  let sans = nom.startsWith('.') ? nom.replace(/^\.[^-]+-/, '') : nom, avant = '';
+  while (sans !== avant) { avant = sans; sans = sans.replace(/--passe-[\w.]+$/, '').replace(/-lead$/, ''); }
+  const lotU = lot.replace(/\//g, '_'), tache = lot.replace(/\/t\d+$/, '').replace(/\//g, '_');
+  const m = new RegExp(`^(.+)-(?:${echapper(lotU)}|${echapper(tache)}(?:_t\\d+)?)$`).exec(sans);
+  return m ? m[1]! : null;
+}
+
 /**
  * Le nom du projet d'un run : celui de son dépôt, jamais le dossier de travail (revue du 10-12 23 h 45 : « .bb-cadence-L1126_t1 » au lieu de
  * « cadence »). Un worktree git porte un fichier `.git` « gitdir: <dépôt>/.git/worktrees/<nom> » : le projet est le dossier du dépôt. Un worktree
- * déjà retiré se lit par son nom : sans le lot qui le termine (« _ » pour « / ») ni le préfixe « .<mot>- » d'un dossier caché.
+ * déjà retiré se lit par son nom (projetDuDossier : « .bb-atlas-web-Q4_admin-6-lead » du lot Q4/admin-6 → « atlas-web »),
+ * sinon sans le préfixe « .<mot>- » d'un dossier caché.
  */
 export function nomDuProjet(repo: string, lot?: string): string {
   try {
@@ -128,8 +146,7 @@ export function nomDuProjet(repo: string, lot?: string): string {
   } catch { /* pas de fichier .git : un dépôt, ou un worktree retiré */ }
   const nom = basename(repo);
   if (!nom.startsWith('.')) return nom;
-  const sansLot = lot && nom.endsWith(`-${lot.replace(/\//g, '_')}`) ? nom.slice(0, -lot.length - 1) : nom;
-  return sansLot.replace(/^\.[^-]+-/, '') || nom;
+  return projetDuDossier(nom, lot) ?? (nom.replace(/^\.[^-]+-/, '') || nom);
 }
 
 /** Son processus est arrêté : interrompu, ou mort alors que le run était en cours (L1126/t2 : ni en vol ni dans le ciel). */

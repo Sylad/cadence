@@ -5,8 +5,11 @@
 // d'un `cadence run` (v2/src/run/run.ts). JavaScript sans dépendance, comme arbre-non-commite.mjs ; sa déclaration est
 // environnement-porte.d.mts.
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { marquer, verrouChange, verrouDeLInstallation, verrouRefuse } from './verrou-lot.mjs'; // L963 : verrou changé par le lot, npm ci avant la porte ; L1023 : verrou de la copie autre que celui de l'installation
 
 /** La variable qui fait jouer la porte malgré un environnement périmé (un faux positif ne bloque jamais une porte). */
@@ -327,12 +330,13 @@ function exigencesNode(racine, dirs, arbre) {
   for (const d of dirs.filter((x) => x === racine || existsSync(join(x, 'package-lock.json')))) {
     const plage = lireJson(join(d, 'package.json'))?.engines?.node, nom = nomRelatif(racine, d);
     if (typeof plage !== 'string' || !plage.trim()) continue;
-    engines.push({ ou: `${nom === '.' ? '' : `${nom}/`}package.json (engines.node)`, voulu: plage.trim(), juge: (v) => satisfait(v, plage), nvm: versionNvm(plage.trim()) });
+    const ou = `${nom === '.' ? '' : `${nom}/`}package.json (engines.node)`;
+    engines.push({ ou, voulu: plage.trim(), juge: (v) => satisfait(v, plage), nvm: versionsNvm(plage.trim()) });
   }
   const nvmrc = [];
   for (const f of ['.nvmrc', '.node-version'].filter((x) => existsSync(join(racine, x)))) {
     const voulu = readFileSync(join(racine, f), 'utf8').split('\n')[0].trim(), n = partielle(voulu);
-    const nvm = n?.length ? { v: voulu, bas: pleine(n), majeur: n.length === 1 } : null; // un alias (lts/*) ne donne aucune version
+    const nvm = n?.length ? [{ v: voulu, bas: pleine(n), majeur: n.length === 1 }] : []; // un alias (lts/*) ne donne aucune version
     if (voulu) nvmrc.push({ ou: f, voulu, juge: (v) => tientNvmrc(v, voulu, engines.length > 0), nvm });
   }
   const toutes = [...nvmrc, ...engines], v = choisirNvm(toutes);
@@ -346,7 +350,7 @@ function exigencesNode(racine, dirs, arbre) {
  */
 function choisirNvm(toutes) {
   const tientTout = (n) => toutes.every((x) => x.juge(`v${n.join('.')}`) !== false);
-  for (const c of toutes.map((x) => x.nvm).filter(Boolean)) {
+  for (const c of toutes.flatMap((x) => x.nvm)) {
     if (c.majeur && tientTout(c.bas) && tientTout([c.bas[0], 999, 999])) return c.v;
     if (tientTout(c.bas)) return c.majeur ? c.bas.join('.') : c.v;
   }
@@ -360,17 +364,19 @@ function choisirNvm(toutes) {
  * restait après le geste). Sans aucune candidate (alias lts/*, plage sans borne basse), la plage elle-même.
  */
 function sansVersion(x, toutes) {
-  const juges = toutes.filter((t) => t.nvm || t.ou.endsWith('(engines.node)'));
-  if (toutes.some((t) => t.nvm)) return `aucune version de Node ne tient à la fois ${juges.map((t) => `${t.ou} (${t.voulu})`).join(' et ')} : les accorder dans le dépôt`;
-  return `installer et activer un Node dans « ${x.voulu} » (aucune borne basse lisible : choisir sa version dans « nvm ls-remote »)`;
+  const juges = toutes.filter((t) => t.nvm.length || t.ou.endsWith('(engines.node)'));
+  if (!toutes.some((t) => t.nvm.length)) return `installer et activer un Node dans « ${x.voulu} » (aucune borne basse lisible : choisir sa version dans « nvm ls-remote »)`;
+  return `aucune version de Node ne tient à la fois ${juges.map((t) => `${t.ou} (${t.voulu})`).join(' et ')} : les accorder dans le dépôt`;
 }
 
 /**
- * La version à donner à nvm pour une engines.node, jamais « <version> ». Le dernier ensemble de la plage (le plus récent d'ordinaire) dont la borne basse
- * est lisible : { v, bas, majeur } — son majeur seul quand aucune borne haute ne coupe ce majeur (nvm prend le plus récent du majeur), sinon la borne basse
- * exacte ; null sans borne basse (« <18 »).
+ * Les versions à donner à nvm pour une engines.node, jamais « <version> » : une par ensemble de la plage (« a || b ») dont la borne basse est lisible,
+ * le dernier (le plus récent d'ordinaire) d'abord. Chacune { v, bas, majeur } — son majeur seul quand aucune borne haute ne coupe ce majeur (nvm prend
+ * le plus récent du majeur), sinon la borne basse exacte ; [] sans borne basse (« <18 »). Revue du 11-12 : seul le dernier ensemble était gardé ;
+ * .nvmrc 22 et « ^20.19.0 || ^22.12.0 || ^24.0.0 » donnaient « les accorder dans le dépôt » alors que Node 22.12 tient les deux.
  */
-function versionNvm(plage) {
+function versionsNvm(plage) {
+  const lues = [];
   for (const ens of String(plage).split('||').map((x) => x.trim()).reverse()) {
     const toks = ens.replace(/(>=|<=|>|<|=|\^|~>?)\s+/g, '$1').split(/\s+/).filter(Boolean);
     const b = (toks.length === 3 && toks[1] === '-' ? [`>=${toks[0]}`, `<=${toks[2]}`] : toks).map(bornes);
@@ -378,9 +384,9 @@ function versionNvm(plage) {
     const c = b.flat(), bas = c.filter(([op]) => op === '>=' || op === '>' || op === '=').map(([op, v]) => (op === '>' ? [v[0], v[1], v[2] + 1] : v)).sort(cmp).at(-1);
     if (!bas) continue;
     const majeur = [bas[0] + 1, 0, 0], coupe = c.some(([op, v]) => op === '=' || (op === '<' && cmp(v, majeur) < 0) || (op === '<=' && cmp(v, majeur) < 0));
-    if (satisfait(`v${bas.join('.')}`, plage)) return { v: coupe ? bas.join('.') : String(bas[0]), bas, majeur: !coupe };
+    if (satisfait(`v${bas.join('.')}`, plage)) lues.push({ v: coupe ? bas.join('.') : String(bas[0]), bas, majeur: !coupe });
   }
-  return null;
+  return lues;
 }
 
 /** (b) Le Node du PATH de la porte hors des versions demandées ; `node` : la version déjà lue (tests), sinon lue sur le PATH de `env`. */
@@ -401,20 +407,62 @@ const DELAI_NPM_CI_MS = 15 * 60_000;
 /** Lignes de la fin de la sortie d'un npm ci en échec, gardées dans la cause. */
 const FIN_SORTIE = 8;
 
+/** Le garde d'un npm ci (scripts/npm-ci-garde.mjs) : il voit les signaux que ce processus, bloqué dans spawnSync, ne voit pas. */
+const GARDE = fileURLToPath(new URL('./npm-ci-garde.mjs', import.meta.url));
+/** Ce qu'on attend d'un garde encore vivant dans un dossier avant d'y toucher. */
+const ATTENTE_GARDE_MS = 10_000;
+
+/** La marque du garde qui joue npm ci dans `dossier` (son pid) : hors du dossier, pour ne laisser aucun fichier non suivi dans un worktree. */
+export const marqueGarde = (dossier) => join(tmpdir(), `cadence-npm-ci-${createHash('sha256').update(cheminReel(dossier)).digest('hex').slice(0, 16)}`);
+/** Le dossier sous son nom réel (un lien vers lui donne la même marque) ; absent, son chemin absolu. */
+const cheminReel = (d) => { try { return realpathSync(d); } catch { return resolve(d); } };
+
+/** Le garde noté par `marque` vit-il encore ? */
+function gardeVivant(marque) {
+  const pid = Number(texteDe(marque));
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); } catch (e) { if (e.code !== 'EPERM') return false; }
+  const stat = texteDe(`/proc/${pid}/stat`); // un zombie (fini, pas encore relevé par son parent) répond encore à kill 0 : il n'écrit plus rien
+  return stat.slice(stat.lastIndexOf(')') + 2, stat.lastIndexOf(')') + 3) !== 'Z';
+}
+const texteDe = (f) => { try { return readFileSync(f, 'utf8').trim(); } catch { return ''; } };
+
 /**
- * `npm ci` dans `dossier` avec l'environnement de la porte : { code, sortie } (code 127 quand npm n'a pas pu être
- * lancé, 124 au délai ; 126 quand node_modules n'a pas pu être mis de côté).
+ * Revue du 11-12 (L1061) : un npm ci dont le lanceur a été tué (kill du run seul) est arrêté par son garde, dans les 50 ms ; qui arrive entre-temps
+ * (une reprise immédiate) attend la fin de ce garde avant de remettre un node_modules en place et de rejouer npm ci dans le même dossier — sinon
+ * l'installation encore active était retirée sous npm. Borné : au-delà (pid repris par un autre processus), on continue ; la marque est retirée dans
+ * tous les cas (un garde qui finit retire la sienne, un garde tué net la laisse).
+ */
+function attendreLesGardes(dirs, delaiMs = ATTENTE_GARDE_MS) {
+  for (const m of dirs.map(marqueGarde)) {
+    for (const fin = Date.now() + delaiMs; gardeVivant(m) && Date.now() < fin;) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+    rmSync(m, { force: true }); // la marque d'un garde tué net (kill -9), ou d'un pid repris : elle ne reste pas derrière lui
+  }
+}
+
+/**
+ * `npm ci` dans `dossier` avec l'environnement de la porte, sous son garde : { code, sortie } (code 127 quand npm n'a pas pu être
+ * lancé, 124 au délai ; 126 quand node_modules n'a pas pu être mis de côté ; 130 et `interrompu` sur un signal).
  */
 function npmCi(dossier, env) {
-  const r = spawnSync('npm', ['ci'], { cwd: dossier, env, encoding: 'utf8', timeout: DELAI_NPM_CI_MS, maxBuffer: 64 * 1024 * 1024 });
-  if (interrompu(r)) return { code: 130, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}\nnpm ci interrompu (${r.signal ?? `code ${r.status}`})`, interrompu: true };
+  const options = { cwd: dossier, env, encoding: 'utf8', timeout: DELAI_NPM_CI_MS, maxBuffer: 64 * 1024 * 1024 };
+  const r = spawnSync(process.execPath, [GARDE, String(process.pid), marqueGarde(dossier)], options);
+  const signal = signalRecu(r);
+  if (signal) return { code: 130, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}\nnpm ci interrompu (${signal})`, interrompu: true };
   if (r.error?.code === 'ETIMEDOUT') return { code: 124, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}\ndélai dépassé (${DELAI_NPM_CI_MS / 60_000} min)` };
   if (r.error) return { code: 127, sortie: r.error.message };
   return { code: r.status ?? 1, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}` };
 }
 
-/** npm ci arrêté par Ctrl-C ou kill (signal reçu, ou code 130 / 143 de npm qui l'a attrapé), pas par le délai. */
-const interrompu = (r) => r.error?.code !== 'ETIMEDOUT' && (r.signal === 'SIGINT' || r.signal === 'SIGTERM' || r.status === 130 || r.status === 143);
+/**
+ * Le signal qui a arrêté npm ci (Ctrl-C, kill), null sinon ou au délai : le garde l'a reçu (il rend 130 pour SIGINT, 143 pour SIGTERM, même quand npm,
+ * qui l'a attrapé, sort en code 1 : revue du 11-12), npm en est mort, ou le garde lui-même.
+ */
+function signalRecu(r) {
+  if (r.error?.code === 'ETIMEDOUT') return null;
+  if (r.signal === 'SIGINT' || r.signal === 'SIGTERM') return r.signal;
+  return r.status === 130 ? 'SIGINT' : r.status === 143 ? 'SIGTERM' : null;
+}
 
 /**
  * L1061 : `f` joué en survivant à SIGINT : Ctrl-C au terminal l'envoie à tout le groupe, npm compris, qui s'arrête (npmCi le rend `interrompu`) et le
@@ -504,10 +552,12 @@ const pourquoiNpmCi = (p, nom) => [p.ecarts ? `${nom}/node_modules en retard sur
  * `qui`, avec le temps ajouté, chacune passée aussi à `out` quand il est donné. Un dossier à jour ne voit jamais npm ci. `env`, `node`, `arbre` : comme
  * environnementPerime ; `lancer` (tests) remplace `npmCi` ; `par` : qui joue npm ci, dit dans la cause d'un échec
  * (« la porte » par défaut, « le lancement du run ») ; `nodeDAbord` (lancement et reprise d'un run) : un Node refusé rend sans jouer aucun npm ci, et un
- * Ctrl-C pendant npm ci l'arrête sans tuer le run (L1061) : sa cause porte `interrompu`.
+ * Ctrl-C pendant npm ci l'arrête sans tuer le run (L1061) : sa cause porte `interrompu`. `attenteGardeMs` (tests) : ce qu'on attend d'un garde
+ * encore vivant dans un dossier (attendreLesGardes).
  */
 export function remettreANiveau(a) {
   const { qui, racine, env = process.env, node, arbre = racine, out = () => {}, lancer = npmCi, par = 'la porte', nodeDAbord = false, reference } = a;
+  attendreLesGardes(dossiers(racine), a.attenteGardeMs); // un npm ci dont le lanceur vient d'être tué s'arrête : rien n'est remis en place sous lui
   reprendreLesAnciens(dossiers(racine));
   const o = { arbre, reference }, avant = environnementPerime(racine, env, node, o);
   const retard = avant.filter((p) => p.dossier);

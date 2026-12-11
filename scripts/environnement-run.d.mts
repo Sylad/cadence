@@ -19,10 +19,16 @@ export function demarrerOuRefuser<E extends AvecPerimeAuLancement & { id: string
 /** Revue du 10-12 : le refus d'un run dont le verrou est tenu sans session (rôle `lancement` ou `reprise`), null pour un autre porteur. */
 export function refusTenuSansSession(id: string, p: { pid: number; role?: string } | null | undefined): string | null;
 export function refusTenuSansSession(id: string, p: { pid: number; role?: string } | null | undefined, sinon: string): string;
+/** Revue du 11-12 : l'état relu juste avant sa ligne de --liste ; « en-cours » sans porteur est relu une fois avant d'être dit interrompu. */
+export function etatFrais<E extends { etat: string }>(fichier: string, lire: (f: string) => E, occupant: (f: string) => unknown): { e: E; vu: E['etat'] | 'interrompu' };
+/** Revue du 11-12 : le geste d'un run arrêté sans session (que --reponse refuse), null s'il se reprend ; `mort` : aucun processus ne le tient. */
+export function gesteSansSession(e: AvecPerimeAuLancement & { id: string }, mort: boolean): string | null;
 export function listePerimeAuLancement(e: AvecPerimeAuLancement & { etat: string }): string | null;
 export function perimeALaReprise(e: AvecPerimeAuLancement & { id: string; worktree: string; etat: string }, out: (l: string) => void, texte: string, env?: Env, fond?: boolean): string | null;
 /** L1061 : la commande d'une reprise, réponse entre apostrophes pour le shell, --fond gardé. */
 export function commandeReprise(id: string, texte: string, fond?: boolean): string;
+/** Revue du 11-12 : l'état vu par --clore sous le verrou du run ; `p` null : le verrou est à --clore, « en-cours » est interrompu. */
+export function vuSousVerrou<E extends { etat: string }, V extends string>(e: E, p: unknown, etatVu: (e: E) => V): V | 'interrompu';
 export function vuReprise(e: { lancement?: true }, vu: string): string;
 export function repriseListe(e: { id: string; lancement?: true }, vu: string): { interrompu: boolean; note: string };
 /** L1061 : sans `perime` (état écrit avant L1057 r1), les problèmes sont relus dans `detail`. */

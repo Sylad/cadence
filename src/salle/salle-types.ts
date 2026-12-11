@@ -34,7 +34,7 @@ export interface RunSalle {
   integre?: string;
   modele?: string;
   cout?: number;
-  /** Pour reprendre un run bloqué ou en attente. */
+  /** Le geste d'un run bloqué ou en attente : la reprise par --reponse, ou le relancement d'un run arrêté avant toute session (L1061). */
   reprendre?: string;
 }
 

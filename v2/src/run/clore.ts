@@ -7,7 +7,7 @@ import { etatVu, occupantRun, oublierReglages, sauver, type Etat } from './run.j
 import { arreterEtDire } from '../processus.js';
 import { listePlafond } from '../../../scripts/plafond-escalade.mjs';
 import { listeConnexion } from '../../../scripts/connexion-run.mjs';
-import { listePerimeAuLancement, refusTenuSansSession, vuReprise } from '../../../scripts/environnement-run.mjs';
+import { listePerimeAuLancement, refusTenuSansSession, vuReprise, vuSousVerrou } from '../../../scripts/environnement-run.mjs';
 import { etatAReviser } from '../../../scripts/sans-integration-run.mjs';
 
 /** Un run qui vit ou se reprend (--reponse) n'est ni « intégré à la main » ni clos, sauf sans processus vivant et sa tête déjà sur la cible. */
@@ -83,14 +83,13 @@ export function integration(e: Etat): { integre: boolean; cible: string; absents
 const renduAuLancement = (e: Etat): string | null => listePlafond(e) ?? listePerimeAuLancement(e) ?? listeConnexion(e);
 
 /** L'état que --liste montre, et pour un run fini non intégré le nombre de ses commits absents de la cible. */
-export function etatListe(e: Etat): { etat: string; absents?: string } {
+export function etatListe(e: Etat, vu = etatVu(e)): { etat: string; absents?: string } {
   if (e.clos) {
     const quand = `clos le ${e.clos.date.slice(0, 10)}`, etait = `était ${e.etat}${e.clos.restes?.length ? ` ; ${e.clos.restes.join(' ; ')}` : ''}`;
     return { etat: e.clos.integre ?? !e.clos.force ? `integre a la main (${e.cible} = ${e.clos.cible.slice(0, 7)}), ${quand} (${etait})` : `${quand} sans intégration, travail archivé : cadence run --archives (${etait})` };
   }
   const plafond = renduAuLancement(e); // rendu au plafond dès son lancement, refusé pour son environnement ou sa connexion (L922) : ni branche ni worktree
   if (plafond) return { etat: plafond };
-  const vu = etatVu(e);
   if (vu === 'integre' || vu === 'en-cours') return { etat: vu };
   if (REPRENABLES.includes(vu)) { // intégré à la main pendant qu'il attendait (interrompu, question, quota) : sans processus vivant, --clore le clôt
     const i = occupantRun(e.fichier) ? undefined : integration(e);
@@ -102,12 +101,11 @@ export function etatListe(e: Etat): { etat: string; absents?: string } {
 
 /** cadence run --clore <id> : archive chaque tête connue du run, vérifie les archives, puis retire la branche et, s'il est propre, le dossier du worktree.
  * Intégré ou non, le run est clos : rien de ce qui est retiré n'est perdu. Refusé pour un run qui se reprend, et quand une archive ne peut pas être posée. */
-export function clore(e: Etat, out: (l: string) => void): number {
+export function clore(e: Etat, out: (l: string) => void, p: ReturnType<typeof occupantRun>): number {
   const refus = (r: string) => { out(`cadence run --clore ${e.id} refusé : ${r}`); return 1; };
   if (e.clos) { out(`cadence run ${e.id} : déjà clos le ${e.clos.date.slice(0, 10)}`); return 0; }
-  const vu = etatVu(e);
+  const vu = vuSousVerrou(e, p, etatVu); // `p` : le porteur du verrou ; null : il est à --clore (cli.ts), aucun processus ne joue ce run
   if (vu === 'integre') return refus('intégré par cadence run, son worktree et sa branche sont déjà retirés');
-  const p = occupantRun(e.fichier);
   // Un run qui se reprend se clôt seulement quand aucun processus ne le tient et que sa tête est déjà sur la cible (intégré à la main)
   if (p || (REPRENABLES.includes(vuReprise(e, vu)) && !integration(e).integre)) return refus(refusTenuSansSession(e.id, p, `le run est ${vu}${p ? ` (processus ${p.pid})` : ''} : il se reprend (cadence run --reponse ${e.id} "…") ou s'attend, il ne se clôt pas`));
   arreterEtDire(e.id, out); // un run tué peut laisser sa session ou un serveur ; aucun processus ne tient le run

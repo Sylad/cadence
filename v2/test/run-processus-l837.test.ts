@@ -5,7 +5,7 @@ import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_pr
 import { chmodSync, existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { executerRun, repondreRun, type Etat } from '../src/run/run.js';
+import { executerRun, occupantRun, repondreRun, type Etat } from '../src/run/run.js';
 import { clore } from '../src/run/clore.js';
 import { argsPs, arreterGroupe, arreterProcessusDuRun, dansGroupe, MARQUE, processusDuRun, type AvecGroupe } from '../src/processus.js';
 import { attendre, commite, depot, etats, fauxClaude, vivant } from './run-outils.js';
@@ -71,7 +71,7 @@ describe('un run arrête à sa fin tous les processus qu\'il a lancés (L837)', 
     const reste = spawn('sleep', ['308'], { env: { ...process.env, [MARQUE]: e.id }, detached: true, stdio: 'ignore' });
     const autre = spawn('sleep', ['309'], { env: { ...process.env, [MARQUE]: `${e.id}0` }, detached: true, stdio: 'ignore' });
     temoins.push(reste, autre);
-    expect(clore(e, (x) => l.push(x))).toBe(0);
+    expect(clore(e, (x) => l.push(x), occupantRun(e.fichier))).toBe(0); // L1061 (revue du 11-12) : le porteur du verrou est donné par l'appelant, qui le prend
     expect(processusDuRun(e.id), l.join('\n')).toEqual([]); // le fils du test, tué, reste zombie jusqu'à ce que le test le récolte : on lit /proc
     expect(vivant(autre.pid!)).toBe(true);
     expect(l[0]).toBe(`processus du run ${e.id} arrêtés (1) : ${reste.pid} (sleep 308)`);

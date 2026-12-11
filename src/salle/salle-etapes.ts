@@ -3,6 +3,7 @@
 // aucune étape n'est inventée, une étape « Revue » n'apparaît que si le run a une revue.
 import { basename } from 'node:path';
 import type { EtapeRun, RunSalle, StatutRun } from './salle-types.js';
+import { gesteSansSession } from '../../scripts/environnement-run.mjs';
 
 /** Ce que la salle lit d'un état de cadence run (sous-ensemble de Etat, v2/src/run/run.ts ; v2 ne se lit pas depuis src/). */
 export interface EtatBrut {
@@ -23,6 +24,10 @@ export interface EtatBrut {
   boucle?: unknown;
   quota?: { reprise?: string | null };
   clos?: unknown;
+  /** L1061 : arrêté avant toute session (pendant son lancement, npm ci interrompu, environnement refusé) : rien à reprendre par --reponse. */
+  lancement?: true;
+  interrompu_au_lancement?: true;
+  perime_au_lancement?: true;
 }
 
 /** Ce qu'on sait du run hors de son état : un processus vivant tient-il son verrou, et quand a-t-il donné signe de vie pour la dernière fois. */
@@ -68,8 +73,9 @@ export function statutDuRun(e: EtatBrut, s: Signaux): { statut: StatutRun; raiso
   if (FINIS.has(e.etat)) return { statut: 'fini', raison: e.etat === 'integre' ? `intégré${e.integre ? ` (${e.integre})` : ''}` : 'fini sans intégration' };
   const a = attente(e);
   if (a) return a;
+  if (e.interrompu_au_lancement) return { statut: 'bloque', raison: 'npm ci interrompu au lancement, aucune session' };
   if (e.etat !== 'en-cours') return { statut: 'bloque', raison: ARRETS[e.etat]?.raison ?? e.etat };
-  if (!s.vivant) return { statut: 'bloque', raison: ARRETS.interrompu!.raison };
+  if (!s.vivant) return { statut: 'bloque', raison: e.lancement ? 'arrêté pendant son lancement, avant toute session' : ARRETS.interrompu!.raison };
   const muet = minutes(s.dernier, s.maintenant);
   return muet >= s.bloqueApresMin ? { statut: 'bloque', raison: `sans événement depuis ${muet} min` } : { statut: 'vol', raison: '' };
 }
@@ -122,6 +128,7 @@ export function runDeEtat(e: EtatBrut, s: Signaux): RunSalle | null {
     id: e.id, projet: basename(e.repo), ...(e.lot ? { lot: e.lot } : {}), demande: (e.demande ?? '').split('\n')[0]!.slice(0, 120), machine: s.machine,
     statut, raison, etape, etapes, debut: e.debut, dernier: s.dernier, ...(fin ? { fin } : {}), ...(e.integre ? { integre: e.integre } : {}),
     ...(e.modele ? { modele: e.modele } : {}), ...(typeof e.cout_usd === 'number' ? { cout: e.cout_usd } : {}),
-    ...(statut === 'bloque' || statut === 'attend' ? { reprendre: `cadence run --reponse ${e.id} "…"` } : {}),
+    // L1061 (revue du 11-12) : un run arrêté avant toute session se relance, --reponse le refuse
+    ...(statut === 'bloque' || statut === 'attend' ? { reprendre: gesteSansSession(e, !s.vivant) ?? `cadence run --reponse ${e.id} "…"` } : {}),
   };
 }

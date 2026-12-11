@@ -27,7 +27,8 @@ export function detacher(cwd, args, id, mode) {
   const d = dossierRuns(cwd);
   mkdirSync(d, { recursive: true });
   const journal = join(d, `fond-${id}.log`), fd = openSync(journal, mode);
-  const env = { ...process.env, CADENCE_RUN_JOURNAL: journal, CADENCE_RUN_ID: id };
+  // CADENCE_RUN_RELAIS : le run détaché reprend le verrou de ce processus sans attendre qu'il le rende (prendreVerrou de v2/src/verrou.ts)
+  const env = { ...process.env, CADENCE_RUN_JOURNAL: journal, CADENCE_RUN_ID: id, CADENCE_RUN_RELAIS: String(process.pid) };
   spawn(process.execPath, [...process.execArgv, process.argv[1], 'run', '--veilleur', ...args], { cwd, detached: true, stdio: ['ignore', fd, fd], env }).unref();
   closeSync(fd);
   return journal;
@@ -61,8 +62,10 @@ function ecrire(fichier, e) {
  * « repris en arrière-plan » n'est dit que d'une reprise qui part. Rend le code et la ligne à écrire (erreur si code 1) ;
  * `out` : la sortie de la remise à niveau d'un run périmé (npm ci). `verrou` : le verrou du run, pris (rôle `reprise`) le temps de la relecture
  * (revue du 10-12 : sans lui, un --reponse au premier plan jouait npm ci dans le même worktree pendant celui-ci, et l'état relu avant ce npm ci,
- * réécrit après, effaçait ce que l'autre avait écrit entre-temps) ; rendu avant de se détacher, le veilleur prend le sien. `prendre` rend le porteur
- * vivant qui le tient, null quand il est pris.
+ * réécrit après, effaçait ce que l'autre avait écrit entre-temps). Revue du 11-12 : le verrou n'est plus rendu avant de se détacher (le run détaché
+ * ne le reprenait qu'après deux démarrages de node : deux reprises à la suite répondaient toutes deux « repris en arrière-plan », l'une refusée dans
+ * le seul journal) ; il est tenu jusqu'à ce que le run détaché l'ait repris à ce processus (CADENCE_RUN_RELAIS), et « repris » n'est dit qu'alors.
+ * `prendre` rend le porteur vivant qui le tient, null quand il est pris ; `tenu` : ce processus le tient encore ; `delaiMs` : ce qu'on attend du relais.
  */
 function reprendre(cwd, rep, fichier, verrou, out) {
   if (!existsSync(fichier)) return { code: 1, ligne: `cadence run : run inconnu : ${rep.id} (${fichier})` };
@@ -79,21 +82,81 @@ function reprendre(cwd, rep, fichier, verrou, out) {
     // L'état cite le journal de la reprise (un run lancé au premier plan n'en avait pas) : --liste y lit la cause d'un arrêt, --purger le retire avec le run.
     const journal = join(dossierRuns(cwd), `fond-${rep.id}.log`), lu = JSON.parse(readFileSync(fichier, 'utf8'));
     if (lu.journal !== journal) ecrire(fichier, { ...lu, journal });
-    verrou.rendre();
     detacher(cwd, rep.args, rep.id, 'a');
+    if (!passe(verrou)) {
+      return { code: 1, ligne: `cadence run : la reprise de ${rep.id} est lancée en arrière-plan mais n'a pas encore pris le run après ${verrou.delaiMs / 1000} s : `
+        + `elle démarre peut-être encore, ou n'a pas pu démarrer ; avant de la relancer, lire son journal : ${journal} ; état : cadence run --liste` };
+    }
     return { code: 0, ligne: `cadence run ${rep.id} repris en arrière-plan ; journal : ${journal} ; état : cadence run --liste` };
   } finally {
-    verrou.rendre(); // seulement s'il est encore à ce processus (le veilleur a pu prendre le sien)
+    verrou.rendre(); // seulement s'il est encore à ce processus (le run détaché l'a repris)
   }
+}
+
+/** Ce qu'on attend du run détaché pour reprendre le verrou : deux démarrages de node (veilleur, run), larges sous charge. */
+const DELAI_RELAIS_MS = 20_000;
+
+/** Attend que le run détaché ait repris le verrou à ce processus ; faux si ce n'est pas fait au bout de `delaiMs`. */
+function passe(verrou) {
+  const fin = Date.now() + verrou.delaiMs;
+  while (verrou.tenu()) {
+    if (Date.now() > fin) return false;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+  }
+  return true;
 }
 
 /**
  * `cadence run --reponse <id> "…" --fond` (v2/src/run/cli.ts) : la reprise ou son refus, dit sur `io.out` ou `io.err` ; rend le code. `v` : prendreVerrou
- * et rendreVerrou de v2/src/verrou.ts, appliqués au verrou du run (`<run>.verrou`, comme fichierVerrou de run.ts), pris au rôle `reprise`.
+ * rendreVerrou et occupantVivant de v2/src/verrou.ts, appliqués au verrou du run (`<run>.verrou`, comme fichierVerrou de run.ts), pris au rôle `reprise`.
+ * `delaiMs` (tests) : ce qu'on attend du run détaché pour reprendre le verrou.
  */
-export function reprendreAuFond(io, rep, fichier, v) {
-  const f = fichier.replace(/\.json$/, '.verrou');
-  const r = reprendre(io.cwd, rep, fichier, { prendre: () => v.prendreVerrou(f, 'reprise'), rendre: () => v.rendreVerrou(f) }, io.out);
+export function reprendreAuFond(io, rep, fichier, v, delaiMs = DELAI_RELAIS_MS) {
+  const f = fichier.replace(/\.json$/, '.verrou'), tenu = () => v.occupantVivant(f)?.pid === process.pid;
+  const r = reprendre(io.cwd, rep, fichier, { prendre: () => v.prendreVerrou(f, 'reprise'), rendre: () => v.rendreVerrou(f), tenu, delaiMs }, io.out);
   (r.code ? io.err : io.out)(r.ligne);
   return r.code;
+}
+
+// --- Le verrou du run (`<run>.verrou`, v2/src/verrou.ts), pour ce que v2/src ne porte pas (budget de lignes R29) ---
+
+const lireVerrou = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
+
+/** Remplace le verrou d'un coup (fichier complet puis rename) : un lecteur ne voit jamais un verrou tronqué, qu'il écarterait comme celui d'un mort. */
+function remplacerVerrou(f, v) {
+  const t = `${f}.${process.pid}.r.tmp`;
+  writeFileSync(t, JSON.stringify(v)); renameSync(t, f);
+}
+
+/**
+ * Change le rôle du verrou s'il est à ce processus. Revue du 11-12 : l'écriture en place tronquait le fichier avant de le réécrire ; une reprise qui le
+ * lisait à cet instant (passage de `lancement` à `session`) le tenait pour illisible, l'écartait et lançait une seconde session.
+ */
+export function roleVerrou(f, role) {
+  const v = lireVerrou(f);
+  if (v?.pid === process.pid) remplacerVerrou(f, { ...v, role });
+}
+
+/**
+ * prendreVerrou devant un porteur vivant `p` : quand `p` est la reprise --fond qui a détaché ce processus (rôle `reprise`, son pid dans
+ * CADENCE_RUN_RELAIS, posé par detacher), le verrou passe d'elle à lui (`moi`) d'un coup, sans instant libre, et rend null ; sinon rend `p`, qui le garde.
+ */
+export function prendreAuRelais(f, p, moi, env = process.env) {
+  if (p.role !== 'reprise' || !env.CADENCE_RUN_RELAIS || String(p.pid) !== env.CADENCE_RUN_RELAIS) return p;
+  remplacerVerrou(f, moi);
+  return null;
+}
+
+/**
+ * `f(p)` joué sous le verrou du run d'état `fichier`, pris au rôle `role` et rendu ensuite ; `p` : le porteur vivant qui le tient déjà (rien n'est
+ * pris), null quand il est à ce processus. Revue du 11-12 : --clore lisait le verrou sans le prendre ; une reprise partie juste après ce contrôle
+ * voyait son worktree retiré pendant son npm ci. `v` : prendreVerrou et rendreVerrou de v2/src/verrou.ts.
+ */
+export function sousVerrou(fichier, role, v, f) {
+  const verrou = fichier.replace(/\.json$/, '.verrou');
+  try {
+    return f(v.prendreVerrou(verrou, role));
+  } finally {
+    v.rendreVerrou(verrou); // seulement s'il est à ce processus
+  }
 }

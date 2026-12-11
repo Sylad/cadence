@@ -5,6 +5,7 @@ import { linkSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } 
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { prendreAuRelais } from '../../scripts/reponse-fond.mjs';
 
 export interface Porteur { pid: number; start?: string; role: string; depuis: string }
 
@@ -38,7 +39,7 @@ export function prendreVerrou(f: string, role: string): Porteur | null {
     writeFileSync(tmp, JSON.stringify(moi));
     try { linkSync(tmp, f); return null; } catch { /* déjà là */ } finally { rmSync(tmp, { force: true }); }
     const vu = lire(f), p = occupantVivant(f), aside = `${f}.mort.${process.pid}`;
-    if (p) return p;
+    if (p) return prendreAuRelais(f, p, moi); // null : la reprise --fond qui a détaché ce run lui passe son verrou, sans jamais le rendre
     try { renameSync(f, aside); } catch { continue; }
     if (JSON.stringify(lire(aside)) !== JSON.stringify(vu)) try { linkSync(aside, f); } catch { /* repris par un tiers */ }
     rmSync(aside, { force: true });
@@ -46,11 +47,8 @@ export function prendreVerrou(f: string, role: string): Porteur | null {
   return lire(f) ?? { pid: 0, role: 'inconnu', depuis: '' };
 }
 
-/** Change le rôle du verrou s'il est à ce processus. */
-export function roleVerrou(f: string, role: string): void {
-  const v = lire(f);
-  if (v?.pid === process.pid) writeFileSync(f, JSON.stringify({ ...v, role }));
-}
+/** Change le rôle du verrou s'il est à ce processus, d'un coup : un lecteur ne voit jamais un verrou tronqué, qu'il écarterait comme illisible. */
+export { roleVerrou } from '../../scripts/reponse-fond.mjs';
 /** Retire le verrou s'il est à ce processus. */
 export function rendreVerrou(f: string): void {
   if (lire(f)?.pid === process.pid) rmSync(f, { force: true });

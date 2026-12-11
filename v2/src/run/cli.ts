@@ -1,10 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import type { Io } from '../io.js'; import { prendreVerrou, rendreVerrou } from '../verrou.js';
+import type { Io } from '../io.js'; import { occupantVivant, prendreVerrou, rendreVerrou } from '../verrou.js';
 import { creerExecuteur, lire, type Executeur } from '../session/claude.js';
 import { aiguiller, MODELES, modeleRun, piecesDuRun } from './aiguillage.js';
-import { etatVu, executerRun, LIEN_HOTE, nouvelIdRun, fichierRun, occupantRun, repondreRun, type Etat } from './run.js';
+import { executerRun, LIEN_HOTE, nouvelIdRun, fichierRun, occupantRun, repondreRun, type Etat } from './run.js';
 import { heureLocale, nomLimite, type Quota } from './quota.js';
 import { archives, clore, etatListe } from './clore.js';
 import { purger, PURGE_JOURS_DEFAUT } from './purger.js';
@@ -14,8 +14,8 @@ import { noteBloquee, SEUIL_INACTIF_MIN } from '../inactif.js';
 import { ligneCreneau, type Suivant } from './creneau.js';
 import { garderLancement } from './ordre.js';
 import { noteAttente } from '../../../scripts/attente-fin-run.mjs';
-import { detacher, lireReponse, reprendreAuFond, type Reponse } from '../../../scripts/reponse-fond.mjs';
-import { lignesListePerime, repriseListe } from '../../../scripts/environnement-run.mjs';
+import { detacher, lireReponse, reprendreAuFond, sousVerrou, type Reponse } from '../../../scripts/reponse-fond.mjs';
+import { etatFrais, lignesListePerime, repriseListe } from '../../../scripts/environnement-run.mjs';
 import { relireBrief } from '../../../scripts/relecture-brief.mjs'; // L1009
 import { AIDE_SANS_INTEGRATION, optionsLancement, refusLancement, refusSansIntegration } from '../../../scripts/options-run.mjs';
 
@@ -71,7 +71,7 @@ function cmdReponse(rep: Reponse, io: Io, exec?: Executeur, suivant?: Suivant): 
   if (!rep.id || !rep.texte) { io.err('usage : cadence run --reponse <id> "<texte>" [--fond]'); return 2; }
   const contredit = refusSansIntegration(rep.args); // L1123 : l'option partirait comme un mot de la réponse
   if (contredit) { io.err(contredit); return 2; }
-  if (rep.fond) return reprendreAuFond(io, rep, fichierRun(io.cwd, rep.id), { prendreVerrou, rendreVerrou }); // verrou du run tenu pendant la relecture (L1061)
+  if (rep.fond) return reprendreAuFond(io, rep, fichierRun(io.cwd, rep.id), { occupantVivant, prendreVerrou, rendreVerrou }); // verrou du run tenu jusqu'au run détaché (L1061)
   if (io.env.CADENCE_RUN_JOURNAL) io.out(identite()); // comme au lancement d'un run --fond
   return finRun(repondreRun(rep.id, io.cwd, rep.texte, { exec, out: io.out }), io.out, suivant);
 }
@@ -86,8 +86,9 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
       if (!(seuilMin > 0)) { io.err('usage : cadence run --liste [--inactif <minutes>]'); return 2; }
       const racine = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: io.cwd, encoding: 'utf8' }).trim(), d = join(dirname(racine), '.cadence-run');
       const etats = existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(d, f), 'utf8')) as Etat).filter((e) => e.repo === racine) : [];
-      for (const e of etats) {
-        const vu = etatVu(e), r = repriseListe(e, vu), interrompu = r.interrompu, l = etatListe(e);
+      for (const charge of etats) { // chaque état est relu juste avant sa ligne (L1061) : celui du chargement a pu vieillir pendant les lignes d'avant
+        const relu = (f: string) => { try { return JSON.parse(readFileSync(f, 'utf8')) as Etat; } catch { return charge; } }; // retiré entre-temps (--purger)
+        const { e, vu } = etatFrais(charge.fichier, relu, occupantRun), r = repriseListe(e, vu), interrompu = r.interrompu, l = etatListe(e, vu);
         const notes = [e.etat === 'quota' && e.quota ? quotaListe(e, e.quota) : '', e.rapport_tour ? origineRapport(e) : '',
           vu === 'en-cours' ? noteBloquee(e, occupantRun(e.fichier)?.pid, { seuilMin, env: io.env }) : '',
           noteTueuse(e, vu), // L897 : une session tuée par sa propre commande (pkill -f…)
@@ -104,7 +105,7 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
       if (!a[1] || a.length > 2) { io.err('usage : cadence run --clore <id>'); return 2; }
       const f = fichierRun(io.cwd, a[1]);
       if (!existsSync(f)) { io.err(`cadence run : run inconnu : ${a[1]} (${f})`); return 1; }
-      return clore(JSON.parse(readFileSync(f, 'utf8')) as Etat, out);
+      return sousVerrou(f, 'cloture', { prendreVerrou, rendreVerrou }, (p) => clore(JSON.parse(readFileSync(f, 'utf8')) as Etat, out, p)); // verrou pris, état lu sous lui (L1061)
     }
     if (a[0] === '--purger') {
       if (a.length > 2 || (a[1] && a[1] !== '--dry-run')) { io.err('usage : cadence run --purger [--dry-run]'); return 2; }

@@ -127,7 +127,32 @@ function interrompuALaReprise(e, qui, p, reprise) {
 export function refusTenuSansSession(id, p, sinon = null) {
   if (p?.role === 'lancement') return `${id} vérifie son environnement au lancement (processus ${p.pid}, npm ci possible), aucune session encore : attends la fin du lancement`;
   if (p?.role === 'reprise') return `une reprise --fond de ${id} relit son environnement avant de partir (processus ${p.pid}, npm ci possible) : attends sa fin`;
+  // Revue du 11-12 : --clore prend le verrou (avant, il le lisait seulement : une reprise partie juste après voyait son worktree retiré sous elle)
+  if (p?.role === 'cloture') return `un cadence run --clore de ${id} est en cours (processus ${p.pid}) : attends sa fin`;
   return sinon;
+}
+
+/**
+ * Revue du 11-12 : l'état d'un run lu juste avant sa ligne de --liste, avec l'état vu. Avant, tous les états étaient chargés d'abord et les verrous lus
+ * au fil de l'affichage : un run chargé « en-cours » (ou en lancement) qui finissait entre-temps, verrou rendu, était dit interrompu, ou « arrêté
+ * pendant son lancement, à relancer ». Un run écrit son état final avant de rendre son verrou : « en-cours » sans porteur est donc relu une fois, et
+ * n'est interrompu que s'il l'est encore. `lire` : l'état du fichier ; `occupant` : le porteur vivant de son verrou, ou null.
+ */
+export function etatFrais(fichier, lire, occupant) {
+  const e = lire(fichier);
+  if (e.etat !== 'en-cours' || occupant(fichier)) return { e, vu: e.etat };
+  const relu = lire(fichier);
+  return { e: relu, vu: relu.etat === 'en-cours' ? 'interrompu' : relu.etat };
+}
+
+/**
+ * Revue du 11-12 (salle des machines) : le geste d'un run arrêté sans session, que --reponse refuse (refusReponse) ; null quand le run se reprend.
+ * `mort` : aucun processus vivant ne tient le run.
+ */
+export function gesteSansSession(e, mort) {
+  if (e.lancement) return mort ? `cadence run --clore ${e.id}, puis relancer la même commande cadence run` : null;
+  if (e.interrompu_au_lancement) return 'relancer la même commande cadence run';
+  return e.perime_au_lancement ? 'remettre l\'environnement à niveau (cadence run --liste), puis relancer la même commande cadence run' : null;
 }
 
 /** La cause (première ligne, sans la fin de sortie de npm) et la commande de chaque problème, gardées dans l'état pour --liste. */
@@ -168,11 +193,13 @@ export function refuserAuLancement(e, detail, o) {
  * son environnement lu ; rend l'état refusé (verrou rendu) quand il reste périmé, null pour lancer la session (le verrou reste à l'appelant).
  */
 export function demarrerOuRefuser(e, o) {
-  e.lancement = true; // L1061 : un processus tué pendant la vérification (kill -9, PC éteint) laisse un run sans session : --liste et --reponse le disent
-  o.sauver(e);
-  o.verrouiller(e, 'lancement'); // revue du 10-12 : un --reponse ou --clore pendant ce temps dit le lancement, pas « une session tourne déjà »
+  // Revue du 10-12 : un --reponse ou --clore pendant ce temps dit le lancement, pas « une session tourne déjà ». Revue du 11-12 : le verrou est pris
+  // avant que l'état paraisse (avant : état « en-cours » sans porteur un instant, que --liste disait arrêté pendant son lancement)
+  o.verrouiller(e, 'lancement');
   let vieux;
   try {
+    e.lancement = true; // L1061 : un processus tué pendant la vérification (kill -9, PC éteint) laisse un run sans session : --liste et --reponse le disent
+    o.sauver(e);
     // L922/t11 : la connexion de Claude Code d'abord (`o.a`, les arguments du run) ; perdue, le run est rendu sans session
     const perdue = o.a ? connexionPerdue(e.repo, o.a) : null;
     vieux = perdue ?? perimeAuLancement(e, o.out);
@@ -222,6 +249,12 @@ export function repriseListe(e, vu) {
   const lancement = vu === 'interrompu' && e.lancement === true;
   return { interrompu: vu === 'interrompu' && !lancement, note: lancement ? noteLancementInterrompu(e) : '' };
 }
+
+/**
+ * --clore, qui tient le verrou du run (revue du 11-12) : l'état vu. `p` : le porteur vivant qui tenait déjà le verrou (le run est alors vu par
+ * `etatVu`), null quand il est à --clore : aucun processus ne joue ce run, « en-cours » est donc interrompu.
+ */
+export const vuSousVerrou = (e, p, etatVu) => (p ? etatVu(e) : e.etat === 'en-cours' ? 'interrompu' : e.etat);
 
 /** --clore : un run arrêté pendant son lancement (L1061) n'a aucune session à reprendre, il se clôt ; sinon son état vu. */
 export const vuReprise = (e, vu) => (e.lancement ? 'arrete-au-lancement' : vu);

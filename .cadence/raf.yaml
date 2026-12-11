@@ -7129,12 +7129,14 @@ lots:
       - { date: 2026-12-11, text: "11-12 10 h (lead) : même famille — la correction automatique d'une passe non conforme repart de main même quand la passe vit sur une branche non intégrée (L1126/t3) ; et cadence salle lit dist/ que la passe ne recompile pas (capture t3 sur le dist de la veille)." }
   - id: L1140
     title: "cadence run : la montée en Fable après deux revues non conformes (L726) ne voit pas les revues écrites hors de raf review — vécu le 11-12 : L1061 (3 non conformes du moteur) et L23 relancés en Opus « par défaut ». Lire aussi les verdicts que la revue automatique dépose (fichier de revue avec VERDICT) ou exiger qu'elle passe par raf review. Mesure : un lot à 2 revues non conformes repart en Fable, ligne de lancement à l'appui."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-11
     notes:
       - { date: 2026-12-11, text: "11-12 11 h (lead, après « c'est pas la première fois », Sylvain) — 3 causes mesurées sur L1061 : (1) le plan ne garde qu'UNE revue (champ review écrasé à chaque raf review) : 3 non conformes → 1 vue ; (2) les états des runs délégués (dark-blue, mini-blue) restent sur leur machine, runsDuLot n'en voit aucun ; (3) un run lancé depuis un worktree a repo = le worktree, pas le dépôt (filtre e.repo === repo, même famille que L1139). Correctif proposé : raf review garde l'historique (reviews: liste, ou compte des non conformes depuis la dernière conforme) et l'escalade le lit ; repo normalisé par git-common-dir. Garde en attendant : moteur-lots.sh passe --modele fable à ≥ 2 REVUE non conformes de son journal." }
-    review: { date: 2026-12-11, verdict: "non conforme : revue auto 087e4202 (.cadence/revues/cadence-L1140.md), reporté sur main 9650b221", commit: 9650b22157829bcfcbba3f217a2a7c5cd46dbd63 }
+    review: { date: 2026-12-11, verdict: "conforme : revue auto 8990f097 (.cadence/revues/cadence-L1140.md), reporté sur main 34168c46", commit: 34168c46dcf4ba682d3a69b72499a4a9d2ed1472 }
+    started: 2026-12-11
+    finished: 2026-12-11
   - id: L1141
     title: "Revues qui convergent (D-92) : la revue n° 2+ juge la revue précédente et le diff de la passe, le reste hors périmètre en lot à part ; cadence run refuse une 4e passe sans cause de fond"
     status: todo

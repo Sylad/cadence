@@ -6773,12 +6773,14 @@ lots:
     finished: 2026-12-08
   - id: L1083
     title: "cadence run : à la fin d'un run, « plan: <lot> terminé » passe TOUTES les sous-tâches du lot à done, même celles hors de la demande — vécu 2 fois le 07-12 sur fonds-ecran L13 (runs 20261207081146 et 20261207081950, mini-blue) : t1 (mesure sur mini-blue, seuil à valider par Sylvain) marquée done alors que le commit dit « non faite » ; le lead a dû écarter les commits de plan et cherry-picker le code. Ne passer à done que les sous-tâches que la demande nomme ou que le run prouve faites (commit qui cite t<n>), les autres restent todo et le rapport les nomme. Mesure : sur les runs à sous-tâches, 0 sous-tâche marquée done sans commit qui la cite."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-07
     review: { date: 2026-12-11, verdict: "conforme revue auto 44e5cc41 conforme ; reporté sur main en 7775bad4 (conflit carte.md résolu par le lead), 47 tests ciblés verts, tsc 0", commit: 7775bad4e12bcb5702edaeea9b3f68fb9f9ae91b }
     notes:
       - { date: 2026-12-11, text: "11-12 10 h 55 (lead) : 3 non conformes, même cause (liste de mots, un mot inconnu vaut fait) → principe inversé : done seulement si nommée par la demande ET citée par un commit ; le reste reste ouvert." }
+    started: 2026-12-11
+    finished: 2026-12-11
   - id: L1084
     title: "Banc : rapatrier avec chaque run les transcripts des sessions des bras et des juges (proposé par L1082 le 07-12 : le rôle de la porte dans la séquence aether-b68-court n'a pas pu être tranché, seuls patchs, captures et fichiers d'étape reviennent de mini-blue). Mesure : un banc rapatrié permet de citer la session d'une sortie ratée"
     status: todo

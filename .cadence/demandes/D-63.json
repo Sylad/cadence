@@ -2,8 +2,8 @@
   "id": "D-63",
   "texte": "l'océan dees commit sur la maquettee me semble etre trié par ordre décroissant de commit",
   "date": "2026-12-11T15:14",
-  "etat": "livrée",
-  "preuve": "cadence main 699411c9 (L1126/t4, revue conforme 9b85edcb) ; capture de la vraie salle tmp/salle/t4-ocean-1440.png le 11-12 15 h 48 : océan trié par commits décroissants, sélecteur « Trier : commits · priorité »",
+  "etat": "vérifiée",
+  "preuve": "2026-12-11 23 h : cadence 3.2.1 publiée sur npm (latest, gitHead 07795f62) et installée sur les trois machines ; capture de la vraie page `cadence salle` servie par la 3.2.1 : tmp/salle/salle-321.png (dossier parent) — océan des commits trié par commits décroissants (1828, 1711, 623…)",
   "lots": [
     "L1126/t4"
   ],

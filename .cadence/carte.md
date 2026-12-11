@@ -638,3 +638,10 @@
 - Décision revue r1 : la négation porte sur la citation, pas sur un mot de la phrase : état « pas fait » dans la phrase (`non faite`, `sera faite`, `à valider`), exclusion juste avant (`sans L1/t1`, `pas la mesure L1/t1`), état ouvert juste après (`L1/t1 reportée`, `reste ouverte`, `todo`). Sur main : 7 titres sur 213 lus niés (avant : 47 sur 162), tous disent « reste ouverte », « abandonné » ou « reporté ». Une phrase niée nie toutes ses citations (le doute laisse ouvert, nommé à la fin).
 - Revert compté sur la ligne entière (impair annule, pair ou `Reapply` rétablit) ; phrases coupées au point suivi d'une espace : `X3.4/t1` (plan.idPattern) et `v1.2` restent entiers.
 - Écran de fin : `sous-tâche(s) laissée(s) ouverte(s) … : L1/t1` ; si l'attente échoue, les sous-tâches que le run clôt et encore ouvertes sont dites à part (« clôture retenue dans l'attente » ou « jamais enregistrée : raf arrêté avant elle … raf done L1/t2 ») ; `raf list` en échec : ligne ⚠ « non relues après l'attente ». Test : test/sous-taches-preuve-l1083.test.ts.
+
+## Banc séquence : étape de bruit aberrante (L1085, revue r1)
+
+- Règle : une étape à brief identique où un bras dépasse 10 × l'autre ou 3 h sort de la médiane du bruit, nommée (« non mesurée, aberrante (…) ») ; le critère indicatif dit pourquoi il est rouge (« — rouge : bruit médian 2,07 ≥ 2, étape aberrante »).
+- Décision revue r1 (M1) : si c'est le **candidat** qui est aberrant (> 10 × la référence, ou > 3 h), le bruit n'élargit plus le seuil 1,5 × (seuil « (étape de bruit aberrante du candidat : n'élargit pas le seuil) ») : ces étapes jouent sur sa copie. Référence aberrante : sortie de la médiane, le seuil peut s'élargir.
+- Décision (second avis) : écarts, médiane et rapport des étapes comptées arrondis au centième avant d'être jugés (1,999 et 2 → « 2 », même verdict).
+- 05-12 r1 rejugé sur ses vraies durées (424/545, 60747/478, 116/240 ; relevées par la revue, JSON hors dépôt non lu) : bruit 2,07, temps total vert, avant comme après. Test : v2/test/sequence-bruit-aberrant-l1085.test.ts. Module `sequence` à 1204/1204 lignes : plus aucune marge.

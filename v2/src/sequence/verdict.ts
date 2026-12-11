@@ -26,34 +26,32 @@ const virgule = (x: number) => String(Math.round(x * 100) / 100).replace('.', ',
 export const BRUIT_ECART_MIN_S = 60;
 export const BRUIT_ABERRANT_RAPPORT = 10;
 export const BRUIT_ABERRANT_S = 3 * 3600;
+type Ecart = { e: number | null; texte: string; candidat?: boolean };
 
-/** Écart (≥ 1) des bras à une étape de bruit : null si un bras manque, a échoué ou a un temps nul (comme `ecartPaire` du banc) ; 1 sous BRUIT_ECART_MIN_S ; e null si aberrante. */
-function ecartBruit(k: number, ref: string, cand: string, a?: MesureEtape, b?: MesureEtape): { e: number | null; texte: string } | null {
+/** Écart (≥ 1, au centième affiché) d'une étape de bruit : null si un bras manque, a échoué ou a un temps nul ; 1 sous BRUIT_ECART_MIN_S ; e null si aberrante. */
+function ecartBruit(k: number, ref: string, cand: string, a?: MesureEtape, b?: MesureEtape): Ecart | null {
   if (!a || !b || a.mesure.echec || b.mesure.echec || a.mesure.duree_s <= 0 || b.mesure.duree_s <= 0) return null;
-  const da = a.mesure.duree_s, db = b.mesure.duree_s, x = Math.max(da, db) / Math.min(da, db);
+  const da = a.mesure.duree_s, db = b.mesure.duree_s, x = arrondi(Math.max(da, db) / Math.min(da, db), 2);
   const raisons = [x > BRUIT_ABERRANT_RAPPORT && `> ${BRUIT_ABERRANT_RAPPORT} × l'autre bras`, Math.max(da, db) > BRUIT_ABERRANT_S && `> ${BRUIT_ABERRANT_S / 3600} h`].filter(Boolean);
-  if (raisons.length) return { e: null, texte: `étape ${k} : non mesurée, aberrante (${ref} ${da} s, ${cand} ${db} s : ${raisons.join(', ')})` };
+  const candidat = (db > da && x > BRUIT_ABERRANT_RAPPORT) || db > BRUIT_ABERRANT_S; // le candidat est lui-même aberrant (revue r1 de L1085)
+  if (raisons.length) return { e: null, texte: `étape ${k} : non mesurée, aberrante (${ref} ${da} s, ${cand} ${db} s : ${raisons.join(', ')})`, candidat };
   const calme = Math.abs(da - db) < BRUIT_ECART_MIN_S;
   return calme ? { e: 1, texte: `étape ${k} : < ${BRUIT_ECART_MIN_S} s, compté 1` } : { e: x, texte: `étape ${k} : ${virgule(x)}` };
 }
 
-/** Bruit médian des étapes de bruit mesurées (null : aucune), le détail de toutes, s'il élargit le seuil (entre le seuil et BRUIT_MAX), et si une est aberrante. */
-function bruitSequence(ecarts: { e: number | null; texte: string }[], tempsMax: number) {
+/** Bruit médian (au centième affiché) des étapes de bruit mesurées (null : aucune), leur détail, s'il élargit le seuil, et les étapes aberrantes. */
+function bruitSequence(ecarts: Ecart[], tempsMax: number) {
   const mesurees = ecarts.flatMap((x) => (x.e === null ? [] : [x.e])), detail = ecarts.map((x) => x.texte).join(' ; '), aberrante = mesurees.length < ecarts.length;
-  if (!mesurees.length) return { e: null, mesure: detail && `bruit non mesuré (${detail})`, bruite: false, elargit: false, aberrante };
-  const e = mediane(mesurees);
-  return { e, mesure: `bruit médian ${virgule(e)} (${detail})`, bruite: e >= BRUIT_MAX, elargit: e < BRUIT_MAX && e > tempsMax, aberrante };
+  const candidat = ecarts.some((x) => x.candidat); // une étape où le candidat cale n'élargit jamais le seuil : elle joue sur sa copie
+  if (!mesurees.length) return { e: null, mesure: detail && `bruit non mesuré (${detail})`, bruite: false, elargit: false, aberrante, candidat };
+  const e = arrondi(mediane(mesurees), 2);
+  return { e, mesure: `bruit médian ${virgule(e)} (${detail})`, bruite: e >= BRUIT_MAX, elargit: !candidat && e < BRUIT_MAX && e > tempsMax, aberrante, candidat };
 }
 
 /**
- * Critères de temps d'une séquence. Une étape où les deux bras ont reçu le même brief (même `empreinte_bras`, le mode léger de
- * cadence-run donne bras-A.md) ne mesure pas le candidat mais le bruit d'une même session : elle sort du temps total. Une empreinte absente
- * d'un côté compte l'étape (échec fermé). Bruit de la séquence (L1082, règle du banc L738) : la MÉDIANE des écarts de ses étapes à brief
- * identique, jamais le plus haut ; une étape à moins de BRUIT_ECART_MIN_S d'écart compte 1. Un bruit entre le seuil et BRUIT_MAX élargit le seuil
- * (« dans le bruit », indicatif) ; un bruit ≥ BRUIT_MAX ne départage plus rien et n'élargit jamais le seuil : ces étapes jouent sur la copie
- * du candidat, une régression qui les ralentit aussi se masquerait elle-même (revue r1 : 900 s contre 300 s sous un bruit de 3 ; 1190 s
- * contre 300 s sous 127). Temps de référence nul aux étapes comptées contre un candidat qui a duré : « non mesuré », rouge (échec fermé) ;
- * 0 s contre 0 s (horloge figée des tests) reste « 0 s contre 0 s », vert, comme avant.
+ * Critères de temps d'une séquence. Une étape à même `empreinte_bras` des deux côtés mesure le bruit d'une session, pas le candidat : hors du
+ * temps total. Bruit (L1082, L738) : la MÉDIANE de ses écarts, au centième affiché, élargit le seuil sous BRUIT_MAX, jamais au-delà ni avec un
+ * candidat aberrant (L1085) : ces étapes jouent sur sa copie, une régression se masquerait. Référence nulle contre un candidat qui a duré : rouge.
  */
 export function criteresTempsSequence(r: ResultatSequence, ref: string, cand: string, tempsMax = BARRE_SPEC.temps_max): Critere[] {
   const ks = [...new Set([ref, cand].flatMap((b) => (r.etapes[b] ?? []).map((x) => x.k)))].sort((a, b) => a - b);
@@ -61,20 +59,22 @@ export function criteresTempsSequence(r: ResultatSequence, ref: string, cand: st
   const identique = (k: number) => { const a = etape(ref, k)?.mesure.empreinte_bras, z = etape(cand, k)?.mesure.empreinte_bras; return Boolean(a && a === z); };
   const bruit = ks.filter(identique), comptees = ks.filter((k) => !identique(k));
   const t = (b: string, kk: number[]) => somme(kk.map((k) => etape(b, k)?.mesure.duree_s ?? 0));
-  const { e, mesure, bruite, elargit, aberrante } = bruitSequence(bruit.flatMap((k) => ecartBruit(k, ref, cand, etape(ref, k), etape(cand, k)) ?? []), tempsMax);
+  const ecarts = bruit.flatMap((k) => ecartBruit(k, ref, cand, etape(ref, k), etape(cand, k)) ?? []);
+  const { e, mesure, bruite, elargit, aberrante, candidat } = bruitSequence(ecarts, tempsMax);
   const liste = (kk: number[]) => (kk.length ? kk.join(', ') : 'aucune');
   const detail = `étapes comptées : ${liste(comptees)} ; étapes de bruit (brief identique) : ${liste(bruit)}${mesure && `, ${mesure}`}`;
-  const large = elargit ? `, ou dans le bruit mesuré (médiane ≤ ${virgule(e!)})` : '';
+  const large = elargit ? `, ou dans le bruit mesuré (médiane ≤ ${virgule(e!)})` : candidat ? ' (étape de bruit aberrante du candidat : n\'élargit pas le seuil)' : '';
   const seuil = `≤ ${tempsMax} × ${ref}${bruite ? ` (bruit médian ≥ ${BRUIT_MAX} : n'élargit pas le seuil)` : large}`;
-  const tc = t(cand, comptees), tr = t(ref, comptees), rapport = tc / tr;
+  const tc = t(cand, comptees), tr = t(ref, comptees), rapport = arrondi(tc / tr, 2); // comparé au bruit tel qu'affiché
   const temps = (valeur: string, ok: boolean, bloquant: boolean): Critere => ({ nom: 'temps total', valeur: `${valeur} (${detail})`, seuil, ok, bloquant });
-  const juge = () => (elargit && rapport > tempsMax && rapport <= e!
+  const juge = () => (elargit && tc > tempsMax * tr && rapport <= e!
     ? temps(`dans le bruit : ${tc} s contre ${tr} s, ${virgule(rapport)}× ≤ bruit ${virgule(e!)}`, false, false)
     : temps(`${tc} s contre ${tr} s`, tc <= tempsMax * tr, true));
   const total = !comptees.length ? temps('aucune étape à brief différent', true, false)
     : tr <= 0 && tc > 0 ? temps(`non mesuré : temps de référence nul aux étapes comptées, ${tc} s contre ${tr} s`, false, true) : juge();
   if (!bruit.length) return [total];
-  return [total, { nom: 'temps des étapes à brief identique', valeur: `${t(cand, bruit)} s contre ${t(ref, bruit)} s (${mesure || 'écart non mesuré'})`,
+  const pourquoi = [bruite && `bruit médian ${virgule(e!)} ≥ ${BRUIT_MAX}`, aberrante && 'étape aberrante'].filter(Boolean).join(', '); // rouge dit pourquoi (revue r1)
+  return [total, { nom: 'temps des étapes à brief identique', valeur: `${t(cand, bruit)} s contre ${t(ref, bruit)} s (${mesure || 'écart non mesuré'})${pourquoi && ` — rouge : ${pourquoi}`}`,
     seuil: `bruit médian < ${BRUIT_MAX} et aucune étape aberrante, indicatif : mesure le bruit, hors du temps total`, ok: !bruite && !aberrante, bloquant: false }];
 }
 

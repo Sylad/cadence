@@ -6776,7 +6776,7 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-07
-    review: { date: 2026-12-11, verdict: "non conforme : revue auto 73c306b5 (.cadence/revues/cadence-L1083.md), reporté sur main deb0a1de", commit: deb0a1de119a5d71895729e453aefa166edee966 }
+    review: { date: 2026-12-11, verdict: "conforme revue auto 44e5cc41 conforme ; reporté sur main en 7775bad4 (conflit carte.md résolu par le lead), 47 tests ciblés verts, tsc 0", commit: 7775bad4e12bcb5702edaeea9b3f68fb9f9ae91b }
     notes:
       - { date: 2026-12-11, text: "11-12 10 h 55 (lead) : 3 non conformes, même cause (liste de mots, un mot inconnu vaut fait) → principe inversé : done seulement si nommée par la demande ET citée par un commit ; le reste reste ouvert." }
   - id: L1084

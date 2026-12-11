@@ -15,7 +15,7 @@ import { lireJournal } from '../src/salle/salle-sources.js';
 import type { VueSalle } from '../src/salle/salle-types.js';
 import { etapeDeSujet, noterEtape } from '../scripts/etapes-du-run.mjs';
 // @ts-expect-error module de la page, sans déclaration de types
-import { boitesEtiquettes, disposerCarte, lignesLibelles, ordreColonnes, rangerRoute, recouvre } from '../templates/salle/disposition.mjs';
+import { attribuerRangs, boitesEtiquettes, disposerCarte, lignesLibelles, ordreColonnes, recouvre } from '../templates/salle/disposition.mjs';
 import { tempDir } from './helpers.js';
 import { etatRun, projet, runDistant, sansMoteur, sansRun, troisMachines } from './salle-helpers.js';
 
@@ -112,7 +112,7 @@ describe('L1126 (c) les étapes viennent du run', () => {
 
   it('une étape « pré-lecture » n’existe que pour le run dont une source la déclare', () => {
     const p = dossier(), { racine } = troisMachines(p, MAINTENANT);
-    const evs = lireJournal(readFileSync(join(p, 'moteur.log'), 'utf8'), { machine: 'tour', maintenant: MAINTENANT });
+    const evs = lireJournal(readFileSync(join(p, 'moteur.log'), 'utf8'), { maintenant: MAINTENANT });
     const runs = [runDistant('t1', 'atlas-web', 'L212', 'Porte', 'bloque', MAINTENANT, { machine: 'tour' }),
       runDistant('t2', 'codex', 'L118', 'Revue', 'vol', MAINTENANT, { machine: 'tour' })];
     const [a, b] = etapesDesSources(runs, evs);
@@ -134,8 +134,9 @@ describe('L1126 (c) les étapes viennent du run', () => {
 describe('L1126 (d) les sources se branchent par un journal documenté', () => {
   it('une ligne = heure, type, machine, lot, texte (tabulations) ; « HH:MM » = aujourd’hui ; une ligne mal formée est sautée', () => {
     const t = '# commentaire\n14:27\tlance\ttour\tatlas:L2\tlancé par le moteur\n2026-12-10T08:00:00+01:00\tetape\t-\tatlas:L2\tpré-lecture\npas une ligne\n10:00\tx\n';
-    const evs = lireJournal(t, { machine: 'défaut', maintenant: new Date('2026-12-10T15:00:00') });
-    expect(evs.map((e) => [e.type, e.machine, e.lot, e.texte])).toEqual([['lance', 'tour', 'atlas:L2', 'lancé par le moteur'], ['etape', 'défaut', 'atlas:L2', 'pré-lecture']]);
+    const evs = lireJournal(t, { maintenant: new Date('2026-12-10T15:00:00') });
+    // spec v3, R3 : une ligne sans machine n'en a aucune (plus la machine de la source)
+    expect(evs.map((e) => [e.type, e.machine, e.lot, e.texte])).toEqual([['lance', 'tour', 'atlas:L2', 'lancé par le moteur'], ['etape', '', 'atlas:L2', 'pré-lecture']]);
     expect(new Date(evs[0]!.heure).getHours()).toBe(14);
   });
 
@@ -196,8 +197,12 @@ describe('L1126 « passager de l’avion » : un run bloqué se voit d’un coup
   it('rien ne bouge sans événement : pas de boucle d’animation, chaque animation CSS ne joue qu’une fois (sauf le squelette de chargement)', () => {
     const js = readFileSync(join(PAGE, 'salle.js'), 'utf8'), cssTexte = readFileSync(join(PAGE, 'salle.css'), 'utf8');
     expect(js).not.toMatch(/requestAnimationFrame|Math\.random/);
-    expect([...js.matchAll(/setInterval\(([^,]+),/g)].map((m) => m[1])).toEqual(['rendre']);
-    const animations = [...cssTexte.matchAll(/animation:([^;}]+)/g)].map((m) => m[1]!.trim()).filter((a) => a !== 'none!important');
+    expect([...js.matchAll(/setInterval\(([^,]+),/g)].map((m) => m[1])).toEqual(['relire']);
+    // passe « maquette + spec » : le style de la maquette est recopié tel quel (elle anime chaque ligne qu'elle ajoute à ses listes) ; la page
+    // réécrit ses listes à chaque vue, elle coupe donc ces deux animations et n'anime que la ligne neuve, une fois
+    const ajouts = cssTexte.slice(cssTexte.indexOf('maquette : fin'));
+    expect(ajouts).toContain('.blog li,.feed li{animation:none}');
+    const animations = [...ajouts.matchAll(/animation:([^;}]+)/g)].map((m) => m[1]!.trim()).filter((a) => a !== 'none!important' && a !== 'none');
     expect(animations.filter((a) => !/ 1$/.test(a))).toEqual(['sq 1.4s linear infinite']);
     expect(cssTexte).toContain('prefers-reduced-motion:reduce');
   });
@@ -252,16 +257,18 @@ describe('L1126 disposition : deux étiquettes ne se recouvrent jamais', () => {
   const mesure = (t: string, taille = 13) => t.length * taille * 0.62;
   const machine = (nom: string, runs: ReturnType<typeof runDistant>[]) => ({ nom, runs });
 
-  it('plusieurs runs sur une même balise ou des balises voisines se rangent en rangées', () => {
-    const { places, rangees } = rangerRoute([{ id: 'a', x: 500, largeur: 160 }, { id: 'b', x: 500, largeur: 220 }, { id: 'c', x: 560, largeur: 90 }, { id: 'd', x: 900, largeur: 90 }], { bordDroit: 1200 });
-    expect(rangees).toBe(3);
-    expect(places.get('d').rang).toBe(0);
+  // L1126/t1 : chaque appareil a sa rangée (rangerRoute, qui partageait une rangée entre étiquettes éloignées, faisait changer les runs de rangée
+  // d'une vue à l'autre ; ce test le remplace) ; les rangées gardées d'une vue à l'autre sont testées dans salle-mouvement-l1126.test.ts.
+  it('plusieurs runs sur une même balise ou des balises voisines ont chacun leur rangée, dans l’ordre de lancement', () => {
+    const r = (id: string, min: number) => ({ id, machine: 'm', debut: avant(min) });
+    const rangs = attribuerRangs(new Map(), [r('a', 50), r('b', 40), r('c', 30), r('d', 20)]);
+    expect([...rangs.entries()]).toEqual([['m/a', 0], ['m/b', 1], ['m/c', 2], ['m/d', 3]]);
   });
 
   it('la carte d’une route chargée n’a aucune boîte d’étiquette qui en recouvre une autre (1440, 1000, 760, 600 px)', () => {
     const runs = [runDistant('1', 'atlas-web', 'L212', 'Porte', 'bloque', MAINTENANT), runDistant('2', 'blue-fleet-et-son-long-nom', 'L14', 'Porte', 'vol', MAINTENANT),
       runDistant('3', 'codex', 'L118', 'Revue', 'vol', MAINTENANT), runDistant('4', 'x', 'L1', 'Intégré', 'vol', MAINTENANT), runDistant('5', 'y', 'L2', 'Session', 'attend', MAINTENANT),
-      runDistant('6', 'z', 'L3', 'Intégré', 'fini', MAINTENANT, { integre: 'abc', fin: avant(2) })];
+      runDistant('6', 'z', 'L3', 'Intégré', 'fini', MAINTENANT, { integre: 'abc', fin: avant(1) })]; // spec v3, R4 : un intégré quitte le ciel 2 min après
     for (const largeur of [1440, 1000, 760, 600]) {
       const c = disposerCarte([machine('tour', runs), machine('vide', [])], largeur, mesure, MAINTENANT.getTime());
       const b = boitesEtiquettes(c) as { id: string; x: number; y: number; l: number; h: number }[];
@@ -292,23 +299,23 @@ const dom = (url: string, largeur: number): Promise<string> => new Promise((ok, 
 });
 
 describe.skipIf(!CHROME || !existsSync(CHROME))('L1126 mesure dans un vrai navigateur (getBoundingClientRect)', () => {
-  it.each([1440, 390, 320])('à %i px : aucune étiquette n’en recouvre une autre, aucun défilement horizontal, chaque bloqué a son bandeau', async (largeur) => {
+  it.each([1440, 390, 320])('à %i px : aucune étiquette n’en recouvre une autre, aucun défilement horizontal, chaque bloqué est marqué', async (largeur) => {
     const p = dossier(), { racine } = troisMachines(p, MAINTENANT), url = await salle(racine);
     for (let i = 0; i < 50 && (await vueDe(url)).machines.some((m) => m.enLecture); i++) await new Promise((ok) => setTimeout(ok, 100));
     const html = await dom(`${url}?mesure`, largeur);
     const m = JSON.parse(/<pre id="mesure"[^>]*>([^<]*)<\/pre>/.exec(html)![1]!.replace(/&quot;/g, '"').replace(/&amp;/g, '&')) as Record<string, unknown>;
     expect(m.chevauchements).toEqual([]);
+    expect(m.sousAppareil).toEqual([]); // passe 4 : ni sous un appareil voisin, ni sous son halo, son disque ou ses anneaux
     expect(m.defilement).toBe(false);
     expect(m.bloques).toBe(2);
     expect(m.police).toBe(true);
-    if (largeur >= 600) expect(m.appareils).toBe(6);
+    if (largeur >= 600) expect(m.appareils).toBe(6); // spec v3, R4 : le run intégré il y a 5 min a quitté le ciel (2 min après son éclair)
     else expect(m.lignes).toBe(7);
   }, 90_000);
 
   it('une machine sans run : le message d’état vide est affiché', async () => {
     const url = await salle(sansRun(dossier()).racine);
     const html = await dom(`${url}?mesure`, 1440);
-    expect(html).toMatch(/<div id="vide" class="vide">/);
-    expect(html).toContain('Aucun run en vol.');
+    expect(html).toMatch(/<p id="vide" class="sous-ciel">Aucun run en vol<\/p>/); // sous le ciel, montré (sans attribut hidden)
   }, 90_000);
 });

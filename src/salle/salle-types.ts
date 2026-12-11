@@ -36,6 +36,8 @@ export interface RunSalle {
   cout?: number;
   /** Le geste d'un run bloqué ou en attente : la reprise par --reponse, ou le relancement d'un run arrêté avant toute session (L1061). */
   reprendre?: string;
+  /** Son processus est arrêté (interrompu, ou mort en cours de route) : ni en vol ni dans le ciel, dans la ligne repliée sous lui (L1126/t2, point 9). */
+  arrete?: boolean;
 }
 
 /** Un événement du fil de bord : une ligne du journal documenté (heure, type, machine, lot, texte). */
@@ -46,8 +48,12 @@ export interface Evenement {
   /** « projet:lot », « projet », ou vide. */
   lot: string;
   texte: string;
-  /** Le run qu'il concerne, quand il en concerne un. */
+  /** Le run qu'il concerne, quand il en concerne un (son id ; la page le distingue d'un run d'une autre machine par `machine`). */
   run?: string;
+  /** Le nom de la source déclarée qui l'a écrit (`salle.sources[].nom` : « moteur », « pré-lecture »). */
+  source?: string;
+  /** Une source illisible : un état qui dure, daté de l'apparition de son message, montré tant qu'il dure (même au-delà de 24 h). */
+  panne?: boolean;
 }
 
 export interface MachineSalle {
@@ -57,8 +63,18 @@ export interface MachineSalle {
   creneaux?: number;
   /** Heure de la dernière lecture réussie. */
   lu?: string;
-  /** La dernière lecture a échoué : pourquoi ; `runs` reste celui de la dernière lecture réussie. */
+  /**
+   * La dernière lecture a échoué : pourquoi ; `runs` reste celui de la dernière lecture réussie (`lu`), tel quel. L1126/t8 : la page le dessine
+   * en contour, « lue à HH:MM », sans rien en déduire ; sans lecture réussie, `runs` est vide et la page dit « runs inconnus : machine non lue ».
+   */
   erreur?: string;
+  /** Depuis quand la lecture échoue sans relâche (spec v3, R2 : « non lue depuis 09:00 ») : l'heure du premier échec de la suite en cours. */
+  erreurDepuis?: string;
+  /**
+   * Lue, mais son instantané n'est plus réécrit (portable fermé, synchro arrêtée) : l'heure de cet instantané, posée par la salle qui le lit
+   * quand il a plus de 5 min et ne change plus (salle-fige.ts). La page dit « figée depuis HH:MM ».
+   */
+  figeDepuis?: string;
   /** Pas encore lue (la première lecture d'une machine distante est en cours). */
   enLecture?: boolean;
   runs: RunSalle[];
@@ -81,6 +97,12 @@ export interface VueSalle {
   /** Une erreur qui empêche toute lecture (cadence.yaml mal formé) : la page entière la dit. */
   erreur?: string;
   bloqueApresMin: number;
+  /** Les compteurs du jour (maquette) : runs lancés, intégrations sans geste du lead, revues de code. */
+  compteurs?: { lances: number; integresSeuls: number; revues: number };
+  /** Les noms des sources déclarées : sans « moteur » ni « pré-lecture », leurs cases et colonnes sont absentes de la page. */
+  sources?: string[];
+  /** Une livraison est connue (ligne LIVRÉ d'une source, QA d'un run) : la colonne « En prod » existe. */
+  prod?: boolean;
 }
 
 /** Ce que `cadence salle --etat` imprime : les runs d'une machine vus par elle-même (lue par ssh, fichier ou commande ailleurs). */
@@ -88,4 +110,6 @@ export interface EtatMachine {
   lu: string;
   runs: RunSalle[];
   evenements?: Evenement[];
+  /** Les noms des sources que cette machine déclare (revue du 10-12 23 h 42 : ses lignes de moteur ouvrent la case Moteur ici aussi). */
+  sources?: string[];
 }

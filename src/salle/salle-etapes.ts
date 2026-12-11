@@ -1,7 +1,8 @@
 // L1126 : d'un état de cadence run (le JSON de ../.cadence-run/<dépôt>-<id>.json) au run de la salle : son statut, sa raison et la chaîne de ses
 // étapes. Les étapes sont celles que le run a notées (v2/src/run/etapes.ts) et celles que son état prouve (lancement, maquette, intégration) :
 // aucune étape n'est inventée, une étape « Revue » n'apparaît que si le run a une revue.
-import { basename } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { basename, isAbsolute, resolve } from 'node:path';
 import type { EtapeRun, RunSalle, StatutRun } from './salle-types.js';
 import { gesteSansSession } from '../../scripts/environnement-run.mjs';
 
@@ -119,16 +120,54 @@ export function chaineDuRun(e: EtatBrut, statut: StatutRun): { etape: string; et
   return { etape: NOMS[courante] ?? courante, etapes };
 }
 
+const echapper = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Le projet que nomme un dossier de travail de cadence run, sans son dépôt (revue de L1126/t4, majeur 2 : worktree retiré) : le nom sans le préfixe
+ * « .<machine>- » d'un dossier caché, sans les suffixes « --passe-<n> » et « -lead », puis sans le lot qui le termine (« / » écrit « _ »), ou sans un
+ * lot frère de la même tâche (« L1126_t1 » pour le lot L1126/t2 : les passes t2 à t5 tournent dans le dossier de t1). Rien quand le nom ne se
+ * termine pas ainsi : « atlas-web-admin » n'est pas un dossier de travail d'« atlas-web » pour le lot L1.
+ */
+export function projetDuDossier(nom: string, lot?: string): string | null {
+  if (!lot) return null;
+  let sans = nom.startsWith('.') ? nom.replace(/^\.[^-]+-/, '') : nom, avant = '';
+  while (sans !== avant) { avant = sans; sans = sans.replace(/--passe-[\w.]+$/, '').replace(/-lead$/, ''); }
+  const lotU = lot.replace(/\//g, '_'), tache = lot.replace(/\/t\d+$/, '').replace(/\//g, '_');
+  const m = new RegExp(`^(.+)-(?:${echapper(lotU)}|${echapper(tache)}(?:_t\\d+)?)$`).exec(sans);
+  return m ? m[1]! : null;
+}
+
+/**
+ * Le nom du projet d'un run : celui de son dépôt, jamais le dossier de travail (revue du 10-12 23 h 45 : « .bb-cadence-L1126_t1 » au lieu de
+ * « cadence »). Un worktree git porte un fichier `.git` « gitdir: <dépôt>/.git/worktrees/<nom> » : le projet est le dossier du dépôt. Un worktree
+ * déjà retiré se lit par son nom (projetDuDossier : « .bb-atlas-web-Q4_admin-6-lead » du lot Q4/admin-6 → « atlas-web »),
+ * sinon sans le préfixe « .<mot>- » d'un dossier caché.
+ */
+export function nomDuProjet(repo: string, lot?: string): string {
+  try {
+    const lu = readFileSync(resolve(repo, '.git'), 'utf8').trim(), chemin = lu.startsWith('gitdir:') ? lu.slice('gitdir:'.length).trim() : '';
+    const gitdir = chemin ? (isAbsolute(chemin) ? chemin : resolve(repo, chemin)) : '';
+    const i = gitdir.replace(/\\/g, '/').lastIndexOf('/.git/worktrees/');
+    if (i > 0) return basename(gitdir.slice(0, i));
+  } catch { /* pas de fichier .git : un dépôt, ou un worktree retiré */ }
+  const nom = basename(repo);
+  if (!nom.startsWith('.')) return nom;
+  return projetDuDossier(nom, lot) ?? (nom.replace(/^\.[^-]+-/, '') || nom);
+}
+
+/** Son processus est arrêté : interrompu, ou mort alors que le run était en cours (L1126/t2 : ni en vol ni dans le ciel). */
+const estArrete = (e: EtatBrut, s: Signaux, statut: StatutRun) => statut === 'bloque' && (e.etat === 'interrompu' || (e.etat === 'en-cours' && !s.vivant));
+
 /** Le run de la salle, ou null pour un run clos (--clore). */
 export function runDeEtat(e: EtatBrut, s: Signaux): RunSalle | null {
   if (e.clos) return null;
   const { statut, raison } = statutDuRun(e, s), { etape, etapes } = chaineDuRun(e, statut);
   const fin = statut === 'fini' || (statut === 'bloque' && e.etat !== 'en-cours') ? finDuRun(e) : undefined;
   return {
-    id: e.id, projet: basename(e.repo), ...(e.lot ? { lot: e.lot } : {}), demande: (e.demande ?? '').split('\n')[0]!.slice(0, 120), machine: s.machine,
+    id: e.id, projet: nomDuProjet(e.repo, e.lot), ...(e.lot ? { lot: e.lot } : {}), demande: (e.demande ?? '').split('\n')[0]!.slice(0, 120), machine: s.machine,
     statut, raison, etape, etapes, debut: e.debut, dernier: s.dernier, ...(fin ? { fin } : {}), ...(e.integre ? { integre: e.integre } : {}),
     ...(e.modele ? { modele: e.modele } : {}), ...(typeof e.cout_usd === 'number' ? { cout: e.cout_usd } : {}),
     // L1061 (revue du 11-12) : un run arrêté avant toute session se relance, --reponse le refuse
-    ...(statut === 'bloque' || statut === 'attend' ? { reprendre: gesteSansSession(e, !s.vivant) ?? `cadence run --reponse ${e.id} "…"` } : {}),
+    ...(statut === 'bloque' || statut === 'attend' ? { reprendre: gesteSansSession(e, !s.vivant) ?? `cadence run --reponse ${e.id} "…"` } : {}), ...(estArrete(e, s, statut) ? { arrete: true } : {}),
   };
 }

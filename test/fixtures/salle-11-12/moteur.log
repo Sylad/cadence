@@ -1,0 +1,37 @@
+2026-12-11 07:31 LANCÉ tour cadence:L1061
+2026-12-11 07:31 LANCÉ tour atlas-web:Q4/admin-7
+2026-12-11 07:32 LANCÉ ci-runner atlas-web:Q4/a-propos-2
+2026-12-11 07:47 RELANCE tour cadence:L1061 : arrêté sans commit (rc=1), relancé au prochain passage
+2026-12-11 07:48 LANCÉ tour cadence:L1061
+2026-12-11 07:51 A_REVOIR tour atlas-web:Q4/admin-7 : 3 commit(s) gardés sur la branche tour/Q4_admin-7 jusqu'à la revue (D-57)
+2026-12-11 07:52 LANCÉ tour cadence:L1083
+2026-12-11 07:58 REVUE atlas-web:Q4/admin-7 (tour/Q4_admin-7 d4b45c23b) : non conforme → .cadence/revues/atlas-web-Q4_admin-7.md
+2026-12-11 07:58 CORRECTION-AUTO atlas-web:Q4/admin-7 : en tête du moteur (non conforme n° 2)
+2026-12-11 08:01 A_REVOIR ci-runner atlas-web:Q4/a-propos-2 : 3 commit(s) gardés sur la branche ci-runner/Q4_a-propos-2 jusqu'à la revue (D-57)
+2026-12-11 08:01 LANCÉ ci-runner atlas-web:Q4/admin-7
+2026-12-11 08:05 REVUE atlas-web:Q4/a-propos-2 (ci-runner/Q4_a-propos-2 3928a9ef5) : non conforme → .cadence/revues/atlas-web-Q4_a-propos-2.md
+2026-12-11 08:05 CORRECTION-AUTO atlas-web:Q4/a-propos-2 : en tête du moteur (non conforme n° 2)
+2026-12-11 08:26 A_REVOIR ci-runner atlas-web:Q4/admin-7 : 4 commit(s) gardés sur la branche ci-runner/Q4_admin-7 jusqu'à la revue (D-57)
+2026-12-11 08:26 LANCÉ ci-runner atlas-web:Q4/a-propos-2
+2026-12-11 08:32 A_REVOIR tour cadence:L1083 : 1 commit(s) gardés sur la branche tour/L1083 jusqu'à la revue (D-57)
+2026-12-11 08:33 LANCÉ tour cadence:L1084
+2026-12-11 08:33 REVUE atlas-web:Q4/admin-7 (ci-runner/Q4_admin-7 3a4e21f1b) : non conforme → .cadence/revues/atlas-web-Q4_admin-7.md
+2026-12-11 08:33 SUITE atlas-web:Q4/admin-7 : 3 non conformes, plus de relance automatique (retiré de la tête) — au lead
+2026-12-11 08:40 REVUE cadence:L1083 (tour/L1083 7c183b31) : non conforme → .cadence/revues/cadence-L1083.md
+2026-12-11 08:40 CORRECTION-AUTO cadence:L1083 : en tête du moteur (non conforme n° 1)
+2026-12-11 08:47 A_REVOIR tour cadence:L1061 : 2 commit(s) gardés sur la branche tour/L1061 jusqu'à la revue (D-57)
+2026-12-11 08:47 A_REVOIR ci-runner atlas-web:Q4/a-propos-2 : 9 commit(s) gardés sur la branche ci-runner/Q4_a-propos-2 jusqu'à la revue (D-57)
+2026-12-11 08:47 LANCÉ tour cadence:L1083
+2026-12-11 08:49 LANCÉ ci-runner cadence:L1085
+2026-12-11 08:53 REVUE atlas-web:Q4/a-propos-2 (ci-runner/Q4_a-propos-2 07797fa81) : conforme → .cadence/revues/atlas-web-Q4_a-propos-2.md
+2026-12-11 08:53 INTÉGRÉ-AUTO atlas-web:Q4/a-propos-2 : atlas-web:Q4/a-propos-2 : conforme, sur main, clos (testé)
+2026-12-11 08:55 REVUE cadence:L1061 (tour/L1061 03d2f833) : non conforme → .cadence/revues/cadence-L1061.md
+2026-12-11 08:55 CORRECTION-AUTO cadence:L1061 : en tête du moteur (non conforme n° 2)
+2026-12-11 08:56 FINI portable atlas-web:Q4/admin-7 fini rc=integre → branche portable/Q4_admin-7 à revoir et intégrer (pré-lecture 5090 : tmp/local-5090/diff-atlas-web-portable_Q4_admin-7.md)
+2026-12-11 08:59 FINI portable status:L23 fini rc=integre → branche portable/L23 à revoir et intégrer (pré-lecture 5090 : tmp/local-5090/diff-status-portable_L23.md)
+2026-12-11 09:01 FINI portable cadence-L1126_t1:L1126/t2 fini rc=integre → branche portable/L1126_t2 à revoir et intégrer (pré-lecture 5090 : tmp/local-5090/diff-cadence-L1126_t1-portable_L1126_t2.md)
+2026-12-11 09:04 REVUE atlas-web:Q4/admin-7 (portable/Q4_admin-7 9bd1e1fd3) : conforme → .cadence/revues/atlas-web-Q4_admin-7.md
+2026-12-11 09:04 INTÉGRÉ-AUTO atlas-web:Q4/admin-7 : atlas-web:Q4/admin-7 : conforme, sur main, clos (testé)
+2026-12-11 09:04 REVUE-ÉCHEC cadence-L1126_t1:L1126/t2 : worktree impossible sur main
+2026-12-11 09:06 REVUE status:L23 (portable/L23 e54069a) : non conforme → .cadence/revues/status-L23.md
+2026-12-11 09:06 CORRECTION-AUTO status:L23 : en tête du moteur (non conforme n° 1)

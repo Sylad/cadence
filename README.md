@@ -24,7 +24,7 @@ A parent folder, a plan in each project, a `/cadence:lead` session that picks th
 [docs/quickstart.md](docs/quickstart.md) goes from install to the first run; [`cadence salle`](docs/salle.md) shows the runs live.
 Something broken or missing? [Open an issue](https://github.com/Sylad/cadence/issues/new/choose).
 
-<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/salle-des-machines.png"><img alt="cadence salle on two machines, laptop and workstation, during real runs: planes move from beacon to beacon (Lancé, Session, Porte, Intégré) as each run enters a step; a run whose gate stays red turns red with a BLOQUÉ banner; each integration flashes magenta on Intégré" src="docs/salle-des-machines.gif" width="880"></picture><br><picture>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/salle-des-machines.png"><img alt="cadence salle at 1440 px on anonymised demo data: four counters of the day, three machines whose planes glide along the columns Lecture, Code, Tests, Porte, Revue, Intégré, En prod, green then amber then magenta as they move on; À bord shows the six boxes and the last lines of one run, the Fil de bord the log of events" src="docs/salle-des-machines.gif" width="1440"></picture><br><picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/cycle-run-dark.svg">
   <img alt="The lead picks a lot and launches cadence run: one Opus session reads the references if any, writes code and tests in its own copy, the gate runs once, fast-forward; the lead delivers" src="docs/cycle-run-light.svg">
 </picture>

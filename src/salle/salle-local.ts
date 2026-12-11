@@ -43,11 +43,19 @@ interface LectureLocale {
   maintenant: Date;
   bloqueApresMin: number;
   env: NodeJS.ProcessEnv;
+  /**
+   * La dernière lecture entière de chaque fichier d'état, gardée d'une lecture à l'autre par le serveur : un état lu pendant qu'il s'écrit
+   * (JSON tronqué) rend le run de la lecture d'avant au lieu de le faire disparaître puis revenir. Elle ne sert qu'à ce repli : un fichier
+   * lisible est toujours relu.
+   */
+  memoire?: Map<string, unknown>;
 }
 
 /** Le run d'un fichier d'état, ou null (pas un état, déjà vu, fini depuis plus de 24 h, clos). */
 function runDuFichier(f: string, o: LectureLocale, vus: Set<string>): RunSalle | null {
-  const e = lireJson(f);
+  const lu = lireJson(f);
+  if (estEtat(lu)) o.memoire?.set(f, lu);
+  const e = estEtat(lu) ? lu : o.memoire?.get(f);
   if (!estEtat(e) || vus.has(e.id)) return null;
   const verrou = f.replace(/\.json$/, '.verrou');
   const session = e.worktree && e.session ? mtime(transcription(e.worktree, e.session, o.env)) : 0;
@@ -59,18 +67,27 @@ function runDuFichier(f: string, o: LectureLocale, vus: Set<string>): RunSalle |
   });
 }
 
+/**
+ * Les fichiers d'état d'un dossier. Un dossier absent n'a aucun run (aucun `cadence run` lancé ici) ; un dossier illisible (droits, pas un
+ * dossier…) lève : ses runs sont inconnus, la machine n'est pas lue (L1126/t9) — jamais une liste vide qui passerait pour « aucun run ».
+ */
 const etatsDu = (d: string): string[] => {
-  try { return readdirSync(d).filter((n) => n.endsWith('.json')).map((n) => join(d, n)); } catch { return []; }
+  try { return readdirSync(d).filter((n) => n.endsWith('.json')).map((n) => join(d, n)); } catch (x) {
+    if ((x as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw new Error(`${d} illisible : ${(x as Error).message}`);
+  }
 };
 
-/** Les runs de cette machine, du plus récent au plus ancien ; un même run vu par deux dossiers n'est compté qu'une fois. */
+/** Les runs de cette machine, du plus récent au plus ancien ; un même run vu par deux dossiers n'est compté qu'une fois. Lève si un dossier d'états est illisible. */
 export function runsLocaux(o: LectureLocale): RunSalle[] {
-  const vus = new Map<string, RunSalle>(), ids = new Set<string>();
+  const vus = new Map<string, RunSalle>(), ids = new Set<string>(), presents = new Set<string>();
   for (const d of new Set(o.dossiers.map((x) => join(x, '.cadence-run')))) {
     for (const f of etatsDu(d)) {
+      presents.add(f);
       const r = runDuFichier(f, o, ids);
       if (r) { vus.set(r.id, r); ids.add(r.id); }
     }
   }
+  for (const f of o.memoire?.keys() ?? []) if (!presents.has(f)) o.memoire!.delete(f); // un état retiré (--purger) ne revient pas de la mémoire
   return [...vus.values()].sort((a, b) => b.debut.localeCompare(a.debut));
 }

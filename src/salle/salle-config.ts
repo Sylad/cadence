@@ -19,6 +19,8 @@ export interface MachineConfig {
 }
 
 export interface SourceConfig {
+  /** Ce que la source remplit à l'écran : « moteur » (par défaut : lancements, revues, intégrations) ou « pré-lecture ». */
+  nom?: string;
   fichier: string;
   /** La machine des lignes qui n'en nomment pas. */
   machine?: string;
@@ -55,10 +57,11 @@ function entier(v: unknown, ou: string, defaut: number): number {
 }
 
 function lireMachine(v: unknown, ou: string): MachineConfig {
-  if (!isObject(v)) throw new RafError(`${ou} doit être une table (nom, libelle, lire)`);
+  if (!isObject(v)) throw new RafError(`${ou} doit être une table (nom, description, lire)`);
   const lire = v.lire ?? 'local';
   if (!LIRES.includes(lire as MachineConfig['lire'])) throw new RafError(`${ou} : « lire » doit valoir ${LIRES.join(', ')} (lu : « ${String(lire)} »)`);
-  const m: MachineConfig = { nom: texte(v.nom, `${ou}.nom`, true)!, libelle: texte(v.libelle, `${ou}.libelle`, false) ?? '', lire: lire as MachineConfig['lire'] };
+  const libelle = texte(v.description, `${ou}.description`, false) ?? texte(v.libelle, `${ou}.libelle`, false) ?? '';
+  const m: MachineConfig = { nom: texte(v.nom, `${ou}.nom`, true)!, libelle, lire: lire as MachineConfig['lire'] };
   if (v.creneaux != null) m.creneaux = entier(v.creneaux, `${ou}.creneaux`, 1);
   const champ = { ssh: 'hote', fichier: 'fichier', commande: 'commande' }[m.lire as Exclude<MachineConfig['lire'], 'local'>];
   if (champ) (m as unknown as Record<string, string>)[champ] = texte(v[champ], `${ou}.${champ}`, true)!;
@@ -82,9 +85,9 @@ export function lireSalle(doc: unknown, fichier: string): ConfigSalle {
   if (!Array.isArray(sourcesBrutes)) throw new RafError(`${fichier} : salle.sources doit être une liste`);
   const sources = sourcesBrutes.map((x, i): SourceConfig => {
     const ou = `${fichier} : salle.sources[${i}]`;
-    if (!isObject(x)) throw new RafError(`${ou} doit être une table (fichier, machine)`);
+    if (!isObject(x)) throw new RafError(`${ou} doit être une table (nom, fichier, machine)`);
     const machine = texte(x.machine, `${ou}.machine`, false);
-    return { fichier: tilde(texte(x.fichier, `${ou}.fichier`, true)!), ...(machine ? { machine } : {}) };
+    return { nom: (texte(x.nom, `${ou}.nom`, false) ?? 'moteur').toLowerCase(), fichier: tilde(texte(x.fichier, `${ou}.fichier`, true)!), ...(machine ? { machine } : {}) };
   });
   return {
     machines: machines.length ? machines : [machineLocale()], sources, fichier,

@@ -1,8 +1,11 @@
 // L1126 : le fil de bord. Chaque ligne est un fait daté : l'entrée d'un run dans une étape (notée par cadence run), sa fin, une question,
 // un arrêt, ou une ligne d'une source déclarée. La page n'anime que les lignes nouvelles : rien ne bouge sans un événement d'ici.
+import { projetDuDossier } from './salle-etapes.js';
 import type { EtapeRun, Evenement, RunSalle } from './salle-types.js';
 
 const FIL_MAX = 200;
+
+const estLance = (e: Evenement) => /^lanc[ée]$/.test(e.type);
 
 /** « projet:lot », ou le projet seul pour un run sans lot. */
 const cleLot = (r: Pick<RunSalle, 'projet' | 'lot'>): string => (r.lot ? `${r.projet}:${r.lot}` : r.projet);
@@ -36,30 +39,145 @@ function placer(etapes: EtapeRun[], e: EtapeRun): EtapeRun[] {
   return [...etapes.slice(0, i), e, ...etapes.slice(i)];
 }
 
+/** Les mots d'une source qui valent une étape de la chaîne. */
+const ETAPE_DE_TYPE: Record<string, string> = { revue: 'Revue', 'livré': 'En prod', livre: 'En prod' };
+
+/** Une ligne LANCÉ ou une étape déclarée peut précéder le lancement de son run (le moteur choisit le lot, puis lance) : de 10 min au plus. */
+const AVANCE_ETAPE_MS = 10 * 60_000;
+const precedeSonRun = (e: Evenement) => /^lanc[ée]$/.test(e.type) || e.type === 'etape';
+
+/** La ligne de source est-elle de ce lot, sur cette machine ? */
+const duLot = (e: Evenement, r: RunSalle) => (!e.machine || e.machine === r.machine) && (e.lot === cleLot(r) || (!!r.lot && e.lot === r.lot));
+
 /**
- * Les étapes que déclarent les sources (type « etape », le texte nomme l'étape) entrent dans la chaîne du run de même machine et même lot,
- * à leur heure. Un run sans ligne de source garde sa chaîne : une étape « pré-lecture » n'apparaît que si une source la déclare.
+ * Le run d'une ligne de source : parmi les runs de même machine et même lot, le dernier lancé avant elle (revue L1126/t1 : deux runs successifs
+ * d'un même lot n'héritent pas de la même étape). Seules une ligne LANCÉ et une étape déclarée peuvent précéder leur run de 10 min ; une REVUE,
+ * un LIVRÉ suivent toujours le leur (revue du 10-12 23 h 42 : une REVUE de A à 11 h 58 reste à A quand B est lancé à 12 h 03). Même règle que
+ * runDeLaLigne de la page (templates/salle/bord.mjs).
+ */
+function runDeLEtape(runs: RunSalle[], e: Evenement): RunSalle | undefined {
+  const t = Date.parse(e.heure) + (precedeSonRun(e) ? AVANCE_ETAPE_MS : 0);
+  return runs.filter((r) => duLot(e, r) && Date.parse(r.debut) <= t)
+    .sort((a, b) => b.debut.localeCompare(a.debut) || b.id.localeCompare(a.id))[0];
+}
+
+/**
+ * Les étapes que déclarent les sources (type « etape », le texte nomme l'étape) entrent dans la chaîne d'un seul run : celui de même machine et
+ * même lot qu'elles suivent (runDeLEtape), à leur heure. Un run sans ligne de source garde sa chaîne : une étape « pré-lecture » n'apparaît que si
+ * une source la déclare.
  */
 export function etapesDesSources(runs: RunSalle[], evs: Evenement[]): RunSalle[] {
-  const decl = evs.filter((e) => e.type === 'etape' && e.texte);
+  // une ligne REVUE d'une source est l'étape « Revue » de son run, une ligne LIVRÉ son étape « En prod » (passe « maquette + spec »)
+  const decl = evs.flatMap((e) => (e.type === 'etape' && e.texte ? [e] : ETAPE_DE_TYPE[e.type] ? [{ ...e, texte: ETAPE_DE_TYPE[e.type]! }] : []));
   if (!decl.length) return runs;
+  const proprietaire = new Map(decl.map((e) => [e, runDeLEtape(runs, e)]));
   return runs.map((r) => {
-    const miennes = decl.filter((e) => (!e.machine || e.machine === r.machine) && (e.lot === cleLot(r) || (!!r.lot && e.lot === r.lot)));
+    const miennes = decl.filter((e) => proprietaire.get(e) === r);
     let etapes = r.etapes;
     for (const e of miennes) if (!etapes.some((x) => x.nom === e.texte)) etapes = placer(etapes, { nom: e.texte, etat: 'fait', debut: e.heure, source: 'journal' });
     return etapes === r.etapes ? r : { ...r, etapes };
   });
 }
 
-/** Le fil : les événements des runs et ceux des sources, du plus récent au plus ancien, sans doublon. */
-export function filDeBord(runs: RunSalle[], sources: Evenement[], bloqueApresMin: number): Evenement[] {
-  const tous = [...runs.flatMap((r) => evenementsDuRun(r, bloqueApresMin)), ...sources.map((e) => (e.type === 'etape' ? { ...e, texte: `${e.texte} (source)` } : e))];
+/**
+ * Le fil : les pannes de source en cours d'abord (revue L1126/t1 : datées de leur apparition, elles ne sortent pas du fil sous 200 événements
+ * plus récents tant qu'elles durent), puis les autres événements, du plus récent au plus ancien, sans doublon, 200 au plus (`max` : `cadence
+ * salle --etat` les exporte tous, L1126/t6).
+ */
+export function filDeBord(runs: RunSalle[], sources: Evenement[], bloqueApresMin: number, max = FIL_MAX): Evenement[] {
+  const tous = [...runs.flatMap((r) => evenementsDuRun(r, bloqueApresMin)),
+    ...sources.map((e) => (e.type === 'etape' ? { ...e, texte: `${e.texte} (source)` } : e))];
   const vus = new Set<string>();
-  return tous
+  const tries = tous
     .filter((e) => {
-      const k = `${e.heure}|${e.type}|${e.machine}|${e.lot}|${e.texte}`;
+      const k = JSON.stringify([e.heure, e.type, e.machine, e.lot, e.texte, e.run ?? '', !!e.panne]); // deux runs d'un même lot lancés à la même seconde restent deux
       return !vus.has(k) && !!vus.add(k);
     })
-    .sort((a, b) => b.heure.localeCompare(a.heure))
-    .slice(0, FIL_MAX);
+    .sort((a, b) => b.heure.localeCompare(a.heure));
+  return [...tries.filter((e) => e.panne), ...tries.filter((e) => !e.panne).slice(0, max)];
 }
+
+const memeJour = (iso: string, maintenant: Date) => new Date(iso).toDateString() === new Date(maintenant).toDateString();
+
+/**
+ * La clé d'une ligne de source, sans sa source : la même ligne d'un journal lue ici et par une machine distante est une ligne. La machine en
+ * fait partie (L1126/t7, revue de t6, mineur 3) : c'est celle que la ligne écrit (spec v3, R3), la même d'où qu'on la lise, et deux `LANCÉ` du
+ * même lot à la même minute sur deux machines sont deux lancements.
+ */
+const cleLigne = (e: Evenement) => JSON.stringify([e.heure, e.type, e.machine, e.lot, e.texte]);
+
+/**
+ * Les lignes des sources, chacune une fois (revue du 10-12 23 h 45 : un journal partagé, lu ici et exporté par `cadence salle --etat` de deux
+ * autres machines, comptait chaque ligne trois fois). La première lue reste (les sources locales passent avant les distantes) ; une panne reste.
+ */
+export function dedoublonner(sources: Evenement[]): Evenement[] {
+  const vues = new Set<string>();
+  return sources.filter((e) => e.panne || (!vues.has(cleLigne(e)) && !!vues.add(cleLigne(e))));
+}
+
+/** Un run, une fois : le même run vu par deux machines (un dossier partagé) garde son id, son projet, son lot et son lancement. */
+const cleRun = (r: RunSalle) => JSON.stringify([r.id, r.projet, r.lot ?? '', r.debut]);
+const uniques = (runs: RunSalle[]) => [...new Map(runs.map((r) => [cleRun(r), r])).values()];
+/** Pour compter : la ligne est-elle du lot de ce run, sur quelque machine que ce soit (le nom de machine d'un journal n'est pas toujours celui de la config). */
+const memeLot = (e: Evenement, r: RunSalle) => e.lot === cleLot(r) || (!!r.lot && e.lot === r.lot);
+
+/**
+ * Les compteurs du jour, minuit local (revue du 10-12 23 h 45) : chaque run une fois, même vu par plusieurs machines ; chaque ligne une fois, même
+ * lue dans plusieurs sources ; rien d'hier.
+ * - Lancés (revue de L1126/t3, majeur 2) : chaque ligne LANCÉ du jour, plus chaque run lu lancé aujourd'hui qu'aucune d'elles ne nomme (même lot,
+ *   à 10 min près, une ligne pour un run) : un lot lancé deux fois compte deux. Les lignes ne font que compter (L1126/t8) : aucune ne crée,
+ *   ne retire ni ne change un run.
+ * - Intégrés seuls : les runs intégrés aujourd'hui, plus les lignes INTÉGRÉ… d'un lot sans run intégré aujourd'hui.
+ * - Revues : les lignes REVUE, plus la revue notée par un run quand aucune ligne REVUE de son lot n'est du jour.
+ */
+export function compteursDuJour(runs: RunSalle[], sources: Evenement[], maintenant: Date): { lances: number; integresSeuls: number; revues: number } {
+  const lignes = dedoublonner(sources).filter((e) => !e.panne && memeJour(e.heure, maintenant)), tous = uniques(runs);
+  const lances = tous.filter((r) => memeJour(r.debut, maintenant));
+  const lancees = lignes.filter(estLance), prises = new Set<Evenement>();
+  const sansLigne = lances.filter((r) => {
+    const l = lancees.find((e) => !prises.has(e) && memeLot(e, r) && Math.abs(Date.parse(e.heure) - Date.parse(r.debut)) <= AVANCE_ETAPE_MS);
+    if (!l) return true;
+    prises.add(l);
+    return false;
+  });
+  const integres = tous.filter((r) => r.statut === 'fini' && !!r.integre && !!r.fin && memeJour(r.fin, maintenant));
+  const sans = (liste: RunSalle[]) => (e: Evenement) => !liste.some((r) => memeLot(e, r));
+  const revues = lignes.filter((e) => e.type === 'revue');
+  return {
+    lances: lancees.length + sansLigne.length,
+    integresSeuls: integres.length + lignes.filter((e) => /^int[ée]gr[ée]/.test(e.type)).filter(sans(integres)).length,
+    revues: revues.length + tous.filter((r) => r.etapes.some((x) => x.nom === 'Revue' && !x.source && !!x.debut && memeJour(x.debut, maintenant))
+      && !revues.some((e) => memeLot(e, r))).length,
+  };
+}
+
+/** Une livraison est-elle connue : une ligne LIVRÉ d'une source, ou une étape de run rangée « En prod » (QA après livraison). */
+export const livraisonConnue = (runs: RunSalle[], sources: Evenement[]): boolean =>
+  sources.some((e) => ETAPE_DE_TYPE[e.type] === 'En prod') || runs.some((r) => r.etapes.some((x) => x.nom === 'QA' || x.nom === 'En prod'));
+
+/**
+ * Le nom d'un projet tel que la salle le connaît (spec v3, R1) : un projet du dossier tel quel, un dossier de travail (worktree) par le projet
+ * dont il est le worktree (`worktrees`, lu dans git : salle-projets.ts), un dossier de travail déjà retiré par son nom quand il nomme un projet du
+ * dossier suivi du lot (`lot`, projetDuDossier : « atlas-web-Q4_admin-6-lead » du lot Q4/admin-6, revue de L1126/t4, majeur 2),
+ * tout autre nom tel quel. Revue de L1126/t3 (majeur 1) : jamais par préfixe — « atlas-web-admin » (un dépôt d'une autre machine) n'est pas
+ * « atlas-web », ni « status-page » « status ».
+ */
+export function projetConnu(nom: string, connus: readonly string[], worktrees: ReadonlyMap<string, string> = new Map(), lot?: string): string {
+  if (connus.includes(nom)) return nom;
+  const wt = worktrees.get(nom);
+  if (wt) return wt;
+  const dossier = projetDuDossier(nom, lot);
+  return dossier && connus.includes(dossier) ? dossier : nom;
+}
+
+/** « cadence-L1126_t1:L1126/t2 » → « cadence:L1126/t2 » quand « cadence-L1126_t1 » est un worktree de cadence, présent ou retiré : le projet d'une ligne de source (R1). */
+export function lotConnu(lot: string, connus: readonly string[], worktrees: ReadonlyMap<string, string> = new Map()): string {
+  const i = lot.indexOf(':');
+  return i <= 0 ? lot : `${projetConnu(lot.slice(0, i), connus, worktrees, lot.slice(i + 1))}${lot.slice(i)}`;
+}
+
+/**
+ * Une pré-lecture est-elle connue (spec v3, case « IA locale ») : une source déclarée « pré-lecture », ou une ligne qui nomme le fichier d'une
+ * pré-lecture (« FINI … (pré-lecture <outil> : <dossier>/diff-….md) »).
+ */
+export const prelectureConnue = (lignes: Evenement[]): boolean => lignes.some((e) => !e.panne && /pr[ée]-?lecture[^:()]*:\s*\S/i.test(e.texte));

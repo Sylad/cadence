@@ -10,44 +10,90 @@ import type { EtatMachine, Evenement, RunSalle } from './salle-types.js';
 const DELAI_MS = 30_000;
 /** On ne lit que la fin d'un journal : 1 Mo suffit à une journée de lignes. */
 const FIN_JOURNAL = 1024 * 1024;
-const JOUR_MS = 24 * 3600_000;
+export const JOUR_MS = 24 * 3600_000;
 
 /** Une valeur passée au shell distant entre apostrophes. */
 const cite = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
-function lancer(cmd: string, args: string[]): Promise<string> {
-  return new Promise((ok, ko) => {
+/** Ce qu'une commande a rendu : sa sortie, et pourquoi elle a échoué (délai, code, message d'ssh) quand elle a échoué. */
+interface Sortie { stdout: string; echec?: string }
+
+function lancer(cmd: string, args: string[]): Promise<Sortie> {
+  return new Promise((ok) => {
     execFile(cmd, args, { timeout: DELAI_MS, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8' }, (err, stdout, stderr) => {
-      if (err) ko(new Error((stderr || err.message).trim().split('\n').at(-1) || err.message));
-      else ok(stdout);
+      if (!err) { ok({ stdout }); return; }
+      const e = err as NodeJS.ErrnoException & { killed?: boolean; code?: number | string };
+      const echec = e.killed ? `pas de réponse en ${DELAI_MS / 1000} s` : ((stderr || '').trim().split('\n').at(-1) || e.message.trim().split('\n')[0]!);
+      ok({ stdout: String(stdout ?? ''), echec });
     });
   });
 }
 
-/** La sortie de `cadence salle --etat` d'une machine, validée ; ses runs prennent le nom que la config donne à la machine. */
+/** La sortie de `cadence salle --etat` d'une machine, validée ; ses runs et ses événements prennent le nom que la config donne à la machine. */
 function lireEtatMachine(texte: string, machine: string): EtatMachine {
   let x: unknown;
-  try { x = JSON.parse(texte); } catch { throw new Error('réponse illisible (JSON attendu : la sortie de cadence salle --etat)'); }
+  try { x = JSON.parse(texte); } catch {
+    throw new Error(texte.trim() ? `réponse tronquée ou illisible (${Buffer.byteLength(texte)} octets reçus, JSON de cadence salle --etat attendu)`
+      : 'réponse vide (la sortie de cadence salle --etat attendue)');
+  }
   const e = x as Partial<EtatMachine> | null;
   if (!e || !Array.isArray(e.runs) || typeof e.lu !== 'string') throw new Error('réponse sans « lu » ni « runs » (la sortie de cadence salle --etat attendue)');
   const runs = e.runs.filter((r): r is RunSalle => !!r && typeof r.id === 'string' && Array.isArray(r.etapes)).map((r) => ({ ...r, machine }));
-  return { lu: e.lu, runs, evenements: (e.evenements ?? []).map((v) => ({ ...v, machine })) };
+  // une ligne garde la machine qu'elle nomme (un journal partagé nomme chaque machine) ; sans machine, aucune (spec v3, R3 : jamais celle qui
+  // l'exporte) ; une panne est celle de la machine qui l'exporte
+  const evenements = (Array.isArray(e.evenements) ? e.evenements : []).filter((v) => !!v && typeof v.heure === 'string')
+    .map((v) => ({ ...v, machine: v.panne ? machine : v.machine ?? '' }));
+  const sources = Array.isArray(e.sources) ? e.sources.filter((n): n is string => typeof n === 'string') : [];
+  return { lu: e.lu, runs, evenements, sources };
 }
 
-/** Lit une machine qui n'est pas la locale. */
+/**
+ * Une sortie complète est lue même si la commande a échoué après l'avoir écrite (ssh coupé après la réponse) : la donnée est entière, la machine a
+ * répondu. Une sortie incomplète d'une commande qui a échoué dit les deux : la coupure et ce qui est arrivé.
+ */
+function lireSortie(s: Sortie, machine: string): EtatMachine {
+  try { return lireEtatMachine(s.stdout, machine); } catch (x) {
+    if (!s.echec) throw x;
+    throw new Error(s.stdout.trim() ? `coupé pendant la lecture (${Buffer.byteLength(s.stdout)} octets reçus) : ${s.echec}` : s.echec);
+  }
+}
+
+const attendre = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+
+/**
+ * Lit une machine qui n'est pas la locale. Un fichier se réécrit (`cadence salle --etat > fichier` le vide d'abord) : lu au milieu de l'écriture,
+ * il est relu une fois 300 ms plus tard avant d'être dit illisible.
+ */
 export async function lireMachineDistante(m: MachineConfig): Promise<EtatMachine> {
-  if (m.lire === 'fichier') return lireEtatMachine(await readFile(m.fichier!, 'utf8'), m.nom);
-  if (m.lire === 'commande') return lireEtatMachine(await lancer('sh', ['-c', m.commande!]), m.nom);
+  if (m.lire === 'fichier') {
+    try { return lireEtatMachine(await readFile(m.fichier!, 'utf8'), m.nom); } catch (x) {
+      if ((x as NodeJS.ErrnoException).code) throw x;
+      await attendre(300);
+      return lireEtatMachine(await readFile(m.fichier!, 'utf8'), m.nom);
+    }
+  }
+  if (m.lire === 'commande') return lireSortie(await lancer('sh', ['-c', m.commande!]), m.nom);
   const distante = `${m.dossier ? `cd ${cite(m.dossier)} && ` : ''}cadence salle --etat`;
-  return lireEtatMachine(await lancer('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', m.hote!, distante]), m.nom);
+  return lireSortie(await lancer('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', m.hote!, distante]), m.nom);
 }
 
-/** « 14:27 » ou « 14:27:41 » : aujourd'hui à cette heure locale ; sinon une date ISO. */
-function heureDe(champ: string, maintenant: Date): string | null {
+/** Une heure sans date jusqu'à 10 min dans le futur est acceptée telle quelle (horloges de deux machines un peu décalées). */
+const AVANCE_HORLOGE_MS = 10 * 60_000;
+
+/**
+ * « 14:27 » ou « 14:27:41 » : la dernière fois qu'il a été cette heure locale, à 10 min d'avance près — aujourd'hui ; hier si c'est plus de
+ * 10 min dans le futur (revue L1126/t1 : à 00 h 01, une ligne « 23:58 » est d'hier) ; demain si c'est alors dans moins de 10 min (passe 4 :
+ * « 00:02 » écrit par une horloge en avance et lu à 23 h 55 est de la minute qui vient, pas d'il y a 23 h 53) ; sinon une date ISO.
+ */
+export function heureDe(champ: string, maintenant: Date): string | null {
   const hm = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(champ);
   if (hm) {
     const d = new Date(maintenant);
     d.setHours(Number(hm[1]), Number(hm[2]), Number(hm[3] ?? 0), 0);
+    const demain = new Date(d);
+    demain.setDate(d.getDate() + 1);
+    if (demain.getTime() - maintenant.getTime() <= AVANCE_HORLOGE_MS) return demain.toISOString();
+    if (d.getTime() - maintenant.getTime() > AVANCE_HORLOGE_MS) d.setDate(d.getDate() - 1);
     return d.toISOString();
   }
   const t = Date.parse(champ);
@@ -56,37 +102,85 @@ function heureDe(champ: string, maintenant: Date): string | null {
 
 const vide = (s: string | undefined) => (!s || s === '-' ? '' : s.trim());
 
-/** Les lignes d'un journal au format documenté ; une ligne mal formée (moins de cinq champs, heure illisible) est sautée. */
-export function lireJournal(texte: string, o: { machine?: string; maintenant: Date }): Evenement[] {
+/**
+ * Une ligne de journal de moteur, séparée par des espaces : `AAAA-MM-JJ HH:MM MOT [machine] projet:lot texte…` (« 2026-12-10 11:16 LANCÉ portable
+ * majordome:L10 », « 2026-12-10 11:20 REVUE veille-web:L9/t1 : conforme »). Le lot est le premier des deux mots qui suivent MOT à porter « : » ;
+ * le mot d'avant, s'il y en a un, nomme la machine.
+ */
+/** Une heure ISO d'un seul champ : le jour, « T », l'heure, et peut-être les millisecondes et la zone (Z ou décalage). */
+const estIso = (x: string) => /^\d{4}-\d{2}-\d{2}T/.test(x) && /^\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(x.slice(11).replace(/(Z|[+-]\d{2}:?\d{2})$/i, ''));
+
+function ligneEspaces(ligne: string): [string, string, string, string, string] | null {
+  const champs = ligne.trim().split(/\s+/);
+  // revue du 10-12 23 h 42 : une heure ISO entière, avec Z ou un décalage (« 2026-12-10T11:16:00+01:00 »), est un seul champ ; elle était sautée
+  const iso = estIso(champs[0] ?? '');
+  const [jour, h] = iso ? [champs[0]!.slice(0, 10), champs[0]!.slice(11)] : [champs[0], champs[1]];
+  const [mot, ...mots] = champs.slice(iso ? 1 : 2);
+  if (!jour || !h || !mot || !/^\d{4}-\d{2}-\d{2}$/.test(jour) || (!iso && !/^\d{1,2}:\d{2}(:\d{2})?$/.test(h))) return null;
+  const estLot = (x: string | undefined) => !!x && /^[\w.@-]+:\S+$/.test(x);
+  const i = estLot(mots[0]) ? 0 : estLot(mots[1]) ? 1 : -1;
+  const machine = i === 1 ? mots[0]! : '', lot = i >= 0 ? mots[i]! : '', texte = mots.slice(i + 1).join(' ').replace(/^:\s*/, '');
+  return [`${jour}T${h}`, mot, machine, lot, texte || mot.toLowerCase()];
+}
+
+/**
+ * Les lignes d'un journal au format documenté ; une ligne mal formée (moins de cinq champs, heure illisible) est sautée. La machine d'une ligne est
+ * celle qu'elle nomme, sinon aucune (spec v3, R3 : le 11-12, tout le fil était attribué à la machine de la source).
+ */
+export function lireJournal(texte: string, o: { maintenant: Date; source?: string }): Evenement[] {
   const evs: Evenement[] = [];
   for (const ligne of texte.split('\n')) {
     if (!ligne.trim() || ligne.startsWith('#')) continue;
-    const [h, type, machine, lot, ...reste] = ligne.split('\t');
+    const [h, type, machine, lot, ...reste] = ligne.includes('\t') ? ligne.split('\t') : (ligneEspaces(ligne) ?? []);
     const heure = h ? heureDe(h.trim(), o.maintenant) : null;
     if (!heure || !vide(type) || reste.length === 0) continue;
-    evs.push({ heure, type: vide(type).toLowerCase(), machine: vide(machine) || o.machine || '', lot: vide(lot), texte: reste.join('\t').trim() });
+    const source = o.source ? { source: o.source } : {};
+    evs.push({ heure, type: vide(type).toLowerCase(), machine: vide(machine), lot: vide(lot), texte: reste.join('\t').trim(), ...source });
   }
   return evs;
 }
 
-/** La fin d'un fichier (au plus FIN_JOURNAL octets), sans sa première ligne coupée. */
+/**
+ * La fin d'un fichier (au plus FIN_JOURNAL octets), en lignes entières : sans sa première ligne coupée quand la lecture commence au milieu, ni sa
+ * dernière quand elle n'est pas encore finie (une ligne en cours d'écriture, relue entière à la lecture suivante, ferait deux événements).
+ */
 function finDe(fichier: string): string {
   const taille = statSync(fichier).size, debut = Math.max(0, taille - FIN_JOURNAL), buf = Buffer.alloc(taille - debut);
   const fd = openSync(fichier, 'r');
   try { readSync(fd, buf, 0, buf.length, debut); } finally { closeSync(fd); }
-  const t = buf.toString('utf8');
-  return debut > 0 ? t.slice(t.indexOf('\n') + 1) : t;
+  const t = buf.toString('utf8'), entier = t.slice(0, t.lastIndexOf('\n') + 1);
+  return debut > 0 ? entier.slice(entier.indexOf('\n') + 1) : entier;
 }
 
-/** Les événements des sources déclarées des dernières 24 h ; une source illisible le dit par un événement « source ». */
-export function lireSources(sources: SourceConfig[], maintenant: Date): Evenement[] {
-  const evs: Evenement[] = [];
-  for (const s of sources) {
+/** Une panne en cours : son message et l'heure où il est apparu. */
+export type Pannes = Map<string, { texte: string; heure: string }>;
+
+/**
+ * L'heure d'une panne : celle où ce message est apparu pour cette clé, gardée tant que le message ne change pas (relire une source toujours
+ * illisible ne date pas une panne neuve : la vue ne change pas, rien n'est repoussé à la page).
+ */
+export function heurePanne(pannes: Pannes, cle: string, texte: string, maintenant: Date): string {
+  const avant = pannes.get(cle);
+  if (avant && avant.texte === texte) return avant.heure;
+  pannes.set(cle, { texte, heure: maintenant.toISOString() });
+  return maintenant.toISOString();
+}
+
+/**
+ * Les événements des sources déclarées des dernières 24 h ; une source illisible le dit par un événement « source » marqué `panne`, daté de
+ * l'apparition de son message (`pannes`, gardé d'une lecture à l'autre par le serveur ; la clé est la place de la source dans la config).
+ */
+export function lireSources(sources: SourceConfig[], maintenant: Date, pannes: Pannes = new Map()): Evenement[] {
+  const evs: Evenement[] = [], ok: Evenement[] = [];
+  sources.forEach((s, i) => {
+    const cle = `source ${i} ${s.fichier}`;
     try {
-      evs.push(...lireJournal(finDe(s.fichier), { ...(s.machine ? { machine: s.machine } : {}), maintenant }));
+      ok.push(...lireJournal(finDe(s.fichier), { maintenant, source: s.nom ?? 'moteur' }));
+      pannes.delete(cle);
     } catch (e) {
-      evs.push({ heure: maintenant.toISOString(), type: 'source', machine: s.machine ?? '', lot: '', texte: `${s.fichier} illisible : ${(e as Error).message}` });
+      const texte = `${s.fichier} illisible : ${(e as Error).message}`;
+      evs.push({ heure: heurePanne(pannes, cle, texte, maintenant), type: 'source', machine: s.machine ?? '', lot: '', texte, panne: true });
     }
-  }
-  return evs.filter((e) => maintenant.getTime() - Date.parse(e.heure) <= JOUR_MS);
+  });
+  return [...evs, ...ok.filter((e) => maintenant.getTime() - Date.parse(e.heure) <= JOUR_MS)];
 }

@@ -14,10 +14,15 @@ import type { EtatMachine } from './salle-types.js';
 
 const USAGE = 'usage : cadence salle [--port <n>] | cadence salle --etat';
 
-/** Les runs de cette machine et les événements de ses sources, pour une autre salle. */
-function etatDeCetteMachine(config: ConfigSalle, dossiers: string[], env: NodeJS.ProcessEnv, maintenant: Date): EtatMachine {
+/**
+ * Les runs de cette machine (la vérité de la salle qui la lit : ce que lit `cadence run --liste`) et les lignes de ses sources des dernières
+ * 24 h, toutes (pas 200 au plus : la salle qui les lit en tire son fil et ses compteurs du jour, rien d'autre — L1126/t8).
+ */
+export function etatDeCetteMachine(config: ConfigSalle, dossiers: string[], env: NodeJS.ProcessEnv, maintenant: Date): EtatMachine {
   const runs = runsLocaux({ dossiers, machine: 'locale', maintenant, bloqueApresMin: config.bloqueApresMin, env });
-  return { lu: maintenant.toISOString(), runs, evenements: filDeBord([], lireSources(config.sources, maintenant), config.bloqueApresMin) };
+  const lignes = lireSources(config.sources, maintenant);
+  return { lu: maintenant.toISOString(), runs, evenements: filDeBord([], lignes, config.bloqueApresMin, Infinity),
+    sources: [...new Set(config.sources.map((s) => s.nom ?? 'moteur'))] };
 }
 
 /** Attend Ctrl-C (ou SIGTERM), puis ferme le serveur. */
@@ -38,7 +43,11 @@ export async function cmdSalle(args: string[], io: Io): Promise<number> {
     if (v.etat) { io.err((e as Error).message); return 2; }
     erreur = (e as Error).message; config = trouverSalle([]);
   }
-  if (v.etat) { io.out(JSON.stringify(etatDeCetteMachine(config, dossiers, io.env, io.now()))); return 0; }
+  if (v.etat) {
+    // L1126/t9 : des états illisibles ne rendent pas « runs: [] » à la salle qui lit cette machine — la commande échoue et dit pourquoi (une
+    // ligne : c'est la dernière ligne d'erreur que la salle affiche, « non lue — … »)
+    try { io.out(JSON.stringify(etatDeCetteMachine(config, dossiers, io.env, io.now()))); return 0; } catch (e) { io.err(`cadence salle : ${(e as Error).message}`); return 1; }
+  }
   const port = v.port === undefined ? config.port : Number(v.port);
   if (!Number.isInteger(port) || port < 0 || port > 65535) { io.err(`cadence salle : --port invalide : ${v.port}\n${USAGE}`); return 2; }
   const s = serveurSalle({ config, dossiers, projets: projetsDuDossier(dossierProjets, racine), env: io.env, ...(erreur ? { erreur } : {}) });

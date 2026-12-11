@@ -46,7 +46,7 @@ const fermer: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const f of fermer.splice(0)) await f(); });
 
 describe.skipIf(!CHROME || !existsSync(CHROME))('L1126 revue 7b0f5b83 : la page se charge sans erreur dans la console', () => {
-  it.each([1440, 390])('à %i px, avec un run bloqué : aucune « Uncaught » ; la carte et le bandeau sont rendus', async (largeur) => {
+  it.each([1440, 390])('à %i px, avec un run bloqué : aucune « Uncaught » ; la carte est rendue, le run bloqué le dit', async (largeur) => {
     const p = realpathSync(tempDir());
     sansMoteur(p, new Date());
     const s = serveurSalle({ config: trouverSalle([p]), dossiers: [p], projets: [], env: process.env });
@@ -54,7 +54,7 @@ describe.skipIf(!CHROME || !existsSync(CHROME))('L1126 revue 7b0f5b83 : la page 
     fermer.push(s.fermer);
     const sortie = await console_(`${url}?une-fois`, largeur);
     expect(sortie.split('<<DOM>>')[0]).not.toMatch(/Uncaught/);
-    expect(sortie.split('<<DOM>>')[1]).toMatch(/class="alerte"[^>]*>.*site-vitrine:T-3/);
+    expect(sortie.split('<<DOM>>')[1]).toMatch(/site-vitrine:T-3.{0,400}bloqué depuis 38 min/s); // passe « maquette + spec » : plus de ligne d'alerte, l'avion (ou sa ligne) le dit
   }, 90_000);
 });
 

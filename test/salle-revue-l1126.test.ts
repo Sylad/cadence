@@ -100,7 +100,7 @@ describe.skipIf(!CHROME || !existsSync(CHROME))('L1126 revue (2) à l’écran :
     const url = await s.ecouter(0);
     fermer.push(s.fermer);
     const html = await dom(`${url}?mesure`, 390); // ?mesure : la page ne garde pas le flux ouvert, Chrome rend le DOM
-    const ligne = (id: string) => new RegExp(`<li class="([^"]*)" data-run="${id}"[^>]*><span class="av"[^>]*>([^<]*)</span>`).exec(html)?.slice(1);
+    const ligne = (id: string) => new RegExp(`<li class="([^"]*)" data-run="locale/${id}"[^>]*><span class="av"[^>]*>([^<]*)</span>`).exec(html)?.slice(1);
     expect(ligne('i')).toEqual([expect.not.stringContaining('sans'), '⚡']);
     expect(ligne('s')).toEqual([expect.stringMatching(/\blr fini sans\b/), '✓']);
     expect(ligne('i')![0]).toMatch(/\blr fini\b/);

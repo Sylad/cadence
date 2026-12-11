@@ -159,8 +159,10 @@ ignored and deleted when the command reads.
 It writes a second file, for `cadence lead tour` (L700): `~/.cadence/orchestrate/hud-quota.json` (`window`, `percent`, `resetsAt`, `at`), the
 weekly window that Claude Code gives the band, one file for the account since the weekly limit is the account's and blocks every model.
 `window` names that window (`seven_day`, L1064): readers (lead tour, dashboards) read it and never guess it from the time left before the
-reset. Several sessions write the same file, under a lock: a reading does not replace a newer one of the same window (a later reset in the
-file, or the same reset with a higher percent, since the percent never drops within a window).
+reset. Several sessions write the same file, under a lock: an incomplete reading (no window, percent or readable reset) is never written; a
+reset at least 1 h later replaces the file (next week) and an earlier one is refused (last week, arriving late); within 1 h it is the same
+window, and the file keeps the highest percent (with the time it was read), and the latest reset, whatever the order of arrival: the quota
+is never underestimated, nor declared stale before its reset.
 The tour prints it on one line, `quota hebdo : 45 % · remise à zéro dans 1 j 16 h`, with a `⚠` beyond 80 %, the age of a reading older
 than 15 min, `relevé périmé` once the reset time has passed, and `inconnu` without a file, or with a reading that has no window or another one: the lead does not start a costly bench near the limit.
 

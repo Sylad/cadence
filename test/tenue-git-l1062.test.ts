@@ -130,6 +130,31 @@ describe('L1062 : refRefusal, cas aux bords', () => {
       .toMatch(/^git pull refusé .* Rien n'a changé, ni la branche ni l'arbre\./);
   });
 
+  it('L1064 : une ligne symbolique ne passe que sur HEAD ; une branche tenue rattachée à une autre (git symbolic-ref, git 2.45+) est jugée sur le commit visé', () => {
+    const { dir } = repo();
+    hold(dir, { pid: stranger() });
+    const who = () => ({ chain: [], commands: ['symbolic-ref'] });
+    const zero = '0000000000000000000000000000000000000000';
+    sh(dir, process.env, 'branch', 'pareille', 'main'); // une autre branche sur le commit de main
+    // git symbolic-ref refs/heads/main refs/heads/f : main pointerait sur le commit de f
+    const r = refRefusal(dir, `${rev(dir)} ref:refs/heads/f refs/heads/main\n`, {}, who);
+    expect(r?.text).toMatch(/^git symbolic-ref refusé : la branche main est tenue par cadence verify --gate abc1234/);
+    expect(refRefusal(dir, `ref:refs/heads/pareille ref:refs/heads/f refs/heads/main\n`, {}, who)?.text).toMatch(/^git symbolic-ref refusé : la branche main est tenue/);
+    // vers une branche sans commit : main n'aurait plus de commit, refusé aussi
+    expect(refRefusal(dir, `${rev(dir)} ref:refs/heads/absente refs/heads/main\n`, {}, who)?.text).toMatch(/^git symbolic-ref refusé/);
+    // vers une branche sur le même commit : main ne bouge pas, la ligne passe ; redevenue une réf ordinaire au même commit aussi
+    expect(refRefusal(dir, `${rev(dir)} ref:refs/heads/pareille refs/heads/main\n`, {}, who)).toBeNull();
+    expect(refRefusal(dir, `ref:refs/heads/pareille ${rev(dir)} refs/heads/main\n`, {}, who)).toBeNull();
+    // l'ancienne valeur symbolique ne fait pas passer un vrai déplacement
+    expect(refRefusal(dir, `ref:refs/heads/pareille ${rev(dir, 'f')} refs/heads/main\n`, {}, who)?.text).toMatch(/^git symbolic-ref refusé/);
+    // une branche que personne ne tient passe, et HEAD rattaché (git rebase --abort, git switch) passe toujours
+    expect(refRefusal(dir, `${rev(dir, 'f')} ref:refs/heads/main refs/heads/f\n`, {}, who)).toBeNull();
+    expect(refRefusal(dir, `${zero} ref:refs/heads/main HEAD\n`, {}, who)).toBeNull();
+    expect(refRefusal(dir, `ref:refs/heads/main ref:refs/heads/f HEAD\n`, {}, who)).toBeNull();
+    // la ligne HEAD symbolique n'arrête pas la lecture : la ligne refusée qui la suit l'est toujours
+    expect(refRefusal(dir, `${zero} ref:refs/heads/main HEAD\n${rev(dir)} ref:refs/heads/f refs/heads/main\n`, {}, who)?.text).toMatch(/^git symbolic-ref refusé/);
+  });
+
   it('suppression de la branche tenue : refusée', () => {
     const { dir } = repo();
     hold(dir, { pid: stranger() });

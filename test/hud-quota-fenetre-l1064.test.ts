@@ -82,9 +82,11 @@ describe('L1064 — la bande écrit la fenêtre du quota', () => {
     }
   });
 
-  it('une remise illisible dans l\'un des deux relevés : le nouveau est écrit (rien n\'est comparé sur une date inconnue)', () => {
+  it('une remise illisible (revue du 10-12) : le relevé qui la porte n\'est pas écrit, le fichier qui la porte est remplacé', () => {
     const home = tempDir();
     write(home, reading({ percent: 90, resetsAt: 'demain' }));
+    expect(readdirSync(home).filter((f) => f.startsWith(QUOTA_FILE))).toEqual([]);
+    writeFileSync(join(home, QUOTA_FILE), JSON.stringify(reading({ percent: 90, resetsAt: 'demain' })));
     write(home, reading({ percent: 10 }));
     expect(read(home)).toMatchObject({ percent: 10 });
   });

@@ -206,7 +206,12 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   descendants (a run's fast-forward, even on a branch another run holds; the gate's commands), `CADENCE_COMMIT_PROGRAMME=1`,
   a typed `git commit` started after the hold (judged by the pre-commit, `--no-verify` included; one opened in the editor
   before the hold is judged here: `commencé avant la tenue`), a line that does not move the branch, a symbolic-ref update
-  (git 2.45+: `git rebase --abort` reattaching HEAD), `CADENCE_PASSER_TENUE=1` (says so). The block starts raf only when a
+  of `HEAD` (`git rebase --abort` reattaching HEAD), `CADENCE_PASSER_TENUE=1` (says so). Git up to 2.44 does not pass
+  symbolic-ref updates to the hook; git 2.45 and later (measured with 2.53) passes them as `<old> ref:<target> <ref>`. The
+  guard lets that line through on `HEAD` only: reattaching HEAD moves no branch. On any other ref (`git symbolic-ref
+  refs/heads/main refs/heads/x`, which would make the held `main` point to the commit of `x`) the line is judged like a
+  move to the commit of its target (L1064): refused when that commit differs from the branch's, or when the target has no
+  commit; through when it is the same commit. With git up to 2.44 that command is not seen by the hook at all. The block starts raf only when a
   hold file exists (git runs the hook on every ref transaction) and hands git's input back to an existing script.
 - **The tree of an in-place gate** (review of L1062): the gate's hold file also names its tree (`arbre`, real path), and
   holds it on a detached HEAD too (`branch` empty). In that tree, HEAD does not move whatever branch it carries: after a

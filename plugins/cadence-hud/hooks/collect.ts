@@ -210,17 +210,21 @@ os.replace(tmp, os.path.join(folder, name))
  * Jauge hebdo (rate_limits.seven_day) publiée pour `cadence lead tour` (L700, D-15) : `<CADENCE_HOME>/hud-quota.json`, écrit d'un bloc (fichier
  * temporaire puis renommage) ; argv[1] = { window, percent, resetsAt, at }. Un seul fichier : la limite hebdo est celle du compte, pas d'une session.
  * L1064 : `window` nomme la fenêtre (`seven_day`) pour que les lecteurs (lead tour, tableau du Xeneon, cluster-sante) ne la devinent pas
- * d'après l'écart à la remise. Plusieurs sessions publient le même fichier : sous un verrou (flock), un relevé n'en remplace pas un plus récent
- * de la même fenêtre — remise à zéro plus tardive dans le fichier (relevé de la semaine d'avant arrivé en retard), ou même remise (à 1 h près)
- * et pourcentage plus haut (le pourcentage ne baisse pas dans une fenêtre). Un fichier illisible ou d'une autre fenêtre est remplacé.
+ * d'après l'écart à la remise. Plusieurs sessions publient le même fichier, sous un verrou (flock) ; revue du 10-12 :
+ * - un relevé incomplet (fenêtre, pourcentage ou remise illisible : réponse partielle de la status line) n'est jamais écrit ;
+ * - une remise plus tardive d'au moins 1 h que celle du fichier (semaine suivante) remplace le tout, une plus précoce (semaine d'avant,
+ *   arrivée en retard) est refusée ;
+ * - à moins d'1 h près, c'est la même fenêtre : le fichier garde le plus haut des pourcentages (il ne baisse pas dans une fenêtre ; une
+ *   nouvelle session qui lit plus haut l'emporte dès son premier relevé) avec l'instant où il a été lu (le plus récent à égalité), et la plus
+ *   tardive des remises (le fichier garde la sienne à égalité), quel que soit l'ordre d'arrivée : le quota n'est jamais sous-estimé, ni
+ *   déclaré périmé avant l'heure.
+ * Un fichier illisible, incomplet ou d'une autre fenêtre est remplacé.
  */
 export const QUOTA_WRITER = `
-import os, sys, json, fcntl
+import os, sys, json, fcntl, math
 from datetime import datetime
 home = os.environ.get('CADENCE_HOME') or os.path.join(os.path.expanduser('~'), '.cadence', 'orchestrate')
-os.makedirs(home, exist_ok=True)
 target = os.path.join(home, 'hud-quota.json')
-new = json.loads(sys.argv[1])
 def instant(v):
     try:
         d = datetime.fromisoformat(str(v).replace('Z', '+00:00'))
@@ -228,17 +232,26 @@ def instant(v):
     except ValueError:
         return None
 def num(v):
-    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
-def newer(old):
-    if not isinstance(old, dict) or old.get('window') != new.get('window'):
-        return False
-    a, b = instant(old.get('resetsAt')), instant(new.get('resetsAt'))
-    if a is None or b is None:
-        return False
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
+def complete(r):
+    return isinstance(r, dict) and isinstance(r.get('window'), str) and num(r.get('percent')) is not None and instant(r.get('resetsAt')) is not None
+def merged(old, new):
+    if not complete(old) or old['window'] != new['window']:
+        return new
+    a, b = instant(old['resetsAt']), instant(new['resetsAt'])
     if abs(a - b) >= 3600:
-        return a > b
-    p, q = num(old.get('percent')), num(new.get('percent'))
-    return p is not None and q is not None and p > q
+        return new if b > a else None
+    p, q = old['percent'], new['percent']
+    out = dict(old if p > q else new)
+    out['resetsAt'] = old['resetsAt'] if a >= b else new['resetsAt']
+    ats = [t for t in (num(old.get('at')), num(new.get('at'))) if t is not None]
+    if p == q and ats:
+        out['at'] = max(ats)
+    return None if out == old else out
+new = json.loads(sys.argv[1])
+if not complete(new):
+    sys.exit(0)
+os.makedirs(home, exist_ok=True)
 with open(os.path.join(home, 'hud-quota.lock'), 'a') as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
     try:
@@ -246,11 +259,12 @@ with open(os.path.join(home, 'hud-quota.lock'), 'a') as lock:
             old = json.load(f)
     except (OSError, ValueError):
         old = None
-    if newer(old):
+    out = merged(old, new)
+    if out is None:
         sys.exit(0)
     tmp = target + '.%d' % os.getpid()
     with open(tmp, 'w') as f:
-        f.write(sys.argv[1])
+        f.write(json.dumps(out))
     os.replace(tmp, target)
 `
 

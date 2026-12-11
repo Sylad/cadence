@@ -173,6 +173,23 @@ function judgeLine(cwd: string, line: RefLine, target: Target, nearest: string |
   return shared?.length === 0 ? null : { move: { ...target, line, early: false }, shared };
 }
 
+const SYMBOLIC = 'ref:';
+
+/**
+ * La ligne à juger, ou null si elle passe sans jugement. git 2.45+ passe aussi les mises à jour de réf symbolique (« <ancien> ref:refs/heads/main
+ * HEAD ») : rattacher HEAD à une branche ne la déplace pas (git rebase --abort le fait pour rendre main ; mesuré avec git 2.53, il était refusé),
+ * seule cette ligne-là passe. Sur une autre réf (`git symbolic-ref refs/heads/main refs/heads/x` : « <sha> ref:refs/heads/x refs/heads/main »),
+ * la branche pointerait sur le commit de la cible (revue L1064) : la ligne est jugée sur ce commit ; cible sans commit, la valeur « ref:… »
+ * reste, différente de tout sha.
+ */
+function commitLine(cwd: string, line: RefLine): RefLine | null {
+  const symbolic = line.new.startsWith(SYMBOLIC);
+  if (line.ref === 'HEAD' && (symbolic || line.old.startsWith(SYMBOLIC))) return null;
+  if (!symbolic) return line;
+  const commit = tryGit(cwd, ['rev-parse', '-q', '--verify', `${line.new.slice(SYMBOLIC.length)}^{commit}`]);
+  return commit ? { ...line, new: commit } : line;
+}
+
 /** Un `git commit` parti à `start` (ms) a-t-il passé son pre-commit avec la tenue de `h` déjà là ? Départ illisible : oui (la règle d'avant). */
 const judgedByPreCommit = (start: number | null, h: Holder): boolean => start === null || start > Date.parse(h.since);
 
@@ -183,10 +200,9 @@ const judgedByPreCommit = (start: number | null, h: Holder): boolean => start ==
  */
 function judge(cwd: string, lines: RefLine[], holders: Holder[], nearest: string | undefined, typedCommit: number | null | undefined): Judged | null {
   const here = hereOf(cwd);
-  for (const line of lines) {
-    // git 2.45+ passe aussi les mises à jour de réf symbolique (« <ancien> ref:refs/heads/main HEAD ») : rattacher HEAD à une branche ne la
-    // déplace pas (git rebase --abort le fait pour rendre main ; mesuré avec git 2.53, il était refusé)
-    if (line.new.startsWith('ref:') || line.old.startsWith('ref:')) continue;
+  for (const raw of lines) {
+    const line = commitLine(cwd, raw);
+    if (!line) continue;
     const target = targetOf(line, holders, here);
     const preCommitted = target !== null && typedCommit !== undefined && !target.tree && judgedByPreCommit(typedCommit, target.holder);
     const j = target && !preCommitted ? judgeLine(cwd, line, target, nearest) : null;

@@ -6773,7 +6773,7 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-07
-    review: { date: 2026-12-11, verdict: "non conforme : revue auto 7c183b31 (.cadence/revues/cadence-L1083.md), reporté sur main ca447f37", commit: ca447f373fc42dc9a44baaf0b80c8ba70aaf4e5c }
+    review: { date: 2026-12-11, verdict: "non conforme : revue auto 73c306b5 (.cadence/revues/cadence-L1083.md), reporté sur main deb0a1de", commit: deb0a1de119a5d71895729e453aefa166edee966 }
   - id: L1084
     title: "Banc : rapatrier avec chaque run les transcripts des sessions des bras et des juges (proposé par L1082 le 07-12 : le rôle de la porte dans la séquence aether-b68-court n'a pas pu être tranché, seuls patchs, captures et fichiers d'étape reviennent de mini-blue). Mesure : un banc rapatrié permet de citer la session d'une sortie ratée"
     status: todo

@@ -265,16 +265,19 @@ if (a[0] === 'verify') import(${JSON.stringify(join(process.cwd(), 'scripts/verd
 });\n`);
     return { raf, cadence, livraisons: () => (existsSync(livre) ? readFileSync(livre, 'utf8').trim().split('\n') : []) };
   }
-  /** Le hook pre-push de la porte : refuse un sha sans verdict vert, avec le message de gateRefusal (src/push/push-guard.ts). */
+  /**
+   * t1 (revue 3 du 12-12) : le VRAI hook pre-push, posé par `raf hook install` (paquet jetable construit depuis src/, test/global-setup.ts) avec un `raf`
+   * réel en tête du PATH. Ses refus sont préfixés « raf: » (src/cli/gates.ts, overridable) ; l'ancien faux hook ne l'était pas et cachait le défaut.
+   */
   function hook(repo: string): void {
-    const f = join(repo, '.git/hooks/pre-push'), js = join(dirname(repo), 'pre-push.mjs');
-    writeFileSync(js, `import { readFileSync } from 'node:fs';
-import { verdictPour } from ${JSON.stringify(join(process.cwd(), 'scripts/verdicts-porte.mjs'))};
-for (const l of readFileSync(0, 'utf8').split('\\n').filter(Boolean)) {
-  const sha = l.split(' ')[1], v = verdictPour(process.cwd(), sha);
-  if (v?.code !== 0) { console.error('push refusé — ' + sha.slice(0, 7) + ' : ' + (v ? 'sa porte est rouge (verdict du x)' : 'aucun verdict de la porte pour ce sha') + ' ; la rejouer : cadence verify --gate --sha ' + sha.slice(0, 7)); process.exit(1); }
-}\n`);
-    mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, `#!/bin/sh\nexec ${process.execPath} ${js}\n`); chmodSync(f, 0o755);
+    const pkg = process.env.CADENCE_TEST_PACKAGE;
+    expect(pkg, 'paquet jetable de test/global-setup.ts').toBeTruthy();
+    const bin = dossierTemp('raf-bin-'), raf = join(bin, 'raf');
+    writeFileSync(raf, `#!/bin/sh\nexec ${process.execPath} ${join(pkg!, 'bin/raf.js')} "$@"\n`); chmodSync(raf, 0o755);
+    process.env.PATH = `${bin}${delimiter}${process.env.PATH}`; // le hook appelle `raf` ; rendu par afterEach
+    const r = spawnSync(raf, ['hook', 'install'], { cwd: repo, encoding: 'utf8' });
+    expect(r.status, r.stderr).toBe(0);
+    expect(readFileSync(join(repo, '.git/hooks/pre-push'), 'utf8')).toContain('raf hook pre-push "$@"');
   }
   /** Un dépôt à boucle (run.loop, deliver:), un lot L1 au plan, un remote nu et le hook pre-push. */
   function livrable(n: number, lead: string): { repo: string; nu: string; trace: () => string[] } {
@@ -328,7 +331,10 @@ for (const l of readFileSync(0, 'utf8').split('\\n').filter(Boolean)) {
     const r = spawnSync('git', ['push', 'origin', 'main'], { cwd: l.repo, encoding: 'utf8' }), sortie = `${r.stdout}${r.stderr}`.trim(); // comme jouer (boucle.ts)
     expect(r.status).not.toBe(0);
     expect(sortie.split('\n').at(-1)).toMatch(/^error: failed to push some refs/); // ce que gardait derniere()
-    expect(raisonPush(sortie)).toBe(`push refusé — ${git(l.repo, 'rev-parse', '--short=7', 'HEAD')} : aucun verdict de la porte pour ce sha ; la rejouer : cadence verify --gate --sha ${git(l.repo, 'rev-parse', '--short=7', 'HEAD')}`);
+    const sha = git(l.repo, 'rev-parse', '--short=7', 'HEAD'), refus = `push refusé — ${sha} : aucun verdict de la porte pour ce sha ; la rejouer : cadence verify --gate --sha ${sha} (vert, le push passe) ; CADENCE_PUSH_UNGATED=1 git push … pour passer outre`;
+    expect(sortie.split('\n')).toContain(`raf: ${refus}`); // la ligne du vrai hook, préfixée
+    expect(SANS_VERDICT.exec(sortie)?.[1]).toBe(sha);
+    expect(raisonPush(sortie)).toBe(refus);
   });
 
   describe('pousser, cas par cas', () => {
@@ -390,6 +396,26 @@ for (const l of readFileSync(0, 'utf8').split('\\n').filter(Boolean)) {
       expect(raisonPush(`push refusé — abc1234 : sa porte est rouge\nerror: failed to push some refs to 'x'`)).toBe('push refusé — abc1234 : sa porte est rouge');
       expect(raisonPush('x\nfatal: unable to access \'https://x/\': Could not resolve host\n\n')).toBe('fatal: unable to access \'https://x/\': Could not resolve host');
       expect(raisonPush('')).toBe('');
+    });
+
+    it('t1 : le préfixe « raf: » du vrai hook est reconnu et retiré ; « push passé outre » n\'est pas un refus ; un autre préfixe ne compte pas', () => {
+      const git = `To /srv/nu.git\n ! [remote rejected] main -> main (pre-push hook declined)\nerror: failed to push some refs to '/srv/nu.git'`;
+      expect(raisonPush(`raf: push refusé — abc1234 : sa porte est rouge\n${git}`)).toBe('push refusé — abc1234 : sa porte est rouge');
+      // porte passée outre, puis refus de la revue : la raison est le refus, pas la ligne qui passe outre
+      const outre = 'raf: push passé outre — abc1234 : aucun verdict de la porte pour ce sha — CADENCE_PUSH_UNGATED=1 est posée';
+      expect(raisonPush(`${outre}\nraf: push refusé — abc1234 emporte des commits de lots sans verdict de revue postérieur : L1\n${git}`))
+        .toBe('push refusé — abc1234 emporte des commits de lots sans verdict de revue postérieur : L1');
+      expect(raisonPush(`${outre}\n${git}`)).toBe('error: failed to push some refs to \'/srv/nu.git\'');
+      // une ligne qui ne commence ni par le refus ni par « raf: » n'est pas celle du hook local
+      expect(raisonPush(`remote: raf: push refusé — abc1234 : x\n${git}`)).toBe('error: failed to push some refs to \'/srv/nu.git\'');
+      expect(raisonPush(`rafx: push refusé — abc1234 : x\n${git}`)).toBe('error: failed to push some refs to \'/srv/nu.git\'');
+    });
+
+    it('t1 : second refus du vrai hook (préfixé « raf: ») suivi de la fin de git : le détail nomme le refus et son nouveau sha', () => {
+      const autre = REFUS.replace(/abc1234/g, 'def5678'), sortie = `raf: ${autre}\nTo /srv/nu.git\nerror: failed to push some refs to '/srv/nu.git'\n`;
+      const s = scene({ ok: false, sortie: `raf: ${REFUS}` }, { ok: true, sortie: 'vert' }, { ok: false, sortie });
+      expect(s.appels).toEqual(['push origin main', '/x/cadence.js verify --gate --sha abc1234', 'push origin main']);
+      expect(s.r.detail).toBe(`push en échec après la porte de livraison verte de abc1234 (verdict noté) : ${autre}`);
     });
   });
 });

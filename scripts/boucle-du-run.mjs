@@ -126,9 +126,17 @@ export function ligneLivraison(b) {
  * verdict rouge n'est pas rejoué : la porte a jugé ce sha. Test : le message réel de gateRefusal est lu par ce motif. */
 export const SANS_VERDICT = /push refusé — ([0-9a-f]{7,64}) : aucun verdict de la porte pour ce sha/;
 const derniere = (t) => t.split('\n').at(-1);
-/** La raison d'un push en échec : la ligne du refus du hook pre-push (« push refusé — <sha> : … ») où qu'elle soit, git écrivant ensuite « error: failed
- * to push some refs… » ; sinon la dernière ligne non vide (réseau, rejet). L1149, revue passe 3 : le second refus nommait la ligne de git, pas le sha. */
-export const raisonPush = (t) => t.split('\n').find((l) => l.startsWith('push refusé — ')) ?? t.split('\n').filter((l) => l.trim()).at(-1) ?? '';
+/** Une ligne de refus du hook pre-push : le vrai hook la préfixe de « raf: » (src/cli/gates.ts, overridable) ; groupe 1 : le refus sans le préfixe. Une
+ * ligne « raf: push passé outre — … » (variable posée) n'est pas un refus. */
+const REFUS_HOOK = /^(?:raf: )?(push refusé — .*)$/;
+/** La raison d'un push en échec : la ligne du refus du hook pre-push (« raf: push refusé — <sha> : … », rendue sans « raf: ») où qu'elle soit, git
+ * écrivant ensuite « error: failed to push some refs… » ; sinon la dernière ligne non vide (réseau, rejet). L1149, revue passe 3 : le second refus
+ * nommait la ligne de git, pas le sha ; L1149/t1 : le préfixe « raf: » du vrai hook n'était pas reconnu. */
+export const raisonPush = (t) => {
+  const lignes = t.split('\n');
+  for (const l of lignes) { const m = REFUS_HOOK.exec(l); if (m) return m[1]; }
+  return lignes.filter((l) => l.trim()).at(-1) ?? '';
+};
 /**
  * L1149 (revue) : le push de la livraison (`run.loop.deliver`). Un sha intégré après une porte qui n'a joué que des tests touchés (porte ciblée après une
  * avance disjointe, porte rapide) ou sans porte rejouée (avance de plan seul) n'a pas de verdict : le hook pre-push refuse le push. La porte de

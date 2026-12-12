@@ -145,7 +145,7 @@ function doingLots(x: OpenRepo, home: string): { resume: Lot[]; waiting: { lot: 
   });
   const candidates = doing.filter((l) => otherState(x.plan, l) === null);
   if (!candidates.length) return { resume: [], waiting: elsewhere };
-  const runs = lastRunByLot(root);
+  const runs = runsOf(x, root);
   const commits = candidates.some((l) => !runs.has(l.id)) ? workByLotId(x.plan, root) : new Map<string, unknown[]>();
   const why = candidates.map((l) => ({ lot: l, reason: waitingReason(l.id, runs.get(l.id), commits.get(l.id)?.length ?? 0) }));
   return {
@@ -271,7 +271,8 @@ export function prochainLot(parent: string, today: Day, o: Tirage): Suivant {
       const lot = byId.get(f.id);
       return lot?.status === 'todo' && !excluded(lot, x);
     });
-    const review = inReview(x.plan, gitRoot(x.dir) ?? resolve(x.dir), free.map((f) => f.id));
+    const root = gitRoot(x.dir) ?? resolve(x.dir);
+    const review = free.length ? inReview(x.plan, root, free.map((f) => f.id), runsOf(x, root)) : new Map<string, string>();
     waiting.push(...[...review].map(([lot, reason]) => ({ project: x.project, lot, reason })));
     const out = free.filter((f) => !review.has(f.id));
     candidates.set(x, out);
@@ -303,6 +304,14 @@ interface OpenRepo {
   ecarte: (lot: Lot) => boolean;
   /** L892 : le dépôt n'est tenu que par des cadence run aux fichiers déclarés ; seul un lot aux fichiers disjoints des leurs est tiré. */
   parallel?: Parallel;
+  /** Le dernier run de chaque lot du dépôt, lu au premier besoin et une seule fois par tirage (seconde revue L1094 : il l'était deux fois). */
+  lastRuns?: ReturnType<typeof lastRunByLot>;
+}
+
+/** Le dernier run de chaque lot du dépôt ouvert, lu une fois par tirage. */
+function runsOf(x: OpenRepo, root: string): ReturnType<typeof lastRunByLot> {
+  x.lastRuns ??= lastRunByLot(root);
+  return x.lastRuns;
 }
 
 /** Les projets du tour, dans son ordre, partagés entre dépôts libres et projets sautés (dépôt tenu, plan illisible) avec leur raison. */

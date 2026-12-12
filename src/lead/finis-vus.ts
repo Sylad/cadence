@@ -1,16 +1,19 @@
 // Revue L1094 (second avis, 12-12) : un run lancé à la main sur une machine de la clé `moteur:`, fini et encore à intégrer, disparaissait du tirage
 // dès que la commande d'état de sa machine échouait (sonde SSH coupée) ; son lot, `todo` au plan, était reproposé. Le dernier relevé lu de
-// chaque machine est gardé ici (`<CADENCE_HOME>/moteur/runs-vus.json`) ; une machine illisible garde les lots de son dernier relevé.
-import { linkSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+// chaque machine est gardé ici ; une machine illisible garde les lots de son dernier relevé.
+// Seconde revue (12-12) : plus de verrou. Chaque relevé est un fichier à lui, jamais réécrit (`<CADENCE_HOME>/moteur/runs-vus/<machine>/<instant>-…json`),
+// et le relevé gardé est celui dont la lecture a commencé le plus tard. Avant, un fichier unique sous verrou : de deux tirages qui se chevauchaient,
+// celui qui voyait le run fini abandonnait son écriture quand l'autre tenait le verrou, et la reprise simultanée d'un verrou mort perdait un relevé.
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { holderAlive } from '../porte/lock.js';
-import { processStart } from '../proc.js';
 
-/** Un run vu sur une machine : la clé `projet:lot`, ce qu'en dit le tirage, l'id du run s'il en a un. */
+/** Un run vu sur une machine : la clé `projet:lot`, ce qu'en dit le tirage, l'id du run s'il en a un ; `enCours` : il n'était pas fini à ce relevé. */
 export interface RunVuGarde {
   cle: string;
   quoi: string;
   run?: string;
+  enCours?: true;
 }
 
 /** Le dernier relevé lu d'une machine : quand sa lecture a commencé (ISO), et les lots de ses runs. */
@@ -19,79 +22,103 @@ interface Releve {
   runs: RunVuGarde[];
 }
 
-const fichier = (home: string): string => join(home, 'moteur', 'runs-vus.json');
-const verrou = (home: string): string => join(home, 'moteur', 'runs-vus.verrou');
-
-/** Les relevés gardés, machine → relevé ; absent ou illisible : aucun. */
-export function lireRunsVus(home: string): Map<string, Releve> {
+const dossier = (home: string): string => join(home, 'moteur', 'runs-vus');
+/** Le dossier d'une machine : son id encodé derrière un préfixe (jamais « .. », jamais un séparateur). */
+const dossierMachine = (home: string, machine: string): string => join(dossier(home), `m-${encodeURIComponent(machine)}`);
+const NOM = /^(\d+)-.+\.json$/;
+/** Les fichiers de relevé d'un dossier, du plus récent (instant du début de lecture, puis nom) au plus ancien ; dossier absent : aucun. */
+function fichiers(dir: string): string[] {
+  let noms: string[];
   try {
-    const j = JSON.parse(readFileSync(fichier(home), 'utf8')) as Record<string, Releve>;
-    return new Map(Object.entries(j).filter(([, r]) => typeof r?.lu === 'string' && Array.isArray(r.runs)));
+    noms = readdirSync(dir);
+  } catch {
+    return [];
+  }
+  const instant = (n: string): number => Number(NOM.exec(n)![1]);
+  return noms.filter((n) => NOM.test(n)).sort((a, b) => instant(b) - instant(a) || (a < b ? 1 : a > b ? -1 : 0));
+}
+
+/** Retire un fichier s'il est là ; ne lève jamais (dossier en lecture seule, chemin qui n'est pas un dossier). */
+const retirer = (f: string): void => {
+  try {
+    rmSync(f, { force: true });
+  } catch { /* le fichier reste : un relevé plus ancien n'est jamais préféré au plus récent */ }
+};
+
+const absent = (e: unknown): boolean => (e as NodeJS.ErrnoException)?.code === 'ENOENT';
+
+/**
+ * Le relevé le plus récent d'un dossier de machine, ou null. Un fichier listé puis retiré avant d'être lu (un écrivain plus récent vient de faire
+ * le ménage) fait relire la liste : le lecteur ne conclut jamais « aucun relevé » d'une liste périmée. Un fichier illisible est passé.
+ */
+function dernier(dir: string): Releve | null {
+  for (let essai = 0; essai < 5; essai++) {
+    const lus = premierLu(dir);
+    if (lus !== 'disparu') return lus;
+  }
+  return null;
+}
+
+/** Le premier relevé lisible de la liste, du plus récent au plus ancien ; null : aucun ; 'disparu' : un fichier listé n'est plus là, la liste est périmée. */
+function premierLu(dir: string): Releve | null | 'disparu' {
+  for (const f of fichiers(dir)) {
+    const r = lire(join(dir, f));
+    if (r !== null) return r;
+  }
+  return null;
+}
+
+/** Un fichier de relevé : son relevé, null s'il est illisible, 'disparu' s'il n'est plus là. */
+function lire(file: string): Releve | null | 'disparu' {
+  try {
+    const r = JSON.parse(readFileSync(file, 'utf8')) as Releve;
+    return typeof r?.lu === 'string' && Array.isArray(r.runs) ? r : null;
+  } catch (e) {
+    return absent(e) ? 'disparu' : null;
+  }
+}
+
+/** Les relevés gardés, machine → relevé le plus récent ; absent ou illisible : aucun. */
+export function lireRunsVus(home: string): Map<string, Releve> {
+  let machines: string[];
+  try {
+    machines = readdirSync(dossier(home));
   } catch {
     return new Map();
   }
+  return new Map(machines.filter((d) => d.startsWith('m-')).flatMap((d): [string, Releve][] => {
+    const r = dernier(join(dossier(home), d));
+    try {
+      return r ? [[decodeURIComponent(d.slice(2)), r]] : [];
+    } catch {
+      return [];
+    }
+  }));
 }
 
 /**
- * Garde les relevés `releves` (machine → relevé lu ce passage), sous verrou, chacun seulement s'il a commencé APRÈS celui qui est gardé : une lecture
- * lente qui finit après une plus récente ne l'écrase pas. Deux écrivains ne perdent pas la machine de l'autre (relu, fusionné, écrit d'un coup sous
- * le verrou). Verrou tenu par un processus vivant, ou écriture impossible : rien n'est écrit, le relevé gardé reste celui d'avant (rend false).
+ * Garde les relevés `releves` (machine → relevé lu ce passage), chacun dans un fichier neuf posé d'un coup (écrit à côté, puis renommé) : une
+ * lecture lente qui finit après une plus récente ne l'écrase pas (le plus récent par le début de lecture est le relevé gardé, quel que soit l'ordre
+ * des écritures), et deux écrivains simultanés ne s'attendent ni ne se perdent. Les fichiers plus anciens que le relevé gardé sont retirés. Rend
+ * false quand un relevé n'a pas pu être écrit (disque plein, dossier en lecture seule) : le relevé gardé reste celui d'avant.
  */
 export function garderRunsVus(home: string, releves: Map<string, Releve>): boolean {
-  if (!releves.size) return true;
-  const rendre = prendre(home);
-  if (!rendre) return false;
-  try {
-    const garde = lireRunsVus(home);
-    for (const [m, r] of releves) {
-      const avant = garde.get(m);
-      if (!avant || Date.parse(r.lu) > Date.parse(avant.lu)) garde.set(m, r);
+  let ok = true;
+  for (const [machine, r] of releves) {
+    const instant = Date.parse(r.lu);
+    if (Number.isNaN(instant)) continue;
+    const dir = dossierMachine(home, machine);
+    const nom = `${instant}-${process.pid}-${randomBytes(4).toString('hex')}`;
+    try {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, `${nom}.tmp`), `${JSON.stringify(r)}\n`);
+      renameSync(join(dir, `${nom}.tmp`), join(dir, `${nom}.json`));
+    } catch {
+      ok = false;
+      retirer(join(dir, `${nom}.tmp`));
+      continue;
     }
-    const tmp = `${fichier(home)}.${process.pid}.tmp`;
-    writeFileSync(tmp, `${JSON.stringify(Object.fromEntries(garde), null, 2)}\n`);
-    renameSync(tmp, fichier(home));
-    return true;
-  } catch {
-    return false;
-  } finally {
-    rendre();
+    for (const vieux of fichiers(dir).slice(1)) retirer(join(dir, vieux));
   }
-}
-
-/**
- * Le verrou du fichier (pid et heure de démarrage, comme celui du passage du moteur) ; null quand un vivant le tient. Posé par lien d'un fichier déjà
- * écrit : un autre processus ne lit jamais un verrou vide (il le croirait mort et le retirerait). Un porteur mort est retiré, une seule reprise.
- */
-function prendre(home: string): (() => void) | null {
-  const file = verrou(home);
-  const tmp = `${file}.${process.pid}.tmp`;
-  try {
-    mkdirSync(join(home, 'moteur'), { recursive: true });
-    writeFileSync(tmp, JSON.stringify({ pid: process.pid, start: processStart(process.pid) ?? undefined }));
-  } catch {
-    return null;
-  }
-  try {
-    for (let essai = 0; essai < 2; essai++) {
-      try {
-        linkSync(tmp, file);
-        return () => rmSync(file, { force: true });
-      } catch {
-        if (porteurVivant(file)) return null;
-        rmSync(file, { force: true });
-      }
-    }
-    return null;
-  } finally {
-    rmSync(tmp, { force: true });
-  }
-}
-
-function porteurVivant(file: string): boolean {
-  try {
-    const h = JSON.parse(readFileSync(file, 'utf8')) as { pid?: unknown; start?: unknown };
-    return typeof h.pid === 'number' && Number.isInteger(h.pid) && h.pid > 0 && holderAlive(h.pid, typeof h.start === 'string' ? h.start : undefined);
-  } catch {
-    return false;
-  }
+  return ok;
 }

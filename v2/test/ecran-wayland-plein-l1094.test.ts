@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { ARGS_WEBGL, ATTENTE_WEBGL, cheminsPlaywright, envSansAffichage, lancerWebgl } from '../scripts/ecran.mjs';
+import { ARGS_WEBGL, ATTENTE_FERMETURE, ATTENTE_WEBGL, cheminsPlaywright, envSansAffichage, lancerWebgl } from '../scripts/ecran.mjs';
 import { dossierTemp, redirigerTmp } from './temp.js';
 
 redirigerTmp('ecran-wl-tmp-');
@@ -62,6 +62,39 @@ describe('L1094 — lecture du WebGL bornée', () => {
   it('seul paquet bloqué : { essais }, jamais d\'attente sans fin', async () => {
     const lent = factice(true);
     expect(await lancerWebgl([lent.d], ARGS_WEBGL, undefined, 200)).toEqual({ essais: [`${lent.d} : Chromium lancé, mais WebGL sans réponse en 0.2 s`] });
+  });
+});
+
+/** Un Playwright factice au navigateur défaillant : `close()` qui ne répond jamais (`sourd`), ou `newPage()` en échec tout de suite (`sansPage`). */
+function defaillant(quoi: 'sourd' | 'sansPage') {
+  const d = join(dossierTemp('ecran-wl-'), 'playwright'); mkdirSync(d);
+  writeFileSync(join(d, 'package.json'), '{ "name": "playwright", "main": "index.cjs" }');
+  writeFileSync(join(d, 'index.cjs'), `exports.chromium = { launch: async () => ({ close: () => ${quoi === 'sourd' ? 'new Promise(() => {})' : 'Promise.resolve()'},
+  newPage: async () => { ${quoi === 'sansPage' ? "throw new Error('Target closed');" : ''} return { close: () => new Promise(() => {}), evaluate: () => new Promise(() => {}) }; } }) };`);
+  return d;
+}
+
+describe('seconde revue L1094 — fermeture bornée du navigateur écarté', () => {
+  it('borne par défaut : 5 s', () => expect(ATTENTE_FERMETURE).toBe(5_000));
+  it('un navigateur bloqué dont close() ne répond jamais : le paquet suivant est essayé quand même', async () => {
+    const sourd = defaillant('sourd'), bon = factice(false), t = Date.now();
+    const r = await lancerWebgl([sourd, bon.d], ARGS_WEBGL, undefined, 200, 300);
+    expect(r).toMatchObject({ chemin: bon.d, renderer: 'SwiftShader', essais: [`${sourd} : Chromium lancé, mais WebGL sans réponse en 0.2 s ; fermeture sans réponse en 0.3 s, son processus est peut-être resté`] });
+    expect(Date.now() - t).toBeGreaterThanOrEqual(450); // les deux bornes ont été attendues (0,2 s + 0,3 s), pas court-circuitées
+    expect(Date.now() - t).toBeLessThan(5_000); // page (1 s) et navigateur (0,3 s) bornés
+  }, 10_000);
+  it('newPage() en échec tout de suite : dit, sans minuteur laissé derrière (le processus ne reste pas vivant 30 s)', async () => {
+    const poses = new Map<unknown, number>();
+    const poser = vi.spyOn(globalThis, 'setTimeout'), retirer = vi.spyOn(globalThis, 'clearTimeout');
+    try {
+      const d = defaillant('sansPage'), t = Date.now();
+      expect(await lancerWebgl([d], ARGS_WEBGL, undefined, 30_000, 20_000)).toEqual({ essais: [`${d} : Chromium lancé, mais Target closed`] });
+      expect(Date.now() - t).toBeLessThan(2_000);
+      poser.mock.results.forEach((r, i) => poses.set(r.value, Number(poser.mock.calls[i]![1])));
+      for (const [id] of retirer.mock.calls) poses.delete(id);
+      expect([...poses.values()].filter((ms) => ms >= 20_000)).toEqual([]); // la borne WebGL (30 s) et celle de la fermeture (20 s) sont retirées
+      expect(poser.mock.calls.some((c) => c[1] === 30_000)).toBe(true); // elles ont bien été posées
+    } finally { poser.mockRestore(); retirer.mockRestore(); }
   });
 });
 

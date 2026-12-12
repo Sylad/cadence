@@ -34,6 +34,9 @@ interface RunState {
   plafond?: { au_lancement?: boolean };
   /** Refusé au lancement pour un environnement périmé, aucune session lancée. */
   perime_au_lancement?: boolean;
+  /** Refusé au lancement : npm ci interrompu (L1061), connexion de Claude Code perdue (L922) — aucune session lancée, ni worktree ni branche. */
+  interrompu_au_lancement?: boolean;
+  connexion_au_lancement?: boolean;
   clos?: { date?: string };
   /** La branche du run (L1094 : celle d'un run fini sans intégration, à revoir puis intégrer). */
   branche?: string;
@@ -153,7 +156,7 @@ export interface LastRun {
   fini: boolean;
   /** Clos par `cadence run --clore` (le lead l'a traité : intégré à la main ou travail archivé). */
   clos: boolean;
-  /** Refusé au lancement (environnement périmé, plafond de coût) : aucune session jouée, ni worktree ni branche gardés, rien à relire. */
+  /** Refusé au lancement (environnement périmé, npm ci interrompu, connexion perdue, plafond de coût) : aucune session jouée, ni worktree ni branche gardés, rien à relire. */
   sansSession: boolean;
   branche?: string;
 }
@@ -169,7 +172,7 @@ export function lastRunByLot(repo: string): Map<string, LastRun> {
     if (!s?.lot) continue;
     const prev = out.get(s.lot);
     if (prev && s.debut < prev.debut) continue;
-    const sansSession = !!s.perime_au_lancement || !!s.plafond?.au_lancement;
+    const sansSession = !!s.perime_au_lancement || !!s.interrompu_au_lancement || !!s.connexion_au_lancement || !!s.plafond?.au_lancement;
     const fini = statusOf(s) !== null || s.etat === 'fini-sans-integration';
     out.set(s.lot, { id: s.id, etat: s.etat, fini, clos: !!s.clos, sansSession, debut: s.debut, ...(s.branche ? { branche: s.branche } : {}) });
   }

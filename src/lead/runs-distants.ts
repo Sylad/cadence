@@ -16,12 +16,17 @@ interface RunsDistants {
   tenus: Map<string, string>;
   /** `projet:lot` vu sur une machine, run fini (à récupérer, à intégrer) : ni à reprendre ni à tirer. */
   finis: Map<string, string>;
+  /**
+   * `projet:lot` dont le run était en cours au dernier relevé lu d'une machine illisible depuis (seconde revue L1094) : fini ou non, on ne le sait
+   * plus — le lot n'est ni repris ni tiré tant que sa machine ne répond pas.
+   */
+  incertains: Map<string, string>;
   /** Les machines dont l'état n'a pas pu être lu, avec la cause : un lot en cours y tourne peut-être, aucun n'est proposé à reprendre. */
   illisibles: string[];
 }
 
 type Etat = ReturnType<typeof lireEtat>;
-const vide = (): RunsDistants => ({ tenus: new Map(), finis: new Map(), illisibles: [] });
+const vide = (): RunsDistants => ({ tenus: new Map(), finis: new Map(), incertains: new Map(), illisibles: [] });
 
 /**
  * Les runs distants vus depuis `parent` ; null sans clé `moteur:`. Une machine `etat: registre` est sautée : ses runs sont ceux du registre
@@ -48,10 +53,11 @@ export function runsDistants(parent: string, entries: TourEntry[], o: { env: Nod
     if ('erreur' in v) r.illisibles.push(`${id} : ${v.erreur}`);
     else {
       for (const run of v.runs) noterRun(r, id, run, etat);
-      const finis = v.runs.flatMap((run) => (run.fini && run.lot
-        ? [{ cle: cleLot(run.projet, run.lot), quoi: quoiRun(id, run), ...(run.id ? { run: run.id } : {}) }]
+      // seconde revue L1094 : les runs en cours sont gardés aussi — la sonde peut tomber avant le premier relevé qui les voit finis
+      const gardes = v.runs.flatMap((run): RunVuGarde[] => (run.lot
+        ? [{ cle: cleLot(run.projet, run.lot), quoi: quoiRun(id, run), ...(run.id ? { run: run.id } : {}), ...(run.fini ? {} : { enCours: true as const }) }]
         : []));
-      lus.set(id, { lu: o.now.toISOString(), runs: finis });
+      lus.set(id, { lu: o.now.toISOString(), runs: gardes });
     }
   }
   noterIllisibles(r, vues, etat, lireRunsVus(o.home));
@@ -61,15 +67,18 @@ export function runsDistants(parent: string, entries: TourEntry[], o: { env: Nod
 }
 
 /**
- * Revue L1094 : une machine illisible garde les runs finis de son dernier relevé lu (`runs-vus.json`) — un run lancé à la main, fini et à intégrer,
- * ne disparaît pas du tirage parce que sa sonde échoue ; un run que le lead a fait oublier au moteur (`runsIgnores`) non plus n'y compte.
+ * Revue L1094 : une machine illisible garde les runs de son dernier relevé lu (`runs-vus/`) — un run lancé à la main, fini et à intégrer, ne
+ * disparaît pas du tirage parce que sa sonde échoue ; un run que le lead a fait oublier au moteur (`runsIgnores`) non plus n'y compte. Un run
+ * encore en cours à ce relevé (seconde revue) a pu finir depuis sans que personne le voie : son lot va dans `incertains`, jamais tiré non plus.
  */
 function noterIllisibles(r: RunsDistants, vues: [string, EtatMachine][], etat: Etat, vus: ReturnType<typeof lireRunsVus>): void {
   for (const [id, v] of vues) {
     const releve = 'erreur' in v ? vus.get(id) : undefined;
     for (const run of releve?.runs ?? []) {
       if ((run.run && etat.runsIgnores.includes(run.run)) || r.finis.has(run.cle)) continue;
-      r.finis.set(run.cle, `${run.quoi} au dernier relevé lu (${releve!.lu.slice(0, 10)} ${releve!.lu.slice(11, 16)} UTC), machine illisible depuis`);
+      const quand = `au dernier relevé lu (${releve!.lu.slice(0, 10)} ${releve!.lu.slice(11, 16)} UTC), machine illisible depuis`;
+      if (run.enCours) r.incertains.set(run.cle, `${run.quoi} ${quand} : fini ou non, à vérifier sur ${id} avant de relancer`);
+      else r.finis.set(run.cle, `${run.quoi} ${quand}`);
     }
   }
 }
@@ -169,9 +178,10 @@ export function filtreDistant(d: RunsDistants): { ecarte: (project: string, lot:
   const ecarte = (project: string, lot: Lot): boolean => {
     const cle = cleLot(project, lot.id);
     const fini = d.finis.get(cle);
+    const incertain = d.incertains.get(cle);
     const reason = fini
       ? `${lot.id} : ${fini}, à récupérer et intégrer`
-      : lot.status === 'doing' && d.illisibles.length
+      : incertain ? `${lot.id} : ${incertain}` : lot.status === 'doing' && d.illisibles.length
         ? `${lot.id} en cours sans run local : peut tourner sur une machine à l'état illisible (${d.illisibles.join(' ; ')})`
         : null;
     if (reason === null) return false;

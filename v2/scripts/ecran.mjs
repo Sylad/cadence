@@ -63,20 +63,33 @@ export function envSansAffichage(env = process.env) {
 /** Ce qu'attend au plus la lecture du moteur WebGL d'un Chromium (ms) : au-delà, ce Chromium est dit bloqué et le paquet suivant est essayé. */
 export const ATTENTE_WEBGL = 30_000;
 
+/** Ce qu'attend au plus la fermeture d'un navigateur écarté (ms) : un Chromium bloqué ne répond pas non plus à `close()` (seconde revue L1094). */
+export const ATTENTE_FERMETURE = 5_000;
+
+/** Ferme `chose` (page, navigateur) sans attendre plus de `attente` ms ni lever ; rend false quand elle n'a pas répondu : la recette continue sans elle. */
+async function fermer(chose, attente = ATTENTE_FERMETURE) {
+  let minuteur;
+  const borne = new Promise((ok) => { minuteur = setTimeout(() => ok(false), attente); });
+  try { return await Promise.race([Promise.resolve().then(() => chose.close()).then(() => true, () => true), borne]); } finally { clearTimeout(minuteur); }
+}
+/** Ferme un navigateur écarté et rend ce qu'il faut en dire : rien, ou qu'il n'a pas répondu (son processus est peut-être resté). */
+const fermerEcarte = async (navigateur, attente) => ((await fermer(navigateur, attente)) ? '' : ` ; fermeture sans réponse en ${attente / 1000} s, son processus est peut-être resté`);
+
 /** Le moteur de rendu WebGL d'une page neuve, ou null sans WebGL ; une erreur quand la page ne répond pas en `attente` ms. */
 async function rendererWebgl(navigateur, attente = ATTENTE_WEBGL) {
-  let minuteur;
+  let minuteur, page;
   const borne = new Promise((_, ko) => { minuteur = setTimeout(() => ko(new Error(`WebGL sans réponse en ${attente / 1000} s`)), attente); });
-  const page = await Promise.race([navigateur.newPage(), borne]);
+  borne.catch(() => {}); // newPage() en échec avant la borne : elle est retirée plus bas, sans rejet orphelin
   try {
+    page = await Promise.race([navigateur.newPage(), borne]);
     return await Promise.race([borne, page.evaluate(() => { const c = document.createElement('canvas'), g = c.getContext('webgl2') || c.getContext('webgl'); if (!g) return null;
       const i = g.getExtension('WEBGL_debug_renderer_info'); return String(i ? g.getParameter(i.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)); })]);
-  } finally { clearTimeout(minuteur); await Promise.race([page.close(), new Promise((ok) => setTimeout(ok, 1000))]).catch(() => {}); }
+  } finally { clearTimeout(minuteur); if (page) await fermer(page, 1000); }
 }
 
 /** Le premier navigateur avec WebGL : avec `cdp`, le Chrome déjà ouvert à cette adresse (connectOverCDP, `chemin` = « Chrome par CDP <url> »),
  * puis le premier Chromium qui se lance avec `args`, paquet par paquet : { navigateur, chemin, renderer } ; sinon { essais } (ce qui a échoué, et pourquoi). */
-export async function lancerWebgl(chemins, args = ARGS_WEBGL, cdp, attente = ATTENTE_WEBGL) {
+export async function lancerWebgl(chemins, args = ARGS_WEBGL, cdp, attente = ATTENTE_WEBGL, fermeture = ATTENTE_FERMETURE) {
   const essais = [], paquets = [];
   for (const chemin of chemins.filter((c) => existsSync(c))) {
     try { paquets.push({ chemin, pw: createRequire(join(resolve(chemin), 'package.json'))(resolve(chemin)) }); } catch (e) { essais.push(`${chemin} : illisible (${ligne1(e)})`); }
@@ -87,7 +100,7 @@ export async function lancerWebgl(chemins, args = ARGS_WEBGL, cdp, attente = ATT
       : (essais.push(`${nom} : aucun paquet Playwright pour s'y connecter`), null);
     const renderer = navigateur ? await rendererWebgl(navigateur, attente).catch(() => null) : null;
     if (renderer) return { navigateur, chemin: nom, renderer, cdp: true }; // contexte neuf par capture : rien du profil de ce Chrome n'est lu
-    if (navigateur) { essais.push(`${nom} : joint, mais sans WebGL`); await navigateur.close().catch(() => {}); }
+    if (navigateur) essais.push(`${nom} : joint, mais sans WebGL${await fermerEcarte(navigateur, fermeture)}`);
   }
   for (const { chemin, pw } of paquets) {
     const navigateur = await pw.chromium?.launch({ headless: true, args, env: envSansAffichage() })
@@ -96,8 +109,7 @@ export async function lancerWebgl(chemins, args = ARGS_WEBGL, cdp, attente = ATT
     let bloque = null;
     const renderer = await rendererWebgl(navigateur, attente).catch((e) => { bloque = ligne1(e); return null; });
     if (renderer) return { navigateur, chemin, renderer, ...(essais.length ? { essais } : {}) };
-    essais.push(`${chemin} : Chromium lancé, mais ${bloque ?? 'sans WebGL'}`);
-    await navigateur.close().catch(() => {});
+    essais.push(`${chemin} : Chromium lancé, mais ${bloque ?? 'sans WebGL'}${await fermerEcarte(navigateur, fermeture)}`);
   }
   return { essais };
 }
@@ -307,7 +319,7 @@ export async function main(argv, { env = process.env, cwd = process.cwd(), out =
     const vides = r.prises.reduce((t, x) => t + x.vides, 0);
     if (lance.cdp && (echec || vides)) { // un Chrome joint qui ne voit pas l'app, perd le lien ou ne dessine pas : une reprise en SwiftShader, comparée largeur par largeur
       const cdp = lance.chemin, joint = ligneNavigateur(lance), raison = echec ?? `${vides} canvas non dessiné${vides > 1 ? 's' : ''}`;
-      await lance.navigateur.close().catch(() => {});
+      await fermer(lance.navigateur);
       const repli = await lancerWebgl(tous, ARGS_WEBGL);
       if (repli.navigateur) {
         const cote = (l) => join(sortie, `${o.nom}-${l}.cdp.png`); // les captures du Chrome joint, de côté le temps de la reprise : jamais perdues si elle fait moins bien
@@ -328,7 +340,7 @@ export async function main(argv, { env = process.env, cwd = process.cwd(), out =
     out(`ecran : fini en ${depuis(t0)} ; regarde les images (outil Read)`);
     return 0;
   } finally {
-    await lance?.navigateur?.close().catch(() => {});
+    if (lance?.navigateur) await fermer(lance.navigateur);
     app?.arreter();
   }
 }

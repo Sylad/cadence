@@ -1,8 +1,6 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { run } from '../src/cli.js';
 import { Plan } from '../src/plan/plan.js';
 import { unreviewedCommits } from '../src/plan/audit.js';
 import { leadTourEntries } from '../src/lead/lead.js';
@@ -10,6 +8,7 @@ import { prochainLot } from '../src/lead/suivant.js';
 import { garderRunsVus, lireRunsVus } from '../src/lead/finis-vus.js';
 import { reap } from './creneaux-libres-commun-l598.js';
 import { tempDir } from './helpers.js';
+import { cad, commit, git, project, review, runState, suivant, T0 } from './suivant-en-revue-commun-l1094.js';
 
 // Revue L1094 (12-12, et second avis) : cadence suivant reproposait encore un lot dont le travail attend le lead — commits restés sur une branche
 // locale (run délégué rendu sur `<machine>/<lot>`), run lancé depuis un worktree, revue conforme posée sans `raf done`, liste des tirables lue avant
@@ -22,57 +21,6 @@ beforeEach(() => {
   process.env.CADENCE_HOME = home;
 });
 afterEach(reap);
-
-const T0 = new Date('2026-11-27T10:00:00Z');
-
-async function cad(dir: string, argv: string[], now = T0) {
-  const out: string[] = [];
-  const err: string[] = [];
-  const env = { RAF_TODAY: '2026-11-27', HOME: home, CADENCE_HOME: home, CADENCE_MAX_SESSIONS: '3' };
-  const code = await run(argv, { cwd: dir, env, out: (l) => out.push(l), err: (l) => err.push(l), now: () => now });
-  return { code, out: out.join('\n'), err: err.join('\n') };
-}
-
-const git = (dir: string, ...args: string[]): string =>
-  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir, encoding: 'utf8' }).trim();
-
-async function project(parent: string, name: string, titles: string[]): Promise<string> {
-  const dir = join(parent, name);
-  mkdirSync(dir, { recursive: true });
-  await cad(dir, ['init', '--project', name, '--no-hook']);
-  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir, stdio: 'ignore' });
-  const plan = Plan.load(join(dir, '.cadence/raf.yaml'));
-  for (const t of titles) plan.add(t, '2026-11-27', { estimate: 1 });
-  plan.save();
-  commit(dir, 'plan initial');
-  return dir;
-}
-
-let n = 0;
-/** Un commit `subject` ; `file`/`content` : le fichier qu'il écrit (un fichier neuf sinon). */
-function commit(dir: string, subject: string, file?: string, content?: string): string {
-  if (file) writeFileSync(join(dir, file), content ?? '');
-  else writeFileSync(join(dir, `f${n++}.txt`), subject);
-  git(dir, 'add', '-A');
-  git(dir, 'commit', '-qm', subject);
-  return git(dir, 'rev-parse', 'HEAD');
-}
-
-function review(dir: string, lot: string, verdict: string, sha: string | null) {
-  const plan = Plan.load(join(dir, '.cadence/raf.yaml'));
-  plan.recordReview(lot, verdict, '2026-11-27', sha);
-  plan.save();
-  commit(dir, `plan: revue de ${lot}`);
-}
-
-function runState(dir: string, id: string, lot: string, etat: string, extra: Record<string, unknown> = {}) {
-  const runs = join(dir, '..', '.cadence-run');
-  mkdirSync(runs, { recursive: true });
-  writeFileSync(join(runs, `x-${id}.json`), JSON.stringify({ id, repo: dir, lot, etat, debut: '2026-11-27T09:00:00.000Z', ...extra }));
-}
-
-type S = { next: { project: string; lot: string; kind: string } | null; reason?: string; waiting: { project: string; lot: string; reason: string }[] };
-const suivant = async (parent: string, now = T0): Promise<S> => JSON.parse((await cad(parent, ['suivant', '--json'], now)).out) as S;
 
 describe('revue L1094 majeur 1 — commits du lot sur une branche locale non intégrée', () => {
   it('un run délégué rendu sur dark-blue/L1 (commits hors de HEAD) retient le lot et nomme la branche ; la branche retirée, il se tire', async () => {
@@ -307,18 +255,5 @@ describe('revue L1094 (second avis) — run distant fini, machine devenue illisi
     const plusRecent = { lu: '2026-11-27T10:06:00.000Z', runs: [] };
     garderRunsVus(home, new Map([['mini', plusRecent]]));
     expect(lireRunsVus(home).get('mini')).toEqual(plusRecent);
-  });
-
-  it('verrou tenu par un vivant : rien n\'est écrit (rend false) ; porteur mort : le verrou est repris', () => {
-    const verrou = join(home, 'moteur', 'runs-vus.verrou');
-    mkdirSync(join(home, 'moteur'), { recursive: true });
-    writeFileSync(verrou, JSON.stringify({ pid: process.pid }));
-    const r = { lu: '2026-11-27T10:05:00.000Z', runs: [] };
-    expect(garderRunsVus(home, new Map([['dark', r]]))).toBe(false);
-    expect(existsSync(join(home, 'moteur', 'runs-vus.json'))).toBe(false);
-    writeFileSync(verrou, JSON.stringify({ pid: 2 ** 22 + 7 }));
-    expect(garderRunsVus(home, new Map([['dark', r]]))).toBe(true);
-    expect(JSON.parse(readFileSync(join(home, 'moteur', 'runs-vus.json'), 'utf8'))).toEqual({ dark: r });
-    expect(existsSync(verrou)).toBe(false);
   });
 });

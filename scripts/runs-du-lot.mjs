@@ -4,7 +4,7 @@
 // qu'une revue (la troisième cause, src/plan/verdict.ts) et l'escalade ne lisait pas l'historique qu'il garde désormais (prior_reviews, prior_ux).
 // JavaScript sans dépendance de src/, comme scripts/plan-lecture-seule.mjs : v2 l'importe hors de son rootDir.
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 
 /** Un chemin tel que le disque le nomme (lien symbolique résolu, sans « / » final) ; le chemin résolu s'il n'existe plus. */
@@ -68,15 +68,22 @@ export function runsDuLot(dossier, repo, lot, id) {
  * lot, runs lancés depuis un worktree du dépôt compris (vécu revue L1094 : un run Big-Blue D-57 écrit `repo` = `.bb-<projet>-<lot>`).
  */
 export function runsDuDepot(dossier, repo) {
-  const principal = depotPrincipal(repo), ici = reel(repo), principaux = new Map();
+  const principal = depotPrincipal(repo), ici = reel(repo), reels = new Map(), memes = new Map();
+  // Seconde revue L1094 : le dossier parent porte les états de tous les projets (1 234 le 12-12) et chacun est jugé ici. Un chemin n'est résolu
+  // qu'une fois, et git n'est interrogé que pour un `repo` qui peut être un worktree (son `.git` est un fichier, ou manque : sous-dossier) —
+  // un dossier dont `.git` est un dossier est son propre dépôt principal, donc un autre dépôt.
+  const vrai = (p) => {
+    if (!reels.has(p)) reels.set(p, reel(p));
+    return reels.get(p);
+  };
+  const gitEstUnDossier = (r) => { try { return statSync(join(r, '.git')).isDirectory(); } catch { return false; } };
+  const duDepot = (r) => r === ici || r === principal || (existsSync(r) && !gitEstUnDossier(r) && depotPrincipal(r) === principal);
   const memeDepot = (e) => {
     if (typeof e.repo !== 'string') return false;
-    if (typeof e.depot === 'string') return reel(e.depot) === principal;
-    const r = reel(e.repo);
-    if (r === ici || r === principal) return true;
-    if (!existsSync(r)) return false;
-    if (!principaux.has(r)) principaux.set(r, depotPrincipal(r));
-    return principaux.get(r) === principal;
+    if (typeof e.depot === 'string') return vrai(e.depot) === principal;
+    const r = vrai(e.repo);
+    if (!memes.has(r)) memes.set(r, duDepot(r));
+    return memes.get(r);
   };
   const commun = dossierCommun(repo), notes = commun ? lignesRegistre(join(commun, REGISTRE)) : [];
   const dossiers = [...new Set([reel(dossier), ...[principal, ...arbres(repo)].map((a) => reel(join(dirname(a), '.cadence-run'))), ...notes.map(reel)])];

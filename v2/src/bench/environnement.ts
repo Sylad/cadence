@@ -64,8 +64,8 @@ export function ecartsEnvironnement(a: Environnement, b: Environnement): string[
   if (a.juges && b.juges && a.juges.alias === b.juges.alias) diff(`juges (alias ${b.juges.alias})`, [...a.juges.modeles].sort().join(', '), [...b.juges.modeles].sort().join(', '));
   for (const n of Object.keys(b.bras).filter((k) => a.bras[k])) {
     const x = a.bras[n], y = b.bras[n];
-    const autres = (e: Environnement, v: string[]) => (v.length ? v.filter((s) => s !== e.claude_code).sort().join(', ') || 'celle du lancement' : 'non relevée'); // L1087 : une session sur un autre claude, ou muette
-    diff(`Claude Code des sessions (${n})`, autres(a, x.versions), autres(b, y.versions));
+    const autres = (e: Environnement, c: ClaudeBanc) => (!c.versions.length ? 'non relevée' : `${c.versions.filter((s) => s !== e.claude_code).sort().join(', ') || 'celle du lancement'}${c.hooks?.sans_init ? ', non relevée dans une partie des sessions' : ''}`); // L1087 : session sur un autre claude, ou muette (toutes, ou une partie : sans system/init)
+    diff(`Claude Code des sessions (${n})`, autres(a, x), autres(b, y));
     for (const m of Object.keys(y.contexte_max).filter((k) => x.contexte_max[k] !== undefined)) diff(`contexte max de ${m} (${n})`, nombre(x.contexte_max[m]), nombre(y.contexte_max[m]));
     for (const k of [...new Set([...Object.keys(x.reglages), ...Object.keys(y.reglages)])].sort()) diff(`${k} (${n})`, x.reglages[k] ?? 'absent', y.reglages[k] ?? 'absent');
   }

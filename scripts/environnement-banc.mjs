@@ -239,22 +239,34 @@ const hooksDesGreffons = (evs) => greffons(evs)
   .flatMap((p) => hooksDeclares(join(p.path, 'hooks', 'hooks.json'), p.name === 'cadence' ? GREFFON_CADENCE : `greffon ${p.name ?? '?'}`));
 const blocs = (evs, type, bloc) => evs.filter((e) => e.type === type && !e.parent_tool_use_id)
   .flatMap((e) => (Array.isArray(e.message?.content) ? e.message.content : [])).filter((b) => b?.type === bloc);
+/** Le texte d'un tool_result : sa chaîne, ou ses blocs de texte joints ; '' si un bloc n'est pas du texte (image) ou sans contenu. */
+const texteResultat = (b) => (typeof b.content === 'string' ? b.content
+  : Array.isArray(b.content) && b.content.every((x) => x?.type === 'text' && typeof x.text === 'string') ? b.content.map((x) => x.text).join('\n') : '');
+/** Le résultat d'un appel que la validation d'entrée de Claude Code a refusé (outil inconnu, schéma, « String to replace not found », « File has not been
+ * read yet ») : un is_error dont tout le texte est un seul <tool_use_error>…</tool_use_error>. Claude Code le rend AVANT de lancer les hooks PreToolUse
+ * (lu dans 2.1.337, revue du 12-12) : cet appel n'attend aucun hook. Sans is_error, ou avec autre chose autour de la balise (sortie d'un Bash en échec,
+ * fichier lu), l'appel est un appel ordinaire. */
+const refusDeValidation = (b) => b.is_error === true && /^<tool_use_error>(?:(?!<\/?tool_use_error>)[\s\S])*<\/tool_use_error>$/.test(texteResultat(b).trim());
 /** Les outils que le fil principal de la session a appelés (un par tool_use, dédoublonné par id ; ceux d'un sous-agent ne comptent pas), avec `rendu` :
- * l'outil a rendu un tool_result sans is_error (PostToolUse ne suit ni un refus ni un échec). */
+ * l'outil a rendu un tool_result sans is_error (PostToolUse ne suit ni un refus ni un échec), et `refuse` : la validation d'entrée l'a refusé avant les
+ * hooks (refusDeValidation). */
 function outilsAppeles(evs) {
-  const rendus = new Set(blocs(evs, 'user', 'tool_result').filter((b) => !b.is_error).map((b) => b.tool_use_id)), vus = new Set();
+  const resultats = blocs(evs, 'user', 'tool_result'), vus = new Set();
+  const ids = (l) => new Set(l.map((b) => b.tool_use_id));
+  const rendus = ids(resultats.filter((b) => !b.is_error)), refuses = ids(resultats.filter(refusDeValidation));
   return blocs(evs, 'assistant', 'tool_use').filter((b) => b.name && !(b.id && vus.has(b.id)) && (b.id ? vus.add(b.id) : true))
-    .map((b) => ({ nom: String(b.name), rendu: !!b.id && rendus.has(b.id) }));
+    .map((b) => ({ nom: String(b.name), rendu: !!b.id && rendus.has(b.id), refuse: !!b.id && refuses.has(b.id) }));
 }
 /**
- * La session devait appeler ce hook, à coup sûr : PreToolUse si son fil principal a appelé un outil que le matcher accepte ; PostToolUse si un tel outil a
- * rendu son résultat ; SessionStart sans matcher si elle a démarré (system/init). Tout autre événement (PreCompact, PostToolUseFailure, Notification,
- * Stop, UserPromptSubmit…) n'est jamais attendu : le flux ne dit pas si son déclencheur a eu lieu ; il est compté quand il est appelé.
+ * La session devait appeler ce hook, à coup sûr : PreToolUse si son fil principal a appelé un outil que le matcher accepte et que la validation d'entrée
+ * n'a pas refusé (`refuse` : Claude Code rend ce refus avant les hooks) ; PostToolUse si un tel outil a rendu son résultat ; SessionStart sans matcher si
+ * elle a démarré (system/init). Tout autre événement (PreCompact, PostToolUseFailure, Notification, Stop, UserPromptSubmit…) n'est jamais attendu : le flux
+ * ne dit pas si son déclencheur a eu lieu ; il est compté quand il est appelé.
  */
 function attendu(h, outils, demarree) {
   if (h.evenement === 'SessionStart') return demarree && (!h.matcher || h.matcher === '*');
   if (h.evenement !== 'PreToolUse' && h.evenement !== 'PostToolUse') return false;
-  return outils.some((o) => (h.evenement === 'PreToolUse' || o.rendu) && accepte(h, h.evenement, `${h.evenement}:${o.nom}`));
+  return outils.some((o) => (h.evenement === 'PreToolUse' ? !o.refuse : o.rendu) && accepte(h, h.evenement, `${h.evenement}:${o.nom}`));
 }
 /** Un relevé vide : `sessions` lancées, `sans_init` (sessions sans system/init : ni version ni greffons relevés), `hooks` par nom. */
 export const releveVide = () => ({ sessions: 0, sans_init: 0, hooks: {} });
@@ -264,7 +276,7 @@ export const releveVide = () => ({ sessions: 0, sans_init: 0, hooks: {} });
  * commandes distinctes, toutes sources comprises (réglages administrés, de l'utilisateur, du projet, greffons), que ce déclenchement lance ; un reste est
  * un déclenchement incomplet. Un hook de l'utilisateur sur le même événement ne masque donc pas un hook de cadence sauté. Contrôle croisé, pour
  * PreToolUse : moins de k hook_started par appel d'outil du fil principal est aussi un incomplet (deux appels en parallèle qui perdent chacun un hook
- * donnent une rafale de k, qui passerait pour un déclenchement complet). Par hook : `chargees` (sessions qui l'ont chargé), `sessions` (celles qui
+ * donnent une rafale de k, qui passerait pour un déclenchement complet). Un appel que la validation d'entrée a refusé (<tool_use_error>) n'attend aucun hook. Par hook : `chargees` (sessions qui l'ont chargé), `sessions` (celles qui
  * devaient l'appeler, `attendu`, ou l'ont appelé) et `sessions_appel` (appelé au moins une fois).
  */
 export function compterHooks(releve, declares, stdout) {
@@ -300,9 +312,10 @@ function compterRafales(ici, evs, lancesPar) {
   }
   return { partis, restes };
 }
-/** Contrôle croisé de PreToolUse : moins de k hook_started par appel d'outil du fil principal est un incomplet, compté une fois par nom et par cible. */
+/** Contrôle croisé de PreToolUse : moins de k hook_started par appel d'outil du fil principal est un incomplet, compté une fois par nom et par cible.
+ * Un appel refusé par la validation d'entrée (`refuse`) n'en attend aucun : il sort du compte, les hook_started partis restent comptés. */
 function controlePre(ici, outils, lancesPar, { partis, restes }) {
-  for (const [o, l] of Object.entries(Object.groupBy(outils, (x) => x.nom))) {
+  for (const [o, l] of Object.entries(Object.groupBy(outils.filter((x) => !x.refuse), (x) => x.nom))) {
     const cible = `PreToolUse:${o}`, { k, noms } = lancesPar('PreToolUse', cible);
     if ((partis.get(cible) ?? 0) >= k * l.length) continue;
     for (const n of noms) if (!restes.has(`${n}\0${cible}`)) ici[n].incomplets++;

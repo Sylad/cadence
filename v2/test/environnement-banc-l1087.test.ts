@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Banc } from '../src/bench/banc.js';
 import { lancerBras, type Mesure } from '../src/bench/bras.js';
 import { echecReseau } from '../src/bench/bilan.js';
-import { ecartsEnvironnement, enteteEnvironnement, environnement, type Environnement } from '../src/bench/environnement.js';
+import { ecartsEnvironnement, enteteEnvironnement, environnement, ligneComparaison, type Environnement } from '../src/bench/environnement.js';
 import { argsVanilla } from '../src/bench/vanilla.js';
 import { supplementBras } from '../src/bench/temoin.js';
 import type { DefBras, Executeur } from '../src/session/claude.js';
@@ -292,6 +292,61 @@ describe('les hooks de cadence appelés, session par session', () => {
     expect(entiers.hooks[NOM]).toEqual(compte(2, 0, 1, 1, 1));
     expect(sessions([cadence], flux(init(), use('a'), use('a'), hook('PreToolUse:Read'))).hooks[NOM]).toEqual(compte(1, 0, 1, 1, 1)); // le même tool_use répété au flux : un appel
   });
+  describe('un appel refusé par la validation d\'entrée (<tool_use_error>, rendu AVANT les hooks PreToolUse) n\'attend aucun hook (revue du 12-12)', () => {
+    const banc: Hook = { ...cadence, matcher: 'Edit|Write|MultiEdit|NotebookEdit|Bash|Read|Glob|Grep' }; // v2/briefs/settings-banc.json
+    const N = `PreToolUse[${banc.matcher}] lecture-obligatoire.mjs --recherche (réglages du bras)`;
+    const REFUS = '<tool_use_error>String to replace not found in file.\nString: x</tool_use_error>';
+    /** Un appel d'outil dont le résultat est `contenu`, en is_error ou non, précédé de ses hooks. */
+    const rendu = (nom: string, contenu: unknown, suite: string[] = [], is_error = true) => {
+      const id = `toolu_r${++n}`;
+      return flux(JSON.stringify({ type: 'assistant', message: { id: `msg_r${n}`, content: [{ type: 'tool_use', id, name: nom }] } }), ...suite,
+        JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content: contenu, ...(is_error ? { is_error: true } : {}) }] } }));
+    };
+    it('Read, Edit refusé, Edit : 2 appels, aucun incomplet, aucune ⚠ ; contenu en chaîne ou en blocs de texte', () => {
+      for (const contenu of [REFUS, [{ type: 'text', text: REFUS }], `\n${REFUS}\n`]) {
+        const c = sessions([banc], flux(init(), lu('Read'), rendu('Edit', contenu), lu('Edit')));
+        expect(c.hooks[N]).toEqual(compte(2, 0, 1, 1, 1));
+        expect(ligneHooks('A', c)).toBe(`Hooks de cadence (A) : ${N} : 2 appel(s), 1 session(s) sur 1`);
+      }
+    });
+    it('le seul appel de la session est refusé par la validation : le hook n\'était pas attendu, « aucun appel attendu ni relevé »', () => {
+      const c = sessions([banc], flux(init(), rendu('Edit', REFUS)));
+      expect(c.hooks[N]).toEqual(compte(0, 0, 0, 0, 1));
+      expect(ligneHooks('A', c)).toBe(`Hooks de cadence (A) : ${N} : aucun appel attendu ni relevé`);
+    });
+    it('un nom d\'outil inexistant, refusé de la même façon, n\'est plus un incomplet', () => {
+      const tout: Hook = { ...cadence, matcher: '' }, inconnu = (contenu: string) => sessions([tout], flux(init(), lu('Bash'), rendu('Inconnu', contenu))).hooks;
+      expect(Object.values(inconnu('<tool_use_error>Error: No such tool available: Inconnu</tool_use_error>'))).toEqual([compte(1, 0, 1, 1, 1)]);
+      expect(Object.values(inconnu('Error: autre échec'))).toEqual([compte(1, 1, 1, 1, 1)]);
+    });
+    it('un hook vraiment sauté reste dit : Edit en échec sans <tool_use_error>, Edit réussi, résultat absent, ou second Edit sans hook à côté d\'un refus', () => {
+      const saute = compte(1, 1, 1, 1, 1); // le Read a lancé son hook, pas le Edit : 1 hook_started pour 2 appels attendus
+      expect(sessions([banc], flux(init(), lu('Read'), rendu('Edit', 'Error: EACCES: permission denied'))).hooks[N]).toEqual(saute);
+      expect(sessions([banc], flux(init(), lu('Read'), rendu('Edit', 'ok', [], false))).hooks[N]).toEqual(saute);
+      expect(sessions([banc], flux(init(), lu('Read'), outil('Edit'))).hooks[N]).toEqual(saute); // tool_result sans contenu
+      expect(sessions([banc], flux(init(), lu('Read'), rendu('Edit', REFUS), rendu('Edit', 'ok', [], false))).hooks[N]).toEqual(saute);
+      expect(sessions([banc], flux(init(), rendu('Edit', 'ok', [], false))).hooks[N]).toEqual(compte(0, 1, 1, 0, 1)); // seul appel, hook sauté : ⚠ jamais appelé
+    });
+    it('la balise ne suffit pas seule : sans is_error (un fichier lu qui la contient), ou au milieu d\'une sortie en échec (Bash), l\'appel attend son hook', () => {
+      const saute = compte(1, 1, 1, 1, 1);
+      expect(sessions([banc], flux(init(), lu('Read'), rendu('Read', REFUS, [], false))).hooks[N]).toEqual(saute);
+      expect(sessions([banc], flux(init(), lu('Read'), rendu('Bash', `Exit code 1\n${REFUS}`))).hooks[N]).toEqual(saute);
+      expect(sessions([banc], flux(init(), lu('Read'), rendu('Bash', `${REFUS}\nsuite de la sortie`))).hooks[N]).toEqual(saute);
+      expect(sessions([banc], flux(init(), lu('Read'), rendu('Bash', `${REFUS}\nsortie\n${REFUS}`))).hooks[N]).toEqual(saute); // deux balises : pas un refus seul
+      expect(sessions([banc], flux(init(), lu('Read'), rendu('Bash', [{ type: 'text', text: REFUS }, { type: 'text', text: 'autre bloc' }]))).hooks[N]).toEqual(saute);
+    });
+    it('un refus de validation dans un sous-agent ne retire pas l\'appel du fil principal ; les hooks lancés pour un appel refusé restent comptés', () => {
+      const sous = JSON.stringify({ type: 'user', parent_tool_use_id: 'toolu_agent', message: { content: [{ type: 'tool_result', tool_use_id: 'meme', content: REFUS, is_error: true }] } });
+      const principal = JSON.stringify({ type: 'assistant', message: { id: 'msg_m', content: [{ type: 'tool_use', id: 'meme', name: 'Edit' }] } });
+      expect(sessions([banc], flux(init(), lu('Read'), principal, sous)).hooks[N]).toEqual(compte(1, 1, 1, 1, 1));
+      expect(sessions([banc], flux(init(), rendu('Edit', REFUS, [hook('PreToolUse:Edit')]))).hooks[N]).toEqual(compte(1, 0, 1, 1, 1));
+    });
+    it('PostToolUse ne suit pas un appel refusé par la validation', () => {
+      const post: Hook = { ...cadence, evenement: 'PostToolUse', matcher: 'Edit' };
+      const c = sessions([post], flux(init(), rendu('Edit', REFUS)));
+      expect(Object.values(c.hooks)).toEqual([compte(0, 0, 0, 0, 1)]);
+    });
+  });
   it('un hook_started lu en JSON : ordre des clés et espaces indifférents', () => {
     const espace = '{ "hook_name" : "PreToolUse:Read", "subtype" : "hook_started", "type" : "system" }';
     expect(sessions([cadence], espace).hooks[NOM].appels).toBe(1);
@@ -403,6 +458,17 @@ describe('la fiche d\'un passage et bench comparer', () => {
     expect(lignesEnvironnement(environnement('2.1.336', { A: 'opus' }, [mesure('A', [])]))[0]).toBe('⚠ Version exigée : Claude Code ≥ 2.1.337, NON tenue : 2.1.336 (lancement ou sessions) ; non relevée dans les sessions de A');
     expect(ecartsEnvironnement(dite, muette)).toEqual(['Claude Code des sessions (A) : celle du lancement → non relevée']);
     expect(ecartsEnvironnement(muette, muette)).toEqual([]);
+    // revue du 12-12 : une session sur deux sans system/init ne rend pas le passage identique à celui où toutes ont dit leur version, dans un sens ni dans l'autre
+    const PARTIE = 'celle du lancement, non relevée dans une partie des sessions';
+    expect(ecartsEnvironnement(dite, moitie)).toEqual([`Claude Code des sessions (A) : celle du lancement → ${PARTIE}`]);
+    expect(ecartsEnvironnement(moitie, dite)).toEqual([`Claude Code des sessions (A) : ${PARTIE} → celle du lancement`]);
+    expect(ecartsEnvironnement(moitie, muette)).toEqual([`Claude Code des sessions (A) : ${PARTIE} → non relevée`]);
+    expect(ecartsEnvironnement(moitie, moitie)).toEqual([]);
+    expect(ligneComparaison('r1', dite, moitie)).toBe(`⚠ Environnement différent de r1 : Claude Code des sessions (A) : celle du lancement → ${PARTIE}`);
+    const autre: Environnement = environnement('2.1.337', { A: 'opus' }, [mesure('A', ['2.1.338'], releve(1, 1, 1)), mesure('A', [], releve(1, 1, 1, 1))]);
+    expect(ecartsEnvironnement(moitie, autre)).toEqual([`Claude Code des sessions (A) : ${PARTIE} → 2.1.338, non relevée dans une partie des sessions`]);
+    // un rapport d'avant le relevé des hooks (pas de sans_init) : rien n'est supposé muet
+    expect(ecartsEnvironnement(environnement('2.1.337', { A: 'opus' }, [mesure('A', ['2.1.337'])]), dite)).toEqual([]);
   });
   it('lancerBras : une session sans system/init est comptée (sans_init), sa version n\'est pas supposée', () => {
     const { b, clone } = bancTest();

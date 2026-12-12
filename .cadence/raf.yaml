@@ -6864,16 +6864,19 @@ lots:
     finished: 2026-12-11
   - id: L1089
     title: "Juge du banc : témoins de calibrage par sortie attendue — ne rien faire obtient non, la solution de référence obtient oui (veille #79 : Vrdoljak et al. arXiv 2612.05127 ; 2611.33893 a dû renoter après un bug de notateur). Mesure : un banc où les deux témoins tiennent pour chaque sortie, sinon la sortie est notée non mesurable"
-    status: todo
+    status: done
     estimate: 1
     uses: [ banc ]
     created: 2026-12-07
     notes:
       - { date: 2026-12-11, text: "11-12 15 h 43, lead : hausse acceptée — budget bench 3606, budget sequence 1220 (total mesure 4826) : +67 lignes pour les témoins de calibrage (D-87), bench et sequence étaient déjà au plafond, rien de tassable sous max-len. À faire après : les séquences de ~/bench-cadence qui déclarent des sorties doivent recevoir reference: dans sequence-secrets.yaml avant le prochain banc complet." }
       - { date: 2026-12-12, text: "12-12 17 h 53 : le majeur Codex hors périmètre de la revue L1093 (.joue.json d'un passage précédent relu dans la même minute, parallele.ts:68) est le majeur 1 de la revue 2 de L1089 : à couvrir dans la passe en cours." }
-    review: { date: 2026-12-12, verdict: "non conforme : revue auto e6abe3d5 (.cadence/revues/cadence-L1089.md), reporté sur main 0cdeb7d5", commit: 0cdeb7d578bbc1b175f68ca8ec802f009171a6a1, time: "17:23" }
+    review: { date: 2026-12-12, verdict: "conforme : revue auto 4ade5736 (.cadence/revues/cadence-L1089.md), reporté sur main 0f780236", commit: 0f780236e485abbaad7515513b89fef8a7d1cf5e, time: "18:34" }
     prior_reviews:
       - { date: 2026-12-12, verdict: "non conforme : revue auto dc44f520 (.cadence/revues/cadence-L1089.md), reporté sur main a5302410", commit: a5302410e297025cf06633e5d96e0ed7211b0f40, time: "16:29" }
+      - { date: 2026-12-12, verdict: "non conforme : revue auto e6abe3d5 (.cadence/revues/cadence-L1089.md), reporté sur main 0cdeb7d5", commit: 0cdeb7d578bbc1b175f68ca8ec802f009171a6a1, time: "17:23" }
+    started: 2026-12-12
+    finished: 2026-12-12
   - id: L1090
     title: "A/B au banc : consigne courte de périmètre (« le changement minimal qui satisfait la demande, rien de non demandé ») sur Opus 5.5 (veille #79, proposition 3 ; arXiv 2612.04613 : patchs −40 %, réussite selon le modèle). Risque : correctif non étendu aux cas voisins. Mesure : taille du diff, sorties attendues et demandes tenues, coût, avec et sans ; une seule mesure à la fois, après le test en cours sur les sorties attendues"
     status: done
@@ -7391,6 +7394,11 @@ lots:
     title: "banc de séquence en parallèle : une exception de apres (parallele.ts:138) n'est pas rattrapée comme en série (passage.ts:111) — écriture du JSON de r1 en échec (disque plein, NAS coupé) → code 1, verrou rendu pendant que r2 tourne, r1 sans ligne « non terminée ». Préexistant (L902). Hors périmètre de la revue L1093 du 12-12 (~/projects/developpeur/.cadence/revues/cadence-L1093.md). Mesure : test d'un apres qui lève en parallèle → r1 « non terminée », verrou tenu jusqu'à la fin de r2."
     status: todo
     estimate: 0.1
+    created: 2026-12-12
+  - id: L1175
+    title: "banc complet : un changement pendant le banc (reference: d'une séquence déjà jouée verte, séquence ajoutée à la racine — o.ids figé au départ) rend 0 alors que verifier-publication refuse ; codeFinal (mjs:144) ne relit que les parties reprises, figé par temoins-revue-l1089.test.ts:204. Et passage.ts:292 : un enfant orphelin encore vivant écrit resultat.json dans le r<k>/ du lancement suivant de la même minute. Hors périmètre de la revue 3 de L1089 du 12-12 (~/projects/developpeur/.cadence/revues/cadence-L1089.md). Mesure : tests des trois cas → code ≠ 0 et aucun resultat.json croisé."
+    status: todo
+    estimate: 0.25
     created: 2026-12-12
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }

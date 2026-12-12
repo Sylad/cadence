@@ -290,15 +290,22 @@ The full tour ends with `salon : on (lead.salon ; …)` while the key is on, and
 
 1. the `⚠` lines of the perf header (as in the full tour);
 2. the **questions waiting for an answer**: each `cadence run` of this machine that waits for a reply or a mockup (not a quota), read from
-   the `.cadence-run/` folders next to the projects, with the first line of its question and the command that answers it
-   (`question alpha:L7 (run r1, question posée) : Garder l'ancien format ? — cadence run --reponse r1 "…"`); then the questions the engine
-   raised on its machines and that are still open (`question beta:B2 (moteur) : quel port ?`), one line per lot;
-3. the lines of the engine **addressed to the lead** written since the previous short tour: a gap signalled (`moteur 10:02 UTC : ⚠ trou de
-   25 min sur dark : …`), a lot finished (`FINI`), a launch refused or doubtful, a recovery that failed. The short tour remembers how far it
-   showed the engine's journal (`salon.json` in `CADENCE_HOME`); a journal replaced by a shorter one is read again from its start;
+   the `.cadence-run/` folders next to the projects, with the first text line of its question (a longer question adds the path of the run's
+   state file, key `detail`) and the command that answers it from the lead's folder
+   (`question alpha:L7 (run r1, question posée) : Garder l'ancien format ? — cd alpha && cadence run --reponse r1 "…"`); then the questions
+   the engine raised on its machines and that are still open (`question beta:B2 (moteur) : quel port ?`), one line per lot;
+3. the lines of the engine **addressed to the lead** not yet said read: a gap signalled (`moteur 10:02 UTC : ⚠ trou de 25 min sur dark : …`),
+   a lot finished (`FINI`), a launch refused or doubtful, a recovery that failed; then `moteur : lu → cadence lead tour --court --lu 42`.
+   **Reading consumes nothing**: the position in the engine's journal (`salon.json` in `CADENCE_HOME`) only moves with `--lu <n>`, which
+   records it and prints the short tour from there; a journal replaced by a shorter one is read again from its start;
 4. the slots line, with the evening deadlines of `lead.arret`.
 
-Beyond 30 lines the slots line is still printed, and the line before it counts the rest (`… 15 lignes de plus : …`); the engine lines not
-shown come back at the next short tour. The short tour reads neither the plans nor the repositories of the projects. `--court` is refused
-without `lead.salon: on`, and with `--json`. The skill's rules for the salon are in `skills/lead/SKILL.md` (« Salon mode »). Step 2 of
+Without a `moteur:` key in the `cadence.yaml` of the folder or above it, the engine is not read, and one line says so with the count of this
+machine's runs waiting for an answer (`moteur : non déclaré (…) — seuls les runs de cette machine sont lus : aucun n'attend de réponse`): never
+an empty tour that would pass for « nothing ».
+
+The 30 lines are screen lines, not entries. Beyond them the slots line is still printed, and the line before it counts the rest
+(`… 15 lignes de plus : …`); the engine lines not said read come back at the next short tour. The perf header reads the plans of the
+projects, as in the full tour; nothing else of the projects is read but their runs. `--court` is refused without `lead.salon: on`, and with
+`--json`; `--lu` without `--court`. The skill's rules for the salon are in `skills/lead/SKILL.md` (« Salon mode »). Step 2 of
 L1167 hands the engine's gestures to throwaway sessions.

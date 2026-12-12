@@ -30,7 +30,8 @@ import { readPerf } from '../perf/perf-read.js';
 import { suivant, suivantLine, suivantLines } from '../lead/suivant.js';
 import { tourTenueLines } from '../lead/tenue-tour.js';
 import { tourMoteurLignes } from '../lead/moteur.js';
-import { dossiersDesRuns, lignesVues, moteurDepuis, questionsEnAttente, retenirVues, tourCourt } from '../lead/salon.js';
+import { dossiersDesRuns, ligneSansMoteur, lignesVues, moteurDepuis, questionsEnAttente, retenirVues, tourCourt } from '../lead/salon.js';
+import { trouverMoteur } from '../lead/moteur-config.js';
 import { runsLocaux } from '../salle/salle-local.js';
 import { slotsWithArret } from '../lead/arret.js';
 import { disponibilite, machineLines, raisonAttente } from '../lead/lancement.js';
@@ -183,7 +184,7 @@ export function cmdConfig(c: EarlyCtx): number | null {
 function tourOptions(c: EarlyCtx): { idle: number | undefined; depth: number | undefined; parent: string } {
   const { rest, values, io } = c;
   if (values.ttl !== undefined) throw new RafError('--ttl ne va qu\'avec lead hold');
-  if (rest[0] !== 'tour' || rest.length > 2) throw new RafError('usage : cadence lead tour [dossier] [--idle 3] [--depth n] [--json | --court] | lead priority <projet> --before|--after <projet> [dossier] | lead hold <étiquette> [--ttl minutes] | lead release <étiquette> | lead plafond [<n> | aucun]');
+  if (rest[0] !== 'tour' || rest.length > 2) throw new RafError('usage : cadence lead tour [dossier] [--idle 3] [--depth n] [--json | --court [--lu n]] | lead priority <projet> --before|--after <projet> [dossier] | lead hold <étiquette> [--ttl minutes] | lead release <étiquette> | lead plafond [<n> | aucun]');
   const idle = values.idle === undefined ? undefined : Number(values.idle);
   if (idle !== undefined && !(Number.isInteger(idle) && idle >= 0)) throw new RafError(`--idle invalide : ${values.idle}`);
   const depth = values.depth === undefined ? undefined : Number(values.depth);
@@ -193,27 +194,38 @@ function tourOptions(c: EarlyCtx): { idle: number | undefined; depth: number | u
   return { idle, depth, parent };
 }
 
+/** Le moteur est-il déclaré (clé `moteur:` du cadence.yaml le plus proche, L1081) ? Une clé illisible compte comme déclarée : le moteur l'a dite. */
+function moteurDeclare(parent: string): boolean {
+  try { return trouverMoteur(parent) !== null; } catch { return true; }
+}
+
 /**
- * `cadence lead tour --court` (L1167, D-66) : le tour du salon, `lead.salon: on` exigé dans le cadence.yaml du dossier. Les ⚠ perf, les questions
- * des runs en attente, les lignes « au lead » du moteur depuis le tour court précédent, les créneaux : 30 lignes au plus (src/lead/salon.ts).
- * Il retient jusqu'où il a montré le journal du moteur ; il ne lit ni les plans ni les dépôts des projets.
+ * `cadence lead tour --court` (L1167, D-66) : le tour du salon, `lead.salon: on` exigé dans le cadence.yaml du dossier. Les ⚠ perf (qui lisent les
+ * plans des projets), les questions des runs en attente, les lignes « au lead » du moteur non dites lues, les créneaux : 30 lignes au plus
+ * (src/lead/salon.ts). Une lecture ne consomme rien : seul `--lu <rang>` avance la position retenue dans le journal du moteur.
  */
-function leadTourCourt(parent: string, depth: number | undefined, json: boolean | undefined, io: Io, today: Day): number {
-  if (json) throw new RafError('--court ne va pas avec --json (le tour court est fait pour être lu)');
+function leadTourCourt(parent: string, depth: number | undefined, values: EarlyCtx['values'], io: Io, today: Day): number {
+  if (values.json) throw new RafError('--court ne va pas avec --json (le tour court est fait pour être lu)');
   if (readLeadSalon(parent) !== 'on') {
     throw new RafError(`--court demande lead.salon: on dans ${join(parent, 'cadence.yaml')} (docs/lead.md#the-salon-leadsalon) ; le tour complet : cadence lead tour`);
   }
+  const lu = values.lu === undefined ? undefined : Number(values.lu);
+  if (lu !== undefined && !(Number.isInteger(lu) && lu >= 0)) throw new RafError(`--lu invalide : ${values.lu} (le rang que donne la ligne « moteur : lu → … »)`);
   const home = cadenceHome(io.env);
+  if (lu !== undefined) retenirVues(home, lu, io.now());
   const dossiers = dossiersDesRuns(parent, tourDirs(parent, depth));
   const runs = runsLocaux({ dossiers, machine: 'locale', maintenant: io.now(), bloqueApresMin: Infinity, env: io.env });
   const { cap, setting } = shownCap(io.env);
+  const declare = moteurDeclare(parent);
   const vuesAvant = lignesVues(home);
+  const questions = questionsEnAttente(runs, declare ? home : null, parent);
   const court = tourCourt({
-    perf: tourPerfLines(parent, today), questions: questionsEnAttente(runs, home), moteur: moteurDepuis(home, vuesAvant),
+    perf: tourPerfLines(parent, today),
+    questions: declare ? questions : [ligneSansMoteur(join(parent, 'cadence.yaml'), questions.length), ...questions],
+    moteur: declare ? moteurDepuis(home, vuesAvant) : [],
     creneaux: slotsWithArret(slotsLine(cap, io.now(), setting).line, parent, io.now(), today),
   }, vuesAvant);
   for (const l of court.lignes) io.out(l);
-  if (court.vues !== vuesAvant) retenirVues(home, court.vues, io.now());
   return 0;
 }
 
@@ -227,7 +239,8 @@ export function cmdLead(c: EarlyCtx): number {
   if (rest[0] === 'plafond') return leadPlafond(rest, io);
   if (rest[0] === 'priority') return leadPriority(rest, values.before, values.after, values.depth, io);
   const { idle, depth, parent } = tourOptions(c);
-  if (values.court) return leadTourCourt(parent, depth, values.json, io, today);
+  if (values.court) return leadTourCourt(parent, depth, values, io, today);
+  if (values.lu !== undefined) throw new RafError('--lu ne va qu\'avec lead tour --court');
   const entries = leadTourEntries(parent, today, idle, depth);
   const rows = entries.map((e) => e.row);
   if (values.json) io.out(JSON.stringify(rows, null, 2));

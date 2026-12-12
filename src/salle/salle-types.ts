@@ -38,8 +38,10 @@ export interface RunSalle {
   reprendre?: string;
   /** Son processus est arrêté (interrompu, ou mort en cours de route) : ni en vol ni dans le ciel, dans la ligne repliée sous lui (L1126/t2, point 9). */
   arrete?: boolean;
-  /** En attente d'une réponse : la première ligne de la question posée (L1167, tour court du salon). */
+  /** En attente d'une réponse : la première ligne de texte de la question posée ou de la maquette, et le chemin de la question entière si elle a plus (L1167). */
   question?: string;
+  /** En attente : le dépôt du run, où `cadence run --reponse` le trouve (L1167, tour court du salon). */
+  depot?: string;
 }
 
 /** Un événement du fil de bord : une ligne du journal documenté (heure, type, machine, lot, texte). */

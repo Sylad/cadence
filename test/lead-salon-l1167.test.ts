@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { readLeadSalon, tourSettingsLines } from '../src/lead/lead.js';
 import { TOUR_COURT_MAX, tourCourt } from '../src/lead/salon.js';
+import { validateConfig } from '../src/config/config-set.js';
 import { tempDir } from './helpers.js';
 
 // L1167/t1 (D-66) : le salon, étape 1. Le réglage lead.salon (on|off, défaut off) ; avec on, `cadence lead tour --court` en 30 lignes au plus :
@@ -20,7 +21,9 @@ async function cad(dir: string, home: string, ...argv: string[]) {
 }
 
 /** Un dossier du lead avec son cadence.yaml, et un CADENCE_HOME à lui. */
-function salon(yaml = 'lead:\n  salon: on\n'): { dir: string; home: string } {
+const MOTEUR = 'moteur:\n  machines:\n    - id: dark\n      lancer: \'true\'\n      etat: \'true\'\n';
+
+function salon(yaml = `lead:\n  salon: on\n${MOTEUR}`): { dir: string; home: string } {
   const dir = tempDir();
   writeFileSync(join(dir, 'cadence.yaml'), yaml);
   const home = join(tempDir(), 'home');
@@ -45,6 +48,13 @@ describe('lead.salon (L1167/t1)', () => {
     expect(readLeadSalon(salon('lead:\n  salon: true\n').dir)).toBe('on');
     expect(readLeadSalon(salon('lead:\n  salon: off\n').dir)).toBe('off');
     expect(() => readLeadSalon(salon('lead:\n  salon: parfois\n').dir)).toThrow(/lead\.salon doit être « on » ou « off », pas "parfois"/);
+  });
+
+  it('cadence config set relit lead.salon : une valeur invalide arrête la pose (validateConfig)', () => {
+    const { dir } = salon('lead:\n  salon: parfois\n');
+    expect(() => validateConfig(join(dir, 'cadence.yaml'), dir)).toThrow(/lead\.salon doit être « on » ou « off »/);
+    writeFileSync(join(dir, 'cadence.yaml'), 'lead:\n  salon: on\n');
+    expect(() => validateConfig(join(dir, 'cadence.yaml'), dir)).not.toThrow();
   });
 
   it('le tour complet dit « salon : on » parmi les réglages, rien avec off ; une valeur refusée y a sa ligne d’erreur', () => {
@@ -72,7 +82,36 @@ describe('cadence lead tour --court (L1167/t1)', () => {
     expect(r.out[0]).toMatch(/créneaux libres : \d+ sur \d+/);
   });
 
-  it('questions des runs (machine et moteur, une fois chacune), lignes « au lead » du moteur depuis le tour précédent, 30 lignes au plus', async () => {
+  it('sans moteur déclaré : une ligne le dit, les runs locaux en attente sont montrés, le journal du moteur n’est pas lu', async () => {
+    const { dir, home } = salon('lead:\n  salon: on\n');
+    moteur(home, [ev(0, 'fini', { machine: 'm', projet: 'p', lot: 'L1' })], ['question:p:L2']);
+    const vide = await cad(dir, home, 'lead', 'tour', '--court');
+    expect(vide.out[0]).toBe(`moteur : non déclaré (aucune clé moteur: dans ${join(dir, 'cadence.yaml')} ni au-dessus) — seuls les runs de cette machine sont lus : aucun n'attend de réponse`);
+    expect(vide.out).toHaveLength(2);
+    mkdirSync(join(dir, '.cadence-run'));
+    writeFileSync(join(dir, '.cadence-run', 'alpha-r1.json'), JSON.stringify({ repo: join(dir, 'alpha'), lot: 'L7', debut: '2026-12-12T09:00:00Z', id: 'r1', etat: 'attente', detail: 'Quel port ?' }));
+    const r = await cad(dir, home, 'lead', 'tour', '--court');
+    expect(r.out[0]).toMatch(/seuls les runs de cette machine sont lus : 1 en attente d'une réponse$/);
+    expect(r.out[1]).toBe('question alpha:L7 (run r1, question posée) : Quel port ? — cd alpha && cadence run --reponse r1 "…"');
+    expect(r.out.some((l) => l.includes('p:L'))).toBe(false);
+  });
+
+  it('la question d’une maquette garde sa 1re ligne de texte ; la commande de réponse entre dans le dépôt d’un projet enfant', async () => {
+    const { dir, home } = salon();
+    const projets = join(dir, 'clients');
+    mkdirSync(join(projets, '.cadence-run'), { recursive: true });
+    const etat = { repo: join(projets, 'mon app'), lot: 'L3', debut: '2026-12-12T09:00:00Z', id: 'r5', etat: 'attente',
+      maquette: { etat: 'soumise', dossier: 'docs/specs/x' }, detail: '# \n![maquette](docs/specs/x/maquette.png)\nValider l’écran X ?\n' };
+    writeFileSync(join(projets, '.cadence-run', 'mon app-r5.json'), JSON.stringify(etat));
+    mkdirSync(join(projets, 'mon app', '.cadence'), { recursive: true });
+    writeFileSync(join(projets, 'mon app', '.cadence', 'raf.yaml'), 'lots: []\n');
+    const r = await cad(dir, home, 'lead', 'tour', '--court', '--depth', '2');
+    const q = r.out.find((l) => l.startsWith('question '));
+    expect(q).toContain('(run r5, maquette à valider) : Valider l’écran X ? (question entière : ');
+    expect(q).toMatch(/ — cd 'clients\/mon app' && cadence run --reponse r5 "…"$/);
+  });
+
+  it('questions des runs (machine et moteur, une fois chacune), lignes « au lead » du moteur non dites lues, 30 lignes au plus ; seul --lu avance', async () => {
     const { dir, home } = salon();
     // un run local qui attend une réponse, un autre en quota (pas une question)
     mkdirSync(join(dir, '.cadence-run'));
@@ -91,34 +130,42 @@ describe('cadence lead tour --court (L1167/t1)', () => {
     const r1 = await cad(dir, home, 'lead', 'tour', '--court');
     expect(r1.code).toBe(0);
     expect(r1.out.length).toBe(TOUR_COURT_MAX);
-    expect(r1.out[0]).toBe('question alpha:L7 (run r1, question posée) : Garder l’ancien format ? — cadence run --reponse r1 "…"');
+    expect(r1.out[0]).toBe(`question alpha:L7 (run r1, question posée) : Garder l’ancien format ? (question entière : ${join(dir, '.cadence-run', 'alpha-r1.json')}) — cd alpha && cadence run --reponse r1 "…"`);
     expect(r1.out[1]).toBe('question beta:B2 (moteur) : quel port ?');
     expect(r1.out.filter((l) => l.includes('alpha:L7'))).toHaveLength(1);
     expect(r1.out.some((l) => l.includes('L8'))).toBe(false);
     expect(r1.out[2]).toBe('moteur 10:02 UTC : ⚠ trou de 25 min sur dark : aucun lot tirable');
     expect(r1.out.some((l) => l.includes('B1'))).toBe(false);
-    expect(r1.out.at(-2)).toMatch(/^… 15 lignes de plus : le tour court suivant redit/);
+    expect(r1.out.at(-3)).toBe('moteur : lu → cadence lead tour --court --lu 27');
+    expect(r1.out.at(-2)).toMatch(/^… 16 lignes de plus : les lignes du moteur non dites lues reviennent/);
     expect(r1.out.at(-1)).toMatch(/créneaux libres/);
     const montres = r1.out.filter((l) => / : FINI /.test(l));
-    expect(montres).toHaveLength(25);
-    expect(montres.at(-1)).toBe('moteur 10:27 UTC : FINI beta:F24 sur dark (run x24)');
+    expect(montres).toHaveLength(24);
+    expect(montres.at(-1)).toBe('moteur 10:26 UTC : FINI beta:F23 sur dark (run x23)');
 
-    // le tour court suivant : les FINI non montrés, puis plus rien de ce qui a été dit
-    const r2 = await cad(dir, home, 'lead', 'tour', '--court');
+    // une lecture ne consomme rien : relu sans --lu, le même tour, rien d'écrit
+    expect((await cad(dir, home, 'lead', 'tour', '--court')).out).toEqual(r1.out);
+    expect(existsSync(join(home, 'salon.json'))).toBe(false);
+
+    // --lu 27 : les FINI suivants, puis plus rien de ce qui a été dit lu
+    const r2 = await cad(dir, home, 'lead', 'tour', '--court', '--lu', '27');
     const suite = r2.out.filter((l) => / : FINI /.test(l));
-    expect(suite).toHaveLength(15);
-    expect(suite[0]).toContain('beta:F25');
+    expect(suite).toHaveLength(16);
+    expect(suite[0]).toContain('beta:F24');
     expect(r2.out.some((l) => l.includes('trou de 25 min'))).toBe(false);
-    const r3 = await cad(dir, home, 'lead', 'tour', '--court');
+    expect(r2.out).toContain(`moteur : lu → cadence lead tour --court --lu ${journal.length}`);
+    const r3 = await cad(dir, home, 'lead', 'tour', '--court', '--lu', String(journal.length));
     expect(r3.out.filter((l) => l.startsWith('moteur '))).toEqual([]);
     expect(r3.out.slice(0, 2)).toEqual(r1.out.slice(0, 2)); // les questions restent tant qu'elles attendent
     expect(JSON.parse(readFileSync(join(home, 'salon.json'), 'utf8')).journalVu).toBe(journal.length);
+    expect((await cad(dir, home, 'lead', 'tour', '--court', '--lu', 'x')).err).toMatch(/--lu invalide : x/);
+    expect((await cad(dir, home, 'lead', 'tour', '--lu', '3')).err).toMatch(/--lu ne va qu'avec lead tour --court/);
   });
 
   it('un journal remplacé par un plus court se relit depuis le début', async () => {
     const { dir, home } = salon();
     moteur(home, Array.from({ length: 5 }, (_, i) => ev(i, 'fini', { machine: 'm', projet: 'p', lot: `L${i}` })));
-    await cad(dir, home, 'lead', 'tour', '--court');
+    await cad(dir, home, 'lead', 'tour', '--court', '--lu', '5');
     moteur(home, [ev(0, 'refus', { machine: 'm', projet: 'p', lot: 'L9', cause: 'ssh coupé' })]);
     const r = await cad(dir, home, 'lead', 'tour', '--court');
     expect(r.out[0]).toBe('moteur 10:00 UTC : lancement refusé p:L9 sur m : ssh coupé');
@@ -128,8 +175,9 @@ describe('cadence lead tour --court (L1167/t1)', () => {
 describe('tourCourt, l’assemblage', () => {
   const m = (n: number) => Array.from({ length: n }, (_, i) => ({ ligne: `m${i}`, rang: 10 + i }));
 
-  it('sans dépassement : tout, dans l’ordre perf, questions, moteur, créneaux ; le rang de la dernière ligne du moteur', () => {
-    expect(tourCourt({ perf: ['⚠ p'], questions: ['q'], moteur: m(2), creneaux: ['c'] }, 3)).toEqual({ lignes: ['⚠ p', 'q', 'm0', 'm1', 'c'], vues: 11 });
+  it('sans dépassement : tout, dans l’ordre perf, questions, moteur et sa ligne --lu, créneaux ; le rang de la dernière ligne du moteur', () => {
+    expect(tourCourt({ perf: ['⚠ p'], questions: ['q'], moteur: m(2), creneaux: ['c'] }, 3))
+      .toEqual({ lignes: ['⚠ p', 'q', 'm0', 'm1', 'moteur : lu → cadence lead tour --court --lu 11', 'c'], vues: 11 });
     expect(tourCourt({ perf: [], questions: [], moteur: [], creneaux: ['c'] }, 3)).toEqual({ lignes: ['c'], vues: 3 });
   });
 
@@ -139,5 +187,13 @@ describe('tourCourt, l’assemblage', () => {
     expect(r.lignes.slice(-2)).toEqual(['c', 'arret ✗']);
     expect(r.lignes.at(-3)).toMatch(/^… 16 lignes de plus/);
     expect(r.vues).toBe(7);
+  });
+
+  it('le plafond compte les lignes à l’écran, pas les entrées', () => {
+    const longues = Array.from({ length: 10 }, (_, i) => `q${i}\nsuite${i}\nfin${i}`);
+    const r = tourCourt({ perf: [], questions: longues, moteur: [{ ligne: 'a\nb', rang: 4 }], creneaux: ['c'] }, 0);
+    expect(r.lignes.join('\n').split('\n')).toHaveLength(TOUR_COURT_MAX);
+    expect(r.lignes.at(-2)).toMatch(/^… 4 lignes de plus/);
+    expect(r.vues).toBe(0);
   });
 });

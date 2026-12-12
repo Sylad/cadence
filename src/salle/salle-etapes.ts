@@ -40,6 +40,8 @@ interface Signaux {
   maintenant: Date;
   bloqueApresMin: number;
   machine: string;
+  /** Le fichier d'état lu, où est la question entière (L1167). */
+  fichier?: string;
 }
 
 /** Les états de fin qui attendent quelqu'un : la raison dite à l'humain, et l'étape où le run s'est arrêté. */
@@ -160,12 +162,24 @@ export function nomDuProjet(repo: string, lot?: string): string {
 /** Son processus est arrêté : interrompu, ou mort alors que le run était en cours (L1126/t2 : ni en vol ni dans le ciel). */
 const estArrete = (e: EtatBrut, s: Signaux, statut: StatutRun) => statut === 'bloque' && (e.etat === 'interrompu' || (e.etat === 'en-cours' && !s.vivant));
 
-/** L1167 : la première ligne non vide de la question d'un run en attente (160 signes au plus), pour le tour court du salon ; rien sinon. */
-function questionDe(e: EtatBrut, raison: string): { question?: string } {
-  if (raison !== 'question posée' || typeof e.detail !== 'string') return {};
-  const l = e.detail.split('\n').map((x) => x.trim()).find(Boolean);
-  return l ? { question: l.length > 160 ? `${l.slice(0, 159)}…` : l } : {};
+/** Une ligne sans texte : image, balise, filet, clôture de bloc ou titre vide d'une question en markdown. */
+const sansTexte = (l: string): boolean => /^(!\[[^\]]*\]\([^)]*\)|<[^>]*>|[-*_=]{3,}|```.*|#+)$/.test(l);
+
+/**
+ * L1167 : la première ligne de texte de la question d'un run en attente (une question posée ou une maquette à valider), 160 signes au plus, pour le
+ * tour court du salon ; la question qui a plus que cette ligne donne le chemin de son fichier d'état (clé `detail`). Rien sans question.
+ */
+function questionDe(e: EtatBrut, raison: string, fichier?: string): { question?: string } {
+  if ((raison !== 'question posée' && raison !== 'maquette à valider') || typeof e.detail !== 'string') return {};
+  const lignes = e.detail.split('\n').map((x) => x.trim()).filter(Boolean);
+  const l = lignes.find((x) => !sansTexte(x));
+  if (!l) return {};
+  const coupee = l.length > 160 ? `${l.slice(0, 159)}…` : l;
+  return { question: coupee !== l || lignes.length > 1 ? `${coupee} (question entière : ${fichier ?? 'cadence run --liste'})` : l };
 }
+
+/** L1167 : le dépôt d'un run en attente, où `cadence run --reponse` le trouve. */
+const depotDe = (e: EtatBrut, statut: StatutRun): { depot?: string } => (statut === 'attend' ? { depot: e.repo } : {});
 
 /** Le run de la salle, ou null pour un run clos (--clore). */
 export function runDeEtat(e: EtatBrut, s: Signaux): RunSalle | null {
@@ -178,6 +192,6 @@ export function runDeEtat(e: EtatBrut, s: Signaux): RunSalle | null {
     ...(e.modele ? { modele: e.modele } : {}), ...(typeof e.cout_usd === 'number' ? { cout: e.cout_usd } : {}),
     // L1061 (revue du 11-12) : un run arrêté avant toute session se relance, --reponse le refuse
     ...(statut === 'bloque' || statut === 'attend' ? { reprendre: gesteSansSession(e, !s.vivant) ?? `cadence run --reponse ${e.id} "…"` } : {}), ...(estArrete(e, s, statut) ? { arrete: true } : {}),
-    ...questionDe(e, raison),
+    ...questionDe(e, raison, s.fichier), ...depotDe(e, statut),
   };
 }

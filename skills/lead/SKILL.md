@@ -14,6 +14,9 @@ commands (its CLAUDE.md names them), never with `raf start|done|note|ux|review`.
 
 ## Limits that always apply
 
+In salon mode (`lead.salon: on`, below) the gestures these limits give to the lead — holds, deliveries, `raf review` and `raf ux`
+verdicts, launching a `livreur` — are made by the lot engine and the sessions it starts, never by the salon; the limits bind them.
+
 - **At most as many sessions running at once as the session cap, 2 unless the human set another.** Queue
   the rest. The cap is the human's setting (`CADENCE_MAX_SESSIONS`, 2 by default); the live `cadence run`s and the
   subagents you start count toward it together. Read the cap and the
@@ -55,11 +58,14 @@ decides and settles, and does nothing else. Its context is re-read on every call
 again on every later message.
 
 - **Read `cadence lead tour --court`**, not the full tour: 30 lines at most — the `⚠` of the perf header, the questions of the runs
-  waiting for an answer, the lines the lot engine (`cadence moteur`, L1081) addressed to the lead since the previous short tour, and the
-  slots. Run the full `cadence lead tour` only when the human asks for it or a line points to it.
-- **Make no gesture**: no review, no integration, no push, no delivery, no QA, no fix, and no reading of a whole report, diff or log.
-  The engine launches and recovers the lots; the gestures that remain stay with it and with the sessions it starts.
-- **Settle the questions**: answer a run with the command its line gives (`cadence run --reponse <id> "…"`), under the rules of
+  waiting for an answer, the lines the lot engine (`cadence moteur`, L1081) addressed to the lead and not yet said read, and the
+  slots. Reading consumes nothing: once you have read the engine lines, run the command of their `moteur : lu → … --lu <n>` line.
+  Without a `moteur:` key the tour says so in one line: only this machine's runs are read. Run the full `cadence lead tour` only when
+  the human asks for it or a line points to it.
+- **Make no gesture**: no review, no integration, no push, no delivery, no hold, no QA, no fix, and no reading of a whole report, diff or
+  log. The engine launches and recovers the lots; every gesture, including those of « Limits that always apply », stays with it and with
+  the sessions it starts.
+- **Settle the questions**: answer a run with the command its line gives (`cd alpha && cadence run --reponse <id> "…"`), under the rules of
   `lead.chain`; bring to the human what goes up to the human. One line per decision, noted in the plan.
 - A `⚠` line you cannot settle from its own words goes to the human as it is; do not open the files behind it to find out.
 

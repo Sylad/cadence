@@ -63,7 +63,7 @@ function runDuFichier(f: string, o: LectureLocale, vus: Set<string>): RunSalle |
   if (!VIVANTS.has(e.etat) && o.maintenant.getTime() - dernierMs > FENETRE_MS) return null;
   return runDeEtat(e, {
     vivant: e.etat !== 'en-cours' || verrouVivant(verrou), dernier: new Date(dernierMs || Date.parse(e.debut)).toISOString(),
-    maintenant: o.maintenant, bloqueApresMin: o.bloqueApresMin, machine: o.machine,
+    maintenant: o.maintenant, bloqueApresMin: o.bloqueApresMin, machine: o.machine, fichier: f,
   });
 }
 

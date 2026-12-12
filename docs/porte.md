@@ -22,7 +22,7 @@ gate part of the old `orchestrate-gate.md`. The acceptance tests of a screen hav
 porte:
   build: npx tsc --noEmit          # played first: the tests may read what it produces (L333)
   test: npx vitest run             # the suite: a string, or a list of parts (below)
-  testReplay: "npx vitest run --minWorkers=1 --maxWorkers=$CADENCE_TEST_WORKERS {files}"   # a red test replayed alone
+  testReplay: "npx vitest run --maxWorkers=$CADENCE_TEST_WORKERS {files}"   # a red test replayed alone
   testRelated: "npx vitest related --run {files}"   # the targeted gate of cadence run (run.fastGate)
   worktreeDeps: [node_modules]     # what a throwaway copy takes from the main tree
   worktreeFiles: [.termes-prives]  # ignored files the tests read, copied into the throwaway copy and the run's worktree too (L789, L1023)

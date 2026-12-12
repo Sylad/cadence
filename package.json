@@ -119,6 +119,8 @@
     "scripts/porte-rapide.d.mts",
     "scripts/verrou-banc.mjs",
     "scripts/verrou-banc.d.mts",
+    "scripts/temoins-calibrage.mjs",
+    "scripts/temoins-calibrage.d.mts",
     "scripts/commandes-du-brief.mjs",
     "scripts/commandes-du-brief.d.mts",
     "scripts/causes-v1.mjs",

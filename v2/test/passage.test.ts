@@ -286,11 +286,15 @@ describe('passage d\'une séquence', () => {
 
   it('R35 : les sorties attendues des secrets vont au juge mécanique (toutes étapes, avec leur k) ; JSON sans elles = jugement refusé', () => {
     const { r, d } = racine(), sec = join(r, 'secrets', 'sequences', 's1', 'sequence-secrets.yaml');
-    writeFileSync(sec, `${readFileSync(sec, 'utf8')}sorties:\n  3: [légende du globe en D/A quand D/A est choisi]\n  1: [cartouche à 3 h]\n`);
+    sh(join(r, 'projet'), `git checkout -q -b solution && echo lot > solution.txt && git add solution.txt && ${GIT} commit -q -m solution && git checkout -q main`); // L1089 : témoin « oui »
+    writeFileSync(sec, `${readFileSync(sec, 'utf8')}reference: solution\nsorties:\n  3: [légende du globe en D/A quand D/A est choisi]\n  1: [cartouche à 3 h]\n`);
     writeFileSync(join(dirname(sec), 'mesure.md'), '## Écran\nnpm run start:local\n'); // B1
     const { exec, vu } = faux(r, d, {});
     const res = passageSequence(opts(r, exec));
+    expect(vu.juges[0]).toMatch(/Deux copies de plus, \S+\/meca\/T et \S+\/meca\/U/); // L1089 : les témoins au même juge, dans la même passe
+    expect(vu.juges.some((p) => p.includes('temoins.T.sorties : i attendus [1, 2]'))).toBe(true);
     expect(res.sorties_attendues).toBe(2);
+    expect(res.reference).toBe(sh(join(r, 'projet'), 'git rev-parse solution').trim()); // D-87 : deux solutions différentes ne donnent pas le même rapport
     expect(vu.juges[0]).toContain('S1 (i=1). étape 1 : cartouche à 3 h\nS2 (i=2). étape 3 : légende du globe en D/A quand D/A est choisi');
     expect(vu.juges[0]).toContain(join(dirname(sec), 'mesure.md')); // B1 : le juge lit le mesure.md des secrets de la séquence
     expect(vu.juges.some((p) => p.includes('sorties : i attendus [1, 2] dans l\'ordre, sans doublon ; reçus [] (manquants : 1, 2)'))).toBe(true); // M2 : relance précise

@@ -280,6 +280,8 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // l'issue citée par la demande) ; la règle (ghHorsLecture : sous-commandes de lecture, gh api en GET) vit dans scripts/commandes-du-brief.mjs, sans ligne tassée.
   // L993 : bench 3555 (+125), sequence 1204 (+5), mesure 4759 (hausses du lead du 09-12, option A) : recette d'écran des bras d'une étape visible (ecran.ts)
   // et temps « app + Playwright » par étape (tempsEcran, colonne du rapport) ; la recette vit dans v2/scripts/ecran.mjs, sans ligne tassée.
+  // L1089 : bench 3606 (+51), sequence 1220 (+16), mesure 4826 (hausse du lead du 11-12) : témoins de calibrage des sorties attendues (base « non »,
+  // solution de référence « oui ») posés et relus au juge mécanique, `reference` au chargement, critère des sorties ; le calcul pur vit dans scripts/temoins-calibrage.mjs, sans ligne tassée.
   it('les groupes sont ceux de R29 (noyau, mesure) et chaque total est la somme de ses modules (L951 : plus de budget fictif où puiser)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
     for (const g of Object.values(budget)) expect(g.total).toBe(Object.values(g.modules).reduce((a, b) => a + b, 0));

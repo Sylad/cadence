@@ -7,6 +7,7 @@ import type { Base, MesureEtape, ResultatSequence } from '../src/sequence/passag
 import { sequence } from '../src/sequence/cli.js';
 import { ioTest } from './cli.test.js';
 import { dossierTemp } from './temp.js';
+import { temoinsTenus } from './temoins.js';
 
 // L882 : le juge des sorties variait sur une même preuve. Le 22-11 court r1, S1 (grand D/A au réglage par défaut) reçoit « oui » chez les
 // deux bras avec la preuve « au réglage par défaut (croix OMM) la lettre reste petite ≈ 20 px comme la base » ; le 25-11, la même
@@ -27,7 +28,7 @@ function relecteur(verdicts: (preuves: string[]) => string[], briefs: string[] =
   };
 }
 /** Le relecteur attendu : « non » dès que la preuve montre la petite lettre au réglage par défaut. */
-const selonPreuve = (l: string[]) => l.map((p) => (/≈ 20 px/.test(p) ? 'non' : 'oui'));
+const selonPreuve = (l: string[]) => l.map((p) => (/≈ 20 px|^témoin non/.test(p) ? 'non' : 'oui')); // L1089 : la preuve du témoin « non » reste « non »
 
 describe('L882 : relirePreuves, même verdict à preuve égale', () => {
   it('le cas du 22-11 court r1 : « oui » à l\'écran, « non » sur sa preuve, chez les deux bras ; le verdict de l\'écran est gardé à part', () => {
@@ -66,7 +67,7 @@ const base = (): Base => ({ suite: { passes: 10, total: 10 }, build_ok: true, ma
 const rapport = (cand: SortieJugee[]): ResultatSequence => ({ run: 'r', sequence: 'aether-b68-court', clones: { c1: 'A', c2: 'cadence-run' },
   base: { A: base(), 'cadence-run': base() }, reglages_utilisateur: [], sorties_attendues: 2,
   etapes: { A: [etape(1)], 'cadence-run': [etape(1)] },
-  jugement: { meca: { A: meca([so('oui', 'captures-sorties-X/s1.png : D 32 px par défaut'), so('oui', 'légende D/A', 2, 'légende D/A')]), 'cadence-run': meca(cand) },
+  jugement: { meca: { A: meca([so('oui', 'captures-sorties-X/s1.png : D 32 px par défaut'), so('oui', 'légende D/A', 2, 'légende D/A')]), 'cadence-run': meca(cand) }, temoins: temoinsTenus(2),
     remplaces: [], defauts: {}, prefere: 'egal', ui: 'na', raisons: '' } });
 
 describe('L882 : bench sequence --rejuger --preuves relit les preuves écrites avant de rejuger', () => {
@@ -81,12 +82,21 @@ describe('L882 : bench sequence --rejuger --preuves relit les preuves écrites a
     const exec: Executeur = (args, o) => { vus.push(args); return relecteur(selonPreuve)(args, o); };
     expect(await sequence(['--rejuger', 'p1.json', '--preuves', '--juge', 'sonnet'], io, { exec })).toBe(1);
     const s = io.sortie.join('\n');
-    expect(s).toContain('  preuves : 4 relues, 1 verdict(s) changé(s) (L882)');
+    expect(s).toContain('  preuves : 8 relues, 1 verdict(s) changé(s) (L882), témoins compris (L1089)');
     expect(s).toContain(`  S1 cadence-run (étape 1) : oui au passage, non sur sa preuve — ${S1} (${P22})`);
     expect(s).toMatch(/p1\.json : VERT au passage, ROUGE rejugé .* rouges : sorties attendues vérifiées/);
     expect(s).toMatch(/sorties attendues vérifiées : 1\/2 contre 2\/2/);
     expect(vus[0][vus[0].indexOf('--model') + 1]).toBe('sonnet');
     expect(readdirSync(r).sort()).toEqual(['rapports']);
+  });
+  it('L1089 : les preuves des témoins sont relues avec celles des bras ; un témoin que sa preuve contredit rend sa sortie non mesurable', async () => {
+    const r = racine(), io = ioTest({ BENCH_ROOT: r, HOME: r });
+    expect(await sequence(['--rejuger', 'p1.json', '--preuves'], io, { exec: relecteur((l) => l.map(() => 'oui')) })).toBe(1); // le témoin de la base relu « oui »
+    expect(io.sortie.join('\n')).toMatch(/sorties attendues vérifiées : non mesuré : aucune sortie observable ; .*sans changement \(la base\) : oui \(témoin non\), attendu non/);
+    const s = io.sortie.join('\n'); // D-87 : la ligne « témoins compris » compte et nomme aussi les verdicts de témoins changés
+    expect(s).toContain('  preuves : 8 relues, 2 verdict(s) changé(s) (L882), témoins compris (L1089)');
+    expect(s).toContain('  S1 témoin base (étape 1) : non au passage, oui sur sa preuve — S1 (témoin non)');
+    expect(s).toContain('  S2 témoin base (étape 1) : non au passage, oui sur sa preuve — S2 (témoin non)');
   });
   it('rejuger deux fois les mêmes preuves donne les mêmes verdicts ; sans --preuves, le verdict des sorties n\'est pas relu', async () => {
     const r = racine(), un = ioTest({ BENCH_ROOT: r, HOME: r }), deux = ioTest({ BENCH_ROOT: r, HOME: r });
@@ -102,7 +112,7 @@ describe('L882 : bench sequence --rejuger --preuves relit les preuves écrites a
     expect(io.sortie.join('\n')).toContain(`- cadence-run étape 1 : non (relu sur la preuve, oui au juge de l'écran, L882) — ${S1}`);
     const ko = ioTest({ BENCH_ROOT: r, HOME: r });
     expect(await sequence(['--rejuger', 'p1.json', '--preuves'], ko, { exec: relecteur(() => ['peut-être']) })).toBe(2);
-    expect(ko.erreurs.at(-1)).toMatch(/relecture des preuves en échec : verdicts : une liste de 4 valeurs attendue/);
+    expect(ko.erreurs.at(-1)).toMatch(/relecture des preuves en échec : verdicts : une liste de 8 valeurs attendue/);
     const u = ioTest({ BENCH_ROOT: r, HOME: r });
     expect(await sequence(['--rejuger', 'p1.json', '--juge', 'opus'], u)).toBe(2);
     expect(u.erreurs.at(-1)).toMatch(/--juge ne sert qu'avec --preuves\)$/);

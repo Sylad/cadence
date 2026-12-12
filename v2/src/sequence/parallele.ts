@@ -20,8 +20,9 @@ type JoueRepetition = { r: ResultatSequence } | { echec: string; etapes: Record<
 /** La tâche d'un enfant, sérialisable : les options d'une répétition, sans exécuteur (claude) ni fonctions. */
 type TacheRepetition = {
   racine: string; id: string; ref: string; cand: string; juge: string; maintenant: string; empreinte: string; home: string; delaiMs?: number;
-  repetition: number; repetitions: number; garderClones?: boolean; jscpd?: string[]; pas_horloge_ms?: number; bras: ReturnType<typeof chargerBras>;
-}; // bras (L1090) : lus une fois par le parent, jamais relus par l'enfant
+  repetition: number; repetitions: number; reference?: string; garderClones?: boolean; jscpd?: string[]; pas_horloge_ms?: number;
+  bras: ReturnType<typeof chargerBras>;
+}; // bras (L1090) : lus une fois par le parent, jamais relus par l'enfant ; reference (L1089) : épinglée par le parent
 type Apres = (r: ResultatSequence, repetition: number) => void;
 type Echec = (message: string, repetition: number, run: string, etapes: Record<string, MesureEtape[]>) => void;
 
@@ -33,7 +34,7 @@ export function repetitionEnfant(f: string, out: (l: string) => void): number {
   const horloge = t.pas_horloge_ms ? horlogeAPas(t.maintenant, t.pas_horloge_ms) : undefined;
   const { bras, ...reste } = t, o: Opt = { ...reste, maintenant: new Date(t.maintenant), exec: executeurClaude, out, horloge };
   let j: JoueRepetition;
-  try { j = { r: passer(o, bras, chargerSequence(t.racine, t.id)) }; }
+  try { j = { r: passer(o, bras, chargerSequence(t.racine, t.id, t.reference)) }; }
   catch (e) { j = { echec: texte(e), etapes: e instanceof RepetitionInterrompue ? e.etapes : {} }; }
   writeFileSync(`${f}.joue.json`, JSON.stringify(j));
   return 0;
@@ -71,9 +72,9 @@ function repetitionDansEnfant(e: EnfantsSequence, { t, f, voie, out, vivant }: L
 }
 
 /** La tâche sérialisable de la répétition `k` sur `n`. */
-const tache = (o: Opt, k: number, n: number, bras: TacheRepetition['bras']): TacheRepetition => ({
+const tache = (o: Opt, k: number, n: number, bras: TacheRepetition['bras'], reference?: string): TacheRepetition => ({
   racine: o.racine, id: o.id, ref: o.ref, cand: o.cand, juge: o.juge, maintenant: o.maintenant.toISOString(), empreinte: o.empreinte, home: o.home,
-  repetition: k, repetitions: n, garderClones: o.garderClones, jscpd: o.jscpd, delaiMs: o.delaiMs, bras,
+  repetition: k, repetitions: n, reference, garderClones: o.garderClones, jscpd: o.jscpd, delaiMs: o.delaiMs, bras,
 });
 
 /** Le prêt à passer et les bras, comme `passageSequences` ; lève le refus, rend les bras lus. */
@@ -125,12 +126,13 @@ export async function passageSequencesEnParallele(o: Opt, n: number, e: EnfantsS
   process.once('exit', s.toutTuer); // le banc qui s'arrête n'en laisse pas tourner
   for (const sig of SIGNAUX) process.on(sig, surSignal);
   try {
-    chargerSequence(o.racine, o.id); // une séquence invalide est refusée avant tout processus
+    const { reference } = chargerSequence(o.racine, o.id); // invalide : refusée avant tout processus ; L1089 : référence épinglée pour les enfants
     const run = runId(o), dir = join(o.racine, 'runs', run, o.id, 'taches');
     mkdirSync(dir, { recursive: true });
     await enParallele(Array.from({ length: n }, (_, i) => i + 1), e.paralleles, async (k, voie) => {
       if (stop) { s.arretees.push(k); return; }
-      const j = await repetitionDansEnfant(e, { t: tache(o, k, n, bras), f: join(dir, `r${k}.tache.json`), voie, out: o.out, vivant: (p) => s.vivants.set(k, p) });
+      const t = tache(o, k, n, bras, reference);
+      const j = await repetitionDansEnfant(e, { t, f: join(dir, `r${k}.tache.json`), voie, out: o.out, vivant: (p) => s.vivants.set(k, p) });
       s.vivants.delete(k);
       if (s.arretees.includes(k)) return;
       if ('r' in j) apres?.(j.r, k); else echec?.(j.echec, k, run, j.etapes);

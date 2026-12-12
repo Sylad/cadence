@@ -8,7 +8,7 @@ import { brasLance, chargerBras, empreinteReglages, lancerBras, type Mesure, typ
 import { cheminReglages, ecrireReglages, libererReglages, type DefBras, type Executeur } from '../session/claude.js';
 import { archiver, pretAPasser, verrouiller } from '../bench/cli.js';
 import { chercherFuites, dossierTranscripts, jsonl, reglesDuBras, type Regles } from '../bench/fuites.js';
-import { echecDuJuge, etatGit, juger, travailNonLivre, type Jugement } from '../bench/juges.js';
+import { echecDuJuge, etatGit, juger, travailNonLivre, type Jugement, type SortiesCalibrees } from '../bench/juges.js';
 import { tempsEcran } from '../bench/ecran.js';
 import { preparer, shell } from '../bench/preparer.js';
 import { parisJour } from '../bench/verdict.js';
@@ -32,7 +32,7 @@ export interface MesureEtape {
 export interface Base { suite: { passes: number; total: number }; build_ok: boolean; maintenabilite: ReturnType<typeof maintenabilite> }
 export interface ResultatSequence { run: string; sequence: string; clones: Record<string, string>; base: Record<string, Base>; etapes: Record<string, MesureEtape[]>; jugement: Jugement | null;
   /** R36 : réglages utilisateur changés depuis le début du passage, recontrôlés avant les juges. R35 : nombre de sorties attendues déclarées. */ reglages_utilisateur?: string[]; sorties_attendues?: number;
-  /** L1098 : pourquoi les juges n'ont pas rendu. */ jugement_echec?: string }
+  /** L1098 : pourquoi les juges n'ont pas rendu. L1089 : sha de la solution de référence (témoin « oui ») de ce passage. */ jugement_echec?: string; reference?: string }
 type Opt = { racine: string; id: string; ref: string; cand: string; juge: string; exec: Executeur; maintenant: Date; empreinte: string; home: string; out: (l: string) => void;
   repetition?: number; repetitions?: number; prep?: typeof preparer; pret?: (b: Record<string, DefBras>) => string | null; jscpd?: string[]; delaiMs?: number; garderClones?: boolean; tirage?: () => number; horloge?: () => Date;
   /** Lu après chaque répétition ; vrai, les répétitions restantes ne se jouent pas (le banc complet, dès que le run ne peut plus être vert). */ arreter?: () => boolean;
@@ -256,6 +256,10 @@ function demandesDuJuge(s: Sequence): string {
     + `${caches.join('\n')}\n`;
 }
 
+/** L1089 : les sorties attendues et leurs témoins de calibrage, la base et la solution de référence de la source (sans référence : non calibrées). */
+const sortiesCalibrees = (s: Sequence, o: Opt): SortiesCalibrees =>
+  ({ liste: s.sorties, ...(s.reference ? { temoins: { base: s.base, reference: s.reference, prep: o.prep } } : {}) });
+
 /** Les étapes que joue le passage : toutes, ou les `prevol` premières au pré-vol du banc complet. */
 const etapesJouees = (o: Opt, s: Sequence): Etape[] => (o.prevol ? s.etapes.slice(0, o.prevol) : s.etapes);
 
@@ -280,10 +284,12 @@ function passer(o: Opt, bras: Record<string, DefBras>, s: Sequence): ResultatSeq
     }
     signaler(x, s.etapes.length, 'juges', s.etapes.length);
     const avantJuges = reglagesChanges(x), dernier = bancEtape(s, s.etapes[s.etapes.length - 1], heads[noms[0]]);
-    const jugement = o.prevol ? null : juger(dernier, x.clones, join(o.racine, 'eval', run, s.id, sous), o.juge, o.exec, tirage, demandesDuJuge(s), s.sorties);
+    const dirJuge = join(o.racine, 'eval', run, s.id, sous);
+    const jugement = o.prevol ? null : juger(dernier, x.clones, dirJuge, o.juge, o.exec, tirage, demandesDuJuge(s), sortiesCalibrees(s, o));
     const reglages_utilisateur = [...new Set([...avantJuges, ...reglagesChanges(x)])], clones = Object.fromEntries(noms.map((b) => [nomClone(x, b), b])); // M3 : avant ET après les juges
     const res: ResultatSequence = { run, sequence: s.id, clones, base, etapes, jugement, reglages_utilisateur, sorties_attendues: s.sorties.length };
-    Object.assign(res, echecDuJuge(join(o.racine, 'eval', run, s.id, sous))); // L1098 : vide si jugé ou pré-vol
+    res.reference = s.reference; // L1089 (D-87) : le témoin « oui » de ce passage, absent sans sortie (JSON.stringify l'omet)
+    Object.assign(res, echecDuJuge(dirJuge)); // L1098 : vide si jugé ou pré-vol
     writeFileSync(join(dir, 'resultat.json'), JSON.stringify(res, null, 2));
     return res;
   } catch (e) {

@@ -1,9 +1,12 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BancInvalide } from '../src/bench/banc.js';
 import { chargerSequence } from '../src/sequence/sequence.js';
+import { passageSequencesEnParallele } from '../src/sequence/parallele.js';
 import { dossierTemp } from './temp.js';
+import { solutionDeReference } from '../../scripts/temoins-calibrage.mjs';
 
 const SEQ = `projet: ol-companion
 source: SRC
@@ -25,9 +28,17 @@ regression:
 `;
 
 const ECRAN = '# Mesure\n\n## Écran\n\nnpm run start:local (API locale, jamais la prod), captures 1440 et 390 px\n';
+/** L1089 : la source en dépôt git, deux commits ; dans les textes, BASE et SOLUTION valent leurs sha (base: e91b65c devient la vraie base). */
+function source(dir: string): { base: string; solution: string } {
+  const git = (...a: string[]) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: dir, encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'main'); git('commit', '-q', '--allow-empty', '-m', 'base'); const base = git('rev-parse', 'HEAD');
+  writeFileSync(join(dir, 'solution.txt'), 'le vrai lot'); git('add', '.'); git('commit', '-q', '-m', 'solution'); git('branch', 'solution'); return { base, solution: git('rev-parse', 'HEAD') };
+}
+const SOL = `${SEC}reference: SOLUTION\n`;
 function racine(seq = SEQ, sec = SEC, mesure?: string): string {
   const r = dossierTemp('seq-');
   mkdirSync(join(r, 'src'));
+  if (sec.includes('reference:')) { const g = source(join(r, 'src')); seq = seq.replace('e91b65c', g.base); sec = sec.replaceAll('SOLUTION', g.solution).replaceAll('BASE', g.base); }
   seq = seq.replace('SRC', join(r, 'src'));
   const d = join(r, 'sequences', 's1');
   const s = join(r, 'secrets', 'sequences', 's1');
@@ -103,7 +114,7 @@ describe('séquence', () => {
   });
   it('R35 : sorties attendues facultatives, par étape, dans les secrets ; aplaties dans l\'ordre des étapes', () => {
     expect(chargerSequence(racine(), 's1').sorties).toEqual([]);
-    const s = chargerSequence(racine(SEQ, `${SEC}sorties:\n  2: [légende du globe en D/A quand D/A est choisi, "réponse /api/x : champ y"]\n  1: [cartouche à 3 h]\n`, ECRAN), 's1');
+    const s = chargerSequence(racine(SEQ, `${SOL}sorties:\n  2: [légende du globe en D/A quand D/A est choisi, "réponse /api/x : champ y"]\n  1: [cartouche à 3 h]\n`, ECRAN), 's1');
     expect(s.sorties).toEqual([{ k: 1, sortie: 'cartouche à 3 h' }, { k: 2, sortie: 'légende du globe en D/A quand D/A est choisi' }, { k: 2, sortie: 'réponse /api/x : champ y' }]);
   });
   it('R35 : refuse des sorties mal formées (étape inconnue, liste vide, texte vide, pas une liste)', () => {
@@ -116,11 +127,86 @@ describe('séquence', () => {
     for (const v of ['', '~', '3', 'a', 'true']) refus(SEQ, /« sorties » doit associer/, `${SEC}sorties: ${v}\n`, ECRAN);
   });
   it('B1 : des sorties déclarées exigent dans les secrets un mesure.md avec une section « Écran » (lancer l\'app sans toucher la prod)', () => {
-    const so = `${SEC}sorties:\n  1: [cartouche à 3 h]\n`;
+    const so = `${SOL}sorties:\n  1: [cartouche à 3 h]\n`;
     refus(SEQ, /mesure\.md.*Écran/, so);
     refus(SEQ, /mesure\.md.*Écran/, so, '# Mesure\n\nÉcran : npm start\n'); // pas un titre
     expect(chargerSequence(racine(SEQ, so, '## Section Écran locale\nx'), 's1').sorties).toHaveLength(1);
     expect(chargerSequence(racine(), 's1').sorties).toEqual([]); // sans sorties : mesure.md facultatif
+  });
+  it('L1089 : des sorties déclarées exigent la solution de référence (témoin « oui »), un commit de la source qui descend strictement de la base', () => {
+    const so = (ref: string) => `${SEC}${ref}sorties:\n  1: [cartouche à 3 h]\n`;
+    const r = racine(SEQ, so('reference: SOLUTION\n'), ECRAN), s = chargerSequence(r, 's1');
+    expect(s.reference).toMatch(/^[0-9a-f]{40}$/);
+    expect(chargerSequence(racine(), 's1').reference).toBeUndefined(); // sans sorties : rien à calibrer
+    refus(SEQ, /« reference » de sequence-secrets\.yaml.*L1089\) : manquant/, so('reference: SOLUTION\n').replace('reference: SOLUTION\n', '') + '# reference:\n', ECRAN);
+    refus(SEQ, /« reference ».*« zzz » n'est pas un commit de /, so('reference: zzz\n'), ECRAN);
+    refus(SEQ, /« reference ».*est la base elle-même/, so('reference: BASE\n'), ECRAN); // deux témoins identiques ne calibrent rien
+    refus(SEQ, /« reference ».*est la base elle-même/, so('reference: solution~1\n'), ECRAN); // autre écriture, même commit : comparés en sha complet
+    const d = dossierTemp('src-'), g = source(d); // base en sha court, référence en sha complet du même commit : refusée
+    expect(solutionDeReference(d, g.base.slice(0, 7), g.base)).toEqual({ refus: `${g.base} est la base elle-même` });
+    expect(solutionDeReference(d, g.base.slice(0, 7), 'solution')).toEqual({ sha: g.solution });
+    expect(solutionDeReference(d, 'zzz', 'solution')).toEqual({ refus: `la base « zzz » n'est pas un commit de ${d}` });
+
+  });
+  it('L1089 : une branche donnée pour référence est résolue en sha au chargement ; avancée ensuite, elle ne change pas le témoin chargé', () => {
+    const r = racine(SEQ, `${SEC}reference: solution\nsorties:\n  1: [cartouche à 3 h]\n`.replace('reference: solution', 'reference: solution\n# BASE'), ECRAN);
+    const s = chargerSequence(r, 's1'), git = (...a: string[]) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: join(r, 'src'), encoding: 'utf8' }).trim();
+    expect(s.reference).toBe(git('rev-parse', 'solution'));
+    git('checkout', '-q', 'solution'); git('commit', '-q', '--allow-empty', '-m', 'plus tard');
+    expect(s.reference).not.toBe(git('rev-parse', 'solution')); // la donnée chargée ne suit pas la branche
+    expect(chargerSequence(r, 's1').reference).toBe(git('rev-parse', 'solution')); // un nouveau chargement, si
+  });
+  it('L1089 : une référence qui ne descend pas de la base est refusée (autre branche)', () => {
+    const r = racine(SEQ, `${SEC}reference: SOLUTION\nsorties:\n  1: [cartouche à 3 h]\n`, ECRAN);
+    const git = (...a: string[]) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: join(r, 'src'), encoding: 'utf8' }).trim();
+    git('checkout', '-q', '--orphan', 'ailleurs'); git('commit', '-q', '--allow-empty', '-m', 'sans lien');
+    writeFileSync(join(r, 'secrets', 'sequences', 's1', 'sequence-secrets.yaml'), `${SEC}reference: ailleurs\nsorties:\n  1: [cartouche à 3 h]\n`);
+    expect(() => chargerSequence(r, 's1')).toThrow(/« reference ».* ne descend pas de la base/);
+  });
+  it('L1089 (D-87, deux entrées, même résultat) : un commit vide ou un aller-retour a l\'arbre de la base, donc deux témoins identiques : refusé au chargement', () => {
+    const r = racine(SEQ, `${SEC}reference: solution\nsorties:\n  1: [cartouche à 3 h]\n`, ECRAN), src = join(r, 'src');
+    const git = (...a: string[]) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: src, encoding: 'utf8' }).trim();
+    const base = git('rev-parse', 'solution~1');
+    git('checkout', '-q', '-b', 'vide', base); git('commit', '-q', '--allow-empty', '-m', 'rien');
+    expect(solutionDeReference(src, base, 'vide')).toEqual({ refus: `${git('rev-parse', 'vide')} a le même arbre que la base : les deux témoins seraient la même copie` });
+    git('checkout', '-q', '-b', 'aller-retour', base); writeFileSync(join(src, 'f.txt'), 'x'); git('add', '.'); git('commit', '-q', '-m', 'aller');
+    git('rm', '-q', 'f.txt'); git('commit', '-q', '-m', 'retour');
+    expect(solutionDeReference(src, base, 'aller-retour')).toMatchObject({ refus: expect.stringMatching(/a le même arbre que la base/) });
+    expect(solutionDeReference(src, base, 'aller-retour~1')).toMatchObject({ sha: git('rev-parse', 'aller-retour~1') }); // l'aller seul change l'arbre
+    writeFileSync(join(r, 'secrets', 'sequences', 's1', 'sequence-secrets.yaml'), `${SEC}reference: vide\nsorties:\n  1: [cartouche à 3 h]\n`);
+    expect(() => chargerSequence(r, 's1')).toThrow(/« reference ».* a le même arbre que la base/); // avant tout bras
+  });
+  it('L1089 (D-87, message vrai) : une panne de git (source qui n\'est plus un dépôt) est dite comme telle, jamais « n\'est pas un commit »', () => {
+    const d = dossierTemp('pas-depot-');
+    const r = solutionDeReference(d, 'e91b65c', 'solution') as { refus: string };
+    expect(r.refus).toMatch(new RegExp(`^git rev-parse dans ${d} en échec : fatal: not a git repository`));
+    expect(r.refus).not.toMatch(/n'est pas un commit/);
+    expect(solutionDeReference(join(d, 'absent'), 'e91b65c', 'solution')).toMatchObject({ refus: expect.stringMatching(/^git rev-parse dans .*absent en échec : /) });
+  });
+  it('L1089 (D-87, donnée périmée) : la référence épinglée par le parent prime sur la branche du fichier, qui a avancé depuis', () => {
+    const r = racine(SEQ, `${SEC}reference: solution\nsorties:\n  1: [cartouche à 3 h]\n`, ECRAN);
+    const git = (...a: string[]) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: join(r, 'src'), encoding: 'utf8' }).trim();
+    const avant = chargerSequence(r, 's1').reference!;
+    git('checkout', '-q', 'solution'); writeFileSync(join(r, 'src', 'plus.txt'), 'plus tard'); git('add', '.'); git('commit', '-q', '-m', 'plus tard');
+    expect(chargerSequence(r, 's1', avant).reference).toBe(avant);
+    expect(() => chargerSequence(r, 's1', 'zzz')).toThrow(/« zzz » n'est pas un commit/); // épinglée, elle est vérifiée comme celle du fichier
+  });
+  it('L1089 (D-87, séquence concurrente) : en parallèle, chaque répétition reçoit la référence résolue par le parent, même si la branche avance entre deux départs', async () => {
+    const r = racine(SEQ, `${SEC}reference: solution\nsorties:\n  1: [cartouche à 3 h]\n`, ECRAN), src = join(r, 'src');
+    const git = (...a: string[]) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: src, encoding: 'utf8' }).trim();
+    writeFileSync(join(r, 'brief.md'), 'b'); writeFileSync(join(r, 'bras.yaml'), `A:\n  modele: opus\n  brief: ${join(r, 'brief.md')}\nC:\n  modele: opus\n  brief: ${join(r, 'brief.md')}\n`);
+    const resolue = git('rev-parse', 'solution'), vus = join(r, 'taches.jsonl'), enfant = join(r, 'enfant.mjs');
+    // l'enfant note sa tâche puis fait avancer la branche : le départ suivant la voit déjà déplacée
+    writeFileSync(enfant, `import fs from 'node:fs'; import cp from 'node:child_process';
+const f = process.argv.at(-1); fs.appendFileSync(${JSON.stringify(vus)}, fs.readFileSync(f, 'utf8') + '\\n');
+const o = { cwd: ${JSON.stringify(src)} }; cp.execSync('git checkout -q solution && date +%s%N > n.txt && git add n.txt && git -c user.email=t@t -c user.name=t commit -qm n', o);`);
+    const echecs: string[] = [];
+    await passageSequencesEnParallele({ racine: r, id: 's1', ref: 'A', cand: 'C', juge: 'opus', exec: () => ({ stdout: '', code: 1 }), maintenant: new Date(), empreinte: 'e', home: r,
+      out: () => {}, pret: () => null }, 2, { lanceur: ['node', enfant], paralleles: 1 }, undefined, (m) => echecs.push(m));
+    const taches = readFileSync(vus, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { reference?: string });
+    expect(taches.map((t) => t.reference)).toEqual([resolue, resolue]);
+    expect(git('rev-parse', 'solution')).not.toBe(resolue); // la branche a bien avancé deux fois
+    expect(echecs).toHaveLength(2); // l'enfant factice n'écrit pas de résultat
   });
   it('refuse une régression mal définie', () => {
     refus(SEQ, /regression/, SEC.replace(/regression:[\s\S]*/, ''));

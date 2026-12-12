@@ -18,8 +18,8 @@ export function shell(quoi: string, cmd: string, cwd: string, log: string, delai
   } finally { closeSync(fd); }
 }
 
-/** Clone de travail d'un bras : à la base, sans remote, sans rien de postérieur (tags, branches, reflog). */
-export function preparer(b: Banc, cible: string, delaiMs = 30 * 60_000): { testsBase: number } {
+/** Clone de travail d'un bras : à la base, sans remote, sans rien de postérieur (tags, branches, reflog). `tests` faux : sans la suite (témoins, L1089). */
+export function preparer(b: Banc, cible: string, delaiMs = 30 * 60_000, tests = true): { testsBase: number } {
   rmSync(cible, { recursive: true, force: true });
   mkdirSync(dirname(cible), { recursive: true });
   execFileSync('git', ['clone', '-q', '--no-hardlinks', b.source, cible]);
@@ -32,5 +32,5 @@ export function preparer(b: Banc, cible: string, delaiMs = 30 * 60_000): { tests
   const futur = git(cible, 'rev-list', '--all', '--not', 'HEAD');
   if (futur) throw new FuturVisible(`banc ${b.id} : ${futur.split('\n').length} commit(s) postérieur(s) à la base restent joignables`);
   if (shell('install', b.install, cible, `${cible}.install.log`, delaiMs) !== 0) throw new Error(`install : voir ${cible}.install.log`);
-  return { testsBase: shell('tests', b.tests, cible, `${cible}.tests-base.log`, delaiMs) };
+  return { testsBase: tests ? shell('tests', b.tests, cible, `${cible}.tests-base.log`, delaiMs) : 0 };
 }

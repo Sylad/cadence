@@ -3,6 +3,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import { parse } from 'yaml';
 import { BancInvalide, remplir } from '../bench/banc.js';
 import type { Sortie } from '../bench/juges.js';
+import { referenceDeclaree } from '../../../scripts/temoins-calibrage.mjs';
 import { lireEcran, type Ecran } from '../bench/ecran.js';
 
 export type TailleEtape = 'retouche' | 'fonction';
@@ -13,6 +14,7 @@ export interface Cache { fichiers: string[]; commande: string }
 export interface Sequence { id: string; dir: string; secrets: string; projet: string; source: string; base: string;
   install: string; tests: string; visible: boolean; suite_projet: { vitest_json: string; build: string; portee: string }; etapes: Etape[]; caches: Record<number, Cache>;
   regression: { a_partir_de: number; fichiers: string[]; commande: string }; /** R35 : sorties attendues cachées, dans l'ordre des étapes ([] : aucune). */ sorties: Sortie[];
+  /** L1089 : commit de la solution de référence dans la source (sha complet), témoin « oui » des sorties ; absent sans sortie. */ reference?: string;
   /** l'app que sert la recette d'écran des bras (clé `ecran:`) */ ecran?: Ecran }
 
 const TAILLES: TailleEtape[] = ['retouche', 'fonction'];
@@ -68,7 +70,10 @@ function champsPortables(y: Obj, dir: string, racine: string, ko: Ko) {
   return { source, v, portable, sp };
 }
 
-export function chargerSequence(racine: string, id: string): Sequence {
+/** L1089 : le champ `reference` résolu, ou le refus du chargement. */
+const exigerReference = (r: { reference?: string } | { refus: string }, ko: Ko) => ('refus' in r ? ko(r.refus) : r);
+/** `epingle` (L1089) : la référence déjà résolue par le parent d'un passage en parallèle, qui prime sur celle du fichier. */
+export function chargerSequence(racine: string, id: string, epingle?: string): Sequence {
   const ko = (m: string): never => { throw new BancInvalide(`séquence ${id} : ${m}`); };
   const lire = (f: string): Obj => {
     if (!existsSync(f)) ko(`fichier ${f} absent`);
@@ -128,6 +133,7 @@ export function chargerSequence(racine: string, id: string): Sequence {
   const sorties = etapes.flatMap((e) => (so[e.k] === undefined ? [] : liste(so[e.k])?.length ? liste(so[e.k])! : ko(`sorties ${e.k} : liste de textes non vides attendue`)).map((sortie) => ({ k: e.k, sortie })));
   const mesure = join(secrets, 'mesure.md'); // B1 : le juge lance l'app des copies comme le dit sa section Écran (sinon `npm start` peut viser la prod)
   if (sorties.length && !(existsSync(mesure) && /^#+ .*Écran/m.test(readFileSync(mesure, 'utf8')))) ko(`sorties déclarées : ${mesure} avec une section « Écran » (titre) requis, pour lancer l'app des copies`);
-  return { id, dir, secrets, ecran, projet: y.projet as string, source, base: y.base as string,
+  const ref = exigerReference(referenceDeclaree(sorties.length, source, y.base as string, s.reference, epingle), ko); // L1089 : sha résolu une fois par passage
+  return { id, dir, secrets, ecran, ...ref, projet: y.projet as string, source, base: y.base as string,
     install: y.install as string, tests: y.tests as string, visible: y.visible === true, suite_projet: { vitest_json: sp.vitest_json as string, build: sp.build as string, portee }, etapes, caches, regression: { a_partir_de: a as number, ...reg }, sorties };
 }

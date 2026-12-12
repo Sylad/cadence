@@ -2,6 +2,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BARRE_SPEC, BRUIT_MAX, ligneHistorique, mediane, parisJour, type Critere, type Verdict } from '../bench/verdict.js';
 import { avisLu, type SortieJugee } from '../bench/juges.js';
+import { temoinsEnDefaut } from '../../../scripts/temoins-calibrage.mjs';
 import { enteteEnvironnement, environnement, modelesExacts, passagePrecedent, versionClaude } from '../bench/environnement.js';
 import type { MesureEtape, ResultatSequence } from './passage.js';
 import { lignesTailleDiff, pairesEtapes } from '../bench/bras.js'; // L1090
@@ -83,17 +84,18 @@ export function criteresTempsSequence(r: ResultatSequence, ref: string, cand: st
  * Sorties attendues vérifiées (R35), comparées sur celles que le juge a pu observer. Un « incertain » d'un seul bras rend le critère
  * « non mesuré », rouge (B2, R38) : il pourrait cacher un « non ». Une sortie « incertain » chez les deux bras (06-12 r1 : carte MapLibre
  * non dessinée dans le Chromium sans tête du juge, aucun centre cliquable) ne mesure aucun bras : elle est « non mesurable », retirée
- * du compte des deux côtés et nommée (L1082). Aucune sortie observable des deux côtés : « non mesuré », rouge (échec fermé).
+ * du compte des deux côtés et nommée (L1082). De même une sortie dont un témoin de calibrage ne tient pas (L1089 : la base doit
+ * obtenir « non », la solution de référence « oui »), avec sa raison. Aucune sortie observable : « non mesuré », rouge (échec fermé).
  */
 function critereSorties(r: ResultatSequence, ref: string, cand: string): Critere {
-  const so = (b: string) => r.jugement?.meca[b]?.sorties, ns = r.sorties_attendues ?? 0, nom = 'sorties attendues vérifiées', seuil = `≥ ${ref}`;
+  const so = (b: string) => r.jugement?.meca[b]?.sorties, ns = r.sorties_attendues ?? 0, nom = 'sorties attendues vérifiées', seuil = `≥ ${ref}`, td = temoinsEnDefaut(r.jugement?.temoins, ns);
   const inc = (b: string) => new Set((so(b) ?? []).filter((x) => x.verdict === 'incertain').map((x) => x.i));
-  const ir = inc(ref), ic = inc(cand), deux = new Set([...ir].filter((i) => ic.has(i)));
+  const ir = inc(ref), ic = inc(cand), deux = new Set([...[...ir].filter((i) => ic.has(i)), ...td.keys()]);
   const seuls = [ref, cand].flatMap((b) => (so(b) ?? []).filter((x) => x.verdict === 'incertain' && !deux.has(x.i)).map((x) => `${b} étape ${x.k} : ${x.sortie}`));
-  const horsCompte = (so(ref) ?? []).filter((x) => deux.has(x.i)).map((x) => `étape ${x.k} : ${x.sortie}`);
+  const horsCompte = (so(ref) ?? []).filter((x) => deux.has(x.i)).map((x) => `étape ${x.k} : ${x.sortie}${td.has(x.i) ? ` (témoins : ${td.get(x.i)})` : ''}`);
   const note = horsCompte.length ? ` ; non mesurable des deux côtés, non compté : ${horsCompte.join(' ; ')}` : '';
   if (seuls.length) return { nom, valeur: `non mesuré : ${seuls.join(' ; ')}${note}`, seuil, ok: false, bloquant: true };
-  const oc = so(cand)?.filter((x) => x.verdict === 'oui').length, or = so(ref)?.filter((x) => x.verdict === 'oui').length, n = ns - deux.size;
+  const oui = (b: string) => so(b)?.filter((x) => x.verdict === 'oui' && !deux.has(x.i)).length, oc = oui(cand), or = oui(ref), n = ns - deux.size; // hors compte : jamais compté
   if (n <= 0) return { nom, valeur: `non mesuré : aucune sortie observable${note}`, seuil, ok: false, bloquant: true };
   const sur = (x?: number) => (x === undefined ? '–' : `${x}/${n}`);
   return { nom, valeur: `${sur(oc)} contre ${sur(or)}${note}`, seuil, ok: oc !== undefined && or !== undefined && oc >= or, bloquant: true };

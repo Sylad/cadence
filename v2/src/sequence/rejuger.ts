@@ -38,18 +38,18 @@ function criteresLus(avant: Verdict | undefined, v: Verdict): string[] {
  * verdict changé. Une relecture en échec rend sa raison.
  */
 function relire(r: ResultatSequence, bras: string[], p: NonNullable<Bras['preuves']>, out: (l: string) => void): ResultatSequence | string {
-  const j = r.jugement, listes = bras.map((b) => j?.meca[b]?.sorties ?? []);
+  const j = r.jugement, t = j?.temoins, listes = [...bras.map((b) => j?.meca[b]?.sorties ?? []), ...(t ? [t.vide, t.reference] : [])]; // L1089 : témoins relus avec
   if (!j || !listes.some((l) => l.length)) { out('  preuves : aucune sortie jugée dans ce rapport'); return r; }
   const dir = mkdtempSync(join(tmpdir(), 'cadence-preuves-'));
   try {
     const rl = relirePreuves(listes, dir, p.modele, p.exec);
     if (typeof rl === 'string') return rl;
-    const changes = bras.flatMap((b, n) => rl[n].filter((x) => x.verdict_ecran)
+    const changes = [...bras, 'témoin base', 'témoin solution de référence'].flatMap((b, n) => (rl[n] ?? []).filter((x) => x.verdict_ecran) // L1089 : témoins comptés
       .map((x) => `  S${x.i} ${b} (étape ${x.k}) : ${x.verdict_ecran} au passage, ${x.verdict} sur sa preuve — ${x.sortie} (${x.preuve})`));
-    out(`  preuves : ${listes.flat().filter((x) => x.verdict !== 'incertain').length} relues, ${changes.length} verdict(s) changé(s) (L882)`);
+    out(`  preuves : ${listes.flat().filter((x) => x.verdict !== 'incertain').length} relues, ${changes.length} verdict(s) changé(s) (L882)${t ? ', témoins compris (L1089)' : ''}`);
     changes.forEach((l) => out(l));
     const meca = { ...j.meca }; bras.forEach((b, n) => { if (meca[b]) meca[b] = { ...meca[b], sorties: rl[n] }; });
-    return { ...r, jugement: { ...j, meca } };
+    return { ...r, jugement: { ...j, meca, ...(t ? { temoins: { vide: rl[2], reference: rl[3] } } : {}) } };
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 

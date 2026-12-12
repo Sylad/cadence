@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Meca } from '../src/bench/juges.js';
 import type { Base, MesureEtape, ResultatSequence } from '../src/sequence/passage.js';
 import { BRUIT_ECART_MIN_S, criteresTempsSequence, verdictSequence } from '../src/sequence/verdict.js';
+import { temoinsTenus } from './temoins.js';
 
 // L1082 : banc complet rouge deux fois sur aether-b68-court (05-12 et 06-12).
 // (1) Le temps total n'est ROUGE que si l'écart des étapes comptées dépasse le seuil ET le bruit mesuré aux étapes à brief identique de la même séquence ;
@@ -23,7 +24,7 @@ type Ligne = [number, number, number, string, string];
 const seq = (lignes: Ligne[], sa: Verdict[], sc: Verdict[]): ResultatSequence => ({ run: 'r', sequence: 'aether-b68-court', clones: { c1: 'cadence-run', c2: 'A' },
   base: { A: base(), 'cadence-run': base() }, reglages_utilisateur: [], sorties_attendues: sa.length,
   etapes: { A: lignes.map(([k, a, , ea]) => etape(k, a, ea)), 'cadence-run': lignes.map(([k, , c, , ec]) => etape(k, c, ec)) },
-  jugement: { meca: { A: meca(sa), 'cadence-run': meca(sc) }, remplaces: [], defauts: {}, prefere: 'egal', ui: 'na', raisons: '' } });
+  jugement: { meca: { A: meca(sa), 'cadence-run': meca(sc) }, remplaces: [], defauts: {}, prefere: 'egal', ui: 'na', raisons: '', temoins: temoinsTenus(sa.length) } });
 const temps = (r: ResultatSequence) => Object.fromEntries(criteresTempsSequence(r, 'A', 'cadence-run').map((c) => [c.nom, c]));
 const critere = (r: ResultatSequence, nom: string) => verdictSequence(r, 'A', 'cadence-run').criteres.find((c) => c.nom === nom);
 const rouges = (r: ResultatSequence) => verdictSequence(r, 'A', 'cadence-run').criteres.filter((c) => c.bloquant && !c.ok).map((c) => c.nom);

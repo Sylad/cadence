@@ -6,6 +6,7 @@ import { statut } from '../src/bench/verdict.js';
 import type { Base, MesureEtape, ResultatSequence } from '../src/sequence/passage.js';
 import { BRUIT_PENTE_DUPLICATION, conclureSequence, ligneSequence, rapportSequence, verdictSequence } from '../src/sequence/verdict.js';
 import { dossierTemp } from './temp.js';
+import { temoinsTenus } from './temoins.js';
 
 const maint = (dup: number | null, f400: number) => ({ duplication_pct: dup, plus_gros: [], fichiers_400: f400 });
 const etape = (k: number, o: Partial<MesureEtape> = {}): MesureEtape => ({
@@ -61,7 +62,7 @@ describe('verdictSequence : un critère par ligne, vert puis rouge', () => {
     expect(rouges(seq((r) => { r.etapes.C[0].mesure_en_erreur = 'build : boom'; }))).toEqual(['toutes les étapes mesurées']);
   });
   it('R37 : tests cachés cumulés bloquants pour une séquence SANS sorties (ancien comportement), informatifs AVEC sorties (R35)', () => {
-    const avecSo = (f: (r: ResultatSequence) => void) => seq((r) => { r.sorties_attendues = 1; for (const b of ['A', 'C']) r.jugement!.meca[b].sorties = [{ i: 1, k: 1, sortie: 's', verdict: 'oui', preuve: 'p' }]; f(r); });
+    const avecSo = (f: (r: ResultatSequence) => void) => seq((r) => { r.sorties_attendues = 1; for (const b of ['A', 'C']) r.jugement!.meca[b].sorties = [{ i: 1, k: 1, sortie: 's', verdict: 'oui', preuve: 'p' }]; r.jugement!.temoins = temoinsTenus(1); f(r); });
     expect(crit(seq((r) => { r.jugement!.meca.C.caches_passes = 11; }), 'tests cachés cumulés')).toMatchObject({ valeur: '11 contre 10', ok: true, bloquant: true });
     expect(rouges(seq((r) => { r.jugement!.meca.C.caches_passes = 9; }))).toEqual(['tests cachés cumulés']);
     expect(rouges(seq((r) => { r.jugement = null; }))).toContain('tests cachés cumulés'); // juge absent : jamais vert
@@ -74,7 +75,7 @@ describe('verdictSequence : un critère par ligne, vert puis rouge', () => {
   it('R35 : sorties attendues vérifiées (oui du candidat ≥ oui de la référence), seulement si la séquence en déclare', () => {
     const nom = 'sorties attendues vérifiées';
     const so = (...vs: string[]) => vs.map((verdict, i) => ({ i: i + 1, k: i + 1, sortie: `s${i + 1}`, verdict: verdict as 'oui', preuve: 'p' }));
-    const avec = (a: string[], c: string[]) => seq((r) => { r.sorties_attendues = a.length; r.jugement!.meca.A.sorties = so(...a); r.jugement!.meca.C.sorties = so(...c); });
+    const avec = (a: string[], c: string[]) => seq((r) => { r.sorties_attendues = a.length; r.jugement!.meca.A.sorties = so(...a); r.jugement!.meca.C.sorties = so(...c); r.jugement!.temoins = temoinsTenus(a.length); });
     expect(crit(seq(), nom)).toBeUndefined(); // séquence sans sorties : inchangé
     expect(crit(avec(['oui', 'non'], ['oui', 'oui']), nom)).toMatchObject({ valeur: '2/2 contre 1/2', ok: true, bloquant: true });
     expect(crit(avec(['oui', 'oui'], ['oui', 'non']), nom)).toMatchObject({ valeur: '1/2 contre 2/2', ok: false });
@@ -85,7 +86,7 @@ describe('verdictSequence : un critère par ligne, vert puis rouge', () => {
     expect(crit(avec(['incertain', 'oui'], ['incertain', 'oui']), nom)).toMatchObject({ valeur: '1/1 contre 1/1 ; non mesurable des deux côtés, non compté : étape 1 : s1', ok: true, bloquant: true });
     expect(rouges(avec(['non', 'non'], ['non', 'non']))).toEqual([]);
     expect(crit(seq((r) => { r.sorties_attendues = 2; }), nom)).toMatchObject({ ok: false }); // juge sans sorties : échec fermé
-    expect(crit(seq((r) => { r.sorties_attendues = 2; r.jugement = null; }), nom)).toMatchObject({ valeur: '– contre –', ok: false });
+    expect(crit(seq((r) => { r.sorties_attendues = 2; r.jugement = null; }), nom)).toMatchObject({ valeur: 'non mesuré : aucune sortie observable', ok: false }); // L1089 : sans juge, sans témoins
   });
   it('juge final : suite du candidat verte ; attendu (oui 2, en partie 1, non 0) ≥ référence', () => {
     expect(rouges(seq((r) => { r.jugement!.meca.C.suite_ok = false; }))).toEqual(['suite du candidat au juge final']);
@@ -193,7 +194,7 @@ describe('rapport, historique et publication de la séquence', () => {
     expect(rapportSequence(muet, 'A', 'C', v(muet), { date: 'd', empreinte: 'e' })).toContain('\nJuge aveugle : absent (juge mécanique : fichier absent ou JSON illisible ; sessions j1, j2)\n');
     expect(rapportSequence(seq((x) => { x.jugement = null; }), 'A', 'C', v(seq()), { date: 'd', empreinte: 'e' })).toContain('\nJuge aveugle : absent\n');
     const so = seq((x) => { x.sorties_attendues = 2; x.jugement!.meca.A.sorties = [{ i: 1, k: 1, sortie: 'légende D/A', verdict: 'oui', preuve: 'p' }, { i: 2, k: 2, sortie: 'cartouche', verdict: 'incertain', preuve: 'app non lancée' }];
-      x.jugement!.meca.C.sorties = [{ i: 1, k: 1, sortie: 'légende D/A', verdict: 'non', preuve: 'captures-X/l.png : L/H' }, { i: 2, k: 2, sortie: 'cartouche', verdict: 'oui', preuve: 'p' }]; x.jugement!.meca.C.caches_passes = 0; });
+      x.jugement!.meca.C.sorties = [{ i: 1, k: 1, sortie: 'légende D/A', verdict: 'non', preuve: 'captures-X/l.png : L/H' }, { i: 2, k: 2, sortie: 'cartouche', verdict: 'oui', preuve: 'p' }]; x.jugement!.meca.C.caches_passes = 0; x.jugement!.temoins = temoinsTenus(2); });
     const mso = rapportSequence(so, 'A', 'C', v(so), { date: 'd', empreinte: 'e' });
     expect(mso).toContain('## Sorties attendues non vérifiées (non, incertain)\n\n- A étape 2 : incertain — cartouche (app non lancée)\n- C étape 1 : non — légende D/A (captures-X/l.png : L/H)');
     expect(mso).toContain('| tests cachés cumulés | 0 contre 10 | ≥ A | en dessous (indicatif) |'); // m1 : non bloquant, jamais « ROUGE »

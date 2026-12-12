@@ -14,6 +14,7 @@ import { chargerBras, executeurClaude, fichiersBras, lancerBras, modelesDesBras,
 import { libererReglages, type DefBras, type Executeur } from '../session/claude.js';
 import { enteteEnvironnement, environnement, ligneComparaison, modelesExacts, passagePrecedent, versionClaude, type Environnement } from './environnement.js';
 import { fuitesDuBras, trierFuitesReference } from './fuites.js';
+import { refusVersion } from '../../../scripts/environnement-banc.mjs';
 import { echecDuJuge, etatGit, juger, travailNonLivre, type Jugement } from './juges.js';
 import { preparer } from './preparer.js';
 import { distPerime, ligneRefus, nonCommite } from './refus-complet.js';
@@ -49,13 +50,13 @@ export const depotMesure = (repo: string): string => {
 };
 
 /** Le passage ne mesure que ce que l'empreinte décrit : null = prêt, sinon la raison du refus. */
-export function pretAPasser(repo: string, bras: Record<string, DefBras>, racine = ''): string | null {
+export function pretAPasser(repo: string, bras: Record<string, DefBras>, racine = '', version = versionClaude): string | null { // version : injectée par les tests
   const sale = nonCommite(repo) ?? distPerime(repo);
   if (sale) return sale;
   const briefs = join(repo, 'v2', 'briefs') + '/';
   for (const d of Object.values(bras)) for (const f of fichiersBras(d))
     if (!resolve(racine, f).startsWith(briefs)) return `brief ou réglages du bras ${d.nom} hors de ${briefs} : ${f}`;
-  return null;
+  return refusVersion(version()); // L1087 : Claude Code ≥ VERSION_MIN_BANC, relu à chaque contrôle, avant toute session
 }
 
 

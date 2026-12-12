@@ -6,11 +6,13 @@ import { parse } from 'yaml';
 import { lireDemande, lireReponses, type Banc } from './banc.js';
 import { aiguiller, avecPiecesALire } from '../run/aiguillage.js';
 import { COMPACTAGE, doitCompacter, type Suite } from '../run/suite.js';
-import { argsClaude, cheminReglages, creerExecuteur, HOOKS, lire, type DefBras, type Executeur } from '../session/claude.js';
-import { ajouterSession, claudeVide, type ClaudeBras } from '../session/environnement.js';
-import { reglagesClaude } from './environnement.js';
+import { argsClaude, cheminReglages, creerExecuteur, HOOKS, lire as lireSession, type DefBras, type Executeur } from '../session/claude.js';
+import { ajouterSession, claudeVide } from '../session/environnement.js';
+import { reglagesClaude, type ClaudeBanc } from './environnement.js';
+import { avecOption, compterHooks, echecDuTravail, hooksDuBras, reglageFenetre, releveVide } from '../../../scripts/environnement-banc.mjs'; // L1087
+import { lireFlux } from '../rapport.js';
 import { argsVanilla, defVanilla } from './vanilla.js';
-import { argsTemoin, defTemoin, empreinteTemoin, executeurTemoin, supplementTemoin } from './temoin.js';
+import { argsTemoin, defTemoin, empreinteTemoin, executeurTemoin, supplementBras } from './temoin.js';
 import { VARIABLE_BANC } from './notifications.js';
 import { arreterProcessusDuRun, lignesArret, MARQUE } from '../processus.js';
 import { consignePorts } from './ports.js';
@@ -21,8 +23,8 @@ export interface Mesure { bras: string; banc: string; debut: string; fin: string
   tokens: number; cout_usd: number; questions: number; questions_texte: string[]; sessions: string[]; echec: string | null; taille_declaree?: string;
   /** Empreinte de ce que le bras a reçu (brief hors chemins du clone, modèle, réglages, pièces) ; deux bras de même empreinte sont identiques et mesurent le bruit du banc. */
   empreinte_bras?: string;
-  /** Version, modèle exact, contexte max et réglages, tels que les sessions du bras les ont dits (../session/environnement.ts). */
-  claude?: ClaudeBras;
+  /** Version, modèle exact, contexte max et réglages, tels que les sessions du bras les ont dits (../session/environnement.ts) ; L1087 : hooks de cadence appelés. */
+  claude?: ClaudeBanc;
   /** L900 : ce que la fin de l'étape dit des processus laissés par le bras (serveurs de dev détachés), arrêtés ; absent quand il n'a rien laissé. */
   processus?: string[]; diff?: TailleDiff | { erreur: string } } export type Releve = { session: string; cout: number; tokens: number }; // diff (L1090) : base..HEAD, lu après l'arrêt des processus du bras, même en échec
 
@@ -46,6 +48,14 @@ export const environnementNeutre = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv =
   NODEVICE_SELECT: '1', [VARIABLE_BANC]: '1' });
 
 export const executeurClaude: Executeur = creerExecuteur();
+/** L1087 : au banc, le result du tour du rapport décide de l'échec d'une session (echecDuTravail), jamais le code de sortie de claude -p ; sans result,
+ * le diagnostic de lire (arrêt, signal, délai). */
+function lire(s: Parameters<typeof lireSession>[0]): ReturnType<typeof lireSession> {
+  const x = lireSession(s), { travail, fin } = lireFlux(s.stdout);
+  if (!travail || !fin) return x;
+  const echec = [x.session ? '' : 'session_id absent', echecDuTravail({ ...travail, session_id: x.session || '?' }, s.stdout)].filter(Boolean).join(', ');
+  return { ...x, echec: echec || null };
+}
 
 /** Garde minimale d'un bras du banc sans réglages propres (la référence A, cadence run en mode léger) : le hook lecture-obligatoire.mjs --recherche refuse une recherche
  * qui part de « / » ou de ~ (un `find / -name axe.min.js` de A est une fuite certaine, banc rouge). Les deux bras ont ainsi au moins cette garde. */
@@ -93,12 +103,15 @@ function jouerBras({ b, d, clone, exec, horloge, garde, reprise, marque }: Lance
   // les pièces que le hook exige, nommées ; L902 : les ports de la voie, en parallèle (hors de l'empreinte, comme le clone)
   const brief = avecPiecesALire(texte.replaceAll('{{CLONE}}', clone).replaceAll('{{QUESTION}}', question), garde.pieces) + consignePorts();
   const vanille = [...argsVanilla(d, b, process.env), ...argsTemoin(d, b, clone)]; // isolation, CLAUDE.md (et agents du témoin) ; vide pour un autre bras
-  const supplement = supplementTemoin(d, process.env); // témoin : clés de coût et SANS_MODS dans son seul --settings ; vide pour un autre bras
+  const supplement = supplementBras(d, process.env); // fenêtre du banc (L1087) ; témoin : clés de coût et SANS_MODS en plus ; vide pour le vanilla
   const empreinte_bras = createHash('sha1').update([texte, d.modele, d.settings ? readFileSync(d.settings, 'utf8') : '', ...garde.pieces.map((p) => relative(clone, p)), ...vanille, ...empreinteTemoin(d, supplement)].join('\0')).digest('hex').slice(0, 12);
-  const commun = [...argsClaude(d, clone, undefined, supplement), ...vanille];
+  const commun = avecOption([...argsClaude(d, clone, undefined, supplement), ...vanille], '--include-hook-events'); // L1087 : chaque hook joué paraît au flux
   const o = { cwd: clone, env: { ...environnementNeutre(process.env), [MARQUE]: marque, ...(d.settings ? { CADENCE_CLONE: clone, CADENCE_PIECES: JSON.stringify(garde.pieces), CADENCE_BANC_RACINE: garde.racine, CADENCE_LECTURE_BORNEE: b.id, ...(garde.zones ? { CADENCE_LECTURE_ZONES: JSON.stringify({ autorises: garde.zones.autorises, certains: garde.zones.certains }) } : {}) } : {}) } }; // au banc, le hook refuse aussi les lectures hors du clone
   const reponse = b.reponses ? lireReponses(b) : SANS_REPONSE;
-  const claude = claudeVide(reglagesClaude(o.env, d.settings)), ex = (a: string[]) => { const s = exec(a, o); ajouterSession(claude, s.stdout); return s; };
+  const claude: ClaudeBanc = claudeVide({ ...reglagesClaude(o.env, d.settings), ...reglageFenetre(commun) }); claude.hooks = releveVide();
+  const ex = (a: string[]) => { // L1087 : les hooks de cadence appelés, session par session ; déclarés lus AVANT la session, qui les fige au démarrage
+    const declares = hooksDuBras(a, clone, o.env), s = exec(a, o); ajouterSession(claude, s.stdout); compterHooks(claude.hooks!, declares, s.stdout); return s;
+  };
   const debut = horloge();
   const suite = d.suite ? reprise?.session : undefined, derniers = new Map<string, Releve>(suite ? [[suite, reprise!]] : []), m = { tokens: 0, cout: 0, questions: 0, textes: [] as string[], sessions: [] as string[], echec: null as string | null };
   const compter = (x: ReturnType<typeof lire>) => { const p = derniers.get(x.session), cumul = !!p && x.cout >= p.cout && x.tokens >= p.tokens; m.tokens += x.tokens - (cumul ? p!.tokens : 0); m.cout += x.cout - (cumul ? p!.cout : 0); if (x.session) derniers.set(x.session, { session: x.session, cout: x.cout, tokens: x.tokens }); return x; }; // seul l'écart au dernier relevé de la même session compte (un relevé plus bas : session repartie de zéro)

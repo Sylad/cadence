@@ -11,6 +11,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lireSortie } from './environnement-banc.mjs';
 
 const RACINE = join(fileURLToPath(import.meta.url), '..', '..');
 export const DOSSIER_CAS = join(RACINE, 'docs/mesures/revue-exhaustivite-l968/cas');
@@ -93,11 +94,11 @@ export function textesDesBras(racine = RACINE, ref) {
   return { avec, sans: `${sans}\n` };
 }
 
-/** Arguments de `claude` pour une revue : l'agent seul, ses outils, la sortie JSON (durée, coût, tours). */
+/** Arguments de `claude` pour une revue : l'agent seul, ses outils, la sortie en flux (L1087 : durée, coût, tours au result ; les messages prouvent qui l'a écrit). */
 export const argsClaude = (brief, definition, modele) => [
-  '-p', brief, '--output-format', 'json', '--model', modele,
+  '-p', brief, '--output-format', 'stream-json', '--verbose', '--model', modele,
   '--agents', JSON.stringify({ 'code-reviewer': definition }), '--agent', 'code-reviewer',
-  '--permission-mode', 'bypassPermissions', '--disallowedTools', 'Edit', 'Write', 'NotebookEdit', 'Bash(git push:*)',
+  '--permission-mode', 'bypassPermissions', '--disallowedTools', 'Edit,Write,NotebookEdit,Bash(git push:*)', // L1087 : une seule valeur (option variadique)
 ];
 
 const VERDICT_NON_CONFORME = /not compliant|non conforme|after \d+ fix|après \d+ (correction|fix)/i;
@@ -143,12 +144,11 @@ function jouerRevue({ cas, bras, texte, modele, sortie, r }) {
   const debut = Date.now();
   const p = spawnSync('claude', argsClaude(briefDeRevue(depot, cas), definitionAgent(texte), modele), { cwd: depot, encoding: 'utf8', timeout: 30 * 60_000, maxBuffer: 64 * 1024 * 1024 });
   const dureeS = Math.round((Date.now() - debut) / 1000);
-  let json = null;
-  try { json = JSON.parse(p.stdout); } catch { /* sortie illisible : revue en échec, gardée telle quelle */ }
+  const { json, echec } = lireSortie(p.stdout, p.status); // L1087 : le result du flux décide, jamais le code de sortie ; sortie illisible : revue en échec, gardée telle quelle
   const rapport = typeof json?.result === 'string' ? json.result : '';
-  writeFileSync(join(sortie, `${cas.id}-${bras}-${r}.md`), rapport || `${p.stdout}\n${p.stderr}`);
+  writeFileSync(join(sortie, `${cas.id}-${bras}-${r}.md`), !echec && rapport ? rapport : `${p.stdout}\n${p.stderr}`); // en échec : la sortie entière, jamais un texte d'erreur seul pris pour un rapport
   const base = { cas: cas.id, sorte: cas.sorte, bras, repetition: r, depot, dureeS, coutUsd: json?.total_cost_usd ?? null, tours: json?.num_turns ?? null };
-  if (p.status !== 0 || !rapport) return { ...base, echec: `code ${p.status}${p.error ? ` (${p.error.message})` : ''}` };
+  if (echec) return { ...base, echec: `${echec}${p.error ? ` (${p.error.message})` : ''}` };
   return { ...base, ...noter(cas, rapport) };
 }
 

@@ -101,6 +101,8 @@
     "scripts/connaissances-run.d.mts",
     "v2/scripts/perimetre.mjs",
     "v2/scripts/perimetre.d.mts",
+    "scripts/environnement-banc.mjs",
+    "scripts/environnement-banc.d.mts",
     "scripts/copie-run.mjs",
     "scripts/copie-run.d.mts",
     "scripts/ecriture.mjs",

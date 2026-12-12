@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Executeur } from '../src/session/claude.js';
 import { bench, passage } from '../src/bench/cli.js';
 import { ecartsEnvironnement, enteteEnvironnement, environnement, reglagesClaude, versionClaude, type Environnement } from '../src/bench/environnement.js';
@@ -122,6 +122,10 @@ describe('l\'en-tête d\'un rapport', () => {
 });
 
 describe('le rapport d\'un passage porte l\'environnement et le compare au précédent', () => {
+  // L1087 (revue) : les sessions du bras lisent HOME (réglages utilisateur) ; jamais le vrai ~/.claude de la machine qui lance la suite.
+  let home = '';
+  beforeEach(() => { home = dossierTemp('home-l742-'); vi.stubEnv('HOME', home); vi.stubEnv('CLAUDE_CONFIG_DIR', undefined); });
+  afterEach(() => { vi.unstubAllEnvs(); });
   const BRIEF = join(import.meta.dirname, '..', 'briefs', 'bras-A.md');
   function racine(): string {
     const r = dossierTemp('bench-l742-');
@@ -150,13 +154,20 @@ describe('le rapport d\'un passage porte l\'environnement et le compare au préc
     const r = racine();
     await jouer(r, '2026-11-14T09:00:00Z', '2.1.293', 'claude-fable-5-1');
     const l = md(r, '2026-11-14-1000-e1');
-    expect(l.slice(2, 6)).toEqual([
+    const hook = 'aucun appel attendu ni relevé'; // garde minimale du banc (settings-banc.json) : le faux flux n'appelle aucun outil — rien n'était attendu, pas de ⚠ (L1087, revue)
+    const nom = 'PreToolUse[Edit|Write|MultiEdit|NotebookEdit|Bash|Read|Glob|Grep] lecture-obligatoire.mjs --recherche (réglages du bras)';
+    expect(l.slice(2, 10)).toEqual([
       'Environnement : premier rapport de cette racine, rien à comparer',
       'Claude Code : 2.1.293 (claude --version au lancement)',
+      '⚠ Version exigée : Claude Code ≥ 2.1.337, NON tenue : 2.1.293 (lancement ou sessions)', // L1087
+      'Fenêtre de compactage (CLAUDE_CODE_AUTO_COMPACT_WINDOW) : 400000 dans chaque bras, posée par le --settings du banc',
+      `Hooks de cadence (A) : ${nom} : ${hook}`,
+      `Hooks de cadence (F) : ${nom} : ${hook}`,
       'Bras A : alias opus → claude-opus-5-5 ; contexte max : claude-opus-5-5 1 000 000',
       'Bras F : alias fable → claude-fable-5-1 ; contexte max : claude-fable-5-1 1 000 000',
     ]);
-    expect(l[6]).toMatch(/^Réglages \(les deux bras\) : .*env CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES = /);
+    expect(l[10]).toMatch(/^Réglages \(les deux bras\) : .*env CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES = /);
+    expect(l[10]).toContain('fenêtre appliquée (--settings du banc) = 400000'); // L1087 : réglage suivi, comparé d'un rapport à l'autre
     const j = JSON.parse(readFileSync(join(r, 'rapports', '2026-11-14-1000-e1.json'), 'utf8'));
     expect(j.environnement).toMatchObject({ claude_code: '2.1.293', bras: { A: { alias: 'opus', modeles: ['claude-opus-5-5'] }, F: { alias: 'fable', modeles: ['claude-fable-5-1'] } } });
   });

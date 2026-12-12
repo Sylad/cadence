@@ -31,7 +31,7 @@ describe('bras vanilla : arguments (revue L1014)', () => {
   it('--settings vide CLAUDE_CODE_PLUGIN_DIRS même sans aucun réglage utilisateur à reprendre', () => {
     const { env } = machineAvecMod(); // HOME jetable : aucun settings.json
     const a = argsVanilla(V, banc, env);
-    expect(JSON.parse(a[a.indexOf('--settings') + 1])).toEqual({ env: { CLAUDE_CODE_PLUGIN_DIRS: '' } });
+    expect(JSON.parse(a[a.indexOf('--settings') + 1])).toEqual({ env: { CLAUDE_CODE_PLUGIN_DIRS: '', CLAUDE_CODE_AUTO_COMPACT_WINDOW: '400000' } }); // L1087 : la fenêtre du banc
     expect(a).toContain('--include-hook-events');
   });
 });

@@ -44,13 +44,21 @@ not compliant: 1 blocking
 const PATH_INITIAL = process.env.PATH;
 afterEach(() => { process.env.PATH = PATH_INITIAL; });
 
-/** Un faux `claude` qui note ses arguments et rend `reponse` comme `claude -p --output-format json`. */
-function fauxClaude(reponse: string): string {
+/** Un faux `claude` qui note ses arguments et rend `reponse` comme `claude -p --output-format stream-json --verbose` (L1087) : un message de l'assistant
+ * puis le result. `auteur` : qui a écrit le texte du result — le modèle, Claude Code (message « <synthetic> »), aucun message, ou 'json' (un seul objet). */
+type Auteur = 'modele' | 'claude-code' | 'aucun' | 'json';
+function fauxClaude(reponse: string, champs: Record<string, unknown> = {}, code = 0, auteur: Auteur = 'modele'): string { // champs, code, auteur : L1087
   const bin = tempDir();
   const journal = join(bin, 'journal.json');
   writeFileSync(join(bin, 'claude'), `#!/usr/bin/env node
 require('node:fs').writeFileSync(${JSON.stringify(journal)}, JSON.stringify({ cwd: process.cwd(), args: process.argv.slice(2) }));
-console.log(JSON.stringify({ result: ${JSON.stringify(reponse)}, total_cost_usd: 0.12, num_turns: 3 }));
+const r = { type: 'result', subtype: 'success', result: ${JSON.stringify(reponse)}, total_cost_usd: 0.12, num_turns: 3, ...${JSON.stringify(champs)} }, auteur = ${JSON.stringify(auteur)};
+if (auteur === 'json') { delete r.type; console.log(JSON.stringify(r)); } else {
+  console.log(JSON.stringify({ type: 'system', subtype: 'init', session_id: 's' }));
+  if (auteur !== 'aucun') console.log(JSON.stringify({ type: 'assistant', message: { id: 'm1', model: auteur === 'modele' ? 'claude-sonnet-5-5' : '<synthetic>', content: [{ type: 'text', text: r.result }] } }));
+  console.log(JSON.stringify(r));
+}
+process.exitCode = ${code};
 `);
   chmodSync(join(bin, 'claude'), 0o755);
   process.env.PATH = `${bin}:${PATH_INITIAL}`;
@@ -153,11 +161,46 @@ describe('L969 — le bras « filtre indépendant »', () => {
     expect(main(['--filtrer', releve, '--revue', '1', '--depot', depot])).toMatch(/1\/2 gardé\(s\), 0.12 \$/);
     const appel = JSON.parse(readFileSync(journal, 'utf8')) as { cwd: string; args: string[] };
     expect(appel.cwd).toBe(depot);
-    expect(appel.args).toEqual(expect.arrayContaining(['--agent', 'filtre-constats', '--model', 'sonnet', 'Edit', 'Write', 'Bash(git push:*)']));
+    expect(appel.args).toEqual(expect.arrayContaining(['--agent', 'filtre-constats', '--model', 'sonnet', 'Edit,Write,NotebookEdit,Bash(git push:*)'])); // L1087 : une seule valeur
+    expect(appel.args.indexOf('--disallowedTools')).toBe(appel.args.length - 2); // l'option variadique, en dernier, avec sa seule valeur
     const [revue] = lireReleve(releve).revues;
     expect(revue.constats.map((c) => c.filtre)).toEqual(['fonde', 'sans-defaut']);
     expect(revue.constats.map((c) => c.verite)).toEqual([null, null]);
     expect(revue.filtre).toMatchObject({ modele: 'sonnet', coutUsd: 0.12 });
+  });
+
+  const TRANCHE = '```json\n[{"id":"C1","statut":"fonde"},{"id":"C2","statut":"sans-defaut"}]\n```';
+  it('L1087 : le result du flux décide, jamais le code de sortie — code 1 et is_error après un outil refusé, constats tranchés par le modèle : filtré', () => {
+    const releve = releveAvecRevue();
+    const journal = fauxClaude(TRANCHE, { is_error: true }, 1);
+    expect(main(['--filtrer', releve, '--revue', '1', '--depot', tempDir()])).toMatch(/1\/2 gardé\(s\)/);
+    const { args } = JSON.parse(readFileSync(journal, 'utf8')) as { args: string[] };
+    expect(args[args.indexOf('--output-format') + 1]).toBe('stream-json'); expect(args).toContain('--verbose');
+  });
+
+  it('L1087 : une réponse du modèle qui commence par « HTTP 503 » ou cite ECONNRESET n\'est pas une panne (revue Codex) : filtré', () => {
+    const releve = releveAvecRevue();
+    fauxClaude(`HTTP 503 : le constat C1 tient, ECONNRESET n'est pas géré.\n${TRANCHE}`, { is_error: true }, 1);
+    expect(main(['--filtrer', releve, '--revue', '1', '--depot', tempDir()])).toMatch(/1\/2 gardé\(s\)/);
+  });
+
+  it('L1087 : fin de quota, panne nommée après la première ligne, statut d\'API, erreur écrite par Claude Code ou sortie sans result, même en code 0 : refusé, cause dite, relevé intact', () => {
+    const releve = releveAvecRevue();
+    const avant = readFileSync(releve, 'utf8');
+    const filtrer = () => main(['--filtrer', releve, '--revue', '1', '--depot', tempDir()]);
+    fauxClaude('You\'ve hit your Opus limit · resets 3pm (Europe/Paris)', { is_error: true }, 0, 'claude-code');
+    expect(filtrer).toThrow(/erreur de l'amont \(réseau, API ou quota\)/);
+    fauxClaude(`Erreur pendant la revue\nECONNRESET\n${TRANCHE}`, { is_error: true }, 1, 'claude-code');
+    expect(filtrer).toThrow(/erreur de l'amont \(réseau, API ou quota\)/);
+    fauxClaude(TRANCHE, { is_error: true, api_error_status: 500 }, 1);
+    expect(filtrer).toThrow(/erreur d'API 500 \(réseau ou amont\)/);
+    fauxClaude(TRANCHE, { is_error: true }, 1, 'claude-code'); // des constats « tranchés » par un message synthétique : jamais écrits au relevé (revue, M2)
+    expect(filtrer).toThrow(/is_error, result qui n'est pas un message du modèle/);
+    fauxClaude(TRANCHE, { is_error: true }, 1, 'json'); // sans flux, rien ne prouve l'auteur
+    expect(filtrer).toThrow(/is_error, result qui n'est pas un message du modèle/);
+    fauxClaude('', {}, 1);
+    expect(filtrer).toThrow(/sortie sans result \(code 1\)/);
+    expect(readFileSync(releve, 'utf8')).toBe(avant);
   });
 
   it('un filtre qui oublie un constat ou ne rend pas de bloc json : refusé, le relevé reste intact', () => {

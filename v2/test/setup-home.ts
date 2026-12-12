@@ -14,3 +14,6 @@ process.env.CADENCE_MEMORY_MAX = 'false';
 
 // L922/t11 : la vérification de la connexion de cadence run joue `true` dans la suite (le faux claude des tests ne connaît pas « auth status »).
 process.env.CADENCE_CONNEXION = 'true';
+
+// L1087 : le banc lit les réglages administrés de Claude Code (/etc/claude-code sous Linux) ; jamais ceux de la machine qui lance la suite.
+process.env.CADENCE_BANC_REGLAGES_ADMINISTRES = dossierTemp('reglages-administres-');

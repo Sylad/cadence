@@ -50,7 +50,8 @@ describe('L1074 : chaque session du banc porte CADENCE_BANC=1, les hooks du banc
       expect(x.env[VARIABLE_BANC]).toBe('1');
       expect(x.reglages).toMatch(/lecture-obligatoire\.mjs/); // hook du banc (garde minimale de A, réglages complets de cadence-run)
     }
-    expect(JSON.parse(a.reglages)).toEqual(JSON.parse(readFileSync(REGLAGES_BANC, 'utf8').replaceAll('{{HOOKS}}', JSON.parse(a.reglages).hooks.PreToolUse[0].hooks[0].command.match(/"(.*)\/lecture-obligatoire/)[1])));
+    const banc = JSON.parse(readFileSync(REGLAGES_BANC, 'utf8').replaceAll('{{HOOKS}}', JSON.parse(a.reglages).hooks.PreToolUse[0].hooks[0].command.match(/"(.*)\/lecture-obligatoire/)[1]));
+    expect(JSON.parse(a.reglages)).toEqual({ ...banc, env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '400000' } }); // L1087 : la fenêtre du banc, en plus
     expect(a.args).not.toContain('--setting-sources'); // A garde les réglages, CLAUDE.md, skills et greffons de l'utilisateur
     expect(c.args).not.toContain('--setting-sources');
   });

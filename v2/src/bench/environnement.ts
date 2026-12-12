@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { ajouter, claudeVide, type ClaudeBras } from '../session/environnement.js';
+import { ajouterHooks, lignesEnvironnement, type ReleveHooks } from '../../../scripts/environnement-banc.mjs'; // L1087 : version exigée, fenêtre, hooks appelés
+export { CLES, reglagesClaude, SUIVIES } from '../../../scripts/environnement-banc.mjs'; // L1087 : les réglages suivis (L742) vivent là, budget R29
 
 /*
  * Ce qui change le coût ou le comportement d'un bras sans changer l'empreinte de v2 : une mise à jour de Claude Code, un alias de modèle qui
@@ -13,49 +14,25 @@ import { ajouter, claudeVide, type ClaudeBras } from '../session/environnement.j
 
 /** L'environnement d'un passage : `claude --version` au lancement, et pour chaque bras son alias de bras.yaml et ce que ses sessions ont dit.
  * Issue #61 : `juges`, l'alias passé aux juges (--juge) et ce que leurs sessions ont dit, absent sans juge. */
-export interface Environnement { claude_code: string; bras: Record<string, ClaudeBras & { alias: string }>; juges?: Juges }
+export interface Environnement { claude_code: string; bras: Record<string, ClaudeBanc & { alias: string }>; juges?: Juges }
+export type ClaudeBanc = ClaudeBras & { hooks?: ReleveHooks }; // L1087 : les hooks de cadence appelés, relevés par le banc seul
 /** Les juges d'un passage, alias demandé et identifiants exacts lus dans la sortie de leurs sessions : `modeles` le modèle principal (system/init),
  * `autres_modeles` les auxiliaires facturés (modelUsage), nommés à part comme pour les bras. */
 export interface Juges { alias: string; modeles: string[]; autres_modeles?: string[] }
-
-/** Variables d'environnement qui changent le coût ou le comportement d'une session (liste fermée : les autres CLAUDE_* sont des identifiants
- * de session, de compte ou de socket, qui changeraient à chaque passage). Les clés et jetons n'y sont jamais. */
-export const SUIVIES = /^(CLAUDE_CODE_EFFORT_LEVEL|CLAUDE_EFFORT|CLAUDE_CODE_DISABLE_\w+|CLAUDE_CODE_MAX_OUTPUT_TOKENS|CLAUDE_CODE_AUTO_COMPACT_WINDOW|CLAUDE_AUTOCOMPACT_PCT_OVERRIDE|CLAUDE_CODE_SUBAGENT_MODEL|CLAUDE_CODE_EXPERIMENTAL_\w+|CLAUDE_CODE_SIMPLE|CLAUDE_CONFIG_DIR|MAX_THINKING_TOKENS|DISABLE_\w+|ANTHROPIC_MODEL|ANTHROPIC_DEFAULT_\w+_MODEL|ANTHROPIC_SMALL_FAST_MODEL|ANTHROPIC_BASE_URL)$/;
-/** Clés des fichiers de réglages qui changent le coût ou le comportement (plus leur bloc `env`, filtré par SUIVIES). */
-export const CLES = ['effortLevel', 'model', 'fastMode', 'alwaysThinkingEnabled'];
-/** Toujours écrits, même absents, pour que l'absence se lise (demande du propriétaire). */
-const ATTENDUES = ['CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES'];
 
 /** `claude --version` (« 2.1.325 (Claude Code) » donne 2.1.325) ; « inconnue » si claude ne répond pas. */
 export function versionClaude(commande = 'claude'): string {
   try { return execFileSync(commande, ['--version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 30_000 }).trim().split(/\s/)[0] || 'inconnue'; } catch { return 'inconnue'; }
 }
 
-/** Les réglages suivis d'une session : son environnement, les réglages utilisateur (CLAUDE_CONFIG_DIR ou ~/.claude) et le fichier de réglages du bras. */
-export function reglagesClaude(env: NodeJS.ProcessEnv, reglagesBras?: string): Record<string, string> {
-  const r: Record<string, string> = {};
-  const variables = (source: string, e: Record<string, unknown>) => { for (const [k, v] of Object.entries(e)) if (SUIVIES.test(k) && v !== undefined) r[`${source}${k}`] = String(v) || '(vide)'; };
-  variables('env ', env);
-  const dossier = env.CLAUDE_CONFIG_DIR ?? join(env.HOME ?? homedir(), '.claude');
-  for (const [source, f] of [['réglages utilisateur', join(dossier, 'settings.json')], ...(reglagesBras ? [[`réglages du bras ${basename(reglagesBras)}`, reglagesBras]] : [])]) {
-    let j: Record<string, unknown>;
-    try { j = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}; } catch { r[source] = `illisible (${f})`; continue; }
-    for (const k of CLES) if (j[k] !== undefined) r[`${source} ${k}`] = typeof j[k] === 'string' ? j[k] as string : JSON.stringify(j[k]);
-    if (j.env && typeof j.env === 'object') variables(`${source} env `, j.env as Record<string, unknown>);
-  }
-  if (!Object.keys(r).some((k) => /EFFORT|effortLevel/.test(k))) r.effort = 'non réglé (défaut de Claude Code)';
-  for (const v of ATTENDUES) if (!Object.keys(r).some((k) => k.endsWith(v))) r[`env ${v}`] = 'non posée';
-  return r;
-}
-
 /** L'environnement d'un passage, à partir des mesures de chaque bras (tous bancs, répétitions et étapes). */
-export function environnement(claude_code: string, alias: Record<string, string>, mesures: { bras: string; claude?: ClaudeBras }[], juges?: { alias: string; jugements: ({ modeles_juge?: string[]; autres_modeles_juge?: string[] } | null | undefined)[] }): Environnement {
+export function environnement(claude_code: string, alias: Record<string, string>, mesures: { bras: string; claude?: ClaudeBanc }[], juges?: { alias: string; jugements: ({ modeles_juge?: string[]; autres_modeles_juge?: string[] } | null | undefined)[] }): Environnement {
   const bras: Environnement['bras'] = {};
   for (const m of mesures) {
     const b = bras[m.bras] ??= { alias: alias[m.bras] ?? '?', ...claudeVide() };
     if (!m.claude) continue;
     for (const k of ['versions', 'modeles', 'autres_modeles'] as const) for (const x of m.claude[k]) ajouter(b[k], x);
-    Object.assign(b.contexte_max, m.claude.contexte_max); Object.assign(b.reglages, m.claude.reglages);
+    Object.assign(b.contexte_max, m.claude.contexte_max); Object.assign(b.reglages, m.claude.reglages); b.hooks = ajouterHooks(b.hooks, m.claude.hooks);
   }
   if (!juges?.jugements.some(Boolean)) return { claude_code, bras };
   const modeles: string[] = [], autres: string[] = [];
@@ -87,6 +64,8 @@ export function ecartsEnvironnement(a: Environnement, b: Environnement): string[
   if (a.juges && b.juges && a.juges.alias === b.juges.alias) diff(`juges (alias ${b.juges.alias})`, [...a.juges.modeles].sort().join(', '), [...b.juges.modeles].sort().join(', '));
   for (const n of Object.keys(b.bras).filter((k) => a.bras[k])) {
     const x = a.bras[n], y = b.bras[n];
+    const autres = (e: Environnement, v: string[]) => (v.length ? v.filter((s) => s !== e.claude_code).sort().join(', ') || 'celle du lancement' : 'non relevée'); // L1087 : une session sur un autre claude, ou muette
+    diff(`Claude Code des sessions (${n})`, autres(a, x.versions), autres(b, y.versions));
     for (const m of Object.keys(y.contexte_max).filter((k) => x.contexte_max[k] !== undefined)) diff(`contexte max de ${m} (${n})`, nombre(x.contexte_max[m]), nombre(y.contexte_max[m]));
     for (const k of [...new Set([...Object.keys(x.reglages), ...Object.keys(y.reglages)])].sort()) diff(`${k} (${n})`, x.reglages[k] ?? 'absent', y.reglages[k] ?? 'absent');
   }
@@ -119,6 +98,7 @@ export function enteteEnvironnement(e: Environnement, precedent: { run: string; 
   return [
     ...(precedent ? [ligneComparaison(precedent.run, precedent.environnement, e)] : ['Environnement : premier rapport de cette racine, rien à comparer']),
     `Claude Code : ${e.claude_code} (claude --version au lancement)${versionsSessions.length && versionsSessions.join(', ') !== e.claude_code ? ` ; sessions : ${versionsSessions.join(', ')}` : ''}`,
+    ...lignesEnvironnement(e), // L1087
     ...bras.map(([n, x]) => `Bras ${n} : alias ${x.alias} → ${liste(x.modeles)}${x.autres_modeles.length ? ` ; autres modèles facturés : ${x.autres_modeles.join(', ')}` : ''}${ctx(x) ? ` ; contexte max : ${ctx(x)}` : ''}`),
     ...(e.juges ? [`Juges : alias ${e.juges.alias} → ${e.juges.modeles.length ? e.juges.modeles.join(', ') : 'non lu (aucune session de juge n\'a rendu son system/init)'}${
       e.juges.autres_modeles?.length ? ` ; autres modèles facturés : ${e.juges.autres_modeles.join(', ')}` : ''}`] : []),

@@ -81,10 +81,10 @@ describe('lancerBras', () => {
     expect(m).toMatchObject({ echec: 'session s1 : error_max_turns', tokens: 7, cout_usd: 0.2, questions: 0 });
   });
 
-  it('code non nul avec sortie lisible : echec code N ; session_id absent : echec', () => {
+  it('code non nul avec un result réussi : pas d\'échec, le code de claude -p n\'est pas le résultat (L1087) ; session_id absent : echec', () => {
     const { b, clone } = bancTest();
     const d = { nom: 'A', modele: 'opus', brief };
-    expect(lancerBras(b, d, clone, () => ({ stdout: json('s1', 1, 0), code: 1 })).echec).toBe('code 1');
+    expect(lancerBras(b, d, clone, () => ({ stdout: json('s1', 1, 0), code: 1 })).echec).toBeNull();
     expect(lancerBras(b, d, clone, () => ({ stdout: '{}', code: 0 })).echec).toBe('session_id absent');
   });
 

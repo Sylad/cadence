@@ -19,15 +19,24 @@ const cas = lireCas();
 // raf du paquet de test (le PATH des tests n'a pas de raf, L384) : `raf commits` et `raf show` joués dans chaque dépôt monté.
 const raf = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [join(testPackage(), 'bin/raf.js'), ...args], { cwd, encoding: 'utf8' });
 
-// Un faux `claude` en tête du PATH : il note son dossier et ses arguments, et rend un rapport JSON comme `claude -p --output-format json`.
+// Un faux `claude` en tête du PATH : il note son dossier et ses arguments, et rend son rapport comme `claude -p --output-format stream-json --verbose`
+// (L1087) : un message de l'assistant puis le result. `auteur` : qui a écrit le texte du result — le modèle, Claude Code (message « <synthetic> » de ses
+// erreurs d'API et de quota), ou aucun message ; 'json' : un seul objet, comme `--output-format json` (aucune preuve de l'auteur).
 const PATH_INITIAL = process.env.PATH;
 afterEach(() => { process.env.PATH = PATH_INITIAL; });
-function fauxClaude(): string {
+type Auteur = 'modele' | 'claude-code' | 'aucun' | 'json';
+function fauxClaude(champs: Record<string, unknown> = {}, code = 0, auteur: Auteur = 'modele'): string { // champs, code, auteur : L1087
   const bin = tempDir();
   const journal = join(bin, 'journal.jsonl');
   writeFileSync(join(bin, 'claude'), `#!/usr/bin/env node
 require('node:fs').appendFileSync(${JSON.stringify(journal)}, JSON.stringify({ cwd: process.cwd(), args: process.argv.slice(2) }) + '\\n');
-console.log(JSON.stringify({ result: 'rien\\ncompliant', total_cost_usd: 0.01, num_turns: 1 }));
+const r = { type: 'result', subtype: 'success', result: 'rien\\ncompliant', total_cost_usd: 0.01, num_turns: 1, ...${JSON.stringify(champs)} }, auteur = ${JSON.stringify(auteur)};
+if (auteur === 'json') { delete r.type; console.log(JSON.stringify(r)); } else {
+  console.log(JSON.stringify({ type: 'system', subtype: 'init', session_id: 's' }));
+  if (auteur !== 'aucun') console.log(JSON.stringify({ type: 'assistant', message: { id: 'm1', model: auteur === 'modele' ? 'claude-opus-5-5' : '<synthetic>', content: [{ type: 'text', text: r.result }] } }));
+  console.log(JSON.stringify(r));
+}
+process.exitCode = ${code};
 `);
   chmodSync(join(bin, 'claude'), 0o755);
   process.env.PATH = `${bin}:${PATH_INITIAL}`;
@@ -170,7 +179,9 @@ describe('L968 — les deux bras et la note', () => {
   it('la revue lance l\'agent seul, sans outil d\'écriture, avec le même brief pour les deux bras', () => {
     const args = argsClaude(briefDeRevue('/x', cas[0]), definitionAgent(agent), 'opus');
     expect(args.slice(args.indexOf('--agent'), args.indexOf('--agent') + 2)).toEqual(['--agent', 'code-reviewer']);
-    for (const o of ['Edit', 'Write']) expect(args.slice(args.indexOf('--disallowedTools'))).toContain(o);
+    const outils = args[args.indexOf('--disallowedTools') + 1]; // L1087 : la liste en une seule valeur ; l'option variadique ne mange pas la suivante
+    expect(outils.split(',')).toEqual(['Edit', 'Write', 'NotebookEdit', 'Bash(git push:*)']);
+    expect(args.indexOf('--disallowedTools')).toBe(args.length - 2);
     expect(briefDeRevue('/x', cas[0])).toContain(`Lot: ${cas[0].lot}`);
     expect(BRAS).toEqual(['avec', 'sans']);
   });
@@ -231,6 +242,51 @@ describe('L968 — les deux bras et la note', () => {
     expect(existsSync(tmp) ? readdirSync(tmp).filter((n) => n.startsWith('banc-l968-')).length : 0).toBe(avant);
   });
 
+  describe('L1087 : le result du flux décide d\'une revue, jamais le code de sortie ni les mots du texte', () => {
+    type Resultat = { echec?: string; verdict?: string; cas: string; bras: string; repetition: number };
+    const jouer = (champs: Record<string, unknown>, code: number, auteur: Auteur = 'modele') => {
+      const marque = git(root, 'log', '-1', '--format=%H', '-S', MARQUE, '--', 'agents/code-reviewer.md');
+      const journal = fauxClaude(champs, code, auteur);
+      const sortie = join(tempDir(), 'sortie');
+      main(['--jouer', '--cas', 'silence-pull', '--sortie', sortie, '--sans-ref', marque ? `${marque}^` : 'HEAD']);
+      const resultats = JSON.parse(readFileSync(join(sortie, 'resultats.json'), 'utf8')) as Resultat[];
+      expect(resultats).toHaveLength(2);
+      return { resultats, journal, md: (r: Resultat) => readFileSync(join(sortie, `${r.cas}-${r.bras}-${r.repetition}.md`), 'utf8') };
+    };
+    it('la session part en flux (--output-format stream-json --verbose) : les messages prouvent qui a écrit le result', () => {
+      const { journal } = jouer({}, 0);
+      for (const a of lireJournal(journal)) { expect(a.args[a.args.indexOf('--output-format') + 1]).toBe('stream-json'); expect(a.args).toContain('--verbose'); }
+    });
+    it('code 1 et is_error après un outil refusé, rapport écrit par le modèle : la revue est notée', () => {
+      for (const r of jouer({ is_error: true }, 1).resultats) { expect(r).toMatchObject({ verdict: 'compliant' }); expect(r.echec).toBeUndefined(); }
+    });
+    it('un vrai rapport qui commence par « HTTP 503 » ou cite ECONNRESET n\'est pas une panne (revue Codex) : noté, avec ou sans is_error', () => {
+      const rapport = 'HTTP 503 renvoyé par /pull quand le dépôt est vide : ECONNRESET non géré.\nnot compliant';
+      for (const erreur of [true, false]) for (const r of jouer({ is_error: erreur, result: rapport }, erreur ? 1 : 0).resultats) {
+        expect(r.echec).toBeUndefined(); expect(r.verdict).toBe('not compliant');
+      }
+    });
+    it('une erreur que Claude Code écrit lui-même (message synthétique, ou aucun message) en is_error n\'est jamais notée comme une revue (revue, M2)', () => {
+      const { resultats, md } = jouer({ is_error: true, result: 'Prompt is too long' }, 1, 'claude-code');
+      for (const r of resultats) {
+        expect(r.echec).toMatch(/is_error, result qui n'est pas un message du modèle \(« Prompt is too long »\)/); expect(r.verdict).toBeUndefined();
+        expect(md(r)).toContain('"type":"result"'); // la sortie entière est gardée, pas le texte d'erreur seul
+      }
+      for (const r of jouer({ is_error: true, result: 'rien\ncompliant' }, 1, 'aucun').resultats) expect(r.echec).toMatch(/pas un message du modèle/);
+      for (const r of jouer({ is_error: true, result: 'rien\ncompliant' }, 1, 'json').resultats) expect(r.echec).toMatch(/pas un message du modèle/); // sans flux, aucune preuve
+    });
+    it('panne nommée après la première ligne (« Erreur pendant la revue », puis ECONNRESET), fin de quota, erreur d\'API : revue en échec, classée amont', () => {
+      for (const r of jouer({ is_error: true, result: 'Erreur pendant la revue\nECONNRESET' }, 1, 'claude-code').resultats) expect(r.echec).toMatch(/erreur de l'amont \(réseau, API ou quota\)/);
+      for (const r of jouer({ is_error: true, result: 'You\'ve hit your 5-hour limit · resets 1:30pm' }, 1, 'claude-code').resultats) expect(r.echec).toMatch(/erreur de l'amont/);
+      for (const r of jouer({ is_error: true, result: 'API Error: socket hang up' }, 0, 'aucun').resultats) expect(r.echec).toMatch(/erreur de l'amont/);
+      for (const r of jouer({ result: 'rien\ncompliant', api_error_status: 529 }, 0).resultats) expect(r.echec).toMatch(/erreur d'API 529/);
+    });
+    it('sans is_error, un objet JSON seul (ancienne sortie) reste lu ; une sortie vide est un échec qui cite le code', () => {
+      for (const r of jouer({}, 0, 'json').resultats) expect(r).toMatchObject({ verdict: 'compliant' });
+      for (const r of jouer({ result: '' }, 3).resultats) expect(r.echec).toMatch(/sortie sans result \(code 3\)/);
+    });
+  });
+
   it('commandes.sh de --preparer passe les mêmes arguments que --jouer (git push interdit) et tient un chemin à espace', () => {
     const journal = fauxClaude();
     const marque = git(root, 'log', '-1', '--format=%H', '-S', MARQUE, '--', 'agents/code-reviewer.md');
@@ -245,7 +301,7 @@ describe('L968 — les deux bras et la note', () => {
       const bras = a.cwd.endsWith('-avec') ? 'avec' : 'sans';
       const definition = JSON.parse(readFileSync(join(dossier, `agent-${bras}.json`), 'utf8'))['code-reviewer'];
       expect(a.args).toEqual(argsClaude(briefDeRevue(a.cwd, c), definition, 'opus'));
-      expect(a.args).toContain('Bash(git push:*)');
+      expect(a.args[a.args.indexOf('--disallowedTools') + 1].split(',')).toContain('Bash(git push:*)'); // L1087 : une seule valeur
       expect(existsSync(`${a.cwd}.json`)).toBe(true);
     }
     expect(guillemets("a b'c")).toBe("'a b'\\''c'");

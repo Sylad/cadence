@@ -106,7 +106,7 @@ describe('lancerBras, bras témoin (L946)', () => {
     expect(a.filter((x) => x === '--settings')).toHaveLength(1);
     const s = JSON.parse(readFileSync(valeur(a, '--settings'), 'utf8')) as Record<string, unknown>;
     expect(s).toEqual({ hooks: { PreToolUse: [expect.objectContaining({ hooks: [expect.objectContaining({ command: expect.stringMatching(/lecture-obligatoire\.mjs" \|\| exit 2$/) })] })] },
-      effortLevel: 'high', env: { CLAUDE_CODE_MAX_OUTPUT_TOKENS: '64000', CLAUDE_CODE_PLUGIN_DIRS: '' } }); // ni greffon, ni permission, ni autre hook de l'utilisateur
+      effortLevel: 'high', env: { CLAUDE_CODE_MAX_OUTPUT_TOKENS: '64000', CLAUDE_CODE_PLUGIN_DIRS: '', CLAUDE_CODE_AUTO_COMPACT_WINDOW: '400000' } }); // L1087 : fenêtre ; ni greffon, ni permission, ni autre hook de l'utilisateur
     expect(env.CADENCE_CLONE).toBe(clone); expect(JSON.parse(env.CADENCE_PIECES!)).toEqual([join(clone, 'piece.md')]); // la garde du hook des pièces
     expect(valeur(a, '-p')).toContain('Ajoute un séparateur.');
   });

@@ -4,6 +4,7 @@ import { parse } from 'yaml';
 import type { Banc } from './banc.js';
 import type { DefBras, Executeur } from '../session/claude.js';
 import { claudeMdVanilla, ecartsIsolation, executeurIsole, ISOLATION, reglagesSuivisUtilisateur, SANS_MODS } from './vanilla.js';
+import { avecFenetre } from '../../../scripts/environnement-banc.mjs';
 
 /* Bras « témoin » (L946, D-46), déclaré dans bras.yaml (`temoin: true`, `claude_md:`, `settings:`) ; détail : docs/v2/banc.md.
  * Isolé comme le vanilla (ISOLATION, SANS_MODS, clés de coût de l'utilisateur), il reçoit en plus ce que cadence donne sans sa CLI : les exigences écrites
@@ -45,11 +46,13 @@ export function agentsRevue(): Record<string, Agent> {
     return [n, { description: f.description, prompt: corps.trim(), tools, ...(f.model ? { model: f.model } : {}) }];
   }));
 }
-/** Réglages ajoutés au fichier du témoin (son hook des pièces) dans son seul `--settings` : clés de coût de l'utilisateur et SANS_MODS ; {} pour un autre bras. */
-export function supplementTemoin(d: DefBras, env: NodeJS.ProcessEnv): Record<string, unknown> {
-  if (!d.temoin) return {};
+/** Réglages ajoutés au fichier du bras dans son seul `--settings` : la fenêtre de compactage du banc (L1087, avecFenetre), plus, pour le témoin, les clés
+ * de coût de l'utilisateur et SANS_MODS ; {} pour le vanilla, dont le --settings est en ligne (argsVanilla, qui pose la même fenêtre). */
+export function supplementBras(d: DefBras, env: NodeJS.ProcessEnv): Record<string, unknown> {
+  if (d.vanilla) return {};
+  if (!d.temoin) return avecFenetre({});
   const r = reglagesSuivisUtilisateur(env);
-  return { ...r, env: { ...(r.env as Record<string, unknown> | undefined), ...SANS_MODS } };
+  return avecFenetre({ ...r, env: { ...(r.env as Record<string, unknown> | undefined), ...SANS_MODS } });
 }
 /** Arguments propres au témoin : isolation, exigences puis CLAUDE.md du clone, agents de revue ; rien pour un autre bras. */
 export function argsTemoin(d: DefBras, b: Banc, clone: string): string[] {

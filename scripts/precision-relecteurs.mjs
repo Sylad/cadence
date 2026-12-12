@@ -14,6 +14,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { definitionAgent, guillemets } from './banc-revue-exhaustivite.mjs';
+import { lireSortie } from './environnement-banc.mjs';
 
 const RACINE = join(fileURLToPath(import.meta.url), '..', '..');
 export const AGENT_FILTRE = join(RACINE, 'docs/mesures/precision-relecteurs-l969/filtre-constats.md');
@@ -167,10 +168,10 @@ export function argsFiltre(brief, definition, modele, avecClaudeMd = false) {
   const { omitClaudeMd, ...sansDrapeau } = definition;
   const sansClaudeMd = Boolean(omitClaudeMd) && !avecClaudeMd;
   return [
-    '-p', brief, '--output-format', 'json', '--model', modele,
+    '-p', brief, '--output-format', 'stream-json', '--verbose', '--model', modele, // L1087 : en flux, les messages prouvent qui a écrit le result
     '--agents', JSON.stringify({ 'filtre-constats': sansClaudeMd ? definition : sansDrapeau }), '--agent', 'filtre-constats',
     ...(sansClaudeMd ? ['--settings', JSON.stringify({ claudeMdExcludes: SANS_CLAUDE_MD })] : []),
-    '--permission-mode', 'bypassPermissions', '--disallowedTools', 'Edit', 'Write', 'NotebookEdit', 'Bash(git push:*)',
+    '--permission-mode', 'bypassPermissions', '--disallowedTools', 'Edit,Write,NotebookEdit,Bash(git push:*)', // L1087 : une seule valeur (option variadique)
   ];
 }
 
@@ -193,9 +194,8 @@ function sessionFiltre(args, depot) {
   const debut = Date.now();
   const p = spawnSync('claude', args, { cwd: depot, encoding: 'utf8', timeout: 30 * 60_000, maxBuffer: 64 * 1024 * 1024 });
   const dureeS = Math.round((Date.now() - debut) / 1000);
-  let json = null;
-  try { json = JSON.parse(p.stdout); } catch { /* sortie illisible : l'erreur ci-dessous la cite */ }
-  if (p.status !== 0 || typeof json?.result !== 'string') throw new Error(`claude a échoué (code ${p.status}) : ${(p.stderr || p.stdout).slice(0, 300)}`);
+  const { json, echec } = lireSortie(p.stdout, p.status); // L1087 : le result du flux décide, jamais le code de sortie (2.1.337 : code non nul après un outil refusé)
+  if (echec) throw new Error(`claude a échoué (${echec})${p.error ? ` (${p.error.message})` : ''} : ${String(p.stderr || p.stdout || '').slice(-300)}`);
   return { json, dureeS };
 }
 

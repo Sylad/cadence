@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { Banc } from './banc.js';
 import type { DefBras, Executeur } from '../session/claude.js';
 import { CLES, SUIVIES } from './environnement.js';
+import { avecFenetre } from '../../../scripts/environnement-banc.mjs';
 
 /* Bras témoin « Claude Code vanilla », déclaré dans bras.yaml (`vanilla: true`, `claude_md:`) ; détail et essai : docs/v2/banc.md.
  * `--setting-sources ""` coupe réglages utilisateur, projet et local (enabledPlugins, hooks, agents, CLAUDE.md) ; `--disable-slash-commands`, skills et
@@ -36,7 +37,7 @@ export function reglagesSuivisUtilisateur(env: NodeJS.ProcessEnv): Record<string
 /** Arguments propres au bras vanilla (rien pour un autre bras : A et cadence-run reçoivent exactement ce qu'ils recevaient). */
 export function argsVanilla(d: DefBras, b: Banc, env: NodeJS.ProcessEnv): string[] {
   if (!d.vanilla) return [];
-  const r = reglagesSuivisUtilisateur(env), reglages = { ...r, env: { ...(r.env as Record<string, unknown> | undefined), ...SANS_MODS } };
+  const r = reglagesSuivisUtilisateur(env), reglages = avecFenetre({ ...r, env: { ...(r.env as Record<string, unknown> | undefined), ...SANS_MODS } }); // L1087
   return [...ISOLATION, '--append-system-prompt', `Instructions du projet (CLAUDE.md) :\n\n${claudeMdVanilla(d, b)}`, '--settings', JSON.stringify(reglages)];
 }
 const SANS_INIT = 'system/init absent du flux : isolation non prouvée';

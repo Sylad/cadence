@@ -122,6 +122,7 @@ describe('passage du banc', () => {
   });
 });
 
+const VERSION_BANC = () => '2.1.337'; // L1087
 describe('pretAPasser et empreinte', () => {
   function depot(): { repo: string; brief: string } {
     const repo = dossierTemp('depot-');
@@ -133,7 +134,17 @@ describe('pretAPasser et empreinte', () => {
   }
   it('prêt quand propre, construit et briefs dans le dépôt', async () => {
     const { repo, brief } = depot();
-    expect(pretAPasser(repo, { A: { nom: 'A', modele: 'm', brief } })).toBeNull();
+    expect(pretAPasser(repo, { A: { nom: 'A', modele: 'm', brief } }, '', VERSION_BANC)).toBeNull(); // L1087 : version injectée, jamais le vrai claude (absent de la CI)
+  });
+  it('L1087 : refuse sous Claude Code 2.1.337 ou sans version lisible, relue à chaque contrôle ; les refus du dépôt passent avant', () => {
+    const { repo, brief } = depot(), d = { A: { nom: 'A', modele: 'm', brief } }, lu: string[] = [];
+    const version = (v: string) => () => { lu.push(v); return v; };
+    expect(pretAPasser(repo, d, '', version('2.1.337'))).toBeNull();
+    expect(pretAPasser(repo, d, '', version('2.1.336'))).toMatch(/^Claude Code 2\.1\.336 sur cette machine : le banc exige ≥ 2\.1\.337/);
+    expect(pretAPasser(repo, d, '', version('inconnue'))).toMatch(/sans version lisible/);
+    expect(lu).toEqual(['2.1.337', '2.1.336', 'inconnue']);
+    writeFileSync(join(repo, 'v2', 'src', 'a.ts'), 'y');
+    expect(pretAPasser(repo, d, '', version('2.1.336'))).toMatch(/non commités/);
   });
   it('refuse : changement non commité, dist périmé, brief hors dépôt', async () => {
     const { repo, brief } = depot(); const d = { A: { nom: 'A', modele: 'm', brief } };
@@ -156,7 +167,7 @@ describe('pretAPasser et empreinte', () => {
   });
   it('brief relatif résolu depuis la racine du banc', async () => {
     const { repo } = depot();
-    expect(pretAPasser(repo, { A: { nom: 'A', modele: 'm', brief: 'v2/briefs/b.md' } }, repo)).toBeNull();
+    expect(pretAPasser(repo, { A: { nom: 'A', modele: 'm', brief: 'v2/briefs/b.md' } }, repo, VERSION_BANC)).toBeNull();
     expect(pretAPasser(repo, { A: { nom: 'A', modele: 'm', brief: 'v2/briefs/b.md' } }, '/ailleurs')).toMatch(/hors de/);
   });
   it('empreinte inconnue sans dépôt git', async () => {

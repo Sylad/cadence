@@ -6870,7 +6870,9 @@ lots:
     created: 2026-12-07
     notes:
       - { date: 2026-12-11, text: "11-12 15 h 43, lead : hausse acceptée — budget bench 3606, budget sequence 1220 (total mesure 4826) : +67 lignes pour les témoins de calibrage (D-87), bench et sequence étaient déjà au plafond, rien de tassable sous max-len. À faire après : les séquences de ~/bench-cadence qui déclarent des sorties doivent recevoir reference: dans sequence-secrets.yaml avant le prochain banc complet." }
-    review: { date: 2026-12-12, verdict: "non conforme : revue auto dc44f520 (.cadence/revues/cadence-L1089.md), reporté sur main a5302410", commit: a5302410e297025cf06633e5d96e0ed7211b0f40, time: "16:29" }
+    review: { date: 2026-12-12, verdict: "non conforme : revue auto e6abe3d5 (.cadence/revues/cadence-L1089.md), reporté sur main 0cdeb7d5", commit: 0cdeb7d578bbc1b175f68ca8ec802f009171a6a1, time: "17:23" }
+    prior_reviews:
+      - { date: 2026-12-12, verdict: "non conforme : revue auto dc44f520 (.cadence/revues/cadence-L1089.md), reporté sur main a5302410", commit: a5302410e297025cf06633e5d96e0ed7211b0f40, time: "16:29" }
   - id: L1090
     title: "A/B au banc : consigne courte de périmètre (« le changement minimal qui satisfait la demande, rien de non demandé ») sur Opus 5.5 (veille #79, proposition 3 ; arXiv 2612.04613 : patchs −40 %, réussite selon le modèle). Risque : correctif non étendu aux cas voisins. Mesure : taille du diff, sorties attendues et demandes tenues, coût, avec et sans ; une seule mesure à la fois, après le test en cours sur les sorties attendues"
     status: done
@@ -7374,6 +7376,16 @@ lots:
     notes:
       - { date: 2026-12-12, text: "Capture de Sylvain gardée : ~/projects/developpeur/tmp/lead/hud-lots-2026-12-12-1540.png (le chemin du titre est éphémère)." }
       - { date: 2026-12-12, text: "D-67 (Sylvain, 12-12 15 h 41 : « ca serais bien que la version du panneau soit affiché quelque part ») : (3) le panneau affiche sa version — version du mod cadence-hud et version de cadence en service (avec son sha court), sur la ligne de titre ; critère : la capture montre les deux, égales à cadence --version et au sha de ~/.local/share/cadence/service." }
+  - id: L1172
+    title: "banc : l'empreinte couvre tous les scripts qui changent le verdict — banc-mini-blue.sh:111 oublie perimetre.mjs (depuis L1090) et le script des témoins (job nommé sous une empreinte que l'historique ne porte pas) ; v2/src/bench/cli.ts:17,62 oublie scripts/environnement-banc.mjs (version de Claude admise changée sans changer l'empreinte). Une seule liste de fichiers partagée par les deux. Hors périmètre de la revue L1089 du 12-12 (~/projects/developpeur/.cadence/revues/cadence-L1089.md). Mesure : test qui modifie chacun de ces fichiers → empreinte différente."
+    status: todo
+    estimate: 0.25
+    created: 2026-12-12
+  - id: L1173
+    title: "banc, rejugement : verdict_ecran ne doit pas recevoir le verdict du passage (juges.ts:133 écrase celui de l'écran). Hors périmètre de la revue L1089 du 12-12 (~/projects/developpeur/.cadence/revues/cadence-L1089.md). Mesure : test d'un rejugement où écran et passage diffèrent → les deux gardés."
+    status: todo
+    estimate: 0.1
+    created: 2026-12-12
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

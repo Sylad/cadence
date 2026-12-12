@@ -6874,10 +6874,14 @@ lots:
     finished: 2026-12-12
   - id: L1091
     title: "Revue mensuelle D-30 du 29-12 : bras /code-review avec les mêmes règles via REVIEW.md, sur Claude Code ≥ 2.1.337 (REVIEW.md suivi depuis 2.1.333, règles sautées corrigées en 2.1.337) ; mesurer la détection de défauts connus, juge d'une autre famille et pas plus faible que les relecteurs (veille #79 : CR-Bench-v2, FineCR, ReviewBench-M où Fable 5.2 approuve 100 % de ses propres correctifs)"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-07
-    review: { date: 2026-12-12, verdict: "non conforme : revue auto fbecb283 (.cadence/revues/cadence-L1091.md), reporté sur main b22b4481", commit: b22b4481a9156ea998dc50fe286c076bee911062, time: "13:30" }
+    review: { date: 2026-12-12, verdict: "conforme : revue auto b7a40a59 (.cadence/revues/cadence-L1091.md), reporté sur main 456ffd05", commit: 456ffd05e65c066e99ae891b27dd9a02364e5aab, time: "14:48" }
+    prior_reviews:
+      - { date: 2026-12-12, verdict: "non conforme : revue auto fbecb283 (.cadence/revues/cadence-L1091.md), reporté sur main b22b4481", commit: b22b4481a9156ea998dc50fe286c076bee911062, time: "13:30" }
+    started: 2026-12-12
+    finished: 2026-12-12
   - id: L1092
     title: "Passer /claude-api harness-audit et prompt-audit sur les gabarits et CLAUDE.md de cadence (veille #79, 2.1.335) : un avis d'Anthropic sur des motifs écrits pour d'anciens modèles, pas une mesure — chaque changement proposé ne s'adopte qu'après banc"
     status: done
@@ -7332,6 +7336,11 @@ lots:
     created: 2026-12-12
   - id: L1169
     title: "moteur-suivi : un passage coupé laisse un état rejoué — coupé pendant recuperer, le passage suivant rejoue FINI et la récupération (moteur-suivi.ts:72-77) ; mort entre reprendreLancements et l'écriture de l'état, le lot reste « en lancement » sur disque et « douteux » est journalisé deux fois (moteur-suivi.ts:107-115). Hors périmètre de la revue L1049 du 12-12 (~/projects/developpeur/.cadence/revues/cadence-L1049.md). Mesure : test qui coupe le passage à chacun des deux points et voit un seul FINI et un seul douteux."
+    status: todo
+    estimate: 0.25
+    created: 2026-12-12
+  - id: L1170
+    title: "banc-code-review : un échec du juge (réseau coupé) efface un avis valable — chemin size > 1 de banc-code-review.mjs:249 : chaque échec retire un avis déjà gardé, jusqu'à ce qu'un seul modèle juge reste (ex. 3 avis perdus sur 6). Attendu : un échec du juge laisse les avis gardés intacts et se compte à part. Hors périmètre de la revue L1091 du 12-12 (~/projects/developpeur/.cadence/revues/cadence-L1091.md). Mesure : test avec juge en échec sur 3 appels → 6 avis gardés, 3 échecs comptés."
     status: todo
     estimate: 0.25
     created: 2026-12-12

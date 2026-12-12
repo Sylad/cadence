@@ -6127,8 +6127,10 @@ lots:
     created: 2026-12-02
     tasks:
       - { id: t1, title: "Jouer bench court et sequence aether-b68-court, A-petit contre A, 2 répétitions, puis adopter ou retirer selon docs/v2/banc.md", status: todo }
+      - { id: t2, title: "tour du lead : une répétition « non terminée » (ligne rouge d'echecRepetition, v2/src/sequence/verdict.ts:222-226) ne compte pas comme jouée dans passagesEssai/sequenceJouee (src/lead/essai-tour.ts:31, :47), avec un test ; et une ligne dans docs/lead.md pour docs.sync — défauts de la revue 3 du 12-12 (~/projects/developpeur/.cadence/revues/cadence-L1011.md)", status: todo }
     notes:
       - { date: 2026-12-10, text: "Revue détaillée 10-12 : dispositif conforme (74/74 tests ciblés), intégré ; mesure A/B pas jouée → t1" }
+      - { date: 2026-12-12, text: "12-12 15 h 20 (lead) : la mesure A/B (t1, bancs facturés de plusieurs heures) attend la remise à zéro du quota du 16-12 (87 % le 12-12, vide projeté le 13-12) ; correction du code en t2." }
     review: { date: 2026-12-12, verdict: "non conforme : revue auto 72ddc156 (.cadence/revues/cadence-L1011.md), reporté sur main dbbab9c5", commit: dbbab9c5a28e371201d36b6a4487fde3682c0747, time: "15:15" }
     prior_reviews:
       - { date: 2026-12-10, verdict: "conforme relu par le lead le 10-12 : le dispositif (bras A-petit, doc, test) est conforme et n'agit que sur le banc ; le lot reste ouvert jusqu'à la mesure A/B (revue auto : indécis pour cette seule raison)", commit: 7988208d2a2b80fb3080e7522178d0a351203c8b }

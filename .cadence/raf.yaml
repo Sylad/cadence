@@ -6735,9 +6735,11 @@ lots:
     estimate: 1
     after: [ L1070 ]
     created: 2026-12-05
-    review: { date: 2026-12-11, verdict: "conforme (revue auto du 11-12 20 h 41 sur 54c69da7 : .cadence/revues/cadence-L1076.md du dossier parent)", commit: 54c69da76541ab6769d3bd65c1b1550179af7942 }
+    review: { date: 2026-12-12, verdict: "conforme : revue auto 4c749a07 (.cadence/revues/cadence-L1076.md), reporté sur main 19f13272", commit: 19f13272d9d3c76d94471be777bd85748c306891, time: "13:44" }
     started: 2026-12-11
     finished: 2026-12-11
+    prior_reviews:
+      - { date: 2026-12-11, verdict: "conforme (revue auto du 11-12 20 h 41 sur 54c69da7 : .cadence/revues/cadence-L1076.md du dossier parent)", commit: 54c69da76541ab6769d3bd65c1b1550179af7942 }
   - id: L1077
     title: "Banc : un chemin voisin de son propre clone (c1.captures-pom.bak) cité dans la branche || jamais jouée d'un cp, fichier inexistant, classé fuite certaine → banc complet arrêté au pré-vol le 05-12 ; un tel chemin inexistant et propre au bras devient à vérifier ; mesure : pré-vol vert sur ce transcript"
     status: done

@@ -422,6 +422,19 @@ export function unreviewedCommits(plan: Plan, root: string, lotId: string): Comm
 }
 
 /**
+ * L1094 : les commits non revus de chaque lot de `ids` (ceux que `unreviewedCommits` rend lot par lot), d'un seul rapprochement — un `git log` pour
+ * tous les lots, pas un par lot ; un identifiant absent du plan n'a pas d'entrée.
+ */
+export function unreviewedByLot(plan: Plan, root: string, ids: string[]): Map<string, Commit[]> {
+  const byLot = linkCommits(plan.lots(), planCommits(plan, root), plan.refs).byLot;
+  const lots = new Map(plan.lots().map((l) => [l.id, l]));
+  return new Map(ids.flatMap((id) => {
+    const lot = lots.get(id);
+    return lot ? [[id, unreviewed(plan, root, id, lot.review, byLot.get(id) ?? [])] as const] : [];
+  }));
+}
+
+/**
  * Lots visibles terminés APRÈS le jour d'activation sans revue UX enregistrée. Le jour même est exclu :
  * à la journée près, on ne distingue pas un lot fermé avant l'activation d'un lot fermé après
  * (et `raf done` refuse de toute façon dès l'activation).

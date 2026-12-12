@@ -25,7 +25,7 @@ import { lockStatus } from '../session/session.js';
 import { sharedStateDir } from '../session/state.js';
 import { lastRunByLot } from '../perf/perf-runs.js';
 import { linkCommits } from '../plan/link.js';
-import { planCommits, workCommits } from '../plan/audit.js';
+import { planCommits, unreviewedByLot, workCommits } from '../plan/audit.js';
 import { tenueDuDepot, tenueTexte } from '../repo/tenue.js';
 import { disponibilite, machineLines, raisonAttente, type Disponibilite } from './lancement.js';
 import { filtreDistant, runsDistants } from './runs-distants.js';
@@ -178,6 +178,45 @@ function waitingReason(id: string, run: { id: string; etat: string; fini: boolea
   return commits ? `${id} attend la revue (${commits} commit${commits > 1 ? 's' : ''}, sans run)` : null;
 }
 
+/**
+ * L1094 : les lots neufs de `ids` (tirables au tour, pas `doing` au plan) qu'un run ou des commits ont déjà faits et qui attendent le lead, id → raison :
+ * un dernier run non clos qui n'est pas intégré (rendu au lead, ou en cours, en attente d'une réponse ou du quota : il se reprend), ou des commits du
+ * lot que sa revue ne couvre pas (`unreviewedByLot`, ceux que compte la porte de `raf done` et la ligne « revue en attente » du tour). Vécu 07-12 : un
+ * lot fini et en revue, resté `todo` au plan, relancé deux fois. Un run clos (`cadence run --clore`) ou intégré ne retient pas le lot : ses commits
+ * décident, et un lot dont la revue couvre tout (verdict à reprendre, par exemple) se relance. git illisible : aucun commit compté.
+ */
+function inReview(x: OpenRepo, ids: string[]): Map<string, string> {
+  if (!ids.length) return new Map();
+  const root = gitRoot(x.dir) ?? resolve(x.dir);
+  const runs = lastRunByLot(root);
+  const commits = unreviewedOf(x.plan, root, ids);
+  return new Map(ids.flatMap((id) => {
+    const reason = reviewReason(id, runs.get(id), commits.get(id)?.length ?? 0);
+    return reason === null ? [] : [[id, reason] as const];
+  }));
+}
+
+/** Les commits non revus des lots `ids` (`unreviewedByLot`) ; git illisible : aucun, les runs seuls décident. */
+function unreviewedOf(plan: Plan, root: string, ids: string[]): Map<string, unknown[]> {
+  try {
+    return unreviewedByLot(plan, root, ids);
+  } catch {
+    return new Map();
+  }
+}
+
+/** Pourquoi un lot neuf attend le lead (son dernier run non clos ni intégré, ses commits non revus), ou null : il se tire. */
+function reviewReason(id: string, run: { id: string; etat: string; fini: boolean; clos: boolean } | undefined, n: number): string | null {
+  const unreviewed = n ? `${n} commit${n > 1 ? 's' : ''} non revu${n > 1 ? 's' : ''}` : '';
+  const open = run && !run.clos ? run : undefined;
+  if (open && open.etat !== 'integre') {
+    const state = open.fini ? `rendu au lead (${open.etat}) : l'intégrer, ou cadence run --clore ${open.id}` : `en ${open.etat}, se reprend par ce run`;
+    return `${id} attend la revue (run ${open.id} ${state}${unreviewed ? ` ; ${unreviewed}` : ''})`;
+  }
+  if (!unreviewed) return null;
+  return `${id} attend la revue (${unreviewed}${open ? `, run ${open.id} intégré` : ''})`;
+}
+
 /** Les commits de travail de chaque lot (ni plan seul, ni version, ni acquittés), d'un seul `git log` ; git illisible : aucun. */
 function workByLotId(plan: Plan, root: string): Map<string, unknown[]> {
   try {
@@ -258,12 +297,21 @@ export function prochainLot(parent: string, today: Day, o: Tirage): Suivant {
     waiting.push(...d.waiting.map((w) => ({ project: x.project, ...w })));
     if (d.resume[0]) return pick(x, d.resume[0], 'en cours');
   }
+  // Les lots tirables d'un dépôt, lus une fois au premier besoin : sans ceux que le tirage écarte, ni (L1094) ceux rendus en attente de revue, dits dans `waiting`
+  const candidates = new Map<OpenRepo, FreeLot[]>();
   const drawable = (x: OpenRepo): FreeLot[] => {
+    const known = candidates.get(x);
+    if (known) return known;
     const byId = new Map(x.plan.lots().map((l) => [l.id, l]));
-    return x.free.filter((f) => {
+    const free = x.free.filter((f) => {
       const lot = byId.get(f.id);
       return lot && !excluded(lot, x);
     });
+    const review = inReview(x, free.map((f) => f.id));
+    waiting.push(...[...review].map(([lot, reason]) => ({ project: x.project, lot, reason })));
+    const out = free.filter((f) => !review.has(f.id));
+    candidates.set(x, out);
+    return out;
   };
   // Un lot en tête des tirables (validé par l'humain, ou son apres: passé) passe avant les lots neufs de tous les projets, dans l'ordre du tour
   for (const x of open) {

@@ -136,16 +136,17 @@ export const isRunJournal = (j: Pick<Journal, 'wave'>): boolean => j.wave === RU
 export const runTokensPartial = (j: Pick<Journal, 'wave' | 'steps'>): boolean =>
   isRunJournal(j) && j.steps.some((x) => x.kind === 'run' && x.counted === undefined);
 
-/** Le dernier état de run de chaque lot du dépôt `repo` (`<dossier du dépôt>/.cadence-run`, comme run.ts) ; `fini` : intégré, rendu ou en échec. */
-export function lastRunByLot(repo: string): Map<string, { id: string; etat: string; fini: boolean }> {
+/** Le dernier état de run de chaque lot du dépôt `repo` (`<dossier du dépôt>/.cadence-run`, comme run.ts) ; `fini` : intégré, rendu ou en échec ; `clos` : clos par
+ * `cadence run --clore` (le lead l'a traité : intégré à la main ou travail archivé). */
+export function lastRunByLot(repo: string): Map<string, { id: string; etat: string; fini: boolean; clos: boolean }> {
   const dir = join(dirname(repo), '.cadence-run');
-  const out = new Map<string, { id: string; etat: string; fini: boolean; debut: string }>();
+  const out = new Map<string, { id: string; etat: string; fini: boolean; clos: boolean; debut: string }>();
   if (!existsSync(dir)) return out;
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
     const s = readState(join(dir, file));
     if (!s?.lot || resolve(s.repo) !== resolve(repo)) continue;
     const prev = out.get(s.lot);
-    if (!prev || s.debut >= prev.debut) out.set(s.lot, { id: s.id, etat: s.etat, fini: statusOf(s) !== null, debut: s.debut });
+    if (!prev || s.debut >= prev.debut) out.set(s.lot, { id: s.id, etat: s.etat, fini: statusOf(s) !== null, clos: !!s.clos, debut: s.debut });
   }
   return out;
 }

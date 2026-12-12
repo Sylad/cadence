@@ -53,25 +53,40 @@ function relire(r: ResultatSequence, bras: string[], p: NonNullable<Bras['preuve
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
+/** L1093 : les sorties de plusieurs rapports d'une même séquence, au cumul ; code 0 vert, 1 rouge, 2 (raison écrite) séquences, sorties ou bras mêlés, doublon. */
+function cumul(lus: { r: ResultatSequence; cand: string }[], ref: string, out: (l: string) => void, err: (l: string) => void): number {
+  const textes = (x: (typeof lus)[number]) => x.r.jugement?.meca[ref]?.sorties?.map((s) => s.sortie).join('\n'); // une sortie se cumule par son numéro i
+  const [p] = lus, autre = lus.find((x) => x.r.sequence !== p.r.sequence || x.cand !== p.cand || x.r.sorties_attendues !== p.r.sorties_attendues
+    || (textes(x) !== undefined && textes(p) !== undefined && textes(x) !== textes(p)));
+  const double = new Set(lus.map((x) => JSON.stringify(x.r))).size < lus.length; // un rapport compté deux fois
+  const raison = autre ? `${autre.r.sequence} (${autre.cand}) contre ${p.r.sequence} (${p.cand}), séquences, sorties ou bras différents` : double && 'un même rapport donné deux fois';
+  if (raison) { err(`rejugement : cumul des sorties impossible : ${raison}`); return 2; }
+  const c = verdictSequence(p.r, ref, p.cand, { rs: lus.map((x) => x.r), n: lus.length }).criteres.find((x) => x.nom === 'sorties attendues vérifiées');
+  if (c) out(`cumul des ${lus.length} rapports (L1093) — ${c.nom} : ${c.valeur} | ${c.seuil} | ${etat(c)}`);
+  return !c || c.ok ? 0 : 1;
+}
+
 /**
  * Rejuge des rapports de séquence déjà écrits (`rapports/<run>-<id>-r<N>.json`) avec le verdict courant, sans rien rejouer ni écrire :
  * ni rapport, ni ligne d'historique (la garde ne voit pas un rejugement). Un chemin relatif se lit dans `<racine>/rapports/`.
  * Bras : `ref`, et `cand` ou, à défaut, l'autre bras du rapport ; `md` : le rapport complet. Avec `preuves` (L882), les verdicts des sorties sont
- * d'abord relus sur leurs preuves (un appel au juge par rapport, rien d'écrit). Codes : 0 tous verts au rejugement, 1 un rouge, 2 rapport illisible
- * ou relecture en échec.
+ * d'abord relus sur leurs preuves (un appel au juge par rapport, rien d'écrit). Plusieurs rapports : les sorties de chacun sont indicatives, jugées
+ * au cumul de tous (L1093). Codes : 0 tous verts au rejugement, 1 un rouge, 2 rapport illisible, relecture en échec ou cumul impossible.
  */
 export function rejuger(fichiers: string[], o: Bras, racine: string, out: (l: string) => void, err: (l: string) => void): number {
   let code = 0;
+  const lus: { r: ResultatSequence; cand: string }[] = [], plusieurs = fichiers.length > 1 ? { rs: [], n: fichiers.length } : undefined;
   for (const f of fichiers) {
     const chemin = isAbsolute(f) ? f : join(racine, 'rapports', f), x = lire(chemin, o);
     if (typeof x === 'string') { err(`rejugement : ${x}`); return 2; }
     const r = o.preuves ? relire(x.lu.resultat!, [o.ref, x.cand], o.preuves, out) : x.lu.resultat!;
     if (typeof r === 'string') { err(`rejugement : ${chemin}, relecture des preuves en échec : ${r}`); return 2; }
-    const v = verdictSequence(r, o.ref, x.cand);
+    const v = verdictSequence(r, o.ref, x.cand, plusieurs);
+    lus.push({ r, cand: x.cand });
     out(`${basename(chemin)} : ${titre(x.lu.verdict)} au passage, ${titre(v)} rejugé (${x.cand} contre ${o.ref}, L1082)${rougesDe(v)}`);
     criteresLus(x.lu.verdict, v).forEach((l) => out(l));
     if (o.md) out(rapportSequence(r, o.ref, x.cand, v, { date: 'rejugement', empreinte: `${basename(chemin)} rejugé (L1082)` }));
     if (!v.vert) code = 1;
   }
-  return code;
+  return plusieurs ? Math.max(code, cumul(lus, o.ref, out, err)) : code;
 }

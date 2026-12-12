@@ -90,11 +90,14 @@ function aLaFois(id: string, par: number, n: number, x: { racine: string; mainte
 
 type Conclure = { racine: string; id: string; ref: string; cand: string; n: number; emp: string; modele: string; alias: Record<string, string>; version: string; juge: string; io: Io };
 /** Ce qui suit chaque répétition (rapport, historique, ligne VERT/ROUGE), et les verdicts dans l'ordre de fin (`verts`) et par répétition (`parK`). */
-function conclusions(c: Conclure) {
+export function conclusions(c: Conclure) {
   const verts: boolean[] = [], parK: { k: number; vert: boolean }[] = [], { racine, id, ref, cand, n, emp, modele, io } = c;
+  const finies: ResultatSequence[] = []; // L1093 : par numéro de répétition ; la dernière finie juge les sorties au cumul de toutes
   const noter = (k: number, vert: boolean) => { verts.push(vert); parK.push({ k, vert }); };
   const apres = (r: ResultatSequence, repetition: number) => {
-    const v = conclureSequence(racine, r, ref, cand, { maintenant: io.now(), empreinte: emp, modele_candidat: modele, repetition, repetitions: n, alias: c.alias, version: c.version, juge: c.juge, out: io.out });
+    finies[repetition - 1] = r;
+    const v = conclureSequence(racine, r, ref, cand, { maintenant: io.now(), empreinte: emp, modele_candidat: modele, repetition, repetitions: n, alias: c.alias, version: c.version,
+      juge: c.juge, out: io.out, cumul: { rs: finies.filter(Boolean), n } });
     noter(repetition, v.vert);
     io.out(`${v.vert ? 'VERT' : 'ROUGE'} — séquence ${id}, répétition ${repetition}/${n}, run ${r.run} : ${racine}/rapports/${r.run}-${r.sequence}-r${repetition}.md`);
   };

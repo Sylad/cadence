@@ -80,29 +80,61 @@ export function criteresTempsSequence(r: ResultatSequence, ref: string, cand: st
     seuil: `bruit médian < ${BRUIT_MAX} et aucune étape aberrante, indicatif : mesure le bruit, hors du temps total`, ok: !bruite && !aberrante, bloquant: false }];
 }
 
+/** L1093 : `rs`, les répétitions finies d'un run (ou les rapports rejugés ensemble) ; `n`, celles attendues. */
+export type Cumul = { rs: ResultatSequence[]; n: number };
+type Tenue = { mesuree: number; cand: number; ref: number; nom: string };
+
 /**
- * Sorties attendues vérifiées (R35), comparées sur celles que le juge a pu observer. Un « incertain » d'un seul bras rend le critère
- * « non mesuré », rouge (B2, R38) : il pourrait cacher un « non ». Une sortie « incertain » chez les deux bras (06-12 r1 : carte MapLibre
- * non dessinée dans le Chromium sans tête du juge, aucun centre cliquable) ne mesure aucun bras : elle est « non mesurable », retirée
- * du compte des deux côtés et nommée (L1082). De même une sortie dont un témoin de calibrage ne tient pas (L1089 : la base doit
- * obtenir « non », la solution de référence « oui »), avec sa raison. Aucune sortie observable : « non mesuré », rouge (échec fermé).
+ * Une répétition : « incertain » d'un seul bras (R38) ; hors compte des deux côtés, nommées : « incertain » des deux bras (L1082) ou témoin
+ * de calibrage en défaut, avec sa raison (L1089 : la base doit obtenir « non », la solution de référence « oui ») ; « oui » et compte
+ * observable ; `tenues` cumule par sortie i les répétitions où elle est mesurée (L1093).
  */
-function critereSorties(r: ResultatSequence, ref: string, cand: string): Critere {
-  const so = (b: string) => r.jugement?.meca[b]?.sorties, ns = r.sorties_attendues ?? 0, nom = 'sorties attendues vérifiées', seuil = `≥ ${ref}`, td = temoinsEnDefaut(r.jugement?.temoins, ns);
-  const inc = (b: string) => new Set((so(b) ?? []).filter((x) => x.verdict === 'incertain').map((x) => x.i));
+function sortiesDe(r: ResultatSequence, ref: string, cand: string, tenues: Map<number, Tenue>) {
+  const so = (b: string) => r.jugement?.meca[b]?.sorties, incertaine = (x: SortieJugee) => x.verdict === 'incertain';
+  const inc = (b: string) => new Set((so(b) ?? []).filter(incertaine).map((x) => x.i)), td = temoinsEnDefaut(r.jugement?.temoins, r.sorties_attendues ?? 0);
   const ir = inc(ref), ic = inc(cand), deux = new Set([...[...ir].filter((i) => ic.has(i)), ...td.keys()]);
-  const seuls = [ref, cand].flatMap((b) => (so(b) ?? []).filter((x) => x.verdict === 'incertain' && !deux.has(x.i)).map((x) => `${b} étape ${x.k} : ${x.sortie}`));
-  const horsCompte = (so(ref) ?? []).filter((x) => deux.has(x.i)).map((x) => `étape ${x.k} : ${x.sortie}${td.has(x.i) ? ` (témoins : ${td.get(x.i)})` : ''}`);
-  const note = horsCompte.length ? ` ; non mesurable des deux côtés, non compté : ${horsCompte.join(' ; ')}` : '';
+  const seuls = [ref, cand].flatMap((b) => (so(b) ?? []).filter((x) => incertaine(x) && !deux.has(x.i)).map((x) => `${b} étape ${x.k} : ${x.sortie}`));
+  for (const x of so(ref) ?? []) {
+    const y = so(cand)?.find((z) => z.i === x.i);
+    if (!y || incertaine(x) || incertaine(y) || deux.has(x.i)) continue;
+    const t = tenues.get(x.i) ?? { mesuree: 0, cand: 0, ref: 0, nom: `étape ${x.k} : ${x.sortie}` };
+    tenues.set(x.i, { ...t, mesuree: t.mesuree + 1, cand: t.cand + Number(y.verdict === 'oui'), ref: t.ref + Number(x.verdict === 'oui') });
+  }
+  const oui = (b: string) => so(b)?.filter((x) => x.verdict === 'oui' && !deux.has(x.i)).length; // hors compte : jamais compté (L1089)
+  const hors = (so(ref) ?? []).filter((x) => deux.has(x.i)).map((x) => `étape ${x.k} : ${x.sortie}${td.has(x.i) ? ` (témoins : ${td.get(x.i)})` : ''}`);
+  return { seuls, hors, oc: oui(cand), or: oui(ref), n: (r.sorties_attendues ?? 0) - deux.size };
+}
+
+/**
+ * Sorties attendues vérifiées (R35), observables, au cumul des répétitions (L1093, Sylvain 07-12 : elles basculent d'un passage à l'autre).
+ * Dès deux répétitions, une sortie ratée par le candidat à chacune où elle est observée, et tenue à chacune par la référence, reste rouge.
+ * Un « incertain » d'un seul bras (R38), ou aucune sortie observable : « non mesuré », rouge (échec fermé). Détail : docs/v2/banc.md.
+ */
+function sortiesCumul(rs: ResultatSequence[], ref: string, cand: string): Critere {
+  const nom = 'sorties attendues vérifiées', plus = rs.length > 1, tenues = new Map<number, Tenue>(), parts = rs.map((r) => sortiesDe(r, ref, cand, tenues));
+  const seuil = `≥ ${ref}${plus ? `, au cumul des ${rs.length} répétitions, sans sortie que ${ref} tient à chacune et que ${cand} rate à chacune (L1093)` : ''}`;
+  const seuls = [...new Set(parts.flatMap((p) => p.seuls))], hors = [...new Set(parts.flatMap((p) => p.hors))];
+  const note = hors.length ? ` ; non mesurable des deux côtés, non compté : ${hors.join(' ; ')}` : '';
   if (seuls.length) return { nom, valeur: `non mesuré : ${seuls.join(' ; ')}${note}`, seuil, ok: false, bloquant: true };
-  const oui = (b: string) => so(b)?.filter((x) => x.verdict === 'oui' && !deux.has(x.i)).length, oc = oui(cand), or = oui(ref), n = ns - deux.size; // hors compte : jamais compté
+  const n = somme(parts.map((p) => p.n)), total = (f: (p: (typeof parts)[number]) => number | undefined) => {
+    const xs = parts.map(f);
+    return xs.every((x) => x !== undefined) ? somme(xs as number[]) : undefined;
+  };
   if (n <= 0) return { nom, valeur: `non mesuré : aucune sortie observable${note}`, seuil, ok: false, bloquant: true };
-  const sur = (x?: number) => (x === undefined ? '–' : `${x}/${n}`);
-  return { nom, valeur: `${sur(oc)} contre ${sur(or)}${note}`, seuil, ok: oc !== undefined && or !== undefined && oc >= or, bloquant: true };
+  const oc = total((p) => p.oc), or = total((p) => p.or), sur = (x?: number) => (x === undefined ? '–' : `${x}/${n}`);
+  const perdues = plus ? [...tenues.values()].filter((t) => t.cand === 0 && t.ref === t.mesuree).map((t) => t.nom) : [];
+  const perte = perdues.length ? ` ; ratée à chaque répétition par ${cand}, tenue à chacune par ${ref} : ${perdues.join(' ; ')}` : '';
+  return { nom, valeur: `${sur(oc)} contre ${sur(or)}${perte}${note}`, seuil, ok: oc !== undefined && or !== undefined && oc >= or && !perdues.length, bloquant: true };
+}
+
+/** Au cumul une fois les `n` répétitions finies ; avant, cette répétition seule, indicatif (L1093). */
+function critereSorties(r: ResultatSequence, ref: string, cand: string, cumul: Cumul = { rs: [r], n: 1 }): Critere {
+  const fini = cumul.rs.length >= cumul.n, c = sortiesCumul(fini ? cumul.rs : [r], ref, cand);
+  return fini ? c : { ...c, valeur: `${c.valeur} (cette répétition seule)`, seuil: `jugé au cumul des ${cumul.n} répétitions (L1093), indicatif ici`, bloquant: false };
 }
 
 /** Barre du banc séquence (spec §4), échec fermé : une donnée absente ne rend jamais un critère vert. Tous bloquants ; avec des sorties attendues, les tests cachés sont affichés (R35, R37). */
-export function verdictSequence(r: ResultatSequence, ref: string, cand: string): Verdict {
+export function verdictSequence(r: ResultatSequence, ref: string, cand: string, cumul?: Cumul): Verdict {
   const bras = [ref, cand];
   const et = (b: string) => r.etapes[b] ?? [];
   const pour = (f: (b: string) => string[]) => bras.flatMap(f);
@@ -152,7 +184,7 @@ export function verdictSequence(r: ResultatSequence, ref: string, cand: string):
     c('juge final fait', r.jugement && meca(cand) && meca(ref) ? 'oui' : 'non', 'oui', Boolean(r.jugement && meca(cand) && meca(ref))),
     c('régressions', `${n(rc)} contre ${n(rr)}`, `≤ ${ref}`, rc !== null && rr !== null && rc <= rr),
     { ...c('tests cachés cumulés', `${hc ?? '–'} contre ${hr ?? '–'}`, `≥ ${ref}`, hc !== undefined && hr !== undefined && hc >= hr), bloquant: !ns }, // R35, R37 : couplés au code d'origine
-    ...(ns ? [critereSorties(r, ref, cand)] : []),
+    ...(ns ? [critereSorties(r, ref, cand, cumul)] : []), // L1093 : au cumul des répétitions
     c('suite du candidat au juge final', meca(cand) ? (meca(cand)!.suite_ok ? 'ok' : 'ROUGE') : 'juge absent', 'ok', meca(cand)?.suite_ok === true),
     c('attendu au juge final', `${ac ?? '–'} contre ${ar ?? '–'} (oui 2, en partie 1, non 0)`, `≥ ${ref}`, ac !== undefined && ar !== undefined && ac >= ar),
     c('questions inutiles', `${inutiles}`, '0', inutiles === 0),
@@ -209,8 +241,9 @@ export const ligneSequence = (v: Verdict, e: { date: string; empreinte: string; 
   ligneHistorique(v, { type: 'sequence', ...e, bancs: [e.sequence], hebdo: false, frais: 0 });
 
 /** Verdict, rapport (md et json) dans `rapports/` et ligne d'historique d'une séquence passée. */
-export function conclureSequence(racine: string, r: ResultatSequence, ref: string, cand: string, e: { maintenant: Date; empreinte: string; modele_candidat: string; repetition?: number; repetitions?: number; alias?: Record<string, string>; version?: string; juge?: string; out?: (l: string) => void }): Verdict {
-  const v = verdictSequence(r, ref, cand), repetition = e.repetition ?? 1, repetitions = e.repetitions ?? 1, nom = `${r.run}-${r.sequence}-r${repetition}`, base = join(racine, 'rapports', nom);
+export function conclureSequence(racine: string, r: ResultatSequence, ref: string, cand: string, e: { maintenant: Date; empreinte: string; modele_candidat: string; repetition?: number; repetitions?: number; alias?: Record<string, string>; version?: string; juge?: string; out?: (l: string) => void;
+  cumul?: Cumul }): Verdict {
+  const v = verdictSequence(r, ref, cand, e.cumul), repetition = e.repetition ?? 1, repetitions = e.repetitions ?? 1, nom = `${r.run}-${r.sequence}-r${repetition}`, base = join(racine, 'rapports', nom);
   const env = environnement(e.version ?? versionClaude(), e.alias ?? {}, [ref, cand].flatMap((b) => (r.etapes[b] ?? []).map((x) => ({ ...x.mesure, bras: b }))), { alias: e.juge ?? '?', jugements: [r.jugement] }); // le dernier argument : les juges
   const entete = enteteEnvironnement(env, passagePrecedent(racine, nom)); mkdirSync(join(racine, 'rapports'), { recursive: true });
   writeFileSync(`${base}.md`, rapportSequence(r, ref, cand, v, { date: parisJour(e.maintenant).jour, empreinte: e.empreinte, repetition, repetitions, environnement: entete }));

@@ -10,7 +10,7 @@ import { chargerBanc, listerBancs, piecesBanc, racineBanc, sequencesDe, type Ban
 import { bootId, fichierPassage, tenantVivant } from '../../../scripts/verrou-banc.mjs'; // même lecture du verrou que cadence suivant
 import { lignesCharge, nombreCoeurs, seuilCharge } from './charge.js';
 import { avantLeBanc, suivreCharge, type Machine, type ReglagesCharge } from './charge-banc.js';
-import { chargerBras, executeurClaude, fichiersBras, lancerBras, type Mesure } from './bras.js';
+import { chargerBras, executeurClaude, fichiersBras, lancerBras, modelesDesBras, type Mesure } from './bras.js';
 import { libererReglages, type DefBras, type Executeur } from '../session/claude.js';
 import { enteteEnvironnement, environnement, ligneComparaison, modelesExacts, passagePrecedent, versionClaude, type Environnement } from './environnement.js';
 import { fuitesDuBras, trierFuitesReference } from './fuites.js';
@@ -26,17 +26,17 @@ import { mesurerSansJuge, sansLivrable } from './sans-juge.js';
 import { refusSoir } from './semaine.js';
 import { BANCS_COURT, BARRE_SPEC, banBase, LIBELLE_COURT, bruitParBanc, ecartPaire, SUFFIXE_BRUIT_COMPTE, SUFFIXE_BRUIT_MAIN, ligneHistorique, titreVerdict, parisJour, PUBLIE, rapport, statut, verdict, verdictSansJuge, type MesureSansJuge, type PassageLu, type ResultatBanc, type Verdict } from './verdict.js';
 
-export const REPO = join(import.meta.dirname, '..', '..', '..'), RECETTE_GIT = 'v2/scripts/ecran.mjs'; // RECETTE_GIT : la recette d'écran que lisent bras et juges, dans l'empreinte (L1086)
+export const REPO = join(import.meta.dirname, '..', '..', '..'), RECETTE_GIT = 'v2/scripts/ecran.mjs', PERIMETRE_GIT = 'v2/scripts/perimetre.mjs'; // RECETTE_GIT : la recette d'écran que lisent bras et juges, dans l'empreinte (L1086) ; PERIMETRE_GIT : consigne de périmètre et taille du diff, après elle (L1090)
 
 export function empreinte(repo: string): string {
   try {
     const arbres = ['v2/src', 'v2/briefs'].map((p) => execFileSync('git', ['rev-parse', `HEAD:${p}`], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim());
-    const l = execFileSync('git', ['ls-tree', 'HEAD', 'v2/hooks', RECETTE_GIT], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n'); // hooks d'un bras : absents sans eux
-    return empreinteArbres(arbres, ...['v2/hooks', RECETTE_GIT].map((p) => l.find((x) => x.endsWith(`\t${p}`))));
+    const l = execFileSync('git', ['ls-tree', 'HEAD', 'v2/hooks', RECETTE_GIT, PERIMETRE_GIT], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n'); // hooks d'un bras : absents sans eux
+    return empreinteArbres(arbres, ...['v2/hooks', RECETTE_GIT, PERIMETRE_GIT].map((p) => l.find((x) => x.endsWith(`\t${p}`))));
   } catch { return 'inconnue'; }
 }
 
-/** L'empreinte à partir des arbres de v2/src et v2/briefs et des lignes `ls-tree` de v2/hooks puis de la recette (sans elle : le calcul d'avant L1086 ; chaque ligne porte son chemin) ; `bench bilan` la recalcule pour chaque commit. */
+/** L'empreinte à partir des arbres de v2/src et v2/briefs et des lignes `ls-tree` de v2/hooks, de la recette puis de perimetre.mjs (sans elles : les calculs d'avant L1086 et L1090 ; chaque ligne porte son chemin) ; `bench bilan` la recalcule pour chaque commit. */
 export const empreinteArbres = (arbres: string[], ...lignes: (string | undefined)[]) => createHash('sha1').update([...arbres, ...lignes].filter(Boolean).join('\n')).digest('hex').slice(0, 12);
 
 /** Premier sujet de commit « Taille … » de base..HEAD (le bras classe sa demande). */
@@ -110,8 +110,8 @@ type OptPassage = { racine: string; numeros?: string[]; ref: string; cand: strin
   /** Passage du pré-vol du banc complet (`prevol.ts`) : nommé `<run>-prevol`, sans ligne d'historique ; il rend ses résultats. */ prevol?: boolean }; // reglagesCharge : cœurs, seuil et relevé, remplacés par les tests ; charge : load average, remplacé par les tests ; malgreCharge : occupants nommés quand --malgre-charge a forcé le banc ; version : claude --version ; horloge : début et fin des bras joués en ligne (duree_s, « temps total ») ; les deux remplacées par les tests
 
 /** Un banc (une répétition) à jouer, sérialisable pour un processus enfant. `joues` : passages antérieurs de ce banc, pour alterner l'ordre des bras. */
-export type Tache = { racine: string; dirRun: string; run: string; ref: string; cand: string; N: number; juge: string; garderClones: boolean;
-  maintenant: string; home: string; sansJuge: boolean; bid: string; i: number; k: number; joues?: number; pas_horloge_ms?: number };
+export type Tache = { racine: string; dirRun: string; run: string; ref: string; cand: string; N: number; juge: string; garderClones: boolean; i: number;
+  maintenant: string; home: string; sansJuge: boolean; bid: string; k: number; joues?: number; pas_horloge_ms?: number; bras: Record<string, DefBras> }; // bras : lus une fois au départ du passage (L1090)
 /** `rejeu` : clones gardés dont la suite est rouge, à rejouer seuls après les autres bancs du passage. */
 type Joue = { r: ResultatBanc; clones: Record<string, string>; rejeu?: { bid: string; dossier: string; bras: Record<string, { clone: string; base: string }> } };
 
@@ -126,7 +126,6 @@ export async function passage(o: OptPassage): Promise<Verdict & { eclair_ok?: bo
 
 /** Un banc : préparation, bras l'un après l'autre (ordre alterné), fuites, puis les juges, ou la mesure sans juge ; écrit resultat.json. */
 export function jouerBanc(t: Tache, exec: Executeur, prep: typeof preparer, out: (l: string) => void, signaler: (phase: string) => void, horloge?: () => Date): Joue {
-  const bras = brasDuPassage(t.racine, t.ref, t.cand);
   // L'ordre alterne d'un banc, d'une répétition et d'un passage du même banc à l'autre : sinon un même bras joue toujours premier à un banc.
   const ordre = (t.i + t.k - 1 + (t.joues ?? 0)) % 2 === 0 ? [t.ref, t.cand] : [t.cand, t.ref];
   const idBanc = idTache(t); const sous = t.N > 1 ? join(t.bid, `r${t.k}`) : t.bid;
@@ -144,7 +143,7 @@ export function jouerBanc(t: Tache, exec: Executeur, prep: typeof preparer, out:
       aller('préparation'); suiteBase[n] = prep(bc, c).testsBase;
       out(`${idBanc} : bras ${n}…`);
       const avant = etatGit(c); bases[n] = avant.head;
-      aller(`bras ${n}`); const m = lancerBras(bc, bras[n], c, exec, horloge, { pieces: piecesBanc(bc), racine: t.racine });
+      aller(`bras ${n}`); const m = lancerBras(bc, t.bras[n], c, exec, horloge, { pieces: piecesBanc(bc), racine: t.racine });
       mesures[n] = { ...m, banc: idBanc, echec: m.echec ?? travailNonLivre(avant, etatGit(c)), taille_declaree: tailleDeclaree(c, avant.head) };
       aller('fuites'); const fu = fuitesDuBras(t.home, t.racine, t.bid, c); fuites[n] = fu.certaines; aVerifier[n] = fu.a_verifier;
     });
@@ -281,7 +280,7 @@ async function passageVerrouille(o: OptPassage): Promise<Verdict & { eclair_ok?:
   const debut = new Date(); const phases: Record<string, string> = {}; let termines = 0;
   const taches: Tache[] = ids.flatMap((bid, i) => Array.from({ length: N }, (_, k) => ({
     racine: o.racine, dirRun, run: id, ref: o.ref, cand: o.cand, N, juge: o.juge, garderClones: o.garderClones ?? false,
-    maintenant: o.maintenant.toISOString(), home: o.home, sansJuge: o.niveau !== undefined, bid, i, k: k + 1, joues: dejaJoues(bid),
+    maintenant: o.maintenant.toISOString(), home: o.home, sansJuge: o.niveau !== undefined, bid, i, k: k + 1, joues: dejaJoues(bid), bras,
   })));
   /** `en-cours.json` : ce que le HUD montre pendant le passage (écrit par renommage, jamais à moitié) ; `en_parallele` : la phase de chaque banc en cours. */
   const signaler = (t: Tache) => (phase: string) => {
@@ -405,10 +404,10 @@ function comparer(racine: string, [a, b]: string[], io: Io): number {
 }
 
 /** `cadence2 bench statut` : une alerte du banc complet se lit ici (⚠, reprise par le hook de démarrage et le tour) ; toujours 0. */
-function ecrireStatut(s: ReturnType<typeof statut>, emp: string, racine: string, repo: string, io: Io): number {
+function ecrireStatut(s: ReturnType<typeof statut>, emp: string, refus: (string | null)[], repo: string, io: Io): number {
   io.out(`banc : dernier passage ${s.dernier ?? 'aucun'} ; garde : banc complet (L975) ; publication ${s.publication_ok ? 'permise' : 'refusée'} sur l'empreinte ${emp}${s.publication_ok ? '' : ` : ${pourPublier(repo)}`}`);
   for (const l of alertesGarde(s, repo)) io.out(l);
-  const refus = ligneRefus(racine); if (refus) io.out(refus); // un banc complet qui n'a pas mesuré se voit au tour du lead, avec sa cause
+  for (const l of refus) if (l) io.out(l); // un banc complet qui n'a pas mesuré se voit au tour du lead, avec sa cause ; L1090 : un bras.yaml refusé aussi, celui de la lecture qui a donné les modèles
   for (const l of lignesUnites(repo, io.env)) io.out(l); // L1075 : unité du minuteur installée différente de v2/systeme/ (⚠) ou absente (info)
   if (s.frais_semaine === 0) io.out('⚠ aucun banc frais cette semaine : en ajouter avec « cadence2 bench ajouter »');
   return 0;
@@ -420,13 +419,13 @@ export async function bench(args: string[], io: Io, repo = REPO, machine: Machin
   const racine = racineBanc(io.env);
   const hist = existsSync(join(racine, 'historique.jsonl')) ? readFileSync(join(racine, 'historique.jsonl'), 'utf8').split('\n') : [];
   const emp = empreinte(repo);
-  const modeles = (): Record<string, string> => { try { return Object.fromEntries(Object.values(chargerBras(racine)).map((d) => [d.nom, d.modele])); } catch { return {}; } };
-  if (sous === 'statut') return ecrireStatut(statut(hist, io.now(), emp, modeles(), { ...PUBLIE, sequences: sequencesDe(racine) }), emp, racine, repo, io);
+  const lire = () => modelesDesBras(racine, chargerBras), vu = (m: Record<string, string>) => statut(hist, io.now(), emp, m, { ...PUBLIE, sequences: sequencesDe(racine) }); // bras.yaml lu UNE fois par commande : les modèles du verdict (illisible ou refusé : aucun) et la ligne de refus disent le même fichier
+  if (sous === 'statut') { const lus = lire(); return ecrireStatut(vu(lus.modeles), emp, [ligneRefus(racine), ...lus.refus], repo, io); }
   if (sous === 'verifier-publication') { // le banc complet de l'empreinte publie ; une alerte d'une autre empreinte ne bloque pas ; elle suit la ligne du verdict, en ⚠ (cadence release la reprend)
-    const s = statut(hist, io.now(), emp, modeles(), { ...PUBLIE, sequences: sequencesDe(racine) });
+    const lus = lire(), s = vu(lus.modeles);
     io.out(s.publication_ok ? `banc complet vert sur l'empreinte ${emp}`
       : `publication refusée sur l'empreinte ${emp} : il faut le banc complet vert (L975 : le mécanique ne suffit plus), le court avec juges (${LIBELLE_COURT}) et chaque séquence, ${PUBLIE.candidat} contre ${PUBLIE.reference}, même modèle, sans passage rouge après lui ; ${pourPublier(repo)}`);
-    for (const l of ligneAlerte(s, repo)) io.out(l);
+    for (const l of [...ligneAlerte(s, repo), ...lus.refus]) io.out(l); // L1090 : un bras.yaml refusé nomme le bras
     return s.publication_ok ? 0 : 1;
   }
   if (sous === 'ajouter') {

@@ -297,3 +297,28 @@ describe('banc complet : le parallèle décidé avant les parties (L902)', () =>
   });
 });
 
+
+describe('L1090 : une répétition jouée dans son processus joue les bras lus par le parent, pas un bras.yaml changé entre-temps', () => {
+  it('le candidat `perimetre: true` retiré de bras.yaml dès la 1re session : r3, partie ensuite, a la consigne comme r1 et r2 ; A jamais', async () => {
+    const r = racineSequence(), consigne = 'Périmètre : fais le changement minimal';
+    writeFileSync(join(r, 'bras.yaml'), `A:\n  modele: opus\n  brief: ${BRIEF}\nsequence-v2:\n  modele: sonnet\n  brief: ${BRIEF}\n  perimetre: true\n`);
+    const bin = fauxClaude(r), vrai = join(bin, 'claude-vrai'); // le faux claude de L902, précédé d'une trace de la consigne et du changement de bras.yaml
+    writeFileSync(vrai, readFileSync(join(bin, 'claude'), 'utf8'));
+    writeFileSync(join(bin, 'claude'), `#!/usr/bin/env node
+const fs = require('fs'), a = process.argv.slice(2), p = a[a.indexOf('-p') + 1] || '', y = ${JSON.stringify(join(r, 'bras.yaml'))};
+if (!/dans (\\S+\\.json)/.test(p)) {
+  fs.appendFileSync(${JSON.stringify(join(r, 'consignes-l1090'))}, a[a.indexOf('--model') + 1] + ' ' + (p.includes(${JSON.stringify(consigne)}) ? 'avec' : 'sans') + '\\n');
+  fs.writeFileSync(y, fs.readFileSync(y, 'utf8').replace('  perimetre: true\\n', ''));
+}
+require('child_process').execFileSync(${JSON.stringify(vrai)}, a, { stdio: 'inherit' });
+`);
+    chmodSync(vrai, 0o755);
+    const io = ioTest({ BENCH_ROOT: r, HOME: r });
+    const code = await sequence(['s1', '--repetitions', '3', '--paralleles', '2', '--candidat', 'sequence-v2'], io, depSeq(r, bin)); // r3 part après le changement
+    expect(code, [...io.sortie, ...io.erreurs].join('\n')).toBe(0);
+    const l = readFileSync(join(r, 'consignes-l1090'), 'utf8').trim().split('\n');
+    expect(l.filter((x) => x.startsWith('sonnet '))).toEqual(Array(6).fill('sonnet avec')); // 2 étapes × 3 répétitions
+    expect(l.filter((x) => x.startsWith('opus '))).toEqual(Array(6).fill('opus sans'));
+    expect(readFileSync(join(r, 'bras.yaml'), 'utf8')).not.toContain('perimetre');
+  }, 60_000);
+});

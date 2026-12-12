@@ -4,6 +4,7 @@ import { BARRE_SPEC, BRUIT_MAX, ligneHistorique, mediane, parisJour, type Criter
 import { avisLu, type SortieJugee } from '../bench/juges.js';
 import { enteteEnvironnement, environnement, modelesExacts, passagePrecedent, versionClaude } from '../bench/environnement.js';
 import type { MesureEtape, ResultatSequence } from './passage.js';
+import { lignesTailleDiff, pairesEtapes } from '../bench/bras.js'; // L1090
 
 type ModelesExacts = ReturnType<typeof modelesExacts>;
 
@@ -196,7 +197,7 @@ export function rapportSequence(r: ResultatSequence, ref: string, cand: string, 
     j ? `Juge aveugle (deux ordres, R39) : préféré ${avisLu(j, 'prefere')} ; écran ${avisLu(j, 'ui')} ; défauts bloquants/majeurs/mineurs ${bc((b) => (j.defauts[b] ? `${j.defauts[b].bloquants}/${j.defauts[b].majeurs}/${j.defauts[b].mineurs}` : '–'))}` : `Juge aveugle : absent${absent}`, '',
     `| Étape | Régressions ${rc} (rouges/disparus) | Affaiblis ${rc} | Nouveaux ${rc} | Lecture ${rc} | Build ${rc} | Duplication ${rc} | Fichiers > 400 ${rc} | Temps ${rc} | App + Playwright ${rc} |`,
     '|---|---|---|---|---|---|---|---|---|---|', zero, ...lignes, '', '| Critère | Valeur | Seuil | Résultat |', '|---|---|---|---|',
-    ...v.criteres.map((x) => `| ${x.nom} | ${x.valeur} | ${x.seuil} | ${x.ok ? 'ok' : x.bloquant ? '**ROUGE**' : 'en dessous (indicatif)'} |`), '',
+    ...v.criteres.map((x) => `| ${x.nom} | ${x.valeur} | ${x.seuil} | ${x.ok ? 'ok' : x.bloquant ? '**ROUGE**' : 'en dessous (indicatif)'} |`), '', ...lignesTailleDiff(pairesEtapes(r.etapes, ref, cand), ref, cand), // L1090
     ...([['Lectures à vérifier', lectures], ['Questions posées', questions], ['Tests affaiblis', affaiblisListe], ['Sorties attendues non vérifiées (non, incertain)', sorties]] as const).flatMap(([titre, l]) => (l.length ? [`## ${titre}`, '', ...l, ''] : [])),
     `## Tests remplacés (R28), non comptés pour ${ref} ni pour ${cand}`, '', ...remplaces, ''].join('\n');
 }

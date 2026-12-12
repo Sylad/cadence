@@ -1,5 +1,5 @@
 import type { Taille } from './banc.js';
-import type { Mesure } from './bras.js';
+import { lignesTailleDiff, type Mesure } from './bras.js';
 import { avisLu, type Jugement, type Meca } from './juges.js';
 
 /** Mesure sans juge IA d'un bras (bancs micro et mécanique, sans-juge.ts). */
@@ -328,7 +328,7 @@ export function rapport(res: ResultatBanc[], ref: string, cand: string, v: Verdi
     `| Banc | Temps ${ref} | Temps ${cand} | Tokens ${ref} | Tokens ${cand} | Préféré | Cachés ${ref} · ${cand} | Mutations ${ref} · ${cand} | Suite ${ref} · ${cand} | Attendu ${ref} · ${cand} | Taille déclarée ${ref} · ${cand} |`,
     '|---|---|---|---|---|---|---|---|---|---|---|', ...lignes, '', '| Critère | Valeur | Seuil | Résultat |', '|---|---|---|---|',
     ...v.criteres.map((c) => `| ${c.nom} | ${c.valeur} | ${c.seuil} | ${c.ok ? 'ok' : c.non_mesurable ? '**non mesurable** (charge)' : c.bloquant ? '**ROUGE**' : c.nom === 'bras qui ont livré le travail' ? '**non livré**' : [FUITES_SIGNALEES, ECART_DANS_LE_BRUIT].includes(c.nom) ? '**signalé**' : 'en dessous (indicatif)'} |`), '',
-    ...(e.classement ?? []), // classement des rouges
+    ...(e.classement ?? []), ...lignesTailleDiff(res.map((r) => ({ libelle: r.banc, ref: r.mesures[ref], cand: r.mesures[cand] })), ref, cand), // classement des rouges ; taille du diff (L1090)
     ...(rejoues.length ? ['## Suites rejouées', '', 'Rouge pendant que les autres bancs tournaient, rejouée seule après eux : le rejeu compte (L734).', '', ...rejoues, ''] : []),
     ...(v.criteres.some((k) => k.non_mesurable && !k.ok) ? ['## Temps non mesurables (charge)', '', `La machine était chargée par d'autres travaux pendant le passage (${v.criteres.find((k) => k.non_mesurable)!.non_mesurable}) : un temps hors seuil n'y dit rien du candidat (L911). Il n'est pas compté rouge ; rejouer le passage au calme.`, '',
       ...v.criteres.filter((k) => k.non_mesurable && !k.ok).map((k) => `- ${k.nom} : ${k.valeur} (seuil ${k.seuil})`), ''] : []),

@@ -14,7 +14,8 @@ import { argsTemoin, defTemoin, empreinteTemoin, executeurTemoin, supplementTemo
 import { VARIABLE_BANC } from './notifications.js';
 import { arreterProcessusDuRun, lignesArret, MARQUE } from '../processus.js';
 import { consignePorts } from './ports.js';
-import { recetteDuBras } from './ecran.js'; import { connaissancesDuBras, defPieges } from '../../../scripts/connaissances-run.mjs'; // L1016
+import { recetteDuBras } from './ecran.js'; import { apresLaDemande, essais, tailleDiff, teteDe, type TailleDiff } from '../../scripts/perimetre.mjs'; // L1016, L1090
+export { lignesTailleDiff, modelesDesBras, pairesEtapes } from '../../scripts/perimetre.mjs'; // L1090 : le banc et la séquence les lisent ici (budgets de lignes pleins)
 
 export interface Mesure { bras: string; banc: string; debut: string; fin: string; duree_s: number; releve?: Releve; // releve : ce que claude -p a rendu en dernier pour la dernière session (coût et tokens CUMULÉS depuis son début, reprises et /compact compris), repris par l'étape suivante d'un bras « suite »
   tokens: number; cout_usd: number; questions: number; questions_texte: string[]; sessions: string[]; echec: string | null; taille_declaree?: string;
@@ -23,7 +24,7 @@ export interface Mesure { bras: string; banc: string; debut: string; fin: string
   /** Version, modèle exact, contexte max et réglages, tels que les sessions du bras les ont dits (../session/environnement.ts). */
   claude?: ClaudeBras;
   /** L900 : ce que la fin de l'étape dit des processus laissés par le bras (serveurs de dev détachés), arrêtés ; absent quand il n'a rien laissé. */
-  processus?: string[] } export type Releve = { session: string; cout: number; tokens: number };
+  processus?: string[]; diff?: TailleDiff | { erreur: string } } export type Releve = { session: string; cout: number; tokens: number }; // diff (L1090) : base..HEAD, lu après l'arrêt des processus du bras, même en échec
 
 const QUESTIONS_MAX = 3;
 const SANS_REPONSE = 'Pas de réponse de Sylvain : décide toi-même, note ton hypothèse dans le message de commit, et termine.';
@@ -32,7 +33,7 @@ type EntreeBras = { modele: string; brief: string; settings?: string; aiguillage
 export function chargerBras(racine: string): Record<string, DefBras> {
   const y = parse(readFileSync(join(racine, 'bras.yaml'), 'utf8')) as Record<string, EntreeBras>;
   return Object.fromEntries(Object.entries(y).map(([nom, d]) => [nom, { nom, modele: d.modele, brief: d.brief, ...(d.settings ? { settings: d.settings } : {}),
-    ...(d.aiguillage ? { aiguillage: true } : {}), ...(d.suite ? { suite: d.suite } : {}), ...defTemoin(nom, d), ...defVanilla(nom, d), ...defPieges(d) }]));
+    ...(d.aiguillage ? { aiguillage: true } : {}), ...(d.suite ? { suite: d.suite } : {}), ...defTemoin(nom, d), ...defVanilla(nom, d), ...essais(nom, d) }])); // L1016, L1090
 }
 
 /** La garde d'un bras (CADENCE_CLONE, _PIECES, _BANC_RACINE, _LECTURE_BORNEE et _LECTURE_ZONES) est posée pour CETTE session, jamais héritée de celle qui
@@ -74,17 +75,17 @@ export const marqueBras = (nom: string, clone: string): string => `banc-${proces
  * portent la marque `marqueBras` ; à la fin de l'étape, chaque processus qui la porte reçoit SIGTERM puis SIGKILL (arreterProcessusDuRun), dit dans `processus`.
  */
 export function lancerBras(b: Banc, d: DefBras, clone: string, exec: Executeur, horloge = () => new Date(), garde: Garde = { pieces: [], racine: '' }, reprise?: Releve): Mesure {
-  const id = marqueBras(d.nom, clone);
+  const id = marqueBras(d.nom, clone), base = teteDe(clone); // L1090 : la base du diff, lue avant le bras
   let m: Mesure | undefined;
   try { m = jouerBras({ b, d, clone, exec, horloge, garde, reprise, marque: id }); return m; } finally {
     const lignes = lignesArret(id, arreterProcessusDuRun(id));
-    if (m && lignes.length) m.processus = lignes;
+    if (m) Object.assign(m, lignes.length ? { processus: lignes } : {}, { diff: tailleDiff(clone, base) }); // L1090 : le diff après l'arrêt, le HEAD que liront les juges
   }
 }
 
 type Lancement = { b: Banc; d: DefBras; clone: string; exec: Executeur; horloge: () => Date; garde: Garde; reprise: Releve | undefined; marque: string };
 function jouerBras({ b, d, clone, exec, horloge, garde, reprise, marque }: Lancement): Mesure {
-  const savoir = connaissancesDuBras(d, clone); ({ d, garde } = brasLance(b, d, clone, garde)); // L1016 : `connaissances: true` lu avant l'aiguillage, qui rend un autre bras
+  const savoir = apresLaDemande(d, clone); ({ d, garde } = brasLance(b, d, clone, garde)); // L1016 : `connaissances: true` lu avant l'aiguillage, qui rend un autre bras ; L1090 : puis la consigne de `perimetre: true`
   exec = executeurTemoin(d, exec); const question = `${clone}.question.md`; // un bras vanilla ou témoin vérifie son isolation sur le flux de chaque session
   const texte = readFileSync(d.brief, 'utf8').replaceAll('{{DEMANDE}}', () => lireDemande(b) + savoir) // L1016 : les connaissances après la demande, comme cadence run ; par fonction : $' ou $& d'un piège restent tels quels
     .replaceAll('{{BASE}}', b.base).replaceAll('{{TAILLE}}', b.taille === 'retouche' ? 'retouche' : 'fonction') // taille fixée par le gardien ; banc court sans retouche : fonction

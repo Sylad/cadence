@@ -378,6 +378,8 @@ Options : `<id>` (dossier `~/bench-cadence/sequences/<id>/`, ses secrets sont da
 
 **Bras avec les connaissances du projet (L1016, essai).** Un bras déclaré `connaissances: true` dans `bras.yaml` reçoit le `.cadence/connaissances.md` du clone à la suite de la demande, comme `cadence run` ; un bras aiguillé garde la clé. Le bloc entre dans l'empreinte du bras. Mesure prévue au banc séquence `aether-b68`, ce bras contre `cadence-run` : [connaissances.md](connaissances.md). Test : `v2/test/connaissances-l1016.test.ts`.
 
+**Bras avec la consigne de périmètre (L1090, A/B).** Un bras déclaré `perimetre: true` reçoit une consigne courte de périmètre après la demande et les connaissances ; toute autre valeur fait refuser `bras.yaml`. Chaque rapport donne la taille du diff de chaque bras, avec un total sur les seuls bancs où les deux bras sont mesurés sans échec : [perimetre.md](perimetre.md).
+
 **Bras témoin « Claude Code vanilla » (L1014, D-55).** `claude -p` seul, sans plugin, sans skill, sans hook ni serveur MCP, avec un CLAUDE.md court au lieu de celui du dépôt ; il joue les mêmes bancs et séquences que `A` et `cadence-run`, avec les mêmes mesures et le même juge. Il se déclare dans `bras.yaml` :
 
 ```yaml

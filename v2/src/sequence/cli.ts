@@ -1,4 +1,4 @@
-import { chargerBras, executeurClaude } from '../bench/bras.js';
+import { chargerBras, executeurClaude, modelesDesBras } from '../bench/bras.js';
 import type { Executeur } from '../session/claude.js';
 import { racineBanc } from '../bench/banc.js';
 import { versionClaude } from '../bench/environnement.js';
@@ -116,10 +116,8 @@ function refusee(x: { id?: string; n: number; par: number; ref: string; cand: st
   return true;
 }
 
-/** Le modèle de chaque bras de bras.yaml ; illisible : aucun (passageSequences le dira). */
-function aliasDe(racine: string): Record<string, string> {
-  try { return Object.fromEntries(Object.values(chargerBras(racine)).map((d) => [d.nom, d.modele])); } catch { return {}; }
-}
+/** Le modèle de chaque bras de bras.yaml ; illisible ou refusé : aucun (passageSequences lève alors l'erreur de chargerBras, qui nomme le bras). */
+const aliasDe = (racine: string): Record<string, string> => modelesDesBras(racine, chargerBras).modeles;
 
 async function passer(args: string[], io: Io, dep: Dep): Promise<number> {
   const [id] = args, ref = option(args, 'reference') ?? 'A', cand = option(args, 'candidat') ?? 'sequence-v2', n = nombre(args, 'repetitions'), par = nombre(args, 'paralleles');

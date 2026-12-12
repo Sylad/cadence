@@ -300,6 +300,23 @@ describe('passage d\'une séquence', () => {
     expect(vu.juges.some((p) => p.includes('sorties : i attendus [1, 2] dans l\'ordre, sans doublon ; reçus [] (manquants : 1, 2)'))).toBe(true); // M2 : relance précise
     expect(res.jugement).toBeNull(); // le faux juge n'a pas rendu les sorties : échec fermé
   });
+  it('revue L1089 (second avis) : la branche de base qui avance jusqu\'à la solution pendant les bras ne change pas le témoin « sans changement »', () => {
+    const { r, d } = racine(), sec = join(r, 'secrets', 'sequences', 's1', 'sequence-secrets.yaml'), projet = join(r, 'projet');
+    sh(projet, `git checkout -q -b solution && echo lot > solution.txt && git add solution.txt && ${GIT} commit -q -m solution && git checkout -q main`);
+    writeFileSync(sec, `${readFileSync(sec, 'utf8')}reference: solution\nsorties:\n  1: [cartouche à 3 h]\n`);
+    writeFileSync(join(dirname(sec), 'mesure.md'), '## Écran\nnpm run start:local\n');
+    const base = sh(projet, 'git rev-parse main').trim();
+    const { exec } = faux(r, d, { A1: () => { sh(projet, 'git reset -q --hard solution'); } }); // base: main, avancée pendant la 1re étape
+    let temoins: Record<string, boolean> = {};
+    const espion: Executeur = (args, o) => {
+      const meca = /dans (\S+\/meca\/meca\.json)/.exec(args[args.indexOf('-p') + 1]);
+      if (meca && !Object.keys(temoins).length) temoins = Object.fromEntries(['T', 'U'].map((k) => [k, existsSync(join(dirname(meca[1]), k, 'solution.txt'))]));
+      return exec(args, o);
+    };
+    passageSequence(opts(r, espion)); // tirage 0 : T est la base
+    expect(sh(projet, 'git rev-parse main').trim()).not.toBe(base); // la branche a bien avancé
+    expect(temoins).toEqual({ T: false, U: true }); // le témoin « sans changement » reste au commit validé
+  });
 
   it('L993 : séquence visible avec ecran: — la même recette au brief des deux bras à chaque étape, posée à côté de chaque clone ; temps « app + Playwright » par étape', () => {
     const { r, d } = racine();

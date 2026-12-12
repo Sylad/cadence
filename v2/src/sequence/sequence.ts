@@ -3,7 +3,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import { parse } from 'yaml';
 import { BancInvalide, remplir } from '../bench/banc.js';
 import type { Sortie } from '../bench/juges.js';
-import { referenceDeclaree } from '../../../scripts/temoins-calibrage.mjs';
+import { referenceDeclaree, type Epingle } from '../../../scripts/temoins-calibrage.mjs';
 import { lireEcran, type Ecran } from '../bench/ecran.js';
 
 export type TailleEtape = 'retouche' | 'fonction';
@@ -14,7 +14,7 @@ export interface Cache { fichiers: string[]; commande: string }
 export interface Sequence { id: string; dir: string; secrets: string; projet: string; source: string; base: string;
   install: string; tests: string; visible: boolean; suite_projet: { vitest_json: string; build: string; portee: string }; etapes: Etape[]; caches: Record<number, Cache>;
   regression: { a_partir_de: number; fichiers: string[]; commande: string }; /** R35 : sorties attendues cachées, dans l'ordre des étapes ([] : aucune). */ sorties: Sortie[];
-  /** L1089 : commit de la solution de référence dans la source (sha complet), témoin « oui » des sorties ; absent sans sortie. */ reference?: string;
+  /** L1089 : commit de la solution de référence (sha complet), témoin « oui » des sorties, et sha de la base validée, témoin « non » ; absents sans sortie. */ reference?: string; baseTemoin?: string;
   /** l'app que sert la recette d'écran des bras (clé `ecran:`) */ ecran?: Ecran }
 
 const TAILLES: TailleEtape[] = ['retouche', 'fonction'];
@@ -70,10 +70,10 @@ function champsPortables(y: Obj, dir: string, racine: string, ko: Ko) {
   return { source, v, portable, sp };
 }
 
-/** L1089 : le champ `reference` résolu, ou le refus du chargement. */
+/** L1089 : le champ `reference` et la base résolus, ou le refus du chargement. */
 const exigerReference = (r: { reference?: string } | { refus: string }, ko: Ko) => ('refus' in r ? ko(r.refus) : r);
-/** `epingle` (L1089) : la référence déjà résolue par le parent d'un passage en parallèle, qui prime sur celle du fichier. */
-export function chargerSequence(racine: string, id: string, epingle?: string): Sequence {
+/** `epingle` (L1089) : référence et base déjà résolues par le parent d'un passage en parallèle, qui priment sur le fichier et la branche. */
+export function chargerSequence(racine: string, id: string, epingle?: Epingle): Sequence {
   const ko = (m: string): never => { throw new BancInvalide(`séquence ${id} : ${m}`); };
   const lire = (f: string): Obj => {
     if (!existsSync(f)) ko(`fichier ${f} absent`);

@@ -212,6 +212,14 @@ describe('rapport, historique et publication de la séquence', () => {
     expect(JSON.parse(readFileSync(join(racine, 'rapports', 'r1-aether-b68-r2.json'), 'utf8')).verdict.vert).toBe(true);
     expect(JSON.parse(readFileSync(join(racine, 'historique.jsonl'), 'utf8').trim())).toMatchObject({ type: 'sequence', sequence: 'aether-b68', run: 'r1', repetition: 2, vert: true });
   });
+  it('revue L1089 (second avis) : la ligne d\'historique garde la solution de référence des témoins (la garde la compare) ; sans référence, pas de champ', () => {
+    const lignes = (r: ResultatSequence) => { const d = dossierTemp('seq-v-'); conclureSequence(d, r, 'A', 'C', { maintenant: new Date('2026-11-08T10:00:00Z'), empreinte: 'e1', modele_candidat: 'opus' });
+      return JSON.parse(readFileSync(join(d, 'historique.jsonl'), 'utf8').trim()) as Record<string, unknown>; };
+    const [x, y] = ['a'.repeat(40), 'b'.repeat(40)];
+    expect(lignes(seq((r) => { r.reference = x; }))).toMatchObject({ sequence: 'aether-b68', run: 'r1', reference: 'A', solution: x });
+    expect(lignes(seq((r) => { r.reference = y; })).solution).toBe(y); // deux solutions, deux lignes différentes
+    expect(lignes(seq())).not.toHaveProperty('solution');
+  });
 
   const now = new Date('2026-11-09T08:00:00Z'); const modeles = { C: 'opus', A: 'opus' };
   const court = (o: Record<string, unknown> = {}) => JSON.stringify({ date: '2026-11-07T10:00:00Z', empreinte: 'e1', candidat: 'C', reference: 'A', modele_candidat: 'opus',

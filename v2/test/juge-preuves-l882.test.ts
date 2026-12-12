@@ -98,6 +98,20 @@ describe('L882 : bench sequence --rejuger --preuves relit les preuves écrites a
     expect(s).toContain('  S1 témoin base (étape 1) : non au passage, oui sur sa preuve — S1 (témoin non)');
     expect(s).toContain('  S2 témoin base (étape 1) : non au passage, oui sur sa preuve — S2 (témoin non)');
   });
+  it('revue L1089 (second avis) : un témoin « oui » à l\'écran, ramené à « non » au passage puis confirmé « non » : aucun verdict changé ; relu « oui » : « non au passage »', async () => {
+    const r = dossierTemp('rejuger-l1089-'); mkdirSync(join(r, 'rapports'));
+    const res = rapport([so('oui', 'légende D/A ok'), so('oui', 'légende D/A', 2, 'légende D/A')]), t = temoinsTenus(2);
+    t.reference[0] = { ...t.reference[0], verdict: 'non', verdict_ecran: 'oui', preuve: 'U : lettre ≈ 20 px' }; // relu « non » au passage
+    res.jugement!.temoins = t;
+    writeFileSync(join(r, 'rapports', 'p1.json'), JSON.stringify({ verdict: { vert: false, criteres: [] }, environnement: {}, resultat: res }));
+    const confirme = ioTest({ BENCH_ROOT: r, HOME: r });
+    await sequence(['--rejuger', 'p1.json', '--preuves'], confirme, { exec: relecteur(selonPreuve) });
+    expect(confirme.sortie.join('\n')).toContain('  preuves : 8 relues, 0 verdict(s) changé(s) (L882), témoins compris (L1089)');
+    expect(confirme.sortie.join('\n')).not.toMatch(/témoin solution de référence/);
+    const infirme = ioTest({ BENCH_ROOT: r, HOME: r });
+    await sequence(['--rejuger', 'p1.json', '--preuves'], infirme, { exec: relecteur((l) => l.map((p) => (/^témoin non/.test(p) ? 'non' : 'oui'))) });
+    expect(infirme.sortie).toContain('  S1 témoin solution de référence (étape 1) : non au passage, oui sur sa preuve — S1 (U : lettre ≈ 20 px)');
+  });
   it('rejuger deux fois les mêmes preuves donne les mêmes verdicts ; sans --preuves, le verdict des sorties n\'est pas relu', async () => {
     const r = racine(), un = ioTest({ BENCH_ROOT: r, HOME: r }), deux = ioTest({ BENCH_ROOT: r, HOME: r });
     await sequence(['--rejuger', 'p1.json', '--preuves'], un, { exec: relecteur(selonPreuve) });

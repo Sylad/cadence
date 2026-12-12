@@ -856,3 +856,10 @@
 - Garde-fou : `src/lead/essai-tour.ts` (tourEssaiLines, branché dans le tour à côté de tourBancLines) écrit un ⚠ tant que `v2/briefs/bras-A-petit.md` existe et que `bras-A.md` n'a pas l'échelle : ce qui reste à mesurer dans `<racine du banc>/historique.jsonl` avec les commandes, ou « décision à prendre ». Le module `bench` de v2 est à son budget exact (3555) : rien n'y est ajouté.
 - Règles : seuls les passages A-petit contre A, sans niveau, non « non mesurables », datés après le dernier commit qui touche l'un des deux briefs ; court = bancs 1, 3, 7 chacun ≥ 2 fois (ids `n-x#k`) dans un même passage ; séquence aether-b68-court = un run aux répétitions 1..N toutes écrites, N ≥ 2. Historique absent ou illisible : dit tel quel. Test : test/lead-tour-essai-l1011.test.ts.
 - L1011/t2 (revue 3) : un run qui porte une ligne « répétition non terminée » (echecRepetition de v2 : quota, session plantée ; reconnue au rouge qui commence par « répétition non terminée : ») ne compte pas, même suivi d'une ligne terminée du même run ; un autre run complet compte toujours, une répétition terminée rouge aussi. Tests sur la ligne écrite par le vrai echecRepetition. docs.sync : une ligne dans docs/lead.md (lead tour).
+
+## Banc de séquence : témoins de calibrage des sorties attendues (L1089, revue du 12-12)
+
+- Workflow : `reference:` des secrets résolue en sha avec la base (`baseTemoin`) au chargement ; le parent d'un passage en parallèle épingle les deux (`epingle` de la tâche) ; T et U clonés à ces sha, jamais au nom de branche.
+- Le sha de la solution va dans `resultat.json` (`reference`) et dans la ligne d'historique (`solution`) ; la garde (`verifier-publication`) et la reprise du banc complet le comparent à la référence courante de chaque séquence (`solutionsCourantes`, `memeSolution`).
+- `scripts/temoins-calibrage.mjs` est dans l'empreinte du banc (`SUIVIS` de cli.ts, bilan) et dans `nonCommite`.
+- Décision : la logique nouvelle des témoins va dans ce script (hors budget de lignes de v2, bench et sequence au plafond) ; les retouches de v2/src restent à lignes constantes, sans ligne longue allongée.

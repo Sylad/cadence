@@ -2,7 +2,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BARRE_SPEC, BRUIT_MAX, ligneHistorique, mediane, parisJour, type Critere, type Verdict } from '../bench/verdict.js';
 import { avisLu, type SortieJugee } from '../bench/juges.js';
-import { temoinsEnDefaut } from '../../../scripts/temoins-calibrage.mjs';
+import { ligneDuPassage, temoinsEnDefaut, type LignePassage } from '../../../scripts/temoins-calibrage.mjs';
 import { enteteEnvironnement, environnement, modelesExacts, passagePrecedent, versionClaude } from '../bench/environnement.js';
 import type { MesureEtape, ResultatSequence } from './passage.js';
 import { lignesTailleDiff, pairesEtapes } from '../bench/bras.js'; // L1090
@@ -236,8 +236,8 @@ export function rapportSequence(r: ResultatSequence, ref: string, cand: string, 
     `## Tests remplacés (R28), non comptés pour ${ref} ni pour ${cand}`, '', ...remplaces, ''].join('\n');
 }
 
-/** Ligne `historique.jsonl` d'une séquence : `bancs` = [id de la séquence], jamais hebdo ni frais. */
-export const ligneSequence = (v: Verdict, e: { date: string; empreinte: string; candidat: string; reference: string; modele_candidat: string; sequence: string; run: string; repetition: number; repetitions: number; modeles_exacts?: ModelesExacts }) =>
+/** Ligne `historique.jsonl` d'une séquence : `bancs` = [id de la séquence], jamais hebdo ni frais ; `solution` (L1089) : sha de la solution de référence des témoins. */
+export const ligneSequence = (v: Verdict, e: LignePassage & { date: string; empreinte: string; candidat: string; reference: string; modele_candidat: string; repetition: number; repetitions: number; modeles_exacts?: ModelesExacts }) =>
   ligneHistorique(v, { type: 'sequence', ...e, bancs: [e.sequence], hebdo: false, frais: 0 });
 
 /** Verdict, rapport (md et json) dans `rapports/` et ligne d'historique d'une séquence passée. */
@@ -248,7 +248,7 @@ export function conclureSequence(racine: string, r: ResultatSequence, ref: strin
   const entete = enteteEnvironnement(env, passagePrecedent(racine, nom)); mkdirSync(join(racine, 'rapports'), { recursive: true });
   writeFileSync(`${base}.md`, rapportSequence(r, ref, cand, v, { date: parisJour(e.maintenant).jour, empreinte: e.empreinte, repetition, repetitions, environnement: entete }));
   writeFileSync(`${base}.json`, JSON.stringify({ verdict: v, environnement: env, resultat: r }, null, 2)); if (entete[0].startsWith('⚠')) e.out?.(entete[0]); // ⚠ sur la sortie aussi
-  appendFileSync(join(racine, 'historique.jsonl'), `${ligneSequence(v, { date: e.maintenant.toISOString(), empreinte: e.empreinte, candidat: cand, reference: ref, modele_candidat: e.modele_candidat, sequence: r.sequence, run: r.run, repetition, repetitions, modeles_exacts: modelesExacts(env) })}\n`);
+  appendFileSync(join(racine, 'historique.jsonl'), `${ligneSequence(v, { date: e.maintenant.toISOString(), empreinte: e.empreinte, candidat: cand, reference: ref, modele_candidat: e.modele_candidat, ...ligneDuPassage(r), repetition, repetitions, modeles_exacts: modelesExacts(env) })}\n`);
   return v;
 }
 

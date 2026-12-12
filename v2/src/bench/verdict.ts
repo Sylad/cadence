@@ -1,6 +1,7 @@
 import type { Taille } from './banc.js';
 import { lignesTailleDiff, type Mesure } from './bras.js';
 import { avisLu, type Jugement, type Meca } from './juges.js';
+import { memeSolution } from '../../../scripts/temoins-calibrage.mjs';
 
 /** Mesure sans juge IA d'un bras (bancs micro et mécanique, sans-juge.ts). */
 /** `rejoue` : la mesure rouge du premier passage, sous la charge des autres bancs ; les champs sont alors ceux du rejeu seul.
@@ -338,7 +339,7 @@ export function rapport(res: ResultatBanc[], ref: string, cand: string, v: Verdi
 }
 
 export const ligneHistorique = (v: Verdict, e: { type?: 'sequence'; sequence?: string; run?: string; repetition?: number; repetitions?: number; date: string; empreinte: string; candidat: string; reference: string; modele_candidat: string; bancs: string[]; hebdo: boolean; frais: number; eclair_ok?: boolean;
-  niveau?: string; malgre_charge?: boolean; charge_haute?: string; duree_s?: number; modeles_exacts?: Record<string, string[] | 'id non lu'> }) => // modele_candidat est l'alias de bras.yaml (garde) ; modeles_exacts, ce que les sessions ont dit
+  niveau?: string; malgre_charge?: boolean; charge_haute?: string; duree_s?: number; modeles_exacts?: Record<string, string[] | 'id non lu'>; solution?: string }) => // modele_candidat est l'alias de bras.yaml (garde) ; modeles_exacts, ce que les sessions ont dit
   JSON.stringify({ ...e, vert: v.vert, rouges: v.criteres.filter((c) => c.bloquant && !c.ok).map((c) => c.nom), ...(v.non_mesurable && { non_mesurable: v.non_mesurable }) });
 
 const PARIS = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -355,7 +356,7 @@ function samediCourant(d: Date): string {
 }
 
 type Ligne = { type?: string; sequence?: string; run?: string; repetition?: number; repetitions?: number; date: string; empreinte: string; vert: boolean; hebdo: boolean; frais: number; bancs?: string[]; candidat?: string; reference?: string; modele_candidat?: string; eclair_ok?: boolean;
-  niveau?: string; rouges?: string[]; non_mesurable?: string[] };
+  niveau?: string; rouges?: string[]; non_mesurable?: string[]; solution?: string }; // solution : sha de la solution de référence d'une séquence (L1089)
 
 /** Au moins une séquence ; pour chaque id, de la première ligne de son dernier run à la fin, toutes les lignes passent `ok` et le run compte exactement `repetitions` lignes (répétition 1..N). */
 function seqOk(seqs: Ligne[], ok: (s: Ligne) => boolean): boolean {
@@ -377,8 +378,8 @@ const duComplet = (x: Ligne) => x.type === 'sequence' || (!x.niveau && x.eclair_
 /** Mise en service de la garde proportionnée, heure de Paris (décision du propriétaire). Les rouges d'avant ont déjà
  * été arbitrés (2.0.3 à 2.0.8 publiées sur dossier) : la règle 1 ne les compte pas. Une constante, pas un réglage. */
 export const GARDE_DEPUIS = '2026-11-15T00:00:00+01:00';
-/** Ce que la garde exige : candidat et référence ; `sequences` : les séquences de la racine, toutes jouées par le banc complet de l'empreinte. */
-export type Publie = { candidat: string; reference: string; sequences?: string[] };
+/** Ce que la garde exige : candidat et référence ; `sequences` : les séquences de la racine, toutes jouées par le banc complet de l'empreinte ; `solutions` (L1089) : la solution de référence courante de chacune, celle contre laquelle ses témoins doivent avoir été jugés. */
+export type Publie = { candidat: string; reference: string; sequences?: string[]; solutions?: Record<string, string | undefined> };
 
 /**
  * Banc complet (C-1 pour chacun) : le DERNIER passage court de l'empreinte couvrant 1, 3 et 7 est vert, mesure un vrai candidat avec le modèle
@@ -473,7 +474,7 @@ function lireHistorique(historique: string[]): { lues: Ligne[]; h: Ligne[] } {
 /** Un vrai passage pour la garde : référence distincte du candidat, modèle du candidat égal à celui du bras.yaml courant, bras publiés. */
 const passageReel = (modeles: Record<string, string>, publie?: Publie) => (m: Ligne | undefined): m is Ligne => m !== undefined && typeof m.reference === 'string' && m.candidat !== m.reference
   && typeof m.modele_candidat === 'string' && modeles[m.candidat ?? ''] === m.modele_candidat
-  && (!publie || (m.candidat === publie.candidat && m.reference === publie.reference));
+  && (!publie || (m.candidat === publie.candidat && m.reference === publie.reference)) && memeSolution(publie?.solutions, m); // L1089 : même solution de référence
 
 /**
  * Ce que le banc complet de `empreinte` doit encore jouer pour que la garde publie (règle 4, même lecture que `gardeEnQuatreRegles`) :
@@ -481,8 +482,8 @@ const passageReel = (modeles: Record<string, string>, publie?: Publie) => (m: Li
  * qui ne change pas l'empreinte (machine, réseau, séquence de la racine, bras.yaml…), seule cette partie se rejoue ; un correctif de v2 change
  * l'empreinte, et tout est à jouer.
  */
-export function resteAJouer(historique: string[], empreinte: string, modeles: Record<string, string>, ids: string[]): { court: boolean; sequences: string[] } {
-  const reel = passageReel(modeles, PUBLIE), { courtOk, seqs } = completDeLEmpreinte(lireHistorique(historique).h, empreinte, reel);
+export function resteAJouer(historique: string[], empreinte: string, modeles: Record<string, string>, ids: string[], solutions?: Publie['solutions']) { // solutions : L1089
+  const reel = passageReel(modeles, { ...PUBLIE, solutions }), { courtOk, seqs } = completDeLEmpreinte(lireHistorique(historique).h, empreinte, reel);
   const verte = (id: string) => seqOk(seqs.filter((s) => (s.sequence ?? '') === id), (s) => reel(s) && s.vert);
   return { court: !courtOk, sequences: ids.filter((id) => !verte(id)) };
 }

@@ -258,7 +258,7 @@ function demandesDuJuge(s: Sequence): string {
 
 /** L1089 : les sorties attendues et leurs témoins de calibrage, la base et la solution de référence de la source (sans référence : non calibrées). */
 const sortiesCalibrees = (s: Sequence, o: Opt): SortiesCalibrees =>
-  ({ liste: s.sorties, ...(s.reference ? { temoins: { base: s.base, reference: s.reference, prep: o.prep } } : {}) });
+  ({ liste: s.sorties, ...(s.reference ? { temoins: { base: s.baseTemoin ?? s.base, reference: s.reference, prep: o.prep } } : {}) });
 
 /** Les étapes que joue le passage : toutes, ou les `prevol` premières au pré-vol du banc complet. */
 const etapesJouees = (o: Opt, s: Sequence): Etape[] => (o.prevol ? s.etapes.slice(0, o.prevol) : s.etapes);

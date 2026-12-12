@@ -93,7 +93,7 @@ describe('L1089 : témoins de calibrage au juge mécanique', () => {
   it('un témoin qui ne s\'installe pas (réseau tombé) : non jugé, la raison nomme le témoin et le journal, sans un mot sur le juge', () => {
     const { b, clones, dirEval } = decor(), appels: { base: string; cible: string }[] = [], vu: string[] = [];
     expect(juger(b, clones, dirEval, 'opus', fauxJuge([], vu), () => 0.2, '', { liste: AT, temoins: temoins(appels, 'SOL') })).toBeNull();
-    expect(readFileSync(join(dirEval, 'non-juge.txt'), 'utf8')).toBe(`témoin solution de référence : install : voir ${join(dirEval, 'meca', 'U')}.install.log`);
+    expect(readFileSync(join(dirEval, 'non-juge.txt'), 'utf8')).toBe(`témoin solution de référence : install : voir ${join(dirEval, 'meca', 'U')}.install.log — détail`); // revue L1089 : les lignes suivantes gardées
     expect(vu).toEqual([]); // aucun juge lancé pour rien
     expect(existsSync(join(dirEval, 'meca', 'T'))).toBe(false); // le témoin déjà posé est effacé
   });

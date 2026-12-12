@@ -5,7 +5,7 @@ import { lireDemande, type Banc } from './banc.js';
 import { environnementNeutre } from './bras.js';
 import { RECETTE } from './ecran.js';
 import { preparer } from './preparer.js';
-import { LIBELLE_TEMOIN, type Temoin } from '../../../scripts/temoins-calibrage.mjs';
+import { calibrage, causeEchec, LIBELLE_TEMOIN, preuveLue as lue, type Temoin } from '../../../scripts/temoins-calibrage.mjs';
 import { consignePorts } from './ports.js';
 import { OUTILS_INTERDITS, type Executeur } from '../session/claude.js';
 import { ajouterSession, claudeVide, type ClaudeBras } from '../session/environnement.js';
@@ -113,7 +113,7 @@ export function validerRelecture(o: unknown, n: number): string[] {
  * L882 : le verdict d'une sortie se décide sur sa preuve, pas sur l'humeur du juge de l'écran (22-11 court r1 : « oui » à S1 avec une preuve
  * « lettre ≈ 20 px au réglage par défaut », « non » le 25-11 pour la même preuve). Une session sans outil relit chaque preuve « oui » ou « non »
  * avec la sortie, sans le bras ni le verdict d'origine, et rend le verdict ; un « incertain » (rien d'observé) n'est pas relu. Deux preuves
- * identiques pour la même sortie qui reçoivent deux verdicts valent « non » (même verdict à preuve égale, échec fermé). Les listes rendues
+ * identiques pour la même sortie (aux blancs près : comparées telles que la relecture les lit, `preuveLue`, L1089) qui reçoivent deux verdicts valent « non » (même verdict à preuve égale, échec fermé). Les listes rendues
  * gardent `verdict_ecran` quand le verdict change ; une relecture sans JSON valide rend sa raison.
  */
 export function relirePreuves(listes: SortieJugee[][], dir: string, modele: string, exec: Executeur, vu?: ClaudeBras): SortieJugee[][] | string {
@@ -121,10 +121,10 @@ export function relirePreuves(listes: SortieJugee[][], dir: string, modele: stri
   if (!a.length) return listes;
   mkdirSync(dir, { recursive: true });
   const f = join(dir, 'relecture.json');
-  const liste = a.map(({ x }, n) => `P${n + 1}. Sortie attendue (étape ${x.k}) : ${x.sortie}\n    Preuve : ${x.preuve.replace(/\s+/g, ' ')}`).join('\n');
+  const liste = a.map(({ x }, n) => `P${n + 1}. Sortie attendue (étape ${x.k}) : ${x.sortie}\n    Preuve : ${lue(x.preuve)}`).join('\n');
   const r = demander(remplir('juge-preuves.md', { LISTE: liste, SORTIE: f }), f, (o) => validerRelecture(o, a.length), dir, modele, exec, vu);
   if ('echec' in r) return r.echec;
-  const lus = (r.res as { verdicts: ('oui' | 'non')[] }).verdicts, cle = (x: SortieJugee) => `${x.i}\u0000${x.preuve.trim()}`;
+  const lus = (r.res as { verdicts: ('oui' | 'non')[] }).verdicts, cle = (x: SortieJugee) => `${x.i}\u0000${lue(x.preuve)}`;
   const parPreuve = new Map<string, Set<string>>();
   a.forEach(({ x }, n) => parPreuve.set(cle(x), (parPreuve.get(cle(x)) ?? new Set()).add(lus[n])));
   const rendu = listes.map((l) => l.map((x) => ({ ...x })));
@@ -149,13 +149,8 @@ function sortiesJugees(meca: MecaRendu, c: Calibrage, o: { dir: string; modele: 
 }
 type MecaRendu = Record<'X' | 'Y', Meca> & { remplaces: string[]; temoins?: Record<'T' | 'U', { sorties: SortieJugee[] }> };
 
-/** L1089 : les sorties d'un jugement et, si elles ont des témoins, leur attribution au hasard à T et U (le brief ne dit pas lequel est la base). */
+/** L1089 : les sorties d'un jugement et, si elles ont des témoins, leur attribution au hasard à T et U (`calibrage`, scripts/temoins-calibrage.mjs). */
 type Calibrage = { sorties: Sortie[]; temoins?: Temoins; at: Record<'T' | 'U', Temoin> | null };
-function calibrage(a: Sortie[] | SortiesCalibrees, tirage: () => number): Calibrage {
-  const { liste, temoins } = Array.isArray(a) ? { liste: a, temoins: undefined } : a;
-  if (!liste.length || !temoins) return { sorties: liste, at: null };
-  return { sorties: liste, temoins, at: tirage() < 0.5 ? { T: 'vide', U: 'reference' } : { T: 'reference', U: 'vide' } };
-}
 /** L1089 : les témoins T et U posés dans la passe `p` comme les copies (clonés au commit voulu, installés sans leur suite, sans .git,
  * recette d'écran à côté) ; la raison d'un échec, sinon null (rien à poser sans témoins). */
 function poserTemoins(b: Banc, c: Calibrage, p: string): string | null {
@@ -163,7 +158,7 @@ function poserTemoins(b: Banc, c: Calibrage, p: string): string | null {
     const t = c.at![k];
     try {
       (c.temoins!.prep ?? preparer)({ ...b, base: c.temoins![t === 'vide' ? 'base' : 'reference'] }, join(p, k), undefined, false);
-    } catch (e) { return `témoin ${LIBELLE_TEMOIN[t]} : ${(e as Error).message.split('\n')[0]}`; }
+    } catch (e) { return `témoin ${LIBELLE_TEMOIN[t]} : ${causeEchec((e as Error).message)}`; }
     rmSync(join(p, k, '.git'), { recursive: true, force: true }); // la copie ne doit pas trahir le témoin
     cpSync(RECETTE, join(p, `${k}.captures`, 'ecran.mjs'));
   }
@@ -221,7 +216,7 @@ export function echecDuJuge(dirEval: string): { jugement_echec?: string } {
 export function juger(b: Banc, clones: Record<string, string>, dirEval: string, modele: string, exec: Executeur, tirage = Math.random, demandes = '', attendues: Sortie[] | SortiesCalibrees = []): Jugement | null {
   const rate = (r: string) => { writeFileSync(join(dirEval, NON_JUGE), r); return null; };
   const noms = Object.keys(clones) as [string, string];
-  const anon = anonymiser(noms, tirage), cal = calibrage(attendues, tirage), sorties = cal.sorties;
+  const anon = anonymiser(noms, tirage), cal = calibrage<Sortie, Temoins>(attendues, tirage), sorties = cal.sorties;
   rmSync(dirEval, { recursive: true, force: true });
   const vu = claudeVide(); // ce que les sessions des juges ont dit d'elles-mêmes
   const passes = ['meca', 'ordre-1', 'ordre-2'].map((n) => join(dirEval, n)); // R39 : une passe = un dossier et un cwd, rien de visible d'une autre

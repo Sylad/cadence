@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { Io } from '../io.js';
 import { sequence } from '../sequence/cli.js';
 import { chargerSequence } from '../sequence/sequence.js';
+import { solutionsCourantes } from '../../../scripts/temoins-calibrage.mjs';
 import { racineBanc, sequencesDe } from './banc.js';
 import { chargerBras } from './bras.js';
 import { bench, empreinte, PARALLELES, REPO } from './cli.js';
@@ -164,7 +165,7 @@ function aJouer({ hist, ids, tout, emp, racine, io }: { hist: string[]; ids: str
   if (tout || emp === 'inconnue') return [COURT, ...ids];
   let modeles: Record<string, string> = {};
   try { modeles = Object.fromEntries(Object.values(chargerBras(racine)).map((b) => [b.nom, b.modele])); } catch { /* bras.yaml illisible : rien n'est repris */ }
-  const r = resteAJouer(hist, emp, modeles, ids), parties = [...(r.court ? [COURT] : []), ...r.sequences];
+  const r = resteAJouer(hist, emp, modeles, ids, solutionsCourantes(racine, ids, chargerSequence)), parties = [...(r.court ? [COURT] : []), ...r.sequences];
   const repris = [...(r.court ? [] : ['court']), ...ids.filter((id) => !r.sequences.includes(id)).map((id) => `séquence ${id}`)];
   if (!parties.length) io.out(`banc complet : rien à rejouer, le banc complet de l'empreinte ${emp} est déjà vert (--tout pour tout rejouer)`);
   else if (repris.length) io.out(`REPRIS — banc complet de l'empreinte ${emp} : déjà vert pour la garde, non rejoué : ${repris.join(', ')} ; seule la partie rouge ou non jouée se joue (--tout pour tout rejouer)`);

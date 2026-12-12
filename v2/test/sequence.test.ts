@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { BancInvalide } from '../src/bench/banc.js';
 import { chargerSequence } from '../src/sequence/sequence.js';
 import { passageSequencesEnParallele } from '../src/sequence/parallele.js';
+import { runId } from '../src/sequence/passage.js';
 import { dossierTemp } from './temp.js';
 import { solutionDeReference } from '../../scripts/temoins-calibrage.mjs';
 
@@ -144,7 +145,7 @@ describe('séquence', () => {
     refus(SEQ, /« reference ».*est la base elle-même/, so('reference: solution~1\n'), ECRAN); // autre écriture, même commit : comparés en sha complet
     const d = dossierTemp('src-'), g = source(d); // base en sha court, référence en sha complet du même commit : refusée
     expect(solutionDeReference(d, g.base.slice(0, 7), g.base)).toEqual({ refus: `${g.base} est la base elle-même` });
-    expect(solutionDeReference(d, g.base.slice(0, 7), 'solution')).toEqual({ sha: g.solution });
+    expect(solutionDeReference(d, g.base.slice(0, 7), 'solution')).toEqual({ sha: g.solution, base: g.base }); // revue L1089 : la base validée, en sha
     expect(solutionDeReference(d, 'zzz', 'solution')).toEqual({ refus: `la base « zzz » n'est pas un commit de ${d}` });
 
   });
@@ -188,8 +189,8 @@ describe('séquence', () => {
     const git = (...a: string[]) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: join(r, 'src'), encoding: 'utf8' }).trim();
     const avant = chargerSequence(r, 's1').reference!;
     git('checkout', '-q', 'solution'); writeFileSync(join(r, 'src', 'plus.txt'), 'plus tard'); git('add', '.'); git('commit', '-q', '-m', 'plus tard');
-    expect(chargerSequence(r, 's1', avant).reference).toBe(avant);
-    expect(() => chargerSequence(r, 's1', 'zzz')).toThrow(/« zzz » n'est pas un commit/); // épinglée, elle est vérifiée comme celle du fichier
+    expect(chargerSequence(r, 's1', { reference: avant }).reference).toBe(avant);
+    expect(() => chargerSequence(r, 's1', { reference: 'zzz' })).toThrow(/« zzz » n'est pas un commit/); // épinglée, elle est vérifiée comme celle du fichier
   });
   it('L1089 (D-87, séquence concurrente) : en parallèle, chaque répétition reçoit la référence résolue par le parent, même si la branche avance entre deux départs', async () => {
     const r = racine(SEQ, `${SEC}reference: solution\nsorties:\n  1: [cartouche à 3 h]\n`, ECRAN), src = join(r, 'src');
@@ -203,10 +204,38 @@ const o = { cwd: ${JSON.stringify(src)} }; cp.execSync('git checkout -q solution
     const echecs: string[] = [];
     await passageSequencesEnParallele({ racine: r, id: 's1', ref: 'A', cand: 'C', juge: 'opus', exec: () => ({ stdout: '', code: 1 }), maintenant: new Date(), empreinte: 'e', home: r,
       out: () => {}, pret: () => null }, 2, { lanceur: ['node', enfant], paralleles: 1 }, undefined, (m) => echecs.push(m));
-    const taches = readFileSync(vus, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { reference?: string });
-    expect(taches.map((t) => t.reference)).toEqual([resolue, resolue]);
+    const taches = readFileSync(vus, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { epingle?: { reference?: string; baseTemoin?: string } });
+    expect(taches.map((t) => t.epingle?.reference)).toEqual([resolue, resolue]);
+    expect(taches.map((t) => t.epingle?.baseTemoin)).toEqual([git('rev-parse', `${resolue}~1`), git('rev-parse', `${resolue}~1`)]); // la base aussi (revue L1089)
     expect(git('rev-parse', 'solution')).not.toBe(resolue); // la branche a bien avancé deux fois
     expect(echecs).toHaveLength(2); // l'enfant factice n'écrit pas de résultat
+  });
+  it('revue L1089 (second avis) : la base donnée par son nom est résolue en sha au chargement ; avancée jusqu\'à la solution, le témoin « sans changement » ne bouge pas', () => {
+    const r = racine(SEQ.replace('base: e91b65c', 'base: depart'), `${SEC}reference: solution\nsorties:\n  1: [cartouche à 3 h]\n`, ECRAN);
+    const git = (...a: string[]) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd: join(r, 'src'), encoding: 'utf8' }).trim();
+    const base = git('rev-parse', 'solution~1'); git('branch', 'depart', base);
+    const s = chargerSequence(r, 's1');
+    expect([s.base, s.baseTemoin, s.reference]).toEqual(['depart', base, git('rev-parse', 'solution')]);
+    git('branch', '-f', 'depart', 'solution'); // la branche de base avance jusqu'à la solution pendant les bras
+    expect(() => chargerSequence(r, 's1')).toThrow(/est la base elle-même/); // relue par son nom, la base serait la solution
+    expect(chargerSequence(r, 's1', { reference: s.reference, baseTemoin: s.baseTemoin })).toMatchObject({ reference: s.reference, baseTemoin: base }); // épinglée : la base validée
+  });
+  it('revue L1089 (second avis) : deux passages en parallèle dans la même minute ne partagent pas un résultat ; un enfant sans résultat n\'hérite pas de celui d\'avant', async () => {
+    const r = racine(); writeFileSync(join(r, 'brief.md'), 'b');
+    writeFileSync(join(r, 'bras.yaml'), `A:\n  modele: opus\n  brief: ${join(r, 'brief.md')}\nC:\n  modele: opus\n  brief: ${join(r, 'brief.md')}\n`);
+    const o = { racine: r, id: 's1', ref: 'A', cand: 'C', juge: 'opus', exec: () => ({ stdout: '', code: 1 }), maintenant: new Date('2026-12-12T15:00:00Z'), empreinte: 'e', home: r,
+      out: () => {}, pret: () => null };
+    const taches = join(r, 'runs', runId(o), 's1', 'taches'); mkdirSync(taches, { recursive: true });
+    writeFileSync(join(taches, 'r1.tache.json.joue.json'), JSON.stringify({ r: { run: 'ancien', sequence: 's1' } })); // laissé par le passage d'avant
+    const enfant = join(r, 'muet.mjs'); writeFileSync(enfant, 'process.exit(0);\n'); // s'arrête avant d'écrire
+    const apres: unknown[] = [], echecs: string[] = [];
+    await passageSequencesEnParallele(o, 1, { lanceur: ['node', enfant], paralleles: 1 }, (x) => apres.push(x), (m) => echecs.push(m));
+    expect(apres).toEqual([]);
+    expect(echecs).toEqual(['processus de la répétition arrêté sans résultat (code 0)']);
+    const ecrit = join(r, 'ecrit.mjs'); // l'enfant qui écrit : son résultat est lu
+    writeFileSync(ecrit, `import fs from 'node:fs'; fs.writeFileSync(process.argv.at(-1) + '.joue.json', JSON.stringify({ r: { run: 'neuf', sequence: 's1' } }));\n`);
+    await passageSequencesEnParallele(o, 1, { lanceur: ['node', ecrit], paralleles: 1 }, (x) => apres.push(x), (m) => echecs.push(m));
+    expect(apres).toEqual([{ run: 'neuf', sequence: 's1' }]);
   });
   it('refuse une régression mal définie', () => {
     refus(SEQ, /regression/, SEC.replace(/regression:[\s\S]*/, ''));

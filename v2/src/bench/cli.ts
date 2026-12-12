@@ -15,6 +15,8 @@ import { libererReglages, type DefBras, type Executeur } from '../session/claude
 import { enteteEnvironnement, environnement, ligneComparaison, modelesExacts, passagePrecedent, versionClaude, type Environnement } from './environnement.js';
 import { fuitesDuBras, trierFuitesReference } from './fuites.js';
 import { refusVersion } from '../../../scripts/environnement-banc.mjs';
+import { solutionsCourantes } from '../../../scripts/temoins-calibrage.mjs';
+import { chargerSequence } from '../sequence/sequence.js';
 import { echecDuJuge, etatGit, juger, travailNonLivre, type Jugement } from './juges.js';
 import { preparer } from './preparer.js';
 import { distPerime, ligneRefus, nonCommite } from './refus-complet.js';
@@ -28,16 +30,17 @@ import { refusSoir } from './semaine.js';
 import { BANCS_COURT, BARRE_SPEC, banBase, LIBELLE_COURT, bruitParBanc, ecartPaire, SUFFIXE_BRUIT_COMPTE, SUFFIXE_BRUIT_MAIN, ligneHistorique, titreVerdict, parisJour, PUBLIE, rapport, statut, verdict, verdictSansJuge, type MesureSansJuge, type PassageLu, type ResultatBanc, type Verdict } from './verdict.js';
 
 export const REPO = join(import.meta.dirname, '..', '..', '..'), RECETTE_GIT = 'v2/scripts/ecran.mjs', PERIMETRE_GIT = 'v2/scripts/perimetre.mjs'; // RECETTE_GIT : la recette d'écran que lisent bras et juges, dans l'empreinte (L1086) ; PERIMETRE_GIT : consigne de périmètre et taille du diff, après elle (L1090)
+export const TEMOINS_GIT = 'scripts/temoins-calibrage.mjs', SUIVIS = ['v2/hooks', RECETTE_GIT, PERIMETRE_GIT, TEMOINS_GIT]; // TEMOINS_GIT : le script qui décide quelles sorties sont mesurables (L1089)
 
 export function empreinte(repo: string): string {
   try {
     const arbres = ['v2/src', 'v2/briefs'].map((p) => execFileSync('git', ['rev-parse', `HEAD:${p}`], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim());
-    const l = execFileSync('git', ['ls-tree', 'HEAD', 'v2/hooks', RECETTE_GIT, PERIMETRE_GIT], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n'); // hooks d'un bras : absents sans eux
-    return empreinteArbres(arbres, ...['v2/hooks', RECETTE_GIT, PERIMETRE_GIT].map((p) => l.find((x) => x.endsWith(`\t${p}`))));
+    const l = execFileSync('git', ['ls-tree', 'HEAD', ...SUIVIS], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n'); // hooks d'un bras : absents sans eux
+    return empreinteArbres(arbres, ...SUIVIS.map((p) => l.find((x) => x.endsWith(`\t${p}`))));
   } catch { return 'inconnue'; }
 }
 
-/** L'empreinte à partir des arbres de v2/src et v2/briefs et des lignes `ls-tree` de v2/hooks, de la recette puis de perimetre.mjs (sans elles : les calculs d'avant L1086 et L1090 ; chaque ligne porte son chemin) ; `bench bilan` la recalcule pour chaque commit. */
+/** L'empreinte à partir des arbres de v2/src et v2/briefs et des lignes `ls-tree` de v2/hooks, de la recette, de perimetre.mjs puis du script des témoins (sans elles : les calculs d'avant L1086, L1090 et L1089 ; chaque ligne porte son chemin) ; `bench bilan` la recalcule pour chaque commit. */
 export const empreinteArbres = (arbres: string[], ...lignes: (string | undefined)[]) => createHash('sha1').update([...arbres, ...lignes].filter(Boolean).join('\n')).digest('hex').slice(0, 12);
 
 /** Premier sujet de commit « Taille … » de base..HEAD (le bras classe sa demande). */
@@ -414,13 +417,16 @@ function ecrireStatut(s: ReturnType<typeof statut>, emp: string, refus: (string 
   return 0;
 }
 
+/** Ce que la garde exige (PUBLIE), avec les séquences de la racine et la solution de référence courante de chacune (L1089). */
+const publication = (racine: string, ids = sequencesDe(racine)) => ({ ...PUBLIE, sequences: ids, solutions: solutionsCourantes(racine, ids, chargerSequence) });
+
 export async function bench(args: string[], io: Io, repo = REPO, machine: Machine = {}): Promise<number> { // machine : charge et attente, remplacées par les tests
   const [sous, ...reste] = args;
   if (sous === '_banc' && reste[0]) return bancEnfant(reste[0], io.out);
   const racine = racineBanc(io.env);
   const hist = existsSync(join(racine, 'historique.jsonl')) ? readFileSync(join(racine, 'historique.jsonl'), 'utf8').split('\n') : [];
   const emp = empreinte(repo);
-  const lire = () => modelesDesBras(racine, chargerBras), vu = (m: Record<string, string>) => statut(hist, io.now(), emp, m, { ...PUBLIE, sequences: sequencesDe(racine) }); // bras.yaml lu UNE fois par commande : les modèles du verdict (illisible ou refusé : aucun) et la ligne de refus disent le même fichier
+  const lire = () => modelesDesBras(racine, chargerBras), vu = (m: Record<string, string>) => statut(hist, io.now(), emp, m, publication(racine)); // bras.yaml lu UNE fois par commande : les modèles du verdict (illisible ou refusé : aucun) et la ligne de refus disent le même fichier
   if (sous === 'statut') { const lus = lire(); return ecrireStatut(vu(lus.modeles), emp, [ligneRefus(racine), ...lus.refus], repo, io); }
   if (sous === 'verifier-publication') { // le banc complet de l'empreinte publie ; une alerte d'une autre empreinte ne bloque pas ; elle suit la ligne du verdict, en ⚠ (cadence release la reprend)
     const lus = lire(), s = vu(lus.modeles);

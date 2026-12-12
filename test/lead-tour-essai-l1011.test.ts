@@ -1,9 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BANCS_ESSAI, tourEssaiLines } from '../src/lead/essai-tour.js';
 import { BANCS_COURT } from '../v2/src/bench/verdict.js';
+import { echecRepetition } from '../v2/src/sequence/verdict.js';
 import { tempDir } from './helpers.js';
 
 // Revue L1011 (mineur) : rien ne forçait la décision sur le bras A-petit. Tant qu'il n'est ni adopté (l'échelle dans bras-A.md)
@@ -109,6 +110,39 @@ describe('tour du lead : la décision sur l\'essai A-petit (revue L1011)', () =>
       expect(tourEssaiLines([root], env)).toEqual([ligneAMesurer(root, banc, 'séquence aether-b68-court', SEQ)]);
     });
   }
+
+  // Revue L1011, 3e passe : une répétition interrompue (quota, session plantée) écrit une ligne rouge « répétition non terminée »
+  // (echecRepetition) avec le même run, repetition et repetitions, sans non_mesurable. Elle n'est pas jouée : la ligne vient du vrai v2.
+  const coupee = (banc: string, repetition: number, run = 'r1') => echecRepetition(banc, { message: 'quota épuisé\nsuite', run, sequence: 'aether-b68-court',
+    repetition, repetitions: 2, maintenant: new Date(DATE), empreinte: 'e1', candidat: 'A-petit', reference: 'A', modele_candidat: 'opus' });
+
+  for (const [cas, avant, k, apres] of [
+    ['répétition 2 non terminée', [seq(1)], 2, []],
+    ['répétition 1 non terminée, la 2 terminée', [], 1, [seq(2)]],
+    ['répétition 2 non terminée puis une ligne terminée du même run (contradictoire)', [seq(1)], 2, [seq(2)]],
+  ] as const) {
+    it(`séquence ${cas} : ne compte pas`, () => {
+      const { root, banc, env } = depot();
+      historique(banc, [court(), ...avant]); coupee(banc, k); appendFileSync(join(banc, 'historique.jsonl'), apres.map((l) => `${JSON.stringify(l)}\n`).join(''));
+      expect(readFileSync(join(banc, 'historique.jsonl'), 'utf8')).toContain('"rouges":["répétition non terminée : quota épuisé"]');
+      expect(tourEssaiLines([root], env)).toEqual([ligneAMesurer(root, banc, 'séquence aether-b68-court', SEQ)]);
+    });
+  }
+
+  it('séquence rejouée entière après un run interrompu : compte ; une répétition terminée rouge compte aussi', () => {
+    const a = depot(), b = depot();
+    historique(a.banc, [court(), seq(1)]); coupee(a.banc, 2);
+    appendFileSync(join(a.banc, 'historique.jsonl'), `${JSON.stringify(seq(1, { run: 'r2' }))}\n${JSON.stringify(seq(2, { run: 'r2' }))}\n`);
+    expect(tourEssaiLines([a.root], a.env)).toEqual([ligneMesure(a.root)]);
+    historique(b.banc, [court(), seq(1), seq(2, { rouges: ['régressions : 2 tests rouges'] })]);
+    expect(tourEssaiLines([b.root], b.env)).toEqual([ligneMesure(b.root)]);
+  });
+
+  it('une interruption d\'un autre run ne retire pas un run complet ; « non terminée » ailleurs que tête de rouge ne coupe pas', () => {
+    const { root, banc, env } = depot();
+    historique(banc, [court(), seq(1), seq(2, { rouges: ['juge : répétition non terminée dans le rapport cité'] })]); coupee(banc, 2, 'r9');
+    expect(tourEssaiLines([root], env)).toEqual([ligneMesure(root)]);
+  });
 
   it('une ligne coupée (écriture en cours) ou illisible est sautée, les autres comptent', () => {
     const { root, banc, env } = depot();

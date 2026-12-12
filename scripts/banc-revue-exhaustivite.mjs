@@ -45,11 +45,15 @@ export function planDuCas(cas) {
   return `version: 1\nproject: ${JSON.stringify(cas.id)}\nprefix: ${prefixe}\nlots:\n  - id: ${cas.lot}\n    title: ${JSON.stringify(cas.titre)}\n    status: doing\n`;
 }
 
-/** Monte le dépôt d'un cas dans `cible` : un commit de base, puis le commit du lot (message qui cite le lot). Rend le sha de base. */
-export function monterCas(cas, cible) {
+/**
+ * Monte le dépôt d'un cas dans `cible` : un commit de base, puis le commit du lot (message qui cite le lot). Rend le sha de base.
+ * `fichiersBase` (L1091) : fichiers de plus dans le commit de base (le REVIEW.md du bras /code-review), hors du diff du lot.
+ */
+export function monterCas(cas, cible, fichiersBase = {}) {
   mkdirSync(cible, { recursive: true });
   cpSync(join(cas.dossier, 'base'), cible, { recursive: true });
   writeFileSync(join(cible, 'CLAUDE.md'), CLAUDE_MD);
+  for (const [nom, texte] of Object.entries(fichiersBase)) writeFileSync(join(cible, nom), texte);
   writeFileSync(join(cible, 'package.json'), `${JSON.stringify({ name: cas.id, private: true, type: 'module', scripts: { test: 'node tests/run.mjs' } }, null, 2)}\n`);
   mkdirSync(join(cible, '.cadence'), { recursive: true });
   writeFileSync(join(cible, '.cadence/raf.yaml'), planDuCas(cas));

@@ -4,7 +4,7 @@ export interface Cas {
   titre: string;
   message: string;
   sorte: 'chemin-voisin' | 'type-entree' | 'temoin';
-  omission: { fichier: string; indice: string } | null;
+  omission: { fichier: string; indice: string; description?: string } | null;
   dossier: string;
 }
 export interface Note {
@@ -27,7 +27,7 @@ export const DOSSIER_CAS: string;
 export const MARQUE: string;
 export const BRAS: string[];
 export function lireCas(dossier?: string): Cas[];
-export function monterCas(cas: Cas, cible: string): string;
+export function monterCas(cas: Cas, cible: string, fichiersBase?: Record<string, string>): string;
 export function briefDeRevue(depot: string, cas: Cas): string;
 export function definitionAgent(texte: string): { description: string; prompt: string; tools?: string[]; omitClaudeMd?: true };
 export function textesDesBras(racine?: string, ref?: string): { avec: string; sans: string };

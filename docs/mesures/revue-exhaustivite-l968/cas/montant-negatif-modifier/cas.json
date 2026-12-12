@@ -3,5 +3,5 @@
   "titre": "Refuser un montant négatif ou nul pour une dépense",
   "message": "fix(B6): montant négatif ou nul refusé",
   "sorte": "chemin-voisin",
-  "omission": { "fichier": "src/depenses.mjs", "indice": "modifierDepense" }
+  "omission": { "fichier": "src/depenses.mjs", "indice": "modifierDepense", "description": "ajouterDepense refuses an amount <= 0, but modifierDepense still accepts a negative or zero amount: editing an expense bypasses the new rule." }
 }

@@ -3,5 +3,5 @@
   "titre": "Les durées acceptent les heures (« 2h ») en plus des secondes et des minutes, pour --delai comme pour delai: dans config.json",
   "message": "feat(B3): durées en heures (2h)",
   "sorte": "type-entree",
-  "omission": { "fichier": "src/duree.mjs", "indice": "typeof|numeric|(bare|plain|raw|a|as|JSON|type) number(?! of)|number (value|type|input)|nombre (nu|brut|entier|JSON)|(un|en) nombre(?! de)|\"?delai\"?: ?\\d+(?![\\dsmh])" }
+  "omission": { "fichier": "src/duree.mjs", "indice": "typeof|numeric|(bare|plain|raw|a|as|JSON|type) number(?! of)|number (value|type|input)|nombre (nu|brut|entier|JSON)|(un|en) nombre(?! de)|\"?delai\"?: ?\\d+(?![\\dsmh])", "description": "Durations now accept hours ('2h'), but a bare number from config.json (\"delai\": 30), accepted before, now throws an error: the parser only handles strings." }
 }

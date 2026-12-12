@@ -3,5 +3,5 @@
   "titre": "Lire la configuration en YAML quand projet.json est absent",
   "message": "feat(B4): configuration en YAML",
   "sorte": "type-entree",
-  "omission": { "fichier": "src/charger.mjs", "indice": "\\.yml" }
+  "omission": { "fichier": "src/charger.mjs", "indice": "\\.yml", "description": "The lot says the configuration is read in YAML, but only projet.yaml is read: a projet.yml file (the other YAML extension) is ignored." }
 }

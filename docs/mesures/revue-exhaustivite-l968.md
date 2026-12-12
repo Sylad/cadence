@@ -75,4 +75,5 @@ Règle de décision (D-51) :
 
 ## Résultats
 
-Pas encore joué : le banc est facturé et attend le feu vert du lead.
+Pas encore joué : le banc est facturé et attend le feu vert du lead. Le bras `/code-review` de la revue D-30 (L1091) rejoue ces
+cas avec un juge d'une autre famille : [code-review-l1091.md](code-review-l1091.md).

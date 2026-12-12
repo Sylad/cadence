@@ -88,9 +88,13 @@ says `connexion ssh coupée : le run a peut-être démarré`) or no answer in `d
 (`douteux`): it holds its place and its repository during `grace` and is not launched again
 (`machine mini : 2/2 places prises, dont 1 par un lancement en échec qui a pu démarrer`; `plafond de runs atteint` is said only when
 the cap, not the places, bounded the launches). Such a launch is neither launched nor refused yet: the journal writes it `douteux`.
-Seen running on its machine, it is a launch like any other (`démarré proj:L12 sur mini (run …)`, journal `lance`, never counted as a
-refusal by `cadence moteur bilan`); never seen once `grace` is over, it did not start: no FINI, no `recuperer`, the lot can be drawn
-again (`non démarré proj:L12 sur mini : … — de nouveau tirable`), and only then is it a refused launch (journal `refus`).
+Seen on its machine, running **or finished**, it is a launch like any other (`démarré proj:L12 sur mini (run …)`, journal `lance`, never
+counted as a refusal by `cadence moteur bilan`; shown finished without ever being shown running — the run died with its connection, or
+the machine stayed unreadable while it ran — it is then `FINI` and `recuperer` runs, as for any launch). Never seen once `grace` is
+over, it did not start: no FINI, no `recuperer`, and only then is it a refused launch (journal `refus`). The line says what awaits the
+lot: `non démarré proj:L12 sur mini : … — de nouveau tirable`, or `— refusé 2 fois : lot sauté (cadence moteur oublier proj:L12 pour le
+reprendre)`, or `— pas tiré de nouveau : dark montre un run en cours de ce lot` (`fini` likewise). The state is written as soon as such
+a launch is confirmed or taken out: a pass cut afterwards does not write it twice to the journal.
 A plain refusal (code 1, code 127, the run's guard saying no) hands the place back: the next lot takes it, else it is a hole. Without `lancement:` no heat is
 checked; with probes that fail, nothing is launched and it is a hole (`chaleur inconnue : …`). The session cap
 (`CADENCE_MAX_SESSIONS`) is not used: the places are the declared resources.
@@ -104,7 +108,9 @@ checked; with probes that fail, nothing is launched and it is a hole (`chaleur i
    is never drawn: a lot launched elsewhere is never relaunched. Each `question` is printed once: `? proj:L12 sur dark : quel port ?`.
 3. A lot the engine launched is tied to the id of the run its machine shows for it. It is **finished** when that run shows
    `fini`, or when the machine no longer shows it (after `grace`): `FINI proj:L12 sur dark (run 20261207-0812-ab12), lancé à …`,
-   then `recuperer`. The FINI stays **unread** in `cadence lead tour` until `cadence moteur lu proj:L12`.
+   then `recuperer`. A lot never shown running (a run shorter than the interval between two passes, a `douteux` launch) is finished
+   by the finished run its machine shows for the same `projet` **and** `lot`, whose id it takes; a finished run with no `lot`, or
+   one the lead made the engine forget, is never its run. The FINI stays **unread** in `cadence lead tour` until `cadence moteur lu proj:L12`.
 4. For each machine, in the declared order: free places = `places` − its running runs − the lots just launched it does not show
    yet. A free place at a closed hour or on a hot machine stays free (valid reason). Otherwise the engine asks `cadence suivant`
    for the next lot and runs `lancer`. Never drawn: a lot it already launched (until `cadence moteur oublier`), a bench lot (title
@@ -133,8 +139,8 @@ of the pass), dated with the real time, not the start of the pass. While it is i
 then), taken out (plain refusal) or kept `douteux`. A pass killed while `lancer` runs leaves the lot in launch: readers treat it as
 `douteux` once that pass is dead (it counts during `grace`, then no longer, and is never « à récupérer »), and the next pass says so
 (`⚠ lancement de proj:L12 sur mini à 15:12 UTC interrompu (passage arrêté pendant la commande) : le run a peut-être démarré, vérifier
-sur mini`) and follows it as any `douteux` launch: seen running, a launch like any other; never seen, taken out with no FINI and no
-`recuperer`.
+sur mini`) and follows it as any `douteux` launch: seen running or finished, a launch like any other; never seen, taken out with no
+FINI and no `recuperer`.
 
 ## Bilan and oublier
 

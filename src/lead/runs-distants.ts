@@ -85,16 +85,26 @@ export interface CompteRuns {
   enGrace: number;
 }
 
+/**
+ * Une machine dont l'état n'a pas pu être lu (revue L1049 du 12-12) : la cause, et les lots que le moteur y a lancés pendant la grâce ou qui
+ * y sont en lancement (aucun n'est « vu » : l'état est illisible). Ils s'ajoutent au compte de la sonde, comme pour une machine lue.
+ */
+export interface EtatIllisible {
+  erreur: string;
+  enGrace: number;
+}
+
 /** Les runs vivants de chaque machine de la clé `moteur:` (L1049) : un compte, ou la cause qui empêche de les compter. */
-export type RunsParMachine = Map<string, CompteRuns | string>;
+export type RunsParMachine = Map<string, CompteRuns | EtatIllisible | string>;
 
 /**
  * Les runs vivants par machine de la clé `moteur:` trouvée depuis `start` (L1049), pour le plafond de runs de la clé `lancement:` :
  * les runs en cours que montre sa commande `etat` (`etat: registre` : les runs vivants du registre local), et les lots que le moteur y a
  * lancés depuis moins de `grace` minutes et qu'elle ne montre pas encore (le run démarre), quel que soit son `etat` — la même règle que le
  * moteur (`enGraceNonVus`) ; un lot en lancement compte tant que sa commande joue, quelle que soit la grâce. Un lot lancé se reconnaît par l'id de son run, sinon par son projet ou son dépôt (un run du registre porte le
- * chemin de son dépôt) : il n'est jamais compté deux fois. Une commande d'état en échec ou illisible rend sa cause, jamais 0 ; une clé
- * `moteur:` illisible : la même cause pour chaque machine. Sans clé : aucune machine.
+ * chemin de son dépôt) : il n'est jamais compté deux fois. Une commande d'état en échec ou illisible rend sa cause, jamais 0, avec les lots
+ * lancés là pendant la grâce (le compte de la sonde, s'il y en a un, ne les oublie pas) ; une clé `moteur:` illisible : la même cause pour
+ * chaque machine. Sans clé : aucune machine.
  */
 export function runsVivantsParMachine(start: string, o: { env: NodeJS.ProcessEnv; now: Date; home: string }): RunsParMachine {
   let cfg: ConfigMoteur | null;
@@ -109,9 +119,9 @@ export function runsVivantsParMachine(start: string, o: { env: NodeJS.ProcessEnv
   // l'état du moteur se lit APRÈS les machines (revue L1049 du 11-12) : le moteur écrit chaque lot avant de le lancer, donc un run parti
   // pendant qu'une machine répondait est compté ici, en cours ou en grâce
   const etat = lireEtat(o.home);
-  return new Map(vues.map(([id, v]): [string, CompteRuns | string] => {
-    if ('erreur' in v) return [id, v.erreur];
-    return [id, { enCours: enCours(v.runs).length, enGrace: enGraceNonVus(etat.lances, id, v.runs, { grace, now: o.now, minutes: minutesEntre }).length }];
+  return new Map(vues.map(([id, v]): [string, CompteRuns | EtatIllisible] => {
+    const enGrace = enGraceNonVus(etat.lances, id, 'erreur' in v ? [] : v.runs, { grace, now: o.now, minutes: minutesEntre }).length;
+    return [id, 'erreur' in v ? { erreur: v.erreur, enGrace } : { enCours: enCours(v.runs).length, enGrace }];
   }));
 }
 

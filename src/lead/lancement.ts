@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { isObject, readYamlFile } from '../config/yaml-keys.js';
 import { cadenceHome } from '../registre/registry.js';
-import { runsVivantsParMachine, type CompteRuns, type RunsParMachine } from './runs-distants.js';
+import { runsVivantsParMachine, type CompteRuns, type EtatIllisible, type RunsParMachine } from './runs-distants.js';
 
 /**
  * Les seuils d'une machine : écartée à `temperature` °C ou plus, à `processeur` % ou plus, sous `memoireLibreGo` Go libres, à une charge
@@ -232,8 +232,8 @@ function chargesDe(s: Record<string, unknown> | undefined): [number | null, numb
 /** La charge lue par la commande `charge` d'une machine : 1 et 5 min, cœurs (null : ligne absente), ou la cause qui empêche de la lire. */
 type ChargeMesuree = { charge1: number; charge5: number; coeurs: number | null } | { erreur: string };
 
-/** Le compte de runs d'une machine par la clé `moteur:`, la cause qui l'empêche, ou undefined (machine inconnue). */
-type CompteOuCause = CompteRuns | string | undefined;
+/** Le compte de runs d'une machine par la clé `moteur:`, la cause qui l'empêche (avec ses lots en grâce quand l'état est illisible), ou undefined (machine inconnue). */
+type CompteOuCause = CompteRuns | EtatIllisible | string | undefined;
 
 /** Ce que juger() reçoit en plus des mesures : les cœurs déclarés, le compte de runs de la clé `moteur:`, et si le plafond de runs joue. */
 interface Contexte {
@@ -279,7 +279,7 @@ function chargeEtRuns(m: Sonde, desRuns: Sonde, seuils: Seuils, ctx: Contexte): 
   const plafond = ctx.plafondRuns ? seuils.runs : undefined;
   const moteur = plafond === undefined ? undefined : ctx.runsMoteur();
   const runs = compteRetenu(nombre(m.runs) ?? nombre(desRuns.runs), moteur);
-  const cause = typeof moteur === 'string' ? moteur : undefined;
+  const cause = typeof moteur === 'string' ? moteur : moteur && 'erreur' in moteur ? moteur.erreur : undefined;
   return {
     mesures: { charge1, charge5, coeurs, runs, ...(plafond === undefined ? {} : { plafondRuns: plafond }) },
     raisons: [...raisons, ...raisonCharge(charge1, charge5, coeurs, seuils), ...raisonRuns(runs, plafond, cause)],
@@ -302,11 +302,12 @@ function chargeDe(m: Sonde, desRuns: Sonde, ctx: Contexte): { charge1: number | 
 
 /**
  * Les runs retenus : la sonde et l'état se recouvrent (le plus haut) ; un lot lancé pendant la grâce, que ni l'une ni l'autre ne montre
- * forcément encore, s'ajoute (compté deux fois au pire pendant la grâce, jamais oublié).
+ * forcément encore, s'ajoute (compté deux fois au pire pendant la grâce, jamais oublié) — aussi quand l'état de la machine est illisible et
+ * que seule la sonde compte (revue du 12-12). Ni sonde ni état : null, jamais un compte deviné.
  */
 function compteRetenu(sonde: number | null, moteur: CompteOuCause): number | null {
   const compte = typeof moteur === 'object' ? moteur : undefined;
-  const vus = maxi([sonde, compte ? compte.enCours : null]);
+  const vus = maxi([sonde, compte && 'enCours' in compte ? compte.enCours : null]);
   return vus === null ? null : vus + (compte?.enGrace ?? 0);
 }
 

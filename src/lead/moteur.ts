@@ -10,16 +10,14 @@ import { leadTourEntries, type TourEntry } from './lead.js';
 import { prochainLot, type Suivant } from './suivant.js';
 import { disponibilite, type Disponibilite } from './lancement.js';
 import { heureOuverte, trouverMoteur, type ConfigMoteur, type MachineMoteur } from './moteur-config.js';
-import { ecartDeVersion, enCours, enGraceNonVus, etatMachine, jouer, projetsParRacine, vuSur, type Echec, type EtatMachine, type RunVu } from './moteur-machines.js';
+import { ecartDeVersion, enCours, enGraceNonVus, etatMachine, jouer, projetsParRacine, type Echec, type EtatMachine, type RunVu } from './moteur-machines.js';
+import { nommerRuns, recupererFinis, reprendreLancements, REFUS_MAX } from './moteur-suivi.js';
 import { gitRoot } from '../git.js';
 import { dirname, resolve } from 'node:path';
 import {
   cleLot, ecrireEtat, journaliser, lireEtat, lireJournal, minutesEntre, moteurConnu, porteurIci, prendreVerrou,
   type EtatMoteur, type Lance, type Saute, type Trou,
 } from './moteur-etat.js';
-
-/** Un lot refusé ce nombre de fois n'est plus tiré (jusqu'à `cadence moteur oublier`). */
-const REFUS_MAX = 2;
 
 /** Pourquoi le moteur ne tire jamais ce lot (pur), ou null : lot de banc, travail dans un autre dépôt. */
 export function horsMoteur(lot: Pick<Lot, 'title' | 'uses' | 'repos'>): string | null {
@@ -53,9 +51,6 @@ interface Passage {
 }
 
 const iso = (d: Date): string => d.toISOString();
-
-/** Le dossier d'un projet du tour, sinon celui de la clé `moteur:`. */
-const dirDe = (p: Passage, projet: string): string => p.entries.find((e) => e.row.project === projet)?.dir ?? dirname(p.cfg.file);
 
 /**
  * Le lot est-il écarté du tirage du moteur ? Une question est signalée une fois pour un lot refusé deux fois. Un lot de banc ou d'un autre
@@ -91,104 +86,6 @@ function lireMachines(p: Passage): Map<string, EtatMachine> {
   return new Map(p.cfg.machines.map((m) => [m.id, etatMachine(m, { cwd: dirname(p.cfg.file), env: p.env, home: p.home, projets })]));
 }
 
-
-/**
- * Donne à chaque lot lancé sans run connu l'id du run en cours que sa machine montre pour lui (même projet et même lot, id que ne porte
- * aucun autre lancement) : ensuite il se suit par cet id.
- */
-function nommerRuns(p: Passage, vues: Map<string, EtatMachine>): void {
-  const pris = new Set(p.etat.lances.flatMap((l) => (l.run ? [l.run] : [])));
-  for (const l of p.etat.lances.filter((x) => !x.fini && !x.run)) {
-    const v = vues.get(l.machine);
-    if (!v || 'erreur' in v) continue;
-    const r = enCours(v.runs).find((x) => x.id && !pris.has(x.id) && x.projet === l.projet && x.lot === l.lot);
-    if (r?.id) {
-      l.run = r.id;
-      pris.add(r.id);
-    }
-  }
-}
-
-/**
- * Les lots lancés qui ne sont plus en cours sur leur machine passent finis, et sont récupérés : leur run montré fini (par son id), ou
- * absent de la machine après la grâce. Chaque FINI est dit une fois, reste « non lu » au tour jusqu'à `cadence moteur lu`.
- */
-function recupererFinis(p: Passage, vues: Map<string, EtatMachine>): void {
-  for (const l of p.etat.lances.filter((x) => !x.fini)) {
-    const v = vues.get(l.machine);
-    if (!v || 'erreur' in v) continue;
-    if (vuSur(l, v.runs)) {
-      confirmer(p, l);
-      continue;
-    }
-    const montreFini = l.run !== undefined && v.runs.some((r) => r.id === l.run && r.fini);
-    if (!montreFini && minutesEntre(l.a, p.now) < p.cfg.grace) continue;
-    if (l.douteux) {
-      retirerDouteux(p, l);
-      continue;
-    }
-    l.fini = iso(p.now);
-    journaliser(p.home, { a: l.fini, type: 'fini', machine: l.machine, projet: l.projet, lot: l.lot, ...(l.run ? { run: l.run } : {}) });
-    p.lignes.push(`FINI ${l.projet}:${l.lot} sur ${l.machine}${l.run ? ` (run ${l.run})` : ''}, lancé à ${l.a.slice(11, 16)} UTC`);
-    recuperer(p, l);
-  }
-}
-
-/**
- * Un lancement en échec qui avait pu démarrer (`douteux`) est vu en cours sur sa machine : c'est un lancement comme un autre (journalisé
- * `lance`), et ce n'était pas un refus (son compte est rendu ; le journal n'a qu'une ligne `douteux` pour lui, jamais `refus`).
- */
-function confirmer(p: Passage, l: Lance): void {
-  if (!l.douteux) return;
-  delete l.douteux;
-  const cle = cleLot(l.projet, l.lot);
-  if ((p.etat.refus[cle] ?? 0) > 1) p.etat.refus[cle]!--;
-  else delete p.etat.refus[cle];
-  journaliser(p.home, { a: iso(p.now), type: 'lance', machine: l.machine, projet: l.projet, lot: l.lot, ...(l.run ? { run: l.run } : {}) });
-  p.lignes.push(`démarré ${cle} sur ${l.machine}${l.run ? ` (run ${l.run})` : ''} : le lancement en échec de ${l.a.slice(11, 16)} UTC avait bien démarré`);
-}
-
-/** La cause d'un lot repris d'un passage mort en plein lancement. */
-const PASSAGE_ARRETE = 'passage arrêté pendant le lancement';
-
-/**
- * Les lots restés « en lancement » dans l'état : ce passage tient le verrou, donc le passage qui les lançait est mort pendant la commande
- * (machine arrêtée, processus tué), même si son pid a été repris. Le run a pu démarrer ou non : le lot devient `douteux`, comme après un
- * code 255 (place et dépôt tenus pendant la grâce ; vu en cours : un lancement comme un autre ; jamais vu : retiré, ni FINI ni récupération).
- */
-function reprendreLancements(p: Passage): void {
-  for (const l of p.etat.lances.filter((x) => x.enLancement)) {
-    delete l.enLancement;
-    if (l.fini) continue;
-    l.douteux = PASSAGE_ARRETE;
-    const cle = cleLot(l.projet, l.lot);
-    p.etat.refus[cle] = (p.etat.refus[cle] ?? 0) + 1;
-    journaliser(p.home, { a: iso(p.now), type: 'douteux', machine: l.machine, projet: l.projet, lot: l.lot, cause: PASSAGE_ARRETE });
-    p.lignes.push(`⚠ lancement de ${cle} sur ${l.machine} à ${l.a.slice(11, 16)} UTC interrompu (passage arrêté pendant la commande) : le run a peut-être démarré, vérifier sur ${l.machine}`);
-  }
-}
-
-/**
- * Un lancement douteux que sa machine n'a jamais montré, la grâce passée : il n'a pas démarré. Ni FINI ni récupération ; le lot redevient
- * tirable, et c'est maintenant seulement qu'il est journalisé `refus` (à l'heure du lancement : le bilan le compte ce jour-là).
- */
-function retirerDouteux(p: Passage, l: Lance): void {
-  p.etat.lances = p.etat.lances.filter((x) => x !== l);
-  journaliser(p.home, { a: l.a, type: 'refus', machine: l.machine, projet: l.projet, lot: l.lot, cause: `${l.douteux} — aucun run vu pendant la grâce` });
-  p.lignes.push(`non démarré ${cleLot(l.projet, l.lot)} sur ${l.machine} : lancement en échec à ${l.a.slice(11, 16)} UTC, aucun run vu depuis (${p.cfg.grace} min de grâce) — de nouveau tirable`);
-}
-
-/** Joue la commande `recuperer` de la machine d'un lot fini, s'il y en a une ; un échec est journalisé et dit. */
-function recuperer(p: Passage, l: Lance): void {
-  const m = p.cfg.machines.find((x) => x.id === l.machine);
-  if (!m?.recuperer) return;
-  const dir = dirDe(p, l.projet);
-  const erreur = jouer(m.recuperer, { projet: l.projet, lot: l.lot, dir, machine: l.machine }, { cwd: dir, env: p.env })?.cause;
-  journaliser(p.home, {
-    a: iso(p.now), type: 'recupere', machine: l.machine, projet: l.projet, lot: l.lot, ...(l.run ? { run: l.run } : {}), ...(erreur ? { cause: erreur } : {}),
-  });
-  if (erreur) p.lignes.push(`⚠ récupération de ${l.projet}:${l.lot} sur ${l.machine} en échec : ${erreur}`);
-}
 
 /** Un run vu sur `machine` : il tient son projet, son lot n'est pas tiré, sa question est signalée une fois ; rend la clé de sa question. */
 function noterRun(p: Passage, machine: string, r: RunVu): string | null {

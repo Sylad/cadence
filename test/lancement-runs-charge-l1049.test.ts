@@ -6,7 +6,7 @@ import { run } from '../src/cli.js';
 import { Plan } from '../src/plan/plan.js';
 import { disponibilite, jugerSondes, lireCharge, machineDePorte, machineLines } from '../src/lead/lancement.js';
 import { runsDistants, runsVivantsParMachine, type CompteRuns, type RunsParMachine } from '../src/lead/runs-distants.js';
-import { bilan, ecrireEtat, lireEtat, type EtatMoteur } from '../src/lead/moteur-etat.js';
+import { bilan, ecrireEtat, lireEtat, lireJournal, type EtatMoteur } from '../src/lead/moteur-etat.js';
 import { dead, reap, writeRun } from './creneaux-libres-commun-l598.js';
 import { tempDir } from './helpers.js';
 
@@ -163,7 +163,7 @@ describe('L1049 — runsVivantsParMachine : le compte de la clé moteur:', () =>
     writeFileSync(join(p, 'etat-m1.json'), runsJson('L1', 'L2', 'L3!'));
     const c = runsVivantsParMachine(p, { env: {}, now: T0, home });
     expect(c.get('m1')).toEqual({ enCours: 2, enGrace: 0 });
-    expect(c.get('m2')).toMatch(/^état en échec \(code 7\)/);
+    expect(c.get('m2')).toEqual({ erreur: expect.stringMatching(/^état en échec \(code 7\)/), enGrace: 0 });
   });
 
   it('C11 — etat: registre : les runs vivants du registre local (un run mort ne compte pas)', () => {
@@ -433,7 +433,7 @@ describe('L1049 r2 — le compte des runs vivants', () => {
   it('R12 (Codex 6) — état avec « project » au lieu de « projet » : la cause, jamais 0 sous un plafond', () => {
     const p = dossier({ machines: '[{ id: m1, seuils: { runs: 3 } }]', sonde: { machines: [sonde('m1')] }, moteur: moteur({ id: 'm1', etat: 'cat etat-m1.json' }) });
     writeFileSync(join(p, 'etat-m1.json'), JSON.stringify({ runs: [1, 2, 3].map((i) => ({ id: `r${i}`, project: 'x', lot: `L${i}` })) }));
-    expect(runsVivantsParMachine(p, { env: {}, now: T0, home }).get('m1')).toMatch(/^état illisible \(entrée 0 sans « projet »/);
+    expect(runsVivantsParMachine(p, { env: {}, now: T0, home }).get('m1')).toEqual({ erreur: expect.stringMatching(/^état illisible \(entrée 0 sans « projet »/), enGrace: 0 });
     const d = disponibilite(p, {}, { home, now: T0 })!;
     expect(d.choix).toBeNull();
     expect(d.machines[0]!.raisons[0]).toMatch(/^runs vivants non comptés \(plafond 3 ; état illisible/);
@@ -853,5 +853,208 @@ describe('L1049 — revue du 11-12 : course moteur/lead, lancement en échec qui
     await projet(f, 'alpha', ['Lot']);
     await cad(f, T0, 'moteur', 'passe');
     expect(compte(plus(1))).toEqual({ lances: 0, refus: 1 });
+  });
+
+  // Revue du 12-12 12 h 27 (majeur) : un lancement douteux que sa machine montre FINI sans l'avoir montré en cours était traité comme
+  // « jamais vu » (« non démarré … de nouveau tirable », journal `refus`, pas de `recuperer`). Un run fini de ce lot sur sa machine est le sien.
+  const RECUP = (): string => `echo {projet}:{lot} >> ${home}/recuperes.log`;
+  const recuperes = (): string[] => (existsSync(join(home, 'recuperes.log')) ? readFileSync(join(home, 'recuperes.log'), 'utf8').trim().split('\n') : []);
+  const ALPHA_255 = 'case {projet} in alpha) echo Connection closed >&2; exit 255;; esac';
+  /** 5 places, `recuperer` déclaré ; alpha rend 255, beta part (un lot chacun). */
+  const coupeRecup = async (): Promise<string> => {
+    const p = mini({ places: 5, suite: ALPHA_255, recuperer: RECUP() });
+    for (const n of ['alpha', 'beta']) await projet(p, n, ['Lot']);
+    return p;
+  };
+  const journalDe = (cle: string): string[] => lireJournal(home).filter((e) => `${e.projet}:${e.lot}` === cle).map((e) => e.type);
+  const montre = (p: string, runs: unknown[], machine = 'mini'): void => writeFileSync(join(p, `etat-${machine}.json`), JSON.stringify(runs));
+
+  it('S1 (majeur) — douteux jamais vu en cours, montré fini (sans id) après la grâce : démarré, FINI, récupéré, journal lance puis fini, aucun refus', async () => {
+    const p = await coupeRecup();
+    await cad(p, T0, 'moteur', 'passe');
+    expect(lireEtat(home).refus).toEqual({ 'alpha:L1': 1 });
+    // le run d'alpha est mort avec sa connexion : mini ne l'a jamais montré en cours, elle le montre fini
+    montre(p, [{ projet: 'alpha', lot: 'L1', fini: true }]);
+    // le lead, avant le passage, le dit déjà « à récupérer » : le moteur doit dire la même chose
+    expect(runsDistants(p, [], { env: {}, now: plus(4), home })!.finis.has('alpha:L1')).toBe(true);
+    const r = await cad(p, plus(4), 'moteur', 'passe');
+    expect(r.out).toContain('démarré alpha:L1 sur mini : le lancement en échec de 15:10 UTC avait bien démarré');
+    expect(r.out).toContain('FINI alpha:L1 sur mini, lancé à 15:10 UTC');
+    expect(r.out).not.toContain('non démarré');
+    expect(r.out).not.toContain('de nouveau tirable');
+    expect(recuperes()).toEqual(['alpha:L1', 'beta:L1']);
+    expect(journalDe('alpha:L1')).toEqual(['douteux', 'lance', 'fini', 'recupere']);
+    const e = lireEtat(home);
+    expect(e.lances.map((l) => [l.projet, l.fini !== undefined, l.douteux])).toEqual([['alpha', true, undefined], ['beta', true, undefined]]);
+    expect(e.refus).toEqual({});
+    const b = bilan(home, '2026-12-03', plus(4));
+    expect({ lances: b.lances, refus: b.refus }).toEqual({ lances: 2, refus: 0 });
+    // le lot n'est pas relancé : il est à intégrer
+    expect(lances(p)).toEqual(['mini alpha:L1', 'mini beta:L1']);
+    expect(r.out).toContain('L1 lancé, run fini : à intégrer');
+  });
+
+  it('S2 (majeur) — douteux montré fini avec un id pendant la grâce : FINI tout de suite, suivi par cet id ; beta, pas montré, attend la grâce', async () => {
+    const p = await coupeRecup();
+    await cad(p, T0, 'moteur', 'passe');
+    montre(p, [{ id: 'run-a', projet: 'alpha', lot: 'L1', fini: true }]);
+    const r = await cad(p, plus(1), 'moteur', 'passe');
+    expect(r.out).toContain('démarré alpha:L1 sur mini (run run-a) : le lancement en échec de 15:10 UTC avait bien démarré');
+    expect(r.out).toContain('FINI alpha:L1 sur mini (run run-a), lancé à 15:10 UTC');
+    expect(r.out).not.toContain('FINI beta:L1');
+    expect(lireEtat(home).lances.map((l) => [l.projet, l.run, l.fini !== undefined])).toEqual([['alpha', 'run-a', true], ['beta', undefined, false]]);
+    expect(lireJournal(home).filter((e) => e.projet === 'alpha' && e.type !== 'douteux').map((e) => [e.type, e.run])).toEqual([['lance', 'run-a'], ['fini', 'run-a'], ['recupere', 'run-a']]);
+    expect(recuperes()).toEqual(['alpha:L1']);
+  });
+
+  it('S3 (majeur, l\'autre côté) — un run fini d\'un autre lot, d\'un autre projet, sans lot, ou oublié par le lead n\'est pas le sien : non démarré, ni FINI ni récupération', async () => {
+    const autres: { runs: unknown[]; ignores?: string[] }[] = [
+      { runs: [{ id: 'x', projet: 'alpha', lot: 'L2', fini: true }] },
+      { runs: [{ id: 'x', projet: 'gamma', lot: 'L1', fini: true }] },
+      { runs: [{ id: 'x', projet: 'alpha', fini: true }] },
+      { runs: [{ id: 'vieux', projet: 'alpha', lot: 'L1', fini: true }], ignores: ['vieux'] },
+    ];
+    for (const [i, a] of autres.entries()) {
+      rmSync(join(home, 'moteur'), { recursive: true, force: true });
+      rmSync(join(home, 'recuperes.log'), { force: true });
+      const p = await coupeRecup();
+      await cad(p, T0, 'moteur', 'passe');
+      ecrireEtat(home, { ...lireEtat(home), runsIgnores: a.ignores ?? [] });
+      montre(p, a.runs);
+      const r = await cad(p, plus(4), 'moteur', 'passe');
+      expect(r.out, `cas ${i}`).toContain('non démarré alpha:L1 sur mini : lancement en échec à 15:10 UTC, aucun run vu depuis (3 min de grâce) — de nouveau tirable');
+      expect(r.out, `cas ${i}`).not.toContain('FINI alpha:L1');
+      expect(recuperes(), `cas ${i}`).toEqual(['beta:L1']);
+      expect(journalDe('alpha:L1').slice(0, 2), `cas ${i}`).toEqual(['douteux', 'refus']);
+      // de nouveau tirable, pour de vrai : il est relancé
+      expect(lances(p), `cas ${i}`).toEqual(['mini alpha:L1', 'mini beta:L1', 'mini alpha:L1']);
+    }
+  });
+
+  it('S4 — un lot lancé (code 0) dont le run finit entre deux passages, montré fini pendant la grâce : FINI avec son id, sans « démarré » ; pas montré : rien avant la grâce', async () => {
+    const p = mini({ places: 5, suite: 'true', recuperer: RECUP() });
+    for (const n of ['alpha', 'beta']) await projet(p, n, ['Lot']);
+    await cad(p, T0, 'moteur', 'passe');
+    montre(p, [{ id: 'run-a', projet: 'alpha', lot: 'L1', fini: true }]);
+    const r = await cad(p, plus(1), 'moteur', 'passe');
+    expect(r.out).toContain('FINI alpha:L1 sur mini (run run-a), lancé à 15:10 UTC');
+    expect(r.out).not.toContain('FINI beta:L1');
+    expect(r.out).not.toContain('démarré');
+    expect(journalDe('alpha:L1')).toEqual(['lance', 'fini', 'recupere']);
+    expect(recuperes()).toEqual(['alpha:L1']);
+  });
+
+  it('S5 (majeur) — passage tué pendant le lancement, run montré fini au passage suivant : démarré, FINI et récupéré, pas « non démarré »', async () => {
+    const p = await passageTue({ pid: process.pid });
+    montre(p, [{ id: 'run-b', projet: 'beta', lot: 'L1', fini: true }]);
+    const r = await cad(p, plus(4), 'moteur', 'passe');
+    expect(r.out).toContain('⚠ lancement de beta:L1 sur mini à 15:10 UTC interrompu');
+    expect(r.out).toContain('démarré beta:L1 sur mini (run run-b)');
+    expect(r.out).toContain('FINI beta:L1 sur mini (run run-b)');
+    expect(r.out).not.toContain('non démarré');
+    expect(recuperes()).toEqual(['alpha:L1', 'beta:L1']);
+    expect(lireEtat(home).refus).toEqual({});
+    expect(lances(p)).toEqual(['mini alpha:L1', 'mini beta:L1']);
+  });
+
+  it('S6 (message) — retiré au 2e refus : la ligne dit « lot sauté », pas « de nouveau tirable » ; au 1er : « de nouveau tirable » et il est relancé', async () => {
+    const p = mini({ places: 1, suite: SSH_COUPE });
+    await projet(p, 'alpha', ['Lot']);
+    await cad(p, T0, 'moteur', 'passe');
+    const r1 = await cad(p, plus(4), 'moteur', 'passe');
+    expect(r1.out).toContain('aucun run vu depuis (3 min de grâce) — de nouveau tirable');
+    expect(r1.out).toContain('refusé alpha:L1 sur mini (2/2)');
+    const r2 = await cad(p, plus(8), 'moteur', 'passe');
+    expect(r2.out).toContain('non démarré alpha:L1 sur mini : lancement en échec à 15:14 UTC, aucun run vu depuis (3 min de grâce) — refusé 2 fois : lot sauté (cadence moteur oublier alpha:L1 pour le reprendre)');
+    expect(r2.out).not.toContain('de nouveau tirable');
+    expect(lances(p)).toEqual(['mini alpha:L1', 'mini alpha:L1']);
+  });
+
+  it('S7 (message) — retiré alors qu\'une autre machine montre un run de ce lot : la ligne le dit (en cours, fini), le lot n\'est pas relancé ; run fini oublié : de nouveau tirable, relancé', async () => {
+    const cas: { run: Record<string, unknown>; ignores?: string[]; suite: string; relance: boolean }[] = [
+      { run: { id: 'd1', projet: 'alpha', lot: 'L1' }, suite: 'pas tiré de nouveau : dark montre un run en cours de ce lot', relance: false },
+      { run: { id: 'd1', projet: 'alpha', lot: 'L1', fini: true }, suite: 'pas tiré de nouveau : dark montre un run fini de ce lot', relance: false },
+      { run: { id: 'd1', projet: 'alpha', lot: 'L1', fini: true }, ignores: ['d1'], suite: 'de nouveau tirable', relance: true },
+      { run: { id: 'd1', projet: 'alpha', lot: 'L2' }, suite: 'de nouveau tirable', relance: false },
+    ];
+    for (const [i, c] of cas.entries()) {
+      rmSync(join(home, 'moteur'), { recursive: true, force: true });
+      const p = tempDir();
+      montre(p, []);
+      montre(p, [], 'dark');
+      writeFileSync(join(p, 'cadence.yaml'), [
+        'moteur:', '  machines:',
+        '    - id: mini', '      places: 1', `      lancer: 'echo {machine} {projet}:{lot} >> ${p}/lances.log; ${SSH_COUPE}'`, "      etat: 'cat etat-mini.json'",
+        '    - id: dark', '      places: 1', "      lancer: 'exit 1'", "      etat: 'cat etat-dark.json'", '',
+      ].join('\n'));
+      await projet(p, 'alpha', ['Lot']);
+      await cad(p, T0, 'moteur', 'passe');
+      expect(lances(p), `cas ${i}`).toEqual(['mini alpha:L1']);
+      ecrireEtat(home, { ...lireEtat(home), runsIgnores: c.ignores ?? [] });
+      montre(p, [c.run], 'dark');
+      const r = await cad(p, plus(4), 'moteur', 'passe');
+      expect(r.out, `cas ${i}`).toContain(`non démarré alpha:L1 sur mini : lancement en échec à 15:10 UTC, aucun run vu depuis (3 min de grâce) — ${c.suite}`);
+      // cas 3 : alpha:L2 en cours sur dark tient le dépôt d'alpha, le lot est tirable mais pas tiré à ce passage
+      expect(lances(p), `cas ${i}`).toEqual(c.relance ? ['mini alpha:L1', 'mini alpha:L1'] : ['mini alpha:L1']);
+    }
+  });
+
+  it('S8 (écriture) — confirmé ou retiré, l\'état est écrit aussitôt : un passage coupé ensuite ne journalise pas deux fois le même lancement', async () => {
+    /** comme coupe(), avec des sondes qui copient l'état du moteur tel qu'il est sur disque quand le passage les lit (après le suivi des lots) */
+    const avecSondes = async (): Promise<string> => {
+      const p = tempDir();
+      writeFileSync(join(p, 'sondes.json'), JSON.stringify({ machines: [sonde('mini')] }));
+      montre(p, []);
+      writeFileSync(join(p, 'cadence.yaml'), [
+        'lancement:', `  sondes: 'cp ${etatMoteur()} ${vus()}/vu-sondes.json; cat sondes.json'`, '  machines: [mini]',
+        'moteur:', '  machines:', '    - id: mini', '      places: 5', `      lancer: '${ALPHA_255}'`, "      etat: 'cat etat-mini.json'", '',
+      ].join('\n'));
+      for (const n of ['alpha', 'beta']) await projet(p, n, ['Lot']);
+      await cad(p, T0, 'moteur', 'passe');
+      expect(lireEtat(home).lances.map((l) => [l.projet, l.douteux !== undefined])).toEqual([['alpha', true], ['beta', false]]);
+      return p;
+    };
+    const vuAuxSondes = (): EtatMoteur => lireVu('sondes');
+    // confirmé (vu en cours) : sur disque, le lot n'est déjà plus douteux et son refus est rendu
+    const p = await avecSondes();
+    montre(p, [{ id: 'run-a', projet: 'alpha', lot: 'L1' }, { id: 'run-b', projet: 'beta', lot: 'L1' }]);
+    await cad(p, plus(2), 'moteur', 'passe');
+    expect(vuAuxSondes().lances.map((l) => [l.projet, l.run, l.douteux])).toEqual([['alpha', 'run-a', undefined], ['beta', 'run-b', undefined]]);
+    expect(vuAuxSondes().refus).toEqual({});
+    // le passage « coupé » : rejoué depuis l'état vu aux sondes, il ne confirme pas une seconde fois
+    writeFileSync(etatMoteur(), JSON.stringify(vuAuxSondes()));
+    await cad(p, plus(2), 'moteur', 'passe');
+    expect(journalDe('alpha:L1')).toEqual(['douteux', 'lance']);
+    // retiré (jamais vu) : sur disque, le lot n'est déjà plus dans les lancements
+    rmSync(join(home, 'moteur'), { recursive: true });
+    const q = await avecSondes();
+    await cad(q, plus(4), 'moteur', 'passe');
+    expect(vuAuxSondes().lances.map((l) => l.projet)).toEqual(['beta']);
+    expect(journalDe('alpha:L1').slice(0, 2)).toEqual(['douteux', 'refus']);
+  });
+
+  it('S9 (mineur) — état de la machine illisible : les lots lancés là pendant la grâce s\'ajoutent au compte de la sonde, jamais oubliés', async () => {
+    const p = dossier({
+      machines: '[{ id: mini, seuils: { runs: 3 } }]', sonde: { machines: [sonde('mini', { runs: 2 })] }, moteur: moteur({ id: 'mini', etat: 'exit 7', places: 5 }),
+    });
+    await projet(p, 'proj', ['Lot prêt']);
+    ecrireEtat(home, { ...lireEtat(home), lances: [{ projet: 'alpha', lot: 'L9', machine: 'mini', a: T0.toISOString() }, { projet: 'beta', lot: 'L9', machine: 'ailleurs', a: T0.toISOString() }] });
+    // pendant la grâce : la cause ET le lot en grâce de cette machine (pas celui d'une autre)
+    expect(runsVivantsParMachine(p, { env: {}, now: plus(1), home }).get('mini')).toEqual({ erreur: expect.stringMatching(/^état en échec \(code 7\)/), enGrace: 1 });
+    const s = await cad(p, plus(1), 'suivant');
+    expect(s.code).toBe(1);
+    expect(s.out).toContain('· 3 runs sur 3 — écartée : 3 runs vivants ≥ plafond 3');
+    // la grâce passée : la sonde seule, comme avant
+    expect(runsVivantsParMachine(p, { env: {}, now: plus(4), home }).get('mini')).toMatchObject({ enGrace: 0 });
+    expect((await cad(p, plus(4), 'suivant')).out).toContain('· 2 runs sur 3 — retenue');
+    // le jugement (pur) : la sonde + les lots en grâce ; sans compte de sonde, la cause est dite, jamais un compte deviné
+    const juge = (runs: number | undefined, enGrace: number) => jugerSondes(
+      { machines: [sonde('m', runs === undefined ? {} : { runs })] }, cfg([{ id: 'm', seuils: { runs: 3 } }]),
+      { runsMoteur: () => new Map([['m', { erreur: 'état sans réponse en 30 s', enGrace }]]) },
+    );
+    expect(juge(2, 1).machines[0]!.raisons).toEqual(['3 runs vivants ≥ plafond 3']);
+    expect(juge(2, 0).choix).toBe('m');
+    expect(juge(1, 1).machines[0]!.runs).toBe(2);
+    expect(juge(undefined, 1).machines[0]!.raisons).toEqual(['runs vivants non comptés (plafond 3 ; état sans réponse en 30 s)']);
   });
 });

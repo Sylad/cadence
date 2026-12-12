@@ -54,20 +54,34 @@ export function ecartsDuJuge(juges, relecteurs) {
   return e;
 }
 
+/** Les familles qui peuvent juger ces relecteurs : aucune quand l'un d'eux est de la plus forte, ou d'une famille inconnue, ou qu'aucun n'a été lu. */
+export const famillesDeJuge = (relecteurs) => FAMILLES.filter((f) => !ecartsDuJuge([f], relecteurs).length);
+
 /** En tête du `result` seulement, jamais au milieu du texte du modèle (comme L1087 au banc v2). */
-const ERREUR_API = /^\s*(?:API Error|Connection (?:error|lost)|Request timed out|No response from API|Claude AI usage limit|Prompt is too long)/i;
+const ERREUR_API = /^\s*(?:API Error|Connection (?:error|lost)|Request timed out|No response from API|Prompt is too long)/i;
+/**
+ * Un arrêt sur la limite d'usage, en tête du `result` : les messages que reconnaît `isQuotaMessage` (src/session-claude/result.ts),
+ * « You've hit your weekly limit · resets … », « You've hit your Opus limit », « 5-hour limit reached », « Claude AI usage limit
+ * reached|… ». Deux mots au plus devant, et un `result` court (QUOTA_MAX caractères : un message, pas un rapport), pour ne pas
+ * prendre un rapport qui parle d'une limite, même à sa première ligne.
+ */
+const QUOTA_MAX = 300;
+const QUOTA = /^\s*(?:You['’]ve hit your [^\n]{0,20}limit|(?:[\w-]+ ){0,2}(?:usage limit|limit reached|rate limit|quota))/i;
+/** Le message de limite d'usage en tête d'un `result` (sa première ligne), null sinon. */
+export const quotaDe = (rapport) => (rapport.trim().length <= QUOTA_MAX && QUOTA.test(rapport) ? rapport.trim().split('\n')[0].slice(0, 120) : null);
 
 /**
  * Pourquoi une session a échoué, null sinon. Claude Code 2.1.337 finit une session `-p` en `is_error` avec un code non nul après
  * une action non contrôlée (refus d'un hook ou d'un outil interdit) alors que le `result` est rendu : ni le code de sortie ni
- * l'`is_error` seul d'un tour fini ne font l'échec. Un `result` absent ou vide, un subtype d'erreur, un statut d'API ou une
- * erreur réseau en tête du `result` le font.
+ * l'`is_error` seul d'un tour fini ne font l'échec. Un `result` absent ou vide, un subtype d'erreur, un statut d'API, une erreur
+ * réseau ou un message de limite d'usage en tête du `result` le font : sans cela un arrêt sur quota passerait pour un rapport.
  */
 function echecDe(fin, rapport, arret) {
   const comment = arret.error ? arret.error : arret.signal ? `signal ${arret.signal}` : `code ${arret.status}`;
   if (!fin) return `sans result (${comment})`;
   if ((fin.subtype ?? 'success') !== 'success') return `subtype ${fin.subtype}`;
   if (fin.api_error_status != null) return `statut d'API ${fin.api_error_status}`;
+  if (quotaDe(rapport)) return `limite d'usage : ${quotaDe(rapport)}`;
   if (ERREUR_API.test(rapport)) return `erreur d'API : ${rapport.trim().split('\n')[0].slice(0, 120)}`;
   if (!rapport.trim()) return `result vide (${comment})`;
   return null;
@@ -83,7 +97,8 @@ export function lireSession(stdout, arret = {}) {
   const fin = evenements.findLast((e) => e?.type === 'result') ?? null;
   const rapport = texteOuVide(fin?.result);
   return { modele: init?.model && typeof init.model === 'string' ? init.model : null, modeles: Object.keys(fin?.modelUsage ?? {}).sort(),
-    coutUsd: nombreOuNull(fin?.total_cost_usd), tours: fin?.num_turns ?? null, rapport, echec: echecDe(fin, rapport, arret) };
+    coutUsd: nombreOuNull(fin?.total_cost_usd), tours: fin?.num_turns ?? null, rapport, echec: echecDe(fin, rapport, arret),
+    quota: Boolean(fin && quotaDe(rapport)) };
 }
 /** Une ligne de stream-json, null si tronquée ou texte. */
 const evenement = (ligne) => { try { return JSON.parse(ligne); } catch { return null; } };

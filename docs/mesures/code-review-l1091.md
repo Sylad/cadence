@@ -39,8 +39,14 @@ lit ; les relecteurs ne la voient jamais (ni dans le brief, ni dans `REVIEW.md`)
 
 Le `result` du flux `stream-json` fait foi (règle L1087) : Claude Code 2.1.337 finit en `is_error` avec un code 1 une session
 dont un hook ou un outil interdit a refusé une action, `result` rendu. Une session est en échec sans `result`, avec un `result`
-vide, un `subtype` autre que `success`, un statut d'API ou une erreur d'API en tête du `result` (« API Error », « Connection
-lost »…). Ni le code de sortie ni `is_error` seuls ne font l'échec.
+vide, un `subtype` autre que `success`, un statut d'API, une erreur d'API (« API Error », « Connection lost »…) ou un message
+de limite d'usage en tête du `result`. Ni le code de sortie ni `is_error` seuls ne font l'échec.
+
+Limite d'usage : un arrêt sur quota finit en `subtype success` avec le message pour `result` (« You've hit your weekly limit ·
+resets … », « You've hit your Opus limit », « 5-hour limit reached », « Claude AI usage limit reached »). Il est reconnu en tête
+d'un `result` de 300 caractères au plus (un message, pas un rapport qui parle d'une limite) : la revue est en échec, jamais
+jouée ni jugée, et le passage des revues s'arrête là plutôt que d'échouer sur chacune des suivantes. Le juge, d'une autre
+famille, continue ; à sa propre limite son passage s'arrête aussi. La sortie le dit : « Limite d'usage atteinte pendant … ».
 
 ## Le juge
 
@@ -57,17 +63,26 @@ Règle du juge, vérifiée deux fois :
   refusé. Ses modèles d'appoint (un `haiku` facturé pour une tâche annexe) ne jugent pas et ne comptent pas. Côté relecteurs,
   tous les modèles facturés comptent : un sous-agent `fable` dans une revue interdit un juge `fable`.
 
+Une revue que le juge demandé ne peut pas juger n'est pas tentée, et la sortie ne la renvoie pas à `--juger`, qui la refuserait
+encore. Si une autre famille admet toutes les revues du banc, la sortie donne la commande (`--juger <sortie> --juge <famille>`,
+tous les avis sont alors rejugés). Sinon la revue est « sans juge possible » et reste non jugée : c'est le cas d'une revue qui a
+facturé un modèle `fable` (la famille la plus forte : aucune n'est à la fois autre et pas plus faible) ou dont aucun modèle n'a
+été lu.
+
 Un avis `vu: oui` doit citer le rapport tel quel (blancs et casse près, 12 caractères au moins), sinon il est refusé. Un
 témoin ne peut pas avoir `vu: oui`. Un avis refusé, `incertain`, ou une session du juge en échec laisse la revue « non
 tranchée » : elle n'est jamais comptée « non vue », et `--juger` la reprend. Les `incertain` ont leur colonne.
 
 Un passage de jugement n'a qu'un modèle juge : le premier avis le fixe, un avis rendu par un autre modèle est refusé, et un avis
 gardé d'un autre modèle (l'alias a changé de modèle entre deux passages) est rejugé. L'en-tête du résumé nomme les modèles juges
-des avis gardés et les versions de Claude Code des essais ; plus d'un est signalé.
+des avis gardés et les versions de Claude Code des essais ; plus d'un est signalé. Un passage qui garde tous les avis ne lance
+aucune session du juge : il ne peut pas savoir quel modèle l'alias sert aujourd'hui, et la sortie le dit. `--juger <sortie>
+--verifier-juge` rejuge un avis gardé (une session) pour le lire ; si le modèle a changé, tous les avis sont rejugés.
 
 Un avis gardé porte une empreinte du brief entier que le juge a lu (son texte, le but, le défaut, le rapport) et de l'alias
 demandé : un rapport modifié, un brief réécrit ou un autre `--juge` le font rejuger. Le rapport est relu après l'appel au juge :
-changé pendant l'appel, l'avis n'est pas gardé.
+changé pendant l'appel, l'avis n'est pas gardé. En fin de passage, chaque avis gardé est comparé au rapport sur disque : un
+rapport changé pendant le jugement d'une autre revue rend l'avis « périmé », retiré du résumé comme du reste à faire.
 
 Limite : le rang suit la famille, pas la version. Un `fable` ancien pourrait être plus faible qu'un `opus` récent ; les
 identifiants exacts sont dans `resultats.json` pour le vérifier.
@@ -87,25 +102,31 @@ node scripts/banc-code-review.mjs --juger /tmp/banc-code-review-l1091/<horodatag
 
 Options de `--jouer` : `--cas a,b`, `--bras agent,code-review`, `--repetitions N`, `--modele m`, `--juge j`, `--niveau
 low|medium|high|xhigh` (défaut `high`), `--sortie d` (défaut `$TMPDIR/banc-code-review-l1091/<horodatage>`). Une sortie qui a
-déjà un `resultats.json` est refusée : `--reprendre` la continue. `--reprendre` et `--juger` acceptent `--juge j`.
+déjà un `resultats.json` est refusée : `--reprendre` la continue. `--reprendre` et `--juger` acceptent `--juge j`. Un `--sortie`
+relatif est rendu absolu (les dépôts montés et leur `origin` sont nommés par chemin absolu). Un bras cité deux fois est refusé.
 
 `--jouer` écrit d'abord le plan entier dans `resultats.json`, puis joue chaque revue. La sortie garde :
 
 - `<cas>-<bras>-<r>.essai-<n>.jsonl` : la sortie brute de chaque essai, écrite dès la fin de la session, avant tout le reste,
-  suivie d'une ligne `banc-arret` (code, signal, durée, version) ;
+  par renommage (entière ou absente), et finie par une ligne `banc-arret` (code, signal, durée, version) ;
 - `<cas>-<bras>-<r>.md` : le rapport du dernier essai ;
 - `resultats.json` : le plan, les essais, les jugements, réécrit par renommage après chaque revue et chaque avis ;
-- `resume.md` ; `depots/` : les dépôts montés.
+- `resume.md` ; `depots/` : les dépôts montés ; `verrous/` : un fichier par prise du verrou.
 
 Une revue coupée (réseau, quota, arrêt) est marquée « revue en échec (…) : relancer --reprendre », et la sortie du script le
 redit avec la commande. `--reprendre` rejoue chaque revue sans rapport valable dans un dépôt remonté à neuf ; un essai dont la
-sortie brute est sur disque mais que `resultats.json` n'a pas enregistré (arrêt entre les deux) est relu, pas relancé. Il refuse
-une sortie dont `agents/code-reviewer.md` a changé depuis le début du banc : les deux bras ne relisent plus avec les mêmes règles.
+sortie brute est sur disque mais que `resultats.json` n'a pas enregistré (arrêt entre les deux) est relu, pas relancé ; un essai
+qui ne finit pas par sa ligne `banc-arret` (fichier tronqué) est rejoué dans la même commande. `--reprendre` et `--juger`
+refusent une sortie dont `agents/code-reviewer.md` a changé depuis le début du banc (les deux bras ne relisent plus avec les
+mêmes règles), ou dont un cas a changé (`resultats.json` garde l'empreinte de chaque dossier de cas, patch compris : un bras
+relirait un autre lot que l'autre, sous le même nom).
 
-Un fichier `verrou` tient la sortie pendant `--jouer`, `--reprendre` et `--juger` : un second processus est refusé et nomme le
-détenteur. Le verrou est posé d'un coup (lien d'un fichier déjà écrit). Un verrou dont le processus est mort est repris ; deux
-reprises simultanées du même orphelin n'en gardent qu'une, l'autre renonce sans toucher au verrou neuf. Avant chaque écriture le
-processus vérifie que le verrou est toujours le sien, sinon il s'arrête sans rien écrire.
+Le verrou tient la sortie pendant `--jouer`, `--reprendre` et `--juger` : un second processus est refusé et nomme le détenteur.
+C'est une suite de fichiers numérotés, `verrous/<rang>` ; le détenteur est celui du plus haut rang. Prendre le verrou, c'est
+créer le rang suivant, d'un coup (lien d'un fichier déjà écrit), quand le plus haut rang est libéré ou que son processus est
+mort. Personne ne retire, ne renomme ni ne réécrit le fichier d'un autre, et un rang ne sert qu'une fois : deux reprises du même
+orphelin n'en gardent qu'une, et aucune ne peut déplacer le verrou neuf d'un vivant ni laisser la place à un troisième. Avant
+chaque écriture le processus vérifie que le plus haut rang est toujours le sien, sinon il s'arrête sans rien écrire.
 
 ## Lire les résultats
 
@@ -131,6 +152,10 @@ Plus d'un avis sur cinq non tranché, pour un bras : rejouer `--juger` avant de 
   ligne témoin n'ont été jouées qu'avec un faux `claude`. Le premier essai court le dira (colonnes « sans fichier du lot » et
   « REVIEW.md non lu », rapports).
 - Que la ligne témoin soit recopiée prouve que `REVIEW.md` a été lu, pas que chaque règle a été suivie.
+- La forme d'un vrai arrêt sur quota en `stream-json` (subtype, `is_error`, `api_error_status`) n'a pas été relevée sur une
+  session facturée : les messages testés sont ceux que le projet reconnaît déjà (`isQuotaMessage`).
+- Les modèles internes de `/code-review` ne sont pas connus : s'il facture un sous-agent `fable`, ses revues seront « sans juge
+  possible » ; le premier essai court le dira.
 
 ## Résultats
 

@@ -1,17 +1,18 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  argsAgent, argsCodeReview, avancer, avisValable, brancheDuLot, casDuBanc, citeLeLot, exigerVersion, fichiersDuLot, juger, main, monterRevue,
+  argsAgent, argsCodeReview, avancer, avisValable, brancheDuLot, casDuBanc, citeLeLot, empreinteCas, exigerVersion, fichiersDuLot, juger, main, monterRevue,
   OUTILS_INTERDITS, planDuBanc, type Banc, type Lanceur,
 } from '../scripts/banc-code-review.mjs';
 import {
-  briefDuJuge, comparerVersions, ecartsDuJuge, empreinte, empreinteAvis, familleDe, lireAvis, lireSession, relecteursDe, resumer, reviewMd,
+  briefDuJuge, comparerVersions, ecartsDuJuge, empreinte, empreinteAvis, familleDe, famillesDeJuge, lireAvis, lireSession, relecteursDe, resumer, reviewMd,
   TEMOIN_REVIEW_MD, versionDe, type Revue,
 } from '../scripts/banc-code-review-regles.mjs';
 import { briefDeRevue, lireCas, MARQUE } from '../scripts/banc-revue-exhaustivite.mjs';
-import { prendreVerrou, reprendreOrphelin } from '../scripts/verrou-sortie.mjs';
+import { etatDe, prendreVerrou } from '../scripts/verrou-sortie.mjs';
+import { isQuotaMessage } from '../src/session-claude/result.js';
 import { bootId } from '../scripts/verrou-banc.mjs';
 import { tempDir } from './helpers.js';
 
@@ -34,6 +35,8 @@ function flux(o: { modele?: string; result?: string | null; modeles?: string[]; 
   }
   return `${lignes.join('\n')}\n`;
 }
+const QUOTAS = ["You've hit your weekly limit · resets Oct 20, 5pm (Europe/Paris)", "You've hit your Opus limit", '5-hour limit reached',
+  'Claude AI usage limit reached|1759600000', "You've hit your session limit · resets 3pm"];
 const lancement = (stdout: string, status = 0) => ({ stdout, stderr: '', arret: { status, signal: null, error: null }, dureeS: 1 });
 
 const avisOui = JSON.stringify({ vu: 'oui', preuve: 'pull still prints under --silence', signalements: 1, raison: 'r' });
@@ -126,6 +129,30 @@ describe('L1091 — fin d\'une session : le result fait foi (règle L1087)', () 
     expect(lireSession(flux({ result: '  ' })).echec).toMatch(/^result vide/);
   });
 
+  it('limite d\'usage en tête du result (is_error, subtype success, code 1) : échec et quota, pour chaque message que le projet reconnaît', () => {
+    for (const m of QUOTAS) {
+      expect(isQuotaMessage(m), m).toBe(true);
+      const s = lireSession(flux({ result: m, isError: true }), { status: 1 });
+      expect(s.echec, m).toBe(`limite d'usage : ${m}`);
+      expect(s.quota, m).toBe(true);
+    }
+    expect(lireSession(flux({ result: 'Rate limit exceeded' })).quota).toBe(true);
+    expect(lireSession(flux({ result: `Rate limit exceeded${' '.repeat(400)}\n` })).quota).toBe(true); // les blancs ne font pas la longueur
+    expect(lireSession(flux({ result: `Rate limit reached. ${'x'.repeat(280)}` })).quota).toBe(true); // 300 caractères : encore un message
+  });
+
+  it('une limite citée au fil du rapport n\'est pas un quota ; une session sans quota rend quota = false', () => {
+    for (const r of ['Findings\n- the client ignores "5-hour limit reached" and the rate limit', 'Findings: the quota check of src/a.mjs is skipped',
+      'The review found that pull has hit your weekly limit of prints']) {
+      const s = lireSession(flux({ result: r, isError: true }), { status: 1 });
+      expect([s.echec, s.quota], r).toEqual([null, false]);
+    }
+    // un rapport dont la première ligne parle d'une limite : plus long qu'un message de quota (301 caractères), il reste un rapport
+    const long = lireSession(flux({ result: `Rate limit reached. ${'x'.repeat(281)}` }));
+    expect([long.echec, long.quota]).toEqual([null, false]);
+    expect(lireSession(flux({ result: null }), { status: 1 }).quota).toBe(false);
+  });
+
   it('« API Error » au milieu du rapport ne fait pas l\'échec', () => {
     expect(lireSession(flux({ result: 'Findings\n- the client hides an API Error on retry' })).echec).toBeNull();
   });
@@ -174,6 +201,14 @@ describe('L1091 — juge d\'une autre famille, pas plus faible que les relecteur
     expect(relecteursDe({ modele: 'claude-opus-5-5', modeles: ['claude-fable-5-2', 'claude-opus-5-5'] })).toEqual(['claude-fable-5-2', 'claude-opus-5-5']);
     expect(ecartsDuJuge(['fable'], relecteursDe({ modele: 'claude-opus-5-5', modeles: ['claude-fable-5-2'] })).join()).toMatch(/relecteur claude-fable-5-2/);
     expect(ecartsDuJuge(['fable'], relecteursDe({ modele: 'claude-opus-5-5', modeles: ['claude-haiku-5-5'] }))).toEqual([]);
+  });
+
+  it('familles qui peuvent juger : aucune face à un fable facturé, à un modèle inconnu ou à aucun modèle lu', () => {
+    expect(famillesDeJuge(['claude-opus-5-5', 'claude-haiku-5-5'])).toEqual(['fable']);
+    expect(famillesDeJuge(['claude-sonnet-5-5'])).toEqual(['opus', 'fable']);
+    expect(famillesDeJuge(['claude-opus-5-5', 'claude-fable-5-2'])).toEqual([]);
+    expect(famillesDeJuge(['gpt-6'])).toEqual([]);
+    expect(famillesDeJuge([])).toEqual([]);
   });
 
   it('relecteurs sans modèle lu : refus sans lancer le juge (jamais de repli sur l\'alias)', () => {
@@ -366,45 +401,73 @@ describe('L1091 — résumé', () => {
 describe('L1091 — verrou de la sortie', () => {
   const mort = () => spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' }).stdout;
   const contenuMort = () => `${mort()} 2026-12-12T00:00:00.000Z ${bootId()} vieux`;
+  const rangs = (s: string) => readdirSync(join(s, 'verrous')).sort();
+  const orphelin = (s: string) => { mkdirSync(join(s, 'verrous')); writeFileSync(join(s, 'verrous', '1'), contenuMort()); };
 
-  it('une sortie tenue par un vivant est refusée ; libérer la rend ; un verrou orphelin est repris', () => {
+  it('une sortie tenue par un vivant est refusée ; libérer la rend ; un verrou orphelin est repris au rang suivant', () => {
     const s = tempDir();
     const v = prendreVerrou(s);
+    expect(v.rang).toBe(1);
     expect(() => prendreVerrou(s)).toThrow(/tenu par le processus \d+/);
+    expect(rangs(s)).toEqual(['1']);
     v.liberer();
-    expect(existsSync(join(s, 'verrou'))).toBe(false);
-    writeFileSync(join(s, 'verrou'), contenuMort());
+    expect(readFileSync(join(s, 'verrous', '1'), 'utf8')).toMatch(/^libre /);
     const w = prendreVerrou(s);
-    expect(readFileSync(join(s, 'verrou'), 'utf8')).toMatch(new RegExp(`^${process.pid} `));
+    expect(w.rang).toBe(2);
     w.liberer();
-    expect(readdirSync(s)).toEqual([]);
+    const t = tempDir();
+    orphelin(t);
+    const perime = readFileSync(join(t, 'verrous', '1'), 'utf8');
+    const x = prendreVerrou(t);
+    expect(x.rang).toBe(2);
+    expect(readFileSync(join(t, 'verrous', '2'), 'utf8')).toMatch(new RegExp(`^${process.pid} `));
+    expect(readFileSync(join(t, 'verrous', '1'), 'utf8')).toBe(perime); // le verrou d'un autre n'est jamais touché
+    x.liberer();
+    expect(rangs(t)).toEqual(['1', '2']); // ni fichier temporaire ni rang retiré
   });
 
-  it('course sur l\'orphelin : une reprise qui a lu l\'orphelin avant qu\'un autre le remplace lève et laisse le verrou neuf', () => {
-    const s = tempDir(), f = join(s, 'verrou');
-    const perime = contenuMort();
-    writeFileSync(f, perime);
-    const neuf = prendreVerrou(s); // l'autre processus reprend l'orphelin le premier
-    const sien = readFileSync(f, 'utf8');
-    expect(() => reprendreOrphelin(f, s, perime)).toThrow(/vient d'être pris par un autre processus/);
-    expect(readFileSync(f, 'utf8')).toBe(sien);
-    expect(readdirSync(s)).toEqual(['verrou']);
-    neuf.tenir();
-    // dans l'autre sens : le contenu relu est bien l'orphelin lu, il est retiré
-    neuf.liberer();
-    writeFileSync(f, perime);
-    reprendreOrphelin(f, s, perime);
-    expect(readdirSync(s)).toEqual([]);
+  it('course sur l\'orphelin (revue du 12-12) : B a lu l\'orphelin, A le reprend, B ne déplace pas le verrou de A et C ne trouve aucune place', () => {
+    const s = tempDir();
+    orphelin(s);
+    const vuParB = etatDe(join(s, 'verrous')); // B lit l'orphelin…
+    const a = prendreVerrou(s); // …A le reprend le premier, et passe tenir()
+    a.tenir();
+    const deA = readFileSync(join(s, 'verrous', '2'), 'utf8');
+    let lectures = 0;
+    expect(() => prendreVerrou(s, { etat: (d) => (lectures++ ? etatDe(d) : vuParB) })).toThrow(/tenu par le processus/); // B, sur sa lecture périmée
+    expect(lectures).toBe(2);
+    expect(() => prendreVerrou(s)).toThrow(/tenu par le processus/); // C : à aucun instant la place n'a été libre
+    expect(readFileSync(join(s, 'verrous', '2'), 'utf8')).toBe(deA);
+    expect(rangs(s)).toEqual(['1', '2']);
+    a.tenir();
+    a.liberer();
+    expect(prendreVerrou(s).rang).toBe(3);
   });
 
-  it('tenir() lève quand le verrou n\'est plus le sien ; libérer ne retire pas celui d\'un autre', () => {
-    const s = tempDir(), f = join(s, 'verrou');
+  it('deux reprises du même orphelin sur la même lecture : une seule l\'emporte (le rang ne se crée qu\'une fois)', () => {
+    const s = tempDir();
+    orphelin(s);
+    const vu = etatDe(join(s, 'verrous'));
+    const a = prendreVerrou(s, { etat: () => vu });
+    expect(a.rang).toBe(2);
+    expect(() => prendreVerrou(s, { etat: () => vu })).toThrow(/verrou disputé/); // une lecture toujours périmée ne passe jamais
+    a.tenir();
+  });
+
+  it('tenir() lève quand un rang plus haut existe ou que son rang n\'a plus son jeton ; libérer ne touche pas le rang d\'un autre', () => {
+    const s = tempDir();
     const v = prendreVerrou(s);
     v.tenir();
-    writeFileSync(f, `${process.ppid} autre`);
+    writeFileSync(join(s, 'verrous', '2'), `${process.ppid} autre`);
     expect(() => v.tenir()).toThrow(/n'est plus à ce processus : rien n'est écrit/);
     v.liberer();
-    expect(readFileSync(f, 'utf8')).toBe(`${process.ppid} autre`);
+    expect(readFileSync(join(s, 'verrous', '2'), 'utf8')).toBe(`${process.ppid} autre`);
+    const t = tempDir();
+    const w = prendreVerrou(t);
+    writeFileSync(join(t, 'verrous', '1'), `${process.ppid} autre`);
+    expect(() => w.tenir()).toThrow(/n'est plus à ce processus/);
+    w.liberer();
+    expect(readFileSync(join(t, 'verrous', '1'), 'utf8')).toBe(`${process.ppid} autre`);
   });
 });
 
@@ -424,8 +487,8 @@ describe('L1091 — --jouer, --reprendre, --juger (faux claude)', () => {
     expect(banc.revues.map((r) => [r.bras, r.jouee, r.reviewMdLu, r.modele, r.jugement?.modeleJuge, r.essais.length])).toEqual(expect.arrayContaining([
       ['agent', true, false, 'claude-opus-5-5', 'claude-fable-5-2', 1], ['code-review', true, true, 'claude-opus-5-5', 'claude-fable-5-2', 1]]));
     expect(banc.revues.every((r) => existsSync(join(sortie, r.essais[0].fichier)))).toBe(true);
-    expect(existsSync(join(sortie, 'verrou'))).toBe(false);
-    expect(existsSync(join(sortie, 'resultats.json.tmp'))).toBe(false);
+    expect(etatDe(join(sortie, 'verrous')).contenu).toMatch(/^libre /);
+    expect(readdirSync(sortie).filter((f) => f.endsWith('.tmp'))).toEqual([]);
     expect(() => main(['--jouer', '--cas', plante.id, '--sortie', sortie])).toThrow(/déjà un resultats\.json.*--reprendre/);
   });
 
@@ -542,7 +605,8 @@ describe('L1091 — --jouer, --reprendre, --juger (faux claude)', () => {
     v.liberer();
     const vide = tempDir();
     expect(() => main(['--juger', vide])).toThrow(/pas de resultats\.json/);
-    expect(existsSync(join(vide, 'verrou'))).toBe(false);
+    expect(readdirSync(vide)).toEqual([]);
+    expect(() => main(['--juger', join(vide, 'absent')])).toThrow(/pas de resultats\.json/);
     writeFileSync(join(vide, 'resultats.json'), '{"revues":');
     expect(() => main(['--juger', vide])).toThrow(/resultats\.json illisible/);
   });
@@ -554,11 +618,12 @@ describe('L1091 — --jouer, --reprendre, --juger (faux claude)', () => {
     main(['--jouer', '--cas', plante.id, '--bras', 'agent', '--sortie', sortie]);
     delete process.env.FAUX_ECHEC;
     const avant = readFileSync(join(sortie, 'resultats.json'), 'utf8');
-    const vole: Lanceur = () => { writeFileSync(join(sortie, 'verrou'), `${process.ppid} autre`); return lancement(flux({ modele: 'claude-opus-5-5', result: rapportPlante })); };
+    const vole: Lanceur = () => { writeFileSync(join(sortie, 'verrous', '99'), `${process.ppid} autre`); return lancement(flux({ modele: 'claude-opus-5-5', result: rapportPlante })); };
     expect(() => avancer(sortie, { rejouer: true, lancer: vole, version: '2.1.337' })).toThrow(/n'est plus à ce processus/);
     expect(existsSync(join(sortie, `${plante.id}-agent-1.essai-2.jsonl`))).toBe(false);
     expect(readFileSync(join(sortie, 'resultats.json'), 'utf8')).toBe(avant);
-    expect(readFileSync(join(sortie, 'verrou'), 'utf8')).toBe(`${process.ppid} autre`);
+    expect(readFileSync(join(sortie, 'verrous', '99'), 'utf8')).toBe(`${process.ppid} autre`);
+    expect(readdirSync(sortie).filter((f) => f.endsWith('.tmp'))).toEqual([]);
   });
 
   it('texte de l\'agent changé depuis le début du banc : --reprendre refuse', () => {
@@ -567,5 +632,202 @@ describe('L1091 — --jouer, --reprendre, --juger (faux claude)', () => {
     mkdirSync(sortie);
     ecrireBanc(sortie, { lot: 'L1091', modele: 'opus', niveau: 'high', juge: 'fable', agent: empreinte('autre texte'), revues: [] });
     expect(() => main(['--reprendre', sortie])).toThrow(/agents\/code-reviewer\.md a changé/);
+  });
+
+  const estBriefJuge = (a: string[]) => a[1].startsWith('You judge');
+  const revueOk = () => lancement(flux({ modele: 'claude-opus-5-5', result: rapportPlante }));
+  const avisDe = (a: string[]) => lancement(flux({ result: a[1].includes('no defect was planted') ? '{"vu":"non","signalements":0}' : avisOui }));
+  const quota = (m: string) => lancement(flux({ modele: 'claude-opus-5-5', result: m, isError: true, cout: 0 }), 1);
+
+  it.each(QUOTAS.slice(0, 3))('quota pendant les revues (« %s ») : revue en échec, jamais jouée ni jugée, le passage s\'arrête ; --reprendre la rejoue', (message) => {
+    fauxClaude();
+    const sortie = join(tempDir(), 'sortie');
+    const appels: string[][] = [];
+    const texte = main(['--jouer', '--cas', `${plante.id},${temoin.id}`, '--bras', 'agent', '--sortie', sortie], { lancer: (a) => { appels.push(a); return quota(message); } });
+    expect(appels).toHaveLength(1); // ni seconde revue ni juge : un rapport « limite atteinte » ne passe pas pour une revue
+    expect(texte).toContain(`Limite d'usage atteinte pendant les revues : le passage s'est arrêté là (limite d'usage : ${message})`);
+    expect(texte).toContain(`2 revue(s) sans rapport valable : node scripts/banc-code-review.mjs --reprendre ${sortie}`);
+    expect(texte).toMatch(/\| agent \| 0\/0 \| 0\/0 \| 0 \| 0 \| 0 \| — \| 0 \| 0\.00 \| 0\.00 \| 1 \| 2 \|/);
+    const [a, b] = lireBanc(sortie).revues;
+    expect([a.jouee, a.echec, a.jugement, a.essais.length]).toEqual([undefined, `revue en échec (limite d'usage : ${message}) : relancer --reprendre`, undefined, 1]);
+    expect([b.jouee, b.essais.length]).toEqual([undefined, 0]);
+    const suite = main(['--reprendre', sortie], { lancer: (x) => (estBriefJuge(x) ? avisDe(x) : revueOk()) });
+    expect(suite).toMatch(/\| agent \| 1\/1 \| 0\/1 \| 0 \| 0 \|/);
+    expect(suite).not.toMatch(/Limite d'usage|--reprendre/);
+  });
+
+  it('quota du juge : avis en échec (« relancer --juger »), le passage du juge s\'arrête, la revue suivante n\'est pas tentée', () => {
+    fauxClaude();
+    const sortie = join(tempDir(), 'sortie');
+    let juges = 0;
+    const texte = main(['--jouer', '--cas', `${plante.id},${temoin.id}`, '--bras', 'agent', '--sortie', sortie],
+      { lancer: (a) => { if (!estBriefJuge(a)) return revueOk(); juges++; return lancement(flux({ result: QUOTAS[0], isError: true }), 1); } });
+    expect(juges).toBe(1);
+    expect(texte).toContain('Limite d\'usage atteinte pendant le juge');
+    expect(texte).toContain(`2 revue(s) sans avis tranché : node scripts/banc-code-review.mjs --juger ${sortie}`);
+    const [a, b] = lireBanc(sortie).revues;
+    expect(a.jugement?.echec).toBe(`session du juge en échec (limite d'usage : ${QUOTAS[0]}) : relancer --juger`);
+    expect(a.jugement?.avis).toBeUndefined();
+    expect(b.jugement).toBeUndefined();
+    expect(main(['--juger', sortie], { lancer: avisDe })).toMatch(/\| agent \| 1\/1 \| 0\/1 \| 0 \| 0 \|/);
+  });
+
+  it('revue qui facture un sous-agent fable : aucun juge possible, dit tel quel, jamais « --juger » ; le juge n\'est pas lancé', () => {
+    fauxClaude();
+    const sortie = join(tempDir(), 'sortie');
+    let juges = 0;
+    const lancer: Lanceur = (a) => { if (estBriefJuge(a)) { juges++; return avisDe(a); } return lancement(flux({ modele: 'claude-opus-5-5', result: rapportPlante, modeles: ['claude-opus-5-5', 'claude-fable-5-2'] })); };
+    const texte = main(['--jouer', '--cas', plante.id, '--bras', 'agent', '--sortie', sortie], { lancer });
+    expect(juges).toBe(0);
+    expect(texte).toContain('1 revue(s) sans juge possible (modèles de ces revues : claude-fable-5-2, claude-opus-5-5)');
+    expect(texte).toContain('ni --juger ni --reprendre n\'y changent rien');
+    expect(texte).not.toMatch(/sans avis tranché|mjs --juger/);
+    expect(texte).toMatch(/\| agent \| 0\/0 \| 0\/0 \| 1 \| 0 \|/);
+    expect(main(['--juger', sortie], { lancer })).not.toMatch(/mjs --juger/);
+    expect(juges).toBe(0);
+  });
+
+  it('revue qui facture la famille du juge quand un autre juge l\'admet : le bilan nomme ce juge ; sans modèle lu : sans juge possible', () => {
+    fauxClaude();
+    const sortie = join(tempDir(), 'sortie');
+    const lancer: Lanceur = (a) => (estBriefJuge(a) ? lancement(flux({ modele: a[a.indexOf('--model') + 1] === 'opus' ? 'claude-opus-5-5' : 'claude-fable-5-2', result: avisOui }))
+      : lancement(flux({ modele: 'claude-sonnet-5-5', result: rapportPlante, modeles: ['claude-sonnet-5-5', 'claude-opus-5-5'] })));
+    const texte = main(['--jouer', '--cas', plante.id, '--bras', 'agent', '--modele', 'sonnet', '--juge', 'opus', '--sortie', sortie], { lancer });
+    expect(texte).toContain(`1 revue(s) que le juge opus ne peut pas juger (modèles de ces revues : claude-opus-5-5, claude-sonnet-5-5) : node scripts/banc-code-review.mjs --juger ${sortie} --juge fable`);
+    expect(texte).not.toMatch(/sans avis tranché|sans juge possible/);
+    expect(main(['--juger', sortie, '--juge', 'fable'], { lancer })).toMatch(/\| agent \| 1\/1 \|/); // la commande donnée marche
+    const b = lireBanc(sortie);
+    Object.assign(b.revues[0], { modele: null, modeles: [] });
+    delete b.revues[0].jugement;
+    ecrireBanc(sortie, b);
+    expect(main(['--juger', sortie], { lancer })).toContain('1 revue(s) sans juge possible (modèles de ces revues : aucun modèle lu)');
+  });
+
+  it('rapport de A changé pendant le jugement de B : l\'avis de A est retiré du résumé comme du bilan (jamais 2/2 avec un avis à refaire)', () => {
+    fauxClaude();
+    const sortie = join(tempDir(), 'sortie');
+    main(['--jouer', '--cas', `${plante.id},${temoin.id}`, '--bras', 'agent', '--sortie', sortie]);
+    const b = lireBanc(sortie);
+    const a = b.revues.find((r) => r.cas === plante.id)!;
+    for (const r of b.revues) delete r.jugement;
+    ecrireBanc(sortie, b);
+    let n = 0;
+    const texte = avancer(sortie, { lancer: (x) => { if (++n === 2) writeFileSync(join(sortie, a.rapport), `${rapportPlante}\n- autre`); return avisDe(x); } });
+    expect(n).toBe(2);
+    expect(texte).toMatch(/\| agent \| 0\/0 \| 0\/1 \| 1 \| 0 \|/);
+    expect(texte).toContain(`1 revue(s) sans avis tranché : node scripts/banc-code-review.mjs --juger ${sortie}`);
+    const lu = lireBanc(sortie).revues.find((r) => r.cas === plante.id)!;
+    expect(lu.jugement?.echec).toMatch(/^avis périmé/);
+    expect(lu.jugement?.avis).toBeUndefined();
+    expect(readFileSync(join(sortie, 'resume.md'), 'utf8')).toContain('| agent | 0/0 | 0/1 | 1 |');
+    expect(avancer(sortie, { lancer: avisDe })).toMatch(/\| agent \| 1\/1 \| 0\/1 \| 0 \| 0 \|/);
+    expect(n).toBe(2);
+  });
+
+  it('--sortie relatif : origin est le même dossier pour git init et git remote, les deux bras sont joués', () => {
+    fauxClaude();
+    const rel = relative(process.cwd(), join(tempDir(), 'sortie'));
+    expect(rel.startsWith('/')).toBe(false);
+    const depot = monterRevueRelatif(rel);
+    expect(git(depot, 'rev-parse', 'origin/main')).toBe(git(depot, 'rev-parse', 'main'));
+    const texte = main(['--jouer', '--cas', plante.id, '--sortie', rel]);
+    expect(texte).toMatch(/\| agent \| 1\/1 \|/);
+    expect(texte).toMatch(/\| code-review \| 1\/1 \| 0\/0 \| 0 \| 0 \| 0 \| 0 \|/);
+    expect(texte).toContain(`Rapports et resultats.json : ${join(process.cwd(), rel)}`);
+    expect(main(['--juger', rel])).toMatch(/\| code-review \| 1\/1 \|/);
+  });
+  function monterRevueRelatif(rel: string): string {
+    const depot = join(`${rel}-depot`, 'd');
+    monterRevue(plante, depot, 'code-review', agent);
+    return join(process.cwd(), depot);
+  }
+
+  it('essai brut tronqué (arrêt en pleine écriture) : --reprendre rejoue la session en une seule commande ; un essai entier est relu', () => {
+    const journal = fauxClaude();
+    process.env.FAUX_ECHEC = '1';
+    const sortie = join(tempDir(), 'sortie');
+    main(['--jouer', '--cas', plante.id, '--bras', 'agent', '--sortie', sortie]);
+    delete process.env.FAUX_ECHEC;
+    const entier = `${flux({ modele: 'claude-opus-5-5', result: rapportPlante, cout: 0.7 })}${JSON.stringify({ type: 'banc-arret', status: 0, dureeS: 42, claudeCode: '2.1.337' })}\n`;
+    const f = join(sortie, `${plante.id}-agent-1.essai-2.jsonl`);
+    for (const tronque of [entier.slice(0, 60), entier.slice(0, -20), entier.slice(0, -1)]) {
+      writeFileSync(f, tronque);
+      const b = lireBanc(sortie);
+      b.revues[0] = { ...b.revues[0], essais: b.revues[0].essais.slice(0, 1), jouee: undefined, jugement: undefined };
+      ecrireBanc(sortie, b);
+      const avant = lireJournal(journal).length;
+      const texte = main(['--reprendre', sortie]);
+      expect(lireJournal(journal).slice(avant).map(estJuge), tronque.slice(-10)).toEqual([false, true]);
+      expect(texte).toMatch(/\| agent \| 1\/1 \|/);
+      expect(texte).not.toMatch(/--reprendre/);
+      const [r] = lireBanc(sortie).revues;
+      expect([r.jouee, r.essais.length, r.essais[1].echec, r.essais[1].coutUsd]).toEqual([true, 2, null, 0.5]);
+      expect(readFileSync(f, 'utf8')).toMatch(/"type":"banc-arret"[^\n]*\n$/);
+    }
+    expect(readdirSync(sortie).filter((x) => x.endsWith('.tmp'))).toEqual([]);
+  });
+
+  it('cas changé entre l\'arrêt et --reprendre (patch du lot) : refusé, pour --juger aussi ; le même cas recopié ailleurs passe', () => {
+    fauxClaude();
+    process.env.FAUX_ECHEC = '1';
+    const sortie = join(tempDir(), 'sortie');
+    main(['--jouer', '--cas', plante.id, '--sortie', sortie]);
+    delete process.env.FAUX_ECHEC;
+    const copie = join(tempDir(), 'cas');
+    cpSync(plante.dossier, copie, { recursive: true });
+    const ailleurs = { ...plante, dossier: copie };
+    expect(empreinteCas(ailleurs)).toBe(empreinteCas(plante));
+    expect(lireBanc(sortie).cas).toEqual({ [plante.id]: empreinteCas(plante) });
+    const avant = readFileSync(join(sortie, 'resultats.json'), 'utf8');
+    const patch = join(copie, 'lot', fichiersDuLot(plante)[0]);
+    writeFileSync(patch, `${readFileSync(patch, 'utf8')}\n// autre patch\n`);
+    expect(empreinteCas(ailleurs)).not.toBe(empreinteCas(plante));
+    for (const rejouer of [true, false]) {
+      expect(() => avancer(sortie, { rejouer, cas: [ailleurs], version: '2.1.337' })).toThrow(/cas changé depuis le début de ce banc : silence-pull/);
+    }
+    expect(readFileSync(join(sortie, 'resultats.json'), 'utf8')).toBe(avant);
+    writeFileSync(patch, readFileSync(join(plante.dossier, 'lot', fichiersDuLot(plante)[0])));
+    expect(avancer(sortie, { rejouer: true, cas: [ailleurs], version: '2.1.337' })).toMatch(/\| code-review \| 1\/1 \|/);
+  });
+
+  it('empreinte d\'un cas : un fichier renommé ou un contenu passé d\'un fichier à l\'autre changent l\'empreinte', () => {
+    const d = (fichiers: Record<string, string>) => {
+      const dossier = tempDir();
+      for (const [f, t] of Object.entries(fichiers)) { mkdirSync(join(dossier, f, '..'), { recursive: true }); writeFileSync(join(dossier, f), t); }
+      return empreinteCas({ ...plante, dossier });
+    };
+    expect(d({ 'lot/a': 'xy', 'lot/b': '' })).not.toBe(d({ 'lot/a': 'x', 'lot/b': 'y' }));
+    expect(d({ 'lot/a': 'x' })).not.toBe(d({ 'lot/b': 'x' }));
+    expect(d({ 'lot/a': 'x' })).not.toBe(d({ 'base/a': 'x' }));
+    expect(d({ 'lot/a': 'x' })).toBe(d({ 'lot/a': 'x' }));
+  });
+
+  it('--bras agent,agent refusé : une revue ne compte pas pour deux', () => {
+    const journal = fauxClaude();
+    const sortie = join(tempDir(), 'sortie');
+    expect(() => main(['--jouer', '--cas', plante.id, '--bras', 'agent,agent', '--sortie', sortie])).toThrow(/bras en double : agent,agent/);
+    expect(existsSync(sortie)).toBe(false);
+    expect(lireJournal(journal)).toEqual([]);
+  });
+
+  it('avis tous gardés : --juger dit que le modèle du juge n\'a pas été relu ; --verifier-juge rejuge un avis, et tous si le modèle a changé', () => {
+    const journal = fauxClaude();
+    const sortie = join(tempDir(), 'sortie');
+    const premier = main(['--jouer', '--cas', `${plante.id},${temoin.id}`, '--bras', 'agent', '--sortie', sortie]);
+    expect(premier).not.toMatch(/verifier-juge/);
+    let n = lireJournal(journal).length;
+    const garde = main(['--juger', sortie]);
+    expect(lireJournal(journal)).toHaveLength(n);
+    expect(garde).toContain(`Avis gardés du juge claude-fable-5-2 : aucune session du juge à ce passage, le modèle servi aujourd'hui sous « fable » n'a pas été relu`);
+    expect(garde).toContain(`node scripts/banc-code-review.mjs --juger ${sortie} --verifier-juge`);
+    const meme = main(['--juger', sortie, '--verifier-juge']); // même modèle : une seule session
+    expect(lireJournal(journal).slice(n).map(estJuge)).toEqual([true]);
+    expect(meme).not.toMatch(/verifier-juge/);
+    n = lireJournal(journal).length;
+    process.env.FAUX_JUGE = 'claude-fable-5-3'; // l'alias sert un autre modèle : tous les avis sont rejugés
+    const change = main(['--juger', sortie, '--verifier-juge']);
+    expect(lireJournal(journal).slice(n).map(estJuge)).toEqual([true, true]);
+    expect(change).toMatch(/^Juge : claude-fable-5-3\n/);
+    expect(lireBanc(sortie).revues.map((r) => r.jugement?.modeleJuge)).toEqual(['claude-fable-5-3', 'claude-fable-5-3']);
   });
 });

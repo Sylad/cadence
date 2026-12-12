@@ -1,7 +1,7 @@
 import type { Cas } from './banc-revue-exhaustivite.mjs';
 
 export interface Arret { status?: number | null; signal?: string | null; error?: string | null }
-export interface Session { modele: string | null; modeles: string[]; coutUsd: number | null; tours: number | null; rapport: string; echec: string | null }
+export interface Session { modele: string | null; modeles: string[]; coutUsd: number | null; tours: number | null; rapport: string; echec: string | null; quota: boolean }
 export interface Avis { vu: 'oui' | 'non' | 'incertain'; signalements: number; preuve: string; raison: string }
 export interface Jugement {
   juge: string;
@@ -11,6 +11,7 @@ export interface Jugement {
   modeleJuge: string | null;
   autresModeles: string[];
   echec?: string;
+  quota?: boolean;
   avis?: Avis;
 }
 export interface Essai {
@@ -49,6 +50,8 @@ export function versionDe(sortie: string): string | null;
 export function comparerVersions(a: string, b: string): number;
 export function familleDe(modele: string | null | undefined): string | null;
 export function ecartsDuJuge(juges: string[], relecteurs: string[]): string[];
+export function famillesDeJuge(relecteurs: string[]): string[];
+export function quotaDe(rapport: string): string | null;
 export function lireSession(stdout: string, arret?: Arret): Session;
 export function relecteursDe(r: Pick<Revue, 'modele' | 'modeles'>): string[];
 export const echapper: (s: string) => string;

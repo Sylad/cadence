@@ -3,10 +3,11 @@ import type { Arret, Jugement, Revue } from './banc-code-review-regles.mjs';
 
 export interface Lancement { stdout: string; stderr: string; arret: Arret; dureeS: number }
 export type Lanceur = (args: string[], cwd: string) => Lancement;
-export interface Banc { lot: string; modele: string; niveau: string; juge: string; agent: string; revues: Revue[] }
+export interface Banc { lot: string; modele: string; niveau: string; juge: string; agent: string; cas?: Record<string, string>; revues: Revue[] }
 export const OUTILS_INTERDITS: string;
 export function exigerVersion(commande?: string): string;
 export function casDuBanc(cas?: Cas[]): Cas[];
+export function empreinteCas(cas: Cas): string;
 export function argsAgent(brief: string, definition: object, modele: string): string[];
 export function brancheDuLot(cas: Cas): string;
 export function argsCodeReview(niveau: string, cas: Cas, modele: string): string[];

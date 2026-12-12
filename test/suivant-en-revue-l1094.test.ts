@@ -112,23 +112,25 @@ describe('L1094 — cadence suivant ne propose pas un lot en attente de revue', 
     expect(s.waiting.map((w) => w.lot)).toEqual(['L2']);
   });
 
-  it('un run clos (cadence run --clore) ne retient plus le lot ; un run intégré non plus, sauf commits non revus', async () => {
+  it('un run clos (cadence run --clore) ne retient plus le lot', async () => {
     const p = tempDir();
-    const alpha = await project(p, 'alpha', ['Lot clos', 'Lot intégré', 'Lot intégré commité']);
+    const alpha = await project(p, 'alpha', ['Lot clos', 'Lot neuf']);
     runState(alpha, 'r1', 'L1', 'porte-rouge', { clos: true });
-    runState(alpha, 'r2', 'L2', 'integre');
-    runState(alpha, 'r3', 'L3', 'integre');
-    commit(alpha, 'feat(L3): intégré par le run');
     const s = await suivant(p);
     expect(s.next).toMatchObject({ lot: 'L1', kind: 'neuf' });
-    // le tirage s'arrête au premier lot : L3 n'est dit qu'une fois L1 et L2 écartés
-    const alphaPlan = Plan.load(join(alpha, '.cadence/raf.yaml'));
-    alphaPlan.setStatus('L1', 'done', '2026-11-27');
-    alphaPlan.setStatus('L2', 'done', '2026-11-27');
-    alphaPlan.save();
-    const s2 = await suivant(p);
-    expect(s2.next).toBeNull();
-    expect(s2.waiting).toEqual([{ project: 'alpha', lot: 'L3', reason: 'L3 attend la revue (1 commit non revu, run r3 intégré)' }]);
+    expect(s.waiting).toEqual([]);
+  });
+
+  it('revue L1094 (mineur) : un run intégré sans commit non revu ne retient pas le lot ; avec un commit non revu, si', async () => {
+    const p = tempDir();
+    const alpha = await project(p, 'alpha', ['Lot intégré commité', 'Lot intégré']);
+    runState(alpha, 'r1', 'L1', 'integre');
+    runState(alpha, 'r2', 'L2', 'integre');
+    commit(alpha, 'feat(L1): intégré par le run');
+    // drawable() juge tous les lots du dépôt au premier appel : L1 retenu, L2 (run intégré, rien à relire) proposé dans le même calcul
+    const s = await suivant(p);
+    expect(s.next).toMatchObject({ lot: 'L2', kind: 'neuf' });
+    expect(s.waiting).toEqual([{ project: 'alpha', lot: 'L1', reason: 'L1 attend la revue (1 commit non revu, run r1 intégré)' }]);
   });
 
   it('séquence : le dernier run du lot décide — rendu puis relancé et clos : tirable ; clos puis relancé et rendu : retenu', async () => {

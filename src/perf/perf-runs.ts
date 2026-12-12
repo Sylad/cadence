@@ -2,10 +2,11 @@
 // (`<dossier du dépôt>/.cadence-run/<dépôt>-<id>.json`, v2/src/run/run.ts).
 // Les runs d'un même lot font un seul journal de lot.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import type { Journal, JournalPass, JournalStep } from '../corrections/corrections.js';
 import type { PriceGrid } from './perf-config.js';
 import type { Lot } from '../plan/plan.js';
+import { runsDuDepot } from '../../scripts/runs-du-lot.mjs';
 
 /** Ce que perf lit d'un état de run (sous-ensemble de `Etat`, v2/src/run/run.ts). */
 interface RunState {
@@ -34,6 +35,8 @@ interface RunState {
   /** Refusé au lancement pour un environnement périmé, aucune session lancée. */
   perime_au_lancement?: boolean;
   clos?: { date?: string };
+  /** La branche du run (L1094 : celle d'un run fini sans intégration, à revoir puis intégrer). */
+  branche?: string;
   /**
    * Fin du run : la date de dernière écriture du fichier (le run écrit son état final en dernier, `sauver` de `fin`) ;
    * absente pour un run clos, que --clore a réécrit plus tard.
@@ -85,6 +88,12 @@ function readState(path: string): RunState | null {
   } catch {
     return null;
   }
+  return validState(s);
+}
+
+/** L'état de run `s` s'il porte ce que perf lit (id, dépôt, état, début daté), sinon null. */
+function validState(raw: unknown): RunState | null {
+  const s = raw as RunState;
   const ok = !!s && typeof s === 'object' && typeof s.id === 'string' && typeof s.repo === 'string' && typeof s.etat === 'string' && typeof s.debut === 'string';
   return ok && !Number.isNaN(Date.parse(s.debut)) ? s : null;
 }
@@ -136,17 +145,33 @@ export const isRunJournal = (j: Pick<Journal, 'wave'>): boolean => j.wave === RU
 export const runTokensPartial = (j: Pick<Journal, 'wave' | 'steps'>): boolean =>
   isRunJournal(j) && j.steps.some((x) => x.kind === 'run' && x.counted === undefined);
 
-/** Le dernier état de run de chaque lot du dépôt `repo` (`<dossier du dépôt>/.cadence-run`, comme run.ts) ; `fini` : intégré, rendu ou en échec ; `clos` : clos par
- * `cadence run --clore` (le lead l'a traité : intégré à la main ou travail archivé). */
-export function lastRunByLot(repo: string): Map<string, { id: string; etat: string; fini: boolean; clos: boolean }> {
-  const dir = join(dirname(repo), '.cadence-run');
-  const out = new Map<string, { id: string; etat: string; fini: boolean; clos: boolean; debut: string }>();
-  if (!existsSync(dir)) return out;
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
-    const s = readState(join(dir, file));
-    if (!s?.lot || resolve(s.repo) !== resolve(repo)) continue;
+/** Le dernier run d'un lot, lu par `cadence suivant` (L1094). */
+export interface LastRun {
+  id: string;
+  etat: string;
+  /** Intégré, rendu au lead, en échec, ou fini sans intégration (L1123 : sa branche attend la revue et l'intégration). */
+  fini: boolean;
+  /** Clos par `cadence run --clore` (le lead l'a traité : intégré à la main ou travail archivé). */
+  clos: boolean;
+  /** Refusé au lancement (environnement périmé, plafond de coût) : aucune session jouée, ni worktree ni branche gardés, rien à relire. */
+  sansSession: boolean;
+  branche?: string;
+}
+
+/**
+ * Le dernier état de run de chaque lot du dépôt `repo` : `<dossier du dépôt>/.cadence-run` (comme run.ts), et (revue L1094) les runs lancés depuis
+ * un worktree du dépôt (`runsDuDepot` de L1140 : leur `repo` est le worktree, leur `depot` le dépôt principal, leur état parfois voisin du worktree).
+ */
+export function lastRunByLot(repo: string): Map<string, LastRun> {
+  const out = new Map<string, LastRun & { debut: string }>();
+  for (const raw of runsDuDepot(join(dirname(repo), '.cadence-run'), repo)) {
+    const s = validState(raw);
+    if (!s?.lot) continue;
     const prev = out.get(s.lot);
-    if (!prev || s.debut >= prev.debut) out.set(s.lot, { id: s.id, etat: s.etat, fini: statusOf(s) !== null, clos: !!s.clos, debut: s.debut });
+    if (prev && s.debut < prev.debut) continue;
+    const sansSession = !!s.perime_au_lancement || !!s.plafond?.au_lancement;
+    const fini = statusOf(s) !== null || s.etat === 'fini-sans-integration';
+    out.set(s.lot, { id: s.id, etat: s.etat, fini, clos: !!s.clos, sansSession, debut: s.debut, ...(s.branche ? { branche: s.branche } : {}) });
   }
   return out;
 }

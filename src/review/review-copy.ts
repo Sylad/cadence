@@ -13,12 +13,16 @@ function gitOut(cwd: string, args: string[], input?: string): string | null {
   return r.status === 0 ? r.stdout : null;
 }
 
-/** Le patch-id stable de chaque commit (hors commits de fusion) : deux commits de même diff ont le même. */
-function patchIds(root: string, shas: string[]): Map<string, string> {
+/**
+ * Le patch-id de chaque commit (hors commits de fusion) : deux commits de même diff ont le même. `--verbatim` (stable, sans retirer les blancs) :
+ * revue L1094, deux ajouts Python, l'un indenté dans un `if` et l'autre exécuté sans condition, avaient le même patch-id `--stable` ; la revue du
+ * premier couvrait le second. Un git trop ancien pour `--verbatim` (avant 2.39) n'en rend aucun : rien n'est couvert, tout reste à relire.
+ */
+export function patchIds(root: string, shas: string[]): Map<string, string> {
   const ids = new Map<string, string>();
   if (!shas.length) return ids;
   const patches = gitOut(root, ['show', '--no-color', '--no-ext-diff', '--format=commit %H', '-p', ...shas]);
-  const out = patches === null ? null : gitOut(root, ['patch-id', '--stable'], patches);
+  const out = patches === null ? null : gitOut(root, ['patch-id', '--verbatim'], patches);
   for (const line of (out ?? '').split('\n')) {
     const [id, sha] = line.trim().split(/\s+/);
     if (id && sha) ids.set(sha, id);

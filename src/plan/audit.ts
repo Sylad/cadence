@@ -92,7 +92,7 @@ function onlyInitKeys(text: string | null): boolean {
 }
 
 /** Commits du dépôt sans les commits automatiques (motifs `ignore`) : ni audités ni comptés pour un lot. */
-export function planCommits(plan: Plan, root: string, opts: { since?: string; range?: string } = {}): Commit[] {
+export function planCommits(plan: Plan, root: string, opts: { since?: string; range?: string | string[] } = {}): Commit[] {
   const { patterns } = plan.ignore;
   const commits = readCommits(root, opts);
   return patterns.length ? commits.filter((c) => !patterns.some((re) => re.test(c.subject))) : commits;
@@ -423,10 +423,11 @@ export function unreviewedCommits(plan: Plan, root: string, lotId: string): Comm
 
 /**
  * L1094 : les commits non revus de chaque lot de `ids` (ceux que `unreviewedCommits` rend lot par lot), d'un seul rapprochement — un `git log` pour
- * tous les lots, pas un par lot ; un identifiant absent du plan n'a pas d'entrée.
+ * tous les lots, pas un par lot (`byLot` : ce rapprochement, s'il est déjà fait) ; un identifiant absent du plan n'a pas d'entrée.
  */
-export function unreviewedByLot(plan: Plan, root: string, ids: string[]): Map<string, Commit[]> {
-  const byLot = linkCommits(plan.lots(), planCommits(plan, root), plan.refs).byLot;
+export function unreviewedByLot(
+  plan: Plan, root: string, ids: string[], byLot = linkCommits(plan.lots(), planCommits(plan, root), plan.refs).byLot,
+): Map<string, Commit[]> {
   const lots = new Map(plan.lots().map((l) => [l.id, l]));
   return new Map(ids.flatMap((id) => {
     const lot = lots.get(id);

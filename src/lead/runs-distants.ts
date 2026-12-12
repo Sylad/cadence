@@ -8,6 +8,7 @@ import type { TourEntry } from './lead.js';
 import { trouverMoteur, type ConfigMoteur } from './moteur-config.js';
 import { enCours, enGraceNonVus, etatMachine, projetsParRacine, type EtatMachine, type RunVu } from './moteur-machines.js';
 import { cleLot, lancementVivant, lireEtat, minutesEntre } from './moteur-etat.js';
+import { garderRunsVus, lireRunsVus, type RunVuGarde } from './finis-vus.js';
 
 /** Ce que les machines déclarées disent des runs qui ne sont pas dans le registre local. */
 interface RunsDistants {
@@ -42,17 +43,43 @@ export function runsDistants(parent: string, entries: TourEntry[], o: { env: Nod
     .map((m): [string, EtatMachine] => [m.id, etatMachine(m, { cwd: dirname(file), env: o.env, home: o.home, projets })]);
   // l'état du moteur se lit APRÈS les machines (revue L1049 du 11-12) : un lot lancé pendant qu'une machine répondait y est déjà écrit
   const etat = lireEtat(o.home);
+  const lus = new Map<string, { lu: string; runs: RunVuGarde[] }>();
   for (const [id, v] of vues) {
     if ('erreur' in v) r.illisibles.push(`${id} : ${v.erreur}`);
-    else for (const run of v.runs) noterRun(r, id, run, etat);
+    else {
+      for (const run of v.runs) noterRun(r, id, run, etat);
+      const finis = v.runs.flatMap((run) => (run.fini && run.lot
+        ? [{ cle: cleLot(run.projet, run.lot), quoi: quoiRun(id, run), ...(run.id ? { run: run.id } : {}) }]
+        : []));
+      lus.set(id, { lu: o.now.toISOString(), runs: finis });
+    }
   }
+  noterIllisibles(r, vues, etat, lireRunsVus(o.home));
+  garderRunsVus(o.home, lus);
   noterLances(r, etat, cfg.grace, o.now);
   return r;
 }
 
+/**
+ * Revue L1094 : une machine illisible garde les runs finis de son dernier relevé lu (`runs-vus.json`) — un run lancé à la main, fini et à intégrer,
+ * ne disparaît pas du tirage parce que sa sonde échoue ; un run que le lead a fait oublier au moteur (`runsIgnores`) non plus n'y compte.
+ */
+function noterIllisibles(r: RunsDistants, vues: [string, EtatMachine][], etat: Etat, vus: ReturnType<typeof lireRunsVus>): void {
+  for (const [id, v] of vues) {
+    const releve = 'erreur' in v ? vus.get(id) : undefined;
+    for (const run of releve?.runs ?? []) {
+      if ((run.run && etat.runsIgnores.includes(run.run)) || r.finis.has(run.cle)) continue;
+      r.finis.set(run.cle, `${run.quoi} au dernier relevé lu (${releve!.lu.slice(0, 10)} ${releve!.lu.slice(11, 16)} UTC), machine illisible depuis`);
+    }
+  }
+}
+
+const quoiRun = (machine: string, run: RunVu): string =>
+  `run ${run.lot ? `${run.lot} ` : ''}${run.fini ? 'fini' : 'en cours'} sur ${machine}${run.id ? ` (${run.id})` : ''}`;
+
 /** Un run vu sur `machine` : en cours, il tient son projet ; fini, son lot attend d'être récupéré (sauf si le lead l'a fait oublier au moteur). */
 function noterRun(r: RunsDistants, machine: string, run: RunVu, etat: Etat): void {
-  const quoi = `run ${run.lot ? `${run.lot} ` : ''}${run.fini ? 'fini' : 'en cours'} sur ${machine}${run.id ? ` (${run.id})` : ''}`;
+  const quoi = quoiRun(machine, run);
   if (!run.fini) r.tenus.set(run.projet, quoi);
   // un run fini dont le lead a fait oublier le lot au moteur ne le retient plus (reconnu par son id)
   else if (run.lot && !(run.id && etat.runsIgnores.includes(run.id))) r.finis.set(cleLot(run.projet, run.lot), quoi);

@@ -60,6 +60,14 @@ function arbres(repo) {
  * sont au plan (prior_reviews), qui voyage avec git.
  */
 export function runsDuLot(dossier, repo, lot, id) {
+  return runsDuDepot(dossier, repo).filter((e) => e.lot === lot && e.id !== id);
+}
+
+/**
+ * Les états de run de ce dépôt, tous lots confondus (la lecture de `runsDuLot`), un par id ; L1094 : `cadence suivant` y lit le dernier run de chaque
+ * lot, runs lancés depuis un worktree du dépôt compris (vécu revue L1094 : un run Big-Blue D-57 écrit `repo` = `.bb-<projet>-<lot>`).
+ */
+export function runsDuDepot(dossier, repo) {
   const principal = depotPrincipal(repo), ici = reel(repo), principaux = new Map();
   const memeDepot = (e) => {
     if (typeof e.repo !== 'string') return false;
@@ -77,7 +85,7 @@ export function runsDuLot(dossier, repo, lot, id) {
     for (const f of readdirSync(d).filter((x) => x.endsWith('.json'))) {
       let e;
       try { e = JSON.parse(readFileSync(join(d, f), 'utf8')); } catch { continue; }
-      if (e && e.lot === lot && e.id !== id && memeDepot(e) && !parId.has(e.id)) parId.set(e.id, e);
+      if (e && typeof e.id === 'string' && !parId.has(e.id) && memeDepot(e)) parId.set(e.id, e);
     }
   }
   return [...parId.values()];

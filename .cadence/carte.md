@@ -867,3 +867,10 @@
 - Règle 2 : lever une alerte ne regarde pas la solution (`sansSolutions` du script) ; seule la règle 4 (publier, reprendre) la compare.
 - Les bras partent de `baseTemoin` (sha), comme le témoin. En parallèle, un dossier `taches/lancement-…` par lancement : une écriture tardive d'un enfant orphelin n'est jamais lue. Budget v2 inchangé (bench et sequence au plafond) : la logique reste dans le script, v2/src à lignes constantes. Les racines de test ont des séquences qui se chargent (`sequenceSansSortie` de v2/test/temoins.ts).
 - `bench complet` : une partie reprise verte au départ et redemandée par la garde à la fin rend 1 (`codeFinal` du script). `INSTRUMENT` du bilan contient le script des témoins.
+## Lots en revue jamais retirés (L1094, suite de la revue 5bc59d51)
+
+- `src/lead/en-revue.ts` (inReview, reviewReason, branchWork) : ce qui retient un lot `todo` au tirage de `cadence suivant`. Commits du lot sur une branche locale hors HEAD (`--branches --not HEAD`, copies dans HEAD retirées par patch-id), run du registre (`runsDuDepot` de scripts/runs-du-lot.mjs : runs des worktrees compris, par `repo` ou `depot`), revue non « non conforme ».
+- `git patch-id --verbatim` (review-copy.ts `patchIds`) : `--stable` ignore les blancs, deux ajouts Python diversement indentés avaient le même id. `--stable` et `--verbatim` ne se combinent pas.
+- `src/lead/finis-vus.ts` : `<CADENCE_HOME>/moteur/runs-vus.json`, dernier relevé des runs finis par machine, écrit sous verrou (lien), un relevé plus ancien n'écrase pas un plus récent ; relu par `noterIllisibles` (runs-distants.ts) quand la sonde échoue.
+- Run sans session (`perime_au_lancement`, `plafond.au_lancement`) : ne retient pas. `drawable()` revérifie `status === 'todo'` dans le plan relu (liste du tour périmée).
+- Hypothèses : branches locales seules (pas `--remotes`) ; seuls les runs distants finis sont gardés ; course résiduelle sur la reprise simultanée d'un verrou mort (un relevé perdu, rattrapé au passage suivant). Tests : test/suivant-en-revue-revue-l1094.test.ts.

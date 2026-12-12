@@ -7330,6 +7330,11 @@ lots:
     status: todo
     estimate: 0.25
     created: 2026-12-12
+  - id: L1169
+    title: "moteur-suivi : un passage coupé laisse un état rejoué — coupé pendant recuperer, le passage suivant rejoue FINI et la récupération (moteur-suivi.ts:72-77) ; mort entre reprendreLancements et l'écriture de l'état, le lot reste « en lancement » sur disque et « douteux » est journalisé deux fois (moteur-suivi.ts:107-115). Hors périmètre de la revue L1049 du 12-12 (~/projects/developpeur/.cadence/revues/cadence-L1049.md). Mesure : test qui coupe le passage à chacun des deux points et voit un seul FINI et un seul douteux."
+    status: todo
+    estimate: 0.25
+    created: 2026-12-12
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

@@ -6871,6 +6871,7 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-07
+    review: { date: 2026-12-12, verdict: "non conforme : revue auto fbecb283 (.cadence/revues/cadence-L1091.md), reporté sur main b22b4481", commit: b22b4481a9156ea998dc50fe286c076bee911062, time: "13:30" }
   - id: L1092
     title: "Passer /claude-api harness-audit et prompt-audit sur les gabarits et CLAUDE.md de cadence (veille #79, 2.1.335) : un avis d'Anthropic sur des motifs écrits pour d'anciens modèles, pas une mesure — chaque changement proposé ne s'adopte qu'après banc"
     status: done

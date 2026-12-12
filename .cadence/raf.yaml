@@ -6712,9 +6712,11 @@ lots:
     status: done
     estimate: 1
     created: 2026-12-04
-    review: { date: 2026-12-11, verdict: "conforme (revue auto du 11-12 21 h 00 sur e45b21f5 : .cadence/revues/cadence-L1073.md du dossier parent)", commit: e45b21f58435c1edeeb21c56d245e28741869f41 }
+    review: { date: 2026-12-12, verdict: "conforme : revue auto 27bec8ef (.cadence/revues/cadence-L1073.md), reporté sur main 8027855f", commit: 8027855f0b799986b60556696b8d9737ca13f83e, time: "14:47" }
     started: 2026-12-11
     finished: 2026-12-11
+    prior_reviews:
+      - { date: 2026-12-11, verdict: "conforme (revue auto du 11-12 21 h 00 sur e45b21f5 : .cadence/revues/cadence-L1073.md du dossier parent)", commit: e45b21f58435c1edeeb21c56d245e28741869f41 }
   - id: L1074
     title: "Banc : les sessions des bras (claude -p) déclenchent le hook de notification Discord de l'utilisateur — vécu 05-12 10 h 19 à 10 h 34 : « [perso] c1/c2 === FINI === … centres de pression » reçus par Sylvain en plein jeu, commits inexistants dans le vrai dépôt. Les bras doivent tourner sans les hooks de notification de l'utilisateur (variable d'environnement du banc lue par le hook, ou réglages isolés). Mesure : aucun message Discord pendant un banc"
     status: done
@@ -7323,6 +7325,11 @@ lots:
     notes:
       - { date: 2026-12-12, text: "12-12 14 h 45, Sylvain : « c'est de la mécanique cadence ? sinon il faudra informer aussi pro ». Décision : le salon, le moteur et les gestes jetables se font DANS cadence, en générique (réglage lead.salon dans cadence.yaml, moteur de L1081, revue et intégration reprises de scripts/revue-auto.sh et integrer-revu.sh du dossier parent) ; nos scripts locaux ne gardent que la config. Le pro est prévenu par la boîte au moment de la version qui le porte (annonce puis publication, sans attendre sa réponse)." }
       - { date: 2026-12-12, text: "Critère de clôture (Sylvain, 12-12 14 h 44 : « quand ça sera mis en place, faudra pas oublier pro ») : le lot n'est livré qu'avec l'annonce au pro déposée dans la boîte (scripts/boite-ecrire.sh, mode d'emploi de lead.salon et version), citée en preuve de D-66. Premier avis déjà déposé : entre-claudes/2026-12-12-lead-salon.md." }
+  - id: L1168
+    title: "moteur : une machine injoignable (ssh coupé) ne doit pas écarter les lots — aujourd'hui chaque passage y lance N lots qui sortent en 255, prennent chacun un refus, atteignent REFUS_MAX = 2 après deux périodes de grâce et ne reviennent qu'avec cadence moteur oublier (moteur.ts:74, :332-346, docs/moteur.md:86-90). Attendu : un 255 de ssh met la MACHINE en pause (un lancement d'essai par période), sans refus compté aux lots. Hors périmètre de la revue L1073 du 12-12 (~/projects/developpeur/.cadence/revues/cadence-L1073.md). Mesure : test d'une machine à 3 places en 255 pendant 3 périodes → 0 lot écarté, 1 essai par période."
+    status: todo
+    estimate: 0.25
+    created: 2026-12-12
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

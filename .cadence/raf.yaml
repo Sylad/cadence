@@ -7320,6 +7320,9 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-12
+    notes:
+      - { date: 2026-12-12, text: "12-12 14 h 45, Sylvain : « c'est de la mécanique cadence ? sinon il faudra informer aussi pro ». Décision : le salon, le moteur et les gestes jetables se font DANS cadence, en générique (réglage lead.salon dans cadence.yaml, moteur de L1081, revue et intégration reprises de scripts/revue-auto.sh et integrer-revu.sh du dossier parent) ; nos scripts locaux ne gardent que la config. Le pro est prévenu par la boîte au moment de la version qui le porte (annonce puis publication, sans attendre sa réponse)." }
+      - { date: 2026-12-12, text: "Critère de clôture (Sylvain, 12-12 14 h 44 : « quand ça sera mis en place, faudra pas oublier pro ») : le lot n'est livré qu'avec l'annonce au pro déposée dans la boîte (scripts/boite-ecrire.sh, mode d'emploi de lead.salon et version), citée en preuve de D-66. Premier avis déjà déposé : entre-claudes/2026-12-12-lead-salon.md." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

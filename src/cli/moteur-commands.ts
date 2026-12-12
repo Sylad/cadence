@@ -57,7 +57,7 @@ function lu(c: EarlyCtx, home: string): number {
 }
 
 /** `cadence moteur …` ; code 0, 2 pour un appel mal formé ou une clé moteur: absente ou mal formée. */
-export function cmdMoteur(c: EarlyCtx): number {
+export function cmdMoteur(c: EarlyCtx): number | Promise<number> {
   const { rest, io } = c;
   if (io.env[RUN_SESSION_VAR]) throw new RafError(`moteur refusé dans une session de run (${io.env[RUN_SESSION_VAR]}) : c'est le travail du lead`);
   const home = cadenceHome(io.env);
@@ -67,8 +67,9 @@ export function cmdMoteur(c: EarlyCtx): number {
   // L1167/t2 : la revue jetable qu'un passage lance en processus détaché (moteur-revues.ts) ; jouable à la main pour rejouer une revue
   if (rest[0] === 'revoir' && rest.length === 6) {
     const [, depot, lot, branche, sha, fichier] = rest as [string, string, string, string, string, string];
-    io.out(`VERDICT: ${revoir({ depot: resolve(io.cwd, depot), lot, branche, sha, fichier: resolve(io.cwd, fichier) }, io.env, io.now())}`);
-    return 0;
+    // une revue du lot en cours (verrou à côté du fichier) n'est pas relancée : refus, code 2
+    const t = { depot: resolve(io.cwd, depot), lot, branche, sha, fichier: resolve(io.cwd, fichier) };
+    return revoir(t, io.env, io.now()).then((v) => { io.out(`VERDICT: ${v}`); return 0; });
   }
   if (rest[0] !== 'oublier' || rest.length !== 2 || !rest[1]!.includes(':')) throw new RafError(USAGE);
   io.out(oublier(home, rest[1]!) ? `${rest[1]} oublié : le moteur peut le tirer de nouveau` : `${rest[1]} : rien à oublier`);

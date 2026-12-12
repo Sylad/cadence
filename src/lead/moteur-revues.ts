@@ -9,8 +9,13 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gitRoot, resolveCommit, tryGit } from '../git.js';
-import { holderAlive } from '../porte/lock.js';
+import { activeLock, holderAlive, releaseLock, takeLock } from '../porte/lock.js';
+import { resolvePorte } from '../porte/porte-config.js';
+import { copyDeps, ignoredDeps, isCopiedDep } from '../porte/worktree.js';
+import { RafError } from '../plan/plan-types.js';
 import { processStart } from '../proc.js';
+import { PASSE_MAX } from '../review/second-reviewer.js';
+import { nonConforme } from '../../scripts/revue-cle.mjs';
 import { cleLot, ecrireEtat, journaliser, type EtatMoteur, type Lance } from './moteur-etat.js';
 
 /** Ce qu'une revue jetable relit : le dépôt principal du lot, le lot, la tête de la branche du run, le fichier de revue à écrire. */
@@ -88,6 +93,12 @@ function demarrer(p: SuiviRevues, l: Lance): boolean {
   const a = p.now.toISOString();
   const sans = !sha ? `branche ${branche} introuvable dans ${depot}` : tryGit(depot, ['merge-base', '--is-ancestor', sha, 'HEAD']) !== null ? 'déjà intégré' : null;
   const fichier = fichierRevue(depot, l.lot);
+  // une revue du lot déjà en cours (lancée à la main par `cadence moteur revoir`) : pas une seconde ; le passage suivant regarde de nouveau
+  const tenu = sans ? null : activeLock(verrouDe(fichier));
+  if (tenu) {
+    p.lignes.push(`revue de ${cleLot(l.projet, l.lot)} déjà en cours (pid ${tenu.pid}) : pas relancée`);
+    return false;
+  }
   if (sans) {
     l.revue = { a, fichier, sans };
     p.lignes.push(`pas de revue pour ${cleLot(l.projet, l.lot)} : ${sans}`);
@@ -110,34 +121,110 @@ export const lancerDetache: LancerRevue = (t, env) => {
   return { pid: c.pid!, ...(start ? { start } : {}) };
 };
 
-const consigne = (t: TravailRevue, dir: string): string => [
-  `Revue du lot ${t.lot} du dépôt ${dir} : worktree jetable au commit ${t.sha}, tête de la branche ${t.branche} du run.`,
-  'Lis toi-même les commits du lot et ce que le plan en attend ; tu peux lancer les tests ciblés des fichiers touchés ; ne modifie rien.',
+/** Le verrou d'une revue en cours du lot, à côté de son fichier : une revue tenue n'est pas relancée, ni par le moteur ni à la main. */
+export const verrouDe = (fichier: string): string => `${fichier.slice(0, -'.md'.length)}.verrou`;
+
+/** Une revue déjà écrite : l'en-tête (`lot`, `sha`, `passe`) et le verdict (dernière ligne VERDICT) ; null sans en-tête lisible. */
+interface RevueEcrite { lot: string; sha: string; passe: number; verdict: string; texte: string }
+function lireEcrite(f: string): RevueEcrite | null {
+  if (!existsSync(f)) return null;
+  const texte = readFileSync(f, 'utf8'), lignes = texte.split('\n'), fin = lignes.indexOf('---');
+  if (fin < 0) return null;
+  const champ = (k: string) => lignes.slice(0, fin).find((l) => l.startsWith(`${k}:`))?.slice(k.length + 1).trim() ?? '';
+  const passe = Number(champ('passe'));
+  return { lot: champ('lot'), sha: champ('sha'), passe: Number.isInteger(passe) && passe >= 1 ? passe : 1, verdict: verdictDe(texte), texte };
+}
+
+/**
+ * La passe de cette revue et, à partir de la 2e, la revue non conforme qu'elle reprend : la dernière revue du lot à un autre sha (le fichier, sinon
+ * sa `.prec.md` quand le fichier est une revue rejouée au même sha). Non conforme : passe d'après ; conforme, indécise ou absente : 1re passe.
+ * Rejouée au même sha, la revue garde la passe qu'elle rejoue.
+ */
+function passeDe(t: TravailRevue): { passe: number; precedente?: RevueEcrite } {
+  const meme = (r: RevueEcrite | null) => !!r && r.lot === t.lot;
+  const ici = lireEcrite(t.fichier);
+  const avant = [ici, lireEcrite(precDe(t.fichier))].filter(meme).find((r) => r!.sha !== t.sha) ?? undefined;
+  if (avant && nonConforme(avant.verdict)) return { passe: avant.passe + 1, precedente: avant };
+  return { passe: meme(ici) && ici!.sha === t.sha ? ici!.passe : 1 };
+}
+
+const precDe = (fichier: string): string => `${fichier.slice(0, -'.md'.length)}.prec.md`;
+
+/**
+ * La consigne de la session. À partir de la 2e passe, le périmètre est fermé (D-92) : les points de la revue précédente non conforme (copiée dans
+ * le worktree) et `git diff <sha relu alors> HEAD`, rien d'autre.
+ */
+const consigne = (t: TravailRevue, dir: string, passe: number, precedente?: { sha: string; fichier: string }): string => [
+  `Revue du lot ${t.lot} du dépôt ${dir}, passe ${passe} : worktree jetable au commit ${t.sha}, tête de la branche ${t.branche} du run.`,
+  ...(precedente ? [
+    `Périmètre fermé (D-92) : la revue précédente, non conforme, au commit ${precedente.sha}, est dans ${precedente.fichier} : lis-la en entier.`,
+    `Relis seulement \`git diff ${precedente.sha} HEAD\` et juge seulement si chacun de ses points est corrigé, sans régression dans ce diff ; aucun point neuf hors de ce diff.`,
+  ] : ['Lis toi-même les commits du lot et ce que le plan en attend.']),
+  'Tu peux lancer les tests ciblés des fichiers touchés (les dépendances du dépôt sont copiées dans le worktree) ; ne modifie rien.',
   'Termine par une ligne seule : « VERDICT: conforme », « VERDICT: non conforme » ou « VERDICT: indécis ».',
 ].join('\n');
+
+/** Les dépendances non suivies du dépôt copiées dans le worktree jetable, comme `cadence verify --gate` : `porte.worktreeDeps`, sinon les
+ * `node_modules` de tout niveau et le `.venv`. Rend la ligne à dire si la copie échoue (la revue joue quand même). */
+async function copierDependances(depot: string, dir: string): Promise<string | null> {
+  try {
+    const declarees = resolvePorte(join(depot, 'cadence.yaml')).worktreeDeps;
+    await copyDeps(depot, dir, declarees ? declarees.filter((n) => existsSync(join(depot, n))) : ignoredDeps(depot).filter(isCopiedDep));
+    return null;
+  } catch (e) {
+    return `dépendances non copiées dans le worktree (${(e as Error).message.split('\n')[0]}) : les tests ciblés peuvent échouer`;
+  }
+}
+
+/** Joue `cadence relecture` (le second avis) dans `cwd` ; remplaçable par les tests. */
+export type Relire = (args: string[], cwd: string, env: NodeJS.ProcessEnv) => void;
+const relireCadence: Relire = (args, cwd, env) => {
+  const cli = fileURLToPath(new URL('../../bin/cadence.js', import.meta.url));
+  spawnSync(process.execPath, [cli, ...args], { cwd, env, stdio: 'ignore', timeout: DELAI_REVUE_MS });
+};
 
 const heureLocale = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${d.toTimeString().slice(0, 5)}`;
 
 /**
- * La revue jetable (le corps de `cadence moteur revoir`) : garde la revue d'avant en `.prec.md`, écrit l'en-tête, relit le lot dans un worktree
- * jetable par `claude -p --agent cadence:code-reviewer` (lecture et commandes, pas d'écriture), puis le second avis de `cadence relecture`
- * (clé review.second du projet ; absente, il ne dit rien). Le fichier finit toujours par une ligne VERDICT ; un second avis non conforme
- * après une revue conforme ajoute la sienne (la dernière compte, comme dans revue-auto.mjs).
+ * La revue jetable (le corps de `cadence moteur revoir`) : refusée si une revue du lot est en cours (verrou à côté du fichier) ; garde la revue
+ * d'avant en `.prec.md` (pas une revue rejouée au même sha), écrit l'en-tête (avec `passe:`), relit le lot dans un worktree jetable aux dépendances
+ * copiées par `claude -p --agent cadence:code-reviewer` (lecture et commandes, pas d'écriture ; périmètre fermé à partir de la 2e passe), puis le
+ * second avis de `cadence relecture --passe <passe>` (clé review.second du projet ; absente, il ne dit rien ; jamais au-delà de PASSE_MAX). Le
+ * fichier finit toujours par une ligne VERDICT ; un second avis non conforme après une revue conforme ajoute la sienne (la dernière compte, comme
+ * dans revue-auto.mjs).
  */
-export function revoir(t: TravailRevue, env: NodeJS.ProcessEnv, now: Date): string {
+export async function revoir(t: TravailRevue, env: NodeJS.ProcessEnv, now: Date, relire: Relire = relireCadence): Promise<string> {
   mkdirSync(dirname(t.fichier), { recursive: true });
-  if (existsSync(t.fichier)) renameSync(t.fichier, `${t.fichier.slice(0, -'.md'.length)}.prec.md`);
-  writeFileSync(t.fichier, `projet: ${basename(t.depot)}\nlot: ${t.lot}\nsha: ${t.sha}\ndate: ${heureLocale(now)}\n---\n\n`);
+  const verrou = verrouDe(t.fichier);
+  const pris = takeLock(verrou, { pid: process.pid, wave: `revue ${t.lot}`, started: now.toISOString() });
+  if (!pris.ok) throw new RafError(`revue de ${t.lot} déjà en cours (pid ${pris.held.pid}, ${verrou}) : pas relancée`);
+  try {
+    const { passe, precedente } = passeDe(t);
+    const ici = lireEcrite(t.fichier);
+    if (ici && !(ici.lot === t.lot && ici.sha === t.sha)) renameSync(t.fichier, precDe(t.fichier));
+    writeFileSync(t.fichier, `projet: ${basename(t.depot)}\nlot: ${t.lot}\nsha: ${t.sha}\npasse: ${passe}\ndate: ${heureLocale(now)}\n---\n\n`);
+    return await relireDans(t, env, passe, precedente, relire);
+  } finally {
+    releaseLock(verrou, process.pid);
+  }
+}
+
+async function relireDans(t: TravailRevue, env: NodeJS.ProcessEnv, passe: number, precedente: RevueEcrite | undefined, relire: Relire): Promise<string> {
   const dir = mkdtempSync(join(tmpdir(), 'cadence-revue-'));
   try {
     if (tryGit(t.depot, ['worktree', 'add', '--detach', dir, t.sha]) === null) return finir(t.fichier, '', `indécis (worktree au commit ${t.sha} impossible)`);
+    const deps = await copierDependances(t.depot, dir);
+    if (deps) appendFileSync(t.fichier, `> ${deps}\n\n`);
+    const prec = precedente ? { sha: precedente.sha, fichier: join(dir, '.cadence-revue-precedente.md') } : undefined;
+    if (prec) writeFileSync(prec.fichier, precedente!.texte);
+    const texte = consigne(t, dir, passe, prec);
     const brief = join(dir, '.cadence-revue-brief.md');
-    writeFileSync(brief, consigne(t, dir));
+    writeFileSync(brief, texte);
     const outils = ['--allowedTools', 'Read,Grep,Glob,Bash', '--disallowedTools', 'Edit,Write,NotebookEdit'];
-    const r = spawnSync('claude', ['-p', '--agent', 'cadence:code-reviewer', ...outils, consigne(t, dir)], { cwd: dir, env, encoding: 'utf8', timeout: DELAI_REVUE_MS, maxBuffer: 64 * 1024 * 1024 });
+    const r = spawnSync('claude', ['-p', '--agent', 'cadence:code-reviewer', ...outils, texte], { cwd: dir, env, encoding: 'utf8', timeout: DELAI_REVUE_MS, maxBuffer: 64 * 1024 * 1024 });
     const premier = finir(t.fichier, r.stdout ?? '', `indécis (la session de revue n'a pas rendu de verdict : ${r.error?.message ?? r.signal ?? `code ${r.status}`})`);
-    return secondAvis(t, dir, brief, env, premier);
+    return passe > PASSE_MAX ? premier : secondAvis(t, { dir, brief, env, passe, relire }, premier);
   } finally {
     if (tryGit(t.depot, ['worktree', 'remove', '--force', dir]) === null) rmSync(dir, { recursive: true, force: true });
   }
@@ -150,11 +237,14 @@ function finir(fichier: string, rapport: string, defaut: string): string {
   return verdictDe(readFileSync(fichier, 'utf8'));
 }
 
-/** Le second avis (`cadence relecture`, sur la même consigne) ajouté au fichier ; non conforme contre une revue conforme, il l'emporte. */
-function secondAvis(t: TravailRevue, dir: string, brief: string, env: NodeJS.ProcessEnv, premier: string): string {
+/**
+ * Le second avis (`cadence relecture --passe <passe>`, sur la même consigne) ajouté au fichier ; ses règles (passe, lot de doc, plafond) décident s'il
+ * est appelé. Appelé et non conforme contre une revue conforme, il l'emporte.
+ */
+function secondAvis(t: TravailRevue, a: { dir: string; brief: string; env: NodeJS.ProcessEnv; passe: number; relire: Relire }, premier: string): string {
+  const { dir, brief, env, passe, relire } = a;
   const rapport = join(dir, '.cadence-revue-second.md');
-  const cli = fileURLToPath(new URL('../../bin/cadence.js', import.meta.url));
-  spawnSync(process.execPath, [cli, 'relecture', t.lot, '--brief', brief, '--rapport', rapport], { cwd: dir, env, stdio: 'ignore', timeout: DELAI_REVUE_MS });
+  relire(['relecture', t.lot, '--brief', brief, '--rapport', rapport, '--passe', String(passe)], dir, env);
   const texte = existsSync(rapport) ? readFileSync(rapport, 'utf8').trim() : '';
   if (!texte) return premier;
   // cité en « > » : ses lignes VERDICT ne passent pas pour la dernière du fichier (un second avis conforme n'efface pas un non conforme)

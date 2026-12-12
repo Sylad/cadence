@@ -1,12 +1,13 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan/plan.js';
 import { passage } from '../src/lead/moteur.js';
 import { lireJournal, lireEtat } from '../src/lead/moteur-etat.js';
-import { fichierRevue, revoir, type LancerRevue } from '../src/lead/moteur-revues.js';
+import { fichierRevue, revoir, verrouDe, type LancerRevue, type Relire } from '../src/lead/moteur-revues.js';
+import { releaseLock, takeLock } from '../src/porte/lock.js';
 import { revueAuto } from '../scripts/revue-auto.mjs';
 import { tempDir } from './helpers.js';
 
@@ -31,11 +32,11 @@ function fauxClaude(sortie: string): NodeJS.ProcessEnv {
 }
 
 /** Un dossier parent au salon (`lead.salon: on`, `moteur.revues: n`) dont l'état de la machine m1 est `etat.json` ; projets à un lot chacun. */
-async function parent(projets: string[], revues = 2): Promise<string> {
+async function parent(projets: string[], revues: unknown = 2, salon: string | null = 'on'): Promise<string> {
   const p = tempDir();
   writeFileSync(join(p, 'etat.json'), '[]');
   writeFileSync(join(p, 'cadence.yaml'), [
-    'lead:', '  salon: on', 'moteur:', `  revues: ${revues}`, '  machines:',
+    ...(salon === null ? [] : ['lead:', `  salon: ${salon}`]), 'moteur:', ...(revues === undefined ? [] : [`  revues: ${String(revues)}`]), '  machines:',
     `    - { id: m1, places: ${projets.length}, lancer: 'true', etat: 'cat etat.json' }`, '',
   ].join('\n'));
   for (const nom of projets) {
@@ -61,12 +62,40 @@ function brancheDuRun(p: string, nom: string, branche = `cadence/run-r-${nom}`):
   g(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'feat(L1): x');
 }
 
+/** Un commit de plus au bout de la branche `branche` du dépôt (fichier `nom`) ; rend son sha. */
+function auBout(depot: string, branche: string, nom: string): string {
+  // le worktree où la branche est extraite (brancheDuRun)
+  const wt = g(depot, 'worktree', 'list', '--porcelain').split('\n\n').find((b) => b.includes(`branch refs/heads/${branche}`))!.split('\n')[0]!.slice('worktree '.length);
+  writeFileSync(join(wt, nom), `${nom}\n`);
+  g(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'add', nom);
+  g(wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', `fix(L1): ${nom}`);
+  return g(wt, 'rev-parse', 'HEAD');
+}
+
+/** Un faux `claude` qui écrit ses arguments et la liste de `node_modules/dep` du worktree dans `vu`, puis imprime le verdict suivant de `verdicts`. */
+function claudeQuiNote(vu: string, verdicts: string[]): NodeJS.ProcessEnv {
+  const bin = tempDir(), compteur = join(bin, 'n');
+  writeFileSync(compteur, '0');
+  const cas = verdicts.map((v, i) => `  ${i}) echo '${v}' ;;`).join('\n');
+  writeFileSync(join(bin, 'claude'), [
+    '#!/bin/sh', `n=$(cat ${compteur}); echo $((n+1)) > ${compteur}`,
+    `{ echo "=== appel $n"; printf '%s\\n' "$@"; ls node_modules/dep 2>&1; } >> ${vu}`,
+    'case $n in', cas, 'esac', '',
+  ].join('\n'));
+  chmodSync(join(bin, 'claude'), 0o755);
+  return { HOME: home, CADENCE_HOME: home, RAF_TODAY: '2026-12-12', PATH: `${bin}:${process.env.PATH}` };
+}
+
 const passe = (p: string, now: Date, env: NodeJS.ProcessEnv, lancerRevue: LancerRevue): string[] =>
   passage(p, '2026-12-12', { env, now, horloge: () => now, home, lancerRevue });
 
+/** Les revues lancées sur place, attendues avant le passage qui les lit (`rendues`). */
+let enCours: Promise<unknown>[] = [];
+const rendues = async (): Promise<void> => { await Promise.all(enCours); enCours = []; };
+
 /** Le lanceur des tests : la revue jouée sur place, puis un porteur mort (la session a rendu). */
 const surPlace = (now: Date): LancerRevue => (t, env) => {
-  revoir(t, env, now);
+  enCours.push(revoir(t, env, now));
   return { pid: spawnSync('true').pid! };
 };
 
@@ -79,9 +108,10 @@ describe('L1167/t2 — revues jetables du moteur', () => {
     writeFileSync(join(p, 'etat.json'), JSON.stringify([{ id: 'r-alpha', projet: 'alpha', lot: 'L1', fini: true }]));
     const l1 = passe(p, plus(10), env, surPlace(plus(10)));
     const fichier = fichierRevue(join(p, 'alpha'), 'L1');
+    await rendues();
     expect(l1.join('\n')).toContain(`revue lancée alpha:L1 (cadence/run-r-alpha`);
     const texte = readFileSync(fichier, 'utf8');
-    expect(texte).toMatch(/^projet: alpha\nlot: L1\nsha: [0-9a-f]{40}\ndate: \d{4}-\d{2}-\d{2} \d{2}:\d{2}\n---\n/);
+    expect(texte).toMatch(/^projet: alpha\nlot: L1\nsha: [0-9a-f]{40}\npasse: 1\ndate: \d{4}-\d{2}-\d{2} \d{2}:\d{2}\n---\n/);
     // le fichier est celui que lit revue-auto.mjs (escalade de cadence run), au sha de la branche du run
     expect(revueAuto(join(p, 'alpha'), join(p, 'alpha'), 'L1').revue).toMatchObject({ commit: g(join(p, 'alpha'), 'rev-parse', 'cadence/run-r-alpha') });
     expect(g(join(p, 'alpha'), 'worktree', 'list')).not.toContain('cadence-revue-');
@@ -123,6 +153,7 @@ describe('L1167/t2 — revues jetables du moteur', () => {
     brancheDuRun(p, 'alpha', 'lot/L1');
     writeFileSync(join(p, 'etat.json'), JSON.stringify(['alpha', 'beta'].map((n) => ({ id: `r-${n}`, projet: n, lot: 'L1', fini: true }))));
     const l = passe(p, plus(10), env, surPlace(plus(10))).join('\n');
+    await rendues();
     expect(l).toContain('revue lancée alpha:L1 (lot/L1 ');
     expect(l).toContain('pas de revue pour beta:L1 : branche cadence/run-r-beta ni lot/L1 introuvable');
     expect(passe(p, plus(11), env, surPlace(plus(11))).filter((x) => x.startsWith('REVUE'))).toEqual([`REVUE alpha:L1 : conforme → ${fichierRevue(join(p, 'alpha'), 'L1')}`]);
@@ -133,9 +164,100 @@ describe('L1167/t2 — revues jetables du moteur', () => {
     brancheDuRun(p, 'alpha');
     const depot = join(p, 'alpha');
     const t = { depot, lot: 'L1', branche: 'cadence/run-r-alpha', sha: g(depot, 'rev-parse', 'cadence/run-r-alpha'), fichier: fichierRevue(depot, 'L1') };
-    expect(revoir(t, fauxClaude('VERDICT: conforme'), T0)).toBe('conforme');
-    expect(revoir(t, fauxClaude('rien à dire'), T0)).toMatch(/^indécis \(la session de revue n'a pas rendu de verdict/);
+    expect(await revoir(t, fauxClaude('VERDICT: conforme'), T0)).toBe('conforme');
+    const t2 = { ...t, sha: auBout(depot, t.branche, 'y.txt') };
+    expect(await revoir(t2, fauxClaude('rien à dire'), T0)).toMatch(/^indécis \(la session de revue n'a pas rendu de verdict/);
     expect(readFileSync(t.fichier.replace(/\.md$/, '.prec.md'), 'utf8')).toContain('VERDICT: conforme');
     expect(existsSync(t.fichier)).toBe(true);
+  });
+
+  it('sans lead.salon, avec lead.salon: off ou moteur.revues: 0, aucune revue ; une valeur invalide est refusée', async () => {
+    for (const [revues, salon] of [[2, null], [2, 'off'], [0, 'on']] as const) {
+      const p = await parent(['alpha'], revues, salon);
+      const env = fauxClaude('VERDICT: conforme');
+      const jamais: LancerRevue = () => { throw new Error(`revue lancée (revues: ${revues}, salon: ${salon})`); };
+      passe(p, T0, env, jamais);
+      brancheDuRun(p, 'alpha');
+      writeFileSync(join(p, 'etat.json'), JSON.stringify([{ id: 'r-alpha', projet: 'alpha', lot: 'L1', fini: true }]));
+      const l = passe(p, plus(10), env, jamais).join('\n');
+      expect(l).not.toMatch(/revue lancée|pas de revue|REVUE/);
+      expect(existsSync(fichierRevue(join(p, 'alpha'), 'L1'))).toBe(false);
+    }
+    const env = fauxClaude('VERDICT: conforme');
+    const salonFaux = await parent(['alpha'], 2, 'peut-être');
+    expect(() => passe(salonFaux, T0, env, surPlace(T0))).toThrow(/lead\.salon doit être « on » ou « off »/);
+    for (const v of [-1, 1.5, '"deux"']) {
+      const p = await parent(['alpha'], v);
+      expect(() => passe(p, T0, env, surPlace(T0))).toThrow(/moteur\.revues doit être un entier ≥ 0/);
+    }
+  });
+
+  it('passe 2 : périmètre fermé (revue précédente non conforme, git diff <sha> HEAD), second avis --passe 2 ; passe 3 : pas de second avis, conforme gardé', async () => {
+    const p = await parent(['alpha']);
+    brancheDuRun(p, 'alpha');
+    const depot = join(p, 'alpha'), vu = join(tempDir(), 'vu.txt');
+    const sha1 = g(depot, 'rev-parse', 'cadence/run-r-alpha');
+    const t = { depot, lot: 'L1', branche: 'cadence/run-r-alpha', sha: sha1, fichier: fichierRevue(depot, 'L1') };
+    const env = claudeQuiNote(vu, ['Point 1 : un test manque.\nVERDICT: non conforme', 'Point 1 corrigé, autre défaut.\nVERDICT: non conforme', 'VERDICT: conforme']);
+    const secondes: string[][] = [];
+    // le second avis, appelé, rend toujours non conforme
+    const relire: Relire = (args) => { secondes.push(args); writeFileSync(args[args.indexOf('--rapport') + 1]!, 'Défaut inventé.\nVERDICT: non conforme\n'); };
+    expect(await revoir(t, env, T0, relire)).toBe('non conforme');
+    expect(secondes.at(-1)!.slice(-2)).toEqual(['--passe', '1']);
+    expect(readFileSync(vu, 'utf8')).not.toContain('Périmètre fermé');
+
+    const sha2 = auBout(depot, t.branche, 'y.txt');
+    expect(await revoir({ ...t, sha: sha2 }, env, plus(30), relire)).toBe('non conforme');
+    expect(readFileSync(t.fichier, 'utf8')).toMatch(new RegExp(`^projet: alpha\nlot: L1\nsha: ${sha2}\npasse: 2\n`));
+    expect(secondes.at(-1)!.slice(-2)).toEqual(['--passe', '2']);
+    const appel2 = readFileSync(vu, 'utf8').split('=== appel 1')[1]!.split('=== appel 2')[0]!;
+    expect(appel2).toContain(`passe 2`);
+    expect(appel2).toContain(`Périmètre fermé (D-92) : la revue précédente, non conforme, au commit ${sha1}`);
+    expect(appel2).toContain(`git diff ${sha1} HEAD`);
+
+    // passe 3 : au-delà de PASSE_MAX, le second avis n'est pas appelé, son « non conforme » ne remplace pas la revue conforme
+    const sha3 = auBout(depot, t.branche, 'z.txt');
+    expect(await revoir({ ...t, sha: sha3 }, env, plus(60), relire)).toBe('conforme');
+    expect(secondes).toHaveLength(2);
+    expect(readFileSync(t.fichier, 'utf8')).toContain('passe: 3\n');
+    expect(readFileSync(vu, 'utf8').split('=== appel 2')[1]).toContain(`git diff ${sha2} HEAD`);
+  });
+
+  it('le worktree jetable a les dépendances du dépôt (node_modules, .venv), comme cadence verify --gate', async () => {
+    const p = await parent(['alpha']);
+    const depot = join(p, 'alpha'), vu = join(tempDir(), 'vu.txt');
+    writeFileSync(join(depot, '.gitignore'), 'node_modules/\n');
+    g(depot, '-c', 'user.name=t', '-c', 'user.email=t@t', 'add', '.gitignore');
+    g(depot, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'ignore');
+    mkdirSync(join(depot, 'node_modules', 'dep'), { recursive: true });
+    writeFileSync(join(depot, 'node_modules', 'dep', 'index.js'), 'export default 1;\n');
+    brancheDuRun(p, 'alpha');
+    const t = { depot, lot: 'L1', branche: 'cadence/run-r-alpha', sha: g(depot, 'rev-parse', 'cadence/run-r-alpha'), fichier: fichierRevue(depot, 'L1') };
+    expect(await revoir(t, claudeQuiNote(vu, ['VERDICT: conforme']), T0, () => {})).toBe('conforme');
+    expect(readFileSync(vu, 'utf8')).toMatch(/^index\.js$/m);
+  });
+
+  it('une revue en cours pour un lot n\'est pas relancée : ni par le passage, ni par cadence moteur revoir à la main', async () => {
+    const p = await parent(['alpha']);
+    const env = fauxClaude('VERDICT: conforme');
+    passe(p, T0, env, surPlace(T0));
+    brancheDuRun(p, 'alpha');
+    const depot = join(p, 'alpha'), fichier = fichierRevue(depot, 'L1'), sha = g(depot, 'rev-parse', 'cadence/run-r-alpha');
+    // une revue à la main tient le verrou (porteur vivant : ce processus)
+    mkdirSync(dirname(fichier), { recursive: true });
+    expect(takeLock(verrouDe(fichier), { pid: process.pid, wave: 'revue L1', started: T0.toISOString() }).ok).toBe(true);
+    const err: string[] = [];
+    const code = await run(['moteur', 'revoir', depot, 'L1', 'cadence/run-r-alpha', sha, fichier], { cwd: p, env, out: () => {}, err: (l) => err.push(l), now: () => T0 });
+    expect(code).toBe(2);
+    expect(err.join('\n')).toMatch(/revue de L1 déjà en cours \(pid \d+/);
+    expect(existsSync(fichier)).toBe(false);
+    writeFileSync(join(p, 'etat.json'), JSON.stringify([{ id: 'r-alpha', projet: 'alpha', lot: 'L1', fini: true }]));
+    const l = passe(p, plus(10), env, () => { throw new Error('relancée'); });
+    expect(l).toContain('revue de alpha:L1 déjà en cours (pid ' + process.pid + ') : pas relancée');
+    // le verrou rendu, le passage suivant la lance
+    releaseLock(verrouDe(fichier), process.pid);
+    expect(passe(p, plus(11), env, surPlace(plus(11))).join('\n')).toContain('revue lancée alpha:L1');
+    await rendues();
+    expect(existsSync(verrouDe(fichier))).toBe(false);
   });
 });

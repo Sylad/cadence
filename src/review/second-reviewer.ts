@@ -18,7 +18,7 @@ import { ajouterAuJournal, lireJournal } from '../../scripts/journal-relectures.
 import type { SecondReglage } from '../../scripts/revue-conseillee.mjs';
 
 /** Au-delà de cette passe de revue, le second relecteur n'est jamais lancé. */
-const PASSE_MAX = 2;
+export const PASSE_MAX = 2;
 
 /** Ce qu'il faut savoir du lot pour décider : sa passe de revue, s'il est visible, les fichiers de ses commits non revus hors fichiers du plan. */
 interface LotARelire { passe: number; visible: boolean; fichiers: string[] }

@@ -149,9 +149,13 @@ With `lead.salon: on` ([the salon](lead.md#the-salon-leadsalon)) and `revues` ab
 lead's session never does: a lot finished (step 3 above) whose run branch (`cadence/run-<run id>`, else `lot/<lot>` as a remote `recuperer` brings it back) is in the lot's repository and not yet
 in its current branch gets a **throwaway review** — a detached `cadence moteur revoir`, at most `revues` at the same time, the next one
 leaving when one hands back. It writes `<parent of the repository>/.cadence/revues/<repository>-<lot>.md` (a `/` of the lot written `_`;
-the review it replaces kept as `<…>.prec.md`): a header `projet:`, `lot:`, `sha:` (the head of the run branch), `date:`, then `---`, then
+the review it replaces kept as `<…>.prec.md`): a header `projet:`, `lot:`, `sha:` (the head of the run branch), `passe:`, `date:`, then `---`, then
 the report of `claude -p --agent cadence:code-reviewer` run in a throwaway worktree at that sha (read tools and commands, no edit; killed
-after 50 min), then the second opinion of [`cadence relecture`](config.md) when the project's `review.second` asks for one. The file always
+after 50 min; the repository's dependencies copied in as for `cadence verify --gate`: `porte.worktreeDeps`, else every `node_modules` and
+the `.venv`), then the second opinion of [`cadence relecture --passe <n>`](config.md) when the project's `review.second` asks for one (never
+beyond the 2nd pass). The pass is 1, or the pass of the lot's previous review at another sha plus one when that review said `non conforme`;
+from the 2nd pass the scope is closed: the session gets the previous report and reviews `git diff <its sha> HEAD` against its points only.
+A review in progress for a lot holds a lock (`<…>.verrou`): no pass starts another, and `cadence moteur revoir` by hand is refused (code 2). The file always
 ends with a `VERDICT: conforme | non conforme | indécis` line, the one `cadence run` reads for its escalation; a second opinion `non
 conforme` after a `conforme` review adds its own. The pass that sees the session over prints, journals (`revue`) and sends the salon
 one line: `REVUE alpha:L12 : non conforme → /…/.cadence/revues/alpha-L12.md`. A finished lot without a run branch, or already

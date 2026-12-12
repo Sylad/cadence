@@ -173,5 +173,5 @@ describe.skipIf(!AVEC_CHROME)('L1126/t3 la page nourrie de la vraie salle figée
 // la machine non lue jamais lue : le bandeau dit que ses runs sont inconnus, sans phrase sur le contour (aucun avion dessiné)
 it('L1126/t3 une seule machine non lue, jamais lue : « non lue depuis HH:MM — raison · runs inconnus », sans phrase sur le contour', () => {
   const m = { nom: 'tour', lire: 'ssh', erreur: ERREUR_SSH, erreurDepuis: DEMARRAGE.toISOString(), runs: [] } as unknown as MachineSalle;
-  expect(bandeauNonLues({ machines: [m] }).map((g: { texte: string }) => g.texte)).toEqual(['non lue depuis 09:00 — ssh : cadence absent · runs inconnus']);
+  expect(bandeauNonLues({ machines: [m] }, MAINTENANT.getTime()).map((g: { texte: string }) => g.texte)).toEqual(['non lue depuis 09:00 — ssh : cadence absent · runs inconnus']);
 });

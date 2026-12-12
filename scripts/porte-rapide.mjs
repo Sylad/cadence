@@ -205,8 +205,11 @@ export function suiviCible() {
     /** L'étape des tests de la prochaine porte (mêmes arguments qu'etapeTests, `depart` : le départ du lot sur la cible). */
     etape(racine, depart, cfg, yaml, complete) {
       vue = tetede(racine);
-      if (tete !== vue) jugee = undefined;
-      return jugee ? etapeApresAvance(racine, jugee, cfg, yaml, complete) : etapeTests(racine, depart, cfg, yaml, complete);
+      const perdue = jugee !== undefined && tete !== vue;
+      if (perdue) jugee = undefined;
+      if (jugee) return etapeApresAvance(racine, jugee, cfg, yaml, complete);
+      const t = etapeTests(racine, depart, cfg, yaml, complete); // revue passe 3 : la ligne « porte ciblée » dite plus tôt est corrigée, une fois
+      return perdue && !t.ligne && complete.length ? { ...t, ligne: `${AVANCE} : suite complète jouée — le lot a changé depuis le rebase (correction, régénération, reprise)` } : t;
     },
     /**
      * Les commandes à jouer : `cmds`, choisies par `etape`, tant que HEAD est le commit qu'elle a vu ; sinon (un commit de régénération fait depuis :

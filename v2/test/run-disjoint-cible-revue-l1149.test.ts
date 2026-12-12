@@ -11,8 +11,8 @@ import { delimiter, dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { executerRun } from '../src/run/run.js';
 import { gateRefusal } from '../../src/push/push-guard.js';
-import { pousser, SANS_VERDICT } from '../../scripts/boucle-du-run.mjs';
-import { jouer, lirePorteJouee, lirePorteRapide, repliJoue, selectionner, SCRIPT, suiviCible } from '../../scripts/porte-rapide.mjs';
+import { pousser, raisonPush, SANS_VERDICT } from '../../scripts/boucle-du-run.mjs';
+import { AVANCE, jouer, lirePorteJouee, lirePorteRapide, repliJoue, selectionner, SCRIPT, suiviCible } from '../../scripts/porte-rapide.mjs';
 import { noterVerdict } from '../../scripts/verdicts-porte.mjs';
 import { commite, depot, fauxClaude, git, io } from './run-outils.js';
 import { dossierTemp } from './temp.js';
@@ -144,6 +144,28 @@ describe('L1149 revue, M4 : la sélection est relue après un commit de régén�
     expect(e.portes?.map((p) => [p.ciblee, p.ok])).toEqual([[false, true], [false, true]]);
     expect(git(repo, 'show', 'main:gen.txt')).toBe('b0.ts');
     expect(e.detail).not.toMatch(/porte ciblée après avance disjointe de la cible \(L1149\) : tests touchés/); // le détail ne dit pas ciblée une porte complète
+  });
+
+  it('passe 4, mineur : le journal ne finit pas sur « porte ciblée » quand la sélection relue joue la suite complète', () => {
+    const yaml = 'run:\n  regenerate:\n    - command: "ls src > gen.txt 2>/dev/null || true"\n';
+    const { repo } = depotVitest(1, AJOUTE, { yaml, base: { 'gen.txt': '' } }), { l, out } = io();
+    executerRun({ repo, demande: 'x', exec: fauxClaude([commite('fait.txt')]), out });
+    const dites = l.filter((x) => x.startsWith(AVANCE));
+    expect(dites.at(-1)).toMatch(/^porte ciblée après avance disjointe de la cible \(L1149\) : suite complète jouée — le lot a changé depuis le rebase/);
+    expect(dites.filter((x) => x.includes('suite complète jouée'))).toHaveLength(1); // dite une fois
+  });
+
+  it('suiviCible.etape : la perte de la porte ciblée est dite une fois ; sans rebase, rien ; avec run.fastGate, la ligne de la porte rapide suffit', () => {
+    const repo = depot(), s = suiviCible();
+    expect(s.etape(repo, 'HEAD', null, {}, ['x']).ligne).toBeUndefined(); // jamais rebasé : rien à corriger
+    s.rebase(repo, git(repo, 'rev-parse', 'HEAD'), 'sur');
+    commite('gen.txt')(repo); // HEAD a bougé après le rebase
+    expect(s.etape(repo, 'HEAD', null, {}, ['x'])).toMatchObject({ commandes: ['x'], ciblee: false, ligne: expect.stringMatching(/^porte ciblée après avance disjointe de la cible \(L1149\) : suite complète jouée/) });
+    expect(s.etape(repo, 'HEAD', null, {}, ['x']).ligne).toBeUndefined(); // une fois
+    const r = suiviCible(), cfg = lirePorteRapide({ fastGate: true }, { test: 'vitest run' }, 'cadence.yaml');
+    r.rebase(repo, git(repo, 'rev-parse', 'HEAD~1'), 'sur');
+    commite('autre.txt')(repo);
+    expect(r.etape(repo, 'HEAD~1', cfg, {}, ['x']).ligne).toMatch(/^porte rapide \(run\.fastGate\)/); // la porte du run, dite par sa propre ligne
   });
 
   it('suiviCible.aJouer : les commandes choisies tant que HEAD est le commit vu par etape ; relues sinon', () => {
@@ -300,6 +322,15 @@ for (const l of readFileSync(0, 'utf8').split('\\n').filter(Boolean)) {
     expect(x.boucle?.livraison).toMatchObject({ ok: false, detail: `push non fait : porte de livraison rouge pour ${sha} (cadence verify --gate --sha ${sha}) : FAIL test/x.test.ts` });
   });
 
+  it('vrai git, vrai hook : après le refus, git écrit encore ses lignes ; raisonPush rend la ligne du hook, pas « failed to push some refs »', () => {
+    const l = livrable(0, 'true');
+    commite('autre.txt')(l.repo); // un sha sans verdict
+    const r = spawnSync('git', ['push', 'origin', 'main'], { cwd: l.repo, encoding: 'utf8' }), sortie = `${r.stdout}${r.stderr}`.trim(); // comme jouer (boucle.ts)
+    expect(r.status).not.toBe(0);
+    expect(sortie.split('\n').at(-1)).toMatch(/^error: failed to push some refs/); // ce que gardait derniere()
+    expect(raisonPush(sortie)).toBe(`push refusé — ${git(l.repo, 'rev-parse', '--short=7', 'HEAD')} : aucun verdict de la porte pour ce sha ; la rejouer : cadence verify --gate --sha ${git(l.repo, 'rev-parse', '--short=7', 'HEAD')}`);
+  });
+
   describe('pousser, cas par cas', () => {
     const REFUS = 'push refusé — abc1234 : aucun verdict de la porte pour ce sha ; la rejouer : cadence verify --gate --sha abc1234';
     /** Un `jouer` qui rend ces résultats dans l'ordre et note ses appels. */
@@ -347,6 +378,18 @@ for (const l of readFileSync(0, 'utf8').split('\\n').filter(Boolean)) {
       const s = scene({ ok: false, sortie: REFUS }, { ok: true, sortie: 'vert' }, { ok: false, sortie: autre });
       expect(s.appels).toHaveLength(3);
       expect(s.r.detail).toBe(`push en échec après la porte de livraison verte de abc1234 (verdict noté) : ${autre}`);
+    });
+
+    it('second refus avec la vraie fin de git (« error: failed to push some refs ») : le détail nomme le refus du hook et son sha, pas la ligne de git', () => {
+      const autre = REFUS.replace(/abc1234/g, 'def5678'), sortie = `${autre}\nTo /srv/nu.git\nerror: failed to push some refs to '/srv/nu.git'\n`;
+      const s = scene({ ok: false, sortie: REFUS }, { ok: true, sortie: 'vert' }, { ok: false, sortie });
+      expect(s.r.detail).toBe(`push en échec après la porte de livraison verte de abc1234 (verdict noté) : ${autre}`);
+    });
+
+    it('raisonPush : la ligne du refus du hook où qu\'elle soit ; sinon la dernière ligne non vide', () => {
+      expect(raisonPush(`push refusé — abc1234 : sa porte est rouge\nerror: failed to push some refs to 'x'`)).toBe('push refusé — abc1234 : sa porte est rouge');
+      expect(raisonPush('x\nfatal: unable to access \'https://x/\': Could not resolve host\n\n')).toBe('fatal: unable to access \'https://x/\': Could not resolve host');
+      expect(raisonPush('')).toBe('');
     });
   });
 });

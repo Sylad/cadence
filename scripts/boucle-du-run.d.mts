@@ -19,5 +19,6 @@ export function lireQa(worktree: string): { verdict: string; defauts: number | n
 export function ligneBoucle(b: Boucle | undefined): string;
 export function ligneLivraison(b: Boucle): string;
 export const SANS_VERDICT: RegExp;
+export function raisonPush(sortie: string): string;
 type Jouee = { ok: boolean; sortie: string };
 export function pousser(jouer: (cmd: string, args: string[], cwd: string, delai: number) => Jouee, cadence: string, repo: string, cible: string, out: (l: string) => void): Jouee & { detail?: string };

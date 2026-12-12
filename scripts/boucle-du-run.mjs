@@ -126,6 +126,9 @@ export function ligneLivraison(b) {
  * verdict rouge n'est pas rejoué : la porte a jugé ce sha. Test : le message réel de gateRefusal est lu par ce motif. */
 export const SANS_VERDICT = /push refusé — ([0-9a-f]{7,64}) : aucun verdict de la porte pour ce sha/;
 const derniere = (t) => t.split('\n').at(-1);
+/** La raison d'un push en échec : la ligne du refus du hook pre-push (« push refusé — <sha> : … ») où qu'elle soit, git écrivant ensuite « error: failed
+ * to push some refs… » ; sinon la dernière ligne non vide (réseau, rejet). L1149, revue passe 3 : le second refus nommait la ligne de git, pas le sha. */
+export const raisonPush = (t) => t.split('\n').find((l) => l.startsWith('push refusé — ')) ?? t.split('\n').filter((l) => l.trim()).at(-1) ?? '';
 /**
  * L1149 (revue) : le push de la livraison (`run.loop.deliver`). Un sha intégré après une porte qui n'a joué que des tests touchés (porte ciblée après une
  * avance disjointe, porte rapide) ou sans porte rejouée (avance de plan seul) n'a pas de verdict : le hook pre-push refuse le push. La porte de
@@ -141,5 +144,5 @@ export function pousser(jouer, cadence, repo, cible, out) {
   const porte = jouer(process.execPath, [cadence, 'verify', '--gate', '--sha', sha], repo, 2 * 3600_000);
   if (!porte.ok) return { ok: false, sortie: porte.sortie, detail: `push non fait : porte de livraison rouge pour ${sha} (cadence verify --gate --sha ${sha}) : ${derniere(porte.sortie)}` };
   const second = pousse();
-  return second.ok ? second : { ...second, detail: `push en échec après la porte de livraison verte de ${sha} (verdict noté) : ${derniere(second.sortie)}` };
+  return second.ok ? second : { ...second, detail: `push en échec après la porte de livraison verte de ${sha} (verdict noté) : ${raisonPush(second.sortie)}` };
 }

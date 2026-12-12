@@ -45,6 +45,26 @@ describe('L1073 : la porte du run juge le cadence.yaml avec la porte de livraiso
     expect(verdictPour(repo, git(e.worktree, 'rev-parse', 'HEAD'))).toBeNull();
   });
 
+  it('revue du 12-12 (majeur 1) : la correction remet la bonne config dans le worktree SANS la commiter — porte-rouge, jamais intégré, aucun verdict vert', () => {
+    const repo = depot(), cible = git(repo, 'rev-parse', 'main'), appels: { args: string[] }[] = [];
+    const sansCommit = (cwd: string) => writeFileSync(join(cwd, 'cadence.yaml'), 'porte:\n  test: test -f fait.txt && true\n');
+    const e = executerRun({ repo, demande: 'x', exec: fauxClaude([travailEtConfig(COMPOSEE), sansCommit], appels as never), out: () => {} });
+    const etat = relire(e);
+    expect(appels).toHaveLength(2);
+    expect(etat.etat).toBe('porte-rouge');
+    expect(etat.detail).toContain(REFUS);
+    expect(git(repo, 'rev-parse', 'main')).toBe(cible);
+    expect(git(repo, 'show', 'main:cadence.yaml')).not.toContain('testReplay');
+    expect(verdictPour(repo, git(e.worktree, 'rev-parse', 'HEAD'))).toBeNull();
+  });
+
+  it('revue du 12-12 (majeur 1, l\'autre sens) : la correction commite la bonne config — intégré, la config de main est celle du commit', () => {
+    const repo = depot(), appels: { args: string[] }[] = [];
+    const e = executerRun({ repo, demande: 'x', exec: fauxClaude([travailEtConfig(COMPOSEE), ecrireConfig('porte:\n  test: test -f fait.txt && true\n')], appels as never), out: () => {} });
+    expect(relire(e).etat).toBe('integre');
+    expect(git(repo, 'show', 'main:cadence.yaml')).not.toContain('testReplay');
+  });
+
   it('second avis (majeur 2) : porte.test: [] commité par la session n\'arrête plus le run en « sans porte » (et --sans-porte n\'est pas proposé) : rouge rendu à la session', () => {
     const repo = depot(), appels: { args: string[] }[] = [];
     const e = executerRun({ repo, demande: 'x', exec: fauxClaude([travailEtConfig('porte:\n  test: []\n'), ecrireConfig('porte:\n  test: test -f fait.txt\n')], appels as never), out: () => {} });

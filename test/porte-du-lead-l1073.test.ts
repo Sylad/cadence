@@ -250,6 +250,16 @@ describe('L1073 (revue) — le tirage juge aussi le cadence.yaml de HEAD, d\'où
     writeFileSync(join(d2, 'cadence.yaml'), 'porte:\n  test: "true"\n');
     expect((await suivant(q)).next).toMatchObject({ project: 'beta' });
   });
+
+  it('revue du 12-12 (mineur 6) : HEAD sans cadence.yaml, arbre refusé (fichier non suivi) : sauté, comme verify --gate qui lit l\'arbre', async () => {
+    const q = tempDir();
+    const d = await projet(q, 'beta', null);
+    commiter(d);
+    writeFileSync(join(d, 'cadence.yaml'), COMPOSEE);
+    const s = await suivant(q);
+    expect(s.next).toBeNull();
+    expect(s.skipped[0]!.reason).toMatch(new RegExp(`^porte refusée, cadence.yaml : ${REFUS_COMPOSEE}`));
+  });
 });
 
 /**
@@ -465,6 +475,44 @@ describe('L1073 (revue) — moteur : la cadence relue avant chaque lancement ; u
     // tirage alphabétique : alpha (255, place gardée), beta (code 1, place rendue), delta lancé ; gamma attend
     expect(lances(p)).toEqual(['m1 alpha:L1', 'm1 beta:L1', 'm1 delta:L1']);
     expect(r.out).toContain('machine m1 : 2/2 places prises, dont 1 par un lancement en échec qui a pu démarrer');
+  });
+
+  /** dark (une place, ssh coupé : 255 à chaque lancement) et m2 (`places2` places, sain) ; les deux états se lisent (la coupure ne touche que le lancement). */
+  function deuxMachines(places2 = 1): string {
+    const p = tempDir();
+    writeFileSync(join(p, 'etat.json'), '[]');
+    const m = (id: string, lancer: string) => [`    - id: ${id}`, `      lancer: 'echo "{machine} {projet}:{lot}" >> ${p}/lances.log; ${lancer}'`, "      etat: 'cat etat.json'"];
+    writeFileSync(join(p, 'cadence.yaml'), ['moteur:', '  machines:', ...m('dark', 'echo Connection closed >&2; exit 255'), ...m('m2', 'true'), `      places: ${places2}`, ''].join('\n'));
+    return p;
+  }
+  const etatMoteur = () => JSON.parse(readFileSync(join(home, 'moteur', 'etat.json'), 'utf8')) as { lances: { projet: string; machine: string; douteux?: string }[]; refus: Record<string, number> };
+
+  it('revue du 12-12 (majeur 2) : dark à une place rend 255, trois projets tirables — un seul douteux, un seul refus ; m2 prend le suivant, le 3e n\'est ni lancé ni refusé', async () => {
+    const p = deuxMachines();
+    for (const n of ['alpha', 'beta', 'gamma']) await projet(p, n, 'porte:\n  test: "true"\n');
+    const r = await cad(p, 'moteur', 'passe');
+    expect(lances(p)).toEqual(['dark alpha:L1', 'm2 beta:L1']);
+    expect(etatMoteur().lances.map((l) => `${l.machine} ${l.projet}${l.douteux ? ' douteux' : ''}`)).toEqual(['dark alpha douteux', 'm2 beta']);
+    expect(etatMoteur().refus).toEqual({ 'alpha:L1': 1 });
+    expect(r.out).toContain('machine dark : 1/1 places prises, dont 1 par un lancement en échec qui a pu démarrer');
+    expect(r.out).toContain('machine m2 : 1/1 places prises');
+  });
+
+  it('revue du 12-12 (majeur 2) : la coupure dure, passage suivant pendant la grâce — ni le douteux ni un autre lot de son projet ne part sur m2 (place libre), aucun refus de plus', async () => {
+    const p = deuxMachines(2);
+    for (const n of ['alpha', 'beta']) await projet(p, n, 'porte:\n  test: "true"\n');
+    // un 2e lot d'alpha : le projet entier est tenu par le douteux (son dépôt), pas seulement son lot
+    const plan = Plan.load(join(p, 'alpha', '.cadence/raf.yaml'));
+    plan.add('Lot alpha 2', '2026-12-10', { estimate: 1 });
+    plan.save();
+    const r1 = await cad(p, 'moteur', 'passe');
+    expect(lances(p)).toEqual(['dark alpha:L1', 'm2 beta:L1']);
+    expect(r1.out).toContain('machine m2 : 1/2 places prises');
+    const r2 = await cad(p, 'moteur', 'passe');
+    expect(lances(p)).toEqual(['dark alpha:L1', 'm2 beta:L1']);
+    expect(etatMoteur().refus).toEqual({ 'alpha:L1': 1 });
+    expect(r2.out).toContain('machine dark : 1/1 places prises');
+    expect(r2.out).not.toContain('refusé');
   });
 });
 

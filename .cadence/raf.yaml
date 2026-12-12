@@ -6859,10 +6859,13 @@ lots:
       - { date: 2026-12-11, text: "11-12 15 h 43, lead : hausse acceptée — budget bench 3606, budget sequence 1220 (total mesure 4826) : +67 lignes pour les témoins de calibrage (D-87), bench et sequence étaient déjà au plafond, rien de tassable sous max-len. À faire après : les séquences de ~/bench-cadence qui déclarent des sorties doivent recevoir reference: dans sequence-secrets.yaml avant le prochain banc complet." }
   - id: L1090
     title: "A/B au banc : consigne courte de périmètre (« le changement minimal qui satisfait la demande, rien de non demandé ») sur Opus 5.5 (veille #79, proposition 3 ; arXiv 2612.04613 : patchs −40 %, réussite selon le modèle). Risque : correctif non étendu aux cas voisins. Mesure : taille du diff, sorties attendues et demandes tenues, coût, avec et sans ; une seule mesure à la fois, après le test en cours sur les sorties attendues"
-    status: todo
+    status: done
     estimate: 1
     uses: [ banc ]
     created: 2026-12-07
+    review: { date: 2026-12-12, verdict: "conforme : revue auto 368a86a6 (.cadence/revues/cadence-L1090.md), reporté sur main c28a2dba", commit: c28a2dbade2dd4610b96ae57a5b1ca52d2756125, time: "13:22" }
+    started: 2026-12-12
+    finished: 2026-12-12
   - id: L1091
     title: "Revue mensuelle D-30 du 29-12 : bras /code-review avec les mêmes règles via REVIEW.md, sur Claude Code ≥ 2.1.337 (REVIEW.md suivi depuis 2.1.333, règles sautées corrigées en 2.1.337) ; mesurer la détection de défauts connus, juge d'une autre famille et pas plus faible que les relecteurs (veille #79 : CR-Bench-v2, FineCR, ReviewBench-M où Fable 5.2 approuve 100 % de ses propres correctifs)"
     status: todo
@@ -7279,6 +7282,11 @@ lots:
     created: 2026-12-12
   - id: L1161
     title: "salle : le compte de commits d'un projet retiré revient (lireCommits parcourt l'ancienne liste pendant que relireProjets retire, salle-serveur.ts:264 et :204) — majeur 5 de la revue L1126 (/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1126.md)"
+    status: todo
+    estimate: 1
+    created: 2026-12-12
+  - id: L1162
+    title: "banc séquences : le modèle d'un passage est lu dans bras.yaml (v2/src/sequence/cli.ts:126) avant que passage.ts:91 ou parallele.ts:81 ne relise les bras — si bras.yaml change entre les deux lectures, l'historique attribue au passage l'ancien modèle ; une seule lecture des bras par passage, transmise aux deux ; hors périmètre de la revue L1090 du 12-12 (~/projects/developpeur/.cadence/revues/cadence-L1090.md)"
     status: todo
     estimate: 1
     created: 2026-12-12

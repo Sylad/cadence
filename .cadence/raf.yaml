@@ -5335,6 +5335,7 @@ lots:
       - { date: 2026-12-11, text: "11-12 13 h 15, décision de Sylvain (ok reco) : la salle ne reconstruit plus l'état des runs depuis le journal du moteur (7 revues sur ce repli) ; runs = état de chaque machine seulement, journal = fil de bord et compteurs ; machine illisible = bandeau sur la machine, ciel « runs inconnus ». Les machines distantes ne répondront qu'une fois la salle publiée (3.1.1 n'a pas « salle ») — la publication fait partie de la livraison. Passe t8 en Fable." }
       - { date: 2026-12-11, text: "11-12 14 h 15, lead : revue de t8 non conforme (3 majeurs introduits ou laissés par t8 : filtre 24 h retiré, message 3.1.1 non reconnu, première lecture comptée vide). t9 en Fable à périmètre fermé (7 points). Tranché : REVUE/LIVRÉ/etape du journal font avancer les étapes après la fin du run, jamais créer/retirer/bloquer un run." }
       - { date: 2026-12-11, text: "11-12 15 h 15 : t4 reçoit aussi D-63 (océan trié par commits décroissants, à égalité priority:, décision de Sylvain) en plus des 3 défauts hors périmètre de t9." }
+      - { date: 2026-12-12, text: "12-12 12 h 50 : découpé après 19 revues non conformes — majeurs 2 et 4 → L1158, 1, 3 et 5 → lots ci-dessus ; plus aucune passe sur L1126 lui-même (le lead)" }
     review: { date: 2026-12-11, verdict: "conforme (revue auto du 11-12 20 h 39 sur 671f8ece : .cadence/revues/cadence-L1126.md du dossier parent)", commit: 671f8ece27641f934885eebc08f327a29f3b60f7 }
     tasks:
       - { id: t1, title: "Salle : rapprocher le rendu de la maquette v2 validée — étiquettes des appareils qui se chevauchent près d'Intégré (vu sur le GIF), durée « 0 min » sur des runs de plusieurs minutes, étapes Maquette et Revue absentes de la route et d'« À bord » quand le run les a, GIF tourné à 1440 px au lieu de 880 ; avis de Sylvain le 10-12 : « pas aussi jolie que ta maquette, mais c'est pas mal »", status: done }
@@ -7259,6 +7260,23 @@ lots:
     created: 2026-12-11
   - id: L1158
     title: "salle : une machine lue dans un dossier sans .cadence-run s'affiche vide sans le dire — vécu 12-12 12 h 17 (Sylvain : « il n'affiche pas ce qui se passe sur les autres pc ») : dark-blue lu depuis /srv/dev (runs dans /srv/dev/projets), mini-blue depuis ~ (runs dans ~/projects/developpeur) ; cadence salle --etat rendait runs: [] et la salle « Aucun run » alors que 3 runs volaient. --etat doit dire le dossier lu et qu'il n'a pas de .cadence-run, la salle le montrer sur la machine (invariants 5 et 12 : rien de dessiné, on le dit ; un échec de lecture se voit). Mesure : une machine mal configurée apparaît en erreur, jamais vide."
+    status: todo
+    estimate: 1
+    created: 2026-12-12
+    notes:
+      - { date: 2026-12-12, text: "12-12 : reprend aussi les majeurs 2 et 4 de la revue de L1126 (/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1126.md) : dossier ssh entre apostrophes (~ non développé, salle-sources.ts:76, exemple docs/salle.md:47) et --etat sans dossier qui lit ~/.cadence-run au lieu de ~/projects/.cadence-run (salle-commande.ts:40)" }
+  - id: L1159
+    title: "salle : une étape rejouée (session, porte, session, porte après une porte rouge corrigée) est faussée, seule la première entrée de chaque étape est gardée (salle-etapes.ts:88) — majeur 1 de la revue L1126 (/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1126.md), découpé de L1126 après 19 revues non conformes"
+    status: todo
+    estimate: 1
+    created: 2026-12-12
+  - id: L1160
+    title: "salle : une coupure réseau silencieuse ne se voit pas dans la page, la veille SSE est un commentaire qu'EventSource ne transmet pas (salle-serveur.ts:287, templates/salle/salle.js:367-380) — majeur 3 de la revue L1126 (/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1126.md) ; invariant 12 : un échec de chargement se voit"
+    status: todo
+    estimate: 1
+    created: 2026-12-12
+  - id: L1161
+    title: "salle : le compte de commits d'un projet retiré revient (lireCommits parcourt l'ancienne liste pendant que relireProjets retire, salle-serveur.ts:264 et :204) — majeur 5 de la revue L1126 (/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1126.md)"
     status: todo
     estimate: 1
     created: 2026-12-12

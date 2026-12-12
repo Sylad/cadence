@@ -47,11 +47,17 @@ export async function serveurDeVues() {
 
 interface Reponse { id?: number; result?: { result?: { value?: unknown; description?: string }; exceptionDetails?: { text: string; exception?: { description?: string } } } & Record<string, unknown>; error?: { message: string } }
 
-/** Un onglet de Chrome sans tête, de `largeur` × `hauteur` px. */
+/**
+ * L'environnement du Chrome des tests : celui de la suite, avec `NODEVICE_SELECT=1` (L1021, docs/mesures/captures-playwright-2026-12-02.md) : sans elle, la
+ * couche Vulkan device_select de Mesa ouvre l'affichage de WSLg ; quand il ne répond pas, le processus GPU attend et la page n'a pas rendu sa première
+ * vue en 5 s (porte de L1090 rouge le 12-12, rejeu seul compris, verte dans une session qui posait la variable).
+ */
+export const envChrome = (env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv => ({ ...env, NODEVICE_SELECT: '1' });
+/** Un onglet de Chrome sans tête, de `largeur` × `hauteur` px, lancé avec `envChrome()`. */
 export async function navigateur(largeur: number, hauteur = 1400) {
   const profil = realpathSync(tempDir());
   const chrome: ChildProcess = spawn(CHROME!, ['--headless', '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${profil}`, '--hide-scrollbars',
-    `--window-size=${largeur},${hauteur}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+    `--window-size=${largeur},${hauteur}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], env: envChrome() });
   const port = await new Promise<string>((ok, ko) => {
     let err = '';
     const t = setTimeout(() => ko(new Error(`Chrome ne démarre pas : ${err}`)), 20_000);

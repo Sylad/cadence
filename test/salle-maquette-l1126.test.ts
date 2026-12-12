@@ -13,7 +13,7 @@ import type { EtapeRun, Evenement, MachineSalle, RunSalle, VueSalle } from '../s
 import { CASES, casesDuRun, etatsDeLaVue, journalDuRun, metaDuRun } from '../templates/salle/bord.mjs';
 // @ts-expect-error module de la page, sans déclaration de types
 import { abandonne, COLONNES, disposerCarte, texteLueA } from '../templates/salle/disposition.mjs';
-import { AVEC_CHROME, navigateur, pageDeVues, serveurDeVues } from './salle-navigateur.js';
+import { AVEC_CHROME, envChrome, navigateur, pageDeVues, serveurDeVues } from './salle-navigateur.js';
 
 const racine = join(import.meta.dirname, '..');
 const MAQUETTE = join(racine, 'docs', 'maquettes', 'salle', 'demo-v2.html');
@@ -176,6 +176,15 @@ const TRAITS = `[...document.querySelectorAll('#avions .appareil')].map((g) => g
 
 describe.skipIf(!AVEC_CHROME)('L1126/t1 maquette : le tableau des états, sur la page à 1440 px', () => {
   const ouvrir = (v: VueSalle) => pageDeVues(1440, v, fermer);
+
+  // Porte de L1090 rouge le 12-12 : sans NODEVICE_SELECT, le Chrome des tests peut attendre l'affichage de WSLg et la première vue n'est pas rendue en 5 s.
+  it('le Chrome des tests est lancé avec NODEVICE_SELECT=1, que la suite l\'ait ou non dans son environnement ; le reste est transmis tel quel', () => {
+    expect(envChrome({ HOME: '/h' })).toEqual({ HOME: '/h', NODEVICE_SELECT: '1' });
+    expect(envChrome({ HOME: '/h', NODEVICE_SELECT: '0' }).NODEVICE_SELECT).toBe('1');
+    const avant = process.env.NODEVICE_SELECT; delete process.env.NODEVICE_SELECT;
+    try { expect(envChrome().NODEVICE_SELECT).toBe('1'); expect(envChrome().PATH).toBe(process.env.PATH); } finally { if (avant !== undefined) process.env.NODEVICE_SELECT = avant; }
+    expect(readFileSync(join(import.meta.dirname, 'salle-navigateur.ts'), 'utf8')).toMatch(/spawn\(CHROME!,[^;]*env: envChrome\(\) \}\);/s); // c'est bien lui que le lancement reçoit
+  });
 
   it('aucun run en vol : lignes des machines vides, « Aucun run en vol » sous le ciel, compteurs et fil restent ; avec un run, la phrase part', async () => {
     const ev: Evenement = { heure: il(30), type: 'fini', machine: 'tour', lot: 'api:L1', texte: 'fini rc=integre' };

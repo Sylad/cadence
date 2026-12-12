@@ -6909,6 +6909,7 @@ lots:
     notes:
       - { date: 2026-12-12, text: "budget sequence 1252 — hausse acceptée par le lead le 12-12 16 h 35 (+48 lignes : cumul des répétitions et garde-fou, demandés par Sylvain le 07-12 ; commentaires déjà raccourcis, aucune ligne tassée) ; groupe mesure 4807." }
       - { date: 2026-12-12, text: "budget sequence 1271 — remplace 1252 après le rebase sur L1089 (+19 lignes venues de L1089, L1093 lui-même +51) ; groupe mesure 4877 ; lead, 12-12 16 h 40. À savoir : depuis L1089, les rapports réels du 05 et 06-12 (sans témoins) se rejugent « non mesuré », le cumul ne se vérifiera qu'au prochain banc avec témoins." }
+    review: { date: 2026-12-12, verdict: "non conforme : revue auto 9a73b038 (.cadence/revues/cadence-L1093.md), reporté sur main a5ae3f26", commit: a5ae3f26856f674aa64397ee53ac233d3f5281af, time: "17:04" }
   - id: L1094
     title: "cadence suivant : ne pas proposer un lot rendu en attente de revue (commits non revus, ou run fini non intégré) — vécu 07-12 : le moteur de lots du dossier parent a relancé deux fois un lot fini et en revue (fonds-ecran L13, avatar-pandora L88 sur dark-blue), faute d'état « en revue » au plan ; le tour connaît déjà « revue en attente ». Mesure : aucun lot en revue dans la sortie de cadence suivant ; le moteur parent peut retirer sa garde FINI 48 h"
     status: todo

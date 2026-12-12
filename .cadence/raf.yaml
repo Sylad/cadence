@@ -6496,9 +6496,11 @@ lots:
     created: 2026-12-03
     tasks:
       - { id: t1, title: "Course moteur / lead : écrire lances après chaque lancement ou lire l'état sous verrou, avec un test de course (revue L1049 r4, majeur 2, cas du 03-12)", status: done }
-    review: { date: 2026-12-11, verdict: "conforme (revue auto du 11-12 20 h 37 sur c216bac8 : .cadence/revues/cadence-L1049.md du dossier parent)", commit: c216bac8166fde23108d5637426129fe4fc9f09c }
+    review: { date: 2026-12-12, verdict: "conforme : revue auto 590a7e60 (.cadence/revues/cadence-L1049.md), reporté sur main e7a324cd", commit: e7a324cd113e2c22214aba1eda120c36c522140b, time: "14:41" }
     started: 2026-12-11
     finished: 2026-12-11
+    prior_reviews:
+      - { date: 2026-12-11, verdict: "conforme (revue auto du 11-12 20 h 37 sur c216bac8 : .cadence/revues/cadence-L1049.md du dossier parent)", commit: c216bac8166fde23108d5637426129fe4fc9f09c }
   - id: L1050
     title: "cadence run : une erreur d'API passagère (« API Error: No response from API (waited 3m, then 10m on the retry) ») tue le run en « echec » alors que le travail est là. Vécu 03-12 sur mini-blue, 2 fois en 2 h : L1034 (45 fichiers écrits non commités, perdus pour le run, repris à la main par le lead avec le diff en pièce) et L277 r2 (commit fait, la porte n'a jamais tourné). Le run doit reprendre la même session (--resume) une ou deux fois après une erreur de ce type, avec une attente, avant de rendre ; l'état dit les reprises. Mesure : sur une semaine, aucun run rendu en « echec » pour une erreur d'API passagère."
     status: done

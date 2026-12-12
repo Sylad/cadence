@@ -5,7 +5,7 @@ import { fichiersNonCommites } from '../../../scripts/arbre-non-commite.mjs';
 import { commiterLeGel } from '../../../scripts/gel-du-run.mjs'; // la base de formatage gelée au premier passage, commitée avant la porte (L1070/t1)
 export { lignesGelCommite, TRAILER_GEL } from '../../../scripts/gel-du-run.mjs'; // pour run.ts : ses commits de gel, relus à l'intégration
 import { noterVerdict } from '../../../scripts/verdicts-porte.mjs'; // même écriture que src/porte/gate-verdict.ts (verify --gate)
-import { AVANCE } from '../../../scripts/porte-rapide.mjs'; // L1149 : la porte ciblée d'après un rebase disjoint, nommée au journal
+import { AVANCE, repliJoue } from '../../../scripts/porte-rapide.mjs'; // L1149 : la porte ciblée d'après un rebase disjoint, nommée au journal ; son repli
 import { PORTE_MS } from '../socle.js';
 import type { SignalRejoue } from '../../../scripts/signal-porte.mjs'; // L1026 : les plantages rejoués, notés à l'état
 import { jouerCommandes, type Sensible } from './rejeu.js'; // une commande de test rouge rejoue seuls ses rouges
@@ -51,7 +51,7 @@ function sansVerdict(cwd: string, sha: string, avant: string, rapide: string | u
 export function jouerPorte(cmds: string[], e: EtatPorte, out: (l: string) => void): { ok: boolean; sortie: string; signal?: number } {
   // L1070/t1 : la base de formatage gelée au premier passage est commitée AVANT la porte, qui juge alors un arbre égal au commit intégré
   for (const l of commiterLeGel({ worktree: e.worktree, cible: e.cible, cmds, lot: e.lot, id: e.id })) out(l);
-  const cwd = e.worktree, sha = git(cwd, 'rev-parse', 'HEAD'), avant = horsCommit(cwd), t0 = Date.now();
+  const cwd = e.worktree, sha = git(cwd, 'rev-parse', 'HEAD'), avant = horsCommit(cwd), t0 = Date.now(); repliJoue(cwd); // la marque d'une porte coupée
   const { p: { ok, sortie, signal }, dites, excuses } = jouerCommandes(cmds, e, out, PORTE_MS); // verts seuls, une commande rouge compte verte ; signal : L932
   if (!cmds.length) return { ok, sortie }; // --sans-porte : aucune porte n'a jugé, rien n'est noté
   // Une porte verte n'est pas muette — dit une fois par changement (comme porte_changee), gardé pour le détail de l'état integre.
@@ -59,7 +59,7 @@ export function jouerPorte(cmds: string[], e: EtatPorte, out: (l: string) => voi
     for (const l of dites) if (!e.analyse_dite?.includes(l)) out(l);
     e.analyse_dite = dites.length ? dites : undefined;
   }
-  e.portes = [...(e.portes ?? []), { ciblee: !!e.porte_rapide, ok, duree_s: Math.round((Date.now() - t0) / 100) / 10 }];
+  e.portes = [...(e.portes ?? []), { ciblee: !!e.porte_rapide && !repliJoue(cwd), ok, duree_s: Math.round((Date.now() - t0) / 100) / 10 }]; // L1149 (revue) : repliée sur la suite complète, pas comptée ciblée
   const raisons = sansVerdict(cwd, sha, avant, e.porte_rapide, excuses);
   if (!raisons.length) noterVerdict(cwd, sha, ok ? 0 : 1, new Date());
   else out(`porte du run : aucun verdict noté pour ${sha.slice(0, 7)} — ${raisons.join(' ; ')} : la porte n'a pas jugé ce commit seul, le hook pre-push exigera une porte de verify à ce sha`);

@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { parse } from 'yaml';
 import { lireBoucle, type BoucleRun } from '../../../scripts/regeneration.mjs';
 import { conforme, consigneQa, consigneRevue, ligneBoucle, ligneLivraison, lireQa, lireVerdictRevue, suiteBoucle, urlQa, verdictPose, type Boucle } from '../../../scripts/boucle-du-run.mjs';
+import { pousser } from '../../../scripts/boucle-du-run.mjs'; // L1149 : le push de la livraison, porte de livraison comprise
 import { CONSIGNE_FINI } from '../rapport.js';
 import { arreterGroupe, type AvecGroupe } from '../processus.js';
 
@@ -115,9 +116,9 @@ function livraisonPrevue(e: EtatBoucle): { oui: boolean; pourquoi?: string } {
 function livrer<T>(e: EtatBoucle, p: Prets<T>): void {
   const b = e.boucle!, debut = new Date().toISOString();
   try {
-    const push = jouer('git', ['push', 'origin', e.cible], e.repo, 10 * 60_000);
-    const d = push.ok ? jouer(process.execPath, [join(dirname(p.raf), 'cadence.js'), 'deliver'], e.repo, 2 * 3600_000) : null; // bin/cadence.js, à côté de bin/raf.js
-    const detail = !push.ok ? `push refusé : ${push.sortie.split('\n').at(-1)}` : d!.ok ? 'cadence deliver vert' : `cadence deliver rouge : ${d!.sortie.split('\n').slice(-3).join(' ; ')}`;
+    const cadence = join(dirname(p.raf), 'cadence.js'), push = pousser(jouer, cadence, e.repo, e.cible, p.out); // bin/cadence.js, à côté de bin/raf.js ; L1149 : porte de livraison si le sha n'a pas de verdict
+    const d = push.ok ? jouer(process.execPath, [cadence, 'deliver'], e.repo, 2 * 3600_000) : null;
+    const detail = !push.ok ? push.detail ?? `push refusé : ${push.sortie.split('\n').at(-1)}` : d!.ok ? 'cadence deliver vert' : `cadence deliver rouge : ${d!.sortie.split('\n').slice(-3).join(' ; ')}`;
     b.livraison = { ok: !!d?.ok, detail, duree_s: secondes(debut) }; p.sauver(); p.out(`livraison (L947) : ${detail}`);
     if (!d?.ok) return;
     const url = urlQa(yamlDe(e.repo));

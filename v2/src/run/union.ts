@@ -45,6 +45,10 @@ export function attributsUnion(wt: string): string {
 /** Les options de git qui fusionnent ces fichiers par union, à placer avant la sous-commande (`git ...argsUnion(wt) rebase …`). */
 export const argsUnion = (wt: string) => ['-c', `core.attributesFile=${attributsUnion(wt)}`];
 
+export const rebaseUnion = (wt: string, cible: string) => git(wt, ...argsUnion(wt), 'rebase', '-q', cible).status === 0; // L1149 (revue) : le rebase du worktree avec la fusion par union ; vrai s'il a abouti (sinon il reste en cours : à abandonner)
+const enUnion = (wt: string, fichiers: string[]) => git(wt, ...argsUnion(wt), 'check-attr', 'merge', '--', ...fichiers).stdout.split('\n') // ceux que le git du run fusionne par union
+  .filter((l) => l.endsWith(': merge: union')).map((l) => l.slice(0, -': merge: union'.length));
+
 /** Les blocs en conflit d'une fusion à trois sans union (`git merge-file --diff3`) qui ont des lignes de la base : une ligne modifiée des deux côtés.
  * Deux ajouts au même endroit (le cas de l'union) n'ont aucune ligne de la base. */
 const baseTouchee = (fusion: string) => [...fusion.matchAll(/^\|{7}[^\n]*\n([\s\S]*?)^={7}$/gm)].some((m) => m[1].trim() !== '');
@@ -59,10 +63,8 @@ export function unionsARelire(wt: string, cible: string): string[] {
   const noms = (de: string, a: string) => git(wt, 'diff', '--name-only', de, a).stdout.split('\n').filter(Boolean);
   const lot = new Set(noms(base, 'HEAD')), communs = noms(base, cible).filter((f) => lot.has(f));
   if (!communs.length) return [];
-  const opts = argsUnion(wt), dossierGit = git(wt, 'rev-parse', '--absolute-git-dir').stdout.trim();
-  const enUnion = git(wt, ...opts, 'check-attr', 'merge', '--', ...communs).stdout.split('\n')
-    .filter((l) => l.endsWith(': merge: union')).map((l) => l.slice(0, -': merge: union'.length));
-  return enUnion.filter((f) => {
+  const dossierGit = git(wt, 'rev-parse', '--absolute-git-dir').stdout.trim();
+  return enUnion(wt, communs).filter((f) => {
     const versions = [cible, base, 'HEAD'].map((rev, i) => {
       const r = git(wt, 'show', `${rev}:${f}`);
       const chemin = join(dossierGit, `cadence-union.${i}`);
@@ -73,6 +75,8 @@ export function unionsARelire(wt: string, cible: string): string[] {
   });
 }
 
+/** L1149 (revue) : ces fichiers, changés par le lot et par l'avance de la cible jusqu'à `cible`, empêchent-ils le rebase sans porte complète ? Non quand chacun est fusionné par union (la carte, où chaque lot ajoute sa ligne : les trois lots rendus le 11-12) et qu'aucune ligne de la base n'est modifiée des deux côtés ; oui pour tout autre fichier commun ou pour une union à relire (le rebase à porte complète la dit). */
+export const recouvrent = (wt: string, cible: string, f: string[]) => f.length > 0 && (enUnion(wt, f).length < f.length || unionsARelire(wt, cible).length > 0);
 /** La ligne du journal et du détail de fin pour les fichiers de unionsARelire. */
 export const ligneUnion = (cibleNom: string, sur: string, fichiers: string[]) => `fusion par union au rebase sur ${cibleNom} (${sur.slice(0, 7)}) : `
   + `une même ligne modifiée des deux côtés, les deux versions gardées sans conflit, fichiers : ${fichiers.join(', ')} — à relire (L970)`;

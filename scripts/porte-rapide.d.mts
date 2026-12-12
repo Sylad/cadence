@@ -10,7 +10,13 @@ export function choisir(racine: string, touches: string[], retires: string[], cf
 export function etapeTests(racine: string, depart: string, cfg: PorteRapide | null, yaml: unknown, complete: string[]): { commandes: string[]; ciblee: boolean; ligne?: string };
 export const AVANCE: string;
 export function etapeApresAvance(racine: string, jugee: string, cfg: PorteRapide | null, yaml: unknown, complete: string[]): ReturnType<typeof etapeTests>;
-export function jouer(liee: string, complete: string, io?: { out: (t: string) => void; err: (t: string) => void }): number;
+export function jouer(liee: string, complete: string, io?: { out: (t: string) => void; err: (t: string) => void }, repli?: string): number;
+export function repliJoue(racine: string): boolean;
 export function lirePorteJouee(commande: string): { liee: string; complete: string } | null;
-export interface SuiviCible { rebase(worktree: string, cible: string): true; etape: typeof etapeTests }
+export interface SuiviCible {
+  rebase(worktree: string, cible: string, sur: string): true;
+  cible<A extends unknown[]>(worktree: string, lire: (...args: A) => string, ...args: A): string;
+  etape: typeof etapeTests;
+  aJouer<E extends { worktree: string }>(cmds: string[], relire: (e: E, out: (l: string) => void, suivi: SuiviCible) => string[], e: E, out: (l: string) => void): string[];
+}
 export function suiviCible(): SuiviCible;

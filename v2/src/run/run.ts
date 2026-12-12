@@ -36,7 +36,7 @@ import { avancerSurDerives, commiterStart, lignesDerives } from './derives.js'; 
 import { gitAvecReessai, sousVerrouIntegration } from './integration.js'; // intégration sérialisée par dépôt, verrou git réessayé
 import { finBoucle, optionsBoucle, passeBoucle, repriseBoucle, type Boucle } from './boucle.js'; // L947 : revue, correction, verdicts, livraison et QA enchaînés (run.loop)
 import { copierDeps } from './deps.js'; import { connaissancesDuRun } from '../../../scripts/connaissances-run.mjs'; // node_modules et .venv liés en dur dans le worktree ; L1016 : les pièges vécus du projet
-import { argsUnion, attributsUnion, ligneUnion, unionsARelire } from './union.js'; // carte, notes de version et run.union fusionnés par union au rebase
+import { argsUnion, attributsUnion, ligneUnion, rebaseUnion, recouvrent, unionsARelire } from './union.js'; // carte, notes de version et run.union fusionnés par union au rebase
 import { debutProcessus, inscrireCreneau, occupantVivant, prendreVerrou, rendreVerrou, roleVerrou } from '../verrou.js';
 import { etapeDeSujet, noterEtape, SUJET_CONFLIT, SUJET_QA, SUJET_REVUE } from '../../../scripts/etapes-du-run.mjs';
 
@@ -331,14 +331,14 @@ const integrer = (e: Etat, br: string, cible: string, out: (l: string) => void) 
  * Seuls le plan et le registre des demandes, que la porte ne lit jamais, laissent intégrer sans la rejouer. */
 const dePlan = (f: string) => f === '.cadence/raf.yaml' || f.startsWith('docs/plan/') || f.startsWith('.cadence/demandes/');
 /** Issue #70 : la cible est passée de `cible` (vue par la porte) à `nouvelle` par des commits disjoints des fichiers du run, sans cadence.yaml (la porte) :
- * rebase sans conflit possible. Un run à commits de régénération ou de gel du formatage garde le chemin du rebase à porte rejouée (ils dépendent du départ). */
+ * rebase sans conflit possible. Un run à commits de régénération ou de gel du formatage garde le chemin du rebase à porte rejouée (ils dépendent du départ). L1149 (revue) : un fichier commun fusionné par union (la carte) ne compte pas, sauf union à relire (./union.ts, recouvrent). */
 function rebaserDisjoint(e: Etat, cible: string, nouvelle: string, out: (l: string) => void): NonNullable<Etat['cible_avancee']>[number] | null {
   if (regenerations(e, TRAILER_REGENERATION, TRAILER_GEL).length) return null;
   const run = new Set(fichiersGit(e.worktree, 'diff', '--name-only', '--no-renames', cible, 'HEAD'));
   const leurs = fichiersGit(e.repo, 'diff', '--name-only', '--no-renames', cible, nouvelle);
-  if (leurs.includes('cadence.yaml') || leurs.some((f) => run.has(f))) return null;
+  if (leurs.includes('cadence.yaml') || recouvrent(e.worktree, nouvelle, leurs.filter((f) => run.has(f)))) return null;
   const porte = git(e.worktree, 'rev-parse', '--short', 'HEAD'); retirerGelsNonSuivis(e.worktree, nouvelle).forEach((l) => out(l)); // L1076 : avant le rebase
-  const passe = essaiGit(e.worktree, 'rebase', '-q', nouvelle).status === 0; abandonnerRebase(e.worktree).forEach((l) => out(l)); if (!passe) return null; // L1076 : passé, les copies sont oubliées ; sinon rendues
+  const passe = rebaseUnion(e.worktree, nouvelle); abandonnerRebase(e.worktree).forEach((l) => out(l)); if (!passe) return null; // L1076 : passé, les copies sont oubliées ; sinon rendues
   return { sur: nouvelle, commits: Number(git(e.repo, 'rev-list', '--count', `${cible}..${nouvelle}`)), fichiers: leurs, porte, plan_seul: leurs.every(dePlan) };
 }
 const cibleAvancee = (e: Etat, a: NonNullable<Etat['cible_avancee']>[number]) => `${e.cible} a avancé pendant la porte sur des fichiers que le run ne touche pas `
@@ -361,7 +361,7 @@ function suite(e: Etat, o: Opts): Etat {
   const br = git(e.worktree, 'rev-parse', '--abbrev-ref', 'HEAD');
   let disjoints = 0;
   for (let rebase = 1, avance = suiviCible(); ;) { // L1149 : après un rebase disjoint, la porte rejouée est ciblée
-    let cible = git(e.repo, 'rev-parse', e.cible);
+    let cible = avance.cible(e.worktree, git, e.repo, 'rev-parse', e.cible); // L1149 (revue) : juste après un rebase disjoint, la cible de ce rebase
     const arret = rebaser(e, o, cible);
     if (arret) return arret;
     const reprise = repriseBoucle(e, prets(e, o, SUJET_REVUE)); if (typeof reprise !== 'string') return reprise; // L947 (revue M1) : reprise en revue, porte rejouée sur ses seules corrections
@@ -373,7 +373,7 @@ function suite(e: Etat, o: Opts): Etat {
       const { vieux, rouge } = environnementDuRun(e, o.out, r); // npm ci joué ici sans r, seul son échec est rendu ; L963 : un verrou du lot que npm ci refuse est un rouge
       if (vieux) { e.etat = 'environnement-perime'; e.detail = vieux; return fin(e, o); } // pas de rouge trompeur, pas de correction demandée à la session
       const g = rouge ? null : regenererRun(e, o.out), rouges2 = juges.rougeAvecConfig(e, rouge, g); // avant la porte, qui juge le commit intégré, données générées comprises ; L1073 : config jugée après
-      const p = rouges2 ? { ok: false, sortie: rouges2 } : g && !g.ok ? g : jouerPorte(cmds, e, o.out);
+      const p = rouges2 ? { ok: false, sortie: rouges2 } : g && !g.ok ? g : jouerPorte(avance.aJouer(cmds, commandesDuRun, e, o.out), e, o.out); // L1149 (revue) : relues après un commit de régénération
       const c = e.corrections?.at(-1), attendue = c?.verte === undefined ? c : undefined;
       if (p.ok) {
         correctionVerte(e, attendue, o.out);
@@ -395,7 +395,7 @@ function suite(e: Etat, o: Opts): Etat {
       if (!a) break;
       disjoints++;
       e.cible_avancee = [...(e.cible_avancee ?? []), a]; sauver(e); o.out(cibleAvancee(e, a));
-      if (!a.plan_seul) { rejouer = avance.rebase(e.worktree, cible); break; }
+      if (!a.plan_seul) { rejouer = avance.rebase(e.worktree, cible, a.sur); break; }
       cible = a.sur; refus = integrer(e, br, cible, o.out);
     }
     if (rejouer) continue;

@@ -6,7 +6,7 @@
 // Rien de propre à un dépôt : la commande liée vient du projet (`vitest related --run {files}`, `jest --findRelatedTests {files}`, …), dérivée seulement
 // d'une porte `[npx ]vitest run[ options]`. JavaScript sans dépendance, comme scripts/regeneration.mjs : src et v2 l'importent hors de leur rootDir.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,6 +26,9 @@ const estTest = (f) => TESTS.some((re) => re.test(f));
 /** Un fichier de code : ses tests viennent du lien d'import (commande liée) ; un autre fichier (page, données) a pour tests ceux qui citent son nom. */
 const CODE = /\.(?:[cm]?[jt]sx?|py|java|kt|cs|go|rs|rb|php|scala|vue|svelte)$/;
 const VITEST_RUN = /^(npx\s+)?vitest\s+run((?:\s+-[^\s;|&<>`]+)*)$/;
+/** L1149 (revue) : une commande liée qui porte `--root` (ou `-r`) : vitest résout les fichiers de `related` depuis cette racine, pas depuis le dossier
+ * courant (`--root=v2` et `v2/test/a.test.ts` : aucun test trouvé, la suite complète rejouée). Les fichiers lui sont donc passés en chemins absolus. */
+const RACINE_VITEST = /(?:^|\s)(?:--root|-r)(?:=|\s)/;
 
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const texte = (v) => typeof v === 'string' && v.trim() !== '';
@@ -131,7 +134,8 @@ export function choisir(racine, touches, retires, cfg, yaml = {}) {
   const prefixe = cfg.dir === '.' ? '' : `${cfg.dir}/`, dehors = touches.find((f) => !f.startsWith(prefixe));
   if (dehors) return { motif: `${dehors} hors de run.fastGate.dir (${cfg.dir})` };
   const vises = [...new Set([...touches, ...testsDeclares(yaml?.bounds, touches), ...lecteurs(racine, cfg.dir, touches)])]
-    .filter((f) => f.startsWith(prefixe) && existsSync(join(racine, f))).map((f) => f.slice(prefixe.length));
+    .filter((f) => f.startsWith(prefixe) && existsSync(join(racine, f)))
+    .map((f) => (RACINE_VITEST.test(cfg.command) ? join(racine, f) : f.slice(prefixe.length)));
   const lie = cfg.command.replace('{files}', vises.map(argShell).join(' '));
   return { fichiers: vises, commande: cfg.dir === '.' ? lie : `cd ${argShell(cfg.dir)} && ${lie}` };
 }
@@ -146,10 +150,20 @@ export function etapeTests(racine, depart, cfg, yaml, complete) {
   return etape(racine, depart, cfg, yaml, { complete, nom: 'porte rapide (run.fastGate)',
     quoi: (n) => `tests touchés par ${n} fichier(s) du lot ; la suite complète se joue à la porte de livraison (cadence verify --gate)` });
 }
+/** L1149 (revue) : le fichier que `--jouer` pose quand la commande liée n'a trouvé aucun test et que la suite complète a été jouée à sa place : dans le
+ * dossier git du worktree (un par run), nommé dans la commande — jamais lu d'une variable d'environnement, qu'une suite jouée par la porte hériterait. */
+const fichierRepli = (racine) => join(spawnSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: racine, encoding: 'utf8' }).stdout.trim(), 'cadence-porte-repli');
+/** Vrai quand la dernière porte ciblée jouée dans `racine` s'est repliée sur la suite complète ; la marque est retirée (lue une fois : avant la porte, ce
+ * qu'une porte coupée aurait laissé ; après, ce que cette porte a fait). */
+export function repliJoue(racine) {
+  const f = fichierRepli(racine), la = existsSync(f);
+  rmSync(f, { force: true });
+  return la;
+}
 function etape(racine, depart, cfg, yaml, { complete, nom, quoi }) {
   const s = selectionner(racine, depart, cfg, yaml);
   if (s.motif) return { commandes: complete, ciblee: false, ligne: `${nom} : suite complète jouée — ${s.motif}` };
-  const cmd = [process.execPath, SCRIPT, '--jouer', s.commande, '--sinon', complete.join(' && ')].map(argShell).join(' ');
+  const cmd = [process.execPath, SCRIPT, '--jouer', s.commande, '--sinon', complete.join(' && '), '--repli', fichierRepli(racine)].map(argShell).join(' ');
   return { commandes: [cmd], ciblee: true, ligne: `${nom} : ${quoi(s.fichiers.length)}` };
 }
 
@@ -170,21 +184,35 @@ export function etapeApresAvance(racine, jugee, cfg, yaml, complete) {
 }
 
 /**
- * L1149 : ce que le run retient d'un rebase sur une cible avancée par des fichiers disjoints, la porte venant de juger le lot : `jugee` (la cible d'alors)
- * et `tete` (le sha rebasé). Tant que HEAD est ce sha, l'étape des tests de la porte rejouée est ciblée (`etapeApresAvance` depuis `jugee`) ; HEAD a
- * bougé (correction, passe de revue, rebase sur une cible qui recouvre le lot, conflit résolu) : l'étape de la porte du run, comme avant (`etapeTests`).
+ * L1149 : ce que le run retient d'un rebase sur une cible avancée par des fichiers disjoints, la porte venant de juger le lot : `jugee` (la cible d'alors),
+ * `tete` (le sha rebasé) et `sur` (la cible sur laquelle il est rebasé). Tant que HEAD est ce sha, l'étape des tests de la porte rejouée est ciblée
+ * (`etapeApresAvance` depuis `jugee`) ; HEAD a bougé (correction, passe de revue, rebase sur une cible qui recouvre le lot, conflit résolu, commit de
+ * régénération) : l'étape de la porte du run, comme avant (`etapeTests`).
  */
 export function suiviCible() {
   const tetede = (racine) => spawnSync('git', ['rev-parse', 'HEAD'], { cwd: racine, encoding: 'utf8' }).stdout.trim();
-  let jugee, tete;
+  let jugee, tete, epingle, vue;
   return {
-    /** Après le rebase disjoint du `worktree`, dont la porte verte avait jugé `cible` ; vrai : la porte est à rejouer. */
-    rebase(worktree, cible) { jugee ??= cible; tete = tetede(worktree); return true; },
+    /** Après le rebase disjoint du `worktree` sur `sur`, dont la porte verte avait jugé `cible` ; vrai : la porte est à rejouer. */
+    rebase(worktree, cible, sur) { jugee ??= cible; tete = tetede(worktree); epingle = sur; return true; },
+    /**
+     * La cible du tour qui commence. Juste après un rebase disjoint, c'est la cible sur laquelle le lot vient d'être rebasé, pas la branche relue
+     * (`lire(...args)`) : si elle a encore avancé entre-temps, un rebase fait ici changerait HEAD et la porte complète serait rejouée ; la porte ciblée
+     * juge donc le sha rebasé, et l'avance de plus est vue à l'intégration, par le même chemin que la première. Une seule fois par rebase : le tour
+     * suivant (recouvrement, rebase de L723) relit la branche.
+     */
+    cible(worktree, lire, ...args) { const c = epingle; epingle = undefined; return c && tete === tetede(worktree) ? c : lire(...args); },
     /** L'étape des tests de la prochaine porte (mêmes arguments qu'etapeTests, `depart` : le départ du lot sur la cible). */
     etape(racine, depart, cfg, yaml, complete) {
-      if (tete !== tetede(racine)) jugee = undefined;
+      vue = tetede(racine);
+      if (tete !== vue) jugee = undefined;
       return jugee ? etapeApresAvance(racine, jugee, cfg, yaml, complete) : etapeTests(racine, depart, cfg, yaml, complete);
     },
+    /**
+     * Les commandes à jouer : `cmds`, choisies par `etape`, tant que HEAD est le commit qu'elle a vu ; sinon (un commit de régénération fait depuis :
+     * ses fichiers n'étaient pas dans la sélection) elles sont relues au commit que la porte va juger, par `relire(e, out, ce suivi)`.
+     */
+    aJouer(cmds, relire, e, out) { return tetede(e.worktree) === vue ? cmds : relire(e, out, this); },
   };
 }
 
@@ -192,19 +220,24 @@ export function suiviCible() {
  * commande. Le rejeu seul des rouges (scripts/rejeu-rouges.mjs) retrouve ainsi la suite dont la porte rapide tient lieu. */
 export function lirePorteJouee(commande) {
   const mots = [...commande.matchAll(/(?:'[^']*'|\\.|[^\s'\\])+/g)].map((m) => m[0].replace(/'([^']*)'|\\(.)/g, (_, q, e) => q ?? e));
-  return mots.length === 6 && mots[1] === SCRIPT && mots[2] === '--jouer' && mots[4] === '--sinon' ? { liee: mots[3], complete: mots[5] } : null;
+  const forme = mots.length === 6 || (mots.length === 8 && mots[6] === '--repli');
+  return forme && mots[1] === SCRIPT && mots[2] === '--jouer' && mots[4] === '--sinon' ? { liee: mots[3], complete: mots[5] } : null;
 }
 
-/** `--jouer <commande liée> --sinon <suite complète>` : la commande liée ; si son lanceur n'a trouvé aucun test, la suite complète. Code : celui de la dernière jouée. */
-export function jouer(liee, complete, io = { out: (t) => process.stdout.write(t), err: (t) => process.stderr.write(t) }) {
+/** `--jouer <commande liée> --sinon <suite complète> [--repli <fichier>]` : la commande liée ; si son lanceur n'a trouvé aucun test, la suite complète, et
+ * `repli` est posé (la porte du run ne compte pas ce passage comme ciblé). Code : celui de la dernière jouée. */
+export function jouer(liee, complete, io = { out: (t) => process.stdout.write(t), err: (t) => process.stderr.write(t) }, repli = undefined) {
   const r = spawnSync('bash', ['-c', liee], { encoding: 'utf8', maxBuffer: 256 << 20 });
   io.out(r.stdout ?? ''); io.err(r.stderr ?? '');
   if (!aucunTest(`${r.stdout}\n${r.stderr}`)) return r.status ?? 1;
   io.out('porte rapide : aucun test touché trouvé par la commande liée — suite complète jouée\n');
+  if (repli) writeFileSync(repli, '');
   return spawnSync('bash', ['-c', complete], { stdio: 'inherit' }).status ?? 1;
 }
 
 if (process.argv[1] === SCRIPT) {
-  const [quoi, liee, sinon, complete] = process.argv.slice(2);
-  if (quoi !== '--jouer' || !liee || sinon !== '--sinon' || !complete) { console.error('usage : porte-rapide.mjs --jouer <commande liée> --sinon <suite complète>'); process.exitCode = 2; } else process.exitCode = jouer(liee, complete);
+  const [quoi, liee, sinon, complete, option, repli] = process.argv.slice(2);
+  if (quoi !== '--jouer' || !liee || sinon !== '--sinon' || !complete || (option !== undefined && (option !== '--repli' || !repli))) {
+    console.error('usage : porte-rapide.mjs --jouer <commande liée> --sinon <suite complète> [--repli <fichier>]'); process.exitCode = 2;
+  } else process.exitCode = jouer(liee, complete, undefined, repli);
 }

@@ -121,3 +121,25 @@ export function ligneLivraison(b) {
   const qa = !b.qa ? '' : 'verdict' in b.qa ? ` · QA : ${b.qa.verdict}${b.qa.defauts !== null ? ` (${b.qa.defauts} défaut(s))` : ''}` : ` · QA non jouée : ${b.qa.non_jouee}`;
   return `livraison : ${b.livraison.detail}${qa}`;
 }
+
+/** Le refus du hook pre-push (src/push/push-guard.ts, gateRefusal) pour un sha sans verdict de porte ; le sha qu'il nomme est celui qu'il a refusé. Un
+ * verdict rouge n'est pas rejoué : la porte a jugé ce sha. Test : le message réel de gateRefusal est lu par ce motif. */
+export const SANS_VERDICT = /push refusé — ([0-9a-f]{7,64}) : aucun verdict de la porte pour ce sha/;
+const derniere = (t) => t.split('\n').at(-1);
+/**
+ * L1149 (revue) : le push de la livraison (`run.loop.deliver`). Un sha intégré après une porte qui n'a joué que des tests touchés (porte ciblée après une
+ * avance disjointe, porte rapide) ou sans porte rejouée (avance de plan seul) n'a pas de verdict : le hook pre-push refuse le push. La porte de
+ * livraison est alors jouée pour le sha que le hook a refusé (`cadence verify --gate --sha`, la suite complète, hors de la course à l'intégration),
+ * puis le push est retenté une fois. `jouer(cmd, args, cwd, délai)` rend `{ ok, sortie }` ; rend `{ ok, sortie, detail? }`, `detail` : ce qui s'est
+ * passé quand la porte de livraison a été jouée (rouge : rien n'est poussé ; verte et push en échec : le verdict est noté, le push reste à faire).
+ */
+export function pousser(jouer, cadence, repo, cible, out) {
+  const pousse = () => jouer('git', ['push', 'origin', cible], repo, 10 * 60_000), push = pousse();
+  const sha = push.ok ? null : SANS_VERDICT.exec(push.sortie)?.[1];
+  if (!sha) return push;
+  out(`livraison (L1149) : ${sha} intégré sans verdict de porte, refusé par le hook pre-push : porte de livraison jouée (cadence verify --gate --sha ${sha})`);
+  const porte = jouer(process.execPath, [cadence, 'verify', '--gate', '--sha', sha], repo, 2 * 3600_000);
+  if (!porte.ok) return { ok: false, sortie: porte.sortie, detail: `push non fait : porte de livraison rouge pour ${sha} (cadence verify --gate --sha ${sha}) : ${derniere(porte.sortie)}` };
+  const second = pousse();
+  return second.ok ? second : { ...second, detail: `push en échec après la porte de livraison verte de ${sha} (verdict noté) : ${derniere(second.sortie)}` };
+}

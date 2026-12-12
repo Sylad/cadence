@@ -168,7 +168,12 @@ The same mechanism serves a run **without** the key (L1149): once its gate is gr
 the run rebases and replays only a targeted gate — build and `analyse`, then the tests touched by the files of the lot and by the files that
 arrived on the target — instead of the full gate. The linked command is the one of `run.fastGate` when declared, else the one derived from
 `porte.test` (`[npx ]vitest run[ options]`); when none can be derived, or the selection is uncertain, the full gate is replayed and the run
-says why. See [cadence run](v2/2026-11-09-cadence-run.md#déroulé).
+says why. A file both sides append to and that is merged by union (`.cadence/carte.md`, `run.union`) does not count as a file of the lot,
+unless the same base line was changed on both sides. A linked command that carries `--root` (or `-r`) is given absolute paths: vitest
+resolves the files of `related` from its root, not from the current folder (a root set in the vitest config file is not read: declare
+`dir`). A targeted gate whose command finds no test replays the full suite and is recorded `ciblee: false` in `portes`. With
+`run.loop.deliver`, when the pre-push hook refuses the delivery push because the integrated sha has no verdict, the run plays
+`cadence verify --gate --sha <sha>` itself, then pushes again once. See [cadence run](v2/2026-11-09-cadence-run.md#déroulé).
 
 The gate of a run is played by the **installed** cadence: declare the key only once every machine runs a version that knows it.
 An older cadence refuses `cadence.yaml` (« run.fastGate inconnu ») and every run of the project ends red at its gate.

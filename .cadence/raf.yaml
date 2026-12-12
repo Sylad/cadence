@@ -7412,6 +7412,11 @@ lots:
     status: todo
     estimate: 0.25
     created: 2026-12-12
+  - id: L1176
+    title: "Économie de passes (D-66, précision du 12-12 21 h « vite et efficace… ET consommation de tokens ») — mesuré le 12-12 au journal du moteur : 42 runs lancés et 48 revues (19 conformes, 40 %) pour 13 lots intégrés, soit ~3,2 runs et ~3,7 revues par lot ; 19 défauts hors périmètre, dont 8 lots ouverts par le lead (L1168 à L1175, surtout des cas limites du banc), donc chaque revue nourrit la suivante. Deux mécanismes : (1) un défaut hors périmètre devient un lot seulement s'il a un scénario d'usage réel observable (sortie fausse, plantage, régression mesurée) ; sinon il va sur une seule liste de dette du projet, que le lead trie une fois par semaine ; (2) un lot à logique d'état (concurrence, cache, reprise) part sur Fable dès la 1re passe, au lieu d'y passer à la 3e. Mesure sur la semaine du 16-12 contre le 12-12 : revues par lot intégré < 2, lots ouverts par une revue par jour ≤ 2, jetons par lot intégré en baisse."
+    status: todo
+    estimate: 0.25
+    created: 2026-12-12
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

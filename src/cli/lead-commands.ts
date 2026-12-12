@@ -22,6 +22,7 @@ import { tourQuotaLines } from '../lead/quota-tour.js';
 import { tourRythmeLines } from '../lead/rythme.js';
 import { tourGardesLines } from '../gardes/tour-gardes.js';
 import { tourBancLines } from '../lead/bench-tour.js';
+import { tourEssaiLines } from '../lead/essai-tour.js';
 import { serviceVersionLines } from '../service-version.js';
 import { tourReviewLines } from '../review/review-advice.js';
 import { readPerf } from '../perf/perf-read.js';
@@ -228,6 +229,8 @@ export function cmdLead(c: EarlyCtx): number {
       // … L922 : le rythme du quota (⚠ quand la projection tombe avant la remise à zéro), les gardes débranchées, la connexion et les failles
       ...tourRythmeLines(io.env, parent, io.now().getTime(), cap), ...tourGardesLines(parent, io.env, roots, io.now()),
       ...tourBancLines(roots, io.env),
+      // … L1011 : un essai du banc (bras A-petit) sans décision, adopter ou retirer, avec ce qui reste à mesurer
+      ...tourEssaiLines(roots, io.env),
       // … puis les dépôts qu'une publication ou un banc tient (L956), avec ce qui reste bloqué : ceux que la ligne suivante saute (même registre)
       ...tourTenueLines(entries, io.env, io.now(), cadenceHome()),
     ]) io.out(l);

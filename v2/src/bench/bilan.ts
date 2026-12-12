@@ -19,7 +19,7 @@ export interface Classement { classe: Classe; cause: string; commits?: string[];
 /** Les critères de temps : sous la charge, ils ne mesurent rien. */
 export const CRITERES_TEMPS = ['temps total', 'temps des retouches'];
 /** L'instrument de mesure (banc, banc séquence, aide et aiguillage de cadence2) : un rouge corrigé par ces seuls fichiers était un défaut du banc, pas de cadence. */
-export const INSTRUMENT = ['v2/src/bench/', 'v2/src/sequence/', 'v2/src/cli.ts'];
+export const INSTRUMENT = ['v2/src/bench/', 'v2/src/sequence/', 'v2/src/cli.ts', 'scripts/temoins-calibrage.mjs']; // le script des témoins (L1089) : du banc aussi
 const instrument = (f: string) => INSTRUMENT.some((x) => f.startsWith(x));
 /** Au-delà de ces commits du noyau, ou de ce délai entre le rouge et le vert, la correction n'est que présumée (rouges vus clos 4 à 48 commits plus loin). */
 export const MAX_COMMITS_REELLE = 3;

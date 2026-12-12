@@ -6,6 +6,7 @@ import { complet, sequencesDe } from '../src/bench/complet.js';
 import { GARDE_DEPUIS, PUBLIE, statut } from '../src/bench/verdict.js';
 import { ioTest } from './cli.test.js';
 import { dossierTemp } from './temp.js';
+import { sequenceSansSortie } from './temoins.js';
 
 // L730 (D-22, Sylvain du 14-11 : « banc court, environ 3 heures avec juges, c'est complètement dingue ») : garde proportionnée.
 // Avant une publication, le banc mécanique suffit ; le banc complet (court avec juges puis séquence) passe le samedi ; rouge, il se signale
@@ -178,7 +179,7 @@ describe('cadence2 bench statut et verifier-publication (L730, L975)', () => {
     const r = dossierTemp('garde-l730-');
     writeFileSync(join(r, 'bras.yaml'), `A:\n  modele: opus\n  brief: b\ncadence-run:\n  modele: opus\n  brief: b\n`);
     writeFileSync(join(r, 'historique.jsonl'), `${h.join('\n')}\n`);
-    for (const s of sequences) mkdirSync(join(r, 'sequences', s), { recursive: true });
+    for (const s of sequences) sequenceSansSortie(r, s); // L1089 : des séquences qui se chargent (illisible, aucun vert ne compte)
     return r;
   };
   const ALERTE = /ne bloque pas la publication d'une version corrigée \(L903\) ; à rejouer vert, sur la version corrigée ou une suivante, au banc complet de la prochaine publication \(ou au banc ciblé s'il touche la séquence, L975\)/;

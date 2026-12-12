@@ -59,7 +59,7 @@ describe('après coup : la suite de l\'historique tranche', () => {
       .toEqual({ classe: 'régression réelle', cause: 'corrigée avant le vert du 2026-11-27-0836 (1 commit(s) de v2/ hors du banc, 15 h)', commits: ['aaa fix(L1): le run rend son rapport'],
         vert: '2026-11-27-0836-e2' });
     expect(classerPassage(r, [p('2026-11-27T07:36:00Z', 'e3', true)], depot, sansRapport)['tests d\'origine verts'].cause)
-      .toBe('banc corrigé : vert le 2026-11-27-0836 après 1 commit(s) du banc seulement (v2/src/bench/, v2/src/sequence/, v2/src/cli.ts)');
+      .toBe('banc corrigé : vert le 2026-11-27-0836 après 1 commit(s) du banc seulement (v2/src/bench/, v2/src/sequence/, v2/src/cli.ts, scripts/temoins-calibrage.mjs)'); // L1089 : le script des témoins est du banc
   });
   it('revue L912 : un vert lointain (7 jours) ou une longue suite de commits du noyau ne fait qu\'une régression présumée', () => {
     const r = p('2026-11-07T20:32:00Z', 'e1', false, ['temps total']);

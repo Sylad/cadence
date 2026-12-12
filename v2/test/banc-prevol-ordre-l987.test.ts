@@ -13,6 +13,7 @@ import { resteAJouer, type ResultatBanc } from '../src/bench/verdict.js';
 import type { ResultatSequence } from '../src/sequence/passage.js';
 import { ioTest } from './cli.test.js';
 import { dossierTemp } from './temp.js';
+import { sequenceSansSortie } from './temoins.js';
 
 const l = (o: Record<string, unknown> = {}) => JSON.stringify({ date: '2026-11-30T10:00:00Z', empreinte: 'e1', candidat: 'cadence-run', reference: 'A', modele_candidat: 'opus',
   bancs: ['1-a', '3-b', '7-c'], hebdo: false, frais: 0, vert: true, rouges: [], ...o });
@@ -111,7 +112,7 @@ describe('reprise : seule la partie que la garde n\'a pas verte sur l\'empreinte
 describe('bench complet avec pré-vol, ordre, reprise et délai du premier rouge (L987)', () => {
   const racine = (hist: string[], ...ids: string[]) => {
     const r = dossierTemp('complet-l987-');
-    for (const id of ids) mkdirSync(join(r, 'sequences', id), { recursive: true });
+    for (const id of ids) sequenceSansSortie(r, id); // L1089 : des séquences qui se chargent (illisible, aucun vert ne compte)
     writeFileSync(join(r, 'bras.yaml'), 'A:\n  modele: opus\n  brief: b\ncadence-run:\n  modele: opus\n  brief: b\n');
     if (hist.length) writeFileSync(join(r, 'historique.jsonl'), `${hist.join('\n')}\n`);
     return r;

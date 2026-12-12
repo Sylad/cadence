@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BancInvalide } from '../src/bench/banc.js';
@@ -233,6 +233,31 @@ const o = { cwd: ${JSON.stringify(src)} }; cp.execSync('git checkout -q solution
     expect(apres).toEqual([]);
     expect(echecs).toEqual(['processus de la répétition arrêté sans résultat (code 0)']);
     const ecrit = join(r, 'ecrit.mjs'); // l'enfant qui écrit : son résultat est lu
+    writeFileSync(ecrit, `import fs from 'node:fs'; fs.writeFileSync(process.argv.at(-1) + '.joue.json', JSON.stringify({ r: { run: 'neuf', sequence: 's1' } }));\n`);
+    await passageSequencesEnParallele(o, 1, { lanceur: ['node', ecrit], paralleles: 1 }, (x) => apres.push(x), (m) => echecs.push(m));
+    expect(apres).toEqual([{ run: 'neuf', sequence: 's1' }]);
+  });
+  it('seconde revue L1089 (second avis, réponse en retard) : l\'enfant détaché d\'un parent tué écrit après le départ du lancement suivant, dans la même minute — son résultat n\'est pas pris', async () => {
+    const r = racine(); writeFileSync(join(r, 'brief.md'), 'b');
+    writeFileSync(join(r, 'bras.yaml'), `A:\n  modele: opus\n  brief: ${join(r, 'brief.md')}\nC:\n  modele: opus\n  brief: ${join(r, 'brief.md')}\n`);
+    const o = { racine: r, id: 's1', ref: 'A', cand: 'C', juge: 'opus', exec: () => ({ stdout: '', code: 1 }), maintenant: new Date('2026-12-12T15:00:00Z'), empreinte: 'e', home: r,
+      out: () => {}, pret: () => null };
+    const vus = join(r, 'taches-vues.txt'), apres: unknown[] = [], echecs: string[] = [];
+    // 1er lancement : l'enfant (celui du parent tué) note où il écrira, et n'a pas encore fini
+    const ancien = join(r, 'ancien.mjs'); writeFileSync(ancien, `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(vus)}, process.argv.at(-1));\n`);
+    await passageSequencesEnParallele(o, 1, { lanceur: ['node', ancien], paralleles: 1 }, (x) => apres.push(x), (m) => echecs.push(m));
+    // 2e lancement, même minute : pendant que son enfant tourne, l'ancien écrit enfin son résultat ; le nouvel enfant, lui, s'arrête sans résultat
+    const neuf = join(r, 'neuf.mjs');
+    writeFileSync(neuf, `import fs from 'node:fs'; fs.appendFileSync(${JSON.stringify(vus)}, '\\n' + process.argv.at(-1));
+fs.writeFileSync(fs.readFileSync(${JSON.stringify(vus)}, 'utf8').split('\\n')[0] + '.joue.json', JSON.stringify({ r: { run: 'ancien', sequence: 's1' } }));\n`);
+    await passageSequencesEnParallele(o, 1, { lanceur: ['node', neuf], paralleles: 1 }, (x) => apres.push(x), (m) => echecs.push(m));
+    const [f1, f2] = readFileSync(vus, 'utf8').split('\n');
+    expect(f1).not.toBe(f2); // chaque lancement a sa tâche, donc son résultat
+    expect(existsSync(`${f1}.joue.json`)).toBe(true); // l'écriture tardive a bien eu lieu
+    expect(apres).toEqual([]);
+    expect(echecs).toEqual(['processus de la répétition arrêté sans résultat (code 0)', 'processus de la répétition arrêté sans résultat (code 0)']);
+    // et le résultat du nouvel enfant, écrit à côté de SA tâche, est toujours lu
+    const ecrit = join(r, 'ecrit2.mjs');
     writeFileSync(ecrit, `import fs from 'node:fs'; fs.writeFileSync(process.argv.at(-1) + '.joue.json', JSON.stringify({ r: { run: 'neuf', sequence: 's1' } }));\n`);
     await passageSequencesEnParallele(o, 1, { lanceur: ['node', ecrit], paralleles: 1 }, (x) => apres.push(x), (m) => echecs.push(m));
     expect(apres).toEqual([{ run: 'neuf', sequence: 's1' }]);

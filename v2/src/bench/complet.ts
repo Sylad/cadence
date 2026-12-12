@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { Io } from '../io.js';
 import { sequence } from '../sequence/cli.js';
 import { chargerSequence } from '../sequence/sequence.js';
-import { solutionsCourantes } from '../../../scripts/temoins-calibrage.mjs';
+import { codeFinal, solutionsCourantes } from '../../../scripts/temoins-calibrage.mjs';
 import { racineBanc, sequencesDe } from './banc.js';
 import { chargerBras } from './bras.js';
 import { bench, empreinte, PARALLELES, REPO } from './cli.js';
@@ -136,9 +136,9 @@ function optionsComplet(args: string[], io: Io, d: Deps, racine: string): { ids:
 async function mesurer(args: string[], io: Io, d: Deps, racine: string): Promise<number> {
   const o = optionsComplet(args, io, d, racine);
   if (typeof o === 'number') return o;
-  const hist = existsSync(join(racine, 'historique.jsonl')) ? readFileSync(join(racine, 'historique.jsonl'), 'utf8').split('\n') : [];
+  const f = join(racine, 'historique.jsonl'), lire = () => (existsSync(f) ? readFileSync(f, 'utf8').split('\n') : []), hist = lire();
   const emp = d.empreinte?.() ?? 'inconnue';
-  const parties = aJouer({ hist, ids: o.ids, tout: args.includes('--tout'), emp, racine, io });
+  const q = { ids: o.ids, tout: args.includes('--tout'), emp, racine }, parties = aJouer({ ...q, hist, io });
   if (!parties.length) return rienARejouer(io, d);
   const frequences = ordreParRouges(hist, parties), ordre = frequences.map((f) => f.partie);
   io.out(`banc complet : ${ordre.map((p) => (p === COURT ? 'court' : `séquence ${p}`)).join(', ')} (${PUBLIE.candidat} contre ${PUBLIE.reference})`);
@@ -153,8 +153,8 @@ async function mesurer(args: string[], io: Io, d: Deps, racine: string): Promise
   if (cause === null) delai(null);
   direRestes(racine, io);
   if (cause === 2) return 2;
-  await d.bench(['statut'], io);
-  return cause ? 1 : 0;
+  await d.bench(['statut'], io); // puis L1089 : une partie reprise verte au départ que la garde redemande à la fin rend 1, jamais 0
+  return codeFinal(cause, { jouees: parties, court: COURT, ids: o.ids }, () => aJouer({ ...q, hist: lire(), io: { ...io, out: () => {} } }), io.err);
 }
 
 /**

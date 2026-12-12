@@ -4,8 +4,10 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { cheminReglages, libererReglages, type Executeur } from '../src/session/claude.js';
 import { dossierTranscripts } from '../src/bench/fuites.js';
+import { preparer } from '../src/bench/preparer.js';
 import { empreinteUtilisateur, passageSequences } from '../src/sequence/passage.js';
 import { dossierTemp } from './temp.js';
+import { ligneDuPassage } from '../../scripts/temoins-calibrage.mjs';
 
 /** Une seule répétition de la séquence. */
 const passageSequence = (o: Parameters<typeof passageSequences>[0]) => passageSequences(o, 1)[0];
@@ -316,6 +318,24 @@ describe('passage d\'une séquence', () => {
     passageSequence(opts(r, espion)); // tirage 0 : T est la base
     expect(sh(projet, 'git rev-parse main').trim()).not.toBe(base); // la branche a bien avancé
     expect(temoins).toEqual({ T: false, U: true }); // le témoin « sans changement » reste au commit validé
+  });
+  it('seconde revue L1089 (second avis) : la base avance jusqu\'à la solution entre la validation et la préparation des bras — les bras partent du commit validé, comme le témoin', () => {
+    const { r, d } = racine(), sec = join(r, 'secrets', 'sequences', 's1', 'sequence-secrets.yaml'), projet = join(r, 'projet');
+    sh(projet, `git checkout -q -b solution && echo lot > solution.txt && git add solution.txt && ${GIT} commit -q -m solution && git checkout -q main`);
+    writeFileSync(sec, `${readFileSync(sec, 'utf8')}reference: solution\nsorties:\n  1: [cartouche à 3 h]\n`);
+    writeFileSync(join(dirname(sec), 'mesure.md'), '## Écran\nnpm run start:local\n');
+    const base = sh(projet, 'git rev-parse main').trim(), { exec } = faux(r, d, {});
+    const poses: { base: string; clone: string; travailFait: boolean }[] = [];
+    const prep: typeof preparer = (b, clone, ...reste) => {
+      if (!poses.length) sh(projet, 'git reset -q --hard solution'); // base: main avance juste avant le premier clone d'un bras
+      preparer(b, clone, ...reste);
+      poses.push({ base: b.base, clone: clone.split('/').at(-1)!, travailFait: existsSync(join(clone, 'solution.txt')) });
+    };
+    const res = passageSequence({ ...opts(r, exec), prep });
+    expect(sh(projet, 'git rev-parse main').trim()).not.toBe(base); // la branche a bien avancé
+    expect(poses.slice(0, 2)).toEqual([{ base, clone: 'c1', travailFait: false }, { base, clone: 'c2', travailFait: false }]); // jamais « main », jamais le travail déjà fait
+    expect(res.base_temoin).toBe(base); // la base des témoins, gardée avec la solution dans le résultat et la ligne d'historique
+    expect(ligneDuPassage(res)).toEqual({ sequence: 's1', run: res.run, solution: sh(projet, 'git rev-parse solution').trim(), base_temoin: base }); // ce que la ligne d'historique en retient
   });
 
   it('L993 : séquence visible avec ecran: — la même recette au brief des deux bras à chaque étape, posée à côté de chaque clone ; temps « app + Playwright » par étape', () => {

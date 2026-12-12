@@ -3,6 +3,8 @@
 // aucun bras : elle est « non mesurable ». Lu par v2 (juges.ts, sequence.ts, verdict.ts) ; JavaScript sans dépendance,
 // comme scripts/verrou-banc.mjs ; déclaration : temoins-calibrage.d.mts.
 import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** Ce que chaque témoin dit au rapport, et le verdict qu'il doit obtenir. */
 export const LIBELLE_TEMOIN = { vide: 'sans changement (la base)', reference: 'solution de référence' };
@@ -39,8 +41,12 @@ export function temoinsEnDefaut(temoins, n) {
  */
 export function solutionDeReference(source, base, brut) {
   if (brut === undefined || brut === null || brut === '') return { refus: 'manquant' };
-  // YAML lit `reference: 1234567` comme un nombre (et 12e4567 comme Infinity) : le champ est là, mais pas en texte (revue L1089)
-  if (typeof brut !== 'string') return { refus: `écrit ${String(brut)}, que YAML lit comme un ${typeof brut} et non comme un texte : le mettre entre guillemets (reference: "…")` };
+  // YAML lit `reference: 1234567` comme un nombre (et 12e4567 comme Infinity) : le champ est là, mais pas en texte (revue L1089).
+  // Le message dit la valeur LUE, et qu'elle l'est : `0123456` se lit 123456 et `00e1234` se lit 0, ce n'est pas ce qui est écrit.
+  if (typeof brut !== 'string') {
+    const lu = typeof brut === 'number' ? `le nombre ${String(brut)}` : `un ${Array.isArray(brut) ? 'tableau' : typeof brut} (${JSON.stringify(brut)})`;
+    return { refus: `YAML lit la valeur écrite comme ${lu}, pas comme un texte : la mettre entre guillemets (reference: "…")` };
+  }
   let panne = null;
   const git = (...a) => {
     const r = spawnSync('git', a, { cwd: source, encoding: 'utf8' });
@@ -78,23 +84,70 @@ export function calibrage(a, tirage) {
 }
 
 /** La cause d'un échec à poser un témoin, toutes ses lignes : execFileSync met « Command failed: git clone … » en ligne 1 et la cause
- * donnée par git (dépôt illisible, commit absent) après (revue L1089) ; bornée pour le rapport. */
-export const causeEchec = (message) => message.split('\n').map((l) => l.trim()).filter(Boolean).join(' — ').slice(0, 600);
+ * donnée par git (dépôt illisible, commit absent) après (revue L1089) ; bornée pour le rapport à MAX_CAUSE caractères. Trop longue,
+ * elle garde son début et sa FIN (« début … fin ») : la cause de git est à la fin, et une commande aux chemins profonds remplissait
+ * seule la borne (seconde revue L1089). */
+export const MAX_CAUSE = 600;
+export const causeEchec = (message) => {
+  const s = message.split('\n').map((l) => l.trim()).filter(Boolean).join(' — '), tete = 200, lien = ' … ';
+  return s.length <= MAX_CAUSE ? s : `${s.slice(0, tete)}${lien}${s.slice(s.length - (MAX_CAUSE - tete - lien.length))}`;
+};
 
-/** Ce qu'une ligne d'historique d'une séquence retient de son passage : l'id, le run et la solution de référence contre laquelle ses
- * témoins ont été jugés (absente sans sortie) ; la garde et la reprise du banc complet comparent ce sha à la référence courante. */
-export const ligneDuPassage = (r) => ({ sequence: r.sequence, run: r.run, ...(r.reference ? { solution: r.reference } : {}) });
+/** Ce contre quoi les témoins d'un passage ont été jugés, en un texte comparable : la solution de référence ET la base (deux sha,
+ * donc jamais confondus avec un autre couple) ; `undefined` sans solution (séquence sans sortie, ligne d'avant les témoins). Une base
+ * qui avance sous la même solution change le témoin « sans changement » : le vert d'avant ne vaut plus (seconde revue L1089). */
+const jugeContre = (solution, base) => (solution ? `${solution} sur ${base ?? 'base inconnue'}` : undefined);
 
-/** La solution de référence courante de chaque séquence `ids` de `racine` (`charger` : chargerSequence), `undefined` pour une séquence
- * sans sortie ou qui ne se charge plus : un vert jugé contre une autre solution, ou avant les témoins, ne compte plus (revue L1089). */
+/** Ce qu'une ligne d'historique d'une séquence retient de son passage : l'id, le run, la solution de référence contre laquelle ses
+ * témoins ont été jugés et la base de ces témoins (absentes sans sortie) ; la garde et la reprise du banc complet comparent ces deux
+ * sha à ceux de la séquence courante. */
+export const ligneDuPassage = (r) => ({ sequence: r.sequence, run: r.run,
+  ...(r.reference ? { solution: r.reference, ...(r.base_temoin ? { base_temoin: r.base_temoin } : {}) } : {}) });
+
+/** Ce contre quoi chaque séquence `ids` de `racine` serait jugée maintenant (`charger` : chargerSequence) : sa solution de référence
+ * et sa base (`jugeContre`), `undefined` pour une séquence sans sortie, `null` pour une séquence qui ne se charge plus. Les deux ne se
+ * confondent pas (seconde revue L1089) : sans sortie, un vert sans solution compte ; illisible, AUCUN vert ne compte, puisque rien
+ * ne dit si elle déclare des sorties. */
 export const solutionsCourantes = (racine, ids, charger) => Object.fromEntries(ids.map((id) => {
-  try { return [id, charger(racine, id).reference]; } catch { return [id, undefined]; }
+  try { const s = charger(racine, id); return [id, jugeContre(s.reference, s.baseTemoin)]; } catch { return [id, null]; }
 }));
 
-/** Une ligne d'historique jugée contre la solution courante de sa séquence : vrai hors séquence, sans `solutions` (aucune exigence),
- * ou pour une séquence qui n'est plus à la racine ; sinon le sha de la ligne doit être celui de la référence courante. */
+/** Une ligne d'historique jugée contre la solution et la base courantes de sa séquence : vrai hors séquence, sans `solutions` (aucune
+ * exigence), ou pour une séquence qui n'est plus à la racine ; sinon ses deux sha doivent être ceux de la séquence courante. */
 export const memeSolution = (solutions, l) => l.type !== 'sequence' || !solutions || !Object.hasOwn(solutions, l.sequence ?? '')
-  || solutions[l.sequence ?? ''] === l.solution;
+  || solutions[l.sequence ?? ''] === jugeContre(l.solution, l.base_temoin);
+
+/** Ce que la garde exige, sans la comparaison des solutions : pour LEVER une alerte (règle 2), un rejeu vert compte quelle que soit la
+ * solution contre laquelle il a été jugé ; sinon l'alerte levée reviendrait dès que `reference:` change ou que la séquence ne se
+ * charge plus (seconde revue L1089). Seule la publication (règle 4) et la reprise comparent la solution. */
+export const sansSolutions = (publie) => publie && { ...publie, solutions: undefined };
+
+/** Le dossier des tâches d'UN lancement en parallèle, neuf à chaque appel, sous `taches` (celui du run et de la séquence). Dans la
+ * même minute (même run), ni le résultat laissé par un passage d'avant, ni celui qu'écrit en retard l'enfant détaché d'un parent tué
+ * (SIGKILL) ne sont lus par le lancement suivant : chacun écrit à côté de SA tâche (seconde revue L1089). */
+export const dossierDuLancement = (taches) => {
+  mkdirSync(taches, { recursive: true });
+  return mkdtempSync(join(taches, 'lancement-'));
+};
+
+/** Les parties reprises comme vertes au départ d'un banc complet (`repris`) qui sont de nouveau à jouer à sa fin (`encore`). */
+export const reprisPerimes = (repris, encore) => repris.filter((p) => encore.includes(p));
+
+/**
+ * Le code de retour d'un banc complet qui a mesuré : 1 s'il a un rouge (`cause`), et 1 aussi quand une partie reprise comme déjà verte
+ * au départ (parmi `court` et `ids`, hors de `jouees`) est redemandée par la garde à la fin (`encore()`, relu alors seulement) : la
+ * référence d'une séquence, sa base, bras.yaml ou l'historique ont changé pendant le banc, et la garde refuserait la publication
+ * (seconde revue L1089 : il rendait 0). La cause est dite par `err`. Sinon 0.
+ */
+export function codeFinal(cause, { jouees, court, ids }, encore, err) {
+  if (cause) return 1;
+  const repris = [court, ...ids].filter((p) => !jouees.includes(p)), perimes = repris.length ? reprisPerimes(repris, encore()) : [];
+  if (!perimes.length) return 0;
+  const noms = perimes.map((p) => (p === court ? 'court' : `séquence ${p}`)).join(', ');
+  err(`bench complet : ${noms} repris comme déjà vert au départ, mais la garde ne l'admet plus à la fin `
+    + '(référence, base, bras.yaml ou historique changés pendant le banc) : relancer le banc complet');
+  return 1;
+}
 
 /** Une preuve telle que la relecture la lit et la rapproche : blancs ramenés à une espace, bouts retirés (revue L1089 : « A B » et
  * « A  B » sont la même preuve ; rapprochées sur leur texte d'origine, deux verdicts contraires validaient les deux témoins). */

@@ -1,7 +1,7 @@
 import type { Taille } from './banc.js';
 import { lignesTailleDiff, type Mesure } from './bras.js';
 import { avisLu, type Jugement, type Meca } from './juges.js';
-import { memeSolution } from '../../../scripts/temoins-calibrage.mjs';
+import { memeSolution, sansSolutions, type Solutions } from '../../../scripts/temoins-calibrage.mjs';
 
 /** Mesure sans juge IA d'un bras (bancs micro et mécanique, sans-juge.ts). */
 /** `rejoue` : la mesure rouge du premier passage, sous la charge des autres bancs ; les champs sont alors ceux du rejeu seul.
@@ -379,7 +379,7 @@ const duComplet = (x: Ligne) => x.type === 'sequence' || (!x.niveau && x.eclair_
  * été arbitrés (2.0.3 à 2.0.8 publiées sur dossier) : la règle 1 ne les compte pas. Une constante, pas un réglage. */
 export const GARDE_DEPUIS = '2026-11-15T00:00:00+01:00';
 /** Ce que la garde exige : candidat et référence ; `sequences` : les séquences de la racine, toutes jouées par le banc complet de l'empreinte ; `solutions` (L1089) : la solution de référence courante de chacune, celle contre laquelle ses témoins doivent avoir été jugés. */
-export type Publie = { candidat: string; reference: string; sequences?: string[]; solutions?: Record<string, string | undefined> };
+export type Publie = { candidat: string; reference: string; sequences?: string[]; solutions?: Solutions };
 
 /**
  * Banc complet (C-1 pour chacun) : le DERNIER passage court de l'empreinte couvrant 1, 3 et 7 est vert, mesure un vrai candidat avec le modèle
@@ -407,7 +407,7 @@ function completDeLEmpreinte(h: Ligne[], empreinte: string, reel: (m: Ligne | un
  *     le banc mécanique ne suffit pas. Le banc complet, coûteux en quota, ne tourne que là, une fois par version de v2 ; le reste du temps,
  *     le banc ciblé (`bench cible`) ne joue que les séquences que touche le diff de v2/.
  */
-function gardeEnQuatreRegles(h: Ligne[], empreinte: string, reel: (m: Ligne | undefined) => m is Ligne, publie?: Publie) {
+function gardeEnQuatreRegles(h: Ligne[], empreinte: string, reel: (m: Ligne | undefined) => m is Ligne, publie?: Publie, leve = reel) {
   const { courtOk, m, seqs } = completDeLEmpreinte(h, empreinte, reel);
   // Toutes les séquences attendues (celles de la racine) ont un run sur l'empreinte : un `bench complet --sequences X` ne publie pas seul.
   const completOk = courtOk
@@ -419,8 +419,8 @@ function gardeEnQuatreRegles(h: Ligne[], empreinte: string, reel: (m: Ligne | un
   const rejoue = (rg: Ligne): boolean => {
     const apres = h.slice(h.indexOf(rg) + 1).filter(duComplet);
     return rg.type === 'sequence'
-      ? seqOk(apres.filter((y) => y.type === 'sequence' && (y.sequence ?? '') === (rg.sequence ?? '')), (s) => reel(s) && s.vert)
-      : apres.some((y) => y.type !== 'sequence' && reel(y) && y.vert);
+      ? seqOk(apres.filter((y) => y.type === 'sequence' && (y.sequence ?? '') === (rg.sequence ?? '')), (s) => leve(s) && s.vert)
+      : apres.some((y) => y.type !== 'sequence' && leve(y) && y.vert); // leve (L1089) : sans regarder la solution de référence
   };
   const enAttente = rouges.filter((rg) => !rejoue(rg));
   // (3) et (4) : l'alerte ne compte pas dans la publication ; seul le banc complet de l'empreinte publie
@@ -445,7 +445,7 @@ export function statut(historique: string[], maintenant: Date, empreinte: string
   const depuisSamedi = h.filter((x) => parisJour(new Date(x.date)).jour >= sam);
   const dernier = lues.at(-1);
   const reel = passageReel(modeles, publie);
-  const { enAttente, publication_ok } = gardeEnQuatreRegles(h, empreinte, reel, publie);
+  const { enAttente, publication_ok } = gardeEnQuatreRegles(h, empreinte, reel, publie, passageReel(modeles, sansSolutions(publie)));
   const rouge = enAttente.at(-1);
   const autres = [...new Set(enAttente.slice(0, -1).map(quoi))].filter((q) => !rouge || q !== quoi(rouge));
   const alerte = rouge ? `banc complet rouge le ${parisJour(new Date(rouge.date)).jour} sur l'empreinte ${rouge.empreinte} (${quoi(rouge)}${rouge.rouges?.length ? ` : ${rouge.rouges.join(', ')}` : ''})${autres.length ? ` ; aussi rouge depuis : ${autres.join(', ')}` : ''}` : undefined;

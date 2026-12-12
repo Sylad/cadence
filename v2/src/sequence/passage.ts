@@ -32,7 +32,7 @@ export interface MesureEtape {
 export interface Base { suite: { passes: number; total: number }; build_ok: boolean; maintenabilite: ReturnType<typeof maintenabilite> }
 export interface ResultatSequence { run: string; sequence: string; clones: Record<string, string>; base: Record<string, Base>; etapes: Record<string, MesureEtape[]>; jugement: Jugement | null;
   /** R36 : réglages utilisateur changés depuis le début du passage, recontrôlés avant les juges. R35 : nombre de sorties attendues déclarées. */ reglages_utilisateur?: string[]; sorties_attendues?: number;
-  /** L1098 : pourquoi les juges n'ont pas rendu. L1089 : sha de la solution de référence (témoin « oui ») de ce passage. */ jugement_echec?: string; reference?: string }
+  /** L1098 : pourquoi les juges n'ont pas rendu. L1089 : sha de la solution de référence (témoin « oui ») de ce passage. */ jugement_echec?: string; reference?: string; base_temoin?: string }
 type Opt = { racine: string; id: string; ref: string; cand: string; juge: string; exec: Executeur; maintenant: Date; empreinte: string; home: string; out: (l: string) => void;
   repetition?: number; repetitions?: number; prep?: typeof preparer; pret?: (b: Record<string, DefBras>) => string | null; jscpd?: string[]; delaiMs?: number; garderClones?: boolean; tirage?: () => number; horloge?: () => Date;
   /** Lu après chaque répétition ; vrai, les répétitions restantes ne se jouent pas (le banc complet, dès que le run ne peut plus être vert). */ arreter?: () => boolean;
@@ -153,7 +153,7 @@ function jouerBuild(x: Ctx, c: string, k: number): boolean {
 /** Étape 0 : clone à la base, suite (doit tourner) et build de référence. */
 function preparerBras(x: Ctx, b: string): Base {
   signaler(x, 0, 'préparation', 0);
-  (x.o.prep ?? preparer)(bancEtape(x.s, x.s.etapes[0], x.s.base), x.clones[b], x.delai);
+  (x.o.prep ?? preparer)(bancEtape(x.s, x.s.etapes[0], x.s.baseTemoin ?? x.s.base), x.clones[b], x.delai); // L1089 : la base validée (sha), celle du témoin, pas la branche
   const r = jouerSuite(x, b, 0);
   if ('erreur' in r) throw new Error(`suite du projet à la base (${nomClone(x, b)}) : ${r.erreur}`);
   x.prec[b] = r.statuts;
@@ -288,7 +288,7 @@ function passer(o: Opt, bras: Record<string, DefBras>, s: Sequence): ResultatSeq
     const jugement = o.prevol ? null : juger(dernier, x.clones, dirJuge, o.juge, o.exec, tirage, demandesDuJuge(s), sortiesCalibrees(s, o));
     const reglages_utilisateur = [...new Set([...avantJuges, ...reglagesChanges(x)])], clones = Object.fromEntries(noms.map((b) => [nomClone(x, b), b])); // M3 : avant ET après les juges
     const res: ResultatSequence = { run, sequence: s.id, clones, base, etapes, jugement, reglages_utilisateur, sorties_attendues: s.sorties.length };
-    res.reference = s.reference; // L1089 (D-87) : le témoin « oui » de ce passage, absent sans sortie (JSON.stringify l'omet)
+    Object.assign(res, { reference: s.reference, base_temoin: s.baseTemoin }); // L1089 (D-87) : témoin « oui » et base du « non », absents sans sortie
     Object.assign(res, echecDuJuge(dirJuge)); // L1098 : vide si jugé ou pré-vol
     writeFileSync(join(dir, 'resultat.json'), JSON.stringify(res, null, 2));
     return res;

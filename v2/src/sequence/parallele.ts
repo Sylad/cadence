@@ -1,7 +1,7 @@
 // L902 (D-39) : les répétitions d'une séquence jouées en même temps, chacune dans son processus, avec ses clones (`r<k>/c1`, `c2`) et ses ports.
 // Le banc complet ne s'en sert que quand le banc de bruit admet le parallèle (../bench/parallele.ts) ; sinon `passageSequences`, en série.
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { chargerBras, executeurClaude } from '../bench/bras.js';
@@ -9,6 +9,7 @@ import { archiver, enParallele, horlogeAPas, pretAPasser, verrouiller } from '..
 import { avecPorts } from '../bench/ports.js';
 import { passer, RepetitionInterrompue, runId, type MesureEtape, type Opt, type ResultatSequence } from './passage.js';
 import { chargerSequence } from './sequence.js';
+import { dossierDuLancement } from '../../../scripts/temoins-calibrage.mjs';
 
 const REPO = join(import.meta.dirname, '..', '..', '..');
 
@@ -52,7 +53,7 @@ type Lancement = { t: TacheRepetition; f: string; voie: number; out: (l: string)
 
 /** Une répétition dans son processus (groupe à lui, pour l'arrêter avec ses sessions) ; un enfant mort sans résultat rend la cause. */
 function repetitionDansEnfant(e: EnfantsSequence, { t, f, voie, out, vivant }: Lancement): Promise<JoueRepetition> {
-  rmSync(`${f}.joue.json`, { force: true }); writeFileSync(f, JSON.stringify(e.pas_horloge_ms ? { ...t, pas_horloge_ms: e.pas_horloge_ms } : t)); // L1089 : jamais le résultat d'un passage d'avant
+  writeFileSync(f, JSON.stringify(e.pas_horloge_ms ? { ...t, pas_horloge_ms: e.pas_horloge_ms } : t)); // dans le dossier de CE lancement (L1089)
   return new Promise((fin) => {
     let erreur: string | undefined, fini = false;
     const finir = (cause?: string) => { if (!fini) { fini = true; fin(lireJoue(f, cause)); } };
@@ -127,8 +128,7 @@ export async function passageSequencesEnParallele(o: Opt, n: number, e: EnfantsS
   for (const sig of SIGNAUX) process.on(sig, surSignal);
   try {
     const { reference, baseTemoin } = chargerSequence(o.racine, o.id); // invalide : refusée avant tout processus ; L1089 : référence et base épinglées pour les enfants
-    const run = runId(o), dir = join(o.racine, 'runs', run, o.id, 'taches');
-    mkdirSync(dir, { recursive: true });
+    const run = runId(o), dir = dossierDuLancement(join(o.racine, 'runs', run, o.id, 'taches')); // L1089 : un dossier neuf par lancement
     await enParallele(Array.from({ length: n }, (_, i) => i + 1), e.paralleles, async (k, voie) => {
       if (stop) { s.arretees.push(k); return; }
       const t = tache(o, k, n, bras, { reference, baseTemoin });

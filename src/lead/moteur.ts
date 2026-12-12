@@ -6,12 +6,13 @@
 // son lot. L'état est sur disque : un redémarrage ne perd rien.
 import type { Day } from '../dates.js';
 import { RafError, type Lot } from '../plan/plan-types.js';
-import { leadTourEntries, type TourEntry } from './lead.js';
+import { leadTourEntries, readLeadSalon, type TourEntry } from './lead.js';
 import { prochainLot, type Suivant } from './suivant.js';
 import { disponibilite, type Disponibilite } from './lancement.js';
 import { heureOuverte, trouverMoteur, type ConfigMoteur, type MachineMoteur } from './moteur-config.js';
 import { ecartDeVersion, enCours, enGraceNonVus, etatMachine, jouer, projetsParRacine, type Echec, type EtatMachine, type RunVu } from './moteur-machines.js';
-import { nommerRuns, recupererFinis, reprendreLancements, REFUS_MAX } from './moteur-suivi.js';
+import { dirDe, nommerRuns, recupererFinis, reprendreLancements, REFUS_MAX } from './moteur-suivi.js';
+import { lancerDetache, revues, type LancerRevue } from './moteur-revues.js';
 import { gitRoot } from '../git.js';
 import { dirname, resolve } from 'node:path';
 import {
@@ -369,7 +370,8 @@ const texteDouteux = (n: number): string =>
  * met les trous à jour et écrit l'état. Rend les lignes à imprimer.
  */
 export function passage(
-  parent: string, today: Day, o: { env: NodeJS.ProcessEnv; now: Date; horloge: () => Date; home: string; depth?: number; identite?: () => string },
+  parent: string, today: Day,
+  o: { env: NodeJS.ProcessEnv; now: Date; horloge: () => Date; home: string; depth?: number; identite?: () => string; lancerRevue?: LancerRevue },
 ): string[] {
   const cfg = trouverMoteur(parent);
   if (!cfg) throw new RafError(`moteur : aucune clé moteur: dans le cadence.yaml de ${parent} ni de ses parents (docs/moteur.md)`);
@@ -386,6 +388,10 @@ export function passage(
     nommerRuns(p, vues);
     recupererFinis(p, vues);
     noterRuns(p, vues);
+    // L1167/t2 : avec le salon, chaque run fini est relu par une session jetable (au plus moteur.revues à la fois)
+    if (cfg.revues > 0 && readLeadSalon(parent) === 'on') {
+      revues({ ...p, places: cfg.revues, dirDe: (projet) => dirDe(p, projet), lancer: o.lancerRevue ?? lancerDetache });
+    }
     const ouverte = heureOuverte(cfg.heures, o.now);
     // les sondes ne sont lues qu'une fois, et seulement si une machine a une place libre à l'heure ouverte
     const sondes: { lu?: Disponibilite | null } = {};

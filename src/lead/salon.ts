@@ -11,9 +11,9 @@ export const TOUR_COURT_MAX = 30;
 
 type Evenement = ReturnType<typeof lireJournal>[number];
 
-/** Les événements du journal du moteur qui s'adressent au lead : trou signalé, lot fini, lancement refusé ou douteux, récupération en échec. */
+/** Les événements du journal du moteur qui s'adressent au lead : trou signalé, lot fini, revue rendue (L1167/t2), lancement refusé ou douteux, récupération en échec. */
 function auLead(e: Evenement): boolean {
-  return e.type === 'signal' || e.type === 'fini' || e.type === 'refus' || e.type === 'douteux' || (e.type === 'recupere' && e.cause !== undefined);
+  return e.type === 'signal' || e.type === 'fini' || e.type === 'revue' || e.type === 'refus' || e.type === 'douteux' || (e.type === 'recupere' && e.cause !== undefined);
 }
 
 const hhmm = (a: string): string => `${a.slice(11, 16)} UTC`;
@@ -23,6 +23,7 @@ const lotDe = (e: { projet?: string; lot?: string }): string => `${e.projet ?? '
 function ligneMoteur(e: Evenement): string {
   const sur = e.machine ? ` sur ${e.machine}` : '';
   if (e.type === 'signal') return `moteur ${hhmm(e.a)} : ⚠ trou de ${e.minutes ?? '?'} min${sur} : ${e.cause ?? '?'}`;
+  if (e.type === 'revue') return `REVUE ${lotDe(e)} : ${e.cause ?? '?'} → ${e.fichier ?? '?'}`;
   if (e.type === 'fini') return `moteur ${hhmm(e.a)} : FINI ${lotDe(e)}${sur}${e.run ? ` (run ${e.run})` : ''}`;
   if (e.type === 'recupere') return `moteur ${hhmm(e.a)} : ⚠ récupération de ${lotDe(e)}${sur} en échec : ${e.cause}`;
   return `moteur ${hhmm(e.a)} : ${e.type === 'refus' ? 'lancement refusé' : 'lancement douteux'} ${lotDe(e)}${sur} : ${e.cause ?? '?'}`;

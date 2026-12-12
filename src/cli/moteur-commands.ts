@@ -7,9 +7,10 @@ import { RUN_SESSION_VAR } from '../proc.js';
 import { cadenceHome } from '../registre/registry.js';
 import { marquerLus, oublier, passage } from '../lead/moteur.js';
 import { bilan, jourLocal } from '../lead/moteur-etat.js';
+import { revoir } from '../lead/moteur-revues.js';
 import type { EarlyCtx } from './context.js';
 
-const USAGE = 'usage : cadence moteur passe [dossier] [--depth n] | moteur bilan [--jour AAAA-MM-JJ] [--json] | moteur oublier <projet:lot> | moteur lu <projet:lot|tout>';
+const USAGE = 'usage : cadence moteur passe [dossier] [--depth n] | moteur bilan [--jour AAAA-MM-JJ] [--json] | moteur oublier <projet:lot> | moteur lu <projet:lot|tout> | moteur revoir <dépôt> <lot> <branche> <sha> <fichier>';
 
 /** `moteur passe [dossier] [--depth n]` : un passage depuis le dossier parent. */
 function passe(c: EarlyCtx, home: string): number {
@@ -63,6 +64,12 @@ export function cmdMoteur(c: EarlyCtx): number {
   if (rest[0] === 'passe') return passe(c, home);
   if (rest[0] === 'bilan') return bilanJour(c, home);
   if (rest[0] === 'lu') return lu(c, home);
+  // L1167/t2 : la revue jetable qu'un passage lance en processus détaché (moteur-revues.ts) ; jouable à la main pour rejouer une revue
+  if (rest[0] === 'revoir' && rest.length === 6) {
+    const [, depot, lot, branche, sha, fichier] = rest as [string, string, string, string, string, string];
+    io.out(`VERDICT: ${revoir({ depot: resolve(io.cwd, depot), lot, branche, sha, fichier: resolve(io.cwd, fichier) }, io.env, io.now())}`);
+    return 0;
+  }
   if (rest[0] !== 'oublier' || rest.length !== 2 || !rest[1]!.includes(':')) throw new RafError(USAGE);
   io.out(oublier(home, rest[1]!) ? `${rest[1]} oublié : le moteur peut le tirer de nouveau` : `${rest[1]} : rien à oublier`);
   return 0;

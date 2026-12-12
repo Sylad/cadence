@@ -39,9 +39,11 @@ export interface ConfigMoteur {
   signal: number;
   /** Minutes pendant lesquelles un lot lancé compte comme en cours même absent de l'état de sa machine (le run démarre) (3). */
   grace: number;
+  /** L1167/t2 : revues jetables tenues à la fois, avec `lead.salon: on` (2) ; 0 : le moteur ne relit rien. */
+  revues: number;
 }
 
-const CLES = ['machines', 'heures', 'signal', 'grace'];
+const CLES = ['machines', 'heures', 'signal', 'grace', 'revues'];
 const CLES_MACHINE = ['id', 'places', 'lancer', 'etat', 'recuperer', 'version', 'delai'];
 
 /** `HH:MM` → minutes depuis minuit ; `24:00` admis comme fin de journée. */
@@ -100,7 +102,9 @@ export function lireMoteur(file: string, v: unknown): ConfigMoteur {
   if (double) throw new RafError(`moteur.machines : l'id ${double.id} est déclaré deux fois`);
   if (v.heures != null && !Array.isArray(v.heures)) throw new RafError('moteur.heures doit être une liste de plages « HH:MM-HH:MM »');
   const heures = ((v.heures as unknown[] | undefined) ?? []).map(lirePlage);
-  return { file, machines, heures, signal: minutesCle(v.signal, 'signal', 10), grace: minutesCle(v.grace, 'grace', 3) };
+  const revues = v.revues ?? 2;
+  if (typeof revues !== 'number' || !Number.isInteger(revues) || revues < 0) throw new RafError('moteur.revues doit être un entier ≥ 0');
+  return { file, machines, heures, signal: minutesCle(v.signal, 'signal', 10), grace: minutesCle(v.grace, 'grace', 3), revues };
 }
 
 /** La clé `moteur:` du cadence.yaml le plus proche qui la déclare, depuis `start` en remontant (comme `lancement:`) ; null sans clé. */

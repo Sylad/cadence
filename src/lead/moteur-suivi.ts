@@ -143,7 +143,7 @@ function retirerDouteux(p: Suivi, l: Lance, vues: Map<string, EtatMachine>): voi
 }
 
 /** Le dossier d'un projet du tour, sinon celui de la clé `moteur:`. */
-const dirDe = (p: Suivi, projet: string): string => p.entries.find((e) => e.row.project === projet)?.dir ?? dirname(p.cfg.file);
+export const dirDe = (p: Pick<Suivi, 'entries' | 'cfg'>, projet: string): string => p.entries.find((e) => e.row.project === projet)?.dir ?? dirname(p.cfg.file);
 
 /** Joue la commande `recuperer` de la machine d'un lot fini, s'il y en a une ; un échec est journalisé et dit. */
 function recuperer(p: Suivi, l: Lance): void {

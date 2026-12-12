@@ -32,6 +32,11 @@ export interface Lance {
    * dans l'état d'un passage mort, le lot est repris `douteux` par le passage suivant.
    */
   enLancement?: { pid: number; start?: string };
+  /**
+   * L1167/t2 : la revue jetable du lot fini (moteur-revues.ts) — lancée à `a`, son fichier, le sha relu et le porteur de sa session ; `verdict`
+   * et `fin` quand elle a rendu ; `sans` : pas de revue (branche du run introuvable, lot déjà intégré).
+   */
+  revue?: { a: string; fichier: string; sha?: string; pid?: number; start?: string; verdict?: string; fin?: string; sans?: string };
 }
 
 /** Le porteur d'un passage joué par ce processus : son pid et son heure de démarrage (comme le verrou du passage). */
@@ -78,7 +83,7 @@ export interface EtatMoteur {
  */
 interface Evenement {
   a: string;
-  type: 'lance' | 'refus' | 'douteux' | 'fini' | 'recupere' | 'ouverture' | 'trou' | 'signal' | 'question';
+  type: 'lance' | 'refus' | 'douteux' | 'fini' | 'recupere' | 'ouverture' | 'trou' | 'signal' | 'question' | 'revue';
   machine?: string;
   projet?: string;
   lot?: string;
@@ -87,6 +92,8 @@ interface Evenement {
   /** Les projets sautés par le tirage (ouverture, signal et fermeture d'un trou). */
   sautes?: Saute[];
   minutes?: number;
+  /** Le fichier d'une revue jetable rendue (`revue`, L1167/t2) ; son verdict est dans `cause`. */
+  fichier?: string;
 }
 
 const dossierMoteur = (home: string): string => join(home, 'moteur');

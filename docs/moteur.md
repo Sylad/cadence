@@ -19,6 +19,7 @@ moteur:
   heures: ['07:00-23:30']      # optional: open hours, local time; a range may cross midnight ('22:00-06:00'); none: always open
   signal: 10                   # optional: minutes before a hole is reported to the lead (10)
   grace: 3                     # optional: minutes a launched lot counts as running while its machine does not show it yet (3)
+  revues: 2                    # optional: throwaway reviews at the same time with lead.salon: on (2); 0: no review (L1167/t2)
   machines:
     - id: big                  # the same id as in the lancement: probes, if any
       places: 2                # runs at the same time (1)
@@ -141,6 +142,20 @@ then), taken out (plain refusal) or kept `douteux`. A pass killed while `lancer`
 (`⚠ lancement de proj:L12 sur mini à 15:12 UTC interrompu (passage arrêté pendant la commande) : le run a peut-être démarré, vérifier
 sur mini`) and follows it as any `douteux` launch: seen running or finished, a launch like any other; never seen, taken out with no
 FINI and no `recuperer`.
+
+## Reviews of finished runs (salon, L1167/t2)
+
+With `lead.salon: on` ([the salon](lead.md#the-salon-leadsalon)) and `revues` above 0, each pass reviews the finished runs, so that the
+lead's session never does: a lot finished (step 3 above) whose run branch (`cadence/run-<run id>`, else `lot/<lot>` as a remote `recuperer` brings it back) is in the lot's repository and not yet
+in its current branch gets a **throwaway review** — a detached `cadence moteur revoir`, at most `revues` at the same time, the next one
+leaving when one hands back. It writes `<parent of the repository>/.cadence/revues/<repository>-<lot>.md` (a `/` of the lot written `_`;
+the review it replaces kept as `<…>.prec.md`): a header `projet:`, `lot:`, `sha:` (the head of the run branch), `date:`, then `---`, then
+the report of `claude -p --agent cadence:code-reviewer` run in a throwaway worktree at that sha (read tools and commands, no edit; killed
+after 50 min), then the second opinion of [`cadence relecture`](config.md) when the project's `review.second` asks for one. The file always
+ends with a `VERDICT: conforme | non conforme | indécis` line, the one `cadence run` reads for its escalation; a second opinion `non
+conforme` after a `conforme` review adds its own. The pass that sees the session over prints, journals (`revue`) and sends the salon
+one line: `REVUE alpha:L12 : non conforme → /…/.cadence/revues/alpha-L12.md`. A finished lot without a run branch, or already
+integrated, is not reviewed (`pas de revue pour alpha:L12 : …`, not sent to the salon). Its output goes to `<…>.log` next to the file.
 
 ## Bilan and oublier
 

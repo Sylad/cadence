@@ -6921,7 +6921,9 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-07
-    review: { date: 2026-12-12, verdict: "non conforme : revue auto 5bc59d51 (.cadence/revues/cadence-L1094.md), reporté sur main 0271e1ca", commit: 0271e1ca597e7fb48d70f440af783132a4c8f82b, time: "17:02" }
+    review: { date: 2026-12-12, verdict: "non conforme : revue auto 8be56f59 (.cadence/revues/cadence-L1094.md), reporté sur main 9ceb2e2c", commit: 9ceb2e2c3bd32ef99e8ce9a461940d73cc427f92, time: "18:44" }
+    prior_reviews:
+      - { date: 2026-12-12, verdict: "non conforme : revue auto 5bc59d51 (.cadence/revues/cadence-L1094.md), reporté sur main 0271e1ca", commit: 0271e1ca597e7fb48d70f440af783132a4c8f82b, time: "17:02" }
   - id: L1095
     title: "D-56 (nettoyage pour un nouveau venu) : un seul arbre de sources — le noyau de cadence run et du banc vit encore dans v2/ (v2/src ~6 400 lignes, son package.json, son node_modules, son dist, ses tests et son budget.json) à côté de src/ (~31 000 lignes) ; bin/cadence.js importe ../v2/dist/cli.js. Ranger v2/src sous src/ (ex. src/run, src/bench, src/sequence), un seul build, une seule config de tests, un seul verrou de dépendances, budget de lignes repris ; aucune commande ni option ne change (mineure 3.x, pro prévenu avant) ; docs/v2 renommé. Vécu 07-12 : Sylvain découvre que les sources sont dans « v2 » alors que cadence est en 3.0.0 ; le banc ciblé de L1082 refusé faute d'un second build (v2/dist plus ancien que v2/src). Mesure : un seul npm run build, un seul npm ci, plus aucun chemin v2/ dans le paquet publié, porte et banc verts"
     status: todo

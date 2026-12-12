@@ -10,10 +10,21 @@ const crees: string[] = [], rediriges: Record<string, string | undefined>[] = []
 /** Ce que fait la fin du fichier de test : TMPDIR, TEMP et TMP rendus (redirigerTmp), puis chaque dossier créé supprimé. */
 export function nettoyerTemp(): void {
   for (const avant of rediriges.splice(0).reverse()) for (const [n, v] of Object.entries(avant)) { if (v === undefined) delete process.env[n]; else process.env[n] = v; }
+  const rates: unknown[] = [];
   for (const d of crees.splice(0)) {
-    if (!existsSync(d)) continue; // créé sous un dossier redirigé déjà supprimé avec lui
+    try { supprimer(d); } catch (e) { rates.push(e); } // un dossier qui résiste n'empêche pas de supprimer les suivants
+  }
+  if (rates.length) throw rates[0];
+}
+/** Droits rendus puis suppression. Un processus lancé par le test et pas encore mort (run tué, sous charge) peut reposer la lecture seule de ses réglages
+ *  (`<clone>.reglages`, 0500) entre le chmod et la suppression : on rejoue les deux, cinq fois au plus, avant de laisser l'erreur sortir. */
+function supprimer(d: string): void {
+  for (let essai = 1; existsSync(d); essai++) { // absent : créé sous un dossier redirigé déjà supprimé avec lui
     try { execFileSync('chmod', ['-R', 'u+rwx', d]); } catch { /* déjà parti */ }
-    rmSync(d, { recursive: true, force: true });
+    try { rmSync(d, { recursive: true, force: true }); } catch (e) {
+      if (essai >= 5) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200 * essai);
+    }
   }
 }
 afterAll(nettoyerTemp);

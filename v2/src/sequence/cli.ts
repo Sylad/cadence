@@ -10,7 +10,8 @@ import type { preparer } from '../bench/preparer.js';
 import { passageSequences, type MesureEtape, type ResultatSequence } from './passage.js';
 import { passageSequencesEnParallele, repetitionEnfant, type EnfantsSequence } from './parallele.js';
 import { join } from 'node:path';
-import { conclureSequence, echecRepetition } from './verdict.js';
+import { conclureSequence, cumulPerdu, echecRepetition } from './verdict.js';
+import { arretees, raisonPerdu, sautees, type Perdu } from '../../../scripts/sorties-cumul.mjs'; // revue L1093
 import { rejuger } from './rejuger.js';
 import { signalerHooksNotification } from '../bench/notifications.js';
 
@@ -21,22 +22,8 @@ const REPO = new URL('../../../', import.meta.url).pathname, LANCEUR = join(REPO
 
 const option = (args: string[], nom: string): string | undefined => { const i = args.indexOf(`--${nom}`); return i >= 0 ? args[i + 1] : undefined; };
 
-/** Avec `--arret-au-rouge`, le passage s'arrête après une répétition rouge (le run ne peut plus être vert) ; sinon il joue tout. */
-const arretAuRouge = (args: string[], verts: boolean[]): (() => boolean) => (args.includes('--arret-au-rouge') ? () => verts.includes(false) : () => false);
-/** La ligne « SAUTÉ — » des répétitions non jouées après un rouge, ou rien. */
-function sautees(id: string, n: number, verts: boolean[]): string[] {
-  const rouge = verts.indexOf(false) + 1, k = verts.length + 1;
-  if (k > n || rouge === 0) return [];
-  return [`SAUTÉ — séquence ${id} : ${k < n ? `répétitions ${k} à ${n}/${n} non jouées` : `répétition ${k}/${n} non jouée`}, la répétition ${rouge} est rouge : le run ne peut plus être vert`];
-}
-
-/** La ligne « SAUTÉ — » des répétitions arrêtées en parallèle (L902) après une répétition rouge, ou rien. */
-function arretees(id: string, n: number, ks: number[], verts: { k: number; vert: boolean }[]): string[] {
-  const rouge = verts.find((v) => !v.vert)?.k;
-  if (!ks.length || rouge === undefined) return [];
-  return [`SAUTÉ — séquence ${id} : ${ks.length > 1 ? `répétitions ${ks.join(', ')}/${n} arrêtées` : `répétition ${ks[0]}/${n} arrêtée`}, la répétition ${rouge} est rouge : le run ne peut plus être vert`];
-}
-
+/** Avec `--arret-au-rouge`, le passage s'arrête dès que le run ne peut plus être vert ; sinon il joue tout. */
+export const arretAuRouge = (args: string[], p: Perdu): (() => boolean) => (args.includes('--arret-au-rouge') ? () => raisonPerdu(p) !== null : () => false);
 /** Substitutions des tests : faux claude, « prêt à passer », jscpd ; `enfants` : lanceur des répétitions jouées en parallèle ; `decision` : celle du parallèle (L902). */
 export type Dep = { version?: string; exec?: Executeur; prep?: typeof preparer; pret?: () => string | null; jscpd?: string[]; delaiMs?: number; empreinte?: string; horloge?: () => Date;
   enfants?: Omit<EnfantsSequence, 'paralleles'>; decision?: DecisionParallele };
@@ -91,13 +78,16 @@ function aLaFois(id: string, par: number, n: number, x: { racine: string; mainte
 type Conclure = { racine: string; id: string; ref: string; cand: string; n: number; emp: string; modele: string; alias: Record<string, string>; version: string; juge: string; io: Io };
 /** Ce qui suit chaque répétition (rapport, historique, ligne VERT/ROUGE), et les verdicts dans l'ordre de fin (`verts`) et par répétition (`parK`). */
 export function conclusions(c: Conclure) {
-  const verts: boolean[] = [], parK: { k: number; vert: boolean }[] = [], { racine, id, ref, cand, n, emp, modele, io } = c;
+  const verts: boolean[] = [], parK: { k: number; vert: boolean }[] = [], { racine, id, ref, cand, n, emp, modele, io } = c, perdu: Perdu = { parK, cumul: null };
   const finies: ResultatSequence[] = []; // L1093 : par numéro de répétition ; la dernière finie juge les sorties au cumul de toutes
   const noter = (k: number, vert: boolean) => { verts.push(vert); parK.push({ k, vert }); };
   const apres = (r: ResultatSequence, repetition: number) => {
-    finies[repetition - 1] = r;
+    const avec = [...finies]; avec[repetition - 1] = r;
     const v = conclureSequence(racine, r, ref, cand, { maintenant: io.now(), empreinte: emp, modele_candidat: modele, repetition, repetitions: n, alias: c.alias, version: c.version,
-      juge: c.juge, out: io.out, cumul: { rs: finies.filter(Boolean), n } });
+      juge: c.juge, out: io.out, cumul: { rs: avec.filter(Boolean), n } });
+    finies[repetition - 1] = r; // revue L1093 : au cumul des suivantes seulement une fois son rapport écrit (une écriture en échec la rend « non terminée »)
+    const raison = perdu.cumul ? null : cumulPerdu(finies.filter(Boolean), ref, cand, n);
+    if (raison) perdu.cumul = { k: repetition, raison };
     noter(repetition, v.vert);
     io.out(`${v.vert ? 'VERT' : 'ROUGE'} — séquence ${id}, répétition ${repetition}/${n}, run ${r.run} : ${racine}/rapports/${r.run}-${r.sequence}-r${repetition}.md`);
   };
@@ -106,7 +96,7 @@ export function conclusions(c: Conclure) {
     noter(repetition, echecRepetition(racine, ligne).vert);
     io.err(`ROUGE — séquence ${id}, répétition ${repetition}/${n} non terminée : ${message}`);
   };
-  return { verts, parK, apres, echec };
+  return { verts, parK, perdu, apres, echec };
 }
 
 /** Usage faux, même bras, empreinte inconnue ou HOME vide : le refus écrit, et vrai ; sinon faux. */
@@ -129,9 +119,9 @@ async function passer(args: string[], io: Io, dep: Dep): Promise<number> {
   const alias = aliasDe(racine), modele = alias[cand] ?? '', version = dep.version ?? versionClaude(); // version au lancement
   const juge = option(args, 'juge') ?? 'opus', k = aLaFois(id!, par, n, { racine, maintenant, dep, io });
   if (k === null) return 2;
-  const { verts, parK, apres, echec } = conclusions({ racine, id: id!, ref, cand, n, emp, modele, alias, version, juge, io });
+  const { verts, perdu, apres, echec } = conclusions({ racine, id: id!, ref, cand, n, emp, modele, alias, version, juge, io });
   signalerHooksNotification(io.env, io.out); // L1074
-  const o = { racine, id, ref, cand, juge, exec: dep.exec ?? executeurClaude, maintenant, empreinte: emp, home: String(io.env.HOME), arreter: arretAuRouge(args, verts),
+  const o = { racine, id, ref, cand, juge, exec: dep.exec ?? executeurClaude, maintenant, empreinte: emp, home: String(io.env.HOME), arreter: arretAuRouge(args, perdu),
     out: io.out, ...(dep.pret && { pret: dep.pret }), jscpd: dep.jscpd, prep: dep.prep, delaiMs: dep.delaiMs, horloge: dep.horloge, garderClones: args.includes('--garder-clones') };
   let arretes: number[] = [];
   try {
@@ -141,6 +131,6 @@ async function passer(args: string[], io: Io, dep: Dep): Promise<number> {
     const m = e instanceof Error ? e.message : String(e);
     io.err(`cadence2 bench sequence : ${m}`); return REFUS.test(m) ? 2 : 1;
   }
-  (k > 1 ? arretees(id, n, arretes, parK) : sautees(id, n, verts)).forEach((l) => io.out(l));
+  (k > 1 ? arretees(id!, n, arretes, perdu) : sautees(id!, n, verts, perdu)).forEach((l) => io.out(l));
   return verts.length === n && verts.every(Boolean) ? 0 : 1;
 }

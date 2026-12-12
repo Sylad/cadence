@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { BARRE_SPEC, BRUIT_MAX, ligneHistorique, mediane, parisJour, type Critere, type Verdict } from '../bench/verdict.js';
 import { avisLu, type SortieJugee } from '../bench/juges.js';
 import { ligneDuPassage, temoinsEnDefaut, type LignePassage } from '../../../scripts/temoins-calibrage.mjs';
+import { sortiesDuCumul, sortiesMelees } from '../../../scripts/sorties-cumul.mjs'; // revue L1093
 import { enteteEnvironnement, environnement, modelesExacts, passagePrecedent, versionClaude } from '../bench/environnement.js';
 import type { MesureEtape, ResultatSequence } from './passage.js';
 import { lignesTailleDiff, pairesEtapes } from '../bench/bras.js'; // L1090
@@ -114,6 +115,8 @@ function sortiesCumul(rs: ResultatSequence[], ref: string, cand: string): Criter
   const nom = 'sorties attendues vérifiées', plus = rs.length > 1, tenues = new Map<number, Tenue>(), parts = rs.map((r) => sortiesDe(r, ref, cand, tenues));
   const seuil = `≥ ${ref}${plus ? `, au cumul des ${rs.length} répétitions, sans sortie que ${ref} tient à chacune et que ${cand} rate à chacune (L1093)` : ''}`;
   const seuls = [...new Set(parts.flatMap((p) => p.seuls))], hors = [...new Set(parts.flatMap((p) => p.hors))];
+  const melees = plus && sortiesMelees(rs, ref, cand); // revue L1093 : un enfant parallèle relit la séquence
+  if (melees) return { nom, valeur: `non mesuré : ${melees}`, seuil, ok: false, bloquant: true };
   const note = hors.length ? ` ; non mesurable des deux côtés, non compté : ${hors.join(' ; ')}` : '';
   if (seuls.length) return { nom, valeur: `non mesuré : ${seuls.join(' ; ')}${note}`, seuil, ok: false, bloquant: true };
   const n = somme(parts.map((p) => p.n)), total = (f: (p: (typeof parts)[number]) => number | undefined) => {
@@ -125,6 +128,13 @@ function sortiesCumul(rs: ResultatSequence[], ref: string, cand: string): Criter
   const perdues = plus ? [...tenues.values()].filter((t) => t.cand === 0 && t.ref === t.mesuree).map((t) => t.nom) : [];
   const perte = perdues.length ? ` ; ratée à chaque répétition par ${cand}, tenue à chacune par ${ref} : ${perdues.join(' ; ')}` : '';
   return { nom, valeur: `${sur(oc)} contre ${sur(or)}${perte}${note}`, seuil, ok: oc !== undefined && or !== undefined && oc >= or && !perdues.length, bloquant: true };
+}
+
+/** Revue L1093 (`--arret-au-rouge`) : pourquoi le cumul de `n` > 1 répétitions est déjà rouge, quelles que soient les suivantes, ou null. */
+export function cumulPerdu(rs: ResultatSequence[], ref: string, cand: string, n: number): string | null {
+  if (n < 2 || !rs.some((r) => r.sorties_attendues)) return null;
+  const seuls = rs.flatMap((r) => sortiesDe(r, ref, cand, new Map()).seuls);
+  return sortiesMelees(rs, ref, cand) ?? (seuls.length ? `sorties attendues non mesurées au cumul : ${seuls.join(' ; ')}` : null);
 }
 
 /** Au cumul une fois les `n` répétitions finies ; avant, cette répétition seule, indicatif (L1093). */
@@ -173,7 +183,7 @@ export function verdictSequence(r: ResultatSequence, ref: string, cand: string, 
   const n = (x: number | null) => (x === null ? 'non mesuré' : `${x}`);
   const c = (nom: string, valeur: string, seuil: string, ok: boolean): Critere => ({ nom, valeur, seuil, ok, bloquant: true });
   const rc = regs(cand), rr = regs(ref), hc = meca(cand)?.caches_passes, hr = meca(ref)?.caches_passes, ac = attendu(cand), ar = attendu(ref);
-  const ns = r.sorties_attendues ?? 0;
+  const ns = sortiesDuCumul(r, cumul);
   const derniere = et(cand).at(-1), reglages = [...new Set([...(r.reglages_utilisateur ?? []), ...bras.flatMap((b) => et(b).flatMap((e) => e.reglages_utilisateur ?? []))])];
   const criteres: Critere[] = [
     c('au moins une étape', `${ref} [${ks(ref)}] · ${cand} [${ks(cand)}]`, '≥ 1, les mêmes étapes pour les deux bras', et(cand).length >= 1 && ks(cand) === ks(ref)),
@@ -247,7 +257,8 @@ export function conclureSequence(racine: string, r: ResultatSequence, ref: strin
   const env = environnement(e.version ?? versionClaude(), e.alias ?? {}, [ref, cand].flatMap((b) => (r.etapes[b] ?? []).map((x) => ({ ...x.mesure, bras: b }))), { alias: e.juge ?? '?', jugements: [r.jugement] }); // le dernier argument : les juges
   const entete = enteteEnvironnement(env, passagePrecedent(racine, nom)); mkdirSync(join(racine, 'rapports'), { recursive: true });
   writeFileSync(`${base}.md`, rapportSequence(r, ref, cand, v, { date: parisJour(e.maintenant).jour, empreinte: e.empreinte, repetition, repetitions, environnement: entete }));
-  writeFileSync(`${base}.json`, JSON.stringify({ verdict: v, environnement: env, resultat: r }, null, 2)); if (entete[0].startsWith('⚠')) e.out?.(entete[0]); // ⚠ sur la sortie aussi
+  writeFileSync(`${base}.json`, JSON.stringify({ verdict: v, environnement: env, repetition, repetitions, resultat: r }, null, 2)); // repetitions : revue L1093
+  if (entete[0].startsWith('⚠')) e.out?.(entete[0]); // ⚠ sur la sortie aussi
   appendFileSync(join(racine, 'historique.jsonl'), `${ligneSequence(v, { date: e.maintenant.toISOString(), empreinte: e.empreinte, candidat: cand, reference: ref, modele_candidat: e.modele_candidat, ...ligneDuPassage(r), repetition, repetitions, modeles_exacts: modelesExacts(env) })}\n`);
   return v;
 }

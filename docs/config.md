@@ -76,6 +76,7 @@ lead:
   arret: 19:30/20:00        # the evening deadlines, local time — absent by default (L904)
   reprise: "06:00"          # launches resume in the morning — default 06:00 (L922)
   rythme: on                # on | off — the quota pace line of lead tour, default on (L922)
+  salon: off                # on | off — the salon, default off (L1167)
 ```
 
 | Key | Default | Effect | Tour line |
@@ -84,6 +85,7 @@ lead:
 | `ux` | `human` | who records `raf ux` for a visible lot ([lead](lead.md)) | `verdict UX : lead …` when `lead`, last line |
 | `contextThreshold` | `120000` | an integer ≥ 1 read by `cadence session context` ([lead](lead.md)); `150000` until L938, lowered for shorter lead sessions | none |
 | `arret` | none | one or more local times `hh:mm` separated by `/`: the deadlines of the evening; `00:00` (or `24:00`) is the end of the day, not its start. The slots line of `lead tour` and `lead release` then gives the time and what is left before each deadline, with `⚠ trop tard pour un run de ~N min` when less than the median run (the `run` wall time of `cadence perf`, 30 min without one) is left ([lead](lead.md#the-evening-deadlines-leadarret)) | `… · créneaux libres : 1 sur 3 · il est 19:05 · 19:30 dans 25 min ⚠ trop tard pour un run de ~30 min · 20:00 dans 55 min` |
+| `salon` | `off` | `on`: the lead session is the salon — it discusses, decides and settles questions, makes no gesture, and reads `cadence lead tour --court` (30 lines at most: ⚠ perf, questions waiting for an answer, the engine's lines to the lead since the previous short tour, slots); `--court` is refused while `off` ([lead](lead.md#the-salon-leadsalon)) | `salon : on (…)` when `on` |
 
 `reprise` and `rythme` (L922) feed the guard `arret` and the quota pace line of `lead tour`: [gardes](gardes.md). The keys `gardes:`
 and `securite:` of a project or a lead folder, and `session.memoire.tasser`, are described there too; `cadence init` writes them.

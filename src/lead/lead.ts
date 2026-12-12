@@ -59,6 +59,18 @@ export function readLeadChain(parent: string): 'on' | 'off' {
 }
 
 /**
+ * Clé `lead.salon` (L1167, D-66) : `on`, la session du lead ne fait que discuter, décider et trancher, et lit `cadence lead tour --court` ; les gestes
+ * (revue, intégration, push, livraison, lecture d'un rapport entier) restent au moteur. `off` (défaut) : le lead d'avant. `true`/`false` acceptés.
+ */
+export function readLeadSalon(parent: string): 'on' | 'off' {
+  const found = readLeadBlock(parent, 'lead.salon', '« on » ou « off »');
+  const c = found?.block.salon;
+  if (c == null || c === 'off' || c === false) return 'off';
+  if (c === 'on' || c === true) return 'on';
+  throw new RafError(`${found!.file} : lead.salon doit être « on » ou « off », pas ${JSON.stringify(c)}`);
+}
+
+/**
  * Une valeur refusée d'un réglage `lead.<key>` (`chain`, `ux`), en ligne d'erreur du tour ; une autre erreur (yaml
  * illisible) a déjà la sienne en tête de tour.
  */
@@ -72,12 +84,18 @@ function settingLine(key: string, read: () => string | undefined): string[] {
   }
 }
 
-/** Les lignes de réglage du lead à la fin de `lead tour` : `lead.chain` toujours, puis `lead.ux` quand il vaut `lead`, en dernière ligne. */
+/**
+ * Les lignes de réglage du lead à la fin de `lead tour` : `lead.chain` toujours, puis `lead.salon` quand il vaut `on`, puis `lead.ux` quand il vaut
+ * `lead`, en dernière ligne.
+ */
 export function tourSettingsLines(parent: string): string[] {
   return [
     ...settingLine('chain', () => (readLeadChain(parent) === 'on'
       ? 'enchaînement : on (lead.chain ; les trois propositions sont lancées d\'emblée, aucun créneau vide, une question réversible et sourcée est tranchée par le lead)'
       : 'enchaînement : off (lead.chain ; le tour s\'arrête et attend la priorité de l\'humain)')),
+    ...settingLine('salon', () => (readLeadSalon(parent) === 'on'
+      ? 'salon : on (lead.salon ; la session du lead discute, décide et tranche, les gestes restent au moteur ; son tour : cadence lead tour --court)'
+      : undefined)),
     ...settingLine('ux', () => (readLeadUx(parent) === 'lead' ? 'verdict UX : lead (le lead pose raf ux d\'après le rapport du ux-reviewer et les captures ; l\'humain n\'est consulté qu\'en cas de doute)' : undefined)),
   ];
 }

@@ -71,6 +71,8 @@ export const OPTIONS_RAF = Object.freeze({
     rapport: { type: 'string' },
     passe: { type: 'string' },
     json: { type: 'boolean' },
+    // cadence lead tour --court (L1167) : le tour du salon, 30 lignes au plus, avec lead.salon: on.
+    court: { type: 'boolean' },
     verbose: { type: 'boolean' },
     classify: { type: 'boolean' },
     wave: { type: 'string' },

@@ -8,7 +8,8 @@ import { issueLines } from '../lead/issues.js';
 import { configSet } from '../config/config-set.js';
 import { movePriority } from '../lead/priority.js';
 import {
-  findLeadDir, findProjects, isProject, leadTour, leadTourEntries, readDepth, tourCiLines, tourFreeLines, tourLine, tourNoTestLines, tourSettingsLines,
+  findLeadDir, findProjects, isProject, leadTour, leadTourEntries, readDepth, readLeadSalon,
+  tourCiLines, tourFreeLines, tourLine, tourNoTestLines, tourSettingsLines,
   tourStaleBranchLines, tourUnpublishedLines, tourWorktreeLines,
 } from '../lead/lead.js';
 import { tourMemoryLines } from '../session/memory-index.js';
@@ -29,6 +30,8 @@ import { readPerf } from '../perf/perf-read.js';
 import { suivant, suivantLine, suivantLines } from '../lead/suivant.js';
 import { tourTenueLines } from '../lead/tenue-tour.js';
 import { tourMoteurLignes } from '../lead/moteur.js';
+import { dossiersDesRuns, lignesVues, moteurDepuis, questionsEnAttente, retenirVues, tourCourt } from '../lead/salon.js';
+import { runsLocaux } from '../salle/salle-local.js';
 import { slotsWithArret } from '../lead/arret.js';
 import { disponibilite, machineLines, raisonAttente } from '../lead/lancement.js';
 import { type EarlyCtx, type Io } from './context.js';
@@ -176,6 +179,44 @@ export function cmdConfig(c: EarlyCtx): number | null {
   return result.code;
 }
 
+/** Les options de `lead tour`, vérifiées : `--idle`, `--depth`, le dossier (refus s'il manque) ; `--ttl` n'y va pas. */
+function tourOptions(c: EarlyCtx): { idle: number | undefined; depth: number | undefined; parent: string } {
+  const { rest, values, io } = c;
+  if (values.ttl !== undefined) throw new RafError('--ttl ne va qu\'avec lead hold');
+  if (rest[0] !== 'tour' || rest.length > 2) throw new RafError('usage : cadence lead tour [dossier] [--idle 3] [--depth n] [--json | --court] | lead priority <projet> --before|--after <projet> [dossier] | lead hold <étiquette> [--ttl minutes] | lead release <étiquette> | lead plafond [<n> | aucun]');
+  const idle = values.idle === undefined ? undefined : Number(values.idle);
+  if (idle !== undefined && !(Number.isInteger(idle) && idle >= 0)) throw new RafError(`--idle invalide : ${values.idle}`);
+  const depth = values.depth === undefined ? undefined : Number(values.depth);
+  if (depth !== undefined && !(Number.isInteger(depth) && depth >= 1)) throw new RafError(`--depth invalide : ${values.depth} (un entier ≥ 1)`);
+  const parent = resolve(io.cwd, rest[1] ?? '.');
+  if (!existsSync(parent)) throw new RafError(`lead tour : dossier introuvable : ${parent}`);
+  return { idle, depth, parent };
+}
+
+/**
+ * `cadence lead tour --court` (L1167, D-66) : le tour du salon, `lead.salon: on` exigé dans le cadence.yaml du dossier. Les ⚠ perf, les questions
+ * des runs en attente, les lignes « au lead » du moteur depuis le tour court précédent, les créneaux : 30 lignes au plus (src/lead/salon.ts).
+ * Il retient jusqu'où il a montré le journal du moteur ; il ne lit ni les plans ni les dépôts des projets.
+ */
+function leadTourCourt(parent: string, depth: number | undefined, json: boolean | undefined, io: Io, today: Day): number {
+  if (json) throw new RafError('--court ne va pas avec --json (le tour court est fait pour être lu)');
+  if (readLeadSalon(parent) !== 'on') {
+    throw new RafError(`--court demande lead.salon: on dans ${join(parent, 'cadence.yaml')} (docs/lead.md#the-salon-leadsalon) ; le tour complet : cadence lead tour`);
+  }
+  const home = cadenceHome(io.env);
+  const dossiers = dossiersDesRuns(parent, tourDirs(parent, depth));
+  const runs = runsLocaux({ dossiers, machine: 'locale', maintenant: io.now(), bloqueApresMin: Infinity, env: io.env });
+  const { cap, setting } = shownCap(io.env);
+  const vuesAvant = lignesVues(home);
+  const court = tourCourt({
+    perf: tourPerfLines(parent, today), questions: questionsEnAttente(runs, home), moteur: moteurDepuis(home, vuesAvant),
+    creneaux: slotsWithArret(slotsLine(cap, io.now(), setting).line, parent, io.now(), today),
+  }, vuesAvant);
+  for (const l of court.lignes) io.out(l);
+  if (court.vues !== vuesAvant) retenirVues(home, court.vues, io.now());
+  return 0;
+}
+
 /**
  * cadence lead tour|priority|hold|release. Le tour parcourt les sous-dossiers (ou, sans sous-projet, prend le dossier
  * lui-même s'il est un projet) : il ne lit pas le plan du dossier courant.
@@ -185,14 +226,8 @@ export function cmdLead(c: EarlyCtx): number {
   if (rest[0] === 'hold' || rest[0] === 'release') return leadHold(rest, values.ttl, io, today);
   if (rest[0] === 'plafond') return leadPlafond(rest, io);
   if (rest[0] === 'priority') return leadPriority(rest, values.before, values.after, values.depth, io);
-  if (values.ttl !== undefined) throw new RafError('--ttl ne va qu\'avec lead hold');
-  if (rest[0] !== 'tour' || rest.length > 2) throw new RafError('usage : cadence lead tour [dossier] [--idle 3] [--depth n] [--json] | lead priority <projet> --before|--after <projet> [dossier] | lead hold <étiquette> [--ttl minutes] | lead release <étiquette> | lead plafond [<n> | aucun]');
-  const idle = values.idle === undefined ? undefined : Number(values.idle);
-  if (idle !== undefined && !(Number.isInteger(idle) && idle >= 0)) throw new RafError(`--idle invalide : ${values.idle}`);
-  const depth = values.depth === undefined ? undefined : Number(values.depth);
-  if (depth !== undefined && !(Number.isInteger(depth) && depth >= 1)) throw new RafError(`--depth invalide : ${values.depth} (un entier ≥ 1)`);
-  const parent = resolve(io.cwd, rest[1] ?? '.');
-  if (!existsSync(parent)) throw new RafError(`lead tour : dossier introuvable : ${parent}`);
+  const { idle, depth, parent } = tourOptions(c);
+  if (values.court) return leadTourCourt(parent, depth, values.json, io, today);
   const entries = leadTourEntries(parent, today, idle, depth);
   const rows = entries.map((e) => e.row);
   if (values.json) io.out(JSON.stringify(rows, null, 2));

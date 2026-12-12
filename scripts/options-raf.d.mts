@@ -62,6 +62,7 @@ export declare const OPTIONS_RAF: {
   readonly rapport: { readonly type: 'string' };
   readonly passe: { readonly type: 'string' };
   readonly json: { readonly type: 'boolean' };
+  readonly court: { readonly type: 'boolean' };
   readonly verbose: { readonly type: 'boolean' };
   readonly classify: { readonly type: 'boolean' };
   readonly wave: { readonly type: 'string' };

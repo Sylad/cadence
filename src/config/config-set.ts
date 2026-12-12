@@ -16,7 +16,7 @@ import { readPerfConfig } from '../perf/perf-config.js';
 import type { Day } from '../dates.js';
 import { parseDeliverConfig } from '../deliver/deliver.js';
 import { commitPaths, dirtyPaths, gitRoot, restorePaths } from '../git.js';
-import { findProjects, isProject, readDepth, readLeadChain, readLeadContextThreshold, readLeadUx } from '../lead/lead.js';
+import { findProjects, isProject, readDepth, readLeadChain, readLeadContextThreshold, readLeadSalon, readLeadUx } from '../lead/lead.js';
 import { readLeadArret, readLeadReprise } from '../lead/arret.js';
 import { readLeadRythme } from '../lead/rythme.js';
 import { readGardes } from '../gardes/gardes-config.js';
@@ -68,8 +68,7 @@ export function validateConfig(file: string, root: string): void {
   try { lireVitesse(readYamlKey(file, 'vitesse'), file); } catch (e) { throw new RafError((e as Error).message); } // vitesse, la clé de cadence vitesse
   readMigrateConfig(file);
   readMemoryIndexMax(file);
-  readLeadUx(dirname(file));
-  readLeadChain(dirname(file));
+  [readLeadUx, readLeadChain, readLeadSalon].forEach((lire) => lire(dirname(file))); // L1167 : lead.salon
   readLeadContextThreshold(dirname(file));
   readLeadArret(dirname(file));
   readLeadReprise(dirname(file)); // L922 : lead.reprise, lead.rythme, gardes: et securite:

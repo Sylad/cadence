@@ -29,6 +29,8 @@ export interface EtatBrut {
   lancement?: true;
   interrompu_au_lancement?: true;
   perime_au_lancement?: true;
+  /** La question posée par la session d'un run en attente (le contenu de son `.question.md`). */
+  detail?: string;
 }
 
 /** Ce qu'on sait du run hors de son état : un processus vivant tient-il son verrou, et quand a-t-il donné signe de vie pour la dernière fois. */
@@ -158,6 +160,13 @@ export function nomDuProjet(repo: string, lot?: string): string {
 /** Son processus est arrêté : interrompu, ou mort alors que le run était en cours (L1126/t2 : ni en vol ni dans le ciel). */
 const estArrete = (e: EtatBrut, s: Signaux, statut: StatutRun) => statut === 'bloque' && (e.etat === 'interrompu' || (e.etat === 'en-cours' && !s.vivant));
 
+/** L1167 : la première ligne non vide de la question d'un run en attente (160 signes au plus), pour le tour court du salon ; rien sinon. */
+function questionDe(e: EtatBrut, raison: string): { question?: string } {
+  if (raison !== 'question posée' || typeof e.detail !== 'string') return {};
+  const l = e.detail.split('\n').map((x) => x.trim()).find(Boolean);
+  return l ? { question: l.length > 160 ? `${l.slice(0, 159)}…` : l } : {};
+}
+
 /** Le run de la salle, ou null pour un run clos (--clore). */
 export function runDeEtat(e: EtatBrut, s: Signaux): RunSalle | null {
   if (e.clos) return null;
@@ -169,5 +178,6 @@ export function runDeEtat(e: EtatBrut, s: Signaux): RunSalle | null {
     ...(e.modele ? { modele: e.modele } : {}), ...(typeof e.cout_usd === 'number' ? { cout: e.cout_usd } : {}),
     // L1061 (revue du 11-12) : un run arrêté avant toute session se relance, --reponse le refuse
     ...(statut === 'bloque' || statut === 'attend' ? { reprendre: gesteSansSession(e, !s.vivant) ?? `cadence run --reponse ${e.id} "…"` } : {}), ...(estArrete(e, s, statut) ? { arrete: true } : {}),
+    ...questionDe(e, raison),
   };
 }

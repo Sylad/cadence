@@ -277,3 +277,28 @@ a folder that is a project is not entered; an integer ≥ 1, otherwise refused),
 (this is what `cadence-hud` asks from a session opened inside a project). The tour is read-only: it changes
 no plan. It exits 0 even when a project is in error — that project's line reads
 `beta · ✗ erreur : <cause>`. The `lead` skill runs it instead of one subagent per project.
+
+### The salon (`lead.salon`)
+
+With `lead.salon: on` in the `cadence.yaml` of the lead's folder (L1167, D-66; `off` by default, [config](config.md#the-lead-settings-lead)), the lead
+session becomes the **salon**: it talks with the human, decides and settles questions, and makes no gesture (review, integration, push,
+delivery, QA, fix, reading a whole report). The gestures stay with the lot engine ([moteur](moteur.md), L1081). Why: on 2026-12-12 a new
+lead session weighed 118 k tokens before any work, and the previous one re-read 275 k on each of about 41 000 calls.
+
+The full tour ends with `salon : on (lead.salon ; …)` while the key is on, and the salon reads the short tour instead:
+`cadence lead tour --court`, **30 lines at most**, in this order and nothing else:
+
+1. the `⚠` lines of the perf header (as in the full tour);
+2. the **questions waiting for an answer**: each `cadence run` of this machine that waits for a reply or a mockup (not a quota), read from
+   the `.cadence-run/` folders next to the projects, with the first line of its question and the command that answers it
+   (`question alpha:L7 (run r1, question posée) : Garder l'ancien format ? — cadence run --reponse r1 "…"`); then the questions the engine
+   raised on its machines and that are still open (`question beta:B2 (moteur) : quel port ?`), one line per lot;
+3. the lines of the engine **addressed to the lead** written since the previous short tour: a gap signalled (`moteur 10:02 UTC : ⚠ trou de
+   25 min sur dark : …`), a lot finished (`FINI`), a launch refused or doubtful, a recovery that failed. The short tour remembers how far it
+   showed the engine's journal (`salon.json` in `CADENCE_HOME`); a journal replaced by a shorter one is read again from its start;
+4. the slots line, with the evening deadlines of `lead.arret`.
+
+Beyond 30 lines the slots line is still printed, and the line before it counts the rest (`… 15 lignes de plus : …`); the engine lines not
+shown come back at the next short tour. The short tour reads neither the plans nor the repositories of the projects. `--court` is refused
+without `lead.salon: on`, and with `--json`. The skill's rules for the salon are in `skills/lead/SKILL.md` (« Salon mode »). Step 2 of
+L1167 hands the engine's gestures to throwaway sessions.

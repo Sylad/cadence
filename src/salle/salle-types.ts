@@ -38,6 +38,8 @@ export interface RunSalle {
   reprendre?: string;
   /** Son processus est arrêté (interrompu, ou mort en cours de route) : ni en vol ni dans le ciel, dans la ligne repliée sous lui (L1126/t2, point 9). */
   arrete?: boolean;
+  /** En attente d'une réponse : la première ligne de la question posée (L1167, tour court du salon). */
+  question?: string;
 }
 
 /** Un événement du fil de bord : une ligne du journal documenté (heure, type, machine, lot, texte). */

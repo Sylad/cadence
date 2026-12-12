@@ -48,6 +48,23 @@ commands (its CLAUDE.md names them), never with `raf start|done|note|ux|review`.
 - A subagent cannot ask the human anything. When it hits an ambiguity it stops and reports; the lead
   brings the question to the human.
 
+## Salon mode (`lead.salon: on`)
+
+When the full tour ends with `salon : on (lead.salon ; …)` (L1167, D-66), this session is the **salon**: it talks with the human,
+decides and settles, and does nothing else. Its context is re-read on every call, so every report or diff opened here costs
+again on every later message.
+
+- **Read `cadence lead tour --court`**, not the full tour: 30 lines at most — the `⚠` of the perf header, the questions of the runs
+  waiting for an answer, the lines the lot engine (`cadence moteur`, L1081) addressed to the lead since the previous short tour, and the
+  slots. Run the full `cadence lead tour` only when the human asks for it or a line points to it.
+- **Make no gesture**: no review, no integration, no push, no delivery, no QA, no fix, and no reading of a whole report, diff or log.
+  The engine launches and recovers the lots; the gestures that remain stay with it and with the sessions it starts.
+- **Settle the questions**: answer a run with the command its line gives (`cadence run --reponse <id> "…"`), under the rules of
+  `lead.chain`; bring to the human what goes up to the human. One line per decision, noted in the plan.
+- A `⚠` line you cannot settle from its own words goes to the human as it is; do not open the files behind it to find out.
+
+Without the key (or `off`, the default) the sections below apply as written.
+
 ## 1. Tour of the projects
 
 Run `cadence lead tour` from the parent folder (one command, no subagent, no model: it reads the same

@@ -14,7 +14,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bench } from '../src/bench/cli.js';
-import { ARGS_WEBGL, cheminsPlaywright, main } from '../scripts/ecran.mjs';
+import { ARGS_WEBGL, cheminsPlaywright, envSansAffichage, main } from '../scripts/ecran.mjs';
 import { ioTest } from './cli.test.js';
 import { factice } from './ecran-factice.js';
 import { dossierTemp, redirigerTmp } from './temp.js';
@@ -275,7 +275,7 @@ const chemins = cheminsPlaywright(process.cwd(), process.env, ps, existsSync(npx
 const portLibre = () => new Promise<number>((ok) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address() as { port: number }; s.close(() => ok(port)); }); });
 type Nav = { close: () => Promise<void> };
 const lancerChromium = async (args: string[]): Promise<{ nav: Nav; chemin: string } | null> => {
-  for (const c of chemins) { try { return { nav: await createRequire(join(c, 'package.json'))(c).chromium.launch({ headless: true, args }), chemin: c }; } catch { /* paquet suivant */ } }
+  for (const c of chemins) { try { return { nav: await createRequire(join(c, 'package.json'))(c).chromium.launch({ headless: true, args, env: envSansAffichage() }), chemin: c }; } catch { /* paquet suivant */ } }
   return null;
 };
 const sonde = await (async () => { // sous un TMPDIR à elle : un lancement raté laisse ses dossiers playwright-* dans os.tmpdir() (porte du 11-12)

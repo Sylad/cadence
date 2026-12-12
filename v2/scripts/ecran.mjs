@@ -48,18 +48,35 @@ function cachesNpx(home) {
 const processus = () => { try { return execFileSync('ps', ['-eo', 'args'], { encoding: 'utf8' }).split('\n'); } catch { return []; } };
 const ligne1 = (e) => String(e?.message ?? e).split('\n')[0];
 
-/** Le moteur de rendu WebGL d'une page neuve, ou null sans WebGL. */
-async function rendererWebgl(navigateur) {
-  const page = await navigateur.newPage();
+/**
+ * L'environnement d'un Chromium sans tête : celui du processus sans DISPLAY ni WAYLAND_DISPLAY. Son processus GPU s'y connecte au premier contexte WebGL
+ * quand ils sont là ; un serveur d'affichage qui n'accepte plus (le wayland-0 de WSLg, file pleine : porte du 12-12) le bloque dans connect(), et le
+ * WebGL de la page ne répond plus jamais — la recette attendait sans fin. Sans tête, aucun affichage n'est lu : rien ne s'y perd.
+ */
+export function envSansAffichage(env = process.env) {
+  const e = { ...env };
+  delete e.DISPLAY;
+  delete e.WAYLAND_DISPLAY;
+  return e;
+}
+
+/** Ce qu'attend au plus la lecture du moteur WebGL d'un Chromium (ms) : au-delà, ce Chromium est dit bloqué et le paquet suivant est essayé. */
+export const ATTENTE_WEBGL = 30_000;
+
+/** Le moteur de rendu WebGL d'une page neuve, ou null sans WebGL ; une erreur quand la page ne répond pas en `attente` ms. */
+async function rendererWebgl(navigateur, attente = ATTENTE_WEBGL) {
+  let minuteur;
+  const borne = new Promise((_, ko) => { minuteur = setTimeout(() => ko(new Error(`WebGL sans réponse en ${attente / 1000} s`)), attente); });
+  const page = await Promise.race([navigateur.newPage(), borne]);
   try {
-    return await page.evaluate(() => { const c = document.createElement('canvas'), g = c.getContext('webgl2') || c.getContext('webgl'); if (!g) return null;
-      const i = g.getExtension('WEBGL_debug_renderer_info'); return String(i ? g.getParameter(i.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)); });
-  } finally { await page.close(); }
+    return await Promise.race([borne, page.evaluate(() => { const c = document.createElement('canvas'), g = c.getContext('webgl2') || c.getContext('webgl'); if (!g) return null;
+      const i = g.getExtension('WEBGL_debug_renderer_info'); return String(i ? g.getParameter(i.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)); })]);
+  } finally { clearTimeout(minuteur); await Promise.race([page.close(), new Promise((ok) => setTimeout(ok, 1000))]).catch(() => {}); }
 }
 
 /** Le premier navigateur avec WebGL : avec `cdp`, le Chrome déjà ouvert à cette adresse (connectOverCDP, `chemin` = « Chrome par CDP <url> »),
  * puis le premier Chromium qui se lance avec `args`, paquet par paquet : { navigateur, chemin, renderer } ; sinon { essais } (ce qui a échoué, et pourquoi). */
-export async function lancerWebgl(chemins, args = ARGS_WEBGL, cdp) {
+export async function lancerWebgl(chemins, args = ARGS_WEBGL, cdp, attente = ATTENTE_WEBGL) {
   const essais = [], paquets = [];
   for (const chemin of chemins.filter((c) => existsSync(c))) {
     try { paquets.push({ chemin, pw: createRequire(join(resolve(chemin), 'package.json'))(resolve(chemin)) }); } catch (e) { essais.push(`${chemin} : illisible (${ligne1(e)})`); }
@@ -68,16 +85,18 @@ export async function lancerWebgl(chemins, args = ARGS_WEBGL, cdp) {
     const pw = paquets.find((x) => x.pw.chromium?.connectOverCDP)?.pw, nom = `Chrome par CDP ${cdp}`;
     const navigateur = pw ? await pw.chromium.connectOverCDP(cdp, { timeout: 15_000 }).catch((e) => { essais.push(`${nom} : injoignable (${ligne1(e)})`); return null; })
       : (essais.push(`${nom} : aucun paquet Playwright pour s'y connecter`), null);
-    const renderer = navigateur ? await rendererWebgl(navigateur).catch(() => null) : null;
+    const renderer = navigateur ? await rendererWebgl(navigateur, attente).catch(() => null) : null;
     if (renderer) return { navigateur, chemin: nom, renderer, cdp: true }; // contexte neuf par capture : rien du profil de ce Chrome n'est lu
     if (navigateur) { essais.push(`${nom} : joint, mais sans WebGL`); await navigateur.close().catch(() => {}); }
   }
   for (const { chemin, pw } of paquets) {
-    const navigateur = await pw.chromium?.launch({ headless: true, args }).catch((e) => { essais.push(`${chemin} : Chromium ne se lance pas (${ligne1(e)})`); return null; });
+    const navigateur = await pw.chromium?.launch({ headless: true, args, env: envSansAffichage() })
+      .catch((e) => { essais.push(`${chemin} : Chromium ne se lance pas (${ligne1(e)})`); return null; });
     if (!navigateur) continue;
-    const renderer = await rendererWebgl(navigateur).catch(() => null);
+    let bloque = null;
+    const renderer = await rendererWebgl(navigateur, attente).catch((e) => { bloque = ligne1(e); return null; });
     if (renderer) return { navigateur, chemin, renderer, ...(essais.length ? { essais } : {}) };
-    essais.push(`${chemin} : Chromium lancé, mais sans WebGL`);
+    essais.push(`${chemin} : Chromium lancé, mais ${bloque ?? 'sans WebGL'}`);
     await navigateur.close().catch(() => {});
   }
   return { essais };

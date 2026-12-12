@@ -17,7 +17,7 @@ import { depotGit } from '../src/bench/bilan.js';
 import { empreinte, empreinteArbres } from '../src/bench/cli.js';
 import { paragrapheEcran } from '../src/bench/ecran.js';
 import { nonCommite } from '../src/bench/refus-complet.js';
-import { ARGS_WEBGL, cheminsPlaywright, main, reserverNom } from '../scripts/ecran.mjs';
+import { ARGS_WEBGL, cheminsPlaywright, envSansAffichage, main, reserverNom } from '../scripts/ecran.mjs';
 import { factice } from './ecran-factice.js';
 import { dossierTemp, redirigerTmp } from './temp.js';
 
@@ -242,7 +242,7 @@ const chemins = cheminsPlaywright(process.cwd(), process.env, ps, existsSync(npx
 const portLibre = () => new Promise<number>((ok) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address() as { port: number }; s.close(() => ok(port)); }); });
 type Nav = { close: () => Promise<void> };
 const lancer = async (args: string[]): Promise<Nav | null> => {
-  for (const c of chemins) { try { return await createRequire(join(c, 'package.json'))(c).chromium.launch({ headless: true, args }); } catch { /* paquet suivant */ } }
+  for (const c of chemins) { try { return await createRequire(join(c, 'package.json'))(c).chromium.launch({ headless: true, args, env: envSansAffichage() }); } catch { /* paquet suivant */ } }
   return null;
 };
 const sonde = await lancer(ARGS_WEBGL);

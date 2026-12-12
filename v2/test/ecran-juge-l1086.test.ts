@@ -11,7 +11,7 @@ import type { Banc } from '../src/bench/banc.js';
 import { RECETTE } from '../src/bench/ecran.js';
 import { juger } from '../src/bench/juges.js';
 import type { Executeur } from '../src/session/claude.js';
-import { ARGS_WEBGL, cheminsPlaywright, lancerWebgl, lireOptions, main } from '../scripts/ecran.mjs';
+import { ARGS_WEBGL, cheminsPlaywright, envSansAffichage, lancerWebgl, lireOptions, main } from '../scripts/ecran.mjs';
 import { dossierTemp, redirigerTmp } from './temp.js';
 
 // Correctif de publication 3.2.0, revue du 11-12 : Chromium lancé par la recette (profil, artefacts) écrit dans un dossier temporaire de ce fichier
@@ -165,7 +165,7 @@ type Nav = { close: () => Promise<void> };
 const chrome = await (async () => {
   for (const c of chemins) {
     try { const port = await portLibre(), pw = createRequire(join(c, 'package.json'))(c);
-      const nav: Nav = await pw.chromium.launch({ headless: true, args: [...ARGS_WEBGL, `--remote-debugging-port=${port}`] }); return { nav, url: `http://127.0.0.1:${port}` };
+      const nav: Nav = await pw.chromium.launch({ headless: true, args: [...ARGS_WEBGL, `--remote-debugging-port=${port}`], env: envSansAffichage() }); return { nav, url: `http://127.0.0.1:${port}` };
     } catch { /* paquet suivant */ }
   }
   return null;

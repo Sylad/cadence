@@ -6907,7 +6907,7 @@ lots:
     finished: 2026-12-07
   - id: L1093
     title: "Banc de séquence : « sorties attendues ≥ A » jugé sur le cumul des répétitions, plus par répétition (lot (d) de L1082, décision de Sylvain le 07-12 9 h 38) ; garde-fou : reste bloquant si cadence-run rate une sortie à TOUTES les répétitions quand A la tient à toutes. Tests : égalité au cumul (8/16 contre 8/16 du 05 et 06-12) = vert ; perte systématique d'une sortie compensée ailleurs = rouge ; --rejuger appliqué aux rapports réels"
-    status: todo
+    status: done
     estimate: 1
     after: [ L1082 ]
     uses: [ banc ]
@@ -6915,7 +6915,11 @@ lots:
     notes:
       - { date: 2026-12-12, text: "budget sequence 1252 — hausse acceptée par le lead le 12-12 16 h 35 (+48 lignes : cumul des répétitions et garde-fou, demandés par Sylvain le 07-12 ; commentaires déjà raccourcis, aucune ligne tassée) ; groupe mesure 4807." }
       - { date: 2026-12-12, text: "budget sequence 1271 — remplace 1252 après le rebase sur L1089 (+19 lignes venues de L1089, L1093 lui-même +51) ; groupe mesure 4877 ; lead, 12-12 16 h 40. À savoir : depuis L1089, les rapports réels du 05 et 06-12 (sans témoins) se rejugent « non mesuré », le cumul ne se vérifiera qu'au prochain banc avec témoins." }
-    review: { date: 2026-12-12, verdict: "non conforme : revue auto 9a73b038 (.cadence/revues/cadence-L1093.md), reporté sur main a5ae3f26", commit: a5ae3f26856f674aa64397ee53ac233d3f5281af, time: "17:04" }
+    review: { date: 2026-12-12, verdict: "conforme : revue auto 7a9fc9c0 (.cadence/revues/cadence-L1093.md), reporté sur main 3ad43e5f", commit: 3ad43e5f433084c42575c60c34248eee32b6ef9e, time: "19:04" }
+    prior_reviews:
+      - { date: 2026-12-12, verdict: "non conforme : revue auto 9a73b038 (.cadence/revues/cadence-L1093.md), reporté sur main a5ae3f26", commit: a5ae3f26856f674aa64397ee53ac233d3f5281af, time: "17:04" }
+    started: 2026-12-12
+    finished: 2026-12-12
   - id: L1094
     title: "cadence suivant : ne pas proposer un lot rendu en attente de revue (commits non revus, ou run fini non intégré) — vécu 07-12 : le moteur de lots du dossier parent a relancé deux fois un lot fini et en revue (fonds-ecran L13, avatar-pandora L88 sur dark-blue), faute d'état « en revue » au plan ; le tour connaît déjà « revue en attente ». Mesure : aucun lot en revue dans la sortie de cadence suivant ; le moteur parent peut retirer sa garde FINI 48 h"
     status: todo

@@ -5,6 +5,13 @@
   "etat": "ouverte",
   "preuve": "",
   "lots": [
-    "L1164"
+    "L1164",
+    "L1171"
+  ],
+  "precisions": [
+    {
+      "date": "2026-12-12",
+      "texte": "15 h 40, Sylvain (capture du panneau) : « ok les projet sont revenu, mais: on a toujours perdu l'alignement, et les projets qui ont tout leur lots clots n'apparaissent toujours pas »"
+    }
   ]
 }

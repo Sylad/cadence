@@ -1,0 +1,25 @@
+{
+  "id": "D-66",
+  "texte": "il n'y a pas moyeen d'améliorer ça?, moins écrire dans la session qui  lancee les lots? ou peut-êetre faire une surcouchede session entree ici ou on communique, et la/les sessions qui utilise cadence? — précision du même message suivant : le améliorer ça, le ça, c'était la consomation de token eet la taille de la session principale",
+  "date": "2026-12-12",
+  "etat": "ouverte",
+  "preuve": null,
+  "lots": [
+    "L1166",
+    "L1167"
+  ],
+  "precisions": [
+    {
+      "date": "2026-12-12",
+      "texte": "Sylvain « ok reco » à 14 h 34 : salon (cette session : discuter, décider) + moteur + sessions jetables claude -p par geste ; session du salon renouvelée chaque matin (L1166) ; MEMORY.md sous 12 k."
+    },
+    {
+      "date": "2026-12-12",
+      "texte": "14 h 45, Sylvain : « c'est de la mécanique cadencee la découpe découpe en « salon » + moteur + sessions jetables ? sinon il faudra informer aussi pro de modifier sont fonctionnement » → fait dans cadence, en générique ; pro prévenu à la version (note de L1167)."
+    },
+    {
+      "date": "2026-12-12",
+      "texte": "14 h 44, Sylvain : « ok quand ca sera mis en place, faudra pas oublier pro » → critère de clôture de L1167 : annonce au pro dans la boîte, citée en preuve. Avis préalable déposé : entre-claudes/2026-12-12-lead-salon.md."
+    }
+  ]
+}

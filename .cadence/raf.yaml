@@ -7353,6 +7353,17 @@ lots:
     status: todo
     estimate: 0.25
     created: 2026-12-12
+  - id: L1171
+    title: "hud lots (D-65, suite de L1164) : (1) les barres de progression alignées sur une même colonne quel que soit le nom du projet (capture du 12-12 15 h 40 : la barre commence juste après le nom, « alfred » et « maritime-atlas » décalés) ; (2) les projets dont tous les lots sont clos apparaissent aussi dans la liste des barres (blue-fleet, evatosorus, finance-tracker, ol-companion, jobmail-assistant, expertise-gis… présents sous « Dernière livraison » mais absents des barres), barre pleine. Critères : capture réelle du panneau, toutes les barres commencent à la même colonne ; chaque projet du tour a sa ligne. Capture de Sylvain : /tmp/claude-1000/-home-sylvain-ladoire-projects-developpeur/213e90c9-58fe-4b9f-b018-7b7cb4ea5a31/images/20.png"
+    status: todo
+    estimate: 0.25
+    visible: true
+    screen: component
+    after: [ L1164 ]
+    created: 2026-12-12
+    notes:
+      - { date: 2026-12-12, text: "Capture de Sylvain gardée : ~/projects/developpeur/tmp/lead/hud-lots-2026-12-12-1540.png (le chemin du titre est éphémère)." }
+      - { date: 2026-12-12, text: "D-67 (Sylvain, 12-12 15 h 41 : « ca serais bien que la version du panneau soit affiché quelque part ») : (3) le panneau affiche sa version — version du mod cadence-hud et version de cadence en service (avec son sha court), sur la ligne de titre ; critère : la capture montre les deux, égales à cadence --version et au sha de ~/.local/share/cadence/service." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

@@ -205,7 +205,9 @@ const heureLocale = (d: Date): string =>
  * fichier finit toujours par une ligne VERDICT ; un second avis non conforme après une revue conforme ajoute la sienne (la dernière compte, comme
  * dans revue-auto.mjs).
  */
-export async function revoir(t: TravailRevue, env: NodeJS.ProcessEnv, now: Date, relire: Relire = relireCadence): Promise<string> {
+export async function revoir(travail: TravailRevue, env: NodeJS.ProcessEnv, now: Date, relire: Relire = relireCadence): Promise<string> {
+  // le sha écrit en sha complet (un sha court tapé à la main) : `demarrer` le compare au sha complet de la branche (L1167/t3)
+  const t = { ...travail, sha: resolveCommit(travail.depot, travail.sha) ?? travail.sha };
   mkdirSync(dirname(t.fichier), { recursive: true });
   const verrou = verrouDe(t.fichier);
   const pris = takeLock(verrou, { pid: process.pid, wave: `revue ${t.lot}`, started: now.toISOString() });

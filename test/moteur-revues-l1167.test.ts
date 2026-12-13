@@ -311,4 +311,18 @@ describe('L1167/t3 — suite de la revue 2 de t2', () => {
     expect(l).toContain(`REVUE alpha:L1 : conforme → ${fichier}`);
     expect(passe(p, plus(11), env, () => { throw new Error('relancée'); }).filter((x) => x.startsWith('REVUE'))).toEqual([]);
   });
+
+  it('une revue lancée à la main avec un sha court (9 caractères) est écrite au sha complet : le moteur rend son verdict sans la refaire', async () => {
+    const p = await parent(['alpha']);
+    const env = fauxClaude('VERDICT: conforme');
+    passe(p, T0, env, surPlace(T0));
+    brancheDuRun(p, 'alpha');
+    const depot = join(p, 'alpha'), fichier = fichierRevue(depot, 'L1'), sha = g(depot, 'rev-parse', 'cadence/run-r-alpha');
+    const code = await run(['moteur', 'revoir', depot, 'L1', 'cadence/run-r-alpha', sha.slice(0, 9), fichier], { cwd: p, env, out: () => {}, err: () => {}, now: () => T0 });
+    expect(code).toBe(0);
+    expect(readFileSync(fichier, 'utf8')).toContain(`\nsha: ${sha}\n`);
+    writeFileSync(join(p, 'etat.json'), JSON.stringify([{ id: 'r-alpha', projet: 'alpha', lot: 'L1', fini: true }]));
+    const l = passe(p, plus(10), env, () => { throw new Error('relancée'); });
+    expect(l).toContain(`REVUE alpha:L1 : conforme → ${fichier}`);
+  });
 });

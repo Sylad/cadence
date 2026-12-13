@@ -7427,6 +7427,13 @@ lots:
     status: todo
     estimate: 0.25
     created: 2026-12-12
+    notes:
+      - { date: 2026-12-13, text: "13-12 (guide des agents d'Anthropic, patron evaluator-optimizer : « la boucle a besoin d'une condition d'arrêt et d'une limite de tours ; noter sur des critères explicites, jamais à l'œil ») : la revue juge le lot sur ses critères d'acceptation écrits (fiche, demande, plan), pas sur une chasse ouverte aux cas ; un défaut hors de ces critères va en dette sauf usage réel. C'est la cause de fond de ~3,7 revues par lot." }
+  - id: L1177
+    title: "Routage du modèle des runs selon le lot (patron « routing » du guide des agents d'Anthropic, vu par Sylvain le 13-12 ; D-66) : aujourd'hui chaque run part sur Opus ; un lot petit (même critère que la revue, L976 : diff attendu sous review.smallLines, pas d'écran, pas de review.fullPaths, pas de logique d'état) part sur Sonnet, un lot à logique d'état sur Fable dès la 1re passe (rejoint L1176), le reste sur Opus ; la classe est écrite dans le journal du run pour régler le partage plus tard. Mesure sur deux semaines : jetons par lot intégré et revues par lot intégré, par classe, contre la semaine du 09-12 ; une classe dont les revues montent est remise sur Opus."
+    status: todo
+    estimate: 0.25
+    created: 2026-12-13
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

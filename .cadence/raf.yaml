@@ -7471,9 +7471,12 @@ lots:
     finished: 2026-12-13
   - id: L1181
     title: "publish.yml : l'attente du gitHead sur le registre (10 essais × 15 s) est trop courte — 3.2.1 publiée avec le bon gitHead mais run rouge le 11-12 ; passer à 40 essais (10 min)."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-13
+    review: { date: 2026-12-13, verdict: "conforme par le lead (13-12) : 3 lignes du workflow + test ajusté, 53/53 verts", commit: 3c028dce9236f2c1720639dbd0e516f1f14d3513, time: "17:00" }
+    started: 2026-12-13
+    finished: 2026-12-13
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

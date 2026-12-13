@@ -624,6 +624,22 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
     expect(first).toBeTruthy();
   });
 
+  it("L1180 — un commit qui ne touche que le plan (.cadence/raf.yaml, plan.onWrite.files) passe même s'il cite un lot todo ; un commit de code citant ce lot est toujours refusé", () => {
+    const { dir } = workRepo({ L1: 'done', L2: 'todo' });
+    writeFileSync(join(dir, '.cadence/raf.yaml'), `${plan({ L1: 'done', L2: 'todo' })}# note\n`);
+    const planSeul = commitAll(dir, 'registre: D-65 précisé (L2)', '.cadence/raf.yaml');
+    expect(() => checkLotsDone(dir, planSeul, undefined)).not.toThrow();
+    writeFileSync(join(dir, 'cadence.yaml'), 'plan:\n  onWrite:\n    command: "true"\n    files: [docs/plan.md]\n');
+    commitAll(dir, 'config: plan.onWrite', 'cadence.yaml');
+    mkdirSync(join(dir, 'docs'));
+    writeFileSync(join(dir, 'docs/plan.md'), '# plan\n');
+    const derive = commitAll(dir, 'docs(L2): plan publié régénéré', 'docs/plan.md');
+    expect(() => checkLotsDone(dir, derive, undefined)).not.toThrow();
+    writeFileSync(join(dir, 'code.txt'), 'c');
+    const code = commitAll(dir, 'feat(L2): du code', 'code.txt', '.cadence/raf.yaml');
+    expect(() => checkLotsDone(dir, code, undefined)).toThrow(/L2 \(todo\)/);
+  });
+
   it('refuse aussi les commits de sous-tâches (fix(L2/t1), listes, « fix: L2/t1 ») d\'un lot non rendu', () => {
     for (const [n, subject] of [['a', 'fix(L2/t1): correction non revue'], ['b', 'fix(L1/t1, L2/t2,t3): liste'], ['c', 'fix: L2/t1 sans portée'], ['d', 'chore(L1,L2): plusieurs lots']]) {
       const { dir } = workRepo({ L1: 'done', L2: 'doing' });

@@ -12,6 +12,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
+import { lireDerives } from './derives-du-plan.mjs';
 
 const git = (repo, ...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const gitOk = (repo, ...args) => {
@@ -58,6 +59,7 @@ function mettreAJourMod({ dir, modDir, syncMod }) {
 /**
  * Statut des lots du plan du dépôt, tel que HEAD le porte (plan: de cadence.yaml, sinon .cadence/raf.yaml),
  * archive comprise : la même lecture fusionnée que `Plan.lots()` — les lots de `<dossier du plan>/archive/<année>.yaml` sont des lots du plan.
+ * Rend aussi le chemin du plan (L1180).
  */
 function planStatuses(repo) {
   let planFile = '.cadence/raf.yaml';
@@ -75,7 +77,23 @@ function planStatuses(repo) {
     years = []; // pas de dossier d'archive sous HEAD
   }
   const lots = [...years.flatMap((y) => lotsOf(`${archiveDir}/${y}`)), ...lotsOf(planFile)];
-  return new Map(lots.map((l) => [String(l.id), String(l.status)]));
+  return { status: new Map(lots.map((l) => [String(l.id), String(l.status)])), planFile };
+}
+
+/**
+ * Un commit qui ne compte pour aucun lot : « plan: … », ou (L1180) un commit dont chaque fichier est du plan — même définition que `planSideAt`
+ * (src/plan/plan-side.ts) : le plan, `.cadence/**`, `plan.onWrite.files` et `plan.generated` du cadence.yaml de ce commit, jamais cadence.yaml.
+ */
+function horsLots(repo, commit, subject, planFile) {
+  let d = { produits: [], generes: [] };
+  try {
+    d = lireDerives(parse(git(repo, 'show', `${commit}:cadence.yaml`))?.plan);
+  } catch {
+    // pas de cadence.yaml lisible à ce commit : le plan et .cadence/ seuls
+  }
+  const side = (f) => f === planFile || f.startsWith('.cadence/') || d.produits.includes(f) || d.generes.some((g) => f === g || f.startsWith(`${g}/`));
+  const files = git(repo, 'diff-tree', '--no-commit-id', '--name-only', '-r', '--root', commit).split('\n').filter(Boolean);
+  return /^plan:/.test(subject) || (files.length > 0 && files.every((f) => f !== 'cadence.yaml' && side(f)));
 }
 
 /** Sha actuellement en service (nom du dossier de la version), ou undefined. */
@@ -105,7 +123,7 @@ export function checkAccepted(repo, rev) {
 
 /** Les lots cités par les commits (scope « type(L123): ») entre le sha déjà en service et <sha> doivent être rendus (done) ; un lot abandonné (dropped) passe si chacun de ses commits est annulé par un git revert présent sous <sha>. */
 export function checkLotsDone(repo, sha, served) {
-  const status = planStatuses(repo);
+  const { status, planFile } = planStatuses(repo);
   const range = served && gitOk(repo, 'merge-base', '--is-ancestor', served, sha) ? [`${served}..${sha}`] : ['-1', sha];
   const open = new Set();
   const droppedCommits = new Map(); // lot abandonné -> shas de ses commits
@@ -113,7 +131,7 @@ export function checkLotsDone(repo, sha, served) {
   const log = git(repo, 'log', `--format=%H${SEP}%s`, ...range);
   for (const line of log.split('\n')) {
     const [commit, subject] = line.split(SEP);
-    if (!subject || /^plan:/.test(subject)) continue;
+    if (!subject || horsLots(repo, commit, subject, planFile)) continue;
     // la portée « type(L1, L2/t3): » décide seule ; sans portée citant un lot, tout le sujet est lu (« fix: L3/t1 »)
     const scope = /^[a-z]+\(([^)]*)\)!?:/.exec(subject)?.[1] ?? '';
     const text = /(?<![\w-])L\d+(?![\w.]*\w)/.test(scope) ? scope : subject;

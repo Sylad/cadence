@@ -154,10 +154,13 @@ the report of `claude -p --agent cadence:code-reviewer` run in a throwaway workt
 after 50 min; the repository's dependencies copied in as for `cadence verify --gate`: `porte.worktreeDeps`, else every `node_modules` and
 the `.venv`), then the second opinion of [`cadence relecture --passe <n>`](config.md) when the project's `review.second` asks for one (never
 beyond the 2nd pass). The pass is 1, or the pass of the lot's previous review at another sha plus one when that review said `non conforme`;
-from the 2nd pass the scope is closed: the session gets the previous report and reviews `git diff <its sha> HEAD` against its points only.
-A review in progress for a lot holds a lock (`<…>.verrou`): no pass starts another, and `cadence moteur revoir` by hand is refused (code 2). The file always
-ends with a `VERDICT: conforme | non conforme | indécis` line, the one `cadence run` reads for its escalation; a second opinion `non
-conforme` after a `conforme` review adds its own. The pass that sees the session over prints, journals (`revue`) and sends the salon
+a review `indécis` or without `VERDICT` (killed after 50 min, or by the quota) does not count: it keeps the pass and leaves the
+`.prec.md` to the last decided review (L1167/t3). From the 2nd pass the scope is closed: the session gets the previous report and reviews `git diff <its sha> HEAD` against its points only.
+A review in progress for a lot holds a lock (`<…>.verrou`): no pass starts another, and `cadence moteur revoir` by hand is refused (code 2); a review done by hand at
+the same sha with a decided verdict is not run again, the pass hands its verdict back. The file always
+ends with a `VERDICT: conforme | non conforme | indécis` line, the one `cadence run` reads for its escalation; while the second opinion runs, the first
+report stays out of the file (no `VERDICT` line yet, read as a review in progress); a second opinion `non conforme` after a `conforme`
+review adds its own. The pass that sees the session over prints, journals (`revue`) and sends the salon
 one line: `REVUE alpha:L12 : non conforme → /…/.cadence/revues/alpha-L12.md`. A finished lot without a run branch, or already
 integrated, is not reviewed (`pas de revue pour alpha:L12 : …`, not sent to the salon). Its output goes to `<…>.log` next to the file.
 

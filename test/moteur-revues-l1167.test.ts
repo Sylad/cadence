@@ -261,3 +261,54 @@ describe('L1167/t2 — revues jetables du moteur', () => {
     expect(existsSync(verrouDe(fichier))).toBe(false);
   });
 });
+
+describe('L1167/t3 — suite de la revue 2 de t2', () => {
+  it('une revue indécise ou sans VERDICT ne remet pas la passe à 1 : la suivante reprend la dernière non conforme', async () => {
+    const p = await parent(['alpha']);
+    brancheDuRun(p, 'alpha');
+    const depot = join(p, 'alpha'), vu = join(tempDir(), 'vu.txt');
+    const sha1 = g(depot, 'rev-parse', 'cadence/run-r-alpha');
+    const t = { depot, lot: 'L1', branche: 'cadence/run-r-alpha', sha: sha1, fichier: fichierRevue(depot, 'L1') };
+    const env = claudeQuiNote(vu, ['VERDICT: non conforme', 'coupé par le quota', 'coupé au délai', 'VERDICT: conforme']);
+    const entete = (): string => readFileSync(t.fichier, 'utf8').split('---')[0]!;
+    expect(await revoir(t, env, T0, () => {})).toBe('non conforme');
+    // deux revues de suite tuées sans VERDICT : la passe reste 2, la non conforme de sha1 reste la précédente
+    for (const nom of ['y.txt', 'z.txt']) {
+      expect(await revoir({ ...t, sha: auBout(depot, t.branche, nom) }, env, plus(30), () => {})).toMatch(/^indécis/);
+      expect(entete()).toContain('passe: 2\n');
+    }
+    expect(await revoir({ ...t, sha: auBout(depot, t.branche, 'w.txt') }, env, plus(60), () => {})).toBe('conforme');
+    expect(entete()).toContain('passe: 2\n');
+    expect(readFileSync(vu, 'utf8').split('=== appel 3')[1]).toContain(`git diff ${sha1} HEAD`);
+  });
+
+  it('le fichier n\'écrit « VERDICT: conforme » qu\'après le second avis : lu pendant, il n\'a pas de ligne VERDICT', async () => {
+    const p = await parent(['alpha']);
+    brancheDuRun(p, 'alpha');
+    const depot = join(p, 'alpha');
+    const t = { depot, lot: 'L1', branche: 'cadence/run-r-alpha', sha: g(depot, 'rev-parse', 'cadence/run-r-alpha'), fichier: fichierRevue(depot, 'L1') };
+    let pendant = '';
+    const relire: Relire = (args) => {
+      pendant = readFileSync(t.fichier, 'utf8');
+      writeFileSync(args[args.indexOf('--rapport') + 1]!, 'Défaut.\nVERDICT: non conforme\n');
+    };
+    expect(await revoir(t, fauxClaude('Rien à redire.\nVERDICT: conforme'), T0, relire)).toBe('non conforme (second avis)');
+    expect(pendant).toMatch(/^projet: alpha\n/);
+    expect(pendant).not.toMatch(/^VERDICT:/m);
+    expect(revueAuto(depot, depot, 'L1').revue?.verdict).toMatch(/non conforme/);
+  });
+
+  it('le moteur ne refait pas une revue lancée à la main au même sha : il rend son verdict', async () => {
+    const p = await parent(['alpha']);
+    const env = fauxClaude('VERDICT: conforme');
+    passe(p, T0, env, surPlace(T0));
+    brancheDuRun(p, 'alpha');
+    const depot = join(p, 'alpha'), fichier = fichierRevue(depot, 'L1');
+    const t = { depot, lot: 'L1', branche: 'cadence/run-r-alpha', sha: g(depot, 'rev-parse', 'cadence/run-r-alpha'), fichier };
+    expect(await revoir(t, env, T0, () => {})).toBe('conforme');
+    writeFileSync(join(p, 'etat.json'), JSON.stringify([{ id: 'r-alpha', projet: 'alpha', lot: 'L1', fini: true }]));
+    const l = passe(p, plus(10), env, () => { throw new Error('relancée'); });
+    expect(l).toContain(`REVUE alpha:L1 : conforme → ${fichier}`);
+    expect(passe(p, plus(11), env, () => { throw new Error('relancée'); }).filter((x) => x.startsWith('REVUE'))).toEqual([]);
+  });
+});

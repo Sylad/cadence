@@ -15,7 +15,7 @@ import { copyDeps, ignoredDeps, isCopiedDep } from '../porte/worktree.js';
 import { RafError } from '../plan/plan-types.js';
 import { processStart } from '../proc.js';
 import { PASSE_MAX } from '../review/second-reviewer.js';
-import { nonConforme } from '../../scripts/revue-cle.mjs';
+import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
 import { cleLot, ecrireEtat, journaliser, type EtatMoteur, type Lance } from './moteur-etat.js';
 
 /** Ce qu'une revue jetable relit : le dépôt principal du lot, le lot, la tête de la branche du run, le fichier de revue à écrire. */
@@ -55,6 +55,9 @@ function verdictDe(texte: string): string {
   const l = texte.split('\n').map((x) => x.replace(/\*/g, '').trim()).filter((x) => x.startsWith('VERDICT:')).at(-1);
   return l ? l.slice('VERDICT:'.length).trim() : '';
 }
+
+/** Un verdict tranché : conforme ou non conforme (« indécis », ou pas de ligne VERDICT — session tuée au délai ou par le quota — ne l'est pas). */
+const tranche = (v: string): boolean => conforme(v) || nonConforme(v);
 
 const enCoursDe = (l: Lance): boolean => !!l.revue?.pid && !l.revue.verdict && holderAlive(l.revue.pid, l.revue.start);
 
@@ -99,6 +102,13 @@ function demarrer(p: SuiviRevues, l: Lance): boolean {
     p.lignes.push(`revue de ${cleLot(l.projet, l.lot)} déjà en cours (pid ${tenu.pid}) : pas relancée`);
     return false;
   }
+  // une revue tranchée déjà écrite au même sha (lancée à la main, L1167/t3) : son verdict est rendu, pas une seconde session
+  const ecrite = sans ? null : lireEcrite(fichier);
+  if (ecrite && ecrite.lot === l.lot && ecrite.sha === sha && tranche(ecrite.verdict)) {
+    l.revue = { a, fichier, sha: sha! };
+    rendre(p, l);
+    return false;
+  }
   if (sans) {
     l.revue = { a, fichier, sans };
     p.lignes.push(`pas de revue pour ${cleLot(l.projet, l.lot)} : ${sans}`);
@@ -137,13 +147,14 @@ function lireEcrite(f: string): RevueEcrite | null {
 
 /**
  * La passe de cette revue et, à partir de la 2e, la revue non conforme qu'elle reprend : la dernière revue du lot à un autre sha (le fichier, sinon
- * sa `.prec.md` quand le fichier est une revue rejouée au même sha). Non conforme : passe d'après ; conforme, indécise ou absente : 1re passe.
- * Rejouée au même sha, la revue garde la passe qu'elle rejoue.
+ * sa `.prec.md` quand le fichier est une revue rejouée au même sha ou non tranchée). Non conforme : passe d'après ; conforme ou absente : 1re passe.
+ * Une revue indécise ou sans VERDICT (tuée au délai, par le quota) ne compte pas : elle ne remet pas la passe à 1 (L1167/t3). Rejouée au même sha,
+ * la revue garde la passe qu'elle rejoue.
  */
 function passeDe(t: TravailRevue): { passe: number; precedente?: RevueEcrite } {
   const meme = (r: RevueEcrite | null) => !!r && r.lot === t.lot;
   const ici = lireEcrite(t.fichier);
-  const avant = [ici, lireEcrite(precDe(t.fichier))].filter(meme).find((r) => r!.sha !== t.sha) ?? undefined;
+  const avant = [ici, lireEcrite(precDe(t.fichier))].filter(meme).find((r) => r!.sha !== t.sha && tranche(r!.verdict)) ?? undefined;
   if (avant && nonConforme(avant.verdict)) return { passe: avant.passe + 1, precedente: avant };
   return { passe: meme(ici) && ici!.sha === t.sha ? ici!.passe : 1 };
 }
@@ -202,7 +213,8 @@ export async function revoir(t: TravailRevue, env: NodeJS.ProcessEnv, now: Date,
   try {
     const { passe, precedente } = passeDe(t);
     const ici = lireEcrite(t.fichier);
-    if (ici && !(ici.lot === t.lot && ici.sha === t.sha)) renameSync(t.fichier, precDe(t.fichier));
+    // une revue non tranchée n'écrase pas la `.prec.md` : la dernière revue tranchée y reste, la passe suivante la reprend
+    if (ici && !(ici.lot === t.lot && ici.sha === t.sha) && tranche(ici.verdict)) renameSync(t.fichier, precDe(t.fichier));
     writeFileSync(t.fichier, `projet: ${basename(t.depot)}\nlot: ${t.lot}\nsha: ${t.sha}\npasse: ${passe}\ndate: ${heureLocale(now)}\n---\n\n`);
     return await relireDans(t, env, passe, precedente, relire);
   } finally {
@@ -213,7 +225,7 @@ export async function revoir(t: TravailRevue, env: NodeJS.ProcessEnv, now: Date,
 async function relireDans(t: TravailRevue, env: NodeJS.ProcessEnv, passe: number, precedente: RevueEcrite | undefined, relire: Relire): Promise<string> {
   const dir = mkdtempSync(join(tmpdir(), 'cadence-revue-'));
   try {
-    if (tryGit(t.depot, ['worktree', 'add', '--detach', dir, t.sha]) === null) return finir(t.fichier, '', `indécis (worktree au commit ${t.sha} impossible)`);
+    if (tryGit(t.depot, ['worktree', 'add', '--detach', dir, t.sha]) === null) return ecrire(t.fichier, avecVerdict('', `indécis (worktree au commit ${t.sha} impossible)`));
     const deps = await copierDependances(t.depot, dir);
     if (deps) appendFileSync(t.fichier, `> ${deps}\n\n`);
     const prec = precedente ? { sha: precedente.sha, fichier: join(dir, '.cadence-revue-precedente.md') } : undefined;
@@ -223,23 +235,30 @@ async function relireDans(t: TravailRevue, env: NodeJS.ProcessEnv, passe: number
     writeFileSync(brief, texte);
     const outils = ['--allowedTools', 'Read,Grep,Glob,Bash', '--disallowedTools', 'Edit,Write,NotebookEdit'];
     const r = spawnSync('claude', ['-p', '--agent', 'cadence:code-reviewer', ...outils, texte], { cwd: dir, env, encoding: 'utf8', timeout: DELAI_REVUE_MS, maxBuffer: 64 * 1024 * 1024 });
-    const premier = finir(t.fichier, r.stdout ?? '', `indécis (la session de revue n'a pas rendu de verdict : ${r.error?.message ?? r.signal ?? `code ${r.status}`})`);
-    return passe > PASSE_MAX ? premier : secondAvis(t, { dir, brief, env, passe, relire }, premier);
+    // gardé hors du fichier jusqu'au second avis (L1167/t3) : lu entre les deux, le fichier n'a pas de ligne VERDICT (revue en cours), jamais un
+    // « conforme » que le second avis peut encore contredire
+    const premier = avecVerdict(r.stdout ?? '', `indécis (la session de revue n'a pas rendu de verdict : ${r.error?.message ?? r.signal ?? `code ${r.status}`})`);
+    return ecrire(t.fichier, passe > PASSE_MAX ? premier : secondAvis(t, { dir, brief, env, passe, relire }, premier));
   } finally {
     if (tryGit(t.depot, ['worktree', 'remove', '--force', dir]) === null) rmSync(dir, { recursive: true, force: true });
   }
 }
 
-/** Ajoute le rapport au fichier, et une ligne VERDICT `defaut` s'il n'en a pas ; rend le verdict du fichier. */
-function finir(fichier: string, rapport: string, defaut: string): string {
-  appendFileSync(fichier, rapport.endsWith('\n') || !rapport ? rapport : `${rapport}\n`);
-  if (!verdictDe(rapport)) appendFileSync(fichier, `\nVERDICT: ${defaut}\n`);
+/** Le rapport, suivi d'une ligne VERDICT `defaut` s'il n'en a pas. */
+function avecVerdict(rapport: string, defaut: string): string {
+  const r = rapport.endsWith('\n') || !rapport ? rapport : `${rapport}\n`;
+  return verdictDe(r) ? r : `${r}\nVERDICT: ${defaut}\n`;
+}
+
+/** Ajoute `texte` au fichier ; rend le verdict du fichier. */
+function ecrire(fichier: string, texte: string): string {
+  appendFileSync(fichier, texte);
   return verdictDe(readFileSync(fichier, 'utf8'));
 }
 
 /**
- * Le second avis (`cadence relecture --passe <passe>`, sur la même consigne) ajouté au fichier ; ses règles (passe, lot de doc, plafond) décident s'il
- * est appelé. Appelé et non conforme contre une revue conforme, il l'emporte.
+ * Le premier rapport `premier` suivi du second avis (`cadence relecture --passe <passe>`, sur la même consigne) : le texte à écrire au fichier ; ses
+ * règles (passe, lot de doc, plafond) décident s'il est appelé. Appelé et non conforme contre une revue conforme, il l'emporte.
  */
 function secondAvis(t: TravailRevue, a: { dir: string; brief: string; env: NodeJS.ProcessEnv; passe: number; relire: Relire }, premier: string): string {
   const { dir, brief, env, passe, relire } = a;
@@ -248,10 +267,6 @@ function secondAvis(t: TravailRevue, a: { dir: string; brief: string; env: NodeJ
   const texte = existsSync(rapport) ? readFileSync(rapport, 'utf8').trim() : '';
   if (!texte) return premier;
   // cité en « > » : ses lignes VERDICT ne passent pas pour la dernière du fichier (un second avis conforme n'efface pas un non conforme)
-  appendFileSync(t.fichier, `\n## Second avis (cadence relecture)\n\n${texte.split('\n').map((l) => `> ${l}`).join('\n')}\n`);
-  if (/^conforme/.test(premier) && /^non conforme/.test(verdictDe(texte))) {
-    appendFileSync(t.fichier, '\nVERDICT: non conforme (second avis)\n');
-    return 'non conforme (second avis)';
-  }
-  return premier;
+  const cite = `${premier}\n## Second avis (cadence relecture)\n\n${texte.split('\n').map((l) => `> ${l}`).join('\n')}\n`;
+  return /^conforme/.test(verdictDe(premier)) && /^non conforme/.test(verdictDe(texte)) ? `${cite}\nVERDICT: non conforme (second avis)\n` : cite;
 }

@@ -2,11 +2,14 @@
 // la branche gardée du run (jusqu'au sha relu) sur la branche courante du dépôt principal, joue les tests ciblés du lot (`cadence verify --gate --sha
 // <tête> --tests …`, ceux que le lot a touchés), note la revue et clôt le lot (`raf review`, `raf done`) et commite le plan (la commande que raf done
 // donne). Au salon ne monte qu'une ligne : « INTÉGRÉ <projet>:<lot> … » ou, au premier écueil (arbre modifié, conflit, test rouge, raf refusé),
-// « SUITE <projet>:<lot> au lead : <cause> », la branche remise à son état d'avant.
+// « SUITE <projet>:<lot> au lead : <cause> », ses propres commits annulés (remise à l'état d'avant, ou revert si d'autres commits sont venus après).
 import { spawnSync } from 'node:child_process';
-import { dirname, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { currentBranch, gitRoot, PROGRAM_COMMIT_VAR, tryGit } from '../git.js';
+import { planLoader, readPlanConfig } from '../plan/plan-config.js';
+import { printUncommittedPlan } from '../plan/plan-uncommitted.js';
+import type { Plan } from '../plan/plan.js';
 import { conforme } from '../../scripts/revue-cle.mjs';
 import { cleLot, ecrireEtat, journaliser, type EtatMoteur, type Lance } from './moteur-etat.js';
 
@@ -35,9 +38,11 @@ interface SuiviIntegrations {
 /** Un fichier de test qu'un lanceur de tests sait jouer seul (pas un utilitaire rangé sous test/). */
 const FICHIERS_DE_TEST = [/\.(test|spec)\.[cm]?[jt]sx?$/, /_test\.(py|go)$/, /(^|\/)test_[^/]*\.py$/];
 
-/** Le passage des intégrations : chaque lot à la revue conforme, pas encore intégré, l'est (ou monte au lead). */
-export function integrations(p: SuiviIntegrations): void {
-  for (const l of p.etat.lances.filter((x) => x.revue?.sha && x.revue.verdict && conforme(x.revue.verdict) && !x.integration)) integrer(p, l);
+/** Le passage des intégrations : chaque lot à la revue conforme, pas encore intégré, l'est (ou monte au lead). Rend le nombre de lots tentés. */
+export function integrations(p: SuiviIntegrations): number {
+  const lots = p.etat.lances.filter((x) => x.revue?.sha && x.revue.verdict && conforme(x.revue.verdict) && !x.integration);
+  for (const l of lots) integrer(p, l);
+  return lots.length;
 }
 
 function integrer(p: SuiviIntegrations, l: Lance): void {
@@ -69,14 +74,31 @@ function jouer(r: Report, cmd: string, args: string[]): string | null {
   return c.status === 0 ? null : derniere(`${c.stdout ?? ''}${c.stderr ?? ''}`) || `code ${c.status}`;
 }
 
+/** Le statut au plan de `ref` (`L3` ou `L3/t1`), undefined s'il n'y est pas. */
+function statutAuPlan(plan: Plan, ref: string): string | undefined {
+  const [id, tache] = ref.split('/');
+  const lot = plan.lots().find((x) => x.id === id);
+  return tache ? lot?.tasks.find((t) => t.id === tache)?.status : lot?.status;
+}
+
 /**
  * Le report sur la branche courante du dépôt des commits de la branche relue jusqu'à `sha`, puis tests ciblés, raf review, raf done et commit du plan.
- * Au premier écueil, la branche revient à son commit d'avant (`git reset --hard` : l'arbre suivi était propre au départ) et la cause est rendue.
+ * Refusé avant tout geste : HEAD détachée, plan non commité, lot déjà done, arbre suivi modifié. Au premier écueil, seuls les commits de
+ * l'intégration sont annulés (`annuler`) et la cause est rendue.
  */
 function reporter(r: Report): Issue {
   const { depot, sha } = r;
   const branche = currentBranch(depot);
   if (!branche) return { suite: `${depot} en HEAD détachée : rien reporté` };
+  let plan: Plan;
+  try {
+    plan = planLoader(depot)();
+  } catch (e) {
+    return { suite: `plan de ${depot} illisible (${(e as Error).message}) : rien reporté` };
+  }
+  const fichierPlan = relative(depot, plan.path).split('\\').join('/');
+  if (tryGit(depot, ['status', '--porcelain', '--', fichierPlan]) !== '') return { suite: `plan ${fichierPlan} non commité : rien reporté` };
+  if (statutAuPlan(plan, r.lot) === 'done') return { suite: `${r.lot} déjà done au plan : rien reporté` };
   if (tryGit(depot, ['status', '--porcelain', '--untracked-files=no']) !== '') return { suite: `arbre de ${depot} modifié (ou illisible) : rien reporté` };
   const avant = tryGit(depot, ['rev-parse', 'HEAD'])!;
   const base = tryGit(depot, ['merge-base', avant, sha]);
@@ -84,33 +106,77 @@ function reporter(r: Report): Issue {
   // les commits de la branche relue absents de la branche courante (un commit déjà repris à l'identique est sauté)
   const commits = (tryGit(depot, ['rev-list', '--reverse', '--no-merges', '--right-only', '--cherry-pick', `${avant}...${sha}`]) ?? '').split('\n').filter(Boolean);
   const echec = commits.length ? jouer(r, 'git', ['cherry-pick', ...commits]) : null;
-  const suite = echec
-    ? `report de ${commits.length} commit(s) de ${court(sha)} sur ${branche} en échec (${echec})`
-    : apresReport(r, branche, base);
+  if (echec) {
+    // --abort rend HEAD d'avant le report sans toucher aux modifications d'autrui (reset --merge)
+    tryGit(depot, ['cherry-pick', '--abort']);
+    return { suite: `report de ${commits.length} commit(s) de ${court(sha)} sur ${branche} en échec (${echec}) ; ${branche} remise à ${court(avant)}` };
+  }
+  const tete = tryGit(depot, ['rev-parse', 'HEAD'])!;
+  const suite = apresReport(r, branche, base, tete);
   if (typeof suite !== 'string') return { sha: suite.sha, dit: `${commits.length} commit(s) reporté(s) sur ${branche} ${suite.dit}` };
-  tryGit(depot, ['cherry-pick', '--abort']);
-  tryGit(depot, ['reset', '-q', '--hard', avant]);
-  return { suite: `${suite} ; ${branche} remise à ${court(avant)}` };
+  return { suite: `${suite} ; ${annuler(r, branche, avant, tete)}` };
 }
 
-/** Après le report : tests ciblés, raf review (sur le lot parent d'une sous-tâche, raf refuse la sienne), raf done, commit du plan. Rend la cause d'un échec. */
-function apresReport(r: Report, branche: string, base: string): string | { sha: string; dit: string } {
+/**
+ * Annule les commits de l'intégration (`avant..tete`), jamais ceux d'un autre ni ses modifications non commitées : HEAD encore à `tete`,
+ * la branche revient à `avant` par `reset --keep` (refusé plutôt que d'écraser une modification locale) ; un commit venu après (un `plan:`
+ * du lead pendant les tests), les commits du lot sont annulés par revert. Rend ce qui a été fait, pour la ligne SUITE.
+ */
+function annuler(r: Report, branche: string, avant: string, tete: string): string {
+  const { depot } = r;
+  if (avant === tete) return `${branche} inchangée`;
+  if (tryGit(depot, ['rev-parse', 'HEAD']) === tete) {
+    const refus = jouer(r, 'git', ['reset', '-q', '--keep', avant]);
+    return refus ? `${branche} NON remise à ${court(avant)} (${refus})` : `${branche} remise à ${court(avant)}`;
+  }
+  const refus = jouer(r, 'git', ['revert', '--no-edit', `${avant}..${tete}`]);
+  if (!refus) return `commits du lot annulés par revert sur ${branche} (commits venus après gardés)`;
+  tryGit(depot, ['revert', '--abort']);
+  return `commits du lot NON annulés sur ${branche} (revert en échec : ${refus})`;
+}
+
+/**
+ * Après le report : tests ciblés, raf review (sur le lot parent d'une sous-tâche, raf refuse la sienne), raf done, commit du plan. Rend la cause
+ * d'un échec ; les fichiers que raf a modifiés sans commit sont alors remis (ceux qu'un autre modifiait déjà avant raf restent).
+ */
+function apresReport(r: Report, branche: string, base: string, tete: string): string | { sha: string; dit: string } {
   const { depot, lot, sha, env, cli } = r;
-  const tete = tryGit(depot, ['rev-parse', 'HEAD'])!;
   const tests = (tryGit(depot, ['-c', 'core.quotepath=off', 'diff', '--name-only', '--diff-filter=d', base, sha]) ?? '').split('\n')
     .filter((f) => FICHIERS_DE_TEST.some((x) => x.test(f)));
   const t = tests.length ? cli('cadence', ['verify', '--gate', '--sha', tete, '--tests', tests.join(',')], depot, env) : null;
   if (t && t.code !== 0) return `tests ciblés ${t.code === 1 ? 'rouges' : 'non joués'} (${derniere(t.sortie)})`;
+  const sales = (): string[] => (tryGit(depot, ['-c', 'core.quotepath=off', 'diff', '--name-only', 'HEAD']) ?? '').split('\n').filter(Boolean);
+  const dejaSales = new Set(sales());
+  const remettre = (cause: string): string => {
+    const nos = sales().filter((f) => !dejaSales.has(f));
+    if (nos.length) tryGit(depot, ['checkout', 'HEAD', '--', ...nos]);
+    return cause;
+  };
   const verdict = `conforme : revue auto ${court(sha)} (${relative(dirname(depot), r.fichier)}), reporté sur ${branche} ${court(tete)}`;
   const rv = cli('raf', ['review', lot.split('/')[0]!, verdict], depot, env);
-  if (rv.code !== 0) return `raf review refusé (${derniere(rv.sortie)})`;
+  if (rv.code !== 0) return remettre(`raf review refusé (${derniere(rv.sortie)})`);
   const done = cli('raf', ['done', lot], depot, env);
-  if (done.code !== 0) return `raf done refusé (${derniere(done.sortie)})`;
-  // la commande de commit que raf done donne (plan, archive, fichiers dérivés, plan.regenerate), jouée telle quelle
-  const commande = done.sortie.split('\n').filter((x) => /^\s+(\(.*\) && )?git add -- /.test(x)).at(-1)?.trim();
+  if (done.code !== 0) return remettre(`raf done refusé (${derniere(done.sortie)})`);
+  // la commande de commit que raf done donne (plan, archive, fichiers dérivés, plan.regenerate), jouée telle quelle ; raf done d'une
+  // sous-tâche ne la donne pas : la même, calculée ici
+  const commande = commandeDuPlan(done.sortie) ?? (lot.includes('/') ? commandeDuPlan(commandeSousTache(depot, lot)) : undefined);
   const refus = commande ? jouer(r, 'sh', ['-c', commande]) : null;
-  if (refus) return `commit du plan refusé (${refus})`;
+  if (refus) return remettre(`commit du plan refusé (${refus})`);
   const fin = tryGit(depot, ['rev-parse', 'HEAD'])!;
   const joues = tests.length ? `${tests.length} test(s) ciblé(s) verts` : 'aucun test ciblé touché';
   return { sha: fin, dit: `${court(tete)}, ${joues}, plan à done ${commande ? `commité ${court(fin)}` : 'sans commit'}` };
+}
+
+/** La commande de commit du plan dans une sortie de raf (la dernière). */
+const commandeDuPlan = (sortie: string): string | undefined => sortie.split('\n').filter((x) => /^\s+(\(.*\) && )?git add -- /.test(x)).at(-1)?.trim();
+
+/** Ce que raf done dirait pour commiter le plan après la clôture d'une sous-tâche (raf ne le dit que pour un lot). */
+function commandeSousTache(depot: string, lot: string): string {
+  const lignes: string[] = [];
+  try {
+    printUncommittedPlan((x) => lignes.push(x), planLoader(depot)(), depot, lot, readPlanConfig(join(depot, 'cadence.yaml'), depot)?.commit);
+  } catch {
+    // plan illisible : rien à commiter d'ici, la ligne INTÉGRÉ dit « sans commit »
+  }
+  return lignes.join('\n');
 }

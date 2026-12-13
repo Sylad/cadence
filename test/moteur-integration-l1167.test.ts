@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
@@ -34,10 +34,10 @@ const cli: Cli = (bin, args, cwd, e) => {
 };
 
 /** Le dossier parent au salon (ou non), un projet `alpha` au lot L1 démarré ; sa porte rejoue un test ciblé rouge s'il contient « ROUGE ». */
-async function parent(salon = 'on'): Promise<{ p: string; depot: string }> {
+async function parent(salon = 'on', o: { tache?: boolean; deux?: boolean; heures?: string } = {}): Promise<{ p: string; depot: string }> {
   const p = tempDir();
   writeFileSync(join(p, 'etat.json'), '[]');
-  writeFileSync(join(p, 'cadence.yaml'), ['lead:', `  salon: ${salon}`, 'moteur:', '  machines:',
+  writeFileSync(join(p, 'cadence.yaml'), ['lead:', `  salon: ${salon}`, 'moteur:', ...(o.heures ? [`  heures: ['${o.heures}']`] : []), '  machines:',
     "    - { id: m1, places: 1, lancer: 'true', etat: 'cat etat.json' }", ''].join('\n'));
   const depot = join(p, 'alpha');
   mkdirSync(depot);
@@ -45,6 +45,8 @@ async function parent(salon = 'on'): Promise<{ p: string; depot: string }> {
   appendFileSync(join(depot, 'cadence.yaml'), '\nporte:\n  test: "true"\n  testReplay: "! grep -l ROUGE {files}"\n');
   const plan = Plan.load(join(depot, '.cadence/raf.yaml'));
   plan.add('alpha un', '2026-12-12', { estimate: 1 });
+  if (o.tache) plan.addTask('L1', 'alpha un, partie un');
+  if (o.deux) plan.add('alpha deux', '2026-12-12', { estimate: 1 });
   plan.save();
   g(depot, 'init', '-q', '-b', 'main');
   g(depot, 'add', '-A');
@@ -63,13 +65,25 @@ function brancheDuRun(depot: string, nom: string, contenu: string): string {
 }
 
 /** L'état du moteur où la revue jetable du lot fini a rendu `verdict` au sha `sha` (ce que moteur-revues.ts laisse). */
-function revueRendue(depot: string, sha: string, verdict: string): void {
-  ecrireEtat(home, { lances: [{ projet: 'alpha', lot: 'L1', machine: 'm1', a: T0.toISOString(), run: 'r-alpha', fini: plus(5).toISOString(), depot,
-    revue: { a: plus(5).toISOString(), fichier: fichierRevue(depot, 'L1'), sha, pid: 1, verdict, fin: plus(6).toISOString() } }],
+function revueRendue(depot: string, sha: string, verdict: string, lot = 'L1'): void {
+  ecrireEtat(home, { lances: [{ projet: 'alpha', lot, machine: 'm1', a: T0.toISOString(), run: 'r-alpha', fini: plus(5).toISOString(), depot,
+    revue: { a: plus(5).toISOString(), fichier: fichierRevue(depot, lot), sha, pid: 1, verdict, fin: plus(6).toISOString() } }],
   refus: {}, trous: {}, questions: [], oublies: [], runsIgnores: [] });
 }
 
-const passe = (p: string): string[] => passage(p, '2026-12-12', { env: env(), now: plus(10), horloge: () => plus(10), home, lancerRevue: () => ({ pid: 1 }), cli });
+const passe = (p: string, o: { cli?: Cli; horloge?: Date } = {}): string[] =>
+  passage(p, '2026-12-12', { env: env(), now: plus(10), horloge: () => o.horloge ?? plus(10), home, lancerRevue: () => ({ pid: 1 }), cli: o.cli ?? cli });
+/** `cli`, où `pendant` joue juste après les tests ciblés (ce qui arrive au dépôt pendant qu'ils tournent). */
+const cliAvec = (pendant: () => void): Cli => (bin, args, cwd, e) => {
+  const r = cli(bin, args, cwd, e);
+  if (bin === 'cadence' && args[0] === 'verify') pendant();
+  return r;
+};
+/** « HH:MM » local de `d` décalé de `min` minutes (les heures ouvertes du moteur sont locales). */
+const hhmm = (d: Date, min = 0): string => {
+  const m = (((d.getHours() * 60 + d.getMinutes() + min) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+};
 const statut = (depot: string): string => readFileSync(join(depot, '.cadence/raf.yaml'), 'utf8').match(/id: L1\n(?:.*\n)*?\s+status: (\w+)/)![1]!;
 
 describe('L1167/t4 — intégration d\'une revue conforme par le moteur', () => {
@@ -126,5 +140,70 @@ describe('L1167/t4 — intégration d\'une revue conforme par le moteur', () => 
       expect(g(depot, 'rev-parse', 'HEAD')).toBe(avant);
       expect(lireEtat(home).lances[0]?.integration).toBeUndefined();
     }
+  });
+
+  it('revue 1 (1) : un commit plan: arrivé pendant les tests ciblés survit à un test rouge (revert ciblé), une modification non commitée aussi', async () => {
+    const { p, depot } = await parent();
+    revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'ROUGE\n'), 'conforme');
+    const pendant = (): void => {
+      writeFileSync(join(depot, 'notes.md'), 'du lead\n');
+      g(depot, 'add', 'notes.md');
+      g(depot, 'commit', '-qm', 'plan: du lead');
+      writeFileSync(join(depot, 'notes.md'), 'du lead, pas encore commité\n');
+    };
+    const l = passe(p, { cli: cliAvec(pendant) });
+    expect(l.find((x) => x.startsWith('SUITE')), l.join('\n')).toMatch(/^SUITE alpha:L1 au lead : tests ciblés rouges \(.*\) ; commits du lot annulés par revert sur main/);
+    expect(g(depot, 'log', '--format=%s', '-3')).toMatch(/^Revert "feat\(L1\): x"\nplan: du lead\nfeat\(L1\): x$/);
+    expect(existsSync(join(depot, 'x.test.ts'))).toBe(false);
+    expect(readFileSync(join(depot, 'notes.md'), 'utf8')).toBe('du lead, pas encore commité\n');
+    expect(statut(depot)).not.toBe('done');
+  });
+
+  it('revue 1 (2) : une sous-tâche intégrée a son plan commité après raf done', async () => {
+    const { p, depot } = await parent('on', { tache: true });
+    revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme', 'L1/t1');
+    const l = passe(p);
+    expect(l.find((x) => x.startsWith('INTÉGRÉ')), l.join('\n')).toMatch(/^INTÉGRÉ alpha:L1\/t1 : .*, plan à done commité [0-9a-f]{9}$/);
+    expect(g(depot, 'status', '--porcelain', '--untracked-files=no')).toBe('');
+    expect(g(depot, 'log', '--format=%s', '-2')).toMatch(/^plan: .*L1\/t1.*\nfeat\(L1\): x$/);
+    expect(readFileSync(join(depot, '.cadence/raf.yaml'), 'utf8')).toMatch(/id: t1, title: "?alpha un, partie un"?, status: done/);
+  });
+
+  it('revue 1 (3) : l\'heure ouverte et les places sont relues après les intégrations, avant tout lancement', async () => {
+    // places : un run arrivé sur m1 pendant les tests ciblés prend la seule place, L2 n'est pas lancé
+    const a = await parent('on', { deux: true });
+    revueRendue(a.depot, brancheDuRun(a.depot, 'x.test.ts', 'vert\n'), 'conforme');
+    const occupe = (): void => writeFileSync(join(a.p, 'etat.json'), JSON.stringify([{ id: 'r-beta', projet: 'beta', lot: 'L9' }]));
+    const la = passe(a.p, { cli: cliAvec(occupe) });
+    expect(la.join('\n')).toContain('INTÉGRÉ alpha:L1');
+    expect(la, la.join('\n')).toContain('machine m1 : 1/1 places prises');
+    expect(la.filter((x) => x.startsWith('lancé'))).toEqual([]);
+    // heure : ouverte au début du passage, fermée à la fin des intégrations
+    const b = await parent('on', { deux: true, heures: `${hhmm(plus(10), -5)}-${hhmm(plus(10), 30)}` });
+    revueRendue(b.depot, brancheDuRun(b.depot, 'x.test.ts', 'vert\n'), 'conforme');
+    const lb = passe(b.p, { horloge: plus(70) });
+    expect(lb.join('\n')).toContain('INTÉGRÉ alpha:L1');
+    expect(lb, lb.join('\n')).toContain('machine m1 : 0/1 places prises — libre, heure fermée');
+    expect(lb.filter((x) => x.startsWith('lancé'))).toEqual([]);
+  });
+
+  it('revue 1 (4) : plan non commité ou lot déjà done : refusé avant tout report, « SUITE … au lead »', async () => {
+    const a = await parent();
+    const avantA = g(a.depot, 'rev-parse', 'HEAD');
+    revueRendue(a.depot, brancheDuRun(a.depot, 'x.test.ts', 'vert\n'), 'conforme');
+    appendFileSync(join(a.depot, '.cadence/raf.yaml'), '# note du lead\n');
+    expect(passe(a.p).find((x) => x.startsWith('SUITE'))).toBe('SUITE alpha:L1 au lead : plan .cadence/raf.yaml non commité : rien reporté');
+    expect(g(a.depot, 'rev-parse', 'HEAD')).toBe(avantA);
+    expect(readFileSync(join(a.depot, '.cadence/raf.yaml'), 'utf8')).toContain('# note du lead');
+
+    const b = await parent();
+    const plan = Plan.load(join(b.depot, '.cadence/raf.yaml'));
+    plan.setStatus('L1', 'done', '2026-12-12', { force: true });
+    plan.save();
+    g(b.depot, 'commit', '-qam', 'plan: L1 terminé à la main');
+    const avantB = g(b.depot, 'rev-parse', 'HEAD');
+    revueRendue(b.depot, brancheDuRun(b.depot, 'x.test.ts', 'vert\n'), 'conforme');
+    expect(passe(b.p).find((x) => x.startsWith('SUITE'))).toBe('SUITE alpha:L1 au lead : L1 déjà done au plan : rien reporté');
+    expect(g(b.depot, 'rev-parse', 'HEAD')).toBe(avantB);
   });
 });

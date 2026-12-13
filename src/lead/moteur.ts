@@ -385,7 +385,7 @@ export function passage(
       lignes: [], tenus: new Map(), vusAilleurs: new Map(), refusesIci: new Map(), ecartes: new Map(), identite: o.identite,
     };
     reprendreLancements(p);
-    const vues = lireMachines(p);
+    let vues = lireMachines(p);
     nommerRuns(p, vues);
     recupererFinis(p, vues);
     noterRuns(p, vues);
@@ -393,9 +393,17 @@ export function passage(
     if (cfg.revues > 0 && readLeadSalon(parent) === 'on') {
       revues({ ...p, places: cfg.revues, dirDe: (projet) => dirDe(p, projet), lancer: o.lancerRevue ?? lancerDetache });
       // L1167/t4 : une revue conforme est intégrée (report, tests ciblés, raf review + done, commit du plan) ; au salon, INTÉGRÉ ou SUITE
-      integrations({ ...p, dirDe: (projet) => dirDe(p, projet), cli: o.cli });
+      if (integrations({ ...p, dirDe: (projet) => dirDe(p, projet), cli: o.cli }) > 0) {
+        // les tests ciblés ont pu tenir des minutes : l'heure, le plan et les places sont relus avant tout lancement
+        p.now = o.horloge();
+        p.entries = leadTourEntries(parent, today, undefined, o.depth);
+        vues = lireMachines(p);
+        nommerRuns(p, vues);
+        recupererFinis(p, vues);
+        noterRuns(p, vues);
+      }
     }
-    const ouverte = heureOuverte(cfg.heures, o.now);
+    const ouverte = heureOuverte(cfg.heures, p.now);
     // les sondes ne sont lues qu'une fois, et seulement si une machine a une place libre à l'heure ouverte
     const sondes: { lu?: Disponibilite | null } = {};
     // L1049 : le plafond de runs de lancement: compte les places prises vues ici (runs en cours, lots lancés pas encore montrés)

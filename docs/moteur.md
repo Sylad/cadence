@@ -170,11 +170,16 @@ In the same pass, a review handed back `conforme` is **integrated** once, in the
 the run branch up to the reviewed sha that the branch lacks are cherry-picked; the test files the lot touched (`*.test.*`, `*.spec.*`,
 `test_*.py`, `*_test.py|go`) are played by `cadence verify --gate --sha <head> --tests …` (`porte.testReplay`; none touched: none played);
 then `raf review <lot> "conforme : revue auto <sha> (.cadence/revues/<file>), reporté sur <branch> <head>"` (a sub-task's review goes on its
-parent lot), `raf done <lot>`, and the plan commit command that `raf done` prints. The salon gets one line, journaled `integre`:
-`INTÉGRÉ alpha:L12 : 2 commit(s) reporté(s) sur main 1a2b3c4d5, 1 test(s) ciblé(s) verts, plan à done commité 6e7f8a9b0`. At the first
-obstacle — a detached HEAD or a modified tree (nothing is touched), a conflict, a red or unplayable targeted test, `raf` refused, the plan
-commit refused — the branch is put back to its commit from before (`git reset --hard`) and the salon gets, journaled `suite`:
+parent lot), `raf done <lot>`, and the plan commit command that `raf done` prints (for a sub-task, which `raf done` prints none for, the same
+command computed by the engine). The salon gets one line, journaled `integre`:
+`INTÉGRÉ alpha:L12 : 2 commit(s) reporté(s) sur main 1a2b3c4d5, 1 test(s) ciblé(s) verts, plan à done commité 6e7f8a9b0`. Refused before
+anything is touched: a detached HEAD, the plan file not committed, the lot already `done` in the plan, a modified tracked file. At a later
+obstacle — a conflict, a red or unplayable targeted test, `raf` refused, the plan commit refused — only the integration's own work is undone:
+the files `raf` modified are restored, then the branch is put back to its commit from before (`git reset --keep`) when HEAD is still the
+integration's last commit, else (a commit arrived meanwhile, such as a `plan:` commit of the lead) the lot's commits are reverted; an
+uncommitted change of someone else is never discarded. The salon gets, journaled `suite`:
 `SUITE alpha:L12 au lead : tests ciblés rouges (…) ; main remise à 1a2b3c4d5`. Either way the lot is not integrated again by the engine.
+After integrations, the pass reads the clock, the plan and the machines again before launching anything (targeted tests can take minutes).
 
 ## Bilan and oublier
 

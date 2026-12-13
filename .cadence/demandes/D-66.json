@@ -2,8 +2,8 @@
   "id": "D-66",
   "texte": "il n'y a pas moyeen d'améliorer ça?, moins écrire dans la session qui  lancee les lots? ou peut-êetre faire une surcouchede session entree ici ou on communique, et la/les sessions qui utilise cadence? — précision du même message suivant : le améliorer ça, le ça, c'était la consomation de token eet la taille de la session principale",
   "date": "2026-12-12",
-  "etat": "ouverte",
-  "preuve": null,
+  "etat": "livrée",
+  "preuve": "13-12 14 h 27 : L1167 terminé (t1-t4 revus, d7cd5ed94), mise en service 3a8cefbdd après porte verte, lead.salon: on dans le cadence.yaml parent, tour court de 5 lignes, annonce au pro (boîte 2026-12-12-lead-salon.md). Vérification restante : part du quota du lead, semaine du 16-12 contre celle du 09-12.",
   "lots": [
     "L1166",
     "L1167"

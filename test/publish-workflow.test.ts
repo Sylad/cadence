@@ -439,11 +439,11 @@ describe('le registre donne le commit du tag, que npm run service acceptera (L96
     expect(r.appels).toHaveLength(3);
   });
 
-  it('gitHead absent ou autre commit après 10 essais : rouge, et dit que npm run service refusera la version', () => {
+  it('gitHead absent ou autre commit après 40 essais : rouge, et dit que npm run service refusera la version', () => {
     for (const [reponse, dit] of [['', 'aucun gitHead'], ['b'.repeat(40), 'b'.repeat(40)]]) {
       const r = runGitHead([reponse]);
       expect(r.status).toBe(1);
-      expect(r.appels).toHaveLength(10);
+      expect(r.appels).toHaveLength(40);
       expect(r.stdout).toContain(`le registre donne « ${dit} » pour cadence-x@1.2.3, le tag v1.2.3 pointe ${SHA} : npm run service -- v1.2.3 refusera cette version`);
     }
   });

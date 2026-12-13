@@ -295,7 +295,7 @@ The full tour ends with `salon : on (lead.salon ; …)` while the key is on, and
    (`question alpha:L7 (run r1, question posée) : Garder l'ancien format ? — cd alpha && cadence run --reponse r1 "…"`); then the questions
    the engine raised on its machines and that are still open (`question beta:B2 (moteur) : quel port ?`), one line per lot;
 3. the lines of the engine **addressed to the lead** not yet said read: a gap signalled (`moteur 10:02 UTC : ⚠ trou de 25 min sur dark : …`),
-   a lot finished (`FINI`), a review of the engine handed back (`REVUE alpha:L12 : non conforme → …`, L1167/t2), a launch refused or doubtful, a recovery that failed; then `moteur : lu → cadence lead tour --court --lu 42`.
+   a lot finished (`FINI`), a review of the engine handed back (`REVUE alpha:L12 : non conforme → …`, L1167/t2), a lot integrated or handed back (`INTÉGRÉ …`, `SUITE … au lead`, L1167/t4), a launch refused or doubtful, a recovery that failed; then `moteur : lu → cadence lead tour --court --lu 42`.
    **Reading consumes nothing**: the position in the engine's journal (`salon.json` in `CADENCE_HOME`) only moves with `--lu <n>`, which
    records it and prints the short tour from there; a journal replaced by a shorter one is read again from its start;
 4. the slots line, with the evening deadlines of `lead.arret`.
@@ -308,4 +308,5 @@ The 30 lines are screen lines, not entries. Beyond them the slots line is still 
 (`… 15 lignes de plus : …`); the engine lines not said read come back at the next short tour. The perf header reads the plans of the
 projects, as in the full tour; nothing else of the projects is read but their runs. `--court` is refused without `lead.salon: on`, and with
 `--json`; `--lu` without `--court`. The skill's rules for the salon are in `skills/lead/SKILL.md` (« Salon mode »). Step 2 of
-L1167: the engine reviews each finished run in a throwaway session ([reviews of finished runs](moteur.md#reviews-of-finished-runs-salon-l1167t2)).
+L1167: the engine reviews each finished run in a throwaway session ([reviews of finished runs](moteur.md#reviews-of-finished-runs-salon-l1167t2)); step 3: it integrates a compliant review
+([integration](moteur.md#integration-of-a-compliant-review-salon-l1167t4)).

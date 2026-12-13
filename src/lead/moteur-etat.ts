@@ -37,6 +37,8 @@ export interface Lance {
    * et `fin` quand elle a rendu ; `sans` : pas de revue (branche du run introuvable, lot déjà intégré).
    */
   revue?: { a: string; fichier: string; sha?: string; pid?: number; start?: string; verdict?: string; fin?: string; sans?: string };
+  /** L1167/t4 : l'intégration de la revue conforme (moteur-integration.ts) — `sha` : la tête après le commit du plan ; `suite` : la cause montée au lead. */
+  integration?: { a: string; sha?: string; suite?: string };
 }
 
 /** Le porteur d'un passage joué par ce processus : son pid et son heure de démarrage (comme le verrou du passage). */
@@ -83,7 +85,7 @@ export interface EtatMoteur {
  */
 interface Evenement {
   a: string;
-  type: 'lance' | 'refus' | 'douteux' | 'fini' | 'recupere' | 'ouverture' | 'trou' | 'signal' | 'question' | 'revue';
+  type: 'lance' | 'refus' | 'douteux' | 'fini' | 'recupere' | 'ouverture' | 'trou' | 'signal' | 'question' | 'revue' | 'integre' | 'suite';
   machine?: string;
   projet?: string;
   lot?: string;

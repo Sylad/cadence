@@ -13,6 +13,7 @@ import { heureOuverte, trouverMoteur, type ConfigMoteur, type MachineMoteur } fr
 import { ecartDeVersion, enCours, enGraceNonVus, etatMachine, jouer, projetsParRacine, type Echec, type EtatMachine, type RunVu } from './moteur-machines.js';
 import { dirDe, nommerRuns, recupererFinis, reprendreLancements, REFUS_MAX } from './moteur-suivi.js';
 import { lancerDetache, revues, type LancerRevue } from './moteur-revues.js';
+import { integrations, type Cli } from './moteur-integration.js';
 import { gitRoot } from '../git.js';
 import { dirname, resolve } from 'node:path';
 import {
@@ -371,7 +372,7 @@ const texteDouteux = (n: number): string =>
  */
 export function passage(
   parent: string, today: Day,
-  o: { env: NodeJS.ProcessEnv; now: Date; horloge: () => Date; home: string; depth?: number; identite?: () => string; lancerRevue?: LancerRevue },
+  o: { env: NodeJS.ProcessEnv; now: Date; horloge: () => Date; home: string; depth?: number; identite?: () => string; lancerRevue?: LancerRevue; cli?: Cli },
 ): string[] {
   const cfg = trouverMoteur(parent);
   if (!cfg) throw new RafError(`moteur : aucune clé moteur: dans le cadence.yaml de ${parent} ni de ses parents (docs/moteur.md)`);
@@ -391,6 +392,8 @@ export function passage(
     // L1167/t2 : avec le salon, chaque run fini est relu par une session jetable (au plus moteur.revues à la fois)
     if (cfg.revues > 0 && readLeadSalon(parent) === 'on') {
       revues({ ...p, places: cfg.revues, dirDe: (projet) => dirDe(p, projet), lancer: o.lancerRevue ?? lancerDetache });
+      // L1167/t4 : une revue conforme est intégrée (report, tests ciblés, raf review + done, commit du plan) ; au salon, INTÉGRÉ ou SUITE
+      integrations({ ...p, dirDe: (projet) => dirDe(p, projet), cli: o.cli });
     }
     const ouverte = heureOuverte(cfg.heures, o.now);
     // les sondes ne sont lues qu'une fois, et seulement si une machine a une place libre à l'heure ouverte

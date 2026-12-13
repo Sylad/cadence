@@ -164,6 +164,18 @@ review adds its own. The pass that sees the session over prints, journals (`revu
 one line: `REVUE alpha:L12 : non conforme → /…/.cadence/revues/alpha-L12.md`. A finished lot without a run branch, or already
 integrated, is not reviewed (`pas de revue pour alpha:L12 : …`, not sent to the salon). Its output goes to `<…>.log` next to the file.
 
+## Integration of a compliant review (salon, L1167/t4)
+
+In the same pass, a review handed back `conforme` is **integrated** once, in the lot's main repository, on its current branch: the commits of
+the run branch up to the reviewed sha that the branch lacks are cherry-picked; the test files the lot touched (`*.test.*`, `*.spec.*`,
+`test_*.py`, `*_test.py|go`) are played by `cadence verify --gate --sha <head> --tests …` (`porte.testReplay`; none touched: none played);
+then `raf review <lot> "conforme : revue auto <sha> (.cadence/revues/<file>), reporté sur <branch> <head>"` (a sub-task's review goes on its
+parent lot), `raf done <lot>`, and the plan commit command that `raf done` prints. The salon gets one line, journaled `integre`:
+`INTÉGRÉ alpha:L12 : 2 commit(s) reporté(s) sur main 1a2b3c4d5, 1 test(s) ciblé(s) verts, plan à done commité 6e7f8a9b0`. At the first
+obstacle — a detached HEAD or a modified tree (nothing is touched), a conflict, a red or unplayable targeted test, `raf` refused, the plan
+commit refused — the branch is put back to its commit from before (`git reset --hard`) and the salon gets, journaled `suite`:
+`SUITE alpha:L12 au lead : tests ciblés rouges (…) ; main remise à 1a2b3c4d5`. Either way the lot is not integrated again by the engine.
+
 ## Bilan and oublier
 
 `cadence moteur bilan [--jour AAAA-MM-JJ] [--json]` prints the day (local time):

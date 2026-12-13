@@ -7,7 +7,7 @@ import { Plan } from '../src/plan/plan.js';
 import { passage } from '../src/lead/moteur.js';
 import { ecrireEtat, lireEtat, lireJournal } from '../src/lead/moteur-etat.js';
 import { fichierRevue } from '../src/lead/moteur-revues.js';
-import type { Cli } from '../src/lead/moteur-integration.js';
+import { rendu, type Cli } from '../src/lead/moteur-integration.js';
 import { tempDir, testPackage } from './helpers.js';
 
 // L1167/t4 (D-66) : avec lead.salon: on, le moteur intègre une revue conforme — commits de la branche du run reportés sur main, tests ciblés,
@@ -205,5 +205,76 @@ describe('L1167/t4 — intégration d\'une revue conforme par le moteur', () => 
     revueRendue(b.depot, brancheDuRun(b.depot, 'x.test.ts', 'vert\n'), 'conforme');
     expect(passe(b.p).find((x) => x.startsWith('SUITE'))).toBe('SUITE alpha:L1 au lead : L1 déjà done au plan : rien reporté');
     expect(g(b.depot, 'rev-parse', 'HEAD')).toBe(avantB);
+  });
+
+  it('revue 2 (1) : plan modifié pendant les tests ciblés : ni raf ni « plan: … terminé », le plan laissé tel quel ; commit refusé : plan remis à l\'octet près', async () => {
+    const a = await parent();
+    const plan = join(a.depot, '.cadence/raf.yaml');
+    revueRendue(a.depot, brancheDuRun(a.depot, 'x.test.ts', 'vert\n'), 'conforme');
+    const la = passe(a.p, { cli: cliAvec(() => appendFileSync(plan, '# note du lead\n')) });
+    expect(la.find((x) => x.startsWith('SUITE')), la.join('\n')).toMatch(/^SUITE alpha:L1 au lead : plan \.cadence\/raf\.yaml modifié pendant l'intégration, laissé tel quel ; main remise à /);
+    expect(g(a.depot, 'log', '--format=%s', '-1')).toBe('init');
+    expect(readFileSync(plan, 'utf8')).toMatch(/# note du lead\n$/);
+    expect(statut(a.depot)).not.toBe('done');
+
+    const b = await parent();
+    const planB = join(b.depot, '.cadence/raf.yaml');
+    revueRendue(b.depot, brancheDuRun(b.depot, 'x.test.ts', 'vert\n'), 'conforme');
+    const avant = readFileSync(planB);
+    writeFileSync(join(b.depot, '.git/hooks/pre-commit'), '#!/bin/sh\necho "raf: commit refusé" >&2\nexit 1\n', { mode: 0o755 });
+    const lb = passe(b.p);
+    expect(lb.find((x) => x.startsWith('SUITE')), lb.join('\n')).toMatch(/^SUITE alpha:L1 au lead : commit du plan refusé \(raf: commit refusé\) ; main remise à /);
+    expect(readFileSync(planB).equals(avant)).toBe(true);
+    expect(g(b.depot, 'status', '--porcelain', '--untracked-files=no')).toBe('');
+  });
+
+  it('revue 2 (2) : une intégration restée en cours (passage mort) : « SUITE … intégration interrompue », rien n\'est retenté', async () => {
+    const { p, depot } = await parent();
+    const avant = g(depot, 'rev-parse', 'HEAD');
+    revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme');
+    const e = lireEtat(home);
+    e.lances[0]!.enIntegration = { pid: 999999 };
+    ecrireEtat(home, e);
+    expect(passe(p).filter((x) => /^(INTÉGRÉ|SUITE)/.test(x))).toEqual(['SUITE alpha:L1 au lead : intégration interrompue, main contient peut-être les commits de L1']);
+    expect(g(depot, 'rev-parse', 'HEAD')).toBe(avant);
+    const l = lireEtat(home).lances[0]!;
+    expect(l.enIntegration).toBeUndefined();
+    expect(l.integration?.suite).toMatch(/interrompue/);
+    // pendant l'intégration, la marque est dans l'état
+    const b = await parent();
+    revueRendue(b.depot, brancheDuRun(b.depot, 'x.test.ts', 'vert\n'), 'conforme');
+    let marque: unknown;
+    passe(b.p, { cli: cliAvec(() => { marque = lireEtat(home).lances[0]!.enIntegration; }) });
+    expect(marque).toMatchObject({ pid: process.pid });
+    expect(lireEtat(home).lances[0]!.enIntegration).toBeUndefined();
+  });
+
+  it('revue 2 (3) : tests ciblés tués au délai : « hors délai », pas « rouges »', async () => {
+    expect(rendu(spawnSync('sleep', ['5'], { encoding: 'utf8', timeout: 50 })).horsDelai).toBe(true);
+    expect(rendu(spawnSync('false', [], { encoding: 'utf8' })).horsDelai).toBeUndefined();
+    const { p, depot } = await parent();
+    revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme');
+    const lent: Cli = (bin, args, cwd, e) => (bin === 'cadence' ? { code: 1, sortie: 'spawnSync ETIMEDOUT', horsDelai: true } : cli(bin, args, cwd, e));
+    expect(passe(p, { cli: lent }).find((x) => x.startsWith('SUITE'))).toMatch(/^SUITE alpha:L1 au lead : tests ciblés hors délai \(spawnSync ETIMEDOUT\) ; main remise à /);
+  });
+
+  it('revue 2 (4) : l\'événement est daté à l\'heure de son écriture, pas du début du passage', async () => {
+    const { p, depot } = await parent();
+    revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme');
+    passe(p, { horloge: plus(40) });
+    expect(lireJournal(home).find((e) => e.type === 'integre')?.a).toBe(plus(40).toISOString());
+    expect(lireEtat(home).lances[0]!.integration?.a).toBe(plus(40).toISOString());
+  });
+
+  it('revue 2 (5) : lot dropped au plan : refusé avant tout report', async () => {
+    const { p, depot } = await parent();
+    const plan = Plan.load(join(depot, '.cadence/raf.yaml'));
+    plan.setStatus('L1', 'dropped', '2026-12-12', { force: true });
+    plan.save();
+    g(depot, 'commit', '-qam', 'plan: L1 abandonné');
+    const avant = g(depot, 'rev-parse', 'HEAD');
+    revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme');
+    expect(passe(p).find((x) => x.startsWith('SUITE'))).toBe('SUITE alpha:L1 au lead : L1 déjà dropped au plan : rien reporté');
+    expect(g(depot, 'rev-parse', 'HEAD')).toBe(avant);
   });
 });

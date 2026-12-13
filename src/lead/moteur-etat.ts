@@ -39,6 +39,8 @@ export interface Lance {
   revue?: { a: string; fichier: string; sha?: string; pid?: number; start?: string; verdict?: string; fin?: string; sans?: string };
   /** L1167/t4 : l'intégration de la revue conforme (moteur-integration.ts) — `sha` : la tête après le commit du plan ; `suite` : la cause montée au lead. */
   integration?: { a: string; sha?: string; suite?: string };
+  /** Revue 2 de L1167/t4 : l'intégration joue en ce moment (le porteur du passage) ; restée dans l'état d'un passage mort, SUITE au lead. */
+  enIntegration?: { pid: number; start?: string };
 }
 
 /** Le porteur d'un passage joué par ce processus : son pid et son heure de démarrage (comme le verrou du passage). */

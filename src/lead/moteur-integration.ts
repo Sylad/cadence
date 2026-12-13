@@ -3,7 +3,8 @@
 // <tête> --tests …`, ceux que le lot a touchés), note la revue et clôt le lot (`raf review`, `raf done`) et commite le plan (la commande que raf done
 // donne). Au salon ne monte qu'une ligne : « INTÉGRÉ <projet>:<lot> … » ou, au premier écueil (arbre modifié, conflit, test rouge, raf refusé),
 // « SUITE <projet>:<lot> au lead : <cause> », ses propres commits annulés (remise à l'état d'avant, ou revert si d'autres commits sont venus après).
-import { spawnSync } from 'node:child_process';
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { currentBranch, gitRoot, PROGRAM_COMMIT_VAR, tryGit } from '../git.js';
@@ -11,22 +12,31 @@ import { planLoader, readPlanConfig } from '../plan/plan-config.js';
 import { printUncommittedPlan } from '../plan/plan-uncommitted.js';
 import type { Plan } from '../plan/plan.js';
 import { conforme } from '../../scripts/revue-cle.mjs';
-import { cleLot, ecrireEtat, journaliser, type EtatMoteur, type Lance } from './moteur-etat.js';
+import { cleLot, ecrireEtat, journaliser, porteurIci, type EtatMoteur, type Lance } from './moteur-etat.js';
 
-/** Joue `raf` ou `cadence` (ceux de ce paquet) dans `cwd` ; rend le code et la sortie (stdout et stderr). Remplaçable par les tests. */
-export type Cli = (bin: 'raf' | 'cadence', args: string[], cwd: string, env: NodeJS.ProcessEnv) => { code: number; sortie: string };
+/** Ce qu'une commande `raf` ou `cadence` a rendu : son code, sa sortie (stdout et stderr), `horsDelai` quand elle a été tuée au délai. */
+export interface Rendu { code: number; sortie: string; horsDelai?: boolean }
+/** Joue `raf` ou `cadence` (ceux de ce paquet) dans `cwd`. Remplaçable par les tests. */
+export type Cli = (bin: 'raf' | 'cadence', args: string[], cwd: string, env: NodeJS.ProcessEnv) => Rendu;
 
 /** Les tests ciblés tiennent au plus ce délai (une porte entière n'est pas jouée ici). */
 const DELAI_TESTS_MS = 20 * 60_000;
 
 const cliPaquet: Cli = (bin, args, cwd, env) => {
   const js = fileURLToPath(new URL(`../../bin/${bin}.js`, import.meta.url));
-  const r = spawnSync(process.execPath, [js, ...args], { cwd, env, encoding: 'utf8', timeout: DELAI_TESTS_MS, maxBuffer: 64 * 1024 * 1024 });
-  return { code: r.status ?? 1, sortie: `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? r.error.message : ''}` };
+  return rendu(spawnSync(process.execPath, [js, ...args], { cwd, env, encoding: 'utf8', timeout: DELAI_TESTS_MS, maxBuffer: 64 * 1024 * 1024 }));
 };
 
+/** Le rendu d'un spawnSync ; tuée au délai (`timeout`), la commande est `horsDelai` (revue 2 de L1167/t4 : pas « rouge »). */
+export const rendu = (r: SpawnSyncReturns<string>): Rendu => ({
+  code: r.status ?? 1,
+  sortie: `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? r.error.message : ''}`,
+  ...((r.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT' ? { horsDelai: true } : {}),
+});
+
 interface SuiviIntegrations {
-  now: Date;
+  /** L'heure réelle, lue au moment d'écrire chaque événement (les tests ciblés tiennent des minutes). */
+  horloge: () => Date;
   env: NodeJS.ProcessEnv;
   home: string;
   etat: EtatMoteur;
@@ -40,15 +50,36 @@ const FICHIERS_DE_TEST = [/\.(test|spec)\.[cm]?[jt]sx?$/, /_test\.(py|go)$/, /(^
 
 /** Le passage des intégrations : chaque lot à la revue conforme, pas encore intégré, l'est (ou monte au lead). Rend le nombre de lots tentés. */
 export function integrations(p: SuiviIntegrations): number {
+  reprendreIntegrations(p);
   const lots = p.etat.lances.filter((x) => x.revue?.sha && x.revue.verdict && conforme(x.revue.verdict) && !x.integration);
   for (const l of lots) integrer(p, l);
   return lots.length;
 }
 
+/**
+ * Revue 2 de L1167/t4 : une intégration restée « en cours » dans l'état est celle d'un passage mort (ce passage tient le verrou) : la branche
+ * porte peut-être les commits du lot, rien n'est retenté, SUITE au lead.
+ */
+function reprendreIntegrations(p: SuiviIntegrations): void {
+  for (const l of p.etat.lances.filter((x) => x.enIntegration)) {
+    delete l.enIntegration;
+    if (!l.integration) noter(p, l, { suite: `intégration interrompue, main contient peut-être les commits de ${l.lot}` });
+  }
+}
+
 function integrer(p: SuiviIntegrations, l: Lance): void {
   const depot = l.depot ?? gitRoot(p.dirDe(l.projet)) ?? p.dirDe(l.projet);
-  const a = p.now.toISOString(), lot = cleLot(l.projet, l.lot);
+  // marquée en cours avant tout geste : un passage tué pendant le report laisse la marque au suivant
+  l.enIntegration = porteurIci();
+  ecrireEtat(p.home, p.etat);
   const r = reporter({ depot, lot: l.lot, sha: l.revue!.sha!, fichier: l.revue!.fichier, env: p.env, cli: p.cli ?? cliPaquet });
+  delete l.enIntegration;
+  noter(p, l, r);
+}
+
+/** Note l'issue d'une intégration dans l'état, au journal et au salon, à l'heure réelle de l'écriture. */
+function noter(p: SuiviIntegrations, l: Lance, r: Issue): void {
+  const a = p.horloge().toISOString(), lot = cleLot(l.projet, l.lot);
   if ('suite' in r) {
     l.integration = { a, suite: r.suite };
     journaliser(p.home, { a, type: 'suite', projet: l.projet, lot: l.lot, cause: r.suite });
@@ -65,7 +96,7 @@ const court = (sha: string): string => sha.slice(0, 9);
 /** La dernière ligne non vide d'une sortie, pour la cause d'une suite. */
 const derniere = (s: string): string => s.trim().split('\n').filter((x) => x.trim()).at(-1)?.trim() ?? '';
 
-interface Report { depot: string; lot: string; sha: string; fichier: string; env: NodeJS.ProcessEnv; cli: Cli }
+interface Report { depot: string; lot: string; sha: string; fichier: string; env: NodeJS.ProcessEnv; cli: Cli; plan?: string }
 type Issue = { sha: string; dit: string } | { suite: string };
 
 /** Joue `args` (git ou sh) dans le dépôt, commit marqué programme de cadence ; rend la cause d'un échec, null s'il réussit. */
@@ -98,7 +129,9 @@ function reporter(r: Report): Issue {
   }
   const fichierPlan = relative(depot, plan.path).split('\\').join('/');
   if (tryGit(depot, ['status', '--porcelain', '--', fichierPlan]) !== '') return { suite: `plan ${fichierPlan} non commité : rien reporté` };
-  if (statutAuPlan(plan, r.lot) === 'done') return { suite: `${r.lot} déjà done au plan : rien reporté` };
+  const statut = statutAuPlan(plan, r.lot);
+  if (statut === 'done' || statut === 'dropped') return { suite: `${r.lot} déjà ${statut} au plan : rien reporté` };
+  r.plan = plan.path;
   if (tryGit(depot, ['status', '--porcelain', '--untracked-files=no']) !== '') return { suite: `arbre de ${depot} modifié (ou illisible) : rien reporté` };
   const avant = tryGit(depot, ['rev-parse', 'HEAD'])!;
   const base = tryGit(depot, ['merge-base', avant, sha]);
@@ -144,12 +177,17 @@ function apresReport(r: Report, branche: string, base: string, tete: string): st
   const tests = (tryGit(depot, ['-c', 'core.quotepath=off', 'diff', '--name-only', '--diff-filter=d', base, sha]) ?? '').split('\n')
     .filter((f) => FICHIERS_DE_TEST.some((x) => x.test(f)));
   const t = tests.length ? cli('cadence', ['verify', '--gate', '--sha', tete, '--tests', tests.join(',')], depot, env) : null;
-  if (t && t.code !== 0) return `tests ciblés ${t.code === 1 ? 'rouges' : 'non joués'} (${derniere(t.sortie)})`;
+  if (t && t.code !== 0) return `tests ciblés ${etatDesTests(t)} (${derniere(t.sortie)})`;
+  const modifie = planModifie(r);
+  if (modifie) return modifie;
+  // le contenu exact du plan avant raf, remis tel quel au moindre échec
+  const copie = readFileSync(r.plan!);
   const sales = (): string[] => (tryGit(depot, ['-c', 'core.quotepath=off', 'diff', '--name-only', 'HEAD']) ?? '').split('\n').filter(Boolean);
   const dejaSales = new Set(sales());
   const remettre = (cause: string): string => {
     const nos = sales().filter((f) => !dejaSales.has(f));
     if (nos.length) tryGit(depot, ['checkout', 'HEAD', '--', ...nos]);
+    writeFileSync(r.plan!, copie);
     return cause;
   };
   const verdict = `conforme : revue auto ${court(sha)} (${relative(dirname(depot), r.fichier)}), reporté sur ${branche} ${court(tete)}`;
@@ -165,6 +203,17 @@ function apresReport(r: Report, branche: string, base: string, tete: string): st
   const fin = tryGit(depot, ['rev-parse', 'HEAD'])!;
   const joues = tests.length ? `${tests.length} test(s) ciblé(s) verts` : 'aucun test ciblé touché';
   return { sha: fin, dit: `${court(tete)}, ${joues}, plan à done ${commande ? `commité ${court(fin)}` : 'sans commit'}` };
+}
+
+const etatDesTests = (t: Rendu): string => {
+  if (t.horsDelai) return 'hors délai';
+  return t.code === 1 ? 'rouges' : 'non joués';
+};
+
+/** Revue 2 : le plan modifié pendant les tests (note du lead non commitée) n'est ni touché par raf ni commité avec « plan: … terminé ». */
+function planModifie(r: Report): string | null {
+  const fichierPlan = relative(r.depot, r.plan!).split('\\').join('/');
+  return tryGit(r.depot, ['status', '--porcelain', '--', fichierPlan]) === '' ? null : `plan ${fichierPlan} modifié pendant l'intégration, laissé tel quel`;
 }
 
 /** La commande de commit du plan dans une sortie de raf (la dernière). */

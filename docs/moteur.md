@@ -173,12 +173,17 @@ then `raf review <lot> "conforme : revue auto <sha> (.cadence/revues/<file>), re
 parent lot), `raf done <lot>`, and the plan commit command that `raf done` prints (for a sub-task, which `raf done` prints none for, the same
 command computed by the engine). The salon gets one line, journaled `integre`:
 `INTÉGRÉ alpha:L12 : 2 commit(s) reporté(s) sur main 1a2b3c4d5, 1 test(s) ciblé(s) verts, plan à done commité 6e7f8a9b0`. Refused before
-anything is touched: a detached HEAD, the plan file not committed, the lot already `done` in the plan, a modified tracked file. At a later
+anything is touched: a detached HEAD, the plan file not committed, the lot already `done` or `dropped` in the plan, a modified tracked file. At a later
 obstacle — a conflict, a red or unplayable targeted test, `raf` refused, the plan commit refused — only the integration's own work is undone:
 the files `raf` modified are restored, then the branch is put back to its commit from before (`git reset --keep`) when HEAD is still the
 integration's last commit, else (a commit arrived meanwhile, such as a `plan:` commit of the lead) the lot's commits are reverted; an
 uncommitted change of someone else is never discarded. The salon gets, journaled `suite`:
-`SUITE alpha:L12 au lead : tests ciblés rouges (…) ; main remise à 1a2b3c4d5`. Either way the lot is not integrated again by the engine.
+`SUITE alpha:L12 au lead : tests ciblés rouges (…) ; main remise à 1a2b3c4d5` (`hors délai` instead of `rouges` when the tests were killed
+after 20 min). The exact content of the plan file is kept before `raf` writes it and put back as is on any failure; a plan modified while the
+targeted tests ran (an uncommitted note of the lead) is neither touched by `raf` nor committed: SUITE to the lead. The integration is marked in
+progress in the engine state before the cherry-pick; a pass that finds the mark (the previous pass died) tries nothing and says
+`SUITE alpha:L12 au lead : intégration interrompue, main contient peut-être les commits de L12`. Events are dated when written. Either way the
+lot is not integrated again by the engine.
 After integrations, the pass reads the clock, the plan and the machines again before launching anything (targeted tests can take minutes).
 
 ## Bilan and oublier

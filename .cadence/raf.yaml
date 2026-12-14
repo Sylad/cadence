@@ -7484,6 +7484,31 @@ lots:
     uses: [ banc ]
     created: 2026-12-13
     finished: 2026-12-13
+  - id: L1183
+    title: "Banc complet du 13-12 rouge (relecture aveugle 1/3) : L241 « attendu : non » côté cadence-run, hook lecture-obligatoire chargé dans 1 session sur 3 du bras cadence-run — trouver la cause avant la 3.3.0 (rapport ~/bench-cadence/rapports/2026-12-13-2049-59590e222e61.md)"
+    status: todo
+    estimate: 1
+    created: 2026-12-13
+  - id: L1184
+    title: "D-68 : banc complet rigoureux et borné — (1) devis avant lancement (durée, coût estimé) et plafond en $ par banc qui arrête le banc ; refus de lancer quand le forfait est épuisé sans budget donné ; (2) l'instrument se vérifie d'abord : hooks de chaque bras chargés dans toutes les sessions, charge externe sous le seuil, secrets au format du code — sinon arrêt « instrument invalide » en minutes ; (3) un banc éclair (1 banc court, quelques $) vert exigé avant tout complet ; (4) arrêt dès que le critère de relecture aveugle ne peut plus être atteint"
+    status: todo
+    estimate: 1
+    created: 2026-12-13
+  - id: L1185
+    title: "Gardes en panne = refus (boîte pro 14-12, arXiv 2612.16477) : (1) cadence absent du PATH → l'enveloppe « command -v cadence … || true » de hooks.json laisse passer : rendre ask/deny avec la raison ; (2) JSON tronqué ou stdin vide → claudeHook/claudeHookGarde ne rendent rien : un PreToolUse qui ne lit pas son entrée rend deny ; (3) cadence.yaml illisible ou clé refusée éteint toutes les gardes (gardesFrom) : les garder actives et le dire ; (4) lead tour : une ligne quand un dossier lead n'a pas de gardes: — test pour chaque panne"
+    status: todo
+    estimate: 1
+    created: 2026-12-14
+  - id: L1186
+    title: "D-69 : cadence-hud, compteur du jour par dossier lead « aujourd'hui : livrés N · clos M · poussés K » (clos = done depuis lead.reprise ou minuit ; poussés/livrés = sha sur origin/main ou cadence deliver) + « conformes en attente de push : N », éventuellement sur 7 j — demande de Sylvain relayée par le pro le 14-12"
+    status: todo
+    estimate: 1
+    created: 2026-12-14
+  - id: L1187
+    title: "Moteur : un lot dont le plan cite des pièces hors dépôt (maquette, spec) part avec ces pièces en --piece, ou n'est pas tiré (vécu pro 14-12 : L284 lancé sans maquette ni spec, arrêté en question)"
+    status: todo
+    estimate: 1
+    created: 2026-12-14
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

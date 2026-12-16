@@ -6965,7 +6965,9 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-07
-    review: { date: 2026-12-16, verdict: "non conforme : revue auto 499db13ca9f4cda0fa92b6bc115c0d3dca7ac979 (.cadence/revues/cadence-L1099.md), reporté sur main 082ac0aa5", commit: 082ac0aa598176abeb85986a1db7732a0ac03057, time: "12:39" }
+    review: { date: 2026-12-16, verdict: "non conforme : revue auto b1dcbefa18fbf3e73859c3220d255696af8be681 (.cadence/revues/cadence-L1099.md), reporté sur main 7609dab0c", commit: 7609dab0cb9a9d87beb42bc9bb3770c6dd7e6093, time: "13:25" }
+    prior_reviews:
+      - { date: 2026-12-16, verdict: "non conforme : revue auto 499db13ca9f4cda0fa92b6bc115c0d3dca7ac979 (.cadence/revues/cadence-L1099.md), reporté sur main 082ac0aa5", commit: 082ac0aa598176abeb85986a1db7732a0ac03057, time: "12:39" }
   - id: L1100
     title: "cadence lead tour signale chaque demande ouverte du registre (.cadence/demandes, projets et dossier parent) sans lot au plan, avec la commande pour lui en donner un ; vécu 07-12 : 14 demandes ouvertes sans lot, invisibles au moteur qui ne lit que les plans. Mesure : 0 demande ouverte sans lot à la clôture"
     status: todo

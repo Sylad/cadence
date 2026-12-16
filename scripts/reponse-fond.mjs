@@ -7,6 +7,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { closeSync, existsSync, linkSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { refusReponse, refusTenuSansSession } from './environnement-run.mjs';
+import { ecrireEtat } from './cause-du-run.mjs'; // L1137
 
 /** ../.cadence-run à côté de la racine du dépôt qui contient `cwd` : états, verrous et journaux des runs. */
 const dossierRuns = (cwd) => join(dirname(execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd, encoding: 'utf8' }).trim()), '.cadence-run');
@@ -52,8 +53,7 @@ function refusAvantDetacher(e, rep, fichier, out) {
 
 /** Même écriture atomique que sauver (v2/src/run/run.ts) ; faite sous le verrou du run, pris par reprendreAuFond. */
 function ecrire(fichier, e) {
-  const t = `${fichier}.${process.pid}.tmp`;
-  writeFileSync(t, JSON.stringify(e, null, 1)); renameSync(t, fichier);
+  ecrireEtat(e, fichier); // L1137 : comme sauver, la cause suit l'état écrit
 }
 
 /**

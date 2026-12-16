@@ -8,7 +8,7 @@ import { executerRun, LIEN_HOTE, nouvelIdRun, fichierRun, occupantRun, repondreR
 import { heureLocale, nomLimite, type Quota } from './quota.js';
 import { archives, clore, etatListe } from './clore.js';
 import { purger, PURGE_JOURS_DEFAUT } from './purger.js';
-import { origineRapport } from '../rapport.js';
+import { origineRapport } from '../rapport.js'; import { notesArret } from '../../../scripts/cause-du-run.mjs'; // L1137
 import { causeListe, identite, veiller } from '../trace.js'; import { noteTueuse } from '../../../scripts/commandes-hote.mjs'; // L897
 import { noteBloquee, SEUIL_INACTIF_MIN } from '../inactif.js';
 import { ligneCreneau, type Suivant } from './creneau.js';
@@ -89,7 +89,7 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
       for (const charge of etats) { // chaque état est relu juste avant sa ligne (L1061) : celui du chargement a pu vieillir pendant les lignes d'avant
         const relu = (f: string) => { try { return JSON.parse(readFileSync(f, 'utf8')) as Etat; } catch { return charge; } }; // retiré entre-temps (--purger)
         const { e, vu } = etatFrais(charge.fichier, relu, occupantRun), r = repriseListe(e, vu), interrompu = r.interrompu, l = etatListe(e, vu);
-        const notes = [e.etat === 'quota' && e.quota ? quotaListe(e, e.quota) : '', e.rapport_tour ? origineRapport(e) : '',
+        const notes = [e.etat === 'quota' && e.quota ? quotaListe(e, e.quota) : '', ...notesArret(e, vu, origineRapport), // L1137 : la cause à la place de « rapport sans marqueur : à vérifier dans le journal »
           vu === 'en-cours' ? noteBloquee(e, occupantRun(e.fichier)?.pid, { seuilMin, env: io.env }) : '',
           noteTueuse(e, vu), // L897 : une session tuée par sa propre commande (pkill -f…)
           e.nouveautes?.manquante ? `Nouveautés manquante (lot visible ${e.lot})` : '',

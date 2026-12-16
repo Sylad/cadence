@@ -81,6 +81,8 @@
     "scripts/options-run.d.mts",
     "scripts/sans-integration-run.mjs",
     "scripts/sans-integration-run.d.mts",
+    "scripts/cause-du-run.mjs",
+    "scripts/cause-du-run.d.mts",
     "scripts/reprise-api.mjs",
     "scripts/reprise-api.d.mts",
     "scripts/analyse.mjs",

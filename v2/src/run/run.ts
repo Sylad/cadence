@@ -4,7 +4,7 @@
 // (une reprise de la même session si elle est rouge), intégration en avance rapide ; si la cible a avancé entre-temps, rebase et porte rejoués.
 // Le plan (raf) et deliver restent ceux de la v1.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path'; import { abandonnerRebase, rendreGelsDeCote, retirerGelsNonSuivis } from '../../../scripts/gel-du-run.mjs'; // L1076
 import { fileURLToPath } from 'node:url'; import type { VerifierConnexion } from '../../../scripts/connexion-run.mjs';
 import { parse } from 'yaml'; import { noterTueuse } from '../../../scripts/commandes-hote.mjs'; // L897 : une session tuée par sa propre commande
@@ -13,7 +13,7 @@ import { ajouterSession, claudeVide } from '../session/environnement.js';
 import { aiguiller, avecPiecesALire, piecesDuRun, BRAS_COMPLET, BRAS_LEGER, chemin, modeleRun, referencesDuDepot } from './aiguillage.js';
 import { departDuLot, depotPrincipal, noterDossierRuns, lignePasses, modeleDit, numeroCorrection, PASSE_FABLE, runsDuLot, type Passe, type Revue } from './escalade.js';
 import { champsDepart, correctionAuPlafond, plafondDuDepot, renduAuLancement, rougeARepondre, type Plafond } from '../../../scripts/plafond-escalade.mjs'; // plafond de coût du lot avant Fable
-import { heureLocale, nomLimite, reconnaitreQuota, type Quota } from './quota.js'; import { champsSansIntegration, laisserCible } from '../../../scripts/sans-integration-run.mjs'; // L1123
+import { heureLocale, nomLimite, reconnaitreQuota, type Quota } from './quota.js'; import { champsSansIntegration, laisserCible } from '../../../scripts/sans-integration-run.mjs'; import { ecrireEtat } from '../../../scripts/cause-du-run.mjs'; // L1123 ; L1137 : cause d'arrêt
 import { causeSession, ligneCause } from '../trace.js'; import { echecOuReprise, lignesReprisesApi, type EtatApi } from '../../../scripts/reprise-api.mjs'; // erreur d'API passagère, la même session reprise
 import { arreterGroupe, dansGroupe, dormir, type AvecGroupe } from '../processus.js';
 import { CONSIGNE_FINI, garderRapport, noterReponse, noterTravail, origineRapport, reprendreTravail, type EtatRapport } from '../rapport.js';
@@ -63,7 +63,7 @@ export interface Etat extends EtatRapport, Rejoues, AvecGroupe, EtatAttente, Eta
    * revues non conformes du plan au lancement, de code et UX (L874) ; chaque session jouée, son modèle et pourquoi. */
   modele_raison?: string; correction_revue?: boolean; corrections_avant?: number; revue?: Revue; revue_ux?: Revue; passes?: Passe[];
   /** plafond.ts : run.escalationCostCap lu au lancement (null : aucun) ; `plafond` : l'escalade refusée parce que le coût cumulé du lot l'atteignait. */
-  plafond_escalade?: number | null; plafond?: Plafond;
+  plafond_escalade?: number | null; plafond?: Plafond; /** L1137 : pourquoi le run s'est arrêté (scripts/cause-du-run.mjs, posée par sauver). */ cause?: string;
   /** clore.ts : la tête du worktree à la fin d'un run non intégré (archivée par --clore, lue par --liste quand la branche est retirée) ; `clos` : posé par
    * --clore, avec ses archives et ce qui est resté (worktree non propre, branche) ; `force` : un état clos avant la 5e passe, sans preuve d'intégration. */
   tete?: string; /** La porte lue au commit du run quand elle diffère de celle de la cible, reprise au détail de l'état integre. */
@@ -95,7 +95,7 @@ export const fichierRun = (repo: string, id: string) => { const racine = git(rep
 // Écriture atomique (fichier temporaire puis rename) : writeFileSync vide le fichier avant de l'écrire, et un lecteur concurrent (cadence run --liste, un
 // autre run du dépôt, le test de deux runs --fond) lit alors un JSON vide (« Unexpected end of JSON input »). Le temporaire, nommé `<nom>.json.<pid>.tmp`,
 // n'est pas lu comme un état (filtre `.json`) et part avec le run à la purge (annexes de purger.ts).
-export const sauver = (e: Etat) => { const t = `${e.fichier}.${process.pid}.tmp`; writeFileSync(t, JSON.stringify(e, null, 1)); renameSync(t, e.fichier); return e; }; const lireEtat = (f: string) => JSON.parse(readFileSync(f, 'utf8')) as Etat;
+export const sauver = (e: Etat) => ecrireEtat(e); const lireEtat = (f: string) => JSON.parse(readFileSync(f, 'utf8')) as Etat;
 
 // Le run tient la branche cible du début à la fin ; le pre-commit de raf (raf hook install) y refuse un commit du lead sur un fichier que le run touche
 // (`worktree` dit où ; un commit disjoint passe, le run s'y rebase) ; raf add|note|done|review|ux|demande écrivent au plan en attente. Lu par repo-held.ts.

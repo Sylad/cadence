@@ -255,7 +255,7 @@ question its first line. **This machine** is what the band already reads every 5
 in state `attente`) and the session's agents: no extra call. **The others** are read when the panel opens, then every 30 s while it is open, and never while it
 is closed (closing it by its cross stops the timer too). Their runs come from the text of `cadence run --liste`: the id (its start time, UTC), the first word of
 the state, the request and its `  · ` notes; the lot is the one the request cites (`Lot L996 …`, or the id that opens it). A question of another machine shows
-as `question en attente (texte sur la machine)`: `--liste` does not print its text. Shown: the live runs first (running, or waiting for the quota with a process),
+as `question en attente (texte sur la machine)`: `--liste` prints only its first line, in the note `cause : …` (L1137), which the panel does not read. Shown: the live runs first (running, or waiting for the quota with a process),
 then those waiting for a gesture started less than 7 days ago, then the integrated ones started less than 2 h ago; 6 per machine, then `… +N runs`.
 A reading that fails always has its own red line under an orange header, never an empty machine (L996/t1, t2): a command that exits non-zero says
 `✗ injoignable (code 255) : <its last line>`; one still running after 20 s (or that cannot start) says `✗ pas de réponse en 20 s (délai dépassé ou commande

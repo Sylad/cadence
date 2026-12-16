@@ -117,6 +117,8 @@
     "scripts/etapes-porte.d.mts",
     "scripts/cle-porte.mjs",
     "scripts/cle-porte.d.mts",
+    "scripts/check-links.mjs",
+    "scripts/check-links.d.mts",
     "scripts/porte-rapide.mjs",
     "scripts/porte-rapide.d.mts",
     "scripts/verrou-banc.mjs",

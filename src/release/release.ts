@@ -13,7 +13,8 @@ import {
   type Depuis, type Executant, type InfoSuite,
 } from './release-suite.js';
 import { hasEntries, nothingToRelease, pendingSources, releaseFileLine, removeFragments, versionSection } from '../news/changelog-fragments.js';
-import { draftWhatsNew, LONG_PARAGRAPH, SHORT_LINE_MAX, whatsNewStructureIssue, type WhatsNewDraft } from '../news/whats-new-forms.js';
+import { LONG_PARAGRAPH, SHORT_LINE_MAX, whatsNewStructureIssue, type WhatsNewDraft } from '../news/whats-new-forms.js';
+import { brouillonWhatsNew, controleDesFormes, ecrireFormes } from '../news/whats-new-controle.js';
 
 import { BUMPS, niveauDeLaRelease, type Bump } from './release-niveau.js';
 import { garderRevues, refusRevues } from './release-revues.js';
@@ -334,24 +335,10 @@ function refuseUnknownWhatsNew(root: string): void {
   if (issue) throw new RafError(`release : ${WHATS_NEW} : structure non reconnue, ${issue} — attendu « ## In two lines » (liste courte) puis « ## Version by version » (introduction facultative, puis un paragraphe \`**x.y.z**:\` par version, la plus récente en tête) ; corriger le fichier, rien n'a été écrit`);
 }
 
-/**
- * docs/whats-new.md tel que le commit de version le portera, les formes absentes de la version écrites depuis la section de
- * version ; la CI rejouée reçoit ce texte quand la commande en écrit, sinon la copie de l'arbre de travail.
- */
-function whatsNewDraft(root: string, p: Planned): { draft: WhatsNewDraft | null; ciWrites: Map<string, string>; copies: string[] } {
-  const path = join(root, WHATS_NEW);
-  if (!existsSync(path)) return { draft: null, ciWrites: p.writes, copies: [] };
-  const draft = draftWhatsNew(readFileSync(path, 'utf8'), p.version, p.body);
-  if (draft.written.length === 0) return { draft, ciWrites: p.writes, copies: [WHATS_NEW] };
-  return { draft, ciWrites: new Map([...p.writes, [WHATS_NEW, draft.text]]), copies: [] };
-}
-
-/** Écrit les formes tirées des entrées (hors --dry-run), puis vérifie les deux formes ; vrai quand le commit de version est prêt. */
-function whatsNewReport(path: string, draft: WhatsNewDraft, version: string, dryRun: boolean, out: (l: string) => void): boolean {
-  if (draft.written.length > 0) {
-    if (!dryRun) writeFileSync(path, draft.text);
-    out(`  ${dryRun ? 'écrirait' : 'écrit'} : ${WHATS_NEW} (${draft.written.join(' et ')} de ${version}, tirés des entrées de [${version}] ; à relire, et réécrire à la main au besoin, avant le commit)`);
-  }
+/** Écrit les formes tirées des entrées (hors --dry-run, src/news/whats-new-controle.ts), puis vérifie les deux formes ; vrai quand le commit de version est prêt. */
+function whatsNewReport(path: string, b: { draft: WhatsNewDraft; lu: string }, version: string, dryRun: boolean, out: (l: string) => void): boolean {
+  if (!ecrireFormes(path, b, version, dryRun, out)) return false;
+  const { draft } = b;
   const issues = whatsNewIssues(draft.text, version);
   if (issues.length === 0) {
     out(`  ${WHATS_NEW} : les deux formes de ${version} sont là`);
@@ -478,9 +465,11 @@ function prepare(p: Planned, d: Demande): number {
   const fumee = commandesFumee(root, readJson(root, PACKAGE));
   if (fumee.length > 0) fumerPaquet(root, fumee, out);
 
-  const wn = whatsNewDraft(root, p);
+  const wn = brouillonWhatsNew(root, p);
   // La CI de publication (le workflow déclenché par un tag) rejouée dans un clone neuf du commit de version, tagué ; un rouge refuse la release.
-  ciAvantEcriture(root, dryRun, { version: p.version, writes: wn.ciWrites, removes: p.removes, copies: wn.copies }, out);
+  // L1106 : les formes que la commande écrit sont contrôlées dans le clone (liens, plan hérité) avant la CI, qui les refuserait cinq minutes plus tard.
+  const controler = wn.draft ? controleDesFormes(wn.draft, p.version) : undefined;
+  ciAvantEcriture(root, dryRun, { version: p.version, writes: wn.ciWrites, removes: p.removes, copies: wn.copies, controler }, out);
   const files = wn.draft ? [...p.files, WHATS_NEW] : p.files;
   const branch = inGit('la lecture de la branche', () => currentBranch(root)) ?? 'main';
 
@@ -494,7 +483,7 @@ function prepare(p: Planned, d: Demande): number {
     removeFragments(root, p.removes);
   }
 
-  const ready = wn.draft ? whatsNewReport(join(root, WHATS_NEW), wn.draft, p.version, dryRun, out) : true;
+  const ready = wn.draft ? whatsNewReport(join(root, WHATS_NEW), { draft: wn.draft, lu: wn.lu }, p.version, dryRun, out) : true;
 
   if (d.suite) {
     // L924 : la commande joue les étapes elle-même ; rien à recopier, ni l'enveloppe de l'éval, ni le retrait du tag.

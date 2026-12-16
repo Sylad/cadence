@@ -18,6 +18,14 @@ describe('lecture du CHANGELOG par les tests (L380)', () => {
     expect(changelogSectionOf(LOG, '(L7')).toBe('');
   });
 
+  it('R1b — un identifiant de lot se cite seul : `probe-L513` ou `L5130` dans une section plus récente ne la fait pas passer pour celle de L513 (L1106, 3.1.0 du 08-12)', () => {
+    const log = '## [Unreleased]\n\n## [3.1.0] - x\n\n- the probe-L513 stays green (L1000).\n- another (L5130).\n\n## [1.4.0] - y\n\n- the lot itself (L513).\n';
+    expect(changelogSectionOf(log, 'L513')).toMatch(/^## \[1\.4\.0\]/);
+    expect(changelogSectionOf(log, 'L1000')).toMatch(/^## \[3\.1\.0\]/);
+    // un marqueur qui n'est pas un identifiant de lot garde la recherche par sous-chaîne
+    expect(changelogSectionOf(log, 'probe-L513')).toMatch(/^## \[3\.1\.0\]/);
+  });
+
   it('R2 — la section rendue ne déborde pas sur la suivante', () => {
     expect(changelogSectionOf(LOG, '(L9')).not.toContain('(L8)');
   });

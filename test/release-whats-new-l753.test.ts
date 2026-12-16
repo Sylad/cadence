@@ -96,6 +96,8 @@ describe('L753 — cadence release dans un dépôt à fragments', () => {
     put('changelog.d/L10.md', '### Changed\n\n- `cadence eval <lot>` replays the cases, see [releasing](docs/releasing.md#x) (L10).\n');
     put('changelog.d/L11.md', '### Fixed\n\n- The deliver skill no longer says « nothing to deliver » (L11).\n');
     put('docs/whats-new.md', WHATS_NEW);
+    // L1106 : le lien d'une forme écrite est contrôlé avant le rejeu de la CI ; la page citée par L10 existe, avec son ancre
+    put('docs/releasing.md', '# Releasing\n\n## x\n');
     execFileSync('git', ['add', '.'], { cwd: dir });
     commit(dir, 'chore: initial');
     return dir;

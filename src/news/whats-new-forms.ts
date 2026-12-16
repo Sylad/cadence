@@ -6,6 +6,8 @@
  * placée, n'est jamais réécrite ni doublée : la vérification la signale comme avant.
  */
 
+import { posix } from 'node:path';
+
 /** Longueur maximale (en caractères) de la ligne d'une version dans la liste courte de docs/whats-new.md. */
 export const SHORT_LINE_MAX = 240;
 
@@ -30,13 +32,26 @@ export function changelogEntries(body: string): string[] {
   return entries;
 }
 
-/** Les liens relatifs d'une entrée du CHANGELOG (écrits depuis la racine) réécrits pour docs/whats-new.md. */
+/**
+ * Les liens relatifs d'une entrée du CHANGELOG réécrits pour docs/whats-new.md : la cible est résolue depuis la racine (où le CHANGELOG se
+ * lit), puis rendue relative à docs/. Une cible qui sort de la racine a été écrite depuis le fragment (changelog.d/<lot>.md : `../docs/x.md`)
+ * et se résout depuis changelog.d/ — L1106 : la 3.1.0 en tirait `../../docs/qualite.md`. Une cible qui sort encore du dépôt reste telle quelle :
+ * le contrôle des liens d'avant le rejeu de la CI la signale. URL, ancre seule et chemin absolu : inchangés.
+ */
 export function relinkForDocs(text: string): string {
   return text.replace(/\]\(([^)\s]+)\)/g, (all, target: string) => {
     if (/^([a-z][a-z0-9+.-]*:|#|\/)/i.test(target)) return all;
-    return `](${target.startsWith('docs/') ? target.slice('docs/'.length) : `../${target}`})`;
+    const hash = target.indexOf('#');
+    const path = hash < 0 ? target : target.slice(0, hash);
+    const anchor = hash < 0 ? '' : target.slice(hash);
+    const depuisRacine = posix.normalize(path);
+    const cible = sortDuDepot(depuisRacine) ? posix.normalize(posix.join('changelog.d', path)) : depuisRacine;
+    if (sortDuDepot(cible)) return all;
+    return `](${posix.relative('docs', cible) || '.'}${anchor})`;
   });
 }
+
+const sortDuDepot = (p: string) => p === '..' || p.startsWith('../');
 
 type CutKind = 'clause' | 'comma' | 'space';
 interface Cut { at: number; kind: CutKind }
@@ -112,11 +127,51 @@ export function shortLine(version: string, entries: string[]): string | null {
   return line.endsWith('…') ? line : `${line}.`;
 }
 
-/** Le paragraphe long : toutes les entrées, dans l'ordre de la section, en une ligne, chacune close par un point. */
+/**
+ * Longueur maximale (en caractères) du paragraphe long que la commande écrit (L1106 : celui de la 3.1.0 en faisait 86 533, toutes les entrées
+ * recopiées). Les paragraphes déjà écrits, à la main ou avant, ne sont pas relus contre cette borne.
+ */
+export const LONG_PARAGRAPH_MAX = 8000;
+
+const CHANGELOG_LINK = '[CHANGELOG.md](../CHANGELOG.md)';
+const closed = (e: string) => (/[.!?…]$/.test(e) ? e : `${e}.`);
+const renvoi = (omises: number) => (omises > 0
+  ? ` ${omises} more ${omises > 1 ? 'entries' : 'entry'} in ${CHANGELOG_LINK}.`
+  : ` The full entries are in ${CHANGELOG_LINK}.`);
+
+/**
+ * Le paragraphe long : les entrées, dans l'ordre de la section, en une ligne, chacune close par un point. Au-delà de LONG_PARAGRAPH_MAX : la
+ * proposition de tête de chaque entrée tant qu'elle tient (les suivantes omises), puis, dans l'ordre, une tête remplacée par son entrée entière
+ * quand la place le permet ; un renvoi au CHANGELOG clôt alors le paragraphe.
+ */
 export function longParagraph(version: string, entries: string[]): string | null {
   if (entries.length === 0) return null;
-  const parts = entries.map((e) => relinkForDocs(e).trim()).map((e) => (/[.!?…]$/.test(e) ? e : `${e}.`));
-  return `**${version}**: ${parts.join(' ')}`;
+  const prefix = `**${version}**: `;
+  const whole = entries.map((e) => closed(relinkForDocs(e).trim()));
+  const all = `${prefix}${whole.join(' ')}`;
+  if (all.length <= LONG_PARAGRAPH_MAX) return all;
+  // la place du renvoi, le plus long des deux (« N more entries » ou « The full entries »), réservée d'avance
+  const room = LONG_PARAGRAPH_MAX - Math.max(renvoi(entries.length).length, renvoi(0).length);
+  // d'abord la tête de chaque entrée, dans l'ordre, tant qu'elle tient ; puis, dans l'ordre, une tête remplacée par l'entrée entière si elle tient
+  const heads = entries.map((e) => relinkForDocs(entryHead(e))).map((h) => (h === '' ? '' : closed(h)));
+  const parts: (string | null)[] = entries.map(() => null);
+  let length = prefix.length;
+  const fits = (more: number) => length + more <= room;
+  heads.forEach((h, i) => {
+    if (h !== '' && fits(h.length + 1)) {
+      parts[i] = h;
+      length += h.length + 1;
+    }
+  });
+  whole.forEach((w, i) => {
+    const now = parts[i];
+    if (now === null || now === w || !fits(w.length - now.length)) return;
+    parts[i] = w;
+    length += w.length - now.length;
+  });
+  const kept = parts.filter((x): x is string => x !== null);
+  const omises = entries.length - kept.length;
+  return `${prefix}${[...kept, renvoi(omises).trim()].join(' ')}`;
 }
 
 export interface WhatsNewDraft {

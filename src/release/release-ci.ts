@@ -28,7 +28,11 @@ type EtapeCI =
   | { nom: string; sautee: string; commandes?: undefined; dossier?: undefined };
 interface WorkflowCI { fichier: string; etapes: EtapeCI[] }
 /** Le commit de version que la release écrira : ses fichiers calculés, plus ceux repris de l'arbre de travail (docs/whats-new.md). */
-interface CommitDeVersion { version: string; writes: Map<string, string>; removes?: string[]; copies: string[] }
+interface CommitDeVersion {
+  version: string; writes: Map<string, string>; removes?: string[]; copies: string[];
+  /** Joué dans le clone du commit de version, avant le rejeu de la CI : il lève pour refuser (L1106, formes de whats-new écrites par la commande). */
+  controler?: (clone: string) => void;
+}
 
 /**
  * Une liste noire laisserait passer « echo … && npm publish », « echo x; git push », pnpm/changeset publish. Seules sont
@@ -377,6 +381,7 @@ export function ciAvantEcriture(root: string, dryRun: boolean, cv: CommitDeVersi
   const clone = join(tmp, 'clone');
   try {
     clonerCommitDeVersion(root, clone, cv);
+    cv.controler?.(clone);
     const workflows = workflowsCI(clone);
     if (workflows.length === 0) out('CI de publication : aucun workflow déclenché par un tag dans .github/workflows — rien à rejouer');
     else rejouerCI(tmp, clone, workflows, { version: cv.version, dryRun }, out);

@@ -112,6 +112,29 @@ export function applyPorteMigration(root: string): void {
   if (m.renommee) writeFileSync(file, m.texte);
 }
 
+/**
+ * Ce que planMigration relèverait dans `text` s'il était le fichier `file` de `root` : chaque ligne qui cite l'ancien emplacement du plan (réécrite
+ * par `cadence migrate`, ou non traitée), `ligne  texte` ; rien pour un fichier gardé (migrate.keep) ou d'historique. cadence release le joue sur
+ * les formes de docs/whats-new.md qu'elle écrit, avant le rejeu de la CI (L1106 : la 3.1.0 recopiait le chemin hérité d'une entrée, R7 de
+ * migrate rouge dans le clone).
+ */
+export function mentionsPlanHerite(root: string, file: string, text: string): string[] {
+  const config = join(root, 'cadence.yaml');
+  const keep = existsSync(config) ? readMigrateConfig(config).keep : [];
+  if (docSyncSet(keep)(file) || docSyncSet(HISTORY)(file)) return [];
+  // chaque mention une fois, dans l'ordre (OTHER exclut le chemin complet que REWRITABLE trouve)
+  const at = new Set<number>();
+  for (const re of [REWRITABLE, OTHER]) for (const m of text.matchAll(new RegExp(re.source, 'g'))) at.add(m.index);
+  return [...at].sort((a, b) => a - b).map((i) => {
+    const debut = text.lastIndexOf('\n', i - 1) + 1;
+    const fin = text.indexOf('\n', i) < 0 ? text.length : text.indexOf('\n', i);
+    const from = Math.max(debut, i - 60);
+    const to = Math.min(fin, i + 80);
+    const line = text.slice(0, i).split('\n').length;
+    return `ligne ${line} : ${from > debut ? '…' : ''}${text.slice(from, to).trim()}${to < fin ? '…' : ''}`;
+  });
+}
+
 /** Ce que la migration ferait, sans rien modifier. Rejouable : un plan déjà déplacé ne laisse que les lecteurs restants. */
 export function planMigration(root: string): Migration {
   const hasLegacy = existsSync(join(root, PLAN_LEGACY));

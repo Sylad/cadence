@@ -240,14 +240,29 @@ form of the version found **nowhere** in the file, the command writes it from th
 - the « In two lines » line, first of the list: `- **x.y.z**: ` then the head of each entry (its first clause, cut before ` (`, `; `, `. ` or ` — `
   outside code, links, parentheses and « … »), joined by `; `; a head that would take the line over 240 characters is skipped and the next ones
   tried, and a first head too long alone is cut at a comma or a space outside code, ending with `…`;
-- the long paragraph, first of the version paragraphs of « Version by version »: `**x.y.z**: ` then every entry, whole, on one line.
+- the long paragraph, first of the version paragraphs of « Version by version »: `**x.y.z**: ` then every entry, whole, on one line,
+  up to 8,000 characters (L1106: the 3.1.0 one was 86,533). Over that, the head of each entry while it fits (the next ones left out),
+  then, in order, a head replaced by its whole entry when there is room, and a closing pointer to the CHANGELOG
+  (`N more entries in [CHANGELOG.md](../CHANGELOG.md).`, or `The full entries are in …` when none is left out).
   The introduction is whatever comes before the first `**x.y.z**:` paragraph (one paragraph, several, or none): with no introduction
   the new paragraph goes right under the title, above the previous version, never below it (L761).
 
 The command only fills a file it recognises: `## In two lines` then `## Version by version`, each once. A title missing, doubled
 or in the other order stops it before anything is written (code 2, `structure non reconnue, …`): fix the file, then run it again (L761).
 
-Links written from the repository's root (`docs/releasing.md`, `CHANGELOG.md`) are rewritten for `docs/` (`releasing.md`, `../CHANGELOG.md`).
+Links written from the repository's root (`docs/releasing.md`, `CHANGELOG.md`) are rewritten for `docs/` (`releasing.md`, `../CHANGELOG.md`);
+a link written from the fragment (`../docs/qualite.md`, which leaves the root) is read from `changelog.d/` and gives `qualite.md` (L1106).
+
+#### The forms checked before the CI replay (L1106)
+
+On 08-12 the 3.1.0 was refused in its clone, five minutes into the CI replay, for its drafted forms: a link turned into
+`../../docs/qualite.md`, and the legacy plan path copied from an entry (R7 of `migrate`). The forms the command writes are now checked
+in the clone of the version commit, before the CI replay: their links (as `scripts/check-links.mjs` reads them: file, then anchor) and
+every mention of the legacy plan folder that `cadence migrate` would report (none when `docs/whats-new.md` is in `migrate.keep`, as in
+cadence). A defect refuses the command (code 2, `N défaut(s) dans les formes de x.y.z …`), one line per defect naming the form,
+before anything is written in the repository; the full draft is left in a temporary file outside it, named by the refusal. Copy it to
+`docs/whats-new.md`, fix the lines, commit, run the command again: a form already there is never rewritten. And if
+`docs/whats-new.md` changes while the CI replays (a fix by hand), the command does not overwrite it: it says so and exits 1.
 The text is the fragments' text: read it and rewrite it by hand before the version commit when the prose deserves it (the file stays
 modified, the version commit holds it). A form already in the file, even misplaced or in the other section, is never rewritten nor doubled:
 the check below reports it as before. `--dry-run` says `écrirait` and writes nothing. The fresh-clone replay of the publication CI (L698)

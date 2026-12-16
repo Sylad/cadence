@@ -1,7 +1,7 @@
 // Contrôle des liens relatifs du README et des pages docs/ : le fichier visé existe, l'ancre aussi.
 // Lancé par la CI (.github/workflows/tests.yml) et par test/readme-accueil.test.ts.
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, normalize, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Les pages où part le contenu du README, plus l'accueil : tout ce que le contrôle lit. */
@@ -45,22 +45,35 @@ function targets(text) {
   return found;
 }
 
+/**
+ * Les liens cassés de `text`, lu comme le fichier `f` de `root` (relatif) : le texte peut ne pas être celui du disque — cadence release contrôle
+ * ainsi les formes de docs/whats-new.md qu'elle vient d'écrire, avant le rejeu de la CI (L1106). Une phrase par lien.
+ */
+export function liensCasses(root, f, text) {
+  const errors = [];
+  const path = join(root, f);
+  for (const target of targets(text)) {
+    if (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(target)) continue;
+    const [rel, anchor] = target.split('#');
+    const dest = rel ? resolve(dirname(path), rel) : path;
+    // le dépôt lui-même ou un chemin dessous, jamais un voisin au nom plus long (`clone` et `clone-2`)
+    const base = resolve(root);
+    if (dest !== base && !dest.startsWith(base + sep)) { errors.push(`${f} : ${target} sort du dépôt`); continue; }
+    if (!existsSync(dest)) { errors.push(`${f} : ${target} — fichier absent (${rel})`); continue; }
+    if (anchor && dest.endsWith('.md') && statSync(dest).isFile() && !anchors(dest).has(decodeURIComponent(anchor))) {
+      errors.push(`${f} : ${target} — ancre #${anchor} absente`);
+    }
+  }
+  return errors;
+}
+
 /** Les liens cassés des `files` (relatifs à `root`), une phrase par lien. */
 export function checkLinks(root, files = CHECKED) {
   const errors = [];
   for (const f of files) {
     const path = join(root, f);
     if (!existsSync(path)) { errors.push(`${f} : page absente`); continue; }
-    for (const target of targets(readFileSync(path, 'utf8'))) {
-      if (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(target)) continue;
-      const [rel, anchor] = target.split('#');
-      const dest = rel ? resolve(dirname(path), rel) : path;
-      if (!normalize(dest).startsWith(normalize(root))) { errors.push(`${f} : ${target} sort du dépôt`); continue; }
-      if (!existsSync(dest)) { errors.push(`${f} : ${target} — fichier absent (${rel})`); continue; }
-      if (anchor && dest.endsWith('.md') && statSync(dest).isFile() && !anchors(dest).has(decodeURIComponent(anchor))) {
-        errors.push(`${f} : ${target} — ancre #${anchor} absente`);
-      }
-    }
+    errors.push(...liensCasses(root, f, readFileSync(path, 'utf8')));
   }
   return errors;
 }

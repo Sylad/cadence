@@ -7020,14 +7020,16 @@ lots:
     finished: 2026-12-16
   - id: L1106
     title: "release : le brouillon de whats-new réécrit mal les liens ([docs/qualite.md](../../docs/qualite.md)) et recopie le chemin hérité du plan (migrate R7) — 3.1.0 refusée dans son clone le 08-12, formes écrites à la main (1476d5e2) ; contrôler check-links + planMigration avant le rejeu CI, borner le paragraphe long (87 Ko)"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-08
     notes:
       - { date: 2026-12-08, text: "08-12 : deux autres refus de la 3.1.0 dans le clone, même famille (le commit de version rompt un test) : golden master qui masquait « retiré (3.1.0) » / « depuis 3.1.0 » (corrigé 35ebf030, fcce4c8f). Mécanisme attendu dans ce lot : un test qui rejoue le golden master avec la version du paquet montée (x.y+1.0), pour que la casse se voie au commit qui écrit la version en dur, pas 5 min dans le clone de release." }
-    review: { date: 2026-12-16, verdict: "non conforme : revue auto 36e2293c01d92cf4414476b0bbeb3d4d36e76bb5 (.cadence/revues/cadence-L1106.md), reporté sur main f069a1588", commit: f069a15887821f70fd25c6c2e5656d3548f0a93c, time: "16:03" }
+    review: { date: 2026-12-16, verdict: "conforme : revue auto 36e2293c01d92cf4414476b0bbeb3d4d36e76bb5 (.cadence/revues/cadence-L1106.md), reporté sur main 2ac681dc2", commit: f069a15887821f70fd25c6c2e5656d3548f0a93c, time: "18:19" }
     prior_reviews:
       - { date: 2026-12-16, verdict: "non conforme : revue auto ab880086306ba1f3b002609cedb5dec772e06f02 (.cadence/revues/cadence-L1106.md), reporté sur main 68eea6915", commit: 68eea69156a1d7c1884112a74ed548ee023b8202, time: "14:47" }
+    started: 2026-12-16
+    finished: 2026-12-16
   - id: L1107
     title: "cadence suivant --tous : rendre tous les lots tirables d'un projet, dans l'ordre et avec les filtres du tirage, en JSON stable — vécu 08-12 : le moteur des lots du dossier parent importait dist/plan-config.js, dist/tirage.js… pour avoir le 2e lot quand le 1er est pris ; la 3.1.0 les a rangés dans plan/, porte/, lead/ et le moteur a fait des TROU toute la matinée avec ~170 lots prêts. Mesure : aucun script hors du paquet n'importe dist/ ; 0 TROU « rien de tirable » quand le tour liste des tirables"
     status: todo

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { tourDemandeLines } from '../src/lead/demandes-tour.js';
-import { holdRepo, readPending } from '../src/repo/repo-held.js';
+import { applyPending, holdRepo, readPending } from '../src/repo/repo-held.js';
 import { gitRepo, tempDir } from './helpers.js';
 
 // L1100 : lead tour signale chaque demande ouverte du registre (.cadence/demandes du dossier et des projets) qu'aucun lot vivant du plan ne porte,
@@ -450,7 +450,7 @@ describe('revue L1100 — l’attente lue pendant que raf attente appliquer joue
       }
       return [];
     };
-    const lines = tourDemandeLines(dir, [{ root: dir, name: 'demo' }], true, read);
+    const lines = tourDemandeLines(dir, [{ root: dir, name: 'demo' }], true, { read, pauseMs: 0 });
     expect(lines[0]).toMatch(/: 2 demandes ouvertes sans lot au plan —/);
     expect(lines.filter((l) => / · D-2 /.test(l))).toHaveLength(1);
     expect(lines.join('\n')).not.toMatch(/renumérotée|réservée|non lu/);
@@ -460,9 +460,12 @@ describe('revue L1100 — l’attente lue pendant que raf attente appliquer joue
     const dir = projetTenu();
     let n = 0;
     const read = (d: string) => (d === dir ? [{ date: `2026-12-16T09:00:0${n++ % 10}.000Z`, tenu: 'porte', argv: ['note', 'L1', 'x'] }] : []);
-    const lines = tourDemandeLines(dir, [{ root: dir, name: 'demo' }], true, read);
-    expect(lines[0]).toMatch(/: 1 demande ouverte sans lot au plan, 1 registre non lu —/);
-    expect(lines).toContain('  demo · l\'attente a changé pendant la lecture (raf attente appliquer en cours ?) : ses lignes peuvent être périmées — relancer cadence lead tour');
+    const lines = tourDemandeLines(dir, [{ root: dir, name: 'demo' }], true, { read, pauseMs: 0 });
+    // revue r2 : un registre sans instantané sûr n'est plus jugé (ses lignes pouvaient compter deux fois une demande déjà créée)
+    expect(lines).toEqual([
+      '⚠ registre des demandes (.cadence/demandes) : 1 registre non lu — le moteur et cadence suivant ne lisent que les plans',
+      '  demo · l\'attente a changé pendant la lecture (raf attente appliquer en cours ?) : ses demandes ne sont pas jugées, une demande déjà créée compterait deux fois — relancer cadence lead tour',
+    ]);
   });
 });
 
@@ -511,5 +514,316 @@ describe('revue L1100 — une seule lecture du registre : raf demande, le compac
     const dir = project(lot('L1', 'todo'));
     demande(dir, 'D-3', 'text', 'ouverte', ['L9']);
     expect(solo(dir).join('\n')).toContain('demo · D-3 « text » : L9 : absent du plan — lui donner un lot : raf add "<titre>"');
+  });
+});
+
+// Revue L1100 r2 (16-12) : le new déjà joué par une application en cours, `raf --json add`, le cd des gestes d'un sous-projet, `lots: "L1"`,
+// le registre lu avant le plan, le lien vers un projet.
+
+const sansPause = (dir: string, io: Parameters<typeof tourDemandeLines>[3] = {}) =>
+  tourDemandeLines(dir, [{ root: dir, name: 'demo' }], true, { pauseMs: 0, ...io });
+const attente = (dir: string, ...argvs: string[][]) =>
+  writeFileSync(join(dir, '.cadence/plan-en-attente.yaml'), argvs.map((a) => `- { date: "2026-12-16T09:00:00.000Z", tenu: porte, argv: ${JSON.stringify(a)} }\n`).join(''));
+
+describe('revue L1100 r2 — raf attente appliquer en cours : le new déjà joué ne compte pas deux fois', () => {
+  /** Une attente de deux écritures ; `pendant` est appelé au milieu de l'application réelle (le new joué, D-2 créée, l'attente pas encore réécrite). */
+  function pendantLApplication(pendant: (dir: string) => void): string {
+    const dir = projetTenu();
+    held(dir, () => {
+      expect(cli(dir, 'demande', 'new', 'neuve').out).toMatch(/^Noté D-2 /);
+      expect(cli(dir, 'note', 'L1', 'vu').out).toMatch(/en attente/);
+    });
+    let n = 0;
+    // l'application réelle tient le verrou de l'attente ; le new est joué comme raf le joue (D-2.json écrit), la note ne change rien au registre
+    applyPending(dir, (argv) => {
+      if (n++ === 0) demande(dir, 'D-2', argv.at(-1)!);
+      else pendant(dir);
+      return 0;
+    }, () => {});
+    expect(n).toBe(2);
+    return dir;
+  }
+
+  it('le scénario de la revue : D-2.json créé, l’attente identique aux deux lectures → aucune D-2, la ligne dit l’écriture en cours', () => {
+    let lines: string[] = [];
+    const dir = pendantLApplication((d) => {
+      expect(readFileSync(join(d, '.cadence/demandes/D-2.json'), 'utf8')).toContain('neuve');
+      expect(readPending(d)).toHaveLength(2); // le new joué est encore dans l'attente
+      lines = sansPause(d);
+    });
+    expect(lines).toEqual([
+      '⚠ registre des demandes (.cadence/demandes) : 1 registre non lu — le moteur et cadence suivant ne lisent que les plans',
+      '  demo · une écriture de l\'attente est en cours (raf attente appliquer, ici ou dans un autre arbre du dépôt : verrou de l\'attente posé) : ses demandes ne sont pas jugées, une demande déjà créée compterait deux fois — relancer cadence lead tour',
+    ]);
+    // l'application finie, le verrou est rendu : chaque demande une fois
+    const apres = sansPause(dir);
+    expect(apres[0]).toMatch(/: 2 demandes ouvertes sans lot au plan —/);
+    expect(apres.filter((l) => / · D-2 /.test(l))).toEqual([expect.stringMatching(/demo · D-2 « neuve » : aucun lot — lui donner un lot/)]);
+  });
+
+  it('sans le verrou, le même état donnerait D-2 deux fois (la prémisse : c’est le verrou qui tranche)', () => {
+    let lines: string[] = [];
+    pendantLApplication((d) => { lines = sansPause(d, { busy: () => false }); });
+    expect(lines.filter((l) => / · D-2 /.test(l))).toHaveLength(2);
+  });
+
+  it('verrou posé au premier essai, rendu ensuite : le tour relit et juge', () => {
+    const dir = projetTenu();
+    attente(dir, ['note', 'L1', 'x']);
+    let n = 0;
+    const lines = sansPause(dir, { busy: () => n++ === 0 });
+    expect(n).toBe(2);
+    expect(lines).toEqual([expect.stringMatching(/: 1 demande ouverte sans lot au plan —/), expect.stringMatching(/demo · D-1 « à porter » : aucun lot/)]);
+  });
+
+  it('verrou posé mais aucune écriture en attente dans cet arbre (un autre arbre du dépôt applique la sienne) : jugé, le verrou n’est pas même lu', () => {
+    const dir = projetTenu();
+    let n = 0;
+    expect(sansPause(dir, { busy: () => { n++; return true; } }).join('\n')).toMatch(/demo · D-1 « à porter » : aucun lot/);
+    expect(n).toBe(0);
+    attente(dir, ['note', 'L1', 'x']);
+    expect(sansPause(dir, { busy: () => true }).join('\n')).not.toMatch(/D-1/);
+  });
+
+  it('un verrou abandonné (processus mort) n’empêche pas de juger ; un verrou d’un processus vivant, si', () => {
+    const dir = projetTenu();
+    const lock = join(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: dir, encoding: 'utf8' }).trim(), 'cadence/plan-en-attente.lock');
+    mkdirSync(join(lock, '..'), { recursive: true });
+    attente(dir, ['note', 'L1', 'x']);
+    writeFileSync(lock, JSON.stringify({ pid: 2 ** 22 + 12345, started: '2026-12-16T09:00:00.000Z' }));
+    expect(sansPause(dir).join('\n')).toMatch(/demo · D-1 « à porter » : aucun lot/);
+    writeFileSync(lock, JSON.stringify({ pid: process.pid, started: '2026-12-16T09:00:00.000Z' }));
+    expect(sansPause(dir).join('\n')).toMatch(/verrou de l'attente posé/);
+    expect(sansPause(dir).join('\n')).not.toMatch(/D-1/);
+  });
+
+  it('dossier de plusieurs projets : seul le registre dont l’attente s’applique n’est pas jugé', () => {
+    const d = dossier();
+    demande(d.alpha, 'D-1', 'alpha');
+    demande(d.beta, 'D-1', 'beta');
+    for (const p of [d.alpha, d.beta]) attente(p, ['note', 'L1', 'x']);
+    const lines = tourDemandeLines(d.parent, [{ root: d.alpha, name: 'depot' }, { root: d.beta, name: 'outils/beta' }], false, { pauseMs: 0, busy: (dir) => dir === d.beta });
+    expect(lines[0]).toMatch(/: 1 demande ouverte sans lot au plan, 1 registre non lu —/);
+    expect(lines.join('\n')).toMatch(/depot · D-1 « alpha »/);
+    expect(lines.join('\n')).toMatch(/outils\/beta · une écriture de l'attente est en cours/);
+    expect(lines.join('\n')).not.toMatch(/« beta »/);
+  });
+});
+
+describe('revue L1100 r2 — raf --json add en attente reçoit son id prévu', () => {
+  it('D-1 rattachée au lot prévu d’un raf --json add en attente n’est pas signalée', () => {
+    const dir = projetTenu();
+    held(dir, () => {
+      expect(cli(dir, '--json', 'add', 'Second').code).toBe(0);
+      expect(cli(dir, 'demande', 'D-1', 'lot', 'L2').out).toMatch(/en attente/);
+    });
+    expect(readPending(dir)[0]).toMatchObject({ argv: ['--json', 'add', 'Second'], prevu: 'L2' });
+    expect(solo(dir)).toEqual([]);
+  });
+
+  it('seul un add reçoit un id prévu : raf note L1 add est une note', () => {
+    const dir = projetTenu();
+    held(dir, () => expect(cli(dir, 'note', 'L1', 'add').out).toMatch(/en attente/));
+    expect(readPending(dir)).toMatchObject([{ argv: ['note', 'L1', 'add'] }]);
+    expect(readPending(dir)[0]!.prevu).toBeUndefined();
+  });
+
+  it('l’add joué sous un autre id que le prévu le dit aussi derrière --json', () => {
+    const dir = projetTenu();
+    // l'id annoncé à la mise en attente (L1) a été pris depuis par un autre lot
+    writeFileSync(join(dir, '.cadence/plan-en-attente.yaml'), '- { date: "2026-12-16T09:00:00.000Z", tenu: porte, argv: ["--json", add, Second], prevu: L9 }\n');
+    const r = cli(dir, 'attente', 'appliquer');
+    expect(r.out + r.err).toMatch(/⚠ raf add : L2 créé, et non L9 annoncé à la mise en attente/);
+  });
+});
+
+describe('revue L1100 r2 — D-n réservé et pris dans un sous-projet : chaque commande porte son cd', () => {
+  it('branche rendue : un seul cd pour les deux commandes à jouer à la suite ; la clôture, autre geste, a le sien', () => {
+    const d = dossier();
+    demande(d.parent, 'D-1', 'du dossier', 'ouverte', ['depot:L1']); // la D-1 qu'une commande sans cd écrirait
+    demande(d.beta, 'D-1', 'du run');
+    attente(d.beta, ['demande', 'new', '--id', 'D-1', '--', 'réservée']);
+    const lines = tourOf(d);
+    expect(lines.find((l) => /« du run »/.test(l))).toMatch(/ ; cd outils\/beta && raf attente appliquer, puis au même endroit raf demande D-1 lot <id> \(ou etat livrée \| abandonnée\)$/);
+    expect(lines.find((l) => /« réservée »/.test(l))).toMatch(/elle aura le numéro suivant : cd outils\/beta && raf attente appliquer, puis au même endroit raf demande <son D-n> lot <id>$/);
+    // jamais deux cd relatifs enchaînés : le second partirait de outils/beta
+    for (const l of lines) expect(l).not.toMatch(/cd outils\/beta &&[^;]*cd outils\/beta/);
+  });
+
+  it('branche tenue : la commande d’après porte le cd', () => {
+    const d = dossier();
+    writeFileSync(join(d.alpha, 'f'), 'x');
+    commitAll(d.alpha, 'init');
+    demande(d.alpha, 'D-1', 'du run');
+    attente(d.alpha, ['demande', 'new', '--id', 'D-1', '--', 'réservée']);
+    held(d.alpha, () => {
+      expect(tourOf(d).find((l) => /« du run »/.test(l))).toMatch(/\(raf attente appliquer est refusé d'ici là\), cd depot && raf demande D-1 lot <id>/);
+    });
+  });
+
+  it('sous-projet sans collision : la clôture et la commande d’une entrée illisible portent leur cd ; au dossier du tour, aucune', () => {
+    const d = dossier();
+    demande(d.parent, 'D-1', 'du dossier');
+    demande(d.beta, 'D-1', 'de beta');
+    writeFileSync(join(d.beta, '.cadence/demandes/D-2.json'), '{ cassé');
+    const lines = tourOf(d);
+    expect(lines.find((l) => /« de beta »/.test(l))).toMatch(/lui donner un lot : cd outils\/beta && raf add "<titre>" \(s'il n'existe pas\), puis raf demande D-1 lot <id> ; réglée ou à laisser : cd outils\/beta && raf demande D-1 etat livrée "<preuve>" \| abandonnée "<raison>"$/);
+    expect(lines.find((l) => /D-2 illisible/.test(l))).toMatch(/son état n'est pas connu — cd outils\/beta && raf demande D-2$/);
+    expect(lines.find((l) => /« du dossier »/.test(l))).not.toMatch(/réglée ou à laisser : cd /);
+  });
+
+  it('le cd suit le chemin du tour : lien dans le dossier → son nom ; dossier du tour atteint par un lien → chemin sous lui ; projet hors du dossier → absolu', () => {
+    const d = dossier();
+    demande(d.alpha, 'D-1', 'x');
+    const hors = tempDir();
+    symlinkSync(d.alpha, join(hors, 'lien'));
+    expect(tourDemandeLines(hors, [{ root: join(hors, 'lien'), name: 'lien' }], false).join('\n')).toContain('lui donner un lot : cd lien && raf add');
+    const versDossier = join(tempDir(), 'tour');
+    symlinkSync(d.parent, versDossier);
+    expect(tourDemandeLines(versDossier, [{ root: realpathSync(d.alpha), name: 'depot' }], false).join('\n')).toContain('lui donner un lot : cd depot && raf add');
+    expect(tourDemandeLines(hors, [{ root: d.alpha, name: 'ailleurs' }], false).join('\n')).toContain(`lui donner un lot : cd ${realpathSync(d.alpha)} && raf add`);
+  });
+
+  it.each([['mon projet', `'mon projet'`], ['$(touch x)', `'$(touch x)'`], [`l'atelier`, `'l'\\''atelier'`], ['-n', './-n'], ['a_b.c-d', 'a_b.c-d']])(
+    'le dossier %s se colle après cd sous la forme %s (rien que le shell interprète)', (nom, cite) => {
+      const parent = tempDir();
+      const p = join(parent, nom);
+      mkdirSync(join(p, '.cadence'), { recursive: true });
+      execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: p });
+      writeFileSync(join(p, '.cadence/raf.yaml'), `version: 1\nproject: demo\nprefix: L\nlots:\n${lot('L1', 'todo')}`);
+      demande(p, 'D-1', 'x');
+      const line = tourDemandeLines(parent, [{ root: p, name: nom }], false).join('\n');
+      expect(line).toContain(`lui donner un lot : cd ${cite} && raf add`);
+      // la commande citée mène bien au dossier, sans rien exécuter d'autre
+      expect(execFileSync('sh', ['-c', `cd ${cite} && pwd -P`], { cwd: parent, encoding: 'utf8' }).trim()).toBe(execFileSync('pwd', ['-P'], { cwd: p, encoding: 'utf8' }).trim());
+    });
+
+  it('registre illisible et attente en cours : un seul « registre non lu »', () => {
+    const dir = project(lot('L1', 'todo'));
+    writeFileSync(join(dir, '.cadence/demandes'), 'pas un dossier');
+    const lines = sansPause(dir, { busy: () => true });
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/: 1 registre non lu —/);
+  });
+});
+
+describe('revue L1100 r2 — une entrée dont lots n’est pas une liste est illisible, elle ne fait pas tomber la liste', () => {
+  const brut = (dir: string, id: string, e: unknown) => writeFileSync(join(dir, '.cadence/demandes', `${id}.json`), `${JSON.stringify(e)}\n`);
+
+  it('lots: "L1" : raf demande liste les autres et la dit illisible ; le tour aussi ; raf demande D-2 lot refuse sans écrire', () => {
+    const dir = project(lot('L1', 'todo'));
+    demande(dir, 'D-1', 'saine');
+    brut(dir, 'D-2', { id: 'D-2', texte: 'x', etat: 'ouverte', lots: 'L1' });
+    const r = cli(dir, 'demande');
+    expect(r.code, r.err).toBe(0);
+    expect(r.out).toMatch(/^D-1 {2}ouverte {2}saine$/m);
+    expect(r.out).toMatch(/^D-2 {2}illisible \(lots n'est pas une liste de lots\)$/m);
+    expect(solo(dir).join('\n')).toMatch(/demo · D-2 illisible \(lots n'est pas une liste de lots\) : son état n'est pas connu/);
+    const avant = readFileSync(join(dir, '.cadence/demandes/D-2.json'), 'utf8');
+    const w = cli(dir, 'demande', 'D-2', 'lot', 'L1');
+    expect(w.code).not.toBe(0);
+    expect(w.err).toMatch(/D-2\.json illisible : lots n'est pas une liste de lots — corriger le fichier à la main/);
+    expect(readFileSync(join(dir, '.cadence/demandes/D-2.json'), 'utf8')).toBe(avant);
+  });
+
+  it.each([
+    [{ etat: 'ouverte', lots: ['L1', 3] }, 'lots n\'est pas une liste de lots'],
+    [{ etat: 'ouverte', texte: 12 }, 'texte n\'est pas un texte'],
+    [{ etat: ['ouverte'] }, 'etat n\'est pas un texte'],
+    [{ etat: 'ouverte', id: 2 }, 'id n\'est pas un texte'],
+    [['ouverte'], 'pas un objet JSON'],
+    [null, 'pas un objet JSON'],
+  ])('%j → %s, pour la liste comme pour le tour', (e, why) => {
+    const dir = project(lot('L1', 'todo'));
+    mkdirSync(join(dir, '.cadence/demandes'), { recursive: true });
+    brut(dir, 'D-1', e);
+    const r = cli(dir, 'demande');
+    expect(r.code, r.err).toBe(0);
+    expect(r.out).toContain(`D-1  illisible (${why})`);
+    expect(solo(dir).join('\n')).toContain(`demo · D-1 illisible (${why})`);
+  });
+
+  it('une entrée sans lots, ou lots: [], reste lue', () => {
+    const dir = project(lot('L1', 'todo'));
+    mkdirSync(join(dir, '.cadence/demandes'), { recursive: true });
+    brut(dir, 'D-1', { id: 'D-1', texte: 'sans', etat: 'ouverte' });
+    brut(dir, 'D-2', { id: 'D-2', texte: 'vide', etat: 'ouverte', lots: [] });
+    expect(cli(dir, 'demande').out).not.toMatch(/illisible/);
+    expect(solo(dir)[0]).toMatch(/: 2 demandes ouvertes sans lot au plan —/);
+  });
+});
+
+describe('revue L1100 r2 — le registre est lu avant le plan', () => {
+  it('raf add puis raf demande D-1 lot L2 joués pendant la lecture : jamais « L2 : absent du plan »', () => {
+    const dir = projetTenu();
+    let n = 0;
+    // 1re lecture de l'attente : avant le registre et le plan. Juste après elle… rien ; à la 2e (après le plan), les deux commandes sont passées.
+    const lines = sansPause(dir, { read: () => {
+      if (n++ === 1) {
+        expect(cli(dir, 'add', 'Second').out).toMatch(/L2/);
+        expect(cli(dir, 'demande', 'D-1', 'lot', 'L2').code).toBe(0);
+      }
+      return [];
+    } });
+    expect(lines.join('\n')).not.toMatch(/absent du plan/);
+    expect(lines.join('\n')).toMatch(/D-1 « à porter » : aucun lot/); // l'instantané d'avant les deux commandes
+  });
+
+  it('pour deux registres : le plan du projet est lu après le registre du dossier qui le cite (autre:L2)', () => {
+    const d = dossier();
+    demande(d.parent, 'D-1', 'du dossier');
+    let n = 0;
+    const lines = tourDemandeLines(d.parent, [{ root: d.alpha, name: 'depot' }, { root: d.beta, name: 'outils/beta' }], false, { pauseMs: 0, busy: () => false, read: () => {
+      // 3 lectures d'attente (dossier, depot, beta) entrelacées avec les registres ; après la dernière, avant tout plan :
+      if (++n === 3) {
+        writeFileSync(join(d.alpha, '.cadence/raf.yaml'), `version: 1\nproject: demo\nprefix: L\nlots:\n${lot('L1', 'todo')}${lot('L2', 'todo')}`);
+        demande(d.parent, 'D-1', 'du dossier', 'ouverte', ['depot:L2']);
+      }
+      return [];
+    } });
+    expect(lines.join('\n')).not.toMatch(/absent du plan/);
+    expect(lines.join('\n')).toMatch(/D-1 « du dossier » : aucun lot/);
+  });
+});
+
+describe('revue L1100 r2 — un lien vers un projet est ce projet', () => {
+  it('cadence lead tour <lien> : chaque demande une fois, sous le nom du projet, sans cd', () => {
+    const dir = gitRepo(tempDir());
+    expect(cli(dir, 'init', '--no-hook').code).toBe(0);
+    demande(dir, 'D-1', 'une seule');
+    const lien = join(tempDir(), 'lien');
+    symlinkSync(dir, lien);
+    const r = cli(tempDir(), 'lead', 'tour', lien);
+    expect(r.code, r.err).toBe(0);
+    expect(r.out).toMatch(/: 1 demande ouverte sans lot au plan —/);
+    expect(r.out.split('\n').filter((l) => /D-1 « une seule »/.test(l))).toEqual([expect.stringMatching(/^ {2}lien · D-1 « une seule » : aucun lot — lui donner un lot : raf add /)]);
+    expect(r.out).not.toMatch(/\(dossier\)/);
+  });
+
+  it('un projet du dossier atteint par un lien et par son chemin : lu une fois', () => {
+    const d = dossier();
+    demande(d.alpha, 'D-1', 'une seule');
+    symlinkSync(d.alpha, join(d.parent, 'lien'));
+    const lines = tourDemandeLines(d.parent, [{ root: d.alpha, name: 'depot' }, { root: join(d.parent, 'lien'), name: 'lien' }], false);
+    expect(lines.filter((l) => /D-1/.test(l))).toHaveLength(1);
+  });
+});
+
+describe('revue L1100 r2 — relecture : option avant demande au jeu à blanc, attente mal formée', () => {
+  it('raf --json demande D-1 lot L1 en attente n’est pas joué pour de vrai par la mise en attente suivante', () => {
+    const dir = projetTenu();
+    const avant = readFileSync(join(dir, '.cadence/demandes/D-1.json'), 'utf8');
+    held(dir, () => {
+      expect(cli(dir, '--json', 'demande', 'D-1', 'lot', 'L1').code).toBe(0);
+      expect(cli(dir, 'note', 'L1', 'une note').out).toMatch(/en attente/);
+      expect(readFileSync(join(dir, '.cadence/demandes/D-1.json'), 'utf8')).toBe(avant);
+    });
+    expect(readPending(dir).map((w) => w.argv[0])).toEqual(['--json', 'note']);
+  });
+
+  it.each(['abc\n', 'a: 1\n', '- 1\n', '- { argv: demande }\n', '- { argv: [demande, 3] }\n'])('une attente qui n’est pas une liste d’écritures (%j) : le tour juge sur le registre seul', (yaml) => {
+    const dir = projetTenu();
+    writeFileSync(join(dir, '.cadence/plan-en-attente.yaml'), yaml);
+    expect(solo(dir).join('\n')).toMatch(/demo · D-1 « à porter » : aucun lot/);
   });
 });

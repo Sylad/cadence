@@ -8,7 +8,7 @@ import { parseArgs } from 'node:util';
 import { OPTIONS_RAF } from '../../scripts/options-raf.mjs';
 import { isDay } from '../dates.js';
 import { RafError } from '../plan/plan.js';
-import { DEMANDES, type DemandeEntry, isOpenDemande, readRegistre } from '../plan/demandes-registre.js';
+import { DEMANDES, type DemandeEntry, entryProblem, isOpenDemande, readRegistre } from '../plan/demandes-registre.js';
 import { deferPlanWrite, type Holder, type PendingWrite, readPending } from '../repo/repo-held.js';
 import type { EarlyCtx } from './context.js';
 
@@ -84,11 +84,16 @@ function read(root: string, id: string): Entry {
   if (!isId(id)) throw new RafError(`${id} n'est pas un identifiant du registre (D-<n>) — ${USAGE}`);
   const f = fileOf(root, id);
   if (!existsSync(f)) throw new RafError(`${id} absente du registre (${DEMANDES}/${id}.json)`);
+  let entry: unknown;
   try {
-    return JSON.parse(readFileSync(f, 'utf8')) as Entry;
+    entry = JSON.parse(readFileSync(f, 'utf8'));
   } catch (e) {
     throw new RafError(`${DEMANDES}/${id}.json illisible : ${(e as Error).message}`);
   }
+  // la même règle que la liste et le tour : `lots: "L1"` ferait dire « déjà rattaché » à raf demande D-n lot L1, ou écrire ses lettres une à une
+  const bad = entryProblem(entry);
+  if (bad !== null) throw new RafError(`${DEMANDES}/${id}.json illisible : ${bad} — corriger le fichier à la main`);
+  return entry as Entry;
 }
 
 /** Même forme que les entrées écrites par cadence run (v2/src/registre.ts) : JSON indenté d'un espace, ordre des clés gardé. */
@@ -99,7 +104,7 @@ function list(root: string, out: (l: string) => void): void {
   const { files, error } = readRegistre(root);
   if (error) throw new RafError(`${DEMANDES} illisible : ${error}`);
   const open = files.flatMap((f) => {
-    if (!f.entry) return [`${f.id}  illisible`];
+    if (!f.entry) return [`${f.id}  illisible (${f.error})`];
     const e = f.entry;
     return isOpenDemande(e.etat) ? [`${e.id ?? f.id}  ouverte  ${(e.texte ?? '').split('\n')[0]!.slice(0, 100)}${e.lots?.length ? `  (lots : ${e.lots.join(', ')})` : ''}`] : [];
   });

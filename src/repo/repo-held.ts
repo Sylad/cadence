@@ -12,7 +12,7 @@ import { nommerFichiers, PLAN_EN_ATTENTE } from '../../scripts/arbre-non-commite
 import { gitCommonDir, PROGRAM_COMMIT_VAR, tryGit } from '../git.js';
 import { holderAlive } from '../porte/lock.js';
 import { RafError } from '../plan/plan.js';
-import { withPlanLock } from '../plan/plan-lock.js';
+import { planLockHeld, withPlanLock } from '../plan/plan-lock.js';
 import { processStart } from '../proc.js';
 import { sharedStateDir } from '../session/state.js';
 
@@ -184,6 +184,14 @@ function withPendingLock<T>(root: string, fn: () => T): T {
   const dir = sharedStateDir(root);
   mkdirSync(dir, { recursive: true });
   return withPlanLock(join(dir, PENDING_LOCK), (m) => new RafError(m.replace('plan tenu', 'plan en attente tenu')), fn);
+}
+
+/**
+ * Une écriture de l'attente est-elle en cours dans `root` (`raf attente appliquer`, ou une mise en attente) ? Le verrou reste posé pendant toute
+ * l'application : chaque écriture est jouée et commitée avant que le fichier d'attente soit réécrit, à la fin (revue L1100). Lecture seule.
+ */
+export function pendingBusy(root: string): boolean {
+  return planLockHeld(join(gitCommonDir(root), 'cadence', PENDING_LOCK));
 }
 
 const PENDING_HEADER = `# Écritures du plan et du registre des demandes mises en attente pendant que le dépôt était tenu (L695, L722) : \`raf attente appliquer\` les joue dans l'ordre.\n`;

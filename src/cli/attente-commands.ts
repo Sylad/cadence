@@ -5,6 +5,8 @@ import { writeCommitter } from './attente-commit.js';
 import { reviewedAt, seenArgs, verdictQueuedAt } from './gates.js';
 import { VERDICT_PERIME } from '../plan/verdict.js';
 import { dirname } from 'node:path';
+import { parseArgs } from 'node:util';
+import { OPTIONS_RAF } from '../../scripts/options-raf.mjs';
 import { ARCHIVE_DIR } from '../plan/archive.js';
 import { applyPending, deferPlanWrite, type Holder, holderHere, PENDING_PLAN, type PendingWrite, playUntilStuck, readPending, retainingFiles, retains } from '../repo/repo-held.js';
 import { isOpen, type Plan, RafError, setPlanNotice, TENU_AILLEURS } from '../plan/plan.js';
@@ -65,7 +67,7 @@ function retainedBy(holder: Holder, commands: string[], c: EarlyCtx): Holder | n
 }
 
 /** Les commandes des écritures en attente (ce qu'elles touchent : le plan ou le registre). */
-const commandsOf = (pending: PendingWrite[]) => pending.map((w) => w.argv[0] ?? '');
+const commandsOf = (pending: PendingWrite[]) => pending.map((w) => commandOf(w.argv) ?? '');
 
 /**
  * Un start en attente dont le lot a changé d'état entre-temps (démarré par hook.autostart, clos) n'a plus d'objet ;
@@ -292,7 +294,7 @@ function checkPlayed(argv: string[], c: EarlyCtx, run: Run, holder: Holder): { n
   applying = true;
   try {
     playedDry(() => {
-      const pending = readPending(c.root).filter((w) => w.argv[0] !== 'demande' && !staleStart(w.argv, quiet));
+      const pending = readPending(c.root).filter((w) => commandOf(w.argv) !== 'demande' && !staleStart(w.argv, quiet));
       const { failed } = playUntilStuck([...byRun.map(write), ...pending, mine], (a) => {
         errs.length = 0;
         outs.length = 0;
@@ -312,8 +314,17 @@ function checkPlayed(argv: string[], c: EarlyCtx, run: Run, holder: Holder): { n
   }
   // Revue L1083 r4 : la règle est dite par le module qui l'applique (regleCloture), plus par un texte écrit ici.
   const note = byRun.length ? `${holder.label} porte ${holder.lot} : ${regleCloture(byRun.map((a) => a[1]!))} ; sinon raf done ${holder.lot} restera en attente, dit à la fin du run (L982)` : '';
-  const prevu = argv[0] === 'add' && !argv.some((a) => a === '--id' || a.startsWith('--id=')) ? outs.at(-1) : undefined;
+  const prevu = commandOf(argv) === 'add' && !argv.some((a) => a === '--id' || a.startsWith('--id=')) ? outs.at(-1) : undefined;
   return prevu === undefined ? { note, avis } : { note, prevu, avis };
+}
+
+/** La commande d'un argv tel que raf l'a reçu, lu avec sa table d'options : `--json add "x"` est un add (revue L1100), `note L1 add` une note. */
+function commandOf(argv: string[]): string | undefined {
+  try {
+    return parseArgs({ args: argv, allowPositionals: true, options: OPTIONS_RAF, strict: false }).positionals[0];
+  } catch {
+    return argv[0];
+  }
 }
 
 /**
@@ -325,7 +336,7 @@ const announced = (prevu: string): string => `id prévu : ${prevu}, attribué à
 /** L'add joué reçoit un autre id que celui annoncé à la mise en attente : la ligne qui le dit, ou null (L828). */
 function renumbered(w: PendingWrite, outs: string[]): string | null {
   const got = outs.at(-1);
-  if (w.argv[0] !== 'add' || w.prevu === undefined || got === undefined || got === w.prevu) return null;
+  if (commandOf(w.argv) !== 'add' || w.prevu === undefined || got === undefined || got === w.prevu) return null;
   return `⚠ raf add : ${got} créé, et non ${w.prevu} annoncé à la mise en attente (une écriture jouée avant a pris ${w.prevu}) — corriger tout message ou note qui cite ${w.prevu} pour ce lot`;
 }
 
@@ -432,7 +443,7 @@ function deferredArgv(c: EarlyCtx, argv: string[]): string | null {
   } catch {
     return null;
   }
-  if (!holder || !retainedBy(holder, [...commandsOf(readPending(c.root)), argv[0]!], c)) return null;
+  if (!holder || !retainedBy(holder, [...commandsOf(readPending(c.root)), commandOf(argv) ?? ''], c)) return null;
   return deferPlanWrite(c.root, holder, argv, c.io.now());
 }
 

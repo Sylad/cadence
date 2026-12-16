@@ -28,13 +28,20 @@ function held(l: NonNullable<ReturnType<typeof read>>): boolean {
   return !l.start || (processStart(l.pid) ?? l.start) === l.start;
 }
 
+/** Le verrou `file` est-il posé par un processus vivant (ou en cours de pose) ? Lecture seule : rien n'est posé ni retiré. */
+export function planLockHeld(file: string): boolean {
+  const seen = read(file);
+  return !!seen && held(seen);
+}
+
 /** L'attente voulue : `CADENCE_PLAN_LOCK_WAIT_MS` (entier ≥ 0, pour les tests et les CI lentes), sinon 30 s. */
 function waitMs(): number {
   const v = process.env.CADENCE_PLAN_LOCK_WAIT_MS;
   return v !== undefined && /^\d+$/.test(v) ? Number(v) : WAIT_MS;
 }
 
-const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+/** Attend `ms` millisecondes, sans rendre la main (les commandes de raf sont synchrones). */
+export const pause = (ms: number): void => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 /**
  * Pose le verrou (vrai) ou le trouve déjà là (faux). Toute autre raison d'échouer (EACCES sur le dossier du plan, EROFS, ENOSPC, EPERM ou EMLINK

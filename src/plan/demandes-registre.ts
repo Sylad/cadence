@@ -26,6 +26,18 @@ const sansAccent = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLo
 /** L'entrée est-elle ouverte ? Un état absent ou d'un autre type ne l'est pas. */
 export const isOpenDemande = (etat: unknown) => typeof etat === 'string' && sansAccent(etat.trim()) === 'ouverte';
 
+/**
+ * Ce qui rend une entrée JSON illisible pour ses lecteurs, ou null : un objet dont `id`, `texte` et `etat` sont des textes (ou absents) et `lots` une
+ * liste de textes (ou absent). `lots: "L1"` passait la lecture puis faisait tomber toute la liste de raf demande sur `.join()` (revue L1100).
+ */
+export function entryProblem(entry: unknown): string | null {
+  if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return 'pas un objet JSON';
+  const e = entry as Record<string, unknown>;
+  for (const k of ['id', 'texte', 'etat']) if (e[k] !== undefined && typeof e[k] !== 'string') return `${k} n'est pas un texte`;
+  if (e.lots !== undefined && !(Array.isArray(e.lots) && e.lots.every((l) => typeof l === 'string'))) return 'lots n\'est pas une liste de lots';
+  return null;
+}
+
 /** Les entrées `D-<n>.json` du registre de `dir`, dans l'ordre de leur numéro ; une entrée illisible est rendue avec son erreur, jamais tue. */
 export function readRegistre(dir: string): RegistreLu {
   const reg = join(dir, DEMANDES);
@@ -40,8 +52,8 @@ export function readRegistre(dir: string): RegistreLu {
     const id = f.slice(0, -5);
     try {
       const entry = JSON.parse(readFileSync(join(reg, f), 'utf8')) as unknown;
-      if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return { id, error: 'pas un objet JSON' };
-      return { id, entry: entry as DemandeEntry };
+      const bad = entryProblem(entry);
+      return bad === null ? { id, entry: entry as DemandeEntry } : { id, error: bad };
     } catch (e) {
       return { id, error: firstLine(e) };
     }

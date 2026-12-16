@@ -11,8 +11,8 @@ export const TOUR_COURT_MAX = 30;
 
 type Evenement = ReturnType<typeof lireJournal>[number];
 
-/** Les événements du journal du moteur qui s'adressent au lead : trou signalé, lot fini, revue rendue (L1167/t2), lot intégré ou suite (L1167/t4), lancement refusé ou douteux, récupération en échec. */
-const AU_LEAD = new Set<Evenement['type']>(['signal', 'fini', 'revue', 'integre', 'suite', 'refus', 'douteux']);
+/** Les événements du journal du moteur qui s'adressent au lead : trou signalé, lot fini, revue rendue (L1167/t2), lot intégré ou suite (L1167/t4), correction en tête (L1104), lancement refusé ou douteux, récupération en échec. */
+const AU_LEAD = new Set<Evenement['type']>(['signal', 'fini', 'revue', 'integre', 'suite', 'correction', 'refus', 'douteux']);
 function auLead(e: Evenement): boolean {
   return AU_LEAD.has(e.type) || (e.type === 'recupere' && e.cause !== undefined);
 }
@@ -21,7 +21,9 @@ const hhmm = (a: string): string => `${a.slice(11, 16)} UTC`;
 const lotDe = (e: { projet?: string; lot?: string }): string => `${e.projet ?? '?'}${e.lot ? `:${e.lot}` : ''}`;
 
 /** Le début de la ligne d'une intégration (L1167/t4) : lot intégré, ou rendu au lead. */
-const INTEGRATION: Partial<Record<Evenement['type'], (lot: string) => string>> = { integre: (l) => `INTÉGRÉ ${l}`, suite: (l) => `SUITE ${l} au lead` };
+const INTEGRATION: Partial<Record<Evenement['type'], (lot: string) => string>> = {
+  integre: (l) => `INTÉGRÉ ${l}`, suite: (l) => `SUITE ${l} au lead`, correction: (l) => `CORRECTION ${l}`,
+};
 
 /** La ligne d'un événement « au lead ». */
 function ligneMoteur(e: Evenement): string {

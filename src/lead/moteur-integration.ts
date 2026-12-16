@@ -3,6 +3,9 @@
 // <tête> --tests …`, ceux que le lot a touchés), note la revue et clôt le lot (`raf review`, `raf done`) et commite le plan (la commande que raf done
 // donne). Au salon ne monte qu'une ligne : « INTÉGRÉ <projet>:<lot> … » ou, au premier écueil (arbre modifié, conflit, test rouge, raf refusé),
 // « SUITE <projet>:<lot> au lead : <cause> », ses propres commits annulés (remise à l'état d'avant, ou revert si d'autres commits sont venus après).
+// L1104 : avant raf done, les cas d'éval que le lot touche (clé `evals`) sans verdict vert sont joués (`cadence eval`). Une revue « non conforme »
+// récente : le code est reporté de même (tests ciblés verts), sinon laissé (« à refaire depuis main ») ; la revue est notée au plan (`raf review`),
+// et la correction passe en tête du moteur (moteur-corrections.ts) — jusqu'au 3e non conforme du jour du lot : alors SUITE au lead.
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -11,8 +14,9 @@ import { currentBranch, gitRoot, PROGRAM_COMMIT_VAR, tryGit } from '../git.js';
 import { planLoader, readPlanConfig } from '../plan/plan-config.js';
 import { printUncommittedPlan } from '../plan/plan-uncommitted.js';
 import type { Plan } from '../plan/plan.js';
-import { conforme } from '../../scripts/revue-cle.mjs';
-import { cleLot, ecrireEtat, journaliser, porteurIci, type EtatMoteur, type Lance } from './moteur-etat.js';
+import { evalRefusal, readEvalEntries } from '../lot-evals.js';
+import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
+import { cleLot, ecrireEtat, journaliser, jourLocal, lireJournal, porteurIci, type EtatMoteur, type Lance } from './moteur-etat.js';
 
 /** Ce qu'une commande `raf` ou `cadence` a rendu : son code, sa sortie (stdout et stderr), `horsDelai` quand elle a été tuée au délai. */
 export interface Rendu { code: number; sortie: string; horsDelai?: boolean }
@@ -43,17 +47,37 @@ interface SuiviIntegrations {
   lignes: string[];
   dirDe: (projet: string) => string;
   cli?: Cli;
+  /** L1104 : une machine du moteur déclare-t-elle `corriger` ? Sans elle, une revue non conforme monte au lead. */
+  corrige?: boolean;
 }
+
+/** L1104 : au 3e non conforme du jour d'un lot, plus de correction automatique : SUITE au lead. */
+const NON_CONFORMES_MAX = 3;
+/** L1104 : une revue non conforme rendue il y a plus longtemps (état d'avant L1104, moteur arrêté) est laissée au lead. */
+const NON_CONFORME_RECENT_MS = 12 * 3_600_000;
 
 /** Un fichier de test qu'un lanceur de tests sait jouer seul (pas un utilitaire rangé sous test/). */
 const FICHIERS_DE_TEST = [/\.(test|spec)\.[cm]?[jt]sx?$/, /_test\.(py|go)$/, /(^|\/)test_[^/]*\.py$/];
 
-/** Le passage des intégrations : chaque lot à la revue conforme, pas encore intégré, l'est (ou monte au lead). Rend le nombre de lots tentés. */
+/**
+ * Le passage des intégrations : chaque lot à la revue conforme, pas encore intégré, l'est (ou monte au lead) ; chaque revue non conforme rendue
+ * depuis moins de 12 h est reportée et sa correction mise en tête (L1104 ; une revue rendue à 23 h 50 vue après minuit compris). Plus ancienne
+ * (état d'avant L1104, moteur arrêté longtemps), elle n'est pas touchée : son code serait reporté hors de tout suivi. Rend le nombre de lots tentés.
+ */
 export function integrations(p: SuiviIntegrations): number {
   reprendreIntegrations(p);
-  const lots = p.etat.lances.filter((x) => x.revue?.sha && x.revue.verdict && conforme(x.revue.verdict) && !x.integration);
+  const depuis = p.horloge().getTime() - NON_CONFORME_RECENT_MS;
+  const recente = (fin: string | undefined): boolean => !!fin && Date.parse(fin) >= depuis;
+  const lots = p.etat.lances.filter((x) => x.revue?.sha && x.revue.verdict && !x.integration
+    && (conforme(x.revue.verdict) || (nonConforme(x.revue.verdict) && recente(x.revue.fin))));
   for (const l of lots) integrer(p, l);
   return lots.length;
+}
+
+/** Les revues non conformes du lot rendues le jour `jour` (heure locale), d'après le journal du moteur (celle qui vient d'être rendue comprise). */
+function nonConformesDuJour(home: string, l: Pick<Lance, 'projet' | 'lot'>, jour: string): number {
+  return lireJournal(home)
+    .filter((e) => e.type === 'revue' && e.projet === l.projet && e.lot === l.lot && nonConforme(e.cause ?? '') && jourLocal(e.a) === jour).length;
 }
 
 /**
@@ -72,9 +96,36 @@ function integrer(p: SuiviIntegrations, l: Lance): void {
   // marquée en cours avant tout geste : un passage tué pendant le report laisse la marque au suivant
   l.enIntegration = porteurIci();
   ecrireEtat(p.home, p.etat);
-  const r = reporter({ depot, lot: l.lot, sha: l.revue!.sha!, fichier: l.revue!.fichier, env: p.env, cli: p.cli ?? cliPaquet });
+  const verdict = conforme(l.revue!.verdict!) ? 'conforme' : 'non conforme';
+  const r = reporter({ depot, lot: l.lot, sha: l.revue!.sha!, fichier: l.revue!.fichier, env: p.env, cli: p.cli ?? cliPaquet, verdict });
   delete l.enIntegration;
-  noter(p, l, r);
+  if (verdict === 'conforme' || 'suite' in r) return noter(p, l, r);
+  corriger(p, l, r);
+}
+
+/**
+ * L1104 : la suite d'une revue non conforme, son code reporté (ou à refaire) et la revue notée au plan : la correction passe en tête du moteur,
+ * sauf au 3e non conforme du jour du lot, ou sans machine qui déclare `corriger` : alors SUITE au lead.
+ */
+function corriger(p: SuiviIntegrations, l: Lance, r: { sha: string; dit: string; refaire?: boolean }): void {
+  const a = p.horloge().toISOString(), lot = cleLot(l.projet, l.lot);
+  // compté au jour de la revue (pas de l'intégration, qui peut venir après minuit)
+  const n = Math.max(1, nonConformesDuJour(p.home, l, jourLocal(l.revue!.fin ?? a)));
+  l.integration = { a, sha: r.sha };
+  const arret = n >= NON_CONFORMES_MAX ? `${n}e non conforme du jour : plus de correction automatique` : !p.corrige ? 'aucune machine du moteur ne déclare corriger' : null;
+  if (arret) {
+    l.integration.suite = `${arret} ; ${r.dit}`;
+    journaliser(p.home, { a, type: 'suite', projet: l.projet, lot: l.lot, cause: l.integration.suite });
+    p.lignes.push(`SUITE ${lot} au lead : ${l.integration.suite}`);
+  } else {
+    l.correction = { a, n, refaire: !!r.refaire, fichier: l.revue!.fichier };
+    // la correction se lance de nouveau : les refus d'avant (lancement du lot neuf) ne comptent pas contre elle
+    delete p.etat.refus[lot];
+    const cause = `en tête du moteur (non conforme n° ${n} du jour${r.refaire ? ', à refaire depuis la branche courante' : ''}) ; ${r.dit}`;
+    journaliser(p.home, { a, type: 'correction', projet: l.projet, lot: l.lot, cause, fichier: l.revue!.fichier });
+    p.lignes.push(`CORRECTION ${lot} : ${cause}`);
+  }
+  ecrireEtat(p.home, p.etat);
 }
 
 /** Note l'issue d'une intégration dans l'état, au journal et au salon, à l'heure réelle de l'écriture. */
@@ -96,8 +147,13 @@ const court = (sha: string): string => sha.slice(0, 9);
 /** La dernière ligne non vide d'une sortie, pour la cause d'une suite. */
 const derniere = (s: string): string => s.trim().split('\n').filter((x) => x.trim()).at(-1)?.trim() ?? '';
 
-interface Report { depot: string; lot: string; sha: string; fichier: string; env: NodeJS.ProcessEnv; cli: Cli; plan?: string }
-type Issue = { sha: string; dit: string } | { suite: string };
+interface Report {
+  depot: string; lot: string; sha: string; fichier: string; env: NodeJS.ProcessEnv; cli: Cli; plan?: string;
+  /** L1104 : la revue reportée ; « non conforme » : pas de raf done, et un report impossible (conflit, test rouge) laisse le lot à refaire. */
+  verdict: 'conforme' | 'non conforme';
+}
+/** `refaire` (non conforme) : le code n'est pas sur la branche courante, la correction refait le lot depuis elle. */
+type Issue = { sha: string; dit: string; refaire?: boolean } | { suite: string };
 
 /** Joue `args` (git ou sh) dans le dépôt, commit marqué programme de cadence ; rend la cause d'un échec, null s'il réussit. */
 function jouer(r: Report, cmd: string, args: string[]): string | null {
@@ -106,7 +162,7 @@ function jouer(r: Report, cmd: string, args: string[]): string | null {
 }
 
 /** Le statut au plan de `ref` (`L3` ou `L3/t1`), undefined s'il n'y est pas. */
-function statutAuPlan(plan: Plan, ref: string): string | undefined {
+export function statutAuPlan(plan: Plan, ref: string): string | undefined {
   const [id, tache] = ref.split('/');
   const lot = plan.lots().find((x) => x.id === id);
   return tache ? lot?.tasks.find((t) => t.id === tache)?.status : lot?.status;
@@ -142,12 +198,53 @@ function reporter(r: Report): Issue {
   if (echec) {
     // --abort rend HEAD d'avant le report sans toucher aux modifications d'autrui (reset --merge)
     tryGit(depot, ['cherry-pick', '--abort']);
-    return { suite: `report de ${commits.length} commit(s) de ${court(sha)} sur ${branche} en échec (${echec}) ; ${branche} remise à ${court(avant)}` };
+    if (tryGit(depot, ['rev-parse', 'HEAD']) !== avant) return { suite: `report de ${court(sha)} sur ${branche} en échec (${echec}), ${branche} NON remise à ${court(avant)}` };
+    const cause = `report de ${commits.length} commit(s) de ${court(sha)} sur ${branche} en échec (${echec}) ; ${branche} remise à ${court(avant)}`;
+    return r.verdict === 'conforme' ? { suite: cause } : aRefaire(r, branche, cause);
   }
   const tete = tryGit(depot, ['rev-parse', 'HEAD'])!;
+  if (r.verdict === 'non conforme') return reportNonConforme(r, { branche, base, avant, tete, n: commits.length });
   const suite = apresReport(r, branche, base, tete);
   if (typeof suite !== 'string') return { sha: suite.sha, dit: `${commits.length} commit(s) reporté(s) sur ${branche} ${suite.dit}` };
-  return { suite: `${suite} ; ${annuler(r, branche, avant, tete)}` };
+  return { suite: `${suite} ; ${annuler(r, branche, avant, tete).dit}` };
+}
+
+/**
+ * L1104 : le code d'une revue non conforme reporté sur la branche courante : les tests ciblés verts, il y reste et la revue est notée au plan ;
+ * rouges ou injouables, ses commits sont annulés et le lot est à refaire depuis la branche (annulation impossible : SUITE au lead).
+ */
+function reportNonConforme(r: Report, o: { branche: string; base: string; avant: string; tete: string; n: number }): Issue {
+  const { branche, base, avant, tete, n } = o;
+  const t = testsCibles(r, base, tete);
+  if (t.rouge) {
+    const annule = annuler(r, branche, avant, tete);
+    if (!annule.ok) return { suite: `${t.rouge} ; ${annule.dit}` };
+    return aRefaire(r, branche, `${t.rouge} ; ${annule.dit}`);
+  }
+  const verdict = `non conforme : revue auto ${court(r.sha)} (${relative(dirname(r.depot), r.fichier)}), reporté sur ${branche} ${court(tete)}`;
+  return { sha: tryGit(r.depot, ['rev-parse', 'HEAD'])!, dit: `${n} commit(s) reporté(s) sur ${branche} ${court(tete)}, ${t.dit}, ${noterRevue(r, verdict)}` };
+}
+
+/** L1104 : le code non reporté (conflit, tests rouges) : la revue est notée au plan, le lot est à refaire depuis la branche courante. */
+function aRefaire(r: Report, branche: string, cause: string): Issue {
+  const verdict = `non conforme : revue auto ${court(r.sha)} (${relative(dirname(r.depot), r.fichier)}), non reporté sur ${branche} : à refaire`;
+  return { sha: tryGit(r.depot, ['rev-parse', 'HEAD'])!, dit: `${cause}, ${noterRevue(r, verdict)}`, refaire: true };
+}
+
+/**
+ * L1104 : `raf review <lot> "<verdict>"` et le commit du plan qu'il donne ; rend ce qui a été fait. Refusé, ou le plan modifié par un autre pendant
+ * l'intégration : le plan est laissé tel qu'avant, le code reporté reste (la revue est dans son fichier, la correction se lance quand même).
+ */
+function noterRevue(r: Report, verdict: string): string {
+  const modifie = planModifie(r);
+  if (modifie) return `revue non notée au plan (${modifie})`;
+  const g = gardePlan(r);
+  const rv = r.cli('raf', ['review', r.lot.split('/')[0]!, verdict], r.depot, r.env);
+  if (rv.code !== 0) return `revue non notée au plan (${g.remettre(`raf review refusé : ${derniere(rv.sortie)}`)})`;
+  const commande = commandeDuPlan(rv.sortie);
+  const refus = commande ? jouer(r, 'sh', ['-c', commande]) : null;
+  if (refus) return `revue non notée au plan (${g.remettre(`commit du plan refusé : ${refus}`)})`;
+  return commande ? `revue notée au plan, commitée ${court(tryGit(r.depot, ['rev-parse', 'HEAD'])!)}` : 'revue notée au plan sans commit';
 }
 
 /**
@@ -155,17 +252,63 @@ function reporter(r: Report): Issue {
  * la branche revient à `avant` par `reset --keep` (refusé plutôt que d'écraser une modification locale) ; un commit venu après (un `plan:`
  * du lead pendant les tests), les commits du lot sont annulés par revert. Rend ce qui a été fait, pour la ligne SUITE.
  */
-function annuler(r: Report, branche: string, avant: string, tete: string): string {
+function annuler(r: Report, branche: string, avant: string, tete: string): { dit: string; ok: boolean } {
   const { depot } = r;
-  if (avant === tete) return `${branche} inchangée`;
+  if (avant === tete) return { dit: `${branche} inchangée`, ok: true };
   if (tryGit(depot, ['rev-parse', 'HEAD']) === tete) {
     const refus = jouer(r, 'git', ['reset', '-q', '--keep', avant]);
-    return refus ? `${branche} NON remise à ${court(avant)} (${refus})` : `${branche} remise à ${court(avant)}`;
+    return refus ? { dit: `${branche} NON remise à ${court(avant)} (${refus})`, ok: false } : { dit: `${branche} remise à ${court(avant)}`, ok: true };
   }
   const refus = jouer(r, 'git', ['revert', '--no-edit', `${avant}..${tete}`]);
-  if (!refus) return `commits du lot annulés par revert sur ${branche} (commits venus après gardés)`;
+  if (!refus) return { dit: `commits du lot annulés par revert sur ${branche} (commits venus après gardés)`, ok: true };
   tryGit(depot, ['revert', '--abort']);
-  return `commits du lot NON annulés sur ${branche} (revert en échec : ${refus})`;
+  return { dit: `commits du lot NON annulés sur ${branche} (revert en échec : ${refus})`, ok: false };
+}
+
+/** Les tests ciblés du lot (les fichiers de test qu'il touche entre `base` et le sha relu), joués à `tete` : `rouge` dit pourquoi ils ne passent pas. */
+function testsCibles(r: Report, base: string, tete: string): { rouge?: string; dit: string } {
+  const tests = (tryGit(r.depot, ['-c', 'core.quotepath=off', 'diff', '--name-only', '--diff-filter=d', base, r.sha]) ?? '').split('\n')
+    .filter((f) => FICHIERS_DE_TEST.some((x) => x.test(f)));
+  if (!tests.length) return { dit: 'aucun test ciblé touché' };
+  const t = r.cli('cadence', ['verify', '--gate', '--sha', tete, '--tests', tests.join(',')], r.depot, r.env);
+  if (t.code !== 0) return { rouge: `tests ciblés ${etatDesTests(t)} (${derniere(t.sortie)})`, dit: '' };
+  return { dit: `${tests.length} test(s) ciblé(s) verts` };
+}
+
+/**
+ * L1104 : les cas d'éval du plugin que le lot touche (clé `evals` du dépôt) sans verdict vert pour le contenu de la tête sont joués (`cadence eval
+ * <lot>`, facturé) avant raf done, qui les exige ; rend pourquoi le lot ne peut pas être clos, null quand rien ne manque.
+ */
+function evalsExigees(r: Report, base: string): string | null {
+  let entries: ReturnType<typeof readEvalEntries>;
+  try {
+    entries = readEvalEntries(join(r.depot, 'cadence.yaml'));
+  } catch (e) {
+    return `clé evals illisible (${(e as Error).message})`;
+  }
+  if (!entries.length) return null;
+  const id = r.lot.split('/')[0]!;
+  const fichiers = (tryGit(r.depot, ['-c', 'core.quotepath=off', 'diff', '--name-only', base, r.sha]) ?? '').split('\n').filter(Boolean);
+  if (!evalRefusal(r.depot, entries, id, fichiers)) return null;
+  const e = r.cli('cadence', ['eval', id], r.depot, r.env);
+  if (e.code !== 0) return `cas d'éval ${e.horsDelai ? 'hors délai' : 'rouges ou non joués'} (${derniere(e.sortie)})`;
+  // relu après le jeu : un cas joué vert mais sur un autre contenu (fichier changé pendant) n'est pas un verdict pour la tête
+  return evalRefusal(r.depot, entries, id, fichiers) ? `cas d'éval sans verdict vert pour la tête après cadence eval ${id}` : null;
+}
+
+/** Le plan tel qu'avant raf : `remettre` le rend à l'octet près et remet les fichiers que raf a modifiés (pas ceux qu'un autre modifiait déjà). */
+function gardePlan(r: Report): { remettre: (cause: string) => string } {
+  const copie = readFileSync(r.plan!);
+  const sales = (): string[] => (tryGit(r.depot, ['-c', 'core.quotepath=off', 'diff', '--name-only', 'HEAD']) ?? '').split('\n').filter(Boolean);
+  const dejaSales = new Set(sales());
+  return {
+    remettre: (cause) => {
+      const nos = sales().filter((f) => !dejaSales.has(f));
+      if (nos.length) tryGit(r.depot, ['checkout', 'HEAD', '--', ...nos]);
+      writeFileSync(r.plan!, copie);
+      return cause;
+    },
+  };
 }
 
 /**
@@ -174,22 +317,14 @@ function annuler(r: Report, branche: string, avant: string, tete: string): strin
  */
 function apresReport(r: Report, branche: string, base: string, tete: string): string | { sha: string; dit: string } {
   const { depot, lot, sha, env, cli } = r;
-  const tests = (tryGit(depot, ['-c', 'core.quotepath=off', 'diff', '--name-only', '--diff-filter=d', base, sha]) ?? '').split('\n')
-    .filter((f) => FICHIERS_DE_TEST.some((x) => x.test(f)));
-  const t = tests.length ? cli('cadence', ['verify', '--gate', '--sha', tete, '--tests', tests.join(',')], depot, env) : null;
-  if (t && t.code !== 0) return `tests ciblés ${etatDesTests(t)} (${derniere(t.sortie)})`;
+  const t = testsCibles(r, base, tete);
+  if (t.rouge) return t.rouge;
+  const evals = evalsExigees(r, base);
+  if (evals) return evals;
   const modifie = planModifie(r);
   if (modifie) return modifie;
   // le contenu exact du plan avant raf, remis tel quel au moindre échec
-  const copie = readFileSync(r.plan!);
-  const sales = (): string[] => (tryGit(depot, ['-c', 'core.quotepath=off', 'diff', '--name-only', 'HEAD']) ?? '').split('\n').filter(Boolean);
-  const dejaSales = new Set(sales());
-  const remettre = (cause: string): string => {
-    const nos = sales().filter((f) => !dejaSales.has(f));
-    if (nos.length) tryGit(depot, ['checkout', 'HEAD', '--', ...nos]);
-    writeFileSync(r.plan!, copie);
-    return cause;
-  };
+  const { remettre } = gardePlan(r);
   const verdict = `conforme : revue auto ${court(sha)} (${relative(dirname(depot), r.fichier)}), reporté sur ${branche} ${court(tete)}`;
   const rv = cli('raf', ['review', lot.split('/')[0]!, verdict], depot, env);
   if (rv.code !== 0) return remettre(`raf review refusé (${derniere(rv.sortie)})`);
@@ -201,8 +336,7 @@ function apresReport(r: Report, branche: string, base: string, tete: string): st
   const refus = commande ? jouer(r, 'sh', ['-c', commande]) : null;
   if (refus) return remettre(`commit du plan refusé (${refus})`);
   const fin = tryGit(depot, ['rev-parse', 'HEAD'])!;
-  const joues = tests.length ? `${tests.length} test(s) ciblé(s) verts` : 'aucun test ciblé touché';
-  return { sha: fin, dit: `${court(tete)}, ${joues}, plan à done ${commande ? `commité ${court(fin)}` : 'sans commit'}` };
+  return { sha: fin, dit: `${court(tete)}, ${t.dit}, plan à done ${commande ? `commité ${court(fin)}` : 'sans commit'}` };
 }
 
 const etatDesTests = (t: Rendu): string => {

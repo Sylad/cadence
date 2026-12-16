@@ -131,12 +131,13 @@ describe('L1167/t4 — intégration d\'une revue conforme par le moteur', () => 
     expect(g(depot, 'status', '--porcelain')).toBe('');
   });
 
-  it('non conforme, ou lead.salon: off : rien n\'est intégré', async () => {
+  // L1104 : une revue non conforme récente est maintenant reportée et corrigée (test/moteur-corrections-l1104.test.ts) ; de plus de 12 h, rien
+  it('non conforme de plus de 12 h, ou lead.salon: off : rien n\'est intégré', async () => {
     for (const [salon, verdict] of [['on', 'non conforme'], ['off', 'conforme']] as const) {
       const { p, depot } = await parent(salon);
       const avant = g(depot, 'rev-parse', 'HEAD');
       revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), verdict);
-      expect(passe(p).filter((x) => /^(INTÉGRÉ|SUITE)/.test(x))).toEqual([]);
+      expect(passe(p, { horloge: plus(24 * 60) }).filter((x) => /^(INTÉGRÉ|SUITE|CORRECTION)/.test(x))).toEqual([]);
       expect(g(depot, 'rev-parse', 'HEAD')).toBe(avant);
       expect(lireEtat(home).lances[0]?.integration).toBeUndefined();
     }

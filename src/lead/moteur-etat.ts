@@ -41,6 +41,14 @@ export interface Lance {
   integration?: { a: string; sha?: string; suite?: string };
   /** Revue 2 de L1167/t4 : l'intégration joue en ce moment (le porteur du passage) ; restée dans l'état d'un passage mort, SUITE au lead. */
   enIntegration?: { pid: number; start?: string };
+  /**
+   * L1104 : la revue de ce lancement est non conforme, sa correction est en tête du moteur (moteur-corrections.ts) depuis `a` — `n` : n° du non
+   * conforme du jour ; `refaire` : le code n'a pas pu être reporté, la correction refait le lot depuis la branche courante ; `fichier` : la revue ;
+   * `cause` : la correction ne sera pas lancée (au lead, ou lot clos au plan). Lancée : un lancement du même lot existe après `a`.
+   */
+  correction?: { a: string; n: number; refaire: boolean; fichier: string; cause?: string };
+  /** L1104 : ce lancement est la correction n° `corrige` du jour de son lot. */
+  corrige?: number;
 }
 
 /** Le porteur d'un passage joué par ce processus : son pid et son heure de démarrage (comme le verrou du passage). */
@@ -87,7 +95,7 @@ export interface EtatMoteur {
  */
 interface Evenement {
   a: string;
-  type: 'lance' | 'refus' | 'douteux' | 'fini' | 'recupere' | 'ouverture' | 'trou' | 'signal' | 'question' | 'revue' | 'integre' | 'suite';
+  type: 'lance' | 'refus' | 'douteux' | 'fini' | 'recupere' | 'ouverture' | 'trou' | 'signal' | 'question' | 'revue' | 'integre' | 'suite' | 'correction';
   machine?: string;
   projet?: string;
   lot?: string;

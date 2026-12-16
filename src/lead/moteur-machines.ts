@@ -52,12 +52,17 @@ export const enGraceNonVus = <L extends {
 /** Délai de la commande d'état et de la récupération (celui d'un lancement est celui de la machine, `delai`). */
 const DELAI_ETAT_MS = 30_000;
 
-/** Ce qui remplace `{projet}`, `{lot}`, `{dir}`, `{machine}` dans une commande, aussi passé en variables CADENCE_MOTEUR_*. */
+/**
+ * Ce qui remplace `{projet}`, `{lot}`, `{dir}`, `{machine}` dans une commande, aussi passé en variables CADENCE_MOTEUR_* ; L1104 : `{revue}` (le
+ * fichier de la revue non conforme) et `correction` (`reporte` ou `refaire`, variable seule) pour la commande `corriger`.
+ */
 interface Valeurs {
   projet: string;
   lot: string;
   dir: string;
   machine: string;
+  revue?: string;
+  correction?: 'reporte' | 'refaire';
 }
 
 /** Une valeur qu'on peut poser telle quelle dans une ligne de shell (pas d'espace ni de caractère spécial). */
@@ -65,15 +70,17 @@ const SURE = /^[\w./@+:~-]+$/;
 
 /** La commande avec ses valeurs posées ; une valeur citée qui n'est pas sûre pour le shell est refusée (null et la raison). */
 export function substituer(cmd: string, v: Valeurs): { cmd: string } | { erreur: string } {
-  for (const [k, x] of Object.entries(v)) {
+  for (const [k, x] of Object.entries(v) as [string, string][]) {
     if (cmd.includes(`{${k}}`) && !SURE.test(x)) return { erreur: `{${k}} vaut « ${x} », pas sûr dans une commande (utiliser $CADENCE_MOTEUR_${k.toUpperCase()})` };
   }
-  return { cmd: cmd.replace(/\{(projet|lot|dir|machine)\}/g, (_, k: keyof Valeurs) => v[k]) };
+  if (cmd.includes('{revue}') && v.revue === undefined) return { erreur: '{revue} sans revue : seule une correction (corriger) la donne' };
+  return { cmd: cmd.replace(/\{(projet|lot|dir|machine|revue)\}/g, (_, k: 'projet' | 'lot' | 'dir' | 'machine' | 'revue') => v[k]!) };
 }
 
 const envDe = (v: Valeurs, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({
   ...process.env, ...env,
   CADENCE_MOTEUR_PROJET: v.projet, CADENCE_MOTEUR_LOT: v.lot, CADENCE_MOTEUR_DIR: v.dir, CADENCE_MOTEUR_MACHINE: v.machine,
+  ...(v.revue !== undefined ? { CADENCE_MOTEUR_REVUE: v.revue } : {}), ...(v.correction ? { CADENCE_MOTEUR_CORRECTION: v.correction } : {}),
 });
 
 /** La dernière ligne non vide d'une sortie, pour dire une erreur en une ligne. */

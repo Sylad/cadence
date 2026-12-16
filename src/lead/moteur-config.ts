@@ -15,6 +15,11 @@ export interface MachineMoteur {
   lancer: string;
   /** Commande qui rend le JSON des runs en cours sur la machine, ou `registre` : les runs vivants du registre local (CADENCE_HOME). */
   etat: string;
+  /**
+   * L1104 : commande qui lance la correction d'un lot après une revue non conforme (comme `lancer`, plus `{revue}` : le fichier de revue, et
+   * `$CADENCE_MOTEUR_REVUE`, `$CADENCE_MOTEUR_CORRECTION` = `reporte` ou `refaire`) ; absente : la machine ne lance aucune correction.
+   */
+  corriger?: string;
   /** Commande jouée une fois quand un run lancé par le moteur n'est plus en cours (rapatrier sa branche, son journal) ; absente : rien. */
   recuperer?: string;
   /**
@@ -44,7 +49,7 @@ export interface ConfigMoteur {
 }
 
 const CLES = ['machines', 'heures', 'signal', 'grace', 'revues'];
-const CLES_MACHINE = ['id', 'places', 'lancer', 'etat', 'recuperer', 'version', 'delai'];
+const CLES_MACHINE = ['id', 'places', 'lancer', 'etat', 'corriger', 'recuperer', 'version', 'delai'];
 
 /** `HH:MM` → minutes depuis minuit ; `24:00` admis comme fin de journée. */
 function minutes(h: string, chemin: string): number {
@@ -79,10 +84,20 @@ function lireMachine(v: unknown, i: number): MachineMoteur {
   const places = v.places ?? 1;
   if (typeof places !== 'number' || !Number.isInteger(places) || places < 1) throw new RafError(`${chemin}.places doit être un entier ≥ 1`);
   for (const k of ['lancer', 'etat'] as const) if (!texte(v[k])) throw new RafError(`${chemin}.${k} doit être une commande non vide`);
-  for (const k of ['recuperer', 'version'] as const) if (v[k] != null && !texte(v[k])) throw new RafError(`${chemin}.${k} doit être une commande non vide`);
+  if ((v.lancer as string).includes('{revue}')) throw new RafError(`${chemin}.lancer : {revue} n'a de valeur que dans corriger`);
   const delai = lireDelai(v.delai, chemin);
-  const options = { ...(v.recuperer ? { recuperer: v.recuperer as string } : {}), ...(v.version ? { version: v.version as string } : {}) };
-  return { id: v.id, places, lancer: v.lancer as string, etat: v.etat as string, ...options, delai };
+  return { id: v.id, places, lancer: v.lancer as string, etat: v.etat as string, ...commandesOptionnelles(v, chemin), delai };
+}
+
+/** Les commandes optionnelles d'une machine (`corriger`, `recuperer`, `version`) : absentes, ou non vides. */
+function commandesOptionnelles(v: Record<string, unknown>, chemin: string): Pick<MachineMoteur, 'corriger' | 'recuperer' | 'version'> {
+  const r: Pick<MachineMoteur, 'corriger' | 'recuperer' | 'version'> = {};
+  for (const k of ['corriger', 'recuperer', 'version'] as const) {
+    if (v[k] == null) continue;
+    if (!texte(v[k])) throw new RafError(`${chemin}.${k} doit être une commande non vide`);
+    r[k] = v[k];
+  }
+  return r;
 }
 
 function minutesCle(v: unknown, cle: string, defaut: number): number {

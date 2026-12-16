@@ -14,6 +14,7 @@ import { ecartDeVersion, enCours, enGraceNonVus, etatMachine, jouer, projetsParR
 import { dirDe, nommerRuns, recupererFinis, reprendreLancements, REFUS_MAX } from './moteur-suivi.js';
 import { lancerDetache, revues, type LancerRevue } from './moteur-revues.js';
 import { integrations, type Cli } from './moteur-integration.js';
+import { apresCorrection, correctionEnAttente, correctionEnTete, type Correction } from './moteur-corrections.js';
 import { gitRoot } from '../git.js';
 import { dirname, resolve } from 'node:path';
 import {
@@ -62,7 +63,12 @@ const iso = (d: Date): string => d.toISOString();
 function ecarte(p: Passage, projet: string, lot: Lot): boolean {
   const cle = cleLot(projet, lot.id);
   if (p.refusesIci.has(cle) || horsMoteur(lot) !== null) return true;
-  const lance = p.etat.lances.find((l) => cleLot(l.projet, l.lot) === cle);
+  // le dernier lancement du lot (L1104 : une correction en est un autre)
+  const lance = p.etat.lances.filter((l) => cleLot(l.projet, l.lot) === cle).at(-1);
+  if (lance && correctionEnAttente(p.etat, lance)) {
+    p.ecartes.set(cle, `${lot.id} non conforme : correction en tête, en attente d'une machine qui déclare corriger et d'un dépôt libre`);
+    return true;
+  }
   if (lance?.fini || p.vusAilleurs.get(cle) === 'fini') {
     p.ecartes.set(cle, `${lot.id} lancé, run fini : à intégrer${lance ? ` (fini à ${lance.fini!.slice(11, 16)} UTC sur ${lance.machine})` : ''}`);
     return true;
@@ -166,7 +172,7 @@ function chaleur(d: Disponibilite | null, id: string): { chaude?: string; inconn
  * cours qui attendent la revue (lancés, à intégrer), et les lots que le moteur a écartés sans raison valable (refusé deux fois, à intégrer).
  * Vide : la place libre a une raison valable (plan sans lot tirable) ; sinon c'est un trou.
  */
-function sautes(p: Passage, s: Suivant): Saute[] {
+function sautes(p: Passage, s: Pick<Suivant, 'skipped' | 'waiting'>): Saute[] {
   return [
     ...s.skipped.map((k) => ({ projet: k.project, cause: k.reason })),
     ...s.waiting.map((w) => ({ projet: w.project, cause: w.reason })),
@@ -231,20 +237,35 @@ function remplir(p: Passage, m: MachineMoteur, libres: number): Reste & { douteu
   while (reste > 0) {
     const ecart = essais++ > 0 ? ecartDeCadence(p, m) : null;
     if (ecart) return { reste, trou: ecart, douteux };
-    p.ecartes.clear();
-    const s: Suivant = prochainLot(p.parent, p.today, {
-      cap: Number.POSITIVE_INFINITY, env: p.env, now: p.now, entries: p.entries, tenus: p.tenus, ecarte: (projet, lot) => ecarte(p, projet, lot),
-    });
-    if (!s.next) return { ...sansLot(p, s, reste, refus), douteux };
-    const echec = lancer(p, m, s.next);
+    const { corr, s, next } = tirer(p, m);
+    if (!next) return { ...sansLot(p, s!, reste, refus), douteux };
+    const echec = lancer(p, m, next, corr);
     if (echec === null || aPuDemarrer(echec)) reste--;
     if (echec === null) continue;
-    refus = `lancement de ${cleLot(s.next.project, s.next.lot)} refusé : ${p.refusesIci.get(cleLot(s.next.project, s.next.lot))}`;
+    refus = `lancement de ${cleLot(next.project, next.lot)} refusé : ${p.refusesIci.get(cleLot(next.project, next.lot))}`;
     if (aPuDemarrer(echec)) douteux++;
-    if (echec.delai) return { reste, trou: refus, sautes: sautes(p, s), douteux };
+    // une correction n'a pas de tirage : aucun projet sauté
+    if (echec.delai) return { reste, trou: refus, sautes: sautes(p, s ?? { skipped: [], waiting: [] }), douteux };
   }
   return { reste, douteux };
 }
+
+/**
+ * Le prochain lancement de la machine : L1104, une correction après une revue non conforme (en tête, avant tout lot du tirage), sinon le lot que
+ * rend `cadence suivant` (`s`, null quand c'est une correction).
+ */
+function tirer(p: Passage, m: MachineMoteur): { corr?: Correction; s: Suivant | null; next: Lancable | null } {
+  p.ecartes.clear();
+  const corr = correctionEnTete({ ...p, dirDe: (projet) => dirDe(p, projet) }, m);
+  if (corr) return { corr, s: null, next: corr.next };
+  const s = prochainLot(p.parent, p.today, {
+    cap: Number.POSITIVE_INFINITY, env: p.env, now: p.now, entries: p.entries, tenus: p.tenus, ecarte: (projet, lot) => ecarte(p, projet, lot),
+  });
+  return { s, next: s.next };
+}
+
+/** Ce qu'un lancement lit du lot à lancer. */
+type Lancable = Pick<NonNullable<Suivant['next']>, 'project' | 'lot' | 'dir' | 'kind' | 'title'>;
 
 /**
  * Lance un lot sur la machine ; rend l'échec du lancement, ou null. Revues L1049 du 11-12 : le lot est écrit dans l'état AVANT que la commande
@@ -253,20 +274,23 @@ function remplir(p: Passage, m: MachineMoteur, libres: number): Reste & { douteu
  * lancement. Au retour il n'est plus en lancement et sa grâce part de là : lancé (code 0), retiré (refus franc), ou gardé `douteux` (code 255,
  * délai : il a pu démarrer, il tient sa place et son dépôt, avec ou sans plafond).
  */
-function lancer(p: Passage, m: MachineMoteur, x: NonNullable<Suivant['next']>): Echec | null {
+function lancer(p: Passage, m: MachineMoteur, x: Lancable, corr?: Correction): Echec | null {
   const { project: projet, lot, dir } = x;
   const l: Lance = { projet, lot, machine: m.id, a: iso(p.horloge()), depot: resolve(gitRoot(dir) ?? dir), enLancement: porteurIci() };
+  if (corr) l.corrige = corr.de.correction!.n;
   p.etat.lances.push(l);
   ecrireEtat(p.home, p.etat);
   // L930 : le lot vient du tirage dans l'ordre priority: ; CADENCE_RUN_ORDRE dit à la garde de cadence run de ne pas le refaire (lancement local)
-  const echec = jouer(m.lancer, { projet, lot, dir, machine: m.id }, { cwd: dir, env: { ...p.env, CADENCE_RUN_ORDRE: 'moteur' }, delaiS: m.delai });
+  const valeurs = { projet, lot, dir, machine: m.id, ...(corr ? { revue: corr.revue, correction: corr.mode } : {}) };
+  const echec = jouer(corr ? m.corriger! : m.lancer, valeurs, { cwd: dir, env: { ...p.env, CADENCE_RUN_ORDRE: 'moteur' }, delaiS: m.delai });
   delete l.enLancement;
   l.a = iso(p.horloge());
   if (!echec) {
     p.tenus.set(projet, `${lot} lancé sur ${m.id} à l'instant`);
     journaliser(p.home, { a: l.a, type: 'lance', machine: m.id, projet, lot });
     ecrireEtat(p.home, p.etat);
-    p.lignes.push(`lancé ${cleLot(projet, lot)} sur ${m.id}${x.kind === 'en cours' ? ' (en cours sans run ni commit : à reprendre)' : ''} · ${x.title}`);
+    const quoi = corr ? 'correction' : 'lancé';
+    p.lignes.push(`${quoi} ${cleLot(projet, lot)} sur ${m.id}${x.kind === 'en cours' ? ' (en cours sans run ni commit : à reprendre)' : ''} · ${x.title}`);
     return null;
   }
   noterRefus(p, m, { projet, lot }, echec);
@@ -274,6 +298,8 @@ function lancer(p: Passage, m: MachineMoteur, x: NonNullable<Suivant['next']>): 
     l.douteux = echec.cause;
     p.tenus.set(projet, `${lot} lancé sur ${m.id} à l'instant (lancement en échec, le run a pu démarrer)`);
   } else p.etat.lances = p.etat.lances.filter((y) => y !== l);
+  // L1104 : une correction refusée franchement REFUS_MAX fois monte au lead
+  if (corr) apresCorrection({ ...p, dirDe: (projet) => dirDe(p, projet) }, corr, echec);
   ecrireEtat(p.home, p.etat);
   return echec;
 }
@@ -393,7 +419,7 @@ export function passage(
     if (cfg.revues > 0 && readLeadSalon(parent) === 'on') {
       revues({ ...p, places: cfg.revues, dirDe: (projet) => dirDe(p, projet), lancer: o.lancerRevue ?? lancerDetache });
       // L1167/t4 : une revue conforme est intégrée (report, tests ciblés, raf review + done, commit du plan) ; au salon, INTÉGRÉ ou SUITE
-      if (integrations({ ...p, dirDe: (projet) => dirDe(p, projet), cli: o.cli }) > 0) {
+      if (integrations({ ...p, dirDe: (projet) => dirDe(p, projet), cli: o.cli, corrige: cfg.machines.some((m) => m.corriger) }) > 0) {
         // les tests ciblés ont pu tenir des minutes : l'heure, le plan et les places sont relus avant tout lancement
         p.now = o.horloge();
         p.entries = leadTourEntries(parent, today, undefined, o.depth);

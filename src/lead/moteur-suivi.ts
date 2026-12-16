@@ -43,11 +43,14 @@ export function nommerRuns(p: Suivi, vues: Map<string, EtatMachine>): void {
  * Le run fini que la machine montre pour ce lot lancé (revue L1049 du 12-12). Run connu : par son id, jamais par le lot. Run inconnu (le lot
  * n'a jamais été vu en cours : lancement douteux, run plus court que l'intervalle des passages) : un run fini du même projet ET du même lot
  * que le lead n'a pas fait oublier — c'est le sien : un run fini de ce lot présent avant le lancement aurait écarté le lot du tirage (seul un
- * run oublié, `runsIgnores`, ne le retient pas). Un run fini sans lot, d'un autre lot ou d'un autre projet n'est pas le sien.
+ * run oublié, `runsIgnores`, ne le retient pas). Un run fini sans lot, d'un autre lot ou d'un autre projet n'est pas le sien, ni (L1104) celui
+ * qu'un autre lancement du même lot porte déjà (la correction d'un lot relancée après une revue non conforme).
  */
 function runFini(p: Suivi, l: Lance, runs: RunVu[]): RunVu | undefined {
   if (l.run !== undefined) return runs.find((r) => r.fini && r.id === l.run);
-  return runs.find((r) => r.fini && r.projet === l.projet && r.lot === l.lot && !(r.id && p.etat.runsIgnores.includes(r.id)));
+  // L1104 : le run fini d'un autre lancement du même lot (celui que la correction corrige) n'est pas le sien
+  const autres = new Set(p.etat.lances.flatMap((x) => (x !== l && x.run ? [x.run] : [])));
+  return runs.find((r) => r.fini && r.projet === l.projet && r.lot === l.lot && !(r.id && (p.etat.runsIgnores.includes(r.id) || autres.has(r.id))));
 }
 
 /**

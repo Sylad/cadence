@@ -25,6 +25,7 @@ moteur:
       places: 2                # runs at the same time (1)
       delai: 120               # optional: seconds `lancer` has to hand back (600)
       lancer: 'cd {dir} && cadence run "Lot {lot}" --lot {lot} --fond'
+      corriger: 'cd {dir} && cadence run "Corriger le lot {lot} selon la revue jointe" --lot {lot} --piece {revue} --fond'   # optional (L1104)
       etat: registre           # the live runs of the local registry (CADENCE_HOME)
     - id: dark
       lancer: 'ssh dark "cd ~/projets/{projet} && cadence run \"Lot {lot}\" --lot {lot} --hors-ordre --fond"'
@@ -185,6 +186,34 @@ progress in the engine state before the cherry-pick; a pass that finds the mark 
 `SUITE alpha:L12 au lead : intégration interrompue, main contient peut-être les commits de L12`. Events are dated when written. Either way the
 lot is not integrated again by the engine.
 After integrations, the pass reads the clock, the plan and the machines again before launching anything (targeted tests can take minutes).
+
+## A non-compliant review: the correction goes first (salon, L1104)
+
+In the same pass, a review handed back `non conforme` **less than 12 hours ago** is handled once, in the lot's main repository: the
+same refusals before anything is touched as for a compliant review (SUITE to the lead), then the run's commits are cherry-picked and its targeted
+tests played, so that the work is not lost and the correction starts from it. A conflict, or red or unplayable targeted tests: the commits are
+undone (as above) and the lot is **to be redone** from the current branch. Either way `raf review <lot> "non conforme : revue auto <sha>
+(.cadence/revues/<file>), reporté sur <branch> <head>"` (or `non reporté sur <branch> : à refaire`) is written and its plan commit made — the
+review history that sends a lot to Fable after two non-compliant reviews ([cadence run](v2/2026-11-09-cadence-run.md)) reads it; a refused
+`raf review`, or a plan modified meanwhile, leaves the plan as it was and the line says so. No `raf done`.
+Then the **correction goes to the head of the engine**: before any lot that `cadence suivant` draws, a machine that declares `corriger` launches
+it as soon as the lot's repository is free and no run of the lot is seen elsewhere. `corriger` is run like `lancer`, with `{revue}` (the review
+file, also `$CADENCE_MOTEUR_REVUE`) and `$CADENCE_MOTEUR_CORRECTION` = `reporte` (the code is on the branch, fix it) or `refaire` (redo the lot);
+a machine without `corriger` launches no correction, and `{revue}` in `lancer` is refused. The line, journaled `correction`:
+`CORRECTION alpha:L12 : en tête du moteur (non conforme n° 1 du jour) ; 1 commit(s) reporté(s) sur main 1a2b3c4d5, …`. The correction is a new
+launch of the lot, reviewed in its turn (2nd pass, closed scope); it is launched once: it counts as launched as soon as a launch of the same lot
+exists after it went to the head (a doubtful launch never seen is withdrawn and the correction waits again).
+The engine stops at the **3rd non-compliant review of the day** for the lot (`revue` events of the journal on the review's local day), or when no machine declares
+`corriger`: the code is still carried over, and `SUITE alpha:L12 au lead : 3e non conforme du jour : plus de correction automatique ; …`.
+A correction refused twice is SUITE to the lead too; a lot made `done` or `dropped` in the plan before its correction leaves is withdrawn
+(`correction de alpha:L12 retirée : …`). A non-compliant review handed back more than 12 hours ago (an engine state from before L1104, an engine stopped that long) is left to the lead.
+
+## Required eval cases (L1104)
+
+Before `raf done`, the integration of a compliant review plays the plugin eval cases that the lot's files touch (the `evals` key of the
+repository's `cadence.yaml`) and that have no green verdict for the head: `cadence eval <lot>` (billed, about 1 min per case; nothing is played
+when every case is green or none is touched). Red, killed after 20 min, or still without a green verdict for the head afterwards: the commits are
+undone and `SUITE alpha:L12 au lead : cas d'éval rouges ou non joués (…)`.
 
 ## Bilan and oublier
 

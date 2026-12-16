@@ -118,7 +118,7 @@ describe('L1105 revue : le départ voit une autre archive au même numéro, et n
     avecNpm(true, () => {
       const e = executerRun({ repo, demande: 'x', out, exec: fauxClaude([commite('fait.txt')], appels as never) });
       expect(relire(e)).toMatchObject({ etat: 'environnement-perime', cout_usd: 0, perime_au_lancement: true });
-      expect(relire(e).detail).toContain('prive 1.0.0 installé depuis une autre archive que celle du lockfile (source git+https://x-access-token:***@github.com/o/prive.git#a1');
+      expect(relire(e).detail).toContain('prive 1.0.0 installé depuis une autre archive que celle du lockfile (source git+https://***@github.com/o/prive.git#a1');
       expect(readFileSync(e.fichier, 'utf8')).not.toContain('ghp_SECRET');
       expect(l.join('\n')).not.toContain('ghp_SECRET');
     });

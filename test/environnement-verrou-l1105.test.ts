@@ -3,7 +3,7 @@
 // git), donnaient le même résultat « à jour » ; ni le lancement du run ni la porte ne jouaient npm ci. Le lockfile caché de npm
 // (node_modules/.package-lock.json) le dit ; un miroir du registre (même archive, autre URL) ne compte pas.
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ecartsLockfile, environnementPerime, remettreANiveau } from '../scripts/environnement-porte.mjs';
 import { sansSecrets } from '../scripts/ecarts-lockfile.mjs';
@@ -21,11 +21,18 @@ function dossier(voulu: Record<string, Paquet>, installe: Record<string, Paquet>
   writeFileSync(join(d, 'package-lock.json'), JSON.stringify(verrou(voulu)));
   mkdirSync(join(d, 'node_modules'), { recursive: true });
   writeFileSync(join(d, 'node_modules', '.package-lock.json'), JSON.stringify({ name: 'x', lockfileVersion: 3, packages: installe }));
-  for (const [cle, p] of Object.entries(installe)) {
-    mkdirSync(join(d, cle), { recursive: true });
-    writeFileSync(join(d, cle, 'package.json'), JSON.stringify({ name: cle.split('node_modules/').at(-1), version: p.version }));
-  }
+  for (const [cle, p] of Object.entries(installe)) poser(d, cle, p);
   return d;
+}
+
+/** Pose sur disque le paquet `p` à `cle` comme npm : un dossier et son package.json, ou (lien) le dossier cible `resolved` et un lien symbolique vers lui. */
+function poser(d: string, cle: string, p: Paquet): void {
+  const ou = p.link ? join(d, p.resolved!) : join(d, cle);
+  mkdirSync(ou, { recursive: true });
+  writeFileSync(join(ou, 'package.json'), JSON.stringify({ name: cle.split('node_modules/').at(-1), version: p.version }));
+  if (!p.link) return;
+  mkdirSync(join(d, cle, '..'), { recursive: true });
+  symlinkSync(ou, join(d, cle), 'dir');
 }
 
 const NPM = 'https://registry.npmjs.org/';
@@ -156,7 +163,7 @@ describe('L1105 revue : un jeton dans une URL resolved ne sort jamais dans la ca
   it('dépendance git privée à un autre commit : écart nommé, jeton masqué (utilisateur:jeton et jeton seul)', () => {
     const [e] = ecartsLockfile(dossier({ 'node_modules/prive': git('x-access-token:ghp_SECRET1@', 'b2') }, { 'node_modules/prive': git('ghp_SECRET2@', 'a1') }));
     expect(e).toBe('prive 1.0.0 installé depuis une autre archive que celle du lockfile (source git+https://***@github.com/o/prive.git#a1, '
-      + 'git+https://x-access-token:***@github.com/o/prive.git#b2 au lockfile)');
+      + 'git+https://***@github.com/o/prive.git#b2 au lockfile)');
   });
   it('même commit, seul le jeton a changé : même archive, rien', () => {
     expect(ecartsLockfile(dossier({ 'node_modules/prive': git('ghp_NEUF@', 'a1') }, { 'node_modules/prive': git('ghp_VIEUX@', 'a1') }))).toEqual([]);
@@ -188,6 +195,150 @@ describe('L1105 revue : sansSecrets, chaque garde', () => {
     expect(sansSecrets('git+ssh://git:motdepasse@github.com/o/r.git')).toBe('git+ssh://git:***@github.com/o/r.git');
     expect(sansSecrets('https://h.example/p.tgz?x=1&auth_key=S&vide&token=#a1')).toBe('https://h.example/p.tgz?x=1&auth_key=***&vide&token=#a1');
     expect(sansSecrets("clone 'https://jeton@h.example/o/r.git'  puis https://u:p@h.example/x@y"))
-      .toBe("clone 'https://***@h.example/o/r.git'  puis https://u:***@h.example/x@y");
+      .toBe("clone 'https://***@h.example/o/r.git'  puis https://***@h.example/x@y");
+  });
+});
+
+// Revue L1105 r2 (16-12, second avis) : cinq défauts reproduits, chacun par son scénario.
+describe('L1105 revue r2 : un jeton placé dans le nom d\'utilisateur ne sort pas', () => {
+  const git = (auth: string, sha: string) => ({ version: '1.0.0', resolved: `git+https://${auth}github.com/o/prive.git#${sha}` });
+  it('https://ghp_SECRET:x-oauth-basic@… : ni le jeton ni son faux mot de passe dans l\'écart', () => {
+    const [e] = ecartsLockfile(dossier({ 'node_modules/prive': git('ghp_SECRET:x-oauth-basic@', 'b2') }, { 'node_modules/prive': git('ghp_SECRET:x-oauth-basic@', 'a1') }));
+    expect(e).toBe('prive 1.0.0 installé depuis une autre archive que celle du lockfile (source git+https://***@github.com/o/prive.git#a1, '
+      + 'git+https://***@github.com/o/prive.git#b2 au lockfile)');
+  });
+  it('npm ci en échec, réseau tombé : la fin de sortie gardée ne porte pas le jeton placé en utilisateur', () => {
+    const d = dossier({ 'node_modules/prive': git('ghp_SECRET:x-oauth-basic@', 'b2') }, { 'node_modules/prive': git('ghp_SECRET:x-oauth-basic@', 'a1') });
+    const sortie = 'npm error command git ls-remote https://ghp_SECRET:x-oauth-basic@github.com/o/prive.git\nnpm error network ETIMEDOUT';
+    const r = remettreANiveau({ qui: 'test', racine: d, node: null, lancer: () => ({ code: 1, sortie }) });
+    expect(JSON.stringify(r.problemes)).not.toContain('SECRET');
+    expect(r.problemes[0].probleme).toContain('ls-remote https://***@github.com/o/prive.git');
+    expect(r.problemes[0].probleme).toContain('ETIMEDOUT');
+  });
+  it('sansSecrets : deux URL dans un même mot, utilisateur ssh gardé, @ d\'un chemin ou d\'un paramètre laissé', () => {
+    expect(sansSecrets('a=https://t1:x@h.example/a,b=git+https://t2@h.example/b')).toBe('a=https://***@h.example/a,b=git+https://***@h.example/b');
+    expect(sansSecrets('ssh://deploy@h.example/o/r.git')).toBe('ssh://deploy@h.example/o/r.git');
+    expect(sansSecrets('https://registry.npmjs.org/@scope/p/-/p-1.0.0.tgz')).toBe('https://registry.npmjs.org/@scope/p/-/p-1.0.0.tgz');
+    expect(sansSecrets('https://h.example?x=a@b')).toBe('https://h.example?x=a@b');
+  });
+});
+
+describe('L1105 revue r2 : deux archives que le masque rendait identiques restent distinguées', () => {
+  const tgz = (q: string) => ({ version: '1.0.0', resolved: `https://depot.example/p.tgz?${q}` });
+  it('?objectKey=a installé, ?objectKey=b au verrou : écart, le paramètre est nommé, aucune valeur écrite ; même valeur : rien', () => {
+    expect(ecartsLockfile(dossier({ 'node_modules/p': tgz('objectKey=bbb') }, { 'node_modules/p': tgz('objectKey=aaa') })))
+      .toEqual(['p 1.0.0 installé depuis une autre archive que celle du lockfile (source https://depot.example/p.tgz?objectKey=***, '
+        + 'même adresse au lockfile à la valeur masquée près de objectKey)']);
+    expect(ecartsLockfile(dossier({ 'node_modules/p': tgz('objectKey=aaa') }, { 'node_modules/p': tgz('objectKey=aaa') }))).toEqual([]);
+  });
+  it('plusieurs paramètres masqués : seuls ceux qui diffèrent sont nommés', () => {
+    const [e] = ecartsLockfile(dossier({ 'node_modules/p': tgz('token=T1&x=1&objectKey=bbb&sig=S1') }, { 'node_modules/p': tgz('token=T1&x=1&objectKey=aaa&sig=S2') }));
+    expect(e).toContain('à la valeur masquée près de objectKey, sig)');
+    expect(e).not.toMatch(/T1|aaa|bbb|S1|S2/);
+  });
+  it('seul l\'utilisateur de l\'URL change (jeton renouvelé), paramètres égaux : même archive, rien', () => {
+    const avec = (t: string) => ({ version: '1.0.0', resolved: `https://${t}@depot.example/p.tgz?objectKey=aaa` });
+    expect(ecartsLockfile(dossier({ 'node_modules/p': avec('NEUF') }, { 'node_modules/p': avec('VIEUX:x') }))).toEqual([]);
+  });
+});
+
+/** Un monorepo dont la racine a installé `installe` ; front/ n'a pas de node_modules, son verrou est `voulu` (dépendances directes : `directes`). */
+function hisse(voulu: Record<string, Paquet>, installe: Record<string, Paquet>): string {
+  const d = dossier(installe, installe);
+  mkdirSync(join(d, 'front'));
+  writeFileSync(join(d, 'front', 'package-lock.json'), JSON.stringify(verrou(voulu)));
+  return join(d, 'front');
+}
+
+describe('L1105 revue r2 : un sous-projet sans node_modules compare aussi ses liens', () => {
+  const registre = { version: '1.0.0', resolved: `${NPM}shared/-/shared-1.0.0.tgz`, integrity: 'sha512-SSS' };
+  const lien = (cible: string) => ({ version: '1.0.0', resolved: cible, link: true });
+  it('le verrou veut un lien file:, un paquet du registre au même numéro est résolu au-dessus : écart nommé', () => {
+    expect(ecartsLockfile(hisse({ 'node_modules/shared': lien('../shared') }, { 'node_modules/shared': registre })))
+      .toEqual(['shared 1.0.0 installé, lien vers ../shared au lockfile']);
+  });
+  it('l\'inverse : le verrou veut le paquet du registre, un lien au même numéro est résolu au-dessus : écart nommé', () => {
+    expect(ecartsLockfile(hisse({ 'node_modules/shared': registre }, { 'node_modules/shared': lien('packages/shared') })))
+      .toEqual(['shared installé en lien vers ../packages/shared, 1.0.0 au lockfile']);
+  });
+  it('lien vers le même dossier : rien ; vers un autre dossier : écart nommé', () => {
+    expect(ecartsLockfile(hisse({ 'node_modules/shared': lien('../packages/shared') }, { 'node_modules/shared': lien('packages/shared') }))).toEqual([]);
+    expect(ecartsLockfile(hisse({ 'node_modules/shared': lien('../libs/shared') }, { 'node_modules/shared': lien('packages/shared') })))
+      .toEqual(['shared lien vers ../packages/shared installé, vers ../libs/shared au lockfile']);
+  });
+  it('lien que rien ne résout : absent dès qu\'une autre dépendance directe est résolue au-dessus, non jugé sinon (jamais installé)', () => {
+    expect(ecartsLockfile(hisse({ 'node_modules/vitest': vitest, 'node_modules/shared': lien('../shared') }, { 'node_modules/vitest': vitest })))
+      .toEqual(['shared absent (lien vers ../shared au lockfile)']);
+    expect(ecartsLockfile(hisse({ 'node_modules/shared': lien('../shared') }, { 'node_modules/vitest': vitest }))).toEqual([]);
+  });
+});
+
+describe('L1105 revue r2 : dépendance directe sans version ni lockfile caché', () => {
+  it('package.json installé sans version, aucun lockfile caché : pas de plantage, rien à dire quand le verrou n\'a pas de version non plus', () => {
+    const local = { resolved: 'file:../local' };
+    const d = dossier({ 'node_modules/local': local }, { 'node_modules/local': local });
+    rmSync(join(d, 'node_modules', '.package-lock.json'));
+    expect(ecartsLockfile(d)).toEqual([]);
+  });
+  it('même dossier, le verrou demande une version : l\'écart est dit', () => {
+    const d = dossier({ 'node_modules/local': { version: '1.0.0' } }, { 'node_modules/local': {} });
+    rmSync(join(d, 'node_modules', '.package-lock.json'));
+    expect(ecartsLockfile(d)).toEqual(['local ? installé, 1.0.0 au lockfile']);
+  });
+  it('lockfile caché présent mais sans ce paquet, package.json sans version : pas de plantage (sous-projet qui résout au-dessus)', () => {
+    expect(ecartsLockfile(monorepo({ 'node_modules/local': { resolved: 'file:../local' } }, { 'node_modules/local': {} }, {}))).toEqual([]);
+  });
+});
+
+describe('L1105 revue r2 : un lien que le lockfile caché dit installé est relu sur le disque', () => {
+  const shared = { version: '1.0.0', resolved: 'packages/shared', link: true };
+  const paquets = { 'node_modules/vitest': vitest, 'node_modules/shared': shared };
+  it('lien de workspace supprimé du disque, encore au lockfile caché : absent ; lien en place : rien', () => {
+    const d = dossier(paquets, paquets);
+    expect(ecartsLockfile(d)).toEqual([]);
+    rmSync(join(d, 'node_modules', 'shared'));
+    expect(ecartsLockfile(d)).toEqual(['shared absent (lien vers packages/shared au lockfile)']);
+  });
+  it('workspace qui n\'est pas une dépendance directe de la racine : son lien supprimé est vu aussi', () => {
+    const d = tempDir();
+    writeFileSync(join(d, 'package-lock.json'), JSON.stringify(verrou(paquets, ['vitest'])));
+    mkdirSync(join(d, 'node_modules'));
+    writeFileSync(join(d, 'node_modules', '.package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages: paquets }));
+    poser(d, 'node_modules/vitest', vitest);
+    expect(ecartsLockfile(d)).toEqual(['shared absent (lien vers packages/shared au lockfile)']);
+    poser(d, 'node_modules/shared', shared);
+    expect(ecartsLockfile(d)).toEqual([]);
+  });
+  it('dossier cible supprimé (lien pendant) : absent', () => {
+    const d = dossier(paquets, paquets);
+    rmSync(join(d, 'packages', 'shared'), { recursive: true });
+    expect(ecartsLockfile(d)).toEqual(['shared absent (lien vers packages/shared au lockfile)']);
+  });
+  it('lien refait à la main vers un autre dossier, ou remplacé par un vrai dossier : écart nommé', () => {
+    const d = dossier(paquets, paquets);
+    rmSync(join(d, 'node_modules', 'shared'));
+    poser(d, 'node_modules/shared', { ...shared, resolved: 'libs/shared' });
+    expect(ecartsLockfile(d)).toEqual(['shared lien vers libs/shared installé, vers packages/shared au lockfile']);
+    rmSync(join(d, 'node_modules', 'shared'));
+    poser(d, 'node_modules/shared', { version: '1.0.0' });
+    expect(ecartsLockfile(d)).toEqual(['shared 1.0.0 installé, lien vers packages/shared au lockfile']);
+  });
+  it('un lien vers le magasin d\'un gestionnaire de paquets (cible sous node_modules) n\'est pas un lien de workspace : jugé sur sa version', () => {
+    const d = tempDir();
+    writeFileSync(join(d, 'package-lock.json'), JSON.stringify(verrou({ 'node_modules/vitest': vitest })));
+    poser(d, 'node_modules/vitest', { version: '4.0.0', resolved: 'node_modules/.magasin/vitest@4.0.0/node_modules/vitest', link: true });
+    expect(ecartsLockfile(d)).toEqual([]);
+    writeFileSync(join(d, 'package-lock.json'), JSON.stringify(verrou({ 'node_modules/vitest': { ...vitest, version: '4.1.0' } })));
+    expect(ecartsLockfile(d)).toEqual(['vitest 4.0.0 installé, 4.1.0 au lockfile']);
+  });
+  it('un projet lui-même rangé sous un dossier node_modules garde ses liens de workspace', () => {
+    const d = join(tempDir(), 'node_modules', 'projet');
+    mkdirSync(d, { recursive: true });
+    writeFileSync(join(d, 'package-lock.json'), JSON.stringify(verrou({ 'node_modules/shared': shared })));
+    poser(d, 'node_modules/shared', shared);
+    expect(ecartsLockfile(d)).toEqual([]);
+    rmSync(join(d, 'node_modules', 'shared'));
+    poser(d, 'node_modules/shared', { ...shared, resolved: 'libs/shared' });
+    expect(ecartsLockfile(d)).toEqual(['shared lien vers libs/shared installé, vers packages/shared au lockfile']);
   });
 });

@@ -153,6 +153,21 @@ function reprise(e: Etape, tag: string, i: number, push: number): string {
 }
 
 /**
+ * La garde d'avant le push a refusé (L1099) : le tag provisoire retiré, rien poussé. Le tag n'est dit retiré que si `git tag -d` l'a retiré (revue L1099) :
+ * sinon il reste sur HEAD, et le message donne le geste. L'étape notée dit la cause du refus (lots non relus, plan ou config illisibles, projet frère
+ * introuvable), pas toujours « lots sans revue ». Rend 1.
+ */
+function arretAvantPush(refus: string, { tag, i }: { tag: string; i: number }, x: Executant, out: (l: string) => void, etape: (texte: string) => void): number {
+  const retire = x.lancer(['git', 'tag', '-d', tag]).code === 0;
+  out(`✗ étape ${i + 1} non jouée : ${refus}`);
+  out(retire
+    ? `  tag ${tag} retiré, rien n'est poussé ; le commit de version reste : corriger la cause ci-dessus, puis cadence release --suite reprend au tag (porte et éval rejouées)`
+    : `  rien n'est poussé, mais le tag ${tag} n'a pas pu être retiré (git tag -d ${tag} en échec) : le retirer à la main (git tag -d ${tag}) avant de corriger la cause ci-dessus, puis cadence release --suite reprend au tag`);
+  etape(`suite arrêtée avant le push : ${refus.replace(/^[^—]*— /, '')}`.slice(0, 200));
+  return 1;
+}
+
+/**
  * Joue les étapes à partir de `depuis`, arrêtée au premier rouge (le tag provisoire retiré quand l'étape le dit) ; `etape` avance la marque de
  * la publication (L956). Rend le code de sortie : 0 quand tout ce que la commande peut jouer est vert, 1 sinon.
  */
@@ -176,13 +191,7 @@ export function jouerSuite(
     if (i === push) {
       // Un lot intégré pendant la porte et l'éval, ou une revue devenue non conforme, est vu ici, avant que rien ne parte.
       const refus = avantPush?.() ?? null;
-      if (refus !== null) {
-        x.lancer(['git', 'tag', '-d', tag]);
-        out(`✗ étape ${i + 1} non jouée : ${refus}`);
-        out(`  tag ${tag} retiré, rien n'est poussé ; le commit de version reste : relire et noter les verdicts, puis cadence release --suite reprend au tag (porte et éval rejouées)`);
-        etape(`suite arrêtée avant le push : lots sans revue conforme`);
-        return 1;
-      }
+      if (refus !== null) return arretAvantPush(refus, { tag, i }, x, out, etape);
       verte?.();
     }
     const commande = e.texte.split('    (')[0]!;
@@ -194,9 +203,11 @@ export function jouerSuite(
     etape(`suite : étape ${i + 1}/${liste.length}, ${commande.split(' || ')[0]}`);
     const rouge = e.jouer(x);
     if (rouge === null) continue;
-    if (e.retireTag) x.lancer(['git', 'tag', '-d', tag]);
+    const nonRetire = e.retireTag && x.lancer(['git', 'tag', '-d', tag]).code !== 0;
     out(`✗ étape ${i + 1} rouge : ${rouge}`);
-    out(`  ${reprise(e, tag, i, push)}`);
+    out(nonRetire
+      ? `  le tag ${tag} n'a pas pu être retiré (git tag -d ${tag} en échec) : le retirer à la main (git tag -d ${tag}), corriger, puis cadence release --suite reprend au tag`
+      : `  ${reprise(e, tag, i, push)}`);
     etape(`suite arrêtée à l'étape ${i + 1} (rouge)`);
     return 1;
   }

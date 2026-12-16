@@ -242,8 +242,8 @@ const BEFORE_PLAN: Record<string, (c: EarlyCtx) => number | Promise<number> | nu
     : releaseMarquee({
       rest: c.rest, dryRun: !!c.values['dry-run'], suite: !!c.values.suite, forceNiveau: c.values['force-niveau'], root: c.root, today: c.today, out: c.io.out,
       marque: { home: cadenceHome(c.io.env), now: c.io.now },
-      // L1099 : les lots de l'intervalle depuis le dernier tag doivent avoir une revue conforme ; le plan se lit à chaque garde.
-      revues: () => releaseReviewGuard(buildCtx({ ...c, command: 'release' })),
+      // L1099 : les lots de l'intervalle depuis le dernier tag doivent avoir une revue conforme ; config et plan se lisent à chaque garde.
+      revues: () => releaseReviewGuard(() => buildCtx({ ...c, command: 'release' })),
     })),
   migrate: cmdMigrate,
   // Le hook du plugin « retour → geste » : sort toujours en 0, avant toute lecture du plan.

@@ -891,3 +891,11 @@
   - `sansSession` : aussi `connexion_au_lancement` et `interrompu_au_lancement`. `runsDuDepot` : git interrogé seulement pour un `repo` dont `.git` est un fichier ou manque.
   - `v2/scripts/ecran.mjs` : `fermer` borne toute fermeture (`ATTENTE_FERMETURE` 5 s, dite dans `essais`). Tests : test/suivant-en-revue-revue2-l1094, test/suivant-en-revue-course-l1094 (gestes glissés entre deux lectures par `vi.mock`), v2/test/ecran-wayland-plein-l1094.
   - Non couvert : un git d'avant 2.39 ne rend aucun patch-id `--verbatim` (rien n'est couvert, tout reste à relire) ; une machine jamais lue n'a pas de relevé.
+
+## cadence release : garde des lots relus (L1099, D-57, revue du 16-12)
+
+- Workflow : `cadence release` (préparation, `--dry-run`, reprise `--suite`, juste avant le push) juge `<dernier vX.Y.Z publié>..HEAD` comme le hook pre-push, **revues en attente comprises** (`withPendingReviews` de gates.ts, messages « … comptée à la release »).
+- Borne (`borne()` de src/release/release-revues.ts) : un tag local qu'aucune branche distante (`refs/remotes`) ne contient est écarté et nommé (« v1.2.4 écarté : sur aucune branche distante, pas publié ») ; sans aucune branche distante connue, chaque tag compte.
+- Décision : un verdict « non conforme » ne couvre rien sur un plan en lecture seule (note avec la clé de `porte.verdict`) ni chez un projet frère, au push comme à la release ; une dernière revue non conforme reprend ce que couvrait la conforme (`lastVerdictNonConforming`). Test R13 de L766 mis à jour (le refus nomme aussi le commit d'avant la note non conforme).
+- Pannes : HEAD illisible ou `git log` qui ne rend pas le compte de `rev-list --count` → refus. Messages : cadence.yaml ou plan illisible nommé ; `git tag -d` en échec dit ; l'étape de la publication dit la cause du refus.
+- Tests : test/release-revues-l1099.test.ts, test/release-revues-l1099-revue.test.ts (faux git en tête du PATH pour les pannes).

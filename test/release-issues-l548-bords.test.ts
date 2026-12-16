@@ -49,7 +49,9 @@ describe('cadence release — issues, bords (L548)', () => {
     const r = release(dir, 'patch', '--dry-run');
     expect(r.out).not.toContain('gh issue close');
     expect(r.code).not.toBe(0);
-    expect(r.err).toContain('le plan ne se lit pas, les revues des lots de l\'intervalle ne sont pas vérifiées');
+    // revue L1099 : le refus nomme le fichier fautif (le plan, pas cadence.yaml)
+    expect(r.err).toContain('revues des lots de l\'intervalle non vérifiées : le plan .cadence/raf.yaml ne se lit pas');
+    expect(r.err).toContain('corriger le plan');
   });
   it('minor et major : la version du commentaire suit le bump', () => {
     const dir = project(lot('L1', 'a (issue #30)'), '- a (L1).\n');

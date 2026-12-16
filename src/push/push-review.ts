@@ -5,7 +5,7 @@ import { isAncestor, readCommits, tryGit, type Commit } from '../git.js';
 import { linkCommits } from '../plan/link.js';
 import { rebasedCopies } from '../review/review-copy.js';
 import type { Lot, Plan, Ref } from '../plan/plan.js';
-import { mainCheckout, openSibling, planHistory, siblingProjects, verdictAdded, verdictKey, verdictNotes, type Sibling } from './push-review-freres.js';
+import { lastVerdictNonConforming, mainCheckout, openSibling, planHistory, siblingProjects, verdictAdded, verdictKey, verdictNotes, type Sibling } from './push-review-freres.js';
 import { subjectLots } from './sujet-lots.js';
 
 export { verdictKey } from './push-review-freres.js';
@@ -72,6 +72,8 @@ function reviewJudge(g: ReviewGuard, key: string | null): Judge {
   const planCommits = (sha: string, tips: string[]): string[] =>
     (tryGit(g.root, ['log', '--format=%H', '--ancestry-path', '--reverse', `^${sha}`, ...tips, '--', g.planFile]) ?? '').split('\n').filter(Boolean);
   const judge = (lot: Lot, c: Commit, tip: string) => {
+    // Comme pour un plan natif, une dernière revue « non conforme » ne laisse rien couvert (L1099, revue) ; une note non conforme n'est jamais un verdict ajouté.
+    if (lastVerdictNonConforming(g.plan, key, lot.id)) return false;
     // Le verdict noté dans l'arbre de travail, pas encore commité, au-dessus de HEAD.
     if (head && (head === c.sha || isAncestor(g.root, c.sha, head)) && verdictAdded(notesAt(head), now, lot.id)) return true;
     return planCommits(c.sha, [...new Set([tip, head ?? tip])]).some((p) => verdictAdded(notesAt(`${p}^`), notesAt(p), lot.id));
@@ -125,21 +127,27 @@ function unreviewedByLot(g: ReviewGuard, commits: Commit[], judge: Judge, tip: s
   const isSibling = siblingProjects(g.root);
   const split = commits.map((c) => ({ c, ...subjectLots(c.subject, g.plan.refs, current, isSibling, c.body) }));
   for (const { c, siblings } of split) {
-    for (const { lot, project } of siblings) {
-      const s = sibling(project);
-      const short = c.sha.slice(0, 7);
-      if (!s.ok) out.unjudged.push(`${short} (${lot} ${project}) : ${s.reason}`);
-      else if (!s.plan.lots().some((l) => l.id === lot)) out.unjudged.push(`${short} (${lot} ${project}) : ${lot} absent du plan de ${project}`);
-      else add(`${project}:${lot}`, s.gesture(lot), work([c]).filter((w) => !s.judge(lot, w)));
-    }
+    for (const ref of siblings) judgeSibling(out, c, ref, sibling(ref.project), { work, add });
   }
   for (const [id, linked] of byLocalLot(g.plan, split)) {
     const late = work(linked).filter((c) => !judge(lots.get(id)!, c, tip));
     add(id, verdictGesture(g, id), late);
-    const verdict = lots.get(id)!.review?.verdict;
-    if (late.length && !g.plan.readonly && verdict !== undefined && isNonConformingVerdict(verdict)) out.nonConforming.add(id);
+    if (late.length && lastVerdictNonConforming(g.plan, g.plan.readonly ? verdictKey(g.verdictCommand) : null, id)) out.nonConforming.add(id);
   }
   return out;
+}
+
+/** Le commit `c` cité pour le lot `lot` du projet frère `project` : jugé sur le plan de ce projet, ou noté « ne se juge pas » avec la raison. */
+function judgeSibling(
+  out: Unreviewed, c: Commit, { lot, project }: { lot: string; project: string }, s: Sibling,
+  { work, add }: { work: (cs: Commit[]) => Commit[]; add: (id: string, gesture: string, late: Commit[]) => void },
+): void {
+  const short = c.sha.slice(0, 7);
+  if (!s.ok) return void out.unjudged.push(`${short} (${lot} ${project}) : ${s.reason}`);
+  if (!s.plan.lots().some((l) => l.id === lot)) return void out.unjudged.push(`${short} (${lot} ${project}) : ${lot} absent du plan de ${project}`);
+  const late = work([c]).filter((w) => !s.judge(lot, w));
+  add(`${project}:${lot}`, s.gesture(lot), late);
+  if (late.length && s.nonConforming(lot)) out.nonConforming.add(`${project}:${lot}`);
 }
 
 /** Les commits de chaque lot du plan courant (ordre du log), d'après les lots de leur sujet ; un lot ou une tâche absents du plan ne comptent pas. */

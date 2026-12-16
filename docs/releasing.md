@@ -119,10 +119,14 @@ It refuses, with exit code 2 and nothing written:
 - a version already tagged (`v<x.y.z>`);
 - a lot with a commit in `<last tag>..HEAD` and no conforming review after it (L1099, D-57), when the project requires review
   (`raf review enable`, or the verdict key of `porte.verdict`). The last tag is the highest exact `vX.Y.Z` in the history of `HEAD`
-  (`v1.10.0` after `v1.9.0`; `v3.3.0-rc1` is not a publication). Lots are judged as by the pre-push hook: a `raf review` that read the
-  commit or a descendant (or its rebased copy) covers it, a « non conforme » verdict covers nothing; plan, version and lot-less commits pass.
-  The message names each lot, its commits and the command that records the verdict; an unreadable plan refuses too (the reviews cannot be
-  checked). Lived 07-12: the full bench was relaunched for 3.1.0 while `main` carried about ten lots integrated by the engine, unread. With
+  (`v1.10.0` after `v1.9.0`; `v3.3.0-rc1` is not a publication) that a remote branch contains: a local tag on no remote branch (the
+  provisional tag of a release whose push failed) is set aside and named, unless the repository knows no remote branch at all. Lots are
+  judged as by the pre-push hook, reviews held in `.cadence/plan-en-attente.yaml` included: a `raf review` that read the commit or a descendant (or its
+  rebased copy) covers it; a « non conforme » verdict covers nothing, and a lot whose latest verdict is « non conforme » has nothing
+  covered — on a read-only plan too (a note carrying the `porte.verdict` key whose text after the key starts with « non conforme »), and
+  for a lot of a sibling project; plan, version and lot-less commits pass. The message names each lot, its commits and the command that
+  records the verdict; an unreadable plan or `cadence.yaml` refuses too and names the file, and so does a git failure while reading
+  `HEAD` or the range. Lived 07-12: the full bench was relaunched for 3.1.0 while `main` carried about ten lots integrated by the engine, unread. With
   `--suite`, the same guard runs again at the resume and right before the push, on a plan read afresh: a lot integrated while the gate and
   the evaluation ran stops the suite there, the provisional tag removed, nothing pushed;
 - a level below the one the pending entries call for (L1041, see [the level follows the CHANGELOG](#the-level-follows-the-changelog)),

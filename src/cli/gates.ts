@@ -349,14 +349,31 @@ export function cmdHook(c: Ctx): number | Promise<number> {
 
 /**
  * La garde de revue de `cadence release` (L1099) : le plan relu du disque à chaque appel (jamais le cache de la commande : une revue notée entre la
- * préparation et la reprise compte), la clé de verdict de `porte.verdict` ; null sans plan. Une config ou un plan illisibles lèvent : la release refuse.
+ * préparation et la reprise compte), avec les revues mises en attente comme au hook pre-push (`withPendingReviews` : un `raf review` noté pendant
+ * qu'un run tient le plan compte), la clé de verdict de `porte.verdict` ; null sans plan. `build` construit le contexte (cadence.yaml lu) :
+ * une config ou un plan illisibles lèvent en nommant le fichier fautif, et la release refuse.
  */
-export function releaseReviewGuard(c: Ctx): ReviewGuard | null {
+export function releaseReviewGuard(build: () => Ctx): ReviewGuard | null {
+  let c: Ctx;
+  let verdictCommand: string | undefined;
+  try {
+    c = build();
+    verdictCommand = existsSync(c.configPath) ? readPorteConfig(c.configPath).verdict : undefined;
+  } catch (e) {
+    throw new RafError(`la configuration (cadence.yaml) ne se lit pas : ${firstLine(e)} ; corriger cadence.yaml`);
+  }
   if (!existsSync(c.planPath)) return null;
   const loadAt = (path: string) => Plan.load(path, { ...c.planConfig?.settings, config: c.configPath });
-  const verdictCommand = existsSync(c.configPath) ? readPorteConfig(c.configPath).verdict : undefined;
-  return { root: c.root, planFile: planFileIn(c.root, c.planPath), loadAt, plan: loadAt(c.planPath), verdictCommand };
+  let plan: Plan;
+  try {
+    plan = withPendingReviews(loadAt(c.planPath), c.root, c.io, 'à la release');
+  } catch (e) {
+    throw new RafError(`le plan ${relative(c.root, c.planPath)} ne se lit pas : ${firstLine(e)} ; corriger le plan`);
+  }
+  return { root: c.root, planFile: planFileIn(c.root, c.planPath), loadAt, plan, verdictCommand };
 }
+
+const firstLine = (e: unknown): string => (e instanceof Error ? e.message : String(e)).split('\n')[0]!;
 
 const hookUsage = (): never => {
   throw new RafError('usage : raf hook install|pre-commit|post-commit|pre-push|reference-transaction');
@@ -381,10 +398,10 @@ function seenOf(vu: string, depots: string[] = []): ReviewedAt {
  * Une attente abîmée ferme la garde, jamais ne l'ouvre — un fichier illisible ou une écriture dont `argv` n'est pas une liste de mots n'ajoute
  * aucun verdict (une erreur qui sortirait de la garde l'ouvrirait : une panne de la garde laisse passer le push).
  */
-function withPendingReviews(plan: Plan, root: string, io: Io): Plan {
-  const pending = pendingWrites(root, io);
+function withPendingReviews(plan: Plan, root: string, io: Io, where = 'au push'): Plan {
+  const pending = pendingWrites(root, io, where);
   for (const w of pending) {
-    const argv = wordList((w ?? {}) as { argv?: unknown }, io);
+    const argv = wordList((w ?? {}) as { argv?: unknown }, io, where);
     // La commande est la première positionnelle (une option tapée avant elle, `raf --verbose review …`, ne cache pas la revue).
     if (!argv?.includes('review')) continue;
     try {
@@ -392,28 +409,28 @@ function withPendingReviews(plan: Plan, root: string, io: Io): Plan {
       if (review) plan.recordReview(review.lot, review.verdict, review.day, review.seen.commit, review.seen.repos);
     } catch (e) {
       // Jamais en silence — le refus qui suit nommerait le lot « sans verdict » sans dire que sa revue en attente n'a pas pu compter.
-      io.err(`raf: revue en attente non comptée au push : raf ${argv.join(' ')} — ${(e as Error).message}`);
+      io.err(`raf: revue en attente non comptée ${where} : raf ${argv.join(' ')} — ${(e as Error).message}`);
     }
   }
   return plan;
 }
 
 /** Les écritures en attente ; un fichier illisible, ou qui n'est pas une liste, n'en donne aucune et le dit (la garde reste fermée). */
-function pendingWrites(root: string, io: Io): unknown[] {
+function pendingWrites(root: string, io: Io, where: string): unknown[] {
   try {
     const read: unknown = readPending(root);
     if (Array.isArray(read)) return read;
     throw new Error("ce n'est pas une liste d'écritures");
   } catch (e) {
-    io.err(`raf: écritures en attente illisibles, aucune revue en attente comptée au push — ${(e as Error).message}`);
+    io.err(`raf: écritures en attente illisibles, aucune revue en attente comptée ${where} — ${(e as Error).message}`);
     return [];
   }
 }
 
 /** L'`argv` d'une écriture en attente s'il est une liste de mots ; sinon null, dit quand il ressemble à une revue (`argv: review …` en chaîne). */
-function wordList(w: { argv?: unknown }, io: Io): string[] | null {
+function wordList(w: { argv?: unknown }, io: Io, where: string): string[] | null {
   if (Array.isArray(w.argv) && w.argv.every((a) => typeof a === 'string')) return w.argv as string[];
-  if (JSON.stringify(w.argv ?? null).includes('review')) io.err(`raf: revue en attente non comptée au push : argv illisible (${JSON.stringify(w.argv)})`);
+  if (JSON.stringify(w.argv ?? null).includes('review')) io.err(`raf: revue en attente non comptée ${where} : argv illisible (${JSON.stringify(w.argv)})`);
   return null;
 }
 

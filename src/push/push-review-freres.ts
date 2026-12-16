@@ -10,6 +10,7 @@ import { fileAt, gitRoot, isAncestor, tryGit, type Commit } from '../git.js';
 import { isProject } from '../lead/lead.js';
 import { scopeOf } from '../plan/link.js';
 import type { Plan, Ref } from '../plan/plan.js';
+import { isNonConformingVerdict } from '../plan/verdict.js';
 
 /** Les verdicts d'un plan, lot → texte → nombre. */
 type Verdicts = Map<string, Map<string, number>>;
@@ -38,12 +39,35 @@ export function verdictNotes(plan: Plan, key: string | null): Verdicts {
   const out: Verdicts = new Map();
   for (const lot of plan.lots()) {
     const texts = new Map<string, number>();
+    // Plan natif : la revue du lot, unique ; une dernière revue « non conforme » ne couvre rien (`lastVerdictNonConforming`, lu par le juge).
     if (key === null) {
       if (lot.review) texts.set(JSON.stringify(lot.review), 1);
-    } else for (const n of lot.notes ?? []) if (n.text.includes(key)) texts.set(n.text.trim(), (texts.get(n.text.trim()) ?? 0) + 1);
+    } else {
+      // L1099 (revue) : une note « non conforme » n'est pas un verdict ajouté — sans quoi, remplacée par une autre note (plan à note unique), elle
+      // couvrirait encore les commits d'avant elle.
+      for (const n of lot.notes ?? []) {
+        if (!n.text.includes(key) || isNonConformingVerdict(noteVerdict(n.text, key))) continue;
+        texts.set(n.text.trim(), (texts.get(n.text.trim()) ?? 0) + 1);
+      }
+    }
     out.set(lot.id, texts);
   }
   return out;
+}
+
+/** Le verdict d'une note qui porte la clé : le texte qui suit la clé (« revue de code : non conforme, … » → « non conforme, … »). */
+const noteVerdict = (text: string, key: string): string => text.slice(text.indexOf(key) + key.length).trim();
+
+/**
+ * L1099 (revue) : le dernier verdict du lot `lot` dans le plan tel qu'il est est-il « non conforme » ? Plan en lecture seule : la dernière note qui porte
+ * la clé ; plan natif (`key` null) : la revue du lot. Une revue non conforme plus récente reprend ce que couvrait une conforme d'avant, comme `raf review`.
+ */
+export function lastVerdictNonConforming(plan: Plan, key: string | null, lot: string): boolean {
+  const l = plan.lots().find((x) => x.id === lot);
+  if (!l) return false;
+  if (key === null) return !!l.review && isNonConformingVerdict(l.review.verdict);
+  const last = (l.notes ?? []).filter((n) => n.text.includes(key)).at(-1);
+  return !!last && isNonConformingVerdict(noteVerdict(last.text, key));
 }
 
 /** Un verdict du lot apparaît-il de `before` à `after` (un texte plus fréquent qu'avant) ? */
@@ -147,7 +171,11 @@ function reviewedHere(dir: string, repos: Record<string, string | null> | undefi
 
 /** Ce qu'on sait d'un projet frère cité : son plan et le juge de ses verdicts, ou la raison qui empêche de juger. */
 export type Sibling =
-  | { ok: true; dir: string; plan: Plan; gesture: (lot: string) => string; judge: (lot: string, c: Commit) => boolean; dispose: () => void }
+  | {
+    ok: true; dir: string; plan: Plan; gesture: (lot: string) => string; judge: (lot: string, c: Commit) => boolean; dispose: () => void;
+    /** Le dernier verdict du lot dans ce plan est « non conforme » (le refus le dit). */
+    nonConforming: (lot: string) => boolean;
+  }
   | { ok: false; reason: string };
 
 /**
@@ -186,6 +214,7 @@ export function openSibling(root: string, project: string, fallbackKey: string |
   const commits = (tryGit(repo, ['log', '--format=%H %at', '--', planFile]) ?? '').split('\n').filter(Boolean).map((l) => l.split(' '));
   const here = realpathOr(mainCheckout(root));
   const judge = (lot: string, c: Commit): boolean => {
+    if (lastVerdictNonConforming(plan, key, lot)) return false;
     const review = plan.readonly ? undefined : plan.lots().find((l) => l.id === lot)?.review;
     const seen = reviewedHere(dir, review?.repos, here);
     if (seen !== undefined) return seen !== null && (seen === c.sha || isAncestor(root, c.sha, seen));
@@ -195,5 +224,5 @@ export function openSibling(root: string, project: string, fallbackKey: string |
   };
   const gesture = (lot: string) =>
     `(dans ${project}) ${plan.readonly && config?.verdict ? config.verdict.replaceAll('{lot}', lot).replaceAll('{verdict}', '…') : `raf review ${lot} "verdict"`} puis commiter le plan`;
-  return { ok: true, dir, plan, gesture, judge, dispose: history.dispose };
+  return { ok: true, dir, plan, gesture, judge, dispose: history.dispose, nonConforming: (lot) => lastVerdictNonConforming(plan, key, lot) };
 }

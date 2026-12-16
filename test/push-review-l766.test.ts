@@ -196,8 +196,8 @@ describe('hook pre-push (L766, revue r1) — plan en lecture seule à note uniqu
     const b = change(dir, 'src/legende.ts', '2\n', 'fix(Q-LEG10): légende');
     const refused = await prePush(dir, push(b, base));
     expect(refused.code).toBe(3);
-    expect(refused.err).toContain(`Q-LEG10 (${b.slice(0, 7)})`);
-    expect(refused.err).not.toContain(`${a.slice(0, 7)})`);
+    // Revue L1099 : la note « non conforme » ne couvre plus `a` (comme pour un plan natif) — le refus nomme les deux commits et le dit.
+    expect(refused.err).toContain(`Q-LEG10 (${b.slice(0, 7)}, ${a.slice(0, 7)} ; relu non conforme)`);
     const top = change(dir, PLAN, planText('revue de code : conforme'), 'plan: Q-LEG10 seconde revue notée');
     expect((await prePush(dir, push(b, base))).code).toBe(0);
     expect((await prePush(dir, push(top, base))).code).toBe(0);

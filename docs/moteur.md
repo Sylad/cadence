@@ -201,7 +201,8 @@ it as soon as the lot's repository is free and no run of the lot is seen elsewhe
 file, also `$CADENCE_MOTEUR_REVUE`) and `$CADENCE_MOTEUR_CORRECTION` = `reporte` (the code is on the branch, fix it) or `refaire` (redo the lot);
 a machine without `corriger` launches no correction, and `{revue}` in `lancer` is refused. The line, journaled `correction`:
 `CORRECTION alpha:L12 : en tête du moteur (non conforme n° 1 du jour) ; 1 commit(s) reporté(s) sur main 1a2b3c4d5, …`. The correction is a new
-launch of the lot, reviewed in its turn (2nd pass, closed scope); it is launched once: it counts as launched as soon as a launch of the same lot
+launch of the lot, reviewed in its turn (2nd pass, closed scope; the major defects of a JSON review reach the correction as written and its
+review checks each id: [docs/echanges-ia.md](echanges-ia.md)); it is launched once: it counts as launched as soon as a launch of the same lot
 exists after it went to the head (a doubtful launch never seen is withdrawn and the correction waits again).
 The engine stops at the **3rd non-compliant review of the day** for the lot (`revue` events of the journal on the review's local day), or when no machine declares
 `corriger`: the code is still carried over, and `SUITE alpha:L12 au lead : 3e non conforme du jour : plus de correction automatique ; …`.

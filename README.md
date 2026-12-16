@@ -49,7 +49,7 @@ Details: [docs/skills.md](docs/skills.md) and [docs/cadence-hud.md](docs/cadence
 
 - [docs/raf.md](docs/raf.md): the plan, its commands, its file, and [a lot of the lead](docs/raf.md#a-lot-of-the-lead-local-l519).
 - [The gate](docs/porte.md) (`porte:`) and [acceptance tests](docs/acceptation.md); waves were removed in 3.0.0 (`cadence migrate`).
-- [Brief grid and pre-check reading](docs/mesures/brief-implementation-enrichi-avant-apres.md): grid of the code-reviewer in the `implement` brief (L523).
+- [Brief grid](docs/mesures/brief-implementation-enrichi-avant-apres.md) of the reviewer (L523); [AI exchanges](docs/echanges-ia.md): brief, report, review.
 - [docs/deliver.md](docs/deliver.md): CI, deploy, verify, mark lots delivered (≠ finished); [remote gate](docs/remote-gate.md); [page speed](docs/vitesse.md).
 - [docs/spec.md](docs/spec.md): sheets; [`cadence inspect`](docs/perf.md#inspection-of-a-days-runs-l627-l854); [`cadence cost`](docs/cost.md) before a bench.
 - [docs/ref.md](docs/ref.md): reference documents and their coverage by the lots; [static analysis](docs/analyse.md); [short writing](docs/ecriture.md).

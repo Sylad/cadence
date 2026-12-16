@@ -49,3 +49,4 @@ export function refusLancement(a, mots, aide) {
 export const AIDE_SANS_INTEGRATION = `  --sans-integration (L1123) : tout comme d'habitude (worktree, session, porte complète, correction si rouge) mais la cible ne bouge pas : les commits restent
            sur la branche du run, état fini-sans-integration (« fini sans intégration, branche <nom> à revoir », code 0), intégrés par le lead après la revue ;
            --liste et --clore le traitent comme un run fini sans intégration (L745) ; refusé avec --sans-porte, --relire ou --reponse`;
+export { AIDE_BRIEF } from './echanges-ia.mjs'; // L1195 : l'aide de --brief, dans AIDE_RUN avec les autres options du lancement

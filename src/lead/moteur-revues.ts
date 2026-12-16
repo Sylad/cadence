@@ -16,6 +16,7 @@ import { RafError } from '../plan/plan-types.js';
 import { processStart } from '../proc.js';
 import { PASSE_MAX } from '../review/second-reviewer.js';
 import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
+import { consigneRevue, defautsMajeurs, revueNormalisee } from '../../scripts/echanges-ia.mjs'; // L1195 : revue en JSON (cadence.revue/1)
 import { cleLot, ecrireEtat, journaliser, type EtatMoteur, type Lance } from './moteur-etat.js';
 
 /** Ce qu'une revue jetable relit : le dépôt principal du lot, le lot, la tête de la branche du run, le fichier de revue à écrire. */
@@ -163,15 +164,17 @@ const precDe = (fichier: string): string => `${fichier.slice(0, -'.md'.length)}.
 
 /**
  * La consigne de la session. À partir de la 2e passe, le périmètre est fermé (D-92) : les points de la revue précédente non conforme (copiée dans
- * le worktree) et `git diff <sha relu alors> HEAD`, rien d'autre.
+ * le worktree) et `git diff <sha relu alors> HEAD`, rien d'autre. L1195 : la revue rendue aussi en JSON ; `attendus`, les défauts majeurs JSON de la
+ * revue précédente, chacun à vérifier par son id.
  */
-const consigne = (t: TravailRevue, dir: string, passe: number, precedente?: { sha: string; fichier: string }): string => [
+const consigne = (t: TravailRevue, dir: string, passe: number, precedente?: { sha: string; fichier: string }, attendus: string[] = []): string => [
   `Revue du lot ${t.lot} du dépôt ${dir}, passe ${passe} : worktree jetable au commit ${t.sha}, tête de la branche ${t.branche} du run.`,
   ...(precedente ? [
     `Périmètre fermé (D-92) : la revue précédente, non conforme, au commit ${precedente.sha}, est dans ${precedente.fichier} : lis-la en entier.`,
     `Relis seulement \`git diff ${precedente.sha} HEAD\` et juge seulement si chacun de ses points est corrigé, sans régression dans ce diff ; aucun point neuf hors de ce diff.`,
   ] : ['Lis toi-même les commits du lot et ce que le plan en attend.']),
   'Tu peux lancer les tests ciblés des fichiers touchés (les dépendances du dépôt sont copiées dans le worktree) ; ne modifie rien.',
+  consigneRevue(attendus),
   'Termine par une ligne seule : « VERDICT: conforme », « VERDICT: non conforme » ou « VERDICT: indécis ».',
 ].join('\n');
 
@@ -232,14 +235,16 @@ async function relireDans(t: TravailRevue, env: NodeJS.ProcessEnv, passe: number
     if (deps) appendFileSync(t.fichier, `> ${deps}\n\n`);
     const prec = precedente ? { sha: precedente.sha, fichier: join(dir, '.cadence-revue-precedente.md') } : undefined;
     if (prec) writeFileSync(prec.fichier, precedente!.texte);
-    const texte = consigne(t, dir, passe, prec);
+    const texte = consigne(t, dir, passe, prec, defautsMajeurs(precedente?.texte).map((d) => d.id));
     const brief = join(dir, '.cadence-revue-brief.md');
     writeFileSync(brief, texte);
     const outils = ['--allowedTools', 'Read,Grep,Glob,Bash', '--disallowedTools', 'Edit,Write,NotebookEdit'];
     const r = spawnSync('claude', ['-p', '--agent', 'cadence:code-reviewer', ...outils, texte], { cwd: dir, env, encoding: 'utf8', timeout: DELAI_REVUE_MS, maxBuffer: 64 * 1024 * 1024 });
     // gardé hors du fichier jusqu'au second avis (L1167/t3) : lu entre les deux, le fichier n'a pas de ligne VERDICT (revue en cours), jamais un
     // « conforme » que le second avis peut encore contredire
-    const premier = avecVerdict(r.stdout ?? '', `indécis (la session de revue n'a pas rendu de verdict : ${r.error?.message ?? r.signal ?? `code ${r.status}`})`);
+    // L1195 : le JSON de la revue décide du verdict (un majeur prouvé : non conforme ; un défaut majeur de la passe d'avant sans suivi : indécis)
+    const sortie = r.stdout ?? '';
+    const premier = avecVerdict(sortie && `${sortie}${revueNormalisee(sortie, precedente?.texte)}`, `indécis (la session de revue n'a pas rendu de verdict : ${r.error?.message ?? r.signal ?? `code ${r.status}`})`);
     return ecrire(t.fichier, passe > PASSE_MAX ? premier : secondAvis(t, { dir, brief, env, passe, relire }, premier));
   } finally {
     if (tryGit(t.depot, ['worktree', 'remove', '--force', dir]) === null) rmSync(dir, { recursive: true, force: true });

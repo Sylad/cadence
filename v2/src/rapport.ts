@@ -9,7 +9,7 @@
 // CONSIGNE EXPLICITE : le brief demande que le rapport final commence par la ligne MARQUEUR, seule sur sa ligne, et nulle part ailleurs (ni ligne
 // d'attente, ni réponse à une notification). Le rapport retenu est le DERNIER message qui commence par cette ligne ; le result de son tour décide de l'état.
 // Sans aucun marqueur, le dernier message de la session, et l'état, la ligne de fin et --liste disent « rapport sans marqueur : à vérifier dans le journal ».
-
+import { ligneRapportJson } from '../../scripts/echanges-ia.mjs'; // L1195 : la fin du run dit aussi ce que le rapport JSON affirme, contre les critères du brief
 /** La ligne qui ouvre le rapport final d'une session (briefs/bras-A.md, briefs/bras-sequence-v2d.md, consignes de reprise de run/run.ts). */
 export const MARQUEUR = '=== FINI ===';
 /** Le message commence par la ligne MARQUEUR (seule sur sa ligne, espaces autour tolérés). */
@@ -146,6 +146,7 @@ const SANS_MARQUEUR = 'rapport sans marqueur : à vérifier dans le journal';
 const origineJournal = (m: Message) => (!m.marque ? ' (sans marqueur : le dernier message de la session, à vérifier)'
   : m.tour > 1 ? ` (marqué, tour ${m.tour})` : '');
 /** D'où vient le rapport, pour la ligne de fin et --liste : marqué et son tour, ou sans marqueur. */
-export const origineRapport = (e: EtatRapport) => (e.rapport_sans_marqueur ? SANS_MARQUEUR : `rapport marqué, tour ${e.rapport_tour}`);
+export const origineRapport = (e: EtatRapport & { demande?: string }) => [e.rapport_sans_marqueur ? SANS_MARQUEUR : `rapport marqué, tour ${e.rapport_tour}`,
+  ligneRapportJson(e.demande, e.rapport)].filter(Boolean).join(' · ');
 /** La consigne de fin partagée par les reprises d'une session (quota, bascule, conflit, correction) : même consigne que les briefs. */
 export const CONSIGNE_FINI = `puis dis « fini » dans un message qui commence par la ligne « ${MARQUEUR} » (seule sur sa ligne, et nulle part ailleurs)`;

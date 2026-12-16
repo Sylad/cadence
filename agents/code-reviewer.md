@@ -116,6 +116,16 @@ A short report:
   in that one line: an empty list of findings is a valid review. It is the last line of the
   review; extra sections a caller asks for come after it.
 
+## Structured review (JSON)
+
+Only when the brief asks for it (`cadence.revue/1`, the disposable review of the engine). Put a fenced `json` block just before the
+verdict line: `{"schema": "cadence.revue/1", "verdict": "conforme" | "non conforme" | "indécis", "defauts": [{"id": "D1", "ou": "file:line",
+"introduit_par_le_lot": true, "usage_normal": true, "scenario": "…", "preuve": "<replayable command>", "sortie": "<its output>",
+"classe": "majeur" | "mineur"}]}`. A defect is `majeur` only with all three: introduced by the lot, in normal use, proven by a command you ran
+and its output. Otherwise it is `mineur`; the program downgrades a `majeur` without them. When the brief lists the major defects of the
+previous review, add `"suivi": [{"id": "D1", "corrige": true, "preuve": "…", "sortie": "…"}]`, one entry per listed id, and give new
+defects ids the previous review did not use. Write the block outside any quote (`>`): a quoted block is not read.
+
 ## Short reply
 
 Only when the brief carries a line `Report file: <absolute path>` (the lead, which keeps its context

@@ -4,10 +4,11 @@ import { complet } from './bench/complet.js';
 import { sequence } from './sequence/cli.js';
 import { AIDE_RUN, cmdRun } from './run/cli.js';
 import type { Io } from './io.js';
+import { avecBrief } from '../../scripts/echanges-ia.mjs'; // L1195 : --brief <fichier> devient la demande rendue, avant tout le reste (--fond compris)
 type Commande = (args: string[], io: Io) => Promise<number>;
 
 export const COMMANDES: Record<string, Commande> = {};
-COMMANDES.run = cmdRun;
+COMMANDES.run = (a, io) => { const b = avecBrief(a, io.cwd); if (!b.args) { io.err(b.erreur!); return Promise.resolve(2); } return cmdRun(b.args, io); };
 COMMANDES.bench = (a, io) => (a[0] === 'sequence' ? sequence(a.slice(1), io) : a[0] === 'complet' ? complet(a.slice(1), io) : a[0] === 'cible' ? cible(a.slice(1), io) : bench(a, io)); // séquence, complet et cible vivent dans leur module
 
 const AIDE = `cadence2 — noyau de cadence 2 (en construction)

@@ -37,5 +37,8 @@ usage :
   --sans-integration (L1123) : tout comme d'habitude (worktree, session, porte complète, correction si rouge) mais la cible ne bouge pas : les commits restent
            sur la branche du run, état fini-sans-integration (« fini sans intégration, branche <nom> à revoir », code 0), intégrés par le lead après la revue ;
            --liste et --clore le traitent comme un run fini sans intégration (L745) ; refusé avec --sans-porte, --relire ou --reponse
+  cadence run --brief <fichier.yaml|json> [options du lancement]   L1195 : la demande à champs fixes (but, criteres numérotés C1…Cn, fichiers,
+           hors_perimetre, pieces jointes comme --piece) ; refusée avant tout worktree si un champ manque ou est inconnu ; la fin du run dit le rapport
+           JSON (cadence.rapport/1) : critères tenus, ou ce qui manque (docs/echanges-ia.md)
   --fond : le run se détache (il survit à la session qui l'a lancé), son journal est dans ../.cadence-run/ ; L711 : pid, pgid, sid, ppid, cgroup du run et chaque signal reçu
   L709 : ses sessions claude ne gardent aucun lien avec la session Claude Code lanceuse (pid, socket, auth par l'hôte) ; l'id de session est dans l'état dès le lancement

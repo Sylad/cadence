@@ -16,6 +16,7 @@ import { parse } from 'yaml';
 import { lireEtapes } from './etapes-porte.mjs';
 import { etapeMaquette } from './maquette-du-run.mjs';
 import { lotDuPlan } from './nouveautes-du-run.mjs';
+import { consigneCorrection } from './echanges-ia.mjs'; // L1195 : les défauts majeurs d'une revue jointe, tels quels
 
 /** Les outils de bin/cadence.js hors `spec` (ses verbes autres que check|qa sont refusés par le hook) ; une session de run n'en lance aucun, sauf ceux
  * d'OUTILS_PERMIS dans les limites du hook. */
@@ -61,7 +62,7 @@ export function commandesNommees(repo, { valeur, sansMaquette } = {}, demande, l
   const a = consigneAnalyse(repo, demande, lot, analyseDeclaree(repo));
   const analyse = { analyse: a.nomme, pieces: a.piece && !pieces.includes(a.piece) ? [...pieces, a.piece] : pieces };
   const spec = etapeMaquette(repo, lot, sansMaquette) ? verificationsMaquette(valeur) : verificationsSpec(repo, valeur, demande, lot);
-  return { texte: `${spec.texte}${a.texte}`, nommeSpec: spec.nommeSpec, ...analyse };
+  return { texte: `${spec.texte}${a.texte}${consigneCorrection(pieces)}`, nommeSpec: spec.nommeSpec, ...analyse };
 }
 const TETE_VERIFICATIONS = 'Vérifications du projet (lues dans cadence.yaml) : lance-les toi-même et fie-toi à leur sortie, jamais à une relecture des règles '
   + '(code, historique git)';

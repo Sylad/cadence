@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { gardeBancV2, release } from '../src/release/release.js';
+import { release } from '../src/release/release.js';
+import { gardeBancV2 } from '../src/release/release-banc.js';
 import type { Day } from '../src/dates.js';
 import { commit, gitRepo } from './helpers.js';
 

@@ -20,8 +20,9 @@ function project(lots: string, unreleased: string, rest = '## [1.2.3] - 2026-10-
 
 function release(dir: string, ...argv: string[]) {
   const out: string[] = [];
-  const code = run(['release', ...argv], { cwd: dir, env: { RAF_TODAY: '2026-11-03' }, out: (l) => out.push(l), err: () => {}, now: () => new Date('2026-11-03T09:00:00') });
-  return { code, out: out.join('\n') };
+  const err: string[] = [];
+  const code = run(['release', ...argv], { cwd: dir, env: { RAF_TODAY: '2026-11-03' }, out: (l) => out.push(l), err: (l) => err.push(l), now: () => new Date('2026-11-03T09:00:00') });
+  return { code, out: out.join('\n'), err: err.join('\n') };
 }
 
 describe('cadence release — issues, bords (L548)', () => {
@@ -40,14 +41,15 @@ describe('cadence release — issues, bords (L548)', () => {
     const { out } = release(dir, 'patch', '--dry-run');
     expect(out).toContain('Réglée par L1, publiée en 1.2.4"');
   });
-  it('plan illisible (YAML cassé) : la release se prépare sans section d’issues', () => {
+  it('plan illisible (YAML cassé) : la release refuse, les revues des lots ne se vérifient pas (L1099, D-57)', () => {
     const dir = project(lot('L1', 'a (issue #30)'), '- a (L1).\n');
     writeFileSync(join(dir, '.cadence/raf.yaml'), 'version: 1\nlots: [ {{{\n');
     execFileSync('git', ['add', '.'], { cwd: dir });
     commit(dir, 'chore: casse le plan');
-    const { out } = release(dir, 'patch', '--dry-run');
-    expect(out).not.toContain('gh issue close');
-    expect(out).toMatch(/étapes du lead/);
+    const r = release(dir, 'patch', '--dry-run');
+    expect(r.out).not.toContain('gh issue close');
+    expect(r.code).not.toBe(0);
+    expect(r.err).toContain('le plan ne se lit pas, les revues des lots de l\'intervalle ne sont pas vérifiées');
   });
   it('minor et major : la version du commentaire suit le bump', () => {
     const dir = project(lot('L1', 'a (issue #30)'), '- a (L1).\n');

@@ -16,6 +16,9 @@ import { hasEntries, nothingToRelease, pendingSources, releaseFileLine, removeFr
 import { draftWhatsNew, LONG_PARAGRAPH, SHORT_LINE_MAX, whatsNewStructureIssue, type WhatsNewDraft } from '../news/whats-new-forms.js';
 
 import { BUMPS, niveauDeLaRelease, type Bump } from './release-niveau.js';
+import { garderRevues, refusRevues } from './release-revues.js';
+import { gardeBancDuDepot } from './release-banc.js';
+import type { ReviewGuard } from '../push/push-review.js';
 
 const PACKAGE = 'package.json';
 const LOCK = 'package-lock.json';
@@ -319,30 +322,6 @@ function canalNote(p: InfoSuite): string[] {
   return [`la publication avance le dist-tag latest seul ; le canal stable, s'il est tenu, avance à part : cadence release stable ${p.version} (une fois par semaine, après le banc du samedi ; un correctif bloquant avec --reason)`];
 }
 
-/**
- * Une version 2.x ne se prépare qu'avec un banc vert sur l'empreinte de v2 (cadence2 bench verifier-publication).
- * Le dernier passage seul ne distingue pas deux bras identiques (banc court A contre A rouge à ×2,2) ;
- * à défaut de banc vert, un dossier de publication versionné (`docs/v2/publications/<version>.md`) qui cite l'empreinte exacte
- * et les mesures bras par bras (critères du candidat, cumul sur ≥ 3 comparaisons) vaut décision.
- * Un banc complet rouge d'une autre empreinte ne bloque pas ; son alerte (lignes ⚠ de `verifier-publication`)
- * est rendue pour que `cadence release` l'affiche avec les bancs à rejouer (quatre règles, docs/v2/banc.md).
- * Le banc complet coûte cher en quota (29 % sur 120 h) : la porte de publication est seule à le déclencher ; une
- * version 2.x demande le banc complet vert de son empreinte de v2 (court avec juges et chaque séquence), une fois par version de v2. Le refus de
- * `verifier-publication` donne la commande ; une release qui ne change pas v2 garde le banc complet de la précédente.
- * Rend les lignes ⚠ de la garde quand la publication est permise ; lève sinon.
- */
-export function gardeBancV2(version: string, verifier: () => { code: number; sortie: string }, dossier?: (version: string) => string | undefined): string[] {
-  if (Number(version.split('.')[0]) < 2) return [];
-  const r = verifier();
-  const alertes = r.sortie.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('⚠'));
-  if (r.code === 0) return alertes;
-  const emp = /empreinte ([0-9a-f]{12})\b/.exec(r.sortie)?.[1];
-  const texte = dossier?.(version);
-  if (emp && texte !== undefined && new RegExp(`^Empreinte de v2 : ${emp}$`, 'm').test(texte)) return alertes;
-  const raison = texte === undefined ? `ni dossier ${PUBLICATIONS}/${version}.md` : `et le dossier ${PUBLICATIONS}/${version}.md ne cite pas l'empreinte ${emp ?? '?'} (ligne « Empreinte de v2 : … »)`;
-  throw new RafError(`release : ${version} demande un banc vert sur cette version de v2, ${raison} — ${r.sortie.trim() || 'cadence2 introuvable'}`);
-}
-const PUBLICATIONS = 'docs/v2/publications';
 
 /**
  * Un docs/whats-new.md dont la structure n'est pas reconnue (titres absents, doublés ou inversés) refuse la commande avant
@@ -394,6 +373,8 @@ interface Demande {
   suite?: boolean; executant?: Executant;
   /** `--force-niveau <raison>` (L1041) : publier sous le niveau que dicte le CHANGELOG, la raison écrite dans la section de la version. */
   forceNiveau?: string;
+  /** L1099 (D-57) : la garde de revue, relue à chaque appel (null sans plan), jouée avant tout écrit, à la reprise et avant le push. */
+  revues?: () => ReviewGuard | null;
 }
 
 /** La première ligne d'un refus de la release, coupée : l'étape de la publication la dit au tour et à la bande. */
@@ -444,7 +425,8 @@ function apresEtapes(p: InfoSuite, body: string, root: string, out: (l: string) 
 
 /** Les étapes jouées par la commande (L924), de `depuis` ; porte et éval vertes notées avant le push (src/release/release-suite.ts, noterVerte). */
 const jouer = (d: Demande, p: InfoSuite, files: string[], branch: string, depuis: Depuis): number =>
-  jouerSuite(p, { files, branch, depuis, verte: () => noterVerte(d.root, p.version) }, d.executant ?? executantReel(d.root), d.out,
+  jouerSuite(p, { files, branch, depuis, verte: () => noterVerte(d.root, p.version), avantPush: () => refusRevues(d.root, d.revues, p.version) },
+    d.executant ?? executantReel(d.root), d.out,
     etapeDe(d, p.version));
 
 /**
@@ -467,6 +449,8 @@ function reprendre(d: Demande): number {
 function reprendreDepuis(d: Demande, info: InfoSuite, etape: (texte: string) => void): number {
   const { depuis, files } = pointDeReprise(d.root, info.version);
   d.out(`release --suite : reprise de ${info.version} ${LIBELLES[depuis]}`);
+  // Le tag poussé, la publication est partie : la reprise ne suit plus que le run. Avant, les lots relus d'abord (porte et éval coûtent).
+  if (depuis !== 'ci') garderRevues(d.root, d.revues, info.version);
   const wn = join(d.root, WHATS_NEW);
   if (depuis === 'commit' && existsSync(wn)) {
     const issues = whatsNewIssues(readFileSync(wn, 'utf8'), info.version);
@@ -487,11 +471,9 @@ function reprendreDepuis(d: Demande, info: InfoSuite, etape: (texte: string) => 
 function prepare(p: Planned, d: Demande): number {
   const { dryRun, root, today, out } = d;
   refuseUnknownWhatsNew(root);
-  const alertesBanc = gardeBancV2(p.version, () => {
-    const r = spawnSync('node', [join(root, 'v2', 'bin', 'cadence2.js'), 'bench', 'verifier-publication'], { cwd: root, encoding: 'utf8', timeout: 60_000 });
-    const delai = r.error || r.signal ? `cadence2 n'a pas répondu en 60 s (${r.error?.message ?? r.signal}) — ` : '';
-    return { code: r.status ?? 1, sortie: `${delai}${r.stdout ?? ''}${r.stderr ?? ''}` };
-  }, (v) => { const f = join(root, PUBLICATIONS, `${v}.md`); return existsSync(f) ? readFileSync(f, 'utf8') : undefined; });
+  // L1099 : avant le banc, la fumée et la CI rejouée — un lot non relu dans l'intervalle refuse la release, rien n'est écrit.
+  garderRevues(d.root, d.revues, p.version);
+  const alertesBanc = gardeBancDuDepot(root, p.version);
   // Le paquet réel (npm pack de HEAD), installé dans un dossier vide, joue ses commandes de fumée avant tout écrit ; un rouge refuse la release.
   const fumee = commandesFumee(root, readJson(root, PACKAGE));
   if (fumee.length > 0) fumerPaquet(root, fumee, out);

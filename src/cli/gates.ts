@@ -347,6 +347,17 @@ export function cmdHook(c: Ctx): number | Promise<number> {
   return (OTHER_HOOKS[rest[0] ?? ''] ?? hookUsage)(io);
 }
 
+/**
+ * La garde de revue de `cadence release` (L1099) : le plan relu du disque à chaque appel (jamais le cache de la commande : une revue notée entre la
+ * préparation et la reprise compte), la clé de verdict de `porte.verdict` ; null sans plan. Une config ou un plan illisibles lèvent : la release refuse.
+ */
+export function releaseReviewGuard(c: Ctx): ReviewGuard | null {
+  if (!existsSync(c.planPath)) return null;
+  const loadAt = (path: string) => Plan.load(path, { ...c.planConfig?.settings, config: c.configPath });
+  const verdictCommand = existsSync(c.configPath) ? readPorteConfig(c.configPath).verdict : undefined;
+  return { root: c.root, planFile: planFileIn(c.root, c.planPath), loadAt, plan: loadAt(c.planPath), verdictCommand };
+}
+
 const hookUsage = (): never => {
   throw new RafError('usage : raf hook install|pre-commit|post-commit|pre-push|reference-transaction');
 };

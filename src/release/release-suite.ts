@@ -157,7 +157,11 @@ function reprise(e: Etape, tag: string, i: number, push: number): string {
  * la publication (L956). Rend le code de sortie : 0 quand tout ce que la commande peut jouer est vert, 1 sinon.
  */
 export function jouerSuite(
-  p: InfoSuite, { files, branch, depuis, verte }: { files: string[]; branch: string; depuis: Depuis; verte?: () => void },
+  p: InfoSuite, { files, branch, depuis, verte, avantPush }: {
+    files: string[]; branch: string; depuis: Depuis; verte?: () => void;
+    /** L1099 : la garde jouée juste avant le push (lots relus) ; un refus est rendu en texte, le tag provisoire est retiré. */
+    avantPush?: () => string | null;
+  },
   x: Executant, out: (l: string) => void, etape: (texte: string) => void,
 ): number {
   const liste = etapes(p, files, branch);
@@ -169,7 +173,18 @@ export function jouerSuite(
   for (let i = debut; i < liste.length; i++) {
     const e = liste[i]!;
     // Porte et éval vertes sur le commit de version : notées avant le push, pour qu'une reprise après un push rouge ne les rejoue pas.
-    if (i === push) verte?.();
+    if (i === push) {
+      // Un lot intégré pendant la porte et l'éval, ou une revue devenue non conforme, est vu ici, avant que rien ne parte.
+      const refus = avantPush?.() ?? null;
+      if (refus !== null) {
+        x.lancer(['git', 'tag', '-d', tag]);
+        out(`✗ étape ${i + 1} non jouée : ${refus}`);
+        out(`  tag ${tag} retiré, rien n'est poussé ; le commit de version reste : relire et noter les verdicts, puis cadence release --suite reprend au tag (porte et éval rejouées)`);
+        etape(`suite arrêtée avant le push : lots sans revue conforme`);
+        return 1;
+      }
+      verte?.();
+    }
     const commande = e.texte.split('    (')[0]!;
     if (!e.jouer) {
       aLaMain.push(`  ${i + 1}. ${e.texte}`);

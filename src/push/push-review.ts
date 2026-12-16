@@ -185,12 +185,7 @@ function refusalText(g: ReviewGuard, branch: { local: string; target: string; re
  * dont on lit la clé. Le message nomme les lots et leurs commits, le geste qui note le verdict, le sha qu'on peut pousser seul et la variable qui passe outre.
  */
 export function reviewRefusal(g: ReviewGuard, input: string, remoteName = 'origin'): string | null {
-  const key = g.plan.readonly ? verdictKey(g.verdictCommand) : null;
-  if (g.plan.readonly ? key === null : !g.plan.reviewSince) return null;
-  const judge = reviewJudge(g, key);
-  const siblings = new Map<string, Sibling>();
-  const sibling = (project: string) => siblings.get(project) ?? siblings.set(project, openSibling(g.root, project, key)).get(project)!;
-  try {
+  return withJudges(g, (judge, sibling) => {
     for (const entry of input.split('\n')) {
       const branch = pushedBranch(g.root, entry);
       if (!branch) continue;
@@ -198,6 +193,26 @@ export function reviewRefusal(g: ReviewGuard, input: string, remoteName = 'origi
       if (u.byLot.size || u.unjudged.length) return refusalText(g, branch, u, remoteName);
     }
     return null;
+  });
+}
+
+/**
+ * Les lots dont un commit de `commits` (emportés par la tête `tip`) n'a pas de revue conforme postérieure, jugés comme au push ; null quand le
+ * projet n'exige pas la revue (ni `reviewSince`, ni clé de `porte.verdict`). La garde de `cadence release` (L1099, D-57) sur l'intervalle depuis le dernier tag.
+ */
+export function unreviewedCommits(g: ReviewGuard, commits: Commit[], tip: string): Unreviewed | null {
+  return withJudges(g, (judge, sibling) => unreviewedByLot(g, commits, judge, tip, sibling));
+}
+
+/** Joue `f` avec le juge du plan et ceux des projets frères, libérés ensuite ; null sans revue exigée. */
+function withJudges<T>(g: ReviewGuard, f: (judge: Judge, sibling: (project: string) => Sibling) => T): T | null {
+  const key = g.plan.readonly ? verdictKey(g.verdictCommand) : null;
+  if (g.plan.readonly ? key === null : !g.plan.reviewSince) return null;
+  const judge = reviewJudge(g, key);
+  const siblings = new Map<string, Sibling>();
+  const sibling = (project: string) => siblings.get(project) ?? siblings.set(project, openSibling(g.root, project, key)).get(project)!;
+  try {
+    return f(judge, sibling);
   } finally {
     (judge as { dispose?: () => void }).dispose?.();
     for (const s of siblings.values()) if (s.ok) s.dispose();

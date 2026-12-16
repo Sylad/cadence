@@ -11,7 +11,7 @@ import {
 import { cmdImport } from './cli/import-commands.js';
 import { cmdPlan } from './cli/plan-commands.js';
 import { cmdCheck, cmdCommits, cmdEvents, cmdExport, cmdGantt, cmdList, cmdNews, cmdNow, cmdRef, cmdShow } from './cli/read-commands.js';
-import { cmdGate, cmdHook } from './cli/gates.js';
+import { cmdGate, cmdHook, releaseReviewGuard } from './cli/gates.js';
 import { cmdInit, cmdMigrate, cmdSkills } from './cli/setup-commands.js';
 import { cadenceInit } from './cli/init-cadence.js';
 import { cmdSpec, cmdSpecChecks } from './cli/spec-commands.js';
@@ -242,6 +242,8 @@ const BEFORE_PLAN: Record<string, (c: EarlyCtx) => number | Promise<number> | nu
     : releaseMarquee({
       rest: c.rest, dryRun: !!c.values['dry-run'], suite: !!c.values.suite, forceNiveau: c.values['force-niveau'], root: c.root, today: c.today, out: c.io.out,
       marque: { home: cadenceHome(c.io.env), now: c.io.now },
+      // L1099 : les lots de l'intervalle depuis le dernier tag doivent avoir une revue conforme ; le plan se lit à chaque garde.
+      revues: () => releaseReviewGuard(buildCtx({ ...c, command: 'release' })),
     })),
   migrate: cmdMigrate,
   // Le hook du plugin « retour → geste » : sort toujours en 0, avant toute lecture du plan.

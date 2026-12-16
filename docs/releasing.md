@@ -117,6 +117,14 @@ It refuses, with exit code 2 and nothing written:
 - a fragment of `changelog.d/` with an unknown section title, text before its first title, or no entry (the message names the file);
 - an `[Unreleased]` section that is missing or holds nothing but sub-section titles (and, with `changelog.d/`, no fragment either), or that carries the same sub-section title (`### Fixed`, case aside) twice (L568: the trace of a lot merge that copied the section; published, the entries would be doubled);
 - a version already tagged (`v<x.y.z>`);
+- a lot with a commit in `<last tag>..HEAD` and no conforming review after it (L1099, D-57), when the project requires review
+  (`raf review enable`, or the verdict key of `porte.verdict`). The last tag is the highest exact `vX.Y.Z` in the history of `HEAD`
+  (`v1.10.0` after `v1.9.0`; `v3.3.0-rc1` is not a publication). Lots are judged as by the pre-push hook: a `raf review` that read the
+  commit or a descendant (or its rebased copy) covers it, a « non conforme » verdict covers nothing; plan, version and lot-less commits pass.
+  The message names each lot, its commits and the command that records the verdict; an unreadable plan refuses too (the reviews cannot be
+  checked). Lived 07-12: the full bench was relaunched for 3.1.0 while `main` carried about ten lots integrated by the engine, unread. With
+  `--suite`, the same guard runs again at the resume and right before the push, on a plan read afresh: a lot integrated while the gate and
+  the evaluation ran stops the suite there, the provisional tag removed, nothing pushed;
 - a level below the one the pending entries call for (L1041, see [the level follows the CHANGELOG](#the-level-follows-the-changelog)),
   without `--force-niveau "<reason>"`;
 - a `package-lock.json` that is not at the version of `package.json`, or whose dependencies differ from those of `package.json`

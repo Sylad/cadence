@@ -7595,6 +7595,11 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-16
+  - id: L1195
+    title: "Échanges entre IA structurés (D-97 du dossier parent) : (1) brief de cadence run à champs fixes — but, critères d'acceptation numérotés C1…Cn, fichiers, hors périmètre, pièces ; (2) rapport de fin en JSON (schéma versionné) : chaque critère {id, tenu, preuve: commande rejouable + sortie}, tests joués, non vérifié, hors lot ; (3) revue (code-reviewer) en JSON : verdict + défauts {où, introduit_par_le_lot, usage_normal, scénario, preuve, sortie, classe}, majeur seulement si les trois ; (4) la passe de correction reçoit les défauts majeurs tels quels, et sa revue vérifie chaque id. Tests de schéma ; rien de propre à notre dossier (compte pro)."
+    status: todo
+    estimate: 1
+    created: 2026-12-16
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

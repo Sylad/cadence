@@ -332,8 +332,14 @@ export function ajouterHooks(releve, autre) {
   }
   return somme;
 }
+/** Le hook vient du --settings du bras (nomHook finit par la source, puis l'empreinte éventuelle de nomsDeSession). Ces réglages-là sont lus dans les
+ * arguments de chaque session, pas dans son system/init : un tel hook absent d'une session n'y a pas été donné, ce n'est pas un chargement raté. */
+const donneParLeBras = (n) => new RegExp(` \\(${SOURCE_BRAS}\\)(?: #[0-9a-f]{6})?$`).test(n);
+/** L1183 : le bras cadence-run est aiguillé banc par banc (v2/src/run/aiguillage.ts) : mode complet, settings-sequence-v2.json (lecture-obligatoire.mjs) ;
+ * mode léger, settings-banc.json (lecture-obligatoire.mjs --recherche). Ses deux hooks sont donc chacun dans une partie des sessions, par construction :
+ * « donné à c session(s) sur N », sans ⚠. « ⚠ chargé dans c session(s) sur N » reste pour un greffon absent du system/init d'une session. */
 function ligneHook(n, x, total) {
-  const charge = x.chargees < total ? `⚠ chargé dans ${x.chargees} session(s) sur ${total}, ` : '';
+  const charge = x.chargees >= total ? '' : donneParLeBras(n) ? `donné à ${x.chargees} session(s) sur ${total} (aiguillage), ` : `⚠ chargé dans ${x.chargees} session(s) sur ${total}, `;
   const sessions = x.sessions_appel < x.sessions ? `⚠ appelé dans ${x.sessions_appel} session(s) sur ${x.sessions}` : `${x.sessions} session(s) sur ${x.sessions}`;
   const appels = x.appels ? `${x.appels} appel(s), ${sessions}` : x.sessions || x.incomplets ? '⚠ jamais appelé' : 'aucun appel attendu ni relevé';
   return `${n} : ${charge}${appels}${x.incomplets ? ` (⚠ ${x.incomplets} déclenchement(s) incomplet(s))` : ''}`;
@@ -341,7 +347,8 @@ function ligneHook(n, x, total) {
 /**
  * La ligne de la fiche pour les hooks de cadence d'un bras. Par hook : ses appels et les sessions qui l'ont appelé sur celles qui le devaient ;
  * « ⚠ jamais appelé » seulement quand une session le devait (ou l'a lancé à moitié) ; « aucun appel attendu ni relevé » quand aucune ne le devait à coup
- * sûr (voir `attendu`) ; « ⚠ chargé dans c session(s) sur N » quand une session du bras ne l'a pas chargé (greffon absent d'une session).
+ * sûr (voir `attendu`) ; « ⚠ chargé dans c session(s) sur N » quand une session du bras ne l'a pas chargé (greffon absent d'une session) ; « donné à c
+ * session(s) sur N (aiguillage) », sans ⚠, pour un hook des réglages du bras que l'aiguillage n'a donné qu'à une partie des sessions (L1183).
  */
 export function ligneHooks(bras, releve) {
   if (!releve?.hooks) return `Hooks de cadence (${bras}) : non relevés (sessions sans --include-hook-events, rapport d'avant L1087)`;

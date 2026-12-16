@@ -236,8 +236,12 @@ machines are two lines: a line read through several machines counts once only wh
 - **Questions of runs** (L1189, D-71): a question of a run is for the lead, not for whoever watches the room. No banner, no amber text:
   a grey icon « ? N » next to the title, N the runs waiting for an answer or a quota; it is absent with none. Its bubble lists them,
   the oldest first, each with its text (« question posée depuis le 04/12 à 15 h 41 · hors place ») and the command to answer. The
-  bubble opens on hover, on keyboard focus and on a click (touch); a second click, a click elsewhere or Escape closes it (focus
-  goes back to the icon). A new view does not close it nor move the focus; a run clicked in it is followed in « À bord ».
+  bubble opens on hover, on keyboard focus and on a click (touch), and `aria-expanded` says whether it is shown; a second click, a
+  click elsewhere or Escape closes it (focus goes back to the icon). Escape does nothing while the bubble is closed: typed elsewhere,
+  it never keeps the bubble from opening at the next hover or focus. A new view does not close it nor move the focus, even when
+  another question is answered or the order changes; when the run that has the focus is answered, the focus goes to the run that
+  followed it (or the one before). A run clicked in it is followed in « À bord ». Elsewhere a question is said in grey: the label of
+  its amber plane, its line on a phone, the word « QUESTION » of the feed; past 2 h it is neither in the sky nor in the phone list.
 - **The sky**: one route per machine, its name and `description`, the columns above; 470 px for three machines at 1440 px.
   A plane is named `project:lot` (the project of the repository, never the name of a worktree) and its colour follows its step
   as in the mock-up: green from `Lecture` to `Tests`, amber at `Porte` and `Revue`, magenta at `Intégré` and `En prod`; red only
@@ -260,7 +264,7 @@ machines are two lines: a line read through several machines counts once only wh
 |---|---|
 | no run | the routes, and « Aucun run en vol » under the sky; with a machine not read, « Aucun run en vol sur les machines lues · runs inconnus sur <machine> »; with none read, « Runs inconnus : aucune machine lue » |
 | machine not read or frozen | dashed amber route, « non lue depuis HH:MM » / « figée depuis HH:MM », a grey banner with the reason; its sky says « runs inconnus : machine non lue », or shows its last read as outlines « lue à HH:MM » (below) |
-| question | amber plane « question posée · hors place »; a grey icon « ? N » next to the title, its bubble lists each question with the command to answer (above, « Questions of runs »); past 2 h, the icon only |
+| question | amber plane, its label « question posée · hors place » in grey; a grey icon « ? N » next to the title, its bubble lists each question with the command to answer (above, « Questions of runs »); past 2 h, the icon only (out of the sky and of the phone list) |
 | blocked, less than 24 h | red plane in the sky, « bloqué depuis N min » |
 | stopped (process interrupted or dead) | out of the sky, in the folded line « N runs arrêtés », « arrêté vers HH:MM » |
 | blocked or waiting for quota, no sign of life for more than 24 h | out of the sky, in a folded line under it with `cadence run --clore <id>`; a question never folds by age (past 2 h it is under the question icon only); it folds, like any stopped or waiting run, once its lot is launched again (« relancé à HH:MM ») |

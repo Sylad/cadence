@@ -23,13 +23,17 @@ export const CASES = [
 /** Le mot du fil pour un type d'événement, en capitales comme la maquette (LANCÉ, REVUE, INTÉGRÉ…). */
 const MOTS = { lance: 'lancé', integration: 'intégration', integre: 'intégré', bloque: 'bloqué', etape: 'étape' };
 export const motDe = (type) => (MOTS[type] ?? type).toUpperCase();
-/** La couleur du mot : celles de la maquette (lancé cyan, fini vert, intégré magenta, correction ambre), rouge pour un blocage. */
+/**
+ * La couleur du mot : celles de la maquette (lancé cyan, fini vert, intégré magenta, correction ambre), rouge pour un blocage. Une question de run
+ * s'adresse au lead (L1189, D-71 : plus aucun texte orange pour elle) : son mot est gris.
+ */
 export function couleurDuMot(type) {
   if (/^lanc/.test(type)) return '--cyan';
   if (/^int[ée]gr/.test(type) || type === 'livré') return '--mag';
   if (type === 'fini' || type === 'session') return '--green';
   if (type === 'bloque') return '--red';
-  if (/^correction/.test(type) || type === 'question' || type === 'source') return '--amber';
+  if (type === 'question') return '--dim';
+  if (/^correction/.test(type) || type === 'source') return '--amber';
   return '--ink';
 }
 

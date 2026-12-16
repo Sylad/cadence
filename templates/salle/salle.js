@@ -4,8 +4,8 @@
 // une intégration, une ligne neuve entre dans le fil, un compteur qui change s'anime. Les règles (colonnes, cases, états) sont dans
 // disposition.mjs et bord.mjs, sans DOM.
 import { bandeauNonLues, libelleQuestions, caseDeLigne, casesDuRun, cielInconnu, CLE_TRI_OCEAN, couleurDuMot, etatsDeLaVue, journalDuRun, libelleEnVol, ligneRepliee, metaDuRun, motDe, panneDe as panneDeLaMachine, raisonNonLue, reponseQuestion, texteJour, texteQuestion, TITRE_HEURE_SEULE, titreReplies, trierOcean, triOcean } from './bord.mjs';
-import { boitesEtiquettes, cleRun, colonnesDe, couleurAppareil, couper as couperTexte, disposerCarte, etiquetteRun, horsDuCiel, lueA, memoireCarte,
-  RANGEES_DEFAUT, recouvre, sousEtiquette, surLaCarte, texteLueA } from './disposition.mjs';
+import { boitesEtiquettes, cleRun, colonnesDe, couleurAppareil, couper as couperTexte, disposerCarte, estQuestion, etiquetteRun, horsDuCiel, lueA, memoireCarte,
+  questionAncienne, RANGEES_DEFAUT, recouvre, sousEtiquette, surLaCarte, texteLueA } from './disposition.mjs';
 
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
@@ -109,20 +109,59 @@ function enTete(etats) {
 }
 
 /**
- * L'icône des questions (L1189) : le compteur et la bulle. La bulle n'est réécrite que si son contenu change : une vue poussée toutes les 2 s ne
- * doit ni fermer la bulle ouverte ni ôter le focus d'un run qu'on y a choisi au clavier. Sans question, l'icône part et la bulle se referme : une
- * question qui revient plus tard ne rouvre pas la bulle d'elle-même.
+ * L'icône des questions (L1189) : le compteur et la bulle. Une ligne par run, gardée d'une vue à l'autre (clé : sa machine et son id) et
+ * mise à jour champ par champ : une vue poussée toutes les 2 s ne ferme pas la bulle et n'ôte pas le focus d'un run qu'on y a choisi au clavier,
+ * même quand une autre question est répondue (revue L1189 : réécrire toute la bulle perdait le focus). Le run qui a le focus répondu, le focus
+ * passe au suivant (ou au précédent, au dernier). Sans question, l'icône part et la bulle se referme : une question qui revient plus tard ne
+ * rouvre pas la bulle d'elle-même.
  */
 function questions(liste) {
   const w = $('questions'), bouton = $('questions-bouton'), bulle = $('questions-liste');
   w.hidden = liste.length === 0;
-  if (w.hidden) ouvrirQuestions(false);
+  if (w.hidden) { ouvrirQuestions(false); w.classList.remove('tue'); } // l'icône partie, rien ne la garde fermée pour la suivante
   $('questions-n').textContent = String(liste.length);
   bouton.setAttribute('aria-label', libelleQuestions(liste.length));
-  const html = liste.map((r) => { const rep = reponseQuestion(r); return `<div><span data-run="${esc(cleRun(r))}" role="button" tabindex="0">${esc(etiquetteRun(r))}</span>`
-    + `<span>${esc(texteQuestion(r, horloge(), lueADuRun(r)))} — ${esc(rep.texte)}</span>${rep.commande ? `<code>${esc(rep.commande)}</code>` : ''}</div>`; }).join('');
-  if (bulle.dataset.html !== html) { bulle.innerHTML = html; bulle.dataset.html = html; }
+  const actif = bulle.contains(document.activeElement) ? document.activeElement : null;
+  const avant = [...bulle.children], rangActif = actif ? avant.findIndex((d) => d.contains(actif)) : -1;
+  const gardes = new Map(avant.map((d) => [d.dataset.cle, d])), vues = new Map();
+  const lignes = liste.map((r) => {
+    // deux runs de même clé (ne devrait pas arriver) restent deux lignes
+    const base = cleRun(r), k = (vues.get(base) ?? 0) + 1, cle = k > 1 ? `${base}#${k}` : base;
+    vues.set(base, k);
+    let d = gardes.get(cle);
+    gardes.delete(cle);
+    if (!d) {
+      d = document.createElement('div');
+      d.dataset.cle = cle;
+      d.innerHTML = '<span role="button" tabindex="0"></span><span></span><code></code>';
+    }
+    const [nom, texte, code] = d.children, rep = reponseQuestion(r);
+    const champs = [[nom, etiquetteRun(r)], [texte, `${texteQuestion(r, horloge(), lueADuRun(r))} — ${rep.texte}`], [code, rep.commande ?? '']];
+    for (const [el, t] of champs) if (el.textContent !== t) el.textContent = t;
+    if (nom.dataset.run !== base) nom.dataset.run = base;
+    code.hidden = !rep.commande;
+    return d;
+  });
+  // dans l'ordre de la liste, sans jamais déplacer la ligne qui a le focus (la sortir du DOM, même un instant, l'ôterait : la bulle, montrée par
+  // le seul focus, se cacherait et ne pourrait plus le rendre) : les autres se placent autour d'elle
+  const ligneActive = actif && lignes.find((d) => d.contains(actif)), j = lignes.indexOf(ligneActive);
+  if (ligneActive) {
+    let ref = ligneActive;
+    for (let i = j - 1; i >= 0; i--) { if (ref.previousSibling !== lignes[i]) ref.before(lignes[i]); ref = lignes[i]; }
+    ref = ligneActive;
+    for (let i = j + 1; i < lignes.length; i++) { if (ref.nextSibling !== lignes[i]) ref.after(lignes[i]); ref = lignes[i]; }
+  } else lignes.forEach((d, i) => { if (bulle.children[i] !== d) bulle.insertBefore(d, bulle.children[i] ?? null); });
+  // le run qui a le focus est répondu : le focus passe, avant que sa ligne parte, au run qui le suivait (ou au précédent, ou à la première ligne)
+  if (actif && !ligneActive) {
+    const restent = new Set(lignes), suivant = avant.slice(rangActif + 1).find((d) => restent.has(d)) ?? avant.slice(0, rangActif).reverse().find((d) => restent.has(d)) ?? lignes[0];
+    suivant?.querySelector('[data-run]').focus({ preventScroll: true });
+  }
+  for (const d of gardes.values()) d.remove();
 }
+
+/** La bulle est-elle montrée (survol, focus ou clic, sans Échap) ? `aria-expanded` le dit, quelle que soit la façon dont elle s'est ouverte. */
+const bulleMontree = () => !$('questions').hidden && getComputedStyle($('questions-liste')).display !== 'none';
+const direMontree = () => setTimeout(() => $('questions-bouton').setAttribute('aria-expanded', String(bulleMontree())));
 
 /** Ouvre ou ferme la bulle des questions au clic (le toucher n'a pas de survol) ; Échap la ferme aussi quand elle n'est montrée que par le survol ou le focus. */
 function ouvrirQuestions(ouvert) {
@@ -130,21 +169,25 @@ function ouvrirQuestions(ouvert) {
   w.classList.toggle('ouvert', ouvert);
   if (ouvert) w.classList.remove('tue');
   $('questions-bouton').setAttribute('aria-expanded', String(ouvert));
+  direMontree();
 }
 // fermer au clic doit fermer pour de bon : le bouton garde le focus et la souris, que le survol et le focus ne la rouvrent pas (« tue » jusqu'à la sortie)
-$('questions-bouton').addEventListener('click', () => { const ouvert = !$('questions').classList.contains('ouvert'); ouvrirQuestions(ouvert); $('questions').classList.toggle('tue', !ouvert); });
+$('questions-bouton').addEventListener('click', () => { const ouvert = !$('questions').classList.contains('ouvert'); ouvrirQuestions(ouvert); $('questions').classList.toggle('tue', !ouvert); direMontree(); });
 document.addEventListener('click', (ev) => { if (!ev.target.closest?.('#questions')) ouvrirQuestions(false); });
-// Échap : la bulle se ferme ; un focus qui était dans la bulle revient sur l'icône (il ne se perd pas dans une bulle cachée)
+// Échap : la bulle montrée se ferme ; un focus qui était dans la bulle revient sur l'icône (il ne se perd pas dans une bulle cachée). Bulle
+// fermée, Échap ne fait rien (revue L1189 : tapé ailleurs, il la gardait fermée au prochain focus ou survol de l'icône)
 document.addEventListener('keydown', (ev) => {
-  if (ev.key !== 'Escape' || $('questions').hidden) return;
+  if (ev.key !== 'Escape' || !bulleMontree()) return;
   const dedans = $('questions-liste').contains(document.activeElement);
   $('questions').classList.add('tue');
   ouvrirQuestions(false);
   if (dedans) $('questions-bouton').focus();
 });
 // la bulle fermée (Échap, clic) le reste tant que la souris ou le focus est sur l'icône : elle se rouvre au prochain survol ou au prochain focus
-$('questions').addEventListener('mouseleave', () => { if (!$('questions').contains(document.activeElement)) $('questions').classList.remove('tue'); });
-$('questions').addEventListener('focusout', (ev) => { if (!$('questions').contains(ev.relatedTarget) && !$('questions').matches(':hover')) $('questions').classList.remove('tue'); });
+$('questions').addEventListener('mouseleave', () => { if (!$('questions').contains(document.activeElement)) $('questions').classList.remove('tue'); direMontree(); });
+$('questions').addEventListener('focusout', (ev) => { if (!$('questions').contains(ev.relatedTarget) && !$('questions').matches(':hover')) $('questions').classList.remove('tue'); direMontree(); });
+$('questions').addEventListener('mouseenter', direMontree);
+$('questions').addEventListener('focusin', direMontree);
 
 /** La carte des routes (600 px et plus), dessinée comme la maquette. Appareils et traînées sont gardés d'une vue à l'autre. */
 function carte() {
@@ -234,12 +277,14 @@ function appareils(avions, trainees, c, C) {
     g.classList.toggle('contour', grise);
     g.dataset.statut = r.statut; g.dataset.colonne = a.colonne;
     // le contenu n'est réécrit que s'il change : choisir un run, ou relire la même vue, n'interrompt ni trajet ni éclair
-    const sig = JSON.stringify([r.statut, a.eclair, col, tx, ancre, e.titre, e.suite, e.complet, grise]);
+    // L1189 (D-71) : une question s'adresse au lead ; l'avion reste ambre (son état), mais son texte « question posée · hors place » est gris
+    const colSuite = !grise && !a.eclair && estQuestion(r) ? C('--dim') : col;
+    const sig = JSON.stringify([r.statut, a.eclair, col, colSuite, tx, ancre, e.titre, e.suite, e.complet, grise]);
     // une ligne au-dessus de l'appareil, comme la maquette : le nom projet:lot, puis ce qu'il faut savoir (question posée, bloqué depuis N min) ;
     // coupée par la disposition quand un appareil voisin est sur son chemin, elle dit alors son texte entier au survol (title)
     const texte = `${e.coupee ? `<title>${esc(e.complet)}</title>` : ''}<text x="${tx}" y="-9" text-anchor="${ancre}" font-size="13"><tspan fill="${a.eclair || grise ? col : C('--ink')}">${esc(e.titre)}</tspan>`
-      // la suite (question, bloqué, « lue à HH:MM ») dans la couleur de l'appareil
-      + `<tspan class="mono" fill="${col}" font-size="12"${r.statut === 'bloque' ? ' font-weight="700"' : ''}>${esc(e.suite)}</tspan></text>`;
+      // la suite (bloqué, « lue à HH:MM ») dans la couleur de l'appareil ; une question en gris (L1189)
+      + `<tspan class="mono" fill="${colSuite}" font-size="12"${r.statut === 'bloque' ? ' font-weight="700"' : ''}>${esc(e.suite)}</tspan></text>`;
     if (g.dataset.sig !== sig) {
       g.dataset.sig = sig;
       g.innerHTML = (r.statut === 'bloque' ? `<circle r="20" fill="${col}" fill-opacity=".15" stroke="${col}" stroke-width="1.5"/>` : '')
@@ -268,7 +313,9 @@ function cartesEtroites() {
   const suivi = runSuivi(), suiviId = suivi && cleRun(suivi), balises = colonnesDe(vue.machines, preuves(), memoire.colonnes);
   memoire.colonnes = balises;
   $('cartes-etroites').innerHTML = vue.machines.map((m) => {
-    const runs = m.runs.filter((r) => !horsDuCiel(r, horloge(), tousRuns(), lueA(m, r))); // ses runs du jour, finis compris ; abandonnés et remplacés sont sous le ciel
+    // ses runs du jour, finis compris ; abandonnés et remplacés sont sous le ciel ; une question de plus de 2 h n'est que sous l'icône des questions,
+    // comme sur la carte (spec v3 R5, revue L1189 : sinon 7 lignes « question posée · hors place » restaient à 390 px)
+    const runs = m.runs.filter((r) => !questionAncienne(r, horloge()) && !horsDuCiel(r, horloge(), tousRuns(), lueA(m, r)));
     const n = Math.max(m.creneaux ?? RANGEES_DEFAUT, lignesVues.get(m.nom) ?? 0, runs.length);
     lignesVues.set(m.nom, n);
     const panne = panneDe(m), detail = panne || m.libelle;
@@ -286,7 +333,7 @@ function ligneRun(r, suiviId, vuA) {
   const sans = r.statut === 'fini' && !r.integre; // fini sans intégration : ni éclair ni magenta, réservés à l'intégration (revue L1126)
   const av = sans ? '✓' : { vol: '✈', attend: '✈', bloque: '⛔', fini: '⚡' }[r.statut];
   const etat = [r.etape.toLowerCase(), sousEtiquette(r, horloge(), vuA) || (r.statut === 'vol' ? '' : r.raison)].filter(Boolean).join(' · ');
-  return `<li class="lr ${r.statut}${sans ? ' sans' : ''}${vuA ? ' grise' : ''}${cleRun(r) === suiviId ? ' choisi' : ''}" data-run="${esc(cleRun(r))}" role="button" tabindex="0"><span class="av" aria-hidden="true">${av}</span>`
+  return `<li class="lr ${r.statut}${estQuestion(r) ? ' pour-lead' : ''}${sans ? ' sans' : ''}${vuA ? ' grise' : ''}${cleRun(r) === suiviId ? ' choisi' : ''}" data-run="${esc(cleRun(r))}" role="button" tabindex="0"><span class="av" aria-hidden="true">${av}</span>`
     + `<span class="n" data-etiquette title="${esc(etiquetteRun(r))}">${esc(etiquetteRun(r))}</span><span class="d" data-etiquette>${esc(hhmm(r.debut))}</span>`
     + `<span class="e" data-etiquette title="${esc(etat)}">${esc(etat)}</span></li>`;
 }

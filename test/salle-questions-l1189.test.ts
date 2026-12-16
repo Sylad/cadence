@@ -168,3 +168,172 @@ describe.skipIf(!AVEC_CHROME)('L1189 (D-71) les questions de runs : une icône n
     }
   }, 90_000);
 });
+
+// Revue L1189 du 16-12 (deux relecteurs) : chaque défaut, son scénario.
+describe.skipIf(!AVEC_CHROME)('L1189, revue du 16-12 : plus de texte ambre pour une question, Échap hors bulle, focus gardé, aria', () => {
+  const fermer: (() => Promise<void>)[] = [];
+  afterEach(async () => { for (const f of fermer.splice(0).reverse()) await f(); });
+
+  /** Les textes visibles en ambre (couleur d'un élément HTML, remplissage d'un texte SVG) qui parlent d'une question. */
+  const AMBRES = `[...document.querySelectorAll('body *')].filter((e) => e.childElementCount === 0 && /question|hors place|--reponse/i.test(e.textContent)
+    && e.getBoundingClientRect().height > 0 && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden'
+    && (e instanceof SVGElement ? getComputedStyle(e).fill : getComputedStyle(e).color) === '${AMBRE}').map((e) => e.textContent)`;
+  // les 7 du 04 au 10-12, une question d'1 h 59 (encore dans le ciel) ; le fil a l'événement de chacune (type « question »)
+  const recente = question('L1200', 119);
+  const evenements = [...SEPT, recente].map((r) => ({ heure: r.dernier, type: 'question', machine: 'big', lot: `cadence:${r.lot}`, texte: 'question posée', run: r.id }));
+  const vueRevue = vue([enVol('L1'), ...SEPT, recente], { evenements });
+
+  for (const largeur of [390, 1280]) {
+    it(`${largeur} px : aucun texte ambre ne parle d'une question, SVG et fil compris ; la question récente est dite en gris`, async () => {
+      const { n } = await pageDeVues(largeur, vueRevue, fermer);
+      expect(await n.eval(AMBRES)).toEqual([]);
+      // le scénario n'est pas vide : la question récente et le fil sont bien à l'écran, en texte neutre
+      expect(await n.eval(`[...document.querySelectorAll('body *')].some((e) => e.childElementCount === 0 && /hors place/.test(e.textContent) && e.getBoundingClientRect().height > 0)`)).toBe(true);
+      expect(await n.eval(`[...document.querySelectorAll('.k')].filter((e) => e.textContent === 'QUESTION' && e.getBoundingClientRect().height > 0).length`)).toBeGreaterThan(0);
+      if (process.env.SALLE_CAPTURES) {
+        mkdirSync(process.env.SALLE_CAPTURES, { recursive: true });
+        writeFileSync(join(process.env.SALLE_CAPTURES, `salle-questions-l1189-revue-${largeur}.png`), Buffer.from(await n.capture(), 'base64'));
+      }
+    }, 60_000);
+  }
+
+  it('sans run en vol, « À bord » suit d’office la question la plus récente : rien d’ambre n’y parle de question non plus', async () => {
+    const { n } = await pageDeVues(1280, vue([...SEPT, recente], { evenements }), fermer);
+    expect(await n.eval(`document.getElementById('bord-nom').textContent`)).toBe('cadence:L1200');
+    expect(await n.eval(AMBRES)).toEqual([]);
+  }, 60_000);
+
+  it('390 px : la liste du téléphone ne garde que la question de moins de 2 h (comme le ciel) ; les 7 anciennes ne sont que sous l’icône', async () => {
+    const { n, pousser } = await pageDeVues(390, vue([enVol('L1'), ...SEPT, question('L1200', 119), question('L1201', 121)]), fermer);
+    const lignes = `[...document.querySelectorAll('#cartes-etroites .lr')].map((e) => e.querySelector('.n').textContent)`;
+    expect(await n.eval(lignes)).toEqual(['cadence:L1', 'cadence:L1200']);
+    // la ligne de la question récente : ni son nom, ni son état, ni son fond ne sont ambre (seul l'avion ✈ garde la couleur de son état, comme au ciel)
+    expect(await n.eval(`(() => { const l = document.querySelector('#cartes-etroites .lr[data-run$="L1200"]'), c = (s) => getComputedStyle(l.querySelector(s)).color;
+      return [c('.n'), c('.e'), getComputedStyle(l).backgroundColor, getComputedStyle(l).borderTopStyle, c('.av')]; })()`))
+      .toEqual(['rgb(232, 238, 245)', 'rgb(138, 154, 171)', 'rgba(0, 0, 0, 0)', 'none', AMBRE]);
+    expect(await n.eval(`document.getElementById('questions-n').textContent`)).toBe('9');
+    // la même question passe les 2 h : elle quitte la liste
+    await pousser(vue([enVol('L1'), question('L1200', 121)]));
+    expect(await n.eval(lignes)).toEqual(['cadence:L1']);
+  }, 60_000);
+
+  it('Échap tapé ailleurs, bulle fermée (focus sur un avion du ciel) : Maj+Tab jusqu’à l’icône l’ouvre, et le premier survol aussi', async () => {
+    const { n } = await pageDeVues(1280, vue([enVol('L1'), ...SEPT]), fermer);
+    await n.eval(`document.querySelector('#avions .appareil').focus()`);
+    await n.touche('Escape');
+    for (let i = 0; i < 40 && await n.eval(`document.activeElement.id`) !== 'questions-bouton'; i++) await n.touche('Tab', { shift: true });
+    expect(await n.eval(`[document.activeElement.id, ${montre('#questions-liste')}]`)).toEqual(['questions-bouton', true]);
+    await n.eval(`document.activeElement.blur()`);
+    await n.touche('Escape'); // focus sur le corps de la page, souris ailleurs : rien n'est montré, rien n'est « tué »
+    const [x, y] = await n.eval<[number, number]>(centre);
+    await n.souris(x, y);
+    expect(await n.eval(montre('#questions-liste'))).toBe(true);
+  }, 60_000);
+
+  it('Échap pendant le survol puis l’icône qui part : la question suivante s’ouvre au premier survol', async () => {
+    const { n, pousser } = await pageDeVues(1280, vue(SEPT), fermer);
+    const [x, y] = await n.eval<[number, number]>(centre);
+    await n.souris(x, y);
+    await n.touche('Escape');
+    expect(await n.eval(montre('#questions-liste'))).toBe(false);
+    await pousser(vue([enVol('L1')])); // toutes répondues, la souris est encore là où était l'icône
+    expect(await n.eval(`[${montre('#questions-bouton')}, document.getElementById('questions').classList.contains('tue')]`)).toEqual([false, false]);
+    await n.souris(5, 1000);
+    await pousser(vue([question('L1300', 300)]));
+    const [x2, y2] = await n.eval<[number, number]>(centre);
+    await n.souris(x2, y2);
+    expect(await n.eval(montre('#questions-liste'))).toBe(true);
+  }, 60_000);
+
+  it('fermée au clic, la souris et le focus encore sur l’icône quand elle part : la question suivante s’ouvre au focus, sans que la souris ait bougé', async () => {
+    const { n, pousser } = await pageDeVues(1280, vue(SEPT), fermer);
+    const [x, y] = await n.eval<[number, number]>(centre);
+    await n.clic(x, y);
+    await n.clic(x, y); // fermée pour de bon (« tue ») tant que la souris et le focus y sont
+    expect(await n.eval(`[document.activeElement.id, ${montre('#questions-liste')}]`)).toEqual(['questions-bouton', false]);
+    await pousser(vue([enVol('L1')]));
+    await pousser(vue([question('L1300', 300)]));
+    expect(await n.eval(`document.getElementById('questions').classList.contains('tue')`)).toBe(false);
+    await n.eval(`document.getElementById('questions-bouton').focus({ focusVisible: true })`);
+    expect(await n.eval(montre('#questions-liste'))).toBe(true);
+  }, 60_000);
+
+  it('Échap quand la bulle est montrée la ferme toujours (survol, focus) ; aria-expanded dit si elle est montrée', async () => {
+    const { n } = await pageDeVues(1280, vue(SEPT), fermer);
+    const etat = `new Promise((ok) => setTimeout(() => ok([document.getElementById('questions-bouton').getAttribute('aria-expanded'), ${montre('#questions-liste')}]), 30))`;
+    expect(await n.eval(etat)).toEqual(['false', false]);
+    const [x, y] = await n.eval<[number, number]>(centre);
+    await n.souris(x, y);
+    expect(await n.eval(etat)).toEqual(['true', true]);
+    await n.touche('Escape');
+    expect(await n.eval(etat)).toEqual(['false', false]);
+    await n.souris(5, 1000);
+    expect(await n.eval(etat)).toEqual(['false', false]);
+    await n.touche('Tab');
+    expect(await n.eval(etat)).toEqual(['true', true]);
+    await n.touche('Escape');
+    expect(await n.eval(etat)).toEqual(['false', false]);
+    await n.touche('Tab');
+    expect(await n.eval(`[document.getElementById('questions').contains(document.activeElement)]`)).toEqual([false]);
+    expect(await n.eval(etat)).toEqual(['false', false]);
+  }, 60_000);
+
+  it('D-87 : bulle ouverte au clavier, une réponse à une autre question garde le focus et la bulle ; la question qui a le focus répondue, le focus passe à la suivante', async () => {
+    const { n, pousser } = await pageDeVues(1280, vue(SEPT), fermer);
+    await n.touche('Tab');
+    await n.touche('Tab');
+    await n.touche('Tab'); // la 2e question, L1102, ouverte par le seul focus (pas de clic)
+    await n.eval(`document.activeElement.dataset.marque = 'x'`);
+    const lire = `[document.activeElement.textContent, document.activeElement.dataset.marque ?? null, ${montre('#questions-liste')}, document.querySelectorAll('#questions-liste > div').length]`;
+    expect(await n.eval(lire)).toEqual(['cadence:L1102', 'x', true, 7]);
+    await pousser(vue(SEPT.filter((r) => r.lot !== 'L1101'))); // une autre est répondue
+    expect(await n.eval(lire)).toEqual(['cadence:L1102', 'x', true, 6]);
+    // sa commande change (relancée ailleurs) : le texte suit, le focus reste sur le même nœud
+    await pousser(vue(SEPT.filter((r) => r.lot !== 'L1101').map((r) => (r.lot === 'L1102' ? { ...r, reprendre: 'cadence run --reponse neuf "…"' } : r))));
+    expect(await n.eval(lire)).toEqual(['cadence:L1102', 'x', true, 6]);
+    expect(await n.eval(`document.activeElement.parentElement.querySelector('code').textContent`)).toBe('cadence run --reponse neuf "…"');
+    await pousser(vue(SEPT.filter((r) => r.lot !== 'L1101' && r.lot !== 'L1102'))); // elle est répondue : le focus passe à la suivante
+    expect(await n.eval(lire)).toEqual(['cadence:L1103', null, true, 5]);
+    await pousser(vue(SEPT.slice(6))); // toutes sauf la dernière : le focus passe à la seule qui reste
+    expect(await n.eval(lire)).toEqual(['cadence:L1107', null, true, 1]);
+    await pousser(vue([question('L1400', 300)])); // la dernière répondue, une autre arrivée : le focus va à la nouvelle
+    expect(await n.eval(lire)).toEqual(['cadence:L1400', null, true, 1]);
+  }, 60_000);
+
+  it('D-87 : l’ordre change autour du run qui a le focus (une question plus ancienne arrive, une autre recule) : ordre juste, focus et bulle gardés ; sans focus aussi', async () => {
+    const { n, pousser } = await pageDeVues(1280, vue(SEPT.slice(0, 4)), fermer);
+    const ordre = `[...document.querySelectorAll('#questions-liste [data-run]')].map((e) => e.textContent)`;
+    await n.touche('Tab');
+    await n.touche('Tab');
+    await n.touche('Tab');
+    await n.eval(`document.activeElement.dataset.marque = 'x'`);
+    const lire = `[document.activeElement.textContent, document.activeElement.dataset.marque ?? null, ${montre('#questions-liste')}]`;
+    expect(await n.eval(lire)).toEqual(['cadence:L1102', 'x', true]);
+    // L1104 reposée il y a 13 jours (la plus ancienne), une neuve d'il y a 20 j avant tout, une d'il y a 5 h à la fin ; L1101 reposée récemment
+    const [a, b, c, d] = SEPT;
+    const plus = [question('L1600', 20 * 24 * 60), { ...d!, dernier: il(13 * 24 * 60) }, b!, c!, { ...a!, dernier: il(6 * 60) }, question('L1601', 5 * 60)];
+    await pousser(vue(plus));
+    expect(await n.eval(ordre)).toEqual(['cadence:L1600', 'cadence:L1104', 'cadence:L1102', 'cadence:L1103', 'cadence:L1101', 'cadence:L1601']);
+    expect(await n.eval(lire)).toEqual(['cadence:L1102', 'x', true]);
+    // sans focus dans la bulle (ouverte au clic) : l'ordre suit aussi
+    await n.eval(`document.getElementById('questions-bouton').click(); document.getElementById('questions-bouton').click(); document.activeElement.blur()`);
+    await pousser(vue([...plus].reverse().map((r, i) => ({ ...r, dernier: il((10 - i) * 60) }))));
+    expect(await n.eval(ordre)).toEqual(['cadence:L1601', 'cadence:L1101', 'cadence:L1103', 'cadence:L1102', 'cadence:L1104', 'cadence:L1600']);
+  }, 60_000);
+
+  it('D-87 : deux runs du même id sur deux machines sont deux lignes ; une ligne sans commande n’en garde pas une ancienne', async () => {
+    const a = question('L1500', 300), b = { ...a, machine: 'autre' };
+    const vue2 = (runs: RunSalle[][]) => vue([], { machines: runs.map((rs, i) => ({ nom: i ? 'autre' : 'big', libelle: '', lire: 'local', runs: rs }) as MachineSalle) });
+    const { n, pousser } = await pageDeVues(1280, vue2([[a], [b]]), fermer);
+    const lire = `[...document.querySelectorAll('#questions-liste > div')].map((d) => [d.querySelector('[data-run]').dataset.run, d.querySelector('code:not([hidden])')?.textContent ?? null])`;
+    expect(await n.eval(lire)).toEqual([['big/cadence-L1500', a.reprendre], ['autre/cadence-L1500', a.reprendre]]);
+    await pousser(vue2([[{ ...a, statut: 'attend', raison: 'quota atteint', reprendre: undefined }], [b]]));
+    expect(await n.eval(lire)).toEqual([['big/cadence-L1500', 'cadence run --reponse cadence-L1500 "…"'], ['autre/cadence-L1500', a.reprendre]]);
+  }, 60_000);
+
+  it('la bulle est un groupe nommé (un nom sur un div sans rôle est ignoré)', async () => {
+    const { n } = await pageDeVues(1280, vue(SEPT), fermer);
+    expect(await n.eval(`[document.getElementById('questions-liste').getAttribute('role'), document.getElementById('questions-liste').getAttribute('aria-label')]`))
+      .toEqual(['group', 'Questions de runs en attente, pour le lead']);
+  }, 60_000);
+});

@@ -166,6 +166,8 @@ body.faux #chiffres,body.faux #sous-titre,body.faux #carte-bloc,body.faux #bord,
 .lr .d{font:12px "B612 Mono",monospace;color:var(--dim);white-space:nowrap}
 .lr .e{grid-column:2/4;font:12px "B612 Mono",monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lr.vol .av,.lr.vol .e{color:var(--green)}.lr.attend .av,.lr.attend .e{color:var(--amber)}.lr.bloque .av,.lr.bloque .e{color:var(--red)}.lr.fini .av,.lr.fini .e{color:var(--mag)}.lr.fini.sans .av,.lr.fini.sans .e{color:var(--dim)}
+/* L1189 (D-71) : une question s'adresse au lead, son texte est gris (l'avion garde l'ambre de son état) */
+.lr.attend.pour-lead .e{color:var(--dim)}
 .lr.grise .av,.lr.grise .e,.lr.grise .n{color:var(--dim)}
 .machine .libre{font-size:13px;color:var(--dim);margin:4px 0}
 .machine .libre.inconnu{color:var(--amber)}

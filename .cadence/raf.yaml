@@ -7010,7 +7010,9 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-08
-    review: { date: 2026-12-16, verdict: "non conforme : revue auto 4df95f0f043d8d49588f61cf8101ef6599b5d2ef (.cadence/revues/cadence-L1105.md), reporté sur main 0067cf067", commit: 0067cf067ee9ba477ed78980a89e0e13cfd58bf2, time: "14:01" }
+    review: { date: 2026-12-16, verdict: "non conforme : revue auto f9a9fb89330c579a6c8fda501779c8aa03c62c76 (.cadence/revues/cadence-L1105.md), reporté sur main 670a8236b", commit: 670a8236bb1d08a1126d2af444b7e0bc8d8cfa6b, time: "14:51" }
+    prior_reviews:
+      - { date: 2026-12-16, verdict: "non conforme : revue auto 4df95f0f043d8d49588f61cf8101ef6599b5d2ef (.cadence/revues/cadence-L1105.md), reporté sur main 0067cf067", commit: 0067cf067ee9ba477ed78980a89e0e13cfd58bf2, time: "14:01" }
   - id: L1106
     title: "release : le brouillon de whats-new réécrit mal les liens ([docs/qualite.md](../../docs/qualite.md)) et recopie le chemin hérité du plan (migrate R7) — 3.1.0 refusée dans son clone le 08-12, formes écrites à la main (1476d5e2) ; contrôler check-links + planMigration avant le rejeu CI, borner le paragraphe long (87 Ko)"
     status: todo

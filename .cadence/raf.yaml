@@ -7032,10 +7032,14 @@ lots:
     finished: 2026-12-16
   - id: L1107
     title: "cadence suivant --tous : rendre tous les lots tirables d'un projet, dans l'ordre et avec les filtres du tirage, en JSON stable — vécu 08-12 : le moteur des lots du dossier parent importait dist/plan-config.js, dist/tirage.js… pour avoir le 2e lot quand le 1er est pris ; la 3.1.0 les a rangés dans plan/, porte/, lead/ et le moteur a fait des TROU toute la matinée avec ~170 lots prêts. Mesure : aucun script hors du paquet n'importe dist/ ; 0 TROU « rien de tirable » quand le tour liste des tirables"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-08
-    review: { date: 2026-12-16, verdict: "non conforme : revue auto 28a349e64de6bb0ba922ab749a3ff9d3e5d7c405 (.cadence/revues/cadence-L1107.md), reporté sur main 56fab5724", commit: 56fab5724efd25f0721a88300672ec904d6c50f1, time: "15:29" }
+    review: { date: 2026-12-16, verdict: "conforme : revue auto 25aa8ccab71c586d868a55b33c1045c330efefc4 (.cadence/revues/cadence-L1107.md), reporté sur main 78376ee0a", commit: 78376ee0a0dc17710df26bd46953c8d9b2a9741e, time: "19:00" }
+    prior_reviews:
+      - { date: 2026-12-16, verdict: "non conforme : revue auto 28a349e64de6bb0ba922ab749a3ff9d3e5d7c405 (.cadence/revues/cadence-L1107.md), reporté sur main 56fab5724", commit: 56fab5724efd25f0721a88300672ec904d6c50f1, time: "15:29" }
+    started: 2026-12-16
+    finished: 2026-12-16
   - id: L1108
     title: "L1108 analyse : les fichiers de .cadence/ ne comptent jamais dans la mesure des directives de formatage (issue #80, retour du pro)"
     status: done

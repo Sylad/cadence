@@ -1,17 +1,21 @@
 {
-  "id": "D-65",
-  "texte": "hud lots marche toujours? je ne vois plus la liste des projets (d'ailleurs, l'alignement a été revue, et les projet fini sont revenus?)",
-  "date": "2026-12-12",
-  "etat": "ouverte",
-  "preuve": "",
-  "lots": [
-    "L1164",
-    "L1171"
-  ],
-  "precisions": [
-    {
-      "date": "2026-12-12",
-      "texte": "15 h 40, Sylvain (capture du panneau) : « ok les projet sont revenu, mais: on a toujours perdu l'alignement, et les projets qui ont tout leur lots clots n'apparaissent toujours pas »"
-    }
-  ]
+ "id": "D-65",
+ "texte": "hud lots marche toujours? je ne vois plus la liste des projets (d'ailleurs, l'alignement a été revue, et les projet fini sont revenus?)",
+ "date": "2026-12-12",
+ "etat": "ouverte",
+ "preuve": "",
+ "lots": [
+  "L1164",
+  "L1171"
+ ],
+ "precisions": [
+  {
+   "date": "2026-12-12",
+   "texte": "15 h 40, Sylvain (capture du panneau) : « ok les projet sont revenu, mais: on a toujours perdu l'alignement, et les projets qui ont tout leur lots clots n'apparaissent toujours pas »"
+  },
+  {
+   "date": "2026-12-16",
+   "texte": "17 h 39, Sylvain (capture du panneau) : « ok ca c'est revenu, malheureusement les projets fini sont toujours disparut » puis « et l'alignement pas fixé non plus » — L1171 resté en file 4 jours, mis en tête du moteur le 16-12."
+  }
+ ]
 }

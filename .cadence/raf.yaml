@@ -7197,7 +7197,7 @@ lots:
     status: todo
     estimate: 0.5
     created: 2026-12-11
-    review: { date: 2026-12-16, verdict: "non conforme : revue auto d4009bd0a44424000735ae56a2cabc02abd024de (.cadence/revues/cadence-L1135.md), reporté sur main 76761ec00", commit: 76761ec005cd4904accf7731ec2f4f06517714d4, time: "17:09" }
+    review: { date: 2026-12-16, verdict: "non conforme : revue auto d4009bd0a44424000735ae56a2cabc02abd024de (.cadence/revues/cadence-L1135.md), reporté sur main c721562bb", commit: 76761ec005cd4904accf7731ec2f4f06517714d4, time: "18:20" }
   - id: L1136
     title: "Lot qui cite le banc (« vérifié sur le banc » dans le titre ou les notes) : ne pas le laisser finir intègre sans preuve de banc — état « banc dû » après l'intégration, joué par le lead avant raf review, ou porte qui exige une preuve de banc nommée par le lot (compte pro, 10-12 : 4 corrections de revue sur 8 pour banc non joué ou test -banc manquant)"
     status: todo

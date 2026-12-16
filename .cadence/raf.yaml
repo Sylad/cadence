@@ -6973,6 +6973,7 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-07
+    review: { date: 2026-12-16, verdict: "non conforme : revue auto 750c8b04479ea2e02c6fa1ce038d08d66fd9f8c2 (.cadence/revues/cadence-L1100.md), reporté sur main 2c9cd1d3f", commit: 2c9cd1d3f96661f3517a7b9306a5e9f1c140dff2, time: "13:40" }
   - id: L1101
     title: "Banc complet du 07-12 (b81debdadf54) arrêté au pré-vol : séquence aether-b68 étape 2, bras cadence-run (c1), fuite certaine = le dossier du banc lui-même (runs/2026-12-07-1938-b81debdadf54-prevol/aether-b68, sur mini-blue). Le patch c1 ne cite pas ce chemin : trouver l'appel d'outil qui l'a cité (transcripts du bras, chercherFuites, src/bench/fuites.ts) et trancher vraie fuite (corriger le bras ou le hook) ou faux positif (corriger la règle, test qui rejoue la ligne). Mesure : rebanc complet sans rouge au pré-vol."
     status: done

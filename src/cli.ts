@@ -34,6 +34,7 @@ import { canalLine, distTags, releaseStable } from './release/release-stable.js'
 import { buildCtx, parseCli, type Ctx, type EarlyCtx, type Io } from './cli/context.js';
 import { withDerivedHint } from './cli/derived-hint.js';
 import { RUN_SESSION_VAR } from './proc.js';
+import { estPreuveDeBanc } from './plan/banc-preuve.js';
 import { imprimerIdentite } from './empreinte-du-code.js';
 
 export type { Io } from './cli/context.js';
@@ -326,6 +327,17 @@ function beforePlan(command: string, argv: string[], base: EarlyCtx): number | P
 const DEPTH_OK = new Set(['session', 'config']);
 const TOUR_DEPTH = new Set(['lead', 'suivant', 'moteur']);
 
+/** Ce qu'une session lancée par cadence ne fait pas à la place du lead : clore, noter un verdict, livrer, ni (L1136) poser une preuve de banc. */
+function refuseLeadOnly(command: string, rest: string[], env: NodeJS.ProcessEnv): void {
+  const run = env[RUN_SESSION_VAR];
+  if (!run) return;
+  if (LEAD_ONLY.has(command)) throw new RafError(`${command} refusé dans une session de run (${run}) : c'est le travail du lead`);
+  // la preuve de banc dit que le lead a joué le banc ; un run qui la poserait lui-même passerait la garde de raf done sans banc
+  if (command === 'note' && estPreuveDeBanc(rest.slice(1).join(' '))) {
+    throw new RafError(`preuve de banc refusée dans une session de run (${run}) : le lead joue le banc et la note`);
+  }
+}
+
 function dispatch(argv: string[], io: Io): number | Promise<number> {
   const { values, positionals } = parseCli(argv);
   const [command, ...rest] = positionals;
@@ -338,9 +350,7 @@ function dispatch(argv: string[], io: Io): number | Promise<number> {
   const today: Day = io.env.RAF_TODAY ?? toDay(io.now());
   if (!isDay(today)) throw new RafError(`RAF_TODAY invalide : ${today} (attendu AAAA-MM-JJ)`);
   // Avant la mise en attente : un done, review ou ux d'une session lancée par cadence ne passe pas par le plan en attente pour être joué plus tard.
-  if (io.env[RUN_SESSION_VAR] && LEAD_ONLY.has(command)) {
-    throw new RafError(`${command} refusé dans une session de run (${io.env[RUN_SESSION_VAR]}) : c'est le travail du lead`);
-  }
+  refuseLeadOnly(command, rest, io.env);
   const base = { rest, values, io, today, root: gitRoot(io.cwd) ?? io.cwd };
   const early = beforePlan(command, argv, base);
   if (early !== null) return early;

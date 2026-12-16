@@ -1,6 +1,6 @@
 // Les commandes qui écrivent le plan, un lot à la fois.
 import { relative } from 'node:path';
-import { refuseRedAcceptation, refuseUnevaluatedPlugin } from '../plan/raf-close-checks.js';
+import { refuseBancDu, refuseRedAcceptation, refuseUnevaluatedPlugin } from '../plan/raf-close-checks.js';
 import { avisDeDemarrage } from '../plan/critere-ouvert-avis.js';
 import { statusCommand } from '../plan/raf-status.js';
 import { audit, isNonConformingVerdict, lotWork, planCommits, unreviewedWork } from '../plan/audit.js';
@@ -44,6 +44,7 @@ export function cmdSetStatus(c: Ctx, commandes: ReadonlySet<string>): number | P
   if (status === 'done' && !rest[0].includes('/')) {
     refuseRedAcceptation(root, configPath, rest[0], !!values.force, io.err);
     refuseUnevaluatedPlugin({ root, configPath, plan, lot: rest[0], force: !!values.force, warn: io.err });
+    refuseBancDu({ root, plan, lot: rest[0], force: !!values.force, warn: io.err });
   }
   // Le plan ne lit pas git : lui dire combien de commits du lot sa revue ne couvre pas quand elle est exigée.
   const unreviewed = status === 'done' && plan.reviewSince && !plan.readonly && !values.force ? unreviewedWork(plan, root, rest[0]) : 0;

@@ -6,6 +6,8 @@
 // L1104 : avant raf done, les cas d'éval que le lot touche (clé `evals`) sans verdict vert sont joués (`cadence eval`). Une revue « non conforme »
 // récente : le code est reporté de même (tests ciblés verts), sinon laissé (« à refaire depuis main ») ; la revue est notée au plan (`raf review`),
 // et la correction passe en tête du moteur (moteur-corrections.ts) — jusqu'au 3e non conforme du jour du lot : alors SUITE au lead.
+// L1136 : un lot qui cite le banc sans preuve de banc à la tête (banc-preuve.ts) reste reporté, tests ciblés verts, mais ni raf review ni raf done :
+// « SUITE … au lead : banc dû — … », le lead joue le banc, le note, puis note la revue et clôt.
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -15,6 +17,7 @@ import { planLoader, readPlanConfig } from '../plan/plan-config.js';
 import { printUncommittedPlan } from '../plan/plan-uncommitted.js';
 import type { Plan } from '../plan/plan.js';
 import { evalRefusal, readEvalEntries } from '../lot-evals.js';
+import { bancDu } from '../plan/banc-preuve.js';
 import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
 import { cleLot, ecrireEtat, journaliser, jourLocal, lireJournal, porteurIci, type EtatMoteur, type Lance } from './moteur-etat.js';
 
@@ -132,7 +135,8 @@ function corriger(p: SuiviIntegrations, l: Lance, r: { sha: string; dit: string;
 function noter(p: SuiviIntegrations, l: Lance, r: Issue): void {
   const a = p.horloge().toISOString(), lot = cleLot(l.projet, l.lot);
   if ('suite' in r) {
-    l.integration = { a, suite: r.suite };
+    // L1136 : « banc dû », le code reste reporté (sha) et le lot ouvert au plan
+    l.integration = { a, suite: r.suite, ...(r.sha ? { sha: r.sha } : {}) };
     journaliser(p.home, { a, type: 'suite', projet: l.projet, lot: l.lot, cause: r.suite });
     p.lignes.push(`SUITE ${lot} au lead : ${r.suite}`);
   } else {
@@ -153,7 +157,7 @@ interface Report {
   verdict: 'conforme' | 'non conforme';
 }
 /** `refaire` (non conforme) : le code n'est pas sur la branche courante, la correction refait le lot depuis elle. */
-type Issue = { sha: string; dit: string; refaire?: boolean } | { suite: string };
+type Issue = { sha: string; dit: string; refaire?: boolean } | { suite: string; sha?: string };
 
 /** Joue `args` (git ou sh) dans le dépôt, commit marqué programme de cadence ; rend la cause d'un échec, null s'il réussit. */
 function jouer(r: Report, cmd: string, args: string[]): string | null {
@@ -205,8 +209,13 @@ function reporter(r: Report): Issue {
   const tete = tryGit(depot, ['rev-parse', 'HEAD'])!;
   if (r.verdict === 'non conforme') return reportNonConforme(r, { branche, base, avant, tete, n: commits.length });
   const suite = apresReport(r, branche, base, tete);
-  if (typeof suite !== 'string') return { sha: suite.sha, dit: `${commits.length} commit(s) reporté(s) sur ${branche} ${suite.dit}` };
+  if (typeof suite !== 'string') return issueReportee(suite, `${commits.length} commit(s) reporté(s) sur ${branche}`);
   return { suite: `${suite} ; ${annuler(r, branche, avant, tete).dit}` };
+}
+
+/** L'issue d'un report gardé : intégré (`dit`), ou L1136 « banc dû » au lead, le code reporté (`banc`). */
+function issueReportee(r: { sha: string; dit: string } | { sha: string; banc: string }, reporte: string): Issue {
+  return 'banc' in r ? { sha: r.sha, suite: `banc dû — ${reporte} ${r.banc}` } : { sha: r.sha, dit: `${reporte} ${r.dit}` };
 }
 
 /**
@@ -315,7 +324,7 @@ function gardePlan(r: Report): { remettre: (cause: string) => string } {
  * Après le report : tests ciblés, raf review (sur le lot parent d'une sous-tâche, raf refuse la sienne), raf done, commit du plan. Rend la cause
  * d'un échec ; les fichiers que raf a modifiés sans commit sont alors remis (ceux qu'un autre modifiait déjà avant raf restent).
  */
-function apresReport(r: Report, branche: string, base: string, tete: string): string | { sha: string; dit: string } {
+function apresReport(r: Report, branche: string, base: string, tete: string): string | { sha: string; dit: string } | { sha: string; banc: string } {
   const { depot, lot, sha, env, cli } = r;
   const t = testsCibles(r, base, tete);
   if (t.rouge) return t.rouge;
@@ -323,9 +332,14 @@ function apresReport(r: Report, branche: string, base: string, tete: string): st
   if (evals) return evals;
   const modifie = planModifie(r);
   if (modifie) return modifie;
+  const verdict = `conforme : revue auto ${court(sha)} (${relative(dirname(depot), r.fichier)}), reporté sur ${branche} ${court(tete)}`;
+  const banc = bancALaTete(r);
+  if (banc) {
+    const id = lot.split('/')[0]!;
+    return { sha: tete, banc: `${court(tete)}, ${t.dit}, plan non touché ; ${banc} ; puis raf review ${id} "${verdict}" et raf done ${id}` };
+  }
   // le contenu exact du plan avant raf, remis tel quel au moindre échec
   const { remettre } = gardePlan(r);
-  const verdict = `conforme : revue auto ${court(sha)} (${relative(dirname(depot), r.fichier)}), reporté sur ${branche} ${court(tete)}`;
   const rv = cli('raf', ['review', lot.split('/')[0]!, verdict], depot, env);
   if (rv.code !== 0) return remettre(`raf review refusé (${derniere(rv.sortie)})`);
   const done = cli('raf', ['done', lot], depot, env);
@@ -337,6 +351,19 @@ function apresReport(r: Report, branche: string, base: string, tete: string): st
   if (refus) return remettre(`commit du plan refusé (${refus})`);
   const fin = tryGit(depot, ['rev-parse', 'HEAD'])!;
   return { sha: fin, dit: `${court(tete)}, ${t.dit}, plan à done ${commande ? `commité ${court(fin)}` : 'sans commit'}` };
+}
+
+/**
+ * L1136 : le lot (pas une sous-tâche : raf done du lot parent tient la garde) cite le banc sans preuve à la tête reportée (une preuve notée sur la
+ * branche du run ne vaut que si le report a gardé le même commit) : rend ce que dit `bancDu`, lu sur le plan commité de la branche courante.
+ */
+function bancALaTete(r: Report): string | null {
+  if (r.lot.includes('/')) return null;
+  try {
+    return bancDu(planLoader(r.depot)(), r.depot, r.lot);
+  } catch (e) {
+    return `preuve de banc illisible (${(e as Error).message})`;
+  }
 }
 
 const etatDesTests = (t: Rendu): string => {

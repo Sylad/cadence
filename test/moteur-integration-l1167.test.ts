@@ -279,3 +279,63 @@ describe('L1167/t4 — intégration d\'une revue conforme par le moteur', () => 
     expect(g(depot, 'rev-parse', 'HEAD')).toBe(avant);
   });
 });
+
+describe('L1136 — lot qui cite le banc, intégré par le moteur', () => {
+  /** Le titre de L1 cite le banc, commité. */
+  const citeLeBanc = (depot: string): void => {
+    const plan = Plan.load(join(depot, '.cadence/raf.yaml'));
+    plan.setTitle('L1', 'alpha un, vérifié sur le banc', '2026-12-12');
+    plan.save();
+    g(depot, 'commit', '-qam', 'plan: L1 titre');
+  };
+  const raf = async (depot: string, ...argv: string[]): Promise<{ code: number; err: string }> => {
+    const err: string[] = [];
+    try {
+      return { code: await run(argv, { cwd: depot, env: env(), out: () => {}, err: (x) => err.push(x), now: () => plus(20) }), err: err.join('\n') };
+    } catch (e) {
+      return { code: 1, err: (e as Error).message };
+    }
+  };
+
+  it('banc dû : code reporté et gardé, plan non touché (ni revue ni done), « SUITE … banc dû » une fois ; le lead joue la ligne, le lot se clôt', async () => {
+    const { p, depot } = await parent();
+    citeLeBanc(depot);
+    const sha = brancheDuRun(depot, 'x.test.ts', 'vert\n');
+    // main avance pendant le run : le report fait un nouveau commit, autre que celui de la branche relue
+    writeFileSync(join(depot, 'autre.txt'), 'autre\n');
+    g(depot, 'add', 'autre.txt');
+    g(depot, 'commit', '-qm', 'chore: autre');
+    revueRendue(depot, sha, 'conforme');
+    const plan = readFileSync(join(depot, '.cadence/raf.yaml'), 'utf8');
+    const l = passe(p);
+    const tete = g(depot, 'rev-parse', 'HEAD');
+    const ligne = l.find((x) => x.startsWith('SUITE'));
+    expect(ligne, l.join('\n')).toMatch(new RegExp(`^SUITE alpha:L1 au lead : banc dû — 1 commit\\(s\\) reporté\\(s\\) sur main ${tete.slice(0, 9)}, 1 test\\(s\\) ciblé\\(s\\) verts, plan non touché ; `
+      + `L1 cite le banc .* jouer le banc au commit ${tete.slice(0, 12)}, puis raf note L1 "banc ${tete.slice(0, 12)} : <ce que le banc a montré>" ; `
+      + 'puis raf review L1 "conforme : revue auto .*" et raf done L1$'));
+    expect(g(depot, 'log', '--format=%s', '-1')).toBe('feat(L1): x');
+    expect(tete).not.toBe(sha);
+    expect(readFileSync(join(depot, '.cadence/raf.yaml'), 'utf8')).toBe(plan);
+    expect(statut(depot)).not.toBe('done');
+    expect(lireEtat(home).lances[0]!.integration).toMatchObject({ sha: tete, suite: expect.stringMatching(/^banc dû/) });
+    expect(l.some((x) => x.startsWith('INTÉGRÉ'))).toBe(false);
+    expect(passe(p).filter((x) => /^(INTÉGRÉ|SUITE)/.test(x))).toEqual([]);
+    expect(g(depot, 'rev-parse', 'HEAD')).toBe(tete);
+    // la preuve au sha de la branche du run (avant report) ne vaut pas : le banc se joue sur le code intégré
+    expect((await raf(depot, 'note', 'L1', `banc ${sha} : vert sur la branche du run`)).code).toBe(0);
+    expect((await raf(depot, 'done', 'L1')).err).toContain(`le dernier commit du lot est ${tete.slice(0, 12)}`);
+    expect((await raf(depot, 'note', 'L1', `banc ${tete.slice(0, 12)} : 12/12 verts`)).code).toBe(0);
+    const verdict = ligne!.match(/raf review L1 "([^"]+)"/)![1]!;
+    expect((await raf(depot, 'review', 'L1', verdict)).code).toBe(0);
+    const done = await raf(depot, 'done', 'L1');
+    expect(done.err).toBe('');
+    expect(statut(depot)).toBe('done');
+  });
+
+  it('une sous-tâche d\'un lot qui cite le banc s\'intègre comme avant : raf done du lot parent tient la garde', async () => {
+    const { p, depot } = await parent('on', { tache: true });
+    citeLeBanc(depot);
+    revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme', 'L1/t1');
+    expect(passe(p).find((x) => x.startsWith('INTÉGRÉ'))).toMatch(/^INTÉGRÉ alpha:L1\/t1 : /);
+  });
+});

@@ -4,6 +4,7 @@ import { redAcceptations } from '../acceptation/accept.js';
 import { evalRefusal, filesOfCommits, readEvalEntries } from '../lot-evals.js';
 import { type Plan, RafError } from './plan.js';
 import { lotWork } from './audit.js';
+import { bancDu } from './banc-preuve.js';
 
 /**
  * Un lot ne se clôt pas avec une acceptation à vert: false (verrou des tests d'acceptation) :
@@ -45,6 +46,14 @@ export function refuseUnevaluatedPlugin(c: { root: string; configPath: string; p
   if (!entries.length) return;
   const repo = gitRoot(c.root) ?? c.root;
   const text = evalRefusal(repo, entries, c.lot, filesOfCommits(repo, lotWork(c.plan, c.root, c.lot).map((w) => w.sha)));
+  if (!text) return;
+  if (!c.force) throw new RafError(`${text} (--force pour passer outre)`);
+  c.warn(`avertissement : ${text}`);
+}
+
+/** L1136 : un lot qui cite le banc ne se clôt pas sans preuve de banc à son dernier commit (`bancDu`) ; `--force` n'en fait qu'un avertissement. */
+export function refuseBancDu(c: { root: string; plan: Plan; lot: string; force: boolean; warn: (line: string) => void }): void {
+  const text = bancDu(c.plan, gitRoot(c.root) ?? c.root, c.lot);
   if (!text) return;
   if (!c.force) throw new RafError(`${text} (--force pour passer outre)`);
   c.warn(`avertissement : ${text}`);

@@ -7525,6 +7525,8 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-14
+    notes:
+      - { date: 2026-12-16, text: "16-12 15 h 10, D-70 (Sylvain : « ok reco ») : le compteur « livrés N · clos M · en correction K » du jour s'affiche aussi dans la salle des machines (en-tête), pas seulement dans la barre ; et la salle compte ses ouvertures de page (une ligne par chargement de la page, horodatée, dans un journal local) pour juger son usage le 23-12. En tête du moteur." }
   - id: L1187
     title: "Moteur : un lot dont le plan cite des pièces hors dépôt (maquette, spec) part avec ces pièces en --piece, ou n'est pas tiré (vécu pro 14-12 : L284 lancé sans maquette ni spec, arrêté en question)"
     status: todo

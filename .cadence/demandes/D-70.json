@@ -1,0 +1,9 @@
+{
+  "id": "D-70",
+  "texte": "ok reco",
+  "date": "2026-12-16T15:09:00+01:00",
+  "etat": "ouverte",
+  "preuve": null,
+  "contexte": "réponse à la recommandation du lead sur la salle des machines, après « la salle des machine ne répond plus, c'est normal? je commence a doutere sdee son utilité. ca ne bougee pas beaucoup, est-cee que ca aide vraiment à voir ou ca en est ? oui un pêu, on voit la progression dans le cycle. mais il n'ya pas de sensation de dynamisee, c'est un peu triste. » — recommandation acceptée : (1) compteur des lots livrés du jour (L1186) en tête, dans la barre ET dans la salle ; (2) la salle tourne en service et ne s'éteint plus seule ; (3) la salle est jugée le 2026-12-23 sur son usage mesuré (nombre d'ouvertures de la page), retirée sinon",
+  "lots": ["L1186"]
+}

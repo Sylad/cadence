@@ -89,6 +89,43 @@ describe('L1105 : le verrou changé avant le run est remis à niveau au départ'
   });
 });
 
+// Revue L1105 (mineur 2) : les deux premiers cas passent par « happy-dom absent », lu avant L1105 ; celui-ci ne se voit que par la lecture neuve
+// (même numéro, autre archive) et prouve qu'aucun jeton d'une URL resolved n'arrive dans l'état du run quand npm ci tombe.
+describe('L1105 revue : le départ voit une autre archive au même numéro, et ne recopie pas de jeton', () => {
+  const prive = (sha: string) => ({ version: '1.0.0', resolved: `git+https://x-access-token:ghp_SECRET@github.com/o/prive.git#${sha}` });
+  /** Le verrou commité veut prive au commit b2 ; l'arbre principal l'a installé au commit a1 (même numéro 1.0.0). */
+  function projetPrive(): string {
+    const repo = depot('test -f fait.txt');
+    writeFileSync(join(repo, 'package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages: { '': { name: 'x', dependencies: { prive: 'github:o/prive' } },
+      'node_modules/prive': prive('b2') } }));
+    installe(repo, 'prive', '1.0.0');
+    writeFileSync(join(repo, 'node_modules', '.package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages: { 'node_modules/prive': prive('a1') } }));
+    commit(repo, 'verrou');
+    return repo;
+  }
+
+  it('npm ci joué au lancement, run intégré', () => {
+    const repo = projetPrive(), { out } = io();
+    avecNpm(false, (npm) => {
+      const e = executerRun({ repo, demande: 'x', out, exec: fauxClaude([commite('fait.txt')]) });
+      expect(relire(e).etat).toBe('integre');
+      expect(npm()).toEqual([`${e.worktree} ci`]);
+    });
+  });
+
+  it('npm ci en échec : refusé au lancement à 0 $, la cause nomme l\'autre archive, sans le jeton nulle part dans l\'état', () => {
+    const repo = projetPrive(), { out, l } = io(), appels: unknown[] = [];
+    avecNpm(true, () => {
+      const e = executerRun({ repo, demande: 'x', out, exec: fauxClaude([commite('fait.txt')], appels as never) });
+      expect(relire(e)).toMatchObject({ etat: 'environnement-perime', cout_usd: 0, perime_au_lancement: true });
+      expect(relire(e).detail).toContain('prive 1.0.0 installé depuis une autre archive que celle du lockfile (source git+https://x-access-token:***@github.com/o/prive.git#a1');
+      expect(readFileSync(e.fichier, 'utf8')).not.toContain('ghp_SECRET');
+      expect(l.join('\n')).not.toContain('ghp_SECRET');
+    });
+    expect(appels).toHaveLength(0);
+  });
+});
+
 describe('L1105 : ce que le départ ne pouvait pas voir — la cible change son verrou pendant la session', () => {
   const pendantLaSession = (repo: string) => (cwd: string) => { integrerHappyDom(repo); commite('fait.txt')(cwd); };
 

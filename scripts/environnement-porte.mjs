@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { basename, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { marquer, verrouChange, verrouDeLInstallation, verrouRefuse } from './verrou-lot.mjs'; // L963 : verrou changé par le lot, npm ci avant la porte ; L1023 : verrou de la copie autre que celui de l'installation
-import { ecartsLockfile } from './ecarts-lockfile.mjs'; // (a) les écarts entre package-lock.json et node_modules (sortis de ce module par L1105)
+import { ecartsLockfile, sansSecrets } from './ecarts-lockfile.mjs'; // (a) les écarts entre package-lock.json et node_modules (sortis de ce module par L1105)
 
 export { ecartsLockfile };
 
@@ -461,7 +461,7 @@ function reprendreLesAnciens(dirs) {
 /** La cause d'un npm ci en échec (`ou` : dossier, code, temps, qui l'a joué), fin de sa sortie comprise ; L963 : `verrouRefuse` quand npm ci refuse
  * le verrou changé par le lot (un rouge du lot, la CI échouera pareil). */
 function causeEchec(p, r, ou) {
-  const fin = r.sortie.trimEnd().split('\n').slice(-FIN_SORTIE).map((l) => `      | ${l}`).join('\n');
+  const fin = sansSecrets(r.sortie).trimEnd().split('\n').slice(-FIN_SORTIE).map((l) => `      | ${l}`).join('\n');
   const cause = { probleme: `npm ci ${r.interrompu ? 'interrompu' : 'a échoué'} dans ${ou} parce que ${p.probleme}${fin ? ` :\n${fin}` : ''}`, remede: p.remede, ...(r.interrompu ? { interrompu: true } : {}) };
   return p.verrou && verrouRefuse(r.sortie) ? { ...cause, verrouRefuse: true } : cause;
 }

@@ -20,35 +20,51 @@ const nomDe = (cle) => cle.slice(cle.lastIndexOf('node_modules/') + 'node_module
  * (hors optionnels). Deux lectures réunies : node_modules/.package-lock.json (écrit par npm à chaque installation, tous les paquets), et le
  * package.json installé de chaque dépendance directe (node_modules/<nom>/package.json), qui ne dépend pas du lockfile caché : celui-ci peut dire
  * à jour un paquet installé à un autre majeur que le lockfile. L1105 : dans le lockfile caché, aussi les paquets que le verrou a retirés, et ceux
- * installés au même numéro depuis une autre archive (autreArchive) : deux verrous qui ne diffèrent que par là ne se confondent plus. [] quand
- * node_modules est à jour ou qu'on ne peut rien en dire (pas de node_modules, pas de lockfile v2+).
+ * installés au même numéro depuis une autre archive (autreArchive) : deux verrous qui ne diffèrent que par là ne se confondent plus. Revue L1105 :
+ * aussi les liens (workspace, dépendance file:) ajoutés, retirés ou vers une autre cible (ecartLien), et l'archive de ce qu'un sous-projet résout
+ * au-dessus (lockfile caché du node_modules où Node le trouve). [] quand node_modules est à jour ou qu'on ne peut rien en dire (pas de
+ * node_modules, pas de lockfile v2+). Aucune URL n'y est écrite avec ses identifiants (sansSecrets).
  */
 export function ecartsLockfile(dossier) {
   const verrou = lireJson(join(dossier, 'package-lock.json'));
   if (!verrou?.packages) return [];
-  if (!existsSync(join(dossier, 'node_modules'))) return ecartsResolus(dossier, verrou);
+  const caches = new Map();
+  if (!existsSync(join(dossier, 'node_modules'))) return ecartsResolus(dossier, verrou, caches);
   const ecarts = ecartsDuCache(verrou, lireJson(join(dossier, 'node_modules', '.package-lock.json')));
   for (const nom of directes(verrou)) {
     const cle = `node_modules/${nom}`, voulu = verrou.packages[cle];
     if (!voulu || ecarts.has(cle)) continue;
-    const e = ecart(cle, voulu, installeDirect(dossier, nom));
+    const e = ecart(cle, voulu, installeDirect(dossier, nom, caches));
     if (e) ecarts.set(cle, e);
   }
   return [...ecarts.values()];
 }
 
-/** Les écarts lus dans le lockfile caché de npm (`cache`), par clé : chaque paquet du verrou, puis (L1105) chaque paquet installé que le verrou a retiré. */
+/**
+ * Les écarts lus dans le lockfile caché de npm (`cache`), par clé : chaque paquet du verrou, puis (L1105) chaque paquet installé que le verrou a
+ * retiré, lien compris (revue L1105 : npm recopie les liens du verrou à l'identique dans son lockfile caché, `resolved` et `link`).
+ */
 function ecartsDuCache(verrou, cache) {
   const ecarts = new Map();
   if (!cache?.packages) return ecarts;
   for (const [cle, voulu] of Object.entries(verrou.packages)) {
-    const e = ecart(cle, voulu, cache.packages[cle]);
+    const e = voulu.link ? ecartLien(cle, voulu, cache.packages[cle]) : ecart(cle, voulu, cache.packages[cle]);
     if (e) ecarts.set(cle, e);
   }
   for (const [cle, installe] of Object.entries(cache.packages)) {
-    if (!verrou.packages[cle] && cle.includes('node_modules/') && !installe.link && !installe.inBundle) ecarts.set(cle, `${nomDe(cle)} ${installe.version ?? '?'} installé, absent du lockfile`);
+    if (verrou.packages[cle] || !cle.includes('node_modules/') || installe.inBundle) continue;
+    ecarts.set(cle, `${nomDe(cle)} ${installe.link ? `installé (lien vers ${installe.resolved ?? '?'})` : `${installe.version ?? '?'} installé`}, absent du lockfile`);
   }
   return ecarts;
+}
+
+/** Revue L1105 : l'écart d'un lien du verrou (workspace, dépendance file:) à ce que dit le lockfile caché ; null s'il pointe au même endroit. */
+function ecartLien(cle, voulu, installe) {
+  if (!cle.includes('node_modules/')) return null;
+  const nom = nomDe(cle), cible = voulu.resolved ?? '?';
+  if (!installe) return `${nom} absent (lien vers ${cible} au lockfile)`;
+  if (!installe.link) return `${nom} ${installe.version ?? '?'} installé, lien vers ${cible} au lockfile`;
+  return installe.resolved === voulu.resolved ? null : `${nom} lien vers ${installe.resolved ?? '?'} installé, vers ${cible} au lockfile`;
 }
 
 /**
@@ -58,8 +74,8 @@ function ecartsDuCache(verrou, cache) {
  * du dessus), une autre que rien ne résout est absente, comme dans un node_modules à lui ; quand aucune ne l'est, le dossier n'est pas jugé (un
  * sous-projet jamais installé).
  */
-function ecartsResolus(dossier, verrou) {
-  const lus = directes(verrou).map((nom) => ({ cle: `node_modules/${nom}`, voulu: verrou.packages[`node_modules/${nom}`], installe: installeDirect(dossier, nom) }))
+function ecartsResolus(dossier, verrou, caches) {
+  const lus = directes(verrou).map((nom) => ({ cle: `node_modules/${nom}`, voulu: verrou.packages[`node_modules/${nom}`], installe: installeDirect(dossier, nom, caches) }))
     .filter((x) => x.voulu);
   if (!lus.some((x) => x.installe)) return [];
   return lus.flatMap((x) => {
@@ -77,14 +93,19 @@ function directes(verrou) {
 /**
  * Le paquet `nom` tel que Node le trouve depuis `dossier` : son package.json sous le node_modules le plus proche en remontant les dossiers (un node_modules
  * qui ne garde que des caches, comme v2/ de cadence, laisse Node le chercher au-dessus) ; undefined s'il n'est nulle part. Un package.json illisible
- * n'est pas jugé.
+ * n'est pas jugé. Revue L1105 : son archive (intégrité, source) est lue dans le lockfile caché de ce node_modules (lu une fois par `caches`), seulement
+ * quand il y porte la même version que le package.json installé (un lockfile caché en retard ne dit rien de ce qui est là).
  */
-function installeDirect(dossier, nom) {
+function installeDirect(dossier, nom, caches) {
   for (let d = resolve(dossier); ; d = dirname(d)) {
     const f = join(d, 'node_modules', nom, 'package.json');
     if (existsSync(f)) {
       const pj = lireJson(f);
-      return pj ? { version: pj.version } : { version: undefined, illisible: true };
+      if (!pj) return { version: undefined, illisible: true };
+      const nm = join(d, 'node_modules');
+      if (!caches.has(nm)) caches.set(nm, lireJson(join(nm, '.package-lock.json'))?.packages ?? {});
+      const lu = caches.get(nm)[`node_modules/${nom}`];
+      return lu?.version === pj.version ? { version: pj.version, integrity: lu.integrity, resolved: lu.resolved } : { version: pj.version };
     }
     if (dirname(d) === d) return undefined;
   }
@@ -94,19 +115,76 @@ function installeDirect(dossier, nom) {
 function ecart(cle, voulu, installe) {
   if (!cle.includes('node_modules/') || voulu.link || voulu.inBundle) return null;
   if (!installe) return voulu.optional || voulu.devOptional ? null : `${nomDe(cle)} absent (${voulu.version ?? '?'} au lockfile)`;
-  if (installe.illisible) return null;
-  if (voulu.version && installe.version !== voulu.version) return `${nomDe(cle)} ${installe.version ?? '?'} installé, ${voulu.version} au lockfile`;
+  return installe.illisible ? null : ecartInstalle(nomDe(cle), voulu, installe);
+}
+
+/** L'écart d'un paquet installé (lien compris, revue L1105) au paquet du lockfile `voulu`, qui n'est pas un lien ; null s'il n'y en a pas. */
+function ecartInstalle(nom, voulu, installe) {
+  if (installe.link) return `${nom} installé en lien vers ${installe.resolved ?? '?'}, ${voulu.version ?? '?'} au lockfile`;
+  if (voulu.version && installe.version !== voulu.version) return `${nom} ${installe.version ?? '?'} installé, ${voulu.version} au lockfile`;
   const autre = autreArchive(voulu, installe);
-  return autre ? `${nomDe(cle)} ${installe.version ?? '?'} installé depuis une autre archive que celle du lockfile (${autre})` : null;
+  return autre ? `${nom} ${installe.version ?? '?'} installé depuis une autre archive que celle du lockfile (${autre})` : null;
 }
 
 /**
  * L1105 : au même numéro, le paquet installé (lu dans le lockfile caché) vient-il d'une autre archive que celle du verrou ? L'intégrité quand les
  * deux la portent (une source différente, un miroir du registre, ne compte pas : même archive) ; sinon (dépendance git, passée du registre à git),
  * la source (`resolved`, commit compris). Rend ce qui diffère, ou null ; rien n'est jugé quand l'un des deux ne dit rien (package.json installé seul).
+ * Revue L1105 : les sources se comparent sans leurs identifiants (un jeton renouvelé ne change pas l'archive) et se disent sans eux.
  */
 function autreArchive(voulu, installe) {
-  if (voulu.integrity && installe.integrity) return voulu.integrity === installe.integrity ? null : 'intégrité différente';
+  if (voulu.integrity && installe.integrity) return memeIntegrite(voulu.integrity, installe.integrity) === false ? 'intégrité différente' : null;
   if (!voulu.resolved || !installe.resolved) return null;
-  return voulu.resolved === installe.resolved ? null : `source ${installe.resolved}, ${voulu.resolved} au lockfile`;
+  const v = sansSecrets(voulu.resolved), i = sansSecrets(installe.resolved);
+  return v === i ? null : `source ${i}, ${v} au lockfile`;
+}
+
+const FORCE = ['sha512', 'sha384', 'sha256', 'sha1'];
+/** Les empreintes d'une intégrité SRI (« sha1-… sha512-… »), par algorithme. */
+const empreintes = (sri) => sri.trim().split(/\s+/).reduce((m, x) => {
+  const i = x.indexOf('-');
+  if (i > 0) m.set(x.slice(0, i), [...(m.get(x.slice(0, i)) ?? []), x.slice(i + 1).split('?')[0]]);
+  return m;
+}, new Map());
+
+/**
+ * Revue L1105 : deux intégrités SRI désignent-elles la même archive ? Comparées sur l'algorithme le plus fort qu'elles ont en commun (un vieux
+ * verrou en sha1 et un lockfile caché en sha512 ne se contredisent pas) ; null quand elles n'en ont aucun : rien n'est jugé.
+ */
+function memeIntegrite(a, b) {
+  const ea = empreintes(a), eb = empreintes(b), algo = FORCE.find((x) => ea.has(x) && eb.has(x));
+  return algo ? ea.get(algo).some((h) => eb.get(algo).includes(h)) : null;
+}
+
+const CLE_SECRETE = /token|auth|key|secret|sig|pass|cred/i;
+/**
+ * Revue L1105 : `texte` sans les identifiants de ses URL — mot de passe ou jeton de l'utilisateur (`https://x-access-token:***@`, `https://***@`,
+ * l'utilisateur d'une URL ssh, `git@`, reste lisible) et valeur d'un paramètre de jeton (`?token=***`). Pour une cause écrite dans l'état d'un run.
+ */
+export function sansSecrets(texte) {
+  return texte.split(/(\s+)/).map((mot) => sansParametreSecret(sansUtilisateur(mot))).join('');
+}
+
+/** Un mot sans le mot de passe ou le jeton d'utilisateur de son URL (`schéma://qui@hôte`) ; l'utilisateur seul d'une URL ssh reste. */
+function sansUtilisateur(mot) {
+  const i = mot.indexOf('://');
+  if (i < 0) return mot;
+  const schema = mot.slice(0, i + 3), reste = mot.slice(i + 3), fin = reste.indexOf('/') < 0 ? reste.length : reste.indexOf('/');
+  const at = reste.slice(0, fin).lastIndexOf('@');
+  if (at < 0) return mot;
+  const qui = reste.slice(0, at), deux = qui.indexOf(':');
+  const masque = deux >= 0 ? `${qui.slice(0, deux)}:***` : /ssh/i.test(schema) ? qui : '***';
+  return `${schema}${masque}${reste.slice(at)}`;
+}
+
+/** Un mot dont les paramètres d'URL au nom de jeton (token, auth, key, secret, sig, pass, cred) ont leur valeur masquée. */
+function sansParametreSecret(mot) {
+  const q = mot.indexOf('?');
+  if (q < 0) return mot;
+  const h = mot.indexOf('#', q) < 0 ? mot.length : mot.indexOf('#', q);
+  const parametres = mot.slice(q + 1, h).split('&').map((p) => {
+    const e = p.indexOf('=');
+    return e > 0 && e < p.length - 1 && CLE_SECRETE.test(p.slice(0, e)) ? `${p.slice(0, e)}=***` : p;
+  });
+  return `${mot.slice(0, q + 1)}${parametres.join('&')}${mot.slice(h)}`;
 }

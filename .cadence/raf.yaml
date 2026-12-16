@@ -7377,11 +7377,14 @@ lots:
     created: 2026-12-12
   - id: L1164
     title: "hud lots : le panneau n'affiche plus aucun projet (« Lots illisibles : cadence lead tour n'a pas répondu ») — vécu 12-12 14 h 13 (Sylvain : « hud lots marche toujours? je ne vois plus la liste des projets ») : cadence lead tour --json met 23,7 s sur 16 projets (machine chargée, 6 runs), le mod ne lui laisse que 20 s (mods/cadence-hud register.tsx:286). Mesurer où le tour passe son temps et le ramener sous quelques secondes (cache, lecture parallèle, appels gh/réseau hors du chemin du panneau) ; un délai dépassé garde la dernière lecture affichée, datée, au lieu d'effacer la liste (invariant 5). Puis vérifier sur capture l'alignement de la liste et que les projets finis restent masqués. Mesure : durée du tour sous charge, panneau jamais vide quand une lecture a déjà réussi."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-12
     notes:
       - { date: 2026-12-16, text: "16-12 17 h 35 : revu en vrai — cadence lead tour --json 32 s sur le dossier parent, délai du panneau 20 s (register.tsx:286). Copie installée passée à 60 s à la main (tmp/register.tsx.avant-delai) ; la source plugins/cadence-hud reste à 20 s. D-72 (même plainte) rattachée." }
+    review: { date: 2026-12-16, verdict: "conforme : revue auto bb32399b7de3cc100d6b6115d73aecba2df8f8e9 (.cadence/revues/cadence-L1164.md), reporté sur main f729100e4", commit: f729100e40aa908b542e81b9febcf8b116692fb4, time: "19:57" }
+    started: 2026-12-16
+    finished: 2026-12-16
   - id: L1165
     title: "banc : scripts/precision-relecteurs.mjs réécrit le relevé par deux filtrages simultanés (signalé par Codex, non revérifié) — vérifier et corriger ; hors périmètre de la revue L1087 du 12-12 (~/projects/developpeur/.cadence/revues/cadence-L1087.md)"
     status: todo

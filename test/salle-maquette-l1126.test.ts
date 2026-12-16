@@ -214,18 +214,19 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 maquette : le tableau des états, sur la
     expect(await n.eval(TRAITS)).toEqual([null, GRIS]);
   }, 60_000);
 
-  it('run en question : avion ambre, étiquette « question posée », bandeau léger sous le titre avec la commande pour répondre ; sans question, pas de bandeau', async () => {
+  it('run en question : avion ambre, étiquette « question posée » ; L1189 : plus de bandeau, une icône neutre « ? 1 » près du titre, la commande dans sa bulle ; sans question, pas d’icône', async () => {
     const q = run('tour', 'api', 'L2', 'Session', { statut: 'attend', raison: 'question posée', reprendre: 'cadence run --reponse api-L2 "…"' });
     const { n, pousser } = await ouvrir(vue([machine('tour', [run('tour', 'api', 'L1', 'Porte'), q])]));
     // L1126/t2 : un avion à Porte est ambre (couleur par étape de la maquette) ; la question se dit par son étiquette
     // spec v3, R5 : une question récente reste un avion ambre, « question posée », et ne prend pas de place du moteur (« hors place »)
     expect(await n.eval(AVIONS)).toEqual([['api-L1', AMBRE, 'api:L1'], ['api-L2', AMBRE, 'api:L2 · question posée · hors place']]);
-    expect(await n.eval(`[${montre('#question')}, document.querySelector('#question code').textContent, document.getElementById('question').textContent.includes('api:L2')]`))
-      .toEqual([true, 'cadence run --reponse api-L2 "…"', true]);
-    // sous le titre, au-dessus du ciel
-    expect(await n.eval(`(() => { const y = (s) => document.querySelector(s).getBoundingClientRect(); return y('.top').bottom <= y('#question').top && y('#question').bottom <= y('#carte-bloc').top; })()`)).toBe(true);
+    expect(await n.eval(`[${montre('#questions-bouton')}, document.getElementById('questions-n').textContent, document.querySelector('#questions-liste code').textContent,
+      document.getElementById('questions-liste').textContent.includes('api:L2'), document.getElementById('question')]`))
+      .toEqual([true, '1', 'cadence run --reponse api-L2 "…"', true, null]);
+    // dans l'en-tête, à côté du titre, au-dessus du ciel
+    expect(await n.eval(`(() => { const y = (s) => document.querySelector(s).getBoundingClientRect(); return y('#questions-bouton').bottom <= y('.top').bottom && y('#questions-bouton').bottom <= y('#carte-bloc').top; })()`)).toBe(true);
     await pousser(vue([machine('tour', [run('tour', 'api', 'L1', 'Porte'), { ...q, statut: 'vol', raison: '' }])]));
-    expect(await n.eval(montre('#question'))).toBe(false);
+    expect(await n.eval(montre('#questions-bouton'))).toBe(false);
     expect(await n.eval(AVIONS)).toEqual([['api-L1', AMBRE, 'api:L1'], ['api-L2', VERT, 'api:L2']]);
   }, 60_000);
 
@@ -240,7 +241,7 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 maquette : le tableau des états, sur la
   it('run abandonné (plus de 24 h sans bouger) : pas dans le ciel ; ligne repliée « N runs abandonnés » sous le ciel, avec la commande pour nettoyer', async () => {
     const vieux = (lot: string, h: number) => run('tour', 'api', lot, 'Porte', { statut: 'bloque', raison: 'porte rouge, corrections épuisées', fin: il(h * 60), dernier: il(h * 60) });
     // la limite, des deux côtés : 24 h moins une minute reste dans le ciel, 24 h plus une minute en sort ; un run en vol n'est jamais abandonné,
-    // une question non plus (spec v3, R5 : elle reste dans le bandeau tant qu'on n'y a pas répondu)
+    // une question non plus (spec v3, R5 : elle reste sous l'icône des questions tant qu'on n'y a pas répondu, L1189)
     const t = Date.now(), a = (min: number, statut: RunSalle['statut'] = 'bloque') => abandonne({ ...vieux('x', 0), statut, fin: undefined, dernier: il(min, t) } as RunSalle, t);
     expect([a(24 * 60 - 1), a(24 * 60 + 1), a(24 * 60 + 1, 'attend'), a(24 * 60 + 1, 'vol'), a(24 * 60 + 1, 'fini')]).toEqual([false, true, false, false, false]);
     const { n, pousser } = await ouvrir(vue([machine('tour', [run('tour', 'api', 'L1', 'Session'), vieux('L5', 30), vieux('L6', 50)])]));

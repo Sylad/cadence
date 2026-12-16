@@ -86,7 +86,7 @@ svg .arrive .anneaux{opacity:0;animation:apparait .3s ease-out .6s 1;animation-f
 .sous-ciel{margin:0;padding:8px 16px;border-top:1px solid var(--edge);font-size:14px;color:var(--dim)}
 .sous-ciel summary{cursor:pointer}
 .sous-ciel ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
-/* Le bandeau léger sous le titre : un run a posé une question, la commande pour répondre. */
+/* Le bandeau gris sous le titre (machines non lues). Les questions de runs n'ont plus de bandeau (L1189, D-71) : voir « .questions » plus bas. */
 .question{margin-top:14px;border:1px solid #4a3a12;background:#120e05;border-radius:6px;padding:6px 14px;font-size:14px;color:var(--amber);display:grid;gap:2px}
 .question[hidden],.panne[hidden],.sous-ciel[hidden],.connexion[hidden]{display:none}
 .question div{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}
@@ -134,7 +134,7 @@ svg .arrive .anneaux{opacity:0;animation:apparait .3s ease-out .6s 1;animation-f
 body:not(.charge) .squelette,body:not(.charge) .sq{display:none}
 body.charge #carte{display:none}
 /* Configuration fausse : la page entière le dit. */
-body.faux #chiffres,body.faux #sous-titre,body.faux #carte-bloc,body.faux #bord,body.faux #bas,body.faux #question{display:none}
+body.faux #chiffres,body.faux #sous-titre,body.faux #carte-bloc,body.faux #bord,body.faux #bas,body.faux #questions{display:none}
 .panne{margin-top:18px;border:1.5px solid var(--red);border-radius:10px;background:#12080b;padding:18px 20px}
 .panne h2{margin:0 0 6px;font-size:18px;color:var(--red)}
 .panne p{margin:0}
@@ -181,3 +181,24 @@ body.faux #chiffres,body.faux #sous-titre,body.faux #carte-bloc,body.faux #bord,
 .tri button:hover{color:var(--ink)}
 .tri button[aria-pressed="true"]{color:var(--ink);font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
 .tri button:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+
+/* L1189 (D-71) : les questions de runs s'adressent au lead. Une icône discrète à côté du titre, aux couleurs neutres (ni ambre, ni animation),
+   « ? N » ; la liste et la commande pour répondre sont dans sa bulle, montrée au survol, au focus du clavier ou au clic (toucher), fermée par Échap. */
+/* la bulle se place sous le titre, à la marge de la page (jamais hors de l'écran, quelle que soit la place de l'icône) ; l'icône occupe toute la
+   hauteur de sa ligne pour que la souris passe de l'icône à la bulle sans la refermer */
+.titre{position:relative;display:flex;align-items:stretch;flex-wrap:wrap;gap:8px 14px}
+.questions{flex:none;display:flex;align-items:center}
+.questions[hidden]{display:none}
+#questions-bouton{display:inline-flex;align-items:center;gap:6px;min-height:32px;min-width:44px;padding:4px 10px;border:1px solid var(--edge);border-radius:16px;
+  background:var(--panel);color:var(--dim);font:14px/1 "B612",sans-serif;cursor:pointer}
+#questions-bouton b{font:700 14px/1 "B612 Mono",monospace;color:var(--dim);font-variant-numeric:tabular-nums}
+#questions-bouton:hover,#questions-bouton:focus-visible,.questions.ouvert #questions-bouton{color:var(--ink);border-color:var(--dim)}
+#questions-bouton:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.questions-liste{display:none;position:absolute;left:0;top:100%;z-index:6;margin-top:0;width:max-content;max-width:min(640px,calc(100vw - 2 * max(5vw,16px)));
+  border:1px solid var(--edge);background:var(--panel);border-radius:6px;padding:8px 14px;font-size:14px;color:var(--ink);
+  box-shadow:0 6px 20px rgba(0,0,0,.6);gap:6px;max-height:70dvh;overflow-y:auto;overscroll-behavior:contain}
+.questions:hover .questions-liste,.questions:focus-within .questions-liste,.questions.ouvert .questions-liste{display:grid}
+.questions.tue:not(.ouvert) .questions-liste{display:none}
+.questions-liste div{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}
+.questions-liste [data-run]{cursor:pointer;font-weight:700}
+.questions-liste span:not([data-run]){color:var(--dim)}

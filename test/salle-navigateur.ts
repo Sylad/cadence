@@ -80,6 +80,15 @@ export async function navigateur(largeur: number, hauteur = 1400) {
       if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? r.result.exceptionDetails.text);
       return r.result?.result?.value as T;
     },
+    /** La souris va en (x, y) : le survol (:hover) de la page suit, comme une vraie souris (L1189). */
+    souris: async (x: number, y: number) => { await envoyer('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }); },
+    /** Un clic gauche en (x, y), appui puis relâche. */
+    clic: async (x: number, y: number) => { for (const type of ['mousePressed', 'mouseReleased']) await envoyer('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); },
+    /** Une touche du clavier (« Tab », « Escape », « Enter »), appui puis relâche, comme la frappe d'un humain : le focus et :focus-visible suivent. */
+    touche: async (key: string, o: { shift?: boolean } = {}) => {
+      const code = key === 'Tab' ? 9 : key === 'Escape' ? 27 : key === 'Enter' ? 13 : 0;
+      for (const type of ['rawKeyDown', 'keyUp']) await envoyer('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code, modifiers: o.shift ? 8 : 0 });
+    },
     largeur: (l: number, h = hauteur) => envoyer('Emulation.setDeviceMetricsOverride', { width: l, height: h, deviceScaleFactor: 1, mobile: false }),
     /** Le tas JavaScript de la page après un ramasse-miettes, en octets. */
     tas: async () => { await envoyer('HeapProfiler.collectGarbage'); return ((await envoyer('Runtime.getHeapUsage')).result as unknown as { usedSize: number }).usedSize; },

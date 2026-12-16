@@ -11,7 +11,11 @@
 <div class="band"><div class="wrap">
   <div class="top">
     <div>
-      <h1>Salle des machines</h1>
+      <div class="titre"><h1>Salle des machines</h1>
+        <div id="questions" class="questions" hidden>
+          <button type="button" id="questions-bouton" aria-expanded="false" aria-controls="questions-liste" aria-describedby="questions-liste"><span aria-hidden="true">?</span> <b id="questions-n">0</b></button>
+          <div id="questions-liste" class="questions-liste" aria-label="Questions de runs en attente, pour le lead"></div>
+        </div></div>
       <p class="sub" id="sous-titre"><span class="sq" style="width:60%"></span></p>
     </div>
     <div class="ro" id="chiffres">
@@ -22,7 +26,6 @@
     </div>
   </div>
   <div id="connexion" class="connexion" role="status" hidden></div>
-  <div id="question" class="question" role="status" hidden></div>
   <div id="nonlues" class="question gris" role="status" hidden></div>
   <section id="panne" class="panne" hidden>
     <h2>La salle ne peut rien lire</h2>

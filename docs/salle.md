@@ -107,7 +107,7 @@ A run's status:
 | Status | When |
 |---|---|
 | en vol (green) | `en-cours`, its process alive, a sign of life less than `bloqueApres` minutes ago |
-| attend (amber) | a question is waiting for an answer (`attente`), or a quota; a question older than 2 h leaves the sky and stays in the amber banner (« question posée depuis hier 19 h 12 · hors place ») |
+| attend (amber) | a question is waiting for an answer (`attente`), or a quota; a question older than 2 h leaves the sky and stays under the question icon of the header (« question posée depuis hier 19 h 12 · hors place », below) |
 | bloqué (red) | red gate with no correction left, unresolved conflict, refused integration, failed session, no commit, cost cap, dead process, or `bloqueApres` minutes without a sign of life, counted by the machine that runs it — never by the room for a machine it no longer reads |
 | intégré (magenta) | integrated; its plane flashes on the `Intégré` beacon and leaves the sky 2 min later |
 
@@ -196,7 +196,7 @@ guesses nothing:
 - What was read still folds them, as on any machine: a run read stopped (its process dead) is in the folded line, and a run read
   « bloqué » or waiting leaves the sky as soon as a newer run of its lot is read on any machine, folded as « relancé à HH:MM »; a
   run read in flight is never replaced (two planes). The folded line shows `cadence run --clore <id>`, to run on the machine of the run:
-  typed here, it does not reach it. A question read more than 2 h ago is in the amber banner, « · lue à HH:MM », not in the sky.
+  typed here, it does not reach it. A question read more than 2 h ago is under the question icon, « · lue à HH:MM », not in the sky.
 - « Runs en vol » counts the runs of the machines that are read, and its label says so: « runs en vol (machines lues) ».
 - A frozen machine (above) is treated the same way: « figée depuis HH:MM — son état n’est plus réécrit », its runs in outline
   « lue à HH:MM », or « runs inconnus : machine figée ».
@@ -228,6 +228,11 @@ machines are two lines: a line read through several machines counts once only wh
 - **Title and counters**: « N machines, M projets… » from the config and the folder; four counters, always shown: runs in flight
   (live runs only: a stopped run is not in the sky), launched today, integrated today, reviews today. « Today » starts at local
   midnight; a run or a line seen by two machines or two sources counts once.
+- **Questions of runs** (L1189, D-71): a question of a run is for the lead, not for whoever watches the room. No banner, no amber text:
+  a grey icon « ? N » next to the title, N the runs waiting for an answer or a quota; it is absent with none. Its bubble lists them,
+  the oldest first, each with its text (« question posée depuis le 04/12 à 15 h 41 · hors place ») and the command to answer. The
+  bubble opens on hover, on keyboard focus and on a click (touch); a second click, a click elsewhere or Escape closes it (focus
+  goes back to the icon). A new view does not close it nor move the focus; a run clicked in it is followed in « À bord ».
 - **The sky**: one route per machine, its name and `description`, the columns above; 470 px for three machines at 1440 px.
   A plane is named `project:lot` (the project of the repository, never the name of a worktree) and its colour follows its step
   as in the mock-up: green from `Lecture` to `Tests`, amber at `Porte` and `Revue`, magenta at `Intégré` and `En prod`; red only
@@ -250,10 +255,10 @@ machines are two lines: a line read through several machines counts once only wh
 |---|---|
 | no run | the routes, and « Aucun run en vol » under the sky; with a machine not read, « Aucun run en vol sur les machines lues · runs inconnus sur <machine> »; with none read, « Runs inconnus : aucune machine lue » |
 | machine not read or frozen | dashed amber route, « non lue depuis HH:MM » / « figée depuis HH:MM », a grey banner with the reason; its sky says « runs inconnus : machine non lue », or shows its last read as outlines « lue à HH:MM » (below) |
-| question | amber plane « question posée · hors place », a light banner under the title with the command to answer; past 2 h, the banner only |
+| question | amber plane « question posée · hors place »; a grey icon « ? N » next to the title, its bubble lists each question with the command to answer (above, « Questions of runs »); past 2 h, the icon only |
 | blocked, less than 24 h | red plane in the sky, « bloqué depuis N min » |
 | stopped (process interrupted or dead) | out of the sky, in the folded line « N runs arrêtés », « arrêté vers HH:MM » |
-| blocked or waiting for quota, no sign of life for more than 24 h | out of the sky, in a folded line under it with `cadence run --clore <id>`; a question never folds by age (past 2 h it is in the banner only); it folds, like any stopped or waiting run, once its lot is launched again (« relancé à HH:MM ») |
+| blocked or waiting for quota, no sign of life for more than 24 h | out of the sky, in a folded line under it with `cadence run --clore <id>`; a question never folds by age (past 2 h it is under the question icon only); it folds, like any stopped or waiting run, once its lot is launched again (« relancé à HH:MM ») |
 | no source for a box or a column | the box or the column is absent |
 | loading | grey shapes for 1 s at most, then « connexion… » |
 | server lost after the first view (`cadence salle` stopped, machine asleep) | the page stops at that instant: planes and durations no longer move, the counters are those of the last view, everything stays clickable; an amber banner at the bottom right says « Connexion au serveur perdue à HH:MM:SS … »; when the server is back the browser reconnects by itself, the banner leaves and the page resumes at the server's time |

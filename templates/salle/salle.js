@@ -3,7 +3,7 @@
 // sa colonne avec le temps passé dans son étape, saute à la colonne suivante quand l'étape change (0,6 s, sa traînée avec lui), un éclair marque
 // une intégration, une ligne neuve entre dans le fil, un compteur qui change s'anime. Les règles (colonnes, cases, états) sont dans
 // disposition.mjs et bord.mjs, sans DOM.
-import { bandeauNonLues, caseDeLigne, casesDuRun, cielInconnu, CLE_TRI_OCEAN, couleurDuMot, etatsDeLaVue, journalDuRun, libelleEnVol, ligneRepliee, metaDuRun, motDe, panneDe as panneDeLaMachine, raisonNonLue, reponseQuestion, texteQuestion, TITRE_HEURE_SEULE, titreReplies, trierOcean, triOcean } from './bord.mjs';
+import { bandeauNonLues, libelleQuestions, caseDeLigne, casesDuRun, cielInconnu, CLE_TRI_OCEAN, couleurDuMot, etatsDeLaVue, journalDuRun, libelleEnVol, ligneRepliee, metaDuRun, motDe, panneDe as panneDeLaMachine, raisonNonLue, reponseQuestion, texteQuestion, TITRE_HEURE_SEULE, titreReplies, trierOcean, triOcean } from './bord.mjs';
 import { boitesEtiquettes, cleRun, colonnesDe, couleurAppareil, couper as couperTexte, disposerCarte, etiquetteRun, horsDuCiel, lueA, memoireCarte,
   RANGEES_DEFAUT, recouvre, sousEtiquette, surLaCarte, texteLueA } from './disposition.mjs';
 
@@ -94,16 +94,52 @@ function enTete(etats) {
   compteur('lances', vue.compteurs?.lances ?? tousRuns().filter((r) => jour(r.debut)).length);
   compteur('integres', vue.compteurs?.integresSeuls ?? vue.projets.reduce((t, p) => t + p.integresAujourdhui, 0));
   compteur('revues', vue.compteurs?.revues ?? 0);
-  // le bandeau sous le titre : chaque question en attente, la plus ancienne d'abord, même sortie du ciel (spec v3, R5), avec la commande pour répondre
-  const q = $('question');
-  q.hidden = etats.question.length === 0;
-  q.innerHTML = etats.question.map((r) => { const rep = reponseQuestion(r); return `<div><span data-run="${esc(cleRun(r))}" role="button" tabindex="0">${esc(etiquetteRun(r))}</span>`
-    + `<span>${esc(texteQuestion(r, horloge(), lueADuRun(r)))} — ${esc(rep.texte)}</span>${rep.commande ? `<code>${esc(rep.commande)}</code>` : ''}</div>`; }).join('');
+  // D-71 / L1189 : les questions de runs s'adressent au lead, pas à qui regarde la salle. Plus de bandeau ambre : une icône neutre « ? N » dans
+  // l'en-tête ; chaque question (la plus ancienne d'abord, même sortie du ciel, spec v3 R5) et sa commande sont dans sa bulle (survol, focus, clic).
+  questions(etats.question);
   // puis les machines qu'on ne lit pas à jour : depuis quand, pourquoi, et ce que montre leur ciel (runs inconnus, ou dernière lecture en contour)
   const nl = bandeauNonLues(vue, horloge()), b = $('nonlues');
   b.hidden = nl.length === 0;
   b.innerHTML = nl.map((g) => `<div>${g.noms.map((n) => `<b>${esc(n)}</b>`).join(' et ')} ${esc(g.texte)}</div>`).join('');
 }
+
+/**
+ * L'icône des questions (L1189) : le compteur et la bulle. La bulle n'est réécrite que si son contenu change : une vue poussée toutes les 2 s ne
+ * doit ni fermer la bulle ouverte ni ôter le focus d'un run qu'on y a choisi au clavier. Sans question, l'icône part et la bulle se referme : une
+ * question qui revient plus tard ne rouvre pas la bulle d'elle-même.
+ */
+function questions(liste) {
+  const w = $('questions'), bouton = $('questions-bouton'), bulle = $('questions-liste');
+  w.hidden = liste.length === 0;
+  if (w.hidden) ouvrirQuestions(false);
+  $('questions-n').textContent = String(liste.length);
+  bouton.setAttribute('aria-label', libelleQuestions(liste.length));
+  const html = liste.map((r) => { const rep = reponseQuestion(r); return `<div><span data-run="${esc(cleRun(r))}" role="button" tabindex="0">${esc(etiquetteRun(r))}</span>`
+    + `<span>${esc(texteQuestion(r, horloge(), lueADuRun(r)))} — ${esc(rep.texte)}</span>${rep.commande ? `<code>${esc(rep.commande)}</code>` : ''}</div>`; }).join('');
+  if (bulle.dataset.html !== html) { bulle.innerHTML = html; bulle.dataset.html = html; }
+}
+
+/** Ouvre ou ferme la bulle des questions au clic (le toucher n'a pas de survol) ; Échap la ferme aussi quand elle n'est montrée que par le survol ou le focus. */
+function ouvrirQuestions(ouvert) {
+  const w = $('questions');
+  w.classList.toggle('ouvert', ouvert);
+  if (ouvert) w.classList.remove('tue');
+  $('questions-bouton').setAttribute('aria-expanded', String(ouvert));
+}
+// fermer au clic doit fermer pour de bon : le bouton garde le focus et la souris, que le survol et le focus ne la rouvrent pas (« tue » jusqu'à la sortie)
+$('questions-bouton').addEventListener('click', () => { const ouvert = !$('questions').classList.contains('ouvert'); ouvrirQuestions(ouvert); $('questions').classList.toggle('tue', !ouvert); });
+document.addEventListener('click', (ev) => { if (!ev.target.closest?.('#questions')) ouvrirQuestions(false); });
+// Échap : la bulle se ferme ; un focus qui était dans la bulle revient sur l'icône (il ne se perd pas dans une bulle cachée)
+document.addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Escape' || $('questions').hidden) return;
+  const dedans = $('questions-liste').contains(document.activeElement);
+  $('questions').classList.add('tue');
+  ouvrirQuestions(false);
+  if (dedans) $('questions-bouton').focus();
+});
+// la bulle fermée (Échap, clic) le reste tant que la souris ou le focus est sur l'icône : elle se rouvre au prochain survol ou au prochain focus
+$('questions').addEventListener('mouseleave', () => { if (!$('questions').contains(document.activeElement)) $('questions').classList.remove('tue'); });
+$('questions').addEventListener('focusout', (ev) => { if (!$('questions').contains(ev.relatedTarget) && !$('questions').matches(':hover')) $('questions').classList.remove('tue'); });
 
 /** La carte des routes (600 px et plus), dessinée comme la maquette. Appareils et traînées sont gardés d'une vue à l'autre. */
 function carte() {

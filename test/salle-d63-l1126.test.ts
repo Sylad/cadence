@@ -281,6 +281,6 @@ describe('L1126/t4 (4) docs/salle.md dit le repli réel d’une question', () =>
 
   it('le tableau des états ne dit plus « a question never folds » sans réserve : jamais par l’âge, repliée quand son lot est relancé', () => {
     expect(DOC).not.toMatch(/a question never folds:/);
-    expect(DOC).toMatch(/a question never folds by age \(past 2 h it is in the banner only\); it folds, like any stopped or waiting run, once its lot is launched again \(« relancé à HH:MM »\)/);
+    expect(DOC).toMatch(/a question never folds by age \(past 2 h it is under the question icon only\); it folds, like any stopped or waiting run, once its lot is launched again \(« relancé à HH:MM »\)/);
   });
 });

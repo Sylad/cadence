@@ -41,7 +41,7 @@ export const estQuestion = (r) => r.statut === 'attend' && !/^quota/.test(r.rais
 const ABANDON_MS = 24 * 3600_000;
 export const abandonne = (r, maintenant = Date.now(), lueA = undefined) => !lueA && (r.statut === 'bloque' || (r.statut === 'attend' && !estQuestion(r)))
   && maintenant - Date.parse(r.fin ?? r.dernier) > ABANDON_MS;
-/** Une question posée il y a plus de 2 h (spec v3, R5) : elle sort du ciel et reste dans le bandeau du haut, en ambre, tant qu'on n'y a pas répondu. */
+/** Une question posée il y a plus de 2 h (spec v3, R5) : elle sort du ciel et reste sous l'icône neutre des questions de l'en-tête (L1189), tant qu'on n'y a pas répondu. */
 const QUESTION_ANCIENNE_MS = 2 * 3600_000;
 export const questionAncienne = (r, maintenant = Date.now()) => estQuestion(r) && maintenant - Date.parse(r.dernier) > QUESTION_ANCIENNE_MS;
 /**

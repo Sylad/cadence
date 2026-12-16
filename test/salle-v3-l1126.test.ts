@@ -138,7 +138,7 @@ describe.skipIf(!AVEC_CHROME)('L1126/t3 la page nourrie de la vraie salle figée
       const t = (s) => [...document.querySelectorAll(s)].map((e) => e.textContent.trim());
       return {
         compteurs: ['enVol', 'lances', 'integres', 'revues'].map((id) => document.getElementById(id).textContent),
-        question: t('#question > div'), nonlues: t('#nonlues > div'),
+        question: t('#questions-liste > div'), nQuestions: document.getElementById('questions-n').textContent, nonlues: t('#nonlues > div'),
         colonnes: t('.lib-col'), machines: t('.nom-machine'), marges: [...document.querySelectorAll('.desc-machine, .etat-route')].map((e) => [...e.querySelectorAll('tspan')].map((s) => s.textContent)),
         avions: [...document.querySelectorAll('#avions .appareil')].map((g) => [g.querySelector('[data-etiquette]').textContent, g.classList.contains('contour')]),
         bord: document.getElementById('bord-nom').textContent, cases: t('#chaine .st b'),
@@ -148,7 +148,8 @@ describe.skipIf(!AVEC_CHROME)('L1126/t3 la page nourrie de la vraie salle figée
       // lancés : les 10 lignes LANCÉ du jour (tour, ci-runner) + les 5 runs lus sur portable qu'aucune ne nomme (revue de t3, majeur 2 : 12 perdait des lancements)
       // L1126/t8 : en vol, les 2 runs lus sur portable (5 comptait 3 runs tirés du journal, retirés)
       compteurs: ['2', '15', '4', '8'],
-      question: ['atlas-web:Q4/admin-5question posée depuis hier 19 h 12 · hors place — répondre :cadence run --reponse 20261210181110-2171670 "…"'],
+      // L1189 : sous l'icône « ? 1 » de l'en-tête, plus dans un bandeau
+      question: ['atlas-web:Q4/admin-5question posée depuis hier 19 h 12 · hors place — répondre :cadence run --reponse 20261210181110-2171670 "…"'], nQuestions: '1',
       nonlues: ['tour et ci-runner non lues depuis 09:00 — ssh : cadence absent · runs inconnus'],
       colonnes: ['Lecture', 'Code', 'Tests', 'Porte', 'Revue', 'Intégré', 'En prod'], machines: ['portable', 'tour', 'ci-runner'],
       marges: [['RTX 5090', '32 cœurs'], ['non lue depuis 09:00'], ['non lue depuis 09:00']],

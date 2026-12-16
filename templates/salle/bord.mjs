@@ -134,7 +134,7 @@ export function journalDuRun(r, evenements, n = 4, runs = [r]) {
 
 /**
  * Les états de la page pour une vue (tableau de la spec) : ce qui est montré sous le titre et sous le ciel.
- * - `question` : les runs qui attendent une réponse (bandeau sous le titre, avec la commande pour répondre) ;
+ * - `question` : les runs qui attendent une réponse (sous l'icône « ? N » de l'en-tête, L1189, avec la commande pour répondre) ;
  * - `abandonnes` : ceux qui ne bougent plus depuis plus de 24 h, dont le lot a été relancé depuis (`relance` : l'heure du run qui le remplace) ou
  *   dont le processus est arrêté (`arrete` : son dernier signe de vie) : hors du ciel, ligne repliée, commande pour nettoyer (`nettoyer`) ;
  * - `enVol` : les runs vivants qui avancent (revue du 10-12 23 h 45 : ni un bloqué, ni une question, ni un run arrêté), lus sur leur machine —
@@ -179,6 +179,12 @@ export function titreReplies(abandonnes) {
 /** Répondre à une question : la commande du run. */
 export const reponseQuestion = (r) => ({ texte: 'répondre :', commande: r.reprendre ?? `cadence run --reponse ${r.id} "…"` });
 
+/**
+ * Le nom de l'icône des questions (L1189, D-71) pour un lecteur d'écran : combien de runs attendent (une question, ou un quota : la même liste que
+ * `question` d'etatsDeLaVue), et pour qui (le lead, pas qui regarde la salle).
+ */
+export const libelleQuestions = (n) => `${n} run${n > 1 ? 's' : ''} en attente d'une réponse ou d'un quota, pour le lead : détail et commande dans la bulle`;
+
 const hm = (iso) => hhmm(iso).replace(':', ' h ');
 /** « depuis hier 18 h 11 », « depuis 08 h 40 », « depuis le 09/12 à 18 h 11 » : l'heure d'un fait, dite par rapport au jour de `maintenant`. */
 export function depuisQuand(iso, maintenant = Date.now()) {
@@ -190,7 +196,7 @@ export function depuisQuand(iso, maintenant = Date.now()) {
 }
 
 /**
- * Le bandeau d'une question (spec v3, R5) : « question posée depuis hier 18 h 11 · hors place » ; `vuA` (lueA) : sa machine n'est plus lue, la
+ * Le texte d'une question, dans la bulle de l'icône des questions (spec v3, R5 ; L1189) : « question posée depuis hier 18 h 11 · hors place » ; `vuA` (lueA) : sa machine n'est plus lue, la
  * question est celle de sa dernière lecture (« · lue à 09:12 » : on ne sait pas si elle attend encore).
  */
 export const texteQuestion = (r, maintenant = Date.now(), vuA = undefined) => `${r.raison} ${depuisQuand(r.dernier, maintenant)}${estQuestion(r) ? ' · hors place' : ''}${vuA ? ` · ${texteLueA(vuA, maintenant)}` : ''}`;

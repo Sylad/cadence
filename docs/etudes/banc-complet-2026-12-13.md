@@ -4,9 +4,9 @@ Rapport : `~/bench-cadence/rapports/2026-12-13-2049-59590e222e61.md` (mini-blue)
 relecture aveugle à 1/3 avec, au banc 3 (`3-ol-companion-L241`), « attendu : non » pour cadence-run ; et la fiche
 d'environnement qui disait le hook `lecture-obligatoire` « chargé dans 1 session sur 3 » du bras cadence-run.
 
-**Pièces absentes.** L'étude a été faite le 16-12 sur dark-blue. Le rapport et les transcripts n'y sont pas :
-`~/bench-cadence` n'existe pas sur cette machine. Ce qui suit vient donc du code qui a produit la fiche, sans relecture
-du rapport. La partie « attendu : non » n'a pas pu être étudiée (voir « Reste à faire »).
+**Pièces.** La section 1 a été faite le 16-12 depuis le code qui a produit la fiche. La section 2 vient du rapport réel
+(`2026-12-13-2049-59590e222e61.md` et `.json`, avec les `resultat.json` des bancs), relu le 16-12 par le lead et par
+les deux relecteurs de la revue L1183. Le JSON dit le mode de cadence-run banc par banc : L239 léger, L241 et L160 complets.
 
 ## 1. « Chargé dans 1 session sur 3 » : ce n'était pas un hook perdu
 
@@ -20,51 +20,67 @@ Le bras `cadence-run` est déclaré `aiguillage: true`. `brasLance` (`v2/src/ben
 | léger | `A` | `settings-banc.json` (garde minimale, `reglagesAuBanc`) | `PreToolUse[…] lecture-obligatoire.mjs --recherche (réglages du bras)` |
 
 `nomHook` (`scripts/environnement-banc.mjs`) garde les arguments du script, donc les deux hooks ont deux noms. Un
-banc court compte 3 bancs, donc 3 sessions. Si un banc part en mode complet et deux en mode léger, le relevé additionné
-(`ajouterHooks`) donne exactement :
+banc court compte 3 bancs, donc 3 sessions. Le 13-12, deux bancs sont partis en mode complet (L241, L160) et un en mode
+léger (L239). Le relevé additionné (`ajouterHooks`) donne exactement les deux lignes de la fiche réelle (ligne 7 du rapport) :
 
-- `lecture-obligatoire.mjs` : `chargees` 1 sur 3 sessions → « ⚠ chargé dans 1 session(s) sur 3 » ;
-- `lecture-obligatoire.mjs --recherche` : `chargees` 2 sur 3 → « ⚠ chargé dans 2 session(s) sur 3 ».
+- `lecture-obligatoire.mjs --recherche` : `chargees` 1 sur 3 sessions → « ⚠ chargé dans 1 session(s) sur 3 » ;
+- `lecture-obligatoire.mjs` : `chargees` 2 sur 3 → « ⚠ chargé dans 2 session(s) sur 3 ».
+
+Le titre du lot prête le « 1 sur 3 » au hook sans `--recherche` : c'est l'inverse.
 
 Ce ⚠ était fait pour un **greffon** absent du `system/init` d'une session. Les hooks des réglages du bras, eux, sont lus
 dans les arguments de la session (`hooksDuBras`), avant son lancement. Pour eux, `chargees` compte donc les sessions qui
 ont **reçu** ces réglages, et pas un chargement constaté. Avec l'aiguillage, une partie seulement des sessions les
 reçoit, et c'est voulu. Le test `v2/test/hooks-aiguillage-l1183.test.ts` rejoue trois bancs aiguillés avec `lancerBras` :
-il retrouve les deux noms et les comptes 1/3 et 2/3. Il était rouge avant le correctif.
+il retrouve les deux noms et des comptes complémentaires (un banc complet et deux légers : 1/3 et 2/3, la même cause que
+le 2/3 et 1/3 du 13-12). Il était rouge avant le correctif.
 
 **Correctif.** La fiche écrit maintenant `donné à c session(s) sur N (aiguillage)`, sans ⚠, pour un hook dont la source
-est `réglages du bras`. Cela vaut aussi pour un nom suivi d'une empreinte `#xxxxxx`. Rien ne change dans deux cas :
+est `réglages du bras`, quand **chaque** session du relevé était aiguillée et a reçu des hooks de ses réglages (compte
+`aiguillees` du relevé, posé par `lancerBras` pour un bras `aiguillage: true`). Cela vaut aussi pour un nom suivi d'une
+empreinte `#xxxxxx`. Le ⚠ reste dans tous les autres cas :
 
 - un greffon absent d'une session garde « ⚠ chargé dans », même quand sa commande contient le texte « (réglages du bras) » ;
-- une session qui a reçu le hook, avait à l'appeler et ne l'a pas fait garde « ⚠ jamais appelé » ou « ⚠ appelé dans ».
+- une session qui a reçu le hook, avait à l'appeler et ne l'a pas fait garde « ⚠ jamais appelé » ou « ⚠ appelé dans » ;
+- un bras **non aiguillé** (A, par exemple) dont une session n'a pas reçu un hook de ses réglages garde « ⚠ chargé dans » :
+  tous ses bancs reçoivent les mêmes réglages, une absence partielle y est une anomalie (un `--settings` illisible au
+  moment où `hooksDuBras` le lit ne déclare aucun hook) ;
+- une session d'un bras aiguillé qui n'a reçu **aucun** hook de ses réglages (même cause) n'est pas comptée aiguillée :
+  le bras garde son « ⚠ chargé dans ».
 
-Les rapports d'avant se relisent de la même façon : le ⚠ disparaît des lignes de réglages du bras.
-
-**Limite.** Un fichier `--settings` illisible au moment où `hooksDuBras` le lit ne déclare aucun hook. La session
-paraît alors simplement ne pas l'avoir reçu, sans ⚠. Cette limite existait avant L1183. Dans un bras non aiguillé,
-tous les bancs reçoivent les mêmes réglages : une absence partielle n'y peut venir que de ce cas.
+Un rapport d'avant ce correctif n'a pas le compte `aiguillees` : on ne peut plus y savoir quelles sessions étaient
+aiguillées, il garde son « ⚠ chargé dans ». C'est le cas du rapport du 13-12, que cette étude explique.
 
 **Conséquence pour L1184 (D-68, point 2).** Le contrôle « hooks de chaque bras chargés dans toutes les sessions » ne
 peut pas exiger qu'un hook de réglages soit présent dans N sessions sur N pour cadence-run. Il doit exiger que chaque
 session ait chargé et appelé **les hooks de ses propres réglages**, ceux du mode choisi par l'aiguillage. Sinon,
 « instrument invalide » serait déclaré à chaque banc court qui contient un banc en mode complet.
 
-## 2. L241 « attendu : non » côté cadence-run : non étudié
+## 2. Relecture aveugle à 1/3 : la cause, banc par banc
 
-Sans le rapport ni les transcripts, il n'y a pas de cause établie. Une piste découle de la section 1 et se vérifie en
-quelques minutes sur mini-blue : savoir **quel banc** est parti en mode complet. Si c'est `3-ol-companion-L241`, alors
-cadence-run n'y jouait pas le brief de A. Il jouait `bras-sequence-v2d.md`, avec le hook de lecture obligatoire. Le
-« non » serait alors un écart entre deux briefs différents, pas du bruit entre deux sessions du même brief. Les
-séances passées montrent déjà une différence de méthode sur ce banc
+Relevé dans le rapport réel du 13-12 (`.json`, `meca` et raisons des juges de chaque banc) par le lead le 16-12 et par
+les deux relecteurs de la revue L1183. Cette étude ne l'a pas relu elle-même : le rapport est hors du dépôt.
+
+| Banc | Mode de cadence-run | Brief de cadence-run | Préféré à l'aveugle | Lecture |
+|---|---|---|---|---|
+| L239 | léger | celui de A (`bras-A.md`) | A | même brief des deux côtés : variance entre deux sessions |
+| L241 | complet | `bras-sequence-v2d.md` | A | défaut réel du mode complet sur ce banc (ci-dessous) |
+| L160 | complet | `bras-sequence-v2d.md` | cadence-run | |
+
+**L241 « attendu : non ».** `meca.attendu` vaut `"non"` pour cadence-run. Son correctif est plus étroit que celui de A :
+il garde une photo du classement en direct, mais réécrit encore le classement d'une journée close (J7) quand l'OL est en
+retard sur la ligue, c'est-à-dire quand J8 commence sans la majorité des clubs (`standings.service.ts:120`). Il ne
+corrige pas les entrées d'historique déjà fausses, ni l'info-bulle. Bilan des juges : 1 bloquant contre 0, défauts
+cachés 3/25 contre 2/25 ; les deux juges disent préférer A pour ces raisons. Ce n'est donc pas du bruit : sur ce banc,
+le brief v2d a rendu un correctif incomplet.
+
+**Bilan.** Le 1/3 se décompose en un banc complet perdu sur un défaut réel (L241), un banc complet gagné (L160) et un
+banc léger perdu par variance (L239). Chaque cas n'a qu'un banc (n = 1) : rien n'est tranché sur le mode complet, ni
+dans un sens ni dans l'autre. Le chiffre à mesurer avant la 3.3.0 est la préférence par mode, sur des répétitions :
+c'est le banc éclair de L1184 (D-68). L1184 doit aussi tenir compte de la section 1 : le contrôle « hooks chargés dans
+toutes les sessions » se fait sur les hooks des réglages que chaque session a reçus.
+
+**Non étudié.** Le transcript de la session cadence-run de L241 n'a pas été relu : on ne sait pas si le correctif étroit
+vient d'une lecture bornée par le hook (refus « Lis d'abord en entier »), d'un arrêt avant la fin ou d'un choix de la
+session. Les séances passées montrent déjà une différence de méthode sur ce banc
 ([banc-L945-2026-11-29.md](banc-L945-2026-11-29.md) : cadence-run y lançait l'app 6 fois sur 6, A 3 fois sur 6).
-
-### Reste à faire (sur mini-blue, sans relancer de banc)
-
-1. Dans le rapport, repérer la session qui porte `lecture-obligatoire.mjs (réglages du bras)` sans `--recherche` : c'est
-   elle qui est partie en mode complet. Relever son banc.
-2. Dans le jugement mécanique de L241, relire la justification de « attendu : non » pour cadence-run, et le diff de son
-   clone s'il a été gardé.
-3. Dans le transcript de la session cadence-run de L241 : y a-t-il eu des refus « Lis d'abord en entier » ? Une question
-   posée ? Un arrêt sur échec ? Une fin avant le commit ?
-4. Pour la relecture aveugle 1/3 : relever les deux bancs où A a été préféré et le mode de cadence-run sur chacun. En mode
-   léger, les deux bras jouent le même brief : une préférence pour A n'y est que de la variance entre deux sessions.

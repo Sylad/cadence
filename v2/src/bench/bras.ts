@@ -95,7 +95,7 @@ export function lancerBras(b: Banc, d: DefBras, clone: string, exec: Executeur, 
 
 type Lancement = { b: Banc; d: DefBras; clone: string; exec: Executeur; horloge: () => Date; garde: Garde; reprise: Releve | undefined; marque: string };
 function jouerBras({ b, d, clone, exec, horloge, garde, reprise, marque }: Lancement): Mesure {
-  const savoir = apresLaDemande(d, clone); ({ d, garde } = brasLance(b, d, clone, garde)); // L1016 : `connaissances: true` lu avant l'aiguillage, qui rend un autre bras ; L1090 : puis la consigne de `perimetre: true`
+  const savoir = apresLaDemande(d, clone), aiguillee = !!d.aiguillage; ({ d, garde } = brasLance(b, d, clone, garde)); // revue L1183 : aiguillé, lu avant brasLance ; L1016 : `connaissances: true` lu avant l'aiguillage, qui rend un autre bras ; L1090 : puis la consigne de `perimetre: true`
   exec = executeurTemoin(d, exec); const question = `${clone}.question.md`; // un bras vanilla ou témoin vérifie son isolation sur le flux de chaque session
   const texte = readFileSync(d.brief, 'utf8').replaceAll('{{DEMANDE}}', () => lireDemande(b) + savoir) // L1016 : les connaissances après la demande, comme cadence run ; par fonction : $' ou $& d'un piège restent tels quels
     .replaceAll('{{BASE}}', b.base).replaceAll('{{TAILLE}}', b.taille === 'retouche' ? 'retouche' : 'fonction') // taille fixée par le gardien ; banc court sans retouche : fonction
@@ -108,7 +108,7 @@ function jouerBras({ b, d, clone, exec, horloge, garde, reprise, marque }: Lance
   const commun = avecOption([...argsClaude(d, clone, undefined, supplement), ...vanille], '--include-hook-events'); // L1087 : chaque hook joué paraît au flux
   const o = { cwd: clone, env: { ...environnementNeutre(process.env), [MARQUE]: marque, ...(d.settings ? { CADENCE_CLONE: clone, CADENCE_PIECES: JSON.stringify(garde.pieces), CADENCE_BANC_RACINE: garde.racine, CADENCE_LECTURE_BORNEE: b.id, ...(garde.zones ? { CADENCE_LECTURE_ZONES: JSON.stringify({ autorises: garde.zones.autorises, certains: garde.zones.certains }) } : {}) } : {}) } }; // au banc, le hook refuse aussi les lectures hors du clone
   const reponse = b.reponses ? lireReponses(b) : SANS_REPONSE;
-  const claude: ClaudeBanc = claudeVide({ ...reglagesClaude(o.env, d.settings), ...reglageFenetre(commun) }); claude.hooks = releveVide();
+  const claude: ClaudeBanc = claudeVide({ ...reglagesClaude(o.env, d.settings), ...reglageFenetre(commun) }); claude.hooks = releveVide(aiguillee);
   const ex = (a: string[]) => { // L1087 : les hooks de cadence appelés, session par session ; déclarés lus AVANT la session, qui les fige au démarrage
     const declares = hooksDuBras(a, clone, o.env), s = exec(a, o); ajouterSession(claude, s.stdout); compterHooks(claude.hooks!, declares, s.stdout); return s;
   };

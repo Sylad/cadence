@@ -18,10 +18,11 @@ export function echecDuTravail(travail: Travail, stdout: string): string | null;
 export function lireSortie(stdout: string | null | undefined, status: number | null): { json: (Travail & Record<string, unknown>) | null; echec: string | null };
 export interface Hook { source: string; evenement: string; matcher: string; commande: string }
 export interface CompteHook { appels: number; incomplets: number; sessions: number; sessions_appel: number; chargees: number }
-/** Le relevé des hooks de cadence d'un bras : sessions lancées, sessions sans system/init, et chaque hook par nom. */
-export interface ReleveHooks { sessions: number; sans_init: number; hooks: Record<string, CompteHook> }
+/** Le relevé des hooks de cadence d'un bras : sessions lancées, sessions sans system/init, et chaque hook par nom ; `aiguillees` (revue L1183) : sessions
+ * d'un bras aiguillé qui ont reçu des hooks de leurs réglages (absent quand aucune, et dans un relevé d'avant). */
+export interface ReleveHooks { sessions: number; sans_init: number; aiguillees?: number; hooks: Record<string, CompteHook> }
 export const VARIABLE_ADMIN: string;
-export function releveVide(): ReleveHooks;
+export function releveVide(aiguille?: boolean): ReleveHooks;
 export function hooksDeclares(fichier: string, source: string): Hook[];
 export function hooksDuBras(args: string[], clone: string, env?: NodeJS.ProcessEnv): Hook[];
 export function nomHook(h: Hook): string;

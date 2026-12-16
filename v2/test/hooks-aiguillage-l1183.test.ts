@@ -50,6 +50,7 @@ describe('L1183 — un hook des réglages du bras que l\'aiguillage ne donne qu\
     const releve = demandes.map((d, i) => { const x = banc(`${i + 1}-t`, d); return lancerBras(x.b, CADENCE_RUN, x.clone, exec).claude!.hooks!; })
       .reduce<ReleveHooks | undefined>((s, x) => ajouterHooks(s, x), undefined)!;
     expect(releve.sessions).toBe(3);
+    expect(releve.aiguillees).toBe(3); // revue L1183 : chaque session d'un bras aiguillé, qui a reçu ses réglages, est comptée
     const M = 'PreToolUse[Edit|Write|MultiEdit|NotebookEdit|Bash|Read|Glob|Grep]';
     const complet = `${M} lecture-obligatoire.mjs (réglages du bras)`, leger = `${M} lecture-obligatoire.mjs --recherche (réglages du bras)`;
     expect(Object.keys(releve.hooks).sort()).toEqual([complet, leger].sort());
@@ -62,23 +63,25 @@ describe('L1183 — un hook des réglages du bras que l\'aiguillage ne donne qu\
   });
 
   const hookBras = (commande: string): Hook => ({ source: 'réglages du bras', evenement: 'PreToolUse', matcher: 'Read', commande });
-  const sessions = (declares: Hook[][], stdouts: string[]) => stdouts.reduce((c, s, i) => compterHooks(c, declares[i], s), releveVide());
+  const sessions = (declares: Hook[][], stdouts: string[], aiguillee = true) => stdouts.reduce((c, s, i) => compterHooks(c, declares[i], s), releveVide(aiguillee));
+  const complet = hookBras('node "/v2/hooks/lecture-obligatoire.mjs" || exit 2'), leger = hookBras('node "/v2/hooks/lecture-obligatoire.mjs" --recherche || exit 2');
 
   it('donné mais jamais appelé là où il l\'était : le ⚠ d\'appel reste (l\'aiguillage n\'excuse que les sessions qui ne l\'ont pas reçu)', () => {
-    const h = hookBras('node "/v2/hooks/lecture-obligatoire.mjs" || exit 2');
     const sansHook = [init(), JSON.stringify({ type: 'assistant', message: { id: 'mx', content: [{ type: 'tool_use', id: 'tx', name: 'Read' }] } }),
       JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'tx' }] } })].join('\n');
-    const r = sessions([[h], [], []], [sansHook, session(), session()]);
-    expect(ligneHooks('cadence-run', r)).toMatch(/^⚠ .*: donné à 1 session\(s\) sur 3 \(aiguillage\), ⚠ jamais appelé \(⚠ 1 déclenchement\(s\) incomplet\(s\)\)$/);
+    const r = sessions([[complet], [leger], [leger]], [sansHook, session(), session()]);
+    expect(ligneHooks('cadence-run', r)).toMatch(/lecture-obligatoire\.mjs \(réglages du bras\) : donné à 1 session\(s\) sur 3 \(aiguillage\), ⚠ jamais appelé \(⚠ 1 déclenchement\(s\) incomplet\(s\)\)/);
+    expect(ligneHooks('cadence-run', r)).toMatch(/^⚠ /);
   });
 
   it('deux commandes homonymes des réglages du bras (empreinte #xxxxxx au nom) : lues comme réglages du bras, pas comme un greffon', () => {
     const a = hookBras('node "/c1/hooks/lecture-obligatoire.mjs" || exit 2'), b = hookBras('node "/c2/hooks/lecture-obligatoire.mjs" || exit 2');
-    const r = sessions([[a, b], [], []], [session(), session(), session()]);
+    const r = sessions([[a, b], [leger], [leger]], [session(), session(), session()]);
     const noms = Object.keys(r.hooks);
-    expect(noms).toHaveLength(2);
-    for (const x of noms) expect(x).toMatch(/\(réglages du bras\) #[0-9a-f]{6}$/);
+    expect(noms).toHaveLength(3);
+    expect(noms.filter((x) => /\(réglages du bras\) #[0-9a-f]{6}$/.test(x))).toHaveLength(2);
     expect(ligneHooks('cadence-run', r)).not.toContain('chargé dans');
+    expect(ligneHooks('cadence-run', r)).toMatch(/#[0-9a-f]{6} : donné à 1 session\(s\) sur 3 \(aiguillage\)/);
   });
 
   it('greffon cadence absent d\'une session : toujours « ⚠ chargé dans », même si sa commande cite « (réglages du bras) »', () => {
@@ -89,5 +92,46 @@ describe('L1183 — un hook des réglages du bras que l\'aiguillage ne donne qu\
     const ligne = ligneHooks('A', r);
     expect(ligne).toMatch(/\(greffon cadence\) : ⚠ chargé dans 1 session\(s\) sur 2, /);
     expect(ligne).not.toContain('aiguillage');
+  });
+
+  // Revue L1183 (mineur) : le suffixe « (réglages du bras) » ne suffit pas, il faut que le bras soit aiguillé, dans chaque session, et que chaque session
+  // ait reçu ses réglages. Sinon l'absence partielle d'un hook de réglages est une anomalie (--settings illisible) et garde son ⚠.
+  it('bras A non aiguillé, --settings illisible dans une session sur 3 : « ⚠ chargé dans 2 session(s) sur 3 », pas « donné … (aiguillage) »', () => {
+    const r = sessions([[leger], [leger], []], [session(), session(), session()], false);
+    expect(r.aiguillees ?? 0).toBe(0);
+    const ligne = ligneHooks('A', r);
+    expect(ligne).toMatch(/^⚠ Hooks de cadence \(A\) : .*--recherche \(réglages du bras\) : ⚠ chargé dans 2 session\(s\) sur 3, 2 appel\(s\), 2 session\(s\) sur 2$/);
+    expect(ligne).not.toContain('aiguillage');
+  });
+
+  it('bras aiguillé dont une session n\'a reçu aucun hook de ses réglages (--settings illisible) : ⚠ chargé dans, pas excusé par l\'aiguillage', () => {
+    const r = sessions([[complet], [leger], []], [session(), session(), session()]);
+    expect(r.aiguillees).toBe(2);
+    const ligne = ligneHooks('cadence-run', r);
+    expect(ligne).toContain('lecture-obligatoire.mjs (réglages du bras) : ⚠ chargé dans 1 session(s) sur 3, ');
+    expect(ligne).toContain('--recherche (réglages du bras) : ⚠ chargé dans 1 session(s) sur 3, ');
+    expect(ligne).not.toContain('aiguillage');
+  });
+
+  it('relevé d\'avant le correctif (sans `aiguillees`) additionné à un relevé aiguillé : la partie inconnue garde le ⚠', () => {
+    const ancien = sessions([[complet]], [session()], false), neuf = sessions([[leger], [leger]], [session(), session()]);
+    const r = ajouterHooks(ancien, neuf)!;
+    expect(r).toMatchObject({ sessions: 3, aiguillees: 2 });
+    expect(ligneHooks('cadence-run', r)).toContain('lecture-obligatoire.mjs (réglages du bras) : ⚠ chargé dans 1 session(s) sur 3, ');
+    // et dans l'autre sens, la somme reste la même
+    expect(ajouterHooks(neuf, ancien)).toMatchObject({ sessions: 3, aiguillees: 2 });
+    // tout aiguillé : la somme garde le compte, plus de ⚠
+    const tout = ajouterHooks(sessions([[complet]], [session()]), neuf)!;
+    expect(tout).toMatchObject({ sessions: 3, aiguillees: 3 });
+    expect(ligneHooks('cadence-run', tout)).not.toContain('⚠');
+  });
+
+  it('lancerBras : un bras sans aiguillage ne compte aucune session aiguillée, même avec les mêmes réglages et les mêmes bancs', () => {
+    const exec: Executeur = () => ({ stdout: session(), code: 0 });
+    const a = { nom: 'A', modele: 'opus', brief: join(BRIEFS, 'bras-A.md'), settings: join(BRIEFS, 'settings-sequence-v2.json') };
+    const x = banc('1-t', 'Ajoute les centres de pression à la carte.');
+    const r = lancerBras(x.b, a, x.clone, exec).claude!.hooks!;
+    expect(r.sessions).toBe(1);
+    expect(r.aiguillees ?? 0).toBe(0);
   });
 });

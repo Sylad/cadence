@@ -268,8 +268,9 @@ function attendu(h, outils, demarree) {
   if (h.evenement !== 'PreToolUse' && h.evenement !== 'PostToolUse') return false;
   return outils.some((o) => (h.evenement === 'PreToolUse' ? !o.refuse : o.rendu) && accepte(h, h.evenement, `${h.evenement}:${o.nom}`));
 }
-/** Un relevé vide : `sessions` lancées, `sans_init` (sessions sans system/init : ni version ni greffons relevés), `hooks` par nom. */
-export const releveVide = () => ({ sessions: 0, sans_init: 0, hooks: {} });
+/** Un relevé vide : `sessions` lancées, `sans_init` (sessions sans system/init : ni version ni greffons relevés), `hooks` par nom ; revue L1183 : pour un
+ * bras aiguillé, `aiguillees` (sessions aiguillées qui ont reçu des hooks de leurs réglages, compterHooks). */
+export const releveVide = (aiguille = false) => ({ sessions: 0, sans_init: 0, ...(aiguille ? { aiguillees: 0 } : {}), hooks: {} });
 /**
  * Ajoute au relevé d'un bras ce que le flux d'UNE session dit des hooks de cadence ; `declares` : hooksDuBras, lu avant la session. Le flux ne nomme pas la
  * commande d'un hook lancé, seulement son événement et sa cible : une rafale de n hook_started vaut n / k déclenchements complets, k étant le nombre de
@@ -293,11 +294,17 @@ export function compterHooks(releve, declares, stdout) {
   };
   controlePre(ici, outils, lancesPar, compterRafales(ici, evs, lancesPar));
   releve.sessions++; releve.sans_init += demarree ? 0 : 1;
+  compterAiguillee(releve, declares);
   for (const [n, x] of Object.entries(ici)) {
     const c = releve.hooks[n] ??= { appels: 0, incomplets: 0, sessions: 0, sessions_appel: 0, chargees: 0 };
     c.appels += x.appels; c.incomplets += x.incomplets; c.sessions += x.attendu || x.appels ? 1 : 0; c.sessions_appel += x.appels ? 1 : 0; c.chargees++;
   }
   return releve;
+}
+/** Revue L1183 : `aiguillees` (présent dès releveVide(true), bras aiguillé) compte les sessions qui ont reçu des hooks de leurs réglages (un --settings
+ * illisible n'en déclare aucun). */
+function compterAiguillee(releve, declares) {
+  if (releve.aiguillees !== undefined && declares.some((h) => h.source === SOURCE_BRAS)) releve.aiguillees++;
 }
 /** Les rafales de hook_started d'une session, portées au compte de chaque hook de cadence ; rend les hook_started partis par cible et les incomplets déjà comptés. */
 function compterRafales(ici, evs, lancesPar) {
@@ -325,6 +332,8 @@ function controlePre(ici, outils, lancesPar, { partis, restes }) {
 export function ajouterHooks(releve, autre) {
   if (!autre?.hooks) return releve;
   const somme = { sessions: (releve?.sessions ?? 0) + autre.sessions, sans_init: (releve?.sans_init ?? 0) + autre.sans_init, hooks: {} };
+  const aiguillees = (releve?.aiguillees ?? 0) + (autre.aiguillees ?? 0);
+  if (aiguillees) somme.aiguillees = aiguillees;
   Object.assign(somme.hooks, releve?.hooks);
   for (const [n, x] of Object.entries(autre.hooks)) {
     const s = somme.hooks[n] ?? { appels: 0, incomplets: 0, sessions: 0, sessions_appel: 0, chargees: 0 };
@@ -337,9 +346,15 @@ export function ajouterHooks(releve, autre) {
 const donneParLeBras = (n) => new RegExp(` \\(${SOURCE_BRAS}\\)(?: #[0-9a-f]{6})?$`).test(n);
 /** L1183 : le bras cadence-run est aiguillé banc par banc (v2/src/run/aiguillage.ts) : mode complet, settings-sequence-v2.json (lecture-obligatoire.mjs) ;
  * mode léger, settings-banc.json (lecture-obligatoire.mjs --recherche). Ses deux hooks sont donc chacun dans une partie des sessions, par construction :
- * « donné à c session(s) sur N », sans ⚠. « ⚠ chargé dans c session(s) sur N » reste pour un greffon absent du system/init d'une session. */
-function ligneHook(n, x, total) {
-  const charge = x.chargees >= total ? '' : donneParLeBras(n) ? `donné à ${x.chargees} session(s) sur ${total} (aiguillage), ` : `⚠ chargé dans ${x.chargees} session(s) sur ${total}, `;
+ * « donné à c session(s) sur N », sans ⚠. Revue L1183 : seulement quand `aiguille` (chaque session du relevé était aiguillée et a reçu des hooks de ses
+ * réglages) ; sinon (bras non aiguillé, --settings illisible dans une session, relevé d'avant le correctif) « ⚠ chargé dans c session(s) sur N », comme
+ * pour un greffon absent du system/init d'une session. */
+function chargeHook(n, x, total, aiguille) {
+  if (x.chargees >= total) return '';
+  return aiguille && donneParLeBras(n) ? `donné à ${x.chargees} session(s) sur ${total} (aiguillage), ` : `⚠ chargé dans ${x.chargees} session(s) sur ${total}, `;
+}
+function ligneHook(n, x, total, aiguille) {
+  const charge = chargeHook(n, x, total, aiguille);
   const sessions = x.sessions_appel < x.sessions ? `⚠ appelé dans ${x.sessions_appel} session(s) sur ${x.sessions}` : `${x.sessions} session(s) sur ${x.sessions}`;
   const appels = x.appels ? `${x.appels} appel(s), ${sessions}` : x.sessions || x.incomplets ? '⚠ jamais appelé' : 'aucun appel attendu ni relevé';
   return `${n} : ${charge}${appels}${x.incomplets ? ` (⚠ ${x.incomplets} déclenchement(s) incomplet(s))` : ''}`;
@@ -354,7 +369,7 @@ export function ligneHooks(bras, releve) {
   if (!releve?.hooks) return `Hooks de cadence (${bras}) : non relevés (sessions sans --include-hook-events, rapport d'avant L1087)`;
   const l = Object.entries(releve.hooks).sort(([a], [b]) => a.localeCompare(b));
   const sansInit = releve.sans_init ? ` ; ⚠ greffons non relevés dans ${releve.sans_init} session(s) sur ${releve.sessions} (sans system/init)` : '';
-  const texte = `Hooks de cadence (${bras}) : ${l.map(([n, x]) => ligneHook(n, x, releve.sessions)).join(' ; ') || 'aucun chargé'}${sansInit}`;
+  const texte = `Hooks de cadence (${bras}) : ${l.map(([n, x]) => ligneHook(n, x, releve.sessions, releve.aiguillees === releve.sessions)).join(' ; ') || 'aucun chargé'}${sansInit}`;
   return `${texte.includes('⚠') ? '⚠ ' : ''}${texte}`;
 }
 

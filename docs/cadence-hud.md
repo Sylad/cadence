@@ -13,7 +13,7 @@ runs cadence run : 1 · créneaux libres : 1 sur 2
 Context of the session (green / orange / red at 50 and 75 %), the 5-hour and 7-day quota
 windows with the time to their reset, the cost of the session and its split per model, the
 subagents of this session that work (`running`, `pending`, or `waiting`, held by its background command, a plan's approval or a nested Agent call; an `idle` agent at rest between turns, waiting for a message, is not counted, L802), the background commands in progress (`2 cmd`: Bash run in the background and Monitor, subagents' included, as the app's "background commands" card counts them), one
-line per live `cadence run` and the slots line. The band draws no `cadence orchestrate` wave: the waves were retired (L855), each lot is a `cadence run`. A background command counted for more than an hour, or with no
+line per live `cadence run` and the slots line. The band draws no `cadence orchestrate` wave: the waves were retired (L855), each lot is a `cadence run`. A background command counted for more than an hour (a Monitor: see `2 cmd` below), or with no
 record of when it started, is no longer shown as running: it moves to a grey `N cmd sans fin
 vue` ("end never seen") right after `N cmd`, because its end notification may never have reached
 the session. The runs, the lead sessions and the bench are read from disk; no
@@ -23,10 +23,16 @@ the **progress of the plans**, whether the lots panel is open or closed: the bar
 (see [The lots panel](#the-lots-panel-hud-lots-l401), « Reordering the projects »), and nowhere else. Until then the band drew one line per project, then (L716) compact cells several
 to a line, which the desktop app's narrow band (about 95 columns, proportional font) shifted and cut.
 **Can I close? (L802, D-30).** The band answers it on one line, under the work in progress: `✓ rien ne tourne : tu peux fermer` (green), or
-`▶ tourne encore : 1 run · 2 agents · 1 cmd` naming what lives — this session while it works (`cette session`), `cadence run`s held by a live
-process, subagents that work, background commands in progress, unexpired lead sessions, the bench run in progress. Nothing else holds the session: a finished
-run, an expired hold nothing alive carries, a command with no end seen for more than an hour (named beside the green line:
-`(1 cmd sans fin vue depuis plus d'une heure : /hud cmd)`). What no longer runs comes **under** that line, grey and indented: the finished runs on one line
+`▶ tourne encore : 1 run · 2 agents · 1 cmd` naming what lives — this session while it works (`cette session`), `cadence run`s (L1193: those the slots
+line counts **and** those shown held by a live process, one per id: the answer never says less than `runs cadence run : N` above it), the runs of the lot
+engine on all its machines (`5 runs du moteur (dark-blue 2, mini-blue 3)`, read from its state `moteur/etat.json` without ssh by the collector part `hooks/moteur.ts`, minus those already counted
+as runs here; dated, `état d'il y a 40 min`, when the state is older than 15 min), its live throwaway reviews (`1 revue du moteur`), the engine itself
+(`moteur`: a pass holds its lock, an integration runs, or its `moteur-boucle` loop is alive), subagents that work, background commands in progress
+(`1 cmd`) and Monitors apart (`1 moniteur`), unexpired lead sessions, the bench run in progress. An engine state that does not read, or a collector that
+fails, never gives the green line: `? état du moteur illisible : …`, `? collecteur en échec : …`. Nothing else holds the session: a finished
+run, an expired hold nothing alive carries, a command with no end seen (named beside the green line: `(1 cmd sans fin vue : /hud cmd)`). The case of 16-12
+(`✓ rien ne tourne` under `runs cadence run : 2` while 7 engine runs and a Monitor lived) is replayed by `tests/hud-fermer-l1193.test.tsx` and
+`test/hud-moteur-l1193.test.ts` (the counting itself: `hooks/fermer.ts`). Not seen: the Monitors of other Claude sessions, and runs started by hand on another machine outside the engine. What no longer runs comes **under** that line, grey and indented: the finished runs on one line
 grouped by state (`  ne tourne plus : interrompu eywa:TYPO-1 ×2 · intégré eywa:TYPO-1`), then the forgotten holds. The case of 20-11 (one live run, three
 finished ones listed as its equals, `créneaux libres : 4 sur 5` under a cap of 3, `session du lead échue : ux-L32` for a session that no longer ran) is
 replayed by `tests/hud-fermer-l802.test.tsx`, state by state.
@@ -132,6 +138,9 @@ takes its commands with it even when its end notice did not go through the sessi
 started during the wait is not taken for a vanished one); a `TaskStop` removes the task even when its result does not name it (the
 `task_id` / `shell_id` of the call is the fallback); a command with no end seen for **more than an hour** (or whose record is missing, so
 its age is unknown) is no longer counted as running (orange): the band writes it apart, in grey, right after `N cmd`: `1 cmd sans fin vue`.
+L1193: a Monitor is not held to the hour. A persistent one (`persistent: true` in the call or its result) runs until its end is seen, however long;
+one with a timeout (`timeoutMs` of the result, else `timeout_ms` of the call) runs until it expires, plus one minute for its `[Monitor expired …]`
+notice, then has no end seen.
 
 **No wave table (L855).** The band no longer draws `cadence orchestrate` waves: the waves were retired (R6, L855) and the collector no longer
 reads them. Each lot is played by a `cadence run`, which has its own line (see « The `cadence run`s and their state » above).

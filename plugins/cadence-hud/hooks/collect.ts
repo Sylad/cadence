@@ -1,5 +1,6 @@
-import type { LeadHold, LiveRun, PublicationTenue, ShownRun } from '../types'
+import type { EngineSeen, LeadHold, LiveRun, PublicationTenue, ShownRun } from '../types'
 import { parsePublications } from './tenue'
+import { ENGINE_PY, engineOf } from './moteur'
 
 /**
  * Le collecteur de la bande, exécuté par python3 -I. L855 (retrait des vagues R6) : il ne lit plus les vagues (`<home>/waves/<pid>.json`, `<cwd>/.cadence/runs/<vague>/`) :
@@ -10,7 +11,9 @@ import { parsePublications } from './tenue'
  * montrer avec leur état (`shownRuns`, L687) : vivants, intégrés depuis moins de 30 min, ou en attente d'un geste depuis moins de 12 h.
  * L956 : il rend les publications ouvertes (`<home>/publications/*.json`, posées par `cadence release`, src/repo/tenue.ts, même règle) : marque de moins de 6 h dont
  * le tag v<version> n'est encore dans aucune branche distante, avec les runs vivants de leur dépôt et ce qui le tient hors des runs (`.git/cadence/tenu/`, porteur vivant).
- * Sortie : `{holds, runs, shownRuns, cap, capSetting, publications}`.
+ * L1193 : il rend le moteur de lots vu d'ici (`moteur`, null sans moteur) : ses lots lancés pas finis sur toutes ses machines (lus dans son état, aucun ssh),
+ * moins ceux qui sont déjà des runs vivants d'ici, ses revues jetables vivantes, et s'il vit (un passage tient son verrou, ou sa boucle tourne).
+ * Sortie : `{holds, runs, shownRuns, cap, capSetting, publications, moteur}`.
  */
 export const COLLECTOR = `
 import json, os, glob, datetime, time, subprocess
@@ -109,9 +112,18 @@ for d in run_dirs:
             'vu': datetime.datetime.fromtimestamp(m, datetime.timezone.utc).isoformat(), '_held': held, '_m': m,
         })
 shown.sort(key=lambda x: (not x['_held'], -x['_m']))
+
+# L1193 : le moteur de lots (src/lead/moteur-etat.ts) : ses lots lancés pas finis, sur toutes ses machines, lus dans son état (aucun ssh) ;
+# un lot déjà vu comme run vivant de cette machine (même id de run, ou sans id encore : même dépôt et même lot) n'est compté qu'une fois
+local_ids = {r['id']: r['lot'] for r in runs}
+for x in shown:
+    if x['_held']:
+        local_ids.setdefault(x['id'], x['lot'])
+local_repos = {(os.path.realpath(r['repo']), r['lot']) for r in runs if r['lot']} | {(os.path.realpath(x['repo']), x['lot']) for x in shown if x['_held'] and x['lot'] and x['repo']}
 for x in shown:
     del x['_held'], x['_m']
 
+${ENGINE_PY}
 raw_cap = (os.environ.get('CADENCE_MAX_SESSIONS') or '').strip()
 setting = int(raw_cap) if raw_cap.isdigit() and int(raw_cap) >= 1 else 2
 # L802 (D-30) : le plafond que le lead s'applique (cadence lead plafond, plafond-lead.json du foyer, comme readLeadCap de src/registre/plafond-lead.ts) borne le réglage, jamais ne le relève
@@ -148,13 +160,15 @@ for pf in sorted(glob.glob(os.path.join(home, 'publications', '*.json'))):
         'projet': os.path.basename(real), 'version': p['version'], 'since': p['since'], 'etape': p['etape'],
         'runs': [{'id': r['id'], 'lot': r['lot']} for r in runs if os.path.realpath(r['repo']) == real], 'portes': portes,
     })
-print(json.dumps({'holds': holds, 'runs': runs, 'shownRuns': shown, 'cap': cap, 'capSetting': setting, 'publications': publications}))
+print(json.dumps({'holds': holds, 'runs': runs, 'shownRuns': shown, 'cap': cap, 'capSetting': setting, 'publications': publications, 'moteur': moteur}))
 `
 
 /** Plafond de sessions quand le collecteur n'en donne pas de valide (le défaut de cadence). */
 export const DEFAULT_CAP = 2
 
-export type Collected = { holds: LeadHold[]; /** les runs de cadence run vivants (L710) */ runs: LiveRun[]; /** les publications ouvertes (L956) */ publications: PublicationTenue[]; /** les runs à montrer avec leur état (L687) */ shownRuns: ShownRun[]; /** le plafond appliqué (L802) */ cap: number; /** le réglage CADENCE_MAX_SESSIONS, ≥ cap ; cap quand le collecteur ne le dit pas */ capSetting: number }
+/** L1193 : `moteur`, le moteur de lots vu de cette machine, null sans moteur. */
+export type Collected = CollectedBase & { moteur: EngineSeen | null }
+type CollectedBase = { holds: LeadHold[]; /** les runs de cadence run vivants (L710) */ runs: LiveRun[]; /** les publications ouvertes (L956) */ publications: PublicationTenue[]; /** les runs à montrer avec leur état (L687) */ shownRuns: ShownRun[]; /** le plafond appliqué (L802) */ cap: number; /** le réglage CADENCE_MAX_SESSIONS, ≥ cap ; cap quand le collecteur ne le dit pas */ capSetting: number }
 
 /**
  * Lit la sortie du collecteur : `{holds, runs, shownRuns, cap, capSetting}`. Une sortie illisible (JSON invalide) lève ; une forme étrange vaut aucune session du lead,
@@ -174,7 +188,7 @@ export const parseCollected = (stdout: string): Collected => {
   ).map(r => ({ ...r, repo: typeof r.repo === 'string' ? r.repo : '', lot: typeof r.lot === 'string' ? r.lot : null, role: typeof r.role === 'string' ? r.role : null, titre: typeof r.titre === 'string' ? r.titre : '', ...(typeof r.question === 'string' ? { question: r.question } : {}) }))
   const cap = typeof obj.cap === 'number' && Number.isInteger(obj.cap) && obj.cap >= 1 ? obj.cap : DEFAULT_CAP
   const capSetting = typeof obj.capSetting === 'number' && Number.isInteger(obj.capSetting) && obj.capSetting >= cap ? obj.capSetting : cap
-  return { holds, runs, shownRuns, cap, capSetting, publications: parsePublications(obj.publications) }
+  return { holds, runs, shownRuns, cap, capSetting, publications: parsePublications(obj.publications), moteur: engineOf(obj.moteur) }
 }
 
 /** L956 : les publications ouvertes de la sortie du collecteur ; une sortie illisible n'en a aucune (parseCollected dit l'erreur). */

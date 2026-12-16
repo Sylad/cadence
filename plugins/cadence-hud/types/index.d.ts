@@ -9,7 +9,8 @@ export type Usage = {
 }
 
 /** Ce que `/hud cmd` sait d'une commande d'arrière-plan comptée : l'outil, son nom court et l'heure (ms) où le mod l'a vue naître. */
-export type CommandInfo = { tool: string; label: string; since: number }
+/** L1193 : `persistent`, un Monitor qui vit jusqu'à sa fin vue (ni délai ni « sans fin vue » au bout d'une heure) ; `until`, l'heure (ms) où un Monitor à délai expire. */
+export type CommandInfo = { tool: string; label: string; since: number; persistent?: boolean; until?: number }
 
 // dans `declare module 'claude-code'`, « CommandInfo » nommerait le type des commandes slash du module : un alias hors du bloc lève l'ambiguïté
 export type BackgroundCommandInfo = CommandInfo
@@ -99,6 +100,13 @@ export type Wave = {
 export type LeadHold = { label: string; since: string; expires: string }
 
 /** Un run de `cadence run` vivant (L710) : il prend un créneau de sessions comme une session du lead. */
+/**
+ * L1193 : ce que la bande lit du moteur de lots (`<CADENCE_HOME>/moteur/etat.json`, src/lead/moteur-etat.ts, et son verrou de passage) : les lots lancés
+ * pas encore finis qui ne sont pas déjà des runs vivants de cette machine (`runs`, leur machine), les revues jetables vivantes, le moteur lui-même vivant
+ * (un passage qui tient le verrou, ou la boucle `moteur-boucle`), l'heure (ms) de l'état lu ; `illisible` : l'état existe mais ne se lit pas.
+ */
+export type EngineSeen = { runs: { machine: string; projet: string; lot: string }[]; revues: number; actif: boolean; at: number | null; illisible: boolean }
+
 export type LiveRun = { id: string; repo: string; /** L956 : le lot du run, quand son état le dit. */ lot?: string | null }
 
 /**
@@ -263,6 +271,8 @@ declare module 'claude-code' {
       publications: PublicationTenue[]
       /** Les runs de `cadence run` à montrer avec leur état (L687) : vivants, intégrés depuis moins de 30 min, en attente d'un geste depuis moins de 12 h. */
       shownRuns: ShownRun[]
+      /** L1193 : le moteur de lots vu du collecteur (ses runs sur toutes ses machines, ses revues, s'il vit) ; null sans moteur. */
+      engine: EngineSeen | null
       /** Le panneau des lots est ouvert (L687) : la bande ne répète pas l'historique du banc qu'il montre. */
       lotsOpen: boolean
       /** Plafond de sessions simultanées appliqué (CADENCE_MAX_SESSIONS, 2 par défaut, borné par le plafond du lead, L802). */

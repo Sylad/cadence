@@ -74,19 +74,19 @@ test('les nombres, barres et durées sont courts', () => {
 })
 
 test('le collecteur se lit, et une sortie étrange vaut aucune session du lead, aucun run et le plafond par défaut', () => {
-  expect(parseCollected(JSON.stringify({ holds: [], runs: [], shownRuns: [], cap: 3, capSetting: 3 }))).toEqual({ holds: [], runs: [], shownRuns: [], cap: 3, capSetting: 3, publications: [] })
-  expect(parseCollected('{}')).toEqual({ holds: [], runs: [], shownRuns: [], cap: 2, capSetting: 2, publications: [] })
-  expect(parseCollected('null')).toEqual({ holds: [], runs: [], shownRuns: [], cap: 2, capSetting: 2, publications: [] })
+  expect(parseCollected(JSON.stringify({ holds: [], runs: [], shownRuns: [], cap: 3, capSetting: 3 }))).toEqual({ holds: [], runs: [], shownRuns: [], cap: 3, capSetting: 3, publications: [], moteur: null })
+  expect(parseCollected('{}')).toEqual({ holds: [], runs: [], shownRuns: [], cap: 2, capSetting: 2, publications: [], moteur: null })
+  expect(parseCollected('null')).toEqual({ holds: [], runs: [], shownRuns: [], cap: 2, capSetting: 2, publications: [], moteur: null })
   expect(() => parseCollected('pas du json')).toThrow()
 })
 
 test('L855 — une sortie de collecteur d’avant le retrait (avec `waves` et `ended`, ou la liste de vagues seule) se lit sans aucune vague', () => {
   const ENDED_OLD = { ...WAVE, id: 'fini', live: false, ended: '2026-10-07T19:51:25.831Z' }
   const old = parseCollected(JSON.stringify({ waves: [WAVE], ended: [ENDED_OLD], holds: [], cap: 3 }))
-  expect(old).toEqual({ holds: [], runs: [], shownRuns: [], cap: 3, capSetting: 3, publications: [] })
-  expect(Object.keys(old).sort()).toEqual(['cap', 'capSetting', 'holds', 'publications', 'runs', 'shownRuns'])
+  expect(old).toEqual({ holds: [], runs: [], shownRuns: [], cap: 3, capSetting: 3, publications: [], moteur: null })
+  expect(Object.keys(old).sort()).toEqual(['cap', 'capSetting', 'holds', 'moteur', 'publications', 'runs', 'shownRuns'])
   // le plus ancien format, la liste de vagues seule : rien, le plafond par défaut
-  expect(parseCollected(JSON.stringify([WAVE]))).toEqual({ holds: [], runs: [], shownRuns: [], cap: 2, capSetting: 2, publications: [] })
+  expect(parseCollected(JSON.stringify([WAVE]))).toEqual({ holds: [], runs: [], shownRuns: [], cap: 2, capSetting: 2, publications: [], moteur: null })
 })
 
 test('L855 — le script du collecteur ne lit plus les vagues : ni le registre `waves/`, ni `.cadence/runs/<vague>/wave.json`, ni de clé `waves` ou `ended` dans sa sortie', () => {
@@ -98,7 +98,7 @@ test('L855 — le script du collecteur ne lit plus les vagues : ni le registre `
   // ce qu'il lit encore : les sessions du lead, les runs de cadence run, le plafond
   expect(COLLECTOR).toMatch(/'holds'/)
   expect(COLLECTOR).toMatch(/'runs'/)
-  expect(COLLECTOR).toMatch(/print\(json\.dumps\(\{'holds': holds, 'runs': runs, 'shownRuns': shown, 'cap': cap, 'capSetting': setting, 'publications': publications\}\)\)/)
+  expect(COLLECTOR).toMatch(/print\(json\.dumps\(\{'holds': holds, 'runs': runs, 'shownRuns': shown, 'cap': cap, 'capSetting': setting, 'publications': publications, 'moteur': moteur\}\)\)/)
 })
 
 /** Répond aux lectures d'état du mod depuis la mémoire du test (le kit n'a pas d'écriture d'état). */
@@ -711,7 +711,7 @@ test('/hud cmd liste chaque commande comptée avec son origine et son âge', () 
     b2: { tool: 'Bash', label: 'tests', since: at - 42_000 },
   }
   expect(commandsText(['b1', 'm1', 'b2', 'x9'], info, { b2: 'a1' }, at)).toEqual([
-    '4 commandes comptées, 2 sans fin vue (plus d\'une heure, ou sans fiche : non comptée en cours) :',
+    '4 commandes comptées, 2 sans fin vue (plus d\'une heure, moniteur passé son délai, ou sans fiche : non comptée en cours) :',
     '  b1  Bash     session     3 min    deliver',
     '  m1  Monitor  session     1 h 10   suivre la CI  (sans fin vue)',
     '  b2  Bash     agent a1    42 s     tests',
@@ -1358,7 +1358,7 @@ test('R5 — le collecteur rend les sessions du lead et le plafond ; une entrée
   expect(out.cap).toBe(3)
   expect(parseCollected(JSON.stringify({ holds: [], cap: 0 })).cap).toBe(2)
   expect(parseCollected(JSON.stringify({ cap: 1.5 })).cap).toBe(2)
-  expect(parseCollected('{}')).toEqual({ holds: [], runs: [], shownRuns: [], cap: 2, capSetting: 2, publications: [] })
+  expect(parseCollected('{}')).toEqual({ holds: [], runs: [], shownRuns: [], cap: 2, capSetting: 2, publications: [], moteur: null })
 })
 
 test('R6 — la bande affiche les sessions du lead et les créneaux sans aucune vague', async ($, on) => {

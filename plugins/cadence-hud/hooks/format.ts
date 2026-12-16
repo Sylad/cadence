@@ -1,6 +1,6 @@
 import type { ThemeKey } from 'claude-code'
 
-import type { CommandInfo, LeadHold, LiveRun, ModelsSummary, ShownRun } from '../types'
+import type { CommandInfo, EngineSeen, LeadHold, LiveRun, ModelsSummary, ShownRun } from '../types'
 
 /** Couleur d'un taux d'occupation (contexte, fenêtre, budget) : vert, puis orange, puis rouge. */
 export const colorOfPercent = (percent: number | undefined, warn = 60, bad = 85): ThemeKey =>
@@ -243,15 +243,46 @@ export const commandLabel = (_tool: string, input: unknown): string => {
   return fit(text.replace(/\s+/g, ' ').trim(), 50)
 }
 
-/** Sépare les commandes comptées en cours de celles sans fin vue : depuis `STALE_COMMAND_MS`, ou sans fiche (ni âge ni
- *  nom : on ne sait pas depuis quand elle tourne, elle ne doit pas rester « en cours » pour toujours). */
+/** L1193 : un Monitor à délai passé son expiration de plus que cette marge sans fin vue : son avis « [Monitor expired …] » s'est perdu. */
+export const MONITOR_GRACE_MS = 60_000
+
+/**
+ * L1193 : ce qu'un appel Monitor dit de sa durée de vie, pour sa fiche : `persistent` (l'appel ou son résultat le dit : il vit jusqu'à sa fin vue),
+ * sinon `until`, l'heure d'expiration (`timeoutMs` du résultat, à défaut `timeout_ms` de l'appel). Rien pour un autre outil ou un délai illisible.
+ */
+export const monitorLife = (tool: string, input: unknown, result: unknown, since: number): Pick<CommandInfo, 'persistent' | 'until'> => {
+  if (tool !== 'Monitor') return {}
+  const field = (o: unknown, key: string): unknown => (typeof o === 'object' && o !== null ? (o as Record<string, unknown>)[key] : undefined)
+  if (field(input, 'persistent') === true || field(result, 'persistent') === true) return { persistent: true }
+  const timeout = [field(result, 'timeoutMs'), field(input, 'timeout_ms')].find((v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0)
+  return timeout === undefined ? {} : { until: since + timeout }
+}
+
+/**
+ * Sépare les commandes comptées en cours de celles sans fin vue : sans fiche (ni âge ni nom : on ne sait pas depuis quand elle tourne, elle ne doit
+ * pas rester « en cours » pour toujours), ou depuis `STALE_COMMAND_MS`. L1193 : un Monitor persistant reste en cours jusqu'à sa fin vue (il est fait
+ * pour durer plus d'une heure : le 16-12, un moniteur vivait sous « rien ne tourne ») ; un Monitor à délai, jusqu'à son expiration et `MONITOR_GRACE_MS`.
+ */
 export const splitCommands = (
   ids: readonly string[],
   info: Readonly<Record<string, CommandInfo>>,
   now: number,
 ): { live: string[]; stale: string[] } => {
-  const stale = ids.filter(i => info[i] === undefined || now - info[i]!.since >= STALE_COMMAND_MS)
+  const isStale = (i: string): boolean => {
+    const c = info[i]
+    if (c === undefined) return true
+    if (c.persistent === true) return false
+    if (typeof c.until === 'number') return now >= c.until + MONITOR_GRACE_MS
+    return now - c.since >= STALE_COMMAND_MS
+  }
+  const stale = ids.filter(isStale)
   return { live: ids.filter(i => !stale.includes(i)), stale }
+}
+
+/** L1193 : les commandes en cours séparées en Bash d'arrière-plan et moniteurs (Monitor), pour la ligne « puis-je fermer ? ». */
+export const liveKinds = (live: readonly string[], info: Readonly<Record<string, CommandInfo>>): { commands: number; monitors: number } => {
+  const monitors = live.filter(i => info[i]?.tool === 'Monitor').length
+  return { commands: live.length - monitors, monitors }
 }
 
 /** La table de ce que `/hud cmd` répond : chaque commande comptée, son outil, son origine, son âge et son nom. */
@@ -265,7 +296,7 @@ export const commandsText = (
   const { stale } = splitCommands(ids, info, now)
   const head =
     `${ids.length} commande${ids.length > 1 ? 's' : ''} comptée${ids.length > 1 ? 's' : ''}` +
-    (stale.length > 0 ? `, ${stale.length} sans fin vue (plus d'une heure, ou sans fiche : non comptée en cours)` : '') +
+    (stale.length > 0 ? `, ${stale.length} sans fin vue (plus d'une heure, moniteur passé son délai, ou sans fiche : non comptée en cours)` : '') +
     ' :'
   const idWidth = Math.max(...ids.map(i => i.length))
   const rows = ids.map(id => {
@@ -476,25 +507,80 @@ export const historyLine = (runs: readonly ShownRun[], now: number): string | nu
   return `ne tourne plus : ${groups.join(' · ')}`
 }
 
-/** Ce qui tourne à l'instant (L802, D-30) : ce que la ligne « puis-je fermer ? » compte. */
-export type Running = { session: boolean; runs: number; agents: number; commands: number; holds: number; bench: boolean }
+/**
+ * Ce qui tourne à l'instant (L802, D-30) : ce que la ligne « puis-je fermer ? » compte. L1193 : `monitors`, les Monitor en cours (à part des `commands`) ;
+ * `engine`, ce que la bande lit du moteur de lots (null sans moteur).
+ */
+export type Running = {
+  session: boolean
+  runs: number
+  agents: number
+  commands: number
+  holds: number
+  bench: boolean
+  monitors?: number
+  engine?: EngineSeen | null
+  /** L1193 : le collecteur a échoué, ses runs ne sont pas lus */
+  blind?: boolean
+}
+
+/** L1193 : au-delà de cet âge, l'état du moteur lu est daté dans la ligne « tourne encore » (ses runs peuvent avoir fini depuis). */
+export const ENGINE_STALE_MS = 15 * 60_000
+
+/** « 5 runs du moteur (dark-blue 2, mini-blue 3) », daté quand l'état a plus d'ENGINE_STALE_MS ; '' sans run du moteur. */
+const engineRunsText = (engine: EngineSeen, now: number | undefined): string => {
+  if (engine.runs.length === 0) return ''
+  const byMachine = new Map<string, number>()
+  for (const r of engine.runs) byMachine.set(r.machine, (byMachine.get(r.machine) ?? 0) + 1)
+  const machines = [...byMachine].sort(([a], [b]) => a.localeCompare(b)).map(([m, n]) => `${m} ${n}`).join(', ')
+  const n = engine.runs.length
+  const old = now !== undefined && engine.at !== null && now - engine.at > ENGINE_STALE_MS ? `, état d'il y a ${duration(now - engine.at)}` : ''
+  return `${n} run${n > 1 ? 's' : ''} du moteur (${machines}${old})`
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`
+
+/** L1193 : ce que la ligne « tourne encore » dit du moteur : ses runs, ses revues, sa boucle ou son passage. */
+const engineParts = (engine: EngineSeen | null, now: number | undefined): string[] =>
+  engine
+    ? [engineRunsText(engine, now), engine.revues > 0 ? plural(engine.revues, 'revue du moteur', 'revues du moteur') : '', engine.actif ? 'moteur' : '']
+    : []
+
+/** L1193 : ce que la bande n'a pas pu lire, dit à côté de « tourne encore ». */
+const unreadNote = (r: Running): string => {
+  if (r.blind) return ' (collecteur en échec : runs non lus)'
+  return r.engine?.illisible ? ' (état du moteur illisible)' : ''
+}
+
+/** L1193 : à la place de « rien ne tourne » quand la bande n'a pas tout lu ; null quand elle a tout lu. */
+const unknownLine = (r: Running): string | null => {
+  if (r.blind) return '? collecteur en échec : les runs ne se lisent pas, on ne sait pas ce qui tourne'
+  return r.engine?.illisible ? '? état du moteur illisible : rien ne tourne ici, mais le moteur peut avoir des runs en cours' : null
+}
 
 /**
  * La réponse à « puis-je fermer ? » (L802, D-30) : « ✓ rien ne tourne : tu peux fermer », ou « ▶ tourne encore : 1 run · 2 agents · … » qui nomme ce qui vit.
- * Seul le vivant compte (L855 : plus de vague, retirées) : un run fini, une commande sans fin vue depuis plus d'une heure, une réservation échue sans session ne retiennent pas.
+ * Seul le vivant compte (L855 : plus de vague, retirées) : un run fini, une commande sans fin vue (L1193 : un Monitor persistant n'en est jamais une), une réservation échue sans session ne retiennent pas.
  * `staleCommands` : les commandes sans fin vue, dites en clair à côté de « rien ne tourne » (on ne les sait ni vivantes ni mortes).
  */
-export const closeLine = (r: Running, staleCommands = 0): { text: string; live: boolean } => {
-  const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`
+export const closeLine = (r: Running, staleCommands = 0, now?: number): { text: string; live: boolean } => {
+  const engine = r.engine ?? null
+  const monitors = r.monitors ?? 0
   const parts = [
     r.session ? 'cette session' : '',
     r.runs > 0 ? plural(r.runs, 'run', 'runs') : '',
+    ...engineParts(engine, now),
     r.agents > 0 ? plural(r.agents, 'agent', 'agents') : '',
     r.commands > 0 ? `${r.commands} cmd` : '',
+    monitors > 0 ? plural(monitors, 'moniteur', 'moniteurs') : '',
     r.holds > 0 ? plural(r.holds, 'session du lead', 'sessions du lead') : '',
     r.bench ? 'banc' : '',
   ].filter(Boolean)
-  if (parts.length > 0) return { text: `▶ tourne encore : ${parts.join(' · ')}`, live: true }
-  const stale = staleCommands > 0 ? ` (${staleCommands} cmd sans fin vue depuis plus d'une heure : /hud cmd)` : ''
+  if (parts.length > 0) return { text: `▶ tourne encore : ${parts.join(' · ')}${unreadNote(r)}`, live: true }
+  // L1193 : un collecteur en échec, ou un état du moteur qui ne se lit pas, ne vaut jamais « rien ne tourne » : on ne sait pas
+  const unknown = unknownLine(r)
+  if (unknown) return { text: unknown, live: true }
+  // L1193 : « sans fin vue » ne dit plus « depuis plus d'une heure » : un Monitor à délai l'est dès son expiration passée
+  const stale = staleCommands > 0 ? ` (${staleCommands} cmd sans fin vue : /hud cmd)` : ''
   return { text: `✓ rien ne tourne : tu peux fermer${stale}`, live: false }
 }

@@ -77,7 +77,7 @@ const band = async ($: { ui: { mount: (o: never) => Promise<unknown> } }, values
 test('L802 — closeLine : « rien ne tourne » sans rien de vivant ; sinon nomme chaque source vivante, au singulier et au pluriel', () => {
   const none = { session: false, runs: 0, agents: 0, commands: 0, holds: 0, bench: false }
   expect(closeLine(none)).toEqual({ text: '✓ rien ne tourne : tu peux fermer', live: false })
-  expect(closeLine(none, 1).text).toBe("✓ rien ne tourne : tu peux fermer (1 cmd sans fin vue depuis plus d'une heure : /hud cmd)")
+  expect(closeLine(none, 1).text).toBe("✓ rien ne tourne : tu peux fermer (1 cmd sans fin vue : /hud cmd)")
   expect(closeLine({ ...none, runs: 1 })).toEqual({ text: '▶ tourne encore : 1 run', live: true })
   expect(closeLine({ session: true, runs: 2, agents: 3, commands: 1, holds: 2, bench: true }).text).toBe(
     '▶ tourne encore : cette session · 2 runs · 3 agents · 1 cmd · 2 sessions du lead · banc',
@@ -182,7 +182,7 @@ test('L802 — une commande en cours retient la fermeture ; une commande sans fi
 test('L802 — une commande sans fiche (âge inconnu) ne retient pas : « rien ne tourne » la nomme', async ($, on) => {
   seed(on, { ...EMPTY, commands: ['b9'], commandInfo: {} })
   const { t } = await band($, {})
-  expect(t).toContain("✓ rien ne tourne : tu peux fermer (1 cmd sans fin vue depuis plus d'une heure : /hud cmd)")
+  expect(t).toContain("✓ rien ne tourne : tu peux fermer (1 cmd sans fin vue : /hud cmd)")
 })
 
 void register

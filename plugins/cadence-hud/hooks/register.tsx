@@ -4,12 +4,14 @@ import type { EngineInterface, Register, RenderChildren, Timer } from 'claude-co
 import type { AgentsSummary, CommandInfo, LeadHold, LiveRun, LotsNotice, ModelsSummary, ShownRun, Usage } from '../types'
 import { benchOf, clientOf, isGitRepo, isRecord, NOTICE_LOOK, onlyBooleans, planStamps, runLotsOf, shippedFolded } from './aides'
 import { CONTEXT_WRITER, COLLECTOR, QUOTA_WRITER, DEFAULT_CAP, DELIVERIES, LAST_DELIVERIES, LAUNCH_FOLDER, parseCollected, publicationsOf } from './collect'
+import { engineOfRun } from './moteur'
+import { commandRecord, nothingLive, verdictOf, withRegisteredLive } from './fermer'
 import { bancDetail, bancLine, enCoursLine, readBench } from './banc'
 import { tenues } from './tenue'
 import { runRowsOf } from './run-rows'
 import { buildDecisions, decisionsOf, parseDeliveries } from './decisions'
 import { buildDeliveries, deliveriesHeight, deliveriesOf, parseLastDeliveries } from './deliveries'
-import { attributeTurn, bar, closeLine, colorOfLot, colorOfPercent, commandLabel, commandsText, endedCommands, endedOwners, fit, expiredHolds,
+import { attributeTurn, bar, colorOfLot, colorOfPercent, commandsText, endedCommands, endedOwners, fit, expiredHolds,
   expiredHoldText, fitSegments, historyLine, holdAlive, holdText, isInside, k, launchFolder, limitLabel, liveHolds, modelsText, notifiedEnd,
   parseAmbiguous, RESET_BACK, isRunLive, shortModel, slotsLine, splitCommands, staleHoldText,
   startedCommand, stoppedTask, tourDue, trackCommand, untilReset, withoutIds } from './format'
@@ -47,6 +49,8 @@ const leadHolds = atom({ plugin: 'cadence-hud', key: 'leadHolds' } as const, [])
 const liveRuns = atom({ plugin: 'cadence-hud', key: 'liveRuns' } as const, [])
 /** Les runs de cadence run à montrer avec leur état (L687). */
 const shownRuns = atom({ plugin: 'cadence-hud', key: 'shownRuns' } as const, [])
+// L1193 : le moteur de lots vu du collecteur (ses runs sur toutes ses machines, ses revues, s'il vit) ; null sans moteur
+const engine = atom({ plugin: 'cadence-hud', key: 'engine' } as const, null)
 /** Le panneau des lots est ouvert (L687) : la bande ne répète pas l'historique du banc qu'il montre. */
 const lotsOpen = atom({ plugin: 'cadence-hud', key: 'lotsOpen' } as const, false)
 const slotCap = atom({ plugin: 'cadence-hud', key: 'slotCap' } as const, DEFAULT_CAP)
@@ -236,7 +240,8 @@ export const register: Register = on => {
         await update($, leadHolds, () => foundHolds)
         await update($, liveRuns, () => foundRuns)
         await update($, publications, () => (collected.exitCode === 0 ? publicationsOf(collected.stdout) : [])) // L956 : les dépôts tenus
-        await update($, shownRuns, () => foundShown)
+        // L1193 : un run du registre (compté par la ligne des créneaux) est vivant pour toute la bande, même sans rôle affiché ; le moteur vu du collecteur
+        await Promise.all([update($, shownRuns, () => withRegisteredLive(foundShown, foundRuns)), update($, engine, () => engineOfRun(collected))])
         // fermé par la croix du panneau, pas par /hud lots : la bande le voit au rafraîchissement suivant
         const open = await isLotsOpen($)
         await update($, lotsOpen, () => open)
@@ -357,7 +362,7 @@ export const register: Register = on => {
       // sans horloge, la commande est comptée quand même (sans fiche : la bande l'écrit « sans fin vue », faute d'âge)
       const since = await $.clock.now().catch(() => undefined)
       if (since !== undefined) {
-        await update($, info, (cur: Record<string, CommandInfo>) => ({ ...cur, [started]: { tool: e.tool, label: commandLabel(e.tool, e), since } }))
+        await update($, info, (cur: Record<string, CommandInfo>) => ({ ...cur, [started]: commandRecord(e.tool, e, result.result, since) }))
       }
       await update($, commands, (ids: string[]) => trackCommand(ids, started, true))
     } else {
@@ -426,10 +431,11 @@ export const register: Register = on => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey || (await read($, isHidden))) return next(e)
 
-    const [u, a, cmds, cmdInfo, m, problem, at, allHolds, runs, cap, bench, running, allShownRuns, paneOpen, setting, pubs, jourText] = await Promise.all([
+    const [u, a, cmds, cmdInfo, m, problem, at, allHolds, runs, cap, bench, running, allShownRuns, paneOpen, setting, pubs, jourText, seen] =
+      await Promise.all([
       read($, usage), read($, agents), read($, commands), read($, info), read($, models), read($, error), read($, now), read($, leadHolds),
       read($, liveRuns), read($, slotCap), read($, banc), read($, enCours), read($, shownRuns), read($, lotsOpen), read($, slotSetting),
-      read($, publications), readJour($),
+      read($, publications), readJour($), read($, engine),
     ])
     // L687 (D-1) : panneau des lots ouvert, la bande ne répète pas ce qu'il montre — les lots en cours de chaque projet (l'arbre) et l'historique du banc (son bloc « Banc »).
     // L716 : elle garde la ligne du banc en cours (vivante, comme les runs : le panneau ne la porte plus).
@@ -440,7 +446,7 @@ export const register: Register = on => {
     const holds = liveHolds(allHolds, at)
     const lateHolds = expiredHolds(allHolds, at)
     const held = tenues(pubs, running) // L956 (D-49) : un dépôt tenu par une publication ou le banc (dès que runningLine) se voit
-    const rienAMontrer = u === null && problem === null && holds.length === 0 && runs.length === 0
+    const rienAMontrer = u === null && problem === null && holds.length === 0 && nothingLive(runs, cmds, seen) // L1193 : moteur, commandes
     if (rienAMontrer && allShownRuns.length === 0 && lateHolds.length === 0 && !benchLine && held.length === 0) return next(e)
 
     const ambiguous = parseAmbiguous(await $.env.get('CADENCE_HUD_AMBIGUOUS'))
@@ -607,10 +613,10 @@ export const register: Register = on => {
 
     // L802 (D-30) : « puis-je fermer ? » d'un coup d'œil. Ne compte que ce qui vit : la session elle-même quand elle travaille, les vagues vivantes, les runs
     // tenus par un processus, les sous-agents qui travaillent, les commandes d'arrière-plan en cours, les sessions du lead non échues, le banc en cours.
-    const { live: liveCmdIds, stale: staleCmdIds } = splitCommands(cmds, cmdInfo, at)
-    const verdict = closeLine(
-      { session: e.props.isWorking, runs: liveShown.length, agents: a.running, commands: liveCmdIds.length, holds: holds.length, bench: !!runningLine },
-      staleCmdIds.length,
+    // L1193 : les runs de la ligne des créneaux ET ceux affichés vivants (jamais moins que « runs cadence run : N »), le moteur, les moniteurs
+    const verdict = verdictOf(
+      { session: e.props.isWorking, agents: a.running, holds: holds.length, bench: !!runningLine, engine: seen, blind: problem !== null },
+      { registered: runs, shown: allShownRuns, cmds, info: cmdInfo, at },
     )
     const history = historyLine(allShownRuns, at)
 

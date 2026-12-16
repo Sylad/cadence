@@ -13,11 +13,13 @@ import { bruitDuSamedi, bruitParalleleDuComplet, decisionCourt, ligneDecision, n
 import type { DecisionParallele } from './parallele.js';
 import { COURT, ligneOrdre, ordreParRouges } from './ordre.js';
 import { prevol } from './prevol.js';
+import { avantLancement, lireForfait, type Borne, type Rigueur } from './borne.js';
+import { chargeExterne, chargeMachine, nombreCoeurs } from './charge.js';
 import { direRestes } from './restes.js';
 import { construireV2, distPerime, effacerRefus, ENV_CONSTRUIT, nonCommite, noterRefus, relancerV2 } from './refus-complet.js';
 import { parisJour, PUBLIE, resteAJouer } from './verdict.js';
 
-export const USAGE_COMPLET = 'usage : cadence2 bench complet [--sequences id1,id2] [--juge modèle] [--tout] [--jusquau-bout]';
+export const USAGE_COMPLET = 'usage : cadence2 bench complet [--sequences id1,id2] [--juge modèle] [--tout] [--jusquau-bout] [--budget <$>] [--devis]';
 /** Posée sur la relance après construction, l'heure du lancement du banc : le délai du premier rouge part de là, pas de la relance. */
 export const ENV_LANCE = 'CADENCE_BANC_LANCE';
 /** Un objet par banc complet, le délai entre son lancement et son premier rouge (ou sa fin verte), sous la racine du banc. */
@@ -37,9 +39,12 @@ export const CONSTRUCTION: Construction = { repo: REPO, perime: distPerime, nonC
 type Deps = { bench: typeof bench; sequence: typeof sequence; bruit: typeof bruitDuSamedi; construction?: Construction; verifier?: (racine: string, id: string) => unknown;
   prevol?: (parties: string[], io: Io) => Promise<string | null>; empreinte?: () => string;
   /** L902 : la décision du parallèle (absente : tout en série) et le banc de bruit en parallèle qui la mesure. */
-  decision?: (racine: string, maintenant: Date) => DecisionParallele; bruitParallele?: (io: Io) => Promise<number> };
+  decision?: (racine: string, maintenant: Date) => DecisionParallele; bruitParallele?: (io: Io) => Promise<number>;
+  /** L1184 : devis, plafond, forfait, banc éclair et instrument avant toute session (borne.ts) ; absente, le banc n'est pas borné (tests). */
+  rigueur?: Rigueur };
 const DEPS: Deps = { bench, sequence, bruit: bruitDuSamedi, construction: CONSTRUCTION, verifier: chargerSequence, prevol: (p, io) => prevol(p, io),
-  empreinte: () => empreinte(REPO), decision: decisionCourt, bruitParallele: (io) => bruitParalleleDuComplet(io) };
+  empreinte: () => empreinte(REPO), decision: decisionCourt, bruitParallele: (io) => bruitParalleleDuComplet(io),
+  rigueur: { externe: () => chargeExterne() ?? chargeMachine()[0], coeurs: nombreCoeurs, forfait: lireForfait } };
 
 /** Les options de parallèle du court et des séquences (L902), vides en série. */
 type Parallele = { court: string[]; sequence: string[] };
@@ -143,12 +148,14 @@ async function mesurer(args: string[], io: Io, d: Deps, racine: string): Promise
   const frequences = ordreParRouges(hist, parties), ordre = frequences.map((f) => f.partie);
   io.out(`banc complet : ${ordre.map((p) => (p === COURT ? 'court' : `séquence ${p}`)).join(', ')} (${PUBLIE.candidat} contre ${PUBLIE.reference})`);
   io.out(ligneOrdre(frequences));
+  const borne = d.rigueur ? avantLancement({ args, io, racine, hist, ordre, emp, repetitions: REPETITIONS_COMPLET, r: d.rigueur }) : undefined;
+  if (borne && 'code' in borne) return refusAvant(borne, () => chrono(racine, io, emp));
   const delai = chrono(racine, io, emp);
   const avorte = d.prevol ? await d.prevol(ordre, io) : null;
   if (avorte) { delai(avorte); return 2; }
   effacerRefus(racine); // le banc mesure : l'ancien refus n'est plus d'actualité
   const par = await paralleleDuComplet(io, d, racine);
-  const ctx: Ctx = { bras: o.bras, par, io, d, racine, auBout: args.includes(JUSQU_AU_BOUT) };
+  const ctx: Ctx = { bras: o.bras, par, io, d, racine, auBout: args.includes(JUSQU_AU_BOUT), borne };
   const cause = await jouerJusquAuRouge(ordre, ctx, (c) => delai(c === 2 ? 'court refusé' : c)); // un court refusé est aussi le premier rouge de ce banc
   if (cause === null) delai(null);
   direRestes(racine, io);
@@ -181,8 +188,14 @@ async function rienARejouer(io: Io, d: Deps): Promise<number> {
   return garde === 0 ? 0 : 1;
 }
 
+/** Le refus d'avant toute session (L1184) : son code ; un instrument invalide est aussi le premier rouge de ce banc, daté. */
+function refusAvant(r: { code: 0 | 2; instrument?: string }, delai: () => (cause: string) => void): number {
+  if (r.instrument) delai()(r.instrument);
+  return r.code;
+}
+
 /** Ce que chaque partie du banc complet partage : les bras (et le juge), le parallèle (L902) ; `auBout` : --jusquau-bout (L900). */
-type Ctx = { bras: string[]; par: Parallele; io: Io; d: Deps; racine: string; auBout: boolean };
+type Ctx = { bras: string[]; par: Parallele; io: Io; d: Deps; racine: string; auBout: boolean; borne?: Borne };
 
 /** Une partie du banc complet : la cause de son rouge, null si elle est verte, 2 si le court est refusé. Les bancs du court à remesurer
  * (A contre A) se jouent juste avant le court, où qu'il soit dans l'ordre. */
@@ -193,7 +206,7 @@ async function jouerPartie(p: string, { bras, par, io, d, racine, auBout }: Ctx)
   }
   const bruit = numerosARemesurer(racine, io.now());
   if (bruit.length) await d.bruit(bruit, io); // seul ce passage compte pour le bruit, pas `bench bruit` à la main
-  const court = await d.bench(['court', ...bras, ...par.court], io);
+  const court = await d.bench(['court', ...bras, ...par.court, ...(auBout ? [JUSQU_AU_BOUT] : [])], io); // L1184 : sans --jusquau-bout, le court s'arrête quand la relecture aveugle est perdue
   if (court === 2) return 2;
   return court === 0 ? null : `court ${court === 3 ? 'non mesurable' : 'rouge'}`;
 }
@@ -209,6 +222,8 @@ export const JUSQU_AU_BOUT = '--jusquau-bout';
 async function jouerJusquAuRouge(ordre: string[], c: Ctx, rouge: (cause: string | 2) => void): Promise<string | null | 2> {
   let premier: string | null = null;
   for (let k = 0; k < ordre.length; k++) {
+    const arret = arreter(ordre.slice(k), c, premier, rouge); // L1184 : aucune partie ne part au-delà du plafond, ni sur un forfait épuisé en route
+    if (arret) return arret;
     const cause = await jouerPartie(ordre[k], c);
     if (cause === null) continue;
     if (premier === null) rouge(cause);
@@ -221,12 +236,23 @@ async function jouerJusquAuRouge(ordre: string[], c: Ctx, rouge: (cause: string 
   return premier;
 }
 
+/** L1184 : l'arrêt du banc borné avant `reste[0]` (plafond, forfait épuisé en route), ARRÊT et SAUTÉ dits, le premier rouge daté ; null s'il continue. */
+function arreter(reste: string[], c: Ctx, premier: string | null, rouge: (cause: string) => void): string | null {
+  const arret = c.borne?.avant(reste[0]);
+  if (!arret) return null;
+  const cause = `banc arrêté, ${arret}`;
+  if (premier === null) rouge(cause);
+  c.io.err(`ARRÊT — banc complet arrêté avant ${reste[0] === COURT ? 'le court' : `la séquence ${reste[0]}`} : ${arret}`);
+  sautees(reste, arret, c.io, 'banc complet borné');
+  return premier ?? cause;
+}
+
 /** La ligne « SAUTÉ — » des parties non jouées après un rouge définitif, ou rien. */
-function sautees(reste: string[], cause: string, io: Io): void {
+function sautees(reste: string[], cause: string, io: Io, pourquoi = 'verdict définitivement rouge'): void {
   if (!reste.length) return;
   const s = reste.length > 1 ? 's' : '';
   const quoi = reste.includes(COURT) ? `partie${s} non jouée${s} : ${reste.map((p) => (p === COURT ? 'court' : p)).join(', ')}` : `séquence${s} non jouée${s} : ${reste.join(', ')}`;
-  io.out(`SAUTÉ — banc complet arrêté, verdict définitivement rouge (${cause}) : ${quoi}`);
+  io.out(`SAUTÉ — banc complet arrêté, ${pourquoi} (${cause}) : ${quoi}`);
 }
 
 /**

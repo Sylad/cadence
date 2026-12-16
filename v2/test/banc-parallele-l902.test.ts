@@ -291,7 +291,7 @@ describe('banc complet : le parallèle décidé avant les parties (L902)', () =>
     const d = { bench: async (a: string[]) => { appels.push(a); return a[0] === 'court' ? 1 : 0; }, sequence: async (a: string[]) => { appels.push(['sequence', ...a]); return 0; },
       bruit: async () => 0, decision: (): DecisionParallele => admis };
     expect(await complet(['--tout', '--jusquau-bout'], x, d)).toBe(1);
-    expect(appels.slice(0, 2)).toEqual([['court', '--candidat', 'cadence-run', '--reference', 'A', '--paralleles', '3'],
+    expect(appels.slice(0, 2)).toEqual([['court', '--candidat', 'cadence-run', '--reference', 'A', '--paralleles', '3', '--jusquau-bout'], // L1184 : le court joue aussi tout
       ['sequence', 's1', '--repetitions', '2', '--candidat', 'cadence-run', '--reference', 'A', '--paralleles', '2']]);
     expect(x.sortie.some((l) => l.startsWith('ROUGE — banc complet définitivement rouge (court rouge), joué jusqu\'au bout'))).toBe(true);
   });

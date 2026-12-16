@@ -195,7 +195,8 @@ describe('pré-vol réel du banc court : résultats rendus, aucune ligne d\'hist
     writeFileSync(join(r, 'historique.jsonl'), `${l()}\n`);
     return r;
   };
-  const sortie = JSON.stringify({ session_id: 's', total_cost_usd: 0, modelUsage: {} });
+  // L1184 : chaque session commence par system/init (sinon ses hooks ne sont pas relevés : instrument invalide au pré-vol)
+  const sortie = [{ type: 'system', subtype: 'init', session_id: 's' }, { type: 'result', session_id: 's', total_cost_usd: 0, modelUsage: {} }].map((e) => JSON.stringify(e)).join('\n');
   /** Un bras qui livre un fichier, ou (`livre` faux) qui ne commite rien : bras en échec ou sans livrable, rouge systémique. */
   const bras = (livre: boolean): Executeur => (_a, o) => {
     if (livre) { writeFileSync(join(o.cwd, 'fait.ts'), 'x'); git(o.cwd, 'add', '-A'); git(o.cwd, 'commit', '-qm', 'bras'); }

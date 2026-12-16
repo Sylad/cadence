@@ -12,6 +12,7 @@ import type { DefBras, Executeur } from '../session/claude.js';
 import { nombreCoeurs, seuilCharge } from './charge.js';
 import { depotMesure, empreinte, passage, pretAPasser, REPO } from './cli.js';
 import { COURT } from './ordre.js';
+import { hooksIncomplets, INSTRUMENT } from './borne.js';
 import { preparer } from './preparer.js';
 import { PUBLIE, type ResultatBanc } from './verdict.js';
 
@@ -56,7 +57,9 @@ export async function courtReel(io: Io, d: DepsCourt = COURT_REEL): Promise<stri
   if (refus) return [`banc ${BANC_PREVOL} refusé : ${refus}`];
   const v = await passage({ racine, numeros: [BANC_PREVOL], niveau: 'micro', prevol: true, ref, cand, hebdo: false, juge: 'opus', exec: d.exec, prep: d.prep,
     maintenant: io.now(), empreinte: d.empreinte(), home: io.env.HOME ?? '', out: io.out, depot: depotMesure(REPO), reglagesCharge: { seuil: seuilCharge(nombreCoeurs(), io.env) } });
-  return (v.resultats ?? []).flatMap(systemiqueBanc);
+  const res = v.resultats ?? [];
+  const releves = Object.fromEntries([ref, cand].map((b) => [b, res.map((r) => r.mesures[b]?.claude?.hooks)]));
+  return [...res.flatMap(systemiqueBanc), ...hooksIncomplets(`banc ${BANC_PREVOL}`, releves)];
 }
 
 /** Les ETAPES_PREVOL premières étapes de la séquence, une répétition, sans juges ni ligne d'historique ; une répétition interrompue est un rouge. */
@@ -64,7 +67,19 @@ function sequenceReelle(id: string, io: Io): Promise<string[]> {
   const interrompue: string[] = [];
   const rs = passageSequences({ racine: racineBanc(io.env), id, ref: PUBLIE.reference, cand: PUBLIE.candidat, juge: 'opus', exec: executeurClaude, maintenant: io.now(),
     empreinte: empreinte(REPO), home: io.env.HOME ?? '', out: io.out, prevol: ETAPES_PREVOL }, 1, undefined, (m) => { interrompue.push(`séquence ${id} interrompue : ${m.split('\n')[0]}`); });
-  return Promise.resolve([...interrompue, ...rs.flatMap(systemiqueSequence)]);
+  const hooksDe = (b: string) => rs.flatMap((r) => (r.etapes[b] ?? []).map((e) => e.mesure.claude?.hooks)); // L1184 : un relevé par étape jouée
+  const releves = Object.fromEntries([PUBLIE.reference, PUBLIE.candidat].map((b) => [b, hooksDe(b)]));
+  const hooks = rs.length ? hooksIncomplets(`séquence ${id}`, releves) : []; // une répétition interrompue a déjà son rouge
+  return Promise.resolve([...interrompue, ...rs.flatMap(systemiqueSequence), ...hooks]);
+}
+
+/** La ligne ROUGE d'un pré-vol et sa cause ; un instrument invalide (L1184) passe devant : il ne dit rien du candidat. */
+function rougePrevol(nom: string, tous: string[]): { ligne: string; cause: string } {
+  const inst = tous.filter((r) => r.startsWith(INSTRUMENT)), rouges = [...inst, ...tous.filter((r) => !r.startsWith(INSTRUMENT))];
+  const quoi = inst.length ? `instrument invalide (pré-vol, ${nom}) : les bras ne sont pas mesurés tels que publiés` : `pré-vol, ${nom} : rouge systémique`;
+  const plus = rouges.length > 3 ? ` (et ${rouges.length - 3} autre(s))` : '';
+  return { ligne: `ROUGE — ${quoi}, banc complet arrêté avant toute mesure : ${rouges.slice(0, 3).join(' ; ')}${plus}`,
+    cause: `${inst.length ? 'instrument invalide, ' : ''}pré-vol rouge (${nom}) : ${rouges[0]}` };
 }
 
 export const PREVOL_REEL: JouerPrevol = { court: courtReel, sequence: sequenceReelle };
@@ -82,8 +97,9 @@ export async function prevol(parties: string[], io: Io, d: JouerPrevol = PREVOL_
     let rouges: string[];
     try { rouges = await (p === COURT ? d.court(io) : d.sequence(p, io)); } catch (e) { rouges = [`${nom} : ${message(e)}`]; }
     if (rouges.length) {
-      io.err(`ROUGE — pré-vol, ${nom} : rouge systémique, banc complet arrêté avant toute mesure : ${rouges.slice(0, 3).join(' ; ')}${rouges.length > 3 ? ` (et ${rouges.length - 3} autre(s))` : ''}`);
-      return `pré-vol rouge (${nom}) : ${rouges[0]}`;
+      const r = rougePrevol(nom, rouges);
+      io.err(r.ligne);
+      return r.cause;
     }
     io.out(`pré-vol : ${nom} sans rouge systémique`);
   }

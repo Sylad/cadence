@@ -9,6 +9,7 @@ import { classerAuPassage, commandeBilan, lignesClassement } from './bilan.js';
 import { chargerBanc, listerBancs, piecesBanc, racineBanc, sequencesDe, type Banc } from './banc.js';
 import { bootId, fichierPassage, tenantVivant } from '../../../scripts/verrou-banc.mjs'; // même lecture du verrou que cadence suivant
 import { lignesCharge, nombreCoeurs, seuilCharge } from './charge.js';
+import { relectureDuPassage } from './borne.js';
 import { avantLeBanc, suivreCharge, type Machine, type ReglagesCharge } from './charge-banc.js';
 import { chargerBras, executeurClaude, fichiersBras, lancerBras, modelesDesBras, type Mesure } from './bras.js';
 import { libererReglages, type DefBras, type Executeur } from '../session/claude.js';
@@ -111,7 +112,8 @@ type OptPassage = { racine: string; numeros?: string[]; ref: string; cand: strin
   exec: Executeur; prep: typeof preparer; maintenant: Date; empreinte: string; home: string; out: (l: string) => void; eclair?: boolean;
   niveau?: Niveau; enfants?: Enfants; depot?: string; bruitCompte?: boolean; version?: () => string; horloge?: () => Date;
   charge?: () => number[]; malgreCharge?: string[]; reglagesCharge?: ReglagesCharge;
-  /** Passage du pré-vol du banc complet (`prevol.ts`) : nommé `<run>-prevol`, sans ligne d'historique ; il rend ses résultats. */ prevol?: boolean }; // reglagesCharge : cœurs, seuil et relevé, remplacés par les tests ; charge : load average, remplacé par les tests ; malgreCharge : occupants nommés quand --malgre-charge a forcé le banc ; version : claude --version ; horloge : début et fin des bras joués en ligne (duree_s, « temps total ») ; les deux remplacées par les tests
+  /** Passage du pré-vol du banc complet (`prevol.ts`) : nommé `<run>-prevol`, sans ligne d'historique ; il rend ses résultats. */ prevol?: boolean;
+  /** --jusquau-bout (L1184) : tous les bancs se jouent même quand la relecture aveugle ne peut plus être tenue. */ auBout?: boolean }; // reglagesCharge : cœurs, seuil et relevé, remplacés par les tests ; charge : load average, remplacé par les tests ; malgreCharge : occupants nommés quand --malgre-charge a forcé le banc ; version : claude --version ; horloge : début et fin des bras joués en ligne (duree_s, « temps total ») ; les deux remplacées par les tests
 
 /** Un banc (une répétition) à jouer, sérialisable pour un processus enfant. `joues` : passages antérieurs de ce banc, pour alterner l'ordre des bras. */
 export type Tache = { racine: string; dirRun: string; run: string; ref: string; cand: string; N: number; juge: string; garderClones: boolean; i: number;
@@ -300,9 +302,11 @@ async function passageVerrouille(o: OptPassage): Promise<Verdict & { eclair_ok?:
   if (o.depot) { o.out(`banc ${o.niveau ?? 'avec juges'} : dépôt mesuré ${o.depot}, empreinte ${o.empreinte}, ${o.enfants ? Math.min(o.enfants.paralleles, taches.length) : 1} banc(s) à la fois`);
     signalerHooksNotification({ ...process.env, HOME: o.home }, o.out); } // L1074 : un hook de notification qui ne se tait pas sous CADENCE_BANC
   const enfants = o.enfants;
-  const joues = await charge.pendant(() => (enfants
-    ? enParallele(taches, enfants.paralleles, async (t, voie) => fini(t, await bancDansEnfant(t, { ...enfants, voie }, dirTaches, o.out, signaler(t))))
-    : taches.map((t) => fini(t, jouerBanc(t, o.exec, o.prep, o.out, signaler(t), o.horloge)))));
+  const rl = relectureDuPassage(o, taches, idTache); // L1184 : arrêt dès que la relecture aveugle ne peut plus être tenue
+  const joues = rl.joues(await charge.pendant(() => (enfants
+    ? enParallele(taches, enfants.paralleles, rl.attendre(async (t, voie: number) =>
+      fini(t, await bancDansEnfant(t, { ...enfants, voie }, dirTaches, o.out, signaler(t)))))
+    : taches.map(rl.garde((t) => fini(t, jouerBanc(t, o.exec, o.prep, o.out, signaler(t), o.horloge)))))));
   const { ch, marque } = charge.finir(o.malgreCharge, o.out); // fin des bancs mesurés, avant les rejeux seuls, qui ne sont pas des temps
   rejouerSuites(joues, o.racine, o.garderClones ?? false, o.out);
   const res = joues.map((j) => j.r);
@@ -476,7 +480,7 @@ export async function bench(args: string[], io: Io, repo = REPO, machine: Machin
   if (refus) { io.err(`bench refusé : ${refus}`); return 2; }
   const v = await passage({ racine, numeros: choix.numeros, ...(malgreCharge && { malgreCharge }), niveau: choix.niveau, ref, cand, eclair: sous === 'eclair',
     hebdo: sous === 'hebdo', repetitions: rep, garderClones: reste.includes('--garder-clones'), juge: option(reste, 'juge') ?? 'opus', exec: executeurClaude, prep: preparer,
-    maintenant: io.now(), empreinte: empP, home: io.env.HOME ?? '', out: io.out, depot: depotMesure(repo),
+    maintenant: io.now(), empreinte: empP, home: io.env.HOME ?? '', out: io.out, depot: depotMesure(repo), auBout: reste.includes('--jusquau-bout'),
     reglagesCharge: { seuil: seuilCharge(machine.coeurs ?? nombreCoeurs(), io.env) }, // le seuil lu dans io.env, comme avant de lancer
     ...(par > 1 && { enfants: { lanceur: [process.execPath, join(repo, 'v2', 'bin', 'cadence2.js')], paralleles: par } }) });
   return v.non_mesurable ? 3 : v.vert && v.eclair_ok !== false ? 0 : 1;

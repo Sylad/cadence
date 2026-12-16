@@ -1,15 +1,14 @@
 // L1100 : les demandes ouvertes du registre (.cadence/demandes/D-<n>.json, du dossier du tour et de chaque projet) qu'aucun lot vivant du plan ne
 // porte. Le moteur et cadence suivant ne lisent que les plans : une demande sans lot n'est jamais tirée (07-12 : 14 demandes ouvertes, aucune
 // au plan). Le tour les signale, chacune avec la commande qui lui donne un lot ; il n'écrit rien, ni dans le registre ni dans le plan.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { basename, join, relative, resolve, sep } from 'node:path';
+import { basename, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { OPTIONS_RAF } from '../../scripts/options-raf.mjs';
+import { isOpenDemande, readRegistre } from '../plan/demandes-registre.js';
 import { planLoader } from '../plan/plan-config.js';
-import { readPending, type PendingWrite } from '../repo/repo-held.js';
+import { holderHere, readPending, type PendingWrite } from '../repo/repo-held.js';
 import { truncate } from './lead.js';
 
-const DEMANDES = join('.cadence', 'demandes');
 const TEXT_MAX = 80;
 
 /** L'état d'un lot vu par le tour : au plan, mis en attente (`raf add` sur une branche tenue), abandonné. */
@@ -23,6 +22,12 @@ interface Registre {
   lots: Map<string, LotState> | null;
   pending: PendingWrite[];
   planError?: string;
+  /** Les entrées du registre lues dans le même instantané que l'attente et le plan. */
+  entries: Demande[];
+  /** Le dossier .cadence/demandes existe mais ne se lit pas. */
+  registryError?: string;
+  /** L'attente a changé à chaque relecture (raf attente appliquer en cours) : l'instantané n'est pas sûr. */
+  unstable?: true;
 }
 
 /** Une demande du registre telle que le tour la juge : ouverte, ses lots (fichier, puis écritures en attente rejouées), réservée si elle n'existe qu'en attente. */
@@ -34,33 +39,20 @@ interface Demande {
   reservee?: true;
   /** Réservée par un `new` en attente alors que son D-n est déjà au registre : raf lui donnera le numéro suivant à l'application. */
   renumerotee?: true;
+  /** Entrée du registre dont le D-n est aussi réservé par un `new` en attente : une écriture qui la vise, mise en attente, irait à la réservée. */
+  convoitee?: true;
   illisible?: string;
 }
 
-/** « livree » est « livrée » (comme raf demande) : l'état comparé sans accents ni casse. */
-const sansAccent = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-const isOpen = (etat: string) => sansAccent(etat) === 'ouverte';
-
-/** Les entrées D-<n>.json d'un registre, par numéro ; une entrée illisible est gardée, avec son erreur (son état n'est pas connu). */
-function readEntries(dir: string): Demande[] {
-  const reg = join(dir, DEMANDES);
-  if (!existsSync(reg)) return [];
-  let files: string[];
-  try {
-    files = readdirSync(reg).filter((f) => /^D-\d+\.json$/.test(f));
-  } catch {
-    return [];
-  }
-  return files.sort((a, b) => Number(a.slice(2, -5)) - Number(b.slice(2, -5))).map((f) => {
-    const id = f.slice(0, -5);
-    try {
-      const e = JSON.parse(readFileSync(join(reg, f), 'utf8')) as { texte?: unknown; etat?: unknown; lots?: unknown };
-      const lots = Array.isArray(e.lots) ? e.lots.filter((l): l is string => typeof l === 'string' && l.trim() !== '').map((l) => l.trim()) : [];
-      return { id, texte: typeof e.texte === 'string' ? e.texte : '', etat: typeof e.etat === 'string' ? e.etat : '', lots };
-    } catch (err) {
-      return { id, texte: '', etat: '', lots: [], illisible: (err as Error).message.split('\n')[0]! };
-    }
+/** Les entrées D-<n>.json d'un registre, par numéro (lecture commune de plan/demandes-registre.ts) ; une entrée illisible est gardée, avec son erreur. */
+function readEntries(dir: string): { entries: Demande[]; error?: string } {
+  const { files, error } = readRegistre(dir);
+  const entries = files.map(({ id, entry, error: bad }): Demande => {
+    if (!entry) return { id, texte: '', etat: '', lots: [], illisible: bad };
+    const lots = Array.isArray(entry.lots) ? entry.lots.filter((l): l is string => typeof l === 'string' && l.trim() !== '').map((l) => l.trim()) : [];
+    return { id, texte: typeof entry.texte === 'string' ? entry.texte : '', etat: typeof entry.etat === 'string' ? entry.etat : '', lots };
   });
+  return error === undefined ? { entries } : { entries, error };
 }
 
 /** L'écriture en attente lue avec la table d'options de raf : ses positionnels (commande d'abord) et ses options. */
@@ -85,11 +77,14 @@ function withPending(entries: Demande[], pending: PendingWrite[]): Demande[] {
   const all = [...entries];
   const target = new Map(entries.map((e) => [e.id, e]));
   for (const w of pending) {
-    const p = w.argv[0] === 'demande' ? parsed(w.argv) : null;
+    // l'argv tel que raf l'a reçu : une option avant la commande (`raf --json demande …`) ne la cache pas
+    const p = w.argv.includes('demande') ? parsed(w.argv) : null;
     if (p?.pos[0] !== 'demande') continue;
     if (p.pos[1] === 'new') {
       const e = reserved(w.argv, p.values, entries);
       if (e) {
+        const taken = entries.find((x) => x.id === e.id);
+        if (taken) taken.convoitee = true;
         all.push(e);
         target.set(e.id, e);
       }
@@ -123,33 +118,61 @@ const pendingOf = (root: string): PendingWrite[] => {
   }
 };
 
-/** Les lots du plan de `root` (archives comprises), puis ceux que l'attente ajoute (`raf add`, id donné ou prévu) ou abandonne (`raf drop`). */
+/** Les lots du plan de `root` (archives comprises), puis ce que l'attente en fait, dans l'ordre : `raf add`, `raf drop`, `raf todo`. */
 function planLots(root: string, pending: PendingWrite[]): Map<string, LotState> {
   const lots = new Map<string, LotState>(planLoader(root)().lots().map((l) => [l.id, l.status === 'dropped' ? 'abandonné' : 'plan']));
   for (const w of pending) pendingLot(lots, w);
   return lots;
 }
 
-/** Un `raf add` en attente met son lot (id donné ou prévu) en attente ; un `raf drop` en attente abandonne les siens. */
+/**
+ * Un `raf add` en attente met son lot (id donné ou prévu) en attente ; `raf drop` abandonne les siens ; `raf todo` rouvre le sien (la seule façon de
+ * rouvrir un lot abandonné : sans lui, le tour dirait encore « abandonné » et le lead créerait un second lot). `raf status` ne franchit jamais
+ * dropped (rebase de plan-states.ts renvoie à raf drop ou raf todo) : il ne change rien ici. Un lot inconnu du plan n'est pas créé par todo ou drop.
+ */
 function pendingLot(lots: Map<string, LotState>, w: PendingWrite): void {
   const p = parsed(w.argv);
-  if (p?.pos[0] === 'add') {
+  const [cmd, ...args] = p?.pos ?? [];
+  if (!p || !cmd) return;
+  if (cmd === 'add') {
     const id = typeof p.values.id === 'string' ? p.values.id : w.prevu;
     if (id && !lots.has(id)) lots.set(id, 'attente');
-  } else if (p?.pos[0] === 'drop') {
-    for (const id of p.pos.slice(1)) if (lots.has(id)) lots.set(id, 'abandonné');
+  } else if (cmd === 'drop') {
+    for (const id of args) if (lots.has(id)) lots.set(id, 'abandonné');
+  } else if (cmd === 'todo' && lots.get(args[0] ?? '') === 'abandonné') lots.set(args[0]!, 'plan');
+}
+
+/** Combien de fois l'instantané est relu quand l'attente change pendant la lecture. */
+const SNAPSHOT_TRIES = 3;
+
+/**
+ * Un registre lu en un instantané : l'attente, puis le plan (s'il est un projet) et les entrées, puis l'attente relue. Si elle a changé entre-temps
+ * (`raf attente appliquer` a joué un `new` : l'entrée est au registre ET encore dans l'attente lue avant), on relit ; sans cela la même demande
+ * compterait deux fois et le tour la dirait renumérotée.
+ */
+function registre(dir: string, parent: string, name: string, project: boolean, read: (dir: string) => PendingWrite[]): Registre {
+  const cd = relative(parent, dir).split(sep).join('/') || '.';
+  let snap: Registre | null = null;
+  for (let i = 0; i < SNAPSHOT_TRIES; i++) {
+    const pending = read(dir);
+    snap = { ...lotsOf(dir, project, pending), ...registryOf(dir), name, dir, cd, pending };
+    if (JSON.stringify(read(dir)) === JSON.stringify(pending)) return snap;
+  }
+  return { ...snap!, unstable: true };
+}
+
+function lotsOf(dir: string, project: boolean, pending: PendingWrite[]): Pick<Registre, 'lots' | 'planError'> {
+  if (!project) return { lots: null };
+  try {
+    return { lots: planLots(dir, pending) };
+  } catch (e) {
+    return { lots: null, planError: (e instanceof Error ? e.message : String(e)).split('\n')[0]! };
   }
 }
 
-/** Un registre : les lots de son plan s'il est un projet (`project`), son erreur de plan s'il ne se lit pas. */
-function registre(dir: string, parent: string, name: string, project: boolean, pending: PendingWrite[]): Registre {
-  const cd = relative(parent, dir).split(sep).join('/') || '.';
-  if (!project) return { name, dir, cd, lots: null, pending };
-  try {
-    return { name, dir, cd, lots: planLots(dir, pending), pending };
-  } catch (e) {
-    return { name, dir, cd, lots: null, pending, planError: (e instanceof Error ? e.message : String(e)).split('\n')[0]! };
-  }
+function registryOf(dir: string): Pick<Registre, 'entries' | 'registryError'> {
+  const { entries, error } = readEntries(dir);
+  return error === undefined ? { entries } : { entries, registryError: error };
 }
 
 /**
@@ -183,12 +206,31 @@ function lotProblem(ref: string, reg: Registre, projects: Registre[]): string | 
 }
 
 /**
+ * Quand une écriture visant ce D-n ira à la bonne demande : après l'application de l'attente. Tenue par un programme, `raf attente appliquer` est
+ * refusé (il l'appliquera en rendant la branche) ; rendue, c'est le geste.
+ */
+function afterApply(reg: Registre): string {
+  let h: ReturnType<typeof holderHere> = null;
+  try {
+    h = holderHere(reg.dir);
+  } catch {
+    h = null;
+  }
+  return h ? `quand ${h.label} aura rendu la branche et l'attente appliquée (raf attente appliquer est refusé d'ici là), ` : 'raf attente appliquer, puis ';
+}
+
+/**
  * La commande qui donne un lot à la demande : créer le lot dans le projet s'il n'existe pas (raf add rend son id), puis le rattacher dans le registre de
- * la demande ; ou, déjà réglée ou à laisser, la clore. Le registre du dossier rattache un lot d'un projet sous la forme `projet:Lnn`.
+ * la demande ; ou, déjà réglée ou à laisser, la clore. Le registre du dossier rattache un lot d'un projet sous la forme `projet:Lnn`. Quand le D-n
+ * est aussi réservé par un `raf demande new` en attente, toute écriture qui le vise attend l'application : mise en attente derrière le new, elle
+ * suivrait la demande réservée renumérotée (carryRenumbered), pas celle-ci.
  */
 function gesture(d: Demande, reg: Registre): string {
   // son D-n visé maintenant serait celui de l'autre demande : la rattacher une fois l'attente appliquée, sous le numéro que raf dira
-  if (d.renumerotee) return `${d.id} est déjà pris au registre, elle aura le numéro suivant : raf attente appliquer, puis raf demande <son D-n> lot <id>`;
+  if (d.renumerotee) return `${d.id} est déjà pris au registre, elle aura le numéro suivant : ${afterApply(reg)}raf demande <son D-n> lot <id>`;
+  if (d.convoitee) {
+    return `${d.id} est aussi réservé par un raf demande new en attente, qui sera renuméroté : une écriture sur ${d.id} mise en attente irait à la réservée ; ${afterApply(reg)}raf demande ${d.id} lot <id> (ou etat livrée | abandonnée)`;
+  }
   const quoted = (p: string) => (/^[\w./-]+$/.test(p) ? p : JSON.stringify(p));
   const close = `réglée ou à laisser : raf demande ${d.id} etat livrée "<preuve>" | abandonnée "<raison>"`;
   if (reg.lots || reg.planError) {
@@ -199,10 +241,10 @@ function gesture(d: Demande, reg: Registre): string {
 }
 
 /** La ligne d'une demande ouverte sans lot vivant (ou d'une entrée illisible), ou null quand un de ses lots la porte. */
-function demandeLine(d: Demande, reg: Registre, projects: Registre[]): { line: string; illisible: boolean } | null {
+function demandeLine(d: Demande, reg: Registre, projects: Registre[]): { line: string; kind: 'demande' | 'entrée' } | null {
   const head = `  ${reg.name} · ${d.id}${d.renumerotee ? ' (réservée en attente, renumérotée à l\'application)' : d.reservee ? ' (réservée, en attente)' : ''}`;
-  if (d.illisible) return { line: `${head} illisible (${d.illisible}) : son état n'est pas connu — raf demande ${d.id}`, illisible: true };
-  if (!isOpen(d.etat)) return null;
+  if (d.illisible) return { line: `${head} illisible (${d.illisible}) : son état n'est pas connu — raf demande ${d.id}`, kind: 'entrée' };
+  if (!isOpenDemande(d.etat)) return null;
   const problems: string[] = [];
   for (const ref of d.lots) {
     const p = lotProblem(ref, reg, projects);
@@ -210,7 +252,7 @@ function demandeLine(d: Demande, reg: Registre, projects: Registre[]): { line: s
     problems.push(p);
   }
   const why = problems.length ? problems.join(', ') : 'aucun lot';
-  return { line: `${head} « ${truncate(d.texte.split('\n')[0]!.trim(), TEXT_MAX)} » : ${why} — ${gesture(d, reg)}`, illisible: false };
+  return { line: `${head} « ${truncate(d.texte.split('\n')[0]!.trim(), TEXT_MAX)} » : ${why} — ${gesture(d, reg)}`, kind: 'demande' };
 }
 
 /**
@@ -219,26 +261,35 @@ function demandeLine(d: Demande, reg: Registre, projects: Registre[]): { line: s
  * ou d'un plan illisible. Un lot cité `Lnn` se cherche dans le plan du registre, `projet:Lnn` dans celui du projet nommé ; un lot mis en attente
  * (`raf add` sur une branche tenue) compte. Une entrée illisible a sa ligne. Rien quand toutes ont un lot.
  */
-export function tourDemandeLines(parent: string, projects: { root: string; name: string }[], parentIsProject: boolean): string[] {
+export function tourDemandeLines(
+  parent: string, projects: { root: string; name: string }[], parentIsProject: boolean, read: (dir: string) => PendingWrite[] = pendingOf,
+): string[] {
   const seen = new Set<string>();
   const regs: Registre[] = [];
   const add = (dir: string, name: string, project: boolean) => {
     const key = resolve(dir);
     if (seen.has(key)) return;
     seen.add(key);
-    regs.push(registre(dir, parent, name, project, pendingOf(dir)));
+    regs.push(registre(dir, parent, name, project, read));
   };
   // Le dossier du tour d'abord : son registre porte les demandes de plusieurs projets ; seul projet du tour, il garde le nom de sa ligne.
   const own = projects.find((p) => resolve(p.root) === resolve(parent));
   add(parent, own?.name ?? `${basename(resolve(parent))} (dossier)`, parentIsProject || own !== undefined);
   for (const p of projects) add(p.root, p.name, true);
   const withPlan = regs.filter((r) => r.lots || r.planError);
-  const found = regs.flatMap((reg) => withPending(readEntries(reg.dir), reg.pending).flatMap((d) => demandeLine(d, reg, withPlan) ?? []));
+  const found: { line: string; kind: 'demande' | 'entrée' | 'lecture' }[] = regs.flatMap((reg) => [
+    ...(reg.registryError ? [{ line: `  ${reg.name} · registre .cadence/demandes illisible (${reg.registryError}) : ses demandes ne sont pas lues`, kind: 'lecture' as const }] : []),
+    ...(reg.unstable ? [{ line: `  ${reg.name} · l'attente a changé pendant la lecture (raf attente appliquer en cours ?) : ses lignes peuvent être périmées — relancer cadence lead tour`, kind: 'lecture' as const }] : []),
+    ...withPending(reg.entries, reg.pending).flatMap((d) => demandeLine(d, reg, withPlan) ?? []),
+  ]);
   if (found.length === 0) return [];
-  const n = found.filter((f) => !f.illisible).length, bad = found.length - n;
+  const count = (k: string) => found.filter((f) => f.kind === k).length;
+  const s = (n: number) => (n > 1 ? 's' : '');
+  const n = count('demande'), bad = count('entrée'), lecture = count('lecture');
   const counts = [
-    ...(n ? [`${n} demande${n > 1 ? 's' : ''} ouverte${n > 1 ? 's' : ''} sans lot au plan`] : []),
-    ...(bad ? [`${bad} entrée${bad > 1 ? 's' : ''} illisible${bad > 1 ? 's' : ''}`] : []),
+    ...(n ? [`${n} demande${s(n)} ouverte${s(n)} sans lot au plan`] : []),
+    ...(bad ? [`${bad} entrée${s(bad)} illisible${s(bad)}`] : []),
+    ...(lecture ? [`${lecture} registre${s(lecture)} non lu${s(lecture)}`] : []),
   ];
   return [`⚠ registre des demandes (.cadence/demandes) : ${counts.join(', ')} — le moteur et cadence suivant ne lisent que les plans`, ...found.map((f) => f.line)];
 }

@@ -8,19 +8,16 @@ import { parseArgs } from 'node:util';
 import { OPTIONS_RAF } from '../../scripts/options-raf.mjs';
 import { isDay } from '../dates.js';
 import { RafError } from '../plan/plan.js';
+import { DEMANDES, type DemandeEntry, isOpenDemande, readRegistre } from '../plan/demandes-registre.js';
 import { deferPlanWrite, type Holder, type PendingWrite, readPending } from '../repo/repo-held.js';
 import type { EarlyCtx } from './context.js';
 
-const DEMANDES = join('.cadence', 'demandes');
 const STATES = ['ouverte', 'livrée', 'vérifiée', 'abandonnée'] as const;
 // Les états tapés sans accent sont acceptés : « livree » est « livrée ».
 const STATE_OF: Record<string, (typeof STATES)[number]> = Object.fromEntries(STATES.flatMap((s) => [[s, s], [s.normalize('NFD').replace(/\p{M}/gu, ''), s]]));
 const USAGE = 'usage : raf demande [new "texte" [--lot L12]… [--precision "texte"]… | <D-n> [precision "texte" | etat ouverte|livrée|vérifiée|abandonnée ["preuve ou raison"] | lot <id>]]';
 
-interface Entry {
-  id: string; texte: string; date?: string; etat: string; preuve?: string | null; lots?: string[];
-  precisions?: { date: string; texte: string }[]; [k: string]: unknown;
-}
+type Entry = DemandeEntry;
 
 const fileOf = (root: string, id: string) => join(root, DEMANDES, `${id}.json`);
 const isId = (id: string) => /^D-\d+$/.test(id);
@@ -97,17 +94,14 @@ function read(root: string, id: string): Entry {
 /** Même forme que les entrées écrites par cadence run (v2/src/registre.ts) : JSON indenté d'un espace, ordre des clés gardé. */
 const write = (root: string, e: Entry) => writeFileSync(fileOf(root, e.id), `${JSON.stringify(e, null, 1)}\n`);
 
-/** Les entrées du registre, dans l'ordre de leur numéro ; une entrée illisible est dite, pas tue. */
+/** Les entrées du registre, dans l'ordre de leur numéro ; une entrée illisible est dite, pas tue (lecture commune : plan/demandes-registre.ts). */
 function list(root: string, out: (l: string) => void): void {
-  const dir = join(root, DEMANDES);
-  const files = existsSync(dir) ? readdirSync(dir).filter((f) => /^D-\d+\.json$/.test(f)).sort((a, b) => Number(a.slice(2, -5)) - Number(b.slice(2, -5))) : [];
+  const { files, error } = readRegistre(root);
+  if (error) throw new RafError(`${DEMANDES} illisible : ${error}`);
   const open = files.flatMap((f) => {
-    try {
-      const e = JSON.parse(readFileSync(join(dir, f), 'utf8')) as Entry;
-      return e.etat === 'ouverte' ? [`${e.id}  ouverte  ${(e.texte ?? '').split('\n')[0]!.slice(0, 100)}${e.lots?.length ? `  (lots : ${e.lots.join(', ')})` : ''}`] : [];
-    } catch {
-      return [`${f.slice(0, -5)}  illisible`];
-    }
+    if (!f.entry) return [`${f.id}  illisible`];
+    const e = f.entry;
+    return isOpenDemande(e.etat) ? [`${e.id ?? f.id}  ouverte  ${(e.texte ?? '').split('\n')[0]!.slice(0, 100)}${e.lots?.length ? `  (lots : ${e.lots.join(', ')})` : ''}`] : [];
   });
   if (open.length === 0) out(`aucune demande ouverte (${files.length} entrée(s) dans ${DEMANDES})`);
   for (const l of open) out(l);

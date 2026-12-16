@@ -6,6 +6,7 @@ import { basename, dirname, join } from 'node:path';
 import { gitRoot } from '../git.js';
 import { hhmm } from '../lead/arret.js';
 import { findLeadDir, findProjects, isProject } from '../lead/lead.js';
+import { isOpenDemande, readRegistre } from '../plan/demandes-registre.js';
 
 /** Ce que le résumé garde mot pour mot, quel que soit l'état relevé. */
 const CONSIGNE_COMPACTAGE = [
@@ -37,20 +38,10 @@ function runsNonFinis(roots: string[]): string[] {
   }));
 }
 
-/** Les demandes à l'état « ouverte » du registre (`.cadence/demandes/D-n.json`) de chaque dossier de `dirs`. */
+/** Les demandes ouvertes du registre (`.cadence/demandes/D-n.json`) de chaque dossier de `dirs` (lecture commune : plan/demandes-registre.ts). */
 function demandesOuvertes(dirs: string[]): string[] {
-  return [...new Set(dirs)].flatMap((dir) => {
-    const reg = join(dir, '.cadence', 'demandes');
-    if (!existsSync(reg)) return [];
-    return readdirSync(reg).filter((f) => /^D-\d+\.json$/.test(f)).sort((a, b) => Number(a.slice(2, -5)) - Number(b.slice(2, -5))).flatMap((f) => {
-      try {
-        const e = JSON.parse(readFileSync(join(reg, f), 'utf8')) as { id?: string; etat?: string; texte?: string };
-        return e.etat === 'ouverte' ? [`- demande ${basename(dir)} ${e.id ?? f.slice(0, -5)} : ${court(e.texte ?? '', 100)}`] : [];
-      } catch {
-        return [];
-      }
-    });
-  });
+  return [...new Set(dirs)].flatMap((dir) => readRegistre(dir).files.flatMap((f) =>
+    f.entry && isOpenDemande(f.entry.etat) ? [`- demande ${basename(dir)} ${f.entry.id ?? f.id} : ${court(f.entry.texte ?? '', 100)}`] : []));
 }
 
 /** Le texte que le hook PreCompact donne au compactage : la consigne fixe, puis les runs non finis et les demandes ouvertes du dossier du lead vu depuis `cwd`. */

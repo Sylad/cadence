@@ -7204,9 +7204,12 @@ lots:
     review: { date: 2026-12-16, verdict: "non conforme : revue auto d4009bd0a44424000735ae56a2cabc02abd024de (.cadence/revues/cadence-L1135.md), reporté sur main c721562bb", commit: 76761ec005cd4904accf7731ec2f4f06517714d4, time: "18:20" }
   - id: L1136
     title: "Lot qui cite le banc (« vérifié sur le banc » dans le titre ou les notes) : ne pas le laisser finir intègre sans preuve de banc — état « banc dû » après l'intégration, joué par le lead avant raf review, ou porte qui exige une preuve de banc nommée par le lot (compte pro, 10-12 : 4 corrections de revue sur 8 pour banc non joué ou test -banc manquant)"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-11
+    review: { date: 2026-12-16, verdict: "conforme : revue auto a2cf307aa70631b41bb7d7619d72d4bbac3faa5f (.cadence/revues/cadence-L1136.md), reporté sur main d425f682b", commit: d425f682bf96e349bfb90dd3f3843359d5d7c107, time: "19:21" }
+    started: 2026-12-16
+    finished: 2026-12-16
   - id: L1137
     title: "État JSON d'un run rendu : champ cause d'une ligne (pourquoi il s'est arrêté), affiché par cadence run --liste à la place de « rapport sans marqueur : à vérifier dans le journal » (compte pro, 10-12 : il faut lire le journal pour savoir pourquoi un run s'est arrêté)"
     status: todo

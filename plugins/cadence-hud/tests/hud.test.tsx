@@ -1136,7 +1136,7 @@ test('un cd du lead dans un sous-projet ne déplace pas le dossier du tableau : 
   })
   await $.session.start({ cwd: '/w/ol', surface: 'terminal', isInteractive: true } as never)
   await settle()
-  const tours = () => runs.filter(a => a[0] === 'cadence').map(a => a[3])
+  const tours = () => runs.filter(a => a[0] === 'cadence' && a[2] === 'tour').map(a => a[3]) // L1186 : `cadence lead jour` n'est pas un tour
   expect(tours()).toEqual(['/w'])
   // rechargement à chaud après un cd : session.start revient avec le dossier courant du shell, le dossier de lancement reste
   await $.session.start({ cwd: '/w/ol/sub', surface: 'terminal', isInteractive: true } as never)
@@ -1192,7 +1192,7 @@ test('le tableau est demandé à cadence lead tour --json dans le dossier de la 
   })
   await $.session.start({ cwd: '/p', surface: 'terminal', isInteractive: true } as never)
   await settle()
-  const tours = () => runs.filter(a => a[0] === 'cadence' && a[1] === 'lead')
+  const tours = () => runs.filter(a => a[0] === 'cadence' && a[1] === 'lead' && a[2] === 'tour') // L1186 : `cadence lead jour` n'est pas un tour
   expect(tours()).toEqual([['cadence', 'lead', 'tour', '/p', '--json']])
   expect((hud.state('lotsBoard') as LotsBoard).rows.map(r => r.project)).toEqual(['ol', 'cadence', 'fini', 'cassé'])
   // 5 s plus tard, rien n'a changé : pas de nouvelle lecture
@@ -1243,7 +1243,7 @@ test('L719 — panneau fermé, cadence lead tour n’est pas lancé ; l’ouvert
   })
   await $.session.start({ cwd: '/p', surface: 'terminal', isInteractive: true } as never)
   await settle()
-  const tours = () => runs.filter(a => a[0] === 'cadence' && a[1] === 'lead')
+  const tours = () => runs.filter(a => a[0] === 'cadence' && a[1] === 'lead' && a[2] === 'tour') // L1186 : `cadence lead jour` n'est pas un tour
   // panneau fermé : aucun tour, ni au départ ni aux minutes suivantes (le tour est dû chaque minute, TOUR_REFRESH_MS)
   for (let i = 0; i < 2; i++) {
     await clock.advance(TOUR_REFRESH_MS + 5_000)

@@ -40,6 +40,14 @@ branch -r --contains`, run only while a mark exists); with it, the live runs of 
 runs (a gate). The bench comes from `en-cours.json`, read only while its pass lives. On 29-11 cadence stayed 35 min without a run during the
 publication of 2.0.20 and the band said nothing. Tested by `tests/hud.test.tsx` and `test/depot-tenu-publication-l956.test.ts` (the collector on real marks).
 
+**The day's counter (L1186, D-69).** Between the `⏸` lines and « Can I close? », one grey line: `aujourd'hui : livrés 2 · clos 5 · poussés 3 ·
+en correction 1 · conformes en attente de push : 2`, the line of [`cadence lead jour <session folder> --json`](lead.md#lead-jour) taken as is,
+so the band, the CLI and the [machine room](salle.md) give the same numbers. It is a deliberate exception to D-1 (work in progress only). The
+command reads every plan and runs two `git log` per project, so it runs at most once a minute and never twice at once. A reading that
+arrives after the session changed folder is dropped. A failed reading keeps the line of the same day with ` · lu à HH:MM`, the time of the
+last good one. A line from another folder or from yesterday is never shown. Without the line (cadence missing, or a version without
+`lead jour`) the band shows nothing. Tested by `tests/jour-l1186.test.tsx`.
+
 The **sessions of the lead** (L276) — the ones started by hand and declared with `cadence lead hold <label>` — are drawn
 under the runs: the slots line and one line per session (label, age, time left):
 

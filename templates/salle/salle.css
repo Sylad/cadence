@@ -17,6 +17,8 @@ body{margin:0;color:var(--ink);font:16px/1.5 "B612",system-ui,sans-serif;overflo
 h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700}
 .demo{font-size:15px;vertical-align:middle;letter-spacing:0;color:#05080d;background:var(--amber);border-radius:4px;padding:3px 8px;font-weight:700}
 .sub{color:var(--dim);margin:6px 0 0;font-size:15px}
+/* L1186 : le compteur du jour sous le sous-titre ; il passe à la ligne entre deux mots plutôt que de déborder (320 px) */
+.jour{margin:6px 0 0;font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.jour.echec{color:var(--dim)}
 .ro{display:grid;grid-template-columns:repeat(4,max-content);gap:10px}
 .r{border:1px solid var(--edge);background:var(--panel);border-radius:6px;padding:8px 14px;text-align:right}
 .r b{display:block;font:700 clamp(22px,3vw,30px)/1.1 "B612 Mono",monospace;color:var(--green);font-variant-numeric:tabular-nums}

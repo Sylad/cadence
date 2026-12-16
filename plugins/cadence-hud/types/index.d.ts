@@ -289,6 +289,10 @@ declare module 'claude-code' {
       machinesBoard: MachinesBoard | null
       /** L888 : le panneau cadence (`/hud panneau`) : la dernière lecture de ses sources ; null avant la première. */
       cadenceBoard: CadenceBoard | null
+      /** L1186 (D-69) : le dernier compteur du jour lu de `cadence lead jour --json` (sa ligne, son jour, le dossier demandé, l'heure) ; null avant la première lecture réussie. */
+      jourLu: { ligne: string; jour: string; dossier: string; at: number } | null
+      /** L1186 : la dernière lecture du compteur du jour a échoué (la bande garde la valeur d'avant avec son heure). */
+      jourEchec: boolean
       error: string | null
       isHidden: boolean
       now: number

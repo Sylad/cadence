@@ -264,3 +264,13 @@ export function trierOcean(projets, tri) {
   const rang = (a, b) => a.rang - b.rang;
   return [...projets].sort(tri === 'priorite' ? rang : (a, b) => (b.commits30 ?? -1) - (a.commits30 ?? -1) || rang(a, b));
 }
+
+/**
+ * L1186 (D-70) : la ligne du compteur du jour en tête de la page (celle de `cadence lead jour`) ; null sans compteur. Une relecture qui échoue
+ * garde la ligne du même jour, suivie de « lu à HH:MM » (l'heure de sa dernière lecture réussie) ; sans aucune lecture réussie aujourd'hui, l'erreur.
+ */
+export function texteJour(jour) {
+  if (!jour) return null;
+  if (jour.ligne === null) return `aujourd'hui : compteur illisible — ${jour.echec ?? 'raison inconnue'}`;
+  return jour.echec ? `${jour.ligne} · lu à ${new Date(jour.lu).toTimeString().slice(0, 5)}` : jour.ligne;
+}

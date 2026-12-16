@@ -7,12 +7,13 @@ import type { Io } from '../cli/context.js';
 import { trouverSalle, type ConfigSalle } from './salle-config.js';
 import { lignesBrutes } from './salle-evenements.js';
 import { runsLocaux } from './salle-local.js';
+import { fichierOuvertures, rapportOuvertures } from './salle-ouvertures.js';
 import { dossierDesProjets, projetsDuDossier } from './salle-projets.js';
 import { serveurSalle } from './salle-serveur.js';
 import { lireSources } from './salle-sources.js';
 import type { EtatMachine } from './salle-types.js';
 
-const USAGE = 'usage : cadence salle [--port <n>] | cadence salle --etat';
+const USAGE = 'usage : cadence salle [--port <n>] | cadence salle --etat | cadence salle --ouvertures';
 
 /**
  * Les runs de cette machine (la vérité de la salle qui la lit : ce que lit `cadence run --liste`) et les lignes de ses sources des dernières
@@ -31,12 +32,28 @@ const attendreArret = (fermer: () => Promise<void>): Promise<number> => new Prom
   process.on('SIGINT', stop); process.on('SIGTERM', stop);
 });
 
-export async function cmdSalle(args: string[], io: Io): Promise<number> {
-  let v: { port?: string; etat?: boolean; help?: boolean };
+/** Les options de `cadence salle` ; un code de sortie quand la commande s'arrête là (erreur d'options, --help, --ouvertures). */
+function optionsSalle(args: string[], io: Io): { port?: string; etat?: boolean } | number {
+  let v: { port?: string; etat?: boolean; ouvertures?: boolean; help?: boolean };
   try {
-    v = parseArgs({ args, options: { port: { type: 'string' }, etat: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } }).values;
+    v = parseArgs({ args, options: { port: { type: 'string' }, etat: { type: 'boolean' }, ouvertures: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } }).values;
   } catch (e) { io.err(`cadence salle : ${(e as Error).message}\n${USAGE}`); return 2; }
   if (v.help) { io.out(USAGE); return 0; }
+  return v.ouvertures ? cmdOuvertures(v, io) : v;
+}
+
+/** L1186 : `--ouvertures`, le compte par jour des ouvertures de la page, lu dans le journal de cette machine ; seul sur sa ligne. */
+function cmdOuvertures(v: { port?: string; etat?: boolean }, io: Io): number {
+  if (v.etat || v.port !== undefined) { io.err(`cadence salle : --ouvertures se lance seul\n${USAGE}`); return 2; }
+  try {
+    for (const l of rapportOuvertures(fichierOuvertures(io.env))) io.out(l);
+    return 0;
+  } catch (e) { io.err(`cadence salle : ${(e as Error).message}`); return 1; }
+}
+
+export async function cmdSalle(args: string[], io: Io): Promise<number> {
+  const v = optionsSalle(args, io);
+  if (typeof v === 'number') return v;
   const racine = gitRoot(io.cwd) ?? io.cwd, dossierProjets = dossierDesProjets(racine), dossiers = [...new Set([dirname(racine), dossierProjets])];
   let config: ConfigSalle, erreur: string | undefined;
   try { config = trouverSalle([...new Set([dossierProjets, racine])]); } catch (e) {
@@ -52,7 +69,9 @@ export async function cmdSalle(args: string[], io: Io): Promise<number> {
   if (!Number.isInteger(port) || port < 0 || port > 65535) { io.err(`cadence salle : --port invalide : ${v.port}\n${USAGE}`); return 2; }
   // la liste des projets est relue pendant que la salle tourne (revue du 11-12 18 h 07, mineur 3)
   const lireProjets = () => projetsDuDossier(dossierProjets, racine, true); // à la relecture, un cadence.yaml mal formé garde la liste
-  const s = serveurSalle({ config, dossiers, projets: projetsDuDossier(dossierProjets, racine), lireProjets, env: io.env, ...(erreur ? { erreur } : {}) });
+  // L1186 : l'en-tête compte les lots du jour du dossier des projets ; chaque chargement de la page est noté dans le journal des ouvertures
+  const s = serveurSalle({ config, dossiers, projets: projetsDuDossier(dossierProjets, racine), lireProjets, env: io.env, ...(erreur ? { erreur } : {}),
+    dossierJour: dossierProjets, ouvertures: { fichier: fichierOuvertures(io.env), signaler: io.err } });
   let url: string;
   try { url = await s.ecouter(port); } catch (e) { io.err(`cadence salle : port ${port} indisponible (${(e as Error).message}) ; --port <n> pour un autre`); return 1; }
   const quoi = config.fichier ? `${config.machines.length} machine(s) de ${config.fichier}` : 'zéro config : la machine locale';

@@ -14,6 +14,7 @@ import { attributeTurn, bar, closeLine, colorOfLot, colorOfPercent, commandLabel
   parseAmbiguous, RESET_BACK, isRunLive, shortModel, slotsLine, splitCommands, staleHoldText,
   startedCommand, stoppedTask, tourDue, trackCommand, untilReset, withoutIds } from './format'
 
+import { jourCounter, jourRow, readJour, refreshJour, resetJour } from './jour'
 import { lotRow } from './lot-row'
 import { hudArgument, registerMachines } from './machines-pane'
 import { registerCadence } from './cadence-pane'
@@ -127,6 +128,7 @@ export const register: Register = on => {
   let boardGen = 0
   // Une relecture demandée pendant qu'une autre est en vol : à relancer à la fin de celle-ci
   let tourAgain = false
+  const jour = jourCounter() // L1186 (D-69) : le compteur du jour du dossier lead, sous le travail en cours (exception à D-1 voulue par Sylvain)
 
   on('session.start', async ($, e, next) => {
     // Le dossier du tableau est celui de lancement, pas le dossier courant du shell : un cd du lead dans un sous-projet
@@ -137,6 +139,7 @@ export const register: Register = on => {
       sessionCwd = r && r.exitCode === 0 ? launchFolder(r.stdout, e.cwd) : e.cwd
     }
     tourSignature = undefined
+    resetJour(jour)
     // Une session démarre sans commande d'arrière-plan ; un rechargement à chaud du mod aussi (il refait session.start) :
     // le compte repart de zéro plutôt que de garder des identifiants dont la fin ne reviendra jamais (vu 08-10 : « 3 cmd »).
     await update($, commands, () => [])
@@ -243,6 +246,7 @@ export const register: Register = on => {
         // tout de suite (readTourNow). L855 : plus de vague dans la bande, plus de repli de ses lots clos (L609) à nourrir.
         if (open) void refreshProjects(at)
         void refreshDeliveries()
+        void refreshJour($, jour, sessionCwd, at)
         // le banc de cadence 2 (Task 16) : un fichier lu, aucune commande cadence ; une lecture en échec garde les passages d'avant et dit pourquoi (bancErreur, L888/t1)
         const bench = await readBench($)
         if (bench.ok) {
@@ -424,23 +428,10 @@ export const register: Register = on => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey || (await read($, isHidden))) return next(e)
 
-    const [u, a, cmds, cmdInfo, m, problem, at, allHolds, runs, cap, bench, running, allShownRuns, paneOpen, setting, pubs] = await Promise.all([
-      read($, usage),
-      read($, agents),
-      read($, commands),
-      read($, info),
-      read($, models),
-      read($, error),
-      read($, now),
-      read($, leadHolds),
-      read($, liveRuns),
-      read($, slotCap),
-      read($, banc),
-      read($, enCours),
-      read($, shownRuns),
-      read($, lotsOpen),
-      read($, slotSetting),
-      read($, publications),
+    const [u, a, cmds, cmdInfo, m, problem, at, allHolds, runs, cap, bench, running, allShownRuns, paneOpen, setting, pubs, jourText] = await Promise.all([
+      read($, usage), read($, agents), read($, commands), read($, info), read($, models), read($, error), read($, now), read($, leadHolds),
+      read($, liveRuns), read($, slotCap), read($, banc), read($, enCours), read($, shownRuns), read($, lotsOpen), read($, slotSetting),
+      read($, publications), readJour($),
     ])
     // L687 (D-1) : panneau des lots ouvert, la bande ne répète pas ce qu'il montre — les lots en cours de chaque projet (l'arbre) et l'historique du banc (son bloc « Banc »).
     // L716 : elle garde la ligne du banc en cours (vivante, comme les runs : le panneau ne la porte plus).
@@ -637,6 +628,7 @@ export const register: Register = on => {
           </Text>
         )}
         {held.map(t => <Text key={`tenu-${t.projet}`} color="warning" wrap="truncate-end">{`⏸ ${t.text}`}</Text>)}
+        {jourRow(Text, jourText(sessionCwd, at))}
         <Text key="fermer" color={verdict.live ? 'claude' : 'success'} bold wrap="truncate-end">
           {verdict.text}
         </Text>

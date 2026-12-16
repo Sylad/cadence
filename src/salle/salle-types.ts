@@ -113,6 +113,11 @@ export interface VueSalle {
   bloqueApresMin: number;
   /** Les compteurs du jour (maquette) : runs lancés, intégrations sans geste du lead, revues de code. */
   compteurs?: { lances: number; integresSeuls: number; revues: number };
+  /**
+   * L1186 : le compteur du jour du dossier lead (la ligne de `cadence lead jour`) ; `lu` : l'heure de sa dernière lecture réussie ; `echec` : la
+   * dernière lecture a échoué (la ligne du même jour reste, « lu à HH:MM »), `ligne` null : aucune lecture réussie aujourd'hui.
+   */
+  jour?: { ligne: string | null; jour: string; lu: string; echec?: string };
   /** Les noms des sources déclarées : sans « moteur » ni « pré-lecture », leurs cases et colonnes sont absentes de la page. */
   sources?: string[];
   /** Une livraison est connue (ligne LIVRÉ d'une source, QA d'un run) : la colonne « En prod » existe. */

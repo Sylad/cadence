@@ -38,6 +38,7 @@ import { slotsWithArret } from '../lead/arret.js';
 import { disponibilite, machineLines, raisonAttente } from '../lead/lancement.js';
 import { type EarlyCtx, type Io } from './context.js';
 import { expiredHoldLines, shownCap, slotsLine } from '../registre/status.js';
+import { compteurDuJour, ligneDuJour } from '../lead/jour.js';
 
 /** Les dossiers des projets du tour (la clé `depth:` du dossier, un seul niveau si elle est illisible : le tour a déjà sa ligne d'erreur). */
 function tourDirs(parent: string, depth: number | undefined): string[] {
@@ -237,6 +238,27 @@ function leadTourCourt(parent: string, depth: number | undefined, values: EarlyC
 }
 
 /**
+ * `cadence lead jour [dossier] [--json]` (L1186, D-69) : le compteur du jour du dossier lead (celui que trouve findLeadDir depuis le dossier donné) —
+ * la ligne de la bande cadence-hud et de l'en-tête de la salle, puis un projet par ligne quand il compte quelque chose. `--json` : ce que lit la bande.
+ */
+function leadJour(rest: string[], values: EarlyCtx['values'], io: Io, today: Day): number {
+  if (rest.length > 2) throw new RafError('usage : cadence lead jour [dossier] [--json]');
+  const start = resolve(io.cwd, rest[1] ?? '.');
+  if (!existsSync(start)) throw new RafError(`lead jour : dossier introuvable : ${start}`);
+  const c = compteurDuJour(findLeadDir(start), today);
+  // `ligne` : la bande cadence-hud la montre telle quelle (une seule rédaction de la ligne, celle de ligneDuJour)
+  if (values.json) { io.out(JSON.stringify({ ...c, ligne: ligneDuJour(c) })); return 0; }
+  io.out(ligneDuJour(c));
+  for (const p of c.projets) {
+    if (p.erreur !== undefined) { io.out(`  ${p.projet} : illisible (${p.erreur})`); continue; }
+    const parts = ([['livrés', p.livres], ['clos', p.clos], ['poussés', p.pousses], ['en correction', p.enCorrection], ['en attente de push', p.aPousser]] as const)
+      .filter(([, ids]) => ids.length > 0).map(([mot, ids]) => `${mot} ${ids.join(', ')}`);
+    if (parts.length) io.out(`  ${p.projet} : ${parts.join(' · ')}`);
+  }
+  return 0;
+}
+
+/**
  * cadence lead tour|priority|hold|release. Le tour parcourt les sous-dossiers (ou, sans sous-projet, prend le dossier
  * lui-même s'il est un projet) : il ne lit pas le plan du dossier courant.
  */
@@ -245,6 +267,7 @@ export function cmdLead(c: EarlyCtx): number {
   if (rest[0] === 'hold' || rest[0] === 'release') return leadHold(rest, values.ttl, io, today);
   if (rest[0] === 'plafond') return leadPlafond(rest, io);
   if (rest[0] === 'priority') return leadPriority(rest, values.before, values.after, values.depth, io);
+  if (rest[0] === 'jour') return leadJour(rest, values, io, today);
   const { idle, depth, parent } = tourOptions(c);
   if (values.court) return leadTourCourt(parent, depth, values, io, today);
   if (values.lu !== undefined) throw new RafError('--lu ne va qu\'avec lead tour --court');

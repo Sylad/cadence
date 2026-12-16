@@ -2,4 +2,4 @@ $ cadence salle --golden-option-inconnue
 code: 2
 == stderr
 cadence salle : Unknown option '--golden-option-inconnue'
-usage : cadence salle [--port <n>] | cadence salle --etat
+usage : cadence salle [--port <n>] | cadence salle --etat | cadence salle --ouvertures

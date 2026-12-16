@@ -3,7 +3,7 @@
 // sa colonne avec le temps passé dans son étape, saute à la colonne suivante quand l'étape change (0,6 s, sa traînée avec lui), un éclair marque
 // une intégration, une ligne neuve entre dans le fil, un compteur qui change s'anime. Les règles (colonnes, cases, états) sont dans
 // disposition.mjs et bord.mjs, sans DOM.
-import { bandeauNonLues, libelleQuestions, caseDeLigne, casesDuRun, cielInconnu, CLE_TRI_OCEAN, couleurDuMot, etatsDeLaVue, journalDuRun, libelleEnVol, ligneRepliee, metaDuRun, motDe, panneDe as panneDeLaMachine, raisonNonLue, reponseQuestion, texteQuestion, TITRE_HEURE_SEULE, titreReplies, trierOcean, triOcean } from './bord.mjs';
+import { bandeauNonLues, libelleQuestions, caseDeLigne, casesDuRun, cielInconnu, CLE_TRI_OCEAN, couleurDuMot, etatsDeLaVue, journalDuRun, libelleEnVol, ligneRepliee, metaDuRun, motDe, panneDe as panneDeLaMachine, raisonNonLue, reponseQuestion, texteJour, texteQuestion, TITRE_HEURE_SEULE, titreReplies, trierOcean, triOcean } from './bord.mjs';
 import { boitesEtiquettes, cleRun, colonnesDe, couleurAppareil, couper as couperTexte, disposerCarte, etiquetteRun, horsDuCiel, lueA, memoireCarte,
   RANGEES_DEFAUT, recouvre, sousEtiquette, surLaCarte, texteLueA } from './disposition.mjs';
 
@@ -94,6 +94,11 @@ function enTete(etats) {
   compteur('lances', vue.compteurs?.lances ?? tousRuns().filter((r) => jour(r.debut)).length);
   compteur('integres', vue.compteurs?.integresSeuls ?? vue.projets.reduce((t, p) => t + p.integresAujourdhui, 0));
   compteur('revues', vue.compteurs?.revues ?? 0);
+  // L1186 (D-70) : le compteur du jour du dossier, la même ligne que la bande cadence-hud
+  const j = texteJour(vue.jour), lj = $('jour');
+  lj.hidden = j === null;
+  if (lj.textContent !== (j ?? '')) lj.textContent = j ?? '';
+  lj.classList.toggle('echec', !!vue.jour?.echec);
   // D-71 / L1189 : les questions de runs s'adressent au lead, pas à qui regarde la salle. Plus de bandeau ambre : une icône neutre « ? N » dans
   // l'en-tête ; chaque question (la plus ancienne d'abord, même sortie du ciel, spec v3 R5) et sa commande sont dans sa bulle (survol, focus, clic).
   questions(etats.question);

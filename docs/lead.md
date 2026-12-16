@@ -179,6 +179,33 @@ The held sessions are kept in the `holds/` folder of the cadence home (`CADENCE_
 
 `cadence lead plafond <n>` (L802, D-30) writes the cap the lead applies to itself under the human's setting (`CADENCE_MAX_SESSIONS`), for example 3 instead of 5 while the weekly quota runs too fast; `cadence lead plafond aucun` removes it, and with no argument the command prints the cap in force and since when it was set (`posé depuis 2 j 2 h (2026-11-18 16:20 UTC)`, from the `since` field of the file: a cap set for the quota pace outlives the weekly reset). The file is `plafond-lead.json` in the cadence home. The free slots of `lead tour`, `lead release` and the `cadence-hud` band are then counted on that cap, and say the gap: `créneaux libres : 1 sur 3 (plafond du lead, réglage 5)` It never raises the setting: a value at or above it is kept and reported « sans effet ». On 20-11 the band read `4 sur 5` while the lead held itself to 3.
 
+## lead jour
+
+`cadence lead jour [folder] [--json]` (L1186, D-69) prints the day's counter of a lead folder, one line, then one line per project:
+
+```text
+aujourd'hui : livrés 2 · clos 5 · poussés 3 · en correction 1 · conformes en attente de push : 2
+  api : livrés 1 · clos 3 · poussés 2 · en correction 0 · en attente de push 1
+```
+
+The folder is the lead folder found from `folder` (default: the current folder), its projects those of `lead tour` (`depth:`);
+a folder that is itself a project counts alone. Each number counts lots of the plans, recurring lots (`every:`) excluded:
+
+- **livrés**: `delivered.date` is today (written by `cadence deliver` or `--constat`).
+- **clos**: `done` with `finished:` today. `finished:` holds only the day, so « today » starts at local midnight, not at
+  `lead.reprise`.
+- **poussés**: among today's closed lots, those with a work commit (`feat(L12): …`, the rule of `raf commits`; `plan:` and
+  `registre:` commits excluded) on the remote branch and none still waiting on the local branch.
+- **en correction**: open lots whose last code or UX review is non-conforming.
+- **conformes en attente de push**: closed lots (any day), no non-conforming review, with a work commit on the local branch and
+  not on the remote branch. Shown only when there is at least one.
+
+The remote branch is `origin/HEAD`, else `origin/main`, else `origin/master`, read without network: it is what the last fetch or
+push left. A push made from another clone shows up after the next fetch. Without a remote, poussés and en attente stay at 0.
+A project whose plan cannot be read counts for nothing and says so (`· 1 projet illisible`, `  api : illisible (…)`), never a
+silent zero. `--json` adds the details and `ligne`, the line the cadence-hud band and the machine room show
+([cadence-hud](cadence-hud.md), [salle](salle.md#the-page-zone-by-zone)). A folder that does not exist exits 1.
+
 ## The librarian by hand
 
 For a lot the lead delegated by hand, `raf check` or the `dérive` column of `cadence lead tour` reporting `documentation en retard` is

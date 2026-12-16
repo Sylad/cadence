@@ -4,13 +4,16 @@
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { basename, extname, join } from 'node:path';
+import type { Day } from '../dates.js';
 import { PACKAGE_ROOT } from '../session-claude/snapshot.js';
 import type { ConfigSalle, MachineConfig } from './salle-config.js';
 import {
   compteursDuJour, dedoublonner, etapesDesSources, filDeBord, ligneBrute, livraisonConnue, lotConnu, prelectureConnue, projetConnu,
 } from './salle-evenements.js';
 import { aLInstant, enRetard, suivreLu, type SuiviLu } from './salle-fige.js';
+import { suiviDuJour } from './salle-jour.js';
 import { runsLocaux } from './salle-local.js';
+import { noteurOuvertures } from './salle-ouvertures.js';
 import { commits30, echelle, journalDeLivraisons, worktreesDesProjets } from './salle-projets.js';
 import { heurePanne, JOUR_MS, lireMachineDistante, lireSources, type Pannes } from './salle-sources.js';
 import type { EtatMachine, Evenement, MachineSalle, RunSalle, VueSalle } from './salle-types.js';
@@ -38,6 +41,12 @@ interface EntreesSalle {
   /** Pour les tests : la lecture d'une machine distante et le compte des commits d'un projet. */
   lireDistante?: (m: MachineConfig) => Promise<EtatMachine>;
   compterCommits?: (dir: string) => Promise<number | null>;
+  /** L1186 : le dossier lead dont l'en-tête compte les lots du jour (le même compte que `cadence lead jour`) ; absent : pas de ligne. */
+  dossierJour?: string;
+  /** La ligne du compteur de `jour` ; par défaut `cadence lead jour --json` dans un processus à part (salle-jour.ts). Les tests la donnent. */
+  lireJour?: (dossier: string, jour: Day, signal: AbortSignal) => Promise<string>;
+  /** L1186 : le journal des ouvertures de la page ; absent : rien n'est noté. `signaler` dit un échec d'écriture, une fois par suite d'échecs. */
+  ouvertures?: { fichier: string; signaler: (message: string) => void };
 }
 
 /** Ce qu'une machine de la salle reprend de sa config. */
@@ -112,7 +121,9 @@ function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[],
  * La vue sans ses heures de lecture : relire sans rien de neuf ne pousse rien à la page. L'heure de lecture d'une machine en panne reste : la page
  * la montre (« dernière lecture 14:27:41 »).
  */
-export const sansHeure = (v: VueSalle) => JSON.stringify({ ...v, maintenant: '', machines: v.machines.map((m) => ({ ...m, lu: m.erreur ? m.lu : '' })) });
+export const sansHeure = (v: VueSalle) => JSON.stringify({ ...v, maintenant: '', machines: v.machines.map((m) => ({ ...m, lu: m.erreur ? m.lu : '' })),
+  // L1186 : l'heure de lecture du compteur du jour non plus, sauf quand sa lecture échoue (la page dit alors « lu à HH:MM »)
+  jour: v.jour && !v.jour.echec ? { ...v.jour, lu: '' } : v.jour });
 
 /**
  * Les événements des machines distantes. Leurs pannes de source, que leur salle date à chacune de ses lectures, sont datées ici de leur apparition
@@ -146,7 +157,7 @@ export function hoteLocal(host: string | undefined, port: number | undefined): b
 }
 
 /** Une requête : la vue (/vue), le flux des vues (/flux, gardé dans `clients`), un fichier de la page, ou 404. */
-function repondre(req: IncomingMessage, res: ServerResponse, vue: VueSalle, clients: Set<ServerResponse>): void {
+function repondre(req: IncomingMessage, res: ServerResponse, vue: VueSalle, clients: Set<ServerResponse>, ouverte: () => void): void {
   if (!hoteLocal(req.headers.host, req.socket.localPort)) {
     res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' });
     res.end('hôte refusé : la salle ne répond qu’à 127.0.0.1 et localhost');
@@ -162,6 +173,8 @@ function repondre(req: IncomingMessage, res: ServerResponse, vue: VueSalle, clie
     return;
   }
   if (chemin === null || !FICHIERS.has(chemin)) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); res.end('introuvable'); return; }
+  // L1186 : un chargement de la page (pas son script, ses polices ni le flux) est une ouverture ; noté avant d'envoyer, jamais au prix de la page
+  if (chemin === 'index.html' && req.method === 'GET') ouverte();
   res.writeHead(200, { 'content-type': TYPES[extname(chemin)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
   res.end(readFileSync(join(DOSSIER_PAGE, chemin)));
 }
@@ -220,23 +233,24 @@ export function serveurSalle(e: EntreesSalle) {
   const suivi = new Map<string, SuiviLu>(), retenus = new Map<string, EtatMachine>();
   // le journal de cadence deliver d'un projet (colonne « En prod ») : relu avec les commits, toutes les 5 min
   let envoyee = '', ferme = false, projets = e.projets, livraisons = journalDeLivraisons(projets);
+  const jour = suiviDuJour({ dossier: e.dossierJour, lire: e.lireJour, env: e.env, maintenant, recomposer: () => void recomposer(), estFerme: () => ferme });
   let vue = composerVue(e.config.machines.map(() => undefined), [], { config: e.config, projets, commits, maintenant: maintenant(), livraisons });
   /** Une lecture en cours par machine distante : une machine lente ne retarde pas les autres, et deux lectures d'une même machine ne se croisent pas. */
   const enCours = new Set<string>(), projetsAttendus = { liste: null as string | null };
   const minuteries: NodeJS.Timeout[] = [];
 
-  const recomposer = (): VueSalle => {
+  function recomposer(): VueSalle {
     if (ferme) return vue;
     const t = maintenant();
     for (const m of e.config.machines) if (m.lire === 'local') machines.set(m.nom, machineLocale(m, e, t, memoire, machines.get(m.nom)));
     const sources = [...lireSources(e.config.sources, t, pannes), ...evenementsDistants(evsDistants, pannesDistantes, t)];
     const vues = e.config.machines.map((m) => aLInstant(machines.get(m.nom), suivi.get(m.nom), t));
-    vue = composerVue(vues, sources, { config: e.config, projets, commits, maintenant: t, sourcesDistantes: [...sourcesDistantes.values()].flat(),
-      livraisons, worktrees: worktreesDesProjets(projets), ...(e.erreur ? { erreur: e.erreur } : {}) });
+    vue = jour.avec(composerVue(vues, sources, { config: e.config, projets, commits, maintenant: t, sourcesDistantes: [...sourcesDistantes.values()].flat(),
+      livraisons, worktrees: worktreesDesProjets(projets), ...(e.erreur ? { erreur: e.erreur } : {}) }), t);
     const s = sansHeure(vue);
     if (s !== envoyee) { envoyee = s; const data = `data: ${JSON.stringify(vue)}\n\n`; for (const c of clients) c.write(data); }
     return vue;
-  };
+  }
   const lireUne = async (m: MachineConfig) => {
     if (enCours.has(m.nom) || ferme) return;
     enCours.add(m.nom);
@@ -270,7 +284,7 @@ export function serveurSalle(e: EntreesSalle) {
     if (lus && !ferme) { projets = lus; livraisons = journalDeLivraisons(projets); recomposer(); }
   });
 
-  const server: Server = createServer((req, res) => repondre(req, res, vue, clients));
+  const ouverte = noteurOuvertures(e.ouvertures, maintenant), server: Server = createServer((req, res) => repondre(req, res, vue, clients, ouverte));
 
   return {
     ecouter: (port: number): Promise<string> => new Promise((ok, ko) => {
@@ -290,10 +304,9 @@ export function serveurSalle(e: EntreesSalle) {
     }),
     relire: recomposer,
     relireDistantes: lireDistantes,
-    relireCommits: lireCommits,
-    relireProjets,
+    relireCommits: lireCommits, relireProjets, relireJour: jour.attendre,
     fermer: (): Promise<void> => new Promise((ok) => {
-      ferme = true;
+      ferme = true; jour.arreter(); // la lecture du compteur du jour en vol est abandonnée : elle n'écrit plus rien
       minuteries.forEach(clearInterval);
       for (const c of clients) c.end();
       server.close(() => ok());

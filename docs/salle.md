@@ -18,6 +18,7 @@ With no event, nothing moves, and nothing jumps (below, « Movement »). The pag
 cadence salle               # http://127.0.0.1:4317/ ; Ctrl-C to stop
 cadence salle --port 8080
 cadence salle --etat        # the runs of this machine, as JSON, for another room (below)
+cadence salle --ouvertures  # how many times the page was loaded, per day (opening log, below)
 ```
 
 The server listens on 127.0.0.1 only, and answers only a request whose `Host` header names it (`127.0.0.1:<port>` or
@@ -228,6 +229,10 @@ machines are two lines: a line read through several machines counts once only wh
 - **Title and counters**: « N machines, M projets… » from the config and the folder; four counters, always shown: runs in flight
   (live runs only: a stopped run is not in the sky), launched today, integrated today, reviews today. « Today » starts at local
   midnight; a run or a line seen by two machines or two sources counts once.
+  Under the subtitle, the day's counter of the projects folder (L1186, D-70): the line of [`cadence lead jour`](lead.md#lead-jour),
+  the same as the cadence-hud band, run in a child process (counting 27 projects takes about 5 s of git, the page is never held
+  up meanwhile). It is read every 30 s, and at once when the day changes. A failed reading keeps the line of the
+  same day with « lu à HH:MM »; yesterday's line is never shown as today's.
 - **Questions of runs** (L1189, D-71): a question of a run is for the lead, not for whoever watches the room. No banner, no amber text:
   a grey icon « ? N » next to the title, N the runs waiting for an answer or a quota; it is absent with none. Its bubble lists them,
   the oldest first, each with its text (« question posée depuis le 04/12 à 15 h 41 · hors place ») and the command to answer. The
@@ -303,6 +308,23 @@ The room reads the state files and the sources every 2 s:
 
 What the room shows is what `cadence run --liste` says: the same runs (minus the closed ones), the same state, the same launch
 time, and the steps with the times written in each run's state. `test/salle-moteur-l1126.test.ts` compares them.
+
+## Opening log
+
+Each load of the page (a `GET` of `/` or `/index.html`, not its script, fonts or view stream) adds one line to a local log, its time
+in ISO format (L1186, D-70): `$XDG_STATE_HOME/cadence/salle/ouvertures.log`, or `~/.local/state/cadence/salle/ouvertures.log`.
+The log is outside any repository and shared by every room of the machine. Lines are only appended, so two loads or two rooms at
+once each get their line. The line is written when the request arrives: a browser that leaves before the page is sent still
+counts. A log that cannot be written never stops the page; the room says it once on its terminal (`ouverture non notée dans …`), and
+again after a later write succeeds and fails again. `cadence salle --ouvertures` prints the total and the count per local day:
+
+```text
+ouvertures de la salle : 3 (/home/me/.local/state/cadence/salle/ouvertures.log)
+  2026-12-16  2
+  2026-12-17  1
+```
+
+Tested by `test/salle-jour-l1186.test.ts`.
 
 ## The GIF of the README
 

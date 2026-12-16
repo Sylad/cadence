@@ -103,6 +103,7 @@ const session = async ($: Parameters<TestBody>[0], on: On, setup: Setup = {}) =>
   on('ui.panes', () => ({ value: [...open].map(id => ({ id, title: id, isShown: true, isFocused: false, isPlaced: true })) }) as never)
   on('process.run', (_$, e) => {
     const argv = (e as unknown as { argv: string[] }).argv
+    if (argv[0] === 'cadence' && argv[2] === 'jour') return answer({ exitCode: 1, stdout: '', stderr: '' }) // L1186 : le compteur du jour de la bande
     if (argv[0] === 'cadence') {
       calls.push('tour')
       return answer(setup.tour ?? ok(TOUR))

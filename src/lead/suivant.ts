@@ -44,6 +44,8 @@ interface NextLot {
   machine?: string;
   /** L892 : les lots des runs vivants du même dépôt à côté desquels il part, fichiers disjoints ; absent dans un dépôt libre. */
   beside?: string[];
+  /** L1107 : les ressources que le lot prend (`uses:`, banc…), libres au moment du tirage ; absent sans ressource. */
+  uses?: string[];
 }
 
 export interface Suivant {
@@ -239,25 +241,47 @@ interface Tirage {
 
 /** Le prochain lot dans l'ordre, sans regarder les machines (le calcul de `cadence suivant` sans `lancement:`, et celui du moteur de lots). */
 export function prochainLot(parent: string, today: Day, o: Tirage): Suivant {
+  const t = ouvrir(parent, today, o);
+  if ('done' in t) return t.done;
+  const first = t.ordre.next();
+  return first.done ? { next: null, reason: t.rien(), ...t.rest } : { next: first.value, ...t.rest };
+}
+
+/**
+ * Le tirage ouvert : les dépôts lus, et `ordre`, l'itérateur des lots dans l'ordre où `prochainLot` les rendrait l'un après l'autre ; `rest` (créneaux,
+ * projets sautés, lots qui attendent, ordre des projets) se remplit à mesure que l'itérateur avance. `done` : rien à tirer avant tout lot (aucun projet,
+ * créneaux pleins).
+ */
+function ouvrir(parent: string, today: Day, o: Tirage): { done: Suivant } | { ordre: Generator<NextLot>; rest: Omit<Suivant, 'next' | 'reason'>; rien: () => string } {
   const home = cadenceHome();
   const free = freeSlots(o.cap, outsideSessions(home, o.now));
   const slots = { free, cap: o.cap };
   const entries = o.entries ?? leadTourEntries(parent, today, undefined, o.depth);
   const order = entries.flatMap((e) => (e.dir ? [{ project: e.row.project, dir: e.dir }] : []));
-  if (!order.length) return { next: null, reason: `aucun projet sous ${parent}`, slots, skipped: [], waiting: [], order };
-  if (free <= 0) return { next: null, reason: `créneaux pleins, ${free} libre sur ${o.cap}`, slots, skipped: [], waiting: [], order };
+  if (!order.length) return { done: { next: null, reason: `aucun projet sous ${parent}`, slots, skipped: [], waiting: [], order } };
+  if (free <= 0) return { done: { next: null, reason: `créneaux pleins, ${free} libre sur ${o.cap}`, slots, skipped: [], waiting: [], order } };
   const { open, skipped } = openRepos(entries, o, home);
   const waiting: Suivant['waiting'] = [];
-  const pick = (x: OpenRepo, l: Pick<Lot, 'id' | 'title'>, kind: NextLot['kind'], head?: string): Suivant => ({
-    next: {
-      project: x.project, lot: l.id, title: l.title, kind, dir: x.dir, ...(head ? { head } : {}),
-      ...(x.parallel ? { beside: x.parallel.running.map((r) => r.id) } : {}),
-    }, slots, skipped, waiting, order,
+  const rien = () => (skipped.length ? 'aucun lot tirable aux ressources libres dans un dépôt libre' : 'aucun lot tirable aux ressources libres');
+  return { ordre: lotsDansLOrdre(open, home, waiting), rest: { slots, skipped, waiting, order }, rien };
+}
+
+/**
+ * Les lots tirables des dépôts ouverts, dans l'ordre du tirage : les lots en cours sans run ni commit (ordre des projets), puis les lots en tête
+ * des tirables (validés par l'humain, ou leur `apres:` passé), puis les autres tirables, projet par projet. Paresseux : un dépôt n'est lu (runs,
+ * commits, revues) qu'au moment où l'ordre l'atteint, et `waiting` reçoit ce qu'il écarte à ce moment-là. L1107 : un lot rendu en tête n'est pas
+ * rendu une seconde fois parmi les tirables ; le doublon se juge par dépôt et par lot, jamais par « projet:lot » (deux projets homonymes sous des
+ * dossiers différents gardent chacun leurs lots).
+ */
+function* lotsDansLOrdre(open: OpenRepo[], home: string, waiting: Suivant['waiting']): Generator<NextLot> {
+  const lot = (x: OpenRepo, l: Pick<Lot, 'id' | 'title'> & { uses?: string[] }, kind: NextLot['kind'], head?: string): NextLot => ({
+    project: x.project, lot: l.id, title: l.title, kind, dir: x.dir, ...(head ? { head } : {}),
+    ...(x.parallel ? { beside: x.parallel.running.map((r) => r.id) } : {}), ...(l.uses?.length ? { uses: l.uses } : {}),
   });
   for (const x of open) {
     const d = doingLots(x, home);
     waiting.push(...d.waiting.map((w) => ({ project: x.project, ...w })));
-    if (d.resume[0]) return pick(x, d.resume[0], 'en cours');
+    for (const l of d.resume) yield lot(x, l, 'en cours');
   }
   // Les lots tirables d'un dépôt, lus une fois au premier besoin : sans ceux que le tirage écarte, ni (L1094) ceux rendus en attente de revue, dits dans `waiting`
   const candidates = new Map<OpenRepo, FreeLot[]>();
@@ -268,27 +292,75 @@ export function prochainLot(parent: string, today: Day, o: Tirage): Suivant {
     // revue L1094 : la liste des tirables vient du tour (`entries`, parfois calculé plus tôt) ; le plan relu à l'ouverture du dépôt décide — un lot
     // passé `done` (ou repris, abandonné) entre les deux n'est plus neuf
     const free = x.free.filter((f) => {
-      const lot = byId.get(f.id);
-      return lot?.status === 'todo' && !excluded(lot, x);
+      const l = byId.get(f.id);
+      return l?.status === 'todo' && !excluded(l, x);
     });
     const root = gitRoot(x.dir) ?? resolve(x.dir);
     const review = free.length ? inReview(x.plan, root, free.map((f) => f.id), runsOf(x, root)) : new Map<string, string>();
-    waiting.push(...[...review].map(([lot, reason]) => ({ project: x.project, lot, reason })));
+    waiting.push(...[...review].map(([id, reason]) => ({ project: x.project, lot: id, reason })));
     const out = free.filter((f) => !review.has(f.id));
     candidates.set(x, out);
     return out;
   };
   // Un lot en tête des tirables (validé par l'humain, ou son apres: passé) passe avant les lots neufs de tous les projets, dans l'ordre du tour
-  for (const x of open) {
-    const ready = drawable(x).find((f) => x.head.has(f.id));
-    if (ready) return pick(x, ready, 'neuf', x.head.get(ready.id));
-  }
-  for (const x of open) {
-    const ready = drawable(x)[0];
-    if (ready) return pick(x, ready, 'neuf');
-  }
-  const reason = skipped.length ? 'aucun lot tirable aux ressources libres dans un dépôt libre' : 'aucun lot tirable aux ressources libres';
-  return { next: null, reason, slots, skipped, waiting, order };
+  for (const x of open) for (const f of drawable(x)) if (x.head.has(f.id)) yield lot(x, f, 'neuf', x.head.get(f.id));
+  for (const x of open) for (const f of drawable(x)) if (!x.head.has(f.id)) yield lot(x, f, 'neuf');
+}
+
+/** L1107 : `cadence suivant --tous` — tous les lots tirables, dans l'ordre du tirage et avec ses filtres ; la forme JSON est stable (`TOUS_VERSION`). */
+interface Tous extends Omit<Suivant, 'next' | 'machine'> {
+  /** La version de la forme JSON : elle ne change que si un champ est retiré ou change de sens (un champ ajouté la garde). */
+  version: typeof TOUS_VERSION;
+  /** Les lots dans l'ordre où `cadence suivant` les rendrait l'un après l'autre ; le premier est son `next` (sans la machine). Vide : `reason` dit pourquoi. */
+  lots: (NextLot & { rang: number })[];
+}
+
+const TOUS_VERSION = 1;
+
+/**
+ * L1107 : tous les lots tirables depuis `parent`, pour un script hors du paquet (le moteur des lots d'un dossier parent) qui veut le 2e lot quand
+ * le 1er est pris, sans importer `dist/` : même tour, mêmes dépôts tenus, mêmes filtres (« à décider », porte.continue, en revue, runs des autres
+ * machines de la clé `moteur:`) que `cadence suivant`. `project` : seulement les lots de ce projet (le tour et l'ordre restent ceux du dossier).
+ * La machine (clé `lancement:`) n'est pas choisie : la liste dit quoi lancer, pas où. Rien n'est écrit ; c'est un instantané, à relire après un lancement.
+ */
+export function tousLesLots(parent: string, today: Day, o: Omit<Tirage, 'tenus' | 'ecarte'> & { project?: string }): Tous {
+  const entries = o.entries ?? leadTourEntries(parent, today, undefined, o.depth);
+  const d = runsDistants(parent, entries, { env: o.env, now: o.now, home: cadenceHome() });
+  const f = d ? filtreDistant(d) : null;
+  const t = ouvrir(parent, today, { ...o, entries, ...(d && f ? { tenus: d.tenus, ecarte: f.ecarte } : {}) });
+  const base = 'done' in t ? { ...t.done, lots: [] as NextLot[] } : { ...t.rest, lots: [...t.ordre] };
+  const du = <X extends { project: string }>(xs: X[]): X[] => (o.project === undefined ? xs : xs.filter((x) => x.project === o.project));
+  const lots = du(base.lots).map((l, i) => ({ rang: i + 1, ...l }));
+  const skipped = du(base.skipped);
+  const reason = lots.length ? undefined : 'done' in t ? t.done.reason : rienDuProjet(o.project, { ...base, skipped }) ?? t.rien();
+  return {
+    version: TOUS_VERSION, lots, ...(reason ? { reason } : {}), slots: base.slots, skipped,
+    waiting: du([...base.waiting, ...(f ? f.ecartes.values() : [])]), order: base.order, ...(d?.illisibles.length ? { illisibles: d.illisibles } : {}),
+  };
+}
+
+/** Pourquoi `--project` ne rend aucun lot : projet inconnu du tour, projet sauté (sa raison), ou aucun lot tirable ; null sans `--project`. */
+function rienDuProjet(project: string | undefined, b: Pick<Suivant, 'skipped' | 'order'>): string | null {
+  if (project === undefined) return null;
+  if (!b.order.some((x) => x.project === project)) return `projet inconnu du tour : ${project}`;
+  const sauté = b.skipped[0];
+  return sauté ? `${project} sauté : ${sauté.reason}` : `aucun lot tirable du projet ${project}`;
+}
+
+/** La sortie texte de `cadence suivant --tous` : une ligne par lot, rang d'abord, ou « rien » avec la raison ; puis sautés et lots qui attendent. */
+export function tousLines(t: Tous): string[] {
+  const kind = (n: NextLot): string => (n.kind === 'en cours' ? 'en cours sans run ni commit : à reprendre' : n.head ? `neuf, en tête : ${n.head}` : 'neuf');
+  const lines = t.lots.length
+    ? t.lots.map((l) => {
+      const extra = `${l.beside ? ` · ${besideText(l.beside)}` : ''}${l.uses ? ` · ressources ${l.uses.join(', ')}` : ''}`;
+      return `${l.rang}. ${l.project}:${l.lot} · ${truncate(l.title, TITLE_MAX)} · ${kind(l)}${extra}`;
+    })
+    : [`rien : ${t.reason}`];
+  return [
+    ...lines, `créneaux libres ${t.slots.free} sur ${t.slots.cap}`,
+    ...t.skipped.map((k) => `  sauté ${k.project} : ${k.reason}`), ...t.waiting.map((w) => `  pas à relancer ${w.project}:${w.reason}`),
+    ...(t.illisibles ?? []).map((m) => `  machine ${m} : aucun lot en cours proposé à reprendre`),
+  ];
 }
 
 /** Un projet du tour dont le dépôt est libre, avec son plan lu et son réglage de tirage. */

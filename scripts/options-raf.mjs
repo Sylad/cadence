@@ -71,6 +71,8 @@ export const OPTIONS_RAF = Object.freeze({
     rapport: { type: 'string' },
     passe: { type: 'string' },
     json: { type: 'boolean' },
+    // cadence suivant --tous (L1107) : tous les lots tirables dans l'ordre du tirage, pour un script hors du paquet.
+    tous: { type: 'boolean' },
     // cadence lead tour --court (L1167) : le tour du salon, 30 lignes au plus, avec lead.salon: on.
     court: { type: 'boolean' },
     // cadence lead tour --court --lu <rang> (L1167) : les lignes du moteur lues jusqu'à ce rang du journal ; seule cette option avance la position.

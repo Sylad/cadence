@@ -28,7 +28,7 @@ import { tourEssaiLines } from '../lead/essai-tour.js';
 import { serviceVersionLines } from '../service-version.js';
 import { tourReviewLines } from '../review/review-advice.js';
 import { readPerf } from '../perf/perf-read.js';
-import { suivant, suivantLine, suivantLines } from '../lead/suivant.js';
+import { suivant, suivantLine, suivantLines, tousLesLots, tousLines } from '../lead/suivant.js';
 import { tourTenueLines } from '../lead/tenue-tour.js';
 import { tourMoteurLignes } from '../lead/moteur.js';
 import { dossiersDesRuns, ligneSansMoteur, lignesVues, moteurDepuis, questionsEnAttente, retenirVues, tourCourt } from '../lead/salon.js';
@@ -315,18 +315,37 @@ function tourPerfLines(parent: string, today: Day): string[] {
 /**
  * `cadence suivant [dossier] [--depth n] [--json]` : le prochain projet:lot à lancer depuis un dossier parent, sans modèle et sans rien lancer.
  * Code 0 quand un lot est rendu, 1 pour « rien » (créneaux pleins, dépôts tenus, aucun lot tirable), 2 pour un appel mal formé.
+ * L1107 : `--tous [--project nom]` rend tous les lots tirables dans l'ordre du tirage (forme JSON stable, `version`), code 0 dès qu'il y en a un.
  */
 export function cmdSuivant(c: EarlyCtx): number {
-  const { rest, values, io, today } = c;
-  const usage = 'usage : cadence suivant [dossier] [--depth n] [--json]';
-  if (rest.length > 1) throw new RafError(usage);
-  const depth = values.depth === undefined ? undefined : Number(values.depth);
-  if (depth !== undefined && !(Number.isInteger(depth) && depth >= 1)) throw new RafError(`--depth invalide : ${values.depth} (un entier ≥ 1)`);
-  const parent = resolve(io.cwd, rest[0] ?? '.');
-  if (!existsSync(parent)) throw new RafError(`suivant : dossier introuvable : ${parent}`);
+  const { values, io, today } = c;
+  const { parent, depth } = suivantArgs(c);
   const { cap } = shownCap(io.env);
+  if (values.tous) return cmdTous(c, { parent, depth, cap });
   const s = suivant(parent, today, { cap, env: io.env, now: io.now(), depth });
   if (values.json) io.out(JSON.stringify(s, null, 2));
   else for (const l of suivantLines(s)) io.out(l);
   return s.next ? 0 : 1;
+}
+
+const SUIVANT_USAGE = 'usage : cadence suivant [dossier] [--depth n] [--json] | cadence suivant --tous [--project nom] [dossier] [--depth n] [--json]';
+
+/** Le dossier parent et la profondeur de `cadence suivant`, ou le refus d'un appel mal formé (L1107 : --project seulement avec --tous, et non vide). */
+function suivantArgs({ rest, values, io }: EarlyCtx): { parent: string; depth: number | undefined } {
+  if (rest.length > 1) throw new RafError(SUIVANT_USAGE);
+  if (values.project !== undefined && !values.tous) throw new RafError(`--project ne va qu'avec --tous (${SUIVANT_USAGE})`);
+  if (values.project?.trim() === '') throw new RafError(`--project vide (${SUIVANT_USAGE})`);
+  const depth = values.depth === undefined ? undefined : Number(values.depth);
+  if (depth !== undefined && !(Number.isInteger(depth) && depth >= 1)) throw new RafError(`--depth invalide : ${values.depth} (un entier ≥ 1)`);
+  const parent = resolve(io.cwd, rest[0] ?? '.');
+  if (!existsSync(parent)) throw new RafError(`suivant : dossier introuvable : ${parent}`);
+  return { parent, depth };
+}
+
+/** L1107 : `cadence suivant --tous` — tous les lots tirables dans l'ordre du tirage ; code 0 dès qu'il y en a un, 1 sinon. */
+function cmdTous({ values, io, today }: EarlyCtx, a: { parent: string; depth: number | undefined; cap: number }): number {
+  const t = tousLesLots(a.parent, today, { cap: a.cap, env: io.env, now: io.now(), depth: a.depth, project: values.project });
+  if (values.json) io.out(JSON.stringify(t, null, 2));
+  else for (const l of tousLines(t)) io.out(l);
+  return t.lots.length ? 0 : 1;
 }

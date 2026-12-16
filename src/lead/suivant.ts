@@ -10,7 +10,7 @@ import { porteDuTirage } from '../porte/porte-du-lead.js';
 import { gitRoot } from '../git.js';
 import type { Day } from '../dates.js';
 import { leadTourEntries, TITLE_MAX, truncate, type TourEntry } from './lead.js';
-import type { FreeLot } from '../plan/ready-free.js';
+import { taken, takenLot, type FreeLot, type Taken } from '../plan/ready-free.js';
 import type { Lot, Plan } from '../plan/plan.js';
 import { isRecurring } from '../plan/recurring.js';
 import { currentState } from '../plan/plan-states.js';
@@ -285,16 +285,22 @@ function* lotsDansLOrdre(open: OpenRepo[], home: string, waiting: Suivant['waiti
   }
   // Les lots tirables d'un dépôt, lus une fois au premier besoin : sans ceux que le tirage écarte, ni (L1094) ceux rendus en attente de revue, dits dans `waiting`
   const candidates = new Map<OpenRepo, FreeLot[]>();
+  // revue L1107 : ce que les plans relus tiennent (ressources des lots doing, lots démarrés hors du plan), lu une fois par tirage au premier besoin
+  let pris: Taken | undefined;
   const drawable = (x: OpenRepo): FreeLot[] => {
     const known = candidates.get(x);
     if (known) return known;
     const byId = new Map(x.plan.lots().map((l) => [l.id, l]));
     // revue L1094 : la liste des tirables vient du tour (`entries`, parfois calculé plus tôt) ; le plan relu à l'ouverture du dépôt décide — un lot
-    // passé `done` (ou repris, abandonné) entre les deux n'est plus neuf
-    const free = x.free.filter((f) => {
+    // passé `done` (ou repris, abandonné) entre les deux n'est plus neuf. Revue L1107 : il décide aussi des ressources — un lot qui prend depuis une
+    // ressource qu'un autre lot passé en cours tient n'est plus libre, et ses `uses` sont ceux du plan relu, pas ceux du tour
+    const todo = x.free.flatMap((f): Lot[] => {
       const l = byId.get(f.id);
-      return l?.status === 'todo' && !excluded(l, x);
+      return l?.status === 'todo' && !excluded(l, x) ? [l] : [];
     });
+    if (todo.length) pris ??= taken(open.map((o) => o.dir), home);
+    const free = todo.filter((l) => !takenLot(pris!, x.dir, l))
+      .map((l): FreeLot => ({ id: l.id, title: l.title, ...(l.uses?.length ? { uses: l.uses } : {}) }));
     const root = gitRoot(x.dir) ?? resolve(x.dir);
     const review = free.length ? inReview(x.plan, root, free.map((f) => f.id), runsOf(x, root)) : new Map<string, string>();
     waiting.push(...[...review].map(([id, reason]) => ({ project: x.project, lot: id, reason })));
@@ -339,7 +345,11 @@ export function tousLesLots(parent: string, today: Day, o: Omit<Tirage, 'tenus' 
   };
 }
 
-/** Pourquoi `--project` ne rend aucun lot : projet inconnu du tour, projet sauté (sa raison), ou aucun lot tirable ; null sans `--project`. */
+/**
+ * Pourquoi `--project` ne rend aucun lot : projet inconnu du tour, projet sauté (sa raison), ou aucun lot tirable ; null sans `--project`.
+ * `b.skipped` est déjà réduit au projet ; le tour nomme un projet par son chemin depuis le dossier (`g1/app`, `g2/app`) : deux projets du tour
+ * n'ont jamais le même nom (revue L1107, mineur 3 non reproduit).
+ */
 function rienDuProjet(project: string | undefined, b: Pick<Suivant, 'skipped' | 'order'>): string | null {
   if (project === undefined) return null;
   if (!b.order.some((x) => x.project === project)) return `projet inconnu du tour : ${project}`;
@@ -349,19 +359,23 @@ function rienDuProjet(project: string | undefined, b: Pick<Suivant, 'skipped' | 
 
 /** La sortie texte de `cadence suivant --tous` : une ligne par lot, rang d'abord, ou « rien » avec la raison ; puis sautés et lots qui attendent. */
 export function tousLines(t: Tous): string[] {
-  const kind = (n: NextLot): string => (n.kind === 'en cours' ? 'en cours sans run ni commit : à reprendre' : n.head ? `neuf, en tête : ${n.head}` : 'neuf');
   const lines = t.lots.length
     ? t.lots.map((l) => {
       const extra = `${l.beside ? ` · ${besideText(l.beside)}` : ''}${l.uses ? ` · ressources ${l.uses.join(', ')}` : ''}`;
-      return `${l.rang}. ${l.project}:${l.lot} · ${truncate(l.title, TITLE_MAX)} · ${kind(l)}${extra}`;
+      return `${l.rang}. ${l.project}:${l.lot} · ${truncate(l.title, TITLE_MAX)} · ${kindText(l)}${extra}`;
     })
     : [`rien : ${t.reason}`];
-  return [
-    ...lines, `créneaux libres ${t.slots.free} sur ${t.slots.cap}`,
-    ...t.skipped.map((k) => `  sauté ${k.project} : ${k.reason}`), ...t.waiting.map((w) => `  pas à relancer ${w.project}:${w.reason}`),
-    ...(t.illisibles ?? []).map((m) => `  machine ${m} : aucun lot en cours proposé à reprendre`),
-  ];
+  return [...lines, `créneaux libres ${t.slots.free} sur ${t.slots.cap}`, ...ecartesLines(t)];
 }
+
+/** Revue L1107 : le genre d'un lot rendu, le même texte pour `cadence suivant` et `--tous`. */
+const kindText = (n: NextLot): string => (n.kind === 'en cours' ? 'en cours sans run ni commit : à reprendre' : n.head ? `neuf, en tête : ${n.head}` : 'neuf');
+
+/** Revue L1107 : les lignes des projets sautés, des lots qui attendent et des machines illisibles, les mêmes pour `cadence suivant` et `--tous`. */
+const ecartesLines = (s: Pick<Suivant, 'skipped' | 'waiting' | 'illisibles'>): string[] => [
+  ...s.skipped.map((k) => `  sauté ${k.project} : ${k.reason}`), ...s.waiting.map((w) => `  pas à relancer ${w.project}:${w.reason}`),
+  ...(s.illisibles ?? []).map((m) => `  machine ${m} : aucun lot en cours proposé à reprendre`),
+];
 
 /** Un projet du tour dont le dépôt est libre, avec son plan lu et son réglage de tirage. */
 interface OpenRepo {
@@ -434,14 +448,11 @@ const besideText = (lots: string[]): string => `à côté du run de ${lots.join(
 
 /** La sortie texte de `cadence suivant` : le lot ou « rien », puis une ligne par projet sauté et par lot en cours qui attend sa revue. */
 export function suivantLines(s: Suivant): string[] {
-  const kind = (n: NextLot): string => (n.kind === 'en cours' ? 'en cours sans run ni commit : à reprendre' : n.head ? `neuf, en tête : ${n.head}` : 'neuf');
   const head = s.next
-    ? `${s.next.project}:${s.next.lot} · ${truncate(s.next.title, TITLE_MAX)} · ${kind(s.next)}${s.next.beside ? ` · ${besideText(s.next.beside)}` : ''}`
+    ? `${s.next.project}:${s.next.lot} · ${truncate(s.next.title, TITLE_MAX)} · ${kindText(s.next)}${s.next.beside ? ` · ${besideText(s.next.beside)}` : ''}`
       + ` · créneaux libres ${s.slots.free} sur ${s.slots.cap}`
     : `rien : ${s.reason} · créneaux libres ${s.slots.free} sur ${s.slots.cap}`;
   return [
-    s.next?.machine ? `${head} · sur ${s.next.machine}` : head, ...(s.machine ? machineLines(s.machine) : []),
-    ...s.skipped.map((k) => `  sauté ${k.project} : ${k.reason}`), ...s.waiting.map((w) => `  pas à relancer ${w.project}:${w.reason}`),
-    ...(s.illisibles ?? []).map((m) => `  machine ${m} : aucun lot en cours proposé à reprendre`),
+    s.next?.machine ? `${head} · sur ${s.next.machine}` : head, ...(s.machine ? machineLines(s.machine) : []), ...ecartesLines(s),
   ];
 }

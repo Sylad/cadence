@@ -48,19 +48,18 @@ export function runsDistants(parent: string, entries: TourEntry[], o: { env: Nod
     .map((m): [string, EtatMachine] => [m.id, etatMachine(m, { cwd: dirname(file), env: o.env, home: o.home, projets })]);
   // l'état du moteur se lit APRÈS les machines (revue L1049 du 11-12) : un lot lancé pendant qu'une machine répondait y est déjà écrit
   const etat = lireEtat(o.home);
-  const lus = new Map<string, { lu: string; runs: RunVuGarde[] }>();
+  // revue L1107 : les relevés gardés se relisent APRÈS les machines — un tirage simultané, commencé plus tard, a pu y écrire ce qu'il a vu
+  const vus = lireRunsVus(o.home);
+  const lu = o.now.toISOString();
+  const lus = new Map<string, Releve>();
   for (const [id, v] of vues) {
     if ('erreur' in v) r.illisibles.push(`${id} : ${v.erreur}`);
     else {
-      for (const run of v.runs) noterRun(r, id, run, etat);
-      // seconde revue L1094 : les runs en cours sont gardés aussi — la sonde peut tomber avant le premier relevé qui les voit finis
-      const gardes = v.runs.flatMap((run): RunVuGarde[] => (run.lot
-        ? [{ cle: cleLot(run.projet, run.lot), quoi: quoiRun(id, run), ...(run.id ? { run: run.id } : {}), ...(run.fini ? {} : { enCours: true as const }) }]
-        : []));
-      lus.set(id, { lu: o.now.toISOString(), runs: gardes });
+      const garde = noterLue(r, id, v.runs, { etat, recent: vus.get(id), lu });
+      if (garde) lus.set(id, { lu, runs: garde });
     }
   }
-  noterIllisibles(r, vues, etat, lireRunsVus(o.home));
+  noterIllisibles(r, vues, etat, vus);
   garderRunsVus(o.home, lus);
   noterLances(r, etat, cfg.grace, o.now);
   return r;
@@ -80,6 +79,41 @@ function noterIllisibles(r: RunsDistants, vues: [string, EtatMachine][], etat: E
       if (run.enCours) r.incertains.set(run.cle, `${run.quoi} ${quand} : fini ou non, à vérifier sur ${id} avant de relancer`);
       else r.finis.set(run.cle, `${run.quoi} ${quand}`);
     }
+  }
+}
+
+/** Un relevé de machine : quand sa lecture a commencé (ISO), et les lots de ses runs. */
+type Releve = { lu: string; runs: RunVuGarde[] };
+
+/**
+ * Les runs d'une machine lue, notés ; rend ce qui est à garder de ce relevé, ou null quand il n'est pas à garder. Revue L1107 : une réponse en retard
+ * (lecture commencée avant celle du relevé gardé `recent`) ne l'emporte pas sur lui — ses runs décident (un run vu fini par un tirage simultané
+ * n'est pas reproposé) ; seuls les runs sans lot de la réponse, que les relevés ne gardent pas, tiennent encore leur dépôt. Même instant : la
+ * réponse décide (aucun des deux n'est plus récent).
+ */
+function noterLue(r: RunsDistants, id: string, runs: RunVu[], o: { etat: Etat; recent: Releve | undefined; lu: string }): RunVuGarde[] | null {
+  if (o.recent && Date.parse(o.recent.lu) > Date.parse(o.lu)) {
+    for (const run of runs.filter((x) => !x.lot)) noterRun(r, id, run, o.etat);
+    noterGardes(r, o.recent.runs, o.etat);
+    return null;
+  }
+  for (const run of runs) noterRun(r, id, run, o.etat);
+  // seconde revue L1094 : les runs en cours sont gardés aussi — la sonde peut tomber avant le premier relevé qui les voit finis
+  return runs.flatMap((run): RunVuGarde[] => (run.lot
+    ? [{ cle: cleLot(run.projet, run.lot), quoi: quoiRun(id, run), ...(run.id ? { run: run.id } : {}), ...(run.fini ? {} : { enCours: true as const }) }]
+    : []));
+}
+
+/**
+ * Revue L1107 : les runs d'un relevé gardé plus récent que la réponse de la machine, notés comme s'ils venaient d'être lus : en cours, il tient
+ * son projet (la clé `projet:lot` le nomme) ; fini, son lot attend d'être récupéré, sauf si le lead l'a fait oublier au moteur.
+ */
+function noterGardes(r: RunsDistants, runs: RunVuGarde[], etat: Etat): void {
+  for (const run of runs) {
+    if (run.enCours) {
+      const projet = run.cle.slice(0, run.cle.lastIndexOf(':'));
+      if (!r.tenus.has(projet)) r.tenus.set(projet, run.quoi);
+    } else if (!(run.run && etat.runsIgnores.includes(run.run))) r.finis.set(run.cle, run.quoi);
   }
 }
 

@@ -58,12 +58,25 @@ function heldByPlan(dir: string, home: string): { uses: string[]; started: strin
   }
 }
 
+/** Ce qui est pris à un instant : les ressources des lots `doing`, et les lots démarrés hors du plan (`dépôt:lot`). */
+export interface Taken {
+  resources: Set<string>;
+  running: Set<string>;
+}
+
+/**
+ * Revue L1107 : le lot `lot` du projet de `dir` est-il pris — démarré hors du plan, ou l'une de ses ressources tenue par un lot `doing` ? La règle
+ * de `readyFree`, rejouée par le tirage sur le plan relu quand la ligne du tour a été lue plus tôt.
+ */
+export const takenLot = (t: Taken, dir: string, lot: Pick<Lot, 'id' | 'uses'>): boolean =>
+  t.running.has(lotAt(repoOf(dir), lot.id)) || (lot.uses ?? []).some((r) => t.resources.has(r));
+
 /**
  * Les ressources prises à cet instant : celles des lots `doing` des projets `dirs` et de ceux qui partagent leurs
  * ressources (`sharingProjects` : lancé depuis l'un d'eux, on voit aussi les autres). Avec leurs lots démarrés hors du
  * plan (`dépôt:lot`, voir `lotAt`), qui ne sont pas à proposer.
  */
-function taken(dirs: string[], home: string): { resources: Set<string>; running: Set<string> } {
+export function taken(dirs: string[], home: string): Taken {
   const resources = new Set<string>();
   const running = new Set<string>();
   for (const dir of new Set([...dirs, ...dirs.flatMap(sharingProjects)])) {
@@ -81,7 +94,7 @@ function taken(dirs: string[], home: string): { resources: Set<string>; running:
  * Les projets sans lot libre n'ont pas d'entrée (clé : le dossier) ; un plan illisible est sauté.
  */
 export function readyFree(dirs: string[], home: string, today?: Day): Map<string, FreeLot[]> {
-  const { resources, running } = taken(dirs, home);
+  const pris = taken(dirs, home);
   const out = new Map<string, FreeLot[]>();
   for (const dir of dirs) {
     let ready: Lot[];
@@ -90,9 +103,8 @@ export function readyFree(dirs: string[], home: string, today?: Day): Map<string
     } catch {
       continue;
     }
-    const repo = repoOf(dir);
     const free = ready
-      .filter((l) => !decisionPending(l) && !running.has(lotAt(repo, l.id)) && !(l.uses ?? []).some((r) => resources.has(r)))
+      .filter((l) => !decisionPending(l) && !takenLot(pris, dir, l))
       .map((l): FreeLot => ({ id: l.id, title: l.title, ...(l.uses?.length ? { uses: l.uses } : {}) }));
     if (free.length) out.set(dir, free);
   }

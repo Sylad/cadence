@@ -269,7 +269,7 @@ function attendu(h, outils, demarree) {
   return outils.some((o) => (h.evenement === 'PreToolUse' ? !o.refuse : o.rendu) && accepte(h, h.evenement, `${h.evenement}:${o.nom}`));
 }
 /** Un relevé vide : `sessions` lancées, `sans_init` (sessions sans system/init : ni version ni greffons relevés), `hooks` par nom ; revue L1183 : pour un
- * bras aiguillé, `aiguillees` (sessions aiguillées qui ont reçu des hooks de leurs réglages, compterHooks). */
+ * bras aiguillé, `aiguillees` (sessions aiguillées qui ont reçu des hooks de leurs réglages, compterHooks), présent dès 0 : c'est lui qui dit le bras aiguillé. `commandes` (cleHook) paraît avec le premier hook compté. */
 export const releveVide = (aiguille = false) => ({ sessions: 0, sans_init: 0, ...(aiguille ? { aiguillees: 0 } : {}), hooks: {} });
 /**
  * Ajoute au relevé d'un bras ce que le flux d'UNE session dit des hooks de cadence ; `declares` : hooksDuBras, lu avant la session. Le flux ne nomme pas la
@@ -285,7 +285,7 @@ export function compterHooks(releve, declares, stdout) {
   for (const h of [...declares, ...hooksDesGreffons(evs)]) vus.set([h.source, h.evenement, h.matcher, h.commande].join('\0'), h);
   const tous = [...vus.values()], nom = nomsDeSession(tous.filter(deCadence)), ici = {}, outils = outilsAppeles(evs);
   for (const h of tous.filter(deCadence)) {
-    const x = ici[nom(h)] ??= { appels: 0, incomplets: 0, attendu: false };
+    const x = ici[nom(h)] ??= { appels: 0, incomplets: 0, attendu: false, base: nomHook(h), empreinte: empreinte(h.commande) };
     x.attendu ||= attendu(h, outils, demarree);
   }
   const lancesPar = (evenement, cible) => {
@@ -295,11 +295,36 @@ export function compterHooks(releve, declares, stdout) {
   controlePre(ici, outils, lancesPar, compterRafales(ici, evs, lancesPar));
   releve.sessions++; releve.sans_init += demarree ? 0 : 1;
   compterAiguillee(releve, declares);
-  for (const [n, x] of Object.entries(ici)) {
-    const c = releve.hooks[n] ??= { appels: 0, incomplets: 0, sessions: 0, sessions_appel: 0, chargees: 0 };
+  for (const x of Object.values(ici)) {
+    const c = releve.hooks[cleHook(releve, x.base, x.empreinte)] ??= { ...COMPTE_VIDE };
     c.appels += x.appels; c.incomplets += x.incomplets; c.sessions += x.attendu || x.appels ? 1 : 0; c.sessions_appel += x.appels ? 1 : 0; c.chargees++;
   }
   return releve;
+}
+const COMPTE_VIDE = { appels: 0, incomplets: 0, sessions: 0, sessions_appel: 0, chargees: 0 };
+/**
+ * Revue L1183 (second avis) : le nom sous lequel un relevé compte la commande d'empreinte `e` dont nomHook est `base`. Tant qu'une seule commande porte ce
+ * nom dans tout le relevé, `base`, et `releve.commandes[base]` garde son empreinte ; dès qu'une seconde paraît, dans la même session ou dans une autre (même
+ * script dans deux dossiers), chacune a son nom « base #empreinte » et le compte déjà tenu sous `base` est renommé. Sans cela, deux commandes différentes
+ * données chacune à une session passaient pour un seul hook chargé partout. Un compte d'avant (sans empreinte dans `commandes`) ne dit pas sa commande :
+ * il reste sous son nom, et reçoit ce qui porte ce nom.
+ */
+function cleHook(releve, base, e) {
+  const { hooks } = releve, propre = `${base} #${e}`, connue = releve.commandes?.[base];
+  if (hooks[propre]) return propre;
+  if (!hooks[base]) {
+    if (Object.keys(hooks).some((n) => n.startsWith(`${base} #`))) return propre;
+    releve.commandes = { ...releve.commandes, [base]: e };
+    return base;
+  }
+  if (connue === undefined || connue === e) return base;
+  hooks[`${base} #${connue}`] = hooks[base]; delete hooks[base]; delete releve.commandes[base];
+  return propre;
+}
+/** La commande d'un compte de relevé, lue pour une somme : `commandes` la donne pour un nom seul, le nom lui-même quand il finit par « #empreinte ». */
+function commandeDuCompte(releve, n) {
+  const e = releve.commandes?.[n], m = / #([0-9a-f]{6})$/.exec(n);
+  return typeof e === 'string' ? { base: n, e } : m ? { base: n.slice(0, m.index), e: m[1] } : { base: n, e: undefined };
 }
 /** Revue L1183 : `aiguillees` (présent dès releveVide(true), bras aiguillé) compte les sessions qui ont reçu des hooks de leurs réglages (un --settings
  * illisible n'en déclare aucun). */
@@ -328,18 +353,22 @@ function controlePre(ici, outils, lancesPar, { partis, restes }) {
     for (const n of noms) if (!restes.has(`${n}\0${cible}`)) ici[n].incomplets++;
   }
 }
-/** Somme de deux relevés (bancs, répétitions et étapes d'un même bras) ; sans `autre`, `releve` tel quel (absent s'il l'était). */
+/** Somme de deux relevés (bancs, répétitions et étapes d'un même bras) ; sans `autre`, `releve` tel quel (absent s'il l'était). Les deux relevés ne sont pas
+ * modifiés. `aiguillees` est gardé dès qu'un des deux le porte, même à 0 (un bras aiguillé dont aucune session n'a reçu ses réglages reste dit aiguillé).
+ * Chaque compte est rangé par cleHook : deux commandes de même nom, une par relevé, gardent deux comptes ; la même commande, un seul. */
 export function ajouterHooks(releve, autre) {
   if (!autre?.hooks) return releve;
   const somme = { sessions: (releve?.sessions ?? 0) + autre.sessions, sans_init: (releve?.sans_init ?? 0) + autre.sans_init, hooks: {} };
-  const aiguillees = (releve?.aiguillees ?? 0) + (autre.aiguillees ?? 0);
-  if (aiguillees) somme.aiguillees = aiguillees;
-  Object.assign(somme.hooks, releve?.hooks);
-  for (const [n, x] of Object.entries(autre.hooks)) {
-    const s = somme.hooks[n] ?? { appels: 0, incomplets: 0, sessions: 0, sessions_appel: 0, chargees: 0 };
-    somme.hooks[n] = Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v + (x[k] ?? 0)]));
-  }
+  if (releve?.aiguillees !== undefined || autre.aiguillees !== undefined) somme.aiguillees = (releve?.aiguillees ?? 0) + (autre.aiguillees ?? 0);
+  for (const r of [releve, autre]) ajouterComptes(somme, r);
   return somme;
+}
+/** Les comptes du relevé `r` portés à la somme, chacun sous le nom que cleHook lui donne ; un compte d'avant, sans commande connue, sous son nom. */
+function ajouterComptes(somme, r) {
+  for (const [n, x] of Object.entries(r?.hooks ?? {})) {
+    const { base, e } = commandeDuCompte(r, n), s = somme.hooks[e ? cleHook(somme, base, e) : n] ??= { ...COMPTE_VIDE };
+    for (const k of Object.keys(COMPTE_VIDE)) s[k] += x[k] ?? 0;
+  }
 }
 /** Le hook vient du --settings du bras (nomHook finit par la source, puis l'empreinte éventuelle de nomsDeSession). Ces réglages-là sont lus dans les
  * arguments de chaque session, pas dans son system/init : un tel hook absent d'une session n'y a pas été donné, ce n'est pas un chargement raté. */
@@ -362,14 +391,19 @@ function ligneHook(n, x, total, aiguille) {
 /**
  * La ligne de la fiche pour les hooks de cadence d'un bras. Par hook : ses appels et les sessions qui l'ont appelé sur celles qui le devaient ;
  * « ⚠ jamais appelé » seulement quand une session le devait (ou l'a lancé à moitié) ; « aucun appel attendu ni relevé » quand aucune ne le devait à coup
- * sûr (voir `attendu`) ; « ⚠ chargé dans c session(s) sur N » quand une session du bras ne l'a pas chargé (greffon absent d'une session) ; « donné à c
- * session(s) sur N (aiguillage) », sans ⚠, pour un hook des réglages du bras que l'aiguillage n'a donné qu'à une partie des sessions (L1183).
+ * sûr (voir `attendu`) ; « ⚠ chargé dans c session(s) sur N » quand une session du bras ne l'a pas chargé (greffon absent d'une session, ou hook des
+ * réglages d'un bras qui n'est pas aiguillé dans chacune de ses sessions) ; « donné à c session(s) sur N (aiguillage) », sans ⚠, pour un hook des réglages
+ * du bras que l'aiguillage n'a donné qu'à une partie des sessions (L1183), seulement quand `aiguillees` = `sessions` : chaque session du relevé était
+ * aiguillée et a reçu des hooks de ses réglages. Un bras aiguillé (`aiguillees` présent) dont des sessions n'en ont reçu aucun le dit à part, avec ⚠,
+ * même quand il ne reste aucun hook à nommer (« aucun chargé ») : c'est justement le cas où tous les --settings étaient illisibles.
  */
 export function ligneHooks(bras, releve) {
   if (!releve?.hooks) return `Hooks de cadence (${bras}) : non relevés (sessions sans --include-hook-events, rapport d'avant L1087)`;
   const l = Object.entries(releve.hooks).sort(([a], [b]) => a.localeCompare(b));
   const sansInit = releve.sans_init ? ` ; ⚠ greffons non relevés dans ${releve.sans_init} session(s) sur ${releve.sessions} (sans system/init)` : '';
-  const texte = `Hooks de cadence (${bras}) : ${l.map(([n, x]) => ligneHook(n, x, releve.sessions, releve.aiguillees === releve.sessions)).join(' ; ') || 'aucun chargé'}${sansInit}`;
+  const sans = releve.aiguillees === undefined ? 0 : releve.sessions - releve.aiguillees;
+  const sansReglages = sans > 0 ? ` ; ⚠ aucun hook des réglages du bras dans ${sans} session(s) sur ${releve.sessions} (bras aiguillé : --settings illisible ou sans hook, ou session relevée avant L1183)` : '';
+  const texte = `Hooks de cadence (${bras}) : ${l.map(([n, x]) => ligneHook(n, x, releve.sessions, releve.aiguillees === releve.sessions)).join(' ; ') || 'aucun chargé'}${sansReglages}${sansInit}`;
   return `${texte.includes('⚠') ? '⚠ ' : ''}${texte}`;
 }
 

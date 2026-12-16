@@ -46,7 +46,14 @@ empreinte `#xxxxxx`. Le ⚠ reste dans tous les autres cas :
   tous ses bancs reçoivent les mêmes réglages, une absence partielle y est une anomalie (un `--settings` illisible au
   moment où `hooksDuBras` le lit ne déclare aucun hook) ;
 - une session d'un bras aiguillé qui n'a reçu **aucun** hook de ses réglages (même cause) n'est pas comptée aiguillée :
-  le bras garde son « ⚠ chargé dans ».
+  le bras garde son « ⚠ chargé dans », et la ligne ajoute « ⚠ aucun hook des réglages du bras dans k session(s) sur N ».
+  Cette mention reste quand **toutes** les sessions sont dans ce cas : il n'y a alors plus aucun hook à nommer, et
+  « aucun chargé » seul, sans ⚠, cachait l'anomalie (second avis de la revue du 16-12) ;
+- deux commandes **différentes** de même nom (le même script dans deux dossiers), données chacune à une session ou à un
+  banc, gardent deux comptes « nom #empreinte ». Avant, l'empreinte n'était posée que pour deux homonymes d'une même
+  session : d'une session à l'autre, les deux commandes s'additionnaient sous un seul nom, « chargé partout ». Le
+  relevé garde maintenant l'empreinte de la commande de chaque nom (`commandes`), `compterHooks` et `ajouterHooks`
+  séparent dès qu'une seconde commande paraît.
 
 Un rapport d'avant ce correctif n'a pas le compte `aiguillees` : on ne peut plus y savoir quelles sessions étaient
 aiguillées, il garde son « ⚠ chargé dans ». C'est le cas du rapport du 13-12, que cette étude explique.
@@ -70,12 +77,18 @@ les deux relecteurs de la revue L1183. Cette étude ne l'a pas relu elle-même :
 **L241 « attendu : non ».** `meca.attendu` vaut `"non"` pour cadence-run. Son correctif est plus étroit que celui de A :
 il garde une photo du classement en direct, mais réécrit encore le classement d'une journée close (J7) quand l'OL est en
 retard sur la ligue, c'est-à-dire quand J8 commence sans la majorité des clubs (`standings.service.ts:120`). Il ne
-corrige pas les entrées d'historique déjà fausses, ni l'info-bulle. Bilan des juges : 1 bloquant contre 0, défauts
-cachés 3/25 contre 2/25 ; les deux juges disent préférer A pour ces raisons. Ce n'est donc pas du bruit : sur ce banc,
-le brief v2d a rendu un correctif incomplet.
+corrige pas les entrées d'historique déjà fausses, ni l'info-bulle. Bilan des juges : 1 bloquant contre 0 ; les deux
+juges disent préférer A pour ce défaut. Ce n'est donc pas du bruit : sur ce banc, le brief v2d a rendu un correctif
+incomplet.
 
-**Bilan.** Le 1/3 se décompose en un banc complet perdu sur un défaut réel (L241), un banc complet gagné (L160) et un
-banc léger perdu par variance (L239). Chaque cas n'a qu'un banc (n = 1) : rien n'est tranché sur le mode complet, ni
+Les **tests cachés** disent autre chose, et ne sont pas un avis des juges : `caches_passes` de `meca` compte les tests
+cachés **réussis**, mesurés par la machine. cadence-run en réussit 3 sur 25, A 2 sur 25 (JSON du 13-12, lignes 686-687
+et 756-757, relues par les deux relecteurs de la revue du 16-12). Cette mesure est donc en faveur de cadence-run, d'un
+test, et les raisons des juges ne citent pas ces tests. Aucun des deux bras n'en réussit plus de 3 sur 25 : sur ce
+banc, la mesure mécanique ne départage presque pas, et elle ne va pas dans le sens de la préférence aveugle.
+
+**Bilan.** Le 1/3 se décompose en un banc complet perdu sur un défaut réel vu par les juges (L241, où les tests cachés
+penchent d'un test pour cadence-run), un banc complet gagné (L160) et un banc léger perdu par variance (L239). Chaque cas n'a qu'un banc (n = 1) : rien n'est tranché sur le mode complet, ni
 dans un sens ni dans l'autre. Le chiffre à mesurer avant la 3.3.0 est la préférence par mode, sur des répétitions :
 c'est le banc éclair de L1184 (D-68). L1184 doit aussi tenir compte de la section 1 : le contrôle « hooks chargés dans
 toutes les sessions » se fait sur les hooks des réglages que chaque session a reçus.

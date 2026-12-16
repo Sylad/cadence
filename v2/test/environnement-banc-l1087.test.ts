@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -217,10 +218,12 @@ describe('les hooks de cadence appelés, session par session', () => {
   };
   const lu = (nom = 'Read') => outil(nom, [hook(`PreToolUse:${nom}`)]);
   const sessions = (declares: Hook[], ...stdouts: string[]) => stdouts.reduce((c, s) => compterHooks(c, declares, s), releveVide());
+  /** Revue L1183 : le relevé garde, par nom compté sans empreinte, l'empreinte de sa seule commande (`commandes`). */
+  const e6 = (commande: string) => createHash('sha1').update(commande).digest('hex').slice(0, 6);
   const compte = (appels: number, incomplets: number, sessions: number, sessions_appel: number, chargees: number) => ({ appels, incomplets, sessions, sessions_appel, chargees });
 
   it('appels comptés par déclenchement ; une cible que le matcher refuse (Bash) ne compte pas', () => {
-    expect(sessions([cadence], flux(init(), lu('Read'), lu('Grep'), lu('Bash')))).toEqual({ sessions: 1, sans_init: 0, hooks: { [NOM]: compte(2, 0, 1, 1, 1) } });
+    expect(sessions([cadence], flux(init(), lu('Read'), lu('Grep'), lu('Bash')))).toEqual({ sessions: 1, sans_init: 0, commandes: { [NOM]: e6(cadence.commande) }, hooks: { [NOM]: compte(2, 0, 1, 1, 1) } });
   });
   it('2 + 0 et 1 + 1 ne donnent pas la même fiche : la session qui devait l\'appeler et ne l\'a pas fait est dite', () => {
     const a = sessions([cadence], flux(init(), lu(), lu()), flux(init(), outil('Read')));
@@ -232,7 +235,7 @@ describe('les hooks de cadence appelés, session par session', () => {
   });
   it('une session qui n\'appelle aucun outil que le matcher accepte (/compact, réponse, Bash seul, outil d\'un sous-agent) ne devait pas appeler le hook : pas de ⚠', () => {
     const c = sessions([cadence], flux(init(), lu()), flux(init(), result({ result: 'compacté' })), flux(init(), lu('Bash')), flux(init(), outil('Read', [], { parent: 'toolu_agent' })));
-    expect(c).toEqual({ sessions: 4, sans_init: 0, hooks: { [NOM]: compte(1, 0, 1, 1, 4) } });
+    expect(c).toEqual({ sessions: 4, sans_init: 0, commandes: { [NOM]: e6(cadence.commande) }, hooks: { [NOM]: compte(1, 0, 1, 1, 4) } });
     expect(ligneHooks('A', c)).toBe(`Hooks de cadence (A) : ${NOM} : 1 appel(s), 1 session(s) sur 1`);
   });
   it('aucune session n\'avait à l\'appeler (revue, M3) : « aucun appel attendu ni relevé », sans ⚠ ; « ⚠ jamais appelé » seulement quand une session le devait', () => {
@@ -357,7 +360,7 @@ describe('les hooks de cadence appelés, session par session', () => {
     const avec = init([{ name: 'cadence', path: g }, { name: 'builtin-x', path: 'builtin' }]), B = 'PostToolUse[Write] cadence claude-hook bornes (greffon cadence)';
     const ecrit = () => { const id = `toolu_${++n}`; return flux(JSON.stringify({ type: 'assistant', message: { id: `m${n}`, content: [{ type: 'tool_use', id, name: 'Write' }] } }),
       JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id }] } }), hook('PostToolUse:Write')); };
-    expect(sessions([], flux(avec, ecrit()))).toEqual({ sessions: 1, sans_init: 0, hooks: { [B]: compte(1, 0, 1, 1, 1) } });
+    expect(sessions([], flux(avec, ecrit()))).toEqual({ sessions: 1, sans_init: 0, commandes: { [B]: e6('cadence claude-hook bornes') }, hooks: { [B]: compte(1, 0, 1, 1, 1) } });
     const moitie = sessions([], flux(avec, ecrit()), flux(init(), ecrit()));
     expect(moitie.hooks[B]).toEqual(compte(1, 0, 1, 1, 1));
     expect(ligneHooks('A', moitie)).toBe(`⚠ Hooks de cadence (A) : ${B} : ⚠ chargé dans 1 session(s) sur 2, 1 appel(s), 1 session(s) sur 1`);

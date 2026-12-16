@@ -222,6 +222,10 @@ export const readTime = (at: number): string => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
+/** La date de l'en-tête du panneau des lots : rien avant la première lecture ; après, l'heure de la dernière réussie, et l'échec de la relecture qui a suivi (L1164). */
+export const readStamp = (board: LotsBoard | null, at: number, failure: string | null): string =>
+  board ? `  lu à ${readTime(at)}${failure ? ' · relecture en échec' : ''}` : ''
+
 /** Tronque à `max` caractères avec « … » (une cellule, comme le Text du moteur) ; jamais plus long que `max`, vide à zéro. */
 export const ellipsize = (text: string, max: number): string => (max <= 0 ? '' : text.length <= max ? text : max === 1 ? '…' : `${text.slice(0, max - 1)}…`)
 

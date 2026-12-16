@@ -271,8 +271,8 @@ declare module 'claude-code' {
       slotSetting: number
       /** Ce que le panneau des lots (`/hud lots`) a lu de `cadence lead tour --json` ; null avant la première lecture réussie. */
       lotsBoard: LotsBoard | null
-      /** La dernière lecture du panneau des lots a échoué (cadence absent, délai dépassé, sortie illisible). */
-      lotsFailed: boolean
+      /** La dernière lecture du panneau des lots a échoué, et pourquoi (L1164 : délai, lancement, code de sortie, sortie illisible) ; null après une lecture réussie. */
+      lotsFailure: string | null
       /** Le repli choisi par projet dans le panneau des lots (vrai = replié) ; un projet absent suit le défaut (replié au-delà de 20 lots ouverts). */
       lotsFolds: Record<string, boolean>
       /** Les dépliages choisis dans le panneau des lots (vrai = déplié) : `more:<projet>` (le reste du projet au-delà de 5 lots), `open:<projet>#<lot>` (les sous-lots d'un lot) ; absent, replié. */

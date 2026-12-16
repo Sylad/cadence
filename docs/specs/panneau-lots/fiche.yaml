@@ -19,7 +19,7 @@ cas:
       - cadence est sur le PATH
     nominal:
       - Le lead tape /hud lots ; le mod ouvre le Pane (ancré à côté de la conversation, ou au-dessus du prompt).
-      - Le mod lance cadence lead tour <dossier> --json.
+      - Le mod lance cadence lead tour <dossier> --json --panneau (L1164 ; sans --panneau si cadence ne le connaît pas).
       - Chaque ligne de projet porte la liste de ses lots non clos.
       - Le panneau dessine, par projet, les lots parents puis leurs sous-lots (dans un plan natif, les sous-tâches lot.tasks), l'état de chacun et ses liens after:.
     alternatives:
@@ -40,7 +40,7 @@ cas:
       - le panneau a déjà lu un tableau
     nominal:
       - Le mod compare la signature des vagues et la date de modification des plans à la dernière lecture.
-      - Si elle a changé, ou si une minute s'est écoulée, il relit cadence lead tour --json.
+      - Si elle a changé, ou si une minute s'est écoulée, il relit cadence lead tour --json --panneau.
       - Le panneau est redessiné.
     alternatives:
       - { si: la relecture échoue, alors: le dernier tableau lu reste affiché, regles: [R9] }
@@ -93,8 +93,8 @@ regles:
     tests: ["R2 — avant la première lecture : message de lecture, pas de liste"]
   - id: R3
     etat: erreur
-    enonce: Si cadence est absent du PATH, ne répond pas ou renvoie une sortie illisible et qu'aucun tableau n'a encore été lu, le panneau affiche l'erreur ; il relit au cycle suivant, sans bouton.
-    message: "Lots illisibles : cadence lead tour n'a pas répondu. Nouvelle lecture dans une minute."
+    enonce: "Si cadence est absent du PATH, ne répond pas ou renvoie une sortie illisible et qu'aucun tableau n'a encore été lu, le panneau affiche l'erreur et sa cause (L1164 : pas de réponse en 60 s, lancement impossible, code de sortie, sortie illisible) ; il relit au cycle suivant, sans bouton. Une relecture en échec après une lecture réussie garde le tableau, daté, et l'en-tête dit « relecture en échec »."
+    message: "Lots illisibles : cadence lead tour, <cause>. Nouvelle lecture dans une minute."
     champs: [message-erreur]
     statut: hypothese
     si_faux: Seul le texte change ; sans relecture automatique il faudrait un bouton « Réessayer » (nouvelle action).

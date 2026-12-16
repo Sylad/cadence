@@ -31,6 +31,7 @@ import { readPerf } from '../perf/perf-read.js';
 import { suivant, suivantLine, suivantLines, tousLesLots, tousLines } from '../lead/suivant.js';
 import { tourTenueLines } from '../lead/tenue-tour.js';
 import { tourMoteurLignes } from '../lead/moteur.js';
+import { leadPanelRows } from '../lead/tour-panneau.js';
 import { dossiersDesRuns, ligneSansMoteur, lignesVues, moteurDepuis, questionsEnAttente, retenirVues, tourCourt } from '../lead/salon.js';
 import { trouverMoteur } from '../lead/moteur-config.js';
 import { runsLocaux } from '../salle/salle-local.js';
@@ -192,7 +193,7 @@ export function cmdConfig(c: EarlyCtx): number | null {
 function tourOptions(c: EarlyCtx): { idle: number | undefined; depth: number | undefined; parent: string } {
   const { rest, values, io } = c;
   if (values.ttl !== undefined) throw new RafError('--ttl ne va qu\'avec lead hold');
-  if (rest[0] !== 'tour' || rest.length > 2) throw new RafError('usage : cadence lead tour [dossier] [--idle 3] [--depth n] [--json | --court [--lu n]] | lead priority <projet> --before|--after <projet> [dossier] | lead hold <étiquette> [--ttl minutes] | lead release <étiquette> | lead plafond [<n> | aucun]');
+  if (rest[0] !== 'tour' || rest.length > 2) throw new RafError('usage : cadence lead tour [dossier] [--idle 3] [--depth n] [--json [--panneau] | --court [--lu n]] | lead priority <projet> --before|--after <projet> [dossier] | lead hold <étiquette> [--ttl minutes] | lead release <étiquette> | lead plafond [<n> | aucun]');
   const idle = values.idle === undefined ? undefined : Number(values.idle);
   if (idle !== undefined && !(Number.isInteger(idle) && idle >= 0)) throw new RafError(`--idle invalide : ${values.idle}`);
   const depth = values.depth === undefined ? undefined : Number(values.depth);
@@ -269,6 +270,14 @@ export function cmdLead(c: EarlyCtx): number {
   if (rest[0] === 'priority') return leadPriority(rest, values.before, values.after, values.depth, io);
   if (rest[0] === 'jour') return leadJour(rest, values, io, today);
   const { idle, depth, parent } = tourOptions(c);
+  if (values.panneau) {
+    // L1164 : le tableau du panneau des lots, sans la dérive ni rien que le panneau ne lit (src/lead/tour-panneau.ts)
+    if (values.court || values.lu !== undefined) throw new RafError('--panneau ne va pas avec --court ni --lu');
+    if (!values.json) throw new RafError('--panneau ne va qu\'avec --json (cadence lead tour --json --panneau : le tableau du panneau des lots)');
+    if (idle !== undefined) throw new RafError('--idle ne va pas avec --panneau (le panneau ne montre pas le silence des lots en cours)');
+    io.out(JSON.stringify(leadPanelRows(parent, today, depth), null, 2));
+    return 0;
+  }
   if (values.court) return leadTourCourt(parent, depth, values, io, today);
   if (values.lu !== undefined) throw new RafError('--lu ne va qu\'avec lead tour --court');
   const entries = leadTourEntries(parent, today, idle, depth);

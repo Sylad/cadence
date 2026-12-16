@@ -355,6 +355,28 @@ function headFields(lots: Lot[], ready: Lot[], today: Day): Pick<TourRow, 'next'
   return { next: { id: first.id, title: first.title, ...(head[0]?.id === first.id ? { head: head[0].why } : {}) }, ...(head.length ? { head } : {}) };
 }
 
+/**
+ * Ce que le plan seul dit d'un projet, sans git : l'avancement, les lots non clos, les lots clos datés (absent sans). Partagé par la ligne du tour et
+ * par celle du panneau des lots (`lead tour --json --panneau`, L1164).
+ */
+export function planFacts(lots: Lot[], today: Day): Pick<TourRow, 'progress' | 'lots' | 'closed'> {
+  const counted = lots.filter((l) => l.status !== 'dropped' && l.every === undefined);
+  const progress = {
+    done: counted.filter((l) => l.status === 'done').length,
+    doing: counted.filter((l) => l.status === 'doing').length,
+    todo: counted.filter((l) => l.status === 'todo').length,
+    added7: counted.filter((l) => l.created !== undefined && diffDays(l.created, today) >= 0 && diffDays(l.created, today) < ADDED_DAYS).length,
+  };
+  const closed = lots.filter((l) => l.status === 'done' && l.every === undefined && l.finished !== undefined).map((l) => {
+    const { qa, visible } = chainFields(l);
+    return {
+      id: l.id, finished: l.finished!, ...(l.delivered ? { delivered: true as const } : {}),
+      ...(l.delivered?.date ? { deliveredOn: l.delivered.date } : {}), ...(qa ? { qa } : {}), ...(visible ? { visible } : {}),
+    };
+  });
+  return { progress, lots: openLots(lots), ...(closed.length ? { closed } : {}) };
+}
+
 /** Les faits de `cadence session start` pour un projet, sous forme de données ; lecture seule. */
 export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basename(dir)): TourRow {
   const row = empty(name);
@@ -378,22 +400,7 @@ export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basena
     row.notes = readNext(stateDir(root))?.lines ?? [];
     const stale = [...new Set(staleNotes(row.notes, lots).flatMap((n) => n.stale))];
     if (stale.length) row.staleNotes = stale;
-    const counted = lots.filter((l) => l.status !== 'dropped' && l.every === undefined);
-    row.progress = {
-      done: counted.filter((l) => l.status === 'done').length,
-      doing: counted.filter((l) => l.status === 'doing').length,
-      todo: counted.filter((l) => l.status === 'todo').length,
-      added7: counted.filter((l) => l.created !== undefined && diffDays(l.created, today) >= 0 && diffDays(l.created, today) < ADDED_DAYS).length,
-    };
-    row.lots = openLots(lots);
-    const closed = lots.filter((l) => l.status === 'done' && l.every === undefined && l.finished !== undefined).map((l) => {
-      const { qa, visible } = chainFields(l);
-      return {
-        id: l.id, finished: l.finished!, ...(l.delivered ? { delivered: true as const } : {}),
-        ...(l.delivered?.date ? { deliveredOn: l.delivered.date } : {}), ...(qa ? { qa } : {}), ...(visible ? { visible } : {}),
-      };
-    });
-    if (closed.length) row.closed = closed;
+    Object.assign(row, planFacts(lots, today));
     const waiting = [...gateWaiting(lots, blocked), ...apresWaiting(lots, blocked, today)].map((g) => g.lot.id);
     if (waiting.length) row.waiting = waiting;
     Object.assign(row, headFields(lots, ready, today));
@@ -441,28 +448,35 @@ export interface TourEntry {
  * le tour et `cadence suivant`.
  */
 export function leadTourEntries(parent: string, today: Day, idle = TOUR_IDLE, depth?: number): TourEntry[] {
-  const problems: TourEntry[] = [];
+  const { errors, projects } = tourProjects(parent, depth);
+  const problems = errors.map((error): TourEntry => ({ row: { ...empty('cadence.yaml'), error } }));
+  return [...problems, ...withFree(projects.map((p) => ({ dir: p.dir, row: tourRow(p.dir, today, idle, p.name) })), today)];
+}
+
+/**
+ * Les projets du tour, dans son ordre, chacun avec son dossier et son nom, et les erreurs du cadence.yaml du dossier (une par message) : la clé `depth:`
+ * (--depth l'emporte ; invalide, un seul niveau) et `priority:` (illisible, l'ordre alphabétique reste). Un dossier sans sous-projet qui est lui-même un
+ * projet donne ce projet seul. Un projet imbriqué est nommé par son chemin depuis le dossier : unique, et adressable par `<projet>:<lot>` depuis ce
+ * dossier ; la priorité et l'ordre alphabétique lisent le nom du dossier, comme cadence suivant. Partagé par le tour et le panneau des lots (L1164).
+ */
+export function tourProjects(parent: string, depth?: number): { errors: string[]; projects: { dir: string; name: string }[] } {
+  const errors: string[] = [];
   const attempt = <T>(read: () => T, fallback: T): T => {
     try {
       return read();
     } catch (e) {
       const error = (e instanceof Error ? e.message : String(e)).split('\n')[0]!;
-      if (!problems.some((p) => p.row.error === error)) problems.push({ row: { ...empty('cadence.yaml'), error } }); // un yaml illisible l'est pour les deux clés : une seule ligne
+      if (!errors.includes(error)) errors.push(error); // un yaml illisible l'est pour les deux clés : une seule ligne
       return fallback;
     }
   };
-  // --depth l'emporte sur la clé `depth:` ; une clé invalide se signale et laisse un seul niveau
   const levels = depth ?? attempt(() => readDepth(parent), 1);
   const dirs = findProjects(parent, levels);
-  if (dirs.length === 0 && isProject(parent)) return [...problems, ...withFree([{ dir: parent, row: tourRow(parent, today, idle) }], today)];
-  // un projet imbriqué est nommé par son chemin depuis le dossier : unique, et adressable par `<projet>:<lot>` depuis
-  // ce dossier ; la priorité et l'ordre alphabétique lisent le nom du dossier, comme cadence suivant
-  const rows = dirs.map((dir) => ({ dir, key: basename(dir), row: tourRow(dir, today, idle, relative(parent, dir).split(sep).join('/')) }));
+  if (dirs.length === 0 && isProject(parent)) return { errors, projects: [{ dir: parent, name: basename(parent) }] };
   const priority = attempt(() => readPriority(parent), [] as string[]);
-  const sorted = withFree(rows.sort((a, b) => priorityRank(a.key, priority) - priorityRank(b.key, priority)
-    || a.key.localeCompare(b.key)
-    || a.row.project.localeCompare(b.row.project)), today);
-  return [...problems, ...sorted];
+  const projects = dirs.map((dir) => ({ dir, key: basename(dir), name: relative(parent, dir).split(sep).join('/') }));
+  projects.sort((a, b) => priorityRank(a.key, priority) - priorityRank(b.key, priority) || a.key.localeCompare(b.key) || a.name.localeCompare(b.name));
+  return { errors, projects: projects.map(({ dir, name }) => ({ dir, name })) };
 }
 
 /** Joint à chaque ligne ses lots prêts aux ressources libres, calculés sur tous les projets du tour : ce qu'un projet tient en retire aux autres. */

@@ -18,10 +18,11 @@ import { jourCounter, jourRow, readJour, refreshJour, resetJour } from './jour'
 import { lotRow } from './lot-row'
 import { hudArgument, registerMachines } from './machines-pane'
 import { registerCadence } from './cadence-pane'
+import { readBoard } from './tour'
 import { CEDENT, lignesDuBloc, partage } from './partage'
 import type { Bloc } from './partage'
-import { besoinArbre, buildPanel, ellipsize, horsVue, isFolded, moreKey, moreText, movedText, parseLotsBoard, parseMoveAsk, parseProjectMoveAsk,
-  parseToggleAsk, planMove, priorityArgv, projectDetail, projectProgress, projectDir, projectsOf, rankerOf, readTime, refusalReason } from './lots'
+import { besoinArbre, buildPanel, ellipsize, horsVue, isFolded, moreKey, moreText, movedText, parseMoveAsk, parseProjectMoveAsk,
+  parseToggleAsk, planMove, priorityArgv, projectDetail, projectProgress, projectDir, projectsOf, rankerOf, readStamp, refusalReason } from './lots'
 import type { PanelLot } from './lots'
 
 /** Id du panneau des lots (`/hud lots`). */
@@ -52,7 +53,8 @@ const slotCap = atom({ plugin: 'cadence-hud', key: 'slotCap' } as const, DEFAULT
 /** Le réglage CADENCE_MAX_SESSIONS seul (L802) : la ligne des créneaux dit l'écart quand le lead s'est borné plus bas. */
 const slotSetting = atom({ plugin: 'cadence-hud', key: 'slotSetting' } as const, DEFAULT_CAP)
 const lotsBoard = atom({ plugin: 'cadence-hud', key: 'lotsBoard' } as const, null)
-const lotsFailed = atom({ plugin: 'cadence-hud', key: 'lotsFailed' } as const, false)
+// L1164 : pourquoi la dernière lecture du tour a échoué (délai, lancement, code de sortie, sortie illisible) ; null après une lecture réussie
+const lotsFailure = atom({ plugin: 'cadence-hud', key: 'lotsFailure' } as const, null as string | null)
 const lotsFolds = atom({ plugin: 'cadence-hud', key: 'lotsFolds' } as const, {})
 const lotsViews = atom({ plugin: 'cadence-hud', key: 'lotsViews' } as const, {})
 const lotsNotice = atom({ plugin: 'cadence-hud', key: 'lotsNotice' } as const, null)
@@ -287,19 +289,15 @@ export const register: Register = on => {
       tourAt = at
       const gen = moveGen // les déplacements réussis avant que ce tour lise le plan
       try {
-        const r = await $.process.run(['cadence', 'lead', 'tour', folder, '--json'], { timeoutMs: 20_000 })
-        if (r.exitCode !== 0) throw new Error(`cadence lead tour : code ${r.exitCode}`)
-        const board = parseLotsBoard(r.stdout)
-        await update($, lotsBoard, () => board)
-        await update($, lotsFailed, () => false)
+        const r = await readBoard($, folder) // L1164 : le mode panneau du tour, le délai partagé, la cause d'un échec
+        await update($, lotsFailure, () => (r.ok ? null : r.why))
+        if (!r.ok) return
+        await update($, lotsBoard, () => r.board)
         await update($, lotsAt, () => at)
         boardGen = gen
         // L855 : le temps habituel d'un lot (L414) se lisait dans le journal de la vague vivante ; sans vague, il n'est plus lu (le panneau n'a plus de lot de vague en cours).
       } catch {
-        // cadence absent, sortie illisible, délai dépassé : la bande et le panneau gardent le dernier tableau lu.
-        // Le délai (20 s) peut tomber après le déchargement du module (rechargement du mod, fin de session) : l'état n'est plus à lui,
-        // l'écriture est refusée et il n'y a plus rien à dire — un rejet laissé ici n'aurait aucun preneur (refreshProjects n'est pas attendu).
-        await update($, lotsFailed, () => true).catch(() => undefined)
+        // readBoard ne rejette pas : seule une écriture d'état rejette, le module déchargé pendant la lecture (rechargement, fin de session) ; plus rien à dire
       } finally {
         isTouring = false
         if (tourAgain) {
@@ -733,8 +731,8 @@ export const register: Register = on => {
 
   // Le panneau des lots (L401) : lecture seule, l'arbre des lots non clos de chaque projet du dossier (lead tour --json).
   on('ui.render', { component: 'Pane', requestId: LOTS_PANE }, async ($, e) => {
-    const [board, failed, readAt, at, folds, views, notice, deliveries, latest, bench, runsNow] = await Promise.all([
-      read($, lotsBoard), read($, lotsFailed), read($, lotsAt), read($, now), read($, lotsFolds), read($, lotsViews), read($, lotsNotice),
+    const [board, failure, readAt, at, folds, views, notice, deliveries, latest, bench, runsNow] = await Promise.all([
+      read($, lotsBoard), read($, lotsFailure), read($, lotsAt), read($, now), read($, lotsFolds), read($, lotsViews), read($, lotsNotice),
       read($, lotsDeliveries), read($, lotsLast), read($, banc), read($, shownRuns),
     ])
     const table = $.ui.resolve(e)
@@ -746,7 +744,7 @@ export const register: Register = on => {
       <Text key="header" wrap="truncate-end">
         <Text bold>Lots</Text>
         <Text dimColor>
-          {'  '}{Client ? 'glisser un lot, ou Alt+↑ / Alt+↓' : 'lecture seule'}{board ? `  lu à ${readTime(readAt)}` : ''}
+          {'  '}{Client ? 'glisser un lot, ou Alt+↑ / Alt+↓' : 'lecture seule'}{readStamp(board, readAt, failure)}
         </Text>
       </Text>
     )
@@ -825,7 +823,7 @@ export const register: Register = on => {
     if (board?.outdated) {
       body = message('Lots indisponibles : cadence est trop ancien, mettez-le à jour.', 'error')
     } else if (board === null) {
-      body = failed ? message("Lots illisibles : cadence lead tour n'a pas répondu. Nouvelle lecture dans une minute.", 'error') : message('Lecture des plans…', 'subtle')
+      body = failure ? message(`Lots illisibles : cadence lead tour, ${failure}. Nouvelle lecture dans une minute.`, 'error') : message('Lecture des plans…', 'subtle')
     } else {
       // l'ordre des projets (L449) : une région de plus, une ligne par projet (et son titre), quand il y a un ordre à ranger (deux projets au moins) ;
       // elle prend ses lignes sur l'arbre et ne vient que s'il lui reste de quoi montrer le nom de chaque projet et un lot (2 lignes par projet), et ce que l'arbre demande (L712)

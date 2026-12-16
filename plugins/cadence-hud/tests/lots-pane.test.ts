@@ -21,16 +21,17 @@ const WAVE: Wave = {
   lots: [{ project: 'ol', repo: '/p/ol', lot: 'L80', title: 't', status: 'reviewing', pass: 0, model: 'sonnet', next: null, steps: 1, step: null }],
 }
 
-type Cadence = { exitCode: number; stdout: string }
+/** La réponse du tour : un code et une sortie (stderr facultatif), ou un rejet de process.run (`deny` : commande non lancée, ou délai dépassé). */
+type Cadence = { exitCode: number; stdout: string; stderr?: string } | { deny: string }
 
 /** Monte le mod comme une session, avec un moteur simulé : état en mémoire, panneaux ouverts, processus pilotés par le test. */
-const session = async ($: Parameters<TestBody>[0], on: On, setup: { tour?: () => Cadence | Promise<Cadence>; /** les vagues que rendrait un collecteur d'avant L855 (`waves`, `ended`) */ waves?: Wave[]; stamps?: () => string; deliveries?: () => string; last?: () => string; perf?: () => Cadence; refuse?: string; kv?: [string, unknown][]; raf?: (argv: string[], cwd: string | undefined) => { exitCode: number; stderr: string }; priority?: (argv: string[], cwd: string | undefined) => { exitCode: number; stdout: string; stderr: string }; banc?: string[]; /** la réponse de `git rev-parse --is-inside-work-tree` (L687) ; absente, un dépôt */ git?: (argv: string[]) => { exitCode: number; stdout: string; stderr: string } } = {}) => {
+const session = async ($: Parameters<TestBody>[0], on: On, setup: { tour?: (argv: string[]) => Cadence | Promise<Cadence>; /** les vagues que rendrait un collecteur d'avant L855 (`waves`, `ended`) */ waves?: Wave[]; stamps?: () => string; deliveries?: () => string; last?: () => string; perf?: () => Cadence; refuse?: string; kv?: [string, unknown][]; raf?: (argv: string[], cwd: string | undefined) => { exitCode: number; stderr: string }; priority?: (argv: string[], cwd: string | undefined) => { exitCode: number; stdout: string; stderr: string }; banc?: string[]; /** la réponse de `git rev-parse --is-inside-work-tree` (L687) ; absente, un dépôt */ git?: (argv: string[]) => { exitCode: number; stdout: string; stderr: string } } = {}) => {
   const store = new Map<string, { value: unknown; version: number }>()
   const open = new Set<string>()
   const opened: unknown[] = []
   const runs: string[][] = []
   const clock = mock.clock(on)
-  const tour = { current: setup.tour ?? ((): Cadence => ({ exitCode: 0, stdout: JSON.stringify(TOUR) })) }
+  const tour = { current: setup.tour ?? ((_argv: string[]): Cadence => ({ exitCode: 0, stdout: JSON.stringify(TOUR) })) }
   const stamps = { current: setup.stamps ?? ((): string => '{}') }
   const waves = { current: setup.waves ?? [] }
   on('state.get', (_$, e) => ({ value: store.get(e.key) ?? { value: undefined, version: 0 } }) as never)
@@ -76,8 +77,9 @@ const session = async ($: Parameters<TestBody>[0], on: On, setup: { tour?: () =>
       return { value: { ...r, stderr: '' } } as never
     }
     if (argv[0] === 'cadence') {
-      const r = await tour.current()
-      return { value: { ...r, stderr: '' } } as never
+      const r = await tour.current(argv)
+      if ('deny' in r) return { deny: r.deny } as never
+      return { value: { stderr: '', ...r } } as never
     }
     if (argv[3] === BANC_READER) return { value: { exitCode: 0, stdout: JSON.stringify({ h: setup.banc ?? null, c: null }), stderr: '' } } as never
     if (argv[3] === LAST_DELIVERIES) return { value: { exitCode: 0, stdout: (setup.last ?? (() => '[]'))(), stderr: '' } } as never
@@ -167,7 +169,7 @@ const session = async ($: Parameters<TestBody>[0], on: On, setup: { tour?: () =>
     await fresh.unmount()
     return text
   }
-  return { rafs, priorities, gestures, notice, kv, press, pressKey, store, open, opened, runs, tours, perfs, tour, stamps, hud, advance, draw, projectBoxes }
+  return { rafs, priorities, gestures, notice, kv, press, pressKey, store, open, opened, runs, tours, perfs, tour, stamps, hud, advance, draw, projectBoxes, clock }
 }
 
 const CLOSE_HELP = '/hud lots pour fermer'
@@ -234,7 +236,7 @@ test('R3 — cadence absent : message d’erreur, pas de liste', async ($, on) =
   await s.hud('lots')
   await settle()
   const d = await s.draw()
-  expect(d.text).toContain('Lots illisibles : cadence lead tour n\'a pas répondu. Nouvelle lecture dans une minute.')
+  expect(d.text).toContain('Lots illisibles : cadence lead tour, code 127. Nouvelle lecture dans une minute.')
   expect(d.text).not.toContain('L401')
   expect(d.text).toContain(CLOSE_HELP)
 })
@@ -243,7 +245,7 @@ test('R3 — sortie illisible : message d’erreur', async ($, on) => {
   const s = await session($, on, { tour: () => ({ exitCode: 0, stdout: 'pas du json' }) })
   await s.hud('lots')
   await settle()
-  expect((await s.draw()).text).toContain('Lots illisibles')
+  expect((await s.draw()).text).toContain('Lots illisibles : cadence lead tour, sortie illisible.')
 })
 
 test('R3 — elle relit au cycle suivant, sans bouton', async ($, on) => {
@@ -325,6 +327,78 @@ test('R9 — relecture en échec : le dernier tableau reste affiché', async ($,
   const d = await s.draw()
   expect(d.text).toContain('L401')
   expect(d.text).not.toContain('Lots illisibles')
+  expect(d.text).toMatch(/lu à \d\d:\d\d · relecture en échec/) // L1164 : le dernier tableau reste, daté, et l'échec de la relecture est dit
+})
+
+const PANNEAU = ['cadence', 'lead', 'tour', '/x', '--json', '--panneau']
+const COMPLET = ['cadence', 'lead', 'tour', '/x', '--json']
+/** Ce que répond un cadence d'avant L1164 (parseArgs strict, cli.ts) à une option qu'il ne connaît pas. */
+const inconnue = (option: string): Cadence => ({ exitCode: 2, stdout: '', stderr: `raf: Unknown option '${option}'. To specify a positional argument starting with a '-', place it at the end of the command after '--'. (un texte qui commence par « - » se passe après « -- »)\n` })
+
+test('L1164 — le tour est lu en mode panneau ; un cadence qui ne connaît pas --panneau est relancé sans, et retenté en mode panneau à la lecture suivante', async ($, on) => {
+  const s = await session($, on, { tour: argv => (argv.includes('--panneau') ? inconnue('--panneau') : { exitCode: 0, stdout: JSON.stringify(TOUR) }) })
+  await s.hud('lots')
+  await settle()
+  expect(s.tours()).toEqual([PANNEAU, COMPLET])
+  const d = await s.draw()
+  expect(d.text).toContain('L401')
+  expect(d.text).not.toContain('relecture en échec')
+  s.tour.current = () => ({ exitCode: 0, stdout: JSON.stringify(TOUR) }) // cadence mis à jour pendant la session
+  await s.advance(60_000)
+  expect(s.tours().slice(2)).toEqual([PANNEAU]) // rien n'est retenu du refus : le mode panneau sert dès la lecture suivante
+})
+
+for (const [cas, answer, why] of [
+  ['un autre refus en code 2', { exitCode: 2, stdout: '', stderr: 'raf: --panneau ne va qu\'avec --json\n' }, "code 2 : raf: --panneau ne va qu'avec --json"],
+  ['une autre option inconnue', inconnue('--panneaux'), "code 2 : raf: Unknown option '--panneaux'."],
+  ['le même texte en code 1', { exitCode: 1, stdout: '', stderr: "Unknown option '--panneau'\n" }, "code 1 : Unknown option '--panneau'"],
+] as const) {
+  test(`L1164 — pas de repli sans le refus exact de --panneau (${cas}) : la cause est dite, le tour n'est pas relancé`, async ($, on) => {
+    const s = await session($, on, { tour: () => answer })
+    await s.hud('lots')
+    await settle()
+    expect(s.tours()).toEqual([PANNEAU])
+    expect((await s.draw()).text).toContain(`Lots illisibles : cadence lead tour, ${why}`)
+  })
+}
+
+test('L1164 — le délai dépassé se dit « pas de réponse en 60 s », une commande qui ne démarre pas « lancement impossible »', async ($, on) => {
+  const s = await session($, on, { tour: () => ({ deny: 'spawn cadence ENOENT' }) })
+  await s.hud('lots')
+  await settle()
+  expect((await s.draw()).text).toMatch(/Lots illisibles : cadence lead tour, lancement impossible : .*spawn cadence ENOENT\. Nouvelle lecture dans une minute\./)
+  s.tour.current = async () => {
+    await s.clock.advance(60_000) // le moteur coupe la commande au délai : 60 s ont passé quand le rejet arrive
+    return { deny: 'timed out after 60000 ms' }
+  }
+  await s.advance(60_000)
+  const d = await s.draw()
+  expect(d.text).toContain('Lots illisibles : cadence lead tour, pas de réponse en 60 s. Nouvelle lecture dans une minute.')
+  expect(d.text).not.toContain('lancement impossible')
+})
+
+test('L1164 — invariant 5 : un délai dépassé après une lecture réussie garde le tableau, daté, et dit l’échec ; la lecture réussie suivante efface l’échec', async ($, on) => {
+  const s = await session($, on)
+  await s.hud('lots')
+  await settle()
+  const first = (await s.draw()).text.match(/lu à (\d\d:\d\d)/)?.[1]
+  expect(first).toBeDefined()
+  s.tour.current = async () => {
+    await s.clock.advance(60_000)
+    return { deny: 'timed out after 60000 ms' }
+  }
+  await s.advance(60_000)
+  const failed = await s.draw()
+  expect(failed.text).toContain('L401')
+  expect(failed.text).toContain(`lu à ${first} · relecture en échec`) // l'heure reste celle de la lecture réussie, pas celle de l'échec
+  expect(failed.text).not.toContain('Lots illisibles')
+  s.tour.current = () => ({ exitCode: 0, stdout: JSON.stringify([row('ol', [lot('L81')])]) })
+  await s.advance(60_000)
+  const again = await s.draw()
+  expect(again.text).toContain('L81')
+  expect(again.text).not.toContain('L401')
+  expect(again.text).not.toContain('relecture en échec')
+  expect(again.text.match(/lu à (\d\d:\d\d)/)?.[1]).not.toBe(first)
 })
 
 test('R7 — un projet en erreur dans le panneau : son message, les autres projets présents', async ($, on) => {
@@ -366,7 +440,7 @@ test('R13 — le dossier de la session', async ($, on) => {
   const s = await session($, on)
   await s.hud('lots')
   await settle()
-  expect(s.tours()[0]).toEqual(['cadence', 'lead', 'tour', '/x', '--json'])
+  expect(s.tours()[0]).toEqual(['cadence', 'lead', 'tour', '/x', '--json', '--panneau'])
 })
 
 test('R12 — plan modifié : relecture avant la minute', async ($, on) => {

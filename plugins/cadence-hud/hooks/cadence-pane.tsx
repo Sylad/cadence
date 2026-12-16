@@ -10,18 +10,18 @@ import type { ChainStage } from './cycle'
 import { parseDeliveries } from './decisions'
 import { parseLastDeliveries } from './deliveries'
 import { launchFolder, liveHolds, tourDue } from './format'
-import { parseLotsBoard, stampsSignature } from './lots'
+import { stampsSignature } from './lots'
+import { readBoard } from './tour'
 import { parseFondConfig } from './machines'
 import { findConfig, lastLine, readSource, REMOTE_MS } from './machines-pane'
 
 // L888 (D-37) : le panneau cadence, partie A (`/hud panneau`) : « À toi » (les décisions qui attendent la personne), « En cours » (la chaîne de chaque lot vivant
 // sur les 6 étapes), « Bloquants » (les dépôts tenus par une publication ou le banc, L956, puis le banc), « En fond » (clé hud.fond), « Livré aujourd'hui ». Ses sources ne sont lues que panneau ouvert, toutes les 5 s comme
-// la bande ; le tour (`cadence lead tour --json`, plusieurs secondes) au plus toutes les minutes ou quand un plan change ; les sources « En fond » toutes les 30 s.
+// la bande ; le tour (`cadence lead tour --json --panneau`, L1164) au plus toutes les minutes ou quand un plan change ; les sources « En fond » toutes les 30 s.
 
 const PANE = 'cadence'
 const TICK_MS = 5_000
 const TIMEOUT_MS = 4_000
-const TOUR_TIMEOUT_MS = 20_000
 
 const board = atom({ plugin: 'cadence-hud', key: 'cadenceBoard' } as const, null)
 // ce que la bande lit déjà toutes les 5 s (register.tsx), lu ici sous la même clé
@@ -75,12 +75,9 @@ async function readTour($: EngineInterface, dir: string, at: number): Promise<Ca
   if (!tourDue(tourSignature, tourAt, stamps, at)) return tourRead
   tourSignature = stamps
   tourAt = at
-  try {
-    const r = await $.process.run(['cadence', 'lead', 'tour', dir, '--json'], { timeoutMs: TOUR_TIMEOUT_MS })
-    tourRead = r.exitCode === 0 ? { ok: true, value: parseLotsBoard(r.stdout) } : { ok: false, error: `code ${r.exitCode}${lastLine(r.stderr) ? ` : ${lastLine(r.stderr).slice(0, 120)}` : ''}` }
-  } catch (err) {
-    tourRead = { ok: false, error: lastLine(messageOf(err)).slice(0, 120) || 'sans réponse' }
-  }
+  // L1164 : le mode panneau du tour et le délai partagé avec le panneau des lots (tour.ts), qui dit délai, lancement, code de sortie ou sortie illisible
+  const r = await readBoard($, dir)
+  tourRead = r.ok ? { ok: true, value: r.board } : { ok: false, error: r.why }
   return tourRead
 }
 

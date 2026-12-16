@@ -64,6 +64,7 @@ export declare const OPTIONS_RAF: {
   readonly json: { readonly type: 'boolean' };
   readonly tous: { readonly type: 'boolean' };
   readonly court: { readonly type: 'boolean' };
+  readonly panneau: { readonly type: 'boolean' };
   readonly lu: { readonly type: 'string' };
   readonly verbose: { readonly type: 'boolean' };
   readonly classify: { readonly type: 'boolean' };

@@ -322,7 +322,7 @@ test('A7 — aucun texte sous la taille footnote, des boutons à part entière, 
 test('A8 — une source illisible se dit sur sa section : états de run, tour, journaux, source « En fond » ; jamais « aucun lot » ni « rien ne t’attend »', async ($, on) => {
   const s = await session($, on, {
     runs: { exitCode: 1, stdout: '', stderr: 'Traceback\nPermissionError: /srv/.cadence-run\n' },
-    tour: new Error('timed out after 20000 ms'),
+    tour: new Error('spawn cadence ENOENT'), // L1164 : rejeté aussitôt, la commande n'a pas démarré (le délai, lui, se dit « pas de réponse en 60 s », tour.ts)
     last: ok({ pas: 'un tableau' }),
     fondCommand: { exitCode: 2, stdout: '', stderr: 'veille: commande introuvable\n' },
   })
@@ -330,7 +330,7 @@ test('A8 — une source illisible se dit sur sa section : états de run, tour, j
   const texts = await s.draw()
   const t = joined(texts)
   expect(t).toContain('⚠ lecture impossible : états des cadence run (code 1 : PermissionError: /srv/.cadence-run)')
-  expect(t).toMatch(/⚠ lecture impossible : plans \(cadence lead tour\) \(.*timed out after 20000 ms\)/)
+  expect(t).toMatch(/⚠ lecture impossible : plans \(cadence lead tour\) \(lancement impossible : .*spawn cadence ENOENT\)/)
   expect(t).toContain('⚠ lecture impossible : journal des livraisons (sortie illisible)')
   expect(t).toContain('⚠ Veille outils · lecture impossible : injoignable (code 2) : veille: commande introuvable')
   expect(t).not.toContain('Aucun lot en cours')

@@ -1193,7 +1193,7 @@ test('le tableau est demandé à cadence lead tour --json dans le dossier de la 
   await $.session.start({ cwd: '/p', surface: 'terminal', isInteractive: true } as never)
   await settle()
   const tours = () => runs.filter(a => a[0] === 'cadence' && a[1] === 'lead' && a[2] === 'tour') // L1186 : `cadence lead jour` n'est pas un tour
-  expect(tours()).toEqual([['cadence', 'lead', 'tour', '/p', '--json']])
+  expect(tours()).toEqual([['cadence', 'lead', 'tour', '/p', '--json', '--panneau']])
   expect((hud.state('lotsBoard') as LotsBoard).rows.map(r => r.project)).toEqual(['ol', 'cadence', 'fini', 'cassé'])
   // 5 s plus tard, rien n'a changé : pas de nouvelle lecture
   await clock.advance(5_000)

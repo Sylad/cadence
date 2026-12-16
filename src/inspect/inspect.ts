@@ -118,11 +118,17 @@ const RENDUS: Record<string, { cause: string; level: Level }> = {
   'porte-rouge': { cause: 'porte rouge après corrections', level: 'porte' },
   'sans-commit': { cause: 'run sans commit', level: 'commit' },
   'sans-porte': { cause: 'run sans porte', level: 'porte' },
-  'environnement-perime': { cause: 'environnement périmé', level: null },
   connexion: { cause: 'connexion de Claude Code perdue (L922)', level: null },
   'plafond-cout': { cause: 'plafond de coût du lot (L971)', level: null },
   echec: { cause: 'échec du run', level: null },
 };
+
+/**
+ * L1105 : un environnement périmé vu à la porte (la session a travaillé pour rien, le défaut à corriger) n'est pas un refus au lancement (0 $, aucune
+ * session : la vérification du départ a joué son rôle) ; une seule étiquette rendait illisible la mesure « aucun run rendu périmé à la porte ».
+ */
+const causePerime = (s: ProjectRun) => (s.perime_au_lancement || s.interrompu_au_lancement
+  ? 'environnement périmé au lancement (aucune session, 0 $)' : 'environnement périmé à la porte');
 
 /** La fin d'un run (instant), ou null : un run en cours, en attente, ou sans date de fin lisible n'est pas inspecté. */
 const endOf = (s: ProjectRun): number | null => {
@@ -152,6 +158,7 @@ function lossesOfRun(lot: string, s: ProjectRun, minutes: number): Loss[] {
   if (s.correction_revue) out.push({ lot, category: 'correction après revue', cause: 'revue non conforme', minutes, level: 'revue' });
   if (s.etat === 'refus-integration') out.push({ lot, category: 'refus d\'intégration', cause: refusLabel(s.detail ?? ''), minutes, level: 'intégration' });
   else if (s.etat === 'conflit') out.push({ lot, category: 'conflit', cause: 'conflit de rebase', minutes, level: 'intégration' });
+  else if (s.etat === 'environnement-perime') out.push({ lot, category: 'rendu au lead', cause: causePerime(s), level: null, minutes });
   else if (RENDUS[s.etat]) out.push({ lot, category: 'rendu au lead', ...RENDUS[s.etat]!, minutes });
   return out;
 }
@@ -216,6 +223,7 @@ function groupCauses(losses: Loss[]): Array<Pick<Cause, 'category' | 'cause' | '
  */
 function keywords(c: { category: Category; cause: string }): RegExp[] {
   if (c.cause === 'conflit de rebase') return [/conflits? (de|d'|sur|en|entre)\b/i];
+  if (c.cause.startsWith('environnement périmé')) return [/environnement périmé/i]; // L1105 : à la porte ou au lancement, le même lot du plan les traite
   return [new RegExp(c.cause.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')];
 }
 

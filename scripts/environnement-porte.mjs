@@ -8,9 +8,12 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { marquer, verrouChange, verrouDeLInstallation, verrouRefuse } from './verrou-lot.mjs'; // L963 : verrou changé par le lot, npm ci avant la porte ; L1023 : verrou de la copie autre que celui de l'installation
+import { ecartsLockfile } from './ecarts-lockfile.mjs'; // (a) les écarts entre package-lock.json et node_modules (sortis de ce module par L1105)
+
+export { ecartsLockfile };
 
 /** La variable qui fait jouer la porte malgré un environnement périmé (un faux positif ne bloque jamais une porte). */
 export const JOUER_QUAND_MEME = 'CADENCE_PORTE_ENV';
@@ -77,83 +80,6 @@ function dossiers(racine) {
   };
   descendre(racine);
   return vus;
-}
-
-const nomDe = (cle) => cle.slice(cle.lastIndexOf('node_modules/') + 'node_modules/'.length);
-
-/**
- * (a) Les paquets dont la version installée n'est pas celle de package-lock.json, et ceux que le lockfile demande sans qu'ils soient installés
- * (hors optionnels). Deux lectures réunies : node_modules/.package-lock.json (écrit par npm à chaque installation, tous les paquets), et le
- * package.json installé de chaque dépendance directe (node_modules/<nom>/package.json), qui ne dépend pas du lockfile caché : celui-ci peut dire
- * à jour un paquet installé à un autre majeur que le lockfile. [] quand node_modules est à jour ou qu'on ne
- * peut rien en dire (pas de node_modules, pas de lockfile v2+).
- */
-export function ecartsLockfile(dossier) {
-  const verrou = lireJson(join(dossier, 'package-lock.json'));
-  if (!verrou?.packages) return [];
-  if (!existsSync(join(dossier, 'node_modules'))) return ecartsResolus(dossier, verrou);
-  const cache = lireJson(join(dossier, 'node_modules', '.package-lock.json'));
-  const ecarts = new Map();
-  if (cache?.packages) {
-    for (const [cle, voulu] of Object.entries(verrou.packages)) {
-      const e = ecart(cle, voulu, cache.packages[cle]);
-      if (e) ecarts.set(cle, e);
-    }
-  }
-  for (const nom of directes(verrou)) {
-    const cle = `node_modules/${nom}`, voulu = verrou.packages[cle];
-    if (!voulu || ecarts.has(cle)) continue;
-    const e = ecart(cle, voulu, installeDirect(dossier, nom));
-    if (e) ecarts.set(cle, e);
-  }
-  return [...ecarts.values()];
-}
-
-/**
- * Un dossier sans node_modules d'un monorepo aux dépendances remontées résout ses paquets dans un node_modules au-dessus, qui peut être en retard
- * sur son propre verrou (frontend résout yaml 2.8.2 à la racine, son verrou demande 2.9.0).
- * Chaque dépendance directe que Node résout est comparée au verrou. L1061 : dès qu'une dépendance directe est résolue (le dossier vit de l'installation
- * du dessus), une autre que rien ne résout est absente, comme dans un node_modules à lui ; quand aucune ne l'est, le dossier n'est pas jugé (un
- * sous-projet jamais installé).
- */
-function ecartsResolus(dossier, verrou) {
-  const lus = directes(verrou).map((nom) => ({ cle: `node_modules/${nom}`, voulu: verrou.packages[`node_modules/${nom}`], installe: installeDirect(dossier, nom) }))
-    .filter((x) => x.voulu);
-  if (!lus.some((x) => x.installe)) return [];
-  return lus.flatMap((x) => {
-    const e = ecart(x.cle, x.voulu, x.installe);
-    return e ? [e] : [];
-  });
-}
-
-/** Les dépendances directes déclarées à la racine du lockfile (dependencies, devDependencies, optionalDependencies). */
-function directes(verrou) {
-  const racine = verrou.packages[''] ?? {};
-  return [...new Set(['dependencies', 'devDependencies', 'optionalDependencies'].flatMap((k) => Object.keys(racine[k] ?? {})))];
-}
-
-/**
- * Le paquet `nom` tel que Node le trouve depuis `dossier` : son package.json sous le node_modules le plus proche en remontant les dossiers (un node_modules
- * qui ne garde que des caches, comme v2/ de cadence, laisse Node le chercher au-dessus) ; undefined s'il n'est nulle part. Un package.json illisible
- * n'est pas jugé.
- */
-function installeDirect(dossier, nom) {
-  for (let d = resolve(dossier); ; d = dirname(d)) {
-    const f = join(d, 'node_modules', nom, 'package.json');
-    if (existsSync(f)) {
-      const pj = lireJson(f);
-      return pj ? { version: pj.version } : { version: undefined, illisible: true };
-    }
-    if (dirname(d) === d) return undefined;
-  }
-}
-
-/** L'écart d'un paquet du lockfile (`voulu`) à ce qui est installé ; null s'il n'y en a pas, ou si le paquet n'est pas une dépendance installée par npm. */
-function ecart(cle, voulu, installe) {
-  if (!cle.includes('node_modules/') || voulu.link || voulu.inBundle) return null;
-  if (!installe) return voulu.optional || voulu.devOptional ? null : `${nomDe(cle)} absent (${voulu.version ?? '?'} au lockfile)`;
-  if (installe.illisible) return null;
-  return voulu.version && installe.version !== voulu.version ? `${nomDe(cle)} ${installe.version ?? '?'} installé, ${voulu.version} au lockfile` : null;
 }
 
 // --- (b) versions de Node : .nvmrc, .node-version et engines.node (plages semver usuelles ; une syntaxe inconnue ne juge rien) ---

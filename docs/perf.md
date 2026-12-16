@@ -174,7 +174,10 @@ the table now counts the minutes of each lot, of its gates and of its sessions. 
 - **Losses by cause**, six categories: `porte rouge`, `rendu au lead`, `refus d'intégration`, `conflit`, `correction après revue`, and
   `reprise du lead`. The lead's by-hand takeovers are read from git: in each project of the folder, a commit whose subject is
   `plan: <lot> … (correctif du lead)` or `… (rebase du lead)` is one `reprise du lead`, dated by the commit, with no minutes (git does not
-  say how long the lead worked); a folder without git gives none.
+  say how long the lead worked); a folder without git gives none. A run handed back `environnement-perime` has two labels (L1105):
+  `environnement périmé à la porte` (its session worked, its gate found the environment stale) and `environnement périmé au lancement
+  (aucune session, 0 $)` (refused by the launch check, `npm ci` interrupted included), so « no run stale at its gate this week » can be
+  read; a plan lot whose title holds `environnement périmé` treats both.
 - **Recurrence.** A cause (same category, same label) already seen on one of the 30 previous days with runs is a `RÉCIDIVE` and comes
   first. Its line names the plan lot that treats it (a lot not dropped whose title holds the cause), or gives the ready
   `raf add --estimate 0.25 -- "<cause> : <mechanism> ; mesure : …"`; a lot finished after the inspected day could not act on it, and the

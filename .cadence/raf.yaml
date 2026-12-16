@@ -7009,12 +7009,15 @@ lots:
     review: { date: 2026-12-16, verdict: "non conforme : revue auto c7d681c07a9dd49773fe138933a746691e9cc0bc (.cadence/revues/cadence-L1104.md), reporté sur main 295488fc6", commit: 519503448a74696e60d295168cc84a21f41cc05d, time: "18:13" }
   - id: L1105
     title: "L1105 cadence run : environnement périmé vu au DÉPART, pas à la porte — remettre node_modules à niveau (npm ci) quand le lockfile a changé, avant de lancer la session (08-12 : 4 runs maritime rendus environnement-perime après 30 min de travail, happy-dom ajouté au lockfile par Q4/nouveautes-3 ; mesure : 0 run rendu environnement-perime sur une semaine)"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-08
-    review: { date: 2026-12-16, verdict: "non conforme : revue auto f9a9fb89330c579a6c8fda501779c8aa03c62c76 (.cadence/revues/cadence-L1105.md), reporté sur main 670a8236b", commit: 670a8236bb1d08a1126d2af444b7e0bc8d8cfa6b, time: "14:51" }
+    review: { date: 2026-12-16, verdict: "conforme : revue auto f97e655c74e39aafe8e35d638124de1f9ddf7aeb (.cadence/revues/cadence-L1105.md), reporté sur main 6adc4877b", commit: 6adc4877b26b09dd042d545f214dac648a23b771, time: "18:14" }
     prior_reviews:
       - { date: 2026-12-16, verdict: "non conforme : revue auto 4df95f0f043d8d49588f61cf8101ef6599b5d2ef (.cadence/revues/cadence-L1105.md), reporté sur main 0067cf067", commit: 0067cf067ee9ba477ed78980a89e0e13cfd58bf2, time: "14:01" }
+      - { date: 2026-12-16, verdict: "non conforme : revue auto f9a9fb89330c579a6c8fda501779c8aa03c62c76 (.cadence/revues/cadence-L1105.md), reporté sur main 670a8236b", commit: 670a8236bb1d08a1126d2af444b7e0bc8d8cfa6b, time: "14:51" }
+    started: 2026-12-16
+    finished: 2026-12-16
   - id: L1106
     title: "release : le brouillon de whats-new réécrit mal les liens ([docs/qualite.md](../../docs/qualite.md)) et recopie le chemin hérité du plan (migrate R7) — 3.1.0 refusée dans son clone le 08-12, formes écrites à la main (1476d5e2) ; contrôler check-links + planMigration avant le rejeu CI, borner le paragraphe long (87 Ko)"
     status: todo

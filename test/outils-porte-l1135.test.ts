@@ -1,7 +1,8 @@
 // L1135 : les outils de la porte cherchés sur le PATH du run au lancement (scripts/outils-porte.mjs), et leur câblage dans scripts/environnement-run.mjs.
 // Les PATH des tests sont minimaux (un dossier où bash seul est lié) : mvn peut exister sur la machine qui joue la suite.
 import { afterEach, describe, expect, it } from 'vitest';
-import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { introuvables, outilsAbsents, outilsDeCommande, outilsDesCommandes, ouSontIls } from '../scripts/outils-porte.mjs';
 import { perimeALaReprise, perimeAuLancement, perimeDuRun } from '../scripts/environnement-run.mjs';
@@ -30,18 +31,34 @@ describe('L1135 : les outils lus dans les commandes de la porte', () => {
     // la même commande écrite autrement : un seul nom
     ['FOO=1 "m"vn x; \'mvn\' y; m\\vn z', ['mvn']],
     ['env A=1 timeout 60 nice -n 5 gradle build', ['env', 'timeout', 'nice', 'gradle']],
-    ['bash -c "gradle build | tee log"', ['bash', 'gradle', 'tee']],
+    // revue du 16-12 : sans pipefail, gradle absent ne fait pas échouer le tube (tee donne le code)
+    ['bash -c "gradle build | tee log"', ['bash', 'tee']],
+    ['bash -c "set -o pipefail; gradle build | tee log"', ['bash', 'gradle', 'tee']],
     ['2>&1 mvn > out.log', ['mvn']],
     ['(cd sub && cargo test)', ['cd', 'cargo']],
     ['npm run build # puis rien', ['npm']],
     ['FOO="$X" mvn', ['mvn']],
-    ['if test -f x; then make; fi', ['test', 'make']],
+    // revue du 16-12, mineur 1 : une arithmétique et un test [[ ]] ne sont pas des commandes
+    ['(( 1 )) && make', ['make']],
+    ['[[ a == b && c == d ]] && make', ['make']],
+    ['(( 1 )); [[ -f x ]]', []],
+    // revue du 16-12, mineur 2 : le script que la commande appelle n'est pas ouvert, seul son lanceur est cherché
+    ['npm test', ['npm']],
+    ['bash scripts/porte-tests.sh', ['bash']],
+    ['sh scripts/porte.sh', ['sh']],
+    ['for i in 1 2; do mvn; done; npm t', ['npm']],
+    ['diff <(a) <(b)', ['diff']],
+    ['x <<< "mvn"\nnpm t', ['npm']],
   ])('%j → %j', (commande, noms) => {
     expect(outilsDeCommande(commande)).toEqual(noms);
   });
 
   it.each([
-    ['$MVN test'], ['~/bin/x'], ['case x in a) mvn;; esac'],
+    ['$MVN test'], ['~/bin/x'], ['case x in a) mvn;; esac'], ['{ case x in a) mvn;; esac; }'],
+    // joué sous condition : son absence ne fait pas échouer la porte à coup sûr
+    ['if test -f x; then make; fi'], ['while mvn; do gradle; done'],
+    // pas une commande entière : rien n'est deviné
+    ['mvn test )'], ['mvn && )'], ['if mvn; then'], ['cat <<EOF\nmvn'],
   ])('%j : rien de lisible sûrement, rien de cherché', (commande) => {
     expect(outilsDeCommande(commande)).toEqual([]);
   });
@@ -49,6 +66,23 @@ describe('L1135 : les outils lus dans les commandes de la porte', () => {
   it('une fonction définie par la commande n\'est pas un outil ; un heredoc arrête la lecture', () => {
     expect(outilsDeCommande('f() { mvn; }; f')).toEqual(['mvn']);
     expect(outilsDeCommande('cat <<EOF\nmvn\nEOF')).toEqual(['cat']);
+    expect(outilsDeCommande('cat <<-EOF > f\n\tmvn\n\tEOF\nnpm t')).toEqual(['npm']);
+    expect(outilsDeCommande('function f { mvn; }\nf() { f; }\nf')).toEqual([]); // une fonction qui s'appelle : lue une fois, sans boucle
+  });
+
+  it('une étape qui installe des outils (pip install, npm i -g, corepack enable) : ni sa suite ni les étapes suivantes ne sont lues', () => {
+    expect([...outilsDesCommandes(['mvn -v', 'pip install tox && tox', 'tox -e py']).keys()]).toEqual(['mvn', 'pip']);
+    expect([...outilsDesCommandes(['npm i -g pnpm', 'pnpm test']).keys()]).toEqual(['npm']);
+    expect([...outilsDesCommandes(['sudo corepack enable; yarn test']).keys()]).toEqual([]);
+    // une installation locale ne pose rien sur le PATH : la suite reste cherchée
+    expect([...outilsDesCommandes(['npm install && npx tsc', 'mvn test']).keys()]).toEqual(['npm', 'npx', 'mvn']);
+  });
+
+  it('PATH du run avec un dossier relatif : ce qui suit un cd n\'est pas cherché (les mêmes noms désignent d\'autres dossiers)', () => {
+    expect(outilsDeCommande('ok && cd sub && mvn test', { pathRelatif: true })).toEqual(['ok']);
+    expect(outilsDeCommande('env -C sub mvn test', { pathRelatif: true })).toEqual(['env']);
+    expect(outilsDeCommande('env -C sub mvn test')).toEqual(['env', 'mvn']);
+    expect(outilsDeCommande('ok && cd sub && mvn test')).toEqual(['ok', 'cd', 'mvn']);
   });
 
   it('les chemins (./mvnw, bin/x) vivent dans le dépôt : pas cherchés sur le PATH ; chaque outil garde les commandes qui l\'appellent', () => {
@@ -192,5 +226,123 @@ describe('L1135 : câblage dans le lancement, la porte et la reprise du run', ()
   it('reprise après un autre périmé (npm) : sans outils notés, rien n\'est cherché', () => {
     const m = machine(), e = { ...run(m), etat: 'environnement-perime' };
     expect(perimeALaReprise(e, () => {}, 'ok', m.env)).toBeNull();
+  });
+});
+
+// Revue du 16-12 : la vérification refusait des portes que bash joue vertes. Chaque forme est jouée par un vrai `bash -c` (comme la porte), mvn absent du
+// PATH du run : un outil n'est dit absent que si la commande échoue ; le sens inverse (la forme voisine qui échoue, toujours refusée) suit chaque garde.
+describe('L1135 : un outil n\'est dit absent que si la porte échoue sans lui (bash -c réel)', () => {
+  /** PATH du run : bash, env, `ok` (sort 0) et `npm` ; mvn est dans @O, hors du PATH ; ./mvnw et ./env.sh (qui pose le PATH) dans le dossier du run. */
+  function banc() {
+    const m = machine('export PATH=@OUTILS:"$PATH"\n');
+    const pose = (chemin: string, texte = '#!/bin/bash\n') => { writeFileSync(chemin, texte); chmodSync(chemin, 0o755); };
+    symlinkSync('/usr/bin/env', join(m.min, 'env'));
+    m.outil('mvn');
+    for (const x of [join(m.min, 'ok'), join(m.min, 'npm'), join(m.d, 'mvnw')]) pose(x);
+    pose(join(m.d, 'env.sh'), `export PATH=${m.outils}:"$PATH"\n`);
+    return m;
+  }
+  const mesure = (m: ReturnType<typeof machine>, commande: string) => {
+    const c = commande.replaceAll('@O', m.outils);
+    const code = spawnSync(BASH, ['-c', c], { cwd: m.d, env: m.env, stdio: 'ignore' }).status;
+    return { code, absents: outilsAbsents({ commandes: [c], cwd: m.d, env: m.env, qui: 'x' }).map((p) => p.outil) };
+  };
+
+  it.each([
+    // les cinq formes du défaut majeur
+    ['PATH=@O:$PATH mvn test'],
+    ['env PATH=@O:$PATH mvn test'],
+    ['export PATH=@O:$PATH && mvn test'],
+    ['source ./env.sh && mvn test'],
+    ['. ./env.sh && mvn test'],
+    ['command -v mvn && mvn test || ./mvnw test'],
+    ['if command -v mvn >/dev/null; then mvn test; else npm test; fi'],
+    // mineur 1
+    ['(( 1 )) && ok'],
+    ['[[ a == a && c == c ]] && ok'],
+    // une garde par règle : la commande est rattrapée, inversée, pas la dernière, sous condition, ou le PATH change avant elle
+    ['mvn test || true'],
+    ['mvn test; ok'],
+    ['mvn test\nok'],
+    ['mvn test | ok'],
+    ['! mvn test'],
+    ['mvn test & ok'],
+    ['set -e; mvn test || true; ok'],
+    ['set -e; mvn test && ok; ok'],
+    ['set -e; if mvn test; then ok; fi; ok'],
+    ['set -e; ! mvn test; ok'],
+    ['set -e; set +e; mvn test; ok'],
+    ['ok || set -e; mvn test; ok'],
+    ['set -o pipefail; set +o pipefail; mvn test | ok'],
+    ['[ -f absent.txt ] || exit 0; mvn test'],
+    ['ok && exit; mvn test'],
+    ['[ -f env.sh ] && exit 0; mvn test'],
+    ['eval "PATH=@O:\\$PATH"; mvn test'],
+    ['PATH=@O:$PATH; mvn test'],
+    ['declare -x PATH=@O:$PATH; mvn test'],
+    ['env -S "PATH=@O mvn" test || true; ok'],
+    ['trap "exit 0" EXIT; mvn test'],
+    ['command_not_found_handle() { return 0; }; mvn test'],
+    ['bash -lc "mvn test"'],
+    ['bash -c "mvn test; ok"'],
+    ['f() { mvn test; }; ok'],
+    ['f() { mvn test; }; f || ok'],
+    ['while false; do mvn test; done'],
+    ['case a in a) ok;; b) mvn test;; esac'],
+    ['exec ok; mvn test'],
+    ['ok <<EOF\nmvn test\nEOF'],
+    ['ok "$(mvn test 2>/dev/null)"'],
+    ['(mvn test); ok'],
+    ['{ mvn test; ok; }'],
+    ['time ok; command -v mvn; ok'],
+  ])('%j : bash sort 0, rien n\'est refusé', (commande) => {
+    expect(mesure(banc(), commande)).toEqual({ code: 0, absents: [] });
+  });
+
+  it.each([
+    ['mvn test'],
+    ['ok && mvn test'],
+    ['mvn test && ok'],
+    ['ok; mvn test'],
+    ['ok\nmvn test'],
+    ['ok | mvn test'],
+    ['command -v ok && mvn test'],
+    ['set -e; mvn test; ok'],
+    ['set -e\nmvn test\nok'],
+    ['set -o errexit; mvn test; ok'],
+    ['set -eo pipefail; mvn test | ok'],
+    ['bash -o pipefail -c "mvn test | ok"'],
+    ['(set -e; mvn test; ok)'],
+    ['set -e; (mvn test; ok); ok'],
+    ['set -e; { mvn test; ok; }'],
+    ['bash -ec "mvn test; ok"'],
+    ['bash -c "mvn test"'],
+    ['f() { mvn test; }; f'],
+    ['FOO=1 env BAR=2 mvn test'],
+    ['{ ok; } && (mvn test)'],
+    ['if ok; then ok; fi; mvn test'],
+    ['ok || ok && mvn test'],
+  ])('%j : bash échoue sans mvn, mvn est dit absent', (commande) => {
+    const r = mesure(banc(), commande);
+    expect(r.code).not.toBe(0);
+    expect(r.absents).toEqual(['mvn']);
+  });
+
+  it('PATH du run avec un dossier relatif : après un cd, le même nom est trouvé ailleurs — pas refusé ; sans cd, refusé', () => {
+    const m = banc(), sub = join(m.d, 'sub');
+    mkdirSync(join(sub, 'bin'), { recursive: true });
+    writeFileSync(join(sub, 'bin', 'gradle'), '#!/bin/bash\n');
+    chmodSync(join(sub, 'bin', 'gradle'), 0o755);
+    m.env.PATH = `${m.min}:bin`;
+    expect(mesure(m, 'cd sub && gradle build')).toEqual({ code: 0, absents: [] });
+    expect(mesure(m, 'gradle build').absents).toEqual(['gradle']);
+  });
+
+  it('la page du run dit ce qui est cherché et ce qui ne l\'est pas (scripts appelés, commandes rattrapées, PATH posé par la porte)', () => {
+    const page = readFileSync(join(__dirname, '..', 'docs', 'v2', '2026-11-09-cadence-run.md'), 'utf8');
+    const p = page.split('\n').find((l) => l.startsWith('**Les outils de la porte sont cherchés au lancement (L1135).**')) ?? '';
+    for (const dit of ['ferait échouer la porte à coup sûr', 'ne sont pas ouverts', '`npm test`', '`bash scripts/porte.sh`', '`||`', '`set -e`', 'pipefail', '`PATH=…`', '`source`',
+      '`CADENCE_PORTE_ENV=jouer`']) expect(p).toContain(dit);
+    expect(p).not.toContain('chaque outil nommé');
   });
 });

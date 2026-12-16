@@ -370,7 +370,7 @@ function suite(e: Etat, o: Opts): Etat {
       const cmds = commandesDuRun(e, o.out, avance); // relue à chaque essai, au commit qui sera intégré (après le rebase, après la correction)
       if (juges.arretDuRun(cmds.length, e, o.sansPorte)) return arretSansCommande();
       sauver(noterEtape(e, 'porte')); const r = registreAIntegrer(e, cible, o.out); // sans option, rien au registre ; --registre D-n, aucune entrée neuve ; un état changé est remis
-      const { vieux, rouge } = environnementDuRun(e, o.out, r); // npm ci joué ici sans r, seul son échec est rendu ; L963 : un verrou du lot que npm ci refuse est un rouge
+      const { vieux, rouge } = environnementDuRun(e, o.out, r, undefined, cmds); // sans r : outils de la porte (L1135), npm ci (échec rendu ; L963 verrou refusé : rouge)
       if (vieux) { e.etat = 'environnement-perime'; e.detail = vieux; return fin(e, o); } // pas de rouge trompeur, pas de correction demandée à la session
       const g = rouge ? null : regenererRun(e, o.out), rouges2 = juges.rougeAvecConfig(e, rouge, g); // avant la porte, qui juge le commit intégré, données générées comprises ; L1073 : config jugée après
       const p = rouges2 ? { ok: false, sortie: rouges2 } : g && !g.ok ? g : jouerPorte(avance.aJouer(cmds, commandesDuRun, e, o.out), e, o.out); // L1149 (revue) : relues après un commit de régénération
@@ -483,20 +483,20 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   commiterStart(repo, a.lot, id, a.out, a.sansIntegration); // avant le worktree, qui part du commit ; sans lot, rien ; L1123 : sans intégration, rien sur la cible
   // Un fichier modifié à la main pendant un run peut faire refuser l'intégration : ce qui n'est pas commité au départ est nommé (lu avant le worktree).
   const sales = fichiersNonCommites(repo) ?? [];
-  const modele = depart.modele;
-  const sousTaches = sousTachesDuRun({ id, repo, lot: a.lot, demande: a.demande, raf: a.raf });
+  const modele = depart.modele, sousTaches = sousTachesDuRun({ id, repo, lot: a.lot, demande: a.demande, raf: a.raf });
   mkdirSync(runs, { recursive: true }); noterDossierRuns(repo, runs); // L1140 r1 : retrouvé après le retrait d'un worktree placé sous un autre parent
   git(repo, 'worktree', 'add', '-q', '-b', `cadence/run-${id}`, worktree, 'HEAD');
   const copie = copierDeps(repo, worktree, cleLue(cadenceYaml(worktree)).valeur); // L1023 : porte.worktreeDeps et porte.worktreeFiles aussi, dits après la ligne de lancement
   const nommees = commandesNommees(worktree, { ...cleLue(cadenceYaml(worktree)), sansMaquette: a.sansMaquette }, a.demande, a.lot, pieces); // L875/t1
   const aig = aiguiller(a.demande, worktree, nommees.pieces, a.complet);
-  const visible = lotVisible(worktree, a.lot); // visible: true ou screen dans le plan du run
+  const visible = lotVisible(worktree, a.lot), porte = commandesDeCadenceYaml(worktree, cible); // visible: true ou screen ; L1135 : les outils de porte
   const e: Etat = { id, repo, branche: `cadence/run-${id}`, cible, base: git(worktree, 'rev-parse', 'HEAD'), worktree, fichier: join(runs, `${basename(repo)}-${id}.json`),
     depot: depotPrincipal(repo), // L1140 : un run lancé depuis un worktree compte pour le dépôt principal
     demande: a.demande, pieces: aig.pieces.map((p) => chemin(worktree, p)), taille: a.taille ?? 'fonction', mode: aig.mode, modele, acces_cluster: cfg(worktree).o.prodAccess === true, registre: a.registre, ...(a.lot ? { lot: a.lot } : {}),
     ...(nommees.nommeSpec ? { spec_check: true } : {}), ...(visible ? { lot_visible: true } : {}), ...champsSansIntegration(a.sansIntegration),
     ...champsDepart(depart, plafond), ...sousTaches.champs, ...(a.journal ? { journal: a.journal } : {}), session: crypto.randomUUID(), cout_usd: 0, etat: 'en-cours', detail: '', debut: new Date().toISOString() };
-  const refuse = demarrerOuRefuser(e, { sauver, verrouiller, rendre: () => rendreVerrou(fichierVerrou(e.fichier)), retirer: retirerRun, out: a.out, a }); // refusé avant la session, 0 $ ; état écrit et verrouillé avant npm ci
+  const lancer = { sauver, verrouiller, rendre: () => rendreVerrou(fichierVerrou(e.fichier)), retirer: retirerRun, out: a.out, a, commandes: porte };
+  const refuse = demarrerOuRefuser(e, lancer); // refusé avant la session, 0 $ ; état écrit et verrouillé avant npm ci
   if (refuse) return refuse; roleVerrou(fichierVerrou(e.fichier), 'session'); // la vérification passée, le verrou tient la session
   a.out(`cadence run ${id} : session ${modeleDit(modele, depart.raison)} en mode ${aig.mode} (${aig.raison}) dans ${worktree}${aig.migration ? ` ; cadence.yaml : ${aig.migration}` : ''}`);
   [...copie.map((l) => `cadence run ${id} : ${l}`), ...sousTaches.lignes, ...lignesRepli(`cadence run ${id}`, memoire, { sonde: a.sondeMemoire, quoi: ['session', 'porte'] })].forEach((l) => a.out(l)); // sans systemd utilisateur (macOS), le plafond non appliqué, dit une fois

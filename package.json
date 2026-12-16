@@ -37,6 +37,8 @@
     "scripts/verrou-lot.d.mts",
     "scripts/environnement-run.mjs",
     "scripts/environnement-run.d.mts",
+    "scripts/outils-porte.mjs",
+    "scripts/outils-porte.d.mts",
     "scripts/options-raf.mjs",
     "scripts/options-raf.d.mts",
     "scripts/references.mjs",

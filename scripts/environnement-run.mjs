@@ -6,6 +6,7 @@
 // déclaration est environnement-run.d.mts.
 import { ignorerPerime, JOUER_QUAND_MEME, lignesPerime, remettreANiveau } from './environnement-porte.mjs';
 import { connexionPerdue, refuserPourConnexion, refusReponseConnexion } from './connexion-run.mjs';
+import { outilsAbsents } from './outils-porte.mjs';
 
 /**
  * Avant la porte du run (npm ci joué ici, seul son échec est rendu) : la sortie à rendre quand l'environnement du worktree reste périmé,
@@ -13,8 +14,10 @@ import { connexionPerdue, refuserPourConnexion, refusReponseConnexion } from './
  * lot contre la cible fait jouer npm ci (la porte joue sur les node_modules de ce verrou, comme la CI) ; npm ci qui refuse ce verrou rend
  * `{ rouge }` : une porte rouge du lot, que la session corrige, pas un environnement à remettre à niveau par le lead.
  */
-export function perimeDuRun(e, out, env = process.env) {
-  const p = remettreANiveau({ qui: 'porte du run', racine: e.worktree, env, out, reference: e.cible }).problemes;
+export function perimeDuRun(e, out, env = process.env, commandes = []) {
+  // L1135 : un outil de la porte absent du PATH (mvn) rendait une porte rouge, puis des sessions de correction qui n'y pouvaient rien
+  const outils = outilsDuRun(e, { commandes, env, qui: 'porte du run', out, suite: 'porte jouée' });
+  const p = outils.length ? outils : remettreANiveau({ qui: 'porte du run', racine: e.worktree, env, out, reference: e.cible }).problemes;
   if (!p.length) return null;
   const refuse = p.find((x) => x.verrouRefuse);
   if (refuse) return { rouge: rougeDuVerrou(refuse) };
@@ -32,9 +35,9 @@ export function perimeDuRun(e, out, env = process.env) {
  * périmé à rendre au lead (état environnement-perime), et `rouge`, la sortie d'une porte rouge du lot (le refus du registre, ou L963 le verrou du lot
  * que npm ci refuse) ; null chacun sinon.
  */
-export function environnementDuRun(e, out, r, env = process.env) {
+export function environnementDuRun(e, out, r, env = process.env, commandes = []) {
   if (r) return { vieux: null, rouge: r };
-  const v = perimeDuRun(e, out, env);
+  const v = perimeDuRun(e, out, env, commandes);
   return typeof v === 'string' ? { vieux: v, rouge: null } : { vieux: null, rouge: v?.rouge ?? null };
 }
 
@@ -47,10 +50,11 @@ const rougeDuVerrou = (x) => [`porte du run : le package-lock.json du lot est re
  * principal `e.repo` (que nomment les remises à niveau : le prochain run en reprend les node_modules). Rend le détail du refus quand il reste périmé, null
  * sinon (à jour, remis à niveau, ou CADENCE_PORTE_ENV=jouer, dit par `out`).
  */
-export function perimeAuLancement(e, out, env = process.env) {
+export function perimeAuLancement(e, out, env = process.env, commandes = []) {
   const qui = `cadence run ${e.id} (lancement)`;
-  // Un Node refusé l'est avant tout npm ci (nodeDAbord)
-  const p = remettreANiveau({ qui, racine: e.worktree, arbre: e.repo, env, out, par: 'le lancement du run', nodeDAbord: true }).problemes;
+  // L1135 : un outil de la porte absent refuse en quelques secondes, sans npm ci ; un Node refusé l'est avant tout npm ci (nodeDAbord)
+  const outils = outilsDuRun(e, { commandes, env, qui, out, suite: 'session lancée' });
+  const p = outils.length ? outils : remettreANiveau({ qui, racine: e.worktree, arbre: e.repo, env, out, par: 'le lancement du run', nodeDAbord: true }).problemes;
   if (!p.length) return null;
   const problemes = lignesPerime(qui, p).slice(1, -1);
   if (p.some((x) => x.interrompu)) return interrompuAuLancement(e, qui, p); // L1061 : Ctrl-C n'est pas un faux positif, CADENCE_PORTE_ENV n'y change rien
@@ -92,8 +96,10 @@ export const commandeReprise = (id, texte, fond) => `cadence run --reponse ${id}
 export function perimeALaReprise(e, out, texte, env = process.env, fond = false) {
   if (e.etat !== 'environnement-perime' || e.perime_au_lancement) return null;
   const qui = `cadence run ${e.id} (reprise)`;
-  const p = remettreANiveau({ qui, racine: e.worktree, env, out, par: 'la reprise du run', nodeDAbord: true }).problemes;
-  if (!p.length) { delete e.perime; return null; }
+  // L1135 : les outils qui manquaient à la porte (rendus par eux) sont cherchés à nouveau, le PATH de la reprise pouvant différer
+  const outils = outilsDuRun(e, { noms: e.outils_absents ?? [], env, qui, out, suite: 'session reprise' });
+  const p = outils.length ? outils : remettreANiveau({ qui, racine: e.worktree, env, out, par: 'la reprise du run', nodeDAbord: true }).problemes;
+  if (!p.length) { delete e.perime; delete e.outils_absents; return null; }
   const problemes = lignesPerime(qui, p).slice(1, -1);
   if (p.some((x) => x.interrompu)) return interrompuALaReprise(e, qui, p, commandeReprise(e.id, texte, fond)); // revue du 10-12 : Ctrl-C n'est pas un faux positif
   if (ignorerPerime(env)) {
@@ -155,9 +161,26 @@ export function gesteSansSession(e, mort) {
   return e.perime_au_lancement ? 'remettre l\'environnement à niveau (cadence run --liste), puis relancer la même commande cadence run' : null;
 }
 
-/** La cause (première ligne, sans la fin de sortie de npm) et la commande de chaque problème, gardées dans l'état pour --liste. */
+/**
+ * La cause (première ligne, sans la fin de sortie de npm) et la commande de chaque problème, gardées dans l'état pour --liste ; L1135 : les
+ * outils de la porte introuvables, que la reprise cherche à nouveau (elle n'a pas les commandes de la porte : scripts/reponse-fond.mjs).
+ */
 function noterPerime(e, p) {
   e.perime = p.map((x) => ({ probleme: x.probleme.split('\n')[0].replace(/ :$/, ''), remede: x.remede }));
+  const outils = p.flatMap((x) => (x.outil ? [x.outil] : []));
+  if (outils.length) e.outils_absents = outils;
+  else delete e.outils_absents;
+}
+
+/**
+ * L1135 : les outils de la porte (`commandes`, ou les `noms` d'une reprise) introuvables sur le PATH du run, en problèmes ; CADENCE_PORTE_ENV=jouer
+ * les dit par `out` (`suite` : ce qui est joué quand même) et n'en rend aucun.
+ */
+function outilsDuRun(e, { commandes, noms, env, qui, out, suite }) {
+  const p = outilsAbsents({ commandes, noms, cwd: e.worktree, env, qui, out });
+  if (!p.length || !ignorerPerime(env)) return p;
+  out([`${qui} : outil de la porte introuvable, ${suite} quand même (${JOUER_QUAND_MEME}=jouer) — la porte le dira aussi :`, ...lignesPerime(qui, p).slice(1, -1)].join('\n'));
+  return [];
 }
 
 /** --liste : sous un run environnement-perime, la cause et la commande de chaque problème noté ; [] sinon. */
@@ -202,7 +225,7 @@ export function demarrerOuRefuser(e, o) {
     o.sauver(e);
     // L922/t11 : la connexion de Claude Code d'abord (`o.a`, les arguments du run) ; perdue, le run est rendu sans session
     const perdue = o.a ? connexionPerdue(e.repo, o.a) : null;
-    vieux = perdue ?? perimeAuLancement(e, o.out);
+    vieux = perdue ?? perimeAuLancement(e, o.out, undefined, o.commandes); // L1135 : les commandes de la porte, dont les outils sont cherchés
     delete e.lancement;
     if (perdue) return refuserPourConnexion(e, perdue, o);
     if (vieux) return refuserAuLancement(e, vieux, o);

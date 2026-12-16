@@ -7201,6 +7201,7 @@ lots:
     status: todo
     estimate: 0.5
     created: 2026-12-11
+    review: { date: 2026-12-16, verdict: "non conforme : revue auto 3c5c4abb113a59af98ab09ac7b24240fed1ee584 (.cadence/revues/cadence-L1137.md), reporté sur main bfc2ee761", commit: bfc2ee7613b2d0c78c87239d657fd4c00ec7edef, time: "17:32" }
   - id: L1138
     title: "cadence run --clore accepte un run en attente (question qu'on ne répondra pas : lot relancé autrement) — vécu 11-12 : maritime Q4/admin-autres-5 en question depuis la veille, --clore refusé, le run reste affiché « question » au tableau de bord et dans --liste ; archive la tête comme pour un run fini"
     status: todo

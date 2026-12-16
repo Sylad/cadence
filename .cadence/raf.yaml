@@ -7026,6 +7026,7 @@ lots:
     status: todo
     estimate: 0.5
     created: 2026-12-08
+    review: { date: 2026-12-16, verdict: "non conforme : revue auto 28a349e64de6bb0ba922ab749a3ff9d3e5d7c405 (.cadence/revues/cadence-L1107.md), reporté sur main 56fab5724", commit: 56fab5724efd25f0721a88300672ec904d6c50f1, time: "15:29" }
   - id: L1108
     title: "L1108 analyse : les fichiers de .cadence/ ne comptent jamais dans la mesure des directives de formatage (issue #80, retour du pro)"
     status: done

@@ -36,18 +36,29 @@ export function changelogEntries(body: string): string[] {
  * Les liens relatifs d'une entrée du CHANGELOG réécrits pour docs/whats-new.md : la cible est résolue depuis la racine (où le CHANGELOG se
  * lit), puis rendue relative à docs/. Une cible qui sort de la racine a été écrite depuis le fragment (changelog.d/<lot>.md : `../docs/x.md`)
  * et se résout depuis changelog.d/ — L1106 : la 3.1.0 en tirait `../../docs/qualite.md`. Une cible qui sort encore du dépôt reste telle quelle :
- * le contrôle des liens d'avant le rejeu de la CI la signale. URL, ancre seule et chemin absolu : inchangés.
+ * le contrôle des liens d'avant le rejeu de la CI la signale. URL, ancre seule et chemin absolu : inchangés. Un titre entre guillemets
+ * (`[p](docs/x.md "Titre")`, que scripts/check-links.mjs lit aussi) est gardé tel quel (revue L1106).
  */
 export function relinkForDocs(text: string): string {
-  return text.replace(/\]\(([^)\s]+)\)/g, (all, target: string) => {
+  return relierLiens(text, (cible) => posix.relative('docs', cible) || '.');
+}
+
+/**
+ * Réécrit chaque lien relatif de `text` (`[x](cible)`, titre entre guillemets gardé) : `vers` reçoit la cible résolue depuis la racine du dépôt —
+ * depuis changelog.d/ quand, lue depuis la racine, elle en sortirait (un lien écrit dans un fragment : `deFragment`) — et rend le nouveau chemin,
+ * ou null pour garder le lien. URL, ancre seule, chemin absolu et cible qui sort encore du dépôt : inchangés.
+ */
+export function relierLiens(text: string, vers: (cible: string, deFragment: boolean) => string | null): string {
+  return text.replace(/\]\(([^)\s]+)(\s+"[^"]*")?\)/g, (all, target: string, titre: string | undefined) => {
     if (/^([a-z][a-z0-9+.-]*:|#|\/)/i.test(target)) return all;
     const hash = target.indexOf('#');
     const path = hash < 0 ? target : target.slice(0, hash);
     const anchor = hash < 0 ? '' : target.slice(hash);
     const depuisRacine = posix.normalize(path);
-    const cible = sortDuDepot(depuisRacine) ? posix.normalize(posix.join('changelog.d', path)) : depuisRacine;
-    if (sortDuDepot(cible)) return all;
-    return `](${posix.relative('docs', cible) || '.'}${anchor})`;
+    const deFragment = sortDuDepot(depuisRacine);
+    const cible = deFragment ? posix.normalize(posix.join('changelog.d', path)) : depuisRacine;
+    const nouveau = sortDuDepot(cible) ? null : vers(cible, deFragment);
+    return nouveau === null ? all : `](${nouveau}${anchor}${titre ?? ''})`;
   });
 }
 
@@ -141,8 +152,9 @@ const renvoi = (omises: number) => (omises > 0
 
 /**
  * Le paragraphe long : les entrées, dans l'ordre de la section, en une ligne, chacune close par un point. Au-delà de LONG_PARAGRAPH_MAX : la
- * proposition de tête de chaque entrée tant qu'elle tient (les suivantes omises), puis, dans l'ordre, une tête remplacée par son entrée entière
- * quand la place le permet ; un renvoi au CHANGELOG clôt alors le paragraphe.
+ * proposition de tête de chaque entrée tant qu'elle tient — à la première qui ne tient pas, elle et les suivantes sont omises (revue L1106 : une
+ * entrée plus loin n'en prend jamais la place) ; une première tête trop longue seule est coupée à une virgule ou une espace, finie par « … » —,
+ * puis, dans l'ordre, une tête remplacée par son entrée entière quand la place le permet ; un renvoi au CHANGELOG clôt alors le paragraphe.
  */
 export function longParagraph(version: string, entries: string[]): string | null {
   if (entries.length === 0) return null;
@@ -157,12 +169,12 @@ export function longParagraph(version: string, entries: string[]): string | null
   const parts: (string | null)[] = entries.map(() => null);
   let length = prefix.length;
   const fits = (more: number) => length + more <= room;
-  heads.forEach((h, i) => {
-    if (h !== '' && fits(h.length + 1)) {
-      parts[i] = h;
-      length += h.length + 1;
-    }
-  });
+  for (const [i, h] of heads.entries()) {
+    const tete = i === 0 && h !== '' && !fits(h.length + 1) ? shorten(h, room - length - 1) : h;
+    if (tete === null || tete === '' || !fits(tete.length + 1)) break;
+    parts[i] = tete;
+    length += tete.length + 1;
+  }
   whole.forEach((w, i) => {
     const now = parts[i];
     if (now === null || now === w || !fits(w.length - now.length)) return;

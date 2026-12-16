@@ -6,6 +6,7 @@ import { liensCasses } from '../scripts/check-links.mjs';
 import { run } from '../src/cli.js';
 import { mentionsPlanHerite } from '../src/migrate/migrate.js';
 import { controleDesFormes, defautsDesFormes, formesEcrites } from '../src/news/whats-new-controle.js';
+import { versionSection } from '../src/news/changelog-fragments.js';
 import { changelogEntries, draftWhatsNew, entryHead, LONG_PARAGRAPH_MAX, longParagraph, relinkForDocs } from '../src/news/whats-new-forms.js';
 import { changelogSectionOf } from './changelog-section.js';
 import { commit, gitRepo, tempDir } from './helpers.js';
@@ -90,17 +91,21 @@ describe('L1106 — le refus dit vrai sur le brouillon', () => {
     const clone = tempDir();
     mkdirSync(join(clone, 'docs'));
     writeFileSync(join(clone, 'docs/absente.md'), '# x\n');
-    expect(() => controleDesFormes(draftWhatsNew(WHATS_NEW, '1.2.4', body), '1.2.4')!(clone)).not.toThrow();
+    expect(() => controleDesFormes(draftWhatsNew(WHATS_NEW, '1.2.4', body), '1.2.4', clone)!(clone)).not.toThrow();
     const present = WHATS_NEW.replace('- **1.2.3**', '- **1.2.4**: x.\n- **1.2.3**').replace('**1.2.3**: the old release, in', '**1.2.4**: x.\n\n**1.2.3**: the old release, in');
-    expect(controleDesFormes(draftWhatsNew(present, '1.2.4', body), '1.2.4')).toBeUndefined();
+    expect(controleDesFormes(draftWhatsNew(present, '1.2.4', body), '1.2.4', clone)).toBeUndefined();
   });
 
   it('le brouillon impossible à poser (dossier temporaire absent) : le refus ne nomme aucun fichier, il dit d’écrire les formes à la main', () => {
     const clone = tempDir();
     mkdirSync(join(clone, 'docs'));
-    vi.stubEnv('TMPDIR', join(tempDir(), 'absent', 'dossier'));
+    const lead = tempDir();
+    const ailleurs = tempDir();
+    // revue L1106 : le dossier personnel est essayé après le dossier temporaire ; ni l'un ni l'autre n'existe ici
+    vi.stubEnv('TMPDIR', join(ailleurs, 'absent', 'dossier'));
+    vi.stubEnv('HOME', join(ailleurs, 'absent', 'maison'));
     try {
-      expect(() => controleDesFormes(draftWhatsNew(WHATS_NEW, '1.2.4', body), '1.2.4')!(clone))
+      expect(() => controleDesFormes(draftWhatsNew(WHATS_NEW, '1.2.4', body), '1.2.4', lead)!(clone))
         .toThrow(/le brouillon n'a pas pu être posé hors du dépôt : écrire ces formes à la main dans docs\/whats-new\.md/);
     } finally {
       vi.unstubAllEnvs();
@@ -266,5 +271,205 @@ describe('L1106 — cadence release contrôle les formes qu’elle écrit avant 
     expect(r.out).not.toMatch(/écrit : docs\/whats-new\.md/);
     const texte = lu(dir, 'docs/whats-new.md');
     expect(texte).toBe(`${WHATS_NEW}pendant la CI\n`);
+    // revue L1106 : le fichier gardé n'a aucune forme de 1.2.4 ; la sortie le dit et nomme le brouillon, posé hors du dépôt
+    expect(r.out).toContain("docs/whats-new.md : ligne de « In two lines » manquante");
+    expect(r.out).toContain('docs/whats-new.md : paragraphe long manquant');
+    expect(r.out).not.toMatch(/les deux formes de 1\.2\.4 sont là/);
+    const chemin = /les formes de 1\.2\.4 tirées des entrées sont dans (\S+) :/.exec(r.out)?.[1];
+    expect(chemin).toBeDefined();
+    expect(chemin!.startsWith(dir)).toBe(false);
+    const brouillon = readFileSync(chemin!, 'utf8');
+    rmSync(dirname(chemin!), { recursive: true, force: true });
+    expect(brouillon).toContain('- **1.2.4**: A fix.');
+    expect(brouillon).toContain('**1.2.4**: A fix (L20).');
+  });
+
+  /** Un dépôt dont la CI rejouée (`npm test`, dans le clone) joue `action` sur le dépôt du lead : une main qui écrit pendant que la CI tourne. */
+  function depotAgi(fragment: string, action: (dir: string) => string, o: { whatsNew?: string } = {}): string {
+    const script = join(tempDir(), 'agir.cjs');
+    const dir = depot(fragment, { test: `node ${script}` });
+    if (o.whatsNew !== undefined) {
+      writeFileSync(join(dir, 'docs/whats-new.md'), o.whatsNew);
+      execFileSync('git', ['commit', '-qam', 'docs: formes'], { cwd: dir });
+    }
+    writeFileSync(script, `const fs = require('fs');\nconst dir = ${JSON.stringify(dir)};\n${action(dir)}\n`);
+    return dir;
+  }
+  const AVEC_FORMES = WHATS_NEW
+    .replace('- **1.2.3**', '- **1.2.4**: by hand.\n- **1.2.3**')
+    .replace('**1.2.3**: the old release, in', '**1.2.4**: by hand, long.\n\n**1.2.3**: the old release, in');
+
+  it('revue L1106 : formes corrigées à la main pendant la CI, toutes deux là : gardées, la commande les relit et sort en 1 (la CI ne les a pas vues)', () => {
+    const dir = depotAgi('### Fixed\n\n- A fix (L20).\n', () => `fs.writeFileSync(dir + '/docs/whats-new.md', ${JSON.stringify(AVEC_FORMES)});`);
+    const r = release(dir, 'patch');
+    expect(r.err).toBe('');
+    expect(r.code).toBe(1);
+    expect(lu(dir, 'docs/whats-new.md')).toBe(AVEC_FORMES);
+    expect(r.out).toMatch(/docs\/whats-new\.md modifié pendant la commande .* rien n'y est écrit, la modification est gardée/);
+    expect(r.out).toContain('docs/whats-new.md : les deux formes de 1.2.4 sont là');
+    const chemin = /les formes de 1\.2\.4 tirées des entrées sont dans (\S+) :/.exec(r.out)?.[1];
+    if (chemin) rmSync(dirname(chemin), { recursive: true, force: true });
+    expect(r.out).toMatch(/le commit de version n'est pas prêt/);
+  });
+
+  it('revue L1106 (second avis) : les deux formes déjà là, retirées pendant la CI : la commande relit le fichier, pas le texte d’avant, et sort en 1', () => {
+    const dir = depotAgi('### Fixed\n\n- A fix (L20).\n', () => `fs.writeFileSync(dir + '/docs/whats-new.md', ${JSON.stringify(WHATS_NEW)});`, { whatsNew: AVEC_FORMES });
+    const r = release(dir, 'patch');
+    expect(r.err).toBe('');
+    expect(r.code).toBe(1);
+    expect(lu(dir, 'docs/whats-new.md')).toBe(WHATS_NEW);
+    expect(r.out).toMatch(/docs\/whats-new\.md modifié pendant la commande/);
+    expect(r.out).toContain('docs/whats-new.md : ligne de « In two lines » manquante');
+    expect(r.out).not.toMatch(/les deux formes de 1\.2\.4 sont là/);
+    // aucune forme tirée par la commande : aucun brouillon
+    expect(r.out).not.toMatch(/tirées des entrées sont dans/);
+  });
+
+  it('revue L1106 (second avis) : les formes là et rien ne change pendant la CI : prêt, code 0', () => {
+    const dir = depotAgi('### Fixed\n\n- A fix (L20).\n', () => '', { whatsNew: AVEC_FORMES });
+    const r = release(dir, 'patch');
+    expect(r.err).toBe('');
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('docs/whats-new.md : les deux formes de 1.2.4 sont là');
+  });
+
+  it('revue L1106 : docs/whats-new.md supprimé pendant la CI : rien n’est recréé, la commande le dit et sort en 1 ; --suite ne joue rien', () => {
+    for (const suite of [false, true]) {
+      const dir = depotAgi('### Fixed\n\n- A fix (L20).\n', () => "fs.rmSync(dir + '/docs/whats-new.md');");
+      const r = suite ? release(dir, 'patch', '--suite') : release(dir, 'patch');
+      expect(r.err).toBe('');
+      expect(r.code).toBe(1);
+      expect(existsSync(join(dir, 'docs/whats-new.md'))).toBe(false);
+      expect(r.out).toMatch(/docs\/whats-new\.md supprimé pendant la commande/);
+      const chemin = /les formes de 1\.2\.4 tirées des entrées sont dans (\S+) :/.exec(r.out)?.[1];
+      expect(chemin).toBeDefined();
+      rmSync(dirname(chemin!), { recursive: true, force: true });
+      if (suite) expect(r.out).toMatch(/suite non jouée/);
+      expect(execFileSync('git', ['tag'], { cwd: dir, encoding: 'utf8' })).toBe('');
+    }
+  });
+
+  it('revue L1106 (second avis) : un fragment corrigé pendant la CI : refus avant tout écrit, la correction gardée, le CHANGELOG intact', () => {
+    const dir = depotAgi('### Fixed\n\n- A fix (L20).\n', () => "fs.writeFileSync(dir + '/changelog.d/L20.md', '### Fixed\\n\\n- A better fix (L20).\\n');");
+    const r = release(dir, 'patch');
+    expect(r.code).toBe(2);
+    expect(r.err).toMatch(/changés pendant la commande, après leur lecture : changelog\.d\/L20\.md — rien n'est écrit/);
+    expect(lu(dir, 'changelog.d/L20.md')).toBe('### Fixed\n\n- A better fix (L20).\n');
+    expect(lu(dir, 'CHANGELOG.md')).not.toContain('1.2.4');
+    expect(JSON.parse(lu(dir, 'package.json')).version).toBe('1.2.3');
+    expect(lu(dir, 'docs/whats-new.md')).toBe(WHATS_NEW);
+    expect(statut(dir)).toBe(' M changelog.d/L20.md\n');
+  });
+
+  it('revue L1106 : un fragment retiré, ou le CHANGELOG changé, pendant la CI : refus de même, chacun nommé', () => {
+    const a = depotAgi('### Fixed\n\n- A fix (L20).\n', () => "fs.rmSync(dir + '/changelog.d/L20.md');");
+    const ra = release(a, 'patch');
+    expect(ra.code).toBe(2);
+    expect(ra.err).toMatch(/après leur lecture : changelog\.d\/L20\.md \(retiré\) — rien n'est écrit/);
+    expect(statut(a)).toBe(' D changelog.d/L20.md\n');
+    const b = depotAgi('### Fixed\n\n- A fix (L20).\n', () => "fs.appendFileSync(dir + '/CHANGELOG.md', '- Another.\\n');");
+    const rb = release(b, 'patch');
+    expect(rb.code).toBe(2);
+    expect(rb.err).toMatch(/après leur lecture : CHANGELOG\.md — rien n'est écrit/);
+    expect(existsSync(join(b, 'changelog.d/L20.md'))).toBe(true);
+    expect(JSON.parse(lu(b, 'package.json')).version).toBe('1.2.3');
+    // un fragment ajouté pendant la CI : la liste lue avant ne le porte pas, la section de version non plus — refus, rien n'est retiré
+    const c = depotAgi('### Fixed\n\n- A fix (L20).\n', () => "fs.writeFileSync(dir + '/changelog.d/L21.md', '### Fixed\\n\\n- Late (L21).\\n');");
+    const rc = release(c, 'patch');
+    expect(rc.code).toBe(2);
+    expect(rc.err).toMatch(/après leur lecture : changelog\.d\/L21\.md \(ajouté\) — rien n'est écrit/);
+    expect(existsSync(join(c, 'changelog.d/L20.md'))).toBe(true);
+    expect(lu(c, 'CHANGELOG.md')).not.toContain('1.2.4');
+  });
+
+  it('revue L1106 : un fragment réécrit à l’identique pendant la CI (un éditeur qui enregistre) n’est pas un changement : la release passe', () => {
+    const dir = depotAgi('### Fixed\n\n- A fix (L20).\n', () => "fs.writeFileSync(dir + '/changelog.d/L20.md', fs.readFileSync(dir + '/changelog.d/L20.md'));");
+    const r = release(dir, 'patch');
+    expect(r.err).toBe('');
+    expect(r.code).toBe(0);
+    expect(existsSync(join(dir, 'changelog.d/L20.md'))).toBe(false);
+    expect(lu(dir, 'CHANGELOG.md')).toContain('- A fix (L20).');
+  });
+
+  it('revue L1106 (second avis) : un lien à titre (`[p](docs/page.md "Page")`) est réécrit, gardé titré : la release passe', () => {
+    const dir = depot('### Fixed\n\n- A fix, see [the page](docs/page.md "The page") (L20).\n');
+    const r = release(dir, 'patch');
+    expect(r.err).toBe('');
+    expect(r.code).toBe(0);
+    expect(lu(dir, 'docs/whats-new.md')).toContain('**1.2.4**: A fix, see [the page](page.md "The page") (L20).');
+  });
+
+  it('revue L1106 (second avis) : TMPDIR dans le dépôt : le brouillon d’un refus est posé hors du dépôt (dossier personnel), --dry-run compris', () => {
+    const maison = tempDir();
+    const dir = depot('### Fixed\n\n- See [x](docs/absente.md) (L20).\n');
+    mkdirSync(join(dir, '.tmp'));
+    vi.stubEnv('TMPDIR', join(dir, '.tmp'));
+    vi.stubEnv('HOME', maison);
+    try {
+      for (const argv of [['patch'], ['patch', '--dry-run']]) {
+        const r = release(dir, ...argv);
+        expect(r.code).toBe(2);
+        const b = brouillonDe(r.err);
+        expect(b?.chemin.startsWith(`${maison}/`)).toBe(true);
+        expect(b?.texte).toContain('**1.2.4**: See [x](absente.md) (L20).');
+        expect(statut(dir)).toBe('');
+        expect(execFileSync('find', [join(dir, '.tmp')], { encoding: 'utf8' }).trim()).toBe(join(dir, '.tmp'));
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
+describe('revue L1106 — les bords des liens et des ancres', () => {
+  it('un lien à titre est réécrit, titre gardé ; le contrôle des liens le lit ; un titre entre apostrophes n’est pas lu par check-links, il reste tel quel', () => {
+    expect(relinkForDocs('[p](docs/qualite.md "Qualité")')).toBe('[p](qualite.md "Qualité")');
+    expect(relinkForDocs('[p](../docs/qualite.md#x "Q") [r](docs/a.md)')).toBe('[p](qualite.md#x "Q") [r](a.md)');
+    expect(liensCasses(racine, 'docs/whats-new.md', relinkForDocs('[p](docs/qualite.md "Qualité")'))).toEqual([]);
+    expect(relinkForDocs("[p](docs/qualite.md 'Q')")).toBe("[p](docs/qualite.md 'Q')");
+  });
+
+  it('une ancre mal encodée (`#100%`) est un défaut nommé, pas une URIError ; une ancre encodée juste est trouvée', () => {
+    const dir = tempDir();
+    mkdirSync(join(dir, 'docs'));
+    writeFileSync(join(dir, 'docs/page.md'), '# Café\n\n## 100%\n');
+    expect(liensCasses(dir, 'docs/whats-new.md', '[a](page.md#100%)')).toEqual(['docs/whats-new.md : page.md#100% — ancre #100% absente']);
+    expect(liensCasses(dir, 'docs/whats-new.md', '[a](page.md#caf%C3%A9) [b](page.md#100) [c](page.md#café)')).toEqual([]);
+    expect(liensCasses(dir, 'docs/whats-new.md', '[a](page.md#th%C3%A9)')).toEqual(['docs/whats-new.md : page.md#th%C3%A9 — ancre #th%C3%A9 absente']);
+  });
+});
+
+describe('revue L1106 — le paragraphe long garde l’ordre des entrées', () => {
+  const geante = `${'x'.repeat(7990)} end`; // avec « B (L2). », plus que la borne
+
+  it('une tête qui ne tient pas : les suivantes omises, jamais une entrée plus loin à la place de la première', () => {
+    const p = longParagraph('1.2.4', [geante, 'B (L2).'])!;
+    expect(p).not.toContain('B');
+    expect(p).toBe('**1.2.4**: 2 more entries in [CHANGELOG.md](../CHANGELOG.md).');
+    const q = longParagraph('1.2.4', ['A (L1).', geante, 'B (L2).'])!;
+    expect(q).toBe('**1.2.4**: A (L1). 2 more entries in [CHANGELOG.md](../CHANGELOG.md).');
+  });
+
+  it('une première tête trop longue seule est coupée à une espace, finie par « … » ; les suivantes omises', () => {
+    const p = longParagraph('1.2.4', [`${'word '.repeat(2000)}end`, 'B (L2).'])!;
+    expect(p.length).toBeLessThanOrEqual(LONG_PARAGRAPH_MAX);
+    expect(p).toMatch(/^\*\*1\.2\.4\*\*: word word .*word… 1 more entry in \[CHANGELOG\.md\]\(\.\.\/CHANGELOG\.md\)\.$/);
+    expect(p).not.toContain('B (L2)');
+  });
+});
+
+describe('revue L1106 — le CHANGELOG assemblé lit les liens des fragments depuis la racine', () => {
+  it('`../docs/x.md` écrit dans un fragment devient `docs/x.md` ; un lien depuis la racine, une URL, une cible hors du dépôt : inchangés', () => {
+    const dir = tempDir();
+    mkdirSync(join(dir, 'changelog.d'));
+    writeFileSync(join(dir, 'changelog.d/L20.md'), '### Fixed\n\n- See [q](../docs/qualite.md#x "Q") and [r](docs/qualite.md) (L20).\n- [u](https://x.y/z) [h](../../ailleurs.md) (L21).\n');
+    const { body } = versionSection(dir, '\n');
+    expect(body).toContain('- See [q](docs/qualite.md#x "Q") and [r](docs/qualite.md) (L20).');
+    expect(body).toContain('- [u](https://x.y/z) [h](../../ailleurs.md) (L21).');
+    expect(body).not.toContain('](../docs/');
+  });
+
+  it('le CHANGELOG du dépôt n’a plus de lien `](../docs/` (la 3.1.0 en portait un, cassé depuis la racine)', () => {
+    expect(readFileSync(join(racine, 'CHANGELOG.md'), 'utf8')).not.toContain('](../docs/');
   });
 });

@@ -241,7 +241,8 @@ form of the version found **nowhere** in the file, the command writes it from th
   outside code, links, parentheses and « … »), joined by `; `; a head that would take the line over 240 characters is skipped and the next ones
   tried, and a first head too long alone is cut at a comma or a space outside code, ending with `…`;
 - the long paragraph, first of the version paragraphs of « Version by version »: `**x.y.z**: ` then every entry, whole, on one line,
-  up to 8,000 characters (L1106: the 3.1.0 one was 86,533). Over that, the head of each entry while it fits (the next ones left out),
+  up to 8,000 characters (L1106: the 3.1.0 one was 86,533). Over that, the head of each entry while it fits: at the first that does not,
+  it and the next ones are left out, never replaced by a later entry (a first head too long alone is cut at a comma or a space, ending with `…`);
   then, in order, a head replaced by its whole entry when there is room, and a closing pointer to the CHANGELOG
   (`N more entries in [CHANGELOG.md](../CHANGELOG.md).`, or `The full entries are in …` when none is left out).
   The introduction is whatever comes before the first `**x.y.z**:` paragraph (one paragraph, several, or none): with no introduction
@@ -252,6 +253,8 @@ or in the other order stops it before anything is written (code 2, `structure no
 
 Links written from the repository's root (`docs/releasing.md`, `CHANGELOG.md`) are rewritten for `docs/` (`releasing.md`, `../CHANGELOG.md`);
 a link written from the fragment (`../docs/qualite.md`, which leaves the root) is read from `changelog.d/` and gives `qualite.md` (L1106).
+A title in quotes (`[page](docs/qualite.md "Quality")`, read by `scripts/check-links.mjs` too) is kept. The CHANGELOG section assembled
+from the fragments reads their links the same way: `../docs/qualite.md` written in a fragment becomes `docs/qualite.md` in `CHANGELOG.md`.
 
 #### The forms checked before the CI replay (L1106)
 
@@ -260,9 +263,16 @@ On 08-12 the 3.1.0 was refused in its clone, five minutes into the CI replay, fo
 in the clone of the version commit, before the CI replay: their links (as `scripts/check-links.mjs` reads them: file, then anchor) and
 every mention of the legacy plan folder that `cadence migrate` would report (none when `docs/whats-new.md` is in `migrate.keep`, as in
 cadence). A defect refuses the command (code 2, `N défaut(s) dans les formes de x.y.z …`), one line per defect naming the form,
-before anything is written in the repository; the full draft is left in a temporary file outside it, named by the refusal. Copy it to
-`docs/whats-new.md`, fix the lines, commit, run the command again: a form already there is never rewritten. And if
-`docs/whats-new.md` changes while the CI replays (a fix by hand), the command does not overwrite it: it says so and exits 1.
+before anything is written in the repository; the full draft is left in a temporary file outside it, named by the refusal (in the
+temporary folder, or in the home folder when `TMPDIR` is inside the repository). Copy it to
+`docs/whats-new.md`, fix the lines, commit, run the command again: a form already there is never rewritten.
+
+Files changed while the CI replays (a fix by hand) are never overwritten. `docs/whats-new.md` changed or deleted, with or without
+forms drawn by the command: nothing is written to it, the check below reads the file as it is on disk (a form removed is reported
+missing), the forms drawn from the entries are left in a file outside the repository and named, and the command exits 1 (the CI replay
+read another text). A version file changed, deleted or added since the command read it (a fragment of `changelog.d/`, `CHANGELOG.md`,
+`package.json`…): refusal before anything is written (code 2, `changés pendant la commande, après leur lecture : …`), the fix kept;
+commit it, then run the command again.
 The text is the fragments' text: read it and rewrite it by hand before the version commit when the prose deserves it (the file stays
 modified, the version commit holds it). A form already in the file, even misplaced or in the other section, is never rewritten nor doubled:
 the check below reports it as before. `--dry-run` says `écrirait` and writes nothing. The fresh-clone replay of the publication CI (L698)

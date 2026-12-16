@@ -45,6 +45,15 @@ function targets(text) {
   return found;
 }
 
+/** Une ancre décodée ; mal encodée (`#100%`, revue L1106), telle quelle : elle est alors absente, dite comme telle, sans URIError. */
+function decode(anchor) {
+  try {
+    return decodeURIComponent(anchor);
+  } catch {
+    return anchor;
+  }
+}
+
 /**
  * Les liens cassés de `text`, lu comme le fichier `f` de `root` (relatif) : le texte peut ne pas être celui du disque — cadence release contrôle
  * ainsi les formes de docs/whats-new.md qu'elle vient d'écrire, avant le rejeu de la CI (L1106). Une phrase par lien.
@@ -60,7 +69,7 @@ export function liensCasses(root, f, text) {
     const base = resolve(root);
     if (dest !== base && !dest.startsWith(base + sep)) { errors.push(`${f} : ${target} sort du dépôt`); continue; }
     if (!existsSync(dest)) { errors.push(`${f} : ${target} — fichier absent (${rel})`); continue; }
-    if (anchor && dest.endsWith('.md') && statSync(dest).isFile() && !anchors(dest).has(decodeURIComponent(anchor))) {
+    if (anchor && dest.endsWith('.md') && statSync(dest).isFile() && !anchors(dest).has(decode(anchor))) {
       errors.push(`${f} : ${target} — ancre #${anchor} absente`);
     }
   }

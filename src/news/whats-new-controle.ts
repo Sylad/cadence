@@ -4,9 +4,9 @@
  * l'ancien emplacement du plan (ce que planMigration relèverait, R7 de migrate dans cadence). Le 08-12, la 3.1.0 a été refusée dans son clone
  * pour ces deux défauts, après cinq minutes de CI rejouée ; les formes ont été écrites à la main (1476d5e2).
  */
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { liensCasses } from '../../scripts/check-links.mjs';
 import { mentionsPlanHerite } from '../migrate/migrate.js';
 import { RafError } from '../plan/plan.js';
@@ -39,15 +39,36 @@ export function defautsDesFormes(racine: string, formes: FormeEcrite[]): string[
   ]);
 }
 
-/** Le brouillon complet posé hors du dépôt, pour que le lead parte de lui ; null quand l'écriture échoue (le refus le dit alors). */
-function poserBrouillon(texte: string, version: string): string | null {
+const reel = (p: string): string => {
   try {
-    const fichier = join(mkdtempSync(join(tmpdir(), `cadence-whats-new-${version}-`)), 'whats-new.md');
-    writeFileSync(fichier, texte);
-    return fichier;
+    return realpathSync(p);
   } catch {
-    return null;
+    return resolve(p);
   }
+};
+
+/** `dossier` est `racine` ou un dossier dessous (liens symboliques résolus). */
+const dansLeDepot = (racine: string, dossier: string): boolean => {
+  const rel = relative(reel(racine), reel(dossier));
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+};
+
+/**
+ * Le brouillon complet posé hors du dépôt `racine`, pour que le lead parte de lui : dans le dossier temporaire, sinon (absent, ou dans le dépôt :
+ * TMPDIR=<dépôt>/tmp, revue L1106) dans le dossier personnel ; null quand aucun ne convient (le refus le dit alors, sans nommer de fichier).
+ */
+function poserBrouillon(racine: string, texte: string, version: string): string | null {
+  for (const dossier of [tmpdir(), homedir()]) {
+    if (dansLeDepot(racine, dossier)) continue;
+    try {
+      const fichier = join(mkdtempSync(join(dossier, `cadence-whats-new-${version}-`)), 'whats-new.md');
+      writeFileSync(fichier, texte);
+      return fichier;
+    } catch {
+      // le suivant
+    }
+  }
+  return null;
 }
 
 /**
@@ -55,13 +76,13 @@ function poserBrouillon(texte: string, version: string): string | null {
  * nomme chaque défaut et le brouillon posé hors du dépôt. Les formes se corrigent à la main dans docs/whats-new.md : la commande relancée ne
  * réécrit jamais une forme présente.
  */
-export function controleDesFormes(draft: WhatsNewDraft, version: string): ((clone: string) => void) | undefined {
+export function controleDesFormes(draft: WhatsNewDraft, version: string, racine: string): ((clone: string) => void) | undefined {
   const formes = formesEcrites(draft, version);
   if (formes.length === 0) return undefined;
   return (clone) => {
     const defauts = defautsDesFormes(clone, formes);
     if (defauts.length === 0) return;
-    const brouillon = poserBrouillon(draft.text, version);
+    const brouillon = poserBrouillon(racine, draft.text, version);
     const ou = brouillon
       ? `le brouillon complet est dans ${brouillon} : le recopier dans ${WHATS_NEW}, y corriger ces passages, commiter, puis relancer la commande`
       : `le brouillon n'a pas pu être posé hors du dépôt : écrire ces formes à la main dans ${WHATS_NEW}, commiter, puis relancer la commande`;
@@ -86,21 +107,34 @@ export function brouillonWhatsNew(root: string, p: { version: string; body: stri
   return { draft, lu, ciWrites: new Map([...p.writes, [WHATS_NEW, draft.text]]), copies: [] };
 }
 
+/** Ce que l'écriture des formes a trouvé : le texte que le commit de version portera (null : fichier supprimé), et s'il a changé depuis la lecture. */
+interface FormesEcrites { texte: string | null; change: boolean }
+
 /**
- * Écrit les formes tirées des entrées (hors --dry-run) et le dit ; faux quand docs/whats-new.md a changé depuis la lecture qui les a tirées (une
- * correction à la main pendant la CI rejouée, L1106) : rien n'est écrit, la modification est gardée, le commit de version n'est pas prêt.
+ * Écrit les formes tirées des entrées (hors --dry-run) et le dit ; rend le texte que le commit de version portera. Quand docs/whats-new.md a changé
+ * depuis la lecture qui a tiré les formes (une correction à la main pendant la CI rejouée, L1106) — formes écrites par la commande ou non (revue
+ * L1106 : une suppression des formes présentes se voit aussi) — rien n'est écrit, la modification est gardée et rendue, telle que le disque la
+ * porte ; les formes tirées sont posées hors du dépôt quand la commande en écrivait.
  */
 export function ecrireFormes(
-  path: string, { draft, lu }: { draft: WhatsNewDraft; lu: string }, version: string, dryRun: boolean, out: (l: string) => void,
-): boolean {
-  if (draft.written.length === 0) return true;
+  root: string, { draft, lu }: { draft: WhatsNewDraft; lu: string }, version: string, dryRun: boolean, out: (l: string) => void,
+): FormesEcrites {
+  const path = join(root, WHATS_NEW);
   const actuel = dryRun ? lu : existsSync(path) ? readFileSync(path, 'utf8') : null;
   if (actuel !== lu) {
-    out(`  ${WHATS_NEW} modifié pendant la commande (après la lecture qui a tiré les formes de ${version}) : rien n'y est écrit, la modification est gardée`);
-    out('  le commit de version n\'est pas prêt : relire les formes de ce fichier, puis suivre les étapes ci-dessous sans relancer la commande (elle changerait encore la version)');
-    return false;
+    out(actuel === null
+      ? `  ${WHATS_NEW} supprimé pendant la commande (après sa lecture ; la CI rejouée ne l'a pas vu) : rien n'y est écrit, rien n'est recréé`
+      : `  ${WHATS_NEW} modifié pendant la commande (après sa lecture ; la CI rejouée ne l'a pas vu) : rien n'y est écrit, la modification est gardée`);
+    if (draft.written.length > 0) {
+      const brouillon = poserBrouillon(root, draft.text, version);
+      out(brouillon
+        ? `  les formes de ${version} tirées des entrées sont dans ${brouillon} : y reprendre ce qui manque`
+        : `  les formes de ${version} tirées des entrées n'ont pas pu être posées hors du dépôt : les écrire à la main depuis la section [${version}] du CHANGELOG`);
+    }
+    return { texte: actuel, change: true };
   }
+  if (draft.written.length === 0) return { texte: lu, change: false };
   if (!dryRun) writeFileSync(path, draft.text);
   out(`  ${dryRun ? 'écrirait' : 'écrit'} : ${WHATS_NEW} (${draft.written.join(' et ')} de ${version}, tirés des entrées de [${version}] ; à relire, et réécrire à la main au besoin, avant le commit)`);
-  return true;
+  return { texte: draft.text, change: false };
 }

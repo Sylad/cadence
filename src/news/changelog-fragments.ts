@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { RafError } from '../plan/plan.js';
+import { relierLiens } from './whats-new-forms.js';
 
 /**
  * Les fragments du CHANGELOG : un fichier `changelog.d/<lot>.md` par lot, au lieu d'une entrée sous `[Unreleased]` de
@@ -63,14 +64,26 @@ export function parseFragment(file: string, text: string): Fragment {
   return { file, parts };
 }
 
+/** Les chemins (relatifs à la racine) des fragments de `changelog.d/`, dans l'ordre d'assemblage ; sans les lire. */
+export function fragmentFiles(root: string): string[] {
+  if (!hasFragments(root)) return [];
+  return readdirSync(join(root, FRAGMENTS_DIR)).filter(isFragmentFile).sort(compareFragments).map((name) => `${FRAGMENTS_DIR}/${name}`);
+}
+
 /** Les fragments du dépôt, dans l'ordre stable ; aucun sans dossier `changelog.d/`. */
 export function readFragments(root: string): Fragment[] {
   if (!hasFragments(root)) return [];
   return readdirSync(join(root, FRAGMENTS_DIR))
     .filter(isFragmentFile)
     .sort(compareFragments)
-    .map((name) => parseFragment(`${FRAGMENTS_DIR}/${name}`, readFileSync(join(root, FRAGMENTS_DIR, name), 'utf8')));
+    .map((name) => parseFragment(`${FRAGMENTS_DIR}/${name}`, liensDepuisLaRacine(readFileSync(join(root, FRAGMENTS_DIR, name), 'utf8'))));
 }
+
+/**
+ * Revue L1106 : un lien écrit depuis le fragment (`../docs/x.md`, juste dans changelog.d/) est réécrit depuis la racine (`docs/x.md`), où le
+ * CHANGELOG assemblé se lit ; un lien écrit depuis la racine reste tel quel (la 3.1.0 portait `](../docs/qualite.md)`, cassé dans le CHANGELOG).
+ */
+const liensDepuisLaRacine = (text: string): string => relierLiens(text, (cible, deFragment) => (deFragment ? cible : null));
 
 /**
  * Le corps d'une section de version assemblé : une rubrique par titre, dans l'ordre de Keep a Changelog, les entrées des fragments

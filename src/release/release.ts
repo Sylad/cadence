@@ -19,6 +19,7 @@ import { brouillonWhatsNew, controleDesFormes, ecrireFormes } from '../news/what
 import { BUMPS, niveauDeLaRelease, type Bump } from './release-niveau.js';
 import { garderRevues, refusRevues } from './release-revues.js';
 import { gardeBancDuDepot } from './release-banc.js';
+import { lectures, refusSiChange, type Lectures } from './release-relu.js';
 import type { ReviewGuard } from '../push/push-review.js';
 
 const PACKAGE = 'package.json';
@@ -103,6 +104,8 @@ interface Planned {
   removes: string[];
   /** Les fichiers du commit de version : ceux écrits, puis les fragments retirés. */
   files: string[];
+  /** Revue L1106 : leurs textes tels que lus ici, relus avant d'écrire (src/release/release-relu.ts). */
+  lus: Lectures;
   /** Les autres plugins du marketplace dont la version a monté (code changé depuis la dernière release). */
   autres: string[];
   pluginName: string | null; marketplaceName: string | null;
@@ -249,8 +252,11 @@ function plan(root: string, bump: Bump, today: Day, forceNiveau?: string): Plann
   files.push(...removes);
 
   verifierRelecture(writes, version);
+  // relus avant d'écrire : une correction faite pendant la CI rejouée n'est ni écrasée ni retirée
+  const lus = lectures(root, [...writes.keys(), ...removes]);
 
   return {
+    lus,
     version,
     body,
     current,
@@ -335,19 +341,20 @@ function refuseUnknownWhatsNew(root: string): void {
   if (issue) throw new RafError(`release : ${WHATS_NEW} : structure non reconnue, ${issue} — attendu « ## In two lines » (liste courte) puis « ## Version by version » (introduction facultative, puis un paragraphe \`**x.y.z**:\` par version, la plus récente en tête) ; corriger le fichier, rien n'a été écrit`);
 }
 
-/** Écrit les formes tirées des entrées (hors --dry-run, src/news/whats-new-controle.ts), puis vérifie les deux formes ; vrai quand le commit de version est prêt. */
-function whatsNewReport(path: string, b: { draft: WhatsNewDraft; lu: string }, version: string, dryRun: boolean, out: (l: string) => void): boolean {
-  if (!ecrireFormes(path, b, version, dryRun, out)) return false;
-  const { draft } = b;
-  const issues = whatsNewIssues(draft.text, version);
-  if (issues.length === 0) {
-    out(`  ${WHATS_NEW} : les deux formes de ${version} sont là`);
-    return true;
-  }
+/**
+ * Écrit les formes tirées des entrées (hors --dry-run, src/news/whats-new-controle.ts), puis vérifie les deux formes dans le texte que le commit
+ * de version portera — le fichier du disque quand il a changé pendant la commande (revue L1106) ; vrai quand le commit de version est prêt.
+ * Un fichier changé ne l'est jamais : la CI rejouée a lu un autre texte.
+ */
+function whatsNewReport(root: string, b: { draft: WhatsNewDraft; lu: string }, version: string, dryRun: boolean, out: (l: string) => void): boolean {
+  const { texte, change } = ecrireFormes(root, b, version, dryRun, out);
+  const issues = texte === null ? [] : whatsNewIssues(texte, version);
+  if (texte !== null && issues.length === 0) out(`  ${WHATS_NEW} : les deux formes de ${version} sont là`);
   for (const i of issues) out(`  ${i}`);
+  if (!change && issues.length === 0) return true;
   out(dryRun
     ? '  le commit de version ne serait pas prêt : corriger ou déplacer ces formes (à la main ou par une session) avant de lancer la commande'
-    : '  le commit de version n\'est pas prêt : corriger ces formes (à la main ou par une session), puis suivre les étapes ci-dessous sans relancer la commande (elle changerait encore la version)');
+    : `  le commit de version n'est pas prêt : ${change ? `relire ${WHATS_NEW} (et y écrire les formes qui manquent)` : 'corriger ces formes (à la main ou par une session)'}, puis suivre les étapes ci-dessous sans relancer la commande (elle changerait encore la version)`);
   return false;
 }
 
@@ -468,8 +475,10 @@ function prepare(p: Planned, d: Demande): number {
   const wn = brouillonWhatsNew(root, p);
   // La CI de publication (le workflow déclenché par un tag) rejouée dans un clone neuf du commit de version, tagué ; un rouge refuse la release.
   // L1106 : les formes que la commande écrit sont contrôlées dans le clone (liens, plan hérité) avant la CI, qui les refuserait cinq minutes plus tard.
-  const controler = wn.draft ? controleDesFormes(wn.draft, p.version) : undefined;
+  const controler = wn.draft ? controleDesFormes(wn.draft, p.version, root) : undefined;
   ciAvantEcriture(root, dryRun, { version: p.version, writes: wn.ciWrites, removes: p.removes, copies: wn.copies, controler }, out);
+  // revue L1106 : un fichier de version (fragment, CHANGELOG…) changé pendant la CI refuse ici, avant tout écrit
+  refusSiChange(root, p.lus, dryRun);
   const files = wn.draft ? [...p.files, WHATS_NEW] : p.files;
   const branch = inGit('la lecture de la branche', () => currentBranch(root)) ?? 'main';
 
@@ -483,7 +492,7 @@ function prepare(p: Planned, d: Demande): number {
     removeFragments(root, p.removes);
   }
 
-  const ready = wn.draft ? whatsNewReport(join(root, WHATS_NEW), { draft: wn.draft, lu: wn.lu }, p.version, dryRun, out) : true;
+  const ready = wn.draft ? whatsNewReport(root, { draft: wn.draft, lu: wn.lu }, p.version, dryRun, out) : true;
 
   if (d.suite) {
     // L924 : la commande joue les étapes elle-même ; rien à recopier, ni l'enveloppe de l'éval, ni le retrait du tag.

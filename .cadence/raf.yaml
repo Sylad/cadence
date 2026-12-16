@@ -7364,6 +7364,8 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-12
+    notes:
+      - { date: 2026-12-16, text: "16-12 17 h 35 : revu en vrai — cadence lead tour --json 32 s sur le dossier parent, délai du panneau 20 s (register.tsx:286). Copie installée passée à 60 s à la main (tmp/register.tsx.avant-delai) ; la source plugins/cadence-hud reste à 20 s. D-72 (même plainte) rattachée." }
   - id: L1165
     title: "banc : scripts/precision-relecteurs.mjs réécrit le relevé par deux filtrages simultanés (signalé par Codex, non revérifié) — vérifier et corriger ; hors périmètre de la revue L1087 du 12-12 (~/projects/developpeur/.cadence/revues/cadence-L1087.md)"
     status: todo
@@ -7559,6 +7561,27 @@ lots:
     notes:
       - { date: 2026-12-16, text: "16-12 (Sylvain : « une revue UX aurait du voir ca ») : profil vertical d'une app livré en tiroir pleine largeur, diagramme ~350 px de haut dans un panneau de 2000×390 sur l'écran réel de l'utilisateur ; la revue UX n'avait regardé que 1440 et 390 (agents/ux-reviewer.md:58 et :78) et jugé « lisible », sans mesurer la part du panneau occupée par la figure." }
       - { date: 2026-12-16, text: "16-12 (Sylvain : « une revue UX aurait du voir ca ») : profil vertical d'une app livré en tiroir pleine largeur, diagramme ~350 px de haut dans un panneau de 2000×390 sur l'écran réel de l'utilisateur ; la revue UX n'avait regardé que 1440 et 390 (agents/ux-reviewer.md:58 et :78) et jugé « lisible » sans mesurer la part du panneau occupée par la figure." }
+  - id: L1191
+    title: "Panneau Lots du HUD : « Lots illisibles » — cadence lead tour --json met 32 s sur le dossier parent (11 projets) pour un délai de 20 s dans register.tsx:286. Rendre le tour rapide (mesurer ses phases : gh issues, sécurité, git par projet ; cache) et donner au panneau un délai cohérent ; la copie installée a été passée à 60 s à la main le 16-12 (écrasée à la prochaine mise à jour)"
+    status: dropped
+    estimate: 1
+    created: 2026-12-16
+    finished: 2026-12-16
+  - id: L1192
+    title: "QA (qa-reviewer) : la sonde d'interaction ne prouve rien sur certaines pages — 2 clics en timeout 2 500 ms sur / d'AetherWX (sélecteur ou chargement) ; la passe barres classiques doit prouver une barre > 0 px (conteneur interne qui défile) au lieu de passer à vide — vu à la QA d'un lot maritime le 16-12"
+    status: todo
+    estimate: 1
+    created: 2026-12-16
+  - id: L1193
+    title: "Bande du HUD : « ✓ rien ne tourne : tu peux fermer » faux le 16-12 17 h 42 (capture de Sylvain), juste sous « runs cadence run : 2 », alors que 7 runs du moteur tournaient sur les 3 machines et qu'un moniteur Monitor vivait. closeLine (format.ts) compte runs: liveShown.length (runs affichés de ce dossier seulement) : compter les runs que compte la ligne des créneaux, les runs du moteur sur mini-blue et dark-blue, le moteur lui-même (moteur-boucle) et les moniteurs Monitor. Les deux lignes de la bande ne doivent jamais se contredire (test)."
+    status: todo
+    estimate: 1
+    created: 2026-12-16
+  - id: L1194
+    title: "Mesure de bout en bout (D-95 du dossier parent) : comparer à travail égal (lots livrés en prod, conformes, sans régression) cadence contre Claude seul, en comptant tout : minutes de gestes du humain (relances, vérifications, demandes perdues, incidents de prod), jetons et durée de bout en bout. Pas seulement le temps de dev, puisque cadence appelle Claude aussi. Protocole écrit et premier relevé prêts pour la revue de cadence du 29-12."
+    status: todo
+    estimate: 1
+    created: 2026-12-16
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

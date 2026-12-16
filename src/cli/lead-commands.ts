@@ -13,6 +13,7 @@ import {
   tourStaleBranchLines, tourUnpublishedLines, tourWorktreeLines,
 } from '../lead/lead.js';
 import { tourMemoryLines } from '../session/memory-index.js';
+import { tourDemandeLines } from '../lead/demandes-tour.js';
 import { localOverdueLines } from '../repo/local-task.js';
 import { longDuration } from '../duree.js';
 import { readLeadCap, writeLeadCap } from '../registre/plafond-lead.js';
@@ -54,6 +55,12 @@ function tourDirs(parent: string, depth: number | undefined): string[] {
 
 /** Les racines git des projets du tour. */
 const tourRoots = (parent: string, depth: number | undefined): string[] => tourDirs(parent, depth).map((d) => gitRoot(d) ?? d);
+
+/** Les demandes ouvertes sans lot au plan (L1100), dans le registre du dossier et dans celui de chaque projet du tour, nommé comme sa ligne. */
+function tourDemandes(parent: string, depth: number | undefined): string[] {
+  const projects = tourDirs(parent, depth).map((d) => ({ root: gitRoot(d) ?? d, name: d === parent ? basename(d) : relative(parent, d).split(sep).join('/') }));
+  return tourDemandeLines(parent, projects, isProject(parent));
+}
 
 /** Les lignes d'issues GitHub du tour, un projet après l'autre, nommé comme sa ligne ; rien sans `gh`. */
 function tourIssueLines(parent: string, depth: number | undefined, env: NodeJS.ProcessEnv): string[] {
@@ -259,7 +266,8 @@ export function cmdLead(c: EarlyCtx): number {
     // un projet sans porte.test : la porte ne lancera pas la suite ; puis ce que la CI joue et que la porte ne joue pas
     // … puis les issues GitHub ouvertes qu'aucun lot ne cite, ou dont le lot est publié : le lead les ferme, le tour n'en ferme aucune ;
     //   celles dont les lots sont finis mais pas publiés se comptent à part, en attente de publication (L895)
-    for (const l of [...tourNoTestLines(rows), ...tourCiLines(rows), ...tourIssueLines(parent, depth, io.env)]) io.out(l);
+    // … puis les demandes ouvertes du registre (dossier et projets) qu'aucun lot vivant du plan ne porte, avec la commande qui leur en donne un (L1100)
+    for (const l of [...tourNoTestLines(rows), ...tourCiLines(rows), ...tourIssueLines(parent, depth, io.env), ...tourDemandes(parent, depth)]) io.out(l);
     // les créneaux libres viennent du registre, le lead les lit au lieu de les calculer
     // toujours imprimés, même sans run ni session du lead : un créneau vide se lit, il ne se déduit pas d'une ligne absente
     const { cap, setting } = shownCap(io.env);

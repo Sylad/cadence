@@ -7515,6 +7515,7 @@ lots:
     created: 2026-12-13
     notes:
       - { date: 2026-12-16, text: "16-12 14 h 25, lead : hausse acceptée — budget bench 3905 (total mesure 5176) : +299 lignes, dont v2/src/bench/borne.ts (252), pour le banc borné de D-68 (devis, plafond, instrument vérifié, banc éclair). Réversible ; une découpe éventuelle passera par un lot de nettoyage, pas par ce lot." }
+    review: { date: 2026-12-16, verdict: "non conforme : revue auto 87951823cea6b4003dbce3612de1e19727d8d479 (.cadence/revues/cadence-L1184.md), reporté sur main 7190d1006", commit: 7190d1006ea9da77648ffa7659e0693e637ff838, time: "15:10" }
   - id: L1185
     title: "Gardes en panne = refus (boîte pro 14-12, arXiv 2612.16477) : (1) cadence absent du PATH → l'enveloppe « command -v cadence … || true » de hooks.json laisse passer : rendre ask/deny avec la raison ; (2) JSON tronqué ou stdin vide → claudeHook/claudeHookGarde ne rendent rien : un PreToolUse qui ne lit pas son entrée rend deny ; (3) cadence.yaml illisible ou clé refusée éteint toutes les gardes (gardesFrom) : les garder actives et le dire ; (4) lead tour : une ligne quand un dossier lead n'a pas de gardes: — test pour chaque panne"
     status: todo

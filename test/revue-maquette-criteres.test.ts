@@ -72,7 +72,7 @@ describe('R1/R2/R3 — les critères repris dans la section Mockup mode', () => 
 describe('R4/R5/R6 — liste à cocher, nonVerifie, gravité', () => {
   it('R4 — agents/ux-reviewer.md garde les dix points testés par L230 (checklist, nonVerifie, every state…) et met une ligne par famille dans la liste', () => {
     for (const p of ['checklist', 'nonVerifie', 'every state', 'every rule', 'contrast', 'real envelope', 'gutters', 'empty or stretched panels', 'holes', 'ALL the blocking and major']) expect(mockup, p).toContain(p);
-    expect(mockup).toMatch(/one line per family of the added criteria, per state at 1440 px and 390 px/);
+    expect(mockup).toMatch(/one line per family of the added criteria, per state and per width/);
   });
   it('R5 — ux-reviewer.md range le lecteur d’écran réel dans nonVerifie', () => {
     expect(bloc).toMatch(/real screen reader[^\n]*`nonVerifie`[^\n]*not ticked/);

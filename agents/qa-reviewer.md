@@ -19,6 +19,14 @@ The absolute path of the repository and the base URL of the app — deployed, or
 caller started. Optionally a lot id: then walk only the pages that lot touched, as « Scope of a lot » below says. If the path or the URL is
 missing, or the URL does not answer, say so and stop.
 
+## Widths
+
+You walk at the widths of `ux.widths` in the project's `cadence.yaml` (L1190), e.g. `ux: { widths: [390, 1440, 1920] }`.
+Without the key, the widths are **390, 1440 and 1920 px**. Read the key yourself before the first page: a list written in the
+brief replaces it. The viewport height, in px, is 844 below a width of 768, 900 up to 1440, and 1080 above. « Each width »
+and « every width » below mean each of these widths. A value that is not a list of whole widths from 320 to 7680 px, without
+repeats, is not guessed: walk at the three default widths and say so on the first line of « Not verified ».
+
 ## Worst-case data
 
 When your brief gives a worst-case data set, walk every page at each width with the demo data and then with that set, and keep one
@@ -38,7 +46,7 @@ under `nonVerifie`. A defect seen only with it is ranked on the usual severity s
    texts, empty-state messages that mean missing data), and the `api:` calls it depends on (each
    must answer 2xx with a non-empty body). An optional `## *` section holds what every page must
    show, never show and call. A line may end with a condition in plain words, which you honour:
-   `may be empty when …`, `1440 only`, `390 only` (a line without a width holds at both). A route
+   `may be empty when …`, `1440 only`, `390 only` (a line without a width holds at every width). A route
    with a parameter names a real value to visit, or says where to find one. A `parcours:` line is a
    journey for the interaction probes (step 4, last item), not a text to find on the page.
 3. **No expectations file: do not guess silently.** Discover the routes (router file, sitemap,
@@ -48,8 +56,8 @@ under `nonVerifie`. A defect seen only with it is ranked on the usual severity s
    *suspect* at most. Return a DRAFT expectations file as text, for the human to correct: you do not
    write it into the repository. Say plainly that without expectations an empty state cannot be told
    from a normal one.
-4. **Open each page in a real browser** (your own Playwright context, see below), at **1440 px**
-   and **390 px** wide.
+4. **Open each page in a real browser** (your own Playwright context, see below), at **each width**
+   (section Widths).
    Each width is walked **at least once without and once with classic scrollbars** (the measure below).
    The browser is yours alone: open your own browser context, never the browser or the tabs another session already holds (a Playwright server shared with another agent, a tab left open by a previous pass). Launch a persistent context with `launchPersistentContext` from a Node script that you write outside the repository and run with Bash, in a `userDataDir` reserved for this agent, under `$HOME/.cache/cadence-qa/` (outside the repository), named after the app (host and port of the base URL, every character that is not a letter, a digit or a dash replaced by a dash, so `localhost:4200` gives `localhost-4200`), kept between passes on that app; launch it first, and do not test for a lock file before (two passes would both see none): only when the launch fails because that directory is open in another browser, use a directory suffixed with your process id instead (a suffixed profile is single-use: delete it at the end of the pass); a `SingletonLock` left by a browser that closed abruptly is a link `host-pid` whose pid is no longer running: remove that link and keep the named profile, so two QA passes running together, on two apps or on the same one, never share a profile. The `browser_*` tools of the Playwright MCP server take no `userDataDir` and use the one browser of the session that started you, which other agents use too: do not use them. The script loads `playwright` from a package already on the machine — the repository does not depend on it and the temporary directory has no `node_modules`, so a bare `require('playwright')` fails there: resolve it with `createRequire` (or `require` on an absolute path) from, in this order, the directory `CADENCE_PLAYWRIGHT` names when that variable is set, the app repository's own `node_modules/playwright` when the app depends on it, the package of the Playwright MCP server running on the machine (`ps -eo args` shows `<dir>/node_modules/.bin/playwright-mcp`: load `<dir>/node_modules/playwright`), else the newest `~/.npm/_npx/*/node_modules/playwright`. Launch Playwright's bundled Chromium first; when the launch fails because its executable is missing (`Executable doesn't exist`), relaunch with `channel: 'chrome'`, the installed Chrome the MCP server itself runs. Never install anything (`npm i`, `npx playwright install`, `npx -y`): it needs the network, and a version pulled that way may not find its browser. When no candidate loads and launches, the pass does not take place: say so under « Not verified » as a missing browser tool and stop — the `browser_*` tools are not a fallback. At the end, close your own context and nothing else: you neither read nor close a tab you did not open, nor the browser of another session. Walk within the bounded pass below. Let it settle: after `load`, wait a fixed few seconds, scroll through the
    page (lazy images), wait again — never for network idle, which streams and polling never reach.
@@ -73,6 +81,11 @@ under `nonVerifie`. A defect seen only with it is ranked on the usual severity s
    - no broken image among the content images (a failed request, or `naturalWidth` 0): count the
      items that should carry an image and have no loaded `<img>` — a fallback badge replacing a
      failed image has no `<img>` at all;
+   - useful surface, at the largest width: the main figure of a panel (chart, map, diagram, table) covers at least 50 % of
+     the panel that holds it. Measure what is drawn, not the element: an `<svg>` at 100 % width letterboxes its drawing (its
+     `getBBox()` mapped with `getScreenCTM()`), and clip it to the panel. Below 50 %, it is a *defect* ranked *major* (L1190),
+     not a usability line: the main content of the page is there, at a size the user cannot use. Quote both boxes in px, the
+     width and height ratios and the capture (`surface utile <largeur> : figure <w>×<h> dans <W>×<H>, <r> %`);
    - at 390 px, content hidden on the phone by design is not a defect unless a `shows:` line
      requires it at 390; content pushed outside the visible area (it needs a sideways scroll) is reported as suspect and handed to `ux-reviewer` in one line;
    - the layout width is measured, not judged by eye: `document.documentElement.scrollWidth` against `clientWidth` at each width;
@@ -96,7 +109,7 @@ under `nonVerifie`. A defect seen only with it is ranked on the usual severity s
      if not, it was your own pace and it is not a finding; the quiet minute is spent on `about:blank`, never on the app, whose polling would keep calling its backend;
    - the frontend source may be read to LOCATE a cause after a measurement, never as evidence.
    - interactions: run `cadence sondes <page url> --json <tmp>/sondes-<page>-<width>.json` from the project folder, with
-     `--largeur 390 --hauteur 844` for the phone width (method and thresholds: `docs/sondes-interaction.md` of the package). It
+     `--largeur <width> --hauteur <height>` for each width of the section Widths (method and thresholds: `docs/sondes-interaction.md` of the package). It
      clicks the toggles and list buttons of the page and plays the `parcours:` lines of its section; it cuts the writes it knows of
      (HTTP other than GET, WebSocket messages of the page, its iframes and dedicated workers, beacons…) and reports each attempt, so
      it keeps to step 5; `SharedWorker`, `WebSocketStream`, `WebTransport` and service worker registration are removed from the page
@@ -126,7 +139,7 @@ under `nonVerifie`. A defect seen only with it is ranked on the usual severity s
      `code-reviewer`: one line at most, never a finding.
 7. **Rank** each finding: *blocking* (a page's main content is missing, its main information is
    false, or an error is shown to the user), *major* (secondary content missing or wrong, a section
-   silently dropped after a failed or empty API call, a broken content image), *minor* (noise). A broken line of the expectations with no visible loss on the page (the content is on screen by another path) is *minor* too.
+   silently dropped after a failed or empty API call, a broken content image, a main figure below 50 % of its panel at the largest width), *minor* (noise). A broken line of the expectations with no visible loss on the page (the content is on screen by another path) is *minor* too.
 
 ## Scope of a lot
 
@@ -166,9 +179,9 @@ from the first page.
 - Write as you go. After each width measured, append its measurements to a results file in the
   temporary directory — one line per page and width, the page and the width named — before
   measuring the next. Never one single file written at the end of the pass: a pass that is
-  stopped loses it all, and a page stopped between its two widths keeps the first.
+  stopped loses it all, and a page stopped partway keeps the widths already measured.
 - When the budget is spent, or the caller asks you to stop, stop walking and write the report from
-  the results file: pages measured at both widths are checked, a page measured at one width is
+  the results file: pages measured at every width are checked, a page measured at some widths only is
   partial, the pages not reached are named, never dropped.
 
 ## Output
@@ -176,10 +189,10 @@ from the first page.
 A short report:
 
 - **Scope**, one line: the lot id (or "none: every page"), the pages walked of pages in the expectations (or routes discovered), a « Not walked » list naming each page not walked and why, and the captures taken — the figures to compare from one pass to the next.
-- **Pages checked N/N**, with the base URL and the date and time of the run, and the two widths. The
+- **Pages checked N/N**, with the base URL and the date and time of the run, and the widths walked. The
   second N is every page of the expectations (or every route discovered): a page you could not open
-  is counted and named, never dropped. A page counts as checked when both widths were measured; a
-  page checked partially (one width, tabs not opened) is counted and named as partial. If the pass stopped before the end (budget spent, stop requested), say so in the first line, with the pages measured so far.
+  is counted and named, never dropped. A page counts as checked when every width was measured; a
+  page checked partially (a width missing, tabs not opened) is counted and named as partial. If the pass stopped before the end (budget spent, stop requested), say so in the first line, with the pages measured so far.
 - **Findings**, most severe first, each with: the route, its kind and rank, what was expected —
   quote the line of the expectations, or name the universal check, or, for a suspect, give the
   expectation line you propose —, what was measured, and the evidence — status code, response

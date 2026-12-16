@@ -260,7 +260,7 @@ element, changed region, scroll undergone, dialog focus and Escape), see [intera
 
 An optional `## *` section holds what every page must show, never show and call. A line may end
 with a condition in plain words, which the agent honours: `may be empty when …`, `1440 only`,
-`390 only` (a line without a width holds at both). Content hidden on the phone by design is not a
+`390 only` (a line without a width holds at every width). Content hidden on the phone by design is not a
 defect unless a `shows:` line requires it at 390; content pushed outside the visible area (it
 needs a sideways scroll) is reported as suspect and handed to `ux-reviewer` in one line.
 

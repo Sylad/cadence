@@ -66,10 +66,12 @@ A new file the plugin must load goes under `skills/`, `agents/` or `hooks/`, or 
   [docs/lead.md](lead.md); how a lot, a run, the lead and the service of cadence itself fit together, in three figures, is in
   [docs/fonctionnement.md](fonctionnement.md).
 - The **orchestrate** skill and the `spec-writer`, `acceptance-writer` and `precheck-reader` agents were removed with the waves in 3.0.0 (L856).
-- **ux-reviewer** (agent): captures at 1440 and 390 px, each at least once without and once with classic scrollbars
+- **ux-reviewer** (agent): captures at the widths of `ux.widths` (default 390, 1440 and 1920 px, [config](config.md#review-widths-uxwidths)), each at least once without and once with classic scrollbars
   (`ignoreDefaultArgs: ['--hide-scrollbars']`, [probes](sondes-interaction.md)), findings grounded in a
   named rule (Nielsen, WCAG 2.2 AA) or a measurement, ranked, turned into
-  `raf add --parent` sub-tasks, and a one-line verdict for `raf ux`. It never
+  `raf add --parent` sub-tasks, and a one-line verdict for `raf ux`. **Useful surface (L1190):** at the largest width, the main
+  figure of a panel (chart, map, diagram, table) must cover at least 50 % of its container, measured on what is drawn (an `<svg>`
+  letterboxed by its `viewBox` counts for its drawing, not its box); below, a major finding (`qa-reviewer` measures it too). It never
   edits code. Read-only for real: its `tools:` list is `Read, Grep, Glob, Bash` and the
   Playwright tools (`mcp__playwright`, and `mcp__plugin_playwright_playwright` when the
   browser comes from the Playwright plugin) — no `Edit`, no `Write`. When its brief names a capture directory it gives its captures that absolute path (a bare name would land in the repository); otherwise a path under `.playwright-mcp/` (e.g. `.playwright-mcp/page-home.png`; the Playwright MCP resolves a bare file name against the repository, where it would land at the root); `qa-reviewer` follows it too.
@@ -118,7 +120,7 @@ A new file the plugin must load goes under `skills/`, `agents/` or `hooks/`, or 
   changed endpoints, those of the screens it changed, the pages that consume the services the lot changed,
   and the home page; a backend-only lot stays in scope, and when the lot changes no route
   and no screen, or the endpoints cannot be mapped to pages, every page is walked; the others are named « Not walked »), it opens each page of
-  the project's expectations file in a real browser at 1440 and 390 px and
+  the project's expectations file in a real browser at the widths of `ux.widths` (default 390, 1440 and 1920 px) and
   measures: expected content present and non-empty, no error or missing-data
   message, every API call answered 2xx with a non-empty body, no console error,
   no broken content image. It reads the page as text first and takes a capture only for a gap. It works in its own browser context (its own profile, named after the app, a suffixed one when that profile is already open elsewhere), launched by a Node script with `launchPersistentContext` rather than through the shared MCP browser tools — the script loads `playwright` from a package already on the machine (`CADENCE_PLAYWRIGHT`, the app's `node_modules`, the package of the wave's Playwright MCP server, else the newest npx cache), falls back on the installed Chrome (`channel: 'chrome'`) when the bundled Chromium is missing, never installs anything, and without a loadable Playwright the pass is reported under « Not verified » rather than done with the shared tools: several QA passes can run together without sharing a browser or reading each other's tabs (L511). Findings are defects (a line of the expectations

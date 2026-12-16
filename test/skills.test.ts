@@ -30,7 +30,7 @@ const QA_FORMAT = [
   'each must answer 2xx with a non-empty body',
   'An optional `## *` section holds what every page must show, never show and call.',
   'A line may end with a condition in plain words, which',
-  '`may be empty when …`, `1440 only`, `390 only` (a line without a width holds at both).',
+  '`may be empty when …`, `1440 only`, `390 only` (a line without a width holds at every width).',
   'ontent hidden on the phone by design is not a defect unless a `shows:` line requires it at 390; content pushed outside the visible area (it needs a sideways scroll) is reported as suspect and handed to `ux-reviewer` in one line',
   'is a failure, unless its line says `may be empty when …`',
 ];
@@ -150,9 +150,9 @@ describe('skills install', () => {
       'without expectations an empty state cannot be told from a normal one',
       // Ce qui se mesure, aux deux largeurs.
       'in a real browser',
-      'at **1440 px** and **390 px** wide',
+      'at **each width**',
       'answered 2xx with a non-empty body: note the status and the response size',
-      '**Open each page in a real browser** (your own Playwright context, see below), at **1440 px** and **390 px** wide.',
+      '**Open each page in a real browser** (your own Playwright context, see below), at **each width** (section Widths).',
       'A 200 with an empty or null body (`[]`, `{}`, `null`, 0 bytes) is a failure, unless its line says `may be empty when …`',
       'no console error',
       'no broken image among the content images',
@@ -186,7 +186,7 @@ describe('skills install', () => {
     expect(method).toContain('- *noise* — a console error or a failed request with no visible effect: reported, ranked minor;');
     expect(method).toContain('- *out of scope* — usability and accessibility belong to `ux-reviewer`, code quality to `code-reviewer`: one line at most, never a finding.');
     // Les trois rangs ; un contenu faux compte comme un contenu manquant.
-    expect(method).toContain("**Rank** each finding: *blocking* (a page's main content is missing, its main information is false, or an error is shown to the user), *major* (secondary content missing or wrong, a section silently dropped after a failed or empty API call, a broken content image), *minor* (noise).");
+    expect(method).toContain("**Rank** each finding: *blocking* (a page's main content is missing, its main information is false, or an error is shown to the user), *major* (secondary content missing or wrong, a section silently dropped after a failed or empty API call, a broken content image, a main figure below 50 % of its panel at the largest width), *minor* (noise).");
     // Sans fichier d'attentes : les vérifications universelles tiennent, le reste est suspect au plus.
     expect(method).toContain('report what you saw: the universal checks hold without a file, and anything that would need an expectation to judge is *suspect* at most.');
     expect(method).toContain('Say plainly that without expectations an empty state cannot be told from a normal one.');
@@ -211,7 +211,7 @@ describe('skills install', () => {
     expect(method).not.toContain('wait until its requests have settled');
     const output = qa.section('Output');
     // N/N : vérifiée aux deux largeurs ; une vérification partielle est comptée et nommée comme telle.
-    expect(output).toContain('A page counts as checked when both widths were measured; a page checked partially (one width, tabs not opened) is counted and named as partial.');
+    expect(output).toContain('A page counts as checked when every width was measured; a page checked partially (a width missing, tabs not opened) is counted and named as partial.');
     expect(output).toContain('a browser tool that was missing or could not give status and size — stated plainly.');
     expect(output).toContain('each with: the route, its kind and rank, what was expected — quote the line of the expectations, or name the universal check, or, for a suspect, give the expectation line you propose —, what was measured, and the evidence — status code, response size, the text on screen, the capture.');
     expect(output).toContain('"no expectations file: 13 pages walked, 1 defect, 8 suspects, draft returned"');
@@ -490,7 +490,7 @@ describe('skills install', () => {
     // Les trois sortes de constat, comme dans le contrat de l'agent.
     expect(skills).toContain('Findings are defects (a line of the expectations broken, or a universal check failing with a visible effect, with or without an expectations file), suspects (it looks like missing or wrong data and no expectation settles it) or noise (a console error or a failed request with no visible effect, ranked minor)');
     expect(skills).toContain('Read-only: GET only, no login, nothing submitted; it stops at a PIN.');
-    expect(skills).toContain("it opens each page of the project's expectations file in a real browser at 1440 and 390 px and measures: expected content present and non-empty, no error or missing-data message, every API call answered 2xx with a non-empty body, no console error, no broken content image.");
+    expect(skills).toContain("it opens each page of the project's expectations file in a real browser at the widths of `ux.widths` (default 390, 1440 and 1920 px) and measures: expected content present and non-empty, no error or missing-data message, every API call answered 2xx with a non-empty body, no console error, no broken content image.");
     expect(skills).toContain('ranked, each with the route, what was expected, what was measured and the evidence; pages checked N/N, follow-ups as `raf add` lines, what it could not verify, a one-line verdict.');
     expect(text).toContain("The `qa-reviewer` agent opens each page of the running app in a real browser and judges it from the user's side. A page can be empty while everything else is green — no code changed, a data source went down upstream, the unit tests replace the network, `/api/health` answers ok, and the \"nothing found\" on screen is the message the code was written to show.");
     expect(text).toContain('The agent cannot tell such an empty state from a normal one by itself: the project says what each page must show, in `docs/qa/expectations.md` — one `## <route>` section per page, three kinds of lines:');

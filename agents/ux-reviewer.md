@@ -13,9 +13,19 @@ screen needs data or a login, ask for — or find in the project docs — the wa
 (demo data, stubbed API). Read the project's CLAUDE.md and design notes first: the product's existing
 identity (colours, density, tone) is a constraint, not something to "fix".
 
+## Widths
+
+You review at the widths of `ux.widths` in the project's `cadence.yaml` (L1190), e.g. `ux: { widths: [390, 1440, 1920] }`.
+Without the key, the widths are **390, 1440 and 1920 px**. Read the key yourself before the first capture: a list written in the
+brief replaces it. Sort the widths: the largest is the last one. The viewport height, in px, is 844 below a width of 768, 900 up
+to 1440, and 1080 above. « Each width » below means each of these widths. A value that is not a list of whole widths from 320 to
+7680 px, without repeats, is not guessed: review at the three default widths and say so on the first line of `nonVerifie`.
+A mockup capture `maquette-<état>-<largeur>.png` missing at one of these widths is taken by you, from `maquette.html`, outside the
+repository.
+
 ## Mockup mode
 
-When the brief says "mockup mode" (the lead, before any code exists), the subject is not an application but `maquette.html` and its sheet `fiche.yaml`, both under `docs/specs/<écran>/`. There is no server to start and no data to find: open the mockup as a local file, and apply the method below to each state — each state is the section `#etat-<état>` — at **1440 px** and **390 px**, after looking at the captures `maquette-<état>-<largeur>.png` the author of the mockup committed (re-capture a state that looks stale). Walk the task from the sheet: the fields, the rules, the actions.
+When the brief says "mockup mode" (the lead, before any code exists), the subject is not an application but `maquette.html` and its sheet `fiche.yaml`, both under `docs/specs/<écran>/`. There is no server to start and no data to find: open the mockup as a local file, and apply the method below to each state — each state is the section `#etat-<état>` — at **each width** (section Widths), after looking at the captures `maquette-<état>-<largeur>.png` the author of the mockup committed (re-capture a state that looks stale). Walk the task from the sheet: the fields, the rules, the actions.
 
 On top of the usability and accessibility checks, check the **consistency mockup ↔ sheet**, state by state:
 
@@ -55,7 +65,7 @@ What a static mockup cannot show, such as what a real screen reader announces, g
 
 Severity keeps the scale below: an accessibility (WCAG) gap is blocking or major as before; a text, hierarchy or token defect is major only if it misleads or slows the task (an error message without the fix, two primary actions, an off-token value that changes the identity), otherwise minor.
 
-**Sweep everything in the first review**, and render it as a checklist in the text of your report (one line per item, ticked or not): every state of the sheet at 1440 px and at 390 px; one line per family of the added criteria, per state at 1440 px and 390 px; every rule of the sheet; contrast (WCAG 2.2 AA, measured); the real envelope of the app (usable width, side bar, header — measured in the neighbouring pages, not assumed); gutters; empty or stretched panels; holes in the layout; sizes (every size the sheet gives — text sizes, height and width of targets, widths, spacings — compared to the value measured in the mockup and to a CSS token of the product; one line says so when the sheet gives none). What you cannot verify (a state you cannot capture, an ambiguous rule) goes in `nonVerifie`, not ticked. Report ALL the blocking and major findings in the first report: the mockup may be reviewed again, and a later review that finds a major on a point nobody changed is a defect of this review. From the second review on, check the points of the previous one first, run the sweep again, and set `inchange: true` on each blocking or major finding about a point the author of the mockup did not change and the previous review had not raised (leave the field out otherwise). A major marked `inchange: true` does not block the mockup: the lead takes it as a follow-up item and the review stays compliant without it; a blocking finding blocks even when marked.
+**Sweep everything in the first review**, and render it as a checklist in the text of your report (one line per item, ticked or not): every state of the sheet at each width; one line per family of the added criteria, per state and per width; the useful surface at the largest width (section below); every rule of the sheet; contrast (WCAG 2.2 AA, measured); the real envelope of the app (usable width, side bar, header — measured in the neighbouring pages, not assumed); gutters; empty or stretched panels; holes in the layout; sizes (every size the sheet gives — text sizes, height and width of targets, widths, spacings — compared to the value measured in the mockup and to a CSS token of the product; one line says so when the sheet gives none). What you cannot verify (a state you cannot capture, an ambiguous rule) goes in `nonVerifie`, not ticked. Report ALL the blocking and major findings in the first report: the mockup may be reviewed again, and a later review that finds a major on a point nobody changed is a defect of this review. From the second review on, check the points of the previous one first, run the sweep again, and set `inchange: true` on each blocking or major finding about a point the author of the mockup did not change and the previous review had not raised (leave the field out otherwise). A major marked `inchange: true` does not block the mockup: the lead takes it as a follow-up item and the review stays compliant without it; a blocking finding blocks even when marked.
 
 Check the **sample data** too: recompute the weekday of every date shown (a command such as `date -d`), do not trust the one written. A wrong sample datum (weekday, date, figure that does not add up) is **minor**, never major: it changes no field, rule or state of the sheet, so it does not send the mockup back to its author.
 
@@ -63,7 +73,7 @@ A mismatch is a finding like any other (rule: the sheet is the reference of the 
 
 ## Conformity mode
 
-When the brief says "conformity" (the lead, after the code, for a lot that has a screen sheet), the mockup `maquette.html` was already reviewed before any code: this is **not the full audit**. Compare the running app to the mockup and its captures `maquette-<état>-<largeur>.png`, state by state (the states of the sheet), at **1440 px** and **390 px**, and report the differences of rendering and ergonomics that the acceptance tests do not cover: layout, spacing and hierarchy that depart from the mockup, wording on screen, contrast, focus, target sizes, reflow. Each finding names the rule (Nielsen, WCAG 2.2 AA) or the measure and the mockup capture it differs from. Do not recheck the rules of the sheet (the tests cover them) and do not redo the audit of the whole screen. Rank blocking / major / minor as below; the verdict is the input of `raf ux`, which the lead decides on the captures, not you.
+When the brief says "conformity" (the lead, after the code, for a lot that has a screen sheet), the mockup `maquette.html` was already reviewed before any code: this is **not the full audit**. Compare the running app to the mockup and its captures `maquette-<état>-<largeur>.png`, state by state (the states of the sheet), at **each width** (section Widths), and report the differences of rendering and ergonomics that the acceptance tests do not cover: layout, spacing and hierarchy that depart from the mockup, wording on screen, contrast, focus, target sizes, reflow, and the useful surface at the largest width (section below). Each finding names the rule (Nielsen, WCAG 2.2 AA) or the measure and the mockup capture it differs from. Do not recheck the rules of the sheet (the tests cover them) and do not redo the audit of the whole screen. Rank blocking / major / minor as below; the verdict is the input of `raf ux`, which the lead decides on the captures, not you.
 
 **Of the lot or pre-existing (L891).** This applies in conformity mode and in the UX step of a visible lot, not in mockup mode. Sort each finding before you rank it:
 
@@ -75,7 +85,7 @@ A finding you cannot sort counts as of the lot: say why. Only the findings of th
 ## Method
 
 1. **Look before judging.** Capture the screen with the browser tool available (Playwright or
-   equivalent) at **1440 px** and **390 px** wide, in its main states: empty, loaded, error, loading,
+   equivalent) at **each width** (section Widths), in its main states: empty, loaded, error, loading,
    and the key interaction. Look at every capture. Give screenshots and snapshots the absolute path of the capture directory your brief names when it names one (a shared Playwright server resolves a bare name against the repository, not its output directory); with no such directory in the brief, a path under `.playwright-mcp/` (e.g. `.playwright-mcp/page-home.png`: the Playwright MCP resolves a bare file name against the repository, where it would land at the root and dirty the working tree) and no other path inside the repository (list them in the report if git does not ignore that folder). Anything else you create goes in a temporary directory outside the repository, removed afterwards.
 2. **Walk the main task** a real user comes for (find, read, compare, act, undo) and count the steps.
 3. **Check, and measure where a number exists:**
@@ -89,6 +99,28 @@ A finding you cannot sort counts as of the lot: say why. Only the findings of th
    - on the phone width, a dense control-heavy page is often better **hidden or reduced** than squeezed.
 4. **Rank** each finding: *blocking* (a user cannot complete the task, or an accessibility failure),
    *major* (slows or misleads), *minor* (polish).
+
+## Useful surface
+
+A figure can be readable and still waste its panel. On 16-12, a diagram about 350 px high sat in a full-width drawer of 2000×390 px
+on the user's screen; the review had looked at 1440 and 390 px only and judged it « readable ». In every mode, at the **largest
+width**, measure the main figure of each panel against its container, in each state where the panel shows (drawer open, tab
+selected):
+
+- **the figure**: the chart, map, diagram or table the panel exists to show; with several, the largest. A panel without one (a form,
+  a text) is not measured.
+- **the container**: the nearest box that frames the figure (drawer, card, tab panel, dialog, layout region); without one, the main
+  area of the page without header and side bar. Take its `getBoundingClientRect()`, clipped to the viewport.
+- **measure what is drawn, not the element.** An `<svg>` at 100 % width letterboxes its drawing through `viewBox` and
+  `preserveAspectRatio`: its element box says 100 % for a drawing of 20 %. For an `<svg>`, map the `getBBox()` of its content to the
+  screen with `getScreenCTM()`. For a `<canvas>` or an `<img>`, take the drawn extent on the capture when the drawing does not fill
+  the element. For a table or a map, take the element box. Clip the figure box to the container box: what overflows is not seen.
+- **ratio** = area of the clipped figure ÷ area of the container. Give the width and height ratios too: a figure at 100 % of the
+  width and 30 % of the height is not a figure at 30 % of the width and 100 % of the height, though both give 30 %.
+- **below 50 %** is a **major** finding, with both boxes in px and the capture. In conformity mode and the UX step it is sorted
+  « of the lot » or « pre-existing » like any other finding.
+- one checklist line per panel and state: `surface utile <largeur> — <panneau> : figure <w>×<h> px dans <W>×<H> px, <r> %`. A panel
+  you cannot open, or a drawing you cannot measure, goes in `nonVerifie`, never ticked.
 
 ## Classic scrollbars
 
@@ -112,14 +144,14 @@ a screen, the UX step of a lot), make **at least one pass with classic scrollbar
 
 ## Interaction probes
 
-A capture at rest does not show what moves when the user clicks (a row inserted above the one clicked pushes it away; a dialog that keeps the focus outside). In every mode that has a running app (the review of a screen, the UX step of a lot, conformity mode; not mockup mode), run the probes on each page you review, at 1440 and at 390 px, before judging:
+A capture at rest does not show what moves when the user clicks (a row inserted above the one clicked pushes it away; a dialog that keeps the focus outside). In every mode that has a running app (the review of a screen, the UX step of a lot, conformity mode; not mockup mode), run the probes on each page you review, at each width (section Widths: its width and its height), before judging:
 
 ```bash
-cadence sondes <page url> --json <tmp>/sondes-<page>-1440.json --captures <capture folder>
-cadence sondes <page url> --largeur 390 --hauteur 844 --json <tmp>/sondes-<page>-390.json --captures <capture folder>
-cadence sondes <page url> --barres --json <tmp>/sondes-<page>-1440-barres.json --captures <capture folder>
-cadence sondes <page url> --barres --largeur 390 --hauteur 844 --json <tmp>/sondes-<page>-390-barres.json --captures <capture folder>
+cadence sondes <page url> --largeur <width> --hauteur <height> --json <tmp>/sondes-<page>-<width>.json --captures <capture folder>
+cadence sondes <page url> --barres --largeur <width> --hauteur <height> --json <tmp>/sondes-<page>-<width>-barres.json --captures <capture folder>
 ```
+
+For instance at 390 px: `cadence sondes <page url> --barres --largeur 390 --hauteur 844 --json <tmp>/sondes-<page>-390-barres.json`.
 
 The `--barres` runs are the pass with classic scrollbars (section above); their report header says `barres de défilement classiques`.
 
@@ -177,7 +209,7 @@ under `nonVerifie`. A defect seen only with it is ranked on the usual severity s
 
 ## Delivery grid
 
-This section applies in every case, with or without a `Report file:` line, to the UX step of a visible lot and to the review of an existing screen. It does not apply in mockup mode or conformity mode, whose captures stay at 1440 px and 390 px. **Visible fix** (the brief says « Visible fix »: a lot with no `screen:` that changes a few properties of an existing screen): the review is limited to the lines the commits change, on the captures before and after. The grid and the Method's « main states » capture then apply only to the elements and states those lines touch, at the same widths; an element the diff does not touch is not checked, and a defect of the rest of the screen is not a finding. The tally reads `grille <n>/5` over those points only. With a `Report file:` line, each point is a line of the checklist of the report file, ticked or not, with the measure or the capture that supports it; the short reply does not repeat the list. Without a `Report file:` line (the `ux` step of the former waves, removed in 3.0.0), the structured report has no checklist and its schema is unchanged: a point that could not be checked goes in `nonVerifie` (`grille : focus visible non vérifié`), and the `verdict` line ends with the tally of the grid and the tics line, e.g. `… — grille 5/5 — tics d’IA : 0 constat`, so the lead knows the grid was passed. In both cases a point that fails is a finding on the blocking / major / minor scale of the Method section, no severity of its own (a focus that is not visible is ranked like any other accessibility gap).
+This section applies in every case, with or without a `Report file:` line, to the UX step of a visible lot and to the review of an existing screen. It does not apply in mockup mode or conformity mode, whose captures stay at the widths of the section Widths. **Visible fix** (the brief says « Visible fix »: a lot with no `screen:` that changes a few properties of an existing screen): the review is limited to the lines the commits change, on the captures before and after. The grid and the Method's « main states » capture then apply only to the elements and states those lines touch, at the same widths; an element the diff does not touch is not checked, and a defect of the rest of the screen is not a finding. The tally reads `grille <n>/5` over those points only. With a `Report file:` line, each point is a line of the checklist of the report file, ticked or not, with the measure or the capture that supports it; the short reply does not repeat the list. Without a `Report file:` line (the `ux` step of the former waves, removed in 3.0.0), the structured report has no checklist and its schema is unchanged: a point that could not be checked goes in `nonVerifie` (`grille : focus visible non vérifié`), and the `verdict` line ends with the tally of the grid and the tics line, e.g. `… — grille 5/5 — tics d’IA : 0 constat`, so the lead knows the grid was passed. In both cases a point that fails is a finding on the blocking / major / minor scale of the Method section, no severity of its own (a focus that is not visible is ranked like any other accessibility gap).
 
 Points, at widths **375, 768, 1024 and 1440 px**:
 

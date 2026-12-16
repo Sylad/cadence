@@ -420,6 +420,23 @@ screen (`message`, the mockup) keep the language of the product, since a test as
 the messages cadence prints keep their language. Any other value is refused by `cadence spec check`, `cadence run` and the gate that
 validates `cadence.yaml`.
 
+## Review widths: `ux.widths`
+
+The `ux-reviewer` and `qa-reviewer` agents look at the app at the widths of `ux.widths` (L1190), read in the project's
+`cadence.yaml`. Without the key, the widths are 390, 1440 and 1920 px: a review at 1440 and 390 px alone had judged « readable » a
+diagram that filled a fifth of a 2000 px drawer on the user's screen.
+
+```yaml
+ux:
+  widths: [390, 1440, 2560]
+```
+
+Each width is a whole number of px from 320 to 7680, written once; the list is not empty. The largest width carries the « useful
+surface » measure: the main figure of a panel (chart, map, diagram, table) covers at least 50 % of its container, or the review
+reports a major finding. The viewport height follows the width (in px): 844 below 768, 900 up to 1440, 1080 above. Another key
+under `ux:`, or a wrong value, is refused naming the key by `cadence config set`. The delivery grid of the `ux-reviewer` keeps its own
+widths (375, 768, 1024 and 1440 px).
+
 ## Page speed in a real Chrome: `vitesse:`
 
 `vitesse:` (L1013) declares what `cadence vitesse` measures: the CDP endpoint of a Chrome with a screen (`cdp`), the app (`base`), the

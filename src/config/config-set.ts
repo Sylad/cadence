@@ -29,6 +29,7 @@ import { lireEcriture } from '../../scripts/ecriture.mjs';
 import { lireRevue } from '../../scripts/revue-conseillee.mjs';
 import { lireVitesse } from '../../scripts/vitesse.mjs';
 import { readYamlFile, readYamlKey } from './yaml-keys.js';
+import { readUxWidths } from './ux-keys.js';
 import { clePorte } from '../../scripts/cle-porte.mjs';
 import { readMemoryIndexMax } from '../session/memory-index.js';
 import { readPriority } from '../lead/tirage.js';
@@ -66,6 +67,7 @@ export function validateConfig(file: string, root: string): void {
   try { lireEcriture(readYamlKey(file, 'ecriture'), file); } catch (e) { throw new RafError((e as Error).message); } // ecriture, le code de cadence ecriture
   try { lireRevue(readYamlKey(file, 'review'), file); } catch (e) { throw new RafError((e as Error).message); } // review, le calcul de la revue conseillée
   try { lireVitesse(readYamlKey(file, 'vitesse'), file); } catch (e) { throw new RafError((e as Error).message); } // vitesse, la clé de cadence vitesse
+  readUxWidths(file); // L1190 : ux.widths, les largeurs des revues UX et QA
   readMigrateConfig(file);
   readMemoryIndexMax(file);
   [readLeadUx, readLeadChain, readLeadSalon].forEach((lire) => lire(dirname(file))); // L1167 : lead.salon

@@ -7060,9 +7060,12 @@ lots:
     finished: 2026-12-08
   - id: L1109
     title: "verify --gate --sha : jouer toujours dans un worktree jetable, même quand le sha est HEAD — vécu 08-12 maritime : porte verte jugée non probante parce qu'un commit de plan (raf, moteur) a fait bouger HEAD pendant qu'elle jouait dans l'arbre principal ; 30 min perdues. Mesure : aucun verdict non probant pour un HEAD bougé"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-08
+    review: { date: 2026-12-17, verdict: "conforme : revue auto 06444d35a48700e34b010ae005e989bd8ca132f0 (.cadence/revues/cadence-L1109.md), reporté sur main 6fdad5a86", commit: 6fdad5a86303c894209f95878316743ef75aa6e8, time: "11:53" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1110
     title: "Écriture en attente « done <sous-tâche> » d'une sous-tâche jamais démarrée (état prevu) : refusée à chaque application, file bloquée en silence sur 6 runs maritime le 08-12 (B62/t1-t5). Le run doit poser start avant done, ou l'application jouer start puis done. Mesure : 0 écriture done restée en attente pour état prevu."
     status: done

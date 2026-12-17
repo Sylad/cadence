@@ -98,6 +98,8 @@ function differing(root: string, sha: string, paths: string[]): string[] | null 
 interface EvalGap {
   case: string;
   why: string;
+  /** Rouge au dernier rejeu pour ce contenu : le rejouer sans corriger le lot redonnerait rouge. */
+  red?: boolean;
 }
 
 /**
@@ -114,7 +116,7 @@ function evalGaps(root: string, entries: EvalEntry[], files: string[]): EvalGap[
       const diff = differing(root, r.sha, paths);
       if (diff === null || diff.length) continue;
       if (r.code === 0) return [];
-      return [{ case: name, why: `rouge au dernier rejeu (${r.sha.slice(0, 7)}, ${r.dir})` }];
+      return [{ case: name, why: `rouge au dernier rejeu (${r.sha.slice(0, 7)}, ${r.dir})`, red: true }];
     }
     return [{ case: name, why: `fichiers changés depuis le dernier verdict (${mine[0]!.sha.slice(0, 7)})` }];
   });
@@ -125,12 +127,19 @@ export function filesOfCommits(root: string, shas: string[]): string[] {
   return [...new Set(shas.flatMap((s) => changedFiles(root, s)))];
 }
 
-/** La phrase de refus de `raf done`, ou null quand le lot n'a aucun cas à rejouer. */
+/**
+ * La phrase de refus de `raf done`, ou null quand le lot n'a aucun cas à rejouer. La commande vient en tête, entre « » : le 08-12 (L938), noyée en
+ * fin de phrase après « cas d'éval du plugin », elle a fait jouer `npm run eval:plugin` (toute la suite, 1,54 $) qui ne note aucun verdict (L1111).
+ */
 export function evalRefusal(root: string, entries: EvalEntry[], lotId: string, files: string[]): string | null {
   const gaps = evalGaps(root, entries, files);
   if (!gaps.length) return null;
   const touched = files.filter((f) => withCaseDirs(entries).some((e) => docSyncSet(e.paths)(f)));
-  return `${lotId} : touche ${touched.slice(0, 3).join(', ')}${touched.length > 3 ? ` (+${touched.length - 3})` : ''}, que couvrent des cas d'éval du plugin (clé evals de cadence.yaml) sans verdict vert pour leur contenu actuel : ${gaps.map((g) => `${g.case} (${g.why})`).join(', ')} — cadence eval ${lotId} les rejoue (facturé, ~0,40 $ et ~1 min par cas), puis relancer raf done`;
+  const fichiers = `${touched.slice(0, 3).join(', ')}${touched.length > 3 ? ` (+${touched.length - 3})` : ''}`;
+  const corriger = gaps.some((g) => g.red) ? 'corriger le lot (cas rouge : lire son rapport, cité plus bas), puis ' : '';
+  return `${lotId} : ${corriger}lancer « cadence eval ${lotId} », puis relancer raf done — aucun verdict d'éval vert pour le contenu actuel de ${fichiers} `
+    + `(clé evals de cadence.yaml) : ${gaps.map((g) => `${g.case} (${g.why})`).join(', ')} ; cadence eval ${lotId} rejoue ces seuls cas et note leur verdict `
+    + `(facturé, ~0,40 $ et ~1 min par cas) ; npm run eval:plugin ou claude plugin eval lancés à la main ne notent aucun verdict et ne débloquent pas raf done`;
 }
 
 /** L'enveloppe de rejeu de l'éval, quand le dépôt l'a. */

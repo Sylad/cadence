@@ -380,6 +380,9 @@ one minute per case.
 
 `raf done <lot>` then refuses a lot that touches a covered file while one of its cases has no green verdict for the **current content**
 of its files: never replayed, red at its last replay, or files changed since (a plan commit, a rebase or a cherry-pick changes nothing).
+The refusal opens with the command to run, `L<n> : lancer « cadence eval L<n> », puis relancer raf done` (preceded by « corriger le lot »
+when a case is red at its last replay), and says that `npm run eval:plugin` or `claude plugin eval` run by hand record no verdict and do not
+unblock `raf done` (L1111: on 08-12 the command came last in a long sentence, `npm run eval:plugin` was run instead, $1.54 for no verdict).
 `--force` only warns. Without an `evals` key nothing changes; a malformed one (a map, `case:` for `cases:`, a case name with a space) is
 refused by the gate that validates `cadence.yaml` and makes `raf done` refuse the lot with the key's error, instead of closing it unjudged. A test (`test/eval-lot-l755.test.ts`) checks that every case of `evals/`
 is cited, that every skill is covered, and that the files of L744 replay `livrer-sh-sans-bloc`. Measure: no red case at a release on a

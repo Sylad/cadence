@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { casesFor, evalCommand, pathsOf, readEvalEntries, readEvalRecords, runLotEvals } from '../src/lot-evals.js';
@@ -169,6 +170,56 @@ function depot() {
   return repo;
 }
 
+describe('le refus de raf done nomme « cadence eval <lot> » en tête (L1111)', () => {
+  // Vécu 08-12 (L938) : la commande était en fin d'une longue phrase après « cas d'éval du plugin » ; npm run eval:plugin a été joué, 1,54 $ sans verdict.
+  it('la phrase commence par la commande à lancer et dit que eval:plugin ne débloque pas', () => {
+    const repo = depot();
+    commit(repo, 'feat(L1): skill a', { 'skills/a/SKILL.md': 'v2\n' });
+    const refus = cli(repo, {}, 'done', 'L1');
+    expect(refus.code).not.toBe(0);
+    expect(refus.err).toMatch(/^raf: L1 : lancer « cadence eval L1 », puis relancer raf done — /);
+    expect(refus.err).not.toMatch(/corriger le lot/);
+    expect(refus.err).toContain('npm run eval:plugin ou claude plugin eval lancés à la main ne notent aucun verdict et ne débloquent pas raf done');
+    expect(refus.err).toMatch(/\(--force pour passer outre\)$/);
+  });
+
+  it('une éval lancée à la main (claude plugin eval, comme eval:plugin) ne note aucun verdict : le refus reste vrai et nomme toujours cadence eval', () => {
+    const repo = depot();
+    const bin = fauxClaude();
+    const env = { PATH: `${bin}:${process.env.PATH}` };
+    commit(repo, 'feat(L1): skill a', { 'skills/a/SKILL.md': 'v2\n' });
+    const avant = cli(repo, env, 'done', 'L1').err;
+    // ce que joue « npm run eval:plugin » (package.json) : toute la suite, sans registre de verdicts
+    execFileSync(join(bin, 'claude'), ['plugin', 'eval', '.', '--no-publish', '--case', 'c1', '--output-dir', 'evals/results/a-la-main'], { cwd: repo });
+    expect(readEvalRecords(repo)).toEqual([]);
+    const apres = cli(repo, env, 'done', 'L1');
+    expect(apres.code).not.toBe(0);
+    expect(apres.err).toBe(avant);
+    expect(apres.err).toMatch(/^raf: L1 : lancer « cadence eval L1 »/);
+  });
+
+  it('un cas rouge : corriger le lot vient avant la commande (rejouer sans corriger redonnerait rouge)', () => {
+    const repo = depot();
+    const env = { PATH: `${fauxClaude()}:${process.env.PATH}`, FAUX_CODE: '1', FAUX_SCORE: '0' };
+    commit(repo, 'feat(L1): doc b', { 'docs/b.md': 'b2\n' });
+    expect(cli(repo, env, 'eval', 'L1').code).toBe(1);
+    const refus = cli(repo, env, 'done', 'L1').err;
+    expect(refus).toMatch(/^raf: L1 : corriger le lot \(cas rouge : lire son rapport, cité plus bas\), puis lancer « cadence eval L1 », puis relancer raf done — /);
+    expect(refus).toMatch(/c2 \(rouge au dernier rejeu \([0-9a-f]{7}, evals\/results\/L1-c2-/);
+  });
+
+  it('un rejeu vert après correction efface « corriger » : le refus ne garde que la commande (verdict le plus récent d\'abord)', () => {
+    const repo = depot();
+    const bin = fauxClaude();
+    commit(repo, 'feat(L1): doc b', { 'docs/b.md': 'b2\n' });
+    cli(repo, { PATH: `${bin}:${process.env.PATH}`, FAUX_CODE: '1' }, 'eval', 'L1');
+    commit(repo, 'feat(L1): doc b corrigée', { 'docs/b.md': 'b3\n' });
+    expect(cli(repo, { PATH: `${bin}:${process.env.PATH}` }, 'done', 'L1').err).toMatch(/^raf: L1 : lancer « cadence eval L1 ».*c2 \(fichiers changés depuis le dernier verdict/);
+    expect(cli(repo, { PATH: `${bin}:${process.env.PATH}` }, 'eval', 'L1').code).toBe(0);
+    expect(cli(repo, { PATH: `${bin}:${process.env.PATH}` }, 'done', 'L1').out).toContain('L1 → done');
+  });
+});
+
 describe('raf done et cadence eval (L755)', () => {
   it('refuse de clore un lot qui touche un skill couvert sans verdict, puis le clôt après un cadence eval vert', () => {
     const repo = depot();
@@ -215,7 +266,7 @@ describe('raf done et cadence eval (L755)', () => {
     expect(cli(repo, env, 'done', 'L1').err).toMatch(/c2 \(rouge au dernier rejeu/);
     const forced = cli(repo, env, 'done', 'L1', '--force');
     expect(forced.out).toContain('L1 → done');
-    expect(forced.err).toMatch(/avertissement : L1 : touche docs\/b\.md/);
+    expect(forced.err).toMatch(/avertissement : L1 : corriger le lot .*« cadence eval L1 ».*docs\/b\.md/);
   });
 
   it('un lot qui ne touche aucun fichier couvert se clôt sans éval', () => {

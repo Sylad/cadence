@@ -7719,11 +7719,14 @@ lots:
     created: 2026-12-17
   - id: L1205
     title: "Suite de L1171 (avis Codex, preuves rejouées par le lead le 17-12, tmp scratchpad preuve-L1171-1/2) : panneau /hud lots — (1) repartition.ts:39 : 19 lignes, 6 projets de 21 lots, déplier p0 puis p1 fait disparaître p1 de l'arbre ; (2) repartition.ts:47 : 18 lignes, 14 projets clos + 1 projet à 3 lots libres → « Pas la place de montrer un lot » au lieu des 14 barres. Preuves dans .cadence/revues/cadence-L1171.md (Second avis Codex) ; les rejouer en test."
-    status: todo
+    status: done
     estimate: 0.25
     quickwin: true
     visible: true
     created: 2026-12-17
+    review: { date: 2026-12-17, verdict: "conforme : revue auto 8357c635dec58b39d7fd7baa5039d97e1a2b25be (.cadence/revues/cadence-L1205.md), reporté sur main 563af0b35", commit: 563af0b35745e9d5a9aada943a7f91e9e304d48b, time: "14:05" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1206
     title: "Suite de L1111 (avis Codex, preuve rejouée par le lead le 17-12) : src/lot-evals.ts:141 — le refus de raf done promet « cadence eval Lx rejoue ces seuls cas » (le cas jamais rejoué) mais runLotEvals rejoue aussi le cas déjà vert : double facturation. Rejouer seulement les cas sans verdict vert pour leur contenu actuel. Preuve dans .cadence/revues/cadence-L1111.md (Second avis Codex) ; la rejouer en test."
     status: done

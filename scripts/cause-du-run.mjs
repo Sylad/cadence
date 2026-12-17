@@ -6,6 +6,8 @@
 // JavaScript, comme scripts/sans-integration-run.mjs : le budget de lignes de v2/src (R29).
 
 import { renameSync, writeFileSync } from 'node:fs';
+import { lignesListePerime } from './environnement-run.mjs';
+import { stripAnsi } from './rouges-porte.mjs';
 
 /** Longueur d'une cause ; au-delà, coupée et marquée « … » (le détail de l'état et le journal gardent le reste). */
 export const CAUSE_MAX = 200;
@@ -18,12 +20,46 @@ const uneLigne = (s) => s.replace(/\s+/g, ' ').trim();
 const lignes = (t) => String(t ?? '').split('\n').map(uneLigne).filter(Boolean);
 const couper = (s) => (s.length > CAUSE_MAX ? `${s.slice(0, CAUSE_MAX - 1).trimEnd()}…` : s);
 
-/** La porte rouge : la commande rouge (« $ <commande> », première ligne de la sortie, rejeu.ts) et la dernière ligne de sa sortie (le bilan du lanceur,
- * la ligne du signal ou du plafond mémoire). Deux rouges d'une même commande se distinguent par leur bilan ; la sortie seule, sans « $ », par sa fin. */
+// Revue du 16-12 : la cause prenait la DERNIÈRE ligne du détail, or cadence écrit ses propres lignes autour de la sortie de la commande : le plafond
+// mémoire en 2e ligne, suivi de la fin de la sortie (un test vert était donné pour cause), la consigne de régénération ou la raison du rejeu en dernière.
+// Ces lignes sont reconnues à la place où cadence les écrit (jamais au milieu de la sortie, qu'une suite peut imprimer à l'identique).
+/** 2e ligne d'une commande tuée au plafond mémoire (lignePlafondAtteint de scripts/plafond-memoire.mjs, écrite par jouerCommande de v2/src/run/rejeu.ts). */
+const PLAFOND = /^plafond mémoire atteint \(run\.memoryMax = /;
+/** Dernière ligne d'une commande tuée par un signal au rejeu aussi (ligneSignal de rejeu.ts) : ce qui lui est arrivé, sans le conseil ; null sinon. */
+function signal(l) {
+  const debut = ' » tuée par un signal (', fin = ') au rejeu aussi', i = l.indexOf(debut), j = l.indexOf(`${fin} — `);
+  return l.startsWith('porte du run : « ') && i > 0 && j > i ? l.slice(i + 3, j + fin.length) : null;
+}
+/** Dernière ligne ajoutée par le rejeu seul des rouges (rejeuSeul de rejeu.ts) : ce que le rejeu a fait, pas l'échec. */
+const REJEU = /^(rejeu seul des rouges \(L842[,)]|rouges non rejoués seuls \(L842\) : )/;
+/** Dernière ligne d'une régénération rouge (regenerer de v2/src/run/regenerer.ts) : la consigne destinée à la session. */
+const CONSIGNE = /^\((régénération jouée par cadence run avant la porte, run\.regenerate|commite ou retire ton travail sur ces fichiers ; régénération jouée par cadence run|le commit des fichiers générés est refusé, )/;
+/** Le bilan d'un lanceur de tests (vitest, jest, node --test, pytest, dotnet test) : vitest écrit encore « Start at » et « Duration » après le sien. */
+const pytest = (l) => l.startsWith('=') && l.endsWith('=') && /\b\d+ (failed|errors?)\b/.test(l) && / in [\d.]+s\b/.test(l);
+const BILANS = [(l) => /^Tests:?\s+\d+ failed\b/.test(l), (l) => /^Test Files\s+\d+ failed\b/.test(l), (l) => /^# fail [1-9]\d*$/.test(l), pytest, (l) => /^(Failed|Échec)\s?!\s+-\s/.test(l)];
+
+/** L'échec dans la sortie `l` d'une commande (lignes de cadence retirées) : le dernier bilan d'un lanceur, sinon sa dernière ligne. */
+function echec(l) {
+  for (const b of BILANS) { const x = l.findLast(b); if (x) return x; }
+  return l.at(-1);
+}
+
+/** La porte rouge : la commande rouge (« $ <commande> », première ligne de la sortie, rejeu.ts) et son échec — la ligne du plafond mémoire ou du signal
+ * quand cadence l'a écrite, sinon le bilan du lanceur ou la dernière ligne de la sortie, la consigne de régénération et la ligne du rejeu écartées.
+ * Une régénération rouge est dite telle : la même commande rouge à la porte ne donne pas la même cause. Sans « $ » (un refus écrit par cadence : verrou
+ * du lot refusé par npm ci, cadence.yaml refusé), la première ligne dit le refus, les suivantes le geste attendu de la session. */
 function porteRouge(detail) {
-  const l = lignes(detail), cmd = l[0]?.startsWith('$ ') ? l[0].slice(2) : undefined, fin = cmd ? l.slice(1).at(-1) : l.at(-1);
-  if (cmd) return `porte rouge sur « ${cmd} »${fin ? ` : ${fin}` : ''}`;
-  return fin ? `porte rouge : ${fin}` : 'porte rouge (sortie vide)';
+  const l = lignes(stripAnsi(String(detail ?? '')));
+  if (!l[0]?.startsWith('$ ')) return l.length ? `porte rouge : ${l[0].replace(/^porte du run : /, '').replace(/ :$/, '')}` : 'porte rouge (sortie vide)';
+  const cmd = l[0].slice(2);
+  let corps = l.slice(1), quoi = 'porte rouge', fin;
+  if (PLAFOND.test(corps[0] ?? '')) fin = corps[0].split(' — ')[0];
+  else if (signal(corps.at(-1) ?? '')) fin = signal(corps.at(-1));
+  else {
+    if (CONSIGNE.test(corps.at(-1) ?? '')) { quoi = 'porte rouge (régénération)'; corps = corps.slice(0, -1); } else if (REJEU.test(corps.at(-1) ?? '')) corps = corps.slice(0, -1);
+    fin = echec(corps);
+  }
+  return `${quoi} sur « ${cmd} »${fin ? ` : ${fin}` : ''}`;
 }
 
 /** Une ligne : pourquoi le run `e` s'est arrêté ; undefined tant qu'il travaille (en-cours) ou que son processus est mort sans le dire (interrompu). */
@@ -48,9 +84,12 @@ export function poserCause(e) {
 }
 
 /** La note de --liste : « cause : … » d'un run arrêté, '' quand la raison est déjà dite ailleurs ou qu'il n'est pas arrêté. `vu` : l'état vu (etatVu,
- * en-cours d'un processus mort lu interrompu) ; la cause est recalculée de l'état relu, jamais lue d'un champ qui aurait pu vieillir. */
+ * en-cours d'un processus mort lu interrompu) ; la cause est recalculée de l'état relu, jamais lue d'un champ qui aurait pu vieillir. Revue du 16-12 :
+ * un environnement périmé dont --liste écrit les problèmes sous la ligne (lignesListePerime) ne les répète pas dans la note, qui en dit le nombre. */
 export function noteCause(e, vu) {
   if (EN_MARCHE.includes(vu) || DITS_AILLEURS.includes(vu)) return '';
+  const n = vu === 'environnement-perime' ? lignesListePerime({ ...e, etat: vu }).length / 2 : 0;
+  if (n) return `cause : environnement périmé (${n} problème${n > 1 ? 's' : ''}, ci-dessous)`;
   const c = causeDuRun({ ...e, etat: vu });
   return c ? `cause : ${c}` : '';
 }

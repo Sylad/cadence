@@ -943,3 +943,10 @@
 - Non lu, dit dans `docs/v2/2026-11-09-cadence-run.md` : les scripts appelés (`npm test`, `bash x.sh` : seuls `npm` et `bash` sont cherchés) ; une porte de plusieurs lignes sans `set -e` n'a que sa dernière commande cherchée.
 - La reprise cherche les noms notés à l'état (`outils_absents`), sans relire la porte : une porte changée entre-temps garde l'ancien nom (passer par `CADENCE_PORTE_ENV=jouer`).
 - Tests : `test/outils-porte-l1135.test.ts` (chaque forme jouée par un vrai `bash -c`), `v2/test/run-outils-l1135.test.ts`.
+
+## cadence run : la cause d'un run arrêté (L1137, revue du 16-12)
+
+- Workflow : l'état d'un run arrêté garde `cause` (une ligne, `scripts/cause-du-run.mjs`), posée à chaque écriture de l'état (`sauver`, écriture d'une reprise `--fond`), retirée quand il repart ; `cadence run --liste` la recalcule de l'état relu et la dit en note `· cause : …` à la place de « rapport sans marqueur : à vérifier dans le journal ».
+- Décision (revue du 16-12) : pour `porte-rouge`, la cause n'est plus la dernière ligne du détail. Les lignes que cadence écrit sont reconnues à leur place seulement : plafond mémoire en 2e ligne (c'est la cause), signal en dernière (c'est la cause), consigne de régénération ou ligne du rejeu seul en dernière (écartées). Sinon le dernier bilan d'un lanceur (vitest, jest, node --test, pytest, dotnet), sinon la dernière ligne. Une régénération rouge est dite `porte rouge (régénération) sur « … »`. Sans « $ » (refus écrit par cadence), la première ligne.
+- Décision : un `environnement-perime` dont `--liste` écrit les problèmes sous la ligne n'a qu'une note courte (`cause : environnement périmé (N problèmes, ci-dessous)`) ; le champ JSON `cause` garde les problèmes.
+- Limite : le détail ne garde que les 4000 derniers caractères de la sortie (stdout puis stderr) ; un bilan écrit avant n'y est plus, la cause est alors la dernière ligne. Un nouveau format de ligne ajoutée par cadence à une sortie de porte est à ajouter à `cause-du-run.mjs` (tests sur les sorties réelles : `v2/test/run-cause-l1137.test.ts`).

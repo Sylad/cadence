@@ -42,7 +42,7 @@ export function environnementDuRun(e, out, r, env = process.env, commandes = [])
 }
 
 /** La sortie de porte rouge d'un verrou du lot que npm ci refuse : sa cause et le geste attendu de la session. */
-const rougeDuVerrou = (x) => [`porte du run : le package-lock.json du lot est refusé par npm ci, comme il le sera en CI (L963) :`, `  - ${x.probleme}`,
+export const rougeDuVerrou = (x) => [`porte du run : le package-lock.json du lot est refusé par npm ci, comme il le sera en CI (L963) :`, `  - ${x.probleme}`,
   '  à corriger dans le lot : npm install dans ce dossier (package.json et package-lock.json accordés), puis commiter les deux ensemble'].join('\n');
 
 /**

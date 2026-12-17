@@ -14,7 +14,7 @@ const JOUR_DELAI_MS = 60_000;
  * La ligne du compteur de `dossier` pour `jour` (RAF_TODAY : le jour de l'horloge de la salle, pas celui du processus) ; lève avec la raison
  * (code, première ligne d'erreur, sortie qui n'est pas un compteur de ce jour). `signal` arrête la lecture quand la salle s'arrête.
  */
-export function lireJourParCli(dossier: string, jour: Day, env: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<string> {
+function lireJourParCli(dossier: string, jour: Day, env: NodeJS.ProcessEnv, signal?: AbortSignal): Promise<string> {
   return new Promise((ok, ko) => {
     execFile(process.execPath, [join(PACKAGE_ROOT, 'bin', 'cadence.js'), 'lead', 'jour', dossier, '--json'],
       { env: { ...env, RAF_TODAY: jour }, timeout: JOUR_DELAI_MS, maxBuffer: 16 * 1024 * 1024, ...(signal ? { signal } : {}) },

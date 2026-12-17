@@ -1,10 +1,11 @@
 // L1186 (D-70) : la salle des machines dit en tête le compteur du jour du dossier (la ligne de `cadence lead jour`), et note chaque ouverture de sa
 // page dans un journal local (une ligne horodatée par chargement) ; `cadence salle --ouvertures` en fait le compte par jour.
 process.env.TZ = 'Europe/Paris';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ConfigSalle } from '../src/salle/salle-config.js';
 import { cmdSalle } from '../src/salle/salle-commande.js';
@@ -12,8 +13,9 @@ import { fichierOuvertures, ouverturesParJour, rapportOuvertures } from '../src/
 import { sansHeure, serveurSalle } from '../src/salle/salle-serveur.js';
 import { ligneDuJour, type CompteurJour } from '../src/lead/jour.js';
 import { run } from '../src/cli.js';
-import { ligneLue, lireJourParCli } from '../src/salle/salle-jour.js';
-import { NO_BACKGROUND_GIT, tempDir } from './helpers.js';
+import { ligneLue } from '../src/salle/salle-jour.js';
+import { toDay } from '../src/dates.js';
+import { NO_BACKGROUND_GIT, tempDir, testPackage } from './helpers.js';
 import { MAINTENANT as FIGE, vueFigee } from './salle-fixture-11-12.js';
 import { AVEC_CHROME, pageDeVues } from './salle-navigateur.js';
 
@@ -189,9 +191,91 @@ describe('L1186 — le compteur du jour dans la vue de la salle', () => {
     expect(() => ligneLue('[]', '2026-12-16')).toThrow('sortie illisible');
     expect(() => ligneLue('{"jour":"2026-12-16","ligne":"usage : …"}', '2026-12-16')).toThrow('sortie illisible');
     expect(() => ligneLue('', '2026-12-16')).toThrow('sortie illisible');
-    // la vraie commande sur un dossier absent : un refus qui dit sa raison, jamais un zéro
-    await expect(lireJourParCli(join(realpathSync(tempDir()), 'absent'), '2026-12-16', process.env)).rejects.toThrow(/^cadence lead jour : /);
   });
+});
+
+/** Un projet `nom` dans `parent` : un dépôt git et un plan dont chaque lot `[id, jour]` est clos ce jour-là. */
+function projetClos(parent: string, nom: string, lots: [string, string][]): string {
+  const p = join(parent, nom);
+  mkdirSync(join(p, '.cadence'), { recursive: true });
+  writeFileSync(join(p, '.cadence', 'raf.yaml'), `version: 1\nproject: ${nom}\nprefix: L\nlots:\n`
+    + lots.map(([id, jour]) => `  - id: ${id}\n    title: "Lot ${id}"\n    status: done\n    estimate: 1\n    finished: ${jour}\n`).join(''));
+  execFileSync('git', [...NO_BACKGROUND_GIT, 'init', '-q', '-b', 'main', p]);
+  return p;
+}
+
+// Revue du 16-12 (majeur 1, mineur) : dans les tests, `src/` n'a pas de `dist/` — un fils `bin/cadence.js` lancé depuis `src/` meurt toujours
+// (ERR_MODULE_NOT_FOUND), et un refus qui commence par « cadence lead jour : » passait pour cette raison-là. Le vrai chemin se joue donc dans le
+// paquet construit (CADENCE_TEST_PACKAGE), par la lecture par défaut de `suiviDuJour` (`lireJourParCli`) : son PACKAGE_ROOT, l'aiguillage de son bin/cadence.js, le RAF_TODAY que la salle passe au fils.
+describe('L1186 — le vrai chemin de la salle, dans le paquet construit', () => {
+  /**
+   * Le suivi du jour du paquet construit, sans `lire` donné : sa lecture par défaut, `lireJourParCli` (un fils `bin/cadence.js`), à midi de `jour`.
+   * RAF_TODAY de l'appelant est posé à un autre jour : c'est le jour de l'horloge de la salle qui compte.
+   */
+  function lireDansLePaquet(dossier: string, jour: string): { ligne?: string | null; jour?: string; echec?: string } {
+    const module = pathToFileURL(join(testPackage(), 'dist', 'salle', 'salle-jour.js')).href;
+    const script = `import { suiviDuJour } from ${JSON.stringify(module)};
+      const [dossier, jour] = process.argv.slice(1), midi = new Date(jour + 'T12:00:00');
+      const suivi = suiviDuJour({ dossier, env: process.env, maintenant: () => midi, recomposer: () => {}, estFerme: () => false });
+      await suivi.attendre();
+      const { ligne, jour: lu, echec } = suivi.avec({}, midi).jour ?? {};
+      console.log(JSON.stringify({ ligne, jour: lu, echec }));`;
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', script, dossier, jour], { encoding: 'utf8', env: { ...process.env, RAF_TODAY: '2026-01-01' } });
+    expect(r.stderr).toBe('');
+    return JSON.parse(r.stdout) as { ligne?: string | null; jour?: string; echec?: string };
+  }
+
+  it('la lecture par défaut (lireJourParCli) réussit par le vrai bin/cadence.js et compte le jour de l’horloge de la salle, pas celui de la machine ni celui de l’environnement', () => {
+    const d = realpathSync(tempDir());
+    projetClos(d, 'api', [['L1', '2026-12-16'], ['L2', '2026-12-15'], ['L3', '2026-12-15']]);
+    expect(lireDansLePaquet(d, '2026-12-16')).toEqual({ ligne: "aujourd'hui : livrés 0 · clos 1 · poussés 0 · en correction 0", jour: '2026-12-16' });
+    expect(lireDansLePaquet(d, '2026-12-15')).toEqual({ ligne: "aujourd'hui : livrés 0 · clos 2 · poussés 0 · en correction 0", jour: '2026-12-15' });
+    expect(lireDansLePaquet(d, '2026-12-14')).toEqual({ ligne: "aujourd'hui : livrés 0 · clos 0 · poussés 0 · en correction 0", jour: '2026-12-14' });
+  });
+
+  it('la lecture par défaut refuse pour la vraie raison : le dossier absent est nommé (pas un module introuvable), jamais un zéro', () => {
+    const absent = join(realpathSync(tempDir()), 'absent');
+    expect(lireDansLePaquet(absent, '2026-12-16')).toEqual({ ligne: null, jour: '2026-12-16', echec: `cadence lead jour : raf: lead jour : dossier introuvable : ${absent}` });
+  });
+
+  it('`cadence salle` (le serveur) : le compteur est celui du dossier des projets, et la page chargée est notée dans le journal de $XDG_STATE_HOME', async () => {
+    const d = realpathSync(tempDir()), etat = realpathSync(tempDir()), maison = realpathSync(tempDir());
+    // deux jours dans les plans : si minuit passe pendant le test, la ligne attendue est celle du jour que la vue dit
+    const jour = toDay(new Date()), demain = toDay(new Date(Date.now() + 86_400_000));
+    const api = projetClos(d, 'api', [['L1', jour], ['L2', demain], ['L3', demain]]);
+    projetClos(d, 'web', [['L1', jour], ['L2', demain], ['L3', demain]]);
+    const env = { ...process.env, XDG_STATE_HOME: etat, HOME: maison };
+    delete (env as NodeJS.ProcessEnv).RAF_TODAY;
+    const bin = join(testPackage(), 'bin', 'cadence.js'), journal = join(etat, 'cadence', 'salle', 'ouvertures.log');
+    // lancée depuis le projet api : le compteur est celui du dossier parent (api + web), pas celui du dépôt courant
+    const fils = spawn(process.execPath, [bin, 'salle', '--port', '0'], { cwd: api, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const fini = new Promise<void>((ok) => fils.once('exit', () => ok()));
+    fermer.push(async () => { fils.kill('SIGKILL'); await fini; });
+    let sortie = '', erreurs = '';
+    fils.stderr.on('data', (c: Buffer) => { erreurs += String(c); });
+    const url = await new Promise<string>((ok, ko) => {
+      fils.stdout.on('data', (c: Buffer) => { sortie += String(c); const m = /salle des machines : (http:\/\/127\.0\.0\.1:\d+\/)/.exec(sortie); if (m) ok(m[1]!); });
+      fils.once('exit', (code) => ko(new Error(`cadence salle s'est arrêtée (code ${code}) : ${erreurs}`)));
+    });
+    type Vue = { jour?: { ligne: string | null; jour: string; echec?: string } };
+    let vue: Vue = {};
+    for (let i = 0; i < 300 && !vue.jour; i++) {
+      vue = await (await fetch(`${url}vue`)).json() as Vue;
+      if (!vue.jour) await new Promise((ok) => setTimeout(ok, 100));
+    }
+    expect(vue.jour).toEqual({ ligne: `aujourd'hui : livrés 0 · clos ${vue.jour?.jour === jour ? 2 : 4} · poussés 0 · en correction 0`, jour: vue.jour?.jour, lu: expect.any(String) });
+    expect([jour, demain]).toContain(vue.jour!.jour);
+    // la vue lue par /vue n'est pas une ouverture ; la page, si — dans le journal de XDG_STATE_HOME, que `--ouvertures` du même environnement compte
+    expect(existsSync(journal)).toBe(false);
+    expect(await (await fetch(url)).text()).toContain('Salle des machines');
+    expect(readFileSync(journal, 'utf8').split('\n').filter(Boolean)).toHaveLength(1);
+    expect(existsSync(join(maison, '.local'))).toBe(false);
+    const compte = spawnSync(process.execPath, [bin, 'salle', '--ouvertures'], { cwd: api, env, encoding: 'utf8' });
+    expect(compte.stdout.split('\n')[0]).toBe(`ouvertures de la salle : 1 (${journal})`);
+    fils.kill('SIGTERM');
+    await fini;
+    expect(erreurs).toBe('');
+  }, 60_000);
 });
 
 describe('L1186 — le journal des ouvertures de la page', () => {
@@ -225,6 +309,19 @@ describe('L1186 — le journal des ouvertures de la page', () => {
       const c = connect(port, '127.0.0.1', () => { c.write(`GET / HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\n\r\n`); c.destroy(); ok(); });
     });
     for (let i = 0; i < 50 && lignes(f).length === 0; i++) await new Promise((ok) => setTimeout(ok, 20));
+    expect(lignes(f)).toHaveLength(1);
+  });
+
+  it('une page d’un autre nom (Host étranger, refusée 403) n’est pas une ouverture : le journal ne compte que les pages servies à la salle', async () => {
+    const f = join(realpathSync(tempDir()), 'ouvertures.log'), { url } = await salleOuverte(f), port = Number(new URL(url).port);
+    const demander = (host: string) => new Promise<string>((ok, ko) => {
+      let lu = '';
+      const c = connect(port, '127.0.0.1', () => c.write(`GET / HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`));
+      c.on('data', (d) => { lu += String(d); }); c.on('end', () => ok(lu)); c.on('error', ko);
+    });
+    expect(await demander(`salle.exemple.test:${port}`)).toMatch(/^HTTP\/1\.1 403/);
+    expect(lignes(f)).toEqual([]);
+    expect(await demander(`localhost:${port}`)).toMatch(/^HTTP\/1\.1 200/);
     expect(lignes(f)).toHaveLength(1);
   });
 

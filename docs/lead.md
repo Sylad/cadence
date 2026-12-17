@@ -181,12 +181,17 @@ The held sessions are kept in the `holds/` folder of the cadence home (`CADENCE_
 
 ## lead jour
 
-`cadence lead jour [folder] [--json]` (L1186, D-69) prints the day's counter of a lead folder, one line, then one line per project:
+`cadence lead jour [folder] [--json]` (L1186, D-69) prints the day's counter of a lead folder: one line of numbers, then one line
+per project with the ids of the lots counted:
 
 ```text
 aujourd'hui : livrés 2 · clos 5 · poussés 3 · en correction 1 · conformes en attente de push : 2
-  api : livrés 1 · clos 3 · poussés 2 · en correction 0 · en attente de push 1
+  api : livrés L40, L41 · clos L40, L41, L42 · poussés L40, L41 · en attente de push L39
+  web : clos L7, L8 · poussés L8 · en correction L9 · en attente de push L7
 ```
+
+A project line names lot ids, never numbers; a heading with no lot is left out (no `en correction 0`), and a project that counts
+nothing has no line. The numbers of the first line are the sums of the ids below.
 
 The folder is the lead folder found from `folder` (default: the current folder), its projects those of `lead tour` (`depth:`);
 a folder that is itself a project counts alone. Each number counts lots of the plans, recurring lots (`every:`) excluded:

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { compteurDuJour, jourDuProjet, ligneDuJour } from '../src/lead/jour.js';
@@ -210,6 +210,28 @@ describe('cadence lead jour [dossier] [--json] (L1186)', () => {
     const j = await cad(parent, 'lead', 'jour', '--json');
     expect(JSON.parse(j.out)).toMatchObject({ jour: TODAY, clos: 1, dossier: parent, ligne: 'aujourd\'hui : livrés 0 · clos 1 · poussés 0 · en correction 0' });
   });
+  it('docs/lead.md : l\'exemple est une sortie possible — des ids par rubrique, aucune rubrique vide, et la première ligne en est la somme', () => {
+    const doc = readFileSync(join(import.meta.dirname, '..', 'docs', 'lead.md'), 'utf8');
+    const bloc = /## lead jour\n[\s\S]*?```text\n([\s\S]*?)```/.exec(doc)![1]!.trimEnd().split('\n');
+    const MOTS = ['livrés', 'clos', 'poussés', 'en correction', 'en attente de push'] as const;
+    const sommes = Object.fromEntries(MOTS.map((m) => [m, 0])) as Record<(typeof MOTS)[number], number>;
+    expect(bloc.length).toBeGreaterThan(1);
+    for (const l of bloc.slice(1)) {
+      const m = /^ {2}[\w-]+ : (.+)$/.exec(l);
+      expect(m, l).not.toBeNull();
+      const mots = m![1]!.split(' · ').map((part) => {
+        const r = new RegExp(`^(${MOTS.join('|')}) (L\\d+(?:, L\\d+)*)$`).exec(part);
+        expect(r, `${l} — « ${part} »`).not.toBeNull(); // « en correction 0 » : un nombre n'est pas un id, une rubrique vide n'est pas écrite
+        sommes[r![1] as (typeof MOTS)[number]] += r![2]!.split(', ').length;
+        return MOTS.indexOf(r![1] as (typeof MOTS)[number]);
+      });
+      expect(mots, l).toEqual([...mots].sort((x, y) => x - y)); // l'ordre des rubriques de la commande
+      expect(new Set(mots).size, l).toBe(mots.length);
+    }
+    expect(bloc[0]).toBe(ligneDuJour({ livres: sommes['livrés'], clos: sommes.clos, pousses: sommes['poussés'], enCorrection: sommes['en correction'],
+      aPousser: sommes['en attente de push'], illisibles: 0 }));
+  });
+
   it('dossier introuvable ou argument en trop : refus dit', async () => {
     const d = tempDir();
     expect((await cad(d, 'lead', 'jour', 'absent')).err).toContain('dossier introuvable');

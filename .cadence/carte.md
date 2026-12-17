@@ -960,3 +960,9 @@
 - Budget : le module bench était à 3905 lignes pour 3905 (v2/test/budget.test.ts compte `split('\n').length`, soit `wc -l` + 1 par fichier) ; la revue n'y ajoute aucune ligne : `bancsDeLigne`, `horsDevis` et `partiesDuDevis` vivent dans `scripts/temoins-calibrage.mjs` (à côté de `codeFinal`), `hooksInvalides` dans `scripts/environnement-banc.mjs`. `v2/src/bench/cli.ts` est à 400 lignes de code pour 400 (max-lines).
 - Piège de session : un hook refuse toute commande shell qui contient le nom du banc complet (D-68) ; écrire les scripts par l'outil d'écriture, pas en heredoc.
 - Tests : `v2/test/banc-rigueur-l1184.test.ts`.
+## Compteur du jour : bande, salle, journal des ouvertures (L1186, D-69, D-70, revue r1)
+
+- Écrans : `cadence lead jour [dossier] [--json]` (ligne de chiffres, puis un projet par ligne avec les **ids** des lots, rubriques vides omises) ; la même ligne sous les « ⏸ » de la bande cadence-hud (`plugins/cadence-hud/hooks/jour.tsx`) et sous le sous-titre de la salle (`src/salle/salle-jour.ts`, un fils `bin/cadence.js lead jour --json` avec `RAF_TODAY` = jour de l'horloge de la salle).
+- Workflow : chaque `GET` de la page servie (pas /vue, /flux, ni un Host refusé 403) ajoute une ligne à `$XDG_STATE_HOME/cadence/salle/ouvertures.log` ; `cadence salle --ouvertures` compte par jour. La salle est jugée sur ce compte le 23-12 (D-70).
+- Décision (revue r1) : le vrai chemin de la salle se teste dans le paquet construit (`testPackage()`), jamais depuis `src/` (pas de `dist/` : le fils y meurt toujours, et tout refus préfixé « cadence lead jour : » passait). `test/salle-jour-l1186.test.ts` y joue la lecture par défaut de `suiviDuJour` (`lireJourParCli` : succès sur trois jours, refus sur sa vraie raison) et `cadence salle --port 0` (compteur du dossier parent, journal de XDG_STATE_HOME).
+- L'exemple de `docs/lead.md#lead-jour` est tenu par `test/lead-jour-l1186.test.ts` (ids, ordre des rubriques, sommes de la première ligne).

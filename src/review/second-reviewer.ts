@@ -5,7 +5,7 @@
 // revue seule suffit et la sortie le dit. Rien de propre à un outil : la commande, sa sandbox et son plafond viennent de la config du projet.
 // Une indisponibilité ou une limite d'usage du relecteur ne bloque jamais le lot : la commande sort toujours en 0 une fois lancée. Au délai, le
 // relecteur meurt avec tous ses fils (groupe de processus) ; un délai dépassé compte au plafond, un autre échec non.
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -16,6 +16,7 @@ import { cadenceHome } from '../registre/registry.js';
 import { onTermination } from '../proc.js';
 import { ajouterAuJournal, lireJournal } from '../../scripts/journal-relectures.mjs';
 import type { SecondReglage } from '../../scripts/revue-conseillee.mjs';
+import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
 
 /** Au-delà de cette passe de revue, le second relecteur n'est jamais lancé. */
 export const PASSE_MAX = 2;
@@ -74,7 +75,7 @@ const passeDuLot = (lignes: Relecture[], repo: string, lot: string, donnee?: num
 export function fichiersARelire(plan: Plan, root: string, lot: string): string[] {
   const commits = unreviewedCommits(plan, root, lot).map((c) => c.sha);
   if (!commits.length) return [];
-  const r = spawnSync('git', ['-c', 'core.quotePath=false', 'show', '--name-only', '--format=', '-z', ...commits], { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20 });
+  const r = gitSpawnSync(['-c', 'core.quotePath=false', 'show', '--name-only', '--format=', '-z', ...commits], { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20 });
   const plane = planSideAt(root, commits[0]!, { planFile: relative(root, plan.path), config: configRel(plan, root) });
   return [...new Set(`${r.stdout ?? ''}`.split('\0').map((f) => f.trim()).filter(Boolean))].filter((f) => !plane(f)).sort();
 }

@@ -3,14 +3,15 @@
 // Ici : la lecture de la commande de reprise et le détachement sous un veilleur, partagé avec un
 // lancement --fond (un journal par run, fond-<id>.log).
 // JavaScript sans dépendance, comme scripts/attente-fin-run.mjs : v2 l'importe hors de son rootDir (le budget de lignes de v2/src, R29, garde la colle seule).
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { closeSync, existsSync, linkSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { refusReponse, refusTenuSansSession } from './environnement-run.mjs';
 import { ecrireEtat } from './cause-du-run.mjs'; // L1137
+import { gitSync } from './git-tampon.mjs';
 
 /** ../.cadence-run à côté de la racine du dépôt qui contient `cwd` : états, verrous et journaux des runs. */
-const dossierRuns = (cwd) => join(dirname(execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd, encoding: 'utf8' }).trim()), '.cadence-run');
+const dossierRuns = (cwd) => join(dirname(gitSync(['rev-parse', '--show-toplevel'], { cwd, encoding: 'utf8' }).trim()), '.cadence-run');
 
 /** `cadence run --reponse <id> "<texte>"` avec ou sans --fond (avant --reponse ou n'importe où après) ; null pour une autre commande de run. */
 export function lireReponse(a) {

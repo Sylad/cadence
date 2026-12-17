@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { currentBranch, hasTrackedChanges, tagExists } from '../git.js';
@@ -21,6 +20,7 @@ import { garderRevues, refusRevues } from './release-revues.js';
 import { gardeBancDuDepot } from './release-banc.js';
 import { lectures, refusSiChange, type Lectures } from './release-relu.js';
 import type { ReviewGuard } from '../push/push-review.js';
+import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
 
 const PACKAGE = 'package.json';
 const LOCK = 'package-lock.json';
@@ -151,8 +151,8 @@ function bumpAutrePlugin(
   const src = typeof p.source === 'string' ? p.source.replace(/^\.\//, '').replace(/\/$/, '') : '';
   const fichier = `${src}/${PLUGIN}`;
   if (!src || p.name === pluginName || !existsSync(join(root, fichier))) return null;
-  const change = spawnSync('git', ['diff', '--quiet', `v${current}`, 'HEAD', '--', src], { cwd: root }).status === 1;
-  const avant = spawnSync('git', ['show', `v${current}:${fichier}`], { cwd: root, encoding: 'utf8' });
+  const change = gitSpawnSync(['diff', '--quiet', `v${current}`, 'HEAD', '--', src], { cwd: root }).status === 1;
+  const avant = gitSpawnSync(['show', `v${current}:${fichier}`], { cwd: root, encoding: 'utf8' });
   const vAvant = avant.status === 0 ? String((JSON.parse(avant.stdout) as Json).version ?? '') : '';
   const vIci = String(readJson(root, fichier).version ?? '');
   if (!change || vIci !== vAvant || !/^\d+\.\d+\.\d+$/.test(vIci)) return null;

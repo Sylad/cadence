@@ -2,9 +2,9 @@
 // Pour chaque sortie, la base (rien fait) doit obtenir « non » et la solution de référence « oui » ; sinon la sortie ne mesure
 // aucun bras : elle est « non mesurable ». Lu par v2 (juges.ts, sequence.ts, verdict.ts) ; JavaScript sans dépendance,
 // comme scripts/verrou-banc.mjs ; déclaration : temoins-calibrage.d.mts.
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
+import { gitSpawnSync } from './git-tampon.mjs';
 
 /** Ce que chaque témoin dit au rapport, et le verdict qu'il doit obtenir. */
 export const LIBELLE_TEMOIN = { vide: 'sans changement (la base)', reference: 'solution de référence' };
@@ -49,7 +49,7 @@ export function solutionDeReference(source, base, brut) {
   }
   let panne = null;
   const git = (...a) => {
-    const r = spawnSync('git', a, { cwd: source, encoding: 'utf8' });
+    const r = gitSpawnSync(a, { cwd: source, encoding: 'utf8' });
     if (!panne && (r.error || (r.status !== 0 && r.stderr?.trim()))) panne = `git ${a[0]} dans ${source} en échec : ${(r.error?.message ?? r.stderr).trim().split('\n')[0]}`;
     return r;
   };

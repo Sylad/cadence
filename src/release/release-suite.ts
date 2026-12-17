@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RafError } from '../plan/plan.js';
 import { tagPousse } from '../repo/tenue.js';
+import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
 
 /** Ce que les étapes lisent de la release : la version et ce que le dépôt publie. */
 export interface InfoSuite {
@@ -277,7 +278,7 @@ export function sectionDe(root: string, version: string): string {
   return next ? rest.slice(0, next.index) : rest;
 }
 
-const git = (root: string, args: string[]) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+const git = (root: string, args: string[]) => gitSpawnSync(args, { cwd: root, encoding: 'utf8' });
 
 /** La note « porte et éval vertes » de la release en cours : `<version> <sha>`, dans le dossier git du dépôt (pas dans l'arbre de travail). */
 const fichierVerte = (root: string): string => resolve(root, git(root, ['rev-parse', '--git-path', 'cadence-release-verte']).stdout.trim());

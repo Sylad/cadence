@@ -5,11 +5,11 @@
 // dans son dépôt.
 //   node scripts/passes-sans-commit.mjs [--runs <dossier .cadence-run>] [--classement <fichier JSON>] [--json]
 // Sans --runs : le .cadence-run voisin du dépôt principal du script, quel que soit le dossier courant ; aucun état trouvé = erreur, code 2.
-import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lireEtats } from './passes-porte-rouge.mjs';
+import { gitSync } from './git-tampon.mjs';
 
 /** Les causes, dans l'ordre du tableau. */
 export const CAUSES = {
@@ -34,7 +34,7 @@ const SHA = /`([0-9a-f]{7,40})`|commit (?:vide )?`?([0-9a-f]{7,40})\b/g;
 const RIEN = /rien (?:modifié|changé|corrigé)[^.]*(?:ni )?commité|rien commité|pas fait de (?:nouveau )?commit|aucun nouveau commit/i;
 
 const shaPresent = (repo, sha) => {
-  try { execFileSync('git', ['-C', repo, 'cat-file', '-e', `${sha}^{commit}`], { stdio: 'ignore' }); return true; } catch { return false; }
+  try { gitSync(['-C', repo, 'cat-file', '-e', `${sha}^{commit}`], { stdio: 'ignore' }); return true; } catch { return false; }
 };
 
 /** Ce que l'état dit des commits de la passe : `oui`, `non` ou `?` ; `present` vérifie un sha dans un dépôt (git, remplaçable en test). */
@@ -87,7 +87,7 @@ export function rendre(r) {
  */
 export function dossierParDefaut(ici) {
   let principal = resolve(ici, '..');
-  try { principal = dirname(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: ici, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()); } catch { /* pas un dépôt git */ }
+  try { principal = dirname(gitSync(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: ici, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()); } catch { /* pas un dépôt git */ }
   return join(dirname(principal), '.cadence-run');
 }
 

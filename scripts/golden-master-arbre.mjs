@@ -1,14 +1,14 @@
 // Le contenu d'un arbre git pour le golden master (L1043) : une empreinte qui porte sur le contenu NORMALISÉ de chaque blob, jamais sur son sha,
 // qui change avec un chemin du cas ou la version du paquet écrits dans un fichier suivi. Utilisé par etatGit (scripts/golden-master.mjs).
-import { execFileSync } from 'node:child_process';
 import { contenuNormalise, empreinte } from './golden-master-rendu.mjs';
+import { gitSync } from './git-tampon.mjs';
 
 /** Le contenu brut de chaque blob nommé : { sha → Buffer }, lu en un appel (`git cat-file --batch`). */
 function lireBlobs(cwd, env, shas) {
   const uniques = [...new Set(shas)];
   const lus = new Map();
   if (uniques.length === 0) return lus;
-  const sortie = execFileSync('git', ['cat-file', '--batch'], { cwd, env, input: `${uniques.join('\n')}\n`, maxBuffer: 1 << 30, stdio: 'pipe' });
+  const sortie = gitSync(['cat-file', '--batch'], { cwd, env, input: `${uniques.join('\n')}\n`, maxBuffer: 1 << 30, stdio: 'pipe' });
   let i = 0;
   for (const sha of uniques) {
     const fin = sortie.indexOf(10, i);
@@ -24,7 +24,7 @@ function lireBlobs(cwd, env, shas) {
  * normalisé. `cache` (sha de blob → empreinte) sert d'un commit à l'autre d'un même état.
  */
 export function empreinteArbre(cwd, env, arbre, norm, cache = new Map()) {
-  const liste = execFileSync('git', ['-c', 'core.quotePath=false', 'ls-tree', '-r', '-z', '--full-tree', arbre], { cwd, env, encoding: 'utf8', stdio: 'pipe' });
+  const liste = gitSync(['-c', 'core.quotePath=false', 'ls-tree', '-r', '-z', '--full-tree', arbre], { cwd, env, encoding: 'utf8', stdio: 'pipe' });
   const entrees = liste.split('\0').filter(Boolean).map((l) => {
     const tab = l.indexOf('\t');
     const [mode, type, sha] = l.slice(0, tab).split(' ');
@@ -39,7 +39,7 @@ export function empreinteArbre(cwd, env, arbre, norm, cache = new Map()) {
  * dans le dépôt du cas (ni `write-tree`, ni objet).
  */
 export function empreinteIndex(cwd, env, norm, cache = new Map()) {
-  const liste = execFileSync('git', ['-c', 'core.quotePath=false', 'ls-files', '--stage', '-z'], { cwd, env, encoding: 'utf8', stdio: 'pipe' });
+  const liste = gitSync(['-c', 'core.quotePath=false', 'ls-files', '--stage', '-z'], { cwd, env, encoding: 'utf8', stdio: 'pipe' });
   const entrees = liste.split('\0').filter(Boolean).map((l) => {
     const tab = l.indexOf('\t');
     const [mode, sha, etape] = l.slice(0, tab).split(' ');

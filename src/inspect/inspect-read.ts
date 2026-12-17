@@ -1,6 +1,5 @@
 // Lecture du dossier pour `cadence inspect` : les états de `cadence run` des projets
 // du dossier, le dernier jour de runs (ou celui nommé) et les lots des plans.
-import { execFileSync } from 'node:child_process';
 import { basename, relative, sep } from 'node:path';
 import { isDay } from '../dates.js';
 import { inspectRuns, parseRetakes, runDays, tourSummary, type Inspection, type PlanLot, type Retake } from './inspect.js';
@@ -8,6 +7,7 @@ import { readRunStates } from '../perf/perf-runs.js';
 import { planLoader } from '../plan/plan-config.js';
 import { findProjects, isProject } from '../lead/lead.js';
 import { RafError } from '../plan/plan.js';
+import { gitSync } from '../../scripts/git-tampon.mjs';
 
 /**
  * Les projets du dossier (nom tel que le journal le cite, dossier). Lancé depuis un projet : aucun sous-dossier n'est
@@ -40,7 +40,7 @@ function planLotsOf(projects: Array<{ name: string; dir: string }>): PlanLot[] {
 function retakesOf(projects: Array<{ name: string; dir: string }>): Retake[] {
   return projects.flatMap(({ name, dir }) => {
     try {
-      return parseRetakes(execFileSync('git', ['log', '--format=%aI %s', '--grep=correctif du lead', '--grep=rebase du lead'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }), name);
+      return parseRetakes(gitSync(['log', '--format=%aI %s', '--grep=correctif du lead', '--grep=rebase du lead'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }), name);
     } catch {
       return [];
     }

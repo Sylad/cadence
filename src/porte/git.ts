@@ -1,8 +1,8 @@
-import { execFileSync } from 'node:child_process';
+import { gitSync } from '../../scripts/git-tampon.mjs';
 
 /** Une commande git dans `cwd`, sa sortie sans les blancs de bord ; lève si elle échoue. Commune à la porte (worktrees, intégration). */
 export function git(cwd: string, ...args: string[]): string {
-  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  return gitSync(args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
 
 /** Le message d'une commande git qui a échoué : sa sortie d'erreur (sur une ligne), à défaut le message de l'exception. */

@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process';
 import { playingDry } from './plan/plan-dry.js';
 import { readFileSync, rmSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
+import { gitSync } from '../scripts/git-tampon.mjs';
 
 export interface Commit {
   sha: string;
@@ -11,8 +11,8 @@ export interface Commit {
 }
 
 export function git(cwd: string, args: string[]): string {
-  // Le journal complet d'un gros dépôt dépasse le Mo par défaut : sans marge, il serait lu comme vide.
-  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1024 * 1024 * 1024 });
+  // Le journal complet d'un gros dépôt dépasse le Mo par défaut : gitSync garde 1 Gio (L1215), sans quoi il serait lu comme vide.
+  return gitSync(args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
 export function gitRoot(cwd: string): string | null {
@@ -151,8 +151,8 @@ export function preloadChangedFiles(cwd: string, shas: string[]): void {
   let out: string;
   try {
     const args = ['-c', 'core.quotepath=off', 'log', '--no-walk=unsorted', '--stdin', '--root', '--no-renames', '--format=%x01%H', '--name-only', '-z'];
-    out = execFileSync('git', args, {
-      cwd, encoding: 'utf8', input: missing.join('\n') + '\n', stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 1024 * 1024 * 1024,
+    out = gitSync(args, {
+      cwd, encoding: 'utf8', input: missing.join('\n') + '\n', stdio: ['pipe', 'pipe', 'pipe'],
     });
   } catch {
     return;
@@ -181,7 +181,7 @@ export function blobs(cwd: string, ids: string[]): Map<string, string> {
   if (ids.length === 0) return out;
   let buf: Buffer;
   try {
-    buf = execFileSync('git', ['cat-file', '--batch'], { cwd, input: `${ids.join('\n')}\n`, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 1024 * 1024 * 1024 });
+    buf = gitSync(['cat-file', '--batch'], { cwd, input: `${ids.join('\n')}\n`, stdio: ['pipe', 'pipe', 'pipe'] });
   } catch {
     return out;
   }
@@ -363,7 +363,7 @@ export const PROGRAM_COMMIT_VAR = 'CADENCE_COMMIT_PROGRAMME';
 /** `git commit <args>` fait par un programme de cadence (hooks actifs, marqué `PROGRAM_COMMIT_VAR`) ; lève comme `git`. */
 function commitAsProgram(cwd: string, args: string[]): string {
   if (playingDry()) return ''; // un jeu à blanc ne commite jamais
-  return execFileSync('git', ['commit', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, [PROGRAM_COMMIT_VAR]: '1' } });
+  return gitSync(['commit', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, [PROGRAM_COMMIT_VAR]: '1' } });
 }
 
 /** Commit de `paths` seuls (à chemin explicite : le reste de l'index n'y entre pas). Rend le sha court. Lève l'erreur de git (hook refusé compris). */

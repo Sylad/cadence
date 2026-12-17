@@ -6,6 +6,7 @@ import { parse } from 'yaml';
 import { RafError } from '../plan/plan.js';
 import { isObject } from '../config/yaml-keys.js';
 import { queueSortie, texteSortie, type Sortie } from './release-fumee.js';
+import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
 
 /**
  * 7 versions cassées sur 10 relevées l'ont été dans la CI de
@@ -306,10 +307,10 @@ function environnementCI(tmp: string, clone: string, version: string): NodeJS.Pr
 
 /** Le clone neuf, détaché sur HEAD, avec le commit de version et son tag : ce que le checkout de la CI verra. */
 function clonerCommitDeVersion(root: string, clone: string, cv: CommitDeVersion): void {
-  const g = (...a: string[]) => spawnSync('git', ['-c', 'gc.auto=0', '-c', 'maintenance.auto=false', ...a], { cwd: clone, encoding: 'utf8' });
-  const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' });
+  const g = (...a: string[]) => gitSpawnSync(['-c', 'gc.auto=0', '-c', 'maintenance.auto=false', ...a], { cwd: clone, encoding: 'utf8' });
+  const head = gitSpawnSync(['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' });
   if (head.status !== 0) throw refus('git rev-parse HEAD', head);
-  const cl = spawnSync('git', ['clone', '-q', '--no-hardlinks', root, clone], { encoding: 'utf8' });
+  const cl = gitSpawnSync(['clone', '-q', '--no-hardlinks', root, clone], { encoding: 'utf8' });
   if (cl.status !== 0) throw refus('git clone --no-hardlinks du dépôt', cl);
   const co = g('checkout', '-q', '--detach', head.stdout.trim());
   if (co.status !== 0) throw refus(`git checkout ${head.stdout.trim().slice(0, 12)} dans le clone (HEAD n'est pas sur une branche ?)`, co);

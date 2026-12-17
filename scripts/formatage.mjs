@@ -2,8 +2,8 @@
 // Spotless ou google-java-format (Java) — et joué en vérification, sans écrire ; chaque fichier non formaté compte `fichier|format` (1), un fichier que le
 // formateur ne sait pas lire `fichier|syntax-error`. Le formateur détecté est un outil de plus de la clé analyse:, jugé par le même cliquet que les
 // autres (ligne de base .cadence/analyse/format-<formateur>.json, adoption déclarée, identité gardée). Rien de propre à un dépôt : docs/analyse.md#formatting.
-import { spawnSync } from 'node:child_process';
 import { isAbsolute, join, relative } from 'node:path';
+import { gitSpawnSync } from './git-tampon.mjs';
 
 const ajouter = (m, cle, n = 1) => { m[cle] = (m[cle] ?? 0) + n; };
 const chemin = (racine, dir, p) => relative(racine, isAbsolute(p) ? p : join(racine, dir, p)).split('\\').join('/');
@@ -105,7 +105,7 @@ const EXT_PRETTIER_FORMATE = new Set(['js', 'cjs', 'mjs', 'jsx', 'ts', 'cts', 'm
  * chaque `.prettierignore` avec la syntaxe de .gitignore, relatif à son dossier (celui de la racine de l'outil, le seul que Prettier lit en pratique).
  */
 function horsPrettier(racine, dir) {
-  const r = spawnSync('git', ['ls-files', '-z', '-c', '-i', '--exclude-per-directory=.prettierignore', '--', dir], { cwd: racine, encoding: 'utf8', maxBuffer: 256 << 20 });
+  const r = gitSpawnSync(['ls-files', '-z', '-c', '-i', '--exclude-per-directory=.prettierignore', '--', dir], { cwd: racine, encoding: 'utf8', maxBuffer: 256 << 20 });
   if (r.status !== 0) throw new Error(`git ls-files (.prettierignore) a échoué dans ${racine} : ${r.stderr?.trim() || r.error?.message}`);
   return new Set(r.stdout.split('\0').filter(Boolean));
 }

@@ -81,7 +81,7 @@ function installation() {
   const r = tmp(), depot = join(r, 'projets', 'depot');
   mkdirSync(join(depot, 'scripts'), { recursive: true });
   mkdirSync(join(depot, 'docs', 'etudes'), { recursive: true });
-  for (const f of ['passes-sans-commit.mjs', 'passes-porte-rouge.mjs']) cpSync(join(SCRIPTS, f), join(depot, 'scripts', f));
+  for (const f of ['passes-sans-commit.mjs', 'passes-porte-rouge.mjs', 'git-tampon.mjs']) cpSync(join(SCRIPTS, f), join(depot, 'scripts', f));
   writeFileSync(join(depot, 'docs', 'etudes', 'passes-sans-commit-2026-12-02.json'), JSON.stringify({ 'run:r1/porte-1': { cause: 'charge', commit: 'aucun' } }));
   git(depot, 'init', '-q', '-b', 'main');
   git(depot, 'add', '.');

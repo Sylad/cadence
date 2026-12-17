@@ -1,7 +1,6 @@
 // L1073 : ce que la porte de livraison (`cadence verify --gate`) lit du cadence.yaml, en un seul endroit, pour que le tirage (`cadence suivant`,
 // le moteur de lots) juge un projet avec les règles de la porte du lead. Vécu 04-12 (evatosorus L57) : porte.testReplay sur une porte composée,
 // accepté par la porte du run distant (cadence 2.0.x), refusé à la livraison par celle du lead (code 2) après un run vert.
-import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { plafondMemoireDuFichier } from '../../scripts/plafond-memoire.mjs';
@@ -9,6 +8,7 @@ import { RafError } from '../plan/plan-types.js';
 import { lireCopie, texteAuSha } from '../verify/config-au-sha.js';
 import { readVerifyConfig, type VerifyConfig } from '../verify/verify-config.js';
 import { PorteRefusee, readPorteConfig, type PorteConfig } from './porte-config.js';
+import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
 
 /** Ce que `verify --gate` lit du cadence.yaml : la porte, `verify:` et `run.memoryMax` (défaut 8G, CADENCE_MEMORY_MAX le remplace). */
 interface ConfigDeLaPorte {
@@ -39,7 +39,7 @@ export function raisonDuRefus(e: unknown, fichier: string): string {
 
 /** Le sha court de HEAD dans `racine`, ou null (pas un dépôt git, ou dépôt sans commit). */
 function teteDe(racine: string): string | null {
-  const r = spawnSync('git', ['rev-parse', '--verify', '-q', 'HEAD^{commit}'], { cwd: racine, encoding: 'utf8' });
+  const r = gitSpawnSync(['rev-parse', '--verify', '-q', 'HEAD^{commit}'], { cwd: racine, encoding: 'utf8' });
   return r.status === 0 ? r.stdout.trim() : null;
 }
 

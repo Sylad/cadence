@@ -3,10 +3,10 @@
 // le brief demande donc l'entrée écrite à la main (sans commande cadence), et la fin du run dit « Nouveautés manquante » quand aucune entrée du commit du
 // run ne cite le lot, sans bloquer l'intégration. Générique : le plan est lu comme src/plan/plan-config.ts le décrit (`plan`, `plan.lots`, `plan.fields`), le
 // dossier des entrées est celui de `cadence news` (docs/nouveautes, src/cli/context.ts). JavaScript, comme scripts/commandes-du-brief.mjs : v2 l'importe.
-import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
+import { gitSpawnSync } from './git-tampon.mjs';
 
 /** Le dossier des entrées Nouveautés, relatif au dépôt (défaut de `cadence news`, src/cli/context.ts). */
 export const DOSSIER_NOUVEAUTES = 'docs/nouveautes';
@@ -72,7 +72,7 @@ export function consigneNouveautes(lot, { maintenant = new Date(), regenere = fa
   return `${lignes.join('\n')}\n\n`;
 }
 
-const git = (cwd, ...a) => spawnSync('git', ['-c', 'core.quotePath=false', ...a], { cwd, encoding: 'utf8', maxBuffer: 64 << 20 });
+const git = (cwd, ...a) => gitSpawnSync(['-c', 'core.quotePath=false', ...a], { cwd, encoding: 'utf8', maxBuffer: 64 << 20 });
 const FRONT = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
 
 /**

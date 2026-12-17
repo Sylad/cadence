@@ -14,6 +14,7 @@ import { ecrireGels, gelerAuPremierPassage, LIGNE_GEL } from './formatage-gel.mj
 import { configChangee, differences, fichiersDifferents, lireSiPresent, planNatif } from './lot-de-config.mjs';
 import { refusDErreur, rejouerOutil } from './signal-porte.mjs';
 import { comparer, comparerMigration, creerLien, ligne, lireEslint, lireRef, neufsAuDessus, remontees, retardSurBranche, serialiser } from './qualite.mjs';
+import { gitSpawnSync } from './git-tampon.mjs';
 
 /** Le chemin de ce script : la porte de cadence run le lance par lui (`node <script> --contre <cible>`). */
 export const SCRIPT = fileURLToPath(import.meta.url);
@@ -218,7 +219,7 @@ const DIRECTIVES = {
  */
 export function lireDirectives(racine, dir, format) {
   const [extension, motifs, horsFormateur] = DIRECTIVES[format];
-  const r = spawnSync('git', ['ls-files', '-z', '--', dir, ':(top,exclude).cadence'], { cwd: racine, encoding: 'utf8', maxBuffer: 256 << 20 });
+  const r = gitSpawnSync(['ls-files', '-z', '--', dir, ':(top,exclude).cadence'], { cwd: racine, encoding: 'utf8', maxBuffer: 256 << 20 });
   if (r.status !== 0) throw new Error(`git ls-files a échoué dans ${racine} : ${r.stderr?.trim() || r.error?.message}`);
   const ignores = horsFormateur?.(racine, dir) ?? new Set();
   const m = {};
@@ -274,7 +275,7 @@ const ecrire = (f, m) => { mkdirSync(dirname(f), { recursive: true }); writeFile
  * d'un dépôt, `--grep '^Analyse-config:'` ses changements de config déclarés.
  */
 function declarations(racine, contre, cle) {
-  const r = spawnSync('git', ['log', '--format=%h%x00%B%x01', `${contre}..HEAD`], { cwd: racine, encoding: 'utf8', maxBuffer: 64 << 20 });
+  const r = gitSpawnSync(['log', '--format=%h%x00%B%x01', `${contre}..HEAD`], { cwd: racine, encoding: 'utf8', maxBuffer: 64 << 20 });
   if (r.status !== 0) throw new Error(`git log ${contre}..HEAD a échoué : ${r.stderr?.trim() || r.error?.message}`);
   const m = new Map();
   for (const bloc of r.stdout.split('\x01')) {
@@ -545,12 +546,11 @@ function garder(io, o, tous, parse, ref) {
  * commit sans parent n'a rien à quoi se comparer : null.
  */
 export function departEgalHead(racine, ref, outils) {
-  const git = (...args) => spawnSync('git', args, { cwd: racine, encoding: 'utf8' });
+  const git = (...args) => gitSpawnSync(args, { cwd: racine, encoding: 'utf8' });
   const head = git('rev-parse', '--verify', '--quiet', 'HEAD').stdout.trim();
-  const mb = git('merge-base', 'HEAD', ref);
-  if (!head || mb.status !== 0 || mb.stdout.trim() !== head) return null;
   const parent = git('rev-parse', '--verify', '--quiet', 'HEAD^').stdout.trim();
-  if (!parent) return null;
+  const mb = git('merge-base', 'HEAD', ref);
+  if (!head || !parent || mb.status !== 0 || mb.stdout.trim() !== head) return null;
   const lire = (sha, chemin) => { const r = git('show', `${sha}:${chemin}`); if (r.status !== 0) return null; try { return JSON.parse(r.stdout); } catch { return {}; } };
   const relevees = [];
   const nees = [];

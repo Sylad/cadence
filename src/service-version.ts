@@ -1,12 +1,12 @@
 // La copie de cadence en service (~/.local/share/cadence/service) ne suit pas seule les publications : `npm run service` refuse
 // tout sha qui a des lots non clos dessous. Le cadence et le raf du PATH peuvent ainsi rester plusieurs versions derrière la dernière publiée.
 // `lead tour` et `session start` comparent la version en service au dist-tag `latest` du registre et disent ⚠ avec la commande qui la met à jour.
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { distTags } from './release/release-stable.js';
+import { gitSync } from '../scripts/git-tampon.mjs';
 
 /** La version de cadence que lance le PATH : la copie en service, sinon une installation npm globale. */
 interface ServedCadence {
@@ -39,7 +39,7 @@ function readPkg(dir: string): { name: string; version: string } | null {
 /** Le dépôt principal d'un worktree (`git rev-parse --git-common-dir`), ou undefined. */
 function mainRepo(dir: string): string | undefined {
   try {
-    const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5_000 }).trim();
+    const common = gitSync(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5_000 }).trim();
     return common.endsWith('/.git') ? dirname(common) : undefined;
   } catch {
     return undefined;

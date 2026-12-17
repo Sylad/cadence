@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { join, posix } from 'node:path';
@@ -8,6 +7,7 @@ import type { Ref } from '../plan/plan.js';
 import { estNegative } from '../spec.js';
 import { ficheAvantCritereNegatif, SEUIL_CRITERE_NEGATIF } from '../spec-montee.js';
 import { listAcceptations, parseAcceptation, type Acceptation } from './accept.js';
+import { gitSync } from '../../scripts/git-tampon.mjs';
 
 // Les règles dont un lot doit les tests sur une fiche partagée par plusieurs lots (fiche accept-regles-du-lot, issue #25).
 
@@ -28,11 +28,11 @@ interface Jugement {
   fiche: string;
 }
 
-const git = (repo: string, ...args: string[]): string => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
+const git = (repo: string, ...args: string[]): string => gitSync(args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
 
 const gitOk = (repo: string, ...args: string[]): boolean => {
   try {
-    execFileSync('git', args, { cwd: repo, stdio: 'ignore' });
+    gitSync(args, { cwd: repo, stdio: 'ignore' });
     return true;
   } catch {
     return false;

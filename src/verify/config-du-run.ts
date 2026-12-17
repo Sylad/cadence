@@ -1,9 +1,9 @@
 // L1073 : ce que la porte de `cadence run` fait du cadence.yaml du commit qu'elle intègre, jugé par la porte de livraison du lead (`refusAuCommit`, la
 // fonction de `cadence verify --gate`). Vécu 04-12 (evatosorus L57) : porte.testReplay sur une porte composée, accepté par la porte du run, refusé par
 // celle du lead (code 2) à la livraison, après un run vert. Chargé par la porte du run par scripts/config-du-lead.mjs, depuis le même paquet.
-import { spawnSync } from 'node:child_process';
 import { lireConfigDeLaPorte, raisonDuRefus } from '../porte/porte-du-lead.js';
 import { lireCopie, texteAuSha } from './config-au-sha.js';
+import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
 
 type Juge = (racine: string, rev: string) => string | null;
 type Lieu = { worktree: string; cible: string };
@@ -14,7 +14,7 @@ type Lieu = { worktree: string; cible: string };
  * refuse la config ne doit pas exister. Un commit ou un blob illisible est un refus qui le dit, jamais « accepté ».
  */
 export function refusAuCommit(racine: string, rev: string): string | null {
-  const r = spawnSync('git', ['rev-parse', '--verify', '-q', `${rev}^{commit}`], { cwd: racine, encoding: 'utf8' });
+  const r = gitSpawnSync(['rev-parse', '--verify', '-q', `${rev}^{commit}`], { cwd: racine, encoding: 'utf8' });
   if (r.status !== 0) return `commit ${rev} introuvable dans ${racine}`;
   const sha = r.stdout.trim();
   const nom = `cadence.yaml de ${sha.slice(0, 7)}`;

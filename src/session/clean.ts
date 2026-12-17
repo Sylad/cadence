@@ -1,8 +1,8 @@
 import { lstatSync, readdirSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { diffDays, toDay, type Day } from '../dates.js';
+import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
 
 /*
  * Nettoyage proposé à la clôture : une règle unique, « mesurer entièrement ou ne pas proposer ». Un élément n'est
@@ -178,7 +178,7 @@ function gitTracking(path: string): 'tracked' | 'untracked' | null {
   }
   const inRepo = underGit(dir);
   if (inRepo !== true) return inRepo === false ? 'untracked' : null;
-  const r = spawnSync('git', ['--literal-pathspecs', 'ls-files', '-z', '--', basename(path)], {
+  const r = gitSpawnSync(['--literal-pathspecs', 'ls-files', '-z', '--', basename(path)], {
     cwd: dir,
     encoding: 'utf8',
     env: gitEnv(),

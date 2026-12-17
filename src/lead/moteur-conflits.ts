@@ -11,6 +11,7 @@ import { isObject, list, readYamlKey } from '../config/yaml-keys.js';
 import { docSyncSet } from '../docsync/docsync.js';
 import { PROGRAM_COMMIT_VAR, tryGit } from '../git.js';
 import { RafError } from '../plan/plan-types.js';
+import { GIT_MAX_BUFFER, gitSpawnSync } from '../../scripts/git-tampon.mjs';
 
 /** Une entrée de la clé `conflicts` : les fichiers (motifs de chemin) que `command` sait fusionner. */
 interface Resolveur { paths: string[]; command: string }
@@ -44,7 +45,8 @@ interface Depot { depot: string; env: NodeJS.ProcessEnv }
 
 /** Joue la commande dans le dépôt (commit marqué programme de cadence) ; rend la cause d'un échec, null si elle réussit. `delai` : celui du résolveur. */
 function lancer(d: Depot, cmd: string, args: string[], delai?: number): string | null {
-  const c = spawnSync(cmd, args, { cwd: d.depot, env: { ...d.env, [PROGRAM_COMMIT_VAR]: '1' }, encoding: 'utf8', ...(delai ? { timeout: delai } : {}) });
+  const env = { ...d.env, [PROGRAM_COMMIT_VAR]: '1' };
+  const c = spawnSync(cmd, args, { cwd: d.depot, env, encoding: 'utf8', maxBuffer: GIT_MAX_BUFFER, ...(delai ? { timeout: delai } : {}) });
   if (c.status === 0) return null;
   return derniere(`${c.stdout ?? ''}${c.stderr ?? ''}`) || (c.error ? c.error.message : `code ${c.status}`);
 }
@@ -108,7 +110,7 @@ export function reporterCommits(d: Depot, commits: string[]): { echec: string | 
     const refus = reglerArret(d, fichiers, cle, regles);
     if (refus) return { echec: refus, regles: [] };
     // tout ce que le commit apportait est déjà sur la branche : le commit vide est sauté
-    const vide = spawnSync('git', ['diff', '--cached', '--quiet'], { cwd: d.depot }).status === 0;
+    const vide = gitSpawnSync(['diff', '--cached', '--quiet'], { cwd: d.depot }).status === 0;
     echec = lancer(d, 'git', vide ? ['cherry-pick', '--skip'] : ['-c', 'core.editor=true', 'cherry-pick', '--continue']);
   }
   return { echec, regles: echec ? [] : [...regles] };

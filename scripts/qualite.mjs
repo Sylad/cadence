@@ -8,6 +8,7 @@ import { basename, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { codeDeSignal, signalDit } from './signal-porte.mjs';
 import { configChangee, declarationsEnChemin, differences, ecartsALaMesure, fichiersDifferents, haussesDeConfig, lireSiPresent, lotDeConfigQuiMonte, lotsDeConfig, mesurerAuCommit } from './lot-de-config.mjs';
+import { gitSpawnSync } from './git-tampon.mjs';
 
 export const BASELINE = 'qualite-baseline.json';
 
@@ -293,13 +294,13 @@ export function mesurer(racine) {
 
 /** Le point de départ du lot : au merge-base de HEAD et de `ref`, la ligne de base (null si elle n'y existait pas encore), `existe(chemin)` (vrai pour un fichier qui y était, erreur si git ne rend pas l'arbre), `contenu(chemin)` (son contenu, null s'il n'y était pas, erreur si git échoue) et `config(chemin)` (son contenu, null s'il n'y était pas). */
 export function lireRef(racine, ref, { plage = false } = {}) {
-  const git = (...args) => spawnSync('git', args, { cwd: racine, encoding: 'utf8' });
+  const git = (...args) => gitSpawnSync(args, { cwd: racine, encoding: 'utf8' });
   const mb = git('merge-base', 'HEAD', ref);
   if (mb.status !== 0) throw new Error(`référence « ${ref} » introuvable (git merge-base HEAD ${ref}) : ${mb.stderr?.trim() || mb.error?.message || 'pas de dépôt git ?'}`);
   const sha = mb.stdout.trim();
   const show = git('show', `${sha}:${BASELINE}`);
   // présent dans l'arbre du départ : `ls-tree` lit l'arbre, pas le blob — un blob perdu (clone partiel) ne passe pas pour un fichier absent
-  const dansArbre = (chemin, opts = {}) => { const r = spawnSync('git', ['ls-tree', '-z', sha, '--', chemin], { cwd: racine, encoding: 'utf8', ...opts }); return r.error || r.status !== 0 ? undefined : r.stdout !== ''; };
+  const dansArbre = (chemin, opts = {}) => { const r = gitSpawnSync(['ls-tree', '-z', sha, '--', chemin], { cwd: racine, encoding: 'utf8', ...opts }); return r.error || r.status !== 0 ? undefined : r.stdout !== ''; };
   const config = (chemin) => { const r = git('show', `${sha}:${chemin}`); return r.status === 0 ? r.stdout : null; };
   // le contenu d'un fichier du départ : null s'il n'y était pas, une erreur (code 2) si git ne le rend pas — jamais un faux « pas de lien »
   const illisible = (chemin) => new Error(`Qualité : le contenu de ${chemin} au point de départ ${ref} est illisible (git show a échoué) : le lien des fichiers neufs ne peut pas être établi.`);
@@ -310,7 +311,7 @@ export function lireRef(racine, ref, { plage = false } = {}) {
     const present = dansArbre(chemin, opts);
     if (present === undefined) throw illisible(chemin);
     if (!present) return null;
-    const r = spawnSync('git', ['show', `${sha}:${chemin}`], { cwd: racine, encoding: 'utf8', ...opts });
+    const r = gitSpawnSync(['show', `${sha}:${chemin}`], { cwd: racine, encoding: 'utf8', ...opts });
     if (r.error || r.status !== 0) throw illisible(chemin);
     return r.stdout;
   };
@@ -377,7 +378,7 @@ const gitignoresImbriques = (racine, ref) => {
   // un .gitignore posé dans un dossier ignoré par une règle d'AILLEURS (généré, non suivi) ne change rien à ce que knip et jscpd
   // mesurent ; celui qui s'ignore lui-même (`*`) est une vraie règle neuve et reste compté. check-ignore -v cite aussi le chemin
   // qu'un motif de négation (`!.gitignore`) remet dans le dépôt : lui n'est PAS ignoré, il reste compté
-  const ignores = ici.length ? spawnSync('git', ['check-ignore', '-v', '-z', '--stdin'], { cwd: racine, input: ici.join('\0'), encoding: 'utf8' }) : null;
+  const ignores = ici.length ? gitSpawnSync(['check-ignore', '-v', '-z', '--stdin'], { cwd: racine, input: ici.join('\0'), encoding: 'utf8' }) : null;
   const exclus = new Set();
   if (ignores?.status === 0) {
     const champs = ignores.stdout.split('\0'); // source, ligne, motif, chemin
@@ -405,7 +406,7 @@ const jeuQualite = (racine, ref) => ({
 
 /** Les motifs actifs de .git/info/exclude (hors commentaires et lignes vides) ; vide hors dépôt git ou sans ce fichier. */
 function exclusLocaux(racine) {
-  const r = spawnSync('git', ['rev-parse', '--git-path', 'info/exclude'], { cwd: racine, encoding: 'utf8' });
+  const r = gitSpawnSync(['rev-parse', '--git-path', 'info/exclude'], { cwd: racine, encoding: 'utf8' });
   const chemin = r.status === 0 ? resolve(racine, r.stdout.trim()) : null;
   if (!chemin || !existsSync(chemin)) return [];
   return readFileSync(chemin, 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
@@ -428,9 +429,8 @@ const lienDe = (racine, ref) => (ref?.base && ref.contenu ? creerLien(ref.base, 
  */
 export function retardSurBranche(racine, ref) {
   const local = /^origin\/(.+)$/.exec(ref)?.[1];
-  if (!local) return null;
-  const git = (...args) => spawnSync('git', args, { cwd: racine, encoding: 'utf8' });
-  if (git('rev-parse', '--verify', '--quiet', `refs/heads/${local}`).status !== 0) return null;
+  const git = (...args) => gitSpawnSync(args, { cwd: racine, encoding: 'utf8' });
+  if (!local || git('rev-parse', '--verify', '--quiet', `refs/heads/${local}`).status !== 0) return null;
   const n = Number(git('rev-list', '--count', `${ref}..refs/heads/${local}`).stdout);
   if (!n) return null;
   return { code: 1, texte: `${ref} est en retard de ${n} commit${n > 1 ? 's' : ''} sur ${local} : le cliquet le comparerait à un départ plus ancien que celui du lot (faux refus). Pousser ${local} (git push origin ${local}), ou comparer au départ du lot : node scripts/qualite.mjs --contre ${local}.` };
@@ -439,7 +439,7 @@ export function retardSurBranche(racine, ref) {
 /** La référence à laquelle un test compare le lot : `origin/main` (comme la CI) quand il est à jour, sinon `main`, le départ du lot (comme la porte).
  * Aussi `main` quand `origin/main` n'existe pas (clone d'un paquet git dont le remote porte un autre nom, comme un banc détaché sur mini-blue). */
 export const refDepartLot = (racine, branche = 'main') => {
-  const existe = spawnSync('git', ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branche}`], { cwd: racine, encoding: 'utf8' }).status === 0;
+  const existe = gitSpawnSync(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branche}`], { cwd: racine, encoding: 'utf8' }).status === 0;
   return !existe || retardSurBranche(racine, `origin/${branche}`) ? branche : `origin/${branche}`;
 };
 

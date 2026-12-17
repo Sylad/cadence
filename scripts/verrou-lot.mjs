@@ -6,10 +6,10 @@
 // fait depuis ce verrou exact. La marque vit dans node_modules et tient à ce node_modules (revue L963) : une marque commune au dépôt, hors de
 // node_modules, faisait sauter npm ci à une copie jetable de verify --gate dont les node_modules, recopiés de l'arbre principal, ne venaient pas
 // de ce verrou. JavaScript sans dépendance, lu par environnement-porte.mjs ; sa déclaration est verrou-lot.d.mts.
-import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import { gitSpawnSync } from './git-tampon.mjs';
 
 /** Dans node_modules, l'empreinte du verrou depuis lequel la porte y a joué npm ci et du node_modules qui en est sorti. */
 export const MARQUE = '.cadence-verrou';
@@ -33,7 +33,7 @@ function empreinte(dossier) {
   for (const f of ['package-lock.json', 'package.json', join('node_modules', '.package-lock.json')]) h.update(lire(join(dossier, f)) ?? '').update('\0');
   return h.digest('hex');
 }
-const existe = (racine, ref) => spawnSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd: racine }).status === 0;
+const existe = (racine, ref) => gitSpawnSync(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd: racine }).status === 0;
 
 /** La référence contre laquelle verify --gate lit les verrous changés : origin/HEAD, origin/main, main, origin/master ou master ; null hors d'un dépôt. */
 export function referenceParDefaut(racine) {
@@ -51,7 +51,7 @@ export function verrouChange(racine, dossier, reference) {
   if (!verrou || lire(join(dossier, 'node_modules', MARQUE))?.toString().trim() === empreinte(dossier)) return null;
   if (!existe(racine, reference)) return null;
   const chemin = relative(racine, join(dossier, 'package-lock.json')).split(sep).join('/');
-  const r = spawnSync('git', ['show', `${reference}:./${chemin}`], { cwd: racine, maxBuffer: 1 << 28 });
+  const r = gitSpawnSync(['show', `${reference}:./${chemin}`], { cwd: racine, maxBuffer: 1 << 28 });
   return r.status === 0 && r.stdout.equals(verrou) ? null : reference;
 }
 

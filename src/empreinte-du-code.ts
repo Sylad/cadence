@@ -6,11 +6,11 @@
 // - Copie git qui tourne compilée : une source plus récente que son dist/ (git pull sans `npm run prepare`) est une erreur qui le dit, pas une
 //   empreinte que le code exécuté n'a pas. Seules les dates sont lues dans dist/, jamais un contenu.
 // - Paquet publié (pas de .git) : pas de sources suivies, donc pas d'empreinte ; le numéro seul, et la commande dit pourquoi.
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gitSync } from '../scripts/git-tampon.mjs';
 
 /** Les sources exécutées, toujours : le reste vient de `files` du package.json (les scripts publiés, pas les outils de test de scripts/). */
 const SOURCES = ['bin', 'src', 'v2/src', 'package-lock.json'];
@@ -37,7 +37,7 @@ function sourcesSuivies(racine: string): string[] | null {
   const pkg = JSON.parse(readFileSync(join(racine, 'package.json'), 'utf8')) as { files?: string[] };
   const chemins = [...SOURCES, ...(pkg.files ?? []).filter((f) => f.startsWith('scripts/'))];
   try {
-    const sortie = execFileSync('git', ['ls-files', '-z', '--', ...chemins], {
+    const sortie = gitSync(['ls-files', '-z', '--', ...chemins], {
       cwd: racine, encoding: 'utf8', env: envSansGit(), stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024,
     });
     return sortie.split('\0').filter(Boolean).sort();

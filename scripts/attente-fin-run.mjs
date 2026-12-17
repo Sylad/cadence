@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { PLAN_EN_ATTENTE } from './arbre-non-commite.mjs';
+import { gitSpawnSync } from './git-tampon.mjs';
 
 // Le raf du paquet, comme v2/src/run/run.ts (un test passe le sien).
 const RAF = fileURLToPath(new URL('../bin/raf.js', import.meta.url));
@@ -126,7 +127,7 @@ export function sousTachesDesCommits(e, depuis, raf = RAF) {
   CHAMPS.forEach((c) => delete e[c]);
   if (!e.lot) return;
   // `-z` : les messages sont séparés par un NUL, qu'aucun message ne peut porter (revue r2 : un 0x1e copié dans un corps ouvrait un faux message).
-  const log = spawnSync('git', ['log', '--reverse', '-z', '--format=%B', `${depuis}..HEAD`], { cwd: e.worktree, encoding: 'utf8', maxBuffer: 1 << 30 });
+  const log = gitSpawnSync(['log', '--reverse', '-z', '--format=%B', `${depuis}..HEAD`], { cwd: e.worktree, encoding: 'utf8', maxBuffer: 1 << 30 });
   if (log.status !== 0) {
     e.sous_taches_non_lues = `git log : ${`${log.stderr ?? ''}`.trim().split('\n')[0] || log.error?.message || `code ${log.status ?? log.signal}`}`;
     return;

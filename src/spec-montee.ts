@@ -1,8 +1,8 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { critereNegatifManquant } from './spec.js';
+import { gitSync } from '../scripts/git-tampon.mjs';
 
 // Chemin de montée du critère négatif (D-27, L759) : une fiche d'avant la règle est avertie, une fiche neuve est refusée.
 
@@ -12,7 +12,7 @@ import { critereNegatifManquant } from './spec.js';
  */
 export const SEUIL_CRITERE_NEGATIF = '2026-12-07';
 
-const git = (cwd: string, args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const git = (cwd: string, args: string[]): string => gitSync(args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
 /** Les commits où l'historique d'un clone superficiel s'arrête (fichier `shallow` du dépôt) ; vide dans un clone complet. */
 function bordsSuperficiels(top: string): Set<string> {

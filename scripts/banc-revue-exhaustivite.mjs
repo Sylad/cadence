@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lireSortie } from './environnement-banc.mjs';
+import { gitSpawnSync } from './git-tampon.mjs';
 
 const RACINE = join(fileURLToPath(import.meta.url), '..', '..');
 export const DOSSIER_CAS = join(RACINE, 'docs/mesures/revue-exhaustivite-l968/cas');
@@ -32,7 +33,7 @@ export function lireCas(dossier = DOSSIER_CAS) {
 }
 
 const git = (cwd, ...args) => {
-  const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  const r = gitSpawnSync(args, { cwd, encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`git ${args.join(' ')} : ${r.stderr.trim()}`);
   return r.stdout.trim();
 };

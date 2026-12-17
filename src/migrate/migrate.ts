@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { docSyncSet } from '../docsync/docsync.js';
@@ -7,6 +6,7 @@ import { readMigrateConfig } from './migrate-config.js';
 import { gitRoot, isTracked } from '../git.js';
 import { RafError } from '../plan/plan.js';
 import { migrerPorte } from '../../scripts/cle-porte.mjs';
+import { gitSync } from '../../scripts/git-tampon.mjs';
 
 /** L'historique n'est pas un lecteur : journaux de commits, journaux ndjson et fichiers d'exécution de `.cadence/`. */
 const HISTORY = ['**/CHANGELOG*', '**/*.ndjson', '.cadence/**'];
@@ -72,7 +72,7 @@ export interface Migration {
 /** Les fichiers à lire : ceux que git suit, ou tout le dossier (sans .git ni node_modules) hors d'un dépôt. */
 export function candidates(root: string): string[] {
   if (gitRoot(root) === root) {
-    return execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 30 })
+    return gitSync(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 30 })
       .split('\0')
       .filter((f) => f !== '' && existsSync(join(root, f)));
   }
@@ -240,7 +240,7 @@ export function unhandledError(m: Migration): RafError | null {
 export function applyMigration(root: string, m: Migration): void {
   if (m.move) {
     mkdirSync(join(root, dirname(PLAN_DEFAULT)), { recursive: true });
-    if (m.move === 'git mv') execFileSync('git', ['mv', '--', PLAN_LEGACY, PLAN_DEFAULT], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+    if (m.move === 'git mv') gitSync(['mv', '--', PLAN_LEGACY, PLAN_DEFAULT], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
     else renameSync(join(root, PLAN_LEGACY), join(root, PLAN_DEFAULT));
   }
   for (const r of m.readers) {

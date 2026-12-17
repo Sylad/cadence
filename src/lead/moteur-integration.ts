@@ -24,6 +24,7 @@ import { bancDu } from '../plan/banc-preuve.js';
 import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
 import { reporterCommits } from './moteur-conflits.js';
 import { cleLot, ecrireEtat, journaliser, jourLocal, lireJournal, porteurIci, type EtatMoteur, type Lance } from './moteur-etat.js';
+import { GIT_MAX_BUFFER } from '../../scripts/git-tampon.mjs';
 
 /** Ce qu'une commande `raf` ou `cadence` a rendu : son code, sa sortie (stdout et stderr), `horsDelai` quand elle a été tuée au délai. */
 export interface Rendu { code: number; sortie: string; horsDelai?: boolean }
@@ -200,7 +201,7 @@ type Issue = { sha: string; dit: string; refaire?: boolean } | { suite: string; 
 
 /** Joue `args` (git ou sh) dans le dépôt, commit marqué programme de cadence ; rend la cause d'un échec, null s'il réussit. */
 function jouer(r: Report, cmd: string, args: string[]): string | null {
-  const c = spawnSync(cmd, args, { cwd: r.depot, env: { ...r.env, [PROGRAM_COMMIT_VAR]: '1' }, encoding: 'utf8' });
+  const c = spawnSync(cmd, args, { cwd: r.depot, env: { ...r.env, [PROGRAM_COMMIT_VAR]: '1' }, encoding: 'utf8', maxBuffer: GIT_MAX_BUFFER });
   return c.status === 0 ? null : derniere(`${c.stdout ?? ''}${c.stderr ?? ''}`) || `code ${c.status}`;
 }
 

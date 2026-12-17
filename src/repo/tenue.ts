@@ -7,11 +7,11 @@
 // pose (et sa porte, `cadence verify --gate`, met à jour) ; la bande la lit là (COLLECTOR de plugins/cadence-hud/hooks/collect.ts, même règle).
 // Elle cesse de tenir le dépôt quand le tag v<version> est dans une branche distante (le push de l'étape 4 est fait), ou PUBLICATION_TTL_MS après sa
 // dernière étape (une publication abandonnée ne tient pas le dépôt pour toujours).
-import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { bancEnCours, racineBanc } from '../../scripts/verrou-banc.mjs';
+import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
 
 const PUBLICATIONS_DIR = 'publications';
 /** Sans étape nouvelle pendant 6 h, une publication ne tient plus le dépôt. */
@@ -39,7 +39,7 @@ function lire(f: string): Publication | null {
 
 /** Le tag v<version> est-il dans une branche distante (le push de la publication est fait) ? Tag absent ou git illisible : non. */
 export function tagPousse(repo: string, version: string): boolean {
-  const r = spawnSync('git', ['branch', '-r', '--contains', `refs/tags/v${version}`], { cwd: repo, encoding: 'utf8' });
+  const r = gitSpawnSync(['branch', '-r', '--contains', `refs/tags/v${version}`], { cwd: repo, encoding: 'utf8' });
   return r.status === 0 && r.stdout.trim() !== '';
 }
 

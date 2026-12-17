@@ -19,6 +19,7 @@ import { diffEtIndex } from './golden-master-diff.mjs';
 import {
   IDENTITE, SANS_SAUT_FINAL, VIDE, binaire, blancsVisibles, contenuNormalise, echapper, entreeDe, exact, fichierNeuf, memeEntree, nomVisible, rendu,
 } from './golden-master-rendu.mjs';
+import { gitSync } from './git-tampon.mjs';
 
 export { SANS_SAUT_FINAL, VIDE, binaire, blancsVisibles, contenuNormalise, echapper, entreeDe, exact, fichierNeuf, nomVisible, rendu };
 export { texteFidele } from './golden-master-rendu.mjs';
@@ -111,7 +112,7 @@ function environnementDuCas(ctx, nom) {
 }
 
 /** git, noms de fichiers sans échappement (`core.quotePath=false` : « é » reste « é » dans un diff) ; les listes de noms se lisent avec `-z`. */
-const git = (cwd, env, ...args) => execFileSync('git', ['-c', 'core.quotePath=false', ...args], { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const git = (cwd, env, ...args) => gitSync(['-c', 'core.quotePath=false', ...args], { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 /** Une liste de noms rendue par git avec `-z` : chaque nom tel qu'il est sur le disque (guillemet, accent, saut de ligne compris). */
 const noms = (cwd, env, ...args) => git(cwd, env, ...args, '-z').split('\0').filter(Boolean);
 

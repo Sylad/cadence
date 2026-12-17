@@ -3,9 +3,9 @@
 // du dépôt avait repo = le worktree et son état dans le .cadence-run voisin du worktree, jamais compté pour le dépôt principal ; le plan ne gardait
 // qu'une revue (la troisième cause, src/plan/verdict.ts) et l'escalade ne lisait pas l'historique qu'il garde désormais (prior_reviews, prior_ux).
 // JavaScript sans dépendance de src/, comme scripts/plan-lecture-seule.mjs : v2 l'importe hors de son rootDir.
-import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
+import { gitSpawnSync } from './git-tampon.mjs';
 
 /** Un chemin tel que le disque le nomme (lien symbolique résolu, sans « / » final) ; le chemin résolu s'il n'existe plus. */
 const reel = (p) => { try { return realpathSync(p); } catch { return resolve(p); } };
@@ -21,7 +21,7 @@ export function depotPrincipal(repo) {
 
 /** Le git-common-dir de `repo` (le même pour le dépôt et ses worktrees), ou null hors git. */
 function dossierCommun(repo) {
-  const r = spawnSync('git', ['rev-parse', '--git-common-dir'], { cwd: repo, encoding: 'utf8' });
+  const r = gitSpawnSync(['rev-parse', '--git-common-dir'], { cwd: repo, encoding: 'utf8' });
   return r.status !== 0 || !r.stdout.trim() ? null : reel(resolve(repo, r.stdout.trim()));
 }
 
@@ -46,7 +46,7 @@ export function noterDossierRuns(repo, dossier) {
 
 /** Les arbres de travail du dépôt (`git worktree list`), principal compris ; [] hors git. */
 function arbres(repo) {
-  const r = spawnSync('git', ['worktree', 'list', '--porcelain'], { cwd: repo, encoding: 'utf8' });
+  const r = gitSpawnSync(['worktree', 'list', '--porcelain'], { cwd: repo, encoding: 'utf8' });
   return r.status === 0 ? r.stdout.split('\n').filter((l) => l.startsWith('worktree ')).map((l) => reel(l.slice('worktree '.length))) : [];
 }
 

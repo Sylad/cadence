@@ -7,10 +7,10 @@
 // (par `raf commits --revue`) passent par lui seul. Validée avec cadence.yaml (src/config/config-set.ts). Rien de
 // propre à un dépôt : les chemins sensibles viennent du projet. JavaScript sans dépendance de build, comme
 // scripts/nouveautes-du-run.mjs : src l'importe hors de son rootDir.
-import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
+import { gitSpawnSync } from './git-tampon.mjs';
 
 /** Le seuil de lignes par défaut : 100 lignes et plus, la revue passe sur Opus. */
 export const LIGNES_DEFAUT = 100;
@@ -78,7 +78,7 @@ const yamlDu = (repo) => { try { return existsSync(join(repo, 'cadence.yaml')) ?
 const TESTS = [/\.(?:test|spec)\.[cm]?[jt]sx?$/, /(?:^|\/)test_[^/]*\.py$/, /_test\.(?:py|go)$/, /Tests?\.(?:java|kt|cs)$/, /(?:^|\/)(?:test|tests|__tests__|spec)\//];
 const horsCompte = (f) => TESTS.some((re) => re.test(f)) || sous(f, 'changelog.d');
 
-const git = (cwd, ...a) => spawnSync('git', ['-c', 'core.quotePath=false', '--literal-pathspecs', ...a], { cwd, encoding: 'utf8', maxBuffer: 64 << 20 });
+const git = (cwd, ...a) => gitSpawnSync(['-c', 'core.quotePath=false', '--literal-pathspecs', ...a], { cwd, encoding: 'utf8', maxBuffer: 64 << 20 });
 /** L'arbre vide de git : la base d'un lot dont le premier commit est la racine du dépôt. */
 const ARBRE_VIDE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 

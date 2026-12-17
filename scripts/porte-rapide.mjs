@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gitSpawnSync } from './git-tampon.mjs';
 
 /** Le chemin de ce script : la porte de cadence run le lance pour jouer les tests touchés, puis la suite complète si aucun n'a tourné. */
 export const SCRIPT = fileURLToPath(import.meta.url);
@@ -105,7 +106,7 @@ function cite(t, nom) {
 function lecteurs(racine, dir, fichiers) {
   const noms = [...new Set(fichiers.filter((f) => !CODE.test(f)).map((f) => basename(f)))];
   if (!noms.length) return [];
-  const r = spawnSync('git', ['ls-files', '-z', '--', dir], { cwd: racine, encoding: 'utf8', maxBuffer: 256 << 20 });
+  const r = gitSpawnSync(['ls-files', '-z', '--', dir], { cwd: racine, encoding: 'utf8', maxBuffer: 256 << 20 });
   return r.stdout.split('\0').filter((f) => estTest(f) && existsSync(join(racine, f))).filter((f) => {
     const t = readFileSync(join(racine, f), 'utf8');
     return noms.some((n) => cite(t, n));
@@ -118,7 +119,7 @@ function lecteurs(racine, dir, fichiers) {
  * sélection est incertaine et que la suite complète doit être jouée. `yaml` : cadence.yaml lu (clé `bounds`).
  */
 export function selectionner(racine, depart, cfg, yaml = {}) {
-  const r = spawnSync('git', ['diff', '--name-status', '-z', '--no-renames', `${depart}..HEAD`], { cwd: racine, encoding: 'utf8', maxBuffer: 64 << 20 });
+  const r = gitSpawnSync(['diff', '--name-status', '-z', '--no-renames', `${depart}..HEAD`], { cwd: racine, encoding: 'utf8', maxBuffer: 64 << 20 });
   if (r.status !== 0) return { motif: `diff du lot illisible (${r.stderr?.trim() || r.error?.message})` };
   const champs = r.stdout.split('\0').filter(Boolean), touches = [], retires = [];
   for (let i = 0; i < champs.length; i += 2) (champs[i] === 'D' ? retires : touches).push(champs[i + 1]);
@@ -152,7 +153,7 @@ export function etapeTests(racine, depart, cfg, yaml, complete) {
 }
 /** L1149 (revue) : le fichier que `--jouer` pose quand la commande liée n'a trouvé aucun test et que la suite complète a été jouée à sa place : dans le
  * dossier git du worktree (un par run), nommé dans la commande — jamais lu d'une variable d'environnement, qu'une suite jouée par la porte hériterait. */
-const fichierRepli = (racine) => join(spawnSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: racine, encoding: 'utf8' }).stdout.trim(), 'cadence-porte-repli');
+const fichierRepli = (racine) => join(gitSpawnSync(['rev-parse', '--absolute-git-dir'], { cwd: racine, encoding: 'utf8' }).stdout.trim(), 'cadence-porte-repli');
 /** Vrai quand la dernière porte ciblée jouée dans `racine` s'est repliée sur la suite complète ; la marque est retirée (lue une fois : avant la porte, ce
  * qu'une porte coupée aurait laissé ; après, ce que cette porte a fait). */
 export function repliJoue(racine) {
@@ -190,7 +191,7 @@ export function etapeApresAvance(racine, jugee, cfg, yaml, complete) {
  * régénération) : l'étape de la porte du run, comme avant (`etapeTests`).
  */
 export function suiviCible() {
-  const tetede = (racine) => spawnSync('git', ['rev-parse', 'HEAD'], { cwd: racine, encoding: 'utf8' }).stdout.trim();
+  const tetede = (racine) => gitSpawnSync(['rev-parse', 'HEAD'], { cwd: racine, encoding: 'utf8' }).stdout.trim();
   let jugee, tete, epingle, vue;
   return {
     /** Après le rebase disjoint du `worktree` sur `sur`, dont la porte verte avait jugé `cible` ; vrai : la porte est à rejouer. */

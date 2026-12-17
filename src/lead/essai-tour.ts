@@ -1,10 +1,10 @@
 // Revue L1011 : l'essai A-petit (l'échelle « plus petit changement complet » au banc) attend une décision, adopter ou retirer
 // (docs/v2/banc.md, « Bras A-petit »). Le tour du lead le rappelle tant qu'elle n'est pas prise : ce qui reste à mesurer, ou,
 // les deux mesures jouées, la décision. Pris : l'échelle dans bras-A.md (adoptée) ou bras-A-petit.md absent (retiré).
-import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { racineBanc } from '../../scripts/verrou-banc.mjs';
+import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
 
 const BRIEF_A = 'v2/briefs/bras-A.md', BRIEF_PETIT = 'v2/briefs/bras-A-petit.md', ECHELLE = '## Le plus petit changement complet';
 const CANDIDAT = 'A-petit', REFERENCE = 'A', SEQUENCE = 'aether-b68-court', REPETITIONS = 2;
@@ -23,7 +23,7 @@ const interrompue = (x: Ligne) => Array.isArray(x.rouges) && x.rouges.some((r) =
 
 /** Date du dernier commit qui change l'un des deux briefs : une mesure d'avant a mesuré d'autres briefs. null : pas de git lisible. */
 function changementDesBriefs(root: string): number | null {
-  const r = spawnSync('git', ['log', '-1', '--format=%cI', '--', BRIEF_A, BRIEF_PETIT], { cwd: root, encoding: 'utf8' });
+  const r = gitSpawnSync(['log', '-1', '--format=%cI', '--', BRIEF_A, BRIEF_PETIT], { cwd: root, encoding: 'utf8' });
   const t = r.status === 0 ? Date.parse(r.stdout.trim()) : Number.NaN;
   return Number.isNaN(t) ? null : t;
 }

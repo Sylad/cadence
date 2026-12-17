@@ -6,6 +6,7 @@ import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { findLeadDir, findProjects, isProject, readDepth } from '../lead/lead.js';
 import { priorityRank, readPriority } from '../lead/tirage.js';
 import type { ProjetSalle, RunSalle } from './salle-types.js';
+import { GIT_MAX_BUFFER } from '../../scripts/git-tampon.mjs';
 
 /** Le dossier des projets : celui du lead s'il porte priority: ou lead:, sinon le parent du dépôt courant (ou le dossier lui-même s'il n'est pas un projet). */
 export function dossierDesProjets(racine: string): string {
@@ -28,7 +29,7 @@ export function projetsDuDossier(dossier: string, racine: string, strict = false
 
 export function commits30(dir: string): Promise<number | null> {
   return new Promise((ok) => {
-    execFile('git', ['-C', dir, 'rev-list', '--count', '--since=30.days', 'HEAD'], { timeout: 15_000 }, (err, out) => ok(err ? null : Number(String(out).trim())));
+    execFile('git', ['-C', dir, 'rev-list', '--count', '--since=30.days', 'HEAD'], { timeout: 15_000, maxBuffer: GIT_MAX_BUFFER }, (err, out) => ok(err ? null : Number(String(out).trim())));
   });
 }
 

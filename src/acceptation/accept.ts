@@ -1,9 +1,10 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import type { Ref } from '../plan/plan.js';
 import { admettreFiche, type Acquittement, type Amendement } from './fiche-amendee.js';
 import { PLAN_ACTIONS } from '../plan/plan-commit.js';
+import { gitSync } from '../../scripts/git-tampon.mjs';
 
 // Acceptation d'un lot (spec etape-spec S5) : le fichier acceptation.json d'un lot et le verrou de ses tests rouges.
 //
@@ -42,12 +43,12 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 function git(repo: string, ...args: string[]): string {
-  return execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
+  return gitSync(args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
 }
 
 const gitOk = (repo: string, ...args: string[]): boolean => {
   try {
-    execFileSync('git', args, { cwd: repo, stdio: 'ignore' });
+    gitSync(args, { cwd: repo, stdio: 'ignore' });
     return true;
   } catch {
     return false;

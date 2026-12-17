@@ -12,6 +12,7 @@ import { basename, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { marquer, verrouChange, verrouDeLInstallation, verrouRefuse } from './verrou-lot.mjs'; // L963 : verrou changé par le lot, npm ci avant la porte ; L1023 : verrou de la copie autre que celui de l'installation
 import { ecartsLockfile, sansSecrets } from './ecarts-lockfile.mjs'; // (a) les écarts entre package-lock.json et node_modules (sortis de ce module par L1105)
+import { gitSpawnSync } from './git-tampon.mjs';
 
 export { ecartsLockfile };
 
@@ -39,7 +40,7 @@ const saute = (nom) => SAUTES.has(nom) || nom.startsWith('.');
  * fait pas ignorer (un `tmp/copie/` ignoré n'est pas dans le périmètre de la porte : jamais lu, jamais de npm ci) ; null hors d'un dépôt git.
  */
 function dossiersSuivis(racine) {
-  const git = (...a) => spawnSync('git', a, { cwd: racine, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const git = (...a) => gitSpawnSync(a, { cwd: racine, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const top = git('rev-parse', '--show-toplevel');
   if (top.status !== 0) return null;
   let memeRacine = false;

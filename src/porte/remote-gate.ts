@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { onTermination } from '../proc.js';
 import { git, gitFailure, ignoredDeps, isCopiedDep } from './worktree.js';
+import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
 
 /** Les lockfiles que l'empreinte couvre, à tout niveau du dépôt (R18). */
 const LOCKFILES = ['package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'poetry.lock', 'uv.lock', 'Pipfile.lock', 'Cargo.lock', 'go.sum'];
@@ -44,7 +45,7 @@ export function lockfileFingerprint(repo: string, sha: string): { fp: string; fi
   const h = createHash('sha256');
   for (const f of files) {
     h.update(`${f}\0`);
-    h.update(spawnSync('git', ['show', `${sha}:${f}`], { cwd: repo, maxBuffer: 1 << 28 }).stdout);
+    h.update(gitSpawnSync(['show', `${sha}:${f}`], { cwd: repo, maxBuffer: 1 << 28 }).stdout);
     h.update('\0');
   }
   return { fp: h.digest('hex'), files };
@@ -253,7 +254,7 @@ async function probeHost(host: string, env: Env, connectS: number, timeoutMs: nu
 function refspecsOf(o: OpenOpts): string[] | string {
   const out: string[] = [];
   for (const name of o.refs ?? []) {
-    const git = (...args: string[]) => spawnSync('git', ['rev-parse', '--verify', '--quiet', ...args], { cwd: o.repo, env: o.env, encoding: 'utf8' });
+    const git = (...args: string[]) => gitSpawnSync(['rev-parse', '--verify', '--quiet', ...args], { cwd: o.repo, env: o.env, encoding: 'utf8' });
     const sha = git(`${name}^{commit}`);
     const full = git('--symbolic-full-name', name);
     if (sha.status !== 0 || !sha.stdout.trim() || !full.stdout.trim()) return `référence « ${name} » introuvable en local`;

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { RafError } from '../plan/plan.js';
 import { isObject, readYamlKey } from '../config/yaml-keys.js';
+import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
 
 /**
  * Des versions publiées cassées, chaque correctif n'ayant bouché qu'un cas (2.0.0 et 2.0.1 sans v2/briefs/bras-A.md :
@@ -94,7 +95,7 @@ function lierDependances(root: string, wt: string): void {
 export function fumerPaquet(root: string, commandes: string[], out: (l: string) => void): void {
   const tmp = mkdtempSync(join(tmpdir(), 'cadence-fumee-'));
   const source = join(tmp, 'source');
-  const git = (...a: string[]) => spawnSync('git', a, { cwd: root, encoding: 'utf8' });
+  const git = (...a: string[]) => gitSpawnSync(a, { cwd: root, encoding: 'utf8' });
   const envNpm = sansNpmParent(process.env);
   try {
     const wt = git('worktree', 'add', '-q', '--detach', source, 'HEAD');

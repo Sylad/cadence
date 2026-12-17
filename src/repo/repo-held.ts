@@ -4,7 +4,6 @@
 // `raf add|note|start|done|review|ux|demande` mettent leur écriture dans .cadence/plan-en-attente.yaml, que le programme fait appliquer
 // (`raf attente appliquer`) une fois le dépôt rendu.
 // Le format du fichier est partagé avec v2/src/run/run.ts, qui l'écrit lui-même (v2 ne lit pas src/) : { pid, start?, kind, label, branch, since }.
-import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parse, stringify } from 'yaml';
@@ -15,6 +14,7 @@ import { RafError } from '../plan/plan.js';
 import { planLockHeld, withPlanLock } from '../plan/plan-lock.js';
 import { processStart } from '../proc.js';
 import { sharedStateDir } from '../session/state.js';
+import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
 
 export const HELD_DIR = 'tenu';
 export const PENDING_PLAN = PLAN_EN_ATTENTE;
@@ -107,7 +107,7 @@ const applier = (h: Holder) => (h.kind === 'run' ? 'appliqué par le run quand i
  */
 function gitElsewhere(cwd: string, args: string[]): string | null {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
-  const r = spawnSync('git', args, { cwd, env, encoding: 'utf8' });
+  const r = gitSpawnSync(args, { cwd, env, encoding: 'utf8' });
   return r.status === 0 ? r.stdout : null;
 }
 
@@ -141,7 +141,7 @@ export const retains = (files: Set<string> | null, side: (f: string) => boolean)
 
 /** Les fichiers du commit en cours (index du hook : `GIT_INDEX_FILE` d'un `commit -a` compris) ; null si illisible. */
 function stagedFiles(cwd: string, env: NodeJS.ProcessEnv): string[] | null {
-  const r = spawnSync('git', ['diff', '--cached', '--name-only', '--no-renames', '-z'], { cwd, env: { ...process.env, ...env }, encoding: 'utf8' });
+  const r = gitSpawnSync(['diff', '--cached', '--name-only', '--no-renames', '-z'], { cwd, env: { ...process.env, ...env }, encoding: 'utf8' });
   return r.status === 0 ? r.stdout.split('\0').filter(Boolean) : null;
 }
 

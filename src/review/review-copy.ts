@@ -1,22 +1,22 @@
 // La revue de code d'un lot tapée pendant que son cadence run tient la branche, avant qu'il s'intègre. Le code relu est sur la branche du run,
 // pas encore sur main : la revue fige le dernier commit du lot sur cette branche ; le rebase de l'intégration recopie les commits du lot sous d'autres sha,
 // que la revue couvre chacun tant que son diff est le même (`git patch-id`, comme `git cherry`).
-import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { tryGit, type Commit } from '../git.js';
 import { repoHolders } from '../repo/repo-held.js';
+import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
 
 /** git sans les variables GIT_* d'un hook (GIT_INDEX_FILE, GIT_DIR désignent l'arbre principal) ; la sortie, null en échec. */
 function gitOut(cwd: string, args: string[], input?: string): string | null {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
-  const r = spawnSync('git', args, { cwd, env, input, encoding: 'utf8', maxBuffer: 256 << 20 });
+  const r = gitSpawnSync(args, { cwd, env, input, encoding: 'utf8', maxBuffer: 256 << 20 });
   return r.status === 0 ? r.stdout : null;
 }
 
 /** git sur des octets : la sortie brute (des fichiers entiers, `cat-file --batch`), null en échec. */
 function gitRaw(cwd: string, args: string[], input: string): Buffer | null {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
-  const r = spawnSync('git', args, { cwd, env, input, maxBuffer: 256 << 20 });
+  const r = gitSpawnSync(args, { cwd, env, input, maxBuffer: 256 << 20 });
   return r.status === 0 ? r.stdout : null;
 }
 

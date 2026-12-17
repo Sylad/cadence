@@ -1,10 +1,10 @@
 // La règle des lots « config: true », commune aux cliquets de scripts/qualite.mjs et de scripts/analyse.mjs : un seuil, une exclusion ou
 // l'identité d'un outil ne se change pas dans un lot jugé par eux ; seul un lot que le plan du départ déclare `config: true` le peut, et il ne touche alors
 // que les configs. Chaque cliquet dit ce qu'il juge par un `jeu` (configChangee) ; la lecture du plan, des commits et des fichiers est ici, une seule fois.
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gitSpawnSync } from './git-tampon.mjs';
 
 // Les plans que cadence lit par défaut (un plan tenu par un autre outil, `plan:` de cadence.yaml, n'est pas cherché : le lot n'y est pas de config).
 const PLANS = ['.cadence/raf.yaml', 'docs/plan/raf.yaml'];
@@ -221,7 +221,7 @@ export const ecartsALaMesure = (base, mesure) => [...new Set([...Object.keys(bas
 export function mesurerAuCommit(racine, commit, mesurer) {
   const dossier = mkdtempSync(join(tmpdir(), 'qualite-commit-'));
   const arbre = join(dossier, 'arbre');
-  const git = (...args) => spawnSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], { cwd: racine, encoding: 'utf8' });
+  const git = (...args) => gitSpawnSync(['-c', 'core.hooksPath=/dev/null', ...args], { cwd: racine, encoding: 'utf8' });
   try {
     const ajout = git('worktree', 'add', '--detach', arbre, commit);
     if (ajout.status !== 0) throw new Error(`Qualité : l'arbre du commit ${commit} ne s'extrait pas (git worktree add) : ${ajout.stderr?.trim() || ajout.error?.message}`);

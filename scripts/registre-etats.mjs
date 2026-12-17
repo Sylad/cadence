@@ -2,9 +2,9 @@
 // c'est le geste du lead après la livraison (raf demande D-n etat livrée "preuve"). Sinon une session passe une demande « livrée » avant la revue,
 // sans rien en ligne. À l'intégration (v2/src/registre.ts, registreAIntegrer), l'état changé est remis en un commit du run.
 // JavaScript sans dépendance, comme scripts/verrou-git-orphelin.mjs : v2 l'importe hors de son rootDir (le budget de lignes de v2/src, R29, garde la colle seule).
-import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { gitSpawnSync, gitSync } from './git-tampon.mjs';
 
 const DOSSIER = '.cadence/demandes';
 /** Les champs d'état d'une entrée (`raf demande D-n etat …`, src/cli/demande-commands.ts) et sa preuve : la session n'en change aucun :
@@ -46,7 +46,7 @@ function garderTexte(apres, vieux, run) {
  * ouverte » (« preuve remise », « texte d'origine remis », « supprimée → restaurée », « illisible → version de base remise »), ou null si rien n'est à remettre.
  */
 function remettreUne(wt, f, statut, depuis, e) {
-  const avant = spawnSync('git', ['show', `${depuis}:${f}`], { cwd: wt, encoding: 'utf8' });
+  const avant = gitSpawnSync(['show', `${depuis}:${f}`], { cwd: wt, encoding: 'utf8' });
   const id = f.replace(/^.*\/(D-\d+)\.json$/, '$1');
   const apres = statut === 'D' ? null : lireJson(readFileSync(join(wt, f), 'utf8'));
   if (!apres && avant.status === 0) return restaurer(wt, f, avant.stdout, statut === 'D' ? `${id} supprimée → restaurée` : `${id} illisible → version de base remise`);
@@ -62,7 +62,7 @@ function remettreUne(wt, f, statut, depuis, e) {
 /** L'id de l'entrée inscrite par --demande-humaine : celui qui suivait le plus grand de la base du run (src/registre.ts, preparerRegistre), null sinon. */
 function idDuRun(wt, e) {
   if (e.registre !== 'humaine' || typeof e.demande !== 'string' || !e.base) return null;
-  const r = spawnSync('git', ['ls-tree', '--name-only', e.base, '--', `${DOSSIER}/`], { cwd: wt, encoding: 'utf8' });
+  const r = gitSpawnSync(['ls-tree', '--name-only', e.base, '--', `${DOSSIER}/`], { cwd: wt, encoding: 'utf8' });
   const n = (r.stdout ?? '').split('\n').map((l) => /\/D-(\d+)\.json$/.exec(l)?.[1]).filter(Boolean).map(Number);
   return `D-${Math.max(0, ...n) + 1}`;
 }
@@ -116,7 +116,7 @@ function remettreEtat(apres, vieux, run) {
 export function remettreEtats(e, depuis, out) {
   if (!e.registre) return null;
   // --no-renames : une entrée renommée se lit supprimée (restaurée) et ajoutée ; D : une entrée supprimée par la session est restaurée
-  const changes = execFileSync('git', ['diff', '--name-status', '--no-renames', '--diff-filter=AMD', depuis, 'HEAD', '--', DOSSIER], { cwd: e.worktree, encoding: 'utf8' })
+  const changes = gitSync(['diff', '--name-status', '--no-renames', '--diff-filter=AMD', depuis, 'HEAD', '--', DOSSIER], { cwd: e.worktree, encoding: 'utf8' })
     .trim().split('\n').map((l) => l.split('\t')).filter(([, f]) => /\/D-\d+\.json$/.test(f ?? ''));
   // les copies se jugent après les autres : l'entrée qu'elles copient est alors restaurée
   const estCopie = (statut, f) => statut === 'A' && (() => { const j = lireJson(readFileSync(join(e.worktree, f), 'utf8')); return j && j.id !== f.replace(/^.*\/(D-\d+)\.json$/, '$1'); })();
@@ -131,13 +131,13 @@ export function remettreEtats(e, depuis, out) {
   const dits = remises.map((r) => r.dit).join(', '), fichiers = remises.map((r) => r.f);
   const message = `chore${e.lot ? `(${e.lot})` : ''}: remet l'état de ${remises.map((r) => r.dit.split(' ')[0]).join(', ')} au registre des demandes `
     + `(cadence run ${e.id})\n\nL787 : une session ne change pas l'état d'une demande ; le lead la passe à « livrée » après la livraison.`;
-  const add = spawnSync('git', ['add', '--', ...fichiers], { cwd: e.worktree, encoding: 'utf8' });
-  const commit = add.status === 0 ? spawnSync('git', ['commit', '-q', '-m', message], { cwd: e.worktree, encoding: 'utf8' }) : add;
+  const add = gitSpawnSync(['add', '--', ...fichiers], { cwd: e.worktree, encoding: 'utf8' });
+  const commit = add.status === 0 ? gitSpawnSync(['commit', '-q', '-m', message], { cwd: e.worktree, encoding: 'utf8' }) : add;
   if (commit.status !== 0) {
     // fichiers remis à HEAD ; une entrée restaurée que HEAD n'a plus est retirée de l'index et de l'arbre
     const supprimees = remises.filter((r) => r.statut === 'D').map((r) => r.f), autres = fichiers.filter((f) => !supprimees.includes(f));
-    if (supprimees.length) spawnSync('git', ['rm', '-q', '-f', '--ignore-unmatch', '--', ...supprimees], { cwd: e.worktree });
-    if (autres.length) spawnSync('git', ['checkout', 'HEAD', '--', ...autres], { cwd: e.worktree });
+    if (supprimees.length) gitSpawnSync(['rm', '-q', '-f', '--ignore-unmatch', '--', ...supprimees], { cwd: e.worktree });
+    if (autres.length) gitSpawnSync(['checkout', 'HEAD', '--', ...autres], { cwd: e.worktree });
     return `état changé au registre des demandes : ${dits} ; une session ne change pas l'état d'une demande, c'est le geste du lead après la livraison `
       + `(L787). cadence run n'a pas pu le remettre (git commit : ${`${commit.stdout}${commit.stderr}`.trim().slice(-2000)}) : remets l'état d'avant, `
       + 'la preuve en précision datée, et commite';

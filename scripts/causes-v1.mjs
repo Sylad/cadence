@@ -4,9 +4,9 @@
 // l'historique git de v2/ (lignes ajoutées et retirées, v2/options.json au début de la fenêtre). Rien n'est écrit.
 // JavaScript sans dépendance hors de v2/src, comme scripts/commandes-du-brief.mjs : les règles anti-rechute de v2 (C1) y bannissent le vocabulaire
 // des fiches, que la ligne C1 doit pourtant reconnaître dans les verdicts de revue et les portes rouges.
-import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { gitSync } from './git-tampon.mjs';
 
 /** Un rouge ou un verdict qui parle d'une fiche figée (fiche d'écran, `cadence spec check`, tests scellés ou d'acceptation) : écart à une fiche. */
 export const ECART_FICHE = /\bfiches?\b|spec check|scell|\bseal|acceptation|acceptance|golden/i;
@@ -130,7 +130,7 @@ export function lireRuns(dossier) {
   });
 }
 
-const git = (repo, args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] });
+const git = (repo, args) => gitSync(args, { cwd: repo, encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] });
 const compte = (f) => /\.(ts|mjs)$/.test(f) && !f.endsWith('.d.ts'); // même règle que v2/test/budget.test.ts
 function lignesDe(d) {
   if (!existsSync(d)) return 0;

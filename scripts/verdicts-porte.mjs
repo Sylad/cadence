@@ -3,9 +3,9 @@
 // hook pre-push (src/push/push-guard.ts). Un seul code pour les trois : un verdict qu'une porte écrit, le hook le lit (sinon le sha qu'un run vient
 // d'intégrer, porte verte jouée, est refusé au push « aucun verdict de la porte pour ce sha »).
 // JavaScript sans dépendance, comme scripts/regeneration.mjs : src et v2 l'importent hors de leur rootDir.
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { gitSync } from './git-tampon.mjs';
 
 const FICHIER = 'gate-verdicts.json';
 /** Verdicts gardés : les plus récents ; un push ne porte que des shas récents. */
@@ -13,7 +13,7 @@ const GARDES = 200;
 
 /** Le dossier partagé de cadence dans le dépôt (`<git-common-dir>/cadence`), créé au besoin. */
 function dossierPartage(depot) {
-  const commun = execFileSync('git', ['rev-parse', '--git-common-dir'], { cwd: depot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const commun = gitSync(['rev-parse', '--git-common-dir'], { cwd: depot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const d = join(resolve(depot, commun), 'cadence');
   mkdirSync(d, { recursive: true });
   return d;

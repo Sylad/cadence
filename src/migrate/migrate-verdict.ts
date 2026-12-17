@@ -3,13 +3,13 @@
 // le plan déplacé, les lecteurs du chemin qu'il a réécrits). Le pre-push (src/push/push-guard.ts) fait hériter à un commit le verdict de son parent quand
 // ce commit porte toute une attestation — exactement ces fichiers, chacun passé du blob d'avant au blob d'après ; un commit partiel ou toute autre
 // modification garde la porte.
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { changedFiles, gitRoot, tryGit } from '../git.js';
 import { resolvePorte } from '../porte/porte-config.js';
 import { sharedStateDir } from '../session/state.js';
+import { gitSync } from '../../scripts/git-tampon.mjs';
 
 const FILE = 'migrations.json';
 /** Attestations gardées : les plus récentes ; un push ne porte que des migrations récentes. */
@@ -45,7 +45,7 @@ function resolvedGate(text: string | null): string | null {
 
 /** L'id du blob que `git add` ferait de `content` à `path` (filtres du dépôt compris). */
 function blobId(repo: string, path: string, content: Buffer): string {
-  return execFileSync('git', ['hash-object', '--stdin', `--path=${path}`], { cwd: repo, input: content, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+  return gitSync(['hash-object', '--stdin', `--path=${path}`], { cwd: repo, input: content, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
 }
 
 function readAll(repo: string): Change[][] {

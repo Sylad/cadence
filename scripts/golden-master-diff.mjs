@@ -1,13 +1,13 @@
 // Le diff d'un cas du golden master depuis sa base, et l'index quand ni l'arbre ni HEAD ne le disent (L1043 et sa revue) : tout ce que git
 // montre infidèlement (binaire, octet invalide, cible de lien, filtre, textconv) porte l'empreinte de son contenu normalisé. Utilisé par etatGit
 // (scripts/golden-master.mjs).
-import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { empreinteIndex } from './golden-master-arbre.mjs';
 import { binaireNormalise, contenuNormalise, empreinte, entreeDe, lienVu, nomVisible, rendu } from './golden-master-rendu.mjs';
+import { gitSync } from './git-tampon.mjs';
 
-const git = (cwd, env, ...args) => execFileSync('git', ['-c', 'core.quotePath=false', ...args], { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const git = (cwd, env, ...args) => gitSync(['-c', 'core.quotePath=false', ...args], { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const noms = (cwd, env, ...args) => git(cwd, env, ...args, '-z').split('\0').filter(Boolean);
 
 /**

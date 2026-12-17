@@ -5,9 +5,9 @@
 // Choix : un module relevé des deux côtés à deux valeurs n'est pas fusionné (ni le plus grand, ni la somme) : chaque hausse doit être citée par une
 // note du lead « budget <module> <n> » (L951, v2/test/budget.test.ts), et aucune note ne cite la valeur fusionnée. Le script refuse (code 1), le
 // moteur abandonne le report et le lead tranche, comme L1093 (« budget sequence 1271 — remplace 1252 après le rebase sur L1089 »).
-import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { gitSpawnSync } from './git-tampon.mjs';
 
 const somme = (modules) => Object.values(modules).reduce((a, x) => a + x, 0);
 const cleHausse = (h) => `${h.lot}|${h.module}|${h.budget}`;
@@ -64,7 +64,7 @@ function principal(fichier) {
     console.error('usage : node scripts/fusion-budget.mjs <fichier en conflit> (lancé par le moteur, clé conflicts de cadence.yaml)');
     return 2;
   }
-  const versions = [1, 2, 3].map((n) => spawnSync('git', ['show', `:${n}:${fichier}`], { encoding: 'utf8' }));
+  const versions = [1, 2, 3].map((n) => gitSpawnSync(['show', `:${n}:${fichier}`], { encoding: 'utf8' }));
   if (versions.some((v) => v.status !== 0)) {
     console.error(`${fichier} n'est pas en conflit (il faut ses trois versions dans l'index : ancêtre, branche courante, commit reporté)`);
     return 2;

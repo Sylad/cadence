@@ -1,12 +1,12 @@
 // Le gel au premier passage du formateur détecté (L1070, revue r1, décision du lead) : comme l'existant de toute règle, l'existant mal formaté passe ;
 // seul un fichier mal formaté ajouté, ou rendu mal formaté, par le lot fait rougir. Juste après la montée de version de cadence, un dépôt qui avait déjà
 // son formateur garde donc une première porte verte. Un formateur déclaré sous analyse:, ou ajouté par le lot, suit l'adoption (docs/analyse.md).
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { estDetecte } from './formatage.mjs';
 import { mesurerAuCommit } from './lot-de-config.mjs';
 import { serialiser } from './qualite.mjs';
+import { gitSpawnSync } from './git-tampon.mjs';
 
 /** Le début de la ligne du gel : dite par la porte, relue par cadence run (A_RELIRE de scripts/analyse.mjs). */
 export const LIGNE_GEL = 'analyse : formatage : base gelée au premier passage : ';
@@ -30,7 +30,7 @@ export function gelerAuPremierPassage({ racine, outils, ref, departs, contre, me
   const dejaLa = (o) => departs.some((d) => estDetecte(d) && memeOutil(d, o));
   const premiers = detectes.filter((o) => dejaLa(o) && ref.config(o.baseline) === null);
   if (!premiers.length) return { ref, gels: [] };
-  const sha = spawnSync('git', ['merge-base', 'HEAD', contre], { cwd: racine, encoding: 'utf8' }).stdout.trim();
+  const sha = gitSpawnSync(['merge-base', 'HEAD', contre], { cwd: racine, encoding: 'utf8' }).stdout.trim();
   const gel = (o) => ({ outil: o, mesure: mesurerAuCommit(racine, sha, (arbre) => mesurer(arbre, o)), fichier: join(racine, o.baseline), ou: `à ${ref.nom}` });
   const gels = premiers.map(gel);
   const bases = new Map(gels.map((g) => [g.outil.baseline, serialiser(g.mesure)]));

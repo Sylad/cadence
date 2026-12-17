@@ -4,10 +4,10 @@
 // une correction d'un état ancien n'a pas ces champs et compte « non mesurée ».
 // Les tests sensibles à la charge (verts rejoués seuls, sans passe) comptent à part.
 //   node scripts/passes-porte-rouge.mjs [--runs <dossier .cadence-run>] [--depuis <date ISO>] [--json]
-import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gitSpawnSync, gitSync } from './git-tampon.mjs';
 
 /** Un fichier qui n'est pas du code : le plan et le registre, la doc, les fragments de changelog, le Markdown. */
 const HORS_CODE = /^(?:\.cadence\/|docs\/|changelog\.d\/)|\.md$|(?:^|\/)CHANGELOG[^/]*$/;
@@ -25,7 +25,7 @@ export function lireEtats(dossier, depuis) {
   return etats;
 }
 
-const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const git = (cwd, ...a) => gitSync(a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
 const lignes = (texte) => texte.split('\n').filter(Boolean);
 
@@ -33,7 +33,7 @@ const lignes = (texte) => texte.split('\n').filter(Boolean);
 function clesDePatch(cwd, revs) {
   const cles = new Map(lignes(git(cwd, 'log', '--format=%H%x00%an%x00%ae%x00%at%x00%s', ...revs)).map((l) => [l.slice(0, l.indexOf('\0')), `sans-diff:${l.slice(l.indexOf('\0') + 1)}`]));
   if (!cles.size) return cles;
-  const patchs = execFileSync('git', ['patch-id', '--stable'], { cwd, encoding: 'utf8', input: execFileSync('git', ['log', '-p', '--no-merges', '--format=commit %H', ...revs], { cwd, encoding: 'utf8', maxBuffer: 256 << 20 }) });
+  const patchs = gitSync(['patch-id', '--stable'], { cwd, encoding: 'utf8', input: gitSync(['log', '-p', '--no-merges', '--format=commit %H', ...revs], { cwd, encoding: 'utf8', maxBuffer: 256 << 20 }) });
   for (const l of lignes(patchs)) { const [id, sha] = l.split(' '); cles.set(sha, id); }
   return cles;
 }
@@ -44,7 +44,7 @@ function clesDePatch(cwd, revs) {
  * Un commit neuf est dans HEAD, ni dans `avant` ni dans une autre branche (la cible), et sa clé de patch n'est celle d'aucun commit sorti de la branche.
  */
 function cumuler(c, cwd, avant) {
-  const branche = spawnSync('git', ['symbolic-ref', '-q', '--short', 'HEAD'], { cwd, encoding: 'utf8' }).stdout.trim();
+  const branche = gitSpawnSync(['symbolic-ref', '-q', '--short', 'HEAD'], { cwd, encoding: 'utf8' }).stdout.trim();
   const sortis = new Set(clesDePatch(cwd, [avant, '^HEAD']).values());
   const neufs = [...clesDePatch(cwd, ['HEAD', `^${avant}`, '--not', ...(branche ? [`--exclude=${branche}`] : []), '--branches', '--remotes', '--tags'])].filter(([, cle]) => !sortis.has(cle)).map(([sha]) => sha);
   c.commits = (c.commits ?? 0) + neufs.length;

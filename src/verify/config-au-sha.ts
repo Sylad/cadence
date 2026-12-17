@@ -6,12 +6,13 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { RafError } from '../plan/plan-types.js';
+import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
 
 const echec = (r: ReturnType<typeof spawnSync>): string => String(r.stderr ?? '').trim() || r.error?.message || `code ${r.status}`;
 
 /** Le texte du cadence.yaml de `sha`, null s'il n'y est pas ; un arbre ou un blob illisible (clone partiel) lève, jamais « absent ». */
 export function texteAuSha(top: string, sha: string): string | null {
-  const git = (...args: string[]) => spawnSync('git', args, { cwd: top, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  const git = (...args: string[]) => gitSpawnSync(args, { cwd: top, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   const short = sha.slice(0, 7);
   const present = git('ls-tree', '-z', sha, '--', 'cadence.yaml');
   if (present.error || present.status !== 0) throw new RafError(`verify --gate : l'arbre de ${short} est illisible (git ls-tree : ${echec(present)})`);

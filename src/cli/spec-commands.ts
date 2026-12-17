@@ -1,7 +1,6 @@
 // Les commandes de la spec : check|qa de la fiche, spec on|off, green et reseal de l'acceptation.
 import { dirtyPaths } from '../git.js';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import { join, posix, relative, resolve } from 'node:path';
 import { readPorteConfig } from '../porte/porte-config.js';
 import { readPlanConfig } from '../plan/plan-config.js';
@@ -17,8 +16,9 @@ import { ficheAvantCritereNegatif, SEUIL_CRITERE_NEGATIF } from '../spec-montee.
 import { sansCritereNegatif } from '../acceptation/accept-regles.js';
 import { readLanguage } from '../language.js';
 import { type Ctx, type EarlyCtx, type Io } from './context.js';
+import { gitSync } from '../../scripts/git-tampon.mjs';
 
-const git = (cwd: string, args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const git = (cwd: string, args: string[]): string => gitSync(args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
 /**
  * D-27 : un jeu rouge qui passe au vert porte au moins un critère négatif (le test d'une règle `negatif: true`) ; un lot vert clos avant le

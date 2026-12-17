@@ -5,11 +5,11 @@
 // Sans modèle : lit git (`git log`, dates de commit = dates d'intégration) et le plan natif (.cadence/raf.yaml et .cadence/archive/*.yaml)
 // de chaque dépôt, plus, s'il existe, le dossier des états de cadence run (`<parent du dépôt>/.cadence-run/<dépôt>-<id>.json`) pour le mode.
 // Sortie : le CSV (une ligne par lot livré) sur la sortie standard ou dans --csv, puis le résumé par projet et par mode.
-import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
+import { gitSpawnSync } from './git-tampon.mjs';
 
 export const JOURS = 30;
 /** Deux commits du lot intégrés à moins de 5 min d'écart appartiennent à la même intégration (un run rebase et intègre ses commits d'un bloc). */
@@ -46,7 +46,7 @@ export const RE_NON_CONFORME = /non[ -]conforme|non[ -]compliant|revue \(\d+ cor
 
 /** Commits du dépôt, du plus ancien au plus récent : sha, date d'intégration (date de commit), sujet, fichiers. */
 export function lireCommits(repo) {
-  const r = spawnSync('git', ['log', '--no-merges', '--reverse', '--format=%x1e%H%x1f%cI%x1f%s', '--name-only'], { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 30 });
+  const r = gitSpawnSync(['log', '--no-merges', '--reverse', '--format=%x1e%H%x1f%cI%x1f%s', '--name-only'], { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 30 });
   if (r.status !== 0) throw new Error(`git log dans ${repo} : ${(r.stderr || '').trim() || `code ${r.status}`}`);
   return analyserLog(r.stdout);
 }
@@ -75,7 +75,7 @@ export function plagesModifiees(diff) {
 
 /** Commits d'origine (git blame sur le parent) des lignes que `sha` modifie ou retire, fichiers de suivi exclus. */
 export function originesGit(repo) {
-  const git = (a) => spawnSync('git', a, { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 28 });
+  const git = (a) => gitSpawnSync(a, { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 28 });
   return (sha) => {
     const d = git(['show', '-U0', '--no-color', '--no-ext-diff', '--format=', sha]);
     if (d.status !== 0) return new Set();

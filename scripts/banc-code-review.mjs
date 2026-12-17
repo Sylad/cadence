@@ -20,6 +20,7 @@ import {
   relecteursDe, resumer, reviewMd, TEMOIN_REVIEW_MD, versionDe, VERSION_MIN,
 } from './banc-code-review-regles.mjs';
 import { prendreVerrou } from './verrou-sortie.mjs';
+import { gitSpawnSync } from './git-tampon.mjs';
 
 const RACINE = join(fileURLToPath(import.meta.url), '..', '..');
 /** Outils interdits aux relecteurs, en une seule valeur : `--disallowedTools` est variadique, une liste séparée avale ce qui suit. */
@@ -66,7 +67,7 @@ export function argsCodeReview(niveau, cas, modele) {
 /** Arguments du juge : sans outil ni session gardée. */
 export const argsJuge = (brief, juge) => ['-p', brief, ...sortieFlux, '--model', juge, '--no-session-persistence', '--tools', ''];
 
-const git = (cwd, ...a) => { const r = spawnSync('git', a, { cwd, encoding: 'utf8' }); if (r.status !== 0) throw new Error(`git ${a.join(' ')} : ${r.stderr.trim()}`); };
+const git = (cwd, ...a) => { const r = gitSpawnSync(a, { cwd, encoding: 'utf8' }); if (r.status !== 0) throw new Error(`git ${a.join(' ')} : ${r.stderr.trim()}`); };
 
 /**
  * Monte le dépôt d'une revue, le même pour les deux bras : `main` au commit de base, le lot sur sa branche, extraite, et un `origin`

@@ -13,16 +13,11 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { lireDerives } from './derives-du-plan.mjs';
+import { gitSpawnSync, gitSync } from './git-tampon.mjs';
 
-const git = (repo, ...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-const gitOk = (repo, ...args) => {
-  try {
-    execFileSync('git', args, { cwd: repo, stdio: 'ignore' });
-    return true;
-  } catch {
-    return false;
-  }
-};
+const git = (repo, ...args) => gitSync(args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+// vrai quand git sort à 0 (execFileSync levait sur un code non nul, un signal ou un lancement impossible : status null)
+const gitOk = (repo, ...args) => gitSpawnSync(args, { cwd: repo, stdio: 'ignore' }).status === 0;
 
 /** Posé à la fin d'une installation réussie : sans lui, le dossier de la version n'est pas servi. */
 const COMPLETE = '.mise-en-service-ok';

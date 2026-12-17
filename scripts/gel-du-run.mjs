@@ -4,7 +4,6 @@
 // du départ (la même que celle de la porte : gelerAuPremierPassage), et la commite seule en un commit du lot : la porte juge le commit qui sera
 // intégré, base comprise, et la cible la reçoit avec le lot. Le commit porte un trailer : le run le retire avant un rebase ou une reprise de session
 // (v2/src/run/regenerer.ts, comme une régénération), puis le geste est rejoué sur la cible à jour — si la base y est arrivée, il n'y a plus rien à geler.
-import { spawnSync } from 'node:child_process';
 import { closeSync, copyFileSync, existsSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +14,7 @@ import { ecrireGels, gelerAuPremierPassage, LIGNE_GEL } from './formatage-gel.mj
 import { lireSiPresent } from './lot-de-config.mjs';
 import { jouerSousPlafond, plafondDuRun } from './plafond-memoire.mjs';
 import { lireRef, serialiser } from './qualite.mjs';
+import { gitSpawnSync } from './git-tampon.mjs';
 
 /** Trailer du commit de gel : `<trailer>: <id du run>`. */
 export const TRAILER_GEL = 'Cadence-Run-Gel';
@@ -40,7 +40,7 @@ export function commiterLeGel({ worktree, cible, cmds, lot, id }) {
   let gels;
   try { gels = r.status === 0 ? JSON.parse(r.stdout.trim().split('\n').at(-1)) : null; } catch { gels = null; }
   if (!gels) return [`base de formatage non gelée avant la porte (L1070) : ${fin(r.stderr) || r.error?.message || `code ${r.status}`} — la porte le dira`];
-  const git = (...a) => spawnSync('git', ['-c', 'core.quotePath=false', ...a], { cwd: worktree, encoding: 'utf8' });
+  const git = (...a) => gitSpawnSync(['-c', 'core.quotePath=false', ...a], { cwd: worktree, encoding: 'utf8' });
   const neufs = gels.filter((g) => git('status', '--porcelain', '--untracked-files=all', '--', g.fichier).stdout.startsWith('?? '));
   if (!neufs.length) return [];
   const fichiers = neufs.map((g) => g.fichier);
@@ -71,7 +71,7 @@ export function commiterLeGel({ worktree, cible, cmds, lot, id }) {
 const BASE_FORMAT = /^\.cadence\/analyse\/format-[^/]+\.json$/;
 const COPIE = /^(?:([0-9a-f]{40,64})\/)?(\.cadence\/analyse\/format-[^/]+\.json)$/; // sans sha : une copie mise de côté avant la revue r2
 const DE_COTE = 'cadence-gels-l1076';
-const gitIci = (worktree) => (...a) => spawnSync('git', ['-c', 'core.quotePath=false', ...a], { cwd: worktree, encoding: 'utf8' });
+const gitIci = (worktree) => (...a) => gitSpawnSync(['-c', 'core.quotePath=false', ...a], { cwd: worktree, encoding: 'utf8' });
 /** Un chemin du dossier git du worktree ; null si git ne répond pas (worktree retiré) : rien n'est alors lu ni écrit. */
 const cheminGit = (worktree, nom) => {
   const r = gitIci(worktree)('rev-parse', '--git-path', nom);
@@ -106,7 +106,7 @@ function comparer(git, worktree, sha, f, fichier) {
   const leur = git('rev-parse', `${sha}:${f}`).stdout.trim();
   if (leur && leur === git('hash-object', `--path=${f}`, '--', fichier).stdout.trim()) return ', identique';
   const taille = Number(git('cat-file', '-s', `${sha}:${f}`).stdout.trim()) || 0;
-  const blob = spawnSync('git', ['cat-file', 'blob', `${sha}:${f}`], { cwd: worktree, encoding: 'utf8', maxBuffer: taille + 1024 });
+  const blob = gitSpawnSync(['cat-file', 'blob', `${sha}:${f}`], { cwd: worktree, encoding: 'utf8', maxBuffer: taille + 1024 });
   if (blob.status !== 0 || blob.error) return `, non comparée (${blob.error?.message ?? fin(blob.stderr)}) : celle de la cible fait foi`;
   let notre;
   try { notre = readFileSync(fichier, 'utf8'); } catch (e) { return `, non comparée (${e.message}) : celle de la cible fait foi`; }

@@ -1,7 +1,7 @@
+import { gitSync } from './git-tampon.mjs';
 // L1123 : la fin d'un run `cadence run --sans-integration` dont la porte est verte. Ni avance rapide de la cible ni retrait du worktree : les commits
 // restent sur la branche du run, que le lead revoit puis intègre à la main (comme un run délégué, D-57) ; --liste et --clore le traitent ensuite comme
 // tout run fini sans intégration (L745, v2/src/run/clore.ts). JavaScript, comme scripts/options-run.mjs : le budget de lignes de v2/src (R29).
-import { execFileSync } from 'node:child_process';
 
 /** La première ligne du détail : la branche à revoir, ses commits absents de la cible, la cible inchangée, et la suite. */
 export function ligneSansIntegration(e, commits) {
@@ -19,7 +19,7 @@ export const champsSansIntegration = (sans) => (sans ? { sans_integration: true 
  */
 export function laisserCible(e, cible, p, b) {
   if (b !== 'suite' || !e.sans_integration) return b;
-  const commits = Number(execFileSync('git', ['rev-list', '--count', `${cible}..HEAD`], { cwd: e.worktree, encoding: 'utf8' }).trim());
+  const commits = Number(gitSync(['rev-list', '--count', `${cible}..HEAD`], { cwd: e.worktree, encoding: 'utf8' }).trim());
   e.etat = 'fini-sans-integration';
   e.detail = [ligneSansIntegration(e, commits), p.detail?.()].filter(Boolean).join('\n');
   return p.fin();

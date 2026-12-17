@@ -16,6 +16,8 @@ import { currentBranch, gitRoot, PROGRAM_COMMIT_VAR, tryGit } from '../git.js';
 import { planLoader, readPlanConfig } from '../plan/plan-config.js';
 import { printUncommittedPlan } from '../plan/plan-uncommitted.js';
 import type { Plan } from '../plan/plan.js';
+import { gateInPlace } from '../repo/repo-held.js';
+import { markIntegration } from '../repo/integration-moteur.js';
 import { evalRefusal, filesOfCommits, readEvalEntries } from '../lot-evals.js';
 import { lotWork } from '../plan/audit.js';
 import { bancDu } from '../plan/banc-preuve.js';
@@ -67,7 +69,7 @@ const FICHIERS_DE_TEST = [/\.(test|spec)\.[cm]?[jt]sx?$/, /_test\.(py|go)$/, /(^
 /**
  * Le passage des intégrations : chaque lot à la revue conforme, pas encore intégré, l'est (ou monte au lead) ; chaque revue non conforme rendue
  * depuis moins de 12 h est reportée et sa correction mise en tête (L1104 ; une revue rendue à 23 h 50 vue après minuit compris). Plus ancienne
- * (état d'avant L1104, moteur arrêté longtemps), elle n'est pas touchée : son code serait reporté hors de tout suivi. Rend le nombre de lots tentés.
+ * (état d'avant L1104, moteur arrêté longtemps), elle n'est pas touchée : son code serait reporté hors de tout suivi. Un lot dont le dépôt porte une porte jouée en place attend (L1109). Rend le nombre de lots tentés.
  */
 export function integrations(p: SuiviIntegrations): number {
   reprendreIntegrations(p);
@@ -75,8 +77,43 @@ export function integrations(p: SuiviIntegrations): number {
   const recente = (fin: string | undefined): boolean => !!fin && Date.parse(fin) >= depuis;
   const lots = p.etat.lances.filter((x) => x.revue?.sha && x.revue.verdict && !x.integration
     && (conforme(x.revue.verdict) || (nonConforme(x.revue.verdict) && recente(x.revue.fin))));
-  for (const l of lots) integrer(p, l);
-  return lots.length;
+  let tentes = 0;
+  for (const l of lots) {
+    // revue L1109, défaut 2 : la marque est posée avant de chercher la porte, et tenue tout le report (cherry-pick, tests ciblés, plan) ; une porte
+    // en place qui part pendant ce temps la voit et ne joue pas (verify-gate.ts), au lieu de finir non probante
+    const depot = l.depot ?? gitRoot(p.dirDe(l.projet)) ?? p.dirDe(l.projet);
+    const rendre = markIntegration(depot, `le moteur intègre ${cleLot(l.projet, l.lot)}`);
+    try {
+      if (porteEnPlace(p, l, depot)) continue;
+      integrer(p, l);
+      tentes++;
+    } finally {
+      rendre();
+    }
+  }
+  return tentes;
+}
+
+/**
+ * L1109 : une porte jouée en place (`verify.inPlace: true`) lit l'arbre principal du dépôt ; le report y déplacerait HEAD (la garde laisse passer les
+ * commits d'un programme) et la rendrait non probante. Le lot attend le passage suivant, sans geste ; l'attente est dite une fois par porte.
+ */
+function porteEnPlace(p: SuiviIntegrations, l: Lance, depot: string): boolean {
+  const h = gateInPlace(depot);
+  if (!h) {
+    if (l.attentePorte) {
+      delete l.attentePorte;
+      ecrireEtat(p.home, p.etat);
+    }
+    return false;
+  }
+  const qui = `${h.label} (pid ${h.pid}, depuis ${h.since})`;
+  if (l.attentePorte !== qui) {
+    l.attentePorte = qui;
+    ecrireEtat(p.home, p.etat);
+    p.lignes.push(`ATTENTE ${cleLot(l.projet, l.lot)} : une porte joue en place dans ${depot} (${qui}) — intégré au passage qui suit sa fin`);
+  }
+  return true;
 }
 
 /** Les revues non conformes du lot rendues le jour `jour` (heure locale), d'après le journal du moteur (celle qui vient d'être rendue comprise). */

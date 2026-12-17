@@ -1,5 +1,5 @@
-import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
@@ -337,5 +337,127 @@ describe('L1136 — lot qui cite le banc, intégré par le moteur', () => {
     citeLeBanc(depot);
     revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme', 'L1/t1');
     expect(passe(p).find((x) => x.startsWith('INTÉGRÉ'))).toMatch(/^INTÉGRÉ alpha:L1\/t1 : /);
+  });
+});
+
+// L1109 : une porte jouée en place (verify.inPlace: true) tient l'arbre principal ; le moteur n'y reporte rien tant qu'elle tourne (ses commits de
+// programme passent la garde et la rendraient non probante), le dit une fois, et intègre au passage qui suit sa fin.
+describe('L1109 — le moteur attend la fin d\'une porte jouée en place avant d\'intégrer', () => {
+  /** Le fichier de tenue d'une porte en place (holdRepo), au pid `pid` ; rend son chemin. */
+  const porteEnPlace = (depot: string, pid: number, quoi: Record<string, unknown> = {}): string => {
+    const dir = join(g(depot, 'rev-parse', '--path-format=absolute', '--git-common-dir'), 'cadence', 'tenu');
+    mkdirSync(dir, { recursive: true });
+    const f = join(dir, `porte-${pid}.json`);
+    writeFileSync(f, JSON.stringify({ pid, kind: 'porte', label: 'cadence verify --gate abc1234', branch: 'main', since: '2026-12-12T10:01:00.000Z',
+      arbre: realpathSync(depot), ...quoi }));
+    return f;
+  };
+
+  it('porte vivante : rien reporté ni écrit au plan, « ATTENTE » une seule fois ; porte finie : intégré au passage suivant', async () => {
+    const { p, depot } = await parent();
+    const avant = g(depot, 'rev-parse', 'HEAD');
+    revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme');
+    const f = porteEnPlace(depot, process.pid);
+    const l = passe(p);
+    expect(l.filter((x) => /^(ATTENTE|INTÉGRÉ|SUITE)/.test(x)), l.join('\n'))
+      .toEqual([`ATTENTE alpha:L1 : une porte joue en place dans ${depot} (cadence verify --gate abc1234 (pid ${process.pid}, depuis 2026-12-12T10:01:00.000Z)) — intégré au passage qui suit sa fin`]);
+    expect(g(depot, 'rev-parse', 'HEAD')).toBe(avant);
+    expect(g(depot, 'status', '--porcelain')).toBe('');
+    expect(lireEtat(home).lances[0]!.integration).toBeUndefined();
+    expect(lireEtat(home).lances[0]!.enIntegration).toBeUndefined();
+    // deux passages à la suite pendant la même porte : pas de seconde ligne
+    expect(passe(p).filter((x) => /^(ATTENTE|INTÉGRÉ|SUITE)/.test(x))).toEqual([]);
+    expect(g(depot, 'rev-parse', 'HEAD')).toBe(avant);
+    rmSync(f);
+    const apres = passe(p);
+    expect(apres.find((x) => x.startsWith('INTÉGRÉ')), apres.join('\n')).toMatch(/^INTÉGRÉ alpha:L1 : /);
+    expect(statut(depot)).toBe('done');
+    expect(lireEtat(home).lances[0]!.attentePorte).toBeUndefined();
+  });
+
+  it('une porte en place dans un autre worktree de la branche main la tient aussi ; une tenue laissée par un mort, ou celle d\'un run (sans arbre), ne retient pas', async () => {
+    const { p, depot } = await parent();
+    revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme');
+    const f = porteEnPlace(depot, process.pid, { arbre: '/ailleurs/autre-arbre' });
+    expect(passe(p).some((x) => x.startsWith('ATTENTE alpha:L1'))).toBe(true);
+    rmSync(f);
+    const mort = spawnSync(process.execPath, ['-e', 'process.pid'], { encoding: 'utf8' }).pid!;
+    porteEnPlace(depot, mort);
+    porteEnPlace(depot, process.pid, { kind: 'run', label: 'cadence run r1', arbre: undefined });
+    const l = passe(p);
+    expect(l.find((x) => /^(ATTENTE|INTÉGRÉ|SUITE)/.test(x)), l.join('\n')).toMatch(/^INTÉGRÉ alpha:L1 : /);
+  });
+});
+
+// Revue L1109, défaut 2 : le moteur ne cherchait la porte qu'une fois, avant le report ; une porte en place partie pendant le report (cherry-pick fait,
+// tests ciblés jusqu'à 20 min, plan à commiter) voyait HEAD bouger par un commit de programme et finissait non probante. Le moteur marque son
+// intégration dans le dépôt avant de chercher la porte et jusqu'à la fin du report ; la porte en place d'un autre processus qui la voit ne joue pas.
+describe('L1109 (revue) — une porte en place lancée pendant le report du moteur ne joue pas', () => {
+  /** Le dépôt `alpha` à verify.inPlace: true (commité), la revue conforme rendue. */
+  const enPlace = async (): Promise<{ p: string; depot: string }> => {
+    const r = await parent();
+    appendFileSync(join(r.depot, 'cadence.yaml'), 'verify:\n  inPlace: true\n');
+    g(r.depot, 'commit', '-qam', 'verify en place');
+    revueRendue(r.depot, brancheDuRun(r.depot, 'x.test.ts', 'vert\n'), 'conforme');
+    return r;
+  };
+  const porte = (depot: string) => cli('cadence', ['verify', '--gate', '--sha', g(depot, 'rev-parse', 'HEAD')], depot, env());
+  const dossier = (depot: string): string => join(g(depot, 'rev-parse', '--path-format=absolute', '--git-common-dir'), 'cadence', 'integration');
+  const marques = (depot: string): string[] => (existsSync(dossier(depot)) ? readdirSync(dossier(depot)) : []);
+  /** Un processus vivant qui n'est l'ancêtre d'aucune porte lancée ici (le moteur d'une autre session) ; rend son pid et de quoi l'arrêter. */
+  const autreProcessus = (): { pid: number; fin: () => void } => {
+    const c = spawn('sleep', ['60'], { stdio: 'ignore' });
+    return { pid: c.pid!, fin: () => c.kill() };
+  };
+
+  it('la marque est posée pendant tout le report (vue aux tests ciblés), les tests ciblés du moteur jouent en place quand même ; retirée à la fin', async () => {
+    const { p, depot } = await enPlace();
+    let vues: string[] = [];
+    let contenu: { pid?: number; label?: string } = {};
+    const l = passe(p, { cli: cliAvec(() => {
+      vues = marques(depot);
+      contenu = JSON.parse(readFileSync(join(dossier(depot), vues[0]!), 'utf8')) as typeof contenu;
+    }) });
+    expect(vues).toEqual([`${process.pid}.json`]);
+    expect(contenu).toMatchObject({ pid: process.pid, label: 'le moteur intègre alpha:L1' });
+    // ses propres tests ciblés (verify --gate --tests, en place, descendant du moteur) ne sont pas retenus par sa marque
+    expect(l.find((x) => /^(INTÉGRÉ|SUITE|ATTENTE)/.test(x)), l.join('\n')).toMatch(/^INTÉGRÉ alpha:L1 : 1 commit\(s\) reporté\(s\) sur main [0-9a-f]{9}, 1 test\(s\) ciblé\(s\) verts/);
+    expect(marques(depot)).toEqual([]);
+  });
+
+  it('marque d\'un moteur vivant d\'une autre lignée : la porte en place sort en code 2 sans rien jouer, HEAD intact, sa tenue rendue ; marque d\'un mort ou rendue : elle joue', async () => {
+    const { depot } = await enPlace();
+    mkdirSync(dossier(depot), { recursive: true });
+    const autre = autreProcessus();
+    try {
+      writeFileSync(join(dossier(depot), `${autre.pid}.json`), JSON.stringify({ pid: autre.pid, label: 'le moteur intègre alpha:L8', since: '2026-12-12T10:00:00.000Z' }));
+      const avant = g(depot, 'rev-parse', 'HEAD');
+      const tenue = porte(depot);
+      expect(tenue.code, tenue.sortie).toBe(2);
+      expect(tenue.sortie).toMatch(new RegExp(`le moteur intègre alpha:L8 \\(pid ${autre.pid}, depuis 2026-12-12T10:00:00.000Z\\) dans l'arbre principal .* — HEAD peut y bouger, rien n'est joué`));
+      expect(tenue.sortie).not.toMatch(/non probant|porte jouée dans l'arbre principal|✓/);
+      expect(g(depot, 'rev-parse', 'HEAD')).toBe(avant);
+      const tenu = join(dossier(depot), '..', 'tenu');
+      expect(existsSync(tenu) ? readdirSync(tenu) : []).toEqual([]);
+    } finally {
+      autre.fin();
+    }
+    rmSync(join(dossier(depot), `${autre.pid}.json`));
+    const mort = spawnSync(process.execPath, ['-e', 'process.pid'], { encoding: 'utf8' }).pid!;
+    writeFileSync(join(dossier(depot), `${mort}.json`), JSON.stringify({ pid: mort, label: 'le moteur intègre alpha:L9', since: '2026-12-12T10:00:00.000Z' }));
+    const libre = porte(depot);
+    expect(libre.code, libre.sortie).toBe(0);
+    expect(libre.sortie).toMatch(/porte jouée dans l'arbre principal/);
+    expect(libre.sortie).not.toMatch(/le moteur intègre/);
+  });
+
+  it('une porte en place vivante : le moteur attend, et sa marque ne reste pas après le passage', async () => {
+    const { p, depot } = await enPlace();
+    const tenu = join(dossier(depot), '..', 'tenu');
+    mkdirSync(tenu, { recursive: true });
+    writeFileSync(join(tenu, `porte-${process.pid}.json`), JSON.stringify({ pid: process.pid, kind: 'porte', label: 'cadence verify --gate abc1234',
+      branch: 'main', since: '2026-12-12T10:01:00.000Z', arbre: realpathSync(depot) }));
+    expect(passe(p).some((x) => x.startsWith('ATTENTE alpha:L1'))).toBe(true);
+    expect(marques(depot)).toEqual([]);
   });
 });

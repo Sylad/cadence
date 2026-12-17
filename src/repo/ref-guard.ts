@@ -33,7 +33,7 @@ export function parseRefLines(input: string): RefLine[] {
  * Les pids du processus et de ses ancêtres (le git qui lance le hook, le programme qui a lancé git…) ; null s'ils sont illisibles :
  * la garde laisse alors passer (sans eux, le programme qui tient la branche ne se reconnaîtrait pas et son intégration serait refusée).
  */
-function ancestry(pid = process.pid): number[] | null {
+export function ancestry(pid = process.pid): number[] | null {
   if (parentOf(pid) === null) {
     const ps = readPsProcs();
     if (!ps?.has(pid)) return null;
@@ -258,7 +258,25 @@ function heldWhy(j: Judged): string {
     : `${held} — déplacer ${branch} maintenant rendrait sa porte non probante.`;
 }
 
-function refusalText(cwd: string, j: Judged, who: Actor): RefRefusal {
+/**
+ * Revue L1109, défaut 1 : le refus fait à l'intégration d'un cadence run (le porteur `run`), qui devient le détail de son `refus-integration`. Le geste
+ * est la reprise du run, pas une commande git rejouée à la main : un merge --ff-only fait à la main laisserait le run non clos (sous-tâches ouvertes,
+ * branche gardée).
+ */
+function runRefusal(cwd: string, j: Judged, who: Actor, run: Holder): RefRefusal {
+  const typed = who.commands.at(-1);
+  const what = typed ? `git ${typed}` : `mise à jour de ${j.move.line.ref}`;
+  const id = /^cadence run (\S+)$/.exec(run.label)?.[1];
+  const reprise = id ? `cadence run --reponse ${id} "intègre"` : `cadence run --reponse <id> "intègre" (id : cadence run --liste)`;
+  return {
+    text: `${what} refusé : ${heldWhy(j)} ${leftState(cwd, j, who)} À faire : rien à la main — le run finit en refus-integration, son worktree et sa branche `
+      + `gardés ; une fois la porte finie, ${reprise} l'intègre et le clôt (un git merge rejoué à la main le laisserait non clos).`,
+    passed: `${what} passé outre (${PASS_HELD_ENV}=1) : ${heldWhy(j)}`,
+  };
+}
+
+function refusalText(cwd: string, j: Judged, who: Actor, run?: Holder): RefRefusal {
+  if (run) return runRefusal(cwd, j, who, run);
   const { commands, typedStart } = who;
   const { holder: h, branch } = j.move;
   const typed = commands.at(-1);
@@ -281,8 +299,9 @@ function refusalText(cwd: string, j: Judged, who: Actor): RefRefusal {
  * Le refus du hook reference-transaction (état `prepared`) quand une ligne déplace une branche tenue, ou HEAD dans l'arbre d'une porte en place,
  * avec le geste ; null sinon.
  * Passent : un programme (`PROGRAM_COMMIT_VAR`), `PASS_HELD_ENV=1` (que l'appelant dit), un porteur et ses descendants (l'intégration du run,
- * même sur une branche qu'un autre run tient, les commandes de la porte), un `git commit` tapé après la tenue (le pre-commit l'a jugé, --no-verify
- * compris ; pas dans l'arbre d'une porte, que le pre-commit ne connaît pas), une ligne qui ne déplace pas la branche,
+ * même sur une branche qu'un autre run tient, mais pas dans l'arbre d'une autre porte en place, L1109 ; les commandes de la porte), un `git commit`
+ * tapé après la tenue (le pre-commit l'a jugé, --no-verify compris ; pas dans l'arbre d'une porte, que le pre-commit ne connaît pas), une ligne
+ * qui ne déplace pas la branche,
  * et sous un cadence run, un déplacement disjoint de ses fichiers. Ancêtres illisibles : tout passe.
  */
 export function refRefusal(cwd: string, input: string, env: NodeJS.ProcessEnv, actor: () => Actor | null = currentActor): RefRefusal | null {
@@ -292,9 +311,12 @@ export function refRefusal(cwd: string, input: string, env: NodeJS.ProcessEnv, a
   const who = actor();
   if (!who) return null;
   // Un programme qui tient le dépôt (ou l'un de ses descendants) passe, même sur la branche qu'un autre tient : deux cadence run sur la même
-  // cible s'intègrent l'un après l'autre, le second se rebase (la règle d'avant L1062) ; la garde vise le lead.
-  if (holders.some((h) => who.chain.includes(Number(h.pid)))) return null;
+  // cible s'intègrent l'un après l'autre, le second se rebase (la règle d'avant L1062) ; la garde vise le lead. L1109 : sauf sur l'arbre d'une
+  // porte jouée en place par un autre (`arbre`) : l'avance rapide d'un run l'y rendrait non probante ; merge et fetch y sont refusés avant l'arbre.
+  const own = holders.filter((h) => who.chain.includes(Number(h.pid)));
+  const judged = own.length ? holders.filter((h) => h.arbre !== undefined && !own.includes(h)) : holders;
+  if (!judged.length) return null;
   const typedCommit = who.commands.at(-1) === 'commit' ? (who.typedStart ?? null) : undefined;
-  const j = judge(cwd, parseRefLines(input), holders, who.commands[0], typedCommit);
-  return j ? refusalText(cwd, j, who) : null;
+  const j = judge(cwd, parseRefLines(input), judged, who.commands[0], typedCommit);
+  return j ? refusalText(cwd, j, who, own.find((h) => h.kind === 'run')) : null;
 }

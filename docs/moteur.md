@@ -186,6 +186,16 @@ progress in the engine state before the cherry-pick; a pass that finds the mark 
 `SUITE alpha:L12 au lead : intégration interrompue, main contient peut-être les commits de L12`. Events are dated when written. Either way the
 lot is not integrated again by the engine.
 After integrations, the pass reads the clock, the plan and the machines again before launching anything (targeted tests can take minutes).
+A repository whose main tree is read by a gate played in place (`verify.inPlace: true`, L1109) is left alone while it runs: the cherry-pick
+and the plan commit are program commits that the guard lets through, and they would make that gate `non probant`. The lot waits, nothing is
+touched, and the salon gets one line per gate: `ATTENTE alpha:L12 : une porte joue en place dans /…/alpha (cadence verify --gate 1a2b3c4 (pid …,
+depuis …)) — intégré au passage qui suit sa fin`; the first pass after the gate ends integrates it.
+The other order is covered too (review of L1109): the engine marks its integration in the repository (`<git-common-dir>/cadence/integration/`)
+before it looks for such a gate, and keeps the mark for the whole report (cherry-pick, targeted tests, plan commit). An in-place gate started
+by another process meanwhile sees the mark after taking its own hold, plays nothing and exits 2 (`verify --gate 1a2b3c4 : le moteur intègre
+alpha:L12 (pid …, depuis …) dans l'arbre principal /…/alpha — HEAD peut y bouger, rien n'est joué ; la rejouer quand il a fini …`), instead of
+ending `non probant`. The engine's own targeted tests, played in place as its descendants, are not held back; a mark left by a dead pass counts
+for nothing.
 
 ## A non-compliant review: the correction goes first (salon, L1104)
 

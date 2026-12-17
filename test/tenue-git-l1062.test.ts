@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { installHook } from '../src/hook/hook.js';
@@ -587,4 +587,79 @@ it('raf hook reference-transaction : sans entrée lisible ni tenue, code 0', () 
   const code = run(['hook', 'reference-transaction'], { cwd: dir, env: {}, out: () => {}, err: (l) => err.push(l), stdin: () => 'x y HEAD\n', now: () => new Date() });
   expect(code).toBe(0);
   expect(err).toEqual([]);
+});
+
+// L1109 : un porteur (l'intégration d'un cadence run) passait la garde partout ; dans l'arbre d'une porte jouée en place par un autre, son avance
+// rapide la rendait non probante (vécu 08-12 maritime, 30 min). Elle y est refusée avant l'arbre ; la porte finit verte, le run rend le lot.
+describe('L1109 : l avance rapide d un run dans l arbre d une porte en place', () => {
+  it('merge --ff-only du run (porteur), update-ref de main depuis son worktree : refusés avant l arbre, la porte finit verte ; la porte rendue, la même avance passe', async () => {
+    const { dir, env } = repo();
+    const config = gateConfig(dir, env);
+    // la branche du run : un commit au-delà de main (une vraie avance rapide)
+    const wt = join(tempDir(), 'run');
+    sh(dir, env, 'worktree', 'add', '-q', '-b', 'cadence/run-r', wt, 'main');
+    writeFileSync(join(wt, 'r.txt'), 'du run\n');
+    sh(wt, env, 'add', 'r.txt');
+    sh(wt, env, 'commit', '-qm', 'r');
+    const g = await withGate(dir, env, (sha) => {
+      hold(dir, { pid: process.pid, kind: 'run', label: 'cadence run R' }); // le run (ce test) est l'ancêtre de git
+      const merge = sh(dir, env, 'merge', '-q', '--ff-only', 'cadence/run-r');
+      expect(merge.status).not.toBe(0);
+      expect(merge.stderr).toMatch(new RegExp(`git merge refusé : la branche main est tenue par cadence verify --gate ${sha.slice(0, 7)} .* — déplacer main maintenant rendrait sa porte non probante\\.`));
+      // revue L1109, défaut 1 : ce refus devient le détail du refus-integration du run ; le geste est sa reprise, pas un git rejoué à la main
+      expect(merge.stderr).toMatch(/À faire : rien à la main — le run finit en refus-integration, son worktree et sa branche gardés ; une fois la porte finie, cadence run --reponse R "intègre" l'intègre et le clôt/);
+      expect(merge.stderr).not.toMatch(/rejouer la commande|pour passer outre|git worktree add/);
+      // depuis un autre arbre (la branche que porte l'arbre de la porte) : refusé aussi
+      const upd = sh(wt, env, 'update-ref', 'refs/heads/main', 'cadence/run-r');
+      expect(upd.status).not.toBe(0);
+      expect(status(dir)).toBe('');
+      expect(rev(dir)).toBe(sha);
+      pause(SEEN_MS);
+    }, config);
+    expect(g.out).not.toMatch(/non probant/);
+    expect(g.code).toBe('0');
+    expect(rev(dir)).toBe(g.sha);
+    const apres = sh(dir, env, 'merge', '-q', '--ff-only', 'cadence/run-r');
+    expect(apres.stderr).toBe('');
+    expect(rev(dir)).toBe(rev(dir, 'cadence/run-r'));
+  });
+
+  it('la porte en place elle-même (ses commandes), et un run sans porte en place à côté : passent comme avant', () => {
+    const { dir, env } = repo();
+    const d = join(dir, '.git', 'cadence', HELD_DIR);
+    mkdirSync(d, { recursive: true });
+    // la porte en place, ancêtre de la commande (ses étapes) : son propre arbre ne la retient pas
+    writeFileSync(join(d, `porte-${process.pid}.json`), JSON.stringify({ pid: process.pid, start: processStart(process.pid) ?? undefined, kind: 'porte',
+      label: 'cadence verify --gate abc1234', branch: 'main', since: '2026-12-10T14:00:00.000Z', arbre: realpathSync(dir) }));
+    expect(sh(dir, env, 'cherry-pick', 'f~1').status).toBe(0);
+    const line = `${rev(dir)} ${rev(dir, 'f')} refs/heads/main\n`;
+    const self = () => ({ chain: [process.pid], commands: ['merge'] });
+    expect(refRefusal(dir, line, {}, self)).toBeNull();
+    // un run porteur, une porte d'un autre processus sans arbre (d'avant L1062) : rien n'est jugé pour le run
+    writeFileSync(join(d, `porte-${process.pid}.json`), JSON.stringify({ pid: stranger(), kind: 'porte', label: 'x', branch: 'main', since: '2026-12-10T14:00:00.000Z' }));
+    writeFileSync(join(d, `run-${process.pid}.json`), JSON.stringify({ pid: process.pid, kind: 'run', label: 'cadence run R', branch: 'main', since: '2026-12-10T14:00:00.000Z' }));
+    expect(refRefusal(dir, line, {}, self)).toBeNull();
+  });
+
+  it('revue L1109, défaut 1 : le refus fait au run nomme sa reprise (id tiré de son label, sinon cadence run --liste) ; celui fait au lead garde son geste', () => {
+    const { dir } = repo();
+    const d = join(dir, '.git', 'cadence', HELD_DIR);
+    mkdirSync(d, { recursive: true });
+    const autre = stranger();
+    writeFileSync(join(d, `porte-${autre}.json`), JSON.stringify({ pid: autre, kind: 'porte', label: 'cadence verify --gate abc1234', branch: 'main',
+      since: '2026-12-10T14:00:00.000Z', arbre: realpathSync(dir) }));
+    const line = `${rev(dir)} ${rev(dir, 'f')} refs/heads/main\n`;
+    const self = () => ({ chain: [process.pid], commands: ['merge'] });
+    const tenirRun = (label: string) => writeFileSync(join(d, `run-${process.pid}.json`), JSON.stringify({ pid: process.pid, kind: 'run', label, branch: 'main',
+      since: '2026-12-10T14:00:00.000Z' }));
+    tenirRun('cadence run 20261210-abc');
+    expect(refRefusal(dir, line, {}, self)?.text).toMatch(/cadence run --reponse 20261210-abc "intègre" l'intègre et le clôt/);
+    tenirRun('un run au label inattendu');
+    expect(refRefusal(dir, line, {}, self)?.text).toMatch(/cadence run --reponse <id> "intègre" \(id : cadence run --liste\)/);
+    // le lead (aucune tenue à lui) : le geste d'avant, rejouer après la porte ou un autre worktree
+    rmSync(join(d, `run-${process.pid}.json`));
+    const lead = refRefusal(dir, line, {}, () => ({ chain: [stranger()], commands: ['merge'] }))?.text;
+    expect(lead).toMatch(/attendre sa fin \(la fin de la porte\) puis rejouer la commande/);
+    expect(lead).not.toMatch(/cadence run --reponse/);
+  });
 });

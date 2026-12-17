@@ -203,7 +203,8 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   (`git worktree add -b <branche> <dossier> main`, the command there, then bring it to `main` afterwards): never
   `git switch -c` in the gate's tree, whose files the gate reads (review of L1062). Under a `cadence run`, only a move that
   changes a file the run touches is refused (the commit rule). Through: a program that holds the repository and its
-  descendants (a run's fast-forward, even on a branch another run holds; the gate's commands), `CADENCE_COMMIT_PROGRAMME=1`,
+  descendants (a run's fast-forward, even on a branch another run holds, but not into the tree of a gate played in place by
+  another process, L1109; the gate's commands), `CADENCE_COMMIT_PROGRAMME=1`,
   a typed `git commit` started after the hold (judged by the pre-commit, `--no-verify` included; one opened in the editor
   before the hold is judged here: `commencé avant la tenue`), a line that does not move the branch, a symbolic-ref update
   of `HEAD` (`git rebase --abort` reattaching HEAD), `CADENCE_PASSER_TENUE=1` (says so). Git up to 2.44 does not pass

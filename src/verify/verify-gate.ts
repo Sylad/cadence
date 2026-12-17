@@ -7,7 +7,8 @@ import type { VerifyConfig } from './verify-config.js';
 import { recordVerdict } from '../porte/gate-verdict.js';
 import { onTermination } from '../proc.js';
 import { sharedStateDir } from '../session/state.js';
-import { holdRepo, namedFiles, uncommittedFiles } from '../repo/repo-held.js';
+import { namedFiles, uncommittedFiles } from '../repo/repo-held.js';
+import { holdInPlaceGate } from '../repo/integration-moteur.js';
 import { activeLock, releaseLock, REPO_LOCK, takeLock } from '../porte/lock.js';
 import { failedTests, hasUnnamedFailure, unloadedSuites } from '../porte/baseline.js';
 import { shellArg, TEST_WORKERS_ENV } from '../porte/workers.js';
@@ -415,12 +416,12 @@ async function playLocal(ctx: GateCtx, o: {
   // un cherry-pick ou un raf du lead pendant qu'elle tourne n'y change rien, le verdict reste celui du sha (en place, il serait « non probant »).
   const inPlace = mode === true;
   if (inPlace) {
-    out(`verify --gate ${short} : porte jouée dans l'arbre principal ${repo} (propre, au sha)`);
-    if (!ready(repo)) return 2;
-    const group: { pgid?: number } = {};
     // Un commit, un cherry-pick ou un merge du lead sur la branche pendant la porte la rendrait non probante : le pre-commit et le hook
-    // reference-transaction (L1062, ref-guard.ts) les refusent tant qu'elle tourne.
-    const unhold = holdRepo(repo, 'porte', `cadence verify --gate ${short}`);
+    // reference-transaction (L1062, ref-guard.ts) les refusent tant qu'elle tourne ; le report du moteur, lui, la fait reculer (revue L1109) ;
+    // dit « porte jouée dans l'arbre principal », ou pourquoi rien n'est joué ; dépendances pas prêtes (`ready`) : rien n'est joué, tenue rendue.
+    const unhold = holdInPlaceGate(repo, short, out, ready);
+    if (!unhold) return 2;
+    const group: { pgid?: number } = {};
     // Une écriture rendue avant la fin (cherry-pick refusé puis git reset --merge, cherry-pick -n) : la relecture de fin ne la voit plus, la sentinelle si.
     const sentinel = watchGateTree(repo, sha);
     const forget = onTermination(() => {

@@ -73,6 +73,23 @@ export function repoHolders(root: string, prune = true): Holder[] {
   });
 }
 
+/**
+ * L1109 : la porte jouée en place (`verify.inPlace: true`) qui lit l'arbre principal de `repo` (son `arbre`, ou la branche que cet arbre porte),
+ * ou null. Un programme qui va y déplacer HEAD (l'intégration du moteur) l'attend : la garde laisse passer ses commits, et la porte finirait non probante.
+ */
+export function gateInPlace(repo: string): Holder | null {
+  const top = tryGit(repo, ['rev-parse', '--show-toplevel'])?.trim();
+  if (!top) return null;
+  let tree: string;
+  try {
+    tree = realpathSync(top);
+  } catch {
+    return null;
+  }
+  const branch = branchOf(repo);
+  return repoHolders(repo, false).find((h) => h.arbre !== undefined && (h.arbre === tree || (!!branch && h.branch === branch))) ?? null;
+}
+
 /** Le programme qui tient la branche où `cwd` écrit, ou null. */
 export function holderHere(cwd: string): Holder | null {
   const branch = branchOf(cwd);

@@ -7947,6 +7947,13 @@ lots:
     notes:
       - { date: 2026-12-17, text: "fichiers : src/repo/gel-release.ts, src/repo/ref-guard.ts, test/" }
       - { date: 2026-12-17, text: "preuve (Codex, rejouée par le lead) : node -e 'const j=require(\"jiti\").createJiti(process.cwd()+\"/x\",{fsCache:false}),h=j(\"./test/helpers.ts\"),fs=require(\"fs\"),p=h.tempDir(),d=h.gitRepo(p),r=j(\"./src/repo/ref-guard.ts\"),g=j(\"./src/release/release-gel.ts\"),f=p+\"/.cadence/gel-depot\",sha=()=>g.teteAvant(d),test=()=>[g.gelerLaRelease(d,\"1.2.4\",{avant:g.teteAvant(d),now:new Date()}),console.log(\"merge refusé\",Boolean(r.refRefusal(d,sha()+\" \"+next+\" refs/heads/main\",{},()=>({chain:[process.pid],commands:[\"merge\"]}))))],git=(...args)=>require(\"child_process\").execFileSync(\"git\",args,{cwd:d,stdio:\"ignore\"}),next=(h.commit(d,\"release: 1.2.4\"),git(\"switch\",\"-c\",\"run\"),h.commit(d,\"lot\"),sha()),a=[git(\"switch\",\"main\"),fs.mkdirSync(p+\"/.cadence\"),j(\"./src/repo/repo-held.ts\").holdRepo(d,\"run\",\"cadence run x\"),fs.writeFileSync(f,\"\"),test(),fs.unlinkSync(f),test(),h.removeDirSync(p)]'" }
+  - id: L1229
+    title: "Suite de L1220 (#85, défaut Codex rejoué vrai) : scripts/sondes-rapport.mjs:149 — une URL dont la requête contient « login » (?view=login-history, ?page=login-logs, ?login-success) est prise pour une redirection vers la connexion : alerte « session expirée » et code 3 à tort. Critères : seul un vrai chemin de connexion (ou un paramètre de retour explicite) déclenche l'alerte ; test avec ces 5 URL ; commit « Refs #85 »."
+    status: todo
+    estimate: 0.1
+    created: 2026-12-17
+    notes:
+      - { date: 2026-12-17, text: "fichiers : scripts/sondes-rapport.mjs, test/" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

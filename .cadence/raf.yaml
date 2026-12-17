@@ -6975,9 +6975,10 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-07
-    review: { date: 2026-12-16, verdict: "non conforme : revue auto 803a119e179ecaefa4ca318f4bc0d054de549e9b (.cadence/revues/cadence-L1100.md), reporté sur main 6b9b14269", commit: 6b9b14269b4e59ce4e3b1bb7606ef48f7314062a, time: "14:26" }
+    review: { date: 2026-12-17, verdict: "conforme : revue auto 9e032ef370f9ebadf4f2719346d1ce02f9c3b2b2 (.cadence/revues/cadence-L1100.md), reporté sur main 282971e49", commit: 282971e491fdb6c9a694719d0f5e8d9bd06f6eb0, time: "12:23" }
     prior_reviews:
       - { date: 2026-12-16, verdict: "non conforme : revue auto 750c8b04479ea2e02c6fa1ce038d08d66fd9f8c2 (.cadence/revues/cadence-L1100.md), reporté sur main 2c9cd1d3f", commit: 2c9cd1d3f96661f3517a7b9306a5e9f1c140dff2, time: "13:40" }
+      - { date: 2026-12-16, verdict: "non conforme : revue auto 803a119e179ecaefa4ca318f4bc0d054de549e9b (.cadence/revues/cadence-L1100.md), reporté sur main 6b9b14269", commit: 6b9b14269b4e59ce4e3b1bb7606ef48f7314062a, time: "14:26" }
   - id: L1101
     title: "Banc complet du 07-12 (b81debdadf54) arrêté au pré-vol : séquence aether-b68 étape 2, bras cadence-run (c1), fuite certaine = le dossier du banc lui-même (runs/2026-12-07-1938-b81debdadf54-prevol/aether-b68, sur mini-blue). Le patch c1 ne cite pas ce chemin : trouver l'appel d'outil qui l'a cité (transcripts du bras, chercherFuites, src/bench/fuites.ts) et trancher vraie fuite (corriger le bras ou le hook) ou faux positif (corriger la règle, test qui rejoue la ligne). Mesure : rebanc complet sans rouge au pré-vol."
     status: done
@@ -7732,6 +7733,11 @@ lots:
     estimate: 0.25
     quickwin: true
     visible: true
+    created: 2026-12-17
+  - id: L1209
+    title: "Ticket du compte pro (issue #84) : verify --gate ne garde que 10 lignes d'une étape rouge sans test nommé et supprime sa copie — la cause d'un échec (Maven multi-module) est perdue. Écrire la sortie entière de l'étape rouge dans un fichier détail (comme run.detail.txt, L938) et imprimer son chemin ; garder la copie au rouge (ou --garder) et imprimer son chemin. Test : étape rouge de 50 lignes sans nom de test → le fichier tient les 50 lignes, son chemin est imprimé, la copie existe encore au rouge. Commit avec « Fixes #84 »."
+    status: todo
+    estimate: 0.5
     created: 2026-12-17
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }

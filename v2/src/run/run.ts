@@ -33,7 +33,7 @@ import { ligneNouveautes, lotVisible } from '../../../scripts/nouveautes-du-run.
 import { arretMaquette, consignesLotVisible, noterNouveautes, reponseMaquette, type Maquette } from './lot-visible.js'; // Nouveautés (L794), maquette d'un écran neuf (L875)
 import { appliquerAttente, sousTachesDesCommits, sousTachesDuRun, type EtatAttente } from '../../../scripts/attente-fin-run.mjs'; // sous_taches et attente_restee de l'état
 import { avancerSurDerives, commiterStart, lignesDerives } from './derives.js'; import { passeCorrection } from './correction.js'; import { relaiDuDetail } from './relais.js'; // un fichier dérivé du plan n'empêche pas l'intégration ; commit de départ du lot
-import { gitAvecReessai, sousVerrouIntegration } from './integration.js'; // intégration sérialisée par dépôt, verrou git réessayé
+import { gitAvecReessai, sousVerrouIntegration } from './integration.js'; import { lignesNonIntegre, retirerRefs } from '../../../scripts/branche-du-lot.mjs'; // intégration sérialisée par dépôt, verrou git réessayé
 import { finBoucle, optionsBoucle, passeBoucle, repriseBoucle, type Boucle } from './boucle.js'; // L947 : revue, correction, verdicts, livraison et QA enchaînés (run.loop)
 import { cleRun, copierDeps, liensDuDepot } from './deps.js'; import { connaissancesDuRun } from '../../../scripts/connaissances-run.mjs'; // node_modules et .venv liés en dur dans le worktree ; L1016 : les pièges vécus du projet
 import { argsUnion, attributsUnion, ligneUnion, rebaseUnion, recouvrent, unionsARelire } from './union.js'; // carte, notes de version et run.union fusionnés par union au rebase
@@ -439,8 +439,7 @@ export const oublierReglages = (worktree: string) => { libererReglages(worktree)
 /** Retire le worktree, la branche et les réglages d'un run intégré : tout son travail est sur la cible. */
 function retirerRun(e: Etat): void {
   essaiGit(e.repo, 'worktree', 'remove', '--force', e.worktree);
-  essaiGit(e.repo, 'worktree', 'prune');
-  essaiGit(e.repo, 'branch', '-D', e.branche);
+  retirerRefs(e); // prune, sa branche ; L1114 : la branche du lot, si elle est encore la sienne
   oublierReglages(e.worktree);
 }
 
@@ -455,7 +454,7 @@ function fin(e: Etat, o: Opts, registre = registreOuvert(e.worktree)): Etat {
   if (e.passes?.length) o.out(lignePasses(e.passes)); // quel modèle a joué chaque passe, et pourquoi
   if (e.lot && e.nouveautes) o.out(ligneNouveautes(e.lot, e.nouveautes.entrees)); // « Nouveautés manquante » pour un lot visible sans entrée
   for (const r of registre) o.out(`registre : ${r}`);
-  if (e.etat !== 'integre') o.out(`worktree gardé : ${e.worktree} (état : ${e.fichier})`);
+  lignesNonIntegre(e).forEach((l) => o.out(l)); // L1114 : un refus d'intégration pose ses commits sur run/<lot> et la nomme, puis le worktree gardé
   attente.forEach((l) => o.out(l)); // en dernier, là où le lead lit la fin du run
   sauver(e); // l'état final après les lignes de fin : qui le voit (--liste, le lead) lit un journal --fond complet
   return e;

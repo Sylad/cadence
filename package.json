@@ -26,6 +26,8 @@
     "scripts/qualite.d.mts",
     "scripts/git-tampon.mjs",
     "scripts/git-tampon.d.mts",
+    "scripts/branche-du-lot.mjs",
+    "scripts/branche-du-lot.d.mts",
     "scripts/arbre-non-commite.mjs",
     "scripts/arbre-non-commite.d.mts",
     "scripts/derives-du-plan.mjs",

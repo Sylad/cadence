@@ -275,6 +275,14 @@ Non mesuré au moment de L938 : l'effet sur le contexte moyen et le coût par lo
 
 En cas d'échec, le worktree est gardé avec l'état du run (`../.cadence-run/<projet>-<id>.json`). Le run s'arrête alors dans l'un de ces états : `sans-commit`, `conflit`, `porte-rouge`, `sans-porte` ou `refus-integration`.
 
+**Les commits d'un `refus-integration` sont sur une branche nommée d'après le lot (L1114).** Vécu du 08-12 : L939, rendu sur dark-blue après 3 rebases (`main` bougé à chaque porte), 1 h 40 et 6,32 $ de travail vert restés dans un worktree gardé que personne ne relisait ; les commits ont été retrouvés à la main, et le moteur aurait relancé le lot de zéro. Un run rendu `refus-integration` avec un lot pose maintenant sa tête sur `run/<lot>` (le lot réduit à `[A-Za-z0-9._-]`, un `/` de sous-tâche devient `-`) et sa ligne de fin le dit, avant `worktree gardé` :
+
+```
+commits gardés sur la branche run/L939 (1 commit hors de main, tête 3f2a9c1) : à relire par git log main..run/L939 ; à intégrer sans refaire le travail : cadence run --reponse <id> "intègre"
+```
+
+Chaque écriture est un compare-and-swap (`git update-ref <ref> <nouveau> <attendu>`) : la branche n'est prise que si elle n'existe pas, si elle est un ancêtre de la tête, ou si ce run l'a posée et que personne ne l'a déplacée depuis (une reprise rebasée la remet à jour). Sinon — un autre run du même lot, un lot qui se réduit au même nom, le lead —, le run prend `run/<lot>-<id>` ; si ce nom aussi est pris, ou sans lot, la ligne nomme la branche du run (`cadence/run-<id>`), ou son commit de tête si cette branche a été retirée à la main. Rien hors de la cible : pas de ligne. Intégré après une reprise, le run retire la branche du lot si elle est encore sur le commit qu'il y a écrit. Code : `scripts/branche-du-lot.mjs` ; tests : `v2/test/run-branche-lot-l1114.test.ts`.
+
 ## Pourquoi ces options
 
 | Option | Justification |

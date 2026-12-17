@@ -5,7 +5,7 @@ import type { AgentsSummary, CommandInfo, LeadHold, LiveRun, LotsNotice, ModelsS
 import { benchOf, clientOf, isGitRepo, isRecord, NOTICE_LOOK, onlyBooleans, planStamps, runLotsOf, shippedFolded } from './aides'
 import { CONTEXT_WRITER, COLLECTOR, QUOTA_WRITER, DEFAULT_CAP, DELIVERIES, LAST_DELIVERIES, LAUNCH_FOLDER, parseCollected, publicationsOf } from './collect'
 import { engineOfRun } from './moteur'
-import { commandRecord, nothingLive, signOfLife, verdictOf, withRegisteredLive } from './fermer'
+import { commandRecord, nothingLive, signOfLife, verdictOf, withRegisteredLive, type Infos } from './fermer'
 import { bancDetail, bancLine, enCoursLine, readBench } from './banc'
 import { tenues } from './tenue'
 import { runRowsOf } from './run-rows'
@@ -373,9 +373,7 @@ export const register: Register = on => {
       if (agent) await update($, owners, (o: Record<string, string>) => ({ ...o, [started]: agent }))
       // sans horloge, la commande est comptée quand même (sans fiche : la bande l'écrit « sans fin vue », faute d'âge)
       const since = await $.clock.now().catch(() => undefined)
-      if (since !== undefined) {
-        await update($, info, (cur: Record<string, CommandInfo>) => ({ ...cur, [started]: commandRecord(e.tool, e, result.result, since) }))
-      }
+      if (since !== undefined) await update($, info, (cur: Infos) => ({ ...cur, [started]: commandRecord(e.tool, e, result.result, since) }))
       await update($, commands, (ids: string[]) => trackCommand(ids, started, true))
     } else {
       const stopped = stoppedTask(e.tool, result.result, e)

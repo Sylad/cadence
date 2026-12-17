@@ -53,7 +53,8 @@ export const verdictOf = (
   return closeLine({ ...seen, runs: liveRunIds(live.registered, live.shown).length, ...kinds, mute }, stale.length, live.at)
 }
 
-type Infos = Record<string, CommandInfo>
+/** Les fiches des commandes d'arrière-plan, par identifiant. */
+export type Infos = Record<string, CommandInfo>
 
 /**
  * Revue L1193 (17-12, défaut 2) : note le signe de vie d'une commande quand la notification est un événement (pas une fin) : `seen` de sa fiche, à

@@ -7812,6 +7812,13 @@ lots:
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : les 10 cités, src/git.ts, test/" }
+  - id: L1216
+    title: "Suite de L1204 (issue #83 du compte pro ; défaut Codex rejoué par le lead le 17-12, preuve vraie : ~/projects/developpeur/tmp/patchs/preuves-codex-L1204.txt) : registry.ts:268 — un run L304 tourne dans le worktree mapui-dev du dépôt mapui ; le lead pose cadence lead hold revue-L304-mapui-dev sans --projet → le hold est compté à part (projet mapui-dev, run inconnu) et le run compte deux fois dans les créneaux. Le nom d'un worktree d'un dépôt doit ramener au dépôt. Critère : la preuve rejouée rend un seul compte (mapui, r1) ; un test ; commit avec « Refs #83 »."
+    status: todo
+    estimate: 0.25
+    created: 2026-12-17
+    notes:
+      - { date: 2026-12-17, text: "fichiers : src/registre/registry.ts, test/" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

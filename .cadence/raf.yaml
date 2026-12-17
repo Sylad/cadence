@@ -7757,6 +7757,13 @@ lots:
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : templates/salle/salle.css, test/salle-*.test.ts" }
+  - id: L1211
+    title: "Suite de L1096 (défauts Codex rejoués par le lead le 17-12, 3 sur 3 reproduits, preuves dans ~/projects/developpeur/tmp/patchs/preuves-codex-L1096.txt) : 1) suivant-runs.ts:134 — deux lots du même dépôt qui déclarent la même ressource uses: sont lancés ensemble (L2 lancé sur dark à côté de L1) ; 2) moteur-corrections.ts:58 — la correction de L2 est lancée pendant que L1 travaille sur le même fichier déclaré (fichiers :) ; 3) suivant.ts:88 — suivant --tous annonce « run fini, à récupérer » un run lancé il y a 10 min et encore actif sur sa machine, et propose L2 à côté. Critères : chaque preuve rejouée donne le comportement attendu (L2 non lancé, correction non lancée, run dit en cours), un test par cas."
+    status: todo
+    estimate: 0.5
+    created: 2026-12-17
+    notes:
+      - { date: 2026-12-17, text: "fichiers : src/lead/suivant-runs.ts, src/lead/moteur-corrections.ts, src/lead/suivant.ts, test/" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

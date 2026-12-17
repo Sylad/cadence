@@ -7912,11 +7912,14 @@ lots:
       - { date: 2026-12-17, text: "fichiers : scripts/branche-du-lot.mjs, test/" }
   - id: L1223
     title: "Issue #86 (compte pro) : cadence-hud cesse de publier le contexte en pleine session (appli de bureau, après compactage) — /hud absent, et session context dit « au seuil » sans le dire : l'enchaînement s'arrête en silence. Critères : la publication reprend seule après un compactage (ou le module se réenregistre), et session context distingue « figure périmée, module muet depuis N s → /reload-plugins » d'un vrai seuil atteint ; test ; commit « Refs #86 »."
-    status: todo
+    status: done
     estimate: 0.25
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : src/,plugins/cadence-hud/,test/" }
+    review: { date: 2026-12-17, verdict: "conforme : revue auto 148d912065b573b12481ec1fbb3d68aa83db46d7 (.cadence/revues/cadence-L1223.md), reporté sur main 386adfc8", commit: 386adfc8fdbe4b1a5a33e439aac09d0d87ac2ab8, time: "19:29" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1224
     title: "Issue #87 (compte pro) : cadence run --fond — fond-<id>.log ne dit rien après le démarrage. Critères : un battement toutes les 10 min dans le journal (dernier commit, commande en cours et sa durée) ; cadence run --liste marque ⚠ un run sans battement ni commit depuis 30 min ; test ; commit « Refs #87 »."
     status: todo

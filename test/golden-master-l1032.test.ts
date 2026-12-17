@@ -138,7 +138,7 @@ describe('L1032 — golden master des commandes documentées', () => {
     };
     muter('hook/hook.js', "const push = installBlock(cwd, 'pre-push');", "const push = { path: '', changed: false, moved: false };");
     muter('session/state.js', "writeFileSync(join(dir, 'next.md'),", "void (join(dir, 'next.md'),");
-    muter('cli/lead-commands.js', 'addHold(cadenceHome(), label, minutes, io.now());', 'void 0;');
+    muter('cli/lead-commands.js', 'addHold(cadenceHome(), label, minutes, io.now(), repo);', 'void 0;');
     muter('plan/plan-events.js', 'sha: c.sha', 'sha: ([...byLot].flatMap(([, l]) => l).find((x) => x.sha !== c.sha) ?? c).sha');
     muter('config/config-set.js', 'const sha = commitPaths(', "process.env.GIT_AUTHOR_NAME = 'Autre'; const sha = commitPaths(");
     muter('cli/import-commands.js', "const dryRun = !!values['dry-run'];\n    if (!dryRun) {\n        mkdirSync", "const dryRun = !!values['dry-run'];\n    if (true) {\n        mkdirSync");

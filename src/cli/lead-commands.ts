@@ -1,5 +1,5 @@
 // Les commandes du lead : lead tour|priority|hold|release, config set.
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { basename, join, relative, resolve, sep } from 'node:path';
 import { type Day } from '../dates.js';
 import { gitRoot } from '../git.js';
@@ -17,7 +17,8 @@ import { tourDemandeLines } from '../lead/demandes-tour.js';
 import { localOverdueLines } from '../repo/local-task.js';
 import { longDuration } from '../duree.js';
 import { readLeadCap, writeLeadCap } from '../registre/plafond-lead.js';
-import { addHold, cadenceHome, cites, liveRuns, realPath, releaseHold, reposNamed, runNamedBy } from '../registre/registry.js';
+import { addHold, cadenceHome, cites, heldRepo, liveRuns, realPath, releaseHold, reposNamed, runNamedBy, runRepo } from '../registre/registry.js';
+import { depotPrincipal } from '../../scripts/runs-du-lot.mjs';
 import { perfHeader } from '../perf/perf.js';
 import { tourInspectLines } from '../inspect/inspect-read.js';
 import { tourQuotaLines } from '../lead/quota-tour.js';
@@ -102,12 +103,16 @@ function leadProjectNames(cwd: string): string[] {
   return tourDirs(lead, undefined).flatMap((d) => [relative(lead, d).split(sep).join('/'), basename(d)]);
 }
 
-/** La racine du dépôt de `--projet <dossier>` (L1204), sinon undefined ; refus si le dossier n'existe pas. */
+/**
+ * Le dépôt de `--projet <dossier>` (L1204), sinon undefined ; refus si le dossier n'existe pas ou n'est pas un dossier. Le dépôt principal
+ * (L1204 r1) : un worktree compte pour son dépôt, comme le run qui en est lancé.
+ */
 function holdRepo(projet: string | undefined, cwd: string): string | undefined {
   if (projet === undefined) return undefined;
   const dir = resolve(cwd, projet);
   if (!projet.trim() || !existsSync(dir)) throw new RafError(`--projet : dossier introuvable : ${dir}`);
-  return realPath(gitRoot(dir) ?? dir);
+  if (!statSync(dir).isDirectory()) throw new RafError(`--projet : pas un dossier : ${dir}`);
+  return realPath(depotPrincipal(gitRoot(dir) ?? dir));
 }
 
 /**
@@ -123,8 +128,10 @@ function refuseLiveRun(label: string, repo: string | undefined, cwd: string): vo
   const named = run.lot ? `ni ${run.lot} ni ${run.id}` : `pas ${run.id}`;
   // refusé sur le seul id du lot, sans dépôt connu : la session peut être d'un autre dépôt, le dire plutôt que d'accuser un double compte
   const unscoped = repo === undefined && !cites(label, run.id) && reposNamed(label, runs, projects).size === 0;
-  const other = unscoped ? ` ; une session d'un autre dépôt que ${basename(run.repo)} : --projet <dossier>, ou le nom de son dépôt dans l'étiquette` : '';
-  throw new RafError(`« ${label} » nomme le cadence run vivant ${run.id}${run.lot ? ` (lot ${run.lot})` : ''} de ${basename(run.repo)} : il se compte déjà dans les créneaux, le tenir aussi le compterait deux fois ; pour une autre session, une étiquette qui ne cite ${named}${other}`);
+  // le dépôt du run (L1204 r1), pas le clone ou le worktree d'où il est lancé : c'est le nom que le conseil invite à écrire
+  const depot = basename(runRepo(run));
+  const other = unscoped ? ` ; une session d'un autre dépôt que ${depot} : --projet <dossier>, ou le nom de son dépôt dans l'étiquette` : '';
+  throw new RafError(`« ${label} » nomme le cadence run vivant ${run.id}${run.lot ? ` (lot ${run.lot})` : ''} de ${depot} : il se compte déjà dans les créneaux, le tenir aussi le compterait deux fois ; pour une autre session, une étiquette qui ne cite ${named}${other}`);
 }
 
 /**
@@ -171,8 +178,10 @@ function leadHold(rest: string[], ttl: string | undefined, projet: string | unde
   if (encodeURIComponent(label!).length > HOLD_LABEL_MAX) throw new RafError(`étiquette trop longue (${usage})`);
   const minutes = ttl === undefined ? HOLD_TTL_MINUTES : Number(ttl);
   if (!(Number.isInteger(minutes) && minutes >= 1)) throw new RafError(`--ttl invalide : ${ttl} (un nombre entier de minutes ≥ 1)`);
-  refuseLiveRun(label!, holdRepo(projet, io.cwd), io.cwd);
-  addHold(cadenceHome(), label!, minutes, io.now());
+  // renouvelée sans --projet, la session garde le dépôt inscrit (L1204 r1) : la commande que lead tour propose à l'échéance, ou celle tapée d'habitude
+  const repo = holdRepo(projet, io.cwd) ?? heldRepo(cadenceHome(), label!, io.now());
+  refuseLiveRun(label!, repo, io.cwd);
+  addHold(cadenceHome(), label!, minutes, io.now(), repo);
   io.out(`session « ${label} » inscrite pour ${minutes} min : elle compte dans les créneaux libres (cadence lead release « ${label} » à sa fin)`);
   return 0;
 }

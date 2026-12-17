@@ -4,6 +4,7 @@ import { basename, join, resolve, sep } from 'node:path';
 import type { Tokens } from '../session-claude/result.js';
 import { escapeRe } from '../plan/plan-ids.js';
 import { holderAlive } from '../porte/lock.js';
+import { depotPrincipal } from '../../scripts/runs-du-lot.mjs';
 
 /**
  * Le registre commun à tous les dossiers de l'utilisateur : les sessions lancées à la main par le lead (`holds/<étiquette>.json`) et
@@ -34,19 +35,42 @@ interface LeadHold {
   label: string;
   since: string;
   expires: string;
+  /** Le dépôt de la session (`--projet`, L1204 r1) : gardé au renouvellement et proposé à la reprise d'une session échue. */
+  repo?: string;
 }
 
 const holdsDir = (home: string) => join(home, 'holds');
 /** Le libellé est libre (espaces, « / »), le nom de fichier l'encode. */
 const holdFile = (home: string, label: string) => join(holdsDir(home), `${encodeURIComponent(label)}.json`);
 
-/** Inscrit la session `label` pour `ttlMinutes` minutes à partir de `now` ; la poser de nouveau la renouvelle. */
-export function addHold(home: string, label: string, ttlMinutes: number, now: Date): void {
+/** Inscrit la session `label` pour `ttlMinutes` minutes à partir de `now` (du dépôt `repo` s'il est connu) ; la poser de nouveau la renouvelle. */
+export function addHold(home: string, label: string, ttlMinutes: number, now: Date, repo?: string): void {
   mkdirSync(holdsDir(home), { recursive: true });
   const file = holdFile(home, label);
-  const hold: LeadHold = { label, since: now.toISOString(), expires: new Date(now.getTime() + ttlMinutes * 60_000).toISOString() };
+  const hold: LeadHold = { label, since: now.toISOString(), expires: new Date(now.getTime() + ttlMinutes * 60_000).toISOString(), ...(repo ? { repo } : {}) };
   writeFileSync(`${file}.tmp`, JSON.stringify(hold));
   renameSync(`${file}.tmp`, file);
+}
+
+/** Le dépôt d'une inscription lue sur disque, quand elle en porte un. */
+const repoOf = (raw: { repo?: unknown }): { repo?: string } => (typeof raw.repo === 'string' && raw.repo ? { repo: raw.repo } : {});
+
+/** Une session échue reste lisible (et signalée en ⚠) jusqu'à son `release` ou, oubliée, ce délai après son échéance. */
+const EXPIRED_HOLD_KEEP_MS = 24 * 3600_000;
+
+/**
+ * Le dépôt inscrit avec la session `label` (L1204 r1), sinon undefined : un renouvellement sans `--projet` le garde. Pas celui d'une session
+ * échue depuis 24 h ou plus, que `scanHolds` écarte : une étiquette reprise des jours après est une autre session.
+ */
+export function heldRepo(home: string, label: string, now: Date): string | undefined {
+  try {
+    const raw = JSON.parse(readFileSync(holdFile(home, label), 'utf8'));
+    const end = Date.parse(raw.expires);
+    if (!Number.isFinite(end) || now.getTime() - end >= EXPIRED_HOLD_KEEP_MS) return undefined;
+    return repoOf(raw).repo;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Retire la session `label` ; faux quand elle n'était pas inscrite. */
@@ -56,9 +80,6 @@ export function releaseHold(home: string, label: string): boolean {
   rmSync(file, { force: true });
   return true;
 }
-
-/** Une session échue reste lisible (et signalée en ⚠) jusqu'à son `release` ou, oubliée, ce délai après son échéance. */
-const EXPIRED_HOLD_KEEP_MS = 24 * 3600_000;
 
 /**
  * Lit les sessions du lead : celles dont l'échéance n'est pas passée à `now`, et celles échues depuis moins de 24 h ;
@@ -81,7 +102,7 @@ function scanHolds(home: string, now: Date): { live: LeadHold[]; expired: LeadHo
       const raw = JSON.parse(readFileSync(file, 'utf8'));
       const end = Date.parse(raw.expires);
       if (typeof raw.label === 'string' && Number.isFinite(end)) {
-        hold = { label: raw.label, since: String(raw.since), expires: String(raw.expires) };
+        hold = { label: raw.label, since: String(raw.since), expires: String(raw.expires), ...repoOf(raw) };
         overdue = end <= now.getTime();
         if (now.getTime() - end >= EXPIRED_HOLD_KEEP_MS) hold = null;
       }
@@ -120,13 +141,20 @@ interface LiveRun {
   repo: string;
   /** Le lot du plan qu'il sert (`--lot`), écrit dans son état ; absent d'un run sans lot ou lancé par une version d'avant. */
   lot?: string;
+  /**
+   * Son dépôt principal (`depot` de son état, L1140) : `repo` est le dossier d'où il est lancé, un worktree ou un clone `.bb-<projet>-<lot>` ;
+   * absent d'un run lancé par une version d'avant.
+   */
+  depot?: string;
 }
 
 const runsDir = (home: string) => join(home, 'runs');
 
 /** Le run que l'état `etat` (lu sur disque) décrit, avec son lot quand il en a un. */
-const runOf = (raw: { id: unknown; repo: unknown }, etat: { lot?: unknown }): LiveRun =>
-  ({ id: String(raw.id), repo: String(raw.repo), ...(typeof etat.lot === 'string' && etat.lot ? { lot: etat.lot } : {}) });
+const runOf = (raw: { id: unknown; repo: unknown }, etat: { lot?: unknown; depot?: unknown }): LiveRun => ({
+  id: String(raw.id), repo: String(raw.repo),
+  ...(typeof etat.lot === 'string' && etat.lot ? { lot: etat.lot } : {}), ...(typeof etat.depot === 'string' && etat.depot ? { depot: etat.depot } : {}),
+});
 
 /** Lit une inscription : un porteur vivant tient-il le verrou du run, et le run est-il en cours. Illisible ou absent : aucun porteur vivant connu. */
 function readRun(file: string): { alive: boolean; run: LiveRun | null } {
@@ -191,6 +219,12 @@ export const realPath = (path: string): string => {
   }
 };
 
+/**
+ * Le dépôt d'un run (L1204 r1) : `depot` de son état, sinon le dépôt principal du dossier d'où il est lancé (un worktree compte pour son dépôt),
+ * chemin réel. Jamais le seul dossier : un run lancé du clone `.bb-cadence-L1206` est un run de cadence.
+ */
+export const runRepo = (r: LiveRun): string => realPath(r.depot ?? depotPrincipal(r.repo));
+
 /** Le dépôt dont relève la session d'un `lead hold` (L1204). */
 interface HoldScope {
   /** La racine du dépôt de `--projet` : seul un run de ce dépôt est nommé par son lot. */
@@ -211,7 +245,7 @@ const repoIs = (repo: string, name: string): boolean => {
  */
 export function reposNamed(label: string, runs: LiveRun[], projects: string[]): Set<string> {
   const ids = new Set(runs.flatMap((r) => (r.lot ? [r.id, r.lot] : [r.id])));
-  return citedNames(label, [...projects, ...runs.map((r) => basename(r.repo))].filter((n) => !ids.has(n)));
+  return citedNames(label, [...projects, ...runs.map((r) => basename(runRepo(r)))].filter((n) => !ids.has(n)));
 }
 
 /**
@@ -226,12 +260,12 @@ export function runNamedBy(label: string, runs: LiveRun[], scope: HoldScope = {}
   if (byId) return byId;
   const byLot = runs.filter((r) => r.lot !== undefined && cites(label, r.lot));
   if (scope.repo !== undefined) {
-    const repo = realPath(scope.repo);
-    return byLot.find((r) => realPath(r.repo) === repo);
+    const repo = realPath(depotPrincipal(scope.repo));
+    return byLot.find((r) => runRepo(r) === repo);
   }
   const named = reposNamed(label, runs, scope.projects ?? []);
   if (named.size === 0) return byLot[0];
-  return byLot.find((r) => [...named].some((n) => repoIs(r.repo, n)));
+  return byLot.find((r) => [...named].some((n) => repoIs(runRepo(r), n)));
 }
 
 /** Les sessions qui prennent un créneau : sessions du lead inscrites et runs vivants de `cadence run`. Le `outside` de `freeSlots`. */

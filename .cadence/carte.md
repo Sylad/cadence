@@ -1029,3 +1029,8 @@
   (src/repo/repo-held.ts) : ni comptée appliquée, ni commitée ; une passe qui n'en fait qu'écarter compte comme un progrès (les échouées sont rejouées).
 - Écran : `plan en attente : 0 écriture(s) appliquée(s), 1 écartée(s) (retirée(s) sans rien écrire)` ; « — chacune commitée » seulement si une écriture
   a été jouée ; seulement des écartées n'est jamais « rien en attente ». Sans écartée, la ligne ne change pas. Test : test/attente-ecartees-l1207.test.ts.
+## lead hold : le lot d'un run vivant ne bloque que son dépôt (L1204, issue #83, revue r1)
+
+- `cadence lead hold <étiquette> [--ttl m] [--projet <dossier>]` : l'id d'un run vivant est refusé partout ; son lot seulement dans le dépôt de la session (`--projet`, sinon projet du dossier du lead nommé dans l'étiquette, le plus long nom d'abord ; aucun nommé → comparé à tous, le refus dit comment nommer le dépôt).
+- Revue r1 : le dépôt d'un run est `depot` de son état (L1140), sinon `depotPrincipal` du dossier d'où il est lancé (`runRepo`, src/registre/registry.ts) — jamais le clone `.bb-<projet>-<lot>` ni le worktree ; `--projet` d'un worktree désigne aussi son dépôt principal ; `--projet` d'un fichier refusé.
+- Le hold garde `repo` (holds/<étiquette>.json) : un renouvellement sans `--projet` le reprend (pas celui d'un hold échu depuis ≥ 24 h) ; le ⚠ de session échue de `lead tour` propose `cadence lead hold <étiquette> --projet <dossier> --ttl <minutes>` (chemin cité par shellQuote). Tests : test/lead-hold-depot-l1204{,-r1}.test.ts.

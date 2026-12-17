@@ -1,6 +1,7 @@
 import { basename } from 'node:path';
 import { cadenceHome, expiredHolds, freeSlots, liveHolds, liveRuns, outsideSessions } from './registry.js';
 import { longDuration } from '../duree.js';
+import { shellQuote } from '../deliver/deliver-tete.js';
 import { DEFAULT_MAX_SESSIONS, parseMaxSessions } from './command-args.js';
 import { appliedCap, readLeadCap } from './plafond-lead.js';
 
@@ -47,6 +48,6 @@ export function expiredHoldLines(now = new Date()): string[] {
   return expiredHolds(cadenceHome(), now).map((h) => {
     const since = Date.parse(h.since);
     const age = Number.isFinite(since) ? `inscrite depuis ${longDuration(now.getTime() - since)}, ` : '';
-    return `⚠ session du lead échue : ${h.label} (${age}échue depuis ${longDuration(now.getTime() - Date.parse(h.expires))}) — la reprendre (cadence lead hold ${h.label} --ttl <minutes>) ou l'arrêter (cadence lead release ${h.label})`;
+    return `⚠ session du lead échue : ${h.label} (${age}échue depuis ${longDuration(now.getTime() - Date.parse(h.expires))}) — la reprendre (cadence lead hold ${h.label}${h.repo ? ` --projet ${shellQuote(h.repo)}` : ''} --ttl <minutes>) ou l'arrêter (cadence lead release ${h.label})`;
   });
 }

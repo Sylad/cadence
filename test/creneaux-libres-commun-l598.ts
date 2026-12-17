@@ -48,6 +48,10 @@ interface RunSpec {
   etat?: string;
   /** Le lot du run (`--lot`), écrit dans son état (L710). */
   lot?: string;
+  /** Le dossier d'où le run est lancé (`repo` de son inscription), `<dir>/proj` par défaut ; L1204 r1 : un worktree ou un clone. */
+  repo?: string;
+  /** Le dépôt principal écrit dans son état (`depot`, L1140) ; absent d'un run lancé par une version d'avant. */
+  depot?: string;
 }
 
 /**
@@ -57,10 +61,11 @@ interface RunSpec {
 export function writeRun(home: string, dir: string, id: string, r: RunSpec = {}): string {
   const pid = r.pid ?? living();
   const fichier = join(dir, `proj-${id}.json`);
+  const repo = r.repo ?? join(dir, 'proj');
   mkdirSync(join(home, 'runs'), { recursive: true });
-  writeFileSync(fichier, JSON.stringify({ id, repo: join(dir, 'proj'), etat: r.etat ?? 'en-cours', ...(r.lot ? { lot: r.lot } : {}) }));
+  writeFileSync(fichier, JSON.stringify({ id, repo, etat: r.etat ?? 'en-cours', ...(r.lot ? { lot: r.lot } : {}), ...(r.depot ? { depot: r.depot } : {}) }));
   writeFileSync(fichier.replace(/\.json$/, '.verrou'), JSON.stringify({ pid, start: processStart(pid) ?? undefined, role: 'session', depuis: NOW.toISOString() }));
-  writeFileSync(join(home, 'runs', `${id}.json`), JSON.stringify({ id, repo: join(dir, 'proj'), fichier }));
+  writeFileSync(join(home, 'runs', `${id}.json`), JSON.stringify({ id, repo, fichier }));
   return id;
 }
 

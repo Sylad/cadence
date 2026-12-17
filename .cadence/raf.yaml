@@ -6991,11 +6991,14 @@ lots:
   - id: L1102
     title: "Lot config: true : knip sur v2, ESLint sur v2/bin et v2/hooks (suite de L832 ; mesures du 07-12 : +358 constats ESLint v2/hooks, 102 exports morts knip)"
     config: true
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-08
     notes:
       - { date: 2026-12-17, text: "17-12 09 h 30 : question du run tranchée par le lead — config: true posé sur main (source : le titre du lot). Relancer depuis main ; la base ne monte que jusqu'à la mesure exacte." }
+    review: { date: 2026-12-17, verdict: "conforme : revue auto cb95e4f5a1fe43afb63b7677acbcc535e0e73c6e (.cadence/revues/cadence-L1102.md), reporté sur main 83a184919", commit: 83a184919a2f68ba903095ed98a3bdf85807f654, time: "10:24" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1103
     title: "Intégrer sur main les branches revues du 08-12, dans l'ordre dark-blue/L882 (conforme), dark-blue/L885 (contient L882), dark-blue/L820, dark-blue/L874 : cherry-pick, conflits v2/budget.json + v2/test/budget.test.ts + v2/test/anti-rechute.test.ts (totaux recalculés), puis les corrections de revue notées en L882, L885, L820, L874"
     status: done

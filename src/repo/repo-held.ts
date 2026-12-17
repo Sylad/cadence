@@ -200,8 +200,11 @@ export function deferPlanWrite(
   return `mis en attente : raf ${argv.join(' ')} — la branche ${h.branch} est tenue par ${h.label} (pid ${h.pid}) ; écrit dans ${PENDING_PLAN}, ${applier(h)} (${all.length} en attente)`;
 }
 
-/** Une écriture jouée qui échoue, et ce que raf en a dit (sa ligne d'erreur, sans le « raf: » de tête). */
-interface PendingFailure { echec: string }
+/**
+ * Une écriture jouée qui échoue, et ce que raf en a dit (sa ligne d'erreur, sans le « raf: » de tête). `stop` : la suite doit attendre aussi (une
+ * écriture jouée avant elle pour elle, dont le commit de plan est refusé, L1110) — elle reste en attente, les suivantes y restent sans être jouées.
+ */
+interface PendingFailure { echec: string; stop?: string }
 
 type PendingPlay = (argv: string[], later: PendingWrite[], w: PendingWrite) => number | string | PendingFailure;
 
@@ -239,12 +242,16 @@ function heldBehind(w: PendingWrite, kept: PendingWrite[], m: PassMemo): boolean
 /** L'erreur d'une écriture jouée qui échoue (`{ echec }` ou un code non nul) ; null quand elle passe (0, ou jouée avec une raison d'arrêt). */
 const failureOf = (r: number | string | PendingFailure): string | null => (typeof r === 'object' ? r.echec : typeof r === 'number' && r !== 0 ? `code ${r}` : null);
 
+/** La raison d'arrêter la suite : celle d'une écriture jouée (une chaîne) ou d'une échouée qui la donne (`{ echec, stop }`) ; null sinon. */
+const stopOf = (r: number | string | PendingFailure): string | null => (typeof r === 'string' ? r : typeof r === 'object' ? r.stop ?? null : null);
+
 /** Une passe : rend les écritures à garder (échouées, retenues derrière une échouée, puis toutes celles d'après un arrêt), dans leur ordre. */
 function playPass(queue: PendingWrite[], raf: PendingPlay, m: PassMemo, state: { done: number; stop: string | null }): PendingWrite[] {
   const next: PendingWrite[] = [];
   for (const [i, w] of queue.entries()) {
     const r = state.stop === null && !heldBehind(w, next, m) ? raf(w.argv, queue.slice(i + 1), w) : null;
     const echec = r === null ? null : failureOf(r);
+    state.stop = (r === null ? null : stopOf(r)) ?? state.stop;
     if (r === null || echec !== null) {
       if (echec !== null) m.failed.set(w, echec);
       next.push(w);
@@ -252,7 +259,6 @@ function playPass(queue: PendingWrite[], raf: PendingPlay, m: PassMemo, state: {
     }
     m.failed.delete(w);
     state.done++;
-    if (typeof r === 'string') state.stop = r;
   }
   return next;
 }

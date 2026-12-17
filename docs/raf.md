@@ -325,6 +325,17 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   it (review L982 r1): it is not played until the `new` passes, and its line says which write holds it. The check made
   when a write is deferred plays the pending writes in passes too, as the application does: a write refused there
   would also stay pending at the application.
+  A write that can never pass no longer stays pending (L1110, 08-12: the `raf done B62/t1` … `t5` of subtasks still
+  `prevu`, closed by correction runs, refused at every application across six runs). In a plan held by another tool
+  (read-only), every raf write is refused: it is dropped with the line `raf done B62/t1 écarté, il ne passera jamais :
+  plan en lecture seule : … ; retiré du plan en attente`, to do with the project's tool. A `raf done <lot>` on a lot
+  already `done` is dropped as `sans objet` (the same done queued by two runs), and on a `dropped` lot as `écarté`.
+  A `raf done <lot>` refused for a lot never started (`todo`, a `plan.transitions` that does not lead from its state to
+  done, such as `prevu → livre`) is played after `raf start <lot>` when both pass played dry: each gets its own plan
+  commit, and the line says so (`L1 jamais démarré (todo), … — raf start L1 joué et commité d'abord, puis le done`).
+  A done refused for another reason (an open subtask, a review) starts nothing and stays pending with its own refusal.
+  If the start's commit is refused, the done stays pending and so do the writes after it (`raf done L1 pas joué`); a done
+  refused after its start was committed stays pending, its line says the lot is now `doing`.
 - A run closes, when it integrates, an open subtask of its `--lot` only when both hold (L982; L1083, principle changed
   after three reviews): (1) the request names it — its id (`L972/t1`) is cited in the request, shown on the launch
   line — and (2) a commit of the run declares it done by a line of its own in the commit message,

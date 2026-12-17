@@ -41,7 +41,7 @@ export { escapeRe, extractRefs, readIdPattern, type Ref } from './plan-ids.js';
 export * from './plan-types.js';
 import {
   RafError, RESOURCE_NAME, SCREENS, invalidResource, type Lot, type LotRepoDecl, type PlanReader, type PlanSettings, type Screen, type Status,
-  type Verdict,
+  TENU_AILLEURS, type Verdict,
 } from './plan-types.js';
 
 
@@ -93,7 +93,7 @@ export class Plan {
   }
 
   private writable(): void {
-    if (this.readonly) throw new RafError(`plan en lecture seule : ${this.path} est tenu par un autre outil (cadence.yaml : plan) — le modifier avec l'outil du projet`);
+    if (this.readonly) throw new RafError(`plan en lecture seule : ${this.path} ${TENU_AILLEURS} — le modifier avec l'outil du projet`);
   }
 
   static create(path: string, project: string, prefix = 'L', since?: Day): Plan {

@@ -231,3 +231,6 @@ export interface PlanReader {
   /** Acquitte l'écart `docs.sync` d'un lot, raison déjà vérifiée : dans le plan natif, ou dans le fichier docs-ok d'un plan lu. */
   acknowledgeDocs(ref: string, reason: string, today: Day): void;
 }
+
+/** Le refus de toute écriture de raf dans un plan tenu par un autre outil : elle ne passera jamais (l'attente l'écarte, L1110). */
+export const TENU_AILLEURS = 'est tenu par un autre outil (cadence.yaml : plan)';

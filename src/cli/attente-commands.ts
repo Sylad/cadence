@@ -7,7 +7,7 @@ import { VERDICT_PERIME } from '../plan/verdict.js';
 import { dirname } from 'node:path';
 import { ARCHIVE_DIR } from '../plan/archive.js';
 import { applyPending, deferPlanWrite, type Holder, holderHere, PENDING_PLAN, type PendingWrite, playUntilStuck, readPending, retainingFiles, retains } from '../repo/repo-held.js';
-import { isOpen, type Plan, RafError, setPlanNotice } from '../plan/plan.js';
+import { isOpen, type Plan, RafError, setPlanNotice, TENU_AILLEURS } from '../plan/plan.js';
 import type { Status } from '../plan/plan-types.js';
 import { playedDry } from '../plan/plan-dry.js';
 import { planCommittedNext } from '../plan/plan-uncommitted.js';
@@ -101,6 +101,73 @@ function staleTaskDone(argv: string[], c: EarlyCtx): string | null {
   return status !== undefined && !isOpen(status) ? `raf done ${argv[1]} sans objet : la sous-tâche est déjà ${status} — retiré du plan en attente` : null;
 }
 
+/**
+ * Un `raf done <lot>` dont le lot est déjà clos (par le lead, ou par le même done mis en attente par deux runs) n'a plus d'objet ; joué, il échouerait
+ * (« déjà done ») et resterait en attente (L1110). Rend la ligne qui l'écarte, ou null quand il est à jouer.
+ */
+function staleLotDone(argv: string[], c: EarlyCtx): string | null {
+  if (argv[0] !== 'done' || !argv[1] || argv[1].includes('/')) return null;
+  const status = freshPlan(c)?.lots().find((l) => l.id === argv[1])?.status;
+  if (status === 'done') return `raf done ${argv[1]} sans objet : ${argv[1]} est déjà done — retiré du plan en attente`;
+  if (status === 'dropped') return `raf done ${argv[1]} écarté : ${argv[1]} est dropped — retiré du plan en attente`;
+  return null;
+}
+
+/**
+ * Un plan tenu par un autre outil refuse toute écriture de raf, à chaque application : restée en attente, elle y serait pour toujours (le
+ * `raf done B62/t1` d'une sous-tâche « prevu » close par un run, L1110). Rend la ligne qui l'écarte en disant de la faire avec l'outil du projet, ou
+ * null : un autre refus, ou un plan relu qui n'est plus en lecture seule.
+ */
+function foreignRefused(argv: string[], refus: string[], c: EarlyCtx): string | null {
+  const why = refus.find((l) => l.startsWith('raf: plan en lecture seule : ') && l.includes(TENU_AILLEURS));
+  if (!why || freshPlan(c)?.readonly !== true) return null;
+  return `raf ${argv.join(' ')} écarté, il ne passera jamais : ${why.replace(/^raf: /, '')} ; retiré du plan en attente`;
+}
+
+/** Une écriture jouée et commitée par `apply` : son code, son refus (les lignes « raf: »), la raison d'arrêter la suite (commit refusé). */
+interface Played { code: number; refus: string[]; halt: string | null }
+type PlayOne = (argv: string[], w: PendingWrite, later: PendingWrite[]) => Played;
+
+/**
+ * `raf done <lot>` refusé pour un lot jamais démarré (todo, l'état « prevu » d'un projet dont les transitions ne mènent pas de là à done) : joués à
+ * blanc, `raf start <lot>` puis le done passent-ils ? Alors l'application les joue tous deux (L1110), plutôt que de garder le done refusé à chaque fois.
+ * Un done refusé pour une autre raison (revue attendue…) le reste à blanc : rien n'est démarré.
+ */
+function startsFirst(argv: string[], c: EarlyCtx, run: Run): boolean {
+  const lot = argv[0] === 'done' && argv[1] && !argv[1].includes('/') ? argv[1] : null;
+  const plan = lot ? freshPlan(c) : null;
+  if (!lot || !plan || plan.readonly || plan.lots().find((l) => l.id === lot)?.status !== 'todo') return false;
+  const quiet: Io = { ...c.io, out: () => {}, err: () => {}, notice: () => {} };
+  let ok = false;
+  try {
+    playedDry(() => {
+      ok = run(['start', lot], quiet) === 0 && run(argv, quiet) === 0;
+    });
+  } catch {
+    ok = false;
+  } finally {
+    setPlanNotice(c.io.err);
+  }
+  return ok;
+}
+
+/**
+ * Joue `raf start <lot>` puis le `raf done <lot>` en attente, chacun commité (L1110). Le start refusé, ou son commit : le done reste en attente avec
+ * sa raison (et, commit refusé, la suite attend aussi) ; le done refusé après le start : il reste en attente, le lot dit doing — rejoué, il passe
+ * comme celui d'un lot démarré.
+ */
+function startThenDone(argv: string[], refus: string[], playOne: PlayOne, at: { w: PendingWrite; later: PendingWrite[] }, c: EarlyCtx):
+  number | string | { echec: string; stop?: string } {
+  const { w, later } = at, lot = argv[1]!, first = refus.map((l) => l.replace(/^raf: /, '')).join(' ; ');
+  const start = playOne(['start', lot], { date: w.date, tenu: w.tenu, argv: ['start', lot] }, later);
+  if (start.code !== 0) return { echec: `${first} ; raf start ${lot} joué d'abord, refusé : ${start.refus.map((l) => l.replace(/^raf: /, '')).join(' ; ') || `code ${start.code}`}` };
+  if (start.halt) return { echec: `${first} ; raf start ${lot} joué d'abord (${lot} est doing), mais ${start.halt} — raf done ${lot} pas joué`, stop: start.halt };
+  c.io.out(`raf done ${argv.slice(1).join(' ')} : ${lot} jamais démarré (todo), ${first} — raf start ${lot} joué et commité d'abord, puis le done (L1110)`);
+  const done = playOne(argv, w, later);
+  if (done.code !== 0) return { echec: `${done.refus.map((l) => l.replace(/^raf: /, '')).join(' ; ') || `code ${done.code}`} (raf start ${lot} joué et commité avant lui : ${lot} est doing)` };
+  return done.halt ?? 0;
+}
+
 /** Le gabarit `plan.commit` du projet, ou undefined (le message par défaut) ; un cadence.yaml illisible ne bloque pas l'application. */
 function planCommitTemplate(c: EarlyCtx): string | undefined {
   try {
@@ -143,36 +210,50 @@ function playVerdict<T>(w: PendingWrite, outs: string[], errs: string[], play: (
  */
 function apply(c: EarlyCtx, run: Run, first: PendingWrite[] = []): number {
   const commits = writeCommitter(c.root, () => freshPlan(c), planCommitTemplate(c));
+  // Joue une écriture et la commite (rien n'est commité si elle échoue) ; ce qu'elle dit passe tout de suite, sauf son refus, gardé pour la ligne de fin.
+  const playOne: PlayOne = (argv, w, later) => {
+    const before = commits.before();
+    const errs: string[] = [], outs: string[] = [];
+    const raw = playVerdict(w, outs, errs, () => run(argv, { ...c.io, out: (l) => outs.push(l), err: (l) => errs.push(l) }));
+    const code = typeof raw === 'number' ? raw : 1;
+    // Un add qui reçoit un autre id que celui annoncé à la mise en attente le dit en tête (L828).
+    if (code === 0) {
+      const moved = renumbered(w, outs);
+      if (moved) c.io.out(moved);
+    }
+    for (const l of outs) c.io.out(l);
+    // L1044 : l'avis de critère ouvert d'un start joué ici est dit, sinon le lot passerait à doing sans qu'il soit jamais montré.
+    if (code === 0) errs.filter(estAvisCritereOuvert).forEach((l) => c.io.err(l));
+    // Un new renuméroté emmène les écritures en attente qui visaient son D-n réservé.
+    for (const l of carryRenumbered(later)) c.io.out(l);
+    // Les avertissements (cadence.yaml à migrer…) ne sont pas l'échec : la ligne « raf: » du refus seule, quand il y en a une.
+    const refus = errs.some((l) => l.startsWith('raf: ')) ? errs.filter((l) => l.startsWith('raf: ')) : errs;
+    if (code !== 0) return { code, refus, halt: null };
+    const { lines, halt } = commits.commit(argv, before);
+    for (const l of lines) c.io.out(l);
+    return { code, refus, halt };
+  };
   applying = true;
   registryCommittedNext(true);
   planCommittedNext(true);
   try {
     return applyPending(c.root, (argv, later, w) => {
-      const stale = staleStart(argv, c) ?? staleTaskDone(argv, c);
+      const stale = staleStart(argv, c) ?? staleTaskDone(argv, c) ?? staleLotDone(argv, c);
       if (stale) {
         c.io.out(stale);
         return 0;
       }
-      const before = commits.before();
-      // L'erreur de l'écriture est gardée pour la ligne de fin, qui la dit avec l'écriture restée en attente.
-      const errs: string[] = [], outs: string[] = [];
-      const code = playVerdict(w, outs, errs, () => run(argv, { ...c.io, out: (l) => outs.push(l), err: (l) => errs.push(l) }));
-      // Un add qui reçoit un autre id que celui annoncé à la mise en attente le dit en tête (L828).
-      if (code === 0) {
-        const moved = renumbered(w, outs);
-        if (moved) c.io.out(moved);
+      const played = playOne(argv, w, later);
+      if (played.code !== 0) {
+        const foreign = foreignRefused(argv, played.refus, c);
+        if (foreign) {
+          c.io.out(foreign);
+          return 0;
+        }
+        if (startsFirst(argv, c, run)) return startThenDone(argv, played.refus, playOne, { w, later }, c);
+        return { echec: played.refus.map((l) => l.replace(/^raf: /, '')).join(' ; ') || `code ${played.code}` };
       }
-      for (const l of outs) c.io.out(l);
-      // L1044 : l'avis de critère ouvert d'un start joué ici est dit, sinon le lot passerait à doing sans qu'il soit jamais montré.
-      if (code === 0) errs.filter(estAvisCritereOuvert).forEach((l) => c.io.err(l));
-      // Un new renuméroté emmène les écritures en attente qui visaient son D-n réservé.
-      for (const l of carryRenumbered(later)) c.io.out(l);
-      // Les avertissements (cadence.yaml à migrer…) ne sont pas l'échec : la ligne « raf: » du refus seule, quand il y en a une.
-      const refus = errs.some((l) => l.startsWith('raf: ')) ? errs.filter((l) => l.startsWith('raf: ')) : errs;
-      if (code !== 0) return { echec: refus.map((l) => l.replace(/^raf: /, '')).join(' ; ') || `code ${typeof code === 'number' ? code : 1}` };
-      const { lines, halt } = commits.commit(argv, before);
-      for (const l of lines) c.io.out(l);
-      return halt ?? 0;
+      return played.halt ?? 0;
     }, c.io.out, { doneNote: () => commits.leadDirt ?? 'chacune commitée', first, retained: retainedByFailedNew });
   } finally {
     registryCommittedNext(false);

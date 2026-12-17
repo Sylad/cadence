@@ -274,8 +274,11 @@ export function runNamedBy(label: string, runs: LiveRun[], scope: HoldScope = {}
   const named = reposNamed(label, runs, scope.projects ?? []);
   if (named.size === 0) return byLot[0];
   const cited = (paths: string[]) => [...named].some((n) => paths.some((p) => repoIs(p, n)));
-  // le dépôt nommé d'abord, puis le dossier d'où le run tourne (L1216) : un dépôt mapui-dev qui sert L304 passe avant un worktree mapui-dev de mapui
-  return byLot.find((r) => cited([runRepo(r)])) ?? byLot.find((r) => cited(runDirs(r)));
+  // le dépôt nommé d'abord, puis le dossier d'où tourne un run vivant (L1216), ramené à son dépôt (L1219) : un dépôt mapui-dev qui sert L304
+  // passe avant un worktree mapui-dev de mapui ; ce worktree, qu'il serve L304 ou un autre lot (L305), désigne le L304 de mapui — son nom
+  // masque « mapui » dans l'étiquette, le run lancé de mapui ne serait plus reconnu et compterait deux fois
+  const viaDirs = new Set(runs.filter((r) => cited(runDirs(r))).map(runRepo));
+  return byLot.find((r) => cited([runRepo(r)])) ?? byLot.find((r) => viaDirs.has(runRepo(r)));
 }
 
 /** Les sessions qui prennent un créneau : sessions du lead inscrites et runs vivants de `cadence run`. Le `outside` de `freeSlots`. */

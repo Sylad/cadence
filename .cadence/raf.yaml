@@ -6947,6 +6947,7 @@ lots:
     notes:
       - { date: 2026-12-07, text: "07-12 16 h 50 (Sylvain : « avec les worktree et les branches git, il n'y a plus de raison de bloquer ») : cadence suivant saute encore un dépôt tenu par un cadence run vivant (src/lead/suivant.ts, repoHeldReason) et le moteur L1081 dit « un run tient son dépôt » — c'est la source du « un lot par dépôt » qui revient. Retirer cette règle pour les runs (garder porte, livraison, banc, tâche locale), borner par un plafond par dépôt réglable." }
       - { date: 2026-12-07, text: "07-12 17 h 36 : affinité projet → machine à porter dans le moteur générique (vécu : fonds-ecran L19 et L20 rendus « essai Windows non joué, ssh vers mini-blue refusé » depuis Big-Blue et dark-blue ; contournement local .cadence/moteur-machine.txt). Mesure : 0 lot rendu « non joué » faute de la bonne machine." }
+    review: { date: 2026-12-17, verdict: "conforme : revue auto 8f5c73ea7539e9f7f2214600ead2f6c4dfcfeae7 (.cadence/revues/cadence-L1096.md), reporté sur main fd81aa90b", commit: fd81aa90b7b6de41d7f4b0e06fc996aeeab4db45, time: "13:12" }
   - id: L1097
     title: "Tirage : le marqueur « non tirable » est cherché partout dans le titre et les notes, donc un titre qui cite un AUTRE lot (« reprend avatar-pandora L83, non tirable là-bas ») écarte le lot à tort ; vécu 07-12, claude-code-codex L139 invisible pour cadence suivant et pour le moteur. Ne reconnaître que le marqueur en tête de note datée (« non tirable (date) : … ») ou un champ drawable: false. Mesure : 0 lot écarté dont aucune note ne commence par le marqueur"
     status: todo
@@ -7745,6 +7746,15 @@ lots:
     status: todo
     estimate: 0.5
     created: 2026-12-17
+  - id: L1210
+    title: "Salle des machines, frise des phases (D-101, Sylvain 17-12) : animer la barre rayée de la phase en cours (templates/salle/salle.css:108, .st.on .pb>span) pour rendre l'écran plus vivant — les rayures défilent lentement vers la droite (background-position, une boucle sans saut, ~1,5 s par motif), seulement sur la phase en cours ; aucune animation sur une phase faite ou en attente ; mouvement réduit respecté (règle existante salle.css:179). Critères : 1) la phase en cours a une animation CSS active, mesurée par getComputedStyle(animationName) ≠ none ; 2) les autres phases n'en ont pas ; 3) avec prefers-reduced-motion: reduce, animationName = none ; 4) aucune autre règle de salle.css modifiée ; 5) perf non jugée dans Playwright (règle : vrai Chrome sur mini-blue, sinon « non vérifiée »)."
+    status: todo
+    estimate: 0.1
+    quickwin: true
+    visible: true
+    created: 2026-12-17
+    notes:
+      - { date: 2026-12-17, text: "fichiers : templates/salle/salle.css, test/salle-*.test.ts" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

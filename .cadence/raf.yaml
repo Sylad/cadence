@@ -7826,13 +7826,16 @@ lots:
     finished: 2026-12-17
   - id: L1214
     title: "Suite de L1208 (D-100 ; défaut Codex rejoué par le lead le 17-12, preuve vraie : ~/projects/developpeur/tmp/patchs/preuves-codex-L1208.txt) : salle-etapes.ts:102 compare l'âge d'une porte au délai fixe de 90 min, alors qu'à peu de workers le délai réel de ses commandes est allongé (delaiSelonWorkers, jusqu'à ×4 ; 120 min dans la preuve) → un run vivant dit « bloqué » à 95 min. Prendre le délai réel de la porte (celui que la ligne « porte du run » imprime). Critère : la preuve rejouée rend « vol » à 95 min et « bloque » au-delà de 120 ; un test."
-    status: todo
+    status: done
     estimate: 0.1
     quickwin: true
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : src/salle/salle-etapes.ts, test/" }
       - { date: 2026-12-17, text: "budget run 2133 — lead 17-12 16 h : la session a rendu le dépassement d'une ligne (2133 pour 2132) au lieu de committer ; hausse accordée, découpe du module run non justifiée pour une ligne. Patch de la session repris tel quel (tmp/patchs/L1214-non-commite.patch)." }
+    review: { date: 2026-12-17, verdict: "conforme : revue auto 9fddc65cb0e9aecdcdd681ce01c761b4418288e6 (.cadence/revues/cadence-L1214.md), reporté sur main a813d573", commit: a813d5731cf7b709ceb13be71242603380800cd3, time: "19:13" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1215
     title: "Plan de plus d'1 Mo : cadence casse (vu le 17-12, raf.yaml 1 048 680 octets) — npm run service échoue « spawnSync git ENOBUFS » (scripts/mise-en-service.mjs:17, execFileSync git sans maxBuffer, défaut 1 Mio). Même défaut dans 10 fichiers qui lisent par git sans maxBuffer : scripts/golden-master.mjs, scripts/lot-de-config.mjs, scripts/mise-en-service.mjs, scripts/registre-etats.mjs, scripts/fusion-budget.mjs, src/spec-montee.ts, src/lead/essai-tour.ts, src/release/release.ts, src/release/release-suite.ts, src/inspect/inspect-read.ts. Corriger : un seul aide git avec maxBuffer large (comme src/git.ts:15, 1 Gio) réutilisé partout ; test : un plan de 2 Mo lu par mise-en-service et release sans erreur ; un test de garde qui échoue si un execFileSync/spawnSync de git sans maxBuffer réapparaît dans src/ ou scripts/."
     status: done

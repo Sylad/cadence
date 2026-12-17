@@ -7881,12 +7881,15 @@ lots:
     finished: 2026-12-17
   - id: L1220
     title: "Suite de L1217 (issue #85 du compte pro ; défaut Codex rejoué vrai) : scripts/sondes-rapport.mjs:141 — portail qui redirige vers ?action=login et demande d'abord l'adresse (pas de mot de passe visible) : classé « même page », code 0, alors que la session a expiré. Critères : test rouge puis vert ; ?login=success reste « même » ; commit « Refs #85 »."
-    status: todo
+    status: done
     estimate: 0.1
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : scripts/sondes-rapport.mjs, test/" }
       - { date: 2026-12-17, text: "preuve (Codex, rejouée par le lead : « ?action=login meme 0 ») : node -e \"import('./scripts/sondes-rapport.mjs').then(({classerOuverture:f,codeSortie:c})=>['?action=login','?login=success'].forEach(q=>((k)=>console.log(q,k,c({session:{},repos:[],parcours:[],controles:[{nom:'Se souvenir de moi',mesure:{sautMax:0}}],redirections:k==='meme'?[]:[{connexion:k==='connexion'}]})))(f('https://h/index.php','https://h/index.php'+q,false))))\"" }
+    review: { date: 2026-12-17, verdict: "conforme : revue auto b983ed9c3ae00dbf34993dd391e6e64f3dc85db6 (.cadence/revues/cadence-L1220.md), reporté sur main 22eea69d", commit: 22eea69d1b457db2f224ab36cc099c342ea76819, time: "17:52" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1221
     title: "Anti-rechute C4 : les tests de mutation du budget lisent leurs chiffres dans v2/budget.json au lieu de 3580 et 2132 écrits en dur — une hausse accordée (L1214, run 2133) ne doit plus casser la porte (proposé par l'arbitre de L1214, .cadence/revues/cadence-L1214.arbitrage.md du dossier developpeur)."
     status: todo

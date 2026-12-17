@@ -82,17 +82,49 @@ export function nonMesures(r) {
   for (const c of r.couverts ?? []) out.push(`« ${c.nom} » — couvert par un autre élément à cette taille de vue : non mesurable`);
   for (const n of r.nonBalayes ?? []) out.push(`« ${n.nom} » — ${n.nombre} contrôle(s) apparu(s) à son clic (menu ouvert) non balayé(s) : limite --max atteinte`);
   for (const p of r.parcours) for (const s of p.pas) out.push(...raisons(nomDuPas(p, s), [s.nonMesure ?? s.mesure?.nonMesure, ecritesPar(s.mesure)]));
-  // Issue #85 : avec --storage-state, une page ouverte ailleurs (la connexion) n'est pas la page demandée : ce qui y a été mesuré ne la vérifie pas.
-  if (r.session) for (const d of r.redirections ?? []) out.push(`${ouvertAilleurs(r, d)} — session de --storage-state refusée ou expirée ? ce qui y a été mesuré n'est pas la page demandée`);
+  // Issue #85 : avec --storage-state, une page de connexion ouverte à la place de la page demandée ne la vérifie pas : passe partielle.
+  if (r.session) for (const d of r.redirections ?? []) if (d.connexion) out.push(`${ouvertAilleurs(r, d)}, une page de connexion — session de --storage-state refusée ou expirée ? ce qui y a été mesuré n'est pas la page demandée`);
   return out;
 }
 
 const ouvertAilleurs = (r, d) => `page ouverte sur ${d.vers} et non sur ${r.url} (${d.fois} ouverture(s) sur ${r.ouvertures ?? d.fois})`;
 
-/** Sans --storage-state, une page ouverte ailleurs est seulement dite (le code ne change pas) : derrière une connexion, c'est elle qui a été sondée. */
-function redirectionsSansSession(r) {
-  if (r.session) return [];
-  return (r.redirections ?? []).map((d) => `⚠ ${ouvertAilleurs(r, d)} : derrière une connexion, c'est sa page qui a été sondée (--storage-state, docs/sondes-interaction.md#behind-a-login)`);
+/**
+ * Les lignes des pages ouvertes ailleurs qui ne rendent pas la passe partielle (le code ne change pas) : sans --storage-state, une page de connexion
+ * (c'est elle qui a été sondée) ; avec ou sans, une autre adresse sans signe de connexion (`/` réécrit en `/tableau` par le routeur).
+ */
+function notesRedirections(r) {
+  const out = [];
+  for (const d of r.redirections ?? []) {
+    if (!d.connexion) out.push(`note : ${ouvertAilleurs(r, d)}, sans signe de page de connexion (adresse changée par le serveur ou par la page) : c'est elle qui a été sondée`);
+    else if (!r.session) out.push(`⚠ ${ouvertAilleurs(r, d)}, une page de connexion : c'est elle qui a été sondée, pas la page demandée (--storage-state, docs/sondes-interaction.md#behind-a-login)`);
+  }
+  return out;
+}
+
+/** Le chemin sans ses barres obliques finales (`/app/` et `/app` sont la même page), `/` pour la racine. */
+function chemin(u) {
+  let p = u.pathname;
+  while (p.endsWith('/')) p = p.slice(0, -1);
+  return p || '/';
+}
+
+const MOTS_CONNEXION = /(^|[/._=&?-])(login|log-in|logon|signin|sign-in|sign_in|connexion|se-connecter|auth|oauth2?|sso|openid-connect|authorize)([/._=&?-]|$)/i;
+
+/**
+ * Issue #85 (L1212) : où une ouverture de `demandee` a abouti. 'meme' : même origine et même chemin (barre oblique finale, requête et ancre
+ * ignorées : un routeur ou une vue écrite dans l'adresse, `/map?vue=1`), sauf une requête nouvelle qui nomme la connexion (`?action=login`).
+ * 'connexion' : un autre chemin dont l'hôte ou le chemin nomme la connexion (`/login`, `login.exemple.fr`, `/oauth2/authorize`), ou qui montre un
+ * champ de mot de passe (`motDePasse`). 'ailleurs' : un autre chemin sans ce signe (`/` → `/tableau`).
+ */
+export function classerOuverture(demandee, vers, motDePasse = false) {
+  let a, b;
+  try { a = new URL(demandee); b = new URL(vers); } catch { return demandee === vers ? 'meme' : 'ailleurs'; }
+  const signe = (u) => MOTS_CONNEXION.test(u.hostname) || MOTS_CONNEXION.test(u.pathname);
+  if (a.origin === b.origin && chemin(a) === chemin(b)) {
+    return MOTS_CONNEXION.test(b.search) && !MOTS_CONNEXION.test(a.search) ? 'connexion' : 'meme';
+  }
+  return signe(b) || motDePasse ? 'connexion' : 'ailleurs';
 }
 
 const mesure = (m) => !!m && !m.nonMesure && m.sautMax !== undefined && m.sautMax !== null;
@@ -143,7 +175,7 @@ export function formater(r) {
   const ecritures = r.ecritures ?? [];
   const mesures = clicsMesures(r);
   const lignes = [...entete(r, manques.length, mesures), nonVerifiee(r) + bilan(constats.length, manques.length, mesures, r.erreursCoupees?.length ?? 0)];
-  lignes.push(...redirectionsSansSession(r));
+  lignes.push(...notesRedirections(r));
   for (const k of constats) lignes.push(`  ✗ ${k.ou} : ${k.texte}`);
   if (manques.length) lignes.push(`non mesuré(s) : ${manques.length}`, ...manques.map((m) => `  ? ${m}`));
   lignes.push(...lectureSeule(r));

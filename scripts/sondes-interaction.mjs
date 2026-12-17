@@ -11,11 +11,11 @@ import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { ARG_DEBOGAGE, armerGarde, couperLesEcritures, gardeDe, surveillerFenetres } from './sondes-garde.mjs';
 import { lireEtatSession, lireOptions, optionsBarres } from './sondes-options.mjs';
-import { codeSortie, constatsClic, formater } from './sondes-rapport.mjs';
+import { classerOuverture, codeSortie, constatsClic, formater } from './sondes-rapport.mjs';
 import { SCRIPT_SONDES } from './sondes-page.mjs';
 
 export { DEFAUTS, lireEtatSession, lireOptions } from './sondes-options.mjs';
-export { clicsMesures, codeSortie, constatsClic, formater, nonMesures, tousLesConstats } from './sondes-rapport.mjs';
+export { classerOuverture, clicsMesures, codeSortie, constatsClic, formater, nonMesures, tousLesConstats } from './sondes-rapport.mjs';
 
 const ETAPE = /^(cliquer|touche|attendre)\s+(.+?)(?:\s+[×x](\d+))?$/;
 
@@ -220,22 +220,39 @@ async function ouvrir(s) {
   if (ancien) await ancien.close().catch(() => {});
   await s.page.goto(s.url, { waitUntil: 'load', timeout: 60000 });
   await s.page.waitForTimeout(s.o.charge);
-  noterOuverture(s);
+  await noterOuverture(s);
 }
 
 /**
  * Issue #85 (L1212) : où la page s'est vraiment ouverte, relevé après le temps de chargement (une redirection du serveur comme celle d'un garde
- * de routes côté client). Derrière une connexion, c'est la page de connexion qui serait sondée : chaque ouverture ailleurs que l'URL demandée est
- * comptée, celles d'une session perdue en cours de passe (un clic qui déconnecte) comprises, puisque chaque réouverture est relevée.
+ * de routes côté client), à chaque ouverture : la première et chaque réouverture, celles d'une session perdue en cours de passe (un clic qui
+ * déconnecte) comprises. L'adresse est classée par classerOuverture : même page (requête ou ancre réécrites par la page), page de connexion, ou
+ * ailleurs ; le champ de mot de passe visible n'est cherché que sur une page ouverte à un autre chemin.
  */
-function noterOuverture(s) {
+async function noterOuverture(s) {
   s.ouvertures += 1;
   const vers = s.page.url();
-  if (vers !== s.attendue) s.redirections.set(vers, (s.redirections.get(vers) ?? 0) + 1);
+  if (classerOuverture(s.url, vers) === 'meme') return;
+  const motDePasse = await s.page.evaluate(() => [...document.querySelectorAll('input[type=password]')].some((e) => e.getClientRects().length > 0))
+    .catch(() => false);
+  const classe = classerOuverture(s.url, vers, motDePasse);
+  const d = s.redirections.get(vers) ?? { vers, fois: 0, connexion: false };
+  d.fois += 1;
+  d.connexion ||= classe === 'connexion';
+  s.redirections.set(vers, d);
 }
 
-/** L'URL demandée telle que le navigateur l'écrit (`http://h:1` devient `http://h:1/`) : une URL identique n'est jamais prise pour une redirection. */
-const urlNormale = (url) => { try { return new URL(url).href; } catch { return url; } };
+/**
+ * Un état que la lecture a laissé passer et que Playwright refuse au contexte : l'erreur nomme le fichier et la raison du navigateur, sur une ligne,
+ * sans son journal d'appels (le message de Playwright ne cite que le champ fautif, jamais une valeur de cookie). Seule une erreur qui parle de l'état
+ * (« storage state », « storageState. ») est attribuée au fichier : un navigateur fermé ou planté pendant newContext reste une passe interrompue.
+ */
+export function refusDuNavigateur(o, e) {
+  const message = String(e?.message ?? e);
+  if (!/storage state|storageState\./i.test(message)) return undefined;
+  const raison = message.split('\nCall log:')[0].replace(/^browser\.newContext:\s*/, '').split('\n').map((l) => l.trim()).filter(Boolean).join(' ');
+  return new Error(`--storage-state ${o.session?.fichier ?? o.storageState} : refusé par le navigateur (${raison})`);
+}
 
 async function capturer(page, o, nom) {
   if (!o.captures) return undefined;
@@ -410,13 +427,17 @@ export async function sonder(navigateur, url, o, parcours) {
   garde.ouvrirPasse(ecritures);
   // --storage-state (issue #85) : l'état déjà lu par main (lireEtatSession), jamais relu ici ; sans l'option, le contexte est celui d'avant.
   const session = o.etatSession ? { storageState: o.etatSession } : {};
-  const contexte = await navigateur.newContext({ viewport: { width: o.largeur, height: o.hauteur }, serviceWorkers: 'block', ...session });
+  const contexte = await navigateur.newContext({ viewport: { width: o.largeur, height: o.hauteur }, serviceWorkers: 'block', ...session })
+    .catch((e) => {
+      garde.fermerPasse(); // la passe ouverte plus haut est rendue : une passe suivante sur ce navigateur reste possible
+      throw (o.etatSession && refusDuNavigateur(o, e)) || e;
+    });
   let bilanGarde;
   try {
     await couperLesEcritures(contexte, ecritures, { coupees, restes, erreurs: erreursCoupees, fenetres });
     await contexte.addInitScript({ content: SCRIPT_SONDES });
     const surveillance = surveillerFenetres(contexte, fenetres);
-    const s = { contexte, page: null, url, attendue: urlNormale(url), o, ecritures, navigations: 0, surveillance, ouvertures: 0, redirections: new Map() };
+    const s = { contexte, page: null, url, o, ecritures, navigations: 0, surveillance, ouvertures: 0, redirections: new Map() };
     await ouvrir(s);
     const repos = await s.page.evaluate((ms) => window.__sondes.sdRepos(ms), o.repos);
     const { controles, couverts, nonBalayes } = o.sansBalayage ? { controles: [], couverts: [], nonBalayes: [] } : await balayer(s);
@@ -428,7 +449,7 @@ export async function sonder(navigateur, url, o, parcours) {
     return { url, largeur: o.largeur, hauteur: o.hauteur, seuil: o.seuil, date: new Date().toISOString(), rendu: o.rendu, repos,
       controles, couverts, nonBalayes, parcours: parcoursMesures, ecrituresBloquees: ecritures.length, ecritures, workers: bilanGarde.workers,
       nonGardes: [...bilanGarde.echecs, ...restes], fenetres, coupees, erreursCoupees, ...(o.session ? { session: o.session } : {}),
-      ouvertures: s.ouvertures, redirections: [...s.redirections].map(([vers, fois]) => ({ vers, fois })) };
+      ouvertures: s.ouvertures, redirections: [...s.redirections.values()] };
   } finally {
     if (!bilanGarde) garde.fermerPasse();
     await contexte.close();
@@ -472,6 +493,8 @@ export async function main(argv, io) {
     io.out(formater(r));
     return codeSortie(r);
   } catch (e) {
+    // un état de --storage-state refusé par le navigateur est un refus d'usage : le fichier et la raison, pas une passe interrompue
+    if (/^--storage-state /.test(e?.message ?? '')) { io.err(`sondes : ${e.message} : rien n'est sondé, non vérifié`); return 2; }
     io.err(`sondes : la passe s'est interrompue (${premiereLigne(e)}) : non vérifié`);
     return 2;
   } finally {

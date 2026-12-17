@@ -69,25 +69,68 @@ function jsonDe(chemin, lu) {
   try {
     return JSON.parse(texte);
   } catch (e) {
-    throw new Error(`--storage-state ${chemin} : JSON illisible (${String(e.message).split('\n')[0]}) ; ${ATTENDU}`);
+    throw new Error(`--storage-state ${chemin} : JSON illisible (${ouJsonCasse(texte, e)}) ; ${ATTENDU}`);
   }
+}
+
+/**
+ * Où le JSON casse, sans jamais recopier le texte du fichier : le message de JSON.parse cite l'extrait autour de l'erreur, qui peut être la valeur
+ * d'un cookie (second avis de la revue L1212). Seuls la ligne et la colonne sortent, ou « texte vide » / « fin du texte inattendue ».
+ */
+function ouJsonCasse(texte, e) {
+  if (!texte.trim()) return 'texte vide';
+  const m = /position (\d+)/.exec(String(e?.message));
+  const pos = m ? Number(m[1]) : /end of JSON input/.test(String(e?.message)) ? texte.length : undefined;
+  if (pos === undefined) return 'caractère inattendu, extrait non recopié';
+  if (pos >= texte.length) return 'fin du texte inattendue';
+  const avant = texte.slice(0, pos).split('\n');
+  return `ligne ${avant.length}, colonne ${avant.at(-1).length + 1}`;
 }
 
 const RAISONS_LECTURE = { ENOENT: 'fichier absent', EISDIR: 'c\'est un dossier, pas un fichier' };
 const pourquoiIllisible = (e) => RAISONS_LECTURE[e.code] ?? `fichier illisible (${e.code ?? e.message})`;
 
-const cookieValide = (k) => !!k && typeof k.name === 'string' && typeof k.value === 'string' && (typeof k.domain === 'string' || typeof k.url === 'string');
-const origineValide = (k) => !!k && typeof k.origin === 'string' && Array.isArray(k.localStorage);
+const estUrl = (v) => { try { new URL(v); return true; } catch { return false; } };
+const SAME_SITE = ['Strict', 'Lax', 'None'];
+
+/**
+ * Ce qu'il manque au cookie `k` pour que Playwright l'accepte au contexte (règles de son newContext, essayées) : name et value textes ; une url
+ * valable, ou un domain ET un path (jamais les deux à la fois) ; expires -1 ou positif et sameSite Strict, Lax ou None quand ils sont donnés. '' s'il est bon.
+ * Le message ne cite que le champ, jamais une valeur.
+ */
+function ecartCookie(k) {
+  if (!k || typeof k !== 'object' || typeof k.name !== 'string' || typeof k.value !== 'string') return 'n\'a pas de name et value textes';
+  return ecartAdresse(k) || ecartAttributs(k);
+}
+
+/** Une url valable, ou un domain et un path non vides, jamais les deux à la fois. */
+function ecartAdresse(k) {
+  if (k.url === undefined) return typeof k.domain === 'string' && typeof k.path === 'string' && k.domain && k.path ? '' : 'n\'a pas de domain et path textes (ou une url)';
+  if (k.domain !== undefined || k.path !== undefined) return 'a une url et un domain ou un path : l\'un ou l\'autre';
+  return typeof k.url === 'string' && estUrl(k.url) ? '' : 'a une url qui n\'en est pas une';
+}
+
+const expiresValide = (v) => v === undefined || v === -1 || (Number.isFinite(v) && v > 0);
+
+/** expires -1 ou positif, sameSite Strict, Lax ou None, quand ils sont donnés. */
+function ecartAttributs(k) {
+  if (!expiresValide(k.expires)) return 'a un expires autre que -1 ou un nombre de secondes positif';
+  return k.sameSite === undefined || SAME_SITE.includes(k.sameSite) ? '' : 'a un sameSite autre que Strict, Lax ou None';
+}
+
+const origineValide = (k) => !!k && typeof k.origin === 'string' && estUrl(k.origin) && Array.isArray(k.localStorage);
 
 /** Ce qui manque pour que `etat` soit un état Playwright (`cookies`, `origins` facultatif), ou '' quand il en est un. */
 function ecartDeForme(etat) {
   if (!etat || typeof etat !== 'object' || Array.isArray(etat)) return `le fichier contient ${decrire(etat)}`;
   if (!Array.isArray(etat.cookies)) return `« cookies » est ${etat.cookies === undefined ? 'absent' : decrire(etat.cookies)}`;
   if (etat.origins !== undefined && !Array.isArray(etat.origins)) return `« origins » est ${decrire(etat.origins)}`;
-  const c = etat.cookies.findIndex((k) => !cookieValide(k));
-  if (c >= 0) return `cookies[${c}] n'a pas de name et value textes avec un domain (ou une url)`;
+  for (const [i, k] of etat.cookies.entries()) {
+    const ecart = ecartCookie(k);
+    if (ecart) return `cookies[${i}] ${ecart}`;
+  }
   const g = (etat.origins ?? []).findIndex((k) => !origineValide(k));
-  return g >= 0 ? `origins[${g}] n'a pas d'origin texte avec un tableau localStorage` : '';
+  return g >= 0 ? `origins[${g}] n'a pas d'origin (une adresse) avec un tableau localStorage` : '';
 }
 
 /** La ligne d'en-tête de la session chargée : le fichier et ses comptes, sans aucune valeur. Rien sans --storage-state. */

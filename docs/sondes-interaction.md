@@ -123,16 +123,30 @@ page and its journeys are not played (issue #85). `--storage-state <file>` loads
 before the page opens. The path is relative to the current folder.
 
 - The file is read **once**, before the browser starts; the object read, not the path, goes to the context: a file rewritten or removed
-  during the pass changes nothing. A file missing, a folder, unreadable, invalid JSON, or not a Playwright state (`cookies` an array of
-  `{ name, value, domain | url }`, `origins` absent or an array of `{ origin, localStorage: [] }`) is refused with the file and the
-  reason, code 2, and no browser is launched.
+  during the pass changes nothing. A file missing, a folder, unreadable, invalid JSON, or not a Playwright state is refused with the file
+  and the reason, code 2, and no browser is launched. A Playwright state is `cookies`, an array of `{ name, value }` with either a valid
+  `url` or a non-empty `domain` and `path` (not both), `expires` -1 or positive and `sameSite` `Strict`, `Lax` or `None` when given;
+  `origins` absent or an array of `{ origin (an address), localStorage: [] }`. A field the browser still refuses at the context (an
+  `httpOnly` text) gives the same refusal, `--storage-state state.json : refusé par le navigateur (<its reason>)`, code 2. Invalid JSON
+  is located by line and column, never quoted: the excerpt could be the value of a cookie.
 - The report header gets one line, `session chargée depuis state.json (--storage-state) : 2 cookie(s) dont 1 expiré(s), …`, and `--json`
   a `session` object with the same counts. No value of a cookie or of the `localStorage` is ever written to the report or the JSON.
 - Where the page really opened is read after `--charge` at each opening (the first, and every reopening after a control that navigates
-  or before a journey). With `--storage-state`, a page that opened elsewhere (a session refused or expired, or lost during the pass:
-  a control that signs out with a `GET`) is listed as not measured, `page ouverte sur …/login et non sur …/app (1 ouverture(s) sur 2) —
-  session de --storage-state refusée ou expirée ?`, and the pass is partial (code 3). Without the option the code is unchanged; a line
-  `⚠ page ouverte sur … et non sur …` says it, and the `--json` field `redirections` lists every such opening.
+  or before a journey), and classed:
+  - **the same page**: same origin and path, whatever the query, the anchor or a trailing slash (`/map` rewritten `/map?vue=1#zoom` by
+    the app's router): nothing is said;
+  - **a sign-in page**: another path whose host or path names it (`/login`, `/signin`, `/connexion`, `/auth`, `/oauth2/authorize`,
+    `/sso`, `login.…`), or that shows a visible password field; or the same path with a new query that names it (`?action=login`).
+    With `--storage-state` (a session refused or expired, or lost during the pass: a control that signs out with a `GET`) it is listed
+    as not measured, `page ouverte sur …/login et non sur …/app (1 ouverture(s) sur 2), une page de connexion — session de
+    --storage-state refusée ou expirée ?`, and the pass is partial (code 3). Without the option the code is unchanged and a line
+    `⚠ page ouverte sur … et non sur …, une page de connexion` says it;
+  - **elsewhere**: another path without that sign (`/` rewritten `/tableau`): a line `note : page ouverte sur … et non sur …, sans signe
+    de page de connexion`, code unchanged, with or without the option. A gateway with neither a sign-in word nor a password field (a
+    single « Continue with … » button) is not recognised: read that note. Nor is a sign-in form shown at the same address, without
+    a redirect: the page's own controls are then missing from the report.
+
+  The `--json` field `redirections` lists every opening that was not the same page, `{ vers, fois, connexion }`.
 - The state is the browser's: a cookie for another domain than the page's is not sent, an expired one is dropped (the header counts
   them). A session that needs a fresh sign-in at every run (a short-lived token) is out of scope: produce the state just before the probe.
 

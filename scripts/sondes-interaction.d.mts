@@ -28,7 +28,7 @@ export interface Rapport {
   /** L1006 : contrôles apparus au clic d'un ouvreur (menu) que la limite --max a laissés, par ouvreur. */
   nonBalayes?: Array<{ nom: string; nombre: number }>;
   /** Issue #85 : la session chargée (comptes seulement), le nombre d'ouvertures de la page et celles qui ont abouti ailleurs que l'URL demandée. */
-  session?: ResumeSession; ouvertures?: number; redirections?: Array<{ vers: string; fois: number }>;
+  session?: ResumeSession; ouvertures?: number; redirections?: Array<{ vers: string; fois: number; connexion: boolean }>;
   workers?: Array<{ type: string; url: string }>; nonGardes?: string[]; fenetres?: string[]; coupees?: Array<{ nom: string; fois: number }>; erreursCoupees?: string[];
 }
 export type Etape = { type: 'cliquer'; sel: string; n: number } | { type: 'attendre'; ms: number } | { type: 'touche'; touche: string };
@@ -46,7 +46,11 @@ export function constatsClic(m: Mesure | null | undefined, seuil: number): Const
 export function sonder(navigateur: unknown, url: string, o: Options, parcours: Parcours[]): Promise<Rapport>;
 export function tousLesConstats(r: Rapport): Array<Constat & { ou: string }>;
 export function nonMesures(r: Rapport): string[];
+/** Issue #85 (L1212) : où une ouverture de la page demandée a abouti (même page, page de connexion, ailleurs). */
+export function classerOuverture(demandee: string, vers: string, motDePasse?: boolean): 'meme' | 'connexion' | 'ailleurs';
 export function clicsMesures(r: Rapport): number;
+/** Issue #85 (L1212) : l'erreur de newContext attribuée au fichier de --storage-state, ou undefined quand elle ne parle pas de l'état. */
+export function refusDuNavigateur(o: Partial<Options>, e: unknown): Error | undefined;
 export function codeSortie(r: Rapport): 0 | 1 | 2 | 3 | 4;
 export function formater(r: Rapport): string;
 export function main(argv: string[], io: Io): Promise<number>;

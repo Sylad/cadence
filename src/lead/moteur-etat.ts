@@ -46,7 +46,7 @@ export interface Lance {
   integration?: { a: string; sha?: string; suite?: string };
   /** Revue 2 de L1167/t4 : l'intégration joue en ce moment (le porteur du passage) ; restée dans l'état d'un passage mort, SUITE au lead. */
   enIntegration?: { pid: number; start?: string };
-  /** L1109 : l'intégration attend la fin d'une porte jouée en place dans le dépôt (son label et son départ, dits une fois au salon). */
+  /** L1109 : l'intégration attend la fin d'une porte jouée en place dans le dépôt, ou (L1112) le push d'une release qui le gèle (qui, dit une fois au salon). */
   attentePorte?: string;
   /**
    * L1104 : la revue de ce lancement est non conforme, sa correction est en tête du moteur (moteur-corrections.ts) depuis `a` — `n` : n° du non

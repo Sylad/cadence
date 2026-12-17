@@ -214,6 +214,10 @@ by another process meanwhile sees the mark after taking its own hold, plays noth
 alpha:L12 (pid …, depuis …) dans l'arbre principal /…/alpha — HEAD peut y bouger, rien n'est joué ; la rejouer quand il a fini …`), instead of
 ending `non probant`. The engine's own targeted tests, played in place as its descendants, are not held back; a mark left by a dead pass counts
 for nothing.
+A repository frozen by `cadence release` (L1112, [releasing](releasing.md#the-leads-steps)) waits the same way, until the push of the tag:
+`ATTENTE alpha:L12 : cadence release 3.1.2 (depuis 14:02 UTC) gèle /…/alpha — intégré au passage qui suit le push du tag v3.1.2 (gel : …, à
+retirer si la release est abandonnée)`. The engine marks its integration before reading the freeze, the release freezes before reading the mark:
+whatever the order, one of them steps back.
 
 ## A non-compliant review: the correction goes first (salon, L1104)
 

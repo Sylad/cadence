@@ -8,6 +8,7 @@ import { passage } from '../src/lead/moteur.js';
 import { ecrireEtat, lireEtat, lireJournal } from '../src/lead/moteur-etat.js';
 import { fichierRevue } from '../src/lead/moteur-revues.js';
 import { rendu, type Cli } from '../src/lead/moteur-integration.js';
+import { GEL_TTL_MS, poserGel } from '../src/repo/gel-release.js';
 import { tempDir, testPackage } from './helpers.js';
 
 // L1167/t4 (D-66) : avec lead.salon: on, le moteur intègre une revue conforme — commits de la branche du run reportés sur main, tests ciblés,
@@ -459,5 +460,63 @@ describe('L1109 (revue) — une porte en place lancée pendant le report du mote
       branch: 'main', since: '2026-12-12T10:01:00.000Z', arbre: realpathSync(depot) }));
     expect(passe(p).some((x) => x.startsWith('ATTENTE alpha:L1'))).toBe(true);
     expect(marques(depot)).toEqual([]);
+  });
+});
+
+// L1112 : `cadence release` gèle le projet jusqu'au push de son tag (src/repo/gel-release.ts) ; le moteur n'y intègre rien tant que le gel tient,
+// le dit une fois, et intègre au passage qui suit. Vécu 08-12 : la porte de la 3.1.1 non probante, HEAD bougé pendant la publication.
+describe('L1112 — le moteur attend le gel d\'une release avant d\'intégrer', () => {
+  const lignes = (l: string[]) => l.filter((x) => /^(ATTENTE|INTÉGRÉ|SUITE)/.test(x));
+
+  it('gel posé : rien reporté ni écrit au plan, « ATTENTE » une seule fois, sa marque retirée ; gel retiré : intégré au passage suivant', async () => {
+    const { p, depot } = await parent();
+    const avant = g(depot, 'rev-parse', 'HEAD');
+    revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme');
+    const f = poserGel(depot, '3.1.1', 'main', plus(9));
+    const l = passe(p);
+    expect(lignes(l), l.join('\n')).toEqual([`ATTENTE alpha:L1 : cadence release 3.1.1 (depuis ${plus(9).toISOString().slice(11, 16)} UTC) gèle ${depot} — `
+      + `intégré au passage qui suit le push du tag v3.1.1 (gel : ${f}, à retirer si la release est abandonnée)`]);
+    expect(g(depot, 'rev-parse', 'HEAD')).toBe(avant);
+    expect(g(depot, 'status', '--porcelain')).toBe('');
+    expect(statut(depot)).toBe('todo');
+    expect(lireEtat(home).lances[0]!.integration).toBeUndefined();
+    const integration = join(g(depot, 'rev-parse', '--path-format=absolute', '--git-common-dir'), 'cadence', 'integration');
+    expect(existsSync(integration) ? readdirSync(integration) : []).toEqual([]);
+    expect(lignes(passe(p))).toEqual([]); // deux passages pendant le même gel : une seule ligne
+    rmSync(f);
+    const apres = passe(p);
+    expect(apres.find((x) => x.startsWith('INTÉGRÉ')), apres.join('\n')).toMatch(/^INTÉGRÉ alpha:L1 : /);
+    expect(lireEtat(home).lances[0]!.attentePorte).toBeUndefined();
+  });
+
+  it('gel échu (6 h sans écriture) ou levé par le push du tag : intégré sans attente', async () => {
+    const { p, depot } = await parent();
+    revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme');
+    poserGel(depot, '3.1.1', 'main', new Date(plus(10).getTime() - GEL_TTL_MS - 60_000));
+    const l = passe(p);
+    expect(lignes(l)[0], l.join('\n')).toMatch(/^INTÉGRÉ alpha:L1 : /);
+  });
+
+  it('gel posé pendant le report d\'un premier lot (deux lots du même passage) : le second attend, il ne reprend pas une lecture d\'avant', async () => {
+    const { p, depot } = await parent('on', { deux: true });
+    const branche = (nom: string, fichier: string): string => {
+      const wt = join(tempDir(), nom);
+      g(depot, 'worktree', 'add', '-q', '-b', `cadence/run-${nom}`, wt);
+      writeFileSync(join(wt, fichier), 'vert\n');
+      g(wt, 'add', fichier);
+      g(wt, 'commit', '-qm', `feat(${nom}): x`);
+      return g(wt, 'rev-parse', 'HEAD');
+    };
+    const lance = (lot: string, sha: string) => ({ projet: 'alpha', lot, machine: 'm1', a: T0.toISOString(), run: `r-${lot}`, fini: plus(5).toISOString(), depot,
+      revue: { a: plus(5).toISOString(), fichier: fichierRevue(depot, lot), sha, pid: 1, verdict: 'conforme', fin: plus(6).toISOString() } });
+    ecrireEtat(home, { lances: [lance('L1', branche('L1', 'a.test.ts')), lance('L2', branche('L2', 'b.test.ts'))],
+      refus: {}, trous: {}, questions: [], oublies: [], runsIgnores: [] });
+    let pose = false;
+    const l = passe(p, { cli: cliAvec(() => {
+      if (!pose) poserGel(depot, '3.1.1', 'main', plus(10));
+      pose = true;
+    }) });
+    expect(lignes(l), l.join('\n')).toEqual([expect.stringMatching(/^INTÉGRÉ alpha:L1 : /), expect.stringMatching(/^ATTENTE alpha:L2 : cadence release 3\.1\.1 /)]);
+    expect(g(depot, 'log', '--format=%s', '-3')).not.toMatch(/feat\(L2\)/);
   });
 });

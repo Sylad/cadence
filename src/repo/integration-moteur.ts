@@ -54,6 +54,15 @@ function integrationHere(repo: string, mine: number[]): Integration | null {
 }
 
 /**
+ * L1112 : l'intégration du moteur vivante dans `repo` vue d'un autre processus que lui (`cadence release`, qui vient de poser son gel), ou null ;
+ * ancêtres illisibles : null (la règle de la porte en place).
+ */
+export function integrationVivante(repo: string): Integration | null {
+  const mine = ancestry();
+  return mine ? integrationHere(repo, mine) : null;
+}
+
+/**
  * La tenue d'une porte jouée en place (`holdRepo`), posée avant de lire la marque du moteur : rend la fonction qui la libère, après avoir dit que la
  * porte joue dans l'arbre principal et vérifié ses dépendances (`ready`, qui dit ce qui manque). Rend null, la tenue déjà rendue, quand le moteur
  * intègre dans cet arbre (dit pourquoi rien n'est joué) ou que les dépendances ne sont pas prêtes. Ancêtres illisibles : la marque n'est pas lue.

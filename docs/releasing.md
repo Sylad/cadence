@@ -290,6 +290,15 @@ ones included, `cadence verify --gate` moves its step, and the mark stops holdin
 last step. `cadence lead tour`, `cadence suivant` and the cadence-hud band say `⏸ cadence tenu par la publication <version> (depuis hh:mm, <étape>)` with
 what stays blocked ([lead tour](lead.md#lead-tour)).
 
+The same command freezes the project (L1112) so that no automatic integration moves `HEAD` during the publication (lived 08-12: the gate of 3.1.1
+`non probant`, `HEAD` moved): before its first write it puts `<git-common-dir>/cadence/gel-<projet>.json` (version, branch, since), shared by every
+worktree and outside the tree, then reads the engine's integration mark. While the freeze holds, the engine integrates nothing in that repository
+(`ATTENTE …`, [engine](moteur.md)), and the reference-transaction guard refuses the fast-forward of a `cadence run` onto the frozen branch (the run
+ends `refus-integration`; `cadence run --reponse <id> "intègre"` once the tag is pushed). The lead is not frozen: the steps are theirs. The release is
+refused, nothing written and the freeze removed, when the engine is integrating there or when `HEAD` moved while the command read the repository.
+The freeze ends when the tag is in a remote-tracking branch, 6 h after its last write, when `--suite` has pushed, or when the file is removed; a
+release refused after writing keeps it, `--suite` refreshes it.
+
 Without `--suite` it prints the lead's steps, in order, and runs none: the `git add` of exactly the files of the version commit and the commit,
 the provisional tag `git tag v<x.y.z>` (L508: made before the gate, removed by `git tag -d` when the gate or the evaluation is red),
 `cadence verify --gate --sha HEAD` (always printed, before the evaluation; the fresh-clone replay of L446 is no longer a step of the lead: the command played it itself, on the version commit and its tag, before writing — L698),

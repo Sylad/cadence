@@ -18,6 +18,7 @@ import { brouillonWhatsNew, controleDesFormes, ecrireFormes } from '../news/what
 import { BUMPS, niveauDeLaRelease, type Bump } from './release-niveau.js';
 import { garderRevues, refusRevues } from './release-revues.js';
 import { gardeBancDuDepot } from './release-banc.js';
+import { degelerApresPush, degelerSansEcrit, gelerLaRelease, teteAvant } from './release-gel.js';
 import { lectures, refusSiChange, type Lectures } from './release-relu.js';
 import type { ReviewGuard } from '../push/push-review.js';
 import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
@@ -369,6 +370,8 @@ interface Demande {
   forceNiveau?: string;
   /** L1099 (D-57) : la garde de revue, relue à chaque appel (null sans plan), jouée avant tout écrit, à la reprise et avant le push. */
   revues?: () => ReviewGuard | null;
+  /** L1112 : appelée juste avant la première écriture des fichiers de version (le gel n'est plus retiré par un refus qui suit). */
+  apresEcriture?: () => void;
 }
 
 /** La première ligne d'un refus de la release, coupée : l'étape de la publication la dit au tour et à la bande. */
@@ -397,15 +400,25 @@ export function releaseMarquee(d: Demande): number {
   if (d.suite && d.rest.length === 0) return reprendre(d);
   const bump = d.rest[0] as Bump | undefined;
   if (d.rest.length !== 1 || !bump || !BUMPS.includes(bump)) throw new RafError(USAGE);
-  const p = plan(d.root, bump, d.today, d.forceNiveau);
   const m = d.dryRun ? undefined : d.marque;
-  if (!m) return prepare(p, d);
+  const avant = m ? teteAvant(d.root) : null; // L1112 : relue après le gel, une intégration arrivée pendant la lecture du dépôt refuse
+  const p = plan(d.root, bump, d.today, d.forceNiveau);
+  return m ? publier(d, p, m, avant) : prepare(p, d);
+}
+
+/** La release marquée (L956) et gelée (L1112) : la publication notée à chaque issue ; le gel retiré par un refus avant écriture ou par le push. */
+function publier(d: Demande, p: Planned, m: NonNullable<Demande['marque']>, avant: string | null): number {
   noterPublication(m.home, d.root, p.version, 'cadence release', m.now());
+  let ecrit = false;
   try {
-    const code = prepare(p, d);
+    gelerLaRelease(d.root, p.version, { avant, now: m.now() });
+    const code = prepare(p, { ...d, apresEcriture: () => { ecrit = true; } });
     if (!d.suite) noterPublication(m.home, d.root, p.version, code === 0 ? 'commit de version, tag, porte, évals puis push' : 'cadence release : formes de whats-new à corriger', m.now());
+    else if (code === 0) degelerApresPush(d.root, p.version);
     return code;
   } catch (e) {
+    // L1112 : rien d'écrit, le dépôt n'a rien à protéger ; écrit, le gel tient jusqu'au push (ou son échéance) : le lead reprend la release
+    if (!ecrit) degelerSansEcrit(d.root, p.version);
     noterPublication(m.home, d.root, p.version, `cadence release refusé : ${refusCourt(e)}`, m.now());
     throw e;
   }
@@ -432,7 +445,11 @@ function reprendre(d: Demande): number {
   const info = infoDuDepot(d.root);
   const etape = etapeDe(d, info.version);
   try {
-    return reprendreDepuis(d, info, etape);
+    // L1112 : la reprise rafraîchit le gel de la préparation ; refusée, elle le laisse (les fichiers de version sont écrits)
+    if (d.marque) gelerLaRelease(d.root, info.version, { avant: null, now: d.marque.now(), reprise: true });
+    const code = reprendreDepuis(d, info, etape);
+    if (code === 0 && d.marque) degelerApresPush(d.root, info.version);
+    return code;
   } catch (e) {
     // Un refus de la reprise avance la publication ouverte (sa marque le dit au tour et à la bande) ; il n'en ouvre pas une.
     if (d.marque) etapePublication(d.marque.home, d.root, `cadence release --suite refusé : ${refusCourt(e)}`, d.marque.now());
@@ -461,6 +478,13 @@ function reprendreDepuis(d: Demande, info: InfoSuite, etape: (texte: string) => 
   return code;
 }
 
+/** Les fichiers de version écrits, les fragments retirés ; `avant` est appelée d'abord (L1112 : la release a écrit, son gel tient). */
+function ecrireVersion(root: string, p: Planned, avant: (() => void) | undefined): void {
+  avant?.();
+  for (const [file, text] of p.writes) writeFileSync(join(root, file), text);
+  removeFragments(root, p.removes);
+}
+
 /** La suite de `release`, une fois la version calculée. */
 function prepare(p: Planned, d: Demande): number {
   const { dryRun, root, today, out } = d;
@@ -487,10 +511,7 @@ function prepare(p: Planned, d: Demande): number {
   for (const x of p.autres) out(`  ${x}`);
   out(p.niveau);
   for (const f of p.files) out(releaseFileLine(f, { version: p.version, today, removes: p.removes, dryRun }));
-  if (!dryRun) {
-    for (const [file, text] of p.writes) writeFileSync(join(root, file), text);
-    removeFragments(root, p.removes);
-  }
+  if (!dryRun) ecrireVersion(root, p, d.apresEcriture);
 
   const ready = wn.draft ? whatsNewReport(root, { draft: wn.draft, lu: wn.lu }, p.version, dryRun, out) : true;
 

@@ -13,6 +13,7 @@ import { PROGRAM_COMMIT_VAR, tryGit } from '../git.js';
 import { processStartedAt, readPsProcs } from '../proc.js';
 import { nommerFichiers } from '../../scripts/arbre-non-commite.mjs';
 import { branchOf, branchOfTree, type Holder, repoHolders, runFiles, since } from './repo-held.js';
+import { gelActif, gelTexte } from './gel-release.js';
 
 /** Posée à 1, elle laisse passer une commande git qui déplace une branche tenue (le pre-commit garde --no-verify). */
 export const PASS_HELD_ENV = 'CADENCE_PASSER_TENUE';
@@ -314,9 +315,35 @@ export function refRefusal(cwd: string, input: string, env: NodeJS.ProcessEnv, a
   // cible s'intègrent l'un après l'autre, le second se rebase (la règle d'avant L1062) ; la garde vise le lead. L1109 : sauf sur l'arbre d'une
   // porte jouée en place par un autre (`arbre`) : l'avance rapide d'un run l'y rendrait non probante ; merge et fetch y sont refusés avant l'arbre.
   const own = holders.filter((h) => who.chain.includes(Number(h.pid)));
+  const run = own.find((h) => h.kind === 'run');
+  const gele = run ? gelRefusal(cwd, input, who, run) : null;
+  if (gele) return gele;
   const judged = own.length ? holders.filter((h) => h.arbre !== undefined && !own.includes(h)) : holders;
   if (!judged.length) return null;
   const typedCommit = who.commands.at(-1) === 'commit' ? (who.typedStart ?? null) : undefined;
   const j = judge(cwd, parseRefLines(input), judged, who.commands[0], typedCommit);
   return j ? refusalText(cwd, j, who, own.find((h) => h.kind === 'run')) : null;
+}
+
+/**
+ * L1112 : la branche que gèle `cadence release` (src/repo/gel-release.ts), déplacée par l'intégration d'un cadence run (son avance rapide, ou
+ * l'update-ref de sa cible depuis son worktree) : refusée avant l'arbre comme sur une branche tenue, jusqu'au push du tag. Le lead n'est pas gelé.
+ */
+function gelRefusal(cwd: string, input: string, who: Actor, run: Holder): RefRefusal | null {
+  const g = gelActif(cwd, new Date());
+  if (!g?.gel.branche) return null;
+  const release: Holder = { pid: g.gel.pid, kind: 'release', label: g.gel.label, branch: g.gel.branche, since: g.gel.since };
+  const j = judge(cwd, parseRefLines(input), [release], who.commands[0], undefined);
+  if (!j) return null;
+  const typed = who.commands.at(-1);
+  const what = typed ? `git ${typed}` : `mise à jour de ${j.move.line.ref}`;
+  const why = `la branche ${j.move.branch} est gelée par ${gelTexte(g.gel)} jusqu'au push du tag v${g.gel.version} — l'intégration d'un run `
+    + `y déplacerait HEAD pendant la publication et rendrait sa porte non probante (gel : ${g.fichier}).`;
+  const id = /^cadence run (\S+)$/.exec(run.label)?.[1];
+  const reprise = id ? `cadence run --reponse ${id} "intègre"` : `cadence run --reponse <id> "intègre" (id : cadence run --liste)`;
+  return {
+    text: `${what} refusé : ${why} ${leftState(cwd, j, who)} À faire : rien à la main — le run finit en refus-integration, son worktree et sa branche `
+      + `gardés ; une fois le tag v${g.gel.version} poussé, ${reprise} l'intègre et le clôt.`,
+    passed: `${what} passé outre (${PASS_HELD_ENV}=1) : ${why}`,
+  };
 }

@@ -6,7 +6,7 @@ import { gitRoot } from '../git.js';
 import { RafError } from '../plan/plan.js';
 import { issueLines } from '../lead/issues.js';
 import { configSet } from '../config/config-set.js';
-import { movePriority } from '../lead/priority.js';
+import { movePriority, setPause } from '../lead/priority.js';
 import {
   findLeadDir, findProjects, isProject, leadTour, leadTourEntries, readDepth, readLeadSalon,
   tourCiLines, tourFreeLines, tourLine, tourNoTestLines, tourSettingsLines,
@@ -95,6 +95,25 @@ function leadPriority(rest: string[], before: string | undefined, after: string 
   const target = (before ?? after)!;
   const moved = movePriority(parent, rest[1]!, place, target, levels);
   io.out(moved.changed ? `${rest[1]} placé ${place === 'before' ? 'avant' : 'après'} ${target} dans priority: de ${join(parent, 'cadence.yaml')} (ordre : ${moved.order.join(' > ')}) — le fichier est modifié, à commiter` : `${rest[1]} est déjà ${place === 'before' ? 'avant' : 'après'} ${target} : rien à changer`);
+  return 0;
+}
+
+/**
+ * L1117 : `cadence lead pause|reprendre <projet> [dossier] [--depth n]` : met en pause ou reprend un projet dans la liste `priority:` du cadence.yaml
+ * du dossier (celui du tour), sans changer l'ordre ; ne commite pas. En pause, cadence suivant et le moteur de lots n'y lancent rien.
+ */
+function leadPause(rest: string[], depth: string | undefined, io: Io): number {
+  const geste = rest[0] as 'pause' | 'reprendre';
+  if (rest.length < 2 || rest.length > 3) throw new RafError(`usage : cadence lead ${geste} <projet> [dossier] [--depth n]`);
+  const levels = depth === undefined ? undefined : Number(depth);
+  if (levels !== undefined && !(Number.isInteger(levels) && levels >= 1)) throw new RafError(`--depth invalide : ${depth} (un entier ≥ 1)`);
+  const parent = resolve(io.cwd, rest[2] ?? '.');
+  if (!existsSync(parent)) throw new RafError(`lead ${geste} : dossier introuvable : ${parent}`);
+  const r = setPause(parent, rest[1]!, geste === 'pause', levels);
+  const file = join(parent, 'cadence.yaml');
+  if (!r.changed) io.out(`${rest[1]} est déjà ${geste === 'pause' ? 'en pause' : 'actif (pas en pause)'} dans priority: de ${file} : rien à changer`);
+  else if (geste === 'pause') io.out(`${rest[1]} en pause dans priority: de ${file} (« - ${r.name}: pause ») : cadence suivant et le moteur n'y lancent plus rien ; les runs en cours finissent seuls — le fichier est modifié, à commiter`);
+  else io.out(`${rest[1]} repris dans priority: de ${file} : ses lots sont de nouveau tirables — le fichier est modifié, à commiter`);
   return 0;
 }
 
@@ -232,7 +251,7 @@ export function cmdConfig(c: EarlyCtx): number | null {
 function tourOptions(c: EarlyCtx): { idle: number | undefined; depth: number | undefined; parent: string } {
   const { rest, values, io } = c;
   if (values.ttl !== undefined) throw new RafError('--ttl ne va qu\'avec lead hold');
-  if (rest[0] !== 'tour' || rest.length > 2) throw new RafError('usage : cadence lead tour [dossier] [--idle 3] [--depth n] [--json [--panneau] | --court [--lu n]] | lead priority <projet> --before|--after <projet> [dossier] | lead hold <étiquette> [--ttl minutes] [--projet <dossier>] | lead release <étiquette> | lead plafond [<n> | aucun]');
+  if (rest[0] !== 'tour' || rest.length > 2) throw new RafError('usage : cadence lead tour [dossier] [--idle 3] [--depth n] [--json [--panneau] | --court [--lu n]] | lead priority <projet> --before|--after <projet> [dossier] | lead pause|reprendre <projet> [dossier] | lead hold <étiquette> [--ttl minutes] [--projet <dossier>] | lead release <étiquette> | lead plafond [<n> | aucun]');
   const idle = values.idle === undefined ? undefined : Number(values.idle);
   if (idle !== undefined && !(Number.isInteger(idle) && idle >= 0)) throw new RafError(`--idle invalide : ${values.idle}`);
   const depth = values.depth === undefined ? undefined : Number(values.depth);
@@ -298,16 +317,25 @@ function leadJour(rest: string[], values: EarlyCtx['values'], io: Io, today: Day
   return 0;
 }
 
+/** Les gestes de `cadence lead` autres que le tour, par leur premier mot. */
+const GESTES: Record<string, (c: EarlyCtx) => number> = {
+  hold: ({ rest, values, io, today }) => leadHold(rest, values.ttl, values.projet, io, today),
+  release: ({ rest, values, io, today }) => leadHold(rest, values.ttl, values.projet, io, today),
+  plafond: ({ rest, io }) => leadPlafond(rest, io),
+  priority: ({ rest, values, io }) => leadPriority(rest, values.before, values.after, values.depth, io),
+  pause: ({ rest, values, io }) => leadPause(rest, values.depth, io), // L1117
+  reprendre: ({ rest, values, io }) => leadPause(rest, values.depth, io),
+  jour: ({ rest, values, io, today }) => leadJour(rest, values, io, today),
+};
+
 /**
- * cadence lead tour|priority|hold|release. Le tour parcourt les sous-dossiers (ou, sans sous-projet, prend le dossier
+ * cadence lead tour|priority|pause|reprendre|hold|release. Le tour parcourt les sous-dossiers (ou, sans sous-projet, prend le dossier
  * lui-même s'il est un projet) : il ne lit pas le plan du dossier courant.
  */
 export function cmdLead(c: EarlyCtx): number {
   const { rest, values, io, today } = c;
-  if (rest[0] === 'hold' || rest[0] === 'release') return leadHold(rest, values.ttl, values.projet, io, today);
-  if (rest[0] === 'plafond') return leadPlafond(rest, io);
-  if (rest[0] === 'priority') return leadPriority(rest, values.before, values.after, values.depth, io);
-  if (rest[0] === 'jour') return leadJour(rest, values, io, today);
+  const geste = GESTES[rest[0] ?? ''];
+  if (geste) return geste(c);
   const { idle, depth, parent } = tourOptions(c);
   if (values.panneau) {
     // L1164 : le tableau du panneau des lots, sans la dérive ni rien que le panneau ne lit (src/lead/tour-panneau.ts)

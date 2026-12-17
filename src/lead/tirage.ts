@@ -4,19 +4,68 @@ import { type PorteConfig } from '../porte/porte-config.js';
 import { RafError, type Lot } from '../plan/plan-types.js';
 import { readYamlKey } from '../config/yaml-keys.js';
 
-/** Clé `priority:` du cadence.yaml du dossier de lancement (le dossier parent des projets) ; absente : aucune priorité déclarée. */
-export function readPriority(launchDir: string): string[] {
-  const file = join(launchDir, 'cadence.yaml');
-  const p = readYamlKey(file, 'priority');
-  if (p == null) return [];
-  if (!Array.isArray(p) || p.length === 0 || p.some((n) => typeof n !== 'string' || !n.trim())) throw new RafError(`${file} : priority doit être une liste de noms de projets`);
-  return p.map((n: string) => n.trim());
+/** Une entrée de la liste `priority:` : le nom qu'elle range, et (L1117) si elle met en pause les projets qu'elle couvre (`- discotheque: pause`). */
+export interface PriorityEntry {
+  name: string;
+  paused: boolean;
 }
+
+/** La valeur d'une entrée en pause : `- <projet>: pause`. */
+export const PAUSE = 'pause';
+
+/** Une entrée lue, ou null quand elle n'est ni un nom ni `<nom>: pause` (une seule clé : `{ a: pause, b: pause }` serait ambigu sur le rang). */
+function entryOf(n: unknown): PriorityEntry | null {
+  if (typeof n === 'string') return n.trim() ? { name: n.trim(), paused: false } : null;
+  if (!n || typeof n !== 'object' || Array.isArray(n)) return null;
+  const pairs = Object.entries(n as Record<string, unknown>);
+  if (pairs.length !== 1) return null;
+  const [name, value] = pairs[0]!;
+  return name.trim() && value === PAUSE ? { name: name.trim(), paused: true } : null;
+}
+
+/**
+ * Clé `priority:` du cadence.yaml du dossier de lancement (le dossier parent des projets), entrée par entrée ; absente : aucune priorité déclarée.
+ * Une entrée est un nom de projet (`- cadence`), ou un nom mis en pause (`- discotheque: pause`, L1117) : le projet garde son rang, rien n'y est tiré.
+ * Toute autre forme (valeur autre que `pause`, faute de frappe comprise) refuse la liste entière : une pause mal écrite ne doit pas tirer en silence.
+ */
+export function readPriorityEntries(launchDir: string): PriorityEntry[] {
+  const file = join(launchDir, 'cadence.yaml');
+  return priorityEntriesOf(readYamlKey(file, 'priority'), file);
+}
+
+/** Les entrées de la valeur `p` de la clé `priority:` de `file` (voir `readPriorityEntries`) ; absente : aucune. */
+export function priorityEntriesOf(p: unknown, file: string): PriorityEntry[] {
+  if (p == null) return [];
+  const entries = Array.isArray(p) ? p.map(entryOf) : [];
+  if (!entries.length || entries.some((e) => e === null)) {
+    throw new RafError(`${file} : priority doit être une liste de noms de projets (« - projet », ou « - projet: ${PAUSE} » pour le mettre en pause)`);
+  }
+  return entries as PriorityEntry[];
+}
+
+/** Clé `priority:` du cadence.yaml du dossier de lancement : les noms, dans l'ordre (une entrée en pause donne son nom). */
+export function readPriority(launchDir: string): string[] {
+  return readPriorityEntries(launchDir).map((e) => e.name);
+}
+
+/** L'indice de l'entrée qui range un projet : son nom, ou un nom suivi de « - » (`maritime` couvre `maritime-atlas`) ; la première qui le couvre. */
+const coveringIndex = (project: string, priority: string[]): number => priority.findIndex((n) => project === n || project.startsWith(`${n}-`));
 
 /** Rang d'un projet dans la priorité : son nom, ou un nom suivi de « - » (`maritime` couvre `maritime-atlas`) ; les autres passent après tous les déclarés. */
 export function priorityRank(project: string, priority: string[]): number {
-  const i = priority.findIndex((n) => project === n || project.startsWith(`${n}-`));
+  const i = coveringIndex(project, priority);
   return i < 0 ? priority.length : i;
+}
+
+/**
+ * L1117 : le projet est-il en pause ? Son entrée à lui (son nom exact) le dit ; sans elle, il l'est dès qu'un nom qui le couvre (`- maritime: pause`
+ * couvre `maritime-atlas`) est en pause. Deux entrées à son nom : en pause si l'une l'est (deux écritures ne le relancent jamais en silence).
+ * Un projet que la liste ne nomme pas n'est jamais en pause. `cadence lead pause|reprendre` écrit l'entrée à son nom.
+ */
+export function isPaused(project: string, entries: PriorityEntry[]): boolean {
+  const exact = entries.filter((e) => e.name === project);
+  if (exact.length) return exact.some((e) => e.paused);
+  return entries.some((e) => e.paused && project.startsWith(`${e.name}-`));
 }
 
 /** Un lot « à décider » (« à décider avec Sylvain », « (à décider) » ; titre ou note) attend une décision humaine : jamais tiré. */
@@ -36,3 +85,26 @@ export function drawFilter(lot: Pick<Lot, 'id' | 'title' | 'notes' | 'estimate'>
   if (setting?.maxEstimate !== undefined && lot.estimate !== undefined && lot.estimate > setting.maxEstimate) return `estimate ${lot.estimate} > continue.maxEstimate ${setting.maxEstimate}`;
   return null;
 }
+
+/** L1117 : les pauses du dossier lues à l'instant, ou pourquoi elles ne se lisent pas (le tirage ne tire alors rien : une pause y est peut-être écrite). */
+export type Pauses = { entries: PriorityEntry[] } | { erreur: string };
+
+/** Relit la liste `priority:` du dossier `parent` pour ses pauses ; jamais gardée d'un tirage à l'autre (une pause posée pendant un passage compte au lancement suivant). */
+export function lirePauses(parent: string): Pauses {
+  try {
+    return { entries: readPriorityEntries(parent) };
+  } catch (e) {
+    return { erreur: (e instanceof Error ? e.message : String(e)).split('\n')[0]! };
+  }
+}
+
+/**
+ * Le projet du tour (nommé par son chemin depuis le dossier : `g1/app`) est-il en pause ? La liste le nomme par son dossier, comme pour le rang.
+ * Pauses illisibles : oui, pour tous (rien n'est lancé tant qu'on ne sait pas).
+ */
+export function projetEnPause(project: string, pauses: Pauses): boolean {
+  return 'erreur' in pauses || isPaused(project.split('/').at(-1)!, pauses.entries);
+}
+
+/** La raison d'un projet sauté parce qu'il est en pause, la même pour cadence suivant et le moteur (lot ou correction). */
+export const PAUSE_RAISON = 'en pause (priority: du cadence.yaml du dossier)';

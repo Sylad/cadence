@@ -10,7 +10,7 @@ import { commitCount, lastActivity, lockStatus } from '../session/session.js';
 import { isObject, readYamlFile, readYamlKey } from '../config/yaml-keys.js';
 import { isOpen, RafError, type Lot } from '../plan/plan.js';
 import { isRecurring } from '../plan/recurring.js';
-import { decisionPending, priorityRank, readPriority } from './tirage.js';
+import { decisionPending, isPaused, priorityRank, readPriorityEntries, type PriorityEntry } from './tirage.js';
 import { apresWaiting, HEAD_WAIT_DAYS, headOf, headWait } from '../plan/apres.js';
 import { readNext, sharedStateDir, stateDir } from '../session/state.js';
 import { freeLine, readyFree, type FreeLot } from '../plan/ready-free.js';
@@ -221,6 +221,8 @@ function chainFields(l: Lot): Pick<TourLot, 'review' | 'ux' | 'visible' | 'decid
 
 export interface TourRow {
   project: string;
+  /** L1117 : le projet est en pause dans la liste `priority:` du cadence.yaml du dossier (`- projet: pause`) : rien n'y est tiré ; absent sinon. */
+  paused?: true;
   /** Renseigné quand le projet n'a pas pu être lu : les autres champs sont alors vides. */
   error?: string;
   doing: { id: string; /** commits liés au lot, comme raf now (0 compris) */ commits: number; silentDays?: number; /** ni `started`, ni commit, ni note : le lot le plus silencieux */ noActivity?: true }[];
@@ -450,7 +452,8 @@ export interface TourEntry {
 export function leadTourEntries(parent: string, today: Day, idle = TOUR_IDLE, depth?: number): TourEntry[] {
   const { errors, projects } = tourProjects(parent, depth);
   const problems = errors.map((error): TourEntry => ({ row: { ...empty('cadence.yaml'), error } }));
-  return [...problems, ...withFree(projects.map((p) => ({ dir: p.dir, row: tourRow(p.dir, today, idle, p.name) })), today)];
+  const rowOf = (p: (typeof projects)[number]): TourRow => ({ ...tourRow(p.dir, today, idle, p.name), ...(p.paused ? { paused: true as const } : {}) });
+  return [...problems, ...withFree(projects.map((p) => ({ dir: p.dir, row: rowOf(p) })), today)];
 }
 
 /**
@@ -459,7 +462,7 @@ export function leadTourEntries(parent: string, today: Day, idle = TOUR_IDLE, de
  * projet donne ce projet seul. Un projet imbriqué est nommé par son chemin depuis le dossier : unique, et adressable par `<projet>:<lot>` depuis ce
  * dossier ; la priorité et l'ordre alphabétique lisent le nom du dossier, comme cadence suivant. Partagé par le tour et le panneau des lots (L1164).
  */
-export function tourProjects(parent: string, depth?: number): { errors: string[]; projects: { dir: string; name: string }[] } {
+export function tourProjects(parent: string, depth?: number): { errors: string[]; projects: { dir: string; name: string; paused?: true }[] } {
   const errors: string[] = [];
   const attempt = <T>(read: () => T, fallback: T): T => {
     try {
@@ -473,17 +476,20 @@ export function tourProjects(parent: string, depth?: number): { errors: string[]
   const levels = depth ?? attempt(() => readDepth(parent), 1);
   const dirs = findProjects(parent, levels);
   if (dirs.length === 0 && isProject(parent)) return { errors, projects: [{ dir: parent, name: basename(parent) }] };
-  const priority = attempt(() => readPriority(parent), [] as string[]);
+  const entries = attempt(() => readPriorityEntries(parent), [] as PriorityEntry[]);
+  const priority = entries.map((e) => e.name);
   const projects = dirs.map((dir) => ({ dir, key: basename(dir), name: relative(parent, dir).split(sep).join('/') }));
   projects.sort((a, b) => priorityRank(a.key, priority) - priorityRank(b.key, priority) || a.key.localeCompare(b.key) || a.name.localeCompare(b.name));
-  return { errors, projects: projects.map(({ dir, name }) => ({ dir, name })) };
+  // L1117 : `- projet: pause` le garde à son rang, marqué ; une liste illisible ne marque rien ici (le tirage, lui, ne tire alors rien : lirePauses)
+  return { errors, projects: projects.map(({ dir, key, name }) => ({ dir, name, ...(isPaused(key, entries) ? { paused: true as const } : {}) })) };
 }
 
 /** Joint à chaque ligne ses lots prêts aux ressources libres, calculés sur tous les projets du tour : ce qu'un projet tient en retire aux autres. */
 function withFree(rows: { dir: string; row: TourRow }[], today: Day): TourEntry[] {
   const ok = rows.filter((x) => !x.row.error);
   const free = readyFree(ok.map((x) => x.dir), cadenceHome(), today);
-  for (const x of ok) if (free.has(x.dir)) x.row.free = free.get(x.dir);
+  // L1117 : un projet en pause garde ce qu'il tient (ses lots en cours retirent leurs ressources aux autres) mais n'offre aucun tirable
+  for (const x of ok) if (free.has(x.dir) && !x.row.paused) x.row.free = free.get(x.dir);
   return rows.map((x) => ({ dir: x.dir, row: x.row }));
 }
 
@@ -498,7 +504,7 @@ function tourFreeLine(rows: TourRow[]): string | null {
  * attend et pourquoi. Un lot « à décider » n'est jamais en tête (`headOf`).
  */
 function tourHeadLines(rows: TourRow[]): string[] {
-  return rows.flatMap((r) => (r.head ?? []).filter((h) => h.days > HEAD_WAIT_DAYS).map((h) =>
+  return rows.filter((r) => !r.paused).flatMap((r) => (r.head ?? []).filter((h) => h.days > HEAD_WAIT_DAYS).map((h) =>
     `⚠ ${r.project} · ${h.id} en tête des tirables, attend depuis ${h.days} j (${h.why}) : ${truncate(h.title, TITLE_MAX)}`));
 }
 
@@ -558,9 +564,12 @@ const DRIFT_SHOWN = 2;
 const doingActivity = (d: TourRow['doing'][number]): string[] =>
   d.noActivity ? ['aucune activité'] : d.silentDays === undefined ? [] : [`silencieux ${d.silentDays}j`];
 
+/** L1117 : le segment d'un projet en pause dans la ligne du tour, aucun sinon. */
+const pauseSegment = (r: TourRow): string[] => (r.paused ? ['en pause (rien n\'y est tiré)'] : []);
+
 /** Une ligne par projet : projet · en cours · dérive · notes · prochain lot prêt · dépôt. */
 export function tourLine(r: TourRow): string {
-  if (r.error) return `${r.project} · ✗ erreur : ${r.error}`;
+  if (r.error) return `${r.project}${r.paused ? ' · en pause' : ''} · ✗ erreur : ${r.error}`;
   const doing = r.doing.length
     ? r.doing.map((d) => `${d.id} (${[commitCount(d.commits), ...doingActivity(d)].join(', ')})`).join(', ')
     : 'rien';
@@ -570,7 +579,7 @@ export function tourLine(r: TourRow): string {
   const notes = r.notes.length ? `${truncate(r.notes.join(' / '), NOTES_MAX)}${r.staleNotes ? ` ${staleText(r.staleNotes)}` : ''}` : 'aucune';
   const next = r.next ? `${r.next.id} ${truncate(r.next.title, TITLE_MAX)}${r.next.head ? ` (en tête : ${r.next.head})` : ''}` : 'aucun';
   return [
-    r.project, `en cours ${doing}`, `dérive ${drift}`, `notes : ${notes}`, `prochain ${next}`,
+    r.project, ...pauseSegment(r), `en cours ${doing}`, `dérive ${drift}`, `notes : ${notes}`, `prochain ${next}`,
     ...(r.waiting?.length ? [`attend ${r.waiting.join(', ')}`] : []), `dépôt ${r.repo.length ? r.repo.join(', ') : 'propre'}`,
   ].join(' · ');
 }

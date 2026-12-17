@@ -26,3 +26,6 @@ export const projectLabel = (l: { name: string; folded?: boolean }): string => (
  *  libre quand l'ordre des projets est dessiné (les lignes de l'arbre n'ont alors pas de barre). */
 export const labelBoxOf = (lines: readonly PanelLine[], ordered: boolean): { width?: number } =>
   ordered ? {} : { width: Math.max(0, ...lines.map(l => (l.kind === 'project' ? projectLabel(l).length : 0))) + NAME_SLACK }
+
+/** L1117 : le mot d'un projet en pause dans priority:, le même dans l'ordre des projets et sur sa ligne de l'arbre. */
+export const EN_PAUSE = 'en pause'

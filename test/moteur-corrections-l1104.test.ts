@@ -220,6 +220,23 @@ describe('L1104 — revue non conforme : code reporté, correction en tête du m
     expect(lireEtat(home).lances[0]!.correction?.cause).toMatch(/done au plan/);
   });
 
+  it('L1117 — projet en pause dans priority: : la correction attend (raison valable, pas un trou), elle part à la reprise', async () => {
+    const { p, depot } = await parent();
+    const l = lanceRevu(depot, 'a'.repeat(40), 'non conforme');
+    l.integration = { a: plus(7).toISOString(), sha: 'x' };
+    l.correction = { a: plus(7).toISOString(), n: 1, refaire: false, fichier: fichierRevue(depot, 'L1') };
+    etat([l]);
+    const yaml = readFileSync(join(p, 'cadence.yaml'), 'utf8');
+    writeFileSync(join(p, 'cadence.yaml'), `${yaml}priority:\n  - alpha: pause\n`);
+    const lignes = passe(p);
+    expect(corr(p)).toEqual([]);
+    expect(lignes.join('\n')).toContain('alpha:L1 correction en attente (en pause (priority: du cadence.yaml du dossier))');
+    expect(lignes.join('\n')).not.toContain('trou');
+    writeFileSync(join(p, 'cadence.yaml'), `${yaml}priority:\n  - alpha\n`);
+    passe(p, { a: 12 });
+    expect(corr(p)).toEqual([`L1 reporte ${fichierRevue(depot, 'L1')}`]);
+  });
+
   it('correction refusée deux fois : SUITE au lead une fois, plus relancée ; en échec ssh (255) : lancement douteux, pas de SUITE', async () => {
     const pending = (depot: string): Lance => {
       const l = lanceRevu(depot, 'a'.repeat(40), 'non conforme');

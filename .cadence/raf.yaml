@@ -7611,6 +7611,7 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-16
+    review: { date: 2026-12-17, verdict: "non conforme : revue auto eb77757beb49463e25e66a4ce287741c8ee781df (.cadence/revues/cadence-L1195.md), reporté sur main 29bb63faa", commit: 29bb63faaac065617af16806289b3b847f695acb, time: "07:48" }
   - id: L1196
     title: "Veille #81 (14-12) : les hooks reçoivent le modèle et la fenêtre de contexte — le hook de lecture intégrale et la mesure de L1088 lisent la fenêtre réelle à chaque appel au lieu d'une valeur fixe. Mesure : plus aucune fenêtre codée en dur dans hooks/ ni v2/."
     status: todo

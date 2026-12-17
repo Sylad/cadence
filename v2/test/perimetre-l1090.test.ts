@@ -172,8 +172,12 @@ describe('lancerBras mesure le diff après l\'arrêt des processus du bras', { t
   it('un commit fait par un processus détaché pendant son arrêt est dans la mesure : head = le HEAD que liront les juges', () => {
     const { m, clone } = lancer(A, undefined, (cwd, env) => {
       ecrire(cwd, 'a.txt', 'a\nB\n'); g(cwd, 'commit', '-qam', 'bras');
-      const tard = `trap 'printf "1\\n2\\n" > tard.txt; git -c user.email=t@t -c user.name=t add tard.txt; git -c user.email=t@t -c user.name=t commit -qm tard; exit 0' TERM; while :; do sleep 0.1; done`;
-      pids.push(Number(execFileSync('bash', ['-c', `setsid bash -c '${tard.replaceAll("'", "'\\''")}' >/dev/null 2>&1 </dev/null & echo $!`], { cwd, env, encoding: 'utf8' }).trim()));
+      // Le trap posé, le processus le dit (PRET, hors du clone) : un SIGTERM reçu avant le trap le tuerait sans commit, sous charge (porte du 17-12).
+      const pret = join(dossierTemp('l1090-pret-'), 'pret');
+      const tard = `trap 'printf "1\\n2\\n" > tard.txt; git -c user.email=t@t -c user.name=t add tard.txt; git -c user.email=t@t -c user.name=t commit -qm tard; exit 0' TERM; : > "$PRET"; while :; do sleep 0.1; done`;
+      pids.push(Number(execFileSync('bash', ['-c', `setsid bash -c '${tard.replaceAll("'", "'\\''")}' >/dev/null 2>&1 </dev/null & echo $!`], { cwd, env: { ...env, PRET: pret }, encoding: 'utf8' }).trim()));
+      for (const fin = Date.now() + 20_000; !existsSync(pret) && Date.now() < fin;) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+      expect(existsSync(pret)).toBe(true);
     });
     expect(m.processus?.[0]).toMatch(/arrêtés/);
     expect(g(clone, 'log', '-1', '--format=%s')).toBe('tard');

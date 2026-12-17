@@ -172,12 +172,15 @@ function baseDuPerimetre(depot: string, sha: string, precedent: string): string 
 
 const precDe = (fichier: string): string => `${fichier.slice(0, -'.md'.length)}.prec.md`;
 
+/** La revue précédente, vue de la consigne : le sha relu alors, la base du périmètre fermé, sa copie dans le worktree. */
+type Precedente = { sha: string; base: string; fichier: string };
+
 /**
  * La consigne de la session. À partir de la 2e passe, le périmètre est fermé (D-92) : les points de la revue précédente non conforme (copiée dans
  * le worktree) et `git diff <base> HEAD`, rien d'autre ; `base` : le sha relu alors, ou le départ de la correction (`baseDuPerimetre`). L1195 : la
  * revue rendue aussi en JSON ; `attendus`, les défauts majeurs JSON de la revue précédente, chacun à vérifier par son id.
  */
-const consigne = (t: TravailRevue, dir: string, passe: number, precedente?: { sha: string; base: string; fichier: string }, attendus: string[] = []): string => [
+const consigne = (t: TravailRevue, dir: string, passe: number, precedente?: Precedente, attendus: string[] = []): string => [
   `Revue du lot ${t.lot} du dépôt ${dir}, passe ${passe} : worktree jetable au commit ${t.sha}, tête de la branche ${t.branche} du run.`,
   ...(precedente ? [
     `Périmètre fermé (D-92) : la revue précédente, non conforme, au commit ${precedente.sha}, est dans ${precedente.fichier} : lis-la en entier.`,

@@ -21,7 +21,8 @@ export interface EtatBrut {
   /** Lancé avec --sans-integration (L1123) : il finit porte verte, sans intégration ; sa chaîne n'a pas d'étape « Intégré ». */
   sans_integration?: boolean;
   maquette?: { etat: string; demandee?: string; reponses?: string[] };
-  etapes?: { nom: string; depuis: string }[];
+  /** delai_ms (L1214) : sur une entrée « porte », le délai de chaque commande que la porte a pris (allongé selon ses workers, L812). */
+  etapes?: { nom: string; depuis: string; delai_ms?: number }[];
   travail?: { debut: string; fin: string }[];
   boucle?: unknown;
   quota?: { reprise?: string | null };
@@ -97,9 +98,19 @@ export function statutDuRun(e: EtatBrut, s: Signaux): { statut: StatutRun; raiso
   return etapeCourante(e) === 'porte' ? statutEnPorte(e, s, muet) : { statut: 'bloque', raison: `sans événement depuis ${muet} min` };
 }
 
-/** L1208 : un run vivant dans sa porte, muet depuis `muet` min (au moins bloqueApresMin) : bloqué au délai de ses commandes, en vol avant. */
+/**
+ * L1214 : le délai noté par la porte en cours (delai_ms de sa dernière entrée « porte », en minutes entières vers le haut), null sans délai lisible.
+ * Celui d'une porte d'avant ne compte pas : une porte rejouée n'a que le sien, noté dès son début (v2/src/run/rejeu.ts).
+ */
+function delaiNote(e: EtatBrut): number | null {
+  const ms = e.etapes?.at(-1)?.nom === 'porte' ? e.etapes.at(-1)!.delai_ms : undefined;
+  return typeof ms === 'number' && Number.isFinite(ms) && ms > 0 ? Math.ceil(ms / 60_000) : null;
+}
+
+/** L1208 : un run vivant dans sa porte, muet depuis `muet` min (au moins bloqueApresMin) : bloqué au délai de ses commandes, en vol avant.
+ * L1214 : ce délai est le plus grand de 90 min (ou porteApresMin) et de celui que la porte a noté (jusqu'à 120 min au plancher des workers). */
 function statutEnPorte(e: EtatBrut, s: Signaux, muet: number): { statut: StatutRun; raison: string } {
-  const delai = s.porteApresMin ?? PORTE_BLOQUE_APRES_MIN;
+  const delai = Math.max(s.porteApresMin ?? PORTE_BLOQUE_APRES_MIN, delaiNote(e) ?? 0);
   if (muet >= delai) return { statut: 'bloque', raison: `${PORTE_MUETTE} depuis ${muet} min (délai de ses commandes : ${delai} min)` };
   // « depuis » compte de la dernière entrée dans la porte : une porte rejouée après une correction repart
   const entree = (e.etapes ?? []).filter((x) => x.nom === 'porte').at(-1)?.depuis ?? s.dernier;

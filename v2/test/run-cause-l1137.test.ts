@@ -73,7 +73,7 @@ describe('causeDuRun : une ligne, pourquoi le run s\'est arrêté (L1137)', () =
 describe('causeDuRun, porte rouge : les formats réels du détail (revue du 16-12)', () => {
   const VERT = ' ✓ test/a.test.ts (12 tests) 340ms';
   const rouge = (detail: string) => causeDuRun({ etat: 'porte-rouge', detail })!;
-  const porte = (repo: string, c: string) => jouerCommandes([c], { worktree: repo }, () => {}, 20_000, { workers: 2, part: 4, raison: 'test' }).p.sortie;
+  const porte = (repo: string, c: string) => jouerCommandes([c], { worktree: repo }, () => {}, 20_000, { workers: { workers: 2, part: 4, raison: 'test' } }).p.sortie;
   /** Une suite rouge comme vitest l'écrit : le bilan, puis « Start at » et « Duration ». */
   const suite = (repo: string, n: number) => {
     writeFileSync(join(repo, 's.sh'), `echo " FAIL  test/a.test.ts > a > casse"; echo " Test Files  1 failed (1)"; echo "      Tests  ${n} failed | 20 passed (21)"; echo "   Start at  10:00:00"; echo "   Duration  1.2s"; exit 1\n`);

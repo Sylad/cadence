@@ -94,7 +94,7 @@ describe('L1056 r2 — le rejeu seul d\'un rouge de la porte du run sous le mêm
 
   it.skipIf(!systemdUtilisateur({ plafond: '64M', quoi: 'porte' }).ok)('un rejeu qui dépasse est tué et la porte reste rouge, en le disant', () => {
     const { l, out } = io();
-    const r = jouerCommandes(['sh gate.sh'], { worktree: worktree('64M') }, out, 60_000, W);
+    const r = jouerCommandes(['sh gate.sh'], { worktree: worktree('64M') }, out, 60_000, { workers: W });
     expect(r.p.ok).toBe(false);
     expect(l).toContain('porte du run : plafond mémoire atteint (run.memoryMax = 64M, L1056) : le rejeu « sh gate.sh test/a.test.ts » tuée par le noyau dans son scope systemd, la machine reste debout — une commande qui grossit sans fin (test de mutation, fuite) ; borner ses workers ou relever run.memoryMax');
     expect(r.p.sortie).toContain('rejeu seul des rouges (L842) : plafond mémoire atteint (run.memoryMax = 64M, L1056) : un rejeu');
@@ -111,7 +111,7 @@ describe('L1056 r2 — le rejeu seul d\'un rouge de la porte du run sous le mêm
   it.skipIf(!systemdUtilisateur({ plafond: '64M', quoi: 'porte' }).ok)('revue r3 : le premier rejeu dépasse, le suivant passe : la porte reste rouge, aucun rouge n\'est excusé', () => {
     const { l, out } = io();
     const e: Parameters<typeof jouerCommandes>[1] = { worktree: deuxRouges('64M', 300) };
-    const r = jouerCommandes(['sh gate.sh'], e, out, 60_000, W);
+    const r = jouerCommandes(['sh gate.sh'], e, out, 60_000, { workers: W });
     expect(r.p.ok).toBe(false);
     expect(l).toContain('porte du run : plafond mémoire atteint (run.memoryMax = 64M, L1056) : le rejeu « sh gate.sh test/a.test.ts » tuée par le noyau dans son scope systemd, la machine reste debout — une commande qui grossit sans fin (test de mutation, fuite) ; borner ses workers ou relever run.memoryMax');
     expect(r.p.sortie).toContain('rejeu seul des rouges (L842) : plafond mémoire atteint (run.memoryMax = 64M, L1056) : un rejeu');
@@ -122,7 +122,7 @@ describe('L1056 r2 — le rejeu seul d\'un rouge de la porte du run sous le mêm
 
   it.skipIf(!systemdUtilisateur({ plafond: '64M', quoi: 'porte' }).ok)('témoin r3 : les deux rejeux sous le plafond passent : la commande est excusée (deux tests sensibles à la charge)', () => {
     const { l, out } = io();
-    const r = jouerCommandes(['sh gate.sh'], { worktree: deuxRouges('64M', 1) }, out, 60_000, W);
+    const r = jouerCommandes(['sh gate.sh'], { worktree: deuxRouges('64M', 1) }, out, 60_000, { workers: W });
     expect(r.p.ok).toBe(true);
     expect(l.join('\n')).toContain('test sensible à la charge : test/b.test.ts > charge');
     expect(l.join('\n')).not.toContain('plafond mémoire atteint');
@@ -130,7 +130,7 @@ describe('L1056 r2 — le rejeu seul d\'un rouge de la porte du run sous le mêm
 
   it.skipIf(!systemdUtilisateur({ plafond: '64M', quoi: 'porte' }).ok)('une commande de la porte qui sort en 0 après un enfant tué au plafond est rouge, sans rejeu', () => {
     const { l, out } = io();
-    const r = jouerCommandes(['node -e "const a=[];for(let i=0;i<300;i++)a.push(Buffer.alloc(1<<20,1))"; exit 0'], { worktree: worktree('64M') }, out, 60_000, W);
+    const r = jouerCommandes(['node -e "const a=[];for(let i=0;i<300;i++)a.push(Buffer.alloc(1<<20,1))"; exit 0'], { worktree: worktree('64M') }, out, 60_000, { workers: W });
     expect(r.p.ok).toBe(false);
     expect(r.p.sortie).toContain('plafond mémoire atteint (run.memoryMax = 64M, L1056) : la commande');
     expect(l.join('\n')).not.toContain('rejoués seuls');
@@ -138,7 +138,7 @@ describe('L1056 r2 — le rejeu seul d\'un rouge de la porte du run sous le mêm
 
   it('témoin : sans plafond (false), le même rejeu va au bout et excuse le rouge (sensible à la charge)', () => {
     const { l, out } = io();
-    const r = jouerCommandes(['sh gate.sh'], { worktree: worktree('false') }, out, 60_000, W);
+    const r = jouerCommandes(['sh gate.sh'], { worktree: worktree('false') }, out, 60_000, { workers: W });
     expect(r.p.ok).toBe(true);
     expect(l.join('\n')).toContain('test sensible à la charge : test/a.test.ts > charge');
   });

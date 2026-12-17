@@ -21,7 +21,7 @@ describe('L1056 — plafond mémoire de la porte et de la session de cadence run
 
   it.skipIf(!systemdUtilisateur().ok)('une commande de porte qui dépasse est tuée, la porte rouge le dit, sans rejeu ; la suivante n\'est pas jouée', () => {
     const w = worktree('64M'), { l, out } = io();
-    const r = jouerCommandes([ALLOUE, 'touch jouee'], { worktree: w }, out, 60_000, W);
+    const r = jouerCommandes([ALLOUE, 'touch jouee'], { worktree: w }, out, 60_000, { workers: W });
     expect(r.p.ok).toBe(false);
     expect(r.p.sortie).toContain('plafond mémoire atteint (run.memoryMax = 64M, L1056) : la commande tuée par le noyau');
     expect(l.some((x) => x.startsWith('porte du run : plafond mémoire atteint (run.memoryMax = 64M, L1056) : « node -e'))).toBe(true);
@@ -30,12 +30,12 @@ describe('L1056 — plafond mémoire de la porte et de la session de cadence run
 
   it.skipIf(!systemdUtilisateur().ok)('sous le plafond, la porte joue comme avant (environnement et dossier gardés)', () => {
     const w = worktree('64M'), { out } = io();
-    expect(jouerCommandes(['test "$CADENCE_TEST_WORKERS" = 1 && test -f cadence.yaml'], { worktree: w }, out, 60_000, W).p.ok).toBe(true);
+    expect(jouerCommandes(['test "$CADENCE_TEST_WORKERS" = 1 && test -f cadence.yaml'], { worktree: w }, out, 60_000, { workers: W }).p.ok).toBe(true);
   });
 
   it('run.memoryMax: false : la commande joue sans scope, même rouge elle n\'est jamais dite au plafond', () => {
     const w = worktree('false'), { l, out } = io();
-    const r = jouerCommandes(['kill -9 $$'], { worktree: w }, out, 60_000, W);
+    const r = jouerCommandes(['kill -9 $$'], { worktree: w }, out, 60_000, { workers: W });
     expect(r.p.ok).toBe(false);
     expect(`${r.p.sortie}${l.join('\n')}`).not.toContain('plafond mémoire');
   });

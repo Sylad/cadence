@@ -9,6 +9,7 @@ import { codeDeSignal, DEJA_REJOUE, ligneSignalRejoue, outilsRejoues, rejouerSur
 import { jouerRejeu, rejeuDeCommandeJouee, rejeuxDesTests, rejouerRouges, WORKERS_REDUITS } from '../../../scripts/rejeu-rouges.mjs';
 import { jouerSousPlafond, lignePlafondAtteint, plafondDuRun } from '../../../scripts/plafond-memoire.mjs'; // la commande et son rejeu dans un scope systemd plafonné
 import { delaiSelonWorkers, ligneWorkers, workersDeLaMachine, type WorkersPorte } from '../../../scripts/workers-charge.mjs'; // les workers de la porte selon la charge
+import { noterDelaiCommandes } from '../../../scripts/etapes-du-run.mjs'; // L1214 : le délai des commandes, noté à l'entrée « porte » (lu par la salle)
 export { lignesRepli, plafondDuRun, plafondMemoireDuDepot, sessionPlafonnee, type Sonde } from '../../../scripts/plafond-memoire.mjs'; // pour run.ts, la session et le lancement sous run.memoryMax
 export { avecMesure } from '../../../scripts/passes-porte-rouge.mjs'; // les commits d'une correction, écrits à côté de la mesure qui les lit
 
@@ -16,7 +17,7 @@ export { avecMesure } from '../../../scripts/passes-porte-rouge.mjs'; // les com
 export interface Sensible { test: string; ms: number; commande: string; erreur?: string }
 /** Ce que la porte note à l'état du run : les tests sensibles à la charge (L842) et les commandes ou outils tués par un signal, rejoués une fois (L1026). */
 export interface Rejoues { sensibles_charge?: Sensible[]; signaux_rejoues?: SignalRejoue[] }
-type Joueur = Rejoues & { worktree: string }; // le run qui joue sa porte : son worktree et ce qu'il a déjà noté
+type Joueur = Rejoues & { worktree: string }; type OptionsCommandes<J> = { workers?: WorkersPorte; sauver?: (e: J) => void }; // le run qui joue sa porte : son worktree et ce qu'il a déjà noté ; L1214 : sauver note le délai à l'entrée « porte », sans lui rien
 
 export const ligneSensible = (x: Sensible) => x.erreur
   ? `fichier sensible à la charge : ${x.test} — en cours lors de l'erreur vitest non rattachée à un test « ${x.erreur} », vert rejoué seul à ${WORKERS_REDUITS} worker (${(x.ms / 1000).toFixed(1)} s) : compté vert, aucune correction pour lui (L1024)`
@@ -92,10 +93,10 @@ function jouerCommande(c: string, e: Joueur, out: (l: string) => void, ms: numbe
 /** Les commandes de la porte jusqu'à la première rouge (`p`), avec CADENCE_TEST_WORKERS selon la charge lue au départ (`workers`, dit en une ligne) et
  * un délai `ms` (celui de la part pleine) allongé d'autant que les workers sont réduits, 4 fois au plus (`delaiSelonWorkers`) ; `dites` : ce que l'analyse
  * d'une porte verte dit à relire (scripts/analyse.mjs) ; `excuses` : un rouge excusé ne vaut pas une suite verte, aucun verdict au sha (verify --gate). */
-export function jouerCommandes(cmds: string[], e: Joueur, out: (l: string) => void, ms: number, workers: WorkersPorte = workersDeLaMachine(process.env)): { p: Omit<Jouee, 'stdout'>; dites: string[]; excuses: string[] } {
-  const dites: string[] = [], avant = e.sensibles_charge?.length ?? 0;
+export function jouerCommandes<J extends Joueur>(cmds: string[], e: J, out: (l: string) => void, ms: number, o: OptionsCommandes<J> = {}): { p: Omit<Jouee, 'stdout'>; dites: string[]; excuses: string[] } {
+  const dites: string[] = [], avant = e.sensibles_charge?.length ?? 0, workers = o.workers ?? workersDeLaMachine(process.env);
   const delai = delaiSelonWorkers(ms, workers);
-  if (cmds.length) out(ligneWorkers('porte du run', workers, delai));
+  if (cmds.length) { out(ligneWorkers('porte du run', workers, delai)); o.sauver?.(noterDelaiCommandes(e, delai)); } // L1214 : noté, sauvé avant les commandes
   const excuses = () => ((e.sensibles_charge?.length ?? 0) > avant ? ['des rouges de la suite ont été excusés, verts rejoués seuls (L842)'] : []);
   for (const c of cmds) {
     const r = jouerCommande(c, e, out, delai, workers.workers);

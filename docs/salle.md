@@ -107,14 +107,16 @@ A run's status:
 
 | Status | When |
 |---|---|
-| en vol (green) | `en-cours`, its process alive, a sign of life less than `bloqueApres` minutes ago — or, in its gate, less than 1 h 30 ago: past `bloqueApres` its label says « porte en cours depuis N min » |
+| en vol (green) | `en-cours`, its process alive, a sign of life less than `bloqueApres` minutes ago — or, in its gate, less than its commands' delay ago (1 h 30, longer when the gate runs on fewer workers: up to 2 h, L1214): past `bloqueApres` its label says « porte en cours depuis N min » |
 | attend (amber) | a question is waiting for an answer (`attente`), or a quota; a question older than 2 h leaves the sky and stays under the question icon of the header (« question posée depuis hier 19 h 12 · hors place », below) |
-| bloqué (red) | red gate with no correction left, unresolved conflict, refused integration, failed session, no commit, cost cap, dead process, or `bloqueApres` minutes without a sign of life (1 h 30 in its gate, the time its commands are given, L812), counted by the machine that runs it — never by the room for a machine it no longer reads |
+| bloqué (red) | red gate with no correction left, unresolved conflict, refused integration, failed session, no commit, cost cap, dead process, or `bloqueApres` minutes without a sign of life (in its gate, the time its commands are given: 1 h 30, or the longer delay the gate noted, L812, L1214), counted by the machine that runs it — never by the room for a machine it no longer reads |
 | intégré (magenta) | integrated; its plane flashes on the `Intégré` beacon and leaves the sky 2 min later |
 
 A sign of life is the last write of the run's state, lock or `--fond` log, or of the transcript of its Claude Code session. A session
 that works writes, so a quiet hour of coding is not « bloqué ». A gate writes nothing while its tests run (more than 20 min on a busy
-machine): a run in its gate is « bloqué » only after 1 h 30 without a sign of life, or as soon as its process dies. A finished or
+machine): a run in its gate is « bloqué » only after 1 h 30 without a sign of life, or as soon as its process dies. On a loaded machine the gate gives its
+commands up to four times longer (fewer test workers, L812) and notes that delay in the run's state when it starts (`delai_ms` on its « porte »
+step): the room then waits that long — a run quiet for 95 min under a 2 h delay is in flight, « bloqué » from 2 h on (L1214). A finished or
 stopped run stays on the page 24 h after its last sign of life; a closed one (`cadence run --clore`) leaves it.
 
 ## More sources: `salle.sources`

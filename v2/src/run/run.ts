@@ -373,7 +373,7 @@ function suite(e: Etat, o: Opts): Etat {
       const { vieux, rouge } = environnementDuRun(e, o.out, r, undefined, cmds); // sans r : outils de la porte (L1135), npm ci (échec rendu ; L963 verrou refusé : rouge)
       if (vieux) { e.etat = 'environnement-perime'; e.detail = vieux; return fin(e, o); } // pas de rouge trompeur, pas de correction demandée à la session
       const g = rouge ? null : regenererRun(e, o.out), rouges2 = juges.rougeAvecConfig(e, rouge, g); // avant la porte, qui juge le commit intégré, données générées comprises ; L1073 : config jugée après
-      const p = rouges2 ? { ok: false, sortie: rouges2 } : g && !g.ok ? g : jouerPorte(avance.aJouer(cmds, commandesDuRun, e, o.out), e, o.out); // L1149 (revue) : relues après un commit de régénération
+      const p = rouges2 ? { ok: false, sortie: rouges2 } : g && !g.ok ? g : jouerPorte(avance.aJouer(cmds, commandesDuRun, e, o.out), e, o.out, sauver); // L1149 (revue) : relues après un commit de régénération
       const c = e.corrections?.at(-1), attendue = c?.verte === undefined ? c : undefined;
       if (p.ok) {
         correctionVerte(e, attendue, o.out);

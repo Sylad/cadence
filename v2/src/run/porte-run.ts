@@ -47,12 +47,12 @@ function sansVerdict(cwd: string, sha: string, avant: string, rapide: string | u
   return [...raisons, ...excuses]; // un rouge excusé ne vaut pas une suite verte
 }
 
-/** Joue la porte du run dans son worktree, garde sa mesure (`portes`) et note le verdict du commit jugé quand il le peut. */
-export function jouerPorte(cmds: string[], e: EtatPorte, out: (l: string) => void): { ok: boolean; sortie: string; signal?: number } {
+/** Joue la porte du run dans son worktree, garde sa mesure (`portes`) et note le verdict du commit jugé quand il le peut ; `sauver` : le délai noté (L1214). */
+export function jouerPorte<E extends EtatPorte>(cmds: string[], e: E, out: (l: string) => void, sauver?: (e: E) => void) {
   // L1070/t1 : la base de formatage gelée au premier passage est commitée AVANT la porte, qui juge alors un arbre égal au commit intégré
   for (const l of commiterLeGel({ worktree: e.worktree, cible: e.cible, cmds, lot: e.lot, id: e.id })) out(l);
   const cwd = e.worktree, sha = git(cwd, 'rev-parse', 'HEAD'), avant = horsCommit(cwd), t0 = Date.now(); repliJoue(cwd); // la marque d'une porte coupée
-  const { p: { ok, sortie, signal }, dites, excuses } = jouerCommandes(cmds, e, out, PORTE_MS); // verts seuls, une commande rouge compte verte ; signal : L932
+  const { p: { ok, sortie, signal }, dites, excuses } = jouerCommandes(cmds, e, out, PORTE_MS, { sauver }); // L1214 : délai sauvé ; verts seuls, une commande rouge compte verte ; signal : L932
   if (!cmds.length) return { ok, sortie }; // --sans-porte : aucune porte n'a jugé, rien n'est noté
   // Une porte verte n'est pas muette — dit une fois par changement (comme porte_changee), gardé pour le détail de l'état integre.
   if (ok) {

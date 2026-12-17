@@ -8,6 +8,17 @@ export function noterEtape(e, nom, maintenant = new Date()) {
   return e;
 }
 
+/**
+ * L1214 : le délai de chaque commande de la porte (`delai` ms, celui que la ligne « porte du run » imprime, allongé selon les workers, L812), noté sur
+ * l'entrée « porte » en cours : la salle le lit pour ne pas dire bloqué un run vivant dont les tests tournent. Hors de la porte, rien n'est noté
+ * (une porte d'avant garde le sien) ; rend l'état, que l'appelant sauve.
+ */
+export function noterDelaiCommandes(e, delai) {
+  const x = e.etapes?.at(-1);
+  if (x?.nom === 'porte') x.delai_ms = delai;
+  return e;
+}
+
 /** Les sujets des sessions de cadence run qui changent d'étape, définis ici seulement : v2/src/run/run.ts les importe (revue L1126 7b0f5b83). */
 export const SUJET_CONFLIT = 'résolution du conflit au rebase', SUJET_REVUE = 'revue de la boucle', SUJET_QA = 'QA après livraison';
 const ETAPE_DU_SUJET = { [SUJET_REVUE]: 'revue', [SUJET_QA]: 'qa' };

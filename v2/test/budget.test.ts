@@ -284,6 +284,8 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   // solution de référence « oui ») posés et relus au juge mécanique, `reference` au chargement, critère des sorties ; le calcul pur vit dans scripts/temoins-calibrage.mjs, sans ligne tassée.
   // L1093 : sequence 1271 (+51 sur 1220, après L1089), mesure 4877 (hausse du lead du 12-12) : sorties attendues jugées au cumul des répétitions, garde-fou de la perte
   // systématique, --rejuger de plusieurs rapports au cumul (verdict.ts, rejuger.ts, cli.ts), sans ligne tassée.
+  // L1214 : run 2133 (+1, rejeu.ts : import de noterDelaiCommandes), noyau 3581 (hausse du lead du 17-12) : le délai des commandes de la porte noté à l'entrée
+  // « porte » de l'état et sauvé avant elles, lu par la salle ; la règle vit dans scripts/etapes-du-run.mjs, sans ligne tassée.
   it('les groupes sont ceux de R29 (noyau, mesure) et chaque total est la somme de ses modules (L951 : plus de budget fictif où puiser)', () => {
     expect(Object.keys(budget).sort()).toEqual(['mesure', 'noyau']);
     for (const g of Object.values(budget)) expect(g.total).toBe(Object.values(g.modules).reduce((a, b) => a + b, 0));

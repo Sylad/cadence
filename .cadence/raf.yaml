@@ -7861,12 +7861,15 @@ lots:
       - { date: 2026-12-17, text: "fichiers : plugins/cadence-hud/hooks/lots.ts, plugins/cadence-hud/test/" }
   - id: L1219
     title: "Suite de L1216 (issue #83 du compte pro ; défaut Codex rejoué vrai le 17-12) : src/registre/registry.ts:254 — L304 lancé dans mapui puis L305 dans le worktree externe mapui-dev, lead hold revue-L304-mapui-dev : runNamedBy rend [r1, undefined], le second run masque le dépôt du premier, qui peut compter deux fois. Preuve : la commande de la section Codex de ~/projects/developpeur/.cadence/revues/cadence-L1216.md. Critères : test rouge puis vert ; commit « Refs #83 »."
-    status: todo
+    status: done
     estimate: 0.15
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : src/registre/registry.ts, test/" }
       - { date: 2026-12-17, text: "preuve (Codex, rejouée par le lead, sortie [ 'r1', undefined ]) : node -e 'console.log([1,2].map(n=>require(\"jiti\").createJiti(process.cwd()+\"/x\",{fsCache:false})(\"./src/registre/registry.ts\").runNamedBy(\"revue-L304-mapui-dev\",[{id:\"r1\",repo:\"/lead/mapui\",depot:\"/lead/mapui\",lot:\"L304\"},{id:\"r2\",repo:\"/work/mapui-dev\",depot:\"/lead/mapui\",lot:\"L305\"}].slice(0,n),{projects:[\"mapui\"]})?.id))'" }
+    review: { date: 2026-12-17, verdict: "conforme : revue auto b966ff9b996900ecbce8ff52f8fd9c4b5eab8991 (.cadence/revues/cadence-L1219.md), reporté sur main 1641f7b8", commit: 1641f7b836e1b39d2d1a2f452a8f84de778c2931, time: "16:59" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1220
     title: "Suite de L1217 (issue #85 du compte pro ; défaut Codex rejoué vrai) : scripts/sondes-rapport.mjs:141 — portail qui redirige vers ?action=login et demande d'abord l'adresse (pas de mot de passe visible) : classé « même page », code 0, alors que la session a expiré. Critères : test rouge puis vert ; ?login=success reste « même » ; commit « Refs #85 »."
     status: todo

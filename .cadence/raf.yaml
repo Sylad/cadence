@@ -7641,10 +7641,14 @@ lots:
     created: 2026-12-16
   - id: L1193
     title: "Bande du HUD : « ✓ rien ne tourne : tu peux fermer » faux le 16-12 17 h 42 (capture de Sylvain), juste sous « runs cadence run : 2 », alors que 7 runs du moteur tournaient sur les 3 machines et qu'un moniteur Monitor vivait. closeLine (format.ts) compte runs: liveShown.length (runs affichés de ce dossier seulement) : compter les runs que compte la ligne des créneaux, les runs du moteur sur mini-blue et dark-blue, le moteur lui-même (moteur-boucle) et les moniteurs Monitor. Les deux lignes de la bande ne doivent jamais se contredire (test)."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-16
-    review: { date: 2026-12-17, verdict: "non conforme : revue auto 0ea90015b5ec25ac3474fdff4bda635fe046ed57 (.cadence/revues/cadence-L1193.md), reporté sur main 74eddd628", commit: 74eddd62828871ee875a3827b4c2527f47b2f274, time: "07:49" }
+    review: { date: 2026-12-17, verdict: "conforme : revue auto ce200866872282ae1e93fb7621a64a3698b746bf (.cadence/revues/cadence-L1193.md), reporté sur main 9d809f9ea", commit: 9d809f9ea886c2d5a6b24a8a716bf552db469696, time: "12:35" }
+    prior_reviews:
+      - { date: 2026-12-17, verdict: "non conforme : revue auto 0ea90015b5ec25ac3474fdff4bda635fe046ed57 (.cadence/revues/cadence-L1193.md), reporté sur main 74eddd628", commit: 74eddd62828871ee875a3827b4c2527f47b2f274, time: "07:49" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1194
     title: "Mesure de bout en bout (D-95 du dossier parent) : comparer à travail égal (lots livrés en prod, conformes, sans régression) cadence contre Claude seul, en comptant tout : minutes de gestes du humain (relances, vérifications, demandes perdues, incidents de prod), jetons et durée de bout en bout. Pas seulement le temps de dev, puisque cadence appelle Claude aussi. Protocole écrit et premier relevé prêts pour la revue de cadence du 29-12."
     status: todo

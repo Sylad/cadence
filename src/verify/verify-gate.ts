@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PorteConfig } from '../porte/porte-config.js';
@@ -17,7 +17,8 @@ import { configuredCap } from '../registre/status.js';
 import { cadenceHome } from '../registre/registry.js';
 import { etapePublication } from '../repo/tenue.js';
 import { gateLabel, gateReplayable, gateUnnamed, replayGate, runGate, type GateTest } from '../porte/gate-parts.js';
-import { copyDeps, copyIgnoredFiles, git, gitFailure, ignoredDeps, isCopiedDep } from '../porte/worktree.js';
+import { git, gitFailure } from '../porte/worktree.js';
+import { copyGateDeps } from './verify-gate-copie.js';
 import { avantLaPorte } from './verify-gate-avant.js';
 import { watchGateTree } from './verify-gate-sentinelle.js';
 import type { MachineDePorte } from '../lead/lancement.js';
@@ -28,6 +29,7 @@ import { envSansAgent } from '../../scripts/rouges-porte.mjs';
 import { referenceParDefaut } from '../../scripts/verrou-lot.mjs'; // L963 : la référence des verrous changés par le lot
 import { lignePlafondAtteint, ligneRepli, plafondAtteint, sousPlafond, type Sonde } from '../../scripts/plafond-memoire.mjs'; // run.memoryMax, chaque commande dans un scope systemd plafonné
 import { lireEtapes } from '../../scripts/etapes-porte.mjs'; // mêmes étapes que la porte de cadence run
+import { detailDe, ligneCopie, ligneGarderSansEffet, retirerDetails, type Detail } from './verify-gate-detail.js'; // L1209 : sortie entière, --garder
 
 /** Lignes de la fin de la sortie montrées quand aucun test n'est identifiable dans une sortie rouge. */
 const TAIL_LINES = 10;
@@ -138,6 +140,8 @@ export interface GateCtx {
   machineDePorte?: (start: string, env: NodeJS.ProcessEnv) => MachineDePorte | null;
   /** Charge de la machine, load average à 1 min (défaut : celle du système) ; sert au calcul de CADENCE_TEST_WORKERS d'une porte locale. */
   load?: number;
+  /** L1209 (`--garder`) : au rouge, la copie jetable locale est gardée et son chemin dit, au lieu d'être retirée. */
+  garder?: boolean;
 }
 
 /** Pourquoi l'arbre principal ne peut pas porter la porte au sha : non propre ou à un autre commit ; null s'il le peut. */
@@ -265,43 +269,6 @@ function repoHolderOf(repo: string): string | null {
 }
 
 /**
- * Les dépendances non suivies copiées dans la copie jetable : `porte.worktreeDeps` (celles absentes de l'arbre
- * principal sont dites), sinon les node_modules et le .venv ; puis les fichiers ignorés de `porte.worktreeFiles` (L789). `notes` : les lignes à
- * dire une fois l'environnement prêt (absents, fichiers copiés).
- */
-async function copyGateDeps(repo: string, dir: string, config: PorteConfig): Promise<{ copied: string[]; notes: string[] }> {
-  let copied: string[];
-  const notes: string[] = [];
-  if (config.worktreeDeps) {
-    const present = config.worktreeDeps.filter((n) => existsSync(join(repo, n)));
-    copied = await copyDeps(repo, dir, present);
-    const missing = config.worktreeDeps.filter((n) => !present.includes(n));
-    if (missing.length) notes.push(`dépendances déclarées absentes de l'arbre principal, non copiées : ${missing.join(', ')}`);
-  } else {
-    // Seules les dépendances sont copiées ; les autres dossiers ignorés (données, .env) ne sont ni copiés ni reliés, sauf ceux que nomme
-    // porte.worktreeFiles : un lien rendrait l'arbre principal à un test qui compare des chemins par realpath.
-    copied = await copyDeps(repo, dir, ignoredDeps(repo).filter(isCopiedDep));
-  }
-  if (config.worktreeFiles) notes.push(...await copyGateFiles(repo, dir, config.worktreeFiles));
-  return { copied, notes };
-}
-
-/**
- * `porte.worktreeFiles` (L789) copiés dans la copie jetable, et ce qui ne l'a pas été : une ligne par cas. Un chemin absent de l'arbre principal est
- * dit avec sa conséquence probable (un test qui le lit sera rouge dans la copie), la porte joue quand même : elle dit son verdict, jamais un silence.
- * Un chemin refusé (lien qui sort du dépôt, destination hors de la copie ou introuvable) a sa ligne ⚠ et sa raison.
- */
-async function copyGateFiles(repo: string, dir: string, names: string[]): Promise<string[]> {
-  const { copied, missing, present, refused } = await copyIgnoredFiles(repo, dir, names);
-  const lines: string[] = [];
-  if (copied.length) lines.push(`fichiers ignorés copiés (porte.worktreeFiles) : ${copied.join(', ')}`);
-  if (missing.length) lines.push(`⚠ porte.worktreeFiles : absent(s) de l'arbre principal ${repo}, non copié(s) : ${missing.join(', ')} — un test qui les lit sera rouge dans la copie`);
-  if (present.length) lines.push(`porte.worktreeFiles : déjà présent(s) au sha (suivi(s)), non écrasé(s) : ${present.join(', ')}`);
-  for (const r of refused) lines.push(`⚠ porte.worktreeFiles : ${r.name} refusé, rien copié : ${r.why} — un test qui le lit sera rouge dans la copie`);
-  return lines;
-}
-
-/**
  * L'environnement d'une porte locale, CADENCE_TEST_WORKERS compris : la part de la machine (cœurs ÷ plafond de sessions) réduite aux cœurs que la
  * charge laisse libres, la valeur de l'appelant l'emporte. `ready(cwd, from)` : faux si l'environnement du dossier est périmé (dit par `stale`), sinon
  * la ligne des workers est dite, juste avant les étapes. Une porte sur l'hôte calcule la sienne (R13).
@@ -370,8 +337,14 @@ async function playSteps(ctx: GateCtx, allSteps: Step[], config: PorteConfig, ve
   const { env, timeoutMs, ready, mem } = localGate(ctx, ctx.env ?? process.env, short);
   const obstacle = mainTreeObstacle(repo, sha);
   const mode = ctx.verify?.inPlace;
-  const remote = await tryRemote(ctx, short, (exec, emit) => runSteps(allSteps, exec, emit, config, short));
-  if (remote !== null) return remote;
+  // Les fichiers détail d'une tentative sur l'hôte perdue en route sont retirés : ses lignes, qui les nommaient, ne sont jamais écrites.
+  const ecrits: string[] = [];
+  const remote = await tryRemote(ctx, short, (exec, emit) => runSteps(allSteps, exec, emit, config, { short, detail: detailDe(ctx, short, ecrits) }));
+  if (remote !== null) {
+    if (remote === 1 && ctx.garder) ctx.out(ligneGarderSansEffet(short, 'hote'));
+    return remote;
+  }
+  retirerDetails(ecrits);
   const release = verrou ? takeGateLock(ctx) : () => {};
   if (!release) return 2;
   try {
@@ -405,6 +378,42 @@ export async function verifyTests(ctx: GateCtx, files: string[]): Promise<number
   return playSteps(ctx, [{ name: 'tests', cmd, gate: cmd }], { ...ctx.config, testReplay: undefined }, false);
 }
 
+/** La porte jouée dans l'arbre principal (`verify.inPlace: true`), relu après les étapes et pendant (sentinelle). */
+async function playInPlace(ctx: GateCtx, o: Parameters<typeof playLocal>[1]): Promise<number> {
+  const { repo, sha, config, out } = ctx;
+  const { allSteps, short, env, timeoutMs, ready, mem } = o;
+  // Un commit, un cherry-pick ou un merge du lead sur la branche pendant la porte la rendrait non probante : le pre-commit et le hook
+  // reference-transaction (L1062, ref-guard.ts) les refusent tant qu'elle tourne ; le report du moteur, lui, la fait reculer (revue L1109) ;
+  // dit « porte jouée dans l'arbre principal », ou pourquoi rien n'est joué ; dépendances pas prêtes (`ready`) : rien n'est joué, tenue rendue.
+  const unhold = holdInPlaceGate(repo, short, out, ready);
+  if (!unhold) return 2;
+  const group: { pgid?: number } = {};
+  // Une écriture rendue avant la fin (cherry-pick refusé puis git reset --merge, cherry-pick -n) : la relecture de fin ne la voit plus, la sentinelle si.
+  const sentinel = watchGateTree(repo, sha);
+  const forget = onTermination(() => {
+    unhold();
+    if (group.pgid !== undefined) killGroup(group.pgid);
+  });
+  try {
+    const { code, summary } = await runSteps(
+      allSteps, (cmd) => sh(cmd, repo, { timeoutMs, group, env, mem }), ctx.out, config, { short, detail: detailDe(ctx, short) },
+    );
+    // Un autre processus peut avancer cet arbre ou y commiter le plan : s'il a bougé pendant la porte, les commandes ont lu un mélange de commits.
+    const moved = mainTreeMoved(repo, sha) ?? sentinel.moved();
+    if (moved === null) {
+      if (code === 1 && ctx.garder) out(ligneGarderSansEffet(short, 'place'));
+      out(summary);
+      return code;
+    }
+    out(`verify --gate ${short} : verdict non probant — ${moved} pendant la porte (un lot a pu être intégré ou le plan commité pendant qu'elle tournait, ou une commande a écrit hors des dossiers ignorés) ; les ✓/✗ ci-dessus ne sont pas ceux de ${short} ; la rejouer`);
+    return 2;
+  } finally {
+    sentinel.stop();
+    unhold();
+    forget();
+  }
+}
+
 /** La porte jouée sur cette machine, en place ou dans une copie jetable, verrou des portes du dépôt tenu. */
 async function playLocal(ctx: GateCtx, o: {
   allSteps: Step[]; short: string; env: Record<string, string | undefined>; timeoutMs: number; ready: (cwd: string, from?: string) => boolean;
@@ -419,39 +428,13 @@ async function playLocal(ctx: GateCtx, o: {
   // L1008 : sans `verify.inPlace: true`, la porte joue toujours dans une copie jetable, même l'arbre principal propre au sha : un commit de plan,
   // un cherry-pick ou un raf du lead pendant qu'elle tourne n'y change rien, le verdict reste celui du sha (en place, il serait « non probant »).
   const inPlace = mode === true;
-  if (inPlace) {
-    // Un commit, un cherry-pick ou un merge du lead sur la branche pendant la porte la rendrait non probante : le pre-commit et le hook
-    // reference-transaction (L1062, ref-guard.ts) les refusent tant qu'elle tourne ; le report du moteur, lui, la fait reculer (revue L1109) ;
-    // dit « porte jouée dans l'arbre principal », ou pourquoi rien n'est joué ; dépendances pas prêtes (`ready`) : rien n'est joué, tenue rendue.
-    const unhold = holdInPlaceGate(repo, short, out, ready);
-    if (!unhold) return 2;
-    const group: { pgid?: number } = {};
-    // Une écriture rendue avant la fin (cherry-pick refusé puis git reset --merge, cherry-pick -n) : la relecture de fin ne la voit plus, la sentinelle si.
-    const sentinel = watchGateTree(repo, sha);
-    const forget = onTermination(() => {
-      unhold();
-      if (group.pgid !== undefined) killGroup(group.pgid);
-    });
-    try {
-      const { code, summary } = await runSteps(allSteps, (cmd) => sh(cmd, repo, { timeoutMs, group, env, mem }), ctx.out, config, short);
-      // Un autre processus peut avancer cet arbre ou y commiter le plan : s'il a bougé pendant la porte, les commandes ont lu un mélange de commits.
-      const moved = mainTreeMoved(repo, sha) ?? sentinel.moved();
-      if (moved === null) {
-        out(summary);
-        return code;
-      }
-      out(`verify --gate ${short} : verdict non probant — ${moved} pendant la porte (un lot a pu être intégré ou le plan commité pendant qu'elle tournait, ou une commande a écrit hors des dossiers ignorés) ; les ✓/✗ ci-dessus ne sont pas ceux de ${short} ; la rejouer`);
-      return 2;
-    } finally {
-      sentinel.stop();
-      unhold();
-      forget();
-    }
-  }
+  if (inPlace) return playInPlace(ctx, o);
   const dir = mkdtempSync(join(tmpdir(), 'cadence-verify-'));
   const group: { pgid?: number } = {};
+  let gardee = false; // L1209 : --garder au rouge, la copie reste (un signal reçu après l'avoir dit ne la retire plus)
   const cleanup = (): void => {
     if (group.pgid !== undefined) killGroup(group.pgid);
+    if (gardee) return;
     try {
       git(repo, 'worktree', 'remove', '--force', dir);
     } catch {
@@ -479,7 +462,9 @@ async function playLocal(ctx: GateCtx, o: {
     if (why !== obstacle) sayDirty(repo, short, out);
     if (!ready(dir, repo)) return 2;
     for (const l of notes) out(l);
-    const done = await runSteps(allSteps, (cmd) => sh(cmd, dir, { timeoutMs, group, env, mem }), out, config, short);
+    const done = await runSteps(allSteps, (cmd) => sh(cmd, dir, { timeoutMs, group, env, mem }), out, config, { short, detail: detailDe(ctx, short) });
+    gardee = done.code === 1 && ctx.garder === true;
+    if (done.code === 1) out(ligneCopie(repo, short, dir, gardee));
     out(done.summary);
     return done.code;
   } finally {
@@ -537,7 +522,8 @@ function direInstables(out: (line: string) => void, unstable: string[], depasse:
 }
 
 async function runSteps(
-  steps: Step[], run: (cmd: string) => Promise<Ran & { plafond?: true }>, out: (line: string) => void, config: PorteConfig, short: string,
+  steps: Step[], run: (cmd: string) => Promise<Ran & { plafond?: true }>, out: (line: string) => void, config: PorteConfig,
+  { short, detail }: { short: string; detail: Detail },
 ): Promise<{ code: number; summary: string }> {
   let red = 0;
   for (const step of steps) {
@@ -578,7 +564,7 @@ async function runSteps(
     direInstables(out, unstable, depasse);
     if (still.length + unloaded.length === 0 || hasUnnamedFailure(r.output, true)) {
       if (still.length + unloaded.length) out('  (au moins un échec que la sortie ne rattache à aucun test)');
-      if (r.output.trim()) for (const l of r.output.trimEnd().split('\n').slice(-TAIL_LINES)) out(`  | ${l}`);
+      if (r.output.trim()) for (const l of [...r.output.trimEnd().split('\n').slice(-TAIL_LINES).map((x) => `  | ${x}`), detail(step.name, r.output)]) out(l);
     }
   }
   return { code: red === 0 ? 0 : 1, summary: red === 0 ? `verify --gate ${short} : vert` : `verify --gate ${short} : rouge (${red} étape${red > 1 ? 's' : ''} sur ${steps.length})` };

@@ -51,10 +51,12 @@ export function cmdMarquer(c: Ctx): number {
 }
 
 /**
- * `verify --gate --sha rév [--project dossier] [--tests a,b]` : la porte du projet rejouée au sha (ou les tests ciblés `--tests`, L1030) ; `--project` est un sous-dossier du dossier courant qui a son propre
+ * `verify --gate --sha rév [--project dossier] [--tests a,b] [--garder]` : la porte du projet rejouée au sha (ou les tests ciblés `--tests`, L1030) ; `--project` est un sous-dossier du dossier courant qui a son propre
  * dépôt.
  */
-async function verifyGateCommand(values: { sha?: string; project?: string; retry?: string; config?: string; tests?: string }, io: Io): Promise<number> {
+async function verifyGateCommand(
+  values: { sha?: string; project?: string; retry?: string; config?: string; tests?: string; garder?: boolean }, io: Io,
+): Promise<number> {
   if (values.sha === undefined) throw new RafError('verify --gate : --sha obligatoire (le sha à re-vérifier, jamais une tête mouvante)');
   if (values.retry !== undefined) throw new RafError('verify --gate : --retry ne va qu\'à verify seul (deliver.verify)');
   const dir = values.project === undefined ? io.cwd : resolve(io.cwd, values.project);
@@ -67,7 +69,7 @@ async function verifyGateCommand(values: { sha?: string; project?: string; retry
   // la porte, verify: et run.memoryMax (défaut 8G, CADENCE_MEMORY_MAX le remplace) du cadence.yaml du sha vérifié (L928) ;
   // --config nomme un autre fichier, lu tel quel ; le tirage lit le même (L1073, porte-du-lead.ts)
   const lu = values.config === undefined ? lireConfigAuSha(top, sha, io.out, lireConfigDeLaPorte) : lireConfigDeLaPorte(resolve(io.cwd, values.config));
-  const ctx = { repo: top, sha, ...lu, now: io.now, out: io.out };
+  const ctx = { repo: top, sha, ...lu, now: io.now, out: io.out, garder: values.garder === true };
   // L1030 : --tests, les tests ciblés d'une revue, joués là où joue la porte, sans verdict noté
   if (values.tests !== undefined) return verifyTests(ctx, values.tests.split(',').map((f) => f.trim()).filter(Boolean));
   return verifyGate(ctx);
@@ -116,6 +118,7 @@ export function cmdVerify(c: Ctx): number | Promise<number> {
   const { values, io, today, root, configPath, planPath, loadPlan, newsDir } = c;
   if (values.gate) return verifyGateCommand(values, io);
   if (values.tests !== undefined) throw new RafError('verify : --tests ne va qu\'avec --gate --sha (les tests ciblés d\'une revue, L1030)');
+  if (values.garder) throw new RafError('verify : --garder ne va qu\'avec --gate (la copie jetable de la porte, gardée au rouge, L1209)');
   if (!gitRoot(io.cwd)) throw new RafError('verify : à lancer dans un dépôt git');
   if (!existsSync(configPath)) throw new RafError(`pas de configuration : ${configPath} (voir « cadence.yaml » dans docs/deliver.md du paquet @sylad/cadence)`);
   const retry = values.retry === undefined ? 0 : Number(values.retry);

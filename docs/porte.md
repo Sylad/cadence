@@ -56,7 +56,8 @@ déclarer en porte.test)`. The probable command is read from the repository, nev
 
 - **Build first, then tests (L333).** In `verify --gate` both always run, so the report is whole. A red step names the
   failing tests the output gives (vitest/jest `FAIL`/`●`, pytest `FAILED`, go `--- FAIL:`, TAP `not ok`) and the files
-  that do not load; with none, the last 10 lines of the output.
+  that do not load; with none, the last 10 lines of the output, and the whole output in a file whose path is printed
+  (L1209, [deliver](deliver.md)); `--garder` keeps the throwaway copy on red.
 - **A red test is replayed alone before it counts (L354, L842).** With `testReplay` (`{files}` required), a red test the
   output names is replayed alone; green alone, it is *unstable under load*: said, not counted red. The gate of
   `cadence run` also deduces the replay from the launcher (vitest, jest, pytest, `dotnet test`); `verify --gate` replays

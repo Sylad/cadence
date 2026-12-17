@@ -58,6 +58,8 @@ export const OPTIONS_RAF = Object.freeze({
     gate: { type: 'boolean' },
     // cadence verify --gate --sha <sha> --tests a,b (L1030) : les tests ciblés d'une revue, joués là où joue la porte.
     tests: { type: 'string' },
+    // cadence verify --gate --garder (L1209, issue #84) : au rouge, la copie jetable est gardée et son chemin dit.
+    garder: { type: 'boolean' },
     clear: { type: 'boolean' },
     off: { type: 'boolean' },
     'from-config': { type: 'boolean' },

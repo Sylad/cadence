@@ -7738,10 +7738,13 @@ lots:
     finished: 2026-12-17
   - id: L1207
     title: "Suite de L1110 (avis Codex, preuve rejouée par le lead le 17-12) : src/cli/attente-commands.ts:251 — raf attente appliquer écarte une écriture sur un plan en lecture seule (« raf done B62/t1 écarté, il ne passera jamais ») puis annonce « 1 écriture(s) appliquée(s) — chacune commitée » : le compte doit exclure les écritures écartées et le dire (« 0 appliquée, 1 écartée »). Preuve dans .cadence/revues/cadence-L1110.md (Second avis Codex) ; la rejouer en test."
-    status: todo
+    status: done
     estimate: 0.25
     quickwin: true
     created: 2026-12-17
+    review: { date: 2026-12-17, verdict: "conforme : revue auto 50c48c4c54a0fd554bba616c60f08accae34a1b8 (.cadence/revues/cadence-L1207.md), reporté sur main ebb9c35f", commit: ebb9c35f35804afd72c8b5233f5cf80512f27b90, time: "14:48" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1208
     title: "Salle des machines : un run dans sa porte (tests, processus vivant) est dit « bloqué depuis 20 min » faute d'événement (salle-etapes.ts:86, bloqueApresMin 20) — vu le 17-12 12 h 10 sur L1193 et L1204 à dark-blue (CADENCE_TEST_WORKERS=1, 0 cœur libre : une porte y dure plus de 20 min sans rien émettre). Fausse alarme rouge que Sylvain a remarquée. Pendant la porte, ne dire bloqué qu'au-delà du délai de ses commandes (90 min, L812) ou si le processus meurt ; afficher « porte en cours depuis N min » sinon."
     status: done

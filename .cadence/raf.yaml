@@ -7840,11 +7840,14 @@ lots:
     finished: 2026-12-17
   - id: L1217
     title: "Suite de L1212 (issue #85 du compte pro ; 2 défauts Codex rejoués vrais, détail ~/projects/developpeur/tmp/patchs/rejeu-codex-17-12.md, bloc cadence / L1212) : scripts/sondes-rapport.mjs:125 — 1) application à routage par fragment, session expirée : #/dashboard → #/login classé « même page », code 0 (succès alors que le formulaire de connexion s'affiche) ; 2) page connectée qui ajoute ?login=success : classée « connexion », code 3 (fausse alerte). Critères : un test rouge puis vert par cas ; commit avec « Refs #85 »."
-    status: todo
+    status: done
     estimate: 0.25
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : scripts/sondes-rapport.mjs, test/" }
+    review: { date: 2026-12-17, verdict: "conforme : revue auto e08274bce1419e3bae4b6e53c26584b7266ef15e (.cadence/revues/cadence-L1217.md), reporté sur main c41619f0", commit: c41619f024d8507d38ae816246197a3b583ce8fe, time: "16:28" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1218
     title: "Suite de L1205 (défaut Codex rejoué vrai, détail ~/projects/developpeur/tmp/patchs/rejeu-codex-17-12.md, bloc cadence / L1205) : plugins/cadence-hud/hooks/lots.ts:492 — /hud lots sur 16 lignes, douze projets à trois lots libres et un historique du banc : la ligne du banc est gardée et masque le dernier lot visible, contre la priorité de l'arbre (L717). Critère : la preuve rejouée montre 1 lot visible ; un test."
     status: todo

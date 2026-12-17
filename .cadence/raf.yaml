@@ -7680,6 +7680,18 @@ lots:
     status: todo
     estimate: 0.25
     created: 2026-12-17
+  - id: L1203
+    title: "Issue #82 (compte pro) : la ligne d'état du PreCompact (consigneCompactage, findProjects(lead, 1)) lit le dossier lead à la profondeur 1 au lieu du depth: déclaré — runs vivants et demandes ouvertes des projets à profondeur 2 manqués, le résumé dit « aucun run » à tort. Lire la même profondeur que lead tour ; test : dossier depth: 2, un run vivant et un D-1.json ouverts listés."
+    status: todo
+    estimate: 0.25
+    quickwin: true
+    created: 2026-12-17
+  - id: L1204
+    title: "Issue #83 (compte pro) : lead hold refuse un label qui nomme un lot vivant d'un AUTRE dépôt (les ids de lot sont par dépôt : L304 de canopy-geoserver bloque revue-L304-mapui). Ne comparer le lot qu'au sein du dépôt du label (--projet <dir>, ou dépôt nommé dans le label) ; un label qui nomme l'id du run reste refusé. Test : run L304 dans A ; hold revue-L304-B --projet B accepté, revue-L304 --projet A refusé."
+    status: todo
+    estimate: 0.25
+    quickwin: true
+    created: 2026-12-17
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

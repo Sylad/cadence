@@ -17,7 +17,7 @@ import { processStart } from '../proc.js';
 import { PASSE_MAX } from '../review/second-reviewer.js';
 import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
 import { consigneRevue, defautsMajeurs, revueNormalisee } from '../../scripts/echanges-ia.mjs'; // L1195 : revue en JSON (cadence.revue/1)
-import { cleLot, ecrireEtat, journaliser, type EtatMoteur, type Lance } from './moteur-etat.js';
+import { cleLot, ecrireEtat, journaliser, recuperationEnAttente, type EtatMoteur, type Lance } from './moteur-etat.js';
 
 /** Ce qu'une revue jetable relit : le dépôt principal du lot, le lot, la tête de la branche du run, le fichier de revue à écrire. */
 export interface TravailRevue {
@@ -87,15 +87,30 @@ function rendre(p: SuiviRevues, l: Lance): void {
   p.lignes.push(`REVUE ${cleLot(l.projet, l.lot)} : ${r.verdict} → ${r.fichier}`);
 }
 
+/** La branche du run local, sinon celle qu'un `recuperer` distant rapatrie (`lot/<lot>`, exemple de docs/moteur.md), son sha s'il existe. */
+function brancheDuLot(depot: string, l: Lance): { branche: string; sha: string | null } {
+  const candidates = [...(l.run ? [`cadence/run-${l.run}`] : []), `lot/${l.lot}`];
+  const branche = candidates.find((b) => resolveCommit(depot, b)) ?? candidates.join(' ni ');
+  return { branche, sha: resolveCommit(depot, branche) };
+}
+
+/** Pourquoi le lot n'est pas relu (branche introuvable, avec l'échec de sa récupération L1096 ; déjà intégré), sinon null. */
+function sansRevue(depot: string, l: Lance, branche: string, sha: string | null): string | null {
+  if (!sha) {
+    const recup = l.recuperation ? ` (récupération en échec ${l.recuperation.essais} fois : ${l.recuperation.cause})` : '';
+    return `branche ${branche} introuvable dans ${depot}${recup}`;
+  }
+  return tryGit(depot, ['merge-base', '--is-ancestor', sha, 'HEAD']) !== null ? 'déjà intégré' : null;
+}
+
 /** Lance la revue d'un lot fini ; rend vrai si une session tourne. Sans branche de run (`cadence/run-<id>`, `lot/<lot>`) ou déjà intégré : noté sans revue. */
 function demarrer(p: SuiviRevues, l: Lance): boolean {
   const depot = l.depot ?? gitRoot(p.dirDe(l.projet)) ?? p.dirDe(l.projet);
-  // la branche du run local, sinon celle qu'un `recuperer` distant rapatrie (`lot/<lot>`, exemple de docs/moteur.md)
-  const candidates = [...(l.run ? [`cadence/run-${l.run}`] : []), `lot/${l.lot}`];
-  const branche = candidates.find((b) => resolveCommit(depot, b)) ?? candidates.join(' ni ');
-  const sha = resolveCommit(depot, branche);
+  const { branche, sha } = brancheDuLot(depot, l);
+  // L1096 : la branche manque et sa récupération sera rejouée : la revue attend (arrivée malgré l'échec, elle est relue tout de suite)
+  if (!sha && recuperationEnAttente(l)) return false;
   const a = p.now.toISOString();
-  const sans = !sha ? `branche ${branche} introuvable dans ${depot}` : tryGit(depot, ['merge-base', '--is-ancestor', sha, 'HEAD']) !== null ? 'déjà intégré' : null;
+  const sans = sansRevue(depot, l, branche, sha);
   const fichier = fichierRevue(depot, l.lot);
   // une revue du lot déjà en cours (lancée à la main par `cadence moteur revoir`) : pas une seconde ; le passage suivant regarde de nouveau
   const tenu = sans ? null : activeLock(verrouDe(fichier));

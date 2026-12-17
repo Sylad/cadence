@@ -8,6 +8,7 @@ import type { Echec } from './moteur-machines.js';
 import { statutAuPlan } from './moteur-integration.js';
 import { cleLot, journaliser, type EtatMoteur, type Lance } from './moteur-etat.js';
 import { REFUS_MAX } from './moteur-suivi.js';
+import { pleinTexte, type Ailleurs } from './suivant-runs.js';
 
 /** Ce qu'il faut du passage pour choisir et suivre une correction. */
 interface PassageCorrections {
@@ -15,7 +16,10 @@ interface PassageCorrections {
   horloge: () => Date;
   etat: EtatMoteur;
   lignes: string[];
-  tenus: Map<string, string>;
+  /** L1096 : les runs de chaque projet (vus sur les machines, lancés), au plafond `parDepot` ; `permise` : l'affinité du projet pour la machine. */
+  ailleurs: Ailleurs;
+  parDepot: number;
+  permise: (projet: string) => boolean;
   vusAilleurs: Map<string, 'en cours' | 'fini'>;
   refusesIci: Map<string, string>;
   dirDe: (projet: string) => string;
@@ -38,8 +42,8 @@ export function correctionEnAttente(etat: EtatMoteur, l: Lance): boolean {
 }
 
 /**
- * La première correction en attente que la machine `m` peut lancer maintenant (elle déclare `corriger`, le dépôt du lot est libre, aucun run du
- * lot n'est en cours ailleurs, pas refusée à ce passage), ou null. Le plan est relu : un lot clos au plan depuis la revue n'est plus corrigé.
+ * La première correction en attente que la machine `m` peut lancer maintenant (elle déclare `corriger`, le projet peut s'y lancer — `moteur.affinite` —,
+ * le dépôt du lot est sous son plafond de runs (L1096), aucun run du lot n'est en cours ailleurs, pas refusée à ce passage), ou null. Le plan est relu : un lot clos au plan depuis la revue n'est plus corrigé.
  */
 export function correctionEnTete(p: PassageCorrections, m: MachineMoteur): Correction | null {
   if (!m.corriger) return null;
@@ -50,7 +54,8 @@ export function correctionEnTete(p: PassageCorrections, m: MachineMoteur): Corre
       auLead(p, de, `correction refusée ${p.etat.refus[cle]} fois`);
       continue;
     }
-    if (p.tenus.has(de.projet) || p.refusesIci.has(cle) || p.vusAilleurs.get(cle) === 'en cours') continue;
+    const plein = pleinTexte(p.ailleurs.get(de.projet) ?? [], p.parDepot) !== null;
+    if (!p.permise(de.projet) || plein || p.refusesIci.has(cle) || p.vusAilleurs.get(cle) === 'en cours') continue;
     const dir = p.dirDe(de.projet);
     let statut: string | undefined;
     try {
@@ -73,14 +78,14 @@ export function correctionEnTete(p: PassageCorrections, m: MachineMoteur): Corre
  * Après le lancement d'une correction : lancée, ou en échec mais peut-être démarrée (code 255, délai : le lancement douteux la porte), rien à
  * faire ; refusée franchement `REFUS_MAX` fois, SUITE au lead.
  */
-export function apresCorrection(p: PassageCorrections, c: Correction, echec: Echec | null): void {
+export function apresCorrection(p: Pick<PassageCorrections, 'home' | 'horloge' | 'etat' | 'lignes'>, c: Correction, echec: Echec | null): void {
   const cle = cleLot(c.de.projet, c.de.lot);
   if (!echec || !correctionEnAttente(p.etat, c.de) || (p.etat.refus[cle] ?? 0) < REFUS_MAX) return;
   auLead(p, c.de, `correction refusée ${p.etat.refus[cle]} fois (${echec.cause})`);
 }
 
 /** La correction de `de` ne sera pas lancée : sa cause, au journal et au salon (SUITE au lead). */
-function auLead(p: PassageCorrections, de: Lance, cause: string): void {
+function auLead(p: Pick<PassageCorrections, 'home' | 'horloge' | 'etat' | 'lignes'>, de: Lance, cause: string): void {
   de.correction!.cause = cause;
   journaliser(p.home, { a: p.horloge().toISOString(), type: 'suite', projet: de.projet, lot: de.lot, cause });
   p.lignes.push(`SUITE ${cleLot(de.projet, de.lot)} au lead : ${cause}`);

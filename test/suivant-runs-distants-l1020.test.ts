@@ -60,17 +60,19 @@ const suivant = async (p: string): Promise<{ code: number; s: S }> => {
 };
 
 describe('L1020 — cadence suivant voit les runs des autres machines', () => {
-  it('R1 — un lot en cours qui tourne sur une machine distante n\'est pas proposé à reprendre : son dépôt est tenu', async () => {
+  // L1096 : le run distant ne tient plus son dépôt (il compte au plafond moteur.parDepot) ; son lot n'est toujours pas repris, et c'est dit
+  it('R1 — un lot en cours qui tourne sur une machine distante n\'est pas proposé à reprendre : dit « tourne », le dépôt libre passe d\'abord', async () => {
     const p = parent([{ id: '20261202-1649-ab12', projet: 'alpha', lot: 'L1' }]);
     await project(p, 'alpha', [{ title: 'Lot distant', doing: true }, { title: 'Autre lot' }]);
     await project(p, 'beta', [{ title: 'Lot beta' }]);
     const { code, s } = await suivant(p);
     expect(code).toBe(0);
     expect(s.next).toMatchObject({ project: 'beta', lot: 'L1', kind: 'neuf' });
-    expect(s.skipped).toEqual([{ project: 'alpha', reason: 'dépôt tenu : run L1 en cours sur dark (20261202-1649-ab12)' }]);
+    expect(s.skipped).toEqual([]);
+    expect(s.waiting).toEqual([{ project: 'alpha', lot: 'L1', reason: 'L1 tourne : run L1 en cours sur dark (20261202-1649-ab12)' }]);
     const texte = (await cad(p, 'suivant')).out.split('\n');
     expect(texte[0]).toBe('beta:L1 · Lot beta · neuf · créneaux libres 3 sur 3');
-    expect(texte).toContain('  sauté alpha : dépôt tenu : run L1 en cours sur dark (20261202-1649-ab12)');
+    expect(texte).toContain('  pas à relancer alpha:L1 tourne : run L1 en cours sur dark (20261202-1649-ab12)');
   });
 
   it('R1 — témoin : sans le run distant, le même lot est proposé à reprendre', async () => {
@@ -102,7 +104,8 @@ describe('L1020 — cadence suivant voit les runs des autres machines', () => {
     expect(texte).toMatch(/\n {2}machine dark : état en échec \(code 1\).* : aucun lot en cours proposé à reprendre/);
   });
 
-  it('R4 — un lot que le moteur vient de lancer (grâce) tient son dépôt ; après, son run est fini et il n\'est pas repris', async () => {
+  // L1096 : pendant la grâce, le lot lancé compte au plafond de son dépôt et n'est pas repris (avant : il tenait le dépôt)
+  it('R4 — un lot que le moteur vient de lancer (grâce) tourne : pas repris ; après, son run est fini et il n\'est pas repris', async () => {
     const p = parent([]);
     await project(p, 'alpha', [{ title: 'Lot lancé', doing: true }, { title: 'Autre' }]);
     await project(p, 'beta', [{ title: 'Lot beta' }]);
@@ -110,7 +113,9 @@ describe('L1020 — cadence suivant voit les runs des autres machines', () => {
     const etat = (a: string) => writeFileSync(join(home, 'moteur', 'etat.json'), JSON.stringify({ lances: [{ projet: 'alpha', lot: 'L1', machine: 'dark', a }] }));
     etat('2026-12-02T16:54:00.000Z');
     let { s } = await suivant(p);
-    expect(s.skipped).toEqual([{ project: 'alpha', reason: 'dépôt tenu : L1 lancé sur dark à 16:54 UTC' }]);
+    expect(s.skipped).toEqual([]);
+    expect(s.next).toMatchObject({ project: 'beta', lot: 'L1', kind: 'neuf' });
+    expect(s.waiting).toEqual([{ project: 'alpha', lot: 'L1', reason: 'L1 tourne : L1 lancé sur dark à 16:54 UTC' }]);
     etat('2026-12-02T16:49:00.000Z');
     ({ s } = await suivant(p));
     expect(s.next).toMatchObject({ project: 'alpha', lot: 'L2', kind: 'neuf' });

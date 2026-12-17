@@ -555,15 +555,15 @@ describe('L1049 r3 — sous un plafond, seul un lancement qui a pu démarrer pre
 describe('L1049 — revue du 11-12 : course moteur/lead, lancement en échec qui a pu démarrer', () => {
   /**
    * mini : `places`, les runs de `etat-mini.json`, un plafond de runs si `plafond` ; `lancer` ajoute `<machine> <projet>:<lot>` à lances.log
-   * puis joue `suite` (une commande sh qui reçoit {projet}).
+   * puis joue `suite` (une commande sh qui reçoit {projet}). `parDepot` : runs au plus par dépôt (L1096 ; 1 quand le test veut qu'un run tienne son dépôt).
    */
-  const mini = (o: { places: number; suite: string; plafond?: number; runs?: string[]; recuperer?: string }): string => {
+  const mini = (o: { places: number; suite: string; plafond?: number; runs?: string[]; recuperer?: string; parDepot?: number }): string => {
     const p = tempDir();
     writeFileSync(join(p, 'sondes.json'), JSON.stringify({ machines: [sonde('mini')] }));
     writeFileSync(join(p, 'etat-mini.json'), runsJson(...(o.runs ?? [])));
     writeFileSync(join(p, 'cadence.yaml'), [
       ...(o.plafond ? ['lancement:', '  sondes: cat sondes.json', `  machines: [{ id: mini, seuils: { runs: ${o.plafond} } }]`] : []),
-      'moteur:', '  machines:', '    - id: mini', `      places: ${o.places}`,
+      'moteur:', ...(o.parDepot ? [`  parDepot: ${o.parDepot}`] : []), '  machines:', '    - id: mini', `      places: ${o.places}`,
       `      lancer: 'echo {machine} {projet}:{lot} >> ${p}/lances.log; ${o.suite}'`, "      etat: 'cat etat-mini.json'",
       ...(o.recuperer ? [`      recuperer: '${o.recuperer}'`] : []), '',
     ].join('\n'));
@@ -616,7 +616,7 @@ describe('L1049 — revue du 11-12 : course moteur/lead, lancement en échec qui
     expect(existsSync(etatMoteur())).toBe(false);
     expect(runsVivantsParMachine(p, { env: {}, now: plus(1), home }).get('mini')).toEqual({ enCours: 0, enGrace: 1 });
     rmSync(etatMoteur());
-    expect(runsDistants(p, [], { env: {}, now: plus(1), home })!.tenus.get('alpha')).toBe('L1 lancé sur mini à 15:10 UTC');
+    expect(runsDistants(p, [], { env: {}, now: plus(1), home })!.ailleurs.get('alpha')?.[0]?.quoi).toBe('L1 lancé sur mini à 15:10 UTC');
   });
 
   it('P4 (majeur 2) — sans seuils.runs : 3 places, 2 runs, alpha rend 255 après avoir démarré : beta ne part pas ; en code 1, beta part', async () => {
@@ -641,9 +641,9 @@ describe('L1049 — revue du 11-12 : course moteur/lead, lancement en échec qui
     expect(r.out).toContain('machine mini : 3/5 places prises, dont 1 par un lancement en échec qui a pu démarrer — plafond de runs atteint (2 places laissées libres)');
   });
 
-  /** 5 places sans plafond ; alpha (deux lots) rend 255, beta part. */
+  /** 5 places sans plafond ; alpha (deux lots) rend 255, beta part. L1096 : un run par dépôt (parDepot 1), le douteux remplit celui d'alpha. */
   const coupe = async (): Promise<string> => {
-    const p = mini({ places: 5, suite: 'case {projet} in alpha) echo Connection closed >&2; exit 255;; esac' });
+    const p = mini({ places: 5, parDepot: 1, suite: 'case {projet} in alpha) echo Connection closed >&2; exit 255;; esac' });
     await projet(p, 'alpha', ['Lot 1', 'Lot 2']);
     await projet(p, 'beta', ['Lot']);
     return p;
@@ -658,7 +658,7 @@ describe('L1049 — revue du 11-12 : course moteur/lead, lancement en échec qui
     expect(lireEtat(home).lances[1]!.douteux).toBeUndefined();
     // le lead : deux lots en grâce, le dépôt d'alpha tenu
     expect(runsVivantsParMachine(p, { env: {}, now: plus(1), home }).get('mini')).toEqual({ enCours: 0, enGrace: 2 });
-    expect(runsDistants(p, [], { env: {}, now: plus(1), home })!.tenus.get('alpha')).toBe('L1 lancé sur mini à 15:10 UTC');
+    expect(runsDistants(p, [], { env: {}, now: plus(1), home })!.ailleurs.get('alpha')?.[0]?.quoi).toBe('L1 lancé sur mini à 15:10 UTC');
     // passage suivant, pendant la grâce : rien de relancé, ni alpha:L1 ni alpha:L2
     const r2 = await cad(p, plus(1), 'moteur', 'passe');
     expect(lances(p)).toEqual(['mini alpha:L1', 'mini beta:L1']);
@@ -685,7 +685,7 @@ describe('L1049 — revue du 11-12 : course moteur/lead, lancement en échec qui
     // le lead, la grâce passée (3 min) et avant tout passage : beta attend d'être récupéré, alpha non
     const d = runsDistants(p, [], { env: {}, now: plus(4), home })!;
     expect([...d.finis.keys()]).toEqual(['beta:L1']);
-    expect(d.tenus.has('alpha')).toBe(false);
+    expect(d.ailleurs.has('alpha')).toBe(false);
     const r = await cad(p, plus(4), 'moteur', 'passe');
     expect(r.out).toContain('non démarré alpha:L1 sur mini : lancement en échec à 15:10 UTC, aucun run vu depuis (3 min de grâce) — de nouveau tirable');
     expect(r.out).toContain('FINI beta:L1 sur mini');
@@ -741,7 +741,7 @@ describe('L1049 — revue du 11-12 : course moteur/lead, lancement en échec qui
     writeFileSync(etatMoteur(), JSON.stringify(pendant));
     expect(runsVivantsParMachine(p, { env: {}, now: plus(10), home }).get('mini')).toEqual({ enCours: 2, enGrace: 1 });
     const d = runsDistants(p, [], { env: {}, now: plus(10), home })!;
-    expect(d.tenus.get('alpha')).toMatch(/^L1 en lancement sur mini depuis \d\d:\d\d UTC$/);
+    expect(d.ailleurs.get('alpha')?.[0]?.quoi).toMatch(/^L1 en lancement sur mini depuis \d\d:\d\d UTC$/);
     expect(d.finis.has('alpha:L1')).toBe(false);
     const s = await cad(p, plus(10), 'suivant');
     expect(s.code).toBe(1);
@@ -780,12 +780,12 @@ describe('L1049 — revue du 11-12 : course moteur/lead, lancement en échec qui
     const p = await passageTue();
     // pendant la grâce : il a pu démarrer, il tient sa place et son dépôt
     expect(runsVivantsParMachine(p, { env: {}, now: plus(1), home }).get('mini')).toEqual({ enCours: 0, enGrace: 2 });
-    expect(runsDistants(p, [], { env: {}, now: plus(1), home })!.tenus.get('beta')).toBe('L1 lancé sur mini à 15:10 UTC');
+    expect(runsDistants(p, [], { env: {}, now: plus(1), home })!.ailleurs.get('beta')?.[0]?.quoi).toBe('L1 lancé sur mini à 15:10 UTC');
     // la grâce passée : ni compté, ni « fini, à récupérer » (alpha, lancé pour de bon, l'est)
     expect(runsVivantsParMachine(p, { env: {}, now: plus(4), home }).get('mini')).toEqual({ enCours: 0, enGrace: 0 });
     const d = runsDistants(p, [], { env: {}, now: plus(4), home })!;
     expect([...d.finis.keys()]).toEqual(['alpha:L1']);
-    expect(d.tenus.has('beta')).toBe(false);
+    expect(d.ailleurs.has('beta')).toBe(false);
     // l'autre côté : le passage vit encore (pid vivant), le lot est en lancement et compte après la grâce
     const vivant = lireEtat(home);
     vivant.lances[1]!.enLancement = { pid: process.pid };
@@ -983,7 +983,7 @@ describe('L1049 — revue du 11-12 : course moteur/lead, lancement en échec qui
       montre(p, []);
       montre(p, [], 'dark');
       writeFileSync(join(p, 'cadence.yaml'), [
-        'moteur:', '  machines:',
+        'moteur:', '  parDepot: 1', '  machines:', // L1096 : un run (alpha:L2 sur dark, cas 3) remplit le dépôt
         '    - id: mini', '      places: 1', `      lancer: 'echo {machine} {projet}:{lot} >> ${p}/lances.log; ${SSH_COUPE}'`, "      etat: 'cat etat-mini.json'",
         '    - id: dark', '      places: 1', "      lancer: 'exit 1'", "      etat: 'cat etat-dark.json'", '',
       ].join('\n'));

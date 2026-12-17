@@ -174,7 +174,8 @@ describe('seconde revue L1094 (second avis) — run distant, sonde coupée avant
     const p = parent();
     await project(p, 'alpha', ['Lot lancé à la main ailleurs', 'Lot neuf']);
     etat(p, [{ run: 'r9', projet: 'alpha', lot: 'L1' }]);
-    expect((await suivant(p, at(1))).next).toBeNull(); // en cours et lu : le dépôt est tenu
+    // L1096 : en cours et lu, L1 n'est pas reproposé ; le run ne tient plus le dépôt, L2 part à côté (avant : rien)
+    expect((await suivant(p, at(1))).next).toMatchObject({ project: 'alpha', lot: 'L2' });
     etat(p, 'pas du json');
     const s = await suivant(p, at(2));
     expect(s.next).toMatchObject({ project: 'alpha', lot: 'L2' });

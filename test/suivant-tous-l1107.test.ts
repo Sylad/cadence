@@ -96,15 +96,16 @@ describe('L1107 — cadence suivant --tous', () => {
     expect(ids((await tous(p)).t)).toEqual(['alpha:L2', 'beta:L1']);
   });
 
-  it('R3 — les filtres du tirage : « à décider », porte.continue.exclude, dépôt tenu par un run vivant', async () => {
+  it('R3 — les filtres du tirage : « à décider », porte.continue.exclude, dépôt plein de runs vivants (L1096 : deux, moteur.parDepot)', async () => {
     const p = parentWith('priority:\n  - alpha\n  - proj\n');
     const alpha = await project(p, 'alpha', [{ title: 'Lot exclu' }, { title: 'Choix à décider avec Sylvain' }, { title: 'Lot tirable' }]);
     writeFileSync(join(alpha, 'cadence.yaml'), 'porte:\n  continue:\n    exclude: [L1]\n');
     await project(p, 'proj', [{ title: 'Lot du dépôt tenu' }, { title: 'Autre lot du dépôt tenu' }]);
     writeRun(home, p, 'r1', { lot: 'L1' });
+    writeRun(home, p, 'r2', { lot: 'L9' });
     const { t } = await tous(p);
     expect(ids(t)).toEqual(['alpha:L3']);
-    expect(t.skipped).toEqual([{ project: 'proj', reason: 'dépôt tenu : cadence run r1 (L1) vivant' }]);
+    expect(t.skipped).toEqual([{ project: 'proj', reason: 'dépôt tenu : cadence run r1 (L1) vivant, cadence run r2 (L9) vivant (2 runs au plus par dépôt)', plein: true }]);
   });
 
   it('R4 — un lot todo qui a déjà des commits (rendu, en revue) n\'est pas tirable : dit dans waiting', async () => {
@@ -136,9 +137,10 @@ describe('L1107 — cadence suivant --tous', () => {
     await project(p, 'proj', [{ title: 'P1' }]);
     await project(p, 'zeta', []);
     writeRun(home, p, 'r1', { lot: 'L1' });
+    writeRun(home, p, 'r2', { lot: 'L9' }); // L1096 : deux runs remplissent le dépôt
     const tenu = await tous(p, '--project', 'proj');
     expect(tenu.code).toBe(1);
-    expect(tenu.t.reason).toBe('proj sauté : dépôt tenu : cadence run r1 (L1) vivant');
+    expect(tenu.t.reason).toBe('proj sauté : dépôt tenu : cadence run r1 (L1) vivant, cadence run r2 (L9) vivant (2 runs au plus par dépôt)');
     expect(tenu.t.skipped.map((k) => k.project)).toEqual(['proj']);
     expect((await tous(p, '--project', 'zeta')).t.reason).toBe('aucun lot tirable du projet zeta');
   });

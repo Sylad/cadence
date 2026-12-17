@@ -76,16 +76,23 @@ describe('L931 — cadence suivant', () => {
     expect((await suivant(p)).s.next).toMatchObject({ project: 'alpha', lot: 'L1' });
   });
 
-  it('R3 — un dépôt tenu par un cadence run vivant est sauté et nommé ; le suivant dans l\'ordre est rendu', async () => {
+  // L1096 : un run ne tient plus son dépôt ; deux (moteur.parDepot, 2 par défaut) le remplissent
+  it('R3 — un dépôt plein de cadence run vivants est sauté et nommé ; le suivant dans l\'ordre est rendu', async () => {
     const p = parentWith('priority:\n  - proj\n  - beta\n');
-    await project(p, 'proj', [{ title: 'Lot tenu' }, { title: 'Autre lot du dépôt' }]);
+    await project(p, 'proj', [{ title: 'Lot tenu' }, { title: 'Autre lot du dépôt' }, { title: 'Troisième' }]);
     await project(p, 'beta', [{ title: 'Lot beta' }]);
-    writeRun(home, p, 'r1', { lot: 'L1' }); // un run par dépôt : L2 du même dépôt n'est pas proposé
-    const { code, s } = await suivant(p);
+    writeRun(home, p, 'r1', { lot: 'L1' });
+    // un run : le dépôt reste ouvert, mais le dépôt où rien ne tourne passe d'abord
+    let { code, s } = await suivant(p);
     expect(code).toBe(0);
     expect(s.next).toMatchObject({ project: 'beta', lot: 'L1' });
-    expect(s.skipped).toEqual([{ project: 'proj', reason: 'dépôt tenu : cadence run r1 (L1) vivant' }]);
-    expect(s.slots.free).toBe(2); // le run prend un créneau
+    expect(s.skipped).toEqual([]);
+    writeRun(home, p, 'r2', { lot: 'L2' }); // deux runs : L3 du même dépôt n'est pas proposé
+    ({ code, s } = await suivant(p));
+    expect(code).toBe(0);
+    expect(s.next).toMatchObject({ project: 'beta', lot: 'L1' });
+    expect(s.skipped).toEqual([{ project: 'proj', reason: 'dépôt tenu : cadence run r1 (L1) vivant, cadence run r2 (L2) vivant (2 runs au plus par dépôt)', plein: true }]);
+    expect(s.slots.free).toBe(1); // chaque run prend un créneau
   });
 
   it('R3 — un dépôt dont une porte tient la branche (verify --gate, publication) est sauté', async () => {

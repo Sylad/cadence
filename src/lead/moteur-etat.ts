@@ -37,6 +37,11 @@ export interface Lance {
    * et `fin` quand elle a rendu ; `sans` : pas de revue (branche du run introuvable, lot déjà intégré).
    */
   revue?: { a: string; fichier: string; sha?: string; pid?: number; start?: string; verdict?: string; fin?: string; sans?: string };
+  /**
+   * L1096 : la commande `recuperer` du lot fini a échoué `essais` fois (dernière cause) ; elle est rejouée aux passages suivants jusqu'à
+   * RECUP_MAX, et la revue l'attend tant que la branche du run manque. `a` : l'heure du dernier essai. Retiré quand elle réussit.
+   */
+  recuperation?: { essais: number; cause: string; a: string };
   /** L1167/t4 : l'intégration de la revue conforme (moteur-integration.ts) — `sha` : la tête après le commit du plan ; `suite` : la cause montée au lead. */
   integration?: { a: string; sha?: string; suite?: string };
   /** Revue 2 de L1167/t4 : l'intégration joue en ce moment (le porteur du passage) ; restée dans l'état d'un passage mort, SUITE au lead. */
@@ -119,6 +124,12 @@ const fichierJournal = (home: string): string => join(dossierMoteur(home), 'jour
 export const cleLot = (projet: string, lot: string): string => `${projet}:${lot}`;
 
 /** L'état laissé par le dernier passage ; absent ou illisible : un état vide (le journal garde l'histoire). */
+/** L1096 : essais de la commande `recuperer` d'un lot fini avant d'abandonner (une coupure ssh passagère ne fige plus le lot). */
+export const RECUP_MAX = 3;
+
+/** L1096 : la récupération du lot a échoué et sera rejouée : la revue l'attend. */
+export const recuperationEnAttente = (l: Lance): boolean => !!l.recuperation && l.recuperation.essais < RECUP_MAX;
+
 export function lireEtat(home: string): EtatMoteur {
   const vide: EtatMoteur = { lances: [], refus: {}, trous: {}, questions: [], oublies: [], runsIgnores: [] };
   try {

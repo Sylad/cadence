@@ -69,13 +69,13 @@ const lances = (p: string): string[] => (existsSync(join(p, 'lances.log')) ? rea
 const passe = (p: string, now = T0) => cad(p, now, 'moteur', 'passe');
 
 describe('L1081 — moteur de lots', () => {
-  it('R1 — remplit chaque place libre dans l\'ordre de cadence suivant, un run par dépôt, et le journal compte les lots lancés du jour', async () => {
+  it('R1 — remplit chaque place libre dans l\'ordre de cadence suivant, les dépôts libres d\'abord (L1096), et le journal compte les lots lancés du jour', async () => {
     const p = parent([{ id: 'm1' }, { id: 'm2' }]);
     await project(p, 'alpha', [{ title: 'A1' }, { title: 'A2' }]);
     await project(p, 'beta', [{ title: 'B1' }]);
     const r = await passe(p);
     expect(r.code).toBe(0);
-    // alpha tient son dépôt dès son lancement : la 2e machine prend beta, pas alpha:L2
+    // L1096 : alpha a un run dès son lancement, le dépôt où rien ne tourne passe d'abord : la 2e machine prend beta, pas alpha:L2
     expect(lances(p)).toEqual(['m1 alpha:L1', 'm2 beta:L1']);
     expect(r.out).toContain('lancé alpha:L1 sur m1');
     const b = await cad(p, plus(1), 'moteur', 'bilan', '--json');
@@ -181,16 +181,34 @@ describe('L1081 — moteur de lots', () => {
 describe('L1081 — revue du 07-12', () => {
   const ouvertures = () => lireJournal(home).filter((e) => e.type === 'ouverture');
 
-  it('C1 — un projet sauté (dépôt tenu par un run délégué) fait de la place libre un trou, journalisé avec les projets sautés et leur cause', async () => {
+  // L1096 (D-75) : un run délégué ne tient plus son dépôt (il compte au plafond moteur.parDepot) : le lot part à côté ; le trou reste pour ce qui
+  // tient le dépôt entier (ici une porte), avant L1096 c'était le run délégué
+  it('C1 — un projet sauté (dépôt tenu par une porte) fait de la place libre un trou, journalisé avec les projets sautés et leur cause', async () => {
+    const p = parent([{ id: 'm1' }, { id: 'm2' }]);
+    const alpha = await project(p, 'alpha', [{ title: 'A1' }, { title: 'A2' }]);
+    writeFileSync(join(p, 'etat-m1.json'), JSON.stringify([{ projet: 'alpha', lot: 'L9' }]));
+    const tenu = join(alpha, '.git', 'cadence', 'tenu');
+    mkdirSync(tenu, { recursive: true });
+    writeFileSync(join(tenu, `porte-${process.pid}.json`), JSON.stringify({
+      pid: process.pid, start: processStart(process.pid) ?? undefined, kind: 'porte', label: 'cadence verify --gate abc1234', branch: 'main', since: '2026-12-07T09:30:00.000Z',
+    }));
+    const r = await passe(p);
+    expect(lances(p)).toEqual([]);
+    const cause = 'dépôt tenu : tenu par cadence verify --gate abc1234 depuis 09:30';
+    expect(r.out).toContain(`machine m2 : 0/1 places prises — 1 libre, trou : aucun lot tirable, projets sautés : alpha (${cause})`);
+    expect(r.out).not.toContain('plan sans lot tirable');
+    expect(ouvertures()).toEqual([expect.objectContaining({ machine: 'm2', sautes: [{ projet: 'alpha', cause }] })]);
+    expect(JSON.parse((await cad(p, plus(1), 'moteur', 'bilan', '--json')).out).trous).toBe(1);
+  });
+
+  it('C1 / L1096 — un run délégué seul ne tient plus son dépôt : un lot du même projet part à côté, sans trou', async () => {
     const p = parent([{ id: 'm1' }, { id: 'm2' }]);
     await project(p, 'alpha', [{ title: 'A1' }, { title: 'A2' }]);
     writeFileSync(join(p, 'etat-m1.json'), JSON.stringify([{ projet: 'alpha', lot: 'L9' }]));
     const r = await passe(p);
-    expect(lances(p)).toEqual([]);
-    expect(r.out).toContain('machine m2 : 0/1 places prises — 1 libre, trou : aucun lot tirable, projets sautés : alpha (dépôt tenu : run L9 en cours sur m1)');
-    expect(r.out).not.toContain('plan sans lot tirable');
-    expect(ouvertures()).toEqual([expect.objectContaining({ machine: 'm2', sautes: [{ projet: 'alpha', cause: 'dépôt tenu : run L9 en cours sur m1' }] })]);
-    expect(JSON.parse((await cad(p, plus(1), 'moteur', 'bilan', '--json')).out).trous).toBe(1);
+    expect(lances(p)).toEqual(['m2 alpha:L1']);
+    expect(r.out).toContain('machine m2 : 1/1 places prises');
+    expect(ouvertures()).toEqual([]);
   });
 
   it('C1 — un plan illisible n\'est pas une raison valable : trou, cause « plan illisible »', async () => {

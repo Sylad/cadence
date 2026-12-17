@@ -1,8 +1,9 @@
 // `cadence suivant`. Sans modèle et sans rien lancer, il dit depuis un dossier parent le prochain `projet:lot` à
 // lancer, ou « rien » avec la raison. Il ne recalcule ni l'ordre ni les lots tirables : il lit le tour
 // (`leadTourEntries`, la ligne « tirables, ressources libres ») et y ajoute ce que le tour ne tranche pas — créneaux,
-// dépôts tenus (run, tâche locale, livraison, porte, banc ; un run aux fichiers disjoints du lot ne tient pas le dépôt, L892), lots en cours sans run ni commit,
-// runs des autres machines déclarées (clé `moteur:`, L1020 : un lot qui tourne ailleurs n'est jamais « à reprendre »).
+// dépôts tenus (tâche locale, livraison, porte, banc), dépôts pleins (L1096 : `moteur.parDepot` runs au plus, runs délégués compris ; un run
+// seul ne tient plus son dépôt, un lot part à côté sauf fichiers déclarés qui recoupent, L892), lots en cours sans run ni commit, runs des autres
+// machines déclarées (clé `moteur:`, L1020 : un lot qui tourne ailleurs n'est jamais « à reprendre »).
 import { resolve } from 'node:path';
 import { planLoader } from '../plan/plan-config.js';
 import { PorteRefusee, porteRefuseeTexte } from '../porte/porte-config.js';
@@ -15,21 +16,16 @@ import type { Lot, Plan } from '../plan/plan.js';
 import { isRecurring } from '../plan/recurring.js';
 import { currentState } from '../plan/plan-states.js';
 import { decisionPending, drawFilter } from './tirage.js';
-import { filesOverlap, lotFiles } from '../plan/lot-files.js';
-import { cadenceHome, freeSlots, liveRuns, outsideSessions } from '../registre/registry.js';
-import { repoHolders } from '../repo/repo-held.js';
-import { localHolding } from '../repo/repo-busy.js';
-import { localLotOf } from '../repo/local-task.js';
+import { cadenceHome, freeSlots, outsideSessions } from '../registre/registry.js';
 import { startedElsewhere } from '../plan/started-elsewhere.js';
-import { lockStatus } from '../session/session.js';
-import { sharedStateDir } from '../session/state.js';
 import { lastRunByLot } from '../perf/perf-runs.js';
 import { linkCommits } from '../plan/link.js';
 import { planCommits, workCommits } from '../plan/audit.js';
 import { inReview } from './en-revue.js';
-import { tenueDuDepot, tenueTexte } from '../repo/tenue.js';
 import { disponibilite, machineLines, raisonAttente, type Disponibilite } from './lancement.js';
 import { filtreDistant, runsDistants } from './runs-distants.js';
+import { parDepotDepuis } from './moteur-config.js';
+import { fitsBeside, parallelOf, pleinTexte, repoHold, sansLot, tourne, unir, type Ailleurs, type Parallel } from './suivant-runs.js';
 
 /** Le lot rendu : `en cours` (doing au plan, sans run ni commit : à reprendre) passe avant `neuf` (tirable, ressources libres). */
 interface NextLot {
@@ -42,7 +38,7 @@ interface NextLot {
   head?: string;
   /** La machine où le lancer, retenue par les sondes de la clé `lancement:` ; absente sans la clé. */
   machine?: string;
-  /** L892 : les lots des runs vivants du même dépôt à côté desquels il part, fichiers disjoints ; absent dans un dépôt libre. */
+  /** L892, L1096 : les runs du même dépôt (leur lot, sinon ce qu'ils sont) à côté desquels il part ; absent dans un dépôt sans run. */
   beside?: string[];
   /** L1107 : les ressources que le lot prend (`uses:`, banc…), libres au moment du tirage ; absent sans ressource. */
   uses?: string[];
@@ -53,8 +49,8 @@ export interface Suivant {
   /** Pourquoi rien, quand `next` est null. */
   reason?: string;
   slots: { free: number; cap: number };
-  /** Projets sautés, dans l'ordre du tour, avec leur raison (dépôt tenu, plan illisible). */
-  skipped: { project: string; reason: string }[];
+  /** Projets sautés, dans l'ordre du tour, avec leur raison (dépôt tenu, plan illisible) ; `plein` : ses runs atteignent le plafond par dépôt (L1096). */
+  skipped: { project: string; reason: string; plein?: true }[];
   /** Lots en cours qui ne sont pas à relancer (run fini, commits : en revue ou en livraison), avec leur raison (« attend la revue… »). */
   waiting: { project: string; lot: string; reason: string }[];
   /** La disponibilité des machines lue pour le lot rendu (clé `lancement:`) ; absente sans la clé ou sans lot à lancer. */
@@ -63,60 +59,6 @@ export interface Suivant {
   order: { project: string; dir: string }[];
   /** L1020 : les machines de la clé `moteur:` dont l'état n'a pu être lu, avec la cause ; absent quand toutes l'ont été (ou sans la clé). */
   illisibles?: string[];
-}
-
-type LiveRun = ReturnType<typeof liveRuns>[number];
-
-/** Au plus deux cadence run vivants dans un même dépôt (L892) : un troisième lot du dépôt attend. */
-const RUNS_PER_REPO = 2;
-
-/** « cadence run r1 (L1) vivant » : un run vivant nommé dans la raison d'un dépôt tenu. */
-const runText = (run: LiveRun): string => `cadence run ${run.id}${run.lot ? ` (${run.lot})` : ''} vivant`;
-
-/**
- * Ce qui tient le dépôt de `dir` : une raison quand une tâche locale du lead, une livraison (verrou de cadence deliver, comme la colonne du tour),
- * une publication ouverte ou un banc (L956, `tenueDuDepot` : « tenu par la publication 2.0.21 (depuis 15:19, porte a1b2c3d) »), une porte (verify --gate) le tient ; ses cadence run vivants quand eux seuls le tiennent (L892 : un autre lot du dépôt
- * peut partir à côté si leurs fichiers ne se recoupent pas, voir `parallelOf`) ; null quand rien ne le tient.
- */
-function repoHold(dir: string, env: NodeJS.ProcessEnv, now: Date, home = cadenceHome()): { reason: string } | { runs: LiveRun[] } | null {
-  const root = gitRoot(dir) ?? resolve(dir);
-  const local = localHolding(root);
-  if (local) return { reason: `tâche locale ${localLotOf(local.wave)} en cours (pid ${local.pid})` };
-  if (lockStatus(sharedStateDir(root))?.live) return { reason: 'livraison en cours (cadence deliver)' };
-  // la publication avant sa porte : « tenu par la publication 2.0.21 (…, porte a1b2c3d) » dit pourquoi la porte tourne
-  const tenue = tenueDuDepot(root, home, env, now);
-  if (tenue) return { reason: tenueTexte(tenue) };
-  const holder = repoHolders(root, false).find((h) => h.kind !== 'run');
-  if (holder) return { reason: `tenu par ${holder.label} depuis ${holder.since.slice(11, 16)}` };
-  const runs = liveRuns(home).filter((r) => resolve(r.repo) === resolve(root));
-  return runs.length ? { runs } : null;
-}
-
-/** Les lots des runs vivants d'un dépôt et leurs fichiers déclarés, quand un lot de plus peut partir à côté. */
-interface Parallel {
-  running: { id: string; files: string[] }[];
-}
-
-/**
- * L892 : un dépôt que seuls des cadence run tiennent reste ouvert à un lot de plus quand chaque run sert un lot du plan dont la note
- * « fichiers : … » déclare les fichiers (`lotFiles`), et qu'il y a moins de RUNS_PER_REPO runs ; sinon la raison pour laquelle il est tenu.
- */
-function parallelOf(runs: LiveRun[], plan: Plan): Parallel | string {
-  if (runs.length >= RUNS_PER_REPO) return `${runs.map(runText).join(', ')} (${RUNS_PER_REPO} runs au plus par dépôt)`;
-  const running: Parallel['running'] = [];
-  for (const run of runs) {
-    const lot = run.lot ? plan.lots().find((l) => l.id === run.lot) : undefined;
-    const files = lot ? lotFiles(lot) : null;
-    if (!files) return runText(run);
-    running.push({ id: lot!.id, files });
-  }
-  return { running };
-}
-
-/** Le lot peut-il partir à côté des runs du dépôt : ses fichiers déclarés ne recoupent ceux d'aucun run. Sans fichiers déclarés, non. */
-function fitsBeside(lot: Lot, p: Parallel): boolean {
-  const files = lotFiles(lot);
-  return files !== null && p.running.every((r) => filesOverlap(files, r.files) === null);
 }
 
 /**
@@ -139,13 +81,27 @@ const excluded = (lot: Lot, x: Pick<OpenRepo, 'setting' | 'ecarte' | 'parallel'>
 function doingLots(x: OpenRepo, home: string): { resume: Lot[]; waiting: { lot: string; reason: string }[] } {
   const root = gitRoot(x.dir) ?? resolve(x.dir);
   const started = startedElsewhere(root, home);
-  const doing = x.plan.lots().filter((l) => l.status === 'doing' && !isRecurring(l) && !started.has(l.id) && !excluded(l, x));
+  const all = x.plan.lots().filter((l) => l.status === 'doing' && !isRecurring(l) && !started.has(l.id));
+  // L1096 : un lot qui tourne dans le dépôt (run délégué, lot lancé par le moteur) n'est pas à reprendre : dit une fois (un lot que le filtre
+  // des runs distants écarte — en cours au dernier relevé d'une machine illisible — l'est déjà, avec sa raison)
+  const runningHere = all.flatMap((l) => {
+    const r = x.ecarte(l) ? undefined : tourne(l, x.parallel);
+    return r ? [{ lot: l.id, reason: `${l.id} tourne : ${r.quoi}` }] : [];
+  });
+  const doing = all.filter((l) => !excluded(l, x));
   // L933 : un lot d'un plan à états projetés dont l'état n'est pas « en cours » (teste, bloque) n'est pas à reprendre, run ou pas
   const elsewhere = doing.flatMap((l) => {
     const state = otherState(x.plan, l);
     return state === null ? [] : [{ lot: l.id, reason: `${l.id} à l'état « ${state} », pas en cours : ni à reprendre ni à relancer` }];
-  });
-  const candidates = doing.filter((l) => otherState(x.plan, l) === null);
+  }).concat(runningHere);
+  const enCours = doing.filter((l) => otherState(x.plan, l) === null);
+  // revue L1096 (majeur 4) : un run du dépôt sans lot connu sert peut-être l'un d'eux ; aucun n'est repris tant qu'il tourne
+  const inconnu = sansLot(x.parallel);
+  if (inconnu) {
+    const pasRepris = enCours.map((l) => ({ lot: l.id, reason: `${l.id} en cours, pas repris : ${inconnu.quoi} tourne dans le dépôt sans lot connu, peut-être le sien` }));
+    return { resume: [], waiting: [...elsewhere, ...pasRepris] };
+  }
+  const candidates = enCours;
   if (!candidates.length) return { resume: [], waiting: elsewhere };
   const runs = runsOf(x, root);
   const commits = candidates.some((l) => !runs.has(l.id)) ? workByLotId(x.plan, root) : new Map<string, unknown[]>();
@@ -211,23 +167,25 @@ export function suivant(parent: string, today: Day, o: { cap: number; env: NodeJ
 }
 
 /**
- * L1020 : le tirage de `cadence suivant` avec les runs des autres machines (clé `moteur:`, `runsDistants`) : un run distant tient son dépôt
- * comme un run du registre, un lot vu fini ailleurs attend d'être récupéré, et une machine illisible empêche de proposer un lot à reprendre.
- * Sans la clé : le tirage seul.
+ * L1020 : le tirage de `cadence suivant` avec les runs des autres machines (clé `moteur:`, `runsDistants`) : un run distant compte au plafond
+ * de son dépôt comme un run du registre (L1096) et son lot n'est pas tiré, un lot vu fini ailleurs attend d'être récupéré, et une machine
+ * illisible empêche de proposer un lot à reprendre. Sans la clé : le tirage seul, au plafond par défaut.
  */
-function avecDistants(parent: string, today: Day, o: Omit<Tirage, 'tenus' | 'ecarte'>): Suivant {
+function avecDistants(parent: string, today: Day, o: Omit<Tirage, 'ailleurs' | 'ecarte' | 'parDepot'>): Suivant {
   const entries = o.entries ?? leadTourEntries(parent, today, undefined, o.depth);
+  const parDepot = parDepotDepuis(parent);
   const d = runsDistants(parent, entries, { env: o.env, now: o.now, home: cadenceHome() });
-  if (!d) return prochainLot(parent, today, { ...o, entries });
+  if (!d) return prochainLot(parent, today, { ...o, entries, parDepot });
   const f = filtreDistant(d);
-  const s = prochainLot(parent, today, { ...o, entries, tenus: d.tenus, ecarte: f.ecarte });
+  const s = prochainLot(parent, today, { ...o, entries, parDepot, ailleurs: d.ailleurs, ecarte: f.ecarte });
   return { ...s, waiting: [...s.waiting, ...f.ecartes.values()], ...(d.illisibles.length ? { illisibles: d.illisibles } : {}) };
 }
 
 /**
- * Ce que le moteur de lots (L1081) ajoute au calcul : `tenus`, les projets tenus ailleurs (run délégué sur une autre machine, lot lancé à l'instant),
- * projet du tour → raison ; `ecarte`, un lot que le moteur ne tire pas (déjà lancé, refusé deux fois, lot de banc, travail dans un autre dépôt) ;
- * `cap` à l'infini : les places des machines déclarées remplacent le plafond de sessions.
+ * Ce que le moteur de lots (L1081) ajoute au calcul : `ailleurs`, les runs hors du registre local de chaque projet du tour (run délégué sur une
+ * autre machine, lot lancé à l'instant), qui comptent au plafond `parDepot` avec ceux du registre (L1096) ; `ecarte`, un lot que le moteur ne
+ * tire pas (déjà lancé, refusé deux fois, lot de banc, travail dans un autre dépôt, machine hors de l'affinité du projet) ; `cap` à l'infini :
+ * les places des machines déclarées remplacent le plafond de sessions.
  */
 interface Tirage {
   cap: number;
@@ -235,7 +193,9 @@ interface Tirage {
   now: Date;
   depth?: number;
   entries?: TourEntry[];
-  tenus?: Map<string, string>;
+  ailleurs?: Ailleurs;
+  /** L1096 : runs au plus par dépôt (`moteur.parDepot`, 2 sans la clé) ; absent : 2. */
+  parDepot?: number;
   ecarte?: (project: string, lot: Lot) => boolean;
 }
 
@@ -276,7 +236,7 @@ function ouvrir(parent: string, today: Day, o: Tirage): { done: Suivant } | { or
 function* lotsDansLOrdre(open: OpenRepo[], home: string, waiting: Suivant['waiting']): Generator<NextLot> {
   const lot = (x: OpenRepo, l: Pick<Lot, 'id' | 'title'> & { uses?: string[] }, kind: NextLot['kind'], head?: string): NextLot => ({
     project: x.project, lot: l.id, title: l.title, kind, dir: x.dir, ...(head ? { head } : {}),
-    ...(x.parallel ? { beside: x.parallel.running.map((r) => r.id) } : {}), ...(l.uses?.length ? { uses: l.uses } : {}),
+    ...(x.parallel?.running.length ? { beside: x.parallel.running.map((r) => r.lot ?? r.quoi) } : {}), ...(l.uses?.length ? { uses: l.uses } : {}),
   });
   for (const x of open) {
     const d = doingLots(x, home);
@@ -310,7 +270,9 @@ function* lotsDansLOrdre(open: OpenRepo[], home: string, waiting: Suivant['waiti
   };
   // Un lot en tête des tirables (validé par l'humain, ou son apres: passé) passe avant les lots neufs de tous les projets, dans l'ordre du tour
   for (const x of open) for (const f of drawable(x)) if (x.head.has(f.id)) yield lot(x, f, 'neuf', x.head.get(f.id));
-  for (const x of open) for (const f of drawable(x)) if (!x.head.has(f.id)) yield lot(x, f, 'neuf');
+  // L1096 : un lot neuf va d'abord à un dépôt où rien ne tourne, puis à côté des runs d'un autre, chacun dans l'ordre du tour
+  const libresDabord = [...open.filter((y) => !y.parallel), ...open.filter((y) => y.parallel)];
+  for (const x of libresDabord) for (const f of drawable(x)) if (!x.head.has(f.id)) yield lot(x, f, 'neuf');
 }
 
 /** L1107 : `cadence suivant --tous` — tous les lots tirables, dans l'ordre du tirage et avec ses filtres ; la forme JSON est stable (`TOUS_VERSION`). */
@@ -329,11 +291,11 @@ const TOUS_VERSION = 1;
  * machines de la clé `moteur:`) que `cadence suivant`. `project` : seulement les lots de ce projet (le tour et l'ordre restent ceux du dossier).
  * La machine (clé `lancement:`) n'est pas choisie : la liste dit quoi lancer, pas où. Rien n'est écrit ; c'est un instantané, à relire après un lancement.
  */
-export function tousLesLots(parent: string, today: Day, o: Omit<Tirage, 'tenus' | 'ecarte'> & { project?: string }): Tous {
+export function tousLesLots(parent: string, today: Day, o: Omit<Tirage, 'ailleurs' | 'ecarte' | 'parDepot'> & { project?: string }): Tous {
   const entries = o.entries ?? leadTourEntries(parent, today, undefined, o.depth);
   const d = runsDistants(parent, entries, { env: o.env, now: o.now, home: cadenceHome() });
   const f = d ? filtreDistant(d) : null;
-  const t = ouvrir(parent, today, { ...o, entries, ...(d && f ? { tenus: d.tenus, ecarte: f.ecarte } : {}) });
+  const t = ouvrir(parent, today, { ...o, entries, parDepot: parDepotDepuis(parent), ...(d && f ? { ailleurs: d.ailleurs, ecarte: f.ecarte } : {}) });
   const base = 'done' in t ? { ...t.done, lots: [] as NextLot[] } : { ...t.rest, lots: [...t.ordre] };
   const du = <X extends { project: string }>(xs: X[]): X[] => (o.project === undefined ? xs : xs.filter((x) => x.project === o.project));
   const lots = du(base.lots).map((l, i) => ({ rang: i + 1, ...l }));
@@ -388,7 +350,7 @@ interface OpenRepo {
   setting: ReturnType<typeof drawSetting>;
   /** Le filtre du moteur de lots sur ce projet (`Tirage.ecarte`) ; toujours faux pour `cadence suivant`. */
   ecarte: (lot: Lot) => boolean;
-  /** L892 : le dépôt n'est tenu que par des cadence run aux fichiers déclarés ; seul un lot aux fichiers disjoints des leurs est tiré. */
+  /** L892, L1096 : les runs du dépôt, sous son plafond ; un lot qui y tourne, ou dont les fichiers déclarés recoupent les leurs, n'est pas tiré. */
   parallel?: Parallel;
   /** Le dernier run de chaque lot du dépôt, lu au premier besoin et une seule fois par tirage (seconde revue L1094 : il l'était deux fois). */
   lastRuns?: ReturnType<typeof lastRunByLot>;
@@ -401,27 +363,36 @@ function runsOf(x: OpenRepo, root: string): ReturnType<typeof lastRunByLot> {
 }
 
 /** Les projets du tour, dans son ordre, partagés entre dépôts libres et projets sautés (dépôt tenu, plan illisible) avec leur raison. */
-function openRepos(entries: TourEntry[], o: Pick<Tirage, 'env' | 'now' | 'tenus' | 'ecarte'>, home: string): { open: OpenRepo[]; skipped: Suivant['skipped'] } {
+function openRepos(entries: TourEntry[], o: Pick<Tirage, 'env' | 'now' | 'ailleurs' | 'parDepot' | 'ecarte'>, home: string): { open: OpenRepo[]; skipped: Suivant['skipped'] } {
   const open: OpenRepo[] = [];
   const skipped: Suivant['skipped'] = [];
   for (const { dir, row } of entries) {
     if (!dir) continue; // ligne d'erreur du cadence.yaml du dossier : l'ordre retombe sur l'alphabétique, le tour la dit
-    const elsewhere = o.tenus?.get(row.project);
-    const held = row.error ? null : elsewhere ? { reason: elsewhere } : repoHold(dir, o.env, o.now, home);
-    const x = held && 'reason' in held ? `dépôt tenu : ${held.reason}` : openRepo(dir, row, held, o);
-    if (typeof x === 'string') skipped.push({ project: row.project, reason: x });
+    const held = row.error ? { runs: [] } : repoHold(dir, o.env, o.now, home);
+    if ('reason' in held) {
+      skipped.push({ project: row.project, reason: `dépôt tenu : ${held.reason}` });
+      continue;
+    }
+    // L1096 : les runs du registre et ceux d'ailleurs comptent ensemble, une fois chacun ; sous le plafond, le dépôt reste ouvert à côté d'eux
+    const runs = unir(held.runs, o.ailleurs?.get(row.project) ?? []);
+    const plein = pleinTexte(runs, o.parDepot ?? PAR_DEPOT_DEFAUT);
+    const x = plein ? null : openRepo(dir, row, runs, o);
+    if (x === null) skipped.push({ project: row.project, reason: `dépôt tenu : ${plein}`, plein: true });
+    else if (typeof x === 'string') skipped.push({ project: row.project, reason: x });
     else open.push(x);
   }
   return { open, skipped };
 }
 
-/** Le projet ouvert au tirage, à côté de ses runs vivants (`runs`, L892) s'il en a, ou la raison pour laquelle il est sauté. */
-function openRepo(dir: string, row: TourEntry['row'], runs: { runs: LiveRun[] } | null, o: Pick<Tirage, 'ecarte'>): OpenRepo | string {
+/** Le plafond par dépôt d'un tirage qui ne le dit pas (celui de `moteur.parDepot` sans la clé). */
+const PAR_DEPOT_DEFAUT = 2;
+
+/** Le projet ouvert au tirage, à côté de ses runs (`runs`, L892, L1096) s'il en a, ou la raison pour laquelle il est sauté. */
+function openRepo(dir: string, row: TourEntry['row'], runs: Parameters<typeof parallelOf>[0], o: Pick<Tirage, 'ecarte'>): OpenRepo | string {
   try {
     if (row.error) throw new Error(row.error);
     const plan = planLoader(gitRoot(dir) ?? dir)();
-    const parallel = runs ? parallelOf(runs.runs, plan) : undefined;
-    if (typeof parallel === 'string') return `dépôt tenu : ${parallel}`;
+    const parallel = runs.length ? parallelOf(runs, plan) : undefined;
     return {
       project: row.project, dir, plan, free: row.free ?? [],
       head: new Map((row.head ?? []).map((h) => [h.id, h.why])), setting: drawSetting(dir),
@@ -443,8 +414,8 @@ export function suivantLine(s: Suivant): string {
 const nextNote = (n: NextLot): string =>
   (n.kind === 'en cours' ? ' (en cours sans run ni commit : à reprendre)' : n.head ? ` (en tête : ${n.head})` : '') + (n.beside ? ` (${besideText(n.beside)})` : '');
 
-/** « à côté du run de L1, fichiers disjoints » : le lot part dans un dépôt où tournent déjà ces lots (L892). */
-const besideText = (lots: string[]): string => `à côté du run de ${lots.join(', ')}, fichiers disjoints`;
+/** « à côté du run de L1 » : le lot part dans un dépôt où tournent déjà ces runs (L892 ; L1096 : fichiers déclarés disjoints, ou non déclarés d'un côté). */
+const besideText = (lots: string[]): string => `à côté du run de ${lots.join(', ')}`;
 
 /** La sortie texte de `cadence suivant` : le lot ou « rien », puis une ligne par projet sauté et par lot en cours qui attend sa revue. */
 export function suivantLines(s: Suivant): string[] {

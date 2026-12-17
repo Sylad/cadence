@@ -11,6 +11,7 @@ import { tempDir } from './helpers.js';
 // L892 (D-38) : deux lots d'un même dépôt ensemble quand les fichiers qu'ils toucheront ne se recoupent pas. Le tour (ligne
 // « prochain dans l'ordre ») et cadence suivant proposent un lot du dépôt d'un cadence run vivant quand la note « fichiers : … »
 // des deux lots les dit disjoints ; sans note, ou avec un recoupement, ou à deux runs déjà, le dépôt reste tenu.
+// L1096 (D-75) : un run ne tient plus son dépôt ; seul un recoupement déclaré des deux côtés écarte un lot, et deux runs remplissent le dépôt.
 
 let home: string;
 beforeEach(() => {
@@ -83,9 +84,9 @@ describe('L892 — cadence suivant et le tour à côté d\'un run vivant', () =>
     expect(s.skipped).toEqual([]);
     const texte = await cad(p, 'suivant');
     expect(texte.code).toBe(0);
-    expect(texte.out.split('\n')[0]).toBe('proj:L2 · Lot voisin · neuf · à côté du run de L1, fichiers disjoints · créneaux libres 2 sur 3');
+    expect(texte.out.split('\n')[0]).toBe('proj:L2 · Lot voisin · neuf · à côté du run de L1 · créneaux libres 2 sur 3');
     const tour = await cad(p, 'lead', 'tour');
-    expect(tour.out).toContain('prochain dans l\'ordre : proj:L2 Lot voisin (à côté du run de L1, fichiers disjoints)');
+    expect(tour.out).toContain('prochain dans l\'ordre : proj:L2 Lot voisin (à côté du run de L1)');
   });
 
   it('un lot qui recoupe est écarté, le suivant disjoint du plan est proposé', async () => {
@@ -98,18 +99,19 @@ describe('L892 — cadence suivant et le tour à côté d\'un run vivant', () =>
     expect((await suivant(p)).next).toMatchObject({ lot: 'L3', beside: ['L1'] });
   });
 
-  it('sans note « fichiers : » au lot du run : le dépôt reste tenu, comme avant', async () => {
+  // L1096 (D-75, « il n'y a plus de raison de bloquer ») : sans note d'un côté, rien n'est connu qui recoupe ; le lot part à côté (avant : dépôt tenu)
+  it('L1096 — sans note « fichiers : » au lot du run : le lot voisin part à côté', async () => {
     const p = await parentWith([{ title: 'Lot du run' }, { title: 'Lot voisin', notes: ['fichiers : src/b.ts'] }]);
     writeRun(home, p, 'r1', { lot: 'L1' });
     const s = await suivant(p);
-    expect(s.next).toBeNull();
-    expect(s.skipped).toEqual([{ project: 'proj', reason: 'dépôt tenu : cadence run r1 (L1) vivant' }]);
+    expect(s.next).toMatchObject({ project: 'proj', lot: 'L2', beside: ['L1'] });
+    expect(s.skipped).toEqual([]);
   });
 
-  it('un lot candidat sans note « fichiers : » n\'est pas proposé à côté d\'un run', async () => {
+  it('L1096 — un lot candidat sans note « fichiers : » part à côté d\'un run', async () => {
     const p = await parentWith([{ title: 'Lot du run', notes: ['fichiers : src/a.ts'] }, { title: 'Lot sans fichiers' }]);
     writeRun(home, p, 'r1', { lot: 'L1' });
-    expect((await suivant(p)).next).toBeNull();
+    expect((await suivant(p)).next).toMatchObject({ lot: 'L2', beside: ['L1'] });
   });
 
   it('deux runs vivants dans le dépôt : un troisième lot attend, même disjoint', async () => {
@@ -122,6 +124,6 @@ describe('L892 — cadence suivant et le tour à côté d\'un run vivant', () =>
     writeRun(home, p, 'r2', { lot: 'L2' });
     const s = await suivant(p);
     expect(s.next).toBeNull();
-    expect(s.skipped).toEqual([{ project: 'proj', reason: 'dépôt tenu : cadence run r1 (L1) vivant, cadence run r2 (L2) vivant (2 runs au plus par dépôt)' }]);
+    expect(s.skipped).toEqual([{ project: 'proj', reason: 'dépôt tenu : cadence run r1 (L1) vivant, cadence run r2 (L2) vivant (2 runs au plus par dépôt)', plein: true }]);
   });
 });

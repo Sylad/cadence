@@ -6,8 +6,8 @@ of the folder, lots to resume, lots at the head, drawable lots); the engine only
 folder every few minutes with a timer: each pass reads everything again from disk, so a restart loses nothing.
 
 Measure: **holes per day** (a free place at an open hour with no valid reason), target 0, and **lots launched per day** —
-`cadence moteur bilan`. The valid reasons are three: a closed hour, a hot machine, and a plan with no drawable lot **while no project
-was skipped**.
+`cadence moteur bilan`. The valid reasons are four: a closed hour, a hot machine, a repository already running `parDepot` runs, and a
+plan with no drawable lot **while no other cause skipped a project**.
 
 ## The `moteur:` key
 
@@ -20,6 +20,9 @@ moteur:
   signal: 10                   # optional: minutes before a hole is reported to the lead (10)
   grace: 3                     # optional: minutes a launched lot counts as running while its machine does not show it yet (3)
   revues: 2                    # optional: throwaway reviews at the same time with lead.salon: on (2); 0: no review (L1167/t2)
+  parDepot: 2                  # optional: cadence runs at the same time in one repository, every machine counted (2, L1096)
+  affinite:                    # optional: project → the machines allowed to run it (L1096); a project not listed runs anywhere
+    fonds-ecran: [big]
   machines:
     - id: big                  # the same id as in the lancement: probes, if any
       places: 2                # runs at the same time (1)
@@ -30,7 +33,7 @@ moteur:
     - id: dark
       lancer: 'ssh dark "cd ~/projets/{projet} && cadence run \"Lot {lot}\" --lot {lot} --hors-ordre --fond"'
       etat: 'ssh dark cat ~/.cadence/runs-en-cours.json'
-      recuperer: 'ssh dark "cd ~/projets/{projet} && git push origin HEAD:refs/heads/lot/{lot}"'   # optional
+      recuperer: 'ssh dark "cd ~/projets/{projet} && git push origin cadence/run-{run}:refs/heads/lot/{lot}" && git fetch origin +lot/{lot}:lot/{lot}'   # optional
       version: 'ssh dark cadence --version --empreinte'   # optional: nothing is launched there unless it runs the lead's code
 ```
 
@@ -38,8 +41,9 @@ moteur:
   for a delegated launch through ssh): the run goes on in the background. Exit code 0 is a launch; any other code is a **refusal**.
   Past `delai`, the whole process group of the command is killed (the `ssh`, what it started, their children), the launch counts
   as a refusal, and no other lot is drawn on that machine in the same pass. `{projet}` (the project as `lead tour` names it), `{lot}`,
-  `{dir}` (the project's folder) and `{machine}` are replaced; a value with a space or a shell character is refused, use
-  `$CADENCE_MOTEUR_PROJET`, `$CADENCE_MOTEUR_LOT`, `$CADENCE_MOTEUR_DIR` or `$CADENCE_MOTEUR_MACHINE` instead (always set).
+  `{dir}` (the project's folder), `{machine}` and, for `recuperer`, `{run}` (the run's id; unknown: the command is refused) are replaced; a value with a space or a shell character is refused, use
+  `$CADENCE_MOTEUR_PROJET`, `$CADENCE_MOTEUR_LOT`, `$CADENCE_MOTEUR_DIR` or `$CADENCE_MOTEUR_MACHINE` instead (always set;
+  `$CADENCE_MOTEUR_RUN` when the run's id is known).
   `CADENCE_RUN_ORDRE=moteur` is set too: the lot was drawn in the `priority:` order, so the order guard of `cadence run` (L930,
   [cadence run](v2/2026-11-09-cadence-run.md)) does not play it again. The variable does not cross `ssh`: a remote `lancer` adds `--hors-ordre`.
   A machine whose clone is not the lead's starting branch adds `--sans-integration` (L1123): the run plays its gate but leaves `main`
@@ -52,7 +56,12 @@ moteur:
   lot is never drawn again until `cadence moteur oublier`). `etat: registre` reads the live `cadence run` of this machine, ids
   included. A failing or unreadable `etat` is never read as an empty machine: nothing is launched there, and it is a hole.
   [`cadence suivant`](lead.md#suivant) runs the same commands (L1020): a lot running on a machine is never proposed to resume.
-- `recuperer` is run once when a lot the engine launched is no longer running on its machine (after `grace`).
+- `recuperer` is run when a lot the engine launched is no longer running on its machine (after `grace`); it brings the run's branch
+  to the lead as `lot/<lot>` (the review reads `cadence/run-<id>`, else `lot/<lot>`). A failure (ssh cut: code 255) is said
+  (`⚠ récupération de proj:L12 sur dark en échec (1/3, nouvel essai au passage suivant) : …`) and played again at the next passes, three
+  tries in all (L1096); the review waits for it while the branch is missing. So the command must bear being played again: a push and a
+  fetch do, even when the network fell after the push. After the third failure the review says why the branch is missing
+  (`branche … introuvable … (récupération en échec 3 fois : …)`).
 - `version` (L1073) prints the identity of the machine's cadence: `cadence --version --empreinte` gives `3.1.1+0a1b2c3d4e5f`, the
   version and a fingerprint of the sources of the code it runs (30 s at most). The run there plays its gate with that code, the lead
   delivers with its own: on 04-12 a `porte.testReplay` on a composed gate was accepted by a remote 2.0.x and refused at the lead's gate
@@ -106,8 +115,11 @@ checked; with probes that fail, nothing is launched and it is a hole (`chaleur i
 1. Take the engine's lock (`CADENCE_HOME/moteur/passage.verrou`, `{ pid, start }`): a second pass at the same time prints
    `passage déjà en cours` and does nothing. The holder is its pid **and** its start time, like the gate's lock: after a restart,
    a pid reused by another process does not hold the lock.
-2. Read every machine. A run seen on a machine **holds its project** (one run per repository, delegated runs included) and its lot
-   is never drawn: a lot launched elsewhere is never relaunched. Each `question` is printed once: `? proj:L12 sur dark : quel port ?`.
+2. Read every machine. A run seen on a machine **counts in its repository** and its lot is never drawn: a lot launched elsewhere is
+   never relaunched. Since L1096 a run no longer holds its repository alone: another lot of it is launched beside it, the repositories
+   where nothing runs first, until `parDepot` runs (2) are counted there — local runs, delegated runs seen on every machine, lots just
+   launched and unsure ones (a run kept from an unreadable machine), each run once (same id; without id, same lot on the same machine).
+   A run with no lot in a repository stops any lot of it in progress from being resumed (it may be that lot's run). Each `question` is printed once: `? proj:L12 sur dark : quel port ?`.
 3. A lot the engine launched is tied to the id of the run its machine shows for it. It is **finished** when that run shows
    `fini`, or when the machine no longer shows it (after `grace`): `FINI proj:L12 sur dark (run 20261207-0812-ab12), lancé à …`,
    then `recuperer`. A lot never shown running (a run shorter than the interval between two passes, a `douteux` launch) is finished
@@ -117,11 +129,12 @@ checked; with probes that fail, nothing is launched and it is a hole (`chaleur i
    yet. A free place at a closed hour or on a hot machine stays free (valid reason). Otherwise the engine asks `cadence suivant`
    for the next lot and runs `lancer`. Never drawn: a lot it already launched (until `cadence moteur oublier`), a bench lot (title
    « Banc … » or `uses: [banc]`, launched by the lead on the bench machine), a lot whose work is in another repository (`repos:`),
-   and a lot refused twice. A refused launch goes on with the next lot in the same pass (`refusé proj:L12 sur dark (1/2) : code 3 :
+   a lot refused twice, and a project whose `affinite` does not list the machine. A refused launch goes on with the next lot in the same pass (`refusé proj:L12 sur dark (1/2) : code 3 :
    … — lot suivant`); at the second refusal the lot is skipped and reported once
    (`? proj:L12 : lancement refusé 2 fois : lot sauté (cadence moteur oublier proj:L12 pour le reprendre)`).
-5. A free place with no drawable lot is a valid reason **only if no project was skipped**. Otherwise it is a **hole**, with the
-   skipped projects and their cause: a repository held (a run, a delegated run, a lot launched in this pass, a delivery, a gate), an
+5. A free place with no drawable lot is a valid reason **only if no project was skipped for another cause than a full repository**
+   (`parDepot` runs) — a lot waiting for its review or running elsewhere is a valid reason too, said after `; en attente :`. Otherwise
+   it is a **hole**, with the skipped projects and their cause: a repository held (a delivery, a gate, a bench), an
    unreadable plan, a refused gate, a lot refused twice, a lot launched whose run is over and not integrated (`à intégrer`):
    `machine dark : 0/1 places prises — 1 libre, trou : aucun lot tirable, projets sautés : alpha (dépôt tenu : run L9 en cours sur
    big) ; beta (plan illisible : …)`. A free place left by refusals, an unreadable `etat` or unknown heat is a hole too; past
@@ -135,7 +148,7 @@ written to it **before** its `lancer` command runs (a plain refusal takes it out
 the state without the lock, after the machines' `etat`, never miss a run already started while a launch waits for ssh.
 
 A launch has a state of its own. Just before `lancer` runs, the lot is written **in launch** (`enLancement`: the pid and start time
-of the pass), dated with the real time, not the start of the pass. While it is in launch it counts as a run and holds its repository
+of the pass), dated with the real time, not the start of the pass. While it is in launch it counts as a run in its repository
 **whatever `grace` is** (`lancer` may wait up to `delai`, 600 s, far longer than `grace`), and it is never shown as finished
 (`cadence suivant` says `L12 en lancement sur mini depuis 15:12 UTC`). When `lancer` returns, the lot is launched (its `grace` starts
 then), taken out (plain refusal) or kept `douteux`. A pass killed while `lancer` runs leaves the lot in launch: readers treat it as

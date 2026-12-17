@@ -46,9 +46,16 @@ export interface ConfigMoteur {
   grace: number;
   /** L1167/t2 : revues jetables tenues à la fois, avec `lead.salon: on` (2) ; 0 : le moteur ne relit rien. */
   revues: number;
+  /** L1096 : runs au plus dans un même dépôt (runs du registre, runs délégués et lots lancés comptés une fois) ; un run ne tient plus son dépôt (2). */
+  parDepot: number;
+  /** L1096 : projet → les seules machines où ses lots se lancent (essai Windows, matériel) ; un projet absent se lance partout. */
+  affinite: Map<string, string[]>;
 }
 
-const CLES = ['machines', 'heures', 'signal', 'grace', 'revues'];
+/** Runs au plus par dépôt sans `moteur.parDepot` (L892 en tenait déjà deux à côté l'un de l'autre). */
+const PAR_DEPOT = 2;
+
+const CLES = ['machines', 'heures', 'signal', 'grace', 'revues', 'parDepot', 'affinite'];
 const CLES_MACHINE = ['id', 'places', 'lancer', 'etat', 'corriger', 'recuperer', 'version', 'delai'];
 
 /** `HH:MM` → minutes depuis minuit ; `24:00` admis comme fin de journée. */
@@ -106,6 +113,13 @@ function minutesCle(v: unknown, cle: string, defaut: number): number {
   return v;
 }
 
+/** Un entier ≥ `min`, `defaut` absent ; sinon refusé avec `erreur`. */
+function entierCle(v: unknown, defaut: number, min: number, erreur: string): number {
+  const n = v ?? defaut;
+  if (typeof n !== 'number' || !Number.isInteger(n) || n < min) throw new RafError(erreur);
+  return n;
+}
+
 /** La clé `moteur:` lue (pur) ; une clé inconnue, une machine sans commande ou deux machines de même id sont refusées. */
 export function lireMoteur(file: string, v: unknown): ConfigMoteur {
   if (!isObject(v)) throw new RafError(`moteur doit être une table (${CLES.join(', ')})`);
@@ -117,9 +131,37 @@ export function lireMoteur(file: string, v: unknown): ConfigMoteur {
   if (double) throw new RafError(`moteur.machines : l'id ${double.id} est déclaré deux fois`);
   if (v.heures != null && !Array.isArray(v.heures)) throw new RafError('moteur.heures doit être une liste de plages « HH:MM-HH:MM »');
   const heures = ((v.heures as unknown[] | undefined) ?? []).map(lirePlage);
-  const revues = v.revues ?? 2;
-  if (typeof revues !== 'number' || !Number.isInteger(revues) || revues < 0) throw new RafError('moteur.revues doit être un entier ≥ 0');
-  return { file, machines, heures, signal: minutesCle(v.signal, 'signal', 10), grace: minutesCle(v.grace, 'grace', 3), revues };
+  const revues = entierCle(v.revues, 2, 0, 'moteur.revues doit être un entier ≥ 0');
+  const parDepot = entierCle(v.parDepot, PAR_DEPOT, 1, 'moteur.parDepot doit être un entier ≥ 1 (runs au plus par dépôt)');
+  const affinite = lireAffinite(v.affinite, machines.map((m) => m.id));
+  return { file, machines, heures, signal: minutesCle(v.signal, 'signal', 10), grace: minutesCle(v.grace, 'grace', 3), revues, parDepot, affinite };
+}
+
+/** `moteur.affinite` : `{ projet: [machine, …] }` (une machine seule s'écrit sans liste) ; une machine non déclarée ou une liste vide est refusée (le projet ne se lancerait nulle part). */
+function lireAffinite(v: unknown, ids: string[]): Map<string, string[]> {
+  if (v == null) return new Map();
+  if (!isObject(v)) throw new RafError('moteur.affinite doit être une table « projet: [machine, …] »');
+  return new Map(Object.entries(v).map(([projet, l]): [string, string[]] => {
+    const liste: unknown = typeof l === 'string' ? [l] : l;
+    if (!Array.isArray(liste) || liste.length === 0 || !liste.every((m) => typeof m === 'string' && m.trim() !== '')) {
+      throw new RafError(`moteur.affinite.${projet} doit être une liste non vide de machines`);
+    }
+    const inconnue = (liste as string[]).find((m) => !ids.includes(m));
+    if (inconnue) throw new RafError(`moteur.affinite.${projet} : machine ${inconnue} non déclarée dans moteur.machines (${ids.join(', ')})`);
+    return [projet, liste as string[]];
+  }));
+}
+
+/** L1096 : le projet peut-il se lancer sur la machine `id` ? Oui sans affinité déclarée pour lui. */
+export const permise = (cfg: Pick<ConfigMoteur, 'affinite'>, projet: string, id: string): boolean => cfg.affinite.get(projet)?.includes(id) ?? true;
+
+/** L1096 : le plafond de runs par dépôt de la clé `moteur:` trouvée depuis `start` ; sans clé, ou clé illisible (dite par ailleurs) : `PAR_DEPOT`. */
+export function parDepotDepuis(start: string): number {
+  try {
+    return trouverMoteur(start)?.parDepot ?? PAR_DEPOT;
+  } catch {
+    return PAR_DEPOT;
+  }
 }
 
 /** La clé `moteur:` du cadence.yaml le plus proche qui la déclare, depuis `start` en remontant (comme `lancement:`) ; null sans clé. */

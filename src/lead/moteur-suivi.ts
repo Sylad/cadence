@@ -4,7 +4,7 @@ import { dirname } from 'node:path';
 import type { TourEntry } from './lead.js';
 import type { ConfigMoteur } from './moteur-config.js';
 import { enCours, jouer, vuSur, type EtatMachine, type RunVu } from './moteur-machines.js';
-import { cleLot, ecrireEtat, journaliser, minutesEntre, type EtatMoteur, type Lance } from './moteur-etat.js';
+import { cleLot, ecrireEtat, journaliser, minutesEntre, RECUP_MAX, recuperationEnAttente, type EtatMoteur, type Lance } from './moteur-etat.js';
 
 /** Un lot refusé ce nombre de fois n'est plus tiré (jusqu'à `cadence moteur oublier`). */
 export const REFUS_MAX = 2;
@@ -70,6 +70,10 @@ export function recupererFinis(p: Suivi, vues: Map<string, EtatMachine>): void {
     const v = vues.get(l.machine);
     if (v && !('erreur' in v)) suivre(p, l, v.runs, vues);
   }
+  // L1096 : une récupération en échec (ssh coupé) est rejouée, tant que la revue du lot n'est pas partie — une fois par passage (le passage
+  // relit les machines après une intégration : pas de second essai dans la même minute)
+  const rejouer = (x: Lance): boolean => !!x.fini && !x.revue && recuperationEnAttente(x) && minutesEntre(x.recuperation!.a, p.now) >= 1;
+  for (const l of p.etat.lances.filter(rejouer)) recuperer(p, l);
 }
 
 /** Un lot lancé non fini, d'après les runs que sa machine (lue) montre : en cours, fini, ou absent. */
@@ -154,14 +158,26 @@ function retirerDouteux(p: Suivi, l: Lance, vues: Map<string, EtatMachine>): voi
 /** Le dossier d'un projet du tour, sinon celui de la clé `moteur:`. */
 export const dirDe = (p: Pick<Suivi, 'entries' | 'cfg'>, projet: string): string => p.entries.find((e) => e.row.project === projet)?.dir ?? dirname(p.cfg.file);
 
-/** Joue la commande `recuperer` de la machine d'un lot fini, s'il y en a une ; un échec est journalisé et dit. */
+/**
+ * Joue la commande `recuperer` de la machine d'un lot fini, s'il y en a une ; un échec est journalisé, dit, et compté dans `l.recuperation`
+ * (rejouée au passage suivant jusqu'à RECUP_MAX essais, L1096). Une commande qui écrit puis perd le réseau est rejouée : elle doit pouvoir
+ * l'être (un push et un fetch le sont).
+ */
 function recuperer(p: Suivi, l: Lance): void {
   const m = p.cfg.machines.find((x) => x.id === l.machine);
   if (!m?.recuperer) return;
   const dir = dirDe(p, l.projet);
-  const erreur = jouer(m.recuperer, { projet: l.projet, lot: l.lot, dir, machine: l.machine }, { cwd: dir, env: p.env })?.cause;
+  const valeurs = { projet: l.projet, lot: l.lot, dir, machine: l.machine, ...(l.run ? { run: l.run } : {}) };
+  const erreur = jouer(m.recuperer, valeurs, { cwd: dir, env: p.env })?.cause;
   journaliser(p.home, {
     a: iso(p.now), type: 'recupere', machine: l.machine, projet: l.projet, lot: l.lot, ...(l.run ? { run: l.run } : {}), ...(erreur ? { cause: erreur } : {}),
   });
-  if (erreur) p.lignes.push(`⚠ récupération de ${l.projet}:${l.lot} sur ${l.machine} en échec : ${erreur}`);
+  if (!erreur) {
+    delete l.recuperation;
+    return;
+  }
+  const essais = (l.recuperation?.essais ?? 0) + 1;
+  l.recuperation = { essais, cause: erreur, a: iso(p.now) };
+  const suite = essais < RECUP_MAX ? 'nouvel essai au passage suivant' : 'abandonnée';
+  p.lignes.push(`⚠ récupération de ${l.projet}:${l.lot} sur ${l.machine} en échec (${essais}/${RECUP_MAX}, ${suite}) : ${erreur}`);
 }

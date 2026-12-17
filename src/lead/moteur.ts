@@ -1,6 +1,6 @@
 // Le moteur de lots (L1081, D-71) : un passage, joué périodiquement (minuteur), occupe les places libres des machines déclarées (clé `moteur:`)
 // avec les lots que rend `cadence suivant`, seul responsable de l'ordre ; le moteur ne fait que boucher les trous. Il voit les runs de chaque
-// machine (runs délégués compris, qui tiennent leur dépôt), ne relance jamais un lot qu'il a lancé, passe au lot suivant quand un lancement
+// machine (runs délégués compris, qui comptent au plafond de leur dépôt, L1096), ne relance jamais un lot qu'il a lancé, passe au lot suivant quand un lancement
 // est refusé, saute un lot refusé deux fois, ne tire ni un lot de banc ni un lot dont le travail est dans un autre dépôt, récupère les runs finis
 // et signale au lead chaque trou de plus de `signal` minutes avec sa cause et les projets sautés. Un run se reconnaît par son id, jamais par
 // son lot. L'état est sur disque : un redémarrage ne perd rien.
@@ -9,7 +9,8 @@ import { RafError, type Lot } from '../plan/plan-types.js';
 import { leadTourEntries, readLeadSalon, type TourEntry } from './lead.js';
 import { prochainLot, type Suivant } from './suivant.js';
 import { disponibilite, type Disponibilite } from './lancement.js';
-import { heureOuverte, trouverMoteur, type ConfigMoteur, type MachineMoteur } from './moteur-config.js';
+import { heureOuverte, permise, trouverMoteur, type ConfigMoteur, type MachineMoteur } from './moteur-config.js';
+import { ajouterRun, type Ailleurs } from './suivant-runs.js';
 import { ecartDeVersion, enCours, enGraceNonVus, etatMachine, jouer, projetsParRacine, type Echec, type EtatMachine, type RunVu } from './moteur-machines.js';
 import { dirDe, nommerRuns, recupererFinis, reprendreLancements, REFUS_MAX } from './moteur-suivi.js';
 import { lancerDetache, revues, type LancerRevue } from './moteur-revues.js';
@@ -41,8 +42,8 @@ interface Passage {
   etat: EtatMoteur;
   entries: TourEntry[];
   lignes: string[];
-  /** projet → pourquoi il est tenu (run vu sur une machine, lot lancé à l'instant). */
-  tenus: Map<string, string>;
+  /** projet → ses runs vus sur une machine et ses lots lancés : ils comptent au plafond de son dépôt (`moteur.parDepot`, L1096). */
+  ailleurs: Ailleurs;
   /** Lots vus sur une machine (en cours ou finis), lancés par d'autres que le moteur : jamais tirés ; `fini` : à intégrer. */
   vusAilleurs: Map<string, 'en cours' | 'fini'>;
   /** Lots refusés pendant ce passage : on passe au suivant. */
@@ -56,24 +57,31 @@ interface Passage {
 const iso = (d: Date): string => d.toISOString();
 
 /**
- * Le lot est-il écarté du tirage du moteur ? Une question est signalée une fois pour un lot refusé deux fois. Un lot de banc ou d'un autre
- * dépôt est écarté pour une raison valable ; un lot refusé deux fois, ou lancé et fini sans être intégré, est noté dans `ecartes` : si la
- * place reste libre, c'est un trou, avec cette cause.
+ * Le lot est-il écarté du tirage du moteur sur la machine `m` ? Une question est signalée une fois pour un lot refusé deux fois. Un lot de banc,
+ * d'un autre dépôt, ou d'un projet que `moteur.affinite` lie à d'autres machines (L1096) est écarté pour une raison valable ; un lot refusé deux
+ * fois, ou lancé et fini sans être intégré, est noté dans `ecartes` : si la place reste libre, c'est un trou, avec cette cause.
  */
-function ecarte(p: Passage, projet: string, lot: Lot): boolean {
+/** Lancé et fini (ou vu fini ailleurs) sans être intégré : noté « à intégrer » ; L1096 : intégré par le moteur (L1167/t4), il n'attend plus rien. */
+function aIntegrer(p: Passage, cle: string, lot: Lot, lance: Lance | undefined): boolean {
+  if (!lance?.fini && p.vusAilleurs.get(cle) !== 'fini') return false;
+  if (lance?.integration?.sha) return true;
+  p.ecartes.set(cle, `${lot.id} lancé, run fini : à intégrer${lance?.fini ? ` (fini à ${lance.fini.slice(11, 16)} UTC sur ${lance.machine})` : ''}`);
+  return true;
+}
+
+function ecarte(p: Passage, m: MachineMoteur, projet: string, lot: Lot): boolean {
   const cle = cleLot(projet, lot.id);
-  if (p.refusesIci.has(cle) || horsMoteur(lot) !== null) return true;
+  if (p.refusesIci.has(cle) || horsMoteur(lot) !== null || !permise(p.cfg, projet, m.id)) return true;
   // le dernier lancement du lot (L1104 : une correction en est un autre)
   const lance = p.etat.lances.filter((l) => cleLot(l.projet, l.lot) === cle).at(-1);
   if (lance && correctionEnAttente(p.etat, lance)) {
     p.ecartes.set(cle, `${lot.id} non conforme : correction en tête, en attente d'une machine qui déclare corriger et d'un dépôt libre`);
     return true;
   }
-  if (lance?.fini || p.vusAilleurs.get(cle) === 'fini') {
-    p.ecartes.set(cle, `${lot.id} lancé, run fini : à intégrer${lance ? ` (fini à ${lance.fini!.slice(11, 16)} UTC sur ${lance.machine})` : ''}`);
-    return true;
-  }
-  if (lance || p.vusAilleurs.has(cle)) return true;
+  // second avis de la revue L1096 : le dernier lancement court encore (sa machine est peut-être illisible) — un ancien run fini du lot vu ailleurs
+  // ne fait pas de lui un lot « à intégrer » (et `fini` n'est lu que d'un lancement fini)
+  if ((lance && !lance.fini) || aIntegrer(p, cle, lot, lance)) return true;
+  if (p.vusAilleurs.has(cle)) return true;
   if ((p.etat.refus[cle] ?? 0) < REFUS_MAX) return false;
   p.ecartes.set(cle, `${lot.id} refusé ${p.etat.refus[cle]} fois (cadence moteur oublier ${cle})`);
   question(p, `refus:${cle}`, { projet, lot: lot.id, cause: `lancement refusé ${p.etat.refus[cle]} fois : lot sauté (cadence moteur oublier ${cle} pour le reprendre)` });
@@ -95,7 +103,7 @@ function lireMachines(p: Passage): Map<string, EtatMachine> {
 }
 
 
-/** Un run vu sur `machine` : il tient son projet, son lot n'est pas tiré, sa question est signalée une fois ; rend la clé de sa question. */
+/** Un run vu sur `machine` : il compte au plafond de son dépôt (L1096), son lot n'est pas tiré, sa question est signalée une fois ; rend la clé de sa question. */
 function noterRun(p: Passage, machine: string, r: RunVu): string | null {
   // un run fini dont le lead a oublié le lot ne le retient plus (reconnu par son id)
   if (r.fini && r.id && p.etat.runsIgnores.includes(r.id)) return null;
@@ -104,14 +112,15 @@ function noterRun(p: Passage, machine: string, r: RunVu): string | null {
     if (p.vusAilleurs.get(cle) !== 'en cours') p.vusAilleurs.set(cle, r.fini ? 'fini' : 'en cours');
   }
   if (r.fini) return null;
-  p.tenus.set(r.projet, r.lot ? `run ${r.lot} en cours sur ${machine}` : `run en cours sur ${machine}`);
+  const quoi = `run ${r.lot ? `${r.lot} ` : ''}en cours sur ${machine}${r.id ? ` (${r.id})` : ''}`;
+  ajouterRun(p.ailleurs, r.projet, { ...(r.lot ? { lot: r.lot } : {}), ...(r.id ? { id: r.id } : {}), machine, quoi });
   if (!r.question) return null;
   const cle = `question:${cleLot(r.projet, r.lot ?? '')}`;
   question(p, cle, { projet: r.projet, ...(r.lot ? { lot: r.lot } : {}), machine, cause: r.question });
   return cle;
 }
 
-/** Les runs vus sur les machines, puis les lots lancés par le moteur que leur machine ne montre pas encore : chacun tient son projet. */
+/** Les runs vus sur les machines, puis les lots lancés par le moteur que leur machine ne montre pas encore : chacun compte dans son dépôt une fois. */
 function noterRuns(p: Passage, vues: Map<string, EtatMachine>): void {
   const questions = new Set<string>();
   ignorerOublies(p, vues);
@@ -124,7 +133,9 @@ function noterRuns(p: Passage, vues: Map<string, EtatMachine>): void {
   }
   // une question répondue sort de la liste : la suivante du même run sera signalée
   p.etat.questions = p.etat.questions.filter((q) => !q.startsWith('question:') || questions.has(q));
-  for (const l of p.etat.lances.filter((x) => !x.fini)) if (!p.tenus.has(l.projet)) p.tenus.set(l.projet, `${l.lot} lancé sur ${l.machine} à ${l.a.slice(11, 16)} UTC`);
+  for (const l of p.etat.lances.filter((x) => !x.fini)) {
+    ajouterRun(p.ailleurs, l.projet, { lot: l.lot, ...(l.run ? { id: l.run } : {}), machine: l.machine, quoi: `${l.lot} lancé sur ${l.machine} à ${l.a.slice(11, 16)} UTC` });
+  }
 }
 
 /**
@@ -168,17 +179,22 @@ function chaleur(d: Disponibilite | null, id: string): { chaude?: string; inconn
 }
 
 /**
- * Les projets que le tirage a sautés, avec leur cause : ceux de `cadence suivant` (dépôt tenu, plan illisible, porte refusée), ses lots en
- * cours qui attendent la revue (lancés, à intégrer), et les lots que le moteur a écartés sans raison valable (refusé deux fois, à intégrer).
- * Vide : la place libre a une raison valable (plan sans lot tirable) ; sinon c'est un trou.
+ * Les projets que le tirage a sautés sans raison valable, avec leur cause : ceux de `cadence suivant` tenus par autre chose que des runs (tâche,
+ * livraison, porte, banc ; plan illisible, porte refusée), et les lots que le moteur a écartés (refusé deux fois, lancé et fini à intégrer,
+ * correction en attente). Vide : la place libre a une raison valable ; sinon c'est un trou. L1096 (D-75) : un dépôt plein (ses runs au plafond
+ * `parDepot`) et un lot en cours qui attend sa revue ou tourne ne sont plus des trous : ils attendent un consommateur (`attentes`).
  */
-function sautes(p: Passage, s: Pick<Suivant, 'skipped' | 'waiting'>): Saute[] {
+function sautes(p: Passage, s: Pick<Suivant, 'skipped'>): Saute[] {
   return [
-    ...s.skipped.map((k) => ({ projet: k.project, cause: k.reason })),
-    ...s.waiting.map((w) => ({ projet: w.project, cause: w.reason })),
+    ...s.skipped.filter((k) => !k.plein).map((k) => ({ projet: k.project, cause: k.reason })),
     ...[...p.ecartes].map(([cle, cause]) => ({ projet: cle.slice(0, cle.lastIndexOf(':')), cause })),
   ];
 }
+
+/** L1096 : ce qui attend un consommateur (dépôt plein, lot en revue, rendu ou qui tourne), dit dans la raison valable d'une place libre. */
+const attentes = (s: Pick<Suivant, 'skipped' | 'waiting'>): string[] => [
+  ...s.skipped.filter((k) => k.plein).map((k) => `${k.project} (${k.reason})`), ...s.waiting.map((w) => `${w.project}:${w.reason}`),
+];
 
 /** « alpha (dépôt tenu : …) ; beta (plan illisible : …) » */
 const texteSautes = (l: Saute[]): string => l.map((x) => `${x.projet} (${x.cause})`).join(' ; ');
@@ -196,7 +212,8 @@ function sansLot(p: Passage, s: Suivant, reste: number, refus: string | undefine
   const sa = sautes(p, s);
   if (refus) return { reste, trou: refus, sautes: sa };
   if (sa.length) return { reste, trou: `aucun lot tirable, projets sautés : ${texteSautes(sa)}`, sautes: sa };
-  return { reste, vide: s.reason ?? 'aucun lot tirable' };
+  const at = attentes(s);
+  return { reste, vide: `${s.reason ?? 'aucun lot tirable'}${at.length ? ` ; en attente : ${at.join(' ; ')}` : ''}` };
 }
 
 /**
@@ -245,7 +262,7 @@ function remplir(p: Passage, m: MachineMoteur, libres: number): Reste & { douteu
     refus = `lancement de ${cleLot(next.project, next.lot)} refusé : ${p.refusesIci.get(cleLot(next.project, next.lot))}`;
     if (aPuDemarrer(echec)) douteux++;
     // une correction n'a pas de tirage : aucun projet sauté
-    if (echec.delai) return { reste, trou: refus, sautes: sautes(p, s ?? { skipped: [], waiting: [] }), douteux };
+    if (echec.delai) return { reste, trou: refus, sautes: sautes(p, s ?? { skipped: [] }), douteux };
   }
   return { reste, douteux };
 }
@@ -256,10 +273,11 @@ function remplir(p: Passage, m: MachineMoteur, libres: number): Reste & { douteu
  */
 function tirer(p: Passage, m: MachineMoteur): { corr?: Correction; s: Suivant | null; next: Lancable | null } {
   p.ecartes.clear();
-  const corr = correctionEnTete({ ...p, dirDe: (projet) => dirDe(p, projet) }, m);
+  const corr = correctionEnTete({ ...p, parDepot: p.cfg.parDepot, permise: (projet) => permise(p.cfg, projet, m.id), dirDe: (projet) => dirDe(p, projet) }, m);
   if (corr) return { corr, s: null, next: corr.next };
   const s = prochainLot(p.parent, p.today, {
-    cap: Number.POSITIVE_INFINITY, env: p.env, now: p.now, entries: p.entries, tenus: p.tenus, ecarte: (projet, lot) => ecarte(p, projet, lot),
+    cap: Number.POSITIVE_INFINITY, env: p.env, now: p.now, entries: p.entries, ailleurs: p.ailleurs, parDepot: p.cfg.parDepot,
+    ecarte: (projet, lot) => ecarte(p, m, projet, lot),
   });
   return { s, next: s.next };
 }
@@ -286,7 +304,7 @@ function lancer(p: Passage, m: MachineMoteur, x: Lancable, corr?: Correction): E
   delete l.enLancement;
   l.a = iso(p.horloge());
   if (!echec) {
-    p.tenus.set(projet, `${lot} lancé sur ${m.id} à l'instant`);
+    ajouterRun(p.ailleurs, projet, { lot, machine: m.id, quoi: `${lot} lancé sur ${m.id} à l'instant` });
     journaliser(p.home, { a: l.a, type: 'lance', machine: m.id, projet, lot });
     ecrireEtat(p.home, p.etat);
     const quoi = corr ? 'correction' : 'lancé';
@@ -296,10 +314,10 @@ function lancer(p: Passage, m: MachineMoteur, x: Lancable, corr?: Correction): E
   noterRefus(p, m, { projet, lot }, echec);
   if (aPuDemarrer(echec)) {
     l.douteux = echec.cause;
-    p.tenus.set(projet, `${lot} lancé sur ${m.id} à l'instant (lancement en échec, le run a pu démarrer)`);
+    ajouterRun(p.ailleurs, projet, { lot, machine: m.id, quoi: `${lot} lancé sur ${m.id} à l'instant (lancement en échec, le run a pu démarrer)` });
   } else p.etat.lances = p.etat.lances.filter((y) => y !== l);
   // L1104 : une correction refusée franchement REFUS_MAX fois monte au lead
-  if (corr) apresCorrection({ ...p, dirDe: (projet) => dirDe(p, projet) }, corr, echec);
+  if (corr) apresCorrection(p, corr, echec);
   ecrireEtat(p.home, p.etat);
   return echec;
 }
@@ -357,7 +375,7 @@ function passerMachine(p: Passage, m: MachineMoteur, v: EtatMachine, d: () => Di
   // L1073 : relue à chaque passage, jamais gardée : une machine mise à jour entre deux passages est vue au suivant
   const version = ecartDeCadence(p, m);
   if (version) return libre(version, version);
-  remplirMachine(p, m, { pris, libres, sousPlafond: c.sousPlafond, etatLigne });
+  remplirMachine(p, m, { pris, libres, sousPlafond: c.sousPlafond });
 }
 
 /**
@@ -366,14 +384,15 @@ function passerMachine(p: Passage, m: MachineMoteur, v: EtatMachine, d: () => Di
  * passage suivant comptera : runs vus, lots lancés, lancements en échec qui ont pu démarrer ; « plafond de runs atteint » seulement quand
  * c'est le plafond, pas les places, qui a borné les lancements.
  */
-function remplirMachine(p: Passage, m: MachineMoteur, o: { pris: number; libres: number; sousPlafond: number | undefined; etatLigne: string }): void {
+function remplirMachine(p: Passage, m: MachineMoteur, o: { pris: number; libres: number; sousPlafond: number | undefined }): void {
   const permis = Math.min(o.libres, o.sousPlafond ?? o.libres);
   const r = remplir(p, m, permis);
+  // L1096 : les places dites prises comptent les lancements de ce passage, aussi quand la place qui reste a une raison valable
+  const prises = `machine ${m.id} : ${o.pris + permis - r.reste}/${m.places} places prises${texteDouteux(r.douteux)}`;
   if (r.vide) {
-    p.lignes.push(`${o.etatLigne} — libre, plan sans lot tirable (${r.vide})`);
+    p.lignes.push(`${prises} — libre, plan sans lot tirable (${r.vide})`);
     return majTrou(p, m.id, null);
   }
-  const prises = `machine ${m.id} : ${o.pris + permis - r.reste}/${m.places} places prises${texteDouteux(r.douteux)}`;
   if (r.reste === 0) {
     const laissees = o.libres - permis;
     const s = laissees > 1 ? 's' : '';
@@ -408,7 +427,7 @@ export function passage(
     const p: Passage = {
       parent, today, now: o.now, horloge: o.horloge, env: o.env, home: o.home, cfg, etat: lireEtat(o.home),
       entries: leadTourEntries(parent, today, undefined, o.depth),
-      lignes: [], tenus: new Map(), vusAilleurs: new Map(), refusesIci: new Map(), ecartes: new Map(), identite: o.identite,
+      lignes: [], ailleurs: new Map(), vusAilleurs: new Map(), refusesIci: new Map(), ecartes: new Map(), identite: o.identite,
     };
     reprendreLancements(p);
     let vues = lireMachines(p);

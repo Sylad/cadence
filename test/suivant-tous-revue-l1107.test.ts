@@ -121,11 +121,12 @@ describe('revue L1107 — majeur 1 : le plan relu décide des ressources, pas le
 });
 
 /** Un parent dont la machine distante `dark` répond `etat` (la liste, éventuellement ancienne) par `cat etat-dark.json`. */
-function parentMoteur(etat: unknown[]): string {
+/** L1096 : `parDepot` 1 quand un seul run doit remplir son dépôt (le sujet du test n'est pas le plafond). */
+function parentMoteur(etat: unknown[], parDepot?: number): string {
   const p = tempDir();
   writeFileSync(join(p, 'etat-dark.json'), JSON.stringify(etat));
   writeFileSync(join(p, 'cadence.yaml'), [
-    'moteur:', '  machines:',
+    'moteur:', ...(parDepot ? [`  parDepot: ${parDepot}`] : []), '  machines:',
     '    - id: dark', "      lancer: 'true'", "      etat: 'cat etat-dark.json'",
   ].join('\n') + '\n');
   return p;
@@ -163,7 +164,7 @@ describe('revue L1107 — majeur 2 : une réponse en retard ne l\'emporte pas su
   });
 
   it('un run en cours au relevé plus récent tient son projet ; un run sans lot de la réponse en retard le tient encore', async () => {
-    const p = parentMoteur([{ projet: 'beta' }]);
+    const p = parentMoteur([{ projet: 'beta' }], 1);
     await project(p, 'alpha', [{ title: 'A1' }]);
     await project(p, 'beta', [{ title: 'B1' }]);
     await project(p, 'gamma', [{ title: 'G1' }]);
@@ -171,8 +172,8 @@ describe('revue L1107 — majeur 2 : une réponse en retard ne l\'emporte pas su
     const tous = JSON.parse((await cad(p, ENV, 'suivant', '--tous', '--json')).out) as T;
     expect(ids(tous)).toEqual(['gamma:L1']);
     expect(tous.skipped).toEqual([
-      { project: 'alpha', reason: 'dépôt tenu : run L1 en cours sur dark (r8)' },
-      { project: 'beta', reason: 'dépôt tenu : run en cours sur dark' },
+      { project: 'alpha', reason: 'dépôt tenu : run L1 en cours sur dark (r8) (1 run au plus par dépôt)', plein: true },
+      { project: 'beta', reason: 'dépôt tenu : run en cours sur dark (1 run au plus par dépôt)', plein: true },
     ]);
   });
 
@@ -191,21 +192,22 @@ describe('revue L1107 — mineurs 2 et 3 non reproduits : deux dossiers de même
     await project(join(p, 'g1'), 'proj', [{ title: 'P1' }]);
     await project(join(p, 'g2'), 'proj', []);
     writeRun(home, join(p, 'g1'), 'r1', { lot: 'L1' });
+    writeRun(home, join(p, 'g1'), 'r2', { lot: 'L9' }); // L1096 : deux runs remplissent le dépôt (moteur.parDepot, 2)
     const tous = async (...x: string[]) => JSON.parse((await cad(p, ENV, 'suivant', '--tous', '--json', '--depth', '2', ...x)).out) as T & { order: { project: string }[] };
     const t = await tous();
     expect(t.order.map((x) => x.project)).toEqual(['g1/proj', 'g2/proj']);
     expect((await tous('--project', 'g2/proj')).reason).toBe('aucun lot tirable du projet g2/proj');
-    expect((await tous('--project', 'g1/proj')).reason).toBe('g1/proj sauté : dépôt tenu : cadence run r1 (L1) vivant');
+    expect((await tous('--project', 'g1/proj')).reason).toBe('g1/proj sauté : dépôt tenu : cadence run r1 (L1) vivant, cadence run r2 (L9) vivant (2 runs au plus par dépôt)');
     expect((await tous('--project', 'proj')).reason).toBe('projet inconnu du tour : proj');
   });
 
   it('un run distant de g1/app (clé moteur:) ne tient que g1/app : le lot L1 de g2/app reste tirable', async () => {
-    const p = parentMoteur([{ id: 'r7', projet: 'g1/app', lot: 'L1' }]);
+    const p = parentMoteur([{ id: 'r7', projet: 'g1/app', lot: 'L1' }], 1);
     await project(join(p, 'g1'), 'app', [{ title: 'App g1' }]);
     await project(join(p, 'g2'), 'app', [{ title: 'App g2' }]);
     const t = JSON.parse((await cad(p, ENV, 'suivant', '--tous', '--json', '--depth', '2')).out) as T;
     expect(ids(t)).toEqual(['g2/app:L1']);
-    expect(t.skipped).toEqual([{ project: 'g1/app', reason: 'dépôt tenu : run L1 en cours sur dark (r7)' }]);
+    expect(t.skipped).toEqual([{ project: 'g1/app', reason: 'dépôt tenu : run L1 en cours sur dark (r7) (1 run au plus par dépôt)', plein: true }]);
   });
 });
 
@@ -215,12 +217,13 @@ describe('revue L1107 — mineur 4 : un seul texte pour le genre du lot et les l
     await project(p, 'alpha', [{ title: 'Commencé', doing: true }]);
     await project(p, 'proj', [{ title: 'Tenu' }]);
     writeRun(home, p, 'r1', { lot: 'L1' });
+    writeRun(home, p, 'r2', { lot: 'L9' }); // L1096 : deux runs remplissent le dépôt
     const s = (await cad(p, ENV, 'suivant')).out.split('\n');
     const t = (await cad(p, ENV, 'suivant', '--tous')).out.split('\n');
-    expect(s[0]).toBe('alpha:L1 · Commencé · en cours sans run ni commit : à reprendre · créneaux libres 2 sur 3');
+    expect(s[0]).toBe('alpha:L1 · Commencé · en cours sans run ni commit : à reprendre · créneaux libres 1 sur 3');
     expect(t[0]).toBe('1. alpha:L1 · Commencé · en cours sans run ni commit : à reprendre');
     const sautes = (x: string[]) => x.filter((l) => l.startsWith('  '));
     expect(sautes(t)).toEqual(sautes(s));
-    expect(sautes(s)).toEqual(['  sauté proj : dépôt tenu : cadence run r1 (L1) vivant']);
+    expect(sautes(s)).toEqual(['  sauté proj : dépôt tenu : cadence run r1 (L1) vivant, cadence run r2 (L9) vivant (2 runs au plus par dépôt)']);
   });
 });

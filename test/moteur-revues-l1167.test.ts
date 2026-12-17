@@ -359,3 +359,78 @@ describe('L1167/t3 — suite de la revue 2 de t2', () => {
     expect(l).toContain(`REVUE alpha:L1 : conforme → ${fichier}`);
   });
 });
+
+// L1096 (second avis Codex) : un `recuperer` coupé (ssh 255 après le push) ne fige plus le lot en « branche introuvable » : la récupération est
+// retentée aux passages suivants (3 essais), la revue l'attend ; la branche arrivée quand même (le réseau est tombé après l'écriture) est relue.
+describe('L1096 — récupération coupée : retentée, la revue l\'attend', () => {
+  /** m1 dont `recuperer` joue `recup.sh` : il rend 255 tant que `coupures` (un compteur) n'est pas à 0, puis pose `lot/L1` dans alpha. */
+  async function montage(coupures: number, brancheMalgreCoupure = false): Promise<string> {
+    const p = await parent(['alpha']);
+    const alpha = join(p, 'alpha');
+    writeFileSync(join(p, 'coupures'), String(coupures));
+    writeFileSync(join(p, 'recup.sh'), [
+      '#!/bin/sh', `n=$(cat ${p}/coupures)`, `echo "$1 $CADENCE_MOTEUR_RUN" >> ${p}/essais`,
+      ...(brancheMalgreCoupure ? [`git -C ${alpha} branch -f lot/L1 cadence/run-r-alpha`] : []),
+      `if [ "$n" -gt 0 ]; then echo $((n-1)) > ${p}/coupures; echo Connection closed >&2; exit 255; fi`,
+      `git -C ${alpha} branch -f lot/L1 cadence/run-r-alpha`, '',
+    ].join('\n'));
+    chmodSync(join(p, 'recup.sh'), 0o755);
+    writeFileSync(join(p, 'cadence.yaml'), [
+      'lead:', '  salon: on', 'moteur:', '  revues: 2', '  machines:',
+      `    - { id: m1, places: 1, lancer: 'true', etat: 'cat etat.json', recuperer: 'sh ${p}/recup.sh {run}' }`, '',
+    ].join('\n'));
+    return p;
+  }
+  /** Lance alpha:L1, pose la branche du run sous un autre nom (le run distant : rien chez le lead tant que `recuperer` n'a pas rapatrié). */
+  async function finiAilleurs(p: string, env: NodeJS.ProcessEnv): Promise<void> {
+    passe(p, T0, env, surPlace(T0));
+    brancheDuRun(p, 'alpha');
+    // le run est distant : sa branche n'a pas l'id du run attendu (cadence/run-<id>) ; seule lot/L1 rapatriée compte
+    writeFileSync(join(p, 'etat.json'), JSON.stringify([{ id: 'r-dark', projet: 'alpha', lot: 'L1', fini: true }]));
+  }
+  const essais = (p: string): number => (existsSync(join(p, 'essais')) ? readFileSync(join(p, 'essais'), 'utf8').trim().split('\n').length : 0);
+
+  it('une coupure : la revue n\'est pas figée en « introuvable », la récupération est rejouée au passage suivant, puis la revue part', async () => {
+    const p = await montage(1);
+    const env = fauxClaude('RAS.\n**VERDICT: conforme**');
+    await finiAilleurs(p, env);
+    const l2 = passe(p, plus(10), env, surPlace(plus(10)));
+    expect(l2).toContain('⚠ récupération de alpha:L1 sur m1 en échec (1/3, nouvel essai au passage suivant) : code 255 : Connection closed');
+    expect(l2.join('\n')).not.toContain('pas de revue pour alpha:L1');
+    expect(lireEtat(home).lances[0]!.revue).toBeUndefined();
+    const l3 = passe(p, plus(11), env, surPlace(plus(11)));
+    expect(essais(p)).toBe(2);
+    // {run} et $CADENCE_MOTEUR_RUN : l'id du run fini, pour pousser sa branche (cadence/run-<id>) — docs/moteur.md
+    expect(readFileSync(join(p, 'essais'), 'utf8')).toBe('r-dark r-dark\nr-dark r-dark\n');
+    expect(l3.join('\n')).toMatch(/revue lancée alpha:L1 \(lot\/L1 [0-9a-f]{9}\)/);
+    expect(lireEtat(home).lances[0]!.recuperation).toBeUndefined();
+    await rendues();
+    // la récupération réussie n'est plus rejouée
+    passe(p, plus(12), env, surPlace(plus(12)));
+    expect(essais(p)).toBe(2);
+  });
+
+  it('trois coupures : abandon dit, la revue dit pourquoi la branche manque', async () => {
+    const p = await montage(9);
+    const env = fauxClaude('RAS.\n**VERDICT: conforme**');
+    await finiAilleurs(p, env);
+    passe(p, plus(10), env, surPlace(plus(10)));
+    passe(p, plus(11), env, surPlace(plus(11)));
+    const l4 = passe(p, plus(12), env, surPlace(plus(12)));
+    expect(essais(p)).toBe(3);
+    expect(l4).toContain('⚠ récupération de alpha:L1 sur m1 en échec (3/3, abandonnée) : code 255 : Connection closed');
+    expect(l4.join('\n')).toContain('pas de revue pour alpha:L1 : branche cadence/run-r-dark ni lot/L1 introuvable');
+    expect(lireEtat(home).lances[0]!.revue?.sans).toContain('récupération en échec 3 fois : code 255 : Connection closed');
+    passe(p, plus(13), env, surPlace(plus(13)));
+    expect(essais(p)).toBe(3);
+  });
+
+  it('le réseau tombe après l\'écriture : la branche est arrivée malgré le code 255, la revue part sans attendre', async () => {
+    const p = await montage(1, true);
+    const env = fauxClaude('RAS.\n**VERDICT: conforme**');
+    await finiAilleurs(p, env);
+    const l2 = passe(p, plus(10), env, surPlace(plus(10)));
+    expect(l2.join('\n')).toMatch(/revue lancée alpha:L1 \(lot\/L1 [0-9a-f]{9}\)/);
+    await rendues();
+  });
+});

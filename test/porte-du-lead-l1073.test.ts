@@ -477,12 +477,15 @@ describe('L1073 (revue) — moteur : la cadence relue avant chaque lancement ; u
     expect(r.out).toContain('machine m1 : 2/2 places prises, dont 1 par un lancement en échec qui a pu démarrer');
   });
 
-  /** dark (une place, ssh coupé : 255 à chaque lancement) et m2 (`places2` places, sain) ; les deux états se lisent (la coupure ne touche que le lancement). */
-  function deuxMachines(places2 = 1): string {
+  /**
+   * dark (une place, ssh coupé : 255 à chaque lancement) et m2 (`places2` places, sain) ; les deux états se lisent (la coupure ne touche que le lancement).
+   * `parDepot` : runs au plus par dépôt (L1096 ; 1 quand un douteux doit tenir son dépôt).
+   */
+  function deuxMachines(places2 = 1, parDepot?: number): string {
     const p = tempDir();
     writeFileSync(join(p, 'etat.json'), '[]');
     const m = (id: string, lancer: string) => [`    - id: ${id}`, `      lancer: 'echo "{machine} {projet}:{lot}" >> ${p}/lances.log; ${lancer}'`, "      etat: 'cat etat.json'"];
-    writeFileSync(join(p, 'cadence.yaml'), ['moteur:', '  machines:', ...m('dark', 'echo Connection closed >&2; exit 255'), ...m('m2', 'true'), `      places: ${places2}`, ''].join('\n'));
+    writeFileSync(join(p, 'cadence.yaml'), ['moteur:', ...(parDepot ? [`  parDepot: ${parDepot}`] : []), '  machines:', ...m('dark', 'echo Connection closed >&2; exit 255'), ...m('m2', 'true'), `      places: ${places2}`, ''].join('\n'));
     return p;
   }
   const etatMoteur = () => JSON.parse(readFileSync(join(home, 'moteur', 'etat.json'), 'utf8')) as { lances: { projet: string; machine: string; douteux?: string }[]; refus: Record<string, number> };
@@ -499,9 +502,9 @@ describe('L1073 (revue) — moteur : la cadence relue avant chaque lancement ; u
   });
 
   it('revue du 12-12 (majeur 2) : la coupure dure, passage suivant pendant la grâce — ni le douteux ni un autre lot de son projet ne part sur m2 (place libre), aucun refus de plus', async () => {
-    const p = deuxMachines(2);
+    const p = deuxMachines(2, 1);
     for (const n of ['alpha', 'beta']) await projet(p, n, 'porte:\n  test: "true"\n');
-    // un 2e lot d'alpha : le projet entier est tenu par le douteux (son dépôt), pas seulement son lot
+    // un 2e lot d'alpha : le projet entier est tenu par le douteux (son dépôt, un run au plus : L1096), pas seulement son lot
     const plan = Plan.load(join(p, 'alpha', '.cadence/raf.yaml'));
     plan.add('Lot alpha 2', '2026-12-10', { estimate: 1 });
     plan.save();

@@ -1009,3 +1009,9 @@
 - 2e revue du 17-12 : dans le journal, `RÉPONDU` rouvre le run (fenêtre de 12 h depuis la réponse), seuls les mots de `JOURNAL_FERME` ferment (avec ou sans suffixe, `QUESTION` compris), un mot inconnu laisse le run ouvert ; machines comparées sans la casse ; la date dite est celle de la source qui donne des runs. Si `moteur-lots.sh` gagne un mot de fin, l'ajouter à `JOURNAL_FERME` (sinon run compté 12 h de trop).
 - Monitor persistant muet 6 h : troisième état, ni « 1 moniteur » ni ligne verte : `? 1 moniteur muet depuis plus de 6 h : … on ne sait pas` (`muteMonitors` dans `format.ts`, passé par `verdictOf` dans `Running.mute`) quand rien d'autre ne vit.
 - Les tests du mod (`plugins/cadence-hud/tests/`) se jouent par `claude plugin test .` depuis le dossier du mod, pas par vitest.
+## Moteur producteur-consommateurs : runs par dépôt, affinité, recuperer rejoué (L1096, D-75)
+
+- `src/lead/suivant-runs.ts` : `RunDuDepot`, `Ailleurs` (projet → runs), `memeRun` (même id, sinon même lot sur la même machine ou machine inconnue d'un côté), `pleinTexte(runs, parDepot)`, `fitsBeside` (recoupement seulement si les deux lots déclarent leurs fichiers), `sansLot` (run sans lot : aucun lot en cours repris).
+- `moteur.parDepot` (2) et `moteur.affinite` (`moteur-config.ts`, `permise`, `parDepotDepuis`) ; `skipped[].plein` : un dépôt plein est une raison valable (`sautes` de moteur.ts le filtre), `attentes` dit les `waiting` après « ; en attente : ».
+- `Lance.recuperation` (moteur-etat.ts, `RECUP_MAX` 3) : `recuperer` rejoué une fois par passage (≥ 1 min), la revue (`demarrer`) attend tant que la branche manque ; `{run}` / `$CADENCE_MOTEUR_RUN` dans les commandes.
+- Tests : test/moteur-producteur-l1096.test.ts, bloc L1096 de test/moteur-revues-l1167.test.ts ; fixtures à `parDepot: 1` quand un run doit tenir son dépôt (L1049, L1073, L1094, L1107).

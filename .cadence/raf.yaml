@@ -7929,6 +7929,21 @@ lots:
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : src/,test/" }
+  - id: L1227
+    title: "Issue #89 (compte pro) : run (Fable, L284, correction 6) tué au délai de 4 h sans commit — 196 lignes de correctif laissées non commitées, coût noté 0,00 $. Critères : commit de sauvegarde (wip, citant le lot) à T-15 min et avant SIGTERM, journalisé ; coût lu même pour une session tuée ; tests ; commit « Refs #89 ». Même famille que nos L1100 et L1214 du 17-12 (travail fait, pas de commit)."
+    status: todo
+    estimate: 0.25
+    created: 2026-12-17
+    notes:
+      - { date: 2026-12-17, text: "fichiers : src/run*, v2/src/run/, test/" }
+  - id: L1228
+    title: "Suite de L1112 (défaut Codex rejoué vrai) : src/repo/gel-release.ts:150 et src/repo/ref-guard.ts:334 — gel manuel gardé puis cadence release : un run qui finit pendant la porte de publication peut avancer main (« merge refusé false » au lieu de true). Critères : test rouge puis vert ; le gel manuel n'empêche plus l'enregistrement de la branche protégée."
+    status: todo
+    estimate: 0.1
+    created: 2026-12-17
+    notes:
+      - { date: 2026-12-17, text: "fichiers : src/repo/gel-release.ts, src/repo/ref-guard.ts, test/" }
+      - { date: 2026-12-17, text: "preuve (Codex, rejouée par le lead) : node -e 'const j=require(\"jiti\").createJiti(process.cwd()+\"/x\",{fsCache:false}),h=j(\"./test/helpers.ts\"),fs=require(\"fs\"),p=h.tempDir(),d=h.gitRepo(p),r=j(\"./src/repo/ref-guard.ts\"),g=j(\"./src/release/release-gel.ts\"),f=p+\"/.cadence/gel-depot\",sha=()=>g.teteAvant(d),test=()=>[g.gelerLaRelease(d,\"1.2.4\",{avant:g.teteAvant(d),now:new Date()}),console.log(\"merge refusé\",Boolean(r.refRefusal(d,sha()+\" \"+next+\" refs/heads/main\",{},()=>({chain:[process.pid],commands:[\"merge\"]}))))],git=(...args)=>require(\"child_process\").execFileSync(\"git\",args,{cwd:d,stdio:\"ignore\"}),next=(h.commit(d,\"release: 1.2.4\"),git(\"switch\",\"-c\",\"run\"),h.commit(d,\"lot\"),sha()),a=[git(\"switch\",\"main\"),fs.mkdirSync(p+\"/.cadence\"),j(\"./src/repo/repo-held.ts\").holdRepo(d,\"run\",\"cadence run x\"),fs.writeFileSync(f,\"\"),test(),fs.unlinkSync(f),test(),h.removeDirSync(p)]'" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

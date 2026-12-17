@@ -172,7 +172,8 @@ describe('L1212 — lecture de --storage-state (sans navigateur)', () => {
     expect(classerOuverture('http://h:1', 'http://h:1/')).toBe('meme');
     expect(classerOuverture('http://h:1/map?z=3', 'http://h:1/map?z=4&lat=2')).toBe('meme');
     // même chemin, une requête nouvelle qui nomme la connexion et un champ de mot de passe (portail à un seul fichier) ; pas si la demandée la
-    // portait déjà ; sans le mot de passe, la requête seule ne dit rien (L1217 : `?login=success` d'une page connectée)
+    // portait déjà ; sans le mot de passe, la requête qui ne fait que la nommer ne dit rien (L1217 : `?login=success` d'une page connectée ;
+    // L1220 : `?action=login` route vers elle, et compte sans mot de passe)
     expect(classerOuverture('http://h:1/index.php', 'http://h:1/index.php?action=login', true)).toBe('connexion');
     expect(classerOuverture('http://h:1/index.php?action=login', 'http://h:1/index.php?action=login&x=1', true)).toBe('meme');
     // un autre chemin : mot de connexion dans le chemin ou l'hôte, ou un champ de mot de passe

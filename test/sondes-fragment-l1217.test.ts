@@ -93,7 +93,8 @@ describe('L1217 — classerOuverture (sans navigateur)', () => {
     // avec un champ de mot de passe visible, c'est un portail à un seul fichier
     expect(classerOuverture('http://h:1/index.php', 'http://h:1/index.php?action=login', true)).toBe('connexion');
     expect(classerOuverture('http://h:1/#/app', 'http://h:1/#/app?action=login', true)).toBe('connexion');
-    expect(classerOuverture('http://h:1/index.php', 'http://h:1/index.php?action=login', false)).toBe('meme');
+    // L1220 : `?action=login` route vers la connexion, mot de passe ou non (un portail qui demande d'abord l'adresse)
+    expect(classerOuverture('http://h:1/index.php', 'http://h:1/index.php?action=login', false)).toBe('connexion');
   });
 
   it('le champ de mot de passe ne fait que rendre « connexion » plus probable : jamais « même page » avec lui quand elle ne l\'est pas sans', () => {

@@ -123,13 +123,43 @@ function fragment(u) {
 const MOTS_CONNEXION = /(^|[/._=&?-])(login|log-in|logon|signin|sign-in|sign_in|connexion|se-connecter|auth|oauth2?|sso|openid-connect|authorize)([/._=&?-]|$)/i;
 
 /**
- * Issue #85 (L1212, L1217) : où une ouverture de `demandee` a abouti. La page est l'origine, le chemin (barre oblique finale ignorée) et, pour une
- * app à routage par fragment, la route de l'ancre (`#/dashboard`) ; la requête et une ancre simple sont ignorées (un routeur ou une vue écrite
- * dans l'adresse, `/map?vue=1#zoom`).
- * 'meme' : la même page, sauf une requête nouvelle qui nomme la connexion (`?action=login`) sur une page qui montre un champ de mot de passe
- * (`motDePasse`) : seule, elle ne dit rien (`?login=success` d'une page connectée). 'connexion' : une autre page dont l'hôte, le chemin ou la route
- * nomme la connexion (`/login`, `login.exemple.fr`, `/oauth2/authorize`, `#/login`), ou qui montre un champ de mot de passe. 'ailleurs' : une autre
- * page sans ce signe (`/` → `/tableau`, `#/dashboard` → `#/accueil`). Le mot de passe ne rend jamais 'meme' : une adresse 'meme' avec lui l'est sans.
+ * L1220 : une clé de requête qui route (`action`, `do`, `mode`, `view`, `task`, `module`, `page`… ; `_task` comme `task`). Sa valeur dit la vue
+ * montrée (`?action=login`, `?option=com_users&view=login`, `?_task=login`) ; celle d'une autre clé ne fait que la nommer (`?from=login`,
+ * `?next=/login`, `?state=login`).
+ */
+const CLES_ROUTE = new Set(['action', 'act', 'a', 'do', 'op', 'cmd', 'mode', 'view', 'vue', 'task', 'module', 'mod', 'controller', 'ctrl', 'c',
+  'page', 'p', 'screen', 'step', 'route', 'r', 'form', 'func']);
+const cleDeRoute = (k) => CLES_ROUTE.has(k.replace(/^_+/, ''));
+
+/** Les paires `clé=valeur` d'une requête (`?…`), clé et valeur décodées, en minuscules : `?Action=LOGIN` et `?action=login` sont la même. */
+function paires(requete) {
+  return [...new URLSearchParams(requete)].map(([k, v]) => [k.toLowerCase(), v.toLowerCase()]);
+}
+
+/**
+ * L1220 : les paires de la requête de `u` (et de celle de sa route de fragment) que la demandée ne portait pas, rangées en deux : `route` celles
+ * qui routent vers la connexion (une clé de routage dont la valeur la nomme, `?action=login`, ou la clé seule sans valeur, `?login`, `?signin=`),
+ * `nom` toutes celles dont la clé ou la valeur la nomme (`?login=success`, `?from=login` comprises). `route` est toujours dans `nom`.
+ */
+function requeteConnexion(a, fa, b, fb) {
+  // JSON et non `k=v` : une clé ou une valeur décodée peut contenir `=` (`?a%3Db=c` et `?a=b%3Dc` ne sont pas la même paire)
+  const avant = new Set([...paires(a.search), ...paires(fa.requete)].map((p) => JSON.stringify(p)));
+  const nouvelles = [...paires(b.search), ...paires(fb.requete)].filter((p) => !avant.has(JSON.stringify(p)));
+  const nom = nouvelles.filter(([k, v]) => MOTS_CONNEXION.test(k) || MOTS_CONNEXION.test(v));
+  const route = nom.filter(([k, v]) => (v === '' && MOTS_CONNEXION.test(k)) || (cleDeRoute(k) && MOTS_CONNEXION.test(v)));
+  return { route: route.length > 0, nom: nom.length > 0 };
+}
+
+/**
+ * Issue #85 (L1212, L1217, L1220) : où une ouverture de `demandee` a abouti. La page est l'origine, le chemin (barre oblique finale ignorée) et,
+ * pour une app à routage par fragment, la route de l'ancre (`#/dashboard`) ; la requête et une ancre simple sont ignorées (un routeur ou une vue
+ * écrite dans l'adresse, `/map?vue=1#zoom`), sauf une paire nouvelle (absente de la demandée) qui parle de la connexion.
+ * 'meme' : la même page, sauf une paire nouvelle qui route vers la connexion (`?action=login`, `?do=login`, `?login` : un portail à un seul
+ * fichier, qui peut demander l'adresse avant le mot de passe : L1220), ou qui la nomme seulement (`?login=success`, `?from=login`) sur une page
+ * qui montre un champ de mot de passe (`motDePasse`) : sans lui, elle ne dit rien (une page connectée). 'connexion' : une autre page dont l'hôte,
+ * le chemin ou la route nomme la connexion (`/login`, `login.exemple.fr`, `/oauth2/authorize`, `#/login`), ou qui montre un champ de mot de
+ * passe ; ou la même page à ces requêtes. 'ailleurs' : une autre page sans ce signe (`/` → `/tableau`, `#/dashboard` → `#/accueil`). Le mot de
+ * passe ne rend jamais 'meme' : une adresse 'meme' avec lui l'est sans.
  */
 export function classerOuverture(demandee, vers, motDePasse = false) {
   let a, b;
@@ -137,8 +167,8 @@ export function classerOuverture(demandee, vers, motDePasse = false) {
   const fa = fragment(a);
   const fb = fragment(b);
   if (a.origin === b.origin && sansBarres(a.pathname) === sansBarres(b.pathname) && fa.route === fb.route) {
-    const nomme = (u, f) => MOTS_CONNEXION.test(u.search) || MOTS_CONNEXION.test(f.requete);
-    return motDePasse && nomme(b, fb) && !nomme(a, fa) ? 'connexion' : 'meme';
+    const q = requeteConnexion(a, fa, b, fb);
+    return q.route || (motDePasse && q.nom) ? 'connexion' : 'meme';
   }
   const signe = MOTS_CONNEXION.test(b.hostname) || MOTS_CONNEXION.test(b.pathname) || MOTS_CONNEXION.test(fb.route);
   return signe || motDePasse ? 'connexion' : 'ailleurs';

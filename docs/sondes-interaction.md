@@ -135,11 +135,12 @@ before the page opens. The path is relative to the current folder.
   or before a journey), and classed:
   - **the same page**: same origin, path and, for an app routed by its anchor, route of the anchor (`#/dashboard`, `#!/dashboard`),
     whatever the query, a plain anchor or a trailing slash (`/map` rewritten `/map?vue=1#zoom` by the app's router, `#/dashboard`
-    rewritten `#/dashboard?onglet=2`): nothing is said. A new query that names sign-in alone is the same page (`?login=success` written
-    by a signed-in page);
+    rewritten `#/dashboard?onglet=2`): nothing is said. A new query that only names sign-in is the same page (`?login=success` written
+    by a signed-in page, `?from=login`);
   - **a sign-in page**: another page whose host, path or anchor route names it (`/login`, `/signin`, `/connexion`, `/auth`,
     `/oauth2/authorize`, `/sso`, `login.…`, `#/login`), or that shows a visible password field; or the same page with a new query that
-    names it and a visible password field (`index.php?action=login`).
+    routes to it, password field or not (a routing key, `action`, `do`, `mode`, `view`, `task`, `module`, `page`…, whose value names
+    sign-in, or a bare `?login`: `index.php?action=login` asking for the address first), or that names it and a visible password field.
     With `--storage-state` (a session refused or expired, or lost during the pass: a control that signs out with a `GET`) it is listed
     as not measured, `page ouverte sur …/login et non sur …/app (1 ouverture(s) sur 2), une page de connexion — session de
     --storage-state refusée ou expirée ?`, and the pass is partial (code 3). Without the option the code is unchanged and a line
@@ -147,9 +148,9 @@ before the page opens. The path is relative to the current folder.
   - **elsewhere**: another page without that sign (`/` rewritten `/tableau`, `#/dashboard` rewritten `#/accueil`, `/app` rewritten
     `/app#/dashboard`): a line `note : page ouverte sur … et non sur …, sans signe de page de connexion`, code unchanged, with or
     without the option. A gateway with neither a sign-in word nor a password field (a single « Continue with … » button) is not
-    recognised: read that note. Nor is a sign-in form shown at the same address, without a redirect, nor a same-page `?action=login`
-    without a password field: the page's own controls are then missing from the report. A route guard that answers after `--charge`
-    (a slow session check) is read before it redirects: raise `--charge`.
+    recognised: read that note. Nor is a sign-in form shown at the same address, without a redirect, nor a same-page query that only
+    names sign-in under another key (`?step=2&from=login`) without a password field: the page's own controls are then missing from the
+    report. A route guard that answers after `--charge` (a slow session check) is read before it redirects: raise `--charge`.
 
   The `--json` field `redirections` lists every opening that was not the same page, `{ vers, fois, connexion }`.
 - The state is the browser's: a cookie for another domain than the page's is not sent, an expired one is dropped (the header counts

@@ -407,6 +407,24 @@ export function ligneHooks(bras, releve) {
   return `${texte.includes('⚠') ? '⚠ ' : ''}${texte}`;
 }
 
+/**
+ * L1184 (revue du 16-12) : ce qui rend le relevé d'un bras invalide comme instrument du banc, même lecture que ligneHooks ; vide quand il est valide.
+ * Une session sans system/init ; un hook chargé dans une partie des sessions, sauf un hook des réglages d'un bras aiguillé dont CHAQUE session a reçu des
+ * hooks de ses réglages (`aiguillees` = `sessions` : chacune a le hook du mode que l'aiguillage lui a choisi, pas celui des autres) ; un bras aiguillé dont
+ * une session n'a reçu aucun hook de ses réglages ; un hook qu'une session devait appeler à coup sûr (`attendu`) et n'a pas appelé.
+ */
+export function hooksInvalides(releve) {
+  const N = releve.sessions, sans = releve.aiguillees === undefined ? 0 : N - releve.aiguillees, aiguille = releve.aiguillees === N;
+  return [
+    ...(releve.sans_init ? [`${releve.sans_init} session(s) sur ${N} sans system/init, hooks non relevés`] : []),
+    ...(sans > 0 ? [`aucun hook des réglages du bras dans ${sans} session(s) sur ${N} (bras aiguillé : --settings illisible ou sans hook)`] : []),
+    ...Object.entries(releve.hooks).sort(([x], [y]) => x.localeCompare(y)).flatMap(([n, x]) => [
+      ...(x.chargees < N && !(aiguille && donneParLeBras(n)) ? [`hook ${n} chargé dans ${x.chargees} session(s) sur ${N}`] : []),
+      ...(x.sessions_appel < x.sessions ? [`hook ${n} appelé dans ${x.sessions_appel} session(s) sur les ${x.sessions} qui le devaient`] : []),
+    ]),
+  ];
+}
+
 // ——— La fiche ———
 const sousLeMinimum = (versions) => [...new Set(versions)].filter((v) => !versionAuMoins(v));
 /** Les sessions d'un bras dont la version n'a pas été relevée : sans system/init (relevé des hooks), ou aucune version lue ; null quand toutes l'ont dite. */

@@ -152,3 +152,30 @@ export function codeFinal(cause, { jouees, court, ids }, encore, err) {
 /** Une preuve telle que la relecture la lit et la rapproche : blancs ramenés à une espace, bouts retirés (revue L1089 : « A B » et
  * « A  B » sont la même preuve ; rapprochées sur leur texte d'origine, deux verdicts contraires validaient les deux témoins). */
 export const preuveLue = (p) => p.replace(/\s+/g, ' ').trim();
+
+// ——— L1184 (revue du 16-12) : le banc complet borné, ce qui ne dépend ni d'une session ni du banc lui-même ———
+/**
+ * Les bancs d'une ligne d'historique : `bancs`, ceux qui ont un résultat, et, s'il y en a, `sautes`, ceux de `ids` (bancs de base du passage) que l'arrêt sur
+ * relecture aveugle perdue n'a pas joués. La garde y lit le court visé (verdict.ts, `duComplet`) : sans `sautes`, un court arrêté après les bancs 1 et 3
+ * passait pour un passage de deux bancs, et son rouge ne levait aucune alerte. Un banc dont une répétition au moins a un résultat (`<banc>#k`) est joué.
+ */
+export function bancsDeLigne(ids, res) {
+  const bancs = res.map((r) => r.banc), joues = new Set(bancs.map((b) => b.replace(/#[^#]*$/, '')));
+  const sautes = ids.filter((b) => !joues.has(b));
+  return sautes.length ? { bancs, sautes } : { bancs };
+}
+/** `--devis` ne lance rien, pas même la construction d'un v2/dist périmé : il le dit et ne rend aucune construction ; sans `--devis`, celle du banc. */
+export function horsDevis(args, io, d) {
+  const c = d.construction;
+  if (!args.includes('--devis')) return c;
+  const vieux = c?.perime(c.repo);
+  if (vieux) io.out(`banc complet : ${vieux.replace(/ : lancer .*$/, '')} ; --devis ne construit rien, le banc devra construire v2 avant de mesurer`);
+  return undefined;
+}
+/** `--devis` montre toujours un devis : quand il n'y a rien à rejouer (`parties` vide) sur un banc borné (`d.rigueur`), il le dit et rend `toutes`,
+ * les parties de --tout, dont le devis suit ; sinon `parties`, telles quelles. */
+export function partiesDuDevis(parties, args, io, d, toutes) {
+  if (parties.length || !d.rigueur || !args.includes('--devis')) return parties;
+  io.out('DEVIS — banc complet : 0 $, aucune session ne partirait (rien à rejouer) ; le devis de --tout :');
+  return toutes;
+}

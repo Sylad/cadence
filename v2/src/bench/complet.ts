@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { Io } from '../io.js';
 import { sequence } from '../sequence/cli.js';
 import { chargerSequence } from '../sequence/sequence.js';
-import { codeFinal, solutionsCourantes } from '../../../scripts/temoins-calibrage.mjs';
+import { codeFinal, horsDevis, partiesDuDevis, solutionsCourantes } from '../../../scripts/temoins-calibrage.mjs';
 import { racineBanc, sequencesDe } from './banc.js';
 import { chargerBras } from './bras.js';
 import { bench, empreinte, PARALLELES, REPO } from './cli.js';
@@ -89,7 +89,7 @@ export async function complet(args: string[], io: Io, d: Deps = DEPS): Promise<n
   const suivi: Io = { ...io, err: (l) => { erreurs.push(l); io.err(l); } };
   const refuser = (cause: string) => { noterRefus(racine, io.now(), cause); return 2; };
   try {
-    const construit = await construireAvant({ sous: 'complet', args, io, suivi, racine, c: d.construction, refuser: () => refuser(erreurs.join(' ')) });
+    const construit = await construireAvant({ sous: 'complet', args, io, suivi, racine, c: horsDevis(args, io, d), refuser: () => refuser(erreurs.join(' ')) });
     if (construit !== null) return construit;
     const code = await mesurer(args, suivi, d, racine);
     return code === 2 ? refuser(erreurs.join(' ') || 'banc refusé (code 2), cause absente du journal') : code;
@@ -143,7 +143,7 @@ async function mesurer(args: string[], io: Io, d: Deps, racine: string): Promise
   if (typeof o === 'number') return o;
   const f = join(racine, 'historique.jsonl'), lire = () => (existsSync(f) ? readFileSync(f, 'utf8').split('\n') : []), hist = lire();
   const emp = d.empreinte?.() ?? 'inconnue';
-  const q = { ids: o.ids, tout: args.includes('--tout'), emp, racine }, parties = aJouer({ ...q, hist, io });
+  const q = { ids: o.ids, tout: args.includes('--tout'), emp, racine }, parties = partiesDuDevis(aJouer({ ...q, hist, io }), args, io, d, [COURT, ...o.ids]);
   if (!parties.length) return rienARejouer(io, d);
   const frequences = ordreParRouges(hist, parties), ordre = frequences.map((f) => f.partie);
   io.out(`banc complet : ${ordre.map((p) => (p === COURT ? 'court' : `séquence ${p}`)).join(', ')} (${PUBLIE.candidat} contre ${PUBLIE.reference})`);

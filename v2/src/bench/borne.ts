@@ -6,7 +6,7 @@
 // se lit dans le relevé de la bande cadence-hud quand il existe, et son absence se dit (compte pro, mini-blue).
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { ajouterHooks, type ReleveHooks } from '../../../scripts/environnement-banc.mjs';
+import { ajouterHooks, hooksInvalides, type ReleveHooks } from '../../../scripts/environnement-banc.mjs';
 import { chargerBanc, listerBancs } from './banc.js';
 import { registreCreneaux, seuilCharge } from './charge.js';
 import { COURT } from './ordre.js';
@@ -159,15 +159,12 @@ export const refusChargeExterne = (externe: number | null, seuil: number): strin
 /** Préfixe des lignes de l'instrument : le pré-vol les dit « instrument invalide », pas « rouge systémique ». */
 export const INSTRUMENT = 'instrument invalide — ';
 
-/** (2) Les hooks d'un bras chargés dans toutes ses sessions : chaque hook chargé dans moins de sessions que le bras n'en a lancé, et chaque session sans
- * system/init (rien n'y est relevé), sont des lignes INSTRUMENT. `releves` : bras → relevés de ses étapes ou bancs, sommés ici. */
+/** (2) Les hooks de chaque bras, relevés dans chacune de ses sessions : une ligne INSTRUMENT par cause de `hooksInvalides` (même lecture que l'en-tête d'environnement) ;
+ * revue du 16-12 : un bras aiguillé donne à chaque session le hook du mode choisi, ce n'est pas un hook « chargé dans 1 session sur 2 ». `releves` : bras → relevés de ses étapes ou bancs, sommés ici. */
 export function hooksIncomplets(nom: string, releves: Record<string, (ReleveHooks | undefined)[]>): string[] {
   return Object.entries(releves).flatMap(([b, rs]) => {
     const r = rs.reduce<ReleveHooks | undefined>((s, x) => ajouterHooks(s, x), undefined);
-    if (!r) return [`${INSTRUMENT}${nom}, bras ${b} : hooks non relevés`];
-    const ici = `${INSTRUMENT}${nom}, bras ${b}`;
-    return [...(r.sans_init ? [`${ici} : ${r.sans_init} session(s) sur ${r.sessions} sans system/init, hooks non relevés`] : []),
-      ...Object.entries(r.hooks).filter(([, x]) => x.chargees < r.sessions).map(([n, x]) => `${ici} : hook ${n} chargé dans ${x.chargees} session(s) sur ${r.sessions}`)];
+    return (r ? hooksInvalides(r) : ['hooks non relevés']).map((c) => `${INSTRUMENT}${nom}, bras ${b} : ${c}`);
   });
 }
 

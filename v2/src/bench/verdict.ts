@@ -356,7 +356,7 @@ function samediCourant(d: Date): string {
 }
 
 type Ligne = { type?: string; sequence?: string; run?: string; repetition?: number; repetitions?: number; date: string; empreinte: string; vert: boolean; hebdo: boolean; frais: number; bancs?: string[]; candidat?: string; reference?: string; modele_candidat?: string; eclair_ok?: boolean;
-  niveau?: string; rouges?: string[]; non_mesurable?: string[]; solution?: string }; // solution : sha de la solution de référence d'une séquence (L1089)
+  niveau?: string; rouges?: string[]; non_mesurable?: string[]; solution?: string; sautes?: string[] }; // solution : sha de la solution de référence d'une séquence (L1089)
 
 /** Au moins une séquence ; pour chaque id, de la première ligne de son dernier run à la fin, toutes les lignes passent `ok` et le run compte exactement `repetitions` lignes (répétition 1..N). */
 function seqOk(seqs: Ligne[], ok: (s: Ligne) => boolean): boolean {
@@ -372,9 +372,11 @@ function seqOk(seqs: Ligne[], ok: (s: Ligne) => boolean): boolean {
  * littéralement comme du plan seul et rend le passage non mesurable ; le banc 6 reste dans l'hebdo. */
 export const BANCS_COURT = ['1', '3', '7'];
 export const LIBELLE_COURT = `${BANCS_COURT.slice(0, -1).join(', ')} et ${BANCS_COURT.at(-1)}`;
-const couvreCourt = (x: Ligne) => BANCS_COURT.every((n) => (x.bancs ?? []).some((id) => banBase(id).split('-')[0] === n));
-/** Un passage du banc complet : banc avec juges couvrant 1, 3 et 7, ou ligne de séquence ; ni micro, ni mécanique, ni éclair. */
-const duComplet = (x: Ligne) => x.type === 'sequence' || (!x.niveau && x.eclair_ok === undefined && couvreCourt(x));
+/** Ces listes de bancs ont tous les numéros du court ; une liste absente ou illisible (pas un tableau, pas des chaînes) n'en donne aucun. */
+const couvre = (...ls: unknown[]) => BANCS_COURT.every((n) => ls.filter(Array.isArray).flat().some((b) => typeof b === 'string' && banBase(b).split('-')[0] === n));
+const couvreCourt = (x: Ligne) => couvre(x.bancs); // le court joué en entier : seul lui publie, ou lève l'alerte d'un court rouge
+/** Un passage du banc complet : ligne de séquence, ou banc avec juges (ni micro, ni mécanique, ni éclair) qui VISAIT 1, 3 et 7 : ses bancs joués, plus ceux que l'arrêt sur relecture aveugle perdue a sautés (`sautes`, L1184, revue du 16-12) ; un court arrêté avant son dernier banc est un rouge du court. */
+const duComplet = (x: Ligne) => x.type === 'sequence' || (!x.niveau && x.eclair_ok === undefined && couvre(x.bancs, x.sautes));
 /** Mise en service de la garde proportionnée, heure de Paris (décision du propriétaire). Les rouges d'avant ont déjà
  * été arbitrés (2.0.3 à 2.0.8 publiées sur dossier) : la règle 1 ne les compte pas. Une constante, pas un réglage. */
 export const GARDE_DEPUIS = '2026-11-15T00:00:00+01:00';
@@ -420,7 +422,7 @@ function gardeEnQuatreRegles(h: Ligne[], empreinte: string, reel: (m: Ligne | un
     const apres = h.slice(h.indexOf(rg) + 1).filter(duComplet);
     return rg.type === 'sequence'
       ? seqOk(apres.filter((y) => y.type === 'sequence' && (y.sequence ?? '') === (rg.sequence ?? '')), (s) => leve(s) && s.vert)
-      : apres.some((y) => y.type !== 'sequence' && leve(y) && y.vert); // leve (L1089) : sans regarder la solution de référence
+      : apres.some((y) => y.type !== 'sequence' && couvreCourt(y) && leve(y) && y.vert); // leve (L1089) : sans regarder la solution de référence
   };
   const enAttente = rouges.filter((rg) => !rejoue(rg));
   // (3) et (4) : l'alerte ne compte pas dans la publication ; seul le banc complet de l'empreinte publie

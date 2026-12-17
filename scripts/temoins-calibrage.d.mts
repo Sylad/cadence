@@ -21,3 +21,9 @@ export function codeFinal(cause: string | null, parties: { jouees: string[]; cou
 export const sansSolutions: <P extends { solutions?: Solutions }>(publie: P | undefined) => P | undefined;
 export const dossierDuLancement: (taches: string) => string;
 export const preuveLue: (p: string) => string;
+/** L1184 : `bancs` joués et, s'il y en a, `sautes` (bancs de base non joués) d'une ligne d'historique. */
+export function bancsDeLigne(ids: string[], res: { banc: string }[]): { bancs: string[]; sautes?: string[] };
+/** L1184 : la construction du banc, ou aucune sous `--devis` (un dist périmé est dit sur `io.out`). */
+export function horsDevis<C extends { repo: string; perime: (repo: string) => string | null }>(args: string[], io: { out: (l: string) => void }, d: { construction?: C }): C | undefined;
+/** L1184 : sous `--devis`, sans rien à rejouer sur un banc borné, `toutes` (après la ligne « DEVIS — … 0 $ ») ; sinon `parties`. */
+export function partiesDuDevis(parties: string[], args: string[], io: { out: (l: string) => void }, d: { rigueur?: unknown }, toutes: string[]): string[];

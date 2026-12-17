@@ -16,7 +16,7 @@ import { libererReglages, type DefBras, type Executeur } from '../session/claude
 import { enteteEnvironnement, environnement, ligneComparaison, modelesExacts, passagePrecedent, versionClaude, type Environnement } from './environnement.js';
 import { fuitesDuBras, trierFuitesReference } from './fuites.js';
 import { refusVersion } from '../../../scripts/environnement-banc.mjs';
-import { solutionsCourantes } from '../../../scripts/temoins-calibrage.mjs';
+import { bancsDeLigne, solutionsCourantes } from '../../../scripts/temoins-calibrage.mjs';
 import { chargerSequence } from '../sequence/sequence.js';
 import { echecDuJuge, etatGit, juger, travailNonLivre, type Jugement } from './juges.js';
 import { preparer } from './preparer.js';
@@ -330,7 +330,7 @@ async function passageVerrouille(o: OptPassage): Promise<Verdict & { eclair_ok?:
   }
   if (o.prevol) return { ...v, resultats: res }; // le pré-vol ne juge que les rouges systémiques, la garde ne le voit pas
   appendFileSync(join(o.racine, 'historique.jsonl'), `${ligneHistorique(v, { date: o.maintenant.toISOString(), empreinte: o.empreinte,
-    candidat: o.cand, reference: o.ref, modele_candidat: bras[o.cand].modele, bancs: res.map((r) => r.banc), hebdo: o.hebdo, frais: new Set(res.filter((r) => r.frais).map((r) => banBase(r.banc))).size,
+    candidat: o.cand, reference: o.ref, modele_candidat: bras[o.cand].modele, ...bancsDeLigne(ids, res), hebdo: o.hebdo, frais: new Set(res.filter((r) => r.frais).map((r) => banBase(r.banc))).size,
     ...(e && { eclair_ok: e.ok }), ...(o.niveau && { niveau: o.niveau }), ...(o.malgreCharge && { malgre_charge: true }), ...marque, duree_s, modeles_exacts: modelesExacts(env) })}\n`);
   o.out(`${titreVerdict(v)} — ${duree_s} s — rapport : ${base}.md`);
   return { ...v, eclair_ok: e?.ok };
@@ -457,7 +457,7 @@ export async function bench(args: string[], io: Io, repo = REPO, machine: Machin
   if (sous === 'bruit') return commandeBruit(racine, reste, io, repo); // bruit.ts ; --paralleles N : en parallèle, à la main, jamais compté (L902)
   const choix = sous === 'lancer' ? (bancs ? { numeros: bancs.split(',') } : null) : Object.hasOwn(SOUS, sous ?? '') ? SOUS[sous!] : null;
   if (choix === null) {
-    io.err('usage : cadence2 bench micro|mecanique|court|hebdo|eclair|lancer --bancs 1,3|bruit [--bancs 3,7] [--paralleles N]|complet|cible [--depuis ref] [--liste]|statut|verifier-publication|comparer <a> <b>|bilan [--semaines N]|ajouter [--candidat c] [--reference r] [--repetitions N] [--paralleles N] [--garder-clones] [--malgre-charge] [--attendre [min]] [--malgre-heure]');
+    io.err('usage : cadence2 bench micro|mecanique|court|hebdo|eclair|lancer --bancs 1,3|bruit [--bancs 3,7] [--paralleles N]|complet|cible [--depuis ref] [--liste]|statut|verifier-publication|comparer <a> <b>|bilan [--semaines N]|ajouter [--candidat c] [--reference r] [--repetitions N] [--paralleles N] [--garder-clones] [--malgre-charge] [--attendre [min]] [--malgre-heure] [--jusquau-bout : court, hebdo, eclair et lancer s\'arrêtent sinon dès que la relecture aveugle est perdue]');
     return 2;
   }
   const soir = choix.niveau === 'mecanique' && !reste.includes('--malgre-heure') ? refusSoir(io.now()) : null; // L937 : le mécanique de semaine, pas après 20 h

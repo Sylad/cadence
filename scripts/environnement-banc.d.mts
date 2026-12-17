@@ -32,5 +32,7 @@ export function nomHook(h: Hook): string;
 export function accepte(h: Hook, evenement: string, nom: string): boolean;
 export function compterHooks(releve: ReleveHooks, declares: Hook[], stdout: string): ReleveHooks;
 export function ajouterHooks(releve: ReleveHooks | undefined, autre: ReleveHooks | undefined): ReleveHooks | undefined;
+/** L1184 : les causes qui rendent le relevé d'un bras invalide comme instrument du banc (vide : valide). */
+export function hooksInvalides(releve: ReleveHooks): string[];
 export function ligneHooks(bras: string, releve: ReleveHooks | undefined): string;
 export function lignesEnvironnement(e: { claude_code: string; bras: Record<string, { versions: string[]; reglages: Record<string, string>; hooks?: ReleveHooks }> }): string[];

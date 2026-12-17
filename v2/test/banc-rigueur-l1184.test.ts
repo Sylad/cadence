@@ -4,13 +4,18 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   avantLancement, budgetDonne, coutPrudent, depense, devis, hooksIncomplets, INSTRUMENT, ligneDevis, lireForfait, partieDe, plafond, refusChargeExterne,
   refusEclair, refusForfait, secretsDuCourt, suiviRelecture, tailleHistorique, type Forfait, type Rigueur,
 } from '../src/bench/borne.js';
 import { horlogeAPas, passage } from '../src/bench/cli.js';
-import { complet, FICHIER_DELAIS } from '../src/bench/complet.js';
+import type { Banc } from '../src/bench/banc.js';
+import { lancerBras } from '../src/bench/bras.js';
+import { resteAJouer, statut } from '../src/bench/verdict.js';
+import { run } from '../src/cli.js';
+import { compterHooks, releveVide, type Hook, type ReleveHooks } from '../../scripts/environnement-banc.mjs';
+import { complet, FICHIER_DELAIS, USAGE_COMPLET, type Construction } from '../src/bench/complet.js';
 import { COURT } from '../src/bench/ordre.js';
 import { prevol } from '../src/bench/prevol.js';
 import type { Executeur } from '../src/session/claude.js';
@@ -150,6 +155,56 @@ describe('l\'instrument d\'abord : secrets, charge externe, hooks de chaque bras
     expect(hooksIncomplets('banc 1', { A: [releve(3, {}, 1)] })).toEqual([`${INSTRUMENT}banc 1, bras A : 1 session(s) sur 3 sans system/init, hooks non relevés`]);
     expect(hooksIncomplets('banc 1', { A: [undefined, undefined], B: [] })).toEqual([`${INSTRUMENT}banc 1, bras A : hooks non relevés`, `${INSTRUMENT}banc 1, bras B : hooks non relevés`]);
   });
+  // Revue du 16-12, majeur 1 : cadence-run est aiguillé. Dans une séquence, l'étape qui a une référence part en mode complet (lecture-obligatoire.mjs),
+  // l'étape sans pièce en mode léger (lecture-obligatoire.mjs --recherche) : deux sessions, chacune a chargé et appelé SON hook. Avant : deux lignes
+  // « instrument invalide … chargé dans 1 session(s) sur 2 », pré-vol rouge à chaque lancement.
+  afterEach(() => { vi.unstubAllEnvs(); });
+  const init = JSON.stringify({ type: 'system', subtype: 'init', session_id: 's1', claude_code_version: '2.1.337', plugins: [] });
+  const fin = JSON.stringify({ type: 'result', subtype: 'success', is_error: false, session_id: 's1', total_cost_usd: 0.1, modelUsage: {}, result: '=== FINI ===\nfait.' });
+  /** Un Read du fil principal ; `hook` : son hook PreToolUse est parti. */
+  const lu = (id: string, hook = true) => [JSON.stringify({ type: 'assistant', message: { id: `m-${id}`, content: [{ type: 'tool_use', id, name: 'Read' }] } }),
+    ...(hook ? [JSON.stringify({ type: 'system', subtype: 'hook_started', hook_name: 'PreToolUse:Read', hook_event: 'PreToolUse' })] : []),
+    JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id }] } })].join('\n');
+  const session = (id: string, hook = true) => [init, lu(id, hook), fin].join('\n');
+  const MATCHER = 'PreToolUse[Edit|Write|MultiEdit|NotebookEdit|Bash|Read|Glob|Grep]';
+  it('séquence, bras aiguillé : étape 1 en mode complet, étape 2 en mode léger, chaque session a chargé et appelé son hook : instrument valide', () => {
+    vi.stubEnv('HOME', dossierTemp('l1184-home-')); vi.stubEnv('CLAUDE_CONFIG_DIR', undefined); vi.stubEnv('CADENCE_BANC_REGLAGES_ADMINISTRES', dossierTemp('l1184-admin-'));
+    const briefs = join(import.meta.dirname, '..', 'briefs'), bras = { nom: 'cadence-run', modele: 'opus', brief: join(briefs, 'bras-A.md'), aiguillage: true };
+    const etape = (id: string, demande: string): ReleveHooks => {
+      const r = dossierTemp('l1184-aig-'), dir = join(r, 'bancs', id), clone = join(r, 'runs', 'x', id, 'c1');
+      mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, 'demande.md'), demande);
+      mkdirSync(join(clone, 'docs', 'normes'), { recursive: true }); writeFileSync(join(clone, 'docs', 'normes', 'centres.md'), '# norme');
+      writeFileSync(join(clone, 'cadence.yaml'), 'references:\n  run:\n    - mots: [centres de pression]\n      docs: [docs/normes/centres.md]\n');
+      const b: Banc = { id, dir, secrets: join(r, 'secrets', id), projet: 't', source: '/s', base: 'abc1234', install: 'true', tests: 'true', visible: false, taille: 'fonction', frais: false, reponses: false };
+      return lancerBras(b, bras, clone, () => ({ stdout: session(id), code: 0 })).claude!.hooks!;
+    };
+    const e1 = etape('e1', 'Ajoute les centres de pression à la carte.'), e2 = etape('e2', 'Renomme le bouton.');
+    expect(Object.keys(e1.hooks)).toEqual([`${MATCHER} lecture-obligatoire.mjs (réglages du bras)`]); // mode complet
+    expect(Object.keys(e2.hooks)).toEqual([`${MATCHER} lecture-obligatoire.mjs --recherche (réglages du bras)`]); // mode léger
+    expect(hooksIncomplets('séquence s1', { A: [releve(1, {}), releve(1, {})], 'cadence-run': [e1, e2] })).toEqual([]);
+  });
+  const hookBras = (commande: string): Hook => ({ source: 'réglages du bras', evenement: 'PreToolUse', matcher: 'Read', commande });
+  const complet1 = hookBras('node "/v2/hooks/lecture-obligatoire.mjs" || exit 2'), leger = hookBras('node "/v2/hooks/lecture-obligatoire.mjs" --recherche || exit 2');
+  const NC = 'PreToolUse[Read] lecture-obligatoire.mjs (réglages du bras)', NL = 'PreToolUse[Read] lecture-obligatoire.mjs --recherche (réglages du bras)';
+  const sessions = (aiguille: boolean, declares: Hook[][], stdouts: string[]) => stdouts.reduce((c, x, i) => compterHooks(c, declares[i], x), releveVide(aiguille));
+  it('les mêmes deux sessions d\'un bras NON aiguillé restent invalides : tous ses bancs reçoivent les mêmes réglages', () => {
+    expect(hooksIncomplets('séquence s1', { A: [sessions(false, [[complet1], [leger]], [session('a'), session('b')])] })).toEqual([
+      `${INSTRUMENT}séquence s1, bras A : hook ${NL} chargé dans 1 session(s) sur 2`, `${INSTRUMENT}séquence s1, bras A : hook ${NC} chargé dans 1 session(s) sur 2`]); // ordre des noms de la fiche
+    expect(hooksIncomplets('séquence s1', { 'cadence-run': [sessions(true, [[complet1], [leger]], [session('a'), session('b')])] })).toEqual([]); // aiguillé : valide
+  });
+  it('bras aiguillé : une session sans aucun hook de ses réglages (--settings illisible) est invalide, et son voisin redevient « chargé dans 1 sur 2 »', () => {
+    expect(hooksIncomplets('séquence s1', { 'cadence-run': [sessions(true, [[complet1], []], [session('a'), session('b')])] })).toEqual([
+      `${INSTRUMENT}séquence s1, bras cadence-run : aucun hook des réglages du bras dans 1 session(s) sur 2 (bras aiguillé : --settings illisible ou sans hook)`,
+      `${INSTRUMENT}séquence s1, bras cadence-run : hook ${NC} chargé dans 1 session(s) sur 2`]);
+  });
+  it('bras aiguillé : un hook donné que sa session devait appeler et n\'a pas appelé est invalide ; l\'aiguillage n\'excuse pas un greffon absent d\'une session', () => {
+    expect(hooksIncomplets('séquence s1', { 'cadence-run': [sessions(true, [[complet1], [leger]], [session('a', false), session('b')])] })).toEqual([
+      `${INSTRUMENT}séquence s1, bras cadence-run : hook ${NC} appelé dans 0 session(s) sur les 1 qui le devaient`]);
+    const greffon = { ...releve(2, { 'SessionStart x (greffon cadence)': 1 }), aiguillees: 2 };
+    expect(hooksIncomplets('banc 1', { 'cadence-run': [greffon] })).toEqual([`${INSTRUMENT}banc 1, bras cadence-run : hook SessionStart x (greffon cadence) chargé dans 1 session(s) sur 2`]);
+    expect(hooksIncomplets('banc 1', { 'cadence-run': [{ ...releve(2, { [NC]: 1 }), aiguillees: 2 }] })).toEqual([]); // même compte, hook des réglages du bras : valide
+    expect(hooksIncomplets('banc 1', { 'cadence-run': [{ ...releve(2, { [NC]: 1 }) }] })[0]).toMatch(/chargé dans 1 session\(s\) sur 2/); // relevé d'avant L1183, sans `aiguillees`
+  });
   it('le pré-vol dit « instrument invalide » (pas « rouge systémique ») et met les lignes de l\'instrument d\'abord', async () => {
     const io = ioTest();
     const cause = await prevol([COURT], io, { court: async () => ['banc 1-a, bras A en échec : x', `${INSTRUMENT}banc 1, bras cadence-run : hook h chargé dans 1 session(s) sur 3`], sequence: async () => [] });
@@ -213,8 +268,8 @@ describe('relecture aveugle hors d\'atteinte (L1184, D-87)', () => {
   };
   const jouer = async (auBout: boolean) => {
     const r = racine(), sortie: string[] = []; jouees.length = 0;
-    const v = await passage({ racine: r, ref: 'A', cand: 'C', hebdo: false, juge: 'opus', horloge: horlogeAPas('2026-11-08T10:00:00Z', 60_000), exec, prep: prep as never,
-      maintenant: new Date('2026-11-08T10:00:00Z'), empreinte: 'e1', home: r, out: (x) => sortie.push(x), auBout });
+    const v = await passage({ racine: r, ref: 'A', cand: 'C', hebdo: false, juge: 'opus', horloge: horlogeAPas('2026-11-22T10:00:00Z', 60_000), exec, prep: prep as never,
+      maintenant: new Date('2026-11-22T10:00:00Z'), empreinte: 'e1', home: r, out: (x) => sortie.push(x), auBout });
     return { r, v, sortie, jouees: [...jouees] };
   };
   it('passage avec juges : deux bancs sur trois préfèrent A, le troisième n\'est pas joué ; SAUTÉ le nomme ; verdict rouge ; ligne d\'historique', async () => {
@@ -224,13 +279,45 @@ describe('relecture aveugle hors d\'atteinte (L1184, D-87)', () => {
       + 'passage arrêté, verdict rouge (--jusquau-bout pour tout jouer) : bancs non joués : 7-c');
     expect(v.vert).toBe(false);
     expect(v.criteres.find((c) => c.nom === 'relecture aveugle')?.ok).toBe(false); // le verdict du sous-ensemble joué rougit sur le même critère
-    expect(JSON.parse(readFileSync(join(r, 'historique.jsonl'), 'utf8').trim())).toMatchObject({ bancs: ['1-a', '3-b'], vert: false });
+    const hist = readFileSync(join(r, 'historique.jsonl'), 'utf8').split('\n');
+    expect(JSON.parse(hist[0])).toMatchObject({ bancs: ['1-a', '3-b'], sautes: ['7-c'], vert: false });
+    // revue du 16-12, majeur 2 : ce court arrêté est un rouge du court pour la garde, l'alerte part (statut, verifier-publication, release, tour)
+    const s = statut(hist, new Date('2026-11-22T12:00:00Z'), 'e1', { C: 'opus' });
+    expect(s.alerte).toMatch(/^banc complet rouge le 2026-11-22 sur l'empreinte e1 \(banc court : relecture aveugle\)/);
+    expect(s.a_rejouer).toEqual(['court']);
   }, 60_000);
   it('--jusquau-bout : les trois bancs se jouent, aucune ligne SAUTÉ', async () => {
-    const { sortie, jouees: j } = await jouer(true);
+    const { r, sortie, jouees: j } = await jouer(true);
     expect(new Set(j.map((x) => x.split('/')[0]))).toEqual(new Set(['1-a', '3-b', '7-c']));
     expect(sortie.some((x) => x.startsWith('SAUTÉ'))).toBe(false);
+    expect(JSON.parse(readFileSync(join(r, 'historique.jsonl'), 'utf8').trim())).not.toHaveProperty('sautes'); // tout est joué : aucun banc sauté à dire
   }, 60_000);
+
+  // Revue du 16-12, majeur 2 : la garde (verdict.ts) lit le court visé. La mesure de la revue : la même ligne rouge avec 1, 3, 7, puis avec 1 et 3 seulement.
+  const MODELES = { 'cadence-run': 'opus' }, T = new Date('2026-12-01T12:00:00Z'), rouge = { vert: false, rouges: ['relecture aveugle'] };
+  const vu = (...h: string[]) => { const x = statut(h, T, 'e1', MODELES); return { alerte: x.alerte, a_rejouer: x.a_rejouer }; };
+  const ALERTE = 'banc complet rouge le 2026-11-30 sur l\'empreinte e1 (banc court : relecture aveugle)';
+  it('garde : un court arrêté (bancs 1 et 3 joués, 7 sauté) lève la même alerte que le court rouge entier ; sans banc sauté, 1 et 3 ne sont pas un court', () => {
+    expect(vu(l(rouge))).toEqual({ alerte: ALERTE, a_rejouer: ['court'] });
+    expect(vu(l({ ...rouge, bancs: ['1-a', '3-b'], sautes: ['7-c'] }))).toEqual({ alerte: ALERTE, a_rejouer: ['court'] });
+    expect(vu(l({ ...rouge, bancs: ['1-a#1', '1-a#2'], sautes: ['3-b', '7-c'] })).a_rejouer).toEqual(['court']); // répétitions, deux bancs sautés
+    expect(vu(l({ ...rouge, bancs: ['1-a', '3-b'] }))).toEqual({ alerte: undefined, a_rejouer: [] }); // bench lancer --bancs 1,3 : pas le court
+    expect(vu(l({ ...rouge, bancs: ['1-a', '3-b'], sautes: ['8-d'] }))).toEqual({ alerte: undefined, a_rejouer: [] }); // lancer --bancs 1,3,8 arrêté : pas le court
+    for (const o of [{ niveau: 'mecanique' }, { eclair_ok: false }]) expect(vu(l({ ...rouge, bancs: ['1-a', '3-b'], sautes: ['7-c'], ...o })).a_rejouer, JSON.stringify(o)).toEqual([]);
+    for (const sautes of [5, '7-c', [7], null]) expect(vu(l({ ...rouge, bancs: ['1-a', '3-b'], sautes })).a_rejouer, JSON.stringify(sautes)).toEqual([]); // champ illisible : ni plantage ni alerte
+  });
+  it('garde : l\'alerte d\'un court arrêté tombe sur un court entier vert écrit après lui, jamais sur une ligne verte à banc sauté ni sur un vert d\'avant', () => {
+    const arrete = l({ ...rouge, bancs: ['1-a', '3-b'], sautes: ['7-c'] });
+    expect(vu(arrete, l({ date: '2026-12-01T10:00:00Z' })).a_rejouer).toEqual([]);
+    expect(vu(l({ date: '2026-11-29T10:00:00Z' }), arrete).a_rejouer).toEqual(['court']);
+    expect(vu(arrete, l({ date: '2026-12-01T10:00:00Z', bancs: ['1-a', '3-b'], sautes: ['7-c'] })).a_rejouer).toEqual(['court']); // un vert qui n'a pas joué le banc 7 ne lève rien
+  });
+  it('garde : la publication reste refusée après un court arrêté, et une ligne verte à banc sauté ne vaut pas un court vert', () => {
+    const court = (...h: string[]) => resteAJouer(h, 'e1', MODELES, []).court;
+    expect(court(l())).toBe(false); // court entier vert : rien à rejouer
+    expect(court(l(), l({ ...rouge, bancs: ['1-a', '3-b'], sautes: ['7-c'] }))).toBe(true);
+    expect(court(l({ bancs: ['1-a', '3-b'], sautes: ['7-c'] }))).toBe(true);
+  });
 });
 
 describe('bench complet borné : devis, refus avant toute session, plafond en route (L1184)', () => {
@@ -348,5 +435,66 @@ describe('bench complet borné : devis, refus avant toute session, plafond en ro
     expect(await complet(['--budget', '60'], io, f.d(r))).toBe(1); // devis : 15 + 20 + 20 (s2 au prix de s1) = 55 ≤ 60
     expect(f.appels.filter((x) => !x.startsWith('prevol'))).toEqual(['court --candidat cadence-run --reference A', 's1', 'statut']);
     expect(io.erreurs.join('\n')).toMatch(/avant la séquence s2 : plafond 60 \$ \(--budget\) : ~47 \$ dépensés, la séquence s2 en coûterait ~20 \$/);
+  });
+});
+
+describe('revue du 16-12, mineurs : aide, usage et --devis (L1184)', () => {
+  const aide = async () => { const io = ioTest(); await run(['help'], io); return io.sortie.join('\n'); };
+  it('l\'aide de cadence2 montre chaque option de l\'usage du banc complet, --budget et --devis compris', async () => {
+    const a = await aide(), options = USAGE_COMPLET.match(/--[a-z-]+/g) ?? [];
+    expect(options).toEqual(expect.arrayContaining(['--budget', '--devis', '--sequences', '--juge', '--tout', '--jusquau-bout']));
+    const ligne = a.split('\n').find((x) => x.includes('bench complet '))!;
+    for (const o of options) expect(ligne, o).toContain(o);
+    expect(ligne).toContain(USAGE_COMPLET.replace('usage : ', ''));
+  });
+  it('l\'aide, l\'usage de bench et la doc disent que court, hebdo, eclair et lancer s\'arrêtent aussi sur la relecture perdue, sauf --jusquau-bout', async () => {
+    expect((await aide()).split('\n').find((x) => x.includes('bench court|hebdo'))).toMatch(/\[--jusquau-bout\].*avec juges \(court, hebdo, eclair, lancer\).*relecture aveugle est perdue, sauf --jusquau-bout/);
+    const io = ioTest({ BENCH_ROOT: dossierTemp('usage-l1184-') });
+    expect(await run(['bench', 'inconnu'], io)).toBe(2);
+    expect(io.erreurs.join('\n')).toMatch(/\[--jusquau-bout : court, hebdo, eclair et lancer s'arrêtent sinon dès que la relecture aveugle est perdue\]/);
+    const doc = readFileSync(join(import.meta.dirname, '..', '..', 'docs', 'v2', 'banc.md'), 'utf8');
+    expect(doc).toMatch(/`bench hebdo`, `bench eclair` et `bench lancer` s'arrêtent de même/);
+  });
+
+  const racine = (hist: string[]) => {
+    const r = dossierTemp('devis-revue-l1184-');
+    bancsDuCourt(r); sequenceSansSortie(r, 's1');
+    writeFileSync(join(r, 'bras.yaml'), 'A:\n  modele: opus\n  brief: b\ncadence-run:\n  modele: opus\n  brief: b\n');
+    writeFileSync(join(r, 'historique.jsonl'), `${hist.join('\n')}\n`);
+    rapportCourt(r, '2026-11-30T10:00:00Z', 15); rapportSequence(r, 'r-s1', 's1', 1, 10);
+    return r;
+  };
+  const deps = (perime: string | null) => {
+    const appels: string[] = [];
+    const construction: Construction = { repo: '/depot', perime: () => perime, nonCommite: () => { appels.push('nonCommite'); return null; },
+      construire: () => { appels.push('construire'); return null; }, relancer: async () => { appels.push('relancer'); return 7; } };
+    return { appels, d: { bench: async (a: string[]) => { appels.push(a.join(' ')); return 0; }, sequence: async (a: string[]) => { appels.push(a[0]); return 0; }, bruit: async () => 0,
+      empreinte: () => 'e1', construction, rigueur: { externe: () => 0, coeurs: () => 8, forfait: () => ({ epuise: false, ligne: 'forfait hebdo : 40 %' }) } } };
+  };
+  const rouges = [l({ vert: false }), seq('s1', { vert: false }), eclair({ date: '2026-12-01T09:00:00Z' })];
+  it('--devis sur un dist périmé : rien n\'est construit ni relancé, le devis sort, 0 ; sans --devis, la construction part', async () => {
+    const r = racine(rouges), f = deps('v2/dist périmé : lancer npm run build'), io = ioTest({ BENCH_ROOT: r, HOME: r });
+    expect(await complet(['--devis'], io, f.d)).toBe(0);
+    expect(f.appels).toEqual([]);
+    expect(io.sortie).toContain('banc complet : v2/dist périmé ; --devis ne construit rien, le banc devra construire v2 avant de mesurer');
+    expect(io.sortie.find((x) => x.startsWith('DEVIS'))).toMatch(/^DEVIS — banc complet : ~35 \$/);
+    const g = deps('v2/dist périmé : lancer npm run build');
+    expect(await complet([], ioTest({ BENCH_ROOT: r, HOME: r }), g.d)).toBe(7); // le code de la relance
+    expect(g.appels).toEqual(['nonCommite', 'construire', 'relancer']);
+    const h = deps(null), io3 = ioTest({ BENCH_ROOT: r, HOME: r });
+    expect(await complet(['--devis'], io3, h.d)).toBe(0);
+    expect(io3.sortie.some((x) => x.includes('ne construit rien'))).toBe(false); // dist à jour : rien à dire
+  });
+  it('--devis quand il n\'y a rien à rejouer : 0 $ dit, puis le devis de --tout, aucune commande ; sans --devis, statut et garde comme avant', async () => {
+    const verts = [l(), seq('s1'), seq('s1', { repetition: 2 }), eclair({ date: '2026-12-01T09:00:00Z' })];
+    const r = racine(verts), f = deps(null), io = ioTest({ BENCH_ROOT: r, HOME: r });
+    expect(await complet(['--devis'], io, f.d)).toBe(0);
+    expect(f.appels).toEqual([]);
+    const i = io.sortie.indexOf('DEVIS — banc complet : 0 $, aucune session ne partirait (rien à rejouer) ; le devis de --tout :');
+    expect(i).toBeGreaterThan(-1);
+    expect(io.sortie.slice(i + 1).find((x) => x.startsWith('DEVIS'))).toMatch(/^DEVIS — banc complet : ~35 \$ .*court ~15 \$.*séquence s1 ~20 \$/);
+    const g = deps(null);
+    expect(await complet([], ioTest({ BENCH_ROOT: r, HOME: r }), g.d)).toBe(0);
+    expect(g.appels).toEqual(['statut', 'verifier-publication']);
   });
 });

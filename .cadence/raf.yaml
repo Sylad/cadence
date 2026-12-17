@@ -7898,6 +7898,34 @@ lots:
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : scripts/branche-du-lot.mjs, test/" }
+  - id: L1223
+    title: "Issue #86 (compte pro) : cadence-hud cesse de publier le contexte en pleine session (appli de bureau, après compactage) — /hud absent, et session context dit « au seuil » sans le dire : l'enchaînement s'arrête en silence. Critères : la publication reprend seule après un compactage (ou le module se réenregistre), et session context distingue « figure périmée, module muet depuis N s → /reload-plugins » d'un vrai seuil atteint ; test ; commit « Refs #86 »."
+    status: todo
+    estimate: 0.25
+    created: 2026-12-17
+    notes:
+      - { date: 2026-12-17, text: "fichiers : src/,plugins/cadence-hud/,test/" }
+  - id: L1224
+    title: "Issue #87 (compte pro) : cadence run --fond — fond-<id>.log ne dit rien après le démarrage. Critères : un battement toutes les 10 min dans le journal (dernier commit, commande en cours et sa durée) ; cadence run --liste marque ⚠ un run sans battement ni commit depuis 30 min ; test ; commit « Refs #87 »."
+    status: todo
+    estimate: 0.25
+    created: 2026-12-17
+    notes:
+      - { date: 2026-12-17, text: "fichiers : src/,v2/src/run/,test/" }
+  - id: L1225
+    title: "Issue #88 (compte pro) : la skill lead (mode salon) cite cadence lead tour --court, que la CLI refuse. Critère : skill et CLI d'accord (option ajoutée si le salon en a besoin, sinon la skill corrigée) ; un test qui vérifie que chaque option de lead tour citée par les skills existe ; commit « Refs #88 »."
+    status: todo
+    estimate: 0.05
+    created: 2026-12-17
+    notes:
+      - { date: 2026-12-17, text: "fichiers : skills/lead/,src/,test/" }
+  - id: L1226
+    title: "Idée du compte pro (17-12) : la ligne « tirables, ressources libres » de lead tour (et lead release) écarte ou marque « dépôt plein » les lots d'un dépôt qui a déjà ses runs (L892, 2 par dépôt) — leur hook Stop relançait chaque tour pour rien. Critère : test avec deux runs vivants dans un dépôt."
+    status: todo
+    estimate: 0.1
+    created: 2026-12-17
+    notes:
+      - { date: 2026-12-17, text: "fichiers : src/,test/" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

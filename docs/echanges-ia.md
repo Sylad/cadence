@@ -25,6 +25,7 @@ List items are one line each: a line break could forge a criterion `- C9 : …`.
 
 The request starts with `Brief (cadence.brief/1)`, then `But :`, `Critères d'acceptation :` (`- C1 : …`), files, out of scope, pieces,
 and the instruction for the JSON report below, naming C1…Cn.
+`cadence run --liste` and the room (salle) name such a run by its `But : …` line, not by the head line every brief shares.
 
 ## 2. The final report (`cadence.rapport/1`)
 
@@ -71,3 +72,8 @@ The review of the correction (2nd pass, closed scope) is asked to check each id 
 
 An id not fixed makes it non-compliant; an id without `suivi`, given twice, or fixed without proof makes it undecided; so does a
 review without a block when the previous one had JSON major defects. A new defect takes an id the previous review did not use.
+
+A major defect still open after a pass (`corrige: false`, no `suivi`, fixed without proof, or no readable block) stays open: the program
+writes, after the review, a `cadence.revue/1` block that carries it **as written**, before the defects of the pass. It is the last block of
+the file, so the next correction receives it and the next review must check its id again. A new defect reusing the id of an open one is
+renamed `<id>-n` (then `<id>-n2`…) in that block. When every previous major defect is fixed and proven, nothing is added.

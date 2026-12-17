@@ -6,6 +6,7 @@ export interface Defaut { id: string; ou?: string; introduit_par_le_lot?: boolea
 export function ecartsBrief(b: unknown): string[];
 export function rendreBrief(b: Brief): string;
 export function consigneRapport(ids: string[]): string;
+export function titreDemande(demande: string | undefined): string;
 export function criteresDeLaDemande(demande: string | undefined): string[];
 export function dernierBloc(t: string | undefined, schema: string): { json?: Record<string, unknown>; illisible?: string } | null;
 export function verifierRapport(j: Record<string, unknown>, attendus?: string[]): { ecarts: string[]; tenus: string[]; nonTenus: string[] };

@@ -4,3 +4,4 @@ export function refusSansIntegration(a: string[]): string | null;
 export const AIDE_SANS_INTEGRATION: string;
 export function refusLancement(a: string[], mots: string[], aide: string): string | null;
 export const AIDE_BRIEF: string;
+export function titreDemande(demande: string | undefined): string;

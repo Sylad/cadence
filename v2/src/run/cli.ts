@@ -17,7 +17,7 @@ import { noteAttente } from '../../../scripts/attente-fin-run.mjs';
 import { detacher, lireReponse, reprendreAuFond, sousVerrou, type Reponse } from '../../../scripts/reponse-fond.mjs';
 import { etatFrais, lignesListePerime, repriseListe } from '../../../scripts/environnement-run.mjs';
 import { relireBrief } from '../../../scripts/relecture-brief.mjs'; // L1009
-import { AIDE_BRIEF, AIDE_SANS_INTEGRATION, optionsLancement, refusLancement, refusSansIntegration } from '../../../scripts/options-run.mjs';
+import { AIDE_BRIEF, AIDE_SANS_INTEGRATION, optionsLancement, refusLancement, refusSansIntegration, titreDemande } from '../../../scripts/options-run.mjs';
 
 /** Ce que --liste dit d'un run en quota (une lecture rejetée dit sa raison) ; reprise seule si un processus vivant attend, sinon attente arrêtée. */
 const quotaListe = (e: Etat, q: Quota, l = nomLimite(q.limite), p = q.reprise ? occupantRun(e.fichier) : null) => (!q.reprise ? (q.raison ? `${l}, ${q.raison} : reprendre : cadence run --reponse ${e.id} "reprends"` : `${l}, heure de reprise illisible : cadence run --reponse`)
@@ -94,7 +94,7 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
           noteTueuse(e, vu), // L897 : une session tuée par sa propre commande (pkill -f…)
           e.nouveautes?.manquante ? `Nouveautés manquante (lot visible ${e.lot})` : '',
           noteAttente(e), r.note].filter(Boolean);
-        out(`${e.id}  ${l.etat}${interrompu ? ` (reprendre : cadence run --reponse ${e.id} "reprends")` : ''}  ${e.demande.split('\n')[0].slice(0, 80)}`
+        out(`${e.id}  ${l.etat}${interrompu ? ` (reprendre : cadence run --reponse ${e.id} "reprends")` : ''}  ${titreDemande(e.demande).slice(0, 80)}`
           + `${notes.map((n) => `  · ${n}`).join('')}${interrompu ? causeListe(e.journal) : ''}`);
         lignesListePerime(e).forEach((x) => out(x)); // la cause et la commande d'un refus pour l'environnement
         if (l.absents) out(`    commits absents de la cible : ${l.absents} — ${e.cible} ; clore en archivant son travail : cadence run --clore ${e.id}`);

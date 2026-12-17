@@ -4,10 +4,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   avecBrief, consigneCorrection, criteresDeLaDemande, defautsMajeurs, dernierBloc, ecartsBrief, ligneRapportJson, lireSuivi, rendreBrief, revueNormalisee,
-  SCHEMA_RAPPORT, SCHEMA_REVUE, verifierRapport,
+  SCHEMA_RAPPORT, SCHEMA_REVUE, titreDemande, verifierRapport,
 } from '../scripts/echanges-ia.mjs';
 import { commandesNommees } from '../scripts/commandes-du-brief.mjs';
 import { fichierRevue, revoir } from '../src/lead/moteur-revues.js';
+import { runDeEtat } from '../src/salle/salle-etapes.js';
 import { tempDir } from './helpers.js';
 
 // L1195 (D-97) : échanges entre IA structurés — brief à champs fixes, rapport JSON, revue JSON, défauts majeurs passés tels quels à la correction.
@@ -196,6 +197,78 @@ describe('revue JSON (cadence.revue/1)', () => {
   });
 });
 
+describe('revue L1195, D1 : un majeur resté ouvert dans `suivi` reste ouvert aux passes suivantes', () => {
+  const ok = (id: string) => ({ id, corrige: true, preuve: 'node bin/x --sec', sortie: 'ok' });
+  const p1 = `projet: p\nlot: L1\nsha: abc1234\npasse: 1\n---\n\n${revue({ defauts: [defaut('D1'), defaut('D2', { scenario: 'le scénario de D2' })] })}`;
+  /** Le fichier de revue tel que le moteur l'écrit : la sortie de la session, puis ce que le programme y ajoute. */
+  const fichier = (sortie: string, precedente: string) => `${sortie}${revueNormalisee(sortie, precedente)}`;
+  const s2 = revue({ verdict: 'non conforme', defauts: [], suivi: [ok('D1'), { id: 'D2', corrige: false }] });
+
+  it('scénario de la revue : D2 non corrigé en passe 2, passe 3 sans majeur dans `defauts` et rien sur D2 : jamais conforme', () => {
+    const p2 = fichier(s2, p1);
+    expect(defautsMajeurs(p2)).toEqual([defaut('D2', { scenario: 'le scénario de D2' })]); // tel quel, l'objet de la passe 1
+    const s3 = revue({ verdict: 'conforme', defauts: [], suivi: [{ id: 'D2', corrige: false }] }, 'conforme');
+    expect(revueNormalisee(s3, p2)).toMatch(/\nVERDICT: non conforme \(revue JSON : D2 de la revue précédente non corrigé\)\n$/);
+    expect(revueNormalisee(revue({ verdict: 'conforme', defauts: [] }, 'conforme'), p2)).toMatch(/VERDICT: indécis \(revue JSON : D2 de la revue précédente non vérifié\)/);
+    // corrigé et prouvé en passe 3 : conforme, et plus rien n'est repris
+    const s3ok = revue({ verdict: 'conforme', defauts: [], suivi: [ok('D2')] }, 'conforme');
+    expect(revueNormalisee(s3ok, p2)).not.toContain('VERDICT:');
+    expect(defautsMajeurs(fichier(s3ok, p2))).toEqual([]);
+  });
+
+  it('la correction 2 reçoit D2 tel quel (consigneCorrection lit le fichier de la passe 2)', () => {
+    const d = tempDir(), f = join(d, 'revue.md');
+    writeFileSync(f, fichier(s2, p1));
+    const c = consigneCorrection([f]);
+    expect(c).toContain('la revue suivante vérifiera chaque id (D2)');
+    expect(c).toContain('"scenario": "le scénario de D2"');
+    expect(c).not.toMatch(/"id": "D1"/);
+  });
+
+  it('chaîne : D2 encore non corrigé en passe 3 reste ouvert en passe 4', () => {
+    const p3 = fichier(revue({ verdict: 'non conforme', defauts: [], suivi: [{ id: 'D2', corrige: false }] }), fichier(s2, p1));
+    expect(defautsMajeurs(p3).map((d) => d.id)).toEqual(['D2']);
+    expect(revueNormalisee(revue({ verdict: 'conforme', defauts: [] }, 'conforme'), p3)).toMatch(/VERDICT: indécis \(revue JSON : D2 de la revue précédente non vérifié\)/);
+  });
+
+  it('sans suivi, ou corrigé sans preuve : repris aussi ; tout corrigé : aucun bloc ajouté, seuls les majeurs neufs de la passe', () => {
+    expect(defautsMajeurs(fichier(revue({ verdict: 'indécis', defauts: [], suivi: [ok('D1')] }), p1)).map((d) => d.id)).toEqual(['D2']);
+    expect(defautsMajeurs(fichier(revue({ verdict: 'indécis', defauts: [], suivi: [ok('D1'), { ...ok('D2'), preuve: '' }] }), p1)).map((d) => d.id)).toEqual(['D2']);
+    const tout = revue({ verdict: 'non conforme', defauts: [defaut('D3')], suivi: [ok('D1'), ok('D2')] });
+    expect(revueNormalisee(tout, p1)).not.toContain('```json');
+    expect(defautsMajeurs(fichier(tout, p1)).map((d) => d.id)).toEqual(['D3']);
+  });
+
+  it('revue de la passe 2 sans bloc lisible : tous les majeurs de la passe 1 restent ouverts', () => {
+    expect(defautsMajeurs(fichier('Tout est corrigé.\nVERDICT: conforme\n', p1)).map((d) => d.id)).toEqual(['D1', 'D2']);
+    expect(defautsMajeurs(fichier('```json\n{"schema": "cadence.revue/1", oups}\n```\nVERDICT: conforme\n', p1)).map((d) => d.id)).toEqual(['D1', 'D2']);
+  });
+
+  it('un défaut neuf qui reprend l\'id d\'un ouvert ne l\'efface pas et n\'est pas perdu : renommé <id>-n (D2-n pris : D2-n2)', () => {
+    const neuf = defaut('D2', { scenario: 'autre chose' });
+    const p2 = fichier(revue({ defauts: [neuf, defaut('D2-n', { classe: 'mineur' })], suivi: [ok('D1'), { id: 'D2', corrige: false }] }), p1);
+    expect(defautsMajeurs(p2)).toEqual([defaut('D2', { scenario: 'le scénario de D2' }), { ...neuf, id: 'D2-n2' }]);
+  });
+});
+
+describe('revue L1195, D2 : un brief se nomme par son but dans les listes', () => {
+  it('deux briefs aux buts différents : deux titres différents ; une demande libre : sa première ligne', () => {
+    expect(titreDemande(rendreBrief({ but: 'A', criteres: ['c'] }))).toBe('But : A');
+    expect(titreDemande(rendreBrief({ but: 'B\nsuite', criteres: ['c'] }))).toBe('But : B');
+    expect(titreDemande('Corrige le bug\nBut : autre')).toBe('Corrige le bug');
+    expect(titreDemande('Brief (cadence.brief/1)')).toBe('Brief (cadence.brief/1)');
+    expect(titreDemande(undefined)).toBe('');
+  });
+
+  it('la salle aussi : la demande d\'un run lancé par --brief est son but', () => {
+    const signaux = { vivant: true, dernier: new Date().toISOString(), maintenant: new Date(), bloqueApresMin: 20, machine: 'm' };
+    const run = (demande: string) => runDeEtat({ id: 'r', repo: '/x/projet', lot: 'L1', etat: 'en-cours', debut: new Date().toISOString(), demande }, signaux)!.demande;
+    expect(run(rendreBrief({ but: 'A', criteres: ['c'] }))).toBe('But : A');
+    expect(run(rendreBrief({ but: 'B', criteres: ['c'] }))).toBe('But : B');
+    expect(run('Corrige\nsuite')).toBe('Corrige');
+  });
+});
+
 describe('passe de correction : les défauts majeurs tels quels', () => {
   it('une pièce de revue à bloc JSON : ses majeurs, objets inchangés, ids, commit de la revue ; le rapport JSON par id', () => {
     const d = tempDir(), f = join(d, 'p-L1.md'), D1 = defaut('D1', { scenario: 'cas "cité" avec\nretour' });
@@ -260,5 +333,17 @@ describe('moteur : la revue jetable lit le JSON', () => {
     const appel1 = readFileSync(b.vu, 'utf8').split('=== appel 0')[1]!;
     expect(appel1).toContain('La revue précédente a ces défauts majeurs : D1.');
     expect(await revoir(b.t(b.commit('z.txt')), b.env, T0, () => {})).toBe('conforme');
+  });
+
+  it('revue L1195, D1 dans le moteur : D2 non corrigé en passe 2, passe 3 « conforme » sans rien sur D2 : indécis, D2 nommé à la passe 3', async () => {
+    const ok = { id: 'D1', corrige: true, preuve: 'node x', sortie: 'ok' };
+    const b = banc([revue({ defauts: [defaut('D1'), defaut('D2')] }), revue({ defauts: [], suivi: [ok, { id: 'D2', corrige: false }] }),
+      revue({ verdict: 'conforme', defauts: [] }, 'conforme')]);
+    const T0 = new Date('2026-12-16T10:00:00Z');
+    expect(await revoir(b.t(b.commit('x.txt')), b.env, T0, () => {})).toBe('non conforme');
+    expect(await revoir(b.t(b.commit('y.txt')), b.env, T0, () => {})).toBe('non conforme');
+    expect(defautsMajeurs(readFileSync(fichierRevue(b.depot, 'L1'), 'utf8')).map((d) => d.id)).toEqual(['D2']);
+    expect(await revoir(b.t(b.commit('z.txt')), b.env, T0, () => {})).toBe('indécis (revue JSON : D2 de la revue précédente non vérifié)');
+    expect(readFileSync(b.vu, 'utf8').split('=== appel 1')[1]).toContain('La revue précédente a ces défauts majeurs : D2.');
   });
 });

@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { basename, isAbsolute, resolve } from 'node:path';
 import type { EtapeRun, RunSalle, StatutRun } from './salle-types.js';
 import { gesteSansSession } from '../../scripts/environnement-run.mjs';
+import { titreDemande } from '../../scripts/echanges-ia.mjs'; // revue L1195 (D2) : un brief se nomme par son but
 
 /** Ce que la salle lit d'un état de cadence run (sous-ensemble de Etat, v2/src/run/run.ts ; v2 ne se lit pas depuis src/). */
 export interface EtatBrut {
@@ -187,7 +188,7 @@ export function runDeEtat(e: EtatBrut, s: Signaux): RunSalle | null {
   const { statut, raison } = statutDuRun(e, s), { etape, etapes } = chaineDuRun(e, statut);
   const fin = statut === 'fini' || (statut === 'bloque' && e.etat !== 'en-cours') ? finDuRun(e) : undefined;
   return {
-    id: e.id, projet: nomDuProjet(e.repo, e.lot), ...(e.lot ? { lot: e.lot } : {}), demande: (e.demande ?? '').split('\n')[0]!.slice(0, 120), machine: s.machine,
+    id: e.id, projet: nomDuProjet(e.repo, e.lot), ...(e.lot ? { lot: e.lot } : {}), demande: titreDemande(e.demande).slice(0, 120), machine: s.machine,
     statut, raison, etape, etapes, debut: e.debut, dernier: s.dernier, ...(fin ? { fin } : {}), ...(e.integre ? { integre: e.integre } : {}),
     ...(e.modele ? { modele: e.modele } : {}), ...(typeof e.cout_usd === 'number' ? { cout: e.cout_usd } : {}),
     // L1061 (revue du 11-12) : un run arrêté avant toute session se relance, --reponse le refuse

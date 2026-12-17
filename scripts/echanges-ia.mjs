@@ -72,6 +72,15 @@ export function criteresDeLaDemande(demande) {
   return ids;
 }
 
+/**
+ * La ligne qui nomme une demande dans une liste (`cadence run --liste`, la salle) : pour un brief, sa ligne « But : … » (la première ligne, la tête
+ * du schéma, est la même pour tous les briefs : revue L1195, D2) ; pour toute autre demande, sa première ligne.
+ */
+export function titreDemande(demande) {
+  const l = String(demande ?? '').split('\n');
+  return (l[0] === TETE_BRIEF ? l.find((x) => x.startsWith('But : ')) : undefined) ?? l[0];
+}
+
 /** Les blocs ```json``` d'un texte, lus, qui portent `schema` ; le dernier compte (une citation plus haut ne remplace pas la réponse). Un bloc illisible : `{ illisible }`. */
 export function dernierBloc(t, schema) {
   const blocs = [...String(t ?? '').matchAll(/^```json[ \t]*\r?\n([\s\S]*?)^```[ \t]*$/gm)].map((m) => m[1]);
@@ -205,16 +214,42 @@ function resumeRevue(j, r, s, attendus) {
  * Sans bloc lisible : rien quand la revue précédente n'avait pas de majeur JSON, sinon un verdict indécis (aucun id n'est vérifié).
  */
 export function revueNormalisee(sortie, precedente = '') {
-  const attendus = defautsMajeurs(precedente).map((d) => d.id), b = dernierBloc(sortie, SCHEMA_REVUE);
+  const avant = defautsMajeurs(precedente), attendus = avant.map((d) => d.id), b = dernierBloc(sortie, SCHEMA_REVUE);
   const r = b?.json ? lireRevueJson(b.json, attendus) : null;
   if (!b || b.illisible || r.majeurs === undefined) {
     const pourquoi = !b ? `sans bloc ${SCHEMA_REVUE}` : b.illisible ?? `${SCHEMA_REVUE} illisible : ${r.ecarts.join(' ; ')}`;
-    return attendus.length ? `\n> revue ${pourquoi}\nVERDICT: indécis (revue JSON absente : ${attendus.join(', ')} de la revue précédente non vérifié)\n`
+    return attendus.length ? `\n> revue ${pourquoi}\n${blocOuverts(avant, [], 'indécis')}VERDICT: indécis (revue JSON absente : ${attendus.join(', ')} de la revue précédente non vérifié)\n`
       : b ? `\n> revue ${pourquoi} : verdict de la ligne VERDICT\n` : '';
   }
   const s = lireSuivi(b.json.suivi, attendus), v = verdictJson(b.json, r, s);
+  const ouverts = avant.filter((d) => s.nonCorriges.includes(d.id) || s.nonVerifies.includes(d.id));
   const ligne = genre(v) === genre(derniereLigneVerdict(sortie)) && derniereLigneVerdict(sortie) ? '' : `VERDICT: ${v}\n`;
-  return `\n> revue JSON (${SCHEMA_REVUE}) : ${resumeRevue(b.json, r, s, attendus)}\n${ligne}`;
+  return `\n> revue JSON (${SCHEMA_REVUE}) : ${resumeRevue(b.json, r, s, attendus)}\n${blocOuverts(ouverts, b.json.defauts, genreMot(v))}${ligne}`;
+}
+
+const genreMot = (v) => ({ n: 'non conforme', c: 'conforme', i: 'indécis' })[genre(v)];
+
+/**
+ * Revue L1195 (D1) : un majeur de la revue précédente resté ouvert (non corrigé, ou sans suivi prouvé) va dans `suivi`, pas dans `defauts` ; sans
+ * ce bloc, la passe suivante ne le verrait plus (ni la correction ni la revue d'après). Le programme écrit donc, après la revue, un bloc
+ * cadence.revue/1 qui le reprend tel quel, devant les défauts de la passe : c'est le dernier bloc du fichier, celui que lisent defautsMajeurs,
+ * consigneCorrection et la revue suivante. Un défaut neuf de la passe qui reprend l'id d'un ouvert est renommé (<id>-n, <id>-n2…) : l'ouvert garde
+ * son id, le neuf n'est pas perdu. Rien quand aucun majeur n'est resté ouvert.
+ */
+function blocOuverts(ouverts, defauts, verdict) {
+  if (!ouverts.length) return '';
+  const pris = new Set([...ouverts.map((d) => d.id), ...(Array.isArray(defauts) ? defauts : []).map((d) => (objet(d) ? d.id : undefined))]);
+  const neufs = (Array.isArray(defauts) ? defauts : []).map((d) => {
+    if (!objet(d) || !ouverts.some((o) => o.id === d.id)) return d;
+    let k = 1;
+    while (pris.has(`${d.id}-n${k > 1 ? k : ''}`)) k++;
+    const id = `${d.id}-n${k > 1 ? k : ''}`;
+    pris.add(id);
+    return { ...d, id };
+  });
+  const j = { schema: SCHEMA_REVUE, verdict, defauts: [...ouverts, ...neufs], reprise: ouverts.map((d) => d.id) };
+  return `> défauts majeurs de la revue précédente encore ouverts : ${ouverts.map((d) => d.id).join(', ')} ; repris par le programme ci-dessous, `
+    + `avec les défauts de cette passe, pour la correction et la revue suivantes\n\`\`\`json\n${JSON.stringify(j, null, 2)}\n\`\`\`\n`;
 }
 
 /** La consigne JSON de la session de revue ; `attendus` : les ids majeurs de la revue précédente à vérifier un par un. */

@@ -837,9 +837,7 @@ export const register: Register = on => {
       const ranked = projectsOf(board.rows)
       const room = bodyRows - decisionLines.length - shippedLines.length - benchShown.length
       const order = ordered && Client && [
-        <Text key="order" dimColor wrap="truncate-end">
-          ordre des projets (priority:) — glisser, ou Alt+↑ / Alt+↓
-        </Text>,
+        <Text key="order" dimColor wrap="truncate-end">ordre des projets (priority:) — glisser, ou Alt+↑ / Alt+↓</Text>,
         <Client key="projects" module="./projects-list.tsx" props={{ projects: ranked.map(r => ({ name: r.project, detail: projectDetail(r), ...projectProgress(r) })) }} width="100%" />,
       ]
       const panel = buildPanel({ ...panelInput!, height: room - (order ? orderNeed : 0), finis: !order })

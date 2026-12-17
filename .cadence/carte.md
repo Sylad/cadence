@@ -1022,3 +1022,10 @@
 - Workflow : `cadence eval <lot>` rejoue (et facture) seulement les cas que cite le refus de `raf done` : jamais rejoués, rouges pour le contenu actuel, ou fichiers changés depuis leur verdict. Un cas déjà vert imprime `L1 · c1 : déjà vert pour le contenu actuel (<sha>), pas rejoué` ; tout vert : `chaque cas a déjà un verdict vert pour le contenu actuel — rien à rejouer`, code 0, rien noté.
 - Décisions : un verdict vert d'un autre lot pour le même contenu vaut (le verdict suit le contenu, pas le lot) ; un rouge pour le même contenu est rejoué (rouge n'est pas vert) ; un fichier non commité d'un cas déjà vert ne bloque pas les autres ; seul un sha complet (40 ou 64 hex) compte dans le registre (`HEAD` vaudrait pour tout contenu). Pas d'option pour tout rejouer (non demandée).
 - Tests : test/eval-lot-l755.test.ts, blocs « L1206 » (preuve Codex rejouée).
+
+## raf attente appliquer : les écritures écartées comptées à part (L1207, suite de L1110)
+
+- Une écriture retirée de l'attente sans être jouée (plan en lecture seule, start ou done sans objet, verdict périmé) rend `ECARTEE`
+  (src/repo/repo-held.ts) : ni comptée appliquée, ni commitée ; une passe qui n'en fait qu'écarter compte comme un progrès (les échouées sont rejouées).
+- Écran : `plan en attente : 0 écriture(s) appliquée(s), 1 écartée(s) (retirée(s) sans rien écrire)` ; « — chacune commitée » seulement si une écriture
+  a été jouée ; seulement des écartées n'est jamais « rien en attente ». Sans écartée, la ligne ne change pas. Test : test/attente-ecartees-l1207.test.ts.

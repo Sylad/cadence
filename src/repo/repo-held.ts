@@ -231,28 +231,39 @@ export function deferPlanWrite(
  */
 interface PendingFailure { echec: string; stop?: string }
 
-type PendingPlay = (argv: string[], later: PendingWrite[], w: PendingWrite) => number | string | PendingFailure;
+/**
+ * Une écriture retirée de l'attente sans être jouée ni commitée (plan en lecture seule, sans objet, verdict périmé) : elle n'est pas comptée
+ * appliquée, la ligne de fin la compte à part (L1207 : « 1 écriture(s) appliquée(s) — chacune commitée » quand rien n'était écrit).
+ */
+export const ECARTEE = Object.freeze({ ecartee: true as const });
+type PendingDiscard = typeof ECARTEE;
+
+type PendingResult = number | string | PendingFailure | PendingDiscard;
+type PendingPlay = (argv: string[], later: PendingWrite[], w: PendingWrite) => PendingResult;
 
 /** `w` dépend-elle de `avant`, restée en échec plus tôt dans la passe (un `raf demande D-n …` derrière le `demande new` qui réserve D-n) ? */
 type PendingRetained = (w: PendingWrite, avant: PendingWrite) => boolean;
 
 /**
- * Joue `all` par passes ; chaque passe rejoue les écritures que la précédente a laissées en échec, tant qu'elle en fait passer une. Rend le
- * nombre jouées, ce qui reste (échouées, retenues, et celles d'après un arrêt), l'erreur de chaque échouée, la raison d'un arrêt (commit refusé) et, pour
- * chaque retenue, l'échouée qui la retient : elle n'est pas jouée tant que celle-ci n'est pas passée. Partagé avec l'essai de la mise en attente (m4).
+ * Joue `all` par passes ; chaque passe rejoue les écritures que la précédente a laissées en échec, tant qu'elle en fait passer ou en écarte une.
+ * Rend le nombre jouées, celui des écartées (ECARTEE, L1207), ce qui reste (échouées, retenues, et celles d'après un arrêt), l'erreur de chaque
+ * échouée, la raison d'un arrêt (commit refusé) et, pour chaque retenue, l'échouée qui la retient : elle n'est pas jouée tant que celle-ci n'est pas passée. Partagé avec l'essai de la mise en attente (m4).
  */
 export function playUntilStuck(all: PendingWrite[], raf: PendingPlay, retained: PendingRetained = () => false):
-  { done: number; queue: PendingWrite[]; failed: Map<PendingWrite, string>; held: Map<PendingWrite, PendingWrite>; stop: string | null } {
+  { done: number; ecartees: number; queue: PendingWrite[]; failed: Map<PendingWrite, string>; held: Map<PendingWrite, PendingWrite>; stop: string | null } {
   const failed = new Map<PendingWrite, string>(), held = new Map<PendingWrite, PendingWrite>();
-  const state = { done: 0, stop: null as string | null };
+  const state: PassState = { done: 0, ecartees: 0, stop: null };
   let queue = all, progress = true;
   while (queue.length && progress && state.stop === null) {
-    const before = state.done;
+    const before = state.done + state.ecartees;
     queue = playPass(queue, raf, { failed, held, retained }, state);
-    progress = state.done > before;
+    progress = state.done + state.ecartees > before;
   }
-  return { done: state.done, queue, failed, held, stop: state.stop };
+  return { done: state.done, ecartees: state.ecartees, queue, failed, held, stop: state.stop };
 }
+
+/** Ce qu'une suite de passes a fait : jouées (`done`), écartées sans rien écrire (`ecartees`, L1207), la raison d'arrêter la suite. */
+interface PassState { done: number; ecartees: number; stop: string | null }
 
 interface PassMemo { failed: Map<PendingWrite, string>; held: Map<PendingWrite, PendingWrite>; retained: PendingRetained }
 
@@ -265,13 +276,14 @@ function heldBehind(w: PendingWrite, kept: PendingWrite[], m: PassMemo): boolean
 }
 
 /** L'erreur d'une écriture jouée qui échoue (`{ echec }` ou un code non nul) ; null quand elle passe (0, ou jouée avec une raison d'arrêt). */
-const failureOf = (r: number | string | PendingFailure): string | null => (typeof r === 'object' ? r.echec : typeof r === 'number' && r !== 0 ? `code ${r}` : null);
+const failureOf = (r: PendingResult): string | null =>
+  (typeof r === 'object' ? ('echec' in r ? r.echec : null) : typeof r === 'number' && r !== 0 ? `code ${r}` : null);
 
 /** La raison d'arrêter la suite : celle d'une écriture jouée (une chaîne) ou d'une échouée qui la donne (`{ echec, stop }`) ; null sinon. */
-const stopOf = (r: number | string | PendingFailure): string | null => (typeof r === 'string' ? r : typeof r === 'object' ? r.stop ?? null : null);
+const stopOf = (r: PendingResult): string | null => (typeof r === 'string' ? r : typeof r === 'object' && 'echec' in r ? r.stop ?? null : null);
 
 /** Une passe : rend les écritures à garder (échouées, retenues derrière une échouée, puis toutes celles d'après un arrêt), dans leur ordre. */
-function playPass(queue: PendingWrite[], raf: PendingPlay, m: PassMemo, state: { done: number; stop: string | null }): PendingWrite[] {
+function playPass(queue: PendingWrite[], raf: PendingPlay, m: PassMemo, state: PassState): PendingWrite[] {
   const next: PendingWrite[] = [];
   for (const [i, w] of queue.entries()) {
     const r = state.stop === null && !heldBehind(w, next, m) ? raf(w.argv, queue.slice(i + 1), w) : null;
@@ -283,7 +295,7 @@ function playPass(queue: PendingWrite[], raf: PendingPlay, m: PassMemo, state: {
       continue;
     }
     m.failed.delete(w);
-    state.done++;
+    state[r === ECARTEE ? 'ecartees' : 'done']++;
   }
   return next;
 }
@@ -295,26 +307,28 @@ function playPass(queue: PendingWrite[], raf: PendingPlay, m: PassMemo, state: {
  * `retained` dit qu'une écriture dépend d'une restée en échec avant elle ; elle n'est pas jouée et reste derrière elle.
  * `first` : des écritures à jouer avant l'attente (les sous-tâches qu'un run de correction clôt), gardées en attente si elles échouent.
  * `raf` reçoit aussi les écritures qui suivent : il peut les réécrire (celles qui visent un D-n réservé puis renuméroté), et la réécriture
- * reste dans l'attente si l'une échoue. Il rend 0, un code ou `{ echec }` quand l'écriture échoue ; une raison (chaîne) quand elle est jouée mais que la
+ * reste dans l'attente si l'une échoue. Il rend 0, un code ou `{ echec }` quand l'écriture échoue ; `ECARTEE` quand il la retire sans la jouer
+ * (comptée à part, L1207) ; une raison (chaîne) quand elle est jouée mais que la
  * suite doit attendre (son commit de plan refusé) : elle est retirée de l'attente, les suivantes y restent sans être jouées. `doneNote` dit ce que
  * deviennent les écritures jouées ; sans elle, la ligne n'en dit rien. Ces trois-là sont les options `o`.
  */
 export function applyPending(root: string, raf: PendingPlay, out: (l: string) => void,
   o: { doneNote?: () => string; first?: PendingWrite[]; retained?: PendingRetained } = {}): number {
-  const { done, left, halt, failed } = withPendingLock(root, () => {
+  const { done, ecartees, left, halt, failed } = withPendingLock(root, () => {
     const all = [...(o.first ?? []), ...readPending(root)];
     const played = playUntilStuck(all, raf, o.retained);
     const rest = all.filter((w) => played.queue.includes(w));
     if (rest.length === 0) rmSync(pendingFile(root), { force: true });
     else writePending(root, rest);
-    return { done: played.done, left: rest, halt: played.stop, failed: leftWhy(rest, played) };
+    return { done: played.done, ecartees: played.ecartees, left: rest, halt: played.stop, failed: leftWhy(rest, played) };
   });
-  if (done === 0 && left.length === 0) {
+  if (done === 0 && ecartees === 0 && left.length === 0) {
     out('rien en attente (déjà appliqué)');
     return 0;
   }
   const why = [halt, ...failed.map((f) => `${f.held ? 'retenue' : 'échec'} de raf ${f.w.argv.join(' ')}`)].filter(Boolean).join(' ; ');
-  out(`plan en attente : ${done} écriture(s) appliquée(s)${left.length ? `, ${left.length} restée(s) en attente (${why})` : ''}${done ? note(o.doneNote?.() ?? '') : ''}`);
+  const discarded = ecartees ? `, ${ecartees} écartée(s) (retirée(s) sans rien écrire)` : '';
+  out(`plan en attente : ${done} écriture(s) appliquée(s)${discarded}${left.length ? `, ${left.length} restée(s) en attente (${why})` : ''}${done ? note(o.doneNote?.() ?? '') : ''}`);
   for (const f of failed) out(`  raf ${f.w.argv.join(' ')} : ${f.why}`);
   if (failed.length) out(`  à régler, puis raf attente appliquer (raf attente les liste ; ${failed.length > 1 ? 'elles restent' : 'elle reste'} en attente jusque-là)`);
   return left.length ? 1 : 0;

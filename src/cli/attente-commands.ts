@@ -8,7 +8,9 @@ import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
 import { OPTIONS_RAF } from '../../scripts/options-raf.mjs';
 import { ARCHIVE_DIR } from '../plan/archive.js';
-import { applyPending, deferPlanWrite, type Holder, holderHere, PENDING_PLAN, type PendingWrite, playUntilStuck, readPending, retainingFiles, retains } from '../repo/repo-held.js';
+import {
+  applyPending, deferPlanWrite, ECARTEE, type Holder, holderHere, PENDING_PLAN, type PendingWrite, playUntilStuck, readPending, retainingFiles, retains,
+} from '../repo/repo-held.js';
 import { isOpen, type Plan, RafError, setPlanNotice, TENU_AILLEURS } from '../plan/plan.js';
 import type { Status } from '../plan/plan-types.js';
 import { playedDry } from '../plan/plan-dry.js';
@@ -126,8 +128,11 @@ function foreignRefused(argv: string[], refus: string[], c: EarlyCtx): string | 
   return `raf ${argv.join(' ')} écarté, il ne passera jamais : ${why.replace(/^raf: /, '')} ; retiré du plan en attente`;
 }
 
-/** Une écriture jouée et commitée par `apply` : son code, son refus (les lignes « raf: »), la raison d'arrêter la suite (commit refusé). */
-interface Played { code: number; refus: string[]; halt: string | null }
+/**
+ * Une écriture jouée et commitée par `apply` : son code, son refus (les lignes « raf: »), la raison d'arrêter la suite (commit refusé) ; `ecartee` :
+ * un verdict périmé, retiré sans rien écrire ni commiter (L1207).
+ */
+interface Played { code: number; refus: string[]; halt: string | null; ecartee?: true }
 type PlayOne = (argv: string[], w: PendingWrite, later: PendingWrite[]) => Played;
 
 /**
@@ -190,15 +195,15 @@ function freshPlan(c: EarlyCtx): Plan | null {
 
 /**
  * Joue une écriture de l'attente ; un verdict (raf review, raf ux) garde l'instant où il a été tapé (verdictQueuedAt, L1140 r2). Un verdict périmé ne
- * passera jamais — resté en attente, cadence run le relisait comme la dernière revue du lot : il est écarté (code 0, rien d'écrit), sa raison dite.
+ * passera jamais — resté en attente, cadence run le relisait comme la dernière revue du lot : il est écarté (ECARTEE, rien d'écrit), sa raison dite.
  */
-function playVerdict<T>(w: PendingWrite, outs: string[], errs: string[], play: () => T): T | 0 {
+function playVerdict<T>(w: PendingWrite, outs: string[], errs: string[], play: () => T): T | typeof ECARTEE {
   verdictQueuedAt(typeof w.date === 'string' && w.date ? new Date(w.date) : null);
   try {
     const code = play(), perime = errs.find((l) => l.startsWith(`raf: ${VERDICT_PERIME}`));
     if (code === 0 || !perime) return code;
     outs.push(`raf ${w.argv.join(' ')} écarté : ${perime.replace(/^raf: /, '')} — retiré du plan en attente`);
-    return 0;
+    return ECARTEE;
   } finally {
     verdictQueuedAt(null);
   }
@@ -217,7 +222,7 @@ function apply(c: EarlyCtx, run: Run, first: PendingWrite[] = []): number {
     const before = commits.before();
     const errs: string[] = [], outs: string[] = [];
     const raw = playVerdict(w, outs, errs, () => run(argv, { ...c.io, out: (l) => outs.push(l), err: (l) => errs.push(l) }));
-    const code = typeof raw === 'number' ? raw : 1;
+    const ecartee = raw === ECARTEE, code = ecartee ? 0 : typeof raw === 'number' ? raw : 1;
     // Un add qui reçoit un autre id que celui annoncé à la mise en attente le dit en tête (L828).
     if (code === 0) {
       const moved = renumbered(w, outs);
@@ -231,6 +236,7 @@ function apply(c: EarlyCtx, run: Run, first: PendingWrite[] = []): number {
     // Les avertissements (cadence.yaml à migrer…) ne sont pas l'échec : la ligne « raf: » du refus seule, quand il y en a une.
     const refus = errs.some((l) => l.startsWith('raf: ')) ? errs.filter((l) => l.startsWith('raf: ')) : errs;
     if (code !== 0) return { code, refus, halt: null };
+    if (ecartee) return { code, refus, halt: null, ecartee };
     const { lines, halt } = commits.commit(argv, before);
     for (const l of lines) c.io.out(l);
     return { code, refus, halt };
@@ -243,19 +249,19 @@ function apply(c: EarlyCtx, run: Run, first: PendingWrite[] = []): number {
       const stale = staleStart(argv, c) ?? staleTaskDone(argv, c) ?? staleLotDone(argv, c);
       if (stale) {
         c.io.out(stale);
-        return 0;
+        return ECARTEE;
       }
       const played = playOne(argv, w, later);
       if (played.code !== 0) {
         const foreign = foreignRefused(argv, played.refus, c);
         if (foreign) {
           c.io.out(foreign);
-          return 0;
+          return ECARTEE;
         }
         if (startsFirst(argv, c, run)) return startThenDone(argv, played.refus, playOne, { w, later }, c);
         return { echec: played.refus.map((l) => l.replace(/^raf: /, '')).join(' ; ') || `code ${played.code}` };
       }
-      return played.halt ?? 0;
+      return played.ecartee ? ECARTEE : played.halt ?? 0;
     }, c.io.out, { doneNote: () => commits.leadDirt ?? 'chacune commitée', first, retained: retainedByFailedNew });
   } finally {
     registryCommittedNext(false);

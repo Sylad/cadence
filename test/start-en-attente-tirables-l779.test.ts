@@ -128,7 +128,7 @@ describe('L779 r1 : un start en attente devenu sans objet ne bloque plus l atten
     const ok = raf(dir, 'attente', 'appliquer');
     expect(ok.code).toBe(0);
     expect(ok.out).toMatch(/raf start L1 sans objet : L1 est déjà doing/);
-    expect(ok.out).toMatch(/2 écriture\(s\) appliquée\(s\)/);
+    expect(ok.out).toMatch(/1 écriture\(s\) appliquée\(s\), 1 écartée\(s\) \(retirée\(s\) sans rien écrire\)/); // L1207 : le start sans objet n'est plus compté appliqué
     expect(readPending(dir)).toEqual([]);
     expect(existsSync(join(dir, PENDING_PLAN))).toBe(false);
     expect(readFileSync(join(dir, '.cadence/raf.yaml'), 'utf8')).toMatch(/après L1/);

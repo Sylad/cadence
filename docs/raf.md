@@ -337,6 +337,9 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   A done refused for another reason (an open subtask, a review) starts nothing and stays pending with its own refusal.
   If the start's commit is refused, the done stays pending and so do the writes after it (`raf done L1 pas joué`); a done
   refused after its start was committed stays pending, its line says the lot is now `doing`.
+  A dropped write (read-only plan, `sans objet`, stale verdict) is not counted as applied (L1207): nothing is written or
+  committed, and the last line counts it apart, `plan en attente : 0 écriture(s) appliquée(s), 1 écartée(s) (retirée(s)
+  sans rien écrire)` — « chacune commitée » only follows when a write was really played.
 - A run closes, when it integrates, an open subtask of its `--lot` only when both hold (L982; L1083, principle changed
   after three reviews): (1) the request names it — its id (`L972/t1`) is cited in the request, shown on the launch
   line — and (2) a commit of the run declares it done by a line of its own in the commit message,

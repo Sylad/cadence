@@ -22,3 +22,7 @@ Règle (Sylvain, « ok reco », 12-12 21 h 04, D-66) : un défaut hors périmèt
 ## L1211 — runs distants du tirage (Codex seul, 17-12, 2 preuves vraies rejouées par le lead)
 - `src/lead/runs-distants.ts:182` : 1) un run r1 connu, la machine ne rend plus que son identifiant après la grâce → `suivant --tous` repropose L1 encore actif ; 2) deux tirages à 10 s d'écart : la réponse tardive du premier réintroduit un run que le relevé plus récent a vu disparaître.
 - Hors de notre usage : la clé `moteur:` (runs des autres machines, L1020) n'est posée dans aucun cadence.yaml du dossier ; notre moteur (scripts/moteur-lots.sh) tient ses délégués lui-même. À reprendre si la clé est posée. Preuves : ~/projects/developpeur/tmp/patchs/preuves-codex-L1211.txt.
+
+## Évals d un lot (17-12, Codex seul, 1 preuve vraie rejouée)
+- src/lot-evals.ts:229 : après un verdict vert, des documents couverts déplacés hors de leur dossier → git ne liste que les destinations, le cas de rejeu est dispensé à tort.
+- Hors usage courant (déplacer des documents couverts après un verdict vert). Preuve : ~/projects/developpeur/tmp/patchs/rejeu-codex-17-12.md (cadence / L1206).

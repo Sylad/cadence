@@ -7619,10 +7619,14 @@ lots:
     created: 2026-12-16
   - id: L1195
     title: "Échanges entre IA structurés (D-97 du dossier parent) : (1) brief de cadence run à champs fixes — but, critères d'acceptation numérotés C1…Cn, fichiers, hors périmètre, pièces ; (2) rapport de fin en JSON (schéma versionné) : chaque critère {id, tenu, preuve: commande rejouable + sortie}, tests joués, non vérifié, hors lot ; (3) revue (code-reviewer) en JSON : verdict + défauts {où, introduit_par_le_lot, usage_normal, scénario, preuve, sortie, classe}, majeur seulement si les trois ; (4) la passe de correction reçoit les défauts majeurs tels quels, et sa revue vérifie chaque id. Tests de schéma ; rien de propre à notre dossier (compte pro)."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-16
-    review: { date: 2026-12-17, verdict: "non conforme : revue auto eb77757beb49463e25e66a4ce287741c8ee781df (.cadence/revues/cadence-L1195.md), reporté sur main 29bb63faa", commit: 29bb63faaac065617af16806289b3b847f695acb, time: "07:48" }
+    review: { date: 2026-12-17, verdict: "conforme : revue auto 220bce4660cfa269812cb9ec5b051f5ca2855b18 (.cadence/revues/cadence-L1195.md), reporté sur main b6715d522", commit: b6715d522af35a71276240968bfc7e8ee120f663, time: "09:15" }
+    prior_reviews:
+      - { date: 2026-12-17, verdict: "non conforme : revue auto eb77757beb49463e25e66a4ce287741c8ee781df (.cadence/revues/cadence-L1195.md), reporté sur main 29bb63faa", commit: 29bb63faaac065617af16806289b3b847f695acb, time: "07:48" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1196
     title: "Veille #81 (14-12) : les hooks reçoivent le modèle et la fenêtre de contexte — le hook de lecture intégrale et la mesure de L1088 lisent la fenêtre réelle à chaque appel au lieu d'une valeur fixe. Mesure : plus aucune fenêtre codée en dur dans hooks/ ni v2/."
     status: todo
@@ -7650,6 +7654,11 @@ lots:
     created: 2026-12-17
   - id: L1201
     title: "cadence deliver --sha <lot> sur un site qui se construit à la tête poussée (Pages, ci: none) : le contrôle cherche la version du sha du lot alors que le site sert la tête, un commit de plan seul au-dessus → échec après 600 s (claude-code-codex L141, 17-12). Accepter la version de la tête quand les commits entre le sha et elle ne touchent que le plan, et le dire. Mesure : 0 échec de contrôle de version sur une tête plan seul."
+    status: todo
+    estimate: 0.25
+    created: 2026-12-17
+  - id: L1202
+    title: "Cas d'éval deliver-sha instable : 0,67 au passage et au rejeu sur L1186 (17-12 08 h 28, lot qui ne touche que « lead jour » de docs/lead.md), puis 3/3 vert au rejeu suivant ; il a bloqué raf done d'un lot conforme et coûté un geste du lead. Mesurer sa variance (10 passages au même sha) et soit durcir la consigne de --sha dans docs/lead.md, soit ne compter le cas que pour les lots qui touchent la livraison. Mesure : 0 raf done refusé par deliver-sha sur un lot qui ne touche pas la livraison."
     status: todo
     estimate: 0.25
     created: 2026-12-17

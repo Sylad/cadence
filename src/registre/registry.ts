@@ -225,6 +225,12 @@ export const realPath = (path: string): string => {
  */
 export const runRepo = (r: LiveRun): string => realPath(r.depot ?? depotPrincipal(r.repo));
 
+/**
+ * Les dossiers d'où tourne un run (L1216) : son worktree ou son clone, tel qu'inscrit et chemin réel. Une étiquette qui cite le worktree
+ * `mapui-dev` d'un run de mapui nomme ce run : sinon le hold passe et le run compte deux fois.
+ */
+const runDirs = (r: LiveRun): string[] => [...new Set([resolve(r.repo), realPath(r.repo)])];
+
 /** Le dépôt dont relève la session d'un `lead hold` (L1204). */
 interface HoldScope {
   /** La racine du dépôt de `--projet` : seul un run de ce dépôt est nommé par son lot. */
@@ -240,12 +246,13 @@ const repoIs = (repo: string, name: string): boolean => {
 };
 
 /**
- * Les dépôts que l'étiquette nomme (L1204) : projets du dossier du lead et dépôts des runs vivants, hors noms qui sont aussi l'id ou le lot
+ * Les dépôts que l'étiquette nomme (L1204) : projets du dossier du lead, dépôts des runs vivants et dossiers d'où ils tournent (L1216), hors noms qui sont aussi l'id ou le lot
  * d'un run cité — « revue-L304 » ne nomme pas un projet qui s'appellerait L304, il nomme le lot.
  */
 export function reposNamed(label: string, runs: LiveRun[], projects: string[]): Set<string> {
   const ids = new Set(runs.flatMap((r) => (r.lot ? [r.id, r.lot] : [r.id])));
-  return citedNames(label, [...projects, ...runs.map((r) => basename(runRepo(r)))].filter((n) => !ids.has(n)));
+  const names = runs.flatMap((r) => [runRepo(r), ...runDirs(r)].map((p) => basename(p)));
+  return citedNames(label, [...projects, ...names].filter((n) => !ids.has(n)));
 }
 
 /**
@@ -253,7 +260,8 @@ export function reposNamed(label: string, runs: LiveRun[], projects: string[]): 
  * le tenir aussi par `lead hold` le compterait deux fois (1 run + un hold qui le nomme → « 1 sur 3 » au lieu de 2).
  * L'id d'un run est unique sur la machine : toujours comparé. Un id de lot ne l'est que dans son dépôt (L1204, issue #83 : L304 de
  * canopy-geoserver bloquait revue-L304-mapui) : il n'est comparé qu'aux runs du dépôt de la session — `scope.repo` (--projet), sinon les
- * dépôts que l'étiquette cite par leur nom ; une étiquette qui n'en cite aucun reste comparée à tous (le dépôt n'est pas connu).
+ * dépôts que l'étiquette cite par leur nom, ou par le nom du worktree ou du clone d'où le run tourne (L1216) ; une étiquette qui n'en cite aucun
+ * reste comparée à tous (le dépôt n'est pas connu).
  */
 export function runNamedBy(label: string, runs: LiveRun[], scope: HoldScope = {}): LiveRun | undefined {
   const byId = runs.find((r) => cites(label, r.id));
@@ -265,7 +273,9 @@ export function runNamedBy(label: string, runs: LiveRun[], scope: HoldScope = {}
   }
   const named = reposNamed(label, runs, scope.projects ?? []);
   if (named.size === 0) return byLot[0];
-  return byLot.find((r) => [...named].some((n) => repoIs(runRepo(r), n)));
+  const cited = (paths: string[]) => [...named].some((n) => paths.some((p) => repoIs(p, n)));
+  // le dépôt nommé d'abord, puis le dossier d'où le run tourne (L1216) : un dépôt mapui-dev qui sert L304 passe avant un worktree mapui-dev de mapui
+  return byLot.find((r) => cited([runRepo(r)])) ?? byLot.find((r) => cited(runDirs(r)));
 }
 
 /** Les sessions qui prennent un créneau : sessions du lead inscrites et runs vivants de `cadence run`. Le `outside` de `freeSlots`. */

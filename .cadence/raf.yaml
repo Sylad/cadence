@@ -7789,11 +7789,14 @@ lots:
       - { date: 2026-12-17, text: "fichiers : src/cli.ts (aiguillage sondes) et le module de cadence sondes (L778), docs/" }
   - id: L1213
     title: "Porte : workers selon la charge faux sous un quota CPU (scripts/workers-charge.mjs workersSelonCharge). Vu le 17-12 sur dark-blue : run borné à 6 CPU par un scope systemd (cpu.max 600000 100000), loadavg de toute la machine 11,5 (24 cœurs, prod comprise) comparée aux 6 CPU → « 0 cœur libre », plancher 1 worker, portes de L1204 et L1209 au-delà de 30 min sur une machine aux deux tiers libre. Corriger : quand les cœurs vus par le run (quota cgroup ou affinité) sont moins que ceux de la machine, les cœurs libres = min(cœurs du run, cœurs de la machine − charge). Critères : 1) 6 CPU de quota, 24 cœurs, charge 11,5 → part pleine (3) ; 2) 6 CPU, 24 cœurs, charge 23 → plancher ; 3) machine sans quota : comportement inchangé ; 4) la raison imprimée nomme les deux nombres de cœurs ; 5) tests de ces cas."
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : scripts/workers-charge.mjs, src/porte/workers.ts, src/verify/verify-gate.ts, test/" }
+    review: { date: 2026-12-17, verdict: "conforme : revue auto aec8829d10fab429e0ed6ce6175988c6acd26145 (.cadence/revues/cadence-L1213.md), reporté sur main c78312ef", commit: c78312efdeb9a1b33130bc6b077d9349ae729267, time: "14:52" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1214
     title: "Suite de L1208 (D-100 ; défaut Codex rejoué par le lead le 17-12, preuve vraie : ~/projects/developpeur/tmp/patchs/preuves-codex-L1208.txt) : salle-etapes.ts:102 compare l'âge d'une porte au délai fixe de 90 min, alors qu'à peu de workers le délai réel de ses commandes est allongé (delaiSelonWorkers, jusqu'à ×4 ; 120 min dans la preuve) → un run vivant dit « bloqué » à 95 min. Prendre le délai réel de la porte (celui que la ligne « porte du run » imprime). Critère : la preuve rejouée rend « vol » à 95 min et « bloque » au-delà de 120 ; un test."
     status: todo

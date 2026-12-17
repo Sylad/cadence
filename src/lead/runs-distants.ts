@@ -6,7 +6,7 @@ import { dirname } from 'node:path';
 import type { Lot } from '../plan/plan.js';
 import type { TourEntry } from './lead.js';
 import { trouverMoteur, type ConfigMoteur } from './moteur-config.js';
-import { enCours, enGraceNonVus, etatMachine, projetsParRacine, type EtatMachine, type RunVu } from './moteur-machines.js';
+import { enCours, enGraceNonVus, etatMachine, projetsParRacine, vuSur, type EtatMachine, type RunVu } from './moteur-machines.js';
 import { cleLot, lancementVivant, lireEtat, minutesEntre } from './moteur-etat.js';
 import { garderRunsVus, lireRunsVus, type RunVuGarde } from './finis-vus.js';
 import { ajouterRun, type Ailleurs, type RunDuDepot } from './suivant-runs.js';
@@ -65,7 +65,12 @@ export function runsDistants(parent: string, entries: TourEntry[], o: { env: Nod
   }
   noterIllisibles(r, vues, etat, vus);
   garderRunsVus(o.home, lus);
-  noterLances(r, etat, cfg.grace, o.now);
+  // L1211 : ce que chaque machine dit d'un lot lancé par le moteur, la grâce passée (une machine `etat: registre` : les runs vivants du registre)
+  const parMachine = new Map<string, EtatMachine>(vues);
+  for (const m of cfg.machines.filter((x) => x.etat.trim() === 'registre')) {
+    parMachine.set(m.id, etatMachine(m, { cwd: dirname(file), env: o.env, home: o.home, projets }));
+  }
+  noterLances(r, etat, { grace: cfg.grace, now: o.now, vues: parMachine });
   return r;
 }
 
@@ -143,22 +148,50 @@ function noterRun(r: RunsDistants, machine: string, run: RunVu, etat: Etat): voi
 
 /**
  * Les lots lancés par le moteur (son état, posé au lancement) : pendant la grâce, sa machine ne le montre pas encore, il compte dans son dépôt ;
- * après, absent de sa machine ou marqué fini, son run est fini : il attend d'être récupéré et intégré, jamais repris. Un lancement en échec
+ * après, marqué fini ou absent de sa machine lue, son run est fini : il attend d'être récupéré et intégré, jamais repris. L1211 : la grâce passée,
+ * un lot que sa machine montre encore en cours (`vuEnCours` : déjà compté dans son dépôt par le relevé) tourne, il n'est pas « fini, à
+ * récupérer » ; sur une machine illisible, on ne sait pas : incertain, compté dans son dépôt, ni repris ni tiré. Un lancement en échec
  * qui a pu démarrer (`douteux`) tient son dépôt pendant la grâce comme un autre ; après, jamais vu, il n'a rien à récupérer. Un lot en
  * lancement (sa commande `lancer` joue, son passage vit) tient son dépôt quelle que soit la grâce et n'est jamais « fini » ; resté « en
  * lancement » après la mort de son passage, il est traité comme un douteux (le passage suivant le reprend ainsi).
  */
-function noterLances(r: RunsDistants, etat: Etat, grace: number, now: Date): void {
+function noterLances(r: RunsDistants, etat: Etat, o: { grace: number; now: Date; vues: Map<string, EtatMachine> }): void {
   for (const l of etat.lances) {
     const a = `${l.a.slice(11, 16)} UTC`;
-    const cle = cleLot(l.projet, l.lot);
     const vivant = lancementVivant(l);
-    if (!l.fini && (vivant || minutesEntre(l.a, now) < grace)) {
-      const quoi = vivant ? `${l.lot} en lancement sur ${l.machine} depuis ${a}` : `${l.lot} lancé sur ${l.machine} à ${a}`;
-      ajouterRun(r.ailleurs, l.projet, { lot: l.lot, ...(l.run ? { id: l.run } : {}), machine: l.machine, quoi });
-    } else if (!l.douteux && !l.enLancement && !r.finis.has(cle)) r.finis.set(cle, `lancé sur ${l.machine} à ${a} par le moteur, run fini`);
+    if (!l.fini && (vivant || minutesEntre(l.a, o.now) < o.grace)) {
+      ajouterLance(r, l, vivant ? `${l.lot} en lancement sur ${l.machine} depuis ${a}` : `${l.lot} lancé sur ${l.machine} à ${a}`);
+    } else if (!l.douteux && !l.enLancement && !r.finis.has(cleLot(l.projet, l.lot))) apresGrace(r, l, a, l.fini ? undefined : o.vues.get(l.machine));
   }
 }
+
+type LanceLu = Etat['lances'][number];
+
+/** Un lot lancé par le moteur, compté dans son dépôt (`ajouterRun` le reconnaît s'il y est déjà, par le relevé de sa machine ou le registre local). */
+const ajouterLance = (r: RunsDistants, l: LanceLu, quoi: string): void =>
+  ajouterRun(r.ailleurs, l.projet, { lot: l.lot, ...(l.run ? { id: l.run } : {}), machine: l.machine, quoi });
+
+/**
+ * L1211 : un lot lancé, la grâce passée, d'après ce que montre sa machine (`v`, absente : lot marqué fini, ou machine retirée de la clé) : en
+ * cours, il tourne ; machine illisible, incertain (sauf si son dernier relevé gardé le montrait déjà en cours : `noterIllisibles` l'a dit) ;
+ * sinon fini, à récupérer.
+ */
+function apresGrace(r: RunsDistants, l: LanceLu, a: string, v: EtatMachine | undefined): void {
+  const cle = cleLot(l.projet, l.lot);
+  if (v && !('erreur' in v)) {
+    if (vuSur(l, v.runs)) return ajouterLance(r, l, `${l.lot} lancé sur ${l.machine} à ${a}, en cours`);
+    if (vuEnCours(r.ailleurs, l)) return;
+  } else if (v) {
+    if (vuEnCours(r.ailleurs, l)) return;
+    r.incertains.set(cle, `${l.lot} lancé sur ${l.machine} à ${a}, machine illisible : fini ou non, à vérifier sur ${l.machine} avant de relancer`);
+    return ajouterLance(r, l, `${l.lot} lancé sur ${l.machine} à ${a}, machine illisible`);
+  }
+  r.finis.set(cle, `lancé sur ${l.machine} à ${a} par le moteur, run fini`);
+}
+
+/** L1211 : un run en cours déjà compté dans le dépôt du lot lancé, vu sur sa machine : par l'id de son run quand il est connu, sinon par son lot. */
+const vuEnCours = (a: Ailleurs, l: { projet: string; lot: string; run?: string; machine: string }): boolean =>
+  (a.get(l.projet) ?? []).some((x) => x.machine === l.machine && (l.run ? x.id === l.run : x.lot === l.lot));
 
 /**
  * Les runs vivants d'une machine (L1049) : ceux que montre son état, et à part les lots que le moteur y a lancés pendant la grâce sans

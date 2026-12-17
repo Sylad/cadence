@@ -7768,12 +7768,14 @@ lots:
       - { date: 2026-12-17, text: "fichiers : templates/salle/salle.css, test/salle-*.test.ts" }
   - id: L1211
     title: "Suite de L1096 (défauts Codex rejoués par le lead le 17-12, 3 sur 3 reproduits, preuves dans ~/projects/developpeur/tmp/patchs/preuves-codex-L1096.txt) : 1) suivant-runs.ts:134 — deux lots du même dépôt qui déclarent la même ressource uses: sont lancés ensemble (L2 lancé sur dark à côté de L1) ; 2) moteur-corrections.ts:58 — la correction de L2 est lancée pendant que L1 travaille sur le même fichier déclaré (fichiers :) ; 3) suivant.ts:88 — suivant --tous annonce « run fini, à récupérer » un run lancé il y a 10 min et encore actif sur sa machine, et propose L2 à côté. Critères : chaque preuve rejouée donne le comportement attendu (L2 non lancé, correction non lancée, run dit en cours), un test par cas."
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : src/lead/suivant-runs.ts, src/lead/moteur-corrections.ts, src/lead/suivant.ts, test/" }
-    review: { date: 2026-12-17, verdict: "conforme : revue auto 4cc8faca9b01408cf1fca19a189dd12b8a9349f1 (.cadence/revues/cadence-L1211.md), reporté sur main 46da37697", commit: 46da376972b55cd5dc8377e4dfd388c5f154f658, time: "14:15" }
+    review: { date: 2026-12-17, verdict: "conforme — revue auto 4cc8faca9 (Claude conforme ; 2 défauts Codex seul rejoués vrais, hors usage : runs distants, clé moteur: posée nulle part → .cadence/dette.md). Commit 394b1f16 = dette seule, sans code.", commit: ea335db6531cab85bdd3a7ad2e7f3ef1a0366595, time: "14:47" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1212
     title: "Ticket du compte pro (issue #85) : cadence sondes <url> ouvre la page sans session ; derrière une passerelle à connexion (Meerkat), il mesure la page de connexion et les sondes d'interaction ne sont pas jouées. Ajouter --storage-state <fichier> (état Playwright déjà produit par un test de connexion), chargé dans le contexte du navigateur. Critères : 1) avec --storage-state, une page qui exige un cookie de session est mesurée connectée (test sur un petit serveur local qui redirige vers /login sans cookie) ; 2) sans l'option, comportement inchangé ; 3) fichier absent ou illisible → message clair, code 2 ; 4) doc de cadence sondes mise à jour ; 5) commit avec « Fixes #85 ». Hors périmètre : --login <script> (à proposer si le pro le redemande)."
     status: todo

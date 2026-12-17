@@ -6941,13 +6941,15 @@ lots:
     created: 2026-12-07
   - id: L1096
     title: "Moteur producteur-consommateurs (D-75 du registre parent, Sylvain 07-12 : « ça doit enchaîner… seule la dispo des consommateurs devrait ralentir la mécanique ») : cadence suivant --tous rend la liste ordonnée des lots tirables (un par dépôt libre) et voit les runs délégués (mini-blue, dark-blue, cadence:L1081) ; un lot en revue ou rendu ne bloque plus son projet (le suivant du même plan est proposé) ; un run délégué fini s'intègre seul sur main comme un run local. Vécu 07-12 : 154 TROU pour 23 LANCÉ, 402 mentions « lancé, à intégrer », doublon L261 (lead + moteur). Mesure : lignes TROU avec un lot tirable = 0 sur deux jours"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-07
     notes:
       - { date: 2026-12-07, text: "07-12 16 h 50 (Sylvain : « avec les worktree et les branches git, il n'y a plus de raison de bloquer ») : cadence suivant saute encore un dépôt tenu par un cadence run vivant (src/lead/suivant.ts, repoHeldReason) et le moteur L1081 dit « un run tient son dépôt » — c'est la source du « un lot par dépôt » qui revient. Retirer cette règle pour les runs (garder porte, livraison, banc, tâche locale), borner par un plafond par dépôt réglable." }
       - { date: 2026-12-07, text: "07-12 17 h 36 : affinité projet → machine à porter dans le moteur générique (vécu : fonds-ecran L19 et L20 rendus « essai Windows non joué, ssh vers mini-blue refusé » depuis Big-Blue et dark-blue ; contournement local .cadence/moteur-machine.txt). Mesure : 0 lot rendu « non joué » faute de la bonne machine." }
     review: { date: 2026-12-17, verdict: "conforme : revue auto 8f5c73ea7539e9f7f2214600ead2f6c4dfcfeae7 (.cadence/revues/cadence-L1096.md), reporté sur main fd81aa90b", commit: fd81aa90b7b6de41d7f4b0e06fc996aeeab4db45, time: "13:12" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1097
     title: "Tirage : le marqueur « non tirable » est cherché partout dans le titre et les notes, donc un titre qui cite un AUTRE lot (« reprend avatar-pandora L83, non tirable là-bas ») écarte le lot à tort ; vécu 07-12, claude-code-codex L139 invisible pour cadence suivant et pour le moteur. Ne reconnaître que le marqueur en tête de note datée (« non tirable (date) : … ») ou un champ drawable: false. Mesure : 0 lot écarté dont aucune note ne commence par le marqueur"
     status: todo

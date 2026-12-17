@@ -7723,6 +7723,13 @@ lots:
     estimate: 0.25
     quickwin: true
     created: 2026-12-17
+  - id: L1208
+    title: "Salle des machines : un run dans sa porte (tests, processus vivant) est dit « bloqué depuis 20 min » faute d'événement (salle-etapes.ts:86, bloqueApresMin 20) — vu le 17-12 12 h 10 sur L1193 et L1204 à dark-blue (CADENCE_TEST_WORKERS=1, 0 cœur libre : une porte y dure plus de 20 min sans rien émettre). Fausse alarme rouge que Sylvain a remarquée. Pendant la porte, ne dire bloqué qu'au-delà du délai de ses commandes (90 min, L812) ou si le processus meurt ; afficher « porte en cours depuis N min » sinon."
+    status: todo
+    estimate: 0.25
+    quickwin: true
+    visible: true
+    created: 2026-12-17
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

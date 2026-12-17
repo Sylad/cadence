@@ -7139,9 +7139,12 @@ lots:
     created: 2026-12-09
   - id: L1118
     title: "Lister les projets du dossier et leur état (en pause, en cours, fini) sans le panneau /hud lots : une commande, par exemple cadence projets, qui lit la liste priority: et l'état de pause de L1117 (D-60)"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-09
+    review: { date: 2026-12-17, verdict: "conforme : revue auto ff97e89fac0143ca8bf191d8f5f2b7669128157b (.cadence/revues/cadence-L1118.md), reporté sur main f711af47", commit: f711af471b1d457215700eda9586fa905d9c3f3b, time: "18:24" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1119
     title: "Panneau des lots : l'ordre des projets (tous les projets, barres alignées) disparaît dès que décisions, livraisons et banc prennent la hauteur (showOrder, register.tsx:841) ; il reste l'arbre, sans les projets finis et aux barres non alignées (police proportionnelle de l'app). Vécu 09-12, capture de Sylvain : « les projets finis ont disparu… l'alignement est parti en vrille, on dirait un retour en arrière ». Attendu : chaque projet visible avec son état, aligné, quelle que soit la hauteur (lié à D-60). Mesure : capture à la hauteur de l'app de bureau."
     status: todo

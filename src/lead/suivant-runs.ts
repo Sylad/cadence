@@ -101,7 +101,7 @@ export function pleinTexte(runs: RunDuDepot[], cap: number): string | null {
 
 /** Les runs d'un dépôt ouvert au tirage : leur lot, et ses fichiers déclarés (note « fichiers : ») quand il est au plan. */
 export interface Parallel {
-  running: { lot?: string; quoi: string; files: string[] | null }[];
+  running: { lot?: string; quoi: string; files: string[] | null; uses?: string[] }[];
 }
 
 /** Les runs d'un dépôt sous son plafond, avec les fichiers déclarés de leurs lots. */
@@ -110,7 +110,7 @@ export function parallelOf(runs: RunDuDepot[], plan: Plan): Parallel {
   return {
     running: runs.map((r) => {
       const lot = r.lot ? byId.get(r.lot) : undefined;
-      return { ...(r.lot ? { lot: r.lot } : {}), quoi: r.quoi, files: lot ? lotFiles(lot) : null };
+      return { ...(r.lot ? { lot: r.lot } : {}), quoi: r.quoi, files: lot ? lotFiles(lot) : null, ...(lot?.uses?.length ? { uses: lot.uses } : {}) };
     }),
   };
 }
@@ -125,11 +125,30 @@ export const tourne = (lot: Pick<Lot, 'id'>, p: Parallel | undefined): Parallel[
 export const sansLot = (p: Parallel | undefined): Parallel['running'][number] | undefined => p?.running.find((r) => r.lot === undefined);
 
 /**
- * Le lot peut-il partir à côté des runs du dépôt ? Non s'il y tourne déjà, ou si ses fichiers déclarés recoupent ceux d'un run qui déclare
- * les siens. Sans déclaration d'un côté ou de l'autre, oui (L1096 : avant, il fallait des deux côtés une note « fichiers : », L892).
+ * Le lot peut-il partir à côté des runs du dépôt ? Non s'il y tourne déjà, si ses fichiers déclarés recoupent ceux d'un run qui déclare
+ * les siens, ou (L1211) si le lot d'un run prend une de ses ressources `uses:`. Sans déclaration d'un côté ou de l'autre, oui (L1096 : avant,
+ * il fallait des deux côtés une note « fichiers : », L892).
  */
 export function fitsBeside(lot: Lot, p: Parallel): boolean {
   if (tourne(lot, p)) return false;
+  const uses = lot.uses ?? [];
+  if (p.running.some((r) => r.uses?.some((u) => uses.includes(u)))) return false;
   const files = lotFiles(lot);
   return files === null || p.running.every((r) => r.files === null || filesOverlap(files, r.files) === null);
+}
+
+/**
+ * L1211 : les lots qui tournent hors du registre local (`ailleurs` : runs délégués, lots lancés par le moteur), rangés par dépôt (racine git)
+ * pour `taken` : leurs ressources sont tenues. `dirDe` : le dossier du projet du tour, absent pour un projet inconnu (son run est sauté).
+ */
+export function enCoursParDepot(ailleurs: Ailleurs | undefined, dirDe: (projet: string) => string | undefined): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const [projet, runs] of ailleurs ?? []) {
+    const dir = dirDe(projet);
+    const lots = runs.flatMap((r) => (r.lot ? [r.lot] : []));
+    if (dir === undefined || !lots.length) continue;
+    const root = gitRoot(dir) ?? resolve(dir);
+    out.set(root, new Set([...(out.get(root) ?? []), ...lots]));
+  }
+  return out;
 }

@@ -7592,13 +7592,17 @@ lots:
     finished: 2026-12-16
   - id: L1190
     title: "ux-reviewer et qa-reviewer : largeurs lues dans cadence.yaml (ux.widths, défaut 390, 1440 et 1920) au lieu de 1440 et 390 seuls ; et une mesure « surface utile » à la plus grande largeur : la figure principale d'un panneau (graphe, carte, tableau) occupe au moins 50 % de son conteneur, sinon constat majeur"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-16
     notes:
       - { date: 2026-12-16, text: "16-12 (Sylvain : « une revue UX aurait du voir ca ») : profil vertical d'une app livré en tiroir pleine largeur, diagramme ~350 px de haut dans un panneau de 2000×390 sur l'écran réel de l'utilisateur ; la revue UX n'avait regardé que 1440 et 390 (agents/ux-reviewer.md:58 et :78) et jugé « lisible », sans mesurer la part du panneau occupée par la figure." }
       - { date: 2026-12-16, text: "16-12 (Sylvain : « une revue UX aurait du voir ca ») : profil vertical d'une app livré en tiroir pleine largeur, diagramme ~350 px de haut dans un panneau de 2000×390 sur l'écran réel de l'utilisateur ; la revue UX n'avait regardé que 1440 et 390 (agents/ux-reviewer.md:58 et :78) et jugé « lisible » sans mesurer la part du panneau occupée par la figure." }
-    review: { date: 2026-12-16, verdict: "non conforme : revue auto 72d5e8a3162e83dbef5e9613ea8558741ac94625 (.cadence/revues/cadence-L1190.md), reporté sur main 3dd8bf864", commit: 3dd8bf864e20e1c6d16677b6d48f5830143e56e1, time: "19:18" }
+    review: { date: 2026-12-17, verdict: "conforme : revue auto 02b79f516692a20d16e22010af67675ad18ef29a (.cadence/revues/cadence-L1190.md), reporté sur main 7147892e3", commit: 7147892e326d118aacbe1cd749d22dc2d83c5f76, time: "09:22" }
+    prior_reviews:
+      - { date: 2026-12-16, verdict: "non conforme : revue auto 72d5e8a3162e83dbef5e9613ea8558741ac94625 (.cadence/revues/cadence-L1190.md), reporté sur main 3dd8bf864", commit: 3dd8bf864e20e1c6d16677b6d48f5830143e56e1, time: "19:18" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1191
     title: "Panneau Lots du HUD : « Lots illisibles » — cadence lead tour --json met 32 s sur le dossier parent (11 projets) pour un délai de 20 s dans register.tsx:286. Rendre le tour rapide (mesurer ses phases : gh issues, sécurité, git par projet ; cache) et donner au panneau un délai cohérent ; la copie installée a été passée à 60 s à la main le 16-12 (écrasée à la prochaine mise à jour)"
     status: dropped

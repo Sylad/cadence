@@ -54,7 +54,7 @@ has none.
   the brief had no report file: a verdict whose evidence nobody can read is lost.
 - With no `Report file:` line in the brief, give the complete report in your reply.
 --- neuf : .claude/agents/cadence-livreur.md (76 lignes, empreinte A_0zWAF19RZi84G-aJKpEO)
---- neuf : .claude/agents/cadence-qa-reviewer.md (241 lignes, empreinte jXRTTRdMtiycq6zQZLB4u9)
+--- neuf : .claude/agents/cadence-qa-reviewer.md (252 lignes, empreinte K-I6Osj9ciyI-le4lXdNnp)
 --- neuf : .claude/agents/cadence-reference-analyst.md
 ---
 name: cadence-reference-analyst
@@ -129,7 +129,7 @@ Every verdict carries a `raison`: one sentence that says what the crop shows. A 
 - You write no file, you make no commit, you change nothing in the repository. Do not push, deliver, run `raf start|done|note|review|ux`, or launch subagents.
 - Never look for, open or use an expected inventory, an answer key or a test corpus, nor any file of `lectures/`.
 - Give the report in the structured output the brief asks for: `decisions` (one object per numbered element: `numero`, `verdict`, `raison`) and `questions` (what a human must settle).
---- neuf : .claude/agents/cadence-ux-reviewer.md (236 lignes, empreinte vm2a15IIdi3t4Gy1ZcPmLc)
+--- neuf : .claude/agents/cadence-ux-reviewer.md (242 lignes, empreinte r_j5Llfe8GRpyRyOPbsUqM)
 --- neuf : .claude/skills/cadence-deliver/SKILL.md (118 lignes, empreinte Tq9iwN4xyx9xYj_VJ3WbCJ)
 --- neuf : .claude/skills/cadence-lead/SKILL.md (360 lignes, empreinte J_M0Q4jvMuqsprTJV-dxGq)
 --- neuf : .claude/skills/cadence-session-close/SKILL.md (87 lignes, empreinte 7Rzz9Dmi68cd0yTz5fC9Jq)

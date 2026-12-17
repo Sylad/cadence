@@ -25,7 +25,9 @@ You walk at the widths of `ux.widths` in the project's `cadence.yaml` (L1190), e
 Without the key, the widths are **390, 1440 and 1920 px**. Read the key yourself before the first page: a list written in the
 brief replaces it. The viewport height, in px, is 844 below a width of 768, 900 up to 1440, and 1080 above. « Each width »
 and « every width » below mean each of these widths. A value that is not a list of whole widths from 320 to 7680 px, without
-repeats, is not guessed: walk at the three default widths and say so on the first line of « Not verified ».
+repeats, is not guessed: walk at the three default widths and say so on the first line of « Not verified ». Another key
+under `ux:` (a typo such as `width`) is such a value too, even beside a valid `widths`: name the key on that line with the widths
+it lists that you did not walk (`ux.width inconnu : 2560 non revue`), never fall back to the defaults in silence.
 
 ## Worst-case data
 
@@ -82,8 +84,17 @@ under `nonVerifie`. A defect seen only with it is ranked on the usual severity s
      items that should carry an image and have no loaded `<img>` — a fallback badge replacing a
      failed image has no `<img>` at all;
    - useful surface, at the largest width: the main figure of a panel (chart, map, diagram, table) covers at least 50 % of
-     the panel that holds it. Measure what is drawn, not the element: an `<svg>` at 100 % width letterboxes its drawing (its
-     `getBBox()` mapped with `getScreenCTM()`), and clip it to the panel. Below 50 %, it is a *defect* ranked *major* (L1190),
+     the panel that holds it. Open the panel first: a drawer, a tab, an accordion or a « show » button closed at load is opened
+     with its control (one that only changes the view, as « states behind controls » below says), and the figure is measured
+     open, in each state where the panel shows. A panel you cannot open, or that only a control that writes opens, goes under
+     « Not verified » with its name: a page read at rest shows no figure and checks nothing. The panel is the container: the
+     nearest box that frames the figure (drawer, card, tab panel, dialog, layout region); without one, the main area of the page
+     without header and side bar, counted from the top of the figure and at most the viewport height less the header. Take both
+     boxes whole with `getBoundingClientRect()`, never clipped to the viewport: the ratio does not change with the scroll position
+     (a 400 px panel with a 100 px title above a 300 px chart is 75 %, shown whole or half below the fold). Measure what is drawn,
+     not the element: an `<svg>` at 100 % width letterboxes its drawing (its `getBBox()` mapped with `getScreenCTM()`). For a
+     `<canvas>` or an `<img>`, take the drawn extent on the capture when the drawing does not fill the element. Clip the figure
+     to the panel. Below 50 %, it is a *defect* ranked *major* (L1190),
      not a usability line: the main content of the page is there, at a size the user cannot use. Quote both boxes in px, the
      width and height ratios and the capture (`surface utile <largeur> : figure <w>×<h> dans <W>×<H>, <r> %`);
    - at 390 px, content hidden on the phone by design is not a defect unless a `shows:` line

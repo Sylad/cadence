@@ -20,8 +20,12 @@ Without the key, the widths are **390, 1440 and 1920 px**. Read the key yourself
 brief replaces it. Sort the widths: the largest is the last one. The viewport height, in px, is 844 below a width of 768, 900 up
 to 1440, and 1080 above. « Each width » below means each of these widths. A value that is not a list of whole widths from 320 to
 7680 px, without repeats, is not guessed: review at the three default widths and say so on the first line of `nonVerifie`.
+Another key under `ux:` (a typo such as `width`) is such a value too, even beside a valid `widths`: name the key on that line with
+the widths it lists that you did not review (`ux.width inconnu : 2560 non revue`), never fall back to the defaults in silence.
 A mockup capture `maquette-<état>-<largeur>.png` missing at one of these widths is taken by you, from `maquette.html`, outside the
-repository.
+repository. A capture `actuel-<état>-<largeur>.png` missing at one of these widths (the tooling of the run takes 1440 and 390 only)
+is taken by you from the running app when it answers, outside the repository; otherwise write the width in `nonVerifie` and judge
+that width against the code and the neighbouring pages — never a fault of the author of the mockup.
 
 ## Mockup mode
 
@@ -34,7 +38,7 @@ On top of the usability and accessibility checks, check the **consistency mockup
 - every state of `etats` has its section `#etat-<état>`; the `masque` of an empty-state rule really hides the fields it names;
 - the units, formats and wording the sheet declares are those shown.
 
-Light mockup (the brief says so): the sheet and the mockup cover only the states the lot touches. Sweep those states only, and compare the target of each one to the capture of the current screen `actuel-<état>-<largeur>.png` in the same folder (a free file the program does not check; when it is missing the author of the mockup says why under `nonVerifie`, judge the target against the code and the neighbouring pages). A defect of the screen that the lot does not touch is not a finding of this review.
+Light mockup (the brief says so): the sheet and the mockup cover only the states the lot touches. Sweep those states only, and compare the target of each one to the capture of the current screen `actuel-<état>-<largeur>.png` in the same folder (a free file the program does not check; one missing is handled as the section Widths says). A defect of the screen that the lot does not touch is not a finding of this review.
 
 **Criteria added in mockup mode** — in this mode only (conformity mode and the review of an existing screen keep their text). Each one carries its named rule or the value to count; the checks of the method below (contrast, targets, keyboard, focus, alternatives, colour, reflow, data display) are already written there and are not repeated here.
 
@@ -110,7 +114,9 @@ selected):
 - **the figure**: the chart, map, diagram or table the panel exists to show; with several, the largest. A panel without one (a form,
   a text) is not measured.
 - **the container**: the nearest box that frames the figure (drawer, card, tab panel, dialog, layout region); without one, the main
-  area of the page without header and side bar. Take its `getBoundingClientRect()`, clipped to the viewport.
+  area of the page without header and side bar, counted from the top of the figure and at most the viewport height less the header.
+  Take both boxes whole with `getBoundingClientRect()`, never clipped to the viewport: the ratio does not change with the scroll
+  position (a 400 px panel with a 100 px title above a 300 px chart is 75 %, shown whole or half below the fold).
 - **measure what is drawn, not the element.** An `<svg>` at 100 % width letterboxes its drawing through `viewBox` and
   `preserveAspectRatio`: its element box says 100 % for a drawing of 20 %. For an `<svg>`, map the `getBBox()` of its content to the
   screen with `getScreenCTM()`. For a `<canvas>` or an `<img>`, take the drawn extent on the capture when the drawing does not fill

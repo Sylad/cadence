@@ -133,3 +133,44 @@ describe('L1190 : les agents lisent ux.widths et mesurent la surface utile', () 
     expect(lire('docs/concepts.md')).toContain('captured at the widths of `ux.widths` (default 390, 1440, 1920 px)');
   });
 });
+
+// Revue de L1190 (16-12) : chaque défaut a son scénario.
+describe('L1190 revue : les défauts de la première passe', () => {
+  const ux = lire('agents/ux-reviewer.md');
+  const qa = lire('agents/qa-reviewer.md');
+  const agents: [string, string][] = [['ux-reviewer', ux], ['qa-reviewer', qa]];
+
+  it('majeur — qa-reviewer : le profil dans un tiroir fermé au chargement est ouvert avant la mesure, sinon « Not verified »', () => {
+    const t = plat(qa);
+    expect(t).toContain('Open the panel first: a drawer, a tab, an accordion or a « show » button closed at load is opened with its control');
+    expect(t).toContain('A panel you cannot open, or that only a control that writes opens, goes under « Not verified » with its name');
+    expect(t).toContain('a page read at rest shows no figure and checks nothing');
+    // Ouvrir n'est plus seulement permis (« may be used ») : la mesure se fait panneau ouvert, par un contrôle qui ne change que la vue.
+    expect(t).toContain('and the figure is measured open, in each state where the panel shows');
+    expect(t).toContain('(one that only changes the view, as « states behind controls » below says)');
+  });
+
+  it.each(agents)('Codex — %s : la mesure ne dépend pas du défilement (boîtes entières, jamais rognées à la fenêtre)', (_, texte) => {
+    const t = plat(texte);
+    expect(t).not.toContain('Take its `getBoundingClientRect()`, clipped to the viewport');
+    expect(t).toContain('Take both boxes whole with `getBoundingClientRect()`, never clipped to the viewport: the ratio does not change with the scroll position');
+    expect(t).toContain('a 400 px panel with a 100 px title above a 300 px chart is 75 %, shown whole or half below the fold');
+    expect(t).toContain('the nearest box that frames the figure (drawer, card, tab panel, dialog, layout region); without one, the main area of the page without header and side bar, counted from the top of the figure and at most the viewport height less the header');
+    expect(t).toContain('For a `<canvas>` or an `<img>`, take the drawn extent on the capture when the drawing does not fill');
+  });
+
+  it.each(agents)('mineur — %s : une clé inconnue sous ux: (ux.width) est dite, avec les largeurs non revues', (_, texte) => {
+    const t = plat(texte);
+    expect(t).toContain('Another key under `ux:` (a typo such as `width`) is such a value too, even beside a valid `widths`');
+    expect(t).toContain('`ux.width inconnu : 2560 non revue`');
+  });
+
+  it('mineur — ux-reviewer : une capture actuel-* absente à une largeur (1920) est prise par le relecteur, sinon dite en nonVerifie', () => {
+    const t = plat(ux);
+    expect(t).toContain('A capture `actuel-<état>-<largeur>.png` missing at one of these widths');
+    expect(t).toContain('is taken by you from the running app when it answers, outside the repository; otherwise write the width in `nonVerifie`');
+    expect(t).toContain('never a fault of the author of the mockup');
+    // L'ancienne règle, impossible à tenir à 1920, ne charge plus l'auteur de la maquette.
+    expect(t).not.toContain('when it is missing the author of the mockup says why under `nonVerifie`');
+  });
+});

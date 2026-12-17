@@ -7070,9 +7070,12 @@ lots:
     created: 2026-12-08
   - id: L1111
     title: "Refus de raf done faute de verdict d'éval : le message doit nommer la commande « cadence eval <lot> ». Vécu 08-12 (L938) : npm run eval:plugin joué à tort, 1,54 $ perdus sans verdict. Mesure : aucun eval:plugin lancé après un tel refus."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-08
+    review: { date: 2026-12-17, verdict: "conforme : revue auto 41eac59bfd7ba1a58a090f54ed7f5ffc771a8dde (.cadence/revues/cadence-L1111.md), reporté sur main 5670a68f3", commit: 5670a68f3494841d677d73743c1604058fbee730, time: "11:10" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1112
     title: "Moteur : poser le gel du projet (.cadence/gel-<projet>) pendant cadence release, pour qu'aucune intégration automatique ne bouge HEAD. Vécu 08-12 : porte de la 3.1.1 non probante, HEAD bougé. Mesure : 0 porte de release non probante."
     status: todo

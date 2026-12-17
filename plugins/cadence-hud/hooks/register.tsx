@@ -5,7 +5,7 @@ import type { AgentsSummary, CommandInfo, LeadHold, LiveRun, LotsNotice, ModelsS
 import { benchOf, clientOf, isGitRepo, isRecord, NOTICE_LOOK, onlyBooleans, planStamps, runLotsOf, shippedFolded } from './aides'
 import { CONTEXT_WRITER, COLLECTOR, QUOTA_WRITER, DEFAULT_CAP, DELIVERIES, LAST_DELIVERIES, LAUNCH_FOLDER, parseCollected, publicationsOf } from './collect'
 import { engineOfRun } from './moteur'
-import { commandRecord, nothingLive, verdictOf, withRegisteredLive } from './fermer'
+import { commandRecord, nothingLive, signOfLife, verdictOf, withRegisteredLive } from './fermer'
 import { bancDetail, bancLine, enCoursLine, readBench } from './banc'
 import { tenues } from './tenue'
 import { runRowsOf } from './run-rows'
@@ -14,7 +14,7 @@ import { buildDeliveries, deliveriesHeight, deliveriesOf, parseLastDeliveries } 
 import { attributeTurn, bar, colorOfLot, colorOfPercent, commandsText, endedCommands, endedOwners, fit, expiredHolds,
   expiredHoldText, fitSegments, historyLine, holdAlive, holdText, isInside, k, launchFolder, limitLabel, liveHolds, modelsText, notifiedEnd,
   parseAmbiguous, RESET_BACK, isRunLive, shortModel, slotsLine, splitCommands, staleHoldText,
-  startedCommand, stoppedTask, tourDue, trackCommand, untilReset, withoutIds, notifiedLife, withSeen } from './format'
+  startedCommand, stoppedTask, tourDue, trackCommand, untilReset, withoutIds } from './format'
 
 import { jourCounter, jourRow, readJour, refreshJour, resetJour } from './jour'
 import { lotRow } from './lot-row'
@@ -389,13 +389,8 @@ export const register: Register = on => {
 
   on('prompt.submit', async ($, e, next) => {
     const ended = notifiedEnd(e.origin, e.text)
-    if (ended) await endCommand($, ended)
-    // revue L1193 (17-12, défaut 2) : un événement d'un Monitor est un signe de vie, sans lequel un persistant passe « sans fin vue » au bout de 6 h
-    const life = notifiedLife(e.origin, e.text)
-    if (life) {
-      const at = await $.clock.now().catch(() => undefined)
-      if (at !== undefined) await update($, info, (cur: Record<string, CommandInfo>) => withSeen(cur, life, at))
-    }
+    // revue L1193 (17-12, défaut 2) : sinon, un événement d'un Monitor est un signe de vie, sans lequel un persistant passe muet au bout de 6 h
+    await (ended ? endCommand($, ended) : signOfLife(e.origin, e.text, () => $.clock.now(), f => update($, info, f)))
     return next(e)
   }).catch(
     // idem : le prompt part même si la tenue de registre échoue

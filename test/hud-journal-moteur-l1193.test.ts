@@ -393,3 +393,29 @@ it('revue L1193, défaut 2 — withSeen : un signe plus ancien arrivé en retard
   expect(format.withSeen(info, 'fini', NOW)).toEqual(info);
   expect(info.m?.seen).toBeUndefined();
 });
+
+it('revue L1193, défaut 2 — signOfLife : un événement note seen à l’heure lue ; une fin, un prompt tapé ou une horloge en panne n’écrivent rien', async () => {
+  const { signOfLife } = (await import(new URL('../plugins/cadence-hud/hooks/fermer.ts', import.meta.url).href)) as {
+    signOfLife: (o: { kind?: string } | undefined, t: string, clock: () => Promise<number>, write: (f: (c: Record<string, Info>) => Record<string, Info>) => Promise<unknown>) => Promise<string | null>;
+  };
+  let info: Record<string, Info> = { m1: { tool: 'Monitor', label: 'm', since: NOW - 8 * H, persistent: true } };
+  let ecritures = 0;
+  const write = (f: (c: Record<string, Info>) => Record<string, Info>): Promise<unknown> => {
+    ecritures += 1;
+    info = f(info);
+    return Promise.resolve();
+  };
+  const n = { kind: 'task-notification' };
+  const heure = (): Promise<number> => Promise.resolve(NOW);
+  expect(await signOfLife(n, '<task-id>m1</task-id><status>completed</status>', heure, write)).toBeNull();
+  expect(await signOfLife({ kind: 'user' }, '<task-id>m1</task-id> <event>x</event>', heure, write)).toBeNull();
+  expect(await signOfLife(n, '<task-id>m1</task-id> <event>x</event>', () => Promise.reject(new Error('sans horloge')), write)).toBeNull();
+  expect(ecritures).toBe(0);
+  expect(info.m1?.seen).toBeUndefined();
+  expect(await signOfLife(n, '<task-id>m1</task-id> <event>x</event>', heure, write)).toBe('m1');
+  expect(ecritures).toBe(1);
+  expect(info.m1?.seen).toBe(NOW);
+  // l'événement d'une commande déjà finie (fiche retirée) ne recrée pas sa fiche
+  expect(await signOfLife(n, '<task-id>fini</task-id> <event>x</event>', heure, write)).toBe('fini');
+  expect(Object.keys(info)).toEqual(['m1']);
+});

@@ -1,5 +1,5 @@
 import type { CommandInfo, EngineSeen, LiveRun, ShownRun } from '../types'
-import { closeLine, commandLabel, isRunLive, liveKinds, monitorLife, muteMonitors, splitCommands } from './format'
+import { closeLine, commandLabel, isRunLive, liveKinds, monitorLife, muteMonitors, notifiedLife, splitCommands, withSeen } from './format'
 import type { Running } from './format'
 
 // L1193 : ce que la ligne « puis-je fermer ? » compte, pris à toute la bande : runs du registre, moteur de lots, moniteurs.
@@ -51,4 +51,24 @@ export const verdictOf = (
   // 2e revue L1193 : les moniteurs persistants muets, parmi les commandes sans fin vue, retiennent la ligne verte
   const mute = muteMonitors(stale, live.info, live.at).length
   return closeLine({ ...seen, runs: liveRunIds(live.registered, live.shown).length, ...kinds, mute }, stale.length, live.at)
+}
+
+type Infos = Record<string, CommandInfo>
+
+/**
+ * Revue L1193 (17-12, défaut 2) : note le signe de vie d'une commande quand la notification est un événement (pas une fin) : `seen` de sa fiche, à
+ * l'heure lue. Sans horloge, ou pour un prompt tapé, rien n'est écrit ; une fiche absente n'est pas créée (`withSeen`). Rend l'id noté, sinon null.
+ */
+export const signOfLife = async (
+  origin: { kind?: string } | undefined,
+  text: string,
+  clock: () => Promise<number>,
+  write: (f: (cur: Infos) => Infos) => Promise<unknown>,
+): Promise<string | null> => {
+  const life = notifiedLife(origin, text)
+  if (life === null) return null
+  const at = await clock().catch(() => undefined)
+  if (at === undefined) return null
+  await write(cur => withSeen(cur, life, at))
+  return life
 }

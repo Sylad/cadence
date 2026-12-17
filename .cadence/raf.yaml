@@ -7816,11 +7816,14 @@ lots:
       - { date: 2026-12-17, text: "fichiers : src/salle/salle-etapes.ts, test/" }
   - id: L1215
     title: "Plan de plus d'1 Mo : cadence casse (vu le 17-12, raf.yaml 1 048 680 octets) — npm run service échoue « spawnSync git ENOBUFS » (scripts/mise-en-service.mjs:17, execFileSync git sans maxBuffer, défaut 1 Mio). Même défaut dans 10 fichiers qui lisent par git sans maxBuffer : scripts/golden-master.mjs, scripts/lot-de-config.mjs, scripts/mise-en-service.mjs, scripts/registre-etats.mjs, scripts/fusion-budget.mjs, src/spec-montee.ts, src/lead/essai-tour.ts, src/release/release.ts, src/release/release-suite.ts, src/inspect/inspect-read.ts. Corriger : un seul aide git avec maxBuffer large (comme src/git.ts:15, 1 Gio) réutilisé partout ; test : un plan de 2 Mo lu par mise-en-service et release sans erreur ; un test de garde qui échoue si un execFileSync/spawnSync de git sans maxBuffer réapparaît dans src/ ou scripts/."
-    status: todo
+    status: done
     estimate: 0.25
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : les 10 cités, src/git.ts, test/" }
+    review: { date: 2026-12-17, verdict: "conforme : revue auto ad4cbd5d59e5e36d35ecd09c57175c5bd9c82cea (.cadence/revues/cadence-L1215.md), reporté sur main 16dde855", commit: 16dde855f42215044ddd317125bf0def6ec15fdf, time: "15:52" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1216
     title: "Suite de L1204 (issue #83 du compte pro ; défaut Codex rejoué par le lead le 17-12, preuve vraie : ~/projects/developpeur/tmp/patchs/preuves-codex-L1204.txt) : registry.ts:268 — un run L304 tourne dans le worktree mapui-dev du dépôt mapui ; le lead pose cadence lead hold revue-L304-mapui-dev sans --projet → le hold est compté à part (projet mapui-dev, run inconnu) et le run compte deux fois dans les créneaux. Le nom d'un worktree d'un dépôt doit ramener au dépôt. Critère : la preuve rejouée rend un seul compte (mapui, r1) ; un test ; commit avec « Refs #83 »."
     status: todo

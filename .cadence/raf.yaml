@@ -7694,10 +7694,13 @@ lots:
     created: 2026-12-17
   - id: L1203
     title: "Issue #82 (compte pro) : la ligne d'état du PreCompact (consigneCompactage, findProjects(lead, 1)) lit le dossier lead à la profondeur 1 au lieu du depth: déclaré — runs vivants et demandes ouvertes des projets à profondeur 2 manqués, le résumé dit « aucun run » à tort. Lire la même profondeur que lead tour ; test : dossier depth: 2, un run vivant et un D-1.json ouverts listés."
-    status: todo
+    status: done
     estimate: 0.25
     quickwin: true
     created: 2026-12-17
+    review: { date: 2026-12-17, verdict: "conforme : revue auto ed3bb41a2f639ffac7d04b0b280f96a2a5cbfc7a (.cadence/revues/cadence-L1203.md), reporté sur main 165cd28a7", commit: 165cd28a7e0a1fdf768e6245e524436544027a18, time: "12:16" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1204
     title: "Issue #83 (compte pro) : lead hold refuse un label qui nomme un lot vivant d'un AUTRE dépôt (les ids de lot sont par dépôt : L304 de canopy-geoserver bloque revue-L304-mapui). Ne comparer le lot qu'au sein du dépôt du label (--projet <dir>, ou dépôt nommé dans le label) ; un label qui nomme l'id du run reste refusé. Test : run L304 dans A ; hold revue-L304-B --projet B accepté, revue-L304 --projet A refusé."
     status: todo

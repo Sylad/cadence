@@ -48,8 +48,6 @@ interface Passage {
   vusAilleurs: Map<string, 'en cours' | 'fini'>;
   /** Lots refusés pendant ce passage : on passe au suivant. */
   refusesIci: Map<string, string>;
-  /** L1211 : corrections en attente d'un consommateur (dépôt plein, run voisin sur leurs fichiers, ressource prise) → pourquoi ; raison valable. */
-  attend: Map<string, string>;
   /** Lots écartés du tirage sans raison valable (refusé deux fois, lancé et fini : à intégrer) → cause : ils font d'une place libre un trou. */
   ecartes: Map<string, string>;
   /** L1073 : l'identité du code du lead, appelée seulement pour une machine qui a la clé `version` ; absente : `identiteDuCode` (moteur-machines). */
@@ -77,7 +75,6 @@ function ecarte(p: Passage, m: MachineMoteur, projet: string, lot: Lot): boolean
   // le dernier lancement du lot (L1104 : une correction en est un autre)
   const lance = p.etat.lances.filter((l) => cleLot(l.projet, l.lot) === cle).at(-1);
   if (lance && correctionEnAttente(p.etat, lance)) {
-    if (p.attend.has(cle)) return true; // L1211 : elle attend un run ou un lot, dit dans `attentes` (raison valable)
     p.ecartes.set(cle, `${lot.id} non conforme : correction en tête, en attente d'une machine qui déclare corriger et d'un dépôt libre`);
     return true;
   }
@@ -184,8 +181,7 @@ function chaleur(d: Disponibilite | null, id: string): { chaude?: string; inconn
 /**
  * Les projets que le tirage a sautés sans raison valable, avec leur cause : ceux de `cadence suivant` tenus par autre chose que des runs (tâche,
  * livraison, porte, banc ; plan illisible, porte refusée), et les lots que le moteur a écartés (refusé deux fois, lancé et fini à intégrer,
- * correction en attente d'une machine qui déclare corriger ou d'un dépôt tenu ; L1211 : celle qui attend un run ou un lot est dans `attentes`).
- * Vide : la place libre a une raison valable ; sinon c'est un trou. L1096 (D-75) : un dépôt plein (ses runs au plafond
+ * correction en attente). Vide : la place libre a une raison valable ; sinon c'est un trou. L1096 (D-75) : un dépôt plein (ses runs au plafond
  * `parDepot`) et un lot en cours qui attend sa revue ou tourne ne sont plus des trous : ils attendent un consommateur (`attentes`).
  */
 function sautes(p: Passage, s: Pick<Suivant, 'skipped'>): Saute[] {
@@ -196,9 +192,8 @@ function sautes(p: Passage, s: Pick<Suivant, 'skipped'>): Saute[] {
 }
 
 /** L1096 : ce qui attend un consommateur (dépôt plein, lot en revue, rendu ou qui tourne), dit dans la raison valable d'une place libre. */
-const attentes = (s: Pick<Suivant, 'skipped' | 'waiting'>, attend: Map<string, string>): string[] => [
+const attentes = (s: Pick<Suivant, 'skipped' | 'waiting'>): string[] => [
   ...s.skipped.filter((k) => k.plein).map((k) => `${k.project} (${k.reason})`), ...s.waiting.map((w) => `${w.project}:${w.reason}`),
-  ...[...attend].map(([cle, raison]) => `${cle} correction en attente (${raison})`),
 ];
 
 /** « alpha (dépôt tenu : …) ; beta (plan illisible : …) » */
@@ -217,7 +212,7 @@ function sansLot(p: Passage, s: Suivant, reste: number, refus: string | undefine
   const sa = sautes(p, s);
   if (refus) return { reste, trou: refus, sautes: sa };
   if (sa.length) return { reste, trou: `aucun lot tirable, projets sautés : ${texteSautes(sa)}`, sautes: sa };
-  const at = attentes(s, p.attend);
+  const at = attentes(s);
   return { reste, vide: `${s.reason ?? 'aucun lot tirable'}${at.length ? ` ; en attente : ${at.join(' ; ')}` : ''}` };
 }
 
@@ -278,7 +273,6 @@ function remplir(p: Passage, m: MachineMoteur, libres: number): Reste & { douteu
  */
 function tirer(p: Passage, m: MachineMoteur): { corr?: Correction; s: Suivant | null; next: Lancable | null } {
   p.ecartes.clear();
-  p.attend.clear();
   const corr = correctionEnTete({ ...p, parDepot: p.cfg.parDepot, permise: (projet) => permise(p.cfg, projet, m.id), dirDe: (projet) => dirDe(p, projet) }, m);
   if (corr) return { corr, s: null, next: corr.next };
   const s = prochainLot(p.parent, p.today, {
@@ -433,7 +427,7 @@ export function passage(
     const p: Passage = {
       parent, today, now: o.now, horloge: o.horloge, env: o.env, home: o.home, cfg, etat: lireEtat(o.home),
       entries: leadTourEntries(parent, today, undefined, o.depth),
-      lignes: [], ailleurs: new Map(), vusAilleurs: new Map(), refusesIci: new Map(), attend: new Map(), ecartes: new Map(), identite: o.identite,
+      lignes: [], ailleurs: new Map(), vusAilleurs: new Map(), refusesIci: new Map(), ecartes: new Map(), identite: o.identite,
     };
     reprendreLancements(p);
     let vues = lireMachines(p);

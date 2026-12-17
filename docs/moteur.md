@@ -157,11 +157,6 @@ then), taken out (plain refusal) or kept `douteux`. A pass killed while `lancer`
 sur mini`) and follows it as any `douteux` launch: seen running or finished, a launch like any other; never seen, taken out with no
 FINI and no `recuperer`.
 
-Once `grace` is over, `cadence suivant` says a launched lot `run fini, à récupérer` only when its machine was read and no longer shows it
-running (L1211: a run launched 10 min ago and still running was said finished). Still shown running, the lot `tourne`; on a machine
-that cannot be read, it is uncertain (`… machine illisible : fini ou non, à vérifier sur dark avant de relancer`), counted in its
-repository, neither resumed nor drawn.
-
 ## Reviews of finished runs (salon, L1167/t2)
 
 With `lead.salon: on` ([the salon](lead.md#the-salon-leadsalon)) and `revues` above 0, each pass reviews the finished runs, so that the

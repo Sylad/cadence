@@ -8,17 +8,11 @@ import type { Echec } from './moteur-machines.js';
 import { statutAuPlan } from './moteur-integration.js';
 import { cleLot, journaliser, type EtatMoteur, type Lance } from './moteur-etat.js';
 import { REFUS_MAX } from './moteur-suivi.js';
-import { enCoursParDepot, fitsBeside, parallelOf, pleinTexte, repoHold, unir, type Ailleurs } from './suivant-runs.js';
-import { ressourceTenue, taken } from '../plan/ready-free.js';
-import type { Lot, Plan } from '../plan/plan.js';
-import type { TourEntry } from './lead.js';
+import { pleinTexte, type Ailleurs } from './suivant-runs.js';
 
 /** Ce qu'il faut du passage pour choisir et suivre une correction. */
 interface PassageCorrections {
   home: string;
-  env: NodeJS.ProcessEnv;
-  now: Date;
-  entries: TourEntry[];
   horloge: () => Date;
   etat: EtatMoteur;
   lignes: string[];
@@ -28,8 +22,6 @@ interface PassageCorrections {
   permise: (projet: string) => boolean;
   vusAilleurs: Map<string, 'en cours' | 'fini'>;
   refusesIci: Map<string, string>;
-  /** L1211 : les corrections qui attendent un consommateur (dépôt plein, run voisin sur leurs fichiers, ressource prise) → pourquoi : raison valable, pas un trou. */
-  attend: Map<string, string>;
   dirDe: (projet: string) => string;
 }
 
@@ -51,71 +43,35 @@ export function correctionEnAttente(etat: EtatMoteur, l: Lance): boolean {
 
 /**
  * La première correction en attente que la machine `m` peut lancer maintenant (elle déclare `corriger`, le projet peut s'y lancer — `moteur.affinite` —,
- * le dépôt du lot est libre et sous son plafond de runs (L1096), aucun run du lot n'est en cours ailleurs, aucun run du dépôt ne touche ses fichiers
- * déclarés ni ne prend sa ressource et aucun autre lot ne tient sa ressource (L1211, `pasACote`), pas refusée à ce passage), ou null. Le plan est relu : un lot clos au plan depuis la revue n'est plus corrigé.
+ * le dépôt du lot est sous son plafond de runs (L1096), aucun run du lot n'est en cours ailleurs, pas refusée à ce passage), ou null. Le plan est relu : un lot clos au plan depuis la revue n'est plus corrigé.
  */
 export function correctionEnTete(p: PassageCorrections, m: MachineMoteur): Correction | null {
   if (!m.corriger) return null;
   for (const de of p.etat.lances.filter((x) => correctionEnAttente(p.etat, x))) {
-    const c = correctionDe(p, de);
-    if (c) return c;
+    const cle = cleLot(de.projet, de.lot);
+    // un lancement douteux de la correction jamais vu a été retiré (moteur-suivi.ts) : compté refusé, il la remet en attente
+    if ((p.etat.refus[cle] ?? 0) >= REFUS_MAX) {
+      auLead(p, de, `correction refusée ${p.etat.refus[cle]} fois`);
+      continue;
+    }
+    const plein = pleinTexte(p.ailleurs.get(de.projet) ?? [], p.parDepot) !== null;
+    if (!p.permise(de.projet) || plein || p.refusesIci.has(cle) || p.vusAilleurs.get(cle) === 'en cours') continue;
+    const dir = p.dirDe(de.projet);
+    let statut: string | undefined;
+    try {
+      statut = statutAuPlan(planLoader(dir)(), de.lot);
+    } catch {
+      continue; // plan illisible : la correction attend le passage suivant
+    }
+    if (statut === 'done' || statut === 'dropped') {
+      de.correction!.cause = `${de.lot} ${statut} au plan : correction retirée`;
+      p.lignes.push(`correction de ${cle} retirée : ${de.lot} ${statut} au plan`);
+      continue;
+    }
+    const c = de.correction!;
+    return { de, revue: c.fichier, mode: c.refaire ? 'refaire' : 'reporte', next: { project: de.projet, lot: de.lot, title: `correction n° ${c.n} (revue ${c.fichier})`, kind: 'neuf', dir } };
   }
   return null;
-}
-
-/** La correction du lancement `de` si elle peut partir maintenant (voir `correctionEnTete`), sinon null (retirée, au lead ou en attente). */
-function correctionDe(p: PassageCorrections, de: Lance): Correction | null {
-  const cle = cleLot(de.projet, de.lot);
-  // un lancement douteux de la correction jamais vu a été retiré (moteur-suivi.ts) : compté refusé, il la remet en attente
-  if ((p.etat.refus[cle] ?? 0) >= REFUS_MAX) {
-    auLead(p, de, `correction refusée ${p.etat.refus[cle]} fois`);
-    return null;
-  }
-  if (!p.permise(de.projet) || p.refusesIci.has(cle) || p.vusAilleurs.get(cle) === 'en cours') return null;
-  const dir = p.dirDe(de.projet);
-  let plan: Plan;
-  try {
-    plan = planLoader(dir)();
-  } catch {
-    return null; // plan illisible : la correction attend le passage suivant
-  }
-  const statut = statutAuPlan(plan, de.lot);
-  if (statut === 'done' || statut === 'dropped') {
-    de.correction!.cause = `${de.lot} ${statut} au plan : correction retirée`;
-    p.lignes.push(`correction de ${cle} retirée : ${de.lot} ${statut} au plan`);
-    return null;
-  }
-  // une sous-tâche (`L12/t3`) touche les fichiers et prend les ressources de son lot
-  const pas = pasACote(p, de.projet, dir, plan, plan.lots().find((l) => l.id === de.lot.split('/')[0]));
-  if (pas) {
-    if (pas.valable) p.attend.set(cle, pas.raison);
-    return null;
-  }
-  const c = de.correction!;
-  return { de, revue: c.fichier, mode: c.refaire ? 'refaire' : 'reporte', next: { project: de.projet, lot: de.lot, title: `correction n° ${c.n} (revue ${c.fichier})`, kind: 'neuf', dir } };
-}
-
-/**
- * L1211 : pourquoi la correction du lot ne part pas maintenant dans le dépôt `dir`, ou null. Les règles du tirage (`cadence suivant`) : dépôt
- * tenu (tâche locale, livraison, publication, banc, porte), plafond de runs atteint (runs du registre et d'ailleurs, L1096), un run du dépôt qui
- * touche ses fichiers déclarés ou prend une de ses ressources, ou une ressource tenue par un autre lot (lot `doing`, run vivant ou vu ailleurs,
- * dans ce dépôt ou un dépôt qui la partage). Avant, seul le plafond comptait : la correction de L2 partait à côté de L1 sur le même fichier.
- * `valable` : la correction attend un run ou un lot (L1096 : une raison valable de place libre) ; un dépôt tenu reste un trou, comme au tirage.
- */
-function pasACote(p: PassageCorrections, projet: string, dir: string, plan: Plan, lot: Lot | undefined): { raison: string; valable: boolean } | null {
-  const held = repoHold(dir, p.env, p.now, p.home);
-  if ('reason' in held) return { raison: `dépôt tenu : ${held.reason}`, valable: false };
-  const runs = unir(held.runs, p.ailleurs.get(projet) ?? []);
-  const plein = pleinTexte(runs, p.parDepot);
-  if (plein) return { raison: `dépôt tenu : ${plein}`, valable: true };
-  if (!lot) return null;
-  if (runs.length && !fitsBeside(lot, parallelOf(runs, plan))) {
-    return { raison: `à côté de ${runs.map((r) => r.quoi).join(', ')} : fichiers déclarés ou ressource en commun`, valable: true };
-  }
-  if (!lot.uses?.length) return null;
-  const pris = taken([dir], p.home, enCoursParDepot(p.ailleurs, (x) => p.entries.find((e) => e.row.project === x)?.dir));
-  const r = ressourceTenue(pris, dir, lot);
-  return r ? { raison: `ressource ${r.ressource} tenue par ${r.par}`, valable: true } : null;
 }
 
 /**

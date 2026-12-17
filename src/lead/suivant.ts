@@ -25,7 +25,7 @@ import { inReview } from './en-revue.js';
 import { disponibilite, machineLines, raisonAttente, type Disponibilite } from './lancement.js';
 import { filtreDistant, runsDistants } from './runs-distants.js';
 import { parDepotDepuis } from './moteur-config.js';
-import { enCoursParDepot, fitsBeside, parallelOf, pleinTexte, repoHold, sansLot, tourne, unir, type Ailleurs, type Parallel } from './suivant-runs.js';
+import { fitsBeside, parallelOf, pleinTexte, repoHold, sansLot, tourne, unir, type Ailleurs, type Parallel } from './suivant-runs.js';
 
 /** Le lot rendu : `en cours` (doing au plan, sans run ni commit : à reprendre) passe avant `neuf` (tirable, ressources libres). */
 interface NextLot {
@@ -223,9 +223,7 @@ function ouvrir(parent: string, today: Day, o: Tirage): { done: Suivant } | { or
   const { open, skipped } = openRepos(entries, o, home);
   const waiting: Suivant['waiting'] = [];
   const rien = () => (skipped.length ? 'aucun lot tirable aux ressources libres dans un dépôt libre' : 'aucun lot tirable aux ressources libres');
-  // L1211 : les lots qui tournent ailleurs tiennent leurs ressources, dans leur dépôt comme dans ceux qui les partagent
-  const enCours = enCoursParDepot(o.ailleurs, (projet) => order.find((x) => x.project === projet)?.dir);
-  return { ordre: lotsDansLOrdre(open, home, waiting, enCours), rest: { slots, skipped, waiting, order }, rien };
+  return { ordre: lotsDansLOrdre(open, home, waiting), rest: { slots, skipped, waiting, order }, rien };
 }
 
 /**
@@ -235,7 +233,7 @@ function ouvrir(parent: string, today: Day, o: Tirage): { done: Suivant } | { or
  * rendu une seconde fois parmi les tirables ; le doublon se juge par dépôt et par lot, jamais par « projet:lot » (deux projets homonymes sous des
  * dossiers différents gardent chacun leurs lots).
  */
-function* lotsDansLOrdre(open: OpenRepo[], home: string, waiting: Suivant['waiting'], enCours: Map<string, Set<string>>): Generator<NextLot> {
+function* lotsDansLOrdre(open: OpenRepo[], home: string, waiting: Suivant['waiting']): Generator<NextLot> {
   const lot = (x: OpenRepo, l: Pick<Lot, 'id' | 'title'> & { uses?: string[] }, kind: NextLot['kind'], head?: string): NextLot => ({
     project: x.project, lot: l.id, title: l.title, kind, dir: x.dir, ...(head ? { head } : {}),
     ...(x.parallel?.running.length ? { beside: x.parallel.running.map((r) => r.lot ?? r.quoi) } : {}), ...(l.uses?.length ? { uses: l.uses } : {}),
@@ -260,7 +258,7 @@ function* lotsDansLOrdre(open: OpenRepo[], home: string, waiting: Suivant['waiti
       const l = byId.get(f.id);
       return l?.status === 'todo' && !excluded(l, x) ? [l] : [];
     });
-    if (todo.length) pris ??= taken(open.map((o) => o.dir), home, enCours);
+    if (todo.length) pris ??= taken(open.map((o) => o.dir), home);
     const free = todo.filter((l) => !takenLot(pris!, x.dir, l))
       .map((l): FreeLot => ({ id: l.id, title: l.title, ...(l.uses?.length ? { uses: l.uses } : {}) }));
     const root = gitRoot(x.dir) ?? resolve(x.dir);

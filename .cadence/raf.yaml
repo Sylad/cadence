@@ -7695,6 +7695,19 @@ lots:
     estimate: 0.25
     quickwin: true
     created: 2026-12-17
+  - id: L1205
+    title: "Suite de L1171 (avis Codex, preuves rejouées par le lead le 17-12, tmp scratchpad preuve-L1171-1/2) : panneau /hud lots — (1) repartition.ts:39 : 19 lignes, 6 projets de 21 lots, déplier p0 puis p1 fait disparaître p1 de l'arbre ; (2) repartition.ts:47 : 18 lignes, 14 projets clos + 1 projet à 3 lots libres → « Pas la place de montrer un lot » au lieu des 14 barres. Preuves dans .cadence/revues/cadence-L1171.md (Second avis Codex) ; les rejouer en test."
+    status: todo
+    estimate: 0.25
+    quickwin: true
+    visible: true
+    created: 2026-12-17
+  - id: L1206
+    title: "Suite de L1111 (avis Codex, preuve rejouée par le lead le 17-12) : src/lot-evals.ts:141 — le refus de raf done promet « cadence eval Lx rejoue ces seuls cas » (le cas jamais rejoué) mais runLotEvals rejoue aussi le cas déjà vert : double facturation. Rejouer seulement les cas sans verdict vert pour leur contenu actuel. Preuve dans .cadence/revues/cadence-L1111.md (Second avis Codex) ; la rejouer en test."
+    status: todo
+    estimate: 0.25
+    quickwin: true
+    created: 2026-12-17
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

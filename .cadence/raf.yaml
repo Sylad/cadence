@@ -7771,6 +7771,13 @@ lots:
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : , docs/" }
+  - id: L1213
+    title: "Porte : workers selon la charge faux sous un quota CPU (scripts/workers-charge.mjs workersSelonCharge). Vu le 17-12 sur dark-blue : run borné à 6 CPU par un scope systemd (cpu.max 600000 100000), loadavg de toute la machine 11,5 (24 cœurs, prod comprise) comparée aux 6 CPU → « 0 cœur libre », plancher 1 worker, portes de L1204 et L1209 au-delà de 30 min sur une machine aux deux tiers libre. Corriger : quand les cœurs vus par le run (quota cgroup ou affinité) sont moins que ceux de la machine, les cœurs libres = min(cœurs du run, cœurs de la machine − charge). Critères : 1) 6 CPU de quota, 24 cœurs, charge 11,5 → part pleine (3) ; 2) 6 CPU, 24 cœurs, charge 23 → plancher ; 3) machine sans quota : comportement inchangé ; 4) la raison imprimée nomme les deux nombres de cœurs ; 5) tests de ces cas."
+    status: todo
+    estimate: 0.5
+    created: 2026-12-17
+    notes:
+      - { date: 2026-12-17, text: "fichiers : scripts/workers-charge.mjs, src/porte/workers.ts, src/verify/verify-gate.ts, test/" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

@@ -7891,6 +7891,13 @@ lots:
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : v2/test/, v2/budget.json (lecture seule)" }
+  - id: L1222
+    title: "Suite de L1114 (2 défauts Codex rejoués vrais, section Codex de .cadence/revues/cadence-L1114.md du dossier developpeur) : scripts/branche-du-lot.mjs — 1) relance depuis la branche de sauvegarde run/L7 : malgré le refus d'intégration, le run avance la cible et laisse l'index désynchronisé (« 0 commits hors de run/L7 … M package.json ») ; 2) run/L7 extraite par git switch puis reprise : le nettoyage supprime la branche extraite, HEAD sans commit. Critères : un test rouge puis vert par cas."
+    status: todo
+    estimate: 0.15
+    created: 2026-12-17
+    notes:
+      - { date: 2026-12-17, text: "fichiers : scripts/branche-du-lot.mjs, test/" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

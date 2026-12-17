@@ -102,23 +102,29 @@ interface EvalGap {
   red?: boolean;
 }
 
+/** Le verdict le plus récent de `name` qui vaut pour le contenu actuel (HEAD) de ses fichiers, null s'il n'y en a pas. */
+function currentVerdict(root: string, entries: EvalEntry[], records: EvalRecord[], name: string): EvalRecord | null {
+  const paths = pathsOf(entries, name);
+  // un sha complet seulement : « HEAD » ou une branche dans le registre suivrait le dépôt et vaudrait pour tout contenu (L1206)
+  for (const r of records.filter((x) => x.case === name && /^[0-9a-f]{40}([0-9a-f]{24})?$/.test(String(x.sha))).reverse()) {
+    const diff = differing(root, r.sha, paths);
+    if (diff !== null && !diff.length) return r;
+  }
+  return null;
+}
+
 /**
  * Les cas que touche `files` et qui n'ont pas de verdict vert pour le contenu actuel (HEAD) de leurs fichiers : un verdict vaut quand
  * aucun fichier couvert par le cas n'a changé entre son sha et HEAD (un commit de plan, un rebase ou un cherry-pick n'y change rien).
  */
-function evalGaps(root: string, entries: EvalEntry[], files: string[]): EvalGap[] {
-  const records = readEvalRecords(root);
+function evalGaps(root: string, entries: EvalEntry[], files: string[], records = readEvalRecords(root)): EvalGap[] {
   return casesFor(entries, files).flatMap((name) => {
-    const mine = records.filter((r) => r.case === name).reverse();
+    const mine = records.filter((r) => r.case === name);
     if (!mine.length) return [{ case: name, why: 'jamais rejoué' }];
-    const paths = pathsOf(entries, name);
-    for (const r of mine) {
-      const diff = differing(root, r.sha, paths);
-      if (diff === null || diff.length) continue;
-      if (r.code === 0) return [];
-      return [{ case: name, why: `rouge au dernier rejeu (${r.sha.slice(0, 7)}, ${r.dir})`, red: true }];
-    }
-    return [{ case: name, why: `fichiers changés depuis le dernier verdict (${mine[0]!.sha.slice(0, 7)})` }];
+    const v = currentVerdict(root, entries, records, name);
+    if (v?.code === 0) return [];
+    if (v) return [{ case: name, why: `rouge au dernier rejeu (${v.sha.slice(0, 7)}, ${v.dir})`, red: true }];
+    return [{ case: name, why: `fichiers changés depuis le dernier verdict (${String(mine.at(-1)!.sha).slice(0, 7)})` }];
   });
 }
 
@@ -185,7 +191,23 @@ export const spawnEval = (env: Record<string, string | undefined>) => (argv: str
   spawnSync(argv[0]!, argv.slice(1), { cwd, stdio: 'inherit', env: env as NodeJS.ProcessEnv }).status ?? 1;
 
 /**
- * `cadence eval <lot>` : rejoue les cas que touchent les fichiers du lot, un par un, et note chaque verdict au sha de HEAD.
+ * Les cas de `cases` sans verdict vert pour le contenu actuel de leurs fichiers, ceux que cite le refus de raf done (L1206 : un cas déjà vert
+ * n'est ni rejoué ni facturé) ; dit chaque cas écarté, et qu'il n'y a rien à rejouer quand tous le sont.
+ */
+function casesToReplay(lot: { root: string; entries: EvalEntry[]; id: string; files: string[] }, cases: string[], out: (line: string) => void): string[] {
+  const { root, entries, id: lotId, files } = lot;
+  const known = readEvalRecords(root);
+  const gaps = new Set(evalGaps(root, entries, files, known).map((g) => g.case));
+  for (const name of cases.filter((c) => !gaps.has(c))) {
+    out(`${lotId} · ${name} : déjà vert pour le contenu actuel (${currentVerdict(root, entries, known, name)!.sha.slice(0, 7)}), pas rejoué`);
+  }
+  if (!gaps.size) out(`${lotId} : chaque cas a déjà un verdict vert pour le contenu actuel — rien à rejouer, raf done peut clore le lot`);
+  return cases.filter((c) => gaps.has(c));
+}
+
+/**
+ * `cadence eval <lot>` : rejoue les cas que touchent les fichiers du lot et qui n'ont pas de verdict vert pour le contenu actuel de leurs fichiers
+ * (L1206 : ceux-là seuls, ceux que cite le refus de raf done), un par un, et note chaque verdict au sha de HEAD.
  * Refuse quand un fichier couvert par un de ces cas n'est pas commité (le verdict ne dirait rien du contenu noté). Code 0 tous verts, 1 sinon.
  * `dryRun` : dit les cas et les commandes sans rien lancer.
  */
@@ -204,7 +226,9 @@ export function runLotEvals(lot: { root: string; entries: EvalEntry[]; id: strin
   if (!sha) throw new RafError('cadence eval : le dépôt n\'a aucun commit');
   const stamp = deps.now.toISOString().replace(/[:.]/g, '-');
   const records: EvalRecord[] = [];
-  for (const name of cases) {
+  const toReplay = casesToReplay(lot, cases, deps.out);
+  if (!toReplay.length) return 0;
+  for (const name of toReplay) {
     const unsaved = dirty.filter(docSyncSet(pathsOf(entries, name)));
     if (unsaved.length) throw new RafError(`cadence eval : ${unsaved.join(', ')} non commité(s) — le verdict de ${name} vaut pour un sha, commiter d'abord`);
     const dir = join(EVALS_DIR, 'results', `${lotId.replace(/\//g, '-')}-${name}-${stamp}`);
@@ -218,8 +242,13 @@ export function runLotEvals(lot: { root: string; entries: EvalEntry[]; id: strin
     deps.out(`${lotId} · ${name} : ${code === 0 ? 'vert' : `rouge (code ${code})`}${score === null ? '' : `, score ${score.toFixed(2).replace('.', ',')}`} — ${dir}`);
   }
   if (dryRun) return 0;
-  addEvalRecords(root, records);
+  return concludeEvals(lot, sha, records, deps.out);
+}
+
+/** Note les verdicts joués et dit le bilan : code 0 tous verts, 1 sinon. */
+function concludeEvals(lot: { root: string; id: string }, sha: string, records: EvalRecord[], out: (line: string) => void): number {
+  addEvalRecords(lot.root, records);
   const red = records.filter((r) => r.code !== 0);
-  deps.out(red.length ? `${lotId} : ${red.map((r) => r.case).join(', ')} rouge(s) — lire le rapport, corriger le lot, relancer cadence eval ${lotId}` : `${lotId} : ${records.length} cas vert(s) au sha ${sha.slice(0, 7)}, raf done peut clore le lot`);
+  out(red.length ? `${lot.id} : ${red.map((r) => r.case).join(', ')} rouge(s) — lire le rapport, corriger le lot, relancer cadence eval ${lot.id}` : `${lot.id} : ${records.length} cas vert(s) au sha ${sha.slice(0, 7)}, raf done peut clore le lot`);
   return red.length ? 1 : 0;
 }

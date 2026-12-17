@@ -371,11 +371,14 @@ evals:
     cases: [deliver-sha, livrer-sh-sans-bloc]
 ```
 
-`cadence eval <lot>` reads the files of the lot's work commits, picks the cases they touch and runs each one with the plugin arm only
+`cadence eval <lot>` reads the files of the lot's work commits, picks the cases they touch that have no green verdict for the current
+content of their files — exactly the cases the `raf done` refusal names (L1206: a case already green is printed « déjà vert pour le
+contenu actuel (<sha>), pas rejoué » and is not billed again; with every case green nothing runs, exit 0) — and runs each one with the plugin arm only
 (`--case <name> --ablation none -j 3`: the release command, `npm run eval:plugin`, wrapped by `scripts/eval-plugin.mjs` when the
 repository has them, else `claude plugin eval .`), results in `evals/results/<lot>-<case>-<time>/`. Each verdict is recorded at the sha
 of `HEAD` in the state folder shared by the worktrees (`<git common dir>/cadence/evals-lots.json`), so a lot evaluated in its worktree
-is closed from the main tree. A covered file left uncommitted is refused: the verdict would not say what was judged. About $0.40 and
+is closed from the main tree; only a verdict recorded at a full sha counts (a ref such as `HEAD` would follow the repository and fit any
+content). A covered file of a case to replay left uncommitted is refused: the verdict would not say what was judged. About $0.40 and
 one minute per case.
 
 `raf done <lot>` then refuses a lot that touches a covered file while one of its cases has no green verdict for the **current content**

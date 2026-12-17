@@ -1015,3 +1015,9 @@
 - `moteur.parDepot` (2) et `moteur.affinite` (`moteur-config.ts`, `permise`, `parDepotDepuis`) ; `skipped[].plein` : un dépôt plein est une raison valable (`sautes` de moteur.ts le filtre), `attentes` dit les `waiting` après « ; en attente : ».
 - `Lance.recuperation` (moteur-etat.ts, `RECUP_MAX` 3) : `recuperer` rejoué une fois par passage (≥ 1 min), la revue (`demarrer`) attend tant que la branche manque ; `{run}` / `$CADENCE_MOTEUR_RUN` dans les commandes.
 - Tests : test/moteur-producteur-l1096.test.ts, bloc L1096 de test/moteur-revues-l1167.test.ts ; fixtures à `parDepot: 1` quand un run doit tenir son dépôt (L1049, L1073, L1094, L1107).
+
+## cadence eval : seuls les cas sans verdict vert sont rejoués (L1206)
+
+- Workflow : `cadence eval <lot>` rejoue (et facture) seulement les cas que cite le refus de `raf done` : jamais rejoués, rouges pour le contenu actuel, ou fichiers changés depuis leur verdict. Un cas déjà vert imprime `L1 · c1 : déjà vert pour le contenu actuel (<sha>), pas rejoué` ; tout vert : `chaque cas a déjà un verdict vert pour le contenu actuel — rien à rejouer`, code 0, rien noté.
+- Décisions : un verdict vert d'un autre lot pour le même contenu vaut (le verdict suit le contenu, pas le lot) ; un rouge pour le même contenu est rejoué (rouge n'est pas vert) ; un fichier non commité d'un cas déjà vert ne bloque pas les autres ; seul un sha complet (40 ou 64 hex) compte dans le registre (`HEAD` vaudrait pour tout contenu). Pas d'option pour tout rejouer (non demandée).
+- Tests : test/eval-lot-l755.test.ts, blocs « L1206 » (preuve Codex rejouée).

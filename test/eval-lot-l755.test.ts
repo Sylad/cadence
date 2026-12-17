@@ -300,3 +300,130 @@ describe('raf done et cadence eval (L755)', () => {
     expect(ran).toBe(0);
   });
 });
+
+describe('cadence eval ne rejoue que les cas sans verdict vert pour le contenu actuel (L1206)', () => {
+  // Second avis Codex sur L1111 (17-12) : le refus promettait « cadence eval L1 rejoue ces seuls cas » (le cas jamais rejoué), mais runLotEvals
+  // rejouait aussi le cas déjà vert — deux cas facturés au lieu d'un.
+  const appels = (bin: string): string[] => (existsSync(join(bin, 'appels.log')) ? readFileSync(join(bin, 'appels.log'), 'utf8').trim().split('\n').filter(Boolean) : []);
+  const casDe = (ligne: string) => / --case (\S+)/.exec(ligne)?.[1];
+
+  it('preuve de Codex rejouée : c1 vert, le lot s\'étend à docs/b.md, le refus ne cite que c2 et cadence eval ne facture que c2', () => {
+    const repo = depot();
+    const bin = fauxClaude();
+    const env = { PATH: `${bin}:${process.env.PATH}` };
+    commit(repo, 'feat(L1): skill a', { 'skills/a/SKILL.md': 'v2\n' });
+    expect(cli(repo, env, 'eval', 'L1').code).toBe(0);
+    expect(appels(bin).map(casDe)).toEqual(['c1']);
+    commit(repo, 'feat(L1): doc b', { 'docs/b.md': 'b2\n' });
+    const refus = cli(repo, env, 'done', 'L1').err;
+    expect(refus).toMatch(/c2 \(jamais rejoué\) ; cadence eval L1 rejoue ces seuls cas/);
+    expect(refus).not.toMatch(/c1 \(/);
+    const ev = cli(repo, env, 'eval', 'L1');
+    expect(ev.code).toBe(0);
+    expect(appels(bin).map(casDe)).toEqual(['c1', 'c2']);
+    expect(ev.out).toMatch(/L1 · c1 : déjà vert pour le contenu actuel \([0-9a-f]{7}\), pas rejoué/);
+    expect(ev.out).not.toMatch(/L1 · c1 : (claude|npm|node) /);
+    expect(readEvalRecords(repo).map((r) => r.case)).toEqual(['c1', 'c2']);
+    expect(cli(repo, env, 'done', 'L1').out).toContain('L1 → done');
+  });
+
+  it('les deux cas changés depuis leur verdict vert : les deux sont rejoués', () => {
+    const repo = depot();
+    const bin = fauxClaude();
+    const env = { PATH: `${bin}:${process.env.PATH}` };
+    commit(repo, 'feat(L1): a et b', { 'skills/a/SKILL.md': 'v2\n', 'docs/b.md': 'b2\n' });
+    expect(cli(repo, env, 'eval', 'L1').code).toBe(0);
+    commit(repo, 'feat(L1): a et b, suite', { 'skills/a/SKILL.md': 'v3\n', 'docs/b.md': 'b3\n' });
+    expect(cli(repo, env, 'eval', 'L1').code).toBe(0);
+    expect(appels(bin).map(casDe)).toEqual(['c1', 'c2', 'c1', 'c2']);
+  });
+
+  it('tout est vert pour le contenu actuel : rien n\'est lancé ni noté, code 0, et la sortie le dit', () => {
+    const repo = depot();
+    const bin = fauxClaude();
+    const env = { PATH: `${bin}:${process.env.PATH}` };
+    commit(repo, 'feat(L1): skill a', { 'skills/a/SKILL.md': 'v2\n' });
+    expect(cli(repo, env, 'eval', 'L1').code).toBe(0);
+    commit(repo, 'plan: note', { '.cadence/raf.yaml': `${readFileSync(join(repo, '.cadence/raf.yaml'), 'utf8')}\n` });
+    const encore = cli(repo, env, 'eval', 'L1');
+    expect(encore.code).toBe(0);
+    expect(appels(bin)).toHaveLength(1);
+    expect(readEvalRecords(repo)).toHaveLength(1);
+    expect(encore.out).toMatch(/L1 : chaque cas a déjà un verdict vert pour le contenu actuel — rien à rejouer, raf done peut clore le lot/);
+  });
+
+  it('un cas rouge pour le contenu actuel est rejoué (rouge n\'est pas vert), le cas vert ne l\'est pas', () => {
+    const repo = depot();
+    const bin = fauxClaude();
+    commit(repo, 'feat(L1): a et b', { 'skills/a/SKILL.md': 'v2\n', 'docs/b.md': 'b2\n' });
+    // c1 et c2 verts, puis c2 changé et rouge : un rejeu ne prend que c2, tant qu'il n'est pas vert
+    expect(cli(repo, { PATH: `${bin}:${process.env.PATH}` }, 'eval', 'L1').code).toBe(0);
+    commit(repo, 'feat(L1): b', { 'docs/b.md': 'b3\n' });
+    expect(cli(repo, { PATH: `${bin}:${process.env.PATH}`, FAUX_CODE: '1' }, 'eval', 'L1').code).toBe(1);
+    expect(appels(bin).map(casDe)).toEqual(['c1', 'c2', 'c2']);
+    expect(cli(repo, { PATH: `${bin}:${process.env.PATH}` }, 'eval', 'L1').code).toBe(0);
+    expect(appels(bin).map(casDe)).toEqual(['c1', 'c2', 'c2', 'c2']);
+  });
+
+  it('un verdict vert noté par un autre lot pour le même contenu vaut ; un verdict à un sha inconnu de git ne vaut pas', () => {
+    const repo = depot();
+    const bin = fauxClaude();
+    const env = { PATH: `${bin}:${process.env.PATH}` };
+    commit(repo, 'feat(L1): a et b', { 'skills/a/SKILL.md': 'v2\n', 'docs/b.md': 'b2\n' });
+    const head = git(repo, 'rev-parse', 'HEAD');
+    const dossier = join(git(repo, 'rev-parse', '--path-format=absolute', '--git-common-dir'), 'cadence');
+    mkdirSync(dossier, { recursive: true });
+    writeFileSync(join(dossier, 'evals-lots.json'), JSON.stringify([
+      { case: 'c1', lot: 'L9', sha: head, code: 0, score: 1, date: '', dir: 'x' },
+      { case: 'c2', lot: 'L1', sha: 'f'.repeat(40), code: 0, score: 1, date: '', dir: 'y' },
+    ]));
+    expect(cli(repo, env, 'eval', 'L1').code).toBe(0);
+    expect(appels(bin).map(casDe)).toEqual(['c2']);
+  });
+
+  it('un fichier non commité d\'un cas déjà vert ne bloque pas le cas à rejouer ; celui du cas à rejouer, si', () => {
+    const repo = depot();
+    const bin = fauxClaude();
+    const env = { PATH: `${bin}:${process.env.PATH}` };
+    commit(repo, 'feat(L1): skill a', { 'skills/a/SKILL.md': 'v2\n' });
+    expect(cli(repo, env, 'eval', 'L1').code).toBe(0);
+    commit(repo, 'feat(L1): doc b', { 'docs/b.md': 'b2\n' });
+    writeFileSync(join(repo, 'skills/a/SKILL.md'), 'brouillon\n');
+    expect(cli(repo, env, 'eval', 'L1').code).toBe(0);
+    expect(appels(bin).map(casDe)).toEqual(['c1', 'c2']);
+    commit(repo, 'feat(L1): doc b, suite', { 'docs/b.md': 'b3\n' });
+    writeFileSync(join(repo, 'docs/b.md'), 'brouillon\n');
+    expect(cli(repo, env, 'eval', 'L1').err).toMatch(/docs\/b\.md non commité/);
+    expect(appels(bin)).toHaveLength(2);
+  });
+
+  it('--dry-run ne dit la commande que des cas à rejouer', () => {
+    const repo = depot();
+    const bin = fauxClaude();
+    const env = { PATH: `${bin}:${process.env.PATH}` };
+    commit(repo, 'feat(L1): skill a', { 'skills/a/SKILL.md': 'v2\n' });
+    expect(cli(repo, env, 'eval', 'L1').code).toBe(0);
+    commit(repo, 'feat(L1): doc b', { 'docs/b.md': 'b2\n' });
+    const dry = cli(repo, env, 'eval', 'L1', '--dry-run');
+    expect(dry.out).toMatch(/L1 · c2 : claude plugin eval \./);
+    expect(dry.out).not.toMatch(/L1 · c1 : claude/);
+    expect(appels(bin)).toHaveLength(1);
+  });
+});
+
+describe('un verdict ne vaut que noté à un sha complet (L1206)', () => {
+  it.each(['HEAD', 'vu'])('un verdict vert noté au sha « %s » ne vaut pas : le cas est rejoué et raf done refuse', (ref) => {
+    const repo = depot();
+    const bin = fauxClaude();
+    const env = { PATH: `${bin}:${process.env.PATH}` };
+    commit(repo, 'feat(L1): skill a', { 'skills/a/SKILL.md': 'v2\n' });
+    const dossier = join(git(repo, 'rev-parse', '--path-format=absolute', '--git-common-dir'), 'cadence');
+    mkdirSync(dossier, { recursive: true });
+    git(repo, 'tag', '-f', 'vu', 'HEAD');
+    writeFileSync(join(dossier, 'evals-lots.json'), JSON.stringify([{ case: 'c1', lot: 'L1', sha: ref, code: 0, score: 1, date: '', dir: 'x' }]));
+    expect(cli(repo, env, 'done', 'L1').err).toMatch(/c1 \(fichiers changés depuis le dernier verdict/);
+    expect(cli(repo, env, 'eval', 'L1').code).toBe(0);
+    expect(readFileSync(join(bin, 'appels.log'), 'utf8')).toMatch(/--case c1 /);
+    expect(cli(repo, env, 'done', 'L1').out).toContain('L1 → done');
+  });
+});

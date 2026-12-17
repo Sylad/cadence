@@ -27,15 +27,20 @@ to a line, which the desktop app's narrow band (about 95 columns, proportional f
 line counts **and** those shown held by a live process, one per id: the answer never says less than `runs cadence run : N` above it), the runs of the lot
 engine on all its machines (`5 runs du moteur (dark-blue 2, mini-blue 3)`, read without ssh by the collector part `hooks/moteur.ts` from its state `moteur/etat.json`
 **and** (review of 17-12) from the journal of the engine that really launches the runs, `scripts/moteur-lots.sh`: `.cadence/moteur.log`, the first found
-going up from the session folder (`CADENCE_HUD_JOURNAL` names another). A `LANCÉ <machine> <projet>:<lot>` line under 12 h old with no later line naming the
-same machine and `projet:lot` (`FINI`, `A_REVOIR`, `INTÉGRÉ`, `RELANCE`, `QUESTION`…) is a run; a last line without its newline is left for the next pass.
+going up from the session folder (`CADENCE_HUD_JOURNAL` names another). A `LANCÉ <machine> <projet>:<lot>` line under 12 h old is a run until a later
+line of the same machine (case ignored) and `projet:lot` closes it: `FINI`, `A_REVOIR`, `INTÉGRÉ`, `RELANCE`, `QUESTION` (the run waits), `VIDE`, `ARRÊTÉ`,
+with or without a suffix (`INTÉGRÉ-AUTO`). `RÉPONDU` opens it again, 12 h from the answer (second review of 17-12: the lead's answer restarts the run with
+no new `LANCÉ`; on 16-12 a run of 40 min was missed that way); any other word leaves the run as it is (counted too long, never too little). A last line
+without its newline is left for the next pass.
 Minus those already counted as runs here (this machine, same lot, a clone named after the project such as `.bb-cadence-L1193`; an unknown name counts twice,
-never zero times); dated, `état d'il y a 40 min`, when the state or the journal is older than 15 min; a journal that does not read is an unreadable state),
+never zero times); dated, `état d'il y a 40 min`, when the source that gives runs (the state, the journal, the older of the two when both do) is older
+than 15 min; a journal that does not read is an unreadable state),
 its live throwaway reviews (`1 revue du moteur`), the engine itself
 (`moteur`: a pass holds its lock, an integration runs, or its `moteur-boucle` loop or a `moteur-lots` pass is alive), subagents that work, background commands in progress
 (`1 cmd`) and Monitors apart (`1 moniteur`), unexpired lead sessions, the bench run in progress. An engine state that does not read, or a collector that
 fails, never gives the green line: `? état du moteur illisible : …`, `? collecteur en échec : …`. Nothing else holds the session: a finished
-run, an expired hold nothing alive carries, a command with no end seen (named beside the green line: `(1 cmd sans fin vue : /hud cmd)`). The case of 16-12
+run, an expired hold nothing alive carries, a command with no end seen (named beside the green line: `(1 cmd sans fin vue : /hud cmd)`), except a
+persistent Monitor gone silent, which gives `? 1 moniteur muet depuis plus de 6 h : vivant ou fin non vue, on ne sait pas (/hud cmd)`. The case of 16-12
 (`✓ rien ne tourne` under `runs cadence run : 2` while 7 engine runs and a Monitor lived) is replayed by `tests/hud-fermer-l1193.test.tsx`,
 `test/hud-moteur-l1193.test.ts` and `test/hud-journal-moteur-l1193.test.ts` (the counting itself: `hooks/fermer.ts`). Not seen: the Monitors of other Claude sessions, and runs started by hand on another machine outside the engine. What no longer runs comes **under** that line, grey and indented: the finished runs on one line
 grouped by state (`  ne tourne plus : interrompu eywa:TYPO-1 ×2 · intégré eywa:TYPO-1`), then the forgotten holds. The case of 20-11 (one live run, three
@@ -145,7 +150,9 @@ started during the wait is not taken for a vanished one); a `TaskStop` removes t
 its age is unknown) is no longer counted as running (orange): the band writes it apart, in grey, right after `N cmd`: `1 cmd sans fin vue`.
 L1193: a Monitor is not held to the hour. A persistent one (`persistent: true` in the call or its result) runs until its end is seen as long as it
 gives a sign of life (its birth, or one of its events, a `task-notification` naming it) at least every 6 h (`PERSISTENT_SILENCE_MS`, review of 17-12: a
-lost end notice no longer keeps `1 moniteur` until the session restarts; it turns `sans fin vue`);
+lost end notice no longer keeps `1 moniteur` until the session restarts; it turns `sans fin vue`). Second review of 17-12: it may also still be alive
+(a tail on a quiet log), so when nothing else runs the band says neither `1 moniteur` nor the green line but `? 1 moniteur muet depuis plus de 6 h :
+vivant ou fin non vue, on ne sait pas (/hud cmd)`, and `/hud cmd` marks it `(sans fin vue : persistant muet depuis plus de 6 h, peut-être vivant)`;
 one with a timeout (`timeoutMs` of the result, else `timeout_ms` of the call) runs until it expires, plus one minute for its `[Monitor expired …]`
 notice, then has no end seen.
 

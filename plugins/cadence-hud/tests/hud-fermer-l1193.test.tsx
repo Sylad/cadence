@@ -291,10 +291,18 @@ void register
 
 // ── revue L1193 du 17-12, défaut 2 : l'avis de fin d'un Monitor persistant se perd ──────────────────────────────
 
-test('revue L1193, défaut 2 — la bande : un moniteur persistant muet depuis 6 h repasse au vert « sans fin vue » ; un événement récent le garde', async ($, on) => {
+test('2e revue L1193, défaut 2 — la bande : un moniteur persistant muet depuis 6 h n’est plus « 1 moniteur », mais ne donne pas la ligne verte : « ? … on ne sait pas »', async ($, on) => {
   const muet: CommandInfo = { tool: 'Monitor', label: 'p', since: NOW - PERSISTENT_SILENCE_MS, persistent: true }
   seed(on, { ...EMPTY, commands: ['p'], commandInfo: { p: muet } })
-  expect((await band($)).t).toContain('✓ rien ne tourne : tu peux fermer (1 cmd sans fin vue : /hud cmd)')
+  const t = (await band($)).t
+  expect(t).toContain('? 1 moniteur muet depuis plus de 6 h : vivant ou fin non vue, on ne sait pas (/hud cmd)')
+  expect(t).not.toMatch(/rien ne tourne|tourne encore/)
+})
+
+test('2e revue L1193, défaut 2 — la bande : une minute avant les 6 h, le même moniteur est encore « 1 moniteur »', async ($, on) => {
+  const jeune: CommandInfo = { tool: 'Monitor', label: 'p', since: NOW - PERSISTENT_SILENCE_MS + 60_000, persistent: true }
+  seed(on, { ...EMPTY, commands: ['p'], commandInfo: { p: jeune } })
+  expect((await band($)).t).toContain('▶ tourne encore : 1 moniteur')
 })
 
 test('revue L1193, défaut 2 — la bande : le même moniteur, avec un événement il y a 10 min, retient la fermeture', async ($, on) => {

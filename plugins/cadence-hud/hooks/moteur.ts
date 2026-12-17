@@ -50,12 +50,18 @@ def journal_moteur():
         d = up
 
 JOURNAL_FENETRE, JOURNAL_LU = 12 * 3600, 1024 * 1024
+JOURNAL_OUVRE = {'LANCÉ', 'RÉPONDU'}
+JOURNAL_FERME = {'FINI', 'A_REVOIR', 'INTÉGRÉ', 'RELANCE', 'QUESTION', 'VIDE', 'ARRÊTÉ'}
 
 def lances_du_journal(chemin):
-    # les runs ouverts du journal : « AAAA-MM-JJ HH:MM LANCÉ <machine> <projet>:<lot> » sans ligne plus récente qui nomme la même machine et le même
-    # projet:lot (FINI, A_REVOIR, INTÉGRÉ, RELANCE, QUESTION, VIDE, ARRÊTÉ… : chacune ferme le run), lancés depuis moins de JOURNAL_FENETRE
-    # (un LANCÉ resté sans suite des jours plus tôt n'est plus un run vivant). Seule la fin du fichier est lue ; une dernière ligne sans fin de ligne
-    # est en cours d'écriture : elle est laissée au prochain passage. Rend (runs, date du fichier en ms), ou None si le fichier ne se lit pas.
+    # les runs ouverts du journal, par machine (sans la casse) et projet:lot, lancés ou repris depuis moins de JOURNAL_FENETRE (un LANCÉ resté sans
+    # suite des jours plus tôt n'est plus un run vivant) :
+    # - ouvrent : « AAAA-MM-JJ HH:MM LANCÉ <machine> <projet>:<lot> », et RÉPONDU (2e revue du 17-12 : le lead répond à la question d'un run, qui
+    #   repart sans nouvelle ligne LANCÉ ; le 16-12, L1184 a tourné 40 min sur dark-blue entre son RÉPONDU et son A_REVOIR) ;
+    # - ferment : JOURNAL_FERME (QUESTION : le run attend, plus rien ne tourne), avec ou sans suffixe (« INTÉGRÉ-AUTO ») ;
+    # - tout autre mot laisse le run comme il est : un mot inconnu ne ferme jamais un run (compté trop longtemps, jamais trop peu).
+    # Seule la fin du fichier est lue ; une dernière ligne sans fin de ligne est en cours d'écriture : elle est laissée au prochain passage.
+    # Rend (runs, date du fichier en ms), ou None si le fichier ne se lit pas.
     try:
         with open(chemin, 'rb') as fh:
             fh.seek(0, 2)
@@ -79,13 +85,13 @@ def lances_du_journal(chemin):
             t = time.mktime(time.strptime(p[0] + ' ' + p[1][:5], '%Y-%m-%d %H:%M'))
         except Exception:
             continue
-        cle = (p[3], p[4])
-        if p[2] == 'LANCÉ':
-            ouverts[cle] = t
-        else:
+        cle = (p[3].lower(), p[4])
+        if p[2] in JOURNAL_OUVRE:
+            ouverts[cle] = (p[3], t)
+        elif p[2].split('-')[0] in JOURNAL_FERME:
             ouverts.pop(cle, None)
     runs = []
-    for (machine, pl), t in ouverts.items():
+    for (_, pl), (machine, t) in ouverts.items():
         if maintenant - t > JOURNAL_FENETRE or t - maintenant > 600:
             continue
         projet, lot = pl.split(':', 1)
@@ -146,15 +152,19 @@ if journal is not None and os.path.exists(journal):
         moteur['illisible'] = True
     else:
         ici = (os.environ.get('CADENCE_HUD_MACHINE') or socket.gethostname()).strip().lower().split('.')[0]
-        deja = {(r['machine'], r['projet'], r['lot']) for r in moteur['runs']}
+        deja = {(r['machine'].lower(), r['projet'], r['lot']) for r in moteur['runs']}
+        de_l_etat = len(moteur['runs'])
         for r in lu[0]:
-            if (r['machine'], r['projet'], r['lot']) in deja:
+            if (r['machine'].lower(), r['projet'], r['lot']) in deja:
                 continue
             if r['machine'].lower() == ici and any(lot == r['lot'] and depot_du_projet(repo, r['projet'], r['lot']) for (repo, lot) in local_repos):
                 continue
             moteur['runs'].append(r)
             journal_runs += 1
-        moteur['at'] = lu[1] if moteur['at'] is None else min(moteur['at'], lu[1])
+        # la date dite (« état d'il y a 40 min ») est celle de la plus vieille source qui donne un run : un journal calme depuis des jours ne date pas
+        # les runs frais de l'état, un vieil état sans run ne date pas ceux du journal
+        if journal_runs > 0:
+            moteur['at'] = lu[1] if moteur['at'] is None or de_l_etat == 0 else min(moteur['at'], lu[1])
 # un passage en cours tient le verrou (pid et heure de démarrage, ou un pid seul), comme porteur() de moteur-etat.ts ; sinon la boucle vit peut-être entre deux passages
 v = load(os.path.join(home, 'moteur', 'passage.verrou'))
 if isinstance(v, int) and not isinstance(v, bool):

@@ -1,5 +1,5 @@
 import type { CommandInfo, EngineSeen, LiveRun, ShownRun } from '../types'
-import { closeLine, commandLabel, isRunLive, liveKinds, monitorLife, splitCommands } from './format'
+import { closeLine, commandLabel, isRunLive, liveKinds, monitorLife, muteMonitors, splitCommands } from './format'
 import type { Running } from './format'
 
 // L1193 : ce que la ligne « puis-je fermer ? » compte, pris à toute la bande : runs du registre, moteur de lots, moniteurs.
@@ -39,13 +39,16 @@ export const nothingLive = (runs: readonly unknown[], cmds: readonly string[], e
 
 /**
  * L1193 : la ligne « puis-je fermer ? » de la bande. Ses runs sont ceux de la ligne des créneaux ET ceux affichés vivants (`liveRunIds` : jamais moins que
- * « runs cadence run : N ») ; ses commandes, les Bash d'arrière-plan en cours, ses moniteurs, les Monitor en cours ; les commandes sans fin vue à part.
+ * « runs cadence run : N ») ; ses commandes, les Bash d'arrière-plan en cours, ses moniteurs, les Monitor en cours ; les commandes sans fin vue à part,
+ * et parmi elles les Monitor persistants muets (2e revue : on ne les sait ni vivants ni finis, ils ne donnent pas la ligne verte).
  */
 export const verdictOf = (
-  seen: Omit<Running, 'runs' | 'commands' | 'monitors'>,
+  seen: Omit<Running, 'runs' | 'commands' | 'monitors' | 'mute'>,
   live: { registered: readonly LiveRun[]; shown: readonly ShownRun[]; cmds: readonly string[]; info: Readonly<Record<string, CommandInfo>>; at: number },
 ): { text: string; live: boolean } => {
   const { live: liveCmds, stale } = splitCommands(live.cmds, live.info, live.at)
   const kinds = liveKinds(liveCmds, live.info)
-  return closeLine({ ...seen, runs: liveRunIds(live.registered, live.shown).length, ...kinds }, stale.length, live.at)
+  // 2e revue L1193 : les moniteurs persistants muets, parmi les commandes sans fin vue, retiennent la ligne verte
+  const mute = muteMonitors(stale, live.info, live.at).length
+  return closeLine({ ...seen, runs: liveRunIds(live.registered, live.shown).length, ...kinds, mute }, stale.length, live.at)
 }

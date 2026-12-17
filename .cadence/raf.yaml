@@ -7097,7 +7097,10 @@ lots:
     title: "Mesure du bras témoin (D-46, suite de L946) : deux répétitions contre cadence-run sur aether-b68-court et les bancs ol-companion, critères 1 à 6 côte à côte, rapport pour la revue de fin décembre. Geste du lead au banc (un run ne peut pas la faire : revue L946 non conforme deux fois pour ce seul motif). Mesure : rapport écrit avec les chiffres des deux bras."
     status: todo
     estimate: 1
+    apres: 2026-12-30
     created: 2026-12-08
+    notes:
+      - { date: 2026-12-17, text: "17-12 16 h 30 lead : le run 20261217150148-45521 a rendu la main à raison (geste du lead au banc, aucun chiffre à rapporter sans banc). Réponse (b) : non tirable par le moteur, apres 2026-12-30 ; banc joué par le lead après les devs (quota à consommer jusqu'au 20-12, absence du 21 au 29-12)." }
   - id: L1114
     title: "cadence run rendu « refus-integration » après 3 rebases (main bougé à chaque porte) : poser les commits sur une branche nommée (run/<lot>) et le dire dans la ligne de fin, au lieu de les laisser dans un worktree gardé que personne ne relit. Vécu 08-12 : L939 sur dark-blue, 1 h 40 et 6,32 $, commits retrouvés à la main ; le moteur l'aurait relancé de zéro. Mesure : 0 run refus-integration dont les commits sont refaits."
     status: todo

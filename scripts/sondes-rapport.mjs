@@ -102,29 +102,46 @@ function notesRedirections(r) {
   return out;
 }
 
-/** Le chemin sans ses barres obliques finales (`/app/` et `/app` sont la même page), `/` pour la racine. */
-function chemin(u) {
-  let p = u.pathname;
+/** Un chemin sans ses barres obliques finales (`/app/` et `/app` sont la même page), `/` pour la racine. */
+function sansBarres(p) {
   while (p.endsWith('/')) p = p.slice(0, -1);
   return p || '/';
+}
+
+/**
+ * L1217 : la route d'une app à routage par fragment (`#/dashboard`, `#!/dashboard`), sans sa requête (`#/login?redirect=…`) ; '' pour une ancre
+ * simple (`#carte`) ou pas d'ancre, et `#/` vaut l'absence de route. La requête du fragment est rendue à part.
+ */
+function fragment(u) {
+  const h = u.hash.replace(/^#!?/, '');
+  if (!h.startsWith('/')) return { route: '', requete: '' };
+  const i = h.indexOf('?');
+  const route = sansBarres(i < 0 ? h : h.slice(0, i));
+  return { route: route === '/' ? '' : route, requete: i < 0 ? '' : h.slice(i) };
 }
 
 const MOTS_CONNEXION = /(^|[/._=&?-])(login|log-in|logon|signin|sign-in|sign_in|connexion|se-connecter|auth|oauth2?|sso|openid-connect|authorize)([/._=&?-]|$)/i;
 
 /**
- * Issue #85 (L1212) : où une ouverture de `demandee` a abouti. 'meme' : même origine et même chemin (barre oblique finale, requête et ancre
- * ignorées : un routeur ou une vue écrite dans l'adresse, `/map?vue=1`), sauf une requête nouvelle qui nomme la connexion (`?action=login`).
- * 'connexion' : un autre chemin dont l'hôte ou le chemin nomme la connexion (`/login`, `login.exemple.fr`, `/oauth2/authorize`), ou qui montre un
- * champ de mot de passe (`motDePasse`). 'ailleurs' : un autre chemin sans ce signe (`/` → `/tableau`).
+ * Issue #85 (L1212, L1217) : où une ouverture de `demandee` a abouti. La page est l'origine, le chemin (barre oblique finale ignorée) et, pour une
+ * app à routage par fragment, la route de l'ancre (`#/dashboard`) ; la requête et une ancre simple sont ignorées (un routeur ou une vue écrite
+ * dans l'adresse, `/map?vue=1#zoom`).
+ * 'meme' : la même page, sauf une requête nouvelle qui nomme la connexion (`?action=login`) sur une page qui montre un champ de mot de passe
+ * (`motDePasse`) : seule, elle ne dit rien (`?login=success` d'une page connectée). 'connexion' : une autre page dont l'hôte, le chemin ou la route
+ * nomme la connexion (`/login`, `login.exemple.fr`, `/oauth2/authorize`, `#/login`), ou qui montre un champ de mot de passe. 'ailleurs' : une autre
+ * page sans ce signe (`/` → `/tableau`, `#/dashboard` → `#/accueil`). Le mot de passe ne rend jamais 'meme' : une adresse 'meme' avec lui l'est sans.
  */
 export function classerOuverture(demandee, vers, motDePasse = false) {
   let a, b;
   try { a = new URL(demandee); b = new URL(vers); } catch { return demandee === vers ? 'meme' : 'ailleurs'; }
-  const signe = (u) => MOTS_CONNEXION.test(u.hostname) || MOTS_CONNEXION.test(u.pathname);
-  if (a.origin === b.origin && chemin(a) === chemin(b)) {
-    return MOTS_CONNEXION.test(b.search) && !MOTS_CONNEXION.test(a.search) ? 'connexion' : 'meme';
+  const fa = fragment(a);
+  const fb = fragment(b);
+  if (a.origin === b.origin && sansBarres(a.pathname) === sansBarres(b.pathname) && fa.route === fb.route) {
+    const nomme = (u, f) => MOTS_CONNEXION.test(u.search) || MOTS_CONNEXION.test(f.requete);
+    return motDePasse && nomme(b, fb) && !nomme(a, fa) ? 'connexion' : 'meme';
   }
-  return signe(b) || motDePasse ? 'connexion' : 'ailleurs';
+  const signe = MOTS_CONNEXION.test(b.hostname) || MOTS_CONNEXION.test(b.pathname) || MOTS_CONNEXION.test(fb.route);
+  return signe || motDePasse ? 'connexion' : 'ailleurs';
 }
 
 const mesure = (m) => !!m && !m.nonMesure && m.sautMax !== undefined && m.sautMax !== null;

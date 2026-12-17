@@ -171,9 +171,10 @@ describe('L1212 — lecture de --storage-state (sans navigateur)', () => {
       expect(classerOuverture(app, vers), vers).toBe('meme');
     expect(classerOuverture('http://h:1', 'http://h:1/')).toBe('meme');
     expect(classerOuverture('http://h:1/map?z=3', 'http://h:1/map?z=4&lat=2')).toBe('meme');
-    // même chemin, une requête nouvelle qui nomme la connexion (portail à un seul fichier) ; pas si la demandée la portait déjà
-    expect(classerOuverture('http://h:1/index.php', 'http://h:1/index.php?action=login')).toBe('connexion');
-    expect(classerOuverture('http://h:1/index.php?action=login', 'http://h:1/index.php?action=login&x=1')).toBe('meme');
+    // même chemin, une requête nouvelle qui nomme la connexion et un champ de mot de passe (portail à un seul fichier) ; pas si la demandée la
+    // portait déjà ; sans le mot de passe, la requête seule ne dit rien (L1217 : `?login=success` d'une page connectée)
+    expect(classerOuverture('http://h:1/index.php', 'http://h:1/index.php?action=login', true)).toBe('connexion');
+    expect(classerOuverture('http://h:1/index.php?action=login', 'http://h:1/index.php?action=login&x=1', true)).toBe('meme');
     // un autre chemin : mot de connexion dans le chemin ou l'hôte, ou un champ de mot de passe
     for (const vers of ['http://h:1/login', 'http://h:1/login?next=/app', 'http://h:1/u/login', 'http://h:1/auth/realms/x', 'http://h:1/oauth2/authorize',
       'https://sso.exemple.fr/', 'https://login.microsoftonline.com/common', 'https://idp.exemple.fr/realms/r/protocol/openid-connect/auth', 'http://h:1/connexion', 'http://h:1/sign-in'])

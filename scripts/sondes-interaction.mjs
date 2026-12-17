@@ -227,15 +227,17 @@ async function ouvrir(s) {
  * Issue #85 (L1212) : où la page s'est vraiment ouverte, relevé après le temps de chargement (une redirection du serveur comme celle d'un garde
  * de routes côté client), à chaque ouverture : la première et chaque réouverture, celles d'une session perdue en cours de passe (un clic qui
  * déconnecte) comprises. L'adresse est classée par classerOuverture : même page (requête ou ancre réécrites par la page), page de connexion, ou
- * ailleurs ; le champ de mot de passe visible n'est cherché que sur une page ouverte à un autre chemin.
+ * ailleurs ; le champ de mot de passe visible n'est cherché que quand il peut changer la classe (une autre page, ou une requête nouvelle qui
+ * nomme la connexion : L1217).
  */
 async function noterOuverture(s) {
   s.ouvertures += 1;
   const vers = s.page.url();
-  if (classerOuverture(s.url, vers) === 'meme') return;
+  if (classerOuverture(s.url, vers, true) === 'meme') return;
   const motDePasse = await s.page.evaluate(() => [...document.querySelectorAll('input[type=password]')].some((e) => e.getClientRects().length > 0))
     .catch(() => false);
   const classe = classerOuverture(s.url, vers, motDePasse);
+  if (classe === 'meme') return; // L1217 : `?login=success` sans champ de mot de passe
   const d = s.redirections.get(vers) ?? { vers, fois: 0, connexion: false };
   d.fois += 1;
   d.connexion ||= classe === 'connexion';

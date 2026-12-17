@@ -160,18 +160,29 @@ function passeDe(t: TravailRevue): { passe: number; precedente?: RevueEcrite } {
   return { passe: meme(ici) && ici!.sha === t.sha ? ici!.passe : 1 };
 }
 
+/**
+ * Revue 1 de L1104 : d'où part le diff du périmètre fermé. Le sha de la revue précédente quand la branche relue le prolonge ; sinon (code reporté
+ * sur la branche courante par le moteur, ou lot à refaire : la correction repart de cette branche) le point où la branche relue l'a quittée —
+ * `git diff <sha d'avant> HEAD` y compterait les lots intégrés entre-temps. La branche courante peut avoir avancé depuis : ce point ne bouge pas.
+ */
+function baseDuPerimetre(depot: string, sha: string, precedent: string): string {
+  if (tryGit(depot, ['merge-base', '--is-ancestor', precedent, sha]) !== null) return precedent;
+  return tryGit(depot, ['merge-base', 'HEAD', sha]) || precedent;
+}
+
 const precDe = (fichier: string): string => `${fichier.slice(0, -'.md'.length)}.prec.md`;
 
 /**
  * La consigne de la session. À partir de la 2e passe, le périmètre est fermé (D-92) : les points de la revue précédente non conforme (copiée dans
- * le worktree) et `git diff <sha relu alors> HEAD`, rien d'autre. L1195 : la revue rendue aussi en JSON ; `attendus`, les défauts majeurs JSON de la
- * revue précédente, chacun à vérifier par son id.
+ * le worktree) et `git diff <base> HEAD`, rien d'autre ; `base` : le sha relu alors, ou le départ de la correction (`baseDuPerimetre`). L1195 : la
+ * revue rendue aussi en JSON ; `attendus`, les défauts majeurs JSON de la revue précédente, chacun à vérifier par son id.
  */
-const consigne = (t: TravailRevue, dir: string, passe: number, precedente?: { sha: string; fichier: string }, attendus: string[] = []): string => [
+const consigne = (t: TravailRevue, dir: string, passe: number, precedente?: { sha: string; base: string; fichier: string }, attendus: string[] = []): string => [
   `Revue du lot ${t.lot} du dépôt ${dir}, passe ${passe} : worktree jetable au commit ${t.sha}, tête de la branche ${t.branche} du run.`,
   ...(precedente ? [
     `Périmètre fermé (D-92) : la revue précédente, non conforme, au commit ${precedente.sha}, est dans ${precedente.fichier} : lis-la en entier.`,
-    `Relis seulement \`git diff ${precedente.sha} HEAD\` et juge seulement si chacun de ses points est corrigé, sans régression dans ce diff ; aucun point neuf hors de ce diff.`,
+    ...(precedente.base === precedente.sha ? [] : [`Ce commit n'est pas un ancêtre de HEAD : son code a été reporté sur la branche du dépôt (ou le lot refait), la correction en part au commit ${precedente.base}.`]),
+    `Relis seulement \`git diff ${precedente.base} HEAD\` et juge seulement si chacun de ses points est corrigé, sans régression dans ce diff ; aucun point neuf hors de ce diff.`,
   ] : ['Lis toi-même les commits du lot et ce que le plan en attend.']),
   'Tu peux lancer les tests ciblés des fichiers touchés (les dépendances du dépôt sont copiées dans le worktree) ; ne modifie rien.',
   consigneRevue(attendus),
@@ -233,7 +244,7 @@ async function relireDans(t: TravailRevue, env: NodeJS.ProcessEnv, passe: number
     if (tryGit(t.depot, ['worktree', 'add', '--detach', dir, t.sha]) === null) return ecrire(t.fichier, avecVerdict('', `indécis (worktree au commit ${t.sha} impossible)`));
     const deps = await copierDependances(t.depot, dir);
     if (deps) appendFileSync(t.fichier, `> ${deps}\n\n`);
-    const prec = precedente ? { sha: precedente.sha, fichier: join(dir, '.cadence-revue-precedente.md') } : undefined;
+    const prec = precedente ? { sha: precedente.sha, base: baseDuPerimetre(t.depot, t.sha, precedente.sha), fichier: join(dir, '.cadence-revue-precedente.md') } : undefined;
     if (prec) writeFileSync(prec.fichier, precedente!.texte);
     const texte = consigne(t, dir, passe, prec, defautsMajeurs(precedente?.texte).map((d) => d.id));
     const brief = join(dir, '.cadence-revue-brief.md');

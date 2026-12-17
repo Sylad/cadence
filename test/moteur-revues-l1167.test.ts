@@ -223,6 +223,39 @@ describe('L1167/t2 — revues jetables du moteur', () => {
     expect(readFileSync(vu, 'utf8').split('=== appel 2')[1]).toContain(`git diff ${sha2} HEAD`);
   });
 
+  it('revue 1 de L1104 — passe 2 d\'une correction repartie de la branche courante (code reporté) : le périmètre fermé part de son point de départ, sans les lots intégrés entre-temps', async () => {
+    const p = await parent(['alpha']);
+    brancheDuRun(p, 'alpha');
+    const depot = join(p, 'alpha'), vu = join(tempDir(), 'vu.txt'), id = ['-c', 'user.name=t', '-c', 'user.email=t@t'];
+    const sha1 = g(depot, 'rev-parse', 'cadence/run-r-alpha');
+    const t = { depot, lot: 'L1', branche: 'cadence/run-r-alpha', sha: sha1, fichier: fichierRevue(depot, 'L1') };
+    const env = claudeQuiNote(vu, ['Point 1.\nVERDICT: non conforme', 'VERDICT: non conforme', 'VERDICT: conforme']);
+    expect(await revoir(t, env, T0, () => {})).toBe('non conforme');
+    // sur la branche courante : un autre lot intégré, puis le code de la 1re passe reporté (L1104)
+    const sur = (nom: string): void => { writeFileSync(join(depot, nom), 'x\n'); g(depot, ...id, 'add', nom); g(depot, ...id, 'commit', '-qm', `feat(L9): ${nom}`); };
+    sur('autre.txt');
+    g(depot, ...id, 'cherry-pick', sha1);
+    const depart = g(depot, 'rev-parse', 'HEAD');
+    expect(spawnSync('git', ['merge-base', '--is-ancestor', sha1, depart], { cwd: depot }).status).toBe(1);
+    // la correction : une branche neuve partie de la branche courante
+    const wt = join(tempDir(), 'wt2');
+    g(depot, 'worktree', 'add', '-q', '-b', 'cadence/run-r2-alpha', wt);
+    const sha2 = auBout(depot, 'cadence/run-r2-alpha', 'corr.txt');
+    // la branche courante avance encore avant la revue : le départ de la correction ne bouge pas
+    sur('apres.txt');
+    expect(await revoir({ ...t, branche: 'cadence/run-r2-alpha', sha: sha2 }, env, plus(30), () => {})).toBe('non conforme');
+    const appel2 = readFileSync(vu, 'utf8').split('=== appel 1')[1]!.split('=== appel 2')[0]!;
+    expect(appel2).toContain(`Périmètre fermé (D-92) : la revue précédente, non conforme, au commit ${sha1}`);
+    expect(appel2).toContain(`git diff ${depart} HEAD`);
+    expect(appel2).not.toContain(`git diff ${sha1} HEAD`);
+    expect(g(depot, 'diff', '--name-only', depart, sha2)).toBe('corr.txt');
+    expect(g(depot, 'diff', '--name-only', sha1, sha2).split('\n')).toContain('autre.txt');
+    // passe 3 sur la même branche : la revue d'avant (sha2) est un ancêtre, le diff part d'elle
+    const sha3 = auBout(depot, 'cadence/run-r2-alpha', 'corr2.txt');
+    expect(await revoir({ ...t, branche: 'cadence/run-r2-alpha', sha: sha3 }, env, plus(60), () => {})).toBe('conforme');
+    expect(readFileSync(vu, 'utf8').split('=== appel 2')[1]).toContain(`git diff ${sha2} HEAD`);
+  });
+
   it('le worktree jetable a les dépendances du dépôt (node_modules, .venv), comme cadence verify --gate', async () => {
     const p = await parent(['alpha']);
     const depot = join(p, 'alpha'), vu = join(tempDir(), 'vu.txt');

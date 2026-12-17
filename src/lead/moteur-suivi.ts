@@ -44,13 +44,19 @@ export function nommerRuns(p: Suivi, vues: Map<string, EtatMachine>): void {
  * n'a jamais été vu en cours : lancement douteux, run plus court que l'intervalle des passages) : un run fini du même projet ET du même lot
  * que le lead n'a pas fait oublier — c'est le sien : un run fini de ce lot présent avant le lancement aurait écarté le lot du tirage (seul un
  * run oublié, `runsIgnores`, ne le retient pas). Un run fini sans lot, d'un autre lot ou d'un autre projet n'est pas le sien, ni (L1104) celui
- * qu'un autre lancement du même lot porte déjà (la correction d'un lot relancée après une revue non conforme).
+ * qu'un autre lancement du même lot porte déjà (la correction d'un lot relancée après une revue non conforme) : par son id, ou, sans id, un
+ * run fini par lancement du lot déjà fini sans id sur la même machine.
  */
 function runFini(p: Suivi, l: Lance, runs: RunVu[]): RunVu | undefined {
   if (l.run !== undefined) return runs.find((r) => r.fini && r.id === l.run);
   // L1104 : le run fini d'un autre lancement du même lot (celui que la correction corrige) n'est pas le sien
-  const autres = new Set(p.etat.lances.flatMap((x) => (x !== l && x.run ? [x.run] : [])));
-  return runs.find((r) => r.fini && r.projet === l.projet && r.lot === l.lot && !(r.id && (p.etat.runsIgnores.includes(r.id) || autres.has(r.id))));
+  const freres = p.etat.lances.filter((x) => x !== l && x.projet === l.projet && x.lot === l.lot);
+  const autres = new Set(freres.flatMap((x) => (x.run ? [x.run] : [])));
+  const finis = runs.filter((r) => r.fini && r.projet === l.projet && r.lot === l.lot && !(r.id && (p.etat.runsIgnores.includes(r.id) || autres.has(r.id))));
+  // revue 1 de L1104 : un run fini sans id ne se distingue pas d'un autre ; chaque lancement du lot déjà fini sans id de run sur cette machine en
+  // tient un, celui-ci n'a le sien que s'il en reste un de plus (sinon : la grâce, puis fini comme un run absent)
+  const tenus = freres.filter((x) => x.machine === l.machine && x.fini && x.run === undefined).length;
+  return finis.find((r) => r.id) ?? finis.filter((r) => !r.id)[tenus];
 }
 
 /**

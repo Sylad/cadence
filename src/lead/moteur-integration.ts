@@ -16,9 +16,11 @@ import { currentBranch, gitRoot, PROGRAM_COMMIT_VAR, tryGit } from '../git.js';
 import { planLoader, readPlanConfig } from '../plan/plan-config.js';
 import { printUncommittedPlan } from '../plan/plan-uncommitted.js';
 import type { Plan } from '../plan/plan.js';
-import { evalRefusal, readEvalEntries } from '../lot-evals.js';
+import { evalRefusal, filesOfCommits, readEvalEntries } from '../lot-evals.js';
+import { lotWork } from '../plan/audit.js';
 import { bancDu } from '../plan/banc-preuve.js';
 import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
+import { reporterCommits } from './moteur-conflits.js';
 import { cleLot, ecrireEtat, journaliser, jourLocal, lireJournal, porteurIci, type EtatMoteur, type Lance } from './moteur-etat.js';
 
 /** Ce qu'une commande `raf` ou `cadence` a rendu : son code, sa sortie (stdout et stderr), `horsDelai` quand elle a été tuée au délai. */
@@ -198,7 +200,8 @@ function reporter(r: Report): Issue {
   if (!base) return { suite: `${court(sha)} sans ancêtre commun avec ${branche} : rien reporté` };
   // les commits de la branche relue absents de la branche courante (un commit déjà repris à l'identique est sauté)
   const commits = (tryGit(depot, ['rev-list', '--reverse', '--no-merges', '--right-only', '--cherry-pick', `${avant}...${sha}`]) ?? '').split('\n').filter(Boolean);
-  const echec = commits.length ? jouer(r, 'git', ['cherry-pick', ...commits]) : null;
+  // revue 1 de L1104 : un conflit sur un fichier que le projet sait fusionner (clé conflicts) est réglé par sa commande
+  const { echec, regles } = reporterCommits(r, commits);
   if (echec) {
     // --abort rend HEAD d'avant le report sans toucher aux modifications d'autrui (reset --merge)
     tryGit(depot, ['cherry-pick', '--abort']);
@@ -207,10 +210,18 @@ function reporter(r: Report): Issue {
     return r.verdict === 'conforme' ? { suite: cause } : aRefaire(r, branche, cause);
   }
   const tete = tryGit(depot, ['rev-parse', 'HEAD'])!;
-  if (r.verdict === 'non conforme') return reportNonConforme(r, { branche, base, avant, tete, n: commits.length });
+  // compté sur la branche : un commit que la résolution d'un conflit a vidé n'est pas reporté
+  const n = Number(tryGit(depot, ['rev-list', '--count', `${avant}..${tete}`]) ?? commits.length);
+  if (r.verdict === 'non conforme') return avecConflits(reportNonConforme(r, { branche, base, avant, tete, n }), regles);
   const suite = apresReport(r, branche, base, tete);
-  if (typeof suite !== 'string') return issueReportee(suite, `${commits.length} commit(s) reporté(s) sur ${branche}`);
+  if (typeof suite !== 'string') return avecConflits(issueReportee(suite, `${n} commit(s) reporté(s) sur ${branche}`), regles);
   return { suite: `${suite} ; ${annuler(r, branche, avant, tete).dit}` };
+}
+
+/** Revue 1 de L1104 : l'issue d'un report dont le code est resté sur la branche dit les conflits que le résolveur du projet a réglés. */
+function avecConflits(i: Issue, regles: string[]): Issue {
+  if (!regles.length || !('dit' in i) || i.refaire) return i;
+  return { ...i, dit: `${i.dit} ; conflit de ${regles.join(', ')} réglé (clé conflicts)` };
 }
 
 /** L'issue d'un report gardé : intégré (`dit`), ou L1136 « banc dû » au lead, le code reporté (`banc`). */
@@ -297,7 +308,14 @@ function evalsExigees(r: Report, base: string): string | null {
   }
   if (!entries.length) return null;
   const id = r.lot.split('/')[0]!;
-  const fichiers = (tryGit(r.depot, ['-c', 'core.quotepath=off', 'diff', '--name-only', base, r.sha]) ?? '').split('\n').filter(Boolean);
+  // revue 1 de L1104 : comme raf done, tous les commits du lot sur la branche (une 1re passe déjà reportée comprise), pas le seul report
+  let duLot: string[];
+  try {
+    duLot = filesOfCommits(r.depot, lotWork(planLoader(r.depot)(), r.depot, id).map((w) => w.sha));
+  } catch (e) {
+    return `commits de ${id} illisibles (${(e as Error).message})`;
+  }
+  const fichiers = [...new Set([...(tryGit(r.depot, ['-c', 'core.quotepath=off', 'diff', '--name-only', base, r.sha]) ?? '').split('\n').filter(Boolean), ...duLot])];
   if (!evalRefusal(r.depot, entries, id, fichiers)) return null;
   const e = r.cli('cadence', ['eval', id], r.depot, r.env);
   if (e.code !== 0) return `cas d'éval ${e.horsDelai ? 'hors délai' : 'rouges ou non joués'} (${derniere(e.sortie)})`;

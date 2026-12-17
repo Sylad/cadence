@@ -438,6 +438,13 @@ under `ux:`, or a wrong value, is refused naming the key by `cadence config set`
 at the defaults and name that key and the widths they did not review in what they could not verify. The delivery grid of the `ux-reviewer` keeps its own
 widths (375, 768, 1024 and 1440 px).
 
+## Conflicts settled by the lot engine: `conflicts`
+
+`conflicts: [{ paths: [v2/budget.json], command: node scripts/fusion-budget.mjs }]` names, per file pattern, the command that merges a file in
+conflict when the lot engine carries a reviewed lot over to the current branch (cherry-pick). The command is run in the repository with the file as
+argument, reads its three versions in the index (`:1:`, `:2:`, `:3:`) and writes the merged file. Without an entry for every file in conflict, or
+when a command fails, the carry-over is abandoned as before. Recipe and refusals: [moteur](moteur.md#conflicts-settled-at-the-carry-over-conflicts-key).
+
 ## Page speed in a real Chrome: `vitesse:`
 
 `vitesse:` (L1013) declares what `cadence vitesse` measures: the CDP endpoint of a Chrome with a screen (`cdp`), the app (`base`), the

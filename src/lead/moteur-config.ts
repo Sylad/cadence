@@ -84,7 +84,7 @@ function lireMachine(v: unknown, i: number): MachineMoteur {
   const places = v.places ?? 1;
   if (typeof places !== 'number' || !Number.isInteger(places) || places < 1) throw new RafError(`${chemin}.places doit être un entier ≥ 1`);
   for (const k of ['lancer', 'etat'] as const) if (!texte(v[k])) throw new RafError(`${chemin}.${k} doit être une commande non vide`);
-  if ((v.lancer as string).includes('{revue}')) throw new RafError(`${chemin}.lancer : {revue} n'a de valeur que dans corriger`);
+  for (const k of ['{revue}', '{correction}']) if ((v.lancer as string).includes(k)) throw new RafError(`${chemin}.lancer : ${k} n'a de valeur que dans corriger`);
   const delai = lireDelai(v.delai, chemin);
   return { id: v.id, places, lancer: v.lancer as string, etat: v.etat as string, ...commandesOptionnelles(v, chemin), delai };
 }

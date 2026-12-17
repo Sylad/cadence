@@ -156,7 +156,7 @@ after 50 min; the repository's dependencies copied in as for `cadence verify --g
 the `.venv`), then the second opinion of [`cadence relecture --passe <n>`](config.md) when the project's `review.second` asks for one (never
 beyond the 2nd pass). The pass is 1, or the pass of the lot's previous review at another sha plus one when that review said `non conforme`;
 a review `indécis` or without `VERDICT` (killed after 50 min, or by the quota) does not count: it keeps the pass and leaves the
-`.prec.md` to the last decided review (L1167/t3). From the 2nd pass the scope is closed: the session gets the previous report and reviews `git diff <its sha> HEAD` against its points only.
+`.prec.md` to the last decided review (L1167/t3). From the 2nd pass the scope is closed: the session gets the previous report and reviews `git diff <base> HEAD` against its points only. `<base>` is the sha of the previous review when the reviewed branch continues it; when it does not (the engine carried the code over to the current branch, or the lot is redone: the correction starts again from that branch), it is the commit where the reviewed branch left the current branch, so that lots integrated in between stay out of the closed scope.
 A review in progress for a lot holds a lock (`<…>.verrou`): no pass starts another, and `cadence moteur revoir` by hand is refused (code 2); a review done by hand at
 the same sha with a decided verdict is not run again, the pass hands its verdict back. The file always
 ends with a `VERDICT: conforme | non conforme | indécis` line, the one `cadence run` reads for its escalation; while the second opinion runs, the first
@@ -191,15 +191,16 @@ After integrations, the pass reads the clock, the plan and the machines again be
 
 In the same pass, a review handed back `non conforme` **less than 12 hours ago** is handled once, in the lot's main repository: the
 same refusals before anything is touched as for a compliant review (SUITE to the lead), then the run's commits are cherry-picked and its targeted
-tests played, so that the work is not lost and the correction starts from it. A conflict, or red or unplayable targeted tests: the commits are
+tests played, so that the work is not lost and the correction starts from it. A conflict the project cannot settle
+([below](#conflicts-settled-at-the-carry-over-conflicts-key)), or red or unplayable targeted tests: the commits are
 undone (as above) and the lot is **to be redone** from the current branch. Either way `raf review <lot> "non conforme : revue auto <sha>
 (.cadence/revues/<file>), reporté sur <branch> <head>"` (or `non reporté sur <branch> : à refaire`) is written and its plan commit made — the
 review history that sends a lot to Fable after two non-compliant reviews ([cadence run](v2/2026-11-09-cadence-run.md)) reads it; a refused
 `raf review`, or a plan modified meanwhile, leaves the plan as it was and the line says so. No `raf done`.
 Then the **correction goes to the head of the engine**: before any lot that `cadence suivant` draws, a machine that declares `corriger` launches
 it as soon as the lot's repository is free and no run of the lot is seen elsewhere. `corriger` is run like `lancer`, with `{revue}` (the review
-file, also `$CADENCE_MOTEUR_REVUE`) and `$CADENCE_MOTEUR_CORRECTION` = `reporte` (the code is on the branch, fix it) or `refaire` (redo the lot);
-a machine without `corriger` launches no correction, and `{revue}` in `lancer` is refused. The line, journaled `correction`:
+file, also `$CADENCE_MOTEUR_REVUE`) and `{correction}` (also `$CADENCE_MOTEUR_CORRECTION`) = `reporte` (the code is on the branch, fix it) or `refaire` (redo the lot);
+a machine without `corriger` launches no correction, and `{revue}` or `{correction}` in `lancer` is refused. The line, journaled `correction`:
 `CORRECTION alpha:L12 : en tête du moteur (non conforme n° 1 du jour) ; 1 commit(s) reporté(s) sur main 1a2b3c4d5, …`. The correction is a new
 launch of the lot, reviewed in its turn (2nd pass, closed scope; the major defects of a JSON review reach the correction as written and its
 review checks each id: [docs/echanges-ia.md](echanges-ia.md)); it is launched once: it counts as launched as soon as a launch of the same lot
@@ -209,9 +210,24 @@ The engine stops at the **3rd non-compliant review of the day** for the lot (`re
 A correction refused twice is SUITE to the lead too; a lot made `done` or `dropped` in the plan before its correction leaves is withdrawn
 (`correction de alpha:L12 retirée : …`). A non-compliant review handed back more than 12 hours ago (an engine state from before L1104, an engine stopped that long) is left to the lead.
 
+## Conflicts settled at the carry-over (`conflicts` key)
+
+A file that two lots of the same day both change (the line budget `v2/budget.json`) stops the cherry-pick of the second one. A project declares
+in its `cadence.yaml` the files it knows how to merge: `conflicts: [{ paths: [v2/budget.json], command: node scripts/fusion-budget.mjs }]`.
+When **every** file in conflict has an entry, the engine runs each command in the repository with the file as argument (60 s at most); the
+command reads the three versions in the index (`git show :1:<file>` the ancestor, `:2:` the current branch, `:3:` the carried commit) and writes
+the merged file; the engine stages it and goes on with the cherry-pick (a commit left empty is skipped, and the count of carried commits says so).
+The line then ends with `; conflit de v2/budget.json réglé (clé conflicts)`. Nothing is settled, and the whole carry-over is abandoned as for any
+conflict (the branch back where it was), when a file in conflict has no entry (`conflit sans résolveur déclaré : …`), when a command fails
+(`résolveur de … en échec : <its last line>`), leaves the conflict markers or changes another tracked file, or when the key is malformed
+(`clé conflicts illisible : …`). The entries are read on the current branch before the carry-over: a key brought by the lot itself is not played.
+`scripts/fusion-budget.mjs` merges the budget module by module (totals recomputed, both lots' `hausses` kept) and refuses a module raised on both
+sides to two values: the merged budget needs a lead note « budget <module> <n> » (L951).
+
 ## Required eval cases (L1104)
 
-Before `raf done`, the integration of a compliant review plays the plugin eval cases that the lot's files touch (the `evals` key of the
+Before `raf done`, the integration of a compliant review plays the plugin eval cases that the lot's files touch — those of **all the lot's commits
+on the branch**, as `raf done` reads them (a first pass already carried over included), not only the commits just carried (the `evals` key of the
 repository's `cadence.yaml`) and that have no green verdict for the head: `cadence eval <lot>` (billed, about 1 min per case; nothing is played
 when every case is green or none is touched). Red, killed after 20 min, or still without a green verdict for the head afterwards: the commits are
 undone and `SUITE alpha:L12 au lead : cas d'éval rouges ou non joués (…)`.
@@ -234,6 +250,9 @@ with its machine, start, minutes and cause (still open ones included, counted on
 
 `cadence moteur oublier <projet:lot>` forgets the launches and refusals of a lot: the engine may draw it again. The finished runs
 the machines show for it, recognised by their id at the next pass, no longer hold it back (a finished run without an id still does).
+A launch whose run id is not known takes a finished run of its lot for its own only if it is not another launch's: by id, or, for runs without
+an id, one finished run per launch of the lot already finished without an id on the same machine (a correction launched while the machine still
+shows the first pass waits for a second finished run, or for the grace period).
 
 `cadence moteur lu <projet:lot|tout>` marks the FINI of a lot (or all of them) as read.
 

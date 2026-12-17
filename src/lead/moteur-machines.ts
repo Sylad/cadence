@@ -74,7 +74,8 @@ export function substituer(cmd: string, v: Valeurs): { cmd: string } | { erreur:
     if (cmd.includes(`{${k}}`) && !SURE.test(x)) return { erreur: `{${k}} vaut « ${x} », pas sûr dans une commande (utiliser $CADENCE_MOTEUR_${k.toUpperCase()})` };
   }
   if (cmd.includes('{revue}') && v.revue === undefined) return { erreur: '{revue} sans revue : seule une correction (corriger) la donne' };
-  return { cmd: cmd.replace(/\{(projet|lot|dir|machine|revue)\}/g, (_, k: 'projet' | 'lot' | 'dir' | 'machine' | 'revue') => v[k]!) };
+  if (cmd.includes('{correction}') && v.correction === undefined) return { erreur: '{correction} sans correction : seule une correction (corriger) la donne' };
+  return { cmd: cmd.replace(/\{(projet|lot|dir|machine|revue|correction)\}/g, (_, k: keyof Valeurs) => v[k]!) };
 }
 
 const envDe = (v: Valeurs, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({

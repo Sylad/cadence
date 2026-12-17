@@ -6,6 +6,7 @@ import { run } from '../src/cli.js';
 import { Plan } from '../src/plan/plan.js';
 import { passage } from '../src/lead/moteur.js';
 import { lireMoteur } from '../src/lead/moteur-config.js';
+import { substituer } from '../src/lead/moteur-machines.js';
 import { ecrireEtat, journaliser, lireEtat, lireJournal, type Lance } from '../src/lead/moteur-etat.js';
 import { fichierRevue } from '../src/lead/moteur-revues.js';
 import type { Cli } from '../src/lead/moteur-integration.js';
@@ -39,7 +40,7 @@ const cli: Cli = (bin, args, cwd, e) => {
 const ECRIT = 'echo "$CADENCE_MOTEUR_LOT $CADENCE_MOTEUR_CORRECTION {revue}" >> ../corr.txt';
 
 /** Le dossier parent au salon, un projet `alpha` au lot L1 ; machine m1 (une place) avec `corriger` (null : sans), état lu dans etat.json. */
-async function parent(o: { corriger?: string | null; evals?: boolean } = {}): Promise<{ p: string; depot: string }> {
+async function parent(o: { corriger?: string | null; evals?: boolean; yaml?: string } = {}): Promise<{ p: string; depot: string }> {
   const p = tempDir();
   writeFileSync(join(p, 'etat.json'), '[]');
   const corriger = o.corriger === null ? '' : `, corriger: '${o.corriger ?? ECRIT}'`;
@@ -54,6 +55,7 @@ async function parent(o: { corriger?: string | null; evals?: boolean } = {}): Pr
     mkdirSync(join(depot, 'evals', 'cas-un'), { recursive: true });
     writeFileSync(join(depot, 'evals', 'cas-un', 'prompt.md'), 'question\n');
   }
+  if (o.yaml) appendFileSync(join(depot, 'cadence.yaml'), o.yaml);
   const plan = Plan.load(join(depot, '.cadence/raf.yaml'));
   plan.add('alpha un', '2026-12-12', { estimate: 1 });
   plan.save();
@@ -72,6 +74,24 @@ function brancheDuRun(depot: string, nom: string, contenu: string): string {
   g(wt, 'add', nom);
   g(wt, 'commit', '-qm', 'feat(L1): x');
   return g(wt, 'rev-parse', 'HEAD');
+}
+
+/** Un commit sur la branche courante du dépôt (fichier → contenu) ; rend son sha. */
+function commitSur(dir: string, fichiers: Record<string, string>, message: string): string {
+  for (const [nom, contenu] of Object.entries(fichiers)) {
+    mkdirSync(join(dir, nom, '..'), { recursive: true });
+    writeFileSync(join(dir, nom), contenu);
+  }
+  g(dir, 'add', '-A');
+  g(dir, 'commit', '-qm', message);
+  return g(dir, 'rev-parse', 'HEAD');
+}
+
+/** La branche du run partie de HEAD, un commit du lot par entrée de `commits` (fichier → contenu) ; rend sa tête. */
+function runDe(depot: string, commits: Record<string, string>[]): string {
+  const wt = join(tempDir(), 'wt');
+  g(depot, 'worktree', 'add', '-q', '-b', 'cadence/run-r-alpha', wt);
+  return commits.map((c, i) => commitSur(wt, c, `feat(L1): commit ${i + 1}`)).at(-1)!;
 }
 
 /** Le lancement fini du lot dont la revue jetable a rendu `verdict` au sha `sha` (journalisée comme le fait moteur-revues.ts). */
@@ -305,5 +325,257 @@ describe('L1104 — clé corriger', () => {
     expect(lireMoteur('c', { machines: [{ ...m, corriger: 'cadence run "c" --piece {revue}' }] }).machines[0]!.corriger).toBe('cadence run "c" --piece {revue}');
     expect(() => lireMoteur('c', { machines: [{ ...m, corriger: '' }] })).toThrow('moteur.machines[0].corriger doit être une commande non vide');
     expect(() => lireMoteur('c', { machines: [{ ...m, lancer: 'run {revue}' }] })).toThrow("{revue} n'a de valeur que dans corriger");
+  });
+});
+
+describe('L1104, revue 1 — M1 : les cas d\'éval se lisent sur tous les commits du lot, comme raf done', () => {
+  /** `cli` où `cadence eval` est compté et écrit un verdict vert pour la tête. */
+  const evalVert = (appels: string[]): Cli => (bin, args, cwd, e) => {
+    if (bin !== 'cadence' || args[0] !== 'eval') return cli(bin, args, cwd, e);
+    appels.push(args.join(' '));
+    const f = join(sharedStateDir(cwd), 'evals-lots.json');
+    mkdirSync(join(f, '..'), { recursive: true });
+    writeFileSync(f, JSON.stringify([{ case: 'cas-un', lot: 'L1', sha: g(cwd, 'rev-parse', 'HEAD'), code: 0, score: 1, date: plus(8).toISOString(), dir: 'evals/results/x' }]));
+    return { code: 0, sortie: 'cas-un : vert' };
+  };
+
+  it('1re passe reportée (fichier couvert), correction qui ne touche que du code : cadence eval est joué, raf done ne refuse pas', async () => {
+    const { p, depot } = await parent({ evals: true });
+    // la 1re passe, non conforme, reportée sur main par le moteur : un commit du lot qui touche un fichier couvert
+    commitSur(depot, { 'skills/a/SKILL.md': 'texte\n' }, 'feat(L1): passe 1');
+    etat([lanceRevu(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme')]);
+    const appels: string[] = [];
+    const l = passe(p, { cli: evalVert(appels) });
+    expect(l.find((x) => x.startsWith('INTÉGRÉ')), l.join('\n')).toBeDefined();
+    expect(appels).toEqual(['eval L1']);
+    expect(planDe(depot)).toMatch(/status: done/);
+  });
+
+  it('un fichier couvert touché sur main par un autre que le lot ne fait pas jouer cadence eval', async () => {
+    const { p, depot } = await parent({ evals: true });
+    commitSur(depot, { 'skills/b/SKILL.md': 'texte\n' }, 'chore: un autre');
+    etat([lanceRevu(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme')]);
+    const appels: string[] = [];
+    expect(passe(p, { cli: evalVert(appels) }).some((x) => x.startsWith('INTÉGRÉ'))).toBe(true);
+    expect(appels).toEqual([]);
+  });
+});
+
+describe('L1104, revue 1 — M3 : conflit du report réglé par le résolveur du projet (clé conflicts)', () => {
+  /** Un résolveur (script sh, le fichier en conflit en `$1`) et la clé `conflicts` qui le déclare pour b.json. */
+  function resolveur(corps: string): { yaml: string; appels: string } {
+    const dir = tempDir(), appels = join(dir, 'appels.txt');
+    writeFileSync(join(dir, 'resoudre.sh'), `echo "$1" >> ${appels}\n${corps}\n`);
+    return { yaml: `conflicts:\n  - { paths: ["b.json"], command: "sh ${join(dir, 'resoudre.sh')}" }\n`, appels };
+  }
+  const UNION = '{ git show ":2:$1"; git show ":3:$1"; } | sort -u > "$1"';
+  /** b.json relevé sur main et par le run (deux lots du même jour) : le report du run entre en conflit ; `autres` : les autres commits du run. */
+  async function conflit(o: { yaml?: string; run?: Record<string, string>[]; main?: Record<string, string> } = {}): Promise<{ p: string; depot: string; sha: string; avant: string }> {
+    const { p, depot } = await parent(o.yaml === undefined ? {} : { yaml: o.yaml });
+    commitSur(depot, { 'b.json': 'a\n', 'x.txt': 'base\n' }, 'chore: base');
+    const sha = runDe(depot, o.run ?? [{ 'b.json': 'a\nrun\n' }]);
+    const avant = commitSur(depot, { 'b.json': 'a\nmain\n', ...o.main }, 'chore: un autre lot relève b.json');
+    return { p, depot, sha, avant };
+  }
+  const propre = (depot: string): string => g(depot, 'status', '--porcelain', '--untracked-files=no');
+
+  it('revue conforme : conflit réglé, lot intégré, la ligne le dit', async () => {
+    const r = resolveur(UNION);
+    const { p, depot, sha } = await conflit({ yaml: r.yaml });
+    etat([lanceRevu(depot, sha, 'conforme')]);
+    const l = passe(p);
+    expect(l.find((x) => x.startsWith('INTÉGRÉ')), l.join('\n')).toMatch(/^INTÉGRÉ alpha:L1 : 1 commit\(s\) reporté\(s\) sur main .* ; conflit de b\.json réglé \(clé conflicts\)$/);
+    expect(readFileSync(join(depot, 'b.json'), 'utf8')).toBe('a\nmain\nrun\n');
+    expect(planDe(depot)).toMatch(/status: done/);
+    expect(propre(depot)).toBe('');
+    expect(readFileSync(r.appels, 'utf8')).toBe('b.json\n');
+  });
+
+  it('revue non conforme : conflit réglé, le code est reporté (correction « reporte », pas « refaire »)', async () => {
+    const r = resolveur(UNION);
+    const { p, depot, sha } = await conflit({ yaml: r.yaml });
+    etat([lanceRevu(depot, sha, 'non conforme')]);
+    const l = passe(p);
+    expect(l.find((x) => x.startsWith('CORRECTION')), l.join('\n')).toMatch(/1 commit\(s\) reporté\(s\) sur main .* ; conflit de b\.json réglé \(clé conflicts\)$/);
+    expect(readFileSync(join(depot, 'b.json'), 'utf8')).toBe('a\nmain\nrun\n');
+    expect(corr(p)).toEqual([`L1 reporte ${fichierRevue(depot, 'L1')}`]);
+  });
+
+  it('sans clé conflicts : comme avant (à refaire), la cause de git', async () => {
+    const { p, depot, sha, avant } = await conflit();
+    etat([lanceRevu(depot, sha, 'non conforme')]);
+    const l = passe(p);
+    expect(l.find((x) => x.startsWith('CORRECTION')), l.join('\n')).toMatch(/à refaire depuis la branche courante\) ; report de 1 commit\(s\) .* en échec/);
+    expect(g(depot, 'rev-parse', 'HEAD~1')).toBe(avant);
+    expect(readFileSync(join(depot, 'b.json'), 'utf8')).toBe('a\nmain\n');
+  });
+
+  it('un autre fichier en conflit, sans résolveur : rien n\'est réglé, le résolveur n\'est pas joué, la branche est remise', async () => {
+    const r = resolveur(UNION);
+    const { p, depot, sha, avant } = await conflit({ yaml: r.yaml, run: [{ 'b.json': 'a\nrun\n', 'x.txt': 'run\n' }], main: { 'x.txt': 'main\n' } });
+    etat([lanceRevu(depot, sha, 'conforme')]);
+    const l = passe(p);
+    expect(l.find((x) => x.startsWith('SUITE')), l.join('\n')).toMatch(/en échec \(conflit sans résolveur déclaré : x\.txt\) ; main remise à [0-9a-f]{9}$/);
+    expect(existsSync(r.appels)).toBe(false);
+    expect(g(depot, 'rev-parse', 'HEAD')).toBe(avant);
+    expect(propre(depot)).toBe('');
+  });
+
+  it('résolveur en échec, ou qui laisse les marques du conflit : report abandonné, la cause nommée, la branche remise', async () => {
+    for (const [corps, attendu] of [
+      ['echo "sequence relevé des deux côtés" >&2; exit 1', /en échec \(résolveur de b\.json en échec : sequence relevé des deux côtés\) ; main remise à/],
+      ['exit 0', /en échec \(résolveur de b\.json : le fichier garde les marques du conflit\) ; main remise à/],
+    ] as const) {
+      home = tempDir();
+      const { p, depot, sha, avant } = await conflit({ yaml: resolveur(corps).yaml });
+      etat([lanceRevu(depot, sha, 'conforme')]);
+      const l = passe(p);
+      expect(l.find((x) => x.startsWith('SUITE')), l.join('\n')).toMatch(attendu);
+      expect(g(depot, 'rev-parse', 'HEAD')).toBe(avant);
+      expect(readFileSync(join(depot, 'b.json'), 'utf8')).toBe('a\nmain\n');
+      expect(propre(depot)).toBe('');
+    }
+  });
+
+  it('1er commit réglé, 2e commit en conflit sans résolveur : tout le report est abandonné (pas un demi-lot sur main)', async () => {
+    const r = resolveur(UNION);
+    const { p, depot, sha, avant } = await conflit({ yaml: r.yaml, run: [{ 'b.json': 'a\nrun\n' }, { 'x.txt': 'run\n' }], main: { 'x.txt': 'main\n' } });
+    etat([lanceRevu(depot, sha, 'non conforme')]);
+    const l = passe(p);
+    expect(l.find((x) => x.startsWith('CORRECTION')), l.join('\n')).toMatch(/à refaire depuis la branche courante\) ; report de 2 commit\(s\) .* en échec \(conflit sans résolveur déclaré : x\.txt\)/);
+    expect(readFileSync(r.appels, 'utf8')).toBe('b.json\n');
+    expect(g(depot, 'rev-parse', 'HEAD~1')).toBe(avant);
+    expect(readFileSync(join(depot, 'b.json'), 'utf8')).toBe('a\nmain\n');
+    expect(propre(depot)).toBe('');
+  });
+
+  it('deux commits du run en conflit sur b.json : réglés l\'un après l\'autre', async () => {
+    const r = resolveur(UNION);
+    const { p, depot, sha } = await conflit({ yaml: r.yaml, run: [{ 'b.json': 'a\nrun\n' }, { 'b.json': 'a\nrun2\n' }] });
+    etat([lanceRevu(depot, sha, 'non conforme')]);
+    const l = passe(p);
+    expect(l.find((x) => x.startsWith('CORRECTION')), l.join('\n')).toMatch(/2 commit\(s\) reporté\(s\) sur main .* ; conflit de b\.json réglé \(clé conflicts\)$/);
+    expect(readFileSync(join(depot, 'b.json'), 'utf8')).toBe('a\nmain\nrun\nrun2\n');
+    expect(readFileSync(r.appels, 'utf8')).toBe('b.json\nb.json\n');
+  });
+
+  it('le résolveur est celui de la branche courante, lu avant le report : une clé conflicts apportée par le lot lui-même n\'est pas jouée', async () => {
+    const r = resolveur(UNION);
+    const { p, depot, avant } = await conflit({ run: [{ 'autre.txt': 'x\n' }] });
+    // le lot apporte la clé dans un commit (cadence.yaml), le conflit vient au suivant
+    const wt = g(depot, 'worktree', 'list', '--porcelain').split('\n').filter((x) => x.startsWith('worktree ')).at(-1)!.slice(9);
+    appendFileSync(join(wt, 'cadence.yaml'), r.yaml);
+    commitSur(wt, {}, 'feat(L1): la clé');
+    etat([lanceRevu(depot, commitSur(wt, { 'b.json': 'a\nrun\n' }, 'feat(L1): relève'), 'conforme')]);
+    const l = passe(p);
+    expect(l.find((x) => x.startsWith('SUITE')), l.join('\n')).toMatch(/report de 3 commit\(s\) .* en échec \(conflit sans résolveur déclaré : b\.json\)/);
+    expect(existsSync(r.appels)).toBe(false);
+    expect(g(depot, 'rev-parse', 'HEAD')).toBe(avant);
+  });
+
+  it('conflit réglé puis tests ciblés rouges : le code n\'est pas resté, la ligne ne dit pas le conflit réglé', async () => {
+    for (const verdict of ['conforme', 'non conforme'] as const) {
+      home = tempDir();
+      const { p, depot, sha, avant } = await conflit({ yaml: resolveur(UNION).yaml, run: [{ 'b.json': 'a\nrun\n', 'x.test.ts': 'ROUGE\n' }] });
+      etat([lanceRevu(depot, sha, verdict)]);
+      const l = passe(p);
+      const ligne = l.find((x) => x.startsWith(verdict === 'conforme' ? 'SUITE' : 'CORRECTION'))!;
+      expect(ligne, l.join('\n')).toMatch(/tests ciblés rouges .* main remise à/);
+      expect(ligne).not.toContain('réglé');
+      expect(readFileSync(join(depot, 'b.json'), 'utf8')).toBe('a\nmain\n');
+      expect(g(depot, 'rev-parse', verdict === 'conforme' ? 'HEAD' : 'HEAD~1')).toBe(avant);
+    }
+  });
+
+  it('un résolveur qui modifie un autre fichier suivi : report abandonné, le fichier laissé modifié est nommé', async () => {
+    const { p, depot, sha, avant } = await conflit({ yaml: resolveur(`${UNION}; echo z >> x.txt`).yaml });
+    etat([lanceRevu(depot, sha, 'conforme')]);
+    const l = passe(p);
+    expect(l.find((x) => x.startsWith('SUITE')), l.join('\n')).toMatch(/en échec \(résolveur de b\.json : il a modifié x\.txt, laissé modifié\) ; main remise à/);
+    expect(g(depot, 'rev-parse', 'HEAD')).toBe(avant);
+    expect(propre(depot)).toBe('M x.txt');
+    expect(readFileSync(join(depot, 'b.json'), 'utf8')).toBe('a\nmain\n');
+  });
+
+  it('résolution égale à la branche courante : le commit vide est sauté, le compte dit 0 commit reporté', async () => {
+    const { p, depot, sha, avant } = await conflit({ yaml: resolveur('git show ":2:$1" > "$1"').yaml });
+    etat([lanceRevu(depot, sha, 'non conforme')]);
+    const l = passe(p);
+    expect(l.find((x) => x.startsWith('CORRECTION')), l.join('\n')).toMatch(/ ; 0 commit\(s\) reporté\(s\) sur main /);
+    expect(g(depot, 'rev-parse', 'HEAD~1')).toBe(avant);
+    expect(propre(depot)).toBe('');
+  });
+
+  it('clé conflicts mal formée : dite au conflit (jamais lue « sans résolveur »), sans effet sur un report sans conflit', async () => {
+    const yaml = 'conflicts:\n  - { paths: ["b.json"], commande: "true" }\n';
+    const a = await conflit({ yaml });
+    etat([lanceRevu(a.depot, a.sha, 'conforme')]);
+    const l = passe(a.p);
+    expect(l.find((x) => x.startsWith('SUITE')), l.join('\n')).toMatch(/en échec \(clé conflicts illisible : .*conflicts\[0\]\.commande inconnu/);
+    expect(g(a.depot, 'rev-parse', 'HEAD')).toBe(a.avant);
+
+    home = tempDir();
+    const b = await parent({ yaml });
+    etat([lanceRevu(b.depot, brancheDuRun(b.depot, 'x.test.ts', 'vert\n'), 'conforme')]);
+    expect(passe(b.p).some((x) => x.startsWith('INTÉGRÉ'))).toBe(true);
+  });
+});
+
+describe('L1104, revue 1 — m4 : run fini sans id d\'un lancement d\'avant', () => {
+  /** Le lancement d'avant, fini sans id de run, revu non conforme, sa correction en attente ; puis la correction lancée (sans id non plus). */
+  function deuxLancements(depot: string): void {
+    const vieux = lanceRevu(depot, 'a'.repeat(40), 'non conforme');
+    delete vieux.run;
+    vieux.integration = { a: plus(7).toISOString(), sha: 'x' };
+    vieux.correction = { a: plus(7).toISOString(), n: 1, refaire: false, fichier: fichierRevue(depot, 'L1') };
+    etat([vieux, { projet: 'alpha', lot: 'L1', machine: 'm1', a: plus(9).toISOString(), depot, corrige: 1 }]);
+  }
+
+  it('la machine montre encore le run fini (sans id) de la 1re passe : la correction pas encore visible ne passe pas FINIE', async () => {
+    const { p, depot } = await parent();
+    deuxLancements(depot);
+    writeFileSync(join(p, 'etat.json'), JSON.stringify([{ projet: 'alpha', lot: 'L1', fini: true }]));
+    const l = passe(p);
+    expect(l.filter((x) => x.startsWith('FINI')), l.join('\n')).toEqual([]);
+    expect(lireEtat(home).lances[1]!.fini).toBeUndefined();
+  });
+
+  it('un 2e run fini sans id du lot est celui de la correction : FINIE', async () => {
+    const { p, depot } = await parent();
+    deuxLancements(depot);
+    writeFileSync(join(p, 'etat.json'), JSON.stringify([{ projet: 'alpha', lot: 'L1', fini: true }, { projet: 'alpha', lot: 'L1', fini: true }]));
+    const l = passe(p);
+    expect(l.filter((x) => x.startsWith('FINI')), l.join('\n')).toHaveLength(1);
+    expect(lireEtat(home).lances[1]!.fini).toBeDefined();
+  });
+
+  it('le run fini sans id d\'un lancement du lot sur une autre machine ou d\'un autre lot ne retient pas celui-ci', async () => {
+    const { p, depot } = await parent();
+    deuxLancements(depot);
+    const e = lireEtat(home);
+    e.lances[0]!.machine = 'm2';
+    e.lances.push({ projet: 'alpha', lot: 'L2', machine: 'm1', a: T0.toISOString(), fini: plus(5).toISOString(), depot, revue: { a: plus(5).toISOString(), fichier: 'f', sans: 'x' } });
+    ecrireEtat(home, e);
+    writeFileSync(join(p, 'etat.json'), JSON.stringify([{ projet: 'alpha', lot: 'L1', fini: true }]));
+    passe(p);
+    expect(lireEtat(home).lances[1]!.fini).toBeDefined();
+  });
+});
+
+describe('L1104, revue 1 — m5 : {correction} dans corriger', () => {
+  const v = { projet: 'alpha', lot: 'L1', dir: '/d', machine: 'm1' };
+  it('{correction} est posé (reporte, refaire) ; sans correction, refusé ; refusé dans lancer', () => {
+    expect(substituer('run {lot} --mode {correction} {revue}', { ...v, revue: '/r.md', correction: 'refaire' })).toEqual({ cmd: 'run L1 --mode refaire /r.md' });
+    expect(substituer('run --mode {correction}', { ...v, revue: '/r.md', correction: 'reporte' })).toEqual({ cmd: 'run --mode reporte' });
+    expect(substituer('run {correction}', v)).toEqual({ erreur: '{correction} sans correction : seule une correction (corriger) la donne' });
+    expect(() => lireMoteur('c', { machines: [{ id: 'a', etat: 'y', lancer: 'run {correction}' }] })).toThrow("{correction} n'a de valeur que dans corriger");
+    expect(lireMoteur('c', { machines: [{ id: 'a', etat: 'y', lancer: 'x', corriger: 'run {correction}' }] }).machines[0]!.corriger).toBe('run {correction}');
+  });
+
+  it('la commande corriger d\'une machine reçoit la valeur, pas le texte « {correction} »', async () => {
+    const { p, depot } = await parent({ corriger: 'echo "{lot} {correction} {revue}" >> ../corr.txt' });
+    etat([lanceRevu(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'non conforme')]);
+    passe(p);
+    expect(corr(p)).toEqual([`L1 reporte ${fichierRevue(depot, 'L1')}`]);
   });
 });

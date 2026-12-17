@@ -7212,12 +7212,15 @@ lots:
     finished: 2026-12-16
   - id: L1137
     title: "État JSON d'un run rendu : champ cause d'une ligne (pourquoi il s'est arrêté), affiché par cadence run --liste à la place de « rapport sans marqueur : à vérifier dans le journal » (compte pro, 10-12 : il faut lire le journal pour savoir pourquoi un run s'est arrêté)"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-11
-    review: { date: 2026-12-16, verdict: "non conforme : revue auto 8fc10c7e88552d4964c1ec6a75b55572849da758 (.cadence/revues/cadence-L1137.md), reporté sur main 8fc10c7e8", commit: bfc2ee7613b2d0c78c87239d657fd4c00ec7edef, time: "18:27" }
+    review: { date: 2026-12-17, verdict: "conforme : revue auto 82c12bdabb6b169abbb4be280b4234539a252351 (.cadence/revues/cadence-L1137.md), reporté sur main 4c68b0b83", commit: 4c68b0b83c2965360654d4a3ec1647ac62eb09c7, time: "08:33" }
     prior_reviews:
       - { date: 2026-12-16, verdict: "non conforme : revue auto 3c5c4abb113a59af98ab09ac7b24240fed1ee584 (.cadence/revues/cadence-L1137.md), reporté sur main bfc2ee761", commit: bfc2ee7613b2d0c78c87239d657fd4c00ec7edef, time: "17:32" }
+      - { date: 2026-12-16, verdict: "non conforme : revue auto 8fc10c7e88552d4964c1ec6a75b55572849da758 (.cadence/revues/cadence-L1137.md), reporté sur main 8fc10c7e8", commit: bfc2ee7613b2d0c78c87239d657fd4c00ec7edef, time: "18:27" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1138
     title: "cadence run --clore accepte un run en attente (question qu'on ne répondra pas : lot relancé autrement) — vécu 11-12 : maritime Q4/admin-autres-5 en question depuis la veille, --clore refusé, le run reste affiché « question » au tableau de bord et dans --liste ; archive la tête comme pour un run fini"
     status: todo

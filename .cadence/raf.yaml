@@ -6990,6 +6990,7 @@ lots:
     finished: 2026-12-08
   - id: L1102
     title: "Lot config: true : knip sur v2, ESLint sur v2/bin et v2/hooks (suite de L832 ; mesures du 07-12 : +358 constats ESLint v2/hooks, 102 exports morts knip)"
+    config: true
     status: todo
     estimate: 1
     created: 2026-12-08

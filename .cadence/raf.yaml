@@ -7867,6 +7867,14 @@ lots:
     notes:
       - { date: 2026-12-17, text: "fichiers : src/registre/registry.ts, test/" }
       - { date: 2026-12-17, text: "preuve (Codex, rejouée par le lead, sortie [ 'r1', undefined ]) : node -e 'console.log([1,2].map(n=>require(\"jiti\").createJiti(process.cwd()+\"/x\",{fsCache:false})(\"./src/registre/registry.ts\").runNamedBy(\"revue-L304-mapui-dev\",[{id:\"r1\",repo:\"/lead/mapui\",depot:\"/lead/mapui\",lot:\"L304\"},{id:\"r2\",repo:\"/work/mapui-dev\",depot:\"/lead/mapui\",lot:\"L305\"}].slice(0,n),{projects:[\"mapui\"]})?.id))'" }
+  - id: L1220
+    title: "Suite de L1217 (issue #85 du compte pro ; défaut Codex rejoué vrai) : scripts/sondes-rapport.mjs:141 — portail qui redirige vers ?action=login et demande d'abord l'adresse (pas de mot de passe visible) : classé « même page », code 0, alors que la session a expiré. Critères : test rouge puis vert ; ?login=success reste « même » ; commit « Refs #85 »."
+    status: todo
+    estimate: 0.1
+    created: 2026-12-17
+    notes:
+      - { date: 2026-12-17, text: "fichiers : scripts/sondes-rapport.mjs, test/" }
+      - { date: 2026-12-17, text: "preuve (Codex, rejouée par le lead : « ?action=login meme 0 ») : node -e \"import('./scripts/sondes-rapport.mjs').then(({classerOuverture:f,codeSortie:c})=>['?action=login','?login=success'].forEach(q=>((k)=>console.log(q,k,c({session:{},repos:[],parcours:[],controles:[{nom:'Se souvenir de moi',mesure:{sautMax:0}}],redirections:k==='meme'?[]:[{connexion:k==='connexion'}]})))(f('https://h/index.php','https://h/index.php'+q,false))))\"" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

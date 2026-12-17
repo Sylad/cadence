@@ -19,6 +19,8 @@ const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 const TRAJET_MS = 600;
 /** Les données sont relues toutes les 5 s (spec) : les durées et le glissement dans la colonne suivent. */
 const RELIRE_MS = 5_000;
+/** La durée d'un motif des rayures de la phase en cours (salle.css, @keyframes rayures, L1210). */
+const RAYURES_MS = 1_500;
 /**
  * L'instant du dessin, au pas de la relecture : deux dessins d'un même pas posent chaque appareil au même endroit (un redimensionnement ou un
  * clic pendant un saut de colonne ne relance pas le trajet à moitié fait, la traînée reste collée à l'appareil).
@@ -358,6 +360,10 @@ function aBord() {
   if (!r) { $('chaine').innerHTML = ''; $('bord-journal').innerHTML = ''; return; }
   const cases = casesDuRun(r, vue, horloge(), !!vuA);
   $('chaine').style.gridTemplateColumns = matchMedia('(max-width:820px)').matches ? '' : `repeat(${cases.length},minmax(0,1fr))`;
+  // L1210 : la chaîne est réécrite à chaque vue et chaque relecture ; ses rayures reprennent à la phase de l'horloge de la page, pas à zéro (aucun saut).
+  // Machine non lue : rien ne court, les rayures sont immobiles (.chain.fige).
+  $('chaine').classList.toggle('fige', !!vuA);
+  $('chaine').style.setProperty('--phase', `${-(performance.now() % RAYURES_MS)}ms`);
   $('chaine').innerHTML = cases.map((c) => `<div class="st ${c.etat}" style="--c:var(${c.couleur})"><b>${esc(c.nom)}</b><i>${esc(c.quoi)}</i><div class="pb"><span></span></div>`
     + `<span class="ss" title="${esc(c.texte)}">${esc(c.texte)}</span></div>`).join('');
   // comme la maquette : l'heure, la case de la chaîne qui a écrit la ligne (dans sa couleur), le texte

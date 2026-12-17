@@ -194,7 +194,7 @@ describe('L1126 « passager de l’avion » : un run bloqué se voit d’un coup
     expect(lire({ CLAUDE_CONFIG_DIR: config }).statut).toBe('vol');
   });
 
-  it('rien ne bouge sans événement : pas de boucle d’animation, chaque animation CSS ne joue qu’une fois (sauf le squelette de chargement)', () => {
+  it('rien ne bouge sans événement : pas de boucle d’animation, chaque animation CSS ne joue qu’une fois (sauf le squelette de chargement et les rayures de la phase en cours, L1210)', () => {
     const js = readFileSync(join(PAGE, 'salle.js'), 'utf8'), cssTexte = readFileSync(join(PAGE, 'salle.css'), 'utf8');
     expect(js).not.toMatch(/requestAnimationFrame|Math\.random/);
     expect([...js.matchAll(/setInterval\(([^,]+),/g)].map((m) => m[1])).toEqual(['relire']);
@@ -203,7 +203,8 @@ describe('L1126 « passager de l’avion » : un run bloqué se voit d’un coup
     const ajouts = cssTexte.slice(cssTexte.indexOf('maquette : fin'));
     expect(ajouts).toContain('.blog li,.feed li{animation:none}');
     const animations = [...ajouts.matchAll(/animation:([^;}]+)/g)].map((m) => m[1]!.trim()).filter((a) => a !== 'none!important' && a !== 'none');
-    expect(animations.filter((a) => !/ 1$/.test(a))).toEqual(['sq 1.4s linear infinite']);
+    // L1210 (D-101) : une seule boucle de plus, voulue : les rayures de la phase en cours dans « À bord » (test/salle-rayures-l1210.test.ts)
+    expect(animations.filter((a) => !/ 1$/.test(a))).toEqual(['rayures 1.5s linear var(--phase,0s) infinite', 'sq 1.4s linear infinite']);
     expect(cssTexte).toContain('prefers-reduced-motion:reduce');
   });
 

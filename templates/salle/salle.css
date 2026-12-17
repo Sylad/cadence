@@ -105,7 +105,12 @@ svg .arrive .anneaux{opacity:0;animation:apparait .3s ease-out .6s 1;animation-f
 .st .pb>span{width:0}
 .st.rouge{border-color:var(--red)}.st.rouge .ss{color:var(--red)}
 .st.ok .pb>span{width:100%;background:var(--c)} /* la couleur de sa case, comme la maquette v3 */
-.st.on .pb>span{width:100%;background:repeating-linear-gradient(135deg,var(--c) 0 8px,transparent 8px 14px);opacity:.75}
+.st.on .pb>span{width:100%;background:repeating-linear-gradient(135deg,var(--c) 0 28.57%,transparent 28.57% 50%) 0 0/20px 20px;opacity:.75;
+  animation:rayures 1.5s linear var(--phase,0s) infinite}
+/* L1210 (D-101) : les rayures de la phase en cours défilent vers la droite, un motif carré de 20 px (deux fois rayure 8 px, vide 6 px, comme avant)
+   par 1,5 s ; le motif se raccorde à lui-même, la boucle ne saute pas ; --phase (salle.js) garde la phase quand la chaîne est réécrite. Machine non lue : immobile. */
+@keyframes rayures{from{background-position:0 0}to{background-position:20px 0}}
+.chain.fige .st.on .pb>span{animation:none}
 .st.rouge .pb>span{width:100%;background:var(--red)}
 /* Rien ne saute quand le run suivi change : chaque case garde sa hauteur (textes sur une ligne, coupés, entiers au survol). */
 .bh{flex-wrap:nowrap}.bh h2,.bm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

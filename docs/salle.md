@@ -251,7 +251,8 @@ machines are two lines: a line read through several machines counts once only wh
   as is a stopped or waiting run whose lot was launched again (« relancé à HH:MM »). A route keeps room for its margin, even with
   one or two rows: its name above the line, its description, or instead its state, below.
 - **« À bord »**: the run launched last, or the one clicked. Six boxes (Moteur, Session, Porte, Revue auto, IA locale,
-  Lead) on one row, each done, running, red or waiting; a box without a source is absent: « IA locale » is there once a line names a pre-reading and its file
+  Lead) on one row, each done, running, red or waiting (the striped bar of the running box slides slowly to the right, one pattern
+  every 1.5 s, still when reduced motion is asked or the machine is no longer read); a box without a source is absent: « IA locale » is there once a line names a pre-reading and its file
   (`pré-lecture …: diff-….md`). Under them, the last 4 lines
   of this run, each named by the box that wrote it (Moteur, Session, Porte…). The engine's lines of a remote machine (`--etat`)
   open the Moteur box and « lancé par le moteur » as local ones do.

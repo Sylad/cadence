@@ -89,6 +89,8 @@ export async function navigateur(largeur: number, hauteur = 1400) {
       const code = key === 'Tab' ? 9 : key === 'Escape' ? 27 : key === 'Enter' ? 13 : 0;
       for (const type of ['rawKeyDown', 'keyUp']) await envoyer('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code, modifiers: o.shift ? 8 : 0 });
     },
+    /** Les préférences du système que la page lit (`prefers-reduced-motion`…), comme si l'utilisateur les avait réglées (L1210). */
+    media: (features: { name: string; value: string }[]) => envoyer('Emulation.setEmulatedMedia', { features }),
     largeur: (l: number, h = hauteur) => envoyer('Emulation.setDeviceMetricsOverride', { width: l, height: h, deviceScaleFactor: 1, mobile: false }),
     /** Le tas JavaScript de la page après un ramasse-miettes, en octets. */
     tas: async () => { await envoyer('HeapProfiler.collectGarbage'); return ((await envoyer('Runtime.getHeapUsage')).result as unknown as { usedSize: number }).usedSize; },

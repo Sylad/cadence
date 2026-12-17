@@ -208,18 +208,35 @@ export const publicationsOf = (stdout: string): PublicationTenue[] => {
  * que `cadence session context` lise celle du dossier où il est lancé et non le chiffre d'une autre session ouverte.
  * La bande n'est qu'un rendu, la session lead lit ce chiffre avec `cadence session context`. Écriture atomique.
  * Le nom du fichier est celui de l'id nettoyé comme src/lead/hud-context.ts (hudContextFile).
+ * L1223 : sous un verrou (flock, un par session), un chiffre plus ancien que celui du fichier n'est pas écrit (une écriture en retard, d'un
+ * rafraîchissement resté bloqué ou d'avant un réarmement, n'écrase pas une plus récente) ; un fichier daté de plus d'1 min après l'horloge
+ * (horloge revenue en arrière, fréquent sous WSL) ne retient rien, sans quoi la publication se tairait jusqu'à cette date. Un fichier
+ * illisible ou sans `at` est remplacé.
  */
 export const CONTEXT_WRITER = `
-import os, re, sys, json
+import os, re, sys, json, fcntl, math, time
 home = os.environ.get('CADENCE_HOME') or os.path.join(os.path.expanduser('~'), '.cadence', 'orchestrate')
 body = json.loads(sys.argv[1])
 folder = os.path.join(home, 'hud-context')
 os.makedirs(folder, exist_ok=True)
 name = re.sub(r'[^A-Za-z0-9_-]', '_', str(body['session'])) + '.json'
-tmp = os.path.join(folder, name + '.%d' % os.getpid())
-with open(tmp, 'w') as f:
-    f.write(sys.argv[1])
-os.replace(tmp, os.path.join(folder, name))
+target = os.path.join(folder, name)
+def num(v):
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
+with open(os.path.join(folder, name[:-5] + '.lock'), 'a') as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    try:
+        with open(target) as f:
+            old = num(json.load(f).get('at'))
+    except (OSError, ValueError, AttributeError):
+        old = None
+    new = num(body.get('at'))
+    if old is not None and new is not None and new < old <= time.time() * 1000 + 60000:
+        sys.exit(0)
+    tmp = target + '.%d' % os.getpid()
+    with open(tmp, 'w') as f:
+        f.write(sys.argv[1])
+    os.replace(tmp, target)
 `
 
 /**

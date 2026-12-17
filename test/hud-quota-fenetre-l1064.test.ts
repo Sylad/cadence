@@ -10,7 +10,8 @@ import { tempDir } from './helpers.js';
 
 // Le mod est hors du typecheck de cadence (tsconfig.json) : ses modules sont chargés à l'exécution, par une URL que tsc ne suit pas.
 const { QUOTA_WRITER } = (await import(new URL('../plugins/cadence-hud/hooks/collect.ts', import.meta.url).href)) as { QUOTA_WRITER: string };
-const REGISTER = readFileSync(new URL('../plugins/cadence-hud/hooks/register.tsx', import.meta.url), 'utf8');
+// L1223 : la publication des fichiers de la bande est sortie de register.tsx dans rafraichir.ts (publishFigures)
+const REGISTER = readFileSync(new URL('../plugins/cadence-hud/hooks/rafraichir.ts', import.meta.url), 'utf8');
 
 const NOW = Date.parse('2026-11-11T16:00:00Z');
 const RESET = '2026-11-13T08:00:00Z';

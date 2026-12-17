@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync, unlinkSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, unlinkSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { cadenceHome } from '../registre/registry.js';
 
@@ -7,12 +7,19 @@ const HUD_CONTEXT_MAX_AGE_MS = 120_000;
 /** Un fichier de session plus vieux que cela est ignoré et supprimé à la lecture (une session fermée ne le rafraîchit plus). */
 const HUD_CONTEXT_PURGE_MS = 24 * 3600_000;
 
-interface HudContext {
+export interface HudContext {
   cwd: string;
   percent: number;
   tokens: number;
   window: number;
   at: number;
+}
+
+/** Un chiffre périmé : son âge (ms), le dernier chiffre publié, et si la session lue est celle de l'appelant (L1223). */
+export interface HudStale {
+  ageMs: number;
+  ctx: HudContext;
+  own: boolean;
 }
 
 /** Dossier où la bande cadence-hud publie le contexte de chaque session : un fichier `<id de session>.json` par session. */
@@ -55,6 +62,8 @@ function livingFiles(dir: string, nowMs: number): string[] {
       at ??= statSync(file).mtimeMs;
       if (nowMs - at > HUD_CONTEXT_PURGE_MS) {
         unlinkSync(file);
+        // L1223 : le verrou que le script d'écriture de la bande pose à côté (`<id>.lock`) part avec le fichier
+        rmSync(join(dir, `${name.slice(0, -'.json'.length)}.lock`), { force: true });
         continue;
       }
     } catch {
@@ -73,12 +82,16 @@ const SESSION_ID_ENV = 'CLAUDE_CODE_SESSION_ID';
  * variable `CLAUDE_CODE_SESSION_ID` ; seulement si elle est absente ET qu'un seul fichier publie pour `cwd`, celui-là (deux sessions
  * d'un même dossier alternent : « la plus récente » donnerait le chiffre de l'autre, d'où le refus). Sinon une raison de ne pas le croire
  * (aucune session, plusieurs, illisible, incomplet, périmé).
+ *
+ * L1223 (issue #86) : un chiffre PÉRIMÉ porte aussi `stale` — son âge, le dernier chiffre lu, et `own` quand la session lue est celle de
+ * l'appelant (`CLAUDE_CODE_SESSION_ID`, ou `--session` qui la nomme) : une session vivante dont le fichier vieillit a un module cadence-hud
+ * muet (`/reload-plugins`), pas un contexte au seuil ; une autre session (désignée par --session, ou retenue par le dossier) peut être close.
  */
 export function readHudContext(
   env: NodeJS.ProcessEnv,
   nowMs: number,
   target: { cwd: string; session?: string },
-): { ok: true; ctx: HudContext } | { ok: false; reason: string } {
+): { ok: true; ctx: HudContext } | { ok: false; reason: string; stale?: HudStale } {
   const dir = hudContextDir(env);
   if (!existsSync(dir)) return { ok: false, reason: `${dir} absent (le mod cadence-hud est-il chargé ?)` };
   const files = livingFiles(dir, nowMs);
@@ -109,6 +122,11 @@ export function readHudContext(
       return { ok: false, reason: `aucune session de la bande ne publie pour ${target.cwd} dans ${dir} (le mod cadence-hud est-il chargé dans cette session ?)${more}` };
     }
   }
+  return readContextFile(file, nowMs, session !== undefined && session === (env[SESSION_ID_ENV] || undefined));
+}
+
+/** Le fichier retenu, lu : illisible, incomplet, périmé (avec son dernier chiffre, L1223) ou frais. `own` : la session de l'appelant. */
+function readContextFile(file: string, nowMs: number, own: boolean): { ok: true; ctx: HudContext } | { ok: false; reason: string; stale?: HudStale } {
   let raw: Partial<HudContext>;
   try {
     raw = JSON.parse(readFileSync(file, 'utf8')) as Partial<HudContext>;
@@ -117,7 +135,8 @@ export function readHudContext(
   }
   const { cwd, percent, tokens, window, at } = raw;
   if (typeof cwd !== 'string' || ![percent, tokens, window, at].every(isNum)) return { ok: false, reason: `${file} incomplet` };
-  const age = nowMs - (at as number);
-  if (age > HUD_CONTEXT_MAX_AGE_MS) return { ok: false, reason: `${file} périmé (${Math.round(age / 1000)} s)` };
-  return { ok: true, ctx: { cwd, percent: percent as number, tokens: tokens as number, window: window as number, at: at as number } };
+  const ctx = { cwd, percent: percent as number, tokens: tokens as number, window: window as number, at: at as number };
+  const age = nowMs - ctx.at;
+  if (age > HUD_CONTEXT_MAX_AGE_MS) return { ok: false, reason: `${file} périmé (${Math.round(age / 1000)} s)`, stale: { ageMs: age, ctx, own } };
+  return { ok: true, ctx };
 }

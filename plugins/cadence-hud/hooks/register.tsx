@@ -1,10 +1,11 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren, Timer } from 'claude-code'
 
-import type { AgentsSummary, CommandInfo, LeadHold, LiveRun, LotsNotice, ModelsSummary, ShownRun, Usage } from '../types'
+import type { AgentsSummary, CommandInfo, LotsNotice, ModelsSummary, Usage } from '../types'
 import { benchOf, clientOf, isGitRepo, isRecord, NOTICE_LOOK, onlyBooleans, planStamps, runLotsOf, shippedFolded } from './aides'
-import { CONTEXT_WRITER, COLLECTOR, QUOTA_WRITER, DEFAULT_CAP, DELIVERIES, LAST_DELIVERIES, LAUNCH_FOLDER, parseCollected, publicationsOf } from './collect'
+import { COLLECTOR, DEFAULT_CAP, DELIVERIES, LAST_DELIVERIES, LAUNCH_FOLDER, publicationsOf } from './collect'
 import { engineOfRun } from './moteur'
+import { foundOf, liveAgents, publishFigures, REFRESH_MS, STALE_MS, STUCK_MS, usageOf, type Found } from './rafraichir'
 import { commandRecord, nothingLive, signOfLife, verdictOf, withRegisteredLive, type Infos } from './fermer'
 import { bancDetail, bancLine, enCoursLine, readBench } from './banc'
 import { tenues } from './tenue'
@@ -36,7 +37,6 @@ const LOTS_PANE = 'lots'
 const FOLDS_KEY = 'lotsFolds'
 /** Clé du `$.store` où le panneau des lots garde les dépliages choisis (le reste d'un projet, les sous-lots d'un lot). */
 const VIEWS_KEY = 'lotsViews'
-const REFRESH_MS = 5_000
 
 const usage = atom({ plugin: 'cadence-hud', key: 'usage' } as const, null)
 const agents = atom({ plugin: 'cadence-hud', key: 'agents' } as const, { running: 0, names: [] })
@@ -121,11 +121,46 @@ const toggleView = async ($: EngineInterface, key: string): Promise<void> => {
 const say = ($: EngineInterface, text: string, kind: LotsNotice['kind']): Promise<void> =>
   update($, lotsNotice, () => ({ text, kind }) satisfies LotsNotice).then(() => undefined)
 
+/** L'état de la bande après un rafraîchissement (L1223, sorti de refresh) ; rend l'ouverture du panneau des lots (fermé par sa croix, vu ici). */
+type Round = { usage: Usage | null; agents: AgentsSummary; found: Found; collected: { exitCode: number; stdout: string }; at: number }
+async function showRound($: EngineInterface, r: Round) {
+  const { found, collected } = r
+  await update($, usage, () => r.usage)
+  await update($, agents, () => r.agents)
+  await update($, leadHolds, () => found.holds)
+  await update($, liveRuns, () => found.runs)
+  await update($, publications, () => (collected.exitCode === 0 ? publicationsOf(collected.stdout) : [])) // L956 : les dépôts tenus
+  // L1193 : un run du registre (compté par la ligne des créneaux) est vivant pour toute la bande, même sans rôle affiché ; le moteur vu du collecteur
+  await Promise.all([update($, shownRuns, () => withRegisteredLive(found.shown, found.runs)), update($, engine, () => engineOfRun(collected))])
+  const open = await isLotsOpen($)
+  await update($, lotsOpen, () => open)
+  await update($, slotCap, () => found.cap)
+  await update($, slotSetting, () => found.setting)
+  await update($, error, () => found.problem)
+  await update($, now, () => r.at)
+  return open
+}
+
+/** Le banc de cadence 2 (Task 16) : un fichier lu, aucune commande cadence ; une lecture en échec garde les passages d'avant et dit pourquoi (bancErreur, L888/t1). */
+async function showBench($: EngineInterface) {
+  const bench = await readBench($)
+  if (bench.ok) {
+    await update($, banc, () => bench.value.passages)
+    await update($, enCours, () => bench.value.running)
+  }
+  await update($, bancErreur, () => (bench.ok ? null : bench.error))
+}
+
 export const register: Register = on => {
   registerMachines(on) // L996 : le panneau des machines (/hud machines)
   registerCadence(on) // L888 : le panneau cadence (/hud panneau, son propre hook de commande, qui passe la main pour tout autre argument)
   let timer: Timer | undefined
-  let isRefreshing = false
+  // L1223 : le rafraîchissement en vol (sa génération, son départ), la dernière génération lancée, la fin du dernier mené à son terme
+  let inFlight: { gen: number; since: number } | undefined
+  let refreshGen = 0
+  let lastDone = 0
+  let rearm: { arm: () => Promise<void>; now: () => Promise<number> } | undefined
+  let [armedAt, healing] = [0, false]
   let isTouring = false
   let tourSignature: string | undefined
   let tourAt = 0
@@ -165,14 +200,13 @@ export const register: Register = on => {
     if (isRecord(kept)) await update($, lotsFolds, () => onlyBooleans(kept))
     const keptViews = await $.store.get(VIEWS_KEY).catch(() => undefined)
     if (isRecord(keptViews)) await update($, lotsViews, () => onlyBooleans(keptViews))
-    await $.command.register({
-      name: 'hud',
-      description: 'Affiche ou masque la bande cadence-hud ; « /hud cmd » liste les commandes d\'arrière-plan comptées, « /hud lots » ouvre ou ferme le panneau des lots, « /hud lots <projet> » y replie ou déplie un projet, « /hud machines » ouvre ou ferme le panneau des machines, « /hud panneau » ouvre ou ferme le panneau cadence (ce qui t\'attend, la chaîne des lots en cours)',
-    })
-
     const refresh = async () => {
-      if (isRefreshing) return
-      isRefreshing = true
+      const startedAt = await $.clock.now().catch(() => undefined)
+      // L1223 : un rafraîchissement en vol retient le suivant, sauf bloqué depuis STUCK_MS (une promesse jamais tenue le gardait pour toujours) ;
+      // celui qui prend la main le rend caduc (génération) : ses écritures tardives ne passent plus
+      if (startedAt === undefined || (inFlight && startedAt - inFlight.since < STUCK_MS)) return
+      const gen = ++refreshGen
+      inFlight = { gen, since: startedAt }
       try {
         const [u, collected, at] = await Promise.all([
           $.session.usage().catch(() => null),
@@ -189,89 +223,22 @@ export const register: Register = on => {
           listed = false
           return []
         })
-
-        const nextUsage: Usage | null = u
-          ? {
-              percent: u.context.percent,
-              tokens: u.context.tokens,
-              window: u.context.window,
-              usd: u.cost?.usd,
-              limits: u.rateLimits.map(r => ({ kind: r.kind, percentUsed: r.percentUsed, resetsAt: r.resetsAt })),
-            }
-          : null
         // un sous-agent fini (ou disparu) emporte ses commandes même si son avis de fin n'a pas été vu
         if (listed) for (const gone of endedOwners(ownersNow, list)) await endCommand($, gone)
-        // L802 (D-30) : comptent les sous-agents qui travaillent ou sont retenus (AgentStatus du SDK : `running`, `pending`, et `waiting`, retenu par sa
-        // commande de fond, l'approbation d'un plan ou un appel Agent imbriqué) ; un agent au repos entre deux tours (`idle`, il attend un message) ou fini
-        // ne retient pas la fermeture
-        const LIVE_AGENT = new Set(['running', 'pending', 'waiting'])
-        const live = list.filter(a => LIVE_AGENT.has(a.status))
-        const summary: AgentsSummary = {
-          running: live.length,
-          names: live.map(a => a.name ?? a.type),
-        }
-
-        let foundHolds: LeadHold[] = []
-        let foundRuns: LiveRun[] = []
-        let foundShown: ShownRun[] = []
-        let foundCap = DEFAULT_CAP
-        let foundSetting = DEFAULT_CAP
-        let problem: string | null = null
-        if (collected.exitCode === 0) {
-          try {
-            ;({ holds: foundHolds, runs: foundRuns, shownRuns: foundShown, cap: foundCap, capSetting: foundSetting } = parseCollected(collected.stdout))
-          } catch (err) {
-            problem = `collecteur illisible : ${String(err).slice(0, 60)}`
-          }
-        } else {
-          problem = `collecteur : ${(collected.stderr || `code ${collected.exitCode}`).trim().split('\n').pop()?.slice(0, 80)}`
-        }
-
-        // le contexte sort de la bande : la session lead le lit avec `cadence session context` (un fichier par session, rattaché à son dossier ;
-        // accessoire : un échec ne coûte qu'une lecture)
-        if (nextUsage && nextUsage.percent !== undefined) {
-          const session = await $.session.id().catch(() => undefined)
-          const cwd = startCwd ?? (await $.session.cwd().catch(() => undefined))
-          if (session && cwd) {
-            const published = JSON.stringify({ session, cwd, percent: nextUsage.percent, tokens: nextUsage.tokens, window: nextUsage.window, at })
-            await $.process.run(['python3', '-I', '-c', CONTEXT_WRITER, published], { timeoutMs: 4_000 }).catch(() => undefined)
-          }
-        }
-        // la jauge hebdo sort aussi de la bande : `cadence lead tour` la lit pour ne pas lancer un banc coûteux près de la limite (L700, D-15) ;
-        // sa fenêtre est écrite (L1064), les lecteurs ne la devinent pas
-        const week = nextUsage?.limits.find(l => l.kind === 'seven_day')
-        if (week && Number.isFinite(week.percentUsed)) {
-          const published = JSON.stringify({ window: 'seven_day', percent: week.percentUsed, resetsAt: week.resetsAt, at })
-          await $.process.run(['python3', '-I', '-c', QUOTA_WRITER, published], { timeoutMs: 4_000 }).catch(() => undefined)
-        }
-        await update($, usage, () => nextUsage)
-        await update($, agents, () => summary)
-        await update($, leadHolds, () => foundHolds)
-        await update($, liveRuns, () => foundRuns)
-        await update($, publications, () => (collected.exitCode === 0 ? publicationsOf(collected.stdout) : [])) // L956 : les dépôts tenus
-        // L1193 : un run du registre (compté par la ligne des créneaux) est vivant pour toute la bande, même sans rôle affiché ; le moteur vu du collecteur
-        await Promise.all([update($, shownRuns, () => withRegisteredLive(foundShown, foundRuns)), update($, engine, () => engineOfRun(collected))])
-        // fermé par la croix du panneau, pas par /hud lots : la bande le voit au rafraîchissement suivant
-        const open = await isLotsOpen($)
-        await update($, lotsOpen, () => open)
-        await update($, slotCap, () => foundCap)
-        await update($, slotSetting, () => foundSetting)
-        await update($, error, () => problem)
-        await update($, now, () => at)
+        const nextUsage = usageOf(u)
+        if (gen !== refreshGen) return
+        await publishFigures($, nextUsage, startCwd, at)
+        if (gen !== refreshGen) return
+        const open = await showRound($, { usage: nextUsage, agents: liveAgents(list), found: foundOf(collected), collected, at })
         // L719 : le tour (plusieurs secondes par appel) ne nourrit que le panneau des lots : panneau fermé, il n'est pas lancé ; l'ouverture du panneau le relit
         // tout de suite (readTourNow). L855 : plus de vague dans la bande, plus de repli de ses lots clos (L609) à nourrir.
         if (open) void refreshProjects(at)
         void refreshDeliveries()
         void refreshJour($, jour, sessionCwd, at)
-        // le banc de cadence 2 (Task 16) : un fichier lu, aucune commande cadence ; une lecture en échec garde les passages d'avant et dit pourquoi (bancErreur, L888/t1)
-        const bench = await readBench($)
-        if (bench.ok) {
-          await update($, banc, () => bench.value.passages)
-          await update($, enCours, () => bench.value.running)
-        }
-        await update($, bancErreur, () => (bench.ok ? null : bench.error))
+        await showBench($)
+        if (gen === refreshGen) lastDone = Math.max(lastDone, at)
       } finally {
-        isRefreshing = false
+        if (inFlight?.gen === gen) inFlight = undefined
       }
     }
 
@@ -334,11 +301,44 @@ export const register: Register = on => {
       await refreshProjects(await $.clock.now())
     }
 
-    timer?.cancel()
-    timer = $.clock.every(REFRESH_MS, () => void refresh())
-    void refresh()
-
+    // L1223 (#86) : inscrit `/hud`, pose le minuteur, rafraîchit ; ici, après chaque compactage et par `heal` (avec ce `$`, comme le minuteur :
+    // le chargeur ne passe `$` qu'aux fonctions du haut du fichier). Remplace le minuteur (jamais deux), rend caduc le rafraîchissement en vol.
+    const arm = async () => {
+      armedAt = await $.clock.now().catch(() => armedAt)
+      refreshGen++
+      inFlight = undefined
+      await $.command.register({
+        name: 'hud',
+        description: 'Affiche ou masque la bande cadence-hud ; « /hud cmd » liste les commandes d\'arrière-plan comptées, « /hud lots » ouvre ou ferme le panneau des lots, « /hud lots <projet> » y replie ou déplie un projet, « /hud machines » ouvre ou ferme le panneau des machines, « /hud panneau » ouvre ou ferme le panneau cadence (ce qui t\'attend, la chaîne des lots en cours)',
+      })
+      timer?.cancel()
+      timer = $.clock.every(REFRESH_MS, () => void refresh().catch(() => undefined))
+      void refresh().catch(() => undefined)
+    }
+    rearm = { arm, now: () => $.clock.now() }
+    await arm()
     return next(e)
+  })
+
+  // L1223 : le filet, lancé sans attendre par les événements ; réarme quand ni rafraîchissement abouti ni réarmement depuis STALE_MS (pas deux
+  // réarmements en moins de STALE_MS, même quand la cause persiste). Rien avant session.start.
+  const heal = async () => {
+    if (!rearm || healing) return
+    healing = true
+    try {
+      const at = await rearm.now()
+      if (at - Math.max(lastDone, armedAt) > STALE_MS) await rearm.arm()
+    } finally {
+      healing = false
+    }
+  }
+  const healLater = () => void heal().catch(() => undefined)
+
+  // L1223 (issue #86) : après un compactage, le mod se réarme d'office (minuteur, `/hud`) : c'est là que la publication s'était tue le 17-12.
+  on('session.compact', async (_$, e, next) => {
+    const result = await next(e)
+    void rearm?.arm().catch(() => undefined)
+    return result
   })
 
   // Chaque fin de tour (boucle principale et sous-agents) attribue ses tokens au modèle qui a répondu, et la
@@ -346,6 +346,7 @@ export const register: Register = on => {
   // partagent le coût au mieux ; la somme des parts reste égale au total de /cost.
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
+    healLater()
     const used = e.usage
     if (!used) return result
     const total = await $.session
@@ -363,6 +364,7 @@ export const register: Register = on => {
   // naissent au résultat de l'appel, finissent par la notification de la tâche ou par TaskStop.
   on('tool.call', async ($, e, next) => {
     const result = await next(e)
+    healLater()
     if (!('result' in result) || result.isError) return result
     const started = startedCommand(e.tool, result.result)
     if (started) {
@@ -386,6 +388,7 @@ export const register: Register = on => {
   )
 
   on('prompt.submit', async ($, e, next) => {
+    healLater()
     const ended = notifiedEnd(e.origin, e.text)
     // revue L1193 (17-12, défaut 2) : sinon, un événement d'un Monitor est un signe de vie, sans lequel un persistant passe muet au bout de 6 h
     await (ended ? endCommand($, ended) : signOfLife(e.origin, e.text, () => $.clock.now(), f => update($, info, f)))

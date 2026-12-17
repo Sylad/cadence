@@ -8,7 +8,7 @@ import { gitRoot } from '../git.js';
 import { RafError } from '../plan/plan.js';
 import { closeMemoryLines, tasserLines } from '../session/memory-index.js';
 import { findLeadDir, findProjects, readLeadContextThreshold } from '../lead/lead.js';
-import { readHudContext } from '../lead/hud-context.js';
+import { type HudStale, readHudContext } from '../lead/hud-context.js';
 import { sessionClose, type SessionCtx, sessionStart } from '../session/session.js';
 import { serviceVersionLines } from '../service-version.js';
 import { clearNext, readNext, sharedStateDir, stateDir, writeNext } from '../session/state.js';
@@ -81,6 +81,7 @@ async function sessionAll(
  */
 function sessionContext(io: Io, session?: string): number {
   const r = readHudContext(io.env, io.now().getTime(), { cwd: io.cwd, session });
+  if (!r.ok && r.stale) throw new RafError(staleContextMessage(r.stale, io.cwd));
   if (!r.ok) throw new RafError(`session context : contexte illisible — ${r.reason} ; à traiter comme au seuil`);
   io.out(`ctx ${Math.round(r.ctx.percent)} % (${r.ctx.tokens}/${r.ctx.window})`);
   // Lancée d'un sous-projet, la commande lit le cadence.yaml du dossier du lead et nomme le dossier lu.
@@ -88,6 +89,29 @@ function sessionContext(io: Io, session?: string): number {
   const threshold = readLeadContextThreshold(leadDir);
   io.out(`seuil ${threshold} tokens : ${r.ctx.tokens >= threshold ? 'atteint' : 'sous le seuil'}${leadDir === io.cwd ? '' : ` (lu dans ${join(leadDir, 'cadence.yaml')})`}`);
   return 0;
+}
+
+/**
+ * L1223 (issue #86) : un chiffre périmé n'est pas un seuil atteint. Pour la session de l'appelant, le module cadence-hud est muet
+ * (vu le 17-12 : 9446 s sans publication après un compactage, `/hud` disparu) et `/reload-plugins` le rétablit ; pour une autre session,
+ * elle peut aussi être close. Le code reste 2 (rien ne s'enchaîne sans chiffre frais), mais le message dit la cause et le geste, et
+ * donne le dernier chiffre avec son verdict quand le seuil se lit.
+ */
+function staleContextMessage(stale: HudStale, cwd: string): string {
+  const s = Math.round(stale.ageMs / 1000);
+  let verdict = '';
+  try {
+    const threshold = readLeadContextThreshold(findLeadDir(cwd));
+    verdict = ` ; seuil ${threshold} tokens : ${stale.ctx.tokens >= threshold ? 'atteint' : 'sous le seuil'} à ce moment-là`;
+  } catch {
+    /* seuil illisible : le dernier chiffre se dit sans verdict */
+  }
+  const last = `dernier chiffre il y a ${s} s : ctx ${Math.round(stale.ctx.percent)} % (${stale.ctx.tokens}/${stale.ctx.window})${verdict}`;
+  return stale.own
+    ? `session context : chiffre périmé, module cadence-hud muet depuis ${s} s dans cette session → /reload-plugins, puis relire ` +
+        `(${last}) ; ce n'est pas le seuil atteint, mais sans chiffre frais rien ne s'enchaîne : le dire à l'humain`
+    : `session context : chiffre périmé, la session lue ne publie plus depuis ${s} s (close, ou son module cadence-hud muet → /reload-plugins dans celle-ci) ` +
+        `(${last}) ; ce n'est pas le seuil atteint, mais sans chiffre frais rien ne s'enchaîne`;
 }
 
 function session([sub, ...args]: string[], ctx: SessionCtx, values: { since?: string; idle?: string; clear?: boolean }): number {

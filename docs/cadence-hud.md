@@ -186,7 +186,17 @@ of its Bash commands, same value as the file name); `--session <id>` wins. The c
 single session publishes for that folder; with two sessions in the same folder (they alternate, "the latest" would sometimes be the other's),
 it exits with code 2 and asks for `--session`. With no band loaded in that session, or with a figure older than 2 min, the command exits with
 code 2 and the lead does not chain on: **disabling or changing this mod therefore cuts the lead's chaining**. Files older than 24 h are
-ignored and deleted when the command reads.
+ignored and deleted when the command reads, with the `<session id>.lock` the writer takes beside them.
+
+**The band re-arms itself (L1223, issue #86).** On 17-12 the mod stopped publishing after a compaction in the desktop app (2 h 37 without
+a file, `/hud` unknown) until `/reload-plugins`: a `$.clock.every` ends for good when one of its periods is refused. The mod now re-arms
+(a new timer, `/hud` registered again, an immediate refresh) after every compaction, and at the first prompt, end of turn or tool call when
+no refresh has completed for 30 s — once per 30 s at most, so a cause that persists does not re-register `/hud` at every event. A refresh
+in flight for more than 20 s (a call that never answers) no longer holds back the next one; the one that takes over makes it void, so its
+late answer writes neither the file nor the band. The writer takes a lock per session and never replaces the file with an older figure,
+unless the file is dated more than a minute ahead of the clock (a clock that went back). When the figure is stale all the same,
+`cadence session context` says so, `module cadence-hud muet depuis N s → /reload-plugins`, rather than « at the threshold »
+([session](session.md)).
 
 It writes a second file, for `cadence lead tour` (L700): `~/.cadence/orchestrate/hud-quota.json` (`window`, `percent`, `resetsAt`, `at`), the
 weekly window that Claude Code gives the band, one file for the account since the weekly limit is the account's and blocks every model.

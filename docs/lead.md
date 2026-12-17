@@ -90,7 +90,9 @@ see [cadence run](v2/2026-11-09-cadence-run.md).
 
 `cadence session context` exits `2` when it cannot prove the figure (no band, several sessions in
 the folder without `$CLAUDE_CODE_SESSION_ID`, figure older than two minutes): the lead then treats it
-as being at the threshold.
+as being at the threshold. A stale figure of its own session reads `chiffre périmé, module cadence-hud muet depuis N s dans
+cette session → /reload-plugins` (L1223): the mod went silent, the threshold is not reached; the lead starts nothing and asks the
+human for `/reload-plugins` instead of closing.
 
 The mechanics around it (the life of a lot in the plan, putting cadence in service) are drawn in
 [fonctionnement.md](fonctionnement.md). See also the [lead tour](lead.md#lead-tour) section below.

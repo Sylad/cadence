@@ -227,7 +227,10 @@ a file because it is only a rendering the model cannot see, then a second line, 
 600k on 1M). It is `lead.contextThreshold` in the `cadence.yaml` of the folder where the lead runs (120000 by default); read the
 second line, do not recompute it. If the command fails (exit code 2: the band is not loaded in
 this session, several sessions share the folder without the variable, or the figure is older than two minutes), treat it as
-**at the threshold**: you cannot prove you are under it, and without the band loaded the lead does not chain.
+**at the threshold**: you cannot prove you are under it, and without the band loaded the lead does not chain. When it
+says `chiffre périmé, module cadence-hud muet depuis N s dans cette session → /reload-plugins`, the mod stopped publishing
+(seen after a compaction, L1223): it is not the threshold, so do not close the session as if it were; start nothing, tell the
+human in one line to type `/reload-plugins`, and read the context again once it is done.
 When the second line says `atteint` (the context has reached the threshold), start nothing: at the threshold the lead runs `session-close` in each project touched, writes its
 memory (filtered, as `session-close` says), and records three lines for next time with `cadence session next` — the run
 that was about to start comes first among them. While it says `sous le seuil`, chain. The lead says in one sentence which side of the threshold

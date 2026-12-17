@@ -24,6 +24,9 @@ cadence session context            # `ctx 42 % (84000/200000)`: the context of Y
                                    # (band not loaded) = treat as at the threshold
                                    # a second line gives the verdict against `lead.contextThreshold` (tokens, 120000 by default):
                                    # `seuil 120000 tokens : sous le seuil` or `… : atteint` (tokens ≥ threshold)
+                                   # a figure older than 2 min is not a threshold (L1223): `chiffre périmé, module cadence-hud
+                                   # muet depuis N s dans cette session → /reload-plugins` (own session) with the last figure and
+                                   # its verdict then; another session « may be closed »; exit 2 all the same
 ```
 
 `lead.contextThreshold` is read in the `cadence.yaml` of the lead's folder: the folder where `session context` runs, or else the first

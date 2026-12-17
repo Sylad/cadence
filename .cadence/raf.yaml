@@ -7741,11 +7741,14 @@ lots:
     created: 2026-12-17
   - id: L1208
     title: "Salle des machines : un run dans sa porte (tests, processus vivant) est dit « bloqué depuis 20 min » faute d'événement (salle-etapes.ts:86, bloqueApresMin 20) — vu le 17-12 12 h 10 sur L1193 et L1204 à dark-blue (CADENCE_TEST_WORKERS=1, 0 cœur libre : une porte y dure plus de 20 min sans rien émettre). Fausse alarme rouge que Sylvain a remarquée. Pendant la porte, ne dire bloqué qu'au-delà du délai de ses commandes (90 min, L812) ou si le processus meurt ; afficher « porte en cours depuis N min » sinon."
-    status: todo
+    status: done
     estimate: 0.25
     quickwin: true
     visible: true
     created: 2026-12-17
+    review: { date: 2026-12-17, verdict: "conforme : revue auto 17d483ac740f5a23547236344539ac3926a66826 (.cadence/revues/cadence-L1208.md), reporté sur main eb0f6ecf8", commit: eb0f6ecf874d6b6d8442c763d950a41627588661, time: "14:00" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1209
     title: "Ticket du compte pro (issue #84) : verify --gate ne garde que 10 lignes d'une étape rouge sans test nommé et supprime sa copie — la cause d'un échec (Maven multi-module) est perdue. Écrire la sortie entière de l'étape rouge dans un fichier détail (comme run.detail.txt, L938) et imprimer son chemin ; garder la copie au rouge (ou --garder) et imprimer son chemin. Test : étape rouge de 50 lignes sans nom de test → le fichier tient les 50 lignes, son chemin est imprimé, la copie existe encore au rouge. Commit avec « Fixes #84 »."
     status: todo

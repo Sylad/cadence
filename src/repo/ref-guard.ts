@@ -328,6 +328,7 @@ export function refRefusal(cwd: string, input: string, env: NodeJS.ProcessEnv, a
 /**
  * L1112 : la branche que gèle `cadence release` (src/repo/gel-release.ts), déplacée par l'intégration d'un cadence run (son avance rapide, ou
  * l'update-ref de sa cible depuis son worktree) : refusée avant l'arbre comme sur une branche tenue, jusqu'au push du tag. Le lead n'est pas gelé.
+ * L1228 : sous un gel posé à la main, gelActif rend le gel que la release a écrit à côté (sa branche), pas le fichier manuel muet.
  */
 function gelRefusal(cwd: string, input: string, who: Actor, run: Holder): RefRefusal | null {
   const g = gelActif(cwd, new Date());

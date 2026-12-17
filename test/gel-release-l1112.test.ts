@@ -9,7 +9,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { dirname, join } from 'node:path';
 import { releaseMarquee } from '../src/release/release.js';
 import { gelerLaRelease } from '../src/release/release-gel.js';
-import { fichierGel, GEL_TTL_MS, gelActif, leverGel, poserGel, retirerSiInchange, tagPublie, type Gel } from '../src/repo/gel-release.js';
+import { fichierGel, fichierGelCadence, GEL_TTL_MS, gelActif, leverGel, poserGel, retirerSiInchange, tagPublie, type Gel } from '../src/repo/gel-release.js';
 import { installHook } from '../src/hook/hook.js';
 import { processStart } from '../src/proc.js';
 import { HELD_DIR } from '../src/repo/repo-held.js';
@@ -303,9 +303,13 @@ describe('L1112 — cadence release pose le gel et le retire', () => {
     const dir = depotRelease();
     const f = join(dirname(dir), '.cadence', 'gel-depot');
     writeFileSync(f, '');
-    const r = release(dir, ['patch']);
+    let vu: Gel | undefined;
+    const r = release(dir, ['patch'], { x: executant(dir, { pendant: () => { vu = gelActif(dir, new Date())?.gel ?? undefined; } }) });
     expect(r.code, r.out).toBe(0);
     expect(readFileSync(f, 'utf8')).toBe('');
+    // L1228 : pendant la porte, la branche gelée est enregistrée à côté (le hook la refuse) ; retirée une fois poussée
+    expect(vu).toMatchObject({ version: '1.2.4', branche: 'main', pid: process.pid });
+    expect(existsSync(fichierGelCadence(dir))).toBe(false);
   });
 
   it('préparée sans --suite : le gel reste pour les étapes du lead, et ne tient plus une fois le tag poussé', () => {

@@ -12,9 +12,12 @@
 // distante), ou GEL_TTL_MS après sa dernière écriture ; le lecteur qui le voit fini retire alors le fichier (l'intégrateur, qui ne lit que son
 // existence, reprend). Une release refusée avant d'écrire le retire. Un fichier qui n'est pas un gel de cadence (posé à la main, `touch`) tient
 // jusqu'à ce qu'on le retire : cadence ne l'écrase ni ne le retire.
+// L1228 : sous un gel posé à la main, la release écrit le sien à côté (`<git-common-dir>/cadence/release-gel.json`, fichierGelCadence) : le hook y
+// lit la branche gelée (sans lui, l'avance rapide d'un run passait pendant la porte de publication). Le fichier manuel retiré avant la fin, le
+// premier lecteur repose ce gel à sa place (lien d'un fichier complet, qui n'écrase jamais un fichier présent) : l'intégrateur reste gelé.
 // Course avec le moteur (même règle que L1109) : chacun pose sa marque PUIS lit celle de l'autre — la release son gel avant la marque d'intégration
 // du moteur (`integrationVivante`), le moteur sa marque avant le gel ; quel que soit l'ordre, l'un voit l'autre et recule.
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { gitCommonDir, tryGit } from '../git.js';
 import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
@@ -65,6 +68,12 @@ export function fichierGel(repo: string): string {
   return join(common, 'cadence', `gel-${basename(common).replace(/\.git$/, '')}`);
 }
 
+/**
+ * L1228 : le gel de cadence quand un fichier posé à la main tient `fichierGel` : `<git-common-dir>/cadence/release-gel.json`, propre au dépôt et
+ * d'un nom qu'aucun `gel-<projet>` ne peut prendre (il ne commence pas par `gel-`). Lève hors dépôt.
+ */
+export const fichierGelCadence = (repo: string): string => join(gitCommonDir(repo), 'cadence', 'release-gel.json');
+
 function lire(brut: string): Gel | null {
   try {
     const g = JSON.parse(brut) as Gel;
@@ -74,11 +83,11 @@ function lire(brut: string): Gel | null {
   }
 }
 
-/** Le fichier du gel et son contenu brut, qu'il tienne encore ou non ; null sans fichier (hors dépôt compris). */
-function gelBrut(repo: string): { f: string; brut: string; g: Gel | null } | null {
+/** Le fichier du gel (ou, `aCote`, celui d'à côté) et son contenu brut, qu'il tienne encore ou non ; null sans fichier (hors dépôt compris). */
+function gelBrut(repo: string, aCote = false): { f: string; brut: string; g: Gel | null } | null {
   let f: string;
   try {
-    f = fichierGel(repo);
+    f = aCote ? fichierGelCadence(repo) : fichierGel(repo);
   } catch {
     return null;
   }
@@ -123,47 +132,89 @@ export function retirerSiInchange(f: string, brut: string): void {
   }
 }
 
-/**
- * Le gel qui tient `repo` à `now`, avec son fichier ; null sans gel. Un gel de cadence échu (GEL_TTL_MS après sa dernière écriture) ou levé par la
- * publication du tag v<version> ne tient plus : son fichier est retiré (l'intégrateur du dossier parent, qui ne lit que l'existence, reprend). Un
- * fichier posé à la main (pas un gel de cadence) tient (`gel: null`).
- */
-export function gelActif(repo: string, now: Date): GelVu | null {
-  const b = gelBrut(repo);
-  if (!b) return null;
-  if (!b.g) return { fichier: b.f, gel: null };
-  const maj = Date.parse(b.g.maj);
-  const fini = !Number.isFinite(maj) || now.getTime() - maj > GEL_TTL_MS || tagPublie(repo, b.g.version);
-  if (!fini) return { fichier: b.f, gel: b.g };
-  retirerSiInchange(b.f, b.brut);
-  return null;
+/** Le gel de cadence `g` ne tient plus à `now` : échu (GEL_TTL_MS après sa dernière écriture, ou date illisible), ou son tag publié. */
+function gelFini(repo: string, g: Gel, now: Date): boolean {
+  const maj = Date.parse(g.maj);
+  return !Number.isFinite(maj) || now.getTime() - maj > GEL_TTL_MS || tagPublie(repo, g.version);
+}
+
+/** Écrit `contenu` dans `f` d'un coup (fichier temporaire du même dossier, puis `poser`) : un lecteur ne lit jamais un fichier à moitié écrit. */
+function ecrireDunCoup(f: string, contenu: string, poser: (tmp: string, f: string) => void): void {
+  mkdirSync(dirname(f), { recursive: true });
+  const tmp = `${f}.${process.pid}.tmp`;
+  writeFileSync(tmp, contenu);
+  try {
+    poser(tmp, f);
+  } finally {
+    rmSync(tmp, { force: true });
+  }
 }
 
 /**
+ * Le gel qui tient `repo` à `now`, avec son fichier ; null sans gel. Un gel de cadence échu (GEL_TTL_MS après sa dernière écriture) ou levé par la
+ * publication du tag v<version> ne tient plus : son fichier est retiré (l'intégrateur du dossier parent, qui ne lit que l'existence, reprend). Un
+ * fichier posé à la main (pas un gel de cadence) tient (`gel: null`), sauf si une release a écrit le sien à côté (L1228) : c'est lui qui est rendu.
+ * Le fichier manuel retiré, le gel d'à côté qui tient est reposé à sa place (sans jamais écraser un fichier présent) puis retiré d'à côté.
+ */
+export function gelActif(repo: string, now: Date): GelVu | null {
+  const b = gelBrut(repo);
+  if (b?.g) {
+    if (!gelFini(repo, b.g, now)) return { fichier: b.f, gel: b.g };
+    retirerSiInchange(b.f, b.brut);
+    return null;
+  }
+  const c = gelBrut(repo, true);
+  const aCote = c?.g && !gelFini(repo, c.g, now) ? c : null;
+  if (c && !aCote) retirerSiInchange(c.f, c.brut);
+  if (b) return aCote ? { fichier: aCote.f, gel: aCote.g } : { fichier: b.f, gel: null };
+  if (!aCote) return null;
+  const f = fichierGel(repo);
+  try {
+    ecrireDunCoup(f, aCote.brut, linkSync);
+  } catch {
+    // un fichier posé entre-temps (à la main, ou par un autre lecteur), ou le dossier parent en lecture seule : il reste, le gel d'à côté aussi
+    return { fichier: aCote.f, gel: aCote.g };
+  }
+  retirerSiInchange(aCote.f, aCote.brut);
+  return { fichier: f, gel: aCote.g };
+}
+
+/** Le fichier du dossier parent est un gel posé à la main (poserGel écrit alors à côté). */
+const MANUEL = new Error('gel posé à la main');
+
+/**
  * Pose ou rafraîchit le gel de la release `version` sur `branche` pour ce processus ; `since` est gardé tant que la même version reste gelée.
- * Un gel posé à la main est laissé tel quel (il gèle déjà ; cadence ne le retirera pas). Rend le fichier. Écrit par renommage : un lecteur (le
- * hook, le moteur, l'intégrateur) ne lit jamais un fichier à moitié écrit.
+ * Un gel posé à la main est laissé tel quel (il gèle déjà ; cadence ne le retirera pas) : le gel de cadence va à côté (fichierGelCadence, L1228),
+ * pour que le hook sache quelle branche refuser. Rend le fichier du dossier parent. Écrit par renommage : un lecteur (le hook, le moteur,
+ * l'intégrateur) ne lit jamais un fichier à moitié écrit.
  */
 export function poserGel(repo: string, version: string, branche: string, now: Date): string {
   const f = fichierGel(repo);
   const avant = gelActif(repo, now);
-  if (avant && !avant.gel) return f;
   const since = avant?.gel && avant.gel.version === version ? avant.gel.since : now.toISOString();
-  mkdirSync(dirname(f), { recursive: true });
-  const tmp = `${f}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify({ version, branche, pid: process.pid, label: `cadence release ${version}`, since, maj: now.toISOString() } satisfies Gel));
-  renameSync(tmp, f);
+  const contenu = JSON.stringify({ version, branche, pid: process.pid, label: `cadence release ${version}`, since, maj: now.toISOString() } satisfies Gel);
+  // Sans fichier, le gel est lié (un fichier posé à la main entre-temps n'est pas écrasé : le gel va alors à côté) ; un gel de cadence est remplacé.
+  let ici = false;
+  try {
+    ecrireDunCoup(f, contenu, existsSync(f) ? (tmp, x) => { if (gelBrut(repo)?.g) renameSync(tmp, x); else throw MANUEL; } : linkSync);
+    ici = true;
+  } catch (e) {
+    if (e !== MANUEL && (e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+    ecrireDunCoup(fichierGelCadence(repo), contenu, renameSync);
+  }
+  if (ici) rmSync(fichierGelCadence(repo), { force: true });
   return f;
 }
 
 /**
- * Retire le gel de cadence s'il est encore celui de ce processus pour `version` (un autre `cadence release` a pu le réécrire entre-temps : son gel
- * reste). `toutProcessus` : celui de `version`, quel que soit son auteur (la fin d'une publication poussée par --suite). Un gel posé à la main
- * n'est jamais retiré.
+ * Retire le gel de cadence (du dossier parent, et celui d'à côté, L1228) s'il est encore celui de ce processus pour `version` (un autre
+ * `cadence release` a pu le réécrire entre-temps : son gel reste). `toutProcessus` : celui de `version`, quel que soit son auteur (la fin d'une
+ * publication poussée par --suite). Un gel posé à la main n'est jamais retiré.
  */
 export function leverGel(repo: string, version: string, toutProcessus = false): void {
-  const b = gelBrut(repo);
-  if (b?.g && b.g.version === version && (toutProcessus || b.g.pid === process.pid)) retirerSiInchange(b.f, b.brut);
+  for (const b of [gelBrut(repo), gelBrut(repo, true)]) {
+    if (b?.g && b.g.version === version && (toutProcessus || b.g.pid === process.pid)) retirerSiInchange(b.f, b.brut);
+  }
 }
 
 /** « cadence release 3.1.2 (depuis 14:02 UTC) », ou « un gel posé à la main » : qui gèle, pour les lignes du moteur et du hook. */

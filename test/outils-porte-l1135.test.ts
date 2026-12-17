@@ -295,6 +295,16 @@ describe('L1135 : un outil n\'est dit absent que si la porte échoue sans lui (b
     ['(mvn test); ok'],
     ['{ mvn test; ok; }'],
     ['time ok; command -v mvn; ok'],
+    // arbitrage du 17-12 : sous set -e, la commande après un && d'une ligne non dernière n'est pas jouée quand sa garde échoue, et le shell continue
+    ['set -e\ncommand -v mvn >/dev/null && mvn test\nok'],
+    ['set -e; [ -f absent.txt ] && mvn test; ok'],
+    ['set -e; { command -v mvn >/dev/null && mvn test; }; ok'],
+    ['set -e; { command -v mvn >/dev/null && mvn test; ok; }; ok'],
+    ['set -e; f() { command -v mvn >/dev/null && mvn test; ok; }; f; ok'],
+    ['bash -ec "command -v mvn >/dev/null && mvn test; ok"'],
+    ['set -e; (command -v mvn >/dev/null && mvn test; ok); ok'],
+    ['set -e; command -v mvn >/dev/null && ok | mvn test; ok'],
+    ['set -e; command -v mvn >/dev/null && bash -c "mvn test"; ok'],
   ])('%j : bash sort 0, rien n\'est refusé', (commande) => {
     expect(mesure(banc(), commande)).toEqual({ code: 0, absents: [] });
   });
@@ -322,10 +332,30 @@ describe('L1135 : un outil n\'est dit absent que si la porte échoue sans lui (b
     ['{ ok; } && (mvn test)'],
     ['if ok; then ok; fi; mvn test'],
     ['ok || ok && mvn test'],
+    // arbitrage du 17-12, sens inverse : la chaîne dernière, le sous-shell, et la ligne non dernière d'un seul tube restent cherchés
+    ['set -e; ok && mvn test'],
+    ['set -e; command -v ok >/dev/null && mvn test'],
+    ['set -e; (command -v ok >/dev/null && mvn test); ok'],
+    ['set -e; ok; { command -v ok >/dev/null && mvn test; }'],
+    ['set -e; { ok; mvn test; }; ok'],
+    ['set -e; f() { mvn test; }; f; ok'],
+    ['set -e; ok | mvn test; ok'],
+    ['set -e; bash -c "command -v ok >/dev/null && mvn test"; ok'],
   ])('%j : bash échoue sans mvn, mvn est dit absent', (commande) => {
     const r = mesure(banc(), commande);
     expect(r.code).not.toBe(0);
     expect(r.absents).toEqual(['mvn']);
+  });
+
+  // Dans le doute, pas de recherche : ces portes sortent rouges sans mvn, mais la garde devant le && ne se lit pas statiquement (un `ok` qui échouerait
+  // donnerait une porte verte). Elles ne sont plus refusées au lancement ; la porte, elle, le dira (mesuré : bash 5.3 sort 127 et 1).
+  it.each([
+    ['set -e; ok && mvn test; ok'],
+    ['set -e; f() { command -v mvn >/dev/null && mvn test; }; f; ok'], // l'appel de f, commande simple, échoue : set -e arrête le shell
+  ])('%j : bash échoue, mais après un && d\'une ligne non dernière sous set -e rien n\'est cherché', (commande) => {
+    const r = mesure(banc(), commande);
+    expect(r.code).not.toBe(0);
+    expect(r.absents).toEqual([]);
   });
 
   it('PATH du run avec un dossier relatif : après un cd, le même nom est trouvé ailleurs — pas refusé ; sans cd, refusé', () => {
@@ -342,7 +372,7 @@ describe('L1135 : un outil n\'est dit absent que si la porte échoue sans lui (b
     const page = readFileSync(join(__dirname, '..', 'docs', 'v2', '2026-11-09-cadence-run.md'), 'utf8');
     const p = page.split('\n').find((l) => l.startsWith('**Les outils de la porte sont cherchés au lancement (L1135).**')) ?? '';
     for (const dit of ['ferait échouer la porte à coup sûr', 'ne sont pas ouverts', '`npm test`', '`bash scripts/porte.sh`', '`||`', '`set -e`', 'pipefail', '`PATH=…`', '`source`',
-      '`CADENCE_PORTE_ENV=jouer`']) expect(p).toContain(dit);
+      '`CADENCE_PORTE_ENV=jouer`', 'après un `&&` dans une ligne non dernière sous `set -e`']) expect(p).toContain(dit);
     expect(p).not.toContain('chaque outil nommé');
   });
 });

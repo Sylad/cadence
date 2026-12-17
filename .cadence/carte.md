@@ -942,6 +942,7 @@
 - Décision (revue du 16-12) : un outil n'est cherché que si son absence ferait échouer la porte à coup sûr, tout doute le laisse sans recherche. `scripts/arbre-shell.mjs` lit la commande en arbre (listes, `&&`/`||`, tubes, blocs, fonctions ; illisible → rien), `scripts/outils-porte.mjs` y suit ce qui décide du code de sortie (`set -e`, `pipefail`, `||`, `!`, `if`) et s'arrête à ce qui change la recherche (`PATH=`, `export`, `source`, `eval`, `bash -lc`, `exit 0`, `cd` sous PATH relatif, installation).
 - Non lu, dit dans `docs/v2/2026-11-09-cadence-run.md` : les scripts appelés (`npm test`, `bash x.sh` : seuls `npm` et `bash` sont cherchés) ; une porte de plusieurs lignes sans `set -e` n'a que sa dernière commande cherchée.
 - La reprise cherche les noms notés à l'état (`outils_absents`), sans relire la porte : une porte changée entre-temps garde l'ancien nom (passer par `CADENCE_PORTE_ENV=jouer`).
+- Arbitrage du 17-12 : dans une ligne non dernière comptée seulement par `set -e` (`faible`), une chaîne de plusieurs tubes ne fait rien chercher (`set -e; command -v mvn >/dev/null && mvn test; ok` sort 0 sans mvn) ; groupes et fonctions en héritent, le sous-shell et `bash -c` non. Assumé : `set -e; ok && mvn test; ok` et `set -e; f() { command -v mvn && mvn test; }; f; ok` (bash sort rouge : l'appel de f échoue) ne sont plus cherchés, la porte le dira.
 - Tests : `test/outils-porte-l1135.test.ts` (chaque forme jouée par un vrai `bash -c`), `v2/test/run-outils-l1135.test.ts`.
 
 ## cadence run : la cause d'un run arrêté (L1137, revue du 16-12)

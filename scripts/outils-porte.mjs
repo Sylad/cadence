@@ -16,7 +16,7 @@ import { ASSIGNATION, Illisible, analyser } from './arbre-shell.mjs';
 export const DELAI_OUTILS_MS = 4_000;
 
 // ── ce que l'arbre fait chercher : un outil n'est cherché que si son absence fait échouer la commande (revue du 16-12) ──
-// Le contexte `c` d'un nœud : `requis`, son échec fait échouer la ligne ; `faible`, seulement par set -e (dans une chaîne, seul le dernier tube compte) ;
+// Le contexte `c` d'un nœud : `requis`, son échec fait échouer la ligne ; `faible`, seulement par set -e (une chaîne de plusieurs tubes n'y compte pas) ;
 // `joue`, il est joué à coup sûr dans ce shell (un `set -e` y prend effet) ; `st`, les options du shell ({ e, pf }) ; `ign`, set -e y est ignoré.
 
 // une variable qui change la recherche des commandes : posée par la porte, le PATH du run ne dit plus rien (revue du 16-12)
@@ -171,12 +171,16 @@ function evaluerTube(t, c, ctx) {
   });
 }
 
-/** Une chaîne : l'échec d'un tube fait échouer la ligne s'il est joué à coup sûr (premier, ou après &&) et qu'aucun || ne le rattrape. */
+/**
+ * Une chaîne : l'échec d'un tube fait échouer la ligne s'il est joué à coup sûr (premier, ou après &&) et qu'aucun || ne le rattrape. Comptée seulement
+ * par set -e (`faible`), elle n'a un tube requis que si elle n'en a qu'un : sous set -e, seul l'échec du dernier tube arrête le shell, et ce dernier
+ * n'est pas joué quand la garde devant son && échoue (`command -v x && x` sort 0 sans x ; arbitrage du 17-12).
+ */
 function evaluerChaine(n, c, ctx) {
   const dernier = n.tubes.length - 1;
   n.tubes.forEach((t, i) => {
     if (ctx.g.arret) return;
-    const requis = c.requis && (i === 0 || n.ops[i - 1] === '&&') && !n.ops.slice(i).includes('||') && (!c.faible || i === dernier);
+    const requis = c.requis && (i === 0 || n.ops[i - 1] === '&&') && !n.ops.slice(i).includes('||') && (!c.faible || n.tubes.length === 1);
     evaluerTube(t, { requis, faible: c.faible, joue: c.joue && i === 0, st: c.st, ign: c.ign || i < dernier }, ctx);
   });
 }

@@ -7601,6 +7601,7 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-16
+    review: { date: 2026-12-17, verdict: "non conforme : revue auto 0ea90015b5ec25ac3474fdff4bda635fe046ed57 (.cadence/revues/cadence-L1193.md), reporté sur main 74eddd628", commit: 74eddd62828871ee875a3827b4c2527f47b2f274, time: "07:49" }
   - id: L1194
     title: "Mesure de bout en bout (D-95 du dossier parent) : comparer à travail égal (lots livrés en prod, conformes, sans régression) cadence contre Claude seul, en comptant tout : minutes de gestes du humain (relances, vérifications, demandes perdues, incidents de prod), jetons et durée de bout en bout. Pas seulement le temps de dev, puisque cadence appelle Claude aussi. Protocole écrit et premier relevé prêts pour la revue de cadence du 29-12."
     status: todo

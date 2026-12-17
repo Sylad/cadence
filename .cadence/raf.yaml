@@ -7765,13 +7765,16 @@ lots:
     created: 2026-12-17
   - id: L1210
     title: "Salle des machines, frise des phases (D-101, Sylvain 17-12) : animer la barre rayée de la phase en cours (templates/salle/salle.css:108, .st.on .pb>span) pour rendre l'écran plus vivant — les rayures défilent lentement vers la droite (background-position, une boucle sans saut, ~1,5 s par motif), seulement sur la phase en cours ; aucune animation sur une phase faite ou en attente ; mouvement réduit respecté (règle existante salle.css:179). Critères : 1) la phase en cours a une animation CSS active, mesurée par getComputedStyle(animationName) ≠ none ; 2) les autres phases n'en ont pas ; 3) avec prefers-reduced-motion: reduce, animationName = none ; 4) aucune autre règle de salle.css modifiée ; 5) perf non jugée dans Playwright (règle : vrai Chrome sur mini-blue, sinon « non vérifiée »)."
-    status: todo
+    status: done
     estimate: 0.1
     quickwin: true
     visible: true
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : templates/salle/salle.css, test/salle-*.test.ts" }
+    review: { date: 2026-12-17, verdict: "conforme : revue auto 4f274db9a0ca581e98993640f72f80c496c6b7b3 (.cadence/revues/cadence-L1210.md), reporté sur main 290627ce", commit: 290627cecc7d3d168779bf61cc94461ff0b21005, time: "15:32" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1211
     title: "Suite de L1096 (défauts Codex rejoués par le lead le 17-12, 3 sur 3 reproduits, preuves dans ~/projects/developpeur/tmp/patchs/preuves-codex-L1096.txt) : 1) suivant-runs.ts:134 — deux lots du même dépôt qui déclarent la même ressource uses: sont lancés ensemble (L2 lancé sur dark à côté de L1) ; 2) moteur-corrections.ts:58 — la correction de L2 est lancée pendant que L1 travaille sur le même fichier déclaré (fichiers :) ; 3) suivant.ts:88 — suivant --tous annonce « run fini, à récupérer » un run lancé il y a 10 min et encore actif sur sa machine, et propose L2 à côté. Critères : chaque preuve rejouée donne le comportement attendu (L2 non lancé, correction non lancée, run dit en cours), un test par cas."
     status: done

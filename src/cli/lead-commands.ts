@@ -33,6 +33,7 @@ import { suivant, suivantLine, suivantLines, tousLesLots, tousLines } from '../l
 import { tourTenueLines } from '../lead/tenue-tour.js';
 import { tourMoteurLignes } from '../lead/moteur.js';
 import { leadPanelRows } from '../lead/tour-panneau.js';
+import { projets, projetsLignes } from '../lead/projets.js';
 import { dossiersDesRuns, ligneSansMoteur, lignesVues, moteurDepuis, questionsEnAttente, retenirVues, tourCourt } from '../lead/salon.js';
 import { trouverMoteur } from '../lead/moteur-config.js';
 import { runsLocaux } from '../salle/salle-local.js';
@@ -418,4 +419,23 @@ function cmdTous({ values, io, today }: EarlyCtx, a: { parent: string; depth: nu
   if (values.json) io.out(JSON.stringify(t, null, 2));
   else for (const l of tousLines(t)) io.out(l);
   return t.lots.length ? 0 : 1;
+}
+
+const PROJETS_USAGE = 'usage : cadence projets [dossier] [--depth n] [--json]';
+
+/**
+ * L1118 (D-60) : `cadence projets` — les projets du dossier et leur état (en pause, en cours, fini), sans le panneau des lots. Sans dossier, celui
+ * du lead (le premier cadence.yaml à priority: ou lead: en remontant depuis le dépôt courant), sinon le dépôt lui-même. Code 0 quand tout a été
+ * lu, 1 quand une ligne ⚠ ou un plan illisible est montré (l'état dit peut alors être faux).
+ */
+export function cmdProjets({ rest, values, io, today, root }: EarlyCtx): number {
+  if (rest.length > 1) throw new RafError(PROJETS_USAGE);
+  const depth = values.depth === undefined ? undefined : Number(values.depth);
+  if (depth !== undefined && !(Number.isInteger(depth) && depth >= 1)) throw new RafError(`--depth invalide : ${values.depth} (un entier ≥ 1)`);
+  const parent = rest[0] === undefined ? findLeadDir(root) : resolve(io.cwd, rest[0]);
+  if (!existsSync(parent) || !statSync(parent).isDirectory()) throw new RafError(`projets : dossier introuvable : ${parent}`);
+  const p = projets(parent, today, depth);
+  if (values.json) io.out(JSON.stringify(p, null, 2));
+  else for (const l of projetsLignes(p)) io.out(l);
+  return p.erreurs || p.pauseSansProjet || p.pauseInconnue || p.projets.some((l) => l.erreur !== undefined) ? 1 : 0;
 }

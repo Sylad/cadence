@@ -210,7 +210,7 @@ const RANGEES: Record<string, string> = {
   import: 'écrit un plan natif dans --out, jamais le plan du projet sans --force',
   release: 'écrit les fichiers de version, pas le plan',
   // n'écrivent ni le plan ni le registre
-  lead: 'lecture', suivant: 'lecture', corrections: 'lecture', perf: 'lecture', inspect: 'lecture', cost: 'lecture', ref: 'lecture du plan',
+  lead: 'lecture', suivant: 'lecture', projets: 'lecture (L1118)', corrections: 'lecture', perf: 'lecture', inspect: 'lecture', cost: 'lecture', ref: 'lecture du plan',
   'claude-hook': 'lecture', session: 'notes de session, pas le plan', commits: 'lecture', show: 'lecture', list: 'lecture', export: 'lecture',
   events: 'lecture', now: 'lecture', check: 'lecture', gantt: 'lecture', eval: 'lecture du plan', skills: 'dossier .claude',
   relecture: 'lecture du plan ; journal des relectures dans CADENCE_HOME (L1059)',

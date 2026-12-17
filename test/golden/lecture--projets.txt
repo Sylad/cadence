@@ -1,0 +1,5 @@
+$ cadence projets   (depuis le dossier du projet)
+code: 0
+== stdout
+projets de <RACINE>/cas-lecture--projets/travail (ordre priority:)
+  1. projet  en cours  1 en cours · 3 à faire · 1 fait

@@ -143,6 +143,8 @@ const LECTURES = [
   cadence('lecture--lead-tour-json', ['lead', 'tour', '--json'], { dans: 'dossier' }),
   cadence('lecture--suivant', ['suivant'], { dans: 'dossier' }),
   cadence('lecture--suivant-json', ['suivant', '--json'], { dans: 'dossier' }),
+  cadence('lecture--projets', ['projets'], { dans: 'dossier' }),
+  cadence('lecture--projets-json', ['projets', '--json'], { dans: 'dossier' }),
   cadence('lecture--perf', ['perf'], { dans: 'dossier' }),
   cadence('lecture--inspect', ['inspect'], { dans: 'dossier' }),
   cadence('lecture--corrections', ['corrections'], { dans: 'dossier' }),

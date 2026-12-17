@@ -18,7 +18,7 @@ import { cmdSpec, cmdSpecChecks } from './cli/spec-commands.js';
 import { cmdSession, cmdSessionAll } from './cli/session-commands.js';
 import { cmdConstat, cmdDeliver, cmdMarquer, cmdLocal, cmdVerify } from './cli/deliver-commands.js';
 import { corrections, cost, inspect, perf } from './cli/stats-commands.js';
-import { cmdConfig, cmdLead, cmdSuivant } from './cli/lead-commands.js';
+import { cmdConfig, cmdLead, cmdProjets, cmdSuivant } from './cli/lead-commands.js';
 import { cmdLotConfig } from './cli/config-lot-command.js';
 import { cmdMoteur } from './cli/moteur-commands.js';
 import { cmdAttente, heldPlanWrite } from './cli/attente-commands.js';
@@ -110,6 +110,7 @@ Une seule aide : « raf --help », « cadence --help » et « cadence help » im
   cadence suivant --tous [--project nom] [dossier] [--depth n] [--json]   (L1107) tous les lots tirables, dans l'ordre où cadence suivant les rendrait l'un après l'autre et avec les mêmes filtres (dépôts tenus, en revue, à décider, porte.continue, runs des autres machines), rangés par rang ; --project : ceux d'un seul projet ; sans machine choisie ; JSON stable (version 1) pour un script hors du paquet, qui n'importe jamais dist/ ; code 0 un lot au moins, 1 aucun (raison dite)
   cadence moteur passe [dossier] [--depth n] | moteur bilan [--jour AAAA-MM-JJ] [--json] | moteur oublier <projet:lot> | moteur lu <projet:lot|tout>   le moteur de lots (L1081, clé moteur: du cadence.yaml du dossier ou d'un parent ; docs/moteur.md) : un passage, joué par un minuteur, remplit les places libres des machines déclarées froides aux heures ouvertes avec les lots de cadence suivant (seul responsable de l'ordre), voit les runs de chaque machine (au plus moteur.parDepot runs par dépôt, un dépôt plein est une raison valable ; moteur.affinite : projet → machines, L1096), ne relance jamais un lot lancé, passe au suivant sur un refus et saute un lot refusé deux fois, ne tire ni lot de banc ni lot d'un autre dépôt (repos:), récupère les runs finis (reconnus par l'id du run ; recuperer en échec rejoué, 3 essais, L1096), signale questions et trous de plus de moteur.signal minutes avec les projets sautés (une place libre n'a de raison valable que si aucun projet n'est sauté pour une autre cause qu'un dépôt plein) ; bilan : trous sans raison valable et lots lancés du jour ; oublier : le lot peut être tiré de nouveau ; lu : les FINI que lead tour montre sont lus
   cadence lead priority <projet> --before|--after <projet> [dossier] [--depth n]   range un projet dans la liste priority: du cadence.yaml du dossier (ordre du tour, de cadence suivant et du panneau des lots), commentaires gardés ; ne commite pas
+  cadence projets [dossier] [--depth n] [--json]   (L1118) les projets du dossier dans l'ordre priority:, chacun avec son état : en pause (nommé par la clé pause: du cadence.yaml du dossier, nom exact, jamais par préfixe), en cours (un lot à faire ou en cours), fini, sans lot ou illisible, et ses comptes de lots ; sans dossier, celui du lead ; ⚠ un nom de pause: qui n'est aucun projet ; lecture seule ; code 1 quand un ⚠ ou un plan illisible est montré ; JSON stable (version 1)
   cadence lead hold <étiquette> [--ttl minutes] [--projet <dossier>] | lead release <étiquette>   déclare (60 min par défaut), puis rend, une session lancée à la main par le lead : elle est soustraite des créneaux libres de lead tour et de la bande cadence-hud ; au TTL échu, lead tour la signale en ⚠ jusqu'au release ; refusée si elle nomme un cadence run vivant, par son id, ou par son lot dans le dépôt de la session (--projet, ou projet nommé dans l'étiquette ; L1204)
   cadence lead jour [dossier] [--json]   le compteur du jour du dossier lead (L1186) : « aujourd'hui : livrés N · clos M · poussés K · en correction C », puis « conformes en attente de push : P » quand il y en a, et un projet par ligne ; livrés = delivered: du jour, clos = done du jour (depuis minuit), poussés = clos du jour dont un commit de travail est sur origin/main (référence locale, sans réseau) ; la bande cadence-hud et l'en-tête de la salle des machines le montrent ; --json : ce que lit la bande
   cadence lead plafond [<n> | aucun]   le plafond que le lead s'applique sous CADENCE_MAX_SESSIONS (rythme du quota…) : les créneaux de la bande cadence-hud et de lead tour se comptent sur lui ; jamais au-dessus du réglage ; sans argument, le plafond appliqué
@@ -231,6 +232,7 @@ function failure(e: unknown, io: Io): number {
 const BEFORE_PLAN: Record<string, (c: EarlyCtx) => number | Promise<number> | null> = {
   lead: cmdLead,
   suivant: cmdSuivant,
+  projets: cmdProjets,
   moteur: cmdMoteur,
   config: cmdConfig,
   corrections: (c) => corrections(c.rest, c.values, c.io),
@@ -325,7 +327,7 @@ function beforePlan(command: string, argv: string[], base: EarlyCtx): number | P
 
 /** Les commandes qui prennent `--all` ou `--depth` (session start|close, config set) et celles qui ne prennent que `--depth` (le tour : `suivant`). */
 const DEPTH_OK = new Set(['session', 'config']);
-const TOUR_DEPTH = new Set(['lead', 'suivant', 'moteur']);
+const TOUR_DEPTH = new Set(['lead', 'suivant', 'moteur', 'projets']);
 
 /** Ce qu'une session lancée par cadence ne fait pas à la place du lead : clore, noter un verdict, livrer, ni (L1136) poser une preuve de banc. */
 function refuseLeadOnly(command: string, rest: string[], env: NodeJS.ProcessEnv): void {

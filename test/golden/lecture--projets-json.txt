@@ -1,0 +1,19 @@
+$ cadence projets --json   (depuis le dossier du projet)
+code: 0
+== stdout
+{
+  "version": 1,
+  "dossier": "<RACINE>/cas-lecture--projets-json/travail",
+  "projets": [
+    {
+      "rang": 1,
+      "nom": "projet",
+      "etat": "en cours",
+      "lots": {
+        "done": 1,
+        "doing": 1,
+        "todo": 3
+      }
+    }
+  ]
+}

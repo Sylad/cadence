@@ -7103,9 +7103,12 @@ lots:
       - { date: 2026-12-17, text: "17-12 16 h 30 lead : le run 20261217150148-45521 a rendu la main à raison (geste du lead au banc, aucun chiffre à rapporter sans banc). Réponse (b) : non tirable par le moteur, apres 2026-12-30 ; banc joué par le lead après les devs (quota à consommer jusqu'au 20-12, absence du 21 au 29-12)." }
   - id: L1114
     title: "cadence run rendu « refus-integration » après 3 rebases (main bougé à chaque porte) : poser les commits sur une branche nommée (run/<lot>) et le dire dans la ligne de fin, au lieu de les laisser dans un worktree gardé que personne ne relit. Vécu 08-12 : L939 sur dark-blue, 1 h 40 et 6,32 $, commits retrouvés à la main ; le moteur l'aurait relancé de zéro. Mesure : 0 run refus-integration dont les commits sont refaits."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-08
+    review: { date: 2026-12-17, verdict: "conforme : revue auto fa2cd7f09059bf958504f151efb9c89ce18b6984 (.cadence/revues/cadence-L1114.md), reporté sur main d898370b", commit: d898370bcfe88206c249934323c7c206feb4c2c8, time: "17:23" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1115
     title: "Cliquet format-prettier : formatage.mjs:104 compte /prettier-ignore/ dans .cadence/analyse/format-prettier.json lui-même (3 clés « directive:prettier-ignore » → la base ne redescend jamais, porte rouge sur main sans faute du lot) et ignore .prettierignore — exclure .cadence/analyse/*.json et respecter .prettierignore ; vécu du compte pro le 08-12 (canopy-map-ui L236, cadence 3.1.0 : une passe Fable rendue au lead pour rien) ; mesure : base de canopy-map-ui à 0 directive fantôme, test qui pose une clé directive dans le fichier de base"
     status: done

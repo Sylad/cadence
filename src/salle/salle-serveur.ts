@@ -15,7 +15,7 @@ import { suiviDuJour } from './salle-jour.js';
 import { runsLocaux } from './salle-local.js';
 import { noteurOuvertures } from './salle-ouvertures.js';
 import { commits30, echelle, journalDeLivraisons, worktreesDesProjets } from './salle-projets.js';
-import { heurePanne, JOUR_MS, lireMachineDistante, lireSources, type Pannes } from './salle-sources.js';
+import { heurePanne, JOUR_MS, lireMachineDistante, lireSources, type Pannes, type SourcesLues } from './salle-sources.js';
 import type { EtatMachine, Evenement, MachineSalle, RunSalle, VueSalle } from './salle-types.js';
 
 const DOSSIER_PAGE = join(PACKAGE_ROOT, 'templates', 'salle');
@@ -227,7 +227,7 @@ export function serveurSalle(e: EntreesSalle) {
   const lireDistante = e.lireDistante ?? lireMachineDistante, compter = e.compterCommits ?? commits30;
   const machines = new Map<string, MachineSalle>(), evsDistants = new Map<string, Evenement[]>(), sourcesDistantes = new Map<string, string[]>();
   const commits = new Map<string, number | null>(), clients = new Set<ServerResponse>();
-  const memoire = new Map<string, unknown>(), pannes: Pannes = new Map(), pannesDistantes: Pannes = new Map();
+  const memoire = new Map<string, unknown>(), pannes: Pannes = new Map(), pannesDistantes: Pannes = new Map(), sourcesLues: SourcesLues = new Map();
   /** L'heure `lu` de chaque machine distante, suivie d'une lecture à l'autre : un instantané qui ne change plus est figé (salle-fige.ts). */
   /** Et son dernier instantané retenu, celui que la vue dessine : enRetard lui compare le suivant. */
   const suivi = new Map<string, SuiviLu>(), retenus = new Map<string, EtatMachine>();
@@ -243,7 +243,7 @@ export function serveurSalle(e: EntreesSalle) {
     if (ferme) return vue;
     const t = maintenant();
     for (const m of e.config.machines) if (m.lire === 'local') machines.set(m.nom, machineLocale(m, e, t, memoire, machines.get(m.nom)));
-    const sources = [...lireSources(e.config.sources, t, pannes), ...evenementsDistants(evsDistants, pannesDistantes, t)];
+    const sources = [...lireSources(e.config.sources, t, pannes, sourcesLues), ...evenementsDistants(evsDistants, pannesDistantes, t)];
     const vues = e.config.machines.map((m) => aLInstant(machines.get(m.nom), suivi.get(m.nom), t));
     vue = jour.avec(composerVue(vues, sources, { config: e.config, projets, commits, maintenant: t, sourcesDistantes: [...sourcesDistantes.values()].flat(),
       livraisons, worktrees: worktreesDesProjets(projets), ...(e.erreur ? { erreur: e.erreur } : {}) }), t);

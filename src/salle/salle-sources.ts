@@ -2,7 +2,7 @@
 // qu'elle écrit, ou par une commande ; une source en plus est un journal au format documenté (docs/salle.md) : une ligne = heure, type, machine,
 // lot, texte, séparés par des tabulations. Rien n'est propre à une machine ou à un outil : le moteur d'un dossier n'est qu'une source parmi d'autres.
 import { execFile } from 'node:child_process';
-import { closeSync, openSync, readSync, statSync } from 'node:fs';
+import { closeSync, openSync, readSync, statSync, type Stats } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import type { MachineConfig, SourceConfig } from './salle-config.js';
 import type { EtatMachine, Evenement, RunSalle } from './salle-types.js';
@@ -225,12 +225,30 @@ export function lireJournal(texte: string, o: { maintenant: Date; source?: strin
  * La fin d'un fichier (au plus FIN_JOURNAL octets), en lignes entières : sans sa première ligne coupée quand la lecture commence au milieu, ni sa
  * dernière quand elle n'est pas encore finie (une ligne en cours d'écriture, relue entière à la lecture suivante, ferait deux événements).
  */
-function finDe(fichier: string): { texte: string; modifie: Date } {
-  const etat = statSync(fichier), taille = etat.size, debut = Math.max(0, taille - FIN_JOURNAL), buf = Buffer.alloc(taille - debut);
+function finDe(fichier: string, etat: Stats): { texte: string; modifie: Date } {
+  const taille = etat.size, debut = Math.max(0, taille - FIN_JOURNAL), buf = Buffer.alloc(taille - debut);
   const fd = openSync(fichier, 'r');
   try { readSync(fd, buf, 0, buf.length, debut); } finally { closeSync(fd); }
   const t = buf.toString('utf8'), entier = t.slice(0, t.lastIndexOf('\n') + 1);
   return { texte: debut > 0 ? entier.slice(entier.indexOf('\n') + 1) : entier, modifie: etat.mtime };
+}
+
+/**
+ * L1214 : les lignes d'une source déjà lue, gardées par le serveur d'une lecture à l'autre (toutes les 2 s) tant que son fichier ne change pas —
+ * même inode, même taille, même date de modification. Relire 1 Mio de journal inchangé à chaque fois coûtait le tiers du processeur de la salle
+ * au repos. Leur heure ne dépend que du texte et de la date du fichier quand celle-ci n'est pas après `maintenant` (lireJournal) : seule une
+ * source datée du passé est gardée ; la fenêtre de 24 h est appliquée à chaque lecture (lireSources).
+ */
+export type SourcesLues = Map<string, { cle: string; evs: Evenement[] }>;
+
+function lireUneSource(s: SourceConfig, maintenant: Date, lues?: SourcesLues): Evenement[] {
+  const etat = statSync(s.fichier), source = s.nom ?? 'moteur', ou = `${source}\t${s.fichier}`, cle = `${etat.ino}:${etat.size}:${etat.mtimeMs}`;
+  const avant = lues?.get(ou), passe = etat.mtimeMs <= maintenant.getTime();
+  if (passe && avant?.cle === cle) return avant.evs;
+  const fin = finDe(s.fichier, etat), evs = lireJournal(fin.texte, { maintenant, source, modifie: fin.modifie });
+  if (passe) lues?.set(ou, { cle, evs });
+  else lues?.delete(ou);
+  return evs;
 }
 
 /** Une panne en cours : son message et l'heure où il est apparu. */
@@ -251,13 +269,12 @@ export function heurePanne(pannes: Pannes, cle: string, texte: string, maintenan
  * Les événements des sources déclarées des dernières 24 h ; une source illisible le dit par un événement « source » marqué `panne`, daté de
  * l'apparition de son message (`pannes`, gardé d'une lecture à l'autre par le serveur ; la clé est la place de la source dans la config).
  */
-export function lireSources(sources: SourceConfig[], maintenant: Date, pannes: Pannes = new Map()): Evenement[] {
+export function lireSources(sources: SourceConfig[], maintenant: Date, pannes: Pannes = new Map(), lues?: SourcesLues): Evenement[] {
   const evs: Evenement[] = [], ok: Evenement[] = [];
   sources.forEach((s, i) => {
     const cle = `source ${i} ${s.fichier}`;
     try {
-      const fin = finDe(s.fichier);
-      ok.push(...lireJournal(fin.texte, { maintenant, source: s.nom ?? 'moteur', modifie: fin.modifie }));
+      ok.push(...lireUneSource(s, maintenant, lues));
       pannes.delete(cle);
     } catch (e) {
       const texte = `${s.fichier} illisible : ${(e as Error).message}`;

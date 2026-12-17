@@ -133,7 +133,14 @@ export function ligneBrute(e: Evenement): Evenement {
   return texte === e.texte ? e : { ...e, texte };
 }
 
-const memeJour = (iso: string, maintenant: Date) => new Date(iso).toDateString() === new Date(maintenant).toDateString();
+/** L1214 : le jour local de `maintenant` en bornes [minuit, minuit suivant[ — comparer deux nombres, pas deux dates en texte, à chaque ligne du journal. */
+function jourLocal(maintenant: Date): (iso: string) => boolean {
+  const debut = new Date(maintenant), fin = new Date(maintenant);
+  debut.setHours(0, 0, 0, 0);
+  fin.setDate(fin.getDate() + 1);
+  fin.setHours(0, 0, 0, 0);
+  return (iso) => { const t = Date.parse(iso); return t >= debut.getTime() && t < fin.getTime(); };
+}
 
 /**
  * La clé d'une ligne de source, sans sa source : la même ligne d'un journal lue ici et par une machine distante est une ligne. La machine en
@@ -150,7 +157,7 @@ const cleLigne = (e: Evenement) => JSON.stringify([e.heure, e.type, e.machine, e
  */
 export function dedoublonner(sources: Evenement[]): Evenement[] {
   const vues = new Set<string>();
-  return sources.filter((e) => e.panne || (!vues.has(cleLigne(e)) && !!vues.add(cleLigne(e))));
+  return sources.filter((e) => { const k = e.panne ? '' : cleLigne(e); return e.panne || (!vues.has(k) && !!vues.add(k)); });
 }
 
 /** Un run, une fois : le même run vu par deux machines (un dossier partagé) garde son id, son projet, son lot et son lancement. */
@@ -169,8 +176,9 @@ const memeLot = (e: Evenement, r: RunSalle) => e.lot === cleLot(r) || (!!r.lot &
  * - Revues : les lignes REVUE, plus la revue notée par un run quand aucune ligne REVUE de son lot n'est du jour.
  */
 export function compteursDuJour(runs: RunSalle[], sources: Evenement[], maintenant: Date): { lances: number; integresSeuls: number; revues: number } {
-  const lignes = dedoublonner(sources).filter((e) => !e.panne && !e.heureSeule && memeJour(e.heure, maintenant)), tous = uniques(runs);
-  const lances = tous.filter((r) => memeJour(r.debut, maintenant));
+  const memeJour = jourLocal(maintenant);
+  const lignes = dedoublonner(sources).filter((e) => !e.panne && !e.heureSeule && memeJour(e.heure)), tous = uniques(runs);
+  const lances = tous.filter((r) => memeJour(r.debut));
   const lancees = lignes.filter(estLance), prises = new Set<Evenement>();
   const sansLigne = lances.filter((r) => {
     const l = lancees.find((e) => !prises.has(e) && memeLot(e, r) && Math.abs(Date.parse(e.heure) - Date.parse(r.debut)) <= AVANCE_ETAPE_MS);
@@ -178,7 +186,7 @@ export function compteursDuJour(runs: RunSalle[], sources: Evenement[], maintena
     prises.add(l);
     return false;
   });
-  const integres = tous.filter((r) => r.statut === 'fini' && !!r.integre && !!r.fin && memeJour(r.fin, maintenant));
+  const integres = tous.filter((r) => r.statut === 'fini' && !!r.integre && !!r.fin && memeJour(r.fin));
   // revue du 11-12 18 h 07 (mineur 4) : chaque intégration compte — chaque ligne INTÉGRÉ… du jour, plus chaque run intégré aujourd'hui qu'aucune
   // ne nomme (même lot, une ligne pour un run, écrite au plus tôt 10 min avant sa fin : la ligne d'une intégration d'avant n'est pas la sienne)
   const integrees = lignes.filter((e) => /^int[ée]gr[ée]/.test(e.type)), prisesI = new Set<Evenement>();
@@ -193,7 +201,7 @@ export function compteursDuJour(runs: RunSalle[], sources: Evenement[], maintena
   return {
     lances: lancees.length + sansLigne.length,
     integresSeuls: integrees.length + integresSansLigne.length,
-    revues: revues.length + tous.filter((r) => r.etapes.some((x) => x.nom === 'Revue' && !x.source && !!x.debut && memeJour(x.debut, maintenant))
+    revues: revues.length + tous.filter((r) => r.etapes.some((x) => x.nom === 'Revue' && !x.source && !!x.debut && memeJour(x.debut))
       && !revues.some((e) => memeLot(e, r))).length,
   };
 }

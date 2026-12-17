@@ -7462,7 +7462,7 @@ lots:
     created: 2026-12-12
   - id: L1171
     title: "hud lots (D-65, suite de L1164) : (1) les barres de progression alignées sur une même colonne quel que soit le nom du projet (capture du 12-12 15 h 40 : la barre commence juste après le nom, « alfred » et « maritime-atlas » décalés) ; (2) les projets dont tous les lots sont clos apparaissent aussi dans la liste des barres (blue-fleet, evatosorus, finance-tracker, ol-companion, jobmail-assistant, expertise-gis… présents sous « Dernière livraison » mais absents des barres), barre pleine. Critères : capture réelle du panneau, toutes les barres commencent à la même colonne ; chaque projet du tour a sa ligne. Capture de Sylvain : /tmp/claude-1000/-home-sylvain-ladoire-projects-developpeur/213e90c9-58fe-4b9f-b018-7b7cb4ea5a31/images/20.png"
-    status: todo
+    status: done
     estimate: 0.25
     visible: true
     screen: component
@@ -7472,6 +7472,9 @@ lots:
       - { date: 2026-12-12, text: "Capture de Sylvain gardée : ~/projects/developpeur/tmp/lead/hud-lots-2026-12-12-1540.png (le chemin du titre est éphémère)." }
       - { date: 2026-12-12, text: "D-67 (Sylvain, 12-12 15 h 41 : « ca serais bien que la version du panneau soit affiché quelque part ») : (3) le panneau affiche sa version — version du mod cadence-hud et version de cadence en service (avec son sha court), sur la ligne de titre ; critère : la capture montre les deux, égales à cadence --version et au sha de ~/.local/share/cadence/service." }
       - { date: 2026-12-13, text: "13-12 10 h 39, panneau /hud lots vu par Sylvain, 4 défauts : (1) cadence L1126 affiché « question · hors place 1 j 14 h » alors que le lot est done depuis le 11-12 → une question d'un lot done ne s'affiche pas ; (2) runs lancés à 10 h 25 (L1167/t3 mini-blue, t4 dark-blue) en « durée inconnue » → afficher le temps écoulé depuis le lancement ; (3) « moteur actif » coche verte alors que toutes les places sont à 0 (pause jusqu'au 14-12) → « moteur en pause jusqu'au … » ; (4) en-tête : mini-blue absent du résumé des places, et « Banc de cadence sur Big-Blue ni mini-blue » mal tourné → « aucun banc en cours »." }
+    review: { date: 2026-12-17, verdict: "conforme : revue auto 4885f3961a03ebfbbc0354b53452fc8799bfaa7e (.cadence/revues/cadence-L1171.md), reporté sur main 150282685", commit: 7af883802410c0fd2f7a4bafc4ae5cbd90411ba8, time: "11:12" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1172
     title: "banc : l'empreinte couvre tous les scripts qui changent le verdict — banc-mini-blue.sh:111 oublie perimetre.mjs (depuis L1090) et le script des témoins (job nommé sous une empreinte que l'historique ne porte pas) ; v2/src/bench/cli.ts:17,62 oublie scripts/environnement-banc.mjs (version de Claude admise changée sans changer l'empreinte). Une seule liste de fichiers partagée par les deux. Hors périmètre de la revue L1089 du 12-12 (~/projects/developpeur/.cadence/revues/cadence-L1089.md). Mesure : test qui modifie chacun de ces fichiers → empreinte différente."
     status: dropped

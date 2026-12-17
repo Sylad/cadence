@@ -10,7 +10,15 @@ export type Usage = {
 
 /** Ce que `/hud cmd` sait d'une commande d'arrière-plan comptée : l'outil, son nom court et l'heure (ms) où le mod l'a vue naître. */
 /** L1193 : `persistent`, un Monitor qui vit jusqu'à sa fin vue (ni délai ni « sans fin vue » au bout d'une heure) ; `until`, l'heure (ms) où un Monitor à délai expire. */
-export type CommandInfo = { tool: string; label: string; since: number; persistent?: boolean; until?: number }
+export type CommandInfo = {
+  tool: string
+  label: string
+  since: number
+  persistent?: boolean
+  until?: number
+  /** Revue L1193 (17-12) : le dernier signe de vie (ms) d'un Monitor, un de ses événements ; un persistant muet depuis 6 h est « sans fin vue ». */
+  seen?: number
+}
 
 // dans `declare module 'claude-code'`, « CommandInfo » nommerait le type des commandes slash du module : un alias hors du bloc lève l'ambiguïté
 export type BackgroundCommandInfo = CommandInfo

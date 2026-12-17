@@ -13,10 +13,12 @@ import { ENGINE_PY, engineOf } from './moteur'
  * le tag v<version> n'est encore dans aucune branche distante, avec les runs vivants de leur dépôt et ce qui le tient hors des runs (`.git/cadence/tenu/`, porteur vivant).
  * L1193 : il rend le moteur de lots vu d'ici (`moteur`, null sans moteur) : ses lots lancés pas finis sur toutes ses machines (lus dans son état, aucun ssh),
  * moins ceux qui sont déjà des runs vivants d'ici, ses revues jetables vivantes, et s'il vit (un passage tient son verrou, ou sa boucle tourne).
+ * Revue L1193 (17-12) : il lit aussi le journal du moteur qui tourne vraiment (`<dossier du lead>/.cadence/moteur.log` de scripts/moteur-lots.sh) :
+ * chaque LANCÉ sans ligne plus récente pour la même machine et le même lot, de moins de 12 h, est un run du moteur.
  * Sortie : `{holds, runs, shownRuns, cap, capSetting, publications, moteur}`.
  */
 export const COLLECTOR = `
-import json, os, glob, datetime, time, subprocess
+import json, os, glob, datetime, time, subprocess, socket, re
 
 home = os.environ.get('CADENCE_HOME') or os.path.join(os.path.expanduser('~'), '.cadence', 'orchestrate')
 

@@ -14,7 +14,7 @@ import { buildDeliveries, deliveriesHeight, deliveriesOf, parseLastDeliveries } 
 import { attributeTurn, bar, colorOfLot, colorOfPercent, commandsText, endedCommands, endedOwners, fit, expiredHolds,
   expiredHoldText, fitSegments, historyLine, holdAlive, holdText, isInside, k, launchFolder, limitLabel, liveHolds, modelsText, notifiedEnd,
   parseAmbiguous, RESET_BACK, isRunLive, shortModel, slotsLine, splitCommands, staleHoldText,
-  startedCommand, stoppedTask, tourDue, trackCommand, untilReset, withoutIds } from './format'
+  startedCommand, stoppedTask, tourDue, trackCommand, untilReset, withoutIds, notifiedLife, withSeen } from './format'
 
 import { jourCounter, jourRow, readJour, refreshJour, resetJour } from './jour'
 import { lotRow } from './lot-row'
@@ -390,6 +390,12 @@ export const register: Register = on => {
   on('prompt.submit', async ($, e, next) => {
     const ended = notifiedEnd(e.origin, e.text)
     if (ended) await endCommand($, ended)
+    // revue L1193 (17-12, défaut 2) : un événement d'un Monitor est un signe de vie, sans lequel un persistant passe « sans fin vue » au bout de 6 h
+    const life = notifiedLife(e.origin, e.text)
+    if (life) {
+      const at = await $.clock.now().catch(() => undefined)
+      if (at !== undefined) await update($, info, (cur: Record<string, CommandInfo>) => withSeen(cur, life, at))
+    }
     return next(e)
   }).catch(
     // idem : le prompt part même si la tenue de registre échoue

@@ -5,7 +5,7 @@ import { test } from './kit'
 import { COLLECTOR, parseCollected } from '../hooks/collect'
 import { engineOf, engineOfRun } from '../hooks/moteur'
 import { register } from '../hooks/register'
-import { closeLine, ENGINE_STALE_MS, liveKinds, MONITOR_GRACE_MS, monitorLife, slotsLine, splitCommands } from '../hooks/format'
+import { closeLine, ENGINE_STALE_MS, liveKinds, MONITOR_GRACE_MS, monitorLife, PERSISTENT_SILENCE_MS, slotsLine, splitCommands } from '../hooks/format'
 import { commandRecord, engineShows, liveRunIds, nothingLive, verdictOf, withRegisteredLive } from '../hooks/fermer'
 import type { CommandInfo, EngineSeen, ShownRun } from '../types'
 
@@ -288,6 +288,54 @@ test('L1193 — le hook tool.call écrit dans la fiche d’un Monitor sa durée 
 })
 
 void register
+
+// ── revue L1193 du 17-12, défaut 2 : l'avis de fin d'un Monitor persistant se perd ──────────────────────────────
+
+test('revue L1193, défaut 2 — la bande : un moniteur persistant muet depuis 6 h repasse au vert « sans fin vue » ; un événement récent le garde', async ($, on) => {
+  const muet: CommandInfo = { tool: 'Monitor', label: 'p', since: NOW - PERSISTENT_SILENCE_MS, persistent: true }
+  seed(on, { ...EMPTY, commands: ['p'], commandInfo: { p: muet } })
+  expect((await band($)).t).toContain('✓ rien ne tourne : tu peux fermer (1 cmd sans fin vue : /hud cmd)')
+})
+
+test('revue L1193, défaut 2 — la bande : le même moniteur, avec un événement il y a 10 min, retient la fermeture', async ($, on) => {
+  const parle: CommandInfo = { tool: 'Monitor', label: 'p', since: NOW - 30 * 3600_000, persistent: true, seen: NOW - 10 * 60_000 }
+  seed(on, { ...EMPTY, commands: ['p'], commandInfo: { p: parle } })
+  expect((await band($)).t).toContain('▶ tourne encore : 1 moniteur')
+})
+
+test('revue L1193, défaut 2 — prompt.submit : un événement du Monitor note son signe de vie ; un prompt tapé ou une fin non ; une fin retire la fiche', async ($, on) => {
+  const store = new Map<string, { value: unknown; version: number }>()
+  on('state.get', (_$, e) => ({ value: store.get(e.key) ?? { value: undefined, version: 0 } }) as never)
+  on('state.set', async (_$, e) => {
+    const version = (store.get(e.key)?.version ?? 0) + 1
+    store.set(e.key, { value: e.value, version })
+    return { value: { isSet: true, version } } as never
+  })
+  const answer: { current: unknown } = { current: {} }
+  on('tool.call', () => answer.current as never)
+  on('prompt.submit', (_$, e) => ({ text: e.text }) as never)
+  const clock = mock.clock(on, { now: NOW } as never)
+  answer.current = { result: { taskId: 'p1' } }
+  await $.tool.call({ tool: 'Monitor', command: 'tail -f x', persistent: true } as never)
+  const info = () => store.get('commandInfo')?.value as Record<string, CommandInfo>
+  expect(info().p1?.seen).toBeUndefined()
+  const event = '<task-notification>\n<task-id>p1</task-id>\n<event>LANCÉ dark-blue cadence:L1</event>\n</task-notification>'
+  await clock.advance(5 * 3600_000)
+  await $.prompt.submit({ origin: { kind: 'composer' }, text: event } as never)
+  expect(info().p1?.seen).toBeUndefined()
+  await $.prompt.submit({ origin: { kind: 'task-notification' }, text: event } as never)
+  const vu = info().p1?.seen
+  expect(vu).toBe((info().p1?.since ?? 0) + 5 * 3600_000)
+  // 5 h après sa naissance et 2 h après son dernier événement : en cours (muet depuis moins de 6 h)
+  await clock.advance(2 * 3600_000)
+  expect(splitCommands(['p1'], info(), (vu ?? 0) + 2 * 3600_000).live).toEqual(['p1'])
+  await $.prompt.submit({ origin: { kind: 'task-notification' }, text: '<task-notification>\n<task-id>p1</task-id>\n<status>completed</status>\n</task-notification>' } as never)
+  expect(store.get('commands')?.value).toEqual([])
+  expect(info().p1).toBeUndefined()
+  // un événement en retard, après la fin : la fiche n'est pas recréée
+  await $.prompt.submit({ origin: { kind: 'task-notification' }, text: event } as never)
+  expect(info().p1).toBeUndefined()
+})
 
 test('L1193 — verdictOf : runs du registre et affichés comptés une fois, Bash et moniteurs séparés, commandes sans fin vue à part', () => {
   const info: Record<string, CommandInfo> = {

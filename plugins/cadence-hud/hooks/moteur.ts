@@ -10,8 +10,10 @@ export const ENGINE_PY = `def boucle_vivante():
     # la boucle du moteur (le script personnel nommé dans docs/etudes/mecanismes-L922.md) : un processus qui la joue, script lancé seul ou par un shell
     # (son premier mot qui n'est ni un shell, ni une option, ni une variable « X=y ») ; le nom est assemblé ici pour que la ligne de commande de ce collecteur ne le contienne pas
     # CADENCE_HUD_BOUCLE nomme une autre boucle (les tests : la vraie boucle peut tourner sur la machine qui les joue)
-    nom = (os.environ.get('CADENCE_HUD_BOUCLE') or '').strip() or 'moteur' + '-boucle'
-    noms = {nom, nom + '.sh'}
+    # revue L1193 (17-12, défaut 1) : le moteur qui lance les runs du dossier du lead est scripts/moteur-lots.sh ; un passage en cours le rend actif aussi
+    nom = (os.environ.get('CADENCE_HUD_BOUCLE') or '').strip()
+    bases = [nom] if nom else ['moteur' + '-boucle', 'moteur' + '-lots']
+    noms = {b + s for b in bases for s in ('', '.sh')}
     shells = {'sh', 'bash', 'zsh', 'dash', 'ksh', 'env', 'nohup'}
     try:
         out = subprocess.run(['ps', '-A', '-o', 'pid=,command='], capture_output=True, text=True, timeout=2)
@@ -30,6 +32,78 @@ export const ENGINE_PY = `def boucle_vivante():
             if base not in shells and not word.startswith('-') and '=' not in word:
                 break
     return False
+
+def journal_moteur():
+    # revue L1193 (17-12, défaut 1) : le moteur qui tourne vraiment (scripts/moteur-lots.sh) n'écrit pas moteur/etat.json, il écrit son journal
+    # <dossier du lead>/.cadence/moteur.log : le premier trouvé en remontant depuis le cwd ; CADENCE_HUD_JOURNAL en nomme un autre (les tests)
+    j = (os.environ.get('CADENCE_HUD_JOURNAL') or '').strip()
+    if j:
+        return j
+    d = os.path.realpath(cwd)
+    while True:
+        p = os.path.join(d, '.cadence', 'moteur.log')
+        if os.path.isfile(p):
+            return p
+        up = os.path.dirname(d)
+        if up == d:
+            return None
+        d = up
+
+JOURNAL_FENETRE, JOURNAL_LU = 12 * 3600, 1024 * 1024
+
+def lances_du_journal(chemin):
+    # les runs ouverts du journal : « AAAA-MM-JJ HH:MM LANCÉ <machine> <projet>:<lot> » sans ligne plus récente qui nomme la même machine et le même
+    # projet:lot (FINI, A_REVOIR, INTÉGRÉ, RELANCE, QUESTION, VIDE, ARRÊTÉ… : chacune ferme le run), lancés depuis moins de JOURNAL_FENETRE
+    # (un LANCÉ resté sans suite des jours plus tôt n'est plus un run vivant). Seule la fin du fichier est lue ; une dernière ligne sans fin de ligne
+    # est en cours d'écriture : elle est laissée au prochain passage. Rend (runs, date du fichier en ms), ou None si le fichier ne se lit pas.
+    try:
+        with open(chemin, 'rb') as fh:
+            fh.seek(0, 2)
+            taille = fh.tell()
+            fh.seek(max(0, taille - JOURNAL_LU))
+            brut = fh.read()
+        at = os.stat(chemin).st_mtime * 1000
+    except Exception:
+        return None
+    texte = brut.decode('utf-8', 'replace')
+    lignes = texte.split('\\n')
+    if taille > JOURNAL_LU:
+        lignes = lignes[1:]
+    lignes = lignes[:-1]
+    ouverts, maintenant = {}, time.time()
+    for ligne in lignes:
+        p = ligne.split()
+        if len(p) < 5 or ':' in p[3] or ':' not in p[4] or p[4].startswith(':') or p[4].endswith(':'):
+            continue
+        try:
+            t = time.mktime(time.strptime(p[0] + ' ' + p[1][:5], '%Y-%m-%d %H:%M'))
+        except Exception:
+            continue
+        cle = (p[3], p[4])
+        if p[2] == 'LANCÉ':
+            ouverts[cle] = t
+        else:
+            ouverts.pop(cle, None)
+    runs = []
+    for (machine, pl), t in ouverts.items():
+        if maintenant - t > JOURNAL_FENETRE or t - maintenant > 600:
+            continue
+        projet, lot = pl.split(':', 1)
+        runs.append({'machine': machine, 'projet': projet, 'lot': lot, '_t': t})
+    runs.sort(key=lambda r: r['_t'])
+    for r in runs:
+        del r['_t']
+    return runs, at
+
+def depot_du_projet(depot, projet, lot):
+    # le dépôt d'un run local est-il celui de ce projet:lot ? son nom est le projet, ou le clone d'une machine « .<machine>-<projet>[-<lot>] »
+    # (« .bb-cadence-L1193 », « .bb-maritime-atlas-Q4_accueil-4-ux9 », lot aux « / » changés en « _ ») ; un autre nom n'est pas reconnu :
+    # le run est alors compté deux fois (trop, jamais trop peu)
+    n = os.path.basename(depot)
+    if n == projet:
+        return True
+    m = re.match(r'^\.?[A-Za-z0-9]+-(.+)$', n)
+    return m is not None and m.group(1) in (projet, projet + '-' + lot.replace('/', '_'))
 
 moteur = None
 etat_moteur = os.path.join(home, 'moteur', 'etat.json')
@@ -63,6 +137,24 @@ if os.path.exists(etat_moteur):
         moteur['runs'].append({'machine': l['machine'], 'projet': str(l.get('projet') or ''), 'lot': l['lot']})
 if moteur is None:
     moteur = {'runs': [], 'revues': 0, 'actif': False, 'at': None, 'illisible': False}
+# revue L1193 (17-12, défaut 1) : les runs ouverts du journal du moteur, sur toutes ses machines ; un run de cette machine qui est déjà un run vivant
+# d'ici (même lot, dépôt de ce projet : depot_du_projet) ou déjà lu dans l'état n'est compté qu'une fois
+journal, journal_runs = journal_moteur(), 0
+if journal is not None and os.path.exists(journal):
+    lu = lances_du_journal(journal)
+    if lu is None:
+        moteur['illisible'] = True
+    else:
+        ici = (os.environ.get('CADENCE_HUD_MACHINE') or socket.gethostname()).strip().lower().split('.')[0]
+        deja = {(r['machine'], r['projet'], r['lot']) for r in moteur['runs']}
+        for r in lu[0]:
+            if (r['machine'], r['projet'], r['lot']) in deja:
+                continue
+            if r['machine'].lower() == ici and any(lot == r['lot'] and depot_du_projet(repo, r['projet'], r['lot']) for (repo, lot) in local_repos):
+                continue
+            moteur['runs'].append(r)
+            journal_runs += 1
+        moteur['at'] = lu[1] if moteur['at'] is None else min(moteur['at'], lu[1])
 # un passage en cours tient le verrou (pid et heure de démarrage, ou un pid seul), comme porteur() de moteur-etat.ts ; sinon la boucle vit peut-être entre deux passages
 v = load(os.path.join(home, 'moteur', 'passage.verrou'))
 if isinstance(v, int) and not isinstance(v, bool):
@@ -71,8 +163,8 @@ if isinstance(v, dict) and isinstance(v.get('pid'), int) and v['pid'] > 0 and ho
     moteur['actif'] = True
 if not moteur['actif'] and boucle_vivante():
     moteur['actif'] = True
-# sans état, sans passage ni boucle : pas de moteur sur cette machine, rien à dire
-if not moteur['actif'] and not os.path.exists(etat_moteur):
+# sans état, sans run ouvert au journal, sans passage ni boucle : pas de moteur vu d'ici, rien à dire
+if not moteur['actif'] and not os.path.exists(etat_moteur) and journal_runs == 0 and not moteur['illisible']:
     moteur = None
 `
 

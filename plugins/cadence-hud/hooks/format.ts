@@ -228,6 +228,21 @@ export const stoppedTask = (tool: string, result: unknown, input?: unknown): str
 export const notifiedEnd = (origin: { kind?: string } | undefined, text: string): string | null =>
   origin?.kind === 'task-notification' ? endedTask(text) : null
 
+/**
+ * Revue L1193 (17-12, défaut 2) : la tâche nommée par une notification d'origine `task-notification` qui n'en annonce pas la fin (un événement d'un
+ * Monitor) : un signe de vie ; null pour un prompt tapé, une fin, ou une notification sans `<task-id>`.
+ */
+export const notifiedLife = (origin: { kind?: string } | undefined, text: string): string | null => {
+  if (origin?.kind !== 'task-notification' || endedTask(text) !== null) return null
+  return /<task-id>([^<\s]+)<\/task-id>/.exec(text)?.[1] ?? null
+}
+
+/** Revue L1193 : la fiche d'une commande qui vient de donner signe de vie à `at` ; les fiches sans cette commande ne changent pas (rien n'est créé). */
+export const withSeen = (info: Readonly<Record<string, CommandInfo>>, id: string, at: number): Record<string, CommandInfo> => {
+  const c = info[id]
+  return c === undefined ? { ...info } : { ...info, [id]: { ...c, seen: Math.max(at, c.seen ?? at) } }
+}
+
 /** Ajoute ou retire une tâche de la liste des commandes en cours, sans doublon. */
 export const trackCommand = (ids: readonly string[], id: string, isRunning: boolean): string[] =>
   isRunning ? (ids.includes(id) ? [...ids] : [...ids, id]) : ids.filter(i => i !== id)
@@ -259,9 +274,17 @@ export const monitorLife = (tool: string, input: unknown, result: unknown, since
 }
 
 /**
+ * Revue L1193 (17-12, défaut 2) : un Monitor persistant sans signe de vie (ni sa naissance, ni un de ses événements) depuis cette durée est « sans fin
+ * vue » : son avis de fin s'est sans doute perdu (le « 3 cmd » du 08-10), la bande ne doit pas garder « 1 moniteur » jusqu'au redémarrage de la session.
+ * Un moniteur qui parle (un événement par passage du moteur, par exemple) reste en cours aussi longtemps qu'il parle.
+ */
+export const PERSISTENT_SILENCE_MS = 6 * 3600_000
+
+/**
  * Sépare les commandes comptées en cours de celles sans fin vue : sans fiche (ni âge ni nom : on ne sait pas depuis quand elle tourne, elle ne doit
  * pas rester « en cours » pour toujours), ou depuis `STALE_COMMAND_MS`. L1193 : un Monitor persistant reste en cours jusqu'à sa fin vue (il est fait
- * pour durer plus d'une heure : le 16-12, un moniteur vivait sous « rien ne tourne ») ; un Monitor à délai, jusqu'à son expiration et `MONITOR_GRACE_MS`.
+ * pour durer plus d'une heure : le 16-12, un moniteur vivait sous « rien ne tourne ») tant qu'il a donné signe de vie depuis moins de
+ * `PERSISTENT_SILENCE_MS` (`seen`, sinon `since`) ; un Monitor à délai, jusqu'à son expiration et `MONITOR_GRACE_MS`.
  */
 export const splitCommands = (
   ids: readonly string[],
@@ -271,7 +294,7 @@ export const splitCommands = (
   const isStale = (i: string): boolean => {
     const c = info[i]
     if (c === undefined) return true
-    if (c.persistent === true) return false
+    if (c.persistent === true) return now - Math.max(c.since, c.seen ?? c.since) >= PERSISTENT_SILENCE_MS
     if (typeof c.until === 'number') return now >= c.until + MONITOR_GRACE_MS
     return now - c.since >= STALE_COMMAND_MS
   }

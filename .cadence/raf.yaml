@@ -7006,10 +7006,14 @@ lots:
     finished: 2026-12-08
   - id: L1104
     title: "Moteur de lots (L1081) : la suite d'un lot rendu sans le lead — revue automatique (agent code-reviewer sans tête, worktree jetable, tests ciblés), puis selon le verdict : conforme → report de la branche sur main, tests ciblés, cas d'éval exigés, raf review/done ; non conforme → code reporté sur main et correction en tête de la file (refaire depuis main s'il ne se reporte pas), arrêt au 3e non conforme du jour. Reprend le prototype du dossier parent du 08-12 (scripts/revue-auto.sh, integrer-revu.sh, fusion-budget.py). Vécu 08-12 : ~60 lots rendus par jour, ~15 relus à la main ; 18 verdicts en 45 min avec la revue auto, puis 7 intégrations à la main par heure. Mesure : délai FINI → intégré (cible < 1 h), lots en attente de revue à 12 h (cible < 5), défauts échappés inchangés. Lien : L947 fait la même boucle DANS la session du run."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-08
-    review: { date: 2026-12-16, verdict: "non conforme : revue auto c7d681c07a9dd49773fe138933a746691e9cc0bc (.cadence/revues/cadence-L1104.md), reporté sur main 295488fc6", commit: 519503448a74696e60d295168cc84a21f41cc05d, time: "18:13" }
+    review: { date: 2026-12-17, verdict: "conforme : revue auto 226d42192ac916ff958caff6f584ae36ee5cfb5d (.cadence/revues/cadence-L1104.md), reporté sur main 0926d6022", commit: 0926d60221c3d0211381166fab0ecc1f204e2fd4, time: "10:24" }
+    prior_reviews:
+      - { date: 2026-12-16, verdict: "non conforme : revue auto c7d681c07a9dd49773fe138933a746691e9cc0bc (.cadence/revues/cadence-L1104.md), reporté sur main 295488fc6", commit: 519503448a74696e60d295168cc84a21f41cc05d, time: "18:13" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1105
     title: "L1105 cadence run : environnement périmé vu au DÉPART, pas à la porte — remettre node_modules à niveau (npm ci) quand le lockfile a changé, avant de lancer la session (08-12 : 4 runs maritime rendus environnement-perime après 30 min de travail, happy-dom ajouté au lockfile par Q4/nouveautes-3 ; mesure : 0 run rendu environnement-perime sur une semaine)"
     status: done

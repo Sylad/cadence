@@ -17,7 +17,7 @@ import { tourDemandeLines } from '../lead/demandes-tour.js';
 import { localOverdueLines } from '../repo/local-task.js';
 import { longDuration } from '../duree.js';
 import { readLeadCap, writeLeadCap } from '../registre/plafond-lead.js';
-import { addHold, cadenceHome, liveRuns, releaseHold, runNamedBy } from '../registre/registry.js';
+import { addHold, cadenceHome, cites, liveRuns, realPath, releaseHold, reposNamed, runNamedBy } from '../registre/registry.js';
 import { perfHeader } from '../perf/perf.js';
 import { tourInspectLines } from '../inspect/inspect-read.js';
 import { tourQuotaLines } from '../lead/quota-tour.js';
@@ -96,12 +96,35 @@ function leadPriority(rest: string[], before: string | undefined, after: string 
   return 0;
 }
 
-/** Un cadence run vivant se compte seul dans les créneaux : le tenir aussi par `lead hold` le compterait deux fois. */
-function refuseLiveRun(label: string): void {
-  const run = runNamedBy(label, liveRuns(cadenceHome()));
+/** Les noms des projets du dossier du lead (chemin relatif au dossier et dernier segment) : ceux qu'une étiquette de `lead hold` peut citer (L1204). */
+function leadProjectNames(cwd: string): string[] {
+  const lead = findLeadDir(resolve(cwd));
+  return tourDirs(lead, undefined).flatMap((d) => [relative(lead, d).split(sep).join('/'), basename(d)]);
+}
+
+/** La racine du dépôt de `--projet <dossier>` (L1204), sinon undefined ; refus si le dossier n'existe pas. */
+function holdRepo(projet: string | undefined, cwd: string): string | undefined {
+  if (projet === undefined) return undefined;
+  const dir = resolve(cwd, projet);
+  if (!projet.trim() || !existsSync(dir)) throw new RafError(`--projet : dossier introuvable : ${dir}`);
+  return realPath(gitRoot(dir) ?? dir);
+}
+
+/**
+ * Un cadence run vivant se compte seul dans les créneaux : le tenir aussi par `lead hold` le compterait deux fois.
+ * L'id d'un lot n'est unique que dans son dépôt (L1204) : il ne bloque que les runs du dépôt de la session (`--projet`, ou dépôt nommé dans l'étiquette).
+ */
+function refuseLiveRun(label: string, repo: string | undefined, cwd: string): void {
+  const runs = liveRuns(cadenceHome());
+  if (runs.length === 0) return;
+  const projects = repo === undefined ? leadProjectNames(cwd) : [];
+  const run = runNamedBy(label, runs, { repo, projects });
   if (!run) return;
   const named = run.lot ? `ni ${run.lot} ni ${run.id}` : `pas ${run.id}`;
-  throw new RafError(`« ${label} » nomme le cadence run vivant ${run.id}${run.lot ? ` (lot ${run.lot})` : ''} de ${basename(run.repo)} : il se compte déjà dans les créneaux, le tenir aussi le compterait deux fois ; pour une autre session, une étiquette qui ne cite ${named}`);
+  // refusé sur le seul id du lot, sans dépôt connu : la session peut être d'un autre dépôt, le dire plutôt que d'accuser un double compte
+  const unscoped = repo === undefined && !cites(label, run.id) && reposNamed(label, runs, projects).size === 0;
+  const other = unscoped ? ` ; une session d'un autre dépôt que ${basename(run.repo)} : --projet <dossier>, ou le nom de son dépôt dans l'étiquette` : '';
+  throw new RafError(`« ${label} » nomme le cadence run vivant ${run.id}${run.lot ? ` (lot ${run.lot})` : ''} de ${basename(run.repo)} : il se compte déjà dans les créneaux, le tenir aussi le compterait deux fois ; pour une autre session, une étiquette qui ne cite ${named}${other}`);
 }
 
 /**
@@ -116,33 +139,39 @@ function freeSlotLines(free: number, cap: number, io: Io): string[] {
   return [...machine, `⚠ ${free} ${free === 1 ? 'créneau libre' : 'créneaux libres'} sur ${cap} : lancer un lot prêt ou une session, un créneau vide ne sert à rien`];
 }
 
+/** `cadence lead release <étiquette>` : rend la session, puis dit ce que la libération laisse. */
+function leadRelease(label: string, io: Io, today: Day): number {
+  io.out(releaseHold(cadenceHome(), label) ? `session « ${label} » rendue` : `aucune session « ${label} » inscrite`);
+  // ce que la libération laisse : les créneaux, les lots prêts qui peuvent les prendre, et un ⚠ tant qu'un créneau reste vide
+  const { cap, setting } = shownCap(io.env);
+  const { line, free } = slotsLine(cap, io.now(), setting);
+  // l'heure et les échéances du soir (lead.arret du dossier du lead, L904) : un créneau rendu à 19:50 ne se remplit pas d'un run de 30 min
+  // … puis le lot en tête qui attend, à lancer dans le créneau rendu
+  for (const l of [
+    ...slotsWithArret(line, findLeadDir(resolve(io.cwd)), io.now(), today), ...tourFreeLines(leadTour(resolve(io.cwd), today)),
+  ]) io.out(l);
+  for (const l of freeSlotLines(free, cap, io)) io.out(l);
+  return 0;
+}
+
 /**
- * `cadence lead hold <étiquette> [--ttl minutes]` / `lead release <étiquette>` : inscrit, ou rend, une session lancée à la main par le lead, qui compte dans
- * les créneaux libres.
+ * `cadence lead hold <étiquette> [--ttl minutes] [--projet <dossier>]` / `lead release <étiquette>` : inscrit, ou rend, une session lancée à la main
+ * par le lead, qui compte dans les créneaux libres.
  */
-function leadHold(rest: string[], ttl: string | undefined, io: Io, today: Day): number {
+function leadHold(rest: string[], ttl: string | undefined, projet: string | undefined, io: Io, today: Day): number {
   const [verb, label] = rest;
-  const usage = verb === 'hold' ? 'usage : cadence lead hold <étiquette> [--ttl minutes]' : 'usage : cadence lead release <étiquette>';
+  const usage = verb === 'hold' ? 'usage : cadence lead hold <étiquette> [--ttl minutes] [--projet <dossier>]' : 'usage : cadence lead release <étiquette>';
   if (rest.length !== 2 || !label!.trim()) throw new RafError(usage);
   if (verb === 'release') {
     if (ttl !== undefined) throw new RafError(`--ttl ne va qu'avec lead hold (${usage})`);
-    io.out(releaseHold(cadenceHome(), label!) ? `session « ${label} » rendue` : `aucune session « ${label} » inscrite`);
-    // ce que la libération laisse : les créneaux, les lots prêts qui peuvent les prendre, et un ⚠ tant qu'un créneau reste vide
-    const { cap, setting } = shownCap(io.env);
-    const { line, free } = slotsLine(cap, io.now(), setting);
-    // l'heure et les échéances du soir (lead.arret du dossier du lead, L904) : un créneau rendu à 19:50 ne se remplit pas d'un run de 30 min
-    // … puis le lot en tête qui attend, à lancer dans le créneau rendu
-    for (const l of [
-      ...slotsWithArret(line, findLeadDir(resolve(io.cwd)), io.now(), today), ...tourFreeLines(leadTour(resolve(io.cwd), today)),
-    ]) io.out(l);
-    for (const l of freeSlotLines(free, cap, io)) io.out(l);
-    return 0;
+    if (projet !== undefined) throw new RafError(`--projet ne va qu'avec lead hold (${usage})`);
+    return leadRelease(label!, io, today);
   }
   // le nom de fichier encode l'étiquette (6 octets par lettre accentuée) : au-delà, le système de fichiers refuse (ENAMETOOLONG)
   if (encodeURIComponent(label!).length > HOLD_LABEL_MAX) throw new RafError(`étiquette trop longue (${usage})`);
   const minutes = ttl === undefined ? HOLD_TTL_MINUTES : Number(ttl);
   if (!(Number.isInteger(minutes) && minutes >= 1)) throw new RafError(`--ttl invalide : ${ttl} (un nombre entier de minutes ≥ 1)`);
-  refuseLiveRun(label!);
+  refuseLiveRun(label!, holdRepo(projet, io.cwd), io.cwd);
   addHold(cadenceHome(), label!, minutes, io.now());
   io.out(`session « ${label} » inscrite pour ${minutes} min : elle compte dans les créneaux libres (cadence lead release « ${label} » à sa fin)`);
   return 0;
@@ -193,7 +222,7 @@ export function cmdConfig(c: EarlyCtx): number | null {
 function tourOptions(c: EarlyCtx): { idle: number | undefined; depth: number | undefined; parent: string } {
   const { rest, values, io } = c;
   if (values.ttl !== undefined) throw new RafError('--ttl ne va qu\'avec lead hold');
-  if (rest[0] !== 'tour' || rest.length > 2) throw new RafError('usage : cadence lead tour [dossier] [--idle 3] [--depth n] [--json [--panneau] | --court [--lu n]] | lead priority <projet> --before|--after <projet> [dossier] | lead hold <étiquette> [--ttl minutes] | lead release <étiquette> | lead plafond [<n> | aucun]');
+  if (rest[0] !== 'tour' || rest.length > 2) throw new RafError('usage : cadence lead tour [dossier] [--idle 3] [--depth n] [--json [--panneau] | --court [--lu n]] | lead priority <projet> --before|--after <projet> [dossier] | lead hold <étiquette> [--ttl minutes] [--projet <dossier>] | lead release <étiquette> | lead plafond [<n> | aucun]');
   const idle = values.idle === undefined ? undefined : Number(values.idle);
   if (idle !== undefined && !(Number.isInteger(idle) && idle >= 0)) throw new RafError(`--idle invalide : ${values.idle}`);
   const depth = values.depth === undefined ? undefined : Number(values.depth);
@@ -265,7 +294,7 @@ function leadJour(rest: string[], values: EarlyCtx['values'], io: Io, today: Day
  */
 export function cmdLead(c: EarlyCtx): number {
   const { rest, values, io, today } = c;
-  if (rest[0] === 'hold' || rest[0] === 'release') return leadHold(rest, values.ttl, io, today);
+  if (rest[0] === 'hold' || rest[0] === 'release') return leadHold(rest, values.ttl, values.projet, io, today);
   if (rest[0] === 'plafond') return leadPlafond(rest, io);
   if (rest[0] === 'priority') return leadPriority(rest, values.before, values.after, values.depth, io);
   if (rest[0] === 'jour') return leadJour(rest, values, io, today);

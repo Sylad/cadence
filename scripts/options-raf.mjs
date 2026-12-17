@@ -37,6 +37,8 @@ export const OPTIONS_RAF = Object.freeze({
     before: { type: 'string' },
     idle: { type: 'string' },
     ttl: { type: 'string' },
+    // cadence lead hold <étiquette> --projet <dossier> (L1204) : le dépôt de la session, seul dont un lot vivant bloque l'étiquette.
+    projet: { type: 'string' },
     session: { type: 'string' },
     all: { type: 'boolean' },
     depth: { type: 'string' },

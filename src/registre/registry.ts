@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join, resolve, sep } from 'node:path';
 import type { Tokens } from '../session-claude/result.js';
 import { escapeRe } from '../plan/plan-ids.js';
 import { holderAlive } from '../porte/lock.js';
@@ -165,14 +165,73 @@ export function liveRuns(home: string): LiveRun[] {
 }
 
 /** Vrai quand `label` cite `word` entier : « run-L710 » cite L710, pas L71 ni L7100. */
-const cites = (label: string, word: string) => new RegExp(`(^|[^A-Za-z0-9])${escapeRe(word)}($|[^A-Za-z0-9])`).test(label);
+export const cites = (label: string, word: string) => new RegExp(`(^|[^A-Za-z0-9])${escapeRe(word)}($|[^A-Za-z0-9])`).test(label);
+
+/**
+ * Les noms de `names` que l'étiquette cite en mot entier, le plus long d'abord et chaque occurrence prise une fois (L1204) :
+ * « revue-canopy-geoserver » cite canopy-geoserver, pas aussi geoserver.
+ */
+export function citedNames(label: string, names: string[]): Set<string> {
+  const out = new Set<string>();
+  let rest = label;
+  for (const n of [...new Set(names)].filter(Boolean).sort((a, b) => b.length - a.length)) {
+    const masked = rest.replace(new RegExp(`(^|[^A-Za-z0-9])${escapeRe(n)}(?=$|[^A-Za-z0-9])`, 'g'), (_m, p: string) => p + ' '.repeat(n.length));
+    if (masked !== rest) out.add(n);
+    rest = masked;
+  }
+  return out;
+}
+
+/** Le chemin réel d'un dossier (liens suivis), sinon le chemin tel quel : un run inscrit par un lien et `--projet` par le vrai chemin sont le même dépôt. */
+export const realPath = (path: string): string => {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return resolve(path);
+  }
+};
+
+/** Le dépôt dont relève la session d'un `lead hold` (L1204). */
+interface HoldScope {
+  /** La racine du dépôt de `--projet` : seul un run de ce dépôt est nommé par son lot. */
+  repo?: string;
+  /** Les projets du dossier du lead (chemin relatif et dernier segment) : ceux que l'étiquette cite disent son dépôt. */
+  projects?: string[];
+}
+
+/** Vrai quand le dépôt `repo` porte le nom `name` (son dernier segment, ou ses derniers segments pour « groupe/projet »). */
+const repoIs = (repo: string, name: string): boolean => {
+  const path = repo.split(sep).join('/');
+  return path === name || path.endsWith(`/${name}`);
+};
+
+/**
+ * Les dépôts que l'étiquette nomme (L1204) : projets du dossier du lead et dépôts des runs vivants, hors noms qui sont aussi l'id ou le lot
+ * d'un run cité — « revue-L304 » ne nomme pas un projet qui s'appellerait L304, il nomme le lot.
+ */
+export function reposNamed(label: string, runs: LiveRun[], projects: string[]): Set<string> {
+  const ids = new Set(runs.flatMap((r) => (r.lot ? [r.id, r.lot] : [r.id])));
+  return citedNames(label, [...projects, ...runs.map((r) => basename(r.repo))].filter((n) => !ids.has(n)));
+}
 
 /**
  * Le run vivant que l'étiquette d'un `lead hold` nomme (son id ou son lot), sinon undefined. Un run se compte seul :
  * le tenir aussi par `lead hold` le compterait deux fois (1 run + un hold qui le nomme → « 1 sur 3 » au lieu de 2).
+ * L'id d'un run est unique sur la machine : toujours comparé. Un id de lot ne l'est que dans son dépôt (L1204, issue #83 : L304 de
+ * canopy-geoserver bloquait revue-L304-mapui) : il n'est comparé qu'aux runs du dépôt de la session — `scope.repo` (--projet), sinon les
+ * dépôts que l'étiquette cite par leur nom ; une étiquette qui n'en cite aucun reste comparée à tous (le dépôt n'est pas connu).
  */
-export function runNamedBy(label: string, runs: LiveRun[]): LiveRun | undefined {
-  return runs.find((r) => cites(label, r.id) || (r.lot !== undefined && cites(label, r.lot)));
+export function runNamedBy(label: string, runs: LiveRun[], scope: HoldScope = {}): LiveRun | undefined {
+  const byId = runs.find((r) => cites(label, r.id));
+  if (byId) return byId;
+  const byLot = runs.filter((r) => r.lot !== undefined && cites(label, r.lot));
+  if (scope.repo !== undefined) {
+    const repo = realPath(scope.repo);
+    return byLot.find((r) => realPath(r.repo) === repo);
+  }
+  const named = reposNamed(label, runs, scope.projects ?? []);
+  if (named.size === 0) return byLot[0];
+  return byLot.find((r) => [...named].some((n) => repoIs(r.repo, n)));
 }
 
 /** Les sessions qui prennent un créneau : sessions du lead inscrites et runs vivants de `cadence run`. Le `outside` de `freeSlots`. */

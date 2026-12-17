@@ -34,6 +34,7 @@ export declare const OPTIONS_RAF: {
   readonly before: { readonly type: 'string' };
   readonly idle: { readonly type: 'string' };
   readonly ttl: { readonly type: 'string' };
+  readonly projet: { readonly type: 'string' };
   readonly session: { readonly type: 'string' };
   readonly all: { readonly type: 'boolean' };
   readonly depth: { readonly type: 'string' };

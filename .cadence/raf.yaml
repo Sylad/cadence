@@ -7773,6 +7773,7 @@ lots:
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : src/lead/suivant-runs.ts, src/lead/moteur-corrections.ts, src/lead/suivant.ts, test/" }
+    review: { date: 2026-12-17, verdict: "conforme : revue auto 4cc8faca9b01408cf1fca19a189dd12b8a9349f1 (.cadence/revues/cadence-L1211.md), reporté sur main 46da37697", commit: 46da376972b55cd5dc8377e4dfd388c5f154f658, time: "14:15" }
   - id: L1212
     title: "Ticket du compte pro (issue #85) : cadence sondes <url> ouvre la page sans session ; derrière une passerelle à connexion (Meerkat), il mesure la page de connexion et les sondes d'interaction ne sont pas jouées. Ajouter --storage-state <fichier> (état Playwright déjà produit par un test de connexion), chargé dans le contexte du navigateur. Critères : 1) avec --storage-state, une page qui exige un cookie de session est mesurée connectée (test sur un petit serveur local qui redirige vers /login sans cookie) ; 2) sans l'option, comportement inchangé ; 3) fichier absent ou illisible → message clair, code 2 ; 4) doc de cadence sondes mise à jour ; 5) commit avec « Fixes #85 ». Hors périmètre : --login <script> (à proposer si le pro le redemande)."
     status: todo
@@ -7788,6 +7789,14 @@ lots:
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : scripts/workers-charge.mjs, src/porte/workers.ts, src/verify/verify-gate.ts, test/" }
+  - id: L1214
+    title: "Suite de L1208 (D-100 ; défaut Codex rejoué par le lead le 17-12, preuve vraie : ~/projects/developpeur/tmp/patchs/preuves-codex-L1208.txt) : salle-etapes.ts:102 compare l'âge d'une porte au délai fixe de 90 min, alors qu'à peu de workers le délai réel de ses commandes est allongé (delaiSelonWorkers, jusqu'à ×4 ; 120 min dans la preuve) → un run vivant dit « bloqué » à 95 min. Prendre le délai réel de la porte (celui que la ligne « porte du run » imprime). Critère : la preuve rejouée rend « vol » à 95 min et « bloque » au-delà de 120 ; un test."
+    status: todo
+    estimate: 0.1
+    quickwin: true
+    created: 2026-12-17
+    notes:
+      - { date: 2026-12-17, text: "fichiers : src/salle/salle-etapes.ts, test/" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

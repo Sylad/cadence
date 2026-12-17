@@ -7090,9 +7090,12 @@ lots:
     finished: 2026-12-17
   - id: L1112
     title: "Moteur : poser le gel du projet (.cadence/gel-<projet>) pendant cadence release, pour qu'aucune intégration automatique ne bouge HEAD. Vécu 08-12 : porte de la 3.1.1 non probante, HEAD bougé. Mesure : 0 porte de release non probante."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-08
+    review: { date: 2026-12-17, verdict: "conforme : revue auto 2da49798e2971e63ee8a292e439b60d48172f7d8 (.cadence/revues/cadence-L1112.md), reporté sur main 6cede6dd", commit: 6cede6dd14aceb0a83f558b532675e1b2b018129, time: "17:47" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1113
     title: "Mesure du bras témoin (D-46, suite de L946) : deux répétitions contre cadence-run sur aether-b68-court et les bancs ol-companion, critères 1 à 6 côte à côte, rapport pour la revue de fin décembre. Geste du lead au banc (un run ne peut pas la faire : revue L946 non conforme deux fois pour ce seul motif). Mesure : rapport écrit avec les chiffres des deux bras."
     status: todo

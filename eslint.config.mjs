@@ -5,7 +5,11 @@
 import tseslint from 'typescript-eslint';
 import sonarjs from 'eslint-plugin-sonarjs';
 
-const FICHIERS = ['src/**/*.ts', 'bin/**/*.js', 'scripts/**/*.mjs', 'v2/src/**/*.ts', 'plugins/*/hooks/**/*.{ts,tsx}'];
+// L1102 : v2/bin, v2/hooks et les scripts Node de v2/scripts entrent dans la mesure (suite de L832), leurs constats figés par le lot.
+const FICHIERS = [
+  'src/**/*.ts', 'bin/**/*.js', 'scripts/**/*.mjs', 'v2/src/**/*.ts', 'v2/bin/**/*.js', 'v2/hooks/**/*.mjs', 'v2/scripts/**/*.mjs',
+  'plugins/*/hooks/**/*.{ts,tsx}',
+];
 const pourFichiers = (configs) => configs.map((c) => ({ ...c, files: FICHIERS }));
 
 // Les littéraux qui comptent pour leurs seuls délimiteurs, et les commentaires qui ne comptent pas.

@@ -1,8 +1,11 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
-  "entry": ["src/cli.ts!", "src/salle/salle-commande.ts!", "scripts/*.mjs!", "bin/*.js!", "test/**/*.test.ts"],
-  "project": ["src/**/*.ts!", "scripts/*.mjs!", "bin/*.js!", "test/**/*.ts"],
-  "ignore": ["plugins/**", "scripts/*.d.mts"],
+  "entry": [
+    "src/cli.ts!", "src/salle/salle-commande.ts!", "scripts/*.mjs!", "bin/*.js!", "test/**/*.test.ts",
+    "v2/src/cli.ts!", "v2/bin/*.js!", "v2/hooks/*.mjs!", "v2/scripts/*.mjs!", "v2/test/**/*.test.ts", "v2/test/setup-home.ts", "v2/vitest.config.ts"
+  ],
+  "project": ["src/**/*.ts!", "scripts/*.mjs!", "bin/*.js!", "test/**/*.ts", "v2/src/**/*.ts!", "v2/bin/*.js!", "v2/hooks/*.mjs!", "v2/scripts/*.mjs!", "v2/test/**/*.ts"],
+  "ignore": ["plugins/**", "scripts/*.d.mts", "v2/scripts/*.d.mts", "v2/hooks/*.d.mts"],
   "ignoreBinaries": ["claude"],
   "ignoreDependencies": ["jscpd", "vite-node"]
 }

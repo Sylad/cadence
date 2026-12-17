@@ -30,13 +30,17 @@ What each tool reads:
 
 | Tool | Reads | Does not read |
 |---|---|---|
-| ESLint | `src/`, `bin/`, `scripts/`, cadence 2 (`v2/src/`) and the hooks of the Claude Code plugins (`plugins/*/hooks/`) | the tests (`test/`, `v2/test/`), `v2/bin/`, `v2/hooks/` |
-| knip | `src/`, `scripts/`, `bin/`; the tests are entry points, so what they import is not reported as dead | `v2/` (a nested package with its own `package.json`), `plugins/` |
+| ESLint | `src/`, `bin/`, `scripts/`, cadence 2 (`v2/src/`, `v2/bin/`, `v2/hooks/`, the Node scripts of `v2/scripts/`) and the hooks of the Claude Code plugins (`plugins/*/hooks/`) | the tests (`test/`, `v2/test/`), the `*.d.mts` declarations |
+| knip | `src/`, `scripts/`, `bin/`, and cadence 2 (`v2/src/`, `v2/bin/`, `v2/hooks/`, the Node scripts of `v2/scripts/`, `v2/test/`); the tests are entry points, so what they import is not reported as dead | `plugins/`, the `*.d.mts` declarations, the dependencies of `v2/package.json` (v2 is read as part of the root package) |
 | jscpd | `src/`, `scripts/`, `bin/`, `v2/src/` (tests and `*.d.mts` ignored) | `v2/bin/`, `v2/hooks/`, `plugins/` |
 
-`v2/scripts/` holds only shell and PowerShell scripts: none of the three tools reads them. Widening what a tool reads
+The shell and PowerShell scripts of `v2/scripts/` are read by none of the three tools. Widening what a tool reads
 changes its configuration, so it is a config lot of its own (see the ratchet below), with the new findings frozen at
-their exact measure.
+their exact measure: L1102 did it for cadence 2 (ESLint on `v2/bin/`, `v2/hooks/` and `v2/scripts/*.mjs`, knip on all of
+`v2/`). knip reads `v2/` from the root `knip.json`, not as a knip workspace, so that the files whose `@public` tags the
+ratchet counts stay the root `project` globs; `v2/src/cli.ts` is a production entry because `v2/bin/cadence2.js` loads
+it through `../dist/cli.js`. `test/qualite-perimetre-v2-l1102.test.ts` lists the files on disk and fails when one of them
+is left out.
 
 ## The ratchet
 

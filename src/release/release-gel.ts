@@ -34,3 +34,14 @@ export const degelerSansEcrit = (root: string, version: string): void => leverGe
 
 /** La publication poussée (code 0 de --suite) : le gel de `version` est retiré, quel que soit le processus qui l'a posé. */
 export const degelerApresPush = (root: string, version: string): void => leverGel(root, version, true);
+
+/**
+ * La reprise (--suite sans niveau) d'une release préparée, déjà lue : son gel rafraîchi (`now` : la marque de publication ; sans elle, aucun gel),
+ * `jouer` joué, le gel retiré au code 0 (poussée) ; un refus le laisse (les fichiers de version sont écrits).
+ */
+export function gelDeLaReprise(root: string, version: string, now: Date | undefined, jouer: () => number): number {
+  if (now) gelerLaRelease(root, version, { avant: null, now, reprise: true });
+  const code = jouer();
+  if (code === 0 && now) degelerApresPush(root, version);
+  return code;
+}

@@ -109,6 +109,7 @@ function obstacle(p: SuiviIntegrations, depot: string): { qui: string; ligne: st
   }
   const g = gelActif(depot, p.horloge());
   if (!g) return null;
+  if (!g.gel) return { qui: `gel à la main ${g.fichier}`, ligne: `${gelTexte(null)} (${g.fichier}) gèle ${depot} — intégré au passage qui suit son retrait` };
   const qui = `${g.gel.label} (pid ${g.gel.pid}, depuis ${g.gel.since})`;
   return { qui, ligne: `${gelTexte(g.gel)} gèle ${depot} — intégré au passage qui suit le push du tag v${g.gel.version} (gel : ${g.fichier}, à retirer si la release est abandonnée)` };
 }

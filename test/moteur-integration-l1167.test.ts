@@ -489,6 +489,34 @@ describe('L1112 — le moteur attend le gel d\'une release avant d\'intégrer', 
     expect(lireEtat(home).lances[0]!.attentePorte).toBeUndefined();
   });
 
+  it('revue L1112 : le gel est `.cadence/gel-<projet>` du dossier parent ; posé à la main (touch) : ATTENTE jusqu\'à son retrait, jamais retiré par le moteur', async () => {
+    const { p, depot } = await parent();
+    mkdirSync(join(p, '.cadence'));
+    const f = poserGel(depot, '3.1.1', 'main', plus(9));
+    expect(f).toBe(join(p, '.cadence', 'gel-alpha'));
+    rmSync(f);
+    writeFileSync(f, '');
+    const avant = g(depot, 'rev-parse', 'HEAD');
+    revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme');
+    const l = passe(p, { horloge: new Date(plus(10).getTime() + 10 * GEL_TTL_MS) });
+    expect(lignes(l), l.join('\n')).toEqual([`ATTENTE alpha:L1 : un gel posé à la main (${f}) gèle ${depot} — intégré au passage qui suit son retrait`]);
+    expect(g(depot, 'rev-parse', 'HEAD')).toBe(avant);
+    expect(readFileSync(f, 'utf8')).toBe('');
+    rmSync(f);
+    expect(lignes(passe(p))[0]).toMatch(/^INTÉGRÉ alpha:L1 : /);
+  });
+
+  it('chaque passage retire le gel fini d\'un projet sans lot à intégrer (l\'intégrateur du dossier parent ne lit que son existence) ; un gel qui tient reste', async () => {
+    const { p, depot } = await parent();
+    mkdirSync(join(p, '.cadence'));
+    const f = poserGel(depot, '3.1.1', 'main', new Date(plus(10).getTime() - GEL_TTL_MS - 60_000));
+    passe(p);
+    expect(existsSync(f)).toBe(false);
+    poserGel(depot, '3.1.2', 'main', plus(9));
+    passe(p);
+    expect(existsSync(f)).toBe(true);
+  });
+
   it('gel échu (6 h sans écriture) ou levé par le push du tag : intégré sans attente', async () => {
     const { p, depot } = await parent();
     revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme');

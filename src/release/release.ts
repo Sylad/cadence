@@ -18,7 +18,7 @@ import { brouillonWhatsNew, controleDesFormes, ecrireFormes } from '../news/what
 import { BUMPS, niveauDeLaRelease, type Bump } from './release-niveau.js';
 import { garderRevues, refusRevues } from './release-revues.js';
 import { gardeBancDuDepot } from './release-banc.js';
-import { degelerApresPush, degelerSansEcrit, gelerLaRelease, teteAvant } from './release-gel.js';
+import { degelerApresPush, degelerSansEcrit, gelDeLaReprise, gelerLaRelease, teteAvant } from './release-gel.js';
 import { lectures, refusSiChange, type Lectures } from './release-relu.js';
 import type { ReviewGuard } from '../push/push-review.js';
 import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
@@ -445,11 +445,9 @@ function reprendre(d: Demande): number {
   const info = infoDuDepot(d.root);
   const etape = etapeDe(d, info.version);
   try {
-    // L1112 : la reprise rafraîchit le gel de la préparation ; refusée, elle le laisse (les fichiers de version sont écrits)
-    if (d.marque) gelerLaRelease(d.root, info.version, { avant: null, now: d.marque.now(), reprise: true });
-    const code = reprendreDepuis(d, info, etape);
-    if (code === 0 && d.marque) degelerApresPush(d.root, info.version);
-    return code;
+    // L1112 : la release préparée lue d'abord (aucune : refus, rien gelé) ; puis le gel rafraîchi, gardé par un refus (les fichiers sont écrits)
+    const point = pointDeReprise(d.root, info.version);
+    return gelDeLaReprise(d.root, info.version, d.marque?.now(), () => reprendreDepuis(d, info, etape, point));
   } catch (e) {
     // Un refus de la reprise avance la publication ouverte (sa marque le dit au tour et à la bande) ; il n'en ouvre pas une.
     if (d.marque) etapePublication(d.marque.home, d.root, `cadence release --suite refusé : ${refusCourt(e)}`, d.marque.now());
@@ -457,8 +455,8 @@ function reprendre(d: Demande): number {
   }
 }
 
-function reprendreDepuis(d: Demande, info: InfoSuite, etape: (texte: string) => void): number {
-  const { depuis, files } = pointDeReprise(d.root, info.version);
+function reprendreDepuis(d: Demande, info: InfoSuite, etape: (texte: string) => void, point: ReturnType<typeof pointDeReprise>): number {
+  const { depuis, files } = point;
   d.out(`release --suite : reprise de ${info.version} ${LIBELLES[depuis]}`);
   // Le tag poussé, la publication est partie : la reprise ne suit plus que le run. Avant, les lots relus d'abord (porte et éval coûtent).
   if (depuis !== 'ci') garderRevues(d.root, d.revues, info.version);

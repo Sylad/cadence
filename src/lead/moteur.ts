@@ -12,6 +12,7 @@ import { disponibilite, type Disponibilite } from './lancement.js';
 import { heureOuverte, permise, trouverMoteur, type ConfigMoteur, type MachineMoteur } from './moteur-config.js';
 import { ajouterRun, type Ailleurs } from './suivant-runs.js';
 import { ecartDeVersion, enCours, enGraceNonVus, etatMachine, jouer, projetsParRacine, type Echec, type EtatMachine, type RunVu } from './moteur-machines.js';
+import { gelActif } from '../repo/gel-release.js';
 import { dirDe, nommerRuns, recupererFinis, reprendreLancements, REFUS_MAX } from './moteur-suivi.js';
 import { lancerDetache, revues, type LancerRevue } from './moteur-revues.js';
 import { integrations, type Cli } from './moteur-integration.js';
@@ -435,6 +436,9 @@ export function passage(
       entries: leadTourEntries(parent, today, undefined, o.depth),
       lignes: [], ailleurs: new Map(), vusAilleurs: new Map(), refusesIci: new Map(), attend: new Map(), ecartes: new Map(), identite: o.identite,
     };
+    // L1112 : un gel de release fini (tag publié, 6 h sans écriture) est retiré à chaque passage, lot à intégrer ou non : l'intégrateur du
+    // dossier parent ne lit que l'existence du fichier
+    for (const e of p.entries) if (e.dir) gelActif(e.dir, p.now);
     reprendreLancements(p);
     let vues = lireMachines(p);
     nommerRuns(p, vues);

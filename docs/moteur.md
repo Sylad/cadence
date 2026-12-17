@@ -216,8 +216,10 @@ ending `non probant`. The engine's own targeted tests, played in place as its de
 for nothing.
 A repository frozen by `cadence release` (L1112, [releasing](releasing.md#the-leads-steps)) waits the same way, until the push of the tag:
 `ATTENTE alpha:L12 : cadence release 3.1.2 (depuis 14:02 UTC) gèle /…/alpha — intégré au passage qui suit le push du tag v3.1.2 (gel : …, à
-retirer si la release est abandonnée)`. The engine marks its integration before reading the freeze, the release freezes before reading the mark:
-whatever the order, one of them steps back.
+retirer si la release est abandonnée)`; a freeze posed by hand waits until it is removed (`ATTENTE alpha:L12 : un gel posé à la main (…) gèle …`).
+Each pass removes the ended freeze of every project (tag on the remote, 6 h without a write), since the parent folder's integrator only reads
+whether the file exists. The engine marks its integration before reading the freeze, the release freezes before reading the mark: whatever the
+order, one of them steps back.
 
 ## A non-compliant review: the correction goes first (salon, L1104)
 

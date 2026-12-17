@@ -331,7 +331,7 @@ export function refRefusal(cwd: string, input: string, env: NodeJS.ProcessEnv, a
  */
 function gelRefusal(cwd: string, input: string, who: Actor, run: Holder): RefRefusal | null {
   const g = gelActif(cwd, new Date());
-  if (!g?.gel.branche) return null;
+  if (!g?.gel?.branche) return null;
   const release: Holder = { pid: g.gel.pid, kind: 'release', label: g.gel.label, branch: g.gel.branche, since: g.gel.since };
   const j = judge(cwd, parseRefLines(input), [release], who.commands[0], undefined);
   if (!j) return null;

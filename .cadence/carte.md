@@ -1044,3 +1044,9 @@
 
 - Workflow : une étape rouge sans test nommé imprime ses 10 dernières lignes puis `  sortie entière de l'étape (N ligne(s)) : <fichier>` (`.git/cadence/verify-gate/`, nom unique heure-sha-étape-pid-aléa, écrit en `wx`, 20 gardés) ; écriture impossible → `non écrite (<cause>)`, jamais un chemin. `--garder` (avec `--gate`) garde la copie jetable au rouge et imprime la commande `git worktree remove --force` ; sur l'hôte ou en place, une ligne dit qu'il est sans effet, avant le verdict (toujours la dernière ligne), et ne cite le fichier détail que s'il a été écrit.
 - Décisions : porte en parties, une partie rouge qui ne nomme aucun test (compilation Maven) est montrée même si une autre nomme son test rouge (fin imprimée = la sienne, `direSortie` dans src/verify/verify-gate-detail.ts) ; fichiers d'une tentative sur l'hôte perdue retirés avant le repli local. Refait sur main le 17-12 (conflit d'imports avec L1213). Tests : test/porte-detail-l1209.test.ts.
+
+## cadence release gèle le projet (L1112, revue du 17-12)
+
+- Le gel est `.cadence/gel-<projet>` du dossier parent du dépôt principal (mot pour mot le geste manuel du 08-12, lu par `integrer-revu.sh` du dossier parent) ; sans `.cadence/` au parent, `<git-common-dir>/cadence/gel-<projet>`. Contenu JSON (version, branche, pid, since, maj) ; un fichier qui n'en est pas un (touch) est un gel à la main : il tient jusqu'à son retrait, cadence ne l'écrase ni ne le retire, le hook ne s'en mêle pas (aucune branche), le moteur attend.
+- Fin : tag publié (`ls-remote` : même objet que le tag local, son commit dans une branche distante ; réseau en panne = tient), 6 h sans écriture, push de `--suite`. Le lecteur qui le voit fini retire le fichier (si inchangé depuis sa lecture) ; chaque passage du moteur balaie les projets du tour.
+- `cadence release --suite` lit la release préparée avant de geler : sans release, refus et aucun gel.

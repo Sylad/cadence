@@ -40,6 +40,8 @@ interface Signaux {
   dernier: string;
   maintenant: Date;
   bloqueApresMin: number;
+  /** L1208 : le silence permis à un run dans sa porte, dont les commandes se taisent jusqu'à leur délai (PORTE_BLOQUE_APRES_MIN par défaut). */
+  porteApresMin?: number;
   machine: string;
   /** Le fichier d'état lu, où est la question entière (L1167). */
   fichier?: string;
@@ -64,6 +66,14 @@ const FINIS = new Set(['integre', 'fini-sans-integration']);
 const NOMS: Record<string, string> = { lance: 'Lancé', maquette: 'Maquette', session: 'Session', porte: 'Porte', revue: 'Revue', integration: 'Intégré', qa: 'QA' };
 const ORDRE = ['lance', 'maquette', 'session', 'porte', 'revue', 'integration', 'qa'];
 
+/**
+ * L1208 : une porte ne dit rien tant que ses commandes tournent (tests sous CADENCE_TEST_WORKERS=1, aucun cœur libre : plus de 20 min). Le run vivant
+ * dans sa porte n'est dit bloqué qu'au-delà du délai de ses commandes (L812), 90 min par défaut, ou quand son processus meurt.
+ */
+export const PORTE_BLOQUE_APRES_MIN = 90;
+/** Le début de la raison d'un run bloqué dans sa porte faute d'événement (le fil de bord le date au délai de la porte). */
+export const PORTE_MUETTE = 'porte sans événement';
+
 const minutes = (depuis: string, maintenant: Date) => Math.floor((maintenant.getTime() - Date.parse(depuis)) / 60_000);
 const heure = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
 
@@ -83,7 +93,17 @@ export function statutDuRun(e: EtatBrut, s: Signaux): { statut: StatutRun; raiso
   if (e.etat !== 'en-cours') return { statut: 'bloque', raison: ARRETS[e.etat]?.raison ?? e.etat };
   if (!s.vivant) return { statut: 'bloque', raison: e.lancement ? 'arrêté pendant son lancement, avant toute session' : ARRETS.interrompu!.raison };
   const muet = minutes(s.dernier, s.maintenant);
-  return muet >= s.bloqueApresMin ? { statut: 'bloque', raison: `sans événement depuis ${muet} min` } : { statut: 'vol', raison: '' };
+  if (muet < s.bloqueApresMin) return { statut: 'vol', raison: '' };
+  return etapeCourante(e) === 'porte' ? statutEnPorte(e, s, muet) : { statut: 'bloque', raison: `sans événement depuis ${muet} min` };
+}
+
+/** L1208 : un run vivant dans sa porte, muet depuis `muet` min (au moins bloqueApresMin) : bloqué au délai de ses commandes, en vol avant. */
+function statutEnPorte(e: EtatBrut, s: Signaux, muet: number): { statut: StatutRun; raison: string } {
+  const delai = s.porteApresMin ?? PORTE_BLOQUE_APRES_MIN;
+  if (muet >= delai) return { statut: 'bloque', raison: `${PORTE_MUETTE} depuis ${muet} min (délai de ses commandes : ${delai} min)` };
+  // « depuis » compte de la dernière entrée dans la porte : une porte rejouée après une correction repart
+  const entree = (e.etapes ?? []).filter((x) => x.nom === 'porte').at(-1)?.depuis ?? s.dernier;
+  return { statut: 'vol', raison: `porte en cours depuis ${Math.max(muet, minutes(entree, s.maintenant))} min` };
 }
 
 /** La première heure où le run est entré dans chaque étape notée. */

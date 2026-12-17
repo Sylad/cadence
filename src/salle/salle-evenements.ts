@@ -1,6 +1,6 @@
 // L1126 : le fil de bord. Chaque ligne est un fait daté : l'entrée d'un run dans une étape (notée par cadence run), sa fin, une question,
 // un arrêt, ou une ligne d'une source déclarée. La page n'anime que les lignes nouvelles : rien ne bouge sans un événement d'ici.
-import { projetDuDossier } from './salle-etapes.js';
+import { PORTE_MUETTE, projetDuDossier } from './salle-etapes.js';
 import type { EtapeRun, Evenement, RunSalle } from './salle-types.js';
 
 const FIL_MAX = 200;
@@ -11,6 +11,16 @@ const estLance = (e: Evenement) => /^lanc[ée]$/.test(e.type);
 const cleLot = (r: Pick<RunSalle, 'projet' | 'lot'>): string => (r.lot ? `${r.projet}:${r.lot}` : r.projet);
 
 const TYPE_ETAPE: Record<string, string> = { Maquette: 'question', Intégré: 'integration' };
+
+/**
+ * L'heure où un run est devenu bloqué : un run muet l'est au seuil de son silence après son dernier signe de vie — `bloqueApresMin`, ou dans sa
+ * porte le délai de ses commandes que sa raison dit (L1208) ; un autre, à sa fin ou à son dernier signe de vie.
+ */
+function heureDuBlocage(r: RunSalle, bloqueApresMin: number): string {
+  const porte = r.raison.startsWith(PORTE_MUETTE) ? Number(/délai de ses commandes : (\d+) min/.exec(r.raison)?.[1]) : NaN;
+  const seuil = Number.isFinite(porte) ? porte : r.raison.startsWith('sans événement') ? bloqueApresMin : null;
+  return seuil !== null ? new Date(Date.parse(r.dernier) + seuil * 60_000).toISOString() : (r.fin ?? r.dernier);
+}
 
 /** Les événements que prouve l'état d'un run. */
 function evenementsDuRun(r: RunSalle, bloqueApresMin: number): Evenement[] {
@@ -24,9 +34,7 @@ function evenementsDuRun(r: RunSalle, bloqueApresMin: number): Evenement[] {
   if (r.statut === 'fini' && r.fin) evs.push({ ...base, heure: r.fin, type: r.integre ? 'integre' : 'fini', texte: r.raison });
   if (r.statut === 'attend') evs.push({ ...base, heure: r.dernier, type: 'question', texte: r.raison });
   if (r.statut === 'bloque') {
-    const muet = r.raison.startsWith('sans événement');
-    const heure = muet ? new Date(Date.parse(r.dernier) + bloqueApresMin * 60_000).toISOString() : (r.fin ?? r.dernier);
-    evs.push({ ...base, heure, type: 'bloque', texte: r.raison });
+    evs.push({ ...base, heure: heureDuBlocage(r, bloqueApresMin), type: 'bloque', texte: r.raison });
   }
   return evs;
 }

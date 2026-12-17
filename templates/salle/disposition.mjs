@@ -283,7 +283,7 @@ export function sousEtiquette(r, maintenant = Date.now(), vuA = undefined) {
   if (r.statut === 'bloque') return `bloqué depuis ${duree(minutesDepuis(depuisBloque(r), maintenant))}`;
   if (r.statut === 'attend') return estQuestion(r) ? `${r.raison} · hors place` : r.raison;
   if (r.statut === 'fini') return r.integre && r.fin ? `intégré à ${hhmm(r.fin)}` : r.raison;
-  return ''; // en vol : son nom seul, comme la maquette
+  return r.raison ?? ''; // en vol : son nom seul, comme la maquette ; une porte longue dit depuis quand elle tourne (L1208)
 }
 
 /** Ce qui entoure un appareil sur la carte (salle.js le dessine) : son halo, le disque d'un bloqué, les anneaux d'un intégré. */

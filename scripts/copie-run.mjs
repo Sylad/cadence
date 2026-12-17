@@ -3,8 +3,10 @@
 // (L789), comme la copie jetable de verify --gate (src/porte/worktree.ts) ; étude L1019 § 6 : 4 passes de correction lancées sur un `.termes-prives`
 // ou un `dist/` absent du worktree. Hors de v2/src : le noyau est à son budget de lignes (v2/budget.json). Sa déclaration est copie-run.d.mts.
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, lstatSync, mkdirSync, realpathSync, statSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { cpSync, existsSync, lstatSync, mkdirSync, realpathSync, statSync, symlinkSync, unlinkSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { gitSpawnSync } from './git-tampon.mjs';
+import { lireLiens } from './regeneration.mjs';
 
 /** Un dossier lié en dur dans le worktree (copié s'il ne peut pas l'être : autre système de fichiers). */
 function lier(d, cible) {
@@ -69,12 +71,67 @@ function copierFichiers(repo, wt, noms) {
 }
 
 /**
- * Dépendances non suivies (node_modules, .venv, et porte.worktreeDeps) liées en dur dans le worktree : rapide, et les outils les voient chez eux ;
- * puis les fichiers ignorés de porte.worktreeFiles, copiés. `porte` : la clé porte: du cadence.yaml du worktree (absente ou autre chose qu'un objet : rien de plus). Rend les lignes à dire au lancement.
+ * L1116 (D-78) : run.links, les dossiers non suivis de l'arbre principal (un cache de documents de référence) liés dans le worktree par un lien
+ * symbolique vers leur chemin dans l'arbre principal (pas leur vrai chemin : un cache que l'arbre principal fait pointer ailleurs pendant le run est
+ * suivi) ; ce que le run y écrit va dans le cache du dépôt, pas dans le worktree ni ses captures. Jamais lié, chacun dit : un absent ou un lien mort
+ * de l'arbre principal (rien n'y est créé), un dossier qui contient le worktree (boucle), un chemin déjà présent au commit (le run voit celui du
+ * commit), un dossier de destination qui sort du worktree, et un lien que git n'ignore pas dans le worktree (un commit du run l'emporterait :
+ * un motif « docs/refdocs/ » à barre finale ne couvre pas un lien). Rend les lignes à dire.
  */
-export function copierDeps(repo, wt, porte) {
+function lierLiens(repo, wt, noms) {
+  const lies = [], lignes = [], racineWt = realpathSync(wt);
+  for (const nom of noms) {
+    const pose = lienAPoser(repo, wt, racineWt, nom), pourquoi = typeof pose === 'string' ? pose : poser(wt, nom, pose);
+    if (pourquoi) lignes.push(`⚠ run.links : ${nom} non lié, ${pourquoi}`);
+    else if (typeof pose !== 'string' && !pose.deja) lies.push(nom);
+  }
+  if (lies.length) lignes.unshift(`dossiers de l'arbre principal liés (run.links) : ${lies.join(', ')} — ce que le run y écrit va dans l'arbre principal`);
+  return lignes;
+}
+const isLien = (p) => { try { return lstatSync(p).isSymbolicLink(); } catch { return false; } };
+const vraiChemin = (p) => { try { return realpathSync(p); } catch { return null; } };
+
+/** Ce qu'il faut lier pour `nom` ({ de, vers }, `deja` quand le worktree a déjà le même lien), ou pourquoi ne pas le lier. */
+function lienAPoser(repo, wt, racineWt, nom) {
+  const de = resolve(repo, nom);
+  if (!existsSync(de) && !isLien(de)) return `absent de l'arbre principal ${repo} (rien n'y est créé)`;
+  const vrai = vraiChemin(de);
+  if (!vrai) return `lien mort dans l'arbre principal ${repo}`;
+  if (!sort(vrai, racineWt)) return `son vrai chemin ${vrai} contient le worktree du run (boucle)`;
+  const parent = parentDans(wt, nom);
+  if (typeof parent !== 'string') return parent.pourquoi;
+  const vers = join(parent, basename(nom));
+  if (!existsSync(vers) && !isLien(vers)) return { de, vers, deja: false };
+  return vraiChemin(vers) === vrai ? { de, vers, deja: true } : 'déjà présent au commit du worktree : le run voit celui du commit, pas celui de l\'arbre principal';
+}
+
+/** Pose le lien, puis le retire si git ne l'ignore pas dans le worktree ; rend pourquoi il n'est pas posé, '' sinon. */
+function poser(wt, nom, { de, vers, deja }) {
+  if (deja) return '';
+  symlinkSync(de, vers);
+  const st = gitSpawnSync(['status', '--porcelain', '--untracked-files=all', '--', nom], { cwd: wt, encoding: 'utf8' });
+  if (st.status === 0 && !st.stdout.trim()) return '';
+  unlinkSync(vers);
+  return st.status !== 0 ? `git status y a échoué (${(st.stderr || '').trim()})`
+    : `git ne l'ignore pas dans le worktree (un commit du run emporterait le lien) : écrire « ${nom} » sans barre finale dans .gitignore, un motif « ${nom}/ » ne couvre pas un lien`;
+}
+
+/** La clé run: d'un cadence.yaml déjà analysé (absent : undefined). */
+export const cleRun = (yaml) => (yaml && typeof yaml === 'object' ? yaml.run : undefined);
+/** L1116 : run.links du cadence.yaml analysé `yaml` du dépôt `repo`, refusé mal formé (cadence run le lit avant de créer son worktree). */
+export const liensDuDepot = (repo, yaml) => lireLiens(cleRun(yaml), join(repo, 'cadence.yaml'));
+
+/**
+ * Les dossiers de run.links liés (lien symbolique, L1116) ; dépendances non suivies (node_modules, .venv, et porte.worktreeDeps) liées en dur dans le
+ * worktree : rapide, et les outils les voient chez eux ; puis les fichiers ignorés de porte.worktreeFiles, copiés. `porte` : la clé porte: du cadence.yaml du worktree (absente ou autre chose qu'un objet : rien de plus) ; `run` : sa clé run:. Rend les lignes à dire au lancement.
+ */
+export function copierDeps(repo, wt, porte, run) {
   const p = porte && typeof porte === 'object' ? porte : {};
   const lignes = [], dire = (l) => lignes.push(l);
+  // L1116 : run.links d'abord, une dépendance ou un fichier sous un dossier lié n'est ni lié ni copié dans le cache de l'arbre principal
+  let liens = [];
+  try { liens = lireLiens(run, 'cadence.yaml'); } catch (e) { dire(`⚠ ${e.message} — rien n'est lié`); }
+  lignes.push(...lierLiens(repo, wt, liens));
   const r = spawnSync('find', [repo, '-maxdepth', '4', '(', '-name', '.git', '-o', '-name', '.cadence-run', ')', '-prune', '-o', '(', '-name', 'node_modules', '-o', '-name', '.venv', ')', '-type', 'd', '-prune', '-print'], { encoding: 'utf8' });
   const trouves = r.stdout.split('\n').filter(Boolean).map((d) => d.slice(repo.length + 1));
   // Une dépendance déclarée qui est un lien est reprise par son contenu (sa cible liée en dur), comme verify --gate la copie

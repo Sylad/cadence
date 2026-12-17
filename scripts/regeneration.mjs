@@ -5,8 +5,8 @@
 // JavaScript sans dépendance, comme scripts/references.mjs : src et v2 l'importent hors de leur rootDir. Il lit la valeur déjà analysée (pas de yaml ici).
 import { totalmem } from 'node:os'; // le défaut de run.memoryMax suit la mémoire de la machine
 
-const FORME = 'run: { purgeAfterDays: <jours>, worktreeOutside: <true|false>, regenerate: [{ command: <commande>, dir: <dossier du dépôt> }], fastGate: <true|{ command, dir, full }>, union: [<motif de chemin>], escalationCostCap: <dollars|false>, memoryMax: <taille|false>, loop: <true|false|{ passes: <1|2>, deliver: <true|false> }>, session: { parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers, bashOutputMax, compactWindow, freshFix } }';
-const CLES_RUN = ['purgeAfterDays', 'worktreeOutside', 'regenerate', 'fastGate', 'union', 'escalationCostCap', 'memoryMax', 'loop', 'session']; // loop : ici, lue par v2/src/run/boucle.ts ; les clés de run: lues ailleurs : v2/src/run/purger.ts, v2/src/socle.ts ; fastGate : scripts/porte-rapide.mjs ; session : ici, lue par v2/src/socle.ts ; union : ici, lue par v2/src/run/union.ts ; escalationCostCap : ici, lue par v2/src/run/plafond.ts ; memoryMax : ici, lue par scripts/plafond-memoire.mjs
+const FORME = 'run: { purgeAfterDays: <jours>, worktreeOutside: <true|false>, regenerate: [{ command: <commande>, dir: <dossier du dépôt> }], fastGate: <true|{ command, dir, full }>, union: [<motif de chemin>], links: [<dossier non suivi>], escalationCostCap: <dollars|false>, memoryMax: <taille|false>, loop: <true|false|{ passes: <1|2>, deliver: <true|false> }>, session: { parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers, bashOutputMax, compactWindow, freshFix } }';
+const CLES_RUN = ['purgeAfterDays', 'worktreeOutside', 'regenerate', 'fastGate', 'union', 'links', 'escalationCostCap', 'memoryMax', 'loop', 'session']; // loop : ici, lue par v2/src/run/boucle.ts ; les clés de run: lues ailleurs : v2/src/run/purger.ts, v2/src/socle.ts ; fastGate : scripts/porte-rapide.mjs ; session : ici, lue par v2/src/socle.ts ; union : ici, lue par v2/src/run/union.ts ; links : ici, lue par scripts/copie-run.mjs ; escalationCostCap : ici, lue par v2/src/run/plafond.ts ; memoryMax : ici, lue par scripts/plafond-memoire.mjs
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const texte = (v) => typeof v === 'string' && v.trim() !== '';
 
@@ -30,6 +30,7 @@ export function lireRegeneration(valeur, fichier) {
     for (const k of Object.keys(valeur)) if (!CLES_RUN.includes(k)) throw new Error(`run.${k} inconnu (attendu : ${CLES_RUN.join(', ')})`);
     sessionRun(valeur.session);
     unionRun(valeur.union);
+    liensRun(valeur.links);
     plafondRun(valeur.escalationCostCap);
     memoireRun(valeur.memoryMax);
     boucleRun(valeur.loop);
@@ -131,6 +132,35 @@ export function lireUnion(valeur, fichier) {
   try {
     if (valeur != null && !estObjet(valeur)) throw new Error(`run doit être un objet ${FORME}`);
     return [...new Set([...FICHIERS_UNION, ...unionRun(valeur?.union)])];
+  } catch (e) {
+    throw new Error(`${fichier} : ${e.message}`);
+  }
+}
+
+// L1116 (D-78) : les dossiers non suivis de l'arbre principal (un cache de documents de référence, `docs/refdocs` de maritime) que `cadence run`
+// lie dans son worktree par un lien symbolique, comme node_modules et .venv y sont liés en dur : sans lui, un run ne voit pas le cache et pose ce
+// qu'il acquiert ailleurs (porte qa-drift rouge les 08 et 09-12). Chemins exacts relatifs au dépôt, sans « .. », motif, « . » ni dossier .git.
+function liensRun(v) {
+  if (v == null) return [];
+  if (!Array.isArray(v)) throw new Error('run.links : liste de dossiers relatifs au dépôt attendue (docs/refdocs)');
+  return [...new Set(v.map((x, i) => {
+    const ou = `run.links[${i}]`;
+    if (!texte(x)) throw new Error(`${ou} : chemin relatif au dépôt attendu (reçu « ${String(x)} »)`);
+    let d = x.trim().replace(/\\/g, '/');
+    while (d.endsWith('/')) d = d.slice(0, -1);
+    const parts = d.split('/');
+    if (!d || d.startsWith('/') || /^[A-Za-z]:/.test(d) || d.startsWith('~') || parts.includes('..')) throw new Error(`${ou} : « ${x} » sort du dépôt (chemin relatif au dépôt attendu, sans « .. »)`);
+    if (/[*?[]/.test(d)) throw new Error(`${ou} : « ${x} » : chemin exact attendu, pas un motif`);
+    if (parts.some((c) => c === '' || c === '.') || parts[0] === '.git') throw new Error(`${ou} : « ${x} » : un dossier du dépôt attendu (ni « . », ni « // », ni .git)`);
+    return d;
+  }))];
+}
+
+/** `valeur` : ce que le YAML donne sous `run:`. Rend les chemins de `run.links`, sans doublon, vide sans la clé ; une forme mal formée lève une Error `fichier : …`. */
+export function lireLiens(valeur, fichier) {
+  try {
+    if (valeur != null && !estObjet(valeur)) throw new Error(`run doit être un objet ${FORME}`);
+    return liensRun(valeur?.links);
   } catch (e) {
     throw new Error(`${fichier} : ${e.message}`);
   }

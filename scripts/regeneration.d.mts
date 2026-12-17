@@ -13,3 +13,5 @@ export function lirePlafondMemoire(valeur: unknown, fichier: string, totale?: nu
 export interface BoucleRun { passes: number; deliver: boolean }
 export const PASSES_BOUCLE_MAX: number;
 export function lireBoucle(valeur: unknown, fichier: string): BoucleRun | null;
+/** L1116 : `run.links`, les dossiers non suivis de l'arbre principal liés (lien symbolique) dans le worktree d'un run. */
+export function lireLiens(valeur: unknown, fichier: string): string[];

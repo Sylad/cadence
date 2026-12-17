@@ -35,7 +35,7 @@ import { appliquerAttente, sousTachesDesCommits, sousTachesDuRun, type EtatAtten
 import { avancerSurDerives, commiterStart, lignesDerives } from './derives.js'; import { passeCorrection } from './correction.js'; import { relaiDuDetail } from './relais.js'; // un fichier dérivé du plan n'empêche pas l'intégration ; commit de départ du lot
 import { gitAvecReessai, sousVerrouIntegration } from './integration.js'; // intégration sérialisée par dépôt, verrou git réessayé
 import { finBoucle, optionsBoucle, passeBoucle, repriseBoucle, type Boucle } from './boucle.js'; // L947 : revue, correction, verdicts, livraison et QA enchaînés (run.loop)
-import { copierDeps } from './deps.js'; import { connaissancesDuRun } from '../../../scripts/connaissances-run.mjs'; // node_modules et .venv liés en dur dans le worktree ; L1016 : les pièges vécus du projet
+import { cleRun, copierDeps, liensDuDepot } from './deps.js'; import { connaissancesDuRun } from '../../../scripts/connaissances-run.mjs'; // node_modules et .venv liés en dur dans le worktree ; L1016 : les pièges vécus du projet
 import { argsUnion, attributsUnion, ligneUnion, rebaseUnion, recouvrent, unionsARelire } from './union.js'; // carte, notes de version et run.union fusionnés par union au rebase
 import { debutProcessus, inscrireCreneau, occupantVivant, prendreVerrou, rendreVerrou, roleVerrou } from '../verrou.js';
 import { etapeDeSujet, noterEtape, SUJET_CONFLIT, SUJET_QA, SUJET_REVUE } from '../../../scripts/etapes-du-run.mjs';
@@ -472,7 +472,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   const repo = git(a.repo, 'rev-parse', '--show-toplevel'), cible = git(repo, 'rev-parse', '--abbrev-ref', 'HEAD');
   referencesDuDepot(repo); const pieces = piecesDuRun(repo, a.pieces); aiguiller(a.demande, repo, pieces); // references: mal formée refusée avant le worktree, comme un modèle inconnu, une pièce ou une référence illisible, au-delà de la borne aussi (L1068) ; les autres en chemins absolus de l'arbre principal (ce que la session lit), dossier et glob développés en leurs fichiers (le hook ne compte qu'un chemin exact)
   if (a.registre && a.registre !== 'humaine') entreeCommitee(repo, a.registre);
-  optionsBoucle(repo); // L947 : run.loop mal formée refusée avant le worktree
+  optionsBoucle(repo); liensDuDepot(repo, cadenceYaml(repo)); // L947 : run.loop mal formée refusée avant le worktree ; L1116 : run.links aussi
   const id = a.id ?? nouvelIdRun();
   if (!ID_RUN.test(id)) throw new Error(`cadence run : id de run mal formé : ${id}`);
   const runs = dossierRuns(repo), worktree = cheminWorktree(repo, runs, `${basename(repo)}-${id}`); // hors du dépôt avec run.worktreeOutside (run.session validé aussi) ; état, verrou, journal dans runs
@@ -486,7 +486,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   const modele = depart.modele, sousTaches = sousTachesDuRun({ id, repo, lot: a.lot, demande: a.demande, raf: a.raf });
   mkdirSync(runs, { recursive: true }); noterDossierRuns(repo, runs); // L1140 r1 : retrouvé après le retrait d'un worktree placé sous un autre parent
   git(repo, 'worktree', 'add', '-q', '-b', `cadence/run-${id}`, worktree, 'HEAD');
-  const copie = copierDeps(repo, worktree, cleLue(cadenceYaml(worktree)).valeur); // L1023 : porte.worktreeDeps et porte.worktreeFiles aussi, dits après la ligne de lancement
+  const copie = copierDeps(repo, worktree, cleLue(cadenceYaml(worktree)).valeur, cleRun(cadenceYaml(worktree))); // L1023 : porte.worktreeDeps et porte.worktreeFiles aussi, dits après la ligne de lancement ; L1116 : run.links liés
   const nommees = commandesNommees(worktree, { ...cleLue(cadenceYaml(worktree)), sansMaquette: a.sansMaquette }, a.demande, a.lot, pieces); // L875/t1
   const aig = aiguiller(a.demande, worktree, nommees.pieces, a.complet);
   const visible = lotVisible(worktree, a.lot), porte = commandesDeCadenceYaml(worktree, cible); // visible: true ou screen ; L1135 : les outils de porte

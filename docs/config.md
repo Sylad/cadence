@@ -209,6 +209,33 @@ les deux versions gardées sans conflit, fichiers : … — à relire (L970) »)
 fragment instead. A pattern with a space, a quote, `..`, or starting with `!` or `#`, is refused by `cadence run` and by the gate that
 validates `cadence.yaml`.
 
+## Untracked folders a run sees: `run.links`
+
+A run's worktree is a fresh checkout: an ignored folder of the main tree is not in it. `node_modules` and `.venv` are hard-linked there,
+nothing else. On 08 and 09-12 maritime's runs did not see the reference cache `docs/refdocs` (961 MB, ignored, kept in sync across machines
+by the parent folder's `scripts/refdocs-sync.sh`): the `qa-drift` gate was red for a document "missing", and what the run fetched landed in
+its captures (L1116, D-78). A project names such folders:
+
+```yaml
+run:
+  links: [docs/refdocs]   # exact paths relative to the repository, no « .. », no pattern
+```
+
+- Each one is a **symbolic link** in the worktree to its path in the main tree (`<repo>/docs/refdocs`, not its real path: a cache that the
+  main tree points elsewhere during the run is followed). Not a copy: what the session or the gate writes there goes to the main tree's
+  cache and stays after the run. The launch says it: « cadence run <id> : dossiers de l'arbre principal liés (run.links) : docs/refdocs — … ».
+  `git worktree remove` removes the link, never the cache.
+- **Never linked**, each with its ⚠ line, the run going on: a path absent from the main tree or a dead link there (nothing is created in
+  the main tree); a path already in the worktree at the commit (a tracked file under it: the run sees the commit's, nothing is overwritten);
+  a folder that contains the worktree (a loop); a destination whose folder leaves the worktree (a link tracked at the commit); a link
+  that git does not ignore in the worktree, so that a commit of the run would carry it. **Write `docs/refdocs` without a final slash in
+  `.gitignore`**: a pattern `docs/refdocs/` matches a folder only, and a link is not one (the line says it).
+- Linked before the dependencies: a `node_modules` or a `porte.worktreeFiles` entry under a linked folder is neither linked nor copied into
+  the main tree's cache (`porte.worktreeFiles` says « … sort du worktree »).
+- A malformed value is refused by `cadence run` before its worktree and by the validation of `cadence.yaml`. Only the run's worktree gets
+  the links: the throwaway copy of `cadence verify --gate` still neither copies nor links data folders (L455). Code: `scripts/copie-run.mjs`;
+  tests: `test/run-links-l1116.test.ts`, `v2/test/run-links-l1116.test.ts`.
+
 ## Cost cap before Fable: `run.escalationCostCap`
 
 `cadence run` moves a lot to Fable on its own at the 3rd correction pass or after two non-compliant reviews, code or UX (L726, L874), or on a read-only plan at the 3rd pass of the lot (L1005). On the pro account

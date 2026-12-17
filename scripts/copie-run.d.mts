@@ -1,3 +1,7 @@
 /** node_modules, .venv et porte.worktreeDeps liés en dur dans `wt`, porte.worktreeFiles copiés ; `porte` : la clé porte: du cadence.yaml du worktree
- * (src/porte/porte-config.ts). Rend les lignes à dire au lancement. */
-export function copierDeps(repo: string, wt: string, porte?: unknown): string[];
+ * (src/porte/porte-config.ts) ; `run` : sa clé run:, dont run.links (L1116), liés par un lien symbolique. Rend les lignes à dire au lancement. */
+export function copierDeps(repo: string, wt: string, porte?: unknown, run?: unknown): string[];
+/** La clé run: d'un cadence.yaml déjà analysé (absent : undefined). */
+export function cleRun(yaml: unknown): unknown;
+/** L1116 : run.links du cadence.yaml analysé `yaml` du dépôt `repo`, une Error s'il est mal formé. */
+export function liensDuDepot(repo: string, yaml: unknown): string[];

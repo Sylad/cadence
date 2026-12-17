@@ -174,6 +174,25 @@ describe('L1209 — deux portes à la suite, données périmées, écriture impo
     expect(r.text).toContain('--garder sans effet, la porte a joué sur l\'hôte');
     expect(r.copie).toBeUndefined();
     expect(readFileSync(printed(r.text)[0], 'utf8').split('\n').filter(Boolean)).toHaveLength(50);
+    // revue L1209 (défaut 1) : la ligne --garder vient avant le verdict de l'hôte, qui reste la dernière ligne (programmes qui lisent la dernière ligne)
+    expect(r.lines.at(-1)).toMatch(/: rouge \(1 étape sur 1\)$/);
+    const garder = r.lines.findIndex((l) => l.includes('--garder sans effet'));
+    expect(garder).toBeGreaterThan(r.lines.findIndex((l) => l.includes("sortie entière de l'étape (50 ligne(s))")));
+    expect(r.lines[garder]).toContain('fichier détail ci-dessus');
+  });
+
+  it.each([
+    ['sans sortie', 'false'],
+    ['qui nomme son test', `printf ' FAIL  test/a.test.ts > une règle\\n'; exit 1`],
+  ])('porte sur l\'hôte, rouge %s, avec --garder : aucun fichier détail, et la ligne --garder n\'en cite aucun (revue L1209, second avis)', async (_, cmd) => {
+    const remote = fakeRemote();
+    const { repo, sha } = project(`porte:\n  test: "${cmd}"\n  gate:\n    host: machine\n`);
+    const r = await gate(repo, sha, { env: remote.env, garder: true });
+    expect(r.code).toBe(1);
+    expect(details(repo)).toEqual([]);
+    expect(r.text).toContain('--garder sans effet, la porte a joué sur l\'hôte (sa copie y est retirée)');
+    expect(r.text).not.toContain('fichier détail');
+    expect(r.lines.at(-1)).toMatch(/: rouge \(1 étape sur 1\)$/);
   });
 
   it('en place (verify.inPlace: true) avec --garder : rien n\'est retiré, la sortie le dit ; le fichier détail est écrit', async () => {
@@ -182,6 +201,55 @@ describe('L1209 — deux portes à la suite, données périmées, écriture impo
     expect(r.code).toBe(1);
     expect(r.text).toContain('--garder sans effet, la porte a joué dans l\'arbre principal');
     expect(printed(r.text)).toHaveLength(1);
+  });
+});
+
+describe('L1209 — porte en parties : la cause d\'une partie sans test nommé n\'est pas masquée par le test rouge d\'une autre (revue L1209, second avis)', () => {
+  const parts = (api: string, web: string) => project(`porte:\n  test:\n    - { dir: api, run: "${api}" }\n    - { dir: web, run: "${web}" }\n`);
+  const avecDossiers = (p: { repo: string; sha: string }) => {
+    for (const d of ['api', 'web']) {
+      mkdirSync(join(p.repo, d), { recursive: true });
+      writeFileSync(join(p.repo, d, '.garde'), '');
+    }
+    git(p.repo, 'add', '.');
+    git(p.repo, 'commit', '-q', '-m', 'parties');
+    return { repo: p.repo, sha: git(p.repo, 'rev-parse', 'HEAD') };
+  };
+  const nomme = `printf ' FAIL  a.test.ts > cas\\\\n'; exit 1`;
+
+  it('compilation rouge dans api (60 lignes), test nommé rouge dans web : le test est listé, la fin imprimée est celle d\'api, le fichier détail tient tout', async () => {
+    const { repo, sha } = avecDossiers(parts('echo COMPILATION ERROR; seq 1 60; exit 1', nomme));
+    const r = await gate(repo, sha);
+    expect(r.code).toBe(1);
+    expect(r.text).toContain('  - a.test.ts > cas');
+    expect(r.text).toContain('(au moins un échec que la sortie ne rattache à aucun test : api)');
+    // la fin imprimée est celle d'api (51 à 60), pas la fin de la sortie fusionnée, qui finit sur le test nommé de web
+    expect(r.text).toContain('  | 51\n');
+    expect(r.text).toContain('  | 60');
+    expect(r.text).not.toMatch(/ {2}\| +FAIL/);
+    const [file] = printed(r.text);
+    expect(file).toBeDefined();
+    const tout = readFileSync(file, 'utf8');
+    expect(tout).toContain('COMPILATION ERROR');
+    expect(tout).toContain('a.test.ts > cas');
+  });
+
+  it('les deux parties nomment leur test rouge : aucun fichier détail, aucune fin imprimée', async () => {
+    const { repo, sha } = avecDossiers(parts(nomme.replace('a.test', 'b.test'), nomme));
+    const r = await gate(repo, sha);
+    expect(r.code).toBe(1);
+    expect(r.text).toContain('  - a.test.ts > cas');
+    expect(r.text).toContain('  - b.test.ts > cas');
+    expect(r.text).not.toContain('  | ');
+    expect(details(repo)).toEqual([]);
+  });
+
+  it('partie api rouge sans sortie, web nomme son test : rien à montrer pour api, aucun fichier détail', async () => {
+    const { repo, sha } = avecDossiers(parts('exit 1', nomme));
+    const r = await gate(repo, sha);
+    expect(r.code).toBe(1);
+    expect(r.text).toContain('parties rouges : api (code 1), web (code 1)');
+    expect(details(repo)).toEqual([]);
   });
 });
 

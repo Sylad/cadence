@@ -10,7 +10,7 @@ import { sharedStateDir } from '../session/state.js';
 import { namedFiles, uncommittedFiles } from '../repo/repo-held.js';
 import { holdInPlaceGate } from '../repo/integration-moteur.js';
 import { activeLock, releaseLock, REPO_LOCK, takeLock } from '../porte/lock.js';
-import { failedTests, hasUnnamedFailure, unloadedSuites } from '../porte/baseline.js';
+import { failedTests, unloadedSuites } from '../porte/baseline.js';
 import { shellArg, TEST_WORKERS_ENV } from '../porte/workers.js';
 import { delaiSelonWorkers, ligneWorkers, coeursPosesOuLus, workersSelonCharge } from '../../scripts/workers-charge.mjs'; // les workers d'une porte locale selon la charge de la machine
 import { configuredCap } from '../registre/status.js';
@@ -29,10 +29,9 @@ import { envSansAgent } from '../../scripts/rouges-porte.mjs';
 import { referenceParDefaut } from '../../scripts/verrou-lot.mjs'; // L963 : la référence des verrous changés par le lot
 import { lignePlafondAtteint, ligneRepli, plafondAtteint, sousPlafond, type Sonde } from '../../scripts/plafond-memoire.mjs'; // run.memoryMax, chaque commande dans un scope systemd plafonné
 import { lireEtapes } from '../../scripts/etapes-porte.mjs'; // mêmes étapes que la porte de cadence run
-import { detailDe, ligneCopie, ligneGarderSansEffet, retirerDetails, type Detail } from './verify-gate-detail.js'; // L1209 : sortie entière, --garder
+import { detailDe, direSortie, ligneCopie, ligneGarderSansEffet, retirerDetails, type Detail } from './verify-gate-detail.js'; // L1209 : sortie entière, --garder
 
 /** Lignes de la fin de la sortie montrées quand aucun test n'est identifiable dans une sortie rouge. */
-const TAIL_LINES = 10;
 
 /**
  * L'environnement où la porte va jouer (`dir`), lu avant de la jouer : node_modules en retard sur package-lock.json,
@@ -339,11 +338,13 @@ async function playSteps(ctx: GateCtx, allSteps: Step[], config: PorteConfig, ve
   const mode = ctx.verify?.inPlace;
   // Les fichiers détail d'une tentative sur l'hôte perdue en route sont retirés : ses lignes, qui les nommaient, ne sont jamais écrites.
   const ecrits: string[] = [];
-  const remote = await tryRemote(ctx, short, (exec, emit) => runSteps(allSteps, exec, emit, config, { short, detail: detailDe(ctx, short, ecrits) }));
-  if (remote !== null) {
-    if (remote === 1 && ctx.garder) ctx.out(ligneGarderSansEffet(short, 'hote'));
-    return remote;
-  }
+  const remote = await tryRemote(ctx, short, async (exec, emit) => {
+    const done = await runSteps(allSteps, exec, emit, config, { short, detail: detailDe(ctx, short, ecrits) });
+    // Émise avec les lignes des étapes, avant le verdict de l'hôte, qui reste la dernière ligne ; le fichier détail n'est cité que s'il a été écrit.
+    if (done.code === 1 && ctx.garder) emit(ligneGarderSansEffet(short, 'hote', ecrits.length > 0));
+    return done;
+  });
+  if (remote !== null) return remote;
   retirerDetails(ecrits);
   const release = verrou ? takeGateLock(ctx) : () => {};
   if (!release) return 2;
@@ -562,10 +563,7 @@ async function runSteps(
     // cassée, aucun test exécuté) ne passe pas pour une confirmation du rouge.
     if (replays.length) out(`  rejeu seul (porte.testReplay) : ${replays.length} rejeu(x), dernier code ${replays[replays.length - 1]} — ${names.length - still.length} test(s) confirmé(s) vert(s) sur ${names.length} ; un rejeu en échec ou sans test exécuté ne prouve rien`);
     direInstables(out, unstable, depasse);
-    if (still.length + unloaded.length === 0 || hasUnnamedFailure(r.output, true)) {
-      if (still.length + unloaded.length) out('  (au moins un échec que la sortie ne rattache à aucun test)');
-      if (r.output.trim()) for (const l of [...r.output.trimEnd().split('\n').slice(-TAIL_LINES).map((x) => `  | ${x}`), detail(step.name, r.output)]) out(l);
-    }
+    direSortie(out, r, still.length + unloaded.length, (output) => detail(step.name, output));
   }
   return { code: red === 0 ? 0 : 1, summary: red === 0 ? `verify --gate ${short} : vert` : `verify --gate ${short} : rouge (${red} étape${red > 1 ? 's' : ''} sur ${steps.length})` };
 }

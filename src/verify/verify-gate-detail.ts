@@ -3,6 +3,11 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sharedStateDir } from '../session/state.js';
 import { shellArg } from '../porte/workers.js';
+import { failedTests, hasUnnamedFailure, unloadedSuites } from '../porte/baseline.js';
+import type { GateRan, PartRan } from '../porte/gate-parts.js';
+
+/** Lignes de la fin de sortie imprimées sous une étape rouge sans test nommé (L387). */
+const TAIL_LINES = 10;
 
 /**
  * L1209 (issue #84) : la sortie entière d'une étape rouge de `verify --gate` que la sortie ne rattache à aucun test, écrite à côté de l'état
@@ -84,8 +89,28 @@ export function ligneCopie(repo: string, short: string, dir: string, gardee: boo
 }
 
 /** `--garder` au rouge d'une porte sans copie jetable locale : jouée sur l'hôte, ou dans l'arbre principal. */
-export function ligneGarderSansEffet(short: string, ou: 'hote' | 'place'): string {
+export function ligneGarderSansEffet(short: string, ou: 'hote' | 'place', detailEcrit = false): string {
   return ou === 'hote'
-    ? `verify --gate ${short} : --garder sans effet, la porte a joué sur l'hôte (sa copie y est retirée) ; la sortie entière d'une étape rouge sans test nommé est dans le fichier détail ci-dessus`
+    ? `verify --gate ${short} : --garder sans effet, la porte a joué sur l'hôte (sa copie y est retirée)${detailEcrit ? ' ; la sortie entière de l\'étape rouge est dans le fichier détail ci-dessus' : ''}`
     : `verify --gate ${short} : --garder sans effet, la porte a joué dans l'arbre principal (verify.inPlace: true), rien n'y est retiré`;
+}
+
+/** Les parties rouges dont la sortie ne nomme aucun test rouge ni fichier qui ne se charge pas (compilation, lanceur planté) : leur cause est à montrer. */
+function partiesSansNom(r: GateRan): PartRan[] {
+  return (r.parts ?? []).filter((p) => p.code !== 0 && p.output.trim() !== '' && failedTests(p.output).length === 0 && unloadedSuites(p.output).length === 0);
+}
+
+/**
+ * Sous une étape rouge, quand un échec n'est rattaché à aucun test (aucun nommé, un échec sans nom, ou une partie rouge qui n'en nomme aucun) : les
+ * TAIL_LINES dernières lignes, puis la ligne du fichier détail de la sortie entière (`detail`). `nommes` : tests rouges et fichiers non chargés listés.
+ * Avec des parties sans test nommé, la fin imprimée est la leur : la cause d'un Maven rouge n'est pas dans la fin d'une autre partie (revue L1209).
+ */
+export function direSortie(out: (line: string) => void, r: GateRan, nommes: number, detail: (output: string) => string): void {
+  const sansNom = partiesSansNom(r);
+  if (nommes > 0 && !hasUnnamedFailure(r.output, true) && sansNom.length === 0) return;
+  if (nommes > 0) out(`  (au moins un échec que la sortie ne rattache à aucun test${sansNom.length ? ` : ${sansNom.map((p) => p.part.dir).join(', ')}` : ''})`);
+  if (!r.output.trim()) return;
+  const fin = sansNom.length ? sansNom.map((p) => `[${p.part.dir}]\n${p.output.trimEnd()}`).join('\n') : r.output;
+  for (const l of fin.trimEnd().split('\n').slice(-TAIL_LINES)) out(`  | ${l}`);
+  out(detail(r.output));
 }

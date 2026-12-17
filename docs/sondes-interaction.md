@@ -12,16 +12,17 @@ review ([skills](skills.md)), and a project adds its own journeys in its QA expe
 
 ```bash
 cadence sondes <url> [--largeur 1440] [--hauteur 900] [--seuil 1] [--max 30] [--par-liste 3] [--attente 1000] [--charge 5000] \
-  [--repos 3000] [--attendus docs/qa/expectations.md] [--route /path] [--sans-balayage] [--barres] [--json file] [--captures folder]
+  [--repos 3000] [--attendus docs/qa/expectations.md] [--route /path] [--sans-balayage] [--barres] [--storage-state state.json] \
+  [--json file] [--captures folder]
 ```
 
 | Code | Meaning |
 |---|---|
 | 0 | every click measured, no finding |
 | 1 | findings, and only then |
-| 3 | no finding, but a partial pass: clicks not measured (`?`), or a page error on a removed function, see below |
+| 3 | no finding, but a partial pass: clicks not measured (`?`), a page error on a removed function (see below), or, with `--storage-state`, the page opened elsewhere than the URL asked ([behind a login](#behind-a-login)) |
 | 4 | not measurable: no click measured at all (every control covered, none on the page, all refused) |
-| 2 | not verified: usage error, unreadable expectations, no browser, the read-only guard not armed, a window or a target not guarded (see Read only), or a pass broken by an error |
+| 2 | not verified: usage error, unreadable expectations, a `--storage-state` file missing or unreadable, no browser, the read-only guard not armed, a window or a target not guarded (see Read only), or a pass broken by an error |
 
 A click is « not measured » when the control vanished or was refused, was covered by another element at this viewport size, was replaced
 by the click with no single equivalent to follow, when a journey found fewer elements than it asks for, or when the click tried to write
@@ -103,8 +104,9 @@ the page and its throwing in a dedicated worker are verified); a WebSocket close
 with the closing: up to 123 bytes reach the server, measured in r4; messages are not forwarded); a browser other than Chromium (the
 guard speaks its protocol); while the pass runs, the debugging port is open to local processes of the machine.
 
-A `GET` that writes on the server side (`?delete=1`) passes: nothing in the request says so. The context is anonymous (no session), which
-most apps refuse to write for anyway. The sweep never presses a link, a submit or reset button, a button of a `POST` form, or a control
+A `GET` that writes on the server side (`?delete=1`) passes: nothing in the request says so. Without `--storage-state` the context is
+anonymous (no session), which most apps refuse to write for anyway; with it, such a `GET` runs as the signed-in user: load the state of a
+test account, never a real user's ([behind a login](#behind-a-login)). The sweep never presses a link, a submit or reset button, a button of a `POST` form, or a control
 whose name says it deletes, sends, saves, publishes, pays, signs in or out, downloads, exports or prints; an icon button with no name is
 pressed, and what it tries to write is blocked and reported. The `cliquer` steps of a journey press what their selector names, without
 this filter: the project declares them. A checkbox, switch or pressed button it flips is flipped back (the second click is measured too);
@@ -112,6 +114,27 @@ a radio button cannot be unticked by a click and stays where the probe put it, i
 
 A control that navigates (`location.href = …` in a button) is reported « navigates to <url> (page reopened) »: its jump has no meaning,
 it is neither a finding nor a click not measured, and the page is reopened in a fresh tab before the next control.
+
+## Behind a login
+
+Without a session, a page behind a login gateway redirects to its sign-in page, and the probes measure that page: the clicks of the real
+page and its journeys are not played (issue #85). `--storage-state <file>` loads the session a Playwright sign-in test already produced
+(`await context.storageState({ path: 'state.json' })`): its cookies and the `localStorage` of its origins are set in the browser context
+before the page opens. The path is relative to the current folder.
+
+- The file is read **once**, before the browser starts; the object read, not the path, goes to the context: a file rewritten or removed
+  during the pass changes nothing. A file missing, a folder, unreadable, invalid JSON, or not a Playwright state (`cookies` an array of
+  `{ name, value, domain | url }`, `origins` absent or an array of `{ origin, localStorage: [] }`) is refused with the file and the
+  reason, code 2, and no browser is launched.
+- The report header gets one line, `session chargée depuis state.json (--storage-state) : 2 cookie(s) dont 1 expiré(s), …`, and `--json`
+  a `session` object with the same counts. No value of a cookie or of the `localStorage` is ever written to the report or the JSON.
+- Where the page really opened is read after `--charge` at each opening (the first, and every reopening after a control that navigates
+  or before a journey). With `--storage-state`, a page that opened elsewhere (a session refused or expired, or lost during the pass:
+  a control that signs out with a `GET`) is listed as not measured, `page ouverte sur …/login et non sur …/app (1 ouverture(s) sur 2) —
+  session de --storage-state refusée ou expirée ?`, and the pass is partial (code 3). Without the option the code is unchanged; a line
+  `⚠ page ouverte sur … et non sur …` says it, and the `--json` field `redirections` lists every such opening.
+- The state is the browser's: a cookie for another domain than the page's is not sent, an expired one is dropped (the header counts
+  them). A session that needs a fresh sign-in at every run (a short-lived token) is out of scope: produce the state just before the probe.
 
 ## What is measured
 

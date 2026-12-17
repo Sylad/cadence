@@ -10,11 +10,11 @@ import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { ARG_DEBOGAGE, armerGarde, couperLesEcritures, gardeDe, surveillerFenetres } from './sondes-garde.mjs';
-import { lireOptions, optionsBarres } from './sondes-options.mjs';
+import { lireEtatSession, lireOptions, optionsBarres } from './sondes-options.mjs';
 import { codeSortie, constatsClic, formater } from './sondes-rapport.mjs';
 import { SCRIPT_SONDES } from './sondes-page.mjs';
 
-export { DEFAUTS, lireOptions } from './sondes-options.mjs';
+export { DEFAUTS, lireEtatSession, lireOptions } from './sondes-options.mjs';
 export { clicsMesures, codeSortie, constatsClic, formater, nonMesures, tousLesConstats } from './sondes-rapport.mjs';
 
 const ETAPE = /^(cliquer|touche|attendre)\s+(.+?)(?:\s+[×x](\d+))?$/;
@@ -220,7 +220,22 @@ async function ouvrir(s) {
   if (ancien) await ancien.close().catch(() => {});
   await s.page.goto(s.url, { waitUntil: 'load', timeout: 60000 });
   await s.page.waitForTimeout(s.o.charge);
+  noterOuverture(s);
 }
+
+/**
+ * Issue #85 (L1212) : où la page s'est vraiment ouverte, relevé après le temps de chargement (une redirection du serveur comme celle d'un garde
+ * de routes côté client). Derrière une connexion, c'est la page de connexion qui serait sondée : chaque ouverture ailleurs que l'URL demandée est
+ * comptée, celles d'une session perdue en cours de passe (un clic qui déconnecte) comprises, puisque chaque réouverture est relevée.
+ */
+function noterOuverture(s) {
+  s.ouvertures += 1;
+  const vers = s.page.url();
+  if (vers !== s.attendue) s.redirections.set(vers, (s.redirections.get(vers) ?? 0) + 1);
+}
+
+/** L'URL demandée telle que le navigateur l'écrit (`http://h:1` devient `http://h:1/`) : une URL identique n'est jamais prise pour une redirection. */
+const urlNormale = (url) => { try { return new URL(url).href; } catch { return url; } };
 
 async function capturer(page, o, nom) {
   if (!o.captures) return undefined;
@@ -393,13 +408,15 @@ export async function sonder(navigateur, url, o, parcours) {
   const erreursCoupees = [];
   const fenetres = [];
   garde.ouvrirPasse(ecritures);
-  const contexte = await navigateur.newContext({ viewport: { width: o.largeur, height: o.hauteur }, serviceWorkers: 'block' });
+  // --storage-state (issue #85) : l'état déjà lu par main (lireEtatSession), jamais relu ici ; sans l'option, le contexte est celui d'avant.
+  const session = o.etatSession ? { storageState: o.etatSession } : {};
+  const contexte = await navigateur.newContext({ viewport: { width: o.largeur, height: o.hauteur }, serviceWorkers: 'block', ...session });
   let bilanGarde;
   try {
     await couperLesEcritures(contexte, ecritures, { coupees, restes, erreurs: erreursCoupees, fenetres });
     await contexte.addInitScript({ content: SCRIPT_SONDES });
     const surveillance = surveillerFenetres(contexte, fenetres);
-    const s = { contexte, page: null, url, o, ecritures, navigations: 0, surveillance };
+    const s = { contexte, page: null, url, attendue: urlNormale(url), o, ecritures, navigations: 0, surveillance, ouvertures: 0, redirections: new Map() };
     await ouvrir(s);
     const repos = await s.page.evaluate((ms) => window.__sondes.sdRepos(ms), o.repos);
     const { controles, couverts, nonBalayes } = o.sansBalayage ? { controles: [], couverts: [], nonBalayes: [] } : await balayer(s);
@@ -410,7 +427,8 @@ export async function sonder(navigateur, url, o, parcours) {
     bilanGarde = garde.fermerPasse();
     return { url, largeur: o.largeur, hauteur: o.hauteur, seuil: o.seuil, date: new Date().toISOString(), rendu: o.rendu, repos,
       controles, couverts, nonBalayes, parcours: parcoursMesures, ecrituresBloquees: ecritures.length, ecritures, workers: bilanGarde.workers,
-      nonGardes: [...bilanGarde.echecs, ...restes], fenetres, coupees, erreursCoupees };
+      nonGardes: [...bilanGarde.echecs, ...restes], fenetres, coupees, erreursCoupees, ...(o.session ? { session: o.session } : {}),
+      ouvertures: s.ouvertures, redirections: [...s.redirections].map(([vers, fois]) => ({ vers, fois })) };
   } finally {
     if (!bilanGarde) garde.fermerPasse();
     await contexte.close();
@@ -427,6 +445,12 @@ export async function main(argv, io) {
   let parcours = [];
   try {
     o = lireOptions(argv);
+    // Lu avant le navigateur : un fichier absent ou illisible est un refus d'usage (code 2), sans rien lancer.
+    if (o.storageState) {
+      const { etat, resume } = lireEtatSession(o.storageState, resolve(io.cwd, o.storageState));
+      o.etatSession = etat;
+      o.session = resume;
+    }
     const fichier = o.attendus ?? (existsSync(join(io.cwd, 'docs/qa/expectations.md')) ? join(io.cwd, 'docs/qa/expectations.md') : undefined);
     if (fichier) parcours = lireParcours(readFileSync(resolve(io.cwd, fichier), 'utf8'), o.route ?? new URL(o.url).pathname);
   } catch (e) {

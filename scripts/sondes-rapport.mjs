@@ -1,7 +1,7 @@
 // Sondes d'interaction : le compte rendu, pur (sans navigateur). Les constats d'un clic, les clics non mesurés, le code de sortie et le texte lu
 // par le relecteur. Sorti de scripts/sondes-interaction.mjs (L1006), qui le réexporte ; méthode, seuils et format : docs/sondes-interaction.md.
 import { lectureSeule } from './sondes-garde.mjs';
-import { libelleBarres } from './sondes-options.mjs';
+import { libelleBarres, libelleSession } from './sondes-options.mjs';
 const arrondi = (v) => Math.round(Math.abs(v));
 
 const decrireRegion = (quoi, p) => ` ; ${quoi} : ${p.cote}, à ${p.distance} px (${p.region}${p.texte ? ` « ${p.texte} »` : ''})`;
@@ -82,7 +82,17 @@ export function nonMesures(r) {
   for (const c of r.couverts ?? []) out.push(`« ${c.nom} » — couvert par un autre élément à cette taille de vue : non mesurable`);
   for (const n of r.nonBalayes ?? []) out.push(`« ${n.nom} » — ${n.nombre} contrôle(s) apparu(s) à son clic (menu ouvert) non balayé(s) : limite --max atteinte`);
   for (const p of r.parcours) for (const s of p.pas) out.push(...raisons(nomDuPas(p, s), [s.nonMesure ?? s.mesure?.nonMesure, ecritesPar(s.mesure)]));
+  // Issue #85 : avec --storage-state, une page ouverte ailleurs (la connexion) n'est pas la page demandée : ce qui y a été mesuré ne la vérifie pas.
+  if (r.session) for (const d of r.redirections ?? []) out.push(`${ouvertAilleurs(r, d)} — session de --storage-state refusée ou expirée ? ce qui y a été mesuré n'est pas la page demandée`);
   return out;
+}
+
+const ouvertAilleurs = (r, d) => `page ouverte sur ${d.vers} et non sur ${r.url} (${d.fois} ouverture(s) sur ${r.ouvertures ?? d.fois})`;
+
+/** Sans --storage-state, une page ouverte ailleurs est seulement dite (le code ne change pas) : derrière une connexion, c'est elle qui a été sondée. */
+function redirectionsSansSession(r) {
+  if (r.session) return [];
+  return (r.redirections ?? []).map((d) => `⚠ ${ouvertAilleurs(r, d)} : derrière une connexion, c'est sa page qui a été sondée (--storage-state, docs/sondes-interaction.md#behind-a-login)`);
 }
 
 const mesure = (m) => !!m && !m.nonMesure && m.sautMax !== undefined && m.sautMax !== null;
@@ -117,10 +127,11 @@ function nonVerifiee(r) {
   return n ? `passe non vérifiée : ${n} fenêtre(s) ou cible(s) non gardée(s), voir « lecture seule » — ` : '';
 }
 
-/** Les deux lignes d'en-tête : page, taille, seuil, date (et rendu logiciel), puis les comptes. */
+/** Les lignes d'en-tête : page, taille, seuil, date (et rendu logiciel), la session de --storage-state s'il y en a une, puis les comptes. */
 function entete(r, manques, mesures) {
   const rendu = r.rendu === 'logiciel' ? ' — rendu logiciel (le GPU de la machine ne rendait aucune image) : WebGL coupé, ce qu\'il dessine n\'est pas sondé' : '';
   return [`sondes d'interaction — ${r.url} — ${r.largeur}×${r.hauteur} — ${libelleBarres(r.barres)} — seuil de saut ${r.seuil} px — ${r.date}${rendu}`,
+    ...(r.session ? [libelleSession(r.session)] : []),
     `${r.controles.length} contrôle(s) balayé(s), ${(r.couverts ?? []).length} couvert(s), ${r.parcours.length} parcours, ${mesures} clic(s) mesuré(s), `
       + `${manques} clic(s) non mesuré(s), ${r.ecrituresBloquees} écriture(s) tentée(s), bloquée(s)`];
 }
@@ -132,6 +143,7 @@ export function formater(r) {
   const ecritures = r.ecritures ?? [];
   const mesures = clicsMesures(r);
   const lignes = [...entete(r, manques.length, mesures), nonVerifiee(r) + bilan(constats.length, manques.length, mesures, r.erreursCoupees?.length ?? 0)];
+  lignes.push(...redirectionsSansSession(r));
   for (const k of constats) lignes.push(`  ✗ ${k.ou} : ${k.texte}`);
   if (manques.length) lignes.push(`non mesuré(s) : ${manques.length}`, ...manques.map((m) => `  ? ${m}`));
   lignes.push(...lectureSeule(r));

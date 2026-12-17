@@ -3,7 +3,6 @@ import type { ThemeKey } from 'claude-code'
 import type { Issue, LotsBoard, LotsRow, MoveAsk, TourLot } from '../types'
 import { cycleOf, cycleSegments } from './cycle'
 import type { CycleSeg } from './cycle'
-import { colorOfDone, progressBar } from './format'
 
 // ── L401 : le panneau des lots (/hud lots) — lecture de `cadence lead tour --json`, arbre et mise en page ───────────
 
@@ -263,7 +262,8 @@ export const subsText = (count: number): string => `${count} sous-lot${count > 1
 export const moreText = (hidden: number, expanded: boolean): string => (expanded ? 'moins' : `+ ${hidden} lot${hidden > 1 ? 's' : ''}`)
 
 export type PanelLine =
-  | { kind: 'project'; name: string; count: number; error?: string; /** lots en cours (hors sous-tâches) */ doing: number; /** absent d'un projet illisible, qui ne se replie pas */ folded?: boolean }
+  | { kind: 'project'; name: string; count: number; error?: string; /** lots en cours (hors sous-tâches) */ doing: number; /** absent d'un projet illisible, qui ne se replie pas */ folded?: boolean
+      /** L1171 : un projet sans lot non clos (PanelInput.finis), qui n'a que sa ligne et sa barre */ clos?: boolean }
   | {
       kind: 'lot'
       id: string
@@ -288,7 +288,12 @@ export type PanelLine =
   /** Le bouton « + N lots » / « moins » du reste d'un projet de plus de LOTS_PER_PROJECT lots : `hidden`, les lots du premier niveau du reste (le N affiché) ; `behind`, tous les lots du reste, sous-lots compris (ce que le bouton cache tant qu'il est replié). */
   | { kind: 'more'; project: string; hidden: number; behind: number; expanded: boolean }
 
-export type Panel = { lines: PanelLine[]; /** lots non affichés faute de hauteur */ more: number; /** ceux d'entre eux qui sont en cours (L712) : la ligne horsVue les nomme */ enCours: number }
+export type Panel = {
+  lines: PanelLine[]
+  /** lots non affichés faute de hauteur */ more: number
+  /** ceux d'entre eux qui sont en cours (L712) : la ligne horsVue les nomme */ enCours: number
+  /** L1171 : les lignes de projets sans lot non clos (finis) qui n'ont pas tenu : la ligne horsVue les compte */ closHors: number
+}
 
 /** Le lot d'un run : le projet du run est le nom du dossier du projet du tour (« apps/ol » ↔ « ol »). */
 const sameProject = (row: string, run: string): boolean => row === run || row.split('/').pop() === run
@@ -310,6 +315,8 @@ export type PanelInput = {
   views?: Readonly<Record<string, boolean>>
   /** Les lots joués par un run vivant de `cadence run` (L687) : le dossier de son dépôt, le lot et son état (`quota` quand il attend la remise à zéro). */
   runs?: readonly { project: string; lot: string; state: string }[]
+  /** L1171 (D-65) : chaque projet du tour a sa ligne, ceux sans lot non clos compris (`clos`), quand l'ordre des projets n'est pas dessiné pour les montrer. */
+  finis?: boolean
 }
 
 /** Ce que la coupe sait d'une ligne du panneau (L712), en plus de sa hauteur. */
@@ -329,6 +336,18 @@ type Ligne = PanelLine & { height: number }
 /** Tous les lots d'un sous-arbre, à toute profondeur. */
 const lotsOf = (nodes: readonly LotNode[]): TourLot[] => nodes.flatMap(n => [n.lot, ...lotsOf(n.children)])
 
+/** Les projets qui ont une ligne : un projet illisible, un projet à lots non clos, et tout projet quand `finis` (L1171) demande aussi les projets finis. */
+const aSaLigne = (r: LotsRow, finis?: boolean): boolean => !!finis || !!r.error || (r.lots ?? []).length > 0
+
+/**
+ * La ligne d'un projet qui n'a qu'elle : l'erreur d'un projet illisible (prioritaire : elle ne se coupe pas), ou (L1171) celle d'un projet sans lot non clos, sa barre
+ * dessinée par le panneau, qui passe après les lots comme un projet replié.
+ */
+const ligneSeule = (r: LotsRow, ouverts: number): { line: Ligne; prio: boolean } | undefined => {
+  if (r.error) return { line: { kind: 'project', name: r.project, count: 0, doing: 0, error: `illisible : ${r.error}`, height: 1 }, prio: true }
+  return ouverts === 0 ? { line: { kind: 'project', name: r.project, count: 0, doing: 0, clos: true, height: 1 }, prio: false } : undefined
+}
+
 /** Les lignes du panneau dans l'ordre d'affichage, avant toute coupe, avec ce que la coupe en sait (`meta`, même indice). */
 const panelLines = (input: Omit<PanelInput, 'height'>): { lines: Ligne[]; meta: Meta[] } => {
   const { rows, columns } = input
@@ -338,7 +357,7 @@ const panelLines = (input: Omit<PanelInput, 'height'>): { lines: Ligne[]; meta: 
   type Block = Visible & { project: LotsRow; tree: LotNode[]; rankOf: (lot: TourLot) => 0 | 1 | 2 }
     & { open: Set<string>; folded: boolean; ranks: Map<TourLot, number> }
   const blocks: Block[] = rows
-    .filter(r => r.error || (r.lots && r.lots.length > 0))
+    .filter(r => aSaLigne(r, input.finis))
     .map(r => {
       const rankOf = rankerOf(r)
       const tree = sortTree(lotTree(r.lots ?? []), rankOf)
@@ -366,9 +385,10 @@ const panelLines = (input: Omit<PanelInput, 'height'>): { lines: Ligne[]; meta: 
   const meta: Meta[] = []
   for (const b of blocks) {
     const head = lines.length
-    if (b.project.error) {
-      lines.push({ kind: 'project', name: b.project.project, count: 0, doing: 0, error: `illisible : ${b.project.error}`, height: 1 })
-      meta.push({ head, prio: true, enCours: 0 })
+    const seule = ligneSeule(b.project, b.open.size)
+    if (seule) {
+      lines.push(seule.line)
+      meta.push({ head, prio: seule.prio, enCours: 0 })
       continue
     }
     const top = (b.project.lots ?? []).filter(l => !isTask(l))
@@ -436,8 +456,10 @@ const enCoursDAbord = (lines: readonly Ligne[], meta: readonly Meta[], budget: n
   meta.forEach((m, i) => m.prio && prendre(i))
   // tant qu'une ligne prioritaire manque, aucune autre ne prend la place, pas même une ligne plus courte qui tiendrait
   if (seulPrio || meta.some((m, i) => m.prio && !pris.has(i))) return { pris, used }
+  // L1171 (D-65) : puis la ligne de chaque projet fini (sa barre), avant les autres lots
+  lines.forEach((l, i) => l.kind === 'project' && l.clos && prendre(i))
   lines.forEach((l, i) => {
-    if (pris.has(i) || (l.kind === 'project' && !l.folded && !l.error)) return
+    if (pris.has(i) || (l.kind === 'project' && !l.folded && !l.error && !l.clos)) return
     if (l.kind === 'more' && !lines.some((o, j) => o.kind === 'lot' && pris.has(j) && meta[j]!.head === meta[i]!.head)) return
     prendre(i)
   })
@@ -463,9 +485,10 @@ export const buildPanel = (input: PanelInput): Panel => {
 
   const room = Math.max(1, input.height - 2)
   const total = lines.reduce((n, l) => n + l.height, 0)
-  if (total <= room) return { lines: strip(lines), more: 0, enCours: 0 }
-  const isFoldedLine = (l: PanelLine) => l.kind === 'project' && !!l.folded
-  const tail = (from: number) => lines.slice(from).filter(isFoldedLine) // les projets repliés après la coupure gardent leur ligne
+  if (total <= room) return { lines: strip(lines), more: 0, enCours: 0, closHors: 0 }
+  const isFoldedLine = (l: PanelLine) => l.kind === 'project' && (!!l.folded || !!l.clos)
+  const tail = (from: number) => lines.slice(from).filter(isFoldedLine) // les projets repliés (et finis, L1171) après la coupure gardent leur ligne
+  const closHors = (montrees: ReadonlySet<number>) => lines.filter((l, i) => l.kind === 'project' && l.clos && !montrees.has(i)).length
   // la ligne qui garde sa place quand la coupure traverse un projet, jamais coupée avec ses lots : le bouton « + N lots » / « moins » (après un lot gardé)
   const reserved = (n: number) => {
     const last = lines[n - 1]
@@ -489,20 +512,27 @@ export const buildPanel = (input: PanelInput): Panel => {
   const cutLots = lines.slice(kept).reduce((n, l) => n + (l.kind === 'lot' ? 1 + hides(l) : 0), 0)
   const montrees = new Set(fits.map(l => lines.indexOf(l)))
   const coupes = cutLots + droppedLots + cutButtons
-  if (meta.every((m, i) => !m.prio || montrees.has(i))) return { lines: strip(fits), more: coupes, enCours: enCoursHors(meta, montrees) }
+  if (meta.every((m, i) => !m.prio || montrees.has(i))) {
+    return { lines: strip(fits), more: coupes, enCours: enCoursHors(meta, montrees), closHors: closHors(montrees) }
+  }
 
   // la coupe laisserait un lot en cours sans ligne (L712, D-20) : les lots en cours d'abord, puis le reste ; ce qui manque est compté
   const { pris } = enCoursDAbord(lines, meta, room - 1)
   const absents = lines.filter((_, i) => !pris.has(i))
   const more = absents.reduce((n, l) => n + (l.kind === 'lot' ? 1 + hides(l) : l.kind === 'project' ? (l.folded ? l.count : 0) : hides(l)), 0)
-  return { lines: strip(lines.filter((_, i) => pris.has(i))), more, enCours: enCoursHors(meta, pris) }
+  return { lines: strip(lines.filter((_, i) => pris.has(i))), more, enCours: enCoursHors(meta, pris), closHors: closHors(pris) }
 }
 
 /** La ligne qui dit ce que le panneau ne montre pas (L712) : « … +2 lots en cours non affichés · +5 lots de plus », ou « … +5 lots de plus » quand tous les lots en cours sont là. */
-export const horsVue = (p: Pick<Panel, 'more' | 'enCours'>): string => {
+export const horsVue = (p: Pick<Panel, 'more' | 'enCours'> & { closHors?: number }): string => {
   const s = (n: number) => (n > 1 ? 's' : '')
   const reste = Math.max(0, p.more - p.enCours)
-  return `… ${[p.enCours > 0 ? `+${p.enCours} lot${s(p.enCours)} en cours non affiché${s(p.enCours)}` : '', reste > 0 ? `+${reste} lot${s(reste)} de plus` : ''].filter(Boolean).join(' · ')}`
+  const clos = p.closHors ?? 0 // L1171 : les projets sans lot non clos dont la ligne n'a pas tenu
+  return `… ${[
+    p.enCours > 0 ? `+${p.enCours} lot${s(p.enCours)} en cours non affiché${s(p.enCours)}` : '',
+    reste > 0 ? `+${reste} lot${s(reste)} de plus` : '',
+    clos > 0 ? `+${clos} projet${s(clos)} tous clos non affiché${s(clos)}` : '',
+  ].filter(Boolean).join(' · ')}`
 }
 
 /**
@@ -519,6 +549,7 @@ export const besoinArbre = (input: Omit<PanelInput, 'height'>, max: number): num
     const premiere = lines.findIndex(l => l.kind !== 'project' || l.folded || l.error)
     used = premiere < 0 ? 0 : chaine(meta, new Set(), premiere).reduce((n, j) => n + lines[j]!.height, 0)
   }
+  used += lines.filter(l => l.kind === 'project' && l.clos).length // L1171 : la ligne de chaque projet fini, que la coupe prend juste après les lots en cours
   return Math.min(max, total + 2, used + 3)
 }
 
@@ -545,49 +576,5 @@ export const parseMoveAsk = (data: unknown): (MoveAsk & { project: string }) | u
   return d.place === 'before' || d.place === 'after' ? { project: d.project, id: d.id, target: d.target, place: d.place } : undefined
 }
 
-// ── L449 : l'ordre des projets, réécrit dans la liste priority: du cadence.yaml du dossier (cadence lead priority) ──
-
-/** La ligne que `lead tour` ajoute quand le cadence.yaml du dossier est illisible : elle n'est pas un projet, on ne la range pas. */
-const FOLDER_PROBLEM = 'cadence.yaml'
-
-/** Les projets que le panneau range, dans l'ordre où le tour les donne (celui de `priority:`) : toute ligne du tour sauf l'erreur du cadence.yaml du dossier. */
-export const projectsOf = (rows: readonly LotsRow[]): LotsRow[] => rows.filter(r => !(r.error !== undefined && r.project === FOLDER_PROBLEM))
-
-/** Une ligne de la région des projets : le nom et ce que le projet tient (son nombre de lots non clos, ou l'erreur de sa lecture). */
-export const projectDetail = (r: LotsRow): string => {
-  if (r.error !== undefined) return 'illisible'
-  const n = openCount(r.lots ?? [])
-  return `${n} lot${n > 1 ? 's' : ''} non clos`
-}
-
-/** L'avancement d'un projet pour l'ordre des projets (L481, rendu par D-1 suite de L716) : la barre de la bande, sa couleur selon la part de lots clos, `fait/total`.
- *  Rien pour un projet illisible ou d'un cadence qui ne donne pas `progress`. */
-export const projectProgress = (r: LotsRow): { bar: string; color: ThemeKey; figures: string } | undefined => {
-  if (r.error !== undefined || !r.progress) return undefined
-  const { done, doing, todo } = r.progress
-  return { bar: progressBar(done, done + doing + todo), color: colorOfDone(done, done + doing + todo), figures: `${done}/${done + doing + todo}` }
-}
-
-/** Lit ce que la région des projets a posté : placer `id` avant ou après `target`, deux projets différents du tableau lu, sinon rien (la donnée vient du dessin, elle n'est pas crue). */
-export const parseProjectMoveAsk = (data: unknown, rows: readonly LotsRow[]): MoveAsk | undefined => {
-  if (typeof data !== 'object' || data === null) return undefined
-  const d = data as Record<string, unknown>
-  if (d.kind !== 'project-move' || typeof d.id !== 'string' || typeof d.target !== 'string' || d.id === d.target) return undefined
-  if (d.place !== 'before' && d.place !== 'after') return undefined
-  const names = projectsOf(rows).map(r => r.project)
-  return names.includes(d.id) && names.includes(d.target) ? { id: d.id, target: d.target, place: d.place } : undefined
-}
-
-/** La commande qui range un projet : `cadence lead priority` sur le dossier du tour. */
-export const priorityArgv = (folder: string, ask: MoveAsk): string[] => ['cadence', 'lead', 'priority', ask.id, `--${ask.place}`, ask.target, folder]
-
-/**
- * Ce que le panneau dit après un déplacement réussi (L687, D-1) : « à commiter » seulement quand le fichier modifié est dans un dépôt git. `inGit` : vrai dans un dépôt,
- * faux hors dépôt (git y répond « not a git repository »), null quand git n'a pas pu répondre (on garde alors le conseil d'avant, plutôt que de taire un commit dû).
- * Case : le dossier parent de dix projets porte le `cadence.yaml` de `priority:` sans être un dépôt ; le panneau disait « à commiter » un fichier que rien ne commite.
- */
-export const movedText = (kind: 'lot' | 'project', ask: { id: string; place: 'before' | 'after'; target: string }, inGit: boolean | null): string => {
-  const head = `${ask.id} placé ${ask.place === 'before' ? 'avant' : 'après'} ${ask.target}`
-  if (kind === 'project') return `${head} — priority: du cadence.yaml est modifiée${inGit === false ? ' (dossier hors dépôt git : rien à commiter)' : ', à commiter'}`
-  return `${head} — le plan est modifié${inGit === false ? ' (dossier hors dépôt git : rien à commiter)' : ', à commiter (raf move ne commite pas)'}`
-}
+// L449 : l'ordre des projets est dans projets.ts (sorti de ce fichier par L1171) ; ses noms restent exportés d'ici
+export { movedText, parseProjectMoveAsk, priorityArgv, projectDetail, projectProgress, projectsOf } from './projets'

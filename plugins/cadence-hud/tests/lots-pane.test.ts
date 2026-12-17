@@ -4,6 +4,7 @@ import type { Mounted, TestBody } from 'claude-code/testing'
 import { test } from './kit'
 
 import { BANC_READER, DELIVERIES, LAST_DELIVERIES, PLAN_STAMPS } from '../hooks/collect'
+import { VERSIONS } from '../hooks/versions'
 import type { LotsRow, TourLot, Wave } from '../types'
 
 /** Minuterie du moteur de test (absente des types du module) : laisse se poser un travail lancé sans être attendu. */
@@ -25,7 +26,15 @@ const WAVE: Wave = {
 type Cadence = { exitCode: number; stdout: string; stderr?: string } | { deny: string }
 
 /** Monte le mod comme une session, avec un moteur simulé : état en mémoire, panneaux ouverts, processus pilotés par le test. */
-const session = async ($: Parameters<TestBody>[0], on: On, setup: { tour?: (argv: string[]) => Cadence | Promise<Cadence>; /** les vagues que rendrait un collecteur d'avant L855 (`waves`, `ended`) */ waves?: Wave[]; stamps?: () => string; deliveries?: () => string; last?: () => string; perf?: () => Cadence; refuse?: string; kv?: [string, unknown][]; raf?: (argv: string[], cwd: string | undefined) => { exitCode: number; stderr: string }; priority?: (argv: string[], cwd: string | undefined) => { exitCode: number; stdout: string; stderr: string }; banc?: string[]; /** la réponse de `git rev-parse --is-inside-work-tree` (L687) ; absente, un dépôt */ git?: (argv: string[]) => { exitCode: number; stdout: string; stderr: string } } = {}) => {
+const session = async ($: Parameters<TestBody>[0], on: On, setup: { tour?: (argv: string[]) => Cadence | Promise<Cadence>; /** les vagues que rendrait un collecteur d'avant L855 (`waves`, `ended`) */ waves?: Wave[]; stamps?: () => string; deliveries?: () => string; last?: () => string; perf?: () => Cadence; refuse?: string; kv?: [string, unknown][]; raf?: (argv: string[], cwd: string | undefined) => { exitCode: number; stderr: string }; priority?: (argv: string[], cwd: string | undefined) => { exitCode: number; stdout: string; stderr: string }; banc?: string[]; /** la réponse de `git rev-parse --is-inside-work-tree` (L687) ; absente, un dépôt */ git?: (argv: string[]) => { exitCode: number; stdout: string; stderr: string }; /** L1171 : la sortie du lecteur des versions (VERSIONS) ; absente, cadence 3.2.1 servi par 64f1bb51fd30 */ versions?: () => Cadence; /** L1171 : le plugin.json du mod, ou l'échec de sa lecture */ manifest?: () => string | Error } = {}) => {
+  const versions = { current: setup.versions ?? ((): Cadence => ({ exitCode: 0, stdout: JSON.stringify({ version: '3.2.1', service: '64f1bb51fd30', enService: true }) })) }
+  const manifest = { current: setup.manifest ?? ((): string | Error => '{"name":"cadence-hud","version":"0.9.1"}') }
+  on('fs.read', (_$, e) => {
+    const path = (e as unknown as { path: string }).path
+    const m = path.endsWith('/.claude-plugin/plugin.json') ? manifest.current() : new Error(`ENOENT ${path}`)
+    if (m instanceof Error) return { deny: m.message } as never
+    return { value: m } as never
+  })
   const store = new Map<string, { value: unknown; version: number }>()
   const open = new Set<string>()
   const opened: unknown[] = []
@@ -78,6 +87,11 @@ const session = async ($: Parameters<TestBody>[0], on: On, setup: { tour?: (argv
     }
     if (argv[0] === 'cadence') {
       const r = await tour.current(argv)
+      if ('deny' in r) return { deny: r.deny } as never
+      return { value: { stderr: '', ...r } } as never
+    }
+    if (argv[3] === VERSIONS) {
+      const r = versions.current()
       if ('deny' in r) return { deny: r.deny } as never
       return { value: { stderr: '', ...r } } as never
     }
@@ -169,7 +183,7 @@ const session = async ($: Parameters<TestBody>[0], on: On, setup: { tour?: (argv
     await fresh.unmount()
     return text
   }
-  return { rafs, priorities, gestures, notice, kv, press, pressKey, store, open, opened, runs, tours, perfs, tour, stamps, hud, advance, draw, projectBoxes, clock }
+  return { rafs, priorities, gestures, notice, kv, press, pressKey, store, open, opened, runs, tours, perfs, tour, stamps, hud, advance, draw, projectBoxes, clock, versions, manifest }
 }
 
 const CLOSE_HELP = '/hud lots pour fermer'
@@ -265,7 +279,10 @@ test('R1 — aucun lot non clos : le message d’état vide s’affiche, pas de 
   await settle()
   const d = await s.draw()
   expect(d.text).toContain('Aucun lot non clos dans les projets de ce dossier.')
-  expect(d.text).not.toContain('cadence')
+  // L1171 (D-65) : chaque projet du tour garde sa ligne et sa barre, même sans lot non clos ; aucune ligne de lot
+  expect(d.texts.filter(t => t === 'cadence')).toHaveLength(1)
+  expect(d.text).toMatch(/^ {2}[▮▯]{10} 0\/2 · 0 lot non clos$/m)
+  expect(d.text).not.toMatch(/L\d+/)
   expect(d.text).toContain(CLOSE_HELP)
 })
 
@@ -1294,7 +1311,8 @@ test('L415 R13 — aucune livraison lue (aucun journal) : pas de bloc ; panneau 
 
 test('L415 R14 — un corps de 12 lignes : le bloc se coupe à ce que la moitié du corps laisse, l’arbre garde le reste', async ($, on) => {
   const many = JSON.stringify(Array.from({ length: 6 }, (_, i) => ({ project: `p${i}`, day: '1970-01-01', sha: 'abcdef0', status: 'verte', green: '1970-01-01' })))
-  const s = await session($, on, { last: () => many })
+  // un seul projet au tour : pas d'ordre des projets, qui passe avant le détail des livraisons depuis L1171 (test plus bas)
+  const s = await session($, on, { last: () => many, tour: () => ({ exitCode: 0, stdout: JSON.stringify([TOUR[0]]) }) })
   await s.advance(5_000)
   await s.hud('lots')
   await s.advance(5_000)
@@ -1485,7 +1503,8 @@ test('L495 — le nom de chaque projet est dans une boîte de largeur fixe, cell
   await s.hud('lots')
   const found = await s.projectBoxes(70, 30, 'desktop')
   expect(found.map(b => b.text)).toEqual(['cadence', 'jobmail-assistant', 'ol']) // le nom seul, aucune espace de bourrage
-  expect(found.map(b => b.width)).toEqual(['jobmail-assistant'.length, 'jobmail-assistant'.length, 'jobmail-assistant'.length])
+  // L1171 : deux cellules de marge, qu'une police proportionnelle plus large que la métrique ne coupe pas le plus long nom
+  expect(found.map(b => b.width)).toEqual(Array(3).fill('jobmail-assistant'.length + 2))
   expect(found.every(b => b.flexShrink === 0)).toBe(true)
 })
 
@@ -1776,4 +1795,239 @@ test('L717 — 13 projets en cours, 95 colonnes : à 29 lignes aucun lot en cour
     banc.splice(0)
     await s.advance(5_000)
   }
+})
+// ── L1171 (D-65) : chaque projet du tour a sa barre, ceux dont tous les lots sont clos compris ; toutes les barres commencent à la même colonne ──
+
+/** Le dossier de la capture du 16-12 : seize projets, six aux lots tous clos (sous « Dernière livraison » mais sans barre avant L1171), dix avec des lots ouverts, deux en cours. */
+const FINIS = ['blue-fleet', 'evatosorus', 'finance-tracker', 'ol-companion', 'jobmail-assistant', 'expertise-gis']
+const OUVERTS = ['cadence', 'alfred', 'maritime-atlas', 'salon', 'eywa', 'atlas', 'ol', 'mini', 'pro', 'veille']
+const SEIZE = [
+  ...OUVERTS.map((p, i) => ({ ...row(p, [lot(`${p.toUpperCase()}1`, i < 2 ? 'doing' : 'todo'), lot(`${p.toUpperCase()}2`)]), progress: { done: i + 1, doing: i < 2 ? 1 : 0, todo: i < 2 ? 1 : 2, added7: 0 } })),
+  ...FINIS.map((p, i) => ({ ...row(p, []), progress: { done: i + 3, doing: 0, todo: 0, added7: 0 } })),
+]
+const LAST_SEIZE = JSON.stringify(SEIZE.map(r => ({ project: r.project, day: '1970-01-01', sha: 'abcdef0', status: 'verte', green: '1970-01-01' })))
+/** La ligne de barre d'un projet dans l'ordre des projets : sa barre, fait/total, puis ce qu'il tient. */
+const barLine = (r: (typeof SEIZE)[number]) => {
+  const total = r.progress.done + r.progress.doing + r.progress.todo
+  return new RegExp(`^[▮▯]{10} ${r.progress.done}/${total} {2}${r.lots.length === 0 ? 'tous clos' : '\\d+ lots? non clos'}$`, 'gm')
+}
+/** La même barre sur la ligne d'un projet de l'arbre, sans l'ordre des projets : « ␣␣▮▮▮▯… fait/total · ce qu'il tient ». */
+const treeBar = (r: (typeof SEIZE)[number]) => {
+  const total = r.progress.done + r.progress.doing + r.progress.todo
+  return new RegExp(`^ {2}[▮▯]{10} ${r.progress.done}/${total} · ${r.lots.length === 0 ? 'tous clos' : '\\d+ lots? non clos'}`, 'gm')
+}
+/** Les projets finis dont la ligne n'a pas tenu, que la ligne de ce qui manque compte (« +N projets tous clos non affichés »), ou le message « Pas la place ». */
+const closComptes = (text: string) => Number(text.match(/\+(\d+) projets? tous clos non affichés?/)?.[1] ?? 0)
+
+test('L1171 — seize projets dont six finis, livraisons des seize, 45 lignes : l’ordre des projets est là, chaque projet a sa ligne, les finis barre pleine « tous clos »', async ($, on) => {
+  const s = await session($, on, { last: () => LAST_SEIZE, banc: BANC5, tour: () => ({ exitCode: 0, stdout: JSON.stringify(SEIZE) }) })
+  await s.advance(5_000)
+  await s.hud('lots')
+  await s.advance(5_000)
+  for (const surface of ['terminal', 'desktop'] as const) {
+    // avant L1171, l'ordre demandait 17 lignes plus deux par projet à l'arbre (50 au moins) : à 45, jamais dessiné, et les six finis sans barre nulle part
+    const { text } = await s.draw(100, 45, surface)
+    expect(text).toMatch(/ordre des projets/)
+    for (const r of SEIZE) expect([surface, r.project, text.match(barLine(r))?.length]).toEqual([surface, r.project, 1])
+    for (const [i, p] of FINIS.entries()) expect(text).toMatch(new RegExp(`^▮{10} ${i + 3}/${i + 3} {2}tous clos$`, 'm'))
+    expect(vue(text)).toEqual({ caches: 0, place: false }) // l'arbre garde ses lots en cours
+    expect(text).toMatch(/^Dernière livraison/m) // le bloc des livraisons replié en une ligne, pas retiré
+    expect(text).toMatch(/^Banc/m) // le dernier verdict du banc garde sa ligne (L717)
+    const boxes = await s.projectBoxes(100, 45, surface)
+    expect(boxes.map(b => b.text)).toEqual(SEIZE.map(r => r.project))
+    expect(new Set(boxes.map(b => b.width))).toEqual(new Set(['jobmail-assistant'.length + 2]))
+  }
+})
+
+test('L1171 — de 20 à 60 lignes : quand l’ordre des projets est dessiné, chaque projet du tour y a sa ligne et l’arbre ne cache aucun lot en cours de plus que sans lui', async ($, on) => {
+  const s = await session($, on, { last: () => LAST_SEIZE, tour: () => ({ exitCode: 0, stdout: JSON.stringify(SEIZE) }) })
+  await s.advance(5_000)
+  await s.hud('lots')
+  await s.advance(5_000)
+  let shown = 0
+  for (let rows = 20; rows <= 60; rows++) {
+    const { text } = await s.draw(100, rows, 'terminal')
+    const mobile = (await s.draw(100, rows, 'mobile')).text // sans région Client : jamais d'ordre, l'arbre seul
+    if (!/ordre des projets/.test(text)) continue
+    shown++
+    for (const r of SEIZE) expect([rows, r.project, text.match(barLine(r))?.length]).toEqual([rows, r.project, 1])
+    expect({ rows, ...vue(text) }).toEqual({ rows, ...vue(mobile) })
+  }
+  expect(shown).toBeGreaterThan(30)
+})
+
+test('L1171 — panneau trop court pour l’ordre : la barre de chaque ligne de projet de l’arbre commence après une boîte de même largeur (nom et bascule), terminal et bureau', async ($, on) => {
+  const s = await session($, on, { tour: () => ({ exitCode: 0, stdout: JSON.stringify(SEIZE) }) })
+  await s.hud('lots')
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await (async () => {
+      const m = (await $.ui.mount({ plugin: PLUGIN, surface, component: 'Pane', requestId: 'lots', props: { title: 'Lots', isFocused: false, bodyColumns: 100, placement: 'dock', scroll: { offset: 0, bodyRows: 18 }, view: {} } } as never)) as Mounted<'desktop' | 'terminal', 'Pane'>
+      await m.drawn()
+      return m
+    })()
+    const boxes = (await ui.findAll({ type: 'Box' })) as unknown as { key?: string; text?: string; props?: { width?: unknown; flexShrink?: unknown } }[]
+    const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text ?? '')
+    await ui.unmount()
+    expect(texts.join('\n')).not.toMatch(/ordre des projets/)
+    const labels = boxes.filter(b => b.key?.startsWith('label:'))
+    expect(labels.length).toBeGreaterThanOrEqual(2)
+    // « alfred » et « maritime-atlas » (capture du 12-12) : la même boîte, celle du plus long libellé de l'arbre et de sa marge
+    const longest = Math.max(...labels.map(b => (b.text ?? '').length))
+    expect(labels.map(b => [b.key, b.props?.width, b.props?.flexShrink])).toEqual(labels.map(b => [b.key, longest + 2, 0]))
+    expect(labels.map(b => b.key)).toEqual(expect.arrayContaining(['label:alfred', 'label:maritime-atlas']))
+  }
+})
+
+test('L1171 — tous les projets finis : l’ordre des projets montre leurs barres pleines au-dessus de « Aucun lot non clos »', async ($, on) => {
+  const finis = FINIS.slice(0, 3).map((p, i) => ({ ...row(p, []), progress: { done: i + 1, doing: 0, todo: 0, added7: 0 } }))
+  const s = await session($, on, { tour: () => ({ exitCode: 0, stdout: JSON.stringify(finis) }) })
+  await s.hud('lots')
+  const { text } = await s.draw(70, 30, 'terminal')
+  expect(text).toMatch(/ordre des projets/)
+  for (const [i] of finis.entries()) expect(text).toMatch(new RegExp(`^▮{10} ${i + 1}/${i + 1} {2}tous clos$`, 'm'))
+  expect(text).toContain('Aucun lot non clos dans les projets de ce dossier.')
+})
+
+test('L1171 — un projet dont le dernier lot se ferme entre deux lectures garde sa ligne, barre pleine ; rouvert, il redit ses lots non clos', async ($, on) => {
+  const ouvert = [SEIZE[0]!, { ...row('ol-companion', [lot('OC9')]), progress: { done: 4, doing: 0, todo: 1, added7: 0 } }]
+  const ferme = [SEIZE[0]!, { ...row('ol-companion', []), progress: { done: 5, doing: 0, todo: 0, added7: 0 } }]
+  const s = await session($, on, { tour: () => ({ exitCode: 0, stdout: JSON.stringify(ouvert) }) })
+  await s.hud('lots')
+  expect((await s.draw(70, 30, 'terminal')).text).toMatch(/^[▮▯]{10} 4\/5 {2}1 lot non clos$/m)
+  s.tour.current = () => ({ exitCode: 0, stdout: JSON.stringify(ferme) })
+  await s.advance(61_000)
+  const closed = (await s.draw(70, 30, 'terminal')).text
+  expect(closed).toMatch(/^▮{10} 5\/5 {2}tous clos$/m)
+  expect(closed).not.toMatch(/4\/5/) // la lecture d'avant ne reste pas à côté de la nouvelle
+  s.tour.current = () => ({ exitCode: 0, stdout: JSON.stringify(ouvert) })
+  await s.advance(61_000)
+  const reopened = (await s.draw(70, 30, 'terminal')).text
+  expect(reopened).toMatch(/^[▮▯]{10} 4\/5 {2}1 lot non clos$/m)
+  expect(reopened).not.toMatch(/tous clos/)
+})
+
+test('L1171 — « tous clos » ne se dit que d’un projet sans aucun lot ouvert au tour et sans reste à l’avancement : une sous-tâche ouverte, un avancement qui a un reste, un plan vide ne le disent pas', async ($, on) => {
+  const cas = [
+    { ...row('taches', [lot('T1/1', 'todo', { parent: 'T1' })]), progress: { done: 1, doing: 0, todo: 0, added7: 0 } }, // sous-tâche ouverte d'un lot clos
+    { ...row('reste', []), progress: { done: 2, doing: 0, todo: 1, added7: 0 } }, // avancement qui dit un reste (tour incohérent)
+    { ...row('vide', []), progress: { done: 0, doing: 0, todo: 0, added7: 0 } }, // plan sans lot
+  ]
+  const s = await session($, on, { tour: () => ({ exitCode: 0, stdout: JSON.stringify(cas) }) })
+  await s.hud('lots')
+  const { text } = await s.draw(70, 30, 'terminal')
+  expect(text).toMatch(/ordre des projets/)
+  expect(text).not.toMatch(/tous clos/)
+  for (const figures of ['1/1', '2/3', '0/0']) expect(text).toMatch(new RegExp(`^[▮▯]{10} ${figures} {2}0 lot non clos$`, 'm'))
+})
+
+test('L1171 — deux projets, 12 lignes, six livraisons : l’ordre des projets passe avant le détail des livraisons, replié en une ligne ; l’arbre garde son lot en cours', async ($, on) => {
+  const many = JSON.stringify(Array.from({ length: 6 }, (_, i) => ({ project: `p${i}`, day: '1970-01-01', sha: 'abcdef0', status: 'verte', green: '1970-01-01' })))
+  const s = await session($, on, { last: () => many })
+  await s.advance(5_000)
+  await s.hud('lots')
+  await s.advance(5_000)
+  const { texts, text } = await s.draw(100, 12)
+  expect(text).toMatch(/ordre des projets/)
+  expect(texts.filter(t => /^✔ p\d/.test(t))).toHaveLength(0)
+  expect(text).toMatch(/^Dernière livraison/m)
+  expect(texts.some(t => /L401/.test(t))).toBe(true)
+})
+
+test('L1171 (revue, Codex 1) — dix projets de 21 lots repliés, 20 lignes : déplier p0 ne le fait pas disparaître derrière l’ordre des projets ; son nom et un de ses lots restent', async ($, on) => {
+  const dix = Array.from({ length: 10 }, (_, p) => row(`p${p}`, Array.from({ length: 21 }, (_, i) => lot(`P${p}L${i + 1}`))))
+  const s = await session($, on, { tour: () => ({ exitCode: 0, stdout: JSON.stringify(dix) }) })
+  await s.hud('lots')
+  // tout replié, l'ordre des projets a sa place : la règle ne le retire pas sans raison
+  for (const surface of ['terminal', 'desktop'] as const) expect([surface, /ordre des projets/.test((await s.draw(100, 20, surface)).text)]).toEqual([surface, true])
+  await s.press('p0')
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const { text } = await s.draw(100, 20, surface)
+    expect([surface, /^▾ p0$/m.test(text)]).toEqual([surface, true])
+    expect([surface, /P0L\d+/.test(text)]).toEqual([surface, true])
+  }
+})
+
+test('L1171 (revue) — sans l’ordre des projets (terminal trop court, mobile) : chaque projet fini a sa ligne et sa barre pleine, ou il est compté ; jamais perdu sans un mot', async ($, on) => {
+  const s = await session($, on, { last: () => LAST_SEIZE, banc: BANC5, tour: () => ({ exitCode: 0, stdout: JSON.stringify(SEIZE) }) })
+  await s.advance(5_000)
+  await s.hud('lots')
+  await s.advance(5_000)
+  const finis = SEIZE.filter(r => r.lots.length === 0)
+  const cas: [number, 'terminal' | 'mobile'][] = [[25, 'terminal'], [45, 'mobile'], ...Array.from({ length: 51 }, (_, i): [number, 'terminal' | 'mobile'] => [10 + i, i % 2 ? 'terminal' : 'mobile'])]
+  for (const [rows, surface] of cas) {
+    const { text } = await s.draw(100, rows, surface)
+    if (/ordre des projets/.test(text)) continue
+    const montres = finis.filter(r => (text.match(treeBar(r))?.length ?? 0) === 1).length
+    expect({ rows, surface, n: montres + closComptes(text) }).toEqual({ rows, surface, n: finis.length })
+    // une barre pleine : chaque projet fini montré a « ▮▮▮▮▮▮▮▮▮▮ n/n · tous clos »
+    for (const r of finis) if (text.match(treeBar(r))) expect(text).toMatch(new RegExp(`^ {2}▮{10} ${r.progress.done}/${r.progress.done} · tous clos$`, 'm'))
+  }
+  // à 25 lignes (scénario de la revue) et sur mobile à 45, chacun a sa barre : dans l'ordre des projets s'il est dessiné, sinon dans l'arbre
+  for (const [rows, surface] of [[25, 'terminal'], [45, 'mobile']] as const) {
+    const { text } = await s.draw(100, rows, surface)
+    expect({ rows, surface, montres: finis.filter(r => text.match(treeBar(r)) || text.match(barLine(r))).length }).toEqual({ rows, surface, montres: finis.length })
+  }
+  expect(/ordre des projets/.test((await s.draw(100, 45, 'mobile')).text)).toBe(false) // mobile : sans région Client, l'arbre seul
+})
+
+test('L1171 (revue) — trois livraisons rouges, 25 lignes : les décisions gardent leurs lignes et les projets finis la leur ou leur compte', async ($, on) => {
+  const rouges = JSON.stringify(SEIZE.slice(0, 3).map(r => ({ project: r.project, day: '1970-01-01', sha: 'abcdef0', status: 'rouge', green: null })))
+  const s = await session($, on, { last: () => rouges, tour: () => ({ exitCode: 0, stdout: JSON.stringify(SEIZE) }) })
+  await s.advance(5_000)
+  await s.hud('lots')
+  await s.advance(5_000)
+  for (const surface of ['terminal', 'mobile'] as const) {
+    const { text } = await s.draw(100, 25, surface)
+    if (/ordre des projets/.test(text)) continue
+    const finis = SEIZE.filter(r => r.lots.length === 0)
+    expect({ surface, n: finis.filter(r => text.match(treeBar(r))).length + closComptes(text) }).toEqual({ surface, n: finis.length })
+  }
+})
+
+test('L1171 (D-67) — le titre dit la version du mod (son plugin.json) et celle du cadence en service avec le sha court de sa copie', async ($, on) => {
+  const s = await session($, on)
+  await s.hud('lots')
+  for (const surface of ['terminal', 'desktop', 'mobile'] as const) {
+    const { texts } = await s.draw(140, 30, surface)
+    expect([surface, texts.some(t => /^Lots .*cadence-hud 0\.9\.1 · cadence 3\.2\.1 \(64f1bb5\)$/.test(t))]).toEqual([surface, true])
+  }
+})
+
+test('L1171 (D-67) — version relue avec le tour : une mise en service pendant la session se voit au tour suivant ; une lecture en échec ne laisse pas l’ancienne', async ($, on) => {
+  const s = await session($, on)
+  await s.hud('lots')
+  expect((await s.draw(140, 30)).text).toContain('cadence 3.2.1 (64f1bb5)')
+  s.versions.current = () => ({ exitCode: 0, stdout: JSON.stringify({ version: '3.3.0', service: 'abcdef012345', enService: true }) })
+  s.tour.current = () => ({ exitCode: 0, stdout: JSON.stringify([...TOUR, row('neuf', [lot('N1')])]) }) // un plan qui change : le tour relit
+  await s.advance(61_000)
+  const apres = (await s.draw(140, 30)).text
+  expect(apres).toContain('cadence 3.3.0 (abcdef0)')
+  expect(apres).not.toContain('64f1bb5')
+  s.versions.current = () => ({ exitCode: 1, stdout: '' })
+  s.tour.current = () => ({ exitCode: 0, stdout: JSON.stringify(TOUR) })
+  await s.advance(61_000)
+  const echec = (await s.draw(140, 30)).text
+  expect(echec).toContain('cadence-hud 0.9.1 · cadence ?')
+  expect(echec).not.toContain('3.3.0')
+  s.versions.current = () => ({ deny: 'délai dépassé' })
+  s.tour.current = () => ({ exitCode: 0, stdout: JSON.stringify([...TOUR, row('neuf', [lot('N1')])]) })
+  await s.advance(61_000)
+  expect((await s.draw(140, 30)).text).toContain('cadence-hud 0.9.1 · cadence ?')
+})
+
+test('L1171 (D-67) — le cadence du PATH n’est pas la copie en service : le titre le dit au lieu d’un sha ; plugin.json illisible : « cadence-hud ? »', async ($, on) => {
+  const s = await session($, on, {
+    versions: () => ({ exitCode: 0, stdout: JSON.stringify({ version: '3.2.1', service: '64f1bb51fd30', enService: false }) }),
+    manifest: () => new Error('EACCES'),
+  })
+  await s.hud('lots')
+  const { text } = await s.draw(140, 30)
+  expect(text).toContain('cadence-hud ? · cadence 3.2.1 (hors service)')
+  expect(text).not.toContain('64f1bb5')
+})
+
+test('L1171 (D-67) — un plugin.json sans version : « cadence-hud ? », jamais une version recopiée', async ($, on) => {
+  const s = await session($, on, { manifest: () => '{"name":"cadence-hud"}' })
+  await s.hud('lots')
+  expect((await s.draw(140, 30)).text).toContain('cadence-hud ? · cadence 3.2.1 (64f1bb5)')
 })

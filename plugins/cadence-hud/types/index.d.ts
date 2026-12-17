@@ -295,6 +295,10 @@ declare module 'claude-code' {
       lotsLast: LastDelivery[]
       /** Heure (ms) de la dernière lecture réussie du panneau des lots. */
       lotsAt: number
+      /** L1171 (D-67) : la version du mod lue dans son plugin.json à l'ouverture de la session ; null tant qu'elle n'est pas lue ou si elle est illisible. */
+      modVersion: string | null
+      /** L1171 (D-67) : la version du cadence du PATH, le sha de la copie en service et si le PATH en est ; relue avec le tour ; null avant la première lecture. */
+      cadenceVersions: { version?: string; service?: string; enService?: boolean } | null
       /** L996 : le panneau des machines (`/hud machines`) : la dernière lecture des autres machines ; null avant la première. */
       machinesBoard: MachinesBoard | null
       /** L888 : le panneau cadence (`/hud panneau`) : la dernière lecture de ses sources ; null avant la première. */

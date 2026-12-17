@@ -1,5 +1,7 @@
 import type { ClientModule } from 'claude-code'
 
+import { NAME_SLACK } from './libelles'
+
 // ── L449 : l'ordre des projets dans le panneau, réordonnable à la souris (glisser-déposer) et au clavier (Alt+↑ / Alt+↓) ──
 // Région Client : elle ne connaît que ses lignes (un nom, un détail) ; le dépôt est posté au module de hooks, qui contrôle la demande et lance cadence.
 
@@ -62,7 +64,7 @@ const List: ClientModule<Props, State> = (props, surface) => {
     if (dragging && i === hover) return { glyph: hover > held ? '⇣' : '⇡', color: 'claude' }
     return projects[i]!.name === state.selected ? { glyph: '▸', color: 'claude' } : undefined
   }
-  const nameWidth = Math.max(0, ...projects.map(p => p.name.length))
+  const nameWidth = Math.max(0, ...projects.map(p => p.name.length)) + NAME_SLACK // L1171 : la marge, qu'une police proportionnelle ne coupe pas le plus long nom
   return (
     <Box flexDirection="column" width="100%">
       {projects.map((p, i) => {

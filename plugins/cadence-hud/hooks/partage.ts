@@ -29,3 +29,12 @@ export const partage = (corps: number, arbre: number, tailles: Readonly<Record<B
 /** Les lignes d'un bloc pour la hauteur que le partage lui laisse : toutes, sa ligne repliée, ou rien. */
 export const lignesDuBloc = <T>(toutes: readonly T[], repliee: T | undefined, hauteur: number): T[] =>
   hauteur >= toutes.length ? [...toutes] : hauteur >= 1 && repliee !== undefined ? [repliee] : []
+
+/** L1171 (D-65) : la part qui fait place à l'ordre des projets (`ordre` lignes : son titre et une ligne par projet) après celle de l'arbre (L712) et avant le détail
+ *  des livraisons et du banc, repliés pour lui en une ligne (jamais moins) ; les décisions restent entières. `undefined` si l'arbre et l'ordre n'y tiennent pas ensemble. */
+export const partageAvecOrdre = (corps: number, arbre: number, ordre: number, tailles: Readonly<Record<Bloc, number>>): Record<Bloc, number> | undefined => {
+  if (ordre <= 0) return undefined
+  const planchers = { decisions: tailles.decisions, livraisons: Math.min(1, tailles.livraisons), banc: Math.min(1, tailles.banc) }
+  const part = partage(corps, arbre + ordre, tailles, planchers)
+  return corps - CEDENT.reduce((n, b) => n + part[b], 0) >= arbre + ordre ? part : undefined
+}

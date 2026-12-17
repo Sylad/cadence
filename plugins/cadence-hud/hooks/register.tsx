@@ -21,9 +21,12 @@ import { lotRow } from './lot-row'
 import { hudArgument, registerMachines } from './machines-pane'
 import { registerCadence } from './cadence-pane'
 import { readBoard } from './tour'
-import { CEDENT, lignesDuBloc, partage } from './partage'
-import type { Bloc } from './partage'
-import { besoinArbre, buildPanel, ellipsize, horsVue, isFolded, moreKey, moreText, movedText, parseMoveAsk, parseProjectMoveAsk,
+import { labelBoxOf, projectLabel } from './libelles'
+import { lignesDuBloc } from './partage'
+import { aucunLot, ligneDetail, pasLaPlace, repartition } from './repartition'
+import { parseManifestVersion, parseVersions, VERSIONS, versionsText } from './versions'
+import type { Versions } from './versions'
+import { buildPanel, ellipsize, horsVue, isFolded, moreKey, moreText, movedText, parseMoveAsk, parseProjectMoveAsk,
   parseToggleAsk, planMove, priorityArgv, projectDetail, projectProgress, projectDir, projectsOf, rankerOf, readStamp, refusalReason } from './lots'
 import type { PanelLot } from './lots'
 
@@ -66,6 +69,9 @@ const lotsDeliveries = atom({ plugin: 'cadence-hud', key: 'lotsDeliveries' } as 
 /** La dernière livraison de chaque projet (L415), lue du journal de `cadence deliver` avec les livraisons en échec. */
 const lotsLast = atom({ plugin: 'cadence-hud', key: 'lotsLast' } as const, [])
 const lotsAt = atom({ plugin: 'cadence-hud', key: 'lotsAt' } as const, 0)
+// L1171 (D-67) : les versions de la ligne de titre du panneau des lots
+const modVersion = atom({ plugin: 'cadence-hud', key: 'modVersion' } as const, null as string | null)
+const cadenceVersions = atom({ plugin: 'cadence-hud', key: 'cadenceVersions' } as const, null as Versions | null)
 const error = atom({ plugin: 'cadence-hud', key: 'error' } as const, null)
 const banc = atom({ plugin: 'cadence-hud', key: 'banc' } as const, null)
 const enCours = atom({ plugin: 'cadence-hud', key: 'enCours' } as const, null)
@@ -146,6 +152,9 @@ export const register: Register = on => {
     }
     tourSignature = undefined
     resetJour(jour)
+    // L1171 (D-67) : la version du mod, celle de son plugin.json (que `cadence release` relève), lue une fois par session ; illisible : « ? », jamais une version recopiée
+    const manifest = await $.fs.read(`${$.plugin.root}/.claude-plugin/plugin.json`).then(t => (typeof t === 'string' ? t : ''), () => '')
+    await update($, modVersion, () => parseManifestVersion(manifest))
     // Une session démarre sans commande d'arrière-plan ; un rechargement à chaud du mod aussi (il refait session.start) :
     // le compte repart de zéro plutôt que de garder des identifiants dont la fin ne reviendra jamais (vu 08-10 : « 3 cmd »).
     await update($, commands, () => [])
@@ -300,6 +309,9 @@ export const register: Register = on => {
         await update($, lotsBoard, () => r.board)
         await update($, lotsAt, () => at)
         boardGen = gen
+        // L1171 (D-67) : les versions relues avec le tour, qu'une mise en service pendant la session se voie au tour suivant ; un échec ne laisse pas l'ancienne lecture
+        const v = await $.process.run(['python3', '-I', '-c', VERSIONS], { timeoutMs: 4_000 }).catch(() => undefined)
+        await update($, cadenceVersions, () => (v && v.exitCode === 0 ? parseVersions(v.stdout) : {}))
         // L855 : le temps habituel d'un lot (L414) se lisait dans le journal de la vague vivante ; sans vague, il n'est plus lu (le panneau n'a plus de lot de vague en cours).
       } catch {
         // readBoard ne rejette pas : seule une écriture d'état rejette, le module déchargé pendant la lecture (rechargement, fin de session) ; plus rien à dire
@@ -737,9 +749,9 @@ export const register: Register = on => {
 
   // Le panneau des lots (L401) : lecture seule, l'arbre des lots non clos de chaque projet du dossier (lead tour --json).
   on('ui.render', { component: 'Pane', requestId: LOTS_PANE }, async ($, e) => {
-    const [board, failure, readAt, at, folds, views, notice, deliveries, latest, bench, runsNow] = await Promise.all([
+    const [board, failure, readAt, at, folds, views, notice, deliveries, latest, bench, runsNow, hudVersion, versions] = await Promise.all([
       read($, lotsBoard), read($, lotsFailure), read($, lotsAt), read($, now), read($, lotsFolds), read($, lotsViews), read($, lotsNotice),
-      read($, lotsDeliveries), read($, lotsLast), read($, banc), read($, shownRuns),
+      read($, lotsDeliveries), read($, lotsLast), read($, banc), read($, shownRuns), read($, modVersion), read($, cadenceVersions),
     ])
     const table = $.ui.resolve(e)
     const { Box, Text, Button } = table
@@ -750,7 +762,7 @@ export const register: Register = on => {
       <Text key="header" wrap="truncate-end">
         <Text bold>Lots</Text>
         <Text dimColor>
-          {'  '}{Client ? 'glisser un lot, ou Alt+↑ / Alt+↓' : 'lecture seule'}{readStamp(board, readAt, failure)}
+          {'  '}{Client ? 'glisser un lot, ou Alt+↑ / Alt+↓' : 'lecture seule'}{readStamp(board, readAt, failure)}{`  ${versionsText(hudVersion, versions)}`}
         </Text>
       </Text>
     )
@@ -776,22 +788,12 @@ export const register: Register = on => {
     const benchDetail = bench && bench.length > 0 ? bancDetail(bench) : []
     const { lines: benchLines, folded: benchFolded } = benchOf(benchDetail, bench?.length ?? 0)
 
-    // le partage de la hauteur (L712) : l'arbre des lots d'abord ; tant qu'il n'a pas de quoi montrer ses projets en cours, le banc, les livraisons puis les décisions
-    // se replient en une ligne, puis cèdent cette ligne, dans cet ordre
+    // le partage de la hauteur (L712, L717) et la place de l'ordre des projets (L1171) : repartition.ts
     // L687 : les lots que joue un run vivant de cadence run (le dossier de son dépôt fait le projet, comme pour une vague)
     const runLots = runLotsOf(runsNow)
     const panelInput = board && !board.outdated ? { rows: board.rows, columns, folds, views, runs: runLots } : undefined
-    const treeNeed = panelInput ? besoinArbre(panelInput, bodyRows) : 1
     const tailles = { decisions: decisions.lines.length, livraisons: shipped.lines.length, banc: benchLines.length }
-    const cede = partage(bodyRows, treeNeed, tailles)
-    // L717 : le dernier verdict du banc (la bande ne le montre pas panneau ouvert) garde sa ligne repliée, les autres blocs cédant la leur avant elle, mais seulement si
-    // l'arbre a encore sa part : dans la hauteur qui lui reste, un lot et tous ses lots en cours (L712) ; sinon elle cède sa place, comme avant
-    const garde = cede.banc === 0 && benchLines.length > 0 && panelInput ? partage(bodyRows, treeNeed, tailles, { banc: 1 }) : undefined
-    const arbreEntier = (h: Record<Bloc, number>) => {
-      const panel = buildPanel({ ...panelInput!, height: bodyRows - CEDENT.reduce((n, b) => n + h[b], 0) })
-      return panel.lines.length > 0 && panel.enCours === 0
-    }
-    const share = garde && arbreEntier(garde) ? garde : cede
+    const { share, ordered, orderNeed } = repartition(bodyRows, panelInput, tailles, Client !== undefined)
     const rouges = deliveryRows.filter(r => r.status === 'rouge').length
     const decisionLines = lignesDuBloc(decisions.lines, decisions.lines[0], share.decisions)
     const shippedLines = lignesDuBloc(shipped.lines, shippedFolded(shipped.lines[0], rouges, columns), share.livraisons)
@@ -831,22 +833,22 @@ export const register: Register = on => {
     } else if (board === null) {
       body = failure ? message(`Lots illisibles : cadence lead tour, ${failure}. Nouvelle lecture dans une minute.`, 'error') : message('Lecture des plans…', 'subtle')
     } else {
-      // l'ordre des projets (L449) : une région de plus, une ligne par projet (et son titre), quand il y a un ordre à ranger (deux projets au moins) ;
-      // elle prend ses lignes sur l'arbre et ne vient que s'il lui reste de quoi montrer le nom de chaque projet et un lot (2 lignes par projet), et ce que l'arbre demande (L712)
+      // l'ordre des projets (L449) : une région de plus, son titre et une ligne par projet, quand le partage lui a fait sa place (L1171, plus haut)
+      // D-1, suite de L716 : chaque projet de l'ordre porte sa barre d'avancement ; sans lui, la barre est sur la ligne du projet dans l'arbre (jamais deux fois, jamais dans la bande)
       const ranked = projectsOf(board.rows)
       const room = bodyRows - decisionLines.length - shippedLines.length - benchShown.length
-      const showOrder = Client !== undefined && ranked.length >= 2 && room - (ranked.length + 1) >= Math.max(2 * ranked.length + 1, treeNeed)
-      // D-1, suite de L716 : chaque projet de l'ordre porte sa barre d'avancement ; c'est le seul endroit où elle est dessinée (la bande ne la montre plus)
-      const order = showOrder && (
-        <Client key="projects" module="./projects-list.tsx" props={{ projects: ranked.map(r => ({ name: r.project, detail: projectDetail(r), ...projectProgress(r) })) }} width="100%" />
-      )
-      const orderRows = order ? ranked.length + 1 : 0
-      const panel = buildPanel({ ...panelInput!, height: room - orderRows })
-      // « aucun lot » ne se dit que d'un dossier sans lot non clos ; un arbre qui a des lots mais pas la place d'en montrer un le dit, et compte ses lots en cours (L712)
-      if (panel.lines.length === 0) {
-        body = !board.rows.some(r => r.error || (r.lots && r.lots.length > 0))
-          ? message('Aucun lot non clos dans les projets de ce dossier.', 'subtle')
-          : message(`Pas la place de montrer un lot${panel.enCours > 0 ? ` (${horsVue({ more: panel.enCours, enCours: panel.enCours }).slice(2)})` : ''} : agrandir le panneau.`, 'error')
+      const order = ordered && Client && [
+        <Text key="order" dimColor wrap="truncate-end">
+          ordre des projets (priority:) — glisser, ou Alt+↑ / Alt+↓
+        </Text>,
+        <Client key="projects" module="./projects-list.tsx" props={{ projects: ranked.map(r => ({ name: r.project, detail: projectDetail(r), ...projectProgress(r) })) }} width="100%" />,
+      ]
+      const panel = buildPanel({ ...panelInput!, height: room - (order ? orderNeed : 0), finis: !order })
+      // « aucun lot » ne se dit que d'un dossier sans lot non clos (ses projets finis gardent leur ligne au-dessus, L1171) ; un arbre qui a des lots mais pas la place
+      // d'en montrer un le dit (pasLaPlace)
+      const manque = pasLaPlace(panel, board.rows, Boolean(order))
+      if (manque) {
+        body = message(manque, 'error')
       } else {
         // une région Client par projet : on ne réordonne qu'à l'intérieur de son projet
         const rows: RenderChildren[] = []
@@ -865,6 +867,7 @@ export const register: Register = on => {
           )
           run = []
         }
+        const labelBox = labelBoxOf(panel.lines, Boolean(order))
         panel.lines.forEach((line, i) => {
           if (line.kind === 'lot') {
             run.push(line)
@@ -888,15 +891,18 @@ export const register: Register = on => {
           const progress = order ? undefined : projectProgress(board.rows.find(r => r.project === line.name) ?? { project: line.name, error: '' })
           rows.push(
             <Box key={`p${i}`} flexDirection="row">
-              {line.folded === undefined ? (
-                <Text bold wrap="truncate-end">
-                  {line.name}
-                </Text>
-              ) : (
-                <Button key={`fold:${line.name}`} plain onPress={() => void toggleFold($, line.name)}>
-                  {`${line.folded ? '▸' : '▾'} ${line.name}`}
-                </Button>
-              )}
+              {/* L1171 : le libellé dans une boîte de la largeur du plus long, toutes les barres de l'arbre commencent à la même colonne */}
+              <Box key={`label:${line.name}`} {...labelBox} flexShrink={0}>
+                {line.folded === undefined ? (
+                  <Text bold wrap="truncate-end">
+                    {line.name}
+                  </Text>
+                ) : (
+                  <Button key={`fold:${line.name}`} plain onPress={() => void toggleFold($, line.name)}>
+                    {projectLabel(line)}
+                  </Button>
+                )}
+              </Box>
               {line.error ? (
                 <Text color="error" wrap="truncate-end">
                   {'  '}
@@ -907,7 +913,7 @@ export const register: Register = on => {
                   {'  '}
                   {progress && <Text color={progress.color}>{progress.bar.replace(/▯/g, '')}</Text>}
                   {progress && `${progress.bar.replace(/▮/g, '')} ${progress.figures} · `}
-                  {line.count} lot{line.count > 1 ? 's' : ''} non clos{line.folded ? ` · ${line.doing} en cours` : ''}
+                  {ligneDetail(line, board.rows.find(r => r.project === line.name))}
                 </Text>
               )}
             </Box>,
@@ -916,19 +922,15 @@ export const register: Register = on => {
         flush()
         body = (
           <Box key="tree" flexDirection="column">
-            {order && (
-              <Text key="order" dimColor wrap="truncate-end">
-                ordre des projets (priority:) — glisser, ou Alt+↑ / Alt+↓
-              </Text>
-            )}
             {order}
             {rows}
-            {/* ce qui manque, les lots en cours d'abord (L712) : jamais un lot en cours absent sans une ligne qui le compte */}
-            {panel.more > 0 && (
+            {/* ce qui manque, les lots en cours d'abord (L712) : jamais un lot en cours absent sans une ligne qui le compte ; ni un projet fini sans sa ligne (L1171) */}
+            {(panel.more > 0 || panel.closHors > 0) && (
               <Text dimColor={panel.enCours === 0} color={panel.enCours > 0 ? 'warning' : undefined} wrap="truncate-end">
                 {horsVue(panel)}
               </Text>
             )}
+            {aucunLot(board.rows) && message('Aucun lot non clos dans les projets de ce dossier.', 'subtle')}
           </Box>
         )
       }

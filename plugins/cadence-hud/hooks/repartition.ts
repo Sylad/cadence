@@ -5,7 +5,6 @@ import { besoinArbre, buildPanel, horsVue } from './lots'
 import type { Panel, PanelInput } from './lots'
 import { CEDENT, partage, partageAvecOrdre } from './partage'
 import type { Bloc } from './partage'
-import { projectsOf } from './projets'
 
 export type Repartition = { share: Record<Bloc, number>; ordered: boolean; orderNeed: number }
 
@@ -16,7 +15,9 @@ export type Repartition = { share: Record<Bloc, number>; ordered: boolean; order
  * qui lui reste, un lot, tous ses lots en cours (L712) et chaque projet fini (L1171) ; sinon elle cède sa place, comme avant.
  * L1171 (D-65) : l'ordre des projets (L449), chaque projet du tour et sa barre, passe après l'arbre et avant le détail des livraisons et du banc (repliés pour lui en
  * une ligne). Il ne vient que si l'arbre garde, dans ce qui reste, tous ses lots en cours et, s'il a des lots, au moins un lot : un projet déplié ne perd pas ses lots
- * pour lui (Codex, revue de L1171 : dix projets repliés, p0 déplié, 20 lignes).
+ * pour lui (Codex, revue de L1171 : dix projets repliés, p0 déplié, 20 lignes). L1205 : ni un projet que la personne a déplié (`folds`) et qui montre un lot dans
+ * l'arbre sans l'ordre (second avis Codex : six projets de 21 lots, p0 puis p1 dépliés, 19 lignes : l'ordre faisait disparaître p1). Un projet déplié par défaut que
+ * l'arbre coupe à la fin reste compté dans « … +N lots de plus », sous l'ordre qui montre sa barre.
  */
 export const repartition = (corps: number, input: Omit<PanelInput, 'height'> | undefined, tailles: Readonly<Record<Bloc, number>>, client: boolean): Repartition => {
   const hauteur = (h: Record<Bloc, number>) => corps - CEDENT.reduce((n, b) => n + h[b], 0)
@@ -24,29 +25,49 @@ export const repartition = (corps: number, input: Omit<PanelInput, 'height'> | u
   const cede = partage(corps, besoinFinis, tailles)
   const orderNeed = orderNeedOf(input?.rows, client)
   if (!input) return { share: cede, ordered: false, orderNeed }
-  const avecOrdre = partageAvecOrdre(corps, besoinArbre(input, corps), orderNeed, tailles)
-  if (avecOrdre && ordreTient(buildPanel({ ...input, height: hauteur(avecOrdre) - orderNeed }), input)) return { share: avecOrdre, ordered: true, orderNeed }
   const garde = cede.banc === 0 && tailles.banc > 0 ? partage(corps, besoinFinis, tailles, { banc: 1 }) : undefined
-  return { share: garde && arbreEntier(buildPanel({ ...input, height: hauteur(garde), finis: true })) ? garde : cede, ordered: false, orderNeed }
+  const sansOrdre = garde && arbreEntier(buildPanel({ ...input, height: hauteur(garde), finis: true })) ? garde : cede
+  const avecOrdre = partageAvecOrdre(corps, besoinArbre(input, corps), orderNeed, tailles)
+  const sans = buildPanel({ ...input, height: hauteur(sansOrdre), finis: true })
+  if (avecOrdre && ordreTient(buildPanel({ ...input, height: hauteur(avecOrdre) - orderNeed }), input, sans)) {
+    return { share: avecOrdre, ordered: true, orderNeed }
+  }
+  return { share: sansOrdre, ordered: false, orderNeed }
 }
 
 /** L'arbre que garde le banc replié (L717) : une ligne au moins, aucun lot en cours absent, aucun projet fini sans sa ligne (L1171). */
 const arbreEntier = (panel: Panel): boolean => panel.lines.length > 0 && panel.enCours === 0 && panel.closHors === 0
 
-/** L'arbre que laisse l'ordre des projets : tous ses lots en cours et, quand il a des lots, un lot au moins. */
-const ordreTient = (panel: Panel, input: Omit<PanelInput, 'height'>): boolean => {
+/**
+ * L'arbre que laisse l'ordre des projets : tous ses lots en cours, quand il a des lots un lot au moins, et (L1205) un lot de chaque projet que la personne a déplié
+ * et qui en montre un dans `sans`, l'arbre sans l'ordre : déplier un projet ne le fait pas disparaître.
+ */
+const ordreTient = (panel: Panel, input: Omit<PanelInput, 'height'>, sans: Panel): boolean => {
   if (panel.enCours > 0) return false
+  const montres = projetsAvecUnLot(panel)
+  if ([...projetsAvecUnLot(sans)].some(p => input.folds?.[p] === false && !montres.has(p))) return false
   return panel.lines.some(l => l.kind !== 'project') || !buildPanel({ ...input, height: Infinity }).lines.some(l => l.kind !== 'project')
 }
 
+/** Les projets de l'arbre qui montrent au moins un de leurs lots (le nom est le dossier du projet, unique au tour) : un lot suit toujours la ligne de son projet. */
+const projetsAvecUnLot = (panel: Panel): Set<string> => {
+  const out = new Set<string>()
+  let projet: string | undefined
+  for (const l of panel.lines) {
+    if (l.kind === 'project') projet = l.name
+    else if (l.kind === 'lot' && projet !== undefined) out.add(projet)
+  }
+  return out
+}
+
 /**
- * Ce que dit un arbre qui a des lots mais pas la place d'en montrer un : il compte ses lots en cours (L712) et, sans l'ordre des projets, ses projets finis (L1171).
+ * Ce que dit un arbre qui a des lots mais pas la place d'en montrer un : il compte ses lots en cours (L712) et, sans l'ordre des projets, ses projets finis qui n'ont pas tenu (L1171, L1205).
  * Rien quand l'arbre montre une ligne qui n'est pas celle d'un projet fini, ou quand le dossier n'a aucun lot non clos.
  */
-export const pasLaPlace = (panel: Panel, rows: readonly LotsRow[], ordered: boolean): string | undefined => {
+export const pasLaPlace = (panel: Panel, rows: readonly LotsRow[]): string | undefined => {
   if (aucunLot(rows) || panel.lines.some(l => l.kind !== 'project' || !l.clos)) return undefined
-  const finis = ordered ? 0 : projectsOf(rows).filter(r => !r.error && (r.lots ?? []).length === 0).length
-  const manque = panel.enCours + finis > 0 ? ` (${horsVue({ more: panel.enCours, enCours: panel.enCours, closHors: finis }).slice(2)})` : ''
+  // L1205 : les projets finis que l'arbre montre gardent leur ligne au-dessus du message, seuls ceux qui n'ont pas tenu sont comptés (closHors)
+  const manque = panel.enCours + panel.closHors > 0 ? ` (${horsVue({ more: panel.enCours, enCours: panel.enCours, closHors: panel.closHors }).slice(2)})` : ''
   return `Pas la place de montrer un lot${manque} : agrandir le panneau.`
 }
 

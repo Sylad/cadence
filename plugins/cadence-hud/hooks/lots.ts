@@ -443,7 +443,8 @@ const chaine = (meta: readonly Meta[], pris: ReadonlySet<number>, i: number): nu
  * La coupe « en cours d'abord » (L712), dans `budget` lignes : chaque ligne prioritaire (Meta.prio), dans l'ordre d'affichage et avec le nom de son projet, avant toute autre ligne de n'importe quel projet ;
  * puis, seulement si toutes ont tenu, le reste dans l'ordre, tant qu'il tient. Un nom de projet sans aucune de ses lignes n'apprend rien ; un bouton « + N lots » suit un lot gardé de son projet. `seulPrio` : s'arrêter après les prioritaires.
  */
-const enCoursDAbord = (lines: readonly Ligne[], meta: readonly Meta[], budget: number, seulPrio = false): { pris: Set<number>; used: number } => {
+type Pris = { pris: Set<number>; used: number }
+const enCoursDAbord = (lines: readonly Ligne[], meta: readonly Meta[], budget: number, seulPrio = false, finis = false): Pris => {
   const pris = new Set<number>()
   let used = 0
   const prendre = (i: number) => {
@@ -456,8 +457,9 @@ const enCoursDAbord = (lines: readonly Ligne[], meta: readonly Meta[], budget: n
   meta.forEach((m, i) => m.prio && prendre(i))
   // tant qu'une ligne prioritaire manque, aucune autre ne prend la place, pas même une ligne plus courte qui tiendrait
   if (seulPrio || meta.some((m, i) => m.prio && !pris.has(i))) return { pris, used }
-  // L1171 (D-65) : puis la ligne de chaque projet fini (sa barre), avant les autres lots
-  lines.forEach((l, i) => l.kind === 'project' && l.clos && prendre(i))
+  // L1171 (D-65) : puis la ligne de chaque projet fini (sa barre), avant les autres lots ; L1205 : sans l'ordre des projets (`finis`), la ligne de chaque projet,
+  // qui porte sa barre et son compte de lots non clos
+  lines.forEach((l, i) => l.kind === 'project' && (l.clos || finis) && prendre(i))
   lines.forEach((l, i) => {
     if (pris.has(i) || (l.kind === 'project' && !l.folded && !l.error && !l.clos)) return
     if (l.kind === 'more' && !lines.some((o, j) => o.kind === 'lot' && pris.has(j) && meta[j]!.head === meta[i]!.head)) return
@@ -486,7 +488,8 @@ export const buildPanel = (input: PanelInput): Panel => {
   const room = Math.max(1, input.height - 2)
   const total = lines.reduce((n, l) => n + l.height, 0)
   if (total <= room) return { lines: strip(lines), more: 0, enCours: 0, closHors: 0 }
-  const isFoldedLine = (l: PanelLine) => l.kind === 'project' && (!!l.folded || !!l.clos)
+  // L1205 : sans l'ordre des projets (`finis`), toute ligne de projet porte sa barre ; un projet déplié que la coupure traverse la garde, ses lots comptés dans « … +N »
+  const isFoldedLine = (l: PanelLine) => l.kind === 'project' && (!!l.folded || !!l.clos || !!input.finis)
   const tail = (from: number) => lines.slice(from).filter(isFoldedLine) // les projets repliés (et finis, L1171) après la coupure gardent leur ligne
   const closHors = (montrees: ReadonlySet<number>) => lines.filter((l, i) => l.kind === 'project' && l.clos && !montrees.has(i)).length
   // la ligne qui garde sa place quand la coupure traverse un projet, jamais coupée avec ses lots : le bouton « + N lots » / « moins » (après un lot gardé)
@@ -505,7 +508,8 @@ export const buildPanel = (input: PanelInput): Panel => {
   // des projets repliés plus nombreux que la place : on garde ce qui tient avec le pied, les lots des lignes retirées passent dans « … +N »
   const fits = shownLines.slice(0, Math.max(0, room - 1))
   const dropped = shownLines.slice(fits.length)
-  const droppedLots = dropped.reduce((n, l) => n + (l.kind === 'project' ? l.count : 0), 0)
+  // seuls les lots d'un projet replié ne sont pas des lignes : ceux d'un projet déplié retiré (L1205) sont déjà comptés avec les lignes coupées (cutLots)
+  const droppedLots = dropped.reduce((n, l) => n + (l.kind === 'project' && l.folded ? l.count : 0), 0)
   // un bouton coupé avec son projet cachait des lots qu'aucune ligne ne compte, sous-lots compris : ils passent dans « … +N » comme les autres
   const cutButtons = lines.slice(kept).filter(l => l.kind === 'more' && !keptBack.includes(l)).reduce((n, l) => n + hides(l), 0)
   // un lot replié que la coupure retire emporte ses descendants à toute profondeur, qui ne sont plus des lignes : ils passent dans « … +N » avec lui
@@ -517,7 +521,7 @@ export const buildPanel = (input: PanelInput): Panel => {
   }
 
   // la coupe laisserait un lot en cours sans ligne (L712, D-20) : les lots en cours d'abord, puis le reste ; ce qui manque est compté
-  const { pris } = enCoursDAbord(lines, meta, room - 1)
+  const { pris } = enCoursDAbord(lines, meta, room - 1, false, input.finis)
   const absents = lines.filter((_, i) => !pris.has(i))
   const more = absents.reduce((n, l) => n + (l.kind === 'lot' ? 1 + hides(l) : l.kind === 'project' ? (l.folded ? l.count : 0) : hides(l)), 0)
   return { lines: strip(lines.filter((_, i) => pris.has(i))), more, enCours: enCoursHors(meta, pris), closHors: closHors(pris) }
@@ -544,12 +548,14 @@ export const besoinArbre = (input: Omit<PanelInput, 'height'>, max: number): num
   const { lines, meta } = panelLines(input)
   if (lines.length === 0) return 1
   const total = lines.reduce((n, l) => n + l.height, 0)
-  let { used } = enCoursDAbord(lines, meta, Infinity, true)
+  let { pris, used } = enCoursDAbord(lines, meta, Infinity, true)
   if (used === 0) {
     const premiere = lines.findIndex(l => l.kind !== 'project' || l.folded || l.error)
-    used = premiere < 0 ? 0 : chaine(meta, new Set(), premiere).reduce((n, j) => n + lines[j]!.height, 0)
+    pris = new Set(premiere < 0 ? [] : chaine(meta, new Set(), premiere))
+    used = [...pris].reduce((n, j) => n + lines[j]!.height, 0)
   }
-  used += lines.filter(l => l.kind === 'project' && l.clos).length // L1171 : la ligne de chaque projet fini, que la coupe prend juste après les lots en cours
+  // L1171 : la ligne de chaque projet fini, que la coupe prend juste après les lots en cours ; L1205 : sans l'ordre (`finis`), celle de chaque projet
+  used += lines.filter((l, i) => l.kind === 'project' && (l.clos || input.finis) && !pris.has(i)).length
   return Math.min(max, total + 2, used + 3)
 }
 

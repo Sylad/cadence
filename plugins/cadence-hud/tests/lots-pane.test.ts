@@ -1947,6 +1947,48 @@ test('L1171 (revue, Codex 1) — dix projets de 21 lots repliés, 20 lignes : d�
   }
 })
 
+test('L1205 (Codex 1) — six projets de 21 lots, 19 lignes : déplier p0 puis p1 ne fait pas disparaître p1 ; chacun garde un lot, terminal et bureau', async ($, on) => {
+  const six = Array.from({ length: 6 }, (_, p) => row(`p${p}`, Array.from({ length: 21 }, (_, i) => lot(`P${p}L${i + 1}`))))
+  const s = await session($, on, { tour: () => ({ exitCode: 0, stdout: JSON.stringify(six) }) })
+  await s.hud('lots')
+  await s.press('p0')
+  // p0 seul déplié : l'ordre des projets garde sa place (p1 replié n'a pas de lot à perdre)
+  for (const surface of ['terminal', 'desktop'] as const) expect([surface, /ordre des projets/.test((await s.draw(100, 19, surface)).text)]).toEqual([surface, true])
+  await s.press('p1')
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const { text } = await s.draw(100, 19, surface)
+    expect([surface, /^▾ p1\b/m.test(text), /P1L\d+/.test(text), /P0L\d+/.test(text)]).toEqual([surface, true, true, true])
+    for (const p of ['p2', 'p3', 'p4', 'p5']) expect([surface, p, new RegExp(`^▸ ${p}\\b`, 'm').test(text)]).toEqual([surface, p, true])
+  }
+})
+
+const FINI_L1205 = (p: string) => ({ ...row(p, []), progress: { done: 3, doing: 0, todo: 0, added7: 0 } })
+const A_L1205 = { ...row('a', [lot('A1'), lot('A2'), lot('A3')]), progress: { done: 1, doing: 0, todo: 3, added7: 0 } }
+const QUATORZE_L1205 = Array.from({ length: 14 }, (_, i) => FINI_L1205(`f${i}`))
+
+test('L1205 (Codex 2) — 18 lignes, quatorze projets clos et un projet à trois lots libres : les quatorze barres et celle du projet, jamais « Pas la place »', async ($, on) => {
+  const s = await session($, on, { tour: () => ({ exitCode: 0, stdout: JSON.stringify([A_L1205, ...QUATORZE_L1205]) }) })
+  await s.hud('lots')
+  for (const surface of ['terminal', 'mobile'] as const) {
+    const { text } = await s.draw(100, 18, surface)
+    expect([surface, text.includes('Pas la place')]).toEqual([surface, false])
+    expect([surface, text.match(/^ {2}▮{10} 3\/3 · tous clos$/gm)?.length]).toEqual([surface, 14])
+    expect([surface, /^▾ a$/m.test(text) && /^ {2}[▮▯]{10} 1\/4 · 3 lots non clos$/m.test(text), /… \+3 lots de plus/.test(text)]).toEqual([surface, true, true])
+  }
+})
+
+test('L1205 (Codex 2) — quinze projets clos puis le projet à lots, 18 lignes : les barres qui tiennent restent, « Pas la place » se dit sous elles, la seizième comptée', async ($, on) => {
+  const s = await session($, on, { tour: () => ({ exitCode: 0, stdout: JSON.stringify([...QUATORZE_L1205, FINI_L1205('f14'), A_L1205]) }) })
+  await s.hud('lots')
+  const { text } = await s.draw(100, 18, 'terminal')
+  expect(text.match(/^ {2}▮{10} 3\/3 · tous clos$/gm)?.length).toBe(15)
+  expect(text).toMatch(/^Pas la place de montrer un lot : agrandir le panneau\.$/m)
+  // trop court pour une seule ligne : le message seul, qui compte les quinze projets clos
+  const court = (await s.draw(100, 3, 'terminal')).text
+  expect(court).toContain('Pas la place de montrer un lot (+15 projets tous clos non affichés) : agrandir le panneau.')
+  expect(court).not.toMatch(/tous clos$/m)
+})
+
 test('L1171 (revue) — sans l’ordre des projets (terminal trop court, mobile) : chaque projet fini a sa ligne et sa barre pleine, ou il est compté ; jamais perdu sans un mot', async ($, on) => {
   const s = await session($, on, { last: () => LAST_SEIZE, banc: BANC5, tour: () => ({ exitCode: 0, stdout: JSON.stringify(SEIZE) }) })
   await s.advance(5_000)

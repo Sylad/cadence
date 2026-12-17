@@ -7713,10 +7713,13 @@ lots:
     finished: 2026-12-17
   - id: L1204
     title: "Issue #83 (compte pro) : lead hold refuse un label qui nomme un lot vivant d'un AUTRE dépôt (les ids de lot sont par dépôt : L304 de canopy-geoserver bloque revue-L304-mapui). Ne comparer le lot qu'au sein du dépôt du label (--projet <dir>, ou dépôt nommé dans le label) ; un label qui nomme l'id du run reste refusé. Test : run L304 dans A ; hold revue-L304-B --projet B accepté, revue-L304 --projet A refusé."
-    status: todo
+    status: done
     estimate: 0.25
     quickwin: true
     created: 2026-12-17
+    review: { date: 2026-12-17, verdict: "conforme : revue auto eadd0970b821f28e9b2d55396c7dce316b519b0b (.cadence/revues/cadence-L1204.md), reporté sur main 4e784aee", commit: 171ce210848bd5e28bdb66a207b2ef13d061c68e, time: "15:17" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1205
     title: "Suite de L1171 (avis Codex, preuves rejouées par le lead le 17-12, tmp scratchpad preuve-L1171-1/2) : panneau /hud lots — (1) repartition.ts:39 : 19 lignes, 6 projets de 21 lots, déplier p0 puis p1 fait disparaître p1 de l'arbre ; (2) repartition.ts:47 : 18 lignes, 14 projets clos + 1 projet à 3 lots libres → « Pas la place de montrer un lot » au lieu des 14 barres. Preuves dans .cadence/revues/cadence-L1171.md (Second avis Codex) ; les rejouer en test."
     status: done

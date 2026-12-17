@@ -7763,9 +7763,12 @@ lots:
     finished: 2026-12-17
   - id: L1209
     title: "Ticket du compte pro (issue #84) : verify --gate ne garde que 10 lignes d'une étape rouge sans test nommé et supprime sa copie — la cause d'un échec (Maven multi-module) est perdue. Écrire la sortie entière de l'étape rouge dans un fichier détail (comme run.detail.txt, L938) et imprimer son chemin ; garder la copie au rouge (ou --garder) et imprimer son chemin. Test : étape rouge de 50 lignes sans nom de test → le fichier tient les 50 lignes, son chemin est imprimé, la copie existe encore au rouge. Commit avec « Fixes #84 »."
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-17
+    review: { date: 2026-12-17, verdict: "conforme : revue auto 4c42634e18d9245b055e6989f8be14afb6b3cffc (.cadence/revues/cadence-L1209.md), reporté sur main 4ac6a37c", commit: 4ac6a37cb3e64dcd33baabb94db3186744bf9e41, time: "16:40" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1210
     title: "Salle des machines, frise des phases (D-101, Sylvain 17-12) : animer la barre rayée de la phase en cours (templates/salle/salle.css:108, .st.on .pb>span) pour rendre l'écran plus vivant — les rayures défilent lentement vers la droite (background-position, une boucle sans saut, ~1,5 s par motif), seulement sur la phase en cours ; aucune animation sur une phase faite ou en attente ; mouvement réduit respecté (règle existante salle.css:179). Critères : 1) la phase en cours a une animation CSS active, mesurée par getComputedStyle(animationName) ≠ none ; 2) les autres phases n'en ont pas ; 3) avec prefers-reduced-motion: reduce, animationName = none ; 4) aucune autre règle de salle.css modifiée ; 5) perf non jugée dans Playwright (règle : vrai Chrome sur mini-blue, sinon « non vérifiée »)."
     status: done

@@ -7065,9 +7065,12 @@ lots:
     created: 2026-12-08
   - id: L1110
     title: "Écriture en attente « done <sous-tâche> » d'une sous-tâche jamais démarrée (état prevu) : refusée à chaque application, file bloquée en silence sur 6 runs maritime le 08-12 (B62/t1-t5). Le run doit poser start avant done, ou l'application jouer start puis done. Mesure : 0 écriture done restée en attente pour état prevu."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-08
+    review: { date: 2026-12-17, verdict: "conforme : revue auto 9dee2219b672d468130238c0b0e7fbf8d9b967b1 (.cadence/revues/cadence-L1110.md), reporté sur main 7d180c0d3", commit: 7d180c0d32789e06d82ffdb18a9d3fb78458e687, time: "11:27" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1111
     title: "Refus de raf done faute de verdict d'éval : le message doit nommer la commande « cadence eval <lot> ». Vécu 08-12 (L938) : npm run eval:plugin joué à tort, 1,54 $ perdus sans verdict. Mesure : aucun eval:plugin lancé après un tel refus."
     status: done

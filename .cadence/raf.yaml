@@ -7802,6 +7802,13 @@ lots:
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : src/salle/salle-etapes.ts, test/" }
+  - id: L1215
+    title: "Plan de plus d'1 Mo : cadence casse (vu le 17-12, raf.yaml 1 048 680 octets) — npm run service échoue « spawnSync git ENOBUFS » (scripts/mise-en-service.mjs:17, execFileSync git sans maxBuffer, défaut 1 Mio). Même défaut dans 10 fichiers qui lisent par git sans maxBuffer : scripts/golden-master.mjs, scripts/lot-de-config.mjs, scripts/mise-en-service.mjs, scripts/registre-etats.mjs, scripts/fusion-budget.mjs, src/spec-montee.ts, src/lead/essai-tour.ts, src/release/release.ts, src/release/release-suite.ts, src/inspect/inspect-read.ts. Corriger : un seul aide git avec maxBuffer large (comme src/git.ts:15, 1 Gio) réutilisé partout ; test : un plan de 2 Mo lu par mise-en-service et release sans erreur ; un test de garde qui échoue si un execFileSync/spawnSync de git sans maxBuffer réapparaît dans src/ ou scripts/."
+    status: todo
+    estimate: 0.25
+    created: 2026-12-17
+    notes:
+      - { date: 2026-12-17, text: "fichiers : les 10 cités, src/git.ts, test/" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

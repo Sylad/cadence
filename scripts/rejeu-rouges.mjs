@@ -6,11 +6,10 @@
 // JavaScript sans dépendance, comme scripts/etapes-porte.mjs : v2 l'importe hors de son rootDir.
 import { jouerSousPlafond, lignePlafondAtteint } from './plafond-memoire.mjs'; // le rejeu sous le plafond de la porte
 import { existsSync, readFileSync } from 'node:fs';
-import { availableParallelism, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { commandeDePartie, lirePorteTest } from './etapes-porte.mjs';
 import { lirePorteJouee } from './porte-rapide.mjs';
-import { workersSelonCharge } from './workers-charge.mjs';
+import { coeursPosesOuLus, workersSelonCharge } from './workers-charge.mjs';
 import {
   envSansAgent, failedTests, hasUnnamedFailure, isComposedGate, jestTestFiles, NO_TEST_RAN, nodeTestFiles, nodeTestRan, replayFile, replayRanFile, shellArg, stripAnsi,
 } from './rouges-porte.mjs';
@@ -172,8 +171,9 @@ function prouveVert(r, nom, c) {
  * (cœurs ÷ CADENCE_MAX_SESSIONS, 2 par défaut) ramenée aux cœurs que la charge laisse libres — le calcul de scripts/workers-charge.mjs ; un
  * testReplay qui écrit `--maxWorkers=$CADENCE_TEST_WORKERS` (celui de cadence) ne sort pas en erreur dans un run. Sans les variables d'agent
  * (`envSansAgent`, L1002) : sous le reporter « agent » de vitest ≥ 4.1, un fichier rejoué vert ne serait pas nommé, le vert jamais prouvé. */
-export function envRejeu(env, coeurs = availableParallelism(), charge = loadavg()[0]) {
-  return { ...envSansAgent(env), CADENCE_TEST_WORKERS: String(workersSelonCharge({ env, coeurs, charge }).workers) };
+export function envRejeu(env, coeurs, charge, coeursMachine) {
+  const w = workersSelonCharge({ env, ...coeursPosesOuLus({ coeurs, charge, coeursMachine }) }); // L1213 : sous un quota, la charge se compare à la machine
+  return { ...envSansAgent(env), CADENCE_TEST_WORKERS: String(w.workers) };
 }
 
 /** Les workers du rejeu d'un fichier en cours lors d'une erreur de l'appel interne de vitest (L1024) : un seul, la charge qui l'a fait expirer en moins. */

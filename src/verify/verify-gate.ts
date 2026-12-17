@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
-import { availableParallelism, loadavg, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PorteConfig } from '../porte/porte-config.js';
 import type { VerifyConfig } from './verify-config.js';
@@ -12,7 +12,7 @@ import { holdInPlaceGate } from '../repo/integration-moteur.js';
 import { activeLock, releaseLock, REPO_LOCK, takeLock } from '../porte/lock.js';
 import { failedTests, hasUnnamedFailure, unloadedSuites } from '../porte/baseline.js';
 import { shellArg, TEST_WORKERS_ENV } from '../porte/workers.js';
-import { delaiSelonWorkers, ligneWorkers, workersSelonCharge } from '../../scripts/workers-charge.mjs'; // les workers d'une porte locale selon la charge de la machine
+import { delaiSelonWorkers, ligneWorkers, coeursPosesOuLus, workersSelonCharge } from '../../scripts/workers-charge.mjs'; // les workers d'une porte locale selon la charge de la machine
 import { configuredCap } from '../registre/status.js';
 import { cadenceHome } from '../registre/registry.js';
 import { etapePublication } from '../repo/tenue.js';
@@ -123,8 +123,13 @@ export interface GateCtx {
   env?: Record<string, string | undefined>;
   /** L'horloge qui date le verdict noté (défaut : l'heure du système). */
   now?: () => Date;
-  /** Cœurs de la machine (défaut : ceux du système) ; sert au calcul de CADENCE_TEST_WORKERS. */
+  /** Cœurs du run (défaut : ceux du système, ramenés au quota du cgroup) ; sert au calcul de CADENCE_TEST_WORKERS. */
   cores?: number;
+  /**
+   * L1213 : cœurs de toute la machine, à qui se compare la charge quand ils dépassent `cores` (un quota CPU). Défaut : ceux du système quand `cores`
+   * est lu aussi ; avec `cores` posé seul, aucun quota.
+   */
+  machineCores?: number;
   /** Plafond mémoire de chaque commande locale (`run.memoryMax`, lu par la commande verify) ; absent ou null : aucun. */
   memoryMax?: string | null;
   /** La sonde du systemd de l'utilisateur, pour les tests (défaut : essayée avec les options exactes du lancement). */
@@ -304,9 +309,8 @@ async function copyGateFiles(repo: string, dir: string, names: string[]): Promis
 function localGate(
   ctx: GateCtx, base: Record<string, string | undefined>, short: string,
 ): { env: Record<string, string | undefined>; timeoutMs: number; ready: (cwd: string, from?: string) => boolean; mem: Memoire } {
-  const workers = workersSelonCharge({
-    env: { ...base, CADENCE_MAX_SESSIONS: String(configuredCap(base)) }, coeurs: ctx.cores ?? availableParallelism(), charge: ctx.load ?? loadavg()[0],
-  });
+  const workers = workersSelonCharge({ ...coeursPosesOuLus({ coeurs: ctx.cores, charge: ctx.load, coeursMachine: ctx.machineCores }), // L1213 : quota CPU
+    env: { ...base, CADENCE_MAX_SESSIONS: String(configuredCap(base)) } }); // cœurs du run (cgroup, affinité) et de la machine, à qui se compare la charge
   // L1002 : sans les variables d'agent, la porte et ses rejeux écrivent la sortie d'une CI ; sous le reporter « agent » de vitest ≥ 4.1, un fichier rejoué
   // vert n'est pas nommé et replayRanFile ne prouverait jamais le vert
   const env = { ...envSansAgent(base), [TEST_WORKERS_ENV]: String(workers.workers) };

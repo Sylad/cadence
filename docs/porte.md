@@ -100,6 +100,10 @@ porte:
   `porte du run : CADENCE_TEST_WORKERS=4 — charge 79 sur 32 cœurs, 0 cœur(s) libre(s) : le plancher, … ; délai de chaque commande 120 min (L812)`.
   Fewer workers, more time (L812/t1): each command's 30 min (`PORTE_MS`, `GATE_TIMEOUT_MS`) is for the full share and is
   multiplied by full share ÷ workers, up to 4 times — 120 min at the floor (the suite took 33 min at 4 workers on 23-11).
+  Under a CPU quota (L1213: a systemd scope with `CPUQuota=`, cgroup v2 `cpu.max`, or a CPU affinity) the run's cores are
+  fewer than the machine's, and the load average is the whole machine's: the free cores are then min(run's cores, machine's
+  cores − load). 6 CPU of quota on 24 cores at a load of 11.5 gets the full share, 3, not the floor; the reason names both:
+  `charge 11,5 sur les 24 cœurs de la machine, 6 cœurs pour ce run (quota cgroup ou affinité) : la part pleine, …`.
   The single replay of a red test gets the same number (`envRejeu`); one calculation serves every gate.
   A gate on `gate.host` computes its share from the host's cores. Cadence's own test timeouts follow the load too
   (`delaiSousCharge`, `scripts/workers-charge.mjs`): 30 s on a free machine, times load ÷ cores, up to 4 times.

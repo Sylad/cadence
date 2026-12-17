@@ -7726,10 +7726,13 @@ lots:
     created: 2026-12-17
   - id: L1206
     title: "Suite de L1111 (avis Codex, preuve rejouée par le lead le 17-12) : src/lot-evals.ts:141 — le refus de raf done promet « cadence eval Lx rejoue ces seuls cas » (le cas jamais rejoué) mais runLotEvals rejoue aussi le cas déjà vert : double facturation. Rejouer seulement les cas sans verdict vert pour leur contenu actuel. Preuve dans .cadence/revues/cadence-L1111.md (Second avis Codex) ; la rejouer en test."
-    status: todo
+    status: done
     estimate: 0.25
     quickwin: true
     created: 2026-12-17
+    review: { date: 2026-12-17, verdict: "conforme : revue auto 26f98d5de7460d40f9ad7c40a9f56e8038dc6f8e (.cadence/revues/cadence-L1206.md), reporté sur main 9d5ea35b7", commit: 9d5ea35b7be8f1870a8e80cd7cd1ec4445b7d2d8, time: "13:38" }
+    started: 2026-12-17
+    finished: 2026-12-17
   - id: L1207
     title: "Suite de L1110 (avis Codex, preuve rejouée par le lead le 17-12) : src/cli/attente-commands.ts:251 — raf attente appliquer écarte une écriture sur un plan en lecture seule (« raf done B62/t1 écarté, il ne passera jamais ») puis annonce « 1 écriture(s) appliquée(s) — chacune commitée » : le compte doit exclure les écritures écartées et le dire (« 0 appliquée, 1 écartée »). Preuve dans .cadence/revues/cadence-L1110.md (Second avis Codex) ; la rejouer en test."
     status: todo

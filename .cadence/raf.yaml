@@ -6994,6 +6994,8 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-08
+    notes:
+      - { date: 2026-12-17, text: "17-12 09 h 30 : question du run tranchée par le lead — config: true posé sur main (source : le titre du lot). Relancer depuis main ; la base ne monte que jusqu'à la mesure exacte." }
   - id: L1103
     title: "Intégrer sur main les branches revues du 08-12, dans l'ordre dark-blue/L882 (conforme), dark-blue/L885 (contient L882), dark-blue/L820, dark-blue/L874 : cherry-pick, conflits v2/budget.json + v2/test/budget.test.ts + v2/test/anti-rechute.test.ts (totaux recalculés), puis les corrections de revue notées en L882, L885, L820, L874"
     status: done

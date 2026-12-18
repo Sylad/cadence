@@ -4,7 +4,7 @@ import type { Suite } from '../run/suite.js';
 import { lireFlux, type Message } from '../rapport.js';
 import { jetonsDeSession, type Jetons } from '../../../scripts/jetons-session.mjs'; // L820 : les jetons de la session, pour cadence perf
 export { noterPasse } from '../../../scripts/jetons-session.mjs';
-import { coutDeSession, lancerEnveloppe, type OptsExecuteur } from '../../../scripts/sauvegarde-run.mjs'; // L1227 : l'enveloppe, son commit de sauvegarde et le coût d'une session tuée
+import { coutDeSession, lancerEnveloppe, type OptsExecuteur, type PasseCout } from '../../../scripts/sauvegarde-run.mjs'; // L1227 : l'enveloppe, son commit de sauvegarde et le coût d'une session tuée ; L1234 : les pièces du coût d'une passe
 
 // Le lancement d'une session claude -p : `cadence run` (../run/run.ts) et le banc (../bench/bras.ts) le partagent ; ce module n'importe rien du banc.
 
@@ -22,7 +22,8 @@ export const creerExecuteur = (commande: string | string[] = 'claude', delaiMs =
 };
 
 /** Ce que `lire` rend d'une session ; `jetons` (L820) : le détail des jetons et la part des agents de revue, absent sans result. */
-interface Lecture { session: string; tokens: number; cout: number; echec: string | null; diagnostic?: string; resultat: string; messages: Message[]; statut?: number | null; jetons?: Jetons; estime?: { inconnus: string[] } } // estime (L1227) : une part de `cout` estimée d'après les jetons des messages (session tuée, tour coupé) ; `inconnus` : modèles sans tarif, non comptés
+interface Lecture { session: string; tokens: number; cout: number; passe: PasseCout; // passe (L1234) : total cumulé, estimations ; run.ts n'en ajoute que l'écart
+  echec: string | null; diagnostic?: string; resultat: string; messages: Message[]; statut?: number | null; jetons?: Jetons; estime?: { inconnus: string[] } } // estime (L1227) : une part de `cout` estimée d'après les jetons des messages (session tuée, tour coupé) ; `inconnus` : modèles sans tarif, non comptés
 
 /** Le tour du rapport (`travail`, ../rapport.ts, issue #58) décide de la session, de l'échec et du résultat ; un tour ouvert après lui n'en décide plus (issue #57).
  * Coût et jetons : ceux du dernier result, cumulés depuis le début de la session. `messages` : chaque message sans appel d'outil, avec son tour. */

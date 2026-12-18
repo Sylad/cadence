@@ -74,7 +74,8 @@ A folder is refused only when it has neither wave journal nor run state.
   (the run saves its final state last); waits for an answer or for the quota are inside. A run closed by `--clore` was rewritten later:
   it has no end and no duration.
 - **Cost** (`coût par lot livré`). A run step costs its `cout_usd`, the amount Claude Code reports at API price, taken as is and not
-  priced again by `perf.prices`; without a grid, a lot made by run only still gets its cost (a warning says so), a lot with no step
+  priced again by `perf.prices` (a resumed session adds only the difference from its last reported total, which is cumulative, L1234);
+  without a grid, a lot made by run only still gets its cost (a warning says so), a lot with no step
   carrying an amount is `n/d`, never `0` (L820). With `perf.currency` other than `$`, `US$` or `USD`, a warning says the amounts are mixed.
 - **UX review.** A visible lot made by run counts one UX session when the plan holds a `raf ux` verdict for it.
 - **Tokens** (L820). Since L820 each session of a run keeps its tokens in the state (`passes[].jetons`: `entree`, `ecriture_cache`,

@@ -71,8 +71,37 @@ export function coutEstime(stdout, { apresResult = false } = {}) {
  * messages ; avec lui, son total_cost_usd plus l'estimation des messages venus après (un tour coupé). `estime` : une part est estimée.
  */
 export function coutDeSession(stdout, fin) {
-  const c = coutEstime(stdout, { apresResult: !!fin });
-  return { cout: (fin?.total_cost_usd ?? 0) + c.usd, ...(c.messages ? { estime: { inconnus: c.inconnus } } : {}) };
+  const c = coutEstime(stdout, { apresResult: !!fin }), tout = fin ? coutEstime(stdout) : c, total = fin?.total_cost_usd;
+  const passe = { total: typeof total === 'number' && Number.isFinite(total) ? total : null, hors: c.usd,
+    avant: { usd: tout.usd - c.usd, sur: tout.messages > c.messages && tout.inconnus.length === 0 } };
+  return { cout: (fin?.total_cost_usd ?? 0) + c.usd, passe, ...(c.messages ? { estime: { inconnus: c.inconnus } } : {}) };
+}
+
+/**
+ * L1234 (issue #91) : ce qu'une passe a coûté, d'après `passe` (celle de coutDeSession) et le relevé de sa session (`releve`, celui de la passe
+ * précédente de la même session, ou rien). total_cost_usd est cumulé depuis le début de la session, reprises par --resume comprises : on ajoute
+ * l'écart au relevé, jamais le total (L300 : 43,07 $ notés pour ≈ 14,6 $). Le relevé : `total`, le dernier total_cost_usd lu ; `estime`, ce
+ * qui a été compté depuis par estimation (tours coupés avant leur result), que le total suivant peut déjà contenir ou non.
+ * Trois lectures du total possibles : suite comprenant les tours coupés (total − relevé − estimé), suite sans eux (total − relevé), compteur reparti
+ * de zéro (le total entier ; seul possible quand le total baisse). Une lecture négative est écartée. Quand les messages de la passe ont tous un
+ * tarif, la lecture la plus proche de leur estimation l'emporte (deux reprises différentes, même total, ne se confondent pas) ; sinon la première
+ * qui tient, la plus cumulative. `hors` : l'estimation des messages hors de tout result, toujours ajoutée. Rend le coût de la passe et le relevé neuf.
+ */
+export function coutDePasse(passe, releve) {
+  const prec = { total: releve?.total ?? 0, estime: releve?.estime ?? 0 };
+  if (passe.total == null) return { cout: passe.hors, releve: { total: prec.total, estime: prec.estime + passe.hors } };
+  const t = passe.total, lectures = [t - prec.total - prec.estime, t - prec.total, t].filter((x) => x >= 0);
+  const proche = (a, b) => (Math.abs(b - passe.avant.usd) < Math.abs(a - passe.avant.usd) ? b : a);
+  const ecart = passe.avant.sur ? lectures.reduce(proche) : lectures[0];
+  return { cout: ecart + passe.hors, releve: { total: t, estime: passe.hors } };
+}
+
+/** run.ts : ajoute à l'état `e` le coût de la passe de la session `cle` et garde son relevé dans `e.cout_sessions` (par id de session). */
+export function noterCoutDePasse(e, passe, cle) {
+  const c = coutDePasse(passe, e.cout_sessions?.[cle]);
+  e.cout_sessions = { ...e.cout_sessions, [cle]: c.releve };
+  e.cout_usd += c.cout;
+  return c.cout;
 }
 
 /** La ligne du journal d'une session arrêtée dont une part du coût est estimée ; null sinon. */

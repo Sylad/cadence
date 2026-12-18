@@ -12,7 +12,6 @@ import { enCoursParDepot, fitsBeside, parallelOf, pleinTexte, repoHold, unir, ty
 import { ressourceTenue, taken } from '../plan/ready-free.js';
 import type { Lot, Plan } from '../plan/plan.js';
 import type { TourEntry } from './lead.js';
-import { PAUSE_RAISON } from './tirage.js';
 
 /** Ce qu'il faut du passage pour choisir et suivre une correction. */
 interface PassageCorrections {
@@ -27,8 +26,11 @@ interface PassageCorrections {
   ailleurs: Ailleurs;
   parDepot: number;
   permise: (projet: string) => boolean;
-  /** L1117 : le projet est en pause (liste `priority:` relue à ce tirage) : sa correction attend, raison valable ; absent : aucune pause. */
-  enPause?: (projet: string) => boolean;
+  /**
+   * L1117 : pourquoi le projet ne reçoit rien (pauses relues à ce tirage) : `PAUSE_RAISON` pour une pause, une autre raison quand les pauses ne se
+   * lisent pas ; null : rien ne le retient. Absent : aucune pause.
+   */
+  enPause?: (projet: string) => string | null;
   vusAilleurs: Map<string, 'en cours' | 'fini'>;
   refusesIci: Map<string, string>;
   /** L1211 : les corrections qui attendent un consommateur (dépôt plein, run voisin sur leurs fichiers, ressource prise) → pourquoi : raison valable, pas un trou. */
@@ -75,8 +77,9 @@ function correctionDe(p: PassageCorrections, de: Lance): Correction | null {
     return null;
   }
   if (!p.permise(de.projet) || p.refusesIci.has(cle) || p.vusAilleurs.get(cle) === 'en cours') return null;
-  if (p.enPause?.(de.projet)) {
-    p.attend.set(cle, PAUSE_RAISON); // L1117 : aucun run sur un projet en pause, correction comprise ; elle part à la reprise
+  const pause = p.enPause?.(de.projet) ?? null;
+  if (pause !== null) {
+    p.attend.set(cle, pause); // L1117 : aucun run sur un projet en pause, correction comprise ; elle part à la reprise
     return null;
   }
   const dir = p.dirDe(de.projet);

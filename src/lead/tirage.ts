@@ -86,25 +86,56 @@ export function drawFilter(lot: Pick<Lot, 'id' | 'title' | 'notes' | 'estimate'>
   return null;
 }
 
-/** L1117 : les pauses du dossier lues à l'instant, ou pourquoi elles ne se lisent pas (le tirage ne tire alors rien : une pause y est peut-être écrite). */
-export type Pauses = { entries: PriorityEntry[] } | { erreur: string };
+/**
+ * L1118 : la clé `pause:` du cadence.yaml du dossier, les projets mis en pause par leur nom (celui de `lead tour`, ou le nom de leur dossier).
+ * Absente : aucun. Une liste vide est permise (tous relancés). Autre chose qu'une liste de noms est refusé, en nommant le fichier.
+ */
+export function readPauseNames(parent: string): string[] {
+  const file = join(parent, 'cadence.yaml');
+  const p = readYamlKey(file, 'pause');
+  if (p == null) return [];
+  if (!Array.isArray(p) || p.some((n) => typeof n !== 'string' || !n.trim())) throw new RafError(`${file} : pause doit être une liste de noms de projets`);
+  return p.map((n: string) => n.trim());
+}
 
-/** Relit la liste `priority:` du dossier `parent` pour ses pauses ; jamais gardée d'un tirage à l'autre (une pause posée pendant un passage compte au lancement suivant). */
+/**
+ * L1118 : `pause:` nomme-t-il le projet ? Exactement : son nom du tour (`groupe/shop`) ou le nom de son dossier (`shop`, qui met donc en pause tous
+ * les projets de ce nom). Jamais par préfixe, à la différence de priority: : `shop` ne met pas `shop-web` en pause.
+ */
+export const nommeParPause = (name: string, noms: string[]): boolean => noms.some((n) => n === name || n === name.split('/').at(-1));
+
+/**
+ * L1117 : les pauses du dossier lues à l'instant — les entrées `- projet: pause` de `priority:` et (L1118) les noms de `pause:` —, ou pourquoi
+ * elles ne se lisent pas (le tirage ne tire alors rien : une pause y est peut-être écrite).
+ */
+export type Pauses = { entries: PriorityEntry[]; noms: string[] } | { erreur: string };
+
+/** Relit `priority:` et `pause:` du dossier `parent` ; jamais gardées d'un tirage à l'autre (une pause posée pendant un passage compte au lancement suivant). */
 export function lirePauses(parent: string): Pauses {
   try {
-    return { entries: readPriorityEntries(parent) };
+    return { entries: readPriorityEntries(parent), noms: readPauseNames(parent) };
   } catch (e) {
     return { erreur: (e instanceof Error ? e.message : String(e)).split('\n')[0]! };
   }
 }
 
 /**
- * Le projet du tour (nommé par son chemin depuis le dossier : `g1/app`) est-il en pause ? La liste le nomme par son dossier, comme pour le rang.
+ * Le projet du tour (nommé par son chemin depuis le dossier : `g1/app`) est-il en pause ? `priority:` le nomme par son dossier, comme pour le
+ * rang ; `pause:` par son nom du tour ou celui de son dossier. Les deux formes mettent en pause, l'une ne lève jamais l'autre.
  * Pauses illisibles : oui, pour tous (rien n'est lancé tant qu'on ne sait pas).
  */
 export function projetEnPause(project: string, pauses: Pauses): boolean {
-  return 'erreur' in pauses || isPaused(project.split('/').at(-1)!, pauses.entries);
+  return 'erreur' in pauses || isPaused(project.split('/').at(-1)!, pauses.entries) || nommeParPause(project, pauses.noms);
+}
+
+/** La raison d'une correction qui attend parce que les pauses ne se lisent pas : ni une pause (le projet n'en a peut-être pas), ni un tirage. */
+export const pausesIllisiblesRaison = (erreur: string): string => `priority: ou pause: illisible, pauses inconnues : rien n'est lancé tant qu'elles ne se lisent pas (${erreur})`;
+
+/** Pourquoi un projet du tour attend à cause des pauses : `PAUSE_RAISON`, la raison des pauses illisibles, ou null quand rien ne le retient. */
+export function raisonPause(project: string, pauses: Pauses): string | null {
+  if ('erreur' in pauses) return pausesIllisiblesRaison(pauses.erreur);
+  return projetEnPause(project, pauses) ? PAUSE_RAISON : null;
 }
 
 /** La raison d'un projet sauté parce qu'il est en pause, la même pour cadence suivant et le moteur (lot ou correction). */
-export const PAUSE_RAISON = 'en pause (priority: du cadence.yaml du dossier)';
+export const PAUSE_RAISON = 'en pause (priority: ou pause: du cadence.yaml du dossier)';

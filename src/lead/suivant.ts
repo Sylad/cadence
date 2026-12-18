@@ -15,7 +15,7 @@ import { taken, takenLot, type FreeLot, type Taken } from '../plan/ready-free.js
 import type { Lot, Plan } from '../plan/plan.js';
 import { isRecurring } from '../plan/recurring.js';
 import { currentState } from '../plan/plan-states.js';
-import { decisionPending, drawFilter, lirePauses, PAUSE_RAISON, projetEnPause, type Pauses } from './tirage.js';
+import { decisionPending, drawFilter, lirePauses, PAUSE_RAISON, pausesIllisiblesRaison, projetEnPause, type Pauses } from './tirage.js';
 import { cadenceHome, freeSlots, outsideSessions } from '../registre/registry.js';
 import { startedElsewhere } from '../plan/started-elsewhere.js';
 import { lastRunByLot } from '../perf/perf-runs.js';
@@ -232,7 +232,7 @@ function ouvrir(parent: string, today: Day, o: Tirage): { done: Suivant } | { or
   const illisible = 'erreur' in pauses ? { pauseIllisible: pauses.erreur } : {};
   if (!order.length) return { done: { next: null, reason: `aucun projet sous ${parent}`, slots, skipped: [], waiting: [], order, ...illisible } };
   if ('erreur' in pauses) {
-    const reason = `priority: illisible, pauses inconnues : rien n'est tiré tant qu'elle ne se lit pas (${pauses.erreur})`;
+    const reason = pausesIllisiblesRaison(pauses.erreur);
     return { done: { next: null, reason, slots, skipped: [], waiting: [], order, ...illisible } };
   }
   if (free <= 0) return { done: { next: null, reason: `créneaux pleins, ${free} libre sur ${o.cap}`, slots, skipped: [], waiting: [], order } };

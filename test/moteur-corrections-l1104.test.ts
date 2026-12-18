@@ -230,7 +230,7 @@ describe('L1104 — revue non conforme : code reporté, correction en tête du m
     writeFileSync(join(p, 'cadence.yaml'), `${yaml}priority:\n  - alpha: pause\n`);
     const lignes = passe(p);
     expect(corr(p)).toEqual([]);
-    expect(lignes.join('\n')).toContain('alpha:L1 correction en attente (en pause (priority: du cadence.yaml du dossier))');
+    expect(lignes.join('\n')).toContain('alpha:L1 correction en attente (en pause (priority: ou pause: du cadence.yaml du dossier))');
     expect(lignes.join('\n')).not.toContain('trou');
     writeFileSync(join(p, 'cadence.yaml'), `${yaml}priority:\n  - alpha\n`);
     passe(p, { a: 12 });

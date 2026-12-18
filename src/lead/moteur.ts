@@ -8,7 +8,7 @@ import type { Day } from '../dates.js';
 import { RafError, type Lot } from '../plan/plan-types.js';
 import { leadTourEntries, readLeadSalon, type TourEntry } from './lead.js';
 import { prochainLot, type Suivant } from './suivant.js';
-import { lirePauses, projetEnPause } from './tirage.js';
+import { lirePauses, raisonPause } from './tirage.js';
 import { disponibilite, type Disponibilite } from './lancement.js';
 import { heureOuverte, permise, trouverMoteur, type ConfigMoteur, type MachineMoteur } from './moteur-config.js';
 import { ajouterRun, type Ailleurs } from './suivant-runs.js';
@@ -218,6 +218,8 @@ interface Reste {
 function sansLot(p: Passage, s: Suivant, reste: number, refus: string | undefined): Reste {
   const sa = sautes(p, s);
   if (refus) return { reste, trou: refus, sautes: sa };
+  // L1117 : des pauses illisibles arrêtent le tirage, et ce n'est pas un choix de l'humain : un trou, signalé, jamais une place libre « valable »
+  if (s.pauseIllisible !== undefined) return { reste, trou: s.reason ?? `pauses illisibles : ${s.pauseIllisible}`, sautes: sa };
   if (sa.length) return { reste, trou: `aucun lot tirable, projets sautés : ${texteSautes(sa)}`, sautes: sa };
   const at = attentes(s, p.attend);
   return { reste, vide: `${s.reason ?? 'aucun lot tirable'}${at.length ? ` ; en attente : ${at.join(' ; ')}` : ''}` };
@@ -285,7 +287,7 @@ function tirer(p: Passage, m: MachineMoteur): { corr?: Correction; s: Suivant | 
   const pauses = lirePauses(p.parent);
   const corr = correctionEnTete({
     ...p, parDepot: p.cfg.parDepot, permise: (projet) => permise(p.cfg, projet, m.id), dirDe: (projet) => dirDe(p, projet),
-    enPause: (projet) => projetEnPause(projet, pauses),
+    enPause: (projet) => raisonPause(projet, pauses),
   }, m);
   if (corr) return { corr, s: null, next: corr.next };
   const s = prochainLot(p.parent, p.today, {

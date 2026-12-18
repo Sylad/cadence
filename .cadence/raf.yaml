@@ -7953,12 +7953,15 @@ lots:
     finished: 2026-12-18
   - id: L1228
     title: "Suite de L1112 (défaut Codex rejoué vrai) : src/repo/gel-release.ts:150 et src/repo/ref-guard.ts:334 — gel manuel gardé puis cadence release : un run qui finit pendant la porte de publication peut avancer main (« merge refusé false » au lieu de true). Critères : test rouge puis vert ; le gel manuel n'empêche plus l'enregistrement de la branche protégée."
-    status: todo
+    status: done
     estimate: 0.1
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : src/repo/gel-release.ts, src/repo/ref-guard.ts, test/" }
       - { date: 2026-12-17, text: "preuve (Codex, rejouée par le lead) : node -e 'const j=require(\"jiti\").createJiti(process.cwd()+\"/x\",{fsCache:false}),h=j(\"./test/helpers.ts\"),fs=require(\"fs\"),p=h.tempDir(),d=h.gitRepo(p),r=j(\"./src/repo/ref-guard.ts\"),g=j(\"./src/release/release-gel.ts\"),f=p+\"/.cadence/gel-depot\",sha=()=>g.teteAvant(d),test=()=>[g.gelerLaRelease(d,\"1.2.4\",{avant:g.teteAvant(d),now:new Date()}),console.log(\"merge refusé\",Boolean(r.refRefusal(d,sha()+\" \"+next+\" refs/heads/main\",{},()=>({chain:[process.pid],commands:[\"merge\"]}))))],git=(...args)=>require(\"child_process\").execFileSync(\"git\",args,{cwd:d,stdio:\"ignore\"}),next=(h.commit(d,\"release: 1.2.4\"),git(\"switch\",\"-c\",\"run\"),h.commit(d,\"lot\"),sha()),a=[git(\"switch\",\"main\"),fs.mkdirSync(p+\"/.cadence\"),j(\"./src/repo/repo-held.ts\").holdRepo(d,\"run\",\"cadence run x\"),fs.writeFileSync(f,\"\"),test(),fs.unlinkSync(f),test(),h.removeDirSync(p)]'" }
+    review: { date: 2026-12-18, verdict: "conforme : revue auto a8b5838d3d9bc0e2c733d1fc01df409e794af3d0 (.cadence/revues/cadence-L1228.md), reporté sur main 53b6ac845", commit: 53b6ac8452a5db253d7d5f866ea8fe7185ec0118, time: "08:03" }
+    started: 2026-12-18
+    finished: 2026-12-18
   - id: L1229
     title: "Suite de L1220 (#85, défaut Codex rejoué vrai) : scripts/sondes-rapport.mjs:149 — une URL dont la requête contient « login » (?view=login-history, ?page=login-logs, ?login-success) est prise pour une redirection vers la connexion : alerte « session expirée » et code 3 à tort. Critères : seul un vrai chemin de connexion (ou un paramètre de retour explicite) déclenche l'alerte ; test avec ces 5 URL ; commit « Refs #85 »."
     status: todo

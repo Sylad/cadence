@@ -7970,11 +7970,11 @@ lots:
     title: "D-105 (dossier developpeur) : effort réglé selon la complexité du lot pour la session qui code, la revue Claude et la revue Codex. Critères : (1) niveau calculé par lot (estimation, logique d'état déclarée, rang de passe) → effort par rôle, clé de cadence.yaml, absente = comportement actuel ; (2) la ligne de lancement et la fin disent l'effort et sa raison ; (3) mode essai alterné un lot sur deux, consigné ; (4) relevé par bras : conformes au 1er passage, défauts trouvés après intégration, coût, durée ; (5) tests, docs, CHANGELOG. Générique."
     status: todo
     estimate: 0.5
-    apres: 2026-12-19
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : v2/src/session/, v2/src/run/, src/cli.ts, docs/, test/, v2/test/ — le côté revue (scripts/revue-auto.sh du dossier developpeur : effort Claude et Codex par niveau, renvoi en correction quand la preuve Codex rejouée est vraie) est un geste du lead hors dépôt, le 18-12" }
       - { date: 2026-12-17, text: "retenu par le lead jusqu'à l'étude des 28 cas CODEX-SEUL du 17-12 (ok reco de Sylvain 20 h 17) ; après l'étude : ajuster les critères, puis raf apres L1230 --clear et mise en tête" }
+      - { date: 2026-12-18, text: "18-12 08:00, après l'étude des 28 cas (../qualite/etude-codex-seul-2026-12-17.md) et la doc Anthropic (défaut d'Opus 5.5 = effort medium ; --effort ou CLAUDE_CODE_EFFORT_LEVEL, qui prime) : PÉRIMÈTRE RECENTRÉ sur la session qui code (cadence run). L'effort des revues n'est pas en cause (le défaut était vu puis déclassé : corrigé hors dépôt dans scripts/revue-auto.sh). Paliers : défaut medium → high pour un lot ≥ 0,25 j ou à logique d'état (12 défauts sur 27 étaient d'état, d'ordre ou de concurrence), xhigh pour une passe de correction ; la fiche d'une passe de correction demande la famille de cas voisins du défaut, pas seulement sa preuve (10 lots sur 28 étaient des suites en cascade)." }
   - id: L1231
     title: "#90 (pro) : cadence suivant et le moteur ne proposent plus un lot doing dont le dernier run a rendu integre sans raf review postérieur (« en revue »), ni un lot dont le dernier run porte-rouge, echec ou conflit n'est pas clos par le lead. Critères : (1) tirables et cadence suivant l'excluent avec sa raison (« en revue depuis HH:MM ») ; (2) lead tour le montre en revue ; (3) test sur le scénario L308 (run integre à 19:54, tick à 19:56 → rien) ; (4) docs et CHANGELOG."
     status: todo

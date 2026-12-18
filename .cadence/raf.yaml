@@ -8071,6 +8071,8 @@ lots:
     status: todo
     estimate: 0.3
     created: 2026-12-18
+    notes:
+      - { date: 2026-12-18, text: "18-12 13 h 30 (Sylvain : « il ne faut pas perdre nos lots finis… systématique et pas influençable par des événements extérieurs ») — périmètre étendu, critères d'acceptation : (1) un lot non relu dont l'effet net sur la plage est nul (ses commits et leurs « Revert \"…\" » retirés, le reste rejoué donne l'arbre exact de la tête — preuve par rejeu, comme ~/projects/developpeur/scripts/lot-neutre.sh) n'exige plus de verdict, ni au push (src/push/push-review.ts) ni à la mise en service (scripts/mise-en-service.mjs checkLotsDone) ; (2) un lot dont il reste une seule ligne (revert partiel, cas 56a6a1821 avant le nettoyage 91ddfd5b8) reste soumis à la garde ; (3) le message de refus nomme le plus haut sha poussable (safeSha) ; (4) tests : paire exacte, revert partiel, lot neutre au milieu de lots revus, conflit de rejeu = non prouvé. fichiers : src/push/, scripts/mise-en-service.mjs, test/" }
   - id: L1247
     title: "Lot à part de l'arbitrage de L1117 (.cadence/revues/cadence-L1117.arbitrage.md) : moteur-lots.sh (hors dépôt cadence) — la ligne 259 propose les corrections de `moteur-en-tete.tsv` sans lire la pause, alors que le moteur du dépôt les retient (`src/lead/moteur-corrections.ts`). Constat de lectur"
     status: todo

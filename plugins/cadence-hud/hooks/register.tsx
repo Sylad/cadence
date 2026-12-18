@@ -595,9 +595,9 @@ export const register: Register = on => {
       </Text>
     )
 
-    // L687 (D-1), L802 (D-30) : une ligne par run de cadence run VIVANT (run-rows.tsx) ; les finis passent sur la ligne grise d'historique
+    // L687 (D-1), L802 (D-30) : une ligne par run de cadence run VIVANT (run-rows.tsx) ; les finis passent sur la ligne grise d'historique ; L1120 : puis les runs délégués
     const liveShown = allShownRuns.filter(isRunLive)
-    const runRows = runRowsOf($.ui.resolve(e), liveShown, at)
+    const runRows = runRowsOf($.ui.resolve(e), liveShown, at, seen)
 
     // comme `cadence lead tour` : la ligne des créneaux (sur le plafond appliqué, L802), puis une ligne par session que le lead a inscrite.
     // Une session échue que rien de vivant ne porte (L802) n'est plus une alerte rouge parmi le travail en cours : elle descend, grise, dans l'historique.

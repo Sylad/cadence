@@ -42,7 +42,14 @@ fails, never gives the green line: `? état du moteur illisible : …`, `? colle
 run, an expired hold nothing alive carries, a command with no end seen (named beside the green line: `(1 cmd sans fin vue : /hud cmd)`), except a
 persistent Monitor gone silent, which gives `? 1 moniteur muet depuis plus de 6 h : vivant ou fin non vue, on ne sait pas (/hud cmd)`. The case of 16-12
 (`✓ rien ne tourne` under `runs cadence run : 2` while 7 engine runs and a Monitor lived) is replayed by `tests/hud-fermer-l1193.test.tsx`,
-`test/hud-moteur-l1193.test.ts` and `test/hud-journal-moteur-l1193.test.ts` (the counting itself: `hooks/fermer.ts`). Not seen: the Monitors of other Claude sessions, and runs started by hand on another machine outside the engine. What no longer runs comes **under** that line, grey and indented: the finished runs on one line
+`test/hud-moteur-l1193.test.ts` and `test/hud-journal-moteur-l1193.test.ts` (the counting itself: `hooks/fermer.ts`). **Delegated runs (L1120).** The runs started by hand on another machine (`dark-blue.sh`, `mini-blue-run.sh`, outside the engine) are read
+from what each machine of the `moteur:` key last showed, kept by every draw (`cadence suivant`, the tour, the engine) in
+`<CADENCE_HOME>/moteur/runs-vus/` (`src/lead/finis-vus.ts`): the newest reading by the time its reading started, never the last file written, an
+unreadable file letting the one before decide. A run still in progress at that reading counts, under 12 h old, once only (not if the state, the journal
+or a live run here already has it), and not when the journal or the engine state closed it after the reading (the same minute included). Each
+machine's runs are named on a line of their own, above the answer: `▶ sur dark-blue : cadence:L997 · cadence:L1002`. On 09-12 the band said
+`✓ rien ne tourne` while L1003, L997 and L1002 ran on mini-blue and dark-blue. Replayed by `test/hud-releves-l1120.test.ts` and
+`tests/hud-ailleurs-l1120.test.tsx`. Not seen: the Monitors of other Claude sessions, and a run started by hand since the last draw. What no longer runs comes **under** that line, grey and indented: the finished runs on one line
 grouped by state (`  ne tourne plus : interrompu eywa:TYPO-1 ×2 · intégré eywa:TYPO-1`), then the forgotten holds. The case of 20-11 (one live run, three
 finished ones listed as its equals, `créneaux libres : 4 sur 5` under a cap of 3, `session du lead échue : ux-L32` for a session that no longer ran) is
 replayed by `tests/hud-fermer-l802.test.tsx`, state by state.

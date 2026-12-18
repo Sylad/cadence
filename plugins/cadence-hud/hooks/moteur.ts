@@ -61,7 +61,8 @@ def lances_du_journal(chemin):
     # - ferment : JOURNAL_FERME (QUESTION : le run attend, plus rien ne tourne), avec ou sans suffixe (« INTÉGRÉ-AUTO ») ;
     # - tout autre mot laisse le run comme il est : un mot inconnu ne ferme jamais un run (compté trop longtemps, jamais trop peu).
     # Seule la fin du fichier est lue ; une dernière ligne sans fin de ligne est en cours d'écriture : elle est laissée au prochain passage.
-    # Rend (runs, date du fichier en ms), ou None si le fichier ne se lit pas.
+    # Rend (runs, date du fichier en ms, fermés), ou None si le fichier ne se lit pas ; fermés (L1120) : (machine sans la casse, projet:lot) → l'heure
+    # (s, à la minute) de la ligne qui a fermé le run, pour les runs dont la dernière ligne lue est une fermeture (une ligne qui rouvre l'efface).
     try:
         with open(chemin, 'rb') as fh:
             fh.seek(0, 2)
@@ -76,7 +77,7 @@ def lances_du_journal(chemin):
     if taille > JOURNAL_LU:
         lignes = lignes[1:]
     lignes = lignes[:-1]
-    ouverts, maintenant = {}, time.time()
+    ouverts, fermes, maintenant = {}, {}, time.time()
     for ligne in lignes:
         p = ligne.split()
         if len(p) < 5 or ':' in p[3] or ':' not in p[4] or p[4].startswith(':') or p[4].endswith(':'):
@@ -88,8 +89,10 @@ def lances_du_journal(chemin):
         cle = (p[3].lower(), p[4])
         if p[2] in JOURNAL_OUVRE:
             ouverts[cle] = (p[3], t)
+            fermes.pop(cle, None)
         elif p[2].split('-')[0] in JOURNAL_FERME:
             ouverts.pop(cle, None)
+            fermes[cle] = t
     runs = []
     for (_, pl), (machine, t) in ouverts.items():
         if maintenant - t > JOURNAL_FENETRE or t - maintenant > 600:
@@ -99,7 +102,74 @@ def lances_du_journal(chemin):
     runs.sort(key=lambda r: r['_t'])
     for r in runs:
         del r['_t']
-    return runs, at
+    return runs, at, fermes
+
+RELEVE_FENETRE = 12 * 3600
+
+def releve_le_plus_recent(dossier):
+    # L1120 : le relevé gardé d'une machine, comme lireRunsVus (src/lead/finis-vus.ts) : le fichier « <instant>-….json » d'instant le plus grand (puis
+    # le nom), jamais le dernier écrit (une lecture lente finie après une plus récente ne l'emporte pas) ; un fichier illisible fait lire le précédent ;
+    # un fichier listé puis retiré (un écrivain plus récent fait le ménage) fait relire la liste : la liste lue n'est jamais prise pour « aucun relevé ».
+    # Rend (lu en s, runs) ou None.
+    for _ in range(5):
+        try:
+            noms = [n for n in os.listdir(dossier) if re.match(r'^\\d+-.+\\.json$', n)]
+        except Exception:
+            return None
+        noms.sort(key=lambda n: (int(n.split('-', 1)[0]), n), reverse=True)
+        disparu = False
+        for n in noms:
+            try:
+                with open(os.path.join(dossier, n), encoding='utf-8') as fh:
+                    r = json.load(fh)
+            except FileNotFoundError:
+                disparu = True
+                break
+            except Exception:
+                continue
+            if not isinstance(r, dict) or not isinstance(r.get('lu'), str) or not isinstance(r.get('runs'), list):
+                continue
+            try:
+                lu = datetime.datetime.fromisoformat(r['lu'].replace('Z', '+00:00')).timestamp()
+            except Exception:
+                continue
+            return lu, r['runs']
+        if not disparu:
+            return None
+    return None
+
+def runs_des_releves():
+    # L1120 : les runs en cours au dernier relevé gardé de chaque machine de la clé moteur: (<CADENCE_HOME>/moteur/runs-vus/m-<machine>/, écrit par
+    # chaque tirage : cadence suivant, le tour, le moteur), lancés par le moteur ou à la main (dark-blue.sh, mini-blue-run.sh), sans ssh.
+    # Rend [(machine, projet, lot, id du run ou None, lu en s)], ou None si le dossier existe mais ne se lit pas.
+    base = os.path.join(home, 'moteur', 'runs-vus')
+    if not os.path.isdir(base):
+        return []
+    try:
+        dossiers = os.listdir(base)
+    except Exception:
+        return None
+    from urllib.parse import unquote
+    vus = []
+    for d in sorted(dossiers):
+        if not d.startswith('m-'):
+            continue
+        machine = unquote(d[2:])
+        if not machine:
+            continue
+        rel = releve_le_plus_recent(os.path.join(base, d))
+        if rel is None:
+            continue
+        lu, runs = rel
+        for r in runs:
+            if not isinstance(r, dict) or r.get('enCours') is not True or not isinstance(r.get('cle'), str):
+                continue
+            cle = r['cle']
+            i = cle.rfind(':')
+            if i <= 0 or i == len(cle) - 1:
+                continue
+            vus.append((machine, cle[:i], cle[i + 1:], r['run'] if isinstance(r.get('run'), str) else None, lu))
+    return vus
 
 def depot_du_projet(depot, projet, lot):
     # le dépôt d'un run local est-il celui de ce projet:lot ? son nom est le projet, ou le clone d'une machine « .<machine>-<projet>[-<lot>] »
@@ -145,13 +215,14 @@ if moteur is None:
     moteur = {'runs': [], 'revues': 0, 'actif': False, 'at': None, 'illisible': False}
 # revue L1193 (17-12, défaut 1) : les runs ouverts du journal du moteur, sur toutes ses machines ; un run de cette machine qui est déjà un run vivant
 # d'ici (même lot, dépôt de ce projet : depot_du_projet) ou déjà lu dans l'état n'est compté qu'une fois
-journal, journal_runs = journal_moteur(), 0
+ici = (os.environ.get('CADENCE_HUD_MACHINE') or socket.gethostname()).strip().lower().split('.')[0]
+journal, journal_runs, journal_fermes = journal_moteur(), 0, {}
 if journal is not None and os.path.exists(journal):
     lu = lances_du_journal(journal)
     if lu is None:
         moteur['illisible'] = True
     else:
-        ici = (os.environ.get('CADENCE_HUD_MACHINE') or socket.gethostname()).strip().lower().split('.')[0]
+        journal_fermes = lu[2]
         deja = {(r['machine'].lower(), r['projet'], r['lot']) for r in moteur['runs']}
         de_l_etat = len(moteur['runs'])
         for r in lu[0]:
@@ -165,6 +236,45 @@ if journal is not None and os.path.exists(journal):
         # les runs frais de l'état, un vieil état sans run ne date pas ceux du journal
         if journal_runs > 0:
             moteur['at'] = lu[1] if moteur['at'] is None or de_l_etat == 0 else min(moteur['at'], lu[1])
+# L1120 : les runs en cours au dernier relevé de chaque machine (runs_des_releves) : ceux lancés à la main (dark-blue.sh, mini-blue-run.sh) que ni
+# l'état ni le journal du moteur ne connaissent. Un run n'est compté qu'une fois : déjà lu (même machine sans la casse, projet et lot), ou run vivant
+# d'ici (même id, ou cette machine et un dépôt de ce projet au même lot). Un relevé plus vieux que RELEVE_FENETRE ne compte plus ; un run que le
+# journal ou l'état du moteur a fermé APRÈS le relevé (la même minute comprise) a fini depuis : il ne compte pas. Fermé avant le relevé, c'est un
+# autre run (relancé à la main) : il compte.
+releves = runs_des_releves()
+if releves is None:
+    moteur['illisible'] = True
+    releves = []
+fini_etat = {}
+for l in (lances if os.path.exists(etat_moteur) else []):
+    if isinstance(l, dict) and isinstance(l.get('machine'), str) and isinstance(l.get('lot'), str) and isinstance(l.get('fini'), str):
+        try:
+            f = datetime.datetime.fromisoformat(l['fini'].replace('Z', '+00:00')).timestamp()
+        except Exception:
+            continue
+        k = (l['machine'].lower(), str(l.get('projet') or ''), l['lot'])
+        fini_etat[k] = max(fini_etat.get(k, f), f)
+deja = {(r['machine'].lower(), r['projet'], r['lot']) for r in moteur['runs']}
+releve_at, maintenant, avant_releves = None, time.time(), len(moteur['runs'])
+for (machine, projet, lot, rid, t) in releves:
+    k = (machine.lower(), projet, lot)
+    if k in deja or maintenant - t > RELEVE_FENETRE or t - maintenant > 600:
+        continue
+    if rid is not None and rid in local_ids:
+        continue
+    if machine.lower() == ici and any(l2 == lot and depot_du_projet(repo, projet, lot) for (repo, l2) in local_repos):
+        continue
+    ferme = journal_fermes.get((machine.lower(), projet + ':' + lot))
+    if ferme is not None and ferme >= t - t % 60:
+        continue
+    if k in fini_etat and fini_etat[k] >= t:
+        continue
+    deja.add(k)
+    moteur['runs'].append({'machine': machine, 'projet': projet, 'lot': lot})
+    releve_at = t * 1000 if releve_at is None else min(releve_at, t * 1000)
+# la date dite est celle de la plus vieille source qui donne un run (le relevé : quand sa lecture a commencé)
+if releve_at is not None:
+    moteur['at'] = releve_at if moteur['at'] is None or avant_releves == 0 else min(moteur['at'], releve_at)
 # un passage en cours tient le verrou (pid et heure de démarrage, ou un pid seul), comme porteur() de moteur-etat.ts ; sinon la boucle vit peut-être entre deux passages
 v = load(os.path.join(home, 'moteur', 'passage.verrou'))
 if isinstance(v, int) and not isinstance(v, bool):
@@ -173,8 +283,8 @@ if isinstance(v, dict) and isinstance(v.get('pid'), int) and v['pid'] > 0 and ho
     moteur['actif'] = True
 if not moteur['actif'] and boucle_vivante():
     moteur['actif'] = True
-# sans état, sans run ouvert au journal, sans passage ni boucle : pas de moteur vu d'ici, rien à dire
-if not moteur['actif'] and not os.path.exists(etat_moteur) and journal_runs == 0 and not moteur['illisible']:
+# sans état, sans run (ni au journal, ni aux relevés des machines), sans passage ni boucle : pas de moteur vu d'ici, rien à dire
+if not moteur['actif'] and not os.path.exists(etat_moteur) and not moteur['runs'] and not moteur['illisible']:
     moteur = None
 `
 

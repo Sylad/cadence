@@ -509,12 +509,33 @@ export type Running = {
 /** L1193 : au-delà de cet âge, l'état du moteur lu est daté dans la ligne « tourne encore » (ses runs peuvent avoir fini depuis). */
 export const ENGINE_STALE_MS = 15 * 60_000
 
+/**
+ * L1120 : les runs du moteur par machine (nom sans la casse : « Dark-Blue » et « dark-blue » sont la même, nommée comme au premier run lu), dans l'ordre
+ * des noms ; chaque machine avec ses runs dans l'ordre lu.
+ */
+const runsByMachine = (engine: EngineSeen): [string, EngineSeen['runs']][] => {
+  const byMachine = new Map<string, [string, EngineSeen['runs']]>()
+  for (const r of engine.runs) {
+    const key = r.machine.toLowerCase()
+    const cur = byMachine.get(key)
+    if (cur) cur[1].push(r)
+    else byMachine.set(key, [r.machine, [r]])
+  }
+  return [...byMachine].sort(([a], [b]) => a.localeCompare(b)).map(([, v]) => v)
+}
+
+/**
+ * L1120 : une ligne par machine qui nomme ses runs délégués (moteur, ou lancés à la main et vus au relevé de la machine), sous les runs d'ici :
+ * « ▶ sur dark-blue : cadence:L1003 · cadence:L997 ». Le 09-12, la bande ne les comptait ni ne les nommait (« la barre du bas a perdu la liste des tâches
+ * en cours »). [] sans moteur ou sans run.
+ */
+export const engineRunRows = (engine: EngineSeen | null | undefined): string[] =>
+  engine ? runsByMachine(engine).map(([m, runs]) => `▶ sur ${m} : ${runs.map(r => (r.projet ? `${r.projet}:${r.lot}` : r.lot)).join(' · ')}`) : []
+
 /** « 5 runs du moteur (dark-blue 2, mini-blue 3) », daté quand l'état a plus d'ENGINE_STALE_MS ; '' sans run du moteur. */
 const engineRunsText = (engine: EngineSeen, now: number | undefined): string => {
   if (engine.runs.length === 0) return ''
-  const byMachine = new Map<string, number>()
-  for (const r of engine.runs) byMachine.set(r.machine, (byMachine.get(r.machine) ?? 0) + 1)
-  const machines = [...byMachine].sort(([a], [b]) => a.localeCompare(b)).map(([m, n]) => `${m} ${n}`).join(', ')
+  const machines = runsByMachine(engine).map(([m, runs]) => `${m} ${runs.length}`).join(', ')
   const n = engine.runs.length
   const old = now !== undefined && engine.at !== null && now - engine.at > ENGINE_STALE_MS ? `, état d'il y a ${duration(now - engine.at)}` : ''
   return `${n} run${n > 1 ? 's' : ''} du moteur (${machines}${old})`

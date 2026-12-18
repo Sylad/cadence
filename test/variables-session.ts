@@ -6,6 +6,8 @@ export const VARIABLES_SESSION = [
   'CADENCE_ORCHESTRATED', 'CADENCE_SESSION', 'CADENCE_SNAPSHOT', 'CADENCE_WAVE_RESERVED',
   // cadence run et banc (v2/src/run/run.ts, v2/src/run/cli.ts, v2/src/bench/bras.ts)
   'CADENCE_CLONE', 'CADENCE_PIECES', 'CADENCE_BANC_RACINE', 'CADENCE_RUN_JOURNAL',
+  // L1224 : la marque que le veilleur qui bat pose dans l'environnement de son run (scripts/battement-run.mjs) ; la porte du run joue la suite avec
+  'CADENCE_RUN_VEILLEUR_BAT',
   // porte, livraison et acceptation (src/verify/verify.ts, src/deliver/deliver.ts, src/orchestrate/accept.ts)
   'CADENCE_SHA', 'CADENCE_SHORT', 'CADENCE_BRANCH', 'CADENCE_DEPLOYED_FILE', 'CADENCE_ACCEPTATION', 'CADENCE_ACCEPTATION_ROOT',
   // session-start, fumée de release, commit d'un programme (src/session/session.ts, src/release/release-fumee.ts, src/git.ts)

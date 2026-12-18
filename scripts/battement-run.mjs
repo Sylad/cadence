@@ -173,6 +173,7 @@ export function ligneBattement(fichier, pidRun, o = {}) {
  * (CADENCE_RUN_BATTEMENT_MS pour les tests). La minuterie ne retient pas le veilleur : il finit avec le run. Rend la minuterie, ou null hors d'un run --fond.
  */
 export function battre(cwd, env, out) {
+  delete env.CADENCE_RUN_VEILLEUR_BAT; // une marque héritée (veilleur lancé depuis un run --fond) n'est pas la sienne : sans battement, son run n'en porte aucune
   if (!env.CADENCE_RUN_ID || !env.CADENCE_RUN_JOURNAL) return null;
   env.CADENCE_RUN_VEILLEUR_BAT = String(process.pid); // passé au run par veiller : --liste sait que ce run a un veilleur qui bat (noteSilence)
   const ms = Number(env.CADENCE_RUN_BATTEMENT_MS) > 0 ? Number(env.CADENCE_RUN_BATTEMENT_MS) : BATTEMENT_MS;
@@ -214,9 +215,10 @@ const texteBattement = (b, texte, maintenant) => {
 /**
  * Le run de verrou `occupant` est-il à signaler : en cours, avec un journal, ni repris au premier plan, ni tenu par un veilleur d'une version sans battement
  * (son silence ne dit rien) ? Quand /proc ne dit rien (null), le journal fait foi.
+ * Sans porteur vivant du verrou (le run a fini entre la lecture de son état et celle de son verrou), rien : il n'est plus « vivant et muet ».
  */
-const aSurveiller = (e, vu, occupant, estFond, bat) => vu === 'en-cours' && Boolean(e.journal)
-  && !(occupant?.pid && (estFond(occupant.pid) === false || bat(occupant.pid) === false));
+const aSurveiller = (e, vu, occupant, estFond, bat) => vu === 'en-cours' && Boolean(e.journal) && Boolean(occupant?.pid)
+  && estFond(occupant.pid) !== false && bat(occupant.pid) !== false;
 
 /**
  * La note ⚠ de --liste : un run --fond vivant (`vu` en-cours, `occupant` : le porteur vivant de son verrou) dont ni le journal (battement) ni la branche

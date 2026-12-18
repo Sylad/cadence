@@ -3,12 +3,15 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { commandesEnCours, dernierBattement, dernierCommit, heureBattement, horodatageZone, ligneBattement, noteSilence, texteCommande }
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { battre, commandesEnCours, dernierBattement, dernierCommit, heureBattement, horodatageZone, ligneBattement, noteSilence, texteCommande }
   from '../../scripts/battement-run.mjs';
+import { VARIABLES_SESSION } from '../../test/variables-session.js';
 import { cmdRun } from '../src/run/cli.js';
+import { executerRun } from '../src/run/run.js';
 import { debutProcessus } from '../src/verrou.js';
-import { attendre, depot, etats, fauxClaudeBin, git, vivant } from './run-outils.js';
+import { attendre, commite, depot, etats, fauxClaude, fauxClaudeBin, git, vivant } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
 const MIN = 60_000, T0 = Date.parse('2026-12-17T12:00:00Z');
@@ -226,6 +229,11 @@ describe('L1224 : un vrai run --fond bat dans son journal', { timeout: 120_000 }
       // le processus du run (porteur du verrou) sait que son veilleur bat : --liste ne le prend pas pour un run d'avant L1224
       const verrou = JSON.parse(readFileSync(etats(repo)[0].fichier.replace(/\.json$/, '.verrou'), 'utf8')) as { pid: number };
       expect(readFileSync(`/proc/${verrou.pid}/environ`, 'utf8').split('\0')).toContain(`CADENCE_RUN_VEILLEUR_BAT=${veilleur}`);
+      // revue du 18-12 (3e passe) : la marque est celle du processus du run ; sa session claude (et ce qu'elle lance) ne la reçoit pas
+      await attendre(() => (existsSync(join(trace, 'env')) || undefined), 60_000, 'le faux claude n\'a pas écrit son environnement');
+      const envSession = readFileSync(join(trace, 'env'), 'utf8');
+      expect(envSession).toMatch(/^CADENCE_CLONE=/m);
+      expect(envSession).not.toMatch(/^CADENCE_RUN_VEILLEUR_BAT=/m);
     } finally {
       writeFileSync(join(trace, 'go'), '');
       const pid = Number(readFileSync(join(trace, 'claude.pid'), 'utf8'));
@@ -300,5 +308,62 @@ describe('L1224, revue du 18-12 : les défauts de la seconde passe', () => {
     expect(noteSilence(e, 'en-cours', { pid: 42 }, { ...o, veilleurBat: () => false })).toBe('');
     expect(noteSilence(e, 'en-cours', { pid: 42 }, { ...o, veilleurBat: () => true })).toMatch(/^⚠ .*aucun battement au journal/);
     expect(noteSilence(e, 'en-cours', { pid: 42 }, { ...o, veilleurBat: () => null })).toMatch(/^⚠/); // /proc ne dit rien : le journal fait foi
+  });
+});
+
+describe('L1224, revue du 18-12 (3e passe) : la marque du veilleur ne sort pas du processus du run', () => {
+  const MARQUE = 'CADENCE_RUN_VEILLEUR_BAT';
+
+  it('la session claude du run n\'en hérite pas (elle garde ce que le run pose pour elle)', () => {
+    const repo = depot(), appels: { args: string[]; env: NodeJS.ProcessEnv }[] = [];
+    vi.stubEnv(MARQUE, '4242'); vi.stubEnv('CADENCE_TEST_TEMOIN_L1224', 'reste');
+    let e: ReturnType<typeof executerRun>;
+    try { e = executerRun({ repo, demande: 'Crée fait.txt', exec: fauxClaude([commite('fait.txt')], appels), out: () => {} }); } finally { vi.unstubAllEnvs(); }
+    expect(appels.length).toBeGreaterThan(0);
+    for (const a of appels) {
+      expect(a.env[MARQUE]).toBeUndefined();
+      expect(a.env.CADENCE_TEST_TEMOIN_L1224).toBe('reste'); // le filtre ne retire pas tout : une variable voisine passe
+      expect(a.env.CADENCE_CLONE).toBe(e!.worktree);
+    }
+  });
+
+  it('convention L715 : la marque est une variable de session, retirée par les deux suites (porte d\'un run : npx vitest run avec l\'environnement du run)', () => {
+    expect(VARIABLES_SESSION).toContain(MARQUE);
+    expect(process.env[MARQUE]).toBeUndefined(); // vrai aussi quand cette suite est jouée par la porte d'un run --fond
+  });
+
+  it('donnée périmée : un veilleur qui ne bat pas (hors --fond) retire une marque héritée ; celui qui bat pose la sienne, pas celle dont il hérite', () => {
+    const sans: NodeJS.ProcessEnv = { [MARQUE]: '4242', CADENCE_RUN_ID: 'x' }; // pas de journal : pas de battement
+    expect(battre(dossierTemp('battement-'), sans, () => {})).toBeNull();
+    expect(MARQUE in sans).toBe(false);
+    const lignes: string[] = [], avec: NodeJS.ProcessEnv = { [MARQUE]: '4242', CADENCE_RUN_ID: 'x', CADENCE_RUN_JOURNAL: '/tmp/j.log' };
+    const t = battre(dossierTemp('battement-'), avec, (l: string) => lignes.push(l));
+    try {
+      expect(t).not.toBeNull();
+      expect(avec[MARQUE]).toBe(String(process.pid));
+      expect(lignes).toHaveLength(1);
+      expect(heureBattement(lignes[0])).not.toBeNull(); // la ligne du départ est un battement relu par --liste
+    } finally { clearInterval(t!); }
+  });
+
+  it('séquence concurrente : le run finit entre la lecture de son état et celle de son verrou (plus de porteur) : pas de ⚠ sur un run qui n\'est plus vivant', () => {
+    const r = runFactice(), journal = join(dirname(r.repo), 'fond-fini.log');
+    writeFileSync(journal, 'processus du run (2026-12-17 10:00:00) : pid 42\n');
+    const e = { ...r.e, journal }, o = { maintenant: T0, estDuFond: () => true, veilleurBat: () => true };
+    expect(noteSilence(e, 'en-cours', null, o)).toBe('');
+    expect(noteSilence(e, 'en-cours', undefined, o)).toBe('');
+    expect(noteSilence(e, 'en-cours', { pid: 42 }, o)).toMatch(/^⚠/); // le même run, son porteur vivant : signalé
+  });
+
+  // Le scénario de la revue : `CADENCE_RUN_VEILLEUR_BAT=1 npx vitest run v2/test/run-battement-l1224.test.ts -t "cadence run --liste"`. Le run « ancien »
+  // du test --liste est lancé avec l'environnement de la suite : avec la marque héritée, il prenait une ⚠ et la porte du run était rouge.
+  it('scénario de la revue : la suite lancée avec la marque héritée (porte d\'un run --fond) garde le test --liste vert, sous les deux configs', { timeout: 240_000 }, () => {
+    const racine = fileURLToPath(new URL('../../', import.meta.url)), vitest = join(racine, 'node_modules', 'vitest', 'vitest.mjs');
+    const herite = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('VITEST')));
+    for (const [cwd, fichier] of [[racine, 'v2/test/run-battement-l1224.test.ts'], [join(racine, 'v2'), 'test/run-battement-l1224.test.ts']]) {
+      const r = spawnSync(process.execPath, [vitest, 'run', fichier, '-t', 'cadence run --liste'], { cwd, env: { ...herite, [MARQUE]: '1' }, encoding: 'utf8', timeout: 110_000 });
+      expect(r.status, `${cwd}\n${r.stdout}\n${r.stderr}`).toBe(0);
+      expect(r.stdout, cwd).toMatch(/Tests\s+1 passed/); // le test --liste a bien été joué (pas un filtre vide)
+    }
   });
 });

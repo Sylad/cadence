@@ -9,15 +9,17 @@ export function dernierMot(messages: { texte: string; apres?: true }[] | undefin
 export function detailSansCommit(p: { commits: number; laisses: string[] | null; mot: string; quoi?: string }): string | null;
 /** Le détail d'un run rendu « conflit » quand git refuse le rebase sans aucun fichier en conflit. */
 export function detailRebaseRefuse(cible: string, sortie: string | undefined): string;
-interface EtatPassage { worktree: string; base: string; laisses?: string[]; etat: string; detail: string }
-/** Au début d'un passage de session (pas à une bascule ni à une reprise d'API) : l'arbre tel qu'il est, aucun mot encore. */
+interface EtatPassage { worktree: string; base: string; laisses?: string[]; arbre_reference?: [string, string][] | null; etat: string; detail: string }
+/** Au début de chaque session : aucun mot encore ; l'arbre de référence n'est pris que s'il n'y en a pas (revue de L1236 : gardé dans l'état). */
 export function noterDebutPassage(e: EtatPassage): void;
+/** Après chaque porte jouée : l'arbre tel que la porte le laisse devient la référence. */
+export function reprendreReference(e: EtatPassage): void;
 /** Après chaque session du passage : son dernier mot. */
 export function noterMotDuPassage(e: EtatPassage, messages: { texte: string; apres?: true }[] | undefined): void;
-/** Vrai, et `e` rendu « sans-commit », si la branche n'a aucun commit ou si le passage laisse des fichiers non commités. */
+/** Vrai, et `e` rendu « sans-commit », si la branche n'a aucun commit ou si des fichiers non commités sont nouveaux ou changés depuis l'arbre de référence. */
 export function sansCommit(e: EtatPassage, quoi?: string): boolean;
-/** Joue `session` (bascule de modèle, reprise d'API) comme la suite du passage en cours : son début ne reprend pas l'arbre. */
-export function memePassage<T>(e: EtatPassage, session: () => T): T;
+/** Ce que la salle et l'inspection disent d'un run « sans-commit », lu dans son détail (revue de L1236). */
+export function causeSansCommit(detail: string | undefined): { laisse: boolean; raison: string };
 /** Rebase échoué sans fichier en conflit : vrai, rebase annulé et `e` rendu « conflit » avec ce que git a dit ; faux s'il y a des fichiers à résoudre. */
 export function refusSansConflit(e: { worktree: string; cible: string; etat: string; detail: string }, rb: { stdout?: string | null; stderr?: string | null },
   fichiers: string[], out: (l: string) => void): boolean;

@@ -1,9 +1,9 @@
 // L1236 (issue #93) : scripts/arbre-du-run.mjs — ce que le passage de session d'un run laisse sans le commiter, et ce que le run en dit.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { dernierMot, detailRebaseRefuse, detailSansCommit, etatArbre, fichiersLaisses, noterDebutPassage, noterMotDuPassage, sansCommit } from '../scripts/arbre-du-run.mjs';
+import { causeSansCommit, dernierMot, detailRebaseRefuse, detailSansCommit, etatArbre, fichiersLaisses, reprendreReference, noterDebutPassage, noterMotDuPassage, sansCommit } from '../scripts/arbre-du-run.mjs';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
 afterEach(() => cleanupTempDirs());
@@ -61,7 +61,7 @@ describe('etatArbre et fichiersLaisses (L1236)', () => {
     rmSync(join(d, 'a.txt'));
     const supprime = etatArbre(d)!.get('a.txt');
     expect(vide).not.toBe(supprime);
-    expect(supprime).toBe(' D:absent');
+    expect(supprime).toMatch(/^\.D .*:absent$/);
   });
 
   it('un lien symbolique : sa cible fait l\'empreinte (changer de cible compte)', () => {
@@ -133,5 +133,50 @@ describe('sansCommit : le passage de session (L1236)', () => {
     noterDebutPassage(e);
     expect(() => sansCommit(e)).toThrow(/rev-list pas-un-sha\.\.HEAD illisible/);
     expect(e.etat).toBe('en-cours');
+  });
+});
+
+// Revue de L1236 : deux arbres différents ne donnent plus la même empreinte ; la référence est gardée dans l'état, reprise seulement après une porte.
+describe('revue L1236 : empreinte et arbre de référence', () => {
+  it('le mode compte : un suivi modifié rendu exécutable, un non suivi rendu exécutable (second avis, défaut 2)', () => {
+    const d = depot();
+    writeFileSync(join(d, 'a.txt'), 'build\n'); writeFileSync(join(d, 'sortie.sh'), 'x');
+    const avant = etatArbre(d)!;
+    chmodSync(join(d, 'a.txt'), 0o755);
+    expect(fichiersLaisses(d, avant)).toEqual(['a.txt']);
+    chmodSync(join(d, 'a.txt'), 0o644); chmodSync(join(d, 'sortie.sh'), 0o755);
+    expect(fichiersLaisses(d, avant)).toEqual(['sortie.sh']);
+    chmodSync(join(d, 'sortie.sh'), 0o644);
+    expect(fichiersLaisses(d, avant)).toEqual([]);
+  });
+
+  it('une autre version indexée sous le même contenu d\'arbre et le même statut compte', () => {
+    const d = depot();
+    writeFileSync(join(d, 'a.txt'), 'v1\n'); git(d, 'add', 'a.txt'); writeFileSync(join(d, 'a.txt'), 'v3\n'); // MM
+    const avant = etatArbre(d)!;
+    writeFileSync(join(d, 'a.txt'), 'v2\n'); git(d, 'add', 'a.txt'); writeFileSync(join(d, 'a.txt'), 'v3\n'); // MM, même arbre, autre index
+    expect(fichiersLaisses(d, avant)).toEqual(['a.txt']);
+  });
+
+  it('la référence est prise une fois et gardée dans l\'état (relu en JSON), reprise seulement après une porte', () => {
+    const d = depot();
+    writeFileSync(join(d, 'porte.log'), '1');
+    const e = { worktree: d, base: git(d, 'rev-parse', 'HEAD'), etat: 'en-cours', detail: '' } as Parameters<typeof sansCommit>[0];
+    noterDebutPassage(e);
+    writeFileSync(join(d, 'moitie.txt'), 'x');
+    const relu = JSON.parse(JSON.stringify(e)) as typeof e; // un --reponse relit l'état du disque
+    noterDebutPassage(relu);
+    expect(relu.arbre_reference?.map(([f]) => f)).toEqual(['porte.log']);
+    expect(sansCommit(relu)).toBe(true);
+    expect(relu.laisses).toEqual(['moitie.txt']);
+    rmSync(join(d, 'moitie.txt')); writeFileSync(join(d, 'porte.log'), '2');
+    reprendreReference(relu); noterDebutPassage(relu);
+    expect(relu.arbre_reference?.map(([f]) => f)).toEqual(['porte.log']);
+  });
+
+  it('causeSansCommit : la cause sans le dernier mot ; « laisse » seulement avec des commits', () => {
+    expect(causeSansCommit('la session laisse 1 fichier(s) non commité(s) : x — ni rebase ; son dernier mot : « m »')).toEqual({ laisse: true, raison: 'la session laisse 1 fichier(s) non commité(s) : x' });
+    expect(causeSansCommit('la session n\'a rien commité et laisse 1 fichier(s) non commité(s) : x — y')).toEqual({ laisse: false, raison: 'la session n\'a rien commité et laisse 1 fichier(s) non commité(s) : x' });
+    expect(causeSansCommit(undefined)).toEqual({ laisse: false, raison: 'la session n\'a rien commité' });
   });
 });

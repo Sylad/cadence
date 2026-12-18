@@ -3,6 +3,7 @@
 // Base : l'agent inspecteur-travaux ; la source est l'état des runs (perf-runs.ts).
 import { toDay } from '../dates.js';
 import type { ProjectRun } from '../perf/perf-runs.js';
+import { causeSansCommit } from '../../scripts/arbre-du-run.mjs'; // revue L1236 (défaut 1)
 
 type Category = 'porte rouge' | 'rendu au lead' | 'refus d\'intégration' | 'conflit' | 'correction après revue' | 'reprise du lead';
 /**
@@ -160,6 +161,7 @@ function lossesOfRun(lot: string, s: ProjectRun, minutes: number): Loss[] {
   if (s.etat === 'refus-integration') out.push({ lot, category: 'refus d\'intégration', cause: refusLabel(s.detail ?? ''), minutes, level: 'intégration' });
   else if (s.etat === 'conflit') out.push({ lot, category: 'conflit', cause: 'conflit de rebase', minutes, level: 'intégration' });
   else if (s.etat === 'environnement-perime') out.push({ lot, category: 'rendu au lead', cause: causePerime(s), level: null, minutes });
+  else if (s.etat === 'sans-commit' && causeSansCommit(s.detail).laisse) out.push({ lot, category: 'rendu au lead', cause: 'run au travail laissé hors du commit', level: 'commit', minutes }); // revue L1236 : des commits, mais un fichier laissé
   else if (RENDUS[s.etat]) out.push({ lot, category: 'rendu au lead', ...RENDUS[s.etat]!, minutes });
   return out;
 }

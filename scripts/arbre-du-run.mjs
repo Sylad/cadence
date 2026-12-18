@@ -12,38 +12,67 @@ import { gitSpawnSync } from './git-tampon.mjs';
 
 /**
  * L'état de chaque fichier que `worktree` ne commite pas : modifié (indexé ou non), supprimé, ou non suivi et non ignoré, chacun nommé (même quand
- * `status.showUntrackedFiles` les cache), avec son code de git status et l'empreinte de son contenu (`absent` s'il est supprimé). Hors du plan en
+ * `status.showUntrackedFiles` les cache), avec ce que git status en dit et l'empreinte de son contenu (`absent` s'il est supprimé). Hors du plan en
  * attente, et hors de la base de formatage NON SUIVIE que la porte écrit elle-même quand son commit de gel est refusé (scripts/gel-du-run.mjs) ;
  * la même base suivie et modifiée compte. null si git ne répond pas.
+ * Revue de L1236 (second avis, défaut 2) : le statut est lu en porcelain v2, qui donne les modes (HEAD, index, arbre) et le blob indexé : un script
+ * rendu exécutable sans être commité, ou indexé dans une autre version, change d'empreinte ; le bit x de l'arbre aussi pour un fichier non suivi.
  */
 export function etatArbre(worktree) {
   const git = (args, input) => gitSpawnSync(['-c', 'core.quotePath=false', ...args], { cwd: worktree, encoding: 'utf8', ...(input === undefined ? {} : { input }) });
-  const r = git(['status', '--porcelain=v1', '--no-renames', '-z', '--untracked-files=all']);
+  const r = git(['status', '--porcelain=v2', '--no-renames', '-z', '--untracked-files=all']);
   if (r.status !== 0 || r.error) return null;
-  const entrees = r.stdout.split('\0').filter(Boolean).map((e) => [e.slice(3), e.slice(0, 2)])
-    .filter(([f, xy]) => f !== PLAN_EN_ATTENTE && !(xy === '??' && BASE_FORMAT.test(f)));
-  // Un fichier ordinaire : l'empreinte de git (les chemins à saut de ligne, un par un) ; un lien : sa cible ; un dossier (sous-module) : son HEAD.
-  const nature = (f) => { try { return lstatSync(join(worktree, f)); } catch { return null; } };
-  const empreintes = new Map(), fichiers = [];
-  for (const [f] of entrees) {
-    const n = nature(f);
-    if (n?.isSymbolicLink()) empreintes.set(f, `lien:${readlinkSync(join(worktree, f))}`);
-    else if (n?.isDirectory()) empreintes.set(f, `dossier:${gitSpawnSync(['rev-parse', 'HEAD'], { cwd: join(worktree, f), encoding: 'utf8' }).stdout.trim()}`);
-    else if (n) fichiers.push(f);
+  const gardees = entreesV2(r.stdout).filter(([f, xy]) => f !== PLAN_EN_ATTENTE && !(xy === '??' && BASE_FORMAT.test(f)));
+  const empreintes = new Map(gardees.map(([f]) => [f, natureDe(worktree, f)]));
+  if (!hacherFichiers(git, empreintes)) return null;
+  return new Map(gardees.map(([f, xy]) => [f, `${xy}:${empreintes.get(f) ?? 'absent'}`]));
+}
+
+// Les entrées [chemin, champs] d'un `git status --porcelain=v2 -z`. 1 XY sub mH mI mW hH hI chemin ; u XY sub m1 m2 m3 mW h1 h2 h3 chemin ;
+// ? chemin ; 2 … (renommé, exclu par --no-renames : son chemin d'origine suit) ; « ! » (ignoré) n'est pas demandé.
+function entreesV2(sortie) {
+  const entrees = [], champs = sortie.split('\0');
+  for (let i = 0; i < champs.length; i++) {
+    const c = champs[i], n = c ? { 1: 8, u: 10, 2: 9, '?': 1 }[c[0]] : undefined;
+    if (n === undefined) continue;
+    const p = c.split(' ');
+    if (c[0] === '2') i++;
+    entrees.push([p.slice(n).join(' '), p.slice(1, n).join(' ') || '??']);
   }
-  const lot = fichiers.filter((f) => !f.includes('\n')), h = lot.length ? git(['hash-object', '--no-filters', '--stdin-paths'], `${lot.join('\n')}\n`) : { status: 0, stdout: '' };
-  if (h.status !== 0 || h.error) return null;
-  lot.forEach((f, i) => empreintes.set(f, h.stdout.split('\n')[i]));
-  for (const f of fichiers.filter((x) => x.includes('\n'))) {
+  return entrees;
+}
+
+// Un lien : sa cible ; un dossier (sous-module) : son HEAD ; un fichier ordinaire : son bit x, à compléter par son empreinte (`fichier:` le marque) ;
+// absent : undefined.
+function natureDe(worktree, f) {
+  let n;
+  try { n = lstatSync(join(worktree, f)); } catch { return undefined; }
+  if (n.isSymbolicLink()) return `lien:${readlinkSync(join(worktree, f))}`;
+  if (n.isDirectory()) return `dossier:${gitSpawnSync(['rev-parse', 'HEAD'], { cwd: join(worktree, f), encoding: 'utf8' }).stdout.trim()}`;
+  return `fichier:${(n.mode & 0o100) ? 'x' : '-'}`;
+}
+
+// Complète l'empreinte des fichiers ordinaires par celle de git (en un lot ; les chemins à saut de ligne, un par un). false si git ne répond pas.
+function hacherFichiers(git, empreintes) {
+  const fichiers = [...empreintes].filter(([, v]) => v?.startsWith('fichier:')).map(([f]) => f);
+  const lot = fichiers.filter((f) => !f.includes('\n')), seuls = fichiers.filter((f) => f.includes('\n'));
+  const hashs = [];
+  if (lot.length) {
+    const h = git(['hash-object', '--no-filters', '--stdin-paths'], `${lot.join('\n')}\n`);
+    if (h.status !== 0 || h.error) return false;
+    hashs.push(...lot.map((f, i) => [f, h.stdout.split('\n')[i]]));
+  }
+  for (const f of seuls) {
     const u = git(['hash-object', '--no-filters', '--', f]);
-    if (u.status !== 0 || u.error) return null;
-    empreintes.set(f, u.stdout.trim());
+    if (u.status !== 0 || u.error) return false;
+    hashs.push([f, u.stdout.trim()]);
   }
-  return new Map(entrees.map(([f, xy]) => [f, `${xy}:${empreintes.get(f) ?? 'absent'}`]));
+  for (const [f, h] of hashs) empreintes.set(f, `${empreintes.get(f).slice('fichier:'.length)}${h}`);
+  return true;
 }
 
 /**
- * Les fichiers non commités que la session a laissés pendant son passage : absents de `avant` (etatArbre pris au début du passage) ou changés depuis
+ * Les fichiers non commités que la session a laissés pendant son passage : absents de `avant` (l'arbre de référence : départ du run, puis après chaque porte) ou changés depuis
  * (contenu, ou indexé, désindexé, supprimé), et ceux de `deja` (rendus « laissés par la session » au passage précédent) qui le sont encore. Ce que la
  * porte a écrit avant le passage et que la session n'a pas touché n'est pas à elle. `avant` null (illisible) : tout fichier non commité compte.
  * null si git ne répond pas maintenant : rien n'est affirmé.
@@ -88,32 +117,47 @@ export function detailRebaseRefuse(cible, sortie) {
     + 'elle n\'est pas relancée ; rebase annulé';
 }
 
-// Le passage de session en cours de chaque run (l'objet d'état, jamais sérialisé) : l'arbre à son début et le dernier mot de sa dernière session.
-const avantPassage = new WeakMap(), motDuPassage = new WeakMap();
-/** Au début d'un passage (pas à une bascule de modèle ni à une reprise d'API, qui le continuent) : l'arbre tel qu'il est, et aucun mot encore. */
+// L'arbre de référence d'un run (revue de L1236) : ce qui y est, inchangé, n'est pas mis sur la session. Pris au début de la première session du run,
+// puis après chaque porte (sa sortie), et GARDÉ dans l'état (`e.arbre_reference`, des paires [fichier, empreinte], null si git ne répondait pas) :
+// une question, une fin de quota, une bascule de modèle, une reprise d'API ou un --reponse ne le reprennent pas. Avant la revue, chaque session le
+// reprenait : un fichier écrit avant une limite hebdo, ou renommé avant une question, entrait dans la référence et le commit partiel était intégré.
+const motDuPassage = new WeakMap(); // le dernier mot de la dernière session (jamais sérialisé : chaque session le remplace)
+const reference = (e) => (e.arbre_reference === undefined ? undefined : e.arbre_reference === null ? null : new Map(e.arbre_reference));
+const prendreReference = (e) => { const a = etatArbre(e.worktree); e.arbre_reference = a ? [...a] : null; };
+/** Au début de chaque session : aucun mot encore ; l'arbre de référence n'est pris que s'il n'y en a pas (la première session du run, ou un état d'avant la revue). */
 export function noterDebutPassage(e) {
-  if (enSuite.delete(e)) return; // une session qui continue le passage (memePassage) : l'arbre de son début reste celui du passage
-  avantPassage.set(e, etatArbre(e.worktree)); motDuPassage.delete(e);
+  motDuPassage.delete(e);
+  if (e.arbre_reference === undefined) prendreReference(e);
 }
-const enSuite = new WeakSet();
-/** Joue `session` (une bascule de modèle, une reprise d'API) comme la suite du passage en cours : son début ne reprend pas l'arbre. */
-export function memePassage(e, session) { enSuite.add(e); try { return session(); } finally { enSuite.delete(e); } }
+/** Après chaque porte jouée, avant toute correction : l'arbre tel que la porte le laisse devient la référence (sa sortie n'est pas à la session). */
+export function reprendreReference(e) { prendreReference(e); }
 /** Après chaque session du passage : son dernier mot remplace celui d'avant (une session qui ne dit rien efface le mot de la précédente). */
 export function noterMotDuPassage(e, messages) { motDuPassage.set(e, dernierMot(messages)); }
 /**
- * Après un passage : vrai (et `e` rendu « sans-commit », avec `laisses`) si la branche n'a aucun commit depuis `e.base` ou si le passage laisse des
- * fichiers non commités ; faux sinon, et `laisses` retiré. `laisses` d'un passage rendu sans-commit compte encore au passage suivant (--reponse)
- * tant que ces fichiers ne sont pas commités : une reprise qui n'y touche pas ne les fait pas oublier.
+ * Après un passage : vrai (et `e` rendu « sans-commit », avec `laisses`) si la branche n'a aucun commit depuis `e.base` ou si des fichiers non commités
+ * sont nouveaux ou changés depuis l'arbre de référence ; faux sinon, et `laisses` retiré. `laisses` d'un passage rendu sans-commit compte encore au
+ * passage suivant (--reponse) tant que ces fichiers ne sont pas commités : une reprise qui n'y touche pas ne les fait pas oublier.
  */
 export function sansCommit(e, quoi) {
   const n = gitSpawnSync(['rev-list', '--count', `${e.base}..HEAD`], { cwd: e.worktree, encoding: 'utf8' });
   if (n.status !== 0 || n.error) throw new Error(`git rev-list ${e.base}..HEAD illisible : ${(n.stderr || n.error?.message || '').trim()}`); // comme avant L1236 : jamais « rien commité » sans l'avoir lu
   const commits = Number(n.stdout.trim());
-  const laisses = fichiersLaisses(e.worktree, avantPassage.has(e) ? avantPassage.get(e) : null, e.laisses ?? []);
+  const laisses = fichiersLaisses(e.worktree, reference(e) ?? null, e.laisses ?? []);
   const d = detailSansCommit({ commits, laisses, mot: motDuPassage.get(e) ?? '', quoi });
   if (d === null || !laisses?.length) delete e.laisses; else e.laisses = laisses;
   if (d === null) return false;
   e.etat = 'sans-commit'; e.detail = d; return true;
+}
+
+/**
+ * Revue de L1236 (défaut 1) : ce que la salle et l'inspection disent d'un run « sans-commit », lu dans son détail. `laisse` : la branche a des commits
+ * mais le passage a laissé des fichiers hors d'eux ; `raison` : la cause du détail, sans le dernier mot (« la session laisse 1 fichier(s) non
+ * commité(s) : reste.txt ») ; un détail d'avant L1236, ou absent : « la session n'a rien commité ».
+ */
+export function causeSansCommit(detail) {
+  const d = `${detail ?? ''}`, coupes = [' — ', ' ; '].map((x) => d.indexOf(x)).filter((i) => i >= 0);
+  const raison = (coupes.length ? d.slice(0, Math.min(...coupes)) : d).trim();
+  return { laisse: /^la (?:session|correction) laisse /.test(d), raison: raison || 'la session n\'a rien commité' };
 }
 
 /** Le rebase a échoué sans aucun fichier en conflit (`fichiers` vide) : vrai, le rebase annulé (bases mises de côté rendues, dites par `out`) et `e` rendu

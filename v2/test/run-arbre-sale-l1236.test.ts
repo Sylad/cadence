@@ -1,7 +1,7 @@
 // L1236 (issue #93 du compte pro) : vécu L300 — la session rend un rapport « non fini » et laisse son travail non commité ; le run lançait le rebase sur cet
 // arbre sale, git le refusait sans aucun fichier en conflit, la session était relancée pour un conflit « sur : » vide, commitait un patch partiel et la porte
 // le jugeait rouge (14 min). Désormais : rendu « sans-commit » avec le dernier mot de la session, ni rebase, ni porte, ni session relancée.
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Executeur } from '../src/session/claude.js';
@@ -141,5 +141,88 @@ describe('L1236 : la reprise (--reponse) et la bascule', () => {
     expect(e.etat).toBe('sans-commit');
     expect(e.detail).toContain(': moitie.txt —');
     expect(e.detail).toContain('« fini en fable »');
+  });
+});
+
+// Revue de L1236 (18-12) : l'arbre de référence (ce qui n'est pas mis sur la session) est pris au départ du run puis après chaque porte, et gardé dans l'état :
+// ni une question, ni un quota, ni une reprise ne le reprennent ; un fichier laissé avant eux compte encore après.
+describe('revue L1236 : la référence de l\'arbre survit aux questions, aux quotas et aux reprises', () => {
+  const HEBDO = "You've hit your weekly limit · resets Thu 9am (Europe/Paris)";
+  const horlogeTest = () => { let t = Date.parse('2026-11-11T16:00:00Z'); return { maintenant: () => new Date(t), attendre: (ms: number) => { t += ms; } }; };
+
+  it('défaut 2 (reprise de quota seule) : moitie.txt écrit avant la limite hebdo, la reprise commite fait.txt seul — sans-commit qui nomme moitie.txt, rien d\'intégré', () => {
+    const repo = depot('test -f fait.txt'), cible = git(repo, 'rev-parse', 'main'), appels: string[][] = [];
+    const e = executerRun({ repo, demande: 'Fais-le', out: () => {}, ...horlogeTest(), exec: claude([{ faire: ecrit('moitie.txt'), quota: HEBDO }, { faire: fait('fait.txt'), mot: 'fini' }], appels) });
+    expect(appels).toHaveLength(2);
+    expect(e.etat).toBe('sans-commit');
+    expect(e.detail).toMatch(/^la session laisse 1 fichier\(s\) non commité\(s\) : moitie\.txt — .* ; son dernier mot : « fini »$/);
+    expect(git(repo, 'rev-parse', 'main')).toBe(cible);
+  });
+
+  it('défaut 2 (reprise de quota par --reponse) : même règle, l\'état relu du disque garde la référence', () => {
+    const repo = depot('test -f fait.txt');
+    const e1 = executerRun({ repo, demande: 'Fais-le', out: () => {}, attendre: null, exec: claude([{ faire: ecrit('moitie.txt'), quota: HEBDO }]) });
+    expect(e1.etat).toBe('quota');
+    const e2 = repondreRun(e1.id, repo, 'reprends', { out: () => {}, exec: claude([{ faire: fait('fait.txt') }]) });
+    expect(e2.etat).toBe('sans-commit');
+    expect(e2.detail).toContain(': moitie.txt —');
+  });
+
+  it('second avis, défaut 1 : le fichier laissé est renommé puis une question posée ; après la réponse, le renommé compte — sans-commit, il reste dans le worktree', () => {
+    const repo = depot('test -f module.js');
+    const e1 = executerRun({ repo, demande: 'Fais-le', out: () => {}, exec: claude([{ faire: (cwd) => { fait('fait.txt')(cwd); ecrit('draft', 'ok')(cwd); } }]) });
+    expect(e1.etat).toBe('sans-commit');
+    const e2 = repondreRun(e1.id, repo, 'Renomme le brouillon', { out: () => {}, exec: claude([{ faire: (cwd) => {
+      writeFileSync(join(cwd, 'module.js'), readFileSync(join(cwd, 'draft'))); rmSync(join(cwd, 'draft')); writeFileSync(`${cwd}.question.md`, 'Valider ?');
+    } }]) });
+    expect(e2.etat).toBe('attente');
+    const e3 = repondreRun(e2.id, repo, 'Oui', { out: () => {}, exec: claude([{}]) });
+    expect(e3.etat).toBe('sans-commit');
+    expect(e3.detail).toContain('la session laisse 1 fichier(s) non commité(s) : module.js —');
+    expect(existsSync(join(repo, 'module.js'))).toBe(false);
+    expect(existsSync(join(e3.worktree, 'module.js'))).toBe(true);
+  });
+
+  it('une question sans fichier laissé, puis une réponse qui commite : intégré (la référence gardée n\'invente rien)', () => {
+    const repo = depot('test -f fait.txt');
+    const e1 = executerRun({ repo, demande: 'Fais-le', out: () => {}, exec: claude([{ faire: (cwd) => writeFileSync(`${cwd}.question.md`, 'Lequel ?') }]) });
+    expect(e1.etat).toBe('attente');
+    const e2 = repondreRun(e1.id, repo, 'Celui-là', { out: () => {}, exec: claude([{ faire: fait('fait.txt') }]) });
+    expect(e2.etat).toBe('integre');
+  });
+
+  it('second avis, défaut 2 : la correction rend exécutable un script suivi réécrit par la porte, sans le commiter — sans-commit, le mode compte', () => {
+    const repo = depot('test -x check.sh\n  build: echo run > check.sh'), cible = git(repo, 'rev-parse', 'main');
+    const e = executerRun({ repo, demande: 'Fais-le', out: () => {}, exec: claude([{ faire: fait('check.sh') }, { faire: (cwd) => chmodSync(join(cwd, 'check.sh'), 0o755) }]) });
+    expect(e.etat).toBe('sans-commit');
+    expect(e.detail).toContain('la correction laisse 1 fichier(s) non commité(s) : check.sh —');
+    expect(git(repo, 'rev-parse', 'main')).toBe(cible);
+  });
+
+  it('la même correction qui commite le mode : intégré, exécutable sur la cible', () => {
+    const repo = depot('test -x check.sh\n  build: echo run > check.sh');
+    const e = executerRun({ repo, demande: 'Fais-le', out: () => {}, exec: claude([{ faire: fait('check.sh') }, { faire: (cwd) => {
+      chmodSync(join(cwd, 'check.sh'), 0o755); git(cwd, 'update-index', '--chmod=+x', 'check.sh'); git(cwd, ...ID, 'commit', '-qm', 'exécutable');
+    } }]) });
+    expect(e.etat).toBe('integre');
+    expect(git(repo, 'ls-files', '-s', 'check.sh')).toMatch(/^100755 /);
+  });
+
+  it('la porte réécrit sa sortie, la correction pose une question ; la réponse commite : la sortie de la porte n\'est pas mise sur elle, intégré', () => {
+    const repo = depot('test -f fait.txt && echo porte >> ordre.log && test -f corrige.txt'), appels: string[][] = [];
+    const e1 = executerRun({ repo, demande: 'Fais-le', out: () => {}, exec: claude([{ faire: fait('fait.txt') }, { faire: (cwd) => writeFileSync(`${cwd}.question.md`, 'Comment ?') }], appels) });
+    expect(e1.etat).toBe('attente');
+    expect(e1.detail).toBe('Comment ?');
+    const e2 = repondreRun(e1.id, repo, 'Ainsi', { out: () => {}, exec: claude([{ faire: fait('corrige.txt') }]) });
+    expect(e2.etat).toBe('integre');
+  });
+
+  it('la correction pose une question ET laisse un fichier : attente (la question d\'abord) ; la réponse sans commit le nomme', () => {
+    const repo = depot('test -f fait.txt && test -f corrige.txt');
+    const e1 = executerRun({ repo, demande: 'Fais-le', out: () => {}, exec: claude([{ faire: fait('fait.txt') }, { faire: (cwd) => { ecrit('corrige.txt')(cwd); writeFileSync(`${cwd}.question.md`, 'Je commite ?'); } }]) });
+    expect(e1.etat).toBe('attente');
+    const e2 = repondreRun(e1.id, repo, 'Non', { out: () => {}, exec: claude([{}]) });
+    expect(e2.etat).toBe('sans-commit');
+    expect(e2.detail).toContain(': corrige.txt —');
   });
 });

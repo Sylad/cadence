@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { basename, isAbsolute, resolve } from 'node:path';
 import type { EtapeRun, RunSalle, StatutRun } from './salle-types.js';
 import { gesteSansSession } from '../../scripts/environnement-run.mjs';
+import { causeSansCommit } from '../../scripts/arbre-du-run.mjs'; // revue L1236 (défaut 1) : la cause d'un run sans-commit lue dans son détail
 import { titreDemande } from '../../scripts/echanges-ia.mjs'; // revue L1195 (D2) : un brief se nomme par son but
 
 /** Ce que la salle lit d'un état de cadence run (sous-ensemble de Etat, v2/src/run/run.ts ; v2 ne se lit pas depuis src/). */
@@ -33,7 +34,7 @@ export interface EtatBrut {
   lancement?: true;
   interrompu_au_lancement?: true;
   perime_au_lancement?: true;
-  /** La question posée par la session d'un run en attente (le contenu de son `.question.md`). */
+  /** La question posée par la session d'un run en attente (le contenu de son `.question.md`) ; d'un run arrêté, sa cause (sans-commit : revue L1236). */
   detail?: string;
 }
 
@@ -94,6 +95,7 @@ export function statutDuRun(e: EtatBrut, s: Signaux): { statut: StatutRun; raiso
   const a = attente(e);
   if (a) return a;
   if (e.interrompu_au_lancement) return { statut: 'bloque', raison: 'npm ci interrompu au lancement, aucune session' };
+  if (e.etat === 'sans-commit') return { statut: 'bloque', raison: causeSansCommit(e.detail).raison }; // revue L1236 : commité mais un fichier laissé n'est pas « rien commité »
   if (e.etat !== 'en-cours') return { statut: 'bloque', raison: ARRETS[e.etat]?.raison ?? e.etat };
   if (!s.vivant) return { statut: 'bloque', raison: e.lancement ? 'arrêté pendant son lancement, avant toute session' : ARRETS.interrompu!.raison };
   const muet = minutes(s.dernier, s.maintenant);

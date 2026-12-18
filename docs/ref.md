@@ -416,6 +416,27 @@ longer exists is then listed by this command).
 Exit codes: **0** every element is covered (`couverture complète : N éléments (n par un lot fait, k exclus avec leur raison)`), **1** at
 least one is not (the `✗` lines, then the count, **on the standard output**), **2** wrong call, unreadable file, a file that does not pass `ref check` or no plan. It launches no model and no system tool, reads the plan like `raf` does (`cadence.yaml` `plan:`) and the sheets under `porte.spec.dir`, and writes nothing.
 
+### Closing a mockup lot: one build lot per element (L1251)
+
+`raf done` of a **mockup lot** — `screen: page`, `spec: true`, or a lot whose sheet draws a mockup (`ecran.maquette`, `ecran.lot`) — is refused
+while a document it quotes has an element **without a build lot nor a written exclusion** (GitHub issue #96: a mockup of 5 changes closed with 2
+built, the gap seen a day and a half later). The lot names its document by quoting one of its ids (`raf add "Maquette de exemple#ecran-1" --visible --screen page`);
+the inventory is `inventaire.json` of that document in `references.dir`, else `lectures/a.json`. Unlike `ref coverage`, the build lot
+does not have to be done: any lot not `dropped` that quotes the id counts, the mockup lot itself included, unless its sheet justifies the element as not taken.
+A document quoted with no inventory, an unreadable or invalid file, and a refused exclusion are refused too: a mockup that cannot be judged is not closed.
+
+```
+$ raf done L12
+raf: L12 : lot de maquette, 3 écart(s) sans lot de construction ni exclusion écrite — le lot n'est pas clos :
+  ✗ exemple#composant-3 (composant p.1 zone 30,20,100,40 « Filtrer ») : aucun lot, aucune exclusion écrite
+  …
+  → un lot par élément qui cite son id (raf add "… <id>"), ou l'exclusion avec sa raison (exclusions: [{ id, raison }]) dans …/inventaire.json, puis relancer raf done (--force pour passer outre)
+```
+
+The check runs before the plan is written and reads the plan and the inventory again at each `raf done`; a lot dropped by another session in
+between makes the save refuse (the plan changed), never a mockup closed on a stale plan. `--force` only warns. An id glued to a letter, a digit
+or `_` (`Exemple#texte-1`, `exemple#texte-1a`) quotes nothing, for this check and for `ref coverage`.
+
 ### Planning the coverage: the `reference-planner` agent
 
 The lead runs `cadence ref coverage` to see the gaps, then has the [`reference-planner`](../agents/reference-planner.md) agent read the inventory

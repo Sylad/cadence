@@ -9,7 +9,11 @@ type Obj = Record<string, unknown>;
 
 /** Un id d'élément d'inventaire (`<slug>#<type>-<n>`, R9 de `ref check`) tel qu'un lot le cite dans son titre, son objectif ou ses notes. */
 const ID_SOURCE = `[a-z0-9]+(?:-[a-z0-9]+)*#(?:${TYPES.join('|')})-[1-9]\\d*`;
-const ID_PATTERN = new RegExp(ID_SOURCE, 'g');
+/**
+ * L1251 : bornée des deux côtés — `Doc#texte-1` n'est pas `oc#texte-1`, ni `doc#texte-1a` ou `doc#texte-1_b` un `doc#texte-1` : une lettre
+ * collée rendrait couvert un élément que le lot ne cite pas.
+ */
+const ID_PATTERN = new RegExp(`(?<![\\p{L}\\p{N}_-])${ID_SOURCE}(?![\\p{L}\\p{N}_])`, 'gu');
 /** Une ligne de `perimetre.hors_perimetre` d'une fiche qui justifie un élément non pris : `<id> : <raison>`. */
 const JUSTIFICATION = new RegExp(`^\\s*(${ID_SOURCE})\\s*:\\s*(\\S.*)$`);
 
@@ -28,7 +32,7 @@ export function lotIds(lot: Pick<Lot, 'title' | 'goal' | 'notes'>): string[] {
 }
 
 /** Les éléments que la fiche d'un lot justifie comme non pris (`<id> : <raison>` dans `sujet.perimetre.hors_perimetre`), par id. */
-function nonPris(repo: string, specDir: string, lotId: string): Map<string, string> {
+export function nonPris(repo: string, specDir: string, lotId: string): Map<string, string> {
   const out = new Map<string, string>();
   const doc = fichesDuDossier(repo, specDir).find(({ doc }) => (doc.sujet as { lot?: unknown } | undefined)?.lot === lotId)?.doc;
   const sujet = doc?.sujet as { perimetre?: { hors_perimetre?: unknown } } | undefined;
@@ -62,45 +66,54 @@ interface Coverage {
   excluded: number;
 }
 
+/** Les exclusions écrites valides (id connu, raison non vide), et une ligne par exclusion refusée. */
+function exclusionsOf(raw: unknown, known: Set<string>): { problems: string[]; excluded: Set<string> } {
+  const problems: string[] = [];
+  const excluded = new Set<string>();
+  if (raw !== undefined && !Array.isArray(raw)) return { problems: ['exclusions : un tableau [{ id, raison }] est attendu'], excluded };
+  (raw as unknown[] | undefined)?.forEach((x, i) => {
+    const o = typeof x === 'object' && x !== null ? (x as Obj) : {};
+    if (typeof o.id !== 'string' || !known.has(o.id)) problems.push(`exclusions[${i}].id : ${String(o.id)} ne désigne aucun élément de l'inventaire`);
+    else if (typeof o.raison !== 'string' || o.raison.trim() === '') problems.push(`exclusions[${i}].raison : la raison de l'exclusion de ${o.id} est obligatoire`);
+    else excluded.add(o.id);
+  });
+  return { problems, excluded };
+}
+
+type LotRef = { id: string; status: string };
+
+/** Pourquoi un élément reste un écart : ses lots retenus le justifient non pris, ou ne sont pas faits, ou il n'en a aucun. */
+function gapReason(id: string, mine: LotRef[], faits: LotRef[], justifies: (lotId: string) => Map<string, string>): string {
+  if (faits.length) return `justifié non pris par la fiche de ${faits.map((l) => `${l.id} : ${justifies(l.id).get(id)}`).join(' ; ')}, sans exclusion écrite`;
+  return mine.length ? `lot non fait (${mine.map((l) => `${l.id} ${l.status}`).join(', ')})` : 'aucun lot, aucune exclusion écrite';
+}
+
 /**
  * Calcule la couverture d'un inventaire valide par les lots du plan (fait, abandonné compté pour rien) et par ses
  * exclusions écrites. Un lot fait dont la fiche justifie un élément comme non pris (`justifies`) ne le couvre pas :
  * l'élément reste un écart tant que le lead ne l'a pas exclu par écrit ou fait par un autre lot.
+ * `prevu` (L1251, fin d'un lot de maquette) : un lot ouvert compte déjà — l'élément a son lot de construction, fait ou à faire.
  */
-function computeCoverage(
+export function computeCoverage(
   inventaire: Obj,
   lots: Pick<Lot, 'id' | 'title' | 'goal' | 'notes' | 'status'>[],
   justifies: (lotId: string) => Map<string, string> = () => new Map(),
+  mode: 'fait' | 'prevu' = 'fait',
 ): Coverage {
   const elements = inventaire.elements as Obj[];
   const known = new Set(elements.map((e) => e.id as string));
-  const byId = new Map<string, { id: string; status: string }[]>();
+  const byId = new Map<string, LotRef[]>();
   for (const lot of lots) for (const id of lotIds(lot)) if (known.has(id)) byId.set(id, [...(byId.get(id) ?? []), { id: lot.id, status: lot.status }]);
-  const problems: string[] = [];
-  const excluded = new Set<string>();
-  const raw = inventaire.exclusions;
-  if (raw !== undefined && !Array.isArray(raw)) problems.push('exclusions : un tableau [{ id, raison }] est attendu');
-  else
-    (raw as unknown[] | undefined)?.forEach((x, i) => {
-      const o = typeof x === 'object' && x !== null ? (x as Obj) : {};
-      if (typeof o.id !== 'string' || !known.has(o.id)) problems.push(`exclusions[${i}].id : ${String(o.id)} ne désigne aucun élément de l'inventaire`);
-      else if (typeof o.raison !== 'string' || o.raison.trim() === '') problems.push(`exclusions[${i}].raison : la raison de l'exclusion de ${o.id} est obligatoire`);
-      else excluded.add(o.id);
-    });
+  const { problems, excluded } = exclusionsOf(inventaire.exclusions, known);
   const gaps: Coverage['gaps'] = [];
   let done = 0;
   for (const e of elements) {
     const id = e.id as string;
     const mine = (byId.get(id) ?? []).filter((l) => l.status !== 'dropped');
-    const faits = mine.filter((l) => l.status === 'done');
+    const faits = mode === 'prevu' ? mine : mine.filter((l) => l.status === 'done');
     const pris = faits.filter((l) => !justifies(l.id).has(id));
     if (pris.length > 0) done++;
-    else if (!excluded.has(id)) {
-      const reason = faits.length
-        ? `justifié non pris par la fiche de ${faits.map((l) => `${l.id} : ${justifies(l.id).get(id)}`).join(' ; ')}, sans exclusion écrite`
-        : mine.length ? `lot non fait (${mine.map((l) => `${l.id} ${l.status}`).join(', ')})` : 'aucun lot, aucune exclusion écrite';
-      gaps.push({ id, text: `${id} (${e.type} ${where(e)}${label(e)}) : ${reason}` });
-    }
+    else if (!excluded.has(id)) gaps.push({ id, text: `${id} (${e.type} ${where(e)}${label(e)}) : ${gapReason(id, mine, faits, justifies)}` });
   }
   return { gaps, problems, total: elements.length, done, excluded: elements.length - done - gaps.length };
 }

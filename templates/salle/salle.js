@@ -363,9 +363,13 @@ function aBord() {
   // L1210 : la chaîne est réécrite à chaque vue et chaque relecture ; ses rayures reprennent à la phase de l'horloge de la page, pas à zéro (aucun saut).
   // Machine non lue : rien ne court, les rayures sont immobiles (.chain.fige).
   $('chaine').classList.toggle('fige', !!vuA);
-  $('chaine').style.setProperty('--phase', `${-(performance.now() % RAYURES_MS)}ms`);
+  const phase = performance.now() % RAYURES_MS;
+  $('chaine').style.setProperty('--phase', `${-phase}ms`);
   $('chaine').innerHTML = cases.map((c) => `<div class="st ${c.etat}" style="--c:var(${c.couleur})"><b>${esc(c.nom)}</b><i>${esc(c.quoi)}</i><div class="pb"><span></span></div>`
     + `<span class="ss" title="${esc(c.texte)}">${esc(c.texte)}</span></div>`).join('');
+  // L'animation ne démarre qu'à l'image suivante, plus tard que la lecture de l'horloge ci-dessus (60 à 80 ms sur une machine chargée) : son départ est
+  // recalé sur la ligne de temps du document, la phase ne dépend plus de ce retard (--phase reste le repli d'un navigateur sans getAnimations).
+  for (const a of $('chaine').querySelector('.st.on .pb>span')?.getAnimations?.() ?? []) a.startTime = phase;
   // comme la maquette : l'heure, la case de la chaîne qui a écrit la ligne (dans sa couleur), le texte
   $('bord-journal').innerHTML = journalDuRun(r, vue.evenements, 4, tousRuns()).map((e) => { const k = caseDeLigne(e); return `<li><span class="t">${hhmmss(e.heure)}</span>`
     + `<span style="color:var(${k.couleur})">${esc(k.nom)}</span><span title="${esc(e.texte)}">${esc(e.texte)}</span></li>`; }).join('');

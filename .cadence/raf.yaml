@@ -7943,11 +7943,14 @@ lots:
       - { date: 2026-12-17, text: "fichiers : src/,test/" }
   - id: L1227
     title: "Issue #89 (compte pro) : run (Fable, L284, correction 6) tué au délai de 4 h sans commit — 196 lignes de correctif laissées non commitées, coût noté 0,00 $. Critères : commit de sauvegarde (wip, citant le lot) à T-15 min et avant SIGTERM, journalisé ; coût lu même pour une session tuée ; tests ; commit « Refs #89 ». Même famille que nos L1100 et L1214 du 17-12 (travail fait, pas de commit)."
-    status: todo
+    status: done
     estimate: 0.25
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : src/run*, v2/src/run/, test/" }
+    review: { date: 2026-12-18, verdict: "conforme : revue auto ff5b67c3582987289252001a75aa7fcf401e9989 (.cadence/revues/cadence-L1227.md), reporté sur main f9d0f4e4a", commit: f9d0f4e4a8fa94cf2b8dc0baf41ea59ccd0737e6, time: "07:57" }
+    started: 2026-12-18
+    finished: 2026-12-18
   - id: L1228
     title: "Suite de L1112 (défaut Codex rejoué vrai) : src/repo/gel-release.ts:150 et src/repo/ref-guard.ts:334 — gel manuel gardé puis cadence release : un run qui finit pendant la porte de publication peut avancer main (« merge refusé false » au lieu de true). Critères : test rouge puis vert ; le gel manuel n'empêche plus l'enregistrement de la branche protégée."
     status: todo

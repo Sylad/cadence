@@ -61,7 +61,9 @@ again on every later message.
   waiting for an answer, the lines the lot engine (`cadence moteur`, L1081) addressed to the lead and not yet said read, and the
   slots. Reading consumes nothing: once you have read the engine lines, run the command of their `moteur : lu → … --lu <n>` line.
   Without a `moteur:` key the tour says so in one line: only this machine's runs are read. Run the full `cadence lead tour` only when
-  the human asks for it or a line points to it.
+  the human asks for it or a line points to it. This skill can reach you before the CLI that knows the option (issue #88): if the CLI
+  answers `Unknown option '--court'`, it predates the salon. Read the full `cadence lead tour` and follow the sections below, and tell the
+  human once to update the CLI (`npm i -g @sylad/cadence`).
 - **Make no gesture**: no review, no integration, no push, no delivery, no hold, no QA, no fix, and no reading of a whole report, diff or
   log. The engine launches and recovers the lots; every gesture, including those of « Limits that always apply », stays with it and with
   the sessions it starts.

@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { garderRunsVus } from '../src/lead/finis-vus.js';
+import { garderRunsVus, lireRunsVus } from '../src/lead/finis-vus.js';
+import { runsDistants } from '../src/lead/runs-distants.js';
 import { ecrireEtat } from '../src/lead/moteur-etat.js';
 import { inscrireCreneau, prendreVerrou, rendreVerrou } from '../v2/src/verrou.js';
 import { tempDir } from './helpers.js';
@@ -201,4 +202,83 @@ it('L1120 — des relevés qui ne se lisent pas ne valent jamais « rien ne tour
     expect(moteur).toMatchObject({ illisible: true });
     expect(ligne(moteur)).toMatch(/^\? état du moteur illisible/);
   }
+});
+
+// Revue L1120 (second avis, majeur 1) : L997 relancé à la main (run r2) après la fin de r1 ; l'état du moteur dit r1 fini après le relevé qui montre r2
+// en cours. Le collecteur comparait projet et lot seulement : r2 était caché, « tu peux fermer » pendant que r2 tournait.
+it('revue L1120 — un run relancé (autre id) que l’état dit fini après le relevé : c’est l’ancien run qui a fini, le nouveau compte', () => {
+  const { home, cwd } = lieux();
+  ecrireEtat(home, {
+    refus: {}, trous: {}, questions: [], oublies: [], runsIgnores: [],
+    lances: [{ projet: 'cadence', lot: 'L997', machine: 'dark-blue', a: iso(90), run: 'r1', fini: iso(2) }],
+  });
+  garder(home, 'dark-blue', iso(5), [enCours('cadence:L997', 'r2')]);
+  const moteur = collecte(home, cwd);
+  expect(moteur?.runs).toEqual([{ machine: 'dark-blue', projet: 'cadence', lot: 'L997' }]);
+  expect(ligne(moteur)).toMatch(/^▶ tourne encore : 1 run du moteur \(dark-blue 1\)$/);
+});
+
+it('revue L1120 — témoin : le même run (même id) que l’état dit fini après le relevé a fini depuis ; un relevé sans id garde la règle des dates', () => {
+  const { home, cwd } = lieux();
+  ecrireEtat(home, {
+    refus: {}, trous: {}, questions: [], oublies: [], runsIgnores: [],
+    lances: [
+      { projet: 'cadence', lot: 'L997', machine: 'dark-blue', a: iso(90), run: 'r1', fini: iso(2) },
+      { projet: 'cadence', lot: 'L998', machine: 'dark-blue', a: iso(90), run: 'r8', fini: iso(2) },
+    ],
+  });
+  garder(home, 'dark-blue', iso(5), [enCours('cadence:L997', 'r1'), enCours('cadence:L998')]);
+  expect(collecte(home, cwd)).toMatchObject({ runs: [] });
+});
+
+it('revue L1120 — un run relancé à la main que le journal dit fermé après le relevé : l’état nomme le run du moteur (autre id), le relancé compte', () => {
+  const { home, cwd, journal } = lieux();
+  writeFileSync(journal, `${quand(90)} LANCÉ dark-blue cadence:L997\n${quand(2)} FINI dark-blue cadence:L997\n`);
+  ecrireEtat(home, {
+    refus: {}, trous: {}, questions: [], oublies: [], runsIgnores: [],
+    lances: [{ projet: 'cadence', lot: 'L997', machine: 'dark-blue', a: iso(90), run: 'r1', fini: iso(2) }],
+  });
+  garder(home, 'dark-blue', iso(5), [enCours('cadence:L997', 'r2')]);
+  expect(collecte(home, cwd, { CADENCE_HUD_JOURNAL: journal })?.runs).toEqual([{ machine: 'dark-blue', projet: 'cadence', lot: 'L997' }]);
+});
+
+// Revue L1120 (second avis, mineur 3) : le seul relevé d'une machine, illisible (coupé à l'écriture : « { »), était passé sans rien dire : ligne verte.
+it('revue L1120 — une machine dont aucun relevé ne se lit : « ? état du moteur illisible », jamais « tu peux fermer »', () => {
+  const { home, cwd } = lieux();
+  const dir = join(home, 'moteur', 'runs-vus', 'm-dark-blue');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${Date.now()}-1-aa.json`), '{');
+  const moteur = collecte(home, cwd);
+  expect(moteur).toMatchObject({ illisible: true, runs: [] });
+  expect(ligne(moteur)).toMatch(/^\? état du moteur illisible/);
+  // une forme étrange (JSON lisible, sans « lu » ni « runs ») ne vaut pas mieux
+  writeFileSync(join(dir, `${Date.now()}-1-aa.json`), '{"x": 1}');
+  expect(collecte(home, cwd)).toMatchObject({ illisible: true });
+  // le relevé suivant, lisible, décide : la machine est lue. Le fichier illisible, plus récent, ne le fait plus retirer aussitôt écrit (avant, il
+  // restait le seul gardé : la machine ne se lisait plus jamais, ni du HUD ni des tirages)
+  garder(home, 'dark-blue', iso(3), [enCours('cadence:L1003')]);
+  expect(collecte(home, cwd)).toMatchObject({ illisible: false, runs: [{ machine: 'dark-blue', projet: 'cadence', lot: 'L1003' }] });
+  expect(lireRunsVus(home).get('dark-blue')?.runs).toEqual([enCours('cadence:L1003')]);
+  expect(readdirSync(dir)).toHaveLength(1);
+});
+
+// Revue L1120 (premier avis, mineur 2) : un run arrêté sur une question (QUESTION au journal, `question` dans l'état de la machine) restait « en cours »
+// au relevé : la bande disait « ▶ tourne encore » quand il attend Sylvain.
+it('revue L1120 — un run arrêté sur une question n’est pas compté en cours : le relevé le marque, le collecteur le passe', () => {
+  const { home, cwd } = lieux();
+  const p = tempDir();
+  writeFileSync(join(p, 'etat-dark.json'), JSON.stringify([
+    { id: 'r5', projet: 'alpha', lot: 'L1', question: 'Quel nom ?' },
+    { id: 'r6', projet: 'alpha', lot: 'L2' },
+  ]));
+  writeFileSync(join(p, 'cadence.yaml'), ['moteur:', '  machines:', '    - id: dark', "      lancer: 'true'", "      etat: 'cat etat-dark.json'"].join('\n') + '\n');
+  expect(runsDistants(p, [], { env: process.env, now: new Date(), home })).not.toBeNull();
+  const vu = lireRunsVus(home).get('dark');
+  expect(vu?.runs).toEqual([
+    expect.objectContaining({ cle: 'alpha:L1', run: 'r5', enCours: true, question: true }),
+    expect.objectContaining({ cle: 'alpha:L2', run: 'r6', enCours: true }),
+  ]);
+  expect(vu?.runs[1]).not.toHaveProperty('question');
+  const moteur = collecte(home, cwd);
+  expect(moteur?.runs).toEqual([{ machine: 'dark', projet: 'alpha', lot: 'L2' }]);
 });

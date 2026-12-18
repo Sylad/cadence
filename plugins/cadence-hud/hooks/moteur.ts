@@ -110,12 +110,13 @@ def releve_le_plus_recent(dossier):
     # L1120 : le relevé gardé d'une machine, comme lireRunsVus (src/lead/finis-vus.ts) : le fichier « <instant>-….json » d'instant le plus grand (puis
     # le nom), jamais le dernier écrit (une lecture lente finie après une plus récente ne l'emporte pas) ; un fichier illisible fait lire le précédent ;
     # un fichier listé puis retiré (un écrivain plus récent fait le ménage) fait relire la liste : la liste lue n'est jamais prise pour « aucun relevé ».
-    # Rend (lu en s, runs) ou None.
+    # Rend (lu en s, runs), None sans relevé, ou 'illisible' (revue L1120 : des relevés dont aucun ne se lit, un dossier qui ne se liste pas, une liste
+    # toujours périmée) : la machine n'est pas lue, ce n'est pas « rien n'y tourne ».
     for _ in range(5):
         try:
             noms = [n for n in os.listdir(dossier) if re.match(r'^\\d+-.+\\.json$', n)]
         except Exception:
-            return None
+            return 'illisible'
         noms.sort(key=lambda n: (int(n.split('-', 1)[0]), n), reverse=True)
         disparu = False
         for n in noms:
@@ -135,22 +136,23 @@ def releve_le_plus_recent(dossier):
                 continue
             return lu, r['runs']
         if not disparu:
-            return None
-    return None
+            return 'illisible' if noms else None
+    return 'illisible'
 
 def runs_des_releves():
     # L1120 : les runs en cours au dernier relevé gardé de chaque machine de la clé moteur: (<CADENCE_HOME>/moteur/runs-vus/m-<machine>/, écrit par
-    # chaque tirage : cadence suivant, le tour, le moteur), lancés par le moteur ou à la main (dark-blue.sh, mini-blue-run.sh), sans ssh.
-    # Rend [(machine, projet, lot, id du run ou None, lu en s)], ou None si le dossier existe mais ne se lit pas.
+    # chaque tirage : cadence suivant, le tour, le moteur), lancés par le moteur ou à la main (dark-blue.sh, mini-blue-run.sh), sans ssh. Revue L1120 :
+    # un run arrêté sur une question (« question ») attend une réponse, il ne tourne pas.
+    # Rend ([(machine, projet, lot, id du run ou None, lu en s)], illisible) : illisible quand le dossier ou une machine ne se lit pas.
     base = os.path.join(home, 'moteur', 'runs-vus')
     if not os.path.isdir(base):
-        return []
+        return [], False
     try:
         dossiers = os.listdir(base)
     except Exception:
-        return None
+        return [], True
     from urllib.parse import unquote
-    vus = []
+    vus, illisible = [], False
     for d in sorted(dossiers):
         if not d.startswith('m-'):
             continue
@@ -158,18 +160,21 @@ def runs_des_releves():
         if not machine:
             continue
         rel = releve_le_plus_recent(os.path.join(base, d))
+        if rel == 'illisible':
+            illisible = True
+            continue
         if rel is None:
             continue
         lu, runs = rel
         for r in runs:
-            if not isinstance(r, dict) or r.get('enCours') is not True or not isinstance(r.get('cle'), str):
+            if not isinstance(r, dict) or r.get('enCours') is not True or r.get('question') is True or not isinstance(r.get('cle'), str):
                 continue
             cle = r['cle']
             i = cle.rfind(':')
             if i <= 0 or i == len(cle) - 1:
                 continue
             vus.append((machine, cle[:i], cle[i + 1:], r['run'] if isinstance(r.get('run'), str) else None, lu))
-    return vus
+    return vus, illisible
 
 def depot_du_projet(depot, projet, lot):
     # le dépôt d'un run local est-il celui de ce projet:lot ? son nom est le projet, ou le clone d'une machine « .<machine>-<projet>[-<lot>] »
@@ -241,21 +246,26 @@ if journal is not None and os.path.exists(journal):
 # d'ici (même id, ou cette machine et un dépôt de ce projet au même lot). Un relevé plus vieux que RELEVE_FENETRE ne compte plus ; un run que le
 # journal ou l'état du moteur a fermé APRÈS le relevé (la même minute comprise) a fini depuis : il ne compte pas. Fermé avant le relevé, c'est un
 # autre run (relancé à la main) : il compte.
-releves = runs_des_releves()
-if releves is None:
+releves, releves_illisibles = runs_des_releves()
+if releves_illisibles:
     moteur['illisible'] = True
-    releves = []
-fini_etat = {}
+# revue L1120 (majeur 1) : les lancés de l'état par machine, projet et lot, avec l'id de leur run (None sans id) et l'heure de leur fin (None : en cours)
+lances_etat = {}
 for l in (lances if os.path.exists(etat_moteur) else []):
-    if isinstance(l, dict) and isinstance(l.get('machine'), str) and isinstance(l.get('lot'), str) and isinstance(l.get('fini'), str):
-        try:
-            f = datetime.datetime.fromisoformat(l['fini'].replace('Z', '+00:00')).timestamp()
-        except Exception:
-            continue
+    if isinstance(l, dict) and isinstance(l.get('machine'), str) and isinstance(l.get('lot'), str):
+        f = None
+        if isinstance(l.get('fini'), str):
+            try:
+                f = datetime.datetime.fromisoformat(l['fini'].replace('Z', '+00:00')).timestamp()
+            except Exception:
+                continue
         k = (l['machine'].lower(), str(l.get('projet') or ''), l['lot'])
-        fini_etat[k] = max(fini_etat.get(k, f), f)
+        lances_etat.setdefault(k, []).append((l['run'] if isinstance(l.get('run'), str) else None, f))
+def meme_run(a, b):
+    # deux ids connus et différents : deux runs (un lot relancé, à la main ou par le moteur) ; un id inconnu ne les distingue pas
+    return a is None or b is None or a == b
 deja = {(r['machine'].lower(), r['projet'], r['lot']) for r in moteur['runs']}
-releve_at, maintenant, avant_releves = None, time.time(), len(moteur['runs'])
+releve_at, maintenant, avant_releves, pris_aux_releves = None, time.time(), len(moteur['runs']), []
 for (machine, projet, lot, rid, t) in releves:
     k = (machine.lower(), projet, lot)
     if k in deja or maintenant - t > RELEVE_FENETRE or t - maintenant > 600:
@@ -264,14 +274,22 @@ for (machine, projet, lot, rid, t) in releves:
         continue
     if machine.lower() == ici and any(l2 == lot and depot_du_projet(repo, projet, lot) for (repo, l2) in local_repos):
         continue
+    # le journal ne nomme pas les runs : sa fermeture est celle du run que l'état du moteur a lancé ; quand l'état ne connaît pour ce lot que
+    # d'autres runs (ids différents), le run du relevé a été relancé à la main, la fermeture n'est pas la sienne
+    du_moteur = lances_etat.get(k, [])
+    autre_run = rid is not None and len(du_moteur) > 0 and not any(meme_run(rid, x) for (x, _) in du_moteur)
     ferme = journal_fermes.get((machine.lower(), projet + ':' + lot))
-    if ferme is not None and ferme >= t - t % 60:
+    if ferme is not None and ferme >= t - t % 60 and not autre_run:
         continue
-    if k in fini_etat and fini_etat[k] >= t:
+    if any(f is not None and f >= t and meme_run(rid, x) for (x, f) in du_moteur):
         continue
     deja.add(k)
     moteur['runs'].append({'machine': machine, 'projet': projet, 'lot': lot})
+    pris_aux_releves.append({'machine': machine, 'projet': projet, 'lot': lot, 'at': t * 1000})
     releve_at = t * 1000 if releve_at is None else min(releve_at, t * 1000)
+# revue L1120 : la bande remplace les runs pris aux relevés d'une machine qu'elle vient de lire (hud.machines) ; elle date alors par les autres sources
+moteur['releves'] = pris_aux_releves
+moteur['atHorsReleves'] = moteur['at'] if avant_releves > 0 else None
 # la date dite est celle de la plus vieille source qui donne un run (le relevé : quand sa lecture a commencé)
 if releve_at is not None:
     moteur['at'] = releve_at if moteur['at'] is None or avant_releves == 0 else min(moteur['at'], releve_at)
@@ -288,6 +306,15 @@ if not moteur['actif'] and not os.path.exists(etat_moteur) and not moteur['runs'
     moteur = None
 `
 
+/** Revue L1120 : les runs pris aux relevés, tels que le collecteur les date ; une entrée mal formée est ignorée ([] sans liste). */
+const relevesOf = (raw: unknown): NonNullable<EngineSeen['releves']> =>
+  Array.isArray(raw)
+    ? raw.filter((r): r is NonNullable<EngineSeen['releves']>[number] => {
+      const x = r as Record<string, unknown> | null
+      return typeof x === 'object' && x !== null && typeof x.machine === 'string' && typeof x.projet === 'string' && typeof x.lot === 'string' && typeof x.at === 'number'
+    }).map(r => ({ machine: r.machine, projet: r.projet, lot: r.lot, at: r.at }))
+    : []
+
 /**
  * L1193 : le moteur que rend le collecteur ; null sans moteur. Une forme étrange (objet sans liste de runs, runs mal formés) n'est jamais lue comme
  * un moteur sans run : elle vaut un état illisible, que la ligne « puis-je fermer ? » ne prend pas pour « rien ne tourne ».
@@ -302,8 +329,12 @@ export const engineOf = (raw: unknown): EngineSeen | null => {
     const run = r as { machine?: unknown; lot?: unknown } | null
     return typeof run === 'object' && run !== null && typeof run.machine === 'string' && typeof run.lot === 'string'
   }).map(r => ({ machine: r.machine, projet: typeof r.projet === 'string' ? r.projet : '', lot: r.lot }))
+  const releves = relevesOf(o.releves)
   return {
     runs,
+    // revue L1120 : les runs pris aux relevés (que la bande remplace par une lecture fraîche de leur machine) et la date des autres
+    ...(releves.length > 0 ? { releves } : {}),
+    ...(typeof o.atHorsReleves === 'number' && Number.isFinite(o.atHorsReleves) ? { atHorsReleves: o.atHorsReleves } : {}),
     revues: typeof o.revues === 'number' && Number.isInteger(o.revues) && o.revues > 0 ? o.revues : 0,
     actif: o.actif === true,
     at: typeof o.at === 'number' && Number.isFinite(o.at) ? o.at : null,

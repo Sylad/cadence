@@ -8,12 +8,16 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** Un run vu sur une machine : la clé `projet:lot`, ce qu'en dit le tirage, l'id du run s'il en a un ; `enCours` : il n'était pas fini à ce relevé. */
+/**
+ * Un run vu sur une machine : la clé `projet:lot`, ce qu'en dit le tirage, l'id du run s'il en a un ; `enCours` : il n'était pas fini à ce relevé ;
+ * `question` (revue L1120) : il attend une réponse (la bande du HUD ne le compte pas parmi ce qui tourne).
+ */
 export interface RunVuGarde {
   cle: string;
   quoi: string;
   run?: string;
   enCours?: true;
+  question?: true;
 }
 
 /** Le dernier relevé lu d'une machine : quand sa lecture a commencé (ISO), et les lots de ses runs. */
@@ -97,6 +101,20 @@ export function lireRunsVus(home: string): Map<string, Releve> {
 }
 
 /**
+ * Le ménage d'un dossier de machine : les relevés plus anciens que le plus récent lisible sont retirés. Revue L1120 : un fichier illisible (coupé, mal
+ * formé) est retiré aussi ; avant, plus récent que tout relevé, il restait le seul gardé et chaque relevé neuf était retiré aussitôt écrit.
+ */
+function menage(dir: string): void {
+  let garde = false;
+  for (const f of fichiers(dir)) {
+    const lu = garde ? null : lire(join(dir, f));
+    if (lu === 'disparu') continue;
+    if (garde || lu === null) retirer(join(dir, f));
+    else garde = true;
+  }
+}
+
+/**
  * Garde les relevés `releves` (machine → relevé lu ce passage), chacun dans un fichier neuf posé d'un coup (écrit à côté, puis renommé) : une
  * lecture lente qui finit après une plus récente ne l'écrase pas (le plus récent par le début de lecture est le relevé gardé, quel que soit l'ordre
  * des écritures), et deux écrivains simultanés ne s'attendent ni ne se perdent. Les fichiers plus anciens que le relevé gardé sont retirés. Rend
@@ -118,7 +136,7 @@ export function garderRunsVus(home: string, releves: Map<string, Releve>): boole
       retirer(join(dir, `${nom}.tmp`));
       continue;
     }
-    for (const vieux of fichiers(dir).slice(1)) retirer(join(dir, vieux));
+    menage(dir);
   }
   return ok;
 }

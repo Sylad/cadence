@@ -552,7 +552,10 @@ const engineParts = (engine: EngineSeen | null, now: number | undefined): string
 /** L1193 : ce que la bande n'a pas pu lire, dit à côté de « tourne encore ». */
 const unreadNote = (r: Running): string => {
   if (r.blind) return ' (collecteur en échec : runs non lus)'
-  return r.engine?.illisible ? ' (état du moteur illisible)' : ''
+  if (r.engine?.illisible) return ' (état du moteur illisible)'
+  // revue L1120 : une machine de hud.machines non lue (injoignable, pas encore lue, lecture trop vieille)
+  const unread = r.engine?.nonLues ?? []
+  return unread.length > 0 ? ` (non ${unread.length > 1 ? 'lues' : 'lue'} : ${unread.join(', ')})` : ''
 }
 
 /**
@@ -562,6 +565,9 @@ const unreadNote = (r: Running): string => {
 const unknownLine = (r: Running, staleCommands: number): string | null => {
   if (r.blind) return '? collecteur en échec : les runs ne se lisent pas, on ne sait pas ce qui tourne'
   if (r.engine?.illisible) return '? état du moteur illisible : rien ne tourne ici, mais le moteur peut avoir des runs en cours'
+  // revue L1120 : une machine de hud.machines non lue, quand rien d'autre ne tourne
+  const unread = r.engine?.nonLues ?? []
+  if (unread.length > 0) return `? machine${unread.length > 1 ? 's non lues' : ' non lue'} : ${unread.join(', ')} : rien ne tourne ici, on ne sait pas ce qui y tourne`
   const mute = Math.min(r.mute ?? 0, staleCommands)
   if (mute === 0) return null
   const others = staleCommands - mute

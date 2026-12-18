@@ -1,17 +1,21 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On, Timer } from 'claude-code'
 
-import type { MachinesBoard, MachinesConfig, MachineSource, MachineView } from '../types'
+import type { EngineSeen, MachinesBoard, MachinesConfig, MachineSource, MachineView } from '../types'
+import { withMachines } from './ailleurs'
 import { listeOf, localRuns, machineLines, parseMachinesConfig } from './machines'
 
 // L996 : le panneau des machines. Un mod n'a qu'un module de hooks, et un événement sans filtre ne s'y inscrit qu'une fois : register.tsx inscrit le dessin
 // du panneau (registerMachines) et son `/hud` appelle toggleMachines pour l'argument `machines`. La machine locale se dessine avec ce que la bande lit déjà toutes les 5 s (runs du collecteur, agents de la session) ;
-// les autres sont lues par la commande ou le fichier que déclare la clé `hud.machines` de cadence.yaml, toutes les 30 s et seulement panneau ouvert.
+// les autres sont lues par la commande ou le fichier que déclare la clé `hud.machines` de cadence.yaml, toutes les 30 s panneau ouvert. Revue L1120 :
+// panneau fermé, la bande les relit aussi, toutes les 60 s (pollMachines) : ce qui y tourne compte dans « puis-je fermer ? » (ailleurs.ts).
 
 const PANE = 'machines'
 const TICK_MS = 5_000
 /** Les autres machines sont relues au plus toutes les 30 s (une commande ssh par machine). */
 export const REMOTE_MS = 30_000
+/** Revue L1120 : panneau fermé, la bande relit les autres machines au plus toutes les 60 s. */
+export const BAND_REMOTE_MS = 60_000
 const COMMAND_TIMEOUT_MS = 20_000
 
 const board = atom({ plugin: 'cadence-hud', key: 'machinesBoard' } as const, null)
@@ -95,18 +99,45 @@ async function hostname($: EngineInterface): Promise<string> {
   return (r?.exitCode === 0 && r.stdout.trim()) || 'cette machine'
 }
 
-/** Relit la clé `hud:` et les autres machines, l'une à côté de l'autre. */
+/**
+ * Relit la clé `hud:` et les autres machines, l'une à côté de l'autre. Revue L1120 : à la première lecture, chaque machine est d'abord posée « pas encore
+ * lue » (sans heure de lecture) : pendant que ses commandes tournent, la bande ne dit pas « rien ne tourne » d'une machine qu'elle n'a pas lue.
+ */
 async function readBoard($: EngineInterface, at: number): Promise<MachinesBoard> {
   const cwd = await $.session.cwd()
   const found = await findConfig(path => $.fs.read(path) as Promise<string>, cwd)
   const home = (await $.env.get('HOME')) ?? ''
-  const remote = await Promise.all((found?.config.machines ?? []).map(src => readMachine($, src, at, home)))
-  return { config: found?.path ?? null, local: found?.config.local ?? (await hostname($)), remote }
+  const sources = found?.config.machines ?? []
+  const local = found?.config.local ?? (await hostname($))
+  if (sources.length > 0 && (await read($, board)) === null) {
+    const pending = sources.map((src): MachineView => ({ name: src.name, local: false, runs: [], agents: [], readAt: null, error: null }))
+    await update($, board, cur => cur ?? { config: found?.path ?? null, local, remote: pending }).catch(() => undefined)
+  }
+  const remote = await Promise.all(sources.map(src => readMachine($, src, at, home)))
+  return { config: found?.path ?? null, local, remote }
 }
 
 let timer: Timer | undefined
 let busy = false
 let readAt = 0
+
+/**
+ * Relit les autres machines si la dernière lecture a plus de `every` ms (ou `force`). Une seule lecture à la fois (le panneau et la bande partagent
+ * celle-ci) ; revue L1120 : une lecture n'écrit jamais par-dessus une lecture commencée plus tard (une réponse en retard ne l'emporte pas).
+ */
+async function readNow($: EngineInterface, every: number, force: boolean): Promise<void> {
+  const at = await $.clock.now()
+  if (busy || (!force && at - readAt < every)) return
+  busy = true
+  readAt = at
+  try {
+    const next = await readBoard($, at)
+    // le délai d'une commande peut tomber après le déchargement du module : l'écriture est alors refusée, il n'y a plus rien à dire
+    await update($, board, cur => (cur && cur.readAt !== undefined && cur.readAt > at ? cur : { ...next, readAt: at })).catch(() => undefined)
+  } finally {
+    busy = false
+  }
+}
 
 /** Relit les autres machines (au plus toutes les REMOTE_MS, sauf `force`) tant que le panneau est ouvert ; fermé (par sa croix aussi), le minuteur s'arrête. */
 async function refresh($: EngineInterface, force: boolean): Promise<void> {
@@ -115,17 +146,22 @@ async function refresh($: EngineInterface, force: boolean): Promise<void> {
     timer = undefined
     return
   }
-  const at = await $.clock.now()
-  if (busy || (!force && at - readAt < REMOTE_MS)) return
-  busy = true
-  readAt = at
-  try {
-    const next = await readBoard($, at)
-    // le délai d'une commande peut tomber après le déchargement du module : l'écriture est alors refusée, il n'y a plus rien à dire
-    await update($, board, () => next).catch(() => undefined)
-  } finally {
-    busy = false
-  }
+  await readNow($, REMOTE_MS, force)
+}
+
+/**
+ * Revue L1120 : appelé à chaque tour de la bande (register.tsx). Panneau fermé, relit les autres machines au plus toutes les BAND_REMOTE_MS (le minuteur
+ * du panneau les relit ouvert) : la ligne « puis-je fermer ? » compte ce qui y tourne (ailleurs.ts). Sans clé `hud.machines`, aucune commande.
+ */
+export async function pollMachines($: EngineInterface): Promise<void> {
+  if (await isOpen($)) return
+  await readNow($, BAND_REMOTE_MS, false)
+}
+
+/** Revue L1120 : le moteur vu par le collecteur (`engine`), mêlé aux autres machines que la bande a lues (withMachines). */
+export async function seenWithMachines($: EngineInterface, engine: EngineSeen | null): Promise<EngineSeen | null> {
+  const [b, at] = await Promise.all([read($, board), read($, now)])
+  return withMachines(engine, b, at)
 }
 
 /** `/hud machines` (appelé par le `/hud` de la bande) : ouvre le panneau et lance sa lecture, ou le ferme. Le minuteur ne vit que panneau ouvert. */

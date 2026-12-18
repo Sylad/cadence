@@ -29,7 +29,7 @@ the panel is open.
 
 `/hud` hides or shows the band; `/hud cmd` lists the background commands counted;
 `/hud lots` opens the lots panel (`/hud lots <project>` folds a project in it).
-`/hud machines` opens the machines panel: the `cadence run`s of this machine and of those declared under `hud.machines` in `cadence.yaml`.
+`/hud machines` opens the machines panel: the `cadence run`s of this machine and of those declared under `hud.machines` in `cadence.yaml`. The band reads them too, every 60 s, to answer « can I close? » (L1120).
 `/hud panneau` opens the cadence panel: what waits for you, the chain of each live lot over its 6 steps, the bench, the background, today's deliveries.
 
 ## Work on it

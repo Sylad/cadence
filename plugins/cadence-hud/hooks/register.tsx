@@ -19,7 +19,7 @@ import { attributeTurn, bar, colorOfLot, colorOfPercent, commandsText, endedComm
 
 import { jourCounter, jourRow, readJour, refreshJour, resetJour } from './jour'
 import { lotRow } from './lot-row'
-import { hudArgument, registerMachines } from './machines-pane'
+import { hudArgument, pollMachines, registerMachines, seenWithMachines } from './machines-pane'
 import { registerCadence } from './cadence-pane'
 import { readBoard } from './tour'
 import { labelBoxOf, projectLabel } from './libelles'
@@ -138,6 +138,7 @@ async function showRound($: EngineInterface, r: Round) {
   await update($, slotSetting, () => found.setting)
   await update($, error, () => found.problem)
   await update($, now, () => r.at)
+  void pollMachines($).catch(() => undefined) // revue L1120 : les autres machines (hud.machines), relues sans retenir la bande
   return open
 }
 
@@ -449,7 +450,7 @@ export const register: Register = on => {
       await Promise.all([
       read($, usage), read($, agents), read($, commands), read($, info), read($, models), read($, error), read($, now), read($, leadHolds),
       read($, liveRuns), read($, slotCap), read($, banc), read($, enCours), read($, shownRuns), read($, lotsOpen), read($, slotSetting),
-      read($, publications), readJour($), read($, engine),
+      read($, publications), readJour($), read($, engine).then(e => seenWithMachines($, e)),
     ])
     // L687 (D-1) : panneau des lots ouvert, la bande ne répète pas ce qu'il montre — les lots en cours de chaque projet (l'arbre) et l'historique du banc (son bloc « Banc »).
     // L716 : elle garde la ligne du banc en cours (vivante, comme les runs : le panneau ne la porte plus).

@@ -49,7 +49,11 @@ unreadable file letting the one before decide. A run still in progress at that r
 or a live run here already has it), and not when the journal or the engine state closed it after the reading (the same minute included). Each
 machine's runs are named on a line of their own, above the answer: `▶ sur dark-blue : cadence:L997 · cadence:L1002`. On 09-12 the band said
 `✓ rien ne tourne` while L1003, L997 and L1002 ran on mini-blue and dark-blue. Replayed by `test/hud-releves-l1120.test.ts` and
-`tests/hud-ailleurs-l1120.test.tsx`. Not seen: the Monitors of other Claude sessions, and a run started by hand since the last draw. What no longer runs comes **under** that line, grey and indented: the finished runs on one line
+`tests/hud-ailleurs-l1120.test.tsx`. Since the review of L1120, the band also reads the machines of `hud.machines` itself, panel closed, every
+60 s ([machines panel](#the-machines-panel-hud-machines-l996)): a reading under 15 min old replaces what the readings showed for that machine and adds its
+live runs (same machine, project and lot: counted once); a machine it could not read (unreachable, not read yet, reading too old) gives
+`? machine non lue : mini-blue (…) : rien ne tourne ici, on ne sait pas ce qui y tourne`, never green. A run waiting on a question is not counted
+(it is closable). The names of `hud.machines` must be those of the `moteur:` key. Not seen: the Monitors of other Claude sessions, and a run started by hand since the last draw. What no longer runs comes **under** that line, grey and indented: the finished runs on one line
 grouped by state (`  ne tourne plus : interrompu eywa:TYPO-1 ×2 · intégré eywa:TYPO-1`), then the forgotten holds. The case of 20-11 (one live run, three
 finished ones listed as its equals, `créneaux libres : 4 sur 5` under a cap of 3, `session du lead échue : ux-L32` for a session that no longer ran) is
 replayed by `tests/hud-fermer-l802.test.tsx`, state by state.
@@ -293,8 +297,8 @@ Per machine, a bold header (its name, the live runs, the runs waiting on a quest
 the age of the reading), then one line per run: state glyph (`▶` live, `?` question, `·` waiting for a gesture, `✓` integrated), `repository:lot` (the run id
 without a lot), its state in the words of the band, how long it has been running (`depuis`) or since it started (`lancé il y a`), then the request, or for a
 question its first line. **This machine** is what the band already reads every 5 s (the collector's runs, L687, which now carries the question text of a run
-in state `attente`) and the session's agents: no extra call. **The others** are read when the panel opens, then every 30 s while it is open, and never while it
-is closed (closing it by its cross stops the timer too). Their runs come from the text of `cadence run --liste`: the id (its start time, UTC), the first word of
+in state `attente`) and the session's agents: no extra call. **The others** are read when the panel opens, then every 30 s while it is open; while it is closed the band reads them
+every 60 s for its « can I close? » line (L1120, one reading at a time, shared with the panel). Their runs come from the text of `cadence run --liste`: the id (its start time, UTC), the first word of
 the state, the request and its `  · ` notes; the lot is the one the request cites (`Lot L996 …`, or the id that opens it). A question of another machine shows
 as `question en attente (texte sur la machine)`: `--liste` prints only its first line, in the note `cause : …` (L1137), which the panel does not read. Shown: the live runs first (running, or waiting for the quota with a process),
 then those waiting for a gesture started less than 7 days ago, then the integrated ones started less than 2 h ago; 6 per machine, then `… +N runs`.

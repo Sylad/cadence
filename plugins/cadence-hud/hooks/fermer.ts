@@ -29,9 +29,9 @@ export const commandRecord = (tool: string, input: unknown, result: unknown, sin
   ...monitorLife(tool, input, result, since),
 })
 
-/** L1193 : le moteur a-t-il quelque chose à montrer (des runs, des revues, sa boucle ou son passage, un état illisible) ? */
+/** L1193 : le moteur a-t-il quelque chose à montrer (des runs, des revues, sa boucle ou son passage, un état illisible ; revue L1120 : une machine non lue) ? */
 export const engineShows = (engine: EngineSeen | null): boolean =>
-  engine !== null && (engine.runs.length > 0 || engine.revues > 0 || engine.actif || engine.illisible)
+  engine !== null && (engine.runs.length > 0 || engine.revues > 0 || engine.actif || engine.illisible || (engine.nonLues?.length ?? 0) > 0)
 
 /** L1193 : ni run du registre, ni commande en cours, ni moteur à montrer : la bande peut se taire (si rien d'autre ne se voit). */
 export const nothingLive = (runs: readonly unknown[], cmds: readonly string[], engine: EngineSeen | null): boolean =>

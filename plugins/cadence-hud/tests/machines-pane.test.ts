@@ -6,7 +6,7 @@ import { test } from './kit'
 import { COLLECTOR } from '../hooks/collect'
 
 // L996 : le panneau des machines monté dans le mod : `/hud machines` l'ouvre, lit la clé hud: du cadence.yaml, lance la commande de chaque autre machine
-// (et relit son fichier), puis dessine cette machine (runs du collecteur, agents) et les autres ; fermé, il ne relit plus rien.
+// (et relit son fichier), puis dessine cette machine (runs du collecteur, agents) et les autres. Revue L1120 : fermé, la bande les relit toutes les 60 s.
 
 declare function setTimeout(fn: () => void, ms?: number): unknown
 const settle = () => new Promise<void>(resolve => setTimeout(() => resolve(), 50))
@@ -93,14 +93,23 @@ const session = async ($: Parameters<TestBody>[0], on: On, setup: { ssh?: { exit
     await clock.advance(ms)
     await settle()
   }
-  return { hud, draw, advance, ssh: () => runs.filter(a => a[0] === 'sh') }
+  const band = async () => {
+    const ui = (await $.ui.mount({ plugin: 'cadence-hud', surface: 'terminal', component: 'AbovePrompt', props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 18, bodyColumns: 200, scroll: { offset: 0, bodyRows: 18 }, view: {} } } as never)) as Mounted<'terminal', 'AbovePrompt'>
+    await ui.drawn()
+    const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text ?? '')
+    await ui.unmount()
+    return texts
+  }
+  return { hud, draw, band, advance, ssh: () => runs.filter(a => a[0] === 'sh') }
 }
 
 test('L996 — /hud machines ouvre le panneau : cette machine (question en attente, agents), mini-blue par sa commande, le portable par son fichier', async ($, on) => {
   const s = await session($, on)
-  expect(s.ssh()).toEqual([]) // panneau fermé : aucune commande vers les autres machines
+  const MINI = ['sh', '-c', "ssh mini-blue-wsl 'cd ~/dev/cadence && cadence run --liste'"]
+  // revue L1120 (changé) : panneau fermé, la bande lit déjà les autres machines (ce qui y tourne compte dans « puis-je fermer ? ») ; l'ouverture les relit
+  expect(s.ssh()).toEqual([MINI])
   expect((await s.hud('machines')).text).toBe('panneau des machines ouvert (/hud machines pour le fermer).')
-  expect(s.ssh()).toEqual([['sh', '-c', "ssh mini-blue-wsl 'cd ~/dev/cadence && cadence run --liste'"]])
+  expect(s.ssh()).toEqual([MINI, MINI])
   const text = await s.draw()
   expect(text).toContain('Big-Blue (ici)  ·  0 run vivant · 1 question · ⚙ 1 agent : revue')
   expect(text).toContain('?  cadence:L996  question  lancé il y a 28 min  « Quel nom pour la machine du compte pro ? »')
@@ -111,17 +120,24 @@ test('L996 — /hud machines ouvre le panneau : cette machine (question en atten
   expect(text).toContain('machines de /srv/dev/cadence.yaml (clé hud.machines)')
 })
 
-test('L996 — relu toutes les 30 s panneau ouvert, plus rien une fois fermé ; une machine injoignable dit son erreur', async ($, on) => {
+test('L996 — relu toutes les 30 s panneau ouvert, toutes les 60 s une fois fermé (revue L1120) ; une machine injoignable dit son erreur', async ($, on) => {
   const s = await session($, on, { ssh: { exitCode: 255, stdout: '', stderr: 'ssh: connect to host mini-blue-wsl port 22: No route to host\n' } })
+  expect(s.ssh().length).toBe(1) // la bande, panneau fermé
   await s.hud('machines')
+  expect(s.ssh().length).toBe(2) // l'ouverture relit
   expect(await s.draw()).toContain('✗ injoignable (code 255) : ssh: connect to host mini-blue-wsl port 22: No route to host')
   await s.advance(10_000)
-  expect(s.ssh().length).toBe(1)
+  expect(s.ssh().length).toBe(2)
   await s.advance(25_000)
-  expect(s.ssh().length).toBe(2)
+  expect(s.ssh().length).toBe(3)
+  // revue L1120 (changé : avant, plus rien une fois fermé) : la bande relit au plus toutes les 60 s
   expect((await s.hud('machines')).text).toBe('panneau des machines fermé.')
-  await s.advance(120_000)
-  expect(s.ssh().length).toBe(2)
+  await s.advance(20_000)
+  expect(s.ssh().length).toBe(3)
+  await s.advance(45_000)
+  expect(s.ssh().length).toBe(4)
+  await s.advance(30_000)
+  expect(s.ssh().length).toBe(4)
 })
 
 test('L996/t1 — une commande qui dépasse son délai et un fichier d\'état absent ont chacun leur ligne d\'erreur, jamais « aucun run à montrer »', async ($, on) => {
@@ -167,4 +183,29 @@ test('L996/t2 — « aucun run » (seul ou après une ligne # dépôt) reste « 
 test('L996 — un argument inconnu de /hud le dit et nomme cmd, lots, machines et panneau (L888)', async ($, on) => {
   const s = await session($, on)
   expect((await s.hud('machine')).text).toBe('argument inconnu : machine (attendu : cmd, lots, machines, panneau)')
+})
+
+// Revue L1120 (majeurs) : sans clé moteur:, ou entre deux tirages, la bande ne savait rien des runs des autres machines (« tu peux fermer » pendant que
+// L12 tournait sur mini-blue). Elle les lit elle-même (hud.machines), panneau fermé, toutes les 60 s.
+test('revue L1120 — panneau fermé, la bande compte et nomme les runs des autres machines ; fini là-bas, il ne compte plus à la lecture suivante', async ($, on) => {
+  const setup: { ssh?: { exitCode: number; stdout: string; stderr: string }; portable?: string } = { portable: '# pro\naucun run\n' }
+  const s = await session($, on, setup)
+  let t = await s.band()
+  expect(t).toContain('▶ sur mini-blue : L12')
+  expect(t.join('\n')).toMatch(/▶ tourne encore : (cette session · )?1 run du moteur \(mini-blue 1\)/)
+  expect(t.join('\n')).not.toContain('tu peux fermer')
+  // L12 finit là-bas : à la lecture suivante (60 s au plus), il ne compte plus
+  setup.ssh = { exitCode: 0, stdout: '20261202083000-77  integre  Lot L12 (aether) : carte des pressions\n', stderr: '' }
+  await s.advance(30_000)
+  expect((await s.band()).join('\n')).toContain('▶ sur mini-blue : L12') // pas encore relue
+  await s.advance(35_000)
+  t = await s.band()
+  expect(t.join('\n')).not.toContain('▶ sur mini-blue')
+  expect(t.join('\n')).not.toMatch(/run du moteur/)
+  // le réseau tombe : la machine n'est pas lue, la bande ne dit pas « tu peux fermer »
+  setup.ssh = { exitCode: 255, stdout: '', stderr: 'ssh: connect to host mini-blue-wsl port 22: No route to host\n' }
+  await s.advance(65_000)
+  t = await s.band()
+  expect(t.join('\n')).not.toContain('tu peux fermer')
+  expect(t.join('\n')).toMatch(/non lue : mini-blue \(injoignable \(code 255\) : ssh: connect to host mini-blue-wsl port 22: No route to host\)/)
 })

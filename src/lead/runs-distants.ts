@@ -116,7 +116,8 @@ function noterLue(r: RunsDistants, id: string, runs: RunVu[], o: { etat: Etat; r
   for (const run of runs) noterRun(r, id, run, o.etat);
   // seconde revue L1094 : les runs en cours sont gardés aussi — la sonde peut tomber avant le premier relevé qui les voit finis
   return runs.flatMap((run): RunVuGarde[] => (run.lot
-    ? [{ cle: cleLot(run.projet, run.lot), quoi: quoiRun(id, run), ...(run.id ? { run: run.id } : {}), ...(run.fini ? {} : { enCours: true as const }) }]
+    ? [{ cle: cleLot(run.projet, run.lot), quoi: quoiRun(id, run), ...(run.id ? { run: run.id } : {}), ...(run.fini ? {} : { enCours: true as const }),
+      ...(!run.fini && run.question ? { question: true as const } : {}) }]
     : []));
 }
 

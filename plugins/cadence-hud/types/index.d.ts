@@ -113,7 +113,19 @@ export type LeadHold = { label: string; since: string; expires: string }
  * pas encore finis qui ne sont pas déjà des runs vivants de cette machine (`runs`, leur machine), les revues jetables vivantes, le moteur lui-même vivant
  * (un passage qui tient le verrou, ou la boucle `moteur-boucle`), l'heure (ms) de l'état lu ; `illisible` : l'état existe mais ne se lit pas.
  */
-export type EngineSeen = { runs: { machine: string; projet: string; lot: string }[]; revues: number; actif: boolean; at: number | null; illisible: boolean }
+export type EngineSeen = {
+  runs: { machine: string; projet: string; lot: string }[]
+  revues: number
+  actif: boolean
+  at: number | null
+  illisible: boolean
+  /** Revue L1120 : ceux des `runs` pris aux relevés gardés des tirages (runs-vus), avec l'heure (ms) de leur relevé ; une lecture fraîche de leur machine les remplace. */
+  releves?: { machine: string; projet: string; lot: string; at: number }[]
+  /** Revue L1120 : l'heure (ms) des runs pris à l'état et au journal du moteur (null sans) : la date dite quand les relevés sont remplacés. */
+  atHorsReleves?: number | null
+  /** Revue L1120 : les machines de `hud.machines` que la bande n'a pas pu lire (pas encore lue, injoignable, lecture trop vieille), avec la raison. */
+  nonLues?: string[]
+}
 
 export type LiveRun = { id: string; repo: string; /** L956 : le lot du run, quand son état le dit. */ lot?: string | null }
 
@@ -159,7 +171,7 @@ export type MachineRun = { id: string; repo: string | null; lot: string | null; 
 export type MachineView = { name: string; local: boolean; runs: MachineRun[]; agents: string[]; readAt: number | null; error: string | null }
 
 /** L996 : la dernière lecture des autres machines (le cadence.yaml qui les déclare, chacune lue) ; la machine locale est lue au dessin. */
-export type MachinesBoard = { config: string | null; local: string; remote: MachineView[] }
+export type MachinesBoard = { config: string | null; local: string; remote: MachineView[]; /** revue L1120 : le début de cette lecture (ms) */ readAt?: number }
 
 /** Une ligne de `cadence lead tour --json` (L149) : ce que la bande en garde pour dessiner l'avancement d'un plan. */
 export type Project = {

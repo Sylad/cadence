@@ -1084,3 +1084,18 @@
 - Workflow : `cadence suivant` / moteur ne tirent pas un lot dont le dernier run (ni clos, ni refusé au lancement) est `integre` sans revue postérieure à sa fin, ni un run rendu au lead non clos (src/lead/en-revue.ts `inReview`, `enRevueIntegre`). `lead tour` les montre (`en revue L308 depuis 19:54`, `--json` `enRevue`) et les retire de `prochain`/tirables (`horsRevue`, lead.ts `tourRow`).
 - Raisons d'un lot en cours après son run : « relu … : à clore » (conforme), « relu non conforme … : à corriger avec ce verdict », « relu sans verdict tranché (« indécis … ») … : à trancher » (seconde revue : un verdict ni conforme ni non conforme n'est plus « à clore »), « attend la revue (N commits non revus, run … intégré) » dès qu'un commit du lot suit la revue (`nonRevus`, une lecture git par tirage) ; sans revue : « … aucune revue depuis ; N commit non revu) ».
 - Décision : le tirage rejuge sur le plan et les runs lus au moment de tirer (2 lectures des runs par tirage : tour puis tirage, la fraîcheur prime) ; un lot libéré après le tour retrouve son rang `apres:` (`tetes`, suivant.ts). Le tour ne lit pas les runs d'un projet sans lot en cours ni prêt.
+## Effort de la session qui code : paliers planchers (L1230, D-105, revue)
+
+- Workflow : `cadence run` donne `--effort` selon le lot (medium ; high ≥ 0,25 j ou `logique: etat` ; xhigh en correction), bras d'essai par parité du numéro ; scripts/effort-run.mjs.
+- Décision : un palier est un plancher. `effortHerite` lit l'effort hérité (bloc `env` des réglages > variable du lanceur > `effortLevel`) ; un `env` imposé prime et le palier n'est pas appliqué ; le témoin le nomme.
+- Lot sans estimation : `raf list --json --non-estimes` le marque `unestimated` (opt-in : L467 R3 garde `raf list --json` sans la clé) ; il prend `base`. `logique` non déclarée au cadence.yaml est dite.
+- Correction sur porte rouge : consigne de famille (`consigneCorrection`) seulement si `effort.correction`. Relevé : run clos intégré par le lead compté intégré, run rendu au lancement ne vote pas.
+
+## L1120 — la bande lit elle-même les autres machines (revue)
+
+- `plugins/cadence-hud/hooks/ailleurs.ts` (`withMachines`) : une lecture fraîche (< 15 min) de `hud.machines` remplace les runs pris aux relevés
+  (`moteur['releves']` du collecteur) pour sa machine et ajoute ses runs vivants ; une machine non lue va dans `nonLues` → ligne « ? », jamais verte.
+- `machines-pane.tsx` : `pollMachines` (bande, 60 s, panneau fermé) et `refresh` (panneau, 30 s) partagent `readNow` (un seul tirage à la fois,
+  une réponse plus vieille que le tableau n'écrase rien). Les noms de `hud.machines` doivent être ceux de `moteur:`.
+- Collecteur (`ENGINE_PY`) : un run relancé (autre id que celui que l'état a fini) compte ; un run en question ne compte pas ; relevé illisible → `illisible`.
+- `src/lead/finis-vus.ts` `menage` : un relevé illisible n'efface plus les nouveaux.

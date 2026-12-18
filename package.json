@@ -69,6 +69,8 @@
     "scripts/jetons-session.d.mts",
     "scripts/cout-session.mjs",
     "scripts/cout-session.d.mts",
+    "scripts/depart-run.mjs",
+    "scripts/depart-run.d.mts",
     "scripts/sauvegarde-run.mjs",
     "scripts/sauvegarde-run.d.mts",
     "scripts/contexte-session.mjs",

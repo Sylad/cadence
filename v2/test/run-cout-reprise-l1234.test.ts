@@ -72,7 +72,7 @@ describe('L1234 : le coût d\'une passe est l\'écart au relevé de sa session',
     const inconnu = JSON.stringify({ type: 'assistant', message: { id: 'z', model: 'claude-x', usage: { output_tokens: 5 } } });
     expect(coutDeSession([assistant('a', 10), inconnu, result(1)].join('\n'), JSON.parse(result(1))).passe.avant.sur).toBe(false); // un modèle sans tarif : estimation pas sûre
     expect(coutDeSession(result(1), JSON.parse(result(1))).passe.avant.sur).toBe(false); // aucun message : rien à comparer
-    expect(coutDeSession(assistant('a', 0.1 * M), null).passe).toEqual({ total: null, hors: 2, avant: { usd: 0, sur: false } });
+    expect(coutDeSession(assistant('a', 0.1 * M), null).passe).toEqual({ total: null, hors: 2, avant: { usd: 0, sur: false }, confirme: null, suite: false }); // 2e revue : ni usage confirmé ni preuve de suite sans result
   });
 });
 
@@ -156,9 +156,136 @@ describe('L1234, revue : défauts de la première passe', () => {
   it('Claude 1 (mineur) : 0,50 $ puis 4,50 $ cumulés estimés 4,30 $ : la suite (4 $), pas le compteur reparti de zéro ; l\'estimation doit le montrer nettement', () => {
     const r = { total: 0.5, estime: 0 };
     expect(coutDePasse(passe(4.5, 4.3), r).cout).toBeCloseTo(4);
-    expect(coutDePasse(passe(4.5, 4.4), r).cout).toBeCloseTo(4.5); // au-delà des trois quarts de l'écart : reparti de zéro
+    expect(coutDePasse(passe(4.5, 4.4), r).cout).toBeCloseTo(4); // 2e revue (Claude 2) : 10 % au-dessus de la suite ne prouve rien (avant : 4,50 $, les trois quarts de l'écart suffisaient)
     expect(coutDePasse(passe(4.5, 6), r).cout).toBeCloseTo(4.5); // estimation au-dessus du total : reparti de zéro
     expect(coutDePasse(passe(4.5, 3), r).cout).toBeCloseTo(4); // en dessous de la suite : la suite
     expect(coutDePasse(passe(4.5, 4.3), { total: 10, estime: 0 }).cout).toBeCloseTo(4.5); // total plus bas : reparti de zéro, quelle que soit l'estimation
+  });
+});
+
+// Revue de L1234 (18-12 13:08) : les scénarios des défauts de la 2e passe, puis les cas de D-87 (clé du relevé, entrées qui se confondent).
+describe('L1234, 2e revue : défauts de la suite de revue', () => {
+  const FLUX = readFileSync(join(import.meta.dirname, 'fixtures', 'flux-attente-tache-de-fond-2.1.293.jsonl'), 'utf8').split('\n');
+  type Fin = { total_cost_usd: number; usage: Record<string, number> };
+  const avant = JSON.parse(FLUX[13]) as Fin, apres = JSON.parse(FLUX[25]) as Fin, reprise = FLUX.slice(14).join('\n');
+  const haiku = (u: Record<string, number>) => (0.1 * u.input_tokens + 0.5 * u.output_tokens + 0.01 * u.cache_read_input_tokens + 0.2 * u.cache_creation_input_tokens) / 1e6;
+
+  it('Codex 1 (majeur) : un tour coupé estimé 0,001 $ absent du cumul suivant n\'est pas retranché quand l\'usage du result confirme l\'écart', () => {
+    const delta = apres.total_cost_usd - avant.total_cost_usd, p = coutDeSession(reprise, apres).passe;
+    expect(haiku(apres.usage)).toBeCloseTo(delta, 9); // la preuve de la revue : l'usage du result vaut l'écart des totaux (0,00226378 $)
+    expect(p.avant.usd).toBeLessThan(delta - 0.0003); // l'estimation des messages est plus basse (0,00193878 $) : elle ne suffit pas à trancher
+    expect(p.confirme).toBeCloseTo(delta, 9);
+    expect(coutDePasse(p, { total: avant.total_cost_usd, estime: 0.001 }).cout).toBeCloseTo(delta, 9); // 0,00226378 $, pas 0,00126378 $
+  });
+
+  it('Codex 1, l\'autre sens : le même tour coupé compris dans le cumul suivant est retranché (compté une fois)', () => {
+    const delta = apres.total_cost_usd - avant.total_cost_usd, p = coutDeSession(reprise, apres).passe;
+    expect(coutDePasse({ ...p, total: apres.total_cost_usd + 0.001 }, { total: avant.total_cost_usd, estime: 0.001 }).cout).toBeCloseTo(delta, 9);
+  });
+
+  it('l\'usage confirmé : celui de chaque result de la passe, au tarif du seul modèle de ses messages ; absent ou à plusieurs modèles, rien n\'est confirmé', () => {
+    const tout = coutDeSession(FLUX.join('\n'), apres).passe; // deux results dans la passe : leurs deux usages
+    expect(tout.confirme).toBeCloseTo(apres.total_cost_usd, 9);
+    const opus = JSON.stringify({ type: 'assistant', message: { id: 'o', model: 'claude-opus-5-5', usage: { output_tokens: 1 } } });
+    expect(coutDeSession(`${opus}\n${reprise}`, apres).passe.confirme).toBeNull(); // deux modèles : l'usage du result ne dit pas lequel
+    const inconnu = reprise.replaceAll('claude-haiku-5-5', 'claude-x');
+    expect(coutDeSession(inconnu, apres).passe.confirme).toBeNull(); // modèle sans tarif
+    const sansUsage = JSON.stringify({ type: 'result', total_cost_usd: 1 });
+    expect(coutDeSession(`${FLUX[18]}\n${sansUsage}`, JSON.parse(sansUsage)).passe.confirme).toBeNull();
+    expect(coutDeSession(FLUX.slice(14, 24).join('\n'), null).passe.confirme).toBeNull(); // aucun result
+  });
+
+  it('sans usage confirmé, l\'estimation des messages choisit la lecture la plus proche entre « tour coupé compris » et « non compris »', () => {
+    const r = { total: 10, estime: 2 };
+    expect(coutDePasse(passe(15, 4.2), r).cout).toBeCloseTo(5); // 3 ou 5 : 4,2 est plus près de 5
+    expect(coutDePasse(passe(15, 3.8), r).cout).toBeCloseTo(3); // 3,8 plus près de 3
+    expect(coutDePasse(passe(15, 4), r).cout).toBeCloseTo(3); // à égale distance : la plus cumulative
+    expect(coutDePasse({ ...passe(15, 3.8), confirme: 4.9 }, r).cout).toBeCloseTo(5); // l'usage confirmé l'emporte sur l'estimation des messages
+  });
+
+  it('Claude 2 (mineur) : 0,30 $ puis 8,30 $ cumulés estimés 8,24 $ (3 % trop haut) : la suite (8 $), pas le compteur reparti de zéro (8,30 $)', () => {
+    expect(coutDePasse({ total: 8.3, hors: 0, avant: { usd: 8.24, sur: true } }, { total: 0.3, estime: 0 }).cout).toBeCloseTo(8);
+  });
+
+  it('compteur reparti de zéro : seulement quand l\'estimation dépasse la suite de plus d\'un quart et fait les trois quarts du chemin', () => {
+    const r = { total: 4, estime: 0 }; // 10 $ cumulés : suite 6 $, reparti 10 $
+    expect(coutDePasse(passe(10, 7.5), r).cout).toBeCloseTo(6); // un quart au-dessus, pas plus : la suite
+    expect(coutDePasse(passe(10, 8.9), r).cout).toBeCloseTo(6); // plus d'un quart, mais pas les trois quarts du chemin (9 $)
+    expect(coutDePasse(passe(10, 9.1), r).cout).toBeCloseTo(10); // les deux : reparti de zéro
+    const petit = { total: 0.5, estime: 0 }; // 4,50 $ cumulés : suite 4 $, reparti 4,50 $ ; les trois quarts du chemin (4,375 $) ne suffisent pas
+    expect(coutDePasse(passe(4.5, 5), petit).cout).toBeCloseTo(4); // un quart au-dessus de la suite, pas plus
+    expect(coutDePasse(passe(4.5, 5.01), petit).cout).toBeCloseTo(4.5);
+  });
+
+  it('les jetons cumulés du result dépassent ceux de la passe : le compteur n\'est pas reparti, quelle que soit l\'estimation', () => {
+    const p = coutDeSession(reprise, apres).passe;
+    expect(p.suite).toBe(true); // modelUsage (12 jetons d'entrée cumulés) > usage du result (8)
+    expect(coutDeSession(FLUX.join('\n'), apres).passe.suite).toBe(false); // la session entière : cumul = passe, rien n'est prouvé
+    expect(coutDeSession(result(1), JSON.parse(result(1))).passe.suite).toBe(false); // ni usage ni modelUsage
+    const r = { total: 4, estime: 0 };
+    expect(coutDePasse({ ...passe(10, 9.5), suite: true }, r).cout).toBeCloseTo(6);
+    expect(coutDePasse({ ...passe(10, 9.5), suite: false }, r).cout).toBeCloseTo(10);
+    expect(coutDePasse({ ...passe(3, 3), suite: true }, r).cout).toBeCloseTo(3); // un total plus bas que le relevé reste le seul lisible : entier
+  });
+
+  it('D-87, clé du relevé : une reprise dont le result porte un autre id de session garde le relevé de la session reprise', () => {
+    const e = { cout_usd: 0 } as Parameters<typeof noterCoutDePasse>[0];
+    noterCoutDePasse(e, passe(10), 's1');
+    expect(noterCoutDePasse(e, { ...passe(14.6), suite: true }, 's2', 's1')).toBeCloseTo(4.6); // --resume s1 a rendu s2, jetons cumulés à l'appui : l'écart au relevé de s1, pas 14,60 $
+    expect(e.cout_sessions).toEqual({ s2: { total: 14.6, estime: 0 } }); // le relevé suit la session, l'ancien id n'en garde pas de copie périmée
+    expect(noterCoutDePasse(e, passe(15), 's2', 's2')).toBeCloseTo(0.4);
+    expect(noterCoutDePasse(e, passe(7), 's3', undefined)).toBe(7); // une session neuve : son total entier
+    noterCoutDePasse(e, passe(8), 's3', 's2'); // s3 a déjà son relevé : celui de la session reprise ne le remplace pas
+    expect(e.cout_usd).toBeCloseTo(10 + 4.6 + 0.4 + 7 + 1);
+    expect(e.cout_sessions).toEqual({ s2: { total: 15, estime: 0 }, s3: { total: 8, estime: 0 } });
+  });
+
+  it('D-87, clé du relevé : un id neuf dont rien ne prouve la suite (ni usage ni modelUsage) compte entier, et le relevé de la session reprise reste', () => {
+    const e = { cout_usd: 0 } as Parameters<typeof noterCoutDePasse>[0];
+    noterCoutDePasse(e, passe(0.1), 's1');
+    expect(noterCoutDePasse(e, passe(0.1), 's2', 's1')).toBeCloseTo(0.1); // le même total sous un autre id : une autre session, pas une passe à 0 $ (plafond L971 sous-compté)
+    expect(noterCoutDePasse(e, { ...passe(0.1), suite: false }, 's3', 's2')).toBeCloseTo(0.1);
+    expect(e.cout_sessions).toEqual({ s1: { total: 0.1, estime: 0 }, s2: { total: 0.1, estime: 0 }, s3: { total: 0.1, estime: 0 } });
+    expect(noterCoutDePasse(e, { ...passe(0.5), suite: true }, 's1', 's1')).toBeCloseTo(0.4); // s1 reprise plus tard : son relevé n'a pas bougé
+  });
+
+  it('D-87, clé du relevé : un id de session nommé comme une propriété d\'objet (__proto__, constructor) a son relevé comme un autre', () => {
+    for (const cle of ['__proto__', 'constructor', 'toString']) {
+      const e = { cout_usd: 0 } as Parameters<typeof noterCoutDePasse>[0];
+      expect(noterCoutDePasse(e, passe(10), cle), cle).toBe(10);
+      expect(noterCoutDePasse(e, passe(14), cle, cle), cle).toBeCloseTo(4);
+      expect((JSON.parse(JSON.stringify(e)) as typeof e).cout_sessions?.[cle], cle).toEqual({ total: 14, estime: 0 }); // tel que l'état est écrit puis relu
+    }
+  });
+
+  it('D-87, relevé abîmé (état écrit par une autre version, total non numérique) : lu comme absent, jamais NaN dans le coût du run', () => {
+    const e = { cout_usd: 1, cout_sessions: { s: { total: 'x', estime: null } } } as unknown as Parameters<typeof noterCoutDePasse>[0];
+    expect(noterCoutDePasse(e, passe(3), 's', 's')).toBe(3);
+    expect(e.cout_usd).toBe(4);
+    expect(coutDePasse(passe(-1), undefined).cout).toBe(0); // un total négatif ou non fini n'est pas un total
+    expect(coutDeSession(result(-1), JSON.parse(result(-1))).passe.total).toBeNull();
+  });
+});
+
+describe('L1234, 2e revue : cadence run, la session reprise change d\'id', () => {
+  it('boucle de revue dont --resume rend un autre session_id au total cumulé : le run note la dépense (0,20 $), pas 0,30 $', () => {
+    const repo = depot();
+    writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: test -f fait.txt\nrun:\n  loop: { passes: 1, deliver: false }\n');
+    git(repo, 'add', '.'); git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'boucle');
+    const raf = join(dossierTemp('raf-'), 'raf.mjs');
+    writeFileSync(raf, "if (process.argv[2] === 'list') console.log('[]');\n");
+    const actions = [commite('fait.txt'), (cwd: string) => writeFileSync(`${cwd}.revue.json`, JSON.stringify({ revue: 'conforme', ecarts: 0, corriges: 0 }))];
+    let n = 0, total = 0; const repris: (string | undefined)[] = [];
+    const exec: Executeur = (args, o) => {
+      const i = args.indexOf('--resume'); repris.push(i >= 0 ? args[i + 1] : undefined);
+      actions.shift()?.(o.cwd!); n += 1; total += 0.1;
+      const usage = { input_tokens: 100, output_tokens: 10 }, modelUsage = { 'claude-opus-4-8': { inputTokens: 100 * n, outputTokens: 10 * n, costUSD: total } }; // usage : le tour ; modelUsage : la session
+      return { stdout: JSON.stringify({ type: 'result', subtype: 'success', session_id: `fourche-${n}`, total_cost_usd: total, usage, modelUsage, result: 'fini' }), code: 0 };
+    };
+    const e = relire(executerRun({ repo, demande: 'x', lot: 'L1', raf, exec, out: () => {}, attendre: null }));
+    expect(repris).toEqual([undefined, 'fourche-1']); // la 2e passe reprend la session rendue par la 1re
+    expect(e.session).toBe('fourche-2');
+    expect(e.cout_usd).toBeCloseTo(0.2);
+    expect(e.cout_sessions).toEqual({ 'fourche-2': { total: expect.closeTo(0.2) as number, estime: 0 } });
   });
 });

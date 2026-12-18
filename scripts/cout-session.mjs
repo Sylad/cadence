@@ -77,14 +77,46 @@ export function coutEstime(stdout, { apresResult = false } = {}) {
   return { usd, inconnus: [...inconnus], messages: messages.length, result };
 }
 
+/** Les jetons d'un usage (celui d'un result, ou d'un modèle de modelUsage) : entrée, sortie, lecture et écriture du cache. */
+const jetons = (u) => ['input_tokens', 'output_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens', 'inputTokens', 'outputTokens',
+  'cacheReadInputTokens', 'cacheCreationInputTokens'].reduce((n, k) => n + (typeof u?.[k] === 'number' && u[k] > 0 ? u[k] : 0), 0);
+
+/**
+ * 2e revue de L1234 : ce que les result de la passe disent d'elle, sans passer par l'estimation des messages (dont les jetons de sortie, lus en
+ * cours de message, sont incomplets). `usage` d'un result ne compte que son tour ; `modelUsage` et `total_cost_usd` sont cumulés sur la session.
+ * `confirme` : le prix des usages de tous les result de la passe, quand les messages du flux n'ont qu'un modèle et qu'il a un tarif (l'usage d'un result
+ * ne dit pas le modèle), null sinon. `suite` : les jetons cumulés du dernier result dépassent ceux de la passe, donc le compteur de la session
+ * n'est pas reparti de zéro ; faux quand rien ne le prouve (égaux, ou une des deux mesures absente).
+ */
+function resultsDeLaPasse(stdout, modeles) {
+  const usages = [];
+  let dernier = null, complet = true;
+  for (const l of String(stdout ?? '').split('\n')) {
+    let ev;
+    try { ev = JSON.parse(l); } catch { continue; }
+    if (ev?.type !== 'result') continue;
+    dernier = ev;
+    if (ev.usage && typeof ev.usage === 'object') usages.push(ev.usage); else complet = false;
+  }
+  const tarif = modeles.length === 1 ? tarifDe(modeles[0]) : undefined, mesure = complet && usages.length > 0;
+  const cumul = Object.values(dernier?.modelUsage ?? {}).reduce((n, u) => n + jetons(u), 0), propre = usages.reduce((n, u) => n + jetons(u), 0);
+  return { confirme: mesure && tarif ? usages.reduce((n, u) => n + prix(tarif, u), 0) : null, suite: mesure && cumul > propre };
+}
+
+/** Un montant lisible : un nombre fini, positif ou nul ; sinon `sinon`. */
+const montant = (x, sinon) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : sinon);
+
 /**
  * Le coût d'une session pour v2/src/session/claude.ts (lire) : `fin`, son dernier result. Sans lui (session tuée), l'estimation de tous ses
  * messages ; avec lui, son total_cost_usd plus l'estimation des messages venus après (un tour coupé). `estime` : une part est estimée.
+ * `passe` (L1234) : les pièces dont coutDePasse tire le coût de la passe (total cumulé, estimations, usage confirmé, preuve de suite).
  */
 export function coutDeSession(stdout, fin) {
-  const c = coutEstime(stdout, { apresResult: !!fin }), tout = fin ? coutEstime(stdout) : c, total = fin?.total_cost_usd;
-  const passe = { total: typeof total === 'number' && Number.isFinite(total) ? total : null, hors: c.usd,
-    avant: { usd: tout.usd - c.usd, sur: tout.messages > c.messages && tout.inconnus.length === 0 } };
+  const c = coutEstime(stdout, { apresResult: !!fin }), tout = fin ? coutEstime(stdout) : c;
+  const modeles = [...new Set(messagesDuFlux(stdout, false).messages.map((m) => String(m.modele ?? '?')))]; // tous, tour coupé compris : un seul, ou rien n'est confirmé
+  const r = fin ? resultsDeLaPasse(stdout, modeles) : { confirme: null, suite: false };
+  const passe = { total: montant(fin?.total_cost_usd, null), hors: c.usd,
+    avant: { usd: tout.usd - c.usd, sur: tout.messages > c.messages && tout.inconnus.length === 0 }, confirme: r.confirme, suite: r.suite };
   return { cout: (fin?.total_cost_usd ?? 0) + c.usd, passe, ...(c.messages ? { estime: { inconnus: c.inconnus } } : {}) };
 }
 
@@ -95,27 +127,39 @@ export function coutDeSession(stdout, fin) {
  * qui a été compté depuis par estimation (tours coupés avant leur result), que le total suivant peut déjà contenir ou non.
  * Trois lectures du total possibles : suite comprenant les tours coupés (total − relevé − estimé), suite sans eux (total − relevé), compteur reparti
  * de zéro (le total entier ; seul possible quand le total baisse). Une lecture négative de plus d'un millionième de dollar est écartée ; au-dessus,
- * c'est l'arrondi flottant (10,1 − 10 − 0,1 = −3,6e-16, revue L1234) : elle vaut 0. Les lectures vont croissant ; la première qui tient, la plus
- * cumulative, l'emporte (claude -p --resume garde son total, docs/v2/banc.md). Quand les messages de la passe ont tous un tarif, une lecture plus
- * grande ne la remplace que si leur estimation en montre nettement la dépense : au moins les trois quarts du chemin de l'une à l'autre (une
- * estimation qui hésite, 4,30 $ entre 4 $ et 4,50 $, garde la suite ; revue L1234). Deux reprises différentes de même total ne se confondent
- * donc que si l'estimation ne les sépare pas nettement. `hors` : l'estimation des messages hors de tout result, toujours ajoutée. Rend le coût
- * de la passe et le relevé neuf.
+ * c'est l'arrondi flottant (10,1 − 10 − 0,1 = −3,6e-16, revue L1234) : elle vaut 0.
+ * Entre les deux suites (2e revue) : la plus proche de ce que la passe a dépensé, lu dans l'usage de ses result (`confirme`) ou, sans lui, dans
+ * l'estimation de ses messages quand ils ont tous un tarif ; à égale distance ou sans mesure, la plus cumulative. Un tour coupé absent du cumul
+ * suivant n'est donc plus retranché quand l'usage confirme l'écart entier (0,00226 $ et non 0,00126 $).
+ * Compteur reparti de zéro (2e revue) : jamais quand les jetons cumulés prouvent la suite (`suite`) ; sinon seulement quand la mesure dépasse la
+ * suite retenue de plus d'un quart (MARGE_REPARTI : une estimation 3 % trop haute, 8,24 $ pour 8 $, ne dit rien) et fait au moins les trois quarts
+ * du chemin vers le total (4,30 $ entre 4 $ et 4,50 $ garde la suite). claude -p --resume garde son total (docs/v2/banc.md) : la suite est la
+ * lecture par défaut. `hors` : l'estimation des messages hors de tout result, toujours ajoutée. Rend le coût de la passe et le relevé neuf.
  */
-const ARRONDI_USD = 1e-6;
+const ARRONDI_USD = 1e-6, MARGE_REPARTI = 0.25;
 export function coutDePasse(passe, releve) {
-  const prec = { total: releve?.total ?? 0, estime: releve?.estime ?? 0 };
-  if (passe.total == null) return { cout: passe.hors, releve: { total: prec.total, estime: prec.estime + passe.hors } };
-  const t = passe.total, lectures = [t - prec.total - prec.estime, t - prec.total, t].filter((x) => x >= -ARRONDI_USD).map((x) => Math.max(0, x));
-  const nette = (a, b) => (b > a && passe.avant.usd >= a + 0.75 * (b - a) ? b : a);
-  const ecart = passe.avant.sur ? lectures.reduce(nette) : lectures[0];
-  return { cout: ecart + passe.hors, releve: { total: t, estime: passe.hors } };
+  const prec = { total: montant(releve?.total, 0), estime: montant(releve?.estime, 0) }, hors = montant(passe.hors, 0), t = montant(passe.total, null);
+  if (t == null) return { cout: hors, releve: { total: prec.total, estime: prec.estime + hors } };
+  const mesure = montant(passe.confirme, null) ?? (passe.avant?.sur ? montant(passe.avant.usd, null) : null);
+  const suites = [t - prec.total - prec.estime, t - prec.total].filter((x) => x >= -ARRONDI_USD).map((x) => Math.max(0, x));
+  const proche = (a, b) => (Math.abs(b - mesure) < Math.abs(a - mesure) ? b : a);
+  const s = !suites.length ? t : mesure == null ? suites[0] : suites.reduce(proche);
+  const reparti = !passe.suite && mesure != null && t > s && mesure > s * (1 + MARGE_REPARTI) && mesure >= s + 0.75 * (t - s);
+  return { cout: (reparti ? t : s) + hors, releve: { total: t, estime: hors } };
 }
 
-/** run.ts : ajoute à l'état `e` le coût de la passe de la session `cle` et garde son relevé dans `e.cout_sessions` (par id de session). */
-export function noterCoutDePasse(e, passe, cle) {
-  const c = coutDePasse(passe, e.cout_sessions?.[cle]);
-  e.cout_sessions = { ...e.cout_sessions, [cle]: c.releve };
+/**
+ * run.ts : ajoute à l'état `e` le coût de la passe de la session `cle` et garde son relevé dans `e.cout_sessions` (par id de session). `reprise` :
+ * l'id de la session avant la passe (celui passé à --resume, ou celui donné à une session neuve, qui n'a pas de relevé). Si le result porte un autre id (`cle`) qui n'a pas encore de relevé et que ses
+ * jetons cumulés dépassent ceux de la passe (`passe.suite` : le compteur n'est pas reparti), le relevé de la session reprise sert et suit la
+ * session sous son id neuf : sans cela la passe compterait le total entier. Sans cette preuve, un id neuf compte entier, comme une session neuve.
+ */
+export function noterCoutDePasse(e, passe, cle, reprise) {
+  const releves = e.cout_sessions ?? {}, lu = (k) => (typeof k === 'string' && Object.hasOwn(releves, k) ? releves[k] : undefined);
+  const herite = passe.suite === true && lu(cle) === undefined && reprise !== cle && lu(reprise) !== undefined;
+  const c = coutDePasse(passe, herite ? lu(reprise) : lu(cle));
+  const suivants = Object.fromEntries([...Object.entries(releves).filter(([k]) => k !== cle && !(herite && k === reprise)), [cle, c.releve]]);
+  e.cout_sessions = suivants;
   e.cout_usd += c.cout;
   return c.cout;
 }

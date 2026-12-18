@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import type { Io } from '../io.js'; import { occupantVivant, prendreVerrou, rendreVerrou } from '../verrou.js';
 import { creerExecuteur, lire, type Executeur } from '../session/claude.js';
 import { aiguiller, MODELES, modeleRun, piecesDuRun } from './aiguillage.js';
-import { executerRun, LIEN_HOTE, nouvelIdRun, fichierRun, occupantRun, repondreRun, type Etat } from './run.js';
+import { executerRun, LIEN_HOTE, nouvelIdRun, fichierRun, occupantRun, repondreRun, DEPART, type Etat } from './run.js'; import { lancerAuFond } from '../../../scripts/depart-run.mjs';
 import { heureLocale, nomLimite, type Quota } from './quota.js';
 import { archives, clore, etatListe } from './clore.js';
 import { purger, PURGE_JOURS_DEFAUT } from './purger.js';
@@ -14,7 +14,7 @@ import { noteBloquee, SEUIL_INACTIF_MIN } from '../inactif.js';
 import { ligneCreneau, type Suivant } from './creneau.js';
 import { garderLancement } from './ordre.js';
 import { noteAttente } from '../../../scripts/attente-fin-run.mjs';
-import { detacher, lireReponse, reprendreAuFond, sousVerrou, type Reponse } from '../../../scripts/reponse-fond.mjs';
+import { lireReponse, reprendreAuFond, sousVerrou, type Reponse } from '../../../scripts/reponse-fond.mjs';
 import { etatFrais, lignesListePerime, repriseListe } from '../../../scripts/environnement-run.mjs';
 import { relireBrief } from '../../../scripts/relecture-brief.mjs'; // L1009
 import { AIDE_BRIEF, AIDE_SANS_INTEGRATION, optionsLancement, refusLancement, refusSansIntegration, titreDemande } from '../../../scripts/options-run.mjs';
@@ -127,15 +127,13 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
       { exec: exec ?? creerExecuteur('claude', 600_000), lire, lienHote: LIEN_HOTE }); // L1009 : ni worktree ni état
     aiguiller(mots.join(' '), racine, piecesDuRun(racine, pieces)); // pièce ou référence refusée avant --fond (code 1), sinon un run --fond ne le dirait que dans son journal
     garderLancement(racine, a, io, suivant); // L930 : un lancement hors de l'ordre priority: lève son refus (code 1) ; un run --fond est gardé avant de se détacher
-    if (a.includes('--fond')) { // relancé détaché, sans --fond : sinon la session du lot meurt avec celle qui l'a lancée
-      const id = nouvelIdRun(process.pid, io.now()), journal = detacher(io.cwd, a.filter((x) => x !== '--fond'), id, 'wx'); // un veilleur lance le run ; le journal porte l'id du run
-      out(`cadence run ${id} lancé en arrière-plan ; journal : ${journal} ; état : cadence run --liste`);
-      return 0;
-    }
-    if (io.env.CADENCE_RUN_JOURNAL) out(identite()); // au lancement d'un run --fond, de quoi savoir au prochain arrêt inexpliqué où il vivait
     const modeleRaison = choix !== undefined ? '--modele' : io.env.CADENCE_RUN_MODELE ? 'CADENCE_RUN_MODELE' : undefined;
-    return finRun(executerRun({ id: io.env.CADENCE_RUN_JOURNAL ? io.env.CADENCE_RUN_ID || undefined : undefined, repo: io.cwd, demande: mots.join(' '), pieces, taille, complet,
-      lot, registre: registres[0], modele: modeleRaison ? modele : undefined, modeleRaison, exec, out, sansPorte, sansMaquette: a.includes('--sans-maquette'), sansIntegration,
+    const depart = { repo: io.cwd, demande: mots.join(' '), lot, modele: modeleRaison ? modele : undefined, modeleRaison, out };
+    // L1234 : --fond au plafond de coût du lot, refus au terminal (code 1), rien de détaché
+    if (a.includes('--fond')) return lancerAuFond({ ...depart, args: a, idFond: nouvelIdRun(process.pid, io.now()) }, DEPART, finRun, suivant);
+    if (io.env.CADENCE_RUN_JOURNAL) out(identite()); // au lancement d'un run --fond, de quoi savoir au prochain arrêt inexpliqué où il vivait
+    return finRun(executerRun({ ...depart, id: io.env.CADENCE_RUN_JOURNAL ? io.env.CADENCE_RUN_ID || undefined : undefined, pieces, taille, complet,
+      registre: registres[0], exec, sansPorte, sansMaquette: a.includes('--sans-maquette'), sansIntegration,
       journal: io.env.CADENCE_RUN_JOURNAL || undefined }), out, suivant);
   } catch (e) { io.err(String((e as Error).message ?? e)); return 1; }
 }

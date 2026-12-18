@@ -253,6 +253,8 @@ run:
   40.00 $ (run.escalationCostCap) : escalade vers Fable refusée (2 revues non conformes du lot L12 (…)) ; aucune session lancée »).
   The lead decides: `--modele opus` (no escalation) or `--modele fable` (an explicit choice is never refused), or a higher cap.
   With an explicit `--modele opus`, the run plays on Opus and its launch line says the escalation was not made.
+  With `--fond`, the launcher makes this check before it detaches: the refusal is written to the terminal with exit code 1, nothing
+  is detached and no « lancé en arrière-plan » line is printed (L1234).
 - **During a run**, at the 3rd red-gate correction: the session is not resumed on Fable; the run ends in `plafond-cout`, worktree kept,
   with the red gate in its detail. `cadence run --reponse <id> "<instruction>"` resumes the correction on the current model.
 - Under the cap, the escalation happens as before. A lot with no past run costs 0 $ and is never blocked. The default, 40 $, is about

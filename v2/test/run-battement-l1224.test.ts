@@ -363,7 +363,8 @@ describe('L1224, revue du 18-12 (3e passe) : la marque du veilleur ne sort pas d
     for (const [cwd, fichier] of [[racine, 'v2/test/run-battement-l1224.test.ts'], [join(racine, 'v2'), 'test/run-battement-l1224.test.ts']]) {
       const r = spawnSync(process.execPath, [vitest, 'run', fichier, '-t', 'cadence run --liste'], { cwd, env: { ...herite, [MARQUE]: '1' }, encoding: 'utf8', timeout: 110_000 });
       expect(r.status, `${cwd}\n${r.stdout}\n${r.stderr}`).toBe(0);
-      expect(r.stdout, cwd).toMatch(/Tests\s+1 passed/); // le test --liste a bien été joué (pas un filtre vide)
+      // la porte d'un run joue la suite avec les couleurs forcées : des séquences ANSI séparent « Tests » de « 1 passed », on les retire avant de lire
+      expect(r.stdout.replace(/\x1b\[[0-9;]*m/g, ''), cwd).toMatch(/Tests\s+1 passed/); // le test --liste a bien été joué (pas un filtre vide)
     }
   });
 });

@@ -2,6 +2,7 @@
 // par le relecteur. Sorti de scripts/sondes-interaction.mjs (L1006), qui le réexporte ; méthode, seuils et format : docs/sondes-interaction.md.
 import { lectureSeule } from './sondes-garde.mjs';
 import { libelleBarres, libelleSession } from './sondes-options.mjs';
+import { constatsGeometrie, lignesGeometrie } from './sondes-geometrie.mjs';
 const arrondi = (v) => Math.round(Math.abs(v));
 
 const decrireRegion = (quoi, p) => ` ; ${quoi} : ${p.cote}, à ${p.distance} px (${p.region}${p.texte ? ` « ${p.texte} »` : ''})`;
@@ -43,6 +44,7 @@ const nomDuPas = (p, s) => `parcours « ${p.nom} », ${s.etape}${s.nom ? ` « ${
 /** Tous les constats d'un rapport, à plat : où, quoi. */
 export function tousLesConstats(r) {
   const out = r.repos.map((d) => ({ ou: 'au repos', type: 'defilement', texte: `défilement subi sans geste, au repos : ${decrireDefilement(d)}` }));
+  out.push(...constatsGeometrie(r.geometrie)); // L1252 : chevauchements et contours, au repos
   for (const c of r.controles) for (const k of c.constats ?? []) out.push({ ou: `« ${c.nom} » (${c.role}${c.liste ? ' de liste' : ''})`, ...k });
   for (const p of r.parcours) for (const s of p.pas) for (const k of s.constats) out.push({ ou: nomDuPas(p, s), ...k });
   return out;
@@ -79,6 +81,7 @@ const ecritesPar = (m) => (m?.ecritures?.length ? `le clic a tenté d'écrire, b
 export function nonMesures(r) {
   const raisons = (ou, liste) => liste.filter(Boolean).map((pourquoi) => `${ou} — ${pourquoi}`);
   const out = r.controles.flatMap((c) => raisons(`« ${c.nom} »`, [c.mesure?.nonMesure, ecritesPar(c.mesure), ecritesPar(c.retour)]));
+  if (r.geometrie?.nonMesure) out.push(`géométrie au repos (chevauchements, contours) — ${r.geometrie.nonMesure}`);
   for (const c of r.couverts ?? []) out.push(`« ${c.nom} » — couvert par un autre élément à cette taille de vue : non mesurable`);
   for (const n of r.nonBalayes ?? []) out.push(`« ${n.nom} » — ${n.nombre} contrôle(s) apparu(s) à son clic (menu ouvert) non balayé(s) : limite --max atteinte`);
   for (const p of r.parcours) for (const s of p.pas) out.push(...raisons(nomDuPas(p, s), [s.nonMesure ?? s.mesure?.nonMesure, ecritesPar(s.mesure)]));
@@ -193,9 +196,10 @@ export function codeSortie(r) {
 }
 
 /** La ligne de bilan : les constats, sinon « aucun constat » (passe partielle dite), sinon « non mesurable » quand aucun clic n'a été mesuré. */
-function bilan(constats, manques, mesures, erreurs = 0) {
+function bilan(constats, manques, mesures, erreurs = 0, geometrie = false) {
   if (constats) return `${constats} constat(s) :`;
-  if (!mesures) return 'aucun clic mesuré : non mesurable, rien n\'est vérifié';
+  // L1252 : la géométrie au repos mesurée sans constat ne vérifie aucun clic : le code reste 4, la ligne le dit sans taire la géométrie
+  if (!mesures) return `aucun clic mesuré : non mesurable, ${geometrie ? 'seule la géométrie au repos est vérifiée (sans constat)' : 'rien n\'est vérifié'}`;
   if (manques) return 'aucun constat sur ce qui a été mesuré (passe partielle, voir les non-mesurés)';
   return `aucun constat${erreurs ? ' sur ce qui a été mesuré (passe partielle : la page a levé une erreur sur une fonction coupée, voir « lecture seule »)' : ''}`;
 }
@@ -221,13 +225,14 @@ export function formater(r) {
   const manques = nonMesures(r);
   const ecritures = r.ecritures ?? [];
   const mesures = clicsMesures(r);
-  const lignes = [...entete(r, manques.length, mesures), nonVerifiee(r) + bilan(constats.length, manques.length, mesures, r.erreursCoupees?.length ?? 0)];
+  const lignes = [...entete(r, manques.length, mesures), nonVerifiee(r) + bilan(constats.length, manques.length, mesures, r.erreursCoupees?.length ?? 0,
+    !!r.geometrie && !r.geometrie.nonMesure)];
   lignes.push(...notesRedirections(r));
   for (const k of constats) lignes.push(`  ✗ ${k.ou} : ${k.texte}`);
   if (manques.length) lignes.push(`non mesuré(s) : ${manques.length}`, ...manques.map((m) => `  ? ${m}`));
   lignes.push(...lectureSeule(r));
   if (ecritures.length) lignes.push(`écriture(s) tentée(s), coupée(s) dans le navigateur avant d'en sortir : ${ecritures.length}`, ...ecritures.map((e) => `  ! ${e.ou} : ${decrireEcriture(e)}`));
-  lignes.push('mesures :');
+  lignes.push('mesures :', ...lignesGeometrie(r.geometrie));
   for (const c of r.controles) lignes.push(`  ${c.id}. « ${c.nom} » (${c.role}${c.revelePar ? `, apparu au clic sur « ${c.revelePar} »` : ''}) : ${ligneMesure(c.mesure)}`);
   for (const p of r.parcours) for (const s of p.pas) lignes.push(`  ${nomDuPas(p, s)} : ${s.nonMesure ? `non mesuré (${s.nonMesure})` : ligneMesure(s.mesure)}`);
   return lignes.join('\n');

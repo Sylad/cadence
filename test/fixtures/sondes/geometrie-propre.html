@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Sonde — géométrie sans constat (L1252)</title>
+<style>
+  body{font:14px sans-serif;margin:0;padding:16px}
+  button{font:inherit;margin:0}
+  /* onglets à la Bootstrap : la bordure de l'onglet actif posée à -1 px sur la ligne de la liste */
+  .onglets{display:flex;list-style:none;margin:0;padding:0;border-bottom:1px solid rgb(200,200,200)}
+  .onglets a{display:block;padding:8px 12px;border:1px solid transparent;margin-bottom:-1px;color:inherit;text-decoration:none}
+  .onglets a.actif{border-color:rgb(200,200,200) rgb(200,200,200) rgb(255,255,255)}
+  .onglets svg{width:14px;height:14px;vertical-align:middle}
+  /* groupe de boutons collés : chaque bouton chevauche sa bordure voisine d'1 px */
+  .groupe{display:flex;margin-top:16px}
+  .groupe button{border:1px solid rgb(100,100,100);padding:4px 10px;background:white}
+  .groupe button+button{margin-left:-1px}
+  /* case dessinée : l'input transparent posé sur le dessin n'est pas une cible vue */
+  .case{position:relative;display:inline-block;margin-top:16px;padding-left:24px}
+  .case input{position:absolute;left:0;top:0;width:18px;height:18px;margin:0;opacity:0}
+  .case span.dessin{position:absolute;left:0;top:0;width:16px;height:16px;border:1px solid rgb(0,0,0)}
+  .case button{border:0;background:none;padding:0}
+  /* liens dans le texte, interligne serré : leurs lignes se touchent, exemptés (WCAG 2.5.8) */
+  .texte{width:120px;line-height:1;margin-top:16px}
+  /* un bouton rogné par son conteneur (overflow hidden) ne compte que pour sa partie vue : « Second » déborde de 20 px sous « Après », rognés */
+  .defile{height:40px;overflow:hidden;margin-top:16px}
+  .defile button,.apres{display:block;height:30px;width:120px}
+  /* groupe aéré : 8 px entre le contour et ses boutons */
+  .outils{display:inline-flex;gap:4px;padding:8px;border:1px solid rgb(0,0,0);margin-top:16px}
+  .outils button{border:1px solid rgb(120,120,120);padding:2px 6px;background:white}
+</style></head>
+<body>
+<ul class="onglets">
+  <li><a class="actif" href="#a"><svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg> Carte</a></li>
+  <li><a href="#b">Liste</a></li>
+</ul>
+<div class="groupe"><button>Jour</button><button>Semaine</button><button>Mois</button></div>
+<label class="case"><input type="checkbox"><span class="dessin"></span>Rappel</label>
+<p class="texte">Voir <a href="#c">les conditions générales</a> et <a href="#d">la politique de confidentialité</a> du service.</p>
+<div class="defile"><button>Premier</button><button>Second</button></div>
+<button class="apres">Après</button>
+<fieldset><legend><label><input type="checkbox"> Tout cocher</label></legend><label><input type="checkbox"> Un</label></fieldset>
+<div class="outils" aria-label="Outils"><button>Couper</button><button>Coller</button></div>
+</body></html>

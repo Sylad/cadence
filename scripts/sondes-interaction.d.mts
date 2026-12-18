@@ -1,5 +1,6 @@
 // Déclaration de scripts/sondes-interaction.mjs pour les tests TypeScript.
 import type { EtatSession, ResumeSession } from './sondes-options.mjs';
+import type { Geometrie } from './sondes-geometrie.mjs';
 export interface Options {
   seuil: number; max: number; parListe: number; attente: number; charge: number; repos: number; largeur: number; hauteur: number;
   url?: string; rendu?: 'gpu' | 'logiciel'; attendus?: string; route?: string; json?: string; captures?: string; sansBalayage?: boolean; barres?: boolean;
@@ -18,12 +19,15 @@ export interface Mesure {
   dialogue?: { nom: string; focusDedans: boolean } | null;
   echap?: { ferme: boolean; focusRendu: boolean } | null;
 }
-export interface Constat { type: 'saut' | 'defilement' | 'hors-vue' | 'focus' | 'echap' | 'focus-rendu'; valeur: number; texte: string }
+export interface Constat { type: 'saut' | 'defilement' | 'hors-vue' | 'focus' | 'echap' | 'focus-rendu' | 'chevauchement' | 'contour'; valeur: number; texte: string }
 export interface Controle { id: string; nom: string; role: 'bascule' | 'bouton'; liste: boolean; mesure: Mesure; retour?: Mesure; constats: Constat[]; capture?: string; revelePar?: string }
 export interface Pas { etape: string; nom?: string; mesure?: Mesure; nonMesure?: string; constats: Constat[]; capture?: string }
 export interface Rapport {
   url: string; largeur: number; hauteur: number; seuil: number; date: string; rendu?: 'gpu' | 'logiciel'; barres?: boolean;
-  repos: Array<{ cible: string; dx: number; dy: number }>; controles: Controle[]; parcours: Array<{ nom: string; pas: Pas[] }>; ecrituresBloquees: number;
+  repos: Array<{ cible: string; dx: number; dy: number }>;
+  /** L1252 : la géométrie au repos (chevauchements, contours, groupes). */
+  geometrie?: Geometrie;
+  controles: Controle[]; parcours: Array<{ nom: string; pas: Pas[] }>; ecrituresBloquees: number;
   couverts?: Array<{ nom: string; role: 'bascule' | 'bouton'; liste: boolean }>; ecritures?: Ecriture[];
   /** L1006 : contrôles apparus au clic d'un ouvreur (menu) que la limite --max a laissés, par ouvreur. */
   nonBalayes?: Array<{ nom: string; nombre: number }>;

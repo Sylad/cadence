@@ -19,9 +19,9 @@ cadence sondes <url> [--largeur 1440] [--hauteur 900] [--seuil 1] [--max 30] [--
 | Code | Meaning |
 |---|---|
 | 0 | every click measured, no finding |
-| 1 | findings, and only then |
+| 1 | findings, and only then (a finding of the geometry at rest counts, even with no click measured) |
 | 3 | no finding, but a partial pass: clicks not measured (`?`), a page error on a removed function (see below), or, with `--storage-state`, the page opened elsewhere than the URL asked ([behind a login](#behind-a-login)) |
-| 4 | not measurable: no click measured at all (every control covered, none on the page, all refused) |
+| 4 | not measurable: no click measured at all (every control covered, none on the page, all refused, or `--sans-balayage` with no journey); the geometry at rest is still measured, and a finding of it gives 1 |
 | 2 | not verified: usage error, unreadable expectations, a `--storage-state` file missing or unreadable, no browser, the read-only guard not armed, a window or a target not guarded (see Read only), or a pass broken by an error |
 
 A click is « not measured » when the control vanished or was refused, was covered by another element at this viewport size, was replaced
@@ -185,6 +185,25 @@ is reported as not measurable at this viewport size. At most
    - **dialog**: when the click opened a dialog (`dialog[open]`, `role=dialog|alertdialog`, `aria-modal`), whether the focus is inside it,
      then Escape is pressed: whether it closes, and whether the focus goes back to the control that opened it.
 3. **The journeys** of the project (below), each from a freshly loaded page, measured the same way.
+4. **Geometry at rest** (L1252, issue #97: three conformity reviews let the border of a group run over its mode icons), measured once,
+   before any click (the sweep changes the page), in one task of the page (`scripts/sondes-geometrie.mjs`). The controls are the links,
+   buttons, fields, `summary`, interactive roles and `tabindex` elements that are visible; the icons are `svg`, `img`, `role="img"`, an
+   icon font (`<i>`, Material classes), 64 px at most. What a parent's `overflow` cuts away is not measured.
+   - **overlaps**: two controls whose boxes cut each other (a control inside the other, or two inline links of the same text, are not
+     counted); each pair is a `✗` line with both boxes, e.g. `button#enregistrer « Garder » [x 16, y 16, 100×32] et …`;
+   - **contours**: the border sides, the outline (with its offset) and the rings of `box-shadow` (no offset, no blur, a spread) of every
+     element, visible and not transparent, that run over a control or an icon that is not inside the element itself (`son anneau
+     (box-shadow) de gauche passe sur l'icône span.alerte « Alerte » … sur 16 px (3 px d'épaisseur)`); a pair already counted as an
+     overlap is not counted again as a contour;
+   - **groups with a contour**: an element with a contour closed on its 4 sides around 2 controls or icons or more; the measure line
+     gives its smallest gap, from the inner edge of the contour to the box of an element inside, and names that element — negative when
+     the element is on or past the contour. Groups are sorted smallest gap first.
+
+   Under `mesures :`, the line `géométrie : <n> contrôle(s), <i> icône(s), <c> chevauchement(s), <t> contour(s) sur un contrôle ou une
+   icône, <g> groupe(s) à contour`, then one line per group. 30 overlaps, contours and groups at most are detailed; the counts stay
+   whole and a last line says how many are left. With `--captures`, `geometrie.png` is the full page, taken when there is a finding. A
+   page that navigates or closes during the measure gives `géométrie : non mesurée (…)`, listed with the clicks not measured: the pass
+   is partial (code 3), never « no finding ».
 
 ## Thresholds
 
@@ -196,6 +215,9 @@ is reported as not measurable at this viewport size. At most
 | focus at the opening of a dialog | inside | outside | WCAG 2.4.3, ARIA APG Dialog pattern |
 | Escape on an open dialog | closes it | stays open | ARIA APG Dialog pattern, WCAG 2.1.2 |
 | focus after Escape | back on the opener | elsewhere | WCAG 2.4.3 |
+| overlap of two controls | none | boxes that cut each other on more than `--seuil` in both directions | an ambiguous target: the click may land on the other control (WCAG 2.5.8) |
+| contour on a control or an icon | none | a border, outline or ring cut by the box on at least 1 px of thickness (the whole of a thinner line) and more than `--seuil` long | the eye reads the icon as cut (issue #97) |
+| gap of a group with a contour | the mockup's | a measure, not a finding | the reviewer compares it to the mockup |
 
 The probe measures, the reviewer judges: a control that travels on purpose with what it opens (the handle of a bottom sheet, measured at
 −391 px on a phone layout) is reported like any jump, and the review says it is deliberate rather than counting it as a defect.
@@ -233,4 +255,9 @@ write received, the `SharedWorker` never loaded; the trial of the fourth review 
 the same task, the second used at once through `WebSocket`, `WebSocketStream`, `document.write`, `document.open`, an iframe): no message
 received, « fenêtre non gardée », code 2;
 buttons that navigate by script, a page where every control is covered, a list rebuilt by the click.
+`test/sondes-geometrie-l1252.test.ts` measures the geometry on `test/fixtures/sondes/chevauche.html` (two buttons that cut each other,
+the border of a group of mode icons over the « Sombre » icon, a ring over an icon: three findings, code 1, the group at −6 px) and on
+`geometrie-propre.html` (tabs set at −1 px, buttons stuck together, a box drawn over a transparent input, links in a line of text, a
+button cut away by `overflow`, a check box in a `legend`: no finding, the group at 8 px); the pure part (alpha, rings, bands, the 1 px
+thickness, gaps), the cap, two pairs of namesakes, and a measure cut by a navigation (code 3) are tested without a browser.
 The browser part is skipped, and says so, on a machine with no loadable Playwright.

@@ -129,7 +129,7 @@ Every verdict carries a `raison`: one sentence that says what the crop shows. A 
 - You write no file, you make no commit, you change nothing in the repository. Do not push, deliver, run `raf start|done|note|review|ux`, or launch subagents.
 - Never look for, open or use an expected inventory, an answer key or a test corpus, nor any file of `lectures/`.
 - Give the report in the structured output the brief asks for: `decisions` (one object per numbered element: `numero`, `verdict`, `raison`) and `questions` (what a human must settle).
---- neuf : .claude/agents/cadence-ux-reviewer.md (242 lignes, empreinte r_j5Llfe8GRpyRyOPbsUqM)
+--- neuf : .claude/agents/cadence-ux-reviewer.md (262 lignes, empreinte OdkMHcYWdU6p-ti42KJwe7)
 --- neuf : .claude/skills/cadence-deliver/SKILL.md (118 lignes, empreinte Tq9iwN4xyx9xYj_VJ3WbCJ)
 --- neuf : .claude/skills/cadence-lead/SKILL.md (365 lignes, empreinte aWwvXF9inCC2HAmXh27tZb)
 --- neuf : .claude/skills/cadence-session-close/SKILL.md (87 lignes, empreinte 7Rzz9Dmi68cd0yTz5fC9Jq)

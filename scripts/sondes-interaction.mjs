@@ -13,6 +13,7 @@ import { ARG_DEBOGAGE, armerGarde, couperLesEcritures, gardeDe, surveillerFenetr
 import { lireEtatSession, lireOptions, optionsBarres } from './sondes-options.mjs';
 import { classerOuverture, codeSortie, constatsClic, formater } from './sondes-rapport.mjs';
 import { SCRIPT_SONDES } from './sondes-page.mjs';
+import { constatsGeometrie, mesurerGeometrie } from './sondes-geometrie.mjs';
 
 export { DEFAUTS, lireEtatSession, lireOptions } from './sondes-options.mjs';
 export { classerOuverture, clicsMesures, codeSortie, constatsClic, formater, nonMesures, tousLesConstats } from './sondes-rapport.mjs';
@@ -256,11 +257,11 @@ export function refusDuNavigateur(o, e) {
   return new Error(`--storage-state ${o.session?.fichier ?? o.storageState} : refusé par le navigateur (${raison})`);
 }
 
-async function capturer(page, o, nom) {
+async function capturer(page, o, nom, pleinePage = false) {
   if (!o.captures) return undefined;
   mkdirSync(o.captures, { recursive: true });
   const chemin = join(o.captures, `${nom}.png`);
-  await page.screenshot({ path: chemin });
+  await page.screenshot({ path: chemin, fullPage: pleinePage });
   return chemin;
 }
 
@@ -442,13 +443,16 @@ export async function sonder(navigateur, url, o, parcours) {
     const s = { contexte, page: null, url, o, ecritures, navigations: 0, surveillance, ouvertures: 0, redirections: new Map() };
     await ouvrir(s);
     const repos = await s.page.evaluate((ms) => window.__sondes.sdRepos(ms), o.repos);
+    // L1252 : la géométrie au repos, avant tout clic (le balayage change la page) : chevauchements et contours (scripts/sondes-geometrie.mjs)
+    const geometrie = await mesurerGeometrie(s.page, o.seuil);
+    if (constatsGeometrie(geometrie).length) geometrie.capture = await capturer(s.page, o, 'geometrie', true); // pleine page : un constat sous la ligne de flottaison
     const { controles, couverts, nonBalayes } = o.sansBalayage ? { controles: [], couverts: [], nonBalayes: [] } : await balayer(s);
     const parcoursMesures = await jouerParcours(s, parcours);
     await s.page.waitForTimeout(150); // une note de la garde partie à la fin est encore comptée
     for (const e of ecritures) e.ou ??= 'hors de tout clic (chargement, minuterie)';
     await surveillance.bilan();
     bilanGarde = garde.fermerPasse();
-    return { url, largeur: o.largeur, hauteur: o.hauteur, seuil: o.seuil, date: new Date().toISOString(), rendu: o.rendu, repos,
+    return { url, largeur: o.largeur, hauteur: o.hauteur, seuil: o.seuil, date: new Date().toISOString(), rendu: o.rendu, repos, geometrie,
       controles, couverts, nonBalayes, parcours: parcoursMesures, ecrituresBloquees: ecritures.length, ecritures, workers: bilanGarde.workers,
       nonGardes: [...bilanGarde.echecs, ...restes], fenetres, coupees, erreursCoupees, ...(o.session ? { session: o.session } : {}),
       ouvertures: s.ouvertures, redirections: [...s.redirections.values()] };

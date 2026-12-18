@@ -182,6 +182,8 @@
     "scripts/sondes-page.mjs",
     "scripts/sondes-page.d.mts",
     "scripts/sondes-rapport.mjs",
+    "scripts/sondes-geometrie.mjs",
+    "scripts/sondes-geometrie.d.mts",
     "scripts/sondes-options.mjs",
     "scripts/sondes-options.d.mts",
     "scripts/vitesse.mjs",

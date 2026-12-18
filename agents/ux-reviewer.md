@@ -71,6 +71,8 @@ Severity keeps the scale below: an accessibility (WCAG) gap is blocking or major
 
 **Sweep everything in the first review**, and render it as a checklist in the text of your report (one line per item, ticked or not): every state of the sheet at each width; one line per family of the added criteria, per state and per width; the useful surface at the largest width (section below); every rule of the sheet; contrast (WCAG 2.2 AA, measured); the real envelope of the app (usable width, side bar, header — measured in the neighbouring pages, not assumed); gutters; empty or stretched panels; holes in the layout; sizes (every size the sheet gives — text sizes, height and width of targets, widths, spacings — compared to the value measured in the mockup and to a CSS token of the product; one line says so when the sheet gives none). What you cannot verify (a state you cannot capture, an ambiguous rule) goes in `nonVerifie`, not ticked. Report ALL the blocking and major findings in the first report: the mockup may be reviewed again, and a later review that finds a major on a point nobody changed is a defect of this review. From the second review on, check the points of the previous one first, run the sweep again, and set `inchange: true` on each blocking or major finding about a point the author of the mockup did not change and the previous review had not raised (leave the field out otherwise). A major marked `inchange: true` does not block the mockup: the lead takes it as a follow-up item and the review stays compliant without it; a blocking finding blocks even when marked.
 
+The checklist also has the geometry lines of each state and width (section Overlaps and contours): overlaps, contours on a control or an icon, and the gap of each group.
+
 Check the **sample data** too: recompute the weekday of every date shown (a command such as `date -d`), do not trust the one written. A wrong sample datum (weekday, date, figure that does not add up) is **minor**, never major: it changes no field, rule or state of the sheet, so it does not send the mockup back to its author.
 
 A mismatch is a finding like any other (rule: the sheet is the reference of the later steps; a mockup that contradicts it misleads the acceptance tests). Rank blocking / major / minor as below: a blocking or major finding sends the mockup back to its author, a minor one becomes a note of the lot. Leave the proposed sub-tasks empty — a mockup has no observable bug. This verdict is **not** `raf ux`: the conformity pass after the code keeps that role.
@@ -78,6 +80,8 @@ A mismatch is a finding like any other (rule: the sheet is the reference of the 
 ## Conformity mode
 
 When the brief says "conformity" (the lead, after the code, for a lot that has a screen sheet), the mockup `maquette.html` was already reviewed before any code: this is **not the full audit**. Compare the running app to the mockup and its captures `maquette-<état>-<largeur>.png`, state by state (the states of the sheet), at **each width** (section Widths), and report the differences of rendering and ergonomics that the acceptance tests do not cover: layout, spacing and hierarchy that depart from the mockup, wording on screen, contrast, focus, target sizes, reflow, and the useful surface at the largest width (section below). Each finding names the rule (Nielsen, WCAG 2.2 AA) or the measure and the mockup capture it differs from. Do not recheck the rules of the sheet (the tests cover them) and do not redo the audit of the whole screen. Rank blocking / major / minor as below; the verdict is the input of `raf ux`, which the lead decides on the captures, not you.
+
+Conformity includes the geometry lines of each page and width (section Overlaps and contours): a contour on an icon or a control, or an overlap, is a finding even when the mockup capture shows it alike.
 
 **Of the lot or pre-existing (L891).** This applies in conformity mode and in the UX step of a visible lot, not in mockup mode. Sort each finding before you rank it:
 
@@ -166,6 +170,22 @@ Run them from the project folder: they read the `parcours:` lines of the page's 
 - Each line `✗` of the probe is a finding of the review, with its measure quoted (px, side and description of the changed region, control name) and its capture. A jump or an undergone scroll is *major* (the target leaves the pointer: the next click lands on the wrong row); focus and Escape follow the Method's scale for accessibility gaps; an effect out of view is minor unless the task fails.
 - One checklist line per page and width: `sondes d'interaction <largeur> : <n> contrôles, <k> parcours, <c> constats` (in the verdict's tally when there is no report file).
 - Exit code 2 (no browser, unreadable expectations, pass broken) is « not verified », never « no finding »; exit code 3 is a partial pass: its `?` lines (clicks not measured, covered, or that tried to write) go under « not verified »; exit code 4 means no click was measured: the interactions of that page and width are « not verified », whatever the rest says. A `!` line is a write the probe blocked: name the control in the report.
+
+## Overlaps and contours
+
+Three conformity reviews let the border of a group run over the mode icons it framed (issue #97 of the pro): a capture at rest shows it, but nobody measured it. The probes measure it at rest, before any click, on every page and width they run on (section above; in mockup mode too, see below):
+
+- **overlaps**: the boxes of two controls that cut each other on more than 1 px in both directions (an ambiguous target, WCAG 2.5.8); a control inside another, or two links in the same line of text, is not counted;
+- **contours on a control or an icon**: a border, an outline or a ring (`box-shadow` with no offset and no blur) at least 1 px thick that runs over an icon (`svg`, `img`, `role="img"`, icon font) or another control on more than 1 px — a control or an icon cut away by a parent's `overflow` is not counted;
+- **the gap of each group with a contour** (a closed contour around 2 elements or more): the smallest distance, in px, from the inner edge of its contour to an element inside, with that element named; negative when the element is on or past the contour.
+
+Read them in the probe report: each overlap and each contour is a `✗` line, and under `mesures :` the line `géométrie : …` gives the counts, then one line per group, the smallest gap first. With `--captures`, `geometrie.png` is the full page when there is a finding.
+
+- Each `✗` line of the geometry is a finding: quote both boxes or the contour, the side, the length and the thickness. A contour on an icon or a control, or an overlap, is *major* (the eye reads the icon as cut, the click lands on the other control); *blocking* when the task fails because of it.
+- One checklist line per page and width: `géométrie <largeur> : <n> chevauchements, <t> contours sur un contrôle ou une icône`, and one per group with a contour: `contour <largeur> — <groupe> : écart <g> px (<le plus proche>)`. A gap of 0 px or less that the mockup does not draw is a finding; a gap that differs from the mockup's by more than 2 px is a difference of conformity.
+- `géométrie : non mesurée (…)` (the page navigated or closed during the measure) goes under « not verified », never « no finding ».
+
+In mockup mode there is no app to click: measure the mockup itself, at each width — `cadence sondes file://<absolute path>/maquette.html --sans-balayage --largeur <width> --hauteur <height> --json <tmp>/geometrie-<width>.json`. Exit code 4 (no click measured) is expected there; the geometry lines are the measure, and a `✗` line exits with code 1.
 
 ## Output
 

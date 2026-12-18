@@ -4,12 +4,13 @@
 // sort alors du ciel, en gris dans la ligne repliée (templates/salle/disposition.mjs, horsDuCiel). Un lot relancé depuis l'est déjà (remplacant).
 // Ne sont jamais tranchés : un run vivant (muet, porte muette : son processus tourne), un run en attente, un run sans lot, un projet introuvable ou
 // ambigu (deux dossiers du même nom), un plan illisible jamais lu.
-import { statSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
 import { toDay, type Day } from '../dates.js';
 import { apresState } from '../plan/apres.js';
-import { PLAN_DEFAULT, planLoader } from '../plan/plan-config.js';
-import type { Lot, Plan } from '../plan/plan.js';
+import { PLAN_DEFAULT, PLAN_LEGACY, planLoader, readPlanConfig } from '../plan/plan-config.js';
+import type { Lot, Plan, Task } from '../plan/plan.js';
 import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
 import { PORTE_MUETTE } from './salle-etapes.js';
 import type { RunSalle } from './salle-types.js';
@@ -40,18 +41,30 @@ function revuApres(lot: Lot, arret: number): string | null {
 }
 
 /**
+ * Le lot et la tâche d'un id de run : l'id entier quand c'est un lot du plan (un id de lot peut porter une barre : « Q4/admin-6 », revue L1232),
+ * sinon ce qui précède la dernière barre est le lot et ce qui suit sa tâche (« L1126/t2 », « Q4/admin-6/t1 »). Rien ne correspond : undefined.
+ */
+function lotEtTache(lots: LotsDuPlan, id: string): { lot: Lot; tache?: Task } | undefined {
+  const entier = lots.get(id);
+  if (entier) return { lot: entier };
+  const i = id.lastIndexOf('/');
+  const lot = i > 0 ? lots.get(id.slice(0, i)) : undefined;
+  const tache = lot?.tasks.find((t) => t.id === id.slice(i + 1));
+  return lot && tache ? { lot, tache } : undefined;
+}
+
+/**
  * Ce que le plan dit du lot `id` d'un run arrêté à `arret` (ms), ou null : le run attend encore le lead. Un id de tâche (« L1126/t2 ») lit sa tâche
- * pour la clôture et son lot pour le reste.
+ * pour la clôture (« tâche t2 close » : son lot, lui, peut rester ouvert) et son lot pour le reste.
  */
 export function decisionDuLot(lots: LotsDuPlan, id: string, arret: number, aujourdhui: Day): string | null {
-  const [lotId, tacheId] = id.split('/', 2) as [string, string | undefined];
-  const lot = lots.get(lotId);
-  if (!lot) return null;
-  const tache = tacheId === undefined ? undefined : lot.tasks.find((t) => t.id === tacheId);
-  if (tacheId !== undefined && !tache) return null;
-  const statut = lot.status === 'done' || lot.status === 'dropped' ? lot.status : tache?.status;
-  if (statut === 'done') return `lot clos${lot.finished ? ` le ${jjmm(lot.finished)}` : ''}`;
-  if (statut === 'dropped') return 'lot abandonné au plan';
+  const trouve = lotEtTache(lots, id);
+  if (!trouve) return null;
+  const { lot, tache } = trouve;
+  if (lot.status === 'done') return `lot clos${lot.finished ? ` le ${jjmm(lot.finished)}` : ''}`;
+  if (lot.status === 'dropped') return 'lot abandonné au plan';
+  if (tache?.status === 'done') return `tâche ${tache.id} close`;
+  if (tache?.status === 'dropped') return `tâche ${tache.id} abandonnée au plan`;
   return misDeCote(lot, lots, aujourdhui) ?? revuApres(lot, arret);
 }
 
@@ -62,42 +75,55 @@ function misDeCote(lot: Lot, lots: LotsDuPlan, aujourdhui: Day): string | null {
   return 'date' in a ? `mis de côté jusqu'au ${jjmm(a.date)}` : `mis de côté jusqu'à ${a.lot}`;
 }
 
-/** L'empreinte d'un fichier : un plan réécrit (même dans la même milliseconde, même taille, renommé par-dessus) en change. */
+/**
+ * L'empreinte d'un fichier : son contenu (sha256), « absent » s'il ne se lit pas. Pas sa date ni sa taille : revue L1232 (WSL2, noyau 6.6), deux
+ * écritures de même taille dans le même tick du noyau gardent date de modification et de changement d'inode — seul le contenu les distingue.
+ */
 function empreinte(f: string): string {
   try {
-    const s = statSync(f, { bigint: true });
-    return `${s.mtimeNs}:${s.ctimeNs}:${s.size}:${s.ino}`;
+    return createHash('sha256').update(readFileSync(f)).digest('hex');
   } catch {
     return 'absent';
   }
 }
 
-interface Lu { cle: string; fichiers: string[]; lots: LotsDuPlan | null }
+/** Le chemin du plan que lirait `planLoader(dir)` : le `plan` de cadence.yaml, sinon le défaut ; undefined quand cadence.yaml ne se lit pas. */
+function cheminDuPlan(dir: string): string | undefined {
+  try {
+    const c = readPlanConfig(join(dir, 'cadence.yaml'), dir);
+    return c?.path ? resolve(dir, c.path) : join(dir, PLAN_DEFAULT);
+  } catch {
+    return undefined;
+  }
+}
+
+interface Lu { cle: string; plan: string | undefined; lots: LotsDuPlan | null }
 
 /**
- * Le lecteur des plans des projets, gardé par le serveur d'une composition à l'autre : un plan n'est relu que quand un de ses fichiers (cadence.yaml,
- * .cadence/raf.yaml, le plan lu la dernière fois) a changé. L'empreinte est prise AVANT la lecture : un plan réécrit pendant qu'on le lit change
- * d'empreinte et sera relu à la composition suivante, jamais gardé périmé. Un plan illisible (lu pendant son écriture, mal formé) rend la
- * dernière lecture réussie (jamais lu : null) et n'est relu que quand ses fichiers changent : la fin de son écriture le fait relire.
+ * Le lecteur des plans des projets, gardé par le serveur d'une composition à l'autre : un plan n'est relu que quand le contenu d'un des fichiers
+ * qui le font a changé — cadence.yaml, .cadence/raf.yaml, docs/plan/raf.yaml (le défaut en dépend) et le plan que nomme cadence.yaml, présent ou
+ * non (un plan nommé puis créé est lu dès qu'il existe). La clé est prise AVANT la lecture : un plan réécrit pendant qu'on le lit change de clé
+ * et sera relu à la composition suivante, jamais gardé périmé. Un plan illisible (lu pendant son écriture, mal formé) rend la dernière lecture
+ * réussie du même fichier (jamais lu, ou cadence.yaml nomme désormais un autre plan : null) ; la fin de son écriture le fait relire.
  */
 export function lecteurDePlans(charger: (dir: string) => Plan = (dir) => planLoader(dir)()): (dir: string) => LotsDuPlan | null {
   const memo = new Map<string, Lu>();
-  const cleDe = (fichiers: string[]) => fichiers.map(empreinte).join('|');
   return (dir) => {
     const avant = memo.get(dir);
-    const fichiers = [...new Set([join(dir, 'cadence.yaml'), join(dir, PLAN_DEFAULT), ...(avant ? avant.fichiers.slice(2) : [])])];
-    const cle = cleDe(fichiers);
+    const plan = cheminDuPlan(dir);
+    const fichiers = [...new Set([join(dir, 'cadence.yaml'), join(dir, PLAN_DEFAULT), join(dir, PLAN_LEGACY), ...(plan ? [plan] : [])])];
+    // le nom de chaque fichier avec son empreinte : deux plans de même contenu à deux chemins ne se confondent pas
+    const cle = fichiers.map((f) => `${f}\0${empreinte(f)}`).join('\0');
     if (avant && cle === avant.cle) return avant.lots;
     try {
-      const plan = charger(dir);
-      const lus = [...new Set([...fichiers.slice(0, 2), plan.path])];
-      // un plan ailleurs que les fichiers dont l'empreinte a été prise (lu la première fois, ou déplacé) : relu une fois, son empreinte prise avant
-      memo.set(dir, { cle: lus.join('\0') === fichiers.join('\0') ? cle : '', fichiers: lus, lots: new Map(plan.lots().map((l) => [l.id, l])) });
-      return memo.get(dir)!.lots;
+      const lu = charger(dir);
+      memo.set(dir, { cle, plan: lu.path, lots: new Map(lu.lots().map((l) => [l.id, l])) });
     } catch {
-      memo.set(dir, { cle, fichiers, lots: avant?.lots ?? null });
-      return avant?.lots ?? null;
+      // le même plan en cours d'écriture garde sa dernière lecture ; un autre plan (cadence.yaml l'a changé) n'hérite pas des lots du précédent
+      const garde = avant && (plan === undefined || avant.plan === plan) ? avant : undefined;
+      memo.set(dir, { cle, plan: garde?.plan ?? plan, lots: garde?.lots ?? null });
     }
+    return memo.get(dir)!.lots;
   };
 }
 

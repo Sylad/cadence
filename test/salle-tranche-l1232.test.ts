@@ -1,7 +1,7 @@
 // L1232 : un run arrêté dont le lot a été tranché par le lead (raf apres à une date à venir, raf review postérieur, lot clos) n'est plus montré
 // « bloqué depuis N h ». Vécu 17-12 : L1113, run arrêté à 16:28, apres 2026-12-30 posé à 16:51, « bloqué depuis 3 h 58 » à 20:19 — attendu
 // « mis de côté jusqu'au 30-12 », gris, hors du ciel. Un run arrêté non tranché reste rouge ; un run vivant muet n'est jamais tranché.
-import { mkdirSync, readFileSync, realpathSync, renameSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { toDay } from '../src/dates.js';
@@ -70,9 +70,38 @@ describe('L1232 — la décision du plan sur le lot d’un run arrêté', () => 
     expect(decisionDuLot(lots(lot('L1', '    finished: 2026-12-18\n', 'done')), 'L1', arret, jour)).toBe('lot clos le 18-12');
     expect(decisionDuLot(lots(lot('L1', '', 'dropped')), 'L1', arret, jour)).toBe('lot abandonné au plan');
     const taches = lots(lot('L1', '    tasks:\n      - { id: t1, title: a, status: done }\n      - { id: t2, title: b, status: todo }\n'));
-    expect(decisionDuLot(taches, 'L1/t1', arret, jour)).toBe('lot clos');
+    expect(decisionDuLot(taches, 'L1/t1', arret, jour)).toBe('tâche t1 close');
     expect(decisionDuLot(taches, 'L1/t2', arret, jour)).toBeNull();
     expect(decisionDuLot(taches, 'L1/t9', arret, jour)).toBeNull();
+  });
+});
+
+describe('L1232, revue (Codex) — ids de lot à barre, tâche close sous un lot ouvert', () => {
+  const arret = local(17, 16, 28).getTime(), jour = '2026-12-17';
+
+  it('majeur 1 : le lot « Q4/admin-6 » clos est clos (la barre fait partie de son id) ; ouvert, pas tranché', () => {
+    expect(decisionDuLot(lots(lot('Q4/admin-6', '', 'done')), 'Q4/admin-6', arret, jour)).toBe('lot clos');
+    expect(decisionDuLot(lots(lot('Q4/admin-6', '', 'dropped')), 'Q4/admin-6', arret, jour)).toBe('lot abandonné au plan');
+    expect(decisionDuLot(lots(lot('Q4/admin-6')), 'Q4/admin-6', arret, jour)).toBeNull();
+    expect(decisionDuLot(lots(lot('Q4/admin-6', '    apres: 2026-12-30\n')), 'Q4/admin-6', arret, jour)).toBe("mis de côté jusqu'au 30-12");
+  });
+
+  it('majeur 1 : la tâche d’un lot à barre (« Q4/admin-6/t1 ») se lit par sa tâche ; un lot « Q4 » voisin ne la prend pas', () => {
+    const l = lots(lot('Q4', '    tasks:\n      - { id: admin-6, title: a, status: done }\n')
+      + lot('Q4/admin-6', '    tasks:\n      - { id: t1, title: a, status: done }\n      - { id: t2, title: b, status: todo }\n'));
+    expect(decisionDuLot(l, 'Q4/admin-6', arret, jour)).toBeNull(); // le lot entier, ouvert — jamais la tâche admin-6 de Q4, close
+    expect(decisionDuLot(l, 'Q4/admin-6/t1', arret, jour)).toBe('tâche t1 close');
+    expect(decisionDuLot(l, 'Q4/admin-6/t2', arret, jour)).toBeNull();
+    expect(decisionDuLot(lots(lot('Q4', '    tasks:\n      - { id: admin-6, title: a, status: done }\n')), 'Q4/admin-6', arret, jour)).toBe('tâche admin-6 close');
+  });
+
+  it('mineur 3 : une tâche close sous un lot en cours dit « tâche close », jamais « lot clos » ; abandonnée, « tâche abandonnée » ; lot clos, « lot clos »', () => {
+    const sous = (lotStatut: string, tache: string) => lots(lot('L888', `    tasks:\n      - { id: t1, title: a, status: ${tache} }\n`, lotStatut));
+    expect(decisionDuLot(sous('doing', 'done'), 'L888/t1', arret, jour)).toBe('tâche t1 close');
+    expect(decisionDuLot(sous('doing', 'dropped'), 'L888/t1', arret, jour)).toBe('tâche t1 abandonnée au plan');
+    expect(decisionDuLot(sous('done', 'todo'), 'L888/t1', arret, jour)).toBe('lot clos');
+    expect(decisionDuLot(sous('dropped', 'done'), 'L888/t1', arret, jour)).toBe('lot abandonné au plan');
+    expect(decisionDuLot(sous('doing', 'doing'), 'L888/t1', arret, jour)).toBeNull();
   });
 });
 
@@ -127,6 +156,45 @@ describe('L1232 — le plan relu quand il change, jamais gardé périmé', () =>
     expect(lire(d)!.get('L1')!.status).toBe('todo');
     ecrire(d, lot('L1', '', 'done'));
     utimesSync(f, t, t);
+    expect(lire(d)!.get('L1')!.status).toBe('done');
+  });
+
+  it('revue (Claude), défauts 1 et 2 : l’empreinte est le contenu — réécrit à l’identique (date changée) : pas relu ; un octet changé à même taille et même date : relu', () => {
+    const d = projet(realpathSync(tempDir()), 'cadence'), f = join(d, '.cadence', 'raf.yaml');
+    let n = 0;
+    const lire = lecteurDePlans((dir) => { n++; return Plan.load(join(dir, '.cadence', 'raf.yaml')); });
+    ecrire(d, lot('L1'));
+    expect(lire(d)!.get('L1')!.status).toBe('todo');
+    ecrire(d, lot('L1'));
+    utimesSync(f, new Date('2026-12-01T00:00:00Z'), new Date('2026-12-01T00:00:00Z'));
+    expect(lire(d)!.get('L1')!.status).toBe('todo');
+    expect(n).toBe(1); // même contenu, autre date : une empreinte de stat le relirait
+    const t = new Date('2026-12-01T00:00:00Z');
+    ecrire(d, lot('L1', '', 'done'));
+    utimesSync(f, t, t);
+    expect(lire(d)!.get('L1')!.status).toBe('done');
+    expect(n).toBe(2);
+  });
+
+  it('revue (Codex), majeur 2 : cadence.yaml pointe vers un plan pas encore écrit, puis le plan est créé : relu', () => {
+    const d = projet(realpathSync(tempDir()), 'cadence'), lire = lecteurDePlans();
+    const p = (s: string) => `lots: [{id: L1, title: Test, status: ${s}}]\n`;
+    writeFileSync(join(d, 'cadence.yaml'), 'plan: a.yaml\n');
+    writeFileSync(join(d, 'a.yaml'), p('todo'));
+    expect(lire(d)!.get('L1')!.status).toBe('todo');
+    writeFileSync(join(d, 'cadence.yaml'), 'plan: b.yaml\n');
+    expect(lire(d)).toBeNull(); // le plan nommé n'existe pas : rien ne tranche, pas l'ancien plan a.yaml
+    writeFileSync(join(d, 'b.yaml'), p('done'));
+    expect(lire(d)!.get('L1')!.status).toBe('done');
+    writeFileSync(join(d, 'cadence.yaml'), 'plan: a.yaml\n'); // retour à a.yaml : relu aussi
+    expect(lire(d)!.get('L1')!.status).toBe('todo');
+  });
+
+  it('plan par défaut absent puis créé, sans cadence.yaml : relu', () => {
+    const d = projet(realpathSync(tempDir()), 'cadence'), lire = lecteurDePlans();
+    rmSync(join(d, '.cadence', 'raf.yaml'));
+    expect(lire(d)).toBeNull();
+    ecrire(d, lot('L1', '', 'done'));
     expect(lire(d)!.get('L1')!.status).toBe('done');
   });
 

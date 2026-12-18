@@ -1061,3 +1061,19 @@
 - Skill `skills/lead/SKILL.md` (mode salon) : une CLI qui répond `Unknown option '--court'` précède le salon → lire le tour complet, suivre les sections, dire une fois à l'humain de mettre la CLI à jour.
 - Test `test/lead-skill-options-l1225.test.ts` : chaque option d'une citation `cadence lead <sous> …` des skills et agents est dans la table des options, sur la ligne d'aide de sa sous-commande, et acceptée par `lead tour` ; une option citée à part dans un paragraphe qui cite une sous-commande lead (`--json`, `moteur : lu → … --lu <n>`) doit être sur la ligne d'aide d'une sous-commande lead du paragraphe, ou connue de la CLI s'il cite aussi une autre commande (`--lot` d'un `cadence run`).
 - Id de run (`idRunLibre`, scripts/branche-du-lot.mjs) : la seconde suivante tant que ce processus a déjà donné l'id ou que `cadence/run-<id>` existe. `--fond` garde `nouvelIdRun` (un processus par lancement, pid distinct).
+
+## L1120 — la bande lit elle-même les autres machines (revue)
+
+- `plugins/cadence-hud/hooks/ailleurs.ts` (`withMachines`) : une lecture fraîche (< 15 min) de `hud.machines` remplace les runs pris aux relevés
+  (`moteur['releves']` du collecteur) pour sa machine et ajoute ses runs vivants ; une machine non lue va dans `nonLues` → ligne « ? », jamais verte.
+- `machines-pane.tsx` : `pollMachines` (bande, 60 s, panneau fermé) et `refresh` (panneau, 30 s) partagent `readNow` (un seul tirage à la fois,
+  une réponse plus vieille que le tableau n'écrase rien). Les noms de `hud.machines` doivent être ceux de `moteur:`.
+- Collecteur (`ENGINE_PY`) : un run relancé (autre id que celui que l'état a fini) compte ; un run en question ne compte pas ; relevé illisible → `illisible`.
+- `src/lead/finis-vus.ts` `menage` : un relevé illisible n'efface plus les nouveaux.
+
+## Salle : run arrêté dont le lot est tranché par le lead (L1232, revue r1)
+
+- Écran : salle des machines ; un run arrêté bloqué dont le plan de son projet tranche le lot (done, dropped, `apres` à venir, revue datée après l'arrêt) sort du ciel, gris, dans la ligne repliée avec la décision (src/salle/salle-tranche.ts, `tranche` du run).
+- Revue r1 : l'empreinte du plan est le **contenu** (sha256) de cadence.yaml, .cadence/raf.yaml, docs/plan/raf.yaml et du plan que nomme cadence.yaml (même absent) — plus `stat` : sous WSL2 deux écritures de même taille dans un tick gardent mtime/ctime. Un plan nommé illisible ne garde pas les lots d'un autre plan (null).
+- Décision : un id de run est d'abord un lot entier (`Q4/admin-6`), sinon lot avant la dernière barre + tâche ; une tâche close sous un lot ouvert dit « tâche t1 close », jamais « lot clos ».
+- Tests : test/salle-tranche-l1232.test.ts.

@@ -7151,9 +7151,12 @@ lots:
     finished: 2026-12-17
   - id: L1119
     title: "Panneau des lots : l'ordre des projets (tous les projets, barres alignées) disparaît dès que décisions, livraisons et banc prennent la hauteur (showOrder, register.tsx:841) ; il reste l'arbre, sans les projets finis et aux barres non alignées (police proportionnelle de l'app). Vécu 09-12, capture de Sylvain : « les projets finis ont disparu… l'alignement est parti en vrille, on dirait un retour en arrière ». Attendu : chaque projet visible avec son état, aligné, quelle que soit la hauteur (lié à D-60). Mesure : capture à la hauteur de l'app de bureau."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-09
+    review: { date: 2026-12-18, verdict: "conforme : revue auto 9302c6e9539a552111af21b20c2ad8552432fb9d (.cadence/revues/cadence-L1119.md), reporté sur main bb66f619a", commit: bb66f619a2c9d62ec2f865eba2991b8bf2e45e8c, time: "16:56" }
+    started: 2026-12-18
+    finished: 2026-12-18
   - id: L1120
     title: "Bande du bas : « rien ne tourne : tu peux fermer » alors que des runs délégués vivent sur mini-blue et dark-blue (cadence L1003, L997, L1002) — la bande ne lit que cadence run --liste de la machine. Vécu 09-12 (capture de Sylvain : « la barre du bas a perdu la liste des tâches en cours »). Attendu : les runs délégués (moteur, dark-blue.sh, mini-blue-run.sh) comptés et nommés, avec leur machine ; « tu peux fermer » seulement si rien ne vit nulle part. Mesure : capture pendant un run délégué."
     status: done

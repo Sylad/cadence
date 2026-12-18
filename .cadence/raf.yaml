@@ -8062,6 +8062,8 @@ lots:
     status: todo
     estimate: 0.5
     created: 2026-12-18
+    notes:
+      - { date: 2026-12-18, text: "Précision du pro (18-12 10:58, leur D-95, demandée par Sylvain côté pro, à passer avant #91-#93) : run léger sans --piece, brief court citant la revue ou la règle visée ; tests du composant touché + lint ; la règle de fiche corrigée DANS LE MÊME COMMIT que le code (pas en lecture seule ; une passe à part a coûté 1 h) ; tests scellés d'un autre lot intouchables sans le lead ; pas de refonte de maquette ; banc et captures une fois, à la fin (2 largeurs, + 390 px si le téléphone est touché) ; verdict UX du lead sur les captures, pas de nouvelle revue au pixel ; refus au-delà d'un plafond de diff ; la ligne de lancement dit « retouche ». Mesure : temps jusqu'au 1er commit et durée murale d'une correction de revue, avant/après (leurs L309, L307, L302 faits à la main en circuit court)." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

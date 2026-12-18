@@ -6,9 +6,10 @@
 // ambigu (deux dossiers du même nom), un plan illisible jamais lu.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { toDay, type Day } from '../dates.js';
 import { apresState } from '../plan/apres.js';
+import { ARCHIVE_DIR, archiveFiles } from '../plan/archive.js';
 import { PLAN_DEFAULT, PLAN_LEGACY, planLoader, readPlanConfig } from '../plan/plan-config.js';
 import type { Lot, Plan, Task } from '../plan/plan.js';
 import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
@@ -68,10 +69,14 @@ export function decisionDuLot(lots: LotsDuPlan, id: string, arret: number, aujou
   return misDeCote(lot, lots, aujourdhui) ?? revuApres(lot, arret);
 }
 
-/** Le lot mis de côté par `apres` (une date à venir, un lot encore ouvert), ou null : pas d'apres, passé ou illisible. */
+/**
+ * Le lot mis de côté par `apres` (une date à venir, un lot encore ouvert), ou null : pas d'apres, passé ou illisible. Revue r2 : un `apres` vers
+ * un lot qui n'est pas au plan (ou vers le lot lui-même) est une référence invalide que `raf check` signale, pas une décision — le run reste rouge.
+ */
 function misDeCote(lot: Lot, lots: LotsDuPlan, aujourdhui: Day): string | null {
   const a = lot.apres, etat = apresState(lot, lots, aujourdhui);
   if (!a || !etat || etat.passed || 'invalid' in a) return null;
+  if ('lot' in a && (a.lot === lot.id || !lots.has(a.lot))) return null;
   return 'date' in a ? `mis de côté jusqu'au ${jjmm(a.date)}` : `mis de côté jusqu'à ${a.lot}`;
 }
 
@@ -97,12 +102,21 @@ function cheminDuPlan(dir: string): string | undefined {
   }
 }
 
+/** Les fichiers d'année de l'archive rangée à côté du plan `plan` (`<dossier du plan>/archive/<année>.yaml`) ; aucun quand le dossier ne se lit pas. */
+function archivesDe(plan: string): string[] {
+  try {
+    return archiveFiles(join(dirname(plan), ARCHIVE_DIR));
+  } catch {
+    return [];
+  }
+}
+
 interface Lu { cle: string; plan: string | undefined; lots: LotsDuPlan | null }
 
 /**
  * Le lecteur des plans des projets, gardé par le serveur d'une composition à l'autre : un plan n'est relu que quand le contenu d'un des fichiers
- * qui le font a changé — cadence.yaml, .cadence/raf.yaml, docs/plan/raf.yaml (le défaut en dépend) et le plan que nomme cadence.yaml, présent ou
- * non (un plan nommé puis créé est lu dès qu'il existe). La clé est prise AVANT la lecture : un plan réécrit pendant qu'on le lit change de clé
+ * qui le font a changé — cadence.yaml, .cadence/raf.yaml, docs/plan/raf.yaml (le défaut en dépend), le plan que nomme cadence.yaml, présent ou
+ * non (un plan nommé puis créé est lu dès qu'il existe), et les fichiers d'année de l'archive à côté de chacun (`archive/<année>.yaml`). La clé est prise AVANT la lecture : un plan réécrit pendant qu'on le lit change de clé
  * et sera relu à la composition suivante, jamais gardé périmé. Un plan illisible (lu pendant son écriture, mal formé) rend la dernière lecture
  * réussie du même fichier (jamais lu, ou cadence.yaml nomme désormais un autre plan : null) ; la fin de son écriture le fait relire.
  */
@@ -111,7 +125,10 @@ export function lecteurDePlans(charger: (dir: string) => Plan = (dir) => planLoa
   return (dir) => {
     const avant = memo.get(dir);
     const plan = cheminDuPlan(dir);
-    const fichiers = [...new Set([join(dir, 'cadence.yaml'), join(dir, PLAN_DEFAULT), join(dir, PLAN_LEGACY), ...(plan ? [plan] : [])])];
+    const plans = [join(dir, PLAN_DEFAULT), join(dir, PLAN_LEGACY), ...(plan ? [plan] : [])];
+    // revue r2 : les lots clos vivent dans l'archive à côté du plan (`raf archive`) — un lot créé, clos puis archivé rend au plan actif son
+    // contenu d'avant, seule l'archive change. Ses fichiers d'année sont listés à chaque lecture : une année de plus ou de moins change la clé.
+    const fichiers = [...new Set([join(dir, 'cadence.yaml'), ...plans, ...plans.flatMap(archivesDe)])];
     // le nom de chaque fichier avec son empreinte : deux plans de même contenu à deux chemins ne se confondent pas
     const cle = fichiers.map((f) => `${f}\0${empreinte(f)}`).join('\0');
     if (avant && cle === avant.cle) return avant.lots;
@@ -135,11 +152,18 @@ export function runsTranches(runs: RunSalle[], projets: string[], lire: (dir: st
   const parNom = new Map<string, string | null>();
   for (const d of projets) parNom.set(basename(d), parNom.has(basename(d)) ? null : d);
   const aujourdhui = toDay(maintenant);
+  // revue r2 : un plan est lu (et son empreinte prise) une fois par projet et par composition, pas une fois par run arrêté ; tous les runs d'un
+  // projet sont jugés sur la même lecture
+  const lus = new Map<string, LotsDuPlan | null>();
+  const lireUneFois = (dir: string): LotsDuPlan | null => {
+    if (!lus.has(dir)) lus.set(dir, lire(dir));
+    return lus.get(dir) ?? null;
+  };
   return runs.map((r) => {
     const sans: RunSalle = { ...r };
     delete sans.tranche; // une décision venue d'ailleurs (autre salle, état périmé) : seule celle du plan lu ici compte
     const dir = r.lot && arreteBloque(r) ? parNom.get(r.projet) : null;
-    const lots = dir ? lire(dir) : null;
+    const lots = dir ? lireUneFois(dir) : null;
     const arret = Date.parse(r.fin ?? r.dernier);
     const t = lots && r.lot && Number.isFinite(arret) ? decisionDuLot(lots, r.lot, arret, aujourdhui) : null;
     return t ? { ...sans, tranche: t } : sans;

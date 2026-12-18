@@ -50,6 +50,29 @@ describe('L1232 — la décision du plan sur le lot d’un run arrêté', () => 
     expect(decisionDuLot(ouvert, 'L9', arret, jour)).toBeNull();
   });
 
+  it('revue r2 (Codex, mineur 2) : apres vers un lot qui n’est pas au plan, ou vers le lot lui-même, n’est pas une décision — le run reste rouge', () => {
+    const inconnu = lots(lot('L1', '    apres: L9\n'));
+    expect(inconnu.has('L9')).toBe(false);
+    expect(decisionDuLot(inconnu, 'L1', arret, jour)).toBeNull();
+    expect(decisionDuLot(lots(lot('L1', '    apres: L1\n')), 'L1', arret, jour)).toBeNull(); // il attendrait sa propre clôture
+    // la référence invalide ne masque pas une vraie décision (revue après l'arrêt), et le même plan avec L9 ouvert tranche
+    const revu = lots(lot('L1', '    apres: L9\n    review: { date: 2026-12-17, verdict: "non conforme", time: "17:23" }\n'));
+    expect(decisionDuLot(revu, 'L1', arret, jour)).toBe('revu le 17-12 à 17:23 (non conforme)');
+    expect(decisionDuLot(lots(lot('L1', '    apres: L9\n') + lot('L9')), 'L1', arret, jour)).toBe("mis de côté jusqu'à L9");
+    const m = local(17, 20, 19);
+    const [r] = runsTranches([runDistant('r1', 'cadence', 'L1', 'Session', 'bloque', m, { raison: 'porte rouge', fin: new Date(arret).toISOString() })],
+      ['/p/cadence'], () => inconnu, m);
+    expect(r!.tranche).toBeUndefined();
+    expect(sousEtiquette(r, m.getTime())).toBe('bloqué depuis 3 h 51');
+    expect(couleurAppareil(r, 'Code')).toBe('--red');
+  });
+
+  it('revue r2 (Claude, mineur 2) — limite gardée : apres n’a pas de date au plan, il tranche même posé avant l’arrêt ; passé, il ne tranche plus', () => {
+    const l = lots(lot('L1', '    apres: 2026-12-30\n'));
+    expect(decisionDuLot(l, 'L1', local(29, 23, 59).getTime(), '2026-12-29')).toBe("mis de côté jusqu'au 30-12");
+    expect(decisionDuLot(l, 'L1', local(29, 23, 59).getTime(), '2026-12-30')).toBeNull();
+  });
+
   it('revue tranchée après l’arrêt (minute suivante) : revu ; même minute, avant, indécise : pas tranché', () => {
     const revue = (time: string, verdict = 'non conforme : test absent') =>
       lots(lot('L1', `    review: { date: 2026-12-17, verdict: "${verdict}", time: "${time}" }\n`));
@@ -137,6 +160,22 @@ describe('L1232 — runsTranches : seuls les runs arrêtés bloqués d’un proj
     for (const r of runsTranches(runs, ['/p/cadence'], () => l, m)) expect(r.tranche).toBeUndefined();
   });
 
+  it('revue r2 (Claude, mineur 1) : le plan d’un projet est lu une fois par composition, quel que soit le nombre de ses runs arrêtés ; jamais pour un run non arrêté', () => {
+    const lus: string[] = [];
+    const lire = (dir: string) => { lus.push(dir); return l; };
+    const autre = { ...arrete(), projet: 'alfred' };
+    const rendus = runsTranches([arrete(), arrete(), autre, arrete({ lot: 'L7' })], ['/p/cadence', '/p/alfred'], lire, m);
+    expect(lus).toEqual(['/p/cadence', '/p/alfred']);
+    expect(rendus.map((r) => r.tranche)).toEqual(["mis de côté jusqu'au 30-12", "mis de côté jusqu'au 30-12", "mis de côté jusqu'au 30-12", undefined]);
+    lus.length = 0;
+    runsTranches([arrete({ statut: 'vol', raison: '' }), arrete({ raison: 'sans événement depuis 40 min' })], ['/p/cadence'], lire, m);
+    expect(lus).toEqual([]); // aucun run arrêté bloqué : aucun plan lu ni haché
+    // un plan illisible (null) n'est pas redemandé non plus dans la même composition
+    let n = 0;
+    runsTranches([arrete(), arrete()], ['/p/cadence'], () => { n++; return null; }, m);
+    expect(n).toBe(1);
+  });
+
   it('projet inconnu, deux dossiers du même nom, plan illisible : pas tranché ; une décision venue d’ailleurs est retirée', () => {
     expect(runsTranches([arrete()], ['/p/autre'], () => l, m)[0]!.tranche).toBeUndefined();
     expect(runsTranches([arrete()], ['/a/cadence', '/b/cadence'], () => l, m)[0]!.tranche).toBeUndefined();
@@ -196,6 +235,83 @@ describe('L1232 — le plan relu quand il change, jamais gardé périmé', () =>
     expect(lire(d)).toBeNull();
     ecrire(d, lot('L1', '', 'done'));
     expect(lire(d)!.get('L1')!.status).toBe('done');
+  });
+
+  describe('revue r2 (Codex, majeur 1) : l’archive du plan fait partie de ce qui est lu', () => {
+    const t = '2026-12-18', h = new Date(`${t}T13:00Z`);
+    const run = (id: string): RunSalle => runDistant('r1', 'cadence', id, 'Session', 'bloque', h, { raison: 'porte rouge', fin: `${t}T10:00:00.000Z` });
+    const voir = (d: string, lire: (dir: string) => LotsDuPlan | null, id = 'L2') => sousEtiquette(runsTranches([run(id)], [d], lire, h)[0], h.getTime());
+
+    it('scénario de la revue : un lot créé, clos et archivé rend au plan actif son contenu d’avant — la salle ouverte dit « lot clos », comme une salle neuve', () => {
+      const d = projet(realpathSync(tempDir()), 'cadence'), f = join(d, '.cadence', 'raf.yaml');
+      rmSync(f);
+      const p = Plan.create(f, 'app'), lire = lecteurDePlans();
+      p.add('A', t); p.save();
+      const actif = readFileSync(f, 'utf8');
+      expect(voir(d, lire)).toBe('bloqué depuis 3 h 00'); // L2 n'existe pas encore
+      p.add('B', t); p.save();
+      p.setStatus('L2', 'done', t); p.save();
+      p.archive(t);
+      expect(readFileSync(f, 'utf8')).toBe(actif); // le plan actif est octet pour octet celui de la première lecture : seule l'archive a changé
+      expect(voir(d, lire)).toBe('lot clos le 18-12');
+      expect(voir(d, lecteurDePlans())).toBe('lot clos le 18-12');
+    });
+
+    it('un fichier d’année déjà là qui change seul (lot rouvert à la main, autre lot archivé) : relu ; inchangé : pas relu', () => {
+      const d = projet(realpathSync(tempDir()), 'cadence'), a = join(d, '.cadence', 'archive', '2026.yaml');
+      mkdirSync(join(d, '.cadence', 'archive'));
+      ecrire(d, lot('L1'));
+      const archive = (statut: string) => writeFileSync(a, `lots:\n${lot('L2', '    finished: 2026-12-18\n', statut)}`);
+      archive('done');
+      let n = 0;
+      const lire = lecteurDePlans((dir) => { n++; return Plan.load(join(dir, '.cadence', 'raf.yaml')); });
+      expect(voir(d, lire)).toBe('lot clos le 18-12');
+      archive('dropped'); // plan actif intact
+      expect(voir(d, lire)).toBe('lot abandonné au plan');
+      expect(n).toBe(2);
+      voir(d, lire);
+      expect(n).toBe(2);
+      writeFileSync(join(d, '.cadence', 'archive', '2025.yaml'), `lots:\n${lot('L3', '    finished: 2025-12-18\n', 'done')}`); // une année de plus
+      expect(voir(d, lire, 'L3')).toBe('lot clos le 18-12');
+      rmSync(a); // l'archive retirée (git checkout d'une autre branche) : L2 n'est plus au plan
+      expect(voir(d, lire)).toBe('bloqué depuis 3 h 00');
+    });
+
+    it('l’archive d’un plan nommé par cadence.yaml (à côté de ce plan) est suivie aussi', () => {
+      const d = projet(realpathSync(tempDir()), 'cadence'), lire = lecteurDePlans();
+      mkdirSync(join(d, 'docs', 'archive'), { recursive: true });
+      writeFileSync(join(d, 'cadence.yaml'), 'plan: docs/plan.yaml\n');
+      writeFileSync(join(d, 'docs', 'plan.yaml'), `lots:\n${lot('L1')}`);
+      expect(voir(d, lire)).toBe('bloqué depuis 3 h 00');
+      writeFileSync(join(d, 'docs', 'archive', '2026.yaml'), `lots:\n${lot('L2', '    finished: 2026-12-18\n', 'done')}`);
+      expect(voir(d, lire)).toBe('lot clos le 18-12');
+    });
+
+    it('lu entre les deux écritures de `raf archive` (année écrite, plan pas encore : lot en double, chargement refusé) : la dernière lecture reste, puis le plan écrit est relu', () => {
+      const d = projet(realpathSync(tempDir()), 'cadence'), a = join(d, '.cadence', 'archive', '2026.yaml'), lire = lecteurDePlans();
+      const clos = lot('L2', '    finished: 2026-12-18\n', 'done');
+      ecrire(d, lot('L1') + lot('L2', '    apres: 2026-12-30\n'));
+      expect(voir(d, lire)).toBe("mis de côté jusqu'au 30-12");
+      ecrire(d, lot('L1') + clos);
+      mkdirSync(join(d, '.cadence', 'archive'));
+      writeFileSync(a, `lots:\n${clos}`); // L2 dans le plan et dans l'archive
+      expect(() => Plan.load(join(d, '.cadence', 'raf.yaml')).lots()).toThrow(/L2/);
+      expect(voir(d, lire)).toBe("mis de côté jusqu'au 30-12");
+      ecrire(d, lot('L1'));
+      expect(voir(d, lire)).toBe('lot clos le 18-12');
+    });
+
+    it('archive illisible pendant son écriture : la dernière lecture reste ; entière, elle est relue', () => {
+      const d = projet(realpathSync(tempDir()), 'cadence'), a = join(d, '.cadence', 'archive', '2026.yaml'), lire = lecteurDePlans();
+      mkdirSync(join(d, '.cadence', 'archive'));
+      ecrire(d, lot('L1'));
+      writeFileSync(a, `lots:\n${lot('L2', '    finished: 2026-12-18\n', 'done')}`);
+      expect(voir(d, lire)).toBe('lot clos le 18-12');
+      writeFileSync(a, 'lots:\n  - id: L2\n    title: "Lot');
+      expect(voir(d, lire)).toBe('lot clos le 18-12');
+      writeFileSync(a, `lots:\n${lot('L2', '    finished: 2026-12-18\n', 'dropped')}`);
+      expect(voir(d, lire)).toBe('lot abandonné au plan');
+    });
   });
 
   it('plan remplacé par renommage (écriture atomique) : relu', () => {

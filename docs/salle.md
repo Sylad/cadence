@@ -358,13 +358,16 @@ waits for anyone (L1232): the room reads `.cadence/raf.yaml` (or the `plan` of `
 decision instead, grey and folded. Decisions read, in this order: lot `done` or `dropped`; `apres` not yet passed (a date after today,
 or a lot still open); a review « conforme » or « non conforme » strictly after the stop (with its `time`, the next minute at the
 earliest; without, the next day). A review of the same minute, or of the same day without time, decides nothing: the room cannot
-tell which came first. `apres` carries no date of its own, so it counts whenever it was set. Only stopped runs are decided: a live run
+tell which came first. `apres` carries no date of its own, so it counts whenever it was set; an `apres` naming a lot the plan does
+not hold (or the lot itself) is a broken reference, not a decision: the run stays red. Only stopped runs are decided: a live run
 without events stays red. A task run (`L42/t1`) reads its task's status (« tâche t1 close » while its lot stays open), its lot for the
 rest. A lot id may hold a slash (`Q4/admin-6`): the whole id is a lot first, a task of the lot before the last slash otherwise.
 
 The plan is read by the room that shows the page, for the projects it knows (`projets`); a run of another machine is matched by the
 name of its project, and two projects of the same name decide nothing. The plan is read again as soon as the content of one of its
-files changes (`cadence.yaml`, `.cadence/raf.yaml`, the plan `cadence.yaml` names, even before it exists) — not its dates: two writes
+files changes (`cadence.yaml`, `.cadence/raf.yaml`, the plan `cadence.yaml` names, even before it exists, and the year files of the
+archive next to it, `archive/<year>.yaml`: a lot closed then archived leaves the active plan as it was) — not its dates: two writes
 of the same size in one kernel tick keep them. A plan being written that does not parse leaves the last reading of that same file in
-place until it is whole again; a plan `cadence.yaml` names but that does not read decides nothing.
+place until it is whole again; a plan `cadence.yaml` names but that does not read decides nothing. Each project's plan is checked once
+per composition (every 2 s), and only when one of its runs is stopped and blocked: 1.2 ms for a 1 MB plan and its 580 KB archive.
 

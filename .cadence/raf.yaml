@@ -8179,6 +8179,11 @@ lots:
     created: 2026-12-18
     notes:
       - { date: 2026-12-18, text: "Cas réel (18-12 17 h 28, capture de Sylvain) : maritime-atlas:E-GL3.3, passe de correction lancée 17 h 14 ; la porte a été rouge (« La porte complète est rouge après ton travail ») et la session corrige depuis 7 min. Écran : Session « en cours 14 min » animée, Porte « ✓ fait » barre pleine — faux, et Sylvain croit l'étape courante ailleurs. Cause lue : src/salle/salle-etapes.ts:150-152, une étape vue après la courante reste « fait » (choix de L1126 pour la revue d'une porte rejouée) sans regarder si cette porte était rouge. Critères : (1) une porte dont la dernière issue est rouge et que la session corrige s'affiche rouge avec « rouge · correction en cours », jamais « fait » ; (2) quand la porte rejoue, elle redevient l'étape animée ; (3) le cas L1126 (revue d'une porte rejouée verte) reste « fait » ; (4) test qui rejoue l'état de E-GL3.3 (porte rouge puis session) et échoue avant le correctif. fichiers : src/salle/, test/, docs/salle" }
+  - id: L1260
+    title: "porte.prodAccess couvre aussi les URL de prod : hôtes déclarés (ex. prod.hosts) refusés aux sessions de run par un hook (curl, wget, navigateur), sauf accord écrit du lead dans le lot — vécu 18-12 : un run maritime a rejoué ses sondes contre la prod, pool PostgreSQL épuisé, deux 502, un pod mort"
+    status: todo
+    estimate: 0.5
+    created: 2026-12-18
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

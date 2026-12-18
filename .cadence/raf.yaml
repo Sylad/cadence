@@ -8159,6 +8159,15 @@ lots:
     created: 2026-12-18
     notes:
       - { date: 2026-12-18, text: "Reprend L1117 : branche mini-blue/L1117 (8c3a36de3, 4 commits gardés, non intégrés), 4 revues non conformes, dernière revue .cadence/revues/cadence-L1117.md (dossier parent), notes de L1117 à lire en entier (raf show L1117). Sur main, les commits de L1117 sont tous annulés (lot neutre prouvé par scripts/lot-neutre.sh). Partir de la branche, corriger les majeurs de la 4e revue seulement." }
+  - id: L1258
+    title: "D-108 : les compteurs de L1253 dans la salle des machines, en cadrans de voiture (aiguille, zone rouge quand ça ne va vraiment pas) — mêmes chiffres et mêmes sources que la barre, seuils de la zone rouge écrits dans cadence.yaml"
+    status: todo
+    estimate: 0.5
+    visible: true
+    after: [ L1253 ]
+    created: 2026-12-18
+    notes:
+      - { date: 2026-12-18, text: "Précision de Sylvain (18-12 16 h 40), mot pour mot : « ces compteur, je les vérais bien aussi dans la salles des machines sous forme de compteur de voiture, avec une zone rouge, quand ca ne va vraiment pas ». Écran : maquette et spec d'écran d'abord (zones, cadrans, seuils, états « non mesuré », hors périmètre, critères), validées par Sylvain avant le code. Un cadran sans donnée sourcée montre « non mesuré », aiguille absente (jamais à zéro). Les seuils de zone rouge se règlent dans cadence.yaml, pas dans le code. fichiers : la salle (cadence salle), docs/, test/" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

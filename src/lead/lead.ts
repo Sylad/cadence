@@ -21,6 +21,7 @@ import { ciGapsField, ciParityText, type CiGap } from '../porte/ci-parity.js';
 import { noTestGate, noTestText, type NoTestGate } from '../porte/no-test.js';
 import { unpublishedField, unpublishedLine, type Unpublished } from '../release/unpublished.js';
 import { reviewAdviceField, type ReviewAdvice } from '../review/review-advice.js';
+import { enRevueCourt, horsRevue, type LotEnRevue } from './en-revue.js';
 import { KEPT_TITLE, UNDECIDED_BRANCH_HOURS, ageText, branchStaleness, keptLine, keptTrees, staleRefusal, type KeptTree } from '../porte/worktree.js';
 
 /** Le bloc `lead:` du cadence.yaml du dossier parent (absent = `undefined`) ; un `lead` qui n'est pas une table est refusé en nommant `key`. */
@@ -263,6 +264,11 @@ export interface TourRow {
   unpublished?: Unpublished;
   /** Lots en cours dont des commits attendent la revue de code, avec le modèle conseillé ; absent quand aucun n'attend. */
   reviewAdvice?: ReviewAdvice[];
+  /**
+   * L1231 (#90) : les lots (en cours ou prêts) dont le dernier run attend le lead — intégré sans revue postérieure, ou rendu (porte rouge, échec,
+   * conflit…) sans être clos ; retirés du prochain et des tirables. Absent quand aucun.
+   */
+  enRevue?: LotEnRevue[];
 }
 
 const empty = (project: string): TourRow => ({
@@ -386,7 +392,11 @@ export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basena
     const lots = plan.lots();
     const all = linkCommits(lots, planCommits(plan, root), plan.refs);
     // Un lot dont le start attend, ou que sert un cadence run vivant, est en cours, pas « suivant ».
-    const { doing, ready, blocked } = nextUp(withStarted(lots, startedElsewhere(root, cadenceHome())), today);
+    const up = nextUp(withStarted(lots, startedElsewhere(root, cadenceHome())), today);
+    const { doing, blocked } = up;
+    // L1231 (#90) : un lot dont le dernier run attend le lead n'est ni « prochain » ni tirable ; le tour le dit en revue
+    const { champ, ready } = horsRevue(root, doing, up.ready);
+    Object.assign(row, champ);
     const work = workByLot(plan, root, all, doing.map((l) => l.id));
 
     row.doing = doing.map((l) => {
@@ -441,6 +451,11 @@ export function leadTour(parent: string, today: Day, idle = TOUR_IDLE, depth?: n
 export interface TourEntry {
   dir?: string;
   row: TourRow;
+  /**
+   * L1231 : les lots prêts aux ressources libres AVANT le retrait des lots en revue (`row.free` les retire) ; `cadence suivant` les rejuge sur le plan
+   * relu, pour dire chacun avec sa raison (« en revue depuis HH:MM ») et ne pas garder un lot relu entre le tour et le tirage. Absent sans lot prêt.
+   */
+  prets?: FreeLot[];
 }
 
 /**
@@ -483,8 +498,14 @@ export function tourProjects(parent: string, depth?: number): { errors: string[]
 function withFree(rows: { dir: string; row: TourRow }[], today: Day): TourEntry[] {
   const ok = rows.filter((x) => !x.row.error);
   const free = readyFree(ok.map((x) => x.dir), cadenceHome(), today);
-  for (const x of ok) if (free.has(x.dir)) x.row.free = free.get(x.dir);
-  return rows.map((x) => ({ dir: x.dir, row: x.row }));
+  return rows.map((x) => {
+    const prets = x.row.error ? undefined : free.get(x.dir);
+    // L1231 : un lot en revue (`TourRow.enRevue`) n'est pas tirable
+    const retenus = new Set((x.row.enRevue ?? []).map((e) => e.id));
+    const f = prets?.filter((l) => !retenus.has(l.id));
+    if (f?.length) x.row.free = f;
+    return { dir: x.dir, row: x.row, ...(prets ? { prets } : {}) };
+  });
 }
 
 /** La ligne « tirables, ressources libres » du tour, ou null quand aucun lot tirable n'est libre. */
@@ -558,8 +579,8 @@ const DRIFT_SHOWN = 2;
 const doingActivity = (d: TourRow['doing'][number]): string[] =>
   d.noActivity ? ['aucune activité'] : d.silentDays === undefined ? [] : [`silencieux ${d.silentDays}j`];
 
-/** Une ligne par projet : projet · en cours · dérive · notes · prochain lot prêt · dépôt. */
-export function tourLine(r: TourRow): string {
+/** Une ligne par projet : projet · en cours · en revue (L1231, quand un lot l'est) · dérive · notes · prochain lot prêt · dépôt ; `now` date « depuis HH:MM ». */
+export function tourLine(r: TourRow, now = new Date()): string {
   if (r.error) return `${r.project} · ✗ erreur : ${r.error}`;
   const doing = r.doing.length
     ? r.doing.map((d) => `${d.id} (${[commitCount(d.commits), ...doingActivity(d)].join(', ')})`).join(', ')
@@ -570,7 +591,7 @@ export function tourLine(r: TourRow): string {
   const notes = r.notes.length ? `${truncate(r.notes.join(' / '), NOTES_MAX)}${r.staleNotes ? ` ${staleText(r.staleNotes)}` : ''}` : 'aucune';
   const next = r.next ? `${r.next.id} ${truncate(r.next.title, TITLE_MAX)}${r.next.head ? ` (en tête : ${r.next.head})` : ''}` : 'aucun';
   return [
-    r.project, `en cours ${doing}`, `dérive ${drift}`, `notes : ${notes}`, `prochain ${next}`,
+    r.project, `en cours ${doing}`, ...(r.enRevue?.length ? [`en revue ${r.enRevue.map((e) => enRevueCourt(e, now)).join(', ')}`] : []), `dérive ${drift}`, `notes : ${notes}`, `prochain ${next}`,
     ...(r.waiting?.length ? [`attend ${r.waiting.join(', ')}`] : []), `dépôt ${r.repo.length ? r.repo.join(', ') : 'propre'}`,
   ].join(' · ');
 }

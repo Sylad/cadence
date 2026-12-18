@@ -182,9 +182,10 @@ describe('L931 — cadence suivant', () => {
     const { code, s } = await suivant(p);
     expect(code).toBe(0);
     expect(s.next).toMatchObject({ project: 'alpha', lot: 'L1', kind: 'neuf' });
-    expect(s.waiting).toEqual([{ project: 'beta', lot: 'L1', reason: 'L1 attend la revue (run 20261127123932-1 intégré)' }]);
+    // L1231 : la raison dit « en revue » (l'état de ce test n'a pas d'étape « fin » : pas d'heure)
+    expect(s.waiting).toEqual([{ project: 'beta', lot: 'L1', reason: 'L1 en revue (run 20261127123932-1 intégré, aucune revue depuis)' }]);
     const texte = (await cad(p, { CADENCE_MAX_SESSIONS: '3' }, 'suivant')).out.split('\n');
-    expect(texte).toContain('  pas à relancer beta:L1 attend la revue (run 20261127123932-1 intégré)');
+    expect(texte).toContain('  pas à relancer beta:L1 en revue (run 20261127123932-1 intégré, aucune revue depuis)');
   });
 
   it('B1 — un run rendu au lead (porte rouge) ne fait pas non plus un lot à reprendre', async () => {

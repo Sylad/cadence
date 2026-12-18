@@ -18,10 +18,10 @@ import { currentState } from '../plan/plan-states.js';
 import { decisionPending, drawFilter } from './tirage.js';
 import { cadenceHome, freeSlots, outsideSessions } from '../registre/registry.js';
 import { startedElsewhere } from '../plan/started-elsewhere.js';
-import { lastRunByLot } from '../perf/perf-runs.js';
+import { lastRunByLot, type LastRun } from '../perf/perf-runs.js';
 import { linkCommits } from '../plan/link.js';
 import { planCommits, workCommits } from '../plan/audit.js';
-import { inReview } from './en-revue.js';
+import { enRevueIntegre, inReview } from './en-revue.js';
 import { disponibilite, machineLines, raisonAttente, type Disponibilite } from './lancement.js';
 import { filtreDistant, runsDistants } from './runs-distants.js';
 import { parDepotDepuis } from './moteur-config.js';
@@ -78,7 +78,7 @@ const excluded = (lot: Lot, x: Pick<OpenRepo, 'setting' | 'ecarte' | 'parallel'>
  * ou en attente d'une réponse) ou des commits de travail — il est en revue ou en livraison, jamais à relancer
  * (un lot au run intégré n'est pas « à reprendre »). `resume` : commencé sans run ni commit, à reprendre avant un neuf.
  */
-function doingLots(x: OpenRepo, home: string): { resume: Lot[]; waiting: { lot: string; reason: string }[] } {
+function doingLots(x: OpenRepo, home: string, now: Date): { resume: Lot[]; waiting: { lot: string; reason: string }[] } {
   const root = gitRoot(x.dir) ?? resolve(x.dir);
   const started = startedElsewhere(root, home);
   const all = x.plan.lots().filter((l) => l.status === 'doing' && !isRecurring(l) && !started.has(l.id));
@@ -105,7 +105,7 @@ function doingLots(x: OpenRepo, home: string): { resume: Lot[]; waiting: { lot: 
   if (!candidates.length) return { resume: [], waiting: elsewhere };
   const runs = runsOf(x, root);
   const commits = candidates.some((l) => !runs.has(l.id)) ? workByLotId(x.plan, root) : new Map<string, unknown[]>();
-  const why = candidates.map((l) => ({ lot: l, reason: waitingReason(l.id, runs.get(l.id), commits.get(l.id)?.length ?? 0) }));
+  const why = candidates.map((l) => ({ lot: l, reason: waitingReason(l, runs.get(l.id), commits.get(l.id)?.length ?? 0, { root, now }) }));
   return {
     resume: why.filter((w) => w.reason === null).map((w) => w.lot),
     waiting: [...elsewhere, ...why.flatMap((w) => (w.reason === null ? [] : [{ lot: w.lot.id, reason: w.reason }]))],
@@ -128,9 +128,15 @@ function otherState(plan: Plan, lot: Lot): string | null {
   return lot.foreignState === undefined || lot.foreignState === inProgress ? null : lot.foreignState;
 }
 
-/** Pourquoi un lot en cours n'est pas à relancer (son dernier run, sinon ses commits de travail), ou null : ni run ni commit, à reprendre. */
-function waitingReason(id: string, run: { id: string; etat: string; fini: boolean } | undefined, commits: number): string | null {
+/**
+ * Pourquoi un lot en cours n'est pas à relancer (son dernier run, sinon ses commits de travail), ou null : ni run ni commit, à reprendre.
+ * L1231 (#90) : un run intégré sans revue postérieure dit « en revue depuis HH:MM », relu depuis le verdict dit quoi faire (`enRevueIntegre`).
+ */
+function waitingReason(lot: Lot, run: LastRun | undefined, commits: number, at: { root: string; now: Date }): string | null {
+  const id = lot.id;
   if (run) {
+    const enRevue = enRevueIntegre(lot, run, at);
+    if (enRevue) return enRevue;
     const state = run.etat === 'integre' ? 'intégré' : run.fini ? `rendu au lead (${run.etat})` : `en ${run.etat}, se reprend par ce run`;
     return `${id} attend la revue (run ${run.id} ${state})`;
   }
@@ -225,7 +231,7 @@ function ouvrir(parent: string, today: Day, o: Tirage): { done: Suivant } | { or
   const rien = () => (skipped.length ? 'aucun lot tirable aux ressources libres dans un dépôt libre' : 'aucun lot tirable aux ressources libres');
   // L1211 : les lots qui tournent ailleurs tiennent leurs ressources, dans leur dépôt comme dans ceux qui les partagent
   const enCours = enCoursParDepot(o.ailleurs, (projet) => order.find((x) => x.project === projet)?.dir);
-  return { ordre: lotsDansLOrdre(open, home, waiting, enCours), rest: { slots, skipped, waiting, order }, rien };
+  return { ordre: lotsDansLOrdre(open, home, waiting, enCours, o.now), rest: { slots, skipped, waiting, order }, rien };
 }
 
 /**
@@ -235,13 +241,13 @@ function ouvrir(parent: string, today: Day, o: Tirage): { done: Suivant } | { or
  * rendu une seconde fois parmi les tirables ; le doublon se juge par dépôt et par lot, jamais par « projet:lot » (deux projets homonymes sous des
  * dossiers différents gardent chacun leurs lots).
  */
-function* lotsDansLOrdre(open: OpenRepo[], home: string, waiting: Suivant['waiting'], enCours: Map<string, Set<string>>): Generator<NextLot> {
+function* lotsDansLOrdre(open: OpenRepo[], home: string, waiting: Suivant['waiting'], enCours: Map<string, Set<string>>, now: Date): Generator<NextLot> {
   const lot = (x: OpenRepo, l: Pick<Lot, 'id' | 'title'> & { uses?: string[] }, kind: NextLot['kind'], head?: string): NextLot => ({
     project: x.project, lot: l.id, title: l.title, kind, dir: x.dir, ...(head ? { head } : {}),
     ...(x.parallel?.running.length ? { beside: x.parallel.running.map((r) => r.lot ?? r.quoi) } : {}), ...(l.uses?.length ? { uses: l.uses } : {}),
   });
   for (const x of open) {
-    const d = doingLots(x, home);
+    const d = doingLots(x, home, now);
     waiting.push(...d.waiting.map((w) => ({ project: x.project, ...w })));
     for (const l of d.resume) yield lot(x, l, 'en cours');
   }
@@ -264,7 +270,7 @@ function* lotsDansLOrdre(open: OpenRepo[], home: string, waiting: Suivant['waiti
     const free = todo.filter((l) => !takenLot(pris!, x.dir, l))
       .map((l): FreeLot => ({ id: l.id, title: l.title, ...(l.uses?.length ? { uses: l.uses } : {}) }));
     const root = gitRoot(x.dir) ?? resolve(x.dir);
-    const review = free.length ? inReview(x.plan, root, free.map((f) => f.id), runsOf(x, root)) : new Map<string, string>();
+    const review = free.length ? inReview(x.plan, root, free.map((f) => f.id), runsOf(x, root), now) : new Map<string, string>();
     waiting.push(...[...review].map(([id, reason]) => ({ project: x.project, lot: id, reason })));
     const out = free.filter((f) => !review.has(f.id));
     candidates.set(x, out);
@@ -368,7 +374,7 @@ function runsOf(x: OpenRepo, root: string): ReturnType<typeof lastRunByLot> {
 function openRepos(entries: TourEntry[], o: Pick<Tirage, 'env' | 'now' | 'ailleurs' | 'parDepot' | 'ecarte'>, home: string): { open: OpenRepo[]; skipped: Suivant['skipped'] } {
   const open: OpenRepo[] = [];
   const skipped: Suivant['skipped'] = [];
-  for (const { dir, row } of entries) {
+  for (const { dir, row, prets } of entries) {
     if (!dir) continue; // ligne d'erreur du cadence.yaml du dossier : l'ordre retombe sur l'alphabétique, le tour la dit
     const held = row.error ? { runs: [] } : repoHold(dir, o.env, o.now, home);
     if ('reason' in held) {
@@ -378,7 +384,7 @@ function openRepos(entries: TourEntry[], o: Pick<Tirage, 'env' | 'now' | 'ailleu
     // L1096 : les runs du registre et ceux d'ailleurs comptent ensemble, une fois chacun ; sous le plafond, le dépôt reste ouvert à côté d'eux
     const runs = unir(held.runs, o.ailleurs?.get(row.project) ?? []);
     const plein = pleinTexte(runs, o.parDepot ?? PAR_DEPOT_DEFAUT);
-    const x = plein ? null : openRepo(dir, row, runs, o);
+    const x = plein ? null : openRepo(dir, row, runs, { ...o, prets });
     if (x === null) skipped.push({ project: row.project, reason: `dépôt tenu : ${plein}`, plein: true });
     else if (typeof x === 'string') skipped.push({ project: row.project, reason: x });
     else open.push(x);
@@ -390,13 +396,14 @@ function openRepos(entries: TourEntry[], o: Pick<Tirage, 'env' | 'now' | 'ailleu
 const PAR_DEPOT_DEFAUT = 2;
 
 /** Le projet ouvert au tirage, à côté de ses runs (`runs`, L892, L1096) s'il en a, ou la raison pour laquelle il est sauté. */
-function openRepo(dir: string, row: TourEntry['row'], runs: Parameters<typeof parallelOf>[0], o: Pick<Tirage, 'ecarte'>): OpenRepo | string {
+function openRepo(dir: string, row: TourEntry['row'], runs: Parameters<typeof parallelOf>[0], o: Pick<Tirage, 'ecarte'> & Pick<TourEntry, 'prets'>): OpenRepo | string {
   try {
     if (row.error) throw new Error(row.error);
     const plan = planLoader(gitRoot(dir) ?? dir)();
     const parallel = runs.length ? parallelOf(runs, plan) : undefined;
     return {
-      project: row.project, dir, plan, free: row.free ?? [],
+      // L1231 : les prêts d'avant le retrait des lots en revue, rejugés par `inReview` sur le plan relu (raison dite, revue récente prise en compte)
+      project: row.project, dir, plan, free: o.prets ?? row.free ?? [],
       head: new Map((row.head ?? []).map((h) => [h.id, h.why])), setting: drawSetting(dir),
       ecarte: (lot) => o.ecarte?.(row.project, lot) ?? false, ...(parallel ? { parallel } : {}),
     };

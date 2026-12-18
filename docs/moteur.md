@@ -2,7 +2,8 @@
 
 `cadence moteur passe [folder] [--depth n]` (L1081, D-71) fills the free places of the machines you declare with the lots that
 [`cadence suivant`](lead.md#suivant) gives, one after the other. `cadence suivant` stays the only judge of the order (the `priority:`
-of the folder, lots to resume, lots at the head, drawable lots); the engine only fills the holes. Run it from the lead's parent
+of the folder, lots to resume, lots at the head, drawable lots); the engine only fills the holes. A lot whose last run waits for the lead —
+integrated with no review since its end, or handed back and not closed — is never drawn ([in review](lead.md#in-review-l1231), L1231). Run it from the lead's parent
 folder every few minutes with a timer: each pass reads everything again from disk, so a restart loses nothing.
 
 Measure: **holes per day** (a free place at an open hour with no valid reason), target 0, and **lots launched per day** —

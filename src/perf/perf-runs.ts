@@ -45,6 +45,10 @@ interface RunState {
    * absente pour un run clos, que --clore a réécrit plus tard.
    */
   fin?: string;
+  /** Les étapes du run (`noterEtape`, scripts/etapes-du-run.mjs) ; la dernière « fin » date la fin écrite par le run lui-même (L1231). */
+  etapes?: { nom?: unknown; depuis?: unknown }[];
+  /** Le sha de la cible après l'intégration d'un run intégré (v2/src/run/run.ts). */
+  integre?: string;
 }
 /** Les jetons d'une session de run, tels que `scripts/jetons-session.mjs` les lit du result de la session. */
 interface RunTokens { entree?: unknown; ecriture_cache?: unknown; lecture_cache?: unknown; sortie?: unknown; revue?: unknown }
@@ -159,6 +163,18 @@ export interface LastRun {
   /** Refusé au lancement (environnement périmé, npm ci interrompu, connexion perdue, plafond de coût) : aucune session jouée, ni worktree ni branche gardés, rien à relire. */
   sansSession: boolean;
   branche?: string;
+  /** L'heure ISO du début du run (le dernier run d'un lot est celui qui a commencé le plus tard). */
+  debut?: string;
+  /** L1231 : l'heure ISO où le run a fini (sa dernière étape « fin ») ; absente d'un état plus ancien que les étapes ou d'un run qui n'a pas fini. */
+  fin?: string;
+  /** L1231 : le sha de la cible après l'intégration (run intégré) ; absent sinon. */
+  integre?: string;
+}
+
+/** L1231 : l'heure de fin qu'un état de run écrit lui-même (sa dernière étape « fin »), ou undefined. */
+function finEcrite(s: RunState): string | undefined {
+  const e = Array.isArray(s.etapes) ? s.etapes.filter((x) => x?.nom === 'fin').at(-1) : undefined;
+  return typeof e?.depuis === 'string' && !Number.isNaN(Date.parse(e.depuis)) ? e.depuis : undefined;
 }
 
 /**
@@ -172,11 +188,21 @@ export function lastRunByLot(repo: string): Map<string, LastRun> {
     if (!s?.lot) continue;
     const prev = out.get(s.lot);
     if (prev && s.debut < prev.debut) continue;
-    const sansSession = !!s.perime_au_lancement || !!s.interrompu_au_lancement || !!s.connexion_au_lancement || !!s.plafond?.au_lancement;
-    const fini = statusOf(s) !== null || s.etat === 'fini-sans-integration';
-    out.set(s.lot, { id: s.id, etat: s.etat, fini, clos: !!s.clos, sansSession, debut: s.debut, ...(s.branche ? { branche: s.branche } : {}) });
+    out.set(s.lot, dernierRun(s));
   }
   return out;
+}
+
+/** Ce que `lastRunByLot` garde d'un état de run. */
+function dernierRun(s: RunState): LastRun & { debut: string } {
+  const sansSession = !!s.perime_au_lancement || !!s.interrompu_au_lancement || !!s.connexion_au_lancement || !!s.plafond?.au_lancement;
+  const fini = statusOf(s) !== null || s.etat === 'fini-sans-integration';
+  const fin = fini ? finEcrite(s) : undefined;
+  const integre = s.etat === 'integre' && typeof s.integre === 'string' && s.integre ? s.integre : undefined;
+  return {
+    id: s.id, etat: s.etat, fini, clos: !!s.clos, sansSession, debut: s.debut,
+    ...(s.branche ? { branche: s.branche } : {}), ...(fin ? { fin } : {}), ...(integre ? { integre } : {}),
+  };
 }
 
 /** Le lot du plan qu'un run cite, pour sa visibilité et sa revue d'ergonomie. */

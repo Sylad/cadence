@@ -81,7 +81,8 @@ describe('seconde revue L1094, mineur 2 — les runs du dépôt sont lus une foi
     const s = await suivant(p);
     expect(s.next).toMatchObject({ lot: 'L3' });
     expect(s.waiting.map((w) => w.lot)).toEqual(['L1', 'L2']); // les deux lectures d'avant servent encore : en cours et neuf
-    expect(entre.lectures).toHaveLength(1);
+    // L1231 : une lecture pour le tour (lots en revue retirés des tirables), une pour le tirage, qui relit les runs au moment de tirer
+    expect(entre.lectures).toHaveLength(2);
   });
 });
 

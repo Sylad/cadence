@@ -4,6 +4,7 @@
 // sur `<machine>/<lot>`, run fini sans intégration) et une revue conforme retiennent aussi le lot ; seule une revue non conforme le rend tirable.
 import type { Commit } from '../git.js';
 import { headSha, tryGit } from '../git.js';
+import { toDay } from '../dates.js';
 import type { Lot, Plan } from '../plan/plan.js';
 import type { Verdict } from '../plan/plan-types.js';
 import { linkCommits } from '../plan/link.js';
@@ -32,8 +33,10 @@ const plural = (n: number, word: string): string => `${n} ${word}${n > 1 ? 's' :
  * (`unreviewedByLot`, ceux que compte la porte de `raf done`) ; des commits du lot sur une branche locale hors de HEAD dont aucune copie n'est dans
  * HEAD (patch-id) ni relus par une revue non conforme, passes antérieures comprises ; une revue qui n'est pas « non conforme » (conforme : à clore
  * ou à livrer). Un run clos (`cadence run --clore`) ou refusé au lancement (aucune session, rien à relire) ne retient pas le lot. git illisible : aucun commit compté, les runs et la revue décident.
+ * L1231 (#90) : un dernier run intégré sans revue postérieure (`revueApres`) retient le lot « en revue depuis HH:MM », commits comptés ou non — avant,
+ * un run intégré dont aucun commit n'était compté (git illisible, commits qui ne citent pas le lot) laissait le lot se tirer deux minutes après.
  */
-export function inReview(plan: Plan, root: string, ids: string[], runs = lastRunByLot(root)): Map<string, string> {
+export function inReview(plan: Plan, root: string, ids: string[], runs = lastRunByLot(root), now = new Date()): Map<string, string> {
   if (!ids.length) return new Map();
   // Seconde revue L1094 : HEAD est lu UNE fois, et les deux lectures de git partent de ce sha. Lues l'une après l'autre au nom « HEAD », une
   // branche intégrée entre les deux n'était ni dans la première (HEAD d'avant) ni dans la seconde (`--not HEAD` d'après) : le lot se tirait.
@@ -44,7 +47,7 @@ export function inReview(plan: Plan, root: string, ids: string[], runs = lastRun
   const branch = tip ? safe(() => branchWork(plan, root, ids, { tip, head, lots }), new Map<string, BranchWork>()) : new Map<string, BranchWork>();
   return new Map(ids.flatMap((id) => {
     const lot = lots.get(id);
-    const reason = lot ? reviewReason(lot, runs.get(id), unreviewed.get(id)?.length ?? 0, branch.get(id)) : null;
+    const reason = lot ? reviewReason(lot, runs.get(id), unreviewed.get(id)?.length ?? 0, branch.get(id), { root, now }) : null;
     return reason === null ? [] : [[id, reason] as const];
   }));
 }
@@ -110,12 +113,21 @@ function branchText(b: BranchWork | undefined): string {
 }
 
 /** Pourquoi un lot neuf attend le lead, ou null : il se tire. */
-function reviewReason(lot: Lot, run: LastRun | undefined, unreviewed: number, branch: BranchWork | undefined): string | null {
+function reviewReason(lot: Lot, run: LastRun | undefined, unreviewed: number, branch: BranchWork | undefined, at: { root: string; now: Date }): string | null {
   const id = lot.id;
   const parts = [unreviewed ? `${plural(unreviewed, 'commit')} non revu${unreviewed > 1 ? 's' : ''}` : '', branchText(branch)].filter(Boolean);
+  const suite = parts.length ? ` ; ${parts.join(' ; ')}` : '';
   const open = run && !run.clos && !run.sansSession ? run : undefined;
-  if (open && open.etat !== 'integre') return `${id} attend la revue (run ${open.id} ${runState(open)}${parts.length ? ` ; ${parts.join(' ; ')}` : ''})`;
+  if (open && open.etat !== 'integre') return `${id} attend la revue (run ${open.id} ${runState(open)}${suite})`;
+  const enRevue = open ? integreEnRevue(lot, open, at) : null;
+  if (enRevue) return `${enRevue}${suite})`;
   if (parts.length) return `${id} attend la revue (${parts.join(' ; ')}${open ? `, run ${open.id} intégré` : ''})`;
+  return verdictReason(lot);
+}
+
+/** Pourquoi la revue d'un lot sans travail en attente le retient (conforme, ou sans verdict tranché), ou null (aucune revue, ou non conforme). */
+function verdictReason(lot: Lot): string | null {
+  const id = lot.id;
   const verdict = lot.review?.verdict;
   if (verdict === undefined || isNonConformingVerdict(verdict)) return null;
   return conforme(verdict)
@@ -127,4 +139,92 @@ function reviewReason(lot: Lot, run: LastRun | undefined, unreviewed: number, br
 function runState(run: LastRun): string {
   if (run.etat === 'fini-sans-integration') return `fini sans intégration : branche ${run.branche ?? '(inconnue)'} à revoir puis intégrer`;
   return run.fini ? `rendu au lead (${run.etat}) : l'intégrer, ou cadence run --clore ${run.id}` : `en ${run.etat}, se reprend par ce run`;
+}
+
+/**
+ * L1231 (#90) : la revue de code du lot est-elle postérieure au run intégré `run` ? Seule la dernière revue (`lot.review`) compte : une plus ancienne
+ * a relu un autre travail. Postérieure quand le sha intégré par le run est dans l'histoire d'un commit qu'elle a relu (`reviewedTips`), ou quand
+ * elle est datée après la fin du run : jour plus tard, ou même jour à une minute STRICTEMENT plus tardive (une revue de 19:54 et un run fini à
+ * 19:54:19 ne se départagent pas : le lot reste en revue, le lead le voit). Un état d'avant les étapes (10-12, sans « fin ») : seule une revue
+ * d'un jour postérieur à celui du DÉBUT du run l'est. Ni sha ni heure lisibles (verdict écrit à la main le même jour) : pas postérieure — retenir
+ * un lot à tort se voit et se lève par une revue, le relancer à tort coûte un run entier.
+ */
+function revueApres(lot: Pick<Lot, 'review'>, run: Pick<LastRun, 'fin' | 'integre' | 'debut'>, root: string): boolean {
+  const v = lot.review;
+  if (!v) return false;
+  const integre = run.integre;
+  if (integre && reviewedTips(v).some((t) => tryGit(root, ['merge-base', '--is-ancestor', integre, t]) !== null)) return true;
+  if (!run.fin) return run.debut !== undefined && !Number.isNaN(Date.parse(run.debut)) && v.date > toDay(new Date(run.debut));
+  const fin = new Date(run.fin);
+  const jour = toDay(fin);
+  if (v.date !== jour) return v.date > jour;
+  return v.time !== undefined && v.time > hhmm(fin);
+}
+
+const hhmm = (d: Date): string => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+/** « depuis 19:54 » (heure locale) le jour même de `now`, « depuis le 17-12 19:54 » un autre jour ; vide sans fin connue. */
+function depuisTexte(fin: string | undefined, now: Date): string {
+  if (!fin || Number.isNaN(Date.parse(fin))) return '';
+  const d = new Date(fin);
+  return toDay(d) === toDay(now) ? ` depuis ${hhmm(d)}` : ` depuis le ${toDay(d).slice(8, 10)}-${toDay(d).slice(5, 7)} ${hhmm(d)}`;
+}
+
+/**
+ * L1231 : « L308 en revue depuis 19:54 (run <id> intégré, aucune revue depuis » — parenthèse ouverte, que l'appelant ferme après ses compléments —
+ * quand le dernier run du lot, ni clos ni refusé au lancement, est intégré sans revue postérieure ; null sinon.
+ */
+function integreEnRevue(lot: Pick<Lot, 'id' | 'review'>, run: LastRun, at: { root: string; now: Date }): string | null {
+  if (run.etat !== 'integre' || run.clos || run.sansSession || revueApres(lot, run, at.root)) return null;
+  return `${lot.id} en revue${depuisTexte(run.fin, at.now)} (run ${run.id} intégré, aucune revue depuis`;
+}
+
+/**
+ * L1231 : pourquoi un lot EN COURS dont le dernier run (ni clos ni refusé au lancement) est intégré n'est pas à reprendre — en revue depuis la fin
+ * du run (`integreEnRevue`, parenthèse fermée), ou relu depuis : le verdict dit quoi faire, jamais une reprise par le brief générique d'un lot en
+ * cours (une revue non conforme se corrige avec son verdict, par la correction du moteur ou par le lead). null : run d'un autre état, ou clos.
+ */
+export function enRevueIntegre(lot: Pick<Lot, 'id' | 'review'>, run: LastRun, at: { root: string; now: Date }): string | null {
+  if (run.etat !== 'integre' || run.clos || run.sansSession) return null;
+  const r = integreEnRevue(lot, run, at);
+  if (r) return `${r})`;
+  return isNonConformingVerdict(lot.review?.verdict ?? '')
+    ? `${lot.id} relu non conforme après son run ${run.id} intégré : à corriger avec ce verdict, pas à reprendre`
+    : `${lot.id} relu après son run ${run.id} intégré : à clore (raf done ${lot.id}) ou à livrer, pas à relancer`;
+}
+
+/** L1231 : un lot que le tour montre en revue — son dernier run, fini et ni clos ni refusé au lancement, attend le lead. */
+export interface LotEnRevue {
+  id: string;
+  run: string;
+  /** L'état de fin du run : `integre` (sans revue postérieure), ou rendu au lead (`porte-rouge`, `echec`, `conflit`, `fini-sans-integration`…). */
+  etat: string;
+  /** L'heure ISO de fin du run, absente d'un état plus ancien que les étapes. */
+  fin?: string;
+}
+
+/**
+ * L1231 (#90) : parmi `lots` (en cours et prêts), ceux que le tour montre en revue et retire des tirables : dernier run intégré sans revue
+ * postérieure (`revueApres`), ou dernier run rendu au lead (porte rouge, échec, conflit, fini sans intégration…) que le lead n'a pas clos
+ * (`cadence run --clore`). Un run en cours ou en attente n'y est pas : il se reprend par lui-même (le tour le compte déjà en cours).
+ */
+function lotsEnRevue(lots: Pick<Lot, 'id' | 'review'>[], runs: Map<string, LastRun>, root: string): LotEnRevue[] {
+  return lots.flatMap((l) => {
+    const r = runs.get(l.id);
+    if (!r || !r.fini || r.clos || r.sansSession) return [];
+    if (r.etat === 'integre' && revueApres(l, r, root)) return [];
+    return [{ id: l.id, run: r.id, etat: r.etat, ...(r.fin ? { fin: r.fin } : {}) }];
+  });
+}
+
+/** La ligne du tour d'un lot en revue : « L308 depuis 19:54 » (intégré), « L12 rendu au lead (porte-rouge) » sinon. */
+export const enRevueCourt = (e: LotEnRevue, now: Date): string =>
+  e.etat === 'integre' ? `${e.id}${depuisTexte(e.fin, now) || ' (intégré)'}` : `${e.id} rendu au lead (${e.etat})`;
+
+/** L1231 : les lots prêts du tour sans ceux en revue (`lotsEnRevue`, lus avec les lots en cours) ; `champ` : `enRevue` du tour, absent sans lot en revue. */
+export function horsRevue<L extends Pick<Lot, 'id' | 'review'>>(root: string, doing: L[], ready: L[]): { champ: { enRevue?: LotEnRevue[] }; ready: L[] } {
+  const enRevue = lotsEnRevue([...doing, ...ready], lastRunByLot(root), root);
+  if (!enRevue.length) return { champ: {}, ready };
+  const retenus = new Set(enRevue.map((e) => e.id));
+  return { champ: { enRevue }, ready: ready.filter((l) => !retenus.has(l.id)) };
 }

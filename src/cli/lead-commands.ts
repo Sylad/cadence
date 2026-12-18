@@ -325,7 +325,7 @@ export function cmdLead(c: EarlyCtx): number {
   else if (rows.length === 0) io.out(`aucun projet sous ${parent} (.cadence/raf.yaml, docs/plan/raf.yaml ou cadence.yaml avec plan:)`);
   else {
     for (const l of [...tourPerfLines(parent, today), ...serviceVersionLines(io.env)]) io.out(l);
-    for (const r of rows) io.out(tourLine(r));
+    for (const r of rows) io.out(tourLine(r, io.now()));
     // les lots en service que la publication n'a pas encore pris : le lead joue cadence release, le tour n'en publie aucun
     // … puis les worktrees de lot conservés d'avant 3.0.0 : aucun n'est oublié en silence
     // … puis l'index MEMORY.md du dossier, s'il pèse trop : le lead propose le regroupement, rien n'est écrit

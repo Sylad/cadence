@@ -121,16 +121,19 @@ describe('L1094 — cadence suivant ne propose pas un lot en attente de revue', 
     expect(s.waiting).toEqual([]);
   });
 
-  it('revue L1094 (mineur) : un run intégré sans commit non revu ne retient pas le lot ; avec un commit non revu, si', async () => {
+  it('L1231 (remplace revue L1094 mineur) : un run intégré sans revue retient le lot, commit compté ou non ; une revue postérieure le libère', async () => {
     const p = tempDir();
-    const alpha = await project(p, 'alpha', ['Lot intégré commité', 'Lot intégré']);
+    const alpha = await project(p, 'alpha', ['Lot intégré commité', 'Lot intégré', 'Lot neuf']);
     runState(alpha, 'r1', 'L1', 'integre');
     runState(alpha, 'r2', 'L2', 'integre');
     commit(alpha, 'feat(L1): intégré par le run');
-    // drawable() juge tous les lots du dépôt au premier appel : L1 retenu, L2 (run intégré, rien à relire) proposé dans le même calcul
+    // drawable() juge tous les lots du dépôt au premier appel : L1 et L2 retenus (#90 : L2, sans commit compté, se tirait), L3 proposé
     const s = await suivant(p);
-    expect(s.next).toMatchObject({ lot: 'L2', kind: 'neuf' });
-    expect(s.waiting).toEqual([{ project: 'alpha', lot: 'L1', reason: 'L1 attend la revue (1 commit non revu, run r1 intégré)' }]);
+    expect(s.next).toMatchObject({ lot: 'L3', kind: 'neuf' });
+    expect(s.waiting).toEqual([
+      { project: 'alpha', lot: 'L1', reason: 'L1 en revue (run r1 intégré, aucune revue depuis ; 1 commit non revu)' },
+      { project: 'alpha', lot: 'L2', reason: 'L2 en revue (run r2 intégré, aucune revue depuis)' },
+    ]);
   });
 
   it('séquence : le dernier run du lot décide — rendu puis relancé et clos : tirable ; clos puis relancé et rendu : retenu', async () => {

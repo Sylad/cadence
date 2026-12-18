@@ -10,3 +10,5 @@ export function retirerGelsNonSuivis(worktree: string, cible: string): string[];
 export function rendreGelsDeCote(worktree: string): string[];
 /** Abandonne un rebase en cours, puis rend les bases mises de côté (`rendreGelsDeCote`, L1076) ; rend les lignes à dire au journal. */
 export function abandonnerRebase(worktree: string): string[];
+/** La base de formatage d'un projet (`.cadence/analyse/format-<outil>.json`) ; non suivie, la porte l'écrit elle-même (L1076, L1236 : hors des fichiers laissés par la session). */
+export const BASE_FORMAT: RegExp;

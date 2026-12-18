@@ -72,7 +72,8 @@ describe('L794 : entrée Nouveautés d un lot visible dans cadence run', () => {
       travail({ 'docs/nouveautes/autre.md': entree('[L2]') })(cwd);
       writeFileSync(join(cwd, 'docs/nouveautes/non-commitee.md'), entree('[L1]'));
     }]);
-    expect(r.e.etat).toBe('integre'); // le fichier non commité n'empêche pas l'intégration : il n'y arrive pas
+    expect(r.e.etat).toBe('sans-commit'); // L1236 : le fichier laissé hors du commit arrête le run avant le rebase ; il n'arrive jamais à la cible
+    expect(r.e.detail).toContain('docs/nouveautes/non-commitee.md');
     expect(r.journal).toContain('Nouveautés manquante : le lot L1');
   });
 

@@ -154,24 +154,25 @@ describe('cadence run : la base de formatage gelée au premier passage est commi
     expect(git(repo, 'log', '-1', '--format=%s', 'main')).toBe('feat(L9): src/b.py');
   });
 
-  it('L1076 r1 (second avis) : un report.json non suivi bloque aussi le rebase : rien n\'est intégré et la base du worktree est remise telle quelle, dite au journal', () => {
+  it('L1076 r1 (second avis) : un report.json non suivi bloque aussi le rebase : rien n\'est intégré et la base du worktree est remise telle quelle, dite au journal ; L1236 : aucune session de conflit à liste vide', () => {
     // le lead commite la base et report.json ; la porte du worktree laisse son propre report.json, non suivi : git refuse le checkout pour lui
     const repo = refusEtBase((r) => `echo cible > ${r}/report.json`);
     const yaml = (r: string) => `( [ "$(pwd -P)" = "$(cd ${r} && pwd -P)" ] || echo local > report.json ) && `;
     writeFileSync(join(repo, 'cadence.yaml'), readFileSync(join(repo, 'cadence.yaml'), 'utf8').replace('test: "', `test: "${yaml(repo).replace(/"/g, '\\"')}`));
     git(repo, 'add', '-A'); git(repo, ...ID, 'commit', '-qm', 'porte : report.json');
-    // Revue r3 (majeur) : la session de conflit lancée après ce rebase refusé tournait sur un worktree SANS la base (rendue seulement après elle).
-    const { l, out } = io(), vue: (string | null)[] = [];
-    const lit = (cwd: string) => { vue.push(existsSync(join(cwd, BASE)) ? readFileSync(join(cwd, BASE), 'utf8') : null); out('<session de conflit>'); };
-    const e = executerRun({ repo, demande: 'Ajoute b', lot: 'L9', exec: fauxClaude([ecrit('src/b.py', 'y = 2\n'), lit]), out });
+    // L1236 (issue #93) : git refuse le rebase sans aucun fichier en conflit ; aucune session n'est plus lancée pour un conflit « sur : » vide (la revue r3
+    // de L1076 voulait qu'elle voie la base : elle ne tourne plus du tout). La base est rendue, et le refus de git est dit dans le détail.
+    const { l, out } = io(), appels: unknown[] = [];
+    const e = executerRun({ repo, demande: 'Ajoute b', lot: 'L9', exec: fauxClaude([ecrit('src/b.py', 'y = 2\n'), () => out('<session de conflit>')], appels as never), out });
     const journal = l.join('\n');
     expect(e.etat, journal).toBe('conflit');
-    expect(e.conflits?.map((c) => c.fichiers), journal).toEqual([[]]); // refusé sans conflit : c'est bien la session de conflit qui a tourné
-    expect(vue.map((v) => v && JSON.parse(v)), journal).toEqual([{ 'src/vieux.py|format': 1 }]); // elle lit la base, entière
-    expect(vue[0]).not.toBe('{"src/vieux.py|format":1}'); // la sienne (écrite par la porte), pas celle de la cible
+    expect(appels, journal).toHaveLength(1); // la session de travail seule
+    expect(e.conflits, journal).toBeUndefined();
+    expect(journal).not.toContain('<session de conflit>');
+    expect(e.detail).toContain('refusé par git sans aucun fichier en conflit');
+    expect(e.detail).toContain('untracked working tree files would be overwritten');
     const dite = l.indexOf(`base de formatage non suivie remise en place (L1076) : ${BASE} — le rebase n'a pas abouti`);
     expect(dite, journal).toBeGreaterThanOrEqual(0);
-    expect(dite).toBeLessThan(l.indexOf('<session de conflit>')); // rendue et dite AVANT que la session parte
     expect(git(repo, 'log', '--format=%s', 'main')).not.toContain('feat(L9): src/b.py');
     const retraits = l.filter((x) => x.startsWith(`base de formatage non suivie retirée avant le rebase (L1076) : ${BASE}`));
     const remises = l.filter((x) => x === `base de formatage non suivie remise en place (L1076) : ${BASE} — le rebase n'a pas abouti`);

@@ -68,7 +68,7 @@ export function commiterLeGel({ worktree, cible, cmds, lot, id }) {
 // celle du fichier mis de côté. La remise pose la base par un lien (atomique, refuse une place prise) : ni fichier tronqué, ni base plus récente écrasée.
 // Revue r3 : la remise a lieu avant CHAQUE session du run (`session()` de v2/src/run/run.ts), celle du conflit comprise, plus seulement au départ ; sans
 // liens physiques, la base est créée en exclusivité (jamais un rename par-dessus) ; la base « prise » à côté de sa place par un arrêt en EXDEV est retrouvée.
-const BASE_FORMAT = /^\.cadence\/analyse\/format-[^/]+\.json$/;
+export const BASE_FORMAT = /^\.cadence\/analyse\/format-[^/]+\.json$/;
 const COPIE = /^(?:([0-9a-f]{40,64})\/)?(\.cadence\/analyse\/format-[^/]+\.json)$/; // sans sha : une copie mise de côté avant la revue r2
 const DE_COTE = 'cadence-gels-l1076';
 const gitIci = (worktree) => (...a) => gitSpawnSync(['-c', 'core.quotePath=false', ...a], { cwd: worktree, encoding: 'utf8' });

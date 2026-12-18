@@ -19,7 +19,7 @@ import { arreterGroupe, dansGroupe, dormir, type AvecGroupe } from '../processus
 import { CONSIGNE_FINI, garderRapport, noterReponse, noterTravail, origineRapport, reprendreTravail, type EtatRapport } from '../rapport.js';
 import { cheminWorktree, HOOKS, OUTILS_DU_LEAD, reglagesRun } from '../socle.js';
 import { briefRegistre, entreeCommitee, lignesEtatsRemis, preparerRegistre, registreAIntegrer, registreOuvert } from '../registre.js';
-import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-commite.mjs'; // même lecture que src/repo/repo-held.ts
+import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-commite.mjs'; import { memePassage, refusSansConflit, noterDebutPassage, noterMotDuPassage, sansCommit } from '../../../scripts/arbre-du-run.mjs'; // même lecture que src/repo/repo-held.ts ; L1236 : ni rebase ni porte sur un arbre sale
 import { environnementDuRun, demarrerOuRefuser, refusReponse, refusTenuSansSession, vuSousVerrou, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // même lecture que src/verify/verify-gate.ts, au lancement aussi
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
 import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } from '../../../scripts/commandes-du-brief.mjs'; // commandes cadence permises
@@ -55,7 +55,7 @@ export interface Correction { rouge: string; message?: string; verte?: boolean; 
 export type EtatRun = 'en-cours' | 'interrompu' | 'attente' | 'quota' | 'sans-commit' | 'echec' | 'conflit' | 'porte-rouge' | 'environnement-perime' | 'sans-porte' | 'refus-integration' | 'integre' | 'plafond-cout' | 'fini-sans-integration' | 'connexion' | 'contrat-incomplet';
 /** `rapport`, `rapport_tour`, `rapport_sans_marqueur`, `messages` : ../rapport.ts (EtatRapport, issues #57 et #58). */
 export interface Etat extends EtatRapport, Rejoues, AvecGroupe, EtatAttente, EtatApi, AvecPerimeAuLancement { id: string; repo: string; branche: string; cible: string; base: string; worktree: string; fichier: string; demande: string;
-  /** L1140 : le dépôt principal (git-common-dir), lu par l'escalade des runs suivants du lot. */ depot?: string;
+  /** L1140 : le dépôt principal (git-common-dir), lu par l'escalade des runs suivants du lot. */ depot?: string; /** L1236 : laissés non commités par un passage rendu sans-commit (../../../scripts/arbre-du-run.mjs) */ laisses?: string[];
   pieces: string[]; taille: string; mode: 'complet' | 'leger'; modele?: string; acces_cluster: boolean; registre?: string; lot?: string; session: string; cout_usd: number;
   /** L1234 : par id de session, le dernier total_cost_usd lu et ce qui a été estimé depuis (cout-session.mjs, coutDePasse) ; une reprise ajoute l'écart. */ cout_sessions?: Record<string, ReleveCout>;
   etat: EtatRun; detail: string; debut: string; integre?: string; quota?: Quota; journal?: string; conflits?: Conflit[]; corrections?: Correction[];
@@ -167,7 +167,7 @@ export const LIEN_HOTE = /^CLAUDE_(PID|SSH_\w+|CODE_(CHILD_SESSION|MESSAGING_\w+
 /** `sujet` : une session qui ne fait pas le travail demandé (la résolution d'un conflit) ; ses messages ne remplacent pas le rapport du travail. */
 function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string): boolean {
   rendreGelsDeCote(e.worktree).forEach((l) => o.out(l)); if (!neuve && sujet !== SUJET_QA) retirerRegenerations(e.worktree, e.id, e.base); // L1076 (revue r3) : la base mise de côté est rendue avant CHAQUE session (travail, reprise, correction, conflit refusé sans rebase en cours) ; la session ne travaille jamais par-dessus la régénération (rien pendant un rebase en cours) ; ni la QA (L947), après l'intégration
-  const plafonnee = sessionPlafonnee(e.worktree, { sonde: o.sondeMemoire }), exec = o.exec ?? creerExecuteur(); // dans un scope systemd plafonné (run.memoryMax), la commande passée à l'exécuteur à chaque appel (les tests du run la voient)
+  noterDebutPassage(e); const plafonnee = sessionPlafonnee(e.worktree, { sonde: o.sondeMemoire }), exec = o.exec ?? creerExecuteur(); // dans un scope systemd plafonné (run.memoryMax), la commande passée à l'exécuteur à chaque appel (les tests du run la voient) ; L1236 : l'arbre au début du passage, base rendue
   // Le modèle est celui du lancement, gardé dans l'état (une reprise par --reponse ne le change pas) ; un état ancien qui n'en a pas : opus.
   // porte.prodAccess (comme les vagues de la v1) : sans lui, ni kubectl, ni helm, ni KUBECONFIG ; avec lui, la session joue le banc du projet.
   const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !LIEN_HOTE.test(k) && !/^CADENCE_(RUN_JOURNAL|RUN_ID|RUN_VEILLEUR_BAT|LECTURE_BORNEE|LECTURE_ZONES|BANC)$/.test(k))), CADENCE_CLONE: e.worktree, CADENCE_PIECES: JSON.stringify(e.pieces), CADENCE_BANC_RACINE: dossierRuns(e.repo), ...(e.acces_cluster ? {} : { KUBECONFIG: '/dev/null' }), NODEVICE_SELECT: '1' }; // jamais la garde de lecture d'un bras de banc (CADENCE_LECTURE_BORNEE, _ZONES) : un run lit ses pièces hors du worktree ; jamais CADENCE_BANC (L1074) : un run n'est pas un banc, ses notifications partent ; comme environnementNeutre du banc (../bench/bras.ts), une capture Playwright n'attend pas l'affichage
@@ -193,7 +193,7 @@ function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string
   // si le travail a fini ; ce qui vient après lui va au journal sans le remplacer. Sans marqueur, le dernier message, et l'état le dit (à vérifier au journal).
   garderRapport(e, r.messages, o.out, !q && !r.echec, sujet);
   // Le dernier mot d'une session à sujet va à ce qu'elle traite (le conflit, la correction), à chaque passage : reprise après quota et bascule comprises
-  const mot = r.messages.filter((m) => !m.apres).at(-1)?.texte;
+  const mot = r.messages.filter((m) => !m.apres).at(-1)?.texte; noterMotDuPassage(e, r.messages); // L1236 : le mot de CE passage, jamais celui d'un précédent
   const vise = sujet === SUJET_CONFLIT ? e.conflits?.at(-1) : sujet === SUJET_CORRECTION ? e.corrections?.at(-1) : undefined;
   if (mot && vise) vise.message = mot;
   if (q?.limite === 'opus' && (e.modele ?? 'opus') === 'opus') {
@@ -201,7 +201,7 @@ function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string
     e.modele = 'fable';
     e.modele_raison = 'limite Opus atteinte';
     sauver(e);
-    return session(e, e.session ? BASCULE_FABLE : prompt, o, false, sujet);
+    return memePassage(e, () => session(e, e.session ? BASCULE_FABLE : prompt, o, false, sujet)); // L1236 : la bascule continue le passage
   }
   if (q) {
     e.etat = 'quota'; e.quota = q;
@@ -209,7 +209,7 @@ function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string
       + ` (« ${q.texte.split('\n')[0]} ») ; pour reprendre avant : cadence run --reponse ${e.id} "reprends" (refusé tant qu'un processus attend : cadence run --liste donne son pid)`;
     return false;
   }
-  if (r.echec) return echecOuReprise(e, r, { ...o, fini: CONSIGNE_FINI, heure: heureLocale, dormir }, sauver, (consigne) => session(e, consigne, o, false, sujet)); // erreur d'API passagère, la même session reprise ; sinon echec
+  if (r.echec) return echecOuReprise(e, r, { ...o, fini: CONSIGNE_FINI, heure: heureLocale, dormir }, sauver, (consigne) => memePassage(e, () => session(e, consigne, o, false, sujet))); // erreur d'API passagère, la même session reprise ; sinon echec
   sauver(e);
   return true;
 }
@@ -287,8 +287,8 @@ function rebaser(e: Etat, o: Opts, cible: string): Etat | null {
     if (aRelire.length) { const l = ligneUnion(e.cible, cible, aRelire); e.unions = [...(e.unions ?? []), l]; sauver(e); o.out(l); }
     rendreGelsDeCote(e.worktree).forEach((l) => o.out(l)); return null; // le rebase a abouti ; L1076 (revue r2) : les bases mises de côté pour lui sont oubliées
   };
-  if (essaiGit(e.worktree, ...argsUnion(e.worktree), 'rebase', '-q', cible).status === 0) return unionDite(); // sans conflit où chacun ajoute à la fin
-  const fichiers = fichiersGit(e.worktree, 'diff', '--name-only', '--diff-filter=U');
+  const rb = essaiGit(e.worktree, ...argsUnion(e.worktree), 'rebase', '-q', cible); if (rb.status === 0) return unionDite(); // sans conflit où chacun ajoute à la fin
+  const fichiers = fichiersGit(e.worktree, 'diff', '--name-only', '--diff-filter=U'); if (refusSansConflit(e, rb, fichiers, o.out)) return fin(e, o); // L1236 : refus sans fichier en conflit, rien à rendre à la session
   const c: Conflit = { cible: e.cible, sur: cible, fichiers };
   e.conflits = [...(e.conflits ?? []), c]; sauver(e);
   o.out(`conflit au rebase sur ${e.cible} (${fichiers.join(', ')}) : reprise de la session pour le résoudre`);
@@ -346,13 +346,14 @@ const cibleAvancee = (e: Etat, a: NonNullable<Etat['cible_avancee']>[number]) =>
   + `(${a.commits} commit${a.commits > 1 ? 's' : ''}${a.fichiers.length ? ` : ${nommerFichiers(a.fichiers)}` : ''}) : rebasé, `
   + (a.plan_seul ? `intégré sans rejouer la porte, qui a jugé ${a.porte} : ils ne touchent que le plan ou le registre des demandes, que la porte ne lit pas (L796)`
     : `porte rejouée sur le sha rebasé (L796)`);
-const DISJOINTS_MAX = 10; // une cible qui avance sans fin finit par le chemin des rebases (refus après REBASES_MAX)
+const DISJOINTS_MAX = 10, corriger = (e: Etat, c: { prompt: string; neuve: boolean }, o: Opts) => session(e, c.prompt, o, c.neuve, SUJET_CORRECTION) && !sansCommit(e, 'la correction'); // une cible qui avance sans fin finit par le chemin des rebases (refus après REBASES_MAX) ; corriger (L1236) : la session de correction, puis faux si elle ne commite pas tout
 
 /** Après chaque passage de session : question, commits, puis rebase, porte et avance rapide, rejoués tant que la cible avance. */
 function suite(e: Etat, o: Opts): Etat {
   const q = question(e, o);
   if (q) return q;
-  const arret = arretSansRendu(e, prets(e, o, SUJET_CONTRAT), git(e.worktree, 'rev-list', '--count', `${e.base}..HEAD`) === '0', CONSIGNE_FINI); if (arret) return arret;
+  if (sansCommit(e)) return fin(e, o); // L1236 (issue #93) : aucun commit, ou un arbre qui n'est pas son commit : « sans-commit » avec le dernier mot, ni rebase ni porte
+  const arret = arretSansRendu(e, prets(e, o, SUJET_CONTRAT), false, CONSIGNE_FINI); if (arret) return arret;
   const arretSansCommande = () => {
     e.etat = 'sans-porte'; // une porte que verify --gate refuserait n'est pas jouée à moitié ; L1073 : ni celle que refuserait la porte du lead, cible comprise
     e.detail = juges.detailArret(e, etapesDeCadenceYaml(e.worktree));
@@ -384,7 +385,7 @@ function suite(e: Etat, o: Opts): Etat {
       if ((g && !g.ok ? rougesRegeneration++ : rouges++) === 1) { if (attendue) attendue.verte = false; e.etat = 'porte-rouge'; e.detail = p.sortie; return fin(e, o); }
       if (ouvrirCorrection(e, p.sortie, o.out, false, signalDe(p))) return fin(e, o); // plafond de coût du lot, la session n'est pas relancée sur Fable
       o.out(`porte rouge : reprise de la session pour corriger :\n${p.sortie}`);
-      const c2 = passeCorrection(e, p.sortie + contratDeCorrection(e), quelleSuite(e)); if (!session(e, c2.prompt, o, c2.neuve, SUJET_CORRECTION)) return fin(e, o); // L938 : run léger, session neuve avec un résumé du travail
+      const c2 = passeCorrection(e, p.sortie + contratDeCorrection(e), quelleSuite(e)); if (!corriger(e, c2, o)) return fin(e, o); // L938 : run léger, session neuve avec un résumé du travail ; L1236 : la porte n'est pas rejouée sur un arbre sale
     }
     // L947 : corrections de revue, porte rejouée ; L1123 : un run --sans-integration finit ici, ni avance rapide ni retrait (laisserCible)
     const p = prets(e, o, SUJET_REVUE), b = laisserCible(e, cible, p, contratAvantIntegration(e, p, passeBoucle(e, p))); if (b === 'rejouer') continue; else if (b !== 'suite') return b;

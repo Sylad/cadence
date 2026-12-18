@@ -45,14 +45,14 @@ describe('L1073 : la porte du run juge le cadence.yaml avec la porte de livraiso
     expect(verdictPour(repo, git(e.worktree, 'rev-parse', 'HEAD'))).toBeNull();
   });
 
-  it('revue du 12-12 (majeur 1) : la correction remet la bonne config dans le worktree SANS la commiter — porte-rouge, jamais intégré, aucun verdict vert', () => {
+  it('revue du 12-12 (majeur 1) : la correction remet la bonne config dans le worktree SANS la commiter — sans-commit (L1236) qui la nomme, porte non rejouée, jamais intégré, aucun verdict vert', () => {
     const repo = depot(), cible = git(repo, 'rev-parse', 'main'), appels: { args: string[] }[] = [];
     const sansCommit = (cwd: string) => writeFileSync(join(cwd, 'cadence.yaml'), 'porte:\n  test: test -f fait.txt && true\n');
     const e = executerRun({ repo, demande: 'x', exec: fauxClaude([travailEtConfig(COMPOSEE), sansCommit], appels as never), out: () => {} });
     const etat = relire(e);
     expect(appels).toHaveLength(2);
-    expect(etat.etat).toBe('porte-rouge');
-    expect(etat.detail).toContain(REFUS);
+    expect(etat.etat).toBe('sans-commit');
+    expect(etat.detail).toContain('la correction laisse 1 fichier(s) non commité(s) : cadence.yaml');
     expect(git(repo, 'rev-parse', 'main')).toBe(cible);
     expect(git(repo, 'show', 'main:cadence.yaml')).not.toContain('testReplay');
     expect(verdictPour(repo, git(e.worktree, 'rev-parse', 'HEAD'))).toBeNull();

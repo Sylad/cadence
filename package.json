@@ -30,6 +30,8 @@
     "scripts/branche-du-lot.d.mts",
     "scripts/arbre-non-commite.mjs",
     "scripts/arbre-non-commite.d.mts",
+    "scripts/arbre-du-run.mjs",
+    "scripts/arbre-du-run.d.mts",
     "scripts/derives-du-plan.mjs",
     "scripts/derives-du-plan.d.mts",
     "scripts/environnement-porte.mjs",

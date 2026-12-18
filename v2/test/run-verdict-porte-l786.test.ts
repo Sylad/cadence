@@ -93,14 +93,16 @@ describe('revue r1 de L786 (M1) : la porte du run joue les étapes de verify --g
 });
 
 describe('revue r1 de L786 (M2) : un verdict n\'est noté que pour un arbre égal au commit, avant et après la porte, au même HEAD', () => {
-  it('la session commite fait.txt et laisse un fichier non suivi dont dépend la porte : porte verte, intégré, mais aucun verdict noté', () => {
-    const repo = depot('test -f fait.txt && test -f nonsuivi.txt'), { l, out } = io();
+  // L1236 (issue #93) : un fichier que la session laisse hors de son commit rend le run « sans-commit » avant le rebase : la porte n'est plus jouée sur cet arbre
+  it('la session commite fait.txt et laisse un fichier non suivi dont dépend la porte : sans-commit (L1236), ni porte, ni intégration, ni verdict', () => {
+    const repo = depot('test -f fait.txt && test -f nonsuivi.txt'), cible = git(repo, 'rev-parse', 'main'), { l, out } = io();
     const travail = (cwd: string) => { commite('fait.txt')(cwd); writeFileSync(join(cwd, 'nonsuivi.txt'), 'x'); };
     const e = executerRun({ repo, demande: 'Fais-le', lot: 'L9', exec: fauxClaude([travail]), out });
-    expect(e.etat).toBe('integre');
-    const integre = git(repo, 'rev-parse', 'main');
-    expect(verdictPour(repo, integre)).toBeNull();
-    expect(l.join('\n')).toContain(`porte du run : aucun verdict noté pour ${integre.slice(0, 7)} — avant la porte, l'arbre portait des fichiers hors du commit (1)`);
+    expect(e.etat).toBe('sans-commit');
+    expect(e.detail).toContain('la session laisse 1 fichier(s) non commité(s) : nonsuivi.txt');
+    expect(git(repo, 'rev-parse', 'main')).toBe(cible);
+    expect(verdictPour(repo, git(e.worktree, 'rev-parse', 'HEAD'))).toBeNull();
+    expect(l.join('\n')).not.toContain('porte du run');
   });
 
   it('un fichier non suivi caché par status.showUntrackedFiles=no reste vu : aucun verdict', () => {
@@ -108,16 +110,18 @@ describe('revue r1 de L786 (M2) : un verdict n\'est noté que pour un arbre éga
     git(repo, 'config', 'status.showUntrackedFiles', 'no');
     const travail = (cwd: string) => { commite('fait.txt')(cwd); writeFileSync(join(cwd, 'nonsuivi.txt'), 'x'); };
     const e = executerRun({ repo, demande: 'Fais-le', lot: 'L9', exec: fauxClaude([travail]), out });
-    expect(e.etat).toBe('integre');
-    expect(verdictPour(repo, git(repo, 'rev-parse', 'main'))).toBeNull();
+    expect(e.etat).toBe('sans-commit'); // L1236 : vu malgré le réglage, le run s'arrête avant la porte
+    expect(e.detail).toContain('nonsuivi.txt');
+    expect(verdictPour(repo, git(e.worktree, 'rev-parse', 'HEAD'))).toBeNull();
   });
 
   it('une modification non commitée d\'un fichier suivi : aucun verdict', () => {
     const repo = depot('test -f fait.txt'), { out } = io();
     const travail = (cwd: string) => { commite('fait.txt')(cwd); writeFileSync(join(cwd, 'fait.txt'), 'modifié'); };
     const e = executerRun({ repo, demande: 'Fais-le', lot: 'L9', exec: fauxClaude([travail]), out });
-    expect(e.etat).toBe('integre');
-    expect(verdictPour(repo, git(repo, 'rev-parse', 'main'))).toBeNull();
+    expect(e.etat).toBe('sans-commit'); // L1236
+    expect(e.detail).toContain('fait.txt');
+    expect(verdictPour(repo, git(e.worktree, 'rev-parse', 'HEAD'))).toBeNull();
   });
 
   it('la porte écrit un fichier non suivi : aucun verdict (l\'arbre jugé n\'est plus celui du commit)', () => {

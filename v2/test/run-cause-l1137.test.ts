@@ -169,10 +169,10 @@ describe('cadence run : l\'état garde la cause, --liste la dit à la place de �
     expect(r.etat).toBe('porte-rouge');
     expect(lire(r).rapport_sans_marqueur).toBe(true); // le cas du compte pro : la session n'a pas marqué son rapport
     expect(lire(r).cause).toBe('porte rouge sur « test -f fait.txt »');
-    expect(lire(e).cause).toBe('la session n\'a rien commité');
+    expect(lire(e).cause).toBe('la session n\'a rien commité ; son dernier mot : « fini »'); // L1236 : le dernier mot de la session suit
     const l = await liste(repo);
     expect(ligneDe(l, r.id)).toContain('  · cause : porte rouge sur « test -f fait.txt »');
-    expect(ligneDe(l, e.id)).toContain('  · cause : la session n\'a rien commité');
+    expect(ligneDe(l, e.id)).toContain('  · cause : la session n\'a rien commité ; son dernier mot : « fini »');
     expect(l).not.toContain(SANS);
   });
 

@@ -7999,6 +7999,21 @@ lots:
     created: 2026-12-18
     notes:
       - { date: 2026-12-18, text: "fichiers : scripts/battement-run.mjs, test/" }
+  - id: L1234
+    title: "#91 (pro) : cadence run n'ajoute plus à chaque passe le coût cumulé d'une session reprise (total_cost_usd est cumulatif : ajouter l'écart, pas le total) — L300 noté 43,07 $ pour ≈ 14,6 $ ; part d'escalade et escalationCostCap justes ; test : deux passes d'une même session"
+    status: todo
+    estimate: 0.3
+    created: 2026-12-18
+  - id: L1235
+    title: "#92 (pro) : cadence run refuse au lancement une pièce trop grosse pour Read (2 Mo d'index JSON accepté, run en attente 28 min en mode complet) — message qui dit la taille, la limite et quoi passer à la place ; test au lancement"
+    status: todo
+    estimate: 0.3
+    created: 2026-12-18
+  - id: L1236
+    title: "#93 (pro) : un rapport « non fini » sans commit ne relance plus la session pour un conflit de rebase à liste vide ni ne joue la porte sur l'arbre sale — rendu sans-commit avec le rapport (vécu L300 : patch partiel commité, porte-rouge, 14 min)"
+    status: todo
+    estimate: 0.3
+    created: 2026-12-18
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

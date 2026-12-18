@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Plan } from '../src/plan/plan.js';
 import { garderRunsVus, lireRunsVus } from '../src/lead/finis-vus.js';
+import { tourRow } from '../src/lead/lead.js';
 import { reap } from './creneaux-libres-commun-l598.js';
 import { tempDir } from './helpers.js';
 import { commit, git, project, runState, suivant } from './suivant-en-revue-commun-l1094.js';
@@ -83,6 +84,19 @@ describe('seconde revue L1094, mineur 2 — les runs du dépôt sont lus une foi
     expect(s.waiting.map((w) => w.lot)).toEqual(['L1', 'L2']); // les deux lectures d'avant servent encore : en cours et neuf
     // L1231 : une lecture pour le tour (lots en revue retirés des tirables), une pour le tirage, qui relit les runs au moment de tirer
     expect(entre.lectures).toHaveLength(2);
+  });
+});
+
+describe('seconde revue L1231, mineur 2 — le tour ne relit pas les runs d\'un projet sans lot à juger', () => {
+  it('un projet dont tous les lots sont faits : aucune lecture de ses états de run par le tour', async () => {
+    const p = tempDir();
+    const alpha = await project(p, 'alpha', ['Lot fait']);
+    const plan = Plan.load(join(alpha, '.cadence/raf.yaml'));
+    plan.setStatus('L1', 'done', '2026-11-27');
+    plan.save();
+    runState(alpha, 'r1', 'L1', 'porte-rouge');
+    tourRow(alpha, '2026-11-27');
+    expect(entre.lectures).toEqual([]);
   });
 });
 

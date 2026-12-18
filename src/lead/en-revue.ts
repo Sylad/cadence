@@ -52,6 +52,20 @@ export function inReview(plan: Plan, root: string, ids: string[], runs = lastRun
   }));
 }
 
+/**
+ * Seconde revue L1231 (défaut 2) : les commits du lot dans HEAD que sa revue ne couvre pas (`unreviewedByLot`, lu depuis le sha de HEAD lu une fois,
+ * comme `inReview`), pour les lots en cours dont le dernier run est intégré : un correctif commité après la revue attend la sienne. git illisible : vide.
+ */
+export function nonRevus(plan: Plan, root: string, ids: string[]): Map<string, number> {
+  if (!ids.length) return new Map();
+  const tip = headSha(root);
+  const head = tip ? headByLot(plan, root, tip) : new Map<string, Commit[]>();
+  const counts = safe(() => unreviewedByLot(plan, root, ids, head), new Map<string, Commit[]>());
+  return new Map([...counts].map(([id, c]) => [id, c.length] as const));
+}
+
+const nonRevusTexte = (n: number): string => (n ? `${plural(n, 'commit')} non revu${n > 1 ? 's' : ''}` : '');
+
 function safe<T>(f: () => T, fallback: T): T {
   try {
     return f();
@@ -115,7 +129,7 @@ function branchText(b: BranchWork | undefined): string {
 /** Pourquoi un lot neuf attend le lead, ou null : il se tire. */
 function reviewReason(lot: Lot, run: LastRun | undefined, unreviewed: number, branch: BranchWork | undefined, at: { root: string; now: Date }): string | null {
   const id = lot.id;
-  const parts = [unreviewed ? `${plural(unreviewed, 'commit')} non revu${unreviewed > 1 ? 's' : ''}` : '', branchText(branch)].filter(Boolean);
+  const parts = [nonRevusTexte(unreviewed), branchText(branch)].filter(Boolean);
   const suite = parts.length ? ` ; ${parts.join(' ; ')}` : '';
   const open = run && !run.clos && !run.sansSession ? run : undefined;
   if (open && open.etat !== 'integre') return `${id} attend la revue (run ${open.id} ${runState(open)}${suite})`;
@@ -132,8 +146,10 @@ function verdictReason(lot: Lot): string | null {
   if (verdict === undefined || isNonConformingVerdict(verdict)) return null;
   return conforme(verdict)
     ? `${id} relu conforme : à clore (raf done ${id}) ou à livrer, pas à relancer`
-    : `${id} relu sans verdict tranché (« ${verdict.slice(0, 40)} ») : à trancher, pas à relancer`;
+    : `${id} relu sans verdict tranché (${verdictCite(verdict)}) : à trancher, pas à relancer`;
 }
+
+const verdictCite = (verdict: string): string => `« ${verdict.slice(0, 40)} »`;
 
 /** L'état d'un run ouvert non intégré : fini sans intégration, rendu au lead, ou en cours (il se reprend). */
 function runState(run: LastRun): string {
@@ -183,14 +199,20 @@ function integreEnRevue(lot: Pick<Lot, 'id' | 'review'>, run: LastRun, at: { roo
  * L1231 : pourquoi un lot EN COURS dont le dernier run (ni clos ni refusé au lancement) est intégré n'est pas à reprendre — en revue depuis la fin
  * du run (`integreEnRevue`, parenthèse fermée), ou relu depuis : le verdict dit quoi faire, jamais une reprise par le brief générique d'un lot en
  * cours (une revue non conforme se corrige avec son verdict, par la correction du moteur ou par le lead). null : run d'un autre état, ou clos.
+ * Seconde revue L1231 : `unreviewed` commits du lot que la revue ne couvre pas (`nonRevus`, un correctif commité après elle) passent avant le
+ * verdict — « attend la revue », jamais « à clore » ; un verdict ni conforme ni non conforme (« indécis : … ») est « à trancher », jamais « à clore ».
  */
-export function enRevueIntegre(lot: Pick<Lot, 'id' | 'review'>, run: LastRun, at: { root: string; now: Date }): string | null {
+export function enRevueIntegre(lot: Pick<Lot, 'id' | 'review'>, run: LastRun, at: { root: string; now: Date }, unreviewed = 0): string | null {
   if (run.etat !== 'integre' || run.clos || run.sansSession) return null;
+  const commits = nonRevusTexte(unreviewed);
   const r = integreEnRevue(lot, run, at);
-  if (r) return `${r})`;
-  return isNonConformingVerdict(lot.review?.verdict ?? '')
-    ? `${lot.id} relu non conforme après son run ${run.id} intégré : à corriger avec ce verdict, pas à reprendre`
-    : `${lot.id} relu après son run ${run.id} intégré : à clore (raf done ${lot.id}) ou à livrer, pas à relancer`;
+  if (r) return `${r}${commits ? ` ; ${commits}` : ''})`;
+  if (commits) return `${lot.id} attend la revue (${commits}, run ${run.id} intégré)`;
+  const verdict = lot.review?.verdict ?? '';
+  if (isNonConformingVerdict(verdict)) return `${lot.id} relu non conforme après son run ${run.id} intégré : à corriger avec ce verdict, pas à reprendre`;
+  return conforme(verdict)
+    ? `${lot.id} relu après son run ${run.id} intégré : à clore (raf done ${lot.id}) ou à livrer, pas à relancer`
+    : `${lot.id} relu sans verdict tranché (${verdictCite(verdict)}) après son run ${run.id} intégré : à trancher, pas à relancer`;
 }
 
 /** L1231 : un lot que le tour montre en revue — son dernier run, fini et ni clos ni refusé au lancement, attend le lead. */
@@ -223,7 +245,8 @@ export const enRevueCourt = (e: LotEnRevue, now: Date): string =>
 
 /** L1231 : les lots prêts du tour sans ceux en revue (`lotsEnRevue`, lus avec les lots en cours) ; `champ` : `enRevue` du tour, absent sans lot en revue. */
 export function horsRevue<L extends Pick<Lot, 'id' | 'review'>>(root: string, doing: L[], ready: L[]): { champ: { enRevue?: LotEnRevue[] }; ready: L[] } {
-  const enRevue = lotsEnRevue([...doing, ...ready], lastRunByLot(root), root);
+  // Seconde revue L1231, mineur 2 : un projet sans lot en cours ni prêt ne relit pas les états de run du dossier parent
+  const enRevue = doing.length || ready.length ? lotsEnRevue([...doing, ...ready], lastRunByLot(root), root) : [];
   if (!enRevue.length) return { champ: {}, ready };
   const retenus = new Set(enRevue.map((e) => e.id));
   return { champ: { enRevue }, ready: ready.filter((l) => !retenus.has(l.id)) };

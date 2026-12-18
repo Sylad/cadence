@@ -34,12 +34,12 @@ function runFini(dir: string, id: string, lot: string, etat: string, o: { fin?: 
   writeFileSync(join(runs, `${dir.split('/').at(-1)}-${id}.json`), JSON.stringify(state));
 }
 
-/** Passe `lot` en cours au plan (le run l'a démarré) et commite. */
+/** Passe `lot` en cours au plan (le run l'a démarré) et commite le plan seul (un commit de plan n'est pas du travail à relire). */
 function demarrer(dir: string, lot: string) {
   const plan = Plan.load(join(dir, '.cadence/raf.yaml'));
   plan.setStatus(lot, 'doing', '2026-12-17');
   plan.save();
-  commit(dir, `plan: ${lot} démarré`);
+  git(dir, 'commit', '-qam', `plan: ${lot} démarré`);
 }
 
 /** Une revue de code au plan, à l'heure `time` (HH:MM locale) du jour `date`, sur `sha` ; rien n'est commité (le plan de l'arbre fait foi). */
@@ -67,10 +67,10 @@ describe('L1231 — scénario L308 : run intégré à 19:54, tick du moteur à 1
     runFini(geo, '20261217174843-1561785', 'L1', 'integre', { integre: sha });
     const s = await suivant(p);
     expect(s.next).toBeNull();
-    expect(s.waiting).toEqual([{ project: 'geo', lot: 'L1', reason: 'L1 en revue depuis 19:54 (run 20261217174843-1561785 intégré, aucune revue depuis)' }]);
+    expect(s.waiting).toEqual([{ project: 'geo', lot: 'L1', reason: 'L1 en revue depuis 19:54 (run 20261217174843-1561785 intégré, aucune revue depuis ; 1 commit non revu)' }]);
     const m = moteur(p);
     expect(m.next).toBeNull();
-    expect(m.waiting.map((w) => w.reason)).toEqual(['L1 en revue depuis 19:54 (run 20261217174843-1561785 intégré, aucune revue depuis)']);
+    expect(m.waiting.map((w) => w.reason)).toEqual(['L1 en revue depuis 19:54 (run 20261217174843-1561785 intégré, aucune revue depuis ; 1 commit non revu)']);
   });
 
   it('lot resté `todo` au plan, run intégré dont aucun commit ne cite le lot : retenu aussi (le trou de #90 : rien à compter, le lot se tirait)', async () => {
@@ -277,5 +277,90 @@ describe('L1231 — lead tour montre les lots en revue et les retire des tirable
     const [row] = JSON.parse((await cad(p, ['lead', 'tour', '--json'], TICK)).out) as { enRevue?: unknown }[];
     expect(row!.enRevue).toBeUndefined();
     expect((await cad(p, ['lead', 'tour'], TICK)).out).not.toContain('en revue');
+  });
+});
+
+// Seconde revue L1231 (Codex, 18-12) : trois défauts majeurs, chacun rejoué par le scénario de la revue.
+describe('seconde revue L1231 — un lot en cours relu après son run intégré', () => {
+  it('défaut 1 : revue indécise après le run → « relu sans verdict tranché … : à trancher », jamais « à clore »', async () => {
+    const p = tempDir();
+    const geo = await project(p, 'geo', ['Lot', 'Lot neuf']);
+    demarrer(geo, 'L1');
+    runFini(geo, 'r1', 'L1', 'integre');
+    revue(geo, 'L1', 'indécis : à revoir', { time: '19:58' });
+    const s = await suivant(p, local(20, 0));
+    expect(s.next).toMatchObject({ lot: 'L2' });
+    expect(s.waiting[0]!.reason).toBe('L1 relu sans verdict tranché (« indécis : à revoir ») après son run r1 intégré : à trancher, pas à relancer');
+    // l'autre côté : conforme reste « à clore », non conforme « à corriger »
+    revue(geo, 'L1', 'conforme', { time: '19:59' });
+    expect((await suivant(p, local(20, 0))).waiting[0]!.reason).toBe('L1 relu après son run r1 intégré : à clore (raf done L1) ou à livrer, pas à relancer');
+  });
+
+  it('défaut 2 : revue conforme du sha intégré puis un correctif commité → « attend la revue (1 commit non revu) », pas « à clore »', async () => {
+    const p = tempDir();
+    const geo = await project(p, 'geo', ['Lot', 'Lot neuf']);
+    demarrer(geo, 'L1');
+    const sha = commit(geo, 'feat(L1): le travail du run');
+    runFini(geo, 'r1', 'L1', 'integre', { integre: sha });
+    revue(geo, 'L1', 'conforme', { sha });
+    expect((await suivant(p)).waiting[0]!.reason).toBe('L1 relu après son run r1 intégré : à clore (raf done L1) ou à livrer, pas à relancer');
+    commit(geo, 'fix(L1): correctif après la revue');
+    let s = await suivant(p);
+    expect(s.next).toMatchObject({ lot: 'L2' });
+    expect(s.waiting[0]!.reason).toBe('L1 attend la revue (1 commit non revu, run r1 intégré)');
+    // non conforme puis deux correctifs : la correction attend sa revue, elle n'est plus « à corriger avec ce verdict »
+    revue(geo, 'L1', 'non conforme : à reprendre', { sha });
+    commit(geo, 'fix(L1): second correctif');
+    s = await suivant(p);
+    expect(s.waiting[0]!.reason).toBe('L1 attend la revue (2 commits non revus, run r1 intégré)');
+    // la revue relit le dernier commit : plus rien de non revu, le verdict décide
+    revue(geo, 'L1', 'conforme', { sha: git(geo, 'rev-parse', 'HEAD') });
+    expect((await suivant(p)).waiting[0]!.reason).toBe('L1 relu après son run r1 intégré : à clore (raf done L1) ou à livrer, pas à relancer');
+  });
+
+  it('défaut 2 : en revue sans revue depuis, avec un commit non revu : les deux sont dits', async () => {
+    const p = tempDir();
+    const geo = await project(p, 'geo', ['Lot', 'Lot neuf']);
+    demarrer(geo, 'L1');
+    const sha = commit(geo, 'feat(L1): le travail du run');
+    runFini(geo, 'r1', 'L1', 'integre', { integre: sha });
+    expect((await suivant(p)).waiting[0]!.reason).toBe('L1 en revue depuis 19:54 (run r1 intégré, aucune revue depuis ; 1 commit non revu)');
+  });
+});
+
+describe('seconde revue L1231 — défaut 3 : un tour calculé avant la revue garde l\'ordre « en tête »', () => {
+  /** Deux lots en tête (`apres:` passé) : L1 depuis le 14, L2 depuis le 15 ; L1 tiré d'abord quand rien ne le retient. */
+  async function deuxEnTete(p: string): Promise<string> {
+    const geo = await project(p, 'geo', ['Lot prioritaire depuis le 14', 'Lot prioritaire depuis le 15']);
+    const plan = Plan.load(join(geo, '.cadence/raf.yaml'));
+    plan.setApres('L1', '2026-12-14');
+    plan.setApres('L2', '2026-12-15');
+    plan.save();
+    commit(geo, 'plan: apres');
+    return geo;
+  }
+
+  it('revue non conforme notée après le tour : le tirage sur le tour conservé rend L1 en tête, comme le tour recalculé', async () => {
+    const p = tempDir();
+    const geo = await deuxEnTete(p);
+    runFini(geo, 'r1', 'L1', 'integre');
+    const avant = leadTourEntries(p, '2026-12-17');
+    expect(avant[0]!.row.head?.map((h) => h.id)).toEqual(['L2']);
+    revue(geo, 'L1', 'non conforme : à reprendre', { time: '20:00' });
+    const conserve = moteur(p, local(20, 1), avant).next;
+    const recalcule = moteur(p, local(20, 1)).next;
+    expect(recalcule).toMatchObject({ lot: 'L1', kind: 'neuf' });
+    expect(conserve).toEqual(recalcule);
+    expect(conserve!.head).toBeDefined();
+  });
+
+  it('l\'autre côté : sans revue depuis, le tour conservé rend L2 en tête, L1 reste en revue', async () => {
+    const p = tempDir();
+    const geo = await deuxEnTete(p);
+    runFini(geo, 'r1', 'L1', 'integre');
+    const m = moteur(p, local(20, 1), leadTourEntries(p, '2026-12-17'));
+    expect(m.next).toMatchObject({ lot: 'L2', kind: 'neuf' });
+    expect(m.next!.head).toBeDefined();
+    expect(m.waiting.map((w) => w.lot)).toEqual(['L1']);
   });
 });

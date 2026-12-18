@@ -10,6 +10,7 @@ import { PorteRefusee, porteRefuseeTexte } from '../porte/porte-config.js';
 import { porteDuTirage } from '../porte/porte-du-lead.js';
 import { gitRoot } from '../git.js';
 import type { Day } from '../dates.js';
+import { headOf } from '../plan/apres.js';
 import { leadTourEntries, TITLE_MAX, truncate, type TourEntry } from './lead.js';
 import { taken, takenLot, type FreeLot, type Taken } from '../plan/ready-free.js';
 import type { Lot, Plan } from '../plan/plan.js';
@@ -21,7 +22,7 @@ import { startedElsewhere } from '../plan/started-elsewhere.js';
 import { lastRunByLot, type LastRun } from '../perf/perf-runs.js';
 import { linkCommits } from '../plan/link.js';
 import { planCommits, workCommits } from '../plan/audit.js';
-import { enRevueIntegre, inReview } from './en-revue.js';
+import { enRevueIntegre, inReview, nonRevus } from './en-revue.js';
 import { disponibilite, machineLines, raisonAttente, type Disponibilite } from './lancement.js';
 import { filtreDistant, runsDistants } from './runs-distants.js';
 import { parDepotDepuis } from './moteur-config.js';
@@ -105,7 +106,12 @@ function doingLots(x: OpenRepo, home: string, now: Date): { resume: Lot[]; waiti
   if (!candidates.length) return { resume: [], waiting: elsewhere };
   const runs = runsOf(x, root);
   const commits = candidates.some((l) => !runs.has(l.id)) ? workByLotId(x.plan, root) : new Map<string, unknown[]>();
-  const why = candidates.map((l) => ({ lot: l, reason: waitingReason(l, runs.get(l.id), commits.get(l.id)?.length ?? 0, { root, now }) }));
+  // seconde revue L1231 (défaut 2) : un correctif commité après la revue d'un lot au run intégré attend la sienne
+  const integres = candidates.filter((l) => { const r = runs.get(l.id); return r?.etat === 'integre' && !r.clos && !r.sansSession; });
+  const nonRevu = nonRevus(x.plan, root, integres.map((l) => l.id));
+  const why = candidates.map((l) => ({
+    lot: l, reason: waitingReason(l, runs.get(l.id), commits.get(l.id)?.length ?? 0, { root, now }, nonRevu.get(l.id) ?? 0),
+  }));
   return {
     resume: why.filter((w) => w.reason === null).map((w) => w.lot),
     waiting: [...elsewhere, ...why.flatMap((w) => (w.reason === null ? [] : [{ lot: w.lot.id, reason: w.reason }]))],
@@ -132,10 +138,10 @@ function otherState(plan: Plan, lot: Lot): string | null {
  * Pourquoi un lot en cours n'est pas à relancer (son dernier run, sinon ses commits de travail), ou null : ni run ni commit, à reprendre.
  * L1231 (#90) : un run intégré sans revue postérieure dit « en revue depuis HH:MM », relu depuis le verdict dit quoi faire (`enRevueIntegre`).
  */
-function waitingReason(lot: Lot, run: LastRun | undefined, commits: number, at: { root: string; now: Date }): string | null {
+function waitingReason(lot: Lot, run: LastRun | undefined, commits: number, at: { root: string; now: Date }, nonRevu: number): string | null {
   const id = lot.id;
   if (run) {
-    const enRevue = enRevueIntegre(lot, run, at);
+    const enRevue = enRevueIntegre(lot, run, at, nonRevu);
     if (enRevue) return enRevue;
     const state = run.etat === 'integre' ? 'intégré' : run.fini ? `rendu au lead (${run.etat})` : `en ${run.etat}, se reprend par ce run`;
     return `${id} attend la revue (run ${run.id} ${state})`;
@@ -226,7 +232,7 @@ function ouvrir(parent: string, today: Day, o: Tirage): { done: Suivant } | { or
   const order = entries.flatMap((e) => (e.dir ? [{ project: e.row.project, dir: e.dir }] : []));
   if (!order.length) return { done: { next: null, reason: `aucun projet sous ${parent}`, slots, skipped: [], waiting: [], order } };
   if (free <= 0) return { done: { next: null, reason: `créneaux pleins, ${free} libre sur ${o.cap}`, slots, skipped: [], waiting: [], order } };
-  const { open, skipped } = openRepos(entries, o, home);
+  const { open, skipped } = openRepos(entries, { ...o, today }, home);
   const waiting: Suivant['waiting'] = [];
   const rien = () => (skipped.length ? 'aucun lot tirable aux ressources libres dans un dépôt libre' : 'aucun lot tirable aux ressources libres');
   // L1211 : les lots qui tournent ailleurs tiennent leurs ressources, dans leur dépôt comme dans ceux qui les partagent
@@ -371,7 +377,7 @@ function runsOf(x: OpenRepo, root: string): ReturnType<typeof lastRunByLot> {
 }
 
 /** Les projets du tour, dans son ordre, partagés entre dépôts libres et projets sautés (dépôt tenu, plan illisible) avec leur raison. */
-function openRepos(entries: TourEntry[], o: Pick<Tirage, 'env' | 'now' | 'ailleurs' | 'parDepot' | 'ecarte'>, home: string): { open: OpenRepo[]; skipped: Suivant['skipped'] } {
+function openRepos(entries: TourEntry[], o: Pick<Tirage, 'env' | 'now' | 'ailleurs' | 'parDepot' | 'ecarte'> & { today: Day }, home: string): { open: OpenRepo[]; skipped: Suivant['skipped'] } {
   const open: OpenRepo[] = [];
   const skipped: Suivant['skipped'] = [];
   for (const { dir, row, prets } of entries) {
@@ -395,8 +401,9 @@ function openRepos(entries: TourEntry[], o: Pick<Tirage, 'env' | 'now' | 'ailleu
 /** Le plafond par dépôt d'un tirage qui ne le dit pas (celui de `moteur.parDepot` sans la clé). */
 const PAR_DEPOT_DEFAUT = 2;
 
+type OuvrirOpts = Pick<Tirage, 'ecarte'> & Pick<TourEntry, 'prets'> & { today: Day };
 /** Le projet ouvert au tirage, à côté de ses runs (`runs`, L892, L1096) s'il en a, ou la raison pour laquelle il est sauté. */
-function openRepo(dir: string, row: TourEntry['row'], runs: Parameters<typeof parallelOf>[0], o: Pick<Tirage, 'ecarte'> & Pick<TourEntry, 'prets'>): OpenRepo | string {
+function openRepo(dir: string, row: TourEntry['row'], runs: Parameters<typeof parallelOf>[0], o: OuvrirOpts): OpenRepo | string {
   try {
     if (row.error) throw new Error(row.error);
     const plan = planLoader(gitRoot(dir) ?? dir)();
@@ -404,13 +411,31 @@ function openRepo(dir: string, row: TourEntry['row'], runs: Parameters<typeof pa
     return {
       // L1231 : les prêts d'avant le retrait des lots en revue, rejugés par `inReview` sur le plan relu (raison dite, revue récente prise en compte)
       project: row.project, dir, plan, free: o.prets ?? row.free ?? [],
-      head: new Map((row.head ?? []).map((h) => [h.id, h.why])), setting: drawSetting(dir),
+      head: tetes(row, plan, o.today), setting: drawSetting(dir),
       ecarte: (lot) => o.ecarte?.(row.project, lot) ?? false, ...(parallel ? { parallel } : {}),
     };
   } catch (err) {
     if (err instanceof PorteRefusee) return porteRefuseeTexte(err.refus);
     return `plan illisible : ${(err as Error).message.split('\n')[0]}`;
   }
+}
+
+/**
+ * Les lots en tête du projet, id → pourquoi : ceux du tour (`row.head`), et — seconde revue L1231 (défaut 3) — ceux que le tour a retirés en revue
+ * (`row.enRevue`), jugés en tête sur le plan relu (`headOf`) : rendus tirables par une revue notée après le tour, ils gardent leur rang, au lieu
+ * de passer derrière un lot en tête depuis moins longtemps (L1, en tête depuis le 14, tiré après L2, en tête depuis le 15).
+ */
+function tetes(row: TourEntry['row'], plan: Plan, today: Day): Map<string, string> {
+  const head = new Map((row.head ?? []).map((h) => [h.id, h.why]));
+  if (!row.enRevue?.length) return head;
+  const lots = plan.lots();
+  const byId = new Map(lots.map((l) => [l.id, l]));
+  for (const e of row.enRevue) {
+    const l = byId.get(e.id);
+    const h = l && !head.has(l.id) ? headOf(l, byId, today) : null;
+    if (h) head.set(e.id, h.why);
+  }
+  return head;
 }
 
 /** La ligne du tour : « prochain dans l'ordre : projet:lot titre (en cours sans run ni commit : à reprendre) », ou « rien (raison) ». */

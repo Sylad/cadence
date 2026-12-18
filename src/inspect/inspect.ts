@@ -120,6 +120,7 @@ const RENDUS: Record<string, { cause: string; level: Level }> = {
   'sans-porte': { cause: 'run sans porte', level: 'porte' },
   connexion: { cause: 'connexion de Claude Code perdue (L922)', level: null },
   'plafond-cout': { cause: 'plafond de coût du lot (L971)', level: null },
+  'contrat-incomplet': { cause: 'contrat incomplet (L1254)', level: null },
   echec: { cause: 'échec du run', level: null },
 };
 
@@ -140,7 +141,7 @@ const runDay = (s: ProjectRun): string | null => {
   const t = endOf(s);
   return t === null ? null : toDay(new Date(t));
 };
-const FINIS = new Set(['integre', 'porte-rouge', 'sans-commit', 'conflit', 'sans-porte', 'refus-integration', 'environnement-perime', 'plafond-cout', 'connexion', 'echec']);
+const FINIS = new Set(['integre', 'porte-rouge', 'sans-commit', 'conflit', 'sans-porte', 'refus-integration', 'environnement-perime', 'plafond-cout', 'connexion', 'contrat-incomplet', 'echec']);
 
 /**
  * Les pertes d'un run fini : ses portes rouges, puis sa fin quand elle n'est pas une intégration (le temps du run, que

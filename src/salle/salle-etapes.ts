@@ -59,6 +59,7 @@ const ARRETS: Record<string, { raison: string; etape: string }> = {
   'sans-commit': { raison: "la session n'a rien commité", etape: 'session' },
   'sans-porte': { raison: 'aucune porte déclarée dans cadence.yaml', etape: 'porte' },
   'plafond-cout': { raison: 'plafond de coût atteint', etape: 'session' },
+  'contrat-incomplet': { raison: 'contrat incomplet : un point sans rendu', etape: 'session' },
   'environnement-perime': { raison: 'environnement périmé (npm ci refusé)', etape: 'porte' },
   connexion: { raison: "connexion à l'API perdue", etape: 'session' },
   interrompu: { raison: 'processus du run arrêté', etape: 'session' },

@@ -75,10 +75,11 @@ const STATUS: Record<string, string> = {
   'environnement-perime': 'handed-back',
   'plafond-cout': 'handed-back',
   connexion: 'handed-back',
+  'contrat-incomplet': 'handed-back',
   echec: 'failed',
 };
 /** Les fins où la session a commité un travail (la porte l'a jugé, ou l'intégration l'a tenté) : l'équivalent d'une étape implement aboutie. */
-const IMPLEMENTED = new Set(['integre', 'porte-rouge', 'conflit', 'sans-porte', 'refus-integration', 'environnement-perime']);
+const IMPLEMENTED = new Set(['integre', 'porte-rouge', 'conflit', 'sans-porte', 'refus-integration', 'environnement-perime', 'contrat-incomplet']);
 
 const statusOf = (s: RunState): string | null => STATUS[s.etat] ?? (s.clos ? 'handed-back' : null);
 

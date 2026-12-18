@@ -56,6 +56,33 @@ Le modèle, le mode et sa raison s'affichent au lancement (« session Fable en m
 
 Code : `scripts/relecture-brief.mjs`. Test : `v2/test/run-relire-l1009.test.ts`.
 
+## Le contrat du lot (L1254, D-108)
+
+Un run lancé avec `--lot` écrit son contrat avant toute ligne de code. Une exigence de la demande, du plan ou d'une pièce ne peut plus se perdre en route : le run ne finit qu'avec une réponse pour chaque point.
+
+- **Deux lectures.** Avant le worktree, deux lectures indépendantes découpent en points la demande, l'entrée du lot au plan et chaque pièce (`--piece`). Elles se font comme `--relire` : sessions isolées, sans CLAUDE.md ni code, dans un dossier vide. Un point = une exigence vérifiable qui cite sa source mot pour mot (`demande`, `plan`, ou le chemin de la pièce et sa page ou section).
+- **Appariement.** Les points des deux lectures sont appariés par source et citation (casse, espaces et guillemets ignorés). Un point trouvé par une seule lecture est gardé et marqué `⚠ une seule lecture` dans la sortie. Une citation introuvable dans sa source est marquée `⚠ citation introuvable`. Une phrase de la demande qu'aucun point ne cite est listée aussi. Le lead voit ainsi tout le contrat avant la session.
+- **Fichier.** Le contrat va dans `.cadence/contrats/<lot>.json`, commité dans le worktree (`chore(<lot>): contrat du lot (L1254)`) avant la session. Il est intégré avec le travail. À la relance du lot, le contrat déjà commité garde ses numéros et ses rendus, et un point nouvellement lu prend le numéro suivant ; aucun point n'est retiré.
+- **Refus au lancement.** Le lancement est refusé, sans rien créer (ni worktree, ni branche, ni contrat, ni commit) :
+  - si une lecture échoue ;
+  - si aucun point n'est lu ;
+  - si la demande ou le plan citent un document (maquette, spec, norme…) qui n'est ni une pièce ni un fichier du dépôt. Le geste est alors : « donne-le avec --piece <chemin> ».
+- **Brief et passes.** Le brief, chaque passe de correction après porte rouge (reprise ou session neuve) et chaque passe de revue ou de QA de la boucle reçoivent le contrat entier, rendus en cours compris, pas seulement la sortie de la porte ou les remarques de la revue.
+- **Rendu.** Avant de finir, la session écrit pour chaque point `"rendu": {"fait": true, "preuve": "chemin:ligne"}` (un fichier commité, un test de préférence ; la ligne est facultative mais doit exister) ou `{"fait": false, "raison": "…"}`, puis commite le contrat.
+- **Contrôle.** Le programme vérifie le contrat au commit du run, avant la porte puis avant l'intégration. Un point compte comme manquant :
+  - s'il n'a pas de rendu, ou un rendu non commité ;
+  - si sa preuve est absente du commit ou si sa ligne est hors du fichier ;
+  - s'il est non fait sans raison ;
+  - s'il a été réécrit (texte, source, `ou` ou citation), retiré, ou si son numéro est en double.
+
+  Avant la porte, la session est reprise **une fois** avec la liste des points manquants. S'il en manque encore, le run finit `contrat-incomplet` : ni intégré ni fini, code 1, rendu au lead avec un point par ligne.
+
+Une consigne répétée de lot en lot (« lance les tests », « pas de régression ») n'est pas un point de contrat. Elle devient une vérification du projet, une commande de `deliver.verify` ([deliver](../deliver.md)), jouée à chaque livraison. Un point de contrat appartient à son lot.
+
+Un run sans `--lot` n'a pas de contrat. Les tests qui injectent une session sans lecteur non plus. Le verdict de la revue point par point, et le refus d'intégrer ou de livrer un lot dont un point n'est ni tenu ni exclu par l'humain, viennent avec L1255. Le rattachement des points d'une demande D-n à ses lots vient avec L1256.
+
+Code : `scripts/contrat-run.mjs`. Tests : `test/contrat-run-l1254.test.ts`, `v2/test/run-contrat-l1254.test.ts`.
+
 ## Déroulé
 
 1. Ouvre un worktree à côté du dépôt (`../.cadence-run/<projet>-<id>`), sur une branche `cadence/run-<id>`. Les `node_modules` et `.venv` y sont liés en dur, avec les dossiers de `porte.worktreeDeps` ; les fichiers ignorés que nomme `porte.worktreeFiles` (`.termes-prives`, `frontend/dist`) y sont copiés, et une ligne le dit (L1023, [deliver](../deliver.md)). Les dossiers non suivis que nomme `run.links` (`docs/refdocs`) y sont liés par un lien symbolique vers l'arbre principal : le run voit le cache du dépôt et ce qu'il y pose y reste (L1116, [config](../config.md#untracked-folders-a-run-sees-runlinks)). Un `package-lock.json` du worktree autre que celui de l'arbre principal (d'où viennent ses `node_modules`) y fait jouer `npm ci` avant la session. Avec `run.worktreeOutside: true` dans `cadence.yaml`, le worktree va sous `$CADENCE_HOME/run-worktrees/` (voir « Socle de la session » ci-dessous).

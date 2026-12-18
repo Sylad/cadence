@@ -91,6 +91,8 @@
     "scripts/battement-run.d.mts",
     "scripts/relecture-brief.mjs",
     "scripts/relecture-brief.d.mts",
+    "scripts/contrat-run.mjs",
+    "scripts/contrat-run.d.mts",
     "scripts/options-run.mjs",
     "scripts/options-run.d.mts",
     "scripts/echanges-ia.mjs",

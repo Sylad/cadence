@@ -24,7 +24,7 @@ import { environnementDuRun, demarrerOuRefuser, refusReponse, refusTenuSansSessi
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
 import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } from '../../../scripts/commandes-du-brief.mjs'; // commandes cadence permises
 import { jouerPorte, lignesGelCommite, ligneTestsTouches, quelleSuite, sansCorrectionSurSignal, signalDe, TRAILER_GEL } from './porte-run.js'; // la porte jouée, son verdict et sa mesure
-import { clePorte as cleLue, lireEtapes } from '../../../scripts/etapes-porte.mjs'; // mêmes étapes que verify --gate ; porte: (orchestrate: refusée)
+import { clePorte as cleLue, lireEtapes } from '../../../scripts/etapes-porte.mjs'; import { arretSansRendu, avecContrat, champsContrat, contratAvantIntegration, contratDeCorrection, ecrireContrat, lireContrat, SUJET_CONTRAT, texteDuBrief, type Instantane } from '../../../scripts/contrat-run.mjs'; // mêmes étapes que verify --gate ; porte: (orchestrate: refusée)
 import { avecMesure, lignesRejoues, lignesRepli, plafondDuRun, plafondMemoireDuDepot, sessionPlafonnee, type Rejoues, type Sonde } from './rejeu.js'; // rouges rejoués seuls avant correction, commits des corrections ; run.memoryMax
 import { lirePorteRapide as lireTestsTouches, suiviCible, type PorteRapide, type SuiviCible } from '../../../scripts/porte-rapide.mjs'; // run.fastGate, les tests touchés seulement
 import { ligneNouveautes, lotVisible } from '../../../scripts/nouveautes-du-run.mjs'; // entrée Nouveautés d'un lot visible
@@ -52,7 +52,7 @@ export interface Conflit { cible: string; sur: string; fichiers: string[]; resol
  * `verte` : la porte rejouée après la correction, absente tant qu'elle n'a pas été rejouée. `commits` et `fichiers`, ce que ses sessions ont commité
  * (la mesure des passes « porte rouge » sans commit de code, scripts/passes-porte-rouge.mjs). */
 export interface Correction { rouge: string; message?: string; verte?: boolean; commits?: number; fichiers?: string[] }
-export type EtatRun = 'en-cours' | 'interrompu' | 'attente' | 'quota' | 'sans-commit' | 'echec' | 'conflit' | 'porte-rouge' | 'environnement-perime' | 'sans-porte' | 'refus-integration' | 'integre' | 'plafond-cout' | 'fini-sans-integration' | 'connexion';
+export type EtatRun = 'en-cours' | 'interrompu' | 'attente' | 'quota' | 'sans-commit' | 'echec' | 'conflit' | 'porte-rouge' | 'environnement-perime' | 'sans-porte' | 'refus-integration' | 'integre' | 'plafond-cout' | 'fini-sans-integration' | 'connexion' | 'contrat-incomplet';
 /** `rapport`, `rapport_tour`, `rapport_sans_marqueur`, `messages` : ../rapport.ts (EtatRapport, issues #57 et #58). */
 export interface Etat extends EtatRapport, Rejoues, AvecGroupe, EtatAttente, EtatApi, AvecPerimeAuLancement { id: string; repo: string; branche: string; cible: string; base: string; worktree: string; fichier: string; demande: string;
   /** L1140 : le dépôt principal (git-common-dir), lu par l'escalade des runs suivants du lot. */ depot?: string;
@@ -74,7 +74,7 @@ export interface Etat extends EtatRapport, Rejoues, AvecGroupe, EtatAttente, Eta
   /** `spec_check` : le brief nomme `cadence spec check` (scripts/commandes-du-brief.mjs) ; la session peut la lancer, reprises comprises. `lot_visible` :
    * le lot du plan est visible (scripts/nouveautes-du-run.mjs) ; `nouveautes` : à la fin, les entrées du commit du run qui le citent (null : git illisible). */
   spec_check?: boolean; lot_visible?: boolean; nouveautes?: { entrees: string[] | null; manquante: boolean }; tuee_par?: string; // L897 : la commande Bash après laquelle la session s'est arrêtée avant son result (pkill -f…), --liste la dit
-  /** L875 : le lot ajoute un écran (`screen: page`), sa maquette passe par l'humain avant le code (lot-visible.ts). */ maquette?: Maquette; connaissances_jetons?: number; // L1016 : jetons estimés des connaissances données à la session (scripts/connaissances-run.mjs)
+  /** L875 : le lot ajoute un écran (`screen: page`), sa maquette passe par l'humain avant le code (lot-visible.ts). */ maquette?: Maquette; connaissances_jetons?: number; contrat?: Instantane; // L1016 : jetons estimés des connaissances données à la session (scripts/connaissances-run.mjs)
   /** La cible a avancé pendant la porte par des commits sur des fichiers que le run ne touche pas : rebasé sur `sur` ; `porte` a jugé le run avant ;
    * `plan_seul` : les commits arrivés ne touchent que le plan ou le registre, la porte n'est pas rejouée ; sinon elle l'est sur le sha rebasé. */
   cible_avancee?: { sur: string; commits: number; fichiers: string[]; porte: string; plan_seul?: boolean }[];
@@ -352,7 +352,7 @@ const DISJOINTS_MAX = 10; // une cible qui avance sans fin finit par le chemin d
 function suite(e: Etat, o: Opts): Etat {
   const q = question(e, o);
   if (q) return q;
-  if (git(e.worktree, 'rev-list', '--count', `${e.base}..HEAD`) === '0') { e.etat = 'sans-commit'; e.detail = 'la session n\'a rien commité'; return fin(e, o); }
+  const arret = arretSansRendu(e, prets(e, o, SUJET_CONTRAT), git(e.worktree, 'rev-list', '--count', `${e.base}..HEAD`) === '0', CONSIGNE_FINI); if (arret) return arret;
   const arretSansCommande = () => {
     e.etat = 'sans-porte'; // une porte que verify --gate refuserait n'est pas jouée à moitié ; L1073 : ni celle que refuserait la porte du lead, cible comprise
     e.detail = juges.detailArret(e, etapesDeCadenceYaml(e.worktree));
@@ -384,10 +384,10 @@ function suite(e: Etat, o: Opts): Etat {
       if ((g && !g.ok ? rougesRegeneration++ : rouges++) === 1) { if (attendue) attendue.verte = false; e.etat = 'porte-rouge'; e.detail = p.sortie; return fin(e, o); }
       if (ouvrirCorrection(e, p.sortie, o.out, false, signalDe(p))) return fin(e, o); // plafond de coût du lot, la session n'est pas relancée sur Fable
       o.out(`porte rouge : reprise de la session pour corriger :\n${p.sortie}`);
-      const c2 = passeCorrection(e, p.sortie, quelleSuite(e)); if (!session(e, c2.prompt, o, c2.neuve, SUJET_CORRECTION)) return fin(e, o); // L938 : run léger, session neuve avec un résumé du travail
+      const c2 = passeCorrection(e, p.sortie + contratDeCorrection(e), quelleSuite(e)); if (!session(e, c2.prompt, o, c2.neuve, SUJET_CORRECTION)) return fin(e, o); // L938 : run léger, session neuve avec un résumé du travail
     }
     // L947 : corrections de revue, porte rejouée ; L1123 : un run --sans-integration finit ici, ni avance rapide ni retrait (laisserCible)
-    const p = prets(e, o, SUJET_REVUE), b = laisserCible(e, cible, p, passeBoucle(e, p)); if (b === 'rejouer') continue; else if (b !== 'suite') return b;
+    const p = prets(e, o, SUJET_REVUE), b = laisserCible(e, cible, p, contratAvantIntegration(e, p, passeBoucle(e, p))); if (b === 'rejouer') continue; else if (b !== 'suite') return b;
     sauver(noterEtape(e, 'integration')); let refus = integrer(e, br, cible, o.out), rejouer = false;
     // La cible a avancé sur des fichiers disjoints : rebase ; plan ou registre seuls, avance rapide sans porte ; sinon porte ciblée rejouée sur le sha rebasé,
     // sans compter parmi les rebases (un commit disjoint ne rend plus le lot ; L1149 : il ne coûte plus une porte complète)
@@ -413,7 +413,7 @@ function suite(e: Etat, o: Opts): Etat {
   return finBoucle(e, { ...prets(e, o, SUJET_QA), retirer, fin: () => fin(e, o, registre) }); // L947 : verdicts, puis livraison et QA si prévues ; sinon retirer et fin
 }
 /** L947 : ce que run.ts prête à la boucle (./boucle.ts) : la session reprise sur le sujet de la passe, la question, la fin, l'état, le journal, raf. */
-const prets = (e: Etat, o: Opts, sujet: string) => ({ session: (pr: string) => session(e, pr, o, false, sujet), question: () => question(e, o),
+const prets = (e: Etat, o: Opts, sujet: string) => ({ session: (pr: string) => session(e, avecContrat(e, pr, sujet), o, false, sujet), question: () => question(e, o),
   fin: () => fin(e, o), sauver: () => sauver(e), out: o.out, raf: o.raf ?? RAF, detail: () => detailIntegre(e, o) });
 
 /** Le détail de l'état integre : ce qui est à relire (porte changée, analyse, conflits résolus, corrections…) et la revue conseillée. */
@@ -464,7 +464,7 @@ function fin(e: Etat, o: Opts, registre = registreOuvert(e.worktree)): Etat {
 export { nouvelIdRun } from '../../../scripts/depart-run.mjs'; export const DEPART = { cheminWorktree, departDuLot, modeleRun, sauver }; // L1234 : le départ du lot, lu aussi par le lanceur --fond avant de se détacher
 /** `modeleRaison` : d'où vient `modele` (--modele, CADENCE_RUN_MODELE) ; sans `modele`, opus « par défaut ». `id` : celui que le lanceur --fond a choisi. */
 export function executerRun(a: { id?: string; repo: string; demande: string; pieces?: string[]; taille?: string; complet?: boolean; lot?: string; registre?: string; modele?: string; modeleRaison?: string; exec?: Executeur;
-  sansMaquette?: boolean; sansIntegration?: boolean; connexion?: VerifierConnexion; // L875 : le bras témoin de la mesure de l'étape maquette ; L1123 : porte verte, la cible ne bouge pas
+  sansMaquette?: boolean; lecteur?: Executeur | null; sansIntegration?: boolean; connexion?: VerifierConnexion; // L875 : le bras témoin de la mesure de l'étape maquette ; L1123 : porte verte, la cible ne bouge pas
   out: (l: string) => void; sansPorte?: boolean; raf?: string; maintenant?: () => Date; attendre?: ((ms: number) => void) | null; journal?: string; sondeMemoire?: Sonde }): Etat {
   const choisi = modeleRun(a.modele); // avant le worktree : un modèle inconnu ne crée rien, une entrée --registre absente non plus
   const repo = git(a.repo, 'rev-parse', '--show-toplevel'), cible = git(repo, 'rev-parse', '--abbrev-ref', 'HEAD');
@@ -473,21 +473,21 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   optionsBoucle(repo); liensDuDepot(repo, cadenceYaml(repo)); // L947 : run.loop mal formée refusée avant le worktree ; L1116 : run.links aussi
   const memoire = plafondMemoireDuDepot(repo), { id, runs, worktree, plafond, depart, rendu } = departRun(a, { choisi, repo, cible }, DEPART); // run.memoryMax mal formée refusée avant tout ; au plafond de coût du lot (L971), le run est rendu au lead sans session
   if (rendu) return rendu;
-  commiterStart(repo, a.lot, id, a.out, a.sansIntegration); // avant le worktree, qui part du commit ; sans lot, rien ; L1123 : sans intégration, rien sur la cible
+  const lu = lireContrat({ ...a, repo, pieces, modele: choisi }, { creer: creerExecuteur, lire, lienHote: LIEN_HOTE }); commiterStart(repo, a.lot, id, a.out, a.sansIntegration); // avant le worktree, qui part du commit ; sans lot, rien ; L1123 : sans intégration, rien sur la cible
   // Un fichier modifié à la main pendant un run peut faire refuser l'intégration : ce qui n'est pas commité au départ est nommé (lu avant le worktree).
   const sales = fichiersNonCommites(repo) ?? [];
   const modele = depart.modele, sousTaches = sousTachesDuRun({ id, repo, lot: a.lot, demande: a.demande, raf: a.raf });
   mkdirSync(runs, { recursive: true }); noterDossierRuns(repo, runs); // L1140 r1 : retrouvé après le retrait d'un worktree placé sous un autre parent
-  git(repo, 'worktree', 'add', '-q', '-b', `cadence/run-${id}`, worktree, 'HEAD');
+  git(repo, 'worktree', 'add', '-q', '-b', `cadence/run-${id}`, worktree, 'HEAD'); const contrat = ecrireContrat(worktree, lu, a.out); // L1254 : avant e.base
   const copie = copierDeps(repo, worktree, cleLue(cadenceYaml(worktree)).valeur, cleRun(cadenceYaml(worktree))); // L1023 : porte.worktreeDeps et porte.worktreeFiles aussi, dits après la ligne de lancement ; L1116 : run.links liés
   const nommees = commandesNommees(worktree, { ...cleLue(cadenceYaml(worktree)), sansMaquette: a.sansMaquette }, a.demande, a.lot, pieces); // L875/t1
   const aig = ouDefaire(() => aiguiller(a.demande, worktree, pieces, a.complet, { lot: a.lot }), () => retirerRun({ repo, worktree, branche: `cadence/run-${id}` } as Etat)); // L1235 : refus tardif, rien ne reste
   const visible = lotVisible(worktree, a.lot), porte = commandesDeCadenceYaml(worktree, cible); // visible: true ou screen ; L1135 : les outils de porte
   const e: Etat = { id, repo, branche: `cadence/run-${id}`, cible, base: git(worktree, 'rev-parse', 'HEAD'), worktree, fichier: join(runs, `${basename(repo)}-${id}.json`),
-    depot: depotPrincipal(repo), // L1140 : un run lancé depuis un worktree compte pour le dépôt principal
+    depot: depotPrincipal(repo), cout_usd: 0, ...champsContrat(contrat), // L1140 : un run lancé depuis un worktree compte pour le dépôt principal
     demande: a.demande, pieces: aig.pieces.map((p) => chemin(worktree, p)), taille: a.taille ?? 'fonction', mode: aig.mode, modele, acces_cluster: cfg(worktree).o.prodAccess === true, registre: a.registre, ...(a.lot ? { lot: a.lot } : {}),
     ...(nommees.nommeSpec ? { spec_check: true } : {}), ...(visible ? { lot_visible: true } : {}), ...champsSansIntegration(a.sansIntegration),
-    ...champsDepart(depart, plafond), ...sousTaches.champs, ...(a.journal ? { journal: a.journal } : {}), session: crypto.randomUUID(), cout_usd: 0, etat: 'en-cours', detail: '', debut: new Date().toISOString() };
+    ...champsDepart(depart, plafond), ...sousTaches.champs, ...(a.journal ? { journal: a.journal } : {}), session: crypto.randomUUID(), etat: 'en-cours', detail: '', debut: new Date().toISOString() };
   const lancer = { sauver, verrouiller, rendre: () => rendreVerrou(fichierVerrou(e.fichier)), retirer: retirerRun, out: a.out, a, commandes: porte };
   const refuse = demarrerOuRefuser(e, lancer); // refusé avant la session, 0 $ ; état écrit et verrouillé avant npm ci
   if (refuse) return refuse; roleVerrou(fichierVerrou(e.fichier), 'session'); // la vérification passée, le verrou tient la session
@@ -497,7 +497,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
     + `${e.base.slice(0, 7)} sans elles ; les commiter sur ${cible} pendant le run est refusé pour un fichier que le run touche (L796), et un fichier que le run change aussi fera échouer l'intégration`);
   const nouveautes = consignesLotVisible(e, { sansMaquette: a.sansMaquette, maintenant: a.maintenant, regenere: () => aRegenerer(worktree) }); // L794, L875
   const demande = `${a.demande}\n\n${a.lot ? `Lot du plan : ${a.lot}. Cite-le dans chaque message de commit, selon les conventions de commit du dépôt (par exemple feat(${a.lot}): …).\n\n` : ''}${sousTaches.consigne}${nommees.texte}${nouveautes}`
-    + preparerRegistre(worktree, a.registre, { demande: a.demande, lot: a.lot, run: id }) + connaissancesDuRun(e, a.out); // la demande de l'humain seule entre au registre ; L1016 : connaissances du worktree, bornées, à la suite
+    + preparerRegistre(worktree, a.registre, { demande: a.demande, lot: a.lot, run: id }) + connaissancesDuRun(e, a.out) + texteDuBrief(contrat); // la demande de l'humain seule entre au registre ; L1016 : connaissances du worktree, bornées, à la suite
   const envoye = briefEnvoye(readFileSync(aig.bras.brief, 'utf8'), a.registre, { specCheck: nommees.nommeSpec, analyse: nommees.analyse });
   const brief = avecPiecesALire(envoye.replaceAll('{{DEMANDE}}', () => demande).replaceAll('{{CLONE}}', worktree)
     .replaceAll('{{QUESTION}}', `${worktree}.question.md`).replaceAll('{{BASE}}', e.base).replaceAll('{{TAILLE}}', e.taille), e.pieces); // les pièces que le hook exige, nommées dans le brief ; {{DEMANDE}} remplacé par fonction : $' ou $& restent tels quels

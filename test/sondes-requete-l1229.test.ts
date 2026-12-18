@@ -3,6 +3,8 @@
 // « session expirée » et code 3 à tort. Seule une vraie route de connexion (la valeur d'une clé de routage, ou la clé seule, est le mot lui-même,
 // `?action=login`, `?task=user.login`, `?login`) déclenche l'alerte ; un mot composé (`login-history`) ne la déclenche qu'avec un paramètre de
 // retour explicite (`?action=login-form&redirect=%2Fapp`) ou un champ de mot de passe.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { classerOuverture, codeSortie, type Rapport } from '../scripts/sondes-interaction.mjs';
 
@@ -112,3 +114,112 @@ describe('L1229 — classerOuverture : « login » dans la requête n\'est pas u
   });
 });
 
+
+// Revue de ef42cad (second avis Codex rejoué vrai, puis les deux mineurs de la revue), chaque scénario de la revue en test.
+describe('L1229 — revue de ef42cad', () => {
+  const u = 'https://h/index.php';
+
+  // Codex 1 (majeur) : session expirée, portail qui renvoie vers `?page=login/index.php` et demande l'adresse d'abord (pas de mot de passe)
+  it('majeur 1 : un segment de vue final se lit sans son extension (login/index.php, login/index.html)', () => {
+    // la preuve de la revue, mot pour mot : les trois valeurs
+    expect(['login/index', 'login/index.php', 'login/index.html'].map((p) => classerOuverture(u, `${u}?page=${p}`)))
+      .toEqual(['connexion', 'connexion', 'connexion']);
+    for (const q of ['?page=login/index.php', '?page=login/index.html', '?page=login/default.aspx', '?page=login/main.jsp', '?r=site/login/index.php',
+      '?page=login.php/index', '?page=login/index.php/', '?page=login%2Findex.php%3Flang%3Dfr', '?page=LOGIN/INDEX.PHP', '?page=user-login/form.xhtml',
+      '?page=login/page/index.php', '?task=user.login.form', '?task=login.index', '?page=auth/login.index.php'])
+      expect([q, classe(q), code(classe(q))]).toEqual([q, 'connexion', 3]);
+    // l'autre sens : la vue finale ôtée, ce qui reste doit être la route ; une vue seule, ou sous un autre mot, n'en est pas une
+    for (const q of ['?page=login/history.php', '?page=history/index.php', '?page=login-history/index.php', '?page=index.php', '?page=/index.php',
+      '?page=login/index.php/history', '?view=login.history', '?task=login.history.index', '?page=index/form.php', '?page=login/index.txt',
+      '?page=login/indexes.php'])
+      expect([q, classe(q), code(classe(q))]).toEqual([q, 'meme', 0]);
+  });
+
+  // Codex 2 (majeur) : commandes sondées, session expirée, `?action=login-required&returnUrl=%3Fpage%3Dorders` (retour relatif, une requête)
+  it('majeur 2 : un retour explicite relatif (?page=orders) compte comme l\'absolu', () => {
+    // la preuve de la revue : le même retour écrit en entier puis en relatif, depuis la page des commandes
+    for (const r of ['index.php?page=orders', '?page=orders'])
+      expect([r, classerOuverture(`${u}?page=orders`, `${u}?action=login-required&returnUrl=${encodeURIComponent(r)}`)]).toEqual([r, 'connexion']);
+    // la règle du retour relatif, sur un mot qui ne route pas seul (`login-required` route seul, voir mineur 1) : elle tombe si on retire `?…`
+    for (const v of ['%3Fpage%3Dorders', '%3Fa', '%20%3Fpage%3Dorders', '%2Fapp%3Fpage%3D2'])
+      expect([v, classe(`?view=login-history&next=${v}`)]).toEqual([v, 'connexion']);
+    for (const v of ['%3F', 'page%3Dorders', 'orders', '%23top', ''])
+      expect([v, classe(`?view=login-history&next=${v}`)]).toEqual([v, 'meme']);
+    // le retour relatif seul, sans mot de connexion, ne dit rien
+    expect(classe('?returnUrl=%3Fpage%3Dorders')).toBe('meme');
+    // un retour déjà porté par la demandée, relatif aussi, ne compte pas
+    expect(classerOuverture(`${u}?returnUrl=%3Fpage%3Dorders`, `${u}?returnUrl=%3Fpage%3Dorders&view=login-history`)).toBe('meme');
+    // même clé, autre valeur : c'est une paire nouvelle
+    expect(classerOuverture(`${u}?returnUrl=%3Fpage%3Dorders`, `${u}?returnUrl=%3Fpage%3Dcart&view=login-history`)).toBe('connexion');
+  });
+
+  // Mineur 1 : `index.php?login-required&redirect=dashboard`, sans mot de passe, sortait en code 3 avant le lot et en code 0 après
+  it('mineur 1 : sous une clé qui ne se lit que comme un retour, un nom de vue compte (redirect=dashboard, returnTo=home)', () => {
+    // la preuve de la revue
+    for (const q of ['?login-required&redirect=dashboard', '?action=login-required&returnTo=home'])
+      expect([q, classe(q), code(classe(q))]).toEqual([q, 'connexion', 3]);
+    // la règle du nom de vue, sur un mot qui ne route pas seul
+    for (const k of ['redirect', 'redir', 'return', 'returnTo', 'return_url', 'goto', 'destination', 'dest', 'came_from', 'after_login', 'next_url',
+      'back_to', 'continue_uri', 'forwardPath', 'success_url', 'RedirectTo'])
+      expect([k, classe(`?view=login-history&${k}=dashboard`)]).toEqual([k, 'connexion']);
+    // une clé qui pagine aussi demande une adresse : le nom ne suffit pas, l'adresse oui
+    for (const k of ['next', 'back', 'continue', 'forward', 'nextPage', 'next_link', 'callback', 'service', 'from_page']) {
+      expect([k, classe(`?view=login-history&${k}=dashboard`)]).toEqual([k, 'meme']);
+      expect([k, classe(`?view=login-history&${k}=%2Fdashboard`)]).toEqual([k, 'connexion']);
+    }
+    // un nombre ou un drapeau ne nomme rien, même sous `redirect` ; une valeur qui en contient un seulement, si
+    for (const v of ['', '%20', '1', '0', '-1', '2.5', '1,5', 'true', 'false', 'yes', 'no', 'on', 'off', 'null', 'TRUE'])
+      expect([v, classe(`?view=login-history&redirect=${v}`)]).toEqual([v, 'meme']);
+    for (const v of ['dashboard', 'home', 'page2', 'trueblood', 'aW5kZXgucGhw', 'on-call', '2fa'])
+      expect([v, classe(`?view=login-history&redirect=${v}`)]).toEqual([v, 'connexion']);
+    // une clé qui n'est pas de retour ne compte pas, même avec un nom ou une adresse
+    for (const k of ['redirected', 'returned', 'tab', 'goto_x', 'url', 'path', 'to'])
+      expect([k, classe(`?view=login-history&${k}=dashboard`), classe(`?view=login-history&${k}=%2Fapp`)]).toEqual([k, 'meme', 'meme']);
+    // le retour nommé seul, ou à côté d'un mot qui ne fait que nommer la connexion hors clé de routage, ne suffit pas
+    for (const q of ['?redirect=dashboard', '?from=login&redirect=dashboard', '?login=success&returnTo=home', '?view=history&redirect=dashboard'])
+      expect([q, classe(q)]).toEqual([q, 'meme']);
+  });
+
+  it('mineur 1 : « login-required » est une route à lui seul, sans retour (le portail qui renvoie une session expirée)', () => {
+    for (const q of ['?login-required', '?action=login-required', '?action=login_required', '?view=signin-needed', '?page=user-login-required',
+      '?action=login-prompt', '?page=auth/login-required.php', '?action=loginrequired'])
+      expect([q, classe(q), code(classe(q))]).toEqual([q, 'connexion', 3]);
+    // le suffixe de demande ne fait pas une route d'un autre mot, ni devant le mot
+    for (const q of ['?action=password-required', '?view=required', '?page=required-login-history', '?msg=login-required', '?login-required=0',
+      '?action=login-requirements', '?page=login-required-history'])
+      expect([q, classe(q), code(classe(q))]).toEqual([q, 'meme', 0]);
+  });
+
+  // Mineur 2 : la doc et la carte disaient « au plus un préfixe » quand le motif accepte une suite de préfixes et de suffixes
+  it('mineur 2 : une suite de préfixes de portail et de suffixes de vue est une route, et la doc le dit', () => {
+    // la preuve de la revue
+    for (const q of ['?page=site-admin-user-login', '?view=login-login']) expect([q, classe(q)]).toEqual([q, 'connexion']);
+    for (const q of ['?page=my-account-login-form-page', '?page=siteadminuserlogin', '?page=portal_user_sso_login_step2'])
+      expect([q, classe(q)]).toEqual([q, 'connexion']);
+    // la suite ne contient que des préfixes connus devant et des suffixes connus derrière
+    for (const q of ['?page=site-admin-user-login-history', '?page=site-history-login', '?page=login-user', '?page=login-form-logs'])
+      expect([q, classe(q)]).toEqual([q, 'meme']);
+    const doc = readFileSync(join(import.meta.dirname, '..', 'docs', 'sondes-interaction.md'), 'utf8');
+    const carte = readFileSync(join(import.meta.dirname, '..', '.cadence', 'carte.md'), 'utf8');
+    expect(doc).not.toMatch(/at most a\s+portal\s+prefix/);
+    expect(doc).toContain('site-admin-user-login');
+    expect(doc).toMatch(/any\s+number\s+of\s+portal\s+prefixes/);
+    expect(carte).not.toMatch(/au plus un préfixe de portail/);
+    expect(carte).toContain('site-admin-user-login');
+  });
+
+  it('le mot de passe ne rend jamais « même page » une adresse qui l\'est sans (requêtes de la revue)', () => {
+    const qs = ['', '?page=login/index.php', '?action=login-required', '?view=login-history&returnUrl=%3Fpage%3Dorders', '?view=login-history&redirect=dashboard',
+      '?view=login-history&redirect=1', '?view=login-history&next=dashboard', '?page=site-admin-user-login', '?page=orders', '?redirect=dashboard'];
+    for (const qa of qs) for (const qb of qs) {
+      if (classerOuverture(u + qa, u + qb, true) === 'meme') expect(classerOuverture(u + qa, u + qb, false), `${qa} → ${qb}`).toBe('meme');
+    }
+  });
+
+  it('la même requête dans la route de fragment suit les mêmes règles', () => {
+    expect(classerOuverture('https://h/#/app', 'https://h/#/app?page=login/index.php')).toBe('connexion');
+    expect(classerOuverture('https://h/#/app', 'https://h/#/app?view=login-history&returnUrl=%3Fpage%3Dorders')).toBe('connexion');
+    expect(classerOuverture('https://h/#/app', 'https://h/#/app?view=login-history&redirect=dashboard')).toBe('connexion');
+    expect(classerOuverture('https://h/#/app', 'https://h/#/app?view=login-history&redirect=1')).toBe('meme');
+  });
+});

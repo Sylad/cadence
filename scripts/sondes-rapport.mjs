@@ -141,24 +141,33 @@ function paires(requete) {
 
 /**
  * L1229 : une valeur qui est une route de connexion, et non un mot qui la contient (`login-history`, `login_logs`, `last-login`). On prend le
- * chemin de la valeur sans sa requête, son ancre ni ses paramètres `;` (`/login?lang=fr`, `/login;jsessionid=…`), son dernier segment en
- * sautant les segments de vue finaux (`login/index`), sans extension de page web (`login.php`, `login.xhtml`, `login.jsf`), puis la dernière
- * partie d'un nom pointé (`user.login`) : elle est le mot, précédé au besoin d'un préfixe de portail ou d'un autre mot (`user_login`,
- * `account-login`, `dologin`, `sso_login`) et suivi au besoin d'un suffixe de vue (`login-form`, `login_page`, `signin-step1`).
- * Revue de dd1081d : `.xhtml`, `?lang=fr`, `user_login`, `login/index` donnaient « même page ».
+ * chemin de la valeur sans sa requête, son ancre ni ses paramètres `;` (`/login?lang=fr`, `/login;jsessionid=…`), chaque segment sans son
+ * extension de page web (`login.php`, `login.xhtml`, `login.jsf`), le dernier segment en sautant les segments de vue finaux (`login/index`,
+ * `login/index.php`), puis sa dernière partie pointée en sautant de même les parties de vue (`user.login`, `user.login.form`) : elle est le
+ * mot, précédé d'autant de préfixes de portail ou d'autres mots de connexion qu'on veut (`user_login`, `dologin`, `sso_login`,
+ * `site-admin-user-login`) et suivi d'autant de suffixes de vue ou de demande (`login-form`, `signin-step1`, `login-required`).
+ * Revue de dd1081d : `.xhtml`, `?lang=fr`, `user_login`, `login/index` donnaient « même page » ; revue de ef42cad : `login/index.php` aussi
+ * (le segment de vue se lisait avec son extension), et `login-required` sans retour.
  */
 const MOT = 'login|log-in|logon|signin|sign-in|sign_in|connexion|se-connecter|auth|oauth2?|sso|openid-connect|authorize';
 const SUFFIXES_VUE = 'form|page|index|default|view|screen|main|box|step\\d*';
+const SUFFIXES_DEMANDE = 'required|needed|prompt';
 const PREFIXES = 'users?|accounts?|members?|customers?|clients?|admin|portal|site|my|do|show|process|submit';
-const ROUTE_CONNEXION = new RegExp(`^(?:(?:${PREFIXES}|${MOT})[-_]?)*(?:${MOT})(?:[-_]?(?:${SUFFIXES_VUE}))*$`, 'i');
+const ROUTE_CONNEXION = new RegExp(`^(?:(?:${PREFIXES}|${MOT})[-_]?)*(?:${MOT})(?:[-_]?(?:${SUFFIXES_VUE}|${SUFFIXES_DEMANDE}))*$`, 'i');
 const SEGMENT_DE_VUE = new RegExp(`^(?:${SUFFIXES_VUE})$`, 'i');
 const EXTENSIONS_WEB = ['php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'htm', 'html', 'shtml', 'xhtml', 'xht', 'asp', 'aspx', 'ashx',
   'asmx', 'axd', 'jsp', 'jspx', 'jsf', 'faces', 'do', 'action', 'cgi', 'fcgi', 'pl', 'py', 'rb', 'cfm', 'cfml', 'nsf'];
 const EXTENSION_WEB = new RegExp(`\\.(?:${EXTENSIONS_WEB.join('|')})$`, 'i');
+/** La liste sans ses éléments de vue finaux (`index`, `form`…), le premier toujours gardé : `['login', 'index']` → `['login']`. */
+function sansVueFinale(parts) {
+  let n = parts.length;
+  while (n > 1 && SEGMENT_DE_VUE.test(parts[n - 1])) n--;
+  return parts.slice(0, n);
+}
 function routeConnexion(v) {
-  const segments = sansBarres(v.split(/[?#;]/)[0]).split('/');
-  while (segments.length > 1 && SEGMENT_DE_VUE.test(segments.at(-1))) segments.pop();
-  return ROUTE_CONNEXION.test(segments.at(-1).replace(EXTENSION_WEB, '').split('.').pop());
+  // l'extension est ôtée de chaque segment avant de chercher les segments de vue : `login/index.php` est `login/index`
+  const segments = sansVueFinale(sansBarres(v.split(/[?#;]/)[0]).split('/').map((s) => s.replace(EXTENSION_WEB, '')));
+  return ROUTE_CONNEXION.test(sansVueFinale(segments.at(-1).split('.')).at(-1));
 }
 
 /**
@@ -170,20 +179,43 @@ function routeConnexion(v) {
 const SUFFIXES_RETOUR = 'to|url|uri|path|page|link';
 const CLE_RETOUR = new RegExp(`^(?:(?:redirect|redir|return|back|next|continue|goto|destination|dest|forward|camefrom|callback|service)`
   + `(?:${SUFFIXES_RETOUR})?|(?:success|from|target|after)(?:${SUFFIXES_RETOUR})|afterlogin)$`);
-const cleDeRetour = (k) => CLE_RETOUR.test(k.replace(/[-_]/g, ''));
+/**
+ * Revue de ef42cad : une clé de retour qui ne se lit que comme un retour — la famille `redirect`, `return`, `goto`, `destination`,
+ * `came_from`, `after_login`, ou toute clé de retour finie par `to`, `url`, `uri`, `path` (`returnTo`, `nextUrl`, `back_to`). Les autres
+ * (`next`, `back`, `continue`, `forward`, `nextPage`, `callback`, `service`…) servent aussi à paginer ou à autre chose.
+ */
+const CLE_RETOUR_SURE = /^(?:redirect|redir|return|goto|destination|dest|camefrom|afterlogin)|(?:to|url|uri|path)$/;
+const sansTirets = (k) => k.replace(/[-_]/g, '');
+const cleDeRetour = (k) => CLE_RETOUR.test(sansTirets(k));
 
 /**
- * L1229 (revue de dd1081d) : une valeur de retour est une adresse — un chemin (`/app`, `./app`, `app/liste`), une URL (`https://…`) ou une page
- * (`index.php?a=1`) — et non une pagination (`?next=2`, `?next=abc`), qui ne dit pas où revenir.
+ * L1229 (revue de dd1081d) : une valeur de retour est une adresse — un chemin (`/app`, `./app`, `app/liste`), une URL (`https://…`), une page
+ * (`index.php?a=1`) ou une requête relative (`?page=orders`, revue de ef42cad) — et non une pagination (`?next=2`, `?next=abc`), qui ne dit
+ * pas où revenir.
  */
-const adresse = (v) => /^[a-z][a-z0-9+.-]*:\/\//.test(v) || v.includes('/') || EXTENSION_WEB.test(v.split(/[?#;]/)[0]);
+const adresse = (v) => /^[a-z][a-z0-9+.-]*:\/\//.test(v) || v.includes('/') || /^\?./.test(v) || EXTENSION_WEB.test(v.split(/[?#;]/)[0]);
+
+/** Une valeur qui ne nomme rien : vide, un nombre (`2`, `-1`, `2.5`) ou un drapeau (`true`, `no`). */
+const SANS_NOM = /^(?:[-+]?[\d.,]*|true|false|yes|no|on|off|oui|non|null|undefined)$/;
+
+/**
+ * L1229 : la paire dit où revenir après la connexion. Sous une clé qui ne se lit que comme un retour, toute valeur qui nomme une page compte,
+ * un nom de vue compris (`redirect=dashboard`, `returnTo=home`, revue de ef42cad : ces deux-là ne comptaient pas), pas un nombre ni un
+ * drapeau (`redirect=1`, `return=true`) ; sous une clé qui pagine aussi (`next`, `back`, `continue`…), seulement une adresse (`next=%2Fapp`,
+ * pas `next=2` ni `next=abc`).
+ */
+function retourExplicite(k, v) {
+  if (!cleDeRetour(k)) return false;
+  const valeur = v.trim();
+  return adresse(valeur) || (CLE_RETOUR_SURE.test(sansTirets(k)) && !SANS_NOM.test(valeur));
+}
 
 /**
  * L1220, L1229 : les paires de la requête de `u` (et de celle de sa route de fragment) que la demandée ne portait pas, rangées en deux : `route`
  * vrai quand elles routent vers la connexion — une clé de routage dont la valeur est une route de connexion (`?action=login`, `?task=user.login`,
  * `?page=login.xhtml`, `?route=%2Flogin%3Flang%3Dfr`, `?task=user_login`) ou la clé seule, sans valeur, qui l'est (`?login`, `?signin=`) ; un
- * mot qui ne fait que la contenir (`?view=login-history`, `?login-success`) ne route que si une paire nouvelle dit où revenir, vers une adresse
- * (`?action=login-history&return_uri=%2Fapp`, pas `&next=2`) — ; `nom` vrai quand une clé ou une valeur la nomme (`?login=success`,
+ * mot qui ne fait que la contenir (`?view=login-history`, `?login-success`) ne route que si une paire nouvelle dit où revenir (`retourExplicite` :
+ * `?action=login-history&return_uri=%2Fapp`, `&returnUrl=%3Fpage%3Dorders`, `&redirect=dashboard`, pas `&next=2`) — ; `nom` vrai quand une clé ou une valeur la nomme (`?login=success`,
  * `?from=login`, `?view=login-history` compris) ou que la requête route. `route` implique `nom`.
  */
 function requeteConnexion(a, fa, b, fb) {
@@ -194,7 +226,7 @@ function requeteConnexion(a, fa, b, fb) {
   // sur toutes les paires nouvelles : `?action=dologin` route sans que MOTS_CONNEXION, borné par des séparateurs, y lise le mot
   const vraie = nouvelles.some(([k, v]) => (v === '' && routeConnexion(k)) || (cleDeRoute(k) && routeConnexion(v)));
   const composee = nouvelles.some(([k, v]) => (v === '' && MOTS_CONNEXION.test(k)) || (cleDeRoute(k) && MOTS_CONNEXION.test(v)));
-  const retour = nouvelles.some(([k, v]) => cleDeRetour(k) && adresse(v.trim()));
+  const retour = nouvelles.some(([k, v]) => retourExplicite(k, v));
   const route = vraie || (composee && retour);
   return { route, nom: route || nom };
 }

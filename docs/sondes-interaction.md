@@ -142,12 +142,15 @@ before the page opens. The path is relative to the current folder.
     routes to it, password field or not (a routing key, `action`, `do`, `mode`, `view`, `task`, `module`, `page`…, whose value is a
     sign-in route, or a bare `?login`: `index.php?action=login` asking for the address first). A route is the word itself or the last
     segment of a path (its own query, anchor and `;` parameters dropped: `/login?lang=fr`), dotted name or file, any web page extension
-    dropped (`site/login`, `login/index`, `user.login`, `login.php`, `login.xhtml`), with at most a portal prefix or a view suffix
-    (`user_login`, `account-login`, `dologin`, `login-form`, `login_page`); a word that only contains it (`?view=login-history`,
-    `?page=login-logs`, `?login-success`, `last-login`, a signed-in page) routes only next to a new return parameter whose value is an
-    address (`redirect`, `return`, `back`, `next`, `continue`, `goto`, `came_from`… alone or with `to`, `url`, `uri`, `path`:
-    `returnUri`, `return_uri`, `backUrl`; `?view=login-history&next=%2Fapp`, not the paging `&next=2`). A new query that names sign-in in
-    any other way counts with a visible password field.
+    dropped from each segment and trailing view segments skipped (`site/login`, `login/index`, `login/index.php`, `user.login`,
+    `login.php`, `login.xhtml`), with any number of portal prefixes or other sign-in words before it and of view or demand suffixes
+    after it (`user_login`, `dologin`, `site-admin-user-login`, `login-form`, `login_page`, `login-required`); a word that only contains
+    it (`?view=login-history`, `?page=login-logs`, `?login-success`, `last-login`, a signed-in page) routes only next to a new return
+    parameter (`redirect`, `return`, `back`, `next`, `continue`, `goto`, `came_from`… alone or with `to`, `url`, `uri`, `path`:
+    `returnUri`, `return_uri`, `backUrl`). Its value is an address, absolute or relative (`&next=%2Fapp`, `&returnUrl=%3Fpage%3Dorders`,
+    not the paging `&next=2`); under a key that only reads as a return (`redirect`, `return`, `goto`, `destination`, `came_from`, or any
+    return key ending in `to`, `url`, `uri`, `path`) a view name counts too (`&redirect=dashboard`, `&returnTo=home`), a number or a flag
+    does not (`&redirect=1`). A new query that names sign-in in any other way counts with a visible password field.
     With `--storage-state` (a session refused or expired, or lost during the pass: a control that signs out with a `GET`) it is listed
     as not measured, `page ouverte sur …/login et non sur …/app (1 ouverture(s) sur 2), une page de connexion — session de
     --storage-state refusée ou expirée ?`, and the pass is partial (code 3). Without the option the code is unchanged and a line

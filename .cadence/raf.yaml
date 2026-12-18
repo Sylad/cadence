@@ -7154,9 +7154,12 @@ lots:
     created: 2026-12-09
   - id: L1120
     title: "Bande du bas : « rien ne tourne : tu peux fermer » alors que des runs délégués vivent sur mini-blue et dark-blue (cadence L1003, L997, L1002) — la bande ne lit que cadence run --liste de la machine. Vécu 09-12 (capture de Sylvain : « la barre du bas a perdu la liste des tâches en cours »). Attendu : les runs délégués (moteur, dark-blue.sh, mini-blue-run.sh) comptés et nommés, avec leur machine ; « tu peux fermer » seulement si rien ne vit nulle part. Mesure : capture pendant un run délégué."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-09
+    review: { date: 2026-12-18, verdict: "conforme : revue auto 1ce5a08e3ce24a6f2332b0b75fa92bbf4477e09d (.cadence/revues/cadence-L1120.md), reporté sur main da1bf8cf0", commit: da1bf8cf0f2b09c72f32d175b295e30c123b5d12, time: "15:58" }
+    started: 2026-12-18
+    finished: 2026-12-18
   - id: L1121
     title: "Garde « hors ordre » de cadence run : ne pas désigner un projet que la machine courante ne peut pas lancer (délégué seulement, D-57 ; réservé à une autre machine) — vécu 09-12 18 h 37 : run alfred L4/t1 refusé sur Big-Blue au profit de cadence:L922, alors que cadence n'y est lancé qu'en délégation ; relance obligée avec --hors-ordre. Mesure : 0 refus hors ordre qui désigne un lot non lançable sur la machine (moteur.log / sorties de run)"
     status: todo

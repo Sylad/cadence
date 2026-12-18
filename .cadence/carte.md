@@ -1093,8 +1093,10 @@
 
 ## L1120 — la bande lit elle-même les autres machines (revue)
 
-- `plugins/cadence-hud/hooks/ailleurs.ts` (`withMachines`) : une lecture fraîche (< 15 min) de `hud.machines` remplace les runs pris aux relevés
-  (`moteur['releves']` du collecteur) pour sa machine et ajoute ses runs vivants ; une machine non lue va dans `nonLues` → ligne « ? », jamais verte.
+- `plugins/cadence-hud/hooks/ailleurs.ts` (`withMachines`) : une lecture fraîche (< 15 min) de `hud.machines` ajoute ses runs vivants (une fois : même id,
+  ou même lot et projet) ; elle ne remplace un run pris aux relevés (`moteur['releves']`) que si elle le liste (`tells` : même id, ou sans id même lot
+  et projet nommé des deux côtés) et n'est pas plus vieille que le relevé (2e revue). Une machine non lue va dans `nonLues` → ligne « ? », jamais verte.
+- L'id du run suit : `run` dans `runs`/`releves` du collecteur, `engineOf`, `EngineSeen` ; `asLot` (machines.ts) lit le lot d'une sous-tâche (`Q4/accueil-4`).
 - `machines-pane.tsx` : `pollMachines` (bande, 60 s, panneau fermé) et `refresh` (panneau, 30 s) partagent `readNow` (un seul tirage à la fois,
   une réponse plus vieille que le tableau n'écrase rien). Les noms de `hud.machines` doivent être ceux de `moteur:`.
 - Collecteur (`ENGINE_PY`) : un run relancé (autre id que celui que l'état a fini) compte ; un run en question ne compte pas ; relevé illisible → `illisible`.

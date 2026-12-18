@@ -153,7 +153,8 @@ export const startOfId = (id: string): number | null => {
 const asLot = (word: string | undefined): string | null => {
   let w = word ?? ''
   while (w && ':,.;)'.includes(w[w.length - 1]!)) w = w.slice(0, -1)
-  return /^[A-Z]+-?\d+$/.test(w) ? w : null
+  // 2e revue L1120 : le lot d'une sous-tâche (« Q4/accueil-4 ») est un lot
+  return /^[A-Z]+-?\d+(\/[A-Za-z0-9][\w-]*)?$/.test(w) ? w : null
 }
 
 /** Le lot qu'une demande cite : « Lot L996 … » n'importe où, sinon l'id qui ouvre sa première ligne (« L687 — … », « TYPO-1 : … ») ; null sans. */

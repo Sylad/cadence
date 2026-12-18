@@ -215,7 +215,8 @@ if os.path.exists(etat_moteur):
             continue
         if rid is None and isinstance(l.get('depot'), str) and (os.path.realpath(l['depot']), l['lot']) in local_repos:
             continue
-        moteur['runs'].append({'machine': l['machine'], 'projet': str(l.get('projet') or ''), 'lot': l['lot']})
+        avec_id = {'run': rid} if rid is not None else {}
+        moteur['runs'].append({'machine': l['machine'], 'projet': str(l.get('projet') or ''), 'lot': l['lot'], **avec_id})
 if moteur is None:
     moteur = {'runs': [], 'revues': 0, 'actif': False, 'at': None, 'illisible': False}
 # revue L1193 (17-12, défaut 1) : les runs ouverts du journal du moteur, sur toutes ses machines ; un run de cette machine qui est déjà un run vivant
@@ -284,8 +285,10 @@ for (machine, projet, lot, rid, t) in releves:
     if any(f is not None and f >= t and meme_run(rid, x) for (x, f) in du_moteur):
         continue
     deja.add(k)
-    moteur['runs'].append({'machine': machine, 'projet': projet, 'lot': lot})
-    pris_aux_releves.append({'machine': machine, 'projet': projet, 'lot': lot, 'at': t * 1000})
+    # 2e revue L1120 : l'id du run suit (la bande reconnaît par lui le run qu'une lecture de sa machine liste)
+    avec_id = {'run': rid} if rid is not None else {}
+    moteur['runs'].append({'machine': machine, 'projet': projet, 'lot': lot, **avec_id})
+    pris_aux_releves.append({'machine': machine, 'projet': projet, 'lot': lot, 'at': t * 1000, **avec_id})
     releve_at = t * 1000 if releve_at is None else min(releve_at, t * 1000)
 # revue L1120 : la bande remplace les runs pris aux relevés d'une machine qu'elle vient de lire (hud.machines) ; elle date alors par les autres sources
 moteur['releves'] = pris_aux_releves
@@ -306,13 +309,16 @@ if not moteur['actif'] and not os.path.exists(etat_moteur) and not moteur['runs'
     moteur = None
 `
 
+/** 2e revue L1120 : l'id d'un run quand sa source le donne (une chaîne non vide), rien sinon. */
+const idOf = (run: unknown): { run?: string } => (typeof run === 'string' && run !== '' ? { run } : {})
+
 /** Revue L1120 : les runs pris aux relevés, tels que le collecteur les date ; une entrée mal formée est ignorée ([] sans liste). */
 const relevesOf = (raw: unknown): NonNullable<EngineSeen['releves']> =>
   Array.isArray(raw)
     ? raw.filter((r): r is NonNullable<EngineSeen['releves']>[number] => {
       const x = r as Record<string, unknown> | null
       return typeof x === 'object' && x !== null && typeof x.machine === 'string' && typeof x.projet === 'string' && typeof x.lot === 'string' && typeof x.at === 'number'
-    }).map(r => ({ machine: r.machine, projet: r.projet, lot: r.lot, at: r.at }))
+    }).map(r => ({ machine: r.machine, projet: r.projet, lot: r.lot, at: r.at, ...idOf(r.run) }))
     : []
 
 /**
@@ -328,7 +334,7 @@ export const engineOf = (raw: unknown): EngineSeen | null => {
   const runs = o.runs.filter((r): r is EngineSeen['runs'][number] => {
     const run = r as { machine?: unknown; lot?: unknown } | null
     return typeof run === 'object' && run !== null && typeof run.machine === 'string' && typeof run.lot === 'string'
-  }).map(r => ({ machine: r.machine, projet: typeof r.projet === 'string' ? r.projet : '', lot: r.lot }))
+  }).map(r => ({ machine: r.machine, projet: typeof r.projet === 'string' ? r.projet : '', lot: r.lot, ...idOf(r.run) }))
   const releves = relevesOf(o.releves)
   return {
     runs,

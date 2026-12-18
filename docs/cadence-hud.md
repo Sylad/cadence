@@ -50,8 +50,12 @@ or a live run here already has it), and not when the journal or the engine state
 machine's runs are named on a line of their own, above the answer: `▶ sur dark-blue : cadence:L997 · cadence:L1002`. On 09-12 the band said
 `✓ rien ne tourne` while L1003, L997 and L1002 ran on mini-blue and dark-blue. Replayed by `test/hud-releves-l1120.test.ts` and
 `tests/hud-ailleurs-l1120.test.tsx`. Since the review of L1120, the band also reads the machines of `hud.machines` itself, panel closed, every
-60 s ([machines panel](#the-machines-panel-hud-machines-l996)): a reading under 15 min old replaces what the readings showed for that machine and adds its
-live runs (same machine, project and lot: counted once); a machine it could not read (unreachable, not read yet, reading too old) gives
+60 s ([machines panel](#the-machines-panel-hud-machines-l996)): a reading under 15 min old adds its
+live runs (same run id, or same machine, project and lot: counted once, so a sub-task `Q4/accueil-4` is not counted under its lot and again under its id) and
+replaces a run taken from the draws' readings only when it lists that very run (same id; without an id in the reading, same lot in the same named
+project) and is not older than the reading. A reading of `hud.machines` taken before the draw, or by a command that reads another repository only, erases
+nothing: the run stays until a draw or its 12 h retire it (counted too long, never too little). Without `hud.machines` in `cadence.yaml` the band reads no
+other machine: a run started there by hand is seen only at the next draw (declare each machine, its command printing `# <repository>` before each list); a machine it could not read (unreachable, not read yet, reading too old) gives
 `? machine non lue : mini-blue (…) : rien ne tourne ici, on ne sait pas ce qui y tourne`, never green. A run waiting on a question is not counted
 (it is closable). The names of `hud.machines` must be those of the `moteur:` key. Not seen: the Monitors of other Claude sessions, and a run started by hand since the last draw. What no longer runs comes **under** that line, grey and indented: the finished runs on one line
 grouped by state (`  ne tourne plus : interrompu eywa:TYPO-1 ×2 · intégré eywa:TYPO-1`), then the forgotten holds. The case of 20-11 (one live run, three
@@ -299,7 +303,7 @@ without a lot), its state in the words of the band, how long it has been running
 question its first line. **This machine** is what the band already reads every 5 s (the collector's runs, L687, which now carries the question text of a run
 in state `attente`) and the session's agents: no extra call. **The others** are read when the panel opens, then every 30 s while it is open; while it is closed the band reads them
 every 60 s for its « can I close? » line (L1120, one reading at a time, shared with the panel). Their runs come from the text of `cadence run --liste`: the id (its start time, UTC), the first word of
-the state, the request and its `  · ` notes; the lot is the one the request cites (`Lot L996 …`, or the id that opens it). A question of another machine shows
+the state, the request and its `  · ` notes; the lot is the one the request cites (`Lot L996 …`, `Lot Q4/accueil-4 …` for a sub-task, or the id that opens it). A question of another machine shows
 as `question en attente (texte sur la machine)`: `--liste` prints only its first line, in the note `cause : …` (L1137), which the panel does not read. Shown: the live runs first (running, or waiting for the quota with a process),
 then those waiting for a gesture started less than 7 days ago, then the integrated ones started less than 2 h ago; 6 per machine, then `… +N runs`.
 A reading that fails always has its own red line under an orange header, never an empty machine (L996/t1, t2): a command that exits non-zero says

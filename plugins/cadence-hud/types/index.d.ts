@@ -114,13 +114,13 @@ export type LeadHold = { label: string; since: string; expires: string }
  * (un passage qui tient le verrou, ou la boucle `moteur-boucle`), l'heure (ms) de l'état lu ; `illisible` : l'état existe mais ne se lit pas.
  */
 export type EngineSeen = {
-  runs: { machine: string; projet: string; lot: string }[]
+  runs: { machine: string; projet: string; lot: string; /** 2e revue L1120 : l'id du run, quand sa source le donne. */ run?: string }[]
   revues: number
   actif: boolean
   at: number | null
   illisible: boolean
   /** Revue L1120 : ceux des `runs` pris aux relevés gardés des tirages (runs-vus), avec l'heure (ms) de leur relevé ; une lecture fraîche de leur machine les remplace. */
-  releves?: { machine: string; projet: string; lot: string; at: number }[]
+  releves?: { machine: string; projet: string; lot: string; at: number; /** 2e revue L1120 : l'id du run, quand le relevé le donne. */ run?: string }[]
   /** Revue L1120 : l'heure (ms) des runs pris à l'état et au journal du moteur (null sans) : la date dite quand les relevés sont remplacés. */
   atHorsReleves?: number | null
   /** Revue L1120 : les machines de `hud.machines` que la bande n'a pas pu lire (pas encore lue, injoignable, lecture trop vieille), avec la raison. */

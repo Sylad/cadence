@@ -10,7 +10,10 @@ import { tempDir } from './helpers.js';
 
 // Le mod est hors du typecheck de cadence (tsconfig.json) : ses modules sont chargés à l'exécution, par une URL que tsc ne suit pas.
 const { COLLECTOR } = (await import(new URL('../plugins/cadence-hud/hooks/collect.ts', import.meta.url).href)) as { COLLECTOR: string };
-type Engine = { runs: { machine: string; projet: string; lot: string }[]; revues: number; actif: boolean; at: number | null; illisible: boolean };
+type Engine = {
+  runs: { machine: string; projet: string; lot: string; run?: string }[]; revues: number; actif: boolean; at: number | null; illisible: boolean;
+  releves?: { machine: string; projet: string; lot: string; at: number; run?: string }[];
+};
 const format = (await import(new URL('../plugins/cadence-hud/hooks/format.ts', import.meta.url).href)) as {
   closeLine: (r: Record<string, unknown>, stale?: number, now?: number) => { text: string; live: boolean };
   engineRunRows: (engine: Engine | null) => string[];
@@ -83,9 +86,9 @@ it('L1120 — le cas du 09-12 : trois runs lancés à la main (dark-blue.sh, min
   const moteur = collecte(home, cwd);
   expect(moteur).toMatchObject({ actif: false, illisible: false, revues: 0 });
   expect(moteur?.runs).toEqual([
-    { machine: 'dark-blue', projet: 'cadence', lot: 'L1003' },
+    { machine: 'dark-blue', projet: 'cadence', lot: 'L1003', run: 'r1003' },
     { machine: 'dark-blue', projet: 'cadence', lot: 'L997' },
-    { machine: 'mini-blue', projet: 'cadence', lot: 'L1002' },
+    { machine: 'mini-blue', projet: 'cadence', lot: 'L1002', run: 'r1002' },
   ]);
   // la date : celle du plus vieux relevé qui donne un run (sa lecture a commencé il y a 3 min)
   expect(Math.abs((moteur?.at ?? 0) - Date.parse(iso(3)))).toBeLessThan(5_000);
@@ -121,9 +124,9 @@ it('L1120 — un run n’est compté qu’une fois : déjà au journal ou à l�
   garder(home, 'MINI-BLUE', iso(2), [enCours('eywa:L40', 'y40'), enCours('eywa:L41', 'y41')]);
   const moteur = collecte(home, cwd, { CADENCE_HUD_JOURNAL: journal });
   expect(moteur?.runs).toEqual([
-    { machine: 'mini-blue', projet: 'eywa', lot: 'L40' },
+    { machine: 'mini-blue', projet: 'eywa', lot: 'L40', run: 'y40' },
     { machine: 'Dark-Blue', projet: 'cadence', lot: 'L1003' },
-    { machine: 'MINI-BLUE', projet: 'eywa', lot: 'L41' },
+    { machine: 'MINI-BLUE', projet: 'eywa', lot: 'L41', run: 'y41' },
   ]);
   expect(ligne(moteur)).toMatch(/^▶ tourne encore : 3 runs du moteur \(Dark-Blue 1, mini-blue 2\)$/);
   expect(format.engineRunRows(moteur)).toEqual(['▶ sur Dark-Blue : cadence:L1003', '▶ sur mini-blue : eywa:L40 · eywa:L41']);
@@ -214,7 +217,7 @@ it('revue L1120 — un run relancé (autre id) que l’état dit fini après le 
   });
   garder(home, 'dark-blue', iso(5), [enCours('cadence:L997', 'r2')]);
   const moteur = collecte(home, cwd);
-  expect(moteur?.runs).toEqual([{ machine: 'dark-blue', projet: 'cadence', lot: 'L997' }]);
+  expect(moteur?.runs).toEqual([{ machine: 'dark-blue', projet: 'cadence', lot: 'L997', run: 'r2' }]);
   expect(ligne(moteur)).toMatch(/^▶ tourne encore : 1 run du moteur \(dark-blue 1\)$/);
 });
 
@@ -239,7 +242,7 @@ it('revue L1120 — un run relancé à la main que le journal dit fermé après 
     lances: [{ projet: 'cadence', lot: 'L997', machine: 'dark-blue', a: iso(90), run: 'r1', fini: iso(2) }],
   });
   garder(home, 'dark-blue', iso(5), [enCours('cadence:L997', 'r2')]);
-  expect(collecte(home, cwd, { CADENCE_HUD_JOURNAL: journal })?.runs).toEqual([{ machine: 'dark-blue', projet: 'cadence', lot: 'L997' }]);
+  expect(collecte(home, cwd, { CADENCE_HUD_JOURNAL: journal })?.runs).toEqual([{ machine: 'dark-blue', projet: 'cadence', lot: 'L997', run: 'r2' }]);
 });
 
 // Revue L1120 (second avis, mineur 3) : le seul relevé d'une machine, illisible (coupé à l'écriture : « { »), était passé sans rien dire : ligne verte.
@@ -280,5 +283,21 @@ it('revue L1120 — un run arrêté sur une question n’est pas compté en cour
   ]);
   expect(vu?.runs[1]).not.toHaveProperty('question');
   const moteur = collecte(home, cwd);
-  expect(moteur?.runs).toEqual([{ machine: 'dark', projet: 'alpha', lot: 'L2' }]);
+  expect(moteur?.runs).toEqual([{ machine: 'dark', projet: 'alpha', lot: 'L2', run: 'r6' }]);
+});
+
+it('2e revue L1120 — l’id du run suit du relevé (et de l’état) jusqu’à la bande : `runs` et `releves` le portent, absent quand la source ne le donne pas', () => {
+  const { home, cwd } = lieux();
+  ecrireEtat(home, { refus: {}, trous: {}, questions: [], oublies: [], runsIgnores: [], lances: [{ projet: 'maritime-atlas', lot: 'Q4/accueil-4', machine: 'mini-blue', a: iso(20), run: '20261209150000-1' }] });
+  garder(home, 'dark-blue', iso(3), [enCours('cadence:L1003', 'r1003'), enCours('cadence:L997')]);
+  const moteur = collecte(home, cwd);
+  expect(moteur?.runs).toEqual([
+    { machine: 'mini-blue', projet: 'maritime-atlas', lot: 'Q4/accueil-4', run: '20261209150000-1' },
+    { machine: 'dark-blue', projet: 'cadence', lot: 'L1003', run: 'r1003' },
+    { machine: 'dark-blue', projet: 'cadence', lot: 'L997' },
+  ]);
+  expect(moteur?.releves?.map(({ at: _at, ...r }) => r)).toEqual([
+    { machine: 'dark-blue', projet: 'cadence', lot: 'L1003', run: 'r1003' },
+    { machine: 'dark-blue', projet: 'cadence', lot: 'L997' },
+  ]);
 });

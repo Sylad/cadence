@@ -83,9 +83,9 @@ it('L1193 — les runs du moteur sur toutes ses machines, sans ceux qui sont dé
   expect(out.moteur).toMatchObject({ revues: 0, actif: false, illisible: false });
   expect(out.moteur?.runs).toEqual([
     { machine: 'fixe', projet: 'cadence', lot: 'L1180' },
-    { machine: 'dark-blue', projet: 'cadence', lot: 'L1190' },
-    { machine: 'dark-blue', projet: 'cadence', lot: 'L1191' },
-    { machine: 'mini-blue', projet: 'eywa', lot: 'L40' },
+    { machine: 'dark-blue', projet: 'cadence', lot: 'L1190', run: 'x1' }, // 2e revue L1120 : un run porte son id
+    { machine: 'dark-blue', projet: 'cadence', lot: 'L1191', run: 'ici1' },
+    { machine: 'mini-blue', projet: 'eywa', lot: 'L40', run: 'y1' },
   ]);
   expect(typeof out.moteur?.at).toBe('number');
   expect(Math.abs((out.moteur?.at ?? 0) - Date.now())).toBeLessThan(60_000);

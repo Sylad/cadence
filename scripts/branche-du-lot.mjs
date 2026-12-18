@@ -69,6 +69,11 @@ export function lignesNonIntegre(e) {
 }
 
 /** Les références d'un run intégré (retirerRun de run.ts) : worktrees morts oubliés, sa branche, et la branche du lot si elle est encore la sienne. */
+/** L1235 : `f()`, et sur un refus `defaire()` avant de relever (cadence run : l'aiguillage du worktree refusé ne laisse ni worktree ni branche). */
+export function ouDefaire(f, defaire) {
+  try { return f(); } catch (x) { defaire(); throw x; }
+}
+
 export function retirerRefs(e) {
   essai(e.repo, 'worktree', 'prune');
   essai(e.repo, 'branch', '-D', e.branche);

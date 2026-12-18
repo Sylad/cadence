@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { parse } from 'yaml';
 import type { DefBras } from '../session/claude.js';
 import { lireReferences } from '../../../scripts/references.mjs';
-import { avecFigures, piecesALire, referencesALire } from '../../../scripts/pieces-run.mjs';
+import { avecDocAnalyse, avecFigures, piecesALire, referencesALire } from '../../../scripts/pieces-run.mjs';
 
 const BRIEFS = join(import.meta.dirname, '..', '..', 'briefs');
 export const BRAS_COMPLET: DefBras = { nom: 'sequence-v2d', modele: 'opus', brief: join(BRIEFS, 'bras-sequence-v2d.md'), settings: join(BRIEFS, 'settings-sequence-v2.json') };
@@ -38,8 +38,8 @@ export const referencesDuDepot = (repo: string, f = join(repo, 'cadence.yaml')):
  * (docs/etudes/temps-mode-complet-2026-12-02.md). L1017 : les images qu'une pièce cite aussi, le hook les exige. Sans pièce, la marque s'efface. */
 export const avecPiecesALire = (brief: string, pieces: string[]): string =>
   brief.replaceAll('{{A_LIRE}}', pieces.length ? ` ; ici : ${avecFigures(pieces).map((p) => `\`${p}\``).join(', ')}` : '');
-/** `pieces` : relatives au dépôt. Rend les pièces à lire (données d'abord, puis documents des références trouvées, existants). */
-export function aiguiller(demande: string, repo: string, pieces: string[], forcer = false): Aiguillage {
+/** `pieces` : relatives au dépôt. Rend les pièces à lire (données d'abord, puis documents des références trouvées, existants). L1235 : `lancement`, le contrôle avant le worktree et avant --fond, compte aussi la doc de cadence analyse que le run joindra. */
+export function aiguiller(demande: string, repo: string, pieces: string[], forcer = false, lancement?: { lot?: string }): Aiguillage {
   const refs = referencesDuDepot(repo);
   const texte = plat(demande), vus: { mot: string; docs: string[] }[] = [];
   for (const r of refs.run) {
@@ -47,7 +47,7 @@ export function aiguiller(demande: string, repo: string, pieces: string[], force
     if (mot) vus.push({ mot, docs: r.docs });
   }
   // L1067, L1068 : un document dossier devient ses fichiers (chemins absolus), comme une --piece, sous la même borne ; vide, il compte comme absent ; illisible, refusé
-  const { parDoc, tous: docs } = referencesALire(pieces, vus.flatMap((v) => v.docs), (x) => chemin(repo, x));
+  const { parDoc, tous: docs } = referencesALire(lancement ? avecDocAnalyse(repo, demande, lancement.lot, pieces) : pieces, vus, (x) => chemin(repo, x));
   const trouves = vus.map((v) => `${v.mot} → ${v.docs.flatMap((x) => parDoc.get(x) ?? []).join(', ') || 'aucun document présent'}`);
   const complet = forcer || pieces.length > 0 || trouves.length > 0;
   const raison = [forcer ? '--complet' : '', pieces.length ? `pièces données : ${pieces.join(', ')}` : '', ...trouves].filter(Boolean).join(' ; ');

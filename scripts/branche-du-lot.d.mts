@@ -14,3 +14,5 @@ export function lignesNonIntegre(e: RunGarde & { etat: string; tete?: string; wo
 export function retirerRefs(e: RunGarde): void;
 /** L'id d'un nouveau run : `idA(t)` à la première seconde depuis `t` (maintenant) dont l'id n'est ni déjà donné par ce processus ni le nom d'une branche `cadence/run-<id>`. */
 export function idRunLibre(repo: string, idA: (t: number) => string, t?: number): string;
+/** L1235 : `f()`, et sur un refus `defaire()` avant de relever. */
+export function ouDefaire<T>(f: () => T, defaire: () => void): T;

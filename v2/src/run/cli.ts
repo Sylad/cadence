@@ -125,7 +125,7 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
     const racine = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: io.cwd, encoding: 'utf8' }).trim();
     if (relire) return relireBrief({ repo: racine, demande: mots.join(' '), lot, pieces: piecesDuRun(racine, pieces), modele, env: io.env, out, err: io.err },
       { exec: exec ?? creerExecuteur('claude', 600_000), lire, lienHote: LIEN_HOTE }); // L1009 : ni worktree ni état
-    aiguiller(mots.join(' '), racine, piecesDuRun(racine, pieces)); // pièce ou référence refusée avant --fond (code 1), sinon un run --fond ne le dirait que dans son journal
+    aiguiller(mots.join(' '), racine, piecesDuRun(racine, pieces), false, { lot }); // pièce ou référence refusée avant --fond (code 1), sinon un run --fond ne le dirait que dans son journal
     garderLancement(racine, a, io, suivant); // L930 : un lancement hors de l'ordre priority: lève son refus (code 1) ; un run --fond est gardé avant de se détacher
     const modeleRaison = choix !== undefined ? '--modele' : io.env.CADENCE_RUN_MODELE ? 'CADENCE_RUN_MODELE' : undefined;
     const depart = { repo: io.cwd, demande: mots.join(' '), lot, modele: modeleRaison ? modele : undefined, modeleRaison, out };

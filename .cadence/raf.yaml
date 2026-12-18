@@ -7137,6 +7137,8 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-09
+    notes:
+      - { date: 2026-12-18, text: "18-12 12 h 05 (lead) : le revert 56a6a18 est partiel — la section « ## Projet en pause (L1117, D-59, revue) » de .cadence/carte.md (l. 1059) est restée sur main alors que son code est retiré. La reprise doit la mettre d'accord avec ce qu'elle livre (ou la retirer) ; la revue le vérifie. La livraison de cadence attend la revue conforme de cette reprise (garde pre-push, L1246)." }
   - id: L1118
     title: "Lister les projets du dossier et leur état (en pause, en cours, fini) sans le panneau /hud lots : une commande, par exemple cadence projets, qui lit la liste priority: et l'état de pause de L1117 (D-60)"
     status: done

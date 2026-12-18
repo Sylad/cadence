@@ -1,7 +1,7 @@
 // ── L712, L717, L1171 : la répartition de la hauteur du panneau des lots entre l'arbre, l'ordre des projets et les blocs secondaires ───────────
 import type { LotsRow } from '../types'
 import { orderNeedOf, tousClos } from './libelles'
-import { compteHors } from './hors-vue'
+import { formesHors } from './hors-vue'
 import { besoinArbre, buildPanel } from './lots'
 import type { Panel, PanelInput } from './lots'
 import { CEDENT, partage, partageAvecOrdre } from './partage'
@@ -27,20 +27,24 @@ export const repartition = (corps: number, input: Omit<PanelInput, 'height'> | u
   const orderNeed = orderNeedOf(input?.rows, client)
   if (!input) return { share: cede, ordered: false, orderNeed }
   const garde = cede.banc === 0 && tailles.banc > 0 ? partage(corps, besoinFinis, tailles, { banc: 1 }) : undefined
-  const sansOrdre = garde && arbreEntier(buildPanel({ ...input, height: hauteur(garde), finis: true })) ? garde : cede
+  const arbre = (h: Record<Bloc, number>) => buildPanel({ ...input, height: hauteur(h), finis: true })
+  const sansOrdre = garde && arbreEntier(arbre(garde)) && !bancPriveUnProjet(arbre(garde), arbre(cede)) ? garde : cede
   const avecOrdre = partageAvecOrdre(corps, besoinArbre(input, corps), orderNeed, tailles)
-  const sans = buildPanel({ ...input, height: hauteur(sansOrdre), finis: true })
+  const sans = arbre(sansOrdre)
   if (avecOrdre && ordreTient(buildPanel({ ...input, height: hauteur(avecOrdre) - orderNeed }), input, sans)) {
     return { share: avecOrdre, ordered: true, orderNeed }
   }
   return { share: sansOrdre, ordered: false, orderNeed }
 }
 
-/**
- * L'arbre que garde le banc replié (L717) : une ligne au moins, aucun lot en cours absent, aucun projet fini sans sa ligne (L1171).
- * Un projet ouvert absent (L1119) ne fait pas céder le banc : il est compté sous l'arbre, et le verdict du banc reste à 6 lignes (L717).
- */
+/** L'arbre que garde le banc replié (L717) : une ligne au moins, aucun lot en cours absent, aucun projet fini sans sa ligne (L1171). */
 const arbreEntier = (panel: Panel): boolean => panel.lines.length > 0 && panel.enCours === 0 && panel.closHors === 0
+
+/**
+ * 2e revue L1119 (Claude 1) : la ligne repliée du banc cède aussi quand elle seule prive un projet ouvert ou illisible de sa ligne : avec elle (`garde`) un projet est
+ * compté sous l'arbre, sans elle (`cede`) chaque projet a la sienne. Si des projets manquent encore sans elle, le verdict du banc reste (L717, 13 projets dans 6 lignes).
+ */
+const bancPriveUnProjet = (garde: Panel, cede: Panel): boolean => projetsAbsents(garde) > 0 && projetsAbsents(cede) === 0
 
 /** L1119 : les projets à lots ou illisibles dont la ligne n'a pas tenu dans l'arbre sans l'ordre des projets. */
 export const projetsAbsents = (panel: Pick<Panel, 'projetsHors'>): number => panel.projetsHors.ouverts + panel.projetsHors.illisibles
@@ -74,13 +78,14 @@ const projetsAvecUnLot = (panel: Panel): Set<string> => {
 export const pasLaPlace = (panel: Panel, rows: readonly LotsRow[], columns = Infinity): string | undefined => {
   if (aucunLot(rows) || panel.lines.some(l => l.kind !== 'project' || !l.clos)) return undefined
   const apres = ' : agrandir le panneau.'
-  if (panel.enCours + panel.closHors + projetsAbsents(panel) === 0) return `Pas la place de montrer un lot${apres}`
+  if (panel.enCours + panel.closHors + projetsAbsents(panel) + panel.dossierHors === 0) return `Pas la place de montrer un lot${apres}`
   // L1205 : les projets finis que l'arbre montre gardent leur ligne au-dessus du message, seuls ceux qui n'ont pas tenu sont comptés (closHors) ;
-  // revue L1119 : dans la largeur du panneau, une forme plus courte (des comptes, puis de « Pas la place ») plutôt qu'un compte ou « agrandir le panneau » coupé
-  const hors = { more: panel.enCours, enCours: panel.enCours, closHors: panel.closHors, projetsHors: panel.projetsHors }
-  const dit = (avant: string, largeur: number) => `${avant} (${compteHors(hors, largeur - avant.length - apres.length - 3)})${apres}`
-  const long = dit('Pas la place de montrer un lot', columns)
-  return long.length <= columns ? long : dit('Pas la place', columns)
+  // revue L1119 : dans la largeur du panneau, une forme plus courte plutôt qu'un compte ou « agrandir le panneau » coupé. Les comptes d'abord (2e revue, Codex 2 :
+  // de 70 à 80 colonnes, « Pas la place de montrer un lot » revenait au prix de l'état des projets) : la forme la plus longue des comptes qui tient avec l'un des
+  // deux débuts, le long de préférence ; élargir le panneau ne retire donc jamais un mot aux comptes.
+  const formes = formesHors({ ...panel, more: panel.enCours }) // les lots en cours seuls : aucun lot n'est dessiné, « de plus » ne dirait rien
+  const essais = formes.flatMap(f => ['Pas la place de montrer un lot', 'Pas la place'].map(avant => `${avant} (${f})${apres}`))
+  return essais.find(x => x.length <= columns) ?? essais.reduce((a, c) => (c.length < a.length ? c : a))
 }
 
 /** Un dossier dont aucun projet n'a de lot non clos ni d'erreur : « aucun lot » se dit, sous les lignes de ses projets finis (L1171). */

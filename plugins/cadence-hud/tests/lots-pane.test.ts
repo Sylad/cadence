@@ -1755,7 +1755,11 @@ for (const [verdict, banc, attendu] of [
       expect(text.match(/^Banc/gm)?.length ?? 0).toBeLessThanOrEqual(1)
       // le banc ne cède sa ligne repliée qu'à un arbre qui n'a pas sa part (L712, suite de revue de L717) : ici, de 6 à 50 lignes, l'arbre l'a toujours
       expect({ rows, ...vue(text) }).toEqual({ rows, caches: 0, place: false })
-      expect({ rows, verdict: entier || text.match(attendu)?.length === 1 }).toEqual({ rows, verdict: true })
+      // 2e revue L1119 (Claude 1) : à 17 lignes, la ligne du banc prenait seule celle du treizième projet (« +1 projet ouvert non affiché ») ; elle la lui cède,
+      // à cette hauteur seulement (à 16 il en manquerait un même sans elle, à 18 les deux tiennent)
+      const absents = text.match(/\+(\d+) projets? ouverts? non affichés?/)?.[1] ?? '0'
+      expect({ rows, verdict: entier || text.match(attendu)?.length === 1, absents: rows <= 17 ? absents : '0' }).toEqual({ rows, verdict: rows !== 17, absents: rows === 17 ? '0' : absents })
+      if (rows === 16) expect(absents).toBe('2') // sans la ligne du banc il en manquerait encore un : le verdict reste
     }
   })
 
@@ -2138,4 +2142,22 @@ test('L1119 (Codex 1) — terminal de 86 colonnes et 11 lignes, seize projets : 
   expect(pied).toMatch(/^… hors vue : \d+ lots? en cours · \d+ autres? lots? · projets : \d+ ouverts, 6 tous clos$/)
   // assez large : la forme longue, la même que dans les tests d'avant
   expect(await dessin(140)).toMatch(/^… \+\d+ lots? en cours non affichés? · \+\d+ lots? de plus · \+\d+ projets ouverts non affichés · \+6 projets tous clos non affichés$/)
+})
+
+// ── 2e revue L1119 (Claude 2) : l'erreur du cadence.yaml du dossier ne disparaît pas sans un mot ──
+
+test('L1119 (2e revue, Claude 2) — cadence.yaml du dossier en erreur et un projet à un lot, de 1 à 14 lignes : l’erreur est dessinée, ou la ligne qui manque la compte', async ($, on) => {
+  const tour = [{ project: 'cadence.yaml', error: 'priority invalide' }, row('app', [lot('A1')])]
+  const s = await session($, on, { tour: () => ({ exitCode: 0, stdout: JSON.stringify(tour) }) })
+  await s.hud('lots')
+  const vus = new Set<string>()
+  for (let rows = 1; rows <= 14; rows++) {
+    const { text } = await s.draw(95, rows)
+    const dessinee = /priority invalide/.test(text)
+    const comptee = /\+1 erreur de cadence\.yaml non affichée/.test(text)
+    // l'une ou l'autre, jamais les deux (comptée seulement quand elle manque)
+    expect({ rows, dessinee, comptee }).toEqual({ rows, dessinee: !comptee, comptee: !dessinee })
+    vus.add(dessinee ? 'dessinee' : 'comptee')
+  }
+  expect([...vus].sort()).toEqual(['comptee', 'dessinee'])
 })

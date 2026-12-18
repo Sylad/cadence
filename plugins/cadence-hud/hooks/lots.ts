@@ -296,6 +296,7 @@ export type Panel = {
   /** L1171 : les lignes de projets sans lot non clos (finis) qui n'ont pas tenu : la ligne horsVue les compte */ closHors: number
   /** L1119 : sans l'ordre des projets (`finis`), les lignes de projets à lots non clos (`ouverts`) ou illisibles qui n'ont pas tenu : la ligne horsVue les compte aussi ;
    *  avec l'ordre, toujours 0 (chaque projet y a sa ligne) */ projetsHors: { ouverts: number; illisibles: number }
+  /** 2e revue L1119 : 1 quand la ligne d'erreur du cadence.yaml du dossier n'a pas tenu (elle n'est pas un projet, l'ordre des projets ne la montre pas non plus) */ dossierHors: number
 }
 
 /** Le lot d'un run : le projet du run est le nom du dossier du projet du tour (« apps/ol » ↔ « ol »). */
@@ -490,7 +491,7 @@ export const buildPanel = (input: PanelInput): Panel => {
 
   const room = Math.max(1, input.height - 2)
   const total = lines.reduce((n, l) => n + l.height, 0)
-  if (total <= room) return { lines: strip(lines), more: 0, enCours: 0, closHors: 0, projetsHors: { ouverts: 0, illisibles: 0 } }
+  if (total <= room) return { lines: strip(lines), more: 0, enCours: 0, closHors: 0, projetsHors: { ouverts: 0, illisibles: 0 }, dossierHors: 0 }
   // L1205 : sans l'ordre des projets (`finis`), toute ligne de projet porte sa barre ; un projet déplié que la coupure traverse la garde, ses lots comptés dans « … +N »
   const isFoldedLine = (l: PanelLine) => l.kind === 'project' && (!!l.folded || !!l.clos || !!input.finis)
   const tail = (from: number) => lines.slice(from).filter(isFoldedLine) // les projets repliés (et finis, L1171) après la coupure gardent leur ligne
@@ -501,6 +502,8 @@ export const buildPanel = (input: PanelInput): Panel => {
     // l'erreur du cadence.yaml du dossier a une ligne d'erreur dans l'arbre sans être un projet (projectsOf) : jamais comptée comme un projet illisible (revue L1119, Codex 2)
     return { ouverts: absents.filter(l => !l.error).length, illisibles: absents.filter(l => !!l.error && !estLeDossier(l)).length }
   }
+  const dossierHors = (montrees: ReadonlySet<number>) => lines.filter((l, i) => l.kind === 'project' && estLeDossier(l) && !montrees.has(i)).length
+  const hors = (vues: ReadonlySet<number>) => ({ closHors: closHors(vues), projetsHors: projetsHors(vues), dossierHors: dossierHors(vues) })
   // la ligne qui garde sa place quand la coupure traverse un projet, jamais coupée avec ses lots : le bouton « + N lots » / « moins » (après un lot gardé)
   const reserved = (n: number) => {
     const last = lines[n - 1]
@@ -526,14 +529,14 @@ export const buildPanel = (input: PanelInput): Panel => {
   const montrees = new Set(fits.map(l => lines.indexOf(l)))
   const coupes = cutLots + droppedLots + cutButtons
   if (meta.every((m, i) => !m.prio || montrees.has(i))) {
-    return { lines: strip(fits), more: coupes, enCours: enCoursHors(meta, montrees), closHors: closHors(montrees), projetsHors: projetsHors(montrees) }
+    return { lines: strip(fits), more: coupes, enCours: enCoursHors(meta, montrees), ...hors(montrees) }
   }
 
   // la coupe laisserait un lot en cours sans ligne (L712, D-20) : les lots en cours d'abord, puis le reste ; ce qui manque est compté
   const { pris } = enCoursDAbord(lines, meta, room - 1, false, input.finis)
   const absents = lines.filter((_, i) => !pris.has(i))
   const more = absents.reduce((n, l) => n + (l.kind === 'lot' ? 1 + hides(l) : l.kind === 'project' ? (l.folded ? l.count : 0) : hides(l)), 0)
-  return { lines: strip(lines.filter((_, i) => pris.has(i))), more, enCours: enCoursHors(meta, pris), closHors: closHors(pris), projetsHors: projetsHors(pris) }
+  return { lines: strip(lines.filter((_, i) => pris.has(i))), more, enCours: enCoursHors(meta, pris), ...hors(pris) }
 }
 
 export { horsVue } from './hors-vue' // L1119 : la ligne de pied vit dans son module (borne max-lines de lots.ts)

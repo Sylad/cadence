@@ -5,8 +5,8 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { executerRun, repondreRun, type Etat } from '../src/run/run.js';
-import { garderCommits, nomBrancheLot, poserBrancheLot, type RunGarde } from '../../scripts/branche-du-lot.mjs';
+import { executerRun, nouvelIdRun, repondreRun, type Etat } from '../src/run/run.js';
+import { garderCommits, idRunLibre, nomBrancheLot, poserBrancheLot, type RunGarde } from '../../scripts/branche-du-lot.mjs';
 import { commite, depot, fauxClaude, git, io } from './run-outils.js';
 
 const ID = ['-c', 'user.email=t@t', '-c', 'user.name=t'];
@@ -98,6 +98,15 @@ describe('cadence run : commits d\'un refus d\'intégration sur run/<lot> (L1114
 });
 
 describe('branche du lot : écritures concurrentes et noms (L1114)', () => {
+  it('id d\'un nouveau run : deux runs du même processus dans la même seconde, ou une branche cadence/run-<id> déjà là, ont des ids distincts', () => {
+    const repo = depot(), t = Date.parse('2026-12-17T17:29:50Z'), idA = (x: number) => nouvelIdRun(4242, new Date(x));
+    const a = idRunLibre(repo, idA, t), b = idRunLibre(repo, idA, t);
+    expect(a).toBe('20261217172950-4242');
+    expect(b).toBe('20261217172951-4242'); // déjà donné par ce processus : la seconde suivante
+    git(repo, 'branch', 'cadence/run-20261217180000-4242'); // un autre (même pid, réutilisé) l'a laissée
+    expect(idRunLibre(repo, idA, Date.parse('2026-12-17T18:00:00Z'))).toBe('20261217180001-4242');
+  });
+
   const run = (repo: string, lot: string, id = '20261217000000-1') => ({ repo, id, lot, cible: 'main', base: git(repo, 'rev-parse', 'main'), branche: `cadence/run-${id}` });
 
   it('deux lots qui se réduisent au même nom (L4/t1, L4-t1) : le second ne déplace pas la branche du premier', () => {

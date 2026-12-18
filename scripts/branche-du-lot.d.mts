@@ -12,3 +12,5 @@ export function garderCommits(e: RunGarde, tete: string): string | null;
 export function lignesNonIntegre(e: RunGarde & { etat: string; tete?: string; worktree: string; fichier: string }): string[];
 /** Les références d'un run intégré : prune des worktrees, sa branche, et la branche du lot si elle est encore la sienne. */
 export function retirerRefs(e: RunGarde): void;
+/** L'id d'un nouveau run : `idA(t)` à la première seconde depuis `t` (maintenant) dont l'id n'est ni déjà donné par ce processus ni le nom d'une branche `cadence/run-<id>`. */
+export function idRunLibre(repo: string, idA: (t: number) => string, t?: number): string;

@@ -33,7 +33,7 @@ import { ligneNouveautes, lotVisible } from '../../../scripts/nouveautes-du-run.
 import { arretMaquette, consignesLotVisible, noterNouveautes, reponseMaquette, type Maquette } from './lot-visible.js'; // Nouveautés (L794), maquette d'un écran neuf (L875)
 import { appliquerAttente, sousTachesDesCommits, sousTachesDuRun, type EtatAttente } from '../../../scripts/attente-fin-run.mjs'; // sous_taches et attente_restee de l'état
 import { avancerSurDerives, commiterStart, lignesDerives } from './derives.js'; import { passeCorrection } from './correction.js'; import { relaiDuDetail } from './relais.js'; // un fichier dérivé du plan n'empêche pas l'intégration ; commit de départ du lot
-import { gitAvecReessai, sousVerrouIntegration } from './integration.js'; import { lignesNonIntegre, retirerRefs } from '../../../scripts/branche-du-lot.mjs'; // intégration sérialisée par dépôt, verrou git réessayé
+import { gitAvecReessai, sousVerrouIntegration } from './integration.js'; import { idRunLibre, lignesNonIntegre, retirerRefs } from '../../../scripts/branche-du-lot.mjs'; // intégration sérialisée par dépôt, verrou git réessayé
 import { finBoucle, optionsBoucle, passeBoucle, repriseBoucle, type Boucle } from './boucle.js'; // L947 : revue, correction, verdicts, livraison et QA enchaînés (run.loop)
 import { cleRun, copierDeps, liensDuDepot } from './deps.js'; import { connaissancesDuRun } from '../../../scripts/connaissances-run.mjs'; // node_modules et .venv liés en dur dans le worktree ; L1016 : les pièges vécus du projet
 import { argsUnion, attributsUnion, ligneUnion, rebaseUnion, recouvrent, unionsARelire } from './union.js'; // carte, notes de version et run.union fusionnés par union au rebase
@@ -473,7 +473,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   referencesDuDepot(repo); const pieces = piecesDuRun(repo, a.pieces); aiguiller(a.demande, repo, pieces); // references: mal formée refusée avant le worktree, comme un modèle inconnu, une pièce ou une référence illisible, au-delà de la borne aussi (L1068) ; les autres en chemins absolus de l'arbre principal (ce que la session lit), dossier et glob développés en leurs fichiers (le hook ne compte qu'un chemin exact)
   if (a.registre && a.registre !== 'humaine') entreeCommitee(repo, a.registre);
   optionsBoucle(repo); liensDuDepot(repo, cadenceYaml(repo)); // L947 : run.loop mal formée refusée avant le worktree ; L1116 : run.links aussi
-  const id = a.id ?? nouvelIdRun();
+  const id = a.id ?? idRunLibre(repo, (t) => nouvelIdRun(process.pid, new Date(t))); // deux runs du même processus dans la même seconde : ids distincts
   if (!ID_RUN.test(id)) throw new Error(`cadence run : id de run mal formé : ${id}`);
   const runs = dossierRuns(repo), worktree = cheminWorktree(repo, runs, `${basename(repo)}-${id}`); // hors du dépôt avec run.worktreeOutside (run.session validé aussi) ; état, verrou, journal dans runs
   // Opus par défaut, Fable à la 3e passe de correction du lot ou après deux revues non conformes (runs précédents du lot, revues de code et UX du plan) ;

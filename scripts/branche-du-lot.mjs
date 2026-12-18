@@ -74,3 +74,14 @@ export function retirerRefs(e) {
   essai(e.repo, 'branch', '-D', e.branche);
   retirer(e.repo, e.branche_lot);
 }
+
+const idsDonnes = new Set();
+/** L'id d'un nouveau run : `idA(t)` à partir de maintenant, la seconde suivante tant que l'id est déjà donné par ce processus ou que sa branche
+ * `cadence/run-<id>` existe. L'id est l'heure à la seconde et le pid : deux runs lancés par un même processus dans la même seconde (un lanceur,
+ * les tests) prendraient sinon la même branche, et `git worktree add -b` refuserait le second. */
+export function idRunLibre(repo, idA, t = Date.now()) {
+  for (;; t += 1000) {
+    const id = idA(t);
+    if (!idsDonnes.has(id) && !lire(repo, `refs/heads/cadence/run-${id}`)) { idsDonnes.add(id); return id; }
+  }
+}

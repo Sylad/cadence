@@ -140,36 +140,63 @@ function paires(requete) {
 }
 
 /**
- * L1229 : une valeur qui est une route de connexion, et non un mot qui la contient (`login-history`, `login_logs`) : le mot lui-même, ou le
- * dernier segment d'un chemin (`site/login`, `/login/`), d'un nom pointé (`user.login`) ou d'un fichier (`login.php`).
+ * L1229 : une valeur qui est une route de connexion, et non un mot qui la contient (`login-history`, `login_logs`, `last-login`). On prend le
+ * chemin de la valeur sans sa requête, son ancre ni ses paramètres `;` (`/login?lang=fr`, `/login;jsessionid=…`), son dernier segment en
+ * sautant les segments de vue finaux (`login/index`), sans extension de page web (`login.php`, `login.xhtml`, `login.jsf`), puis la dernière
+ * partie d'un nom pointé (`user.login`) : elle est le mot, précédé au besoin d'un préfixe de portail ou d'un autre mot (`user_login`,
+ * `account-login`, `dologin`, `sso_login`) et suivi au besoin d'un suffixe de vue (`login-form`, `login_page`, `signin-step1`).
+ * Revue de dd1081d : `.xhtml`, `?lang=fr`, `user_login`, `login/index` donnaient « même page ».
  */
-const MOT_CONNEXION = /^(login|log-in|logon|signin|sign-in|sign_in|connexion|se-connecter|auth|oauth2?|sso|openid-connect|authorize)$/i;
+const MOT = 'login|log-in|logon|signin|sign-in|sign_in|connexion|se-connecter|auth|oauth2?|sso|openid-connect|authorize';
+const SUFFIXES_VUE = 'form|page|index|default|view|screen|main|box|step\\d*';
+const PREFIXES = 'users?|accounts?|members?|customers?|clients?|admin|portal|site|my|do|show|process|submit';
+const ROUTE_CONNEXION = new RegExp(`^(?:(?:${PREFIXES}|${MOT})[-_]?)*(?:${MOT})(?:[-_]?(?:${SUFFIXES_VUE}))*$`, 'i');
+const SEGMENT_DE_VUE = new RegExp(`^(?:${SUFFIXES_VUE})$`, 'i');
+const EXTENSIONS_WEB = ['php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'htm', 'html', 'shtml', 'xhtml', 'xht', 'asp', 'aspx', 'ashx',
+  'asmx', 'axd', 'jsp', 'jspx', 'jsf', 'faces', 'do', 'action', 'cgi', 'fcgi', 'pl', 'py', 'rb', 'cfm', 'cfml', 'nsf'];
+const EXTENSION_WEB = new RegExp(`\\.(?:${EXTENSIONS_WEB.join('|')})$`, 'i');
 function routeConnexion(v) {
-  const segment = sansBarres(v).split('/').pop().replace(/\.(php\d?|html?|aspx?|jsp|do|action|cgi|pl)$/, '');
-  return MOT_CONNEXION.test(segment.split('.').pop());
+  const segments = sansBarres(v.split(/[?#;]/)[0]).split('/');
+  while (segments.length > 1 && SEGMENT_DE_VUE.test(segments.at(-1))) segments.pop();
+  return ROUTE_CONNEXION.test(segments.at(-1).replace(EXTENSION_WEB, '').split('.').pop());
 }
 
-/** L1229 : une clé qui dit où revenir après la connexion (`redirect`, `returnUrl`, `return_to`, `next`…), `_` et `-` ignorés. */
-const CLES_RETOUR = new Set(['redirect', 'redirectto', 'redirecturi', 'redirecturl', 'return', 'returnto', 'returnurl', 'returnpath', 'next',
-  'nexturl', 'continue', 'goto', 'destination']);
-const cleDeRetour = (k) => CLES_RETOUR.has(k.replace(/[-_]/g, ''));
+/**
+ * L1229 : une clé qui dit où revenir après la connexion, `_` et `-` ignorés : une famille (`redirect`, `return`, `back`, `next`, `continue`,
+ * `goto`, `destination`, `forward`, `came_from`, `callback`, `service`), seule ou suivie de `to`, `url`, `uri`, `path`, `page`, `link`
+ * (`returnUri`, `return_uri`, `backUrl`) ; `success`, `from`, `target`, `after` seulement avec ce suffixe (`success_url`, `from_url`), et
+ * `after_login`. Revue de dd1081d : `returnUri`, `return_uri`, `backUrl` n'en étaient pas.
+ */
+const SUFFIXES_RETOUR = 'to|url|uri|path|page|link';
+const CLE_RETOUR = new RegExp(`^(?:(?:redirect|redir|return|back|next|continue|goto|destination|dest|forward|camefrom|callback|service)`
+  + `(?:${SUFFIXES_RETOUR})?|(?:success|from|target|after)(?:${SUFFIXES_RETOUR})|afterlogin)$`);
+const cleDeRetour = (k) => CLE_RETOUR.test(k.replace(/[-_]/g, ''));
+
+/**
+ * L1229 (revue de dd1081d) : une valeur de retour est une adresse — un chemin (`/app`, `./app`, `app/liste`), une URL (`https://…`) ou une page
+ * (`index.php?a=1`) — et non une pagination (`?next=2`, `?next=abc`), qui ne dit pas où revenir.
+ */
+const adresse = (v) => /^[a-z][a-z0-9+.-]*:\/\//.test(v) || v.includes('/') || EXTENSION_WEB.test(v.split(/[?#;]/)[0]);
 
 /**
  * L1220, L1229 : les paires de la requête de `u` (et de celle de sa route de fragment) que la demandée ne portait pas, rangées en deux : `route`
- * vrai quand elles routent vers la connexion — une clé de routage dont la valeur est une route de connexion (`?action=login`, `?task=user.login`)
- * ou la clé seule, sans valeur, qui l'est (`?login`, `?signin=`) ; un mot qui ne fait que la contenir (`?view=login-history`, `?login-success`)
- * ne route que si une paire nouvelle dit où revenir (`?action=login-form&redirect=%2Fapp`) — ; `nom` vrai quand une clé ou une valeur la
- * nomme (`?login=success`, `?from=login`, `?view=login-history` compris). `route` implique `nom`.
+ * vrai quand elles routent vers la connexion — une clé de routage dont la valeur est une route de connexion (`?action=login`, `?task=user.login`,
+ * `?page=login.xhtml`, `?route=%2Flogin%3Flang%3Dfr`, `?task=user_login`) ou la clé seule, sans valeur, qui l'est (`?login`, `?signin=`) ; un
+ * mot qui ne fait que la contenir (`?view=login-history`, `?login-success`) ne route que si une paire nouvelle dit où revenir, vers une adresse
+ * (`?action=login-history&return_uri=%2Fapp`, pas `&next=2`) — ; `nom` vrai quand une clé ou une valeur la nomme (`?login=success`,
+ * `?from=login`, `?view=login-history` compris) ou que la requête route. `route` implique `nom`.
  */
 function requeteConnexion(a, fa, b, fb) {
   // JSON et non `k=v` : une clé ou une valeur décodée peut contenir `=` (`?a%3Db=c` et `?a=b%3Dc` ne sont pas la même paire)
   const avant = new Set([...paires(a.search), ...paires(fa.requete)].map((p) => JSON.stringify(p)));
   const nouvelles = [...paires(b.search), ...paires(fb.requete)].filter((p) => !avant.has(JSON.stringify(p)));
-  const nom = nouvelles.filter(([k, v]) => MOTS_CONNEXION.test(k) || MOTS_CONNEXION.test(v));
-  const vraie = nom.some(([k, v]) => (v === '' && routeConnexion(k)) || (cleDeRoute(k) && routeConnexion(v)));
-  const composee = nom.some(([k, v]) => (v === '' && MOTS_CONNEXION.test(k)) || (cleDeRoute(k) && MOTS_CONNEXION.test(v)));
-  const retour = nouvelles.some(([k, v]) => cleDeRetour(k) && v.trim() !== '');
-  return { route: vraie || (composee && retour), nom: nom.length > 0 };
+  const nom = nouvelles.some(([k, v]) => MOTS_CONNEXION.test(k) || MOTS_CONNEXION.test(v));
+  // sur toutes les paires nouvelles : `?action=dologin` route sans que MOTS_CONNEXION, borné par des séparateurs, y lise le mot
+  const vraie = nouvelles.some(([k, v]) => (v === '' && routeConnexion(k)) || (cleDeRoute(k) && routeConnexion(v)));
+  const composee = nouvelles.some(([k, v]) => (v === '' && MOTS_CONNEXION.test(k)) || (cleDeRoute(k) && MOTS_CONNEXION.test(v)));
+  const retour = nouvelles.some(([k, v]) => cleDeRetour(k) && adresse(v.trim()));
+  const route = vraie || (composee && retour);
+  return { route, nom: route || nom };
 }
 
 /**

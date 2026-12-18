@@ -139,8 +139,12 @@ before the page opens. The path is relative to the current folder.
     by a signed-in page, `?from=login`);
   - **a sign-in page**: another page whose host, path or anchor route names it (`/login`, `/signin`, `/connexion`, `/auth`,
     `/oauth2/authorize`, `/sso`, `login.…`, `#/login`), or that shows a visible password field; or the same page with a new query that
-    routes to it, password field or not (a routing key, `action`, `do`, `mode`, `view`, `task`, `module`, `page`…, whose value names
-    sign-in, or a bare `?login`: `index.php?action=login` asking for the address first), or that names it and a visible password field.
+    routes to it, password field or not (a routing key, `action`, `do`, `mode`, `view`, `task`, `module`, `page`…, whose value is a
+    sign-in route, or a bare `?login`: `index.php?action=login` asking for the address first). A route is the word itself or the last
+    segment of a path, dotted name or file (`site/login`, `user.login`, `login.php`); a word that only contains it (`?view=login-history`,
+    `?page=login-logs`, `?login-success`, a signed-in page) routes only next to a new return parameter (`redirect`, `returnUrl`,
+    `return_to`, `next`, `continue`, `goto`…: `?action=login-form&redirect=%2Fapp`). A new query that names sign-in in any other way
+    counts with a visible password field.
     With `--storage-state` (a session refused or expired, or lost during the pass: a control that signs out with a `GET`) it is listed
     as not measured, `page ouverte sur …/login et non sur …/app (1 ouverture(s) sur 2), une page de connexion — session de
     --storage-state refusée ou expirée ?`, and the pass is partial (code 3). Without the option the code is unchanged and a line

@@ -140,17 +140,36 @@ function paires(requete) {
 }
 
 /**
- * L1220 : les paires de la requête de `u` (et de celle de sa route de fragment) que la demandée ne portait pas, rangées en deux : `route` celles
- * qui routent vers la connexion (une clé de routage dont la valeur la nomme, `?action=login`, ou la clé seule sans valeur, `?login`, `?signin=`),
- * `nom` toutes celles dont la clé ou la valeur la nomme (`?login=success`, `?from=login` comprises). `route` est toujours dans `nom`.
+ * L1229 : une valeur qui est une route de connexion, et non un mot qui la contient (`login-history`, `login_logs`) : le mot lui-même, ou le
+ * dernier segment d'un chemin (`site/login`, `/login/`), d'un nom pointé (`user.login`) ou d'un fichier (`login.php`).
+ */
+const MOT_CONNEXION = /^(login|log-in|logon|signin|sign-in|sign_in|connexion|se-connecter|auth|oauth2?|sso|openid-connect|authorize)$/i;
+function routeConnexion(v) {
+  const segment = sansBarres(v).split('/').pop().replace(/\.(php\d?|html?|aspx?|jsp|do|action|cgi|pl)$/, '');
+  return MOT_CONNEXION.test(segment.split('.').pop());
+}
+
+/** L1229 : une clé qui dit où revenir après la connexion (`redirect`, `returnUrl`, `return_to`, `next`…), `_` et `-` ignorés. */
+const CLES_RETOUR = new Set(['redirect', 'redirectto', 'redirecturi', 'redirecturl', 'return', 'returnto', 'returnurl', 'returnpath', 'next',
+  'nexturl', 'continue', 'goto', 'destination']);
+const cleDeRetour = (k) => CLES_RETOUR.has(k.replace(/[-_]/g, ''));
+
+/**
+ * L1220, L1229 : les paires de la requête de `u` (et de celle de sa route de fragment) que la demandée ne portait pas, rangées en deux : `route`
+ * vrai quand elles routent vers la connexion — une clé de routage dont la valeur est une route de connexion (`?action=login`, `?task=user.login`)
+ * ou la clé seule, sans valeur, qui l'est (`?login`, `?signin=`) ; un mot qui ne fait que la contenir (`?view=login-history`, `?login-success`)
+ * ne route que si une paire nouvelle dit où revenir (`?action=login-form&redirect=%2Fapp`) — ; `nom` vrai quand une clé ou une valeur la
+ * nomme (`?login=success`, `?from=login`, `?view=login-history` compris). `route` implique `nom`.
  */
 function requeteConnexion(a, fa, b, fb) {
   // JSON et non `k=v` : une clé ou une valeur décodée peut contenir `=` (`?a%3Db=c` et `?a=b%3Dc` ne sont pas la même paire)
   const avant = new Set([...paires(a.search), ...paires(fa.requete)].map((p) => JSON.stringify(p)));
   const nouvelles = [...paires(b.search), ...paires(fb.requete)].filter((p) => !avant.has(JSON.stringify(p)));
   const nom = nouvelles.filter(([k, v]) => MOTS_CONNEXION.test(k) || MOTS_CONNEXION.test(v));
-  const route = nom.filter(([k, v]) => (v === '' && MOTS_CONNEXION.test(k)) || (cleDeRoute(k) && MOTS_CONNEXION.test(v)));
-  return { route: route.length > 0, nom: nom.length > 0 };
+  const vraie = nom.some(([k, v]) => (v === '' && routeConnexion(k)) || (cleDeRoute(k) && routeConnexion(v)));
+  const composee = nom.some(([k, v]) => (v === '' && MOTS_CONNEXION.test(k)) || (cleDeRoute(k) && MOTS_CONNEXION.test(v)));
+  const retour = nouvelles.some(([k, v]) => cleDeRetour(k) && v.trim() !== '');
+  return { route: vraie || (composee && retour), nom: nom.length > 0 };
 }
 
 /**

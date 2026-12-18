@@ -44,8 +44,9 @@ describe('L1220 — classerOuverture : une requête qui route vers la connexion,
     expect(classerOuverture('http://h:1/index.php?from=login', 'http://h:1/index.php?from=login&action=login', true)).toBe('connexion');
     // la clé change de valeur : `action=voir` → `action=login`
     expect(classerOuverture('http://h:1/index.php?action=voir', 'http://h:1/index.php?action=login')).toBe('connexion');
-    // deux paires différentes dont `clé=valeur` s'écrit pareil une fois décodées (`action=login=`) : la demandée ne masque pas la nouvelle
-    expect(classerOuverture('http://h:1/index.php?action%3Dlogin=', 'http://h:1/index.php?action=login%3D')).toBe('connexion');
+    // deux paires différentes dont `clé=valeur` s'écrit pareil une fois décodées (`r=a=b/login`) : la demandée ne masque pas la nouvelle
+    // (L1229 : `login=` n'est plus une route de connexion, l'exemple garde la collision avec une valeur qui en est une)
+    expect(classerOuverture('http://h:1/index.php?r%3Da=b/login', 'http://h:1/index.php?r=a%3Db/login')).toBe('connexion');
     // la même paire dans la requête de la page et dans celle de la route de fragment : déjà portée
     expect(classerOuverture('http://h:1/?action=login#/app', 'http://h:1/#/app?action=login')).toBe('meme');
   });

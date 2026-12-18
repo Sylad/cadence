@@ -7989,6 +7989,13 @@ lots:
     created: 2026-12-18
     notes:
       - { date: 2026-12-18, text: "fichiers : src/salle/, test/salle-*, docs/" }
+  - id: L1233
+    title: "Suite de L1224 (preuve Codex vraie au rejeu du 18-12) : scripts/battement-run.mjs:64 — un run --fond --sans-integration lancé en HEAD détachée (depuis un tag) compare HEAD à lui-même et ignore les commits du run, d'où une fausse alerte de silence. Comparer au sha de départ enregistré. Test : le scénario de .cadence/revues/cadence-L1224.md et la famille voisine (branche supprimée, worktree sur sha)."
+    status: todo
+    estimate: 0.125
+    created: 2026-12-18
+    notes:
+      - { date: 2026-12-18, text: "fichiers : scripts/battement-run.mjs, test/" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

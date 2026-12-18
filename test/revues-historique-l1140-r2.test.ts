@@ -13,6 +13,9 @@ import { PLAN_EN_ATTENTE } from '../scripts/arbre-non-commite.mjs';
 import { gitRepo, tempDir } from './helpers.js';
 
 type V = { date: string; time?: string; verdict: string; commit: string };
+/** L1231 : l'instant absolu (UTC) écrit à côté de `time`, pour une heure locale. */
+const iso = (local: string): string => new Date(local).toISOString();
+
 /** raf joué dans `dir` à l'instant local `quand` ; RAF_TODAY seulement s'il est donné. */
 function raf(dir: string, quand: string, argv: string[], today?: string) {
   const out: string[] = [], err: string[] = [];
@@ -100,17 +103,17 @@ describe('L1140 r2 — Codex : deux revues auto aux shas voisins sont deux revue
 });
 
 describe('L1140 r2 — raf écrit l\'heure du verdict', () => {
-  it('raf review et raf ux : `time: "HH:MM"` en fin d\'entrée, entre guillemets, relue par raf list --json ; l\'entrée remplacée garde la sienne', () => {
+  it('raf review et raf ux : `time: "HH:MM"` puis `instant` (L1231) en fin d\'entrée, entre guillemets, relue par raf list --json ; l\'entrée remplacée garde la sienne', () => {
     const { dir, f } = projet();
     expect(raf(dir, '2026-12-11T09:05:00', ['review', 'L1', 'non conforme : a']).code).toBe(0);
-    expect(readFileSync(f, 'utf8')).toMatch(/review: \{ date: 2026-12-11, verdict: "non conforme : a", commit: null, time: "09:05" \}/);
+    expect(readFileSync(f, 'utf8')).toContain(`review: { date: 2026-12-11, verdict: "non conforme : a", commit: null, time: "09:05", instant: "${iso('2026-12-11T09:05:00')}" }`);
     expect(raf(dir, '2026-12-11T15:02:59', ['review', 'L1', 'non conforme : b']).code).toBe(0);
     expect(raf(dir, '2026-12-11T15:03:00', ['ux', 'L1', 'non conforme']).code).toBe(0);
     const l = lot(dir);
-    expect(l.review).toEqual({ date: '2026-12-11', verdict: 'non conforme : b', commit: null, time: '15:02' });
-    expect(l.prior_reviews).toEqual([{ date: '2026-12-11', verdict: 'non conforme : a', commit: null, time: '09:05' }]);
-    expect(l.ux).toEqual({ date: '2026-12-11', verdict: 'non conforme', time: '15:03' });
-    expect(readFileSync(f, 'utf8')).toMatch(/- \{ date: 2026-12-11, verdict: "non conforme : a", commit: null, time: "09:05" \}/);
+    expect(l.review).toEqual({ date: '2026-12-11', verdict: 'non conforme : b', commit: null, time: '15:02', instant: iso('2026-12-11T15:02:59') });
+    expect(l.prior_reviews).toEqual([{ date: '2026-12-11', verdict: 'non conforme : a', commit: null, time: '09:05', instant: iso('2026-12-11T09:05:00') }]);
+    expect(l.ux).toEqual({ date: '2026-12-11', verdict: 'non conforme', time: '15:03', instant: iso('2026-12-11T15:03:00') });
+    expect(readFileSync(f, 'utf8')).toContain(`- { date: 2026-12-11, verdict: "non conforme : a", commit: null, time: "09:05", instant: "${iso('2026-12-11T09:05:00')}" }`);
   });
 
   it('pas d\'heure quand le jour du verdict n\'est pas celui de l\'horloge (RAF_TODAY), ni par l\'API du plan ; une heure mal formée au plan n\'est pas lue', () => {
@@ -157,10 +160,10 @@ describe('L1140 r2 — majeur 4 : raf attente appliquer', () => {
     const { dir } = projet();
     attente(dir, { date: new Date('2026-12-11T15:00:00').toISOString(), argv: ['review', 'L1', 'non conforme : a', '--vu', 'aaa1111'] });
     expect(raf(dir, '2026-12-11T17:30:00', ['attente', 'appliquer']).code).toBe(0);
-    expect(lot(dir).review).toEqual({ date: '2026-12-11', verdict: 'non conforme : a', commit: 'aaa1111', time: '15:00' });
+    expect(lot(dir).review).toEqual({ date: '2026-12-11', verdict: 'non conforme : a', commit: 'aaa1111', time: '15:00', instant: iso('2026-12-11T15:00:00') });
     attente(dir, { date: new Date('2026-12-10T23:50:00').toISOString(), argv: ['ux', 'L1', 'non conforme'] });
     expect(raf(dir, '2026-12-11T17:31:00', ['attente', 'appliquer']).code).toBe(0);
-    expect(lot(dir).ux).toEqual({ date: '2026-12-11', verdict: 'non conforme', time: '00:00' });
+    expect(lot(dir).ux).toEqual({ date: '2026-12-11', verdict: 'non conforme', time: '00:00', instant: iso('2026-12-10T23:50:00') });
     // hors de l'application, l'heure redevient celle de l'horloge
     expect(raf(dir, '2026-12-11T18:45:00', ['review', 'L1', 'non conforme : b']).code).toBe(0);
     expect(lot(dir).review?.time).toBe('18:45');

@@ -1,7 +1,11 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { run } from '../src/cli.js';
+import { verdictQueuedAt } from '../src/cli/gates.js';
 import { Plan } from '../src/plan/plan.js';
+import { enRevueIntegre, nonRevus } from '../src/lead/en-revue.js';
+import { cmdRun } from '../v2/src/run/cli.js';
 import { leadTourEntries } from '../src/lead/lead.js';
 import { prochainLot } from '../src/lead/suivant.js';
 import { reap } from './creneaux-libres-commun-l598.js';
@@ -42,11 +46,17 @@ function demarrer(dir: string, lot: string) {
   git(dir, 'commit', '-qam', `plan: ${lot} démarré`);
 }
 
-/** Une revue de code au plan, à l'heure `time` (HH:MM locale) du jour `date`, sur `sha` ; rien n'est commité (le plan de l'arbre fait foi). */
-function revue(dir: string, lot: string, verdict: string, o: { date?: string; time?: string; sha?: string | null } = {}) {
+/**
+ * Une revue de code au plan, à l'heure `time` (HH:MM locale) du jour `date`, sur `sha` ; rien n'est commité (le plan de l'arbre fait foi). Comme
+ * `raf review`, l'heure s'écrit avec son instant UTC (troisième revue L1231) : `instant` le donne à la milliseconde, `false` écrit l'heure seule
+ * (verdict d'avant L1231). Sans `time`, ni heure ni instant : un verdict écrit à la main.
+ */
+function revue(dir: string, lot: string, verdict: string, o: { date?: string; time?: string; sha?: string | null; instant?: Date | false } = {}) {
   const plan = Plan.load(join(dir, '.cadence/raf.yaml'));
+  const date = o.date ?? '2026-12-17';
   if (o.time) plan.verdictTime = o.time;
-  plan.recordReview(lot, verdict, o.date ?? '2026-12-17', o.sha ?? null);
+  if (o.time && o.instant !== false) plan.verdictInstant = (o.instant ?? new Date(`${date}T${o.time}:00`)).toISOString();
+  plan.recordReview(lot, verdict, date, o.sha ?? null);
   plan.save();
 }
 
@@ -104,12 +114,17 @@ describe('L1231 — quelle revue est postérieure au run', () => {
     expect(s.waiting[0]!.reason).toBe('L1 en revue depuis 19:54 (run r2 intégré, aucune revue depuis)');
   });
 
-  it('revue à la même minute que la fin du run (19:54 contre 19:54:19) : indécidable, le lot reste en revue', async () => {
+  // Troisième revue L1231 : l'instant du verdict départage à la milliseconde (avant : « même minute, indécidable »)
+  it('revue à la même minute que la fin du run (19:54:19) : tapée avant ou au même instant, le lot reste en revue ; une milliseconde après, libéré', async () => {
     const p = tempDir();
     const geo = await project(p, 'geo', ['Lot', 'Lot neuf']);
-    revue(geo, 'L1', 'non conforme : à reprendre', { time: '19:54' });
     runFini(geo, 'r2', 'L1', 'integre');
+    revue(geo, 'L1', 'non conforme : à reprendre', { time: '19:54' });
     expect((await suivant(p)).next).toMatchObject({ lot: 'L2' });
+    revue(geo, 'L1', 'non conforme : à reprendre', { time: '19:54', instant: local(19, 54, 19) });
+    expect((await suivant(p)).next).toMatchObject({ lot: 'L2' });
+    revue(geo, 'L1', 'non conforme : à reprendre', { time: '19:54', instant: new Date(local(19, 54, 19).getTime() + 1) });
+    expect((await suivant(p)).next).toMatchObject({ lot: 'L1', kind: 'neuf' });
   });
 
   it('revue du même jour sans heure (écrite à la main) ou d\'un jour d\'avant : retenu ; d\'un jour d\'après : libéré', async () => {
@@ -164,7 +179,7 @@ describe('L1231 — quelle revue est postérieure au run', () => {
     expect((await suivant(p)).next).toMatchObject({ lot: 'L1', kind: 'neuf' });
   });
 
-  it('état d\'avant les étapes (sans « fin ») : une revue du jour du début ne le libère pas, une revue d\'un jour d\'après, si', async () => {
+  it('état d\'avant les étapes (sans « fin ») : une revue du jour du début ne le libère pas, une revue tapée plus de 24 h après le début, si', async () => {
     const p = tempDir();
     const geo = await project(p, 'geo', ['Lot', 'Lot neuf']);
     const runs = join(geo, '..', '.cadence-run');
@@ -174,8 +189,13 @@ describe('L1231 — quelle revue est postérieure au run', () => {
     const s = await suivant(p);
     expect(s.next).toMatchObject({ lot: 'L2' });
     expect(s.waiting[0]!.reason).toBe('L1 en revue (run r0 intégré, aucune revue depuis)');
+    // troisième revue L1231 : sans fin connue, « un jour d'après » est plus de 24 h après le début (18:00), dans tout fuseau — le lendemain 08:00 ne suffit plus
     revue(geo, 'L1', 'non conforme : à reprendre', { date: '2026-12-18', time: '08:00' });
-    expect((await suivant(p, new Date(2026, 11, 18, 9, 0))).next).toMatchObject({ lot: 'L1', kind: 'neuf' });
+    expect((await suivant(p, new Date(2026, 11, 18, 9, 0))).next).toMatchObject({ lot: 'L2' });
+    revue(geo, 'L1', 'non conforme : à reprendre', { date: '2026-12-18', time: '18:00' });
+    expect((await suivant(p, new Date(2026, 11, 18, 19, 0))).next).toMatchObject({ lot: 'L2' });
+    revue(geo, 'L1', 'non conforme : à reprendre', { date: '2026-12-18', time: '18:01' });
+    expect((await suivant(p, new Date(2026, 11, 18, 19, 0))).next).toMatchObject({ lot: 'L1', kind: 'neuf' });
   });
 
   it('sha intégré inconnu du dépôt (run sur une autre copie) : git refuse, l\'heure décide', async () => {
@@ -218,7 +238,25 @@ describe('L1231 — runs rendus au lead, clos, et séquences', () => {
     expect(s.waiting[0]!.reason).toMatch(/^L1 en revue depuis 19:54 \(run r3 intégré/);
   });
 
-  it('run intégré clos par le lead (cadence run --clore) : ne retient plus un lot neuf', async () => {
+  // Troisième revue L1231 (mineur) : ce test fabriquait un run intégré `clos`, que la commande ne produit jamais — `cadence run --clore` refuse un
+  // run intégré (v2/src/run/clore.ts). Il joue maintenant la commande : refusée, l'état n'est pas clos, seule une revue rend le lot.
+  it('run intégré : cadence run --clore le refuse, le lot reste en revue ; seule une revue postérieure le rend', async () => {
+    const p = tempDir();
+    const geo = await project(p, 'geo', ['Lot', 'Lot neuf']);
+    runFini(geo, 'r1', 'L1', 'integre');
+    const dit: string[] = [];
+    const code = await cmdRun(['--clore', 'r1'], { cwd: geo, env: {}, now: () => TICK, out: (l: string) => dit.push(l), err: (l: string) => dit.push(l) });
+    expect(code).toBe(1);
+    expect(dit.join('\n')).toBe('cadence run --clore r1 refusé : intégré par cadence run, son worktree et sa branche sont déjà retirés');
+    expect(JSON.parse(readFileSync(join(p, '.cadence-run', 'geo-r1.json'), 'utf8'))).not.toHaveProperty('clos');
+    const s = await suivant(p);
+    expect(s.next).toMatchObject({ lot: 'L2' });
+    expect(s.waiting[0]!.reason).toBe('L1 en revue depuis 19:54 (run r1 intégré, aucune revue depuis)');
+    revue(geo, 'L1', 'non conforme : à reprendre', { time: '19:58' });
+    expect((await suivant(p, local(20, 0))).next).toMatchObject({ lot: 'L1', kind: 'neuf' });
+  });
+
+  it('état `integre` marqué `clos` à la main (la commande ne l\'écrit jamais) : lu comme tout run clos, il ne retient pas le lot', async () => {
     const p = tempDir();
     const geo = await project(p, 'geo', ['Lot', 'Lot neuf']);
     runFini(geo, 'r1', 'L1', 'integre', { clos: true });
@@ -362,5 +400,217 @@ describe('seconde revue L1231 — défaut 3 : un tour calculé avant la revue ga
     expect(m.next).toMatchObject({ lot: 'L2', kind: 'neuf' });
     expect(m.next!.head).toBeDefined();
     expect(m.waiting.map((w) => w.lot)).toEqual(['L1']);
+  });
+});
+
+// Troisième revue L1231 (Codex, 18-12) : deux défauts majeurs, chacun rejoué par le scénario de la revue.
+describe('troisième revue L1231 — majeur 1 : la revue et la fin du run se comparent hors de tout fuseau', () => {
+  const tz = process.env.TZ;
+  afterEach(() => {
+    if (tz === undefined) delete process.env.TZ;
+    else process.env.TZ = tz;
+    verdictQueuedAt(null);
+  });
+  const FIN = '2026-12-17T18:54:19Z'; // 19:54:19 à Paris
+  const r2 = { id: 'r2', etat: 'integre', fini: true, clos: false, sansSession: false, fin: FIN };
+  /** Le verdict du lot lu par Paris et par UTC : les deux raisons. */
+  const dansLesDeux = (review: Record<string, unknown>): string[] => ['Europe/Paris', 'UTC'].map((zone) => {
+    process.env.TZ = zone;
+    const lot = { id: 'L308', review: { date: '2026-12-17', verdict: 'conforme', commit: null, ...review } };
+    return enRevueIntegre(lot as never, r2, { root: '.', now: new Date('2026-12-17T18:56:08Z') }) ?? '';
+  });
+  const EN_REVUE = ['L308 en revue depuis 19:54 (run r2 intégré, aucune revue depuis)', 'L308 en revue depuis 18:54 (run r2 intégré, aucune revue depuis)'];
+  const RELU = Array(2).fill('L308 relu après son run r2 intégré : à clore (raf done L308) ou à livrer, pas à relancer') as string[];
+
+  it('scénario de la revue : revue conforme de 19:10 (Paris, sans instant), run fini à 18:54:19Z → « en revue » lu de Paris comme d\'UTC', () => {
+    expect(dansLesDeux({ time: '19:10' })).toEqual(EN_REVUE);
+  });
+
+  it('avec son instant : tapée à 19:10 Paris (18:10Z) → en revue ; à 19:58 Paris (18:58Z) → relue, dans les deux fuseaux', () => {
+    expect(dansLesDeux({ time: '19:10', instant: '2026-12-17T18:10:00.000Z' })).toEqual(EN_REVUE);
+    expect(dansLesDeux({ time: '19:58', instant: '2026-12-17T18:58:00.000Z' })).toEqual(RELU);
+    // l'instant décide, pas l'heure murale : 18:58 écrit par une machine en UTC est après la fin, même lu de Paris où « 18:58 » précède « 19:54 »
+    expect(dansLesDeux({ time: '18:58', instant: '2026-12-17T18:58:00.000Z' })).toEqual(RELU);
+    // au même instant que la fin : rien ne les départage, en revue ; une milliseconde après : relue
+    expect(dansLesDeux({ time: '19:54', instant: '2026-12-17T18:54:19.000Z' })).toEqual(EN_REVUE);
+    expect(dansLesDeux({ time: '19:54', instant: '2026-12-17T18:54:19.001Z' })).toEqual(RELU);
+  });
+
+  it('sans instant (verdict d\'avant L1231 ou écrit à la main) : postérieure seulement si elle l\'est dans tout fuseau (UTC+14 compris)', () => {
+    // le lendemain 08:54 à UTC+14 = 18:54:00Z la veille : avant la fin ; 08:55 : après, partout
+    expect(dansLesDeux({ date: '2026-12-18', time: '08:54' })).toEqual(EN_REVUE);
+    expect(dansLesDeux({ date: '2026-12-18', time: '08:55' })).toEqual(RELU);
+    // sans heure : 00:00 de son jour — le lendemain ne suffit pas, le surlendemain si
+    expect(dansLesDeux({ date: '2026-12-18' })).toEqual(EN_REVUE);
+    expect(dansLesDeux({ date: '2026-12-19' })).toEqual(RELU);
+  });
+
+  it('illisible : jour de la revue, instant ou fin du run qui ne se lisent pas → en revue, jamais « relu »', () => {
+    expect(dansLesDeux({ date: 'demain' })[0]).toMatch(/^L308 en revue/);
+    expect(dansLesDeux({ date: '2026-12-19', instant: 'bientôt' })[0]).toMatch(/^L308 en revue/);
+    const lot = { id: 'L308', review: { date: '2026-12-19', verdict: 'conforme', commit: null } };
+    expect(enRevueIntegre(lot as never, { ...r2, fin: 'hier soir' }, { root: '.', now: TICK })).toBe('L308 en revue (run r2 intégré, aucune revue depuis)');
+  });
+
+  /** `raf review` joué à `now`, le jour du plan étant celui de l'horloge. */
+  async function raf(dir: string, now: Date, ...argv: string[]) {
+    const out: string[] = [];
+    const jour = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const code = await run(argv, { cwd: dir, env: { RAF_TODAY: jour }, out: (l) => out.push(l), err: (l) => out.push(l), now: () => now });
+    expect(code, out.join('\n')).toBe(0);
+  }
+  const planDe = (dir: string): string => readFileSync(join(dir, '.cadence/raf.yaml'), 'utf8');
+
+  it('raf review écrit l\'instant UTC à côté de l\'heure locale, entre guillemets ; le plan le relit ; tapé à Paris, jugé en UTC : même réponse', async () => {
+    process.env.TZ = 'Europe/Paris';
+    const p = tempDir();
+    const geo = await project(p, 'geo', ['Lot', 'Lot neuf']);
+    runFini(geo, 'r2', 'L1', 'integre', { fin: new Date(FIN) });
+    await raf(geo, new Date('2026-12-17T18:10:00Z'), 'review', 'L1', 'non conforme : à reprendre');
+    expect(planDe(geo)).toContain('review: { date: 2026-12-17, verdict: "non conforme : à reprendre", commit: null, time: "19:10", instant: "2026-12-17T18:10:00.000Z" }');
+    expect(Plan.load(join(geo, '.cadence/raf.yaml')).lot('L1')!.review).toMatchObject({ time: '19:10', instant: '2026-12-17T18:10:00.000Z' });
+    process.env.TZ = 'UTC';
+    expect((await suivant(p, new Date('2026-12-17T18:56:08Z'))).waiting[0]!.reason).toBe('L1 en revue depuis 18:54 (run r2 intégré, aucune revue depuis)');
+    // l'autre côté : la même revue tapée à 19:58 (Paris) rend le lot, lue d'UTC où « 19:58 » comme de Paris
+    process.env.TZ = 'Europe/Paris';
+    await raf(geo, new Date('2026-12-17T18:58:00Z'), 'review', 'L1', 'non conforme : encore');
+    process.env.TZ = 'UTC';
+    expect((await suivant(p, new Date('2026-12-17T19:00:00Z'))).next).toMatchObject({ lot: 'L1', kind: 'neuf' });
+  });
+
+  it('une revue remplacée garde son instant dans prior_reviews', async () => {
+    const p = tempDir();
+    const geo = await project(p, 'geo', ['Lot']);
+    revue(geo, 'L1', 'non conforme : à reprendre', { time: '19:10' });
+    revue(geo, 'L1', 'non conforme : encore', { time: '19:58' });
+    const lot = Plan.load(join(geo, '.cadence/raf.yaml')).lot('L1')!;
+    expect(lot.priorReviews?.map((v) => v.instant)).toEqual([local(19, 10).toISOString()]);
+    expect(lot.review?.instant).toBe(local(19, 58).toISOString());
+  });
+
+  it('instant mal formé au plan (écrit à la main, sans Z, ou date impossible) : ignoré, l\'heure murale décide dans tout fuseau', async () => {
+    const p = tempDir();
+    const geo = await project(p, 'geo', ['Lot', 'Lot neuf']);
+    runFini(geo, 'r2', 'L1', 'integre');
+    for (const instant of ['2026-12-17T19:58:00', '2026-12-17 19:58', '2026-13-45T19:58:00Z']) {
+      revue(geo, 'L1', 'non conforme : à reprendre', { time: '19:58', instant: false });
+      const f = join(geo, '.cadence/raf.yaml');
+      writeFileSync(f, readFileSync(f, 'utf8').replace('time: "19:58" }', `time: "19:58", instant: "${instant}" }`));
+      expect(readFileSync(f, 'utf8')).toContain(`instant: "${instant}"`);
+      expect(Plan.load(f).lot('L1')!.review?.instant, instant).toBeUndefined();
+      expect((await suivant(p, local(20, 0))).next, instant).toMatchObject({ lot: 'L2' });
+    }
+  });
+
+  it('verdict mis en attente AVANT la fin du run et appliqué le lendemain : il garde son instant, le lot reste en revue ; tapé après la fin : relu', async () => {
+    const p = tempDir();
+    const geo = await project(p, 'geo', ['Lot', 'Lot neuf']);
+    runFini(geo, 'r2', 'L1', 'integre');
+    verdictQueuedAt(local(19, 50));
+    await raf(geo, new Date(2026, 11, 18, 9, 0), 'review', 'L1', 'non conforme : à reprendre');
+    expect(Plan.load(join(geo, '.cadence/raf.yaml')).lot('L1')!.review).toMatchObject({ date: '2026-12-18', time: '00:00', instant: local(19, 50).toISOString() });
+    expect((await suivant(p, new Date(2026, 11, 18, 9, 1))).next).toMatchObject({ lot: 'L2' });
+    verdictQueuedAt(local(19, 55));
+    await raf(geo, new Date(2026, 11, 18, 9, 2), 'review', 'L1', 'non conforme : encore');
+    expect((await suivant(p, new Date(2026, 11, 18, 9, 3))).next).toMatchObject({ lot: 'L1', kind: 'neuf' });
+  });
+
+  it('jour du plan autre que celui de l\'horloge (RAF_TODAY) : ni heure ni instant écrits', async () => {
+    const p = tempDir();
+    const geo = await project(p, 'geo', ['Lot']);
+    const out: string[] = [];
+    await run(['review', 'L1', 'conforme'], { cwd: geo, env: { RAF_TODAY: '2026-12-20' }, out: (l) => out.push(l), err: (l) => out.push(l), now: () => TICK });
+    const v = Plan.load(join(geo, '.cadence/raf.yaml')).lot('L1')!.review!;
+    expect(v).toMatchObject({ date: '2026-12-20', verdict: 'conforme' });
+    expect(v.time).toBeUndefined();
+    expect(v.instant).toBeUndefined();
+  });
+});
+
+describe('troisième revue L1231 — majeur 2 : un correctif resté sur une branche locale attend sa revue', () => {
+  /** Lot en cours, run intégré sur `sha`, revue conforme de ce sha, puis `fix(L1)` commité sur la branche `correctif`, retour sur main. */
+  async function correctifSurBranche(p: string): Promise<{ geo: string; sha: string; fix: string }> {
+    const geo = await project(p, 'geo', ['Lot', 'Lot neuf']);
+    demarrer(geo, 'L1');
+    const sha = commit(geo, 'feat(L1): le travail du run');
+    runFini(geo, 'r', 'L1', 'integre', { integre: sha });
+    revue(geo, 'L1', 'conforme', { sha });
+    git(geo, 'commit', '-qam', 'plan: revue de L1');
+    git(geo, 'checkout', '-q', '-b', 'correctif');
+    const fix = commit(geo, 'fix(L1): test');
+    git(geo, 'checkout', '-q', 'main');
+    return { geo, sha, fix };
+  }
+
+  it('scénario de la revue : « attend la revue (1 commit sur la branche correctif, ni revu ni intégré…) », plus « à clore » — fonction et cadence suivant', async () => {
+    const p = tempDir();
+    const { geo, sha } = await correctifSurBranche(p);
+    const plan = Plan.load(join(geo, '.cadence/raf.yaml'));
+    const run = { id: 'r', etat: 'integre', fini: true, clos: false, sansSession: false, integre: sha };
+    const attendu = 'L1 attend la revue (1 commit sur la branche correctif, ni revu ni intégré, run r intégré)';
+    expect(enRevueIntegre(plan.lot('L1')!, run, { root: geo, now: TICK }, nonRevus(plan, geo, ['L1']).get('L1'))).toBe(attendu);
+    const s = await suivant(p);
+    expect(s.next).toMatchObject({ lot: 'L2' });
+    expect(s.waiting[0]!.reason).toBe(attendu);
+    expect(moteur(p).waiting.map((w) => w.reason)).toEqual([attendu]);
+  });
+
+  it('l\'autre côté : sans la branche, ou la branche retirée, la revue conforme décide (« à clore »)', async () => {
+    const p = tempDir();
+    const { geo } = await correctifSurBranche(p);
+    git(geo, 'branch', '-qD', 'correctif');
+    expect((await suivant(p)).waiting[0]!.reason).toBe('L1 relu après son run r intégré : à clore (raf done L1) ou à livrer, pas à relancer');
+  });
+
+  it('branche relue : conforme → « relu, à intégrer » ; non conforme → elle n\'est plus un travail en attente, le verdict décide', async () => {
+    const p = tempDir();
+    const { geo, fix } = await correctifSurBranche(p);
+    revue(geo, 'L1', 'conforme', { sha: fix });
+    expect((await suivant(p)).waiting[0]!.reason).toBe('L1 attend la revue (1 commit sur la branche correctif, relu, à intégrer, run r intégré)');
+    revue(geo, 'L1', 'non conforme : à reprendre', { sha: fix });
+    expect((await suivant(p)).waiting[0]!.reason).toBe('L1 relu non conforme après son run r intégré : à corriger avec ce verdict, pas à reprendre');
+  });
+
+  it('correctif de la branche copié dans HEAD (cherry-pick) : compté une fois, comme commit non revu de HEAD ; avec un second resté sur la branche : les deux', async () => {
+    const p = tempDir();
+    const { geo, fix } = await correctifSurBranche(p);
+    git(geo, 'cherry-pick', fix);
+    expect((await suivant(p)).waiting[0]!.reason).toBe('L1 attend la revue (1 commit non revu, run r intégré)');
+    git(geo, 'checkout', '-q', 'correctif');
+    commit(geo, 'fix(L1): second correctif');
+    git(geo, 'checkout', '-q', 'main');
+    expect((await suivant(p)).waiting[0]!.reason).toBe('L1 attend la revue (1 commit non revu ; 1 commit sur la branche correctif, ni revu ni intégré, run r intégré)');
+  });
+
+  it('sans revue depuis le run : la branche rejoint « en revue depuis » ; un commit de la branche qui cite un autre lot ne compte pas', async () => {
+    const p = tempDir();
+    const geo = await project(p, 'geo', ['Lot', 'Lot neuf']);
+    demarrer(geo, 'L1');
+    runFini(geo, 'r', 'L1', 'integre');
+    git(geo, 'checkout', '-q', '-b', 'correctif');
+    commit(geo, 'fix(L2): un autre lot');
+    git(geo, 'checkout', '-q', 'main');
+    expect((await suivant(p)).waiting.find((w) => w.lot === 'L1')!.reason).toBe('L1 en revue depuis 19:54 (run r intégré, aucune revue depuis)');
+    git(geo, 'checkout', '-q', 'correctif');
+    commit(geo, 'fix(L1): test');
+    git(geo, 'checkout', '-q', 'main');
+    expect((await suivant(p)).waiting.find((w) => w.lot === 'L1')!.reason)
+      .toBe('L1 en revue depuis 19:54 (run r intégré, aucune revue depuis ; 1 commit sur la branche correctif, ni revu ni intégré)');
+  });
+
+  it('données périmées : le correctif arrive sur la branche APRÈS le calcul du tour — le tirage du moteur relit git, le lot n\'est pas « à clore »', async () => {
+    const p = tempDir();
+    const geo = await project(p, 'geo', ['Lot', 'Lot neuf']);
+    demarrer(geo, 'L1');
+    const sha = commit(geo, 'feat(L1): le travail du run');
+    runFini(geo, 'r', 'L1', 'integre', { integre: sha });
+    revue(geo, 'L1', 'conforme', { sha });
+    git(geo, 'commit', '-qam', 'plan: revue de L1');
+    const entries = leadTourEntries(p, '2026-12-17');
+    expect(moteur(p, TICK, entries).waiting[0]!.reason).toMatch(/à clore/);
+    git(geo, 'checkout', '-q', '-b', 'correctif');
+    commit(geo, 'fix(L1): test');
+    git(geo, 'checkout', '-q', 'main');
+    expect(moteur(p, TICK, entries).waiting[0]!.reason).toBe('L1 attend la revue (1 commit sur la branche correctif, ni revu ni intégré, run r intégré)');
   });
 });

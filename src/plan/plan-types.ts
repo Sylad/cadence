@@ -20,6 +20,9 @@ export interface Verdict {
   /** L1140 r2 : l'heure locale HH:MM du verdict (écrite par raf review / raf ux ; absente d'un verdict plus ancien ou écrit à la main) —
    * cadence run y place la revue automatique restée en fichier parmi les revues du jour. */
   time?: string;
+  /** L1231 (troisième revue) : l'instant ISO (UTC, `…Z`) où le verdict a été tapé, écrit avec `time` — `time` est une heure murale sans fuseau, lue
+   * à tort par une machine d'un autre fuseau (lead à Paris, moteur en UTC) ; absent d'un verdict plus ancien ou écrit à la main. */
+  instant?: string;
   verdict: string;
   /**
    * Revue de code : sha du dernier commit compté du lot au moment du verdict, null s'il n'y en avait

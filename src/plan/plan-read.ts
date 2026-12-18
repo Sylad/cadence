@@ -152,6 +152,10 @@ function historique(raw: Record<string, unknown>): Pick<Lot, 'priorReviews' | 'p
 /** L1140 r2 : l'heure d'un verdict (`time: "HH:MM"`), en fin d'entrée ; rien si elle est absente ou mal formée. */
 const timeOf = (t: unknown): { time?: string } => (typeof t === 'string' && /^\d{2}:\d{2}$/.test(t) ? { time: t } : {});
 
+/** L1231 : l'instant d'un verdict (`instant: "AAAA-MM-JJTHH:MM:SS(.mmm)Z"`, UTC) ; rien s'il est absent, d'une autre forme ou d'une date impossible. */
+const instantOf = (t: unknown): { instant?: string } =>
+  (typeof t === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(t) && !Number.isNaN(Date.parse(t)) ? { instant: t } : {});
+
 export function asVerdict(raw: unknown): Verdict | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const v = raw as Record<string, unknown>;
@@ -170,5 +174,5 @@ export function asVerdict(raw: unknown): Verdict | undefined {
   if (r && typeof r === 'object' && !Array.isArray(r) && r.de != null && r.vers != null) {
     verdict.reporte = { de: String(r.de), vers: String(r.vers), patchId: String(r.patchId ?? '') };
   }
-  return { ...verdict, ...timeOf(v.time) };
+  return { ...verdict, ...timeOf(v.time), ...instantOf(v.instant) };
 }

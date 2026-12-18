@@ -110,7 +110,7 @@ function doingLots(x: OpenRepo, home: string, now: Date): { resume: Lot[]; waiti
   const integres = candidates.filter((l) => { const r = runs.get(l.id); return r?.etat === 'integre' && !r.clos && !r.sansSession; });
   const nonRevu = nonRevus(x.plan, root, integres.map((l) => l.id));
   const why = candidates.map((l) => ({
-    lot: l, reason: waitingReason(l, runs.get(l.id), commits.get(l.id)?.length ?? 0, { root, now }, nonRevu.get(l.id) ?? 0),
+    lot: l, reason: waitingReason(l, runs.get(l.id), commits.get(l.id)?.length ?? 0, { root, now }, nonRevu.get(l.id) ?? []),
   }));
   return {
     resume: why.filter((w) => w.reason === null).map((w) => w.lot),
@@ -138,7 +138,7 @@ function otherState(plan: Plan, lot: Lot): string | null {
  * Pourquoi un lot en cours n'est pas à relancer (son dernier run, sinon ses commits de travail), ou null : ni run ni commit, à reprendre.
  * L1231 (#90) : un run intégré sans revue postérieure dit « en revue depuis HH:MM », relu depuis le verdict dit quoi faire (`enRevueIntegre`).
  */
-function waitingReason(lot: Lot, run: LastRun | undefined, commits: number, at: { root: string; now: Date }, nonRevu: number): string | null {
+function waitingReason(lot: Lot, run: LastRun | undefined, commits: number, at: { root: string; now: Date }, nonRevu: string[]): string | null {
   const id = lot.id;
   if (run) {
     const enRevue = enRevueIntegre(lot, run, at, nonRevu);

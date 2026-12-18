@@ -40,28 +40,36 @@ export function inReview(plan: Plan, root: string, ids: string[], runs = lastRun
   if (!ids.length) return new Map();
   // Seconde revue L1094 : HEAD est lu UNE fois, et les deux lectures de git partent de ce sha. Lues l'une après l'autre au nom « HEAD », une
   // branche intégrée entre les deux n'était ni dans la première (HEAD d'avant) ni dans la seconde (`--not HEAD` d'après) : le lot se tirait.
-  const tip = headSha(root);
-  const head = tip ? headByLot(plan, root, tip) : new Map<string, Commit[]>();
-  const unreviewed = safe(() => unreviewedByLot(plan, root, ids, head), new Map<string, Commit[]>());
-  const lots = new Map(plan.lots().map((l) => [l.id, l]));
-  const branch = tip ? safe(() => branchWork(plan, root, ids, { tip, head, lots }), new Map<string, BranchWork>()) : new Map<string, BranchWork>();
+  const { lots, parts } = travailEnAttente(plan, root, ids);
   return new Map(ids.flatMap((id) => {
     const lot = lots.get(id);
-    const reason = lot ? reviewReason(lot, runs.get(id), unreviewed.get(id)?.length ?? 0, branch.get(id), { root, now }) : null;
+    const reason = lot ? reviewReason(lot, runs.get(id), parts.get(id) ?? [], { root, now }) : null;
     return reason === null ? [] : [[id, reason] as const];
   }));
 }
 
 /**
- * Seconde revue L1231 (défaut 2) : les commits du lot dans HEAD que sa revue ne couvre pas (`unreviewedByLot`, lu depuis le sha de HEAD lu une fois,
- * comme `inReview`), pour les lots en cours dont le dernier run est intégré : un correctif commité après la revue attend la sienne. git illisible : vide.
+ * Le travail de chaque lot de `ids` qui attend le lead, en clair (« 1 commit non revu », « 1 commit sur la branche x, ni revu ni intégré ») : ses
+ * commits dans HEAD que sa revue ne couvre pas, et ceux d'une branche locale hors de HEAD (`branchWork`). HEAD est lu UNE fois, les deux lectures
+ * partent de ce sha (seconde revue L1094). git illisible : rien.
  */
-export function nonRevus(plan: Plan, root: string, ids: string[]): Map<string, number> {
-  if (!ids.length) return new Map();
+function travailEnAttente(plan: Plan, root: string, ids: string[]): { lots: Map<string, Lot>; parts: Map<string, string[]> } {
   const tip = headSha(root);
   const head = tip ? headByLot(plan, root, tip) : new Map<string, Commit[]>();
-  const counts = safe(() => unreviewedByLot(plan, root, ids, head), new Map<string, Commit[]>());
-  return new Map([...counts].map(([id, c]) => [id, c.length] as const));
+  const unreviewed = safe(() => unreviewedByLot(plan, root, ids, head), new Map<string, Commit[]>());
+  const lots = new Map(plan.lots().map((l) => [l.id, l]));
+  const branch = tip ? safe(() => branchWork(plan, root, ids, { tip, head, lots }), new Map<string, BranchWork>()) : new Map<string, BranchWork>();
+  const parts = new Map(ids.map((id) => [id, [nonRevusTexte(unreviewed.get(id)?.length ?? 0), branchText(branch.get(id))].filter(Boolean)] as const));
+  return { lots, parts };
+}
+
+/**
+ * Seconde revue L1231 (défaut 2) : le travail des lots en cours dont le dernier run est intégré qui attend encore sa revue — un correctif commité
+ * après elle. Troisième revue (Codex, majeur 2) : resté sur une branche locale hors de HEAD aussi (`fix(L1): …` sur `correctif`, retour sur main :
+ * le lot était dit « à clore »), comme pour un lot neuf (`inReview`, même lecture). id → ce qui attend, en clair ; liste vide : rien.
+ */
+export function nonRevus(plan: Plan, root: string, ids: string[]): Map<string, string[]> {
+  return ids.length ? travailEnAttente(plan, root, ids).parts : new Map();
 }
 
 const nonRevusTexte = (n: number): string => (n ? `${plural(n, 'commit')} non revu${n > 1 ? 's' : ''}` : '');
@@ -127,9 +135,8 @@ function branchText(b: BranchWork | undefined): string {
 }
 
 /** Pourquoi un lot neuf attend le lead, ou null : il se tire. */
-function reviewReason(lot: Lot, run: LastRun | undefined, unreviewed: number, branch: BranchWork | undefined, at: { root: string; now: Date }): string | null {
+function reviewReason(lot: Lot, run: LastRun | undefined, parts: string[], at: { root: string; now: Date }): string | null {
   const id = lot.id;
-  const parts = [nonRevusTexte(unreviewed), branchText(branch)].filter(Boolean);
   const suite = parts.length ? ` ; ${parts.join(' ; ')}` : '';
   const open = run && !run.clos && !run.sansSession ? run : undefined;
   if (open && open.etat !== 'integre') return `${id} attend la revue (run ${open.id} ${runState(open)}${suite})`;
@@ -160,21 +167,33 @@ function runState(run: LastRun): string {
 /**
  * L1231 (#90) : la revue de code du lot est-elle postérieure au run intégré `run` ? Seule la dernière revue (`lot.review`) compte : une plus ancienne
  * a relu un autre travail. Postérieure quand le sha intégré par le run est dans l'histoire d'un commit qu'elle a relu (`reviewedTips`), ou quand
- * elle est datée après la fin du run : jour plus tard, ou même jour à une minute STRICTEMENT plus tardive (une revue de 19:54 et un run fini à
- * 19:54:19 ne se départagent pas : le lot reste en revue, le lead le voit). Un état d'avant les étapes (10-12, sans « fin ») : seule une revue
- * d'un jour postérieur à celui du DÉBUT du run l'est. Ni sha ni heure lisibles (verdict écrit à la main le même jour) : pas postérieure — retenir
- * un lot à tort se voit et se lève par une revue, le relancer à tort coûte un run entier.
+ * elle a été tapée STRICTEMENT après la fin du run (`tapeeAuPlusTot` : au même instant, rien ne les départage, le lot reste en revue). Un état
+ * d'avant les étapes (10-12, sans « fin ») : seule une revue tapée plus de 24 h après le DÉBUT du run l'est (sa fin est inconnue). Ni sha ni
+ * moment lisibles, ou fin illisible : pas postérieure — retenir un lot à tort se voit et se lève par une revue, le relancer à tort coûte un run.
  */
 function revueApres(lot: Pick<Lot, 'review'>, run: Pick<LastRun, 'fin' | 'integre' | 'debut'>, root: string): boolean {
   const v = lot.review;
   if (!v) return false;
   const integre = run.integre;
   if (integre && reviewedTips(v).some((t) => tryGit(root, ['merge-base', '--is-ancestor', integre, t]) !== null)) return true;
-  if (!run.fin) return run.debut !== undefined && !Number.isNaN(Date.parse(run.debut)) && v.date > toDay(new Date(run.debut));
-  const fin = new Date(run.fin);
-  const jour = toDay(fin);
-  if (v.date !== jour) return v.date > jour;
-  return v.time !== undefined && v.time > hhmm(fin);
+  const tapee = tapeeAuPlusTot(v);
+  const borne = run.fin ? Date.parse(run.fin) : Date.parse(run.debut ?? '') + 24 * HEURE;
+  return tapee !== null && !Number.isNaN(borne) && tapee > borne;
+}
+
+const HEURE = 3_600_000;
+
+/**
+ * Troisième revue L1231 (Codex, majeur 1) : le moment le plus tôt où le verdict a pu être tapé, en ms, ou null (jour illisible). Son `instant`
+ * (UTC, écrit par raf review) le dit exactement, quel que soit le fuseau du lecteur. Sans lui (verdict plus ancien, ou écrit à la main), `date` et
+ * `time` sont une heure murale dont le fuseau n'est écrit nulle part : lue dans celui du lecteur, une revue de 19:10 à Paris passait, sur un
+ * moteur en UTC, pour postérieure à un run fini à 18:54Z. Elle vaut alors pour le fuseau le plus en avance (UTC+14), où la même heure murale
+ * sonne le plus tôt ; sans heure, 00:00.
+ */
+function tapeeAuPlusTot(v: Verdict): number | null {
+  if (v.instant !== undefined) return Date.parse(v.instant);
+  const mur = Date.parse(`${v.date}T${v.time ?? '00:00'}:00Z`);
+  return Number.isNaN(mur) ? null : mur - 14 * HEURE;
 }
 
 const hhmm = (d: Date): string => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -199,12 +218,13 @@ function integreEnRevue(lot: Pick<Lot, 'id' | 'review'>, run: LastRun, at: { roo
  * L1231 : pourquoi un lot EN COURS dont le dernier run (ni clos ni refusé au lancement) est intégré n'est pas à reprendre — en revue depuis la fin
  * du run (`integreEnRevue`, parenthèse fermée), ou relu depuis : le verdict dit quoi faire, jamais une reprise par le brief générique d'un lot en
  * cours (une revue non conforme se corrige avec son verdict, par la correction du moteur ou par le lead). null : run d'un autre état, ou clos.
- * Seconde revue L1231 : `unreviewed` commits du lot que la revue ne couvre pas (`nonRevus`, un correctif commité après elle) passent avant le
+ * Seconde revue L1231 : `unreviewed`, le travail du lot que la revue ne couvre pas (`nonRevus` : un correctif commité après elle, dans HEAD ou sur
+ * une branche locale) passe avant le
  * verdict — « attend la revue », jamais « à clore » ; un verdict ni conforme ni non conforme (« indécis : … ») est « à trancher », jamais « à clore ».
  */
-export function enRevueIntegre(lot: Pick<Lot, 'id' | 'review'>, run: LastRun, at: { root: string; now: Date }, unreviewed = 0): string | null {
+export function enRevueIntegre(lot: Pick<Lot, 'id' | 'review'>, run: LastRun, at: { root: string; now: Date }, unreviewed: string[] = []): string | null {
   if (run.etat !== 'integre' || run.clos || run.sansSession) return null;
-  const commits = nonRevusTexte(unreviewed);
+  const commits = unreviewed.join(' ; ');
   const r = integreEnRevue(lot, run, at);
   if (r) return `${r}${commits ? ` ; ${commits}` : ''})`;
   if (commits) return `${lot.id} attend la revue (${commits}, run ${run.id} intégré)`;

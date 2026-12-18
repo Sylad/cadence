@@ -65,6 +65,16 @@ function verdictTime(today: Day, now: Date): string | undefined {
   return day < today ? (queuedAt ? '00:00' : undefined) : `${`${at.getHours()}`.padStart(2, '0')}:${`${at.getMinutes()}`.padStart(2, '0')}`;
 }
 
+/**
+ * L1231 (troisième revue) : l'instant ISO (UTC) écrit avec l'heure — celui où le verdict a été tapé (mis en attente, il garde le sien, même d'un jour
+ * d'avant). `time` seul se comparait à la fin d'un run dans le fuseau du lecteur : une revue de 19:10 à Paris passait, lue en UTC, pour postérieure à
+ * un run fini à 18:54Z. Rien quand aucune heure n'est écrite (le jour du verdict n'est pas celui de l'horloge).
+ */
+function verdictInstant(today: Day, now: Date): string | undefined {
+  if (verdictTime(today, now) === undefined) return undefined;
+  return (queuedAt && !Number.isNaN(queuedAt.getTime()) ? queuedAt : now).toISOString();
+}
+
 /** `seen` : ce que la revue a relu quand elle a été tapée (revue mise en attente), sinon lu maintenant. */
 function gate(
   kind: keyof typeof GATES, rest: string[], loadPlan: () => Plan, root: string, today: Day, io: Io,
@@ -80,7 +90,9 @@ function gate(
   }
   // Le plan refuse lui-même une sous-tâche, un verdict vide, un lot inconnu.
   const verdict = rest.slice(1).join(' ');
-  plan.verdictTime = verdictTime(today, io.now());
+  const now = io.now(); // lue une fois : l'heure et l'instant écrits sont le même moment
+  plan.verdictTime = verdictTime(today, now);
+  plan.verdictInstant = verdictInstant(today, now);
   if (kind === 'ux') plan.recordUx(rest[0], verdict, today);
   // Le verdict vaut jusqu'au dernier commit compté du lot ; un plan en lecture seule refuse sans lire git.
   else {

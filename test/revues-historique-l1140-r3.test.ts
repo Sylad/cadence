@@ -11,7 +11,7 @@ import { sequence } from '../scripts/revue-auto.mjs';
 import { PLAN_EN_ATTENTE } from '../scripts/arbre-non-commite.mjs';
 import { gitRepo, tempDir } from './helpers.js';
 
-type V = { date: string; time?: string; verdict: string; commit?: string | null };
+type V = { date: string; time?: string; instant?: string; verdict: string; commit?: string | null };
 function raf(dir: string, quand: string, argv: string[]) {
   const out: string[] = [], err: string[] = [];
   let code: number;
@@ -34,6 +34,8 @@ const lot = (dir: string) => {
 };
 const J = '2026-12-11';
 const ux = (verdict: string, time?: string, date = J): V => ({ date, verdict, ...(time ? { time } : {}) });
+/** L1231 : ce que raf écrit — l'heure et, à côté, l'instant absolu (UTC) où le verdict a été tapé. */
+const ecrit = (verdict: string, time: string): V => ({ ...ux(verdict, time), instant: new Date(`${J}T${time}:00`).toISOString() });
 /** Chaque verdict posé à la suite, comme le plan : « posé » ou « périmé ». */
 function suite(...vs: V[]): { dits: string[]; avant: V[]; courante?: V } {
   let avant: V[] = [], courante: V | undefined;
@@ -54,8 +56,8 @@ describe('L1140 r3 — majeur : une revue sans commit redite « conforme » le m
     expect(r.err).toBe('');
     expect(r.code).toBe(0);
     const l = lot(dir);
-    expect(l.ux).toEqual(ux('conforme', '10:10'));
-    expect(l.prior_ux).toEqual([ux('conforme', '10:00'), ux('non conforme : bouton coupé', '10:05')]);
+    expect(l.ux).toEqual(ecrit('conforme', '10:10'));
+    expect(l.prior_ux).toEqual([ecrit('conforme', '10:00'), ecrit('non conforme : bouton coupé', '10:05')]);
   });
 
   it('même scénario sur un lot sans commit (raf review, commit: null)', () => {
@@ -63,7 +65,7 @@ describe('L1140 r3 — majeur : une revue sans commit redite « conforme » le m
     expect(raf(dir, '2026-12-11T10:00:00', ['review', 'L1', 'conforme']).code).toBe(0);
     expect(raf(dir, '2026-12-11T10:05:00', ['review', 'L1', 'non conforme : x']).code).toBe(0);
     expect(raf(dir, '2026-12-11T10:10:00', ['review', 'L1', 'conforme']).code).toBe(0);
-    expect(lot(dir).review).toEqual({ ...ux('conforme', '10:10'), commit: null });
+    expect(lot(dir).review).toEqual({ ...ecrit('conforme', '10:10'), commit: null });
   });
 
   it('la règle (poser) : posé, posé, posé avec des heures qui se suivent, sans heure (API du plan, RAF_TODAY), et à la même minute', () => {
@@ -112,7 +114,7 @@ describe('L1140 r3 — majeur : une revue sans commit redite « conforme » le m
     attente('10:10');
     expect(raf(dir, '2026-12-11T11:01:00', ['attente', 'appliquer']).code).toBe(0);
     expect(existsSync(join(dir, PLAN_EN_ATTENTE))).toBe(false);
-    expect(lot(dir).ux).toEqual(ux('conforme', '10:10'));
+    expect(lot(dir).ux).toEqual(ecrit('conforme', '10:10'));
     expect(lot(dir).prior_ux?.map((v) => v.verdict)).toEqual(['conforme', 'non conforme : bouton coupé']);
   });
 

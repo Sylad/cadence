@@ -42,11 +42,20 @@ function verdictPerime(lot: string, avant: Verdict[], ancien: Verdict | undefine
 const js = (n: unknown): unknown => (isMap(n) || isSeq(n) ? n.toJSON() : n);
 /** En ligne (`{ date: …, verdict: … }`) ; l'heure entre guillemets : `15:02` nu est un nombre pour un lecteur YAML 1.1 (raf.py). */
 const enLigne = (doc: Document, v: unknown) => {
-  const n = doc.createNode(v) as YAMLMap, heure = n.get('time', true);
+  const n = doc.createNode(v) as YAMLMap;
   n.flow = true;
-  if (isScalar(heure)) heure.type = 'QUOTE_DOUBLE';
+  // L1231 : l'instant aussi (nu, c'est une date pour un lecteur YAML 1.1)
+  for (const cle of ['time', 'instant']) {
+    const s = n.get(cle, true);
+    if (isScalar(s)) s.type = 'QUOTE_DOUBLE';
+  }
   return n;
 };
+
+/** L1140 r2, L1231 : le verdict avec l'heure locale et l'instant (UTC) où il a été tapé — chacun seulement s'il est connu. */
+export function horodate(entree: Verdict, time?: string, instant?: string): Verdict {
+  return { ...entree, ...(time ? { time } : {}), ...(instant ? { instant } : {}) };
+}
 
 /**
  * Pose le verdict `entree` sous `cle` (`review` ou `ux`) du nœud du lot ; L1140 : la revue qu'il remplace va à `prior_reviews` (`prior_ux`),

@@ -253,7 +253,10 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   the verdict they replace goes to `prior_reviews` (`prior_ux`), in order, compliant ones included (review r2: the list is no
   longer cleared). The non-compliant reviews that count are those written since the last compliant verdict (starting with
   « conforme » / « compliant »); any other verdict (« indécis : … ») resets nothing. Each verdict carries the local time it
-  was typed (`time: "HH:MM"`; a queued verdict keeps the time it was queued, `00:00` when that was an earlier day). Two
+  was typed (`time: "HH:MM"`; a queued verdict keeps the time it was queued, `00:00` when that was an earlier day) and,
+  since L1231, the UTC instant it was typed (`instant: "2026-12-17T18:58:00.000Z"`, the queued one's own, even of an earlier
+  day): `time` has no time zone, the instant is what a machine in another zone compares
+  ([in review](lead.md#in-review-l1231)). Two
   verdicts are the same review by one rule, shared with `cadence run` (`scripts/revue-cle.mjs`): the automatic review they
   cite (`revue auto <sha>`: the same when one cited sha begins the other, so `087e420` and `087e4202` match, `abcdef01` and
   `abcdef02` do not), else the commit reviewed with the sha of each neighbour repository (a lot with `repos:`), else the day

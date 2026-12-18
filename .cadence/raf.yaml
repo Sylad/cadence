@@ -8091,6 +8091,13 @@ lots:
     status: todo
     estimate: 0.3
     created: 2026-12-18
+  - id: L1250
+    title: "#95 (pro) : moteur et mur de quota — un run en attente de la remise à zéro (état quota) garde sa place : cadence moteur passe ne le compte plus fini et ne tire aucun lot tant qu'un run du moteur attend le quota ; à la remise à zéro, les reprises respectent places et lancement.seuils (une à la fois au-delà des places, les autres attendent)"
+    status: todo
+    estimate: 0.5
+    created: 2026-12-18
+    notes:
+      - { date: 2026-12-18, text: "Issue Sylad/cadence#95 (pro, 18-12 15 h 48). Critères d'acceptation : (1) un run qui passe en attente de quota (« limite de 5 h : attente de la remise à zéro ») reste compté dans les places de sa machine pour cadence moteur passe (registre et --liste) ; (2) tant qu'un run du moteur attend le quota, la passe ne lance rien et l'écrit au journal (« quota : aucun lancement jusqu'à HH:MM ») ; (3) à la remise à zéro, les reprises ne dépassent pas places ni lancement.seuils : au-delà, elles attendent leur tour ; (4) cout_usd et etat d'un run tué pendant l'attente ne restent pas 0 / en-cours (voir #89) ; (5) tests qui rejouent la séquence de l'issue (12 passes, 2 places, mur à 12:02, reset 12:50). Mesure : 0 lancement pendant un mur de quota. fichiers : src/lead/moteur*.ts, src/run/, test/" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

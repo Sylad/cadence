@@ -7979,6 +7979,13 @@ lots:
     created: 2026-12-18
     notes:
       - { date: 2026-12-18, text: "fichiers : src/plan/, src/lead/, v2/src/run/, docs/, test/ — ticket Sylad/cadence#90" }
+  - id: L1232
+    title: "Salle des machines : un run arrêté dont le lot a été tranché par le lead (raf apres à une date future, raf review postérieur, lot done ou relancé depuis) n'est plus montré « bloqué depuis N h ». Critères : (1) vécu du 17-12 : L1113, run indécis à 16:28, raf apres 2026-12-30 à 16:51, affiché « bloqué depuis 3 h 58 » à 20:19 → affiché « mis de côté jusqu'au 30-12 » (gris) ou retiré ; (2) test sur ce scénario et sur un run arrêté non tranché (reste rouge) ; (3) docs et CHANGELOG."
+    status: todo
+    estimate: 0.25
+    created: 2026-12-18
+    notes:
+      - { date: 2026-12-18, text: "fichiers : src/salle/, test/salle-*, docs/" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

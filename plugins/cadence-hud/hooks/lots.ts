@@ -41,7 +41,6 @@ export const parseLotsBoard = (stdout: string): LotsBoard => {
     .map(r => ({
       project: r.project as string,
       ...(typeof r.error === 'string' && r.error ? { error: r.error } : {}),
-      ...(r.paused === true ? { paused: true as const } : {}),
       ...(isProgress(r.progress) ? { progress: r.progress } : {}),
       ...(Array.isArray(r.doing) ? { doing: r.doing.filter((d): d is { id: string } => typeof d?.id === 'string').map(d => ({ id: d.id })) } : {}),
       ...(Array.isArray(r.closed) ? { closed: closedOf(r.closed) } : {}),

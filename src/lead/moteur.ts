@@ -8,7 +8,6 @@ import type { Day } from '../dates.js';
 import { RafError, type Lot } from '../plan/plan-types.js';
 import { leadTourEntries, readLeadSalon, type TourEntry } from './lead.js';
 import { prochainLot, type Suivant } from './suivant.js';
-import { lirePauses, projetEnPause } from './tirage.js';
 import { disponibilite, type Disponibilite } from './lancement.js';
 import { heureOuverte, permise, trouverMoteur, type ConfigMoteur, type MachineMoteur } from './moteur-config.js';
 import { ajouterRun, type Ailleurs } from './suivant-runs.js';
@@ -192,7 +191,7 @@ function chaleur(d: Disponibilite | null, id: string): { chaude?: string; inconn
  */
 function sautes(p: Passage, s: Pick<Suivant, 'skipped'>): Saute[] {
   return [
-    ...s.skipped.filter((k) => !k.plein && !k.pause).map((k) => ({ projet: k.project, cause: k.reason })), // L1117 : une pause est un choix, pas un trou
+    ...s.skipped.filter((k) => !k.plein).map((k) => ({ projet: k.project, cause: k.reason })),
     ...[...p.ecartes].map(([cle, cause]) => ({ projet: cle.slice(0, cle.lastIndexOf(':')), cause })),
   ];
 }
@@ -281,12 +280,7 @@ function remplir(p: Passage, m: MachineMoteur, libres: number): Reste & { douteu
 function tirer(p: Passage, m: MachineMoteur): { corr?: Correction; s: Suivant | null; next: Lancable | null } {
   p.ecartes.clear();
   p.attend.clear();
-  // L1117 : les pauses relues avant chaque lancement (un passage peut durer des dizaines de minutes) ; le tirage les relit aussi (cadence suivant)
-  const pauses = lirePauses(p.parent);
-  const corr = correctionEnTete({
-    ...p, parDepot: p.cfg.parDepot, permise: (projet) => permise(p.cfg, projet, m.id), dirDe: (projet) => dirDe(p, projet),
-    enPause: (projet) => projetEnPause(projet, pauses),
-  }, m);
+  const corr = correctionEnTete({ ...p, parDepot: p.cfg.parDepot, permise: (projet) => permise(p.cfg, projet, m.id), dirDe: (projet) => dirDe(p, projet) }, m);
   if (corr) return { corr, s: null, next: corr.next };
   const s = prochainLot(p.parent, p.today, {
     cap: Number.POSITIVE_INFINITY, env: p.env, now: p.now, entries: p.entries, ailleurs: p.ailleurs, parDepot: p.cfg.parDepot,

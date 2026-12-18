@@ -1,6 +1,6 @@
 // ── L712, L717, L1171 : la répartition de la hauteur du panneau des lots entre l'arbre, l'ordre des projets et les blocs secondaires ───────────
 import type { LotsRow } from '../types'
-import { EN_PAUSE, orderNeedOf, tousClos } from './libelles'
+import { orderNeedOf, tousClos } from './libelles'
 import { besoinArbre, buildPanel, horsVue } from './lots'
 import type { Panel, PanelInput } from './lots'
 import { CEDENT, partage, partageAvecOrdre } from './partage'
@@ -76,7 +76,6 @@ export const aucunLot = (rows: readonly LotsRow[]): boolean => !rows.some(r => r
 
 /** Ce que dit la ligne d'un projet de l'arbre après sa barre : « tous clos » d'un projet fini (L1171), sinon ses lots non clos, et ses lots en cours quand il est replié. */
 export const ligneDetail = (line: { count: number; doing: number; folded?: boolean; clos?: boolean }, row: LotsRow | undefined): string => {
-  const pause = row?.paused ? `${EN_PAUSE} · ` : '' // L1117
-  if (line.clos && row && tousClos(row)) return `${pause}tous clos`
-  return `${pause}${line.count} lot${line.count > 1 ? 's' : ''} non clos${line.folded ? ` · ${line.doing} en cours` : ''}`
+  if (line.clos && row && tousClos(row)) return 'tous clos'
+  return `${line.count} lot${line.count > 1 ? 's' : ''} non clos${line.folded ? ` · ${line.doing} en cours` : ''}`
 }

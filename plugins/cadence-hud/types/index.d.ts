@@ -230,7 +230,7 @@ export type CadenceBoard = {
 }
 
 /** Une ligne du tour pour le panneau des lots : le projet, l'erreur du tour s'il n'a pas pu être lu, ses lots non clos. */
-export type LotsRow = { project: string; error?: string; /** L1117 : en pause dans la liste priority: du dossier (rien n'y est tiré) ; absent sinon, ou d'un cadence plus ancien. */ paused?: true; lots?: TourLot[]; /** Lots clos et leur jour de clôture (L415) ; absent d'un cadence plus ancien ou sans lot clos daté. */ closed?: ClosedLot[]; /** L888 : les lots clos depuis le dernier tag de version (`unpublished` du tour) ; absent quand rien n'attend. */ unpublished?: { tag: string; lots: string[] }; /** L'avancement du projet (L481), que le panneau des lots écrit à côté du projet (D-1) ; absent d'un cadence plus ancien. */ progress?: Project['progress']; /** Ids des lots en cours (L481), pour les chiffres de l'avancement. */ doing?: { id: string }[] }
+export type LotsRow = { project: string; error?: string; lots?: TourLot[]; /** Lots clos et leur jour de clôture (L415) ; absent d'un cadence plus ancien ou sans lot clos daté. */ closed?: ClosedLot[]; /** L888 : les lots clos depuis le dernier tag de version (`unpublished` du tour) ; absent quand rien n'attend. */ unpublished?: { tag: string; lots: string[] }; /** L'avancement du projet (L481), que le panneau des lots écrit à côté du projet (D-1) ; absent d'un cadence plus ancien. */ progress?: Project['progress']; /** Ids des lots en cours (L481), pour les chiffres de l'avancement. */ doing?: { id: string }[] }
 
 /** Ce que le panneau a lu : les lignes du tour, et si cadence est trop ancien pour porter `lots`. */
 export type LotsBoard = { rows: LotsRow[]; outdated: boolean }

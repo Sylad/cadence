@@ -15,7 +15,7 @@ import { taken, takenLot, type FreeLot, type Taken } from '../plan/ready-free.js
 import type { Lot, Plan } from '../plan/plan.js';
 import { isRecurring } from '../plan/recurring.js';
 import { currentState } from '../plan/plan-states.js';
-import { decisionPending, drawFilter, lirePauses, PAUSE_RAISON, projetEnPause, type Pauses } from './tirage.js';
+import { decisionPending, drawFilter } from './tirage.js';
 import { cadenceHome, freeSlots, outsideSessions } from '../registre/registry.js';
 import { startedElsewhere } from '../plan/started-elsewhere.js';
 import { lastRunByLot } from '../perf/perf-runs.js';
@@ -49,22 +49,14 @@ export interface Suivant {
   /** Pourquoi rien, quand `next` est null. */
   reason?: string;
   slots: { free: number; cap: number };
-  /**
-   * Projets sautés, dans l'ordre du tour, avec leur raison (dépôt tenu, plan illisible) ; `plein` : ses runs atteignent le plafond par dépôt (L1096) ;
-   * `pause` : le projet est en pause dans la liste `priority:` du dossier (L1117), un choix de l'humain, pas un trou.
-   */
-  skipped: { project: string; reason: string; plein?: true; pause?: true }[];
+  /** Projets sautés, dans l'ordre du tour, avec leur raison (dépôt tenu, plan illisible) ; `plein` : ses runs atteignent le plafond par dépôt (L1096). */
+  skipped: { project: string; reason: string; plein?: true }[];
   /** Lots en cours qui ne sont pas à relancer (run fini, commits : en revue ou en livraison), avec leur raison (« attend la revue… »). */
   waiting: { project: string; lot: string; reason: string }[];
   /** La disponibilité des machines lue pour le lot rendu (clé `lancement:`) ; absente sans la clé ou sans lot à lancer. */
   machine?: Disponibilite;
-  /**
-   * L930 : les projets du tour dans l'ordre priority:, avec leur dossier ; la garde de cadence run y situe son dépôt par rapport au lot rendu.
-   * L1117 : `pause` sur un projet en pause.
-   */
-  order: { project: string; dir: string; pause?: true }[];
-  /** L1117 : la liste `priority:` ne se lit pas, et avec elle les pauses : rien n'est tiré ; absent sinon. */
-  pauseIllisible?: string;
+  /** L930 : les projets du tour dans l'ordre priority:, avec leur dossier ; la garde de cadence run y situe son dépôt par rapport au lot rendu. */
+  order: { project: string; dir: string }[];
   /** L1020 : les machines de la clé `moteur:` dont l'état n'a pu être lu, avec la cause ; absent quand toutes l'ont été (ou sans la clé). */
   illisibles?: string[];
 }
@@ -225,23 +217,12 @@ function ouvrir(parent: string, today: Day, o: Tirage): { done: Suivant } | { or
   const free = freeSlots(o.cap, outsideSessions(home, o.now));
   const slots = { free, cap: o.cap };
   const entries = o.entries ?? leadTourEntries(parent, today, undefined, o.depth);
-  // L1117 : les pauses relues à chaque tirage, jamais celles du tour déjà calculé (le moteur le garde tout un passage) ; illisibles, rien n'est tiré
-  const pauses = lirePauses(parent);
-  const pause = (project: string) => (projetEnPause(project, pauses) ? { pause: true as const } : {});
-  const order = entries.flatMap((e) => (e.dir ? [{ project: e.row.project, dir: e.dir, ...pause(e.row.project) }] : []));
-  const illisible = 'erreur' in pauses ? { pauseIllisible: pauses.erreur } : {};
-  if (!order.length) return { done: { next: null, reason: `aucun projet sous ${parent}`, slots, skipped: [], waiting: [], order, ...illisible } };
-  if ('erreur' in pauses) {
-    const reason = `priority: illisible, pauses inconnues : rien n'est tiré tant qu'elle ne se lit pas (${pauses.erreur})`;
-    return { done: { next: null, reason, slots, skipped: [], waiting: [], order, ...illisible } };
-  }
+  const order = entries.flatMap((e) => (e.dir ? [{ project: e.row.project, dir: e.dir }] : []));
+  if (!order.length) return { done: { next: null, reason: `aucun projet sous ${parent}`, slots, skipped: [], waiting: [], order } };
   if (free <= 0) return { done: { next: null, reason: `créneaux pleins, ${free} libre sur ${o.cap}`, slots, skipped: [], waiting: [], order } };
-  const { open, skipped } = openRepos(entries, o, home, pauses);
+  const { open, skipped } = openRepos(entries, o, home);
   const waiting: Suivant['waiting'] = [];
-  const rien = () => {
-    const tenus = skipped.some((k) => !k.pause), enPause = skipped.filter((k) => k.pause).map((k) => k.project);
-    return `aucun lot tirable aux ressources libres${tenus ? ' dans un dépôt libre' : ''}${enPause.length ? ` ; en pause : ${enPause.join(', ')}` : ''}`;
-  };
+  const rien = () => (skipped.length ? 'aucun lot tirable aux ressources libres dans un dépôt libre' : 'aucun lot tirable aux ressources libres');
   // L1211 : les lots qui tournent ailleurs tiennent leurs ressources, dans leur dépôt comme dans ceux qui les partagent
   const enCours = enCoursParDepot(o.ailleurs, (projet) => order.find((x) => x.project === projet)?.dir);
   return { ordre: lotsDansLOrdre(open, home, waiting, enCours), rest: { slots, skipped, waiting, order }, rien };
@@ -384,15 +365,11 @@ function runsOf(x: OpenRepo, root: string): ReturnType<typeof lastRunByLot> {
 }
 
 /** Les projets du tour, dans son ordre, partagés entre dépôts libres et projets sautés (dépôt tenu, plan illisible) avec leur raison. */
-function openRepos(entries: TourEntry[], o: Pick<Tirage, 'env' | 'now' | 'ailleurs' | 'parDepot' | 'ecarte'>, home: string, pauses: Pauses): { open: OpenRepo[]; skipped: Suivant['skipped'] } {
+function openRepos(entries: TourEntry[], o: Pick<Tirage, 'env' | 'now' | 'ailleurs' | 'parDepot' | 'ecarte'>, home: string): { open: OpenRepo[]; skipped: Suivant['skipped'] } {
   const open: OpenRepo[] = [];
   const skipped: Suivant['skipped'] = [];
   for (const { dir, row } of entries) {
     if (!dir) continue; // ligne d'erreur du cadence.yaml du dossier : l'ordre retombe sur l'alphabétique, le tour la dit
-    if (projetEnPause(row.project, pauses)) {
-      skipped.push({ project: row.project, reason: PAUSE_RAISON, pause: true }); // L1117 : ni lot neuf, ni lot en cours à reprendre
-      continue;
-    }
     const held = row.error ? { runs: [] } : repoHold(dir, o.env, o.now, home);
     if ('reason' in held) {
       skipped.push({ project: row.project, reason: `dépôt tenu : ${held.reason}` });

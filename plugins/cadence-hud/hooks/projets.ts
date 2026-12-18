@@ -2,7 +2,7 @@ import type { ThemeKey } from 'claude-code'
 
 import type { LotsRow, MoveAsk } from '../types'
 import { colorOfDone, progressBar } from './format'
-import { EN_PAUSE, tousClos } from './libelles'
+import { tousClos } from './libelles'
 import { openCount } from './lots'
 
 // ── L449 : l'ordre des projets, réécrit dans la liste priority: du cadence.yaml du dossier (cadence lead priority) ──
@@ -15,10 +15,9 @@ export const projectsOf = (rows: readonly LotsRow[]): LotsRow[] => rows.filter(r
 
 /** Une ligne de la région des projets : le nom et ce que le projet tient (son nombre de lots non clos, ou l'erreur de sa lecture). */
 export const projectDetail = (r: LotsRow): string => {
-  const pause = r.paused ? `${EN_PAUSE} · ` : '' // L1117 : la pause d'abord, c'est elle qui dit pourquoi rien n'y part
-  if (r.error !== undefined) return `${pause}illisible`
+  if (r.error !== undefined) return 'illisible'
   const n = openCount(r.lots ?? [])
-  return pause + (tousClos(r) ? 'tous clos' : `${n} lot${n > 1 ? 's' : ''} non clos`) // L1171 ; une sous-tâche ouverte sous un lot clos laisse « 0 lot non clos »
+  return tousClos(r) ? 'tous clos' : `${n} lot${n > 1 ? 's' : ''} non clos` // L1171 ; une sous-tâche ouverte sous un lot clos laisse « 0 lot non clos »
 }
 
 /** L'avancement d'un projet pour l'ordre des projets (L481, rendu par D-1 suite de L716) : la barre de la bande, sa couleur selon la part de lots clos, `fait/total`.

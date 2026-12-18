@@ -255,7 +255,8 @@ machines are two lines: a line read through several machines counts once only wh
 - **« À bord »**: the run launched last, or the one clicked. Six boxes (Moteur, Session, Porte, Revue auto, IA locale,
   Lead) on one row, each done, running, red or waiting (the striped bar of the running box slides slowly to the right, one pattern
   every 1.5 s, still when reduced motion is asked or the machine is no longer read); a box without a source is absent: « IA locale » is there once a line names a pre-reading and its file
-  (`pré-lecture …: diff-….md`). Under them, the last 4 lines
+  (`pré-lecture …: diff-….md`). A gate that went red while its session corrects it is red, « rouge · correction en cours » (« rouge · à rejouer »
+  when the correction stopped or waits), never done; replayed, it is the running box again (L1259). Under them, the last 4 lines
   of this run, each named by the box that wrote it (Moteur, Session, Porte…). The engine's lines of a remote machine (`--etat`)
   open the Moteur box and « lancé par le moteur » as local ones do.
 - **Fil de bord**: the last 12 events, one line each (cut with « … », whole on hover).

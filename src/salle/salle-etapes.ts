@@ -23,6 +23,8 @@ export interface EtatBrut {
   maquette?: { etat: string; demandee?: string; reponses?: string[] };
   /** delai_ms (L1214) : sur une entrée « porte », le délai de chaque commande que la porte a pris (allongé selon ses workers, L812). */
   etapes?: { nom: string; depuis: string; delai_ms?: number }[];
+  /** L1259 : les corrections après porte rouge (v2/src/run/run.ts, Correction) ; la dernière sans `verte` attend sa porte rejouée, `verte: false` l'a vue rouge. */
+  corrections?: { verte?: boolean }[];
   travail?: { debut: string; fin: string }[];
   boucle?: unknown;
   quota?: { reprise?: string | null };
@@ -140,18 +142,41 @@ function finDuRun(e: EtatBrut): string | undefined {
   return e.etapes?.filter((x) => x.nom === 'fin').at(-1)?.depuis ?? e.travail?.at(-1)?.fin;
 }
 
+/** L1259 : ce que dit la porte rouge d'un run qui la corrige : la session corrige (en vol), ou s'est arrêtée ou attend avant de la rejouer. */
+export const PORTE_EN_CORRECTION = 'rouge · correction en cours', PORTE_A_REJOUER = 'rouge · à rejouer';
+
+/**
+ * L1259 : la dernière porte jouée du run a été rouge. Chaque porte rouge qui laisse le run continuer ouvre une correction (`{ rouge }`, sans
+ * `verte`) ; la porte rejouée la pose verte (correctionVerte) ou rouge (`verte: false`, avant d'en ouvrir une autre), v2/src/run/run.ts. Tant
+ * que la dernière correction n'est pas verte, la porte d'avant reste rouge ; sans correction (aucune porte rouge), rien ne change.
+ */
+function porteACorriger(e: EtatBrut): boolean {
+  const c = Array.isArray(e.corrections) ? e.corrections.at(-1) : undefined;
+  return !!c && typeof c === 'object' && c.verte !== true;
+}
+
+/** L'état d'une étape à `ecart` rangs de la courante (négatif : avant) ; une étape après la courante est faite quand elle a été vue (`vue`). */
+function etatDeLEtape(ecart: number, statut: StatutRun, vue: boolean): EtapeRun['etat'] {
+  if (statut === 'fini' || ecart < 0) return 'fait';
+  if (ecart === 0) return statut === 'bloque' ? 'rouge' : 'actif';
+  return vue ? 'fait' : 'avenir';
+}
+
 /** La chaîne des étapes : celles qu'a le run, dans l'ordre de cadence run ; la courante est active (rouge si le run est bloqué). */
 export function chaineDuRun(e: EtatBrut, statut: StatutRun): { etape: string; etapes: EtapeRun[] } {
   const vus = debuts(e), courante = etapeCourante(e);
   const sansIntegration = !!e.sans_integration || e.etat === 'fini-sans-integration';
   const toujours = sansIntegration ? ['lance', 'session', 'porte'] : ['lance', 'session', 'porte', 'integration'];
   const presentes = ORDRE.filter((n) => toujours.includes(n) || vus.has(n) || n === courante || (n === 'revue' && !!e.boucle));
-  const ici = presentes.indexOf(courante), fin = finDuRun(e);
-  // Revue L1126 : une étape notée après la courante (la revue d'une porte rejouée) reste faite, sauf l'intégration, faite seulement une fois intégré
+  const ici = presentes.indexOf(courante), fin = finDuRun(e), aRejouer = statut !== 'fini' && porteACorriger(e);
+  // Revue L1126 : une étape notée après la courante (la revue d'une porte rejouée) reste faite, sauf l'intégration, faite seulement une fois intégré.
+  // L1259 : sauf la porte rouge que la session corrige, rouge jusqu'à ce qu'elle rejoue (elle redevient alors la courante, active).
   const etapes = presentes.map((n, i): EtapeRun => {
-    const etat = statut === 'fini' || i < ici ? 'fait' : i === ici ? (statut === 'bloque' ? 'rouge' : 'actif') : vus.has(n) && n !== 'integration' ? 'fait' : 'avenir';
+    const rougeACorriger = i > ici && n === 'porte' && aRejouer && vus.has(n);
+    const etat = rougeACorriger ? 'rouge' : etatDeLEtape(i - ici, statut, vus.has(n) && n !== 'integration');
     const suivante = presentes.slice(i + 1).map((x) => vus.get(x)).find(Boolean);
-    return { nom: NOMS[n] ?? n, etat, ...(vus.get(n) ? { debut: vus.get(n) } : {}), ...(etat === 'fait' && (suivante ?? fin) ? { fin: suivante ?? fin } : {}) };
+    return { nom: NOMS[n] ?? n, etat, ...(vus.get(n) ? { debut: vus.get(n) } : {}), ...(etat === 'fait' && (suivante ?? fin) ? { fin: suivante ?? fin } : {}),
+      ...(rougeACorriger ? { note: statut === 'vol' ? PORTE_EN_CORRECTION : PORTE_A_REJOUER } : {}) };
   });
   return { etape: NOMS[courante] ?? courante, etapes };
 }

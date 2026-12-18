@@ -12,6 +12,8 @@ export interface EtapeRun {
   fin?: string;
   /** Déclarée par une source du journal (salle.sources), pas par cadence run. */
   source?: string;
+  /** L1259 : ce que dit une étape rouge qui n'est pas celle où le run s'est arrêté (« rouge · correction en cours » : la porte que la session corrige). */
+  note?: string;
 }
 
 export interface RunSalle {

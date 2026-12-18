@@ -81,7 +81,7 @@ export function casesDuRun(r, vue, maintenant = Date.now(), fige = false) {
   const sources = vue.sources ?? [], lignes = lignesDuRun(r, vue.evenements ?? [], runsDe(vue));
   const etapes = (noms) => r.etapes.filter((e) => noms.includes(e.nom));
   const depuis = (es) => { const d = es.find((e) => e.etat === 'actif')?.debut ?? es.find((e) => e.debut)?.debut; return d ? ` · ${duree(minutesDepuis(d, maintenant))}` : ''; };
-  const texte = (etat, es, fait = '') => ({ ok: `✓ fait${fait ? ` · ${fait}` : ''}`, on: `● en cours${fige ? ' à la dernière lecture' : depuis(es)}`, rouge: `✕ ${r.raison}`, attente: 'en attente' })[etat];
+  const texte = (etat, es, fait = '') => ({ ok: `✓ fait${fait ? ` · ${fait}` : ''}`, on: `● en cours${fige ? ' à la dernière lecture' : depuis(es)}`, rouge: `✕ ${es.find((e) => e.etat === 'rouge' && e.note)?.note ?? r.raison}`, attente: 'en attente' })[etat];
   const cases = [];
   for (const c of CASES) {
     const base = { nom: c.nom, quoi: c.quoi, couleur: c.couleur };

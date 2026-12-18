@@ -16,6 +16,7 @@ import { runsLocaux } from './salle-local.js';
 import { noteurOuvertures } from './salle-ouvertures.js';
 import { commits30, echelle, journalDeLivraisons, worktreesDesProjets } from './salle-projets.js';
 import { heurePanne, JOUR_MS, lireMachineDistante, lireSources, type Pannes, type SourcesLues } from './salle-sources.js';
+import { lecteurDePlans, runsTranches, type LotsDuPlan } from './salle-tranche.js';
 import type { EtatMachine, Evenement, MachineSalle, RunSalle, VueSalle } from './salle-types.js';
 
 const DOSSIER_PAGE = join(PACKAGE_ROOT, 'templates', 'salle');
@@ -41,6 +42,8 @@ interface EntreesSalle {
   /** Pour les tests : la lecture d'une machine distante et le compte des commits d'un projet. */
   lireDistante?: (m: MachineConfig) => Promise<EtatMachine>;
   compterCommits?: (dir: string) => Promise<number | null>;
+  /** L1232 : les lots du plan d'un projet (par défaut son plan, relu quand il change : salle-tranche.ts) ; null quand il ne se lit pas. */
+  lirePlan?: (dir: string) => LotsDuPlan | null;
   /** L1186 : le dossier lead dont l'en-tête compte les lots du jour (le même compte que `cadence lead jour`) ; absent : pas de ligne. */
   dossierJour?: string;
   /** La ligne du compteur de `jour` ; par défaut `cadence lead jour --json` dans un processus à part (salle-jour.ts). Les tests la donnent. */
@@ -76,7 +79,7 @@ function machineLocale(m: MachineConfig, e: EntreesSalle, maintenant: Date, memo
 /** La vue : les machines dans l'ordre de la config, leurs runs enrichis des étapes de source, le fil et l'échelle. */
 function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[], o: { config: ConfigSalle; projets: string[];
   commits: Map<string, number | null>; maintenant: Date; erreur?: string; sourcesDistantes?: string[]; livraisons?: boolean;
-  worktrees?: ReadonlyMap<string, string> }): VueSalle {
+  worktrees?: ReadonlyMap<string, string>; lirePlan?: (dir: string) => LotsDuPlan | null }): VueSalle {
   // spec v3, R1 : le projet d'une ligne ou d'un run est son dépôt, jamais le dossier de travail (« cadence-L1126_t1 ») : un worktree d'un projet
   // du dossier mène à ce projet ; revue de L1126/t3 (majeur 1) : jamais par préfixe. Revue de L1126/t4 (majeur 2) : un worktree retiré mène encore
   // à son projet par son nom, quand il nomme un projet du dossier suivi du lot (projetConnu) — pour les lignes comme pour les runs (une machine
@@ -101,7 +104,9 @@ function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[],
   });
   // revue L1126/t1 (majeur 2) : les étapes de source sont réparties sur les runs de toutes les machines à la fois — une ligne sans machine va à
   // un seul run de son lot, pas à un run par machine
-  const runs = etapesDesSources(lues.flatMap((m) => m.runs), sources);
+  // L1232 : un run arrêté bloqué dont le lot a été tranché par le lead depuis (plan de son projet) porte la décision, il n'est plus « bloqué »
+  const tous = lues.flatMap((m) => m.runs);
+  const runs = etapesDesSources(o.lirePlan ? runsTranches(tous, o.projets, o.lirePlan, o.maintenant) : tous, sources);
   let i = 0;
   const vues = lues.map((m): MachineSalle => ({ ...m, runs: m.runs.map(() => runs[i++]!) }));
   return {
@@ -224,7 +229,7 @@ async function projetsRelus(lire: (() => string[]) | undefined, projets: string[
  */
 export function serveurSalle(e: EntreesSalle) {
   const maintenant = e.maintenant ?? (() => new Date());
-  const lireDistante = e.lireDistante ?? lireMachineDistante, compter = e.compterCommits ?? commits30;
+  const lireDistante = e.lireDistante ?? lireMachineDistante, compter = e.compterCommits ?? commits30, lirePlan = e.lirePlan ?? lecteurDePlans();
   const machines = new Map<string, MachineSalle>(), evsDistants = new Map<string, Evenement[]>(), sourcesDistantes = new Map<string, string[]>();
   const commits = new Map<string, number | null>(), clients = new Set<ServerResponse>();
   const memoire = new Map<string, unknown>(), pannes: Pannes = new Map(), pannesDistantes: Pannes = new Map(), sourcesLues: SourcesLues = new Map();
@@ -234,7 +239,7 @@ export function serveurSalle(e: EntreesSalle) {
   // le journal de cadence deliver d'un projet (colonne « En prod ») : relu avec les commits, toutes les 5 min
   let envoyee = '', ferme = false, projets = e.projets, livraisons = journalDeLivraisons(projets);
   const jour = suiviDuJour({ dossier: e.dossierJour, lire: e.lireJour, env: e.env, maintenant, recomposer: () => void recomposer(), estFerme: () => ferme });
-  let vue = composerVue(e.config.machines.map(() => undefined), [], { config: e.config, projets, commits, maintenant: maintenant(), livraisons });
+  let vue = composerVue(e.config.machines.map(() => undefined), [], { config: e.config, projets, commits, maintenant: maintenant(), livraisons, lirePlan });
   /** Une lecture en cours par machine distante : une machine lente ne retarde pas les autres, et deux lectures d'une même machine ne se croisent pas. */
   const enCours = new Set<string>(), projetsAttendus = { liste: null as string | null };
   const minuteries: NodeJS.Timeout[] = [];
@@ -246,7 +251,7 @@ export function serveurSalle(e: EntreesSalle) {
     const sources = [...lireSources(e.config.sources, t, pannes, sourcesLues), ...evenementsDistants(evsDistants, pannesDistantes, t)];
     const vues = e.config.machines.map((m) => aLInstant(machines.get(m.nom), suivi.get(m.nom), t));
     vue = jour.avec(composerVue(vues, sources, { config: e.config, projets, commits, maintenant: t, sourcesDistantes: [...sourcesDistantes.values()].flat(),
-      livraisons, worktrees: worktreesDesProjets(projets), ...(e.erreur ? { erreur: e.erreur } : {}) }), t);
+      livraisons, worktrees: worktreesDesProjets(projets), lirePlan, ...(e.erreur ? { erreur: e.erreur } : {}) }), t);
     const s = sansHeure(vue);
     if (s !== envoyee) { envoyee = s; const data = `data: ${JSON.stringify(vue)}\n\n`; for (const c of clients) c.write(data); }
     return vue;

@@ -38,6 +38,11 @@ export interface RunSalle {
   reprendre?: string;
   /** Son processus est arrêté (interrompu, ou mort en cours de route) : ni en vol ni dans le ciel, dans la ligne repliée sous lui (L1126/t2, point 9). */
   arrete?: boolean;
+  /**
+   * L1232 : arrêté bloqué, son lot a été tranché par le lead depuis — « mis de côté jusqu'au 30-12 », « revu le 17-12 à 17:23 (non conforme) »,
+   * « lot clos le 18-12 » (salle-tranche.ts). Le run n'est plus « bloqué depuis N h » : gris, dans la ligne repliée sous le ciel.
+   */
+  tranche?: string;
   /** En attente d'une réponse : la première ligne de texte de la question posée ou de la maquette, et le chemin de la question entière si elle a plus (L1167). */
   question?: string;
   /** En attente : le dépôt du run, où `cadence run --reponse` le trouve (L1167, tour court du salon). */

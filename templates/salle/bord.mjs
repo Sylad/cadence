@@ -1,7 +1,7 @@
 // « À bord » d'un run et les états de la salle des machines (L1126/t1, passe « maquette + spec » du 10-12) : ce que la page montre pour une vue,
 // sans DOM (les tests jouent chaque ligne du tableau des états de la spec ici, puis sur la page). Les cases sont celles de la maquette ; celles
 // que remplit une source déclarée (`salle.sources[].nom` : « moteur », « pré-lecture ») sont absentes quand la source ne l'est pas.
-import { colonneDe, depuisBloque, depuisLe, duree, estQuestion, etiquetteRun, horsDuCiel, lueA, minutesDepuis, quandLe, questionAncienne, remplacant, surLaCarte, texteLueA } from './disposition.mjs';
+import { colonneDe, depuisBloque, depuisLe, duree, estQuestion, etiquetteRun, horsDuCiel, lueA, minutesDepuis, quandLe, questionAncienne, remplacant, surLaCarte, texteLueA, tranche } from './disposition.mjs';
 
 const runsDe = (vue) => (vue.machines ?? []).flatMap((m) => m.runs);
 const hhmm = (iso) => new Date(iso).toTimeString().slice(0, 5);
@@ -139,8 +139,9 @@ export function journalDuRun(r, evenements, n = 4, runs = [r]) {
 /**
  * Les états de la page pour une vue (tableau de la spec) : ce qui est montré sous le titre et sous le ciel.
  * - `question` : les runs qui attendent une réponse (sous l'icône « ? N » de l'en-tête, L1189, avec la commande pour répondre) ;
- * - `abandonnes` : ceux qui ne bougent plus depuis plus de 24 h, dont le lot a été relancé depuis (`relance` : l'heure du run qui le remplace) ou
- *   dont le processus est arrêté (`arrete` : son dernier signe de vie) : hors du ciel, ligne repliée, commande pour nettoyer (`nettoyer`) ;
+ * - `abandonnes` : ceux qui ne bougent plus depuis plus de 24 h, dont le lot a été relancé depuis (`relance` : l'heure du run qui le remplace),
+ *   tranché par le lead (`tranche`, L1232 : « mis de côté jusqu'au 30-12 ») ou dont le processus est arrêté (`arrete` : son dernier signe de
+ *   vie) : hors du ciel, ligne repliée, commande pour nettoyer (`nettoyer`) ;
  * - `enVol` : les runs vivants qui avancent (revue du 10-12 23 h 45 : ni un bloqué, ni une question, ni un run arrêté), lus sur leur machine —
  *   L1126/t8 : un run resté de la dernière lecture d'une machine qu'on ne lit plus n'est pas compté, rien ne dit qu'il vole encore ;
  * - `aucun` : le ciel est vide ; `vide` : ce que la page écrit alors (« Aucun run en vol », ou ce qu'on ignore quand une machine n'est pas lue) ;
@@ -161,7 +162,8 @@ export function etatsDeLaVue(vue, maintenant = Date.now()) {
       : `Aucun run en vol sur les machines lues · runs inconnus sur ${nonLues.join(', ')}`,
     // toutes les questions en attente, même sorties du ciel (R5 : plus de 2 h), la plus ancienne d'abord
     question: ciel.filter((r) => r.statut === 'attend').sort((a, b) => a.dernier.localeCompare(b.dernier)),
-    abandonnes: perdus.map((r) => { const x = remplacant(r, runs); return { run: r, nettoyer: `cadence run --clore ${r.id}`, ...(x ? { relance: x.debut } : r.arrete ? { arrete: r.fin ?? r.dernier } : {}) }; }),
+    abandonnes: perdus.map((r) => { const x = remplacant(r, runs); return { run: r, nettoyer: `cadence run --clore ${r.id}`,
+      ...(x ? { relance: x.debut } : tranche(r) ? { tranche: tranche(r) } : r.arrete ? { arrete: r.fin ?? r.dernier } : {}) }; }),
   };
 }
 
@@ -169,14 +171,14 @@ export function etatsDeLaVue(vue, maintenant = Date.now()) {
 export const libelleEnVol = (etats) => (etats.nonLues.length ? 'runs en vol (machines lues)' : 'runs en vol');
 
 /** La ligne repliée d'un run sorti du ciel : `texte`, et `commande`, celle qui le nettoie. */
-export function ligneRepliee({ run: r, nettoyer, relance, arrete }, maintenant = Date.now()) {
-  const quoi = relance ? `relancé à ${hhmm(relance)}` : arrete ? `arrêté vers ${hhmm(arrete)}` : `sans bouger depuis ${duree(minutesDepuis(depuisBloque(r), maintenant))}`;
+export function ligneRepliee({ run: r, nettoyer, relance, tranche: decision, arrete }, maintenant = Date.now()) {
+  const quoi = relance ? `relancé à ${hhmm(relance)}` : decision ? decision : arrete ? `arrêté vers ${hhmm(arrete)}` : `sans bouger depuis ${duree(minutesDepuis(depuisBloque(r), maintenant))}`;
   return { texte: `${etiquetteRun(r)} sur ${r.machine}, ${quoi} — nettoyer :`, commande: nettoyer };
 }
 
 /** Le titre de la ligne repliée : « 2 runs abandonnés » (plus de 24 h sans bouger), « arrêtés » dès que l'un y est parce que son processus est arrêté ou son lot relancé. */
 export function titreReplies(abandonnes) {
-  const n = abandonnes.length, s = n > 1 ? 's' : '', mot = abandonnes.every((x) => !x.relance && !x.arrete) ? 'abandonné' : 'arrêté';
+  const n = abandonnes.length, s = n > 1 ? 's' : '', mot = abandonnes.every((x) => !x.relance && !x.arrete && !x.tranche) ? 'abandonné' : 'arrêté';
   return n ? `${n} run${s} ${mot}${s}` : '';
 }
 

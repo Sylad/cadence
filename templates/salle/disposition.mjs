@@ -53,11 +53,16 @@ export const questionAncienne = (r, maintenant = Date.now()) => estQuestion(r) &
 export const remplacant = (r, tous = []) => (r.statut === 'bloque' || r.statut === 'attend') && r.lot
   ? tous.filter((x) => x !== r && x.projet === r.projet && x.lot === r.lot && x.debut > r.debut).sort((a, b) => b.debut.localeCompare(a.debut))[0] : undefined;
 /**
- * Hors du ciel, dans la ligne repliée sous lui : abandonné (plus de 24 h sans bouger), remplacé par un run plus récent du même lot, ou arrêté
+ * L1232 : la décision du lead sur le lot d'un run arrêté bloqué (le serveur la lit au plan : salle-tranche.ts) — « mis de côté jusqu'au 30-12 »,
+ * « revu le 17-12 à 17:23 (non conforme) », « lot clos le 18-12 » ; rien pour un autre run. Il ne dit plus « bloqué depuis N h ».
+ */
+export const tranche = (r) => (r.statut === 'bloque' && typeof r.tranche === 'string' && r.tranche ? r.tranche : undefined);
+/**
+ * Hors du ciel (L1232 : ou tranché par le lead), dans la ligne repliée sous lui : abandonné (plus de 24 h sans bouger), remplacé par un run plus récent du même lot, ou arrêté
  * (son processus ne tourne plus : « un run arrêté n'est ni en vol ni dans le ciel », revue du 10-12 23 h 45, point 9). Un run bloqué dont le
  * processus attend le lead (porte rouge, conflit, intégration refusée…) reste rouge dans le ciel.
  */
-export const horsDuCiel = (r, maintenant = Date.now(), tous = [], lueA = undefined) => !!r.arrete || abandonne(r, maintenant, lueA) || !!remplacant(r, tous);
+export const horsDuCiel = (r, maintenant = Date.now(), tous = [], lueA = undefined) => !!r.arrete || !!tranche(r) || abandonne(r, maintenant, lueA) || !!remplacant(r, tous);
 export const abandonnes = (machines, maintenant = Date.now()) => { const tous = machines.flatMap((m) => m.runs);
   return machines.flatMap((m) => m.runs.filter((r) => horsDuCiel(r, maintenant, tous, lueA(m, r)))); };
 /**
@@ -76,7 +81,7 @@ export function glisse(r, maintenant = Date.now(), fige = false) {
  * quand sa machine n'est plus lue (`grise`).
  */
 export function couleurAppareil(r, colonne, grise = false) {
-  if (r.statut === 'bloque') return grise ? '--dim' : '--red';
+  if (r.statut === 'bloque') return grise || tranche(r) ? '--dim' : '--red';
   if (grise && r.statut !== 'fini') return '--dim';
   if (r.statut === 'attend') return '--amber';
   const p = Math.max(0, COLONNES.indexOf(colonne));
@@ -280,6 +285,7 @@ export const etiquetteRun = (r, eclair = false) => `${eclair ? '⚡ ' : ''}${r.l
  */
 export function sousEtiquette(r, maintenant = Date.now(), vuA = undefined) {
   if (vuA && r.statut !== 'fini') return [r.statut === 'bloque' ? 'bloqué' : r.statut === 'attend' ? r.raison : '', texteLueA(vuA, maintenant)].filter(Boolean).join(' · ');
+  if (tranche(r)) return tranche(r); // L1232 : tranché par le lead, jamais « bloqué depuis N h »
   if (r.statut === 'bloque') return `bloqué depuis ${duree(minutesDepuis(depuisBloque(r), maintenant))}`;
   if (r.statut === 'attend') return estQuestion(r) ? `${r.raison} · hors place` : r.raison;
   if (r.statut === 'fini') return r.integre && r.fin ? `intégré à ${hhmm(r.fin)}` : r.raison;

@@ -271,6 +271,7 @@ machines are two lines: a line read through several machines counts once only wh
 | question | amber plane, its label « question posée · hors place » in grey; a grey icon « ? N » next to the title, its bubble lists each question with the command to answer (above, « Questions of runs »); past 2 h, the icon only (out of the sky and of the phone list) |
 | blocked, less than 24 h | red plane in the sky, « bloqué depuis N min » |
 | stopped (process interrupted or dead) | out of the sky, in the folded line « N runs arrêtés », « arrêté vers HH:MM » |
+| stopped and blocked, its lot decided by the lead since (`raf apres` to a date to come or an open lot, review « conforme » or « non conforme » dated after the stop, lot done or dropped) | grey, out of the sky, in the folded line: « mis de côté jusqu'au 30-12 », « mis de côté jusqu'à L42 », « revu le 17-12 à 17:23 (non conforme) », « lot clos le 18-12 », « lot abandonné au plan »; a stopped run whose lot nothing decided stays red « bloqué depuis N h » (see [decided lots](#decided-lots)) |
 | blocked or waiting for quota, no sign of life for more than 24 h | out of the sky, in a folded line under it with `cadence run --clore <id>`; a question never folds by age (past 2 h it is under the question icon only); it folds, like any stopped or waiting run, once its lot is launched again (« relancé à HH:MM ») |
 | no source for a box or a column | the box or the column is absent |
 | loading | grey shapes for 1 s at most, then « connexion… » |
@@ -349,3 +350,18 @@ the page has no horizontal scroll (`test/salle-l1126.test.ts`); they push views 
 at 1440, 700 and 390 px (`test/salle-mouvement-l1126.test.ts`), and each label against every other plane and what surrounds it
 at the same widths (`test/salle-passe4-l1126.test.ts`). On a phone, a name or a status too long for its line is cut and keeps its
 whole text as its title. `?une-fois` reads the room once without the live stream, for screenshots.
+
+## Decided lots
+
+A stopped blocked run says « bloqué depuis N h » until the lead acts. When the lead has decided its lot in the plan, the run no longer
+waits for anyone (L1232): the room reads `.cadence/raf.yaml` (or the `plan` of `cadence.yaml`) of the run's project and shows the
+decision instead, grey and folded. Decisions read, in this order: lot `done` or `dropped`; `apres` not yet passed (a date after today,
+or a lot still open); a review « conforme » or « non conforme » strictly after the stop (with its `time`, the next minute at the
+earliest; without, the next day). A review of the same minute, or of the same day without time, decides nothing: the room cannot
+tell which came first. `apres` carries no date of its own, so it counts whenever it was set. Only stopped runs are decided: a live run
+without events stays red. A task run (`L42/t1`) reads its task's status, its lot for the rest.
+
+The plan is read by the room that shows the page, for the projects it knows (`projets`); a run of another machine is matched by the
+name of its project, and two projects of the same name decide nothing. The plan is read again as soon as one of its files changes
+(modification, size, inode); a plan being written that does not parse leaves the last reading in place until it is whole again.
+

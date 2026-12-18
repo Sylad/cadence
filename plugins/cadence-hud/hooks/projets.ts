@@ -11,7 +11,11 @@ import { openCount } from './lots'
 const FOLDER_PROBLEM = 'cadence.yaml'
 
 /** Les projets que le panneau range, dans l'ordre où le tour les donne (celui de `priority:`) : toute ligne du tour sauf l'erreur du cadence.yaml du dossier. */
-export const projectsOf = (rows: readonly LotsRow[]): LotsRow[] => rows.filter(r => !(r.error !== undefined && r.project === FOLDER_PROBLEM))
+export const projectsOf = (rows: readonly LotsRow[]): LotsRow[] => rows.filter(r => !estLeDossier(r))
+
+/** La ligne de l'erreur du cadence.yaml du dossier (revue L1119, Codex 2 : comptée à tort « projet illisible » quand elle ne tenait pas dans l'arbre). */
+export const estLeDossier = (r: { project?: string; name?: string; error?: string }): boolean =>
+  r.error !== undefined && (r.project ?? r.name) === FOLDER_PROBLEM
 
 /** Une ligne de la région des projets : le nom et ce que le projet tient (son nombre de lots non clos, ou l'erreur de sa lecture). */
 export const projectDetail = (r: LotsRow): string => {

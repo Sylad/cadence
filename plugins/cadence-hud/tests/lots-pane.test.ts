@@ -1674,7 +1674,8 @@ test('L712 — un corps où même les lots en cours ne tiennent pas : le pied le
   const tour = Array.from({ length: 13 }, (_, i) => row(`p${i + 1}`, [lot(`A${i + 1}`, 'doing'), lot(`B${i + 1}`)]))
   const s = await crowded($, on, tour)
   const { text } = await s.draw(70, 12)
-  expect(text).toMatch(/… \+\d+ lots en cours non affichés · \+\d+ lots de plus/)
+  // L1119 : la forme longue (avec « +9 projets ouverts non affichés ») déborde de 70 colonnes : la forme courte, les lots en cours toujours en tête
+  expect(text).toMatch(/^… hors vue : \d+ lots en cours · \d+ autres lots · projets : \d+ ouverts$/m)
   expect(text).not.toMatch(/B\d+/) // aucun lot à faire tant qu'un lot en cours manque
 })
 
@@ -2116,4 +2117,25 @@ test('L1119 — bureau, quatre décisions, seize livraisons et le banc, de 8 à 
   // les deux dessins sont joués : l'ordre des projets quand il tient, l'arbre avec ses barres sinon
   expect(avecOrdre).toBeGreaterThan(30)
   expect(sansOrdre).toBeGreaterThan(10)
+})
+
+// ── Revue L1119 (second avis Codex, défaut 1) : 86 colonnes, 11 lignes, seize projets dont six finis et six en cours : le pied dessiné tient dans la largeur ──
+
+test('L1119 (Codex 1) — terminal de 86 colonnes et 11 lignes, seize projets : le pied tient dans 86 colonnes et compte les lots en cours, les projets ouverts et les six tous clos', async ($, on) => {
+  const seize = Array.from({ length: 16 }, (_, i) => (i < 10 ? row(`p${i}`, [lot(`L${i}`, i < 6 ? 'doing' : 'todo')]) : FINI_L1205(`p${i}`)))
+  const s = await session($, on, { tour: () => ({ exitCode: 0, stdout: JSON.stringify(seize) }) })
+  await s.hud('lots')
+  const dessin = async (columns: number) => {
+    const { text } = await s.draw(columns, 11, 'terminal')
+    const pied = text.split('\n').find(l => l.startsWith('… '))
+    expect(pied).toBeDefined()
+    return pied!
+  }
+  // avant : « … +2 lots en cours non affichés · +4 lots de plus · +6 projets ouverts non affichés · +6 projets tous clos non affichés », le compte des projets clos
+  // en colonne 87, coupé par truncate-end
+  const pied = await dessin(86)
+  expect(pied.length).toBeLessThanOrEqual(86)
+  expect(pied).toMatch(/^… hors vue : \d+ lots? en cours · \d+ autres? lots? · projets : \d+ ouverts, 6 tous clos$/)
+  // assez large : la forme longue, la même que dans les tests d'avant
+  expect(await dessin(140)).toMatch(/^… \+\d+ lots? en cours non affichés? · \+\d+ lots? de plus · \+\d+ projets ouverts non affichés · \+6 projets tous clos non affichés$/)
 })

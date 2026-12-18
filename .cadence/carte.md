@@ -1101,3 +1101,8 @@
   une réponse plus vieille que le tableau n'écrase rien). Les noms de `hud.machines` doivent être ceux de `moteur:`.
 - Collecteur (`ENGINE_PY`) : un run relancé (autre id que celui que l'état a fini) compte ; un run en question ne compte pas ; relevé illisible → `illisible`.
 - `src/lead/finis-vus.ts` `menage` : un relevé illisible n'efface plus les nouveaux.
+## /hud lots sans l'ordre des projets : chaque projet affiché ou compté, dans la largeur (L1119, revue)
+
+- Écran : sans l'ordre des projets (`finis`), le pied de l'arbre compte aussi les projets ouverts et illisibles dont la ligne n'a pas tenu (`Panel.projetsHors`, `hooks/lots.ts`) ; l'erreur du `cadence.yaml` du dossier n'est jamais comptée comme projet (`estLeDossier`, `hooks/projets.ts`).
+- Décision : le pied (`horsVue(p, columns)`) et « Pas la place… » sous les barres (`pasLaPlace(panel, rows, columns)`) prennent la plus longue forme qui tient dans la largeur (`compteHors`, `hooks/hors-vue.ts`) : longue, puis `hors vue : 2 lots en cours · 4 autres lots · projets : 6 ouverts, 6 tous clos`, puis `2 en cours · 4 lots · … clos`, puis le total des projets ; les lots en cours toujours en tête. Le message seul (sans barre) passe à la ligne et reste long.
+- Non tranché (revue Claude, défaut 2, antérieur) : un projet ouvert absent ne fait pas céder le banc replié (`arbreEntier`, L717) : à trancher par le lead.

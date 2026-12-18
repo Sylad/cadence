@@ -3,6 +3,7 @@ import type { ThemeKey } from 'claude-code'
 import type { Issue, LotsBoard, LotsRow, MoveAsk, TourLot } from '../types'
 import { cycleOf, cycleSegments } from './cycle'
 import type { CycleSeg } from './cycle'
+import { estLeDossier } from './projets'
 
 // ── L401 : le panneau des lots (/hud lots) — lecture de `cadence lead tour --json`, arbre et mise en page ───────────
 
@@ -497,7 +498,8 @@ export const buildPanel = (input: PanelInput): Panel => {
   // L1119 : sans l'ordre des projets, l'arbre est le seul endroit où un projet se voit ; un projet à lots dont la ligne n'a pas tenu est compté, comme un projet fini
   const projetsHors = (montrees: ReadonlySet<number>) => {
     const absents = input.finis ? lines.filter((l, i): l is Extract<Ligne, { kind: 'project' }> => l.kind === 'project' && !l.clos && !montrees.has(i)) : []
-    return { ouverts: absents.filter(l => !l.error).length, illisibles: absents.filter(l => !!l.error).length }
+    // l'erreur du cadence.yaml du dossier a une ligne d'erreur dans l'arbre sans être un projet (projectsOf) : jamais comptée comme un projet illisible (revue L1119, Codex 2)
+    return { ouverts: absents.filter(l => !l.error).length, illisibles: absents.filter(l => !!l.error && !estLeDossier(l)).length }
   }
   // la ligne qui garde sa place quand la coupure traverse un projet, jamais coupée avec ses lots : le bouton « + N lots » / « moins » (après un lot gardé)
   const reserved = (n: number) => {

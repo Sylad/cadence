@@ -1,7 +1,8 @@
 // ── L712, L717, L1171 : la répartition de la hauteur du panneau des lots entre l'arbre, l'ordre des projets et les blocs secondaires ───────────
 import type { LotsRow } from '../types'
 import { orderNeedOf, tousClos } from './libelles'
-import { besoinArbre, buildPanel, horsVue } from './lots'
+import { compteHors } from './hors-vue'
+import { besoinArbre, buildPanel } from './lots'
 import type { Panel, PanelInput } from './lots'
 import { CEDENT, partage, partageAvecOrdre } from './partage'
 import type { Bloc } from './partage'
@@ -70,13 +71,16 @@ const projetsAvecUnLot = (panel: Panel): Set<string> => {
  * Ce que dit un arbre qui a des lots mais pas la place d'en montrer un : il compte ses lots en cours (L712) et, sans l'ordre des projets, ses projets finis qui n'ont pas tenu (L1171, L1205).
  * Rien quand l'arbre montre une ligne qui n'est pas celle d'un projet fini, ou quand le dossier n'a aucun lot non clos.
  */
-export const pasLaPlace = (panel: Panel, rows: readonly LotsRow[]): string | undefined => {
+export const pasLaPlace = (panel: Panel, rows: readonly LotsRow[], columns = Infinity): string | undefined => {
   if (aucunLot(rows) || panel.lines.some(l => l.kind !== 'project' || !l.clos)) return undefined
-  // L1205 : les projets finis que l'arbre montre gardent leur ligne au-dessus du message, seuls ceux qui n'ont pas tenu sont comptés (closHors)
-  const manque = panel.enCours + panel.closHors + projetsAbsents(panel) > 0
-    ? ` (${horsVue({ more: panel.enCours, enCours: panel.enCours, closHors: panel.closHors, projetsHors: panel.projetsHors }).slice(2)})`
-    : ''
-  return `Pas la place de montrer un lot${manque} : agrandir le panneau.`
+  const apres = ' : agrandir le panneau.'
+  if (panel.enCours + panel.closHors + projetsAbsents(panel) === 0) return `Pas la place de montrer un lot${apres}`
+  // L1205 : les projets finis que l'arbre montre gardent leur ligne au-dessus du message, seuls ceux qui n'ont pas tenu sont comptés (closHors) ;
+  // revue L1119 : dans la largeur du panneau, une forme plus courte (des comptes, puis de « Pas la place ») plutôt qu'un compte ou « agrandir le panneau » coupé
+  const hors = { more: panel.enCours, enCours: panel.enCours, closHors: panel.closHors, projetsHors: panel.projetsHors }
+  const dit = (avant: string, largeur: number) => `${avant} (${compteHors(hors, largeur - avant.length - apres.length - 3)})${apres}`
+  const long = dit('Pas la place de montrer un lot', columns)
+  return long.length <= columns ? long : dit('Pas la place', columns)
 }
 
 /** Un dossier dont aucun projet n'a de lot non clos ni d'erreur : « aucun lot » se dit, sous les lignes de ses projets finis (L1171). */

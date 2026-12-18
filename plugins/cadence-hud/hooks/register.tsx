@@ -847,7 +847,8 @@ export const register: Register = on => {
       const panel = buildPanel({ ...panelInput!, height: room - (order ? orderNeed : 0), finis: !order })
       // « aucun lot » ne se dit que d'un dossier sans lot non clos (ses projets finis gardent leur ligne au-dessus, L1171) ; un arbre qui a des lots mais pas la place
       // d'en montrer un le dit (pasLaPlace) ; L1205 : sous les barres des projets finis qu'il montre, à la place de la ligne de ce qui manque, jamais à leur place
-      const manque = pasLaPlace(panel, board.rows)
+      // revue L1119 : sous les barres, la ligne est coupée en fin (truncate-end) : elle prend la largeur du panneau ; seule, elle passe à la ligne (message)
+      const [manque, pied] = [pasLaPlace(panel, board.rows, panel.lines.length > 0 ? columns : Infinity), horsVue(panel, columns)]
       if (manque && panel.lines.length === 0) {
         body = message(manque, 'error')
       } else {
@@ -927,7 +928,7 @@ export const register: Register = on => {
             {rows}
             {/* ce qui manque, les lots en cours d'abord (L712) : jamais un lot en cours absent sans une ligne qui le compte ; ni un projet fini sans sa ligne (L1171) */}
             {(manque || panel.more > 0 || panel.closHors > 0 || projetsAbsents(panel) > 0) && (
-              <Text dimColor={!manque && panel.enCours === 0} color={manque ? 'error' : panel.enCours > 0 ? 'warning' : undefined} wrap="truncate-end">{manque ?? horsVue(panel)}</Text>
+              <Text dimColor={!manque && panel.enCours === 0} color={manque ? 'error' : panel.enCours > 0 ? 'warning' : undefined} wrap="truncate-end">{manque ?? pied}</Text>
             )}
             {aucunLot(board.rows) && message('Aucun lot non clos dans les projets de ce dossier.', 'subtle')}
           </Box>

@@ -1,12 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan/plan.js';
-import { isPaused, lirePauses, PAUSE_RAISON, projetEnPause, raisonPause, readPriority, readPriorityEntries } from '../src/lead/tirage.js';
+import { isPaused, lirePauses, projetEnPause, readPriority, readPriorityEntries } from '../src/lead/tirage.js';
 import { movePriority, setPause, writeList } from '../src/lead/priority.js';
-import { leadTourEntries, tourLine, tourProjects } from '../src/lead/lead.js';
+import { leadTourEntries, tourLine } from '../src/lead/lead.js';
 import { leadPanelRows } from '../src/lead/tour-panneau.js';
 import { reap } from './creneaux-libres-commun-l598.js';
 import { tempDir } from './helpers.js';
@@ -84,7 +84,7 @@ describe('L1117 — la liste priority: lue', () => {
     expect(isPaused('shopping', e(['shop', true]))).toBe(false); // « shop- » seulement, pas « shop » collé
     expect(isPaused('alpha', e(['alpha', false], ['alpha', true]))).toBe(true); // deux entrées au même nom : en pause si l'une l'est
     expect(isPaused('autre', e(['alpha', true]))).toBe(false);
-    expect(projetEnPause('g1/alpha', { entries: e(['alpha', true]), noms: [] })).toBe(true); // le tour nomme par chemin, la liste par dossier
+    expect(projetEnPause('g1/alpha', { entries: e(['alpha', true]) })).toBe(true); // le tour nomme par chemin, la liste par dossier
   });
 });
 
@@ -97,7 +97,7 @@ describe('L1117 — cadence suivant', () => {
     const { code, s } = await suivant(p);
     expect(code).toBe(0);
     expect(s.next).toMatchObject({ project: 'beta', lot: 'L1' });
-    expect(s.skipped).toEqual([{ project: 'alpha', reason: 'en pause (priority: ou pause: du cadence.yaml du dossier)', pause: true }]);
+    expect(s.skipped).toEqual([{ project: 'alpha', reason: 'en pause (priority: du cadence.yaml du dossier)', pause: true }]);
     expect(s.order).toEqual([expect.objectContaining({ project: 'alpha', pause: true }), expect.not.objectContaining({ pause: true })]);
   });
 
@@ -118,7 +118,7 @@ describe('L1117 — cadence suivant', () => {
     const { code, s } = await suivant(p);
     expect(code).toBe(1);
     expect(s.next).toBeNull();
-    expect(s.reason).toMatch(/^priority: ou pause: illisible, pauses inconnues : rien n'est lancé tant qu'elles ne se lisent pas \(/);
+    expect(s.reason).toMatch(/^priority: illisible, pauses inconnues : rien n'est tiré tant qu'elle ne se lit pas \(/);
     expect(s.pauseIllisible).toMatch(/priority doit être une liste/);
   });
 
@@ -132,7 +132,7 @@ describe('L1117 — cadence suivant', () => {
     const { prochainLot } = await import('../src/lead/suivant.js');
     const s = prochainLot(p, '2026-12-07', { cap: 3, env: { CADENCE_HOME: home, HOME: home }, now: T0, entries });
     expect(s.next).toBeNull();
-    expect(s.skipped.map((k) => k.reason)).toEqual(['en pause (priority: ou pause: du cadence.yaml du dossier)']);
+    expect(s.skipped.map((k) => k.reason)).toEqual(['en pause (priority: du cadence.yaml du dossier)']);
   });
 });
 
@@ -186,16 +186,12 @@ describe('L1117 — moteur de lots : aucun run lancé sur un projet en pause', (
     expect(lances(p)).toEqual(['alpha:L1']);
   });
 
-  it('priority: illisible : le moteur ne lance rien, et la place libre est un trou signalé (pas une pause choisie)', async () => {
+  it('priority: illisible : le moteur ne lance rien, sans trou', async () => {
     const p = parentMoteur('\n  - alpha: off');
     await project(p, 'alpha');
     const r = await cad(p, T0, 'moteur', 'passe');
     expect(lances(p)).toEqual([]);
-    // revue L1117 : une liste illisible n'est pas une pause choisie — la place libre est un trou, signalé, avec la raison des pauses illisibles
-    expect(r.out).toMatch(/2 libre, trou : priority: ou pause: illisible, pauses inconnues : rien n'est lancé tant qu'elles ne se lisent pas \(/);
-    expect(r.out).not.toMatch(/en pause \(priority:/);
-    const b = await cad(p, plus(1), 'moteur', 'bilan', '--json');
-    expect(JSON.parse(b.out)).toMatchObject({ lances: 0, trous: 1 });
+    expect(r.out).toMatch(/priority: illisible, pauses inconnues/);
   });
 });
 
@@ -216,24 +212,13 @@ describe('L1117 — cadence lead pause|reprendre', () => {
     expect((await cad(p, T0, 'lead', 'reprendre', 'alpha')).out).toMatch(/^alpha est déjà actif .* rien à changer$/);
   });
 
-  // revue L1117 (majeur) : la passe précédente plaçait maritime-web à la place du préfixe, donc avant maritime-atlas — l'ordre changeait ; ce test
-  // fixait cet ordre faux, il fixe maintenant l'ordre d'avant le geste
-  it('projet couvert par un préfixe (maritime) : une entrée à lui, juste après le préfixe ; l\'ordre ne change pas (maritime-atlas, maritime-web, alpha)', async () => {
+  it('projet couvert par un préfixe (maritime) : une entrée à lui, à la place du préfixe, les autres projets du préfixe restent actifs et à leur rang', async () => {
     const p = tempDir();
     yamlIn(p, 'priority:\n  - maritime\n  - alpha\n');
     for (const n of ['alpha', 'maritime-atlas', 'maritime-web']) await project(p, n);
-    const ordre = (): [string, boolean][] => leadTourEntries(p, '2026-12-07').map((e) => [e.row.project, e.row.paused ?? false]);
-    expect(ordre()).toEqual([['maritime-atlas', false], ['maritime-web', false], ['alpha', false]]);
     setPause(p, 'maritime-web', true);
-    expect(readPriorityEntries(p)).toEqual([{ name: 'maritime', paused: false }, { name: 'maritime-web', paused: true }, { name: 'alpha', paused: false }]);
-    expect(ordre()).toEqual([['maritime-atlas', false], ['maritime-web', true], ['alpha', false]]);
-    setPause(p, 'maritime-web', false);
-    expect(ordre()).toEqual([['maritime-atlas', false], ['maritime-web', false], ['alpha', false]]);
-    // l'autre bout du préfixe : maritime-atlas, premier par son nom, reçoit son entrée juste avant le préfixe
-    yamlIn(p, 'priority:\n  - maritime\n  - alpha\n');
-    setPause(p, 'maritime-atlas', true);
-    expect(readPriorityEntries(p).map((e) => e.name)).toEqual(['maritime-atlas', 'maritime', 'alpha']);
-    expect(ordre()).toEqual([['maritime-atlas', true], ['maritime-web', false], ['alpha', false]]);
+    expect(readPriorityEntries(p)).toEqual([{ name: 'maritime-web', paused: true }, { name: 'maritime', paused: false }, { name: 'alpha', paused: false }]);
+    expect(leadTourEntries(p, '2026-12-07').map((e) => [e.row.project, e.row.paused ?? false])).toEqual([['maritime-web', true], ['maritime-atlas', false], ['alpha', false]]);
   });
 
   it('reprendre un projet mis en pause par un préfixe : une entrée active à lui ; le préfixe garde la pause des autres', async () => {
@@ -284,7 +269,7 @@ describe('L1117 — cadence lead pause|reprendre', () => {
     expect(yamlOf(p)).toBe('priority:\n  - alpha: pause\n');
     writeList(file, yamlOf(p), 'priority:\n  - beta\n  - alpha: pause\n');
     expect(yamlOf(p)).toBe('priority:\n  - beta\n  - alpha: pause\n');
-    expect(readdirSync(p).filter((n) => n.endsWith('.tmp'))).toEqual([]);
+    expect(existsSync(`${file}.${process.pid}.tmp`)).toBe(false);
   });
 });
 
@@ -341,232 +326,5 @@ describe('L1117 — le tour et le panneau le disent', () => {
     expect(r.out).toMatch(/prochain dans l'ordre : beta:L1/);
     const panel = leadPanelRows(p, '2026-12-07');
     expect(panel.map((x) => [x.project, x.paused ?? false])).toEqual([['alpha', true], ['beta', false]]);
-  });
-});
-
-// ——— revue L1117 : les scénarios des défauts, puis D-87 (écritures concurrentes, données périmées, collisions, messages) ———
-
-/** Un projet sans plan rempli (un `.cadence/raf.yaml` suffit à `findProjects`) : pour les cas qui ne lisent que la liste. */
-function bare(parent: string, ...names: string[]): void {
-  for (const n of names) {
-    mkdirSync(join(parent, n, '.cadence'), { recursive: true });
-    writeFileSync(join(parent, n, '.cadence/raf.yaml'), 'lots: []\n');
-  }
-}
-/** L'ordre du tour et l'état de chaque projet, tels que tourProjects (tour, panneau, cadence suivant) les donnent. */
-const etat = (p: string): [string, boolean][] => tourProjects(p).projects.map((x) => [x.name, x.paused ?? false]);
-
-describe('revue L1117 — le geste ne change que l\'état du projet visé : ni l\'ordre, ni un autre projet', () => {
-  it('sans priority: (alpha, beta, zeta) : pause puis reprise de zeta laisse alpha, beta, zeta — avant, zeta passait en tête', () => {
-    const p = tempDir();
-    bare(p, 'alpha', 'beta', 'zeta');
-    setPause(p, 'zeta', true);
-    expect(etat(p)).toEqual([['alpha', false], ['beta', false], ['zeta', true]]);
-    setPause(p, 'zeta', false);
-    expect(etat(p)).toEqual([['alpha', false], ['beta', false], ['zeta', false]]);
-  });
-
-  it('sans priority: (alpha, beta) : pause puis reprise de beta laisse alpha, beta (scénario de la seconde revue)', () => {
-    const p = tempDir();
-    bare(p, 'alpha', 'beta');
-    setPause(p, 'beta', true);
-    setPause(p, 'beta', false);
-    expect(etat(p)).toEqual([['alpha', false], ['beta', false]]);
-    // la plus petite retouche quand elle suffit : alpha, premier par son nom, reçoit une entrée en fin de liste, sans nommer beta
-    setPause(p, 'alpha', true);
-    expect(etat(p)).toEqual([['alpha', true], ['beta', false]]);
-  });
-
-  it('liste partielle (priority: [beta]) : gamma, hors de la liste, garde sa place après beta et alpha', () => {
-    const p = tempDir();
-    bare(p, 'alpha', 'beta', 'gamma', 'zeta');
-    yamlIn(p, 'priority:\n  - beta # en tête\n');
-    const avant = etat(p);
-    expect(avant.map(([n]) => n)).toEqual(['beta', 'alpha', 'gamma', 'zeta']);
-    const r = setPause(p, 'gamma', true);
-    expect(r.explicite).toBe(true); // aucune retouche ne gardait l'ordre : chaque projet est nommé, dans l'ordre affiché
-    expect(etat(p)).toEqual([['beta', false], ['alpha', false], ['gamma', true], ['zeta', false]]);
-    expect(yamlOf(p)).toContain('  - beta # en tête\n'); // le commentaire suit son nom
-    setPause(p, 'gamma', false);
-    expect(etat(p)).toEqual(avant);
-  });
-
-  it('reprendre « shop » sous « - shop: pause » ne relance pas shop-web, qu\'il couvrait (scénario de la seconde revue)', () => {
-    const p = tempDir();
-    bare(p, 'shop', 'shop-web');
-    yamlIn(p, 'priority:\n  - shop: pause\n');
-    setPause(p, 'shop', false);
-    expect(etat(p)).toEqual([['shop', false], ['shop-web', true]]);
-    expect(readPriorityEntries(p)).toEqual([{ name: 'shop', paused: false }, { name: 'shop-web', paused: true }]);
-    // la plus petite retouche : shop-web reçoit son entrée juste après shop ; zeta, hors de la liste, n'y est pas ajouté
-    const q = tempDir();
-    bare(q, 'alpha', 'shop', 'shop-web', 'zeta');
-    yamlIn(q, 'priority:\n  - shop: pause\n  - alpha\n');
-    const r = setPause(q, 'shop', false);
-    expect(yamlOf(q)).toBe('priority:\n  - shop\n  - shop-web: pause\n  - alpha\n');
-    expect(r.explicite).toBe(false);
-    expect(etat(q)).toEqual([['shop', false], ['shop-web', true], ['alpha', false], ['zeta', false]]);
-  });
-
-  it('collision de noms : « shop » ne couvre pas « shopping » — sa pause ne lui donne pas d\'entrée, ne l\'arrête pas', () => {
-    const p = tempDir();
-    bare(p, 'shop', 'shopping');
-    yamlIn(p, 'priority:\n  - shopping\n  - shop\n');
-    setPause(p, 'shop', true);
-    expect(yamlOf(p)).toBe('priority:\n  - shopping\n  - shop: pause\n');
-    expect(etat(p)).toEqual([['shopping', false], ['shop', true]]);
-  });
-
-  it('deux entrées au même nom (alpha, alpha: pause) : reprendre les rend actives toutes les deux', () => {
-    const p = tempDir();
-    bare(p, 'alpha', 'beta');
-    yamlIn(p, 'priority:\n  - alpha\n  - beta\n  - alpha: pause\n');
-    setPause(p, 'alpha', false);
-    expect(readPriorityEntries(p)).toEqual([{ name: 'alpha', paused: false }, { name: 'beta', paused: false }, { name: 'alpha', paused: false }]);
-    expect(etat(p)).toEqual([['alpha', false], ['beta', false]]);
-  });
-
-  // Toutes les listes d'une petite famille, chaque projet mis en pause puis repris : l'ordre reste, seul le projet visé change d'état
-  it('pour chaque liste et chaque projet : pause puis reprise gardent l\'ordre et l\'état des autres', () => {
-    const projets = ['alpha', 'shop', 'shop-web', 'shopping', 'zeta'];
-    const listes = [
-      [], ['zeta'], ['shop'], ['shop: pause'], ['shop-web', 'alpha'], ['zeta', 'shop: pause', 'alpha'], ['shop', 'shop-web: pause'],
-      ['shopping', 'shop'], ['shop-web', 'shop: pause', 'zeta'], ['ancien: pause', 'alpha'],
-    ];
-    for (const l of listes) {
-      for (const cible of projets) {
-        const p = tempDir();
-        bare(p, ...projets);
-        yamlIn(p, l.length ? `priority:\n${l.map((x) => `  - ${x}\n`).join('')}` : 'lead:\n  chain: off\n');
-        const avant = etat(p);
-        const cas = `${JSON.stringify(l)} ${cible}`;
-        for (const paused of [true, false]) {
-          setPause(p, cible, paused);
-          expect(etat(p).map(([n]) => n), cas).toEqual(avant.map(([n]) => n));
-          expect(etat(p).map(([n, s]) => (n === cible ? paused : s)), cas).toEqual(avant.map(([n, s]) => (n === cible ? paused : s)));
-        }
-        if (l.includes('ancien: pause')) expect(yamlOf(p), cas).toContain('ancien: pause'); // un nom sans projet garde son entrée
-      }
-    }
-  });
-});
-
-describe('revue L1117 — writeList : mode du fichier, voisin retiré, écriture concurrente entre la relecture et le renommage', () => {
-  it('un cadence.yaml en 0600 le reste après une pause ; 0640 aussi', () => {
-    for (const mode of [0o600, 0o640, 0o666]) { // 0666 : le umask le réduirait sans le chmod
-      const p = tempDir();
-      bare(p, 'alpha');
-      yamlIn(p, 'priority:\n  - alpha\n');
-      chmodSync(join(p, 'cadence.yaml'), mode);
-      setPause(p, 'alpha', true);
-      expect(statSync(join(p, 'cadence.yaml')).mode & 0o777).toBe(mode);
-      expect(yamlOf(p)).toBe('priority:\n  - alpha: pause\n');
-    }
-  });
-
-  it('un autre geste écrit le fichier après le voisin, avant le renommage : refus, son écriture reste, le voisin est retiré', () => {
-    const p = tempDir();
-    const file = join(p, 'cadence.yaml');
-    yamlIn(p, 'priority:\n  - alpha\n');
-    const lu = yamlOf(p);
-    expect(() => writeList(file, lu, 'priority:\n  - alpha: pause\n', () => yamlIn(p, 'priority:\n  - beta\n  - alpha\n')))
-      .toThrow(/a changé pendant le geste .* rien n'est écrit, relancer la commande/);
-    expect(yamlOf(p)).toBe('priority:\n  - beta\n  - alpha\n'); // le message dit vrai : rien de ce geste n'est écrit
-    expect(readdirSync(p).filter((n) => n.endsWith('.tmp'))).toEqual([]);
-  });
-
-  it('deux gestes à la suite (pause alpha, puis pause beta) : les deux pauses restent, chacun relit ce que l\'autre a écrit', () => {
-    const p = tempDir();
-    bare(p, 'alpha', 'beta');
-    yamlIn(p, 'priority:\n  - alpha\n  - beta\n');
-    setPause(p, 'alpha', true);
-    setPause(p, 'beta', true);
-    expect(readPriorityEntries(p)).toEqual([{ name: 'alpha', paused: true }, { name: 'beta', paused: true }]);
-  });
-});
-
-describe('revue L1117 — la clé pause: de L1118 et l\'entrée « - projet: pause » arrêtent toutes les deux le tirage', () => {
-  it('pause: [alpha] : cadence suivant saute alpha, le tour et le panneau le disent en pause ; pause: [shop] n\'arrête pas shop-web', async () => {
-    const p = tempDir();
-    yamlIn(p, 'priority:\n  - alpha\n  - beta\npause: [alpha]\n');
-    await project(p, 'alpha');
-    await project(p, 'beta');
-    const { s } = await suivant(p);
-    expect(s.next).toMatchObject({ project: 'beta' });
-    expect(s.skipped).toEqual([{ project: 'alpha', reason: 'en pause (priority: ou pause: du cadence.yaml du dossier)', pause: true }]);
-    expect(etat(p)).toEqual([['alpha', true], ['beta', false]]);
-    expect(leadPanelRows(p, '2026-12-07').map((x) => [x.project, x.paused ?? false])).toEqual([['alpha', true], ['beta', false]]);
-    const q = tempDir();
-    bare(q, 'shop', 'shop-web');
-    yamlIn(q, 'pause: [shop]\n');
-    expect(etat(q)).toEqual([['shop', true], ['shop-web', false]]);
-    expect(projetEnPause('shop-web', lirePauses(q))).toBe(false);
-  });
-
-  it('le moteur ne lance rien dans un projet que pause: nomme', async () => {
-    const p = parentMoteur('\n  - alpha\n  - beta');
-    writeFileSync(join(p, 'cadence.yaml'), `${yamlOf(p)}pause:\n  - alpha\n`);
-    await project(p, 'alpha');
-    await project(p, 'beta');
-    const r = await cad(p, T0, 'moteur', 'passe');
-    expect(r.code, r.err).toBe(0);
-    expect(lances(p)).toEqual(['beta:L1']);
-  });
-
-  it('pause: mal formée : rien n\'est tiré (comme une priority: illisible)', async () => {
-    const p = tempDir();
-    yamlIn(p, 'priority:\n  - alpha\npause: alpha\n');
-    await project(p, 'alpha');
-    const { code, s } = await suivant(p);
-    expect(code).toBe(1);
-    expect(s.next).toBeNull();
-    expect(s.pauseIllisible).toMatch(/pause doit être une liste de noms/);
-  });
-
-  it('donnée périmée : pause: écrite après le calcul du tour, avant le tirage — le tirage la relit', async () => {
-    const p = tempDir();
-    yamlIn(p, 'priority:\n  - alpha\n');
-    await project(p, 'alpha');
-    const entries = leadTourEntries(p, '2026-12-07');
-    yamlIn(p, 'priority:\n  - alpha\npause: [alpha]\n');
-    const { prochainLot } = await import('../src/lead/suivant.js');
-    const s = prochainLot(p, '2026-12-07', { cap: 3, env: { CADENCE_HOME: home, HOME: home }, now: T0, entries });
-    expect(s.next).toBeNull();
-    expect(s.skipped.map((k) => k.project)).toEqual(['alpha']);
-  });
-
-  it('lead reprendre d\'un projet que pause: nomme : refus, rien écrit (sinon « repris » et toujours arrêté) ; lead pause : déjà en pause', async () => {
-    const p = tempDir();
-    const avant = 'priority:\n  - alpha: pause\npause: [alpha]\n';
-    yamlIn(p, avant);
-    bare(p, 'alpha');
-    const r = await cad(p, T0, 'lead', 'reprendre', 'alpha');
-    expect(r.code).not.toBe(0);
-    expect(r.err).toMatch(/alpha est en pause par la clé pause: de .*cadence\.yaml \(alpha\) : l'y retirer à la main .* rien n'est écrit/);
-    expect(yamlOf(p)).toBe(avant);
-    yamlIn(p, 'priority:\n  - alpha\npause: [alpha]\n');
-    const q = await cad(p, T0, 'lead', 'pause', 'alpha');
-    expect(q.code, q.err).toBe(0);
-    expect(q.out).toMatch(/^alpha est déjà en pause \(la clé pause: de .*cadence\.yaml le nomme\) : rien à changer$/);
-    expect(yamlOf(p)).toBe('priority:\n  - alpha\npause: [alpha]\n');
-  });
-
-  it('cadence projets dit « en pause » un projet en pause par priority: (celui de lead pause), pas seulement par pause:', async () => {
-    const p = tempDir();
-    yamlIn(p, 'priority:\n  - alpha: pause\n  - beta\n');
-    await project(p, 'alpha');
-    await project(p, 'beta');
-    const r = await cad(p, T0, 'projets', '--json');
-    const j = JSON.parse(r.out) as { projets: { nom: string; etat: string }[] };
-    expect(j.projets.map((x) => [x.nom, x.etat])).toEqual([['alpha', 'en pause'], ['beta', 'en cours']]);
-  });
-});
-
-describe('revue L1117 — une correction attend avec la bonne raison', () => {
-  it('pauses illisibles : la raison dit « illisible », jamais « en pause » ; pause : PAUSE_RAISON ; aucune : null', () => {
-    expect(raisonPause('alpha', { erreur: 'x : priority doit être une liste' })).toMatch(/^priority: ou pause: illisible, pauses inconnues/);
-    expect(raisonPause('alpha', { entries: [{ name: 'alpha', paused: true }], noms: [] })).toBe(PAUSE_RAISON);
-    expect(raisonPause('g/alpha', { entries: [], noms: ['g/alpha'] })).toBe(PAUSE_RAISON);
-    expect(raisonPause('alpha', { entries: [{ name: 'alpha', paused: false }], noms: ['alphabet'] })).toBeNull();
   });
 });

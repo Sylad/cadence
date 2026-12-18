@@ -10,7 +10,7 @@ import { commitCount, lastActivity, lockStatus } from '../session/session.js';
 import { isObject, readYamlFile, readYamlKey } from '../config/yaml-keys.js';
 import { isOpen, RafError, type Lot } from '../plan/plan.js';
 import { isRecurring } from '../plan/recurring.js';
-import { decisionPending, isPaused, nommeParPause, priorityRank, readPauseNames, readPriorityEntries, type PriorityEntry } from './tirage.js';
+import { decisionPending, isPaused, priorityRank, readPriorityEntries, type PriorityEntry } from './tirage.js';
 import { apresWaiting, HEAD_WAIT_DAYS, headOf, headWait } from '../plan/apres.js';
 import { readNext, sharedStateDir, stateDir } from '../session/state.js';
 import { freeLine, readyFree, type FreeLot } from '../plan/ready-free.js';
@@ -480,11 +480,8 @@ export function tourProjects(parent: string, depth?: number): { errors: string[]
   const priority = entries.map((e) => e.name);
   const projects = dirs.map((dir) => ({ dir, key: basename(dir), name: relative(parent, dir).split(sep).join('/') }));
   projects.sort((a, b) => priorityRank(a.key, priority) - priorityRank(b.key, priority) || a.key.localeCompare(b.key) || a.name.localeCompare(b.name));
-  // L1117 : `- projet: pause` (ou, L1118, `pause:` qui le nomme) le garde à son rang, marqué ; une liste illisible ne marque rien ici (le tirage,
-  // lui, ne tire alors rien : lirePauses)
-  const noms = attempt(() => readPauseNames(parent), [] as string[]);
-  const paused = (key: string, name: string): boolean => isPaused(key, entries) || nommeParPause(name, noms);
-  return { errors, projects: projects.map(({ dir, key, name }) => ({ dir, name, ...(paused(key, name) ? { paused: true as const } : {}) })) };
+  // L1117 : `- projet: pause` le garde à son rang, marqué ; une liste illisible ne marque rien ici (le tirage, lui, ne tire alors rien : lirePauses)
+  return { errors, projects: projects.map(({ dir, key, name }) => ({ dir, name, ...(isPaused(key, entries) ? { paused: true as const } : {}) })) };
 }
 
 /** Joint à chaque ligne ses lots prêts aux ressources libres, calculés sur tous les projets du tour : ce qu'un projet tient en retire aux autres. */

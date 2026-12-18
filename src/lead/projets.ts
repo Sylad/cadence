@@ -1,9 +1,11 @@
 // L1118 (D-60) : `cadence projets` — les projets du dossier, dans l'ordre priority:, chacun avec son état (en pause, en cours, fini), sans le panneau
 // des lots. Lecture seule, sans cache : chaque appel relit le cadence.yaml du dossier et le plan de chaque projet.
+import { basename, join } from 'node:path';
 import type { Day } from '../dates.js';
 import { gitRoot } from '../git.js';
 import { planLoader } from '../plan/plan-config.js';
-import { nommeParPause, readPauseNames } from './tirage.js';
+import { RafError } from '../plan/plan-types.js';
+import { readYamlKey } from '../config/yaml-keys.js';
 import { planFacts, tourProjects, type TourProgress } from './lead.js';
 
 /** `illisible` : le plan du projet n'a pas pu être lu ; `sans lot` : un plan vide (ni fini ni en cours). */
@@ -32,8 +34,23 @@ interface Projets {
   pauseInconnue?: true;
 }
 
-/** Le projet est-il nommé par `pause:` (exactement, jamais par préfixe : voir `nommeParPause`) ? */
-const enPause = (p: { name: string }, pause: string[]): boolean => nommeParPause(p.name, pause);
+/**
+ * La clé `pause:` du cadence.yaml du dossier : les projets mis en pause, par leur nom (celui de `lead tour`, ou le nom de leur dossier).
+ * Absente : aucun. Une liste vide est permise (tous relancés). Autre chose qu'une liste de noms est refusé, en nommant le fichier.
+ */
+function readPause(parent: string): string[] {
+  const file = join(parent, 'cadence.yaml');
+  const p = readYamlKey(file, 'pause');
+  if (p == null) return [];
+  if (!Array.isArray(p) || p.some((n) => typeof n !== 'string' || !n.trim())) throw new RafError(`${file} : pause doit être une liste de noms de projets`);
+  return p.map((n: string) => n.trim());
+}
+
+/**
+ * Un projet est en pause quand `pause:` le nomme exactement : son nom du tour (`groupe/shop`) ou le nom de son dossier (`shop`, qui met donc en
+ * pause tous les projets de ce nom). Jamais par préfixe, à la différence de priority: : `shop` ne met pas `shop-web` en pause.
+ */
+const enPause = (p: { dir: string; name: string }, pause: string[]): boolean => pause.some((n) => n === p.name || n === basename(p.dir));
 
 /** L'état d'un projet lisible : la pause d'abord, puis un lot ouvert (à faire ou en cours), sinon fini (au moins un lot fait) ou sans lot. */
 function etatDe(progress: Pick<TourProgress, 'done' | 'doing' | 'todo'>, pause: boolean): EtatProjet {
@@ -49,15 +66,13 @@ export function projets(parent: string, today: Day, depth?: number): Projets {
   const { errors, projects } = tourProjects(parent, depth);
   let pause: string[] = [], pauseInconnue = false;
   try {
-    pause = readPauseNames(parent);
+    pause = readPause(parent);
   } catch (e) {
     pauseInconnue = true;
     if (!errors.includes(premiereLigne(e))) errors.push(premiereLigne(e)); // un yaml illisible l'est pour les trois clés : une seule ligne
   }
   const lignes = projects.map((p, i): LigneProjet => {
-    // L1117 : en pause aussi par son entrée `- projet: pause` de priority: (celle de `cadence lead pause`), que le tour a lue : les deux formes
-    // arrêtent le tirage, cadence projets dit les deux
-    const paused = enPause(p, pause) || p.paused === true;
+    const paused = enPause(p, pause);
     try {
       const lots = planLoader(gitRoot(p.dir) ?? p.dir)().lots();
       const { done, doing, todo } = planFacts(lots, today).progress;

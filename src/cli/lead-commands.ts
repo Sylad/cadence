@@ -111,8 +111,7 @@ function leadPause(rest: string[], depth: string | undefined, io: Io): number {
   if (!existsSync(parent)) throw new RafError(`lead ${geste} : dossier introuvable : ${parent}`);
   const r = setPause(parent, rest[1]!, geste === 'pause', levels);
   const file = join(parent, 'cadence.yaml');
-  if (r.parCle) io.out(`${rest[1]} est déjà en pause (la clé pause: de ${file} le nomme) : rien à changer`);
-  else if (!r.changed) io.out(`${rest[1]} est déjà ${geste === 'pause' ? 'en pause' : 'actif (pas en pause)'} dans priority: de ${file} : rien à changer`);
+  if (!r.changed) io.out(`${rest[1]} est déjà ${geste === 'pause' ? 'en pause' : 'actif (pas en pause)'} dans priority: de ${file} : rien à changer`);
   else if (geste === 'pause') io.out(`${rest[1]} en pause dans priority: de ${file} (« - ${r.name}: pause ») : cadence suivant et le moteur n'y lancent plus rien ; les runs en cours finissent seuls — le fichier est modifié, à commiter`);
   else io.out(`${rest[1]} repris dans priority: de ${file} : ses lots sont de nouveau tirables — le fichier est modifié, à commiter`);
   return 0;

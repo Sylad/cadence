@@ -112,10 +112,9 @@ checked; with probes that fail, nothing is launched and it is a hole (`chaleur i
 
 ## A pass
 
-A project paused in the `priority:` list (`- beta: pause`, [lead pause](lead.md#lead-pause-and-reprendre), L1117) or named by the `pause:`
-key gets no run: neither a lot nor a correction. Both are re-read before every launch, so a pause written during a pass counts at its next
-launch. Unreadable pauses launch nothing, and that free place is a hole (`trou : priority: ou pause: illisible, pauses inconnues : …`), a
-correction waiting with that reason, not `en pause`. A paused project is not a hole: the free place reads `plan sans lot tirable (… ; en pause : beta)`.
+A project paused in the `priority:` list (`- beta: pause`, [lead pause](lead.md#lead-pause-and-reprendre), L1117) gets no run: neither
+a lot nor a correction. The list is re-read before every launch, so a pause written during a pass counts at its next launch; an unreadable list
+launches nothing. A paused project is not a hole: the free place reads `plan sans lot tirable (… ; en pause : beta)`.
 
 1. Take the engine's lock (`CADENCE_HOME/moteur/passage.verrou`, `{ pid, start }`): a second pass at the same time prints
    `passage déjà en cours` and does nothing. The holder is its pid **and** its start time, like the gate's lock: after a restart,

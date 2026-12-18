@@ -180,15 +180,15 @@ projets de /srv/projets (ordre priority:)
   3. beta     fini       0 en cours · 0 à faire · 2 faits
 ```
 
-The state is `en pause` when the `pause:` list of the folder's `cadence.yaml` names the project, otherwise `en cours` when a lot is to do or in progress, `fini` when every counted lot is done, `sans lot` for an empty plan and `illisible` (with the first line of the error) when the plan cannot be read; a paused project stays `en pause` even with an unreadable plan. `pause:` is a list of project names (`pause: [discotheque]`; empty or absent: nothing is paused), each matched **exactly**, never by prefix as `priority:` does: `shop` does not pause `shop-web`. A name is the one `lead tour` gives (`group/shop` at `depth:` 2) or the folder name (`shop`, which then pauses every project of that name). A name of `pause:` that matches no project gets `⚠ pause: nomme « gama », qui n'est aucun projet du dossier : rien n'est en pause sous ce nom` (a typo must not let you believe a project paused). A `pause:` that is not a list of names, or an unreadable `cadence.yaml`, is named on a ⚠ line followed by `⚠ état de pause inconnu : …`: no project is then said paused, and the order falls back to the names. Without a folder, the lead's folder is taken (the first `cadence.yaml` with `priority:` or `lead:` going up from the current repository), otherwise the repository itself. The command reads, with no cache, and never writes. Exit code 0 when everything was read, 1 when a ⚠ line or an unreadable plan is shown, 2 for a malformed call. `--json` gives a stable object (`version: 1`, `dossier`, `projets` with `rang`, `nom`, `etat`, `lots` or `erreur`, and `pauseSansProjet`, `erreurs`, `pauseInconnue` when they apply). `cadence suivant`, the engine, `lead tour` and the panel respect `pause:` as they respect a [paused `priority:` entry](#lead-pause-and-reprendre) (L1117), and `cadence projets` says `en pause` for both.
+The state is `en pause` when the `pause:` list of the folder's `cadence.yaml` names the project, otherwise `en cours` when a lot is to do or in progress, `fini` when every counted lot is done, `sans lot` for an empty plan and `illisible` (with the first line of the error) when the plan cannot be read; a paused project stays `en pause` even with an unreadable plan. `pause:` is a list of project names (`pause: [discotheque]`; empty or absent: nothing is paused), each matched **exactly**, never by prefix as `priority:` does: `shop` does not pause `shop-web`. A name is the one `lead tour` gives (`group/shop` at `depth:` 2) or the folder name (`shop`, which then pauses every project of that name). A name of `pause:` that matches no project gets `⚠ pause: nomme « gama », qui n'est aucun projet du dossier : rien n'est en pause sous ce nom` (a typo must not let you believe a project paused). A `pause:` that is not a list of names, or an unreadable `cadence.yaml`, is named on a ⚠ line followed by `⚠ état de pause inconnu : …`: no project is then said paused, and the order falls back to the names. Without a folder, the lead's folder is taken (the first `cadence.yaml` with `priority:` or `lead:` going up from the current repository), otherwise the repository itself. The command reads, with no cache, and never writes. Exit code 0 when everything was read, 1 when a ⚠ line or an unreadable plan is shown, 2 for a malformed call. `--json` gives a stable object (`version: 1`, `dossier`, `projets` with `rang`, `nom`, `etat`, `lots` or `erreur`, and `pauseSansProjet`, `erreurs`, `pauseInconnue` when they apply). Making `cadence suivant`, the engine and the panel respect `pause:` is L1117.
 
 ## lead pause and reprendre
 
 `cadence lead pause <project> [folder] [--depth n]` and `cadence lead reprendre <project> [folder] [--depth n]` (L1117, D-59) pause or resume a
-project in the `priority:` list of the folder's `cadence.yaml`, without changing the order or another project's state. A paused project's entry reads `- <project>: pause`
+project in the `priority:` list of the folder's `cadence.yaml`, without changing the order. A paused project's entry reads `- <project>: pause`
 (written by hand too: `priority: [alpha, { beta: pause }]`); it keeps its rank, and **nothing draws a run in it**:
 
-- `cadence suivant` skips it (`sauté beta : en pause (priority: ou pause: du cadence.yaml du dossier)`, `skipped[].pause` and `order[].pause` in
+- `cadence suivant` skips it (`sauté beta : en pause (priority: du cadence.yaml du dossier)`, `skipped[].pause` and `order[].pause` in
   `--json`), new lots and lots in progress to resume alike; with nothing else to draw the reason ends with `; en pause : beta`;
 - the [lot engine](moteur.md#a-pass) draws through `cadence suivant`, and re-reads the list before **every** launch (a pass lasts minutes): a
   pause written during a pass stops the next launch of that pass. A pending correction of a paused project waits (`correction en attente (en
@@ -199,20 +199,13 @@ project in the `priority:` list of the folder's `cadence.yaml`, without changing
 A `cadence run` started by hand is not refused: the lead draws with `cadence suivant`, which skips the project.
 
 The entry named after the project decides; without one, a shorter name that covers it and is paused (`- shop: pause` covers `shop-web`)
-pauses it. The command changes the state of that one project and nothing else: neither the order of the tour nor the state of another project.
-It tries the smallest edit first (the entry named after the project; else a new entry right before or right after the name that ranks it, or
-at the end of the list; a project the edited name covers, like `shop-web` under `shop`, gets its own entry in its former state, right after),
-and checks each against the order and the states before writing. When none keeps the order (a project the list does not name, ranked after
-the named ones by its name: `priority: [beta]`, pausing `gamma`), the list names every project of the folder in the displayed order, each in its
-state, as [`lead priority`](#lead-priority) does. The `pause:` key of [`cadence projets`](#projets) pauses too: `lead pause` of a project it names
-answers `déjà en pause (la clé pause: … le nomme)`, and `lead reprendre` refuses (`… l'y retirer à la main … rien n'est écrit`), since resuming
-its `priority:` entry would leave it stopped. Any other form in the list (`pause` misspelt, `Pause`, `true`, two keys), or a `pause:` that is
-not a list of names, makes the pauses unreadable: **nothing is drawn** until it is fixed, since a pause may be written there (`rien : priority:
-ou pause: illisible, pauses inconnues : …`); for the engine that free place is a hole, signalled, not a chosen pause. The command reads the
-list in the very text it rewrites, refuses to write when the file changed in between (`… a changé pendant le geste … rien n'est écrit`, read
-again right before the rename), and replaces it in one rename, so no reader ever sees half a list; the file keeps its mode (`0600` stays
-`0600`). [`lead priority`](#lead-priority) keeps every pause when it reorders. Runs already going finish on their own. The command never
-commits.
+pauses it. So the command writes an entry named after the project: in place of the name that covered it, otherwise at the end of the list;
+pausing `shop` when `shop-web` has no entry of its own gives `shop-web` one, active, right after (the pause does not spread to it).
+Any other form in the list (`pause` misspelt, `Pause`, `true`, two keys) makes it unreadable: **nothing is drawn** until it is fixed, since a
+pause may be written there (`rien : priority: illisible, pauses inconnues : …`). The command reads the list in the very text it rewrites,
+refuses to write when the file changed in between (`… a changé pendant le geste … rien n'est écrit`), and replaces it in one rename, so no
+reader ever sees half a list. [`lead priority`](#lead-priority) keeps every pause when it reorders. Runs already going finish on their own.
+The command never commits.
 
 ## lead hold and release
 

@@ -8113,6 +8113,13 @@ lots:
     status: todo
     estimate: 0.5
     created: 2026-12-18
+  - id: L1253
+    title: "Pro (Sylvain côté pro, 18-12 16 h 04) : indice de performance dans la barre cadence-hud — un seul segment « livré auj. N · plus vieille demande Xh · rendement Y % », le détail dans le panneau (délai demande → livrée par D-n, rendement des runs du jour, passes et revues du lot vivant rouge dès 3, places vides et attente du lead, charge / cœurs)"
+    status: todo
+    estimate: 1
+    created: 2026-12-18
+    notes:
+      - { date: 2026-12-18, text: "Critères : (1) chiffres tirés des journaux existants (registre des demandes, états des runs, cadence perf), aucun calcul de modèle ; (2) le segment de la barre tient en 60 caractères et se masque quand une donnée manque (jamais « 0 % » inventé) ; (3) rendement = temps de run du jour fini en commit intégré / temps de run du jour, runs sans commit, interrompus, refusés au plafond et rejoués au dénominateur ; (4) passes et revues du lot vivant, en rouge à partir de 3 ; (5) tests sur un jeu de journaux figé ; (6) doc du HUD à jour. Couverture de maquette : après L1251 (#96)." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

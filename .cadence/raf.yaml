@@ -7134,11 +7134,13 @@ lots:
     finished: 2026-12-17
   - id: L1117
     title: "Projet en pause : un état « en pause » d'un projet dans le cadence.yaml du dossier (liste priority:), que cadence suivant, le moteur et le panneau respectent — vécu 09-12 : Sylvain croyait discotheque désactivé, le moteur y a lancé L8 et L11 (seul repli au panneau, aucune trace ailleurs). Mesure : aucun run lancé sur un projet en pause."
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-12-09
     notes:
       - { date: 2026-12-18, text: "18-12 12 h 05 (lead) : le revert 56a6a18 est partiel — la section « ## Projet en pause (L1117, D-59, revue) » de .cadence/carte.md (l. 1059) est restée sur main alors que son code est retiré. La reprise doit la mettre d'accord avec ce qu'elle livre (ou la retirer) ; la revue le vérifie. La livraison de cadence attend la revue conforme de cette reprise (garde pre-push, L1246)." }
+      - { date: 2026-12-18, text: "abandonné : Mis de côté le 18-12 16 h 35 (accord de Sylvain « Oui, publie ») : neutre sur main (commits annulés), il retenait la mise en service et la publication de 33 commits depuis le 13-12. Travail repris dans L1257." }
+    finished: 2026-12-18
   - id: L1118
     title: "Lister les projets du dossier et leur état (en pause, en cours, fini) sans le panneau /hud lots : une commande, par exemple cadence projets, qui lit la liste priority: et l'état de pause de L1117 (D-60)"
     status: done
@@ -8149,6 +8151,13 @@ lots:
     notes:
       - { date: 2026-12-18, text: "Critères et cas vécu : voir la note de L1254 (D-108, cas D-48 du pro, critères numérotés). fichiers : src/run/, src/lead/, src/deliver/, src/cli/, agents/code-reviewer.md, docs/, test/" }
       - { date: 2026-12-18, text: "Précision de Sylvain (D-108, 18-12 16 h 18) : « cadence doit être pragmatique : on perd rien, quoi qu'il se passe autour, ça fait le job ». Consigne de construction : le minimum de machinerie qui garantit qu'aucun point ne se perd — un fichier de points, un état par point, un refus du programme. Pas de cérémonie en plus : un critère de la note qui alourdit sans protéger d'un oubli se retire et se dit dans le rapport de fin." }
+  - id: L1257
+    title: "Reprise de L1117 (mis de côté le 18-12 pour débloquer la publication, accord de Sylvain) : Projet en pause : un état « en pause » d'un projet dans le cadence.yaml du dossier (liste priority:), que cadence suivant, le moteur et le panneau respectent — vécu 09-12 : Sylvain croyait discotheque désactivé, le moteur y a lancé L8 et L11 (seul repli au panneau, aucune trace ailleurs). Mesure : aucun run lancé sur un projet en pause."
+    status: todo
+    estimate: 0.5
+    created: 2026-12-18
+    notes:
+      - { date: 2026-12-18, text: "Reprend L1117 : branche mini-blue/L1117 (8c3a36de3, 4 commits gardés, non intégrés), 4 revues non conformes, dernière revue .cadence/revues/cadence-L1117.md (dossier parent), notes de L1117 à lire en entier (raf show L1117). Sur main, les commits de L1117 sont tous annulés (lot neutre prouvé par scripts/lot-neutre.sh). Partir de la branche, corriger les majeurs de la 4e revue seulement." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

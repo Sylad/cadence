@@ -72,7 +72,9 @@ export function dernierCommit(e, git = gitLire) {
   // Dans le worktree, sa tête et la branche du run : pendant un rebase (conflit à résoudre), la tête détachée est sur la cible et seule la branche garde
   // encore les commits du run.
   const brancheRun = dansWorktree && e.branche && git(cwd, ['rev-parse', '-q', '--verify', `refs/heads/${e.branche}^{commit}`]) ? [`refs/heads/${e.branche}`] : [];
-  const r = git(cwd, ['log', '-1', '--format=%h%x00%ct%x00%s', ...(dansWorktree ? ['HEAD', ...brancheRun] : [e.branche]), '--not', ...exclus]);
+  const lire = (x) => git(cwd, ['log', '-1', '--format=%h%x00%ct%x00%s', ...(dansWorktree ? ['HEAD', ...brancheRun] : [e.branche]), '--not', ...x]);
+  // L1233 : la cible retirée entre son rev-parse et ce log (un autre l'a supprimée) fait échouer le log ; relu sur le seul départ plutôt que « illisible »
+  const r = lire(exclus) ?? (e.base && exclus.length > 1 ? lire([e.base]) : null);
   if (r === null) return { lisible: false };
   if (!r) return { lisible: true, aucun: true };
   const [court, ct, sujet] = r.split('\0');

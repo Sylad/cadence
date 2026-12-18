@@ -63,19 +63,28 @@ const gitLire = (cwd, args) => {
  * `{ lisible: false }` quand git ne répond pas (worktree et branche retirés, dépôt illisible) ; `{ lisible: true, aucun: true }` sans commit du run.
  */
 export function dernierCommit(e, git = gitLire) {
-  const dansWorktree = Boolean(e.worktree && existsSync(e.worktree)), cwd = dansWorktree ? e.worktree : e.repo;
-  // Exclus : le sha de départ (base), toujours ; la branche cible en plus, par son nom complet (une étiquette du même nom ne compte pas), quand elle existe
-  // (un run rebasé sur la cible avancée). Jamais « HEAD » : un run lancé en HEAD détachée (cible « HEAD ») se comparerait à lui-même dans son worktree.
-  const branche = e.cible && e.cible !== 'HEAD' ? `refs/heads/${e.cible}` : null;
-  const exclus = [e.base, ...(branche && git(cwd, ['rev-parse', '-q', '--verify', `${branche}^{commit}`]) ? [branche] : [])].filter(Boolean);
-  if (!exclus.length) return { lisible: false }; // ni départ ni cible : toute l'histoire passerait pour le travail du run
-  // Dans le worktree, sa tête et la branche du run : pendant un rebase (conflit à résoudre), la tête détachée est sur la cible et seule la branche garde
-  // encore les commits du run.
-  const brancheRun = dansWorktree && e.branche && git(cwd, ['rev-parse', '-q', '--verify', `refs/heads/${e.branche}^{commit}`]) ? [`refs/heads/${e.branche}`] : [];
-  const lire = (x) => git(cwd, ['log', '-1', '--format=%h%x00%ct%x00%s', ...(dansWorktree ? ['HEAD', ...brancheRun] : [e.branche]), '--not', ...x]);
-  // L1233 : la cible retirée entre son rev-parse et ce log (un autre l'a supprimée) fait échouer le log ; relu sur le seul départ plutôt que « illisible »
-  const r = lire(exclus) ?? (e.base && exclus.length > 1 ? lire([e.base]) : null);
-  if (r === null) return { lisible: false };
+  const existe = (cwd, ref) => Boolean(git(cwd, ['rev-parse', '-q', '--verify', `${ref}^{commit}`]));
+  // Une lecture entière : chaque ref est vérifiée juste avant le log. undefined quand rien n'est à exclure, null quand git échoue.
+  const lecture = () => {
+    const dansWorktree = Boolean(e.worktree && existsSync(e.worktree)), cwd = dansWorktree ? e.worktree : e.repo;
+    // Exclus : le sha de départ (base), toujours ; la branche cible en plus, par son nom complet (une étiquette du même nom ne compte pas), quand elle existe
+    // (un run rebasé sur la cible avancée). Jamais « HEAD » : un run lancé en HEAD détachée (cible « HEAD ») se comparerait à lui-même dans son worktree.
+    // L1233 (revue) : une étiquette homonyme de la branche fait noter la cible « heads/<nom> » (rev-parse --abbrev-ref) : refs/heads/heads/<nom> d'abord
+    // (une branche ainsi nommée), sinon refs/heads/<nom>.
+    const noms = e.cible && e.cible !== 'HEAD' ? [`refs/heads/${e.cible}`, ...(e.cible.startsWith('heads/') ? [`refs/${e.cible}`] : [])] : [];
+    const branche = noms.find((n) => existe(cwd, n));
+    const exclus = [e.base, ...(branche ? [branche] : [])].filter(Boolean);
+    if (!exclus.length) return undefined; // ni départ ni cible : toute l'histoire passerait pour le travail du run
+    // Dans le worktree, sa tête et la branche du run : pendant un rebase (conflit à résoudre), la tête détachée est sur la cible et seule la branche garde
+    // encore les commits du run.
+    const brancheRun = dansWorktree && e.branche && existe(cwd, `refs/heads/${e.branche}`) ? [`refs/heads/${e.branche}`] : [];
+    return git(cwd, ['log', '-1', '--format=%h%x00%ct%x00%s', ...(dansWorktree ? ['HEAD', ...brancheRun] : [e.branche]), '--not', ...exclus]);
+  };
+  // L1233 : une ref retirée entre sa vérification et le log (cible ou branche du run supprimées, worktree retiré par un autre) fait échouer le log ; une
+  // seule relecture, qui revérifie tout, plutôt que « illisible ». Un second échec est un vrai « illisible » (dépôt cassé) : pas de troisième essai.
+  let r = lecture();
+  if (r === null) r = lecture();
+  if (r == null) return { lisible: false };
   if (!r) return { lisible: true, aucun: true };
   const [court, ct, sujet] = r.split('\0');
   return { lisible: true, court, quand: Number(ct) * 1000, sujet };

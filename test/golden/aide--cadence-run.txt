@@ -39,5 +39,5 @@ usage :
   cadence run --brief <fichier.yaml|json> [options du lancement]   L1195 : la demande à champs fixes (but, criteres numérotés C1…Cn, fichiers,
            hors_perimetre, pieces jointes comme --piece) ; refusée avant tout worktree si un champ manque ou est inconnu ; la fin du run dit le rapport
            JSON (cadence.rapport/1) : critères tenus, ou ce qui manque (docs/echanges-ia.md)
-  --fond : le run se détache (il survit à la session qui l'a lancé), son journal est dans ../.cadence-run/ ; L711 : pid, pgid, sid, ppid, cgroup du run et chaque signal reçu
+  --fond : le run se détache (il survit à la session qui l'a lancé), son journal est dans ../.cadence-run/ ; L711 : pid, pgid, sid, ppid, cgroup du run et chaque signal reçu ; L1224 : un battement toutes les 10 min (dernier commit du run, commande en cours et sa durée) ; --liste marque ⚠ un run --fond sans battement ni commit depuis 30 min
   L709 : ses sessions claude ne gardent aucun lien avec la session Claude Code lanceuse (pid, socket, auth par l'hôte) ; l'id de session est dans l'état dès le lancement

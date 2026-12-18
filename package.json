@@ -87,6 +87,8 @@
     "scripts/attente-fin-run.d.mts",
     "scripts/reponse-fond.mjs",
     "scripts/reponse-fond.d.mts",
+    "scripts/battement-run.mjs",
+    "scripts/battement-run.d.mts",
     "scripts/relecture-brief.mjs",
     "scripts/relecture-brief.d.mts",
     "scripts/options-run.mjs",

@@ -13,7 +13,7 @@ import { causeListe, identite, veiller } from '../trace.js'; import { noteTueuse
 import { noteBloquee, SEUIL_INACTIF_MIN } from '../inactif.js';
 import { ligneCreneau, type Suivant } from './creneau.js';
 import { garderLancement } from './ordre.js';
-import { noteAttente } from '../../../scripts/attente-fin-run.mjs';
+import { noteAttente } from '../../../scripts/attente-fin-run.mjs'; import { battre, noteSilence } from '../../../scripts/battement-run.mjs'; // L1224 : battement du veilleur, ⚠ de --liste
 import { lireReponse, reprendreAuFond, sousVerrou, type Reponse } from '../../../scripts/reponse-fond.mjs';
 import { etatFrais, lignesListePerime, repriseListe } from '../../../scripts/environnement-run.mjs';
 import { relireBrief } from '../../../scripts/relecture-brief.mjs'; // L1009
@@ -55,7 +55,7 @@ export const AIDE_RUN = `  cadence run "<demande>" [--piece chemin]… [--lot L1
   L930 : quand le cadence.yaml du dossier parent déclare priority: et qu'un projet placé plus haut a le prochain lot tirable dans un dépôt libre
            (cadence suivant), le lancement est refusé avec ⚠ et ce lot ; --hors-ordre lance quand même, la sortie le dit (le moteur de lots pose CADENCE_RUN_ORDRE)
 ${AIDE_SANS_INTEGRATION}\n${AIDE_BRIEF}
-  --fond : le run se détache (il survit à la session qui l'a lancé), son journal est dans ../.cadence-run/ ; L711 : pid, pgid, sid, ppid, cgroup du run et chaque signal reçu
+  --fond : le run se détache (il survit à la session qui l'a lancé), son journal est dans ../.cadence-run/ ; L711 : pid, pgid, sid, ppid, cgroup du run et chaque signal reçu ; L1224 : un battement toutes les 10 min (dernier commit du run, commande en cours et sa durée) ; --liste marque ⚠ un run --fond sans battement ni commit depuis 30 min
   L709 : ses sessions claude ne gardent aucun lien avec la session Claude Code lanceuse (pid, socket, auth par l'hôte) ; l'id de session est dans l'état dès le lancement`;
 
 /** Un run intégré dit le créneau qu'il libère et le prochain lot à y lancer (creneau.ts) ; tout autre état rend 1. */
@@ -91,7 +91,7 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
         const { e, vu } = etatFrais(charge.fichier, relu, occupantRun), r = repriseListe(e, vu), interrompu = r.interrompu, l = etatListe(e, vu);
         const notes = [e.etat === 'quota' && e.quota ? quotaListe(e, e.quota) : '', ...notesArret(e, vu, origineRapport), // L1137 : la cause à la place de « rapport sans marqueur : à vérifier dans le journal »
           vu === 'en-cours' ? noteBloquee(e, occupantRun(e.fichier)?.pid, { seuilMin, env: io.env }) : '',
-          noteTueuse(e, vu), // L897 : une session tuée par sa propre commande (pkill -f…)
+          noteTueuse(e, vu), noteSilence(e, vu, occupantRun(e.fichier)), // L897 : une session tuée par sa propre commande (pkill -f…) ; L1224 : run --fond muet
           e.nouveautes?.manquante ? `Nouveautés manquante (lot visible ${e.lot})` : '',
           noteAttente(e), r.note].filter(Boolean);
         out(`${e.id}  ${l.etat}${interrompu ? ` (reprendre : cadence run --reponse ${e.id} "reprends")` : ''}  ${titreDemande(e.demande).slice(0, 80)}`
@@ -113,7 +113,7 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
       return purger(racine, join(dirname(racine), '.cadence-run'), { dryRun: a[1] === '--dry-run', out });
     }
     if (a[0] === '--archives') { for (const l of archives(io.cwd)) out(l); return 0; }
-    if (a[0] === '--veilleur') return veiller(['run', ...a.slice(1)], io.env, io.cwd, out); // le parent d'un run --fond, lancé par --fond seul
+    if (a[0] === '--veilleur') return (battre(io.cwd, io.env, out), veiller(['run', ...a.slice(1)], io.env, io.cwd, out)); // le parent d'un run --fond (L1224 : il bat toutes les 10 min), lancé par --fond seul
     const rep = lireReponse(a); // --fond, avant ou après --reponse, détache la reprise ; il ne va jamais dans le texte de la réponse
     if (rep) return cmdReponse(rep, io, exec, suivant);
     const { pieces, mots, registres, taille, lot, choix, sansPorte, complet, relire, sansIntegration } = optionsLancement(a);

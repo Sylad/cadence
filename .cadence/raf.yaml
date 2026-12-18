@@ -8012,6 +8012,8 @@ lots:
     status: todo
     estimate: 0.3
     created: 2026-12-18
+    notes:
+      - { date: 2026-12-18, text: "Commentaire du pro sur #91 (18-12 15 h 48) : L300 noté 215,28 $ pour ≈ 60,3 $ réels ; L284 refusé au plafond (160,15 $ notés, ≈ 129 $ réels) alors que le terminal du --fond disait « lancé en arrière-plan » : 58 min de place vide. Critère ajouté : un refus au plafond d'un cadence run --fond s'écrit au terminal (code non nul), jamais « lancé en arrière-plan »." }
   - id: L1235
     title: "#92 (pro) : cadence run refuse au lancement une pièce trop grosse pour Read (2 Mo d'index JSON accepté, run en attente 28 min en mode complet) — message qui dit la taille, la limite et quoi passer à la place ; test au lancement"
     status: todo

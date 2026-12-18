@@ -293,6 +293,8 @@ export type Panel = {
   /** lots non affichés faute de hauteur */ more: number
   /** ceux d'entre eux qui sont en cours (L712) : la ligne horsVue les nomme */ enCours: number
   /** L1171 : les lignes de projets sans lot non clos (finis) qui n'ont pas tenu : la ligne horsVue les compte */ closHors: number
+  /** L1119 : sans l'ordre des projets (`finis`), les lignes de projets à lots non clos (`ouverts`) ou illisibles qui n'ont pas tenu : la ligne horsVue les compte aussi ;
+   *  avec l'ordre, toujours 0 (chaque projet y a sa ligne) */ projetsHors: { ouverts: number; illisibles: number }
 }
 
 /** Le lot d'un run : le projet du run est le nom du dossier du projet du tour (« apps/ol » ↔ « ol »). */
@@ -487,11 +489,16 @@ export const buildPanel = (input: PanelInput): Panel => {
 
   const room = Math.max(1, input.height - 2)
   const total = lines.reduce((n, l) => n + l.height, 0)
-  if (total <= room) return { lines: strip(lines), more: 0, enCours: 0, closHors: 0 }
+  if (total <= room) return { lines: strip(lines), more: 0, enCours: 0, closHors: 0, projetsHors: { ouverts: 0, illisibles: 0 } }
   // L1205 : sans l'ordre des projets (`finis`), toute ligne de projet porte sa barre ; un projet déplié que la coupure traverse la garde, ses lots comptés dans « … +N »
   const isFoldedLine = (l: PanelLine) => l.kind === 'project' && (!!l.folded || !!l.clos || !!input.finis)
   const tail = (from: number) => lines.slice(from).filter(isFoldedLine) // les projets repliés (et finis, L1171) après la coupure gardent leur ligne
   const closHors = (montrees: ReadonlySet<number>) => lines.filter((l, i) => l.kind === 'project' && l.clos && !montrees.has(i)).length
+  // L1119 : sans l'ordre des projets, l'arbre est le seul endroit où un projet se voit ; un projet à lots dont la ligne n'a pas tenu est compté, comme un projet fini
+  const projetsHors = (montrees: ReadonlySet<number>) => {
+    const absents = input.finis ? lines.filter((l, i): l is Extract<Ligne, { kind: 'project' }> => l.kind === 'project' && !l.clos && !montrees.has(i)) : []
+    return { ouverts: absents.filter(l => !l.error).length, illisibles: absents.filter(l => !!l.error).length }
+  }
   // la ligne qui garde sa place quand la coupure traverse un projet, jamais coupée avec ses lots : le bouton « + N lots » / « moins » (après un lot gardé)
   const reserved = (n: number) => {
     const last = lines[n - 1]
@@ -517,27 +524,17 @@ export const buildPanel = (input: PanelInput): Panel => {
   const montrees = new Set(fits.map(l => lines.indexOf(l)))
   const coupes = cutLots + droppedLots + cutButtons
   if (meta.every((m, i) => !m.prio || montrees.has(i))) {
-    return { lines: strip(fits), more: coupes, enCours: enCoursHors(meta, montrees), closHors: closHors(montrees) }
+    return { lines: strip(fits), more: coupes, enCours: enCoursHors(meta, montrees), closHors: closHors(montrees), projetsHors: projetsHors(montrees) }
   }
 
   // la coupe laisserait un lot en cours sans ligne (L712, D-20) : les lots en cours d'abord, puis le reste ; ce qui manque est compté
   const { pris } = enCoursDAbord(lines, meta, room - 1, false, input.finis)
   const absents = lines.filter((_, i) => !pris.has(i))
   const more = absents.reduce((n, l) => n + (l.kind === 'lot' ? 1 + hides(l) : l.kind === 'project' ? (l.folded ? l.count : 0) : hides(l)), 0)
-  return { lines: strip(lines.filter((_, i) => pris.has(i))), more, enCours: enCoursHors(meta, pris), closHors: closHors(pris) }
+  return { lines: strip(lines.filter((_, i) => pris.has(i))), more, enCours: enCoursHors(meta, pris), closHors: closHors(pris), projetsHors: projetsHors(pris) }
 }
 
-/** La ligne qui dit ce que le panneau ne montre pas (L712) : « … +2 lots en cours non affichés · +5 lots de plus », ou « … +5 lots de plus » quand tous les lots en cours sont là. */
-export const horsVue = (p: Pick<Panel, 'more' | 'enCours'> & { closHors?: number }): string => {
-  const s = (n: number) => (n > 1 ? 's' : '')
-  const reste = Math.max(0, p.more - p.enCours)
-  const clos = p.closHors ?? 0 // L1171 : les projets sans lot non clos dont la ligne n'a pas tenu
-  return `… ${[
-    p.enCours > 0 ? `+${p.enCours} lot${s(p.enCours)} en cours non affiché${s(p.enCours)}` : '',
-    reste > 0 ? `+${reste} lot${s(reste)} de plus` : '',
-    clos > 0 ? `+${clos} projet${s(clos)} tous clos non affiché${s(clos)}` : '',
-  ].filter(Boolean).join(' · ')}`
-}
+export { horsVue } from './hors-vue' // L1119 : la ligne de pied vit dans son module (borne max-lines de lots.ts)
 
 /**
  * La hauteur que l'arbre des lots demande dans le partage du panneau (L712), au plus `max` : celle qui montre chaque lot en cours de chaque projet avec le nom de son projet, plus la ligne

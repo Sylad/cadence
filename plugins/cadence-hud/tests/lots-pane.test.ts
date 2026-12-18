@@ -1639,7 +1639,7 @@ test('L712 — un panneau trop petit pour un seul lot le dit, sans prétendre qu
   const s = await crowded($, on)
   const { text } = await s.draw(70, 3)
   // les lots en cours du plan : L401 et sa sous-tâche L401/1 (L855 : la question de vague de L80 n'en fait plus un troisième)
-  expect(text).toContain('Pas la place de montrer un lot (+2 lots en cours non affichés) : agrandir le panneau.')
+  expect(text).toContain('Pas la place de montrer un lot (+2 lots en cours non affichés · +2 projets ouverts non affichés) : agrandir le panneau.')
   expect(text).not.toContain('Aucun lot non clos')
 })
 
@@ -1982,10 +1982,10 @@ test('L1205 (Codex 2) — quinze projets clos puis le projet à lots, 18 lignes 
   await s.hud('lots')
   const { text } = await s.draw(100, 18, 'terminal')
   expect(text.match(/^ {2}▮{10} 3\/3 · tous clos$/gm)?.length).toBe(15)
-  expect(text).toMatch(/^Pas la place de montrer un lot : agrandir le panneau\.$/m)
-  // trop court pour une seule ligne : le message seul, qui compte les quinze projets clos
+  expect(text).toMatch(/^Pas la place de montrer un lot \(\+1 projet ouvert non affiché\) : agrandir le panneau\.$/m)
+  // trop court pour une seule ligne : le message seul, qui compte les quinze projets clos et le projet à lots
   const court = (await s.draw(100, 3, 'terminal')).text
-  expect(court).toContain('Pas la place de montrer un lot (+15 projets tous clos non affichés) : agrandir le panneau.')
+  expect(court).toContain('Pas la place de montrer un lot (+1 projet ouvert non affiché · +15 projets tous clos non affichés) : agrandir le panneau.')
   expect(court).not.toMatch(/tous clos$/m)
 })
 
@@ -2072,4 +2072,48 @@ test('L1171 (D-67) — un plugin.json sans version : « cadence-hud ? », jamais
   const s = await session($, on, { manifest: () => '{"name":"cadence-hud"}' })
   await s.hud('lots')
   expect((await s.draw(140, 30)).text).toContain('cadence-hud ? · cadence 3.2.1 (64f1bb5)')
+})
+
+// ── L1119 (D-60) : décisions, livraisons et banc au-dessus de l'arbre, à toutes les hauteurs sur l'app de bureau : chaque projet a sa ligne et son état, barres alignées ──
+
+test('L1119 — bureau, quatre décisions, seize livraisons et le banc, de 8 à 70 lignes : chaque projet montre son état (barre, « tous clos » ou ses lots) ou il est compté dans son état ; dès 21 lignes, les seize ; les barres commencent à la même colonne', async ($, on) => {
+  // vécu 09-12 (capture de Sylvain) : l'ordre des projets disparaissait dès que ces trois blocs prenaient la hauteur, l'arbre restait sans les projets finis et aux barres décalées
+  const s = await session($, on, { deliveries: () => FAILED_L712, last: () => LAST_SEIZE, banc: BANC5, tour: () => ({ exitCode: 0, stdout: JSON.stringify(SEIZE) }) })
+  await s.advance(5_000)
+  await s.hud('lots')
+  await s.advance(5_000)
+  const ouverts = SEIZE.filter(r => r.lots.length > 0)
+  let avecOrdre = 0
+  let sansOrdre = 0
+  for (let rows = 8; rows <= 70; rows++) {
+    const ui = (await $.ui.mount({ plugin: PLUGIN, surface: 'desktop', component: 'Pane', requestId: 'lots', props: { title: 'Lots', isFocused: false, bodyColumns: 100, placement: 'dock', scroll: { offset: 0, bodyRows: rows }, view: {} } } as never)) as Mounted<'desktop', 'Pane'>
+    await ui.drawn()
+    const own = (await ui.findAll({ type: 'Text' })).map(t => t.text ?? '')
+    const clients = await ui.findAll({ type: 'Client' })
+    const inRegions = await Promise.all(clients.map(async c => (await ui.findAll({ type: 'Text', in: c.key } as never)).map(t => t.text ?? '')))
+    const projectRegion = clients.find(c => c.key === 'projects')
+    const boxes = (await ui.findAll({ type: 'Box', ...(projectRegion ? { in: projectRegion.key } : {}) } as never)) as unknown as { key?: string; text?: string; props?: { width?: unknown; flexShrink?: unknown } }[]
+    await ui.unmount()
+    const text = [...own, ...inRegions.flat()].join('\n')
+    const ordre = /ordre des projets/.test(text)
+    // l'état de chaque projet : sa ligne de l'ordre des projets, ou celle de l'arbre ; jamais les deux
+    const montres = SEIZE.filter(r => (text.match(barLine(r))?.length ?? 0) + (text.match(treeBar(r))?.length ?? 0) === 1)
+    // un projet dont la ligne n'a pas tenu est compté dans son état : « tous clos » (L1171) ou « ouvert » (L1119, avant : perdu sans un mot sous 16 lignes)
+    const comptes = closComptes(text)
+    const enCours = Number(text.match(/\+(\d+) projets? ouverts? non affichés?/)?.[1] ?? 0)
+    expect({ rows, n: montres.length + comptes + enCours }).toEqual({ rows, n: SEIZE.length })
+    expect({ rows, enCours }).toEqual({ rows, enCours: ouverts.filter(r => !montres.includes(r)).length })
+    if (rows >= 21) expect({ rows, comptes, enCours }).toEqual({ rows, comptes: 0, enCours: 0 })
+    // l'alignement : une boîte de même largeur, jamais rétrécie, avant chaque barre (police proportionnelle de l'app de bureau, L495)
+    const prefixe = ordre ? 'name:' : 'label:'
+    const tenues = boxes.filter(b => b.key?.startsWith(prefixe))
+    expect({ rows, n: tenues.length }).toEqual({ rows, n: ordre ? SEIZE.length : montres.length })
+    const largeur = Math.max(...tenues.map(b => (b.text ?? '').length)) + 2
+    expect({ rows, boites: tenues.map(b => [b.props?.width, b.props?.flexShrink]) }).toEqual({ rows, boites: tenues.map(() => [largeur, 0]) })
+    if (ordre) avecOrdre++
+    else sansOrdre++
+  }
+  // les deux dessins sont joués : l'ordre des projets quand il tient, l'arbre avec ses barres sinon
+  expect(avecOrdre).toBeGreaterThan(30)
+  expect(sansOrdre).toBeGreaterThan(10)
 })

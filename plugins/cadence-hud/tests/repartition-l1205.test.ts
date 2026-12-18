@@ -99,7 +99,7 @@ test('L1205 (Codex 2) — le projet à lots après les quatorze clos, ou 15 clos
   const trop = dessin(18, { rows: [...quinze, projet('a', 3)], columns: 100 })
   expect(trop.panel.lines).toHaveLength(15)
   expect(trop.panel.lines.every(l => l.kind === 'project' && l.clos)).toBe(true)
-  expect(trop.manque).toBe('Pas la place de montrer un lot : agrandir le panneau.')
+  expect(trop.manque).toBe('Pas la place de montrer un lot (+1 projet ouvert non affiché) : agrandir le panneau.')
   expect(trop.panel.more).toBe(3) // les trois lots de a, comptés une fois (pas une de plus pour sa ligne retirée)
   // a d'abord : a et quatorze barres, la quinzième comptée
   const avant = dessin(18, { rows: [projet('a', 3), ...quinze], columns: 100 })
@@ -120,7 +120,7 @@ test('L1205 — pasLaPlace compte les lots en cours et les projets clos que l’
   // trop court pour un lot : rien ne tient, tout est compté
   const vide = buildPanel({ rows, columns: 100, height: 2, finis: true })
   expect(vide.lines).toHaveLength(0)
-  expect(pasLaPlace(vide, rows)).toBe('Pas la place de montrer un lot (+2 lots en cours non affichés · +14 projets tous clos non affichés) : agrandir le panneau.')
+  expect(pasLaPlace(vide, rows)).toBe('Pas la place de montrer un lot (+2 lots en cours non affichés · +1 projet ouvert non affiché · +14 projets tous clos non affichés) : agrandir le panneau.')
   // l'ordre dessiné : les projets clos n'ont pas de ligne dans l'arbre, ils ne sont pas comptés
   const ordonne = buildPanel({ rows, columns: 100, height: 2 })
   expect(pasLaPlace(ordonne, rows)).toBe('Pas la place de montrer un lot (+2 lots en cours non affichés) : agrandir le panneau.')

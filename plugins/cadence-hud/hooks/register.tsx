@@ -24,7 +24,7 @@ import { registerCadence } from './cadence-pane'
 import { readBoard } from './tour'
 import { labelBoxOf, projectLabel } from './libelles'
 import { lignesDuBloc } from './partage'
-import { aucunLot, ligneDetail, pasLaPlace, repartition } from './repartition'
+import { aucunLot, ligneDetail, pasLaPlace, projetsAbsents, repartition } from './repartition'
 import { parseManifestVersion, parseVersions, VERSIONS, versionsText } from './versions'
 import type { Versions } from './versions'
 import { buildPanel, ellipsize, horsVue, isFolded, moreKey, moreText, movedText, parseMoveAsk, parseProjectMoveAsk,
@@ -926,7 +926,7 @@ export const register: Register = on => {
             {order}
             {rows}
             {/* ce qui manque, les lots en cours d'abord (L712) : jamais un lot en cours absent sans une ligne qui le compte ; ni un projet fini sans sa ligne (L1171) */}
-            {(manque || panel.more > 0 || panel.closHors > 0) && (
+            {(manque || panel.more > 0 || panel.closHors > 0 || projetsAbsents(panel) > 0) && (
               <Text dimColor={!manque && panel.enCours === 0} color={manque ? 'error' : panel.enCours > 0 ? 'warning' : undefined} wrap="truncate-end">{manque ?? horsVue(panel)}</Text>
             )}
             {aucunLot(board.rows) && message('Aucun lot non clos dans les projets de ce dossier.', 'subtle')}

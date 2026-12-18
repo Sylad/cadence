@@ -35,8 +35,14 @@ export const repartition = (corps: number, input: Omit<PanelInput, 'height'> | u
   return { share: sansOrdre, ordered: false, orderNeed }
 }
 
-/** L'arbre que garde le banc replié (L717) : une ligne au moins, aucun lot en cours absent, aucun projet fini sans sa ligne (L1171). */
+/**
+ * L'arbre que garde le banc replié (L717) : une ligne au moins, aucun lot en cours absent, aucun projet fini sans sa ligne (L1171).
+ * Un projet ouvert absent (L1119) ne fait pas céder le banc : il est compté sous l'arbre, et le verdict du banc reste à 6 lignes (L717).
+ */
 const arbreEntier = (panel: Panel): boolean => panel.lines.length > 0 && panel.enCours === 0 && panel.closHors === 0
+
+/** L1119 : les projets à lots ou illisibles dont la ligne n'a pas tenu dans l'arbre sans l'ordre des projets. */
+export const projetsAbsents = (panel: Pick<Panel, 'projetsHors'>): number => panel.projetsHors.ouverts + panel.projetsHors.illisibles
 
 /**
  * L'arbre que laisse l'ordre des projets : tous ses lots en cours, quand il a des lots un lot au moins, et (L1205) un lot de chaque projet que la personne a déplié
@@ -67,7 +73,9 @@ const projetsAvecUnLot = (panel: Panel): Set<string> => {
 export const pasLaPlace = (panel: Panel, rows: readonly LotsRow[]): string | undefined => {
   if (aucunLot(rows) || panel.lines.some(l => l.kind !== 'project' || !l.clos)) return undefined
   // L1205 : les projets finis que l'arbre montre gardent leur ligne au-dessus du message, seuls ceux qui n'ont pas tenu sont comptés (closHors)
-  const manque = panel.enCours + panel.closHors > 0 ? ` (${horsVue({ more: panel.enCours, enCours: panel.enCours, closHors: panel.closHors }).slice(2)})` : ''
+  const manque = panel.enCours + panel.closHors + projetsAbsents(panel) > 0
+    ? ` (${horsVue({ more: panel.enCours, enCours: panel.enCours, closHors: panel.closHors, projetsHors: panel.projetsHors }).slice(2)})`
+    : ''
   return `Pas la place de montrer un lot${manque} : agrandir le panneau.`
 }
 

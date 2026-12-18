@@ -7,7 +7,8 @@
 // Un dossier développé écarte ses entrées cachées (.git…) et les binaires que Read ne lit pas (zip,
 // webm…) ; le total des fichiers à lire est borné (BORNE_FICHIERS) ; un dossier listable dont les entrées sont inaccessibles (droit x manquant, chmod 600)
 // et un motif qui passe par un dossier illisible sont refusés par un message qui dit quoi faire, au lieu d'une erreur brute ou de « aucun fichier ».
-import { accessSync, closeSync, constants, existsSync, globSync, openSync, readSync, readdirSync, statSync } from 'node:fs';
+// L1235 : un fichier texte trop gros pour qu'un Read le lise en entier (BORNE_OCTETS), et un total de texte au-delà de BORNE_OCTETS_TOTAL, sont refusés de même.
+import { accessSync, closeSync, constants, existsSync, globSync, openSync, readSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { dirname, extname, join } from 'node:path';
 // L1017 : les figures qu'une pièce cite sont à lire comme elle ; aiguillage.ts les prend ici, avec les pièces (budget de lignes de v2/src).
 export { avecFigures } from './figures.mjs';
@@ -16,6 +17,12 @@ class Illisible extends Error {}
 const QUOI_FAIRE = 'rétablir l\'accès (chmod, chown) ou retirer la pièce';
 /** Au-delà, la session passerait son budget à lire : la pièce doit nommer les fichiers utiles. */
 export const BORNE_FICHIERS = 50;
+/** L1235 (#92) : octets d'un fichier texte qu'un Read lit en entier (au-delà, Read refuse la lecture sans offset/limit) ; vécu : un index JSON de 2 Mo
+ * accepté, run resté 28 min devant le hook de lecture. Images et PDF ne comptent pas (Read les lit par image ou par page, pas par octet). */
+export const BORNE_OCTETS = 256 * 1024;
+/** Octets de texte à lire au total : au-delà, le compactage de la session (CLAUDE_CODE_AUTO_COMPACT_WINDOW=160000 jetons) tombe avant la fin des lectures
+ * obligatoires, et des pièces découpées en morceaux sous BORNE_OCTETS passeraient la borne par fichier. */
+export const BORNE_OCTETS_TOTAL = 512 * 1024;
 /** Lus par Read bien que binaires (images, PDF). */
 const BINAIRES_LUS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.pdf']);
 /** Binaires que Read ne lit pas, reconnus à l'extension ; les autres le sont à un octet nul dans leurs 8 premiers Kio. */
@@ -103,15 +110,61 @@ export function fichiersDePiece(c) {
 /** Liste des fichiers que la session doit lire (sans doublon, dans l'ordre des pièces) ; lève sur la première pièce refusée, nommée telle que donnée,
  * et résolue (`resoudre` : chemin absolu de ce que la session lira) si elle diffère, puis si le total dépasse BORNE_FICHIERS. */
 export function piecesALire(pieces, resoudre) {
-  const tous = [], parPiece = [];
+  const tous = [], parPiece = [], groupes = [];
   for (const p of pieces) {
-    const c = resoudre(p), r = fichiersDePiece(c);
-    if (r.raison) throw new Error(`cadence run : pièce refusée : ${p}${c !== p ? ` (${c})` : ''} : ${r.raison} ; le hook de lecture attendrait une lecture impossible, rien n'est lancé`);
-    for (const f of r.fichiers) if (!tous.includes(f)) tous.push(f);
-    parPiece.push(`${p} : ${r.fichiers.length}`);
+    const fichiers = fichiersAcceptes(p, resoudre(p));
+    for (const f of fichiers) if (!tous.includes(f)) tous.push(f);
+    parPiece.push(`${p} : ${fichiers.length}`);
+    groupes.push({ nom: p, fichiers });
   }
   borner(tous.length, parPiece);
+  bornerOctets(tous, groupes);
   return tous;
+}
+
+/** Fichiers de la pièce `p` (résolue en `c`) ; lève si elle est refusée (illisible, vide, ou un fichier trop gros pour Read). */
+function fichiersAcceptes(p, c) {
+  const r = fichiersDePiece(c), nom = `${p}${c !== p ? ` (${c})` : ''}`;
+  if (r.raison) throw new Error(`cadence run : pièce refusée : ${nom} : ${r.raison} ; le hook de lecture attendrait une lecture impossible, rien n'est lancé`);
+  const gros = tropGros(r.fichiers, c);
+  if (gros) throw new Error(`cadence run : pièce refusée : ${nom} : ${gros} ; ${A_LA_PLACE}, rien n'est lancé`);
+  return r.fichiers;
+}
+
+const A_LA_PLACE = 'le hook de lecture attendrait une lecture que Read ne peut pas faire en entier ; passer à la place un extrait (la partie utile dans un fichier à part), '
+  + 'ou nommer le fichier dans la demande sans --piece : la session y cherchera ce qu\'il lui faut (Grep, jq)';
+/** Fichier texte (ni image ni PDF) : ceux dont la taille compte. */
+const texte = (f) => !BINAIRES_LUS.has(extname(f).toLowerCase()) && !/\.bmp$/i.test(f);
+/** Octets de `f` ; 0 s'il n'existe plus (la borne juge ce qui sera lu, le refus d'un absent est ailleurs). */
+const octets = (f) => statSync(f, { throwIfNoEntry: false })?.size ?? 0;
+const reelOuTel = (f) => { try { return realpathSync(f); } catch { return f; } };
+/** « 2,0 Mio (2097152 octets) » : l'unité lisible et le compte exact, pour qu'un fichier juste au-dessus de la borne ne s'affiche pas égal à elle. */
+export function taille(n) {
+  const v = n >= 1024 * 1024 ? [n / 1024 / 1024, 'Mio'] : [n / 1024, 'Kio'];
+  return `${v[0].toFixed(1).replace('.', ',')} ${v[1]} (${n} octets)`;
+}
+/** Le premier fichier texte de `fichiers` (chemins absolus) de la pièce `c` (nommé s'il n'est pas elle) au-delà de BORNE_OCTETS, dit avec sa taille et la borne ; sinon undefined. */
+function tropGros(fichiers, c) {
+  for (const f of fichiers) {
+    const n = texte(f) ? octets(f) : 0;
+    if (n > BORNE_OCTETS) return `${f !== c ? `${f} : ` : ''}${taille(n)}, plus que la borne de ${BORNE_OCTETS / 1024} Kio qu'un Read lit en entier`;
+  }
+  return undefined;
+}
+/** Lève si les octets de texte de `fichiers` (chemins absolus ; un même fichier réel, par lien, compté une fois comme le hook le compte) dépassent
+ * BORNE_OCTETS_TOTAL ; `groupes` : pièces ou documents et leurs fichiers, dits dans le refus avec leur part. */
+function bornerOctets(fichiers, groupes) {
+  const vus = new Set();
+  let total = 0;
+  for (const f of fichiers) {
+    const r = reelOuTel(f);
+    if (vus.has(r) || !texte(f)) continue;
+    vus.add(r); total += octets(f);
+  }
+  if (total <= BORNE_OCTETS_TOTAL) return;
+  const parts = groupes.map((g) => `${g.nom} : ${taille(g.fichiers.filter(texte).reduce((s, f) => s + octets(f), 0)).replace(/ \(.*/, '')}`);
+  throw new Error(`cadence run : ${taille(total)} de texte à lire, plus que la borne de ${BORNE_OCTETS_TOTAL / 1024} Kio (${parts.join(', ')}) ; au-delà, la session `
+    + 'compacte son contexte avant d\'avoir fini les lectures obligatoires ; passer des extraits, ou nommer les gros fichiers dans la demande sans --piece, rien n\'est lancé');
 }
 
 /** Lève si `n` fichiers à lire dépassent BORNE_FICHIERS ; `parPiece` : « pièce : compte », dit dans le refus. */
@@ -135,6 +188,9 @@ export function referencesALire(pieces, docs, resoudre) {
     parPiece.push(`${x} : ${f.length}`);
   }
   borner(tous.length, parPiece);
+  const absolus = (l) => l.map((y) => resoudre(y));
+  const donnees = pieces.length ? [{ nom: 'pièces données', fichiers: absolus(pieces) }] : [];
+  bornerOctets(absolus(tous), [...donnees, ...[...parDoc].map(([x, f]) => ({ nom: x, fichiers: absolus(f) }))]);
   return { parDoc, tous };
 }
 
@@ -143,5 +199,7 @@ function fichiersDeReference(x, c) {
   const r = fichiersDePiece(c);
   if (r.raison?.startsWith('illisible')) throw new Error(`cadence run : référence refusée : ${x}${c !== x ? ` (${c})` : ''} (references.run de cadence.yaml) : ${r.raison} ; le hook de lecture attendrait une lecture impossible, rien n'est lancé`);
   if (!r.fichiers) return undefined;
+  const gros = tropGros(r.fichiers, c);
+  if (gros) throw new Error(`cadence run : référence refusée : ${x}${c !== x ? ` (${c})` : ''} (references.run de cadence.yaml) : ${gros} ; ${A_LA_PLACE.replace('sans --piece', 'hors de references.run')}, rien n'est lancé`);
   return r.fichiers.length === 1 && r.fichiers[0] === c ? [x] : r.fichiers;
 }

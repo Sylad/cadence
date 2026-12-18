@@ -8103,6 +8103,16 @@ lots:
     created: 2026-12-18
     notes:
       - { date: 2026-12-18, text: "Issue Sylad/cadence#95 (pro, 18-12 15 h 48). Critères d'acceptation : (1) un run qui passe en attente de quota (« limite de 5 h : attente de la remise à zéro ») reste compté dans les places de sa machine pour cadence moteur passe (registre et --liste) ; (2) tant qu'un run du moteur attend le quota, la passe ne lance rien et l'écrit au journal (« quota : aucun lancement jusqu'à HH:MM ») ; (3) à la remise à zéro, les reprises ne dépassent pas places ni lancement.seuils : au-delà, elles attendent leur tour ; (4) cout_usd et etat d'un run tué pendant l'attente ne restent pas 0 / en-cours (voir #89) ; (5) tests qui rejouent la séquence de l'issue (12 passes, 2 places, mur à 12:02, reset 12:50). Mesure : 0 lancement pendant un mur de quota. fichiers : src/lead/moteur*.ts, src/run/, test/" }
+  - id: L1251
+    title: "#96 (pro, D-99 « faut blinder ça ») : un lot de maquette (screen: page, spec, maquette) ne se ferme plus sans lot de construction pour chaque zone ou changement qu'il montre — raf done refuse tant que cadence ref coverage (ou l'inventaire de la maquette) a un élément sans lot ni exclusion écrite ; vécu pro : 5 changements, 2 construits, oubli vu 1,5 j après"
+    status: todo
+    estimate: 0.5
+    created: 2026-12-18
+  - id: L1252
+    title: "#97 (pro, D-99) : l'ux-reviewer mesure les chevauchements (boîtes englobantes de deux contrôles qui se coupent) et l'écart contour ↔ contrôles (contour d'un groupe qui passe sur une icône), avec une ligne par mesure dans son rapport ; vécu pro : 3 revues de conformité ont laissé un contour sur les icônes de mode"
+    status: todo
+    estimate: 0.5
+    created: 2026-12-18
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

@@ -8037,6 +8037,11 @@ lots:
     status: todo
     estimate: 0.3
     created: 2026-12-18
+  - id: L1241
+    title: "Demande du pro (boîte 18-12 09:46, vécu L284 : 4 revues UX, 9 passes) : revues UX qui convergent — (1) lead tour et la bande montrent le nombre de revues UX de chaque lot visible ouvert, ⚠ au-delà de 2 (la cible « 2 au plus » des docs) ; (2) le ux-reviewer termine par une ligne de verdict à champs fixes « bloquants N · majeurs N · mineurs N » ; (3) cadence run et raf ux tiennent un lot visible pour conforme quand bloquants = majeurs = 0, les mineurs vont en note ; (4) à la 3e revue UX, le verdict est rendu au lead (maquette, fiche ou lot en cause) au lieu d'une passe de plus. Tests sur chaque point."
+    status: todo
+    estimate: 0.4
+    created: 2026-12-18
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

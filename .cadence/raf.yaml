@@ -8187,6 +8187,13 @@ lots:
     status: todo
     estimate: 0.5
     created: 2026-12-18
+  - id: L1261
+    title: "Publication 3.3.0 : banc ciblé ROUGE le 18-12 (aether-b68 : 1 régression contre 0 ; aether-b68-court : rouge) — trouver la régression du bras cadence-run, la corriger ou la prouver bruit, puis publier une mineure"
+    status: todo
+    estimate: 0.5
+    created: 2026-12-18
+    notes:
+      - { date: 2026-12-18, text: "Rapports : ~/bench-cadence/rapports/2026-12-18-1637-56c6e3c4168a-aether-b68-r1.md et 2026-12-18-1949-56c6e3c4168a-aether-b68-court-r1.md. Coût mesuré 57 $ (plafond 54 $). Leçon (Sylvain 18-12) : publier des mineures fréquentes ; 82 fichiers de v2/ depuis 3.2.1, c'est trop pour un banc." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

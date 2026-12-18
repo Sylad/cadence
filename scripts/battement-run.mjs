@@ -20,9 +20,9 @@ export function horodatageZone(d = new Date()) {
     + `${dec < 0 ? '-' : '+'}${deux(Math.floor(a / 60))}:${deux(a % 60)}`;
 }
 
-const MOTIF = /^battement \((\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2}) ([+-])(\d{2}):(\d{2})\) : /;
+const MOTIF = /^battement \((\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2}) ([+-])(\d{2}):(\d{2})\) : \S/;
 
-/** L'instant (ms) d'une ligne de battement complète, ou null : autre ligne, ligne coupée en cours d'écriture, date impossible (31-02). */
+/** L'instant (ms) d'une ligne de battement, ou null : autre ligne, ligne coupée avant son texte, date impossible (31-02). */
 export function heureBattement(ligne) {
   const m = MOTIF.exec(ligne);
   if (!m) return null;
@@ -32,10 +32,13 @@ export function heureBattement(ligne) {
   return utc - dec * 60_000;
 }
 
-/** Le dernier battement d'un journal (le plus tardif, pas le dernier écrit : deux veilleurs successifs d'un run repris), ou null. */
+/**
+ * Le dernier battement d'un journal (le plus tardif, pas le dernier écrit : deux veilleurs successifs d'un run repris), ou null. Seules comptent les lignes
+ * finies (\n) : une ligne coupée en cours d'écriture (veilleur tué, disque plein), même après son heure, ne repousse pas l'alerte.
+ */
 export function dernierBattement(texte) {
   let max = null;
-  for (const l of texte.split('\n')) {
+  for (const l of texte.split('\n').slice(0, -1)) {
     const t = heureBattement(l);
     if (t !== null && (max === null || t > max)) max = t;
   }
@@ -66,7 +69,10 @@ export function dernierCommit(e, git = gitLire) {
   const branche = e.cible && e.cible !== 'HEAD' ? `refs/heads/${e.cible}` : null;
   const exclus = [e.base, ...(branche && git(cwd, ['rev-parse', '-q', '--verify', `${branche}^{commit}`]) ? [branche] : [])].filter(Boolean);
   if (!exclus.length) return { lisible: false }; // ni départ ni cible : toute l'histoire passerait pour le travail du run
-  const r = git(cwd, ['log', '-1', '--format=%h%x00%ct%x00%s', dansWorktree ? 'HEAD' : e.branche, '--not', ...exclus]);
+  // Dans le worktree, sa tête et la branche du run : pendant un rebase (conflit à résoudre), la tête détachée est sur la cible et seule la branche garde
+  // encore les commits du run.
+  const brancheRun = dansWorktree && e.branche && git(cwd, ['rev-parse', '-q', '--verify', `refs/heads/${e.branche}^{commit}`]) ? [`refs/heads/${e.branche}`] : [];
+  const r = git(cwd, ['log', '-1', '--format=%h%x00%ct%x00%s', ...(dansWorktree ? ['HEAD', ...brancheRun] : [e.branche]), '--not', ...exclus]);
   if (r === null) return { lisible: false };
   if (!r) return { lisible: true, aucun: true };
   const [court, ct, sujet] = r.split('\0');
@@ -95,11 +101,40 @@ function ticks() {
   return tck;
 }
 
-/** Le texte d'une commande Bash de Claude Code (`bash -c … eval '<commande>' …`), sinon la ligne de commande ; une ligne, 120 caractères au plus. */
+/**
+ * Le texte d'une commande Bash de Claude Code (`bash -c … eval '<commande>' …`), sinon la ligne de commande ; une ligne, 120 caractères au plus.
+ * Le mot qui suit `eval` est lu comme le shell le lit : des morceaux entre apostrophes, entre guillemets ou échappés, collés jusqu'à un blanc. Claude Code
+ * échappe une apostrophe de la commande en `'"'"'` (`'\''` ailleurs) : la commande n'est pas coupée à la première apostrophe.
+ */
 export function texteCommande(cmdline) {
-  const m = /\beval '((?:[^']|'\\'')*)'/.exec(cmdline);
-  const t = (m ? m[1].replaceAll("'\\''", "'") : cmdline).replace(/\s+/g, ' ').trim();
+  const m = /\beval (?=['"])/.exec(cmdline);
+  const t = (m ? motShell(cmdline, m.index + m[0].length) : cmdline).replace(/\s+/g, ' ').trim();
   return t.length > 120 ? `${t.slice(0, 119)}…` : t;
+}
+
+/** Un morceau entre apostrophes qui commence à `i` : son texte tel quel et l'indice qui le suit (la fin de la ligne si l'apostrophe ne ferme pas). */
+function entreApostrophes(s, i) {
+  const f = s.indexOf("'", i + 1), fin = f < 0 ? s.length : f;
+  return [s.slice(i + 1, fin), fin + 1];
+}
+
+/** Un morceau entre guillemets qui commence à `i` : `\"`, `\\`, `\$` et `` \` `` y perdent leur barre oblique. */
+function entreGuillemets(s, i) {
+  const f = /^"((?:[^"\\]|\\.)*)"?/s.exec(s.slice(i));
+  return [f[1].replace(/\\(["\\$`])/g, '$1'), i + f[0].length];
+}
+
+const MORCEAUX = { "'": entreApostrophes, '"': entreGuillemets, '\\': (s, i) => [s[i + 1] ?? '', i + 2] };
+
+/** Le mot shell qui commence à `i` (apostrophes, guillemets, barre oblique inverse), jusqu'au premier blanc hors guillemets ou la fin de la ligne. */
+function motShell(s, i) {
+  let mot = '';
+  while (i < s.length && !/\s/.test(s[i])) {
+    const [m, suite] = (MORCEAUX[s[i]] ?? ((x, j) => [x[j], j + 1]))(s, i);
+    mot += m;
+    i = suite;
+  }
+  return mot;
 }
 
 /**
@@ -117,7 +152,9 @@ const texteCommandes = (pidRun, session, procs) => {
   if (!procs) return 'commande en cours illisible (pas de /proc)';
   if (!pidRun) return 'processus du run introuvable';
   const c = commandesEnCours(pidRun, session, procs);
-  return c.length ? c.slice(0, 3).map((x) => `commande en cours : ${texteCommande(x.cmdline)} (depuis ${duree(x.age)})`).join(' ; ') : 'aucune commande en cours';
+  if (!c.length) return 'aucune commande en cours';
+  const tues = c.length - 3, reste = tues > 0 ? [`et ${tues} autre${tues > 1 ? 's' : ''} commande${tues > 1 ? 's' : ''} en cours`] : [];
+  return [...c.slice(0, 3).map((x) => `commande en cours : ${texteCommande(x.cmdline)} (depuis ${duree(x.age)})`), ...reste].join(' ; ');
 };
 
 /**
@@ -137,6 +174,7 @@ export function ligneBattement(fichier, pidRun, o = {}) {
  */
 export function battre(cwd, env, out) {
   if (!env.CADENCE_RUN_ID || !env.CADENCE_RUN_JOURNAL) return null;
+  env.CADENCE_RUN_VEILLEUR_BAT = String(process.pid); // passé au run par veiller : --liste sait que ce run a un veilleur qui bat (noteSilence)
   const ms = Number(env.CADENCE_RUN_BATTEMENT_MS) > 0 ? Number(env.CADENCE_RUN_BATTEMENT_MS) : BATTEMENT_MS;
   const racine = gitLire(cwd, ['rev-parse', '--show-toplevel']) ?? cwd, fichier = join(dirname(racine), '.cadence-run', `${basename(racine)}-${env.CADENCE_RUN_ID}.json`);
   out(`battement (${horodatageZone()}) : veilleur ${process.pid} démarré ; un battement toutes les ${duree(ms)} (dernier commit, commande en cours)`);
@@ -148,10 +186,14 @@ export function battre(cwd, env, out) {
   return t;
 }
 
-/** Le processus `pid` est-il un run --fond (CADENCE_RUN_JOURNAL dans son environnement) ? null quand /proc ne le dit pas. */
-function estDuFond(pid) {
-  try { return readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').some((v) => v.startsWith('CADENCE_RUN_JOURNAL=')); } catch { return null; }
+/** La variable `nom` est-elle dans l'environnement du processus `pid` ? null quand /proc ne le dit pas. */
+function aDansEnv(pid, nom) {
+  try { return readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').some((v) => v.startsWith(`${nom}=`)); } catch { return null; }
 }
+/** Le processus `pid` est-il un run --fond (CADENCE_RUN_JOURNAL) ? */
+const estDuFond = (pid) => aDansEnv(pid, 'CADENCE_RUN_JOURNAL');
+/** Son veilleur bat-il (CADENCE_RUN_VEILLEUR_BAT, posé par battre) ? Un run lancé avant une mise à jour de cadence a un veilleur muet par construction. */
+const veilleurBat = (pid) => aDansEnv(pid, 'CADENCE_RUN_VEILLEUR_BAT');
 
 /** Le journal du run, ou null quand il est retiré ou illisible. */
 function lireJournal(f) {
@@ -169,8 +211,12 @@ const texteBattement = (b, texte, maintenant) => {
   return texte === null ? 'journal illisible' : 'aucun battement au journal';
 };
 
-/** Le run de verrou `occupant` est-il à signaler : en cours, avec un journal, et pas repris au premier plan ? */
-const aSurveiller = (e, vu, occupant, estFond) => vu === 'en-cours' && Boolean(e.journal) && !(occupant?.pid && estFond(occupant.pid) === false);
+/**
+ * Le run de verrou `occupant` est-il à signaler : en cours, avec un journal, ni repris au premier plan, ni tenu par un veilleur d'une version sans battement
+ * (son silence ne dit rien) ? Quand /proc ne dit rien (null), le journal fait foi.
+ */
+const aSurveiller = (e, vu, occupant, estFond, bat) => vu === 'en-cours' && Boolean(e.journal)
+  && !(occupant?.pid && (estFond(occupant.pid) === false || bat(occupant.pid) === false));
 
 /**
  * La note ⚠ de --liste : un run --fond vivant (`vu` en-cours, `occupant` : le porteur vivant de son verrou) dont ni le journal (battement) ni la branche
@@ -178,7 +224,7 @@ const aSurveiller = (e, vu, occupant, estFond) => vu === 'en-cours' && Boolean(e
  * son processus (sans CADENCE_RUN_JOURNAL) n'est pas signalé. Le départ du run (debut) compte comme un signe : un run lancé il y a 5 min n'est pas muet.
  */
 export function noteSilence(e, vu, occupant, o = {}) {
-  if (!aSurveiller(e, vu, occupant, o.estDuFond ?? estDuFond)) return '';
+  if (!aSurveiller(e, vu, occupant, o.estDuFond ?? estDuFond, o.veilleurBat ?? veilleurBat)) return '';
   const maintenant = o.maintenant ?? Date.now(), seuilMin = o.seuilMin ?? SILENCE_MIN, texte = lireJournal(e.journal);
   const b = texte === null ? null : dernierBattement(texte), c = dernierCommit(e, o.git), dernier = dernierSigne(b, c, Date.parse(e.debut));
   if (dernier !== null && maintenant - dernier < seuilMin * 60_000) return '';

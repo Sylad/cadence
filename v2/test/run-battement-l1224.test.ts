@@ -156,18 +156,18 @@ describe('L1224 : --liste marque ⚠ un run --fond muet', () => {
   /** Un run en cours de 2 h et son journal ; `lignes` : le contenu du journal. */
   function runMuet(lignes: string[]) {
     const r = runFactice(), journal = join(dirname(r.repo), 'fond-x.log');
-    writeFileSync(journal, lignes.join('\n'));
+    writeFileSync(journal, lignes.map((l) => `${l}\n`).join('')); // chaque ligne finie, comme le veilleur l'écrit
     return { ...r, e: { ...r.e, journal } };
   }
   const bat = (ms: number) => `battement (${horodatageZone(new Date(ms))}) : run en-cours ; aucun commit du run ; aucune commande en cours`;
-  const o = { maintenant: T0, estDuFond: () => true };
+  const o = { maintenant: T0, estDuFond: () => true, veilleurBat: () => true };
 
   it('ni battement ni commit depuis 30 min : ⚠ ; un battement ou un commit récents, ou un run tout juste lancé : rien', () => {
     const { e, worktree } = runMuet([bat(T0 - 40 * MIN)]);
     expect(noteSilence(e, 'en-cours', { pid: 42 }, o)).toMatch(/^⚠ ni battement ni commit depuis 40 min \(seuil 30 min ; dernier battement il y a 40 min ; aucun commit du run\) : .* lire .*fond-x\.log$/);
-    writeFileSync(e.journal, [bat(T0 - 40 * MIN), bat(T0 - 5 * MIN)].join('\n'));
+    writeFileSync(e.journal, `${bat(T0 - 40 * MIN)}\n${bat(T0 - 5 * MIN)}\n`);
     expect(noteSilence(e, 'en-cours', { pid: 42 }, o)).toBe('');
-    writeFileSync(e.journal, bat(T0 - 50 * MIN));
+    writeFileSync(e.journal, `${bat(T0 - 50 * MIN)}\n`);
     commit(worktree, 'r.txt', 'travail', new Date(T0 - 10 * MIN).toISOString());
     expect(noteSilence(e, 'en-cours', { pid: 42 }, o)).toBe('');
     expect(noteSilence({ ...runMuet([]).e, debut: new Date(T0 - 5 * MIN).toISOString() }, 'en-cours', { pid: 42 }, o)).toBe('');
@@ -199,14 +199,15 @@ describe('L1224 : --liste marque ⚠ un run --fond muet', () => {
       writeFileSync(fichier.replace(/\.json$/, '.verrou'), JSON.stringify({ pid: p.pid, start: debutProcessus(p.pid!), role: 'session', depuis: '' }));
       return p;
     };
-    enfant = poser('fond', { CADENCE_RUN_JOURNAL: e.journal });
-    const premier = poser('premier', {});
+    enfant = poser('fond', { CADENCE_RUN_JOURNAL: e.journal, CADENCE_RUN_VEILLEUR_BAT: '1' });
+    const premier = poser('premier', {}), ancien = poser('ancien', { CADENCE_RUN_JOURNAL: e.journal }); // ancien : veilleur d'avant L1224, sans marque
     try {
       const sortie: string[] = [];
       expect(await cmdRun(['--liste'], { cwd: repo, env: {}, now: () => new Date(), out: (x: string) => sortie.push(x), err: (x: string) => sortie.push(x) } as never)).toBe(0);
       expect(sortie.find((x) => x.startsWith('fond '))).toMatch(/ {2}· ⚠ ni battement ni commit depuis 45 min/);
       expect(sortie.find((x) => x.startsWith('premier '))).not.toContain('⚠');
-    } finally { premier.kill(); }
+      expect(sortie.find((x) => x.startsWith('ancien '))).not.toContain('⚠');
+    } finally { premier.kill(); ancien.kill(); }
   });
 });
 
@@ -220,12 +221,84 @@ describe('L1224 : un vrai run --fond bat dans son journal', { timeout: 120_000 }
     const lu = () => readFileSync(journal!, 'utf8');
     try {
       await attendre(() => (/^battement .* : run en-cours ; aucun commit du run ; aucune commande en cours$/m.test(lu()) || undefined), 60_000, `aucun battement :\n${existsSync(journal!) ? lu() : ''}`);
-      expect(lu()).toMatch(/^battement \(.*\) : veilleur \d+ démarré ; un battement toutes les 1 s/m);
+      const veilleur = /^battement \(.*\) : veilleur (\d+) démarré ; un battement toutes les 1 s/m.exec(lu())?.[1];
+      expect(veilleur).toBeTruthy();
+      // le processus du run (porteur du verrou) sait que son veilleur bat : --liste ne le prend pas pour un run d'avant L1224
+      const verrou = JSON.parse(readFileSync(etats(repo)[0].fichier.replace(/\.json$/, '.verrou'), 'utf8')) as { pid: number };
+      expect(readFileSync(`/proc/${verrou.pid}/environ`, 'utf8').split('\0')).toContain(`CADENCE_RUN_VEILLEUR_BAT=${veilleur}`);
     } finally {
       writeFileSync(join(trace, 'go'), '');
       const pid = Number(readFileSync(join(trace, 'claude.pid'), 'utf8'));
       await attendre(() => (vivant(pid) ? undefined : true), 60_000, 'claude ne s\'est pas arrêté');
       await attendre(() => (etats(repo)[0]?.etat !== 'en-cours' || undefined), 60_000, 'le run ne finit pas');
     }
+  });
+});
+
+describe('L1224, revue du 18-12 : les défauts de la seconde passe', () => {
+  const T = Date.parse('2026-12-17T12:00:00Z');
+  it('défaut 1 : la commande d\'une apostrophe échappée par Claude Code (\'"\'"\') est rendue entière', () => {
+    const cc = (c: string) => `/bin/bash -c source /x/snapshot.sh && eval '${c.replaceAll("'", `'"'"'`)}' < /dev/null && pwd -P >| /tmp/c`;
+    expect(texteCommande("/bin/bash -c source /x/snapshot.sh && eval 'git commit -m '\"'\"'feat(L12): x'\"'\"'' < /dev/null && pwd -P >| /tmp/c"))
+      .toBe("git commit -m 'feat(L12): x'");
+    expect(texteCommande(cc("grep 'motif' a.txt"))).toBe("grep 'motif' a.txt");
+    expect(texteCommande(cc(`node --input-type=module -e "import('/tmp/x.mjs')"`))).toBe(`node --input-type=module -e "import('/tmp/x.mjs')"`);
+    expect(texteCommande("bash -c eval 'echo '\\''a b'\\''' < /dev/null")).toBe("echo 'a b'"); // l'autre échappement reste lu
+    expect(texteCommande("bash -c eval 'echo \"a\\\"b\"' < /dev/null")).toBe('echo "a\\"b"'); // \" dans une apostrophe : littéral
+    expect(texteCommande(cc('ls'))).toBe('ls');
+    expect(texteCommande('bash -c eval "echo \\"x\\" \\$HOME" < /dev/null')).toBe('echo "x" $HOME'); // mot entre guillemets : \" et \$ perdent leur barre
+    expect(texteCommande('sh -c npx vitest run')).toBe('sh -c npx vitest run'); // sans eval : la ligne de commande
+    expect(texteCommande("bash -c eval 'echo coupée")).toBe('echo coupée'); // ligne de commande sans apostrophe de fin
+  });
+
+  it('défaut 2 (Codex) : pendant le conflit d\'un rebase, le commit du run reste vu (sa branche le garde, la tête détachée est sur la cible)', () => {
+    const { repo, worktree, e } = runFactice();
+    commit(worktree, 'x', 'travail', '2026-12-17T11:00:00Z');
+    commit(repo, 'x', 'autre');
+    expect(execGit(worktree, ['rebase', 'main']).status).not.toBe(0); // conflit
+    expect(git(worktree, 'status', '--short')).toMatch(/^(UU|AA) x$/m); // conflit en cours, tête détachée
+    expect(dernierCommit(e)).toMatchObject({ lisible: true, sujet: 'travail' });
+    execGit(worktree, ['rebase', '--abort']);
+    expect(dernierCommit(e)).toMatchObject({ lisible: true, sujet: 'travail' });
+  });
+
+  it('défaut 2 (Codex), cas voisins : conflit sans commit du run : aucun ; branche du run déplacée hors du worktree, sur la base : aucun', () => {
+    const { repo, worktree, e } = runFactice();
+    commit(repo, 'x', 'autre');
+    git(worktree, 'rebase', '-q', 'main');
+    expect(dernierCommit(e)).toEqual({ lisible: true, aucun: true });
+    git(worktree, 'checkout', '-q', '--detach');
+    git(repo, 'branch', '-f', 'cadence/run-x', e.base); // la branche sur le départ : rien du run
+    expect(dernierCommit(e)).toEqual({ lisible: true, aucun: true });
+  });
+
+  it('défaut 3 (Codex) : une ligne de battement coupée juste après « : » (ou sans fin de ligne) ne repousse pas l\'alerte', () => {
+    const a = 'battement (2026-12-18 10:00:00 +00:00) : run en-cours\n';
+    expect(dernierBattement(`${a}battement (2026-12-18 10:40:00 +00:00) : `)).toBe(Date.parse('2026-12-18T10:00:00Z'));
+    expect(dernierBattement(`${a}battement (2026-12-18 10:40:00 +00:00) : \n`)).toBe(Date.parse('2026-12-18T10:00:00Z'));
+    expect(dernierBattement(`${a}battement (2026-12-18 10:40:00 +00:00) : run en-co`)).toBe(Date.parse('2026-12-18T10:00:00Z'));
+    expect(dernierBattement(`${a}battement (2026-12-18 10:40:00 +00:00) : run en-cours\n`)).toBe(Date.parse('2026-12-18T10:40:00Z'));
+    expect(dernierBattement(a.trimEnd())).toBeNull(); // seule ligne, sans fin : coupée
+  });
+
+  it('défaut 4 (Codex) : au-delà de trois commandes en cours, la ligne dit combien sont tues', () => {
+    const fichier = join(dossierTemp('battement-'), 'r.json');
+    writeFileSync(fichier, JSON.stringify({ etat: 'en-cours', session: 'abc', base: 'HEAD', cible: 'HEAD', repo: '/nulle/part', worktree: '' }));
+    const procs = (n: number) => [{ pid: 2, ppid: 1, comm: 'claude', cmdline: 'claude --session-id abc', age: 0 },
+      ...Array.from({ length: n }, (_, i) => ({ pid: 3 + i, ppid: 2, comm: 'bash', cmdline: `npm test -- lot${i + 1}`, age: 60_000 }))];
+    const l4 = ligneBattement(fichier, 1, { procs: procs(4), git: () => '' });
+    expect(l4.split('commande en cours : ').length - 1).toBe(3);
+    expect(l4).toMatch(/lot3 \(depuis 1 min\) ; et 1 autre commande en cours$/);
+    expect(ligneBattement(fichier, 1, { procs: procs(5), git: () => '' })).toMatch(/ ; et 2 autres commandes en cours$/);
+    expect(ligneBattement(fichier, 1, { procs: procs(3), git: () => '' })).toMatch(/lot3 \(depuis 1 min\)$/);
+  });
+
+  it('défaut 2 (revue) : un run dont le veilleur est d\'avant L1224 (sans marque de battement) n\'est pas signalé ; avec la marque, il l\'est', () => {
+    const r = runFactice(), journal = join(dirname(r.repo), 'fond-v.log');
+    writeFileSync(journal, 'processus du run (2026-12-17 10:00:00) : pid 42\n');
+    const e = { ...r.e, journal }, o = { maintenant: T, estDuFond: () => true };
+    expect(noteSilence(e, 'en-cours', { pid: 42 }, { ...o, veilleurBat: () => false })).toBe('');
+    expect(noteSilence(e, 'en-cours', { pid: 42 }, { ...o, veilleurBat: () => true })).toMatch(/^⚠ .*aucun battement au journal/);
+    expect(noteSilence(e, 'en-cours', { pid: 42 }, { ...o, veilleurBat: () => null })).toMatch(/^⚠/); // /proc ne dit rien : le journal fait foi
   });
 });

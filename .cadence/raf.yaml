@@ -7929,11 +7929,14 @@ lots:
       - { date: 2026-12-17, text: "fichiers : src/,v2/src/run/,test/" }
   - id: L1225
     title: "Issue #88 (compte pro) : la skill lead (mode salon) cite cadence lead tour --court, que la CLI refuse. Critère : skill et CLI d'accord (option ajoutée si le salon en a besoin, sinon la skill corrigée) ; un test qui vérifie que chaque option de lead tour citée par les skills existe ; commit « Refs #88 »."
-    status: todo
+    status: done
     estimate: 0.05
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : skills/lead/,src/,test/" }
+    review: { date: 2026-12-18, verdict: "conforme : revue auto 398423f1ecad40e5c6075bc3b0f9911554786ba9 (.cadence/revues/cadence-L1225.md), reporté sur main 13e3f088c", commit: 13e3f088c54c78239dffff132959d9436b9ebd6d, time: "09:30" }
+    started: 2026-12-18
+    finished: 2026-12-18
   - id: L1226
     title: "Idée du compte pro (17-12) : la ligne « tirables, ressources libres » de lead tour (et lead release) écarte ou marque « dépôt plein » les lots d'un dépôt qui a déjà ses runs (L892, 2 par dépôt) — leur hook Stop relançait chaque tour pour rien. Critère : test avec deux runs vivants dans un dépôt."
     status: todo

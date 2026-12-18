@@ -7992,11 +7992,14 @@ lots:
       - { date: 2026-12-18, text: "fichiers : src/plan/, src/lead/, v2/src/run/, docs/, test/ — ticket Sylad/cadence#90" }
   - id: L1232
     title: "Salle des machines : un run arrêté dont le lot a été tranché par le lead (raf apres à une date future, raf review postérieur, lot done ou relancé depuis) n'est plus montré « bloqué depuis N h ». Critères : (1) vécu du 17-12 : L1113, run indécis à 16:28, raf apres 2026-12-30 à 16:51, affiché « bloqué depuis 3 h 58 » à 20:19 → affiché « mis de côté jusqu'au 30-12 » (gris) ou retiré ; (2) test sur ce scénario et sur un run arrêté non tranché (reste rouge) ; (3) docs et CHANGELOG."
-    status: todo
+    status: done
     estimate: 0.25
     created: 2026-12-18
     notes:
       - { date: 2026-12-18, text: "fichiers : src/salle/, test/salle-*, docs/" }
+    review: { date: 2026-12-18, verdict: "conforme : revue auto 3d0023fac91fe88c52ad0733ae5b8372c080a0f6 (.cadence/revues/cadence-L1232.md), reporté sur main d8c7ef28e", commit: d8c7ef28e26e9bc56626cdd99174ef455ae4c566, time: "15:35" }
+    started: 2026-12-18
+    finished: 2026-12-18
   - id: L1233
     title: "Suite de L1224 (preuve Codex vraie au rejeu du 18-12) : scripts/battement-run.mjs:64 — un run --fond --sans-integration lancé en HEAD détachée (depuis un tag) compare HEAD à lui-même et ignore les commits du run, d'où une fausse alerte de silence. Comparer au sha de départ enregistré. Test : le scénario de .cadence/revues/cadence-L1224.md et la famille voisine (branche supprimée, worktree sur sha)."
     status: todo

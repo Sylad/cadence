@@ -4,7 +4,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { coutDePasse, coutDeSession, noterCoutDePasse, type PasseCout } from '../../scripts/cout-session.mjs';
+import { coutDePasse, coutDeSession, coutEstime, noterCoutDePasse, type PasseCout } from '../../scripts/cout-session.mjs';
 import { executerRun, repondreRun, type Etat } from '../src/run/run.js';
 import type { Executeur } from '../src/session/claude.js';
 import { commite, depot, git } from './run-outils.js';
@@ -121,5 +121,44 @@ describe('L1234 : cadence run, sessions reprises', () => {
     expect(new Set(c.appels).size).toBe(1);
     expect(e2.etat).not.toBe('plafond-cout');
     expect(relire(e2).cout_usd).toBeCloseTo(c.depense());
+  });
+});
+
+// Revue de L1234 (18-12 10:17) : les scénarios des défauts, rejoués tels quels.
+describe('L1234, revue : défauts de la première passe', () => {
+  it('Codex 1 (majeur) : une écriture du cache de cinq minutes est estimée 1,25 × l\'entrée, pas 2 × ; la reprise ajoute 0,26 $, pas 0,46 $', () => {
+    const a = { type: 'assistant', message: { model: 'claude-opus-5-5', usage: { cache_creation_input_tokens: 50000, cache_creation: { ephemeral_5m_input_tokens: 50000 }, output_tokens: 500 } } };
+    const r = { type: 'result', total_cost_usd: 0.2 + 50000 * 5e-6 + 500 * 20e-6 };
+    const c = coutDeSession(`${JSON.stringify(a)}\n${JSON.stringify(r)}`, r);
+    expect(c.passe.avant.usd).toBeCloseTo(0.26);
+    expect(coutDePasse(c.passe, { total: 0.2, estime: 0 }).cout).toBeCloseTo(0.26);
+  });
+
+  it('écriture du cache : 5 min à 1,25 ×, 1 h à 2 ×, sans détail 2 × (convention de Claude Code), le reste non détaillé à 2 ×', () => {
+    const flux = (usage: object) => JSON.stringify({ type: 'assistant', message: { model: 'claude-opus-5-5', usage } });
+    expect(coutEstime(flux({ cache_creation_input_tokens: M, cache_creation: { ephemeral_5m_input_tokens: M } })).usd).toBeCloseTo(5);
+    expect(coutEstime(flux({ cache_creation_input_tokens: M, cache_creation: { ephemeral_1h_input_tokens: M } })).usd).toBeCloseTo(8);
+    expect(coutEstime(flux({ cache_creation_input_tokens: M })).usd).toBeCloseTo(8);
+    expect(coutEstime(flux({ cache_creation_input_tokens: 2 * M, cache_creation: { ephemeral_5m_input_tokens: M } })).usd).toBeCloseTo(13); // 5 + 8
+    expect(coutEstime(flux({ cache_creation_input_tokens: M, cache_creation: { ephemeral_5m_input_tokens: M / 2, ephemeral_1h_input_tokens: M / 2 } })).usd).toBeCloseTo(6.5);
+  });
+
+  it('Codex 2 (majeur) : 10 $, un tour coupé estimé 0,10 $, puis 10,10 $ cumulés : l\'arrondi flottant ne recompte pas le tour coupé', () => {
+    expect(10.1 - 10 - 0.1).toBeLessThan(0); // le cas : −3,6e-16
+    const e = { cout_usd: 0 } as Parameters<typeof noterCoutDePasse>[0];
+    for (const [total, hors] of [[10, 0], [null, 0.1], [10.1, 0]] as const) noterCoutDePasse(e, { total, hors, avant: { usd: 0, sur: false } }, 's');
+    expect(e.cout_usd).toBeCloseTo(10.1);
+    expect(e.cout_sessions?.s).toEqual({ total: 10.1, estime: 0 });
+    // l'autre sens : une lecture vraiment négative (plus d'un millionième de dollar) reste écartée
+    expect(coutDePasse(passe(10.09), { total: 10, estime: 0.1 }).cout).toBeCloseTo(0.09);
+  });
+
+  it('Claude 1 (mineur) : 0,50 $ puis 4,50 $ cumulés estimés 4,30 $ : la suite (4 $), pas le compteur reparti de zéro ; l\'estimation doit le montrer nettement', () => {
+    const r = { total: 0.5, estime: 0 };
+    expect(coutDePasse(passe(4.5, 4.3), r).cout).toBeCloseTo(4);
+    expect(coutDePasse(passe(4.5, 4.4), r).cout).toBeCloseTo(4.5); // au-delà des trois quarts de l'écart : reparti de zéro
+    expect(coutDePasse(passe(4.5, 6), r).cout).toBeCloseTo(4.5); // estimation au-dessus du total : reparti de zéro
+    expect(coutDePasse(passe(4.5, 3), r).cout).toBeCloseTo(4); // en dessous de la suite : la suite
+    expect(coutDePasse(passe(4.5, 4.3), { total: 10, estime: 0 }).cout).toBeCloseTo(4.5); // total plus bas : reparti de zéro, quelle que soit l'estimation
   });
 });

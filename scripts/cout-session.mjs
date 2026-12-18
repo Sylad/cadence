@@ -5,8 +5,9 @@
 
 /**
  * Tarifs publics en $ par million de jetons (relevés le 2026-11-03) : entrée, sortie, lecture du cache. L'écriture du cache est comptée
- * deux fois l'entrée (cache d'une heure de Claude Code, la convention de src/perf/perf-config.ts). Un modèle absent n'est pas compté :
- * il est nommé dans `inconnus`, jamais pris pour un autre.
+ * deux fois l'entrée pour le cache d'une heure de Claude Code, 1,25 fois pour celui de cinq minutes (`usage.cache_creation`, la convention de
+ * src/perf/perf-config.ts ; revue L1234) ; sans ce détail, deux fois. Un modèle absent n'est pas compté : il est nommé dans `inconnus`,
+ * jamais pris pour un autre.
  */
 export const TARIFS = {
   'claude-fable-5-2': [8, 40, 0.2],
@@ -45,9 +46,19 @@ function messagesDuFlux(stdout, apresResult) {
   return { messages: [...vus.values()], result };
 }
 
-/** Le prix d'un usage au tarif [entrée, sortie, lecture du cache] ; l'écriture du cache, deux fois l'entrée. */
-const prix = ([entree, sortie, lecture], u) => ((u.input_tokens ?? 0) * entree + (u.cache_creation_input_tokens ?? 0) * entree * 2
-  + (u.cache_read_input_tokens ?? 0) * lecture + (u.output_tokens ?? 0) * sortie) / 1e6;
+/** Les jetons écrits au cache, à 1,25 × l'entrée (cinq minutes) et à 2 × (une heure, ou sans détail : le cache de Claude Code). */
+function ecritures(u) {
+  const n = (x) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0), d = u.cache_creation ?? {};
+  const cinq = n(d.ephemeral_5m_input_tokens), heure = n(d.ephemeral_1h_input_tokens);
+  return { cinq, heure: heure + Math.max(0, n(u.cache_creation_input_tokens) - cinq - heure) };
+}
+
+/** Le prix d'un usage au tarif [entrée, sortie, lecture du cache] ; l'écriture du cache, 1,25 ou 2 fois l'entrée (ecritures). */
+const prix = ([entree, sortie, lecture], u) => {
+  const w = ecritures(u);
+  return ((u.input_tokens ?? 0) * entree + (w.cinq * 1.25 + w.heure * 2) * entree
+    + (u.cache_read_input_tokens ?? 0) * lecture + (u.output_tokens ?? 0) * sortie) / 1e6;
+};
 
 /**
  * Le coût estimé des messages de l'assistant de `stdout` (stream-json), sous-agents compris. Un message est émis une fois par bloc de
@@ -83,16 +94,21 @@ export function coutDeSession(stdout, fin) {
  * l'écart au relevé, jamais le total (L300 : 43,07 $ notés pour ≈ 14,6 $). Le relevé : `total`, le dernier total_cost_usd lu ; `estime`, ce
  * qui a été compté depuis par estimation (tours coupés avant leur result), que le total suivant peut déjà contenir ou non.
  * Trois lectures du total possibles : suite comprenant les tours coupés (total − relevé − estimé), suite sans eux (total − relevé), compteur reparti
- * de zéro (le total entier ; seul possible quand le total baisse). Une lecture négative est écartée. Quand les messages de la passe ont tous un
- * tarif, la lecture la plus proche de leur estimation l'emporte (deux reprises différentes, même total, ne se confondent pas) ; sinon la première
- * qui tient, la plus cumulative. `hors` : l'estimation des messages hors de tout result, toujours ajoutée. Rend le coût de la passe et le relevé neuf.
+ * de zéro (le total entier ; seul possible quand le total baisse). Une lecture négative de plus d'un millionième de dollar est écartée ; au-dessus,
+ * c'est l'arrondi flottant (10,1 − 10 − 0,1 = −3,6e-16, revue L1234) : elle vaut 0. Les lectures vont croissant ; la première qui tient, la plus
+ * cumulative, l'emporte (claude -p --resume garde son total, docs/v2/banc.md). Quand les messages de la passe ont tous un tarif, une lecture plus
+ * grande ne la remplace que si leur estimation en montre nettement la dépense : au moins les trois quarts du chemin de l'une à l'autre (une
+ * estimation qui hésite, 4,30 $ entre 4 $ et 4,50 $, garde la suite ; revue L1234). Deux reprises différentes de même total ne se confondent
+ * donc que si l'estimation ne les sépare pas nettement. `hors` : l'estimation des messages hors de tout result, toujours ajoutée. Rend le coût
+ * de la passe et le relevé neuf.
  */
+const ARRONDI_USD = 1e-6;
 export function coutDePasse(passe, releve) {
   const prec = { total: releve?.total ?? 0, estime: releve?.estime ?? 0 };
   if (passe.total == null) return { cout: passe.hors, releve: { total: prec.total, estime: prec.estime + passe.hors } };
-  const t = passe.total, lectures = [t - prec.total - prec.estime, t - prec.total, t].filter((x) => x >= 0);
-  const proche = (a, b) => (Math.abs(b - passe.avant.usd) < Math.abs(a - passe.avant.usd) ? b : a);
-  const ecart = passe.avant.sur ? lectures.reduce(proche) : lectures[0];
+  const t = passe.total, lectures = [t - prec.total - prec.estime, t - prec.total, t].filter((x) => x >= -ARRONDI_USD).map((x) => Math.max(0, x));
+  const nette = (a, b) => (b > a && passe.avant.usd >= a + 0.75 * (b - a) ? b : a);
+  const ecart = passe.avant.sur ? lectures.reduce(nette) : lectures[0];
   return { cout: ecart + passe.hors, releve: { total: t, estime: passe.hors } };
 }
 

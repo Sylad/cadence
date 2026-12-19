@@ -1,7 +1,8 @@
 // Les commandes qui écrivent le plan, un lot à la fois.
 import { relative } from 'node:path';
 import { refuseBancDu, refuseRedAcceptation, refuseUnevaluatedPlugin } from '../plan/raf-close-checks.js';
-import { refuseMaquetteSansLots } from '../ref/maquette-close.js';
+import { avisAbandonConstruction, refuseMaquetteSansLots } from '../ref/maquette-close.js';
+import { lotIds } from '../ref/coverage.js';
 import { avisDeDemarrage } from '../plan/critere-ouvert-avis.js';
 import { statusCommand } from '../plan/raf-status.js';
 import { audit, isNonConformingVerdict, lotWork, planCommits, unreviewedWork } from '../plan/audit.js';
@@ -61,6 +62,7 @@ export function cmdSetStatus(c: Ctx, commandes: ReadonlySet<string>): number | P
   io.out(`${rest[0]} → ${status}`);
   // L1044 : un critère ouvert sans liste finie de cas, ou sur plusieurs outils, se dit au démarrage — avant le code, pas à la 5e relecture.
   avisDeDemarrage(plan, rest[0], status, { root, configPath, commandes }).forEach((l) => io.err(l));
+  avisAbandonConstruction({ root, configPath, plan, lot: rest[0], env: io.env }).forEach((l) => io.err(l));
   delivery.forEach((line) => io.out(line));
   touchedLot(plan, rest[0], values.verbose, io);
   if (status === 'done' && !rest[0].includes('/')) {
@@ -125,11 +127,15 @@ export function cmdNote(c: Ctx): number | Promise<number> {
 
 /** raf title <id> "titre" : remplace le titre d'un lot. */
 export function cmdTitle(c: Ctx): number | Promise<number> {
-  const { rest, today, loadPlan, need } = c;
+  const { rest, today, loadPlan, need, root, configPath, io } = c;
   need(2, 'title <id> "nouveau titre"');
   const plan = loadPlan();
+  const avant = plan.lots().find((l) => l.id === rest[0]);
+  const cites = avant ? lotIds(avant) : [];
   plan.setTitle(rest[0], rest.slice(1).join(' '), today);
   plan.save();
+  // L1251 : le titre remplacé ne cite plus un élément d'une maquette déjà close.
+  avisAbandonConstruction({ root, configPath, plan, lot: rest[0], env: io.env }, cites).forEach((l) => io.err(l));
   return 0;
 }
 

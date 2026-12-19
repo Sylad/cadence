@@ -83,22 +83,29 @@ function exclusionsOf(raw: unknown, known: Set<string>): { problems: string[]; e
 type LotRef = { id: string; status: string };
 
 /** Pourquoi un élément reste un écart : ses lots retenus le justifient non pris, ou ne sont pas faits, ou il n'en a aucun. */
-function gapReason(id: string, mine: LotRef[], faits: LotRef[], justifies: (lotId: string) => Map<string, string>): string {
+function gapReason(id: string, mine: LotRef[], faits: LotRef[], justifies: (lotId: string) => Map<string, string>, maquette?: string): string {
   if (faits.length) return `justifié non pris par la fiche de ${faits.map((l) => `${l.id} : ${justifies(l.id).get(id)}`).join(' ; ')}, sans exclusion écrite`;
-  return mine.length ? `lot non fait (${mine.map((l) => `${l.id} ${l.status}`).join(', ')})` : 'aucun lot, aucune exclusion écrite';
+  if (mine.length) return `lot non fait (${mine.map((l) => `${l.id} ${l.status}`).join(', ')})`;
+  return maquette === undefined ? 'aucun lot, aucune exclusion écrite' : `aucun lot de construction (cité par ${maquette} seul, la maquette), aucune exclusion écrite`;
 }
+
+/**
+ * `prevu` (L1251, fin d'un lot de maquette) : un lot ouvert compte déjà — l'élément a son lot de construction, fait ou à faire.
+ * `maquette` : le lot de maquette qu'on clôt, qui ne construit rien de ce qu'il cite (revue du 18-12 : une note « lots à créer
+ * pour <ids> » faisait disparaître tous les écarts) ; ses ids ne font que désigner son document.
+ */
+type Regle = { mode?: 'fait' | 'prevu'; maquette?: string };
 
 /**
  * Calcule la couverture d'un inventaire valide par les lots du plan (fait, abandonné compté pour rien) et par ses
  * exclusions écrites. Un lot fait dont la fiche justifie un élément comme non pris (`justifies`) ne le couvre pas :
  * l'élément reste un écart tant que le lead ne l'a pas exclu par écrit ou fait par un autre lot.
- * `prevu` (L1251, fin d'un lot de maquette) : un lot ouvert compte déjà — l'élément a son lot de construction, fait ou à faire.
  */
 export function computeCoverage(
   inventaire: Obj,
   lots: Pick<Lot, 'id' | 'title' | 'goal' | 'notes' | 'status'>[],
   justifies: (lotId: string) => Map<string, string> = () => new Map(),
-  mode: 'fait' | 'prevu' = 'fait',
+  regle: Regle = {},
 ): Coverage {
   const elements = inventaire.elements as Obj[];
   const known = new Set(elements.map((e) => e.id as string));
@@ -109,11 +116,15 @@ export function computeCoverage(
   let done = 0;
   for (const e of elements) {
     const id = e.id as string;
-    const mine = (byId.get(id) ?? []).filter((l) => l.status !== 'dropped');
-    const faits = mode === 'prevu' ? mine : mine.filter((l) => l.status === 'done');
+    const cites = (byId.get(id) ?? []).filter((l) => l.status !== 'dropped');
+    const mine = cites.filter((l) => l.id !== regle.maquette);
+    const faits = regle.mode === 'prevu' ? mine : mine.filter((l) => l.status === 'done');
     const pris = faits.filter((l) => !justifies(l.id).has(id));
     if (pris.length > 0) done++;
-    else if (!excluded.has(id)) gaps.push({ id, text: `${id} (${e.type} ${where(e)}${label(e)}) : ${gapReason(id, mine, faits, justifies)}` });
+    else if (!excluded.has(id)) {
+      const seule = cites.length > mine.length ? regle.maquette : undefined;
+      gaps.push({ id, text: `${id} (${e.type} ${where(e)}${label(e)}) : ${gapReason(id, mine, faits, justifies, seule)}` });
+    }
   }
   return { gaps, problems, total: elements.length, done, excluded: elements.length - done - gaps.length };
 }

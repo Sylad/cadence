@@ -386,7 +386,7 @@ function reglesBudget(f: Fichiers): string[] {
     if (b[g as 'noyau' | 'mesure']?.total !== somme) v.push(`C4 : total ${g} ${b[g as 'noyau' | 'mesure']?.total} ≠ somme de ses modules ${somme} (L951)`);
     for (const [m, n] of Object.entries(modules)) {
       const plafond = hausses.filter((h) => h.module === m).reduce((a, h) => Math.max(a, h.budget), r.modules[m] ?? 0);
-      if (!(n <= plafond)) v.push(`C4 : budget ${g}.${m} ${n} > ${plafond}, sans hausse du lead dans budget.json (L951)`);
+      if (!(n <= plafond)) v.push(`C4 : budget ${g}.${m} ${n} > ${plafond}, sans hausse dans budget.json (d'office, L1268, ou note du lead, L951)`);
     }
   }
   return v;
@@ -484,9 +484,9 @@ const mutations: [string, string, string, (t: string) => string][] = [
   ['C4', 'transfert vers run pris sur session (L951)', 'budget.json', (t) => plus('"session"', -10)(plus('"run"', 10)(t))],
   ['C4', 'budget fictif rendu à deliver (L951)', 'budget.json', remplace(/"session": \d+/, '$&, "deliver": 8')],
   ['C4', 'hausse de run plus haute que celle citée (L951)', 'budget.json',
-    (t) => t.replace('"run": 2133', '"run": 2150').replace('"total": 3581', '"total": 3598').replace('"hausses": [', '"hausses": [{ "lot": "L1", "module": "run", "budget": 2140 }, ')],
-  ['C4', 'hausses retirées (L951)', 'budget.json', remplace(/,\s*"hausses": \[[^\]]*\]/, '')],
-  ['C4', 'hausse hooks 527 de L953 retirée, budget gardé', 'budget.json', remplace(/"hausses": \[[^\]]*\]/, '"hausses": []')],
+    (t) => plus('"noyau": { "total"', 17)(plus('"run"', 17)(t)).replace('"hausses": [', `"hausses": [{ "lot": "L1", "module": "run", "budget": ${Number(/"run": (\d+)/.exec(t)?.[1]) + 7} }, `)],
+  ['C4', 'hausses retirées (L951)', 'budget.json', remplace(/,\s*"hausses": \[.*\]/, '')],
+  ['C4', 'hausse hooks 527 de L953 retirée, budget gardé', 'budget.json', remplace(/"hausses": \[.*\]/, '"hausses": []')],
   ['C4', 'budget hooks relevé (R32)', 'budget.json', plus('"hooks"', 1)],
   ['C4', 'budget session relevé (L1038)', 'budget.json', plus('"session"', 1)],
   ['C4', 'hooks déplacé dans la mesure', 'budget.json', (t) => t.replace(/, "hooks": \d+/, '').replace(/"sequence": \d+/, '$&, "hooks": 527')],

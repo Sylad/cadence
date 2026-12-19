@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { fusionnerBudgets, type Budget } from '../../scripts/fusion-budget.mjs';
 import { BASE_L951 } from './budget-base.js';
 
 // R29 : deux budgets distincts. Le noyau (le produit) reste petit ; la mesure (banc, séquence) a le sien.
@@ -311,31 +312,29 @@ describe('budget de lignes de v2/src (cause C4 de l\'échec du 07-11, R29)', () 
   it('chaque hausse d\'office ajoutée depuis la dernière version publiée porte cette version (L1268 : le cumul ne s\'esquive pas)', (ctx) => {
     const publiees = haussesALaPublication(VERSION);
     if (publiees === undefined) return ctx.skip(`commit de publication de ${VERSION} introuvable dans l'historique (clone superficiel ?) : inconnu`);
-    const deja = new Set(publiees.map(cle));
-    const plan = plans();
-    expect(hausses.filter((h) => !deja.has(cle(h)) && !noteDuLead(h, plan) && h.version !== VERSION).map(cle)).toEqual([]);
+    expect(horsVersion(hausses, publiees, plans(), VERSION)).toEqual([]);
   });
   for (const e of modules) {
     it(`le module ${e} appartient à un seul groupe et tient son budget`, () => {
       const groupes = Object.values(budget).filter((g) => e in g.modules);
       expect(groupes.length, `module ${e} sans budget (ou dans deux groupes) : un module neuf demande un rapport de banc où il gagne, et une note du lead (L951)`).toBe(1);
-      expect(lignes(chemin(e)), depassement(e, lignes(chemin(e)), groupes[0].modules[e])).toBeLessThanOrEqual(groupes[0].modules[e]);
+      expect(lignes(chemin(e)), depassement(e, lignes(chemin(e)), groupes[0].modules[e], groupes[0].total)).toBeLessThanOrEqual(groupes[0].modules[e]);
     });
   }
 });
 
 // L951 : un dépassement n'est pas un transfert. L1268 : le message dit ce que le run fait seul (hausse d'office dans ses bornes) et ce qui revient
 // au lead (au-delà : ligne DÉCISION-LEAD dans le commit), avec les chiffres mesurés.
-function depassement(m: string, n: number, budgetModule: number, hs: Hausse[] = hausses, plan = plans(), version = VERSION): string {
+function depassement(m: string, n: number, budgetModule: number, totalGroupe: number, hs: Hausse[] = hausses, plan = plans(), version = VERSION): string {
   const ecart = n - budgetModule;
   const reste = PLAFOND_VERSION - cumulDOffice(hs, plan, version);
   const tient = ecart <= PLAFOND_LOT && ecart <= reste;
   const entree = `{ "lot": "<ton lot>", "module": "${m}", "budget": ${n}, "raison": "<ce que ces lignes font>", "version": "${version}" }`;
   return `${m} : ${n} lignes pour un budget de ${budgetModule} (+${ecart}). Ne prends pas sur un autre module et ne tasse pas de ligne. `
-    + `Seul, un lot relève un module de +${PLAFOND_LOT} au plus (comptés depuis le budget d'avant sa première hausse de ce module), dans les ${PLAFOND_VERSION} lignes `
+    + `Seul, un lot relève un module de +${PLAFOND_LOT} au plus (ses hausses d'office de ce module additionnées), dans les ${PLAFOND_VERSION} lignes `
     + `d'office depuis la ${version}, dernière version publiée (${Math.max(reste, 0)} restantes, L1268). `
     + (tient
-      ? `Ce dépassement y tient : ajoute ${entree} à « hausses » de v2/budget.json, mets ${m} et le total de son groupe à ${n}, puis rejoue `
+      ? `Ce dépassement y tient : ajoute ${entree} à « hausses » de v2/budget.json, mets ${m} à ${n} et le total de son groupe à ${totalGroupe + ecart}, puis rejoue `
         + '(cd v2 && npx vitest run test/budget.test.ts) : il dit aussi si ton lot avait déjà relevé ce module.'
       : `Ce dépassement n'y tient pas : c'est au lead (lot de découpe, ou note « budget ${m} <n> » sur ton lot au plan). N'écris pas de hausse ; `
         + `rends le dépassement dans ton rapport et finis le message du dernier commit par « DÉCISION-LEAD : budget ${m} ${n} (+${ecart}) — `
@@ -348,6 +347,7 @@ function plans(): string {
   const archives = existsSync(archive) ? readdirSync(archive).filter((f) => f.endsWith('.yaml')).map((f) => join(archive, f)) : [];
   return [join(cadence, 'raf.yaml'), ...archives].filter(existsSync).map((f) => readFileSync(f, 'utf8')).join('\n');
 }
+const lotAuPlan = (lot: string, plan: string) => new RegExp(`^  - id: ${lot}\\s*$`, 'm').test(plan);
 /** Le bloc du lot au plan a-t-il une note (ligne « - { date: …, text: … } ») qui dit « budget <module> <n> » ? (L951) */
 function noteDuLead(h: Hausse, plan: string): boolean {
   const debut = plan.search(new RegExp(`^  - id: ${h.lot}\\s*$`, 'm'));
@@ -367,7 +367,7 @@ function comparerVersions(a: string, b: string): number {
 /**
  * L1268 : les hausses lues dans l'ordre de « hausses ». Une hausse citée par une note du lead passe (L951). Une hausse d'office porte sa raison et la
  * version publiée au moment où elle s'écrit (champ version de package.json) ; son écart se mesure depuis le plafond d'avant elle (BASE_L951 ou la
- * dernière hausse du module). Un lot relève un module de +150 au plus en tout ; les écarts d'office qui portent la version courante font 300 au plus.
+ * dernière hausse du module). Un lot (présent au plan) relève un module de +150 au plus, ses hausses d'office de ce module additionnées ; les écarts d'office qui portent la version courante font 300 au plus.
  * Rend un refus par hausse hors de ces bornes ; `cumul`, le total d'office compté sous la version courante.
  */
 function controlerHausses(hs: Hausse[], plan: string, version: string): { refus: string[]; cumul: number } {
@@ -380,8 +380,10 @@ function controlerHausses(hs: Hausse[], plan: string, version: string): { refus:
     plafond[h.module] = Math.max(avant ?? h.budget, h.budget);
     if (noteDuLead(h, plan)) continue;
     const dit = `${h.lot} : ${h.module} ${h.budget}`;
-    const note = `une note du lead « budget ${h.module} ${h.budget} » au plan`;
+    const note = `une note du lead « budget ${h.module} ${h.budget} » au plan (sans elle : ni hausse ni transfert, rends le dépassement et finis le dernier `
+      + `commit par « DÉCISION-LEAD : budget ${h.module} ${h.budget} — <découpe ou hausse, ta recommandation> »)`;
     if (typeof h.raison !== 'string' || !h.raison.trim()) refus.push(`${dit} sans raison ni ${note} (L1268)`);
+    if (!lotAuPlan(h.lot, plan)) refus.push(`${dit} : lot absent du plan, une hausse d'office cite son vrai lot (L1268)`);
     if (avant === undefined) { refus.push(`${dit} : module sans budget, son premier budget demande ${note} (L951)`); continue; }
     if (typeof h.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(h.version)) { refus.push(`${dit} : version inconnue (« version » x.y.z attendue, L1268)`); continue; }
     if (comparerVersions(h.version, version) > 0) refus.push(`${dit} : version ${h.version} pas encore publiée (package.json : ${version})`);
@@ -400,6 +402,11 @@ function refusHausses(hs: Hausse[], plan: string, version: string): string[] {
 }
 function cumulDOffice(hs: Hausse[], plan: string, version: string): number {
   return controlerHausses(hs, plan, version).cumul;
+}
+/** Les hausses d'office ajoutées depuis la publication (absentes de `publiees`) qui ne portent pas la version courante : elles esquiveraient le cumul. */
+function horsVersion(hs: Hausse[], publiees: Hausse[], plan: string, version: string): string[] {
+  const deja = new Set(publiees.map(cle));
+  return hs.filter((h) => !deja.has(cle(h)) && !noteDuLead(h, plan) && h.version !== version).map(cle);
 }
 /**
  * Les hausses de v2/budget.json au commit qui a publié `version` : le plus ancien des commits récents de package.json dont le champ version vaut
@@ -432,8 +439,11 @@ describe('hausses du budget (L951, L1268)', () => {
   const plan = ['lots:', '  - id: L1', '    notes:', '      - { date: 2026-12-08, text: "(lead) budget run 2150 : hausse motivée, découpe en L2" }',
     '  - id: L2', '    title: "budget run 2160 dans le titre, pas dans une note"', '  - id: L3', '    notes:', '      - { date: 2026-12-08, text: "budget run 21600" }'].join('\n');
   const reel: Hausse[] = [{ lot: 'L1093', module: 'sequence', budget: 1271 }];
-  const plan1093 = '  - id: L1093\n    notes:\n      - { date: 2026-12-12, text: "budget sequence 1271" }\n';
+  const lots = (...ids: string[]) => ids.map((id) => `  - id: ${id}\n    status: doing\n`).join('');
+  const plan1093 = '  - id: L1093\n    notes:\n      - { date: 2026-12-12, text: "budget sequence 1271" }\n' + lots('L1262', 'L10', 'L11', 'L12');
   const doffice = (lot: string, module: string, budget: number, version = '3.3.0'): Hausse => ({ lot, module, budget, raison: 'rejouer seul un test rouge', version });
+  const note = (m: string, b: number) => `une note du lead « budget ${m} ${b} » au plan (sans elle : ni hausse ni transfert, rends le dépassement et finis le dernier `
+    + `commit par « DÉCISION-LEAD : budget ${m} ${b} — <découpe ou hausse, ta recommandation> »)`;
   it('une hausse citée par une note du lead passe, sans raison ni version (L951)', () => expect(refusHausses([{ lot: 'L1', module: 'run', budget: 2150 }], plan, '3.3.0')).toEqual([]));
   it('sans note ni raison, avec un autre chiffre, hors des notes, ou sur un lot absent : refusée', () => {
     const hs = [{ lot: 'L1', module: 'run', budget: 2151 }, { lot: 'L1', module: 'hooks', budget: 2150 }, { lot: 'L2', module: 'run', budget: 2160 },
@@ -442,46 +452,71 @@ describe('hausses du budget (L951, L1268)', () => {
   });
   it('+150 d\'office, avec sa raison, est accepté seul (L1262 : sequence 1271 → 1421)', () =>
     expect(refusHausses([...reel, doffice('L1262', 'sequence', 1421)], plan1093, '3.3.0')).toEqual([]));
-  it('+151 d\'office est refusé : il demande la note du lead', () =>
+  it('+151 d\'office est refusé : il demande la note du lead, ou la ligne DÉCISION-LEAD', () =>
     expect(refusHausses([...reel, doffice('L1262', 'sequence', 1422)], plan1093, '3.3.0'))
-      .toEqual(['L1262 : sequence 1422 : +151 pour ce lot sur sequence, au-delà de +150 d\'office : une note du lead « budget sequence 1422 » au plan (L1268)']));
-  it('+150 en deux hausses du même lot (revue) passe, +151 non : la borne est par lot et par module', () => {
+      .toEqual([`L1262 : sequence 1422 : +151 pour ce lot sur sequence, au-delà de +150 d'office : ${note('sequence', 1422)} (L1268)`]));
+  it('+150 en deux hausses du même lot (revue) passe, +151 non : la borne est par lot et par module, ses hausses additionnées', () => {
     expect(refusHausses([...reel, doffice('L1262', 'sequence', 1371), doffice('L1262', 'sequence', 1421)], plan1093, '3.3.0')).toEqual([]);
     expect(refusHausses([...reel, doffice('L1262', 'sequence', 1371), doffice('L1262', 'sequence', 1422)], plan1093, '3.3.0')).toHaveLength(1);
+    // un autre lot entre les deux : seules les hausses de L10 comptent pour L10 (+100 puis +50), celle de L11 (+50) est à L11
+    expect(refusHausses([...reel, doffice('L10', 'sequence', 1371), doffice('L11', 'sequence', 1421), doffice('L10', 'sequence', 1471)], plan1093, '3.3.0')).toEqual([]);
   });
+  it('une hausse d\'office cite un lot du plan : un lot inventé (« L1262-revue ») ne rouvre pas la borne de +150', () =>
+    expect(refusHausses([...reel, doffice('L1262', 'sequence', 1421), doffice('L1262-revue', 'sequence', 1571)], plan1093, '3.3.0'))
+      .toEqual(['L1262-revue : sequence 1571 : lot absent du plan, une hausse d\'office cite son vrai lot (L1268)']));
   it('le cumul d\'office au-delà de 300 depuis la version publiée est refusé, même à +150 par lot ; une version plus ancienne ne compte pas', () => {
     const trois = [doffice('L10', 'sequence', 1421), doffice('L11', 'bench', 4055), doffice('L12', 'run', 2134)]; // 150 + 150 + 1 (run 2133 → 2134 : L1214 l'a porté à 2133 avec la note du lead)
     const base = [...reel, { lot: 'L1184', module: 'bench', budget: 3905 }, { lot: 'L1214', module: 'run', budget: 2133 }];
     const notes = plan1093 + '  - id: L1184\n    notes:\n      - { date: 2026-12-16, text: "budget bench 3905" }\n  - id: L1214\n    notes:\n      - { date: 2026-12-17, text: "budget run 2133" }\n';
     expect(refusHausses([...base, ...trois.slice(0, 2)], notes, '3.3.0')).toEqual([]);
     expect(refusHausses([...base, ...trois], notes, '3.3.0'))
-      .toEqual(['L12 : run 2134 : 301 lignes d\'office depuis la 3.3.0, au-delà de 300 : une note du lead « budget run 2134 » au plan (L1268, garde C4)']);
+      .toEqual([`L12 : run 2134 : 301 lignes d'office depuis la 3.3.0, au-delà de 300 : ${note('run', 2134)} (L1268, garde C4)`]);
     expect(refusHausses([...base, ...trois.slice(0, 2).map((h) => ({ ...h, version: '3.2.1' })), trois[2]], notes, '3.3.0')).toEqual([]);
+  });
+  it('deux branches chacune sous 300, fusionnées par scripts/fusion-budget.mjs au-delà : la fusion passe, le budget fusionné est refusé avec sa consigne', () => {
+    // le vrai v2/budget.json et trois lots ouverts du vrai plan (L1265 à L1267)
+    const vrai = JSON.parse(readFileSync(join(racine, 'budget.json'), 'utf8')) as Budget;
+    const releve = (b: Budget, g: 'noyau' | 'mesure', ajouts: Hausse[]): Budget => {
+      const modules = { ...(b[g] as Groupe).modules, ...Object.fromEntries(ajouts.map((h) => [h.module, h.budget])) };
+      return { ...b, [g]: { total: Object.values(modules).reduce((a, x) => a + x, 0), modules }, hausses: [...b.hausses, ...ajouts] };
+    };
+    const ours = releve(releve(vrai, 'mesure', [doffice('L1265', 'bench', 4055)]), 'noyau', [doffice('L1266', 'run', 2283)]);
+    const theirs = releve(vrai, 'mesure', [doffice('L1267', 'sequence', 1371)]);
+    for (const b of [ours, theirs]) expect(refusHausses(b.hausses, plans(), '3.3.0')).toEqual([]);
+    const fusion = fusionnerBudgets(vrai, ours, theirs);
+    expect(refusHausses(fusion.hausses, plans(), '3.3.0'))
+      .toEqual([`L1267 : sequence 1371 : 400 lignes d'office depuis la 3.3.0, au-delà de 300 : ${note('sequence', 1371)} (L1268, garde C4)`]);
   });
   it('une hausse sans raison (absente, vide ou blanche) est refusée, même à +1', () => {
     for (const raison of [undefined, '', '   ']) {
       expect(refusHausses([...reel, { ...doffice('L1262', 'sequence', 1272), raison }], plan1093, '3.3.0'))
-        .toEqual(['L1262 : sequence 1272 sans raison ni une note du lead « budget sequence 1272 » au plan (L1268)']);
+        .toEqual([`L1262 : sequence 1272 sans raison ni ${note('sequence', 1272)} (L1268)`]);
     }
   });
   it('version absente, mal formée ou pas encore publiée : refusée ; un module sans budget demande la note', () => {
-    expect(refusHausses([{ ...doffice('L1262', 'sequence', 1272), version: undefined }], '', '3.3.0')[0]).toContain('version inconnue');
-    expect(refusHausses([doffice('L1262', 'sequence', 1272, 'v3.3')], '', '3.3.0')[0]).toContain('version inconnue');
-    expect(refusHausses([doffice('L1262', 'sequence', 1272, '3.4.0')], '', '3.3.0')[0]).toContain('pas encore publiée');
-    expect(refusHausses([doffice('L1262', 'accueil', 100)], '', '3.3.0')[0]).toContain('module sans budget');
+    expect(refusHausses([{ ...doffice('L1262', 'sequence', 1272), version: undefined }], plan1093, '3.3.0')).toEqual(['L1262 : sequence 1272 : version inconnue (« version » x.y.z attendue, L1268)']);
+    expect(refusHausses([doffice('L1262', 'sequence', 1272, 'v3.3')], plan1093, '3.3.0')[0]).toContain('version inconnue');
+    expect(refusHausses([doffice('L1262', 'sequence', 1272, '3.4.0')], plan1093, '3.3.0')).toEqual(['L1262 : sequence 1272 : version 3.4.0 pas encore publiée (package.json : 3.3.0)']);
+    expect(refusHausses([doffice('L1262', 'accueil', 100)], plan1093, '3.3.0')[0]).toContain('module sans budget');
+  });
+  it('horsVersion : une hausse d\'office ajoutée depuis la publication sous une version plus ancienne est nommée ; publiée, citée par le lead ou à la version, non', () => {
+    const publiee = doffice('L10', 'bench', 3500, '3.2.1');
+    const hs = [...reel, publiee, doffice('L11', 'bench', 3550, '3.2.1'), doffice('L12', 'sequence', 1300)];
+    expect(horsVersion(hs, [...reel, publiee], plan1093, '3.3.0')).toEqual(['L11|bench|3550']);
   });
   it('depassement() : dans les bornes, le run écrit sa hausse et rejoue ; au-delà, il rend au lead par DÉCISION-LEAD', () => {
-    const seul = depassement('sequence', 1380, 1271, reel, plan1093, '3.3.0');
+    // L1262 (note du 19-12) : sequence 1380, total mesure 5285, depuis sequence 1271 et mesure 5176 (v2/budget.json)
+    const seul = depassement('sequence', 1380, 1271, 5176, reel, plan1093, '3.3.0');
     expect(seul).toContain('sequence : 1380 lignes pour un budget de 1271 (+109)');
     expect(seul).toContain('{ "lot": "<ton lot>", "module": "sequence", "budget": 1380, "raison": "<ce que ces lignes font>", "version": "3.3.0" }');
-    expect(seul).toContain('(cd v2 && npx vitest run test/budget.test.ts)');
+    expect(seul).toContain('mets sequence à 1380 et le total de son groupe à 5285, puis rejoue (cd v2 && npx vitest run test/budget.test.ts)');
     expect(seul).not.toContain('DÉCISION-LEAD');
-    const lead = depassement('sequence', 1422, 1271, reel, plan1093, '3.3.0');
+    const lead = depassement('sequence', 1422, 1271, 5176, reel, plan1093, '3.3.0');
     expect(lead).toContain('n\'y tient pas');
     expect(lead).toContain('« DÉCISION-LEAD : budget sequence 1422 (+151) — <découpe ou hausse, ta recommandation> »');
-    const cumul = depassement('run', 2183, 2133, [...reel, doffice('L10', 'bench', 3580), doffice('L11', 'sequence', 1371)], plan1093, '3.3.0');
+    const cumul = depassement('run', 2183, 2133, 3581, [...reel, doffice('L10', 'bench', 3580), doffice('L11', 'sequence', 1371)], plan1093, '3.3.0');
     expect(cumul).toContain('(50 restantes'); // 150 (bench 3430 → 3580) + 100 (sequence 1271 → 1371) d'office
     expect(cumul).not.toContain('DÉCISION-LEAD');
-    expect(depassement('run', 2184, 2133, [...reel, doffice('L10', 'bench', 3580), doffice('L11', 'sequence', 1371)], plan1093, '3.3.0')).toContain('DÉCISION-LEAD');
+    expect(depassement('run', 2184, 2133, 3581, [...reel, doffice('L10', 'bench', 3580), doffice('L11', 'sequence', 1371)], plan1093, '3.3.0')).toContain('DÉCISION-LEAD');
   });
 });

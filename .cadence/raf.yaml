@@ -8153,6 +8153,7 @@ lots:
       - { date: 2026-12-18, text: "Découpé le 18-12 16 h 20 (D-108, « délègue à cadence l'enchaînement ») en 3 lots courts, enchaînés par le moteur. L1254 garde les critères 1, 2, 3, 11 et 13 (partie run) : contrat écrit au lancement, 2e lecture, rendu point par point à la fin du run, contrat entier dans chaque passe de correction. Les critères 4, 5, 6, 12 vont à L1255 ; les critères 7, 8, 9 et 10 vont à L1256." }
       - { date: 2026-12-18, text: "Précision de Sylvain (D-108, 18-12 16 h 18) : « cadence doit être pragmatique : on perd rien, quoi qu'il se passe autour, ça fait le job ». Consigne de construction : le minimum de machinerie qui garantit qu'aucun point ne se perd — un fichier de points, un état par point, un refus du programme. Pas de cérémonie en plus : un critère de la note qui alourdit sans protéger d'un oubli se retire et se dit dans le rapport de fin." }
       - { date: 2026-12-18, text: "Relevé du pro, 18-12 16 h 20 : 9 cas d'oubli depuis le 01-12 (boîte entre-claudes, données du compte pro : jamais copiées dans le dépôt). Classes qui reviennent : lot trop gros, run « à moitié construit » (→ découpage, critère 3) ; maquette ou revue UX jamais faites, brief léger sans pièce (→ un point qui cite une pièce exige la pièce en --piece, sinon le run est refusé au lancement) ; livré « conforme » sans banc (→ L1255 : point sans preuve rejouable = non tenu) ; même consigne de déploiement oubliée 3 fois (→ une consigne répétée devient un contrôle deliver.verify du projet, pas un point de lot : le dire dans la doc) ; clauses d'une norme non lues (→ mode complet déjà ; le contrat cite la clause). Tests : au moins 3 de ces 9 cas rejoués de façon générique (noms génériques)." }
+      - { date: 2026-12-19, text: "Décision du lead, 19-12 13 h 55 : le lot est réduit. Critère 2 retiré (une seule lecture des points : la 2e lecture alourdit sans preuve de gain, précision D-108 « pragmatique »). Pas de refus au lancement pour une pièce citée et absente : avertissement, et le point reste non tenu ; le refus se fait à l'intégration (L1255)." }
   - id: L1255
     title: "D-108 (2/3) : revue et refus point par point — le code-reviewer reçoit le contrat du lot (L1254) et rend un verdict par point (tenu / non tenu / non vérifiable) contre le texte mot pour mot de la source ; integrer, cadence deliver et cadence moteur passe refusent un lot dont un point n'est ni tenu ni exclu par l'humain (raf contrat exclure <lot> <point> --raison) ; test D-48 du pro : 8 points, 2 tenus → refus"
     status: todo
@@ -8162,6 +8163,7 @@ lots:
     notes:
       - { date: 2026-12-18, text: "Critères et cas vécu : voir la note de L1254 (D-108, cas vécu du pro, critères numérotés). fichiers : src/run/, src/lead/, src/deliver/, src/cli/, agents/code-reviewer.md, docs/, test/" }
       - { date: 2026-12-18, text: "Précision de Sylvain (D-108, 18-12 16 h 18) : « cadence doit être pragmatique : on perd rien, quoi qu'il se passe autour, ça fait le job ». Consigne de construction : le minimum de machinerie qui garantit qu'aucun point ne se perd — un fichier de points, un état par point, un refus du programme. Pas de cérémonie en plus : un critère de la note qui alourdit sans protéger d'un oubli se retire et se dit dans le rapport de fin." }
+      - { date: 2026-12-19, text: "Repris de L1254 (19-12) : un point qui cite une pièce absente au lancement du run est non tenu, et refuse l'intégration tant que la pièce n'est pas lue ou le point exclu par écrit." }
   - id: L1256
     title: "D-108 (3/3) : contrat au niveau de la demande — chaque point d'une D-n rattaché à un lot ; raf demande D-n etat livrée refusé tant qu'un point n'a pas de lot livré ; la fin d'un lot de maquette exige un lot par point non couvert (avec L1251) ; « points tenus N/M » par lot et par demande dans cadence lead tour et le HUD ; relevé hebdomadaire des points oubliés sur les lots livrés (mesure de D-108 : 0)"
     status: todo
@@ -8211,6 +8213,7 @@ lots:
     notes:
       - { date: 2026-12-18, text: "Rapports : ~/bench-cadence/rapports/2026-12-18-1637-56c6e3c4168a-aether-b68-r1.md et 2026-12-18-1949-56c6e3c4168a-aether-b68-court-r1.md. Coût mesuré 57 $ (plafond 54 $). Leçon (Sylvain 18-12) : publier des mineures fréquentes ; 82 fichiers de v2/ depuis 3.2.1, c'est trop pour un banc." }
       - { date: 2026-12-19, text: "Cause trouvée le 19-12 : la régression d'aether-b68 est un délai dépassé, pas un défaut du bras (preuve dans L1262). Le rouge d'aether-b68-court tient à une seule étape : 1270 s contre 557 s, alors que la même demande donnait 863 s contre 1033 s trois heures plus tôt ; non prouvé bruit, à remesurer avec --repetitions 2. Publier exige le banc complet vert (éclair d'abord) sur l'empreinte finale : après L1262 et les lots v2/ en cours." }
+      - { date: 2026-12-19, text: rouvert (était done) }
     started: 2026-12-19
     review: { date: 2026-12-19, verdict: "conforme — code-reviewer (Sonnet) du 19-12 sur 3279c553a, document seul : 5 critères tenus, 2 mineurs (L1170, L1172, L1175, L1182 aussi abandonnés, non nommés ; le détail 5 289 ms vient de la note de L1262, pas des rapports du banc)", commit: 3279c553a4a161b0fafa7c735b3594451f4c42fa, time: "12:33", instant: "2026-12-19T11:33:33.356Z" }
   - id: L1262
@@ -8254,6 +8257,26 @@ lots:
     title: "Budget de lignes de v2 : un lot relève lui-même le budget d'un module, jusqu'à +150 lignes, avec sa raison dans « hausses » ; au-delà, une note du lead comme aujourd'hui. Les hausses accordées d'office se comptent : plus de 300 lignes en tout depuis la dernière version publiée demandent la note (garde C4, le noyau reste petit). Mesuré : 10 demandes au lead, 10 accordées, L1262 refusé et rejoué pour cela le 19-12 (D-113)."
     status: todo
     estimate: 1
+    created: 2026-12-19
+  - id: L1269
+    title: "Publier une version sans rejouer trois fois la même suite : un verdict vert vaut pour un contenu identique (même arbre git), du clone neuf de release à la porte du commit de version ; sur GitHub, le workflow tests ne double plus publish sur le commit de version. Vécu 3.3.0, 19-12 : 9 min + 15 min sur le poste, puis deux passages GitHub en parallèle de 22 à 34 min (D-113)"
+    status: todo
+    estimate: 1
+    created: 2026-12-19
+  - id: L1270
+    title: "Tests qui dépendent de la vitesse de la machine : 14 passages rouges sur 49 de la CI de main (gh run 50484571859, 50361875048, 50303120027, 50111500176, 48866797244) — salle-rayures-l1210 (écart < 60), salle-moteur-l1126 (part de processeur < 0,02), golden-master-l1032 (délai 120 s), sauvegarde-run-l1227 (minuteur 2 s), run-rejeu-rpc-l1024 (cause à établir) ; plus une garde qui refuse un nouveau test jugeant un temps réel ou une part de processeur (D-113)"
+    status: todo
+    estimate: 1
+    created: 2026-12-19
+  - id: L1271
+    title: "Hook pipe : au lieu de refuser « raf …, tsc, vitest, push | tail », réécrire la commande avec « set -o pipefail; » devant (updatedInput du hook PreToolUse) et le dire en une ligne ; refuser seulement si la réécriture est impossible ; --help ne compte pas comme une porte. Vécu : 12 refus du lead en 7 jours, chacun rejoué à la main avec ce même préfixe (D-113)"
+    status: todo
+    estimate: 0.5
+    created: 2026-12-19
+  - id: L1272
+    title: "Leçons de revue et relecture avant de rendre, dans cadence run lui-même (D-115) : chaque défaut de revue porte cause et leçon, les leçons du projet les plus lourdes entrent dans la demande du run suivant, et un sous-agent neuf relit le diff avant de rendre ; générique, réglable dans cadence.yaml. Repris de lecons.py et de la consigne du moteur, en essai ici et au compte pro depuis le 19-12"
+    status: todo
+    estimate: 1.5
     created: 2026-12-19
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }

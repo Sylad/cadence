@@ -8045,9 +8045,12 @@ lots:
     finished: 2026-12-19
   - id: L1236
     title: "#93 (pro) : un rapport « non fini » sans commit ne relance plus la session pour un conflit de rebase à liste vide ni ne joue la porte sur l'arbre sale — rendu sans-commit avec le rapport (vécu L300 : patch partiel commité, porte-rouge, 14 min)"
-    status: todo
+    status: done
     estimate: 0.3
     created: 2026-12-18
+    review: { date: 2026-12-19, verdict: "conforme : revue auto 48f1a58ad0fb528a662c29af3cb3c61b1062995c (.cadence/revues/cadence-L1236.md), reporté sur main 0ca4a95dd", commit: 0ca4a95dd4bfcb724690c049f0a164f12de05026, time: "14:28", instant: "2026-12-19T13:28:09.719Z" }
+    started: 2026-12-19
+    finished: 2026-12-19
   - id: L1237
     title: "Lot à part de l'arbitrage de L1095 (.cadence/revues/cadence-L1095.arbitrage.md) : Banc — construire le dist dans un dossier à part puis bascule atomique (plus de fichier à moitié écrit pour raf, cadence et les runs)"
     status: todo

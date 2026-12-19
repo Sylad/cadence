@@ -8229,10 +8229,12 @@ lots:
     created: 2026-12-19
   - id: L1264
     title: "Publication 3.3.0 rouge dans son environnement (quatre tests, 19-12) : sous-lots (L1167/t1) non reconnus par le test du CHANGELOG, « WCAG 3.3.1 » masqué comme la version du paquet, test Wayland sans navigateur sous HOME vide, test du modèle git sous GIT_CONFIG_GLOBAL — chacun vert dans l'environnement de release et dans celui du poste"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-19
     started: 2026-12-19
+    review: { date: 2026-12-19, verdict: "conforme — 4 fichiers verts sur le poste et en environnement de publication, régressions remises : rouges ; aucun défaut", commit: 60b42a5748fb82c93ead71ec0c085466fcc543d7, time: "13:18", instant: "2026-12-19T12:18:00.886Z" }
+    finished: 2026-12-19
   - id: L1265
     title: "#98 (pro) : run.fastGate — un fichier de test supprimé qu'aucun fichier suivi n'importe ni ne cite ne fait plus jouer la suite complète (1 027 s mesurées chez le pro pour une feuille) ; un fichier supprimé encore importé ou cité choisit ses lecteurs, et la suite complète ne reste que si la dépendance ne peut pas se lire. Test sur le cas mesuré, rebase compris."
     status: todo

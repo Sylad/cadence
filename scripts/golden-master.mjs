@@ -386,17 +386,26 @@ async function jouerCas(cas, ctx) {
   return `${blancsVisibles(lignes.join('\n'))}\n`;
 }
 
-/** Joue `cas` par `paralleles` à la fois ; rend { nom → texte } dans l'ordre des cas. */
+/**
+ * Joue `cas` par `paralleles` à la fois ; rend { nom → texte } dans l'ordre des cas. L1270 : chaque cas est tué à `ctx.delaiCas`, mais un processus
+ * tué dont la sortie reste ouverte (un petit-enfant détaché la garde) ne finit jamais : sans un cas fini pendant deux délais de cas, le rejeu s'arrête
+ * et nomme les cas en cours. La veille compte des cas finis, pas la durée du rejeu : une machine lente n'y touche pas.
+ */
 async function jouerTous(cas, ctx, paralleles) {
-  const textes = new Array(cas.length);
-  let suivant = 0;
+  const textes = new Array(cas.length), enCours = new Set(), veille = 2 * ctx.delaiCas;
+  let suivant = 0, minuterie, arreter;
+  const garde = new Promise((_, ko) => { arreter = () => ko(new Error(`golden master : aucun cas fini depuis ${veille / 1000} s, en cours : ${[...enCours].join(', ')}`)); });
+  const rearmer = () => { clearTimeout(minuterie); minuterie = setTimeout(arreter, veille); };
   const ouvrier = async () => {
-    while (suivant < cas.length) {
-      const i = suivant++;
+    for (let i = suivant++; i < cas.length; i = suivant++) {
+      enCours.add(cas[i].nom);
       textes[i] = await jouerCas(cas[i], ctx);
+      enCours.delete(cas[i].nom);
+      rearmer();
     }
   };
-  await Promise.all(Array.from({ length: Math.min(paralleles, cas.length) }, ouvrier));
+  rearmer();
+  await Promise.race([Promise.all(Array.from({ length: Math.min(paralleles, cas.length) }, ouvrier)), garde]).finally(() => clearTimeout(minuterie));
   return Object.fromEntries(cas.map((c, i) => [c.nom, textes[i]]));
 }
 

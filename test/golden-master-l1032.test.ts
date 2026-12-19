@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { chmodSync, copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { CAS, CITATIONS_HORS_COMMANDE, COMMANDES_DOCUMENTEES } from '../scripts/golden-master-cas.mjs';
 import { PAS_DEFAUT } from '../scripts/golden-master-horloge.mjs';
 import {
@@ -29,8 +29,9 @@ function commandesCitees(): string[] {
 
 /**
  * L1270 : le délai d'un test qui rejoue `n` cas, `rejeux` fois. La CI de main a vu R9 (373 cas rejoués à l'envers) dépasser 120 s (gh run 50303120027 et
- * 50111500176 : « Test timed out in 120000ms ») : un délai fixe jugeait la vitesse de la machine. Chaque cas est tué à DELAI_CAS et son écart le nomme
- * (R17) ; le test attend donc la somme de ces délais (delaiDuRejeu), plus la préparation (fixture, et pour le beforeAll la construction du paquet).
+ * 50111500176 : « Test timed out in 120000ms ») : un délai fixe jugeait la vitesse de la machine. Ce qui rend le test rouge est désormais un
+ * événement : un cas tué à DELAI_CAS (son écart le nomme, R17), ou aucun cas fini pendant deux délais de cas (le rejeu s'arrête, R18). Ce délai-ci,
+ * la somme des délais de cas (delaiDuRejeu) plus la préparation (fixture, et pour le beforeAll la construction du paquet), n'est qu'un filet.
  */
 const borne = (n: number, o: { rejeux?: number; paralleles?: number; paquet?: boolean } = {}) =>
   delaiSousCharge(o.paquet ? 180_000 : 60_000) + (o.rejeux ?? 1) * delaiDuRejeu(n, o.paralleles === undefined ? {} : { paralleles: o.paralleles });
@@ -288,7 +289,21 @@ describe('L1032 — golden master des commandes documentées', () => {
     expect(e).toHaveLength(1);
     expect(e[0]).toMatch(/^lecture--outil-inconnu : /);
     expect(mute['lecture--outil-inconnu']).toContain('code: SIGKILL');
-    expect(delaiDuRejeu(373, { paralleles: 2 })).toBe(189 * DELAI_CAS);
+  }, borne(1));
+
+  it('R18 — un cas dont le processus est tué mais dont la sortie reste ouverte (un petit-enfant la garde) : le rejeu s arrête en le nommant', async () => {
+    const copie = join(tempDir(), 'paquet-orphelin'), pidf = join(tempDir(), 'petit-enfant.pid');
+    cpSync(paquet, copie, { recursive: true, verbatimSymlinks: true });
+    const bin = join(copie, 'bin', 'cadence.js'), avant = readFileSync(bin, 'utf8');
+    const orphelin = `if (process.argv.includes('inexistant')) { const { spawn } = await import('node:child_process'); const { writeFileSync } = await import('node:fs');`
+      + ` const g = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1 << 30)'], { stdio: 'inherit', detached: true });`
+      + ` writeFileSync(${JSON.stringify(pidf)}, String(g.pid)); g.unref(); setInterval(() => {}, 1 << 30); }\n`;
+    writeFileSync(bin, avant.replace(/^(#![^\n]*\n)?/, (l) => `${l}${orphelin}`));
+    // pas un finally : un test qui dépasse son délai (la veille cassée) ne le jouerait jamais, et laisserait le petit-enfant vivre
+    onTestFinished(() => { try { process.kill(Number(readFileSync(pidf, 'utf8')), 'SIGKILL'); } catch { /* déjà parti */ } });
+    // le processus du cas est tué à 2 s ; le petit-enfant garde sa sortie : sans la veille, le rejeu attendrait sans fin
+    await expect(jouer({ pkg: copie, noms: ['lecture--outil-inconnu'], delaiCas: 2_000 }))
+      .rejects.toThrow('golden master : aucun cas fini depuis 4 s, en cours : lecture--outil-inconnu');
   }, borne(1));
 });
 

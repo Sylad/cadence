@@ -123,8 +123,8 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
     let modele: string; // l'option l'emporte sur la variable ; une valeur inconnue est refusée ici, avant le worktree et avant --fond
     try { modele = modeleRun(choix, io.env.CADENCE_RUN_MODELE); } catch (e) { io.err((e as Error).message); return 2; }
     const racine = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: io.cwd, encoding: 'utf8' }).trim();
-    if (relire) return relireBrief({ repo: racine, demande: mots.join(' '), lot, pieces: piecesDuRun(racine, pieces), modele, env: io.env, out, err: io.err },
-      { exec: exec ?? creerExecuteur('claude', 600_000), lire, lienHote: LIEN_HOTE }); // L1009 : ni worktree ni état
+    const aRelire = () => ({ repo: racine, demande: mots.join(' '), lot, pieces: piecesDuRun(racine, pieces, true), modele, env: io.env, out, err: io.err });
+    if (relire) return relireBrief(aRelire(), { exec: exec ?? creerExecuteur('claude', 600_000), lire, lienHote: LIEN_HOTE }); // L1009 : ni worktree ni état
     aiguiller(mots.join(' '), racine, piecesDuRun(racine, pieces), false, { lot }); // pièce ou référence refusée avant --fond (code 1), sinon un run --fond ne le dirait que dans son journal
     garderLancement(racine, a, io, suivant); // L930 : un lancement hors de l'ordre priority: lève son refus (code 1) ; un run --fond est gardé avant de se détacher
     const modeleRaison = choix !== undefined ? '--modele' : io.env.CADENCE_RUN_MODELE ? 'CADENCE_RUN_MODELE' : undefined;

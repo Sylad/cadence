@@ -7,24 +7,31 @@
 // Un dossier développé écarte ses entrées cachées (.git…) et les binaires que Read ne lit pas (zip,
 // webm…) ; le total des fichiers à lire est borné (BORNE_FICHIERS) ; un dossier listable dont les entrées sont inaccessibles (droit x manquant, chmod 600)
 // et un motif qui passe par un dossier illisible sont refusés par un message qui dit quoi faire, au lieu d'une erreur brute ou de « aucun fichier ».
-// L1235 : le texte à lire en entier (pièces et références ensemble) est borné à BORNE_OCTETS : au-delà, refusé de même, avec la part de chacune.
+// L1235 : le texte à lire en entier (pièces, doc de cadence analyse et références ensemble) est borné à BORNE_OCTETS : au-delà, refusé de même, avec la part de chacune.
 import { accessSync, closeSync, constants, existsSync, globSync, openSync, readSync, readdirSync, realpathSync, statSync } from 'node:fs';
-import { dirname, extname, join } from 'node:path';
+import { dirname, extname, join, sep } from 'node:path';
 // L1017 : les figures qu'une pièce cite sont à lire comme elle ; aiguillage.ts les prend ici, avec les pièces (budget de lignes de v2/src).
 export { avecFigures } from './figures.mjs';
-import { commandesNommees } from './commandes-du-brief.mjs';
-/** L1235 : `pieces` et la doc de cadence analyse que le run joindra si la demande ou le lot la cite (le contrôle du lancement la compte). */
-export const avecDocAnalyse = (repo, demande, lot, pieces) => commandesNommees(repo, {}, demande, lot, pieces).pieces;
+import { consigneAnalyse } from './commandes-du-brief.mjs';
+/** L1235 : la doc de cadence analyse que le run joint d'office aux `pieces` (la demande ou le lot la cite, elle existe, et n'est pas déjà une pièce donnée) ;
+ * sinon undefined. La même règle que commandesNommees : le contrôle du lancement et l'aiguillage du worktree la comptent, à part des pièces données. */
+export function docAnalyseJointe(repo, demande, lot, pieces) {
+  const d = consigneAnalyse(repo, demande, lot, false).piece;
+  return d && !pieces.includes(d) ? d : undefined;
+}
+const DOC_DITE = 'documentation de cadence analyse, jointe d\'office';
 
 class Illisible extends Error {}
 const QUOI_FAIRE = 'rétablir l\'accès (chmod, chown) ou retirer la pièce';
 /** Au-delà, la session passerait son budget à lire : la pièce doit nommer les fichiers utiles. */
 export const BORNE_FICHIERS = 50;
 /** L1235 (#92) : octets de texte à lire en entier, toutes pièces et références ensemble (un gros fichier seul comme des morceaux) ; vécu : un index JSON
- * de 2 Mo accepté, run resté 28 min devant le hook de lecture. Au-delà, le compactage de la session (CLAUDE_CODE_AUTO_COMPACT_WINDOW=160000 jetons) tombe
- * avant la fin des lectures obligatoires. Pas de borne par fichier : le hook accepte un texte long lu par morceaux (offset/limit), et le moteur joint
- * des patchs de 400 Kio lus ainsi (revue L1235 : B26.6, 409 360 octets, deux runs intégrés le 18-12). Images et PDF ne comptent pas (lus par image, par page). */
-export const BORNE_OCTETS = 512 * 1024;
+ * de 2 Mo accepté, run resté 28 min devant le hook de lecture. La borne est entre ce vécu et le plus gros texte lu avec succès : le moteur joint aux
+ * corrections le patch du lot, lu par morceaux (offset/limit, ce que le hook accepte), et deux patchs de 746,6 et 610,3 Kio ont donné des corrections
+ * conformes le 11-12 (revue r2 de L1235 : 512 Kio les refusait ; revue r1 : pas de borne par fichier, 256 Kio refusait un patch de 409 360 octets).
+ * Le refus ne dit que ce vécu : sous la borne aussi la session compacte son contexte (CLAUDE_CODE_AUTO_COMPACT_WINDOW=160000 jetons), et finit ses lectures.
+ * Images et PDF ne comptent pas (lus par image, par page). */
+export const BORNE_OCTETS = 1024 * 1024;
 /** Lus par Read bien que binaires (images, PDF). */
 const BINAIRES_LUS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.pdf']);
 /** Binaires que Read ne lit pas, reconnus à l'extension ; les autres le sont à un octet nul dans leurs 8 premiers Kio. */
@@ -110,18 +117,19 @@ export function fichiersDePiece(c) {
 }
 
 /** Liste des fichiers que la session doit lire (sans doublon, dans l'ordre des pièces) ; lève sur la première pièce refusée, nommée telle que donnée,
- * et résolue (`resoudre` : chemin absolu de ce que la session lira) si elle diffère, puis si le total dépasse BORNE_FICHIERS ou BORNE_OCTETS. */
-export function piecesALire(pieces, resoudre) {
+ * et résolue (`resoudre` : chemin absolu de ce que la session lira) si elle diffère, puis si le total dépasse BORNE_FICHIERS ou BORNE_OCTETS.
+ * `relire` : les pièces de `cadence run --relire` (le conseil du refus de taille est celui du relecteur, qui ne lit que ses pièces). */
+export function piecesALire(pieces, resoudre, { relire = false } = {}) {
   const tous = [], parPiece = [], groupes = [];
   for (const p of pieces) {
     const c = resoudre(p), r = fichiersDePiece(c);
     if (r.raison) throw new Error(`cadence run : pièce refusée : ${p}${c !== p ? ` (${c})` : ''} : ${r.raison} ; le hook de lecture attendrait une lecture impossible, rien n'est lancé`);
     for (const f of r.fichiers) if (!tous.includes(f)) tous.push(f);
     parPiece.push(`${p} : ${r.fichiers.length}`);
-    groupes.push({ nom: p, fichiers: r.fichiers, piece: true });
+    groupes.push({ nom: p, fichiers: r.fichiers, origine: 'piece' });
   }
   borner(tous.length, parPiece);
-  bornerOctets(groupes);
+  bornerOctets(groupes, { relire });
   return tous;
 }
 
@@ -136,34 +144,45 @@ export function taille(n) {
   return `${v[0].toFixed(1).replace('.', ',')} ${v[1]} (${n} octets)`;
 }
 const court = (n) => taille(n).replace(/ \(.*/, '');
-/** Lève si les octets de texte des `groupes` (pièces, documents de references.run : `{ nom, fichiers, piece?, mot? }`, chemins absolus) dépassent BORNE_OCTETS.
+/** Lève si les octets de texte des `groupes` (`{ nom, fichiers, origine, mot? }`, chemins absolus ; origine : 'piece' (--piece), 'analyse' (doc de cadence
+ * analyse jointe d'office) ou 'reference' (document de references.run, ajouté par `mot`)) dépassent BORNE_OCTETS.
  * Un même fichier réel (lien, dossier et motif qui se recouvrent, pièce répétée) ne compte qu'une fois, dans le premier groupe qui le donne, comme le hook
- * le compte lu : la part de chaque groupe dite dans le refus s'additionne au total. Le conseil dépend d'où vient le texte (--piece ou references.run). */
-function bornerOctets(groupes) {
-  const vus = new Set(), parts = groupes.map((g) => ({ ...g, n: octetsNeufs(g.fichiers, vus) })).filter((g) => g.n > 0);
+ * le compte lu : la part de chaque groupe dite dans le refus s'additionne au total. `depot` (cadence run) : un fichier de référence sous ce dépôt ne se
+ * confond pas avec une pièce donnée, voir octetsNeufs. Le conseil dépend d'où vient le texte, et de qui le lit (`relire` : le relecteur de --relire). */
+function bornerOctets(groupes, { relire = false, depot } = {}) {
+  const vus = new Set(), sous = depot ? reelOuTel(depot) : undefined;
+  const parts = groupes.map((g) => ({ ...g, n: octetsNeufs(g.fichiers, vus, g.origine === 'reference' ? sous : undefined) })).filter((g) => g.n > 0);
   const total = parts.reduce((s, g) => s + g.n, 0);
   if (total <= BORNE_OCTETS) return;
-  const dit = (g) => `${g.nom} : ${court(g.n)}${g.mot ? ` (references.run, mot « ${g.mot} »)` : ''}`;
-  throw new Error(`cadence run : ${taille(total)} de texte à lire en entier, plus que la borne de ${BORNE_OCTETS / 1024} Kio (${parts.map(dit).join(', ')}) ; au-delà, la session `
-    + `compacte son contexte avant d'avoir fini les lectures obligatoires ; ${conseils(parts).join(' ; ')} ; rien n'est lancé`);
+  // une référence du dépôt qui est aussi une pièce donnée : le refus dit pourquoi elle compte deux fois
+  const donnes = new Set(groupes.filter((g) => g.origine !== 'reference').flatMap((g) => g.fichiers.map(reelOuTel)));
+  const enPlus = (g) => (g.origine === 'reference' && sous && g.fichiers.some((f) => donnes.has(reelOuTel(f))) ? ' ; la session le lit dans son worktree, en plus de la pièce donnée' : '');
+  const dit = (g) => `${g.nom} : ${court(g.n)}${g.origine === 'analyse' ? ` (${DOC_DITE})` : g.origine === 'reference' ? ` (references.run, mot « ${g.mot} »${enPlus(g)})` : ''}`;
+  throw new Error(`cadence run : ${taille(total)} de texte à lire en entier, plus que la borne de ${BORNE_OCTETS / 1024 / 1024} Mio (${parts.map(dit).join(', ')}) ; vécu au-delà : `
+    + `un index de 2 Mo, run resté 28 min sur ses lectures obligatoires ; ${conseils(parts, relire).join(' ; ')} ; rien n'est lancé`);
 }
-/** Octets de texte des `fichiers` dont le fichier réel n'est pas encore dans `vus` (ajoutés à `vus`). */
-function octetsNeufs(fichiers, vus) {
+/** Octets de texte des `fichiers` dont le fichier réel n'est pas encore dans `vus` (ajoutés à `vus`). `copies` (dépôt du run, chemin réel) : un fichier
+ * de référence sous ce dépôt est lu dans le worktree du run, une copie distincte du fichier de l'arbre principal donné en pièce : la session lit les deux,
+ * il compte donc à part d'une pièce, au lancement (arbre principal) comme dans le worktree ; hors du dépôt (base de connaissance), c'est le même fichier. */
+function octetsNeufs(fichiers, vus, copies) {
   let n = 0;
   for (const f of fichiers) {
-    const r = reelOuTel(f);
-    if (vus.has(r) || !texte(f)) continue;
-    vus.add(r); n += octets(f);
+    const r = reelOuTel(f), cle = copies && (r === copies || r.startsWith(copies + sep)) ? `copie du worktree : ${r}` : r;
+    if (vus.has(cle) || !texte(f)) continue;
+    vus.add(cle); n += octets(f);
   }
   return n;
 }
-/** Ce qui s'applique à chaque origine du texte : une pièce (--piece), un document de references.run (son mot). */
-function conseils(parts) {
-  const refs = parts.filter((g) => !g.piece), mots = [...new Set(refs.map((g) => `« ${g.mot ?? g.nom} »`))].join(', ');
+/** Ce qui s'applique à chaque origine du texte : une pièce (--piece ; `relire` : le relecteur n'a que Read sur ses pièces), la doc de cadence analyse, un document de references.run (son mot). */
+function conseils(parts, relire) {
+  const de = (o) => parts.filter((g) => g.origine === o), mots = [...new Set(de('reference').map((g) => `« ${g.mot ?? g.nom} »`))].join(', ');
+  const piece = 'pour une pièce : passer un extrait (la partie utile dans un fichier à part)' + (relire
+    ? ' ; le relecteur ne lit que ses pièces : un fichier nommé dans la demande sans --piece ne lui est pas lisible'
+    : ', ou, s\'il est commité dans le dépôt, le nommer dans la demande sans --piece (la session l\'a dans son worktree et y cherchera ce qu\'il lui faut, Grep, jq)');
   return [
-    ...(parts.some((g) => g.piece) ? ['pour une pièce : passer un extrait (la partie utile dans un fichier à part), ou nommer le fichier dans la demande sans --piece '
-      + '(la session y cherchera ce qu\'il lui faut, Grep, jq)'] : []),
-    ...(refs.length ? [`pour un document de references.run : le retirer de la clé (cadence.yaml) ou ne pas citer son mot (${mots}) dans la demande`] : []),
+    ...(de('piece').length ? [piece] : []),
+    ...(de('analyse').length ? ['pour la documentation de cadence analyse (jointe parce que la demande ou le lot cite la commande) : alléger le reste, ou ne pas citer « cadence analyse »'] : []),
+    ...(mots ? [`pour un document de references.run : le retirer de la clé (cadence.yaml) ou ne pas citer son mot (${mots}) dans la demande`] : []),
   ];
 }
 
@@ -178,9 +197,12 @@ function borner(n, parPiece) {
  * (fichiers déjà développés) sans doublon, dans l'ordre des règles.
  * Un document absent, un dossier vide ou sans fichier lisible par Read comptent comme absents ; un document fichier est gardé tel que nommé, un dossier
  * devient ses fichiers (chemins absolus, mêmes règles qu'une --piece) ; un document illisible (droits) est refusé, et le total borné comme pour --piece.
- * Rend `parDoc` (document présent → ses fichiers) et `tous` (pièces puis fichiers des documents). */
-export function referencesALire(pieces, vus, resoudre) {
-  const tous = [...pieces], parPiece = pieces.length ? [`pièces données : ${pieces.length}`] : [], parDoc = new Map();
+ * L1235 : `jointe`, la doc de cadence analyse jointe d'office (docAnalyseJointe), lue après les pièces et dite à part d'elles dans les refus ; `depot`,
+ * le dépôt d'un cadence run (arbre principal au lancement, worktree ensuite) : ses documents ne se confondent pas avec les pièces données (bornerOctets).
+ * Rend `parDoc` (document présent → ses fichiers) et `tous` (pièces, doc jointe, puis fichiers des documents). */
+export function referencesALire(pieces, vus, resoudre, { jointe, depot } = {}) {
+  const tous = [...pieces, ...(jointe ? [jointe] : [])], parDoc = new Map();
+  const parPiece = [...(pieces.length ? [`pièces données : ${pieces.length}`] : []), ...(jointe ? [`${jointe} : 1 (${DOC_DITE})`] : [])];
   const mots = new Map(vus.flatMap((v) => v.docs.map((x) => [x, v.mot])).reverse()); // L1235 : le mot (le premier) qui a ajouté le document, dit au refus de taille
   for (const x of new Set(vus.flatMap((v) => v.docs))) {
     const f = fichiersDeReference(x, resoudre(x));
@@ -191,11 +213,20 @@ export function referencesALire(pieces, vus, resoudre) {
   }
   borner(tous.length, parPiece);
   const absolus = (l) => l.map((y) => resoudre(y));
-  const donnees = pieces.length ? [{ nom: 'pièces données', fichiers: absolus(pieces), piece: true }] : [];
-  bornerOctets([...donnees, ...[...parDoc].map(([x, f]) => ({ nom: x, fichiers: absolus(f), mot: mots.get(x) }))]);
+  const donnees = pieces.length ? [{ nom: 'pièces données', fichiers: absolus(pieces), origine: 'piece' }] : [];
+  const doc = jointe ? [{ nom: jointe, fichiers: [jointe], origine: 'analyse' }] : [];
+  bornerOctets([...donnees, ...doc, ...[...parDoc].map(([x, f]) => ({ nom: x, fichiers: absolus(f), mot: mots.get(x), origine: 'reference' }))], { depot });
   return { parDoc, tous };
 }
 
+/** L1235 : ce qu'un aiguillage donne à lire. `run` ({ lot }) : l'aiguillage d'un cadence run joint la doc de cadence analyse et compte dans son dépôt `repo` ;
+ * sans lui (banc), les pièces et les références seules. Rend aussi `donnees`, ce qui est donné d'office à lire, dit pour la raison du mode :
+ * les pièces données, puis la doc jointe — à part, elle n'est pas une pièce donnée. */
+export function aLireDuRun({ repo, demande, pieces, run }, vus, resoudre) {
+  const jointe = run ? docAnalyseJointe(repo, demande, run.lot, pieces) : undefined;
+  const donnees = [...(pieces.length ? [`pièces données : ${pieces.join(', ')}`] : []), ...(jointe ? [`documentation de cadence analyse jointe : ${jointe}`] : [])];
+  return { ...referencesALire(pieces, vus, resoudre, run ? { jointe, depot: repo } : {}), donnees };
+}
 /** Fichiers du document `x` (résolu en `c`) : un fichier tel que nommé, un dossier ou un motif ses fichiers ; undefined s'il compte comme absent ; lève s'il est illisible. */
 function fichiersDeReference(x, c) {
   const r = fichiersDePiece(c);

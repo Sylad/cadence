@@ -8132,6 +8132,8 @@ lots:
     status: todo
     estimate: 0.5
     created: 2026-12-18
+    notes:
+      - { date: 2026-12-19, text: "19-12 15 h 50, décision du lead : la maquette se déclare par un champ explicite du plan (raf add --maquette) ; seuls ces lots sont jugés, screen: page et spec: true seuls ne le sont plus. Raison : deviner refusait à tort un vrai lot de construction." }
   - id: L1252
     title: "#97 (pro, D-99) : l'ux-reviewer mesure les chevauchements (boîtes englobantes de deux contrôles qui se coupent) et l'écart contour ↔ contrôles (contour d'un groupe qui passe sur une icône), avec une ligne par mesure dans son rapport ; vécu pro : 3 revues de conformité ont laissé un contour sur les icônes de mode"
     status: todo

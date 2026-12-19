@@ -8270,6 +8270,7 @@ lots:
     created: 2026-12-19
     notes:
       - { date: 2026-12-19, text: "Décision du lead (19-12) : deux lots chacun sous 300 lignes et fusionnés au-delà sont refusés par v2/test/budget.test.ts, la fusion n'est pas bloquée par scripts/fusion-budget.mjs. Partage accepté." }
+      - { date: 2026-12-19, text: "Lead, 19-12 17 h : conforme par arbitrage (L891). Les deux majeurs de la 1re revue sont corrigés. Limites acceptées, prouvées par Codex : le message conseille mal quand une hausse du lead existe déjà au plan, et quand deux modules dépassent ensemble ; dans les deux cas le contrôle refuse juste, seul le conseil est inexact." }
   - id: L1269
     title: "Publier une version sans rejouer trois fois la même suite : un verdict vert vaut pour un contenu identique (même arbre git), du clone neuf de release à la porte du commit de version ; sur GitHub, le workflow tests ne double plus publish sur le commit de version. Vécu 3.3.0, 19-12 : 9 min + 15 min sur le poste, puis deux passages GitHub en parallèle de 22 à 34 min (D-113)"
     status: todo
@@ -8283,6 +8284,7 @@ lots:
     notes:
       - { date: 2026-12-19, text: "19-12 15 h 25 : deux rouges de plus, même cause (gh run 50496211087, Node 24, ad537dbcb) : v2/test/sauvegarde-run-l1227.test.ts:218 (déjà cité) et test/salle-mouvement-l1126.test.ts:216, NON cité dans le titre (écart 3,59 px pour 1,58 : positions lues dans un navigateur ralenti). À vérifier à la revue : ce second test est-il corrigé aussi ?" }
       - { date: 2026-12-19, text: "19-12 15 h 37 : la passe rendue (dark-blue/L1270) ne touche pas test/salle-mouvement-l1126.test.ts ; à couvrir dans la correction." }
+      - { date: 2026-12-19, text: "Lead, 19-12 17 h : périmètre réduit. Dans le lot : salle-rayures-l1210 vert quel que soit le moment d'affichage (comparer modulo la période de 20 px), et salle-mouvement-l1126:216. Hors lot : toute nouvelle forme à reconnaître par la garde scripts/tests-temps-reel.mjs, ses angles morts sont acceptés." }
   - id: L1271
     title: "Hook pipe : au lieu de refuser « raf …, tsc, vitest, push | tail », réécrire la commande avec « set -o pipefail; » devant (updatedInput du hook PreToolUse) et le dire en une ligne ; refuser seulement si la réécriture est impossible ; --help ne compte pas comme une porte. Vécu : 12 refus du lead en 7 jours, chacun rejoué à la main avec ce même préfixe (D-113)"
     status: todo

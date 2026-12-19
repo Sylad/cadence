@@ -1,5 +1,7 @@
 /** L1224 : le battement du veilleur d'un run --fond et la note ⚠ de --liste (scripts/battement-run.mjs). */
-interface EtatBattu { id?: string; repo: string; worktree: string; branche: string; cible: string; base: string; debut: string; journal?: string; etat?: string; session?: string }
+interface EtatBattu { id?: string; repo: string; worktree: string; branche: string; cible: string; base: string; debut: string; journal?: string; etat?: string; session?: string;
+  /** L1233 : les rebases que l'état note (leur `sur` est exclu du « dernier commit du run »). */
+  conflits?: { sur?: string }[]; cible_avancee?: { sur?: string }[] }
 interface ProcAge { pid: number; ppid: number; comm: string; cmdline: string; age: number }
 type GitLire = (cwd: string, args: string[]) => string | null;
 type Commit = { lisible: false } | { lisible: true; aucun: true } | { lisible: true; court: string; quand: number; sujet: string };

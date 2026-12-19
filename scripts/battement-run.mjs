@@ -5,7 +5,7 @@
 // JavaScript sans dépendance, comme scripts/reponse-fond.mjs : v2 l'importe hors de son rootDir (le budget de lignes de v2/src, R29, garde la colle seule).
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { gitSpawnSync } from './git-tampon.mjs';
 
 export const BATTEMENT_MS = 10 * 60_000;
@@ -57,6 +57,26 @@ const gitLire = (cwd, args) => {
   return r.status === 0 ? r.stdout.trim() : null;
 };
 
+const SHA = /^[0-9a-f]{40,64}$/;
+/** Le sha sur lequel rejoue un rebase en cours dans le worktree `wt` (rebase-merge/onto, rebase-apply/onto de son dossier git), ou ''. */
+function rebaseEnCours(wt, git) {
+  const d = git(wt, ['rev-parse', '--git-dir']);
+  if (!d) return '';
+  for (const r of ['rebase-merge', 'rebase-apply']) { try { return readFileSync(resolve(wt, d, r, 'onto'), 'utf8').trim(); } catch { /* pas ce rebase */ } }
+  return '';
+}
+
+/**
+ * Les commits sur lesquels le run a été rebasé, hors sa branche cible (des sha entiers, sans doublon ; rien d'autre ne passe à git) : celui du rebase en
+ * cours dans son worktree `wt` (lu dans git : l'état peut ne pas encore noter le conflit), ceux que l'état note (`conflits`, `cible_avancee`) et, quand la
+ * cible est « HEAD », la tête du dépôt lue DANS LE DÉPÔT (c'est sur elle que le run se rebase, v2/src/run/run.ts), jamais celle du worktree.
+ */
+function rebases(e, wt, git) {
+  const notes = [...(Array.isArray(e.conflits) ? e.conflits : []), ...(Array.isArray(e.cible_avancee) ? e.cible_avancee : [])].map((c) => c?.sur);
+  const tete = e.cible === 'HEAD' && e.repo ? git(e.repo, ['rev-parse', '-q', '--verify', 'HEAD^{commit}']) : '';
+  return [...new Set([wt ? rebaseEnCours(wt, git) : '', ...notes, tete].filter((s) => typeof s === 'string' && SHA.test(s)))];
+}
+
 /**
  * Le dernier commit du run : sur sa branche (le worktree, sinon la branche dans le dépôt), absent de son départ et de la cible. Un run sans commit à lui n'a pas de
  * « dernier commit » : la tête de son worktree est alors un commit de la cible (base, ou cible rebasée), qui ne dit rien de son travail.
@@ -75,10 +95,13 @@ export function dernierCommit(e, git = gitLire) {
     const branche = noms.find((n) => existe(cwd, n));
     const exclus = [e.base, ...(branche ? [branche] : [])].filter(Boolean);
     if (!exclus.length) return undefined; // ni départ ni cible : toute l'histoire passerait pour le travail du run
+    // L1233 (2e revue) : ce sur quoi le run a été rebasé n'est pas à lui non plus. Avec la cible « HEAD » (run lancé depuis une étiquette), aucune branche
+    // ne le dit : le commit récent du dépôt, tête du worktree pendant un conflit, masquait le silence du run. Voir rebases().
+    exclus.push(...rebases(e, dansWorktree ? cwd : '', git).filter((s) => s !== e.base && existe(cwd, s)));
     // Dans le worktree, sa tête et la branche du run : pendant un rebase (conflit à résoudre), la tête détachée est sur la cible et seule la branche garde
-    // encore les commits du run.
+    // encore les commits du run. Hors du worktree, la branche par son nom complet : une étiquette du même nom n'est pas la branche retirée (2e revue).
     const brancheRun = dansWorktree && e.branche && existe(cwd, `refs/heads/${e.branche}`) ? [`refs/heads/${e.branche}`] : [];
-    return git(cwd, ['log', '-1', '--format=%h%x00%ct%x00%s', ...(dansWorktree ? ['HEAD', ...brancheRun] : [e.branche]), '--not', ...exclus]);
+    return git(cwd, ['log', '-1', '--format=%h%x00%ct%x00%s', ...(dansWorktree ? ['HEAD', ...brancheRun] : [`refs/heads/${e.branche}`]), '--not', ...exclus]);
   };
   // L1233 : une ref retirée entre sa vérification et le log (cible ou branche du run supprimées, worktree retiré par un autre) fait échouer le log ; une
   // seule relecture, qui revérifie tout, plutôt que « illisible ». Un second échec est un vrai « illisible » (dépôt cassé) : pas de troisième essai.

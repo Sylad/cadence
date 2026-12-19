@@ -1,5 +1,7 @@
 // Revue de L1236 (défaut 1) : un run « sans-commit » dont la session a commité mais laissé un fichier n'est plus dit « n'a rien commité » par la salle,
 // ni « run sans commit » par cadence inspect : la cause vient de son détail.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { measureRuns } from '../src/inspect/inspect.js';
 import type { ProjectRun } from '../src/perf/perf-runs.js';
@@ -37,5 +39,27 @@ describe('revue L1236 : cadence inspect sépare le travail laissé hors du commi
       ['alpha:L3', 'run sans commit', 'commit'],
       ['alpha:L4', 'run au travail laissé hors du commit', 'commit'],
     ]);
+  });
+});
+
+// Seconde revue de L1236 : la passe de revue de la boucle et la reprise du contrat passent le même contrôle ; leur cause est lue comme les autres.
+describe('seconde revue L1236 : la passe de revue et la reprise du contrat, dans la salle et l\'inspection', () => {
+  const etat = (lot: string, detail: string): ProjectRun => ({ id: lot, repo: '/x/alpha', project: 'alpha', lot, etat: 'sans-commit', debut: '2026-12-18T10:00:00.000Z', fin: '2026-12-18T10:30:00.000Z', detail });
+  it('« la passe de revue laisse … » et « la reprise du contrat laisse … » : la salle les nomme, l\'inspection les range dans le travail laissé hors du commit', () => {
+    const revue = LAISSE.replace('la session', 'la passe de revue'), contrat = LAISSE.replace('la session', 'la reprise du contrat');
+    expect(statutDuRun(run(revue), signaux).raison).toBe('la passe de revue laisse 1 fichier(s) non commité(s) : reste.txt');
+    expect(statutDuRun(run(contrat), signaux).raison).toBe('la reprise du contrat laisse 1 fichier(s) non commité(s) : reste.txt');
+    const { losses } = measureRuns([etat('L1', revue), etat('L2', contrat), etat('L3', 'la passe de revue n\'a rien commité ; elle n\'a rien dit'), etat('L4', 'un autre passage laisse 1 fichier')]);
+    expect(losses.map((l) => l.cause)).toEqual(['run au travail laissé hors du commit', 'run au travail laissé hors du commit', 'run sans commit', 'run sans commit']);
+  });
+
+  // Défaut mineur 2 de la revue : src/salle et src/inspect changés sans page de docs (docs.sync).
+  it('les pages publiées le disent : docs/salle.md (la cause lue du détail) et docs/perf.md (les deux libellés de l\'inspection)', () => {
+    const page = (f: string) => readFileSync(join(import.meta.dirname, '..', 'docs', f), 'utf8').replace(/\s+/g, ' ');
+    expect(page('salle.md')).toContain('`sans-commit`');
+    expect(page('salle.md')).toContain('« la session laisse 1 fichier(s) non commité(s) : reste.txt »');
+    expect(page('salle.md')).toContain('« la session n\'a rien commité »');
+    expect(page('perf.md')).toContain('`run au travail laissé hors du commit`');
+    expect(page('perf.md')).toContain('`run sans commit`');
   });
 });

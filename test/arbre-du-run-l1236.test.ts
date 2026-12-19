@@ -78,13 +78,12 @@ describe('etatArbre et fichiersLaisses (L1236)', () => {
     expect(fichiersLaisses(d, new Map())?.sort()).toEqual(['deux\nlignes.txt', 'été.txt']);
   });
 
-  it('`deja` : ce qu\'un passage précédent a laissé compte tant qu\'il reste, même inchangé', () => {
+  it('seconde revue (défaut 2) : il n\'y a plus de `deja` — un fichier inchangé depuis la référence ne compte pas, quoi qu\'un passage précédent ait rendu', () => {
     const d = depot();
     writeFileSync(join(d, 'moitie.txt'), 'x');
     const avant = etatArbre(d)!;
-    expect(fichiersLaisses(d, avant, ['moitie.txt'])).toEqual(['moitie.txt']);
-    rmSync(join(d, 'moitie.txt'));
-    expect(fichiersLaisses(d, avant, ['moitie.txt'])).toEqual([]);
+    expect((fichiersLaisses as (...a: unknown[]) => string[] | null)(d, avant, ['moitie.txt'])).toEqual([]);
+    expect(fichiersLaisses(d, null)).toEqual(['moitie.txt']); // référence illisible : tout compte
   });
 
   it('git ne répond pas (pas un dépôt) : null, rien n\'est affirmé', () => {
@@ -178,5 +177,86 @@ describe('revue L1236 : empreinte et arbre de référence', () => {
     expect(causeSansCommit('la session laisse 1 fichier(s) non commité(s) : x — ni rebase ; son dernier mot : « m »')).toEqual({ laisse: true, raison: 'la session laisse 1 fichier(s) non commité(s) : x' });
     expect(causeSansCommit('la session n\'a rien commité et laisse 1 fichier(s) non commité(s) : x — y')).toEqual({ laisse: false, raison: 'la session n\'a rien commité et laisse 1 fichier(s) non commité(s) : x' });
     expect(causeSansCommit(undefined)).toEqual({ laisse: false, raison: 'la session n\'a rien commité' });
+  });
+});
+
+// Seconde revue de L1236 (second avis, 19-12) : deux entrées de statut pour un même chemin ne s'écrasent plus ; un fichier remis exactement dans son
+// état de référence n'est plus retenu contre la session ; un nom que `hash-object --stdin-paths` lirait autrement est haché seul.
+describe('seconde revue L1236 : même chemin deux fois, retour à la référence, noms piégeux', () => {
+  const ID = ['-c', 'user.email=t@t', '-c', 'user.name=t'];
+  type E = Parameters<typeof sansCommit>[0];
+  const etat = (d: string): E => ({ worktree: d, base: git(d, 'rev-parse', 'HEAD'), etat: 'en-cours', detail: '' });
+
+  it('défaut 1 : la sortie de porte commitée par erreur puis désindexée (git rm --cached) sans commit — « D » et « ?? » pour le même chemin, elle compte', () => {
+    const d = depot();
+    writeFileSync(join(d, 'rapport.json'), '{}');
+    const e = etat(d); noterDebutPassage(e); // référence : ?? rapport.json
+    git(d, 'add', 'rapport.json'); git(d, ...ID, 'commit', '-qm', 'rapport commité par erreur');
+    expect(sansCommit(e)).toBe(false); // commitée : l'arbre est son commit
+    git(d, 'rm', '-q', '--cached', 'rapport.json');
+    expect(git(d, 'status', '--porcelain')).toBe('D  rapport.json\n?? rapport.json');
+    expect(sansCommit(e)).toBe(true);
+    expect(e.laisses).toEqual(['rapport.json']); // nommé une fois
+    expect(e.detail).toContain('la session laisse 1 fichier(s) non commité(s) : rapport.json —');
+    git(d, ...ID, 'commit', '-qm', 'retire le rapport'); // la suppression commitée : de nouveau ?? seul, comme la référence
+    e.etat = 'en-cours';
+    expect(sansCommit(e)).toBe(false);
+    expect(e.laisses).toBeUndefined();
+  });
+
+  it('défaut 1 : les deux entrées font une empreinte que ni « ?? » seul ni « D » seul ne donnent', () => {
+    const d = depot();
+    writeFileSync(join(d, 'r.json'), '{}');
+    const nonSuivi = etatArbre(d)!.get('r.json');
+    git(d, 'add', 'r.json'); git(d, ...ID, 'commit', '-qm', 'r');
+    git(d, 'rm', '-q', '--cached', 'r.json');
+    const deux = etatArbre(d)!;
+    expect([...deux.keys()]).toEqual(['r.json']);
+    rmSync(join(d, 'r.json'));
+    const supprime = etatArbre(d)!.get('r.json');
+    expect(new Set([nonSuivi, deux.get('r.json'), supprime]).size).toBe(3);
+  });
+
+  it('défaut 2 : git add -A sans commit (sans-commit, le rapport de la porte indexé), puis le rapport désindexé et le correctif commité — le rapport est revenu à sa référence, le run continue', () => {
+    const d = depot();
+    writeFileSync(join(d, 'rapport.json'), '{}');
+    const e = etat(d); noterDebutPassage(e);
+    writeFileSync(join(d, 'travail.txt'), 't'); git(d, 'add', 'travail.txt'); git(d, ...ID, 'commit', '-qm', 'travail');
+    writeFileSync(join(d, 'fix.txt'), 'f'); git(d, 'add', '-A');
+    expect(sansCommit(e)).toBe(true);
+    expect(e.laisses).toEqual(['fix.txt', 'rapport.json']);
+    const relu = JSON.parse(JSON.stringify(e)) as E; relu.etat = 'en-cours'; noterDebutPassage(relu); // --reponse
+    git(d, 'restore', '--staged', 'rapport.json'); git(d, ...ID, 'commit', '-qm', 'fix');
+    expect(git(d, 'status', '--porcelain')).toBe('?? rapport.json');
+    expect(sansCommit(relu)).toBe(false);
+    expect(relu.laisses).toBeUndefined();
+    expect(relu.etat).toBe('en-cours');
+  });
+
+  it('défaut 2, l\'autre sens : le correctif commité mais le rapport resté indexé — sans-commit, lui seul nommé ; réécrit avec un autre contenu aussi', () => {
+    const d = depot();
+    writeFileSync(join(d, 'rapport.json'), '{}');
+    const e = etat(d); noterDebutPassage(e);
+    writeFileSync(join(d, 'fix.txt'), 'f'); git(d, 'add', '-A');
+    expect(sansCommit(e)).toBe(true);
+    git(d, 'restore', '--staged', 'rapport.json'); git(d, ...ID, 'commit', '-qm', 'fix'); git(d, 'add', 'rapport.json');
+    expect(sansCommit(e)).toBe(true);
+    expect(e.laisses).toEqual(['rapport.json']);
+    git(d, 'restore', '--staged', 'rapport.json'); writeFileSync(join(d, 'rapport.json'), '{"autre":1}');
+    expect(sansCommit(e)).toBe(true);
+    expect(e.laisses).toEqual(['rapport.json']);
+  });
+
+  it('un nom qui commence par un guillemet ou finit par un retour chariot est haché tel quel : l\'arbre reste lisible, son contenu compte', () => {
+    const d = depot();
+    writeFileSync(join(d, '"cite".txt'), 'a'); writeFileSync(join(d, 'fin\r'), 'b'); writeFileSync(join(d, 'simple.txt'), 'c');
+    const avant = etatArbre(d);
+    expect(avant, 'un arbre illisible laisserait passer le run').not.toBeNull();
+    expect([...avant!.keys()].sort()).toEqual(['"cite".txt', 'fin\r', 'simple.txt']);
+    expect(fichiersLaisses(d, avant!)).toEqual([]);
+    writeFileSync(join(d, '"cite".txt'), 'autre');
+    expect(fichiersLaisses(d, avant!)).toEqual(['"cite".txt']);
+    writeFileSync(join(d, '"cite".txt'), 'a'); writeFileSync(join(d, 'fin\r'), 'autre');
+    expect(fichiersLaisses(d, avant!)).toEqual(['fin\r']);
   });
 });

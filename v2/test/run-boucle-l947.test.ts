@@ -229,15 +229,24 @@ describe('L947 : cadence run enchaîne la revue dans la même session', () => {
     expect(git(repo, 'show', 'main:gen.txt')).toBe('g'); // la régénération jugée par la porte est intégrée
     expect(x.etat.boucle?.passes[0].tete_refusee).toBeUndefined();
   });
-  it('run.regenerate, passe sans correction mais tête non remise (fichier non commité en travers) : porte rejouée, dit et noté', () => {
+  // Seconde revue de L1236 : ce test attendait « porte rejouée, dit et noté » (git reset --keep refusé par le fichier laissé, la régénération rejouée
+  // le refusait, une 3e session le retirait). Une passe de revue qui laisse un fichier non commité rend désormais le run « sans-commit » avant toute
+  // porte, comme le travail et la correction ; le fichier retiré à la reprise, la tête jugée est remise et la porte n'est pas rejouée.
+  it('run.regenerate, passe sans correction qui laisse un fichier non commité en travers : sans-commit qui le nomme, aucune porte de plus ; retiré à la reprise : tête remise, intégré', () => {
     const { repo, portes } = projet(`run:\n  loop: true\n${REGEN}`), r = fauxRaf();
     const travers = (cwd: string) => { writeFileSync(join(cwd, 'gen.txt'), 'à la main'); revue({ revue: 'conforme' })(cwd); };
-    const retire = (cwd: string) => rmSync(join(cwd, 'gen.txt')); // la régénération rejouée refuse le fichier non commité : la session le retire
-    const x = lancer(repo, [travail, travers, retire], r.raf);
-    expect(x.e.etat).toBe('integre');
-    expect(portes()).toBe(2); // la porte du travail, puis celle rejouée (la tête n'a pas été remise)
-    expect(x.etat.boucle?.passes[0]).toMatchObject({ commits: 0, tete_refusee: expect.stringMatching(/gen\.txt/) });
-    expect(x.journal).toMatch(/passe de revue 1 sans correction, mais la tête jugée par la porte n'a pas pu être remise \(git reset --keep : .*gen\.txt/);
+    const x = lancer(repo, [travail, travers], r.raf);
+    expect(x.e.etat).toBe('sans-commit');
+    expect(x.e.detail).toContain('la passe de revue laisse 1 fichier(s) non commité(s) : gen.txt —');
+    expect(x.appels).toHaveLength(2);
+    expect(portes()).toBe(1); // la porte du travail seule : rien n'est rejoué sur l'arbre sale
+    expect(x.etat.boucle?.passes[0]).toMatchObject({ en_cours: true });
+    const retire = (cwd: string) => rmSync(join(cwd, 'gen.txt'));
+    const e2 = repondreRun(x.e.id, repo, 'Retire gen.txt', { raf: r.raf, exec: fauxClaude([retire]), out: () => {}, attendre: null });
+    expect(e2.etat, e2.detail).toBe('integre');
+    expect(portes()).toBe(1); // la tête jugée par la porte a pu être remise : pas de porte de plus
+    expect(relire(e2).boucle?.passes[0]).toMatchObject({ commits: 0 });
+    expect(relire(e2).boucle?.passes[0].tete_refusee).toBeUndefined();
     expect(git(repo, 'show', 'main:gen.txt')).toBe('g');
   });
 });

@@ -414,7 +414,9 @@ function suite(e: Etat, o: Opts): Etat {
   return finBoucle(e, { ...prets(e, o, SUJET_QA), retirer, fin: () => fin(e, o, registre) }); // L947 : verdicts, puis livraison et QA si prévues ; sinon retirer et fin
 }
 /** L947 : ce que run.ts prête à la boucle (./boucle.ts) : la session reprise sur le sujet de la passe, la question, la fin, l'état, le journal, raf. */
-const prets = (e: Etat, o: Opts, sujet: string) => ({ session: (pr: string) => session(e, avecContrat(e, pr, sujet), o, false, sujet), question: () => question(e, o),
+// L1236 (seconde revue) : après une passe de la boucle ou une reprise que `arbre.quoiDuPassage` nomme, la question puis l'arbre, comme après le travail
+// et la correction ; pas après la QA, qui suit l'intégration.
+const prets = (e: Etat, o: Opts, sujet: string) => ({ session: (pr: string) => session(e, avecContrat(e, pr, sujet), o, false, sujet), question: () => (arbre.quoiDuPassage(sujet) ? apres(e, o, arbre.quoiDuPassage(sujet)) : question(e, o)),
   fin: () => fin(e, o), sauver: () => sauver(e), out: o.out, raf: o.raf ?? RAF, detail: () => detailIntegre(e, o) });
 
 /** Le détail de l'état integre : ce qui est à relire (porte changée, analyse, conflits résolus, corrections…) et la revue conseillée. */

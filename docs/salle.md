@@ -112,6 +112,11 @@ A run's status:
 | bloqué (red) | red gate with no correction left, unresolved conflict, refused integration, failed session, no commit, cost cap, dead process, or `bloqueApres` minutes without a sign of life (in its gate, the time its commands are given: 1 h 30, or the longer delay the gate noted, L812, L1214), counted by the machine that runs it — never by the room for a machine it no longer reads |
 | intégré (magenta) | integrated; its plane flashes on the `Intégré` beacon and leaves the sky 2 min later |
 
+A run stopped in `sans-commit` says why under its plane, read from the detail of its state (L1236): « la session n'a rien commité »
+when the branch has no commit, « la session laisse 1 fichier(s) non commité(s) : reste.txt » when it committed but left work out of
+its commit — « la correction », « la passe de revue » or « la reprise du contrat » instead of « la session » when that pass left it.
+A state written before L1236 has no such detail and keeps « la session n'a rien commité ».
+
 A sign of life is the last write of the run's state, lock or `--fond` log, or of the transcript of its Claude Code session. A session
 that works writes, so a quiet hour of coding is not « bloqué ». A gate writes nothing while its tests run (more than 20 min on a busy
 machine): a run in its gate is « bloqué » only after 1 h 30 without a sign of life, or as soon as its process dies. On a loaded machine the gate gives its

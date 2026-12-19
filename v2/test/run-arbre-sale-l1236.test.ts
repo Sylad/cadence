@@ -226,3 +226,54 @@ describe('revue L1236 : la référence de l\'arbre survit aux questions, aux quo
     expect(e2.detail).toContain(': corrige.txt —');
   });
 });
+
+// Seconde revue de L1236 (second avis, 19-12) : un même chemin sous deux entrées de statut compte ; un fichier remis dans son état de référence ne compte plus.
+describe('seconde revue L1236 : sortie de porte commitée puis désindexée, et rapport désindexé à la reprise', () => {
+  const PORTE = 'test -f fait.txt && echo porte >> ordre.log && test -f corrige.txt';
+
+  it('défaut 1 : la correction commite la sortie de porte par erreur, puis git rm --cached sans commit — sans-commit qui la nomme, la porte pas rejouée, rien d\'intégré', () => {
+    const repo = depot(PORTE), cible = git(repo, 'rev-parse', 'main'), appels: string[][] = [];
+    const e = executerRun({ repo, demande: 'Fais-le', out: () => {}, exec: claude([{ faire: fait('fait.txt') }, { faire: (cwd) => {
+      writeFileSync(join(cwd, 'corrige.txt'), 'ok'); commit(cwd, 'corrige.txt', 'ordre.log'); git(cwd, 'rm', '-q', '--cached', 'ordre.log');
+    }, mot: 'corrigé' }], appels) });
+    expect(git(e.worktree, 'status', '--porcelain')).toBe('D  ordre.log\n?? ordre.log');
+    expect(e.etat).toBe('sans-commit');
+    expect(e.detail).toMatch(/^la correction laisse 1 fichier\(s\) non commité\(s\) : ordre\.log — .* ; son dernier mot : « corrigé »$/);
+    expect(readFileSync(join(e.worktree, 'ordre.log'), 'utf8')).toBe('porte\n'); // une seule porte jouée
+    expect(git(repo, 'rev-parse', 'main')).toBe(cible);
+  });
+
+  it('défaut 1, l\'autre sens : la même correction qui commite aussi le retrait — intégré, la sortie de porte hors de la cible', () => {
+    const repo = depot(PORTE);
+    const e = executerRun({ repo, demande: 'Fais-le', out: () => {}, exec: claude([{ faire: fait('fait.txt') }, { faire: (cwd) => {
+      writeFileSync(join(cwd, 'corrige.txt'), 'ok'); commit(cwd, 'corrige.txt', 'ordre.log'); git(cwd, 'rm', '-q', '--cached', 'ordre.log'); git(cwd, ...ID, 'commit', '-qm', 'retire ordre.log');
+    } }]) });
+    expect(e.etat).toBe('integre');
+    expect(git(repo, 'ls-files')).not.toContain('ordre.log');
+  });
+
+  it('défaut 2 : git add -A sans commit (sans-commit) ; la réponse désindexe le rapport de la porte et commite le correctif — intégré, le rapport hors de la cible', () => {
+    const repo = depot(PORTE);
+    const e1 = executerRun({ repo, demande: 'Fais-le', out: () => {}, exec: claude([{ faire: fait('fait.txt') }, { faire: (cwd) => { ecrit('corrige.txt')(cwd); git(cwd, 'add', '-A'); } }]) });
+    expect(e1.etat).toBe('sans-commit');
+    expect(relire(e1).laisses).toEqual(['corrige.txt', 'ordre.log']);
+    const e2 = repondreRun(e1.id, repo, 'Désindexe le rapport, commite le correctif', { out: () => {}, exec: claude([{ faire: (cwd) => {
+      git(cwd, 'restore', '--staged', 'ordre.log'); git(cwd, ...ID, 'commit', '-qm', 'correctif');
+    } }]) });
+    expect(e2.etat, e2.detail).toBe('integre');
+    expect(relire(e2).laisses).toBeUndefined();
+    expect(git(repo, 'ls-files')).toContain('corrige.txt');
+    expect(git(repo, 'ls-files')).not.toContain('ordre.log');
+  });
+
+  it('défaut 2, l\'autre sens : la réponse commite le correctif mais laisse le rapport indexé — sans-commit, le rapport seul nommé', () => {
+    const repo = depot(PORTE), cible = git(repo, 'rev-parse', 'main');
+    const e1 = executerRun({ repo, demande: 'Fais-le', out: () => {}, exec: claude([{ faire: fait('fait.txt') }, { faire: (cwd) => { ecrit('corrige.txt')(cwd); git(cwd, 'add', '-A'); } }]) });
+    const e2 = repondreRun(e1.id, repo, 'Commite le correctif', { out: () => {}, exec: claude([{ faire: (cwd) => {
+      git(cwd, 'restore', '--staged', 'ordre.log'); git(cwd, ...ID, 'commit', '-qm', 'correctif'); git(cwd, 'add', 'ordre.log');
+    } }]) });
+    expect(e2.etat).toBe('sans-commit');
+    expect(relire(e2).laisses).toEqual(['ordre.log']);
+    expect(git(repo, 'rev-parse', 'main')).toBe(cible);
+  });
+});

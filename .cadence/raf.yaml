@@ -8265,12 +8265,15 @@ lots:
     created: 2026-12-19
   - id: L1268
     title: "Budget de lignes de v2 : un lot relève lui-même le budget d'un module, jusqu'à +150 lignes, avec sa raison dans « hausses » ; au-delà, une note du lead comme aujourd'hui. Les hausses accordées d'office se comptent : plus de 300 lignes en tout depuis la dernière version publiée demandent la note (garde C4, le noyau reste petit). Mesuré : 10 demandes au lead, 10 accordées, L1262 refusé et rejoué pour cela le 19-12 (D-113)."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-19
     notes:
       - { date: 2026-12-19, text: "Décision du lead (19-12) : deux lots chacun sous 300 lignes et fusionnés au-delà sont refusés par v2/test/budget.test.ts, la fusion n'est pas bloquée par scripts/fusion-budget.mjs. Partage accepté." }
       - { date: 2026-12-19, text: "Lead, 19-12 17 h : conforme par arbitrage (L891). Les deux majeurs de la 1re revue sont corrigés. Limites acceptées, prouvées par Codex : le message conseille mal quand une hausse du lead existe déjà au plan, et quand deux modules dépassent ensemble ; dans les deux cas le contrôle refuse juste, seul le conseil est inexact." }
+    review: { date: 2026-12-19, verdict: "conforme : revue auto b442cfac759d8eaa5b9964f52ba6fbe25b1a7434 (.cadence/revues/cadence-L1268.md), reporté sur main f2706f304", commit: f2706f30459387f9d3559d2e1fa2d063231045ad, time: "16:24", instant: "2026-12-19T15:24:28.990Z" }
+    started: 2026-12-19
+    finished: 2026-12-19
   - id: L1269
     title: "Publier une version sans rejouer trois fois la même suite : un verdict vert vaut pour un contenu identique (même arbre git), du clone neuf de release à la porte du commit de version ; sur GitHub, le workflow tests ne double plus publish sur le commit de version. Vécu 3.3.0, 19-12 : 9 min + 15 min sur le poste, puis deux passages GitHub en parallèle de 22 à 34 min (D-113)"
     status: todo

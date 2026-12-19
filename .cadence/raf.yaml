@@ -8300,9 +8300,11 @@ lots:
     created: 2026-12-19
     notes:
       - { date: 2026-12-19, text: "Mesuré 19-12 : 158 dossiers, 177 791 entrées effacées d'un bloc, 3 s sur Big-Blue, plus de 35 s sur GitHub." }
-    review: { date: 2026-12-19, verdict: "conforme : revue auto b0ded87ab9037c94cffb268b751b77e3639ea25f (.cadence/revues/cadence-L1273.md), reporté sur main b0ded87ab", commit: null, time: "16:20", instant: "2026-12-19T15:20:15.856Z" }
+    review: { date: 2026-12-19, verdict: "conforme : revue auto 0a59cd316aca96ea2099397e8ed2df6b44315e2c (.cadence/revues/cadence-L1273.md), reporté sur main 52e0a4c8e", commit: 52e0a4c8e0419585d7aa512aa352713a637a11ca, time: "16:23", instant: "2026-12-19T15:23:06.275Z" }
     started: 2026-12-19
     finished: 2026-12-19
+    prior_reviews:
+      - { date: 2026-12-19, verdict: "conforme : revue auto b0ded87ab9037c94cffb268b751b77e3639ea25f (.cadence/revues/cadence-L1273.md), reporté sur main b0ded87ab", commit: null, time: "16:20", instant: "2026-12-19T15:20:15.856Z" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

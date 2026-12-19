@@ -8030,9 +8030,12 @@ lots:
     finished: 2026-12-19
   - id: L1235
     title: "#92 (pro) : cadence run refuse au lancement une pièce trop grosse pour Read (2 Mo d'index JSON accepté, run en attente 28 min en mode complet) — message qui dit la taille, la limite et quoi passer à la place ; test au lancement"
-    status: todo
+    status: done
     estimate: 0.3
     created: 2026-12-18
+    review: { date: 2026-12-19, verdict: "conforme : revue auto bc3247fa3aeb49d72678a9dde2232459c590181e (.cadence/revues/cadence-L1235.md), reporté sur main f3eb48b74", commit: f3eb48b74e18924d4bd2b24fb346c328a1213928, time: "12:11", instant: "2026-12-19T11:11:34.481Z" }
+    started: 2026-12-19
+    finished: 2026-12-19
   - id: L1236
     title: "#93 (pro) : un rapport « non fini » sans commit ne relance plus la session pour un conflit de rebase à liste vide ni ne joue la porte sur l'arbre sale — rendu sans-commit avec le rapport (vécu L300 : patch partiel commité, porte-rouge, 14 min)"
     status: todo

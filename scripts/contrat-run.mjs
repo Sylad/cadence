@@ -1,24 +1,24 @@
-// L1254 (D-108) : le contrat du lot. Au lancement de `cadence run --lot`, deux lectures indépendantes (sessions isolées, comme `cadence run --relire`)
-// découpent la demande mot pour mot, l'entrée du lot au plan et chaque pièce (--piece) en points, chacun citant sa source ; les points sont appariés
-// (un point d'une seule lecture est gardé et dit au lead), écrits dans .cadence/contrats/<lot>.json et commités dans le worktree avant toute session.
-// À la fin du run, chaque point porte son rendu : fait + preuve (un fichier commité, ligne facultative), ou non fait + raison. Un point sans rendu
-// valable rend le run « contrat-incomplet », jamais intégré ni « fini ». Minimum de machinerie (précision de Sylvain) : un fichier de points, un
-// rendu par point, un refus du programme. JavaScript hors de v2/src (budget de lignes R29) : run.ts n'en garde que les appels, sans branche.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+// L1254 (D-108, réduit par D-112) : le contrat du lot. Au lancement de `cadence run --lot`, UNE lecture isolée découpe la demande, l'entrée du lot au plan
+// et chaque pièce en points qui citent leur source ; le contrat (.cadence/contrats/<lot>.json) garde aussi la demande mot pour mot, et il est commité dans
+// le worktree avant toute session. Rien de la lecture ne refuse le run : en échec, le contrat est réduit à la demande et aux pièces ; une pièce citée et
+// pas donnée donne une ligne ⚠. Une relance garde le contrat commité. À la fin, chaque point porte son rendu (fait + preuve commitée, ou non fait +
+// raison), sinon le run est « contrat-incomplet », jamais intégré. JavaScript hors de v2/src (budget R29) : run.ts n'en garde que les appels.
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { SUJET_QA, SUJET_REVUE } from './etapes-du-run.mjs';
 import { gitSpawnSync } from './git-tampon.mjs';
 import { argsRelecture, lotPourRelecture } from './relecture-brief.mjs';
 
 /** Le sujet de la session reprise pour rendre les points manquants (etapes-du-run.mjs : une session sans étape propre). */
 export const SUJET_CONTRAT = 'contrat incomplet';
-/** Le contrat d'un lot, dans le dépôt (relatif à sa racine). */
 export const fichierContrat = (lot) => `.cadence/contrats/${lot}.json`;
 /** Les champs d'un point que la session ne change pas : le contrôle les compare à ceux du lancement. */
 const FIGES = ['texte', 'source', 'ou', 'citation'];
 
 const git = (cwd, ...a) => gitSpawnSync(a, { cwd, encoding: 'utf8' });
+/** Le chemin `p` relatif au dépôt ; null quand il en sort. */
+const dansDepot = (repo, p) => { const r = relative(repo, p); return r === '..' || r.startsWith(`..${sep}`) || isAbsolute(r) ? null : r; };
 
 /** Le texte comparé : casse, espaces, guillemets et apostrophes typographiques, ponctuation de bord. Deux citations qui ne diffèrent que par là sont la même. */
 export function normaliser(s) {
@@ -63,11 +63,10 @@ export function lectureDe(texte) {
   return { points, pieces_absentes: absentes };
 }
 
-/** La source d'un point dite comme dans le contrat : demande, plan, ou le chemin de la pièce relatif au dépôt (absolu hors du dépôt). La lecture peut
- * rendre le chemin absolu, relatif, ou sa fin (« b/fiche.yaml ») : une fin de chemin désigne la pièce qui finit ainsi, à un « / » près, si elle est seule ;
- * deux pièces de même nom ne se confondent jamais (revue L1254) : un nom ambigu reste tel quel, et sa citation est dite introuvable. */
+/** La source d'un point dite comme dans le contrat : demande, plan, ou le chemin de la pièce relatif au dépôt (absolu hors du dépôt). Une fin de chemin
+ * (« b/fiche.yaml ») désigne la pièce qui finit ainsi si elle est seule ; un nom ambigu reste tel quel, et sa citation est dite introuvable. */
 export function sourceDite(source, repo, pieces) {
-  const s = source.trim(), dite = (p) => { const r = relative(repo, p); return r.startsWith('..') || isAbsolute(r) ? p : r; };
+  const s = source.trim(), dite = (p) => dansDepot(repo, p) ?? p;
   if (/^demande$/i.test(s) || /^plan$/i.test(s)) return s.toLowerCase();
   const exacte = pieces.find((p) => p === s || dite(p) === s);
   if (exacte) return dite(exacte);
@@ -76,47 +75,6 @@ export function sourceDite(source, repo, pieces) {
 }
 /** Le chemin `p` finit par `fin` à une limite de dossier (« /x/clients/m.png » finit par « clients/m.png », pas « /x/panneau-clients/m.png »). */
 const finitPar = (p, fin) => { const f = fin.replace(/\\/g, '/').replace(/^(\.\/)+/, ''); return f !== '' && (p === f || p.endsWith(`/${f}`)); };
-
-/** Les mots d'un texte, sans accents ni casse : la racine des mots pleins (suffixes courants retirés) et, à part, les mots de négation. */
-const NEGATIONS = new Set(['ne', 'n', 'pas', 'non', 'sans', 'jamais', 'aucun', 'aucune', 'ni', 'plus', 'not', 'no', 'never', 'without']);
-const VIDES = new Set(['le', 'la', 'les', 'l', 'un', 'une', 'des', 'de', 'du', 'd', 'et', 'ou', 'a', 'au', 'aux', 'en', 'sa', 'son', 'ses', 'sur', 'dans', 'par',
-  'pour', 'est', 'sont', 'etre', 'doit', 'doivent', 'qui', 'que', 'qu', 'ce', 'cette', 'se', 's', 'the', 'an', 'of', 'to', 'and', 'is', 'be', 'must', 'should']);
-const SUFFIXES = ['ements', 'ement', 'ations', 'ation', 'ages', 'age', 'ees', 'ee', 'es', 'er', 'ez', 'e', 's', 'x'];
-function racine(m) {
-  if (/\d/.test(m)) return m;
-  const x = SUFFIXES.find((f) => m.endsWith(f) && m.length - f.length >= 3);
-  return x ? m.slice(0, -x.length) : m;
-}
-function motsDe(texte) {
-  const mots = String(texte ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  return { neg: new Set(mots.filter((m) => NEGATIONS.has(m))), pleins: new Set(mots.filter((m) => !NEGATIONS.has(m) && !VIDES.has(m)).map(racine)) };
-}
-const inclus = (a, b) => [...a].every((x) => b.has(x));
-const memes = (a, b) => a.size === b.size && inclus(a, b);
-/** La clé d'un point : sa source, sa section (`ou`) et sa citation normalisées. Deux points de même clé peuvent encore être deux exigences. */
-const cleDe = (p) => `${p.source}\0${normaliser(p.ou)}\0${normaliser(p.citation)}`;
-/** La part commune de deux textes (0 à 1) quand l'un dit tout ce que dit l'autre, mêmes négations comprises ; -1 sinon : deux exigences, jamais
- * fondues (« afficher la carte » et « afficher la légende » d'une même phrase restent deux points ; « ne pas afficher » ne se fond pas dans « afficher »). */
-function recouvrement(p, q) {
-  const a = motsDe(p.texte), b = motsDe(q.texte);
-  if (!memes(a.neg, b.neg) || !(inclus(a.pleins, b.pleins) || inclus(b.pleins, a.pleins))) return -1;
-  const union = new Set([...a.pleins, ...b.pleins]).size;
-  return union ? Math.min(a.pleins.size, b.pleins.size) / union : 1;
-}
-
-/** Les points des deux lectures, appariés par source, section et citation normalisées, et par leur texte : deux points ne s'apparient que si l'un dit
- * tout ce que dit l'autre (recouvrement), le plus proche d'abord, chacun une fois (multiensemble). Le point apparié garde le texte le plus complet des
- * deux. Une phrase citée par deux exigences n'en perd aucune (revue L1254) : un point d'une seule lecture est gardé (rien de perdu) et dit au lead. */
-export function apparier(a, b) {
-  const paires = [];
-  a.forEach((p, i) => b.forEach((q, j) => { const r = cleDe(p) === cleDe(q) ? recouvrement(p, q) : -1; if (r >= 0) paires.push({ i, j, r }); }));
-  paires.sort((x, y) => y.r - x.r || x.i - y.i || x.j - y.j);
-  const deA = new Map(), prisB = new Set();
-  for (const { i, j } of paires) if (!deA.has(i) && !prisB.has(j)) { deA.set(i, j); prisB.add(j); }
-  const complet = (p, q) => (motsDe(q.texte).pleins.size > motsDe(p.texte).pleins.size ? q : p);
-  const points = a.map((p, i) => (deA.has(i) ? { ...complet(p, b[deA.get(i)]), lectures: ['A', 'B'] } : { ...p, lectures: ['A'] }));
-  return [...points, ...b.filter((_, j) => !prisB.has(j)).map((p) => ({ ...p, lectures: ['B'] }))];
-}
 
 /** Le texte de chaque source : la demande, le plan, chaque pièce lisible en texte (null : binaire ou illisible, citation non vérifiable). */
 export function textesSources(repo, demande, plan, pieces) {
@@ -137,142 +95,118 @@ export function verifierCitations(points, sources) {
   });
 }
 
-/** Les documents cités par la demande ou le plan (citation vérifiée) et absents des pièces et du dépôt : le lancement est refusé (relevé du pro). */
+/** Les documents que la demande ou le plan citent (citation retrouvée dans leur texte) et qui ne sont ni une pièce donnée ni un fichier commité du dépôt :
+ * une ligne ⚠ pour chacun, jamais un refus (D-112). Un fichier hors du dépôt, ou pas commité (absent du worktree du run), n'est pas donné. */
 export function piecesManquantes(absentes, a) {
   const cite = (c) => normaliser(c) !== '' && [a.demande, a.plan ?? ''].some((t) => normaliser(t).includes(normaliser(c)));
-  // donné : un fichier du dépôt, ou une pièce dont le chemin finit par le document à un « / » près (la maquette des lots ne vaut pas celle des clients)
-  const donnee = (d) => existsSync(resolve(a.repo, d.trim())) || a.pieces.some((p) => finitPar(p, d.trim()));
-  const vus = new Set();
-  return absentes.filter((x) => x.document.trim() && cite(x.citation) && !donnee(x.document))
-    .filter((x) => { const k = normaliser(x.document); return !vus.has(k) && vus.add(k); });
+  const commite = (r) => !!r && git(a.repo, 'cat-file', '-e', `HEAD:${r.split(sep).join('/')}`).status === 0;
+  const donnee = (d) => a.pieces.some((p) => finitPar(p, d)) || commite(dansDepot(a.repo, resolve(a.repo, d)));
+  return absentes.filter((x) => x.document.trim() && cite(x.citation) && !donnee(x.document.trim()));
 }
 
-/** Les phrases de la demande qu'aucun point ne cite : dites au lead (les deux lectures les ont laissées), pas des points. */
+/** Les phrases de la demande qu'aucun point ne cite : dites au lead (la lecture les a laissées), pas des points. */
 export function nonCitees(demande, points) {
   const cites = points.filter((p) => p.source === 'demande').map((p) => normaliser(p.citation)).filter(Boolean);
   return demande.split(/(?<=[.!?;])\s+|\n+/).map((s) => s.trim()).filter((s) => normaliser(s).length >= 12)
     .filter((s) => { const n = normaliser(s); return !cites.some((c) => n.includes(c) || c.includes(n)); });
 }
 
-/** Un contrat déjà au commit (relance du lot, correction après revue) garde ses points, leurs numéros et leurs rendus ; un point lu de nouveau n'est
- * pas doublé : même source, section et citation, et un point ancien qui dit déjà tout ce qu'il dit (chaque ancien ne couvre qu'un point lu). Une
- * exigence neuve d'une phrase déjà citée, ou d'une autre section, prend le numéro suivant (revue L1254). Rien n'est retiré. */
-export function fusionner(ancien, points) {
-  const garde = (ancien ?? []).map((p) => ({ ...p })), pris = new Set();
-  let n = garde.reduce((m, p) => Math.max(m, Number(p.n) || 0), 0);
-  const neufs = [];
-  for (const p of points) {
-    let k = -1, mieux = -1;
-    garde.forEach((o, i) => {
-      if (pris.has(i) || cleDe(o) !== cleDe(p) || !inclus(motsDe(p.texte).pleins, motsDe(o.texte).pleins)) return;
-      const r = recouvrement(o, p); if (r > mieux) { mieux = r; k = i; }
-    });
-    if (k >= 0) { pris.add(k); continue; }
-    neufs.push({ n: ++n, ...p, rendu: null });
-  }
-  return { points: [...garde, ...neufs], neufs: neufs.length };
-}
-
-/** Le contrat commité (`rev`) d'un dossier git : { contrat }, { absent: true }, ou { erreur } (JSON illisible, points absents). */
+/** Le contrat commité (`rev`) d'un dossier git : { contrat }, { absent: true }, ou { erreur } (JSON illisible, aucun point : rien à tenir). */
 export function contratAuCommit(cwd, lot, rev = 'HEAD') {
   const r = git(cwd, 'show', `${rev}:${fichierContrat(lot)}`);
   if (r.status !== 0) return { absent: true };
   try {
     const c = JSON.parse(r.stdout);
-    return Array.isArray(c?.points) ? { contrat: c } : { erreur: '« points » absent ou pas une liste' };
+    return Array.isArray(c?.points) && c.points.length ? { contrat: c } : { erreur: '« points » absent ou vide' };
   } catch (x) { return { erreur: `JSON illisible (${x.message})` }; }
 }
 
-/** Une lecture isolée : ni CLAUDE.md, ni hooks, ni MCP, dans un dossier vide, Read seul et seulement avec des pièces (relecture-brief.mjs). */
-function uneLecture(nom, prompt, a, o) {
-  const vide = mkdtempSync(join(tmpdir(), 'cadence-contrat-'));
-  const env = Object.fromEntries(Object.entries(a.env ?? process.env).filter(([k]) => !o.lienHote.test(k)));
+/** La lecture, isolée : ni CLAUDE.md, ni hooks, ni MCP, dans un dossier vide, Read seul et seulement avec des pièces (relecture-brief.mjs). Elle ne lève
+ * jamais : limite, surcharge, délai, réponse vide ou illisible, aucun point → `echec` dit pourquoi, sans point ; son coût reste compté. */
+function uneLecture(prompt, a, o) {
+  let vide, cout = 0;
   try {
+    vide = mkdtempSync(join(tmpdir(), 'cadence-contrat-'));
+    const env = Object.fromEntries(Object.entries(a.env ?? process.env).filter(([k]) => !o.lienHote.test(k)));
     const r = o.lire(o.lecteur(argsRelecture(prompt, a.modele, a.pieces.length > 0), { cwd: vide, env }));
-    const refus = (pourquoi) => new Error(`cadence run : lecture ${nom} du contrat du lot ${a.lot} : ${pourquoi} ; rien n'est créé (ni worktree, ni contrat, ni commit) : `
-      + 'relance la même commande (L1254)');
-    if (r.echec || !r.resultat.trim()) throw refus(`échec (${r.echec ?? 'réponse vide'})`);
-    try { return { ...lectureDe(r.resultat), cout: r.cout }; } catch (x) { throw refus(`réponse illisible (${x.message})`); }
-  } finally { rmSync(vide, { recursive: true, force: true }); }
+    cout = Number(r.cout) || 0;
+    if (r.echec || !r.resultat.trim()) throw new Error(r.echec ?? 'réponse vide');
+    const l = lectureDe(r.resultat);
+    if (!l.points.length) throw new Error('aucun point lu');
+    return { ...l, cout };
+  } catch (x) { return { points: [], pieces_absentes: [], cout, echec: `lecture en échec (${x.message})` };
+  } finally { if (vide) rmSync(vide, { recursive: true, force: true }); }
 }
-
-/** L'exécuteur des lectures : celui donné ; sans lui, aucun quand la session a un exécuteur injecté (les tests du run), sinon claude. */
-const lecteurDe = (o) => (o.lecteur !== undefined ? o.lecteur : o.exec ? null : o.creer('claude', 600_000));
 
 /**
- * Avant le worktree : deux lectures indépendantes, appariées et vérifiées. Rend null sans lot ou sans lecteur ; lève (rien n'est créé) quand une
- * lecture échoue, quand aucun point n'est lu, quand un document cité manque aux pièces, ou quand le contrat au commit est illisible.
- * `a` : { repo, lot, demande, pieces (absolues), modele, env, lecteur, exec } ; `o` : { creer, lire, lienHote }.
+ * Avant le worktree : une lecture, ses citations vérifiées. Rend null sans lot ou sans lecteur (celui donné ; sinon aucun quand la session a un exécuteur
+ * injecté, claude autrement) ; ne refuse jamais le run. Un contrat déjà commité n'est pas relu. Sans point lu, le contrat est réduit : un point pour la
+ * demande entière, un pour l'entrée au plan, un par pièce, et une ligne ⚠. `a` : { repo, lot, demande, pieces (absolues), modele, env, lecteur, exec }.
  */
 export function lireContrat(a, o) {
-  const lecteur = a.lot ? lecteurDe({ ...o, lecteur: a.lecteur, exec: a.exec }) : null;
+  const lecteur = !a.lot ? null : a.lecteur !== undefined ? a.lecteur : a.exec ? null : o.creer('claude', 600_000);
   if (!lecteur) return null;
-  const deja = contratAuCommit(a.repo, a.lot);
-  if (deja.erreur) throw new Error(`cadence run : ${fichierContrat(a.lot)} au commit de départ : ${deja.erreur} ; corrige-le avant de relancer, rien n'est créé (L1254)`);
-  const plan = lotPourRelecture(a.repo, a.lot), prompt = promptContrat(a.demande, { lot: a.lot, plan, pieces: a.pieces }), oo = { ...o, lecteur };
-  const [la, lb] = [uneLecture('A', prompt, a, oo), uneLecture('B', prompt, a, oo)];
-  const dite = (l) => l.points.map((p) => ({ ...p, source: sourceDite(p.source, a.repo, a.pieces) }));
-  const points = verifierCitations(apparier(dite(la), dite(lb)), textesSources(a.repo, a.demande, plan, a.pieces));
-  if (!points.length) throw new Error(`cadence run : les deux lectures du contrat du lot ${a.lot} n'ont lu aucun point ; rien n'est créé (L1254)`);
-  const manquent = piecesManquantes([...la.pieces_absentes, ...lb.pieces_absentes], { ...a, plan });
-  if (manquent.length) {
-    throw new Error(`cadence run : le lot ${a.lot} cite ${manquent.length > 1 ? 'des documents absents' : 'un document absent'} des pièces (L1254) : `
-      + `${manquent.map((x) => `« ${x.document} » (cité : « ${x.citation} »)`).join(' ; ')} — donne-le avec --piece <chemin>, ou retire sa mention de la demande `
-      + 'ou du plan ; rien n\'est créé (ni worktree, ni contrat, ni commit)');
-  }
-  return { lot: a.lot, points, non_citees: nonCitees(a.demande, points), cout: la.cout + lb.cout };
+  const plan = lotPourRelecture(a.repo, a.lot), f = fichierContrat(a.lot);
+  const l = contratAuCommit(a.repo, a.lot).contrat ? { points: [], pieces_absentes: [], cout: 0, echec: `${f} déjà commité dans le dépôt, pas de lecture` }
+    : uneLecture(promptContrat(a.demande, { lot: a.lot, plan, pieces: a.pieces }), a, { ...o, lecteur });
+  const entier = (source, citation) => ({ texte: `Tenir tout ce que demande ${source === 'demande' ? 'la demande' : source === 'plan' ? "l'entrée du lot au plan" : 'cette pièce, lue en entier'}`, source, ou: '', citation });
+  const points = l.echec ? [entier('demande', a.demande), ...(plan ? [entier('plan', plan)] : []), ...a.pieces.map((p) => entier(sourceDite(p, a.repo, a.pieces), ''))]
+    : verifierCitations(l.points.map((p) => ({ ...p, source: sourceDite(p.source, a.repo, a.pieces) })), textesSources(a.repo, a.demande, plan, a.pieces));
+  const alertes = [
+    ...(l.echec ? [`contrat réduit à la demande et aux pièces, mot pour mot : ${l.echec}`] : []),
+    ...piecesManquantes(l.pieces_absentes, { ...a, plan }).map((x) => `document cité et pas donné : « ${x.document} » (cité : « ${x.citation} ») — donne-le avec --piece <chemin>`),
+    ...(l.echec ? [] : nonCitees(a.demande, points)).map((s) => `phrase de la demande citée par aucun point : « ${s} »`)];
+  return { lot: a.lot, demande: a.demande, points, alertes, cout: l.cout };
 }
 
-const court = (t, max = 100) => { const s = String(t ?? '').replace(/\s+/g, ' ').trim(); return s.length > max ? `${s.slice(0, max - 1)}…` : s; };
-const ligneDuPoint = (p) => `${p.n}. [${p.source}${p.ou ? `, ${p.ou}` : ''}] « ${court(p.citation, 160)} » — ${court(p.texte, 200)}`;
-const alertes = (p) => [p.lectures?.length === 1 ? `une seule lecture (${p.lectures[0]})` : '', p.citation_verifiee === false ? 'citation introuvable dans sa source' : '']
-  .filter(Boolean);
+/** Un point en une ligne, texte et citation entiers : rien n'est coupé, ni pour le lead ni pour une passe de correction (D-112). */
+const ligneDuPoint = (p) => `${p.n}. [${p.source}${p.ou ? `, ${p.ou}` : ''}] « ${p.citation} » — ${p.texte}`;
 
 /** La consigne du rendu, dans le brief, à chaque passe de correction et à la reprise d'un contrat incomplet. */
 export const consigneRendu = (lot) => `Avant de finir, écris pour CHAQUE point son champ "rendu" dans ${fichierContrat(lot)}, puis commite ce fichier :\n`
   + '- fait : {"fait": true, "preuve": "chemin/du/fichier:ligne"} — un fichier commité qui le prouve (un test de préférence), la ligne est facultative ;\n'
   + '- non fait : {"fait": false, "raison": "pourquoi"}.\n'
-  + 'Ne change ni "n", ni "texte", ni "source", ni "ou", ni "citation", ne retire aucun point. Un point sans rendu valable rend le run « contrat incomplet » : '
-  + 'ni intégré, ni fini.';
+  + 'Ne change ni "demande", ni "n", ni "texte", ni "source", ni "ou", ni "citation", ne retire aucun point. Un point sans rendu valable rend le run '
+  + '« contrat incomplet » : ni intégré, ni fini.';
 
-/** Le contrat tel que la session le lit (l'arbre du worktree : ses rendus en cours compris), et la consigne du rendu. */
+/** Le contrat tel que la session le lit (l'arbre du worktree : ses rendus en cours compris) : la demande du contrat mot pour mot, chaque point entier,
+ * ses lignes ⚠, et la consigne du rendu. */
 export function texteContrat(worktree, lot) {
   let c;
   try { c = JSON.parse(readFileSync(join(worktree, fichierContrat(lot)), 'utf8')); } catch (x) { return `Contrat du lot ${lot} (${fichierContrat(lot)}) illisible : ${x.message}.`; }
-  const pts = Array.isArray(c?.points) ? c.points : [];
-  const rendu = (p) => (p.rendu?.fait === true ? ` (rendu : fait, ${court(p.rendu.preuve, 80)})` : p.rendu?.fait === false ? ' (rendu : non fait)' : '');
+  const pts = Array.isArray(c?.points) ? c.points : [], alertes = Array.isArray(c?.alertes) ? c.alertes : [];
+  const rendu = (p) => (p.rendu?.fait === true ? ` (rendu : fait, ${p.rendu.preuve})` : p.rendu?.fait === false ? ' (rendu : non fait)' : '');
   return `Contrat du lot ${lot} (${fichierContrat(lot)}, L1254) : ${pts.length} point(s), chacun cité mot pour mot de sa source. Le lot n'est fini que `
-    + `quand chaque point est fait ou dit non fait, avec sa raison :\n${pts.map((p) => `${ligneDuPoint(p)}${rendu(p)}`).join('\n')}\n\n${consigneRendu(lot)}`;
+    + `quand chaque point est fait ou dit non fait, avec sa raison :\n${[...pts.map((p) => `${ligneDuPoint(p)}${rendu(p)}`), ...alertes.map((x) => `⚠ ${x}`)].join('\n')}\n\n`
+    + `La demande du contrat, mot pour mot (une exigence qu'aucun point ne porte compte aussi) :\n<demande>\n${c?.demande ?? ''}\n</demande>\n\n${consigneRendu(lot)}`;
 }
 
-/**
- * Dans le worktree tout juste créé (au commit de départ : jamais un contrat lu ailleurs, qui aurait vieilli) : fusionne avec le contrat existant,
- * écrit et commite, dit les points au lead. Rend null sans contrat lu ; sinon l'instantané des points (le contrôle de fin les compare), le coût des
- * lectures et le texte ajouté au brief. Un commit refusé lève en disant ce qui reste (le worktree et sa branche).
- */
+/** Dans le worktree tout juste créé : un contrat déjà à son commit de départ est gardé tel quel (relance, ou contrat arrivé pendant la lecture : rien
+ * n'est écrit) ; sinon le contrat lu est écrit et commité. Dit les points et les ⚠ au lead. Rend null sans contrat lu ; sinon l'instantané (demande et
+ * points, que le contrôle de fin compare), le coût de la lecture et le texte du brief. Un commit refusé lève en disant ce qui reste. */
 export function ecrireContrat(worktree, lu, out) {
   if (!lu) return null;
-  const f = fichierContrat(lu.lot), deja = contratAuCommit(worktree, lu.lot);
-  if (deja.erreur) throw new Error(`cadence run : ${f} illisible au départ du worktree ${worktree} (${deja.erreur}) ; le worktree et sa branche restent (L1254)`);
-  const { points, neufs } = fusionner(deja.contrat?.points, lu.points);
-  const contrat = { lot: lu.lot, consigne: consigneRendu(lu.lot), points, non_citees: lu.non_citees };
-  const texte = `${JSON.stringify(contrat, null, 2)}\n`, chemin = join(worktree, f);
-  let sha = 'inchangé';
-  if (!existsSync(chemin) || readFileSync(chemin, 'utf8') !== texte) {
-    mkdirSync(dirname(chemin), { recursive: true }); writeFileSync(chemin, texte);
+  const f = fichierContrat(lu.lot), chemin = join(worktree, f), deja = contratAuCommit(worktree, lu.lot);
+  let contrat = deja.contrat, etat = 'déjà commité, gardé tel quel';
+  if (!contrat) {
+    const alertes = [...(deja.erreur ? [`contrat illisible au commit de départ (${deja.erreur}) : réécrit`] : []), ...lu.alertes];
+    const points = lu.points.map((p, i) => ({ n: i + 1, ...p, rendu: null }));
+    contrat = { lot: lu.lot, consigne: consigneRendu(lu.lot), demande: lu.demande, points, alertes };
+    mkdirSync(dirname(chemin), { recursive: true }); writeFileSync(chemin, `${JSON.stringify(contrat, null, 2)}\n`);
     const r = git(worktree, 'add', '--', f).status === 0 ? git(worktree, 'commit', '-q', '-m', `chore(${lu.lot}): contrat du lot (L1254)`, '--', f) : { status: 1, stderr: 'git add refusé' };
     if (r.status !== 0) {
       const br = git(worktree, 'rev-parse', '--abbrev-ref', 'HEAD').stdout.trim();
       throw new Error(`cadence run : contrat du lot écrit dans ${chemin} mais son commit est refusé (${`${r.stderr ?? ''}${r.stdout ?? ''}`.trim().split('\n').at(-1) || `code ${r.status}`}) ; `
         + `aucune session lancée ; le worktree ${worktree} et la branche ${br} restent : git worktree remove --force ${worktree} && git branch -D ${br} avant de relancer`);
     }
-    sha = git(worktree, 'rev-parse', '--short', 'HEAD').stdout.trim();
+    etat = `commit ${git(worktree, 'rev-parse', '--short', 'HEAD').stdout.trim()}`;
   }
-  out(`contrat du lot ${lu.lot} (${f}, commit ${sha}) : ${points.length} point(s)${deja.contrat ? `, dont ${neufs} neuf(s) (contrat existant gardé)` : ''} ; `
-    + `lectures : 2, ${lu.cout.toFixed(2)} $`);
-  for (const p of points) { const a = alertes(p); out(`  ${ligneDuPoint(p)}${a.length ? `  ⚠ ${a.join(', ')}` : ''}`); }
-  for (const s of lu.non_citees) out(`  ⚠ phrase de la demande citée par aucun point : « ${court(s, 160)} »`);
-  return { instantane: points.map((p) => Object.fromEntries(['n', ...FIGES].map((k) => [k, p[k]]))), cout: lu.cout, texte: `\n\n${texteContrat(worktree, lu.lot)}\n` };
+  out(`contrat du lot ${lu.lot} (${f}, ${etat}) : ${contrat.points.length} point(s) ; lecture : ${lu.cout.toFixed(2)} $`);
+  for (const p of contrat.points) out(`  ${ligneDuPoint(p)}${p.citation_verifiee === false ? '  ⚠ citation introuvable dans sa source' : ''}`);
+  for (const x of Array.isArray(contrat.alertes) ? contrat.alertes : []) out(`  ⚠ ${x}`);
+  if (deja.contrat && contrat.demande !== lu.demande) out('  ⚠ la demande de ce run n\'est pas celle du contrat gardé : ce qu\'elle ajoute n\'est pas un point du contrat');
+  const instantane = { demande: contrat.demande, points: contrat.points.map((p) => Object.fromEntries(['n', ...FIGES].map((k) => [k, p[k]]))) };
+  return { instantane, cout: lu.cout, texte: `\n\n${texteContrat(worktree, lu.lot)}\n` };
 }
 
 /** Les champs que l'état du run reçoit d'un contrat écrit : l'instantané et le coût des lectures (aucun sans contrat). */
@@ -284,7 +218,7 @@ export const texteDuBrief = (c) => c?.texte ?? '';
 function manqueDeLaPreuve(worktree, preuve) {
   if (typeof preuve !== 'string' || !preuve.trim()) return 'fait sans preuve';
   const [, chemin, ligne] = /^\s*(\S+?)(?::(\d+)(?:-\d+)?)?(?:\s|$)/.exec(preuve) ?? [];
-  if (!chemin || git(worktree, 'cat-file', '-t', `HEAD:${chemin}`).stdout.trim() !== 'blob') return `preuve introuvable au commit du run (${court(chemin ?? preuve, 80)})`;
+  if (!chemin || git(worktree, 'cat-file', '-t', `HEAD:${chemin}`).stdout.trim() !== 'blob') return `preuve introuvable au commit du run (${chemin ?? preuve})`;
   if (!ligne) return null;
   const n = git(worktree, 'show', `HEAD:${chemin}`).stdout.replace(/\n$/, '').split('\n').length;
   return Number(ligne) >= 1 && Number(ligne) <= n ? null : `preuve hors du fichier (${chemin} n'a pas de ligne ${ligne})`;
@@ -296,11 +230,12 @@ function manqueDuRendu(worktree, r) {
   return 'rendu mal formé (fait : true ou false)';
 }
 
-/** Les points du contrat commité sans rendu valable, retirés, changés ou numérotés en double. */
-function manquesDuContrat(worktree, points, instantane) {
+/** Les points du contrat commité sans rendu valable, retirés, changés ou numérotés en double ; la demande du contrat changée. */
+function manquesDuContrat(worktree, { points, demande }, instantane) {
   const manques = [], parN = new Map(), dit = (p, pourquoi) => manques.push({ n: p?.n, texte: p?.texte, pourquoi });
   for (const p of points) parN.set(p?.n, [...(parN.get(p?.n) ?? []), p]);
-  for (const p of instantane) {
+  if (demande !== instantane.demande) dit({ n: 0, texte: 'la demande' }, '« demande » changée ou retirée depuis le lancement');
+  for (const p of instantane.points) {
     const l = parN.get(p.n) ?? [];
     if (!l.length) dit(p, 'retiré du contrat');
     else if (l.some((x) => FIGES.some((k) => x?.[k] !== p[k]))) dit(p, 'texte, source, ou ou citation changés depuis le lancement');
@@ -311,16 +246,16 @@ function manquesDuContrat(worktree, points, instantane) {
 }
 
 /**
- * Le contrôle du contrat au commit du run (HEAD du worktree : un rendu non commité ne compte pas) contre l'instantané du lancement : chaque point du
- * lancement présent et inchangé, aucun numéro en double, chaque point avec un rendu valable. Rend { ok, manques, detail }.
+ * Le contrôle du contrat au commit du run (HEAD du worktree : un rendu non commité ne compte pas) contre l'instantané du lancement : la demande et chaque point du
+ * lancement présents et inchangés, aucun numéro en double, chaque point avec un rendu valable. Rend { ok, manques, detail }.
  */
 export function controleContrat(worktree, lot, instantane) {
   const f = fichierContrat(lot), lu = contratAuCommit(worktree, lot);
-  const manques = lu.contrat ? manquesDuContrat(worktree, lu.contrat.points, instantane)
-    : instantane.map((p) => ({ n: p.n, texte: p.texte, pourquoi: `contrat ${lu.erreur ?? 'absent du commit du run'}` }));
-  const total = Math.max(lu.contrat?.points.length ?? 0, instantane.length), touches = new Set(manques.map((m) => m.n)).size;
+  const manques = lu.contrat ? manquesDuContrat(worktree, lu.contrat, instantane)
+    : instantane.points.map((p) => ({ n: p.n, texte: p.texte, pourquoi: `contrat ${lu.erreur ?? 'absent du commit du run'}` }));
+  const total = Math.max(lu.contrat?.points.length ?? 0, instantane.points.length), touches = new Set(manques.map((m) => m.n)).size;
   return { ok: manques.length === 0, manques,
-    detail: `contrat incomplet (L1254) : ${touches} point(s) sur ${total} sans rendu valable dans ${f} :\n${manques.map((m) => `- point ${m.n} (« ${court(m.texte, 80)} ») : ${m.pourquoi}`).join('\n')}` };
+    detail: `contrat incomplet (L1254) : ${touches} point(s) sur ${total} sans rendu valable dans ${f} :\n${manques.map((m) => `- point ${m.n} (« ${m.texte} ») : ${m.pourquoi}`).join('\n')}` };
 }
 
 const rendre = (e, c, p) => { e.etat = 'contrat-incomplet'; e.detail = c.detail; return p.fin(); };

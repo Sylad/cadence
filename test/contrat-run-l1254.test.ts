@@ -1,11 +1,11 @@
-// L1254 (D-108) : le contrat du lot, ses fonctions sans session. Appariement des deux lectures, citations vérifiées, pièces manquantes, phrases que
-// personne ne cite, fusion à la relance, écriture commitée dans le worktree, contrôle de fin (preuves commitées, points figés, numéros uniques).
+// L1254 (D-108, réduit par D-112) : le contrat du lot sans session. Une lecture qui ne refuse jamais (contrat réduit, ⚠), citations vérifiées, pièces
+// manquantes dites, écriture commitée (un contrat déjà commité est gardé), rien de tronqué, contrôle de fin (preuves, demande et points figés).
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  apparier, avecContrat, contratAvantIntegration, controleContrat, ecrireContrat, fichierContrat, fusionner, lectureDe, nonCitees, normaliser,
+  avecContrat, contratAvantIntegration, contratDeCorrection, controleContrat, ecrireContrat, fichierContrat, lectureDe, lireContrat, nonCitees, normaliser,
   piecesManquantes, sourceDite, textesSources, verifierCitations, type Instantane, type Point,
 } from '../scripts/contrat-run.mjs';
 import { tempDir } from './helpers.js';
@@ -17,7 +17,13 @@ function depot(): string {
   return r;
 }
 const pt = (citation: string, o: Partial<Point> = {}): Point => ({ texte: `exiger ${citation}`, source: 'demande', ou: '', citation, ...o });
-const lu = (points: Point[], lot = 'L9') => ({ lot, points: points.map((p) => ({ ...p, lectures: ['A', 'B'], citation_verifiee: true })), non_citees: [], cout: 0.5 });
+const lu = (points: Point[], o: { demande?: string; alertes?: string[] } = {}) => ({ lot: 'L9', demande: o.demande ?? 'la demande', points: points.map((p) => ({ citation_verifiee: true, ...p })), alertes: o.alertes ?? [], cout: 0.5 });
+/** `lireContrat` avec un faux lecteur : `rend` est ce que la lecture rend (ou lève) ; `appels` compte les lectures. */
+function lire(repo: string, demande: string, rend: () => { echec: string | null; resultat: string; cout: number }, o: { pieces?: string[]; appels?: unknown[] } = {}) {
+  return lireContrat({ repo, lot: 'L9', demande, pieces: o.pieces ?? [], modele: 'm', env: {}, lecteur: (args) => { o.appels?.push(args); return { stdout: '', code: 0 }; } },
+    { creer: () => { throw new Error('exécuteur réel'); }, lire: rend, lienHote: /^X$/ })!;
+}
+const reponse = (points: Point[], pieces_absentes: unknown[] = []) => () => ({ echec: null, resultat: JSON.stringify({ points, pieces_absentes }), cout: 0.25 });
 const instantane = (c: { instantane: Instantane } | null) => c!.instantane;
 function ecrireRendus(repo: string, lot: string, rendus: Record<number, unknown>, commit = true) {
   const f = join(repo, fichierContrat(lot)), c = JSON.parse(readFileSync(f, 'utf8'));
@@ -41,56 +47,6 @@ describe('lectures du contrat (L1254)', () => {
     expect(l.pieces_absentes).toEqual([]);
     expect(() => lectureDe('pas de json')).toThrow('aucun objet JSON');
     expect(() => lectureDe('{"point":[]}')).toThrow('« points » absent');
-  });
-
-  it('apparier : par source et citation, en multiensemble ; un point d\'une seule lecture est gardé et marqué', () => {
-    const a = [pt('A1'), pt('commun'), pt('commun'), pt('seul A')];
-    const b = [pt(' Commun.'), pt('A1'), pt('seul B')];
-    const r = apparier(a, b);
-    expect(r.map((p) => [p.citation, p.lectures])).toEqual([
-      ['A1', ['A', 'B']], ['commun', ['A', 'B']], ['commun', ['A']], ['seul A', ['A']], ['seul B', ['B']],
-    ]); // deux « commun » chez A, un chez B : le second reste d'une seule lecture
-    expect(apparier([pt('x', { source: 'plan' })], [pt('x')]).map((p) => p.lectures)).toEqual([['A'], ['B']]); // même citation, source différente
-  });
-
-  // Revue L1254 (défaut 1) : une phrase porte deux exigences, une lecture en oublie une ; les deux citent la phrase entière.
-  it('apparier : deux exigences d\'une même phrase, une lecture en oublie une → la carte reste (une seule lecture), la légende n\'est pas doublée', () => {
-    const K = 'La page affiche la carte et sa légende.', p = (t: string) => pt(K, { texte: t });
-    expect(apparier([p('afficher la légende')], [p('afficher la carte'), p('afficher la légende')]).map((x) => [x.texte, x.lectures])).toEqual([
-      ['afficher la légende', ['A', 'B']], ['afficher la carte', ['B']]]);
-    // chaque lecture en trouve une autre : les deux restent, chacune d'une seule lecture (avant : appariées, la légende perdue)
-    expect(apparier([p('afficher la carte')], [p('afficher la légende')]).map((x) => [x.texte, x.lectures])).toEqual([
-      ['afficher la carte', ['A']], ['afficher la légende', ['B']]]);
-    // la même exigence dite autrement : appariée
-    expect(apparier([p('Afficher la légende')], [p('La légende est affichée')]).map((x) => x.lectures)).toEqual([['A', 'B']]);
-    // une lecture plus complète que l'autre : appariées, le texte le plus complet est gardé (rien de perdu), de quelque côté qu'il soit
-    expect(apparier([p('afficher la carte')], [p('afficher la carte et sa légende')]).map((x) => [x.texte, x.lectures])).toEqual([
-      ['afficher la carte et sa légende', ['A', 'B']]]);
-    expect(apparier([p('afficher la carte et sa légende')], [p('afficher la carte')]).map((x) => x.texte)).toEqual(['afficher la carte et sa légende']);
-    // une négation d'un seul côté : deux lectures contraires, jamais fondues
-    expect(apparier([p('ne pas afficher la carte')], [p('afficher la carte')]).map((x) => x.lectures)).toEqual([['A'], ['B']]);
-    expect(apparier([p('afficher la carte')], [p("n'afficher la carte")]).map((x) => x.lectures)).toEqual([['A'], ['B']]);
-    expect(apparier([p('afficher 3 lignes')], [p('afficher 30 lignes')]).map((x) => x.lectures)).toEqual([['A'], ['B']]); // chiffres différents : deux points
-  });
-
-  // Second avis (défaut 3) : même citation, deux sections d'une spec.
-  it('apparier et fusionner : même citation dans deux sections (ou) → deux points, aussi à la relance', () => {
-    const [a, b] = ['Clients', 'Factures'].map((ou) => pt('Exporter en CSV', { source: 'spec.md', ou, texte: `Exporter ${ou}` }));
-    expect(apparier([a], [b]).map((x) => [x.ou, x.lectures])).toEqual([['Clients', ['A']], ['Factures', ['B']]]);
-    expect(apparier([a], [{ ...a, ou: ' clients ' }]).map((x) => x.lectures)).toEqual([['A', 'B']]); // casse et espaces de « ou » ignorés
-    const r = fusionner([{ ...a, n: 1, rendu: { fait: true, preuve: 'clients.ts' } }], [b]);
-    expect(r.neufs).toBe(1);
-    expect(r.points.map((x) => [x.n, x.ou])).toEqual([[1, 'Clients'], [2, 'Factures']]);
-  });
-
-  it('fusionner (revue, défaut 1 à la relance) : une exigence neuve dans une phrase déjà citée s\'ajoute ; une exigence déjà couverte, non', () => {
-    const K = 'La page affiche la carte et sa légende.', p = (t: string) => pt(K, { texte: t });
-    const ancien = [{ ...p('afficher la légende'), n: 1, rendu: null }];
-    const r = fusionner(ancien, [p('afficher la carte'), p('La légende est affichée')]);
-    expect(r.points.map((x) => [x.n, x.texte])).toEqual([[1, 'afficher la légende'], [2, 'afficher la carte']]);
-    expect(fusionner([{ ...p('afficher la carte et sa légende'), n: 1 }], [p('afficher la carte')]).neufs).toBe(0); // couverte
-    expect(fusionner([{ ...p('afficher la carte'), n: 1 }], [p('afficher la carte et sa légende')]).neufs).toBe(1); // dit plus : neuve
-    expect(fusionner([{ ...p('afficher la carte'), n: 1 }], [p('ne pas afficher la carte')]).neufs).toBe(1); // contraire : neuve, jamais couverte
   });
 
   it('verifierCitations : une citation absente de sa source est dite (hallucination) ; pièce binaire : non vérifiable', () => {
@@ -129,14 +85,28 @@ describe('lectures du contrat (L1254)', () => {
     expect(v.map((p) => p.citation_verifiee)).toEqual([true, true, false]);
   });
 
-  it('piecesManquantes (cas générique du relevé : maquette citée, pas donnée) : refus ; donnée, présente au dépôt ou citation inventée : rien', () => {
+  it('piecesManquantes (cas générique du relevé : maquette citée, pas donnée) : dite ; donnée, présente au dépôt ou citation inventée : rien', () => {
     const repo = depot();
     const a = { repo, demande: 'Suis la maquette ecran-accueil.png pour la page. Lis a.txt.', plan: '', pieces: ['/x/autre/spec.pdf'] };
     const cite = { document: 'ecran-accueil.png', citation: 'Suis la maquette ecran-accueil.png' };
-    expect(piecesManquantes([cite, { ...cite }], a)).toEqual([cite]); // deux lectures, un seul refus
+    expect(piecesManquantes([cite], a)).toEqual([cite]);
     expect(piecesManquantes([cite], { ...a, pieces: ['/x/ecran-accueil.png'] })).toEqual([]);
     expect(piecesManquantes([{ document: 'a.txt', citation: 'Lis a.txt' }], a)).toEqual([]); // dans le dépôt
-    expect(piecesManquantes([{ document: 'charte.pdf', citation: 'suis la charte' }], a)).toEqual([]); // citation absente du texte : inventée, pas un refus
+    expect(piecesManquantes([{ document: 'charte.pdf', citation: 'suis la charte' }], a)).toEqual([]); // citation absente du texte : inventée, rien à dire
+  });
+
+  // Second avis (défaut 2) : un document cité qui existe sur le disque HORS du dépôt et n'est pas donné avec --piece : la session ne le lira pas.
+  it('piecesManquantes : un fichier qui existe hors du dépôt n\'est pas donné (absolu ou par ../) ; le même, donné avec --piece : rien', () => {
+    const repo = depot(), hors = join(tempDir(), 'README.md'); writeFileSync(hors, 'doc');
+    const a = (document: string, pieces: string[] = []) => piecesManquantes([{ document, citation: `Suis ${document}` }], { repo, demande: `Suis ${document} pour le format.`, pieces });
+    expect(a(hors)).toHaveLength(1);
+    expect(relative(repo, hors).startsWith('..')).toBe(true);
+    expect(a(relative(repo, hors))).toHaveLength(1);
+    expect(a(hors, [hors])).toEqual([]);
+    expect(a(join(repo, 'a.txt'))).toEqual([]); // absolu, dans le dépôt
+    writeFileSync(join(repo, 'brouillon.md'), 'doc');
+    expect(a('brouillon.md')).toHaveLength(1); // dans le dossier mais pas commité : absent du worktree du run
+    expect(a('./a.txt')).toEqual([]);
   });
 
   // Second avis (défaut 2) : la maquette des clients demandée, celle des lots jointe ; même nom de fichier.
@@ -156,40 +126,96 @@ describe('lectures du contrat (L1254)', () => {
     expect(nonCitees(d, [pt('export CSV des vols')])).toEqual(['Le séparateur est le point-virgule.']);
   });
 
-  it('fusionner : un contrat existant garde ses numéros et rendus ; une citation relue n\'est pas doublée ; un point neuf prend le numéro suivant', () => {
-    const ancien = [{ ...pt('a'), n: 1, rendu: { fait: true, preuve: 'a.txt' } }, { ...pt('b'), n: 3, rendu: null }];
-    const r = fusionner(ancien, [pt('B.'), pt('c'), pt('a'), pt('a')]);
-    expect(r.points.map((p) => [p.n, p.citation])).toEqual([[1, 'a'], [3, 'b'], [4, 'c'], [5, 'a']]); // « a » deux fois lu : le second est neuf
-    expect(r.points[0].rendu).toEqual({ fait: true, preuve: 'a.txt' });
-    expect(r.neufs).toBe(2);
-    expect(fusionner(undefined, [pt('x')]).points).toEqual([{ n: 1, ...pt('x'), rendu: null }]);
+  // Revue (défaut 1) : la limite du modèle, une surcharge, un délai, une réponse illisible ou vide ne refusent jamais le run.
+  it.each([
+    ['limite Opus (is_error, subtype success)', () => ({ echec: 'session s : erreur (« You\'ve hit your Opus limit · resets Fri 10am (Europe/Paris) »), code 1', resultat: 'You\'ve hit your Opus limit', cout: 0.1 }), 'Opus limit · resets Fri 10am', 0.1],
+    ['délai : aucun result', () => ({ echec: 'sortie illisible (délai de 600 s dépassé)', resultat: '', cout: 0 }), 'délai de 600 s dépassé', 0],
+    ['réponse vide', () => ({ echec: null, resultat: '  ', cout: 0.2 }), 'réponse vide', 0.2],
+    ['réponse sans JSON', () => ({ echec: null, resultat: 'Je ne peux pas.', cout: 0.2 }), 'aucun objet JSON', 0.2],
+    ['aucun point', () => ({ echec: null, resultat: '{"points":[]}', cout: 0.2 }), 'aucun point lu', 0.2],
+    ['l\'exécuteur lève', () => { throw new Error('spawn claude ENOENT'); }, 'spawn claude ENOENT', 0],
+  ])('lireContrat, lecture en échec (%s) : contrat réduit à la demande et aux pièces mot pour mot, une ligne ⚠, coût gardé', (_, rend, raison, cout) => {
+    const repo = depot(), piece = join(repo, 'a.txt'), demande = 'Ajoute un export CSV.\nLe séparateur est le point-virgule, sauf pour les montants.';
+    const r = lire(repo, demande, rend, { pieces: [piece] });
+    expect(r.points).toEqual([
+      { texte: 'Tenir tout ce que demande la demande', source: 'demande', ou: '', citation: demande },
+      { texte: 'Tenir tout ce que demande cette pièce, lue en entier', source: 'a.txt', ou: '', citation: '' }]);
+    expect(r.alertes).toHaveLength(1);
+    expect(r.alertes[0]).toContain('contrat réduit à la demande et aux pièces, mot pour mot : lecture en échec (');
+    expect(r.alertes[0]).toContain(raison);
+    expect(r).toMatchObject({ demande, cout });
+  });
+
+  it('lireContrat : un contrat lisible déjà commité dans le dépôt → aucune lecture (coût 0) ; illisible : relu', () => {
+    const repo = depot(), appels: unknown[] = [];
+    mkdirSync(dirname(join(repo, fichierContrat('L9'))), { recursive: true });
+    writeFileSync(join(repo, fichierContrat('L9')), '{"points":[{"n":1}]}'); git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'contrat');
+    expect(lire(repo, 'Une demande assez longue.', reponse([pt('Une demande assez longue.')]), { appels })).toMatchObject({ cout: 0, alertes: [expect.stringContaining('déjà commité dans le dépôt, pas de lecture')] });
+    expect(appels).toEqual([]);
+    for (const illisible of ['{ cassé', '{"points":[]}']) { writeFileSync(join(repo, fichierContrat('L9')), illisible); git(repo, 'commit', '-qam', 'cassé'); } // vide : rien à tenir, relu
+    expect(lire(repo, 'Une demande assez longue.', reponse([pt('Une demande assez longue.')]), { appels })).toMatchObject({ cout: 0.25, alertes: [] });
+    expect(appels).toHaveLength(1);
+  });
+
+  it('lireContrat : sans lot ou sans lecteur, null', () => {
+    const o = { creer: () => { throw new Error('exécuteur réel'); }, lire: () => ({ echec: null, resultat: '', cout: 0 }), lienHote: /^X$/ };
+    expect(lireContrat({ repo: '/x', demande: 'd', pieces: [], modele: 'm', lecteur: () => ({ stdout: '', code: 0 }) }, o)).toBeNull();
+    expect(lireContrat({ repo: '/x', lot: 'L9', demande: 'd', pieces: [], modele: 'm', lecteur: null }, o)).toBeNull();
+    expect(lireContrat({ repo: '/x', lot: 'L9', demande: 'd', pieces: [], modele: 'm', exec: () => {} }, o)).toBeNull(); // exécuteur de session injecté, pas de lecteur
   });
 });
 
 describe('écriture et contrôle du contrat (L1254)', () => {
-  it('ecrireContrat : écrit et commite le contrat, dit chaque point au lead ; relancé sans changement, ni écriture ni commit', () => {
+  it('ecrireContrat : écrit et commite le contrat (demande, points, alertes), dit chaque point et chaque ⚠ au lead', () => {
     const repo = depot(), out: string[] = [];
-    const c = ecrireContrat(repo, { ...lu([pt('un'), pt('deux')]), points: [{ ...pt('un'), lectures: ['A'], citation_verifiee: false }, { ...pt('deux'), lectures: ['A', 'B'], citation_verifiee: true }] }, (l) => out.push(l));
+    const c = ecrireContrat(repo, lu([pt('un', { citation_verifiee: false }), pt('deux')], { alertes: ['document cité et pas donné : « m.png »'] }), (l) => out.push(l));
     expect(git(repo, 'log', '-1', '--format=%s')).toBe('chore(L9): contrat du lot (L1254)');
     expect(git(repo, 'status', '--porcelain')).toBe('');
-    expect(out[0]).toMatch(/^contrat du lot L9 \(\.cadence\/contrats\/L9\.json, commit [0-9a-f]+\) : 2 point\(s\) ; lectures : 2, 0\.50 \$$/);
-    expect(out[1]).toBe('  1. [demande] « un » — exiger un  ⚠ une seule lecture (A), citation introuvable dans sa source');
-    expect(instantane(c)).toEqual([{ n: 1, ...pt('un') }, { n: 2, ...pt('deux') }]);
+    expect(out[0]).toMatch(/^contrat du lot L9 \(\.cadence\/contrats\/L9\.json, commit [0-9a-f]+\) : 2 point\(s\) ; lecture : 0\.50 \$$/);
+    expect(out.slice(1)).toEqual(['  1. [demande] « un » — exiger un  ⚠ citation introuvable dans sa source', '  2. [demande] « deux » — exiger deux', '  ⚠ document cité et pas donné : « m.png »']);
+    expect(instantane(c)).toEqual({ demande: 'la demande', points: [{ n: 1, ...pt('un') }, { n: 2, ...pt('deux') }] });
+    expect(JSON.parse(readFileSync(join(repo, fichierContrat('L9')), 'utf8'))).toMatchObject({ lot: 'L9', demande: 'la demande', alertes: ['document cité et pas donné : « m.png »'] });
     expect(c!.texte).toContain('Contrat du lot L9');
-    const tete = git(repo, 'rev-parse', 'HEAD');
-    ecrireContrat(repo, { ...lu([pt('un'), pt('deux')]), points: JSON.parse(readFileSync(join(repo, fichierContrat('L9')), 'utf8')).points }, () => {});
-    expect(git(repo, 'rev-parse', 'HEAD')).toBe(tete);
+    expect(c!.texte).toContain('⚠ document cité et pas donné : « m.png »');
+    expect(c!.texte).toContain('<demande>\nla demande\n</demande>');
   });
 
-  it('ecrireContrat à la relance : le contrat commité garde ses rendus, les points neufs s\'ajoutent', () => {
+  // D-87, donnée périmée : la lecture date d'avant le worktree ; un contrat déjà au commit de départ (relance, ou arrivé pendant la lecture) est gardé.
+  it('ecrireContrat : un contrat déjà commité est gardé tel quel — ni écriture, ni commit, ni point ajouté ; l\'instantané est le sien', () => {
     const repo = depot();
     ecrireContrat(repo, lu([pt('un')]), () => {});
     ecrireRendus(repo, 'L9', { 1: { fait: true, preuve: 'a.txt:2' } });
-    const out: string[] = [], c = ecrireContrat(repo, lu([pt('Un'), pt('trois')]), (l) => out.push(l));
-    const f = JSON.parse(readFileSync(join(repo, fichierContrat('L9')), 'utf8'));
-    expect(f.points.map((p: Point) => [p.n, p.citation, p.rendu])).toEqual([[1, 'un', { fait: true, preuve: 'a.txt:2' }], [2, 'trois', null]]);
-    expect(out[0]).toContain('2 point(s), dont 1 neuf(s) (contrat existant gardé)');
-    expect(instantane(c).map((p) => p.n)).toEqual([1, 2]);
+    const tete = git(repo, 'rev-parse', 'HEAD'), texte = readFileSync(join(repo, fichierContrat('L9')), 'utf8'), out: string[] = [];
+    const c = ecrireContrat(repo, lu([pt('Un'), pt('trois')], { alertes: ['neuve'] }), (l) => out.push(l));
+    expect(git(repo, 'rev-parse', 'HEAD')).toBe(tete);
+    expect(readFileSync(join(repo, fichierContrat('L9')), 'utf8')).toBe(texte);
+    expect(out).toEqual(['contrat du lot L9 (.cadence/contrats/L9.json, déjà commité, gardé tel quel) : 1 point(s) ; lecture : 0.50 $', '  1. [demande] « un » — exiger un']);
+    expect(instantane(c)).toEqual({ demande: 'la demande', points: [{ n: 1, ...pt('un') }] });
+    expect(c!.texte).toContain('(rendu : fait, a.txt:2)');
+  });
+
+  it('ecrireContrat : un contrat illisible au commit de départ est réécrit, et dit', () => {
+    const repo = depot();
+    mkdirSync(dirname(join(repo, fichierContrat('L9'))), { recursive: true });
+    writeFileSync(join(repo, fichierContrat('L9')), '{ cassé'); git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'cassé');
+    const out: string[] = [], c = ecrireContrat(repo, lu([pt('un')]), (l) => out.push(l));
+    expect(out.at(-1)).toMatch(/^ {2}⚠ contrat illisible au commit de départ \(JSON illisible .*\) : réécrit$/);
+    expect(controleContrat(repo, 'L9', instantane(c)).manques.map((m) => m.pourquoi)).toEqual(['sans rendu']);
+  });
+
+  // Second avis (défaut 3) : une exigence longue dont la fin change le sens ; coupée à 160 ou 200 caractères, la passe de correction perdait « sauf les mineurs ».
+  it('rien de tronqué : texte, citation, demande et preuve entiers pour le lead, la passe de correction et le contrôle de fin', () => {
+    const repo = depot(), long = `Le formulaire d'inscription demande ${'le nom, le prénom, la date de naissance, '.repeat(8)}à tous les visiteurs, sauf les mineurs`;
+    const out: string[] = [], c = ecrireContrat(repo, lu([pt(long, { texte: `Exiger : ${long}` })], { demande: `${long}.` }), (l) => out.push(l));
+    expect(long.length).toBeGreaterThan(300);
+    const e = { etat: '', detail: '', worktree: repo, lot: 'L9', contrat: instantane(c) }, correction = contratDeCorrection(e);
+    expect(correction).toContain(`1. [demande] « ${long} » — Exiger : ${long}`);
+    expect(correction).toContain(`<demande>\n${long}.\n</demande>`);
+    expect(avecContrat(e, 'p', 'revue de la boucle')).toBe(`p${correction}`);
+    expect(out[1]).toBe(`  1. [demande] « ${long} » — Exiger : ${long}`);
+    const preuve = `${'dossier/'.repeat(20)}absent.test.ts`;
+    ecrireRendus(repo, 'L9', { 1: { fait: true, preuve } });
+    expect(controleContrat(repo, 'L9', instantane(c)).detail).toContain(`- point 1 (« Exiger : ${long} ») : preuve introuvable au commit du run (${preuve})`);
   });
 
   it('ecrireContrat : un commit refusé (hook) lève en disant ce qui reste et comment le retirer', () => {
@@ -249,10 +275,22 @@ describe('écriture et contrôle du contrat (L1254)', () => {
     ]);
   });
 
+  it('la demande du contrat changée ou retirée par la session : refusé, même tout rendu', () => {
+    const repo = depot(), c = ecrireContrat(repo, lu([pt('un')]), () => {});
+    const k = ecrireRendus(repo, 'L9', { 1: { fait: true, preuve: 'a.txt' } });
+    expect(controleContrat(repo, 'L9', instantane(c)).ok).toBe(true);
+    for (const demande of ['la demande, en plus court', undefined]) {
+      writeFileSync(join(repo, fichierContrat('L9')), JSON.stringify({ ...k, demande })); git(repo, 'commit', '-qam', 'demande');
+      expect(controleContrat(repo, 'L9', instantane(c)).manques).toEqual([{ n: 0, texte: 'la demande', pourquoi: '« demande » changée ou retirée depuis le lancement' }]);
+    }
+  });
+
   it('contrat retiré ou illisible au commit du run : chaque point est sans rendu', () => {
     const repo = depot(), c = ecrireContrat(repo, lu([pt('un')]), () => {});
     writeFileSync(join(repo, fichierContrat('L9')), '{ pas du json'); git(repo, 'commit', '-qam', 'cassé');
     expect(controleContrat(repo, 'L9', instantane(c)).manques[0].pourquoi).toMatch(/^contrat JSON illisible/);
+    writeFileSync(join(repo, fichierContrat('L9')), '{"demande":"la demande","points":[]}'); git(repo, 'commit', '-qam', 'vidé');
+    expect(controleContrat(repo, 'L9', instantane(c)).manques).toEqual([{ n: 1, texte: 'exiger un', pourquoi: 'contrat « points » absent ou vide' }]);
     git(repo, 'rm', '-q', fichierContrat('L9')); git(repo, 'commit', '-qm', 'retiré');
     expect(controleContrat(repo, 'L9', instantane(c)).manques[0].pourquoi).toBe('contrat absent du commit du run');
   });

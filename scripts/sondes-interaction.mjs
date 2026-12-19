@@ -13,7 +13,7 @@ import { ARG_DEBOGAGE, armerGarde, couperLesEcritures, gardeDe, surveillerFenetr
 import { lireEtatSession, lireOptions, optionsBarres } from './sondes-options.mjs';
 import { classerOuverture, codeSortie, constatsClic, formater } from './sondes-rapport.mjs';
 import { SCRIPT_SONDES } from './sondes-page.mjs';
-import { constatsGeometrie, mesurerGeometrie } from './sondes-geometrie.mjs';
+import { constatsGeometrie, ecrireCapture, mesurerGeometrie } from './sondes-geometrie.mjs';
 
 export { DEFAUTS, lireEtatSession, lireOptions } from './sondes-options.mjs';
 export { classerOuverture, clicsMesures, codeSortie, constatsClic, formater, nonMesures, tousLesConstats } from './sondes-rapport.mjs';
@@ -257,11 +257,11 @@ export function refusDuNavigateur(o, e) {
   return new Error(`--storage-state ${o.session?.fichier ?? o.storageState} : refusé par le navigateur (${raison})`);
 }
 
-async function capturer(page, o, nom, pleinePage = false) {
+async function capturer(page, o, nom) {
   if (!o.captures) return undefined;
   mkdirSync(o.captures, { recursive: true });
   const chemin = join(o.captures, `${nom}.png`);
-  await page.screenshot({ path: chemin, fullPage: pleinePage });
+  await page.screenshot({ path: chemin });
   return chemin;
 }
 
@@ -445,7 +445,10 @@ export async function sonder(navigateur, url, o, parcours) {
     const repos = await s.page.evaluate((ms) => window.__sondes.sdRepos(ms), o.repos);
     // L1252 : la géométrie au repos, avant tout clic (le balayage change la page) : chevauchements et contours (scripts/sondes-geometrie.mjs)
     const geometrie = await mesurerGeometrie(s.page, o.seuil);
-    if (constatsGeometrie(geometrie).length) geometrie.capture = await capturer(s.page, o, 'geometrie', true); // pleine page : un constat sous la ligne de flottaison
+    // pleine page (un constat sous la ligne de flottaison), nommée par la taille de vue et jamais écrasée par une autre passe du même dossier
+    if (o.captures && constatsGeometrie(geometrie).length) {
+      geometrie.capture = ecrireCapture(o.captures, `geometrie-${o.largeur}x${o.hauteur}`, await s.page.screenshot({ fullPage: true }));
+    }
     const { controles, couverts, nonBalayes } = o.sansBalayage ? { controles: [], couverts: [], nonBalayes: [] } : await balayer(s);
     const parcoursMesures = await jouerParcours(s, parcours);
     await s.page.waitForTimeout(150); // une note de la garde partie à la fin est encore comptée

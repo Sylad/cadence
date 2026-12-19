@@ -188,22 +188,28 @@ is reported as not measurable at this viewport size. At most
 4. **Geometry at rest** (L1252, issue #97: three conformity reviews let the border of a group run over its mode icons), measured once,
    before any click (the sweep changes the page), in one task of the page (`scripts/sondes-geometrie.mjs`). The controls are the links,
    buttons, fields, `summary`, interactive roles and `tabindex` elements that are visible; the icons are `svg`, `img`, `role="img"`, an
-   icon font (`<i>`, Material classes), 64 px at most. What a parent's `overflow` cuts away is not measured.
-   - **overlaps**: two controls whose boxes cut each other (a control inside the other, or two inline links of the same text, are not
-     counted); each pair is a `✗` line with both boxes, e.g. `button#enregistrer « Garder » [x 16, y 16, 100×32] et …`;
+   icon font (`<i>`, Material classes), 64 px at most. What a parent's `overflow` cuts away is not measured, except by the contour of
+   that parent itself when it cuts without scrolling (`overflow: hidden` or `clip`, axis by axis): there the cut part is measured, the
+   border runs where the icon would be painted (an icon of 28 px in a group of 24 px cuts it at −4 px); a list that scrolls keeps its
+   items cut.
+   - **overlaps**: two controls whose boxes cut each other (a control inside the other is not counted; two inline controls are not
+     counted for their boxes on two neighbouring lines of a text, whose lines touch — the middle of one box is outside the height of
+     the other, WCAG 2.5.8 inline exception — but two inline `role=button` that cover each other on the same line are); each pair is a `✗` line with both boxes, e.g. `button#enregistrer « Garder » [x 16, y 16, 100×32] et …`;
    - **contours**: the border sides, the outline (with its offset) and the rings of `box-shadow` (no offset, no blur, a spread) of every
-     element, visible and not transparent, that run over a control or an icon that is not inside the element itself (`son anneau
+     element, visible and not transparent — an inline element too, line box by line box (the left side on its first box, the right
+     side on its last, unless `box-decoration-break: clone`): a bordered `span` lower than its icons runs over them — that run over a control or an icon that is not inside the element itself (`son anneau
      (box-shadow) de gauche passe sur l'icône span.alerte « Alerte » … sur 16 px (3 px d'épaisseur)`); a pair already counted as an
      overlap is not counted again as a contour;
-   - **groups with a contour**: an element with a contour closed on its 4 sides around 2 controls or icons or more; the measure line
+   - **groups with a contour**: an element with a contour closed on its 4 sides (one box: not an inline element cut on two lines) around 2 controls or icons or more; the measure line
      gives its smallest gap, from the inner edge of the contour to the box of an element inside, and names that element — negative when
      the element is on or past the contour. Groups are sorted smallest gap first.
 
    Under `mesures :`, the line `géométrie : <n> contrôle(s), <i> icône(s), <c> chevauchement(s), <t> contour(s) sur un contrôle ou une
-   icône, <g> groupe(s) à contour`, then one line per group. 30 overlaps, contours and groups at most are detailed; the counts stay
-   whole and a last line says how many are left. With `--captures`, `geometrie.png` is the full page, taken when there is a finding. A
-   page that navigates or closes during the measure gives `géométrie : non mesurée (…)`, listed with the clicks not measured: the pass
-   is partial (code 3), never « no finding ».
+   icône, <g> groupe(s) à contour`, then one line per group. Every overlap, contour and group has its line, with no cap: the 31st card
+   of a list is measured like the first. With `--captures`, `geometrie-<width>x<height>.png` is the full page, taken when there is a
+   finding; it never overwrites a capture already in the folder (another page or pass): the next one is `-2`, `-3`…, and the report
+   quotes its own path. A page that navigates or closes during the measure gives `géométrie : non mesurée (…)`, listed with the clicks
+   not measured: the pass is partial (code 3), never « no finding ».
 
 ## Thresholds
 
@@ -259,5 +265,8 @@ buttons that navigate by script, a page where every control is covered, a list r
 the border of a group of mode icons over the « Sombre » icon, a ring over an icon: three findings, code 1, the group at −6 px) and on
 `geometrie-propre.html` (tabs set at −1 px, buttons stuck together, a box drawn over a transparent input, links in a line of text, a
 button cut away by `overflow`, a check box in a `legend`: no finding, the group at 8 px); the pure part (alpha, rings, bands, the 1 px
-thickness, gaps), the cap, two pairs of namesakes, and a measure cut by a navigation (code 3) are tested without a browser.
+thickness, gaps, boxes of neighbouring lines, inline sides), 31 groups and 31 pairs with no cap, two pairs of namesakes, and a measure
+cut by a navigation (code 3) are tested without a browser. The cases of the review of 18-12 are replayed on throwaway pages: two inline
+ARIA buttons that cover each other by 20 px, a bordered `span` whose top border crosses two SVG icons, 31 bordered cards, a group in
+`overflow: hidden` lower than its icons (and lists in `overflow: auto` or `overflow-x: hidden` that keep their measure).
 The browser part is skipped, and says so, on a machine with no loadable Playwright.

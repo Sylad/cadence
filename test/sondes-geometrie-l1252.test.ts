@@ -2,11 +2,11 @@
 // désormais, au repos, les chevauchements (boîtes de deux contrôles qui se coupent) et les contours (bordure, outline, anneau de box-shadow) qui
 // passent sur une icône ou un contrôle, avec l'écart de chaque groupe à contour ; une ligne par mesure dans le compte rendu que lit l'ux-reviewer.
 import { afterAll, describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { codeSortie, DEFAUTS, formater, lancerNavigateur, nonMesures, sonder, tousLesConstats, type Rapport } from '../scripts/sondes-interaction.mjs';
-import { constatsGeometrie, lignesGeometrie, mesurerGeometrie, pures, type Bande, type Geometrie } from '../scripts/sondes-geometrie.mjs';
+import { constatsGeometrie, ecrireCapture, lignesGeometrie, mesurerGeometrie, pures, type Bande, type Geometrie } from '../scripts/sondes-geometrie.mjs';
 import { sousTempDir } from './sondes-tmp-l778.js';
 import { tempDir } from './helpers.js';
 
@@ -24,6 +24,31 @@ const BOITE = { x1: 0, y1: 0, x2: 100, y2: 40 };
 const haut = (epaisseur = 2): Bande => ({ cote: 'haut', sorte: 'bordure', epaisseur, x1: 0, y1: 0, x2: 100, y2: epaisseur });
 
 describe('L1252 — contours et écarts, sans navigateur', () => {
+  it('deux boîtes de lignes voisines sont empilées (exemption des liens dans le texte) ; deux boîtes de la même ligne, même décalées, non', () => {
+    const { sgEmpilees } = pures;
+    const a = { x1: 0, y1: 0, x2: 60, y2: 17 };
+    expect(sgEmpilees(a, { x1: 10, y1: 14, x2: 80, y2: 31 })).toBe(true); // ligne suivante, interligne 14 px pour 17 px de glyphes
+    expect(sgEmpilees({ x1: 10, y1: 14, x2: 80, y2: 31 }, a)).toBe(true); // dans les deux sens
+    expect(sgEmpilees(a, { x1: 40, y1: 0, x2: 100, y2: 17 })).toBe(false); // même ligne, 20 px de recouvrement
+    expect(sgEmpilees(a, { x1: 40, y1: 3, x2: 100, y2: 14 })).toBe(false); // même ligne, plus petit (milieu dedans)
+    expect(sgEmpilees(a, { x1: 40, y1: 0, x2: 100, y2: 30 })).toBe(false); // plus haut, milieux à 15 et 8,5, chacun dans l'autre
+    expect(sgEmpilees(a, { x1: 40, y1: 17, x2: 100, y2: 34 })).toBe(true); // bout à bout : milieu sur le bord
+  });
+
+  it('un élément en ligne sur deux lignes : gauche sur la première boîte, droite sur la dernière ; rtl l\'inverse ; clone et outline partout', () => {
+    const { sgBandesEnLigne } = pures;
+    const rects = [{ x1: 50, y1: 0, x2: 100, y2: 20 }, { x1: 0, y1: 30, x2: 40, y2: 50 }];
+    const bord = style({ borderTopWidth: '2px', borderRightWidth: '2px', borderBottomWidth: '2px', borderLeftWidth: '2px',
+      borderTopStyle: 'solid', borderRightStyle: 'solid', borderBottomStyle: 'solid', borderLeftStyle: 'solid' });
+    const cotes = (st: Record<string, string>) => sgBandesEnLigne(rects, st).map((b) => `${b.frag} ${b.sorte} ${b.cote}`);
+    expect(cotes(bord)).toEqual(['0 bordure haut', '0 bordure bas', '0 bordure gauche', '1 bordure haut', '1 bordure droite', '1 bordure bas']);
+    expect(cotes({ ...bord, direction: 'rtl' })).toEqual(['0 bordure haut', '0 bordure droite', '0 bordure bas', '1 bordure haut', '1 bordure bas', '1 bordure gauche']);
+    expect(cotes({ ...bord, boxDecorationBreak: 'clone' })).toHaveLength(8);
+    expect(cotes(style({ outlineWidth: '1px', outlineStyle: 'solid' }))).toHaveLength(8);
+    expect(cotes(style({ boxShadow: 'rgb(0, 0, 0) 0px 0px 0px 2px' }))).toHaveLength(6);
+    expect(sgBandesEnLigne([rects[0]], bord)).toHaveLength(4); // une seule boîte : les quatre côtés
+  });
+
   it('l\'opacité d\'une couleur calculée : transparent, rgba à 0, color(… / a), pourcentage, opaque', () => {
     expect(sgAlpha('transparent')).toBe(0);
     expect(sgAlpha('rgba(0, 0, 0, 0)')).toBe(0);
@@ -88,6 +113,18 @@ const rapport = (geometrie?: Geometrie, clics = true): Rapport => ({ url: 'u', l
   parcours: [], controles: clics ? [{ id: '1', nom: 'Clair', role: 'bouton', liste: false, mesure, constats: [] }] : [], ...(geometrie ? { geometrie } : {}) });
 
 describe('L1252 — le compte rendu de la géométrie, sans navigateur', () => {
+  it('une capture n\'écrase jamais une capture déjà là (deux passes dans le même dossier) : -2, -3… ; le fichier d\'avant garde ses octets', () => {
+    const dir = join(tempDir(), 'captures');
+    const a = ecrireCapture(dir, 'geometrie-390x844', Buffer.from('un'));
+    expect(a).toBe(join(dir, 'geometrie-390x844.png'));
+    expect(ecrireCapture(dir, 'geometrie-390x844', Buffer.from('deux'))).toBe(join(dir, 'geometrie-390x844-2.png'));
+    writeFileSync(join(dir, 'geometrie-390x844-3.png'), 'posé par une autre passe');
+    expect(ecrireCapture(dir, 'geometrie-390x844', Buffer.from('quatre'))).toBe(join(dir, 'geometrie-390x844-4.png'));
+    expect(readFileSync(a, 'utf8')).toBe('un');
+    expect(readFileSync(join(dir, 'geometrie-390x844-3.png'), 'utf8')).toBe('posé par une autre passe');
+    expect(ecrireCapture(dir, 'geometrie-1440x900', Buffer.from('x'))).toBe(join(dir, 'geometrie-1440x900.png'));
+  });
+
   it('une ligne ✗ par paire et par contour, nommés par leur boîte : deux paires d\'homonymes restent deux constats distincts', () => {
     const k = constatsGeometrie(G);
     expect(k.map((c) => c.type)).toEqual(['chevauchement', 'chevauchement', 'contour']);
@@ -109,15 +146,18 @@ describe('L1252 — le compte rendu de la géométrie, sans navigateur', () => {
     expect(codeSortie(rapport(vide))).toBe(0);
   });
 
-  it('une ligne de mesure par groupe, l\'écart le plus petit d\'abord ; les comptes entiers même au-delà du plafond', () => {
+  it('une ligne de mesure par groupe, l\'écart le plus petit d\'abord ; une ligne par mesure, sans plafond (revue L1252)', () => {
     expect(lignesGeometrie(G)).toEqual([
       '  géométrie : 4 contrôle(s), 2 icône(s), 2 chevauchement(s), 1 contour(s) sur un contrôle ou une icône, 1 groupe(s) à contour',
       '  groupe div.modes « Modes » [x 16, y 80, 100×28] : écart -6 px (svg dans « Sombre »), 6 élément(s) — sur ou au-delà du contour']);
-    const plein = { ...G, nChevauchements: 45, nGroupes: 12 };
-    const k = constatsGeometrie(plein);
-    expect(k.at(-1)).toMatchObject({ ou: 'géométrie', type: 'chevauchement', valeur: 43, texte: 'et 43 autre(s) chevauchement(s) non détaillé(s) (plafond 2, 45 en tout)' });
-    expect(lignesGeometrie(plein)[0]).toContain('45 chevauchement(s)');
-    expect(lignesGeometrie(plein).at(-1)).toBe('  … et 11 autre(s) groupe(s) (plafond 1)');
+    const groupes = Array.from({ length: 31 }, (_, i) => ({ ...G.groupes![0], boite: [16, 80 + 40 * i, 100, 28] as [number, number, number, number], ecart: i }));
+    const plein = { ...G, nChevauchements: 31, chevauchements: Array.from({ length: 31 }, (_, i) => ({ ...G.chevauchements![0], boiteA: [0, 40 * i, 100, 32] as [number, number, number, number] })),
+      nGroupes: 31, groupes };
+    expect(constatsGeometrie(plein).filter((c) => c.type === 'chevauchement')).toHaveLength(31);
+    expect(constatsGeometrie(plein).at(-1)!.type).toBe('contour');
+    const lignes = lignesGeometrie(plein);
+    expect(lignes).toHaveLength(32);
+    expect(lignes.at(-1)).toBe('  groupe div.modes « Modes » [x 16, y 1280, 100×28] : écart 30 px (svg dans « Sombre »), 6 élément(s)');
     expect(formater(rapport(G))).toContain('mesures :\n  géométrie : 4 contrôle(s)');
   });
 
@@ -160,9 +200,16 @@ describe.skipIf(!lance)('L1252 — une page qui se chevauche (navigateur réel)'
   it('avec --captures, la page entière est capturée quand la géométrie a un constat', async () => {
     const dir = tempDir();
     const r = await sonder(lance!.navigateur, page('chevauche'), { ...RAPIDE, captures: join(dir, 'captures') }, []);
-    expect(r.geometrie!.capture).toBe(join(dir, 'captures', 'geometrie.png'));
+    expect(r.geometrie!.capture).toBe(join(dir, 'captures', 'geometrie-1440x900.png'));
     expect(readFileSync(r.geometrie!.capture!).subarray(1, 4).toString()).toBe('PNG');
     expect(formater(r)).toContain(`  capture de la géométrie (pleine page) : ${r.geometrie!.capture}`);
+    // une seconde passe dans le même dossier (autre page, même largeur : le brief de l'ux-reviewer) n'écrase pas la capture que cite le 1er rapport
+    const avant = readFileSync(r.geometrie!.capture!);
+    const r2 = await sonder(lance!.navigateur, page('chevauche'), { ...RAPIDE, captures: join(dir, 'captures') }, []);
+    expect(r2.geometrie!.capture).toBe(join(dir, 'captures', 'geometrie-1440x900-2.png'));
+    expect(readFileSync(r.geometrie!.capture!).equals(avant)).toBe(true);
+    const r3 = await sonder(lance!.navigateur, page('chevauche'), { ...RAPIDE, largeur: 390, captures: join(dir, 'captures') }, []);
+    expect(r3.geometrie!.capture).toBe(join(dir, 'captures', 'geometrie-390x900.png'));
   }, 60000);
 
   it('sans faux constat : onglets posés à -1 px, boutons collés, case dessinée sur un input transparent, liens dans le texte, bouton rogné, légende de fieldset', async () => {
@@ -192,4 +239,105 @@ describe('L1252 — l\'ux-reviewer lit les mesures', () => {
     expect(agent).toContain('--sans-balayage');
     expect(agent).toMatch(/issue #97/);
   });
+});
+
+/** Une page jetable du navigateur réel, mesurée au repos (scénarios de la revue de L1252, rejoués tels quels). */
+const mesurerHtml = async (html: string, largeur = 1280) => {
+  type Page = { setContent(h: string): Promise<void>; close(): Promise<void> };
+  const navigateur = lance!.navigateur as { newPage(o: object): Promise<Page> };
+  const p = await navigateur.newPage({ viewport: { width: largeur, height: 800 } });
+  try {
+    await p.setContent(html);
+    return await mesurerGeometrie(p, 1);
+  } finally {
+    await p.close();
+  }
+};
+
+describe.skipIf(!lance)('L1252 — revue du 18-12 (navigateur réel)', () => {
+  it('défaut 1 : deux boutons ARIA en ligne qui se coupent de 20 px sur la même ligne sont un chevauchement ; deux liens de lignes voisines, non', async () => {
+    const g = await mesurerHtml('<span role=button tabindex=0>Annuler</span><span role=button tabindex=0 style="margin-left:-20px">Valider</span>');
+    expect([g.controles, g.nChevauchements]).toEqual([2, 1]);
+    expect(g.chevauchements![0]).toMatchObject({ a: 'span « Annuler »', b: 'span « Valider »' });
+    // deux liens en ligne côte à côte, sans se couper : rien
+    expect((await mesurerHtml('<a href="#a">Annuler</a> <a href="#b">Valider</a>')).nChevauchements).toBe(0);
+    // l'exemption reste : deux liens de deux lignes d'un texte serré dont les boîtes se touchent
+    const texte = await mesurerHtml('<p style="width:120px;line-height:1;font:14px sans-serif">Voir <a href="#c">les conditions générales</a> et '
+      + '<a href="#d">la politique de confidentialité</a> du service.</p>');
+    expect(texte.nChevauchements).toBe(0);
+  }, 60000);
+
+  it('défaut 2 : la bordure d\'un span en ligne qui traverse deux icônes SVG est un contour sur chacune, et le span un groupe à écart négatif', async () => {
+    const g = await mesurerHtml('<span style="border:2px solid"><svg width="28" height="32"><rect width="28" height="32"/></svg>'
+      + '<svg width="28" height="32"><circle cx="14" cy="16" r="13"/></svg></span>');
+    expect(g.icones).toBe(2);
+    // le span est peint de y 23 à 46, les icônes de 8 à 40 (marge du body 8 px, bordure 2 px) : la bordure du haut les traverse, celle du bas passe dessous
+    expect(g.traversees!.map((t) => `${t.cote} ${t.boiteCible.join(',')} ${t.epaisseur}`)).toEqual(['haut 10,8,28,32 2', 'haut 38,8,28,32 2']);
+    expect(g.traversees!.every((t) => t.sorte === 'bordure' && t.contour === 'span')).toBe(true);
+    expect(g.nGroupes).toBe(1);
+    expect(g.groupes![0].ecart).toBeLessThan(0);
+    // un span en ligne sans bordure, ou dont la bordure passe au-dessus des icônes (icônes plus basses que le texte), n'a pas de contour
+    expect((await mesurerHtml('<span><svg width="28" height="32"><rect width="28" height="32"/></svg><svg width="28" height="32"></svg></span>')).nTraversees).toBe(0);
+    const fines = await mesurerHtml('<span style="border:2px solid;font:14px sans-serif;line-height:1">a <svg width="10" height="10" style="vertical-align:middle"></svg>'
+      + ' <svg width="10" height="10" style="vertical-align:middle"></svg> b</span>');
+    expect([fines.nTraversees, fines.nGroupes], JSON.stringify(fines)).toEqual([0, 1]);
+    expect(fines.groupes![0].ecart).toBeGreaterThan(0);
+  }, 60000);
+
+  it('défaut 2 : un lien en ligne coupé sur deux lignes a sa bordure gauche sur la première boîte, la droite sur la dernière (box-decoration-break: slice)', async () => {
+    const g = await mesurerHtml('<p style="width:80px;font:14px sans-serif;line-height:3">x <a href="#a" style="border:2px solid">un lien assez long</a></p>');
+    expect([g.nChevauchements, g.nTraversees, g.nGroupes]).toEqual([0, 0, 0]);
+  }, 60000);
+
+  it('un span bordé autour de deux icônes, coupé sur deux lignes, n\'est pas un groupe (pas de contour fermé) ; ses bordures restent mesurées', async () => {
+    const g = await mesurerHtml('<p style="width:70px;font:14px sans-serif;line-height:3;margin:20px">x <span style="border:2px solid">'
+      + '<svg width="12" height="12"></svg> un mot <svg width="12" height="12"></svg></span></p>');
+    expect([g.icones, g.nGroupes, g.nTraversees]).toEqual([2, 0, 0]);
+    const une = await mesurerHtml('<p style="width:400px;font:14px sans-serif;line-height:3;margin:20px">x <span style="border:2px solid">'
+      + '<svg width="12" height="12"></svg> un mot <svg width="12" height="12"></svg></span></p>');
+    expect([une.icones, une.nGroupes]).toEqual([2, 1]);
+  }, 60000);
+
+  it('défaut 3 : 31 cartes bordées à deux actions : 31 lignes de groupe, aucune ligne « plafond »', async () => {
+    const g = await mesurerHtml('<div style="border:1px solid"><button>Voir</button><button>Modifier</button></div>'.repeat(31));
+    expect([g.nGroupes, g.groupes!.length]).toEqual([31, 31]);
+    const lignes = lignesGeometrie(g);
+    expect(lignes.filter((l) => l.startsWith('  groupe div'))).toHaveLength(31);
+    expect(lignes.join('\n')).not.toContain('plafond');
+  }, 60000);
+
+  it('défaut 3 : 31 paires de boutons qui se coupent : 31 lignes ✗, aucune ligne « plafond »', async () => {
+    const g = await mesurerHtml(('<div style="position:relative;height:40px"><button style="position:absolute;left:0;width:100px">A</button>'
+      + '<button style="position:absolute;left:80px;width:100px">B</button></div>').repeat(31));
+    expect([g.nChevauchements, g.chevauchements!.length]).toEqual([31, 31]);
+    expect(constatsGeometrie(g)).toHaveLength(31);
+  }, 60000);
+
+  it('mineur : un groupe en overflow:hidden dont les icônes de 28 px dépassent ses 24 px : écart négatif, « sur ou au-delà du contour »', async () => {
+    const grp = (h: number) => `<div class="grp" role="group" aria-label="Modes" style="display:inline-flex;height:${h}px;overflow:hidden;border:2px solid;border-radius:6px;margin:16px">`
+      + '<button aria-label="Clair" style="border:0;padding:0;width:28px;height:28px"><svg width="28" height="28"></svg></button>'
+      + '<button aria-label="Sombre" style="border:0;padding:0;width:28px;height:28px"><svg width="28" height="28"></svg></button></div>';
+    const coupe = await mesurerHtml(grp(24));
+    expect(coupe.groupes).toHaveLength(1);
+    expect(coupe.groupes![0].ecart).toBe(-4); // 24 px de contenu, 28 px d'icônes posées en haut : 4 px sous le bord intérieur du bas
+    expect(lignesGeometrie(coupe).join('\n')).toContain('— sur ou au-delà du contour');
+    // la bordure du bas coupe les deux icônes (et les deux boutons) : le bord du groupe passe là où elles sont peintes jusqu'au rognage
+    expect(coupe.traversees!.filter((t) => t.quoi === 'icône').map((t) => [t.cote, t.cible])).toEqual([['bas', 'svg dans « Clair »'], ['bas', 'svg dans « Sombre »']]);
+    const large = await mesurerHtml(grp(36));
+    expect(large.groupes![0].ecart).toBe(0); // 36 px de haut, 28 px d'icônes, en haut du contenu : posées sur le bord, pas au-delà
+    expect(lignesGeometrie(large).join('\n')).not.toContain('au-delà');
+    expect(large.nTraversees).toBe(0);
+    // une liste qui défile (overflow:auto) garde ses éléments hors de la vue rognés : pas d'écart de -1000 px
+    const liste = await mesurerHtml('<div style="height:60px;overflow:auto;border:1px solid;padding:4px">'
+      + '<button style="display:block;height:30px">Un</button>'.repeat(40) + '</div>');
+    expect(liste.groupes![0].ecart).toBeGreaterThanOrEqual(0);
+    expect(liste.nTraversees).toBe(0);
+    // coupée en largeur, qui défile en hauteur (overflow-x:hidden, overflow-y:auto) : la hauteur reste rognée, seule la largeur coupe
+    const mixte = await mesurerHtml('<div style="height:60px;overflow-x:hidden;overflow-y:auto;border:1px solid;padding:4px">'
+      + '<button style="display:block;height:30px">Un</button>'.repeat(40) + '</div>');
+    expect([mixte.groupes![0].ecart >= 0, mixte.nTraversees]).toEqual([true, 0]);
+    const large2 = await mesurerHtml('<div style="width:100px;overflow-x:hidden;overflow-y:auto;border:1px solid">'
+      + '<button style="display:block;width:140px">Un</button><button style="display:block;width:60px">Deux</button></div>');
+    expect(large2.groupes![0]).toMatchObject({ ecart: -40, proche: 'button « Un »' });
+  }, 60000);
 });

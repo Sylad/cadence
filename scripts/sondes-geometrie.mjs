@@ -4,6 +4,9 @@
 // recopiées avec elles. sgAlpha, sgAnneaux, sgBandes, sgCroise et sgEcart ne touchent pas au DOM : testées aussi sans navigateur.
 // La partie Node rend les constats et les lignes du compte rendu. Méthode et seuils : docs/sondes-interaction.md#4-geometry-at-rest.
 
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 /** Ce qu'on peut cliquer ou remplir : une cible au sens de WCAG 2.5.8. */
 const CIBLES = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=checkbox],[role=radio],[role=switch],'
   + '[role=tab],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[role=option],[role=slider],[role=combobox],[role=textbox],'
@@ -13,8 +16,6 @@ const ICONES = 'svg,img,[role=img],i,.material-icons,.material-icons-outlined,.m
 const LIGATURES = '.material-icons,.material-icons-outlined,.material-symbols-outlined,.material-symbols-rounded,.material-symbols-sharp';
 /** Au-delà de ce côté (px), une image n'est plus une icône (une photo pleine largeur dans une carte bordée n'est pas mesurée). */
 const ICONE_MAX = 64;
-/** Les lignes de chaque sorte au plus dans le compte rendu ; les comptes restent entiers. */
-export const PLAFOND = 30;
 
 const COTES = [['haut', 'Top'], ['droite', 'Right'], ['bas', 'Bottom'], ['gauche', 'Left']];
 
@@ -128,23 +129,30 @@ function sgVu(el) {
  * La zone où l'élément est peint : l'intersection des boîtes de remplissage de ses ancêtres qui ne laissent pas déborder, axe par axe (html et body
  * exceptés : leur overflow passe à la fenêtre ; un élément fixe échappe à ceux d'au-dessus).
  */
-function sgClip(el) {
+function sgClip(el, sauf = null) {
   const c = { x1: -Infinity, y1: -Infinity, x2: Infinity, y2: Infinity };
   let fixe = getComputedStyle(el).position === 'fixed';
   for (let a = el.parentElement; a && a !== document.body && a !== document.documentElement && !fixe; a = a.parentElement) {
     const st = getComputedStyle(a);
     fixe = st.position === 'fixed';
     const r = a.getBoundingClientRect();
-    if (st.overflowX !== 'visible') {
+    // `sauf` : le groupe dont on mesure le contour ; ce qu'il rogne sans défiler (hidden, clip) est coupé par son bord, et compte (revue L1252)
+    const rogne = (o) => o !== 'visible' && !(a === sauf && sgCoupeSansDefiler(o));
+    if (rogne(st.overflowX)) {
       c.x1 = Math.max(c.x1, r.left + parseFloat(st.borderLeftWidth));
       c.x2 = Math.min(c.x2, r.right - parseFloat(st.borderRightWidth));
     }
-    if (st.overflowY !== 'visible') {
+    if (rogne(st.overflowY)) {
       c.y1 = Math.max(c.y1, r.top + parseFloat(st.borderTopWidth));
       c.y2 = Math.min(c.y2, r.bottom - parseFloat(st.borderBottomWidth));
     }
   }
   return c;
+}
+
+/** Un overflow qui coupe sans défiler : ce qui dépasse n'est pas atteignable, il est perdu au bord du conteneur. */
+function sgCoupeSansDefiler(o) {
+  return o === 'hidden' || o === 'clip';
 }
 
 function sgCouper(b, c) {
@@ -216,11 +224,12 @@ function sgCollecter() {
   return { cibles, icones };
 }
 
-/** La plus grande coupe entre deux listes de boîtes, ou null. */
-function sgCoupe(as, bs) {
+/** La plus grande coupe entre deux listes de boîtes, ou null ; `exempte(a, b)` écarte une paire de boîtes. */
+function sgCoupe(as, bs, exempte = null) {
   let pire = null;
   for (const a of as) {
     for (const b of bs) {
+      if (exempte && exempte(a, b)) continue;
       const l = Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1);
       const h = Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1);
       if (l > 0 && h > 0 && (!pire || l * h > pire.l * pire.h)) pire = { l, h };
@@ -229,15 +238,27 @@ function sgCoupe(as, bs) {
   return pire;
 }
 
-/** Les paires de contrôles sans lien de parenté dont les boîtes se coupent sur plus de `seuil` px dans les deux sens ; deux liens dans le texte en sont exemptés (WCAG 2.5.8). */
+/**
+ * Deux boîtes de deux lignes voisines d'un texte : le milieu de l'une est hors de la hauteur de l'autre. Deux contrôles en ligne ainsi empilés se
+ * touchent par l'interligne (exemption « inline » de WCAG 2.5.8) ; sur la même ligne, leurs milieux sont chacun dans la hauteur de l'autre.
+ */
+function sgEmpilees(a, b) {
+  const hors = (r, s) => (s.y1 + s.y2) / 2 <= r.y1 || (s.y1 + s.y2) / 2 >= r.y2;
+  return hors(a, b) || hors(b, a);
+}
+
+/**
+ * Les paires de contrôles sans lien de parenté dont les boîtes se coupent sur plus de `seuil` px dans les deux sens. Deux contrôles en ligne n'en
+ * sont exemptés que pour leurs boîtes de deux lignes voisines (sgEmpilees) : sur une même ligne, deux boutons ARIA qui se couvrent comptent (revue L1252).
+ */
 function sgChevauchements(cibles, seuil) {
   const out = [];
   for (let i = 0; i < cibles.length; i++) {
     for (let j = i + 1; j < cibles.length; j++) {
       const a = cibles[i];
       const b = cibles[j];
-      if ((a.enLigne && b.enLigne) || a.el.contains(b.el) || b.el.contains(a.el)) continue;
-      const x = sgCoupe(a.boites, b.boites);
+      if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+      const x = sgCoupe(a.boites, b.boites, a.enLigne && b.enLigne ? sgEmpilees : null);
       if (x && x.l > seuil && x.h > seuil) {
         out.push({ elA: a.el, elB: b.el, a: sgDecrire(a.el), boiteA: sgBoite(sgUnion(a.boites)), b: sgDecrire(b.el), boiteB: sgBoite(sgUnion(b.boites)),
           largeur: sgArrondi(x.l), hauteur: sgArrondi(x.h) });
@@ -295,40 +316,84 @@ function sgGroupe(el, bandes, voisines) {
   return { groupe: sgDecrire(el), boite: sgBoite(sgUnion(sgBoites(el))), ecart: sgArrondi(ecart), proche: sgDecrire(proche.el), membres: membres.length };
 }
 
-/** Les bandes peintes du contour d'un élément, rognées par ses ancêtres ; [] pour un élément sans contour, invisible, en ligne ou d'un svg. */
-function sgContourDe(el) {
-  if (el.ownerSVGElement) return [];
-  const st = getComputedStyle(el);
-  if (st.display === 'inline' || st.display === 'contents' || st.display === 'none') return [];
-  const r = el.getBoundingClientRect();
-  const tracees = sgBandes({ x1: r.left, y1: r.top, x2: r.right, y2: r.bottom }, st);
-  if (!tracees.length || !sgVu(el)) return [];
-  const clip = sgClip(el);
-  return sgBoites(el, clip).length ? sgRogner(tracees, clip) : [];
+/**
+ * Les bandes d'un élément en ligne, une boîte par ligne (`rects`, de getClientRects) : par défaut (box-decoration-break: slice), la bordure et
+ * l'anneau de gauche ne sont peints que sur la première boîte, ceux de droite sur la dernière (l'inverse en rtl) ; `clone` les peint sur chacune.
+ * Chaque bande porte le numéro de sa boîte (`frag`).
+ */
+function sgBandesEnLigne(rects, st) {
+  const clone = (st.boxDecorationBreak || st.webkitBoxDecorationBreak) === 'clone';
+  const rtl = st.direction === 'rtl';
+  const out = [];
+  rects.forEach((r, i) => {
+    const premiere = i === (rtl ? rects.length - 1 : 0);
+    const derniere = i === (rtl ? 0 : rects.length - 1);
+    for (const b of sgBandes(r, st)) {
+      const coupee = b.sorte !== 'outline' && !clone && ((b.cote === 'gauche' && !premiere) || (b.cote === 'droite' && !derniere));
+      if (!coupee) out.push({ ...b, frag: i });
+    }
+  });
+  return out;
 }
 
-/** Les contours de la page : chaque passage d'un contour sur un contrôle ou une icône, et l'écart de chaque groupe. Un élément en ligne n'a pas de contour mesuré. */
+/**
+ * Les bandes peintes du contour d'un élément, rognées par ses ancêtres, et son nombre de boîtes (une par ligne pour un élément en ligne : un span
+ * bordé autour d'icônes plus hautes que le texte a son contour mesuré, revue L1252) ; aucune bande pour un élément sans contour, invisible ou d'un svg.
+ */
+function sgContourDe(el) {
+  const rien = { bandes: [], fragments: 0 };
+  if (el.ownerSVGElement) return rien;
+  const st = getComputedStyle(el);
+  if (st.display === 'contents' || st.display === 'none') return rien;
+  const rects = st.display === 'inline'
+    ? [...el.getClientRects()].map((r) => ({ x1: r.left, y1: r.top, x2: r.right, y2: r.bottom }))
+    : [(({ left, top, right, bottom }) => ({ x1: left, y1: top, x2: right, y2: bottom }))(el.getBoundingClientRect())];
+  const tracees = sgBandesEnLigne(rects, st);
+  if (!tracees.length || !sgVu(el)) return rien;
+  const clip = sgClip(el);
+  return sgBoites(el, clip).length ? { bandes: sgRogner(tracees, clip), fragments: rects.length } : rien;
+}
+
+/**
+ * Une cible telle que la voit le contour de `el` : si `el` rogne sans défiler (overflow hidden ou clip) et la contient, ses boîtes ne sont pas
+ * rognées par `el` — ce qui dépasse est coupé par le bord du contour, à mesurer (revue L1252) ; une liste qui défile garde ses éléments rognés.
+ */
+function sgVueDe(el, t) {
+  const st = getComputedStyle(el);
+  if (!el.contains(t.el) || !(sgCoupeSansDefiler(st.overflowX) || sgCoupeSansDefiler(st.overflowY))) return t;
+  const boites = sgBoites(t.el, sgClip(t.el, el));
+  return { ...t, boites, contenu: t.icone ? boites : sgContenu(t.el, boites) };
+}
+
+/** Ce qu'un contour fait à ses voisines : un passage par contrôle ou icône traversé, et l'écart du groupe s'il n'a qu'une boîte. */
+function sgContourSur(el, bandes, fragments, voisines, seuil) {
+  const contour = { contour: sgDecrire(el), boiteContour: sgBoite(sgUnion(sgBoites(el))) };
+  const traversees = [];
+  for (const t of voisines) {
+    const p = sgPassage(bandes, t, seuil);
+    if (p) traversees.push({ ...contour, quoi: t.icone ? 'icône' : 'contrôle', cible: sgDecrire(t.el), boiteCible: sgBoite(sgUnion(t.boites)), ...p });
+  }
+  return { traversees, groupe: fragments === 1 ? sgGroupe(el, bandes, voisines) : null };
+}
+
+/** Les contours de la page : chaque passage d'un contour sur un contrôle ou une icône, et l'écart de chaque groupe (contour d'une seule boîte). */
 function sgContours(cibles, icones, seuil, deja) {
   const toutes = [...cibles, ...icones];
   const traversees = [];
   const groupes = [];
   for (const el of document.body.querySelectorAll('*')) {
-    const bandes = sgContourDe(el);
+    const { bandes, fragments } = sgContourDe(el);
     if (!bandes.length) continue;
-    const voisines = sgVoisines(el, toutes, deja);
-    const contour = { contour: sgDecrire(el), boiteContour: sgBoite(sgUnion(sgBoites(el))) };
-    for (const t of voisines) {
-      const p = sgPassage(bandes, t, seuil);
-      if (p) traversees.push({ ...contour, quoi: t.icone ? 'icône' : 'contrôle', cible: sgDecrire(t.el), boiteCible: sgBoite(sgUnion(t.boites)), ...p });
-    }
-    const g = sgGroupe(el, bandes, voisines);
-    if (g) groupes.push(g);
+    const voisines = sgVoisines(el, toutes, deja).map((t) => sgVueDe(el, t));
+    const r = sgContourSur(el, bandes, fragments, voisines, seuil);
+    traversees.push(...r.traversees);
+    if (r.groupe) groupes.push(r.groupe);
   }
   return { traversees, groupes };
 }
 
 /** Toute la mesure, en une seule tâche de la page : ce qui est lu est un même état du DOM, même si la page change à la minuterie. */
-function sgMesurer(seuil, plafond) {
+function sgMesurer(seuil) {
   const { cibles, icones } = sgCollecter();
   const chevauchements = sgChevauchements(cibles, seuil);
   const deja = new Map();
@@ -341,18 +406,20 @@ function sgMesurer(seuil, plafond) {
   groupes.sort((a, b) => a.ecart - b.ecart);
   return {
     controles: cibles.length, icones: icones.length, nChevauchements: chevauchements.length, nTraversees: traversees.length, nGroupes: groupes.length,
-    chevauchements: chevauchements.slice(0, plafond), traversees: traversees.slice(0, plafond), groupes: groupes.slice(0, plafond),
+    // une ligne par mesure, sans plafond : la 31e carte d'une liste a sa ligne comme la première (revue L1252)
+    chevauchements, traversees, groupes,
   };
 }
 
-const FONCTIONS = [sgArrondi, sgAlpha, sgOmbres, sgOmbre, sgAnneaux, sgBande, sgBandes, sgCroise, sgEcart, sgVu, sgClip, sgCouper, sgBoites, sgContenu, sgUnion,
-  sgNom, sgDecrire, sgBoite, sgEstIcone, sgCollecter, sgCoupe, sgChevauchements, sgVoisines, sgRogner, sgPassage, sgGroupe, sgContourDe, sgContours, sgMesurer];
+const FONCTIONS = [sgArrondi, sgAlpha, sgOmbres, sgOmbre, sgAnneaux, sgBande, sgBandes, sgCroise, sgEcart, sgVu, sgClip, sgCoupeSansDefiler, sgCouper,
+  sgBoites, sgContenu, sgUnion, sgNom, sgDecrire, sgBoite, sgEstIcone, sgCollecter, sgCoupe, sgEmpilees, sgChevauchements, sgVoisines, sgRogner,
+  sgPassage, sgGroupe, sgBandesEnLigne, sgContourDe, sgVueDe, sgContourSur, sgContours, sgMesurer];
 
 /** Les fonctions pures, pour les tests sans navigateur : les mêmes que celles recopiées dans la page. */
-export const pures = { sgAlpha, sgAnneaux, sgBandes, sgCroise, sgEcart, sgRogner, sgCouper };
+export const pures = { sgAlpha, sgAnneaux, sgBandes, sgBandesEnLigne, sgCroise, sgEcart, sgEmpilees, sgRogner, sgCouper };
 
 /** L'expression évaluée dans la page : les constantes, les fonctions, puis la mesure. */
-export function scriptGeometrie(seuil, plafond = PLAFOND) {
+export function scriptGeometrie(seuil) {
   return `(() => {
 const CIBLES = ${JSON.stringify(CIBLES)};
 const ICONES = ${JSON.stringify(ICONES)};
@@ -360,7 +427,7 @@ const LIGATURES = ${JSON.stringify(LIGATURES)};
 const ICONE_MAX = ${ICONE_MAX};
 const COTES = ${JSON.stringify(COTES)};
 ${FONCTIONS.map((f) => f.toString()).join('\n')}
-return sgMesurer(${Number(seuil)}, ${Number(plafond)});
+return sgMesurer(${Number(seuil)});
 })()`;
 }
 
@@ -368,11 +435,29 @@ return sgMesurer(${Number(seuil)}, ${Number(plafond)});
  * La mesure sur la page ouverte, au repos, avant tout clic. Une page qui navigue ou se ferme pendant la mesure ne la rend pas : la géométrie est
  * alors « non mesurée » (passe partielle), jamais « aucun constat ».
  */
-export async function mesurerGeometrie(page, seuil, plafond = PLAFOND) {
+export async function mesurerGeometrie(page, seuil) {
   try {
-    return await page.evaluate(scriptGeometrie(seuil, plafond));
+    return await page.evaluate(scriptGeometrie(seuil));
   } catch (e) {
     return { nonMesure: `mesure interrompue : ${String(e?.message ?? e).split('\n')[0]}` };
+  }
+}
+
+/**
+ * Écrit une capture `<base>.png` dans `dossier` sans jamais écraser une capture déjà là : l'ux-reviewer passe le même dossier à chaque page et
+ * largeur, et un rapport déjà écrit cite sa capture (revue L1252) ; prise, la suivante est `<base>-2.png`, puis -3… (`wx` : même entre deux
+ * passes qui écrivent en même temps). Rend le chemin écrit.
+ */
+export function ecrireCapture(dossier, base, octets) {
+  mkdirSync(dossier, { recursive: true });
+  for (let n = 1; ; n++) {
+    const chemin = join(dossier, `${base}${n > 1 ? `-${n}` : ''}.png`);
+    try {
+      writeFileSync(chemin, octets, { flag: 'wx' });
+      return chemin;
+    } catch (e) {
+      if (e?.code !== 'EEXIST') throw e;
+    }
   }
 }
 
@@ -390,11 +475,7 @@ export function constatsGeometrie(g) {
     out.push({ ou: `contour de ${t.contour} ${boite(t.boiteContour)}`, type: 'contour', valeur: t.longueur,
       texte: `${SORTE_DE[t.sorte]} ${COTE_DE[t.cote]} passe sur ${QUOI_DE[t.quoi]} ${t.cible} ${boite(t.boiteCible)} sur ${t.longueur} px (${t.epaisseur} px d'épaisseur)` });
   }
-  // au-delà du plafond, un constat de plus porte le reste : le compte entier est dans la ligne « géométrie » des mesures
-  const reste = (n, liste, type, quoi) => (n > liste.length ? [{ ou: 'géométrie', type, valeur: n - liste.length,
-    texte: `et ${n - liste.length} autre(s) ${quoi} non détaillé(s) (plafond ${liste.length}, ${n} en tout)` }] : []);
-  return [...out, ...reste(g.nChevauchements ?? 0, g.chevauchements ?? [], 'chevauchement', 'chevauchement(s)'),
-    ...reste(g.nTraversees ?? 0, g.traversees ?? [], 'contour', 'contour(s) sur un contrôle ou une icône')];
+  return out;
 }
 
 /** Les lignes de mesure : les comptes, puis une ligne par groupe à contour (écart le plus petit d'abord), constat ou non. Pur. */
@@ -404,7 +485,6 @@ export function lignesGeometrie(g) {
   const out = [`  géométrie : ${g.controles} contrôle(s), ${g.icones} icône(s), ${g.nChevauchements} chevauchement(s), ${g.nTraversees} contour(s) sur un contrôle ou une icône, `
     + `${g.nGroupes} groupe(s) à contour`];
   for (const p of g.groupes) out.push(`  groupe ${p.groupe} ${boite(p.boite)} : écart ${p.ecart} px (${p.proche}), ${p.membres} élément(s)${p.ecart < 0 ? ' — sur ou au-delà du contour' : ''}`);
-  if (g.nGroupes > g.groupes.length) out.push(`  … et ${g.nGroupes - g.groupes.length} autre(s) groupe(s) (plafond ${g.groupes.length})`);
   if (g.capture) out.push(`  capture de la géométrie (pleine page) : ${g.capture}`);
   return out;
 }

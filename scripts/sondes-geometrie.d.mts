@@ -17,15 +17,17 @@ export interface Geometrie {
   capture?: string;
 }
 export interface ConstatGeometrie { ou: string; type: 'chevauchement' | 'contour'; valeur: number; texte: string }
-export const PLAFOND: number;
 export const pures: {
   sgAlpha(c: string): number;
   sgAnneaux(bs: string): Array<{ x: number; y: number; flou: number; etendue: number; inset: boolean; alpha: number }>;
   sgBandes(b: Boite, st: Record<string, string>): Bande[];
+  sgBandesEnLigne(rects: Boite[], st: Record<string, string>): Array<Bande & { frag: number }>;
+  sgEmpilees(a: Boite, b: Boite): boolean;
   sgCroise(bande: Bande, r: Boite, seuil: number): { longueur: number; epaisseur: number } | null;
   sgEcart(bande: Bande, r: Boite): number;
 };
-export function scriptGeometrie(seuil: number, plafond?: number): string;
-export function mesurerGeometrie(page: unknown, seuil: number, plafond?: number): Promise<Geometrie>;
+export function scriptGeometrie(seuil: number): string;
+export function mesurerGeometrie(page: unknown, seuil: number): Promise<Geometrie>;
 export function constatsGeometrie(g: Geometrie | undefined): ConstatGeometrie[];
+export function ecrireCapture(dossier: string, base: string, octets: Uint8Array): string;
 export function lignesGeometrie(g: Geometrie | undefined): string[];

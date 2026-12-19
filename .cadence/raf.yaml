@@ -7141,6 +7141,7 @@ lots:
       - { date: 2026-12-18, text: "18-12 12 h 05 (lead) : le revert 56a6a18 est partiel — la section « ## Projet en pause (L1117, D-59, revue) » de .cadence/carte.md (l. 1059) est restée sur main alors que son code est retiré. La reprise doit la mettre d'accord avec ce qu'elle livre (ou la retirer) ; la revue le vérifie. La livraison de cadence attend la revue conforme de cette reprise (garde pre-push, L1246)." }
       - { date: 2026-12-18, text: "abandonné : Mis de côté le 18-12 16 h 35 (accord de Sylvain « Oui, publie ») : neutre sur main (commits annulés), il retenait la mise en service et la publication de 33 commits depuis le 13-12. Travail repris dans L1257." }
     finished: 2026-12-18
+    review: { date: 2026-12-19, verdict: "conforme — lot abandonné, effet nul sur main : a9327636c annule exactement a362de6bd, 56a6a1821 annule 2967791d3 (lignes comparées par le lead le 19-12 ; le reste de carte.md est déjà retiré)", commit: a9327636c4895cfde446eb9de2e1f9c9989ae23d, time: "12:28", instant: "2026-12-19T11:28:45.979Z" }
   - id: L1118
     title: "Lister les projets du dossier et leur état (en pause, en cours, fini) sans le panneau /hud lots : une commande, par exemple cadence projets, qui lit la liste priority: et l'état de pause de L1117 (D-60)"
     status: done
@@ -7932,11 +7933,14 @@ lots:
     finished: 2026-12-17
   - id: L1224
     title: "Issue #87 (compte pro) : cadence run --fond — fond-<id>.log ne dit rien après le démarrage. Critères : un battement toutes les 10 min dans le journal (dernier commit, commande en cours et sa durée) ; cadence run --liste marque ⚠ un run sans battement ni commit depuis 30 min ; test ; commit « Refs #87 »."
-    status: todo
+    status: done
     estimate: 0.25
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : src/,v2/src/run/,test/" }
+    started: 2026-12-19
+    review: { date: 2026-12-19, verdict: "conforme — revue auto du 19-12 sur 6f3ba2753 (1 défaut hors usage normal) ; report à la main par le lead (conflit sur 2 lignes d'import de v2/src/run/cli.ts), porte complète verte sur 0116e4091", commit: b0c122efa44f053e6ea0b8211bd85a3ae1a3e102, time: "12:28", instant: "2026-12-19T11:28:42.223Z" }
+    finished: 2026-12-19
   - id: L1225
     title: "Issue #88 (compte pro) : la skill lead (mode salon) cite cadence lead tour --court, que la CLI refuse. Critère : skill et CLI d'accord (option ajoutée si le salon en a besoin, sinon la skill corrigée) ; un test qui vérifie que chaque option de lead tour citée par les skills existe ; commit « Refs #88 »."
     status: done
@@ -8013,11 +8017,14 @@ lots:
     finished: 2026-12-18
   - id: L1233
     title: "Suite de L1224 (preuve Codex vraie au rejeu du 18-12) : scripts/battement-run.mjs:64 — un run --fond --sans-integration lancé en HEAD détachée (depuis un tag) compare HEAD à lui-même et ignore les commits du run, d'où une fausse alerte de silence. Comparer au sha de départ enregistré. Test : le scénario de .cadence/revues/cadence-L1224.md et la famille voisine (branche supprimée, worktree sur sha)."
-    status: todo
+    status: done
     estimate: 0.125
     created: 2026-12-18
     notes:
       - { date: 2026-12-18, text: "fichiers : scripts/battement-run.mjs, test/" }
+    started: 2026-12-19
+    review: { date: 2026-12-19, verdict: "conforme — revue auto du 19-12 sur 6f3ba2753 (1 défaut hors usage normal) ; report à la main par le lead (conflit sur 2 lignes d'import de v2/src/run/cli.ts), porte complète verte sur 0116e4091", commit: 0116e4091c98c126c5e0ae8b046ff18d9f83d39d, time: "12:28", instant: "2026-12-19T11:28:44.426Z" }
+    finished: 2026-12-19
   - id: L1234
     title: "#91 (pro) : cadence run n'ajoute plus à chaque passe le coût cumulé d'une session reprise (total_cost_usd est cumulatif : ajouter l'écart, pas le total) — L300 noté 43,07 $ pour ≈ 14,6 $ ; part d'escalade et escalationCostCap justes ; test : deux passes d'une même session"
     status: done

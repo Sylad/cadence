@@ -8280,6 +8280,7 @@ lots:
     created: 2026-12-19
     notes:
       - { date: 2026-12-19, text: "19-12 15 h 25 : deux rouges de plus, même cause (gh run 50496211087, Node 24, ad537dbcb) : v2/test/sauvegarde-run-l1227.test.ts:218 (déjà cité) et test/salle-mouvement-l1126.test.ts:216, NON cité dans le titre (écart 3,59 px pour 1,58 : positions lues dans un navigateur ralenti). À vérifier à la revue : ce second test est-il corrigé aussi ?" }
+      - { date: 2026-12-19, text: "19-12 15 h 37 : la passe rendue (dark-blue/L1270) ne touche pas test/salle-mouvement-l1126.test.ts ; à couvrir dans la correction." }
   - id: L1271
     title: "Hook pipe : au lieu de refuser « raf …, tsc, vitest, push | tail », réécrire la commande avec « set -o pipefail; » devant (updatedInput du hook PreToolUse) et le dire en une ligne ; refuser seulement si la réécriture est impossible ; --help ne compte pas comme une porte. Vécu : 12 refus du lead en 7 jours, chacun rejoué à la main avec ce même préfixe (D-113)"
     status: todo

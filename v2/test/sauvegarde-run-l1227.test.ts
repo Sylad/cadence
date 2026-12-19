@@ -1,5 +1,5 @@
-import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -182,22 +182,45 @@ describe('le commit de sauvegarde (L1227)', () => {
 describe('l\'enveloppe de la session commite à T-avantMs et avant SIGTERM, et le dit au journal (L1227)', { timeout: 60_000 }, () => {
   // L'exécuteur dans un vrai processus : sa sortie d'erreur est le journal (fd 3 de l'enveloppe).
   const TS = join(import.meta.dirname, 'fond', 'ts.mjs'), CLAUDE = pathToFileURL(join(import.meta.dirname, '..', 'src', 'session', 'claude.ts')).href;
-  function lancer(repo: string, fauxClaude: string, delaiMs: number, avantMs: number) {
+  const VRAI = (c: string) => execFileSync('bash', ['-c', `command -v ${c}`], { encoding: 'utf8' }).trim();
+  /**
+   * L1270 : l'horloge du minuteur est posée par le test. La CI de main a vu une session finie suivie du commit T-2 s (gh run 50484571859 :
+   * « expected 'sauvegarde du travail (T-2 s) : commit f44c85e2222d sur refs/cadence/sauvegardes/L284 (1 fichier(s))…' not to contain… ») ; le test
+   * misait sur 2 s réelles (sleep 2.5 contre un minuteur de 2 s, puis une attente de 2,5 s). Ici, un `sleep` en tête du PATH : appelé avec les
+   * secondes du minuteur, il note son pid dans `minuteur.pid` et rend la main quand le fichier `top` existe ; tout autre sleep est le vrai.
+   * Avec `lent`, un `setsid` qui retient le lancement du minuteur (pid noté dans `setsid.pid`) jusqu'au fichier `go` : une machine chargée.
+   */
+  function horloge(minuteurS: number, lent = false) {
+    const dir = dossierTemp('horloge-'), bin = join(dir, 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'sleep'), `#!/bin/bash\nif [ "$1" = ${minuteurS} ]; then echo $$ > ${dir}/minuteur.pid; until [ -e ${dir}/top ]; do ${VRAI('sleep')} 0.02; done; exit 0; fi\n`
+      + `exec ${VRAI('sleep')} "$@"\n`);
+    if (lent) writeFileSync(join(bin, 'setsid'), `#!/bin/bash\nif [ "$1" = bash ]; then echo $$ > ${dir}/setsid.pid; until [ -e ${dir}/go ]; do ${VRAI('sleep')} 0.02; done; fi\n`
+      + `exec ${VRAI('setsid')} "$@"\n`);
+    for (const f of readdirSync(bin)) chmodSync(join(bin, f), 0o755);
+    return { dir, env: { ...process.env, HORLOGE: dir, PATH: `${bin}:${process.env.PATH ?? ''}` }, pid: (f: string) => Number(readFileSync(join(dir, f), 'utf8')) };
+  }
+  /** Vivant : présent dans /proc et pas zombie (un minuteur tué que personne n'a encore ramassé ne fait plus rien). */
+  const vivant = (pid: number) => { try { return !/^\d+ \(.*\) Z/.test(readFileSync(`/proc/${pid}/stat`, 'utf8')); } catch { return false; } };
+  function preparer(fauxClaude: string, delaiMs: number, avantMs: number) {
     const bin = join(dossierTemp('faux-claude-'), 'claude');
     writeFileSync(bin, `#!/bin/bash\n${fauxClaude}\n`); chmodSync(bin, 0o755);
-    const code = `const { creerExecuteur } = await import(${JSON.stringify(CLAUDE)});
-const r = creerExecuteur(${JSON.stringify(bin)}, ${delaiMs})([], { cwd: ${JSON.stringify(repo)}, env: process.env, sauvegarde: { lot: 'L284', avantMs: ${avantMs} } });
+    return `const { creerExecuteur } = await import(${JSON.stringify(CLAUDE)});
+const r = creerExecuteur(${JSON.stringify(bin)}, ${delaiMs})([], { cwd: process.cwd(), env: process.env, sauvegarde: { lot: 'L284', avantMs: ${avantMs} } });
 process.stdout.write(JSON.stringify(r));`;
-    const debut = Date.now();
-    const p = spawnSync(process.execPath, ['--import', TS, '--input-type=module', '-e', code], { cwd: repo, encoding: 'utf8', timeout: 50_000 });
-    return { r: JSON.parse(p.stdout || '{}'), journal: p.stderr, duree: Date.now() - debut };
+  }
+  function lancer(repo: string, fauxClaude: string, delaiMs: number, avantMs: number, env: NodeJS.ProcessEnv) {
+    const p = spawnSync(process.execPath, ['--import', TS, '--input-type=module', '-e', preparer(fauxClaude, delaiMs, avantMs)], { cwd: repo, env, encoding: 'utf8', timeout: 50_000 });
+    expect(p.error).toBeUndefined();
+    return { r: JSON.parse(p.stdout || '{}'), journal: p.stderr };
   }
 
   it('une session tuée au délai : wip sur la ref à T-avantMs, wip sur HEAD avant SIGTERM, deux lignes au journal', () => {
-    const repo = depot(), base = git(repo, 'rev-parse', 'HEAD');
-    // Le faux claude écrit avant T-avantMs, puis encore après, et ne finit jamais.
-    const { r, journal } = lancer(repo, 'echo un > un.txt; sleep 2.5; echo deux > deux.txt; sleep 300', 4000, 2000);
-    expect(r.delaiMs).toBe(4000);
+    const repo = depot(), base = git(repo, 'rev-parse', 'HEAD'), h = horloge(6);
+    // Le faux claude écrit, fait sonner le minuteur (top), attend son commit sur la ref, écrit encore et ne finit jamais : le délai de 8 s le tue.
+    const { r, journal } = lancer(repo, `echo un > un.txt; touch "$HORLOGE/top"; until git rev-parse -q --verify ${refSauvegarde('L284')} >/dev/null; do sleep 0.05; done; `
+      + 'echo deux > deux.txt; sleep 300', 8000, 2000, h.env);
+    expect(r.delaiMs).toBe(8000);
     expect(journal).toMatch(/sauvegarde du travail \(T-2 s\) : commit [0-9a-f]{12} sur refs\/cadence\/sauvegardes\/L284 \(1 fichier\(s\)\)/);
     expect(journal).toMatch(/sauvegarde du travail \(avant SIGTERM\) : commit [0-9a-f]{12} sur HEAD \(2 fichier\(s\)\)/);
     expect(journal.indexOf('a reçu SIGTERM')).toBeLessThan(journal.indexOf('(avant SIGTERM) : commit'));
@@ -208,17 +231,42 @@ process.stdout.write(JSON.stringify(r));`;
     expect(git(repo, 'status', '--porcelain')).toBe('');
   });
 
-  it('une session finie avant T-avantMs : aucun commit, ni pendant ni après (le minuteur meurt avec elle)', async () => {
-    const repo = depot(), base = git(repo, 'rev-parse', 'HEAD');
-    const { r, journal, duree } = lancer(repo, 'echo fait > fait.txt; echo \'{"type":"result"}\'', 4000, 2000);
-    expect(r.code).toBe(0);
-    expect(r.delaiMs).toBeUndefined();
-    expect(duree).toBeLessThan(3500); // spawnSync n'attend pas le minuteur
-    await new Promise((f) => setTimeout(f, 2500)); // au-delà de T-avantMs : un minuteur survivant aurait commité
+  /** Ce qu'une session finie laisse : aucun commit, même quand le minuteur sonne après elle (top), et le fichier non commité. */
+  function rienCommite(repo: string, base: string, journal: string) {
     expect(journal).not.toContain('sauvegarde du travail');
     expect(git(repo, 'rev-parse', 'HEAD')).toBe(base);
     expect(spawnSync('git', ['rev-parse', '--verify', '-q', refSauvegarde('L284')], { cwd: repo }).status).not.toBe(0);
     expect(git(repo, 'status', '--porcelain')).toBe('?? fait.txt'); // le run, pas l'enveloppe, décide d'une session finie
+  }
+
+  it('une session finie avant T-avantMs : aucun commit, ni pendant ni après (le minuteur meurt avec elle)', () => {
+    const repo = depot(), base = git(repo, 'rev-parse', 'HEAD'), h = horloge(6);
+    // Le faux claude finit une fois le minuteur en route (minuteur.pid écrit), sans qu'il ait sonné.
+    const { r, journal } = lancer(repo, 'echo fait > fait.txt; until [ -e "$HORLOGE/minuteur.pid" ]; do sleep 0.02; done; echo \'{"type":"result"}\'', 8000, 2000, h.env);
+    expect(r.code).toBe(0);
+    expect(r.delaiMs).toBeUndefined();
+    expect(vivant(h.pid('minuteur.pid')), 'le minuteur survit à la session').toBe(false);
+    writeFileSync(join(h.dir, 'top'), ''); // l'heure du minuteur passée : un minuteur survivant commiterait
+    rienCommite(repo, base, journal);
+  });
+
+  it('une session finie avant que le minuteur ait son groupe (machine chargée) : il meurt quand même, aucun commit', async () => {
+    const repo = depot(), base = git(repo, 'rev-parse', 'HEAD'), h = horloge(6, true);
+    // Le setsid du minuteur est retenu : la session finit avant que le groupe -$t existe. `kill -- -$t` seul le manquait.
+    const p = spawn(process.execPath, ['--import', TS, '--input-type=module', '-e',
+      preparer('echo fait > fait.txt; until [ -e "$HORLOGE/setsid.pid" ]; do sleep 0.02; done; echo \'{"type":"result"}\'', 8000, 2000)], { cwd: repo, env: h.env });
+    let journal = '', sortie = '';
+    p.stderr.on('data', (d: Buffer) => { journal += d; });
+    p.stdout.on('data', (d: Buffer) => { sortie += d; });
+    const ferme = new Promise((ok) => p.on('close', ok));
+    await new Promise((ok) => p.on('exit', ok));
+    const survivant = vivant(h.pid('setsid.pid'));
+    if (survivant) process.kill(h.pid('setsid.pid'), 'SIGKILL'); // pas encore de groupe : le pid seul, avant qu'il en crée un
+    writeFileSync(join(h.dir, 'go'), '');
+    await ferme;
+    expect(survivant, 'le minuteur survit à la session').toBe(false);
+    expect((JSON.parse(sortie) as { code: number }).code).toBe(0);
+    rienCommite(repo, base, journal);
   });
 });
 

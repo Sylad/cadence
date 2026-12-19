@@ -108,6 +108,14 @@ porte:
   The single replay of a red test gets the same number (`envRejeu`); one calculation serves every gate.
   A gate on `gate.host` computes its share from the host's cores. Cadence's own test timeouts follow the load too
   (`delaiSousCharge`, `scripts/workers-charge.mjs`): 30 s on a free machine, times load ÷ cores, up to 4 times.
+  No test of cadence judges a real time or a CPU share (L1270, D-113): 14 red runs out of 49 on main came from thresholds
+  that a loaded machine crosses (a stripe gap under 60 ms, a CPU share under 0.02, a 2 s timer). A test counts events
+  under an injected clock instead (`vi.useFakeTimers`, a fake `sleep` first on the `PATH`, the page animation set by
+  hand). `test/tests-temps-reel-l1270.test.ts` refuses a new `expect` that compares a duration (`performance.now()` or
+  `Date.now()` minus an instant, `process.cpuUsage`, `process.hrtime`, a page's clock) with a threshold; the files that
+  still do are listed with their count in `scripts/tests-temps-reel.mjs` and the count can only go down. The golden
+  master kills one hung case after `DELAI_CAS` (60 s) and its tests wait at most the sum (`delaiDuRejeu`), not 120 s
+  for the whole replay.
 
 ## Before and around the gate
 

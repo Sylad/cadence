@@ -105,7 +105,7 @@ export function fragmentsEnveloppe(cwd, sauvegarde, delaiMs) {
   if (!sauvegarde) return { sauver: '', minuteur: '' };
   const { lot, avantMs = 15 * 60_000 } = sauvegarde;
   const s = [process.execPath, import.meta.filename, cwd, lot ?? ''].map(q).join(' ');
-  const sauver = `kill -STOP -- -$k 2>/dev/null; ${s} branche 'avant SIGTERM' 2>&3 >/dev/null </dev/null; `;
+  const sauver = `tuer STOP $k; ${s} branche 'avant SIGTERM' 2>&3 >/dev/null </dev/null; `;
   const minuteur = delaiMs > avantMs
     ? `setsid bash -c 'sleep "$1" && shift && exec "$@" 2>&3' _ ${(delaiMs - avantMs) / 1000} ${s} ref ${q(`T-${duree(avantMs)}`)} >/dev/null 2>&1 </dev/null & t=$!; `
     : '';
@@ -133,17 +133,20 @@ export function apresArret(cwd, sauvegarde, r) {
  * et tue le groupe au retour, rien ne survit au bras suivant. Elle écrit le signal reçu sur la sortie d'erreur de l'appelant (fd 3 : le
  * journal d'un run --fond, préfixe CAUSE de v2/src/trace.ts) et s'arrête comme elle le ferait sans trap (HUP : arrêt par défaut, la
  * commande continue), avec le code de shell du signal reçu (TERM 143, INT 130). Les traps sont posés avant le lancement (sinon un signal
- * reçu tôt tue l'enveloppe sans trace) et lisent $! tant que p (claude) n'est pas écrit. L1227 : avec `o.sauvegarde`, le minuteur (t)
+ * reçu tôt tue l'enveloppe sans trace) et lisent $! tant que p (claude) n'est pas écrit. L1270 : `tuer` vise le groupe, et le pid seul quand
+ * le groupe n'existe pas encore (setsid pas encore passé, machine chargée : le minuteur survivait à une session finie et commitait à T-avantMs).
+ * Après `wait $p`, claude a eu son groupe et son pid est ramassé : le groupe seul. L1227 : avec `o.sauvegarde`, le minuteur (t)
  * et le commit du trap, claude gelé (fragmentsEnveloppe) ; au retour d'une session arrêtée, apresArret au journal. Rend le retour de spawnSync.
  */
 export function lancerEnveloppe(commande, args, o, delaiMs) {
   const f = fragmentsEnveloppe(o.cwd, o.sauvegarde, delaiMs);
   const sh = `p=; t=; trace() { printf "cause d'arrêt (%s) : la session claude (enveloppe pid %s, claude pid %s) a reçu %s\\n" `
     + `"$(date '+%F %T')" $$ "\${p:-$!}" "$1" 2>/dev/null >&3; }; `
-    + `arret() { trace $1; [ -n "$t" ] && kill -TERM -- -$t 2>/dev/null; k=\${p:-$!}; `
-    + `[ -n "$k" ] && { ${f.sauver}kill -TERM -- -$k 2>/dev/null; kill -CONT -- -$k 2>/dev/null; sleep 1; kill -KILL -- -$k 2>/dev/null; }; exit $2; }; `
+    + `tuer() { kill -$1 -- -$2 2>/dev/null || kill -$1 $2 2>/dev/null; }; `
+    + `arret() { trace $1; [ -n "$t" ] && tuer TERM $t; k=\${p:-$!}; `
+    + `[ -n "$k" ] && { ${f.sauver}tuer TERM $k; tuer CONT $k; sleep 1; tuer KILL $k; }; exit $2; }; `
     + `trap 'arret SIGTERM 143' TERM; trap 'arret SIGINT 130' INT; trap 'trace SIGHUP; trap - HUP; kill -HUP $$' HUP; `
-    + `setsid "$0" "$@" 3>&- & p=$!; ${f.minuteur}wait $p; rc=$?; [ -n "$t" ] && kill -TERM -- -$t 2>/dev/null; `
+    + `setsid "$0" "$@" 3>&- & p=$!; ${f.minuteur}wait $p; rc=$?; [ -n "$t" ] && tuer TERM $t; `
     + `kill -TERM -- -$p 2>/dev/null; sleep 1; kill -KILL -- -$p 2>/dev/null; exit $rc`;
   const r = spawnSync('bash', ['-c', sh, ...commande, ...args],
     { cwd: o.cwd, env: o.env, encoding: 'utf8', maxBuffer: 256 << 20, timeout: delaiMs, stdio: ['pipe', 'pipe', 'pipe', 2] });

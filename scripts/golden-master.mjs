@@ -35,6 +35,11 @@ export const DELAI_CAS = 60_000;
 /** Le pas de l'horloge figée (scripts/golden-master-horloge.mjs, `GOLDEN_PAS`) : dix fois le délai d'un cas. */
 export const PAS_HORLOGE = 10 * DELAI_CAS;
 const PARALLELES = Math.max(1, Math.min(8, Math.floor(availableParallelism() / 2)));
+/**
+ * L1270 : la borne d'un rejeu de `n` cas, par `paralleles` à la fois : la somme des délais de cas qu'il peut enchaîner (chaque cas est tué à `delaiCas`,
+ * son écart dit SIGKILL et son nom), plus l'aide générale et `lecture--aide` jouées à part. Un rejeu lent n'est pas un écart ; un cas bloqué en est un.
+ */
+export const delaiDuRejeu = (n, { paralleles = PARALLELES, delaiCas = DELAI_CAS } = {}) => (Math.ceil(n / Math.max(1, paralleles)) + 2) * delaiCas;
 const USAGE = 'usage : node scripts/golden-master.mjs --enregistrer | --rejouer [--paquet <dossier>] [--golden <dossier>] [--cas <préfixe>]';
 
 /** Paquet jetable, de la forme du paquet publié : `files` de package.json copiés, dist/ et v2/dist/ compilés depuis les sources, node_modules lié. */
@@ -334,14 +339,14 @@ function copierFixture(cas, ctx) {
 
 const enMot = (a) => (/[\s"']/.test(a) || a === '' ? JSON.stringify(a) : a);
 
-/** Lance la commande d'un cas sans bloquer les autres ; rend { status, signal, stdout, stderr }. */
-function lancer(cmd, args, options) {
+/** Lance la commande d'un cas sans bloquer les autres, tuée à `delai` ; rend { status, signal, stdout, stderr }. */
+function lancer(cmd, args, options, delai) {
   return new Promise((fini) => {
     const enfant = spawn(cmd, args, { ...options, stdio: ['ignore', 'pipe', 'pipe'] });
     const sorties = { stdout: '', stderr: '' };
     enfant.stdout.setEncoding('utf8').on('data', (d) => (sorties.stdout += d));
     enfant.stderr.setEncoding('utf8').on('data', (d) => (sorties.stderr += d));
-    const minuterie = setTimeout(() => enfant.kill('SIGKILL'), DELAI_CAS);
+    const minuterie = setTimeout(() => enfant.kill('SIGKILL'), delai);
     enfant.on('error', (e) => (sorties.stderr += String(e.message)));
     enfant.on('close', (status, signal) => {
       clearTimeout(minuterie);
@@ -368,7 +373,7 @@ async function jouerCas(cas, ctx) {
     cas: { dossier: racine } };
   const avant = photographier(zones);
   const bin = join(ctx.pkg, 'bin', `${cas.outil}.js`);
-  const r = await lancer(process.execPath, [bin, ...cas.args], { cwd: cas.dans === 'dossier' ? dossier : projet, env: cadre.env });
+  const r = await lancer(process.execPath, [bin, ...cas.args], { cwd: cas.dans === 'dossier' ? dossier : projet, env: cadre.env }, ctx.delaiCas);
   const n = { ...ctx, chemins: cadre.chemins, commits: etiquettesCommits(projet, cadre.env), objets: objetsDuDepot(projet, cadre.env) };
   const norm = normaliseur(n);
   const etat = [etatGit(projet, cadre.env, 'golden-base', norm), ecartsHorsArbre(avant, photographier(zones), norm)].filter(Boolean).join('\n');
@@ -397,22 +402,23 @@ async function jouerTous(cas, ctx, paralleles) {
 
 /** L'aide générale (`cadence --help`), normalisée : les cas qui l'impriment la renvoient au lieu de la recopier. */
 async function aideGenerale(ctx) {
-  const r = await lancer(process.execPath, [join(ctx.pkg, 'bin', 'cadence.js'), '--help'], { cwd: ctx.fixture, env: ctx.env });
+  const r = await lancer(process.execPath, [join(ctx.pkg, 'bin', 'cadence.js'), '--help'], { cwd: ctx.fixture, env: ctx.env }, ctx.delaiCas);
   return normaliser(r.stdout, ctx);
 }
 
 /**
  * Joue les cas (tous, ceux dont le nom commence par `filtre`, ou ceux de `noms`), dans l'ordre de CAS ou à l'envers (`ordre: 'inverse'`) ; rend
- * { nom → texte }. Un cas joué qui renvoie à l'aide générale emporte `lecture--aide` : un rejeu filtré compare aussi le texte de l'aide.
+ * { nom → texte }. Un cas joué qui renvoie à l'aide générale emporte `lecture--aide` : un rejeu filtré compare aussi le texte de l'aide. Chaque cas est
+ * tué à `delaiCas` (DELAI_CAS ; un test le raccourcit pour jouer un cas bloqué) : le rejeu entier tient dans delaiDuRejeu.
  */
-export async function jouer({ pkg, filtre, noms, ordre, paralleles = PARALLELES } = {}) {
+export async function jouer({ pkg, filtre, noms, ordre, paralleles = PARALLELES, delaiCas = DELAI_CAS } = {}) {
   const racine = mkdtempSync(join(tmpdir(), 'golden-'));
   try {
     const paquet = pkg ?? construirePaquet(racine);
     const env = environnement(racine, cheminReduit(racine));
     for (const d of [env.HOME, env.TMPDIR, env.CADENCE_SERVICE_ROOT]) mkdirSync(d, { recursive: true });
     const version = JSON.parse(readFileSync(join(paquet, 'package.json'), 'utf8')).version;
-    const ctx = { racine, pkg: paquet, version, env, fixture: construireFixture(racine, env, paquet) };
+    const ctx = { racine, pkg: paquet, version, env, delaiCas, fixture: construireFixture(racine, env, paquet) };
     ctx.aide = await aideGenerale(ctx);
     // Toute écriture hors de la racine d'un cas : la racine commune (fixture, HOME, TMPDIR et service de la fixture, PATH réduit, racines des cas,
     // qui n'existent ni avant ni après) et le paquet. Comparée avant et après tous les cas : jamais attribuable sans doute à un cas joué en parallèle.

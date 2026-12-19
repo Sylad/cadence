@@ -1,6 +1,10 @@
 // L1210 (D-101) — « À bord » : les rayures de la phase en cours défilent lentement vers la droite (~1,5 s par motif), sans saut ; aucune animation sur une
 // phase faite ou en attente ; aucune avec prefers-reduced-motion: reduce ; aucune quand la machine du run n'est plus lue (« en cours à la dernière lecture »).
 // Mesuré dans un vrai Chrome sans tête (test/salle-navigateur.ts) : getComputedStyle(…).animationName et l'animation elle-même. La fluidité n'est pas jugée ici.
+// L1270 : aucun temps réel jugé. La CI de main a mesuré un écart de 62,5 à 97,7 ms entre l'animation et l'horloge de la page (gh run 50484571859,
+// 50361875048, 50111500176 : « expected 93.59999999999991 to be less than 60 ») sur une machine lente ; l'écart dépendait de quand la page était lue.
+// La phase se lit dans les réglages de l'animation (son départ et son délai sur la ligne de temps du document), et le sens du défilement en posant
+// soi-même le temps de l'animation (currentTime) : ni attente ni seuil en millisecondes.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -26,9 +30,17 @@ function vue(m: Partial<MachineSalle> = {}, runs = [run()]): VueSalle {
 /** Pour chaque case de « À bord » : son état, le nom de l'animation de sa barre, et si elle tourne. */
 const BARRES = `[...document.querySelectorAll('#chaine .st')].map((st) => { const s = st.querySelector('.pb>span'), a = s.getAnimations()[0];
   return { etat: st.className.replace('st ', ''), nom: getComputedStyle(s).animationName, joue: a?.playState ?? 'aucune' }; })`;
-/** L'écart (ms, modulo 1,5 s) entre la phase de l'animation de la case en cours et l'horloge de la page. */
-const ECART = `(() => { const a = document.querySelector('#chaine .st.on .pb>span').getAnimations()[0], t = a.effect.getComputedTiming();
-  const d = ((t.progress * 1500 - document.timeline.currentTime % 1500) % 1500 + 1500) % 1500; return Math.min(d, 1500 - d); })()`;
+/**
+ * Où l'animation de la case en cours est calée sur la ligne de temps du document : son départ (null tant qu'elle attend l'image suivante) et l'écart
+ * (ms, modulo 1,5 s) entre départ + délai et zéro. Écart nul : la phase des rayures est celle de l'horloge de la page, à tout instant, quelle que soit
+ * la vitesse de la machine (temps de l'animation = horloge − départ − délai). Une animation repartie de zéro à l'image suivante a pour départ l'heure
+ * de cette image et un délai nul : son écart est cette heure modulo 1,5 s.
+ */
+const CALAGE = `(() => { const a = document.querySelector('#chaine .st.on .pb>span').getAnimations()[0];
+  const d = ((a.startTime + a.effect.getTiming().delay) % 1500 + 1500) % 1500; return { depart: a.startTime === null ? null : 'posé', ecart: Math.min(d, 1500 - d) }; })()`;
+/** La position x des rayures de la case en cours quand son animation est figée à `ms` de son temps propre (l'horloge de l'animation, posée par le test). */
+const xA = (ms: number) => `(() => { const s = document.querySelector('#chaine .st.on .pb>span'), a = s.getAnimations()[0]; a.pause(); a.currentTime = ${ms};
+  return parseFloat(getComputedStyle(s).backgroundPositionX); })()`;
 
 describe('L1210 la règle (sans navigateur)', () => {
   const css = readFileSync(join(import.meta.dirname, '..', 'templates', 'salle', 'salle.css'), 'utf8');
@@ -45,21 +57,18 @@ describe.skipIf(!AVEC_CHROME)('L1210 les rayures de la phase en cours, dans un v
     const barres = await n.eval<{ etat: string; nom: string; joue: string }[]>(BARRES);
     expect(barres.map((b) => b.etat)).toEqual(expect.arrayContaining(['ok', 'on', 'attente']));
     for (const b of barres) expect(b, b.etat).toEqual(b.etat === 'on' ? { etat: 'on', nom: 'rayures', joue: 'running' } : { etat: b.etat, nom: 'none', joue: 'aucune' });
-    const x = `parseFloat(getComputedStyle(document.querySelector('#chaine .st.on .pb>span')).backgroundPositionX)`;
-    const [x0, x1] = await n.eval<[number, number]>(`new Promise((ok) => { const a = ${x}; setTimeout(() => ok([a, ${x}]), 300); })`);
-    expect(((x1 - x0) % 20 + 20) % 20).toBeGreaterThan(1); // ~4 px en 300 ms, vers la droite (modulo le motif)
-    expect(((x1 - x0) % 20 + 20) % 20).toBeLessThan(10);
+    // 300 ms de temps de l'animation (posés, pas attendus) : 20 px × 300 / 1 500 = 4 px vers la droite
+    const x0 = await n.eval<number>(xA(3_000)), x1 = await n.eval<number>(xA(3_300));
+    expect(x1 - x0).toBeCloseTo(4, 1);
   }, 60_000);
 
   it('la chaîne réécrite (vue neuve, relecture) reprend les rayures à la phase de l’horloge : aucun saut à zéro', async () => {
     const { n, pousser } = await pageDeVues(1440, vue(), fermer);
     await n.eval(`window.__span = document.querySelector('#chaine .st.on .pb>span')`);
-    expect(await n.eval<number>(ECART)).toBeLessThan(60);
-    await n.eval('new Promise((ok) => setTimeout(ok, 700))'); // à mi-motif : une reprise à zéro s'écarterait de ~700 ms
+    expect(await n.eval(CALAGE)).toEqual({ depart: 'posé', ecart: expect.closeTo(0, 3) });
     await pousser(vue());
-    await n.eval('new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))');
     expect(await n.eval(`document.querySelector('#chaine .st.on .pb>span') !== window.__span`)).toBe(true); // la case a bien été réécrite
-    expect(await n.eval<number>(ECART)).toBeLessThan(60);
+    expect(await n.eval(CALAGE)).toEqual({ depart: 'posé', ecart: expect.closeTo(0, 3) });
   }, 60_000);
 
   it('(3) prefers-reduced-motion: reduce : aucune animation, pas même sur la phase en cours', async () => {

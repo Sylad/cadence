@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { CAS, CITATIONS_HORS_COMMANDE, COMMANDES_DOCUMENTEES } from '../scripts/golden-master-cas.mjs';
 import { PAS_DEFAUT } from '../scripts/golden-master-horloge.mjs';
 import {
-  DATE_GIT, DELAI_CAS, HORS_DES_CAS, INSTANT, OUTILS, PAS_HORLOGE, SANS_SAUT_FINAL, VIDE, bilanEnregistrement, bilanRejeu, blancsVisibles, cheminReduit,
+  DATE_GIT, DELAI_CAS, HORS_DES_CAS, delaiDuRejeu, INSTANT, OUTILS, PAS_HORLOGE, SANS_SAUT_FINAL, VIDE, bilanEnregistrement, bilanRejeu, blancsVisibles, cheminReduit,
   construirePaquet, ecarts, ecartsHorsArbre, etatGit, etiquettesCommits, exact, fichierNeuf, jouer, lireGolden, main, normaliser, objetsDuDepot, optionsNode,
   photographier, rendu,
 } from '../scripts/golden-master.mjs';
@@ -27,13 +27,21 @@ function commandesCitees(): string[] {
   return [...citees].filter((c) => !CITATIONS_HORS_COMMANDE.includes(c)).sort();
 }
 
+/**
+ * L1270 : le délai d'un test qui rejoue `n` cas, `rejeux` fois. La CI de main a vu R9 (373 cas rejoués à l'envers) dépasser 120 s (gh run 50303120027 et
+ * 50111500176 : « Test timed out in 120000ms ») : un délai fixe jugeait la vitesse de la machine. Chaque cas est tué à DELAI_CAS et son écart le nomme
+ * (R17) ; le test attend donc la somme de ces délais (delaiDuRejeu), plus la préparation (fixture, et pour le beforeAll la construction du paquet).
+ */
+const borne = (n: number, o: { rejeux?: number; paralleles?: number; paquet?: boolean } = {}) =>
+  delaiSousCharge(o.paquet ? 180_000 : 60_000) + (o.rejeux ?? 1) * delaiDuRejeu(n, o.paralleles === undefined ? {} : { paralleles: o.paralleles });
+
 describe('L1032 — golden master des commandes documentées', () => {
   let paquet = '';
   let joues: Record<string, string> = {};
   beforeAll(async () => {
     paquet = construirePaquet(tempDir());
     joues = await jouer({ pkg: paquet });
-  }, delaiSousCharge(240_000));
+  }, borne(CAS.length, { paquet: true }));
 
   it('R1 — rejoué sur le code courant, sans écart avec test/golden/', () => {
     const enregistre = lireGolden();
@@ -86,7 +94,7 @@ describe('L1032 — golden master des commandes documentées', () => {
     } finally {
       writeFileSync(bin, avant);
     }
-  }, delaiSousCharge(60_000));
+  }, borne(1));
 
   it('R6 — l environnement est figé : date du plan, horloge de Node, aucune variable de l appelant', () => {
     expect(joues['lecture--now']).toContain(`projet-golden — ${INSTANT.slice(0, 10)}`);
@@ -118,7 +126,7 @@ describe('L1032 — golden master des commandes documentées', () => {
     const inverse = await jouer({ pkg: paquet, ordre: 'inverse' });
     expect(ecarts(joues, inverse)).toEqual([]);
     expect(joues['lecture--lead-tour']).not.toContain('essai');
-  }, delaiSousCharge(120_000));
+  }, borne(CAS.length));
 
   it('R10 — import --dry-run sur un projet configuré atteint les gardes d écriture et n écrit rien', () => {
     expect(joues['dry-run--import-from-config']).toMatch(/code: 0\n== stdout\n\d+ lots vérifiés, sans perte — rien n'est écrit \(--dry-run\)/);
@@ -148,7 +156,7 @@ describe('L1032 — golden master des commandes documentées', () => {
     for (const n of noms) expect(ecarts({ [n]: joues[n] }, { [n]: mute[n] }), n).toHaveLength(1);
     expect(mute['ecriture--hook-install']).not.toContain('.git/hooks/pre-push');
     expect(mute['ecriture--config-set']).toContain('auteur : Autre <golden@exemple.invalid> 2026-12-01T10:00:00+0000');
-  }, delaiSousCharge(120_000));
+  }, borne(6));
 
   it('R12 — rejeu filtré des aides : un changement de l aide générale reste un écart (lecture--aide rejouée avec elles)', async () => {
     const copie = join(tempDir(), 'paquet-aide');
@@ -162,7 +170,7 @@ describe('L1032 — golden master des commandes documentées', () => {
     sortie.length = 0;
     expect(await main(['--rejouer', '--paquet', paquet, '--cas', 'aide--cadence-lead-hold'], io)).toBe(0);
     expect(sortie.join('\n')).toContain('sans écart : 2 cas');
-  }, delaiSousCharge(60_000));
+  }, borne(1, { rejeux: 2 }));
 
   // Revue r2 (corrections-L1032-r2.md : constats 2 et 4 Claude, 3 à 5 Codex) : ce que la photographie ou la normalisation laissait passer.
   it('R13 — le rejeu tombe sur chaque mutation de la revue r2 : dossier parent, TMPDIR, nom accentué, échéance à la seconde, saut de ligne final, date de commit', async () => {
@@ -196,7 +204,7 @@ describe('L1032 — golden master des commandes documentées', () => {
     expect(joues['ecriture--session-next']).toMatch(/- reprendre L1\n$/);
     expect(mute['ecriture--session-next']).toContain(`- reprendre L1\n${SANS_SAUT_FINAL}\n`);
     expect(mute['ecriture--config-set']).toContain('auteur : Golden <golden@exemple.invalid> 2026-12-01T10:00:00+0000 · commit : Golden <golden@exemple.invalid> 2026-12-01T10:00:01+0000');
-  }, delaiSousCharge(120_000));
+  }, borne(4));
 
   it('R14 — rien d effacé : la sortie garde ses lignes vides finales, aucun fichier enregistré n a de blanc en fin de ligne ni d instant masqué', () => {
     expect(joues['lecture--corrections']).toMatch(/\n␤\n$/);
@@ -231,7 +239,7 @@ describe('L1032 — golden master des commandes documentées', () => {
       expect(mute['lecture--lead-tour'], ordre).toBe(joues['lecture--lead-tour']);
     }
     expect(joues['lecture--suivant']).not.toContain('dossier du cas/');
-  }, delaiSousCharge(120_000));
+  }, borne(2, { rejeux: 2, paralleles: 1 }));
 
   // Revue r4 (corrections-L1032-r4.md, constat 3 Codex) : env/ du cas n'est plus exclu en bloc, et toute écriture hors de la racine du cas (la
   // racine commune des cas, la racine d'un autre cas, le paquet) est un écart, quel que soit l'ordre, jamais enregistrable.
@@ -267,7 +275,21 @@ describe('L1032 — golden master des commandes documentées', () => {
     const io = { out: (l: string) => sortie.push(l), err: (l: string) => sortie.push(l) };
     expect(await main(['--rejouer', '--paquet', copie, '--cas', 'lecture--suivant'], io)).toBe(1);
     expect(sortie.join('\n')).toContain('cache-global.json');
-  }, delaiSousCharge(120_000));
+  }, borne(2, { rejeux: 3, paralleles: 1 }));
+
+  // L1270 : un cas qui ne rend jamais la main est tué à son délai et son écart le nomme (code SIGKILL) ; c'est ce qui borne un rejeu, pas l'horloge du test.
+  it('R17 — un cas bloqué : tué à son délai, son écart le nomme et dit SIGKILL', async () => {
+    const copie = join(tempDir(), 'paquet-bloque');
+    cpSync(paquet, copie, { recursive: true, verbatimSymlinks: true });
+    const bin = join(copie, 'bin', 'cadence.js'), avant = readFileSync(bin, 'utf8');
+    writeFileSync(bin, avant.replace(/^(#![^\n]*\n)?/, (l) => `${l}if (process.argv.includes('inexistant')) setInterval(() => {}, 1 << 30);\n`));
+    const mute = await jouer({ pkg: copie, noms: ['lecture--outil-inconnu'], delaiCas: 2_000 });
+    const e = ecarts({ 'lecture--outil-inconnu': joues['lecture--outil-inconnu'] }, mute);
+    expect(e).toHaveLength(1);
+    expect(e[0]).toMatch(/^lecture--outil-inconnu : /);
+    expect(mute['lecture--outil-inconnu']).toContain('code: SIGKILL');
+    expect(delaiDuRejeu(373, { paralleles: 2 })).toBe(189 * DELAI_CAS);
+  }, borne(1));
 });
 
 describe('L1032 — comparaison, normalisation et usage du script', () => {

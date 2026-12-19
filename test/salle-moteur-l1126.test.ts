@@ -5,7 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, chmodSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cmdRun } from '../v2/src/run/cli.js';
 import { cmdSalle } from '../src/salle/salle-commande.js';
 import { prendreVerrou, rendreVerrou } from '../v2/src/verrou.js';
@@ -24,6 +24,7 @@ const { parseListe } = (await import(new URL('../plugins/cadence-hud/hooks/machi
 const fermer: (() => Promise<void>)[] = [];
 const verrous: string[] = [];
 afterEach(async () => {
+  vi.useRealTimers();
   for (const f of fermer.splice(0)) await f();
   for (const v of verrous.splice(0)) rendreVerrou(v);
 });
@@ -344,30 +345,42 @@ describe('L1126/t1 (2) et (3) : 0 et 30 runs, et ce que coûte la salle', () => 
     expect(runs.filter((r) => r.statut === 'bloque')).toHaveLength(5);
   });
 
-  it('lecture des machines locales et des sources à 30 runs : sous 200 ms ; serveur au repos, un client branché : sous 2 % d’un cœur', async () => {
+  it('lecture des machines locales et des sources à 30 runs : sous 200 ms', async () => {
     const p = dossier(), m = new Date(), projets = trenteRuns(p, m);
     const journal = join(p, 'moteur.tsv');
     writeFileSync(journal, Array.from({ length: 2_000 }, (_, i) => `${iso(m, i % 600)}\tlance\tlocale\tatlas:L${i}\tligne ${i}\n`).join(''));
     const s = serveurSalle({ config: config({ sources: [{ fichier: journal }] }), dossiers: [p], projets, env: process.env });
-    const url = await s.ecouter(0);
+    await s.ecouter(0);
     fermer.push(s.fermer);
+    // Temps réel gardé (liste d'exceptions de scripts/tests-temps-reel.mjs) : la médiane de cinq lectures, 200 ms quand une lecture en prend
+    // quelques-unes ; jamais rouge dans les 49 passages de la CI de main relus par L1270.
     const durees = Array.from({ length: 5 }, () => { const t = performance.now(); s.relire(); return performance.now() - t; }).sort((a, b) => a - b);
     expect(durees[2], `lectures : ${durees.map((x) => x.toFixed(1)).join(', ')} ms`).toBeLessThan(200);
-    const ctl = new AbortController(), r = await fetch(`${url}flux`, { signal: ctl.signal }), lecteur = r.body!.getReader();
-    void lecteur.read();
-    await attendre(1_000); // la première lecture des commits passée
-    // Le processeur compté est celui du processus de test entier (vitest compris) : sous la charge d'une porte, une fenêtre de 8 s a mesuré 2,17 %
-    // (porte de L1149 rouge le 12-12, verte seule). Trois fenêtres de 10 s au plus — chacune contient toutes les tâches du serveur au repos (2 s, 10 s),
-    // ce qu'une fenêtre de 8 s ne garantissait pas — et la plus basse est jugée : un coût du serveur est dans les trois, un bruit de la machine non.
-    const fenetres: { ms: number; part: number }[] = [];
-    for (let i = 0; i < 3 && (fenetres.at(-1)?.part ?? 1) >= 0.02; i++) {
-      const avant = process.cpuUsage(), t0 = performance.now();
-      await attendre(10_000);
-      const cpu = process.cpuUsage(avant), ms = (cpu.user + cpu.system) / 1000;
-      fenetres.push({ ms, part: ms / (performance.now() - t0) });
-    }
+  });
+
+  // L1270 : ce test mesurait la part de processeur du processus de test entier sur 10 s (< 2 %) ; la CI de main l'a vue à 2,16 % (gh run 50111500176 :
+  // « 329 ms de processeur en 10 s, 256 ms…, 216 ms… : expected 0.021582286519703845 to be less than 0.02 ») et à 2,07 % (gh run 48866797244), le bruit
+  // de vitest et de la machine compris. Ce que coûte le serveur au repos, ce sont ses tâches : il se compte sur une horloge posée (setInterval simulé),
+  // tâche par tâche, et ce qui part vers le client branché se compte en octets reçus.
+  it('serveur au repos, un client branché : en 30 s d’horloge, 15 recompositions, 3 relectures des projets, aucun compte de commits, deux veilles et rien d’autre', async () => {
+    const p = dossier(), m = new Date(), projets = trenteRuns(p, m);
+    const n = { recompositions: 0, projets: 0, commits: 0 };
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const s = serveurSalle({ config: config(), dossiers: [p], projets, env: process.env, maintenant: () => (n.recompositions++, new Date()),
+      lireProjets: () => (n.projets++, projets), compterCommits: async () => (n.commits++, 1) });
+    const url = await s.ecouter(0);
+    fermer.push(s.fermer);
+    const ctl = new AbortController(), r = await fetch(`${url}flux`, { signal: ctl.signal }), lecteur = r.body!.getReader(), dec = new TextDecoder();
+    let recu = '';
+    const lire = (async () => { for (;;) { const { done, value } = await lecteur.read(); if (done) return; recu += dec.decode(value); } })().catch(() => {});
+    const premier = { ...n };
+    await vi.advanceTimersByTimeAsync(30_000);
+    // Les écritures d'un même flux arrivent dans l'ordre : la deuxième veille reçue, tout ce qui l'a précédé l'est aussi (aucune attente au jugé).
+    while ((recu.match(/: veille/g) ?? []).length < 2) await new Promise((ok) => setImmediate(ok));
     ctl.abort();
-    const dit = fenetres.map((f) => `${f.ms.toFixed(0)} ms de processeur en 10 s`).join(', ');
-    expect(Math.min(...fenetres.map((f) => f.part)), dit).toBeLessThan(0.02);
-  }, 60_000);
+    await lire;
+    expect({ recompositions: n.recompositions - premier.recompositions, projets: n.projets - premier.projets, commits: n.commits - premier.commits })
+      .toEqual({ recompositions: 15, projets: 3, commits: 0 });
+    expect(recu.replace(/^data: .*\n\n/, ''), 'aucune vue poussée sans rien de neuf').toBe(': veille\n\n: veille\n\n');
+  });
 });

@@ -257,7 +257,8 @@ conflict (the branch back where it was), when a file in conflict has no entry (`
 (`résolveur de … en échec : <its last line>`), leaves the conflict markers or changes another tracked file, or when the key is malformed
 (`clé conflicts illisible : …`). The entries are read on the current branch before the carry-over: a key brought by the lot itself is not played.
 `scripts/fusion-budget.mjs` merges the budget module by module (totals recomputed, both lots' `hausses` kept) and refuses a module raised on both
-sides to two values: the merged budget needs a lead note « budget <module> <n> » (L951).
+sides to two values: the merged budget needs its own raise, written by a lot (up to +150 with its reason, L1268) or granted by a lead note
+« budget <module> <n> » (L951).
 
 ## Required eval cases (L1104)
 

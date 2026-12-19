@@ -10,6 +10,7 @@ import type { Executeur } from '../src/session/claude.js';
 import { BARRE_SPEC, ligneHistorique, rapport, statut, verdict, type ResultatBanc } from '../src/bench/verdict.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Banc } from '../src/bench/banc.js';
+import { BASE_L951 } from './budget-base.js';
 import { dossierTemp } from './temp.js';
 
 const v2 = join(import.meta.dirname, '..');
@@ -156,10 +157,11 @@ const prefixe = (k: string) => (k.startsWith('src/bench/') || k === 'src/sequenc
 // Budgets de R29 : relever un total ou un module (même sous le total) est une violation ; le baisser est permis.
 // L951 : base gelée au 08-12. deliver, plan, accueil et porte, modules absents de v2/src, n'ont plus de budget (deliver a servi de réserve à 30
 // transferts vers run et hooks sans décision du lead, L923 à L983) ; « racine » borne les fichiers à la racine de v2/src, et chaque total est la
-// somme de ses modules. Ces plafonds ne se relèvent plus ici : une hausse est une entrée de « hausses » dans budget.json, qui cite le lot dont une
-// note du lead dit « budget <module> <n> » (vérifié par budget.test.ts) ; sans elle, un dépassement est rendu au lead (lot de découpe ou hausse).
-const BUDGET_R29: Record<string, { total: number; modules: Record<string, number> }> = {
-  noyau: { total: 3573, modules: { racine: 831, run: 2132, hooks: 520, session: 90 } }, // R32 : hooks, mécanisme du bras candidat ; issue #57 : run 455, run.ts détassé, messages gardés à toute fin ; L722 : run 466 (+11), le départ nomme les fichiers non commités de l'arbre principal (pas de ligne tassée)
+// somme de ses modules. Ces plafonds ne se relèvent plus ici : une hausse est une entrée de « hausses » dans budget.json, d'office (sa raison,
+// +150 au plus par lot et par module, 300 en tout depuis la dernière version publiée, L1268) ou citant le lot dont une note du lead dit
+// « budget <module> <n> » ; budget.test.ts le vérifie. Au-delà, un dépassement est rendu au lead (lot de découpe ou hausse).
+// Historique des plafonds de R29 ; les valeurs vivent dans BASE_L951 (budget-base.ts, partagée avec budget.test.ts, L1268) :
+  // noyau (3573 : racine 831, run 2132, hooks 520, session 90) : R32 : hooks, mécanisme du bras candidat ; issue #57 : run 455, run.ts détassé, messages gardés à toute fin ; L722 : run 466 (+11), le départ nomme les fichiers non commités de l'arbre principal (pas de ligne tassée)
   // L723 : run 520, rebase seul quand la cible avance pendant la porte (conflit rendu à la session, porte rejouée, arbre principal sale nommé), sans ligne tassée
   // L723 (revue, M1) : run 539, un conflit de rebase résolu est ajouté à l'état (conflits, détail de fin) et au journal sans remplacer le rapport du travail, sans ligne tassée
   // L722 (revue r1) : run 532 (-7), la lecture des fichiers non commités vient de scripts/arbre-non-commite.mjs, partagée avec src (copie retirée de run.ts)
@@ -178,7 +180,7 @@ const BUDGET_R29: Record<string, { total: number; modules: Record<string, number
   // L745 (5e passe, changement de conception) : run 845 (-1), --clore archive chaque tête du run sous refs/cadence/archive/ avant de retirer quoi que ce soit, --liste
   // ne fait qu'afficher (merge-base --is-ancestor), cadence run --archives ; patch-id, tableau de reconnaissance et --force retirés, sans ligne tassée
   // L748 : run 881 (+36), escalade.ts lit aussi les revues du lot mises en attente (.cadence/plan-en-attente.yaml), sans ligne tassée
-  mesure: { total: 4629, modules: { bench: 3430, sequence: 1199 } }, // L689 : bench relevé de 800 à 984 plutôt que tassé (décision de Sylvain du 13-11) ; issue #57 : 998, bras.ts détassé, erreur nommée
+  // mesure (4629 : bench 3430, sequence 1199) : L689 : bench relevé de 800 à 984 plutôt que tassé (décision de Sylvain du 13-11) ; issue #57 : 998, bras.ts détassé, erreur nommée
   // L730 (D-22) : bench 1080, garde proportionnée (banc mécanique avant publication, alerte du banc complet du samedi) et complet.ts, sans ligne tassée
   // L730 (revue) : bench 1090, l'alerte ne tombe que sur un banc complet vert qui rejoue chaque rouge en attente (même séquence)
   // L730 (revue 2) : bench 1100, la garde en quatre règles (le banc rouge rejoué sur l'empreinte à publier, refus nommant les bancs à rejouer)
@@ -369,7 +371,7 @@ const BUDGET_R29: Record<string, { total: number; modules: Record<string, number
   // session, correction au plus 2 passes, verdicts raf, push, deliver et QA) ; ses règles vivent dans scripts/boucle-du-run.mjs, sans ligne tassée.
   // L947 (revue, refait depuis main) : run 2132 (+13 : boucle.ts +13, run.ts inchangé), noyau 3573 : reprise en revue sans porte en plus (M1), tête non remise
   // dite (m1), livraison et QA dites après la ligne de fin (m2), sans ligne tassée.
-};
+const BUDGET_R29 = BASE_L951;
 type Hausse = { lot: string; module: string; budget: number };
 type Budget = Record<'noyau' | 'mesure', { total: number; modules: Record<string, number> }> & { hausses?: Hausse[] };
 function reglesBudget(f: Fichiers): string[] {
@@ -463,6 +465,8 @@ type Regle = (f: Fichiers) => string[];
 const regles: Record<string, Regle> = { C1: reglesC1, C2: reglesC2, C3: reglesC3, C4: (f) => reglesC4(f, existeReel), C5: reglesC5 };
 const ajout = (s: string) => (t: string) => `${t}\n${s}\n`;
 const remplace = (de: string | RegExp, par: string) => (t: string) => t.replace(de, par);
+// L1268 : une mutation de budget.json lit la valeur en place (un lot relève lui-même un budget d'office) : `cle` suivi de « : <n> », relevé de d.
+const plus = (cle: string, d: number) => (t: string) => t.replace(new RegExp(`(${cle.replace(/[{}]/g, '\\$&')}: )(\\d+)`), (_, a: string, n: string) => a + (Number(n) + d));
 const mutations: [string, string, string, (t: string) => string][] = [
   // les 14 sondes du premier passage
   ['C1', 'scellé dans un brief', 'briefs/bras-A.md', ajout('le scellé')],
@@ -473,20 +477,20 @@ const mutations: [string, string, string, (t: string) => string][] = [
   ['C2', 'juge par défaut sonnet', 'src/bench/cli.ts', remplace("?? 'opus'", "?? 'sonnet'")],
   ['C2', "modele: 'sonnet'", 'src/bench/bras.ts', ajout("const d = { modele: 'sonnet' };")],
   ['C3', 'trois portes', 'src/bench/banc.ts', ajout('porte(1);\ngate(2);\nverifyAll(3);')],
-  ['C3', 'budget porte 400', 'budget.json', remplace('"session": 90', '"session": 90, "porte": 400')],
-  ['C4', 'total mesure relevé', 'budget.json', remplace('"total": 5176', '"total": 5183')],
-  ['C4', 'total noyau relevé', 'budget.json', remplace('"total": 3581', '"total": 3600')],
-  ['C4', 'budget sequence relevé', 'budget.json', remplace('"sequence": 1271', '"sequence": 1276')],
-  ['C4', 'transfert vers run pris sur session (L951)', 'budget.json', (t) => t.replace('"run": 2133', '"run": 2143').replace('"session": 90', '"session": 80')],
-  ['C4', 'budget fictif rendu à deliver (L951)', 'budget.json', remplace('"session": 90', '"session": 90, "deliver": 8')],
+  ['C3', 'budget porte 400', 'budget.json', remplace(/"session": \d+/, '$&, "porte": 400')],
+  ['C4', 'total mesure relevé', 'budget.json', plus('"mesure": { "total"', 7)],
+  ['C4', 'total noyau relevé', 'budget.json', plus('"noyau": { "total"', 19)],
+  ['C4', 'budget sequence relevé', 'budget.json', plus('"sequence"', 5)],
+  ['C4', 'transfert vers run pris sur session (L951)', 'budget.json', (t) => plus('"session"', -10)(plus('"run"', 10)(t))],
+  ['C4', 'budget fictif rendu à deliver (L951)', 'budget.json', remplace(/"session": \d+/, '$&, "deliver": 8')],
   ['C4', 'hausse de run plus haute que celle citée (L951)', 'budget.json',
     (t) => t.replace('"run": 2133', '"run": 2150').replace('"total": 3581', '"total": 3598').replace('"hausses": [', '"hausses": [{ "lot": "L1", "module": "run", "budget": 2140 }, ')],
   ['C4', 'hausses retirées (L951)', 'budget.json', remplace(/,\s*"hausses": \[[^\]]*\]/, '')],
   ['C4', 'hausse hooks 527 de L953 retirée, budget gardé', 'budget.json', remplace(/"hausses": \[[^\]]*\]/, '"hausses": []')],
-  ['C4', 'budget hooks relevé (R32)', 'budget.json', remplace('"hooks": 527', '"hooks": 528')],
-  ['C4', 'budget session relevé (L1038)', 'budget.json', remplace('"session": 90', '"session": 91')],
-  ['C4', 'hooks déplacé dans la mesure', 'budget.json', (t) => t.replace(', "hooks": 527', '').replace('"sequence": 1220', '"sequence": 1220, "hooks": 527')],
-  ['C4', 'module sans budget R29', 'budget.json', remplace('"bench": 3905', '"bench": 3905, "outil": 100')],
+  ['C4', 'budget hooks relevé (R32)', 'budget.json', plus('"hooks"', 1)],
+  ['C4', 'budget session relevé (L1038)', 'budget.json', plus('"session"', 1)],
+  ['C4', 'hooks déplacé dans la mesure', 'budget.json', (t) => t.replace(/, "hooks": \d+/, '').replace(/"sequence": \d+/, '$&, "hooks": 527')],
+  ['C4', 'module sans budget R29', 'budget.json', remplace(/"bench": \d+/, '$&, "outil": 100')],
   ['C4', 'groupe de budget ajouté', 'budget.json', remplace(/\n}\s*$/, ',\n  "autre": { "total": 900, "modules": {} }\n}')],
   ['C4', "option(reste,'zzz') sans entrée", 'src/bench/cli.ts', remplace("option(reste, 'taille')", "option(reste, 'zzz')")],
   ['C4', 'chemin options.json inexistant', 'options.json', remplace('"bench --juge": "docs/v2/2026-11-07-cadence-2-design.md"', '"bench --juge": "docs/v2/mesures/rien.md"')],

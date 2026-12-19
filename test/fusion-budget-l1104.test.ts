@@ -45,7 +45,16 @@ describe('fusionnerBudgets', () => {
 
   it('le même module relevé des deux côtés à deux valeurs : refusé, le module, les deux valeurs et la note du lead à écrire sont dits', () => {
     const ours = releve(base(), 'mesure', 'sequence', 25, 'L2'), theirs = releve(base(), 'mesure', 'sequence', 27, 'L3');
-    expect(() => fusionnerBudgets(base(), ours, theirs)).toThrow('sequence relevé des deux côtés (20 → 25 sur la branche, 20 → 27 par le lot reporté) : le budget fusionné demande une note du lead « budget sequence <n> » (L951)');
+    expect(() => fusionnerBudgets(base(), ours, theirs)).toThrow('sequence relevé des deux côtés (20 → 25 sur la branche, 20 → 27 par le lot reporté) : le budget fusionné demande sa propre hausse : écrite par un lot (+150 au plus, avec sa raison, L1268) ou accordée par une note du lead « budget sequence <n> » (L951)');
+  });
+
+  it('L1268 : une hausse d\'office garde sa raison et sa version à la fusion et dans le fichier écrit', () => {
+    const doffice = { lot: 'L3', module: 'sequence', budget: 27, raison: 'rejouer seul un test rouge', version: '3.3.0' };
+    const ours = releve(base(), 'mesure', 'bench', 35, 'L2');
+    const theirs = { ...releve(base(), 'mesure', 'sequence', 27, 'L3'), hausses: [...base().hausses, doffice] };
+    const f = fusionnerBudgets(base(), ours, theirs);
+    expect(f.hausses.at(-1)).toEqual(doffice);
+    expect(serialiser(f)).toContain('{ "lot": "L3", "module": "sequence", "budget": 27, "raison": "rejouer seul un test rouge", "version": "3.3.0" }');
   });
 
   it('le même module relevé des deux côtés à la même valeur : gardé, les deux hausses', () => {

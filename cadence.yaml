@@ -144,7 +144,7 @@ ecriture:
 # L1104 (revue 1) : un fichier que le dépôt sait fusionner quand le moteur reporte un lot (cherry-pick) et qu'il entre en conflit. La commande est
 # jouée dans le dépôt, le fichier en conflit en argument ; elle lit ses trois versions dans l'index (:1: ancêtre, :2: branche courante, :3: commit
 # reporté) et écrit le fichier fusionné. v2/budget.json : relevé par deux lots du même jour, il se fusionne module par module ; le même module
-# relevé des deux côtés est refusé (note du lead « budget <module> <n> », L951). Recette : docs/moteur.md.
+# relevé des deux côtés est refusé (sa propre hausse : d'office avec sa raison, L1268, ou note du lead « budget <module> <n> », L951). Recette : docs/moteur.md.
 conflicts:
   - paths: [v2/budget.json]
     command: node scripts/fusion-budget.mjs

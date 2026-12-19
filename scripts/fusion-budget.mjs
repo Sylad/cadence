@@ -2,8 +2,9 @@
 // (tout le fichier tient en quatre lignes). Ce script le fusionne à trois, module par module : lancé par le moteur sur le fichier en conflit
 // (clé conflicts de cadence.yaml : node scripts/fusion-budget.mjs <fichier>), il lit l'ancêtre, la branche courante et le commit reporté dans
 // l'index (:1:, :2:, :3:) et écrit le fichier fusionné ; le moteur l'indexe et poursuit le report.
-// Choix : un module relevé des deux côtés à deux valeurs n'est pas fusionné (ni le plus grand, ni la somme) : chaque hausse doit être citée par une
-// note du lead « budget <module> <n> » (L951, v2/test/budget.test.ts), et aucune note ne cite la valeur fusionnée. Le script refuse (code 1), le
+// Choix : un module relevé des deux côtés à deux valeurs n'est pas fusionné (ni le plus grand, ni la somme) : chaque hausse est une entrée de
+// « hausses » (d'office avec sa raison, L1268, ou citée par une note du lead « budget <module> <n> », L951 ; v2/test/budget.test.ts), et aucune
+// entrée ne porte la valeur fusionnée. Le script refuse (code 1), le
 // moteur abandonne le report et le lead tranche, comme L1093 (« budget sequence 1271 — remplace 1252 après le rebase sur L1089 »).
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +18,7 @@ function fusionnerModule(nom, base, ours, theirs) {
   if (ours === theirs || theirs === base) return ours;
   if (ours === base) return theirs;
   const dit = (v) => `${base ?? 'absent'} → ${v ?? 'retiré'}`;
-  throw new Error(`${nom} relevé des deux côtés (${dit(ours)} sur la branche, ${dit(theirs)} par le lot reporté) : le budget fusionné demande une note du lead « budget ${nom} <n> » (L951)`);
+  throw new Error(`${nom} relevé des deux côtés (${dit(ours)} sur la branche, ${dit(theirs)} par le lot reporté) : le budget fusionné demande sa propre hausse : écrite par un lot (+150 au plus, avec sa raison, L1268) ou accordée par une note du lead « budget ${nom} <n> » (L951)`);
 }
 
 /**

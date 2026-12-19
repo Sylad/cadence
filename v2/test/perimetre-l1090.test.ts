@@ -148,8 +148,9 @@ describe('tailleDiff : commits du bras, base..HEAD', () => {
   it('un modèle de dépôt de l\'utilisateur (init.templateDir, avec info/attributes) ne change pas le compte', () => { // revue du 11-12 (Codex)
     const { d, base } = clone(); modifier(d);
     const home = dossierTemp('l1090-home-'); ecrire(home, 'modele/info/attributes', '*.txt -diff\n'); ecrire(home, '.gitconfig', `[init]\n\ttemplateDir = ${join(home, 'modele')}\n`);
-    const avant = { HOME: process.env.HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
-    process.env.HOME = home; delete process.env.XDG_CONFIG_HOME;
+    const avant = { HOME: process.env.HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, GIT_CONFIG_GLOBAL: process.env.GIT_CONFIG_GLOBAL };
+    // GIT_CONFIG_GLOBAL l'emporte sur le ~/.gitconfig du test : la release le pose pour rejouer la CI (L1264)
+    process.env.HOME = home; delete process.env.XDG_CONFIG_HOME; delete process.env.GIT_CONFIG_GLOBAL;
     try {
       const temoin = join(dossierTemp('l1090-temoin-'), 'nu'); execFileSync('git', ['init', '-q', '--bare', temoin]);
       expect(existsSync(join(temoin, 'info', 'attributes'))).toBe(true); // le modèle est bien pris par un `git init` ordinaire

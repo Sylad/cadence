@@ -146,8 +146,10 @@ export function normaliser(texte, { racine, pkg, version, chemins = [], commits 
   // « retiré (3.1.0) », « plus lu depuis 3.1.0 », « retirées en 3.1.0 » : version d'un retrait écrite dans le code, qui ne bouge pas avec
   // le paquet (08-12 : le commit de version 3.1.0 la masquait et rompait le golden master dans le clone de release). Seules ces phrases-là
   // (revue L1043) : « Cadence (3.1.1) » ou « publiée en 3.1.1 », écrits par une commande, suivent le paquet et sont masqués.
+  // Le numéro d'un critère WCAG (« WCAG 3.3.1 », « SC 3.3.1 », chacun d'une liste « WCAG 4.1.2, 3.3.2, 1.3.1 ») n'est jamais la version du paquet (L1264 :
+  // la 3.3.0 refusée, « WCAG 3.3.1 » d'agents/ux-reviewer.md masqué à la version suivante).
   const v = version && version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  if (version) t = t.replace(new RegExp(`(?<!retiré(?:e|s|es)? \\(|retiré(?:e|s|es)? en |lue?s? depuis )${v}`, 'g'), '<version>');
+  if (version) t = t.replace(new RegExp(`(?<!retiré(?:e|s|es)? \\(|retiré(?:e|s|es)? en |lue?s? depuis |\\b(?:WCAG|SC) (?:\\d+(?:\\.\\d+)*(?:, | and | et | ?/ ?))*)${v}`, 'g'), '<version>');
   return t
     .replace(/\b[0-9a-f]{7,40}\b/g, (h) => commits.find(([sha]) => sha.startsWith(h))?.[1] ?? (objets.some((o) => o.startsWith(h)) ? '<sha>' : h))
     .replace(/(?<![\w.,])\d+(?:[.,]\d+)? ?(?:ms|s)(?![\w'’])/g, '<durée>');

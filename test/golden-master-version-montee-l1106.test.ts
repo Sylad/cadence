@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { construirePaquet, ecarts, jouer, lireGolden, normaliser } from '../scripts/golden-master.mjs';
@@ -42,6 +42,22 @@ describe('L1106 — le golden master tient quand la version du paquet monte', ()
   it('le contrôle : une version de retrait écrite « retiré (x.y.z) » reste lisible, la version du paquet seule est masquée', () => {
     const ctx = { racine: '/r', pkg: '/p', version: '3.3.0' };
     expect(normaliser('cadence 3.3.0 ; clé retirée (3.3.0), plus lue depuis 3.3.0', ctx)).toBe('cadence <version> ; clé retirée (3.3.0), plus lue depuis 3.3.0');
+  });
+
+  it('le contrôle : un numéro de critère WCAG, seul ou dans une liste, reste lisible ; la version du paquet à côté est masquée (L1264)', () => {
+    const norme = (version: string) => (t: string) => normaliser(t, { racine: '/racine-absente', pkg: '/paquet-absent', version });
+    for (const t of ['(WCAG 3.3.1);', 'SC 3.3.1', 'WCAG 2.2 SC 3.3.1', 'WCAG 2.2, 3.3.1', 'WCAG 4.1.2, 3.3.1, 1.3.1', 'WCAG 4.1.2 and 3.3.1', 'WCAG 4.1.2/3.3.1']) expect(norme('3.3.1')(t)).toBe(t);
+    expect(norme('3.3.1')('WCAG 2.2, cadence 3.3.1 ; v3.3.1 ; WCAG 2.2 (3.3.1)')).toBe('WCAG 2.2, cadence <version> ; v<version> ; WCAG 2.2 (<version>)');
+  });
+
+  it('agents/, skills/ et templates/ : aucun numéro de critère WCAG n\'est pris pour la version du paquet qui l\'atteindrait (L1264)', () => {
+    const textes = ['agents', 'skills', 'templates'].flatMap((d) => readdirSync(join(racine, d), { recursive: true, encoding: 'utf8' }).map((f) => join(racine, d, f)))
+      .filter((f) => /\.(md|json|ya?ml|mjs|html)$/.test(f)).map((f) => ({ f, t: readFileSync(f, 'utf8') }));
+    // Une ligne qui nomme la norme : chacun de ses numéros x.y.z devient à son tour la version du paquet.
+    const lignes = textes.flatMap(({ f, t }) => t.split('\n').filter((l) => /\bWCAG\b|\bSC \d/.test(l)).map((l) => ({ f, l })));
+    const criteres = lignes.flatMap(({ f, l }) => [...l.matchAll(/\b\d+\.\d+\.\d+\b/g)].map((m) => ({ f, l, version: m[0] })));
+    expect(criteres.map((c) => c.version)).toContain('3.3.1');
+    expect(criteres.filter((c) => normaliser(c.l, { racine: '/racine-absente', pkg: '/paquet-absent', version: c.version }) !== c.l)).toEqual([]);
   });
 
   it.each(versionsSuivantes(actuelle))('rejoué avec la version %s : aucun écart avec test/golden/', async (vers) => {

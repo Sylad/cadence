@@ -103,6 +103,20 @@ const npx = join(process.env.HOME ?? '/', '.npm', '_npx');
 const ps = (() => { try { return execFileSync('ps', ['-eo', 'args'], { encoding: 'utf8' }).split('\n'); } catch { return []; } })();
 const chemins = cheminsPlaywright(process.cwd(), process.env, ps, existsSync(npx) ? readdirSync(npx).map((x) => join(npx, x, 'node_modules', 'playwright')) : [])
   .filter((c) => existsSync(c));
+// Les paquets dont le Chromium se lance sans affichage (sonde d'ecran-l993) : un paquet trouvé (serveur MCP en cours) dont le navigateur n'est pas sous ce HOME
+// (celui, vide, de la CI rejouée par la release) ne compte pas (L1264). Tous, pas le premier : les Chromium 1226 et 1228 de ce poste ne se connectent jamais au
+// compositeur, le 1255 (Playwright 1.65) si ; joué sur le premier seul, le test restait vert sans envSansAffichage. Lancés sans les drapeaux de la recette :
+// une régression fait tomber le test, pas le sauter. Sous un TMPDIR à elle : un lancement raté laisse ses dossiers playwright-* dans os.tmpdir().
+const navigateurs = await (async () => {
+  const tmp = process.env.TMPDIR; process.env.TMPDIR = dossierTemp('ecran-wl-sonde-');
+  const lances: string[] = [];
+  try {
+    for (const c of chemins) {
+      try { const b = await createRequire(join(c, 'package.json'))(c).chromium.launch({ headless: true, env: envSansAffichage() }); await b.close(); lances.push(c); } catch { /* paquet suivant */ }
+    }
+    return lances;
+  } finally { if (tmp === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = tmp; }
+})();
 const python = (() => { try { execFileSync('python3', ['-c', 'import socket; socket.AF_UNIX'], { stdio: 'ignore' }); return true; } catch { return false; } })();
 // Socket Unix en écoute qui n'accepte jamais (listen(0)) et dont la file est déjà remplie : tout connect() bloquant de plus y reste.
 const PLEIN = `import socket, sys, time
@@ -119,20 +133,22 @@ time.sleep(600)
 const enfants: ChildProcess[] = [];
 afterAll(() => { for (const e of enfants) e.kill(); });
 
-describe.skipIf(!chemins.length || !python)('L1094 — compositeur Wayland plein (navigateur réel)', () => {
-  it('la recette trouve son WebGL vite, comme sans compositeur', async () => {
+describe.skipIf(!navigateurs.length || !python)('L1094 — compositeur Wayland plein (navigateur réel)', () => {
+  it('la recette trouve son WebGL vite, comme sans compositeur, avec chaque Chromium de la machine', async () => {
     const dir = dossierTemp('ecran-wl-run-'), script = join(dir, 'plein.py');
     writeFileSync(script, PLEIN);
     const enfant = spawn('python3', ['-I', script, join(dir, 'wl')], { stdio: ['ignore', 'pipe', 'inherit'] }); enfants.push(enfant);
     await new Promise<void>((ok, ko) => { enfant.stdout!.on('data', (b: Buffer) => { if (String(b).startsWith('plein')) ok(); }); enfant.on('exit', (c) => ko(new Error(`python3 : ${c}`))); });
     vi.stubEnv('WAYLAND_DISPLAY', 'wl'); vi.stubEnv('XDG_RUNTIME_DIR', dir); vi.stubEnv('DISPLAY', ':0');
     try {
-      const t = Date.now(), r = await lancerWebgl(chemins, ARGS_WEBGL, undefined, 20_000);
-      try {
-        expect((r.essais ?? []).filter((e: string) => /sans réponse|sans WebGL/.test(e))).toEqual([]);
-        expect(r.renderer).toBeTruthy();
-        expect(Date.now() - t).toBeLessThan(20_000);
-      } finally { await r.navigateur?.close(); }
+      for (const chemin of navigateurs) {
+        const t = Date.now(), r = await lancerWebgl([chemin], ARGS_WEBGL, undefined, 20_000);
+        try {
+          expect((r.essais ?? []).filter((e: string) => /sans réponse|sans WebGL/.test(e)), chemin).toEqual([]);
+          expect(r.renderer, chemin).toBeTruthy();
+          expect(Date.now() - t).toBeLessThan(20_000);
+        } finally { await r.navigateur?.close(); }
+      }
     } finally { vi.unstubAllEnvs(); }
   }, 60_000);
 });

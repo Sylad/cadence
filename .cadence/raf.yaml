@@ -8205,12 +8205,14 @@ lots:
     created: 2026-12-18
   - id: L1261
     title: "Publication 3.3.0 : banc ciblé ROUGE le 18-12 (aether-b68 : 1 régression contre 0 ; aether-b68-court : rouge) — trouver la régression du bras cadence-run, la corriger ou la prouver bruit, puis publier une mineure"
-    status: todo
+    status: doing
     estimate: 0.5
     created: 2026-12-18
     notes:
       - { date: 2026-12-18, text: "Rapports : ~/bench-cadence/rapports/2026-12-18-1637-56c6e3c4168a-aether-b68-r1.md et 2026-12-18-1949-56c6e3c4168a-aether-b68-court-r1.md. Coût mesuré 57 $ (plafond 54 $). Leçon (Sylvain 18-12) : publier des mineures fréquentes ; 82 fichiers de v2/ depuis 3.2.1, c'est trop pour un banc." }
       - { date: 2026-12-19, text: "Cause trouvée le 19-12 : la régression d'aether-b68 est un délai dépassé, pas un défaut du bras (preuve dans L1262). Le rouge d'aether-b68-court tient à une seule étape : 1270 s contre 557 s, alors que la même demande donnait 863 s contre 1033 s trois heures plus tôt ; non prouvé bruit, à remesurer avec --repetitions 2. Publier exige le banc complet vert (éclair d'abord) sur l'empreinte finale : après L1262 et les lots v2/ en cours." }
+    started: 2026-12-19
+    review: { date: 2026-12-19, verdict: "conforme — code-reviewer (Sonnet) du 19-12 sur 3279c553a, document seul : 5 critères tenus, 2 mineurs (L1170, L1172, L1175, L1182 aussi abandonnés, non nommés ; le détail 5 289 ms vient de la note de L1262, pas des rapports du banc)", commit: 3279c553a4a161b0fafa7c735b3594451f4c42fa, time: "12:33", instant: "2026-12-19T11:33:33.356Z" }
   - id: L1262
     title: "Banc de séquence : un test rouge par délai dépassé est rejoué seul avant de compter comme régression (comme L734 au banc court)"
     status: todo

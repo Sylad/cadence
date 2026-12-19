@@ -8221,6 +8221,7 @@ lots:
     notes:
       - { date: 2026-12-19, text: "Fait du 18-12 (passage 2026-12-18-1637, aether-b68, étape 2, bras cadence-run) : seule régression = chart-wheel-zoom.spec.ts « balayage : à chaque pixel des bandeaux », « Test timed out in 5000ms » (5 289 ms). Fichier non touché par le bras, vert aux étapes 3 à 6 (1,6 à 2,0 s) ; le bras A a atteint 4 359 ms à l'étape 5." }
       - { date: 2026-12-19, text: "Critères : (1) dans v2/src/sequence (jouerEtape, phase suite), les tests nouvellement rouges sont rejoués seuls une fois, les deux bras à la même règle ; (2) vert au rejeu : pas une régression, écrit dans le rapport avec sa durée ; (3) rouge au rejeu : régression comptée comme avant ; (4) un test disparu n'est jamais excusé ; (5) aucun seuil du verdict ne change ; (6) tests des quatre cas, doc docs/v2/banc.md." }
+      - { date: 2026-12-19, text: "budget sequence 1380 (décision du lead, 19-12 : +109 lignes au plus pour rejouer seul un test rouge ; total mesure 5285) — mettre à jour v2/budget.json et hausses avec le lot L1262" }
   - id: L1263
     title: "Retirer cadence relecture et la clé review.second : jamais employés (ni ici, ni au compte pro) ; mineure, pro prévenu avant"
     status: todo
@@ -8232,6 +8233,26 @@ lots:
     estimate: 1
     created: 2026-12-19
     started: 2026-12-19
+  - id: L1265
+    title: "#98 (pro) : run.fastGate — un fichier de test supprimé qu'aucun fichier suivi n'importe ni ne cite ne fait plus jouer la suite complète (1 027 s mesurées chez le pro pour une feuille) ; un fichier supprimé encore importé ou cité choisit ses lecteurs, et la suite complète ne reste que si la dépendance ne peut pas se lire. Test sur le cas mesuré, rebase compris."
+    status: todo
+    estimate: 1
+    created: 2026-12-19
+  - id: L1266
+    title: "#99 (pro) : cadence run — un commit de .cadence/connaissances.md seul, ou avec le plan, sur la branche de base ne fait plus rejouer la porte (3 portes, environ 17 min chez le pro) : dePlan le compte comme un commit de plan, comme .cadence/raf.yaml. Un commit qui touche aussi un autre fichier la rejoue toujours."
+    status: todo
+    estimate: 1
+    created: 2026-12-19
+  - id: L1267
+    title: "cadence release <niveau> --dry-run : rejoue la CI de publication et nomme tous les tests rouges même quand le dossier de publication ou une revue manque (ces refus sont dits à la fin, code non nul) ; la sortie d'une CI rouge liste le nom de chaque test en échec avant les extraits. Vécu 19-12 : quatre tests rouges dans cet environnement seul, nés depuis la 3.2.1, vus le jour de publier (D-113)."
+    status: todo
+    estimate: 1
+    created: 2026-12-19
+  - id: L1268
+    title: "Budget de lignes de v2 : un lot relève lui-même le budget d'un module, jusqu'à +150 lignes, avec sa raison dans « hausses » ; au-delà, une note du lead comme aujourd'hui. Les hausses accordées d'office se comptent : plus de 300 lignes en tout depuis la dernière version publiée demandent la note (garde C4, le noyau reste petit). Mesuré : 10 demandes au lead, 10 accordées, L1262 refusé et rejoué pour cela le 19-12 (D-113)."
+    status: todo
+    estimate: 1
+    created: 2026-12-19
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

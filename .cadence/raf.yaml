@@ -7993,11 +7993,14 @@ lots:
       - { date: 2026-12-18, text: "18-12 08:00, après l'étude des 28 cas (../qualite/etude-codex-seul-2026-12-17.md) et la doc Anthropic (défaut d'Opus 5.5 = effort medium ; --effort ou CLAUDE_CODE_EFFORT_LEVEL, qui prime) : PÉRIMÈTRE RECENTRÉ sur la session qui code (cadence run). L'effort des revues n'est pas en cause (le défaut était vu puis déclassé : corrigé hors dépôt dans scripts/revue-auto.sh). Paliers : défaut medium → high pour un lot ≥ 0,25 j ou à logique d'état (12 défauts sur 27 étaient d'état, d'ordre ou de concurrence), xhigh pour une passe de correction ; la fiche d'une passe de correction demande la famille de cas voisins du défaut, pas seulement sa preuve (10 lots sur 28 étaient des suites en cascade)." }
   - id: L1231
     title: "#90 (pro) : cadence suivant et le moteur ne proposent plus un lot doing dont le dernier run a rendu integre sans raf review postérieur (« en revue »), ni un lot dont le dernier run porte-rouge, echec ou conflit n'est pas clos par le lead. Critères : (1) tirables et cadence suivant l'excluent avec sa raison (« en revue depuis HH:MM ») ; (2) lead tour le montre en revue ; (3) test sur le scénario L308 (run integre à 19:54, tick à 19:56 → rien) ; (4) docs et CHANGELOG."
-    status: todo
+    status: done
     estimate: 0.25
     created: 2026-12-18
     notes:
       - { date: 2026-12-18, text: "fichiers : src/plan/, src/lead/, v2/src/run/, docs/, test/ — ticket Sylad/cadence#90" }
+    review: { date: 2026-12-19, verdict: "conforme : revue auto 78fa67d286f0afdc07ab6defe122c1fe5745c905 (.cadence/revues/cadence-L1231.md), reporté sur main 60ecc52f8", commit: 60ecc52f8512d9dc2ef4939175fff9002263d0bf, time: "10:53" }
+    started: 2026-12-19
+    finished: 2026-12-19
   - id: L1232
     title: "Salle des machines : un run arrêté dont le lot a été tranché par le lead (raf apres à une date future, raf review postérieur, lot done ou relancé depuis) n'est plus montré « bloqué depuis N h ». Critères : (1) vécu du 17-12 : L1113, run indécis à 16:28, raf apres 2026-12-30 à 16:51, affiché « bloqué depuis 3 h 58 » à 20:19 → affiché « mis de côté jusqu'au 30-12 » (gris) ou retiré ; (2) test sur ce scénario et sur un run arrêté non tranché (reste rouge) ; (3) docs et CHANGELOG."
     status: done

@@ -8017,11 +8017,14 @@ lots:
       - { date: 2026-12-18, text: "fichiers : scripts/battement-run.mjs, test/" }
   - id: L1234
     title: "#91 (pro) : cadence run n'ajoute plus à chaque passe le coût cumulé d'une session reprise (total_cost_usd est cumulatif : ajouter l'écart, pas le total) — L300 noté 43,07 $ pour ≈ 14,6 $ ; part d'escalade et escalationCostCap justes ; test : deux passes d'une même session"
-    status: todo
+    status: done
     estimate: 0.3
     created: 2026-12-18
     notes:
       - { date: 2026-12-18, text: "Commentaire du pro sur #91 (18-12 15 h 48) : L300 noté 215,28 $ pour ≈ 60,3 $ réels ; L284 refusé au plafond (160,15 $ notés, ≈ 129 $ réels) alors que le terminal du --fond disait « lancé en arrière-plan » : 58 min de place vide. Critère ajouté : un refus au plafond d'un cadence run --fond s'écrit au terminal (code non nul), jamais « lancé en arrière-plan »." }
+    review: { date: 2026-12-19, verdict: "conforme : revue auto b85f572041bf2cd6d494e91157a39ca20208490f (.cadence/revues/cadence-L1234.md), reporté sur main 580a90a22", commit: 580a90a2210ed1e8a825735b5a4b1efc9ef7bb8a, time: "10:42" }
+    started: 2026-12-19
+    finished: 2026-12-19
   - id: L1235
     title: "#92 (pro) : cadence run refuse au lancement une pièce trop grosse pour Read (2 Mo d'index JSON accepté, run en attente 28 min en mode complet) — message qui dit la taille, la limite et quoi passer à la place ; test au lancement"
     status: todo

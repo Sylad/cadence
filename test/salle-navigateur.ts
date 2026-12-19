@@ -6,6 +6,7 @@ import { createServer, type ServerResponse } from 'node:http';
 import { extname, join } from 'node:path';
 import type { VueSalle } from '../src/salle/salle-types.js';
 import { tempDir } from './helpers.js';
+import { removeTree } from './tmp-hygiene.js';
 
 const PAGE = join(import.meta.dirname, '..', 'templates', 'salle');
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.woff2': 'font/woff2' };
@@ -53,9 +54,30 @@ interface Reponse { id?: number; result?: { result?: { value?: unknown; descript
  * vue en 5 s (porte de L1090 rouge le 12-12, rejeu seul compris, verte dans une session qui posait la variable).
  */
 export const envChrome = (env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv => ({ ...env, NODEVICE_SELECT: '1' });
-/** Un onglet de Chrome sans tête, de `largeur` × `hauteur` px, lancé avec `envChrome()`. */
+/**
+ * Le profil d'un Chrome retiré après sa fermeture (L1273). Tué par SIGKILL, Chrome laisse ses processus fils (GPU, utilitaires) écrire
+ * encore un instant dans `Default/` : le supprimer sans attendre rendait « ENOTEMPTY: directory not empty, rmdir …/Default » (suite du 19-12).
+ * On réessaie 2 s au plus, puis l'erreur dit ce qui reste.
+ */
+async function retirerProfil(profil: string): Promise<void> {
+  for (let essai = 1; ; essai++) {
+    try {
+      removeTree(profil);
+    } catch (e) {
+      if (essai >= 40) throw e;
+    }
+    if (!existsSync(profil)) return;
+    if (essai >= 40) throw new Error(`profil de Chrome encore là après ${essai} suppressions : ${profil}`);
+    await new Promise((ok) => setTimeout(ok, 50));
+  }
+}
+
+/**
+ * Un onglet de Chrome sans tête, de `largeur` × `hauteur` px, lancé avec `envChrome()`. Son profil vit autant que Chrome, pas que le test qui l'ouvre :
+ * `fermer` le retire une fois Chrome sorti ; jamais fermé, il part au ménage de fin de fichier (tempDir partagé, L1273).
+ */
 export async function navigateur(largeur: number, hauteur = 1400) {
-  const profil = realpathSync(tempDir());
+  const profil = realpathSync(tempDir({ partage: true }));
   const chrome: ChildProcess = spawn(CHROME!, ['--headless', '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${profil}`, '--hide-scrollbars',
     `--window-size=${largeur},${hauteur}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], env: envChrome() });
   const port = await new Promise<string>((ok, ko) => {
@@ -96,7 +118,7 @@ export async function navigateur(largeur: number, hauteur = 1400) {
     tas: async () => { await envoyer('HeapProfiler.collectGarbage'); return ((await envoyer('Runtime.getHeapUsage')).result as unknown as { usedSize: number }).usedSize; },
     /** Une capture PNG de la page entière, en base 64. */
     capture: async () => ((await envoyer('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true })).result as unknown as { data: string }).data,
-    fermer: async () => { ws.close(); chrome.kill('SIGKILL'); await new Promise((ok) => chrome.once('exit', ok)); },
+    fermer: async () => { ws.close(); chrome.kill('SIGKILL'); await new Promise((ok) => chrome.once('exit', ok)); await retirerProfil(profil); },
   };
 }
 

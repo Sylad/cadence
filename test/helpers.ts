@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { type Dirent, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
+import { TestRunner, expect, onTestFinished } from 'vitest';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { addDays, toDay } from '../src/dates.js';
@@ -50,16 +51,61 @@ export async function mesurerHors(dir: string): Promise<Record<string, number>> 
   return JSON.parse(r.stdout) as Record<string, number>;
 }
 
-/** Dossier temporaire du test, supprimé à la fin du fichier de test (voir setup-env.ts). */
-export function tempDir(): string {
+/**
+ * L1273 : plus de 20 000 entrées laissées au ménage de fin de fichier le font échouer (garde comptée en entrées, pas en secondes).
+ * Vécu 19-12 (gh run 50489432315) : mise-en-service.test.ts effaçait 158 dossiers et 177 791 entrées d'un bloc, 3 s sur NVMe et plus de 35 s
+ * sur le runner GitHub (« Hook timed out in 35250ms », 48 tests verts). Mesure du 19-12 (sonde tmp/mesure-menage/compte.mjs) : 178 929 entrées avant L1273, 303 après (3 dossiers gardés jusqu’à la fin du fichier).
+ */
+export const PLAFOND_MENAGE_FIN_DE_FICHIER = 20_000;
+
+/**
+ * Dossier temporaire. Créé PENDANT un test (corps, beforeEach, afterEach), il est supprimé à la fin de ce test (onTestFinished, L1273) :
+ * le ménage se répartit test par test au lieu d'un bloc en fin de fichier. Créé au chargement du fichier ou dans beforeAll, il reste
+ * jusqu'à la fin du fichier (setup-env.ts). Un test qui le crée pour le passer aux tests suivants le dit : `tempDir({ partage: true })`.
+ */
+export function tempDir(opts: { partage?: boolean } = {}): string {
   const dir = mkdtempSync(join(tmpdir(), 'cadence-'));
+  if (!opts.partage && TestRunner.getCurrentTest()) {
+    onTestFinished(() => {
+      const i = created.indexOf(dir);
+      if (i >= 0) created.splice(i, 1);
+      removeTree(dir);
+    });
+  }
   created.push(dir);
   return dir;
 }
 
-/** Supprime les dossiers créés par tempDir() dans ce fichier de test, droits rendus avant suppression. */
+/** Entrées de `dir` comptées comme les supprime rmSync (le dossier lui-même, chaque fichier, lien et sous-dossier), sans suivre de lien. */
+function compterEntrees(dir: string): number {
+  let n = 1;
+  let noms: Dirent[];
+  try {
+    noms = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return n; // disparu, ou sans droit de lecture : removeTree rend les droits avant de supprimer
+  }
+  for (const e of noms) n += e.isDirectory() ? compterEntrees(join(dir, e.name)) : 1;
+  return n;
+}
+
+/**
+ * Ménage de fin de fichier (setup-env.ts, ou afterAll/afterEach d'un fichier) : supprime les dossiers de tempDir() encore là, droits rendus.
+ * Au-delà de PLAFOND_MENAGE_FIN_DE_FICHIER entrées, échoue en nommant le fichier et le nombre, SANS supprimer : effacer un tel bloc peut dépasser
+ * le délai du hook sur une machine lente, qui ne dirait alors que « Hook timed out ». La vérification de fin de suite (global-setup.ts) les supprime.
+ */
 export function cleanupTempDirs(): void {
-  for (const dir of created.splice(0)) removeTree(dir);
+  const dirs = created.splice(0);
+  const entrees = dirs.reduce((n, d) => n + compterEntrees(d), 0);
+  if (entrees > PLAFOND_MENAGE_FIN_DE_FICHIER) {
+    const fichier = expect.getState().testPath ?? 'fichier de test inconnu';
+    throw new Error(
+      `Ménage de fin de fichier refusé (L1273) : ${relative(process.cwd(), fichier) || fichier} laisse ${entrees} entrées dans ${dirs.length} dossier(s) tempDir(), ` +
+        `plus que ${PLAFOND_MENAGE_FIN_DE_FICHIER}. Un dossier créé dans un test est supprimé à la fin de ce test ; un dossier gardé jusqu'à la fin du fichier ` +
+        '(chargement, beforeAll, tempDir({ partage: true })) doit rester petit. Dossiers laissés à la vérification de fin de suite.',
+    );
+  }
+  for (const dir of dirs) removeTree(dir);
 }
 
 /** Dépôt git jetable ; avec `parent`, un sous-dossier de ce dossier (un lancement de vague « au-dessus du dépôt » sans écrire hors de l'arbre du test). */

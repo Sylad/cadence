@@ -20,7 +20,8 @@ vi.setConfig({ testTimeout: delaiSousCharge(30_000), hookTimeout: delaiSousCharg
 // non gérée qui rougit la porte sans nommer de test. Rendre la main après chaque test borne l'attente à la durée d'un seul test.
 afterEach(() => new Promise<void>((fini) => setImmediate(fini)));
 
-// Les dossiers créés par tempDir() ne survivent pas à leur fichier de test (L45).
+// Les dossiers créés par tempDir() ne survivent pas à leur fichier de test (L45) ; ceux créés pendant un test, pas à leur test (L1273, helpers.ts).
+// Garde : plus de PLAFOND_MENAGE_FIN_DE_FICHIER entrées laissées ici font échouer le fichier, en le nommant.
 afterAll(cleanupTempDirs);
 
 // L1003 : le fichier allé au bout de ses tests (verts ou rouges) s'inscrit au journal, que la fin de run compare aux fichiers déclarés (test/fichiers-joues.ts).

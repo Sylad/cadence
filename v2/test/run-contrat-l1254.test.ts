@@ -82,6 +82,17 @@ describe('contrat du lot (L1254)', () => {
     expect(JSON.parse(readFileSync(join(e.worktree, CONTRAT), 'utf8')).points[1].lectures).toEqual(['A']);
   });
 
+  it('revue L1254 : une phrase à deux exigences, une lecture en oublie une → les deux sont au contrat, l\'oubliée dite au lead, à rendre', () => {
+    const repo = depot(), K = 'La page affiche la carte et sa légende.', sorties: string[] = [];
+    const p = (texte: string): Pt => ({ texte, source: 'demande', ou: '', citation: K });
+    const { e } = lancer(repo, K, [travaille([1]), rien], fauxLecteur([{ points: [p('afficher la légende')] }, { points: [p('afficher la carte'), p('afficher la légende')] }]), { sorties });
+    const pts = JSON.parse(readFileSync(join(e.worktree, CONTRAT), 'utf8')).points;
+    expect(pts.map((x: Pt & { n: number; lectures: string[] }) => [x.n, x.texte, x.lectures])).toEqual([[1, 'afficher la légende', ['A', 'B']], [2, 'afficher la carte', ['B']]]);
+    expect(sorties).toContain(`  2. [demande] « ${K} » — afficher la carte  ⚠ une seule lecture (B)`);
+    expect(e.etat).toBe('contrat-incomplet'); // la carte, non rendue, n'est pas perdue en route
+    expect(e.detail).toContain('- point 2 (« afficher la carte ») : sans rendu');
+  });
+
   it('porte rouge : la passe de correction reçoit le contrat entier, pas seulement la sortie de la porte', () => {
     const repo = depot(), phrases = exigences(2);
     const { e, appels } = lancer(repo, phrases.join(' '), [travaille([1, 2], { fichier: 'autre.txt' }), travaille([], { fichier: 'fait.txt' })], fauxLecteur([{ points: pts(phrases) }]));

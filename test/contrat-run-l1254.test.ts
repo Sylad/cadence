@@ -1,12 +1,12 @@
 // L1254 (D-108) : le contrat du lot, ses fonctions sans session. Appariement des deux lectures, citations vérifiées, pièces manquantes, phrases que
 // personne ne cite, fusion à la relance, écriture commitée dans le worktree, contrôle de fin (preuves commitées, points figés, numéros uniques).
 import { execFileSync } from 'node:child_process';
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   apparier, avecContrat, contratAvantIntegration, controleContrat, ecrireContrat, fichierContrat, fusionner, lectureDe, nonCitees, normaliser,
-  piecesManquantes, sourceDite, verifierCitations, type Instantane, type Point,
+  piecesManquantes, sourceDite, textesSources, verifierCitations, type Instantane, type Point,
 } from '../scripts/contrat-run.mjs';
 import { tempDir } from './helpers.js';
 
@@ -53,6 +53,46 @@ describe('lectures du contrat (L1254)', () => {
     expect(apparier([pt('x', { source: 'plan' })], [pt('x')]).map((p) => p.lectures)).toEqual([['A'], ['B']]); // même citation, source différente
   });
 
+  // Revue L1254 (défaut 1) : une phrase porte deux exigences, une lecture en oublie une ; les deux citent la phrase entière.
+  it('apparier : deux exigences d\'une même phrase, une lecture en oublie une → la carte reste (une seule lecture), la légende n\'est pas doublée', () => {
+    const K = 'La page affiche la carte et sa légende.', p = (t: string) => pt(K, { texte: t });
+    expect(apparier([p('afficher la légende')], [p('afficher la carte'), p('afficher la légende')]).map((x) => [x.texte, x.lectures])).toEqual([
+      ['afficher la légende', ['A', 'B']], ['afficher la carte', ['B']]]);
+    // chaque lecture en trouve une autre : les deux restent, chacune d'une seule lecture (avant : appariées, la légende perdue)
+    expect(apparier([p('afficher la carte')], [p('afficher la légende')]).map((x) => [x.texte, x.lectures])).toEqual([
+      ['afficher la carte', ['A']], ['afficher la légende', ['B']]]);
+    // la même exigence dite autrement : appariée
+    expect(apparier([p('Afficher la légende')], [p('La légende est affichée')]).map((x) => x.lectures)).toEqual([['A', 'B']]);
+    // une lecture plus complète que l'autre : appariées, le texte le plus complet est gardé (rien de perdu), de quelque côté qu'il soit
+    expect(apparier([p('afficher la carte')], [p('afficher la carte et sa légende')]).map((x) => [x.texte, x.lectures])).toEqual([
+      ['afficher la carte et sa légende', ['A', 'B']]]);
+    expect(apparier([p('afficher la carte et sa légende')], [p('afficher la carte')]).map((x) => x.texte)).toEqual(['afficher la carte et sa légende']);
+    // une négation d'un seul côté : deux lectures contraires, jamais fondues
+    expect(apparier([p('ne pas afficher la carte')], [p('afficher la carte')]).map((x) => x.lectures)).toEqual([['A'], ['B']]);
+    expect(apparier([p('afficher la carte')], [p("n'afficher la carte")]).map((x) => x.lectures)).toEqual([['A'], ['B']]);
+    expect(apparier([p('afficher 3 lignes')], [p('afficher 30 lignes')]).map((x) => x.lectures)).toEqual([['A'], ['B']]); // chiffres différents : deux points
+  });
+
+  // Second avis (défaut 3) : même citation, deux sections d'une spec.
+  it('apparier et fusionner : même citation dans deux sections (ou) → deux points, aussi à la relance', () => {
+    const [a, b] = ['Clients', 'Factures'].map((ou) => pt('Exporter en CSV', { source: 'spec.md', ou, texte: `Exporter ${ou}` }));
+    expect(apparier([a], [b]).map((x) => [x.ou, x.lectures])).toEqual([['Clients', ['A']], ['Factures', ['B']]]);
+    expect(apparier([a], [{ ...a, ou: ' clients ' }]).map((x) => x.lectures)).toEqual([['A', 'B']]); // casse et espaces de « ou » ignorés
+    const r = fusionner([{ ...a, n: 1, rendu: { fait: true, preuve: 'clients.ts' } }], [b]);
+    expect(r.neufs).toBe(1);
+    expect(r.points.map((x) => [x.n, x.ou])).toEqual([[1, 'Clients'], [2, 'Factures']]);
+  });
+
+  it('fusionner (revue, défaut 1 à la relance) : une exigence neuve dans une phrase déjà citée s\'ajoute ; une exigence déjà couverte, non', () => {
+    const K = 'La page affiche la carte et sa légende.', p = (t: string) => pt(K, { texte: t });
+    const ancien = [{ ...p('afficher la légende'), n: 1, rendu: null }];
+    const r = fusionner(ancien, [p('afficher la carte'), p('La légende est affichée')]);
+    expect(r.points.map((x) => [x.n, x.texte])).toEqual([[1, 'afficher la légende'], [2, 'afficher la carte']]);
+    expect(fusionner([{ ...p('afficher la carte et sa légende'), n: 1 }], [p('afficher la carte')]).neufs).toBe(0); // couverte
+    expect(fusionner([{ ...p('afficher la carte'), n: 1 }], [p('afficher la carte et sa légende')]).neufs).toBe(1); // dit plus : neuve
+    expect(fusionner([{ ...p('afficher la carte'), n: 1 }], [p('ne pas afficher la carte')]).neufs).toBe(1); // contraire : neuve, jamais couverte
+  });
+
   it('verifierCitations : une citation absente de sa source est dite (hallucination) ; pièce binaire : non vérifiable', () => {
     const sources = new Map<string, string | null>([['demande', 'Le bouton doit être vert. Exporter en CSV.'], ['plan', ''], ['img.png', null]]);
     const r = verifierCitations([pt('bouton doit être VERT'), pt('exporter en PDF'), pt('x', { source: 'img.png' }), pt('y', { source: 'inconnue.md' }), pt('')], sources);
@@ -67,6 +107,28 @@ describe('lectures du contrat (L1254)', () => {
     expect(sourceDite('Demande', '/d/repo', pieces)).toBe('demande');
   });
 
+  // Revue (défaut 2) et second avis (défaut 1) : deux pièces de même nom de fichier.
+  it('sourceDite : deux pièces de même nom → chacune la sienne ; le nom seul, ambigu, n\'en choisit aucune', () => {
+    const pieces = ['/r/docs/specs/a/fiche.yaml', '/r/docs/specs/b/fiche.yaml'];
+    expect(pieces.map((p) => sourceDite(p, '/r', pieces))).toEqual(['docs/specs/a/fiche.yaml', 'docs/specs/b/fiche.yaml']);
+    expect(sourceDite('b/fiche.yaml', '/r', pieces)).toBe('docs/specs/b/fiche.yaml');
+    expect(sourceDite('specs/a/fiche.yaml', '/r', pieces)).toBe('docs/specs/a/fiche.yaml');
+    expect(sourceDite('fiche.yaml', '/r', pieces)).toBe('fiche.yaml'); // ambigu : gardé tel quel, la citation sera dite introuvable
+    expect(sourceDite('c/fiche.yaml', '/r', pieces)).toBe('c/fiche.yaml');
+    expect(sourceDite('/r/docs/specs/a/fiche.yaml', '/r', ['/r/docs/specs/ba/fiche.yaml'])).toBe('/r/docs/specs/a/fiche.yaml');
+    expect(sourceDite('a/fiche.yaml', '/r', ['/r/docs/specs/ba/fiche.yaml'])).toBe('a/fiche.yaml'); // « ba/ » ne finit pas par « /a/ »
+  });
+
+  it('textesSources : deux pièces de même nom gardent chacune leur texte ; la citation de chacune est trouvée dans la sienne', () => {
+    const r = tempDir();
+    for (const [d, t] of [['a', 'Le titre est bleu.'], ['b', 'Le pied est gris.']]) { mkdirSync(join(r, d)); writeFileSync(join(r, d, 'fiche.yaml'), t); }
+    const pieces = [join(r, 'a', 'fiche.yaml'), join(r, 'b', 'fiche.yaml')];
+    const s = textesSources(r, 'demande', '', pieces);
+    expect([s.get('a/fiche.yaml'), s.get('b/fiche.yaml')]).toEqual(['Le titre est bleu.', 'Le pied est gris.']);
+    const v = verifierCitations([pt('titre est bleu', { source: 'a/fiche.yaml' }), pt('pied est gris', { source: 'b/fiche.yaml' }), pt('pied est gris', { source: 'a/fiche.yaml' })], s);
+    expect(v.map((p) => p.citation_verifiee)).toEqual([true, true, false]);
+  });
+
   it('piecesManquantes (cas générique du relevé : maquette citée, pas donnée) : refus ; donnée, présente au dépôt ou citation inventée : rien', () => {
     const repo = depot();
     const a = { repo, demande: 'Suis la maquette ecran-accueil.png pour la page. Lis a.txt.', plan: '', pieces: ['/x/autre/spec.pdf'] };
@@ -75,6 +137,18 @@ describe('lectures du contrat (L1254)', () => {
     expect(piecesManquantes([cite], { ...a, pieces: ['/x/ecran-accueil.png'] })).toEqual([]);
     expect(piecesManquantes([{ document: 'a.txt', citation: 'Lis a.txt' }], a)).toEqual([]); // dans le dépôt
     expect(piecesManquantes([{ document: 'charte.pdf', citation: 'suis la charte' }], a)).toEqual([]); // citation absente du texte : inventée, pas un refus
+  });
+
+  // Second avis (défaut 2) : la maquette des clients demandée, celle des lots jointe ; même nom de fichier.
+  it('piecesManquantes : une pièce de même nom mais d\'un autre dossier ne remplace pas le document cité', () => {
+    const repo = depot(), cite = { document: 'clients/maquette-charge-1440.png', citation: 'Suis clients/maquette-charge-1440.png' };
+    const a = (pieces: string[]) => ({ repo, demande: 'Suis clients/maquette-charge-1440.png', pieces });
+    expect(piecesManquantes([cite], a(['/x/panneau-lots/maquette-charge-1440.png']))).toEqual([cite]);
+    expect(piecesManquantes([cite], a(['/x/panneau-clients/maquette-charge-1440.png']))).toEqual([cite]); // « panneau-clients/ » n'est pas « clients/ »
+    expect(piecesManquantes([cite], a(['/x/clients/maquette-charge-1440.png']))).toEqual([]);
+    expect(piecesManquantes([{ ...cite, document: './clients/maquette-charge-1440.png' }], a(['/x/clients/maquette-charge-1440.png']))).toEqual([]);
+    expect(piecesManquantes([{ ...cite, document: 'maquette-charge-1440.png' }], a(['/x/panneau-lots/maquette-charge-1440.png']))).toEqual([]); // nom seul : donné
+    expect(piecesManquantes([cite], a([]))).toEqual([cite]);
   });
 
   it('nonCitees : les phrases de la demande qu\'aucun point ne cite, dites au lead', () => {

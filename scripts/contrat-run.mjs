@@ -6,7 +6,7 @@
 // rendu par point, un refus du programme. JavaScript hors de v2/src (budget de lignes R29) : run.ts n'en garde que les appels, sans branche.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { SUJET_QA, SUJET_REVUE } from './etapes-du-run.mjs';
 import { gitSpawnSync } from './git-tampon.mjs';
 import { argsRelecture, lotPourRelecture } from './relecture-brief.mjs';
@@ -63,21 +63,59 @@ export function lectureDe(texte) {
   return { points, pieces_absentes: absentes };
 }
 
-/** La source d'un point dite comme dans le contrat : demande, plan, ou le chemin de la pièce relatif au dépôt (absolu hors du dépôt). */
+/** La source d'un point dite comme dans le contrat : demande, plan, ou le chemin de la pièce relatif au dépôt (absolu hors du dépôt). La lecture peut
+ * rendre le chemin absolu, relatif, ou sa fin (« b/fiche.yaml ») : une fin de chemin désigne la pièce qui finit ainsi, à un « / » près, si elle est seule ;
+ * deux pièces de même nom ne se confondent jamais (revue L1254) : un nom ambigu reste tel quel, et sa citation est dite introuvable. */
 export function sourceDite(source, repo, pieces) {
   const s = source.trim(), dite = (p) => { const r = relative(repo, p); return r.startsWith('..') || isAbsolute(r) ? p : r; };
   if (/^demande$/i.test(s) || /^plan$/i.test(s)) return s.toLowerCase();
-  const piece = pieces.find((p) => p === s || dite(p) === s || basename(p) === basename(s));
-  return piece ? dite(piece) : s;
+  const exacte = pieces.find((p) => p === s || dite(p) === s);
+  if (exacte) return dite(exacte);
+  const finissent = pieces.filter((p) => finitPar(p, s));
+  return finissent.length === 1 ? dite(finissent[0]) : s;
+}
+/** Le chemin `p` finit par `fin` à une limite de dossier (« /x/clients/m.png » finit par « clients/m.png », pas « /x/panneau-clients/m.png »). */
+const finitPar = (p, fin) => { const f = fin.replace(/\\/g, '/').replace(/^(\.\/)+/, ''); return f !== '' && (p === f || p.endsWith(`/${f}`)); };
+
+/** Les mots d'un texte, sans accents ni casse : la racine des mots pleins (suffixes courants retirés) et, à part, les mots de négation. */
+const NEGATIONS = new Set(['ne', 'n', 'pas', 'non', 'sans', 'jamais', 'aucun', 'aucune', 'ni', 'plus', 'not', 'no', 'never', 'without']);
+const VIDES = new Set(['le', 'la', 'les', 'l', 'un', 'une', 'des', 'de', 'du', 'd', 'et', 'ou', 'a', 'au', 'aux', 'en', 'sa', 'son', 'ses', 'sur', 'dans', 'par',
+  'pour', 'est', 'sont', 'etre', 'doit', 'doivent', 'qui', 'que', 'qu', 'ce', 'cette', 'se', 's', 'the', 'an', 'of', 'to', 'and', 'is', 'be', 'must', 'should']);
+const SUFFIXES = ['ements', 'ement', 'ations', 'ation', 'ages', 'age', 'ees', 'ee', 'es', 'er', 'ez', 'e', 's', 'x'];
+function racine(m) {
+  if (/\d/.test(m)) return m;
+  const x = SUFFIXES.find((f) => m.endsWith(f) && m.length - f.length >= 3);
+  return x ? m.slice(0, -x.length) : m;
+}
+function motsDe(texte) {
+  const mots = String(texte ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return { neg: new Set(mots.filter((m) => NEGATIONS.has(m))), pleins: new Set(mots.filter((m) => !NEGATIONS.has(m) && !VIDES.has(m)).map(racine)) };
+}
+const inclus = (a, b) => [...a].every((x) => b.has(x));
+const memes = (a, b) => a.size === b.size && inclus(a, b);
+/** La clé d'un point : sa source, sa section (`ou`) et sa citation normalisées. Deux points de même clé peuvent encore être deux exigences. */
+const cleDe = (p) => `${p.source}\0${normaliser(p.ou)}\0${normaliser(p.citation)}`;
+/** La part commune de deux textes (0 à 1) quand l'un dit tout ce que dit l'autre, mêmes négations comprises ; -1 sinon : deux exigences, jamais
+ * fondues (« afficher la carte » et « afficher la légende » d'une même phrase restent deux points ; « ne pas afficher » ne se fond pas dans « afficher »). */
+function recouvrement(p, q) {
+  const a = motsDe(p.texte), b = motsDe(q.texte);
+  if (!memes(a.neg, b.neg) || !(inclus(a.pleins, b.pleins) || inclus(b.pleins, a.pleins))) return -1;
+  const union = new Set([...a.pleins, ...b.pleins]).size;
+  return union ? Math.min(a.pleins.size, b.pleins.size) / union : 1;
 }
 
-/** Les points des deux lectures, appariés par source et citation normalisées (multiensemble : un point d'une lecture n'en absorbe jamais un autre
- * de la même). Chaque point garde les lectures qui l'ont trouvé ; un point d'une seule lecture est gardé (rien de perdu) et dit au lead. */
+/** Les points des deux lectures, appariés par source, section et citation normalisées, et par leur texte : deux points ne s'apparient que si l'un dit
+ * tout ce que dit l'autre (recouvrement), le plus proche d'abord, chacun une fois (multiensemble). Le point apparié garde le texte le plus complet des
+ * deux. Une phrase citée par deux exigences n'en perd aucune (revue L1254) : un point d'une seule lecture est gardé (rien de perdu) et dit au lead. */
 export function apparier(a, b) {
-  const cle = (p) => `${p.source}\0${normaliser(p.citation)}`, restes = new Map();
-  for (const p of b) restes.set(cle(p), [...(restes.get(cle(p)) ?? []), p]);
-  const points = a.map((p) => { const l = restes.get(cle(p)); return l?.length ? (l.shift(), { ...p, lectures: ['A', 'B'] }) : { ...p, lectures: ['A'] }; });
-  return [...points, ...[...restes.values()].flat().map((p) => ({ ...p, lectures: ['B'] }))];
+  const paires = [];
+  a.forEach((p, i) => b.forEach((q, j) => { const r = cleDe(p) === cleDe(q) ? recouvrement(p, q) : -1; if (r >= 0) paires.push({ i, j, r }); }));
+  paires.sort((x, y) => y.r - x.r || x.i - y.i || x.j - y.j);
+  const deA = new Map(), prisB = new Set();
+  for (const { i, j } of paires) if (!deA.has(i) && !prisB.has(j)) { deA.set(i, j); prisB.add(j); }
+  const complet = (p, q) => (motsDe(q.texte).pleins.size > motsDe(p.texte).pleins.size ? q : p);
+  const points = a.map((p, i) => (deA.has(i) ? { ...complet(p, b[deA.get(i)]), lectures: ['A', 'B'] } : { ...p, lectures: ['A'] }));
+  return [...points, ...b.filter((_, j) => !prisB.has(j)).map((p) => ({ ...p, lectures: ['B'] }))];
 }
 
 /** Le texte de chaque source : la demande, le plan, chaque pièce lisible en texte (null : binaire ou illisible, citation non vérifiable). */
@@ -102,7 +140,8 @@ export function verifierCitations(points, sources) {
 /** Les documents cités par la demande ou le plan (citation vérifiée) et absents des pièces et du dépôt : le lancement est refusé (relevé du pro). */
 export function piecesManquantes(absentes, a) {
   const cite = (c) => normaliser(c) !== '' && [a.demande, a.plan ?? ''].some((t) => normaliser(t).includes(normaliser(c)));
-  const donnee = (d) => existsSync(resolve(a.repo, d.trim())) || a.pieces.some((p) => p.endsWith(d.trim()) || basename(p) === basename(d.trim()));
+  // donné : un fichier du dépôt, ou une pièce dont le chemin finit par le document à un « / » près (la maquette des lots ne vaut pas celle des clients)
+  const donnee = (d) => existsSync(resolve(a.repo, d.trim())) || a.pieces.some((p) => finitPar(p, d.trim()));
   const vus = new Set();
   return absentes.filter((x) => x.document.trim() && cite(x.citation) && !donnee(x.document))
     .filter((x) => { const k = normaliser(x.document); return !vus.has(k) && vus.add(k); });
@@ -115,15 +154,20 @@ export function nonCitees(demande, points) {
     .filter((s) => { const n = normaliser(s); return !cites.some((c) => n.includes(c) || c.includes(n)); });
 }
 
-/** Un contrat déjà au commit (relance du lot, correction après revue) garde ses points, leurs numéros et leurs rendus ; un point lu de nouveau (même
- * source, même citation normalisée, compté en multiensemble) n'est pas doublé ; un point neuf prend le numéro suivant. Rien n'est retiré. */
+/** Un contrat déjà au commit (relance du lot, correction après revue) garde ses points, leurs numéros et leurs rendus ; un point lu de nouveau n'est
+ * pas doublé : même source, section et citation, et un point ancien qui dit déjà tout ce qu'il dit (chaque ancien ne couvre qu'un point lu). Une
+ * exigence neuve d'une phrase déjà citée, ou d'une autre section, prend le numéro suivant (revue L1254). Rien n'est retiré. */
 export function fusionner(ancien, points) {
-  const garde = (ancien ?? []).map((p) => ({ ...p })), cle = (p) => `${p.source}\0${normaliser(p.citation)}`, libres = new Map();
-  for (const p of garde) libres.set(cle(p), (libres.get(cle(p)) ?? 0) + 1);
+  const garde = (ancien ?? []).map((p) => ({ ...p })), pris = new Set();
   let n = garde.reduce((m, p) => Math.max(m, Number(p.n) || 0), 0);
   const neufs = [];
   for (const p of points) {
-    if (libres.get(cle(p))) { libres.set(cle(p), libres.get(cle(p)) - 1); continue; }
+    let k = -1, mieux = -1;
+    garde.forEach((o, i) => {
+      if (pris.has(i) || cleDe(o) !== cleDe(p) || !inclus(motsDe(p.texte).pleins, motsDe(o.texte).pleins)) return;
+      const r = recouvrement(o, p); if (r > mieux) { mieux = r; k = i; }
+    });
+    if (k >= 0) { pris.add(k); continue; }
     neufs.push({ n: ++n, ...p, rendu: null });
   }
   return { points: [...garde, ...neufs], neufs: neufs.length };

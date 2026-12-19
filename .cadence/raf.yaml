@@ -8258,6 +8258,8 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-19
+    notes:
+      - { date: 2026-12-19, text: "Décision du lead (19-12) : deux lots chacun sous 300 lignes et fusionnés au-delà sont refusés par v2/test/budget.test.ts, la fusion n'est pas bloquée par scripts/fusion-budget.mjs. Partage accepté." }
   - id: L1269
     title: "Publier une version sans rejouer trois fois la même suite : un verdict vert vaut pour un contenu identique (même arbre git), du clone neuf de release à la porte du commit de version ; sur GitHub, le workflow tests ne double plus publish sur le commit de version. Vécu 3.3.0, 19-12 : 9 min + 15 min sur le poste, puis deux passages GitHub en parallèle de 22 à 34 min (D-113)"
     status: todo
@@ -8278,6 +8280,13 @@ lots:
     status: todo
     estimate: 1.5
     created: 2026-12-19
+  - id: L1273
+    title: "Tests : le ménage des dossiers temporaires se fait après chaque test, pas en bloc à la fin du fichier. Vécu 19-12 (gh run 50489432315, v3.3.0) : mise-en-service.test.ts passe ses 48 tests puis dépasse 35 s à effacer 158 dossiers et 177 791 entrées ; 44 fichiers ont le même afterAll(cleanupTempDirs). Plus une garde comptée en entrées, pas en secondes (D-113)"
+    status: todo
+    estimate: 1
+    created: 2026-12-19
+    notes:
+      - { date: 2026-12-19, text: "Mesuré 19-12 : 158 dossiers, 177 791 entrées effacées d'un bloc, 3 s sur Big-Blue, plus de 35 s sur GitHub." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

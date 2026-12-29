@@ -1,15 +1,23 @@
 // L1124 : un projet sans README ou sans clé `docs.sync` se voit au tour du lead et à la reprise de session. Vécu : alfred créé le 05-12 sans l'un ni
 // l'autre, vu par l'humain le 10-12.
-import { readdirSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { isObject, readYamlFile } from '../config/yaml-keys.js';
 
 /** Ce qui manque à la documentation d'un projet, dans cet ordre. */
 export type DocManque = 'README' | 'docs.sync';
 
-/** Le README à la racine de `root` (casse et extension libres : README.md, readme.rst, README), ou null. */
+function estFichier(chemin: string): boolean {
+  try {
+    return statSync(chemin).isFile();
+  } catch {
+    return false; // lien cassé ou en boucle
+  }
+}
+
+/** Le README à la racine de `root` (casse et extension libres : README.md, readme.rst, README ; un lien compte s'il mène à un fichier), ou null. */
 export function readmeDe(root: string): string | null {
-  const noms = readdirSync(root, { withFileTypes: true }).filter((e) => !e.isDirectory() && /^readme(\.|$)/i.test(e.name)).map((e) => e.name).sort();
+  const noms = readdirSync(root).filter((n) => /^readme(\.|$)/i.test(n) && estFichier(join(root, n))).sort();
   return noms.find((n) => n.toLowerCase() === 'readme.md') ?? noms[0] ?? null;
 }
 

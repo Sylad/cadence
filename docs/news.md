@@ -161,7 +161,8 @@ A project with **no README** at its root or **no `docs.sync` key** is reported (
 per project: `doc · alfred : ni README ni clé docs.sync — (cd alfred && cadence init) pose ce qui manque, à relire et compléter`
 (`pas de README`, `pas de clé docs.sync dans cadence.yaml` when only one is missing). [`cadence init`](gardes.md#cadence-init) lays down a
 minimal README to fill in and a default `docs.sync`, along with its other settings when they are absent. `sync: []` is a written choice (nothing to
-hold) and is not reported; `sync:` with no value is. The line checks that both exist, not that the README has been filled in.
+hold) and is not reported; `sync:` with no value is, and `cadence init` completes it, the other keys of `docs:` kept (a `docs: { … }` with a comment
+inside is left as is: the report prints the key to write). A `README.md` link counts when it leads to a file. The line checks that both exist, not that the README has been filled in.
 
 ### The librarian: `doc-keeper`
 

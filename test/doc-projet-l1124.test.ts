@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { initCadence, run } from '../src/cli.js';
 import { validateConfig } from '../src/config/config-set.js';
-import { poserReadme } from '../src/cli/init-doc.js';
+import { avecSync, poserReadme } from '../src/cli/init-doc.js';
 import { docManques, readmeDe } from '../src/docsync/doc-projet.js';
 import { readDocsConfig } from '../src/docsync/docs-config.js';
 import { tourRow } from '../src/lead/lead.js';
@@ -197,19 +197,80 @@ describe('L1124 — cadence init propose un README minimal et une clé docs.sync
     }
   });
 
-  it('docs: sur une ligne ou sync: sans valeur : rien d\'écrit dans la clé, les lignes à ajouter sont dites et valent telles quelles', async () => {
-    for (const docs of ['docs: { since: 2026-10-09 }\n', 'docs:\n  sync:\n']) {
+  it('docs: vide, sur une ligne, entre guillemets, ancrée, ou sync: sans valeur : init complète la clé, garde le reste et ses commentaires, la ligne s\'éteint', async () => {
+    const cas: [string, object][] = [
+      ['docs: { since: 2026-10-09 }   # la doc\n', { since: '2026-10-09' }],
+      ['docs:\n  sync:\n', {}], ['docs:\n  sync: ~   # à voir\n  since: 2026-10-09\n', { since: '2026-10-09' }],
+      ['docs:\n    since: 2026-10-09\n    sync: null\n', { since: '2026-10-09' }], ['docs:\n  since: 2026-10-09\n  sync:', { since: '2026-10-09' }],
+      ['docs: ~\n', {}], ['docs:\n', {}], ['docs:', {}], ['docs:   # la doc\n', {}], ['docs: {}\n', {}],
+      ['"docs":\n  since: 2026-10-09\n', { since: '2026-10-09' }], ['docs: &d\n  since: 2026-10-09\n', { since: '2026-10-09' }],
+    ];
+    for (const [docs, reste] of cas) for (const suite of docs.endsWith('\n') ? ['', 'bounds: []   # vide\n'] : ['']) {
       const dir = gitRepo();
-      writeFileSync(join(dir, 'cadence.yaml'), docs);
-      const r = await jouer(dir, ['init']);
-      expect(r.code).toBe(0);
-      expect(lire(dir, 'cadence.yaml').startsWith(docs)).toBe(true);
-      expect(docManques(dir, null)).toEqual(['docs.sync']);
-      const lignes = /à compléter à la main sous docs: \(rien d'écrit\)\n((?: {2}.*\n){3})/.exec(r.out)![1]!;
-      writeFileSync(join(dir, 'cadence.yaml'), `docs:\n${lignes}`);
+      writeFileSync(join(dir, 'cadence.yaml'), `# le mien\n${docs}${suite}`);
+      expect((await jouer(dir, ['init'])).out, docs).toContain('docs.sync ajouté à la clé docs déjà là');
+      const apres = lire(dir, 'cadence.yaml');
+      const { sync, ...autres } = parse(apres).docs;
+      expect([sync.length, autres], docs).toEqual([1, reste]);
+      for (const c of `${docs}${suite}`.match(/#.*/g) ?? []) expect(apres).toContain(c);
+      expect(readDocsConfig(join(dir, 'cadence.yaml')).sync, docs).toHaveLength(1);
       expect(docManques(dir, null)).toEqual([]);
-      expect(readDocsConfig(join(dir, 'cadence.yaml')).sync).toHaveLength(1);
     }
+  });
+
+  it('docs: que init ne réécrit pas (commentaire dans les accolades) : rien d\'écrit, la clé dite remplace l\'ancienne telle quelle', async () => {
+    const dir = gitRepo();
+    const docs = 'docs: { # la doc\n  since: 2026-10-09 }\n';
+    writeFileSync(join(dir, 'cadence.yaml'), `${docs}bounds: []\n`);
+    const r = await jouer(dir, ['init']);
+    expect(r.code).toBe(0);
+    const avant = lire(dir, 'cadence.yaml');
+    expect(avant).toContain(docs);
+    const cle = /toute la clé docs, par :\n(docs:\n(?: .*\n)+)/.exec(`${r.out}\n`)![1]!;
+    writeFileSync(join(dir, 'cadence.yaml'), avant.replace(docs, () => cle));
+    expect(docManques(dir, null)).toEqual([]);
+    expect(parse(lire(dir, 'cadence.yaml'))).toMatchObject({ docs: { since: '2026-10-09' }, bounds: [] });
+    // valeur qui n'est pas une table : rien d'écrit non plus
+    expect(avecSync(dir, 'docs: README.md\n')).toBeNull();
+  });
+
+  it('aucun dossier de code reconnu : le rapport le dit, que la clé soit posée ou complétée ; un fichier nommé bin n\'en est pas un', async () => {
+    const dit = 'aucun dossier de code reconnu, docs.sync vise src/**';
+    for (const yaml of [null, ARTICLES]) {
+      const dir = gitRepo();
+      mkdirSync(join(dir, 'alfred'));
+      writeFileSync(join(dir, 'bin'), '#!/bin/sh\n');
+      if (yaml) writeFileSync(join(dir, 'cadence.yaml'), yaml);
+      expect((await jouer(dir, ['init'])).out).toContain(dit);
+      expect(readDocsConfig(join(dir, 'cadence.yaml')).sync[0]!.paths).not.toContain('bin/**');
+      const avec = gitRepo();
+      mkdirSync(join(avec, 'src'));
+      if (yaml) writeFileSync(join(avec, 'cadence.yaml'), yaml);
+      expect((await jouer(avec, ['init'])).out).not.toContain(dit);
+    }
+  });
+
+  it('un lien README cassé, en boucle ou vers un dossier n\'est pas un README ; vers un fichier, si ; README.md passe avant README.fr.md', async () => {
+    const dir = gitRepo();
+    mkdirSync(join(dir, 'pages'));
+    writeFileSync(join(dir, 'pages/accueil.md'), '# x\n');
+    for (const cible of ['nexiste-pas', 'README.md', 'pages']) {
+      symlinkSync(cible, join(dir, 'README.md'));
+      expect(docManques(dir, null), cible).toContain('README');
+      expect(poserReadme(dir, '# {{PROJET}}\n', 'demo'), cible).toContain('un dossier ou un lien sans fichier porte ce nom');
+      rmSync(join(dir, 'README.md'));
+    }
+    symlinkSync('pages/accueil.md', join(dir, 'README.md'));
+    writeFileSync(join(dir, 'README.fr.md'), '# x\n');
+    expect(readmeDe(dir)).toBe('README.md');
+  });
+
+  it('un projet dont le nom commence par un tiret : le cd du geste marche', async () => {
+    const lead = tempDir();
+    await commeAlfred(lead, '-tiret', 'tiret');
+    const { doc } = await jouer(lead, ['lead', 'tour']);
+    const cd = /\((cd .*) && cadence init\)/.exec(doc[0]!)![1]!;
+    expect(execFileSync('sh', ['-c', `${cd} && ls -d .cadence`], { cwd: lead, encoding: 'utf8' })).toBe('.cadence\n');
   });
 
   it('README.md apparu entre la lecture et l\'écriture : gardé, et dit ; un dossier de ce nom : init va au bout et dit quoi faire', async () => {
@@ -222,7 +283,7 @@ describe('L1124 — cadence init propose un README minimal et une clé docs.sync
     const autre = gitRepo();
     mkdirSync(join(autre, 'README.md'));
     const r = await jouer(autre, ['init']);
-    expect(r.out).toContain("README.md : un dossier porte ce nom, rien d'écrit ; à renommer, puis rejouer cadence init");
+    expect(r.out).toContain("README.md : un dossier ou un lien sans fichier porte ce nom, rien d'écrit ; à renommer ou retirer, puis rejouer cadence init");
     expect(readDocsConfig(join(autre, 'cadence.yaml')).sync).toHaveLength(1);
     renameSync(join(autre, 'README.md'), join(autre, 'lisez-moi'));
     expect((await jouer(autre, ['init'])).out).toContain('README.md : posé, à remplir');
@@ -234,5 +295,10 @@ describe('L1124 — cadence init propose un README minimal et une clé docs.sync
     expect((await jouer(dir, ['init'])).code).toBe(0);
     expect(existsSync(join(dir, 'README.md'))).toBe(false);
     expect(parse(lire(dir, 'cadence.yaml'))).not.toHaveProperty('docs');
+    // une clé docs: déjà là n'y est pas complétée non plus
+    const avec = tempDir();
+    writeFileSync(join(avec, 'cadence.yaml'), ARTICLES);
+    await jouer(avec, ['init']);
+    expect(parse(lire(avec, 'cadence.yaml')).docs).toEqual(parse(ARTICLES).docs);
   });
 });

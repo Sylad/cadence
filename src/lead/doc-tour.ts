@@ -10,7 +10,8 @@ import type { TourEntry } from './lead.js';
 export function tourDocLines(entries: TourEntry[], cwd: string): string[] {
   return entries.flatMap(({ dir, row }) => {
     if (!dir || !row.docManques) return [];
-    const chemin = relative(cwd, dir);
+    // « ./ » devant un tiret : cd le lirait comme une option
+    const chemin = relative(cwd, dir).replace(/^-/, './-');
     return [docLigne(row.project, row.docManques, chemin ? `(cd ${/^[\w./][\w./-]*$/.test(chemin) ? chemin : shq(chemin)} && cadence init)` : 'cadence init')];
   });
 }

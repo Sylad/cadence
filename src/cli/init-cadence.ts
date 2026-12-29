@@ -14,7 +14,7 @@ import { RafError } from '../plan/plan.js';
 import { ENV_PROPOSE, verifierGardes, type Constat } from '../gardes/verifier.js';
 import { aDocsSync } from '../docsync/doc-projet.js';
 import { type Io, parseCli } from './context.js';
-import { avecSync, blocDocs, poserReadme, syncALaMain } from './init-doc.js';
+import { avecSync, blocDocs, codeInconnu, poserReadme, syncALaMain } from './init-doc.js';
 import { ensureGitignore } from './setup-commands.js';
 
 const TEMPLATES = fileURLToPath(new URL('../../templates/init', import.meta.url));
@@ -126,9 +126,9 @@ function completerDocs(dir: string, git: boolean): string[] {
   if (!git || !('docs' in table) || aDocsSync(table)) return [];
   const file = join(dir, 'cadence.yaml');
   const neuf = avecSync(dir, readFileSync(file, 'utf8'));
-  if (neuf === null) return syncALaMain(dir).split('\n');
+  if (neuf === null) return syncALaMain(dir, table.docs).split('\n');
   writeFileSync(file, neuf);
-  return ['cadence.yaml : docs.sync ajouté à la clé docs déjà là'];
+  return ['cadence.yaml : docs.sync ajouté à la clé docs déjà là', ...codeInconnu(dir)];
 }
 
 /** Pose les blocs manquants de cadence.yaml, après CLAUDE.md (sa borne le mesure) ; rend les lignes du rapport. */
@@ -144,7 +144,7 @@ function poserYaml(dir: string, git: boolean): string[] {
   writeFileSync(file, `${tete}${cles.map((k) => (k === 'bounds' ? borneClaude(n) : k === 'docs' ? blocDocs(dir) : BLOCS[k])).join('\n')}`);
   const lead = cles.includes('lead') || 'lead' in table ? [] : ['cadence.yaml : lead non posé, les échéances se lisent dans le cadence.yaml du dossier parent'];
   const borne = cles.includes('bounds') && n > BORNE_CLAUDE ? [`cadence.yaml : borne de CLAUDE.md posée à ${n} lignes (sa longueur), cible ${BORNE_CLAUDE}`] : [];
-  return [...gardees, `cadence.yaml : ${cles.join(', ')} posé${cles.length > 1 ? 's' : ''}`, ...lead, ...borne];
+  return [...gardees, `cadence.yaml : ${cles.join(', ')} posé${cles.length > 1 ? 's' : ''}`, ...lead, ...borne, ...(cles.includes('docs') ? codeInconnu(dir) : [])];
 }
 
 /** Pose un jeu de règles de domaine : `carte` (bloc de CLAUDE.md), `ecran` (skill du projet et bloc de CLAUDE.md). */

@@ -177,9 +177,11 @@ export function depotGit(repo: string): Depot {
   const parEmpreinte = new Map<string, string>(), SUIVIS = ['v2/src', 'v2/briefs', ...SUIVIS_HORS_SRC]; // lus à l'appel : cycle cli.ts ↔ bilan.ts
   for (const sha of git(repo, ['log', '--format=%H', '--', ...SUIVIS]).split('\n').filter(Boolean)) { // du plus récent au plus ancien : le plus ancien reste
     const l = git(repo, ['ls-tree', sha, 'v2/', ...SUIVIS_HORS_SRC.slice(1)]).split('\n'), arbre = (p: string) => l.find((x) => x.endsWith(`\t${p}`));
-    const [src, briefs, hooks, recette, perimetre, temoins] = SUIVIS.map(arbre), arbres = [src, briefs].map((x) => x?.split(/\s+/)[2] ?? '');
+    const [src, briefs, hooks, recette, perimetre, temoins, agents] = SUIVIS.map(arbre);
+    const arbres = [src, briefs].map((x) => x?.split(/\s+/)[2] ?? '');
     if (!src || !briefs) continue;
-    for (const r of [[], [recette], [recette, perimetre], [recette, perimetre, temoins]]) parEmpreinte.set(empreinteArbres(arbres, hooks, ...r), sha); // sans eux : les calculs d'avant L1086, L1090 et L1089, des passages déjà relevés
+    const calculs = [[], [recette], [recette, perimetre], [recette, perimetre, temoins], [recette, perimetre, temoins, agents]];
+    for (const r of calculs) parEmpreinte.set(empreinteArbres(arbres, hooks, ...r), sha); // sans eux : les calculs d'avant L1086, L1090, L1089 et L1125, des passages déjà relevés
   }
   return {
     commitDe: (e) => parEmpreinte.get(e),

@@ -31,7 +31,9 @@ import { refusSoir } from './semaine.js';
 import { BANCS_COURT, BARRE_SPEC, banBase, LIBELLE_COURT, bruitParBanc, ecartPaire, SUFFIXE_BRUIT_COMPTE, SUFFIXE_BRUIT_MAIN, ligneHistorique, titreVerdict, parisJour, PUBLIE, rapport, statut, verdict, verdictSansJuge, type MesureSansJuge, type PassageLu, type ResultatBanc, type Verdict } from './verdict.js';
 
 export const REPO = join(import.meta.dirname, '..', '..', '..'), RECETTE_GIT = 'v2/scripts/ecran.mjs', PERIMETRE_GIT = 'v2/scripts/perimetre.mjs'; // RECETTE_GIT : la recette d'écran que lisent bras et juges, dans l'empreinte (L1086) ; PERIMETRE_GIT : consigne de périmètre et taille du diff, après elle (L1090)
-export const TEMOINS_GIT = 'scripts/temoins-calibrage.mjs', SUIVIS = ['v2/hooks', RECETTE_GIT, PERIMETRE_GIT, TEMOINS_GIT]; // TEMOINS_GIT : le script qui décide quelles sorties sont mesurables (L1089)
+/** Les agents de lecture forcés d'un bras (L1125). */
+const AGENTS_GIT = 'v2/scripts/agents-lecture.mjs';
+export const TEMOINS_GIT = 'scripts/temoins-calibrage.mjs', SUIVIS = ['v2/hooks', RECETTE_GIT, PERIMETRE_GIT, TEMOINS_GIT, AGENTS_GIT]; // TEMOINS_GIT : le script qui décide quelles sorties sont mesurables (L1089)
 
 export function empreinte(repo: string): string {
   try {
@@ -41,7 +43,7 @@ export function empreinte(repo: string): string {
   } catch { return 'inconnue'; }
 }
 
-/** L'empreinte à partir des arbres de v2/src et v2/briefs et des lignes `ls-tree` de v2/hooks, de la recette, de perimetre.mjs puis du script des témoins (sans elles : les calculs d'avant L1086, L1090 et L1089 ; chaque ligne porte son chemin) ; `bench bilan` la recalcule pour chaque commit. */
+/** L'empreinte à partir des arbres de v2/src et v2/briefs et des lignes `ls-tree` de v2/hooks, de la recette, de perimetre.mjs, du script des témoins puis d'agents-lecture.mjs (sans elles : les calculs d'avant L1086, L1090, L1089 et L1125 ; chaque ligne porte son chemin) ; `bench bilan` la recalcule pour chaque commit. */
 export const empreinteArbres = (arbres: string[], ...lignes: (string | undefined)[]) => createHash('sha1').update([...arbres, ...lignes].filter(Boolean).join('\n')).digest('hex').slice(0, 12);
 
 /** Premier sujet de commit « Taille … » de base..HEAD (le bras classe sa demande). */

@@ -2,8 +2,8 @@
 export const CONSIGNE_PERIMETRE: string;
 export function consignePerimetre(d: { perimetre?: boolean }): string;
 export function defPerimetre(nom: string, y: object): { perimetre?: true };
-export function apresLaDemande(d: { connaissances?: boolean; perimetre?: boolean }, clone: string): string;
-export function essais(nom: string, y: object): { connaissances?: true; perimetre?: true };
+export function apresLaDemande(d: { connaissances?: boolean; perimetre?: boolean; agents_lecture?: boolean }, clone: string): string;
+export function essais(nom: string, y: object): { connaissances?: true; perimetre?: true; agents_lecture?: true };
 export function modelesDesBras(racine: string, charger: (racine: string) => Record<string, { nom: string; modele: string }>): { modeles: Record<string, string>; refus: string[] };
 export interface TailleDiff { head: string; fichiers: number; ajoutees: number; retirees: number; binaires: number }
 export function teteDe(clone: string): string;

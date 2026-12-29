@@ -2,9 +2,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import type { Banc } from './banc.js';
-import type { DefBras, Executeur } from '../session/claude.js';
+import { HOOKS, type DefBras, type Executeur } from '../session/claude.js';
 import { claudeMdVanilla, ecartsIsolation, executeurIsole, ISOLATION, reglagesSuivisUtilisateur, SANS_MODS } from './vanilla.js';
 import { avecFenetre } from '../../../scripts/environnement-banc.mjs';
+import { argsLecture, reglagesLecture } from '../../scripts/agents-lecture.mjs'; // L1125
 
 /* Bras « témoin » (L946, D-46), déclaré dans bras.yaml (`temoin: true`, `claude_md:`, `settings:`) ; détail : docs/v2/banc.md.
  * Isolé comme le vanilla (ISOLATION, SANS_MODS, clés de coût de l'utilisateur), il reçoit en plus ce que cadence donne sans sa CLI : les exigences écrites
@@ -47,16 +48,16 @@ export function agentsRevue(): Record<string, Agent> {
   }));
 }
 /** Réglages ajoutés au fichier du bras dans son seul `--settings` : la fenêtre de compactage du banc (L1087, avecFenetre), plus, pour le témoin, les clés
- * de coût de l'utilisateur et SANS_MODS ; {} pour le vanilla, dont le --settings est en ligne (argsVanilla, qui pose la même fenêtre). */
+ * de coût de l'utilisateur et SANS_MODS, ou, pour un bras `agents_lecture`, le hook qui force ses agents (L1125) ; {} pour le vanilla, dont le --settings est en ligne (argsVanilla, qui pose la même fenêtre). */
 export function supplementBras(d: DefBras, env: NodeJS.ProcessEnv): Record<string, unknown> {
   if (d.vanilla) return {};
-  if (!d.temoin) return avecFenetre({});
+  if (!d.temoin) return avecFenetre(reglagesLecture(d, HOOKS));
   const r = reglagesSuivisUtilisateur(env);
   return avecFenetre({ ...r, env: { ...(r.env as Record<string, unknown> | undefined), ...SANS_MODS } });
 }
-/** Arguments propres au témoin : isolation, exigences puis CLAUDE.md du clone, agents de revue ; rien pour un autre bras. */
+/** Arguments propres au témoin : isolation, exigences puis CLAUDE.md du clone, agents de revue ; l'agent de recherche d'un bras `agents_lecture` (L1125) ; rien pour un autre bras. */
 export function argsTemoin(d: DefBras, b: Banc, clone: string): string[] {
-  if (!d.temoin) return [];
+  if (!d.temoin) return argsLecture(d);
   const f = join(clone, 'CLAUDE.md'), duClone = existsSync(f) ? `\n\n---\n\nCLAUDE.md du projet :\n\n${readFileSync(f, 'utf8').trim()}` : '';
   const md = `Instructions du projet (CLAUDE.md) :\n\n${claudeMdVanilla(d, b)}${duClone}`;
   return [...ISOLATION, '--append-system-prompt', md, '--agents', JSON.stringify(agentsRevue())];

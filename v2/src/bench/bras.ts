@@ -17,6 +17,8 @@ import { VARIABLE_BANC } from './notifications.js';
 import { arreterProcessusDuRun, lignesArret, MARQUE } from '../processus.js';
 import { consignePorts } from './ports.js';
 import { recetteDuBras } from './ecran.js'; import { apresLaDemande, essais, tailleDiff, teteDe, type TailleDiff } from '../../scripts/perimetre.mjs'; // L1016, L1090
+import { compterAgents, releveAgents, type ReleveAgents } from '../../scripts/agents-lecture.mjs'; // L1125
+export { lignesAgentsLecture } from '../../scripts/agents-lecture.mjs';
 export { lignesTailleDiff, modelesDesBras, pairesEtapes } from '../../scripts/perimetre.mjs'; // L1090 : le banc et la séquence les lisent ici (budgets de lignes pleins)
 
 export interface Mesure { bras: string; banc: string; debut: string; fin: string; duree_s: number; releve?: Releve; // releve : ce que claude -p a rendu en dernier pour la dernière session (coût et tokens CUMULÉS depuis son début, reprises et /compact compris), repris par l'étape suivante d'un bras « suite »
@@ -26,6 +28,8 @@ export interface Mesure { bras: string; banc: string; debut: string; fin: string
   /** Version, modèle exact, contexte max et réglages, tels que les sessions du bras les ont dits (../session/environnement.ts) ; L1087 : hooks de cadence appelés. */
   claude?: ClaudeBanc;
   /** L900 : ce que la fin de l'étape dit des processus laissés par le bras (serveurs de dev détachés), arrêtés ; absent quand il n'a rien laissé. */
+  /** L1125 : agents lancés, par type et modèle réellement servi. */
+  agents?: ReleveAgents;
   processus?: string[]; diff?: TailleDiff | { erreur: string } } export type Releve = { session: string; cout: number; tokens: number }; // diff (L1090) : base..HEAD, lu après l'arrêt des processus du bras, même en échec
 
 const QUESTIONS_MAX = 3;
@@ -73,7 +77,8 @@ export const empreinteReglages = (clone: string): string => [cheminReglages(clon
 export interface Garde { pieces: string[]; racine: string; zones?: { autorises: string[]; certains: string[] } }
 /** Le bras tel qu'il est lancé : aiguillage (brief, réglages, pièces), puis garde minimale. Le sceau d'une étape de séquence se prend sur ces réglages-là. */
 export function brasLance(b: Banc, d: DefBras, clone: string, garde: Garde): { d: DefBras; garde: Garde } {
-  if (d.aiguillage) { const a = aiguiller(lireDemande(b), clone, garde.pieces.map((p) => relative(clone, p))); d = { ...a.bras, nom: d.nom, modele: d.modele, ...(d.suite ? { suite: d.suite } : {}) }; garde = { ...garde, pieces: a.pieces.map((p) => join(clone, p)) }; }
+  if (d.aiguillage) { const a = aiguiller(lireDemande(b), clone, garde.pieces.map((p) => relative(clone, p))); d = { ...a.bras, nom: d.nom, modele: d.modele, ...(d.suite ? { suite: d.suite } : {}),
+    ...(d.agents_lecture ? { agents_lecture: true } : {}) }; garde = { ...garde, pieces: a.pieces.map((p) => join(clone, p)) }; }
   return { d: reglagesAuBanc(d), garde };
 }
 /** La marque (MARQUE de ../processus.ts) des processus d'un bras dans un clone : unique par banc en cours et par clone, deux bras en parallèle ne se touchent pas. */
@@ -109,8 +114,10 @@ function jouerBras({ b, d, clone, exec, horloge, garde, reprise, marque }: Lance
   const o = { cwd: clone, env: { ...environnementNeutre(process.env), [MARQUE]: marque, ...(d.settings ? { CADENCE_CLONE: clone, CADENCE_PIECES: JSON.stringify(garde.pieces), CADENCE_BANC_RACINE: garde.racine, CADENCE_LECTURE_BORNEE: b.id, ...(garde.zones ? { CADENCE_LECTURE_ZONES: JSON.stringify({ autorises: garde.zones.autorises, certains: garde.zones.certains }) } : {}) } : {}) } }; // au banc, le hook refuse aussi les lectures hors du clone
   const reponse = b.reponses ? lireReponses(b) : SANS_REPONSE;
   const claude: ClaudeBanc = claudeVide({ ...reglagesClaude(o.env, d.settings), ...reglageFenetre(commun) }); claude.hooks = releveVide(aiguillee);
+  const agents = releveAgents(d); // L1125
   const ex = (a: string[]) => { // L1087 : les hooks de cadence appelés, session par session ; déclarés lus AVANT la session, qui les fige au démarrage
-    const declares = hooksDuBras(a, clone, o.env), s = exec(a, o); ajouterSession(claude, s.stdout); compterHooks(claude.hooks!, declares, s.stdout); return s;
+    const declares = hooksDuBras(a, clone, o.env), s = exec(a, o); ajouterSession(claude, s.stdout); compterHooks(claude.hooks!, declares, s.stdout);
+    compterAgents(agents, s.stdout); return s;
   };
   const debut = horloge();
   const suite = d.suite ? reprise?.session : undefined, derniers = new Map<string, Releve>(suite ? [[suite, reprise!]] : []), m = { tokens: 0, cout: 0, questions: 0, textes: [] as string[], sessions: [] as string[], echec: null as string | null };
@@ -124,6 +131,6 @@ function jouerBras({ b, d, clone, exec, horloge, garde, reprise, marque }: Lance
     if (r.session && !m.sessions.includes(r.session)) m.sessions.push(r.session);
   }
   const fin = horloge();
-  return { bras: d.nom, banc: b.id, debut: debut.toISOString(), fin: fin.toISOString(),
+  return { bras: d.nom, banc: b.id, debut: debut.toISOString(), fin: fin.toISOString(), agents,
     duree_s: Math.round((fin.getTime() - debut.getTime()) / 1000), tokens: m.tokens, cout_usd: m.cout, questions: m.questions, questions_texte: m.textes, sessions: m.sessions, echec: m.echec, empreinte_bras, claude, ...(derniers.has(m.sessions.at(-1) ?? '') ? { releve: derniers.get(m.sessions.at(-1)!) } : {}) };
 }

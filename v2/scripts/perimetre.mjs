@@ -9,6 +9,7 @@ import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connaissancesDuBras, defPieges } from '../../scripts/connaissances-run.mjs';
+import { consigneRecherche, defAgentsLecture } from './agents-lecture.mjs';
 
 export const CONSIGNE_PERIMETRE = 'Périmètre : fais le changement minimal qui satisfait la demande, rien de non demandé.';
 
@@ -24,12 +25,12 @@ export function defPerimetre(nom, y) {
   throw new Error(`bras « ${nom} » : perimetre: ${JSON.stringify(v ?? null)} refusé ; seul true pose la consigne de périmètre (retirer la clé pour un bras sans elle)`);
 }
 
-/** Ce qui suit la demande d'un bras du banc : ses connaissances (L1016), puis la consigne de périmètre. Lu avant l'aiguillage, qui rend un autre bras.
- * @param {{ connaissances?: boolean; perimetre?: boolean }} d @param {string} clone */
-export const apresLaDemande = (d, clone) => connaissancesDuBras(d, clone) + consignePerimetre(d);
-/** Les clés d'essai d'une entrée de bras.yaml : `connaissances` (L1016, toute autre valeur ignorée) et `perimetre` (toute autre valeur refusée).
+/** Ce qui suit la demande d'un bras du banc : ses connaissances (L1016), la consigne de périmètre, puis celle de l'agent de recherche (L1125). Lu avant l'aiguillage, qui rend un autre bras.
+ * @param {{ connaissances?: boolean; perimetre?: boolean; agents_lecture?: boolean }} d @param {string} clone */
+export const apresLaDemande = (d, clone) => connaissancesDuBras(d, clone) + consignePerimetre(d) + consigneRecherche(d);
+/** Les clés d'essai d'une entrée de bras.yaml : `connaissances` (L1016, toute autre valeur ignorée), `perimetre` et `agents_lecture` (L1125 ; toute autre valeur refusée).
  * @param {string} nom @param {object} y */
-export const essais = (nom, y) => ({ ...defPieges(y), ...defPerimetre(nom, y) });
+export const essais = (nom, y) => ({ ...defPieges(y), ...defPerimetre(nom, y), ...defAgentsLecture(nom, y) });
 
 /** Le modèle de chaque bras de bras.yaml (`charger` : chargerBras de v2/src/bench/bras.ts), lu une fois ; `refus` : bras.yaml présent mais refusé
  * (perimetre: oui…), la ligne ⚠ qui nomme le bras, pour `bench statut`, `verifier-publication` et le banc complet ; absent, rien (ni modèle ni ligne).

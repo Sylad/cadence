@@ -47,8 +47,10 @@ mécaniques.
 | Décision | Quand | Suite |
 |---|---|---|
 | ADOPTER (code 0) | le coût baisse à chaque répétition, sans perte de conformité ni de tests | poser `gardes: { modeleAgents: on }` ([gardes](../gardes.md)) |
-| RETIRER (code 0) | une perte est mesurée, ou aucune répétition ne coûte moins | retirer le bras, la clé, le hook, le script et cette page |
-| INCONNU (code 2) | une mesure manque, une seule répétition, répétitions contradictoires sur le coût, aucun agent de lecture lancé, ou un agent forcé vu sur un autre modèle | ni l'un ni l'autre : corriger la cause, rejouer |
+| RETIRER (code 0) | tout est mesuré, et il y a une perte, ou aucune répétition ne coûte moins | retirer le bras, la clé, le hook, le script et cette page |
+| INCONNU (code 2) | une mesure manque (même si une perte est vue ailleurs), une seule répétition, répétitions contradictoires sur le coût, aucun agent de lecture lancé, ou un agent forcé vu sur un autre modèle | ni l'un ni l'autre : corriger la cause, rejouer |
+
+La commande refuse aussi (code 2) un passage dont une répétition prévue n'a pas de rapport, et nomme les répétitions absentes.
 
 ## Limites
 

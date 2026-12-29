@@ -174,6 +174,11 @@ describe('la décision, sur les coûts réels du 10-11', () => {
     for (const l of [['oui', 'incertain'], ['oui']] as const) expect(avec([...l])).toMatchObject({ decision: 'INCONNU', raisons: [expect.stringContaining('répétition 1 : B : conformité')] });
     expect(decider(rep('r1', false, (x) => { x.jugement = null; }), rep('r2')).decision).toBe('INCONNU');
   });
+  it('une perte mesurée et une mesure absente ailleurs : INCONNU, la perte n\'est pas chiffrable sur tout le passage', () => {
+    const d = decider(rep('r1', false, (x) => { x.etapes.B[1].build_ok = false; }), rep('r2', false, (x) => { x.etapes.A[0].regressions = undefined; }));
+    expect(d.decision).toBe('INCONNU');
+    expect(d.raisons.join('\n')).toContain('répétition 2 : A : ');
+  });
   const trous: [string, (x: ResultatSequence) => void, string][] = [
     ['suite en erreur', (x) => { x.etapes.B[0].suite_en_erreur = 'vitest planté'; }, 'B : conformité non mesuré'],
     ['régressions absentes', (x) => { x.etapes.A[0].regressions = undefined; }, 'A : tests disparus non mesuré'],
@@ -222,6 +227,13 @@ describe('le rapport et la commande qu\'il conseille', () => {
     expect(cli([r(1, rep('r1')), 'a.json'], [r(2, rep('r2', false, (x) => { x.run = 'r2'; })), 'b.json']).err).toContain('n\'est pas du même passage');
     expect(cli([r(1, rep('r1')), 'a.json'], [r(1, rep('r2')), 'b.json']).err).toContain('répétition 1 donnée deux fois');
     expect(cli([r(1, rep('r1', false, (x) => { for (const e of x.etapes.B) delete e.mesure.agents; })), 'a.json']).err).toContain('il faut deux bras dont un seul');
+  });
+  it('une répétition attendue sans rapport (passage en cours ou arrêté) : refus, les répétitions absentes nommées', () => {
+    const racine = dossierTemp('l1125-partiel-');
+    for (const [i, x] of [rep('r1'), rep('r2')].entries()) conclureSequence(racine, x, 'A', 'B', { maintenant: new Date('2026-12-29T10:00:00Z'), empreinte: 'e1', modele_candidat: 'opus', repetition: i + 1, repetitions: 3, alias: { A: 'opus', B: 'opus' }, version: '2.1.358' });
+    const err: string[] = [], f = [1, 2].map((n) => join(racine, 'rapports', `r1-aether-b68-court-r${n}.json`));
+    expect(principal(f, () => {}, (l) => err.push(l))).toBe(2);
+    expect(err.join('\n')).toContain('répétition(s) 3 sans rapport donné, sur 3 attendues');
   });
   it('RETIRER sort en 0, INCONNU en 2', () => {
     expect(cli([r(1, rep('r1', true)), 'a.json'], [r(2, rep('r2', true)), 'b.json'])).toMatchObject({ code: 0, out: expect.stringContaining('RETIRER : ') });

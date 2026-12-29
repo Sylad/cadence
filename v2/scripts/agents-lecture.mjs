@@ -112,7 +112,7 @@ function manques(r, ref, cand) {
     lus.some((x) => x.modele !== INCONNU) ? '' : `aucun agent de lecture de ${cand} vu avec son modèle : le bras n'a rien essayé`,
     ...ailleurs.map((x) => `${x.t} vu sur ${x.modele} (${x.n}) : le forçage n'a pas joué`)].filter(Boolean);
 }
-/** La décision sur les répétitions d'un même passage. RETIRER dès qu'une perte est mesurée ; ADOPTER si le coût baisse à chaque répétition, sans perte.
+/** La décision sur les répétitions d'un même passage. INCONNU tant qu'une mesure manque ; sinon RETIRER dès une perte, ADOPTER si le coût baisse à chaque répétition, sans perte.
  * @param {any[]} reps @param {string} ref @param {string} cand @returns {{ decision: 'ADOPTER' | 'RETIRER' | 'INCONNU'; raisons: string[] }} */
 export function deciderLecture(reps, ref, cand) {
   const inconnues = reps.flatMap((r, i) => manques(r, ref, cand).map((m) => `répétition ${i + 1} : ${m}`));
@@ -162,13 +162,15 @@ function lireRapports(fichiers) {
     if (!r?.resultat?.etapes || !r.resultat.run) throw new Error(`${f} n'est pas un rapport de séquence (resultat.run et resultat.etapes attendus)`);
     const noms = Object.keys(r.resultat.etapes), forces = noms.filter((b) => estForce(r.resultat, b));
     if (noms.length !== 2 || forces.length !== 1) throw new Error(`${f} : il faut deux bras dont un seul \`agents_lecture: true\` (bras : ${noms.join(', ') || 'aucun'} ; forcés : ${forces.join(', ') || 'aucun'})`);
-    return { f, r: r.resultat, repetition: r.repetition, cand: forces[0], ref: noms.find((b) => b !== forces[0]) ?? '' };
+    return { f, r: r.resultat, repetition: r.repetition, prevues: Number(r.repetitions ?? 1), cand: forces[0], ref: noms.find((b) => b !== forces[0]) ?? '' };
   });
   const [p] = reps, passage = (/** @type {typeof p} */ x) => JSON.stringify([x.r.run, x.r.sequence, x.ref, x.cand]);
   const autre = reps.find((x) => passage(x) !== passage(p));
   if (autre) throw new Error(`${autre.f} n'est pas du même passage que ${p.f} (même run, même séquence, mêmes bras)`);
   const double = reps.find((x, i) => reps.findIndex((y) => y.repetition === x.repetition) !== i);
   if (double) throw new Error(`${double.f} : répétition ${double.repetition} donnée deux fois`);
+  const absentes = Array.from({ length: p.prevues }, (_, i) => i + 1).filter((n) => !reps.some((x) => x.repetition === n));
+  if (absentes.length) throw new Error(`répétition(s) ${absentes.join(', ')} sans rapport donné, sur ${p.prevues} attendues : le passage n'est pas fini, ou tous ses rapports ne sont pas donnés`);
   return reps;
 }
 /** @param {string[]} fichiers @param {(l: string) => void} out @param {(l: string) => void} err @returns {number} 0 : décision prise ; 2 : refus ou décision impossible */

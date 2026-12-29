@@ -13,8 +13,10 @@ import { gitSpawnSync } from './git-tampon.mjs';
 
 /** Le chemin de ce script : la porte de cadence run le lance pour jouer les tests touchés, puis la suite complète si aucun n'a tourné. */
 export const SCRIPT = fileURLToPath(import.meta.url);
-const CLES = ['command', 'dir', 'full'];
-const FORME = 'run.fastGate : true, ou { command: <commande avec {files}>, dir: <dossier>, full: [<motifs>] }';
+const CLES = ['command', 'dir', 'full', 'citeMax'];
+const FORME = 'run.fastGate : true, ou { command: <commande avec {files}>, dir: <dossier>, full: [<motifs>], citeMax: <entier> }';
+/** L1244 (#94) : au-delà de ce nombre de tests qui citent son nom, un fichier touché autre que du code n'ajoute plus ces tests (`run.fastGate.citeMax`). */
+export const CITE_MAX = 10;
 /** Toucher l'un de ces fichiers joue la suite complète, quoi que déclare le projet : cadence.yaml porte la porte elle-même. */
 const TOUJOURS_COMPLETE = ['cadence.yaml'];
 /** Ce qu'imprime, en tête de ligne, un lanceur qui n'a trouvé aucun test (vitest, jest, pytest) : la porte rapide n'a rien jugé, la suite complète est jouée. */
@@ -65,16 +67,18 @@ function dossier(v) {
   return d;
 }
 
-/** Les clés de `run.fastGate` contrôlées : `{ command?, full? }` ; une forme refusée lève. */
+/** Les clés de `run.fastGate` contrôlées : `{ command?, dir?, full?, citeMax? }` ; une forme refusée lève. */
 function controler(o) {
   for (const k of Object.keys(o)) if (!CLES.includes(k)) throw new Error(`run.fastGate.${k} inconnu (attendu : ${CLES.join(', ')})`);
   if (o.command != null && (!texte(o.command) || !o.command.includes('{files}'))) throw new Error('run.fastGate.command : commande non vide contenant {files} attendue (remplacé par les fichiers touchés)');
   if (o.full != null && (!Array.isArray(o.full) || o.full.some((p) => !texte(p)))) throw new Error('run.fastGate.full : liste de motifs de chemin attendue');
+  if (o.citeMax != null && !(Number.isInteger(o.citeMax) && o.citeMax >= 0))
+    throw new Error(`run.fastGate.citeMax : entier positif ou nul attendu (le nombre de tests citant un fichier au-delà duquel ils ne sont plus joués ; défaut ${CITE_MAX})`);
 }
 
 /**
  * `run` : la valeur de la clé `run:` de cadence.yaml ; `orchestrate` : celle de `porte:` (la commande se dérive de `porte.test`). Rend null sans
- * `run.fastGate` (ou `false`), sinon `{ command, dir, full }` ; une forme refusée lève une Error dont le message commence par `fichier : `.
+ * `run.fastGate` (ou `false`), sinon `{ command, dir, full, citeMax }` ; une forme refusée lève une Error dont le message commence par `fichier : `.
  */
 export function lirePorteRapide(run, orchestrate, fichier) {
   const v = estObjet(run) ? run.fastGate : undefined;
@@ -85,7 +89,7 @@ export function lirePorteRapide(run, orchestrate, fichier) {
     controler(o);
     const command = o.command == null ? commandeDerivee(orchestrate?.test) : o.command.trim();
     if (!command) throw new Error('run.fastGate.command : à déclarer (elle ne se dérive que d\'un porte.test « [npx ]vitest run[ options] »), par exemple « npx jest --findRelatedTests {files} »');
-    return { command, dir: dossier(o.dir), full: [...TOUJOURS_COMPLETE, ...(o.full ?? []).map((p) => p.trim())] };
+    return { command, dir: dossier(o.dir), full: [...TOUJOURS_COMPLETE, ...(o.full ?? []).map((p) => p.trim())], citeMax: o.citeMax ?? CITE_MAX };
   } catch (e) {
     throw new Error(`${fichier} : ${e.message}`);
   }
@@ -102,21 +106,49 @@ function cite(t, nom) {
   for (let i = t.indexOf(nom); i !== -1; i = t.indexOf(nom, i + 1)) if (i === 0 || !/[\w.-]/.test(t[i - 1])) return true;
   return false;
 }
-/** Les tests suivis par git sous `dir` qui citent le nom d'un fichier touché autre que du code (une page, des données : le test le lit, il ne l'importe pas). */
-function lecteurs(racine, dir, fichiers) {
-  const noms = [...new Set(fichiers.filter((f) => !CODE.test(f)).map((f) => basename(f)))];
-  if (!noms.length) return [];
+/** Pour chaque nom (celui d'un fichier touché autre que du code : une page, des données), les tests suivis par git sous `dir` qui le citent : le test
+ * lit le fichier, il ne l'importe pas. Chaque test est lu une fois. */
+function lecteurs(racine, dir, noms) {
+  const par = new Map(noms.map((n) => [n, []]));
+  if (!noms.length) return par;
   const r = gitSpawnSync(['ls-files', '-z', '--', dir], { cwd: racine, encoding: 'utf8', maxBuffer: 256 << 20 });
-  return r.stdout.split('\0').filter((f) => estTest(f) && existsSync(join(racine, f))).filter((f) => {
+  for (const f of r.stdout.split('\0')) {
+    if (!estTest(f) || !existsSync(join(racine, f))) continue;
     const t = readFileSync(join(racine, f), 'utf8');
-    return noms.some((n) => cite(t, n));
-  });
+    for (const n of noms) if (cite(t, n)) par.get(n).push(f);
+  }
+  return par;
+}
+/** L1244 : vrai pour un fichier qu'une règle de `docs.sync` de cadence.yaml nomme parmi ses `docs` (la page que chaque lot met à jour) ; forme illisible : aucun. */
+function docsSuivies(docs) {
+  const regles = estObjet(docs) && Array.isArray(docs.sync) ? docs.sync : [];
+  const pages = regles.map((r) => ensemble(estObjet(r) && Array.isArray(r.docs) ? r.docs.filter(texte) : []));
+  return (f) => pages.some((p) => p(f));
+}
+/** Au plus tant de fichiers nommés dans le détail de la ligne ; les autres y sont comptés ensemble. */
+const DETAIL_MAX = 12;
+/** L1244 : le détail de la sélection, pour la ligne du run : combien de fichiers viennent du diff, combien de tests chaque fichier touché a ajoutés
+ * (par `bounds`, par citation) et lesquels n'ont pas ajouté les tests qui les citent, avec la raison ; '' quand tout vient du diff. */
+export function detail(touches, ajouts = []) {
+  if (!ajouts.length) return '';
+  const un = (a) => {
+    const dit = [];
+    if (a.bornes) dit.push(`+${a.bornes} par bounds`);
+    if (a.cite) dit.push(`+${a.cite} par citation`);
+    if (a.sans) dit.push(`${a.citants} test(s) qui le citent non joués [${a.sans}]`);
+    return `${a.fichier} : ${dit.join(', ')}`;
+  };
+  const reste = ajouts.slice(DETAIL_MAX), plus = reste.reduce((n, a) => n + a.bornes + a.cite, 0);
+  return ` (${[`${touches} du diff`, ...ajouts.slice(0, DETAIL_MAX).map(un), ...(reste.length ? [`${reste.length} autre(s) fichier(s) : +${plus}`] : [])].join(' ; ')})`;
 }
 
 /**
  * Les fichiers que la porte rapide vise, depuis `depart` (le commit où le lot a commencé, sur la cible) : `{ fichiers, commande }` — les fichiers touchés
  * (ajoutés ou modifiés), les tests que `bounds` déclare pour eux et ceux qui citent une page touchée, relatifs à `cfg.dir` — ou `{ motif }` quand la
- * sélection est incertaine et que la suite complète doit être jouée. `yaml` : cadence.yaml lu (clé `bounds`).
+ * sélection est incertaine et que la suite complète doit être jouée. `yaml` : cadence.yaml lu (clés `bounds` et `docs.sync`).
+ * L1244 (#94) : une page touchée que `docs.sync` nomme parmi ses `docs`, ou que plus de `cfg.citeMax` tests citent, n'ajoute plus les tests qui la
+ * citent (chaque lot la touche : la moitié de la suite était rejouée) ; ses tests de `bounds` restent. `ajouts` (absent quand tout vient du diff) : par
+ * fichier touché, `{ fichier, bornes, cite }` — les tests qu'il a ajoutés — et, s'il n'ajoute pas ses `citants`, `sans` : la raison.
  */
 export function selectionner(racine, depart, cfg, yaml = {}) {
   const r = gitSpawnSync(['diff', '--name-status', '-z', '--no-renames', `${depart}..HEAD`], { cwd: racine, encoding: 'utf8', maxBuffer: 64 << 20 });
@@ -124,6 +156,25 @@ export function selectionner(racine, depart, cfg, yaml = {}) {
   const champs = r.stdout.split('\0').filter(Boolean), touches = [], retires = [];
   for (let i = 0; i < champs.length; i += 2) (champs[i] === 'D' ? retires : touches).push(champs[i + 1]);
   return choisir(racine, touches, retires, cfg, yaml);
+}
+
+/** L1244 : pourquoi ce fichier touché n'ajoute pas ses `lus` (les tests qui citent son nom) : `docs.sync` le nomme, ou ils sont plus de `max` ; sinon undefined. */
+function ecarte(f, lus, suivie, max) {
+  if (!lus.length) return undefined;
+  if (suivie(f)) return 'docs.sync';
+  return lus.length > max ? `plus de ${max} : run.fastGate.citeMax` : undefined;
+}
+/** Les fichiers visés (`vus` : les touchés, puis ce que chacun ajoute, une fois) et `ajouts`, par fichier touché : ses tests de `bounds`, ceux qui le citent. */
+function ajouter(racine, touches, prefixe, cfg, yaml) {
+  const vus = new Set(touches), ajouts = [], suivie = docsSuivies(yaml?.docs);
+  const citants = lecteurs(racine, cfg.dir, [...new Set(touches.filter((f) => !CODE.test(f)).map((f) => basename(f)))]);
+  const prendre = (tests) => tests.filter((t) => t.startsWith(prefixe) && existsSync(join(racine, t)) && !vus.has(t) && vus.add(t)).length;
+  for (const f of touches) {
+    const bornes = prendre(testsDeclares(yaml?.bounds, [f])), lus = CODE.test(f) ? [] : citants.get(basename(f));
+    const sans = ecarte(f, lus, suivie, cfg.citeMax ?? CITE_MAX), cite = sans ? 0 : prendre(lus);
+    if (bornes || cite || sans) ajouts.push({ fichier: f, bornes, cite, ...(sans ? { sans, citants: lus.length } : {}) });
+  }
+  return { vus, ajouts };
 }
 
 /** La sélection pour ces fichiers touchés (ajoutés ou modifiés) et retirés : `{ fichiers, commande }` ou `{ motif }` (selectionner, et sa mesure). */
@@ -134,11 +185,11 @@ export function choisir(racine, touches, retires, cfg, yaml = {}) {
   if (complet) return { motif: `${complet} touché (run.fastGate.full)` };
   const prefixe = cfg.dir === '.' ? '' : `${cfg.dir}/`, dehors = touches.find((f) => !f.startsWith(prefixe));
   if (dehors) return { motif: `${dehors} hors de run.fastGate.dir (${cfg.dir})` };
-  const vises = [...new Set([...touches, ...testsDeclares(yaml?.bounds, touches), ...lecteurs(racine, cfg.dir, touches)])]
-    .filter((f) => f.startsWith(prefixe) && existsSync(join(racine, f)))
+  const { vus, ajouts } = ajouter(racine, touches, prefixe, cfg, yaml);
+  const vises = [...vus].filter((f) => f.startsWith(prefixe) && existsSync(join(racine, f)))
     .map((f) => (RACINE_VITEST.test(cfg.command) ? join(racine, f) : f.slice(prefixe.length)));
   const lie = cfg.command.replace('{files}', vises.map(argShell).join(' '));
-  return { fichiers: vises, commande: cfg.dir === '.' ? lie : `cd ${argShell(cfg.dir)} && ${lie}` };
+  return { fichiers: vises, commande: cfg.dir === '.' ? lie : `cd ${argShell(cfg.dir)} && ${lie}`, ...(ajouts.length ? { ajouts, touches: touches.length } : {}) };
 }
 
 /**
@@ -149,7 +200,7 @@ export function choisir(racine, touches, retires, cfg, yaml = {}) {
 export function etapeTests(racine, depart, cfg, yaml, complete) {
   if (!cfg || !complete.length) return { commandes: complete, ciblee: false };
   return etape(racine, depart, cfg, yaml, { complete, nom: 'porte rapide (run.fastGate)',
-    quoi: (n) => `tests touchés par ${n} fichier(s) du lot ; la suite complète se joue à la porte de livraison (cadence verify --gate)` });
+    quoi: (n, d) => `tests touchés par ${n} fichier(s) du lot${d} ; la suite complète se joue à la porte de livraison (cadence verify --gate)` });
 }
 /** L1149 (revue) : le fichier que `--jouer` pose quand la commande liée n'a trouvé aucun test et que la suite complète a été jouée à sa place : dans le
  * dossier git du worktree (un par run), nommé dans la commande — jamais lu d'une variable d'environnement, qu'une suite jouée par la porte hériterait. */
@@ -165,7 +216,7 @@ function etape(racine, depart, cfg, yaml, { complete, nom, quoi }) {
   const s = selectionner(racine, depart, cfg, yaml);
   if (s.motif) return { commandes: complete, ciblee: false, ligne: `${nom} : suite complète jouée — ${s.motif}` };
   const cmd = [process.execPath, SCRIPT, '--jouer', s.commande, '--sinon', complete.join(' && '), '--repli', fichierRepli(racine)].map(argShell).join(' ');
-  return { commandes: [cmd], ciblee: true, ligne: `${nom} : ${quoi(s.fichiers.length)}` };
+  return { commandes: [cmd], ciblee: true, ligne: `${nom} : ${quoi(s.fichiers.length, detail(s.touches, s.ajouts))}` };
 }
 
 /** L1149 : le nom, en tête de ligne, de la porte rejouée après un rebase sur une cible avancée par des fichiers disjoints de ceux du lot. */
@@ -181,7 +232,7 @@ export function etapeApresAvance(racine, jugee, cfg, yaml, complete) {
   try { c ??= lirePorteRapide({ fastGate: true }, yaml?.porte, 'cadence.yaml'); } catch { /* porte.test dont la commande liée ne se dérive pas */ }
   if (!c) return { commandes: complete, ciblee: false, ligne: `${AVANCE} : suite complète jouée — aucune commande liée (run.fastGate non déclarée, porte.test autre que « vitest run »)` };
   return etape(racine, jugee, c, yaml, { complete, nom: AVANCE,
-    quoi: (n) => `tests touchés par ${n} fichier(s), ceux du lot et ceux arrivés sur la cible ; la porte avait jugé le lot avant le rebase` });
+    quoi: (n, d) => `tests touchés par ${n} fichier(s), ceux du lot et ceux arrivés sur la cible${d} ; la porte avait jugé le lot avant le rebase` });
 }
 
 /**

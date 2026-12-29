@@ -36,6 +36,9 @@ de `full`, `cadence.yaml`) joue la suite complète, comme avant.
 - Non mesuré : un run complet avec corrections, où le gain se multiplie par le nombre de portes rejouées. Le champ `portes[]` le
   donnera sur les prochains runs de cadence.
 - Un test qui lit un fichier sans l'importer n'est trouvé que s'il cite son nom (lecteurs par nom) ou s'il est déclaré dans `bounds`.
+  Depuis L1244 (issue #94), un fichier touché nommé par `docs.sync` ou cité par plus de `run.fastGate.citeMax` tests (10 par défaut) n'amène
+  plus ses lecteurs par nom : sur les fichiers du commit 29bb63faa de cadence (21 fichiers, dont README.md et package.json), la sélection
+  passe de 199 à 32 fichiers (mesure du 29-12, `choisir` de `scripts/porte-rapide.mjs`).
   Ce qu'il manque est rattrapé par la suite complète de la porte de livraison.
 
 ## Activation sur cadence (L1293, 30-12)

@@ -36,12 +36,12 @@ describe('lirePorteRapide : la clé run.fastGate de cadence.yaml', () => {
     expect(lirePorteRapide({ purgeAfterDays: 3 }, {}, 'c.yaml')).toBeNull();
     expect(lirePorteRapide({ fastGate: false }, {}, 'c.yaml')).toBeNull();
     expect(lirePorteRapide({ fastGate: true }, { test: 'npx vitest run --reporter=dot' }, 'c.yaml'))
-      .toEqual({ command: 'npx vitest related --run --reporter=dot {files}', dir: '.', full: ['cadence.yaml'] });
+      .toEqual({ command: 'npx vitest related --run --reporter=dot {files}', dir: '.', full: ['cadence.yaml'], citeMax: 10 });
   });
 
   it('commande déclarée (jest, pytest…), dossier et motifs « full » ; cadence.yaml toujours en tête de full', () => {
     expect(lirePorteRapide({ fastGate: { command: 'npx jest --findRelatedTests {files}', dir: 'backend/', full: ['backend/package.json'] } }, { test: 'npm test' }, 'c.yaml'))
-      .toEqual({ command: 'npx jest --findRelatedTests {files}', dir: 'backend', full: ['cadence.yaml', 'backend/package.json'] });
+      .toEqual({ command: 'npx jest --findRelatedTests {files}', dir: 'backend', full: ['cadence.yaml', 'backend/package.json'], citeMax: 10 });
   });
 
   it('refus nommés : commande non dérivable, sans {files}, clé inconnue, dossier qui sort, full mal formé', () => {

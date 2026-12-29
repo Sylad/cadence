@@ -259,6 +259,7 @@
 - Rejeu des portes rouges passées contre la sélection : `node docs/mesures/porte-rapide-l1293-rejeu.mjs <états> <sortie.json> [--large]`.
 - L1293 : `testsTouchesDuBrief` (scripts/commandes-du-brief.mjs) change la demande de session ; `src/porte/porte-lente.ts` écrit la ligne « porte lente » de `cadence lead tour`.
 - Mesure : `docs/mesures/porte-rapide-l838.md`. Reste à faire : le cliquet de couverture (critère 2 du lot).
+- L1244 (#94 du pro) : dans `choisir`, un fichier touché autre que du code que `docs.sync` nomme parmi ses `docs`, ou que plus de `run.fastGate.citeMax` tests citent (`CITE_MAX` = 10), n'ajoute plus les tests qui le citent ; ses tests de `bounds` restent. La sélection rend `ajouts` (par fichier : `bornes`, `cite`, et `sans` + `citants` quand il est écarté) ; `detail` en fait la parenthèse de la ligne du run (`etapeTests` et `etapeApresAvance`), absente quand tout vient du diff (la ligne d'avant, mot pour mot). Tests : `test/porte-rapide-citations-l1244.test.ts` (cas du ticket : 11 fichiers, 102 visés).
 
 ## Retrait des vagues R1 : cadence orchestrate coupé (L850, D-51)
 

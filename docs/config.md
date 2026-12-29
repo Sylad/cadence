@@ -159,17 +159,23 @@ run:
     command: npx jest --findRelatedTests {files} # any launcher that takes the touched files; {files} is required
     dir: backend                                 # files are passed relative to it and the command runs in it (default: the root)
     full: [package-lock.json, jest.config.js]    # touching one of them plays the full suite (cadence.yaml always does)
+    citeMax: 10                                  # a touched page cited by more tests than this no longer adds them (default 10)
 ```
 
 The files given to the command are the files the lot adds or changes since its start on the target branch, plus the tests that `bounds`
 declares for them and the tests that cite the name of a touched file that is not code (a page, a data file: the test reads it, it does not
-import it). **The full suite is played instead, and the run says why**, whenever the selection is uncertain: a file deleted or moved (the tests
+import it). A touched file that every lot touches would bring half the suite that way (L1244, issue #94: 102 files for a lot of 11): a
+touched file that `docs.sync` names among its `docs`, or whose name more than `citeMax` tests cite (10 by default; `0`: never by citation),
+no longer adds the tests that cite it — the tests `bounds` declares for it are still played, and the delivery gate plays the rest. **The full suite is played instead, and the run says why**, whenever the selection is uncertain: a file deleted or moved (the tests
 that imported it cannot be found from the diff), a file of `full` touched, a file outside `dir`, no file at all, or a command that finds no test
 (`No test files found`, `No tests found`, `no tests ran`). A green fast gate records **no verdict** for the sha: the delivery gate plays the
 whole suite. A red test of a fast gate is first replayed alone, like one of the full gate (L842), through the replay of the suite it stands
 for (`testReplay`, deduced launcher, or the replay of the part whose folder is `dir`). The state of the run keeps each gate it played (`portes`: targeted or not, green or red, seconds) and the integrated detail says
-« porte rapide (run.fastGate) : tests touchés par N fichier(s) du lot ; la suite complète se joue à la porte de livraison ». A malformed key
-(no `{files}`, a command that cannot be derived, a `dir` outside the repository) is refused by `cadence run` (state `sans-porte`) and by the
+« porte rapide (run.fastGate) : tests touchés par N fichier(s) du lot ; la suite complète se joue à la porte de livraison ». When a touched
+file added tests, or was kept from adding them, the line says so file by file, and the numbers add up to N: « … par 14 fichier(s) du lot
+(11 du diff ; README.md : +1 par bounds, 70 test(s) qui le citent non joués [docs.sync] ; docs/data.yaml : +2 par citation ; package.json :
+122 test(s) qui le citent non joués [plus de 10 : run.fastGate.citeMax]) ; … » (the first 12 files by name, the others counted together). A malformed key
+(no `{files}`, a command that cannot be derived, a `dir` outside the repository, a `citeMax` that is not a whole number ≥ 0) is refused by `cadence run` (state `sans-porte`) and by the
 gate that validates `cadence.yaml`. Measure on cadence itself: [porte-rapide-l838](mesures/porte-rapide-l838.md).
 
 The same mechanism serves a run **without** the key (L1149): once its gate is green, if the target branch moves on files the lot does not touch,
@@ -198,7 +204,7 @@ the worktree of a run is under `.cadence-run/`.
 ([lead](lead.md#lead-tour)).
 
 The gate of a run is played by the **installed** cadence: declare the key only once every machine runs a version that knows it.
-An older cadence refuses `cadence.yaml` (« run.fastGate inconnu ») and every run of the project ends red at its gate.
+An older cadence refuses `cadence.yaml` (« run.fastGate inconnu », or « run.fastGate.citeMax inconnu » before L1244) and every run of the project ends red at its gate.
 
 ## Files every lot appends to: `run.union`
 

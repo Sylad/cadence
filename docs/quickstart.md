@@ -81,6 +81,8 @@ that adds them cites no lot and is no gap: like any commit that touches only the
 and of the tour's drift column (what `raf init` writes counts as plan files, `cadence.yaml` created in the same commit
 with its `porte.test` line included; a code file in it would make it a `commit sans lot` again). `cadence.yaml` is the project's settings file; its single
 `porte.test` line is the minimum the gate needs, and without it the tour warns `porte de tests absente`.
+Until the project has a README and a `docs.sync` key, the tour also prints a `doc · alpha : …` line with the command that lays them down
+([`cadence init`](gardes.md#cadence-init), which adds its other settings too).
 The folder is empty, so the gate here is `test -f hello.txt`, which the toy lot satisfies. On a project that already exists,
 put its own test command there (`npm test`, `pytest`, `go test ./...`): `npm test` in a folder without `package.json` fails.
 The reference for every other key is [config](config.md#the-gate-key-porte-formerly-orchestrate), [the gate](porte.md) and [deliver](deliver.md).
@@ -130,6 +132,7 @@ A run neither pushes nor delivers. You read the result, answer the questions it 
 | `fatal: empty ident name … not allowed` | no git identity | the two `git config --global` lines (above) |
 | « claude n'est pas connecté : lancer `claude` puis /login » | Claude Code not logged in | `claude`, log in, then `claude auth status` |
 | `porte de tests absente` | no `porte.test` | the `cadence.yaml` line of the project block |
+| `doc · alpha : ni README ni clé docs.sync` | no README, no `docs.sync` key | the command of the line, then fill in the README and commit |
 | `alpha:L1 … introuvable` | launched from inside `alpha` | use `.:L1` |
 
 A problem that is not here: [open an issue](https://github.com/Sylad/cadence/issues/new/choose) with `cadence --version` and the command you ran.

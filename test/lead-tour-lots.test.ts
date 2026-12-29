@@ -63,7 +63,7 @@ describe('champ lots de cadence lead tour --json (L401)', () => {
     const dir = nativeProject(lot('L1', 'doing') + lot('L2', 'todo'));
     const { lots, ...rest } = tourRow(dir, '2026-10-28');
     expect(lots).toHaveLength(2);
-    expect(Object.keys(rest).sort()).toEqual(['doing', 'drift', 'next', 'noTest', 'notes', 'progress', 'project', 'repo'].filter((k) => k in rest).sort());
+    expect(Object.keys(rest).sort()).toEqual(['docManques', 'doing', 'drift', 'next', 'noTest', 'notes', 'progress', 'project', 'repo'].filter((k) => k in rest).sort());
     expect(rest.progress).toEqual({ done: 0, doing: 1, todo: 1, added7: 0 });
     expect(rest.next).toEqual({ id: 'L2', title: 'Titre L2' });
     expect(rest.doing.map((d) => d.id)).toEqual(['L1']);

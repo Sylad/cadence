@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { CLEAN_DAYS, scanStale } from './clean.js';
 import { dueLine, isRecurring, recurringByDue } from '../plan/recurring.js';
 import { audit, closableLines, exemptPlanOnly, gateWaiting, nextUp, planCommits, workByLot } from '../plan/audit.js';
+import { docLigne, docManques } from '../docsync/doc-projet.js';
 import { diffDays, maxDay, type Day } from '../dates.js';
 import { repoStatus, type Commit } from '../git.js';
 import { linkCommits, type Linked } from '../plan/link.js';
@@ -140,6 +141,12 @@ function closeWindow(ctx: SessionCtx, since: string | undefined): { since: strin
   return { since: mark.at, label: `depuis ${what} ${when}` };
 }
 
+/** Un projet sans README ou sans clé `docs.sync` se dit à la reprise (L1124) ; rien quand les deux y sont. */
+function docSection({ plan, root, out }: SessionCtx): void {
+  const manques = docManques(root, plan.configFile);
+  if (manques.length) out(`\n${docLigne(plan.project, manques, 'cadence init, lancé dans ce projet,')}`);
+}
+
 export function sessionStart(ctx: SessionCtx, opts: { since: string; idle: number }): number {
   const { plan, out, today } = ctx;
   const lots = plan.lots();
@@ -186,6 +193,7 @@ export function sessionStart(ctx: SessionCtx, opts: { since: string; idle: numbe
   );
   section(out, 'Écarts (raf check)', audit(plan, ctx.root, ctx.newsDir, today).map((i) => `${i.warning ? '⚠' : '✗'} ${i.message}`));
   section(out, 'Dépôt', [repoLine(ctx.root).line]);
+  docSection(ctx);
   section(out, 'Effets en production (cadence verify)', ctx.effects ?? []);
   section(out, 'Faits propres au projet', projectFacts(ctx, opts.since));
 

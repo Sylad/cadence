@@ -326,7 +326,7 @@ describe('lead tour — index mémoire', () => {
     expect((await cadIn(ailleurs, m.env, 'lead', 'tour', root)).out).toContain('mémoire · MEMORY.md 13000 octets > seuil 12000');
     expect((await cadIn(root, m.env, 'lead', 'tour', ailleurs)).out).not.toContain('mémoire ·');
   });
-  it('R4 — la ligne du tour cite taille, seuil et nombre, après les lignes de projets et avant la porte de tests et les créneaux', async () => {
+  it('R4 — la ligne du tour cite taille, seuil et nombre, après les lignes de projets et avant la doc (L1124), la porte de tests et les créneaux', async () => {
     const root = await parentWith();
     const m = memoryFor(root);
     writeFileSync(m.index, indexOf(13_000, 3));
@@ -334,7 +334,8 @@ describe('lead tour — index mémoire', () => {
     const i = lines.findIndex((l) => l.startsWith('mémoire ·'));
     expect(lines[i]).toBe('mémoire · MEMORY.md 13000 octets > seuil 12000 · 3 entrée(s) datée(s) à regrouper (cadence session close détaille)');
     expect(lines[i - 1]).toMatch(/^depot · /);
-    expect(lines[i + 1]).toMatch(/^depot · porte de tests absente/);
+    expect(lines[i + 1]).toMatch(/^doc · depot : /);
+    expect(lines[i + 2]).toMatch(/^depot · porte de tests absente/);
   });
   it('R4 — tour sans entrée datée : la ligne le dit', async () => {
     const root = await parentWith();

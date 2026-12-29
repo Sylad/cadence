@@ -157,6 +157,12 @@ In a lot that holds such a refactor, the correction commits written after it (`f
 
 A gap is closed by writing the document, or **acknowledged** when the documents really stay true: `raf docs-ok <lot> --reason "why"` (L317; the reason is required) writes a dated `docs_ok:` key on the lot, which `raf check` and `cadence lead tour` both read. There is no silent third way: until 3.0.0 a lot with an open gap did not end ready in a wave, and today `raf check` and the tour keep showing the gap until it is closed or acknowledged.
 
+A project with **no README** at its root or **no `docs.sync` key** is reported (L1124) by `cadence lead tour` and `cadence session start`, one line
+per project: `doc · alfred : ni README ni clé docs.sync — (cd alfred && cadence init) pose ce qui manque, à relire et compléter`
+(`pas de README`, `pas de clé docs.sync dans cadence.yaml` when only one is missing). [`cadence init`](gardes.md#cadence-init) lays down a
+minimal README to fill in and a default `docs.sync`, along with its other settings when they are absent. `sync: []` is a written choice (nothing to
+hold) and is not reported; `sync:` with no value is. The line checks that both exist, not that the README has been filled in.
+
 ### The librarian: `doc-keeper`
 
 `docs.sync` says *that* a document is behind; the `doc-keeper` agent (L306, `agents/doc-keeper.md`, generic: it knows no

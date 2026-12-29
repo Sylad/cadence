@@ -601,7 +601,7 @@
 - Reste ouvert : le banc séquence aether-b68 avec contre sans connaissances (mesure du lot, décision garder ou retirer).
 ## Mécanismes du poste dans le greffon et `cadence init` (L922, D-43)
 
-- Workflow : `cadence init` (src/cli/init-cadence.ts, gabarits templates/init/) pose `raf init` s'il manque, les blocs `gardes`/`lead`/`session`/`securite`/`bounds` de cadence.yaml, le bloc `<!-- cadence:regles -->` de CLAUDE.md, `tmp/` ignoré ; `--regles carte|ecran`, `--verifier` (code 1 sur ⚠). Rien n'écrit les réglages de Claude Code : les variables d'env sont proposées.
+- Workflow : `cadence init` (src/cli/init-cadence.ts, gabarits templates/init/) pose `raf init` s'il manque, les blocs `gardes`/`lead`/`session`/`securite`/`bounds`/`docs` de cadence.yaml, un README à remplir (L1124), le bloc `<!-- cadence:regles -->` de CLAUDE.md, `tmp/` ignoré ; `--regles carte|ecran`, `--verifier` (code 1 sur ⚠). Rien n'écrit les réglages de Claude Code : les variables d'env sont proposées.
 - Gardes (src/gardes/, `cadence claude-hook processus|arret|heure|compactage|modele-agent`, hooks/hooks.json) : chacune lit `gardes.<nom>` du cadence.yaml le plus proche ; absente = active. `attente` reste devant `processus`.
 - lead tour : rythme du quota (src/lead/rythme.ts, `lead.rythme`), gardes débranchées, failles (src/gardes/securite.ts, relevé hebdo dans CADENCE_HOME), runs rendus pour la connexion.
 - cadence run : connexion vérifiée dans `demarrerOuRefuser` (scripts/connexion-run.mjs, réussite retenue 6 h dans CADENCE_HOME/connexion.json, hors du dossier des runs) ; état `connexion`, --reponse refusé. run.ts ne grandit pas (cliquet).
@@ -1208,3 +1208,8 @@
 - Piège : `git status` lancé par une commande réécrit l'index de la copie (`suivant`) : ce cas est relevé par git, une mutation posée dessus ne prouve rien sur le témoin. `lecture--outil-inconnu` n'écrit rien.
 - Commits étiquetés et objets d'un dépôt : `scripts/golden-master-noms.mjs` (sorti de golden-master.mjs, au plafond de 400 lignes).
 - Mesures : docs/mesures/golden-master-l1032.md. Test : test/golden-master-temoin-l1283.test.ts.
+## README et docs.sync absents, vus par cadence (L1124)
+
+- Contrôle : `docManques` (src/docsync/doc-projet.ts), README à la racine (casse et extension libres) et présence de `docs.sync` ; `sync: []` est un choix écrit. Un yaml illisible ne dit rien de la clé : il a sa propre erreur.
+- Lignes `doc · <projet> : …` : tour (src/lead/doc-tour.ts, geste `(cd <projet> && cadence init)` relatif au dossier où le tour est tapé ; champ `docManques` du `--json`) et session start. `--court`, `--panneau` et session close ne les portent pas.
+- `cadence init` (src/cli/init-doc.ts, templates/init/readme.md) : README en `wx`, clé `docs` neuve, ou `sync` ajouté à une clé `docs:` déjà là, relu avant d'écrire ; sinon les lignes sont dites. Rien hors git. Test : test/doc-projet-l1124.test.ts.

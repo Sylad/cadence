@@ -28,7 +28,7 @@ describe('L922/t1 — cadence init dans un projet neuf', () => {
     expect(existsSync(join(dir, '.cadence', 'raf.yaml'))).toBe(true);
     expect(lire(join(dir, '.cadence', 'raf.yaml'))).toMatch(/^project: "demo"$/m);
     const yaml = join(dir, 'cadence.yaml');
-    expect(r.out).toMatch(/cadence\.yaml : gardes, lead, session, securite, bounds posés/);
+    expect(r.out).toMatch(/cadence\.yaml : gardes, lead, session, securite, bounds, docs posés/);
     expect(readGardes(yaml).on.size).toBe(6);
     expect(parse(lire(yaml)).gardes).toEqual({ processus: 'on', arret: 'on', heure: 'on', compactage: 'on', modeleAgents: 'on', connexion: 'on' });
     // revue L922/t13 : les échéances en commentaire seulement, aucun arrêt actif ; décommentées, elles se lisent
@@ -56,12 +56,12 @@ describe('L922/t1 — cadence init dans un projet neuf', () => {
   it('rejoué : n\'écrit rien de plus ; un fichier déjà là est gardé et complété, jamais écrasé', async () => {
     const dir = gitRepo();
     await init(dir);
-    const avant = ['cadence.yaml', 'CLAUDE.md', '.gitignore', '.cadence/raf.yaml'].map((f) => lire(join(dir, f)));
+    const avant = ['cadence.yaml', 'CLAUDE.md', '.gitignore', '.cadence/raf.yaml', 'README.md'].map((f) => lire(join(dir, f)));
     const r = await init(dir);
     expect(r.code).toBe(0);
     expect(r.out).toMatch(/plan : déjà là/);
     expect(r.out).toMatch(/CLAUDE\.md : bloc regles déjà posé/);
-    expect(['cadence.yaml', 'CLAUDE.md', '.gitignore', '.cadence/raf.yaml'].map((f) => lire(join(dir, f)))).toEqual(avant);
+    expect(['cadence.yaml', 'CLAUDE.md', '.gitignore', '.cadence/raf.yaml', 'README.md'].map((f) => lire(join(dir, f)))).toEqual(avant);
 
     const autre = gitRepo();
     writeFileSync(join(autre, 'cadence.yaml'), 'gardes:\n  heure: off\nbounds:\n  - paths: [README.md]\n    lines: 80\n');

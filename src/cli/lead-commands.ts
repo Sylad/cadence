@@ -12,6 +12,7 @@ import {
   tourCiLines, tourFreeLines, tourLine, tourNoTestLines, tourSettingsLines,
   tourStaleBranchLines, tourUnpublishedLines, tourWorktreeLines,
 } from '../lead/lead.js';
+import { tourDocLines } from '../lead/doc-tour.js';
 import { tourMemoryLines } from '../session/memory-index.js';
 import { tourDemandeLines } from '../lead/demandes-tour.js';
 import { localOverdueLines } from '../repo/local-task.js';
@@ -334,11 +335,15 @@ export function cmdLead(c: EarlyCtx): number {
       ...tourUnpublishedLines(rows), ...tourWorktreeLines(rows, io.now().getTime()), ...tourStaleBranchLines(rows, io.now().getTime()),
       ...tourMemoryLines(io.env, parent), ...tourInspectLines(parent),
     ]) io.out(l);
-    // un projet sans porte.test : la porte ne lancera pas la suite ; puis ce que la CI joue et que la porte ne joue pas
+    // un projet sans README ou sans clé docs.sync (L1124), avec la commande qui les pose
+    // … puis un projet sans porte.test : la porte ne lancera pas la suite ; puis ce que la CI joue et que la porte ne joue pas
     // … puis les issues GitHub ouvertes qu'aucun lot ne cite, ou dont le lot est publié : le lead les ferme, le tour n'en ferme aucune ;
     //   celles dont les lots sont finis mais pas publiés se comptent à part, en attente de publication (L895)
     // … puis les demandes ouvertes du registre (dossier et projets) qu'aucun lot vivant du plan ne porte, avec la commande qui leur en donne un (L1100)
-    for (const l of [...tourNoTestLines(rows), ...tourCiLines(rows), ...tourIssueLines(parent, depth, io.env), ...tourDemandes(parent, depth)]) io.out(l);
+    for (const l of [
+      ...tourDocLines(entries, io.cwd), ...tourNoTestLines(rows), ...tourCiLines(rows), ...tourIssueLines(parent, depth, io.env),
+      ...tourDemandes(parent, depth),
+    ]) io.out(l);
     // les créneaux libres viennent du registre, le lead les lit au lieu de les calculer
     // toujours imprimés, même sans run ni session du lead : un créneau vide se lit, il ne se déduit pas d'une ligne absente
     const { cap, setting } = shownCap(io.env);

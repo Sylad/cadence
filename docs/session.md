@@ -70,6 +70,8 @@ last close as they are — it used to erase them silently; erasing is `--clear`.
 
 `session start` opens with a `Version de cadence` section (L984): the same line as `cadence lead tour` — ⚠ and the update command when the cadence in service is behind the version published as `latest` ([lead](lead.md#lead-tour)).
 
+After the repository state, `session start` prints `doc · <project> : …` when the project has no README at its root or no `docs.sync` key (L1124), with the command that lays them down, `cadence init` ([news](news.md#documentation-that-follows-the-code)); nothing when both are there. `session close` does not repeat it: it is not a point of the session to close.
+
 Proposals come from the plan only: lots in progress, then ready lots (dependencies
 done), quick wins first. Local state lives in the git directory, never committed:
 the close notes per worktree, the delivery lock and log in `.git/cadence/`, shared

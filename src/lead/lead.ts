@@ -18,6 +18,7 @@ import { cadenceHome } from '../registre/registry.js';
 import { startedElsewhere, withStarted } from '../plan/started-elsewhere.js';
 import { staleNotes, staleText } from '../plan/stale-notes.js';
 import { ciGapsField, ciParityText, type CiGap } from '../porte/ci-parity.js';
+import { docChamp, type DocManque } from '../docsync/doc-projet.js';
 import { noTestGate, noTestText, type NoTestGate } from '../porte/no-test.js';
 import { unpublishedField, unpublishedLine, type Unpublished } from '../release/unpublished.js';
 import { reviewAdviceField, type ReviewAdvice } from '../review/review-advice.js';
@@ -258,6 +259,8 @@ export interface TourRow {
   branchGestures?: Record<string, BranchGestures>;
   /** Le projet ne déclare pas `porte.test` : la porte ne jouera pas la suite ; absent quand il le déclare. */
   noTest?: NoTestGate;
+  /** Ce qui manque à la documentation du projet (L1124) : `README`, `docs.sync` ; absent quand tout y est. */
+  docManques?: DocManque[];
   /** Commandes de test des workflows CI que la porte ne joue pas ; absent quand il n'y en a aucune. */
   ciGaps?: CiGap[];
   /** Lots `done` dont le travail est postérieur au dernier tag de version ; absent quand le dépôt ne publie pas ou que rien n'attend. */
@@ -425,6 +428,7 @@ export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basena
     Object.assign(row, branchGestures(root, kept));
     const noTest = noTestGate(root);
     if (noTest) row.noTest = noTest;
+    Object.assign(row, docChamp(root, plan.configFile));
     Object.assign(row, ciGapsField(root));
     Object.assign(row, unpublishedField(plan, root, today));
     Object.assign(row, reviewAdviceField(plan, root, doing.map((l) => l.id)));

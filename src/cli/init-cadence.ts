@@ -1,6 +1,7 @@
 // L922/t1, t9, t12 (D-43) : `cadence init`, le socle qui pose les mécanismes génériques d'un projet ou d'un dossier de lead neuf sans geste manuel.
 // `raf init` s'il manque un plan (dans un dépôt git), la clé `gardes:` et les réglages par défaut commentés dans cadence.yaml, le bloc de règles
-// génériques dans CLAUDE.md, la borne de CLAUDE.md, `tmp/` ignoré. N'écrase rien : une clé déjà là est gardée, un bloc déjà posé n'est pas recopié.
+// génériques dans CLAUDE.md, la borne de CLAUDE.md, `tmp/` ignoré ; dans un dépôt, un README à remplir
+// et la clé `docs.sync` (L1124, init-doc.ts). N'écrase rien : une clé déjà là est gardée, un bloc déjà posé n'est pas recopié.
 // `--verifier` dit si les gardes sont toujours branchées (code 1 sinon) ; `--regles carte|ecran` pose un jeu de règles de domaine.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -11,7 +12,9 @@ import { findLeadDir } from '../lead/lead.js';
 import { hasPlan } from '../migrate/migrate.js';
 import { RafError } from '../plan/plan.js';
 import { ENV_PROPOSE, verifierGardes, type Constat } from '../gardes/verifier.js';
+import { aDocsSync } from '../docsync/doc-projet.js';
 import { type Io, parseCli } from './context.js';
+import { avecSync, blocDocs, poserReadme, syncALaMain } from './init-doc.js';
 import { ensureGitignore } from './setup-commands.js';
 
 const TEMPLATES = fileURLToPath(new URL('../../templates/init', import.meta.url));
@@ -56,6 +59,7 @@ session:
 #   jours: 7
 `,
   bounds: '', // borneClaude : la borne dépend de la longueur mesurée de CLAUDE.md
+  docs: '', // blocDocs : les chemins dépendent des dossiers du projet ; dans un dépôt git seulement
 };
 
 /** La borne visée pour CLAUDE.md (P11). */
@@ -92,10 +96,11 @@ function poserBloc(file: string, nom: string, texte: string, titre: string): str
 /** Les blocs tout en commentaire : leur ligne « # <clé>: » dit qu'ils sont déjà posés. */
 const COMMENTES = new Set(['lead', 'securite']);
 
-/** Les blocs de cadence.yaml à poser : ceux dont la clé manque ; `lead` seulement quand aucun dossier parent ne porte déjà les échéances. */
-function blocsAPoser(dir: string, doc: Record<string, unknown>, texte: string): string[] {
+/** Les blocs à poser : ceux dont la clé manque ; `lead` quand aucun dossier parent ne porte déjà les échéances, `docs` dans un dépôt. */
+function blocsAPoser(dir: string, git: boolean, doc: Record<string, unknown>, texte: string): string[] {
   const leadAuDessus = findLeadDir(dirname(dir)) !== dirname(dir) || isLeadDir(dirname(dir));
-  return Object.keys(BLOCS).filter((k) => !(k in doc) && !(k === 'lead' && leadAuDessus) && !(COMMENTES.has(k) && new RegExp(`^# ${k}:`, 'm').test(texte)));
+  const horsSujet = (k: string): boolean => (k === 'lead' && leadAuDessus) || (k === 'docs' && !git);
+  return Object.keys(BLOCS).filter((k) => !(k in doc) && !horsSujet(k) && !(COMMENTES.has(k) && new RegExp(`^# ${k}:`, 'm').test(texte)));
 }
 
 function isLeadDir(dir: string): boolean {
@@ -115,17 +120,28 @@ function tableYaml(dir: string): Record<string, unknown> {
   return (doc ?? {}) as Record<string, unknown>;
 }
 
+/** `docs:` déjà là sans `sync` (docs.articles seul) : l'ajoute à la clé, sinon dit quoi écrire ; rien quand la clé manque ou porte `sync`. */
+function completerDocs(dir: string, git: boolean): string[] {
+  const table = tableYaml(dir);
+  if (!git || !('docs' in table) || aDocsSync(table)) return [];
+  const file = join(dir, 'cadence.yaml');
+  const neuf = avecSync(dir, readFileSync(file, 'utf8'));
+  if (neuf === null) return syncALaMain(dir).split('\n');
+  writeFileSync(file, neuf);
+  return ['cadence.yaml : docs.sync ajouté à la clé docs déjà là'];
+}
+
 /** Pose les blocs manquants de cadence.yaml, après CLAUDE.md (sa borne le mesure) ; rend les lignes du rapport. */
-function poserYaml(dir: string): string[] {
+function poserYaml(dir: string, git: boolean): string[] {
   const file = join(dir, 'cadence.yaml');
   const table = tableYaml(dir);
   const avant = existsSync(file) ? readFileSync(file, 'utf8') : '';
-  const cles = blocsAPoser(dir, table, avant);
-  const gardees = Object.keys(BLOCS).filter((k) => k in table).map((k) => `cadence.yaml : ${k} déjà là, gardé`);
+  const cles = blocsAPoser(dir, git, table, avant);
+  const gardees = Object.keys(BLOCS).filter((k) => k in table && !(k === 'docs' && git && !aDocsSync(table))).map((k) => `cadence.yaml : ${k} déjà là, gardé`);
   if (!cles.length) return gardees;
   const tete = avant === '' ? '# cadence.yaml — réglages posés par cadence init (L922) ; chaque réglage est commenté, à garder ou couper.\n\n' : `${avant}${avant.endsWith('\n') ? '' : '\n'}\n`;
   const n = lignesClaude(dir);
-  writeFileSync(file, `${tete}${cles.map((k) => (k === 'bounds' ? borneClaude(n) : BLOCS[k])).join('\n')}`);
+  writeFileSync(file, `${tete}${cles.map((k) => (k === 'bounds' ? borneClaude(n) : k === 'docs' ? blocDocs(dir) : BLOCS[k])).join('\n')}`);
   const lead = cles.includes('lead') || 'lead' in table ? [] : ['cadence.yaml : lead non posé, les échéances se lisent dans le cadence.yaml du dossier parent'];
   const borne = cles.includes('bounds') && n > BORNE_CLAUDE ? [`cadence.yaml : borne de CLAUDE.md posée à ${n} lignes (sa longueur), cible ${BORNE_CLAUDE}`] : [];
   return [...gardees, `cadence.yaml : ${cles.join(', ')} posé${cles.length > 1 ? 's' : ''}`, ...lead, ...borne];
@@ -158,13 +174,15 @@ function verifier(dir: string, io: Io): number {
 
 type Valeurs = ReturnType<typeof parseCli>['values'];
 
-/** Après le plan : cadence.yaml, CLAUDE.md, `tmp/` ignoré, les règles de domaine demandées, et la vérification des gardes. */
+/** Après le plan : CLAUDE.md, README, cadence.yaml, `tmp/` ignoré, les règles de domaine demandées, et la vérification des gardes. */
 function poserTout(dir: string, git: boolean, values: Valeurs, io: Io): number {
   const titre = values.project ?? basename(dir);
   tableYaml(dir);
   io.out(poserBloc(join(dir, 'CLAUDE.md'), 'regles', gabarit('regles.md'), titre));
   for (const r of values.regles ?? []) for (const l of poserRegles(dir, r, titre)) io.out(l);
-  for (const l of poserYaml(dir)) io.out(l);
+  // le README d'abord : la règle docs.sync le nomme
+  if (git) io.out(poserReadme(dir, gabarit('readme.md'), titre));
+  for (const l of [...poserYaml(dir, git), ...completerDocs(dir, git)]) io.out(l);
   if (git && ensureGitignore(dir, 'tmp/')) io.out('.gitignore : tmp/');
   for (const c of verifierGardes(dir, io.env)) io.out(marque(c));
   if (Object.keys(ENV_PROPOSE).some((k) => io.env[k] === undefined)) io.out('(proposé : à ajouter vous-même ; cadence ne modifie pas les réglages de Claude Code)');
@@ -190,7 +208,7 @@ function validerOptions(values: Valeurs): void {
 
 /**
  * `cadence init` : `run` est le dispatch de cli.ts (pour `raf init`). Dans un dépôt git sans plan, `raf init` d'abord (les options --project, --prefix,
- * --no-hook lui vont) ; puis cadence.yaml, CLAUDE.md, `tmp/` ignoré, les règles de domaine demandées, et la vérification des gardes.
+ * --no-hook lui vont) ; puis CLAUDE.md, README.md, cadence.yaml, `tmp/` ignoré, les règles de domaine demandées, et la vérification des gardes.
  */
 export function cadenceInit(argv: string[], io: Io, run: (argv: string[], io: Io) => number | Promise<number>): number | Promise<number> {
   const { values, positionals } = parseCli(argv);

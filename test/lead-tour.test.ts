@@ -22,6 +22,8 @@ async function cadEnv(dir: string, env: Record<string, string>, ...argv: string[
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'ignore' });
 
+const DOCS_SYNC = 'docs:\n  sync:\n    - { paths: ["src/**"], docs: [README.md] }\n';
+
 /** Dossier parent avec « alpha » (plan raf) et « beta » (plan en lecture seule, nommé par cadence.yaml), plus un dossier sans plan. */
 async function parent() {
   const root = tempDir();
@@ -32,7 +34,9 @@ async function parent() {
   await cad(alpha, 'add', 'Cache');
   await cad(alpha, 'add', 'Export, un titre assez long pour être tronqué à soixante caractères, au moins');
   // les deux projets déclarent porte.test : la ligne « porte de tests absente » (L327) a ses propres tests
-  writeFileSync(join(alpha, 'cadence.yaml'), 'porte:\n  test: npm test\n');
+  // … et un README avec `docs.sync` : la ligne « doc · » (L1124) a les siens (doc-projet-l1124.test.ts)
+  writeFileSync(join(alpha, 'cadence.yaml'), 'porte:\n  test: npm test\n' + DOCS_SYNC);
+  writeFileSync(join(alpha, 'README.md'), '# alpha\n');
   git(alpha, 'add', '.');
   commit(alpha, 'chore: plan', '2026-09-20T09:00:00');
   await cad(alpha, 'start', 'L1');
@@ -45,7 +49,8 @@ async function parent() {
   const beta = join(root, 'beta');
   mkdirSync(join(beta, 'suivi'), { recursive: true });
   for (const a of [['init', '-q', '-b', 'main'], ['config', 'user.email', 't@e.x'], ['config', 'user.name', 'T'], ['config', 'commit.gpgsign', 'false']]) git(beta, ...a);
-  writeFileSync(join(beta, 'cadence.yaml'), 'plan:\n  path: suivi/taches.yaml\n  lots: taches\n  fields: { title: titre, status: etat }\n  statuses: { todo: prevu, doing: en_cours, done: livre }\nporte:\n  test: npm test\n');
+  writeFileSync(join(beta, 'cadence.yaml'), 'plan:\n  path: suivi/taches.yaml\n  lots: taches\n  fields: { title: titre, status: etat }\n  statuses: { todo: prevu, doing: en_cours, done: livre }\nporte:\n  test: npm test\n' + DOCS_SYNC);
+  writeFileSync(join(beta, 'README.md'), '# beta\n');
   writeFileSync(join(beta, 'suivi/taches.yaml'), 'taches:\n  - { id: T1, titre: Premier, etat: livre }\n  - { id: T2, titre: Second, etat: prevu }\n');
   git(beta, 'add', '.');
   commit(beta, 'chore: suivi', '2026-09-28T09:00:00');

@@ -26,9 +26,14 @@ plan alone. Then, writing nothing that is already there:
 | a bound for `CLAUDE.md` in `bounds:`: 120 lines, or the measured length of a longer existing `CLAUDE.md` (a bound already exceeded would fail the gate), with the target in a comment | `cadence.yaml` | P11 |
 | the generic rules: need first then mechanism, register of requests (`raf demande new`), temporary files in `tmp/`, a thin `CLAUDE.md`, stop at a fixed time, stop a process by its group | `CLAUDE.md`, between `<!-- cadence:regles -->` markers | R3, R4, P1, P11 |
 | `tmp/` | `.gitignore` | P1 |
+| a minimal README to fill in: role, bricks, a Mermaid diagram, how to run (L1124) — not written when the root already holds a README, whatever its case or extension | `README.md` | L1124 |
+| a default `docs.sync` ([news](news.md#documentation-that-follows-the-code)): the usual code folders that exist (`src`, `app`, `lib`, `backend`…; `src/**` when none does), tests left out, must come with the README or a page of `docs/`; adjust `paths` to the project (L1124) | `cadence.yaml` | L1124 |
 
 A key already in `cadence.yaml` is kept as is (`cadence.yaml : gardes déjà là, gardé`); a block already in `CLAUDE.md` is not
-copied twice. Run again, `cadence init` writes nothing. Outside git, the folder is taken as a lead folder: no plan, no `.gitignore`.
+copied twice. Run again, `cadence init` writes nothing. A `docs:` key already there without `sync` (`docs.articles` alone) receives
+`sync`, the rest of the file unchanged; when it cannot be completed safely (`docs: { … }` on one line, `sync:` with no value), nothing
+is written in it and the lines to add are printed. Outside git, the folder is taken as a lead folder: no plan, no `.gitignore`, no
+README, no `docs.sync`.
 
 It ends with the check of `--verifier` and proposes the environment of the lead session, `CLAUDE_CODE_AUTO_COMPACT_WINDOW=300000`
 (H10) and `CADENCE_MAX_SESSIONS=5` (H11): cadence never edits the settings of Claude Code, you add them yourself.

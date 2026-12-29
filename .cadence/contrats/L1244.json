@@ -1,0 +1,479 @@
+{
+  "lot": "L1244",
+  "consigne": "Avant de finir, écris pour CHAQUE point son champ \"rendu\" dans .cadence/contrats/L1244.json, puis commite ce fichier :\n- fait : {\"fait\": true, \"preuve\": \"chemin/du/fichier:ligne\"} — un fichier commité qui le prouve (un test de préférence), la ligne est facultative ;\n- non fait : {\"fait\": false, \"raison\": \"pourquoi\"}.\nNe change ni \"demande\", ni \"n\", ni \"texte\", ni \"source\", ni \"ou\", ni \"citation\", ne retire aucun point. Un point sans rendu valable rend le run « contrat incomplet » : ni intégré, ni fini.",
+  "demande": "Lot L1244 : Ticket du pro #94 (en retard depuis le 2026-12-18) : lire le lot au plan (raf show L1244, notes comprises) et le ticket (gh issue view 94) ; la mesure du lot est le critère d acceptation. Tests ciblés, puis porte complète une seule fois. (lire en entier le lot au plan, ses notes et précisions comprises) Avant de rendre : (1) par git grep, chaque appelant et chaque jumeau de ce que tu changes (autre option, autre mode, reprise, autre écran) a un test ou une raison d'être laissé ; (2) les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI), citée dans le test ; (3) aucun état déduit d'un texte libre par motif : lire un champ fixe, sinon dire inconnu ; (4) relire l'état juste avant d'écrire ; (5) jouer la commande que chaque message conseille ; (6) s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas : finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> ». Leçons de nos derniers refus, à contrôler une par une sur ton diff : (a) Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre ; (b) Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé et corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml) ; (c) Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant) et traiter tous les sites dans le même lot ; (d) Quand une valeur est lue avant d'agir (plan, tour, verdict, réglage), tester le cas où la source change entre la lecture et l'usage ; (e) Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée : il ne doit ni accuser une cause voisine ni se contredire ; (f) Casser exprès le code visé et vérifier que le test passe au rouge : un test déjà vert sans le correctif, ou qui ne peut pas échouer sur cette machine, ne prouve rien ; (g) Rejouer chaque message de refus ou de remède dans un test : la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape ; (h) Rejouer les tests qui lisent un fichier évolutif du dépôt après une modification autorisée de ce fichier et vérifier que leurs scénarios restent valides ; (i) Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations et des formes voisines réelles, y compris en code en ligne ; (j) Tester deux entités voisines de même nom (projet et worktree homonymes, L11 et L118, beta:L18) avant de rendre : toute clé sans projet les confond. Puis, une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose) avec la demande du lot et le diff à lire lui-même, sans ton résumé ; il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un) et rend chaque défaut avec une commande qui le montre. Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand, avec un test vu rouge puis vert (en correction de revue, les mineurs anciens restent laissés) ; une seule relecture. Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) ».",
+  "points": [
+    {
+      "n": 1,
+      "texte": "Lire le lot L1244 au plan avec la commande raf show L1244, notes comprises.",
+      "source": "demande",
+      "ou": "",
+      "citation": "lire le lot au plan (raf show L1244, notes comprises)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 2,
+      "texte": "Lire le ticket #94 avec gh issue view 94.",
+      "source": "demande",
+      "ou": "",
+      "citation": "le ticket (gh issue view 94)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 3,
+      "texte": "La mesure du lot sert de critère d'acceptation.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la mesure du lot est le critère d acceptation",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 4,
+      "texte": "Lancer d'abord des tests ciblés.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Tests ciblés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 5,
+      "texte": "Lancer la porte complète une seule fois, après les tests ciblés.",
+      "source": "demande",
+      "ou": "",
+      "citation": "puis porte complète une seule fois",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 6,
+      "texte": "Lire le lot au plan en entier, y compris ses notes et ses précisions.",
+      "source": "demande",
+      "ou": "",
+      "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 7,
+      "texte": "Avant de rendre, trouver par git grep chaque appelant de ce qui est changé et lui donner un test ou une raison d'être laissé.",
+      "source": "demande",
+      "ou": "(1)",
+      "citation": "par git grep, chaque appelant et chaque jumeau de ce que tu changes",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 8,
+      "texte": "Avant de rendre, trouver par git grep chaque jumeau de ce qui est changé (autre option, autre mode, reprise, autre écran) et lui donner un test ou une raison d'être laissé.",
+      "source": "demande",
+      "ou": "(1)",
+      "citation": "chaque jumeau de ce que tu changes (autre option, autre mode, reprise, autre écran) a un test ou une raison d'être laissé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 9,
+      "texte": "Les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI).",
+      "source": "demande",
+      "ou": "(2)",
+      "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 10,
+      "texte": "La source réelle des données de test est citée dans le test.",
+      "source": "demande",
+      "ou": "(2)",
+      "citation": "citée dans le test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 11,
+      "texte": "Aucun état n'est déduit d'un texte libre par motif.",
+      "source": "demande",
+      "ou": "(3)",
+      "citation": "aucun état déduit d'un texte libre par motif",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 12,
+      "texte": "L'état est lu dans un champ fixe ; à défaut, il est déclaré inconnu.",
+      "source": "demande",
+      "ou": "(3)",
+      "citation": "lire un champ fixe, sinon dire inconnu",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 13,
+      "texte": "Relire l'état juste avant d'écrire.",
+      "source": "demande",
+      "ou": "(4)",
+      "citation": "relire l'état juste avant d'écrire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 14,
+      "texte": "Jouer la commande que chaque message conseille.",
+      "source": "demande",
+      "ou": "(5)",
+      "citation": "jouer la commande que chaque message conseille",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 15,
+      "texte": "Ne pas contourner une décision manquante du lead (plafond, choix non écrit, accord).",
+      "source": "demande",
+      "ou": "(6)",
+      "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 16,
+      "texte": "Si une décision du lead manque, finir le message du dernier commit par une ligne « DÉCISION-LEAD : » portant la question et la recommandation.",
+      "source": "demande",
+      "ou": "(6)",
+      "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 17,
+      "texte": "Contrôler les leçons (a) à (j) une par une sur le diff.",
+      "source": "demande",
+      "ou": "Leçons",
+      "citation": "à contrôler une par une sur ton diff",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 18,
+      "texte": "Avant de rendre, essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé.",
+      "source": "demande",
+      "ou": "(a)",
+      "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 19,
+      "texte": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé.",
+      "source": "demande",
+      "ou": "(b)",
+      "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 20,
+      "texte": "Corriger avant de rendre toute phrase de doc devenue fausse (règle docs.sync de cadence.yaml).",
+      "source": "demande",
+      "ou": "(b)",
+      "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 21,
+      "texte": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant).",
+      "source": "demande",
+      "ou": "(c)",
+      "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 22,
+      "texte": "Traiter tous les sites trouvés dans le même lot.",
+      "source": "demande",
+      "ou": "(c)",
+      "citation": "traiter tous les sites dans le même lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 23,
+      "texte": "Quand une valeur est lue avant d'agir (plan, tour, verdict, réglage), tester le cas où la source change entre la lecture et l'usage.",
+      "source": "demande",
+      "ou": "(d)",
+      "citation": "tester le cas où la source change entre la lecture et l'usage",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 24,
+      "texte": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée.",
+      "source": "demande",
+      "ou": "(e)",
+      "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 25,
+      "texte": "Le message d'échec n'accuse pas une cause voisine.",
+      "source": "demande",
+      "ou": "(e)",
+      "citation": "il ne doit ni accuser une cause voisine",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 26,
+      "texte": "Le message d'échec ne se contredit pas.",
+      "source": "demande",
+      "ou": "(e)",
+      "citation": "ni se contredire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 27,
+      "texte": "Casser exprès le code visé et vérifier que le test passe au rouge.",
+      "source": "demande",
+      "ou": "(f)",
+      "citation": "Casser exprès le code visé et vérifier que le test passe au rouge",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 28,
+      "texte": "Aucun test rendu n'est déjà vert sans le correctif ni incapable d'échouer sur cette machine.",
+      "source": "demande",
+      "ou": "(f)",
+      "citation": "un test déjà vert sans le correctif, ou qui ne peut pas échouer sur cette machine, ne prouve rien",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 29,
+      "texte": "Rejouer chaque message de refus ou de remède dans un test.",
+      "source": "demande",
+      "ou": "(g)",
+      "citation": "Rejouer chaque message de refus ou de remède dans un test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 30,
+      "texte": "La commande citée par un message marche telle quelle, options comprises.",
+      "source": "demande",
+      "ou": "(g)",
+      "citation": "la commande citée doit marcher telle quelle, options comprises",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 31,
+      "texte": "La commande citée par un message marche depuis le dossier où on la tape.",
+      "source": "demande",
+      "ou": "(g)",
+      "citation": "depuis le dossier où on la tape",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 32,
+      "texte": "Rejouer les tests qui lisent un fichier évolutif du dépôt après une modification autorisée de ce fichier et vérifier que leurs scénarios restent valides.",
+      "source": "demande",
+      "ou": "(h)",
+      "citation": "Rejouer les tests qui lisent un fichier évolutif du dépôt après une modification autorisée de ce fichier et vérifier que leurs scénarios restent valides",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 33,
+      "texte": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations.",
+      "source": "demande",
+      "ou": "(i)",
+      "citation": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 34,
+      "texte": "Pour tout appariement de textes, jouer des formes voisines réelles, y compris en code en ligne.",
+      "source": "demande",
+      "ou": "(i)",
+      "citation": "des formes voisines réelles, y compris en code en ligne",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 35,
+      "texte": "Avant de rendre, tester deux entités voisines de même nom (projet et worktree homonymes, L11 et L118, beta:L18).",
+      "source": "demande",
+      "ou": "(j)",
+      "citation": "Tester deux entités voisines de même nom (projet et worktree homonymes, L11 et L118, beta:L18) avant de rendre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 36,
+      "texte": "Aucune clé sans projet ne confond deux entités voisines de même nom.",
+      "source": "demande",
+      "ou": "(j)",
+      "citation": "toute clé sans projet les confond",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 37,
+      "texte": "Une fois les tests verts et avant de rendre, lancer un sous-agent neuf (outil Agent, general-purpose) pour une relecture sur place.",
+      "source": "demande",
+      "ou": "Relecture",
+      "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 38,
+      "texte": "Le sous-agent reçoit la demande du lot.",
+      "source": "demande",
+      "ou": "Relecture",
+      "citation": "avec la demande du lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 39,
+      "texte": "Le sous-agent lit le diff lui-même, sans le résumé de l'auteur.",
+      "source": "demande",
+      "ou": "Relecture",
+      "citation": "le diff à lire lui-même, sans ton résumé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 40,
+      "texte": "Le sous-agent cherche ce qui casse sur les points de contrôle de la demande.",
+      "source": "demande",
+      "ou": "Relecture",
+      "citation": "il cherche ce qui casse (les points ci-dessus",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 41,
+      "texte": "Le sous-agent vérifie chaque critère du lot un par un.",
+      "source": "demande",
+      "ou": "Relecture",
+      "citation": "chaque critère du lot un par un",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 42,
+      "texte": "Le sous-agent rend chaque défaut avec une commande qui le montre.",
+      "source": "demande",
+      "ou": "Relecture",
+      "citation": "rend chaque défaut avec une commande qui le montre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 43,
+      "texte": "Corriger tout défaut montré dans ce que ce run a écrit, petit ou grand.",
+      "source": "demande",
+      "ou": "Relecture",
+      "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 44,
+      "texte": "Chaque correction de défaut s'accompagne d'un test vu rouge puis vert.",
+      "source": "demande",
+      "ou": "Relecture",
+      "citation": "avec un test vu rouge puis vert",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 45,
+      "texte": "En correction de revue, les défauts mineurs anciens sont laissés.",
+      "source": "demande",
+      "ou": "Relecture",
+      "citation": "en correction de revue, les mineurs anciens restent laissés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 46,
+      "texte": "Ne faire qu'une seule relecture.",
+      "source": "demande",
+      "ou": "Relecture",
+      "citation": "une seule relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 47,
+      "texte": "Écrire dans le dernier commit la ligne « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) ».",
+      "source": "demande",
+      "ou": "Relecture",
+      "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 48,
+      "texte": "La porte rapide (run.fastGate) ne rejoue plus la moitié de la suite quand un lot touche un fichier commun que beaucoup de tests citent (README.md, RELEASE_NOTES.md, CHANGELOG, fiche.yaml).",
+      "source": "plan",
+      "ou": "title",
+      "citation": "la porte rapide (run.fastGate) ne rejoue plus la moitié de",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 49,
+      "texte": "Un fichier non-code cité par plus de N tests ne sélectionne plus de tests par citation.",
+      "source": "plan",
+      "ou": "title",
+      "citation": "ne sélectionne plus par citation",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 50,
+      "texte": "Un fichier non-code listé dans docs.sync ne sélectionne plus de tests par citation.",
+      "source": "plan",
+      "ou": "title",
+      "citation": "(ou listé dans docs.sync)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 51,
+      "texte": "Le run dit combien de tests chaque fichier a ajoutés.",
+      "source": "plan",
+      "ou": "title",
+      "citation": "dit combien de tests chaque fichier a ajoutés.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 52,
+      "texte": "Un test couvre le cas mesuré (102 fichiers de test pour 11 fichiers changés, L309 du pro).",
+      "source": "plan",
+      "ou": "title",
+      "citation": "Test sur le cas mesuré.",
+      "citation_verifiee": true,
+      "rendu": null
+    }
+  ],
+  "alertes": [
+    "document cité et pas donné : « Ticket #94 du pro (gh issue view 94) » (cité : « le ticket (gh issue view 94) ») — donne-le avec --piece <chemin>",
+    "document cité et pas donné : « Notes et précisions du lot L1244 au plan (raf show L1244) — le plan joint ne contient que id et title » (cité : « lire en entier le lot au plan, ses notes et précisions comprises ») — donne-le avec --piece <chemin>"
+  ]
+}

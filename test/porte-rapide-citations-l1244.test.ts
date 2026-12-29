@@ -157,7 +157,7 @@ describe('L1244 : le seuil run.fastGate.citeMax', () => {
 });
 
 describe('L1244 : noms voisins et formes de docs.sync', () => {
-  it('« ma-fiche.yaml » et « fiche.yaml.bak » ne comptent pas pour « fiche.yaml » ; une citation en code en ligne ou entre guillemets compte', () => {
+  it('« ma-fiche.yaml » et « autre-fiche.yaml » ne comptent pas pour « fiche.yaml » ; une citation en code en ligne ou entre guillemets compte', () => {
     const r = depotVide();
     ecrire(r, 'docs/specs/carte/fiche.yaml');
     ecrire(r, 'tests/a.spec.ts', "lire('docs/specs/carte/ma-fiche.yaml')\n");

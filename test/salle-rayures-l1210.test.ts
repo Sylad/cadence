@@ -105,6 +105,16 @@ describe.skipIf(!AVEC_CHROME)('L1210 les rayures de la phase en cours, dans un v
     expect(await n.eval(CALAGE)).toEqual({ depart: 'posé', ecart: expect.closeTo(0, 3) });
   }, 60_000);
 
+  // Porte de L1125 (30-12) : écart de 314 ms. L'horloge lue devançait la dernière image : temps local négatif, l'animation était « avant son départ », à zéro.
+  // L'avance est ici provoquée (horloge figée à 1 499 ms), sans dépendre de la charge de la machine.
+  it('horloge en avance sur la dernière image : la case en cours est déjà partie, à la bonne phase', async () => {
+    const { n, pousser } = await pageDeVues(1440, vue(), fermer);
+    await n.eval('void (performance.now = () => 1499)');
+    await pousser(vue());
+    expect(await n.eval<number>(`document.querySelector('#chaine .st.on .pb>span').getAnimations()[0].startTime`)).toBeLessThanOrEqual(0); // la ligne de temps part de 0
+    expect(await n.eval<number>(ECART)).toBeLessThan(60);
+  }, 60_000);
+
   it('(3) prefers-reduced-motion: reduce : aucune animation, pas même sur la phase en cours', async () => {
     const { n, pousser } = await pageDeVues(1440, vue(), fermer);
     await n.media([{ name: 'prefers-reduced-motion', value: 'reduce' }]);

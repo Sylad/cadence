@@ -28,6 +28,7 @@ import { ignorerPerime, lignesPerime, remettreANiveau } from '../../scripts/envi
 import { envSansAgent } from '../../scripts/rouges-porte.mjs';
 import { referenceParDefaut } from '../../scripts/verrou-lot.mjs'; // L963 : la référence des verrous changés par le lot
 import { lignePlafondAtteint, ligneRepli, plafondAtteint, sousPlafond, type Sonde } from '../../scripts/plafond-memoire.mjs'; // run.memoryMax, chaque commande dans un scope systemd plafonné
+import { suivreHorloge, type SuiviHorloge, type VeilleHorloge } from '../../scripts/horloge-machine.mjs'; // L1127 : une horloge qui saute, dite avant les tests et à côté d'un rouge
 import { lireEtapes } from '../../scripts/etapes-porte.mjs'; // mêmes étapes que la porte de cadence run
 import { detailDe, direSortie, ligneCopie, ligneGarderSansEffet, retirerDetails, type Detail } from './verify-gate-detail.js'; // L1209 : sortie entière, --garder
 
@@ -139,6 +140,8 @@ export interface GateCtx {
   machineDePorte?: (start: string, env: NodeJS.ProcessEnv) => MachineDePorte | null;
   /** Charge de la machine, load average à 1 min (défaut : celle du système) ; sert au calcul de CADENCE_TEST_WORKERS d'une porte locale. */
   load?: number;
+  /** L1127 : la veille de l'horloge d'une porte locale, pour les tests (défaut : celle de cette machine). */
+  horloge?: () => VeilleHorloge;
   /** L1209 (`--garder`) : au rouge, la copie jetable locale est gardée et son chemin dit, au lieu d'être retirée. */
   garder?: boolean;
 }
@@ -338,8 +341,8 @@ async function playSteps(ctx: GateCtx, allSteps: Step[], config: PorteConfig, ve
   const mode = ctx.verify?.inPlace;
   // Les fichiers détail d'une tentative sur l'hôte perdue en route sont retirés : ses lignes, qui les nommaient, ne sont jamais écrites.
   const ecrits: string[] = [];
-  const remote = await tryRemote(ctx, short, async (exec, emit) => {
-    const done = await runSteps(allSteps, exec, emit, config, { short, detail: detailDe(ctx, short, ecrits) });
+  const remote = await tryRemote(ctx, short, async (exec, emit, horloge) => {
+    const done = await runSteps(allSteps, exec, emit, config, { short, horloge, detail: detailDe(ctx, short, ecrits) });
     // Émise avec les lignes des étapes, avant le verdict de l'hôte, qui reste la dernière ligne ; le fichier détail n'est cité que s'il a été écrit.
     if (done.code === 1 && ctx.garder) emit(ligneGarderSansEffet(short, 'hote', ecrits.length > 0));
     return done;
@@ -348,9 +351,11 @@ async function playSteps(ctx: GateCtx, allSteps: Step[], config: PorteConfig, ve
   retirerDetails(ecrits);
   const release = verrou ? takeGateLock(ctx) : () => {};
   if (!release) return 2;
+  const horloge = suivreHorloge(`verify --gate ${short}`, ctx.horloge?.()); // dès la copie et le build : un saut peut être vu avant les tests
   try {
-    return await playLocal({ ...ctx, config }, { allSteps, short, env, timeoutMs, ready, mem, obstacle, mode });
+    return await playLocal({ ...ctx, config }, { allSteps, short, env, timeoutMs, ready, mem, obstacle, mode, horloge });
   } finally {
+    horloge.fin();
     release();
   }
 }
@@ -382,7 +387,7 @@ export async function verifyTests(ctx: GateCtx, files: string[]): Promise<number
 /** La porte jouée dans l'arbre principal (`verify.inPlace: true`), relu après les étapes et pendant (sentinelle). */
 async function playInPlace(ctx: GateCtx, o: Parameters<typeof playLocal>[1]): Promise<number> {
   const { repo, sha, config, out } = ctx;
-  const { allSteps, short, env, timeoutMs, ready, mem } = o;
+  const { allSteps, short, env, timeoutMs, ready, mem, horloge } = o;
   // Un commit, un cherry-pick ou un merge du lead sur la branche pendant la porte la rendrait non probante : le pre-commit et le hook
   // reference-transaction (L1062, ref-guard.ts) les refusent tant qu'elle tourne ; le report du moteur, lui, la fait reculer (revue L1109) ;
   // dit « porte jouée dans l'arbre principal », ou pourquoi rien n'est joué ; dépendances pas prêtes (`ready`) : rien n'est joué, tenue rendue.
@@ -397,7 +402,7 @@ async function playInPlace(ctx: GateCtx, o: Parameters<typeof playLocal>[1]): Pr
   });
   try {
     const { code, summary } = await runSteps(
-      allSteps, (cmd) => sh(cmd, repo, { timeoutMs, group, env, mem }), ctx.out, config, { short, detail: detailDe(ctx, short) },
+      allSteps, (cmd) => sh(cmd, repo, { timeoutMs, group, env, mem }), ctx.out, config, { short, horloge, detail: detailDe(ctx, short) },
     );
     // Un autre processus peut avancer cet arbre ou y commiter le plan : s'il a bougé pendant la porte, les commandes ont lu un mélange de commits.
     const moved = mainTreeMoved(repo, sha) ?? sentinel.moved();
@@ -418,10 +423,10 @@ async function playInPlace(ctx: GateCtx, o: Parameters<typeof playLocal>[1]): Pr
 /** La porte jouée sur cette machine, en place ou dans une copie jetable, verrou des portes du dépôt tenu. */
 async function playLocal(ctx: GateCtx, o: {
   allSteps: Step[]; short: string; env: Record<string, string | undefined>; timeoutMs: number; ready: (cwd: string, from?: string) => boolean;
-  mem: Memoire; obstacle: string | null; mode: boolean | undefined;
+  mem: Memoire; obstacle: string | null; mode: boolean | undefined; horloge: SuiviHorloge;
 }): Promise<number> {
   const { repo, sha, config, out } = ctx;
-  const { allSteps, short, env, timeoutMs, ready, mem, obstacle, mode } = o;
+  const { allSteps, short, env, timeoutMs, ready, mem, obstacle, mode, horloge } = o;
   if (mode === true && obstacle) {
     out(`verify --gate : verify.inPlace demande l'arbre principal, mais ${obstacle} — rien n'est joué`);
     return 2;
@@ -463,7 +468,7 @@ async function playLocal(ctx: GateCtx, o: {
     if (why !== obstacle) sayDirty(repo, short, out);
     if (!ready(dir, repo)) return 2;
     for (const l of notes) out(l);
-    const done = await runSteps(allSteps, (cmd) => sh(cmd, dir, { timeoutMs, group, env, mem }), out, config, { short, detail: detailDe(ctx, short) });
+    const done = await runSteps(allSteps, (cmd) => sh(cmd, dir, { timeoutMs, group, env, mem }), out, config, { short, horloge, detail: detailDe(ctx, short) });
     gardee = done.code === 1 && ctx.garder === true;
     if (done.code === 1) out(ligneCopie(repo, short, dir, gardee));
     out(done.summary);
@@ -524,10 +529,11 @@ function direInstables(out: (line: string) => void, unstable: string[], depasse:
 
 async function runSteps(
   steps: Step[], run: (cmd: string) => Promise<Ran & { plafond?: true }>, out: (line: string) => void, config: PorteConfig,
-  { short, detail }: { short: string; detail: Detail },
+  { short, detail, horloge }: { short: string; detail: Detail; horloge: SuiviHorloge },
 ): Promise<{ code: number; summary: string }> {
   let red = 0;
   for (const step of steps) {
+    horloge.avant(out);
     // Une commande tuée au plafond mémoire sort rouge (`sh`, jamais 0) et l'étape n'est alors jamais rejouée ni excusée ; un rejeu tué au plafond reste rouge
     const { exec, atteint } = suiviPlafond(run);
     const r = await runGate(exec, step.gate);
@@ -549,9 +555,10 @@ async function runSteps(
       : { red: names, unstable: [] as string[] };
     // Relu APRÈS les rejeux : sinon un rejeu tué au plafond puis un rejeu vert classerait le test instable et la porte sortirait verte
     const depasse = atteint();
+    const saut = [horloge.rouge()].filter(Boolean); // L1127 : dit aussi quand le rouge est vert au rejeu, la charge n'est alors pas la seule cause possible
     if (replayable && still.length === 0 && !depasse) {
       out(`✓ ${step.name} (${step.cmd}) — ${unstable.length} test(s) rouge(s) sous charge, verts rejoués seuls (instables sous charge) :`);
-      for (const n of unstable) out(`  - ${n}`);
+      for (const n of [...unstable.map((u) => `- ${u}`), ...saut]) out(`  ${n}`);
       continue;
     }
     red++;
@@ -563,6 +570,7 @@ async function runSteps(
     // cassée, aucun test exécuté) ne passe pas pour une confirmation du rouge.
     if (replays.length) out(`  rejeu seul (porte.testReplay) : ${replays.length} rejeu(x), dernier code ${replays[replays.length - 1]} — ${names.length - still.length} test(s) confirmé(s) vert(s) sur ${names.length} ; un rejeu en échec ou sans test exécuté ne prouve rien`);
     direInstables(out, unstable, depasse);
+    for (const l of saut) out(`  ${l}`);
     direSortie(out, r, still.length + unloaded.length, (output) => detail(step.name, output));
   }
   return { code: red === 0 ? 0 : 1, summary: red === 0 ? `verify --gate ${short} : vert` : `verify --gate ${short} : rouge (${red} étape${red > 1 ? 's' : ''} sur ${steps.length})` };

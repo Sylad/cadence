@@ -1,0 +1,82 @@
+// L1127 : la porte d'un cadence run nomme une horloge instable, avant les commandes et à côté d'un rouge. Vécu (plan, L1127, 10-12) : l'heure murale de
+// Big-Blue sautait de +2,4 s toutes les ~30 s, un test de minuterie d'alfred (L8/t3) rendait la porte rouge sans défaut du code.
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { causeDuRun } from '../../scripts/cause-du-run.mjs';
+import { veillerHorloge } from '../../scripts/horloge-machine.mjs';
+import { jouerCommandes } from '../src/run/rejeu.js';
+import { io } from './run-outils.js';
+import { dossierTemp } from './temp.js';
+
+const W = { workers: 3, part: 3, raison: 'test' }, INSTABLE = 'horloge de la machine instable';
+const fausse = (sauts: number[], raison: string | null = null) => {
+  const v = { arrets: 0, sauts: () => [...sauts], inconnu: () => raison, arreter: () => { v.arrets++; } };
+  return v;
+};
+/** La suite nomme un rouge de minuterie, vert rejoué seul si `rejeu`. */
+function worktree(rejeu = false): string {
+  const w = dossierTemp('l1127-');
+  writeFileSync(join(w, 'cadence.yaml'), `porte:\n  test: sh gate.sh\n${rejeu ? '  testReplay: sh gate.sh {files}\n' : ''}`);
+  writeFileSync(join(w, 'gate.sh'), 'if [ -n "$1" ]; then echo " ✓ $1 (1 test)"; exit 0; fi\necho " FAIL  test/minuterie.test.ts > attend 1 s"\necho " Tests  1 failed | 20 passed"\nexit 1\n');
+  return w;
+}
+const jouer = (cmds: string[], w: string, v: ReturnType<typeof fausse>) => {
+  const { l, out } = io();
+  return { l, v, ...jouerCommandes(cmds, { worktree: w }, out, 60_000, { workers: W, horloge: () => v }) };
+};
+
+describe('L1127 — la porte de cadence run', () => {
+  it('dit l\'horloge avant la commande, une fois, puis au journal et en dernière ligne de la sortie rouge ; la cause du run la nomme', () => {
+    const r = jouer(['true', 'sh gate.sh'], worktree(), fausse([2400]));
+    expect(r.p.ok).toBe(false);
+    const dites = r.l.filter((x) => x.includes(INSTABLE));
+    expect(dites).toHaveLength(2);
+    expect(dites[0]).toContain('l\'heure murale a sauté 1 fois (+2,4 s)');
+    expect(r.p.sortie.split('\n').at(-1)).toBe(dites[1]);
+    expect(causeDuRun({ etat: 'porte-rouge', detail: r.p.sortie })).toBe('porte rouge (horloge de la machine instable) sur « sh gate.sh » : Tests 1 failed | 20 passed');
+    expect(r.v.arrets).toBe(1);
+  });
+
+  it('un rouge excusé au rejeu : la porte est verte, l\'horloge dite au journal', () => {
+    const r = jouer(['sh gate.sh'], worktree(true), fausse([2400]));
+    expect(r.p.ok).toBe(true);
+    expect(r.l.filter((x) => x.includes(INSTABLE))).toHaveLength(2);
+  });
+
+  it('horloge stable : ni ligne ni cause ; non surveillée : dite, sans être accusée', () => {
+    const stable = jouer(['sh gate.sh'], worktree(), fausse([])), inconnue = jouer(['sh gate.sh'], worktree(), fausse([], 'fil refusé'));
+    expect(stable.l.join('\n')).not.toContain('horloge');
+    expect(stable.p.sortie).not.toContain('horloge');
+    expect(inconnue.p.sortie).toContain('horloge de la machine non surveillée (fil refusé)');
+    for (const r of [stable, inconnue]) expect(causeDuRun({ etat: 'porte-rouge', detail: r.p.sortie })).toBe('porte rouge sur « sh gate.sh » : Tests 1 failed | 20 passed');
+  });
+
+  it('sans bilan de lanceur : la cause garde la dernière ligne de la commande, pas celle de l\'horloge', () => {
+    for (const v of [fausse([2400]), fausse([], 'fil refusé')]) {
+      const r = jouer(['echo "délai dépassé"; false'], worktree(), v);
+      expect(causeDuRun({ etat: 'porte-rouge', detail: r.p.sortie })).toMatch(/^porte rouge .*sur « echo .* : délai dépassé$/);
+    }
+  });
+
+  it('une commande qui écrit elle-même la phrase au milieu de sa sortie ne la fait pas dire par la cause', () => {
+    const r = jouer([`echo "porte du run : ${INSTABLE} : cité"; echo fin; false`], worktree(), fausse([]));
+    expect(causeDuRun({ etat: 'porte-rouge', detail: r.p.sortie })).toMatch(/^porte rouge sur /);
+  });
+
+  it('aucune commande : aucune veille', () => {
+    let demarrees = 0;
+    jouerCommandes([], { worktree: worktree() }, () => {}, 60_000, { workers: W, horloge: () => { demarrees++; return fausse([]); } });
+    expect(demarrees).toBe(0);
+  });
+
+  it('la vraie veille voit un saut arrivé pendant que la commande bloque le fil', () => {
+    const decalage = new Int32Array(new SharedArrayBuffer(4)), { l, out } = io();
+    // Le saut est posé au moment où la porte dit sa première ligne après l'avant : la commande tourne en spawnSync juste après.
+    const v = veillerHorloge({ decalage });
+    const horloge = () => ({ ...v, sauts: () => { const s = v.sauts(); Atomics.store(decalage, 0, 2400); return s; } });
+    const r = jouerCommandes(['sleep 0.4; false'], { worktree: worktree() }, out, 60_000, { workers: W, horloge });
+    expect(l.filter((x) => x.includes(INSTABLE))).toHaveLength(1);
+    expect(r.p.sortie).toContain('a sauté 1 fois (+2,4 s)');
+  });
+});

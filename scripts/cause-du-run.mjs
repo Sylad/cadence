@@ -7,6 +7,7 @@
 
 import { renameSync, writeFileSync } from 'node:fs';
 import { lignesListePerime } from './environnement-run.mjs';
+import { ligneHorloge } from './horloge-machine.mjs';
 import { stripAnsi } from './rouges-porte.mjs';
 
 /** Longueur d'une cause ; au-delà, coupée et marquée « … » (le détail de l'état et le journal gardent le reste). */
@@ -44,6 +45,12 @@ function echec(l) {
   return l.at(-1);
 }
 
+/** L1127 : la sortie sans la ligne de l'horloge, la dernière que la porte écrit (après celle du rejeu), et la porte rouge qu'elle fait dire. */
+function sansHorloge(corps) {
+  const horloge = ligneHorloge(corps.at(-1) ?? '');
+  return { corps: horloge ? corps.slice(0, -1) : corps, quoi: horloge === 'instable' ? 'porte rouge (horloge de la machine instable)' : 'porte rouge' };
+}
+
 /** La porte rouge : la commande rouge (« $ <commande> », première ligne de la sortie, rejeu.ts) et son échec — la ligne du plafond mémoire ou du signal
  * quand cadence l'a écrite, sinon le bilan du lanceur ou la dernière ligne de la sortie, la consigne de régénération et la ligne du rejeu écartées.
  * Une régénération rouge est dite telle : la même commande rouge à la porte ne donne pas la même cause. Sans « $ » (un refus écrit par cadence : verrou
@@ -52,7 +59,7 @@ function porteRouge(detail) {
   const l = lignes(stripAnsi(String(detail ?? '')));
   if (!l[0]?.startsWith('$ ')) return l.length ? `porte rouge : ${l[0].replace(/^porte du run : /, '').replace(/ :$/, '')}` : 'porte rouge (sortie vide)';
   const cmd = l[0].slice(2);
-  let corps = l.slice(1), quoi = 'porte rouge', fin;
+  let { corps, quoi } = sansHorloge(l.slice(1)), fin;
   if (PLAFOND.test(corps[0] ?? '')) fin = corps[0].split(' — ')[0];
   else if (signal(corps.at(-1) ?? '')) fin = signal(corps.at(-1));
   else {

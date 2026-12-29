@@ -79,6 +79,8 @@
     "scripts/contexte-session.d.mts",
     "scripts/contexte-runs.mjs",
     "scripts/contexte-runs.d.mts",
+    "scripts/horloge-machine.mjs",
+    "scripts/horloge-machine.d.mts",
     "scripts/plafond-memoire.mjs",
     "scripts/plafond-memoire.d.mts",
     "scripts/config-du-lead.mjs",

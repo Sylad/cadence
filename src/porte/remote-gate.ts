@@ -8,6 +8,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { onTermination } from '../proc.js';
 import { git, gitFailure, ignoredDeps, isCopiedDep } from './worktree.js';
+import type { VeilleHorloge } from '../../scripts/horloge-machine.mjs';
+import { veilleHote } from './remote-horloge.js';
 import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
 
 /** Les lockfiles que l'empreinte couvre, à tout niveau du dépôt (R18). */
@@ -90,6 +92,9 @@ interface SshCall {
   timeoutMs?: number;
   /** Flux envoyé sur l'entrée de ssh (tar des dépendances). */
   stdin?: NodeJS.ReadableStream;
+  /** La sortie au fil de l'eau, et l'arrêt du ssh local avant sa fin (veille de l'horloge, L1127). */
+  suivre?: (texte: string) => void;
+  arret?: AbortSignal;
 }
 
 const sshArgs = (c: SshCall): string[] => ['-o', 'BatchMode=yes', '-o', `ConnectTimeout=${c.connectS ?? CONNECT_S}`, ...(c.tty ? ['-tt'] : []), '--', c.host, c.script];
@@ -119,6 +124,8 @@ function ssh(c: SshCall): Promise<Ran> {
     c.stdin?.pipe(child.stdin!).on('error', () => {});
     let output = '';
     for (const s of [child.stdout!, child.stderr!]) s.on('data', (d: Buffer) => (output += d.toString()));
+    if (c.suivre) child.stdout!.on('data', (d: Buffer) => c.suivre!(d.toString()));
+    c.arret?.addEventListener('abort', () => killGroup(pgid));
     // Un terminal écrit « \r\n » : la sortie de la porte est celle d'une commande locale.
     const text = () => output.replace(/\r\n/g, '\n');
     // Au délai le ssh local est tué et la porte n'attend pas la fermeture de ses tubes : ce qui tourne encore sur l'hôte est arrêté par le nettoyage (R19).
@@ -180,6 +187,8 @@ interface RemoteGate {
   cache: string;
   /** Une commande de la porte, dans le worktree de l'hôte au sha. */
   run(command: string, timeoutMs: number): Promise<Ran>;
+  /** Surveille l'horloge de l'hôte jusqu'à son arrêt (L1127). */
+  veillerHorloge(): VeilleHorloge;
   /**
    * Arrête ce qui tourne encore sur l'hôte et y retire le worktree (R10, R19) ; rend la cause si l'hôte n'a pas pu être
    * nettoyé. Synchrone : appelable depuis un signal.
@@ -372,6 +381,7 @@ async function prepare(o: OpenOpts, onWork: (w: Work) => void): Promise<Opened> 
       const pid = `"$R/wt/${id}.${++runs}.pid"`;
       return ssh({ host, env, tty: true, timeoutMs, script: `${w.head}echo $$ > ${pid}; cd ${w.wt} && export CADENCE_TEST_WORKERS=${workers} && exec sh -c ${shq(command)}` });
     },
+    veillerHorloge: () => veilleHote((c) => ssh({ host, env, tty: true, ...c, script: `${w.head}echo $$ > "$R/wt/${id}.${++runs}.pid"; ${c.script}` }), w.wt),
     close: () => cleanupHost(o, w),
   };
   return { ok: true, gate };

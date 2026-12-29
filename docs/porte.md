@@ -149,5 +149,14 @@ porte:
 - **A memory cap (L1056).** Each gate command, and the replay alone of a red test, plays in a systemd user scope capped at
   `run.memoryMax` (default min(8G, 50 % of the memory), no swap). A command over it is killed, the gate is red whatever the
   replay and says « plafond mémoire atteint »; without systemd (macOS, systemd < 253) it says the cap is not applied ([config](config.md#memory-cap-of-runs-and-gates-runmemorymax)).
+- **An unstable machine clock is named (L1127).** On 10-12, under WSL2, the wall clock of a machine jumped by 2.4 s about every
+  30 s: a timer test went red with no fault in the code, and the gate said nothing of the clock. From its preparation to its
+  end, the gate (`verify --gate`, `--tests` included, and `cadence run`) compares the wall clock with the monotone clock, every
+  100 ms in a thread of its own. A jump of 200 ms or more is said before the next command, once, then next to every red, one
+  that is green alone at the replay included: `verify --gate 6b0d9aa : horloge de la machine instable : l'heure murale a
+  sauté 2 fois (+2,4 s, +2,4 s) par rapport à l'horloge monotone depuis le début de la porte — …`. The verdict does not
+  change: a jump does not prove that the red comes from it. A clock that could not be watched is said next to a red
+  (« horloge de la machine non surveillée (…) »). A green gate with no jump says nothing. On a host, the host's clock is
+  the one watched ([remote gate](remote-gate.md#the-clock-of-the-host-l1127)).
 - **A test that reads the plan (L450).** `porte.gate.readsPlan` tells the pre-push that a commit of the plan alone can
   change what the gate says: such a commit is not crossed.

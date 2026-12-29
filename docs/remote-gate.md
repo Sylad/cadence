@@ -158,6 +158,15 @@ Remote commands run with a terminal (`ssh -tt`) and their process group id is ke
 ssh — even if the host cleanup then fails — and then sends the host a separate command that kills the group and removes the worktree. If that command fails the output says
 `nettoyage de l'hôte <host> en échec (<cause>) — le worktree orphelin y sera retiré au prochain appel`.
 
+## The clock of the host (L1127)
+
+The tests of a remote gate read the host's clock, so that is the one watched ([porte](porte.md#before-and-around-the-gate)): one more ssh, open while the commands
+run, compares `date` with `/proc/uptime` every half second. A jump of 200 ms or more is said before the next command and next to a red:
+`verify --gate 6b0d9aa, hôte build-box : horloge de la machine instable : …`. The verdict does not change. The loop ends with the cleanup of the host, or when the worktree is removed.
+
+A host without `/proc/uptime` or whose `date` has no milliseconds (macOS), or a watch whose connection is lost, is not watched, and a red says so:
+`horloge de la machine non surveillée (<cause>)`. The gate itself goes on. A jump in the last half second before a red can be missed.
+
 ## Quoting and the sha
 
 The sha, the host and the paths put in an ssh command are single-quoted with escaped quotes. A sha that is not hexadecimal (4 to 64 characters) is refused before any ssh command:

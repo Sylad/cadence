@@ -454,6 +454,13 @@
 - Défaut : min(8G, 50 %) — `8G` sur une machine de 16 Go ou plus, sinon `50%` (syntaxe systemd). Octets acceptés en nombre YAML. Décision : la CI locale, le déploiement et les vérifications de `cadence deliver` ne sont pas plafonnés, dit dans docs/config.md.
 - Tests : test/plafond-memoire-l1056.test.ts, test/plafond-memoire-r2-l1056.test.ts, v2/test/run-plafond-memoire-l1056.test.ts, v2/test/run-plafond-memoire-r2-l1056.test.ts (dépassements réels à 64M, bornés à 300 Mo, sautés sans systemd utilisateur).
 
+## Horloge de la machine surveillée pendant une porte (L1127)
+
+- `scripts/horloge-machine.mjs` : `veillerHorloge()` (Worker, mesure tous les 100 ms, heure murale contre `hrtime` ; un fil à part car la porte du run bloque le sien en `spawnSync`), `suivreHorloge(qui, veille)` → `avant(out)` / `rouge()` / `fin()`. Branché dans `playSteps` (src/verify/verify-gate.ts, copie, en place, `--tests`), `tryRemote` (src/verify/verify-gate-remote.ts : l'horloge de l'hôte, script sh par un ssh de plus, src/porte/remote-horloge.ts) et `jouerCommandes` (v2/src/run/rejeu.ts).
+- Décision : une veille continue et non une sonde avant les tests (sauts toutes les ~30 s : une sonde fiable coûterait 30 s par porte). Elle nomme l'horloge et ne change aucun verdict.
+- `scripts/cause-du-run.mjs` lit la ligne d'horloge seulement en dernière ligne de la sortie (`ligneHorloge`) : la garder dernière dans `jouerCommande`.
+- Tests : test/horloge-machine-l1127.test.ts, v2/test/run-horloge-l1127.test.ts ; `decalage` (Int32Array partagé) simule un saut sans toucher l'heure de la machine.
+
 ## cadence run : « No response from API », récidive et 429 (L1055, revue r1)
 
 - `scripts/reprise-api.mjs` : chaque reprise porte `relance` (heure ISO), posée **après** l'attente, juste avant de relancer la session. Récidive de « No response from API » = reprise relancée, même machine, même session, moins de 60 min (`FENETRE_RECIDIVE_MS`) après sa relance ; sinon c'est une reprise (nouvel incident). Décision : un lanceur arrêté pendant l'attente puis un `--reponse` ne font pas de récidive.

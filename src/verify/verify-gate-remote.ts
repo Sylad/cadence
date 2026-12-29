@@ -2,6 +2,7 @@ import { configuredCap } from '../registre/status.js';
 import { testWorkersFrom } from '../porte/workers.js';
 import { ConnectionLost, GATE_TIMEOUT_MS, isSha, openRemoteGate, type Ran } from '../porte/remote-gate.js';
 import { machineDePorte, machineLines, raisonAttente, type MachineDePorte } from '../lead/lancement.js';
+import { suivreHorloge, type SuiviHorloge } from '../../scripts/horloge-machine.mjs';
 import type { GateCtx } from './verify-gate.js';
 
 /**
@@ -41,7 +42,7 @@ function hoteDeLaPorte(ctx: GateCtx, short: string, base: Record<string, string 
  */
 export async function tryRemote(
   ctx: GateCtx, short: string,
-  play: (exec: (cmd: string) => Promise<Ran>, emit: (line: string) => void) => Promise<{ code: number; summary: string }>,
+  play: (exec: (cmd: string) => Promise<Ran>, emit: (line: string) => void, horloge: SuiviHorloge) => Promise<{ code: number; summary: string }>,
 ): Promise<number | null> {
   const { repo, sha, config, out } = ctx;
   const { install, refs } = config.gate ?? {};
@@ -68,12 +69,13 @@ export async function tryRemote(
   // Les lignes des étapes sont tenues jusqu'au bout : une connexion perdue en cours de porte la fait rejouer en local,
   // les ✓ de l'hôte ne seraient pas ceux du verdict.
   const lines: string[] = [];
+  const horloge = suivreHorloge(`verify --gate ${short}, hôte ${host}`, gate.veillerHorloge()); // L1127 : l'horloge de l'hôte, pas celle d'ici
   try {
     const { code, summary } = await play(async (cmd) => {
       const r = await gate.run(cmd, timeout);
       if (r.lost) throw new ConnectionLost();
       return r;
-    }, (l) => lines.push(l));
+    }, (l) => lines.push(l), horloge);
     for (const l of [...lines, summary]) out(l);
     return code;
   } catch (e) {
@@ -81,6 +83,7 @@ export async function tryRemote(
     out(`verify --gate : connexion perdue avec ${host} pendant la porte — rejouée en local`);
     return null;
   } finally {
+    horloge.fin();
     const orphan = gate.close();
     if (orphan) out(`verify --gate : nettoyage de l'hôte ${host} en échec (${orphan}) — le worktree orphelin y sera retiré au prochain appel`);
   }

@@ -8565,6 +8565,12 @@ lots:
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "Périmètre élargi le 30-12 à 14 h 45 : second test rouge selon l'heure, v2/test/temoins-revue-l1089.test.ts:314 (deux dépôts dont le premier commit doit tomber dans la même seconde ; run GitHub 52755640809). Voir la fiche, critères 6 et 7." }
+  - id: L1302
+    title: "cadence2 bench <niveau> --help affiche l'aide et une option inconnue est refusée, sans jamais lancer de banc ; la connexion de Claude est contrôlée avant le premier bras. Vécu du 30-12 14 h 47 : bench eclair --help a joué un vrai banc court, rouge en 125 s sur une connexion expirée. Critères : (1) --help et -h rendent 0 sans créer de dossier de run ; (2) option inconnue : code 2 qui la nomme ; (3) connexion absente ou expirée : code 2 avant tout bras, aucune ligne dans l'historique ; (4) un test par cas."
+    status: todo
+    estimate: 1
+    quickwin: true
+    created: 2026-12-30
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

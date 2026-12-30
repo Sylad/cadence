@@ -8,7 +8,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lotDeConfigQuiMonte } from './lot-de-config.mjs';
-import { BASELINE, ligne, lireBase, lireRef, retardSurBranche, serialiser } from './qualite.mjs';
+import { aSurveiller, BASELINE, estLongueur, ligne, lireBase, lireRef, retardSurBranche, serialiser } from './qualite.mjs';
 
 /**
  * La base d'un lot (`lot`) fusionnée avec celle de main (`main`, la base au départ du lot : après un rebase, le sommet de main). Une clé mesure un fichier
@@ -42,7 +42,10 @@ export function fusionner(racine, ref) {
   const texte = serialiser(fusion);
   if (readFileSync(fichier, 'utf8') !== texte) writeFileSync(fichier, texte);
   const detail = reprises.map((cle) => `\n${ligne({ cle, avant: avant[cle] ?? 0, apres: fusion[cle] ?? 0 })}`).join('');
-  return { code: 0, texte: `${BASELINE} fusionnée avec ${ref.nom} : ${reprises.length} clé(s) reprise(s) de sa base.${detail}` };
+  // L1308 : une longueur que le lot a montée dans la base d'un fichier du départ se dit ; un fichier neuf est jugé par la porte, qui connaît sa source
+  const montees = Object.keys(avant).filter((c) => estLongueur(c) && avant[c] > (ref.base[c] ?? 0) && touches.has(c.split('|')[1]) && ref.existe(c.split('|')[1]));
+  const signal = aSurveiller(montees.map((cle) => ({ cle, avant: ref.base[cle] ?? 0, apres: avant[cle] })));
+  return { code: 0, texte: `${BASELINE} fusionnée avec ${ref.nom} : ${reprises.length} clé(s) reprise(s) de sa base.${detail}${signal}` };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

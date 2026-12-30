@@ -26,3 +26,7 @@ export function refDepartLot(racine: string, branche?: string): string;
 export function remontees(depart: Mesure, base: Mesure, mesure: Mesure, existe: (chemin: string) => boolean, lien?: Lien): Pire[];
 export function neufsAuDessus(base: Mesure, mesure: Mesure, existe: (chemin: string) => boolean): Pire[];
 export function ligne(p: Pire): string;
+/** Vrai pour une clé de longueur (ligne ou fichier) : sa hausse est signalée, jamais refusée (L1308). */
+export function estLongueur(cle: string): boolean;
+/** Le signal « À surveiller » des hausses de longueur parmi `hausses`, vide sans hausse. */
+export function aSurveiller(hausses: Pire[]): string;

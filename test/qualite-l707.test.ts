@@ -10,7 +10,7 @@ afterAll(cleanupTempDirs);
 // la clé d'un fichier « qui existait » et le laissait grossir jusqu'à elle. La porte exige maintenant qu'un fichier neuf entre dans main à sa mesure.
 type Fichiers = Record<string, string>;
 const lignes = (n: number, depart = 0, prefixe = 'x') => Array.from({ length: n }, (_, i) => `${prefixe} += ${depart + i};`).join('\n');
-const cle = (f: string) => `eslint|${f}|max-lines|total`;
+const cle = (f: string) => `eslint|${f}|complexity|total`;
 const carte = (m: Record<string, number>): Mesure => Object.fromEntries(Object.entries(m).map(([f, n]) => [cle(f), n]));
 const refSur = (base: Mesure, depart: Fichiers) => ({ nom: 'main (abc1234)', base, existe: (c: string) => c in depart, contenu: (c: string) => depart[c] ?? null });
 function ecrire(dir: string, fichiers: Fichiers) {

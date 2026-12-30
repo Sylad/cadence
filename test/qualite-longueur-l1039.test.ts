@@ -1,5 +1,5 @@
 // L1039 (revue) : le cliquet de la longueur des lignes. Critères tirés de la revue du lot :
-// t1 — une ligne longue déjà figée qui s'allonge (332 → 372 colonnes) passe au rouge : la règle émet un message par
+// t1 — une ligne longue déjà figée qui s'allonge (332 → 372 colonnes) fait monter sa clé (signalée sans refuser depuis L1308) : la règle émet un message par
 //      colonne de trop, et le cliquet compte les messages (scripts/qualite.mjs n'est pas touché : c'est du code) ;
 // t2 — seule la chaîne longue est tolérée : 236 colonnes de code autour d'un '-' sont signalées.
 import { ESLint } from 'eslint';
@@ -68,7 +68,7 @@ describe('L1039 — la longueur des lignes sous cliquet', () => {
     expect((await lint(`${code(162)}\n`)).longueurs).toHaveLength(2);
   });
 
-  it('t1 — une ligne longue déjà figée qui passe de 332 à 372 colonnes fait monter la clé : le cliquet rougit', async () => {
+  it('t1 — une ligne longue déjà figée qui passe de 332 à 372 colonnes fait monter la clé (le cliquet la signale, L1308)', async () => {
     const mesure = async (n: number) => lireEslint([(await lint(`${code(200)}\n${code(n)}\n`)).r], REPO);
     const avant = await mesure(332);
     const apres = await mesure(372);
@@ -82,7 +82,7 @@ describe('L1039 — la longueur des lignes sous cliquet', () => {
     expect(comparer(avant, await mesure(332)).pires).toEqual([]);
   });
 
-  it('t1 — raccourcir une ligne longue et en allonger une autre d\'autant de plus ne passe pas', async () => {
+  it('t1 — raccourcir une ligne longue et en allonger une autre d\'autant de plus fait monter la clé', async () => {
     const mesure = async (a: number, b: number) => lireEslint([(await lint(`${code(a)}\n${code(b)}\n`)).r], REPO);
     expect(comparer(await mesure(200, 300), await mesure(180, 330)).pires.map((p) => p.cle)).toEqual([`eslint|${FICHIER}|cadence/max-len`, `eslint|${FICHIER}|cadence/max-len|total`]);
     expect(comparer(await mesure(200, 300), await mesure(180, 310)).pires).toEqual([]);

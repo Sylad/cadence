@@ -16,7 +16,7 @@ afterAll(cleanupTempDirs);
 // gardé la ligne du lot. Après la fusion (scripts/qualite-fusion.mjs), la porte est verte ; un vrai recul (au-dessus de la base de main) reste rouge.
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const SCRIPT = join(REPO, 'scripts/qualite-fusion.mjs');
-const cle = (f: string) => `eslint|${f}|max-lines|total`;
+const cle = (f: string) => `eslint|${f}|complexity|total`;
 const carte = (m: Record<string, number>): Mesure => Object.fromEntries(Object.entries(m).map(([f, n]) => [cle(f), n]));
 const lignes = (n: number, p: string) => Array.from({ length: n }, (_, i) => `${p}${i}`).join('\n');
 

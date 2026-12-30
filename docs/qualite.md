@@ -8,7 +8,7 @@ to apply to any project (each project does it in a lot of its own).
 
 | Tool | Question it answers | What it measures | Starting threshold |
 |---|---|---|---|
-| [ESLint](https://eslint.org) + [typescript-eslint](https://typescript-eslint.io) | Is this unit too big or too tangled to read? | `max-lines` (file), `max-lines-per-function`, `max-depth`, `max-params`, `complexity` (cyclomatic), `cadence/max-len` (code length of a line: a string, template, regex or JSX text counts as its 2 delimiters, a comment as nothing, the rest of the line counts; one finding per column over the limit, so a long line that grows turns the ratchet red) | 400 lines per file, 80 per function, depth 4, 5 parameters, complexity 15, 160 columns |
+| [ESLint](https://eslint.org) + [typescript-eslint](https://typescript-eslint.io) | Is this unit too big or too tangled to read? | `max-lines` (file), `max-lines-per-function`, `max-depth`, `max-params`, `complexity` (cyclomatic), `cadence/max-len` (code length of a line: a string, template, regex or JSX text counts as its 2 delimiters, a comment as nothing, the rest of the line counts; one finding per column over the limit, so a long line that grows makes the measure go up; `max-lines` and `cadence/max-len` are [reported, never refused](#length-is-reported-not-refused)) | 400 lines per file, 80 per function, depth 4, 5 parameters, complexity 15, 160 columns |
 | [eslint-plugin-sonarjs](https://github.com/SonarSource/SonarJS) | Is it hard to *follow*? | `sonarjs/cognitive-complexity` (nesting weighs more than a flat `switch`) | 15 |
 | [knip](https://knip.dev) | Is something there that nobody uses? | unused files, exports, types, dependencies and binaries | none: any finding counts |
 | [jscpd](https://github.com/kucherenko/jscpd) | Was this block copied? | duplicated blocks across files | 8 lines and 70 tokens |
@@ -56,9 +56,10 @@ threshold until it means nothing, or sprinkle `eslint-disable`. The ratchet keep
    function that replaces a small one, makes the sum go up: the count alone would not see it.
 2. `npm run qualite` measures again and compares key by key. A key that is **higher** than in the baseline, or absent from
    it (a new file, a rule never broken before), makes the command fail (exit 1) and names it with its old and new value.
-   The existing code passes; nothing can get worse; a touched file can only go down.
+   The existing code passes; nothing can get worse; a touched file can only go down. The length of a line or of a file is the
+   exception: its rise is printed and the command still exits 0 ([below](#length-is-reported-not-refused)).
 3. A measure that went **down** passes, with a reminder. `npm run qualite:cliquet` (`--ecrire`) writes the gain into the
-   baseline — and refuses, leaving the file untouched, if anything got worse. `--init` refuses to run when the baseline
+   baseline — and refuses, leaving the file untouched, if anything but a length got worse. `--init` refuses to run when the baseline
    exists: the baseline never goes up, it is only ever lowered.
 4. A tool that crashes or whose output cannot be read fails the command (exit 2); it never counts as « zero finding ».
    A tool killed by a signal (ESLint by SIGSEGV under load) exits 128 + n instead (139), and is not replayed by the
@@ -67,11 +68,31 @@ threshold until it means nothing, or sprinkle `eslint-disable`. The ratchet keep
 
 Counts, not line numbers, are compared: moving code inside a file does not move anything.
 
+### Length is reported, not refused
+
+The length of a line (`cadence/max-len`) and of a file (`max-lines`) never refuses a lot (L1308, D-136): on 30-12 L1266 was handed back
+because the columns over 160 in `v2/src/run/run.ts` went from 1007 to 1011, and a variable had to be renamed to get in. A rise is added to the
+output, whatever the verdict, and does not change the exit code:
+
+```text
+À surveiller : 1 hausse(s) de longueur (ligne ou fichier), signalée(s) sans refuser :
+  eslint|v2/src/run/run.ts|cadence/max-len|total : 1007 → 1011
+```
+
+- Everything else still refuses: dead code (knip), duplicates (jscpd), cyclomatic and cognitive complexity, depth, parameters, the length of a
+  **function** (`max-lines-per-function`), directives, the other ESLint rules.
+- The baseline does not follow the rise: `--ecrire` and `--migrer` keep the former value of that key (none when it had none) and lock the other
+  gains, so the rise stays reported on every run until the length comes back down. Only a config lot writes its exact measure, lengths included.
+- A length raised by hand in the baseline is reported against the start of the lot, not refused. The checks described below (credit of a
+  new file, new file above its measure, exact measure of a config lot, credited keys of a pushed range) skip the length keys too.
+- The rule is the script's, so it is the same at the gate, at the integration, in the CI and at the publication. `cadence analyse`, the
+  ratchet of the other projects, is not concerned: it judges the rules each project declares ([analyse.md](analyse.md)).
+
 **Moving or splitting a file** (a 3000-line file cut into three modules, a function moved to its own file) is the one
 legitimate way to get new paths in the baseline, and it has its own command: `node scripts/qualite.mjs --migrer --contre
 main`. It measures, and rewrites the baseline only if (a) no key of a file that **existed at the start of the lot** went
 up, (b) the total of every measure over all files (sum of the `…|total`, `…|lignes` and knip counts per tool and rule)
-did not go up, and (c) every **new file** that carries a figure is credited by a source (L477). A new file's source is the
+did not go up, and (c) every **new file** that carries a figure is credited by a source (L477); a length beyond these limits is reported and not written. A new file's source is the
 file of the start of the lot whose content it takes: at least 50 % of the new file's non-empty lines (edge spaces
 trimmed) were in that file at the start (`git show`) **and have left it since**; the source with the most such lines
 wins. For each source and each tool-rule, the sum of its new files must not exceed what the source lost since the start
@@ -155,7 +176,7 @@ anything, and the ratchet closes them:
   `fix(L1): …` that undoes it) is enough, with no squash; the refusal names only the files of the net diff.
   **A config lot may raise the baseline** (L824), but only to the **exact** measure of its tip: a new rule or a lower threshold
   makes existing code count, and a lot that cannot touch code could otherwise never be delivered. The baseline must then equal
-  the measure key by key (no key missing, none extra, no value above or below: no margin); any difference is refused and
+  the measure key by key (no key missing, none extra, no value above or below: no margin; the length keys are not compared, L1308); any difference is refused and
   listed as `key : baseline → measure`. `npm run qualite:cliquet -- --contre main` in such a lot writes the measure as it is.
   The lot is the one of the branch (`cadence/<wave>/<project>--<lot>`); without a lot in the branch name (the gate of a
   `cadence run`, the integration gate) every commit since the start must cite only `config: true` lots (commits that touch
@@ -186,7 +207,8 @@ rebase and the gate hands the lot back for code it never touched (30-11, L976 an
 without measuring: a key of a file the lot does not touch (its net diff since the start, as `--contre` reads it) takes `main`'s value (absent
 there: removed), a key of a file it touches keeps the lot's value but never above `main`'s, and a key of a new file keeps the lot's. A key at 0
 is removed; nothing else changes, so a real step back (a measure above `main`'s value, or above what the lot locked on its own files) stays
-red at the gate. A config lot (L824) keeps its baseline, the exact measure of its tip. `cadence.yaml` declares the command under
+red at the gate, except a length, reported. The command itself prints under « À surveiller » the lengths the lot had raised in its baseline above
+`main`'s, on the files of the start it touches, and exits 0. A config lot (L824) keeps its baseline, the exact measure of its tip. `cadence.yaml` declares the command under
 `run.regenerate`, so `cadence run` plays it before each gate, hence after each rebase, and commits what it changes. Measuring again after the
 rebase would also cover a file both sides touched, at the cost of a second measure per gate; the key-by-key merge covers both cases seen.
 
@@ -195,7 +217,7 @@ The baseline is also the project's list of cleanups: each cleanup lot is measure
 ## Where it runs
 
 - **The gate**: `cadence.yaml` declares `porte.build: npx tsc --noEmit && node scripts/qualite.mjs --contre main`. The
-  build runs before the tests ([porte.md](porte.md)); a worse measure hands the lot back as a « build » finding,
+  build runs before the tests ([porte.md](porte.md)); a worse measure (a length excepted, here as in the CI and at the publication) hands the lot back as a « build » finding,
   and the session is told the exact command.
 - **The CI**: `.github/workflows/tests.yml` runs `npm run qualite -- --contre <the last verified commit>` after the typecheck (the checkout is
   full-depth, tags included), and `prepublishOnly` runs it too (in `publish.yml`, only when the CI is not already green on that code, L1305). It is no longer played inside

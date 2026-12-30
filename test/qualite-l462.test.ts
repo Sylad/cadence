@@ -233,7 +233,7 @@ describe('L462 — parcours réel dans un dépôt jetable (vrais ESLint, knip, j
 
   // L1000 : chaque mesure lance les vrais outils (délai compté en mesures, helpers.ts). R8 en faisait 6 pour 3 arbres de src/ (450, 500 et 410 lignes) et
   // dépassait 30 s sous charge : une mesure par arbre, jugée par appliquer comme la CLI ; la CLI joue la porte qui refuse (code et message sur stderr).
-  it('R8 — un fichier de 452 lignes est figé par --init, passe ensuite, échoue s\'il grossit, et passe s\'il maigrit', { timeout: 3 * PAR_MESURE_QUALITE_MS }, async () => {
+  it('R8 — un fichier de 452 lignes est figé par --init, passe ensuite, échoue si sa fonction grossit (le fichier plus long est seulement signalé, L1308), et passe s\'il maigrit', { timeout: 3 * PAR_MESURE_QUALITE_MS }, async () => {
     const dir = projet();
     const m450 = await mesurerHors(dir);
     expect(appliquer(dir, 'verifier', m450).code).toBe(2);
@@ -246,7 +246,10 @@ describe('L462 — parcours réel dans un dépôt jetable (vrais ESLint, knip, j
     writeFileSync(join(dir, 'src/gros.ts'), gros(500));
     const pire = await qualite(dir);
     expect(pire.status).toBe(1);
-    expect(pire.stderr).toContain('src/gros.ts|max-lines|total');
+    const [refus, signal] = pire.stderr.split('À surveiller');
+    expect(refus).toContain('src/gros.ts|max-lines-per-function|total');
+    expect(refus).not.toContain('src/gros.ts|max-lines|total');
+    expect(signal).toContain('src/gros.ts|max-lines|total');
 
     writeFileSync(join(dir, 'src/gros.ts'), gros(410));
     const m410 = await mesurerHors(dir);

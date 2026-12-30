@@ -17,7 +17,7 @@ export function declarationsEnChemin<C extends { sha?: string; sujet: string; fi
  * La base du départ créditée de ce que les lots de config d'une plage mêlée (CI) ont monté, les commits d'avant leurs passages, et les clés créditées
  * qui ne sont pas la mesure de l'arbre au sommet de leur passage ; null sinon.
  */
-export function haussesDeConfig(ref: Ref | null, baseline: string): { depart: Record<string, number>; avant: string[]; ecarts: { cle: string; avant: number | 'absente'; apres: number | 'absente'; note: string }[] } | null;
+export function haussesDeConfig(ref: Ref | null, baseline: string, libre?: (cle: string) => boolean): { depart: Record<string, number>; avant: string[]; ecarts: { cle: string; avant: number | 'absente'; apres: number | 'absente'; note: string }[] } | null;
 /**
  * La mesure de l'arbre du commit `commit`, dans un worktree jetable détaché qui prend le node_modules de `racine` ; le worktree est retiré dans tous
  * les cas.

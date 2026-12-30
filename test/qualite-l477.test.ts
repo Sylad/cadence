@@ -11,8 +11,8 @@ afterAll(cleanupTempDirs);
 
 type Fichiers = Record<string, string>;
 const lignes = (n: number, depart = 0, prefixe = 'x') => Array.from({ length: n }, (_, i) => `${prefixe} += ${depart + i};`).join('\n');
-const cle = (f: string, regle = 'max-lines') => `eslint|${f}|${regle}|total`;
-const carte = (m: Record<string, number>, regle = 'max-lines'): Mesure => Object.fromEntries(Object.entries(m).map(([f, n]) => [cle(f, regle), n]));
+const cle = (f: string, regle = 'complexity') => `eslint|${f}|${regle}|total`;
+const carte = (m: Record<string, number>, regle = 'complexity'): Mesure => Object.fromEntries(Object.entries(m).map(([f, n]) => [cle(f, regle), n]));
 const existant = (...fs: string[]) => (c: string) => fs.includes(c);
 /** Le lien sur des contenus donnés : `depart` (point de départ), `courant` (arbre ou commit contrôlé). */
 const lienSur = (base: Mesure, depart: Fichiers, courant: Fichiers) => creerLien(base, { depart: (c) => depart[c] ?? null, courant: (c) => courant[c] ?? null, neuf: (c) => courant[c] ?? null });
@@ -29,7 +29,7 @@ describe('L477 — le crédit d\'un fichier neuf', () => {
 
   it('R2 — le total qui monte est refusé et nomme « … (total, tous fichiers) »', () => {
     const p = comparerMigration(carte({ 'src/a.ts': 10 }), carte({ 'src/a.ts': 10, 'src/n.ts': 5 }), existant('src/a.ts'), () => null);
-    expect(noms(p)).toContain('eslint|max-lines|total (total, tous fichiers)');
+    expect(noms(p)).toContain('eslint|complexity|total (total, tous fichiers)');
   });
 
   it('R2 — une clé d\'un fichier qui existait qui monte est refusée même si le total baisse', () => {
@@ -134,7 +134,7 @@ describe('L477 — le crédit d\'un fichier neuf', () => {
     writeFileSync(join(dir, BASELINE), JSON.stringify(base));
     const r = appliquer(dir, 'migrer', carte({ 'src/n.ts': 650 }), refSur(base, { 'src/a.ts': lignes(700) }));
     expect(r.code).toBe(1);
-    expect(r.texte).toMatch(/src\/n\.ts\|max-lines\|total : 0 → 650 .*aucune source/);
+    expect(r.texte).toMatch(/src\/n\.ts\|complexity\|total : 0 → 650 .*aucune source/);
   });
 
   it('R6 — fichier corrigé sans fichier neuf : --ecrire fige le gain', () => {
@@ -152,8 +152,8 @@ describe('L477 — le crédit d\'un fichier neuf', () => {
   it('R7 — le nombre de dépassements d\'un fichier neuf n\'est pas ajouté à la somme des chiffres', () => {
     const base = carte({ 'src/cli.ts': 1000 });
     const lien = lienSur(base, { 'src/cli.ts': cli }, { 'src/n.ts': cli });
-    const apres = { ...carte({ 'src/n.ts': 1000 }), 'eslint|src/n.ts|max-lines': 7 };
-    expect(comparerMigration({ ...base, 'eslint|src/cli.ts|max-lines': 1 }, apres, existant('src/cli.ts'), lien)).toEqual([]);
+    const apres = { ...carte({ 'src/n.ts': 1000 }), 'eslint|src/n.ts|complexity': 7 };
+    expect(comparerMigration({ ...base, 'eslint|src/cli.ts|complexity': 1 }, apres, existant('src/cli.ts'), lien)).toEqual([]);
   });
 });
 

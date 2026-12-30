@@ -81,7 +81,7 @@ jobs:
       # prepublishOnly de publish.yml : typecheck, qualité (cliquet) puis tests.
       - run: npm run typecheck
 
-      # Garde-fous de qualité (L462) : rien ne doit empirer par rapport à qualite-baseline.json, et la base ne peut pas dépasser celle du départ (docs/qualite.md).
+      # Garde-fous de qualité (L462) : rien ne doit empirer par rapport à qualite-baseline.json (une longueur de ligne ou de fichier est signalée sans rougir, L1308), et la base ne peut pas dépasser celle du départ (docs/qualite.md).
       # Le départ est le DERNIER ÉTAT VÉRIFIÉ (L822, issue #72) : le dernier commit de cette branche, ancêtre strict de HEAD, dont un run de ce workflow a été
       # vert (sur un tag, qui n'a pas de runs à lui : celui de la branche par défaut, L1305). Ni origin/main (sur un push à main, c'est le commit poussé : la base comparée à elle-même), ni d'abord github.event.before : un run annulé par la
       # concurrence ci-dessus ou rouge laisse sa pointe non vérifiée, et le push suivant, comparé à elle, laisserait passer une base relevée par elle.

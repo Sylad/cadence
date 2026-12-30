@@ -122,9 +122,9 @@ describe('L586 — un lot de config déclaré (config: true) échappe au refus d
   });
 
   it('R4 — un lot de config reste jugé par les autres mesures : la base ne peut pas remonter au-dessus de la mesure (L824 : seule la mesure exacte passe)', () => {
-    const { dir, ecrire, verifier } = depot('    config: true\n', 'cadence/v/p--L1', PLAN('    config: true\n'), '{"eslint|vitest.workspace.ts|max-lines":1}');
+    const { dir, ecrire, verifier } = depot('    config: true\n', 'cadence/v/p--L1', PLAN('    config: true\n'), '{"eslint|vitest.workspace.ts|complexity":1}');
     ecrire('vitest.workspace.ts', 'b');
-    writeFileSync(join(dir, BASELINE), '{"eslint|vitest.workspace.ts|max-lines":2}');
+    writeFileSync(join(dir, BASELINE), '{"eslint|vitest.workspace.ts|complexity":2}');
     const r = verifier();
     expect(r.code).toBe(1);
     expect(r.texte).toContain('remonte');
@@ -133,7 +133,7 @@ describe('L586 — un lot de config déclaré (config: true) échappe au refus d
   it('R4 — un lot de config dont la mesure empire est refusé', () => {
     const { dir, ecrire } = depot('    config: true\n');
     ecrire('vitest.workspace.ts', 'b');
-    const r = appliquer(dir, 'verifier', { 'eslint|vitest.workspace.ts|max-lines': 5 }, lireRef(dir, 'main'));
+    const r = appliquer(dir, 'verifier', { 'eslint|vitest.workspace.ts|complexity': 5 }, lireRef(dir, 'main'));
     expect(r.code).toBe(1);
     expect(r.texte).toContain('empirent');
   });

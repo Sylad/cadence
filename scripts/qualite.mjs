@@ -1,5 +1,6 @@
 // Garde-fous de qualité du code : mesure (ESLint + typescript-eslint + sonarjs, knip, jscpd) et cliquet.
 // Le cliquet compare la mesure à qualite-baseline.json : l'existant passe, rien ne peut empirer, ce qui baisse se fige.
+// Exception (L1308, D-136) : la longueur d'une ligne ou d'un fichier qui monte est signalée (« À surveiller »), elle ne refuse rien.
 // Lancé par `npm run qualite` (porte.build et CI) ; la recette est dans docs/qualite.md.
 import { spawnSync } from 'node:child_process';
 import { existsSync, globSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -113,6 +114,38 @@ export function comparer(base, courant) {
 }
 
 const cheminDeCle = (cle) => cle.split('|')[1];
+
+// L1308 : les règles de longueur (ligne, fichier). La longueur d'une fonction n'en est pas : elle refuse comme la complexité.
+const LONGUEURS = new Set(['max-lines', 'cadence/max-len']);
+/** Vrai pour une clé `eslint|fichier|règle` (ou son `|total`) qui mesure la longueur d'une ligne ou d'un fichier : sa hausse est signalée, jamais refusée. */
+export const estLongueur = (cle) => { const [outil, , regle] = cle.split('|'); return outil === 'eslint' && LONGUEURS.has(regle); };
+const garder = (mesure, voulue) => Object.fromEntries(Object.entries(mesure).filter(([cle]) => voulue(cle)));
+const longueurs = (mesure) => garder(mesure, estLongueur);
+const bloquantes = (mesure) => garder(mesure, (cle) => !estLongueur(cle));
+const sansTotal = (cle) => cle.split('|').slice(0, 3).join('|');
+
+/** Les hausses de longueur à dire, une par fichier et par règle : la clé `|total` quand elle monte, le départ le plus bas et l'arrivée la plus haute des hausses reçues. */
+function haussesDites(hausses) {
+  const parCle = new Map();
+  for (const h of hausses.filter((x) => estLongueur(x.cle))) {
+    const deja = parCle.get(h.cle);
+    parCle.set(h.cle, deja ? { ...h, avant: Math.min(h.avant, deja.avant), apres: Math.max(h.apres, deja.apres) } : h);
+  }
+  return [...parCle.values()].filter((h) => h.cle !== sansTotal(h.cle) || !parCle.has(`${h.cle}|total`)).sort((a, b) => (a.cle < b.cle ? -1 : 1));
+}
+
+/** Le signal des hausses de longueur (« À surveiller »), vide sans hausse : il s'ajoute au verdict sans changer son code. */
+export function aSurveiller(hausses) {
+  const dites = haussesDites(hausses);
+  return dites.length ? `\nÀ surveiller : ${dites.length} hausse(s) de longueur (ligne ou fichier), signalée(s) sans refuser :\n${dites.map(ligne).join('\n')}` : '';
+}
+
+/** La mesure à écrire dans la base : une longueur qui a monté (`hausses`) y garde sa valeur d'avant (absente si elle n'y était pas) et reste signalée tant qu'elle dépasse. */
+function sansHausseDeLongueur(mesure, base, hausses) {
+  const montees = new Set(hausses.filter((h) => estLongueur(h.cle)).map((h) => sansTotal(h.cle)));
+  const valeur = (cle, n) => (montees.has(sansTotal(cle)) ? Math.min(n, base[cle] ?? 0) : n);
+  return Object.fromEntries(Object.entries(mesure).map(([cle, n]) => [cle, valeur(cle, n)]).filter(([, n]) => n > 0));
+}
 // le délai d'un `git show` du contenu d'une source (R16) : un git bloqué (clone partiel) sort en code 2 au lieu d'attendre sans fin ; QUALITE_GIT_DELAI_MS le règle (tests)
 const DELAI_GIT = Number(process.env.QUALITE_GIT_DELAI_MS) || 60000;
 // les clés `eslint|fichier|règle` et `jscpd|fichier` comptent des occurrences ; les autres portent le chiffre à additionner
@@ -444,23 +477,26 @@ export const refDepartLot = (racine, branche = 'main') => {
 };
 
 /** La base du lot contre celle du départ : refus (code 1) si elle monte, null sinon. Une clé d'un fichier neuf qui ne mesure plus rien sort du jugement, les
- * autres sont jugées à leur valeur (`baseJugee`). */
-function baseRemonte(racine, base, mesure, ref) {
+ * autres sont jugées à leur valeur (`baseJugee`). Une longueur qui monte dans la base n'est pas refusée : elle rejoint `hausses`. */
+function baseRemonte(racine, base, mesure, ref, hausses) {
   if (!ref?.base) return null;
   // une plage mêlée (CI) : la base du départ créditée de ce que ses lots de config ont monté, un fichier d'avant leur passage « existait »
-  const hausses = haussesDeConfig(ref, BASELINE);
+  const config = haussesDeConfig(ref, BASELINE, estLongueur);
   // une hausse créditée est la mesure exacte de l'arbre au sommet de son lot de config, sinon elle n'est qu'écrite dans la base
-  if (hausses?.ecarts.length) return { code: 1, texte: `${BASELINE} remonte par rapport à ${ref.nom} : un lot de config ne la relève qu'à la mesure EXACTE de son sommet (L824), mesurée ici dans l'arbre de ce commit ; ${hausses.ecarts.length} clé(s) créditée(s) en diffèrent (base → mesure) :\n${hausses.ecarts.map(ligne).join('\n')}` };
-  const depuisConfig = (chemin) => hausses?.avant.some((c) => ref.contenuA(c, chemin) !== null) ?? false;
+  if (config?.ecarts.length) return { code: 1, texte: `${BASELINE} remonte par rapport à ${ref.nom} : un lot de config ne la relève qu'à la mesure EXACTE de son sommet (L824), mesurée ici dans l'arbre de ce commit ; ${config.ecarts.length} clé(s) créditée(s) en diffèrent (base → mesure) :\n${config.ecarts.map(ligne).join('\n')}` };
+  const depuisConfig = (chemin) => config?.avant.some((c) => ref.contenuA(c, chemin) !== null) ?? false;
   const vus = new Map(); // un ls-tree par fichier, pas un par passage
   const existe = (chemin) => vus.get(chemin) ?? (vus.set(chemin, existeAuDepart(ref)(chemin) || depuisConfig(chemin)), vus.get(chemin));
-  const remonte = remontees(hausses?.depart ?? ref.base, base, mesure, existe, lienDe(racine, ref));
+  const depart = config?.depart ?? ref.base;
+  const lien = lienDe(racine, ref);
+  hausses.push(...remontees(longueurs(depart), longueurs(base), longueurs(mesure), existe, lien));
+  const remonte = remontees(bloquantes(depart), bloquantes(base), bloquantes(mesure), existe, lien);
   return !remonte.length ? null : { code: 1, texte: `${BASELINE} remonte par rapport à ${ref.nom} (elle ne peut que baisser : corriger le code, pas la base) :\n${remonte.map(ligne).join('\n')}` };
 }
 
-/** La hausse de la base d'un lot de config : acceptée (null) si la base est exactement la mesure du sommet, refusée (code 1) sinon, écarts nommés. */
+/** La hausse de la base d'un lot de config : acceptée (null) si la base est exactement la mesure du sommet (hors longueurs), refusée (code 1) sinon, écarts nommés. */
 function hausseDeConfig(base, mesure, lot, ref) {
-  const ecarts = ecartsALaMesure(base, mesure);
+  const ecarts = ecartsALaMesure(bloquantes(base), bloquantes(mesure));
   if (!ecarts.length) return null;
   return { code: 1, texte: `${BASELINE} remonte par rapport à ${ref.nom} : le lot de config ${lot} le peut, mais seulement à la mesure EXACTE du sommet (aucune marge) ; ${ecarts.length} clé(s) en diffèrent (base → mesure). Écrire la mesure : « npm run qualite:cliquet -- --contre ${ref.nom.split(' ')[0]} ».\n${ecarts.map(ligne).join('\n')}` };
 }
@@ -469,10 +505,10 @@ function hausseDeConfig(base, mesure, lot, ref) {
  * La base qui monte : refusée (baseRemonte), sauf pour un lot de config dont la base est exactement la mesure ; null si rien ne monte. Dans un lot de
  * config, `--ecrire` pose la mesure telle quelle (et rend son résultat) ; pour un autre lot il ne fait que baisser.
  */
-function jugerHausse(racine, mode, base, mesure, ref) {
+function jugerHausse(racine, mode, { base, mesure, hausses }, ref) {
   const lot = lotDeConfigQuiMonte(ref, BASELINE);
-  if (lot && mode === 'ecrire') return (ecrireBase(racine, mesure), { code: 0, texte: `${BASELINE} écrite à la mesure du sommet (lot de config ${lot}) : ${Object.keys(mesure).length} mesures.` });
-  const refus = baseRemonte(racine, base, mesure, ref);
+  if (lot && mode === 'ecrire') return (hausses.push(...comparer(base, mesure).pires), ecrireBase(racine, mesure), { code: 0, texte: `${BASELINE} écrite à la mesure du sommet (lot de config ${lot}) : ${Object.keys(mesure).length} mesures.` });
+  const refus = baseRemonte(racine, base, mesure, ref, hausses);
   return refus && lot ? hausseDeConfig(base, mesure, lot, ref) : refus;
 }
 
@@ -495,40 +531,47 @@ export function remontees(depart, base, mesure, existe, lien) {
  * --ecrire ou --migrer la ramène, la base n'est pas coincée.
  */
 export const neufsAuDessus = (base, mesure, existe) => Object.entries(base).filter(([k, n]) => !existe(cheminDeCle(k)) && n > (mesure[k] ?? 0)).map(([cle, avant]) => ({ cle, avant, apres: mesure[cle] ?? 0 }));
-const neufsNonFiges = (base, mesure, ref) => (ref?.base ? neufsAuDessus(base, mesure, existeAuDepart(ref)) : []);
+const neufsNonFiges = (base, mesure, ref) => (ref?.base ? neufsAuDessus(bloquantes(base), bloquantes(mesure), existeAuDepart(ref)) : []);
 const nonFige = (hautes, ref) => ({ code: 1, texte: `Qualité : ${hautes.length} clé(s) de fichier neuf au-dessus de la mesure (gain non figé) : un fichier neuf entre dans ${ref.nom} à sa mesure, sinon il pourrait regrossir jusqu'à sa clé au lot suivant. Figer : « npm run qualite:cliquet -- --contre ${ref.nom.split(' ')[0]} » (ou --migrer si des fichiers ont été déplacés).\n${hautes.map(ligne).join('\n')}` });
 
-/** `--migrer` : réécrit la base pour une mesure où des fichiers ont été déplacés ou découpés. */
-function migrer(racine, base, mesure, ref) {
+/** `--migrer` : réécrit la base pour une mesure où des fichiers ont été déplacés ou découpés. Une longueur au-delà de son crédit est signalée (`hausses`), pas écrite. */
+function migrer(racine, base, mesure, ref, hausses) {
   if (!ref) return { code: 2, texte: '--migrer exige --contre <ref> : les fichiers « qui existaient » sont ceux du point de départ du lot.' };
   // sans base au départ, aucun crédit ne se calcule : le lot qui amorce la base n'a rien à découper
   if (!ref.base) return { code: 1, texte: `Qualité : ${ref.nom} n'a pas de ${BASELINE} au point de départ : --migrer n'a aucun crédit à calculer. Versionner la base avec « node scripts/qualite.mjs --init » avant de découper.` };
-  const empire = comparerMigration(base, mesure, existeAuDepart(ref), lienDe(racine, ref), ref.base);
+  const lien = lienDe(racine, ref);
+  const empire = comparerMigration(bloquantes(base), bloquantes(mesure), existeAuDepart(ref), lien, bloquantes(ref.base));
   if (empire.length) return { code: 1, texte: `Qualité : la migration empire ${empire.length} mesure(s) (ni un fichier qui existait ni le total ne peuvent monter) :\n${empire.map(ligne).join('\n')}` };
-  ecrireBase(racine, mesure);
-  return { code: 0, texte: `${BASELINE} migrée : ${Object.keys(mesure).length} mesures, aucun total en hausse.` };
+  const montees = comparerMigration(longueurs(base), longueurs(mesure), existeAuDepart(ref), lien, longueurs(ref.base));
+  hausses.push(...montees);
+  const ecrite = sansHausseDeLongueur(mesure, base, montees);
+  ecrireBase(racine, ecrite);
+  return { code: 0, texte: `${BASELINE} migrée : ${Object.keys(ecrite).length} mesures, aucun total en hausse hors longueurs.` };
 }
 
 /** Refus (code 1) qui nomme ce qui empire ; sans base au point de départ, il propose la voie d'amorçage plutôt que de corriger le code des autres. */
 function empire(pires, ref) {
   // la base locale date d'alors d'avant les commits de main : --init --contre la re-mesure (docs/qualite.md)
   const voie = ref && !ref.base ? `\n${ref.nom} n'a pas encore de ${BASELINE} : si ces hausses viennent de ses commits (merge ou rebase), « node scripts/qualite.mjs --init --contre ${ref.nom.split(' ')[0]} » re-mesure la base au sommet courant.` : '';
-  return { code: 1, texte: `Qualité : ${pires.length} mesure(s) empirent (rien ne peut empirer, un fichier touché ne peut que baisser) :\n${pires.map(ligne).join('\n')}${voie}` };
+  return { code: 1, texte: `Qualité : ${pires.length} mesure(s) empirent (hors longueurs, rien ne peut empirer : un fichier touché ne peut que baisser) :\n${pires.map(ligne).join('\n')}${voie}` };
 }
 
 /**
  * Compare la mesure à la base. mode : 'verifier' (défaut), 'init' (crée la base), 'ecrire' (la baisse) ou 'migrer'
  * (réécrit la base après un déplacement ou un découpage de fichiers, voir comparerMigration ; exige `ref`). Rend { code, texte }.
  * `ref` (voir lireRef) : la base du point de départ du lot ; la base du lot ne peut pas la dépasser, sinon une session
- * « réparerait » la base au lieu du code et la porte comme la CI resteraient vertes.
+ * « réparerait » la base au lieu du code et la porte comme la CI resteraient vertes. Une hausse de longueur (estLongueur) s'ajoute
+ * au texte sans changer le code (L1308).
  */
 export function appliquer(racine, mode, mesure = mesurer(racine), ref = null) {
-  const resultat = decider(racine, mode, mesure, ref);
+  const hausses = [];
+  const verdict = decider(racine, mode, mesure, ref, hausses);
+  const resultat = { ...verdict, texte: `${verdict.texte}${aSurveiller(hausses)}` };
   const exclus = exclusLocaux(racine);
   return exclus.length ? { ...resultat, texte: `${resultat.texte}\nAvertissement : .git/info/exclude n'est pas vide (${exclus.slice(0, 3).join(', ')}${exclus.length > 3 ? `, … ${exclus.length - 3} autre(s)` : ''}) ; il n'est pas versionné et ESLint, knip et jscpd ne le comparent pas au départ : ces chemins échappent peut-être à la mesure (docs/qualite.md).` } : resultat;
 }
 
-function decider(racine, mode, mesure, ref) {
+function decider(racine, mode, mesure, ref, hausses) {
   const existe = existsSync(join(racine, BASELINE));
   const config = configChangee(racine, ref, jeuQualite(racine, ref));
   if (config) return config;
@@ -541,16 +584,28 @@ function decider(racine, mode, mesure, ref) {
   }
   if (!existe) return { code: 2, texte: `${BASELINE} absente : lancer « node scripts/qualite.mjs --init » une fois, puis la versionner.` };
   const base = lireBase(racine);
-  const refus = jugerHausse(racine, mode, base, mesure, ref);
+  const refus = jugerHausse(racine, mode, { base, mesure, hausses }, ref);
   if (refus) return refus;
-  if (mode === 'migrer') return migrer(racine, base, mesure, ref);
+  if (mode === 'migrer') return migrer(racine, base, mesure, ref, hausses);
+  return jugerMesure(racine, mode, { base, mesure, hausses }, ref);
+}
+
+/** La mesure contre la base du lot ('verifier' et 'ecrire') : refus si une clé bloquante monte ; une longueur qui monte rejoint `hausses`. */
+function jugerMesure(racine, mode, { base, mesure, hausses }, ref) {
   const { pires, mieux } = comparer(base, mesure);
-  if (pires.length) return empire(pires, ref);
+  hausses.push(...pires.filter((p) => estLongueur(p.cle)));
+  const refusees = pires.filter((p) => !estLongueur(p.cle));
+  if (refusees.length) return empire(refusees, ref);
   const hautes = mode === 'verifier' ? neufsNonFiges(base, mesure, ref) : [];
   if (hautes.length) return nonFige(hautes, ref);
-  if (mode === 'ecrire') return (ecrireBase(racine, mesure), { code: 0, texte: `${BASELINE} baissée : ${mieux.length} mesure(s) en moins.` });
+  if (mode === 'ecrire') {
+    ecrireBase(racine, sansHausseDeLongueur(mesure, base, pires));
+    return { code: 0, texte: `${BASELINE} baissée : ${mieux.length} mesure(s) en moins.` };
+  }
   const reste = mieux.length ? `\n${mieux.length} mesure(s) ont baissé : « npm run qualite:cliquet » fige le gain.` : '';
-  return { code: 0, texte: `Qualité : rien n'empire (${Object.keys(mesure).length} mesures sous la ligne de base).${reste}` };
+  const n = Object.keys(mesure).length;
+  const verdict = haussesDites(hausses).length ? `aucune hausse ne refuse (${n} mesures)` : `rien n'empire (${n} mesures sous la ligne de base)`;
+  return { code: 0, texte: `Qualité : ${verdict}.${reste}` };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -8,7 +8,7 @@ import { cleanupTempDirs, tempDir } from './helpers.js';
 afterAll(cleanupTempDirs);
 
 const lignes = (n: number, depart = 0, prefixe = 'x') => Array.from({ length: n }, (_, i) => `${prefixe} += ${depart + i};`).join('\n');
-const cle = (f: string) => `eslint|${f}|max-lines|total`;
+const cle = (f: string) => `eslint|${f}|complexity|total`;
 const carte = (m: Record<string, number>): Mesure => Object.fromEntries(Object.entries(m).map(([f, n]) => [cle(f), n]));
 
 describe('L477 R3/R6 — bords du groupement par source', () => {

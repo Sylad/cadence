@@ -167,9 +167,9 @@ export function lotDeConfigQuiMonte(ref, baseline) {
  * était « existait » pour la hausse que le passage lui donne), et les clés créditées dont la base n'est pas la mesure EXACTE de l'arbre au sommet du passage
  * (même règle qu'à la porte du lot : la CI la rejoue, `ref.mesureA` mesure l'arbre de ce commit ; une hausse écrite à la main sans code ne passe plus).
  * Sans `ref.mesureA`, ou si la mesure échoue, l'erreur remonte (code 2) : une hausse jamais vérifiée n'est jamais créditée. Null quand rien ne monte ainsi,
- * ou quand la plage n'est pas mêlée (lotDeConfigQuiMonte la juge).
+ * ou quand la plage n'est pas mêlée (lotDeConfigQuiMonte la juge). Une clé que `libre(cle)` dit libre de monter (L1308) n'est ni créditée ni mesurée.
  */
-export function haussesDeConfig(ref, baseline) {
+export function haussesDeConfig(ref, baseline, libre = () => false) {
   if (!ref?.plage || !ref.base || ref.lotConfig || !ref.contenuA || lotDeConfigQuiMonte(ref, baseline)) return null;
   const depart = { ...ref.base };
   const avant = [];
@@ -178,7 +178,7 @@ export function haussesDeConfig(ref, baseline) {
     const a = baseA(ref, `${passage[0].sha}^`, baseline);
     const sommet = passage.at(-1).sha;
     const b = baseA(ref, sommet, baseline);
-    const creditees = Object.keys(b).filter((cle) => b[cle] > (a[cle] ?? 0));
+    const creditees = Object.keys(b).filter((cle) => !libre(cle) && b[cle] > (a[cle] ?? 0));
     for (const cle of creditees) depart[cle] = (depart[cle] ?? 0) + b[cle] - (a[cle] ?? 0);
     avant.push(`${passage[0].sha}^`);
     if (!creditees.length) continue;

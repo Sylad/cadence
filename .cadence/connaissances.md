@@ -9,3 +9,4 @@
 - Le banc écarte les sorties invalidées par `temoinsEnDefaut` dans `v2/src/sequence/verdict.ts:95`, même si leur verdict individuel est « oui » ou « non ». (L1125, 2026-12-30)
 - `vitest related --run` qui ne reçoit que des pages (.md, .yaml) sort en code 0 avec « No test files found », et `jouer` (scripts/porte-rapide.mjs:287-290) rejoue alors toute la suite. (L1244, 2026-12-30)
 - Le test de publication L626 ne parcourt que les fichiers Markdown directement sous docs/, sans descendre dans docs/mesures/. (L1130, 2026-12-30)
+- `tryRemote` conserve les lignes des étapes jusqu’au verdict pour pouvoir les abandonner si la connexion tombe. (L1127, 2026-12-30)

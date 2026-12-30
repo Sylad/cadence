@@ -224,11 +224,11 @@ cadence run --reponse <id> "Corrige le défaut 1 de la revue" --piece revue.md [
 
 | Refus | Code | Ce qui est écrit |
 |---|---|---|
-| `--piece` sans valeur, id ou texte absent | 2 | rien |
+| `--piece` sans valeur ou écrit `--piece=…`, id ou texte absent | 2 | rien |
 | Pièce introuvable ou refusée comme au lancement ; run intégré, clos, tenu par un processus, ou arrêté avant toute session | 1 | rien |
 | Worktree disparu, ou session que Claude Code n'a plus (`projects/*/<session>.jsonl` sous `CLAUDE_CONFIG_DIR`, sinon `~/.claude`) | 3 | rien |
 
-Le code 3 vaut pour toute reprise, avec ou sans pièce, avec ou sans `--fond`. Sa ligne finit par la commande d'un run neuf, à coller telle quelle : elle relit la demande dans l'état du run et garde le lot, le registre, `--sans-integration`, les pièces encore présentes et la revue. Code : `scripts/reponse-revue.mjs` ; tests : `v2/test/run-reponse-revue-l1307.test.ts`.
+Le code 3 vaut pour toute reprise, avec ou sans pièce, avec ou sans `--fond`. Sa ligne finit par la commande d'un run neuf, à coller telle quelle : elle relit la demande dans l'état du run et garde le lot, le registre, `--sans-integration`, les pièces encore présentes (une référence du dépôt y est nommée dans le dépôt, pas dans l'ancien worktree) et la revue. Pour un run `--demande-humaine`, le texte de la reprise n'y est pas, le registre gardant la demande mot pour mot : le mettre dans une pièce. Une session introuvable nomme le dossier cherché : sous un autre compte Claude Code, reprendre avec son `CLAUDE_CONFIG_DIR`. Code : `scripts/reponse-revue.mjs` ; tests : `v2/test/run-reponse-revue-l1307.test.ts`.
 
 ### `--liste` : affichage seul
 

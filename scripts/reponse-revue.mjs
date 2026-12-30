@@ -13,19 +13,26 @@ export const CODE_REPRISE_IMPOSSIBLE = 3;
 /** Une commande collée telle quelle dans bash : entre apostrophes (ni $, ni `, ni ! interprétés), une apostrophe fermée, échappée, rouverte. */
 export const cite = (t) => `'${String(t).replaceAll("'", "'\\''")}'`;
 
-/** Sépare les `--piece <chemin>` d'une reprise de ses autres mots ; une valeur manquante rend '' (cli.ts refuse alors l'usage). */
+/** Sépare les `--piece <chemin>` d'une reprise de ses autres mots ; une valeur manquante, ou `--piece=<chemin>` (il partirait dans le texte), rend ''
+ * (cli.ts refuse alors l'usage). */
 export function lirePieces(mots) {
   const pieces = [], reste = [];
-  for (let i = 0; i < mots.length; i++) if (mots[i] === '--piece') pieces.push(mots[++i] ?? ''); else reste.push(mots[i]);
+  for (let i = 0; i < mots.length; i++) {
+    if (mots[i] === '--piece') pieces.push(mots[++i] ?? '');
+    else if (mots[i].startsWith('--piece=')) pieces.push('');
+    else reste.push(mots[i]);
+  }
   return { pieces, reste };
 }
+
+const dossierTranscripts = (env) => join(env.CLAUDE_CONFIG_DIR || join(env.HOME || homedir(), '.claude'), 'projects');
 
 /**
  * Vrai si Claude Code n'a plus le transcript de la session : `--resume` échouerait. Cherché dans le dossier du worktree, puis dans tous (un chemin long
  * y porte un autre nom, l'id de session est unique) ; `env` : celui où tournera la session (CLAUDE_CONFIG_DIR, HOME).
  */
 export function sessionAbsente(e, env) {
-  const d = join(env.CLAUDE_CONFIG_DIR || join(env.HOME || homedir(), '.claude'), 'projects'), f = `${e.session}.jsonl`;
+  const d = dossierTranscripts(env), f = `${e.session}.jsonl`;
   if (!e.session) return true;
   if (existsSync(join(d, e.worktree.replace(/[^A-Za-z0-9]/g, '-'), f))) return false;
   return !existsSync(d) || !readdirSync(d).some((x) => existsSync(join(d, x, f)));
@@ -34,8 +41,11 @@ export function sessionAbsente(e, env) {
 /** La commande d'un run neuf sur la même demande, sur une ligne et collable telle quelle : la demande, parfois longue, est relue dans l'état du run. */
 function commandeNeuve(e, texte, pieces) {
   const demande = `"$(node -p 'JSON.parse(fs.readFileSync(process.argv[1], "utf8")).demande' ${cite(e.fichier)})"`;
-  const gardees = (e.pieces ?? []).filter((p) => isAbsolute(p) && existsSync(p)); // une pièce relative vient d'une référence, que le run neuf retrouve
-  return ['cadence run', demande, cite(`Revue du lot : ${texte.replace(/\s+/g, ' ').trim()}`), ...(e.lot ? [`--lot ${cite(e.lot)}`] : []),
+  // Une référence du dépôt est notée dans l'ancien worktree (aiguillage) : son double dans le dépôt, jamais une version qui part avec ce worktree
+  const auDepot = (p) => (p.startsWith(`${e.worktree}/`) ? join(e.repo, relative(e.worktree, p)) : p);
+  const gardees = (e.pieces ?? []).map(auDepot).filter((p) => isAbsolute(p) && existsSync(p));
+  // --demande-humaine inscrit la demande mot pour mot au registre : la revue n'y entre pas (refusDisparu le dit)
+  return ['cadence run', demande, ...(e.registre === 'humaine' ? [] : [cite(`Revue du lot : ${texte.replace(/\s+/g, ' ').trim()}`)]), ...(e.lot ? [`--lot ${cite(e.lot)}`] : []),
     ...(e.registre === 'humaine' ? ['--demande-humaine'] : e.registre ? [`--registre ${cite(e.registre)}`] : []), ...(e.sans_integration ? ['--sans-integration'] : []),
     ...[...new Set([...gardees, ...pieces])].map((p) => `--piece ${cite(p)}`)].join(' ');
 }
@@ -46,9 +56,10 @@ function commandeNeuve(e, texte, pieces) {
  */
 export function refusDisparu(e, o) {
   const quoi = !existsSync(e.worktree) ? `son worktree n'existe plus (${e.worktree})`
-    : o.transcripts && sessionAbsente(e, o.transcripts) ? `sa session n'existe plus (${e.session || 'aucune notée dans son état'} : transcript introuvable chez Claude Code)` : '';
+    : o.transcripts && sessionAbsente(e, o.transcripts) ? `sa session n'existe plus (${e.session || 'aucune notée dans son état'} : transcript introuvable dans ${dossierTranscripts(o.transcripts)})` : '';
   if (!quoi) return;
-  throw Object.assign(new Error(`cadence run : ${e.id} ne peut pas être repris, ${quoi} ; rien n'est modifié ; lance un run neuf : `
+  throw Object.assign(new Error(`cadence run : ${e.id} ne peut pas être repris, ${quoi} ; rien n'est modifié ; lance un run neuf${e.registre === 'humaine'
+    ? ' (ton texte n\'y est pas : --demande-humaine inscrit la demande mot pour mot ; mets-le dans une pièce)' : ''} : `
     + commandeNeuve(e, o.texte, o.pieces ?? [])), { codeSortie: CODE_REPRISE_IMPOSSIBLE });
 }
 

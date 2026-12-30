@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "Suivre la fiche tmp/fiches/cadence-L1307.md",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1307.md"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "ses critères numérotés sont ceux de l'acceptation",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "",
       "citation": "ses voisins sont à traiter ou à laisser avec la raison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : la fiche ne cite aucun voisin"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "",
       "citation": "la recommandation de chacune de ses questions vaut décision du lead",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : la fiche ne pose aucune question"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "(1)",
       "citation": "les données de test viennent d'une vraie source du projet",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:15"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "(1)",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:15"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "(1 bis)",
       "citation": "la donnée de ce qui est montré doit se voir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun écran dans ce lot"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "(1 bis)",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun écran ni sonde dans ce lot"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "(2)",
       "citation": "aucun état déduit d'un texte libre par motif",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/reponse-revue.mjs:98"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "(2)",
       "citation": "lire un champ fixe, sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/reponse-revue.mjs:98"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "(3)",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/run.ts"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "(4)",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:162"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "(5)",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1307.md"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "(5)",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune décision du lead ne manque"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "(6)",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot : la mesure de départ vient de la fiche, le gain se lira sur les prochaines corrections"
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "(6)",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot : la mesure de départ vient de la fiche, le gain se lira sur les prochaines corrections"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "(6)",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot : la mesure de départ vient de la fiche, le gain se lira sur les prochaines corrections"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "(6)",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot : la mesure de départ vient de la fiche, le gain se lira sur les prochaines corrections"
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "(6)",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot : la mesure de départ vient de la fiche, le gain se lira sur les prochaines corrections"
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "(6)",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts"
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "(7)",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "(7)",
       "citation": "ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "(7)",
       "citation": "seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "(7)",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts"
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "",
       "citation": "à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts"
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "(a)",
       "citation": "Essayer le code sur la vraie entrée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:212"
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "(b)",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/cli.ts:77"
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "(b)",
       "citation": "corriger toute phrase devenue fausse avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/v2/2026-11-09-cadence-run.md"
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "(c)",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/environnement-run.mjs"
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "(c)",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:220"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "(d)",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:96"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "(e)",
       "citation": "Provoquer l'échec réel dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:148"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "(e)",
       "citation": "comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:156"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "(e)",
       "citation": "il ne doit ni accuser une cause voisine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:191"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "(e)",
       "citation": "ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:148"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "(f)",
       "citation": "jouer deux reformulations",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun appariement de textes ; la revue se décide sur l'état du run (champ fixe), l'option sur le mot exact"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "(f)",
       "citation": "des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun appariement de textes"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "(g)",
       "citation": "chercher deux entrées distinctes qui donnent la même clé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:96"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "(g)",
       "citation": "en faire un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:96"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "(h)",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:162"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "(h)",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:162"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "(i)",
       "citation": "cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1307.json"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "(i)",
       "citation": "un critère sans code ni test sera refusé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts"
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "(j)",
       "citation": "citer pour chaque critère retiré de la note du lot la ligne du plan ou du brief du lead qui le retire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun critère retiré"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "(j)",
       "citation": "sans cette ligne, garder le critère",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "",
       "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:175"
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:175"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:175"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:175"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:175"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:175"
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : ce run écrit le lot, il ne corrige pas une revue antérieure ; aucun défaut ancien n'a été relevé"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:175"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1307.md"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "title",
       "citation": "la session qui a écrit le lot reprend avec",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:50"
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "title",
       "citation": "cadence run --reponse",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:50"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "Critère 1",
       "citation": "accepte un run `fini-sans-integration` dont la branche a été relue et refusée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:50"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "Critère 1",
       "citation": "même session",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:50"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "Critère 1",
       "citation": "même worktree",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:50"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "Critère 1",
       "citation": "porte rejouée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:66"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "Critère 1",
       "citation": "état final `fini-sans-integration` de nouveau",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:50"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "Critère 1",
       "citation": "Test avec une fausse session",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:50"
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "Critère 1",
       "citation": "rouge avant",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:50"
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "Critère 2",
       "citation": "`--piece <revue.md>` est accepté avec `--reponse`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:50"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "Critère 2",
       "citation": "la revue est copiée là où la session peut la lire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:74"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "Critère 3",
       "citation": "Si la session ou le worktree n'existe plus, code de sortie distinct",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:148"
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "Critère 3",
       "citation": "une ligne qui dit de lancer un run neuf",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:162"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "Critère 3",
       "citation": "rien n'est modifié",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:148"
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "Critère 4",
       "citation": "Le brief de reprise ne parle pas de « Réponse de Sylvain » pour une revue",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:74"
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": "Critère 4",
       "citation": "il dit « Revue du lot : corrige les seuls défauts majeurs »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts:74"
+      }
     },
     {
       "n": 72,
@@ -649,7 +862,10 @@
       "ou": "Critère 5",
       "citation": "La docs/ du mécanisme dit la commande",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/v2/2026-11-09-cadence-run.md:218"
+      }
     },
     {
       "n": 73,
@@ -658,7 +874,10 @@
       "ou": "Critère 5",
       "citation": "et ses refus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/v2/2026-11-09-cadence-run.md:225"
+      }
     },
     {
       "n": 74,
@@ -667,7 +886,10 @@
       "ou": "Hors périmètre",
       "citation": "Hors périmètre : le moteur du dossier parent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/v2/2026-11-09-cadence-run.md"
+      }
     },
     {
       "n": 75,
@@ -676,7 +898,10 @@
       "ou": "Hors périmètre",
       "citation": "l'arbitrage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/v2/2026-11-09-cadence-run.md"
+      }
     },
     {
       "n": 76,
@@ -685,7 +910,10 @@
       "ou": "Hors périmètre",
       "citation": "le choix du modèle",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/v2/2026-11-09-cadence-run.md"
+      }
     },
     {
       "n": 77,
@@ -694,7 +922,10 @@
       "ou": "dernière ligne",
       "citation": "Tests ciblés seulement",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-reponse-revue-l1307.test.ts"
+      }
     }
   ],
   "alertes": []

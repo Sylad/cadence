@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { basename, dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { commandeReprise } from '../../scripts/environnement-run.mjs';
-import { cite, texteDeReprise } from '../../scripts/reponse-revue.mjs';
+import { cite, refusDisparu, texteDeReprise } from '../../scripts/reponse-revue.mjs';
 import { cmdRun } from '../src/run/cli.js';
 import type { Etat } from '../src/run/run.js';
 import { commite, depot, etats, fauxClaude, git, poserTranscript, sortieProcessus } from './run-outils.js';
@@ -116,6 +116,9 @@ describe('cadence run --reponse <id> "<texte>" --piece revue.md sur un run fini 
     const vide = await lancer(repo, ['--reponse', e.id, 'Corrige', '--piece'], fauxClaude([], appels));
     expect(vide.code).toBe(2);
     expect(vide.erreur).toContain('[--piece chemin]…');
+    const collee = await lancer(repo, ['--reponse', e.id, 'Corrige', '--piece=revue.md'], fauxClaude([], appels)); // relecture : partait dans le texte
+    expect(collee.code).toBe(2);
+    expect(collee.erreur).toContain('[--piece chemin]…');
     expect(appels).toHaveLength(0);
     expect(readFileSync(e.fichier, 'utf8')).toBe(avant);
     expect(existsSync(`${e.worktree}.revue`)).toBe(false);
@@ -167,6 +170,44 @@ describe('la session ou le worktree n\'existe plus : code 3, rien de modifié (L
       });
     }
   }
+
+  // Relecture du lot (30-12) : 62 des 1423 vrais états de .cadence-run ont une pièce notée dans leur propre worktree (maritime-atlas-20261207170648-2101511).
+  it('la commande du run neuf nomme une pièce du dépôt dans le dépôt, jamais dans l\'ancien worktree', async () => {
+    const repo = depot();
+    writeFileSync(join(repo, 'norme.md'), '# Norme\n');
+    writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: test -f fait.txt\nreferences:\n  run:\n    - { mots: [fait], docs: [norme.md] }\n');
+    git(repo, 'add', 'norme.md', 'cadence.yaml');
+    git(repo, 'commit', '-qm', 'norme');
+    await lancer(repo, ['Crée le fichier fait', '--sans-integration'], fauxClaude([commite('fait.txt')]));
+    const [e] = etats(repo);
+    expect(e.pieces).toEqual([join(e.worktree, 'norme.md')]);
+    const vide = dossierTemp('revue-l1307-vide-');
+    for (const transcripts of [{ CLAUDE_CONFIG_DIR: vide }, null]) { // la session disparue, puis le worktree
+      if (!transcripts) renameSync(e.worktree, `${e.worktree}-ailleurs`);
+      expect(() => refusDisparu(e, { texte: 'Corrige', transcripts })).toThrow(new RegExp(`--sans-integration --piece '${join(repo, 'norme.md')}'$`));
+    }
+  });
+
+  it('une session introuvable : le dossier cherché est nommé (un autre compte Claude Code se voit)', async () => {
+    const { e } = await runRefuse(), vide = dossierTemp('revue-l1307-vide-');
+    expect(() => refusDisparu(e, { texte: 'Corrige', transcripts: { CLAUDE_CONFIG_DIR: vide } })).toThrow(`transcript introuvable dans ${join(vide, 'projects')}`);
+  });
+
+  it('un run --demande-humaine : la revue n\'entre pas dans la demande que le registre garde mot pour mot, et le refus le dit', async () => {
+    const { repo, e, revue } = await runRefuse();
+    writeFileSync(e.fichier, JSON.stringify({ ...e, registre: 'humaine' }));
+    renameSync(e.worktree, `${e.worktree}-ailleurs`);
+    const r = await lancer(repo, ['--reponse', e.id, 'Corrige', '--piece', revue], fauxClaude([]));
+    expect(r.code).toBe(3);
+    expect(r.erreur).toContain('ton texte n\'y est pas');
+    const commande = r.erreur.slice(r.erreur.indexOf(' : cadence run "') + 3);
+    const mots = execFileSync('bash', ['-c', `cadence() { printf '%s\\0' "$@"; }; ${commande}`], { cwd: repo, encoding: 'utf8' }).split('\0').slice(0, -1);
+    expect(mots).toEqual(['run', 'Crée fait.txt', '--demande-humaine', '--sans-integration', '--piece', revue]);
+    const neuf = await lancer(repo, mots.slice(1), fauxClaude([commite('fait.txt')]));
+    expect(neuf.code, neuf.erreur).toBe(0);
+    const [n] = etats(repo).filter((x) => x.id !== e.id);
+    expect((JSON.parse(readFileSync(join(n.worktree, '.cadence/demandes/D-1.json'), 'utf8')) as { texte: string }).texte).toBe('Crée fait.txt');
+  });
 
   it('session et worktree présents : la reprise va au bout au premier plan', async () => {
     const { repo, e, revue } = await runRefuse();

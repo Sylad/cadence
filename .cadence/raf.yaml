@@ -8432,6 +8432,8 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-30
+    notes:
+      - { date: 2026-12-30, text: "Décision du lead (30-12, sur la recommandation du run) : garder le filet de L1270 pour R9 ; le critère 2 se valide en CI sur diag/L1283, trois passages sous 120 s" }
   - id: L1284
     title: "Moteur et mur de quota, machines à commande « etat » : relire leur état avant chaque lancement et leur appliquer lancement.seuils à la reprise. Scénarios : défauts 2 et 3 de la revue de L1250 du 30-12 (deux lots partis pendant le mur, deux reprises pour une place)"
     status: todo

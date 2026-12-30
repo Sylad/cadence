@@ -8357,6 +8357,11 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-30
+  - id: L1283
+    title: "CI de main rouge (gh run 50509022886, be78f8c, 19-12) : test/golden-master-l1032.test.ts « R9 — chaque cas a s… » dépasse son délai de 120 s sur le runner GitHub — sorti du périmètre de L1270 le 19-12. Critères : 1) durée mesurée du test en local et en CI (avant/après) ; 2) le test passe sous le délai en CI sur 3 passages, sans relever le délai au-delà de la durée mesurée × 2 ; 3) si des cas sont lents par nature, ils sont regroupés ou parallélisés, pas sautés"
+    status: todo
+    estimate: 1
+    created: 2026-12-30
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

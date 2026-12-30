@@ -164,7 +164,7 @@ The tests of a remote gate read the host's clock, so that is the one watched ([p
 run, compares `date` with `/proc/uptime` every half second, and once more each time cadence asks: before each command and after a red, cadence asks the host
 for a measure and waits for it (2 s at most), so a jump just before a red is seen. A jump of 200 ms or more is said before the next command and next to a red:
 `verify --gate 6b0d9aa, hôte build-box : horloge de la machine instable : …`. The line said before a command is printed at once, before the command starts on the
-host; the lines of the steps come with the verdict, as before. The verdict does not change. The commands wait for its first measure (10 s at most).
+host (the next part of a gate in parts included: a jump seen during one part is said before the next one starts); the lines of the steps come with the verdict, as before. The verdict does not change. The commands wait for its first measure (10 s at most).
 The loop ends with the gate, or with its connection when cadence is killed.
 
 A host without `/proc/uptime` or whose `date` has no milliseconds (macOS), a watch whose connection is lost or that ends early, or a host that does not give

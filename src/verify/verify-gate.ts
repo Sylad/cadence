@@ -533,9 +533,9 @@ async function runSteps(
 ): Promise<{ code: number; summary: string }> {
   let red = 0;
   for (const step of steps) {
-    horloge.avant(out);
     // Une commande tuée au plafond mémoire sort rouge (`sh`, jamais 0) et l'étape n'est alors jamais rejouée ni excusée ; un rejeu tué au plafond reste rouge
-    const { exec, atteint } = suiviPlafond(run);
+    // Revue L1127 : l'alerte d'horloge part avant CHAQUE commande (partie de la porte, rejeu), pas seulement en tête d'étape : `runGate` joue toutes les parties
+    const { exec, atteint } = suiviPlafond((cmd) => (horloge.avant(out), run(cmd)));
     const r = await runGate(exec, step.gate);
     if (r.code === 0) {
       out(`✓ ${step.name} (${step.cmd})`);

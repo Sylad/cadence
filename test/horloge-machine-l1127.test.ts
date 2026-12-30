@@ -2,7 +2,7 @@
 // murale de Big-Blue sautait de +2,4 s toutes les ~30 s, et un test de minuterie (alfred L8/t3) rendait la porte rouge sans défaut du code.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as attendre } from 'node:timers/promises';
 import { AUCUNE_MESURE, ligneHorloge, lireVeilleHote, mesureRendue, mesurer, SAUT_MIN_MS, sautEntre, scriptVeilleHote, suivreHorloge, veillerHorloge } from '../scripts/horloge-machine.mjs';
@@ -165,6 +165,22 @@ async function porte({ repo, sha }: { repo: string; sha: string }, horloge: () =
   return { code, l };
 }
 const REJEU = '  testReplay: sh gate.sh {files}\n';
+
+/** Suite de revue (.cadence/revues/cadence-L1127.md, Codex, défaut 1 : « pytest → saut +2400 ms → vitest → alerte ») : la porte en deux parties de cette
+ * preuve, api verte pendant laquelle l'heure saute (`saut`, défaut : le fichier `drapeau`), puis front rouge. Chaque partie écrit son lancement dans le
+ * journal où `vu` range aussi chaque ligne d'horloge reçue par l'utilisateur : `ordre()` est cette seule liste, dans l'ordre vécu. */
+function deuxParties(extra = '', enPlace = false, saut?: string) {
+  const journal = join(tempDir(), 'journal'), drapeau = `${journal}.saut`;
+  const partie = (dir: string, run: string) => `\n    - { dir: ${dir}, run: 'echo "lancement ${dir}" >> ${journal}; ${run}' }`;
+  const { repo } = projet(partie('api', saut ?? `touch ${drapeau}`) + partie('front', 'sh ../gate.sh'), extra, enPlace);
+  for (const d of ['api', 'front']) { mkdirSync(join(repo, d)); writeFileSync(join(repo, d, 'garde'), ''); }
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-q', '-m', 'parties');
+  const vu = (x: string) => { if (x.includes(INSTABLE)) appendFileSync(journal, 'alerte\n'); };
+  return { repo, sha: git(repo, 'rev-parse', 'HEAD'), drapeau, vu, ordre: () => readFileSync(journal, 'utf8').trim().split('\n') };
+}
+/** L'ordre attendu : l'alerte entre les deux parties (avant le lancement de front), puis de nouveau sous le rouge de front. */
+const ORDRE = ['lancement api', 'alerte', 'lancement front', 'alerte'];
 const horlogeDe = (l: string[]) => l.flatMap((x, i) => (x.includes('horloge de la machine') ? [i] : []));
 
 describe('L1127 — cadence verify --gate', () => {
@@ -178,6 +194,13 @@ describe('L1127 — cadence verify --gate', () => {
     expect(sous).toBeGreaterThan(rouge);
     expect(l[sous!]).toContain('le rejouer une fois l\'horloge stable avant de le corriger');
     expect(v.arrets).toBe(1);
+  });
+
+  it.each([['en copie', false], ['en place', true]])('revue — porte locale en deux parties, %s : un saut pendant la première est dit avant le lancement de la seconde', async (_, enPlace) => {
+    const p = deuxParties('', enPlace);
+    const { code } = await porte(p, () => ({ sauts: () => (existsSync(p.drapeau) ? [VECU] : []), inconnu: () => null, arreter: () => {} }), { vu: p.vu });
+    expect(code).toBe(1);
+    expect(p.ordre()).toEqual(ORDRE);
   });
 
   it('--tests : dit de même', async () => {
@@ -447,6 +470,15 @@ describe.skipIf(!existsSync('/proc/uptime'))('L1127 — porte déportée : l\'ho
     expect(l[avant!]).toMatch(new RegExp(`^verify --gate ${p.sha.slice(0, 7)}, hôte machine : ${INSTABLE} : l'heure murale a sauté 1 fois`));
     expect(avant).toBeLessThan(rouge);
     expect(sous).toBeGreaterThan(rouge);
+  });
+
+  it('revue — porte déportée en deux parties : un saut pendant la première est dit avant le lancement de la seconde sur l\'hôte', async () => {
+    const remote = fakeRemote(), p = deuxParties('  gate:\n    host: machine\n', false, `echo ${VECU} > "$FAKE_DIR/bin/saut"; sleep 0.1`);
+    fauxDate(join(remote.dir, 'bin'));
+    const { code } = await porte(p, ici, { env: remote.env, vu: p.vu });
+    expect(code).toBe(1);
+    expect(remote.commands().filter((c) => c.includes('lancement'))).toHaveLength(2); // les deux parties ont bien été jouées sur l'hôte
+    expect(p.ordre()).toEqual(ORDRE);
   });
 
   it('un rouge plus rapide que l\'ouverture du ssh de la veille : l\'horloge est surveillée, le rouge n\'en dit rien', async () => {

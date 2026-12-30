@@ -152,7 +152,7 @@ porte:
 - **An unstable machine clock is named (L1127).** On 10-12, under WSL2, the wall clock of a machine jumped by 2.4 s about every
   30 s: a timer test went red with no fault in the code, and the gate said nothing of the clock. From its preparation to its
   end, the gate (`verify --gate`, `--tests` included, and `cadence run`) compares the wall clock with the monotone clock, every
-  100 ms in a thread of its own. A jump of 200 ms or more is said before the next command, once, then next to every red, one
+  100 ms in a thread of its own. A jump of 200 ms or more is said before the next command (each part of a gate in parts, each replay), once, then next to every red, one
   that is green alone at the replay included: `verify --gate 6b0d9aa : horloge de la machine instable : l'heure murale a
   sauté 2 fois (+2,4 s, +2,4 s) par rapport à l'horloge monotone depuis le début de la porte — …`. The verdict does not
   change: a jump does not prove that the red comes from it. A clock that could not be watched is said next to a red

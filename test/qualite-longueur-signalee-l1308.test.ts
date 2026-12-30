@@ -53,6 +53,7 @@ describe('L1308 — ce qui est une longueur', () => {
     for (const cle of [
       'eslint|src/a.ts|max-lines-per-function|total', 'eslint|src/a.ts|complexity', 'eslint|max-lines|complexity|total', 'jscpd|src/a.ts|lignes',
       'jscpd|max-lines', 'knip|src/a.ts|max-lines', 'directive|src/a.ts|max-lines', 'eslint|src/a.ts|max-len',
+      'eslint|x|max-lines|complexity', 'eslint|x|max-lines|complexity|total', 'eslint|max-lines', // un « | » dans le nom du fichier
     ]) expect(estLongueur(cle), cle).toBe(false);
   });
 
@@ -150,6 +151,81 @@ describe('L1308 — critère 2 : le reste refuse, un cas par sorte', () => {
     expect(r.code).toBe(1);
     expect(r.texte.split('À surveiller')[0]).toContain(`${COMPLEXE}|total : 20 → 25`);
     expect(r.texte.split('À surveiller')[0]).not.toContain('max-len');
+  });
+});
+
+describe('L1308 — relecture : le signal est dit quel que soit le verdict, et il dit vrai', () => {
+  const NEUF = 'eslint|src/neuf.ts|max-lines';
+
+  it('d1 — une longueur écrite d\'avance dans la base pour un fichier neuf encore court est signalée', () => {
+    const d = depot();
+    d.commit('feat(L1): neuf', { 'src/neuf.ts': 'court\n', [BASELINE]: serialiser({ ...BASE, [NEUF]: 1, [`${NEUF}|total`]: 5000 }) });
+    const r = d.juger(BASE);
+    expect(r.code, r.texte).toBe(0);
+    expect(r.texte).toContain(`${NEUF}|total : 0 → 5000 — écrit dans ${BASELINE}, la mesure est 0`);
+    // figée par --ecrire, il n'en reste rien : ni clé, ni signal
+    expect(d.juger(BASE, 'ecrire').texte).not.toContain('À surveiller');
+    expect(d.lire()).toEqual(BASE);
+  });
+
+  it('d2 — un refus dit aussi la hausse de longueur : --migrer refusé, base relevée sur la complexité, configuration changée', () => {
+    const mesure = { ...L1266, [`${COMPLEXE}|total`]: 25 };
+    const migration = depot().juger(mesure, 'migrer');
+    const relevee = depot();
+    relevee.commit('feat(L1): base', { [BASELINE]: serialiser({ ...BASE, [`${COMPLEXE}|total`]: 25 }) });
+    const config = depot();
+    config.commit('feat(L1): seuil', { 'knip.json': '{"entry":[]}\n' });
+    for (const [r, cause] of [[migration, 'la migration empire'], [relevee.juger(mesure), 'remonte par rapport à'], [config.juger(mesure), 'knip.json']] as const) {
+      expect(r.code, r.texte).toBe(1);
+      const [refus, signal] = r.texte.split('À surveiller');
+      expect(refus).toContain(cause);
+      expect(signal).toContain(`${LIGNE}|total : 1007 → 1011`);
+    }
+  });
+
+  // le lot a figé 1000 → 600, puis déplacé le fichier en le rallongeant à 900 : sous le départ, mais au-dessus de sa base
+  const lignes = (n: number) => Array.from({ length: n }, (_, i) => `l${i}`).join('\n');
+  const long = (f: string, n: number): Mesure => ({ [`eslint|${f}|max-lines`]: 1, [`eslint|${f}|max-lines|total`]: n });
+
+  it('d3 — --migrer ne remonte pas le total d\'une longueur sous celui du départ, et le signale', () => {
+    const d = depot();
+    d.git('checkout', '-q', 'main');
+    d.commit('main', { 'src/a.ts': lignes(1000), [BASELINE]: serialiser(long('src/a.ts', 1000)) });
+    d.git('checkout', '-qb', 'lot3');
+    d.commit('feat(L1): allégé', { 'src/a.ts': lignes(600), [BASELINE]: serialiser(long('src/a.ts', 600)) });
+    d.git('rm', '-q', 'src/a.ts');
+    d.commit('feat(L1): déplacé', { 'src/b.ts': lignes(900) });
+    const r = d.juger(long('src/b.ts', 900), 'migrer');
+    expect(r.code, r.texte).toBe(0);
+    expect(r.texte).toContain('eslint|src/b.ts|max-lines|total : 0 → 900');
+    expect(d.lire()).toEqual({});
+  });
+
+  it('d3 — un fichier déplacé tel quel garde sa clé quand un autre s\'allonge dans le même --migrer', () => {
+    const d = depot();
+    d.git('checkout', '-q', 'main');
+    d.commit('main', { 'src/a.ts': lignes(600), 'src/c.ts': 'c\n', [BASELINE]: serialiser({ ...long('src/a.ts', 600), ...long('src/c.ts', 500) }) });
+    d.git('checkout', '-qb', 'lot3');
+    d.git('mv', 'src/a.ts', 'src/b.ts');
+    d.commit('feat(L1): déplacé', { 'src/c.ts': 'c2\n' });
+    const r = d.juger({ ...long('src/b.ts', 600), ...long('src/c.ts', 510) }, 'migrer');
+    expect(r.code, r.texte).toBe(0);
+    expect(d.lire()).toEqual({ ...long('src/b.ts', 600), ...long('src/c.ts', 500) });
+    expect(r.texte).toContain('À surveiller : 1 hausse(s)');
+    expect(r.texte).toContain('eslint|src/c.ts|max-lines|total : 500 → 510');
+  });
+
+  it('d4 — une valeur écrite dans la base au-dessus de la mesure est dite comme telle ; celle que le fichier mesure, sans note', () => {
+    const d = depot();
+    d.commit('feat(L1): base', { [BASELINE]: serialiser({ ...BASE, [`${FICHIER}|total`]: 900 }) });
+    expect(d.juger(BASE).texte).toContain(`${FICHIER}|total : 424 → 900 — écrit dans ${BASELINE}, la mesure est 424`);
+    expect(d.juger({ ...BASE, [`${FICHIER}|total`]: 900 }).texte).toMatch(/424 → 900$/);
+    // au-dessus des deux : une seule ligne, du départ à la mesure
+    expect(d.juger({ ...BASE, [`${FICHIER}|total`]: 950 }).texte).toMatch(/À surveiller : 1 .*\n.*424 → 950$/);
+  });
+
+  it('d5 — la complexité d\'un fichier nommé « x|max-lines » refuse', () => {
+    expect(appliquer(avecBase().dir, 'verifier', { ...BASE, 'eslint|x|max-lines|complexity|total': 99 }).code).toBe(1);
   });
 });
 

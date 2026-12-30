@@ -72,7 +72,7 @@ Counts, not line numbers, are compared: moving code inside a file does not move 
 
 The length of a line (`cadence/max-len`) and of a file (`max-lines`) never refuses a lot (L1308, D-136): on 30-12 L1266 was handed back
 because the columns over 160 in `v2/src/run/run.ts` went from 1007 to 1011, and a variable had to be renamed to get in. A rise is added to the
-output, whatever the verdict, and does not change the exit code:
+output, whatever the verdict (a refusal prints it too, below its causes), and does not change the exit code:
 
 ```text
 À surveiller : 1 hausse(s) de longueur (ligne ou fichier), signalée(s) sans refuser :
@@ -82,8 +82,9 @@ output, whatever the verdict, and does not change the exit code:
 - Everything else still refuses: dead code (knip), duplicates (jscpd), cyclomatic and cognitive complexity, depth, parameters, the length of a
   **function** (`max-lines-per-function`), directives, the other ESLint rules.
 - The baseline does not follow the rise: `--ecrire` and `--migrer` keep the former value of that key (none when it had none) and lock the other
-  gains, so the rise stays reported on every run until the length comes back down. Only a config lot writes its exact measure, lengths included.
-- A length raised by hand in the baseline is reported against the start of the lot, not refused. The checks described below (credit of a
+  gains; a move carries the length of the file to its new name, but the total of a length rule never goes up. So the rise stays reported on every run until the length comes back down. Only a config lot writes its exact measure, lengths included.
+- A length raised by hand in the baseline is reported against the start of the lot, not refused, even on a new file still under the threshold.
+  When the file measures less than what was written, the line says so: `424 → 900 — écrit dans qualite-baseline.json, la mesure est 424`. The checks described below (credit of a
   new file, new file above its measure, exact measure of a config lot, credited keys of a pushed range) skip the length keys too.
 - The rule is the script's, so it is the same at the gate, at the integration, in the CI and at the publication. `cadence analyse`, the
   ratchet of the other projects, is not concerned: it judges the rules each project declares ([analyse.md](analyse.md)).

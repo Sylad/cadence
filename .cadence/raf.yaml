@@ -7220,14 +7220,17 @@ lots:
     created: 2026-12-10
   - id: L1130
     title: "code-reviewer : chercher le scénario qui casse, pas seulement l'exigence tenue — sur 6 lots revus en double, l'agent a dit conforme 5 fois là où un second relecteur a reproduit 2 majeurs chacun (concurrence, données périmées, cas limites) ; revue en ~60 s, sans reproduction écrite. Ajouter à la méthode : pour chaque écriture, la séquence concurrente et la donnée périmée ; pour chaque comparaison/empreinte, deux entrées distinctes qui donnent le même résultat ; une reproduction en dossier temporaire avant de dire tenu. Mesure : sur les 10 lots suivants revus en double, défauts majeurs réels vus par le second relecteur seul (cible : moins de 2 lots sur 10)"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-10
     notes:
       - { date: 2026-12-10, text: "10-12 18 h 45 : en attendant le lot, la revue automatique du dossier parent passe en --effort xhigh (scripts/revue-auto.sh) ; à mesurer sur les 10 revues suivantes (désaccords Codex seul), à reprendre dans l'agent générique si le gain se voit." }
-    review: { date: 2026-12-30, verdict: "annulé : d6ae1f990 retiré par 6089f115a, effet net nul sur main (git diff vide hors plan) ; le lot reste à refaire, éval livrer-sh-sans-bloc rouge", commit: 6089f115ab1f3e3f239c91c0b14e03129775750a, time: "08:10", instant: "2026-12-30T07:10:53.570Z" }
+    review: { date: 2026-12-30, verdict: "conforme : reprise après annulation de la revue du commit 3a5270dd3cf273fdd478374ec0c5ce154ca8bf7b (.cadence/revues/cadence-L1130.md), reporté sur main 1eec087f4", commit: 1eec087f45494df650ce7a73235e524b5759b5eb, time: "08:36", instant: "2026-12-30T07:36:36.707Z" }
     prior_reviews:
       - { date: 2026-12-30, verdict: "conforme : revue auto 3a5270dd3cf273fdd478374ec0c5ce154ca8bf7b (.cadence/revues/cadence-L1130.md), reporté sur main d6ae1f990", commit: d6ae1f990ea80071a8b0b13017413467f20c5e02, time: "06:58", instant: "2026-12-30T05:58:45.609Z" }
+      - { date: 2026-12-30, verdict: "annulé : d6ae1f990 retiré par 6089f115a, effet net nul sur main (git diff vide hors plan) ; le lot reste à refaire, éval livrer-sh-sans-bloc rouge", commit: 6089f115ab1f3e3f239c91c0b14e03129775750a, time: "08:10", instant: "2026-12-30T07:10:53.570Z" }
+    started: 2026-12-30
+    finished: 2026-12-30
   - id: L1131
     title: "Journal des pertes de temps (D-88) : cadence perte add « ce qui s'est passé » --cout --cause --mecanisme --mesure --relire <date>, cadence perte liste (relectures échues en tête), et cadence lead tour qui signale une relecture échue ou une perte sans mécanisme ; générique (pro compris). Vécu 10-12 : 7 pertes étudiées à la main dans le dossier parent (lots rendus 49 %, revue qui laisse passer, intégrations bloquées 1 h, runs VIDE à tort, rc=8) ; la méthode a marché mais vit dans un fichier maison. Mesure : chaque perte du mois a son mécanisme et sa relecture faite, 0 relecture échue au tour."
     status: todo
@@ -8400,6 +8403,13 @@ lots:
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "Source : https://code.claude.com/docs/en/hooks.md (Block the action when a hook fails), vue par la veille Human Coders du 23-12. Critères : (1) une garde qui sort en 1, expire ou manque refuse la commande, essai par hook ; (2) cadence absent du PATH : les autres postes ne doivent pas être bloqués, le dire une fois et laisser passer ; (3) les hooks qui ne font que rappeler gardent || true ; (4) même traitement pour les réglages que cadence run écrit à ses sessions. Vaut aussi pour le compte pro." }
+  - id: L1287
+    title: "cadence eval et raf done : une évaluation dont tous les essais finissent en erreur (connexion expirée, limite d'usage, délai) dit « non jugée » et sa cause, jamais « rouge — corriger le lot » (vécu L1130, 30-12 08 h 32)"
+    status: todo
+    estimate: 0.3
+    created: 2026-12-30
+    notes:
+      - { date: 2026-12-30, text: "Entrée réelle : evals/results/L1130-livrer-sh-sans-bloc-2026-12-30T07-32-50-877Z/aggregate-result.json (3 essais, champ error « exit 1: Not logged in · Please run /login »). Critères : (1) tous les essais en erreur → code de sortie propre, message « non jugée : <cause> », le lot n'est pas à corriger ; (2) un essai en erreur parmi trois est rejoué une fois, pas compté rouge ; (3) lire le champ error, jamais le texte de la réponse." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

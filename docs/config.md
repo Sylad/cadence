@@ -188,8 +188,10 @@ the linked command and asks for the tests of the touched files, not the whole su
 unchanged.
 
 **What the fast gate cannot see.** A test that starts the program in a subprocess has no import link with the code: name it in `bounds`, or the
-delivery gate finds it. With vitest, `package.json` among the touched files replays the whole suite: it is in the default `forceRerunTriggers`
-of the vitest config, and no command-line option changes it.
+delivery gate finds it. A test that reads a whole folder, or runs a tool over the repository, is named under a `bounds` entry with
+`paths: ['**']`: it is then played whatever file is touched. With vitest, `package.json` among the touched files does not replay the whole
+suite in a run: `package.json` is in the default `forceRerunTriggers` of the vitest config, but that pattern does not cross a dot-folder, and
+the worktree of a run is under `.cadence-run/`.
 
 **A slow project without the key is flagged (L1293).** `cadence lead tour` prints `alpha · porte lente sans porte rapide : 21,8 min de médiane sur
 7 portes complètes, run.fastGate n'est pas déclaré · …` when the median of the full gates kept in the run states is over 5 min, from 5 gates on

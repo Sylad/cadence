@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { ensemble, etapeTests, lirePorteRapide } from '../scripts/porte-rapide.mjs';
+import { choisir, ensemble, etapeTests, lirePorteRapide } from '../scripts/porte-rapide.mjs';
 import { porte, porteJouee } from './gate-sans-reprise.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
@@ -22,6 +22,9 @@ function marge(r: string): number {
   const fichiers = git(r, 'ls-files', 'v2/src/run').split('\n').filter((f) => /\.(ts|mjs)$/.test(f) && !f.endsWith('.d.ts'));
   return Math.max(0, budget.noyau.modules.run - fichiers.reduce((n, f) => n + readFileSync(join(r, f), 'utf8').split('\n').length, 0));
 }
+/** Les lignes de `r` que budget.test.ts compte, tous modules confondus : v2/src et v2/hooks. */
+const comptees = (r: string) => git(r, 'ls-files', 'v2/src', 'v2/hooks').split('\n').filter((f) => /\.(ts|mjs)$/.test(f) && !f.endsWith('.d.ts'))
+  .reduce((n, f) => n + readFileSync(join(r, f), 'utf8').split('\n').length, 0);
 const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' }).trim();
 
 describe('L1293 — run.fastGate de ce dépôt', () => {
@@ -32,12 +35,27 @@ describe('L1293 — run.fastGate de ce dépôt', () => {
   it('chaque motif de full désigne au moins un fichier suivi ; chaque test toujours joué existe, une seule fois', () => {
     const suivis = git(RACINE, 'ls-files').split('\n');
     expect(YAML.run.fastGate.full.filter((m) => !suivis.some(ensemble([m])))).toEqual([]);
-    expect(TOUJOURS.filter((t) => !existsSync(join(RACINE, t)))).toEqual([]);
+    const declares = YAML.bounds.flatMap((b) => b.tests ?? []);
+    expect(declares.filter((t) => !existsSync(join(RACINE, t)))).toEqual([]);
     expect(new Set(TOUJOURS).size).toBe(TOUJOURS.length);
     expect(TOUJOURS.length).toBeGreaterThan(30);
     // Ceux-ci lisent un dossier entier (scripts/fumee/, docs/specs/, plugins/cadence/, test/) que rien d'autre ne rattache à eux
     expect(TOUJOURS).toEqual(expect.arrayContaining(['retraits-3-1-0-l1040-t1', 'probe-l574-empreintes-comportement', 'plugin-installe-l1079',
       'probe-L630-famille-verify'].map((t) => `test/${t}.test.ts`)));
+  });
+
+  // Revue de L1293 (30-12, second avis et cas voisins 3 à 7) : sur ces fichiers de vrais lots, la liste de la passe précédente laissait de côté le test
+  // qui relit le dépôt, écarté comme doublon du cliquet ou pour sa durée. Dernière ligne : la porte rouge de L1119 (18-12, état de run de dark-blue).
+  it.each([
+    ['src/porte/porte-lente.ts', 'probe-L485-bords'], ['src/porte/porte-lente.ts', 'retrait-vagues-l851'],
+    ['docs/porte.md', 'golden-master-l1032'], ['agents/ux-reviewer.md', 'golden-master-version-montee-l1106'],
+    ['src/lead/lead.ts', 'build-dist'], ['scripts/qualite-fusion.mjs', 'probe-L539-bords'], ['.github/workflows/tests.yml', 'release-ci-l698'],
+    ['src/lead/lead.ts', 'mise-en-service'], ['src/lead/lead.ts', 'demarrage-lead'], ['knip.json', 'qualite-l483'], ['knip.json', 'qualite-l484'],
+    ['evals/deliver-sha/prompt.md', 'eval-lot-l755'], ['templates/salle/salle.js', 'salle-rayures-l1210'],
+  ])('un lot qui touche %s joue test/%s.test.ts, qui relit le dépôt sans l\'importer', (touche, test) => {
+    expect(existsSync(join(RACINE, touche)), touche).toBe(true);
+    const choix = choisir(RACINE, [touche], [], lirePorteRapide(YAML.run, YAML.porte, 'cadence.yaml')!, YAML);
+    expect(choix.fichiers).toContain(`test/${test}.test.ts`);
   });
 
   it('un lot factice casse une règle de structure sans toucher le test : rouge à la porte rapide, que la sélection par imports laissait verte', () => {
@@ -48,9 +66,11 @@ describe('L1293 — run.fastGate de ce dépôt', () => {
       mkdirSync(dirname(join(r, f)), { recursive: true });
       writeFileSync(join(r, f), readFileSync(join(RACINE, f)));
     }
-    // un test propre au lot : sans lui la sélection serait vide, et la porte rapide se replierait sur la suite complète
-    writeFileSync(join(r, 'v2/src/run/lot-factice.ts'), 'export const un = 1;\n');
-    writeFileSync(join(r, 'v2/test/lot-factice.test.ts'), "import { expect, it } from 'vitest';\nimport { un } from '../src/run/lot-factice.js';\nit('un', () => expect(un).toBe(1));\n");
+    // un test propre au lot : sans lui la sélection serait vide, et la porte rapide se replierait sur la suite complète. Le fichier du lot est hors de
+    // v2/src et de v2/hooks : il ne prend aucune ligne aux budgets, dont la marge est le plus souvent nulle (revue de L1293 : 122 commits de main sur 201
+    // avaient moins de 2 lignes de marge sur `run` ; au commit 6dafd5043, une seule, et le plafond du noyau atteint dès qu'un fichier s'ajoute à v2/src).
+    writeFileSync(join(r, 'v2/lot-factice.ts'), 'export const un = 1;\n');
+    writeFileSync(join(r, 'v2/test/lot-factice.test.ts'), "import { expect, it } from 'vitest';\nimport { un } from '../lot-factice.js';\nit('un', () => expect(un).toBe(1));\n");
     writeFileSync(join(r, '.gitignore'), 'node_modules\n');
     symlinkSync(join(RACINE, 'node_modules'), join(r, 'node_modules'));
     git(r, 'init', '-q', '-b', 'main');
@@ -62,13 +82,14 @@ describe('L1293 — run.fastGate de ce dépôt', () => {
       const p = spawnSync('bash', ['-c', commandes.join(' && ')], { cwd: r, encoding: 'utf8', env: { ...process.env, VITEST: '', NO_COLOR: '1' } });
       return { code: p.status, sortie: `${p.stdout}${p.stderr}` };
     };
-    writeFileSync(join(r, 'v2/src/run/lot-factice.ts'), 'export const un = 1; // sage\n');
+    const avant = comptees(r);
+    writeFileSync(join(r, 'v2/lot-factice.ts'), 'export const un = 1; // sage\n');
     commit('lot sage');
-    const libre = marge(r);
+    expect(comptees(r)).toBe(avant); // le lot sage ne pèse rien : il reste vert quand le budget est au chiffre exact
     const sage = jouer(YAML.bounds);
     expect(sage.code, sage.sortie).toBe(0);
     expect(sage.sortie).toMatch(/Test Files +2 passed/);
-    writeFileSync(join(r, 'v2/src/run/lot-factice.ts'), `export const un = 1;\n${'// une ligne de trop\n'.repeat(libre + 5)}`);
+    writeFileSync(join(r, 'v2/src/run/lot-factice-trop.ts'), '// une ligne de trop\n'.repeat(marge(r) + 5));
     commit('lot qui dépasse le budget du module run');
     const casse = jouer(YAML.bounds);
     expect(casse.code, casse.sortie).not.toBe(0);
@@ -76,6 +97,57 @@ describe('L1293 — run.fastGate de ce dépôt', () => {
     const sansRegle = jouer(YAML.bounds.filter((b) => !b.paths.includes('**')));
     expect(sansRegle.sortie).toMatch(/Test Files +1 passed/); // le seul test lié : la règle cassée ne se voyait qu'à la livraison
     expect(sansRegle.code, sansRegle.sortie).toBe(0);
+  });
+});
+
+describe('L1293 — la page de mesure (docs/mesures/porte-rapide-l838.md) dit ce que la revue du lot a montré', () => {
+  const PAGE = readFileSync(join(RACINE, 'docs/mesures/porte-rapide-l838.md'), 'utf8');
+  const lignes = PAGE.split('\n').map((l) => l.split('|').map((c) => c.trim()));
+  /** Les lots cités dans la cellule `n` des lignes de tableau dont la première cellule est exactement `titre`. */
+  const lots = (titre: string, n: number) => lignes.filter((l) => l[1] === titre).flatMap((l) => l[n]?.match(/L\d+/g) ?? []);
+
+  // Source : cas voisins 8, 9 et 10 de la revue de L1293 (30-12), chacun prouvé par une commande sur les commits 96dbc8caf, 5e2bdc151 et fbf961ec5^..60ecc52f8.
+  it('L1203 n’est pas compté manqué (un de ses rouges est sélectionné), L1090 n’est pas compté vu par la sélection (rouge joué par la seule relance de package.json)', () => {
+    expect(lots('**Manqué**', 3)).not.toContain('L1203');
+    expect(lots('Vu par la sélection', 3)).toContain('L1203');
+    expect(lots('Vu par la sélection', 3)).not.toContain('L1090');
+    expect(lots('**Manqué**', 3)).toContain('L1090');
+  });
+
+  it('L1231 ne figure pas parmi les lots qui touchent package.json', () => {
+    const debut = lignes.findIndex((l) => l[1]?.includes('touche') && l[1].includes('package.json'));
+    expect(debut).toBeGreaterThan(-1);
+    expect(lignes.slice(debut).filter((l) => l[1] === 'L1231')).toEqual([]);
+    expect(lignes.slice(0, debut).filter((l) => l[1] === 'L1231')).toHaveLength(1);
+  });
+
+  // Source : second avis de la revue de L1293 (défaut 2) : le tableau des 26 portes venait de mini-blue, pas de Big-Blue.
+  it('la machine de chaque tableau est nommée, et les états de Big-Blue sont dits non lus', () => {
+    expect(PAGE).toContain('#### dark-blue : 35 portes rouges');
+    expect(PAGE).toContain('#### mini-blue : 26 portes rouges');
+    expect(PAGE).toMatch(/les états de Big-Blue ne sont lisibles d'aucune des deux/);
+    expect(existsSync(join(RACINE, 'docs/mesures/porte-rapide-l1293-rejeu.mjs'))).toBe(true);
+  });
+
+  it('le nombre de tests toujours joués écrit dans la page est celui de cadence.yaml', () => {
+    expect(PAGE).toContain(`| Après la revue | ${TOUJOURS.length} fichiers,`);
+  });
+
+  // Ce que la page et docs/config.md affirment de vitest (forceRerunTriggers par défaut) : sous un dossier pointé comme `.cadence-run/`, package.json ne relance pas tout.
+  it('vitest ne sélectionne pas un test sans lien quand related reçoit package.json sous un dossier pointé ; hors dossier pointé, si', async () => {
+    const { createVitest } = await import('vitest/node');
+    const base = tempDir();
+    const selection = async (dossier: string) => {
+      const root = join(base, dossier);
+      mkdirSync(join(root, 'test'), { recursive: true });
+      writeFileSync(join(root, 'package.json'), '{}\n');
+      writeFileSync(join(root, 'test/a.test.ts'), 'export {};\n');
+      const v = await createVitest('test', { configLoader: 'runner', config: false, watch: false, cache: false, root, related: [join(root, 'package.json')] });
+      try { return (await v.getRelevantTestSpecifications(['test/a.test.ts'])).length; } finally { await v.close(); }
+    };
+    expect(await selection('.cadence-run/run')).toBe(0);
+    // le témoin n'a de sens que si le dossier temporaire n'est pas lui-même sous un dossier pointé
+    if (!base.split('/').some((seg) => seg.startsWith('.'))) expect(await selection('hors/run')).toBe(1);
   });
 });
 

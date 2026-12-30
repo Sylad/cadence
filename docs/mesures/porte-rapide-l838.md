@@ -43,37 +43,82 @@ de `full`, `cadence.yaml`) joue la suite complète, comme avant.
 ### Preuve sur le passé : les portes rouges
 
 Pour chaque porte rouge des états de run (`.cadence-run/`, du 08 au 30-12), la sélection de `choisir` est refaite sur les fichiers du lot,
-puis on regarde si le fichier de test rouge en fait partie. 26 portes rouges, 20 runs, **0 non rejouable**. Trois
-sont rejouées sur une version voisine du commit jugé : L1003 (run 153506) sur `b8e6da8ff`, L1089 (1re porte) et L1262 sur leur version rebasée.
-La sélection est calculée au plus étroit, comme si vitest n'élargissait rien (voir `package.json`, plus bas).
+puis on regarde si le fichier de test rouge en fait partie. Une porte est « vue » dès qu'un de ses tests rouges est joué : elle est alors
+rouge et la session corrige. Deux machines ont été lues ; **les états de Big-Blue ne sont lisibles d'aucune des deux** : ses 26 portes
+rouges ne sont pas rejouées ici (question laissée au lead dans le commit de la revue).
+
+**`package.json` dans un run.** Hors d'un run, vitest rejoue toute la suite quand `related` reçoit `package.json` (`forceRerunTriggers`, réglage
+par défaut). Dans le worktree d'un run il ne le fait pas : ce motif ne traverse pas un dossier pointé, et le worktree est sous
+`.cadence-run/`. Les deux preuves sont donc calculées au plus étroit, sans cette relance.
+
+#### dark-blue : 35 portes rouges, 30 runs (rejoué le 30-12 avec la configuration de ce lot)
+
+`node docs/mesures/porte-rapide-l1293-rejeu.mjs <dossier des états> <sortie.json> [--large]` refait le tableau : l'arbre du commit jugé est
+extrait sous un dossier `.cadence-run/`, comme un vrai run, et vitest dit quels tests rouges seraient joués (aucun test n'est joué). Les
+fichiers du lot sont ceux de ses commits. L'état ne dit pas lesquels existaient au moment de la porte : la borne étroite retire tout fichier
+que la correction a aussi touché, la borne large (`--large`) les garde. La vérité est entre les deux.
+
+| Résultat | Borne étroite | Borne large | Lesquelles (borne étroite) |
+|---|---|---|---|
+| Rouge au build ou au cliquet, joués par la porte rapide comme avant | 7 | 7 | L1095 (1re), L1104, L1193 (deux), L1204, L1209, L1245 (run 100811) |
+| Vu par la sélection | 4 | 12 | L892 (4e), L1049, L1087 (run du 11-12), L1224 |
+| Vu : suite entière d'office (fichier de `full`) | 1 | 2 | L1087 (run du 12-12) ; borne large : L960 aussi |
+| Vu par la seule règle `**` de `bounds` | 10 | 9 | L924, L937, L938, L939, L960, L962, L1016, L1024 (1re), L1043 (3e), L1101 |
+| **Manqué** | 11 | 3 | voir ci-dessous |
+| Non rejouable : le rouge n'est pas gardé dans l'état | 2 | 2 | L1024 (2e), L1095 (2e) |
+
+Quatre des portes vues par la règle `**` le sont par les tests ajoutés à la revue : `mise-en-service` (L960, L962, L1043) et
+`golden-master-l1032` (L1016). Les manquées, causes lues dans le rouge et dans le message de la correction gardés par l'état :
+
+| Lot | Test rouge non joué | Cause | Borne large |
+|---|---|---|---|
+| L932, L1043 (1re) | `test/sondes-fenetres-l778` | Chromium sous charge, sans lien avec le lot ; aucune correction commitée | manqué |
+| L1002 | `test/sondes-fenetres-l778` | né du lot : le rejeu seul de la porte (`scripts/rouges-porte.mjs`) rougissait un test vert seul | manqué |
+| L892 (2e) | `test/sondes-interaction-l778` | Chromium sous charge ; la correction retouche le test | vu |
+| L958 | `v2/test/run-integration-l966` | instable sur la machine de la porte ; correction dans `scripts/verrou-git-orphelin.mjs` | vu |
+| L1126/t1, L1064 | `test/tenue-git-l1062` | git passé en 2.53 sur la machine ; correction dans `src/repo/ref-guard.ts` | vu |
+| L1091 | `test/salle-v3-l1126` | le test lisait l'heure réelle, sa fixture datait de la veille | vu |
+| L1225 | `v2/test/run-branche-lot-l1114` | sans lien avec le travail du lot ; correction dans `scripts/branche-du-lot.mjs` | vu |
+| L1119, L1245 (run 144731) | `test/salle-rayures-l1210` | minutage sous charge ; correction dans `templates/salle/salle.js` | vu |
+
+Une seule manquée vient du code du lot : L1002. Son rouge naît dans le rejeu de la porte elle-même, pas dans un test lié au fichier changé :
+une règle `bounds` de `scripts/rouges-porte.mjs` vers un test de Chromium ne se justifie pas, la porte de livraison le voit. Les dix autres
+viennent de la machine (Chromium, git, charge, date) : la porte rapide ne les voit que si le lot touche le fichier en cause, et c'est la porte
+de livraison qui les trouve. Rattrapé par `bounds` : `templates/salle/**` nomme maintenant les 18 tests `test/salle-*` qui lisent ces pages
+sans les importer (L1119 et L1245 en borne large).
+
+#### mini-blue : 26 portes rouges, 20 runs (première passe, sélection refaite avant la revue)
+
+Ce tableau vient des états de mini-blue, pas de Big-Blue, et n'a pas pu être rejoué depuis dark-blue. Trois portes y sont rejouées sur une
+version voisine du commit jugé : L1003 (run 153506) sur `b8e6da8ff`, L1089 (1re porte) et L1262 sur leur version rebasée. La revue en a
+reclassé trois : L1203 est vu (`sous-taches-preuve-l1083`, un de ses deux rouges, est sélectionné) ; L1090 est manqué (son rouge n'était
+joué que par la relance de `package.json`, qui n'a pas lieu dans un run) ; L895 est vu par la règle `**`, où `demarrage-lead` est entré.
 
 | Résultat | Portes | Lesquelles |
 |---|---|---|
 | Rouge au build ou au cliquet, joués par la porte rapide comme avant | 4 | L980 (deux), L991, L1241 |
-| Vu par la sélection | 8 | L960, L1003 (153506), L1089 (1re, 3e), L1090, L1094, L1096, L1214 |
+| Vu par la sélection | 8 | L960, L1003 (153506), L1089 (1re, 3e), L1094, L1096, L1203, L1214 |
 | Vu : suite entière d'office (fichier de `full` ou `cadence.yaml`) | 6 | L1003 (164022), L1008 (2e), L1089 (2e, 4e), L1164 (2e), L1265 |
-| Vu par la seule règle `**` de `bounds` | 4 | L933 (anti-rechute), L1085 (budget), L1262 (deux, budget) |
-| **Manqué** | 4 | L895, L1008 (1re), L1164 (1re), L1203 |
-
-Une porte est « vue » dès qu'un de ses tests rouges est joué : elle est alors rouge et la session corrige. Les quatre manquées :
+| Vu par la seule règle `**` de `bounds` | 5 | L895 (`demarrage-lead`), L933 (anti-rechute), L1085 (budget), L1262 (deux, budget) |
+| **Manqué** | 3 | L1008 (1re), L1090, L1164 (1re) |
 
 | Lot | Test rouge non joué | Cause |
 |---|---|---|
-| L895 | `test/demarrage-lead` R7 | délai de 31 s dépassé sous charge (environ 7 s au repos), sans lien avec le lot |
 | L1008 (1re) | `v2/test/ecran-l993` | Chromium, délai de 60 s dépassé |
+| L1090 | `test/salle-maquette-l1126` | le Chrome des tests de la salle (corrigé par `NODEVICE_SELECT=1`), sans lien avec le lot |
 | L1164 (1re) | `v2/test/ecran-juge-l1086-revue`, `-revue2` | Chromium, délai de 120 s dépassé |
-| L1203 | `v2/test/perimetre-l1090` | test mal écrit (`trap` posé trop tard) ; l'autre rouge, `sous-taches-preuve-l1083`, est joué ; porte comptée manquée par prudence |
 
-Aucune des quatre n'est un défaut du code du lot : `bounds` n'y gagnerait rien, aucune règle n'est ajoutée pour elles.
-Dans trois portes vues, un second rouge n'aurait pas été joué : `ecran-juge-l1086-revue` (L1096) et `sous-taches-preuve-l1083` (L1262, délai de 30 s,
-vert à la porte suivante sur le même contenu), sensibles à la charge, et `test/tenue-git-l1062` (L1089, 3e), dont la cause n'a pas été retrouvée dans
-les journaux. Limite : un test qui lance la CLI en sous-processus n'a pas de lien d'import ; la suite de livraison le rattrape.
+Aucune des trois n'est un défaut du code du lot. Dans quatre portes vues, un second rouge n'aurait pas été joué : `ecran-juge-l1086-revue`
+(L1096) et `sous-taches-preuve-l1083` (L1262, délai de 30 s, vert à la porte suivante sur le même contenu), sensibles à la charge,
+`v2/test/perimetre-l1090` (L1203, `trap` posé trop tard dans le test) et `test/tenue-git-l1062` (L1089, 3e), dont la cause n'a pas été
+retrouvée dans les journaux. Limite : un test qui lance la CLI en sous-processus n'a pas de lien d'import ; la suite de livraison le rattrape.
 
 ### Temps avant et après
 
 « Avant » : durée de la porte complète dans l'état du run (`portes[].duree_s`). « Après » : l'étape des tests de la porte rapide (sélection, règle `**` comprise, puis
-`vitest related`), jouée le 30-12 dans un clone au commit intégré, `CADENCE_TEST_WORKERS=10`, deux à la fois, machine partagée avec d'autres runs.
-« Avant » compte aussi le build, et ses travailleurs et sa charge étaient autres : ce sont des ordres de grandeur.
+`vitest related`), jouée le 30-12 sur mini-blue dans un clone au commit intégré, `CADENCE_TEST_WORKERS=10`, deux à la fois, machine partagée avec d'autres runs.
+« Avant » compte aussi le build, et ses travailleurs et sa charge étaient autres : ce sont des ordres de grandeur. Les lots qui touchent
+`package.json` ont été mesurés sans la relance de vitest, comme elle se passe dans un run.
 
 | Lot | Fichiers de test joués | Avant | Après | Charge (1 min, début → fin) |
 |---|---|---|---|---|
@@ -83,47 +128,60 @@ les journaux. Limite : un test qui lance la CLI en sous-processus n'a pas de lie
 | L1205 | 48 | 978 s | 55 s | 18 → 16 |
 | L1183 | 110 | 588 s | 182 s | 16 → 2 |
 | L1130 | 362 | 1182 s | 789 s | 54 → 32 |
+| L1231 | 707 | 770 s | 889 s | 24 → 22 |
 
-**`package.json` touché : toute la suite, pour l'instant.** vitest rejoue tout quand `related` reçoit `package.json` (`forceRerunTriggers`, réglage par
-défaut, sans option de ligne de commande), et 20 lots sur 58 le touchent, souvent pour publier une page. Ce que donnerait le réglage sans `package.json` :
-
-| Lot (touche `package.json`) | Fichiers de test joués | Avant | Après, avec ce réglage | Charge |
+| Lot (touche `package.json`) | Fichiers de test joués | Avant | Après | Charge |
 |---|---|---|---|---|
 | L1246 | 418 | 1301 s | 747 s | 32 → 25 |
-| L1231 | 707 | 770 s | 889 s | 24 → 22 |
 | L1252 | 430 | 915 s | 1206 s | 54 → 19 |
 | L1127 | 584 | 681 s | 1277 s | 25 → 19 |
 | L1275 | 570 | 1474 s | 1278 s | 19 → 24 |
 
+**Ces « Après » datent d'avant la revue**, quand la règle `**` nommait 44 tests (11 s seuls). Elle en nomme 56, qui prennent 2 min 15 seuls
+(voir plus bas) : chaque porte rapide en reçoit jusqu'à 2 min de plus, non remesurées lot par lot. Un lot périphérique passerait d'environ
+50 s à moins de 3 min.
+
 Plusieurs de ces mesures ont eu des tests rouges (délais dépassés sous charge, cliquet dans un clone) ; seul `tests-temps-reel` (délai) a été lu en détail.
 
-La part du temps de test cumulé compare sans la charge. Sur les 60 derniers commits de lot intégrés (durées par fichier de la suite entière du 30-12) :
+La part du temps de test cumulé compare sans la charge. Sur les 60 derniers commits de lot intégrés (durées par fichier de la suite entière
+du 30-12, liste de 44 tests, non recalculé avec 56) : la suite entière est jouée pour 2 lots sur 60 (`cadence.yaml` touché) ; la part médiane
+des 58 autres est de 49,5 %, la moyenne sur les 60 de 51 %. Hors d'un dossier pointé, où `package.json` relance tout (20 lots de plus), ces
+chiffres seraient 22 lots sur 60, 59 % et 61 %.
 
-| | Réglage actuel | Si `package.json` ne relançait pas tout |
-|---|---|---|
-| Suite entière jouée | 22 lots sur 60 | 2 lots sur 60 (`cadence.yaml` touché) |
-| Part médiane des 58 lots en sélection ciblée | 59 % | 49,5 % |
-| Part moyenne sur les 60 | 61 % | 51 % |
-
-Lecture : le temps est divisé par 16 à 18 pour un lot périphérique (45 à 59 fichiers), par 3 pour L1183 (110 fichiers), par 1,5 pour un module central (L1130). Il n'y a aucun gain de porte quand `package.json`
-est touché. Une médiane de 2 min n'est pas atteinte : la moitié des lots touche un module importé par presque tout. Le reste du gain vient de la
-session, qui ne joue plus la suite entière avant la porte (1,4 fois en moyenne du 08 au 30-12). Deux suites, laissées au lead : régler
-`forceRerunTriggers` dans un lot de configuration, et réduire l'éventail d'imports des modules centraux.
+Lecture, avec les deux minutes de la règle `**` : le temps est divisé par 4 à 5 pour un lot périphérique (45 à 59 fichiers), par 2 pour L1183
+(110 fichiers), et il n'y a pas de gain mesurable au-delà de 360 fichiers de test, sous ces charges. Une médiane de 2 min n'est pas atteinte :
+la moitié des lots touche un module importé par presque tout. Le reste du gain vient de la session, qui ne joue plus la suite entière avant
+la porte (1,4 fois en moyenne du 08 au 30-12). Une suite, laissée au lead : réduire l'éventail d'imports des modules centraux.
 
 ### Tests toujours joués
 
-La règle `paths: ['**']` de `bounds` (`cadence.yaml`) nomme les tests qui relisent tout le dépôt : structure et budgets, imports, workflows, paquet publié,
-pages, configuration. **44 fichiers, 624 tests : 16 s** joués seuls (charge 8 à 23), sous les 60 s visées. Le plus long, `tests-temps-reel`,
-prend 10 s, et plus de 37 s sous une charge de 25 à 45. Preuve : `test/porte-rapide-active-l1293.test.ts` joue un lot factice qui dépasse le
-budget d'un module sans toucher `v2/test/budget.test.ts` ; la porte rapide est rouge avec la règle, verte sans.
+La règle `paths: ['**']` de `bounds` (`cadence.yaml`) nomme les tests qui relisent tout le dépôt ou y lancent un outil : structure et budgets,
+imports, workflows, paquet publié, pages, configuration, cliquet de qualité, commandes documentées, évaluations. C'est une liste fermée : un test neuf
+de ce genre s'y ajoute. Preuve : `test/porte-rapide-active-l1293.test.ts` joue un lot factice qui dépasse le budget d'un module sans toucher
+`v2/test/budget.test.ts` (la porte rapide est rouge avec la règle, verte sans), et vérifie pour treize fichiers pris dans la revue du lot et
+dans une porte rouge passée que le test qui les relit est sélectionné.
 
-Les tests lents de qualité et de code mort (`qualite-l483`, `qualite-l484`, `retrait-vagues-l851`, `probe-L485-bords`, `probe-L539-bords`) n'y sont pas :
-`porte.build` joue déjà `scripts/qualite.mjs` à chaque porte, rapide ou complète.
+**Durée : 2 min 15, au-delà des 60 s visées.** La liste jouée seule (`npx vitest run <la liste>`), trois tirages avant la revue et trois
+après, le 30-12 sur dark-blue (12 cœurs, node v22.23.5), sans charge fabriquée :
 
-Trois autres tests relisent un dossier entier et n'y sont pas non plus, faute de tenir dans la minute. Leur rouge peut n'apparaître qu'à la porte de livraison :
-
-| Test | Ce qu'il relit | Temps cumulé dans la suite entière |
+| Liste | Fichiers, tests | Tirages (charge 1 min, début → fin) |
 |---|---|---|
-| `golden-master-l1032` | les commandes citées par `README.md` et `docs/*.md` | 289 s |
-| `golden-master-version-montee-l1106` | les numéros de version dans `agents/`, `skills/`, `templates/` | 119 s |
-| `eval-lot-l755` | les cas de `evals/` et leur déclaration | 25 s |
+| Avant la revue | 44 fichiers, 565 tests et 11 sautés | 12,1 s (2,1 → 2,4), 10,6 s (6,6 → 6,0), 11,1 s (8,9 → 8,2) |
+| Après la revue | 56 fichiers, 750 tests et 11 sautés | 129,8 s (2,4 → 6,6), 137,8 s (6,0 → 8,9), 138,0 s (8,2 → 9,7) |
+
+Les douze tests ajoutés à la revue, chacun joué seul (charge 2,6 → 5,8). La revue a montré pour chacun un fichier dont le changement ne le
+sélectionnait pas ; les sortir de la liste ramènerait la durée sous la minute au prix de ces rouges, vus alors à la seule porte de livraison :
+
+| Test | Ce qu'il relit | Seul |
+|---|---|---|
+| `golden-master-l1032` | les commandes citées par `README.md` et `docs/*.md` | 47 s |
+| `golden-master-version-montee-l1106` | les numéros de version dans `agents/`, `skills/`, `templates/` | 34 s |
+| `mise-en-service` | `scripts/mise-en-service.mjs`, qui compile `src/` et `v2/` (projet `lourds`, un fichier à la fois) | 34 s |
+| `probe-L485-bords` | le cliquet de qualité sur tout le dépôt | 25 s |
+| `probe-L539-bords` | les versions alignées et le cliquet contre `origin/main` (projet `lourds`) | 20 s |
+| `retrait-vagues-l851` | les déclarations de vague restées dans `src/` | 13 s |
+| `release-ci-l698` | les étapes du workflow de publication, rejouées dans un clone | 6 s |
+| `build-dist` | une copie du paquet où les scripts npm sont lancés | 6 s |
+| `qualite-l483`, `qualite-l484` | les `export` jamais importés de `src/` et de `test/` | 4 s chacun |
+| `eval-lot-l755` | les cas de `evals/` et leur déclaration | 3 s |
+| `demarrage-lead` | les blocs de code de la page de démarrage du lead | 1 s |

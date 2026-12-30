@@ -28,8 +28,9 @@ porte:
 # que les tests touchés par le diff du lot (vitest related, dérivée de porte.test), plus les tests de bounds et ceux qui citent une page touchée ;
 # la suite complète (11 min sous charge le 25-11) se joue une fois, à la porte de livraison (cadence verify --gate, exigée par le hook pre-push).
 # Toucher un de ces fichiers (ou supprimer, déplacer un fichier) joue la suite complète : ils règlent toute la suite sans être importés par un test.
-# package.json n'y est pas : presque chaque lot y ajoute un fichier publié (files), et une dépendance change le lockfile. Mais vitest rejoue
-# de lui-même toute la suite quand il reçoit package.json (forceRerunTriggers, réglage par défaut, sans option de ligne de commande).
+# package.json n'y est pas : presque chaque lot y ajoute un fichier publié (files), et une dépendance change le lockfile. Hors d'un run, vitest rejoue
+# de lui-même toute la suite quand il reçoit package.json (forceRerunTriggers, réglage par défaut) ; dans le worktree d'un run il ne le fait pas : ce
+# motif ne traverse pas un dossier pointé, et le worktree est sous `.cadence-run/` (revue de L1293, docs/mesures/porte-rapide-l838.md).
 # Actif depuis L1293 (cadence 3.3.0 installée le lit). Les tests qui relisent tout le dépôt sont joués à chaque fois : la règle `**` de bounds, plus bas.
 # Mesure (docs/mesures/porte-rapide-l838.md) : minutes de porte par run (portes[].duree_s de l'état), et aucun défaut vu à la livraison que le run aurait vu.
 
@@ -116,23 +117,53 @@ bounds:
     tests: [test/changelog-fragments-l679.test.ts]
   - paths: [package.json, 'docs/*.md']
     tests: [test/docs-publiees-l626.test.ts]
-  # Toujours joués (L1293) : ces tests relisent tout le dépôt (structure, imports, budgets, workflows, paquet publié, pages). Aucun lien d'import ni nom de
-  # fichier ne les rattache à un lot : la porte rapide les joue donc quel que soit le fichier touché. Durée et choix : docs/mesures/porte-rapide-l838.md.
+  # Les pages de la salle des machines (L1293) : chargées dans un navigateur ou lues comme texte, jamais importées. Un `.js` ou un `.mjs` est du code :
+  # la porte rapide ne cherche pas les tests qui citent son nom, et `vitest related` ne trouve aucun lien.
+  - paths: ['templates/salle/**']
+    tests:
+      - test/salle-d63-l1126.test.ts
+      - test/salle-jour-l1186.test.ts
+      - test/salle-l1126.test.ts
+      - test/salle-maquette-l1126.test.ts
+      - test/salle-mouvement-l1126.test.ts
+      - test/salle-passe4-l1126.test.ts
+      - test/salle-porte-longue-l1208.test.ts
+      - test/salle-porte-rouge-l1259.test.ts
+      - test/salle-questions-l1189.test.ts
+      - test/salle-rayures-l1210.test.ts
+      - test/salle-revue-11-12-l1126.test.ts
+      - test/salle-t2-l1126.test.ts
+      - test/salle-t4-l1126.test.ts
+      - test/salle-t6-l1126.test.ts
+      - test/salle-t8-l1126.test.ts
+      - test/salle-t9-l1126.test.ts
+      - test/salle-tranche-l1232.test.ts
+      - test/salle-v3-l1126.test.ts
+  # Toujours joués (L1293) : ces tests relisent tout le dépôt (structure, imports, code mort, budgets, workflows, paquet construit et publié, commandes des
+  # pages, numéros de version). Aucun lien d'import ni nom de fichier ne les rattache à un lot : la porte rapide les joue donc quel que soit le fichier
+  # touché, même les longs (2 min en tout, mesurées : docs/mesures/porte-rapide-l838.md). Un test qui énumère un dossier du dépôt ou y lance un outil
+  # (knip, tsc, npm run) s'ajoute ici.
   - paths: ['**']
     tests:
       - test/appels-reels-l1032.test.ts
+      - test/build-dist.test.ts
       - test/changelog-garde.test.ts
       - test/ci-mutualisee-l834.test.ts
       - test/concepts-doc-limites-l460.test.ts
       - test/config-decoupe-l608.test.ts
       - test/critere-negatif-l759.test.ts
+      - test/demarrage-lead.test.ts
       - test/doc-keeper.test.ts
       - test/docs-publiees-l626.test.ts
       - test/docs-retrait-vagues-l856.test.ts
+      - test/eval-lot-l755.test.ts
       - test/git-tampon-l1215.test.ts
+      - test/golden-master-l1032.test.ts
+      - test/golden-master-version-montee-l1106.test.ts
       - test/knip-production-l1047.test.ts
       - test/langues-surface-l603.test.ts
       - test/lead-skill-options-l1225.test.ts
+      - test/mise-en-service.test.ts
       - test/modele-agents-l757.test.ts
       - test/nettoyage-l1033.test.ts
       - test/node-minimal.test.ts
@@ -143,19 +174,25 @@ bounds:
       - test/plugin-installe-l1079.test.ts
       - test/porte-sans-attente-creneau-l768.test.ts
       - test/pret-tirable-l601.test.ts
+      - test/probe-L485-bords.test.ts
       - test/probe-L493-vite-devdependency.test.ts
       - test/probe-L513-bords.test.ts
-      - test/probe-L630-famille-verify.test.ts
+      - test/probe-L539-bords.test.ts
       - test/probe-l574-empreintes-comportement.test.ts
+      - test/probe-L630-famille-verify.test.ts
       - test/publish-workflow.test.ts
+      - test/qualite-l483.test.ts
+      - test/qualite-l484.test.ts
       - test/qualite-perimetre-v2-l1102.test.ts
       - test/readme-accueil.test.ts
-      - test/retraits-3-1-0-l1040-t1.test.ts
+      - test/release-ci-l698.test.ts
       - test/retrait-vagues-dettes-l980.test.ts
       - test/retrait-vagues-l850.test.ts
+      - test/retrait-vagues-l851.test.ts
       - test/retrait-vagues-l853.test.ts
       - test/retrait-vagues-l854.test.ts
       - test/retrait-vagues-l855.test.ts
+      - test/retraits-3-1-0-l1040-t1.test.ts
       - test/skills.test.ts
       - test/stabilite-surface.test.ts
       - test/tests-temps-reel-l1270.test.ts

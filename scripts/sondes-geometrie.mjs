@@ -332,6 +332,8 @@ function sgPassage(bandes, t, seuil) {
   let pire = null;
   for (const bande of bandes) {
     for (const r of t.contenu) {
+      // le contour d'un lien en ligne touche par l'interligne le contrôle en ligne de la ligne voisine, comme leurs boîtes (sgEmpilees)
+      if (t.enLigne && bande.ligne && sgEmpilees(bande.ligne, r)) continue;
       const c = sgCroise(bande, r, seuil);
       if (c && (!pire || c.longueur > pire.longueur)) pire = { ...c, cote: bande.cote, sorte: bande.sorte };
     }
@@ -396,7 +398,8 @@ function sgContourDe(el) {
   const tracees = sgBandesEnLigne(rects, st);
   if (!tracees.length || !sgVu(el)) return rien;
   const clip = sgClip(el);
-  return sgBoites(el, clip).length ? { bandes: sgRogner(tracees, clip), fragments: rects.length } : rien;
+  const bandes = st.display === 'inline' ? tracees.map((b) => ({ ...b, ligne: rects[b.frag] })) : tracees;
+  return sgBoites(el, clip).length ? { bandes: sgRogner(bandes, clip), fragments: rects.length } : rien;
 }
 
 /**

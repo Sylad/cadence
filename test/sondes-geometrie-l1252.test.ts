@@ -410,4 +410,10 @@ describe.skipIf(!lance)('L1252 — revue du 19-12 : lignes, tailles mélangées 
       + 'un texte<br><a href="#s">la suite cachée</a></div>');
     expect(constatsGeometrie(clamp)).toEqual([]);
   }, 60000);
+
+  it('la bordure du bas d\'un lien en ligne ne passe pas sur le lien de la ligne voisine', async () => {
+    const g = await mesurerHtml('<p style="width:140px;font:14px sans-serif;line-height:1">Voir <a href="#c" style="border-bottom:1px solid">les conditions générales</a> et '
+      + '<a href="#d" style="border-bottom:1px solid">la politique de confidentialité</a></p>');
+    expect(constatsGeometrie(g)).toEqual([]);
+  }, 60000);
 });

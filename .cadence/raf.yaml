@@ -8486,11 +8486,14 @@ lots:
       - { date: 2026-12-30, text: "Couvre aussi L1185, 30-12 ; cadence absent du PATH laisse passer." }
   - id: L1287
     title: "cadence eval et raf done : une évaluation dont tous les essais finissent en erreur (connexion expirée, limite d'usage, délai) dit « non jugée » et sa cause, jamais « rouge — corriger le lot » (vécu L1130, 30-12 08 h 32)"
-    status: todo
+    status: done
     estimate: 0.3
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "Entrée réelle : evals/results/L1130-livrer-sh-sans-bloc-2026-12-30T07-32-50-877Z/aggregate-result.json (3 essais, champ error « exit 1: Not logged in · Please run /login »). Critères : (1) tous les essais en erreur → code de sortie propre, message « non jugée : <cause> », le lot n'est pas à corriger ; (2) un essai en erreur parmi trois est rejoué une fois, pas compté rouge ; (3) lire le champ error, jamais le texte de la réponse." }
+    review: { date: 2026-12-30, verdict: "conforme : revue auto 632f9253c385ff6ed7cfa821905ea87261d0a361 (.cadence/revues/cadence-L1287.md), reporté sur main dd7341ec3", commit: a983ffcc62f60a0471c6d0b087a36fa1bc1f29e4, time: "18:01", instant: "2026-12-30T17:01:46.823Z" }
+    started: 2026-12-30
+    finished: 2026-12-30
   - id: L1288
     title: "D-108 (suite de L1256) : « points tenus N/M » par lot et par demande dans cadence lead tour et le HUD, et relevé hebdomadaire des points oubliés — séparé de L1256, qui garde le seul refus sur la demande"
     status: todo

@@ -96,7 +96,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/salle-chiffres-l1298.test.ts:316, 349, 358, 365, 385, 388, 391 (voisins 1 à 7) ; test/salle-complement-l1298.test.ts:164, 172, 182 (voisins 8 à 10)"
+        "preuve": "test/salle-chiffres-l1298.test.ts:316 (voisins 1 à 7 : tests aux lignes 316, 349, 358, 365, 385, 388 et 391) ; test/salle-complement-l1298.test.ts:164 (voisins 8 à 10 : tests aux lignes 164, 172 et 182)"
       }
     },
     {

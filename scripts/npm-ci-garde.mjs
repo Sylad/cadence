@@ -46,7 +46,10 @@ await new Promise((r) => { setImmediate(r); }); // un signal déjà reçu n'est 
 if (recu) finir(interrompu());
 
 npm = spawn('npm', ['ci'], { stdio: ['ignore', 'inherit', 'inherit'], detached: true });
-npm.on('error', (e) => { process.stderr.write(`npm ci n'a pas pu être lancé : ${e.message}\n`); finir(recu ? interrompu() : 127); });
+npm.on('error', (e) => {
+  process.stderr.write(`npm ci n'a pas pu être lancé : ${e.message}\n`);
+  setImmediate(() => finir(recu ? interrompu() : 127)); // L1318 : un signal reçu pendant le lancement n'est lu, lui aussi, qu'au tour suivant
+});
 npm.on('exit', (code, signal) => {
   if (recu) auGroupe('SIGKILL'); // un script d'installation resté derrière npm
   finir(recu ? interrompu() : signal ? 128 + (constants.signals[signal] ?? 0) : code ?? 1);

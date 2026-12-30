@@ -149,6 +149,18 @@ describe('L1061 : le garde de npm ci (scripts/npm-ci-garde.mjs)', { timeout: 30_
     expect(existsSync(join(d, 'fini'))).toBe(false);
   });
 
+  // L1318 (second avis de la revue de L1301) : l'erreur de lancement passait avant le signal déjà reçu, 127 au lieu de l'interruption demandée.
+  it.each([['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 143]])('%s reçu au moment de lancer un npm absent du PATH : %i, pas 127, marque retirée', async (signal, code) => {
+    const d = tempDir(), pre = join(tempDir(), 'pre.mjs');
+    writeFileSync(pre, `import m from 'node:child_process';\nimport { syncBuiltinESMExports } from 'node:module';\nconst vrai = m.spawn;\n`
+      + `m.spawn = (...a) => { process.kill(process.pid, '${signal}'); return vrai(...a); };\nsyncBuiltinESMExports();\n`);
+    const g = spawn(process.execPath, ['--import', pre, GARDE, String(process.pid), marqueGarde(d)], { cwd: d, env: { PATH: tempDir() }, stdio: ['ignore', 'ignore', 'pipe'] });
+    const r = await fin(g);
+    expect(r.err).toContain('npm ci n\'a pas pu être lancé : spawn npm ENOENT'); // le lancement a bien échoué : c'est ce cas qui est jugé
+    expect(r.code).toBe(code);
+    expect(existsSync(marqueGarde(d))).toBe(false);
+  });
+
   it('le lanceur n\'est plus son parent (lanceur tué seul) : npm et ses enfants sont tués, rien n\'est plus écrit dans le dossier', async () => {
     const d = tempDir(), g = garde(d, `(sleep 1; touch ${join(d, 'enfant')}) &\nsleep 1; touch ${join(d, 'fini')}`, 1); // 1 : jamais le parent du garde
     expect((await fin(g)).code).toBe(137);

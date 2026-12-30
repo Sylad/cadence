@@ -474,6 +474,9 @@
 - Salle : une position pendant un trajet se lit à un instant posé (`auRendu`, `test/salle-mouvement-l1126.test.ts`), après un trajet par `auRepos`
   (`test/salle-navigateur.ts`), jamais après un délai fixe ni image par image.
 - `scripts/npm-ci-garde.mjs` : écouteurs de signaux, puis marque, puis npm, dans cet ordre.
+  Un npm qui ne se lance pas (ENOENT) attend un tour de boucle avant de rendre 127 : un signal déjà reçu passe devant, 130 ou 143 (L1318).
+- Un processus auxiliaire de test qui boucle reçoit le pid de son lanceur et s'arrête quand il n'est plus son parent : un worker de vitest tué net ne joue
+  aucun `finally` (L1318, `voisinDe` dans `test/porte-au-sha-l928.test.ts`).
 - Recensements (30-12) : horloge truquée pour toujours sauter, 158 fichiers jouant une porte : 14 échecs sans le remplacement (verify-gate, plafond-memoire-r2-l1056,
   porte-parties-lecteurs-l512, v2 run-cause-l1137, run-porte-rouge-l724, run-porte-workers-l812), aucun avec. `git` datant chaque commit une seconde plus tard,
   187 fichiers : seul temoins-revue-l1089 tombait. Traînée : l'écart lu en CI (3,6 px) vaut deux images de retard au départ ; ici 0,005 px au plus.

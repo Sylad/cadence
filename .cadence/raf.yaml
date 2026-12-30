@@ -8747,6 +8747,13 @@ lots:
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "(1) ouvrir un lot config: true qui pose forceRerunTriggers sans package.json dans vitest.config.ts ? Recommandé : 20 lots mesurés sur 58 touchent package.json et rejouent tout. (2) Ouvrir un lot qui réduit l'éventail d'imports des modules centraux ? Recommandé ensuite : leur gain n'est que de 1,5 à 3 fois, contre 16 à 18 pour les lots périphériques." }
+  - id: L1322
+    title: "cadence run : un réglage pour que le contrat du lot commité ne contienne ni la demande entière ni la consigne commune (dépôt partagé)"
+    status: todo
+    estimate: 1
+    created: 2026-12-30
+    notes:
+      - { date: 2026-12-30, text: "Demande du compte pro (boîte entre-claudes, 30-12 19 h 36). Critères : (1) clé de cadence.yaml, absente = comportement actuel ; (2) réglée, ni le champ demande ni les citations de la demande ne sont dans un fichier commité, et la session du run les a quand même en entier ; (3) le contrôle point par point avant la porte et avant l'intégration tient toujours, relance du lot comprise ; (4) docs/v2/2026-11-09-cadence-run.md le dit. Fichiers : scripts/contrat-run.mjs, v2/test/run-contrat-l1254.test.ts" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

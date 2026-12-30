@@ -6939,6 +6939,8 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-07
+    notes:
+      - { date: 2026-12-30, text: "Sorti de la file (30-12) : branche périmée, 386 commits de retard et 56 conflits ; à refaire par script, seul, sans autre lot v2 en vol." }
   - id: L1096
     title: "Moteur producteur-consommateurs (D-75 du registre parent, Sylvain 07-12 : « ça doit enchaîner… seule la dispo des consommateurs devrait ralentir la mécanique ») : cadence suivant --tous rend la liste ordonnée des lots tirables (un par dépôt libre) et voit les runs délégués (mini-blue, dark-blue, cadence:L1081) ; un lot en revue ou rendu ne bloque plus son projet (le suivant du même plan est proposé) ; un run délégué fini s'intègre seul sur main comme un run local. Vécu 07-12 : 154 TROU pour 23 LANCÉ, 402 mentions « lancé, à intégrer », doublon L261 (lead + moteur). Mesure : lignes TROU avec un lot tirable = 0 sur deux jours"
     status: done
@@ -7209,6 +7211,8 @@ lots:
     status: todo
     estimate: 0.5
     created: 2026-12-10
+    notes:
+      - { date: 2026-12-30, text: "Arbitrage du lead (30-12) : garder le lot (305 changements d'heure vus sur Big-Blue le 30-12 entre 00 h et 07 h 13) ; seul le DÉFAUT 1 de Codex est à corriger ; DÉFAUT 2 (saut d'exactement 200 ms) hors du lot : usage normal non" }
   - id: L1128
     title: "cadence run : une passe de correction d'un lot dont la maquette a déjà été validée ne redemande pas de maquette (garde L875) — vécu 10-12 sur L1126, 2 fois, ~45 min perdues en attente ; mesure : 0 attente « maquette non soumise » sur une passe de correction"
     status: todo
@@ -7290,6 +7294,8 @@ lots:
     status: todo
     estimate: 0.25
     created: 2026-12-11
+    notes:
+      - { date: 2026-12-30, text: "Couvre aussi L1188 (--abandon avec raison), 30-12." }
   - id: L1139
     title: "Un run lancé dans un worktree se rattache à son dépôt principal (git-common-dir) : la salle, cadence suivant et toute revue le nomment par son dépôt, jamais par le dossier. Vécu 11-12 : 2 REVUE-ÉCHEC du moteur (L1126/t2, N0) sur des runs du lead dans .bb-…-t1/-lead. Mesure : 0 run nommé d'après son dossier."
     status: todo
@@ -8194,6 +8200,7 @@ lots:
     notes:
       - { date: 2026-12-18, text: "Critères et cas vécu : voir la note de L1254 (D-108, cas vécu du pro, critères numérotés). fichiers : src/run/, src/lead/, src/deliver/, src/cli/, agents/code-reviewer.md, docs/, test/" }
       - { date: 2026-12-18, text: "Précision de Sylvain (D-108, 18-12 16 h 18) : « cadence doit être pragmatique : on perd rien, quoi qu'il se passe autour, ça fait le job ». Consigne de construction : le minimum de machinerie qui garantit qu'aucun point ne se perd — un fichier de points, un état par point, un refus du programme. Pas de cérémonie en plus : un critère de la note qui alourdit sans protéger d'un oubli se retire et se dit dans le rapport de fin." }
+      - { date: 2026-12-30, text: "Réduit par le lead (30-12) : ici le seul refus sur la demande (part A de la fiche) ; HUD et relevé hebdomadaire dans un lot à part." }
   - id: L1257
     title: "Reprise de L1117 (mis de côté le 18-12 pour débloquer la publication, accord de Sylvain) : Projet en pause : un état « en pause » d'un projet dans le cadence.yaml du dossier (liste priority:), que cadence suivant, le moteur et le panneau respectent — vécu 09-12 : Sylvain croyait discotheque désactivé, le moteur y a lancé L8 et L11 (seul repli au panneau, aucune trace ailleurs). Mesure : aucun run lancé sur un projet en pause."
     status: todo
@@ -8352,6 +8359,9 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-29
+    notes:
+      - { date: 2026-12-30, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : les autres lecteurs du plan du run (lot visible, étape maquette, fiches, relecture du brief) lisent encore le plan commité du worktree ; un lot ajouté par raf add sans commit y reste invisible. Faut-il les faire lire l'arbre principal aussi ? Recommandation : oui, dans un lot à part, avec un seul lecteur du plan pour tout le run. " }
+      - { date: 2026-12-30, text: "Réserve (30-12) : docs/analyse.md est encore joint si une note du lot garde le gabarit « --contre <base> », ou pour une référence « @~1 » ; sans effet que quelques milliers de caractères lus." }
   - id: L1277
     title: "Veille #103 (29-12) : depuis Claude Code 2.1.358, l alias opus donne claude-opus-5-6 et sonnet claude-sonnet-5-6 — le banc et chaque run fixent explicitement le modèle (identifiant complet) et l effort, et l état du run les garde avec la version de Claude Code (rejoint le point 16 du retour du pro du 29-12). Mesure : deux runs du banc à une semaine d écart portent le même identifiant de modèle, et inspect l affiche."
     status: todo
@@ -8392,6 +8402,8 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-30
+    notes:
+      - { date: 2026-12-30, text: "Couvre aussi L1145, 30-12. Part après L1250." }
   - id: L1285
     title: "Test sensible à la vitesse : test/salle-mouvement-l1126.test.ts:216, poser le temps des transitions (currentTime) au lieu d'échantillonner en temps réel (suite de L1270, note du 19-12)"
     status: todo
@@ -8404,6 +8416,7 @@ lots:
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "Source : https://code.claude.com/docs/en/hooks.md (Block the action when a hook fails), vue par la veille Human Coders du 23-12. Critères : (1) une garde qui sort en 1, expire ou manque refuse la commande, essai par hook ; (2) cadence absent du PATH : les autres postes ne doivent pas être bloqués, le dire une fois et laisser passer ; (3) les hooks qui ne font que rappeler gardent || true ; (4) même traitement pour les réglages que cadence run écrit à ses sessions. Vaut aussi pour le compte pro." }
+      - { date: 2026-12-30, text: "Couvre aussi L1185, 30-12 ; cadence absent du PATH laisse passer." }
   - id: L1287
     title: "cadence eval et raf done : une évaluation dont tous les essais finissent en erreur (connexion expirée, limite d'usage, délai) dit « non jugée » et sa cause, jamais « rouge — corriger le lot » (vécu L1130, 30-12 08 h 32)"
     status: todo
@@ -8411,6 +8424,11 @@ lots:
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "Entrée réelle : evals/results/L1130-livrer-sh-sans-bloc-2026-12-30T07-32-50-877Z/aggregate-result.json (3 essais, champ error « exit 1: Not logged in · Please run /login »). Critères : (1) tous les essais en erreur → code de sortie propre, message « non jugée : <cause> », le lot n'est pas à corriger ; (2) un essai en erreur parmi trois est rejoué une fois, pas compté rouge ; (3) lire le champ error, jamais le texte de la réponse." }
+  - id: L1288
+    title: "D-108 (suite de L1256) : « points tenus N/M » par lot et par demande dans cadence lead tour et le HUD, et relevé hebdomadaire des points oubliés — séparé de L1256, qui garde le seul refus sur la demande"
+    status: todo
+    estimate: 1
+    created: 2026-12-30
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

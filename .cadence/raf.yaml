@@ -8298,7 +8298,7 @@ lots:
       - { date: 2026-12-30, text: "Arbitrage du lead (30-12 06 h 45) : la passe du 19-12 n'avait rien corrigé (patch refusé rendu tel quel) ; les deux majeurs restent à corriger, la passe ne compte pas comme un refus" }
   - id: L1270
     title: "Tests qui dépendent de la vitesse de la machine : 14 passages rouges sur 49 de la CI de main (gh run 50484571859, 50361875048, 50303120027, 50111500176, 48866797244) — salle-rayures-l1210 (écart < 60), salle-moteur-l1126 (part de processeur < 0,02), golden-master-l1032 (délai 120 s), sauvegarde-run-l1227 (minuteur 2 s), run-rejeu-rpc-l1024 (cause à établir) ; plus une garde qui refuse un nouveau test jugeant un temps réel ou une part de processeur (D-113)"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-19
     notes:
@@ -8306,6 +8306,9 @@ lots:
       - { date: 2026-12-19, text: "19-12 15 h 37 : la passe rendue (dark-blue/L1270) ne touche pas test/salle-mouvement-l1126.test.ts ; à couvrir dans la correction." }
       - { date: 2026-12-19, text: "Lead, 19-12 17 h : périmètre réduit. Dans le lot : salle-rayures-l1210 vert quel que soit le moment d'affichage (comparer modulo la période de 20 px), et salle-mouvement-l1126:216. Hors lot : toute nouvelle forme à reconnaître par la garde scripts/tests-temps-reel.mjs, ses angles morts sont acceptés." }
       - { date: 2026-12-30, text: "Décision du lead (30-12 08 h 10), à tenir pour acquise en revue : test/salle-mouvement-l1126.test.ts:216 est hors de cette passe, traité dans un lot à part. Ne pas compter son absence comme un défaut." }
+    review: { date: 2026-12-30, verdict: "conforme : revue auto 0484db2da7ff7fd64d8f14d5c0682ee0eb02dfa6 (.cadence/revues/cadence-L1270.md), reporté sur main 6706c91ad", commit: 6706c91ad189da404ac840f015eaa7c765c31284, time: "08:30", instant: "2026-12-30T07:30:09.317Z" }
+    started: 2026-12-30
+    finished: 2026-12-30
   - id: L1271
     title: "Hook pipe : au lieu de refuser « raf …, tsc, vitest, push | tail », réécrire la commande avec « set -o pipefail; » devant (updatedInput du hook PreToolUse) et le dire en une ligne ; refuser seulement si la réécriture est impossible ; --help ne compte pas comme une porte. Vécu : 12 refus du lead en 7 jours, chacun rejoué à la main avec ce même préfixe (D-113)"
     status: todo

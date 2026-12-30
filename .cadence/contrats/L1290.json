@@ -10,10 +10,7 @@
       "ou": "",
       "citation": "suivre la fiche",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": ".cadence/carte.md:1205"
-      }
+      "rendu": null
     },
     {
       "n": 2,
@@ -22,10 +19,7 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": ".cadence/raf.yaml:8477"
-      }
+      "rendu": null
     },
     {
       "n": 3,
@@ -34,10 +28,7 @@
       "ou": "",
       "citation": "ses critères numérotés sont ceux de l'acceptation",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:27"
-      }
+      "rendu": null
     },
     {
       "n": 4,
@@ -46,10 +37,7 @@
       "ou": "",
       "citation": "ses voisins sont à traiter ou à laisser avec la raison",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": false,
-        "raison": "sans objet : la fiche n'a pas de section de voisins"
-      }
+      "rendu": null
     },
     {
       "n": 5,
@@ -58,10 +46,7 @@
       "ou": "",
       "citation": "la recommandation de chacune de ses questions vaut décision du lead",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": false,
-        "raison": "sans objet : la fiche ne pose aucune question et ne porte aucune recommandation"
-      }
+      "rendu": null
     },
     {
       "n": 6,
@@ -70,10 +55,7 @@
       "ou": "(1)",
       "citation": "les données de test viennent d'une vraie source du projet",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-commun-l1290.ts:12"
-      }
+      "rendu": null
     },
     {
       "n": 7,
@@ -82,10 +64,7 @@
       "ou": "(1)",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-commun-l1290.ts:9"
-      }
+      "rendu": null
     },
     {
       "n": 8,
@@ -94,10 +73,7 @@
       "ou": "(2)",
       "citation": "aucun état déduit d'un texte libre par motif",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-livraison-l1290.test.ts:56"
-      }
+      "rendu": null
     },
     {
       "n": 9,
@@ -106,10 +82,7 @@
       "ou": "(2)",
       "citation": "lire un champ fixe, sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-livraison-l1290.test.ts:56"
-      }
+      "rendu": null
     },
     {
       "n": 10,
@@ -118,10 +91,7 @@
       "ou": "(3)",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:94"
-      }
+      "rendu": null
     },
     {
       "n": 11,
@@ -130,10 +100,7 @@
       "ou": "(4)",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:301"
-      }
+      "rendu": null
     },
     {
       "n": 12,
@@ -142,10 +109,7 @@
       "ou": "(5)",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-commun-l1290.ts:10"
-      }
+      "rendu": null
     },
     {
       "n": 13,
@@ -154,10 +118,7 @@
       "ou": "(5)",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-commun-l1290.ts:10"
-      }
+      "rendu": null
     },
     {
       "n": 14,
@@ -166,10 +127,7 @@
       "ou": "(6)",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": false,
-        "raison": "sans objet : ce lot n'affirme aucune durée"
-      }
+      "rendu": null
     },
     {
       "n": 15,
@@ -178,10 +136,7 @@
       "ou": "(6)",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": false,
-        "raison": "sans objet : ce lot n'affirme aucune durée"
-      }
+      "rendu": null
     },
     {
       "n": 16,
@@ -190,10 +145,7 @@
       "ou": "(6)",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": false,
-        "raison": "sans objet : ce lot n'affirme aucune durée"
-      }
+      "rendu": null
     },
     {
       "n": 17,
@@ -202,10 +154,7 @@
       "ou": "(6)",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": false,
-        "raison": "sans objet : ce lot n'affirme aucune durée"
-      }
+      "rendu": null
     },
     {
       "n": 18,
@@ -214,10 +163,7 @@
       "ou": "(6)",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": false,
-        "raison": "sans objet : ce lot n'affirme aucune durée"
-      }
+      "rendu": null
     },
     {
       "n": 19,
@@ -226,10 +172,7 @@
       "ou": "(6)",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": false,
-        "raison": "la consigne demande la suite complète avant de commiter : elle a rejoué des tests déjà verts ; après elle, seuls les tests touchés ont été rejoués"
-      }
+      "rendu": null
     },
     {
       "n": 20,
@@ -238,10 +181,7 @@
       "ou": "",
       "citation": "à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": ".cadence/carte.md:1214"
-      }
+      "rendu": null
     },
     {
       "n": 21,
@@ -250,10 +190,7 @@
       "ou": "(a)",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-commun-l1290.ts:12"
-      }
+      "rendu": null
     },
     {
       "n": 22,
@@ -262,10 +199,7 @@
       "ou": "(b)",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "docs/raf.md:423"
-      }
+      "rendu": null
     },
     {
       "n": 23,
@@ -274,10 +208,7 @@
       "ou": "(b)",
       "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "docs/raf.md:441"
-      }
+      "rendu": null
     },
     {
       "n": 24,
@@ -286,10 +217,7 @@
       "ou": "(c)",
       "citation": "grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": ".cadence/carte.md:1208"
-      }
+      "rendu": null
     },
     {
       "n": 25,
@@ -298,10 +226,7 @@
       "ou": "(c)",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": ".cadence/carte.md:1208"
-      }
+      "rendu": null
     },
     {
       "n": 26,
@@ -310,10 +235,7 @@
       "ou": "(d)",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:252"
-      }
+      "rendu": null
     },
     {
       "n": 27,
@@ -322,10 +244,7 @@
       "ou": "(e)",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:73"
-      }
+      "rendu": null
     },
     {
       "n": 28,
@@ -334,10 +253,7 @@
       "ou": "(e)",
       "citation": "il ne doit ni accuser une cause voisine",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:73"
-      }
+      "rendu": null
     },
     {
       "n": 29,
@@ -346,10 +262,7 @@
       "ou": "(e)",
       "citation": "ni se contredire",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:170"
-      }
+      "rendu": null
     },
     {
       "n": 30,
@@ -358,10 +271,7 @@
       "ou": "(f)",
       "citation": "Casser exprès le code visé et vérifier que le test passe au rouge",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": ".cadence/carte.md:1214"
-      }
+      "rendu": null
     },
     {
       "n": 31,
@@ -370,10 +280,7 @@
       "ou": "(f)",
       "citation": "un test déjà vert sans le correctif",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": false,
-        "raison": "11 cas des trois nouveaux fichiers sont déjà verts sur le code d'avant le lot (mesuré cas par cas) : ils gardent un comportement à conserver (contrôles de raf done, drop, comptes, lot ordinaire, pre-push), qui ne peut pas être rouge avant ; les autres cas sont rouges avant et verts après"
-      }
+      "rendu": null
     },
     {
       "n": 32,
@@ -382,10 +289,7 @@
       "ou": "(f)",
       "citation": "qui ne peut pas échouer sur cette machine",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": ".cadence/carte.md:1214"
-      }
+      "rendu": null
     },
     {
       "n": 33,
@@ -394,10 +298,7 @@
       "ou": "(g)",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:73"
-      }
+      "rendu": null
     },
     {
       "n": 34,
@@ -406,10 +307,7 @@
       "ou": "(g)",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-livraison-l1290.test.ts:173"
-      }
+      "rendu": null
     },
     {
       "n": 35,
@@ -418,10 +316,7 @@
       "ou": "(h)",
       "citation": "jouer deux reformulations",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": false,
-        "raison": "sans objet : le lot n'ajoute aucun appariement de textes, il lit des champs fixes (every, last, passed)"
-      }
+      "rendu": null
     },
     {
       "n": 36,
@@ -430,10 +325,7 @@
       "ou": "(h)",
       "citation": "des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": false,
-        "raison": "sans objet : le lot n'ajoute aucun appariement de textes, il lit des champs fixes (every, last, passed)"
-      }
+      "rendu": null
     },
     {
       "n": 37,
@@ -442,10 +334,7 @@
       "ou": "(i)",
       "citation": "cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": ".cadence/carte.md:1213"
-      }
+      "rendu": null
     },
     {
       "n": 38,
@@ -454,10 +343,7 @@
       "ou": "(i)",
       "citation": "un critère sans code ni test sera refusé",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": ".cadence/carte.md:1213"
-      }
+      "rendu": null
     },
     {
       "n": 39,
@@ -466,10 +352,7 @@
       "ou": "(j)",
       "citation": "citer pour chaque critère retiré de la note du lot la ligne du plan ou du brief du lead qui le retire",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": false,
-        "raison": "sans objet : aucun critère n'est retiré"
-      }
+      "rendu": null
     },
     {
       "n": 40,
@@ -478,10 +361,7 @@
       "ou": "(j)",
       "citation": "sans cette ligne, garder le critère",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": false,
-        "raison": "sans objet : aucun critère n'est retiré, tous sont gardés"
-      }
+      "rendu": null
     },
     {
       "n": 41,
@@ -490,10 +370,7 @@
       "ou": "",
       "citation": "une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": ".cadence/carte.md:1214"
-      }
+      "rendu": null
     },
     {
       "n": 42,
@@ -502,10 +379,7 @@
       "ou": "",
       "citation": "avec la demande du lot et le diff à lire lui-même",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": ".cadence/carte.md:1214"
-      }
+      "rendu": null
     },
     {
       "n": 43,
@@ -514,10 +388,7 @@
       "ou": "",
       "citation": "sans ton résumé",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": ".cadence/carte.md:1214"
-      }
+      "rendu": null
     },
     {
       "n": 44,
@@ -526,10 +397,7 @@
       "ou": "",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": ".cadence/carte.md:1214"
-      }
+      "rendu": null
     },
     {
       "n": 45,
@@ -538,10 +406,7 @@
       "ou": "",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": ".cadence/carte.md:1214"
-      }
+      "rendu": null
     },
     {
       "n": 46,
@@ -550,10 +415,7 @@
       "ou": "",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-livraison-l1290.test.ts:33"
-      }
+      "rendu": null
     },
     {
       "n": 47,
@@ -562,10 +424,7 @@
       "ou": "",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": false,
-        "raison": "vrai pour les corrections de code (rouge puis vert) ; pas pour le défaut F, des phrases de docs/raf.md corrigées sans test rouge : le cas autostart qui les accompagne était déjà vert"
-      }
+      "rendu": null
     },
     {
       "n": 48,
@@ -574,10 +433,7 @@
       "ou": "",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": false,
-        "raison": "sans objet : ce run n'est pas une correction de revue"
-      }
+      "rendu": null
     },
     {
       "n": 49,
@@ -586,10 +442,7 @@
       "ou": "",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": ".cadence/carte.md:1214"
-      }
+      "rendu": null
     },
     {
       "n": 50,
@@ -598,10 +451,7 @@
       "ou": "",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": ".cadence/carte.md:1214"
-      }
+      "rendu": null
     },
     {
       "n": 51,
@@ -610,10 +460,7 @@
       "ou": "",
       "citation": "raf done le remet à faire",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:28"
-      }
+      "rendu": null
     },
     {
       "n": 52,
@@ -622,10 +469,7 @@
       "ou": "",
       "citation": "un lot échu est tirable (cadence suivant,",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:120"
-      }
+      "rendu": null
     },
     {
       "n": 53,
@@ -634,10 +478,7 @@
       "ou": "",
       "citation": "compté en ⚠",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:128"
-      }
+      "rendu": null
     },
     {
       "n": 54,
@@ -646,10 +487,7 @@
       "ou": "Critères, C1",
       "citation": "`raf done <id>` sur un lot avec `every:` : le lot revient à `todo`",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:40"
-      }
+      "rendu": null
     },
     {
       "n": 55,
@@ -658,10 +496,7 @@
       "ou": "Critères, C1",
       "citation": "`last:` = date du jour",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:40"
-      }
+      "rendu": null
     },
     {
       "n": 56,
@@ -670,10 +505,7 @@
       "ou": "Critères, C1",
       "citation": "`started`, `finished` et l'état de passage remis à zéro",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:41"
-      }
+      "rendu": null
     },
     {
       "n": 57,
@@ -682,10 +514,7 @@
       "ou": "Critères, C1",
       "citation": "`finished` et l'état de passage remis à zéro",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:41"
-      }
+      "rendu": null
     },
     {
       "n": 58,
@@ -694,10 +523,7 @@
       "ou": "Critères, C1",
       "citation": "l'état de passage remis à zéro",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:41"
-      }
+      "rendu": null
     },
     {
       "n": 59,
@@ -706,10 +532,7 @@
       "ou": "Critères, C1",
       "citation": "verdict de revue et livraison du passage gardés en note datée",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:45"
-      }
+      "rendu": null
     },
     {
       "n": 60,
@@ -718,10 +541,7 @@
       "ou": "Critères, C1",
       "citation": "livraison du passage gardés en note datée",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-livraison-l1290.test.ts:109"
-      }
+      "rendu": null
     },
     {
       "n": 61,
@@ -730,10 +550,7 @@
       "ou": "Critères, C1",
       "citation": "la sortie dit la prochaine échéance",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:38"
-      }
+      "rendu": null
     },
     {
       "n": 62,
@@ -742,10 +559,7 @@
       "ou": "Critères, C1",
       "citation": "Les contrôles de `raf done` (revue exigée, sous-tâches ouvertes) s'appliquent comme avant",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:68"
-      }
+      "rendu": null
     },
     {
       "n": 63,
@@ -754,10 +568,7 @@
       "ou": "Critères, C1",
       "citation": "sous-tâches ouvertes) s'appliquent comme avant",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:62"
-      }
+      "rendu": null
     },
     {
       "n": 64,
@@ -766,10 +577,7 @@
       "ou": "Critères, C2",
       "citation": "Pour arrêter la récurrence : `raf drop`, et rien d'autre",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurring.test.ts:111"
-      }
+      "rendu": null
     },
     {
       "n": 65,
@@ -778,10 +586,7 @@
       "ou": "Critères, C2",
       "citation": "La doc le dit",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "docs/raf.md:442"
-      }
+      "rendu": null
     },
     {
       "n": 66,
@@ -790,10 +595,7 @@
       "ou": "Critères, C3",
       "citation": "Un lot récurrent échu (dueDays >= 0) et `todo` est tirable comme un autre",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:120"
-      }
+      "rendu": null
     },
     {
       "n": 67,
@@ -802,10 +604,7 @@
       "ou": "Critères, C3",
       "citation": "`cadence suivant`",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:126"
-      }
+      "rendu": null
     },
     {
       "n": 68,
@@ -814,10 +613,7 @@
       "ou": "Critères, C3",
       "citation": "`lead tour` (ligne des tirables)",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:129"
-      }
+      "rendu": null
     },
     {
       "n": 69,
@@ -826,10 +622,7 @@
       "ou": "Critères, C3",
       "citation": "moteur",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-moteur-l1290.test.ts:60"
-      }
+      "rendu": null
     },
     {
       "n": 70,
@@ -838,10 +631,7 @@
       "ou": "Critères, C3",
       "citation": "pas échu : jamais proposé",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:134"
-      }
+      "rendu": null
     },
     {
       "n": 71,
@@ -850,10 +640,7 @@
       "ou": "Critères, C3",
       "citation": "Les dépendances, `apres:` et `uses:` restent respectés",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:148"
-      }
+      "rendu": null
     },
     {
       "n": 72,
@@ -862,10 +649,7 @@
       "ou": "Critères, C3",
       "citation": "`apres:` et `uses:` restent respectés",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:148"
-      }
+      "rendu": null
     },
     {
       "n": 73,
@@ -874,10 +658,7 @@
       "ou": "Critères, C3",
       "citation": "`uses:` restent respectés",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:159"
-      }
+      "rendu": null
     },
     {
       "n": 74,
@@ -886,10 +667,7 @@
       "ou": "Critères, C4",
       "citation": "`raf start` d'un lot échu fonctionne",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:197"
-      }
+      "rendu": null
     },
     {
       "n": 75,
@@ -898,10 +676,7 @@
       "ou": "Critères, C4",
       "citation": "un run le traite comme un lot ordinaire",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-moteur-l1290.test.ts:69"
-      }
+      "rendu": null
     },
     {
       "n": 76,
@@ -910,10 +685,7 @@
       "ou": "Critères, C4",
       "citation": "les commits du passage précédent ne comptent pas dans la revue du passage courant",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:197"
-      }
+      "rendu": null
     },
     {
       "n": 77,
@@ -922,10 +694,7 @@
       "ou": "Critères, C5",
       "citation": "`raf check` signale un lot `every:` à l'état `done` (récurrence morte)",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:301"
-      }
+      "rendu": null
     },
     {
       "n": 78,
@@ -934,10 +703,7 @@
       "ou": "Critères, C5",
       "citation": "avec la commande qui la relance",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:305"
-      }
+      "rendu": null
     },
     {
       "n": 79,
@@ -946,10 +712,7 @@
       "ou": "Critères, C5",
       "citation": "code de sortie inchangé",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:316"
-      }
+      "rendu": null
     },
     {
       "n": 80,
@@ -958,10 +721,7 @@
       "ou": "Critères, C6",
       "citation": "Les comptes (avancement, bande) continuent d'exclure les récurrents",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:328"
-      }
+      "rendu": null
     },
     {
       "n": 81,
@@ -970,10 +730,7 @@
       "ou": "Critères, C6",
       "citation": "bande) continuent d'exclure les récurrents",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-livraison-l1290.test.ts:194"
-      }
+      "rendu": null
     },
     {
       "n": 82,
@@ -982,10 +739,7 @@
       "ou": "Critères, C7",
       "citation": "docs/raf.md ligne `--every` mise à jour",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "docs/raf.md:63"
-      }
+      "rendu": null
     },
     {
       "n": 83,
@@ -994,10 +748,7 @@
       "ou": "Critères, C7",
       "citation": "note changelog.d",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "changelog.d/L1290.md:9"
-      }
+      "rendu": null
     },
     {
       "n": 84,
@@ -1006,10 +757,7 @@
       "ou": "Critères, Tests",
       "citation": "chaque critère a son test",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:341"
-      }
+      "rendu": null
     },
     {
       "n": 85,
@@ -1018,10 +766,7 @@
       "ou": "Critères, Tests",
       "citation": "rouge avant et vert après",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": false,
-        "raison": "11 cas des trois nouveaux fichiers sont déjà verts sur le code d'avant le lot (mesuré cas par cas) : ils gardent un comportement à conserver (contrôles de raf done, drop, comptes, lot ordinaire, pre-push), qui ne peut pas être rouge avant ; les autres cas sont rouges avant et verts après"
-      }
+      "rendu": null
     },
     {
       "n": 86,
@@ -1030,10 +775,7 @@
       "ou": "Critères, Tests",
       "citation": "C1 et C3 joués sur un plan réel réduit (ol-companion L249)",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": false,
-        "raison": "fiche demandant ol-companion L249, consigne du run demandant de ne lire que dans ce dossier : joué sur le lot réel L746 de cadence (test/recurrent-commun-l1290.ts), même `every: 30` ; choix laissé au lead (DÉCISION-LEAD du dernier commit)"
-      }
+      "rendu": null
     },
     {
       "n": 87,
@@ -1042,10 +784,7 @@
       "ou": "Critères, Tests",
       "citation": "C3 joués sur un plan réel réduit (ol-companion L249)",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": false,
-        "raison": "fiche demandant ol-companion L249, consigne du run demandant de ne lire que dans ce dossier : joué sur le lot réel L746 de cadence (test/recurrent-commun-l1290.ts), même `every: 30` ; choix laissé au lead (DÉCISION-LEAD du dernier commit)"
-      }
+      "rendu": null
     },
     {
       "n": 88,
@@ -1054,10 +793,7 @@
       "ou": "Hors périmètre",
       "citation": "Rétablir `raf did`",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/retraits-3-1-0-l1040.test.ts:37"
-      }
+      "rendu": null
     },
     {
       "n": 89,
@@ -1066,10 +802,7 @@
       "ou": "Hors périmètre",
       "citation": "toucher aux plans des autres dépôts",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "test/recurrent-commun-l1290.ts:10"
-      }
+      "rendu": null
     }
   ],
   "alertes": [

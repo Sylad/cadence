@@ -3,10 +3,11 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { causeDuRun } from '../../scripts/cause-du-run.mjs';
+import { causeDuRun, enBref } from '../../scripts/cause-du-run.mjs';
 import { veillerHorloge } from '../../scripts/horloge-machine.mjs';
 import { VARIABLE_PLAFOND } from '../../scripts/plafond-memoire.mjs';
 import { jouerCommandes } from '../src/run/rejeu.js';
+import { correctionFaite } from '../src/run/run.js';
 import { io } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
@@ -96,6 +97,32 @@ describe('L1127 — la porte de cadence run', () => {
   it('une commande qui écrit elle-même la phrase au milieu de sa sortie ne la fait pas dire par la cause', () => {
     const r = jouer([`echo "porte du run : ${INSTABLE} : cité"; echo fin; false`], worktree(), fausse([]));
     expect(causeDuRun({ etat: 'porte-rouge', detail: r.p.sortie })).toMatch(/^porte rouge sur /);
+  });
+
+  // Scénario de la revue de L1127 (défaut 1 ; pièce du lead, hors de ce dépôt) : la sortie rouge finit par la ligne de l'horloge ; le résumé du rouge au journal
+  // (« porte rouge (…) corrigée par la session », correctionFaite) en prenait la dernière ligne et perdait le bilan du lanceur.
+  it('revue — enBref : le résumé du rouge finit par la dernière ligne de la commande, horloge instable, non surveillée ou stable', () => {
+    const [stable, instable, inconnue] = [fausse([]), fausse([2400]), fausse([], 'fil refusé')].map((v) => jouer(['sh gate.sh'], worktree(), v).p.sortie);
+    expect(instable!.split('\n').at(-1)).toContain(INSTABLE);
+    expect(inconnue!.split('\n').at(-1)).toContain('non surveillée');
+    expect(enBref(stable!)).toMatch(/^\$ sh gate\.sh … rouges non rejoués seuls \(L842\) : « sh gate\.sh » : lanceur non reconnu/); // la vraie dernière ligne d'un rouge de la porte du run
+    expect([enBref(instable!), enBref(inconnue!)]).toEqual([enBref(stable!), enBref(stable!)]);
+  });
+
+  it('revue — la ligne du journal « porte rouge (…) corrigée par la session » (correctionFaite) ne finit pas par l\'horloge', () => {
+    const [stable, instable, inconnue] = [fausse([]), fausse([2400]), fausse([], 'fil refusé')]
+      .map((v) => correctionFaite({ rouge: jouer(['sh gate.sh'], worktree(), v).p.sortie, message: 'fini : minuterie corrigée.', verte: true }));
+    expect(stable).toMatch(/^porte rouge \(\$ sh gate\.sh … rouges non rejoués seuls \(L842\) : .*\) corrigée par la session, porte verte ensuite ; la session : fini : minuterie corrigée\.$/);
+    expect(stable).not.toContain('horloge');
+    expect([instable, inconnue]).toEqual([stable, stable]);
+  });
+
+  it('revue — enBref : une sortie sans autre ligne que la commande et l\'horloge se résume à la commande ; une ligne qui cite l\'horloge sans être celle de la porte est gardée', () => {
+    const r = jouer(['false'], worktree(), fausse([2400]));
+    expect(r.p.sortie.split('\n').at(-1)).toContain(INSTABLE);
+    expect(enBref(r.p.sortie)).toBe(enBref(jouer(['false'], worktree(), fausse([])).p.sortie));
+    expect(enBref(`$ npx vitest run\nAssertionError: expected '${INSTABLE}' to be ''`)).toBe(`$ npx vitest run … AssertionError: expected '${INSTABLE}' to be ''`);
+    expect(enBref('')).toBe('');
   });
 
   it('aucune commande : aucune veille', () => {

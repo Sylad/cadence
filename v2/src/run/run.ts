@@ -13,7 +13,7 @@ import { ajouterSession, claudeVide } from '../session/environnement.js'; import
 import { aiguiller, avecPiecesALire, piecesDuRun, BRAS_COMPLET, BRAS_LEGER, chemin, modeleRun, referencesDuDepot } from './aiguillage.js';
 import { departDuLot, depotPrincipal, noterDossierRuns, lignePasses, modeleDit, numeroCorrection, PASSE_FABLE, runsDuLot, type Passe, type Revue } from './escalade.js';
 import { champsDepart, correctionAuPlafond, rougeARepondre, type Plafond } from '../../../scripts/plafond-escalade.mjs'; // plafond de coût du lot avant Fable
-import { citer, heureLocale, nomLimite, reconnaitreQuota, type Quota } from './quota.js'; import { champsSansIntegration, laisserCible } from '../../../scripts/sans-integration-run.mjs'; import { ecrireEtat } from '../../../scripts/cause-du-run.mjs'; // L1123 ; L1137 : cause d'arrêt
+import { citer, heureLocale, nomLimite, reconnaitreQuota, type Quota } from './quota.js'; import { champsSansIntegration, laisserCible } from '../../../scripts/sans-integration-run.mjs'; import { ecrireEtat, enBref } from '../../../scripts/cause-du-run.mjs'; // L1123 ; L1137 : cause d'arrêt
 import { causeSession, ligneCause } from '../trace.js'; import { echecOuReprise, lignesReprisesApi, type EtatApi } from '../../../scripts/reprise-api.mjs'; // erreur d'API passagère, la même session reprise
 import { arreterGroupe, dansGroupe, dormir, type AvecGroupe } from '../processus.js'; import { lecture, type Lecture } from '../../../scripts/pieces-run.mjs';
 import { CONSIGNE_FINI, garderRapport, noterReponse, noterTravail, origineRapport, reprendreTravail, type EtatRapport } from '../rapport.js';
@@ -267,8 +267,7 @@ function regenererRun(e: Etat, out: (l: string) => void): { ok: boolean; sortie:
 /** Les commits du run sous ces trailers (régénération, gel du formatage) arrivés sur la cible (relus à l'intégration : un commit retiré avant un rebase n'y est plus). */
 const regenerations = (e: Etat, ...cles: string[]) => essaiGit(e.worktree, 'log', `--format=%h%x09%(trailers:${cles.map((c) => `key=${c}`).join(',')},valueonly)`, `${e.base}..HEAD`).stdout
   .split('\n').map((l) => l.split('\t')).filter(([, v]) => v?.trim() === e.id).map(([h]) => h);
-const enBref = (sortie: string) => { const l = sortie.split('\n').map((x) => x.trim()).filter(Boolean); return l.length > 1 ? `${l[0]} … ${l.at(-1)}` : l[0] ?? ''; };
-const correctionFaite = (c: Correction) => `porte rouge (${enBref(c.rouge)}) corrigée par la session, porte verte ensuite${c.message ? ` ; la session : ${c.message}` : ''}`;
+export const correctionFaite = (c: Correction) => `porte rouge (${enBref(c.rouge)}) corrigée par la session, porte verte ensuite${c.message ? ` ; la session : ${c.message}` : ''}`;
 const correctionVerte = (e: Etat, c: Correction | undefined, out: (l: string) => void) => { if (c) { c.verte = true; sauver(e); out(correctionFaite(c)); } };
 const conflitResolu = (e: Etat, c: Conflit) => `conflit au rebase sur ${e.cible} (${c.sur.slice(0, 7)}) résolu par la session, fichiers : ${c.fichiers.join(', ')}`
   + `${c.message ? ` ; la session : ${c.message}` : ''}`;

@@ -71,11 +71,13 @@ export async function tryRemote(
   const lines: string[] = [];
   const horloge = suivreHorloge(`verify --gate ${short}, hôte ${host}`, await gate.veillerHorloge()); // L1127 : l'horloge de l'hôte, pas celle d'ici
   try {
+    await horloge.mesurer();
     const { code, summary } = await play(async (cmd) => {
       const r = await gate.run(cmd, timeout);
       if (r.lost) throw new ConnectionLost();
+      await horloge.mesurer(); // revue L1127 : l'hôte ne mesure qu'à son pas (0,5 s) ou à la demande ; lue ensuite par `avant` et `rouge`
       return r;
-    }, (l) => lines.push(l), horloge);
+    }, (l) => lines.push(l), { ...horloge, avant: () => horloge.avant(out) }); // revue L1127 : l'alerte part avant la commande suivante, pas avec les lignes tenues
     for (const l of [...lines, summary]) out(l);
     return code;
   } catch (e) {

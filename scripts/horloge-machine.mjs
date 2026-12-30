@@ -80,14 +80,17 @@ export function veillerHorloge({ decalage } = {}) {
   };
 }
 
-/** La veille de l'hôte d'une porte déportée, en sh : /proc/uptime contre `date`, une ligne « saut <ms> » ou « inconnu <raison> ». Elle finit avec
- * son entrée standard, que cadence tient ouverte : cadence tué net (SIGKILL) ou la connexion coupée, `cat` finit et la boucle est tuée. Elle finit aussi
- * quand le worktree `dossier` (expression sh) est retiré. */
-export const scriptVeilleHote = (dossier) => `{ [ -r /proc/uptime ] || { echo "inconnu pas de /proc/uptime"; exit 0; }; p=; while [ -d ${dossier} ]; do `
-  + 'read -r a b < /proc/uptime; u=${a%.*}${a#*.}0; w=$(date +%s%3N); read -r a b < /proc/uptime; v=${a%.*}${a#*.}0; '
+/** La veille de l'hôte d'une porte déportée, en sh : /proc/uptime contre `date`, une ligne « saut <ms> » ou « inconnu <raison> ». Une mesure à chaque
+ * ligne lue : « t », le pas de la boucle, ou un numéro écrit par cadence sur l'entrée standard, auquel répond « mesure <numéro> » une fois la mesure
+ * prise (revue L1127 : sans cette dernière mesure, un saut dans le dernier pas avant un rouge n'était pas vu). Elle finit avec son entrée standard, que
+ * cadence tient ouverte : cadence tué net (SIGKILL) ou la connexion coupée, `cat` finit et la boucle aussi. Elle finit aussi quand le worktree `dossier`
+ * (expression sh) est retiré. */
+export const scriptVeilleHote = (dossier) => `{ { while [ -d ${dossier} ]; do echo t; sleep ${PAS_HOTE_S}; done; echo fin; } < /dev/null & t=$!; cat; kill $t 2>/dev/null; } | ( `
+  + '[ -r /proc/uptime ] || { echo "inconnu pas de /proc/uptime"; exit 0; }; p=; q=; while read -r l && [ "$l" != fin ]; do [ "$l" = t ] || q=$l; '
+  + 'read -r a b < /proc/uptime; u=${a%.*}${a#*.}0; w=$(date +%s%3N < /dev/null); read -r a b < /proc/uptime; v=${a%.*}${a#*.}0; '
   + 'case "$w" in ""|*[!0-9]*) echo "inconnu date sans millisecondes"; exit 0;; esac; '
   + `if [ $((v - u)) -le ${MESURE_HOTE_MAX_MS} ]; then d=$((w - u)); if [ -z "$p" ]; then echo veille; else s=$((d - p)); `
-  + `if [ $s -ge ${SAUT_MIN_MS} ] || [ $s -le -${SAUT_MIN_MS} ]; then echo "saut $s"; fi; fi; p=$d; fi; sleep ${PAS_HOTE_S}; done; } < /dev/null & v=$!; cat > /dev/null; kill $v 2>/dev/null`;
+  + `if [ $s -ge ${SAUT_MIN_MS} ] || [ $s -le -${SAUT_MIN_MS} ]; then echo "saut $s"; fi; fi; p=$d; [ -z "$q" ] || { echo "mesure $q"; q=; }; fi; done )`;
 
 export const AUCUNE_MESURE = 'aucune mesure reçue';
 
@@ -100,6 +103,9 @@ export function lireVeilleHote(sortie) {
   return { sauts, inconnu: inconnu ?? (lignes.includes('veille') ? null : AUCUNE_MESURE) };
 }
 
+/** Le numéro de la dernière mesure demandée que l'hôte a rendue (« mesure <numéro> », ligne entière), 0 si aucune. */
+export const mesureRendue = (sortie) => Math.max(0, ...sortie.split('\n').slice(0, -1).map((l) => /^mesure (\d+)$/.exec(l.trim())).map((m) => (m ? Number(m[1]) : 0)));
+
 const INSTABLE = 'horloge de la machine instable';
 const enSecondes = (ms) => `${ms > 0 ? '+' : '−'}${(Math.abs(ms) / 1000).toFixed(1).replace('.', ',')} s`;
 const DITS_MAX = 5;
@@ -111,7 +117,7 @@ function constat(sauts) {
 }
 
 /** Ce qu'une porte dit de l'horloge : `avant(out)`, avant une commande, au premier saut vu ; `rouge()`, à côté d'un rouge (excusé au rejeu compris), la
- * ligne ou '' ; `sous(sortie, out)`, la même dite par `out` et ajoutée en dernière ligne d'une sortie rouge ('' : commande verte) ; `fin()` arrête la veille. */
+ * ligne ou '' ; `mesurer()`, à attendre avant l'un et l'autre quand la veille ne mesure pas à la demande (hôte) ; `sous(sortie, out)`, la même dite par `out` et ajoutée en dernière ligne d'une sortie rouge ('' : commande verte) ; `fin()` arrête la veille. */
 export function suivreHorloge(qui, veille = veillerHorloge()) {
   let dit = false;
   const suivi = {
@@ -131,6 +137,7 @@ export function suivreHorloge(qui, veille = veillerHorloge()) {
       if (ligne) out(ligne);
       return ligne ? `${sortie}\n${ligne}` : sortie;
     },
+    mesurer: async () => { await veille.mesurer?.(); },
     fin: () => veille.arreter(),
   };
   return suivi;

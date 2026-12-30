@@ -1,5 +1,6 @@
 export const CAUSE_MAX: number;
 interface EtatCause { etat: string; detail?: string; cible?: string; integre?: string; perime?: { probleme: string }[]; cause?: string }
+export function enBref(sortie: string): string;
 export function causeDuRun(e: EtatCause): string | undefined;
 export function poserCause<E extends EtatCause>(e: E): E;
 export function noteCause(e: EtatCause, vu: string): string;

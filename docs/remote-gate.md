@@ -161,12 +161,14 @@ ssh — even if the host cleanup then fails — and then sends the host a separa
 ## The clock of the host (L1127)
 
 The tests of a remote gate read the host's clock, so that is the one watched ([porte](porte.md#before-and-around-the-gate)): one more ssh, open while the commands
-run, compares `date` with `/proc/uptime` every half second. A jump of 200 ms or more is said before the next command and next to a red:
-`verify --gate 6b0d9aa, hôte build-box : horloge de la machine instable : …`. The verdict does not change. The commands wait for its first measure (10 s at most).
+run, compares `date` with `/proc/uptime` every half second, and once more each time cadence asks: before each command and after a red, cadence asks the host
+for a measure and waits for it (2 s at most), so a jump just before a red is seen. A jump of 200 ms or more is said before the next command and next to a red:
+`verify --gate 6b0d9aa, hôte build-box : horloge de la machine instable : …`. The line said before a command is printed at once, before the command starts on the
+host; the lines of the steps come with the verdict, as before. The verdict does not change. The commands wait for its first measure (10 s at most).
 The loop ends with the gate, or with its connection when cadence is killed.
 
-A host without `/proc/uptime` or whose `date` has no milliseconds (macOS), or a watch whose connection is lost or that ends early, is not watched, and a red says so:
-`horloge de la machine non surveillée (<cause>)`. The gate itself goes on. A jump in the last half second before a red can be missed.
+A host without `/proc/uptime` or whose `date` has no milliseconds (macOS), a watch whose connection is lost or that ends early, or a host that does not give
+the measure asked in 2 s, is not watched, and a red says so: `horloge de la machine non surveillée (<cause>)`. The gate itself goes on.
 
 ## Quoting and the sha
 

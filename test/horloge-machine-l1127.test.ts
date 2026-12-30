@@ -5,7 +5,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as attendre } from 'node:timers/promises';
-import { AUCUNE_MESURE, ligneHorloge, lireVeilleHote, mesurer, SAUT_MIN_MS, sautEntre, scriptVeilleHote, suivreHorloge, veillerHorloge } from '../scripts/horloge-machine.mjs';
+import { AUCUNE_MESURE, ligneHorloge, lireVeilleHote, mesureRendue, mesurer, SAUT_MIN_MS, sautEntre, scriptVeilleHote, suivreHorloge, veillerHorloge } from '../scripts/horloge-machine.mjs';
 import type { VeilleHorloge } from '../scripts/horloge-machine.mjs';
 import { readPorteConfig } from '../src/porte/porte-config.js';
 import { readVerifyConfig } from '../src/verify/verify-config.js';
@@ -158,9 +158,9 @@ function projet(test: string, extra = '', enPlace = false): { repo: string; sha:
   return { repo, sha: git(repo, 'rev-parse', 'HEAD') };
 }
 
-async function porte({ repo, sha }: { repo: string; sha: string }, horloge: () => VeilleHorloge, o: { fichiers?: string[]; env?: Record<string, string | undefined> } = {}) {
+async function porte({ repo, sha }: { repo: string; sha: string }, horloge: () => VeilleHorloge, o: { fichiers?: string[]; env?: Record<string, string | undefined>; vu?: (x: string) => void } = {}) {
   const l: string[] = [], cfg = join(repo, 'cadence.yaml');
-  const ctx = { repo, sha, config: readPorteConfig(cfg), verify: readVerifyConfig(cfg), out: (x: string) => l.push(x), horloge, ...(o.env ? { env: o.env } : {}) };
+  const ctx = { repo, sha, config: readPorteConfig(cfg), verify: readVerifyConfig(cfg), out: (x: string) => { l.push(x); o.vu?.(x); }, horloge, ...(o.env ? { env: o.env } : {}) };
   const code = o.fichiers ? await verifyTests(ctx, o.fichiers) : await verifyGate(ctx);
   return { code, l };
 }
@@ -271,7 +271,7 @@ describe.skipIf(!existsSync('/proc/uptime'))('L1127 — le script joué sur l\'h
     const enfants = () => readdirSync('/proc').filter((p) => /^\d+$/.test(p)).filter((p) => {
       try { return readFileSync(`/proc/${p}/stat`, 'utf8').split(') ')[1]!.split(' ')[2] === String(f.pid) && readFileSync(`/proc/${p}/cmdline`, 'utf8').startsWith('sh'); } catch { return false; }
     });
-    await expect.poll(() => [existsSync(dossier), enfants().length], { timeout: 5000 }).toEqual([false, 1]); // reste le sh qui attend la fin de l'entrée
+    await expect.poll(() => [existsSync(dossier), enfants().length], { timeout: 5000 }).toEqual([false, 2]); // restent le sh et son sous-shell, qui attendent la fin de l'entrée (cat) ; la boucle de mesure et son métronome ont fini
     f.stdin.end();
     await new Promise((r) => f.on('close', r));
   });
@@ -291,6 +291,98 @@ describe.skipIf(!existsSync('/proc/uptime'))('L1127 — le script joué sur l\'h
     const bin = tempDir();
     fauxDate(bin, 'echo 17336664003N');
     expect(lireVeilleHote(await hote(3000, bin))).toEqual({ sauts: [], inconnu: 'date sans millisecondes' });
+  });
+});
+
+/** Une vraie veille d'hôte, son script joué ici par sh comme le ferait ssh : entrée transmise, sortie suivie ; l'arrêt ferme l'entrée. */
+function veilleIci(dansPath: string): Promise<VeilleHorloge> {
+  return veilleHote((a) => new Promise((fini) => {
+    const f = spawn('sh', ['-c', a.script], { env: { ...process.env, PATH: `${dansPath}:${process.env.PATH}` }, stdio: ['pipe', 'pipe', 'inherit'] });
+    a.stdin.pipe(f.stdin);
+    f.stdout.on('data', (d: Buffer) => a.suivre(d.toString()));
+    a.arret.addEventListener('abort', () => f.stdin.end());
+    f.on('close', () => fini({}));
+  }), `"${tempDir()}"`);
+}
+
+describe.skipIf(!existsSync('/proc/uptime'))('revue L1127 — la mesure demandée à l\'hôte avant de lire ses sauts', () => {
+  // Scénario de la revue de L1127 (défaut 2 ; pièce du lead, hors de ce dépôt) : un saut posé 100 ms avant la lecture était manqué 17 fois sur 20, la boucle de
+  // l'hôte ne mesurant que toutes les 0,5 s.
+  it('un saut arrivé 100 ms avant la lecture est vu, à chaque essai, à toute phase du pas de 0,5 s', async () => {
+    const bin = tempDir(), saut = fauxDate(bin), v = await veilleIci(bin);
+    try {
+      for (let i = 1; i <= 8; i++) {
+        await attendre(70 * i); // la phase dans le pas de l'hôte change à chaque essai
+        writeFileSync(saut, String(i * VECU));
+        await attendre(100);
+        await v.mesurer!();
+        expect(v.sauts(), `essai ${i}`).toHaveLength(i);
+        expect(suivreHorloge('verify --gate abc1234, hôte machine', v).rouge()).toContain(`${INSTABLE} : l'heure murale a sauté ${i} fois`);
+      }
+      expect(v.inconnu()).toBeNull();
+    } finally { v.arreter(); }
+  });
+
+  it('horloge stable : la mesure demandée ne dit aucun saut, et rend vite', async () => {
+    const bin = tempDir();
+    fauxDate(bin);
+    const v = await veilleIci(bin), t = performance.now();
+    try {
+      for (let i = 0; i < 5; i++) await v.mesurer!();
+      expect(performance.now() - t).toBeLessThan(1500);
+      expect([v.sauts(), v.inconnu()]).toEqual([[], null]);
+    } finally { v.arreter(); }
+  });
+
+  it('un hôte qui ne rend pas la mesure demandée en 2 s : non surveillée, jamais stable ; surveillée dès qu\'il répond de nouveau', async () => {
+    const demandes: string[] = [];
+    let suivre = (_: string) => {};
+    const v = await veilleHote((a) => { suivre = a.suivre; a.stdin.on('data', (d: Buffer) => demandes.push(d.toString())); a.suivre('veille\n'); return new Promise(() => {}); }, '"/x"');
+    const t = performance.now();
+    await v.mesurer!();
+    expect(performance.now() - t).toBeGreaterThan(1900);
+    expect(demandes).toEqual(['1\n']);
+    expect(suivreHorloge('verify --gate abc1234, hôte machine', v).rouge()).toContain('horloge de la machine non surveillée (l\'hôte n\'a pas rendu la mesure demandée en 2 s)');
+    const suite = v.mesurer!();
+    suivre('mesure 1\nsaut 2400\nmesu'); // la réponse à l'ancienne demande, puis la nouvelle coupée en deux paquets
+    suivre('re 2\n');
+    await suite;
+    expect([v.inconnu(), v.sauts()]).toEqual([null, [VECU]]);
+  });
+
+  it('veille finie, ou hôte qui ne sait pas mesurer : rien n\'est demandé ni attendu', async () => {
+    const demandes: string[] = [], t = performance.now();
+    const finie = await veilleHote((a) => { a.stdin.on('data', (d: Buffer) => demandes.push(d.toString())); a.suivre('veille\n'); return Promise.resolve({ lost: true }); }, '"/x"');
+    const sans = await veilleHote((a) => { a.stdin.on('data', (d: Buffer) => demandes.push(d.toString())); a.suivre('inconnu date sans millisecondes\n'); return new Promise(() => {}); }, '"/x"');
+    await finie.mesurer!();
+    await sans.mesurer!();
+    expect(performance.now() - t).toBeLessThan(1000);
+    expect(demandes).toEqual([]);
+    expect([finie.inconnu(), sans.inconnu()]).toEqual(['connexion de la veille perdue', 'date sans millisecondes']);
+  });
+
+  it('une veille qui finit pendant l\'attente la termine', async () => {
+    let finir = (_: { lost?: boolean }) => {};
+    const v = await veilleHote((a) => { a.suivre('veille\n'); return new Promise((r) => { finir = r; }); }, '"/x"'), t = performance.now();
+    setTimeout(() => finir({ lost: true }), 100);
+    await v.mesurer!();
+    expect(performance.now() - t).toBeLessThan(1500);
+    expect(v.inconnu()).toBe('connexion de la veille perdue');
+  });
+
+  it('mesureRendue : la plus haute demande servie, ligne entière seulement ; les réponses ne sont ni des sauts ni une raison', () => {
+    expect(mesureRendue('veille\nmesure 2\nmesure 3\n')).toBe(3);
+    expect(mesureRendue('veille\r\nmesure 3\r\n')).toBe(3); // terminal en \r\n
+    expect(mesureRendue('veille\nmesure 3')).toBe(0); // pas encore finie : « mesure 31 » peut suivre
+    expect(mesureRendue('la mesure 3 de la veille\nmesure\nmesure x\nsaut 3\n')).toBe(0);
+    expect(mesureRendue('')).toBe(0);
+    expect(lireVeilleHote('veille\nmesure 1\nsaut 2400\nmesure 2\n')).toEqual({ sauts: [VECU], inconnu: null });
+  });
+
+  it('suivreHorloge : une veille sans mesure à demander (celle de cette machine) est lue telle quelle', async () => {
+    const s = suivreHorloge('porte du run', fausse([VECU]));
+    await s.mesurer();
+    expect(s.rouge()).toContain(INSTABLE);
   });
 });
 
@@ -321,6 +413,40 @@ describe.skipIf(!existsSync('/proc/uptime'))('L1127 — porte déportée : l\'ho
     expect(l.join('\n')).toMatch(new RegExp(`verify --gate ${p.sha.slice(0, 7)}, hôte machine : ${INSTABLE} : l'heure murale a sauté 1 fois \\(\\+2,\\d s\\)`));
     await expect.poll(() => orphelins(p.remote), { timeout: 5000 }).toEqual([]);
     expect(readdirSync(join(p.remote.home, '.cadence-gate')).length).toBe(1);
+  });
+
+  // Scénario de la revue de L1127 (défaut 2 ; pièce du lead, hors de ce dépôt) : le test fait sauter l'heure de l'hôte, attend 100 ms puis sort rouge.
+  it.each([['verify --gate', 'echo 2400 > "$FAKE_DIR/bin/saut"; sleep 0.1; sh gate.sh', '', undefined],
+    ['verify --tests', 'sh gate.sh', '  testReplay: \'echo 2400 > "$FAKE_DIR/bin/saut"; sleep 0.1; sh gate.sh; true {files}; exit 1\'\n', ['gate.sh']],
+  ] as const)('revue — %s : un saut de l\'hôte 100 ms avant le rouge est nommé sous le rouge', async (_, test, rejeu, fichiers) => {
+    const remote = fakeRemote(), p = { ...projet(test, `${rejeu}  gate:\n    host: machine\n`), remote, bin: join(remote.dir, 'bin') };
+    fauxDate(p.bin);
+    const { code, l } = await porte(p, ici, { env: p.remote.env, ...(fichiers ? { fichiers: [...fichiers] } : {}) });
+    expect(code).toBe(1);
+    const dites = horlogeDe(l).map((i) => l[i]!);
+    expect(dites, l.join('\n')).toHaveLength(1); // le saut n'était pas là avant la commande
+    expect(dites[0]).toMatch(new RegExp(`, hôte machine : ${INSTABLE} : l'heure murale a sauté 1 fois \\(\\+2,\\d s\\)`));
+    expect(horlogeDe(l)[0]).toBeGreaterThan(l.findIndex((x) => x.startsWith('✗ ')));
+  });
+
+  // Scénario de la revue (Codex, défaut 1) : l'heure saute pendant le build ; l'alerte doit sortir avant que les tests soient lancés sur l'hôte, pas
+  // rester avec les lignes des étapes, que la porte déportée tient jusqu'au verdict.
+  it('revue — un saut pendant le build est dit avant que la commande de tests soit lancée sur l\'hôte', async () => {
+    const remote = fakeRemote(), p = { ...projet('sleep 0.5; sh gate.sh', '  build: echo 2400 > "$FAKE_DIR/bin/saut"; sleep 0.1\n  gate:\n    host: machine\n'), remote, bin: join(remote.dir, 'bin') };
+    fauxDate(p.bin);
+    const lances: boolean[] = [], fini: boolean[] = [];
+    const { code, l } = await porte(p, ici, { env: p.remote.env, vu: (x) => {
+      if (!x.includes(INSTABLE)) return;
+      lances.push(p.remote.commands().some((c) => c.includes('sh gate.sh')));
+      fini.push(p.remote.commands().some((c) => c.includes('bin/saut')));
+    } });
+    expect(code).toBe(1);
+    expect(fini).toEqual([true, true]); // dite deux fois : après le build, puis sous le rouge
+    expect(lances).toEqual([false, true]);
+    const [avant, sous] = horlogeDe(l), rouge = l.findIndex((x) => x.startsWith('✗ '));
+    expect(l[avant!]).toMatch(new RegExp(`^verify --gate ${p.sha.slice(0, 7)}, hôte machine : ${INSTABLE} : l'heure murale a sauté 1 fois`));
+    expect(avant).toBeLessThan(rouge);
+    expect(sous).toBeGreaterThan(rouge);
   });
 
   it('un rouge plus rapide que l\'ouverture du ssh de la veille : l\'horloge est surveillée, le rouge n\'en dit rien', async () => {

@@ -52,6 +52,13 @@ function sansHorloge(corps) {
   return { corps: horloge ? corps.slice(0, -1) : corps, indice: horloge === 'instable' ? ' (vu aussi : horloge de la machine instable)' : '' };
 }
 
+/** La sortie rouge de la porte du run en une ligne, pour le journal (« porte rouge (…) corrigée par la session », run.ts) : sa commande et sa dernière
+ * ligne ; celle de l'horloge est écartée (revue L1127 : elle cachait la dernière ligne de la commande). */
+export const enBref = (sortie) => {
+  const l = sansHorloge(sortie.split('\n').map((x) => x.trim()).filter(Boolean)).corps;
+  return l.length > 1 ? `${l[0]} … ${l.at(-1)}` : l[0] ?? '';
+};
+
 /** La porte rouge : la commande rouge (« $ <commande> », première ligne de la sortie, rejeu.ts) et son échec — la ligne du plafond mémoire ou du signal
  * quand cadence l'a écrite, sinon le bilan du lanceur ou la dernière ligne de la sortie, la consigne de régénération et la ligne du rejeu écartées.
  * Une régénération rouge est dite telle : la même commande rouge à la porte ne donne pas la même cause. Sans « $ » (un refus écrit par cadence : verrou

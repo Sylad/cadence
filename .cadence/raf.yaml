@@ -8265,6 +8265,7 @@ lots:
       - { date: 2026-12-19, text: "Cause trouvée le 19-12 : la régression d'aether-b68 est un délai dépassé, pas un défaut du bras (preuve dans L1262). Le rouge d'aether-b68-court tient à une seule étape : 1270 s contre 557 s, alors que la même demande donnait 863 s contre 1033 s trois heures plus tôt ; non prouvé bruit, à remesurer avec --repetitions 2. Publier exige le banc complet vert (éclair d'abord) sur l'empreinte finale : après L1262 et les lots v2/ en cours." }
       - { date: 2026-12-19, text: rouvert (était done) }
       - { date: 2026-12-19, text: "Publiée le 19-12 à 14 h 26 (npm 3.3.0, gitHead 94fd8baea), installée à neuf et en service ; tickets #82 et #86 à #92 fermés." }
+      - { date: 2026-12-30, text: "30-12 14 h 50 : publication 3.4.0 refusée sans banc vert (simulation). Reportée au 31-12 dès 6 h : v2 change encore cet après-midi (L1290, L1294, L1301) et le banc vaut pour une version figée ; accord de Sylvain à demander sur le devis (D-68) ; le compte pro revient le 06-01." }
     started: 2026-12-19
     review: { date: 2026-12-19, verdict: "conforme — code-reviewer (Sonnet) du 19-12 sur 3279c553a, document seul : 5 critères tenus, 2 mineurs (L1170, L1172, L1175, L1182 aussi abandonnés, non nommés ; le détail 5 289 ms vient de la note de L1262, pas des rapports du banc)", commit: 3279c553a4a161b0fafa7c735b3594451f4c42fa, time: "12:33", instant: "2026-12-19T11:33:33.356Z" }
     finished: 2026-12-19

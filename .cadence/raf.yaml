@@ -8185,11 +8185,14 @@ lots:
       - { date: 2026-12-30, text: "issue #96 (ticket du compte pro que ce lot sert)" }
   - id: L1252
     title: "#97 (pro, D-99) : l'ux-reviewer mesure les chevauchements (boîtes englobantes de deux contrôles qui se coupent) et l'écart contour ↔ contrôles (contour d'un groupe qui passe sur une icône), avec une ligne par mesure dans son rapport ; vécu pro : 3 revues de conformité ont laissé un contour sur les icônes de mode"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-18
     notes:
       - { date: 2026-12-30, text: "issue #97 (ticket du compte pro que ce lot sert)" }
+    review: { date: 2026-12-30, verdict: "conforme : revue auto 58efc842b14a37d10118ce33b64087e94bbfa3a4 (.cadence/revues/cadence-L1252.md), reporté sur main d6e46690e", commit: d6e46690edc49b0504af872aa053ddd11500b887, time: "17:09", instant: "2026-12-30T16:09:30.889Z" }
+    started: 2026-12-30
+    finished: 2026-12-30
   - id: L1253
     title: "Pro (Sylvain côté pro, 18-12 16 h 04) : indice de performance dans la barre cadence-hud — un seul segment « livré auj. N · plus vieille demande Xh · rendement Y % », le détail dans le panneau (délai demande → livrée par D-n, rendement des runs du jour, passes et revues du lot vivant rouge dès 3, places vides et attente du lead, charge / cœurs)"
     status: todo

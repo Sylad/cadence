@@ -7310,6 +7310,7 @@ lots:
     created: 2026-12-11
     notes:
       - { date: 2026-12-30, text: "Couvre aussi L1188 (--abandon avec raison), 30-12." }
+      - { date: 2026-12-30, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : toute réponse à une maquette suivie d'un commit vaut-elle validation pour les runs suivants, même « non, refais tout » ? Recommandation : oui, comme aujourd'hui (aucun texte libre n'est interprété) ; le brief dit que la demande l'emporte si elle conteste la maquette." }
   - id: L1139
     title: "Un run lancé dans un worktree se rattache à son dépôt principal (git-common-dir) : la salle, cadence suivant et toute revue le nomment par son dépôt, jamais par le dossier. Vécu 11-12 : 2 REVUE-ÉCHEC du moteur (L1126/t2, N0) sur des runs du lead dans .bb-…-t1/-lead. Mesure : 0 run nommé d'après son dossier."
     status: todo

@@ -42,6 +42,18 @@ const CALAGE = `(() => { const a = document.querySelector('#chaine .st.on .pb>sp
 const xA = (ms: number) => `(() => { const s = document.querySelector('#chaine .st.on .pb>span'), a = s.getAnimations()[0]; a.pause(); a.currentTime = ${ms};
   return parseFloat(getComputedStyle(s).backgroundPositionX); })()`;
 
+/**
+ * De combien les rayures ont avancé vers la droite entre deux positions, modulo le motif de 20 px : une position qui passe la fin du motif revient
+ * à zéro (17,3 px puis 1,3 px), c'est la même avance de 4 px.
+ */
+const avance = (x0: number, x1: number) => ((x1 - x0) % 20 + 20) % 20;
+/**
+ * Attend dans la page que `cond` soit vraie, `ms` au plus. Le délai est un minuteur de la page, pas son horloge : l'attente de salle-navigateur.ts
+ * (`performance.now() - t0 > 5000`) ne finit jamais sous une horloge posée, un rendu manqué y attendrait le délai du test sans dire ce qu'il attend.
+ */
+const rendue = (cond: string, ms = 5_000) => `new Promise((ok, ko) => { let fini = false; const fin = setTimeout(() => { fini = true; ko(new Error('attente : ${cond}')); }, ${ms});
+  (function f() { if (${cond}) { clearTimeout(fin); ok(true); } else if (!fini) requestAnimationFrame(f); })(); })`;
+
 describe('L1210 la règle (sans navigateur)', () => {
   const css = readFileSync(join(import.meta.dirname, '..', 'templates', 'salle', 'salle.css'), 'utf8');
   it('un motif carré de 20 px qui avance de 20 px en 1,5 s : la boucle se raccorde à elle-même ; la durée est celle de salle.js', () => {
@@ -59,7 +71,29 @@ describe.skipIf(!AVEC_CHROME)('L1210 les rayures de la phase en cours, dans un v
     for (const b of barres) expect(b, b.etat).toEqual(b.etat === 'on' ? { etat: 'on', nom: 'rayures', joue: 'running' } : { etat: b.etat, nom: 'none', joue: 'aucune' });
     // 300 ms de temps de l'animation (posés, pas attendus) : 20 px × 300 / 1 500 = 4 px vers la droite
     const x0 = await n.eval<number>(xA(3_000)), x1 = await n.eval<number>(xA(3_300));
-    expect(x1 - x0).toBeCloseTo(4, 1);
+    expect(avance(x0, x1)).toBeCloseTo(4, 1);
+  }, 60_000);
+
+  // Revue L1270 du 29-12 (cadence-L1270.md, balayage : première vue retardée de 0 à 1 400 ms) : « rouge quand la première vue arrive après (ms) : 1000 1100
+  // 1200 1300 1400 … expected -15.999967 to be close to 4 ». La chaîne rendue à 1 200 ms ou plus dans le motif (délai --phase), les 300 ms passent la fin
+  // du motif : x revient de 17,3 à 1,3 px. Le moment du rendu est posé ici (l'horloge de la page que lit salle.js), de chaque côté de ce retour.
+  // L'horloge reste posée jusqu'à la dernière lecture : remise plus tôt, la relecture de la page (toutes les 5 s) pouvait réécrire la chaîne à l'heure réelle.
+  it.each([0, 1_199, 1_200, 1_300, 1_499])('les rayures avancent de 4 px en 300 ms quand la chaîne est rendue à %i ms dans le motif', async (phase) => {
+    const { n, serveur } = await pageDeVues(1440, vue(), fermer);
+    const vues = await n.eval<number>(`(performance.now = () => 3_000 + ${phase}, window.salleEtat().vues)`);
+    serveur.pousser(vue());
+    await n.eval(rendue(`window.salleEtat().vues > ${vues}`));
+    expect(await n.eval(`document.querySelector('#chaine').style.getPropertyValue('--phase')`)).toBe(`${-phase}ms`); // la chaîne a bien été rendue à ce moment
+    const x0 = await n.eval<number>(xA(3_000)), x1 = await n.eval<number>(xA(3_300));
+    expect(x0).toBeCloseTo(20 * phase / 1_500, 1); // et l'animation y est : sans elle, le cas ne passerait pas la fin du motif
+    expect(avance(x0, x1)).toBeCloseTo(4, 1);
+    expect(await n.eval('performance.now()'), 'l’horloge posée a tenu jusqu’à la dernière lecture').toBe(3_000 + phase);
+  }, 60_000);
+
+  it('sous l’horloge posée, une vue qui n’est jamais rendue est dite à son délai (minuteur de la page, pas son horloge)', async () => {
+    const { n } = await pageDeVues(1440, vue(), fermer);
+    await n.eval('void (performance.now = () => 3_000)');
+    await expect(n.eval(rendue('window.salleEtat().vues > 99', 50))).rejects.toThrow('attente : window.salleEtat().vues > 99');
   }, 60_000);
 
   it('la chaîne réécrite (vue neuve, relecture) reprend les rayures à la phase de l’horloge : aucun saut à zéro', async () => {

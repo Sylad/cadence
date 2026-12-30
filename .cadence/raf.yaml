@@ -8562,12 +8562,15 @@ lots:
     finished: 2026-12-30
   - id: L1297
     title: "Salle des machines : affichages faux — runs morts de la veille montrés « bloqué depuis 14 h », vieilles questions comptées « ? 6 », « intégrés seuls » 55 au lieu de 19, places 2 et 1 au lieu de 4 et 2, noms de lots réduits à « … » (capture de Sylvain, 30-12 13 h 16, D-134)"
-    status: todo
+    status: done
     estimate: 0.5
     visible: true
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : à partir de quel âge une question sans réponse n'est-elle plus vivante ? Recommandation : 14 jours (les questions de 6 à 12 jours comptent toujours, L1189)" }
+    review: { date: 2026-12-30, verdict: "conforme : revue auto 5f95318d9061bdb996d664fb126cb2783694c150 (.cadence/revues/cadence-L1297.md), reporté sur main a50bc7d75", commit: a50bc7d755043580362d33d4bb3a9e8673f95c80, time: "19:51", instant: "2026-12-30T18:51:04.030Z" }
+    started: 2026-12-30
+    finished: 2026-12-30
   - id: L1298
     title: "Salle des machines : les chiffres de la version enrichie (D-134) — lots intégrés, conformes du premier coup, délai lancement → intégration, attente de relecture, étapes du jour, 14 jours, par projet, mises en ligne ; complément facultatif par commande (places, température, file) ; la page ne change pas"
     status: done

@@ -275,8 +275,10 @@ export const listePerimeAuLancement = (e) => {
 /**
  * --liste : `interrompu`, un run dont la session se reprend par --reponse (en-cours, processus mort) ; `note`, le geste d'un run arrêté pendant son
  * lancement, avant toute session (L1061), au lieu d'un « reprendre : --reponse » vers une session qui n'existe pas. `vu` : l'état vu (etatVu).
+ * Un run clos ne se reprend plus, quel que soit l'état où il a été clos (L1188).
  */
 export function repriseListe(e, vu) {
+  if (e.clos) return { interrompu: false, note: '' };
   const lancement = vu === 'interrompu' && e.lancement === true;
   return { interrompu: vu === 'interrompu' && !lancement, note: lancement ? noteLancementInterrompu(e) : '' };
 }

@@ -19,6 +19,8 @@ usage :
   cadence run --clore <id>               clôt un run fini, intégré ou non : archive la tête de sa branche et le HEAD de son worktree (refs/cadence/archive/), puis
                                          retire la branche, et le dossier du worktree seulement s'il est propre (sinon il reste, et la commande le dit)
                                          L767 : un run interrompu, en attente ou en quota sans processus, dont la tête est sur la cible, se clôt aussi
+  cadence run --clore <id> --abandon "<raison>"   clôt aussi un run interrompu, en attente ou en quota, sans processus, qui n'a plus d'objet (L1188) ;
+                                         la raison est gardée, --liste la dit ; en attente, lot clos au plan : --clore <id> suffit (L1242)
   cadence run --archives                 les archives posées par --clore, et la commande git qui en refait une branche
   cadence run --purger [--dry-run]       retire les fichiers (état, verrou, captures, question, réglages, journal --fond) des runs intégrés ou clos depuis
                                          plus de run.purgeAfterDays jours (cadence.yaml, 14 par défaut), worktree absent ; --dry-run liste sans retirer (L767)

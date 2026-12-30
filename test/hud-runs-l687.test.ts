@@ -49,6 +49,9 @@ it('L687 R1 — le collecteur rend les runs à montrer avec leur état : vivant 
     etat(dir, 'integre-vieux', { etat: 'integre' }, 40 * 60_000);
     etat(dir, 'rouge', { etat: 'porte-rouge' }, 2 * 3600_000);
     etat(dir, 'oublie', { etat: 'echec' }, 13 * 3600_000);
+    // L1138 : une question d'un run clos (cadence run --clore) ne se montre plus ; la même sans `clos` reste
+    etat(dir, 'clos', { etat: 'attente', detail: 'Quel port ?', clos: { date: '2026-12-30T10:00:00.000Z', cible: 'main', tete: '', integre: false, archives: [], abandon: 'relancé autrement' } });
+    etat(dir, 'question', { etat: 'attente', detail: 'Quel port ?' });
     writeFileSync(join(dir, 'illisible.json'), '{');
     try {
       const run = spawnSync('python3', ['-I', '-c', COLLECTOR], { encoding: 'utf8', cwd, env: { ...process.env, CADENCE_HOME: home } });
@@ -57,7 +60,7 @@ it('L687 R1 — le collecteur rend les runs à montrer avec leur état : vivant 
       // le créneau (L710) ne compte que le run inscrit qui joue
       expect(out.runs.map(r => r.id)).toEqual(['joue']);
       const byId = Object.fromEntries(out.shownRuns.map(r => [r.id, r]));
-      expect(Object.keys(byId).sort()).toEqual(['attend', 'integre-frais', 'joue', 'mort', 'rouge']);
+      expect(Object.keys(byId).sort()).toEqual(['attend', 'integre-frais', 'joue', 'mort', 'question', 'rouge']);
       // les vivants d'abord
       expect(out.shownRuns.slice(0, 2).map(r => r.id).sort()).toEqual(['attend', 'joue']);
       expect(byId.joue).toMatchObject({ etat: 'en-cours', role: 'session', lot: 'L687', modele: 'opus', cout: 0.5, titre: 'L1 — run joue' });

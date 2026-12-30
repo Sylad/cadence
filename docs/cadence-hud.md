@@ -367,7 +367,7 @@ Livré aujourd'hui · 2
 - **Header**: the time of the last reading and the slots taken on the applied cap, as the band reads them from the registry (live `cadence run`s and the
   lead's sessions not yet expired, `cadence lead plafond`).
 - **À toi** comes first: each decision that waits for the person, framed with a hand (never the colour alone) with its project, its lot and since when.
-  A run's question (state `attente`), a run handed back (failure, conflict, red gate…), the UX verdict of a visible lot once its run is integrated (only
+  A run's question (state `attente`; one of more than 48 h whose lot is closed in the plan is no longer shown, L1188), a run handed back (failure, conflict, red gate…), the UX verdict of a visible lot once its run is integrated (only
   while `lead.ux` of the folder's `cadence.yaml` is `human`, the default), a failed delivery (the journal of `cadence deliver`, L412), a lot « à décider »
   (title or note, as the draw rule of the tour). Its buttons put a draft in the prompt box (`Verdict UX de UXW-41 (maritime) : conforme`…): nothing is sent
   or run without the person. With nothing waiting, one line: `✋ Rien ne t'attend`. The decisions of the requests registry are lot L889 (tab B).

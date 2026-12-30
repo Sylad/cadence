@@ -363,7 +363,9 @@ The full tour ends with `salon : on (lead.salon ; …)` while the key is on, and
    the `.cadence-run/` folders next to the projects, with the first text line of its question (a longer question adds the path of the run's
    state file, key `detail`) and the command that answers it from the lead's folder
    (`question alpha:L7 (run r1, question posée) : Garder l'ancien format ? — cd alpha && cadence run --reponse r1 "…"`); then the questions
-   the engine raised on its machines and that are still open (`question beta:B2 (moteur) : quel port ?`), one line per lot;
+   the engine raised on its machines and that are still open (`question beta:B2 (moteur) : quel port ?`), one line per lot; last, a question
+   whose lot is `done` in the plan, no longer open but still to close (L1242):
+   `question périmée : lot clos, clos:L1126 (run r-clos) — cd clos && cadence run --clore r-clos` (on another machine, the line names it);
 3. the lines of the engine **addressed to the lead** not yet said read: a gap signalled (`moteur 10:02 UTC : ⚠ trou de 25 min sur dark : …`),
    a lot finished (`FINI`), a review of the engine handed back (`REVUE alpha:L12 : non conforme → …`, L1167/t2), a lot integrated or handed back (`INTÉGRÉ …`, `SUITE … au lead`, L1167/t4), a launch refused or doubtful, a recovery that failed; then `moteur : lu → cadence lead tour --court --lu 42`.
    **Reading consumes nothing**: the position in the engine's journal (`salon.json` in `CADENCE_HOME`) only moves with `--lu <n>`, which

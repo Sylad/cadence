@@ -9,6 +9,7 @@ import { listePlafond } from '../../../scripts/plafond-escalade.mjs';
 import { listeConnexion } from '../../../scripts/connexion-run.mjs';
 // REPRENABLES : un run qui vit ou se reprend (--reponse) n'est ni « intégré à la main » ni clos, sauf sans processus vivant et sa tête déjà sur la cible.
 import { listePerimeAuLancement, refusTenuSansSession, REPRENABLES, vuReprise, vuSousVerrou } from '../../../scripts/environnement-run.mjs';
+import { ditAbandon, jugerCloture, listeClos } from '../../../scripts/abandon-run.mjs'; // L1188
 import { etatAReviser } from '../../../scripts/sans-integration-run.mjs';
 
 export const ARCHIVES = 'refs/cadence/archive/';
@@ -83,10 +84,7 @@ const renduAuLancement = (e: Etat): string | null => listePlafond(e) ?? listePer
 
 /** L'état que --liste montre, et pour un run fini non intégré le nombre de ses commits absents de la cible. */
 export function etatListe(e: Etat, vu = etatVu(e)): { etat: string; absents?: string } {
-  if (e.clos) {
-    const quand = `clos le ${e.clos.date.slice(0, 10)}`, etait = `était ${e.etat}${e.clos.restes?.length ? ` ; ${e.clos.restes.join(' ; ')}` : ''}`;
-    return { etat: e.clos.integre ?? !e.clos.force ? `integre a la main (${e.cible} = ${e.clos.cible.slice(0, 7)}), ${quand} (${etait})` : `${quand} sans intégration, travail archivé : cadence run --archives (${etait})` };
-  }
+  if (e.clos) return { etat: listeClos({ ...e, clos: e.clos }) };
   const plafond = renduAuLancement(e); // rendu au plafond dès son lancement, refusé pour son environnement ou sa connexion (L922) : ni branche ni worktree
   if (plafond) return { etat: plafond };
   if (vu === 'integre' || vu === 'en-cours') return { etat: vu };
@@ -99,14 +97,16 @@ export function etatListe(e: Etat, vu = etatVu(e)): { etat: string; absents?: st
 }
 
 /** cadence run --clore <id> : archive chaque tête connue du run, vérifie les archives, puis retire la branche et, s'il est propre, le dossier du worktree.
- * Intégré ou non, le run est clos : rien de ce qui est retiré n'est perdu. Refusé pour un run qui se reprend, et quand une archive ne peut pas être posée. */
-export function clore(e: Etat, out: (l: string) => void, p: ReturnType<typeof occupantRun>): number {
+ * Intégré ou non, le run est clos : rien de ce qui est retiré n'est perdu. Refusé pour un run qui se reprend (sauf abandon, L1188), et sans archive posée. */
+export function clore(e: Etat, out: (l: string) => void, p: ReturnType<typeof occupantRun>, abandon?: string, raf?: string): number {
   const refus = (r: string) => { out(`cadence run --clore ${e.id} refusé : ${r}`); return 1; };
   if (e.clos) { out(`cadence run ${e.id} : déjà clos le ${e.clos.date.slice(0, 10)}`); return 0; }
   const vu = vuSousVerrou(e, p, etatVu); // `p` : le porteur du verrou ; null : il est à --clore (cli.ts), aucun processus ne joue ce run
   if (vu === 'integre') return refus('intégré par cadence run, son worktree et sa branche sont déjà retirés');
   // Un run qui se reprend se clôt seulement quand aucun processus ne le tient et que sa tête est déjà sur la cible (intégré à la main)
-  if (p || (REPRENABLES.includes(vuReprise(e, vu)) && !integration(e).integre)) return refus(refusTenuSansSession(e.id, p, `le run est ${vu}${p ? ` (processus ${p.pid})` : ''} : il se reprend (cadence run --reponse ${e.id} "…") ou s'attend, il ne se clôt pas`));
+  const reprend = REPRENABLES.includes(vuReprise(e, vu)), surCible = integration(e).integre;
+  const { raison, refus: tenu } = jugerCloture(e, { vu, p, reprend, surCible, abandon, raf });
+  if (tenu) return refus(refusTenuSansSession(e.id, p, tenu));
   arreterEtDire(e.id, out); // un run tué peut laisser sa session ou un serveur ; aucun processus ne tient le run
   let wt: ReturnType<typeof worktreeConnu>, tetes: Tete[];
   try {
@@ -122,8 +122,9 @@ export function clore(e: Etat, out: (l: string) => void, p: ReturnType<typeof oc
   if (!existsSync(e.worktree)) oublierReglages(e.worktree);
   const etat = JSON.parse(readFileSync(e.fichier, 'utf8')) as Etat;
   etat.clos = { date: new Date().toISOString(), cible: i.cible, tete: tetes[0]?.sha ?? '', integre: i.integre, archives: tetes.map((t) => t.ref), ...(restes.length ? { restes } : {}) };
+  if (raison) etat.clos.abandon = raison;
   sauver({ ...etat, fichier: e.fichier }); // écriture atomique : un lecteur concurrent ne lit jamais un état vide
-  out(`cadence run ${e.id} : clos — ${i.integre ? `sa tête est sur ${e.cible} (${i.cible.slice(0, 7)})` : `non intégré, commits absents de la cible : ${i.absents}`} ; `
+  out(`cadence run ${e.id} : clos — ${ditAbandon(raison, abandon)}${i.integre ? `sa tête est sur ${e.cible} (${i.cible.slice(0, 7)})` : `non intégré, commits absents de la cible : ${i.absents}`} ; `
     + `archives : ${tetes.map((t) => `${t.ref} (${t.sha.slice(0, 7)})`).join(', ') || 'aucune, aucune tête connue'} ; ${restes.join(' ; ') || 'worktree et branche retirés'} ; `
     + 'les retrouver : cadence run --archives');
   return 0;

@@ -190,6 +190,32 @@ test('A2 — « À toi » vient en premier : la question du run, le verdict UX, 
   await ui.unmount()
 })
 
+test('L1188 — question de plus de 48 h dont le lot est clos au plan : hors de « À toi », la ligne du lot dit la clôture ; à 48 h, lot ouvert ou plan illisible, elle reste', async ($, on) => {
+  const q = (vu: string) => ok({ runs: [run({ id: '3', repo: '/srv/p/cadence', lot: 'L888', etat: 'attente', portes: [], question: 'Quel nom ?', debut: at(8, 0, 1), vu })], leadUx: 'lead' })
+  const clos = ok([{ project: 'cadence', lots: [], closed: [{ id: 'L888', finished: '2026-12-02' }] }])
+  const ouvert = ok([{ project: 'cadence', lots: [{ id: 'L888', title: 'Panneau', status: 'doing', after: [] }] }])
+  const vieille = new Date(NOW - 48 * 3600_000 - 60_000).toISOString(), jeune = new Date(NOW - 48 * 3600_000 + 60_000).toISOString()
+  const setup: Setup = { runs: q(vieille), tour: clos }
+  const s = await session($, on, setup)
+  await s.hud('panneau')
+  const lu = async (over: Setup) => {
+    Object.assign(setup, over)
+    await s.advance(60_000)
+    return joined(await s.draw())
+  }
+  const t = joined(await s.draw())
+  expect(t).toContain("✋ Rien ne t'attend")
+  expect(t).not.toContain('Répondre à la question')
+  expect(t).toContain('Attend : la clôture du run (question périmée : lot clos) depuis le 30-11')
+  for (const over of [{ runs: q(vieille), tour: ouvert }, { runs: q(vieille), tour: { exitCode: 1, stdout: '', stderr: 'illisible' } }]) {
+    const reste = await lu(over)
+    expect(reste).toContain('✋ Répondre à la question du run · cadence L888')
+    expect(reste).toContain('Attend : ta réponse à la question du run')
+  }
+  // la lecture suivante est 1 min plus tard à chaque fois : la question « jeune » a encore moins de 48 h
+  expect(await lu({ runs: q(new Date(Date.parse(jeune) + 5 * 60_000).toISOString()), tour: clos })).toContain('✋ Répondre à la question du run · cadence L888')
+})
+
 test('A2 — les boutons posent un brouillon dans la saisie, rien n’est envoyé', async ($, on) => {
   const s = await session($, on)
   await s.hud('panneau')

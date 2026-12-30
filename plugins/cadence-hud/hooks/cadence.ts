@@ -222,6 +222,12 @@ export const chainOfLot = (v: LotVivant, delivering: ReadonlySet<string> | null,
 
 type Wait = [what: string, since: string | null]
 
+/** L1188 : une question plus ancienne, sur un lot que le plan dit clos (done), n'est plus à la personne : c'est le run qui reste à clore. */
+export const QUESTION_PERIMEE_MS = 48 * 3600_000
+/** Le plan non lu, ou le lot encore ouvert : `closed` est absent et la question reste. */
+const questionPerimee = (v: LotVivant, now: number): boolean =>
+  v.closed !== undefined && v.runs.at(-1)!.etat === 'attente' && now - Date.parse(v.runs.at(-1)!.vu) > QUESTION_PERIMEE_MS
+
 /** Ce qu'attend un lot dont une étape est rouge : la personne (run ou porte), une correction, une nouvelle livraison. */
 const RED_WAIT: Record<ChainStageName, (v: LotVivant, last: RunEtat) => Wait> = {
   Run: (_v, last) => [`ta décision (run ${runStateFr(last.etat)})`, last.vu],
@@ -247,8 +253,9 @@ const reviewWait = (v: LotVivant, code: boolean, ux: boolean): Wait => {
   return [`${what} (passe ${Math.max(1, integrated.length)})`, integrated.at(-1)?.vu ?? null]
 }
 
-const waitOf = (v: LotVivant, chain: readonly ChainStage[]): Wait => {
+const waitOf = (v: LotVivant, chain: readonly ChainStage[], now: number): Wait => {
   const last = v.runs.at(-1)!
+  if (questionPerimee(v, now)) return ['la clôture du run (question périmée : lot clos)', last.vu]
   const red = chain.find(s => s.state === 'red')
   if (red) return RED_WAIT[red.name](v, last)
   const current = (name: ChainStageName) => chain.find(s => s.name === name)?.state === 'current'
@@ -261,7 +268,7 @@ const waitOf = (v: LotVivant, chain: readonly ChainStage[]): Wait => {
 
 /** Ce que le lot attend et depuis quand, son sha livrable : « Attend : 2 revues (passe 2) depuis 11 h 05 · livrable 7108df7 ». */
 export const attenteOf = (v: LotVivant, chain: readonly ChainStage[], now: number): string => {
-  const [what, since] = waitOf(v, chain)
+  const [what, since] = waitOf(v, chain, now)
   const when = depuis(since, now)
   const sha = v.runs.filter(r => r.etat === 'integre').at(-1)?.integre
   return `Attend : ${what}${when ? ` ${when}` : ''}${sha ? ` · livrable ${sha.slice(0, 7)}` : ''}`
@@ -366,9 +373,14 @@ const lotView = (v: LotVivant, chain: ChainStage[], now: number): LotView => {
 type Chained = { v: LotVivant; chain: ChainStage[] }
 const lastOf = (v: LotVivant): RunEtat => v.runs.at(-1)!
 
-/** « À toi » : les questions et les runs rendus des lots vivants, les verdicts UX qui attendent la personne, les livraisons en échec, les lots à décider. */
-const aToiInputOf = (chains: readonly Chained[], leadUx: 'human' | 'lead', board: CadenceBoard | null, tour: LotsBoard | null): AToiInput => ({
-  questions: chains.filter(({ v }) => lastOf(v).etat === 'attente').map(({ v }) => ({ project: v.project, lot: v.lot, run: lastOf(v).id, question: lastOf(v).question, since: lastOf(v).vu })),
+type Boards = { leadUx: 'human' | 'lead'; board: CadenceBoard | null; tour: LotsBoard | null }
+
+/** « À toi » : les questions (sauf périmées) et les runs rendus des lots vivants, les verdicts UX qui attendent la personne, les livraisons en échec,
+ * les lots à décider. */
+const aToiInputOf = (chains: readonly Chained[], { leadUx, board, tour }: Boards, now: number): AToiInput => ({
+  questions: chains
+    .filter(({ v }) => lastOf(v).etat === 'attente' && !questionPerimee(v, now))
+    .map(({ v }) => ({ project: v.project, lot: v.lot, run: lastOf(v).id, question: lastOf(v).question, since: lastOf(v).vu })),
   rendus: chains
     .filter(({ v, chain }) => lastOf(v).etat !== 'attente' && !lastOf(v).live && chain.slice(0, 2).some(s => s.state === 'red'))
     .map(({ v }) => ({ project: v.project, lot: v.lot, run: lastOf(v).id, etat: lastOf(v).etat, detail: lastOf(v).detail, since: lastOf(v).vu })),
@@ -402,7 +414,7 @@ export const buildCadence = (input: CadenceInput): CadenceView => {
   const taken = input.slots.taken
   return {
     header: board ? `${heure(board.at)} · ${taken} créneau${taken > 1 ? 'x' : ''} pris sur ${input.slots.cap}` : null,
-    aToi: { items: aToiOf(aToiInputOf(chains, runsRead?.leadUx ?? 'human', board, tour)), errors: only(errors.runs, errors.tour, errors.failed) },
+    aToi: { items: aToiOf(aToiInputOf(chains, { leadUx: runsRead?.leadUx ?? 'human', board, tour }, now)), errors: only(errors.runs, errors.tour, errors.failed) },
     enCours: { items: chains.map(({ v, chain }) => lotView(v, chain, now)), errors: only(errors.runs, errors.tour, errors.last) },
     bloquants: { items: bloquantsOf(input, rows), errors: only(input.bancError ? impossible('banc', input.bancError) : null, errors.tour) },
     fond: fondOf(board?.fond),

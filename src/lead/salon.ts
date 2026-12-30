@@ -2,8 +2,10 @@
 // lui donne en 30 lignes au plus ce qui attend une décision : les ⚠ de l'en-tête perf, les questions des runs en attente, les lignes « au lead »
 // du moteur (L1081) que le lead n'a pas dites lues (`--lu <rang>`), et les créneaux — rien d'autre. Le tour complet reste `cadence lead tour`.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { cleLot, lireEtat, lireJournal, moteurConnu } from './moteur-etat.js';
+import { closAuPlan } from '../../scripts/lot-du-plan.mjs';
+import { lecteurDePlans, type LotsDuPlan } from '../salle/salle-tranche.js';
 import type { RunSalle } from '../salle/salle-types.js';
 
 /** Le plafond du tour court, toutes lignes comprises (D-66 : un tour de 15 k jetons relu à chaque appel du salon). */
@@ -68,12 +70,12 @@ export function moteurDepuis(home: string, vues: number): { ligne: string; rang:
   return journal.flatMap((e, i) => (i >= depuis && auLead(e) ? [{ ligne: ligneMoteur(e), rang: i + 1 }] : []));
 }
 
-/** La dernière cause d'une question du moteur, d'après le journal (la clé `question:projet:lot` ou `refus:projet:lot` de l'état). */
-function causeQuestion(journal: Evenement[], cle: string): string | undefined {
+/** Le dernier événement d'une question du moteur, d'après le journal (la clé `question:projet:lot` ou `refus:projet:lot` de l'état). */
+function evenementQuestion(journal: Evenement[], cle: string): Evenement | undefined {
   const lot = cle.slice(cle.indexOf(':') + 1);
   const refus = cle.startsWith('refus:');
   return journal.filter((e) => e.type === 'question' && cleLot(e.projet ?? '', e.lot ?? '') === lot && (e.cause ?? '').startsWith('lancement refusé') === refus)
-    .at(-1)?.cause;
+    .at(-1);
 }
 
 /** Un chemin pour `sh` : tel quel s'il n'a que des signes sûrs, entre apostrophes sinon. */
@@ -83,32 +85,63 @@ const pourSh = (p: string): string => (/^[\w./@%+=:,-]+$/.test(p) ? p : `'${p.re
  * La commande qui répond à un run, jouable depuis `parent` (le dossier du salon) : `cadence run --reponse` cherche le run du dépôt du dossier
  * courant, la commande y entre d'abord (`cd alpha && …`) quand le dépôt n'est pas `parent` lui-même.
  */
-function geste(r: RunSalle, parent: string): string {
-  const g = r.reprendre ?? `cadence run --reponse ${r.id} "…"`;
+function geste(r: RunSalle, parent: string, g = r.reprendre ?? `cadence run --reponse ${r.id} "…"`): string {
   const rel = r.depot ? relative(parent, r.depot) : '';
   return rel && g.startsWith('cadence ') ? `cd ${pourSh(rel)} && ${g}` : g;
+}
+
+/** Les lignes du tour : les questions ouvertes, et celles dont le lot (ou la sous-tâche) est clos au plan (L1242), qui n'attendent plus de réponse. */
+interface Questions { ouvertes: string[]; perimees: string[] }
+
+/** « lot clos » ou « tâche close » quand le plan du dossier `depot` clôt `lot` ; null : ouvert, absent du plan, ou plan illisible — la question reste ouverte. */
+function closDans(lire: (dir: string) => LotsDuPlan | null, depot: string | undefined, lot: string | undefined): string | null {
+  const lots = depot && lot ? lire(depot) : null;
+  const clos = lots && closAuPlan((id) => lots.get(id), lot!);
+  if (!clos) return null;
+  return clos.startsWith('lot ') ? 'lot clos' : 'tâche close';
+}
+
+/** Le dossier du projet `nom` parmi ceux du tour ; deux dossiers du même nom ne tranchent rien. */
+function depotDe(projets: string[], nom: string | undefined): string | undefined {
+  const depots = projets.filter((d) => basename(d) === nom);
+  return depots.length === 1 ? depots[0] : undefined;
+}
+
+/** La ligne d'un run de cette machine qui attend ; `clos` : ce que `closDans` dit de son lot. */
+function questionDuRun(q: Questions, r: RunSalle, parent: string, clos: string | null): void {
+  if (clos) q.perimees.push(`question périmée : ${clos}, ${lotDe(r)} (run ${r.id}) — ${geste(r, parent, `cadence run --clore ${r.id}`)}`);
+  else q.ouvertes.push(`question ${lotDe(r)} (run ${r.id}, ${r.raison})${r.question ? ` : ${r.question}` : ''} — ${geste(r, parent)}`);
+}
+
+/** La ligne d'une question que le moteur a relevée : son run se clôt sur sa machine. */
+function questionDuMoteur(q: Questions, lot: string, e: Evenement | undefined, clos: string | null): void {
+  const ou = `run à clore sur ${e?.machine ?? 'sa machine'} (cadence run --liste, puis --clore <id>)`;
+  if (clos) q.perimees.push(`question périmée : ${clos}, ${lot} (moteur) — ${ou}`);
+  else q.ouvertes.push(`question ${lot} (moteur) : ${e?.cause ?? 'question en attente'}`);
 }
 
 /**
  * Les questions en attente : celles des runs de cette machine (une réponse ou une maquette attendue, pas un quota), puis, avec un moteur déclaré
  * (`home` non null), celles qu'il a relevées sur les machines et qui ne sont pas encore répondues (un lot vu des deux côtés n'est dit qu'une fois).
+ * `projets` : les dossiers des projets du tour, où lire le plan d'un lot du moteur.
  */
-export function questionsEnAttente(runs: RunSalle[], home: string | null, parent: string): string[] {
+export function questionsEnAttente(runs: RunSalle[], home: string | null, parent: string, projets: string[], lire = lecteurDePlans()): Questions {
+  const q: Questions = { ouvertes: [], perimees: [] };
   const vus = new Set<string>();
-  const lignes = runs.filter((r) => r.statut === 'attend' && !r.raison.startsWith('quota')).map((r) => {
+  for (const r of runs.filter((x) => x.statut === 'attend' && !x.raison.startsWith('quota'))) {
     vus.add(cleLot(r.projet, r.lot ?? ''));
-    const texte = r.question ? ` : ${r.question}` : '';
-    return `question ${lotDe(r)} (run ${r.id}, ${r.raison})${texte} — ${geste(r, parent)}`;
-  });
-  if (home === null || !moteurConnu(home)) return lignes;
+    questionDuRun(q, r, parent, closDans(lire, r.depot, r.lot));
+  }
+  if (home === null || !moteurConnu(home)) return q;
   const journal = lireJournal(home);
   for (const cle of lireEtat(home).questions) {
     const lot = cle.slice(cle.indexOf(':') + 1);
     if (vus.has(lot)) continue;
     vus.add(lot);
-    lignes.push(`question ${lot} (moteur) : ${causeQuestion(journal, cle) ?? 'question en attente'}`);
+    const e = evenementQuestion(journal, cle);
+    questionDuMoteur(q, lot, e, cle.startsWith('question:') ? closDans(lire, depotDe(projets, e?.projet), e?.lot) : null);
   }
-  return lignes;
+  return q;
 }
 
 /** Sans moteur déclaré, la ligne qui le dit, avec le compte des questions des runs de cette machine : jamais un tour vide qui passerait pour « rien ». */

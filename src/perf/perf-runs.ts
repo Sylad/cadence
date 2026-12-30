@@ -37,7 +37,8 @@ interface RunState {
   /** Refusé au lancement : npm ci interrompu (L1061), connexion de Claude Code perdue (L922) — aucune session lancée, ni worktree ni branche. */
   interrompu_au_lancement?: boolean;
   connexion_au_lancement?: boolean;
-  clos?: { date?: string };
+  /** `abandon` : la raison d'un run clos sans avoir fini (`--clore --abandon`, L1188). */
+  clos?: { date?: string; abandon?: string };
   /** Le mode de l'aiguillage, les pièces à lire en entier (chemins absolus) et leur taille en octets au lancement (L1276 ; absente d'un état plus ancien,
    * null : fichier disparu), lus par `cadence inspect` ; `worktree` : celui du run, retiré après l'intégration. */
   mode?: string;
@@ -87,7 +88,8 @@ const STATUS: Record<string, string> = {
 /** Les fins où la session a commité un travail (la porte l'a jugé, ou l'intégration l'a tenté) : l'équivalent d'une étape implement aboutie. */
 const IMPLEMENTED = new Set(['integre', 'porte-rouge', 'conflit', 'sans-porte', 'refus-integration', 'environnement-perime', 'contrat-incomplet']);
 
-const statusOf = (s: RunState): string | null => STATUS[s.etat] ?? (s.clos ? 'handed-back' : null);
+/** Un run abandonné (L1188) n'a rien rendu au lead : comme avant sa clôture (en-cours, attente, quota), il ne compte pas. */
+const statusOf = (s: RunState): string | null => STATUS[s.etat] ?? (s.clos && !s.clos.abandon ? 'handed-back' : null);
 
 /** Les dossiers `.cadence-run` où les runs des projets de `parent` écrivent leur état : celui du dossier parent de chaque dépôt (`dossierRuns`, run.ts). */
 function runDirs(parent: string, projects: string[]): string[] {

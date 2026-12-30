@@ -37,7 +37,7 @@ export function commandeReprise(id: string, texte: string, fond?: boolean, piece
 /** Revue du 11-12 : l'état vu par --clore sous le verrou du run ; `p` null : le verrou est à --clore, « en-cours » est interrompu. */
 export function vuSousVerrou<E extends { etat: string }, V extends string>(e: E, p: unknown, etatVu: (e: E) => V): V | 'interrompu';
 export function vuReprise(e: { lancement?: true }, vu: string): string;
-export function repriseListe(e: { id: string; lancement?: true }, vu: string): { interrompu: boolean; note: string };
+export function repriseListe(e: { id: string; lancement?: true; clos?: object }, vu: string): { interrompu: boolean; note: string };
 /** L1061 : sans `perime` (état écrit avant L1057 r1), les problèmes sont relus dans `detail`. */
 export function lignesListePerime(e: AvecPerimeAuLancement & { etat: string; detail?: string }): string[];
 /** La sortie de porte rouge d'un verrou du lot que npm ci refuse (L963). */

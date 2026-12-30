@@ -26,14 +26,14 @@ const local = (h: number, m: number, s = 0): Date => new Date(2026, 11, 17, h, m
 const TICK = local(19, 56, 8);
 
 /** L'état d'un run fini comme `cadence run` l'écrit : étapes datées, sa fin en dernier ; `integre` : le sha de la cible après l'intégration. */
-function runFini(dir: string, id: string, lot: string, etat: string, o: { fin?: Date; integre?: string; debut?: string; clos?: true } = {}) {
+function runFini(dir: string, id: string, lot: string, etat: string, o: { fin?: Date; integre?: string; debut?: string; clos?: true; abandon?: string } = {}) {
   const runs = join(dir, '..', '.cadence-run');
   mkdirSync(runs, { recursive: true });
   const fin = o.fin ?? local(19, 54, 19);
   const state = {
     id, repo: dir, lot, etat, debut: o.debut ?? local(18, 48, 43).toISOString(),
     etapes: [{ nom: 'session', depuis: local(18, 49).toISOString() }, { nom: 'fin', depuis: fin.toISOString() }],
-    ...(o.integre ? { integre: o.integre } : {}), ...(o.clos ? { clos: { date: local(20, 0).toISOString() } } : {}),
+    ...(o.integre ? { integre: o.integre } : {}), ...(o.clos ? { clos: { date: local(20, 0).toISOString(), ...(o.abandon ? { abandon: o.abandon } : {}) } } : {}),
   };
   writeFileSync(join(runs, `${dir.split('/').at(-1)}-${id}.json`), JSON.stringify(state));
 }
@@ -223,6 +223,20 @@ describe('L1231 — runs rendus au lead, clos, et séquences', () => {
       runFini(geo, 'r1', 'L1', etat, { clos: true });
       s = await suivant(p);
       expect(s.next).toMatchObject({ lot: 'L1', kind: 'neuf' });
+    });
+  }
+
+  // L1188 : les états que `--clore --abandon` clôt (attente ; en-cours vu « interrompu » ; quota), le lot est relancé autrement
+  for (const etat of ['attente', 'en-cours', 'quota']) {
+    it(`L1188 — dernier run ${etat} : le lot attend son run ; abandonné : il se tire, jamais « rendu au lead »`, async () => {
+      const p = tempDir();
+      const geo = await project(p, 'geo', ['Lot relancé', 'Lot neuf']);
+      runFini(geo, 'r1', 'L1', etat);
+      expect((await suivant(p)).next).toMatchObject({ lot: 'L2' });
+      runFini(geo, 'r1', 'L1', etat, { clos: true, abandon: 'relancé autrement' });
+      const s = await suivant(p);
+      expect(s.next).toMatchObject({ lot: 'L1', kind: 'neuf' });
+      expect(JSON.stringify(s.waiting)).not.toContain('rendu au lead');
     });
   }
 

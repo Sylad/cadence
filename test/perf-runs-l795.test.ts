@@ -76,6 +76,18 @@ describe('cadence perf — les états de cadence run comme source (L795)', () =>
     expect(data.interventions.handedOut.count.previous).toBe(1);
   });
 
+  it('L1188 — un run abandonné (--clore --abandon) n’est ni un lot rendu au lead ni une passe ; clos sans raison d’abandon, il reste rendu', async () => {
+    const clos = async (abandon?: string) => {
+      const dir = root([{ id: 'L765', finished: '2026-11-18' }]);
+      states(dir, ['L765']); // l'état réel de L765, clos par --clore, ramené à une question (la forme du run de L1126, relevé du 30-12)
+      const f = join(dir, '.cadence-run', readdirSync(join(dir, '.cadence-run'))[0]), e = JSON.parse(readFileSync(f, 'utf8'));
+      writeFileSync(f, JSON.stringify({ ...e, etat: 'attente', clos: { ...e.clos, ...(abandon ? { abandon } : {}) } }));
+      return (await perf(dir)).code === 0 ? JSON.stringify((await perf(dir)).data.interventions?.handedOut?.count ?? null) : 'refus';
+    };
+    expect(await clos()).toContain('"previous":1');
+    expect(await clos('relancé autrement')).not.toContain('"previous":1');
+  });
+
   it('L854 — la passe de correction après revue d\'un run se classe (clé run:<id>/revue) ; une porte rouge corrigée est une passe sans revue', async () => {
     const dir = root(ALL);
     states(dir);

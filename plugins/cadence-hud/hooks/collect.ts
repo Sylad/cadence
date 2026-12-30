@@ -97,6 +97,9 @@ for d in run_dirs:
             continue
         lock = load(sf[:-5] + '.verrou')
         held = isinstance(lock, dict) and isinstance(lock.get('pid'), int) and holder_alive(lock['pid'], lock.get('start'))
+        # L1138 : un run clos (cadence run --clore) n'attend plus rien, même si son dernier état était une question
+        if e.get('clos') and not held:
+            continue
         etat = e['etat']
         if etat == 'en-cours' and not held:
             etat = 'interrompu'

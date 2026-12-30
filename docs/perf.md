@@ -60,7 +60,7 @@ A folder is refused only when it has neither wave journal nor run state.
 
 - **One lot, one journal.** All finished runs of a lot make one lot journal, dated by the end of its last run. Its status is that of
   the last run: `integre` → ready, `porte-rouge`, `sans-commit`, `conflit`, `sans-porte`, `refus-integration`, `environnement-perime` →
-  handed back, `plafond-cout` (L971) → handed back, `echec` → failed (a run closed by `--clore` from another state is handed back).
+  handed back, `plafond-cout` (L971) → handed back, `echec` → failed (a run closed by `--clore` from another state is handed back, unless it was abandoned, `--clore --abandon`, L1188: not counted).
 - **A lot made both ways is counted once.** When the lot also has a wave journal, its runs are added to the latest one (their steps,
   their passes, the implement session) and that journal keeps its status when it was finished: a lot handed back by the wave and then
   finished by a run stays a handed-back lot, as `lots rendus terminés à la main` expects.

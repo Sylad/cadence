@@ -21,6 +21,7 @@ import { argsDuRun, chargementDuRun, cheminWorktree, HOOKS, optionsDuRun, OUTILS
 import { briefRegistre, entreeCommitee, lignesEtatsRemis, preparerRegistre, registreAIntegrer, registreOuvert } from '../registre.js';
 import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-commite.mjs'; import * as arbre from '../../../scripts/arbre-du-run.mjs'; // même lecture que src/repo/repo-held.ts ; L1236 : ni rebase ni porte sur un arbre sale
 import { copierPieces, texteDeReprise } from '../../../scripts/reponse-revue.mjs'; // L1307
+import { refusReponseClos } from '../../../scripts/abandon-run.mjs';
 import { environnementDuRun, demarrerOuRefuser, refusReponse, refusTenuSansSession, vuSousVerrou, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // même lecture que src/verify/verify-gate.ts, au lancement aussi
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
 import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } from '../../../scripts/commandes-du-brief.mjs'; // commandes cadence permises
@@ -82,7 +83,8 @@ export interface Etat extends EtatRapport, EtatChargement, Rejoues, AvecGroupe, 
   /** Chaque rebase dont l'union a gardé les deux versions d'une même ligne (union.ts, ligneUnion), à relire. */
   unions?: string[]; /** L947 : la boucle de run.loop (./boucle.ts), ses passes, ses verdicts, son temps et son coût, la livraison et la QA. */ boucle?: Boucle;
   /** `sans_integration` (L1123) : lancé avec --sans-integration, sa porte verte finit en fini-sans-integration, la cible inchangée ; gardé pour --reponse. */
-  clos?: { date: string; cible: string; tete: string; integre?: boolean; archives?: string[]; restes?: string[]; force?: true }; sans_integration?: true }
+  clos?: { date: string; cible: string; tete: string; integre?: boolean; archives?: string[]; restes?: string[]; force?: true;
+    abandon?: string }; sans_integration?: true }
 /** `maintenant` et `attendre` : l'horloge et l'attente du quota, simulées par les tests ; `attendre: null` rend la main sans attendre la remise à zéro
  * (la reprise après une erreur d'API passagère se fait alors sans attente). */
 interface Opts { /** L1307 : les pièces d'une reprise (la revue), chemins absolus. */ pieces?: string[];
@@ -521,7 +523,7 @@ export function repondreRun(id: string, repo: string, reponse: string, o: Opts):
     const e = lireEtat(f), coupe = vuSousVerrou(e, null, etatVu) === 'interrompu' ? 'Ta session a été interrompue (le processus du run est mort) : reprends là où tu t\'étais arrêté, dans le même dossier. ' : ''; // 3e revue de L1061 : lu sous le verrou ; avant, la reprise --fond qui le tenait encore faisait voir le run vivant
     if (e.etat === 'integre') throw new Error(`cadence run : ${id} est déjà intégré`);
     // Un run clos n'a plus sa branche ; la session partirait pour rien et réécrirait son état
-    if (e.clos) throw new Error(`cadence run : ${id} est clos (--clore) le ${e.clos.date.slice(0, 10)} : sa branche est retirée, son travail archivé (cadence run --archives), rien à reprendre ; une suite : cadence run "<demande>"`);
+    if (e.clos) throw new Error(refusReponseClos(id, e.clos)); // L1188 : un run abandonné dit sa raison et son archive
     refusReponse(e, { out: o.out, texte: reponse, sauver, fond: Boolean(process.env.CADENCE_RUN_JOURNAL),
       pieces: o.pieces, transcripts: o.exec ? null : process.env }); const texte = texteDeReprise(e, reponse, copierPieces(e, o.pieces ?? []));
     // ci-dessus : refusé au lancement, session ou worktree disparu (L1307), ou environnement toujours périmé, aucune session ; puis une revue ou une réponse, d'après l'état repris

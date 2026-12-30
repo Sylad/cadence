@@ -63,6 +63,7 @@
     "cadence2 --liste": "docs/v2/2026-11-09-cadence-run.md",
     "cadence2 --inactif": "docs/v2/2026-11-09-cadence-run.md",
     "cadence2 --clore": "docs/v2/2026-11-09-cadence-run.md",
+    "cadence2 --abandon": "docs/v2/2026-11-09-cadence-run.md",
     "cadence2 --archives": "docs/v2/2026-11-09-cadence-run.md",
     "cadence2 --purger": "docs/v2/2026-11-09-cadence-run.md",
     "cadence2 --dry-run": "docs/v2/2026-11-09-cadence-run.md",

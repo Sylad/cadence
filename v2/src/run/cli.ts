@@ -16,6 +16,7 @@ import { garderLancement } from './ordre.js';
 import { noteAttente } from '../../../scripts/attente-fin-run.mjs'; import { battre, noteSilence } from '../../../scripts/battement-run.mjs'; // L1224 : battement du veilleur, ⚠ de --liste
 import { lireReponse, reprendreAuFond, sousVerrou, type Reponse } from '../../../scripts/reponse-fond.mjs';
 import { etatFrais, lignesListePerime, repriseListe } from '../../../scripts/environnement-run.mjs';
+import { lireClore, quotaAttendu, USAGE_CLORE } from '../../../scripts/abandon-run.mjs';
 import { relireBrief } from '../../../scripts/relecture-brief.mjs'; // L1009
 import { AIDE_BRIEF, AIDE_SANS_INTEGRATION, optionsLancement, refusLancement, refusSansIntegration, titreDemande } from '../../../scripts/options-run.mjs';
 
@@ -39,6 +40,8 @@ export const AIDE_RUN = `  cadence run "<demande>" [--piece chemin]… [--lot L1
   cadence run --clore <id>               clôt un run fini, intégré ou non : archive la tête de sa branche et le HEAD de son worktree (refs/cadence/archive/), puis
                                          retire la branche, et le dossier du worktree seulement s'il est propre (sinon il reste, et la commande le dit)
                                          L767 : un run interrompu, en attente ou en quota sans processus, dont la tête est sur la cible, se clôt aussi
+  cadence run --clore <id> --abandon "<raison>"   clôt aussi un run interrompu, en attente ou en quota, sans processus, qui n'a plus d'objet (L1188) ;
+                                         la raison est gardée, --liste la dit ; en attente, lot clos au plan : --clore <id> suffit (L1242)
   cadence run --archives                 les archives posées par --clore, et la commande git qui en refait une branche
   cadence run --purger [--dry-run]       retire les fichiers (état, verrou, captures, question, réglages, journal --fond) des runs intégrés ou clos depuis
                                          plus de run.purgeAfterDays jours (cadence.yaml, ${PURGE_JOURS_DEFAUT} par défaut), worktree absent ; --dry-run liste sans retirer (L767)
@@ -95,7 +98,8 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
       for (const charge of etats) { // chaque état est relu juste avant sa ligne (L1061) : celui du chargement a pu vieillir pendant les lignes d'avant
         const relu = (f: string) => { try { return JSON.parse(readFileSync(f, 'utf8')) as Etat; } catch { return charge; } }; // retiré entre-temps (--purger)
         const { e, vu } = etatFrais(charge.fichier, relu, occupantRun), r = repriseListe(e, vu), interrompu = r.interrompu, l = etatListe(e, vu);
-        const notes = [e.etat === 'quota' && e.quota ? quotaListe(e, e.quota) : '', ...notesArret(e, vu, origineRapport), // L1137 : la cause à la place de « rapport sans marqueur : à vérifier dans le journal »
+        const q = quotaAttendu(e);
+        const notes = [q ? quotaListe(e, q) : '', ...notesArret(e, vu, origineRapport), // L1137 : la cause à la place de « rapport sans marqueur : à vérifier dans le journal »
           vu === 'en-cours' ? noteBloquee(e, occupantRun(e.fichier)?.pid, { seuilMin, env: io.env }) : '',
           noteTueuse(e, vu), noteSilence(e, vu, occupantRun(e.fichier)), // L897 : une session tuée par sa propre commande (pkill -f…) ; L1224 : run --fond muet
           e.nouveautes?.manquante ? `Nouveautés manquante (lot visible ${e.lot})` : '',
@@ -108,10 +112,12 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
       if (!etats.length) out('aucun run'); return 0;
     }
     if (a[0] === '--clore') { // issue #62 : pas de --force, --clore archive le travail avant de retirer le run
-      if (!a[1] || a.length > 2) { io.err('usage : cadence run --clore <id>'); return 2; }
-      const f = fichierRun(io.cwd, a[1]);
-      if (!existsSync(f)) { io.err(`cadence run : run inconnu : ${a[1]} (${f})`); return 1; }
-      return sousVerrou(f, 'cloture', { prendreVerrou, rendreVerrou }, (p) => clore(JSON.parse(readFileSync(f, 'utf8')) as Etat, out, p)); // verrou pris, état lu sous lui (L1061)
+      const c = lireClore(a); // L1188 : --abandon "<raison>"
+      if (!c) { io.err(USAGE_CLORE); return 2; }
+      const f = fichierRun(io.cwd, c.id);
+      if (!existsSync(f)) { io.err(`cadence run : run inconnu : ${c.id} (${f})`); return 1; }
+      const close = (p: ReturnType<typeof occupantRun>) => clore(JSON.parse(readFileSync(f, 'utf8')) as Etat, out, p, c.abandon);
+      return sousVerrou(f, 'cloture', { prendreVerrou, rendreVerrou }, close); // verrou pris, état lu sous lui (L1061)
     }
     if (a[0] === '--purger') {
       if (a.length > 2 || (a[1] && a[1] !== '--dry-run')) { io.err('usage : cadence run --purger [--dry-run]'); return 2; }

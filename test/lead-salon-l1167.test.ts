@@ -111,6 +111,45 @@ describe('cadence lead tour --court (L1167/t1)', () => {
     expect(q).toMatch(/ — cd 'clients\/mon app' && cadence run --reponse r5 "…"$/);
   });
 
+  it('L1242 — lot clos au plan (ou sous-tâche close) : « question périmée », pas une question ouverte ; lot ouvert, abandonné, absent, plan illisible : la question reste', async () => {
+    const { dir, home } = salon('lead:\n  salon: on\n');
+    mkdirSync(join(dir, '.cadence-run'));
+    const projet = (nom: string, plan: string, lot: string) => {
+      mkdirSync(join(dir, nom, '.cadence'), { recursive: true });
+      writeFileSync(join(dir, nom, '.cadence', 'raf.yaml'), plan);
+      writeFileSync(join(dir, '.cadence-run', `${nom}-r-${nom}.json`), JSON.stringify({ repo: join(dir, nom), lot, debut: '2026-12-12T09:00:00Z', id: `r-${nom}`, etat: 'attente', detail: 'Quel port ?' }));
+    };
+    // la forme du run de L1126 (relevé du 30-12 : état attente, lot done au plan)
+    const plan = (statut: string, tache = 'todo') => `lots:\n  - id: L1126\n    title: x\n    status: ${statut}\n    tasks:\n      - { id: t1, title: y, status: ${tache} }\n`;
+    projet('clos', plan('done', 'done').replace('status: done\n', 'status: done\n    finished: 2026-12-11\n'), 'L1126');
+    projet('tache', plan('doing', 'done'), 'L1126/t1');
+    projet('ouvert', plan('doing'), 'L1126');
+    projet('abandonne', plan('dropped'), 'L1126');
+    projet('absent', plan('doing'), 'L99');
+    projet('illisible', 'lots: [', 'L1126');
+    const r = await cad(dir, home, 'lead', 'tour', '--court');
+    expect(r.out[0]).toMatch(/seuls les runs de cette machine sont lus : 4 en attente d'une réponse$/);
+    expect(r.out.filter((l) => l.startsWith('question périmée'))).toEqual([
+      'question périmée : lot clos, clos:L1126 (run r-clos) — cd clos && cadence run --clore r-clos',
+      'question périmée : tâche close, tache:L1126/t1 (run r-tache) — cd tache && cadence run --clore r-tache',
+    ]);
+    expect(r.out.filter((l) => /^question (?!périmée)/.test(l)).map((l) => l.split(' ')[1]).sort()).toEqual(['abandonne:L1126', 'absent:L99', 'illisible:L1126', 'ouvert:L1126']);
+  });
+
+  it('L1242 — question relevée par le moteur sur une autre machine : périmée si le plan local clôt le lot, avec la machine où clore ; un refus de lancement reste', async () => {
+    const { dir, home } = salon();
+    mkdirSync(join(dir, 'beta', '.cadence'), { recursive: true });
+    const lot = (id: string, statut: string) => `  - { id: ${id}, title: x, status: ${statut}${statut === 'done' ? ', finished: 2026-12-11' : ''} }\n`;
+    writeFileSync(join(dir, 'beta', '.cadence', 'raf.yaml'), `lots:\n${lot('B1', 'done')}${lot('B2', 'doing')}${lot('B3', 'done')}`);
+    const q = (l: string, cause: string) => ev(1, 'question', { machine: 'dark', projet: 'beta', lot: l, cause });
+    moteur(home, [q('B1', 'quel port ?'), q('B2', 'quel nom ?'), q('B3', 'lancement refusé 2 fois : lot sauté')], ['question:beta:B1', 'question:beta:B2', 'refus:beta:B3']);
+    expect((await cad(dir, home, 'lead', 'tour', '--court')).out.filter((l) => l.startsWith('question'))).toEqual([
+      'question beta:B2 (moteur) : quel nom ?',
+      'question beta:B3 (moteur) : lancement refusé 2 fois : lot sauté',
+      'question périmée : lot clos, beta:B1 (moteur) — run à clore sur dark (cadence run --liste, puis --clore <id>)',
+    ]);
+  });
+
   it('questions des runs (machine et moteur, une fois chacune), lignes « au lead » du moteur non dites lues, 30 lignes au plus ; seul --lu avance', async () => {
     const { dir, home } = salon();
     // un run local qui attend une réponse, un autre en quota (pas une question)

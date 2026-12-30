@@ -263,15 +263,15 @@ function leadTourCourt(parent: string, depth: number | undefined, values: EarlyC
   if (lu !== undefined && !(Number.isInteger(lu) && lu >= 0)) throw new RafError(`--lu invalide : ${values.lu} (le rang que donne la ligne « moteur : lu → … »)`);
   const home = cadenceHome(io.env);
   if (lu !== undefined) retenirVues(home, lu, io.now());
-  const dossiers = dossiersDesRuns(parent, tourDirs(parent, depth));
+  const projets = tourDirs(parent, depth), dossiers = dossiersDesRuns(parent, projets);
   const runs = runsLocaux({ dossiers, machine: 'locale', maintenant: io.now(), bloqueApresMin: Infinity, env: io.env });
   const { cap, setting } = shownCap(io.env);
   const declare = moteurDeclare(parent);
   const vuesAvant = lignesVues(home);
-  const questions = questionsEnAttente(runs, declare ? home : null, parent);
+  const { ouvertes, perimees } = questionsEnAttente(runs, declare ? home : null, parent, projets);
   const court = tourCourt({
     perf: tourPerfLines(parent, today),
-    questions: declare ? questions : [ligneSansMoteur(join(parent, 'cadence.yaml'), questions.length), ...questions],
+    questions: [...(declare ? [] : [ligneSansMoteur(join(parent, 'cadence.yaml'), ouvertes.length)]), ...ouvertes, ...perimees],
     moteur: declare ? moteurDepuis(home, vuesAvant) : [],
     creneaux: slotsWithArret(slotsLine(cap, io.now(), setting).line, parent, io.now(), today),
   }, vuesAvant);

@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import { closeSync, existsSync, linkSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { refusReponse, refusTenuSansSession } from './environnement-run.mjs';
+import { refusReponseClos } from './abandon-run.mjs'; // L1188
 import { ecrireEtat } from './cause-du-run.mjs'; // L1137
 import { gitSync } from './git-tampon.mjs';
 import { lirePieces } from './reponse-revue.mjs';
@@ -47,8 +48,7 @@ export function detacher(cwd, args, id, mode) {
  */
 function refusAvantDetacher(e, rep, fichier, out) {
   if (e.etat === 'integre') return { code: 1, ligne: `cadence run : ${rep.id} est déjà intégré : rien à reprendre, aucune reprise lancée ; une suite : cadence run "<demande>"` };
-  if (e.clos) return { code: 1, ligne: `cadence run : ${rep.id} est clos (--clore) le ${e.clos.date.slice(0, 10)} : sa branche est retirée, son travail archivé (cadence run --archives), `
-    + 'rien à reprendre, aucune reprise lancée ; une suite : cadence run "<demande>"' };
+  if (e.clos) return { code: 1, ligne: refusReponseClos(rep.id, e.clos, ', aucune reprise lancée') };
   try {
     refusReponse(e, { out, texte: rep.texte, pieces: rep.pieces, transcripts: process.env, fond: true, sauver: (x) => { ecrire(fichier, x); return x; } });
     return null;

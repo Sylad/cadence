@@ -163,7 +163,7 @@ describe('cadence run --clore : rien n\'est retiré sans avoir été archivé (L
   it('refus : run qui se reprend (attente), run intégré par cadence run, id inconnu ; --force n\'existe plus (usage, code 2)', async () => {
     const { repo, e } = runEnConflit();
     const ecrire = (x: Partial<Etat>) => writeFileSync(e.fichier, JSON.stringify({ ...e, ...x }));
-    expect(await lancer(repo, '--clore', e.id, '--force')).toMatchObject({ code: 2, texte: 'usage : cadence run --clore <id>' });
+    expect(await lancer(repo, '--clore', e.id, '--force')).toMatchObject({ code: 2, texte: 'usage : cadence run --clore <id> [--abandon "<raison>"]' });
     expect((await lancer(repo, '--clore')).code).toBe(2);
     expect((await lancer(repo, '--clore', 'inconnu')).code).toBe(1);
     ecrire({ etat: 'attente' });

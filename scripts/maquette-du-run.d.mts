@@ -1,4 +1,5 @@
-export interface Maquette { etat: 'demandee' | 'soumise' | 'repondue'; dossier: string; demandee: string; soumissions?: string[]; reponses?: string[] }
+export interface Maquette { etat: 'demandee' | 'soumise' | 'repondue'; dossier: string; demandee: string; soumissions?: string[]; reponses?: string[];
+  /** L1128 : le run du lot où l'humain l'a validée, quand ce run-ci la reprend. */ validee_par?: string }
 export const LARGEURS: number[];
 export const PIECES_MAQUETTE: string[];
 export function dossierMaquette(worktree: string): string;

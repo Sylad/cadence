@@ -74,7 +74,7 @@ export interface Etat extends EtatRapport, EtatChargement, Rejoues, AvecGroupe, 
   /** `spec_check` : le brief nomme `cadence spec check` (scripts/commandes-du-brief.mjs) ; la session peut la lancer, reprises comprises. `lot_visible` :
    * le lot du plan est visible (scripts/nouveautes-du-run.mjs) ; `nouveautes` : à la fin, les entrées du commit du run qui le citent (null : git illisible). */
   spec_check?: boolean; lot_visible?: boolean; nouveautes?: { entrees: string[] | null; manquante: boolean }; tuee_par?: string; // L897 : la commande Bash après laquelle la session s'est arrêtée avant son result (pkill -f…), --liste la dit
-  /** L875 : le lot ajoute un écran (`screen: page`), sa maquette passe par l'humain avant le code (lot-visible.ts). */ maquette?: Maquette; connaissances_jetons?: number; contrat?: Instantane; // L1016 : jetons estimés des connaissances données à la session (scripts/connaissances-run.mjs)
+  /** L875 : le lot ajoute un écran (`screen: page`), sa maquette passe par l'humain avant le code (lot-visible.ts) ; `ecrans` (L1150) : les fichiers d'écran que ses commits touchent. */ maquette?: Maquette; ecrans?: string[]; connaissances_jetons?: number; contrat?: Instantane; // L1016 : jetons estimés des connaissances données à la session (scripts/connaissances-run.mjs)
   /** La cible a avancé pendant la porte par des commits sur des fichiers que le run ne touche pas : rebasé sur `sur` ; `porte` a jugé le run avant ;
    * `plan_seul` : les commits arrivés ne touchent que le plan, le registre ou les connaissances, la porte n'est pas rejouée ; sinon elle l'est sur le sha rebasé. */
   cible_avancee?: { sur: string; commits: number; fichiers: string[]; porte: string; plan_seul?: boolean }[];
@@ -503,7 +503,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   [...copie.map((l) => `cadence run ${id} : ${l}`), ...sousTaches.lignes, ...lignesRepli(`cadence run ${id}`, memoire, { sonde: a.sondeMemoire, quoi: ['session', 'porte'] })].forEach((l) => a.out(l)); // sans systemd utilisateur (macOS), le plafond non appliqué, dit une fois
   if (sales.length) a.out(`cadence run ${id} : l'arbre principal a des modifications non commitées (hors plan en attente) : ${nommerFichiers(sales)} — le run part de `
     + `${e.base.slice(0, 7)} sans elles ; les commiter sur ${cible} pendant le run est refusé pour un fichier que le run touche (L796), et un fichier que le run change aussi fera échouer l'intégration`);
-  const nouveautes = consignesLotVisible(e, { sansMaquette: a.sansMaquette, maintenant: a.maintenant, regenere: () => aRegenerer(worktree) }); // L794, L875
+  const nouveautes = consignesLotVisible(e, { sansMaquette: a.sansMaquette, maintenant: a.maintenant, regenere: () => aRegenerer(worktree), out: a.out }); // L794, L875
   const demande = `${a.demande}\n\n${a.lot ? `Lot du plan : ${a.lot}. Cite-le dans chaque message de commit, selon les conventions de commit du dépôt (par exemple feat(${a.lot}): …).\n\n` : ''}${sousTaches.consigne}${nommees.texte}${nouveautes}`
     + preparerRegistre(worktree, a.registre, { demande: a.demande, lot: a.lot, run: id }) + connaissancesDuRun(e, a.out) + texteDuBrief(contrat); // la demande de l'humain seule entre au registre ; L1016 : connaissances du worktree, bornées, à la suite
   const envoye = briefEnvoye(readFileSync(aig.bras.brief, 'utf8'), a.registre, { ...nommees, specCheck: nommees.nommeSpec });

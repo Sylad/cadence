@@ -54,10 +54,11 @@ export const piecesManquantes = (dossier) => PIECES_MAQUETTE.filter((f) => !exis
  * - demandee + question, pièces complètes : soumise (ce que l'humain valide) ;
  * - demandee + question, pièces incomplètes : reste demandee, la question part quand même (elle peut porter sur autre chose), la ligne dit ce qui manque ;
  * - demandee sans question : arrêt « maquette non soumise », commits ou pas ;
- * - repondue + question : soumise de nouveau (maquette corrigée, ou autre question : l'humain répond, l'étape reste franchie).
+ * - repondue + question : soumise de nouveau (maquette corrigée, ou autre question : l'humain répond, l'étape reste franchie) ;
+ * - validée à un run précédent du lot (`validee_par`, L1128) + question : une question ordinaire, l'étape reste franchie.
  */
 export function apresSession(m, question, { id = '<id>', maintenant = new Date() } = {}) {
-  if (!m) return { maquette: m };
+  if (!m || m.validee_par) return { maquette: m };
   const quand = maintenant.toISOString();
   if (question) {
     const manque = m.etat === 'demandee' ? piecesManquantes(m.dossier) : [];

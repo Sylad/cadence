@@ -1,0 +1,181 @@
+// L1128, L1150 : la maquette validée d'un lot vaut pour ses runs suivants tant que les fichiers d'écran du lot n'ont pas changé. Avant, chaque passe de
+// correction d'un lot `screen: page` finissait en attente, « maquette non soumise (L875) », alors que l'humain l'avait validée au premier run. Les états
+// lus sont ceux que cadence run écrit lui-même : chaque cas joue un premier run entier (maquette, question, réponse, code), puis la passe suivante.
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { clore } from '../src/run/clore.js';
+import { executerRun, repondreRun, type Etat } from '../src/run/run.js';
+import { depot, fauxClaude, git, io } from './run-outils.js';
+
+type Action = (cwd: string) => void;
+const relire = (e: Etat) => JSON.parse(readFileSync(e.fichier, 'utf8')) as Etat;
+const commit = (cwd: string, m: string) => { git(cwd, 'add', '-A'); git(cwd, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', m); };
+const ecrire = (cwd: string, fichiers: Record<string, string>) => {
+  for (const [f, texte] of Object.entries(fichiers)) { mkdirSync(dirname(join(cwd, f)), { recursive: true }); writeFileSync(join(cwd, f), texte); }
+};
+const code = (fichiers: Record<string, string>): Action => (cwd) => { ecrire(cwd, fichiers); commit(cwd, 'feat(L1): écran'); };
+const maquette: Action = (cwd) => {
+  ecrire(`${cwd}.maquette`, { 'index.html': 'x', 'maquette-1440.png': 'x', 'maquette-390.png': 'x' });
+  writeFileSync(`${cwd}.question.md`, 'Maquette prête, valides-tu ?');
+};
+const lotPage = (id: string, plus = '') => `  - id: ${id}\n    title: Écran ${id}\n    status: todo\n    visible: true\n    screen: page\n${plus}`;
+const TACHE = '    tasks:\n      - id: t1\n        title: Autre page\n        status: todo\n        visible: true\n        screen: page\n      - id: t2\n        title: Données de l écran\n        status: todo\n';
+function projet(porte?: string): string {
+  const repo = depot(porte);
+  ecrire(repo, { '.cadence/raf.yaml': `version: 1\nproject: x\nprefix: L\nlots:\n${lotPage('L1', TACHE)}${lotPage('L2')}`, 'commun.css': 'a{}\n', 'serveur.ts': '1\n' });
+  commit(repo, 'plan');
+  return repo;
+}
+function passe(repo: string, actions: Action[], o: { lot?: string; sansMaquette?: boolean } = {}) {
+  const appels: Parameters<typeof fauxClaude>[1] = [], j = io(), exec = fauxClaude(actions, appels);
+  const e = executerRun({ repo, demande: 'Corrige la revue', lot: 'L1', exec, out: j.out, attendre: null, ...o });
+  return { e, j, brief: appels![0].args[appels![0].args.indexOf('-p') + 1], repondre: (t: string) => repondreRun(e.id, repo, t, { exec, out: j.out, attendre: null }) };
+}
+/** Le premier run du lot : maquette soumise, validée, écran codé. */
+function valide(repo: string, fichiers: Record<string, string> = { 'fait.txt': 'ok', 'marees.css': 'b{}\n', 'marees.html': '<p>1</p>\n' }): Etat {
+  const f = passe(repo, [maquette, code(fichiers)]).repondre('Validée');
+  expect(relire(f).maquette?.etat).toBe('repondue');
+  return f;
+}
+const REDEMANDE = "Maquette d'abord (obligatoire)", EXISTE = "l'écran existe : travaille à partir de l'écran en place";
+
+describe('L1128, L1150 — la maquette validée du lot vaut pour ses passes suivantes', () => {
+  it('passe de correction : pas de nouvelle maquette, la validée est nommée au brief ; le run s intègre, 0 attente « maquette non soumise », deux passes de suite', () => {
+    const repo = projet(), un = valide(repo);
+    expect(un.etat).toBe('integre');
+    for (const n of [2, 3]) { // la 3e passe suit une correction du lot qui a changé la page : ses propres changements ne périment rien
+      const p = passe(repo, [code({ 'marees.html': `<p>${n}</p>\n` })]);
+      expect(p.brief).not.toContain(REDEMANDE);
+      expect(p.brief).toContain(`Maquette déjà validée au run ${un.id} : \`${un.worktree}.maquette/index.html\``);
+      expect(p.brief).toContain(EXISTE);
+      expect(p.brief).toContain('Si la demande ci-dessus conteste cette maquette, la demande l\'emporte');
+      expect(p.brief).toContain("N'écris pour ce lot ni fiche d'écran (`fiche.yaml`) ni tests d'acceptation scellés");
+      expect(p.e.etat).toBe('integre');
+      expect(p.j.l.join('\n')).toContain(`maquette du lot L1 déjà validée au run ${un.id}`);
+      expect(relire(p.e).maquette).toMatchObject({ etat: 'repondue', validee_par: un.id });
+    }
+  });
+
+  it.each([
+    ['un style du lot changé par un autre', { 'marees.css': 'b{color:red}\n' }, 'marees.css'],
+    ['un gabarit du lot changé par un autre', { 'marees.html': '<p>autre</p>\n' }, 'marees.html'],
+  ])('%s depuis la validation : la maquette est redemandée, et le journal dit quel fichier', (_n, fichiers, nom) => {
+    const repo = projet(), un = valide(repo);
+    ecrire(repo, fichiers); commit(repo, 'feat(L2): autre lot');
+    const p = passe(repo, [code({ 'suite.txt': '1' })]);
+    expect(p.brief).toContain(REDEMANDE);
+    expect(p.j.l.join('\n')).toContain(`la maquette validée au run ${un.id} ne vaut plus : fichiers d'écran du lot changés depuis (${nom})`);
+    expect(p.e.etat).toBe('attente');
+    expect(p.e.detail).toContain('maquette non soumise (L875)');
+  });
+
+  it('un gabarit du lot supprimé depuis : redemandée ; un fichier qui n est pas d écran, ou l écran d un autre lot : elle vaut', () => {
+    const repo = projet(); valide(repo, { 'fait.txt': 'ok', 'marees.html': '<p>1</p>\n', 'serveur.ts': '2\n' });
+    ecrire(repo, { 'serveur.ts': '3\n', 'commun.css': 'a{color:red}\n' }); commit(repo, 'feat(L2): autre lot');
+    expect(passe(repo, [code({ 'suite.txt': '1' })]).e.etat).toBe('integre');
+    rmSync(join(repo, 'marees.html')); commit(repo, 'feat(L2): retire la page');
+    expect(passe(repo, [code({ 'suite.txt': '2' })]).brief).toContain(REDEMANDE);
+  });
+
+  it('la cible avance pendant le run (rebase) : les fichiers d écran des autres commits ne sont pas ceux du lot', () => {
+    const repo = projet();
+    const p = passe(repo, [maquette, (cwd) => {
+      code({ 'fait.txt': 'ok', 'marees.css': 'b{}\n' })(cwd);
+      ecrire(repo, { 'commun.css': 'a{color:blue}\n' }); commit(repo, 'feat(L2): pendant le run');
+    }]);
+    expect(p.repondre('Validée').etat).toBe('integre');
+    ecrire(repo, { 'commun.css': 'a{color:green}\n' }); commit(repo, 'feat(L2): après le run');
+    expect(passe(repo, [code({ 'suite.txt': '1' })]).e.etat).toBe('integre');
+  });
+
+  it('premier run rendu (porte rouge) après la validation, relancé : elle vaut ; travail rendu ou base du run, un autre contenu la périme', () => {
+    const repo = projet('test -f vert.txt'), un = valide(repo, { 'commun.css': 'a{color:red}\n' });
+    expect(un.etat).toBe('porte-rouge');
+    expect(passe(repo, [code({ 'suite.txt': '1' })]).brief).not.toContain(REDEMANDE);
+    ecrire(repo, { 'commun.css': 'a{color:red}\n' }); commit(repo, 'reprend le travail du run à la main');
+    expect(passe(repo, [code({ 'suite.txt': '1' })]).brief).not.toContain(REDEMANDE);
+    ecrire(repo, { 'commun.css': 'a{color:blue}\n' }); commit(repo, 'feat(L2): autre chose');
+    expect(passe(repo, [code({ 'suite.txt': '1' })]).brief).toContain(REDEMANDE);
+  });
+
+  it('maquette jamais validée : soumise sans réponse, ou répondue sans aucun code après : redemandée', () => {
+    const soumise = projet(); passe(soumise, [maquette]);
+    expect(passe(soumise, [maquette]).brief).toContain(REDEMANDE);
+    const sansCode = projet(); passe(sansCode, [maquette, () => {}]).repondre('Retire le graphique');
+    expect(passe(sansCode, [maquette]).brief).toContain(REDEMANDE);
+  });
+
+  it('un autre lot, ou une sous-tâche qui ajoute sa propre page : sa maquette est demandée ; --sans-maquette ne change pas', () => {
+    const repo = projet(); valide(repo);
+    expect(passe(repo, [maquette], { lot: 'L2' }).brief).toContain(REDEMANDE);
+    expect(passe(repo, [maquette], { lot: 'L1/t1' }).brief).toContain(REDEMANDE);
+    const temoin = passe(repo, [code({ 'suite.txt': '1' })], { sansMaquette: true });
+    expect(temoin.brief).not.toContain('Maquette');
+    expect(relire(temoin.e).maquette).toBeUndefined();
+  });
+
+  it('les runs du lot ne périment pas sa maquette : une sous-tâche qui change la page, un run --sans-maquette ; l état d un run d avant L1128 (sans `ecrans`) se relit dans git', () => {
+    const repo = projet(), un = valide(repo);
+    expect(relire(un).ecrans).toEqual(['marees.css', 'marees.html']);
+    expect(passe(repo, [code({ 'marees.html': '<p>t2</p>\n' })], { lot: 'L1/t2' }).e.etat).toBe('integre');
+    expect(passe(repo, [code({ 'marees.css': 'b{top:0}\n' })], { sansMaquette: true }).e.etat).toBe('integre');
+    for (const e of [relire(un)]) { delete e.ecrans; writeFileSync(e.fichier, JSON.stringify(e)); }
+    expect(passe(repo, [code({ 'suite.txt': '1' })]).e.etat).toBe('integre');
+  });
+
+  it('un run où la maquette a été redemandée puis laissée sans réponse ne fait rien valider : l écran changé par un autre reste à valider', () => {
+    const repo = projet(); valide(repo);
+    ecrire(repo, { 'marees.css': 'b{color:red}\n' }); commit(repo, 'feat(L2): autre lot');
+    expect(passe(repo, [code({ 'marees.css': 'b{color:pink}\n' })]).e.etat).toBe('attente');
+    expect(passe(repo, [maquette]).brief).toContain(REDEMANDE);
+    ecrire(repo, { 'marees.css': 'b{color:pink}\n' }); commit(repo, 'reprend à la main le style que personne n a validé');
+    expect(passe(repo, [maquette]).brief).toContain(REDEMANDE);
+  });
+
+  it('run validé jamais intégré (porte rouge, puis abandonné) : le brief dit que son écran n est pas là, et où il est ; repris à la main ou intégré, il existe', () => {
+    const repo = projet('test -f vert.txt'), un = valide(repo, { 'marees.html': '<p>1</p>\n' });
+    expect(un.etat).toBe('porte-rouge');
+    expect(clore(relire(un), () => {}, null, 'écran à refaire')).toBe(0);
+    const p = passe(repo, [code({ 'suite.txt': '1' })]), diff = `git diff ${un.base} ${relire(un).clos!.tete}`;
+    expect(p.brief).not.toContain(REDEMANDE);
+    expect(p.brief).not.toContain(EXISTE);
+    expect(p.brief).toContain(`le run ${un.id} n'a pas été intégré : son écran n'est pas dans ce worktree (son travail : \`${diff}\`), code-le d'après la maquette`);
+    expect(git(repo, ...diff.split(' ').slice(1), '--name-only')).toBe('marees.html'); // la commande citée marche
+    ecrire(repo, { 'marees.html': '<p>1</p>\n' }); commit(repo, 'reprend le travail du run à la main');
+    expect(passe(repo, [code({ 'suite.txt': '1' })]).brief).toContain(EXISTE);
+  });
+
+  it('un run du lot encore sans tête notée (à sa porte, ou tué) : ses commits se lisent sur sa branche, la maquette vaut', () => {
+    const repo = projet(); valide(repo, { 'fait.txt': 'ok', 'marees.css': 'b{}\n' });
+    const t2 = relire(passe(repo, [code({ 'marees.css': 'b{top:0}\n' }), (cwd) => writeFileSync(`${cwd}.question.md`, '?')], { lot: 'L1/t2' }).e);
+    const { integre, tete, ...reste } = t2; // l'état du run pendant sa porte : ni `integre` ni `tete` (posés par fin())
+    git(repo, 'branch', '-f', t2.branche, (integre || tete)!); // la branche d'un run en cours porte ses commits
+    git(repo, 'revert', '--no-edit', 'HEAD'); // rien de t2 n'est encore sur la cible
+    writeFileSync(t2.fichier, JSON.stringify({ ...reste, etat: 'en-cours' }));
+    const p = passe(repo, [code({ 'suite.txt': '1' })]);
+    expect(p.j.l.join('\n')).not.toContain('ne se lit plus dans git');
+    expect(p.brief).toContain(EXISTE);
+    expect(p.e.etat).toBe('integre');
+  });
+
+  it('un commit du run validé qui ne se lit plus dans git : redemandée, et le journal dit la cause', () => {
+    const repo = projet(), un = relire(valide(repo));
+    writeFileSync(un.fichier, JSON.stringify({ ...un, integre: 'f'.repeat(40) }));
+    const p = passe(repo, [maquette]);
+    expect(p.brief).toContain(REDEMANDE);
+    expect(p.j.l.join('\n')).toContain(`la maquette validée au run ${un.id} ne vaut plus : un commit d'un run du lot ne se lit plus dans git`);
+  });
+
+  it('une question de la passe de correction n est pas une maquette à valider ; dossier de la maquette retiré : le brief ne cite pas un fichier absent', () => {
+    const repo = projet(), un = valide(repo);
+    renameSync(`${un.worktree}.maquette`, `${un.worktree}.rangee`);
+    const p = passe(repo, [(cwd) => writeFileSync(`${cwd}.question.md`, 'Quelle couleur ?'), code({ 'suite.txt': '1' })]);
+    expect(p.e.etat).toBe('attente');
+    expect(p.brief).toContain(`Maquette déjà validée au run ${un.id} (son dossier n'est plus là)`);
+    expect(p.brief).not.toContain(`${un.worktree}.maquette`);
+    expect(p.j.l.join('\n')).not.toContain('maquette à valider');
+    expect(relire(p.e).maquette?.etat).toBe('repondue');
+    expect(p.repondre('Bleu').etat).toBe('integre');
+  });
+});

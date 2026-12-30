@@ -1205,4 +1205,5 @@
 
 - `jouer` (scripts/golden-master.mjs) ne relève plus par git un cas dont le dossier est resté identique au témoin (`releverTemoin`, `memesFichiers`) ; `releves` rend le nom des cas relevés. Cache de compilation de Node partagé entre les cas, hors de `racine` (sinon il ferait une écriture hors des cas), retiré à la fin ; `casEnParallele` : un cas par cœur, 8 au plus.
 - Piège : `git status` lancé par une commande réécrit l'index de la copie (`suivant`) : ce cas est relevé par git, une mutation posée dessus ne prouve rien sur le témoin. `lecture--outil-inconnu` n'écrit rien.
-- Délais inchangés. Mesures : docs/mesures/golden-master-l1032.md. Test : test/golden-master-temoin-l1283.test.ts.
+- Commits étiquetés et objets d'un dépôt : `scripts/golden-master-noms.mjs` (sorti de golden-master.mjs, au plafond de 400 lignes).
+- Mesures : docs/mesures/golden-master-l1032.md. Test : test/golden-master-temoin-l1283.test.ts.

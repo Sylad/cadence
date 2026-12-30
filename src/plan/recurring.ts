@@ -1,9 +1,6 @@
-import { commitBetweenPasses, commitOfPastPass } from '../../scripts/passage-clos.mjs';
 import { diffDays, toDay, type Day } from '../dates.js';
+import type { Commit } from '../git.js';
 import type { Lot } from './plan.js';
-
-/** La règle des passages clos vit dans `scripts/passage-clos.mjs` : la mise en service, jouée sans build, applique la même. */
-export { commitBetweenPasses, commitOfPastPass };
 
 export function isRecurring(lot: Lot): boolean {
   return lot.every !== undefined && (lot.status === 'todo' || lot.status === 'doing');
@@ -50,6 +47,8 @@ export const dueRecurring = (lots: Lot[], today: Day): Lot[] =>
 
 /** Ce qu'un passage clos dit de lui (`passed:`, écrit par `raf done`) avec les clés `last:`, `status:` et `started:` du lot. */
 type Passage = Pick<Lot, 'every' | 'last' | 'passed'> & Partial<Pick<Lot, 'status' | 'started'>>;
+/** Ce que la règle des passages lit d'un commit. */
+type PassCommit = Pick<Commit, 'day' | 'authored'> & Partial<Pick<Commit, 'sha'>>;
 
 /**
  * Le lot vu par un geste qui le nomme (`raf done`, `raf review`, `raf commits`, la garde du push) : tant que son passage n'est pas ouvert par
@@ -59,6 +58,34 @@ type Passage = Pick<Lot, 'every' | 'last' | 'passed'> & Partial<Pick<Lot, 'statu
 export function unopenedPass<L extends Passage>(lot: L): L {
   if (lot.every === undefined || lot.status !== 'todo' || lot.last === undefined) return lot;
   return { ...lot, status: 'doing', started: lot.last, ...(lot.passed ? { passed: { ...lot.passed, followups: undefined } } : {}) } as L;
+}
+
+/**
+ * Le commit précède-t-il l'ouverture du passage suivant ? Jamais à l'échéance (`last` + `every`) ni après, quel que soit le statut. Avant elle, oui tant
+ * que le lot est `todo` ; le lot `doing`, quand il est écrit avant le jour `started`, ou avant la clôture `passed.at`, ou que `raf start` l'a trouvé là
+ * (`passed.followups`, liste close : une heure ne dit pas l'ordre d'un commit et d'un raf start de la même seconde, ni celui d'un cherry-pick). Faux
+ * sans passage fait (`last` absent). Un passage clos par `--force` sans revue se livre comme celui d'un lot `done`.
+ */
+export function commitBetweenPasses(lot: Passage, c: PassCommit): boolean {
+  if (lot.every === undefined || lot.last === undefined || diffDays(lot.last, c.day) >= lot.every) return false;
+  if (lot.status === 'todo') return true;
+  if (lot.status !== 'doing' || lot.started === undefined) return false;
+  if (c.day < lot.started) return true;
+  return lot.passed !== undefined && (Date.parse(c.authored ?? '') <= Date.parse(lot.passed.at) || (lot.passed.followups?.includes(c.sha ?? '') ?? false));
+}
+
+/**
+ * Le commit est-il d'un passage déjà clos ? Oui s'il est écrit (date d'auteur, qu'un rebase garde) avant la clôture `passed` — sans `passed` (`last:`
+ * posé à la main, récurrence relancée), au plus tard le jour de `last` — ou après elle mais avant l'ouverture du passage suivant (`commitBetweenPasses`) :
+ * un correctif commité après `raf done` reste du passage clos, il ne retient ni ne charge le suivant. Seule exception, les commits que `raf done
+ * --force` a clos sans revue (entre `passed.commits` et `passed.at`) : ils restent à relire au passage suivant.
+ */
+export function commitOfPastPass(lot: Passage, c: PassCommit): boolean {
+  if (lot.every === undefined) return false;
+  const written = Date.parse(c.authored ?? '');
+  if (!lot.passed || Number.isNaN(written)) return (lot.last !== undefined && c.day <= lot.last) || commitBetweenPasses(lot, c);
+  if (written <= Date.parse(lot.passed.commits ?? lot.passed.at)) return true;
+  return written > Date.parse(lot.passed.at) && commitBetweenPasses(lot, c);
 }
 
 /**

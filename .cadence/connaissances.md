@@ -25,3 +25,4 @@
 - `.github/workflows/tests.yml` annule le passage précédent lors d’un nouveau push sur la même branche. Les trois passages doivent être successifs. (L1283, 2026-12-30)
 - un TMPDIR sous le dossier du lead fait remonter `cadence projets` jusqu’au vrai `cadence.yaml` parent et fausse le golden master. (L1283, 2026-12-30)
 - Le golden master réduit aussi les fichiers texte de plus de 60 lignes à une empreinte (`scripts/golden-master-rendu.mjs:123`). (L1294, 2026-12-30)
+- `scripts/qualite.mjs` ne remplace pas les contrôles d’imports de `retrait-vagues-l851.test.ts:36`. (L1293, 2026-12-30)

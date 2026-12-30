@@ -1,11 +1,11 @@
 // Fin de quota d'une session claude -p. Un champ fixe la dit : le dernier événement rate_limit_event du flux (L1275, scripts/limite-usage.mjs), quel que soit
-// le dernier message de la session (la ligne du CLI ou un rapport du modèle). Sans événement rejeté, la ligne du CLI reste lue au texte du résultat :
-// « You've hit your weekly limit · resets <jour heure> » (tous les modèles), « … Opus limit » (Opus seul), « … 5-hour limit » (issue #75, tous les modèles).
-// Le résultat COMMENCE par cette ligne : un compte rendu qui la cite plus loin n'est pas une fin de quota.
-import { completerLimite, limiteDuFlux, repriseBornee, type Limite, type Quota, type SessionLue } from '../../../scripts/limite-usage.mjs';
+// le dernier message de la session (la ligne du CLI ou un rapport du modèle). Sans événement rejeté, le texte du résultat la dit : « You've hit your weekly
+// limit · resets <jour heure> », « … Opus limit » (Opus seul), « … 5-hour limit » (issue #75), « … monthly spend limit », ou le rapport « The usage limit was
+// reached… » (rapportDeLimite). Le résultat COMMENCE par cette ligne : un compte rendu qui la cite plus loin n'est pas une fin de quota.
+import { completerLimite, limiteDuFlux, rapportDeLimite, repriseBornee, type Limite, type Quota, type SessionLue } from '../../../scripts/limite-usage.mjs';
 export { citer, nomLimite, type Quota } from '../../../scripts/limite-usage.mjs';
 
-const MESSAGE = /^You['’]ve hit your (weekly|Opus|5[- ]?hours?) limit\b/i;
+const MESSAGE = /^You['’]ve hit your (weekly|Opus|5[- ]?hours?|monthly spend) limit\b/i;
 const JOURS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const MOIS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
@@ -44,7 +44,7 @@ function lireReprise(texte: string, maintenant: Date, limite: Limite): { reprise
   const md = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})\b/i.exec(quand);
   const js = /\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/i.exec(quand);
   // Les occurrences de l'heure dite autour de maintenant (date : l'an d'avant, celui-ci, le suivant ; jour : semaine d'avant, celle-ci, la suivante ;
-  // heure seule : hier, aujourd'hui, demain), dans l'ordre, puis bornée selon la limite (repriseBornee : 5 h, ou 7 j).
+  // heure seule : hier, aujourd'hui, demain), dans l'ordre, puis bornée selon la limite (repriseBornee : 5 h, 7 j ou 31 j).
   const ecart = js ? (JOURS.indexOf(js[1].toLowerCase()) - auj.js + 7) % 7 : 0, pas = js ? 7 : 1;
   const occurrences = [-1, 0, 1].map((d) => (md ? instant(auj.a + d, MOIS.indexOf(md[1].toLowerCase()), Number(md[2]), h, mn, fuseau)
     : instant(auj.a, auj.m, auj.j + ecart + d * pas, h, mn, fuseau)));
@@ -54,8 +54,8 @@ function lireReprise(texte: string, maintenant: Date, limite: Limite): { reprise
 /** Le quota sur lequel une session s'est arrêtée, ou null : l'événement du flux (`s`), complété par la ligne du CLI, sinon cette ligne seule. */
 export function reconnaitreQuota(resultat: string, maintenant: Date, s?: SessionLue): Quota | null {
   const texte = resultat.trim(), m = MESSAGE.exec(texte), nom = m?.[1].toLowerCase();
-  const limite: Limite = nom === 'weekly' ? 'hebdo' : nom === 'opus' ? 'opus' : '5h';
-  return completerLimite(s ? limiteDuFlux(s, texte, maintenant) : null, m ? { limite, ...lireReprise(texte, maintenant, limite), texte } : null);
+  const limite: Limite | undefined = !m ? (rapportDeLimite(texte, s) ? 'inconnue' : undefined) : nom === 'weekly' ? 'hebdo' : nom === 'opus' ? 'opus' : nom === 'monthly spend' ? 'mensuelle' : '5h';
+  return completerLimite(s ? limiteDuFlux(s, texte, maintenant, limite) : null, limite ? { limite, ...lireReprise(texte, maintenant, limite), texte } : null);
 }
 
 /** Une heure locale lisible, sans dépendre de la langue de la machine : 2026-11-13 09:01. */

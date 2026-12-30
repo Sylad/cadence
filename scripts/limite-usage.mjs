@@ -1,24 +1,25 @@
 // L1275 (ticket #101) : une session claude -p arrêtée par une limite d'usage peut finir sur un rapport du modèle (« The usage limit was reached… »), pas sur
-// la ligne du CLI (« You've hit your … »). Ses mots ne prouvent rien : un compte rendu parle aussi bien d'une limite. Le flux stream-json porte un champ
+// la ligne du CLI (« You've hit your … »). Hors de la tête du message (rapportDeLimite), ses mots ne prouvent rien : un compte rendu parle aussi bien d'une limite. Le flux stream-json porte un champ
 // fixe, `rate_limit_info` des événements `rate_limit_event` : `status` (allowed, allowed_warning, rejected), `rateLimitType`, `resetsAt` (secondes),
 // `isUsingOverage`. Le dernier événement dit l'état du compte quand la session finit. Vu dans les captures de Claude Code 2.1.293
 // (v2/test/fixtures/flux-*.jsonl), toutes `allowed` : la forme d'un rejet n'y est pas, un type ou une heure qui ne se lit pas se dit « inconnu ».
 // JavaScript sans dépendance, hors de v2/src (budget de lignes R29) : v2/src/run/quota.ts et src/lead/quota-tour.ts s'en servent.
 
 /** Le nom d'une limite pour le journal, --liste et lead tour ; un état d'avant L700 sans limite se lit « limite hebdo ». */
-export const nomLimite = (l) => ({ opus: 'limite Opus', '5h': 'limite de 5 h', inconnue: "limite d'usage (type inconnu)" })[l] ?? 'limite hebdo';
+export const nomLimite = (l) => ({ opus: 'limite Opus', '5h': 'limite de 5 h', mensuelle: 'limite mensuelle de dépense', inconnue: "limite d'usage (type inconnu)" })[l] ?? 'limite hebdo';
 
 /** Le dernier message de la session (sa première ligne) et le champ fixe qui a dit la limite, pour le détail de l'état. */
 export const citer = (q) => `« ${q.texte.split('\n')[0]} »${q.source ? `, lu dans ${q.source}` : ''}`;
 
-// Une remise à zéro n'est jamais au-delà de la borne de sa limite (5 h ; 7 j pour hebdo, Opus et un type inconnu). Une heure passée de peu (horloge en
+// Une remise à zéro n'est jamais au-delà de la borne de sa limite (5 h ; 7 j pour hebdo et Opus ; 31 j pour le plafond mensuel de dépense, remis à zéro au début du mois suivant, et pour un type inconnu). Une heure passée de peu (horloge en
 // avance, « Mon 9am » lu à 9:05) se lit comme maintenant : reprise après la marge (REPRISES_QUOTA_MAX de run.ts). Au-delà de la borne : pas de reprise seule.
-const AVANCE_TOLEREE_MS = 15 * 60_000, RETARD_TOLERE_MS = 5 * 60_000, SEPT_J_MS = 7 * 24 * 3600_000;
+const AVANCE_TOLEREE_MS = 15 * 60_000, RETARD_TOLERE_MS = 5 * 60_000, SEPT_J_MS = 7 * 24 * 3600_000, MOIS_MS = 31 * 24 * 3600_000;
 const BORNES = {
   '5h': { ms: 5 * 3600_000, dit: "5 h d'une limite de 5 h" },
   hebdo: { ms: SEPT_J_MS, dit: "7 j d'une limite hebdo" },
   opus: { ms: SEPT_J_MS, dit: "7 j d'une limite Opus" },
-  inconnue: { ms: SEPT_J_MS, dit: "7 j de la plus longue limite d'usage" },
+  mensuelle: { ms: MOIS_MS, dit: "31 j d'une limite mensuelle de dépense" },
+  inconnue: { ms: MOIS_MS, dit: "31 j de la plus longue limite d'usage" },
 };
 
 /** L'occurrence (ms, dans l'ordre) à retenir : passée de peu, maintenant ; sinon la prochaine dans la borne ; aucune, lecture rejetée avec sa raison. */
@@ -49,11 +50,17 @@ function repriseDe(resetsAt, limite, maintenant) {
 const arreteeParLimite = (s) => !!s.session && (s.sousType ?? 'success') === 'success' && (s.statut ?? 429) === 429
   && (!!s.echec || !s.messages.some((m) => m.marque));
 
-/** Le quota que dit le dernier événement de limite d'une session arrêtée, ou null. Un dépassement payé (`isUsingOverage`) n'arrête rien. */
-export function limiteDuFlux(s, texte, maintenant) {
+/** Le rapport du modèle du ticket #101, en tête du dernier message : il dit la limite même sans événement rejeté (revue du 30-12), sauf contre un champ
+ * fixe de la session (`s`) : travail rendu, autre erreur nommée, dépassement payé. */
+export const rapportDeLimite = (texte, s) => /^The usage limit was reached/i.test(texte)
+  && (!s || (arreteeParLimite(s) && derniereLimite(s.stdout)?.isUsingOverage !== true));
+
+/** Le quota que dit le dernier événement de limite d'une session arrêtée, ou null. Un dépassement payé (`isUsingOverage`) n'arrête rien. `dite` : la limite
+ * que nomme le dernier message, retenue (avec sa borne) quand l'événement ne porte pas un type connu. */
+export function limiteDuFlux(s, texte, maintenant, dite) {
   const info = derniereLimite(s.stdout);
   if (info?.status !== 'rejected' || info.isUsingOverage === true || !arreteeParLimite(s)) return null;
-  const limite = TYPES.get(info.rateLimitType) ?? 'inconnue';
+  const limite = TYPES.get(info.rateLimitType) ?? dite ?? 'inconnue';
   return { limite, ...repriseDe(info.resetsAt, limite, maintenant), texte, source: `l'événement rate_limit_event : rejected, ${info.rateLimitType ?? 'sans type'}` };
 }
 

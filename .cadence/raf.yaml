@@ -8279,6 +8279,8 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-19
+    notes:
+      - { date: 2026-12-29, text: "29-12, décision du lead (question du run du 19-12 17 h 04) : oui, release.porteDuClone se décommente après la publication de la version qui porte L1269, comme le recommande le run (réversible, source : la note du run)" }
   - id: L1270
     title: "Tests qui dépendent de la vitesse de la machine : 14 passages rouges sur 49 de la CI de main (gh run 50484571859, 50361875048, 50303120027, 50111500176, 48866797244) — salle-rayures-l1210 (écart < 60), salle-moteur-l1126 (part de processeur < 0,02), golden-master-l1032 (délai 120 s), sauvegarde-run-l1227 (minuteur 2 s), run-rejeu-rpc-l1024 (cause à établir) ; plus une garde qui refuse un nouveau test jugeant un temps réel ou une part de processeur (D-113)"
     status: todo
@@ -8310,6 +8312,51 @@ lots:
     finished: 2026-12-19
     prior_reviews:
       - { date: 2026-12-19, verdict: "conforme : revue auto b0ded87ab9037c94cffb268b751b77e3639ea25f (.cadence/revues/cadence-L1273.md), reporté sur main b0ded87ab", commit: null, time: "16:20", instant: "2026-12-19T15:20:15.856Z" }
+  - id: L1274
+    title: "#100 (pro) : le battement de run --fond nomme ce que fait la session même hors Bash — sous-agent en cours (description, âge), sinon dernier outil et son âge (« dernier geste : Edit il y a 40 s »), et les étapes passées (tests, porte verte à hh:mm, banc, auto-revue). Vécu chez le pro le 19-12 : quatre battements « aucune commande en cours » pendant une auto-revue par sous-agent et un banc docker ; le lead a voulu arrêter un run qui travaillait. Mesure : 0 battement vide sur un run rejoué avec un sous-agent et un Edit."
+    status: todo
+    estimate: 1
+    created: 2026-12-29
+  - id: L1275
+    title: "#101 (pro) : un run dont la session s arrête sur une limite d usage (son dernier message est un rapport du modèle, « The usage limit was reached… », et non la ligne du CLI « You've hit your … limit ») passe en état quota et reprend seul à la remise à zéro ; un travail non fini n est jamais intégré. Cause lue : v2/dist/run/quota.js ne reconnaît que /^You['’]ve hit your (weekly|Opus|5[- ]?hours?) limit/ ; ajouter aussi « monthly spend limit » (vécu chez nous le 19-12 : ~40 runs morts). Mesure : les trois textes vécus (rapport du modèle, ligne 5 h, ligne monthly spend limit) donnent quota dans un test."
+    status: todo
+    estimate: 1
+    created: 2026-12-29
+  - id: L1276
+    title: "#104 (pro) : le run --lot compare les mots de references: avec le titre et les notes du lot, pas seulement avec la demande ; docs/analyse.md n est pas joint quand le brief donne déjà la commande exacte ; cadence inspect montre le mode, les pièces et leur taille. Vécu chez le pro le 28-12 : 81 080 caractères lus en entier avant la première écriture, à cause de mots d une consigne commune, et un lot « isobars » privé de son document. Mesure : un test où la consigne commune cite un mot de references: n attache rien, et le titre du lot attache son document."
+    status: todo
+    estimate: 1
+    created: 2026-12-29
+  - id: L1277
+    title: "Veille #103 (29-12) : depuis Claude Code 2.1.358, l alias opus donne claude-opus-5-6 et sonnet claude-sonnet-5-6 — le banc et chaque run fixent explicitement le modèle (identifiant complet) et l effort, et l état du run les garde avec la version de Claude Code (rejoint le point 16 du retour du pro du 29-12). Mesure : deux runs du banc à une semaine d écart portent le même identifiant de modèle, et inspect l affiche."
+    status: todo
+    estimate: 1
+    created: 2026-12-29
+  - id: L1278
+    title: "Veille #102 (29-12) : mesurer au banc l effet de cadence installé sans être invoqué (plugin et hooks chargés, aucune commande cadence) sur le coût et la réussite d une tâche témoin, comme le fait gstack. Mesure : écart de tokens et de réussite entre « sans cadence » et « cadence installée, non invoquée », sur au moins 5 paires entrelacées."
+    status: todo
+    estimate: 1
+    created: 2026-12-29
+  - id: L1279
+    title: "Veille #102 (29-12) : dans la revue d un lot, chaque critère d acceptation est cité mot pour mot avec sa preuve (tenu / non tenu), comme BMAD 7.3 et superpowers 7.1 ; un critère absent de la revue la rend incomplète. Mesure : 0 revue conforme dont un critère du lot n est pas cité."
+    status: todo
+    estimate: 1
+    created: 2026-12-29
+  - id: L1280
+    title: "Hook Bash : un pipe vers tail/head/grep sans pipefail est CORRIGÉ (updatedInput « set -o pipefail; » en tête) au lieu d'être refusé — D-119 : le refus coûte un aller-retour à chaque fois et revient chez le lead (3 refus le 29-12 entre 22 h 47 et 23 h 08, répétition signalée par heure.sh). Critères : 1) la commande passe avec pipefail posé et le code de sortie réel de la commande de tête ; 2) une commande qui a déjà pipefail ou lit PIPESTATUS n'est pas touchée ; 3) une ligne « corrigé : pipefail ajouté » reste visible dans la sortie du hook ; 4) essais sur les 3 commandes refusées du 29-12 ; 5) doc du hook à jour."
+    status: todo
+    estimate: 0.5
+    created: 2026-12-29
+  - id: L1281
+    title: "Veille #103 (Siren, Anthropic 24-11) : la consigne de cadence run écrit les règles du bac à sable (ce que la session peut toucher, ce qui est hors limites, « arrête-toi et dis-le si la tâche demande ce qu on ne t a pas donné », par une question de run qui ne bloque pas les autres lots) et ne contient aucune formule d autorité ou de « cherche partout » (−23 à −26 points de sorties mesurés). Critères : 1) la consigne générée contient ces règles (test) ; 2) grep des formules d autorité dans les consignes et briefs générés = 0 ; 3) une tâche impossible dans le bac à sable rend une question, pas une sortie (cas témoin)"
+    status: todo
+    estimate: 1
+    created: 2026-12-30
+  - id: L1282
+    title: "Veille #103 (Siren) : les identifiants restent hors de l environnement des sessions de run — inventaire de ce qu une session de cadence run voit (variables GH_TOKEN/GITHUB_TOKEN, ~/.config/gh, ~/.aws, clés ssh, jetons npm) sur Big-Blue, dark-blue et mini-blue ; push et appels authentifiés faits par cadence hors de la session. Critères : 1) inventaire écrit (docs) avec ce qui est visible ; 2) env de la session sans jeton (test sur la commande de lancement) ; 3) le push du run passe toujours (essai) ; générique, réglable pour le compte pro"
+    status: todo
+    estimate: 1
+    created: 2026-12-30
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

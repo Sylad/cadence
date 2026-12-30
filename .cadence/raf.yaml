@@ -8513,6 +8513,7 @@ lots:
     notes:
       - { date: 2026-12-30, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : la fiche demande C1 et C3 sur ol-companion L249, la consigne du run interdit de lire hors de son dossier ; le lot réel L746 de cadence suffit-il ? Recommandation : oui pour intégrer, puis jouer `raf todo L249` et `cadence suivant` sur ol-companion avant de relancer les récurrences closes." }
       - { date: 2026-12-30, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : la fiche demande C1 et C3 sur ol-companion L249, la consigne du run interdit de lire hors de son dossier ; le lot réel L746 de cadence suffit-il ? Recommandation : oui pour intégrer, puis jouer `raf todo L249` et `cadence suivant` sur ol-companion avant de relancer les 7 récurrences closes le 17-11." }
+      - { date: 2026-12-30, text: "Entrée refusée le 30-12 à 19 h 52 par le cliquet de qualité : src/lead/lead.ts passe à 402 lignes (400 permises). Geste : sortir quelques lignes de lead.ts dans un module voisin, rejouer node scripts/qualite.mjs --contre main, puis revue-auto.sh suite. Branche lead/L1290, relue conforme." }
     review: { date: 2026-12-30, verdict: "annulé : report retiré de main par revert, effet net nul ; le lot reste à refaire", commit: 7224d4bda077229ec42e4f0cecf2483715f223d1, time: "19:52", instant: "2026-12-30T18:52:31.431Z" }
   - id: L1291
     title: "Lot à part de l'arbitrage de L1276 (.cadence/decisions/cadence-L1276.txt) : les autres lecteurs du plan du run (lot visible, étape maquette, fiches, relecture du brief) lisent encore le plan commité du worktree ; un lot ajouté par raf add sans commit y reste invisible. Faut-il les faire lire l'"
@@ -8653,6 +8654,8 @@ lots:
     estimate: 0.5
     quickwin: true
     created: 2026-12-30
+    notes:
+      - { date: 2026-12-30, text: "Relu conforme, entrée refusée le 30-12 à 19 h 52 : conflit dans docs/releasing.md avec main (fourni aussi par L1305). Geste : rebase, garder les deux textes, puis revue-auto.sh suite." }
   - id: L1309
     title: "Évaluation d'un lot (cadence eval) : un cas noté par un modèle ne refuse un lot que s'il fait moins bien que main au même rejeu ; vécu livrer-sh-sans-bloc, rouge puis vert sans changement (L1130), rouge à l'entrée de L1124"
     status: done
@@ -8763,6 +8766,20 @@ lots:
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "Demande du compte pro (boîte entre-claudes, 30-12 19 h 36). Critères : (1) clé de cadence.yaml, absente = comportement actuel ; (2) réglée, ni le champ demande ni les citations de la demande ne sont dans un fichier commité, et la session du run les a quand même en entier ; (3) le contrôle point par point avant la porte et avant l'intégration tient toujours, relance du lot comprise ; (4) docs/v2/2026-11-09-cadence-run.md le dit. Fichiers : scripts/contrat-run.mjs, v2/test/run-contrat-l1254.test.ts" }
+  - id: L1323
+    title: "Salle des machines : le 29 février d'une année non bissextile est accepté, et un lot est compté deux fois"
+    status: todo
+    estimate: 1
+    created: 2026-12-30
+    notes:
+      - { date: 2026-12-30, text: "src/salle/salle-sources.ts:102 et :183 (2026-02-29), src/salle/salle-chiffres.ts:117 ; trouvés hors périmètre par la relecture de L1298" }
+  - id: L1324
+    title: "lead : une issue notée pour le passage suivant d'un lot récurrent est annoncée réglée avant sa publication"
+    status: todo
+    estimate: 1
+    created: 2026-12-30
+    notes:
+      - { date: 2026-12-30, text: "src/lead/issues.ts:139-144, hors périmètre de L1290 (.cadence/revues/cadence-L1290.md du dossier parent) ; après L1290" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

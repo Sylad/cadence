@@ -8234,10 +8234,11 @@ lots:
     status: todo
     estimate: 0.5
     visible: true
-    after: [ L1253 ]
+    after: [ L1297, L1298 ]
     created: 2026-12-18
     notes:
       - { date: 2026-12-18, text: "Précision de Sylvain (18-12 16 h 40), mot pour mot : « ces compteur, je les vérais bien aussi dans la salles des machines sous forme de compteur de voiture, avec une zone rouge, quand ca ne va vraiment pas ». Écran : maquette et spec d'écran d'abord (zones, cadrans, seuils, états « non mesuré », hors périmètre, critères), validées par Sylvain avant le code. Un cadran sans donnée sourcée montre « non mesuré », aiguille absente (jamais à zéro). Les seuils de zone rouge se règlent dans cadence.yaml, pas dans le code. fichiers : la salle (cadence salle), docs/, test/" }
+      - { date: 2026-12-30, text: "30-12 : maquette validée par Sylvain (« Oui, lance », 13 h 30). Chiffres servis par L1298 (sources déclarées et complément facultatif) ; ne dépend plus de L1253. Fiche refaite." }
   - id: L1259
     title: "Salle des machines : une porte ROUGE dont la session corrige s'affiche « ✓ fait » (vu par Sylvain 18-12 17 h 28, maritime E-GL3.3) — la porte d'avant la correction n'est pas faite : elle se montre rouge, puis « à rejouer », et la barre animée reste sur l'étape réellement en cours"
     status: done
@@ -8526,6 +8527,13 @@ lots:
     estimate: 0.5
     visible: true
     created: 2026-12-30
+  - id: L1298
+    title: "Salle des machines : les chiffres de la version enrichie (D-134) — lots intégrés, conformes du premier coup, délai lancement → intégration, attente de relecture, étapes du jour, 14 jours, par projet, mises en ligne ; complément facultatif par commande (places, température, file) ; la page ne change pas"
+    status: todo
+    estimate: 0.5
+    created: 2026-12-30
+    notes:
+      - { date: 2026-12-30, text: "D-134 (30-12) : première moitié de la salle enrichie, les données ; la page est L1258." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

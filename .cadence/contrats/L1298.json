@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "l'appliquer d'abord (git am --3way)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:57 (git am --3way joué avant toute correction : commits 23145441b et 448cb725b sous f4da6a7a0)"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "en-têtes des deux commits",
       "citation": "From 165985728c4349821c28c962ee5ac25136fdfd24 Mon Sep 17 00:00:00 2001",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:222 (git log : 23145441b feat(L1298) puis 448cb725b fix(L1298), les deux commits du patch)"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "sans ses images (à refaire si le lot en demande)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "le patch ne retire aucune image et le lot n'en demande pas (données seulement, la page est L1258)"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "",
       "citation": "Corriger les défauts MAJEURS de la revue",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:143 (attente), src/salle/salle-chiffres.ts:57 (sha), src/salle/salle-complement.ts:115 (échec du complément) ; les 4 commandes de preuve des défauts sortent en code 0"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "",
       "citation": "et leurs 10 cas voisins (section « Cas voisins prouvés », vus rouges au commit refusé)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:321 (voisins 1 à 7) ; test/salle-complement-l1298.test.ts:164 (voisins 8 à 10)"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "",
       "citation": "corriger la cause pour tous ces cas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:49 (valeur lue à sa place, jamais à l’aspect : MIS_EN_REVUE liste fermée l.143, livraisonDe l.57, comparaison exacte src/salle/salle-complement.ts:115)"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "",
       "citation": "chaque défaut et chaque cas avec son test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:342 (défaut 1), test/salle-chiffres-l1298.test.ts:377 et 381 (défaut 2), test/salle-complement-l1298.test.ts:143 (second avis, défaut 2)"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "",
       "citation": "chaque défaut et chaque cas avec son test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:316, 349, 358, 365, 385, 388, 391 (voisins 1 à 7) ; test/salle-complement-l1298.test.ts:164, 172, 182 (voisins 8 à 10)"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "",
       "citation": "une fois corrigé, la preuve d'un cas voisin sort en code 0",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:321 (les 10 commandes « - preuve » de la section Cas voisins de la revue rejouées après correction : 10 codes 0)"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "",
       "citation": "ne l'affine pas : change de moyen (champ fixe, liste fermée, relecture)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-complement.ts:115 (motif sur la raison retiré, comparaison exacte du champ echec) ; src/salle/salle-chiffres.ts:143 (liste fermée) ; src/salle/salle-chiffres.ts:57 (champ sha= ou place fixe)"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "",
       "citation": "et dis-le dans le commit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-complement.ts:115 (commit f4da6a7a0, paragraphe « Règle tirée dans les deux sens, changement de moyen »)"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "",
       "citation": "Ne touche pas aux mineurs.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:57 (seuls les majeurs et les 10 voisins sont corrigés ; aucun mineur de la revue touché)"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "",
       "citation": "Tests ciblés seulement.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:1 (vitest joué sur les 2 fichiers du lot, les 17 tests salle qui importent le code touché et 2 tests de bornes : 502 verts ; jamais la suite entière)"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/raf.yaml:8237 (entrée L1298 lue avec ses notes et la décision prise d’office)"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "",
       "citation": "ses critères numérotés sont ceux de l'acceptation",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:51 (critères 1 à 6 de la fiche : voir points 132 à 144)"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "",
       "citation": "ses voisins sont à traiter ou à laisser avec la raison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1216 (L1297) ; .cadence/carte.md:1214 (L1258) ; test/salle-chiffres-l1298.test.ts:437 (L1289) : voir points 145 à 147"
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "",
       "citation": "la recommandation de chacune de ses questions vaut décision du lead",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:143 (A_REVOIR est une mise en revue : décision 2 de la note du plan) ; rejeu du vrai journal fait ici (décision 1)"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "(1)",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:321 (lignes recopiées du vrai moteur.log) ; test/salle-chiffres-l1298.test.ts:304 (test/fixtures/salle-11-12/moteur.log)"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "(1)",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:321 (commentaire qui nomme ~/projects/developpeur/.cadence/moteur.log) ; test/salle-chiffres-l1298.test.ts:304"
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "(2)",
       "citation": "aucun état déduit d'un texte libre par motif",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:57 (sha lu au champ sha= ou à sa place) ; src/salle/salle-complement.ts:115 (plus de remplacement des nombres par motif)"
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "(2)",
       "citation": "lire un champ fixe, sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:61 (sha null hors de sa place) ; test/salle-chiffres-l1298.test.ts:394 (ligne I-GRAF1 : null)"
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "(3)",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-complement.ts:122 (lireUneFois écrit l’état avant recomposer ; voisins 9 et 10 : la vue recomposée lit la dernière raison, test/salle-complement-l1298.test.ts:172)"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "(4)",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "ce run n'ajoute ni ne change aucun message qui conseille une commande"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "(5)",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:143 (aucun plafond ni accord contourné ; décisions du plan appliquées)"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "(5)",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucune décision ne manque : les deux questions de la passe précédente sont tranchées par la note du plan (.cadence/raf.yaml:8237)"
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "(6)",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucune preuve de durée n'est avancée par ce run (aucun changement de coût revendiqué)"
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "(6)",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucune preuve de durée n'est avancée par ce run (aucun changement de coût revendiqué)"
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "(6)",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucune preuve de durée n'est avancée par ce run (aucun changement de coût revendiqué)"
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "(6)",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucune preuve de durée n'est avancée par ce run (aucun changement de coût revendiqué)"
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "(6)",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucune preuve de durée n'est avancée par ce run (aucun changement de coût revendiqué)"
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "(6)",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:1 (les tests du lot ne sont rejoués qu’après un changement de code ou de test)"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "(7)",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:1 (la suite entière n’a été jouée ni ici ni par le sous-agent, qui l’écrit dans son « NON VÉRIFIÉ »)"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "(7)",
       "citation": "seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:1 (21 fichiers ciblés : les 2 du lot, 17 importeurs de src/salle, changelog-fragments-l679, docs-publiees-l626)"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "(7)",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucun rouge rendu par la porte de fin dans cette session ; la suite entière n'a pas été jouée"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "leçons",
       "citation": "à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:321 (leçons a à j contrôlées : points 36 à 49)"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "(a)",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:342 (vraies lignes de L1125) ; rejeu du vrai moteur.log au 17-12 et au 30-12 13:17 (attente 20 min, 8 sha lus)"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "(b)",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:195 ; docs/salle.md:205 ; docs/salle.md:242 ; .cadence/carte.md:1217 ; changelog.d/L1298.md:5"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "(b)",
       "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:205 (« the only word that looks like one » retiré) ; docs/salle.md:195 (« last FINI » retiré) ; src/salle/salle-types.ts:111 (commentaire périmé, vu par la relecture)"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "(c)",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:168 (grep de shaDe, projetDe, complementSansHeure : appelants enLigneDe l.168, etapesDe l.194, src/salle/salle-serveur.ts:10 ; aucun doublon)"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "(c)",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:194 (etapesDe et enLigneDe passent tous deux par livraisonDe)"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "(d)",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement-l1298.test.ts:172 (raison qui change entre deux lectures : la vue recomposée porte la dernière) ; test/salle-complement-l1298.test.ts:182"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "(e)",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement-l1298.test.ts:164 (vraie commande « exit 1 » puis « exit 2 » : messages « code 1 », « code 2 »)"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "(e)",
       "citation": "il ne doit ni accuser une cause voisine ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement-l1298.test.ts:143 (la raison affichée est celle de la dernière lecture, 401 et non 429)"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "(f)",
       "citation": "Casser exprès le code visé et vérifier que le test passe au rouge",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:342 (ancien code remis : 25 tests rouges dont chaque défaut et chaque voisin ; « deux sha » rouge sur la règle d’origine « un seul mot »)"
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "(g)",
       "citation": "jouer deux reformulations et des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:191 (formes voisines : sha= en tête, sha= vide, sha= invalide suivi d’un sha, sha tout en chiffres, tout en lettres ; test/salle-chiffres-l1298.test.ts:179 : « alpha: », « alpha : »)"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "(h)",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "ce run n'ajoute ni ne change aucun message de refus ou de remède"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "(h)",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "ce run n'ajoute aucun message citant une commande"
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "(i)",
       "citation": "cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:51 (critères 1 à 6 cochés aux points 132 à 144, chacun avec son test)"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "(j)",
       "citation": "citer pour chaque critère retiré de la note du lot la ligne du plan ou du brief du lead qui le retire ; sans cette ligne, garder le critère",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:143 (aucun critère retiré ; A.4 élargi par la décision 2 de la note du plan, .cadence/raf.yaml:8237)"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "relecture",
       "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-types.ts:111 (relecture par un sous-agent general-purpose après les tests verts ; 1 défaut rendu, ici)"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "relecture",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-types.ts:111 (brief : chemins de la fiche, de la revue, du plan et « git diff main...HEAD », sans résumé du diff)"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "relecture",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-types.ts:111 (le sous-agent a rejoué les 10 voisins, le vrai journal et la fixture du 11-12)"
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "relecture",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-types.ts:111 (commande rendue : ! grep -n \"n'en porte pas un et un seul\" src/salle/salle-types.ts)"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "relecture",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-types.ts:111 (commentaire de MiseEnLigne corrigé)"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "relecture",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-types.ts:111 (commande du défaut : code 1 avant, code 0 après ; c’est un commentaire, pas de test vitest possible)"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "relecture",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:57 (aucun mineur ancien touché)"
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "relecture",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-types.ts:111 (un seul appel de l’outil Agent)"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "relecture",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1298.json:1 (dernier commit : « RELECTURE : 1 défaut(s) trouvé(s), 1 corrigé(s) »)"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "title",
       "citation": "la page ne change pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1214 (git diff main...HEAD -- templates : vide)"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "notes, 2026-12-30",
       "citation": "première moitié de la salle enrichie, les données ; la",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-types.ts:115 (chiffres et complement dans VueSalle ; aucune page)"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "title",
       "citation": "facultatif par commande (places, température, file)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-config.ts:53 ; test/salle-complement-l1298.test.ts:93"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "notes, 2026-12-30",
       "citation": "Décision prise d'office (recommandation du run), à tenir pour acquise en",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:143 (décision 2) ; test/salle-chiffres-l1298.test.ts:342 (décision 1 : rejeu fait sur la machine du vrai journal)"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "notes, 2026-12-30, décision 1",
       "citation": "Recommandation : le faire avant L1258.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:342 (rejoué ici, big-blue, sur /home/sylvain_ladoire/projects/developpeur/.cadence/moteur.log en lecture seule ; valeurs dans le rapport de fin)"
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "notes, 2026-12-30, décision 2",
       "citation": "L'attente de relecture doit-elle partir aussi d'un A_REVOIR",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:143 ; test/salle-chiffres-l1298.test.ts:365"
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "DÉFAUT 1",
       "citation": "l'attente vaut 296 min, en rouge, pour un repère de 20",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:342 (et rejeu du vrai journal : {\"minutes\":20,\"relectures\":52,\"rouge\":false})"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "DÉFAUT 1 ; Piège",
       "citation": "un lot part en revue par `FINI`, `A_REVOIR` ou `RÉPONDU` (après `QUESTION`)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:143 ; test/salle-chiffres-l1298.test.ts:349"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "DÉFAUT 1",
       "citation": "FINI + A_REVOIR + RÉPONDU, chaque fin servant une seule fois, donne 20",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:149 (mises.delete après usage) ; test/salle-chiffres-l1298.test.ts:342 ; test/salle-chiffres-l1298.test.ts:63"
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "DÉFAUT 2",
       "citation": "`enLigne` rend `sha: null`, car un sha tout en chiffres est refusé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:377"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "DÉFAUT 2",
       "citation": "et deux sha sur la ligne aussi",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:381"
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "DÉFAUT 2",
       "citation": "6 des 59 vraies lignes LIVRÉ perdent leur sha",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:394 (rejeu : 59 des 60 lignes LIVRÉ du vrai journal ont leur sha ; la 60e, maritime-atlas:I-GRAF1 du 18-12, cite le sha d’un autre dépôt : null voulu)"
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": "DÉFAUT 2, leçon",
       "citation": "Lire un sha à sa place dans la ligne (le mot après le projet), jamais par son aspect",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:57"
+      }
     },
     {
       "n": 72,
@@ -649,7 +862,10 @@
       "ou": "DÉFAUT 2, leçon",
       "citation": "essayer un sha tout en chiffres et une ligne qui en cite deux",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:377 ; test/salle-chiffres-l1298.test.ts:381"
+      }
     },
     {
       "n": 73,
@@ -658,7 +874,10 @@
       "ou": "Second avis Codex, DÉFAUT 2",
       "citation": "une erreur HTTP 429 puis une 401, et le flux conserve la première raison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement-l1298.test.ts:143"
+      }
     },
     {
       "n": 74,
@@ -667,7 +886,10 @@
       "ou": "Second avis Codex, DÉFAUT 2, leçon",
       "citation": "chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune) et en faire un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement-l1298.test.ts:164 (code 1 / code 2 : deux clés) ; test/salle-complement-l1298.test.ts:151"
+      }
     },
     {
       "n": 75,
@@ -676,7 +898,10 @@
       "ou": "DÉFAUT voisin 1",
       "citation": "obtient 2 attentes mesurées sur 8, avec une médiane de 7,5 minutes au lieu de 7",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:316"
+      }
     },
     {
       "n": 76,
@@ -685,7 +910,10 @@
       "ou": "DÉFAUT voisin 2",
       "citation": "la première attente disparaît et la médiane vaut 14 minutes au lieu de 12",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:349"
+      }
     },
     {
       "n": 77,
@@ -694,7 +922,10 @@
       "ou": "DÉFAUT voisin 3",
       "citation": "voit une alerte rouge de 168 minutes alors que les deux passages en revue ont chacun attendu 10 minutes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:358"
+      }
     },
     {
       "n": 78,
@@ -703,7 +934,10 @@
       "ou": "DÉFAUT voisin 4",
       "citation": "l'attente de 687 minutes disparaît avec son alerte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:365"
+      }
     },
     {
       "n": 79,
@@ -712,7 +946,10 @@
       "ou": "DÉFAUT voisin 5",
       "citation": "la salle perd cet identifiant composé uniquement de lettres hexadécimales",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:385"
+      }
     },
     {
       "n": 80,
@@ -721,7 +958,10 @@
       "ou": "DÉFAUT voisin 6",
       "citation": "à laquelle la salle attribue les neuf premiers caractères du nom de la machine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:388"
+      }
     },
     {
       "n": 81,
@@ -730,7 +970,10 @@
       "ou": "DÉFAUT voisin 7",
       "citation": "indique explicitement sha=186667d7a pour la livraison du lot et retrouve un SHA nul dans la salle",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:391"
+      }
     },
     {
       "n": 82,
@@ -739,7 +982,10 @@
       "ou": "DÉFAUT voisin 8",
       "citation": "mais le flux considère les deux diagnostics comme identiques",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement-l1298.test.ts:164"
+      }
     },
     {
       "n": 83,
@@ -748,7 +994,10 @@
       "ou": "DÉFAUT voisin 9",
       "citation": "le diagnostic diffusé désigne encore L1297 quand l'erreur concerne désormais L1298",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement-l1298.test.ts:172"
+      }
     },
     {
       "n": 84,
@@ -757,7 +1006,10 @@
       "ou": "DÉFAUT voisin 10",
       "citation": "la dernière recomposition conserve le nom de la première machine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement-l1298.test.ts:182"
+      }
     },
     {
       "n": 85,
@@ -766,7 +1018,10 @@
       "ou": "Non vérifié",
       "citation": "Un dossier vide reste à retirer, `/tmp/rejeu-l1298-script`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:321 (rmdir /tmp/rejeu-l1298-script joué : le dossier n’existe plus)"
+      }
     },
     {
       "n": 86,
@@ -775,7 +1030,10 @@
       "ou": "But",
       "citation": "`VueSalle` porte deux champs neufs, facultatifs",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-types.ts:115 ; src/salle/salle-types.ts:132"
+      }
     },
     {
       "n": 87,
@@ -784,7 +1042,10 @@
       "ou": "But",
       "citation": "`chiffres` (calculé par cadence depuis les sources déclarées)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:222 ; src/salle/salle-serveur.ts:9"
+      }
     },
     {
       "n": 88,
@@ -793,7 +1054,10 @@
       "ou": "But",
       "citation": "Rien de propre à un dossier ni à une machine dans le code.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:57 (projets et machines viennent des entrées connus / machines, aucun nom en dur)"
+      }
     },
     {
       "n": 89,
@@ -802,7 +1066,10 @@
       "ou": "A",
       "citation": "une fonction pure, fichier neuf dans src/salle/",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:222"
+      }
     },
     {
       "n": 90,
@@ -811,7 +1078,10 @@
       "ou": "A",
       "citation": "entrées = lignes des sources déjà lues + instant présent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:222 (EntreesChiffres : lectures, maintenant)"
+      }
     },
     {
       "n": 91,
@@ -820,7 +1090,10 @@
       "ou": "A",
       "citation": "Chaque valeur est un nombre mesuré ou `null` (jamais 0 à la place de « non mesuré »).",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:90 ; src/salle/salle-chiffres.ts:204"
+      }
     },
     {
       "n": 92,
@@ -829,7 +1102,10 @@
       "ou": "A",
       "citation": "Jour = jour local.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:120"
+      }
     },
     {
       "n": 93,
@@ -838,7 +1114,10 @@
       "ou": "A",
       "citation": "Les mots suffixés (`INTÉGRÉ-AUTO`, `LIVRÉ-AUTO`) comptent comme le mot.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:250 ; test/salle-chiffres-l1298.test.ts:260"
+      }
     },
     {
       "n": 94,
@@ -847,7 +1126,10 @@
       "ou": "A.1",
       "citation": "lots distincts (projet:lot) ayant une ligne INTÉGRÉ aujourd'hui",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:53"
+      }
     },
     {
       "n": 95,
@@ -856,7 +1138,10 @@
       "ou": "A.1",
       "citation": "`record` : le meilleur jour des 14 derniers, avec sa date, aujourd'hui exclu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:125"
+      }
     },
     {
       "n": 96,
@@ -865,7 +1150,10 @@
       "ou": "A.2",
       "citation": "ceux dont la première ligne REVUE de tout le journal lu est « conforme »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:56"
+      }
     },
     {
       "n": 97,
@@ -874,7 +1162,10 @@
       "ou": "A.2",
       "citation": "(« non conforme » ne l'est pas)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:56"
+      }
     },
     {
       "n": 98,
@@ -883,7 +1174,10 @@
       "ou": "A.2",
       "citation": "rendre `n`, `sur` et le pourcentage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:56"
+      }
     },
     {
       "n": 99,
@@ -892,7 +1186,10 @@
       "ou": "A.2",
       "citation": "Un lot sans REVUE n'entre pas dans `sur`.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:56"
+      }
     },
     {
       "n": 100,
@@ -901,7 +1198,10 @@
       "ou": "A.3",
       "citation": "médiane, sur les lots de 1, de (première ligne LANCÉ → ligne INTÉGRÉ du jour), en minutes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:59"
+      }
     },
     {
       "n": 101,
@@ -910,7 +1210,10 @@
       "ou": "A.3",
       "citation": "avec le nombre de lots",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:59"
+      }
     },
     {
       "n": 102,
@@ -919,7 +1222,10 @@
       "ou": "A.3",
       "citation": "Lot sans LANCÉ lu : hors du calcul.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:59"
+      }
     },
     {
       "n": 103,
@@ -928,7 +1234,10 @@
       "ou": "A.4",
       "citation": "médiane, sur 24 h glissantes, de (dernière ligne FINI du lot avant la REVUE → REVUE), en minutes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:63 ; src/salle/salle-chiffres.ts:149 (élargie : FINI, A_REVOIR, RÉPONDU, RE-REVUE, chacune servie une fois)"
+      }
     },
     {
       "n": 104,
@@ -937,7 +1246,10 @@
       "ou": "A.4",
       "citation": "en minutes, avec le nombre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:63"
+      }
     },
     {
       "n": 105,
@@ -946,7 +1258,10 @@
       "ou": "A.5",
       "citation": "lancés (lignes LANCÉ), relus (lignes REVUE), conformes, intégrés (= 1)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:67"
+      }
     },
     {
       "n": 106,
@@ -955,7 +1270,10 @@
       "ou": "A.5",
       "citation": "mis en ligne (projets distincts ayant une ligne LIVRÉ)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:67 ; test/salle-chiffres-l1298.test.ts:174"
+      }
     },
     {
       "n": 107,
@@ -964,7 +1282,10 @@
       "ou": "A.5",
       "citation": "`renvois` = relus - conformes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:67"
+      }
     },
     {
       "n": 108,
@@ -973,7 +1294,10 @@
       "ou": "A.6",
       "citation": "14 jours, intégrés par jour",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:70"
+      }
     },
     {
       "n": 109,
@@ -982,7 +1306,10 @@
       "ou": "A.6",
       "citation": "un jour sans aucune ligne au journal est `null` (« machines éteintes »)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:70"
+      }
     },
     {
       "n": 110,
@@ -991,7 +1318,10 @@
       "ou": "A.6",
       "citation": "un jour avec des lignes et sans INTÉGRÉ vaut 0",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:70"
+      }
     },
     {
       "n": 111,
@@ -1000,7 +1330,10 @@
       "ou": "A.7",
       "citation": "lots intégrés depuis le premier jour lu ou 14 jours, trié, avec la date de départ",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:76"
+      }
     },
     {
       "n": 112,
@@ -1009,7 +1342,10 @@
       "ou": "A.8",
       "citation": "les lignes LIVRÉ du jour, la dernière par projet : projet, heure, sha court",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:80"
+      }
     },
     {
       "n": 113,
@@ -1018,7 +1354,10 @@
       "ou": "A, seuils",
       "citation": "Seuils de zone rouge, clé `salle.seuils` de cadence.yaml",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-config.ts:29 ; test/salle-chiffres-l1298.test.ts:290"
+      }
     },
     {
       "n": 114,
@@ -1027,7 +1366,10 @@
       "ou": "A, seuils",
       "citation": "intégrés sous 10 % du record, compté seulement à partir de 14 h",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:269"
+      }
     },
     {
       "n": 115,
@@ -1036,7 +1378,10 @@
       "ou": "A, seuils",
       "citation": "premier coup sous 40 %, compté seulement à partir de 5 lots",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:276"
+      }
     },
     {
       "n": 116,
@@ -1045,7 +1390,10 @@
       "ou": "A, seuils",
       "citation": "délai dès 480 min",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:282"
+      }
     },
     {
       "n": 117,
@@ -1054,7 +1402,10 @@
       "ou": "A, seuils",
       "citation": "attente dès 60 min",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:282"
+      }
     },
     {
       "n": 118,
@@ -1063,7 +1414,10 @@
       "ou": "A, seuils",
       "citation": "`chiffres` rend pour chacun `rouge: true|false` et les bornes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:282 ; test/salle-chiffres-l1298.test.ts:269"
+      }
     },
     {
       "n": 119,
@@ -1072,7 +1426,10 @@
       "ou": "A, seuils",
       "citation": "Valeur invalide : erreur qui nomme la clé, comme le reste de `salle:`.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:295 ; test/salle-chiffres-l1298.test.ts:299"
+      }
     },
     {
       "n": 120,
@@ -1081,7 +1438,10 @@
       "ou": "B",
       "citation": "`salle.complement: { commande: \"…\" }`, facultatif",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement-l1298.test.ts:221"
+      }
     },
     {
       "n": 121,
@@ -1090,7 +1450,10 @@
       "ou": "B",
       "citation": "\"reste\": 37, \"questions\": [ { \"texte\": \"…\", \"depuis\": \"ISO\" } ]",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement-l1298.test.ts:33 ; docs/salle.md:236"
+      }
     },
     {
       "n": 122,
@@ -1099,7 +1462,10 @@
       "ou": "B",
       "citation": "Tout champ est facultatif.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement-l1298.test.ts:98"
+      }
     },
     {
       "n": 123,
@@ -1108,7 +1474,10 @@
       "ou": "B",
       "citation": "Relue au plus toutes les 30 s",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement-l1298.test.ts:98 ; src/salle/salle-complement.ts:8"
+      }
     },
     {
       "n": 124,
@@ -1117,7 +1486,10 @@
       "ou": "B",
       "citation": "hors du fil du serveur",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement-l1298.test.ts:122"
+      }
     },
     {
       "n": 125,
@@ -1126,7 +1498,10 @@
       "ou": "B",
       "citation": "délai 20 s",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement-l1298.test.ts:67 ; src/salle/salle-complement.ts:9"
+      }
     },
     {
       "n": 126,
@@ -1135,7 +1510,10 @@
       "ou": "B",
       "citation": "une lecture à la fois (modèle : `suiviDuJour`, src/salle/salle-jour.ts)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement-l1298.test.ts:122 ; src/salle/salle-complement.ts:118"
+      }
     },
     {
       "n": 127,
@@ -1144,7 +1522,10 @@
       "ou": "B",
       "citation": "Échec ou JSON mal formé : la dernière valeur reste avec son heure et la raison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement-l1298.test.ts:110"
+      }
     },
     {
       "n": 128,
@@ -1153,7 +1534,10 @@
       "ou": "B",
       "citation": "jamais une page vide ni un serveur arrêté",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement-l1298.test.ts:118"
+      }
     },
     {
       "n": 129,
@@ -1162,7 +1546,10 @@
       "ou": "B",
       "citation": "Champ inconnu ignoré",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement-l1298.test.ts:35"
+      }
     },
     {
       "n": 130,
@@ -1171,7 +1558,10 @@
       "ou": "B",
       "citation": "champ du mauvais type écarté et dit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement-l1298.test.ts:33"
+      }
     },
     {
       "n": 131,
@@ -1180,7 +1570,10 @@
       "ou": "B",
       "citation": "Clé absente : `complement` absent.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement-l1298.test.ts:93"
+      }
     },
     {
       "n": 132,
@@ -1189,7 +1582,10 @@
       "ou": "Critères d'acceptation, 1",
       "citation": "Chaque nombre de A est vérifié par un test sur un journal figé générique (noms inventés)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:51"
+      }
     },
     {
       "n": 133,
@@ -1198,7 +1594,10 @@
       "ou": "Critères d'acceptation, 1",
       "citation": "lot relu trois fois, lot intégré deux fois, lot sans LANCÉ, « non conforme », jour sans ligne, passage de minuit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:27"
+      }
     },
     {
       "n": 134,
@@ -1207,7 +1606,10 @@
       "ou": "Critères d'acceptation, 2",
       "citation": "Aucune ligne : tous les nombres sont `null`, aucun `NaN`, aucun 0.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:90"
+      }
     },
     {
       "n": 135,
@@ -1216,7 +1618,10 @@
       "ou": "Critères d'acceptation, 3",
       "citation": "Rejoué sur le vrai journal (`/home/sylvain_ladoire/projects/developpeur/.cadence/moteur.log`, lecture seule)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:342 (rejeu en lecture seule du vrai moteur.log, 5 341 lignes, non tronqué)"
+      }
     },
     {
       "n": 136,
@@ -1225,7 +1630,10 @@
       "ou": "Critères d'acceptation, 3",
       "citation": "valeurs du 17-12 et du 30-12 données dans le rapport",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:342 (valeurs du 17-12 et du 30-12 dans le rapport de fin de ce run)"
+      }
     },
     {
       "n": 137,
@@ -1234,7 +1642,10 @@
       "ou": "Critères d'acceptation, 3",
       "citation": "63 lancés, 55 relus, 21 conformes, 19 intégrés, 5 en ligne, 6 sur 17 du premier coup, délai 3,8 h, attente 20 min ; 73 intégrés le 17-12",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:342 (30-12 13:17 : 63 lancés, 55 relus, 22 conformes, 21 intégrés, 8 en ligne, 7 sur 18, délai 221 min, attente 20 min ; 17-12 : 74 intégrés)"
+      }
     },
     {
       "n": 138,
@@ -1243,7 +1654,10 @@
       "ou": "Critères d'acceptation, 3",
       "citation": "Tout écart est expliqué ligne à l'appui.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:342 (écarts expliqués au rapport de fin : 2 lignes INTÉGRÉ à la main le 30-12 à 10:56 et 12:49, 8 projets avec une ligne LIVRÉ-AUTO, 22 lignes REVUE « conforme », 4 lignes INTÉGRÉ à la main le 17-12)"
+      }
     },
     {
       "n": 139,
@@ -1252,7 +1666,10 @@
       "ou": "Critères d'acceptation, 4",
       "citation": "Le complément : bon, absent, en échec, trop long, mal formé, chacun testé.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement-l1298.test.ts:98 (bon) ; test/salle-complement-l1298.test.ts:93 (absent) ; test/salle-complement-l1298.test.ts:110 (échec, mal formé) ; test/salle-complement-l1298.test.ts:67 (trop long)"
+      }
     },
     {
       "n": 140,
@@ -1261,7 +1678,10 @@
       "ou": "Critères d'acceptation, 5",
       "citation": "les chiffres ne se recalculent que si une source a changé ou si la minute a changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:437"
+      }
     },
     {
       "n": 141,
@@ -1270,7 +1690,10 @@
       "ou": "Critères d'acceptation, 5",
       "citation": "aucune recomposition de plus au repos (test/salle-moteur-l1126.test.ts)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:461 ; test/salle-moteur-l1126.test.ts:363 (vert)"
+      }
     },
     {
       "n": 142,
@@ -1279,7 +1702,10 @@
       "ou": "Critères d'acceptation, 6",
       "citation": "docs/salle.md et docs/config.md dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:195 ; docs/config.md:491"
+      }
     },
     {
       "n": 143,
@@ -1288,7 +1714,10 @@
       "ou": "Critères d'acceptation, 6",
       "citation": "changelog.d",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1298.md:3"
+      }
     },
     {
       "n": 144,
@@ -1297,7 +1726,10 @@
       "ou": "Critères d'acceptation, dernière ligne",
       "citation": "doit couvrir 14 jours (709 Ko pour 24 jours le 30-12) : sinon la date de départ réelle est rendue",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:158 ; test/salle-chiffres-l1298.test.ts:418"
+      }
     },
     {
       "n": 145,
@@ -1306,7 +1738,10 @@
       "ou": "Voisins",
       "citation": "même définition d'une intégration, une seule fonction",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-evenements.ts:14 (estIntegration, seule définition) ; .cadence/carte.md:1216"
+      }
     },
     {
       "n": 146,
@@ -1315,7 +1750,10 @@
       "ou": "Voisins ; critère 5",
       "citation": "L1289 (coût du serveur)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres-l1298.test.ts:437 (laissé à L1289 : les chiffres ne sont recomptés que si une source ou la minute change ; 39 ms par calcul sur le vrai journal, relevé par la relecture)"
+      }
     },
     {
       "n": 147,
@@ -1324,7 +1762,10 @@
       "ou": "Voisins",
       "citation": "L1258 (la page) attend ce lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1214 (laissé : la page est L1258, ce lot ne livre que les données)"
+      }
     },
     {
       "n": 148,
@@ -1333,7 +1774,10 @@
       "ou": "Hors périmètre",
       "citation": "Toute modification de templates/salle/",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1214 (git diff main...HEAD -- templates/salle : vide)"
+      }
     },
     {
       "n": 149,
@@ -1342,7 +1786,10 @@
       "ou": "Hors périmètre",
       "citation": "tout calcul de coût ou de jetons (L1253)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-chiffres.ts:222 (aucun champ de coût ni de jetons dans ChiffresSalle)"
+      }
     }
   ],
   "alertes": [

@@ -108,7 +108,7 @@ export interface ProjetSalle {
   integresAujourdhui: number;
 }
 
-/** L1298 : une livraison du jour ; `sha` null quand sa ligne n'en porte pas un et un seul. */
+/** L1298 : une livraison du jour ; `sha` lu à sa place (champ `sha=`, sinon mot qui suit le projet sur une ligne sans lot), null sinon. */
 export interface MiseEnLigne { projet: string; heure: string; sha: string | null }
 
 /**

@@ -8711,11 +8711,13 @@ lots:
     created: 2026-12-30
   - id: L1317
     title: "Lot à part de l'arbitrage de L1287 (.cadence/revues/cadence-L1287.md) : reprendre les 2 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
-    status: todo
+    status: dropped
     estimate: 0.3
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1287.md" }
+      - { date: 2026-12-30, text: "abandonné : les 2 défauts étaient déjà corrigés dans 632f9253c" }
+    finished: 2026-12-30
   - id: L1318
     title: "Lot à part de l'arbitrage de L1301 (.cadence/revues/cadence-L1301.md) : reprendre les 2 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
     status: done

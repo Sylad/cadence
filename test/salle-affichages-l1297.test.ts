@@ -185,6 +185,19 @@ describe('L1297 (2) : « ? N » ne compte que des questions vivantes', () => {
     expect(await vue([{ ...q, posee: le(30, 13), dernier: le(30, 11) }], rouge)).toEqual([[], ['attend']]); // reprise puis une nouvelle question
   });
 
+  it('seconde revue de L1297 : deux runs distincts de même identifiant sur deux machines restent deux, aucun n’est la copie de l’autre', async () => {
+    // l'identifiant est la seconde du lancement et le PID : ni la machine ni le projet n'y sont
+    const q = runDistant('20261230100000-42', 'atlas-web', 'L1', 'Session', 'attend', T, { raison: 'question posée', etapes: [], debut: le(30, 10), posee: le(30, 10, 20), dernier: le(30, 11) });
+    for (const autre of [{ projet: 'atlas-api' }, { lot: 'L2' }, { debut: le(30, 10, 5) }]) {
+      const s = serveurSalle({ config: config([{ nom: 'a', libelle: '', lire: 'fichier', fichier: 'a' }, { nom: 'b', libelle: '', lire: 'fichier', fichier: 'b' }]), dossiers: [], projets: [], env: {},
+        maintenant: () => T, lireDistante: async (m) => ({ lu: T.toISOString(), runs: [m.nom === 'a' ? q : { ...q, ...autre, posee: le(30, 11) }] }) });
+      fermer.push(s.fermer);
+      await s.relireDistantes();
+      const v = s.relire();
+      expect([v.compteurs?.lances, v.machines.map((m) => m.runs.length)], JSON.stringify(autre)).toEqual([2, [1, 1]]);
+    }
+  });
+
   it('une question dont le lot est clos au plan un jour d’après ne compte plus ; clos avant elle, mis de côté ou ouvert, elle compte', async () => {
     const d = dossier(), repo = projet(d, 'atlas-web');
     const lot = (id: string, plus: string) => `  - id: ${id}\n    title: "Lot ${id}"\n    estimate: 1\n    created: 2026-12-08\n${plus}`;

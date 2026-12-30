@@ -10,7 +10,7 @@ import { suiviDesChiffres, type EntreesChiffres } from './salle-chiffres.js';
 import { complementSansHeure, suiviDuComplement } from './salle-complement.js';
 import type { ConfigSalle, MachineConfig } from './salle-config.js';
 import {
-  compteursDuJour, dedoublonner, etapesDesSources, filDeBord, ligneBrute, livraisonConnue, lotConnu, prelectureConnue, projetConnu,
+  cleRun, compteursDuJour, dedoublonner, etapesDesSources, filDeBord, ligneBrute, livraisonConnue, lotConnu, prelectureConnue, projetConnu,
 } from './salle-evenements.js';
 import { aLInstant, enRetard, suivreLu, type SuiviLu } from './salle-fige.js';
 import { suiviDuJour } from './salle-jour.js';
@@ -123,7 +123,7 @@ function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[],
   });
   // L1297 : un même run lu sur deux machines (dossier d'états copié) : la copie en retard dit encore « question » ou « bloqué » d'un run reparti ailleurs
   const copies = lues.flatMap((m) => m.runs);
-  for (const m of lues) m.runs = m.runs.filter((r) => !copies.some((x) => x.id === r.id && depassee(r, x)));
+  for (const m of lues) m.runs = m.runs.filter((r) => !copies.some((x) => cleRun(x) === cleRun(r) && depassee(r, x)));
   // revue L1126/t1 (majeur 2) : les étapes de source sont réparties sur les runs de toutes les machines à la fois — une ligne sans machine va à
   // un seul run de son lot, pas à un run par machine
   // L1232 : un run arrêté bloqué dont le lot a été tranché par le lead depuis (plan de son projet) porte la décision, il n'est plus « bloqué »

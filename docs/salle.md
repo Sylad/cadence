@@ -336,7 +336,8 @@ machines are two lines: a line read through several machines counts once only wh
   closed without integration did not take the lot over), nor one whose lot
   the plan closed or dropped on a later day — or on the day of the question, from the next day: the plan only has the day of the
   closure, so on that day the question stays —, nor one older than 14 days (« question sans réponse depuis le 04/12 à 15 h 41 »): these
-  are in the folded line under the sky. When two machines hold the state of the same run, the older copy that still says « question »
+  are in the folded line under the sky. When two machines hold the state of the same run (same identifier, project, lot and launch
+  time: the identifier alone, a second and a PID, may repeat from one machine to another), the older copy that still says « question »
   or « bloqué » is ignored: by the times written in the state (its end, its question), not by the date of the file; only a run in
   flight, which writes no time when it resumes, wins by its last sign of life. The age of a
   question is the time its state notes, not the last write of its files, and it runs on a machine that is frozen or no longer read too:

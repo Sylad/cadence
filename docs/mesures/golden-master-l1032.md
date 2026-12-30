@@ -54,7 +54,7 @@ claude ni npm. Un outil introuvable arrête le script (code 2, outil nommé) : s
 machine.
 
 **Durée du rejeu (L1283).** Aucun cas n'est sauté : chacun lance sa commande dans sa copie de la fixture. Trois
-choix tiennent le rejeu sous le délai de R9 (120 s) sur le runner GitHub :
+choix raccourcissent R9, qui dépassait 120 s sur le runner GitHub (son délai est depuis L1270 un filet, `delaiDuRejeu`) :
 
 - **le témoin** : une copie de la fixture où aucune commande n'est jouée, relevée une fois par git. Le dossier d'un cas
   est lu en entier (`.git`, objets et index compris) avant et après sa commande. Identique au témoin les deux fois, à
@@ -82,7 +82,7 @@ place des autres workers de vitest ; la machine portait aussi d'autres travaux, 
 
 La charge de la machine a varié de 11 à 62 pendant ces passages : seule la ligne alternée compare. Une première version
 du lot, jouée quand la charge dépassait 100, a pris 156 à 177 s sous Node 24 : une machine saturée dépasse encore 120 s,
-et `delaiSousCharge` y allonge le délai. Tests : `test/golden-master-temoin-l1283.test.ts`.
+sans rougir R9 : depuis L1270 son délai est la somme des délais de cas. Tests : `test/golden-master-temoin-l1283.test.ts`.
 
 **Ce qui est normalisé.** Les chemins (`<HOME>`, `<TMP>`, `<SERVICE>` du cas, `<RACINE>`, `<PAQUET>`), les durées et
 le numéro de version du paquet : une publication ne rompt pas le golden master. Un sha de commit, entier ou abrégé,

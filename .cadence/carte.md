@@ -459,11 +459,17 @@
 - `test/horloge-stable.mjs` remplace `suivreHorloge` (seul point de passage des avis d'horloge) dans toute la suite : en processus (`test/setup-env.ts`,
   `v2/test/setup-home.ts`), dans le paquet jetable (`test/global-setup.ts`), dans un fils lancé depuis les sources (`v2/test/fond/ts.mjs`). Aucun réglage du
   produit. Un test qui juge la veille elle-même : `vi.unmock('../scripts/horloge-machine.mjs')`.
+  Un fils vite-node qui joue une porte depuis les sources n'a pas ce remplacement : lui passer `horloge: () => VEILLE_STABLE` (`test/tenue-git-l1062.test.ts`).
 - Fichiers temporaires : un test ne liste jamais `tmpdir()` avec un préfixe partagé, il lance sa commande par `sousTempDir` (`test/sondes-tmp-l778.ts`).
 - Deux dépôts qui doivent partager un sha : l'un cloné de l'autre, jamais deux suites de commits faites « dans la même seconde ».
 - Salle : une position pendant un trajet se lit à un instant posé (`auRendu`, `test/salle-mouvement-l1126.test.ts`), après un trajet par `auRepos`
   (`test/salle-navigateur.ts`), jamais après un délai fixe ni image par image.
 - `scripts/npm-ci-garde.mjs` : écouteurs de signaux, puis marque, puis npm, dans cet ordre.
+- Recensements (30-12) : horloge truquée pour toujours sauter, 158 fichiers jouant une porte : 14 échecs sans le remplacement (verify-gate, plafond-memoire-r2-l1056,
+  porte-parties-lecteurs-l512, v2 run-cause-l1137, run-porte-rouge-l724, run-porte-workers-l812), aucun avec. `git` datant chaque commit une seconde plus tard,
+  187 fichiers : seul temoins-revue-l1089 tombait. Traînée : l'écart lu en CI (3,6 px) vaut deux images de retard au départ ; ici 0,005 px au plus.
+- Mesure de sous-taches-preuve-l1083 (node 22.23.5) : 16,6 / 14,9 / 15,4 s avant (charge 40 à 43), 6,1 / 6,4 / 5,8 s après (charge 46 à 48).
+- Relecture par un agent neuf : 0 défaut montré, 14 mutations rouges.
 
 ## Horloge de la machine surveillée pendant une porte (L1127)
 

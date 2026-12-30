@@ -79,7 +79,7 @@ describe('recurringByDue', () => {
 });
 
 describe('raf — lots récurrents', () => {
-  it('raf now liste « Récurrent » avec le retard et les sort de « À suivre »', () => {
+  it('raf now liste « Récurrent » avec le retard ; dans « À suivre », l\'échu seulement (L1290)', () => {
     const dir = gitRepo();
     raf(dir, '2026-09-01', 'init', '--project', 'demo');
     raf(dir, '2026-09-01', 'add', 'Nettoyer', '--every', '7');
@@ -88,7 +88,12 @@ describe('raf — lots récurrents', () => {
     expect(now).toMatch(/Récurrent\n\s+L1\s+Nettoyer.*dû depuis 3 j/);
     const suivre = now.split('À suivre')[1].split('Récurrent')[0];
     expect(suivre).toContain('L2');
-    expect(suivre).not.toContain('L1');
+    expect(suivre).toContain('L1');
+    const avant = raf(dir, '2026-09-05', 'now').out;
+    expect(avant).toMatch(/Récurrent\n\s+L1\s+Nettoyer.*prochain dans 3 j/);
+    const suivreAvant = avant.split('À suivre')[1].split('Récurrent')[0];
+    expect(suivreAvant).toContain('L2');
+    expect(suivreAvant).not.toContain('L1');
   });
 
   it('last: posé à la main remet le compteur à zéro ; raf did est retiré (L1040)', () => {
@@ -103,21 +108,27 @@ describe('raf — lots récurrents', () => {
     expect(raf(dir, '2026-09-12', 'add', 'x', '--every', 'abc').code).toBe(2);
   });
 
-  it('raf done met fin à la récurrence ; plus listé', () => {
+  it('raf done remet le lot à faire avec last: ; raf drop met fin à la récurrence, plus listé (L1290)', () => {
     const dir = gitRepo();
     raf(dir, '2026-09-01', 'init', '--project', 'demo');
     raf(dir, '2026-09-01', 'add', 'N', '--every', '7');
-    raf(dir, '2026-09-02', 'done', 'L1');
+    expect(raf(dir, '2026-09-02', 'done', 'L1').out.split('\n')[0]).toBe('L1 → todo, passage du 2026-09-02 fait — prochain dans 7 j');
+    expect(Plan.load(join(dir, '.cadence/raf.yaml')).lot('L1')).toMatchObject({ status: 'todo', last: '2026-09-02' });
+    expect(raf(dir, '2026-09-20', 'now').out).toMatch(/Récurrent\n\s+L1\s+N.*dû depuis 11 j/);
+    expect(raf(dir, '2026-09-20', 'drop', 'L1').code).toBe(0);
     expect(raf(dir, '2026-09-20', 'now').out).not.toContain('Récurrent');
   });
 
-  it('session start liste le lot récurrent avec son retard, hors des propositions', () => {
+  it('session start liste le lot récurrent avec son retard ; proposé seulement échu (L1290)', () => {
     const dir = gitRepo();
     raf(dir, '2026-09-01', 'init', '--project', 'demo');
     raf(dir, '2026-09-01', 'add', 'Nettoyer', '--every', '7');
     const out = raf(dir, '2026-09-11', 'session', 'start', '--since', '2026-09-01').out;
     expect(out).toMatch(/Récurrent[\s\S]*L1\s+Nettoyer — dû depuis 3 j/);
-    expect(out.split('Propositions')[1] ?? '').not.toContain('L1');
+    expect(out.split('Propositions')[1] ?? '').toContain('L1');
+    const avant = raf(dir, '2026-09-05', 'session', 'start', '--since', '2026-09-01').out;
+    expect(avant).toMatch(/Récurrent[\s\S]*L1\s+Nettoyer — prochain dans 3 j/);
+    expect(avant.split('Propositions')[1] ?? '').not.toContain('L1');
   });
 
   it('session start trie « Récurrent » par retard décroissant', () => {
@@ -142,15 +153,16 @@ describe('raf — lots récurrents', () => {
     expect(readFileSync(plan.path, 'utf8')).not.toMatch(/every: 7|tasks:/);
   });
 
-  it('post-commit sur un lot récurrent todo conseille de poser last:, pas raf start ni raf did (retiré)', () => {
+  it('post-commit sur un lot récurrent pas échu conseille raf done (L1290), pas raf start ni raf did (retiré) ; la commande marche', () => {
     const dir = gitRepo();
     raf(dir, '2026-09-01', 'init', '--project', 'demo', '--no-hook');
     raf(dir, '2026-09-01', 'add', 'Nettoyer', '--every', '7');
     commit(dir, 'chore(L1): nettoyage', '2026-09-02T10:00:00');
     const { err } = raf(dir, '2026-09-02', 'hook', 'post-commit');
-    expect(err).toContain('refait : last: 2026-09-02 sur le lot dans le plan');
+    expect(err).toContain('— refait : raf done L1');
     expect(err).not.toContain('raf start');
     expect(err).not.toContain('raf did');
+    expect(raf(dir, '2026-09-02', 'done', 'L1').out.split('\n')[0]).toBe('L1 → todo, passage du 2026-09-02 fait — prochain dans 7 j');
   });
 
   it('le planning ne place pas les lots récurrents dans la file', () => {

@@ -50,11 +50,13 @@ moteur:
   A machine whose clone is not the lead's starting branch adds `--sans-integration` (L1123): the run plays its gate but leaves `main`
   as it is, its commits stay on its branch (`fini-sans-integration`), and the lead integrates them after the review
   ([cadence run](v2/2026-11-09-cadence-run.md#run-fini-sans-intégration----sans-integration-l1123)).
-- `etat` prints the runs of the machine as JSON, `[{ "id", "projet", "lot", "question", "fini" }]` or `{ "runs": [...] }`, run in
+- `etat` prints the runs of the machine as JSON, `[{ "id", "projet", "lot", "question", "fini", "debut" }]` or `{ "runs": [...] }`, run in
   the folder of the `cadence.yaml` (30 s at most, then its process group is killed). `id` (or `run`) is the run's id: a run is
   recognised by its id, never by its lot, so a lot relaunched on the same machine is a new run, followed, recovered and reported on
   its own. `question` (true or a text) is a run waiting for an answer; `fini: true` is a run that is over (it takes no place, but its
-  lot is never drawn again until `cadence moteur oublier`). `etat: registre` reads the live `cadence run` of this machine, ids
+  lot is never drawn again until `cadence moteur oublier`). `debut` (optional, an ISO instant) is the start of the run: a finished run of a
+  [recurring lot](raf.md#recurring-lots-every-l1290) started before its last `raf done` no longer holds the lot (L1290); without `debut`, only the
+  start of the engine's own launch carrying that id is known, and any other finished run holds it. `etat: registre` reads the live `cadence run` of this machine, ids
   included. A failing or unreadable `etat` is never read as an empty machine: nothing is launched there, and it is a hole.
   [`cadence suivant`](lead.md#suivant) runs the same commands (L1020): a lot running on a machine is never proposed to resume.
 - `recuperer` is run when a lot the engine launched is no longer running on its machine (after `grace`); it brings the run's branch
@@ -192,8 +194,9 @@ the run branch up to the reviewed sha that the branch lacks are cherry-picked; t
 then `raf review <lot> "conforme : revue auto <sha> (.cadence/revues/<file>), reporté sur <branch> <head>"` (a sub-task's review goes on its
 parent lot), `raf done <lot>`, and the plan commit command that `raf done` prints (for a sub-task, which `raf done` prints none for, the same
 command computed by the engine). The salon gets one line, journaled `integre`:
-`INTÉGRÉ alpha:L12 : 2 commit(s) reporté(s) sur main 1a2b3c4d5, 1 test(s) ciblé(s) verts, plan à done commité 6e7f8a9b0`. Refused before
-anything is touched: a detached HEAD, the plan file not committed, the lot already `done` or `dropped` in the plan, a modified tracked file. At a later
+`INTÉGRÉ alpha:L12 : 2 commit(s) reporté(s) sur main 1a2b3c4d5, 1 test(s) ciblé(s) verts, plan à done commité 6e7f8a9b0` (`passage clos au plan` for
+a recurring lot, back to `todo`, L1290). Refused before
+anything is touched: a detached HEAD, the plan file not committed, the lot already `done` or `dropped` in the plan (or its pass already ended), a modified tracked file. At a later
 obstacle — a conflict, a red or unplayable targeted test, `raf` refused, the plan commit refused — only the integration's own work is undone:
 the files `raf` modified are restored, then the branch is put back to its commit from before (`git reset --keep`) when HEAD is still the
 integration's last commit, else (a commit arrived meanwhile, such as a `plan:` commit of the lead) the lot's commits are reverted; an

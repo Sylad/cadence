@@ -5,6 +5,7 @@ projet-golden — 2026-12-01
 
 En cours
   L1  Premier lot  (1 j, 1 commit(s))
+  L5  Lot récurrent  (1 j)
 
 À suivre
   L2  Second lot  (0.25 j)

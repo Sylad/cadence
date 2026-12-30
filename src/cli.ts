@@ -157,8 +157,8 @@ Options communes : --file chemin (ou RAF_FILE), RAF_TODAY=AAAA-MM-JJ pour figer 
 export const COMMANDES_RETIREES: Readonly<Record<string, string>> = {
   'cadence orchestrate': 'cadence orchestrate est retiré (3.1.0) : un lot se fait avec cadence run "<demande>" --lot <lot> (une demande, une session, porte, '
     + 'intégration ; cadence run --help), les runs en cours se suivent avec cadence run --liste et les créneaux libres avec cadence lead tour.',
-  'raf did': 'raf did est retiré (3.1.0) : un lot récurrent refait se note à la main, last: <AAAA-MM-JJ> sur le lot dans le plan '
-    + '(le « dû depuis N j » repart de ce jour), et raf note <lot> "texte" pour la trace.',
+  'raf did': 'raf did est retiré (3.1.0) : un lot récurrent refait se clôt par raf done <lot> (il revient à faire, '
+    + 'le « dû depuis N j » repart de ce jour), et raf note <lot> "texte" pour la trace.',
   'raf quickwins': 'raf quickwins est retiré (3.1.0) : les gains rapides prêts (estimation ≤ 0,25 j, ou ⚡) sont listés par cadence session start '
     + '(section « Gains rapides »), les lots prêts par raf now.',
 };

@@ -10,8 +10,11 @@ import { regenerateAfterSave } from './plan-derived.js';
 import { Document, isMap, isSeq, parseDocument, YAMLMap, YAMLSeq } from 'yaml';
 import { toDay, type Day } from '../dates.js';
 import { putApres } from './apres.js';
-import { DEFAULT_ESTIMATE, normalizeLot } from './plan-read.js';
-import { horodate, poserVerdict } from './verdict.js';
+import { normalizeLot } from './plan-read.js';
+import { isDeadRecurrence } from './recurring.js';
+import { horodate, passText, poserVerdict } from './verdict.js';
+import { cleanUses, newLotNode } from './plan-entry.js';
+import { lastPass, relaunchText, resetPass } from './plan-pass.js';
 import { ForeignPlan } from './plan-foreign.js';
 import { NativeReader, type NativeHost } from './plan-native.js';
 import { currentState, defaultState, rebase, transitionProblem, type StateModel } from './plan-states.js';
@@ -27,20 +30,10 @@ export function setPlanNotice(fn: (line: string) => void): void {
 }
 
 
-/** Les noms de ressources de `--uses` ou de `raf uses` : chacun valide (`RafError` sinon), sans doublon, dans l'ordre donné. */
-function cleanUses(names: string[]): string[] {
-  for (const n of names) if (!RESOURCE_NAME.test(n)) throw new RafError(invalidResource(n));
-  return [...new Set(names)];
-}
-
-// les drapeaux vrais, chacun à `true` : les absents et les faux ne s'écrivent pas
-const trueFlags = (flags: Record<string, boolean | undefined>): Record<string, true> =>
-  Object.fromEntries(Object.entries(flags).filter(([, on]) => on).map(([k]) => [k, true]));
-
 export { escapeRe, extractRefs, readIdPattern, type Ref } from './plan-ids.js';
 export * from './plan-types.js';
 import {
-  RafError, RESOURCE_NAME, SCREENS, invalidResource, type Lot, type LotRepoDecl, type PlanReader, type PlanSettings, type Screen, type Status,
+  RafError, SCREENS, type Lot, type LotRepoDecl, type PlanReader, type PlanSettings, type Screen, type Status,
   TENU_AILLEURS, type Verdict,
 } from './plan-types.js';
 
@@ -524,22 +517,7 @@ export class Plan {
     const pub = opts.public === undefined ? undefined : cleanPublic(opts.public);
     if (opts.every !== undefined && !(Number.isInteger(opts.every) && opts.every > 0)) throw new RafError(`périodicité invalide : ${opts.every} (un nombre entier de jours, 1 au moins)`);
     const extras = checkedExtras(this.settings.extras, opts.extras);
-    const entry: Record<string, unknown> = { id, title };
-    if (opts.under !== undefined) entry.parent = opts.under;
-    if (pub !== undefined) entry.public = pub;
-    Object.assign(entry, { status: 'todo', estimate: opts.estimate ?? DEFAULT_ESTIMATE }, trueFlags({ quickwin: opts.quickwin, visible: opts.visible }));
-    if (opts.screen) entry.screen = opts.screen;
-    Object.assign(entry, trueFlags({ spec: opts.spec, local: opts.local }));
-    if (opts.every !== undefined) entry.every = opts.every;
-    if (opts.after?.length) entry.after = opts.after;
-    if (opts.uses?.length) entry.uses = cleanUses(opts.uses);
-    Object.assign(entry, extras);
-    entry.created = today;
-    const node = this.doc.createNode(entry) as YAMLMap;
-    for (const key of ['after', 'uses']) {
-      const seq = node.get(key);
-      if (isSeq(seq)) seq.flow = true;
-    }
+    const node = newLotNode(this.doc, { ...opts, id, title, created: today, pub, extras });
     putPlanned(this.doc, node, opts.planned);
     (this.doc.get('lots') as YAMLSeq).add(node);
     return id;
@@ -685,11 +663,28 @@ export class Plan {
   }
 
   /**
+   * Clôt le passage d'un lot récurrent que `setStatus` vient de fermer (L1290) : il revient à `todo` avec `last:` et `passed:`, et ce qui était propre au
+   * passage (dates, verdicts, livraison, acquittement de doc, sous-tâches faites) part du lot ; les verdicts et la livraison restent en note datée.
+   */
+  closePass(ref: string, today: Day, passed: NonNullable<Lot['passed']>): void {
+    this.writable();
+    this.again(ref, today, `passage du ${today} terminé${passText(this.lot(ref))}`, { last: today, passed });
+  }
+
+  /** Le lot récurrent `ref` repart à faire (`resetPass`), avec sa note datée. */
+  private again(ref: string, today: Day, said: string, pass: { last?: Day; passed?: Lot['passed'] }): void {
+    this.note(ref, said, today);
+    resetPass(this.doc, this.lotNode(ref), pass);
+    this.syncState(this.lotNode(ref), 'todo');
+  }
+
+  /**
    * Remet en attente un lot démarré (doing → todo, `started` retiré, note datée) — `raf todo`. Les refus passent dans
    * l'ordre : plan modifiable, lot et non sous-tâche, lot connu, lot doing ; `commits` n'est lu qu'ensuite (il lit git) et un lot
    * qui a du travail est refusé. Les sous-tâches et les autres clés du lot ne bougent pas.
    * Rouvre aussi un lot clos (done ou dropped → todo, `finished` retiré, note datée « rouvert ») : c'est LA commande pour le faire,
-   * jamais le YAML — un lot archivé rouvert revient dans le fichier du plan à l'écriture. Ses commits restent les siens : `started` est gardé.
+   * jamais le YAML ; un lot récurrent clos par une ancienne version (L1290) repart à neuf, `last:` au jour de sa clôture.
+   * Un lot archivé rouvert revient dans le fichier du plan à l'écriture. Ses commits restent les siens : `started` est gardé.
    */
   putBack(ref: string, today: Day, reason: string, commits: () => number): void {
     this.writable();
@@ -697,6 +692,7 @@ export class Plan {
     const lot = this.lot(ref);
     if (lot.status === 'todo') throw new RafError(`${ref} est déjà todo`);
     if (lot.status === 'done' || lot.status === 'dropped') {
+      if (isDeadRecurrence(lot)) return this.again(ref, today, relaunchText(lot, reason), { last: lastPass(lot) });
       const node = this.lotNode(ref);
       node.set('status', 'todo');
       this.syncState(node, 'todo');

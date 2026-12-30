@@ -40,7 +40,7 @@ function lotEvents(plan: Plan): PlanEvent[] {
  * seul, ni acquitté, ni release, ni d'avant l'adoption).
  */
 function commitEvents(plan: Plan, root: string, commits: Commit[]): PlanEvent[] {
-  const { byLot } = linkCommits(plan.lots(), commits, plan.refs);
+  const { byLot } = linkCommits(plan.lots(), commits, plan.refs, 'tous');
   // Le filtre ne dépend pas du lot : une seule passe sur l'union des commits rattachés, pas une par lot (un commit qui
   // cite deux lots n'est examiné qu'une fois).
   const work = new Set(workCommits(plan, root, [...new Set([...byLot.values()].flat())]).map((c) => c.sha));

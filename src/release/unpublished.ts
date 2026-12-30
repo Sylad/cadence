@@ -5,6 +5,7 @@ import { linkCommits } from '../plan/link.js';
 import { latestVersionTag } from '../git.js';
 import { addDays, diffDays, isDay, toDay, type Day } from '../dates.js';
 import type { Lot, Plan } from '../plan/plan.js';
+import { isRecurring } from '../plan/recurring.js';
 
 /** Au-delà de ce nombre de jours entre la fin d'un lot et le tour, sa publication est en retard : la ligne prend son ⚠ (L895). */
 const UNPUBLISHED_LATE_DAYS = 3;
@@ -92,13 +93,14 @@ export function unpublished(plan: Plan, root: string, today: Day = toDay(new Dat
   const tag = latestVersionTag(root);
   if (!tag) return null;
   const lots = plan.lots();
-  const done = lots.filter((l) => l.status === 'done');
+  // Un lot récurrent ne reste pas `done` (L1290) : son passage clos compte, avec ses seuls commits à lui.
+  const done = lots.filter((l) => l.status === 'done' || (isRecurring(l) && l.last !== undefined));
   if (done.length === 0) return null;
-  const linked = linkCommits(lots, planCommits(plan, root, { range: `${tag}..HEAD` }), plan.refs);
+  const linked = linkCommits(lots, planCommits(plan, root, { range: `${tag}..HEAD` }), plan.refs, 'clos');
   const work = workByLot(plan, root, linked, done.map((l) => l.id));
   const waiting = done.filter((l) => (work.get(l.id)?.length ?? 0) > 0);
   if (waiting.length === 0) return null;
-  const since = (l: Lot): Day => (isDay(l.finished) ? l.finished : work.get(l.id)!.map((c) => c.day).sort().at(-1)!);
+  const since = (l: Lot): Day => (isDay(l.finished) ? l.finished : isRecurring(l) ? l.last! : work.get(l.id)!.map((c) => c.day).sort().at(-1)!);
   const first = waiting.reduce((a, b) => (since(b) < since(a) ? b : a));
   const days = Math.max(0, diffDays(since(first), today));
   const median = medianToPublication(root, lots, today);

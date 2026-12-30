@@ -14,6 +14,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { currentBranch, gitRoot, PROGRAM_COMMIT_VAR, tryGit } from '../git.js';
 import { planLoader, readPlanConfig } from '../plan/plan-config.js';
+import { isRecurring, runOfPastPass } from '../plan/recurring.js';
 import { printUncommittedPlan } from '../plan/plan-uncommitted.js';
 import type { Plan } from '../plan/plan.js';
 import { gateInPlace } from '../repo/repo-held.js';
@@ -156,7 +157,7 @@ function integrer(p: SuiviIntegrations, l: Lance): void {
   l.enIntegration = porteurIci();
   ecrireEtat(p.home, p.etat);
   const verdict = conforme(l.revue!.verdict!) ? 'conforme' : 'non conforme';
-  const r = reporter({ depot, lot: l.lot, sha: l.revue!.sha!, fichier: l.revue!.fichier, env: p.env, cli: p.cli ?? cliPaquet, verdict });
+  const r = reporter({ depot, lot: l.lot, sha: l.revue!.sha!, fichier: l.revue!.fichier, env: p.env, cli: p.cli ?? cliPaquet, verdict, lance: l.a });
   delete l.enIntegration;
   if (verdict === 'conforme' || 'suite' in r) return noter(p, l, r);
   corriger(p, l, r);
@@ -209,6 +210,10 @@ const derniere = (s: string): string => s.trim().split('\n').filter((x) => x.tri
 
 interface Report {
   depot: string; lot: string; sha: string; fichier: string; env: NodeJS.ProcessEnv; cli: Cli; plan?: string;
+  /** L'heure du lancement (ISO) : d'un passage clos d'un lot récurrent, rien n'est reporté (L1290). */
+  lance: string;
+  /** Ce que `raf done` fait du plan, en clair : un lot récurrent clôt un passage et revient à todo (L1290). */
+  clos?: string;
   /** L1104 : la revue reportée ; « non conforme » : pas de raf done, et un report impossible (conflit, test rouge) laisse le lot à refaire. */
   verdict: 'conforme' | 'non conforme';
 }
@@ -228,6 +233,16 @@ export function statutAuPlan(plan: Plan, ref: string): string | undefined {
   return tache ? lot?.tasks.find((t) => t.id === tache)?.status : lot?.status;
 }
 
+/** Pourquoi le plan ne laisse rien reporter du lot : il est clos, ou le passage relu l'est déjà (lot récurrent, L1290) ; null : le report peut se faire. */
+function closAuPlan(plan: Plan, r: Report): string | null {
+  const statut = statutAuPlan(plan, r.lot);
+  if (statut === 'done' || statut === 'dropped') return `${r.lot} déjà ${statut} au plan : rien reporté`;
+  const lot = plan.lots().find((x) => x.id === r.lot.split('/')[0]);
+  if (runOfPastPass(lot, r.lance)) return `${r.lot} : passage déjà clos au plan : rien reporté`;
+  r.clos = lot && isRecurring(lot) && !r.lot.includes('/') ? 'passage clos au plan' : 'plan à done';
+  return null;
+}
+
 /**
  * Le report sur la branche courante du dépôt des commits de la branche relue jusqu'à `sha`, puis tests ciblés, raf review, raf done et commit du plan.
  * Refusé avant tout geste : HEAD détachée, plan non commité, lot déjà done, arbre suivi modifié. Au premier écueil, seuls les commits de
@@ -245,8 +260,8 @@ function reporter(r: Report): Issue {
   }
   const fichierPlan = relative(depot, plan.path).split('\\').join('/');
   if (tryGit(depot, ['status', '--porcelain', '--', fichierPlan]) !== '') return { suite: `plan ${fichierPlan} non commité : rien reporté` };
-  const statut = statutAuPlan(plan, r.lot);
-  if (statut === 'done' || statut === 'dropped') return { suite: `${r.lot} déjà ${statut} au plan : rien reporté` };
+  const clos = closAuPlan(plan, r);
+  if (clos) return { suite: clos };
   r.plan = plan.path;
   if (tryGit(depot, ['status', '--porcelain', '--untracked-files=no']) !== '') return { suite: `arbre de ${depot} modifié (ou illisible) : rien reporté` };
   const avant = tryGit(depot, ['rev-parse', 'HEAD'])!;
@@ -425,7 +440,7 @@ function apresReport(r: Report, branche: string, base: string, tete: string): st
   const refus = commande ? jouer(r, 'sh', ['-c', commande]) : null;
   if (refus) return remettre(`commit du plan refusé (${refus})`);
   const fin = tryGit(depot, ['rev-parse', 'HEAD'])!;
-  return { sha: fin, dit: `${court(tete)}, ${t.dit}, plan à done ${commande ? `commité ${court(fin)}` : 'sans commit'}` };
+  return { sha: fin, dit: `${court(tete)}, ${t.dit}, ${r.clos ?? 'plan à done'} ${commande ? `commité ${court(fin)}` : 'sans commit'}` };
 }
 
 /**

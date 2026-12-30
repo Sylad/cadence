@@ -9,7 +9,8 @@ import { linkCommits } from '../plan/link.js';
 import { commitCount, lastActivity, lockStatus } from '../session/session.js';
 import { isObject, readYamlFile, readYamlKey } from '../config/yaml-keys.js';
 import { isOpen, RafError, type Lot } from '../plan/plan.js';
-import { isRecurring } from '../plan/recurring.js';
+import { isDormant } from '../plan/recurring.js';
+import { dueOf, tourDueLines, type DueLot } from './tour-dus.js';
 import { decisionPending, priorityRank, readPriority } from './tirage.js';
 import { apresWaiting, HEAD_WAIT_DAYS, headOf, headWait } from '../plan/apres.js';
 import { readNext, sharedStateDir, stateDir } from '../session/state.js';
@@ -242,7 +243,9 @@ export interface TourRow {
   /** Lots prêts dont aucune ressource (`uses:`) n'est prise par un lot en cours ; absent quand aucun n'est libre. */
   free?: FreeLot[];
   progress: TourProgress;
-  /** Lots non clos hors récurrents, sous-tâches ouvertes de ces lots comprises ; absent d'une ligne en erreur. */
+  /** L1290 : les lots récurrents échus et pas encore démarrés, du plus en retard au moins en retard (« dû depuis 6 j ») ; absent quand aucun. */
+  due?: DueLot[];
+  /** Lots non clos hors récurrents en sommeil, sous-tâches ouvertes de ces lots comprises ; absent d'une ligne en erreur. */
   lots?: TourLot[];
   /**
    * Lots clos (`done`, hors lots à échéance `every`) avec leur jour de clôture : le panneau des lots en tire les lots clos non livrés ; absent sans
@@ -281,10 +284,10 @@ const empty = (project: string): TourRow => ({
   project, doing: [], drift: [], notes: [], next: null, progress: { done: 0, doing: 0, todo: 0, added7: 0 }, repo: [],
 });
 
-/** Les lots non clos du plan, hors récurrents, chacun suivi de ses sous-tâches non closes ; celles d'un lot clos ou récurrent sortent avec lui. */
-function openLots(lots: Lot[]): TourLot[] {
+/** Les lots non clos du plan, hors récurrents en sommeil (L1290 : échus, ils y sont), chacun suivi de ses sous-tâches non closes ; celles d'un lot clos ou en sommeil sortent avec lui. */
+function openLots(lots: Lot[], today: Day): TourLot[] {
   return lots
-    .filter((l) => isOpen(l.status) && !isRecurring(l))
+    .filter((l) => isOpen(l.status) && !isDormant(l, today))
     .flatMap((l): TourLot[] => [
       {
         id: l.id, title: l.title, status: l.status as 'todo' | 'doing', after: l.after,
@@ -386,7 +389,7 @@ export function planFacts(lots: Lot[], today: Day): Pick<TourRow, 'progress' | '
       ...(l.delivered?.date ? { deliveredOn: l.delivered.date } : {}), ...(qa ? { qa } : {}), ...(visible ? { visible } : {}),
     };
   });
-  return { progress, lots: openLots(lots), ...(closed.length ? { closed } : {}) };
+  return { progress, lots: openLots(lots, today), ...(closed.length ? { closed } : {}) };
 }
 
 /** Les faits de `cadence session start` pour un projet, sous forme de données ; lecture seule. */
@@ -398,7 +401,8 @@ export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basena
     const lots = plan.lots();
     const all = linkCommits(lots, planCommits(plan, root), plan.refs);
     // Un lot dont le start attend, ou que sert un cadence run vivant, est en cours, pas « suivant ».
-    const up = nextUp(withStarted(lots, startedElsewhere(root, cadenceHome())), today);
+    const known = withStarted(lots, startedElsewhere(root, cadenceHome()));
+    const up = nextUp(known, today);
     const { doing, blocked } = up;
     // L1231 (#90) : un lot dont le dernier run attend le lead n'est ni « prochain » ni tirable ; le tour le dit en revue
     const { champ, ready } = horsRevue(root, doing, up.ready);
@@ -417,6 +421,7 @@ export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basena
     const stale = [...new Set(staleNotes(row.notes, lots).flatMap((n) => n.stale))];
     if (stale.length) row.staleNotes = stale;
     Object.assign(row, planFacts(lots, today));
+    Object.assign(row, dueOf(known, today));
     const waiting = [...gateWaiting(lots, blocked), ...apresWaiting(lots, blocked, today)].map((g) => g.lot.id);
     if (waiting.length) row.waiting = waiting;
     Object.assign(row, headFields(lots, ready, today));
@@ -530,10 +535,10 @@ function tourHeadLines(rows: TourRow[]): string[] {
     `⚠ ${r.project} · ${h.id} en tête des tirables, attend depuis ${h.days} j (${h.why}) : ${truncate(h.title, TITLE_MAX)}`));
 }
 
-/** La ligne « tirables, ressources libres » (quand un lot tirable est libre) puis les ⚠ des lots en tête qui attendent : lead tour et lead release. */
+/** La ligne « tirables, ressources libres » (quand un lot tirable est libre), les ⚠ des récurrents échus puis ceux des lots en tête qui attendent : lead tour et lead release. */
 export function tourFreeLines(rows: TourRow[]): string[] {
   const free = tourFreeLine(rows);
-  return [...(free ? [free] : []), ...tourHeadLines(rows)];
+  return [...(free ? [free] : []), ...tourDueLines(rows), ...tourHeadLines(rows)];
 }
 
 /** Les worktrees de lot conservés du tour : un titre puis une ligne chacun — dépôt, lot, âge, commits non intégrés, chemin ; rien quand il n'y en a pas. */

@@ -4,6 +4,7 @@
 import type { Document, YAMLMap } from 'yaml';
 import { diffDays, isCalendarDay, isDay, type Day } from '../dates.js';
 import { RafError, type Lot } from './plan-types.js';
+import { isRecurring } from './recurring.js';
 import { decisionPending } from '../lead/tirage.js';
 
 /**
@@ -40,6 +41,8 @@ export function apresState(lot: Pick<Lot, 'apres'>, byId: Map<string, Lot>, toda
   if ('invalid' in a) return { passed: false };
   if ('date' in a) return a.date <= today ? { passed: true, on: a.date } : { passed: false };
   const dep = byId.get(a.lot);
+  // Un lot récurrent ne se clôt pas (L1290) : son dernier passage fait est l'événement.
+  if (dep && isRecurring(dep)) return dep.last ? { passed: true, on: dep.last } : { passed: false };
   if (!closed(dep)) return { passed: false }; // lot inconnu (check le dit) ou encore ouvert
   return { passed: true, ...(dep.finished ? { on: dep.finished } : {}) };
 }
@@ -69,9 +72,10 @@ export interface Head {
   why: string;
 }
 
-/** « après L887 (clos le 2026-12-01) », « après le 2026-12-05 ». */
-function eventText(a: Apres, on: Day | undefined): string {
-  if ('lot' in a) return `après ${a.lot}${on ? ` (clos le ${on})` : ''}`;
+/** « après L887 (clos le 2026-12-01) », « après L746 (fait le 2026-12-30) » pour un lot récurrent, « après le 2026-12-05 ». */
+function eventText(a: Apres, on: Day | undefined, byId: Map<string, Lot>): string {
+  const dep = 'lot' in a ? byId.get(a.lot) : undefined;
+  if ('lot' in a) return `après ${a.lot}${on ? ` (${dep && isRecurring(dep) ? 'fait' : 'clos'} le ${on})` : ''}`;
   return `après le ${apresText(a)}`;
 }
 
@@ -81,7 +85,7 @@ export function headOf(lot: Pick<Lot, 'title' | 'notes' | 'apres'>, byId: Map<st
   const event = apresState(lot, byId, today);
   if (event?.passed === false || (!validated && !event)) return null; // événement à venir : le lot n'est même pas prêt
   const on = event?.passed ? event.on : undefined;
-  const whys = [...(validated ? [`validé par l'humain le ${validated}`] : []), ...(event && lot.apres ? [eventText(lot.apres, on)] : [])];
+  const whys = [...(validated ? [`validé par l'humain le ${validated}`] : []), ...(event && lot.apres ? [eventText(lot.apres, on, byId)] : [])];
   const since = [validated, on].filter((d): d is Day => isDay(d)).sort().at(-1);
   return { ...(since ? { since } : {}), why: whys.join(', ') };
 }

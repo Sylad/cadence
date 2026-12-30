@@ -5,6 +5,7 @@ projet-golden — reprise du 2026-12-01
 
 En cours
   L1  Premier lot  (1 commit, dernière activité 2026-12-01)
+  L5  Lot récurrent  (0 commit, dernière activité 2026-12-01)
 
 Gains rapides
   L2  Second lot  (0.25 j)
@@ -22,8 +23,8 @@ Dépôt
 
 Propositions
   1. L1  Premier lot — en cours
-  2. L2  Second lot — prêt
-  3. L6  Écran visible — prêt
+  2. L5  Lot récurrent — en cours
+  3. L2  Second lot — prêt
 == hors de l'arbre suivi
 --- neuf : .git/cadence/session.json
 {"kind":"start","at":"2026-12-01T10:00:00.000Z"}

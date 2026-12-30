@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RafError } from '../plan/plan.js';
 import { tagPousse } from '../repo/tenue.js';
+import { CODE_NON_JUGEE } from '../../scripts/eval-plugin.mjs';
 import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
 
 /** Ce que les étapes lisent de la release : la version et ce que le dépôt publie. */
@@ -48,6 +49,14 @@ const CADENCE_BIN = fileURLToPath(new URL('../../bin/cadence.js', import.meta.ur
 const simple = (argv: string[]) => (x: Executant): string | null => {
   const r = x.lancer(argv);
   return r.code === 0 ? null : `${argv.join(' ')} : code ${r.code}`;
+};
+
+/** L'éval (L1287) : un code 3 dit qu'aucun cas n'est rouge mais qu'un au moins n'a pas pu être jugé ; le tag est retiré comme au rouge. */
+const evaluation = (argv: string[]) => (x: Executant): string | null => {
+  const r = x.lancer(argv);
+  if (r.code === 0) return null;
+  const cause = r.code === CODE_NON_JUGEE ? `non jugée (code ${r.code}) — connexion, limite d'usage ou délai, pas un défaut du plugin : relancer après correction de la cause` : `code ${r.code}`;
+  return `${argv.join(' ')} : ${cause}`;
 };
 
 const enChaine = (...jeux: Array<(x: Executant) => string | null>) => (x: Executant): string | null => {
@@ -111,7 +120,7 @@ function etapes(p: InfoSuite, files: string[], branch: string): Etape[] {
       retireTag: true, jouer: porte },
     ...(p.hasEvalScript ? [{
       texte: `${evalArgv.join(' ')} || ${untag}    (facturé ; ${p.hasEvalReplay ? 'un cas sous le seuil est rejoué une fois, runs « with » seuls (L740), et seul un cas resté sous le seuil' : 'un cas sous le seuil'} arrête la release et retire le tag ; si la lecture du rapport le juge faux, reposer le tag de l’étape 2 avant le push)`,
-      retireTag: true, jouer: simple(evalArgv.map((a) => (a === 'node' ? process.execPath : a))),
+      retireTag: true, jouer: evaluation(evalArgv.map((a) => (a === 'node' ? process.execPath : a))),
     }] : []),
     { texte: `git push origin ${branch} ${tag}    (le tag provisoire devient le tag de la release ; il lance le workflow de publication)`,
       jouer: simple(['git', 'push', 'origin', branch, tag]) },

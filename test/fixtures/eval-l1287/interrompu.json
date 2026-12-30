@@ -1,0 +1,56 @@
+{
+ "schemaVersion": 1,
+ "startedAt": "2026-11-02T16:08:54.774Z",
+ "costUsd": 1.1796884,
+ "partial": true,
+ "partialReason": "interrupted",
+ "suite": {
+  "threshold": 1
+ },
+ "cases": [
+  {
+   "name": "deliver-sha",
+   "aggregates": {
+    "score": 1
+   },
+   "arms": {
+    "with": [
+     {
+      "score": 1,
+      "error": null
+     },
+     {
+      "score": 1,
+      "error": null
+     },
+     {
+      "score": 1,
+      "error": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "livrer-sh-sans-bloc",
+   "aggregates": {
+    "score": 0.8333333333333334
+   },
+   "arms": {
+    "with": [
+     {
+      "score": 0.5,
+      "error": null
+     },
+     {
+      "score": 1,
+      "error": null
+     },
+     {
+      "score": 1,
+      "error": null
+     }
+    ]
+   }
+  }
+ ]
+}

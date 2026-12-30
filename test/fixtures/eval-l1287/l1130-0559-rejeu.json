@@ -1,0 +1,33 @@
+{
+ "schemaVersion": 1,
+ "startedAt": "2026-12-30T06:00:18.333Z",
+ "costUsd": 0.1705261,
+ "partial": false,
+ "suite": {
+  "threshold": 1
+ },
+ "cases": [
+  {
+   "name": "livrer-sh-sans-bloc",
+   "aggregates": {
+    "score": 0.6666666666666666
+   },
+   "arms": {
+    "with": [
+     {
+      "score": 0.5,
+      "error": null
+     },
+     {
+      "score": 0.5,
+      "error": null
+     },
+     {
+      "score": 1,
+      "error": null
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -5,6 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { CODE_NON_JUGEE, combiner, jugerPassage, lireAgregat, mesureDuCas, type Jugement } from '../scripts/eval-plugin.mjs';
 import { docSyncSet } from './docsync/docsync.js';
 import { changedFiles, git, tryGit } from './git.js';
 import { RafError } from './plan/plan.js';
@@ -64,11 +65,13 @@ interface EvalRecord {
   lot: string;
   sha: string;
   code: number;
-  /** Le score « with » du cas (celui du rejeu quand il a eu lieu), null sans résultat lisible. */
+  /** Le score « with » du cas (celui du rejeu quand il a eu lieu), essais en erreur non comptés ; null sans résultat lisible. */
   score: number | null;
   date: string;
   /** Le dossier des résultats, relatif au dépôt. */
   dir: string;
+  /** L1287 : le cas n'a pas pu être jugé (connexion, limite d'usage, délai) ; la cause. Ce verdict n'en remplace aucun autre. */
+  nonJuge?: string;
 }
 
 const recordsFile = (root: string): string => join(sharedStateDir(root), RECORDS);
@@ -106,11 +109,18 @@ interface EvalGap {
 function currentVerdict(root: string, entries: EvalEntry[], records: EvalRecord[], name: string): EvalRecord | null {
   const paths = pathsOf(entries, name);
   // un sha complet seulement : « HEAD » ou une branche dans le registre suivrait le dépôt et vaudrait pour tout contenu (L1206)
-  for (const r of records.filter((x) => x.case === name && /^[0-9a-f]{40}([0-9a-f]{24})?$/.test(String(x.sha))).reverse()) {
-    const diff = differing(root, r.sha, paths);
-    if (diff !== null && !diff.length) return r;
+  for (const r of records.filter((x) => x.case === name && !x.nonJuge && isSha(x.sha)).reverse()) {
+    if (holds(root, r, paths)) return r;
   }
   return null;
+}
+
+const isSha = (sha: unknown): boolean => /^[0-9a-f]{40}([0-9a-f]{24})?$/.test(String(sha));
+
+/** Aucun fichier de `paths` n'a changé entre le sha du verdict et HEAD. */
+function holds(root: string, record: EvalRecord, paths: string[]): boolean {
+  const diff = differing(root, record.sha, paths);
+  return diff !== null && !diff.length;
 }
 
 /**
@@ -124,6 +134,8 @@ function evalGaps(root: string, entries: EvalEntry[], files: string[], records =
     const v = currentVerdict(root, entries, records, name);
     if (v?.code === 0) return [];
     if (v) return [{ case: name, why: `rouge au dernier rejeu (${v.sha.slice(0, 7)}, ${v.dir})`, red: true }];
+    const last = mine.at(-1)!;
+    if (last.nonJuge && isSha(last.sha) && holds(root, last, pathsOf(entries, name))) return [{ case: name, why: `non jugée : ${last.nonJuge} — ${last.dir}` }];
     return [{ case: name, why: `fichiers changés depuis le dernier verdict (${String(mine.at(-1)!.sha).slice(0, 7)})` }];
   });
 }
@@ -165,19 +177,38 @@ export function evalCommand(root: string, name: string, outDir: string): string[
   return existsSync(join(root, EVAL_REPLAY)) ? ['node', EVAL_REPLAY, ...npm] : npm;
 }
 
-/** Le score « with » du cas dans un dossier de résultats : celui du rejeu (rejeu.json) s'il a eu lieu, sinon celui du premier passage. */
-function scoreIn(dir: string, name: string): number | null {
-  const read = (f: string): unknown => (existsSync(join(dir, f)) ? JSON.parse(readFileSync(join(dir, f), 'utf8')) : null);
-  try {
-    const rejeu = read('rejeu.json') as { rejoues?: { name: string; rejeu: number | null }[] } | null;
-    const r = rejeu?.rejoues?.find((x) => x.name === name);
-    if (r && typeof r.rejeu === 'number') return r.rejeu;
-    const agg = read('aggregate-result.json') as { cases?: { name: string; aggregates?: { score?: number } }[] } | null;
-    const s = agg?.cases?.find((c) => c.name === name)?.aggregates?.score;
-    return typeof s === 'number' ? s : null;
-  } catch {
-    return null;
+/**
+ * Le verdict d'un cas joué, lu dans ses rapports (L1287) : le premier passage, puis le rejeu (`rejeu/<cas>/`) s'il a eu lieu. Sans l'enveloppe de
+ * rejeu (`claude plugin eval` direct), un essai en erreur parmi d'autres fait rejouer le cas une fois ici. Code 0 : vert.
+ */
+function judge(run: EvalRunDeps['run'], root: string, played: { name: string; dir: string; argv: string[]; code: number }): Jugement {
+  const { name, dir, argv, code } = played;
+  const first = lireAgregat(join(root, dir));
+  const replayDir = join(dir, 'rejeu', name);
+  let replay = lireAgregat(join(root, replayDir));
+  let replayCode = code;
+  const m = mesureDuCas(first, name);
+  if (code !== 0 && !replay && argv[1] !== EVAL_REPLAY && m && m.erreurs > 0 && m.sains > 0) {
+    mkdirSync(join(root, replayDir), { recursive: true });
+    replayCode = run(argv.map((a) => (a === dir ? replayDir : a)), root);
+    replay = lireAgregat(join(root, replayDir));
   }
+  const verdict = combiner(jugerPassage(first, name, code !== 0), replay ? jugerPassage(replay, name, replayCode !== 0) : null);
+  if (code !== 0 && replayCode !== 0) return verdict;
+  return { ...verdict, etat: 'vert' };
+}
+
+/** La note d'un verdict : « , score 0,67 », vide sans score. */
+const scored = (score: number | null): string => (score === null ? '' : `, score ${score.toFixed(2).replace('.', ',')}`);
+
+/** Le code noté au registre : 0 vert, 3 non jugée, sinon celui de la commande (1 quand elle ne l'a pas dit). */
+const recordCode = (etat: Jugement['etat'], code: number): number => (etat === 'vert' ? 0 : etat === 'non-jugee' ? CODE_NON_JUGEE : code || 1);
+
+/** La ligne d'un cas joué. */
+function caseLine(record: EvalRecord): string {
+  const head = `${record.lot} · ${record.case} : `;
+  if (record.nonJuge) return `${head}non jugée : ${record.nonJuge} — ${record.dir}`;
+  return `${head}${record.code === 0 ? 'vert' : `rouge (code ${record.code})`}${scored(record.score)} — ${record.dir}`;
 }
 
 interface EvalRunDeps {
@@ -208,7 +239,8 @@ function casesToReplay(lot: { root: string; entries: EvalEntry[]; id: string; fi
 /**
  * `cadence eval <lot>` : rejoue les cas que touchent les fichiers du lot et qui n'ont pas de verdict vert pour le contenu actuel de leurs fichiers
  * (L1206 : ceux-là seuls, ceux que cite le refus de raf done), un par un, et note chaque verdict au sha de HEAD.
- * Refuse quand un fichier couvert par un de ces cas n'est pas commité (le verdict ne dirait rien du contenu noté). Code 0 tous verts, 1 sinon.
+ * Refuse quand un fichier couvert par un de ces cas n'est pas commité (le verdict ne dirait rien du contenu noté). Code 0 tous verts, 1 un cas
+ * rouge, 3 aucun rouge mais un cas non jugé.
  * `dryRun` : dit les cas et les commandes sans rien lancer.
  */
 export function runLotEvals(lot: { root: string; entries: EvalEntry[]; id: string; files: string[] }, deps: EvalRunDeps, dryRun = false): number {
@@ -237,18 +269,29 @@ export function runLotEvals(lot: { root: string; entries: EvalEntry[]; id: strin
     if (dryRun) continue;
     mkdirSync(join(root, dir), { recursive: true });
     const code = deps.run(argv, root);
-    const score = scoreIn(join(root, dir), name);
-    records.push({ case: name, lot: lotId, sha, code, score, date: deps.now.toISOString(), dir });
-    deps.out(`${lotId} · ${name} : ${code === 0 ? 'vert' : `rouge (code ${code})`}${score === null ? '' : `, score ${score.toFixed(2).replace('.', ',')}`} — ${dir}`);
+    const verdict = judge(deps.run, root, { name, dir, argv, code });
+    const record: EvalRecord = {
+      case: name, lot: lotId, sha, code: recordCode(verdict.etat, code), score: verdict.score, date: deps.now.toISOString(), dir,
+      ...(verdict.etat === 'non-jugee' ? { nonJuge: verdict.cause ?? 'cause inconnue' } : {}),
+    };
+    records.push(record);
+    deps.out(caseLine(record));
   }
   if (dryRun) return 0;
   return concludeEvals(lot, sha, records, deps.out);
 }
 
-/** Note les verdicts joués et dit le bilan : code 0 tous verts, 1 sinon. */
+/** Note les verdicts joués et dit le bilan : code 0 tous verts, 1 un rouge, 3 aucun rouge mais un cas non jugé (L1287). */
 function concludeEvals(lot: { root: string; id: string }, sha: string, records: EvalRecord[], out: (line: string) => void): number {
   addEvalRecords(lot.root, records);
-  const red = records.filter((r) => r.code !== 0);
-  out(red.length ? `${lot.id} : ${red.map((r) => r.case).join(', ')} rouge(s) — lire le rapport, corriger le lot, relancer cadence eval ${lot.id}` : `${lot.id} : ${records.length} cas vert(s) au sha ${sha.slice(0, 7)}, raf done peut clore le lot`);
-  return red.length ? 1 : 0;
+  const red = records.filter((r) => r.code !== 0 && !r.nonJuge);
+  const unjudged = records.filter((r) => r.nonJuge);
+  if (red.length) out(`${lot.id} : ${red.map((r) => r.case).join(', ')} rouge(s) — lire le rapport, corriger le lot, relancer cadence eval ${lot.id}`);
+  if (unjudged.length) {
+    out(`${lot.id} : ${unjudged.map((r) => r.case).join(', ')} non jugée(s) (${[...new Set(unjudged.map((r) => r.nonJuge))].join(' ; ')}) — le lot n'est pas en cause : rétablir la cause, puis relancer cadence eval ${lot.id}`);
+  }
+  if (red.length) return 1;
+  if (unjudged.length) return CODE_NON_JUGEE;
+  out(`${lot.id} : ${records.length} cas vert(s) au sha ${sha.slice(0, 7)}, raf done peut clore le lot`);
+  return 0;
 }

@@ -49,9 +49,14 @@ export function plafondDe(cmd, args, racine = '.') {
   return v === undefined ? undefined : Number(v);
 }
 
-const lireAgregat = (dir) => {
-  const f = join(dir, 'aggregate-result.json');
-  return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null;
+/** Le rapport d'un passage ; null quand il manque ou ne se lit pas. */
+export const lireAgregat = (dir) => {
+  try {
+    const doc = JSON.parse(readFileSync(join(dir, 'aggregate-result.json'), 'utf8'));
+    return Array.isArray(doc?.cases) ? doc : null;
+  } catch {
+    return null;
+  }
 };
 
 const seuilDe = (agregat) => agregat.suite?.threshold ?? 1;
@@ -60,6 +65,70 @@ const seuilDe = (agregat) => agregat.suite?.threshold ?? 1;
 export function casSousLeSeuil(agregat) {
   const seuil = seuilDe(agregat);
   return agregat.cases.filter((c) => c.aggregates.score < seuil).map((c) => ({ name: c.name, score: c.aggregates.score }));
+}
+
+/** Code de sortie d'une éval qui n'a pas pu juger (ni 0, vert, ni 1, rouge) : connexion, limite d'usage, délai (L1287). */
+export const CODE_NON_JUGEE = 3;
+
+/**
+ * La mesure d'un cas dans un rapport : ses essais « with » sans erreur et ceux en erreur ; null quand le rapport ne le porte pas. Une erreur se
+ * lit dans le champ `error` de l'essai, puis dans `partialReason`, jamais dans le texte de la réponse. L'essai en erreur n'entre ni dans le
+ * score ni dans `taux` (part des essais réussis). `sousLeSeuil` : sous le seuil même en créditant 1 à chaque essai en erreur, un rouge sûr.
+ */
+export function mesureDuCas(agregat, nom) {
+  const cas = agregat?.cases.find((c) => c.name === nom);
+  if (!cas) return null;
+  const seuil = seuilDe(agregat);
+  const essais = cas.arms?.with ?? [];
+  const sains = essais.filter((e) => !e.error);
+  const erreurs = essais.length - sains.length;
+  const { score, auMieux } = scores(cas.aggregates?.score ?? null, sains, erreurs);
+  return {
+    total: essais.length, sains: sains.length, erreurs, score,
+    taux: sains.length ? sains.filter((e) => e.score >= seuil).length / sains.length : score,
+    sousLeSeuil: auMieux !== null && auMieux < seuil,
+    cause: causeDe(essais, agregat),
+  };
+}
+
+/** Le score sans les essais en erreur, et le meilleur possible si chacun d'eux avait réussi ; sans erreur, ceux du rapport. */
+function scores(agrege, sains, erreurs) {
+  if (erreurs === 0) return { score: agrege, auMieux: agrege };
+  const somme = sains.reduce((a, e) => a + e.score, 0);
+  return { score: sains.length ? somme / sains.length : null, auMieux: (somme + erreurs) / (sains.length + erreurs) };
+}
+
+/** La première ligne de la première erreur d'un essai, sinon la raison du rapport partiel, sinon null. */
+function causeDe(essais, agregat) {
+  const erreur = essais.find((e) => e.error)?.error;
+  if (erreur) return String(erreur).split('\n')[0];
+  return agregat.partial ? String(agregat.partialReason ?? 'rapport partiel') : null;
+}
+
+/**
+ * Jugeable ou non, et pourquoi : « vert », « rouge » ou « non-jugee » (avec sa cause) pour un passage. Avec un essai en erreur ou un rapport
+ * partiel, seul un rouge sûr est rouge ; le reste n'est pas jugé. `echec` : claude plugin eval a rendu ce passage rouge (code non nul).
+ */
+export function jugerPassage(agregat, nom, echec = false) {
+  const m = mesureDuCas(agregat, nom);
+  if (!m || (m.total === 0 && m.score === null)) return { etat: 'non-jugee', cause: 'pas de rapport', score: null, taux: null };
+  const mesure = { score: m.score, taux: m.taux };
+  if (m.erreurs > 0 || agregat.partial) {
+    return m.sousLeSeuil && (m.total === 0 || m.sains > 0)
+      ? { etat: 'rouge', ...mesure }
+      : { etat: 'non-jugee', cause: m.cause, ...mesure };
+  }
+  return { etat: m.sousLeSeuil || echec ? 'rouge' : 'vert', ...mesure };
+}
+
+/**
+ * Le verdict d'un cas rejoué (L740) : celui du rejeu quand il juge. Un rejeu qui ne juge pas laisse au premier passage son rouge sûr
+ * (rejeu impossible : le cas échoue) ; sinon le cas n'est pas jugé.
+ */
+export function combiner(premier, rejeu) {
+  if (!rejeu) return premier;
+  if (rejeu.etat !== 'non-jugee') return rejeu;
+  return premier.etat === 'rouge' ? premier : rejeu;
 }
 
 /** Les arguments du rejeu d'un cas : ce cas seul, le bras avec le plugin seul, son dossier, le reste du plafond de coût. */
@@ -76,10 +145,15 @@ export function rapportRejeu(seuil, rejoues) {
     + ' il ne fait échouer l\'éval que s\'il reste sous le seuil au rejeu.', ''];
   for (const r of rejoues) {
     const fin = r.rejeu === null ? `rejeu impossible (${r.raison})` : `rejoué : ${virgule(r.rejeu)}`;
-    lignes.push(`- ${r.name} : ${virgule(r.premier)} au premier passage, ${fin} — ${r.passe ? 'passe' : 'échoue'}`);
+    lignes.push(r.nonJuge
+      ? `- ${r.name} : ${virgule(r.premier)} au premier passage, non jugée : ${r.nonJuge}`
+      : `- ${r.name} : ${virgule(r.premier)} au premier passage, ${fin} — ${r.passe ? 'passe' : 'échoue'}`);
   }
-  const echecs = rejoues.filter((r) => !r.passe);
-  lignes.push('', echecs.length === 0 ? 'Éval verte après rejeu.' : `Éval rouge : ${echecs.map((r) => r.name).join(', ')} reste sous le seuil.`);
+  const echecs = rejoues.filter((r) => !r.passe && !r.nonJuge);
+  const nonJuges = rejoues.filter((r) => r.nonJuge);
+  if (echecs.length > 0) lignes.push('', `Éval rouge : ${echecs.map((r) => r.name).join(', ')} reste sous le seuil.`);
+  if (nonJuges.length > 0) lignes.push('', `Éval non jugée : ${nonJuges.map((r) => `${r.name} (${r.nonJuge})`).join(', ')}.`);
+  if (echecs.length + nonJuges.length === 0) lignes.push('', 'Éval verte après rejeu.');
   return `${lignes.join('\n')}\n`;
 }
 
@@ -104,19 +178,50 @@ const lancer = (cmd, args) => spawnSync(cmd, args, { stdio: 'inherit' }).status 
 
 /** Rejoue un cas et dit sa mesure ; null avec la raison quand le rejeu n'a pas de résultat complet. */
 function rejouer({ cmd, args, dossier, run }, cas, plafond) {
-  if (plafond !== undefined && plafond <= 0) return { rejeu: null, raison: 'plafond de coût atteint' };
+  if (plafond !== undefined && plafond <= 0) return { rejeu: null, raison: 'plafond de coût atteint', verdict: null };
   const sortie = join(dossier, 'rejeu', cas.name);
   mkdirSync(sortie, { recursive: true });
   const code = run(cmd, argsDuRejeu(args, cas.name, sortie, plafond));
   const agregat = lireAgregat(sortie);
   const mesure = agregat?.cases.find((c) => c.name === cas.name);
-  if (!mesure || agregat.partial) return { rejeu: null, raison: `pas de résultat complet (code ${code})`, cout: agregat?.costUsd ?? 0 };
-  return { rejeu: mesure.aggregates.score, cout: agregat.costUsd ?? 0 };
+  const verdict = agregat ? jugerPassage(agregat, cas.name) : null;
+  if (!mesure || agregat.partial) return { rejeu: null, raison: `pas de résultat complet (code ${code})`, cout: agregat?.costUsd ?? 0, verdict };
+  return { rejeu: verdict.score, cout: agregat.costUsd ?? 0, verdict };
+}
+
+/** Le code quand rien n'est rejoué : 3 quand aucun cas n'est rouge et qu'au moins un n'a pas pu être jugé, le code reçu sinon. */
+function codeSansRejeu(agregat, code, log) {
+  const juges = agregat.cases.map((c) => ({ name: c.name, ...jugerPassage(agregat, c.name) }));
+  const nonJuges = juges.filter((j) => j.etat === 'non-jugee');
+  if (nonJuges.length === 0 || juges.some((j) => j.etat === 'rouge')) return code;
+  for (const j of nonJuges) log(`eval:plugin : ${j.name} : non jugée : ${j.cause}`);
+  return CODE_NON_JUGEE;
+}
+
+/** Un cas sous le seuil : rejoué une fois, sauf quand tous ses essais sont en erreur (le rejeu échouerait pareil). */
+function reprendre(contexte, agregat, cas, plafond, log) {
+  const premier = jugerPassage(agregat, cas.name);
+  const mesure = mesureDuCas(agregat, cas.name);
+  if (mesure.total > 0 && mesure.sains === 0) {
+    log(`eval:plugin : ${cas.name} : non jugée : ${premier.cause}`);
+    return { cout: 0, ligne: { name: cas.name, premier: cas.score, rejeu: null, raison: premier.cause, passe: false, nonJuge: premier.cause } };
+  }
+  log(`eval:plugin : ${cas.name} sous le seuil (${virgule(cas.score)}), rejoué une fois (runs « with »)`);
+  const r = rejouer(contexte, cas, plafond);
+  const verdict = combiner(premier, r.verdict);
+  return {
+    cout: r.cout ?? 0,
+    ligne: {
+      name: cas.name, premier: cas.score, rejeu: r.rejeu, ...(r.raison ? { raison: r.raison } : {}), passe: verdict.etat === 'vert',
+      ...(verdict.etat === 'non-jugee' ? { nonJuge: verdict.cause } : {}),
+    },
+  };
 }
 
 /**
- * Lance l'éval, puis rejoue une fois chaque cas sous le seuil. Code de sortie : celui du premier passage quand il n'est ni 0 ni 1
- * (plafond de coût, panne : rien n'est rejoué), 1 si un cas reste sous le seuil au rejeu, 0 sinon.
+ * Lance l'éval, puis rejoue une fois chaque cas sous le seuil. Code de sortie : 0 vert, 1 si un cas reste sous le seuil au rejeu, 3 si aucun
+ * n'est rouge mais qu'un au moins n'a pas pu être jugé (L1287) ; sinon celui du premier passage quand il n'est ni 0 ni 1 (plafond de coût,
+ * panne : rien n'est rejoué).
  */
 export function evalAvecRejeu(argv, { run = lancer, maintenant = new Date(), log = console.log } = {}) {
   const [cmd, ...donnes] = argv;
@@ -127,20 +232,26 @@ export function evalAvecRejeu(argv, { run = lancer, maintenant = new Date(), log
   const code = run(cmd, args);
   if (code === 0) return 0;
   const agregat = lireAgregat(dossier);
-  if (code !== 1 || !agregat || agregat.partial) return code;
+  if (!agregat) return code;
+  if (code !== 1 || agregat.partial) return codeSansRejeu(agregat, code, log);
   const sous = casSousLeSeuil(agregat);
   if (sous.length === 0) return code;
   const max = plafondDe(cmd, brut);
   let plafond = max === undefined ? undefined : max - (agregat.costUsd ?? 0);
   const seuil = seuilDe(agregat);
   const rejoues = sous.map((cas) => {
-    log(`eval:plugin : ${cas.name} sous le seuil (${virgule(cas.score)}), rejoué une fois (runs « with »)`);
-    const r = rejouer({ cmd, args: brut, dossier, run }, cas, plafond);
-    if (plafond !== undefined) plafond -= r.cout ?? 0;
-    return { name: cas.name, premier: cas.score, rejeu: r.rejeu, ...(r.raison ? { raison: r.raison } : {}), passe: r.rejeu !== null && r.rejeu >= seuil };
+    const r = reprendre({ cmd, args: brut, dossier, run }, agregat, cas, plafond, log);
+    if (plafond !== undefined) plafond -= r.cout;
+    return r.ligne;
   });
   log(ecrireRapport(dossier, seuil, rejoues));
-  return rejoues.every((r) => r.passe) ? 0 : 1;
+  return codeDuRejeu(rejoues);
+}
+
+/** 0 tous passent, 1 un reste sous le seuil, 3 les autres n'ont pas pu être jugés. */
+function codeDuRejeu(rejoues) {
+  if (rejoues.every((r) => r.passe)) return 0;
+  return rejoues.some((r) => !r.passe && !r.nonJuge) ? 1 : CODE_NON_JUGEE;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

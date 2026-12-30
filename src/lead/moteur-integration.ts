@@ -20,6 +20,7 @@ import { gateInPlace } from '../repo/repo-held.js';
 import { gelActif, gelTexte } from '../repo/gel-release.js';
 import { markIntegration } from '../repo/integration-moteur.js';
 import { evalRefusal, filesOfCommits, readEvalEntries } from '../lot-evals.js';
+import { CODE_NON_JUGEE } from '../../scripts/eval-plugin.mjs';
 import { lotWork } from '../plan/audit.js';
 import { bancDu } from '../plan/banc-preuve.js';
 import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
@@ -371,10 +372,13 @@ function evalsExigees(r: Report, base: string): string | null {
   const fichiers = [...new Set([...(tryGit(r.depot, ['-c', 'core.quotepath=off', 'diff', '--name-only', base, r.sha]) ?? '').split('\n').filter(Boolean), ...duLot])];
   if (!evalRefusal(r.depot, entries, id, fichiers)) return null;
   const e = r.cli('cadence', ['eval', id], r.depot, r.env);
-  if (e.code !== 0) return `cas d'éval ${e.horsDelai ? 'hors délai' : 'rouges ou non joués'} (${derniere(e.sortie)})`;
+  if (e.code !== 0) return `cas d'éval ${raisonEval(e)} (${derniere(e.sortie)})`;
   // relu après le jeu : un cas joué vert mais sur un autre contenu (fichier changé pendant) n'est pas un verdict pour la tête
   return evalRefusal(r.depot, entries, id, fichiers) ? `cas d'éval sans verdict vert pour la tête après cadence eval ${id}` : null;
 }
+
+/** Pourquoi `cadence eval` n'a pas rendu vert ; code 3 (L1287) : non jugée, le lot n'est pas en cause. */
+const raisonEval = (e: Rendu): string => (e.horsDelai ? 'hors délai' : e.code === CODE_NON_JUGEE ? 'non jugée' : 'rouges ou non joués');
 
 /** Le plan tel qu'avant raf : `remettre` le rend à l'octet près et remet les fichiers que raf a modifiés (pas ceux qu'un autre modifiait déjà). */
 function gardePlan(r: Report): { remettre: (cause: string) => string } {

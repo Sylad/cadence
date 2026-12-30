@@ -129,6 +129,8 @@
     "scripts/pieces-run.d.mts",
     "scripts/connaissances-run.mjs",
     "scripts/connaissances-run.d.mts",
+    "scripts/eval-plugin.mjs",
+    "scripts/eval-plugin.d.mts",
     "v2/scripts/perimetre.mjs",
     "v2/scripts/perimetre.d.mts",
     "v2/scripts/agents-lecture.mjs",

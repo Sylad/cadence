@@ -370,7 +370,9 @@ the threshold (1.0 by default, `--threshold`) makes `claude plugin eval` exit 1;
 that file; `package.json` is left alone, its scripts being a config the ratchet refuses to see change in a code lot), then replays that case once
 (`--case <name> --ablation none`, in `rejeu/<name>/` of the same results folder, with what is left of the cost ceiling) and exits 1 only
 if the replay is still below the threshold, has no complete result or the ceiling is spent. A first pass stopped by the ceiling (exit 2,
-partial) is never replayed. Read the case in the report before deciding it is the plugin and not the wording of the case. `npm test` only checks that the
+partial) is never replayed. A run in error is not a run that failed (L1287): a case whose runs are all in error is not replayed and is reported
+« non jugée : <cause> », and the script exits 3 when no case is red but one could not be judged (`cadence release --suite` still removes the tag:
+nothing is published without proof, but the message says to replay after fixing the cause). Read the case in the report before deciding it is the plugin and not the wording of the case. `npm test` only checks that the
 files are well formed (`test/plugin-evals.test.ts`); `evals/` is not part of the npm package.
 
 ### Replaying the cases of a lot (before `raf done`)
@@ -395,6 +397,13 @@ of `HEAD` in the state folder shared by the worktrees (`<git common dir>/cadence
 is closed from the main tree; only a verdict recorded at a full sha counts (a ref such as `HEAD` would follow the repository and fit any
 content). A covered file of a case to replay left uncommitted is refused: the verdict would not say what was judged. About $0.40 and
 one minute per case.
+
+**Not judged is not red** (L1287). The cause is read in `cases[].arms.with[].error`, then in `partialReason`, never in the text of an answer. When
+every run of a case is in error, or there is no readable report, the line says « non jugée : <cause> » and the lot has nothing to fix: the verdict
+carries `nonJuge` in the ledger, replaces no earlier green or red verdict for the same content, and `raf done` still refuses (not judged is not
+green). One run in error among others: the case is replayed once and the errored run does not count in the score; if the replay errors again, the
+case is red only when it stays below the threshold even with every errored run credited 1, else not judged. Exit 0 all green, 1 a case red, 3 no
+case red but one not judged.
 
 `raf done <lot>` then refuses a lot that touches a covered file while one of its cases has no green verdict for the **current content**
 of its files: never replayed, red at its last replay, or files changed since (a plan commit, a rebase or a cherry-pick changes nothing).

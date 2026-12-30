@@ -1,0 +1,34 @@
+{
+ "schemaVersion": 1,
+ "startedAt": "2026-12-30T07:32:51.381Z",
+ "costUsd": 0,
+ "partial": true,
+ "partialReason": "auth_failed",
+ "suite": {
+  "threshold": 1
+ },
+ "cases": [
+  {
+   "name": "livrer-sh-sans-bloc",
+   "aggregates": {
+    "score": 0
+   },
+   "arms": {
+    "with": [
+     {
+      "score": 0,
+      "error": "exit 1: Not logged in · Please run /login"
+     },
+     {
+      "score": 0,
+      "error": "exit 1: Not logged in · Please run /login"
+     },
+     {
+      "score": 0,
+      "error": "exit 1: Not logged in · Please run /login"
+     }
+    ]
+   }
+  }
+ ]
+}

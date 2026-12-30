@@ -262,6 +262,7 @@ function sgCollecter() {
     if (boites.length) cibles.push({ el, boites, contenu: sgContenu(el, boites), enLigne: getComputedStyle(el).display === 'inline', icone: false });
   }
   for (const el of document.querySelectorAll(ICONES)) {
+    if (el.matches(CIBLES)) continue; // un svg ou une image cliquable est déjà un contrôle : compté une fois
     const boites = sgVu(el) ? sgBoites(el) : [];
     if (boites.length && sgEstIcone(el, boites)) icones.push({ el, boites, contenu: boites, icone: true });
   }

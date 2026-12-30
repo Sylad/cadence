@@ -191,10 +191,13 @@ is reported as not measurable at this viewport size. At most
    icon font (`<i>`, Material classes), 64 px at most. What a parent's `overflow` cuts away is not measured, except by the contour of
    that parent itself when it cuts without scrolling (`overflow: hidden` or `clip`, axis by axis): there the cut part is measured, the
    border runs where the icon would be painted (an icon of 28 px in a group of 24 px cuts it at −4 px); a list that scrolls keeps its
-   items cut.
+   items cut, and so does what an ellipsis or a line clamp truncates on purpose. A clickable `svg` or image is one control, not also an
+   icon. An element is named by its label, `alt`, title or text, else its selector (a field also by its `name` attribute): **what a
+   field holds is never copied** (value, typed text, selected option, password), and a label that repeats it is skipped.
    - **overlaps**: two controls whose boxes cut each other (a control inside the other is not counted; two inline controls are not
-     counted for their boxes on two neighbouring lines of a text, whose lines touch — the middle of one box is outside the height of
-     the other, WCAG 2.5.8 inline exception — but two inline `role=button` that cover each other on the same line are); each pair is a `✗` line with both boxes, e.g. `button#enregistrer « Garder » [x 16, y 16, 100×32] et …`;
+     counted for their boxes on two neighbouring lines of a text, whose lines touch — neither middle is within the height of the other
+     box, WCAG 2.5.8 inline exception, so two links of different font sizes on one line are counted, as are two inline `role=button`
+     that cover each other; the border of an inline link is exempt the same way from the inline control of the next line); each pair is a `✗` line with both boxes, e.g. `button#enregistrer « Garder » [x 16, y 16, 100×32] et …`;
    - **contours**: the border sides, the outline (with its offset) and the rings of `box-shadow` (no offset, no blur, a spread) of every
      element, visible and not transparent — an inline element too, line box by line box (the left side on its first box, the right
      side on its last, unless `box-decoration-break: clone`): a bordered `span` lower than its icons runs over them — that run over a control or an icon that is not inside the element itself (`son anneau

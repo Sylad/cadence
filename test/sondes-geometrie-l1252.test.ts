@@ -416,4 +416,9 @@ describe.skipIf(!lance)('L1252 — revue du 19-12 : lignes, tailles mélangées 
       + '<a href="#d" style="border-bottom:1px solid">la politique de confidentialité</a></p>');
     expect(constatsGeometrie(g)).toEqual([]);
   }, 60000);
+
+  it('un svg cliquable n\'est compté qu\'une fois : seul dans un cadre, pas un « groupe de 2 »', async () => {
+    const g = await mesurerHtml('<div style="border:1px solid"><svg role=button tabindex=0 width="20" height="20"></svg></div>');
+    expect([g.controles, g.icones, g.nGroupes]).toEqual([1, 0, 0]);
+  }, 60000);
 });

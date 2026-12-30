@@ -335,12 +335,11 @@ const dePlan = (f: string) => ['.cadence/raf.yaml', '.cadence/connaissances.md']
 function rebaserDisjoint(e: Etat, cible: string, nouvelle: string, out: (l: string) => void): NonNullable<Etat['cible_avancee']>[number] | null {
   if (regenerations(e, TRAILER_REGENERATION, TRAILER_GEL).length) return null;
   const run = new Set(fichiersGit(e.worktree, 'diff', '--name-only', '--no-renames', cible, 'HEAD'));
-  const leurs = fichiersGit(e.repo, 'diff', '--name-only', '--no-renames', cible, nouvelle); // le diff net, puis chaque commit arrivé (revue de L1266 : un fichier ajouté puis retiré n'est pas au diff net, la porte ne l'a pas jugé)
-  const fichiers = [...new Set([...leurs, ...fichiersGit(e.repo, 'log', '-m', '--name-only', '--no-renames', '--format=', `${cible}..${nouvelle}`)])];
+  const leurs = fichiersGit(e.repo, 'diff', '--name-only', '--no-renames', cible, nouvelle);
   if (leurs.includes('cadence.yaml') || recouvrent(e.worktree, nouvelle, leurs.filter((f) => run.has(f)))) return null;
   const porte = git(e.worktree, 'rev-parse', '--short', 'HEAD'); retirerGelsNonSuivis(e.worktree, nouvelle).forEach((l) => out(l)); // L1076 : avant le rebase
   const passe = rebaseUnion(e.worktree, nouvelle); abandonnerRebase(e.worktree).forEach((l) => out(l)); if (!passe) return null; // L1076 : passé, les copies sont oubliées ; sinon rendues
-  return { sur: nouvelle, commits: Number(git(e.repo, 'rev-list', '--count', `${cible}..${nouvelle}`)), fichiers, porte, plan_seul: fichiers.every(dePlan) };
+  return { sur: nouvelle, commits: Number(git(e.repo, 'rev-list', '--count', `${cible}..${nouvelle}`)), fichiers: leurs, porte, plan_seul: leurs.every(dePlan) };
 }
 const cibleAvancee = (e: Etat, a: NonNullable<Etat['cible_avancee']>[number]) => `${e.cible} a avancé pendant la porte sur des fichiers que le run ne touche pas `
   + `(${a.commits} commit${a.commits > 1 ? 's' : ''}${a.fichiers.length ? ` : ${nommerFichiers(a.fichiers)}` : ''}) : rebasé, `

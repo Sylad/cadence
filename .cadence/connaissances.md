@@ -24,3 +24,4 @@
 - `cadence/max-len` cumule les colonnes au-delà de 160 par fichier, en comptant deux colonnes par littéral et zéro par commentaire (`eslint.config.mjs:20-25`). (L1296, 2026-12-30)
 - `.github/workflows/tests.yml` annule le passage précédent lors d’un nouveau push sur la même branche. Les trois passages doivent être successifs. (L1283, 2026-12-30)
 - un TMPDIR sous le dossier du lead fait remonter `cadence projets` jusqu’au vrai `cadence.yaml` parent et fausse le golden master. (L1283, 2026-12-30)
+- Le golden master réduit aussi les fichiers texte de plus de 60 lignes à une empreinte (`scripts/golden-master-rendu.mjs:123`). (L1294, 2026-12-30)

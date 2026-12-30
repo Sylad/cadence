@@ -84,12 +84,47 @@ describe('L1276 — les mots de references.run se cherchent dans le lot', () => 
     expect(aiguiller('Un bouton', repo, []).raison).toBe('aucune référence dans la demande');
   });
 
-  it('le plan change entre le terminal et le worktree : c\'est le lot commité, lu dans le worktree, qui décide des pièces du run', () => {
+  // Revue du 30-12, défaut 1 : `raf add` et `raf note` ne commitent jamais (docs/raf.md, « raf itself never commits »), le run lisait le plan commité de
+  // son worktree : le lot ajouté y était introuvable, la demande relue, les documents de la consigne commune joints (#104). Entrées du plan écrites
+  // comme raf les écrit (.cadence/raf.yaml, L1284 : id, title, status, estimate, created ; note : { date, text }, src/plan/plan.ts, note()).
+  const AJOUT = '  - id: L119\n    title: "Tracer les isobars"\n    status: todo\n    estimate: 1\n    created: 2026-12-30\n';
+  it('lot ajouté au plan sans commit (raf add) : le run le trouve, joint son document et pas ceux de la consigne commune ; le terminal dit la même chose', async () => {
     const repo = projet(), wt = join(dirname(repo), 'wt');
     git(repo, 'worktree', 'add', '-q', wt, 'HEAD');
-    writeFileSync(join(repo, '.cadence/raf.yaml'), PLAN.replace('Ajouter un bouton', 'Tracer les isobars'));
+    writeFileSync(join(repo, '.cadence/raf.yaml'), PLAN + AJOUT);
+    const terminal = duLot(repo, 'L119'), run = aiguiller(CONSIGNE, wt, [], false, { lot: 'L119', principal: repo }); // cli.ts:128 puis run.ts:487
+    expect([terminal.mode, terminal.pieces, terminal.notes]).toEqual(['complet', ['docs/isobars.md'], ['mot de la demande absent du lot, document non joint (pour le joindre, relancer avec) : « carte.md » → --piece docs/carte.md']]);
+    expect([run.mode, run.pieces, run.notes]).toEqual([terminal.mode, terminal.pieces, terminal.notes]);
+    const r = await lancer(repo, CONSIGNE, '--lot', 'L119');
+    expect(r.code, r.sortie).toBe(0);
+    expect(r.pieces).toEqual([join(r.etat!.worktree, 'docs/isobars.md')]);
+    expect(r.sortie).not.toContain('introuvable au plan');
+  });
+
+  it('note ajoutée sans commit (raf note) : elle compte pour le run ; le plan relu au moment du run décide, pas ce que le terminal avait lu', async () => {
+    const repo = projet(), wt = join(dirname(repo), 'wt'), plan = join(repo, '.cadence/raf.yaml');
+    git(repo, 'worktree', 'add', '-q', wt, 'HEAD');
+    const run = () => aiguiller(CONSIGNE, wt, [], false, { lot: 'L118', principal: repo });
+    expect([duLot(repo, 'L118').pieces, run().pieces]).toEqual([[], []]);
+    writeFileSync(plan, PLAN.replace('title: Ajouter un bouton\n    status: todo\n', 'title: Ajouter un bouton\n    status: todo\n    notes:\n      - { date: 2026-12-30, text: "trait des isobars" }\n'));
+    expect(readFileSync(plan, 'utf8')).toContain('trait des isobars');
     expect(duLot(repo, 'L118').pieces).toEqual(['docs/isobars.md']);
-    expect(aiguiller(CONSIGNE, wt, [], false, { lot: 'L118', principal: repo }).pieces).toEqual([]);
+    expect(run().pieces).toEqual(['docs/isobars.md']);
+    expect(run().raison).not.toContain('sans commit');
+    writeFileSync(plan, PLAN); // la note retirée entre le terminal et le run détaché : le run lit le plan de ce moment
+    expect(run()).toMatchObject({ mode: 'leger', pieces: [] });
+    const r = await lancer(repo, CONSIGNE, '--lot', 'L118');
+    expect(r.etat, r.sortie).toMatchObject({ mode: 'leger', pieces: [] });
+  });
+
+  // Second avis, défaut 1 : `raf note L1126/t1` écrit dans les notes du lot parent, préfixe « [L1126/t1] » (src/plan/plan.ts, note()). Note recopiée du plan
+  // de ce dépôt (.cadence/raf.yaml, L1126 : « [L1126/t1] Résultat attendu : docs/maquettes/salle/demo-v2.html … »).
+  it('note d\'une sous-tâche, rangée par raf note chez son parent sous « [L13/t1] » : lue pour L13/t1, pas pour L13/t2 ni pour un lot voisin', () => {
+    const notes = '    notes:\n      - { date: 2026-12-15, text: "[L13/t1] Résultat attendu : les isobars du niveau 250" }\n      - { date: 2026-12-15, text: "[L130/t1] carte.md" }\n      - "[L13/t10] carte.md"\n';
+    const lot = (id: string) => `  - id: ${id}\n    title: Parent\n    status: todo\n${id === 'L13' ? notes : ''}    tasks:\n      - { id: t1, title: Libellé, status: todo }\n      - { id: t2, title: Libellé, status: todo }\n      - { id: t10, title: Libellé, status: todo }\n`;
+    const repo = projet({ '.cadence/raf.yaml': `version: 1\nproject: x\nprefix: L\nlots:\n${lot('L13')}${lot('L130')}` });
+    expect(['L13/t1', 'L13/t2', 'L13/t10', 'L130/t1'].map((l) => duLot(repo, l, 'Un bouton').pieces)).toEqual([['docs/isobars.md'], [], ['docs/carte.md'], []]);
+    expect(duLot(repo, 'L13/t1', 'Un bouton').raison).toBe('isobars → docs/isobars.md');
   });
 
   it('trop de texte à cause d\'un mot du lot : le refus dit de le retirer du titre ou des notes ; retiré, le run part', async () => {
@@ -110,18 +145,6 @@ describe('L1276 — les mots de references.run se cherchent dans le lot', () => 
     expect(duLot(repo, 'L13/t2').raison).toContain('isobars → docs/isobars.md');
     expect(duLot(repo, 't1').raison).toContain('lot t1 introuvable au plan');
     expect(duLot(repo, 'L1/t2').raison).toContain('lot L1/t2 introuvable au plan');
-  });
-
-  it('titre changé sans commit : la ligne de lancement dit que le plan commité est lu ; commité, le document est joint et la ligne part', async () => {
-    const repo = projet();
-    writeFileSync(join(repo, '.cadence/raf.yaml'), PLAN.replace('Ajouter un bouton', 'Tracer les isobars'));
-    const dit = 'le titre ou les notes du lot L118 ont changé sans commit dans l\'arbre principal, le run lit le plan commité (pour qu\'ils comptent : commiter le plan, puis relancer)';
-    const r = await lancer(repo, CONSIGNE, '--lot', 'L118');
-    expect(r.sortie).toContain(dit);
-    git(repo, 'add', '.cadence/raf.yaml'); git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'plan');
-    const suite = await lancer(repo, CONSIGNE, '--lot', 'L118');
-    expect(suite.pieces.map((p) => p.split('/').pop())).toEqual(['isobars.md']);
-    expect(suite.sortie).not.toContain('ont changé sans commit');
   });
 
   it('un mot de plusieurs mots est trouvé à travers un retour à la ligne des notes', () => {

@@ -41,9 +41,10 @@ export const avecPiecesALire = (brief: string, pieces: string[]): string =>
   brief.replaceAll('{{A_LIRE}}', pieces.length ? ` ; ici : ${avecFigures(pieces).map((p) => `\`${p}\``).join(', ')}` : '');
 /** `pieces` : relatives au dépôt. Rend les pièces à lire (données d'abord, puis documents des références trouvées, existants). L1235 : `run`, l'aiguillage d'un cadence run (au lancement dans l'arbre principal, puis dans le worktree) : la doc de cadence analyse que la demande ou le lot cite est jointe et comptée à part des pièces.
  * L1276 (#104) : avec un lot lisible au plan, les mots se cherchent dans son titre et ses notes, plus dans la demande (une consigne commune à tous les lots y citait un mot et joignait ses documents à chacun) ;
- * un mot de la seule demande est dit dans la raison avec le `--piece` qui joint son document (`principal` : l'arbre où une --piece se résout). Lot absent du plan : la demande, et la raison le dit. */
+ * un mot de la seule demande est dit dans la raison avec le `--piece` qui joint son document (`principal` : l'arbre où une --piece se résout). Lot absent du plan : la demande, et la raison le dit.
+ * Le plan est lu dans l'arbre principal (`principal`), là où `raf add` et `raf note` écrivent sans commiter : le terminal et le run lisent le même lot, commité ou non. */
 export function aiguiller(demande: string, repo: string, pieces: string[], forcer = false, run?: { lot?: string; principal?: string }): Aiguillage {
-  const refs = referencesDuDepot(repo), duLot = texteDuLot(repo, run?.lot);
+  const refs = referencesDuDepot(repo), duLot = texteDuLot(run?.principal ?? repo, run?.lot);
   const dans = duLot === undefined ? 'la demande' : `le titre ou les notes du lot ${run?.lot}`, vus = trouver(refs.run, duLot ?? demande);
   // L1067, L1068 : un document dossier devient ses fichiers (chemins absolus), comme une --piece, sous la même borne ; vide, il compte comme absent ; illisible, refusé
   const { parDoc, tous: docs, donnees } = aLireDuRun({ repo, demande, pieces, run, dans }, vus, (x) => chemin(repo, x));

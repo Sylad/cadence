@@ -185,7 +185,9 @@ function pathSaid(s: ProjectRun, p: string): string {
   return root ? p.slice(root.length + 1) : p;
 }
 function readingOf(s: ProjectRun): Reading {
-  const pieces = Array.isArray(s.pieces) ? s.pieces.map((p) => ({ path: pathSaid(s, p), bytes: s.pieces_octets?.[p] ?? null })) : null;
+  // les figures qu'une pièce cite, exigées par le hook de lecture, n'ont que leur taille dans l'état (lecture(), scripts/pieces-run.mjs) : listées avec les pièces
+  const lus = Array.isArray(s.pieces) ? [...new Set([...s.pieces, ...Object.keys(s.pieces_octets ?? {})])] : null;
+  const pieces = lus ? lus.map((p) => ({ path: pathSaid(s, p), bytes: s.pieces_octets?.[p] ?? null })) : null;
   const known = pieces !== null && pieces.every((p) => p.bytes !== null);
   return { run: s.id, mode: s.mode ?? null, pieces, bytes: known ? pieces.reduce((n, p) => n + (p.bytes ?? 0), 0) : null };
 }

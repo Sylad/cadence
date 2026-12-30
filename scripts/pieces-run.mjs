@@ -11,9 +11,9 @@
 import { accessSync, closeSync, constants, existsSync, globSync, openSync, readSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { dirname, extname, join, sep } from 'node:path';
 // L1017 : les figures qu'une pièce cite sont à lire comme elle ; aiguillage.ts les prend ici, avec les pièces (budget de lignes de v2/src).
-export { avecFigures } from './figures.mjs';
+import { avecFigures } from './figures.mjs';
+export { avecFigures };
 import { consigneAnalyse } from './commandes-du-brief.mjs';
-import { texteDuLot } from './nouveautes-du-run.mjs';
 /** L1235 : la doc de cadence analyse que le run joint d'office aux `pieces` (la demande ou le lot la cite sans donner sa commande exacte, L1276 ; elle existe, et n'est pas déjà une pièce donnée) ;
  * sinon undefined. La même règle que commandesNommees : le contrôle du lancement et l'aiguillage du worktree la comptent, à part des pièces données. */
 export function docAnalyseJointe(repo, demande, lot, pieces) {
@@ -252,20 +252,20 @@ function nonJointes(cites, { pieces, joints, resoudre }) {
   });
 }
 
-/** Ce que la ligne de lancement ajoute à la raison du mode. `duLot` : le titre et les notes du lot lus par le run (undefined : introuvable au plan, la
- * demande est lue à leur place) ; ceux de l'arbre principal (`run.principal`, sinon `repo`) en diffèrent quand le plan y a changé sans commit. Puis les
- * mots de la seule demande (`cites`) et le geste qui joint leur document. Rien sans lot, ni sans règle references.run (`regles`, leur nombre). */
+/** Ce que la ligne de lancement ajoute à la raison du mode. `duLot` : le titre et les notes du lot lus par le run dans l'arbre principal (undefined :
+ * introuvable au plan, la demande est lue à leur place). Puis les mots de la seule demande (`cites`) et le geste qui joint leur document, résolu dans
+ * l'arbre principal (`run.principal`, sinon `repo`). Rien sans lot, ni sans règle references.run (`regles`, leur nombre). */
 export function notesDesMots({ repo, run, regles, duLot, cites, chemin, ...o }) {
   if (!run?.lot || !regles) return [];
   const { lot, principal = repo } = run;
-  const change = duLot === texteDuLot(principal, lot) ? [] : [`le titre ou les notes du lot ${lot} ont changé sans commit dans l'arbre principal, le run lit le plan commité (pour qu'ils comptent : commiter le plan, puis relancer)`];
-  if (duLot === undefined) return [`lot ${lot} introuvable au plan : mots de references.run cherchés dans la demande`, ...change];
+  if (duLot === undefined) return [`lot ${lot} introuvable au plan : mots de references.run cherchés dans la demande`];
   const e = nonJointes(cites, { ...o, resoudre: (x) => chemin(principal, x) });
-  return [...(e.length ? [`mot de la demande absent du lot, document non joint (pour le joindre, relancer avec) : ${e.join(', ')}`] : []), ...change];
+  return e.length ? [`mot de la demande absent du lot, document non joint (pour le joindre, relancer avec) : ${e.join(', ')}`] : [];
 }
 
 /** L1276 : la taille en octets de chaque pièce à lire (chemins absolus), notée dans l'état au lancement : `cadence inspect` la dit après le retrait du
- * worktree. Un fichier disparu n'a pas de taille (null), jamais 0. */
+ * worktree. Un fichier disparu n'a pas de taille (null), jamais 0. Les figures qu'une pièce cite et que le hook de lecture exige (avecFigures) y ont
+ * leur taille, à la suite de leur pièce : `pieces` reste la liste donnée, le hook et le brief y ajoutent eux-mêmes les figures. */
 const octetsDesPieces = (fichiers) => Object.fromEntries(fichiers.map((f) => [f, statSync(f, { throwIfNoEntry: false })?.size ?? null]));
 /** Ce qu'un run a à lire, tel que son état le garde. */
-export const lecture = (mode, pieces) => ({ mode, pieces, pieces_octets: octetsDesPieces(pieces) });
+export const lecture = (mode, pieces) => ({ mode, pieces, pieces_octets: octetsDesPieces(avecFigures(pieces)) });

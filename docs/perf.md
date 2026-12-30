@@ -175,6 +175,7 @@ the table now counts the minutes of each lot, of its gates and of its sessions. 
   non-compliant review) and the final state of the last run (`integre`, `porte-rouge`, `conflit`…).
 - **What each run had to read** (L1276). One line per run with pieces to read in full before any write: its mode, their number, total size
   and each piece with its size at launch, heaviest first (`pièces alpha:L1 (r1, mode complet) : 3, 82,2 Kio : docs/norme.md 79,2 Kio, …`);
+  an image that a Markdown or HTML piece cites, which the reading hook also requires, is listed and counted;
   a run started before L1276 did not record the sizes: `taille n/d`, never 0.
 - **Losses by cause**, six categories: `porte rouge`, `rendu au lead`, `refus d'intégration`, `conflit`, `correction après revue`, and
   `reprise du lead`. The lead's by-hand takeovers are read from git: in each project of the folder, a commit whose subject is

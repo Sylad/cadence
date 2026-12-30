@@ -25,6 +25,7 @@ function formatDuPlan(repo) {
  * est lu avec ses clés. Absent ou illisible : undefined. Une sous-tâche se nomme « <lot>/<id> » (le plan l'écrit `id: t1` sous son lot) ; son id seul ne
  * la désigne que si un seul lot le porte.
  */
+const PARENT = Symbol('parent'); // sous-tâche : son nom entier et son lot parent, hors des clés du plan
 export function lotDuPlan(repo, lot) {
   if (!lot) return undefined;
   try {
@@ -32,7 +33,8 @@ export function lotDuPlan(repo, lot) {
     const champ = (l, nom) => f.cles(nom).map((k) => l?.[k]).find((v) => v !== undefined);
     const lots = (existsSync(f.fichier) ? parse(readFileSync(f.fichier, 'utf8'))?.[f.lots] : undefined) ?? [];
     const id = (l) => String(champ(l, 'id')), tous = Array.isArray(lots) ? lots : [];
-    const taches = tous.flatMap((l) => (Array.isArray(l?.tasks) ? l.tasks : []).map((t) => ({ t, entier: `${id(l)}/${id(t)}` })));
+    const tache = (l, t, entier) => ({ t: { ...t, [PARENT]: { ref: entier, lot: l } }, entier });
+    const taches = tous.flatMap((l) => (Array.isArray(l?.tasks) ? l.tasks : []).map((t) => tache(l, t, `${id(l)}/${id(t)}`)));
     const seules = taches.filter(({ t }) => id(t) === lot);
     const trouve = tous.find((l) => id(l) === lot) ?? taches.find((x) => x.entier === lot)?.t ?? (seules.length === 1 ? seules[0].t : undefined);
     return trouve ? { ...trouve, id: lot, visible: champ(trouve, 'visible'), screen: champ(trouve, 'screen'), spec: champ(trouve, 'spec') } : undefined;
@@ -44,13 +46,16 @@ export function lotDuPlan(repo, lot) {
 /**
  * L1276 (#104) : le titre et les notes du lot `lot` au plan, en un texte, ou undefined quand le lot n'y est pas lisible : c'est ce texte, propre au lot, que
  * les mots de references.run regardent. Clés mappées du projet comprises (`plan.fields.title`, `plan.fields.notes`) ; notes en texte ou en liste
- * (`{ date, text }`, la forme de `raf note`). Un lot est lu seul : ni ses sous-tâches, ni son lot parent.
+ * (`{ date, text }`, la forme de `raf note`). Un lot est lu seul : ni ses sous-tâches, ni son lot parent. Une sous-tâche reçoit en plus ses notes rangées
+ * chez son parent : `raf note L12/t1` y écrit une entrée qui commence par « [L12/t1] » (src/plan/plan.ts, note()) ; les autres notes du parent restent au parent.
  */
 export function texteDuLot(repo, lot) {
   const l = lotDuPlan(repo, lot);
   if (!l) return undefined;
   const { cles } = formatDuPlan(repo), champ = (nom) => cles(nom).map((k) => l[k]).find((v) => v !== undefined);
-  return [champ('title'), champ('notes')].flatMap(textes).join('\n');
+  const p = l[PARENT], chezLeParent = p ? cles('notes').map((k) => p.lot[k]).find((v) => v !== undefined) : undefined;
+  const siennes = (Array.isArray(chezLeParent) ? chezLeParent : []).flatMap(textes).filter((t) => t.startsWith(`[${p.ref}] `));
+  return [champ('title'), champ('notes'), siennes].flatMap(textes).join('\n');
 }
 /** Les textes d'une valeur du plan, dans l'ordre : un texte, une liste, les valeurs d'un objet ; dates, nombres et booléens écartés. */
 export const textes = (v) => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(textes) : []);

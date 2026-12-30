@@ -1,11 +1,12 @@
 // L1276 (#104) : `cadence inspect` montre le mode de chaque run, ses pièces à lire en entier et leur taille au lancement.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
 import { inspectRuns, renderInspection } from '../src/inspect/inspect.js';
 import type { ProjectRun } from '../src/perf/perf-runs.js';
 import { tempDir } from './helpers.js';
+import { avecFigures, lecture } from '../scripts/pieces-run.mjs';
 
 const J = '2026-12-28';
 /** Un état tel que run.ts l'écrit : pièces en chemins absolus, sous le worktree (référence) ou l'arbre principal (--piece). */
@@ -42,5 +43,18 @@ describe('cadence inspect : mode, pièces et tailles (L1276)', () => {
     const l: string[] = [];
     expect(await run(['inspect', root, '--jour', J, '--json'], { cwd: root, env: process.env, now: () => new Date(`${J}T12:00:00Z`), out: (x: string) => l.push(x), err: (x: string) => l.push(x) } as never), l.join('\n')).toBe(0);
     expect(JSON.parse(l.join('\n')).lots[0].readings[0]).toMatchObject({ run: 'r1', mode: 'complet', pieces: [{ path: 'docs/isobars.md', bytes: 2048 }, { bytes: 81_080 }, { bytes: 1024 }], bytes: 84_152 });
+  });
+
+  // Second avis de la revue du 30-12, défaut 2 : le README.md de ce dépôt cite docs/salle-des-machines.gif, que le hook de lecture exige (avecFigures,
+  // scripts/figures.mjs) ; la liste et le total d'inspect l'oubliaient.
+  it('une pièce Markdown qui cite une image : l\'image exigée par le hook est dans la liste et dans le total', () => {
+    const readme = join(process.cwd(), 'README.md'), exiges = avecFigures([readme]);
+    expect(exiges.map((f) => f.slice(process.cwd().length + 1))).toEqual(['README.md', 'docs/salle-des-machines.gif']);
+    const e = etat('r1', 'L1', { repo: process.cwd(), ...lecture('complet', [readme]) });
+    expect(e.pieces).toEqual([readme]); // les pièces de l'état ne changent pas : le hook et le brief ajoutent eux-mêmes les figures
+    const r = inspectRuns([e], J, []).lots[0]!.readings[0]!, octets = exiges.map((f) => statSync(f).size);
+    expect(r.pieces).toEqual([{ path: 'README.md', bytes: octets[0] }, { path: 'docs/salle-des-machines.gif', bytes: octets[1] }]);
+    expect(r.bytes).toBe(octets[0]! + octets[1]!);
+    expect(renderInspection(inspectRuns([e], J, [])).find((l) => l.startsWith('pièces '))).toMatch(/^pièces alpha:L1 \(r1, mode complet\) : 2, .* : docs\/salle-des-machines\.gif .*, README\.md /);
   });
 });

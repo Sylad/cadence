@@ -30,6 +30,11 @@ function placesDuReleve(dossier: string): PlacesDuMoteur {
   return places;
 }
 
+/** Les places des relevés de `dossiers` seuls, le premier d'abord. */
+export function placesDesReleves(...dossiers: string[]): PlacesDuMoteur {
+  return Object.assign({}, ...[...new Set(dossiers)].reverse().map(placesDuReleve)) as PlacesDuMoteur;
+}
+
 /**
  * Les places du moteur vues de `dossiers`, le premier d'abord : pour chacun la clé `moteur:` la plus proche (lève quand elle est mal formée), puis
  * le relevé du moteur de ce dossier pour les machines que la clé ne nomme pas.
@@ -40,6 +45,27 @@ export function placesDuMoteur(...dossiers: string[]): PlacesDuMoteur {
     Object.assign(places, placesDuReleve(d), Object.fromEntries((trouverMoteur(d)?.machines ?? []).map((m) => [m.id.toLowerCase(), m.places])));
   }
   return places;
+}
+
+/**
+ * La lecture des places que la salle suit (relecture de L1297). Une clé `moteur:` mal formée dès le lancement n'emporte pas le relevé : tant que
+ * `lire` n'a jamais abouti, les places sont celles de `releves`, et `signaler` reçoit la cause une fois. Une fois `lire` abouti, son échec lève :
+ * le suivi garde les places (cadence.yaml en cours d'écriture).
+ */
+export function lecteurDesPlaces(lire: () => PlacesDuMoteur, releves: () => PlacesDuMoteur, signaler: (texte: string) => void): () => PlacesDuMoteur {
+  let lue = false, dit = false;
+  return () => {
+    try {
+      const places = lire();
+      lue = true;
+      return places;
+    } catch (e) {
+      if (lue) throw e;
+      if (!dit) signaler(`cadence salle : ${(e as Error).message} ; d'ici sa correction, les places sont celles du relevé du moteur`);
+      dit = true;
+      return releves();
+    }
+  };
 }
 
 /** L'hôte d'une destination ssh : « utilisateur@machine » est la machine « machine ». */
@@ -56,8 +82,9 @@ export function placesDe(m: MachineConfig, places: PlacesDuMoteur): number | und
 }
 
 /**
- * Le suivi des places pendant que la salle tourne : `relire()` relit ce que le moteur écrit (cadence.yaml, son relevé) et dit si les places ont changé. Lu pendant son écriture, il est
- * illisible ou tronqué : une lecture qui échoue garde les places, un changement n'est pris que si la lecture suivante rend le même.
+ * Le suivi des places pendant que la salle tourne : `relire()` relit ce que le moteur écrit (cadence.yaml, son relevé) et dit si les places ont
+ * changé. Lu pendant son écriture, il est illisible ou tronqué : une lecture qui échoue garde les places, un changement n'est pris que si la
+ * lecture suivante rend le même.
  */
 export function suiviDesPlaces(lire: (() => PlacesDuMoteur) | undefined): { places: () => PlacesDuMoteur; relire: () => boolean } {
   const essai = (): PlacesDuMoteur | null => { try { return lire?.() ?? {}; } catch { return null; } };

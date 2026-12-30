@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "l'appliquer d'abord (git am --3way)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-places.ts:1 (commits 7c452279a et ca5ac6b07 de la passe précédente, appliqués avant 361301dd7)"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "sans ses images (à refaire si le lot en demande)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/nouveautes/captures/l1297-affichages-salle.png:1"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "Corriger les défauts MAJEURS de la revue",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:317 (défaut 1), test/salle-affichages-l1297.test.ts:416 (Codex 1), test/salle-affichages-l1297.test.ts:459 (Codex 2)"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "",
       "citation": "et leurs 10 cas voisins (section « Cas voisins prouvés », vus rouges au commit refusé)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:372 (voisins 1 à 4 : 372, 379, 389, 394 ; 5 à 10 : 427, 434, 445, 464, 469, 474)"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "",
       "citation": "corriger la cause pour tous ces cas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-tranche.ts:183 (question jugée sur `posee`), templates/salle/disposition.mjs:67 (péremption sans lecture de machine), src/salle/salle-places.ts:22 (relevé du moteur)"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "",
       "citation": "chaque défaut et chaque cas avec son test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:317 (défaut 1 ; Codex 1 ligne 416 ; Codex 2 ligne 459)"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "",
       "citation": "chaque défaut et chaque cas avec son test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:372 (voisins 1 à 4 lignes 372 379 389 394 ; voisins 5 à 10 lignes 427 434 445 464 469 474)"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "",
       "citation": "une fois corrigé, la preuve d'un cas voisin sort en code 0",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:372 (les dix preuves de la revue rejouées, code 0 chacune, par moi puis par la relecture)"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "",
       "citation": "ne l'affine pas : change de moyen (champ fixe, liste fermée, relecture)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-tranche.ts:183 (champ fixe `posee` ; sans lui rien n'est tranché, test test/salle-affichages-l1297.test.ts:422)"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "",
       "citation": "et dis-le dans le commit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1218 (changement de moyen noté dans la carte et dit dans le message du commit 361301dd7 au paragraphe CHANGEMENT DE MOYEN)"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "",
       "citation": "Ne touche pas aux mineurs.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/disposition.mjs:67 (`poseeLe` et `questionAncienne`, mineurs de la revue, laissés tels quels)"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "",
       "citation": "Tests ciblés seulement.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:1 (npx vitest run test/salle-*.test.ts et tests de changelog/docs seulement ; suite entière jamais jouée)"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1297.json:1 (fiche du lot tmp/fiches/cadence-L1297.md lue en entier et notes du plan reprises aux points 58 et 59 ; le plan lui-même ne se lit pas sans raf qui est interdit ici)"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "",
       "citation": "ses critères numérotés sont ceux de l'acceptation",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:50 (critère 1), :85 (2), :205 (3), :245 (4), :481 (5)"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "",
       "citation": "ses voisins sont à traiter ou à laisser avec la raison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1221 (L1154 tenu avec essai, L1243 laissé avec sa raison)"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "",
       "citation": "la recommandation de chacune de ses questions vaut décision du lead",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/disposition.mjs:66 (seuil de 14 jours, recommandation de la fiche)"
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "(1)",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:305 (lignes du vrai relevé .cadence/places-releve.tsv), test/salle-affichages-l1297.test.ts:427 (vrai plan du dépôt, L1126 clos le 11-12)"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "(1)",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:305"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "(2)",
       "citation": "aucun état déduit d'un texte libre par motif : lire un champ fixe",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-places.ts:27 (champs fixes à tabulations), src/salle/salle-tranche.ts:183 (champ `posee`)"
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "(2)",
       "citation": "sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:422 (sans `posee`, rien n'est tranché) ; src/salle/salle-places.ts:28 (ligne d'une autre forme ignorée)"
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "(3)",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-places.ts:98 (suivi : un changement n'est pris qu'à la deuxième lecture identique)"
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "(4)",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun message écrit par ce run ne conseille une commande (le message de src/salle/salle-places.ts:64 dit la cause et le repli, sans commande)"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "(5)",
       "citation": "ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1219 (limite d'âge du relevé non tranchée par ce run et remise au lead ; ligne DÉCISION-LEAD du dernier commit)"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "(5)",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1219 (le dernier commit porte la ligne DÉCISION-LEAD suivie de la seule signature Co-Authored-By)"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "(6)",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : ce lot ne porte aucune preuve de durée (aucun chiffre de temps rendu)"
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "(6)",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : ce lot ne porte aucune preuve de durée (aucun chiffre de temps rendu)"
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "(6)",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : ce lot ne porte aucune preuve de durée (aucun chiffre de temps rendu)"
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "(6)",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : ce lot ne porte aucune preuve de durée (aucun chiffre de temps rendu)"
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "(6)",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : ce lot ne porte aucune preuve de durée (aucun chiffre de temps rendu)"
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "(6)",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "partiel : les 28 fichiers test/salle-*.test.ts ont été rejoués trois fois, parce que leur code importé (src/salle, templates/salle) changeait à chaque passe ; aucun test hors de ces imports n'a été rejoué"
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "(7)",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:1 (seuls des fichiers nommés ont été joués ; la relecture a reçu l'interdit et l'a tenu)"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "(7)",
       "citation": "seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:1 (test/salle-*.test.ts, knip-production-l1047, changelog*, docs-publiees-l626, articles-cli)"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "(7)",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:1 (aucune suite entière jouée ; seuls des fichiers de test nommés)"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "Leçons",
       "citation": "à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:304 (leçons a à j contrôlées sur le diff ; détail aux points 35 à 48)"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "(a)",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-places.ts:22 (joué sur le vrai relevé du dossier des projets : dark-blue 4, mini-blue 2, big-blue 3)"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "(b)",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:56 (aussi .cadence/carte.md ligne 1216 ; aide CLI de src/salle/salle-commande.ts ligne 17 relue, elle ne parle pas des places)"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "(b)",
       "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:56"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "(c)",
       "citation": "grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-commande.ts:76 (seul appelant de placesDuMoteur ; src/salle/salle-serveur.ts:256 seul appelant de suiviDesPlaces)"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "(c)",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-commande.ts:76"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "(d)",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:372 (le relevé change pendant que la salle tourne), test/salle-affichages-l1297.test.ts:323 (ligne en cours d'écriture)"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "(e)",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:356 (clé moteur: mal formée provoquée, message comparé : il nomme la clé et le relevé)"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "(e)",
       "citation": "il ne doit ni accuser une cause voisine ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-places.ts:64"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "(f)",
       "citation": "Casser exprès le code visé et vérifier que le test passe au rouge",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:304 (corrections retirées : 15 essais rouges ; 4 mutations pour les essais de relecture, 1 rouge chacune ; 31 mutations rouges sur 35 par la relecture, les 3 vertes dues à ce lot corrigées)"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "(g)",
       "citation": "jouer deux reformulations et des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : ce run n'apparie aucun texte libre (le relevé est à champs fixes ; `hoteSeul` coupe à « @ », deux formes jouées test/salle-affichages-l1297.test.ts:389)"
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "(h)",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:356"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "(h)",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun message de ce run ne cite de commande"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "(i)",
       "citation": "cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:50 (critère 1 ; critère 2 ligne 85 ; critère 3 ligne 205 ; critère 4 ligne 245 ; critère 5 ligne 481 ; 47 essais verts)"
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "(j)",
       "citation": "citer pour chaque critère retiré de la note du lot la ligne du plan ou du brief du lead qui le retire ; sans cette ligne, garder le critère",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:50 (aucun critère retiré : les cinq critères de la fiche ont leur describe)"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "Relecture",
       "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1219 (relecture par un sous-agent general-purpose neuf ; ligne RELECTURE du dernier commit)"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "Relecture",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1219 (le sous-agent a reçu la fiche et la revue et a lu git diff main...HEAD lui-même sans résumé)"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "Relecture",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1219 (5 critères et 3 majeurs et 10 voisins rejoués un par un par le sous-agent)"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "Relecture",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:331 (chaque défaut rendu avec sa commande : mutations m08 m20 m29 et script s1.mjs ; essais relecture 1 à 4)"
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "Relecture",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:331 (relecture 1 ; relecture 2 ligne 347 ; relecture 3 ligne 351 ; relecture 4 ligne 356 ; commentaire src/salle/salle-tranche.ts ligne 77 ; le défaut 3 est écrit et remis au lead sans changement de code, voir point 54)"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "Relecture",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "partiel : 3 défauts ont un essai vu rouge puis vert (test/salle-affichages-l1297.test.ts:331 et :347 par mutation, :356 sur le code d'avant) ; le défaut 3 (âge du relevé) n'est pas corrigé dans le code, il est écrit dans docs/salle.md:66 et remis au lead (DÉCISION-LEAD), son essai test/salle-affichages-l1297.test.ts:351 fixe le comportement actuel ; le défaut 5 est un commentaire (src/salle/salle-tranche.ts:77), sans essai possible"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "Relecture",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/disposition.mjs:67 (mineurs de la revue non touchés ; mutation m33 de la relecture laissée)"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "Relecture",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1219 (une seule relecture lancée)"
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "Relecture",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1219 (dernier commit : RELECTURE : 5 défaut(s) trouvé(s), 4 corrigé(s))"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "notes, 2026-12-30",
       "citation": "Recommandation : 14 jours",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/disposition.mjs:66"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "notes, 2026-12-30",
       "citation": "les questions de 6 à 12 jours comptent toujours, L1189",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:101 (14 jours justes : elle compte)"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "ligne 2",
       "citation": "Sans changement de mise en page.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/salle/disposition.mjs:67 (aucun changement de mise en page dans ce run ; salle.css et salle.js non touchés)"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "critère 1",
       "citation": "Un run mort sans processus, sans lot relancé depuis et arrêté depuis plus de 12 h n'est plus dans la carte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:55"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "critère 1",
       "citation": "ni compté « bloqué »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:55"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "critère 1",
       "citation": "il est dans « runs arrêtés »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:55"
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "critère 2",
       "citation": "Le compteur « ? 6 » ne compte que des questions vivantes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:89"
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "critère 2",
       "citation": "six étaient des runs du 4 au 8-12",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:89"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "critère 2",
       "citation": "et un run relancé (L144, répondu à 13 h 00)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:89"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "critère 3",
       "citation": "« Intégrés seuls » compte les intégrations sur la branche principale.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:210"
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "critère 3",
       "citation": "les autres sont des runs reportés sur leur branche de lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:210"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "critère 4",
       "citation": "Les places affichées sont celles du moteur (dark-blue 4, mini-blue 2 ce jour-là ; la page disait 2 et 1).",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:257 (et ligne 317 pour le relevé)"
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "critère 5",
       "citation": "Un nom de lot n'est jamais réduit à « … » ou « wa… » quand la place existe à sa droite.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:507"
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": "ligne 8",
       "citation": "Chaque point : un essai sur un état figé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:50"
+      }
     },
     {
       "n": 72,
@@ -649,7 +862,10 @@
       "ou": "ligne 8",
       "citation": "rouge avant, vert après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:304 (les essais de ce run : rouges corrections retirées, verts remises ; ceux de la passe précédente n'ont pas été revus rouges par ce run)"
+      }
     },
     {
       "n": 73,
@@ -658,7 +874,10 @@
       "ou": "ligne 8",
       "citation": "Voisins : L1154, L1243.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:198"
+      }
     },
     {
       "n": 74,
@@ -667,7 +886,10 @@
       "ou": "ligne 8",
       "citation": "Voisins : L1154, L1243.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1221 (laissé : il faut l'état de file du moteur, que la salle ne reçoit pas)"
+      }
     },
     {
       "n": 75,
@@ -676,7 +898,10 @@
       "ou": "DÉFAUT 1",
       "citation": "La page garde 2 et 1 au lieu de 4 et 2, et le lot ne le dit pas.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:317 (et preuve de la revue rejouée sur le vrai dossier : dark-blue 4, mini-blue 2)"
+      }
     },
     {
       "n": 76,
@@ -685,7 +910,10 @@
       "ou": "DÉFAUT 1",
       "citation": "Le moteur réel, `scripts/moteur-lots.sh`, lit ses places dans `.cadence/moteur.conf`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "`.cadence/moteur.conf` n'est pas lu : sa clé (`MOTEUR_DARK_MAX`) ne nomme pas la machine, il aurait fallu deviner « dark » = dark-blue par motif (interdit, point 19) ; les places sont lues dans le relevé à champs fixes que le moteur écrit depuis ce fichier à chaque passage (src/salle/salle-places.ts:22). Question remise au lead : DÉCISION-LEAD du commit final"
+      }
     },
     {
       "n": 77,
@@ -694,7 +922,10 @@
       "ou": "DÉFAUT 1, sortie observée",
       "citation": "`.cadence/places-releve.tsv` (écrit par le moteur) dit dark-blue 4, mini-blue 2",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:317"
+      }
     },
     {
       "n": 78,
@@ -703,7 +934,10 @@
       "ou": "Piège (première revue)",
       "citation": "les places du moteur viennent de `.cadence/moteur.conf` et sont relevées à chaque passage dans `.cadence/places-releve.tsv`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-places.ts:1 (piège tenu par le relevé ; moteur.conf non lu, voir point 76)"
+      }
     },
     {
       "n": 79,
@@ -712,7 +946,10 @@
       "ou": "Second avis Codex, DÉFAUT 1",
       "citation": "Une copie de son fichier le 30 fait réapparaître la question dans le compteur.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:416"
+      }
     },
     {
       "n": 80,
@@ -721,7 +958,10 @@
       "ou": "Second avis Codex, DÉFAUT 1, leçon",
       "citation": "vérifier que chaque comparaison temporelle utilise la date inscrite dans cet état",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-serveur.ts:91 (et src/salle/salle-tranche.ts ligne 183)"
+      }
     },
     {
       "n": 81,
@@ -730,7 +970,10 @@
       "ou": "Second avis Codex, DÉFAUT 2",
       "citation": "sa question du 4 décembre, déjà périmée le 30, revient dans le compteur",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:459"
+      }
     },
     {
       "n": 82,
@@ -739,7 +982,10 @@
       "ou": "Second avis Codex, DÉFAUT 2, leçon",
       "citation": "vérifier qu’aucune donnée déjà périmée ne réapparaît dans les compteurs",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:459"
+      }
     },
     {
       "n": 83,
@@ -748,7 +994,10 @@
       "ou": "Second avis Codex, Piège",
       "citation": "La date de la question est `RunSalle.posee`.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-tranche.ts:183"
+      }
     },
     {
       "n": 84,
@@ -757,7 +1006,10 @@
       "ou": "Cas voisins prouvés, voisin 1",
       "citation": "mais deux relectures ne changent rien",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:372"
+      }
     },
     {
       "n": 85,
@@ -766,7 +1018,10 @@
       "ou": "Cas voisins prouvés, voisin 2",
       "citation": "la salle conserve trois places même lorsque son lecteur lui fournit zéro",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:379"
+      }
     },
     {
       "n": 86,
@@ -775,7 +1030,10 @@
       "ou": "Cas voisins prouvés, voisin 3",
       "citation": "la salle ignore les deux places du moteur associé à cet hôte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:389"
+      }
     },
     {
       "n": 87,
@@ -784,7 +1042,10 @@
       "ou": "Cas voisins prouvés, voisin 4",
       "citation": "la commande cherche les places dans le parent et affiche un créneau au lieu de quatre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:394"
+      }
     },
     {
       "n": 88,
@@ -793,7 +1054,10 @@
       "ou": "Cas voisins prouvés, voisin 5",
       "citation": "jour de clôture du parent dans le vrai plan du dépôt, mais le compteur la conserve",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:427"
+      }
     },
     {
       "n": 89,
@@ -802,7 +1066,10 @@
       "ou": "Cas voisins prouvés, voisin 6",
       "citation": "puis synchronise son journal le 29 et retrouve la demande de validation dans le compteur",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:434"
+      }
     },
     {
       "n": 90,
@@ -811,7 +1078,10 @@
       "ou": "Cas voisins prouvés, voisin 7",
       "citation": "la copie de B restée en attente à 9 h reçoit une date de fichier de 13 h et sa question reste comptée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:445"
+      }
     },
     {
       "n": 91,
@@ -820,7 +1090,10 @@
       "ou": "Cas voisins prouvés, voisin 8",
       "citation": "la dernière lecture conservée remet immédiatement une question de vingt jours dans le compteur",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:464"
+      }
     },
     {
       "n": 92,
@@ -829,7 +1102,10 @@
       "ou": "Cas voisins prouvés, voisin 9",
       "citation": "franchit quatorze jours sur une machine déjà figée, et le compteur ne diminue jamais",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:469"
+      }
     },
     {
       "n": 93,
@@ -838,7 +1114,10 @@
       "ou": "Cas voisins prouvés, voisin 10",
       "citation": "puis la question revient lorsque le run terminé de B sort de la fenêtre de 24 heures",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:474"
+      }
     },
     {
       "n": 94,
@@ -847,7 +1126,10 @@
       "ou": "docs/nouveautes/2026-12-30-salle-des-machines-les-chiffres-et-les-runs-affiches-sont-ceux-du-moment.md, en-tête",
       "citation": "file: captures/l1297-affichages-salle.png",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/nouveautes/captures/l1297-affichages-salle.png:1"
+      }
     }
   ],
   "alertes": [

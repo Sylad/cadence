@@ -74,8 +74,8 @@ export function decisionDuLot(lots: LotsDuPlan, id: string, arret: number, aujou
 }
 
 /**
- * L1297 : une question n'attend plus personne quand son lot (ou sa tâche) a été clos ou abandonné au plan un jour d'après. Le même jour, ou sans
- * date, le plan ne dit pas qui précède : la question reste. Un lot mis de côté ou relu ne répond pas à la question.
+ * L1297 : une question n'attend plus personne quand son lot (celui de sa tâche, pour le run d'une tâche) a été clos ou abandonné au plan un jour
+ * d'après. Le même jour, ou sans date, le plan ne dit pas qui précède : la question reste. Un lot mis de côté ou relu ne répond pas à la question.
  */
 function questionTranchee(lots: LotsDuPlan, id: string, posee: number, aujourdhui: Day): string | null {
   const trouve = lotEtTache(lots, id), fini = trouve?.lot.finished;

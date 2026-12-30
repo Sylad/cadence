@@ -63,7 +63,10 @@ line of each machine counts; a line of another shape, or a last line not finishe
 the machines it names, and the repository the room is launched from before the projects folder. The engine machine is the one whose
 name is the machine's `nom`, else its `hote` (without `user@`), else, for the local machine, the name of this computer. `creneaux` is
 used only when no engine names the machine; zero places are shown as zero. They are read again every 10 s while the room runs: a
-change is taken once two reads in a row say the same, a file that cannot be read changes nothing.
+change is taken once two reads in a row say the same, a file that cannot be read changes nothing. A `moteur:` key that is malformed
+when the room starts does not hide the record: the room says so once on its error output and shows the places of the record until the
+key is fixed. The record is only written while the engine passes: once the engine is stopped, its last line still counts, whatever its
+age (the page does not say how old it is).
 
 `description` is the line under the machine's name on the map (`libelle` is still read). `sources[].nom` names the tool that
 writes the log (default `moteur`): « lancé par le moteur » in « À bord » comes from it. `sources[].machine` (optional) only names the

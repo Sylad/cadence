@@ -10,7 +10,7 @@ import type { ConfigSalle, MachineConfig } from '../src/salle/salle-config.js';
 import { compteursDuJour } from '../src/salle/salle-evenements.js';
 import { cmdSalle } from '../src/salle/salle-commande.js';
 import { runsLocaux } from '../src/salle/salle-local.js';
-import { placesDe, placesDuMoteur, suiviDesPlaces } from '../src/salle/salle-places.js';
+import { lecteurDesPlaces, placesDe, placesDesReleves, placesDuMoteur, suiviDesPlaces } from '../src/salle/salle-places.js';
 import { serveurSalle } from '../src/salle/salle-serveur.js';
 import { lecteurDePlans, runsTranches } from '../src/salle/salle-tranche.js';
 import type { Evenement, RunSalle, VueSalle } from '../src/salle/salle-types.js';
@@ -326,6 +326,47 @@ describe('revue de L1297 : les places du moteur réel, lues dans son relevé', (
     expect(placesDuMoteur(releve(`${A_3}# relevé\n\ndark-blue\t9\nx\tdark-blue\t2\tbeaucoup\tpossible\n`))).toEqual({ 'dark-blue': 3 });
     const cle = 'moteur:\n  machines:\n    - { id: dark-blue, places: 6, lancer: "true", etat: "true" }\n';
     expect(placesDuMoteur(releve(A_4 + MINI, cle))).toEqual({ 'dark-blue': 6, 'mini-blue': 2 });
+  });
+
+  it('relecture 1 : de deux dossiers, le premier passe avant ; lancée d’un dépôt, `cadence salle` lit le relevé du dossier des projets', async () => {
+    const depot = releve(A_3), projets = releve(A_4 + MINI);
+    expect(placesDuMoteur(depot, projets)).toEqual({ 'dark-blue': 3, 'mini-blue': 2 });
+    expect(placesDuMoteur(projets, depot)).toEqual({ 'dark-blue': 4, 'mini-blue': 2 });
+    const d = releve(A_3 + A_4, 'salle:\n  machines:\n    - { nom: dark-blue, lire: fichier, fichier: /absent.json, creneaux: 2 }\n'), repo = projet(d, 'cadence');
+    const dit: string[] = [], io = { cwd: repo, env: { HOME: d }, now: () => T, out: (t: string) => dit.push(t), err: (t: string) => dit.push(t) };
+    const fin = cmdSalle(['--port', '0'], io as never);
+    try {
+      await expect.poll(() => dit.join('\n'), { timeout: 15_000 }).toMatch(/http:\/\/127/);
+      const page = await fetch(`${/http:\/\/127\.0\.0\.1:\d+\//.exec(dit.join('\n'))![0]}flux`), lecteur = page.body!.getReader();
+      const vue = JSON.parse(new TextDecoder().decode((await lecteur.read()).value).replace(/^data: /, '')) as VueSalle;
+      await lecteur.cancel();
+      expect(vue.machines.map((m) => [m.nom, m.creneaux])).toEqual([['dark-blue', 4]]);
+    } finally { process.emit('SIGTERM'); await fin; }
+  }, 30_000);
+
+  it('relecture 2 : le relevé nomme la machine avec une autre casse que la clé salle: : c’est la même machine', () => {
+    expect(placesDe(DARK, placesDuMoteur(releve(A_4.replace('dark-blue', 'Dark-Blue'))))).toBe(4);
+  });
+
+  it('relecture 3 : le relevé ne s’écrit que quand le moteur passe ; moteur arrêté, sa dernière ligne vaut encore, quel que soit son âge', () => {
+    // l'instant de la première ligne réelle, un an plus tôt : la limite d'âge est une décision du lead, pas prise ici (docs/salle.md le dit)
+    expect(placesDe(DARK, placesDuMoteur(releve(A_4.replace('1798625483', String(1798625483 - 365 * 86400)))))).toBe(4);
+  });
+
+  it('relecture 4 : une clé moteur: mal formée dès le lancement n’emporte pas le relevé, et la salle le dit une fois ; réparée, elle est suivie', () => {
+    const d = releve(A_4 + MINI, 'moteur: 3\n'), dit: string[] = [];
+    const s = suiviDesPlaces(lecteurDesPlaces(() => placesDuMoteur(d), () => placesDesReleves(d), (t) => dit.push(t)));
+    expect([placesDe(DARK, s.places()), placesDe(PETITE, s.places())]).toEqual([4, 2]);
+    appendFileSync(join(d, '.cadence', 'places-releve.tsv'), A_3); // le relevé reste suivi tant que la clé est mal formée
+    expect([s.relire(), s.relire(), placesDe(DARK, s.places())]).toEqual([false, true, 3]);
+    expect(dit).toHaveLength(1);
+    expect(dit[0]).toMatch(/moteur/);
+    expect(dit[0]).toMatch(/relevé/);
+    writeFileSync(join(d, 'cadence.yaml'), 'moteur:\n  machines:\n    - { id: dark-blue, places: 6, lancer: "true", etat: "true" }\n');
+    expect([s.relire(), s.relire(), placesDe(DARK, s.places())]).toEqual([false, true, 6]);
+    writeFileSync(join(d, 'cadence.yaml'), 'moteur: 3\n'); // lue une fois, puis illisible : les places restent (cadence.yaml en cours d'écriture)
+    expect([s.relire(), s.relire(), placesDe(DARK, s.places())]).toEqual([false, false, 6]);
+    expect(dit).toHaveLength(1);
   });
 
   it('voisin 1 : le moteur passe de trois places à quatre pendant que la salle tourne : deux relectures la suivent', () => {

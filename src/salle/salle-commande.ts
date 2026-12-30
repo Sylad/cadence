@@ -9,7 +9,7 @@ import { lignesBrutes } from './salle-evenements.js';
 import { runsLocaux } from './salle-local.js';
 import { fichierOuvertures, rapportOuvertures } from './salle-ouvertures.js';
 import { dossierDesProjets, projetsDuDossier } from './salle-projets.js';
-import { placesDuMoteur } from './salle-places.js';
+import { lecteurDesPlaces, placesDesReleves, placesDuMoteur } from './salle-places.js';
 import { serveurSalle } from './salle-serveur.js';
 import { lireSources } from './salle-sources.js';
 import type { EtatMachine } from './salle-types.js';
@@ -73,7 +73,8 @@ export async function cmdSalle(args: string[], io: Io): Promise<number> {
   // L1186 : l'en-tête compte les lots du jour du dossier des projets ; chaque chargement de la page est noté dans le journal des ouvertures
   const s = serveurSalle({ config, dossiers, projets: projetsDuDossier(dossierProjets, racine), lireProjets, env: io.env, ...(erreur ? { erreur } : {}),
     // revue de L1297 : le moteur du dépôt d'où la salle est lancée passe avant celui du dossier des projets
-    lirePlaces: () => placesDuMoteur(racine, dossierProjets), dossierJour: dossierProjets,
+    lirePlaces: lecteurDesPlaces(() => placesDuMoteur(racine, dossierProjets), () => placesDesReleves(racine, dossierProjets), io.err),
+    dossierJour: dossierProjets,
     ouvertures: { fichier: fichierOuvertures(io.env), signaler: io.err } });
   let url: string;
   try { url = await s.ecouter(port); } catch (e) { io.err(`cadence salle : port ${port} indisponible (${(e as Error).message}) ; --port <n> pour un autre`); return 1; }

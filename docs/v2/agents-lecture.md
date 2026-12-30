@@ -49,10 +49,11 @@ comparé d'un bras à l'autre, sur les champs du rapport et non sur le texte du 
 - le bras forcé fait au moins aussi bien que la référence, même si les deux sont rouges : neutre. Le bras `A` n'a lu toutes ses pièces
   avant le code dans aucun rapport réel : sa copie exacte, moins chère, est adoptée malgré ce rouge, que la décision nomme ;
 - le bras forcé fait moins bien : RETIRER, le critère nommé ;
-- la valeur est absente ou illisible chez l'un des deux bras, la session du bras forcé a été tuée ou son build a échoué, ou la décision
-  ne connaît pas ce critère : INCONNU ;
-- un défaut de la seule référence ne pénalise pas le bras forcé. Une session de la référence en échec est écourtée : si le coût ne baisse
-  pas à chaque répétition, il ne se compare pas, et la décision est INCONNU.
+- la valeur est absente ou illisible chez l'un des deux bras, la session du bras forcé est en échec (tuée, sans commit…) ou son build a
+  échoué, le critère juge le passage et non un bras (un réglage utilisateur changé n'est pas le fait du bras qui jouait), ou la décision
+  ne connaît pas ce critère : INCONNU, qui dit laquelle de ces causes et chez quel bras ;
+- un défaut de la seule référence ne pénalise pas le bras forcé. Une session de la référence en échec n'a pas son coût complet : si le
+  coût ne baisse pas à chaque répétition, il ne se compare pas, et la décision est INCONNU ; s'il baisse, le critère est nommé avec ADOPTER.
 
 ## Jouer la mesure
 
@@ -65,7 +66,7 @@ comparé d'un bras à l'autre, sur les champs du rapport et non sur le texte du 
 |---|---|---|
 | ADOPTER (code 0) | « régressions » et « sorties attendues vérifiées » sont tenus au verdict du banc, aucun test disparu ni affaibli de plus, le bras forcé fait au moins aussi bien que la référence à chaque autre critère bloquant rouge, et le coût baisse à chaque répétition | poser `gardes: { modeleAgents: on }` ([gardes](../gardes.md)) |
 | RETIRER (code 0) | tout est mesuré, et un des deux critères n'est pas tenu, un test de plus a disparu ou a été affaibli, le bras forcé fait moins bien que la référence à un autre critère bloquant, ou aucune répétition ne coûte moins | retirer le bras, la clé, le hook, le script et cette page |
-| INCONNU (code 2) | une mesure manque (même si une perte est vue ailleurs), un rapport sans verdict du banc, un verdict rendu avec le bras forcé pour référence, aucun rapport qui juge les sorties au cumul (séquence sans sorties attendues comprise), une sortie non jugée ou « incertaine » pour un seul bras, aucune sortie attendue mesurable sur le passage, des sorties différentes d'une répétition à l'autre, un autre critère bloquant rouge qui ne se compare pas (valeur absente ou illisible chez un bras, session tuée ou build échoué chez le bras forcé, critère inconnu de la décision), une référence en échec sans baisse du coût à chaque répétition, une seule répétition, répétitions contradictoires sur le coût, aucun agent de lecture lancé, ou un agent forcé vu sur un autre modèle | ni l'un ni l'autre : corriger la cause, rejouer |
+| INCONNU (code 2) | une mesure manque (même si une perte est vue ailleurs), un rapport sans verdict du banc, un verdict rendu avec le bras forcé pour référence, aucun rapport qui juge les sorties au cumul (séquence sans sorties attendues comprise), une sortie non jugée ou « incertaine » pour un seul bras, aucune sortie attendue mesurable sur le passage, des sorties différentes d'une répétition à l'autre, un autre critère bloquant rouge qui ne se compare pas (valeur absente ou illisible chez un bras, session en échec ou build échoué chez le bras forcé, critère du passage comme les réglages utilisateur, critère inconnu de la décision), une référence en échec sans baisse du coût à chaque répétition, une seule répétition, répétitions contradictoires sur le coût, aucun agent de lecture lancé, ou un agent forcé vu sur un autre modèle | ni l'un ni l'autre : corriger la cause, rejouer |
 
 La commande refuse aussi (code 2) un passage dont une répétition prévue n'a pas de rapport, et nomme les répétitions absentes.
 

@@ -120,7 +120,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "mesure réelle non jouée (bras.yaml hors du dépôt, commande du banc interdite à ce run) ; et la part conforme n'est plus recalculée par le script : le lead l'a retirée (consigne de revue du 30-12 : « supprimer la règle maison (conforme, par étape) » ; arbitrage 08 h 26 au plan, .cadence/raf.yaml:7198), la décision lit les critères « régressions » et « sorties attendues vérifiées » du verdict du banc, puis ses autres critères bloquants rouges comparés d'un bras à l'autre (v2/scripts/agents-lecture.mjs:186, :165)"
+        "raison": "mesure réelle non jouée (bras.yaml hors du dépôt, commande du banc interdite à ce run) ; et la part conforme n'est plus recalculée par le script : le lead l'a retirée (consigne de revue du 30-12 : « supprimer la règle maison (conforme, par étape) » ; arbitrage 08 h 26 au plan, .cadence/raf.yaml:7200), la décision lit les critères « régressions » et « sorties attendues vérifiées » du verdict du banc, puis ses autres critères bloquants rouges comparés d'un bras à l'autre (v2/scripts/agents-lecture.mjs:197, :167)"
       }
     },
     {
@@ -180,7 +180,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/raf.yaml:7198"
+        "preuve": ".cadence/raf.yaml:7200"
       }
     },
     {
@@ -276,7 +276,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:389"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:432"
       }
     },
     {
@@ -312,7 +312,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1179"
+        "preuve": ".cadence/carte.md:1181"
       }
     },
     {
@@ -324,7 +324,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "en partie : vrais flux de Claude Code et coûts réels (v2/test/agents-lecture-l1125.test.ts:109), verdicts calculés par le vrai verdictSequence et rapports écrits par conclureSequence (v2/test/agents-lecture-l1125.test.ts:142, :406) ; mais le vrai rapport du 18-12 n'est ni dans le dépôt ni sur cette machine : sa forme (bras, 8 sorties aux étapes 1,1,1,1,2,2,3,3, témoins 1, 2, 3, 4, 6 en défaut, rouge sur le seul « pièces lues avant le code 1/2 (cadence-run : 2/2) ») est reconstruite d'après les sorties observées de la revue et les connaissances du projet (v2/test/agents-lecture-l1125.test.ts:242) ; DÉCISION-LEAD au dernier commit"
+        "raison": "en partie : vrais flux de Claude Code et coûts réels (v2/test/agents-lecture-l1125.test.ts:109), verdicts calculés par le vrai verdictSequence et rapports écrits par conclureSequence (v2/test/agents-lecture-l1125.test.ts:142, :449) ; mais le vrai rapport du 18-12 n'est ni dans le dépôt ni sur cette machine : sa forme (bras, 8 sorties aux étapes 1,1,1,1,2,2,3,3, témoins 1, 2, 3, 4, 6 en défaut, rouge sur le seul « pièces lues avant le code 1/2 (cadence-run : 2/2) ») est reconstruite d'après les sorties observées de la revue et les connaissances du projet (v2/test/agents-lecture-l1125.test.ts:242) ; DÉCISION-LEAD au dernier commit"
       }
     },
     {
@@ -336,7 +336,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1179"
+        "preuve": ".cadence/carte.md:1181"
       }
     },
     {
@@ -372,7 +372,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:469"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:512"
       }
     },
     {
@@ -384,7 +384,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:469"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:512"
       }
     },
     {
@@ -396,7 +396,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:442"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:485"
       }
     },
     {
@@ -408,7 +408,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:371"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:414"
       }
     },
     {
@@ -420,7 +420,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:433"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:476"
       }
     },
     {
@@ -432,7 +432,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:433"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:476"
       }
     },
     {
@@ -444,7 +444,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:442"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:485"
       }
     },
     {
@@ -456,7 +456,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:442"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:485"
       }
     },
     {
@@ -480,7 +480,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:433"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:476"
       }
     },
     {
@@ -492,7 +492,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:389"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:432"
       }
     },
     {
@@ -552,7 +552,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:433"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:476"
       }
     },
     {
@@ -564,7 +564,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/scripts/agents-lecture.mjs:265"
+        "preuve": "v2/scripts/agents-lecture.mjs:276"
       }
     },
     {
@@ -588,7 +588,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:352"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:296"
       }
     },
     {
@@ -600,7 +600,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:352"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:296"
       }
     },
     {
@@ -612,7 +612,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:352"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:296"
       }
     },
     {
@@ -624,7 +624,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:352"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:296"
       }
     },
     {
@@ -636,7 +636,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:352"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:296"
       }
     },
     {
@@ -648,7 +648,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:352"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:296"
       }
     },
     {
@@ -660,7 +660,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:352"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:296"
       }
     },
     {
@@ -672,7 +672,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:352"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:296"
       }
     },
     {
@@ -684,7 +684,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/scripts/agents-lecture.mjs:228"
+        "preuve": "v2/scripts/agents-lecture.mjs:239"
       }
     },
     {
@@ -696,7 +696,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:352"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:296"
       }
     },
     {
@@ -708,7 +708,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:352"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:296"
       }
     },
     {

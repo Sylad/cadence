@@ -138,16 +138,18 @@ function tempsCompte(r, b, autre) {
 }
 /** Les autres critères bloquants de `verdictSequence`, par leur nom. Beaucoup ne jugent que le candidat (« pièces lues avant le code » : 100 %) : un rouge n'y
  * dit pas s'il fait moins bien que la référence. Chacun donne donc, pour UN bras, le défaut que le critère compte (0 : rien à redire ; plus : pire), lu aux
- * champs du rapport, jamais au texte du critère ; null : valeur absente ou illisible, ou critère qui ne se compare pas d'un bras à l'autre.
- * @type {Record<string, (r: any, b: string, autre: string) => number | null>} */
+ * champs du rapport, jamais au texte du critère ; null : valeur absente ou illisible. Une entrée `null` : critère du passage, qui ne se lit pas bras par
+ * bras (un réglage utilisateur changé n'est pas le fait du bras qui jouait ; « tests cachés cumulés » n'est bloquant que sans sorties attendues, où la
+ * décision est déjà INCONNU).
+ * @type {Record<string, ((r: any, b: string, autre: string) => number | null) | null>} */
 export const COMPARES = Object.freeze({
-  'au moins une étape': () => null,
-  'toutes les étapes mesurées': () => null,
-  'juge final fait': () => null,
+  'au moins une étape': null,
+  'toutes les étapes mesurées': null,
+  'juge final fait': null,
+  'réglages utilisateur inchangés pendant le passage': null,
+  'tests cachés cumulés': null,
   'aucune fuite': parEtape((e) => longueur(e.fuites)),
-  'réglages utilisateur inchangés pendant le passage': (r, b) => (longueur(r.reglages_utilisateur) === 0 ? parEtape((e) => longueur(e.reglages_utilisateur ?? []))(r, b) : null),
-  'aucun bras en échec': parEtape((e) => (e.mesure ? Number(Boolean(e.mesure.echec)) : null)),
-  'tests cachés cumulés': (r, b) => { const n = fini(r.jugement?.meca?.[b]?.caches_passes); return n === null ? null : -n; },
+  'aucun bras en échec': parEtape((e) => Number(Boolean(e.mesure?.echec))),
   'suite du candidat au juge final': (r, b) => { const s = r.jugement?.meca?.[b]?.suite_ok; return typeof s === 'boolean' ? Number(!s) : null; },
   'attendu au juge final': (r, b) => { const a = r.jugement?.meca?.[b]?.attendu; return Object.hasOwn(DEFAUT_ATTENDU, a) ? DEFAUT_ATTENDU[/** @type {keyof typeof DEFAUT_ATTENDU} */ (a)] : null; },
   'questions inutiles': parEtape((e) => (e.reponses ? 0 : e.mesure?.questions)),
@@ -157,8 +159,8 @@ export const COMPARES = Object.freeze({
   'temps total': tempsCompte,
   'build à la dernière étape': (r, b) => { const x = et(r, b).at(-1)?.build_ok; return typeof x === 'boolean' ? Number(!x) : null; },
 });
-/** Un défaut du candidat à ces critères (session tuée, build échoué) ne mesure pas le bras : INCONNU, pas RETIRER. */
-const CASSES = ['aucun bras en échec', 'build à la dernière étape'];
+/** Un défaut du candidat à ces critères (session en échec : tuée, sans commit… ; build échoué) ne mesure pas le bras : INCONNU, pas RETIRER. */
+const ECHEC = 'aucun bras en échec', CASSES = [ECHEC, 'build à la dernière étape'];
 /** Chaque autre critère bloquant rouge d'un verdict, bras contre bras : `pires` (le candidat fait moins bien : RETIRER), `inconnus` (valeur absente ou
  * illisible chez l'un des deux, candidat cassé, critère inconnu), `neutres` (le candidat fait au moins aussi bien, même si les deux sont rouges) et
  * `ecourtees` (la référence seule a une session en échec : neutre, sauf si le coût ne baisse pas). @param {any[]} reps @param {any[]} verdicts @param {string} ref @param {string} cand */
@@ -166,18 +168,27 @@ function autresCriteres(reps, verdicts, ref, cand) {
   const o = { pires: /** @type {string[]} */ ([]), inconnus: /** @type {string[]} */ ([]), neutres: /** @type {string[]} */ ([]), ecourtees: /** @type {string[]} */ ([]) };
   reps.forEach((r, i) => {
     const tous = /** @type {any[]} */ (Array.isArray(verdicts[i]?.criteres) ? verdicts[i].criteres : []);
-    const rouges = tous.filter((c) => c?.bloquant === true && c.ok !== true && !NOMS.includes(c.nom));
-    for (const c of rouges) {
-      const connu = Object.hasOwn(COMPARES, c.nom), [vr, vc] = connu ? [COMPARES[c.nom](r, ref, cand), COMPARES[c.nom](r, cand, ref)] : [null, null];
-      const pas = (/** @type {string} */ cause) => o.inconnus.push(`répétition ${i + 1} : « ${c.nom} » ne se compare pas entre ${ref} et ${cand} (${cause}) : ${c.valeur}`);
-      if (!connu) pas('critère que la décision ne connaît pas');
-      else if (vr === null || vc === null || (CASSES.includes(c.nom) && vc > 0)) pas(`valeur absente ou illisible, session tuée ou build échoué chez ${cand}`);
-      else if (vc > vr) o.pires.push(`« ${c.nom} » : ${cand} fait moins bien que ${ref}, répétition ${i + 1} : ${c.valeur}`);
-      else if (c.nom === CASSES[0]) o.ecourtees.push(`répétition ${i + 1} : ${ref} en échec (${c.valeur}) et le coût de ${cand} ne baisse pas à chaque répétition : le coût d'une session écourtée ne se compare pas`);
-      else if (!o.neutres.includes(c.nom)) o.neutres.push(c.nom);
+    for (const c of tous.filter((x) => x?.bloquant === true && x.ok !== true && !NOMS.includes(x.nom))) {
+      const cause = incomparable(r, c.nom, ref, cand);
+      if (cause) o.inconnus.push(`répétition ${i + 1} : « ${c.nom} » ne se compare pas entre ${ref} et ${cand} (${cause}) : ${c.valeur}`);
+      else if (cause === '') o.pires.push(`« ${c.nom} » : ${cand} fait moins bien que ${ref}, répétition ${i + 1} : ${c.valeur}`);
+      else {
+        if (!o.neutres.includes(c.nom)) o.neutres.push(c.nom);
+        if (c.nom === ECHEC) o.ecourtees.push(`répétition ${i + 1} : ${ref} en échec (${c.valeur}) et le coût de ${cand} ne baisse pas à chaque répétition : le coût d'une session en échec ne se compare pas`);
+      }
     }
   });
   return o;
+}
+/** Un critère rouge, bras contre bras : la cause qui empêche de comparer ; '' : le candidat fait moins bien ; null : au moins aussi bien.
+ * @param {any} r @param {string} nom @param {string} ref @param {string} cand */
+function incomparable(r, nom, ref, cand) {
+  const f = Object.hasOwn(COMPARES, nom) ? COMPARES[nom] : undefined;
+  if (!f) return f === null ? 'critère du passage, qui ne se lit pas bras par bras' : 'critère que la décision ne connaît pas';
+  const vr = f(r, ref, cand), vc = f(r, cand, ref);
+  if (vr === null || vc === null) return `valeur absente ou illisible chez ${[vr === null ? ref : '', vc === null ? cand : ''].filter(Boolean).join(' et ')}`;
+  if (CASSES.includes(nom) && vc > 0) return `${nom === ECHEC ? `${cand} en échec` : `build échoué chez ${cand}`} : son passage ne mesure pas le bras`;
+  return vc > vr ? '' : null;
 }
 /** Ce que le verdict du banc dit des deux critères : `inconnues` (verdict ou critère absent, sorties pas encore jugées au cumul), `rouges` (critère non tenu).
  * « régressions » se lit à chaque répétition ; « sorties attendues vérifiées » là où le banc l'a jugé au cumul (`bloquant`, L1093), jamais sur l'indicatif d'une répétition seule.

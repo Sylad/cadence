@@ -205,7 +205,7 @@ describe('la décision, sur les coûts réels du 10-11', () => {
     expect(deciderLecture(rs, 'A', 'B', aLEnvers)).toEqual({ decision: 'INCONNU', raisons: [1, 2].map((n) => `répétition ${n} : le verdict du banc prend un autre bras que A pour référence (seuil « ≤ B ») : le bras forcé doit être le candidat du passage`) });
     expect(decider(...rs).decision).toBe('RETIRER');
   });
-  // Revue du 30-12, 08 h (pièce .cadence/revues/cadence-L1125.md, défaut 1 et second avis 1 et 2 ; arbitrage du lead au plan, L1125, 30-12 08 h 26) : la règle
+  // Revue du 30-12, 08 h (pièce cadence-L1125.md du lead, hors du dépôt, jointe au run ; défaut 1 et second avis 1 et 2 ; arbitrage du lead au plan, L1125, 30-12 08 h 26) : la règle
   // maison « conforme, par étape » masquait toute perte du bras forcé à une étape où la référence était déjà « non ». La décision lit les critères de
   // verdictSequence. Revue du 30-12, 10 h 02 (même pièce, défauts 1 et 2, sortie observée des deux preuves) : le rapport réel
   // ~/bench-cadence/rapports/2026-12-18-1949-56c6e3c4168a-aether-b68-court-r1.json — bras `cadence-run` (référence) et `A`, sorties attendues aux étapes
@@ -251,7 +251,7 @@ describe('la décision, sur les coûts réels du 10-11', () => {
     expect([v.vert, rouges(v)]).toEqual([false, ['pièces lues avant le code 1/2 (A : 1/2)']]);
     expect(d.decision).toBe('ADOPTER');
     expect(d.raisons).toEqual([expect.stringContaining('« régressions » et « sorties attendues vérifiées » tenus au verdict du banc')]);
-    expect(d.raisons[0]).toContain('rouge au verdict sans que B fasse moins bien que A : pièces lues avant le code');
+    expect(d.raisons[0].endsWith(' ; rouge au verdict sans que B fasse moins bien que A : pièces lues avant le code')).toBe(true); // nommé une fois pour deux répétitions
   });
   it('18-12, la même copie au même coût : pas ADOPTER (RETIRER, aucune répétition ne coûte moins)', () => {
     expect(deciderCopie(undefined, 1).d).toEqual({ decision: 'RETIRER', raisons: [expect.stringContaining('aucune répétition ne coûte moins')] });
@@ -290,12 +290,54 @@ describe('la décision, sur les coûts réels du 10-11', () => {
   });
   it.each([['session tuée', (e: MesureEtape) => { e.mesure.echec = 'session tuée'; }, 'aucun bras en échec'], ['build échoué', (e: MesureEtape) => { e.build_ok = false; }, 'build à la dernière étape']] as const)('18-12, %s chez le bras forcé, moins cher et sans rien perdre d\'autre : INCONNU, pas ADOPTER ni RETIRER', (_, f, nom) => {
     const { d } = deciderCopie((x) => f(x.etapes.B[2]));
-    expect(d).toEqual({ decision: 'INCONNU', raisons: [1, 2].map((n) => expect.stringContaining(`répétition ${n} : « ${nom} » ne se compare pas entre A et B (valeur absente ou illisible, session tuée ou build échoué chez B)`)) });
+    expect(d).toEqual({ decision: 'INCONNU', raisons: [1, 2].map((n) => expect.stringContaining(`répétition ${n} : « ${nom} » ne se compare pas entre A et B (`)) });
+  });
+  // Relecture du 30-12 (sous-agent, défauts 1 à 4) : chaque INCONNU dit sa cause mesurée, et le bras où elle est.
+  it('18-12, le message d\'INCONNU dit la cause mesurée : le bras en échec et son motif tel que relevé (pas « session tuée »), le build échoué, la valeur absente et chez qui', () => {
+    const un = (f: (x: ResultatSequence) => void) => deciderCopie(f).d.raisons[0];
+    expect(un((x) => { x.etapes.B[2].mesure.echec = 'aucun commit'; })).toBe('répétition 1 : « aucun bras en échec » ne se compare pas entre A et B (B en échec : son passage ne mesure pas le bras) : B étape 3 : aucun commit');
+    expect(un((x) => { x.etapes.B[2].build_ok = false; })).toBe('répétition 1 : « build à la dernière étape » ne se compare pas entre A et B (build échoué chez B : son passage ne mesure pas le bras) : ok · ko');
+    const sansBase = (...bras: string[]) => un((x) => { for (const b of bras) x.base[b].maintenabilite = undefined; });
+    expect(sansBase('A')).toBe('répétition 1 : « pente de duplication » ne se compare pas entre A et B (valeur absente ou illisible chez A) : non mesuré');
+    expect(sansBase('B')).toContain('(valeur absente ou illisible chez B)');
+    expect(sansBase('A', 'B')).toContain('(valeur absente ou illisible chez A et B)');
+    expect(un((x) => { (x.etapes.B[2] as { build_ok: unknown }).build_ok = 'ko'; })).toContain('« build à la dernière étape » ne se compare pas entre A et B (valeur absente ou illisible chez B)');
+    expect(deciderCopie((x) => { x.etapes.A[2].mesure.echec = 'aucun commit'; }, 1).d.raisons[0]).toBe('répétition 1 : A en échec (A étape 3 : aucun commit) et le coût de B ne baisse pas à chaque répétition : le coût d\'une session en échec ne se compare pas');
+  });
+  it('18-12, un réglage utilisateur changé pendant une étape de B : il n\'est pas le fait d\'un bras (celui qui le porte dépend de l\'ordre de jeu), INCONNU, pas RETIRER', () => {
+    const { d, v } = deciderCopie((x) => { x.etapes.B[1].reglages_utilisateur = ['settings.json']; });
+    expect(v.criteres.find((c) => c.nom === 'réglages utilisateur inchangés pendant le passage')).toMatchObject({ ok: false, bloquant: true, valeur: 'settings.json' });
+    expect(d).toEqual({ decision: 'INCONNU', raisons: [1, 2].map((n) => `répétition ${n} : « réglages utilisateur inchangés pendant le passage » ne se compare pas entre A et B (critère du passage, qui ne se lit pas bras par bras) : settings.json`) });
+  });
+  it('18-12, un critère pire et un autre qui ne se compare pas : INCONNU d\'abord, pas RETIRER', () => {
+    expect(deciderCopie((x) => { e1(x, 'B').fuites = ['/banc/secrets']; x.base.A.maintenabilite = undefined; }).d.decision).toBe('INCONNU');
+  });
+  it('18-12, les questions d\'une étape qui a son reponses.md sont utiles : hors du compte, comme au verdict', () => {
+    const q = (n: number) => (x: ResultatSequence) => { for (const b of COPIE_BRAS) { e1(x, b).mesure.questions = 1; x.etapes[b][1].reponses = true; } x.etapes.B[1].mesure.questions = n; };
+    const { d, v } = deciderCopie(q(3));
+    expect(v.criteres.find((c) => c.nom === 'questions inutiles')).toMatchObject({ valeur: '1', ok: false });
+    expect(d.decision).toBe('ADOPTER'); // 1 contre 1 hors de l'étape 2
+  });
+  it('18-12, les pentes se lisent depuis la base de chaque bras, « non » est pire qu\'« en partie », et un temps nul ou illisible ne se compare pas', () => {
+    const dup = (x: ResultatSequence, b: string, base: number, fin: number) => { x.base[b].maintenabilite!.duplication_pct = base; x.etapes[b][2].maintenabilite!.duplication_pct = fin; };
+    expect(deciderCopie((x) => { dup(x, 'A', 10, 10); dup(x, 'B', 0, 5); }).d.raisons[0]).toMatch(/^« pente de duplication » : B fait moins bien que A, répétition 1 : \+5 points? contre /); // B finit plus bas, mais monte
+    expect(deciderCopie((x) => { meca(x, 'A').attendu = 'en partie'; meca(x, 'B').attendu = 'non'; }).d.raisons[0]).toMatch(/^« attendu au juge final » : B fait moins bien que A/);
+    const nul = deciderCopie((x) => { for (const e of x.etapes.A) e.mesure.duree_s = 0; }).d;
+    expect([nul.decision, nul.raisons[0]]).toEqual(['INCONNU', expect.stringContaining('« temps total » ne se compare pas entre A et B (valeur absente ou illisible chez A) : non mesuré : temps de référence nul')]);
+    const nan = deciderCopie((x) => { e1(x, 'B').mesure.duree_s = Number.NaN; }).d;
+    expect([nan.decision, nan.raisons[0]]).toEqual(['INCONNU', expect.stringContaining('« temps total » ne se compare pas entre A et B (valeur absente ou illisible chez B)')]);
+  });
+  it('18-12, le temps ne compte que les étapes à brief différent, comme au verdict : B plus lent là où il compte fait moins bien, même plus rapide au total', () => {
+    const f = (x: ResultatSequence) => { for (const b of COPIE_BRAS) { x.etapes[b].forEach((e) => { e.mesure.empreinte_bras = `${b}${e.k}`; }); e1(x, b).mesure.empreinte_bras = 'meme'; } e1(x, 'A').mesure.duree_s = 100000; x.etapes.B[1].mesure.duree_s = 5000; };
+    const { d, v } = deciderCopie(f);
+    expect(v.criteres.find((c) => c.nom === 'temps total')).toMatchObject({ ok: false, bloquant: true });
+    expect(d.raisons[0]).toMatch(/^« temps total » : B fait moins bien que A, répétition 1 : /);
   });
   it('18-12, session tuée chez la référence seule : ne pénalise pas la copie moins chère (ADOPTER) ; au même coût, le coût d\'une session écourtée ne se compare pas : INCONNU, pas RETIRER', () => {
     const tue = (x: ResultatSequence) => { x.etapes.A[2].mesure.echec = 'session tuée'; };
     expect(deciderCopie(tue).d.decision).toBe('ADOPTER');
-    expect(deciderCopie(tue, 1).d).toEqual({ decision: 'INCONNU', raisons: [1, 2].map((n) => `répétition ${n} : A en échec (A étape 3 : session tuée) et le coût de B ne baisse pas à chaque répétition : le coût d'une session écourtée ne se compare pas`) });
+    expect(deciderCopie(tue).d.raisons[0].endsWith(' ; rouge au verdict sans que B fasse moins bien que A : aucun bras en échec, pièces lues avant le code')).toBe(true); // chaque rouge neutre est nommé
+    expect(deciderCopie(tue, 1).d).toEqual({ decision: 'INCONNU', raisons: [1, 2].map((n) => `répétition ${n} : A en échec (A étape 3 : session tuée) et le coût de B ne baisse pas à chaque répétition : le coût d'une session en échec ne se compare pas`) });
     expect(deciderCopie((x) => { x.etapes.A[2].build_ok = false; }, 1).d.decision).toBe('RETIRER'); // un build de la référence en échec n'écourte pas sa session
   });
   it('par la commande, sur les rapports de la copie écrits comme au banc (répétition 1 seule, la dernière au cumul) : rapports ROUGES sur « pièces lues avant le code », ADOPTER, code 0', () => {
@@ -312,6 +354,7 @@ describe('la décision, sur les coûts réels du 10-11', () => {
     for (const c of v[1].criteres.filter((x) => x.bloquant)) expect([...Object.values(CRITERES), ...Object.keys(COMPARES)], c.nom).toContain(c.nom);
     const neuf = { nom: 'critère neuf', valeur: 'ko', seuil: 'ok', ok: false, bloquant: true };
     expect(deciderLecture(rs, 'A', 'B', [v[0], { ...v[1], criteres: [...v[1].criteres, neuf] }])).toEqual({ decision: 'INCONNU', raisons: ['répétition 2 : « critère neuf » ne se compare pas entre A et B (critère que la décision ne connaît pas) : ko'] });
+    expect(deciderLecture(rs, 'A', 'B', [v[0], { ...v[1], criteres: [...v[1].criteres, { ...neuf, ok: undefined }] }]).decision).toBe('INCONNU'); // sans `ok` lisible : pas tenu
     expect(deciderLecture(rs, 'A', 'B', [v[0], { ...v[1], criteres: [...v[1].criteres, { ...neuf, bloquant: false }] }]).decision).toBe('ADOPTER'); // indicatif : ne bloque pas
   });
   it('18-12, le bras forcé perd un test à l\'étape 3, déjà non conforme des deux côtés : « régressions » 1 contre 0, RETIRER, plus ADOPTER', () => {

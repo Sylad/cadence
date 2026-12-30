@@ -8365,7 +8365,7 @@ lots:
       - { date: 2026-12-30, text: "issue #100 (ticket du compte pro que ce lot sert)" }
   - id: L1275
     title: "#101 (pro) : un run dont la session s arrête sur une limite d usage (son dernier message est un rapport du modèle, « The usage limit was reached… », et non la ligne du CLI « You've hit your … limit ») passe en état quota et reprend seul à la remise à zéro ; un travail non fini n est jamais intégré. Cause lue : v2/dist/run/quota.js ne reconnaît que /^You['’]ve hit your (weekly|Opus|5[- ]?hours?) limit/ ; ajouter aussi « monthly spend limit » (vécu chez nous le 19-12 : ~40 runs morts). Mesure : les trois textes vécus (rapport du modèle, ligne 5 h, ligne monthly spend limit) donnent quota dans un test."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-29
     notes:
@@ -8373,6 +8373,9 @@ lots:
       - { date: 2026-12-30, text: "issue #101 (ticket du compte pro que ce lot sert)" }
       - { date: 2026-12-30, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : la consigne dit « même si son statut n'est pas rejected » ; sous le rapport, faut-il aussi lire l'heure d'un événement `allowed` ? Recommandation : non, seulement `allowed_warning` (toute session émet un `allowed`, la capture réelle ferait attendre 163 h sur la fenêtre hebdo), jusqu'à une capture réelle d'une période de grâce." }
       - { date: 2026-12-30, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : intégrer L1275 sans la relecture par sous-agent, ou la faire après 6 h ? Recommandation : la faire après 6 h, avant d'intégrer." }
+    review: { date: 2026-12-30, verdict: "conforme : revue auto 9bd4015b91faa1d46ed2557c07218f11bc89ba07 (.cadence/revues/cadence-L1275.md), reporté sur main aa1919eaf", commit: aa1919eaf8de683d73d4c5b28db30eb84a9dcc6d, time: "10:41", instant: "2026-12-30T09:41:58.122Z" }
+    started: 2026-12-30
+    finished: 2026-12-30
   - id: L1276
     title: "#104 (pro) : le run --lot compare les mots de references: avec le titre et les notes du lot, pas seulement avec la demande ; docs/analyse.md n est pas joint quand le brief donne déjà la commande exacte ; cadence inspect montre le mode, les pièces et leur taille. Vécu chez le pro le 28-12 : 81 080 caractères lus en entier avant la première écriture, à cause de mots d une consigne commune, et un lot « isobars » privé de son document. Mesure : un test où la consigne commune cite un mot de references: n attache rien, et le titre du lot attache son document."
     status: done

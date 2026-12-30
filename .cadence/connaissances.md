@@ -20,3 +20,4 @@
 - le bras A n'a lu toutes ses pièces avant le code dans aucun des 26 vrais rapports de séquence où il figure (1/2 ou 0/2) : « pièces lues avant le code » est rouge pour tout candidat qui lit comme A. (L1125, 2026-12-30)
 - Claude Code marque la grâce par `rateLimitGraceActive: true` dans `rate_limit_info` du flux (fonction `Tfo` du binaire 2.1.332) ; ce champ la distingue d'un `allowed` ordinaire, et cadence ne le lit pas. (L1275, 2026-12-30)
 - sur les 26 vrais rapports de séquence où figure A, seuls les deux du 18-12 ont des sorties attendues mesurables ; rejouée sur les 24 autres, `deciderLecture` rend INCONNU quelle que soit la règle testée. (L1125, 2026-12-30)
+- v2/src/run/rejeu.ts ne se charge pas par l'appel synchrone de jiti (`await` de premier niveau, scripts/analyse.mjs:612) ; dans une preuve en `node -e`, utiliser `await createJiti(…).import(…)`. (L1127, 2026-12-30)

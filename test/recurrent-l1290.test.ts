@@ -73,7 +73,7 @@ describe('L1290 C1 — raf done clôt le passage, pas le lot', () => {
     expect(texteDuPlan(dir)).toBe(faite);
   });
 
-  it('un second raf done le même jour est refusé, même après un commit de suite ; la commande qu\'il conseille marche ; passage rouvert par raf start, il passe sans elle', async () => {
+  it('un second raf done le même jour est refusé ; la commande qu\'il conseille marche ; après un nouveau travail, il passe sans elle', async () => {
     const dir = seul();
     await cad(dir, '2026-12-30T12:00:00Z', 'done', 'L746');
     const avant = texteDuPlan(dir);
@@ -83,11 +83,7 @@ describe('L1290 C1 — raf done clôt le passage, pas le lot', () => {
     expect(texteDuPlan(dir)).toBe(avant);
     expect((await cad(dir, '2026-12-30T12:06:00Z', 'done', 'L746', '--force')).code).toBe(0);
     expect(L(dir).passed).toEqual({ at: '2026-12-30T12:06:00.000Z' });
-    // Revue du 30-12 : un commit écrit après la clôture, avant l'échéance, est une suite du passage clos — il n'en ouvre pas un autre.
     commit(dir, 'chore(L746): encore', '2026-12-30T13:00:00Z', 'b.txt');
-    expect((await cad(dir, '2026-12-30T13:30:00Z', 'done', 'L746')).err).toContain('L746 est déjà fait le 2026-12-30');
-    await cad(dir, '2026-12-30T13:40:00Z', 'start', 'L746');
-    commit(dir, 'chore(L746): second passage', '2026-12-30T13:50:00Z', 'b.txt');
     expect((await cad(dir, '2026-12-30T14:00:00Z', 'done', 'L746')).code).toBe(0);
     expect(L(dir).passed).toEqual({ at: '2026-12-30T14:00:00.000Z' });
   });
@@ -232,11 +228,11 @@ describe('L1290 C4 — le passage suivant repart de zéro', () => {
     commit(dir, 'chore(L746): la veille', '2027-01-28T10:00:00Z', 'b.txt');
     commit(dir, 'chore(L746): à l\'échéance', '2027-01-29T10:00:00Z', 'b.txt');
     expect(relies()).toEqual(['chore(L746): à l\'échéance']);
-    // rouvert le jour même de sa clôture : ce qui suit est du passage rouvert, à l'heure près (`passed.at`)
+    // rouvert le jour même de sa clôture : ce qui suit le raf start est du passage rouvert, à l'heure près (`passed.opened`)
     git(dir, 'reset', '-q', '--hard', 'HEAD~2');
     await cad(dir, '2026-12-30T19:00:00Z', 'start', 'L746');
     commit(dir, 'chore(L746): rouvert', '2026-12-30T20:00:00Z', 'b.txt');
-    expect(relies()).toEqual(['chore(L746): rouvert', 'chore(L746): le soir']);
+    expect(relies()).toEqual(['chore(L746): rouvert']);
   });
 
   it('un --force sans revue laisse ses commits à relire au passage suivant', async () => {

@@ -12,7 +12,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1205"
+        "preuve": ".cadence/carte.md:1212"
       }
     },
     {
@@ -96,7 +96,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-livraison-l1290.test.ts:56"
+        "preuve": "test/recurrent-revue-l1290.test.ts:227"
       }
     },
     {
@@ -108,7 +108,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-livraison-l1290.test.ts:56"
+        "preuve": "test/recurrent-revue-l1290.test.ts:227"
       }
     },
     {
@@ -120,7 +120,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:94"
+        "preuve": "test/recurrent-l1290.test.ts:98"
       }
     },
     {
@@ -132,7 +132,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:301"
+        "preuve": "test/recurrent-l1290.test.ts:314"
       }
     },
     {
@@ -228,7 +228,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "la consigne demande la suite complète avant de commiter : elle a rejoué des tests déjà verts ; après elle, seuls les tests touchés ont été rejoués"
+        "raison": "tenu pour cette suite de revue (seuls les fichiers de test touchés et ceux qui importent le code touché ont été joués, jamais la suite entière) ; pas pour le passage initial du lot, dont la consigne demandait la suite complète"
       }
     },
     {
@@ -240,7 +240,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1214"
+        "preuve": ".cadence/carte.md:1224"
       }
     },
     {
@@ -276,7 +276,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "docs/raf.md:441"
+        "preuve": "docs/raf.md:453"
       }
     },
     {
@@ -288,7 +288,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1208"
+        "preuve": ".cadence/carte.md:1220"
       }
     },
     {
@@ -300,7 +300,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1208"
+        "preuve": ".cadence/carte.md:1220"
       }
     },
     {
@@ -312,7 +312,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:252"
+        "preuve": "test/recurrent-l1290.test.ts:264"
       }
     },
     {
@@ -324,7 +324,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:73"
+        "preuve": "test/recurrent-l1290.test.ts:76"
       }
     },
     {
@@ -336,7 +336,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:73"
+        "preuve": "test/recurrent-l1290.test.ts:76"
       }
     },
     {
@@ -348,7 +348,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:170"
+        "preuve": "test/recurrent-l1290.test.ts:174"
       }
     },
     {
@@ -360,7 +360,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1214"
+        "preuve": ".cadence/carte.md:1224"
       }
     },
     {
@@ -372,7 +372,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "11 cas des trois nouveaux fichiers sont déjà verts sur le code d'avant le lot (mesuré cas par cas) : ils gardent un comportement à conserver (contrôles de raf done, drop, comptes, lot ordinaire, pre-push), qui ne peut pas être rouge avant ; les autres cas sont rouges avant et verts après"
+        "raison": "des cas des fichiers de test du lot sont déjà verts sans le correctif : 11 du passage initial (contrôles de raf done, drop, comptes, lot ordinaire, pre-push) et 1 du fichier de revue (une note « à décider » posée à la main écarte toujours le lot), des garde-fous d'un comportement à conserver ; les autres cas sont rouges avant et verts après"
       }
     },
     {
@@ -384,7 +384,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1214"
+        "preuve": ".cadence/carte.md:1224"
       }
     },
     {
@@ -396,7 +396,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:73"
+        "preuve": "test/recurrent-l1290.test.ts:76"
       }
     },
     {
@@ -408,7 +408,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-livraison-l1290.test.ts:173"
+        "preuve": "test/recurrent-livraison-l1290.test.ts:185"
       }
     },
     {
@@ -420,7 +420,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "sans objet : le lot n'ajoute aucun appariement de textes, il lit des champs fixes (every, last, passed)"
+        "raison": "deux reformulations ne sont pas jouées pour chaque lecteur de notes : le moyen a changé (archive dans le champ fixe pass:, hors du texte lu par motif) ; une reformulation d'une note posée à la main et les formes réelles de L401 et L967 sont jouées (test/recurrent-revue-l1290.test.ts)"
       }
     },
     {
@@ -431,8 +431,8 @@
       "citation": "des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "sans objet : le lot n'ajoute aucun appariement de textes, il lit des champs fixes (every, last, passed)"
+        "fait": true,
+        "preuve": "test/recurrent-revue-l1290.test.ts:250"
       }
     },
     {
@@ -444,7 +444,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1213"
+        "preuve": ".cadence/carte.md:1223"
       }
     },
     {
@@ -456,7 +456,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1213"
+        "preuve": ".cadence/carte.md:1223"
       }
     },
     {
@@ -492,7 +492,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1214"
+        "preuve": ".cadence/carte.md:1224"
       }
     },
     {
@@ -504,7 +504,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1214"
+        "preuve": ".cadence/carte.md:1224"
       }
     },
     {
@@ -516,7 +516,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1214"
+        "preuve": ".cadence/carte.md:1224"
       }
     },
     {
@@ -528,7 +528,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1214"
+        "preuve": ".cadence/carte.md:1224"
       }
     },
     {
@@ -540,7 +540,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1214"
+        "preuve": ".cadence/carte.md:1224"
       }
     },
     {
@@ -552,7 +552,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-livraison-l1290.test.ts:33"
+        "preuve": "test/recurrent-revue-l1290.test.ts:100"
       }
     },
     {
@@ -563,8 +563,8 @@
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "vrai pour les corrections de code (rouge puis vert) ; pas pour le défaut F, des phrases de docs/raf.md corrigées sans test rouge : le cas autostart qui les accompagne était déjà vert"
+        "fait": true,
+        "preuve": "test/recurrent-revue-l1290.test.ts:117"
       }
     },
     {
@@ -575,8 +575,8 @@
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "sans objet : ce run n'est pas une correction de revue"
+        "fait": true,
+        "preuve": "src/deliver/deliver-mark.ts:24"
       }
     },
     {
@@ -588,7 +588,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1214"
+        "preuve": ".cadence/carte.md:1224"
       }
     },
     {
@@ -600,7 +600,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:1214"
+        "preuve": ".cadence/carte.md:1224"
       }
     },
     {
@@ -624,7 +624,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:120"
+        "preuve": "test/recurrent-l1290.test.ts:124"
       }
     },
     {
@@ -636,7 +636,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:128"
+        "preuve": "test/recurrent-l1290.test.ts:132"
       }
     },
     {
@@ -708,7 +708,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:45"
+        "preuve": "test/recurrent-l1290.test.ts:46"
       }
     },
     {
@@ -720,7 +720,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-livraison-l1290.test.ts:109"
+        "preuve": "test/recurrent-livraison-l1290.test.ts:121"
       }
     },
     {
@@ -744,7 +744,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:68"
+        "preuve": "test/recurrent-l1290.test.ts:71"
       }
     },
     {
@@ -756,7 +756,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:62"
+        "preuve": "test/recurrent-l1290.test.ts:65"
       }
     },
     {
@@ -780,7 +780,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "docs/raf.md:442"
+        "preuve": "docs/raf.md:454"
       }
     },
     {
@@ -792,7 +792,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:120"
+        "preuve": "test/recurrent-l1290.test.ts:124"
       }
     },
     {
@@ -804,7 +804,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:126"
+        "preuve": "test/recurrent-l1290.test.ts:130"
       }
     },
     {
@@ -816,7 +816,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:129"
+        "preuve": "test/recurrent-l1290.test.ts:133"
       }
     },
     {
@@ -840,7 +840,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:134"
+        "preuve": "test/recurrent-l1290.test.ts:138"
       }
     },
     {
@@ -852,7 +852,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:148"
+        "preuve": "test/recurrent-l1290.test.ts:152"
       }
     },
     {
@@ -864,7 +864,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:148"
+        "preuve": "test/recurrent-l1290.test.ts:152"
       }
     },
     {
@@ -876,7 +876,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:159"
+        "preuve": "test/recurrent-l1290.test.ts:163"
       }
     },
     {
@@ -888,7 +888,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:197"
+        "preuve": "test/recurrent-l1290.test.ts:201"
       }
     },
     {
@@ -912,7 +912,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:197"
+        "preuve": "test/recurrent-l1290.test.ts:201"
       }
     },
     {
@@ -924,7 +924,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:301"
+        "preuve": "test/recurrent-l1290.test.ts:314"
       }
     },
     {
@@ -936,7 +936,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:305"
+        "preuve": "test/recurrent-l1290.test.ts:318"
       }
     },
     {
@@ -948,7 +948,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:316"
+        "preuve": "test/recurrent-l1290.test.ts:329"
       }
     },
     {
@@ -960,7 +960,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:328"
+        "preuve": "test/recurrent-l1290.test.ts:341"
       }
     },
     {
@@ -972,7 +972,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-livraison-l1290.test.ts:194"
+        "preuve": "test/recurrent-livraison-l1290.test.ts:206"
       }
     },
     {
@@ -996,7 +996,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "changelog.d/L1290.md:9"
+        "preuve": "changelog.d/L1290.md:15"
       }
     },
     {
@@ -1008,7 +1008,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/recurrent-l1290.test.ts:341"
+        "preuve": "test/recurrent-l1290.test.ts:354"
       }
     },
     {
@@ -1020,7 +1020,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "11 cas des trois nouveaux fichiers sont déjà verts sur le code d'avant le lot (mesuré cas par cas) : ils gardent un comportement à conserver (contrôles de raf done, drop, comptes, lot ordinaire, pre-push), qui ne peut pas être rouge avant ; les autres cas sont rouges avant et verts après"
+        "raison": "des cas des fichiers de test du lot sont déjà verts sans le correctif : 11 du passage initial (contrôles de raf done, drop, comptes, lot ordinaire, pre-push) et 1 du fichier de revue (une note « à décider » posée à la main écarte toujours le lot), des garde-fous d'un comportement à conserver ; les autres cas sont rouges avant et verts après"
       }
     },
     {

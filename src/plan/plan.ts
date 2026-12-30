@@ -623,7 +623,7 @@ export class Plan {
    * la revue de code n'est pas exigée. `nonConforming` : le verdict enregistré dit « non conforme » (le texte du
    * verdict se juge dans `audit.ts`, `isNonConformingVerdict`) — refusé même si la revue couvre tous les commits.
    */
-  setStatus(ref: string, status: Status, today: Day, opts: { force?: boolean; unreviewed?: number; nonConforming?: boolean } = {}): void {
+  setStatus(ref: string, status: Status, today: Day, opts: { force?: boolean; unreviewed?: number; nonConforming?: boolean; at?: Date } = {}): void {
     this.writable();
     const [lotId, taskId] = ref.split('/');
     if (taskId) {
@@ -659,6 +659,8 @@ export class Plan {
     node.set('status', status);
     this.syncState(node, status);
     if (!lot.started && status !== 'dropped') node.set('started', today);
+    // L1290 : l'instant du `raf start` d'un passage ; un commit de suite du passage clos écrit plus tôt ce jour-là reste du passage clos.
+    if (status === 'doing' && lot.passed && opts.at) putFlowKey(this.doc, node, 'passed', { ...lot.passed, opened: opts.at.toISOString() });
     if (status === 'done' || status === 'dropped') node.set('finished', today);
   }
 
@@ -706,6 +708,7 @@ export class Plan {
     node.set('status', 'todo');
     this.syncState(node, 'todo');
     node.delete('started');
+    if (lot.passed?.opened) putFlowKey(this.doc, node, 'passed', Object.fromEntries(Object.entries(lot.passed).filter(([k]) => k !== 'opened')));
     this.note(ref, reason.trim() ? `remis en attente : ${reason.trim()}` : 'remis en attente', today);
   }
 

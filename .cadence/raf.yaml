@@ -8507,9 +8507,10 @@ lots:
       - { date: 2026-12-30, text: "le vrai rapport du 18-12 (~/bench-cadence/rapports/2026-12-18-1949-56c6e3c4168a-aether-b68-court-r1.json) n'est ni dans le dépôt ni sur la machine du run, la fixture est refaite d'après les sorties observées de la revue ; recommandation : déposer ce rapport réduit à ses champs utiles dans v2/test/fixtures/ pour que le test le lise, et rouvrir un lot pour la mesure réelle (L1261, qui devait la porter, est clos depuis le 19-12)." }
   - id: L1296
     title: "Porte rouge de main : run.ts dépasse la longueur figée de 11 colonnes (L1275, L1276, L1127 réunis) ; raccourcir sans changer le comportement"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-12-30
+    started: 2026-12-30
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

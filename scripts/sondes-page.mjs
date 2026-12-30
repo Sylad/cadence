@@ -1,6 +1,9 @@
 // Sondes d'interaction : la partie qui tourne DANS la page. Chaque fonction ci-dessous est recopiée telle quelle dans un script
 // d'initialisation (SCRIPT_SONDES) : elles s'appellent par leur nom et ne lisent rien du module. Pas de dépendance, rien de propre à un projet.
 // Côté Node : scripts/sondes-interaction.mjs. Méthode et seuils : docs/sondes-interaction.md.
+// SAISIES, sgNet, sgSaisie, sgTexte, sgValeurs et sgReprend y sont recopiés aussi (SOURCE_SAISIES) : une saisie n'entre pas dans le rapport (L1314).
+
+import { SOURCE_SAISIES } from './sondes-geometrie.mjs';
 
 /** Ce qu'un utilisateur peut cocher, basculer ou presser. */
 const CONTROLES = 'input[type=checkbox],input[type=radio],[role=checkbox],[role=switch],[role=radio],[role=menuitemcheckbox],[role=menuitemradio],[aria-pressed],'
@@ -22,10 +25,30 @@ function sdEstBascule(el) {
   return el.matches('input[type=checkbox],input[type=radio],[role=checkbox],[role=switch],[role=radio],[role=menuitemcheckbox],[role=menuitemradio],[aria-pressed]');
 }
 
-function sdNom(el) {
+/** Le nom brut, valeur d'un champ comprise : pour comparer dans la page (sdRisque, sdSignature), jamais pour le rapport. */
+function sdNomBrut(el) {
   const lab = el.labels && el.labels[0];
   const t = el.getAttribute('aria-label') || (lab && lab.innerText) || el.innerText || el.getAttribute('title') || el.value || '';
   return String(t).replace(/\s+/g, ' ').trim().slice(0, 80);
+}
+
+/** Le premier texte non vide qui ne reprend aucune des saisies `valeurs`, ou ''. */
+function sdSansSaisie(textes, valeurs) {
+  return textes.map(sgNet).find((t) => t && !valeurs.some((v) => sgReprend(t, v))) || '';
+}
+
+/** Le nom que dit le rapport, jamais une saisie (L1314) ; quand il ne restait qu'elle, le sélecteur. La valeur d'un bouton input ou d'une case en est un. */
+function sdNom(el, valeurs = sgValeurs(el)) {
+  const lab = el.labels && el.labels[0];
+  const valeurDite = el.matches('input[type=button],input[type=submit],input[type=reset],input[type=checkbox],input[type=radio]') && el.value;
+  const nom = sdSansSaisie([el.getAttribute('aria-label'), lab && sgTexte(lab), sgTexte(el), el.getAttribute('title'), valeurDite,
+    el.getAttribute('placeholder'), sgSaisie(el) && el.getAttribute('name')], valeurs);
+  return (nom || (sdNomBrut(el) ? sdDecrire(el) : '')).slice(0, 80);
+}
+
+/** Tout ce que portent les champs de la page : une région ou un dialogue peut répéter un champ qui n'est pas dedans. */
+function sdSaisies() {
+  return sgValeurs(document.documentElement);
 }
 
 /** L'ancêtre (6 niveaux au plus) qui se répète chez ses frères : la ligne d'une liste, même sans `<li>`. */
@@ -45,7 +68,7 @@ function sdRisque(el) {
   if (el.closest('a[href]') || el.matches('[type=submit],[type=reset]')) return true;
   const form = el.closest('form');
   if (form && !sdEstBascule(el) && (form.method || '').toLowerCase() === 'post') return true;
-  return RISQUE.test(sdNom(el)) || RISQUE.test(el.className && typeof el.className === 'string' ? el.className : '');
+  return RISQUE.test(sdNomBrut(el)) || RISQUE.test(el.className && typeof el.className === 'string' ? el.className : '');
 }
 
 /** Couvert : son centre est dans la vue mais un autre élément (un panneau replié, une carte) y reçoit le clic. Hors de la vue, la sonde le fera défiler. */
@@ -170,19 +193,20 @@ function sdAvant(id) {
   const obs = new MutationObserver((recs) => { for (const r of recs) changes.push(r); });
   obs.observe(document.body, { childList: true, subtree: true, characterData: true });
   window.__sondeEtat = { id, el, sig: sdSignature(el), top: el.getBoundingClientRect().top, defil: sdDefilements(), dialogues: sdDialogues(),
-    etat: sdEtat(el), changes, obs, url: location.href };
+    saisies: sdSaisies(), etat: sdEtat(el), changes, obs, url: location.href };
   return '';
 }
 
 /** Ce qui reconnaît un contrôle quand le clic l'a remplacé par un nœud neuf (liste reconstruite sans clé stable) : balise, type, id, name, nom. */
 function sdSignature(el) {
-  return { tag: el.tagName, type: el.getAttribute('type') || '', id: el.id, name: el.getAttribute('name') || '', role: el.getAttribute('role') || '', nom: sdNom(el) };
+  return { tag: el.tagName, type: el.getAttribute('type') || '', id: el.id, name: el.getAttribute('name') || '', role: el.getAttribute('role') || '',
+    nom: sdNomBrut(el) };
 }
 
 /** L'équivalent unique d'un contrôle remplacé, ou le nombre d'équivalents trouvés quand il n'y en a pas exactement un. */
 function sdEquivalent(sig) {
   const memes = [...document.getElementsByTagName(sig.tag)].filter((e) => sdVisible(e) && (e.getAttribute('type') || '') === sig.type && e.id === sig.id
-    && (e.getAttribute('name') || '') === sig.name && (e.getAttribute('role') || '') === sig.role && sdNom(e) === sig.nom);
+    && (e.getAttribute('name') || '') === sig.name && (e.getAttribute('role') || '') === sig.role && sdNomBrut(e) === sig.nom);
   return memes.length === 1 ? { el: memes[0], nombre: 1 } : { el: null, nombre: memes.length };
 }
 
@@ -199,18 +223,21 @@ function sdTouches(el, recs) {
   return vues;
 }
 
-/** Une région changée vue depuis le rectangle `b` de l'élément cliqué : distance (px, entre les bords), côté, description. */
+/** Une région changée vue depuis le rectangle `b` de l'élément cliqué : distance (px, entre les bords), côté, élément. */
 function sdRegion(e, r, b) {
   const dy = Math.max(0, r.top - b.bottom, b.top - r.bottom);
   const dx = Math.max(0, r.left - b.right, b.left - r.right);
   let cote = 'à côté';
   if (r.bottom <= b.top) cote = 'au-dessus';
   else if (r.top >= b.bottom) cote = 'en dessous';
-  return { distance: Math.round(Math.hypot(dx, dy)), cote, region: sdDecrire(e), texte: (e.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 60) };
+  return { distance: Math.round(Math.hypot(dx, dy)), cote, e };
 }
 
-/** Les régions qui ont changé : la plus proche de l'élément, la plus proche au-dessus (ce qui pousse l'élément vers le bas), et si aucune n'est visible. */
-function sdRegions(el, recs) {
+/**
+ * Les régions qui ont changé : la plus proche de l'élément, la plus proche au-dessus (ce qui pousse l'élément vers le bas), et si aucune n'est
+ * visible. Un texte qui reprend une des `saisies` est rendu vide.
+ */
+function sdRegions(el, recs, saisies) {
   const b = el.getBoundingClientRect();
   let proche = null;
   let dessus = null;
@@ -225,7 +252,8 @@ function sdRegions(el, recs) {
     if (!proche || ici.distance < proche.distance) proche = ici;
     if (ici.cote === 'au-dessus' && (!dessus || ici.distance < dessus.distance)) dessus = ici;
   }
-  return { proche, dessus, horsVue: mesurees > 0 && visibles === 0, nombre: mesurees };
+  const dire = (q) => q && { distance: q.distance, cote: q.cote, region: sdDecrire(q.e), texte: sdSansSaisie([sgTexte(q.e)], saisies).slice(0, 60) };
+  return { proche: dire(proche), dessus: dire(dessus), horsVue: mesurees > 0 && visibles === 0, nombre: mesurees };
 }
 
 function sdDefilementSubi(avant) {
@@ -269,12 +297,13 @@ async function sdApres(ms) {
   if (remplace && connecte) el.setAttribute('data-sonde-id', s.id);
   const neuf = sdDialogues().find((d) => !s.dialogues.includes(d));
   if (neuf) window.__sondeDialogue = { d: neuf, declencheur: el };
+  const saisies = [...s.saisies, ...sdSaisies()]; // avant et après : le clic peut vider le champ, ou montrer le mot de passe
   const commun = {
     connecte,
     remplace,
     defilement: sdDefilementSubi(s.defil),
     navigation: location.href !== s.url,
-    dialogue: neuf ? { nom: sdNom(neuf) || sdDecrire(neuf), focusDedans: neuf.contains(document.activeElement) } : null,
+    dialogue: neuf ? { nom: sdNom(neuf, saisies) || sdDecrire(neuf), focusDedans: neuf.contains(document.activeElement) } : null,
   };
   if (!connecte) {
     return { ...commun, sautMax: null, sautFinal: null, regions: null, etatChange: false,
@@ -286,7 +315,7 @@ async function sdApres(ms) {
     ...(cache ? { cache: true } : {}),
     sautMax: Math.round(max * 10) / 10,
     sautFinal: cache ? null : Math.round((el.getBoundingClientRect().top - s.top) * 10) / 10,
-    regions: sdRegions(el, s.changes),
+    regions: sdRegions(el, s.changes, saisies),
     etatChange: sdEtat(el) !== s.etat,
   };
 }
@@ -320,7 +349,8 @@ function sdMarquerSelecteur(sel, n, prefixe) {
   return ids;
 }
 
-const FONCTIONS = [sdVisible, sdEstBascule, sdNom, sdLigne, sdRisque, sdCouvert, sdCandidat, sdMarquer, sdMarquerParmi, sdMarquerReveles, sdEtatDe,
+const FONCTIONS = [sdVisible, sdEstBascule, sdNomBrut, sdSansSaisie, sdNom, sdSaisies, sdLigne, sdRisque, sdCouvert, sdCandidat, sdMarquer,
+  sdMarquerParmi, sdMarquerReveles, sdEtatDe,
   sdFiche, sdDefilements, sdDecrire, sdDialogues, sdEtat, sdAvant, sdSignature, sdEquivalent, sdTouches, sdRegion, sdRegions, sdDefilementSubi, sdApres, sdApresEchap, sdRepos, sdMarquerSelecteur];
 
 /** Le script d'initialisation : les constantes et les fonctions ci-dessus, exposées sous window.__sondes. */
@@ -328,6 +358,7 @@ export const SCRIPT_SONDES = `(() => {
 const CONTROLES = ${JSON.stringify(CONTROLES)};
 const RISQUE = ${RISQUE.toString()};
 const BANDEAUX = ${JSON.stringify(BANDEAUX)};
+${SOURCE_SAISIES}
 ${FONCTIONS.map((f) => f.toString()).join('\n')}
 window.__sondes = { ${FONCTIONS.map((f) => f.name).join(', ')} };
 })();`;

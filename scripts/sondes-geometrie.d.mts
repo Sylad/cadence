@@ -26,6 +26,8 @@ export const pures: {
   sgCroise(bande: Bande, r: Boite, seuil: number): { longueur: number; epaisseur: number } | null;
   sgEcart(bande: Bande, r: Boite): number;
 };
+/** Les constantes et fonctions qui tiennent une saisie hors du rapport, à recopier dans une page. */
+export const SOURCE_SAISIES: string;
 export function scriptGeometrie(seuil: number): string;
 export function mesurerGeometrie(page: unknown, seuil: number): Promise<Geometrie>;
 export function constatsGeometrie(g: Geometrie | undefined): ConstatGeometrie[];

@@ -461,12 +461,15 @@ function sgMesurer(seuil) {
 }
 
 const FONCTIONS = [sgArrondi, sgAlpha, sgOmbres, sgOmbre, sgAnneaux, sgBande, sgBandes, sgCroise, sgEcart, sgVu, sgClip, sgCoupeSansDefiler, sgCouper,
-  sgBoites, sgContenu, sgUnion,
-  sgSaisie, sgTexte, sgValeurs, sgReprend, sgNom, sgDecrire, sgBoite, sgEstIcone, sgCollecter, sgCoupe, sgEmpilees, sgChevauchements, sgVoisines, sgRogner,
+  sgBoites, sgContenu, sgUnion, sgNom, sgDecrire, sgBoite, sgEstIcone, sgCollecter, sgCoupe, sgEmpilees, sgChevauchements, sgVoisines, sgRogner,
   sgPassage, sgGroupe, sgBandesEnLigne, sgContourDe, sgVueDe, sgContourSur, sgContours, sgMesurer];
 
 /** Les fonctions pures, pour les tests sans navigateur : les mêmes que celles recopiées dans la page. */
 export const pures = { sgAlpha, sgAnneaux, sgBandes, sgBandesEnLigne, sgCroise, sgEcart, sgEmpilees, sgRogner, sgCouper };
+
+/** Ce qui tient une saisie hors du rapport, à recopier dans une page : partagé avec les sondes de clic (scripts/sondes-page.mjs, L1314). */
+export const SOURCE_SAISIES = `const SAISIES = ${JSON.stringify(SAISIES)}; const sgNet = ${sgNet.toString()};
+${[sgSaisie, sgTexte, sgValeurs, sgReprend].map((f) => f.toString()).join('\n')}`;
 
 /** L'expression évaluée dans la page : les constantes, les fonctions, puis la mesure. */
 export function scriptGeometrie(seuil) {
@@ -475,8 +478,7 @@ const CIBLES = ${JSON.stringify(CIBLES)};
 const ICONES = ${JSON.stringify(ICONES)};
 const LIGATURES = ${JSON.stringify(LIGATURES)};
 const ICONE_MAX = ${ICONE_MAX};
-const SAISIES = ${JSON.stringify(SAISIES)};
-const sgNet = ${sgNet.toString()};
+${SOURCE_SAISIES}
 const COTES = ${JSON.stringify(COTES)};
 ${FONCTIONS.map((f) => f.toString()).join('\n')}
 return sgMesurer(${Number(seuil)});

@@ -8356,12 +8356,15 @@ lots:
       - { date: 2026-12-30, text: "Arbitrage du lead (30-12 08 h 26) : DÉFAUT 1 à corriger ; DÉFAUT 2 (antérieur au lot, formes jamais observées) hors du lot" }
   - id: L1276
     title: "#104 (pro) : le run --lot compare les mots de references: avec le titre et les notes du lot, pas seulement avec la demande ; docs/analyse.md n est pas joint quand le brief donne déjà la commande exacte ; cadence inspect montre le mode, les pièces et leur taille. Vécu chez le pro le 28-12 : 81 080 caractères lus en entier avant la première écriture, à cause de mots d une consigne commune, et un lot « isobars » privé de son document. Mesure : un test où la consigne commune cite un mot de references: n attache rien, et le titre du lot attache son document."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-29
     notes:
       - { date: 2026-12-30, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : les autres lecteurs du plan du run (lot visible, étape maquette, fiches, relecture du brief) lisent encore le plan commité du worktree ; un lot ajouté par raf add sans commit y reste invisible. Faut-il les faire lire l'arbre principal aussi ? Recommandation : oui, dans un lot à part, avec un seul lecteur du plan pour tout le run. " }
       - { date: 2026-12-30, text: "Réserve (30-12) : docs/analyse.md est encore joint si une note du lot garde le gabarit « --contre <base> », ou pour une référence « @~1 » ; sans effet que quelques milliers de caractères lus." }
+    review: { date: 2026-12-30, verdict: "conforme : revue auto 687cd90e66130f7bf8d68db5e6bbc8c80dd90aea (.cadence/revues/cadence-L1276.md), reporté sur main 53e83789a", commit: 53e83789aa991cbe2cdbea54d5a096b04b282e5d, time: "09:41", instant: "2026-12-30T08:41:45.667Z" }
+    started: 2026-12-30
+    finished: 2026-12-30
   - id: L1277
     title: "Veille #103 (29-12) : depuis Claude Code 2.1.358, l alias opus donne claude-opus-5-6 et sonnet claude-sonnet-5-6 — le banc et chaque run fixent explicitement le modèle (identifiant complet) et l effort, et l état du run les garde avec la version de Claude Code (rejoint le point 16 du retour du pro du 29-12). Mesure : deux runs du banc à une semaine d écart portent le même identifiant de modèle, et inspect l affiche."
     status: todo

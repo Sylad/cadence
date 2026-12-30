@@ -397,6 +397,43 @@ describe('L1298 : le sha d’une livraison sur les vraies lignes du moteur', () 
   });
 });
 
+// Second avis sur 94872f4e3 (défaut 1) : le champ lot d'une source tabulée peut porter le lot seul (docs/salle.md) ; il ne nomme alors aucun projet.
+describe('L1298 : un lot écrit seul ne nomme aucun projet', () => {
+  const tab = (mot: string, lot: string, texte = 'sha=94872f4e3') => `2026-12-30 11:00\t${mot}\ttour\t${lot}\t${texte}`;
+  const de = (lignes: string[], o: Partial<EntreesChiffres> = {}) =>
+    chiffres(l(...lignes), { connus: ['cadence'], machines: ['tour'], maintenant: new Date('2026-12-30T13:00:00'), ...o });
+  const heure = new Date('2026-12-30T11:00:00').toISOString();
+
+  it.each(['L1298', 'L1126/t2', ':L1298'])('défaut 1 : « %s » est un lot intégré, jamais un projet des intégrations ni des livraisons', (lot) => {
+    const c = de([tab('INTÉGRÉ', lot), tab('LIVRÉ', lot)]);
+    expect(c.integres.n).toBe(1);
+    expect(c.parProjet).toEqual({ depuis: null, projets: null });
+    expect(c.enLigne).toBeNull();
+    expect(c.etapes.misEnLigne).toBeNull();
+  });
+  it('à côté de lots « projet:lot » : la liste rend les projets nommés, le compte des mises en ligne est inconnu', () => {
+    const c = de([tab('INTÉGRÉ', 'cadence:L1'), tab('INTÉGRÉ', 'L1298'), tab('LIVRÉ', 'cadence:L1'), tab('LIVRÉ', 'L1298')]);
+    expect(c.integres.n).toBe(2);
+    expect(c.parProjet.projets).toEqual([{ projet: 'cadence', n: 1 }]);
+    expect(c.enLigne).toEqual([{ projet: 'cadence', heure, sha: '94872f4e3' }]);
+    expect(c.etapes.misEnLigne).toBeNull();
+  });
+  it.each(['cadence', 'cadence-L1298'])('sans « : », « %s » est un projet du dossier ou son worktree : il le nomme', (lot) => {
+    const c = de([tab('INTÉGRÉ', lot), tab('LIVRÉ', lot)], { worktrees: new Map([['cadence-L1298', 'cadence']]) });
+    expect(c.parProjet.projets).toEqual([{ projet: 'cadence', n: 1 }]);
+    expect(c.enLigne).toEqual([{ projet: 'cadence', heure, sha: '94872f4e3' }]);
+    expect(c.etapes.misEnLigne).toBe(1);
+  });
+  it.each(['cadence sha=94872f4e3', 'tour cadence: sha=94872f4e3'])('lot seul et projet en tête du texte (« %s ») : la livraison est la sienne', (texte) => {
+    const c = de([tab('LIVRÉ', 'L1298', texte)]);
+    expect(c.enLigne).toEqual([{ projet: 'cadence', heure, sha: '94872f4e3' }]);
+    expect(c.etapes.misEnLigne).toBe(1);
+  });
+  it('lot seul, sha hors du champ `sha=` : null, la ligne porte un lot', () => {
+    expect(de([tab('LIVRÉ', 'L1298', 'cadence 94872f4e3')]).enLigne).toEqual([{ projet: 'cadence', heure, sha: null }]);
+  });
+});
+
 const fermer: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const f of fermer.splice(0)) await f(); });
 

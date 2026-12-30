@@ -3,6 +3,7 @@
 // compteur du jour (salle-jour.ts). Un échec garde la dernière valeur, avec son heure et la raison : ni page vide, ni serveur arrêté.
 import { spawn } from 'node:child_process';
 import { isObject } from '../config/yaml-keys.js';
+import { isCalendarDay } from '../dates.js';
 import type { DonneesComplement, VueSalle } from './salle-types.js';
 
 const RELU_MS = 30_000;
@@ -14,7 +15,8 @@ type Genre = 'nombre' | 'texte' | 'date ISO';
 const EST: Record<Genre, (v: unknown) => boolean> = {
   nombre: (v) => typeof v === 'number' && Number.isFinite(v),
   texte: (v) => typeof v === 'string',
-  'date ISO': (v) => typeof v === 'string' && ISO.test(v) && !Number.isNaN(Date.parse(v)),
+  // `Date.parse` accepte un 29, 30 ou 31 qui n'existe pas et le reporte sur le mois suivant : le jour se vérifie au calendrier
+  'date ISO': (v) => typeof v === 'string' && ISO.test(v) && isCalendarDay(v.slice(0, 10)) && !Number.isNaN(Date.parse(v)),
 };
 const MACHINE = { prises: 'nombre', places: 'nombre', temperature: 'nombre', ecartee: 'texte' } as const;
 const SUIVI = { titre: 'texte', lot: 'texte', etat: 'texte' } as const;

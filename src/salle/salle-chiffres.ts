@@ -4,7 +4,7 @@
 import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
 import { addDays, toDay, type Day } from '../dates.js';
 import { SEUILS_DEFAUT, type SeuilsSalle } from './salle-config.js';
-import { dedoublonner, estIntegration, estLance, estLivraison, estRevue, lotConnu, motDe } from './salle-evenements.js';
+import { dedoublonner, estIntegration, estLance, estLivraison, estRevue, lotConnu, motDe, projetConnu } from './salle-evenements.js';
 import type { LectureSource } from './salle-sources.js';
 import type { ChiffresSalle, Evenement, MiseEnLigne } from './salle-types.js';
 
@@ -49,15 +49,27 @@ function verdictConforme(texte: string): boolean | null {
 const SHA = /^[0-9a-f]{7,40}$/;
 
 /**
+ * Le projet que nomme le champ lot (docs/salle.md : « projet:lot », le lot seul, ou vide) : ce qui précède « : » ; sans « : », le champ n'est un
+ * projet que s'il est dans la liste des projets du dossier (ou un de leurs worktrees). Un lot seul n'en nomme aucun : null, rien n'est déduit.
+ */
+function projetDuLot(lot: string, o: EntreesChiffres): string | null {
+  const i = lot.indexOf(':');
+  if (i > 0) return lot.slice(0, i);
+  const nom = projetConnu(lot, o.connus, o.worktrees);
+  return o.connus.includes(nom) ? nom : null;
+}
+
+/**
  * Le projet d'une ligne et le sha qu'elle livre, lus chacun à sa place, jamais à l'aspect d'un mot (un sha tout en chiffres ou tout en lettres est
  * un sha ; le nom hexadécimal d'une machine, le sha d'un autre dépôt cité plus loin n'en sont pas) :
- * - le projet : celui du lot ; sans lot, le premier mot du texte (après une machine déclarée) s'il est un projet du dossier ; sinon null ;
+ * - le projet : celui que nomme le champ lot (projetDuLot) ; sinon le premier mot du texte (après une machine déclarée) s'il est un projet du
+ *   dossier ; sinon null ;
  * - le sha : le champ « sha=<sha> » du texte ; sinon, sur une ligne sans lot, le mot qui suit le projet ; ailleurs null.
  */
 function livraisonDe(e: Evenement, o: EntreesChiffres): { projet: string | null; sha: string | null } {
   const mots = e.texte.split(/\s+/), champ = mots.find((m) => m.startsWith('sha='))?.slice(4);
-  const i = e.lot ? -1 : o.machines?.includes(mots[0]!) ? 1 : 0, nom = (mots[i] ?? '').replace(/:$/, '');
-  const projet = e.lot ? e.lot.split(':')[0]! : o.connus.includes(nom) ? nom : null;
+  const duLot = projetDuLot(e.lot, o), i = o.machines?.includes(mots[0]!) ? 1 : 0, nom = (mots[i] ?? '').replace(/:$/, '');
+  const projet = duLot ?? (o.connus.includes(nom) ? nom : null);
   const sha = champ !== undefined ? champ : !e.lot && projet ? mots[i + 1] ?? '' : '';
   return { projet, sha: SHA.test(sha) ? sha.slice(0, 9) : null };
 }
@@ -175,11 +187,15 @@ function enLigneDe(livrees: Ligne[], o: EntreesChiffres): MiseEnLigne[] | null {
   return [...parProjet.values()].sort((a, b) => b.heure.localeCompare(a.heure) || a.projet.localeCompare(b.projet));
 }
 
-/** Les lots distincts intégrés sur les 14 jours de `parJour`, par projet, du plus grand nombre au plus petit. */
-function parProjetDe(jours: Map<Day, Set<string>>, premier: Day | null, debut: Day): ChiffresSalle['parProjet'] {
+/**
+ * Les lots distincts intégrés sur les 14 jours de `parJour`, par projet, du plus grand nombre au plus petit. Un lot qui ne nomme aucun projet n'est
+ * à aucune ligne ; des lots intégrés dont aucun n'en nomme un : non mesuré (null), pas une liste vide.
+ */
+function parProjetDe(jours: Map<Day, Set<string>>, premier: Day | null, debut: Day, o: EntreesChiffres): ChiffresSalle['parProjet'] {
   if (premier === null || ![...jours.keys()].some((j) => j >= debut)) return { depuis: null, projets: null };
   const lots = new Set([...jours].flatMap(([j, l]) => (j >= debut ? [...l] : []))), n = new Map<string, number>();
-  for (const lot of lots) { const p = lot.split(':')[0]!; n.set(p, (n.get(p) ?? 0) + 1); }
+  for (const lot of lots) { const p = projetDuLot(lot, o); if (p) n.set(p, (n.get(p) ?? 0) + 1); }
+  if (lots.size && !n.size) return { depuis: null, projets: null };
   return { depuis: premier > debut ? premier : debut,
     projets: [...n].map(([projet, k]) => ({ projet, n: k })).sort((a, b) => b.n - a.n || a.projet.localeCompare(b.projet)) };
 }
@@ -234,7 +250,7 @@ export function chiffresDeLaSalle(o: EntreesChiffres): ChiffresSalle {
     etapes: lots ? etapesDe(duJour, n, o)
       : { lances: null, relus: null, conformes: null, integres: null, misEnLigne: null, renvois: null },
     parJour: Array.from({ length: JOURS }, (_, i) => ({ jour: addDays(debut, i), n: jours.get(addDays(debut, i))?.size ?? null })),
-    parProjet: parProjetDe(jours, premier, debut),
+    parProjet: parProjetDe(jours, premier, debut, o),
     enLigne: lots ? enLigneDe(duJour.filter((l) => estLivraison(l.e)), o) : null,
   }, { toujours: !!o.illisibles, aujourdhui: incomplet(aujourdhui), hier: incomplet(addDays(aujourdhui, -1)) });
 }

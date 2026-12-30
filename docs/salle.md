@@ -195,12 +195,14 @@ not it ends in `-AUTO` (`INTÉGRÉ-AUTO`, `LIVRÉ-AUTO`); `INTÉGRÉ-ÉCHEC` is 
 | `attenteRelecture` | over the last 24 h, median minutes from the line that sent the lot to review (`FINI`, `A_REVOIR`, `RÉPONDU` or `RE-REVUE`, the last one written) to its `REVUE`, over `relectures` reviews; each such line serves one `REVUE`, and a new `LANCÉ` drops it |
 | `etapes` | lines of the day: `lances`, `relus`, `conformes`, `renvois` (`relus` - `conformes`); `integres` (as above); `misEnLigne`: distinct projects with a `LIVRÉ` line |
 | `parJour` | 14 days, today last: lots integrated each day |
-| `parProjet` | lots integrated per project over those 14 days, largest first, and `depuis`, the first day counted |
+| `parProjet` | lots integrated per project over those 14 days, largest first, and `depuis`, the first day counted; `projets` is `null` when lots were integrated and none names a project |
 | `enLigne` | the last `LIVRÉ` line of the day of each project: `projet`, `heure`, `sha` |
 | `depuis` | the time of the first line read |
 
 The verdict of a `REVUE` is read at the start of its text, or right after `(branch sha) :`; « indécis » is not « conforme », and a
-line without a verdict there is out of `premierCoup`. A `LIVRÉ` line names its project by its lot, or by its first word (after a declared
+line without a verdict there is out of `premierCoup`. The lot field names a project by what comes before its `:` (`project:lot`), or, without
+`:`, when it is a project of the folder or one of its worktrees; a lot written alone names none, and no project is made up from it (the lot is
+still counted). A `LIVRÉ` line names its project by its lot field, or by its first word (after a declared
 machine) when that is a project of the folder; a `LIVRÉ` line of the day that names none makes `misEnLigne` `null`, and `enLigne` too when no
 other does. `sha` is read at its place, never guessed from the look of a word: the `sha=<sha>` field of the text, else, on a line without
 a lot, the word after the project (`LIVRÉ-AUTO cadence dcc94ad : …`); 7 to 40 hexadecimal characters, cut to 9, else `null`.
@@ -237,7 +239,8 @@ when a source or the minute has changed. Tested by `test/salle-chiffres-l1298.te
 ```
 
 The view carries it as `complement`: `donnees` (the fields above), `lu` (when it was read), and `ecartes`, the fields of the wrong type,
-left out and named by their path (`machines.tour.prises : nombre attendu`); an unknown field is ignored. The command runs outside the
+left out and named by their path (`machines.tour.prises : nombre attendu`; a `depuis` whose day is not on the calendar, `2026-02-29`, is one
+of them); an unknown field is ignored. The command runs outside the
 server's thread, one at a time, at most every 30 s; after 20 s or 1 MB of output it is stopped with its children, and it stops by
 itself a second later if the room was killed. When it fails or prints something else than a JSON object, the last good
 value stays with its time, and `echec` says why (`code 3 : …`, the last line of

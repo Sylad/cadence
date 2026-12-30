@@ -48,6 +48,14 @@ describe('L1298 : le JSON du complément', () => {
     expect(lireComplement('{"reste":1e999,"questions":[{"depuis":"2026-13-45"}]}'))
       .toEqual({ donnees: { questions: [{}] }, ecartes: ['reste : nombre attendu', 'questions[0].depuis : date ISO attendue'] });
   });
+  // Second avis sur 94872f4e3 (défaut 2) : `Date.parse` reporte un jour de trop sur le mois suivant ; le jour se vérifie au calendrier.
+  it.each(['2026-02-29', '2026-02-30', '2026-04-31', '2026-02-29T10:00:00+01:00'])('« %s » n’existe pas au calendrier : écartée et dite', (depuis) => {
+    expect(lireComplement(JSON.stringify({ questions: [{ texte: 'q', depuis }] })))
+      .toEqual({ donnees: { questions: [{ texte: 'q' }] }, ecartes: ['questions[0].depuis : date ISO attendue'] });
+  });
+  it.each(['2028-02-29', '2026-04-30', '2026-12-31T23:59:59.5Z', '2026-12-31T23:30-02:00'])('« %s » existe : gardée telle quelle', (depuis) => {
+    expect(lireComplement(JSON.stringify({ questions: [{ depuis }] }))).toEqual({ donnees: { questions: [{ depuis }] }, ecartes: [] });
+  });
   it('machines en liste, suivre en table : écartés et dits', () => {
     expect(lireComplement('{"machines":[],"suivre":{},"questions":3}')).toEqual({ donnees: {}, ecartes: ['machines : table attendue', 'suivre : liste attendue', 'questions : liste attendue'] });
   });

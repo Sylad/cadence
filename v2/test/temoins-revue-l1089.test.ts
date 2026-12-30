@@ -312,13 +312,18 @@ describe('mineur 3 : la cause donnée par git reste dans la raison quand la sour
     expect(causeEchec(`${'a'.repeat(MAX_CAUSE)}z`)).toBe(`${'a'.repeat(200)} … ${'a'.repeat(MAX_CAUSE - 204)}z`);
   });
   it('vrai preparer, source effacée avant le juge : non-juge.txt nomme le témoin et la cause de git', () => {
+    // L1301 (CI du 30-12) : chaque commit du cas tombe à une seconde différente, comme sur une machine lente ; A et C montés chacun par leur propre commit
+    // n'avaient le même sha, celui de la base, que dans la même seconde. Ils sont clonés de la source, comme par le vrai preparer.
+    let seconde = 10;
+    const g = (cwd: string, ...a: string[]) => execFileSync('git', [...ID, ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, ...(a[0] === 'commit' ? { GIT_AUTHOR_DATE: `2026-12-30T14:45:${++seconde}+01:00`, GIT_COMMITTER_DATE: `2026-12-30T14:45:${seconde}+01:00` } : {}) } }).trim();
     const r = dossierTemp('l1089-source-'), src = join(r, 'source');
     mkdirSync(src); g(src, 'init', '-q', '-b', 'main'); g(src, 'commit', '-q', '--allow-empty', '-m', 'b'); const base = g(src, 'rev-parse', 'HEAD');
     ecrire(src, 's.txt', 's'); g(src, 'add', '.'); g(src, 'commit', '-qm', 's'); const sol = g(src, 'rev-parse', 'HEAD');
     const clones = { A: join(r, 'A'), C: join(r, 'C') };
-    for (const c of Object.values(clones)) { mkdirSync(c); g(c, 'init', '-q', '-b', 'main'); g(c, 'commit', '-q', '--allow-empty', '-m', 'b'); }
+    for (const c of Object.values(clones)) { g(r, 'clone', '-q', src, c); g(c, 'reset', '-q', '--hard', base); }
     const dir = join(r, 'banc'), secrets = join(r, 'secrets'); ecrire(dir, 'demande.md', 'd'); ecrire(secrets, 'mesure.md', '## Écran\nx');
-    const b = { id: 's', dir, secrets, projet: 't', source: join(r, 'disparue'), base: g(clones.A, 'rev-parse', 'HEAD'), install: 'true', tests: 'true', visible: false,
+    const b = { id: 's', dir, secrets, projet: 't', source: join(r, 'disparue'), base, install: 'true', tests: 'true', visible: false,
       taille: 'retouche' as const, frais: false, reponses: false };
     const dirEval = join(r, 'eval');
     expect(juger(b, clones, dirEval, 'opus', () => { throw new Error('aucun juge'); }, () => 0.2, '', { liste: [{ k: 1, sortie: 'x' }], temoins: { base, reference: sol } })).toBeNull();

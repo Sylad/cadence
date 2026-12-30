@@ -56,9 +56,14 @@ salle:
   port: 4317
 ```
 
-The places of a machine are those the engine fills (L1297): `places` of the machine of the `moteur:` key ([moteur.md](moteur.md)) whose
-`id` is its `nom`, else its `hote`, else, for the local machine, the name of this computer. `creneaux` is used only when the engine
-declares none of them. They are read again every 10 s while the room runs; a file read while it is being written changes nothing.
+The places of a machine are those the engine fills (L1297). Two engines write them: the `moteur:` key ([moteur.md](moteur.md)), `places`
+of its machine, and the record an engine script keeps in the projects folder, `.cadence/places-releve.tsv` — one line per pass and per
+machine, tab-separated fixed fields: time in seconds, machine, places taken, places, then what the engine did (not read). The last whole
+line of each machine counts; a line of another shape, or a last line not finished yet, is ignored. The key comes before the record for
+the machines it names, and the repository the room is launched from before the projects folder. The engine machine is the one whose
+name is the machine's `nom`, else its `hote` (without `user@`), else, for the local machine, the name of this computer. `creneaux` is
+used only when no engine names the machine; zero places are shown as zero. They are read again every 10 s while the room runs: a
+change is taken once two reads in a row say the same, a file that cannot be read changes nothing.
 
 `description` is the line under the machine's name on the map (`libelle` is still read). `sources[].nom` names the tool that
 writes the log (default `moteur`): « lancé par le moteur » in « À bord » comes from it. `sources[].machine` (optional) only names the
@@ -327,8 +332,10 @@ machines are two lines: a line read through several machines counts once only wh
   closed without integration did not take the lot over), nor one whose lot
   the plan closed or dropped on a later day, nor one older than 14 days (« question sans réponse depuis le 04/12 à 15 h 41 »): these
   are in the folded line under the sky. When two machines hold the state of the same run, the older copy that still says « question »
-  or « bloqué » is ignored: between two stopped copies, by the times written in the state, not by the date of the file. The age of a
-  question is the time its state notes, not the last write of its files. Its bubble lists them,
+  or « bloqué » is ignored: by the times written in the state (its end, its question), not by the date of the file; only a run in
+  flight, which writes no time when it resumes, wins by its last sign of life. The age of a
+  question is the time its state notes, not the last write of its files, and it runs on a machine that is frozen or no longer read too:
+  a question past 14 days there leaves the count as well. Its bubble lists them,
   the oldest first, each with its text (« question posée depuis le 04/12 à 15 h 41 · hors place ») and the command to answer. The
   bubble opens on hover, on keyboard focus and on a click (touch), and `aria-expanded` says whether it is shown; a second click, a
   click elsewhere or Escape closes it (focus goes back to the icon). Escape does nothing while the bubble is closed: typed elsewhere,

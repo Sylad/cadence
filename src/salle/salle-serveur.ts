@@ -86,11 +86,13 @@ function machineLocale(m: MachineConfig, e: EntreesSalle, maintenant: Date, memo
 /** La dernière heure que l'état d'un run note lui-même : sa fin, sa question, l'entrée dans ses étapes. */
 const noteLe = (r: RunSalle): number => Math.max(...[r.debut, r.fin, r.posee, ...r.etapes.map((e) => e.debut)].flatMap((x) => (x ? [Date.parse(x)] : [])));
 /**
- * L1297 : `r`, arrêté, est la copie en retard de `x`, le même run lu ailleurs. Entre deux copies arrêtées, les heures notées dans l'état départagent
- * (une copie peut porter un fichier plus neuf que le vrai état) ; un run en vol ou fini l'emporte par son dernier signe de vie.
+ * L1297 : `r`, arrêté, est la copie en retard de `x`, le même run lu ailleurs. Les heures notées dans l'état départagent dès que `x` en note une
+ * qui clôt la question (arrêté lui aussi, ou fini : sa fin) — une copie peut porter un fichier plus neuf que le vrai état (revue : fini à midi
+ * sur A, la copie de B en question depuis 9 h, fichier de 13 h). Seul un run en vol, qui ne note pas l'heure de sa reprise, l'emporte par son
+ * dernier signe de vie.
  */
 const arretee = (r: RunSalle) => r.statut === 'attend' || r.statut === 'bloque';
-const depassee = (r: RunSalle, x: RunSalle): boolean => arretee(r) && (arretee(x) ? noteLe(r) < noteLe(x) : r.dernier < x.dernier);
+const depassee = (r: RunSalle, x: RunSalle): boolean => arretee(r) && (x.statut === 'vol' ? r.dernier < x.dernier : noteLe(r) < noteLe(x));
 
 /** La vue : les machines dans l'ordre de la config, leurs runs enrichis des étapes de source, le fil et l'échelle. */
 function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[], o: { config: ConfigSalle; projets: string[];
@@ -117,7 +119,7 @@ function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[],
   const lues = o.config.machines.map((m, i): MachineSalle => {
     const lue = machines[i] ?? { ...enTete(m), runs: [], enLecture: true };
     const creneaux = placesDe(m, o.places ?? {}); // L1297 : les places du moteur passent avant le creneaux de la clé salle:
-    return { ...lue, ...(creneaux ? { creneaux } : {}), runs: lue.runs.map(leProjet) };
+    return { ...lue, ...(creneaux === undefined ? {} : { creneaux }), runs: lue.runs.map(leProjet) };
   });
   // L1297 : un même run lu sur deux machines (dossier d'états copié) : la copie en retard dit encore « question » ou « bloqué » d'un run reparti ailleurs
   const copies = lues.flatMap((m) => m.runs);

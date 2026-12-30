@@ -178,8 +178,10 @@ export function runsTranches(runs: RunSalle[], projets: string[], lire: (dir: st
     delete sans.tranche; // une décision venue d'ailleurs (autre salle, état périmé) : seule celle du plan lu ici compte
     const dir = r.lot && (arreteBloque(r) || estQuestion(r)) ? parNom.get(r.projet) : null;
     const lots = dir ? lireUneFois(dir) : null;
-    const arret = Date.parse(r.fin ?? r.dernier);
-    const t = lots && r.lot && Number.isFinite(arret) ? (estQuestion(r) ? questionTranchee : decisionDuLot)(lots, r.lot, arret, aujourdhui) : null;
+    // revue de L1297 : une question se date de l'heure où elle a été posée, notée dans l'état (`posee`), jamais du dernier fichier touché (un état
+    // recopié le 30 ramenait la question d'un lot clos le 29) ; sans cette heure (état d'une version plus ancienne), on ne sait pas : rien n'est tranché
+    const question = estQuestion(r), arret = Date.parse(question ? r.posee ?? '' : r.fin ?? r.dernier);
+    const t = lots && r.lot && Number.isFinite(arret) ? (question ? questionTranchee : decisionDuLot)(lots, r.lot, arret, aujourdhui) : null;
     return t ? { ...sans, tranche: t } : sans;
   });
 }

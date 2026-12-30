@@ -60,9 +60,11 @@ export const relanceLe = (r, tous = []) => remplacant(r, tous)?.debut ?? (r.stat
 /** L1297 : l'heure où un run s'est mis à attendre, que son état note ; à défaut (version plus ancienne) son dernier signe de vie. */
 export const poseeLe = (r) => r.posee ?? r.dernier;
 /** L1297 : une question sans réponse depuis plus de 14 jours n'attend plus personne (vécu le 30-12 : des questions du 4 au 8-12, 22 jours et plus, comptées
- * « ? 6 » ; le 16-12, les mêmes, 12 jours au plus, étaient encore de vraies questions : L1189). */
+ * « ? 6 » ; le 16-12, les mêmes, 12 jours au plus, étaient encore de vraies questions : L1189). Revue de L1297 : son âge se compte de l'heure où
+ * elle a été posée, que l'état note — il ne dépend pas de la lecture de sa machine : figée ou injoignable, une question périmée le reste et
+ * celle qui passe 14 jours le devient (la question d'une machine éteinte revenait au compteur). */
 const QUESTION_PERIMEE_MS = 14 * 24 * 3600_000;
-export const questionPerimee = (r, maintenant = Date.now(), lueA = undefined) => !lueA && estQuestion(r) && maintenant - Date.parse(poseeLe(r)) > QUESTION_PERIMEE_MS;
+export const questionPerimee = (r, maintenant = Date.now()) => estQuestion(r) && maintenant - Date.parse(poseeLe(r)) > QUESTION_PERIMEE_MS;
 /**
  * L1232 : la décision du lead sur le lot d'un run arrêté bloqué (le serveur la lit au plan : salle-tranche.ts) — « mis de côté jusqu'au 30-12 »,
  * « revu le 17-12 à 17:23 (non conforme) », « lot clos le 18-12 » ; rien pour un autre run. Il ne dit plus « bloqué depuis N h ».
@@ -74,7 +76,7 @@ export const tranche = (r) => ((r.statut === 'bloque' || estQuestion(r)) && type
  * processus attend le lead (porte rouge, conflit, intégration refusée…) reste rouge dans le ciel.
  */
 export const horsDuCiel = (r, maintenant = Date.now(), tous = [], lueA = undefined) => !!r.arrete || !!tranche(r) || abandonne(r, maintenant, lueA)
-  || questionPerimee(r, maintenant, lueA) || !!relanceLe(r, tous);
+  || questionPerimee(r, maintenant) || !!relanceLe(r, tous);
 export const abandonnes = (machines, maintenant = Date.now()) => { const tous = machines.flatMap((m) => m.runs);
   return machines.flatMap((m) => m.runs.filter((r) => horsDuCiel(r, maintenant, tous, lueA(m, r)))); };
 /**

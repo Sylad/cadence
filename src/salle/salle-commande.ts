@@ -72,7 +72,9 @@ export async function cmdSalle(args: string[], io: Io): Promise<number> {
   const lireProjets = () => projetsDuDossier(dossierProjets, racine, true); // à la relecture, un cadence.yaml mal formé garde la liste
   // L1186 : l'en-tête compte les lots du jour du dossier des projets ; chaque chargement de la page est noté dans le journal des ouvertures
   const s = serveurSalle({ config, dossiers, projets: projetsDuDossier(dossierProjets, racine), lireProjets, env: io.env, ...(erreur ? { erreur } : {}),
-    lirePlaces: () => placesDuMoteur(dossierProjets), dossierJour: dossierProjets, ouvertures: { fichier: fichierOuvertures(io.env), signaler: io.err } });
+    // revue de L1297 : le moteur du dépôt d'où la salle est lancée passe avant celui du dossier des projets
+    lirePlaces: () => placesDuMoteur(racine, dossierProjets), dossierJour: dossierProjets,
+    ouvertures: { fichier: fichierOuvertures(io.env), signaler: io.err } });
   let url: string;
   try { url = await s.ecouter(port); } catch (e) { io.err(`cadence salle : port ${port} indisponible (${(e as Error).message}) ; --port <n> pour un autre`); return 1; }
   const quoi = config.fichier ? `${config.machines.length} machine(s) de ${config.fichier}` : 'zéro config : la machine locale';

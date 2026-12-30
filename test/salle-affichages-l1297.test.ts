@@ -2,7 +2,7 @@
 // les états de run sont de vrais états figés du dépôt : test/fixtures/salle-11-12/etats.json (la question Q4/admin-5 du 10-12, les runs reportés
 // sur la branche de leur lot) et test/fixtures/run-etats-l795 (des runs dont la cible est « main », un run clos en porte rouge).
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -10,8 +10,9 @@ import type { ConfigSalle, MachineConfig } from '../src/salle/salle-config.js';
 import { compteursDuJour } from '../src/salle/salle-evenements.js';
 import { cmdSalle } from '../src/salle/salle-commande.js';
 import { runsLocaux } from '../src/salle/salle-local.js';
-import { placesDuMoteur } from '../src/salle/salle-places.js';
+import { placesDe, placesDuMoteur, suiviDesPlaces } from '../src/salle/salle-places.js';
 import { serveurSalle } from '../src/salle/salle-serveur.js';
+import { lecteurDePlans, runsTranches } from '../src/salle/salle-tranche.js';
 import type { Evenement, RunSalle, VueSalle } from '../src/salle/salle-types.js';
 import { tempDir } from './helpers.js';
 import { etatRun, projet, runDistant } from './salle-helpers.js';
@@ -297,6 +298,143 @@ describe('L1297 (4) : par la commande', () => {
       expect(vue.machines.map((m) => [m.nom, m.creneaux])).toEqual([['dark-blue', 4]]);
     } finally { process.emit('SIGTERM'); await fin; }
   }, 30_000);
+});
+
+// Revue de L1297 (30-12, 15 h 20) : ses défauts majeurs et ses dix cas voisins, chacun rejoué ici sur les faits de sa preuve.
+describe('revue de L1297 : les places du moteur réel, lues dans son relevé', () => {
+  // Les deux lignes de dark-blue sont celles du vrai relevé du 30-12 (`.cadence/places-releve.tsv` du dossier des projets, citées par la revue :
+  // trois places puis quatre) ; celle de mini-blue est faite sur leur forme, avec le nombre que le relevé disait à la revue (2).
+  const A_3 = '1798623139\tdark-blue\t3\t3\tpossible\n', A_4 = '1798625483\tdark-blue\t2\t4\tpossible\n', MINI = '1798625483\tmini-blue\t0\t2\tpossible\n';
+  const releve = (texte: string, yaml = 'salle: {}\n') => {
+    const d = dossier();
+    mkdirSync(join(d, '.cadence'));
+    writeFileSync(join(d, 'cadence.yaml'), yaml);
+    writeFileSync(join(d, '.cadence', 'places-releve.tsv'), texte);
+    return d;
+  };
+  const DARK: MachineConfig = { nom: 'dark-blue', libelle: '', lire: 'local', creneaux: 2 }, PETITE: MachineConfig = { nom: 'mini-blue', libelle: '', lire: 'ssh', hote: 'mini-blue', creneaux: 1 };
+
+  it('défaut 1 : sans clé moteur:, le relevé dit dark-blue 4 et mini-blue 2 (la page disait 2 et 1) ; la dernière ligne de chaque machine vaut', () => {
+    const p = placesDuMoteur(releve(A_3 + A_4 + MINI));
+    expect([placesDe(DARK, p), placesDe(PETITE, p)]).toEqual([4, 2]);
+    expect(placesDuMoteur(dossier())).toEqual({}); // ni clé ni relevé : rien, la page garde creneaux
+  });
+
+  it('une ligne pas finie (le moteur l’écrit) ou d’une autre forme est ignorée ; la clé moteur: passe avant le relevé pour ses machines', () => {
+    expect(placesDuMoteur(releve(`${A_3}1798625483\tdark-blue\t2\t4`))).toEqual({ 'dark-blue': 3 });
+    expect(placesDuMoteur(releve(`${A_3}1798625483\tdark-blue\t2\t4\tpossi`))).toEqual({ 'dark-blue': 3 });
+    expect(placesDuMoteur(releve(`${A_3}# relevé\n\ndark-blue\t9\nx\tdark-blue\t2\tbeaucoup\tpossible\n`))).toEqual({ 'dark-blue': 3 });
+    const cle = 'moteur:\n  machines:\n    - { id: dark-blue, places: 6, lancer: "true", etat: "true" }\n';
+    expect(placesDuMoteur(releve(A_4 + MINI, cle))).toEqual({ 'dark-blue': 6, 'mini-blue': 2 });
+  });
+
+  it('voisin 1 : le moteur passe de trois places à quatre pendant que la salle tourne : deux relectures la suivent', () => {
+    const d = releve(A_3), s = suiviDesPlaces(() => placesDuMoteur(d));
+    expect(placesDe(DARK, s.places())).toBe(3);
+    appendFileSync(join(d, '.cadence', 'places-releve.tsv'), A_4);
+    expect([s.relire(), s.relire(), placesDe(DARK, s.places())]).toEqual([false, true, 4]);
+  });
+
+  it('voisin 2 : zéro place au moteur est zéro place sur la page, pas le creneaux de la clé salle:', async () => {
+    let max = 3;
+    const s = serveurSalle({ config: { port: 0, machines: [{ nom: 'big-blue', libelle: '', lire: 'local', creneaux: 3 }], sources: [], bloqueApresMin: 20 } as unknown as ConfigSalle,
+      dossiers: [], projets: [], env: {}, maintenant: () => T, lireProjets: () => [], lirePlaces: () => ({ 'big-blue': max }) });
+    fermer.push(s.fermer);
+    expect(s.relire().machines[0]!.creneaux).toBe(3);
+    max = 0; await s.relireProjets(); await s.relireProjets();
+    expect(s.relire().machines[0]!.creneaux).toBe(0);
+  });
+
+  it('voisin 3 : l’hôte ssh écrit avec son utilisateur (« sylva@mini-blue ») est la machine mini-blue du moteur', () => {
+    expect(placesDe({ nom: 'atelier', libelle: '', lire: 'ssh', hote: 'sylva@mini-blue', creneaux: 1 }, { 'mini-blue': 2 })).toBe(2);
+    expect(placesDe({ nom: 'atelier', libelle: '', lire: 'ssh', hote: 'sylva@autre', creneaux: 1 }, { 'mini-blue': 2 })).toBe(1);
+  });
+
+  it('voisin 4 : `cadence salle` lancée d’un dépôt qui a son plan et déclare salle: et moteur: sert les places de ce dépôt', async () => {
+    const d = dossier();
+    mkdirSync(join(d, '.cadence'));
+    writeFileSync(join(d, '.cadence', 'raf.yaml'), 'lots: []\n');
+    writeFileSync(join(d, 'cadence.yaml'), 'priority: [app]\nsalle: {machines: [{nom: tour, creneaux: 1}]}\nmoteur: {machines: [{id: tour, places: 4, lancer: lancer, etat: registre}]}\n');
+    const dit: string[] = [], io = { cwd: d, env: { HOME: d }, now: () => T, out: (t: string) => dit.push(t), err: (t: string) => dit.push(t) };
+    const fin = cmdSalle(['--port', '0'], io as never);
+    try {
+      await expect.poll(() => dit.join('\n'), { timeout: 15_000 }).toMatch(/http:\/\/127/);
+      const page = await fetch(`${/http:\/\/127\.0\.0\.1:\d+\//.exec(dit.join('\n'))![0]}flux`), lecteur = page.body!.getReader();
+      const vue = JSON.parse(new TextDecoder().decode((await lecteur.read()).value).replace(/^data: /, '')) as VueSalle;
+      await lecteur.cancel();
+      expect(vue.machines.map((m) => [m.nom, m.creneaux])).toEqual([['tour', 4]]);
+    } finally { process.emit('SIGTERM'); await fin; }
+  }, 30_000);
+});
+
+describe('revue de L1297 : une question se date de l’heure où elle a été posée, sur toute machine', () => {
+  type Machine = Omit<Partial<VueSalle['machines'][number]>, 'runs'> & { runs: Partial<RunSalle>[] };
+  const questions = (machines: Machine[], t: string | number): number => (etatsDeLaVue({ machines }, typeof t === 'number' ? t : Date.parse(t)) as { question: unknown[] }).question.length;
+  const Q = { statut: 'attend', raison: 'question posée' } as const;
+
+  it('Codex 1 : le lot clos le 29, la question du 28 : le fichier recopié le 30 ne la ramène pas', () => {
+    const compte = (dernier: string) => questions([{ runs: runsTranches([{ ...Q, projet: 'p', lot: 'L1', posee: '2026-12-28', dernier } as RunSalle], ['/p'],
+      () => new Map([['L1', { status: 'done', finished: '2026-12-29' }]]) as never, new Date('2026-12-30')) }], '2026-12-30');
+    expect(['2026-12-28', '2026-12-30'].map(compte)).toEqual([0, 0]);
+  });
+
+  it('sans heure de pose (état d’une version plus ancienne) rien n’est tranché : la question reste comptée', () => {
+    const runs = runsTranches([{ ...Q, projet: 'p', lot: 'L1', dernier: '2026-12-28' } as RunSalle], ['/p'], () => new Map([['L1', { status: 'done', finished: '2026-12-29' }]]) as never, new Date('2026-12-30'));
+    expect(runs[0]!.tranche).toBeUndefined();
+  });
+
+  it('voisin 5 : L1126/t1 posée le 10-12, dernier signe le 11, jour où le vrai plan du dépôt clôt L1126 : elle ne compte plus', () => {
+    const d = join(import.meta.dirname, '..'), lire = lecteurDePlans(), t = new Date('2026-12-12');
+    expect(lire(d)!.get('L1126')!.finished).toBe('2026-12-11'); // le vrai plan (.cadence/raf.yaml et son archive)
+    const q = { ...Q, projet: 'cadence', lot: 'L1126/t1', posee: '2026-12-10T18:12Z', dernier: '2026-12-11T08:30Z' } as RunSalle;
+    expect(questions([{ runs: runsTranches([q], [join(dossier(), 'cadence')], () => lire(d), t) }], +t)).toBe(0);
+  });
+
+  it('voisin 6 : la maquette attend depuis le 27, le lot est abandonné le 28, le journal réécrit le 29 : plus de demande de validation', () => {
+    const d = dossier(), repo = projet(d, 'app'), journal = join(d, 'journal'), t = new Date('2026-12-30');
+    writeFileSync(journal, '');
+    const f = etatRun(d, { id: 'r', repo, lot: 'L9', etat: 'attente', debut: '2026-12-27', maquette: { etat: 'soumise' }, travail: [{ debut: '2026-12-27', fin: '2026-12-27T12:00Z' }], journal });
+    utimesSync(f, new Date(2026, 11, 27, 14), new Date(2026, 11, 27, 14)); utimesSync(journal, new Date(2026, 11, 29, 14), new Date(2026, 11, 29, 14));
+    const lus = lire(d, t);
+    expect(lus.map((r) => [r.statut, r.posee, r.dernier.slice(0, 10)])).toEqual([['attend', '2026-12-27T12:00Z', '2026-12-29']]);
+    expect(questions([{ runs: lus }], +t)).toBe(1); // lot ouvert : elle compte
+    expect(questions([{ runs: runsTranches(lus, [repo], () => new Map([['L9', { status: 'dropped', finished: '2026-12-28' }]]) as never, t) }], +t)).toBe(0);
+  });
+
+  it('voisin 7 : fini à midi sur A, la copie de B en question depuis 9 h porte un fichier de 13 h : la question ne compte pas', async () => {
+    const t = new Date('2026-12-30T14:00Z'), r = { id: 'r', projet: 'p', lot: 'L1', debut: '2026-12-30T08:00Z', etapes: [] };
+    const vue = async (b: Partial<RunSalle>) => {
+      const s = serveurSalle({ config: { port: 0, machines: ['a', 'b'].map((nom) => ({ nom, libelle: '', lire: 'fichier', fichier: nom })), sources: [], bloqueApresMin: 20 } as unknown as ConfigSalle,
+        dossiers: [], projets: [], env: {}, maintenant: () => t, lireDistante: async (m) => ({ lu: t.toISOString(), runs: [{ ...r, machine: m.nom,
+          ...(m.nom === 'a' ? { statut: 'fini', raison: 'intégré', fin: '2026-12-30T12:00Z', dernier: '2026-12-30T12:00Z' } : { ...Q, ...b }) } as RunSalle] }) });
+      fermer.push(s.fermer);
+      await s.relireDistantes();
+      return questions(s.relire().machines, +t);
+    };
+    expect(await vue({ posee: '2026-12-30T09:00Z', dernier: '2026-12-30T13:00Z' })).toBe(0);
+    expect(await vue({ posee: '2026-12-30T12:30Z', dernier: '2026-12-30T11:00Z' })).toBe(1); // posée après la fin que A note : c'est A qui est en retard
+  });
+
+  it('Codex 2 : la question du 4-12, périmée, ne revient pas quand sa machine est figée, ni quand elle est relue', () => {
+    const q = { ...Q, posee: '2026-12-04', dernier: '2026-12-04' };
+    expect([undefined, '2026-12-30T12:00Z', undefined].map((figeDepuis) => questions([{ ...(figeDepuis ? { figeDepuis } : {}), runs: [q] }], '2026-12-30T12:10Z'))).toEqual([0, 0, 0]);
+  });
+
+  it('voisin 8 : une machine ssh hors ligne depuis une minute ne ramène pas sa question de vingt jours ; celle d’hier reste', () => {
+    const portable = (posee: string): Machine => ({ nom: 'portable', lire: 'ssh', lu: '2026-12-30T09:00Z', erreur: 'hors ligne', runs: [{ ...Q, posee, dernier: posee }] });
+    expect(['2026-12-10', '2026-12-29'].map((posee) => questions([portable(posee)], '2026-12-30T09:01Z'))).toEqual([0, 1]);
+  });
+
+  it('voisin 9 : une maquette passe 14 jours sur une machine déjà figée : elle sort du compteur', () => {
+    const v: Machine[] = [{ figeDepuis: '2026-12-30T10:00Z', runs: [{ statut: 'attend', raison: 'maquette à valider', posee: '2026-12-16T12:00Z', dernier: '2026-12-16T12:00Z' }] }];
+    expect([11, 13].map((h) => questions(v, Date.UTC(2026, 11, 30, h)))).toEqual([1, 0]);
+  });
+
+  it('voisin 10 : la question périmée d’une machine figée ne revient pas quand le run qui a relancé son lot sort de la vue', () => {
+    const q = { ...Q, id: 'a', projet: 'p', lot: 'L5', debut: '2026-12-09', posee: '2026-12-10', dernier: '2026-12-10' };
+    const b = { id: 'b', projet: 'p', lot: 'L5', statut: 'fini', debut: '2026-12-28', fin: '2026-12-28T12:00Z' } as const;
+    expect([[b], []].map((runs, i) => questions([{ nom: 'A', figeDepuis: '2026-12-26', runs: [q] }, { nom: 'B', runs }], Date.UTC(2026, 11, 28 + i, 13)))).toEqual([0, 0]);
+  });
 });
 
 describe('L1297 (5) : un nom de lot n’est pas réduit à « … » quand la place existe', () => {

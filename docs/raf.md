@@ -456,7 +456,9 @@ is done. On 2026-11-17, seven monthly updates were closed by `raf done`: they st
   to do again.
 - **Putting cadence in service** ([how](fonctionnement.md#3-putting-cadence-itself-in-service)): the commits of an ended pass are served like those of a
   `done` lot, also after `raf drop`; commits of the current pass, and of a pass given up, block.
-- **What waits for the lot** (`gate:`, an open issue it cites, the unpublished lots) takes a pass done as `done`.
+- **What waits for the lot** (`gate:`, the unpublished lots) takes a pass done as `done`. An open issue the lot cites does not: the lot is never `done`,
+  so `lead tour` never proposes to close that issue, since the lot's id in the changelog and `last:` do not tell whether the pass that cites it is done or
+  published. `cadence release` still prints its `gh issue close` command when the version cites the lot: check which pass it was before running it.
 - **`raf drop <id>`** is the only way to stop the recurrence.
 - **Counts** (progress of the tour, panel, `cadence projets`) leave recurring lots out, in whatever state.
 

@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "l'appliquer d'abord",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/horloge-machine.mjs:1"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "git am --3way",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/horloge-machine.mjs:1"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "sur une porte distante en plusieurs parties, l'alerte d'horloge est dite dès qu'un saut est vu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/verify/verify-gate.ts:538"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "",
       "citation": "AVANT le lancement de la partie suivante",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:475"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "",
       "citation": "test qui range dans une même liste les lancements et les messages",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:172"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "",
       "citation": "et vérifie leur ordre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:481"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "",
       "citation": "rouge avant",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:183"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "",
       "citation": "vert après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:481"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "",
       "citation": "pour la porte distante",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:475"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "",
       "citation": "ET la porte locale à plusieurs parties",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:199"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "",
       "citation": "Rien d'autre.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "tenu sauf une ligne : après git am --3way sur le main d'aujourd'hui, `node scripts/qualite.mjs --contre main` sortait rouge (v2/src/run/run.ts, cadence/max-len 1007 → 1011, dû au patch) ; l'import d'enBref est passé sur sa propre ligne (v2/src/run/run.ts:17), sans changement de comportement, sinon la porte build refusait le lot"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "",
       "citation": "hors du dépôt, lecture permise",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:169"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "",
       "citation": "rien d'autre de cette revue n'est à corriger",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:461"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "",
       "citation": "Le plus petit changement qui corrige",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/verify/verify-gate.ts:538"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "",
       "citation": "tests ciblés seulement",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:199"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/raf.yaml:7215"
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "(1)",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:169"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "(1)",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:169"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "(2)",
       "citation": "aucun état déduit d'un texte libre par motif : lire un champ fixe",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le diff ne lit aucun état dans un texte libre (le test lit un journal qu'il écrit lui-même, lignes fixes)"
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "(2)",
       "citation": "sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun état à lire dans ce diff"
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "(3)",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1127.json"
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "(4)",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : ce diff n'ajoute ni ne change aucun message qui conseille une commande (l'alerte existante est inchangée)"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "(5)",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/verify/verify-gate.ts:538"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "(5)",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune décision du lead ne manque (le plafond de 400 lignes de verify-gate.ts n'est pas dépassé : changement à lignes de code constantes)"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "",
       "citation": "à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:461"
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "(a)",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:475"
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "(b)",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/porte.md:155"
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "(b)",
       "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/remote-gate.md:167"
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "(c)",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:461"
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "(c)",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/verify/verify-gate.ts:538"
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "(d)",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : `avant` relit les sauts de la veille à chaque commande, aucune valeur n'est gardée entre lecture et usage dans ce diff"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "(e)",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:475"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "(e)",
       "citation": "il ne doit ni accuser une cause voisine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:481"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "(e)",
       "citation": "ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:481"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "(f)",
       "citation": "Casser exprès le code visé et vérifier que le test passe au rouge",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:203"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "(g)",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun message de refus ou de remède ajouté ou changé"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "(g)",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun message ne cite de commande dans ce diff"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "(h)",
       "citation": "jouer deux reformulations et des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun appariement de textes ajouté dans le code ; le test compare une liste exacte"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "(i)",
       "citation": "citer pour chaque critère retiré de la note du lot la ligne du plan ou du brief du lead qui le retire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun critère retiré"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "(i)",
       "citation": "sans cette ligne, garder le critère",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:183"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "(j)",
       "citation": "cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1127.json"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "",
       "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:461"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:461"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:461"
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:461"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : la relecture a rendu 0 défaut"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : 0 défaut à corriger"
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:461"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:461"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:461"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "title",
       "citation": "Porte : détecter une horloge instable avant les tests",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/verify/verify-gate.ts:538"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "title",
       "citation": "le dire en clair",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:183"
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "title",
       "citation": "aucune porte rouge pour cause d'horloge non",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "mesure d'usage, non mesurable dans ce run : à relever sur les portes rouges suivantes (aucune porte rouge pour cause d'horloge non nommée)"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "notes, 2026-12-30",
       "citation": "seul le DÉFAUT 1 de Codex",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/verify/verify-gate.ts:538"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "notes, 2026-12-30",
       "citation": "DÉFAUT 2 (saut d'exactement 200 ms) hors du lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/horloge-machine.mjs:33"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "Second avis Codex, DÉFAUT 1",
       "citation": "- où : src/verify/verify-gate.ts:536",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/verify/verify-gate.ts:538"
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "Second avis Codex, DÉFAUT 1, scénario",
       "citation": "l’horloge saute pendant les tests du backend et les tests du frontend démarrent avant l’alerte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:475"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "Second avis Codex, DÉFAUT 1, sortie observée",
       "citation": "`pytest → saut +2400 ms → vitest → alerte code 1`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:183"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "Second avis Codex, DÉFAUT 1, leçon",
       "citation": "Enregistrer dans une même liste les lancements de commandes et les messages reçus par l’utilisateur, puis vérifier leur ordre sur une porte distante",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:179"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "Second avis Codex, Piège",
       "citation": "`runGate` joue toutes les parties de `porte.test` dans une seule étape de `runSteps` (src/porte/gate-parts.ts:87-94)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/verify/verify-gate.ts:537"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "VERDICT final",
       "citation": "reproduire chacun par un test avant de corriger",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:475"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "VERDICT final",
       "citation": "un défaut hors lot ou antérieur se dit avec la preuve, sans le corriger ici",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/horloge-machine.mjs:33"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "Piège (première revue)",
       "citation": "toute ligne ajoutée par `jouerCommandes` (v2/src/run/rejeu.ts) doit donc venir avant elle",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/rejeu.ts:106"
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "en-têtes des trois commits",
       "citation": "From 643b0018f097da1dc293c0f85aa229a4ebbcd39e Mon Sep 17 00:00:00 2001",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/horloge-machine.mjs:1"
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": ".cadence/carte.md, section L1127",
       "citation": "Elle nomme l'horloge et ne change aucun verdict.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:479"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "test/horloge-machine-l1127.test.ts, « ce que la porte en dit »",
       "citation": "avant : au premier saut vu, une seule fois ; rouge : à chaque rouge ; rien sur une horloge stable",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:183"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": ".cadence/carte.md, section L1127, ligne « Revue »",
       "citation": "`tryRemote` dit l'alerte `avant` par `out` tout de suite, pas dans `lines` (tenues jusqu'au verdict)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/verify/verify-gate-remote.ts:80"
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": ".cadence/carte.md, section L1127, ligne « Revue »",
       "citation": "`tryRemote` attend `horloge.mesurer()` avant la première commande et après chacune (rejeux compris), donc avant `avant` et `rouge`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/verify/verify-gate-remote.ts:78"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "docs/remote-gate.md, « The clock of the host (L1127) »",
       "citation": "The line said before a command is printed at once, before the command starts on the",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/remote-gate.md:167"
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "docs/porte.md, « An unstable machine clock is named (L1127) »",
       "citation": "A jump of 200 ms or more is said before the next command, once, then next to every red",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/porte.md:155"
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": "changelog.d/L1127.md",
       "citation": "the line said before a command is printed before that command starts",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1127.md:8"
+      }
     },
     {
       "n": 72,
@@ -649,7 +862,10 @@
       "ou": "message du commit 643b0018f, Hypothèses",
       "citation": "verify-gate.ts est au plafond de 400 lignes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/verify/verify-gate.ts:538"
+      }
     },
     {
       "n": 73,
@@ -658,7 +874,10 @@
       "ou": ".cadence/carte.md, section L1127, ligne « Tests »",
       "citation": "un test ne dépend pas de l'horloge de la machine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/horloge-machine-l1127.test.ts:201"
+      }
     }
   ],
   "alertes": []

@@ -4,10 +4,10 @@
 // Mesures sur Claude Code 2.1.358 (docs/mesures/socle-run-2026-11-28.md, « L1312 ») : `--tools` ignore en silence un nom inconnu, d'où le refus d'ici ;
 // `--strict-mcp-config` ne laisse que les serveurs de `--mcp-config` ; l'identité d'un skill est le nom de son dossier, pas le `name:` de son en-tête.
 // JavaScript sans dépendance : scripts/regeneration.mjs (la validation de cadence.yaml, src et v2) et v2/src/run/run.ts l'importent.
-import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
+import { gitSpawnSync } from './git-tampon.mjs';
 
 /** Les outils de toute session de run. */
 export const OUTILS_DE_BASE = ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash', 'Agent'];
@@ -35,7 +35,7 @@ const json = (f) => (existsSync(f) ? analyser(readFileSync(f, 'utf8'), f) : {});
 /** Un fichier du dépôt tel qu'au commit donné : ce que la session change dans son worktree n'y entre pas. */
 function jsonDuCommit(cwd, commit, nom) {
   const git = (...a) => {
-    const r = spawnSync('git', a, { cwd, encoding: 'utf8' });
+    const r = gitSpawnSync(a, { cwd, encoding: 'utf8' });
     if (r.status !== 0) throw new Error(`git ${a[0]} de ${nom} au commit ${commit} : ${(r.stderr || r.error?.message || 'échec').trim()}`);
     return r.stdout;
   };

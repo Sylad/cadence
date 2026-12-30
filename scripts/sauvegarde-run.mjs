@@ -159,6 +159,9 @@ export function lancerEnveloppe(commande, args, o, delaiMs) {
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
   const [repo, lot, cible, moment] = process.argv.slice(2);
   if (!repo || !cible || !moment) { process.stderr.write('usage : sauvegarde-run.mjs <dépôt> <lot> <branche|ref> <moment>\n'); process.exit(2); }
+  // L1312 : le veilleur d'un run arrêté signale tous ses processus, celui-ci compris. L'arrêt par défaut perdait la sauvegarde en cours et laissait son
+  // dossier temporaire ; avec un écouteur, elle finit (quelques appels de git) dans la grâce laissée avant SIGKILL (3 s).
+  for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => {});
   let ligne;
   try { ligne = sauverTravail(repo, { lot, moment, branche: cible !== 'ref' }).ligne; } catch (err) { ligne = `sauvegarde du travail (${moment}) : erreur, rien n'est commité (${err.message})`; }
   process.stderr.write(`${ligne}\n`);

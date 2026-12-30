@@ -139,6 +139,21 @@ describe('le commit de sauvegarde (L1227)', () => {
     expect(existsSync(verrou)).toBe(true); // le verrou de la session n'est pas touché
   });
 
+  it.each(['TERM', 'INT', 'HUP'])('SIG%s reçu pendant la sauvegarde (le veilleur arrête les processus du run) : elle finit, et ne laisse pas son dossier temporaire (L1312)', (sig) => {
+    const repo = depot(), tmp = dossierTemp('sauvegarde-tmp-'), bin = dossierTemp('sauvegarde-git-');
+    writeFileSync(join(repo, 'neuf.txt'), 'n\n');
+    // Un git en tête du PATH signale le script au moment de write-tree : son dossier temporaire existe, le commit n'est pas encore fait.
+    const vrai = execFileSync('bash', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+    writeFileSync(join(bin, 'git'), `#!/bin/bash\nif [ "$1" = write-tree ]; then kill -${sig} $PPID; fi\nexec ${vrai} "$@"\n`); chmodSync(join(bin, 'git'), 0o755);
+    const script = join(import.meta.dirname, '..', '..', 'scripts', 'sauvegarde-run.mjs');
+    const r = spawnSync(process.execPath, [script, repo, 'L284', 'branche', 'avant SIGTERM'],
+      { encoding: 'utf8', env: { ...process.env, TMPDIR: tmp, PATH: `${bin}:${process.env.PATH ?? ''}` } });
+    expect(readdirSync(tmp)).toEqual([]);
+    expect([r.signal, r.status]).toEqual([null, 0]);
+    expect(r.stderr).toMatch(/^sauvegarde du travail \(avant SIGTERM\) : commit [0-9a-f]{12} sur HEAD \(1 fichier\(s\)\)\n$/);
+    expect(git(repo, 'show', '--name-only', '--format=', 'HEAD')).toBe('neuf.txt');
+  });
+
   it('un dépôt sans commit : la sauvegarde est le premier commit', () => {
     const repo = join(dossierTemp('sauvegarde-vide-'), 'p'); mkdirSync(repo); git(repo, 'init', '-q');
     writeFileSync(join(repo, 'f.txt'), 'f\n');

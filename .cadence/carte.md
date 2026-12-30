@@ -454,6 +454,17 @@
 - Défaut : min(8G, 50 %) — `8G` sur une machine de 16 Go ou plus, sinon `50%` (syntaxe systemd). Octets acceptés en nombre YAML. Décision : la CI locale, le déploiement et les vérifications de `cadence deliver` ne sont pas plafonnés, dit dans docs/config.md.
 - Tests : test/plafond-memoire-l1056.test.ts, test/plafond-memoire-r2-l1056.test.ts, v2/test/run-plafond-memoire-l1056.test.ts, v2/test/run-plafond-memoire-r2-l1056.test.ts (dépassements réels à 64M, bornés à 300 Mo, sautés sans systemd utilisateur).
 
+## La suite ne dépend ni de l'horloge ni de la vitesse de la machine (L1301)
+
+- `test/horloge-stable.mjs` remplace `suivreHorloge` (seul point de passage des avis d'horloge) dans toute la suite : en processus (`test/setup-env.ts`,
+  `v2/test/setup-home.ts`), dans le paquet jetable (`test/global-setup.ts`), dans un fils lancé depuis les sources (`v2/test/fond/ts.mjs`). Aucun réglage du
+  produit. Un test qui juge la veille elle-même : `vi.unmock('../scripts/horloge-machine.mjs')`.
+- Fichiers temporaires : un test ne liste jamais `tmpdir()` avec un préfixe partagé, il lance sa commande par `sousTempDir` (`test/sondes-tmp-l778.ts`).
+- Deux dépôts qui doivent partager un sha : l'un cloné de l'autre, jamais deux suites de commits faites « dans la même seconde ».
+- Salle : une position pendant un trajet se lit à un instant posé (`auRendu`, `test/salle-mouvement-l1126.test.ts`), après un trajet par `auRepos`
+  (`test/salle-navigateur.ts`), jamais après un délai fixe ni image par image.
+- `scripts/npm-ci-garde.mjs` : écouteurs de signaux, puis marque, puis npm, dans cet ordre.
+
 ## Horloge de la machine surveillée pendant une porte (L1127)
 
 - `scripts/horloge-machine.mjs` : `veillerHorloge()` (Worker, mesure tous les 100 ms, heure murale contre `hrtime` ; un fil à part car la porte du run bloque le sien en `spawnSync`), `suivreHorloge(qui, veille)` → `avant(out)` / `rouge()` / `fin()`. Branché dans `playSteps` (src/verify/verify-gate.ts, copie, en place, `--tests`), `tryRemote` (src/verify/verify-gate-remote.ts : l'horloge de l'hôte, script sh par un ssh de plus, src/porte/remote-horloge.ts) et `jouerCommandes` (v2/src/run/rejeu.ts).

@@ -49,26 +49,14 @@ export const dueRecurring = (lots: Lot[], today: Day): Lot[] =>
 type Passage = Pick<Lot, 'every' | 'last' | 'passed'> & Partial<Pick<Lot, 'status' | 'started'>>;
 
 /**
- * Le lot vu par un geste qui le nomme (`raf done`, `raf review`, `raf commits`, la garde du push) : tant que son passage n'est pas ouvert par
- * `raf start`, ce qui a été écrit depuis la dernière clôture est le travail de ce geste, à relire comme celui de tout lot. Le tirage, lui, lit le
- * lot tel quel : ces commits ne le retiennent pas à l'échéance.
- */
-export function unopenedPass<L extends Passage>(lot: L): L {
-  if (lot.every === undefined || lot.status !== 'todo' || lot.last === undefined) return lot;
-  return { ...lot, status: 'doing', started: lot.last, ...(lot.passed ? { passed: { ...lot.passed, opened: undefined } } : {}) } as L;
-}
-
-/**
  * Le commit précède-t-il l'ouverture du passage suivant ? Lu dans les clés du plan, pas déduit de l'heure du commit : avant l'échéance (`last` +
- * `every`) tant que le lot est `todo`, avant l'instant du `raf start` (`passed.opened` ; à défaut, avant le jour `started`) quand il est `doing`. Faux sans passage fait (`last` absent) : il se livre comme celui d'un
+ * `every`) tant que le lot est `todo`, avant `started` quand il est `doing`. Faux sans passage fait (`last` absent) : il se livre comme celui d'un
  * lot `done`, même laissé sans revue par un `--force`.
  */
-export function commitBetweenPasses(lot: Passage, c: Pick<Commit, 'day' | 'authored'>): boolean {
+export function commitBetweenPasses(lot: Passage, c: Pick<Commit, 'day'>): boolean {
   if (lot.every === undefined || lot.last === undefined) return false;
   if (lot.status === 'todo') return diffDays(lot.last, c.day) < lot.every;
-  if (lot.status !== 'doing' || lot.started === undefined) return false;
-  const [written, opened] = [Date.parse(c.authored ?? ''), Date.parse(lot.passed?.opened ?? '')];
-  return Number.isNaN(written) || Number.isNaN(opened) ? c.day < lot.started : written < opened;
+  return lot.status === 'doing' && lot.started !== undefined && c.day < lot.started;
 }
 
 /**

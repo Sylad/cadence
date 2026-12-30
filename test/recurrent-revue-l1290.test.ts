@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { stringify } from 'yaml';
@@ -10,7 +10,7 @@ import { nextUp } from '../src/plan/audit.js';
 import { avisDeDemarrage } from '../src/plan/critere-ouvert-avis.js';
 import { quickwins } from '../src/plan/quickwins.js';
 import { readyFree } from '../src/plan/ready-free.js';
-import { commitOfPastPass, unopenedPass } from '../src/plan/recurring.js';
+import { commitOfPastPass } from '../src/plan/recurring.js';
 import { unpublished } from '../src/release/unpublished.js';
 import { cad, commit, depot, git, L746, L746_MORT, lePlan, lot, plan, suivant, texteDuPlan } from './recurrent-commun-l1290.js';
 import { tempDir } from './helpers.js';
@@ -96,48 +96,6 @@ describe('L1290 revue, défaut 1 — un commit écrit après raf done est du pas
     expect(unpublished(lePlan(dir), dir, '2027-01-05')).toMatchObject({ tag: 'v1.0.0', lots: ['L746'], oldest: { lot: 'L746', since: '2026-12-30' } });
   });
 
-  // Relecture de ce run (défaut 1) : le hook conseille « refait : raf done L746 » après un commit sur un lot en sommeil ; ce travail est à relire.
-  it('travail commité en avance, sans raf start : raf commits --revue le compte, raf done exige sa revue, la commande conseillée débloque', async () => {
-    const dir = projet(L746, 'reviewSince: 2026-10-03\n');
-    await cad(dir, DONE, 'done', 'L746');
-    commit(dir, 'chore(L746): janvier, en avance', '2027-01-20T10:00:00Z', 'a.txt');
-    expect((await cad(dir, '2027-01-20T10:00:01Z', 'hook', 'post-commit')).err).toContain('refait : raf done L746');
-    expect((await cad(dir, '2027-01-20T10:05:00Z', 'commits', 'L746', '--revue')).out).toContain('1 commit non revu');
-    const refus = await cad(dir, '2027-01-20T11:00:00Z', 'done', 'L746');
-    expect(refus.code).toBe(2);
-    expect(refus.err).toContain('L746 a 1 commit(s) : revue de code attendue avant done — raf review L746 "verdict"');
-    expect(L(dir).last).toBe('2026-12-30');
-    expect((await cad(dir, '2027-01-20T11:05:00Z', 'review', 'L746', 'conforme')).code).toBe(0);
-    expect((await cad(dir, '2027-01-20T11:10:00Z', 'done', 'L746')).out).toContain('L746 → todo, passage du 2027-01-20 fait — prochain dans 30 j');
-    // le tirage, lui, ne retient pas le lot pour ce commit : à l'échéance il est tiré
-    expect((await suivant(join(dir, '..'), '2027-02-19T09:00:00Z')).next).toMatchObject({ lot: 'L746' });
-  });
-
-  // Relecture de ce run (défaut 2) : la suite du passage clos et le raf start suivant le même jour — la borne est l'instant `passed.opened`.
-  it('voisin 1 le jour même : correctif à 16 h, raf start à 17 h, raf todo remet en attente ; un commit de 18 h est du passage ouvert', async () => {
-    const { dir } = await closPuisCorrige();
-    expect((await cad(dir, '2026-12-30T17:00:00Z', 'start', 'L746')).code).toBe(0);
-    expect(L(dir).passed).toEqual({ at: '2026-12-30T12:00:00.000Z', opened: '2026-12-30T17:00:00.000Z' });
-    expect((await cad(dir, '2026-12-30T17:05:00Z', 'commits', 'L746', '--revue')).out).not.toContain('commit non revu');
-    const remis = await cad(dir, '2026-12-30T17:10:00Z', 'todo', 'L746');
-    expect(remis.code, remis.err).toBe(0);
-    expect(L(dir).passed).toEqual({ at: '2026-12-30T12:00:00.000Z' });
-    await cad(dir, '2026-12-30T17:20:00Z', 'start', 'L746');
-    commit(dir, 'chore(L746): second passage', '2026-12-30T18:00:00Z', 'a.txt');
-    expect((await cad(dir, '2026-12-30T18:10:00Z', 'todo', 'L746')).err).toContain('L746 a 1 commit(s) qui le citent');
-  });
-
-  // Relecture de ce run (défaut 3) : la doc disait le second raf done refusé « unless a new pass was opened by raf start and has work ».
-  it('docs/raf.md : un second raf done le même jour n\'est refusé que lot encore todo et sans commit depuis ; rouvert par raf start, il passe', async () => {
-    const dir = projet(), doc = readFileSync(join(import.meta.dirname, '../docs/raf.md'), 'utf8').replace(/\n\s+/g, ' ');
-    await cad(dir, DONE, 'done', 'L746');
-    expect((await cad(dir, '2026-12-30T12:05:00Z', 'done', 'L746')).code).toBe(2);
-    await cad(dir, '2026-12-30T12:10:00Z', 'start', 'L746');
-    expect((await cad(dir, '2026-12-30T12:15:00Z', 'done', 'L746')).code).toBe(0);
-    expect(doc).toContain('A second `raf done` the same day, with the lot still `todo` and nothing committed for it since, is refused');
-    expect(doc).not.toContain('and has work');
-  });
-
   it('la règle, lue dans les clés du plan : avant l\'échéance (todo) ou avant started (doing) ; un --force sans revue garde ses commits à relire', () => {
     const clos = { every: 30, last: '2026-12-30', passed: { at: '2026-12-30T12:00:00.000Z' } } as const;
     const c = (authored: string) => ({ authored, day: authored.slice(0, 10) });
@@ -149,15 +107,6 @@ describe('L1290 revue, défaut 1 — un commit écrit après raf done est du pas
     expect(commitOfPastPass(force, c('2026-12-30T09:00:00Z'))).toBe(true);
     expect(commitOfPastPass(force, c('2026-12-30T10:00:00Z'))).toBe(false);
     expect(commitOfPastPass(force, c(SOIR))).toBe(true);
-    // démarré le jour même : l'instant du raf start (`passed.opened`) borne, pas le jour ; sans lui (démarrage sans heure), le jour `started`
-    const rouvert = { ...clos, passed: { ...clos.passed, opened: '2026-12-30T17:00:00.000Z' }, status: 'doing', started: '2026-12-30' } as const;
-    expect(commitOfPastPass(rouvert, c(SOIR))).toBe(true);
-    expect(commitOfPastPass(rouvert, c('2026-12-30T17:30:00Z'))).toBe(false);
-    expect(commitOfPastPass({ ...clos, status: 'doing', started: '2026-12-30' }, c(SOIR))).toBe(false);
-    // un geste qui nomme le lot pas encore rouvert (raf done, review, commits, push) : tout ce qui suit la clôture est son travail
-    expect(commitOfPastPass(unopenedPass({ ...clos, status: 'todo' }), c(SOIR))).toBe(false);
-    expect(commitOfPastPass(unopenedPass({ ...clos, status: 'todo' }), c('2026-12-30T11:00:00Z'))).toBe(true);
-    expect(unopenedPass(rouvert)).toBe(rouvert);
     // jamais fait, ou lot ordinaire : aucun passage clos
     expect(commitOfPastPass({ every: 30, status: 'todo' }, c(SOIR))).toBe(false);
     expect(commitOfPastPass({ last: '2026-12-30', status: 'todo' }, c(SOIR))).toBe(false);

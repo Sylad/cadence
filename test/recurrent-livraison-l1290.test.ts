@@ -65,18 +65,6 @@ describe('L1290 — le run d\'une récurrence relancée est du passage clos', ()
 describe('L1290 — livrer un passage clos', () => {
   const livrable = (dir: string, sha: string, base: string) => deliveryLots(lePlan(dir), dir, sha, base).map(({ blocking, state }) => ({ blocking, state }));
 
-  // Relecture de ce run (défaut 4) : passage redémarré le jour de sa clôture sans instant noté (`passed.opened` absent, démarrage hors raf start).
-  it('un commit d\'avant la clôture, le lot redémarré le jour même sans heure de démarrage : il se livre comme du passage clos', async () => {
-    const dir = projet(), base = git(dir, 'rev-parse', 'HEAD');
-    const sha = commit(dir, 'chore(L746): dépendances', '2026-12-30T10:00:00Z', 'a.txt');
-    await cad(dir, DONE, 'done', 'L746');
-    await cad(dir, APRES, 'start', 'L746');
-    writeFileSync(join(dir, '.cadence/raf.yaml'), texteDuPlan(dir).replace(/, opened: [^ }]+/, ''));
-    expect(lePlan(dir).lot('L746')).toMatchObject({ status: 'doing', started: '2026-12-30', passed: { at: '2026-12-30T12:00:00.000Z' } });
-    expect(lePlan(dir).lot('L746').passed?.opened).toBeUndefined();
-    expect(livrable(dir, sha, base)).toEqual([{ blocking: false, state: 'passage du 2026-12-30 terminé' }]);
-  });
-
   it('raf done puis le commit code + plan : la livraison passe, le post-commit ne redemande pas raf done', async () => {
     const dir = projet(), base = git(dir, 'rev-parse', 'HEAD');
     await cad(dir, '2026-12-30T09:00:00Z', 'start', 'L746');

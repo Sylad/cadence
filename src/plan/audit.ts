@@ -15,7 +15,7 @@ import { findAcceptation } from '../acceptation/accept.js';
 import { reglesDuLotPourBrief } from '../acceptation/accept-regles.js';
 import { gapMessage, lotDocSyncGaps } from '../docsync/docsync.js';
 import { type Entry, loadEntries, newsIssues, PUBLIC_TITLE_DEFAULT, publicTitleTooLong, reusedNewsTitle } from '../news/news.js';
-import { commitBetweenPasses, commitOfPastPass, isDormant, isRecurring, passDone, unopenedPass } from './recurring.js';
+import { commitBetweenPasses, commitOfPastPass, isDormant, isRecurring, passDone } from './recurring.js';
 import { resourceIssues } from './resources.js';
 import { windowIssues } from './plan-window.js';
 import { isFragmentPath } from '../news/changelog-fragments.js';
@@ -295,8 +295,7 @@ export function workCommits(plan: Plan, root: string, commits: Commit[]): Commit
 
 /** Commits liés à un lot, du plus récent au plus ancien, avant tout tri : commits de plan et d'avant l'adoption compris. */
 function lotCommits(plan: Plan, root: string, lotId: string): Commit[] {
-  // Un geste qui nomme un lot récurrent pas encore rouvert lit tout ce qui suit sa dernière clôture (`unopenedPass`, L1290).
-  return linkCommits(plan.lots().map((l) => (l.id === lotId ? unopenedPass(l) : l)), planCommits(plan, root), plan.refs).byLot.get(lotId) ?? [];
+  return linkCommits(plan.lots(), planCommits(plan, root), plan.refs).byLot.get(lotId) ?? [];
 }
 
 /**

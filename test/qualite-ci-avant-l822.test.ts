@@ -58,6 +58,15 @@ describe('L822 — le cliquet de la CI compare au dernier état vérifié', () =
     expect(r.appels).toContain(".workflow_runs[].head_sha");
   });
 
+  it('sur un tag (L1305, appelé par publish.yml) : les runs lus sont ceux de la branche par défaut, une branche nommée comme un tag garde les siens', () => {
+    const d = depot();
+    d.pousser('empire et relève', empireEtReleve);
+    const r = jouer(d.dir, [d.avant], PIRE, 'v1.2.4', '', {}, 'tag');
+    expect(r.code).toBe(1);
+    expect(r.appels).toContain('runs?branch=main&status=success');
+    expect(jouer(d.dir, [d.avant], PIRE, 'v1.2.4').appels).toContain('runs?branch=v1.2.4&status=success');
+  });
+
   it('rafale annulée (revue r1, M1) : le push A relève la base, son run est annulé, le push B est propre → rouge contre le dernier run vert, d\'avant A', () => {
     const d = depot();
     const a = d.pousser('A : empire et relève', empireEtReleve); // run annulé par cancel-in-progress : jamais vert

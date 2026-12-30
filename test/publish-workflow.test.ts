@@ -227,7 +227,7 @@ describe('doublon de run pour un même tag (L64)', () => {
   });
 
   describe('npm publish perd la course contre la propagation du registre', () => {
-    const publish = workflow.match(/- name: Publier sur npm\n\s+if:[^\n]*\n\s+run: \|\n((?:\s{10}.*\n|\n)+)/)?.[1];
+    const publish = workflow.match(/- name: Publier sur npm\n\s+if:[^\n]*\n\s+env:\n[^\n]*\n\s+run: \|\n((?:\s{10}.*\n|\n)+)/)?.[1];
 
     // Exécute le script de l'étape avec un faux `npm publish` : sortie et code donnés.
     const runPublish = (npmPublish: { out: string; code: number }) => {

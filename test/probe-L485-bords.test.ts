@@ -1,8 +1,6 @@
-import { execFile, spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { claudeConfigDir } from '../src/session-claude/launch.js';
 
@@ -45,15 +43,4 @@ describe('L485 — fonctions retirées', () => {
     const restes = fichiers('src').filter((f) => f.endsWith('.ts') && !f.endsWith('session-claude/launch.ts') && /CLAUDE_CONFIG_DIR\s*\|\|/.test(lire(f)));
     expect(restes).toEqual([]);
   });
-});
-
-describe('L485 — cliquet', () => {
-  // le clone de la CI (actions/checkout) n'a pas de branche locale main : la base est alors origin/main, comme tests.yml
-  const base = ['main', 'origin/main'].find((ref) => spawnSync('git', ['rev-parse', '--verify', '--quiet', ref], { cwd: root }).status === 0);
-  // L1000 : attendu sans bloquer le worker (execFile, pas execFileSync) : le cliquet sur tout le dépôt dure 2 à 3 min sous charge, et un bloc
-  // synchrone de plus de 60 s fait expirer l'appel « onTaskUpdate » de vitest (erreur non gérée qui rougit la porte sans nommer de test).
-  it.skipIf(!base)('node scripts/qualite.mjs --contre main passe', async () => {
-    const { stdout } = await promisify(execFile)('node', ['scripts/qualite.mjs', '--contre', base!], { cwd: root, encoding: 'utf8' });
-    expect(stdout).toBeTypeOf('string');
-  }, 300000);
 });

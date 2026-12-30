@@ -198,7 +198,8 @@ The baseline is also the project's list of cleanups: each cleanup lot is measure
   build runs before the tests ([porte.md](porte.md)); a worse measure hands the lot back as a « build » finding,
   and the session is told the exact command.
 - **The CI**: `.github/workflows/tests.yml` runs `npm run qualite -- --contre <the last verified commit>` after the typecheck (the checkout is
-  full-depth, tags included), and `prepublishOnly` runs it too. On a push to `main`, `origin/main` is the pushed commit itself: `--contre origin/main`
+  full-depth, tags included), and `prepublishOnly` runs it too (in `publish.yml`, only when the CI is not already green on that code, L1305). It is no longer played inside
+  vitest. On a push to `main`, `origin/main` is the pushed commit itself: `--contre origin/main`
   compared the baseline to itself, and a worse measure committed with its baseline raised by hand passed (issue #72, L822). The commit before
   the push (`github.event.before`, the [analyse recipe](analyse.md#the-ci-recipe)) is not enough here: the workflow cancels a run when the next push
   arrives (`cancel-in-progress`), so a push A that raises the baseline, cancelled, then a clean push B compared to A's tip passed; a red run followed

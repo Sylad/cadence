@@ -143,6 +143,8 @@
     "scripts/ecriture.d.mts",
     "scripts/lot-de-config.mjs",
     "scripts/lot-de-config.d.mts",
+    "scripts/contenu-code.mjs",
+    "scripts/contenu-code.d.mts",
     "scripts/verdicts-porte.mjs",
     "scripts/verdicts-porte.d.mts",
     "scripts/etapes-porte.mjs",

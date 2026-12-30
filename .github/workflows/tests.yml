@@ -1,10 +1,12 @@
-# Diagnostic de la suite sur le runner GitHub, sans rien publier : même image, Node 22 (le minimal, engines.node) et Node 24 (celui de publish.yml), même identité git
-# et même npm ci que le job de publish.yml. Lancement à la main (workflow_dispatch), par un push sur une branche diag/** ou sur main (L446) :
-# chaque run part d'un checkout neuf, sans fichier non suivi, ce que les arbres locaux et les copies de la porte ne sont jamais.
+# La suite sur le runner GitHub, sans rien publier : même image, même identité git et même npm ci que le job de publish.yml. Node 24 (celui de publish.yml)
+# à chaque push sur main (L446) ou une branche diag/** ; Node 22 (le minimal, engines.node) sur un tag v* seulement, où publish.yml appelle ce workflow
+# (workflow_call) et attend son vert avant npm, et avec Node 24 dans un lancement à la main (workflow_dispatch) (L1305). `cadence release` exige ce run vert sur
+# le code qu'elle publie (src/release/release-ci-main.ts). Chaque run part d'un checkout neuf, sans fichier non suivi, ce que les arbres locaux et les copies de la porte ne sont jamais.
 name: tests
 
 on:
   workflow_dispatch:
+  workflow_call:   # publish.yml, sur un tag v*
   push:
     branches: [main, 'diag/**']
 
@@ -27,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [22, 24]
+        node: ${{ fromJSON(github.ref_type == 'tag' && '[22]' || github.event_name == 'workflow_dispatch' && '[22, 24]' || '[24]') }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -81,7 +83,7 @@ jobs:
 
       # Garde-fous de qualité (L462) : rien ne doit empirer par rapport à qualite-baseline.json, et la base ne peut pas dépasser celle du départ (docs/qualite.md).
       # Le départ est le DERNIER ÉTAT VÉRIFIÉ (L822, issue #72) : le dernier commit de cette branche, ancêtre strict de HEAD, dont un run de ce workflow a été
-      # vert. Ni origin/main (sur un push à main, c'est le commit poussé : la base comparée à elle-même), ni d'abord github.event.before : un run annulé par la
+      # vert (sur un tag, qui n'a pas de runs à lui : celui de la branche par défaut, L1305). Ni origin/main (sur un push à main, c'est le commit poussé : la base comparée à elle-même), ni d'abord github.event.before : un run annulé par la
       # concurrence ci-dessus ou rouge laisse sa pointe non vérifiée, et le push suivant, comparé à elle, laisserait passer une base relevée par elle.
       # Replis quand l'API ne rend aucun run vert ancêtre de HEAD (panne, branche neuve, historique réécrit) : la branche par défaut pour une autre branche ;
       # pour la branche par défaut, la plage poussée (github.event.before, s'il est un ancêtre strict de HEAD), sinon le parent ; sans parent, la base seule.
@@ -97,7 +99,9 @@ jobs:
         run: |
           TETE=$(git rev-parse HEAD)
           AVANT=""
-          if VERTS=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=100" --jq '.workflow_runs[].head_sha'); then CAUSE="aucun run vert de $GITHUB_REF_NAME n'est un ancêtre de HEAD"
+          BRANCHE=$GITHUB_REF_NAME
+          if [ "$GITHUB_REF_TYPE" = tag ]; then BRANCHE=$DEFAUT; fi
+          if VERTS=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?branch=$BRANCHE&status=success&per_page=100" --jq '.workflow_runs[].head_sha'); then CAUSE="aucun run vert de $BRANCHE n'est un ancêtre de HEAD"
           else VERTS=""; CAUSE="l'API des runs n'a pas répondu (gh api en échec)"; fi
           for s in $VERTS; do
             if [ "$s" != "$TETE" ] && git merge-base --is-ancestor "$s" HEAD 2>/dev/null; then AVANT=$s; echo "Dernier run vert : $s"; break; fi
@@ -110,14 +114,26 @@ jobs:
           fi
           echo "Cliquet contre ${AVANT:-la base seule, sans commit plus ancien}"
           npm run qualite -- ${AVANT:+--contre "$AVANT" --plage}
-      - run: npm test
 
-      # La suite est jouée une fois par version de Node, par `npm test` ci-dessus (L834). L'étape suivante contrôle le paquet que
+      # L1305 : le commit de version poussé sur main n'a que ses fichiers de version de plus que le commit de code que la CI a déjà joué en entier ; la suite n'y est
+      # pas rejouée, sur preuve seulement (scripts/suite-verte.mjs) : HEAD porte son tag v*, et un run vert de ce workflow a le même contenu de code. Tout autre
+      # push la joue ; sur un tag (Node 22) et à la main, elle l'est toujours. Dans le doute (API en panne), elle est jouée.
+      - name: La suite est-elle déjà verte sur ce code
+        id: suite
+        if: github.event_name == 'push' && github.ref_type != 'tag'
+        env:
+          DEFAUT: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/suite-verte.mjs
+      - run: npm test
+        if: steps.suite.outputs.verte != 'true'
+
+      # La suite est jouée une fois au plus par job, par `npm test` ci-dessus (L834). L'étape suivante contrôle le paquet que
       # publish.yml enverrait (liste des fichiers de `files`, archive, métadonnées) sans rejouer prepublishOnly (typecheck, cliquet
       # et suite, déjà joués ci-dessus) : --ignore-scripts. dist/ et v2/dist/ sont ceux que `npm ci` a construits (prepare).
       # Jusqu'à L834 la suite était rejouée ici, dans le cycle de `npm publish` (L224, diagnostic d'un run rouge de publish.yml) :
       # ce rejeu reste fait avant chaque version par `cadence release` (prepublishOnly en clone neuf, puis npm pack et fumée du
-      # paquet installé), et par publish.yml lui-même (docs/releasing.md).
+      # paquet installé), et par publish.yml seulement quand la CI n'est pas verte sur le même code (L1305, docs/releasing.md).
       # Un commit hors release porte une version déjà publiée : npm refuse alors le dry-run par « You cannot publish over the previously
       # published versions ». Ce seul refus, lu sur une ligne d'erreur de npm comme dans publish.yml, est toléré ; tout autre échec reste rouge.
       - name: Paquet sous npm publish --dry-run

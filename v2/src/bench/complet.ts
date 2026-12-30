@@ -1,5 +1,5 @@
 // Le banc complet, court avec juges puis chaque séquence, cadence-run contre A ; ses rouges lèvent les alertes de la garde.
-// Il ne tourne pas à heure fixe : seule la porte de publication le demande (verifier-publication, cadence release), une fois par version de v2.
+// Il ne tourne pas à heure fixe : seul verifier-publication le demande, une fois par version de v2 (cadence release ne le lit plus, L1305).
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Io } from '../io.js';

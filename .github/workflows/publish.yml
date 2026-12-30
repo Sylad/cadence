@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write   # crée la release GitHub avec la section du CHANGELOG
+  actions: read     # lit les runs verts de tests.yml (L1305)
   id-token: write   # jeton d'identité GitHub, échangé contre un droit de publication par npm
 
 # Un seul run à la fois par ref : un doublon (vécu sur v0.10.0, deux runs à 2 s d'écart) attend le premier
@@ -20,7 +21,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # L1305 : la suite sous Node 22 (engines.node), jouée sur le tag seulement ; rien ne part sur npm avant son vert.
+  node-minimal:
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/tests.yml
+
   publish:
+    needs: node-minimal
     runs-on: ubuntu-latest
     steps:
       # Le jeton en écriture ne reste pas dans .git/config, où npm ci et les scripts de build pourraient le lire ;
@@ -61,7 +70,7 @@ jobs:
           git config --global user.name "cadence-ci"
           git config --global user.email "cadence-ci@users.noreply.github.com"
 
-      # Les tests de cadence ref (lancés avant la publication) rendent de vrais PDF avec poppler et lisent leur texte avec tesseract : sans eux la suite est rouge et la version ne sort pas (ImageMagick y est un faux).
+      # Les tests de cadence ref (lancés avant la publication quand la CI n'est pas verte sur ce code) rendent de vrais PDF avec poppler et lisent leur texte avec tesseract : sans eux la suite est rouge et la version ne sort pas (ImageMagick y est un faux).
       - run: |
           sudo apt-get update
           sudo apt-get install -y poppler-utils tesseract-ocr
@@ -83,7 +92,17 @@ jobs:
             echo "$out"; exit 1
           fi
 
-      # prepublishOnly relance typecheck + qualité (cliquet) + tests, prepare construit dist/ : une suite rouge arrête tout.
+      # L1305 : la suite n'est pas rejouée si un run de tests.yml est vert sur le même contenu de code (scripts/suite-verte.mjs le prouve par l'API et par git).
+      - name: La CI est-elle verte sur ce code
+        id: suite
+        if: steps.registry.outputs.published != 'true'
+        env:
+          DEFAUT: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/suite-verte.mjs
+
+      # CI verte sur ce code : --ignore-scripts, dist/ est celui que `npm ci` vient de construire (prepare). Sinon prepublishOnly relance typecheck +
+      # qualité (cliquet) + tests, et prepare reconstruit dist/ : une suite rouge arrête tout.
       # Quand la version est déjà publiée, cette étape est sautée : ni typecheck, ni cliquet, ni tests ne tournent dans ce run
       # (le run qui a publié les a passés), et la release ci-dessous peut être créée sans suite exécutée.
       # Le registre peut encore répondre E404 juste après une publication (cache) : un conflit de publication
@@ -91,9 +110,13 @@ jobs:
       # prepublishOnly peut citer ces mots sans être un conflit) veut dire « déjà publiée », pas « échec ».
       - name: Publier sur npm
         if: steps.registry.outputs.published != 'true'
+        env:
+          SUITE_VERTE: ${{ steps.suite.outputs.verte }}
         run: |
           v="${GITHUB_REF_NAME#v}"
-          if out="$(npm publish --access public --provenance 2>&1)"; then
+          sans=()
+          if [ "$SUITE_VERTE" = true ]; then sans=(--ignore-scripts); fi
+          if out="$(npm publish --access public --provenance "${sans[@]}" 2>&1)"; then
             echo "$out"
           else
             echo "$out"

@@ -24,7 +24,7 @@ cadence-run-perimetre:
 - La consigne fait partie du brief, donc de l'empreinte du bras (`empreinte_bras`) : un bras avec et un bras sans ne passent jamais
   pour identiques.
 - `perimetre: true` est la seule valeur permise. Toute autre valeur (`oui`, `false`, vide) fait refuser `bras.yaml`, avec le nom du
-  bras et la valeur. `bench statut` et `bench verifier-publication` (donc `cadence release`) disent ce refus, au lieu d'un « il faut
+  bras et la valeur. `bench statut` et `bench verifier-publication` disent ce refus, au lieu d'un « il faut
   le banc complet vert » sans cause. Les passages le disaient déjà : `bench court` (le premier du banc complet) refuse avec ce message,
   et `bench sequence` aussi.
 - `bench statut` et `bench verifier-publication` lisent `bras.yaml` une seule fois : les modèles du verdict et la ligne de refus

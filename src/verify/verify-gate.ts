@@ -20,6 +20,7 @@ import { gateLabel, gateReplayable, gateUnnamed, replayGate, runGate, type GateT
 import { git, gitFailure } from '../porte/worktree.js';
 import { copyGateDeps } from './verify-gate-copie.js';
 import { avantLaPorte } from './verify-gate-avant.js';
+import { sansSuiteDejaVerte } from './suite-verdict.js';
 import { watchGateTree } from './verify-gate-sentinelle.js';
 import type { MachineDePorte } from '../lead/lancement.js';
 import { tryRemote } from './verify-gate-remote.js';
@@ -205,7 +206,8 @@ function mainTreeMoved(repo: string, sha: string): string | null {
  * (scripts/workers-charge.mjs, dit en une ligne avant les étapes) ;
  * le délai de chaque commande (GATE_TIMEOUT_MS pour la part pleine) est allongé d'autant, quatre fois au plus ;
  * sans elle le rejeu `--maxWorkers=$CADENCE_TEST_WORKERS` de `porte.testReplay` sortirait en erreur et ne prouverait rien.
- * La porte est toujours jouée, jamais reprise d'un verdict au même sha.
+ * La porte est toujours jouée, jamais reprise d'un verdict au même sha ; seule sa suite est sautée quand le clone neuf de `cadence release` l'a jouée,
+ * verte, sur le même contenu (L1305, src/verify/suite-verdict.ts).
  * Une seule porte locale à la fois par dépôt (L934, verrou `GATE_LOCK` de l'état commun aux worktrees) : une seconde, lancée pendant qu'une première
  * tourne, est refusée en code 2 sans rien jouer ni noter, et la sortie nomme celle qui tourne. Les portes jouées sur l'hôte (`gate.host`) n'en prennent pas.
  * Le verdict (0 ou 1, pas 2) est noté par sha dans l'état partagé du dépôt
@@ -326,7 +328,7 @@ async function playGate(ctx: GateCtx): Promise<number> {
   // Rien à rejouer, la parité porte ↔ CI, une acceptation scellée par la session qui code (L990) : dits avant de jouer.
   const avant = avantLaPorte({ repo: ctx.repo, sha: ctx.sha, config: ctx.config, steps: allSteps.length, out: ctx.out });
   if (avant !== null) return avant;
-  return playSteps(ctx, allSteps, ctx.config, true);
+  return playSteps(ctx, sansSuiteDejaVerte(ctx.repo, ctx.sha, allSteps, ctx.out), ctx.config, true);
 }
 
 /**

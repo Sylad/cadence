@@ -56,14 +56,14 @@ const binGh = (() => {
  * Joue l'étape dans `dir` comme la CI (bash -e) : `verts` les sha des runs verts rendus par l'API (récents d'abord), 'panne' si l'API échoue ; la mesure du sommet est `mesure`,
  * celle de l'arbre d'un commit (sommet d'un lot de config, L1051 r2) est lue dans `mesuresA` par sha.
  */
-export function jouer(dir: string, verts: string[] | 'panne', mesure: Record<string, number>, branche = 'main', avant = '', mesuresA: Record<string, Record<string, number>> = {}) {
+export function jouer(dir: string, verts: string[] | 'panne', mesure: Record<string, number>, branche = 'main', avant = '', mesuresA: Record<string, Record<string, number>> = {}, refType = 'branch') {
   const { script } = etape();
   expect(script).toContain('npm run qualite -- ');
   const log = join(tempDir(), 'gh.log');
   const p = spawnSync('bash', ['-e', '-c', script.replace('npm run qualite --', `node ${JSON.stringify(lanceur)}`)], {
     cwd: dir, encoding: 'utf8',
     env: {
-      ...process.env, PATH: `${binGh}:${process.env.PATH}`, DEFAUT: 'main', GH_TOKEN: 'x', GITHUB_REPOSITORY: 'Sylad/cadence', GITHUB_REF_NAME: branche, POUSSE_AVANT: avant,
+      ...process.env, PATH: `${binGh}:${process.env.PATH}`, DEFAUT: 'main', GH_TOKEN: 'x', GITHUB_REPOSITORY: 'Sylad/cadence', GITHUB_REF_NAME: branche, GITHUB_REF_TYPE: refType, POUSSE_AVANT: avant,
       FAUX_GH_LOG: log, FAUX_GH_VERTS: verts === 'panne' ? '' : verts.join(' '), FAUX_GH_PANNE: verts === 'panne' ? '1' : '', QUALITE_TEST_MESURE: JSON.stringify(mesure),
       QUALITE_TEST_MESURES_A: JSON.stringify(mesuresA),
     },

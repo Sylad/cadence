@@ -404,7 +404,7 @@ function completDeLEmpreinte(h: Ligne[], empreinte: string, reel: (m: Ligne | un
  * (2) elle tombe lorsque CE banc (le court, ou CETTE séquence) est rejoué vert après elle (ordre de l'historique), sur la version corrigée ou une
  *     suivante ; levée, elle le reste pour toutes les empreintes suivantes (sinon chaque publication après un rouge redemanderait le complet) ;
  * (3) une alerte d'une autre empreinte ne bloque pas la publication (attendre le rejeu d'un rouge coûte des heures) ; elle reste affichée (⚠ de statut,
- *     de verifier-publication, de cadence release et du tour) jusqu'au rejeu vert de la règle 2, au plus tard au banc complet de la prochaine publication ;
+ *     de verifier-publication et du tour) jusqu'au rejeu vert de la règle 2, au plus tard au banc complet de la prochaine publication ;
  * (4) seul le banc complet vert de l'empreinte publie, le court avec juges et CHAQUE séquence de `publie.sequences` (celles de la racine) ;
  *     le banc mécanique ne suffit pas. Le banc complet, coûteux en quota, ne tourne que là, une fois par version de v2 ; le reste du temps,
  *     le banc ciblé (`bench cible`) ne joue que les séquences que touche le diff de v2/.
@@ -436,7 +436,7 @@ const quoi = (x: Ligne) => (x.type === 'sequence' ? `séquence ${x.sequence ?? '
  * Garde de publication. `modeles` : nom du bras -> modèle, lus dans le bras.yaml courant (le modèle n'est pas dans l'empreinte). `publie` :
  * candidat et référence exigés (la CLI passe PUBLIE) ; sans lui, tout candidat distinct de sa référence.
  * La garde est proportionnée, selon `gardeEnQuatreRegles` : un banc complet avant chaque publication coûtait des heures.
- * `alerte` (signalée par `statut`, `verifier-publication`, `cadence release` et le tour) nomme le dernier rouge en attente et les autres ;
+ * `alerte` (signalée par `statut`, `verifier-publication` et le tour) nomme le dernier rouge en attente et les autres ;
  * `a_rejouer` dit quoi rejouer (sur la version corrigée) : le banc ciblé ou le banc complet de la prochaine publication le font. L'alerte
  * ne bloque pas la publication. `publie.sequences` : les
  * séquences de la racine, que le banc complet de l'empreinte doit toutes avoir jouées pour publier.

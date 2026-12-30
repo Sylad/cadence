@@ -16,8 +16,7 @@ import { LONG_PARAGRAPH, SHORT_LINE_MAX, whatsNewStructureIssue, type WhatsNewDr
 import { brouillonWhatsNew, controleDesFormes, ecrireFormes } from '../news/whats-new-controle.js';
 
 import { BUMPS, niveauDeLaRelease, type Bump } from './release-niveau.js';
-import { garderRevues, refusRevues } from './release-revues.js';
-import { gardeBancDuDepot } from './release-banc.js';
+import { garderPublication, refusPublication, type GardeCI } from './release-ci-main.js';
 import { degelerApresPush, degelerSansEcrit, gelDeLaReprise, gelerLaRelease, teteAvant } from './release-gel.js';
 import { lectures, refusSiChange, type Lectures } from './release-relu.js';
 import type { ReviewGuard } from '../push/push-review.js';
@@ -370,6 +369,8 @@ interface Demande {
   forceNiveau?: string;
   /** L1099 (D-57) : la garde de revue, relue à chaque appel (null sans plan), jouée avant tout écrit, à la reprise et avant le push. */
   revues?: () => ReviewGuard | null;
+  /** L1305 : la CI de la branche verte sur le code publié, relue avant tout écrit, à la reprise et avant le push ; absente (tests) : rien d'exigé. */
+  ci?: GardeCI;
   /** L1112 : appelée juste avant la première écriture des fichiers de version (le gel n'est plus retiré par un refus qui suit). */
   apresEcriture?: () => void;
 }
@@ -392,7 +393,7 @@ const etapeDe = (d: Demande, version: string) => (texte: string): void => {
 };
 
 /**
- * `release`, et la publication qu'elle ouvre (L956) : sans --dry-run et avec `marque`, elle tient le dépôt dès la première release (banc, fumée, CI
+ * `release`, et la publication qu'elle ouvre (L956) : sans --dry-run et avec `marque`, elle tient le dépôt dès la première release (fumée, CI
  * rejouée), refusée comprise — le lead la reprend, rien ne doit partir entre deux ; l'étape dit le refus ou la suite. Un --dry-run ne tient rien.
  */
 export function releaseMarquee(d: Demande): number {
@@ -432,7 +433,7 @@ function apresEtapes(p: InfoSuite, body: string, root: string, out: (l: string) 
 
 /** Les étapes jouées par la commande (L924), de `depuis` ; porte et éval vertes notées avant le push (src/release/release-suite.ts, noterVerte). */
 const jouer = (d: Demande, p: InfoSuite, files: string[], branch: string, depuis: Depuis): number =>
-  jouerSuite(p, { files, branch, depuis, verte: () => noterVerte(d.root, p.version), avantPush: () => refusRevues(d.root, d.revues, p.version) },
+  jouerSuite(p, { files, branch, depuis, verte: () => noterVerte(d.root, p.version), avantPush: () => refusPublication(d, p.version) },
     d.executant ?? executantReel(d.root), d.out,
     etapeDe(d, p.version));
 
@@ -459,7 +460,7 @@ function reprendreDepuis(d: Demande, info: InfoSuite, etape: (texte: string) => 
   const { depuis, files } = point;
   d.out(`release --suite : reprise de ${info.version} ${LIBELLES[depuis]}`);
   // Le tag poussé, la publication est partie : la reprise ne suit plus que le run. Avant, les lots relus d'abord (porte et éval coûtent).
-  if (depuis !== 'ci') garderRevues(d.root, d.revues, info.version);
+  if (depuis !== 'ci') garderPublication(d, info.version);
   const wn = join(d.root, WHATS_NEW);
   if (depuis === 'commit' && existsSync(wn)) {
     const issues = whatsNewIssues(readFileSync(wn, 'utf8'), info.version);
@@ -487,9 +488,8 @@ function ecrireVersion(root: string, p: Planned, avant: (() => void) | undefined
 function prepare(p: Planned, d: Demande): number {
   const { dryRun, root, today, out } = d;
   refuseUnknownWhatsNew(root);
-  // L1099 : avant le banc, la fumée et la CI rejouée — un lot non relu dans l'intervalle refuse la release, rien n'est écrit.
-  garderRevues(d.root, d.revues, p.version);
-  const alertesBanc = gardeBancDuDepot(root, p.version);
+  // L1099 : avant la fumée et la CI rejouée — un lot non relu dans l'intervalle refuse la release, rien n'est écrit.
+  garderPublication(d, p.version);
   // Le paquet réel (npm pack de HEAD), installé dans un dossier vide, joue ses commandes de fumée avant tout écrit ; un rouge refuse la release.
   const fumee = commandesFumee(root, readJson(root, PACKAGE));
   if (fumee.length > 0) fumerPaquet(root, fumee, out);
@@ -501,11 +501,11 @@ function prepare(p: Planned, d: Demande): number {
   ciAvantEcriture(root, dryRun, { version: p.version, writes: wn.ciWrites, removes: p.removes, copies: wn.copies, controler }, out);
   // revue L1106 : un fichier de version (fragment, CHANGELOG…) changé pendant la CI refuse ici, avant tout écrit
   refusSiChange(root, p.lus, dryRun);
+  if (!dryRun) garderPublication(d, p.version); // L1305 : revues et CI relues juste avant l'écriture, un run a pu finir rouge pendant le rejeu
   const files = wn.draft ? [...p.files, WHATS_NEW] : p.files;
   const branch = inGit('la lecture de la branche', () => currentBranch(root)) ?? 'main';
 
   out(`${dryRun ? 'release (--dry-run, rien n\'est écrit)' : 'release'} : ${p.current} → ${p.version}`);
-  alertesBanc.forEach((a) => out(`  ${a}`)); // l'alerte d'un banc complet d'une autre empreinte ne bloque pas, elle se lit ici
   for (const x of p.autres) out(`  ${x}`);
   out(p.niveau);
   for (const f of p.files) out(releaseFileLine(f, { version: p.version, today, removes: p.removes, dryRun }));

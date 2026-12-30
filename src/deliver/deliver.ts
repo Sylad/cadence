@@ -1,4 +1,5 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { ghReel } from '../gh.js';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { constants } from 'node:os';
 import { join } from 'node:path';
@@ -114,7 +115,6 @@ export interface DeliverCtx {
   err: (line: string) => void;
 }
 
-const GH_TIMEOUT = 60_000;
 export { TIMED_OUT };
 
 /** Sortie gardée d'une commande : de quoi retrouver ses dernières lignes. */
@@ -194,16 +194,7 @@ export function realDeps(
   graceMs: number = SIGNAL_GRACE_MS,
   pendingMs: number = SIGNAL_PENDING_MS,
 ): DeliverDeps {
-  const gh = (args: string[]) => {
-    try {
-      return execFileSync('gh', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: GH_TIMEOUT });
-    } catch (e) {
-      const err = e as NodeJS.ErrnoException & { stderr?: string };
-      if (err.code === 'ENOENT') throw new Error('gh introuvable (https://cli.github.com)');
-      if (err.code === 'ETIMEDOUT') throw new Error(`gh sans réponse après ${GH_TIMEOUT / 1000} s`);
-      throw new Error(String(err.stderr || err.message).trim().split('\n').slice(0, 3).join(' '));
-    }
-  };
+  const gh = ghReel(root);
   let output = '';
   return {
     lastOutput: () => outputTail(output),

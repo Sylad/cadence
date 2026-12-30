@@ -226,7 +226,8 @@ describe('cadence release — la CI de publication rejouée dans un clone neuf d
     const r1 = release(sans, 'patch');
     expect(r1.code).toBe(0);
     expect(r1.out).toMatch(/CI de publication : aucun workflow déclenché par un tag dans \.github\/workflows — rien à rejouer/);
-    const branche = paquet({ workflow: WORKFLOW.replace("tags: ['v*']", 'branches: [main]') });
+    // une autre branche que main : au push de main, sa CI verte serait exigée (L1305, test/release-ci-main-l1305.test.ts)
+    const branche = paquet({ workflow: WORKFLOW.replace("tags: ['v*']", "branches: ['diag/**']") });
     const r2 = release(branche, 'patch');
     expect(r2.code).toBe(0);
     expect(r2.out).toMatch(/aucun workflow déclenché par un tag/);
@@ -369,7 +370,8 @@ describe('cadence release — le rejeu ne publie, ne pousse ni n’appelle le r�
       const r = release(dir, ...argv);
       expect(r.err).toBe('');
       expect(r.code).toBe(0);
-      expect(r.out).toMatch(/forme 0/);
+      // L1305 : l'essai à blanc a noté son vert, la release du même contenu ne rejoue pas ; dans les deux cas, le brouillon est ignoré
+      expect(r.out).toMatch(argv[1] ? /forme 0/ : /CI de publication non rejouée : déjà verte sur ce même contenu/);
       expect(r.out).not.toMatch(/brouillon|npm run inexistant/);
     }
   }, 180_000);
@@ -512,6 +514,7 @@ describe('publish.yml de cadence : ce que la release rejoue et ce qu’elle lais
     ]);
     const sautees = etapes.filter((e) => e.sautee).map((e) => `${e.nom} (${e.sautee})`);
     expect(sautees).toEqual([
+      'job « node-minimal » (workflow appelé : ./.github/workflows/tests.yml)',
       'actions/checkout@v5 (action GitHub)',
       'actions/setup-node@v5 (action GitHub)',
       'npm install -g npm@^11.5.1 (installation globale)',
@@ -520,6 +523,7 @@ describe('publish.yml de cadence : ce que la release rejoue et ce qu’elle lais
       'git config --global user.name "cadence-ci" (git hors du clone)',
       'sudo apt-get update (commande sudo)',
       'La version est-elle déjà au registre (lit le registre npm)',
+      "La CI est-elle verte sur ce code (condition if (steps.registry.outputs.published != 'true'))",
       'Release GitHub avec la section du CHANGELOG (GitHub (gh))',
       "Le registre donne le commit du tag (npm run service l'acceptera) (lit le registre npm)",
     ]);

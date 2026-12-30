@@ -1,5 +1,13 @@
 # Carte
 
+## Une seule suite entière de la livraison à la publication (L1305, D-131, D-135)
+
+- Workflow : `cadence release` n'exige plus le banc v2 ni le dossier de publication (release-banc.ts retiré), mais des lots relus et une CI verte sur le code publié (src/release/release-ci-main.ts, `gh run list` par src/gh.ts) : lue avant le rejeu, juste avant d'écrire, à la reprise `--suite` et avant le push. Rouge, en cours, annulée, absente, injoignable : refus distincts, chacun avec sa commande.
+- « Même code » = scripts/contenu-code.mjs : tout sauf champs de version, CHANGELOG et fragments, docs/whats-new.md, plan. Sert à la garde et à la CI (scripts/suite-verte.mjs).
+- Suite en local : jouée une fois, dans le clone neuf ; verdict noté dans `<git commun>/cadence/suite-verdicts.json` (parent + arbre + version de node, src/verify/suite-verdict.ts), lu par la release qui suit l'essai à blanc et par `verify --gate`. Pas de preuve = suite jouée ; un rouge n'est jamais noté.
+- CI : tests.yml joue Node 24 à chaque push, Node 22 sur un tag (appelé par publish.yml, job `node-minimal`, que npm attend) ou à la main. publish.yml envoie avec `--ignore-scripts` si la CI est verte sur ce code, sinon `prepublishOnly` rejoue tout. Compte : 2 suites entre la dernière livraison et npm.
+- Décisions : dépôt sans workflow au push = rien à exiger ; workflow à filtre `paths` non exigé ; qualite.mjs n'est plus rejoué dans vitest (porte `build` et CI). `cadence2 bench verifier-publication` reste, à la main, sans retenir de publication (suite : L1306).
+
 ## cadence release : rejeu de la CI de publication (L698, D-14, D-16, D-17)
 
 - Workflow : `cadence release` clone le commit de version, lit `.github/workflows/*` déclenchés par un tag **dans le clone**, rejoue les étapes reconnues (src/release-ci.ts), refuse au premier rouge, retire le clone.

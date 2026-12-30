@@ -38,11 +38,11 @@ describe('CI tests mutualisée (L834)', () => {
     expect(at('- name: Paquet sous npm publish --dry-run')).toBeGreaterThan(at('run: npm test'));
   });
 
-  it('R5 — le paquet contrôlé est celui que npm ci a construit : npm ci avant le dry-run, matrice Node 22 et 24 inchangée', () => {
+  it('R5 — le paquet contrôlé est celui que npm ci a construit : npm ci avant le dry-run, matrice Node 24, 22 sur un tag (L1305)', () => {
     expect(commandes.indexOf('run: npm ci')).toBeGreaterThan(0);
     expect(commandes.indexOf('run: npm ci')).toBeLessThan(commandes.indexOf('npm publish --dry-run'));
     expect(pkg.scripts.prepare).toMatch(/tsc -p tsconfig\.build\.json/);
-    expect(wf).toMatch(/matrix:\n\s+node:\s*\[22, 24\]/);
+    expect(wf).toMatch(/matrix:\n\s+node: \$\{\{ fromJSON\(github\.ref_type == 'tag' && '\[22\]'/);
   });
 
   it('R6 — le commentaire dit où le rejeu de la suite dans le cycle de npm publish est encore fait', () => {

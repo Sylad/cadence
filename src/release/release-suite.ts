@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { RafError } from '../plan/plan.js';
 import { tagPousse } from '../repo/tenue.js';
 import { CODE_NON_JUGEE } from '../../scripts/eval-plugin.mjs';
+import { fichierDeVersion } from '../../scripts/contenu-code.mjs'; // ce que le commit de version porte
 import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
 
 /** Ce que les étapes lisent de la release : la version et ce que le dépôt publie. */
@@ -116,7 +117,7 @@ function etapes(p: InfoSuite, files: string[], branch: string): Etape[] {
       jouer: enChaine(simple(['git', 'add', '--', ...files]), simple(['git', 'commit', '-m', `release: ${p.version}`])) },
     { texte: `git tag ${tag}    (tag local provisoire sur le commit de version : les tests qui lisent le dernier tag, comme test/changelog.test.ts, voient la version publiée ; retiré si une des deux étapes suivantes est rouge, jamais poussé avant)`,
       jouer: simple(['git', 'tag', tag]) },
-    { texte: `cadence verify --gate --sha HEAD || ${untag}    (la suite et le build rejoués sur le commit de version, où le CHANGELOG n'a plus de [Unreleased] plein ; rouge = tag retiré, pas d'éval)`,
+    { texte: `cadence verify --gate --sha HEAD || ${untag}    (le build sur le commit de version, et la suite sauf si le rejeu en clone neuf l'a déjà jouée, verte, sur ce même contenu ; rouge = tag retiré, pas d'éval)`,
       retireTag: true, jouer: porte },
     ...(p.hasEvalScript ? [{
       texte: `${evalArgv.join(' ')} || ${untag}    (facturé ; ${p.hasEvalReplay ? 'un cas sous le seuil est rejoué une fois, runs « with » seuls (L740), et seul un cas rouge après ce rejeu' : 'un cas sous le seuil'} arrête la release et retire le tag ; si la lecture du rapport le juge faux, reposer le tag de l’étape 2 avant le push)`,
@@ -171,7 +172,7 @@ function arretAvantPush(refus: string, { tag, i }: { tag: string; i: number }, x
   const retire = x.lancer(['git', 'tag', '-d', tag]).code === 0;
   out(`✗ étape ${i + 1} non jouée : ${refus}`);
   out(retire
-    ? `  tag ${tag} retiré, rien n'est poussé ; le commit de version reste : corriger la cause ci-dessus, puis cadence release --suite reprend au tag (porte et éval rejouées)`
+    ? `  tag ${tag} retiré, rien n'est poussé ; le commit de version reste : corriger la cause ci-dessus, puis cadence release --suite reprend au tag (porte et éval rejouées, la suite seulement si ce contenu n'est pas déjà vert)`
     : `  rien n'est poussé, mais le tag ${tag} n'a pas pu être retiré (git tag -d ${tag} en échec) : le retirer à la main (git tag -d ${tag}) avant de corriger la cause ci-dessus, puis cadence release --suite reprend au tag`);
   etape(`suite arrêtée avant le push : ${refus.replace(/^[^—]*— /, '')}`.slice(0, 200));
   return 1;
@@ -305,12 +306,6 @@ const verteSurHead = (root: string, version: string, head: string): boolean => {
   }
 };
 
-// Ce que le commit de version porte (src/release/release.ts, plan) : les fichiers de version, le CHANGELOG, whats-new, le plugin.json des
-// plugins du marketplace, et les fragments de changelog.d/ retirés.
-const FICHIERS_DE_VERSION = new Set(['package.json', 'package-lock.json', 'CHANGELOG.md', 'docs/whats-new.md', '.claude-plugin/plugin.json', '.claude-plugin/marketplace.json']);
-const deVersion = (f: string, retire: boolean): boolean => FICHIERS_DE_VERSION.has(f) || f.endsWith('/.claude-plugin/plugin.json')
-  || (retire && /^changelog\.d\/[^/]+\.md$/.test(f) && !/^changelog\.d\/(README|[._])/i.test(f));
-
 /** Les fichiers du commit de version, lus dans `git status -z` (chemins accentués ou à espaces intacts) ; refus sur un fichier sans rapport. */
 function fichiersDuCommit(root: string, version: string): string[] {
   const champs = git(root, ['status', '--porcelain', '-z', '--untracked-files=no']).stdout.split('\0');
@@ -327,7 +322,7 @@ function fichiersDuCommit(root: string, version: string): string[] {
       i++;
       continue;
     }
-    (deVersion(f, xy.includes('D')) ? files : autres).push(f);
+    (fichierDeVersion(f, xy.includes('D')) ? files : autres).push(f);
   }
   if (autres.length > 0) {
     throw new RafError(`release --suite : fichiers suivis modifiés sans rapport avec la release : ${autres.join(', ')} — le commit de version ne tient que les fichiers de version ; les commiter ou les remiser d'abord`);

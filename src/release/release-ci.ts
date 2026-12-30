@@ -5,6 +5,7 @@ import { dirname, isAbsolute, join, normalize } from 'node:path';
 import { parse } from 'yaml';
 import { RafError } from '../plan/plan.js';
 import { isObject } from '../config/yaml-keys.js';
+import { uneSeuleFois } from './release-ci-verdict.js';
 import { queueSortie, texteSortie, type Sortie } from './release-fumee.js';
 import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
 
@@ -243,6 +244,7 @@ export function workflowsCI(root: string): WorkflowCI[] {
     const wdWorkflow = defautWd(d);
     const jobs = isObject(d.jobs) ? Object.entries(d.jobs) : [];
     const etapes = jobs.flatMap(([nom, j]) => {
+      if (isObject(j) && typeof j.uses === 'string') return [{ nom: `job « ${nom} »`, sautee: `workflow appelé : ${j.uses}` }];
       if (!isObject(j) || !Array.isArray(j.steps)) return [];
       const job: JobCI = { nom, si: j.if, dossier: defautWd(j) ?? wdWorkflow };
       return j.steps.filter(isObject).map((st, i) => classer(st, i, root, job));
@@ -376,6 +378,7 @@ function rejouerCI(
  * l'arbre de travail, qu'un publish.yml modifié non commité ferait diverger de la CI), puis la CI rejouée ; sans workflow déclenché par
  * un tag, le dit. Le clone est retiré, vert ou rouge. --dry-run la rejoue aussi (L918) : le 27-11, deux refus de publication n'ont été
  * vus qu'au vrai release après un dry-run vert qui ne faisait que lister les étapes ; un rouge refuse le dry-run comme la release.
+ * L1305 : le même contenu déjà rejoué vert (l'essai à blanc, puis la release) ne l'est pas une seconde fois.
  */
 export function ciAvantEcriture(root: string, dryRun: boolean, cv: CommitDeVersion, out: (l: string) => void): void {
   const tmp = mkdtempSync(join(tmpdir(), 'cadence-ci-'));
@@ -385,7 +388,7 @@ export function ciAvantEcriture(root: string, dryRun: boolean, cv: CommitDeVersi
     cv.controler?.(clone);
     const workflows = workflowsCI(clone);
     if (workflows.length === 0) out('CI de publication : aucun workflow déclenché par un tag dans .github/workflows — rien à rejouer');
-    else rejouerCI(tmp, clone, workflows, { version: cv.version, dryRun }, out);
+    else uneSeuleFois(root, clone, workflows.flatMap((w) => w.etapes), () => rejouerCI(tmp, clone, workflows, { version: cv.version, dryRun }, out), out);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

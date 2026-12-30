@@ -1,6 +1,7 @@
 $ cadence release patch --dry-run
 code: 0
 == stdout
+CI de main : aucun workflow de .github/workflows ne part au push de cette branche, rien à exiger
 CI de publication : aucun workflow déclenché par un tag dans .github/workflows — rien à rejouer
 release (--dry-run, rien n'est écrit) : 1.2.3 → 1.2.4
   niveau : patch, celui que dicte le CHANGELOG (ni « ### Added », ni « ### Removed », ni entrée « **Breaking** »)
@@ -10,6 +11,6 @@ release (--dry-run, rien n'est écrit) : 1.2.3 → 1.2.4
 étapes du lead, dans l'ordre (la commande n'en joue aucune — cadence release --suite les joue ; chacune se lit par son code de sortie : jamais de pipe (`| tail`, `| grep`) derrière une commande dont le code de sortie compte, il lui substitue celui du filtre) :
   1. git add package.json CHANGELOG.md changelog.d/L1.md && git commit -m "release: 1.2.4"
   2. git tag v1.2.4    (tag local provisoire sur le commit de version : les tests qui lisent le dernier tag, comme test/changelog.test.ts, voient la version publiée ; retiré si une des deux étapes suivantes est rouge, jamais poussé avant)
-  3. cadence verify --gate --sha HEAD || { git tag -d v1.2.4; false; }    (la suite et le build rejoués sur le commit de version, où le CHANGELOG n'a plus de [Unreleased] plein ; rouge = tag retiré, pas d'éval)
+  3. cadence verify --gate --sha HEAD || { git tag -d v1.2.4; false; }    (le build sur le commit de version, et la suite sauf si le rejeu en clone neuf l'a déjà jouée, verte, sur ce même contenu ; rouge = tag retiré, pas d'éval)
   4. git push origin main v1.2.4    (le tag provisoire devient le tag de la release ; il lance le workflow de publication)
   5. gh run watch    (jusqu'à la fin du run de publication)

@@ -1,5 +1,5 @@
 // Le banc ciblé (le banc complet systématique a pris 29 % du quota : 570 $ sur 1 950 $ en 120 h). Le banc complet ne tourne qu'avant
-// une publication (la garde le demande, `cadence release` le lit) ; le reste du temps (porte d'un lot qui touche v2/, minuteur du week-end), on ne
+// une publication (la garde le demande ; `cadence release` ne la lit plus, L1305) ; le reste du temps (porte d'un lot qui touche v2/, minuteur du week-end), on ne
 // joue que les séquences que touche le diff de v2/, une répétition chacune, cadence-run contre A.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';

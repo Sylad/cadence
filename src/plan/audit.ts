@@ -22,6 +22,7 @@ import { isFragmentPath } from '../news/changelog-fragments.js';
 import { isKnowledgeFile, isRequestFile, planSideAt } from './plan-side.js';
 import { rebasedCopies, runBranchCommits } from '../review/review-copy.js';
 import { isNonConformingVerdict } from './verdict.js';
+import { sansVersion } from '../../scripts/contenu-code.mjs';
 import { isOpen, type Lot, type Plan, type Ref, type Verdict } from './plan.js';
 
 /** Chemin de la configuration lue, relatif à la racine : celui de --config, sinon cadence.yaml. */
@@ -144,20 +145,6 @@ function withoutWhatsNew(text: string | null): string {
   return (text ?? '').replace(/^## What's new\s*$[\s\S]*?(?=^## |(?![\s\S]))/m, '');
 }
 
-/** Le JSON sans les champs `version` qu'une release réécrit : la racine, `packages[""]` du lock et `plugins[]` du marketplace. */
-function withoutVersion(text: string | null): string | null {
-  if (text === null) return '{}';
-  try {
-    const json = JSON.parse(text) as Record<string, any>;
-    delete json.version;
-    if (json.packages?.['']) delete json.packages[''].version;
-    for (const p of Array.isArray(json.plugins) ? json.plugins : []) if (p && typeof p === 'object') delete p.version;
-    return JSON.stringify(json);
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Commit de version : TOUS ses fichiers sont des fichiers de version — package.json, package-lock.json,
  * .claude-plugin/plugin.json et marketplace.json, où seule la `version` change, et CHANGELOG.md, plus la section « What's new » du README (seule) et
@@ -176,8 +163,8 @@ export function isReleaseOnly(sha: string, root: string): boolean {
       if (isFragmentPath(f)) return fileAt(root, sha, f) === null;
       if (README.test(f)) return withoutWhatsNew(fileAt(root, `${sha}^`, f)) === withoutWhatsNew(fileAt(root, sha, f));
       if (!VERSION_JSON.test(f)) return false;
-      const before = withoutVersion(fileAt(root, `${sha}^`, f));
-      return before !== null && before === withoutVersion(fileAt(root, sha, f));
+      const before = sansVersion(fileAt(root, `${sha}^`, f));
+      return before !== null && before === sansVersion(fileAt(root, sha, f));
     })
   );
 }

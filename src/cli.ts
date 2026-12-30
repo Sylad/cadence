@@ -31,9 +31,10 @@ import { refCommand } from './ref/command.js';
 import { releaseMarquee } from './release/release.js';
 import { cadenceHome } from './registre/registry.js';
 import { canalLine, distTags, releaseStable } from './release/release-stable.js';
-import { buildCtx, parseCli, type Ctx, type EarlyCtx, type Io } from './cli/context.js';
+import { buildCtx, parseCli, planFileIn, type Ctx, type EarlyCtx, type Io } from './cli/context.js';
 import { withDerivedHint } from './cli/derived-hint.js';
 import { RUN_SESSION_VAR } from './proc.js';
+import { ghReel } from './gh.js';
 import { estPreuveDeBanc } from './plan/banc-preuve.js';
 import { imprimerIdentite } from './empreinte-du-code.js';
 
@@ -249,6 +250,8 @@ const BEFORE_PLAN: Record<string, (c: EarlyCtx) => number | Promise<number> | nu
       marque: { home: cadenceHome(c.io.env), now: c.io.now },
       // L1099 : les lots de l'intervalle depuis le dernier tag doivent avoir une revue conforme ; config et plan se lisent à chaque garde.
       revues: () => releaseReviewGuard(() => buildCtx({ ...c, command: 'release' })),
+      // L1305 : la CI de la branche doit être verte sur le code publié
+      ci: { gh: ghReel(c.root), plan: () => planFileIn(c.root, buildCtx({ ...c, command: 'release' }).planPath) },
     })),
   migrate: cmdMigrate,
   // Le hook du plugin « retour → geste » : sort toujours en 0, avant toute lecture du plan.

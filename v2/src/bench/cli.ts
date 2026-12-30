@@ -379,7 +379,7 @@ export const commandeBanc = (repo: string, sous: string) => `node ${join(repo, '
 const BRAS_PUBLIES = `--candidat ${PUBLIE.candidat} --reference ${PUBLIE.reference}`;
 
 /** Ce qu'il faut lancer, depuis la version à publier, pour que la garde accepte : le banc complet de l'empreinte, seul déclenché par la
- * porte de publication (`cadence release`) ; une fois par version de v2, puisqu'il vaut pour toute publication de la même empreinte. */
+ * garde (`verifier-publication`) ; une fois par version de v2, puisqu'il vaut pour toute publication de la même empreinte. */
 export const pourPublier = (repo: string) => `lancer, depuis la version à publier : « ${commandeBanc(repo, 'complet')} » (court avec juges puis chaque séquence, ${PUBLIE.candidat} contre ${PUBLIE.reference} ; plusieurs heures, une fois par version de v2)`;
 
 /** Les commandes qui rejouent les bancs rouges d'une alerte (`a_rejouer` du statut : le court, ou la séquence de cet id), sur la version corrigée. */
@@ -434,7 +434,7 @@ export async function bench(args: string[], io: Io, repo = REPO, machine: Machin
   const emp = empreinte(repo);
   const lire = () => modelesDesBras(racine, chargerBras), vu = (m: Record<string, string>) => statut(hist, io.now(), emp, m, publication(racine)); // bras.yaml lu UNE fois par commande : les modèles du verdict (illisible ou refusé : aucun) et la ligne de refus disent le même fichier
   if (sous === 'statut') { const lus = lire(); return ecrireStatut(vu(lus.modeles), emp, [ligneRefus(racine), ...lus.refus], repo, io); }
-  if (sous === 'verifier-publication') { // le banc complet de l'empreinte publie ; une alerte d'une autre empreinte ne bloque pas ; elle suit la ligne du verdict, en ⚠ (cadence release la reprend)
+  if (sous === 'verifier-publication') { // le banc complet de l'empreinte publie ; une alerte d'une autre empreinte ne bloque pas ; elle suit la ligne du verdict, en ⚠
     const lus = lire(), s = vu(lus.modeles);
     io.out(s.publication_ok ? `banc complet vert sur l'empreinte ${emp}`
       : `publication refusée sur l'empreinte ${emp} : il faut le banc complet vert (L975 : le mécanique ne suffit plus), le court avec juges (${LIBELLE_COURT}) et chaque séquence, ${PUBLIE.candidat} contre ${PUBLIE.reference}, même modèle, sans passage rouge après lui ; ${pourPublier(repo)}`);

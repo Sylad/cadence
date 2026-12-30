@@ -94,6 +94,10 @@ export interface EtatMoteur {
   oublies: string[];
   /** Ids de runs finis qui ne retiennent plus leur lot (oublié par le lead) : le moteur peut le tirer de nouveau. */
   runsIgnores: string[];
+  /** L1250 : l'heure (ISO) du mur de quota déjà écrit au journal ; absente : aucun mur. */
+  quota?: string;
+  /** L1250 : les reprises accordées après un mur (`cadence moteur reprise`), comptées tant que leur run n'a pas repris. */
+  reprises?: { run: string; a: string }[];
 }
 
 /**
@@ -102,7 +106,7 @@ export interface EtatMoteur {
  */
 interface Evenement {
   a: string;
-  type: 'lance' | 'refus' | 'douteux' | 'fini' | 'recupere' | 'ouverture' | 'trou' | 'signal' | 'question' | 'revue' | 'integre' | 'suite' | 'correction';
+  type: 'lance' | 'refus' | 'douteux' | 'fini' | 'recupere' | 'ouverture' | 'trou' | 'signal' | 'question' | 'revue' | 'integre' | 'suite' | 'correction' | 'quota';
   machine?: string;
   projet?: string;
   lot?: string;
@@ -137,6 +141,7 @@ export function lireEtat(home: string): EtatMoteur {
     return {
       lances: e.lances ?? [], refus: e.refus ?? {}, trous: e.trous ?? {}, questions: e.questions ?? [],
       oublies: e.oublies ?? [], runsIgnores: e.runsIgnores ?? [],
+      ...(typeof e.quota === 'string' ? { quota: e.quota } : {}), ...(Array.isArray(e.reprises) && e.reprises.length ? { reprises: e.reprises } : {}),
     };
   } catch {
     return vide;

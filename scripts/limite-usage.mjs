@@ -12,7 +12,7 @@ export const nomLimite = (l) => ({ opus: 'limite Opus', '5h': 'limite de 5 h', m
 export const citer = (q) => `« ${q.texte.split('\n')[0]} »${q.source ? `, lu dans ${q.source}` : ''}`;
 
 // Une remise à zéro n'est jamais au-delà de la borne de sa limite (5 h ; 7 j pour hebdo et Opus ; 31 j pour le plafond mensuel de dépense, remis à zéro au début du mois suivant, et pour un type inconnu). Une heure passée de peu (horloge en
-// avance, « Mon 9am » lu à 9:05) se lit comme maintenant : reprise après la marge (REPRISES_QUOTA_MAX de run.ts). Au-delà de la borne : pas de reprise seule.
+// avance, « Mon 9am » lu à 9:05) se lit comme maintenant : reprise après la marge (REPRISES_QUOTA_MAX de attente-quota.ts). Au-delà de la borne : pas de reprise seule.
 const AVANCE_TOLEREE_MS = 15 * 60_000, RETARD_TOLERE_MS = 5 * 60_000, SEPT_J_MS = 7 * 24 * 3600_000, MOIS_MS = 31 * 24 * 3600_000;
 const BORNES = {
   '5h': { ms: 5 * 3600_000, dit: "5 h d'une limite de 5 h" },

@@ -156,8 +156,11 @@ const runOf = (raw: { id: unknown; repo: unknown }, etat: { lot?: unknown; depot
   ...(typeof etat.lot === 'string' && etat.lot ? { lot: etat.lot } : {}), ...(typeof etat.depot === 'string' && etat.depot ? { depot: etat.depot } : {}),
 });
 
-/** Lit une inscription : un porteur vivant tient-il le verrou du run, et le run est-il en cours. Illisible ou absent : aucun porteur vivant connu. */
-function readRun(file: string): { alive: boolean; run: LiveRun | null } {
+/**
+ * Lit une inscription : un porteur vivant tient-il le verrou du run, et le run est-il en cours. Illisible ou absent : aucun porteur vivant connu.
+ * L1250 : `quota`, l'heure de remise à zéro (`quota.reprise` de son état, une date ISO) d'un run en état `quota` dont le porteur vivant attend.
+ */
+function readRun(file: string): { alive: boolean; run: LiveRun | null; quota?: QuotaRun } {
   let alive = false;
   try {
     const raw = JSON.parse(readFileSync(file, 'utf8'));
@@ -165,32 +168,56 @@ function readRun(file: string): { alive: boolean; run: LiveRun | null } {
     const lock = JSON.parse(readFileSync(state.replace(/\.json$/, '.verrou'), 'utf8'));
     alive = Number.isInteger(lock.pid) && holderAlive(lock.pid, typeof lock.start === 'string' ? lock.start : undefined);
     const etat = alive ? JSON.parse(readFileSync(state, 'utf8')) : null;
-    return { alive, run: etat?.etat === 'en-cours' ? runOf(raw, etat) : null };
+    const reprise: unknown = etat?.etat === 'quota' ? etat.quota?.reprise : undefined;
+    // l'instant, en ISO UTC : cadence run écrit toISOString() ; un état écrit autrement (décalage, date seule) est lu comme lui (Date.parse)
+    const quand = typeof reprise === 'string' ? Date.parse(reprise) : Number.NaN;
+    const attend = Number.isNaN(quand) ? {} : { quota: { ...runOf(raw, etat), reprise: new Date(quand).toISOString() } };
+    return { alive, run: etat?.etat === 'en-cours' ? runOf(raw, etat) : null, ...attend };
   } catch {
     return { alive, run: null };
   }
 }
 
+/** L1250 (issue #95) : un run qui attend la remise à zéro du quota ; `reprise`, l'heure annoncée (ISO), lue dans son état. */
+interface QuotaRun extends LiveRun {
+  reprise: string;
+}
+
 /**
- * Les runs de `cadence run` qui tiennent une session en ce moment ; une inscription dont le verrou n'a plus de porteur
- * vivant (run tué, PC éteint) est écartée au passage.
+ * Une lecture du registre : chaque inscription est lue une fois, un run est rendu en session, en attente du quota, ou pas du tout — jamais
+ * deux fois (L1250). Une inscription dont le verrou n'a plus de porteur vivant (run tué, PC éteint) est écartée au passage.
  */
-export function liveRuns(home: string): LiveRun[] {
+export function runsInscrits(home: string): { sessions: LiveRun[]; attentes: QuotaRun[] } {
+  const sessions: LiveRun[] = [];
+  const attentes: QuotaRun[] = [];
   let names: string[];
   try {
     names = readdirSync(runsDir(home)).filter((n) => n.endsWith('.json'));
   } catch {
-    return [];
+    return { sessions, attentes };
   }
-  const out: LiveRun[] = [];
   for (const n of names.sort()) {
     const file = join(runsDir(home), n);
-    const { alive, run } = readRun(file);
-    if (run) out.push(run);
+    const { alive, run, quota } = readRun(file);
+    if (run) sessions.push(run);
+    else if (quota) attentes.push(quota);
     else if (!alive) rmSync(file, { force: true });
   }
-  return out;
+  return { sessions, attentes };
 }
+
+/**
+ * L1250 : les runs inscrits en état `quota` qu'un processus vivant attend (l'attente de `cadence run`, v2/src/run/attente-quota.ts : elle
+ * garde l'inscription). Ils ne tiennent pas de session (`liveRuns` ne les compte pas : créneaux, gardes, dépôt tenu), mais gardent leur place
+ * au moteur de lots, qui ne lance rien avant leur heure. Une attente morte n'est pas rendue (son inscription est écartée).
+ */
+export const quotaRuns = (home: string): QuotaRun[] => runsInscrits(home).attentes;
+
+/**
+ * Les runs de `cadence run` qui tiennent une session en ce moment ; une inscription dont le verrou n'a plus de porteur
+ * vivant (run tué, PC éteint) est écartée au passage.
+ */
+export const liveRuns = (home: string): LiveRun[] => runsInscrits(home).sessions;
 
 /** Vrai quand `label` cite `word` entier : « run-L710 » cite L710, pas L71 ni L7100. */
 export const cites = (label: string, word: string) => new RegExp(`(^|[^A-Za-z0-9])${escapeRe(word)}($|[^A-Za-z0-9])`).test(label);

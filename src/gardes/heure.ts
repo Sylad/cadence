@@ -8,7 +8,7 @@ import { readYamlKey } from '../config/yaml-keys.js';
 import { arretSlots, dansArret, readLeadArret, readLeadReprise, runMedianMinutes } from '../lead/arret.js';
 import { findLeadDir } from '../lead/lead.js';
 import { tourMoteurLignes } from '../lead/moteur.js';
-import { cadenceHome, liveRuns } from '../registre/registry.js';
+import { cadenceHome, runsInscrits } from '../registre/registry.js';
 
 /** L'heure à partir de laquelle l'heure se redit aussi après les outils (PostToolUse). */
 const APRES_HEURE = 16;
@@ -54,7 +54,9 @@ function lignesMoteur(lead: string, now: Date, env: NodeJS.ProcessEnv, etat: Eta
   } catch {
     // réglage refusé : lead tour le dit ; l'alerte reste
   }
-  const aucun = !arret && liveRuns(home).length === 0 ? ['⚠ moteur : aucun run vivant (cadence run --liste, cadence moteur bilan)'] : [];
+  // L1250 : un run qui attend la remise à zéro du quota tient sa place, il n'est pas « aucun run »
+  const { sessions, attentes } = runsInscrits(home);
+  const aucun = !arret && sessions.length + attentes.length === 0 ? ['⚠ moteur : aucun run vivant (cadence run --liste, cadence moteur bilan)'] : [];
   return [...nouvelles, ...aucun];
 }
 

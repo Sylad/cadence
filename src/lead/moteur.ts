@@ -17,6 +17,7 @@ import { dirDe, nommerRuns, recupererFinis, reprendreLancements, REFUS_MAX } fro
 import { lancerDetache, revues, type LancerRevue } from './moteur-revues.js';
 import { integrations, type Cli } from './moteur-integration.js';
 import { apresCorrection, correctionEnAttente, correctionEnTete, type Correction } from './moteur-corrections.js';
+import { murDeQuota, murRelu, noterMur, raisonDeRuns, raisonDuMur } from './moteur-quota.js';
 import { gitRoot } from '../git.js';
 import { dirname, resolve } from 'node:path';
 import {
@@ -55,6 +56,8 @@ interface Passage {
   ecartes: Map<string, string>;
   /** L1073 : l'identité du code du lead, appelée seulement pour une machine qui a la clé `version` ; absente : `identiteDuCode` (moteur-machines). */
   identite: (() => string) | undefined;
+  /** L1250 : pourquoi rien n'est lancé à ce passage (« quota : aucun lancement jusqu'à 12:50 UTC ») : un run attend la remise à zéro. */
+  mur?: string;
 }
 
 const iso = (d: Date): string => d.toISOString();
@@ -166,9 +169,6 @@ function prises(p: Passage, m: MachineMoteur, runs: RunVu[]): { enCours: number;
 }
 const total = (c: { enCours: number; enGrace: number }): number => c.enCours + c.enGrace;
 
-/** Une raison du plafond de runs (L1049), pas de la chaleur. */
-const raisonDeRuns = (r: string): boolean => / runs vivants ≥ plafond |^runs vivants non comptés/.test(r);
-
 /**
  * Pourquoi la machine est écartée par les sondes (raison valable), null si elle est froide ou non jugée ; `inconnue` : sondes illisibles
  * (pas une raison valable) ; `sousPlafond` : les runs qu'elle peut encore prendre sous son plafond de runs (L1049), d'après le compte retenu
@@ -211,6 +211,8 @@ interface Reste {
   vide?: string;
   trou?: string;
   sautes?: Saute[];
+  /** L1250 : un run a buté sur le quota pendant le passage : plus de lancement, raison valable. */
+  mur?: string;
 }
 
 /** Plus de lot à tirer : un refus de ce passage ou un projet sauté laisse un trou ; sinon la place libre a une raison valable. */
@@ -245,6 +247,21 @@ function noterRefus(p: Passage, m: MachineMoteur, x: { projet: string; lot: stri
 const ecartDeCadence = (p: Passage, m: MachineMoteur): string | null => ecartDeVersion(m, p.identite, { cwd: dirname(p.cfg.file), env: p.env });
 
 /**
+ * Ce qui arrête la machine avant un lancement : sa cadence a changé (L1073, relue après le premier lancement : `encore`), ou un run a buté
+ * sur le quota depuis la lecture des machines — pendant un lancement sur cette machine ou sur une autre (L1250 : le mur est relu au
+ * registre avant CHAQUE lancement, noté à l'état et au journal, et vaut pour les machines suivantes du passage).
+ */
+function arretAvantLancement(p: Passage, m: MachineMoteur, encore: boolean): Pick<Reste, 'trou' | 'mur'> | null {
+  const ecart = encore ? ecartDeCadence(p, m) : null;
+  if (ecart) return { trou: ecart };
+  const mur = murRelu(p.cfg, p.home, p.horloge());
+  if (!mur) return null;
+  p.lignes.push(...noterMur(p, mur));
+  p.mur = raisonDuMur(mur, p.now);
+  return { mur: p.mur };
+}
+
+/**
  * Tire et lance des lots sur la machine jusqu'à remplir `libres` places ; rend ce qui reste libre et pourquoi. Un lancement refusé passe
  * au lot suivant ; un lancement sans réponse dans le délai de la machine (groupe tué) arrête la machine pour ce passage : un second lot
  * n'y est pas tiré. Plus de lot : raison valable seulement si aucun projet n'a été sauté. `douteux` : les places prises par un lancement
@@ -258,8 +275,8 @@ function remplir(p: Passage, m: MachineMoteur, libres: number): Reste & { douteu
   let refus: string | undefined;
   let essais = 0;
   while (reste > 0) {
-    const ecart = essais++ > 0 ? ecartDeCadence(p, m) : null;
-    if (ecart) return { reste, trou: ecart, douteux };
+    const arret = arretAvantLancement(p, m, essais++ > 0);
+    if (arret) return { reste, ...arret, douteux };
     const { corr, s, next } = tirer(p, m);
     if (!next) return { ...sansLot(p, s!, reste, refus), douteux };
     const echec = lancer(p, m, next, corr);
@@ -375,6 +392,8 @@ function passerMachine(p: Passage, m: MachineMoteur, v: EtatMachine, d: () => Di
     p.lignes.push(etatLigne);
     return majTrou(p, m.id, null);
   }
+  // L1250 : un run attend le quota : un lot lancé buterait sur le même mur ; raison valable, pas un trou
+  if (p.mur) return libre(p.mur, null);
   if (!ouverte) return libre('heure fermée', null);
   const c = chaleur(d(), m.id);
   if (c.chaude) return libre(c.chaude, null);
@@ -396,8 +415,8 @@ function remplirMachine(p: Passage, m: MachineMoteur, o: { pris: number; libres:
   const r = remplir(p, m, permis);
   // L1096 : les places dites prises comptent les lancements de ce passage, aussi quand la place qui reste a une raison valable
   const prises = `machine ${m.id} : ${o.pris + permis - r.reste}/${m.places} places prises${texteDouteux(r.douteux)}`;
-  if (r.vide) {
-    p.lignes.push(`${prises} — libre, plan sans lot tirable (${r.vide})`);
+  if (r.vide || r.mur) {
+    p.lignes.push(`${prises} — libre, ${r.mur ?? `plan sans lot tirable (${r.vide})`}`);
     return majTrou(p, m.id, null);
   }
   if (r.reste === 0) {
@@ -446,7 +465,7 @@ export function passage(
     noterRuns(p, vues);
     // L1167/t2 : avec le salon, chaque run fini est relu par une session jetable (au plus moteur.revues à la fois)
     if (cfg.revues > 0 && readLeadSalon(parent) === 'on') {
-      revues({ ...p, places: cfg.revues, dirDe: (projet) => dirDe(p, projet), lancer: o.lancerRevue ?? lancerDetache });
+      revues({ ...p, places: murDeQuota(vues, p.now) ? 0 : cfg.revues, dirDe: (projet) => dirDe(p, projet), lancer: o.lancerRevue ?? lancerDetache });
       // L1167/t4 : une revue conforme est intégrée (report, tests ciblés, raf review + done, commit du plan) ; au salon, INTÉGRÉ ou SUITE
       if (integrations({ ...p, dirDe: (projet) => dirDe(p, projet), cli: o.cli, corrige: cfg.machines.some((m) => m.corriger) }) > 0) {
         // les tests ciblés ont pu tenir des minutes : l'heure, le plan et les places sont relus avant tout lancement
@@ -458,6 +477,10 @@ export function passage(
         noterRuns(p, vues);
       }
     }
+    // L1250 : tant qu'un run attend la remise à zéro du quota, aucun lancement (ni lot, ni correction, ni revue) ; dit une fois au journal
+    const mur = murDeQuota(vues, p.now); // sur les machines telles que relues en dernier
+    p.lignes.push(...noterMur(p, mur));
+    if (mur) p.mur = raisonDuMur(mur, p.now);
     const ouverte = heureOuverte(cfg.heures, p.now);
     // les sondes ne sont lues qu'une fois, et seulement si une machine a une place libre à l'heure ouverte
     const sondes: { lu?: Disponibilite | null } = {};

@@ -37,11 +37,9 @@ import { cleRun, copierDeps, liensDuDepot } from './deps.js'; import { connaissa
 import { argsUnion, attributsUnion, ligneUnion, rebaseUnion, recouvrent, unionsARelire } from './union.js'; // carte, notes de version et run.union fusionnés par union au rebase
 import { noterCoutDePasse, type ReleveCout } from '../../../scripts/cout-session.mjs'; // L1234 : coût d'une passe, écart au relevé de sa session
 import { debutProcessus, inscrireCreneau, occupantVivant, prendreVerrou, rendreVerrou, roleVerrou } from '../verrou.js';
+import { attendraQuota, attendreQuota as attendreLeQuota, type OptsAttente } from './attente-quota.js'; // L1250 : l'attente du quota et le tour de reprise
 import { etapeDeSujet, noterEtape, SUJET_CONFLIT, SUJET_QA, SUJET_REVUE } from '../../../scripts/etapes-du-run.mjs';
 
-/** Le run reprend une minute après l'heure de remise à zéro annoncée, relit son état au plus tard toutes les 10 min (une reprise par --reponse arrête
- * l'attente), et ne reprend pas plus de 5 fois de suite sur un quota (une heure de remise à zéro qui ne remet rien à zéro ne boucle pas). */
-const MARGE_REPRISE_MS = 60_000, TRANCHE_ATTENTE_MS = 10 * 60_000, REPRISES_QUOTA_MAX = 5;
 const REPRISE_QUOTA = `Le quota est revenu : reprends le travail là où tu t'étais arrêté, dans le même dossier, ${CONSIGNE_FINI}.`;
 const BASCULE_FABLE = `La limite Opus est atteinte : tu continues sur Fable. Reprends le travail là où tu t'étais arrêté, dans le même dossier, ${CONSIGNE_FINI}.`;
 
@@ -86,7 +84,7 @@ export interface Etat extends EtatRapport, Rejoues, AvecGroupe, EtatAttente, Eta
   clos?: { date: string; cible: string; tete: string; integre?: boolean; archives?: string[]; restes?: string[]; force?: true }; sans_integration?: true }
 /** `maintenant` et `attendre` : l'horloge et l'attente du quota, simulées par les tests ; `attendre: null` rend la main sans attendre la remise à zéro
  * (la reprise après une erreur d'API passagère se fait alors sans attente). */
-interface Opts { exec?: Executeur; out: (l: string) => void; sansPorte?: boolean; raf?: string; maintenant?: () => Date; attendre?: ((ms: number) => void) | null; sondeMemoire?: Sonde } // sondeMemoire : la sonde du plafond mémoire, pour les tests
+interface Opts { exec?: Executeur; out: (l: string) => void; sansPorte?: boolean; raf?: string; maintenant?: () => Date; attendre?: ((ms: number) => void) | null; sondeMemoire?: Sonde; tour?: OptsAttente['tour'] } // sondeMemoire : la sonde du plafond mémoire, pour les tests
 
 const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const essaiGit = (cwd: string, ...a: string[]) => spawnSync('git', a, { cwd, encoding: 'utf8' }), dossierRuns = (repo: string) => join(dirname(repo), '.cadence-run');
@@ -119,7 +117,7 @@ function tenu(e: Etat, o: Opts, corps: () => Etat): Etat {
     e.etat = 'echec'; e.detail = `erreur pendant le run : ${(x as Error).message ?? x}`;
     return fin(e, o);
   } finally {
-    rmSync(fichierTenu(e.repo), { force: true }); retirer();
+    rmSync(fichierTenu(e.repo), { force: true }); if (!attendraQuota(e, o)) retirer(); // L1250 : un run qui va attendre le quota reste inscrit (sa place au moteur de lots)
   }
 }
 // Un seul processus joue ou attend un run ; verrou `<run>.verrou` (../verrou.ts), lu aussi par src/lead/quota-tour.ts (mort : l'attente est arrêtée).
@@ -468,7 +466,7 @@ export { nouvelIdRun } from '../../../scripts/depart-run.mjs'; export const DEPA
 /** `modeleRaison` : d'où vient `modele` (--modele, CADENCE_RUN_MODELE) ; sans `modele`, opus « par défaut ». `id` : celui que le lanceur --fond a choisi. */
 export function executerRun(a: { id?: string; repo: string; demande: string; pieces?: string[]; taille?: string; complet?: boolean; lot?: string; registre?: string; modele?: string; modeleRaison?: string; exec?: Executeur;
   sansMaquette?: boolean; lecteur?: Executeur | null; sansIntegration?: boolean; connexion?: VerifierConnexion; // L875 : le bras témoin de la mesure de l'étape maquette ; L1123 : porte verte, la cible ne bouge pas
-  out: (l: string) => void; sansPorte?: boolean; raf?: string; maintenant?: () => Date; attendre?: ((ms: number) => void) | null; journal?: string; sondeMemoire?: Sonde }): Etat {
+  out: (l: string) => void; sansPorte?: boolean; raf?: string; maintenant?: () => Date; attendre?: ((ms: number) => void) | null; journal?: string; sondeMemoire?: Sonde; tour?: OptsAttente['tour'] }): Etat {
   const choisi = modeleRun(a.modele); // avant le worktree : un modèle inconnu ne crée rien, une entrée --registre absente non plus
   const repo = git(a.repo, 'rev-parse', '--show-toplevel'), cible = git(repo, 'rev-parse', '--abbrev-ref', 'HEAD');
   referencesDuDepot(repo); const pieces = piecesDuRun(repo, a.pieces); aiguiller(a.demande, repo, pieces, false, { lot: a.lot }); // L1235 : avec la doc de cadence analyse, comme après le worktree ; references: mal formée refusée avant le worktree, comme un modèle inconnu, une pièce ou une référence illisible, au-delà de la borne aussi (L1068) ; les autres en chemins absolus de l'arbre principal (ce que la session lit), dossier et glob développés en leurs fichiers (le hook ne compte qu'un chemin exact)
@@ -504,7 +502,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   const envoye = briefEnvoye(readFileSync(aig.bras.brief, 'utf8'), a.registre, { ...nommees, specCheck: nommees.nommeSpec });
   const brief = avecPiecesALire(envoye.replaceAll('{{DEMANDE}}', () => demande).replaceAll('{{CLONE}}', worktree)
     .replaceAll('{{QUESTION}}', `${worktree}.question.md`).replaceAll('{{BASE}}', e.base).replaceAll('{{TAILLE}}', e.taille), e.pieces); // les pièces que le hook exige, nommées dans le brief ; {{DEMANDE}} remplacé par fonction : $' ou $& restent tels quels
-  const o = { exec: a.exec, out: a.out, sansPorte: a.sansPorte, raf: a.raf, maintenant: a.maintenant, attendre: a.attendre, sondeMemoire: a.sondeMemoire };
+  const o = { exec: a.exec, out: a.out, sansPorte: a.sansPorte, raf: a.raf, maintenant: a.maintenant, attendre: a.attendre, sondeMemoire: a.sondeMemoire, tour: a.tour };
   try { return attendreQuota(tenu(e, o, () => (session(e, brief, o, true) ? suite(e, o) : fin(e, o))), o); } finally { rendreVerrou(fichierVerrou(e.fichier)); }
 }
 
@@ -529,22 +527,6 @@ export function repondreRun(id: string, repo: string, reponse: string, o: Opts):
   } finally { rendreVerrou(fichierVerrou(f)); }
 }
 
-/** Un run en quota attend l'heure de remise à zéro, puis reprend la même session dans le même worktree. Pendant l'attente, la branche est rendue (fin()
- * est passé) : le lead travaille ; le verrou reste à ce processus (rôle « attente ») : un --reponse est refusé. Relue à chaque tranche, un état changé
- * à la main (plus en quota, autre heure) ou un verrou qui n'est plus le sien arrête cette attente. */
-function attendreQuota(e: Etat, o: Opts): Etat {
-  if (o.attendre === null) return e;
-  const maintenant = o.maintenant ?? (() => new Date()), attendre = o.attendre ?? dormir;
-  for (let n = 0; e.etat === 'quota' && e.quota?.reprise && n < REPRISES_QUOTA_MAX; n++) {
-    const reprise = e.quota.reprise, attendu = () => { const x = lireEtat(e.fichier); return x.etat === 'quota' && x.quota?.reprise === reprise && occupantRun(e.fichier)?.pid === process.pid; }; roleVerrou(fichierVerrou(e.fichier), 'attente');
-    o.out(`cadence run ${e.id} : ${nomLimite(e.quota.limite)} : attente de la remise à zéro, reprise seule de la session ${e.session} après ${heureLocale(reprise)}`); // l'attente se lit au journal
-    for (let reste: number; (reste = Date.parse(reprise) + MARGE_REPRISE_MS - maintenant().getTime()) > 0;) {
-      attendre(Math.min(reste, TRANCHE_ATTENTE_MS));
-      if (!attendu()) { o.out(`cadence run ${e.id} : repris ailleurs pendant l'attente du quota, cette attente s'arrête`); return lireEtat(e.fichier); }
-    }
-    o.out(`cadence run ${e.id} : quota revenu : reprise de la session ${e.session}`);
-    e.etat = 'en-cours'; delete e.quota; sauver(e); roleVerrou(fichierVerrou(e.fichier), 'session');
-    e = tenu(e, o, () => (session(e, REPRISE_QUOTA, o, false, sujetEnCours(e)) ? suite(e, o) : fin(e, o)));
-  }
-  return e;
-}
+/** L'attente de la remise à zéro puis du tour de reprise (./attente-quota.ts), et la reprise de la même session dans le même worktree. */
+const attendreQuota = (e: Etat, o: Opts): Etat => attendreLeQuota(e, o, { lire: lireEtat, sauver, verrou: fichierVerrou, dormir,
+  reprendre: (x) => tenu(x, o, () => (session(x, REPRISE_QUOTA, o, false, sujetEnCours(x)) ? suite(x, o) : fin(x, o))) });

@@ -28,7 +28,8 @@ usage :
            deux revues non conformes (revues de code et UX du plan au lancement, L874) ; la ligne de lancement et la fin du run disent le modèle de chaque passe et pourquoi
            L971 : pas au-delà de run.escalationCostCap (cadence.yaml, 40 $ par défaut) de coût cumulé du lot : état plafond-cout, rendu au lead
   quota (D-15) : une session qui finit sur « You've hit your weekly limit · resets … » (L864 : ou « 5-hour limit » ; L1275 : ou « monthly spend limit », ou le rapport « The usage limit was reached… »), ou que son flux dit arrêtée par la limite (L1275 : rate_limit_event rejeté ; sous ce rapport, un avertissement donne l'heure), met le run en état quota ; il reprend seul la même session après l'heure dite ;
-           tant que son processus attend, --reponse est refusé (kill <pid> d'abord) ; processus mort, --liste dit « attente arrêtée » : --reponse le reprend
+           tant que son processus attend, --reponse est refusé (kill <pid> d'abord) ; processus mort, --liste dit « attente arrêtée » : --reponse le reprend ;
+           L1250 : pendant l'attente le run reste inscrit (le moteur de lots compte sa place) et, l'heure venue, demande son tour (cadence moteur reprise) avant de reprendre
            « You've hit your Opus limit » bascule sur fable dans la même session (jamais sur la limite hebdo, qui bloque tous les modèles)
   L875 : un lot qui ajoute un écran (--lot, screen: page au plan) fait d'abord une maquette 1440/390 hors du dépôt et s'arrête en question ;
            rien n'est jugé ni intégré avant qu'elle soit soumise ; la réponse reprend la session, qui code d'après elle ; --sans-maquette retire l'étape

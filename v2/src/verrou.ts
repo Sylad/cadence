@@ -54,7 +54,8 @@ export { rendreVerrou } from '../../scripts/reponse-fond.mjs';
 
 // Issue #55 : un run vivant de cadence run prend un créneau de sessions, comme une vague. Il s'inscrit dans le registre commun des créneaux
 // (CADENCE_HOME, défaut ~/.cadence/orchestrate, comme cadenceHome de src/orchestrate/registry.ts, qui le lit : liveRuns) le temps de sa session, de sa porte
-// et de son intégration. Format partagé : runs/<id>.json = { id, repo, fichier } ; le lecteur compte le run quand son état est en-cours et qu'un porteur
+// et de son intégration ; L1250 : aussi pendant qu'il attend la remise à zéro du quota (quotaRuns : une place du moteur de lots, pas une session).
+// Format partagé : runs/<id>.json = { id, repo, fichier } ; le lecteur compte le run quand son état est en-cours et qu'un porteur
 // vivant tient son verrou `<run>.verrou` (le contrôle de « interrompu » de --liste).
 export const dossierCadence = () => process.env.CADENCE_HOME || join(homedir(), '.cadence', 'orchestrate');
 /** Inscrit le run ; rend son retrait (à appeler à la fin du run, quelle qu'elle soit). */

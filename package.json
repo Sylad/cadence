@@ -39,6 +39,8 @@
     "scripts/ecarts-lockfile.mjs",
     "scripts/ecarts-lockfile.d.mts",
     "scripts/npm-ci-garde.mjs",
+    "scripts/tour-reprise.mjs",
+    "scripts/tour-reprise.d.mts",
     "scripts/verrou-lot.mjs",
     "scripts/verrou-lot.d.mts",
     "scripts/environnement-run.mjs",

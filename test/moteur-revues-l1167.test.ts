@@ -436,3 +436,28 @@ describe('L1096 — récupération coupée : retentée, la revue l\'attend', () 
     await rendues();
   });
 });
+
+describe('L1250 (issue #95) — pas de revue pendant un mur de quota', () => {
+  it('un run de la machine attend la remise à zéro (champ « quota » de etat) : le run FINI n\'est pas relu ; l\'heure passée, il l\'est', async () => {
+    const p = await parent(['alpha', 'beta']);
+    const env = fauxClaude('Rapport : un test manque.\n**VERDICT: non conforme**');
+    passe(p, T0, env, surPlace(T0));
+    brancheDuRun(p, 'alpha');
+    writeFileSync(join(p, 'etat.json'), JSON.stringify([
+      { id: 'r-alpha', projet: 'alpha', lot: 'L1', fini: true }, { id: 'r-beta', projet: 'beta', lot: 'L1', quota: plus(60).toISOString() },
+    ]));
+    let lancees = 0;
+    const compte = (now: Date): LancerRevue => (t, e) => {
+      lancees++;
+      return surPlace(now)(t, e);
+    };
+    const l1 = passe(p, plus(10), env, compte(plus(10)));
+    expect(lancees).toBe(0);
+    expect(l1.join('\n')).toContain('quota : aucun lancement jusqu\'à 11:00 UTC (run r-beta sur m1 attend la remise à zéro)');
+    expect(existsSync(fichierRevue(join(p, 'alpha'), 'L1'))).toBe(false);
+    passe(p, plus(61), env, compte(plus(61)));
+    await rendues();
+    expect(lancees).toBe(1);
+    expect(readFileSync(fichierRevue(join(p, 'alpha'), 'L1'), 'utf8')).toContain('VERDICT');
+  });
+});

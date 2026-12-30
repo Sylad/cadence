@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { gitRoot } from '../git.js';
 import { identiteDuCode, identiteLue } from '../empreinte-du-code.js';
 import { isObject } from '../config/yaml-keys.js';
-import { liveRuns } from '../registre/registry.js';
+import { runsInscrits } from '../registre/registry.js';
 import type { MachineMoteur } from './moteur-config.js';
 import { lancementVivant } from './moteur-etat.js';
 
@@ -21,6 +21,11 @@ export interface RunVu {
   fini?: boolean;
   /** Le dépôt du run (`etat: registre` : la racine du dépôt écrite au registre), pour le reconnaître sans le nom du tour (L1049). */
   depot?: string;
+  /**
+   * L1250 (issue #95) : le run attend la remise à zéro du quota jusqu'à cette heure (date ISO, champ fixe : `quota.reprise` de son état,
+   * ou `quota` de la sortie de `etat`). Il n'est pas fini : il garde sa place, et le moteur ne lance rien avant cette heure.
+   */
+  quota?: string;
 }
 
 export type EtatMachine = { runs: RunVu[] } | { erreur: string };
@@ -143,10 +148,20 @@ function runVu(x: unknown, i: number): RunVu {
     ...(typeof x.lot === 'string' && x.lot ? { lot: x.lot } : {}),
     ...(question ? { question } : {}),
     ...(x.fini === true ? { fini: true } : {}),
+    ...quotaVu(x.quota, i),
   };
 }
 
-/** La sortie de `etat` lue (pur) : `[{ id?, projet, lot?, question?, fini? }]` ou `{ runs: [...] }` (`run` vaut `id`). */
+/** L1250 : le champ `quota` d'une entrée de `etat`, une date ISO avec son heure ; absent : rien ; autre chose : refusé, jamais deviné. */
+function quotaVu(v: unknown, i: number): { quota?: string } {
+  if (v === undefined || v === null) return {};
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) || Number.isNaN(Date.parse(v))) {
+    throw new Error(`entrée ${i} : « quota » n'est pas une date ISO avec son heure (${JSON.stringify(v).slice(0, 60)})`);
+  }
+  return { quota: new Date(v).toISOString() };
+}
+
+/** La sortie de `etat` lue (pur) : `[{ id?, projet, lot?, question?, fini?, quota? }]` ou `{ runs: [...] }` (`run` vaut `id`). */
 export function lireRuns(stdout: string): RunVu[] {
   const json = JSON.parse(stdout) as unknown;
   const liste = Array.isArray(json) ? json : isObject(json) && Array.isArray(json.runs) ? json.runs : null;
@@ -156,7 +171,8 @@ export function lireRuns(stdout: string): RunVu[] {
 
 /**
  * Les runs d'une machine. `etat: registre` : les runs vivants du registre local, nommés par le projet du tour qui a leur dépôt
- * (`projets` : racine git → nom). Sinon la commande, jouée dans `cwd` ; en échec ou illisible : l'erreur, jamais une machine vide devinée.
+ * (`projets` : racine git → nom), et ceux qui y attendent la remise à zéro du quota (L1250 : `quota`, leur heure ; un run passé en cours
+ * entre les deux lectures n'est compté qu'une fois). Sinon la commande, jouée dans `cwd` ; en échec ou illisible : l'erreur, jamais une machine vide devinée.
  */
 export function etatMachine(m: MachineMoteur, o: { cwd: string; env: NodeJS.ProcessEnv; home: string; projets: Map<string, string> }): EtatMachine {
   if (m.etat.trim() === 'registre') {
@@ -164,7 +180,9 @@ export function etatMachine(m: MachineMoteur, o: { cwd: string; env: NodeJS.Proc
       const depot = resolve(r.repo);
       return { id: r.id, projet: o.projets.get(depot) ?? r.repo, depot, ...(r.lot ? { lot: r.lot } : {}) };
     };
-    return { runs: liveRuns(o.home).map(duRegistre) };
+    // L1250 : une seule lecture du registre — un run est en session ou en attente du quota, jamais les deux ni aucun des deux
+    const { sessions, attentes } = runsInscrits(o.home);
+    return { runs: [...sessions.map(duRegistre), ...attentes.map((q) => ({ ...duRegistre(q), quota: q.reprise }))] };
   }
   const r = jouerGroupe(m.etat, { cwd: o.cwd, env: { ...process.env, ...o.env, CADENCE_MOTEUR_MACHINE: m.id }, delaiMs: DELAI_ETAT_MS });
   if (r.error || r.signal) return { erreur: `état sans réponse en ${DELAI_ETAT_MS / 1000} s (${r.error?.message ?? r.signal})` };

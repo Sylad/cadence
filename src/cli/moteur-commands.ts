@@ -8,9 +8,10 @@ import { cadenceHome } from '../registre/registry.js';
 import { marquerLus, oublier, passage } from '../lead/moteur.js';
 import { bilan, jourLocal } from '../lead/moteur-etat.js';
 import { revoir } from '../lead/moteur-revues.js';
+import { tourDeReprise } from '../lead/moteur-quota.js';
 import type { EarlyCtx } from './context.js';
 
-const USAGE = 'usage : cadence moteur passe [dossier] [--depth n] | moteur bilan [--jour AAAA-MM-JJ] [--json] | moteur oublier <projet:lot> | moteur lu <projet:lot|tout> | moteur revoir <dépôt> <lot> <branche> <sha> <fichier>';
+const USAGE = 'usage : cadence moteur passe [dossier] [--depth n] | moteur bilan [--jour AAAA-MM-JJ] [--json] | moteur oublier <projet:lot> | moteur lu <projet:lot|tout> | moteur revoir <dépôt> <lot> <branche> <sha> <fichier> | moteur reprise <run> [--json]';
 
 /** `moteur passe [dossier] [--depth n]` : un passage depuis le dossier parent. */
 function passe(c: EarlyCtx, home: string): number {
@@ -56,9 +57,25 @@ function lu(c: EarlyCtx, home: string): number {
   return 0;
 }
 
+/**
+ * `moteur reprise <run>` (L1250), joué par un run qui attendait le quota, depuis son dépôt, avant de reprendre sa session : code 0, son
+ * tour est venu ; code 1, il attend (places prises, machine au-dessus des seuils de `lancement:`, passage en cours) ; la ligne dit pourquoi.
+ * `--json` : `{ "accord": true|false, "raison": "…" }`, ce que lit le run (scripts/tour-reprise.mjs).
+ */
+function reprise(c: EarlyCtx, home: string): number {
+  const { rest, io } = c;
+  if (rest.length !== 2 || !rest[1]) throw new RafError(USAGE);
+  const t = tourDeReprise(io.cwd, rest[1], { env: io.env, now: io.now(), home });
+  if (c.values.json) io.out(JSON.stringify(t));
+  else io.out(`reprise de ${rest[1]} : ${t.accord ? 'tour venu' : 'en attente'} (${t.raison})`);
+  return t.accord ? 0 : 1;
+}
+
 /** `cadence moteur …` ; code 0, 2 pour un appel mal formé ou une clé moteur: absente ou mal formée. */
 export function cmdMoteur(c: EarlyCtx): number | Promise<number> {
   const { rest, io } = c;
+  // L1250 : demandé par le processus d'un run qui attendait le quota, avant de reprendre : avant le refus fait aux sessions de run
+  if (rest[0] === 'reprise') return reprise(c, cadenceHome(io.env));
   if (io.env[RUN_SESSION_VAR]) throw new RafError(`moteur refusé dans une session de run (${io.env[RUN_SESSION_VAR]}) : c'est le travail du lead`);
   const home = cadenceHome(io.env);
   if (rest[0] === 'passe') return passe(c, home);

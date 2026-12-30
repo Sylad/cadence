@@ -50,12 +50,15 @@ moteur:
   A machine whose clone is not the lead's starting branch adds `--sans-integration` (L1123): the run plays its gate but leaves `main`
   as it is, its commits stay on its branch (`fini-sans-integration`), and the lead integrates them after the review
   ([cadence run](v2/2026-11-09-cadence-run.md#run-fini-sans-intégration----sans-integration-l1123)).
-- `etat` prints the runs of the machine as JSON, `[{ "id", "projet", "lot", "question", "fini" }]` or `{ "runs": [...] }`, run in
+- `etat` prints the runs of the machine as JSON, `[{ "id", "projet", "lot", "question", "fini", "quota" }]` or `{ "runs": [...] }`, run in
   the folder of the `cadence.yaml` (30 s at most, then its process group is killed). `id` (or `run`) is the run's id: a run is
   recognised by its id, never by its lot, so a lot relaunched on the same machine is a new run, followed, recovered and reported on
   its own. `question` (true or a text) is a run waiting for an answer; `fini: true` is a run that is over (it takes no place, but its
-  lot is never drawn again until `cadence moteur oublier`). `etat: registre` reads the live `cadence run` of this machine, ids
-  included. A failing or unreadable `etat` is never read as an empty machine: nothing is launched there, and it is a hole.
+  lot is never drawn again until `cadence moteur oublier`). `quota` (L1250) is the time a run waits for before it resumes after a
+  quota limit, an ISO date with its time (`"2026-12-18T12:50:00.000Z"`, `quota.reprise` of the run's state); absent or `null`: the
+  run does not wait; anything else makes the `etat` unreadable. Such a run is not over: it keeps its place
+  ([quota wall](#quota-wall-l1250-issue-95)). `etat: registre` reads the live `cadence run` of this machine, ids
+  included, and those that wait for the quota there. A failing or unreadable `etat` is never read as an empty machine: nothing is launched there, and it is a hole.
   [`cadence suivant`](lead.md#suivant) runs the same commands (L1020): a lot running on a machine is never proposed to resume.
 - `recuperer` is run when a lot the engine launched is no longer running on its machine (after `grace`); it brings the run's branch
   to the lead as `lot/<lot>` (the review reads `cadence/run-<id>`, else `lot/<lot>`). A failure (ssh cut: code 255) is said
@@ -142,7 +145,8 @@ checked; with probes that fail, nothing is launched and it is a hole (`chaleur i
    `signal` minutes it is reported once: `⚠ trou de 11 min sur dark (place libre, heure ouverte, sans raison valable) : …`.
 
 The state (`CADENCE_HOME/moteur/etat.json`: lots launched, refusals, open holes, questions already reported) and the journal
-(`CADENCE_HOME/moteur/journal.jsonl`: `lance`, `refus`, `douteux`, `fini` and `recupere` with the run's id, `question`, and for each hole
+(`CADENCE_HOME/moteur/journal.jsonl`: `lance`, `refus`, `douteux`, `fini` and `recupere` with the run's id, `question`, `quota` when a
+[quota wall](#quota-wall-l1250-issue-95) appears, and for each hole
 `ouverture`, `signal` and `trou` once closed, with its start, cause, minutes and `sautes`, the skipped projects and their cause) are
 written at each pass. The state is written whole (temporary file, then rename) by the holder of the pass lock only, and each lot is
 written to it **before** its `lancer` command runs (a plain refusal takes it out): `cadence suivant` and the runs cap, which read
@@ -278,6 +282,36 @@ nor `raf done`), and the lead gets `SUITE alpha:L12 au lead : banc dû — 1 com
 … puis raf note L12 "banc <sha> : <ce que le banc a montré>" ; puis raf review L12 "conforme : revue auto …" et raf done L12`. Nothing is retried.
 A sub-task is integrated as before: `raf done` of its parent lot holds the gate. Vécu 10-12 (pro account): 4 review corrections out of 8 for a bench
 not played or a missing `-banc` test.
+
+## Quota wall (L1250, issue #95)
+
+Lived on 18-12: 2 places, both runs hit the 5-hour limit at 12:02 (reset at 12:50). A waiting run was no longer in the registry, so
+each pass counted it finished and launched a new lot into the same wall; at 12:50 every run resumed in the same minute, 8 sessions
+for 2 places.
+
+- **A run that waits keeps its place.** `cadence run` stays in the registry while its process waits for the reset
+  ([cadence run](v2/2026-11-09-cadence-run.md)); `etat: registre` shows it with its `quota` time, a command `etat` must print the
+  field. It counts in the places of its machine (the pass, `cadence suivant`, the runs cap of `lancement:` and `--liste`) and its
+  lot is not finished. A run killed while it waits is no longer shown: its lot is finished after `grace`, as before.
+- **No launch during the wall.** While a run seen on any readable machine waits for a time still to come, the pass launches nothing,
+  on any machine (the limit is the account's), and starts no review: each machine with a free place prints
+  `machine dark : 0/1 places prises — libre, quota : aucun lancement jusqu'à 12:50 UTC` (the latest time among the waiting runs,
+  with ` le 2026-12-21` when it is another UTC day). It is a valid reason, never a hole. The journal gets one `quota` event when
+  the wall appears or its time changes (`machine`, `run`, `cause`), not one per pass. With an `etat: registre` machine, the
+  registry is read again before every launch of the pass: a run that hits the limit while a `lancer` command plays stops the next
+  launch, on that machine and on the following ones. The lead's hour reminder does not say `aucun run vivant` while runs wait.
+- **Resumes take their turn.** Once the time has passed, each waiting run plays `cadence moteur reprise <run> --json` from its
+  repository before it resumes, and again every minute while the answer is no; its state stays `quota` until then. Under the pass
+  lock, the command counts the places of the `etat: registre` machine of the nearest `moteur:` key: runs that run, lots just
+  launched and not shown yet, turns already given to runs that have not resumed yet (kept `grace` minutes). Places all taken
+  (`2/2 places prises sur ici`), a `lancement:` threshold reached (`machine chaude : …`, `plafond de runs : …`), unknown heat
+  (`chaleur inconnue : …`) or a pass in progress: exit code 1 and the reason, the run waits. Otherwise exit code 0, and the turn is
+  written in the state (`reprises`). Without `--json`: `reprise de <run> : tour venu (…)` or `en attente (…)`. With no `moteur:`
+  key above the repository, or no `etat: registre` machine in it, the places are not known there: the turn is given, and the
+  reason says so. A run id that is not a living run waiting for the quota in the registry (unknown, dead, running) gets neither:
+  `moteur reprise : aucun run « <run> » n'attend le quota au registre de cette machine`, exit code 2. A run whose question could
+  not be judged (cadence failing, unreadable answer) resumes and says it in its journal.
+  It is the one `cadence moteur` command a run may play.
 
 ## Bilan and oublier
 

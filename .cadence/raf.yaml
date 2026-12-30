@@ -8546,6 +8546,14 @@ lots:
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "fiche : tmp/fiches/cadence-L1299.md du dossier parent ; demande D-131" }
+  - id: L1300
+    title: "Porte rapide : package.json ne fait plus rejouer toute la suite (forceRerunTriggers de vitest)"
+    status: todo
+    estimate: 0.5
+    after: [ L1293 ]
+    created: 2026-12-30
+    notes:
+      - { date: 2026-12-30, text: "Mesuré par L1293 (30-12) : 22 lots sur 60 rejouent toute la suite, 2 avec le réglage ; part moyenne de la suite 61 % → 51 %. Gain moyen de 10 points : passe après L1299." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

@@ -8096,6 +8096,8 @@ lots:
     status: todo
     estimate: 0.3
     created: 2026-12-18
+    notes:
+      - { date: 2026-12-30, text: "Arbitrage du lead (30-12 08 h 26) : DÉFAUTS 1 et 2 à corriger ; DÉFAUT 3 (docs écrit en chaîne, trouvé dans aucune configuration) hors du lot" }
   - id: L1245
     title: "Demande du pro (18-12 10:56, L284 passe 7 : plus d'une heure avant le premier code pour passer une ligne de 3 à 2 lignes) : circuit court pour une retouche visuelle bornée — cadence run --retouche : mode léger forcé, fiche et règles scellées en lecture seule (un amendement = question au lead), captures avant/après à 2 largeurs au lieu du banc à 4, porte rapide ; refusé si le diff dépasse un plafond de fichiers ou de lignes déclaré. Mesure : durée jusqu'au premier commit."
     status: todo
@@ -8268,6 +8270,8 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-19
+    notes:
+      - { date: 2026-12-30, text: "Arbitrage du lead (30-12 08 h 26) : seul le DÉFAUT 1 de la section Codex est à corriger ; la fusion par git pull (aucun cas dans l'historique, une porte de trop, jamais une intégration fausse) et le message avant refus (antérieur au lot) sont hors du lot" }
   - id: L1267
     title: "cadence release <niveau> --dry-run : rejoue la CI de publication et nomme tous les tests rouges même quand le dossier de publication ou une revue manque (ces refus sont dits à la fin, code non nul) ; la sortie d'une CI rouge liste le nom de chaque test en échec avant les extraits. Vécu 19-12 : quatre tests rouges dans cet environnement seul, nés depuis la 3.2.1, vus le jour de publier (D-113)."
     status: todo
@@ -8334,6 +8338,8 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-29
+    notes:
+      - { date: 2026-12-30, text: "Arbitrage du lead (30-12 08 h 26) : DÉFAUT 1 à corriger ; DÉFAUT 2 (antérieur au lot, formes jamais observées) hors du lot" }
   - id: L1276
     title: "#104 (pro) : le run --lot compare les mots de references: avec le titre et les notes du lot, pas seulement avec la demande ; docs/analyse.md n est pas joint quand le brief donne déjà la commande exacte ; cadence inspect montre le mode, les pièces et leur taille. Vécu chez le pro le 28-12 : 81 080 caractères lus en entier avant la première écriture, à cause de mots d une consigne commune, et un lot « isobars » privé de son document. Mesure : un test où la consigne commune cite un mot de references: n attache rien, et le titre du lot attache son document."
     status: todo

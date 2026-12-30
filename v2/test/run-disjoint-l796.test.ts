@@ -1,9 +1,9 @@
 // L796 (2) (issue #70 du compte pro) : la branche cible avance pendant la porte par des commits sur des fichiers que le run ne touche pas (le lead
 // commite son plan ou une doc, ce que L796 (1) lui permet désormais) : le run se rebase. Revue r1 (M1) : « disjoint » ne compare que des chemins, un
 // test, un module importé ou un manifeste arrivés changent ce que la porte juge ; la porte est donc rejouée sur le sha rebasé, sans compter parmi les
-// trois rebases de L723 (un commit disjoint ne rend plus le lot). Seuls des commits du plan ou du registre des demandes, que la porte ne lit pas,
-// laissent intégrer sans la rejouer. Un vrai chevauchement garde le chemin de L723 (porte rejouée, conflit rendu).
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+// trois rebases de L723 (un commit disjoint ne rend plus le lot). Seuls des commits du plan, du registre des demandes ou des connaissances du
+// projet (L1266), que la porte ne lit pas, laissent intégrer sans la rejouer. Un vrai chevauchement garde le chemin de L723 (porte rejouée, conflit rendu).
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { executerRun } from '../src/run/run.js';
@@ -32,7 +32,7 @@ describe('cadence run : la cible avance pendant la porte sur des fichiers disjoi
     expect(e.etat).toBe('integre');
     expect(passages(compte)).toBe(1);
     expect(git(repo, 'log', '--format=%s', '-2')).toBe('ajoute fait.txt\nlead .cadence/raf.yaml docs/plan/L1.md .cadence/demandes/D-1.json');
-    expect(e.detail).toMatch(/main a avancé pendant la porte sur des fichiers que le run ne touche pas \(1 commit : [^)]*raf\.yaml[^)]*\) : rebasé, intégré sans rejouer la porte, qui a jugé [0-9a-f]{7} : ils ne touchent que le plan ou le registre des demandes/);
+    expect(e.detail).toMatch(/main a avancé pendant la porte sur des fichiers que le run ne touche pas \(1 commit : [^)]*raf\.yaml[^)]*\) : rebasé, intégré sans rejouer la porte, qui a jugé [0-9a-f]{7} : ils ne touchent que le plan, le registre des demandes ou les connaissances du projet, que la porte ne lit pas/);
     expect(e.cible_avancee?.map((a) => a.plan_seul)).toEqual([true]);
     expect(l.join('\n')).not.toMatch(/porte rejouée/);
     expect(e.detail).not.toMatch(/pre-push/);
@@ -90,5 +90,58 @@ describe('cadence run : la cible avance pendant la porte sur des fichiers disjoi
     expect(passages(compte)).toBe(2);
     expect(e.cible_avancee).toBeUndefined();
     expect(l.join('\n')).toMatch(/rebase et porte rejouée \(2\/3\)/);
+  });
+});
+
+// L1266 (issue #99 du compte pro) : le lead commite le piège d'une revue dans .cadence/connaissances.md, seul (ccde079f4 de ce dépôt, « plan: piège vécu
+// de la revue L1149 ») ou avec le plan (skills/lead/SKILL.md) ; chaque commit de ce genre rejouait la porte. PIEGE est la ligne ajoutée par ccde079f4.
+const CONNAISSANCES = '.cadence/connaissances.md';
+const PIEGE = '- Les refus du hook pre-push sont préfixés « raf: » (src/cli/gates.ts:275) : un faux hook de test sans ce préfixe masque toute lecture ancrée en début de ligne (revue L1149, 12-12).';
+/** Un dépôt qui a déjà ses connaissances (commitées avec cadence.yaml par `porte`) ; le lead y ajoute ensuite une ligne. */
+function depotConnaissances(): string {
+  const repo = depot();
+  mkdirSync(join(repo, '.cadence'), { recursive: true });
+  writeFileSync(join(repo, CONNAISSANCES), `# Connaissances du projet\n${PIEGE}\n`);
+  return repo;
+}
+
+describe('cadence run : un commit des connaissances du projet ne rejoue pas la porte (L1266)', () => {
+  for (const [cas, fichiers] of [['seul', [CONNAISSANCES]], ['avec le plan', [CONNAISSANCES, '.cadence/raf.yaml']]] as const) {
+    it(`${CONNAISSANCES} ${cas} : une seule porte, intégré, le détail nomme les connaissances`, () => {
+      const repo = depotConnaissances(), compte = porte(repo, uneFois(repo, ...fichiers)), { l, out } = io();
+      const e = executerRun({ repo, demande: 'Crée fait.txt', exec: fauxClaude([commite('fait.txt')]), out });
+      expect(e.etat).toBe('integre');
+      expect(passages(compte)).toBe(1);
+      expect(e.cible_avancee?.map((a) => [[...a.fichiers].sort(), a.plan_seul])).toEqual([[[...fichiers].sort(), true]]);
+      expect(git(repo, 'log', '--format=%s', '-2')).toBe(`ajoute fait.txt\nlead ${fichiers.join(' ')}`);
+      expect(readFileSync(join(repo, CONNAISSANCES), 'utf8')).toBe(`# Connaissances du projet\n${PIEGE}\n# lead\n`);
+      expect(e.detail).toMatch(/rebasé, intégré sans rejouer la porte, qui a jugé [0-9a-f]{7} : ils ne touchent que le plan, le registre des demandes ou les connaissances du projet, que la porte ne lit pas/);
+      expect(l.join('\n')).not.toMatch(/porte rejouée/);
+    });
+  }
+
+  for (const autre of ['src/b.ts', `${CONNAISSANCES}.bak`, '.cadence/autre/connaissances.md', 'docs/v2/connaissances.md']) {
+    it(`${CONNAISSANCES} avec ${autre} : la porte est rejouée`, () => {
+      const repo = depotConnaissances(), compte = porte(repo, uneFois(repo, CONNAISSANCES, autre));
+      const e = executerRun({ repo, demande: 'x', exec: fauxClaude([commite('fait.txt')]), out: () => {} });
+      expect(e.etat).toBe('integre');
+      expect(passages(compte)).toBe(2);
+      expect(e.cible_avancee?.map((a) => a.plan_seul)).toEqual([false]);
+      expect(e.detail).not.toMatch(/sans rejouer la porte/);
+    });
+  }
+
+  it('main avance encore, sur du code, entre la lecture des connaissances arrivées et l\'avance rapide : la porte est rejouée', () => {
+    const repo = depotConnaissances(), compte = porte(repo, uneFois(repo, CONNAISSANCES)), fait = join(repo, '..', 'pendant-rebase');
+    // post-rewrite : git le joue à la fin du rebase du run, donc après la lecture de main et avant l'avance rapide
+    const hooks = join(repo, '.git', 'hooks');
+    mkdirSync(hooks, { recursive: true });
+    writeFileSync(join(hooks, 'post-rewrite'), `#!/bin/sh\nunset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX\n[ -f ${fait} ] && exit 0\ntouch ${fait}\n${lead(repo, ['src/b.ts'])}\n`);
+    chmodSync(join(hooks, 'post-rewrite'), 0o755);
+    const e = executerRun({ repo, demande: 'x', exec: fauxClaude([commite('fait.txt')]), out: () => {} });
+    expect(existsSync(fait)).toBe(true);
+    expect(e.etat).toBe('integre');
+    expect(e.cible_avancee?.map((a) => [a.fichiers, a.plan_seul])).toEqual([[[CONNAISSANCES], true], [['src/b.ts'], false]]);
+    expect(passages(compte)).toBe(2);
   });
 });

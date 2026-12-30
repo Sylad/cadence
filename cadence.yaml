@@ -28,13 +28,10 @@ porte:
 # que les tests touchés par le diff du lot (vitest related, dérivée de porte.test), plus les tests de bounds et ceux qui citent une page touchée ;
 # la suite complète (11 min sous charge le 25-11) se joue une fois, à la porte de livraison (cadence verify --gate, exigée par le hook pre-push).
 # Toucher un de ces fichiers (ou supprimer, déplacer un fichier) joue la suite complète : ils règlent toute la suite sans être importés par un test.
-# package.json n'y est pas : presque chaque lot y ajoute un fichier publié (files), et ses tests (bounds) sont joués ; une dépendance change le lockfile.
+# package.json n'y est pas : presque chaque lot y ajoute un fichier publié (files), et une dépendance change le lockfile. Mais vitest rejoue
+# de lui-même toute la suite quand il reçoit package.json (forceRerunTriggers, réglage par défaut, sans option de ligne de commande).
+# Actif depuis L1293 (cadence 3.3.0 installée le lit). Les tests qui relisent tout le dépôt sont joués à chaque fois : la règle `**` de bounds, plus bas.
 # Mesure (docs/mesures/porte-rapide-l838.md) : minutes de porte par run (portes[].duree_s de l'état), et aucun défaut vu à la livraison que le run aurait vu.
-# À DÉCOMMENTER une fois publiée la version de cadence qui contient L838 : la porte d'un run est jouée par la cadence installée, et une cadence
-# d'avant L838 refuse ce cadence.yaml (« run.fastGate inconnu ») — vécu le 25-11 à la porte du run de L838 lui-même. Ces lignes vont sous la clé run: plus bas.
-#   fastGate:
-#     full: [package-lock.json, v2/package-lock.json, 'tsconfig*.json', v2/tsconfig.json, vitest.config.ts, vitest.workspace.ts,
-#       v2/vitest.config.ts, test/setup-env.ts, test/global-setup.ts, v2/test/setup-home.ts]
 
 # Base du cliquet après un rebase (L977) : le 30-11, L976 et L975 sont arrivés à la porte rouge « Qualité : mesure empire » (src/perf.ts 757 contre 756),
 # pour un gain figé par le lot sur un fichier qu'il ne touche pas et repris ensuite par main. cadence run joue cette commande dans le worktree avant
@@ -43,6 +40,9 @@ porte:
 run:
   regenerate:
     - { command: node scripts/qualite-fusion.mjs --contre main, dir: . }
+  fastGate:
+    full: [package-lock.json, v2/package-lock.json, 'tsconfig*.json', v2/tsconfig.json, vitest.config.ts, v2/vitest.config.ts,
+      test/setup-env.ts, test/global-setup.ts, v2/test/setup-home.ts]
 
 # Fumée du paquet (L696, D-11) : avant le tag, cadence release fait npm pack de HEAD, l'installe dans un dossier vide et joue ces commandes
 # depuis le paquet installé ; une rouge refuse la release (dix versions publiées cassées ou rouges du 28-10 au 10-11, dont 2.0.0 et 2.0.1 sans bras-A.md).
@@ -116,6 +116,54 @@ bounds:
     tests: [test/changelog-fragments-l679.test.ts]
   - paths: [package.json, 'docs/*.md']
     tests: [test/docs-publiees-l626.test.ts]
+  # Toujours joués (L1293) : ces tests relisent tout le dépôt (structure, imports, budgets, workflows, paquet publié, pages). Aucun lien d'import ni nom de
+  # fichier ne les rattache à un lot : la porte rapide les joue donc quel que soit le fichier touché. Durée et choix : docs/mesures/porte-rapide-l838.md.
+  - paths: ['**']
+    tests:
+      - test/appels-reels-l1032.test.ts
+      - test/changelog-garde.test.ts
+      - test/ci-mutualisee-l834.test.ts
+      - test/concepts-doc-limites-l460.test.ts
+      - test/config-decoupe-l608.test.ts
+      - test/critere-negatif-l759.test.ts
+      - test/doc-keeper.test.ts
+      - test/docs-publiees-l626.test.ts
+      - test/docs-retrait-vagues-l856.test.ts
+      - test/git-tampon-l1215.test.ts
+      - test/knip-production-l1047.test.ts
+      - test/langues-surface-l603.test.ts
+      - test/lead-skill-options-l1225.test.ts
+      - test/modele-agents-l757.test.ts
+      - test/nettoyage-l1033.test.ts
+      - test/node-minimal.test.ts
+      - test/paquet-cadence-run.test.ts
+      - test/paquet-files-l698.test.ts
+      - test/plan-reel-garde.test.ts
+      - test/plugin-evals.test.ts
+      - test/plugin-installe-l1079.test.ts
+      - test/porte-sans-attente-creneau-l768.test.ts
+      - test/pret-tirable-l601.test.ts
+      - test/probe-L493-vite-devdependency.test.ts
+      - test/probe-L513-bords.test.ts
+      - test/probe-L630-famille-verify.test.ts
+      - test/probe-l574-empreintes-comportement.test.ts
+      - test/publish-workflow.test.ts
+      - test/qualite-perimetre-v2-l1102.test.ts
+      - test/readme-accueil.test.ts
+      - test/retraits-3-1-0-l1040-t1.test.ts
+      - test/retrait-vagues-dettes-l980.test.ts
+      - test/retrait-vagues-l850.test.ts
+      - test/retrait-vagues-l853.test.ts
+      - test/retrait-vagues-l854.test.ts
+      - test/retrait-vagues-l855.test.ts
+      - test/skills.test.ts
+      - test/stabilite-surface.test.ts
+      - test/tests-temps-reel-l1270.test.ts
+      - test/vitest-workspace-l583.test.ts
+      - v2/test/anti-rechute.test.ts
+      - v2/test/budget-geste-nominal-l1268.test.ts
+      - v2/test/budget.test.ts
+      - v2/test/run-sans-banc-l1038.test.ts
 
 # Cas d'éval du plugin par fichier (L755, D-26) : un lot dont les commits touchent un de ces fichiers rejoue les cas cités avant d'être
 # clos (`cadence eval <lot>`, bras « with » seul) ; `raf done` le refuse tant qu'un cas n'a pas de verdict vert pour le contenu actuel de ses

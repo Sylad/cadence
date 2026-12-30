@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanupTempDirs, tempDir } from './helpers.js';
+import { leverPourCadence } from '../scripts/commandes-du-brief.mjs';
 import { CONSIGNES, commits, ECHANTILLON_MIN, lireSession, mesurer, rendre, transcriptions, verdict, type Session } from '../scripts/respect-consignes.mjs';
 
 // L816 : taux de respect de chaque consigne observable du brief et du CLAUDE.md, mesuré sur les transcriptions du banc et de cadence run.
@@ -138,6 +139,10 @@ describe('L816 — chaque consigne tombe dans les deux sens', () => {
     expect(mesure('suite-complete', session(BRIEF_V2D, [bash('npx vitest run test/a.test.ts'), bash('git commit -m a')]))?.ok).toBe(false);
     expect(mesure('suite-complete', session(BRIEF_V2D, [bash('git commit -m a'), bash('npm test')]))?.ok).toBe(false);
     expect(mesure('suite-complete', session(BRIEF_V2D, [bash('pytest -k foo'), bash('git commit -m a')]))?.ok).toBe(false);
+  });
+  it('suite-complete ne s\'applique plus quand run.fastGate demande les seuls tests touchés (L1293), même si le lot parle de la suite complète', () => {
+    const brief = `${leverPourCadence(BRIEF_V2D, { porteRapide: 'npx vitest related --run {files}' })}\nLe lot cite la suite complète.`;
+    expect(mesure('suite-complete', session(brief, [bash('npx vitest related --run src/a.ts'), bash('git commit -m a')]))).toBeNull();
   });
   it('préambule de cadence run : lot cité dans chaque commit, vérifications lancées, registre intouché', () => {
     const brief = remplir(brut('bras-A.md'), 'Lot L9.\n\nLot du plan : L9. Cite-le dans chaque message de commit.\n\n- Build (porte.build) : `npx tsc --noEmit && node scripts/q.mjs`.\n'

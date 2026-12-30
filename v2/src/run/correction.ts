@@ -4,7 +4,7 @@
 // `run.session.freshFix: false` (cadence.yaml) rend la reprise à tous les runs.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { leverPourCadence } from '../../../scripts/commandes-du-brief.mjs';
+import { leverPourCadence, testsTouchesDuBrief } from '../../../scripts/commandes-du-brief.mjs';
 import { CONSIGNE_FINI } from '../rapport.js';
 import { briefRegistre } from '../registre.js';
 import { optionsSession } from '../socle.js';
@@ -44,6 +44,7 @@ export function passeCorrection(e: EtatCorrection, sortie: string, suite: string
     + 'Corrige la cause (sans affaiblir aucun test), commite.\n\n'
     + `${e.lot ? `Lot du plan : ${e.lot}. Cite-le dans chaque message de commit, selon les conventions de commit du dépôt (par exemple fix(${e.lot}): …).\n\n` : ''}`
     + `Résumé du travail déjà fait :\n\n${resumeDuTravail(e)}`;
-  const brief = briefRegistre(e.registre)(leverPourCadence(readFileSync(BRAS_LEGER.brief, 'utf8'), { specCheck: e.spec_check }));
+  const o = { specCheck: e.spec_check, porteRapide: testsTouchesDuBrief(e.worktree) };
+  const brief = briefRegistre(e.registre)(leverPourCadence(readFileSync(BRAS_LEGER.brief, 'utf8'), o));
   return { prompt: brief.replaceAll('{{DEMANDE}}', () => demande).replaceAll('{{CLONE}}', e.worktree).replaceAll('{{QUESTION}}', `${e.worktree}.question.md`), neuve: true };
 }

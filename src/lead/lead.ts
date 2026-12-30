@@ -20,6 +20,7 @@ import { staleNotes, staleText } from '../plan/stale-notes.js';
 import { ciGapsField, ciParityText, type CiGap } from '../porte/ci-parity.js';
 import { docChamp, type DocManque } from '../docsync/doc-projet.js';
 import { noTestGate, noTestText, type NoTestGate } from '../porte/no-test.js';
+import { slowGateField, type SlowGate } from '../porte/porte-lente.js';
 import { unpublishedField, unpublishedLine, type Unpublished } from '../release/unpublished.js';
 import { reviewAdviceField, type ReviewAdvice } from '../review/review-advice.js';
 import { enRevueCourt, horsRevue, type LotEnRevue } from './en-revue.js';
@@ -261,6 +262,8 @@ export interface TourRow {
   noTest?: NoTestGate;
   /** Ce qui manque à la documentation du projet (L1124) : `README`, `docs.sync` ; absent quand tout y est. */
   docManques?: DocManque[];
+  /** L1293 : portes complètes de plus de 5 min de médiane sans `run.fastGate` ; absent avec la clé, ou sous 5 portes. */
+  slowGate?: SlowGate;
   /** Commandes de test des workflows CI que la porte ne joue pas ; absent quand il n'y en a aucune. */
   ciGaps?: CiGap[];
   /** Lots `done` dont le travail est postérieur au dernier tag de version ; absent quand le dépôt ne publie pas ou que rien n'attend. */
@@ -429,7 +432,7 @@ export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basena
     const noTest = noTestGate(root);
     if (noTest) row.noTest = noTest;
     Object.assign(row, docChamp(root, plan.configFile));
-    Object.assign(row, ciGapsField(root));
+    Object.assign(row, slowGateField(root), ciGapsField(root));
     Object.assign(row, unpublishedField(plan, root, today));
     Object.assign(row, reviewAdviceField(plan, root, doing.map((l) => l.id)));
   } catch (e) {

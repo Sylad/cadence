@@ -1,9 +1,10 @@
 export const OUTILS_CADENCE: string[];
 export function demandeToucheFiches(demande: string): boolean;
-export function commandesNommees(repo: string, porte: { valeur?: unknown; sansMaquette?: boolean; plan?: string } | undefined, demande: string, lot?: string, pieces?: string[]): { texte: string; nommeSpec: boolean; analyse: boolean; pieces: string[] };
+export function commandesNommees(repo: string, porte: { valeur?: unknown; sansMaquette?: boolean; plan?: string } | undefined, demande: string, lot?: string, pieces?: string[]): { texte: string; nommeSpec: boolean; analyse: boolean; pieces: string[]; porteRapide: string | null };
+export function testsTouchesDuBrief(repo: string): string | null;
 export const OUTILS_PERMIS: string[];
 export const DOC_ANALYSE: string;
-export function leverPourCadence(brief: string, o?: { specCheck?: boolean; analyse?: boolean }): string;
+export function leverPourCadence(brief: string, o?: { specCheck?: boolean; analyse?: boolean; porteRapide?: string | null }): string;
 export function analyseCitee(repo: string, demande: string, lot?: string): boolean;
 export function consigneAnalyse(repo: string, demande: string, lot: string | undefined, declare: boolean): { texte: string; nomme: boolean; piece?: string };
 export function interditsDuRun(interdits: string[], o?: { specCheck?: boolean }): string[];

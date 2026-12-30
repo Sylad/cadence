@@ -17,6 +17,8 @@ import { parse } from 'yaml';
 import { lireEtapes } from './etapes-porte.mjs';
 import { etapeMaquette } from './maquette-du-run.mjs';
 import { lotDuPlan, notesChezLeParent, textes } from './nouveautes-du-run.mjs';
+import { clePorte } from './cle-porte.mjs';
+import { argShell, lirePorteRapide } from './porte-rapide.mjs';
 import { consigneCorrection } from './echanges-ia.mjs'; // L1195 : les défauts majeurs d'une revue jointe, tels quels
 
 /** Les outils de bin/cadence.js hors `spec` (ses verbes autres que check|qa sont refusés par le hook) ; une session de run n'en lance aucun, sauf ceux
@@ -64,26 +66,44 @@ export function lotAFiches(repo, lot) {
 export function commandesNommees(repo, { valeur, sansMaquette, plan = repo } = {}, demande, lot, pieces = []) {
   const a = consigneAnalyse(plan, demande, lot, analyseDeclaree(repo));
   const analyse = { analyse: a.nomme, pieces: a.piece && !pieces.includes(a.piece) ? [...pieces, a.piece] : pieces };
-  const spec = etapeMaquette(repo, lot, sansMaquette) ? verificationsMaquette(valeur) : verificationsSpec(repo, valeur, demande, lot);
-  return { texte: `${spec.texte}${a.texte}${consigneCorrection(pieces)}`, nommeSpec: spec.nommeSpec, ...analyse };
+  const porteRapide = testsTouchesDuBrief(repo);
+  const spec = etapeMaquette(repo, lot, sansMaquette) ? verificationsMaquette(valeur, porteRapide)
+    : verificationsSpec(repo, valeur, { demande, lot, porteRapide });
+  return { texte: `${spec.texte}${a.texte}${consigneCorrection(pieces)}`, nommeSpec: spec.nommeSpec, porteRapide, ...analyse };
 }
+/**
+ * L1293 : la commande des tests touchés que `run.fastGate` déclare dans le cadence.yaml de `repo` (`{files}` gardé), ou null : clé absente ou `false`,
+ * fichier illisible, forme refusée (la porte du run, qui relit la clé, dit elle-même pourquoi).
+ */
+export function testsTouchesDuBrief(repo) {
+  const f = join(repo, 'cadence.yaml');
+  try {
+    const doc = parse(readFileSync(f, 'utf8')), cfg = lirePorteRapide(doc?.run, clePorte(doc).valeur, f);
+    return cfg && (cfg.dir === '.' ? cfg.command : `cd ${argShell(cfg.dir)} && ${cfg.command}`);
+  } catch {
+    return null;
+  }
+}
+const commandeTouches = (porteRapide) => code([porteRapide.replaceAll('{files}', '<fichiers>')]);
 const TETE_VERIFICATIONS = 'Vérifications du projet (lues dans cadence.yaml) : lance-les toi-même et fie-toi à leur sortie, jamais à une relecture des règles '
   + '(code, historique git)';
-/** Les lignes du build et des tests de la porte. */
-const lignesPorte = (o) => (lireEtapes(o).etapes ?? []).map((e) => `- ${e.nom === 'build' ? 'Build (porte.build)' : 'Tests (porte.test)'} : ${code(e.commandes)}.`);
+/** Les lignes du build et des tests de la porte ; avec run.fastGate (`porteRapide`), les tests des fichiers touchés au lieu de porte.test. */
+const lignesPorte = (o, porteRapide) => (lireEtapes(o).etapes ?? []).map((e) => (e.nom !== 'build' && porteRapide
+  ? `- Tests des fichiers touchés (run.fastGate) : ${commandeTouches(porteRapide)}.`
+  : `- ${e.nom === 'build' ? 'Build (porte.build)' : 'Tests (porte.test)'} : ${code(e.commandes)}.`));
 /** Écran neuf avec maquette : le build et les tests seuls (rien quand la porte n'en déclare pas), `cadence spec` reste interdite. */
-function verificationsMaquette(porte) {
-  const lignes = lignesPorte(porte ?? {});
+function verificationsMaquette(porte, porteRapide) {
+  const lignes = lignesPorte(porte ?? {}, porteRapide);
   return { texte: lignes.length ? `${[`${TETE_VERIFICATIONS}.`, ...lignes].join('\n')}\n\n` : '', nommeSpec: false };
 }
-function verificationsSpec(repo, porte, demande, lot) {
+function verificationsSpec(repo, porte, { demande, lot, porteRapide }) {
   const o = porte ?? {}, dir = dossierSpecs(o), n = fichesPresentes(repo, dir);
   if (!n && !demandeToucheFiches(demande) && !lotAFiches(repo, lot)) return { texte: '', nommeSpec: false };
   const lignes = [
     `- Fiches d'écran (\`${dir}/<écran>/fiche.yaml\`, ${n ? `${n} dans le dépôt` : 'aucune encore'}) : \`cadence spec check <fiche.yaml>\`, une fiche par appel ; `
     + 'code 0 et son résumé quand elle est valide, sinon une ligne « ✗ … » par écart et code 1. '
     + `Toutes : \`for f in ${dir}/*/fiche.yaml; do cadence spec check "$f"; done\`. C'est la seule commande \`cadence\` permise dans cette session.`,
-    ...lignesPorte(o),
+    ...lignesPorte(o, porteRapide),
   ];
   const accept = (typeof o.accept === 'string' ? [o.accept] : Array.isArray(o.accept) ? o.accept : []).filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim());
   if (accept.length) lignes.push(`- Tests d'acceptation (porte.accept) : ${code(accept)} ; ils ne lancent que les tests listés par \`CADENCE_ACCEPTATION\` `
@@ -93,8 +113,21 @@ function verificationsSpec(repo, porte, demande, lot) {
 }
 
 const ANALYSE_DITE = '`cadence analyse` (sans option, `--init`, `--contre <ref>`, `--outil <nom>`, `--help`)';
-/** La ligne « N'utilise ni raf ni cadence » des briefs, avec ses exceptions : `cadence spec check` (`specCheck`), `cadence analyse` (`analyse`). */
-export function leverPourCadence(brief, { specCheck = false, analyse = false } = {}) {
+/** Les phrases des briefs (bras-sequence-v2d.md, bras-A.md) qui demandent à la session de jouer tous les tests elle-même. */
+const TOUS_LES_TESTS = ['lance la suite COMPLÈTE du projet, pas seulement les fichiers touchés.', 'écris ou ajuste les tests, lance-les.'];
+/**
+ * L1293 : avec run.fastGate, la session joue les tests des fichiers touchés et laisse la suite entière à la porte (elle la jouait 1,4 fois en moyenne avant
+ * une porte qui la rejouait). Les briefs du dépôt ne changent pas (le banc les lit tels quels) : la phrase est remplacée au lancement.
+ */
+function direTestsTouches(brief, porteRapide) {
+  const phrase = `joue les tests des fichiers touchés, pas la suite entière : la porte s'en charge (${commandeTouches(porteRapide)} pour toi ; `
+    + 'la suite entière à la porte de livraison).';
+  return TOUS_LES_TESTS.reduce((b, dit) => b.replaceAll(dit, () => (dit.startsWith('écris') ? `écris ou ajuste les tests, ${phrase}` : phrase)), brief);
+}
+/** La ligne « N'utilise ni raf ni cadence » des briefs, avec ses exceptions : `cadence spec check` (`specCheck`), `cadence analyse` (`analyse`) ; et la phrase
+ * des tests quand le projet déclare run.fastGate (`porteRapide`, la commande de testsTouchesDuBrief). */
+export function leverPourCadence(envoye, { specCheck = false, analyse = false, porteRapide } = {}) {
+  const brief = porteRapide ? direTestsTouches(envoye, porteRapide) : envoye;
   const ex = [...(specCheck ? ['`cadence spec check`, nommée dans les vérifications plus haut'] : []), ...(analyse ? [`${ANALYSE_DITE}, nommée plus haut`] : [])];
   if (!ex.length) return brief;
   return brief.replaceAll("N'utilise ni `raf` ni `cadence`", `N'utilise ni \`raf\` ni \`cadence\` (${ex.length > 1 ? 'seules exceptions' : 'seule exception'} : ${ex.join(' ; ')})`);

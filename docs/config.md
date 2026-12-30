@@ -58,7 +58,7 @@ bounds:
 
 1. **The repository says it.** A `CLAUDE.md` at the root of the project lists the bounds in words, for the sessions that read it (cadence's own does).
 2. **A hook measures after each write.** `cadence claude-hook bornes` (PostToolUse on Write, Edit and MultiEdit, in `hooks/hooks.json`) measures the written file against the `cadence.yaml` nearest above it and answers `borne dépassée : README.md : 70 lignes, limite 64` at once; it says nothing within the bound, and never refuses the write. A session that disables its plugins (the waves did, until 3.0.0) receives the same hook line in its `--settings` argument.
-3. **The targeted gate plays the declared tests.** When a lot touches a file matched by `paths`, the gate after a writing session adds the `tests` of that entry to the files given to `testRelated`, before the full suite of the integration. A test that nothing imports (it reads the file) is not found by `vitest related`; declaring it is the only way it runs in seconds. A declared test missing from the repository is left out.
+3. **The targeted gate plays the declared tests.** When a lot touches a file matched by `paths`, the gate after a writing session adds the `tests` of that entry to the files given to `testRelated`, before the full suite of the integration. A test that nothing imports (it reads the file) is not found by `vitest related`; declaring it is the only way it runs in seconds. A declared test missing from the repository is left out. An entry `paths: ['**']` with `tests` only matches every file: its tests are played at **every** fast gate (L1293), for the tests that read the whole repository (structure, imports, budgets, workflows, published package) and that no touched file can point to.
 4. **A page a lot empties is read by tests nobody declared (L658).** The tests of another lot read a page of the docs (`read('docs/<page>.md')`): moving a section out of it broke one at the integration (L651, refused by R14 of lead-hold). The targeted gate adds, for each `.md` file the lot touches, the tests whose text cites the page name. The search is by name in `test/**/*.test.*`, so a test that builds the path from pieces escapes it; declare it in `bounds`.
 
 `bounds` is a list; an unknown key, a limit that is not a positive integer or a test path with `..` is refused, like any key of `cadence.yaml` (the gate validates `cadence.yaml` after a lot that changed it).
@@ -182,6 +182,18 @@ resolves the files of `related` from its root, not from the current folder (a ro
 `dir`). A targeted gate whose command finds no test replays the full suite and is recorded `ciblee: false` in `portes`. With
 `run.loop.deliver`, when the pre-push hook refuses the delivery push because the integrated sha has no verdict, the run plays
 `cadence verify --gate --sha <sha>` itself, then pushes again once. See [cadence run](v2/2026-11-09-cadence-run.md#déroulé).
+
+**What the session is asked (L1293).** With the key, the request sent to a session of the run (the work, or a correction in a new session) names
+the linked command and asks for the tests of the touched files, not the whole suite: the gate takes care of it. Without the key, the request is
+unchanged.
+
+**What the fast gate cannot see.** A test that starts the program in a subprocess has no import link with the code: name it in `bounds`, or the
+delivery gate finds it. With vitest, `package.json` among the touched files replays the whole suite: it is in the default `forceRerunTriggers`
+of the vitest config, and no command-line option changes it.
+
+**A slow project without the key is flagged (L1293).** `cadence lead tour` prints `alpha · porte lente sans porte rapide : 21,8 min de médiane sur
+7 portes complètes, run.fastGate n'est pas déclaré · …` when the median of the full gates kept in the run states is over 5 min, from 5 gates on
+([lead](lead.md#lead-tour)).
 
 The gate of a run is played by the **installed** cadence: declare the key only once every machine runs a version that knows it.
 An older cadence refuses `cadence.yaml` (« run.fastGate inconnu ») and every run of the project ends red at its gate.

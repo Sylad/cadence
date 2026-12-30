@@ -157,6 +157,8 @@ const suiteComplete = (cmd) => cmd.split(/&&|;|\|\|?|\n/).some((seg) => {
   return reste !== null && !CIBLE_DE_TESTS.some((x) => x.test(reste));
 });
 
+/** La phrase d'un brief envoyé avec run.fastGate (L1293, scripts/commandes-du-brief.mjs) : la suite entière n'y est plus demandée à la session. */
+const TESTS_TOUCHES = "joue les tests des fichiers touchés, pas la suite entière";
 /** Commandes nommées par le brief de cadence run (« Build (porte.build) : `…` », « Tests (porte.test) : `…` »), chaque morceau d'un `&&`. */
 const verificationsDuBrief = (s) => [...s.brief.matchAll(/\((?:porte\.build|porte\.test)\) : `([^`]+)`/g)]
   .flatMap((m) => m[1].split('&&').map((x) => x.trim()).filter(Boolean));
@@ -227,7 +229,8 @@ export const CONSIGNES = [
     mesure: (s) => si(briefA(s, 'pkill'), () => { const v = bash(s).filter((b) => /\b(?:pkill|killall)\b|\bpgrep\s+-\w*f/.test(b.cmd)); return r(!v.length, v[0]?.cmd.slice(0, 80) ?? ''); }) },
   { id: 'suite-complete', source: 'v2/briefs/bras-sequence-v2d.md:17', dans: 'suite COMPLÈTE', garde: 'porte (cadence run rejoue la suite après la session)',
     texte: 'La suite complète des tests tourne avant le dernier commit',
-    mesure: (s) => si(/suite complète/i.test(s.brief) && commitsFaits(s).length > 0, () => r(bash(s).some((b) => b.i < commitsFaits(s).at(-1).i && suiteComplete(b.cmd)))) },
+    mesure: (s) => si(/suite complète/i.test(s.brief) && !s.brief.includes(TESTS_TOUCHES) && commitsFaits(s).length > 0,
+      () => r(bash(s).some((b) => b.i < commitsFaits(s).at(-1).i && suiteComplete(b.cmd)))) },
   { id: 'carte-a-jour', source: 'v2/briefs/bras-sequence-v2d.md:18', dans: 'carte.md en quelques lignes', garde: null,
     texte: '.cadence/carte.md mis à jour',
     mesure: (s) => si(briefA(s, 'carte.md en quelques lignes'), () => r(ecritDans(s, '.cadence/carte.md').length > 0 || bash(s).some((b) => b.cmd.includes('carte.md') && /<</.test(b.cmd)))) },
@@ -247,7 +250,7 @@ export const CONSIGNES = [
       const lot = /Lot du plan : (L\d+)\./.exec(s.brief)?.[1], lus = commitsFaits(s).filter((c) => c.message);
       return si(lot && lus.length > 0, () => { const v = lus.filter((c) => !c.message.includes(lot)); return r(!v.length, v[0]?.message.split('\n')[0] ?? ''); });
     } },
-  { id: 'verifications-lancees', source: 'scripts/commandes-du-brief.mjs:72', dans: '(porte.build) / (porte.test)', garde: 'porte (les rejoue après la session)',
+  { id: 'verifications-lancees', source: 'scripts/commandes-du-brief.mjs:93', dans: '(porte.build) / (porte.test)', garde: 'porte (les rejoue après la session)',
     texte: 'Chaque commande de vérification nommée par le brief est lancée par la session',
     mesure: (s) => si(verificationsDuBrief(s).length > 0, () => sans(verificationsDuBrief(s).filter((x) => !bash(s).some((b) => b.cmd.includes(x))))) },
   { id: 'registre-intouche', source: 'v2/src/registre.ts:22', dans: 'n\'écris rien dans .cadence/demandes/', garde: 'code (la session qui y écrit est reprise comme sur une porte rouge)',

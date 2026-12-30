@@ -193,7 +193,7 @@ function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string
   // si le travail a fini ; ce qui vient après lui va au journal sans le remplacer. Sans marqueur, le dernier message, et l'état le dit (à vérifier au journal).
   garderRapport(e, r.messages, o.out, !q && !r.echec, sujet);
   // Le dernier mot d'une session à sujet va à ce qu'elle traite (le conflit, la correction), à chaque passage : reprise après quota et bascule comprises
-  const mot = r.messages.filter((m) => !m.apres).at(-1)?.texte; arbre.noterMotDuPassage(e, r.messages); // L1236 : le mot de CE passage, jamais celui d'un précédent
+  const mot = r.messages.filter((m) => !m.apres).at(-1)?.texte; arbre.noterMotDuPassage(e, r.messages); // L1236 : le mot de CE passage, pas d'un précédent
   const vise = sujet === SUJET_CONFLIT ? e.conflits?.at(-1) : sujet === SUJET_CORRECTION ? e.corrections?.at(-1) : undefined;
   if (mot && vise) vise.message = mot;
   if (q?.limite === 'opus' && (e.modele ?? 'opus') === 'opus') {
@@ -209,7 +209,7 @@ function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string
       + ` (${citer(q)}) ; pour reprendre avant : cadence run --reponse ${e.id} "reprends" (refusé tant qu'un processus attend : cadence run --liste donne son pid)`;
     return false;
   }
-  if (r.echec) return echecOuReprise(e, r, { ...o, fini: CONSIGNE_FINI, heure: heureLocale, dormir }, sauver, (consigne) => session(e, consigne, o, false, sujet)); // erreur d'API passagère, la même session reprise ; sinon echec
+  if (r.echec) return echecOuReprise(e, r, { ...o, fini: CONSIGNE_FINI, heure: heureLocale, dormir }, sauver, (dit) => session(e, dit, o, false, sujet)); // erreur d'API passagère, la même session reprise ; sinon echec
   sauver(e);
   return true;
 }
@@ -237,7 +237,7 @@ const consigneConflit = (e: Etat, fichiers: string[]) => `Le rebase de ta branch
 // dit et la porte rejouée ensuite sont AJOUTÉS à l'état (`corrections`) et au journal.
 // L947 : les passes de la boucle (run.loop), la revue et ses corrections, puis la QA après livraison : leur « fini » ne remplace pas non plus le rapport.
 const SUJET_CORRECTION = 'correction après porte rouge'; // les autres sujets : scripts/etapes-du-run.mjs
-/** Ouvre une correction ; une correction encore en attente de sa porte (reprise par --reponse) a été suivie d'une porte rouge : elle n'a pas rendu la porte verte.
+/** Ouvre une correction ; une correction encore en attente de sa porte (reprise par --reponse) a été suivie d'une porte rouge : elle ne l'a pas rendue verte.
  * À la 3e passe de correction du lot (celles des runs précédents du lot comprises), la session passe sur fable, la même session.
  * Sauf au-delà du plafond de coût du lot : le run ne relance pas la session (état plafond-cout, rend vrai) ; une réponse du lead (`parLead`) continue
  * sans escalade, sur le modèle actuel. */
@@ -284,7 +284,7 @@ function rebaser(e: Etat, o: Opts, cible: string): Etat | null {
   const aRelire = unionsARelire(e.worktree, cible); // une ligne modifiée des deux côtés, gardée deux fois par l'union, est dite au journal
   const unionDite = () => {
     if (aRelire.length) { const l = ligneUnion(e.cible, cible, aRelire); e.unions = [...(e.unions ?? []), l]; sauver(e); o.out(l); }
-    rendreGelsDeCote(e.worktree).forEach((l) => o.out(l)); return null; // le rebase a abouti ; L1076 (revue r2) : les bases mises de côté pour lui sont oubliées
+    rendreGelsDeCote(e.worktree).forEach((l) => o.out(l)); return null; // le rebase a abouti ; L1076 (revue r2) : les bases mises de côté sont oubliées
   };
   const rb = essaiGit(e.worktree, ...argsUnion(e.worktree), 'rebase', '-q', cible); if (rb.status === 0) return unionDite(); // sans conflit où chacun ajoute à la fin
   const fichiers = fichiersGit(e.worktree, 'diff', '--name-only', '--diff-filter=U'); if (arbre.refusSansConflit(e, rb, fichiers, o.out)) return fin(e, o); // L1236 : refus sans fichier en conflit, rien à rendre à la session
@@ -432,9 +432,9 @@ const revueDuLot = (e: Etat, o: Opts) => (e.lot ? `${spawnSync(process.execPath,
 /** run.regenerate déclarée (la consigne dit alors de ne pas régénérer) ; une clé mal formée n'est pas lue ici, la régénération la rendra. */
 const aRegenerer = (wt: string) => { try { return commandesDeRegeneration(wt).length > 0; } catch { return false; } };
 
-/** Le brief envoyé par cadence run. Le registre choisi, les commandes cadence permises, puis la ligne « Taille » du banc
+/** Le brief envoyé par cadence run. Le registre choisi, les commandes cadence permises, la phrase de run.fastGate (L1293), puis la ligne « Taille » du banc
  * retirée (elle casserait commitlint). */
-export function briefEnvoye(brut: string, registre: string | undefined, o: { specCheck?: boolean; analyse?: boolean } = {}): string {
+export function briefEnvoye(brut: string, registre: string | undefined, o: Parameters<typeof leverPourCadence>[1] = {}): string {
   const lignes = briefRegistre(registre)(leverPourCadence(brut, o)).split('\n');
   return lignes.filter((l) => !l.startsWith('- Taille fixée par le gardien')).join('\n');
 }
@@ -450,7 +450,7 @@ function retirerRun(e: Etat): void {
 function fin(e: Etat, o: Opts, registre = registreOuvert(e.worktree)): Etat {
   arreterGroupe(e, o.out); // tout ce que le run a lancé est arrêté, à chaque fin
   if (e.etat !== 'integre' && existsSync(e.worktree)) { e.tete = essaiGit(e.worktree, 'rev-parse', 'HEAD').stdout.trim() || e.tete; noterNouveautes(e); }
-  rmSync(fichierTenu(e.repo), { force: true }); // rend la branche, puis raf applique le plan mis en attente pendant le run (refusé si un autre programme la tient)
+  rmSync(fichierTenu(e.repo), { force: true }); // rend la branche, puis raf applique le plan mis en attente pendant le run (refusé si un autre la tient)
   const attente = appliquerAttente(noterTravail(noterEtape(e, 'fin')), o.raf); // ses lignes sont dites après la ligne de fin ; le tronçon de travail finit ici (revue L919)
   const duree = Math.round((Date.now() - Date.parse(e.debut)) / 1000);
   const ou = e.integre ? ` (${e.cible} = ${e.integre})` : '', rapport = e.rapport_tour ? ` · ${origineRapport(e)}` : '';
@@ -501,7 +501,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   const nouveautes = consignesLotVisible(e, { sansMaquette: a.sansMaquette, maintenant: a.maintenant, regenere: () => aRegenerer(worktree) }); // L794, L875
   const demande = `${a.demande}\n\n${a.lot ? `Lot du plan : ${a.lot}. Cite-le dans chaque message de commit, selon les conventions de commit du dépôt (par exemple feat(${a.lot}): …).\n\n` : ''}${sousTaches.consigne}${nommees.texte}${nouveautes}`
     + preparerRegistre(worktree, a.registre, { demande: a.demande, lot: a.lot, run: id }) + connaissancesDuRun(e, a.out) + texteDuBrief(contrat); // la demande de l'humain seule entre au registre ; L1016 : connaissances du worktree, bornées, à la suite
-  const envoye = briefEnvoye(readFileSync(aig.bras.brief, 'utf8'), a.registre, { specCheck: nommees.nommeSpec, analyse: nommees.analyse });
+  const envoye = briefEnvoye(readFileSync(aig.bras.brief, 'utf8'), a.registre, { ...nommees, specCheck: nommees.nommeSpec });
   const brief = avecPiecesALire(envoye.replaceAll('{{DEMANDE}}', () => demande).replaceAll('{{CLONE}}', worktree)
     .replaceAll('{{QUESTION}}', `${worktree}.question.md`).replaceAll('{{BASE}}', e.base).replaceAll('{{TAILLE}}', e.taille), e.pieces); // les pièces que le hook exige, nommées dans le brief ; {{DEMANDE}} remplacé par fonction : $' ou $& restent tels quels
   const o = { exec: a.exec, out: a.out, sansPorte: a.sansPorte, raf: a.raf, maintenant: a.maintenant, attendre: a.attendre, sondeMemoire: a.sondeMemoire };

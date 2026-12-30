@@ -15,6 +15,7 @@ import {
 import { tourDocLines } from '../lead/doc-tour.js';
 import { tourMemoryLines } from '../session/memory-index.js';
 import { tourDemandeLines } from '../lead/demandes-tour.js';
+import { tourSlowGateLines } from '../porte/porte-lente.js';
 import { localOverdueLines } from '../repo/local-task.js';
 import { longDuration } from '../duree.js';
 import { readLeadCap, writeLeadCap } from '../registre/plafond-lead.js';
@@ -336,12 +337,12 @@ export function cmdLead(c: EarlyCtx): number {
       ...tourMemoryLines(io.env, parent), ...tourInspectLines(parent),
     ]) io.out(l);
     // un projet sans README ou sans clé docs.sync (L1124), avec la commande qui les pose
-    // … puis un projet sans porte.test : la porte ne lancera pas la suite ; puis ce que la CI joue et que la porte ne joue pas
+    // … puis un projet sans porte.test : la porte ne lancera pas la suite ; un projet aux portes lentes sans run.fastGate (L1293) ; puis ce que la CI joue et que la porte ne joue pas
     // … puis les issues GitHub ouvertes qu'aucun lot ne cite, ou dont le lot est publié : le lead les ferme, le tour n'en ferme aucune ;
     //   celles dont les lots sont finis mais pas publiés se comptent à part, en attente de publication (L895)
     // … puis les demandes ouvertes du registre (dossier et projets) qu'aucun lot vivant du plan ne porte, avec la commande qui leur en donne un (L1100)
     for (const l of [
-      ...tourDocLines(entries, io.cwd), ...tourNoTestLines(rows), ...tourCiLines(rows), ...tourIssueLines(parent, depth, io.env),
+      ...tourDocLines(entries, io.cwd), ...tourNoTestLines(rows), ...tourSlowGateLines(rows), ...tourCiLines(rows), ...tourIssueLines(parent, depth, io.env),
       ...tourDemandes(parent, depth),
     ]) io.out(l);
     // les créneaux libres viennent du registre, le lead les lit au lieu de les calculer

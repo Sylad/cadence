@@ -33,7 +33,7 @@ const RACINE_VITEST = /(?:^|\s)(?:--root|-r)(?:=|\s)/;
 
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const texte = (v) => typeof v === 'string' && v.trim() !== '';
-const argShell = (s) => (/^[\w./@+=,:-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
+export const argShell = (s) => (/^[\w./@+=,:-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
 
 /** Motif de chemin (mêmes motifs que docs.sync et bounds) : `*` reste dans un dossier, `**` le traverse, `?` un caractère, un `/` final prend tout le dossier. */
 export function motif(p) {

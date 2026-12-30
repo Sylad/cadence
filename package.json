@@ -93,6 +93,8 @@
     "scripts/creneau-run.mjs",
     "scripts/creneau-run.d.mts",
     "scripts/attente-fin-run.d.mts",
+    "scripts/lot-du-plan.mjs",
+    "scripts/lot-du-plan.d.mts",
     "scripts/reponse-fond.mjs",
     "scripts/reponse-fond.d.mts",
     "scripts/reponse-revue.mjs",

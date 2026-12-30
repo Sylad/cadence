@@ -12,7 +12,8 @@ import { toDay, type Day } from '../dates.js';
 import { apresState } from '../plan/apres.js';
 import { ARCHIVE_DIR, archiveFiles } from '../plan/archive.js';
 import { PLAN_DEFAULT, PLAN_LEGACY, planLoader, readPlanConfig } from '../plan/plan-config.js';
-import type { Lot, Plan, Task } from '../plan/plan.js';
+import type { Lot, Plan } from '../plan/plan.js';
+import { lotEtTache } from '../../scripts/lot-du-plan.mjs';
 import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
 import { PORTE_MUETTE } from './salle-etapes.js';
 import type { RunSalle } from './salle-types.js';
@@ -46,24 +47,11 @@ function revuApres(lot: Lot, arret: number): string | null {
 }
 
 /**
- * Le lot et la tâche d'un id de run : l'id entier quand c'est un lot du plan (un id de lot peut porter une barre : « Q4/admin-6 », revue L1232),
- * sinon ce qui précède la dernière barre est le lot et ce qui suit sa tâche (« L1126/t2 », « Q4/admin-6/t1 »). Rien ne correspond : undefined.
- */
-function lotEtTache(lots: LotsDuPlan, id: string): { lot: Lot; tache?: Task } | undefined {
-  const entier = lots.get(id);
-  if (entier) return { lot: entier };
-  const i = id.lastIndexOf('/');
-  const lot = i > 0 ? lots.get(id.slice(0, i)) : undefined;
-  const tache = lot?.tasks.find((t) => t.id === id.slice(i + 1));
-  return lot && tache ? { lot, tache } : undefined;
-}
-
-/**
  * Ce que le plan dit du lot `id` d'un run arrêté à `arret` (ms), ou null : le run attend encore le lead. Un id de tâche (« L1126/t2 ») lit sa tâche
  * pour la clôture (« tâche t2 close » : son lot, lui, peut rester ouvert) et son lot pour le reste.
  */
 export function decisionDuLot(lots: LotsDuPlan, id: string, arret: number, aujourdhui: Day): string | null {
-  const trouve = lotEtTache(lots, id);
+  const trouve = lotEtTache((x) => lots.get(x), id);
   if (!trouve) return null;
   const { lot, tache } = trouve;
   if (lot.status === 'done') return `lot clos${lot.finished ? ` le ${jjmm(lot.finished)}` : ''}`;

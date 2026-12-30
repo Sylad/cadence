@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { lireEtapes } from './etapes-porte.mjs';
 import { etapeMaquette } from './maquette-du-run.mjs';
-import { lotDuPlan, textes } from './nouveautes-du-run.mjs';
+import { lotDuPlan, notesChezLeParent, textes } from './nouveautes-du-run.mjs';
 import { consigneCorrection } from './echanges-ia.mjs'; // L1195 : les défauts majeurs d'une revue jointe, tels quels
 
 /** Les outils de bin/cadence.js hors `spec` (ses verbes autres que check|qa sont refusés par le hook) ; une session de run n'en lance aucun, sauf ceux
@@ -55,14 +55,14 @@ export function lotAFiches(repo, lot) {
 /**
  * Le paragraphe du brief (`texte`, vide quand ni la demande, ni le dépôt, ni le lot du plan n'ont de fiches) et s'il nomme `cadence spec check` (`nommeSpec`).
  * `{ valeur, sansMaquette }` : la clé `porte:` du cadence.yaml du worktree du run, déjà lue (clePorte), et `sansMaquette` (le bras témoin) ; `lot` : le lot
- * du plan du run, s'il en a un. Suivi du paragraphe sur
+ * du plan du run, s'il en a un ; `plan` : l'arbre où lire ce lot pour l'analyse (l'arbre principal, comme aiguiller ; sinon `repo`). Suivi du paragraphe sur
  * `cadence analyse` (consigneAnalyse) ; `analyse` : le brief la nomme ; `pieces` : celles du run, docs/analyse.md ajoutée quand la demande ou le lot la cite sans
  * en donner la commande exacte (L1276).
  * L'étape maquette d'un écran neuf active (L875, etapeMaquette de scripts/maquette-du-run.mjs) : sa consigne interdit fiche et tests scellés pour le lot,
  * le paragraphe ne garde donc que le build et les tests, sans fiche, sans `cadence spec check` ni tests d'acceptation (revue du 08-12, L875/t1).
  */
-export function commandesNommees(repo, { valeur, sansMaquette } = {}, demande, lot, pieces = []) {
-  const a = consigneAnalyse(repo, demande, lot, analyseDeclaree(repo));
+export function commandesNommees(repo, { valeur, sansMaquette, plan = repo } = {}, demande, lot, pieces = []) {
+  const a = consigneAnalyse(plan, demande, lot, analyseDeclaree(repo));
   const analyse = { analyse: a.nomme, pieces: a.piece && !pieces.includes(a.piece) ? [...pieces, a.piece] : pieces };
   const spec = etapeMaquette(repo, lot, sansMaquette) ? verificationsMaquette(valeur) : verificationsSpec(repo, valeur, demande, lot);
   return { texte: `${spec.texte}${a.texte}${consigneCorrection(pieces)}`, nommeSpec: spec.nommeSpec, ...analyse };
@@ -111,7 +111,7 @@ function analyseDeclaree(repo) {
 /** La demande ou le lot du plan (titre, notes) cite l'analyse : `cadence analyse`, la clé `analyse:` ou « analyse statique ». Aucun identifiant
  * de demande (chaque dépôt a son registre, ses D-<n> n'ont pas le même sens ailleurs). */
 const CITE_ANALYSE = /cadence analyse|(^|[^\w-])analyse:|analyse statique/;
-const texteAnalyse = (repo, demande, lot) => [demande, ...textes({ ...lotDuPlan(repo, lot), tasks: undefined })].join('\n');
+const texteAnalyse = (repo, demande, lot, l = lotDuPlan(repo, lot)) => [demande, ...textes({ ...l, tasks: undefined }), ...notesChezLeParent(repo, l)].join('\n');
 export const analyseCitee = (repo, demande, lot) => CITE_ANALYSE.test(plat(texteAnalyse(repo, demande, lot)));
 /**
  * L1276 (#104) : la demande ou le lot donne une commande `cadence analyse` prête à lancer : suivie d'une option permise qui travaille (--init,

@@ -483,7 +483,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   mkdirSync(runs, { recursive: true }); noterDossierRuns(repo, runs); // L1140 r1 : retrouvé après le retrait d'un worktree placé sous un autre parent
   git(repo, 'worktree', 'add', '-q', '-b', `cadence/run-${id}`, worktree, 'HEAD'); const contrat = ecrireContrat(worktree, lu, a.out); // L1254 : avant e.base
   const copie = copierDeps(repo, worktree, cleLue(cadenceYaml(worktree)).valeur, cleRun(cadenceYaml(worktree))); // L1023 : porte.worktreeDeps et porte.worktreeFiles aussi, dits après la ligne de lancement ; L1116 : run.links liés
-  const nommees = commandesNommees(worktree, { ...cleLue(cadenceYaml(worktree)), sansMaquette: a.sansMaquette }, a.demande, a.lot, pieces); // L875/t1
+  const nommees = commandesNommees(worktree, { ...cleLue(cadenceYaml(worktree)), sansMaquette: a.sansMaquette, plan: repo }, a.demande, a.lot, pieces); // L875/t1
   const aig = ouDefaire(() => aiguiller(a.demande, worktree, pieces, a.complet, { lot: a.lot, principal: repo }), () => retirerRun({ repo, worktree, branche: `cadence/run-${id}` } as Etat)); // L1235 : refus tardif, rien ne reste
   const visible = lotVisible(worktree, a.lot), porte = commandesDeCadenceYaml(worktree, cible); // visible: true ou screen ; L1135 : les outils de porte
   const e: Etat = { id, repo, branche: `cadence/run-${id}`, cible, base: git(worktree, 'rev-parse', 'HEAD'), worktree, fichier: join(runs, `${basename(repo)}-${id}.json`),

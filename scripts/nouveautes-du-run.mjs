@@ -53,9 +53,12 @@ export function texteDuLot(repo, lot) {
   const l = lotDuPlan(repo, lot);
   if (!l) return undefined;
   const { cles } = formatDuPlan(repo), champ = (nom) => cles(nom).map((k) => l[k]).find((v) => v !== undefined);
-  const p = l[PARENT], chezLeParent = p ? cles('notes').map((k) => p.lot[k]).find((v) => v !== undefined) : undefined;
-  const siennes = (Array.isArray(chezLeParent) ? chezLeParent : []).flatMap(textes).filter((t) => t.startsWith(`[${p.ref}] `));
-  return [champ('title'), champ('notes'), siennes].flatMap(textes).join('\n');
+  return [champ('title'), champ('notes'), notesChezLeParent(repo, l)].flatMap(textes).join('\n');
+}
+/** Les notes de la sous-tâche `l` (rendue par lotDuPlan) rangées chez son lot parent, celles qui commencent par « [<lot>/<tâche>] » ; un lot : aucune. */
+export function notesChezLeParent(repo, l) {
+  const p = l?.[PARENT], notes = p ? formatDuPlan(repo).cles('notes').map((k) => p.lot[k]).find((v) => v !== undefined) : undefined;
+  return (Array.isArray(notes) ? notes : []).flatMap(textes).filter((t) => t.startsWith(`[${p.ref}] `));
 }
 /** Les textes d'une valeur du plan, dans l'ordre : un texte, une liste, les valeurs d'un objet ; dates, nombres et booléens écartés. */
 export const textes = (v) => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(textes) : []);

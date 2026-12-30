@@ -33,7 +33,7 @@ async function lancer(repo: string, ...args: string[]) {
   const l: string[] = [], appels: Appel[] = [];
   const io = { cwd: repo, env: {}, now: () => new Date(), out: (x: string) => l.push(x), err: (x: string) => l.push(x) };
   const code = await cmdRun(args, io, fauxClaude([commite('fait.txt')], appels));
-  return { code, sortie: l.join('\n'), pieces: JSON.parse(appels[0]?.env.CADENCE_PIECES ?? '[]') as string[], etat: etats(repo).at(-1) };
+  return { code, sortie: l.join('\n'), pieces: JSON.parse(appels[0]?.env.CADENCE_PIECES ?? '[]') as string[], etat: etats(repo).at(-1), brief: (appels[0]?.args ?? []).join('\n') };
 }
 const duLot = (repo: string, lot: string, demande = CONSIGNE) => aiguiller(demande, repo, [], false, { lot });
 
@@ -191,6 +191,32 @@ describe('L1276 — docs/analyse.md et la commande exacte', () => {
     const plan = 'version: 1\nproject: x\nprefix: L\nlots:\n  - id: L2\n    title: Adopter cadence analyse\n    status: todo\n    notes:\n      - { date: 2026-11-24, text: "lot d adoption : cadence analyse --init" }\n';
     const r = await lancer(projet({ '.cadence/raf.yaml': plan }), 'Fais le lot', '--lot', 'L2');
     expect(r.etat, r.sortie).toMatchObject({ mode: 'leger', pieces: [] });
+  });
+  // Relecture du correctif du 30-12 : la doc de cadence analyse suivait encore le plan commité du worktree, et ignorait la note d'une sous-tâche.
+  const LOT = (id: string, titre: string) => `  - id: ${id}\n    title: ${titre}\n    status: todo\n    estimate: 1\n    created: 2026-12-30\n`;
+  it('lot ajouté sans commit dont le titre donne la commande exacte : terminal, run et brief ne joignent pas la doc ; titre qui la cite nue : tous la joignent', async () => {
+    const D = 'Lis la doc de cadence analyse au besoin.';
+    for (const [titre, mode, pieces] of [['Jouer cadence analyse --init puis tracer', 'leger', []], ['Adopter cadence analyse', 'complet', [DOC_ANALYSE]]] as const) {
+      const repo = projet(), wt = join(dirname(repo), 'wt'), demande = pieces.length ? 'Fais le lot' : D;
+      git(repo, 'worktree', 'add', '-q', wt, 'HEAD');
+      writeFileSync(join(repo, '.cadence/raf.yaml'), PLAN + LOT('L119', titre));
+      const terminal = aiguiller(demande, repo, [], false, { lot: 'L119' }), run = aiguiller(demande, wt, [], false, { lot: 'L119', principal: repo });
+      expect([terminal.mode, terminal.pieces], titre).toEqual([mode, pieces]);
+      expect([run.mode, run.pieces], titre).toEqual([mode, pieces]);
+      const r = await lancer(repo, demande, '--lot', 'L119');
+      expect(r.etat, r.sortie).toMatchObject({ mode, pieces });
+      expect(r.brief.includes(`Pièce jointe : ${DOC_ANALYSE}`), titre).toBe(pieces.length > 0);
+    }
+  });
+  it('note d\'une sous-tâche rangée chez son parent (« [L13/t1] ») : sa commande exacte, ou sa mention de l\'analyse, vaut pour L13/t1 seule', () => {
+    const plan = (note: string) => `version: 1\nproject: x\nprefix: L\nlots:\n  - id: L13\n    title: Parent\n    status: todo\n    notes:\n      - { date: 2026-12-15, text: "[L13/t1] ${note}" }\n`
+      + '    tasks:\n      - { id: t1, title: Libellé, status: todo }\n      - { id: t2, title: Libellé, status: todo }\n';
+    const piece = (note: string, demande: string, lot: string) => consigneAnalyse(projet({ '.cadence/raf.yaml': plan(note) }), demande, lot, false).piece;
+    expect(piece('lancer cadence analyse --init', 'Lis la doc de cadence analyse au besoin.', 'L13/t1')).toBeUndefined();
+    expect(piece('lancer cadence analyse --init', 'Lis la doc de cadence analyse au besoin.', 'L13/t2')).toBe(DOC_ANALYSE);
+    expect(piece('adopter cadence analyse', 'Fais le lot', 'L13/t1')).toBe(DOC_ANALYSE);
+    expect(piece('adopter cadence analyse', 'Fais le lot', 'L13/t2')).toBeUndefined();
+    expect(piece('adopter cadence analyse', 'Fais le lot', 'L13')).toBe(DOC_ANALYSE);
   });
   it('l\'état note la taille de la doc jointe', async () => {
     const r = await lancer(projet(), 'Adopte cadence analyse', '--lot', 'L118');

@@ -225,7 +225,7 @@ export function referencesALire(pieces, vus, resoudre, { jointe, depot, dans = '
  * sans lui (banc), les pièces et les références seules. Rend aussi `donnees`, ce qui est donné d'office à lire, dit pour la raison du mode :
  * les pièces données, puis la doc jointe — à part, elle n'est pas une pièce donnée. */
 export function aLireDuRun({ repo, demande, pieces, run, dans }, vus, resoudre) {
-  const jointe = run ? docAnalyseJointe(repo, demande, run.lot, pieces) : undefined;
+  const jointe = run ? docAnalyseJointe(run.principal ?? repo, demande, run.lot, pieces) : undefined; // le plan de l'arbre principal, comme les mots
   const donnees = [...(pieces.length ? [`pièces données : ${pieces.join(', ')}`] : []), ...(jointe ? [`documentation de cadence analyse jointe : ${jointe}`] : [])];
   return { ...referencesALire(pieces, vus, resoudre, run ? { jointe, depot: repo, dans } : {}), donnees };
 }

@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { run } from '../src/cli.js';
@@ -24,10 +24,21 @@ function commit(repo: string, fichiers: Record<string, string>, message: string)
   return git(repo, 'rev-parse', 'HEAD');
 }
 
-/** Un processus voisin qui crée un dossier `prefixe<n>` toutes les 5 ms ; rendu une fois le premier créé, tout est retiré par `arreter`. */
+/**
+ * Les arguments de node pour un voisin qui crée un dossier `prefixe<n>` toutes les 5 ms ; le pid de son lanceur se passe en dernier. Ce lanceur mort
+ * (il n'est plus son parent), le voisin s'arrête de lui-même : un worker de vitest tué net ne joue aucun `finally` (L1318).
+ */
+function voisinDe(prefixe: string): string[] {
+  const code = 'let n = 0; const un = () => require("node:fs").mkdirSync(process.argv[1] + n++); un(); console.log("pret"); setInterval(() => process.ppid === Number(process.argv[2]) ? un() : process.exit(), 5);';
+  return ['-e', code, prefixe];
+}
+
+/** Le processus est fini : disparu, ou zombie que son nouveau parent n'a pas encore relevé. */
+const arrete = (pid: number) => { try { const s = readFileSync(`/proc/${pid}/stat`, 'utf8'); return s.slice(s.lastIndexOf(')') + 2)[0] === 'Z'; } catch { return true; } };
+
+/** Ce voisin lancé par ce processus ; rendu une fois le premier dossier créé, tout est retiré par `arreter`. */
 async function creerSansArret(prefixe: string): Promise<{ arreter(): Promise<void> }> {
-  const code = 'let n = 0; const un = () => require("node:fs").mkdirSync(process.argv[1] + n++); un(); console.log("pret"); setInterval(un, 5);';
-  const fils = spawn(process.execPath, ['-e', code, prefixe], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const fils = spawn(process.execPath, [...voisinDe(prefixe), String(process.pid)], { stdio: ['ignore', 'pipe', 'inherit'] });
   const fini = once(fils, 'exit');
   await Promise.race([once(fils.stdout, 'data'), fini]);
   return {
@@ -124,6 +135,26 @@ describe('L928 — verify --gate --sha lit la porte du cadence.yaml au sha', () 
       expect(restes(dossier)).toEqual([]);
     } finally {
       await voisin?.arreter();
+    }
+  });
+
+  // L1318 (second avis de la revue de L1301) : le worker de vitest tué net ne passe pas par le `finally` ci-dessus ; son voisin écrivait sans fin.
+  it('le voisin crée tant que son lanceur vit, et s\'arrête seul quand ce lanceur est tué net', async () => {
+    const dossier = tempDir(), crees = () => readdirSync(dossier).length;
+    const relais = 'const f = require("node:child_process").spawn(process.execPath, [...process.argv.slice(1), String(process.pid)], { stdio: ["ignore", "pipe", "inherit"] }); f.stdout.once("data", () => console.log(f.pid));';
+    const lanceur = spawn(process.execPath, ['-e', relais, '--', ...voisinDe(join(dossier, 'voisin-'))], { stdio: ['ignore', 'pipe', 'inherit'] });
+    const fini = once(lanceur, 'exit');
+    const voisin = Number(String((await once(lanceur.stdout, 'data'))[0]));
+    try {
+      const avant = crees();
+      await vi.waitUntil(() => crees() > avant + 5, { timeout: 20_000 }); // lanceur vivant : il continue
+      expect(arrete(voisin)).toBe(false);
+      lanceur.kill('SIGKILL');
+      await fini;
+      await vi.waitUntil(() => arrete(voisin), { timeout: 5000 });
+    } finally {
+      lanceur.kill('SIGKILL');
+      try { process.kill(voisin, 'SIGKILL'); } catch { /* déjà fini, ce qui est attendu */ }
     }
   });
 

@@ -8645,6 +8645,18 @@ lots:
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1124.md" }
+  - id: L1312
+    title: "Une session de cadence run part à 36 000 jetons (médiane de 11 sessions, 30-12), contre 13 400 pour un agent limité à ses outils utiles (--strict-mcp-config, --tools, skills coupés sauf ceux nommés par le projet) : ne charger que ce que la session utilise, réglable dans cadence.yaml, avec le même taux de lots conformes"
+    status: todo
+    estimate: 0.5
+    quickwin: true
+    created: 2026-12-30
+  - id: L1313
+    title: "Sondes : le texte d'une région changée après un clic et le nom d'un dialogue passent par innerText (scripts/sondes-page.mjs:209 et :27) et peuvent reprendre une saisie dans le rapport (suite de L1252)"
+    status: todo
+    estimate: 0.25
+    quickwin: true
+    created: 2026-12-30
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

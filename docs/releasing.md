@@ -396,7 +396,7 @@ repository has them, else `claude plugin eval .`), results in `evals/results/<lo
 of `HEAD` in the state folder shared by the worktrees (`<git common dir>/cadence/evals-lots.json`), so a lot evaluated in its worktree
 is closed from the main tree; only a verdict recorded at a full sha counts (a ref such as `HEAD` would follow the repository and fit any
 content). A covered file of a case to replay left uncommitted is refused: the verdict would not say what was judged. About $0.40 and
-one minute per case.
+one minute per case (twice when the case is compared with main, below).
 
 **Not judged is not red** (L1287). The cause is read in `cases[].arms.with[].error`, then in `partialReason`, never in the text of an answer. When
 every run of a case is in error, or there is no readable report, the line says « non jugée : <cause> » and the lot has nothing to fix: the verdict
@@ -404,6 +404,14 @@ carries `nonJuge` in the ledger, replaces no earlier green or red verdict for th
 green). One run in error among others: the case is replayed once and the errored run does not count in the score; if the replay errors again, the
 case is red only when it stays below the threshold even with every errored run credited 1, else not judged. Exit 0 all green, 1 a case red, 3 no
 case red but one not judged.
+
+**A model's grade refuses only a lot that does worse than main** (L1309). The same case can be red then green with no change. When a case graded by
+a model (a grader of `type: llm` or `baseline`) is red, `cadence eval` plays it again, at the same time and with the same command (same number of
+runs, same cost ceiling), in a throwaway worktree of the lot's starting point — the parent of its oldest work commit — with the case's question and
+graders of the lot; reports in `<results>/main/`. The lot is refused only when it passes at least 2 runs in 3 fewer than main (lot 0/3 against
+3/3: red; 2/3 against 3/3: green, one run can be chance). Green that way reads « vert, pas moins bien que main : <lot> contre <main> » and the
+ledger keeps both figures (`base`). Main at 0 is said on the line (« ATTENTION »: the case judges nothing); main not judged leaves the lot not
+judged. A red case therefore costs twice (about $0.80 and two minutes). `claude plugin eval`, `npm run eval:plugin` and the release are unchanged.
 
 `raf done <lot>` then refuses a lot that touches a covered file while one of its cases has no green verdict for the **current content**
 of its files: never replayed, red at its last replay, or files changed since (a plan commit, a rebase or a cherry-pick changes nothing).

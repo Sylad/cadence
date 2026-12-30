@@ -289,6 +289,16 @@ describe('L1104 — revue conforme : cas d\'éval exigés avant raf done', () =>
     return { code, sortie: code ? 'cas-un : rouge' : 'cas-un : vert' };
   };
 
+  it('éval non jugée (code 3, L1287) : SUITE au lead le dit, sans « rouges »', async () => {
+    home = tempDir();
+    const { p, depot } = await parent({ evals: true });
+    etat([lanceRevu(depot, brancheDuRun(depot, 'skills/a/SKILL.md', 'texte\n'), 'conforme')]);
+    const l = passe(p, { cli: (bin, args, cwd, e) => (bin === 'cadence' && args[0] === 'eval' ? { code: 3, sortie: 'L1 : cas-un non jugée(s) (auth)' } : cli(bin, args, cwd, e)) });
+    const suite = l.find((x) => x.startsWith('SUITE'))!;
+    expect(suite).toMatch(/cas d'éval non jugée \(L1 : cas-un non jugée/);
+    expect(suite).not.toMatch(/rouges/);
+  });
+
   it('éval rouge, ou « verte » sans verdict pour la tête : main remise, SUITE au lead ; verte : INTÉGRÉ', async () => {
     for (const [c, vert, attendu] of [[1, false, /cas d'éval rouges ou non joués \(cas-un : rouge\)/], [0, false, /cas d'éval sans verdict vert pour la tête/], [0, true, null]] as const) {
       home = tempDir();

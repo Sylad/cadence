@@ -17,6 +17,7 @@ export function cmdEval(c: Ctx): number {
     return 0;
   }
   const repo = gitRoot(root) ?? root;
-  const files = filesOfCommits(repo, lotWork(plan, root, rest[0]).map((w) => w.sha));
-  return runLotEvals({ root: repo, entries, id: rest[0], files }, { run: spawnEval(io.env), now: io.now(), out: io.out }, !!values['dry-run']);
+  const commits = lotWork(plan, root, rest[0]).map((w) => w.sha);
+  const lot = { root: repo, entries, id: rest[0], files: filesOfCommits(repo, commits), commits };
+  return runLotEvals(lot, { run: spawnEval(io.env), now: io.now(), out: io.out }, !!values['dry-run']);
 }

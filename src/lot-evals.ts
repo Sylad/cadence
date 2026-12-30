@@ -4,9 +4,10 @@
 // verdict vert pour le contenu actuel de ses fichiers.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { CODE_NON_JUGEE, combiner, jugerPassage, lireAgregat, mesureDuCas, type Jugement } from '../scripts/eval-plugin.mjs';
 import { docSyncSet } from './docsync/docsync.js';
+import { gradedByModel, onBase, startOfLot, worseThan } from './lot-evals-base.js';
 import { changedFiles, git, tryGit } from './git.js';
 import { RafError } from './plan/plan.js';
 import { sharedStateDir } from './session/state.js';
@@ -72,6 +73,8 @@ interface EvalRecord {
   dir: string;
   /** L1287 : le cas n'a pas pu être jugé (connexion, limite d'usage, délai) ; la cause. Ce verdict n'en remplace aucun autre. */
   nonJuge?: string;
+  /** L1309 : le cas rouge a été rejoué sur le point de départ du lot (main) ; son sha et son score. Code 0 : le lot ne fait pas moins bien. */
+  base?: { sha: string; score: number | null };
 }
 
 const recordsFile = (root: string): string => join(sharedStateDir(root), RECORDS);
@@ -183,23 +186,66 @@ export function evalCommand(root: string, name: string, outDir: string): string[
  */
 function judge(run: EvalRunDeps['run'], root: string, played: { name: string; dir: string; argv: string[]; code: number }): Jugement {
   const { name, dir, argv, code } = played;
-  const first = lireAgregat(join(root, dir));
+  // resolve : le dossier des rapports de main est absolu (L1309)
+  const first = lireAgregat(resolve(root, dir));
   const replayDir = join(dir, 'rejeu', name);
-  let replay = lireAgregat(join(root, replayDir));
+  let replay = lireAgregat(resolve(root, replayDir));
   let replayCode = code;
   const m = mesureDuCas(first, name);
   if (code !== 0 && !replay && argv[1] !== EVAL_REPLAY && m && m.erreurs > 0 && m.sains > 0) {
-    mkdirSync(join(root, replayDir), { recursive: true });
+    mkdirSync(resolve(root, replayDir), { recursive: true });
     replayCode = run(argv.map((a) => (a === dir ? replayDir : a)), root);
-    replay = lireAgregat(join(root, replayDir));
+    replay = lireAgregat(resolve(root, replayDir));
   }
   const verdict = combiner(jugerPassage(first, name, code !== 0), replay ? jugerPassage(replay, name, replayCode !== 0) : null);
   if (code !== 0 && replayCode !== 0) return verdict;
   return { ...verdict, etat: 'vert' };
 }
 
+const virgule = (score: number | null): string => (score === null ? '—' : score.toFixed(2).replace('.', ','));
+
 /** La note d'un verdict : « , score 0,67 », vide sans score. */
-const scored = (score: number | null): string => (score === null ? '' : `, score ${score.toFixed(2).replace('.', ',')}`);
+const scored = (score: number | null): string => (score === null ? '' : `, score ${virgule(score)}`);
+
+/**
+ * Le verdict d'un cas, comparé à main quand il est rouge et noté par un modèle (L1309) : la même commande, rejouée sur le point de départ du lot.
+ * Rouge seulement si le lot réussit au moins 2 essais sur 3 de moins ; main non jugeable : le lot ne l'est pas non plus.
+ */
+function againstBase(
+  run: EvalRunDeps['run'],
+  lot: { root: string; commits?: string[] },
+  played: { name: string; dir: string; verdict: Jugement },
+): { verdict: Jugement; base?: EvalRecord['base'] } {
+  const { root, commits = [] } = lot;
+  const { name, dir, verdict } = played;
+  if (verdict.etat !== 'rouge' || !gradedByModel(join(root, EVALS_DIR, name))) return { verdict };
+  const sha = startOfLot(root, commits);
+  if (!sha) return { verdict };
+  let main: Jugement;
+  try {
+    // dossier absolu, hors de la copie jetable : les rapports de main restent à côté de ceux du lot
+    const out = join(dir, 'main');
+    const argvDir = join(root, out);
+    main = onBase(root, sha, [join(EVALS_DIR, name), EVAL_REPLAY, 'package.json'], (copy) => {
+      mkdirSync(argvDir, { recursive: true });
+      const argv = evalCommand(copy, name, argvDir);
+      return judge(run, copy, { name, dir: argvDir, argv, code: run(argv, copy) });
+    });
+  } catch (e) {
+    main = { etat: 'non-jugee', cause: `copie de main impossible : ${(e as Error).message.split('\n')[0]}`, score: null, taux: null };
+  }
+  if (main.etat === 'non-jugee') return { verdict: { ...verdict, etat: 'non-jugee', cause: `main non jugée : ${main.cause}` } };
+  return { verdict: { ...verdict, etat: worseThan(verdict.taux, main.taux) ? 'rouge' : 'vert' }, base: { sha, score: main.score } };
+}
+
+/** Ce que la comparaison à main dit sur la ligne d'un cas. */
+function compared(record: EvalRecord): string {
+  if (!record.base) return scored(record.score);
+  const figures = `${virgule(record.score)} contre ${virgule(record.base.score)}`;
+  if (record.code !== 0) return `, moins bien que main : ${figures}`;
+  const aveugle = record.base.score === 0 ? ' — ATTENTION : main est à 0 sur ce cas, il ne juge rien : corriger le cas ou le plugin sur main' : '';
+  return `, pas moins bien que main : ${figures}${aveugle}`;
+}
 
 /** Le code noté au registre : 0 vert, 3 non jugée, sinon celui de la commande (1 quand elle ne l'a pas dit). */
 const recordCode = (etat: Jugement['etat'], code: number): number => (etat === 'vert' ? 0 : etat === 'non-jugee' ? CODE_NON_JUGEE : code || 1);
@@ -208,7 +254,7 @@ const recordCode = (etat: Jugement['etat'], code: number): number => (etat === '
 function caseLine(record: EvalRecord): string {
   const head = `${record.lot} · ${record.case} : `;
   if (record.nonJuge) return `${head}non jugée : ${record.nonJuge} — ${record.dir}`;
-  return `${head}${record.code === 0 ? 'vert' : `rouge (code ${record.code})`}${scored(record.score)} — ${record.dir}`;
+  return `${head}${record.code === 0 ? 'vert' : `rouge (code ${record.code})`}${compared(record)} — ${record.dir}`;
 }
 
 interface EvalRunDeps {
@@ -236,14 +282,17 @@ function casesToReplay(lot: { root: string; entries: EvalEntry[]; id: string; fi
   return cases.filter((c) => gaps.has(c));
 }
 
+type LotToEval = { root: string; entries: EvalEntry[]; id: string; files: string[]; commits?: string[] };
+
 /**
  * `cadence eval <lot>` : rejoue les cas que touchent les fichiers du lot et qui n'ont pas de verdict vert pour le contenu actuel de leurs fichiers
  * (L1206 : ceux-là seuls, ceux que cite le refus de raf done), un par un, et note chaque verdict au sha de HEAD.
+ * Un cas noté par un modèle et rouge est rejoué sur le point de départ du lot (`commits`) : il ne refuse que si le lot fait moins bien (L1309).
  * Refuse quand un fichier couvert par un de ces cas n'est pas commité (le verdict ne dirait rien du contenu noté). Code 0 tous verts, 1 un cas
  * rouge, 3 aucun rouge mais un cas non jugé.
  * `dryRun` : dit les cas et les commandes sans rien lancer.
  */
-export function runLotEvals(lot: { root: string; entries: EvalEntry[]; id: string; files: string[] }, deps: EvalRunDeps, dryRun = false): number {
+export function runLotEvals(lot: LotToEval, deps: EvalRunDeps, dryRun = false): number {
   const { root, entries, id: lotId, files } = lot;
   const cases = casesFor(entries, files);
   if (!cases.length) {
@@ -269,10 +318,11 @@ export function runLotEvals(lot: { root: string; entries: EvalEntry[]; id: strin
     if (dryRun) continue;
     mkdirSync(join(root, dir), { recursive: true });
     const code = deps.run(argv, root);
-    const verdict = judge(deps.run, root, { name, dir, argv, code });
+    const { verdict, base } = againstBase(deps.run, lot, { name, dir, verdict: judge(deps.run, root, { name, dir, argv, code }) });
     const record: EvalRecord = {
       case: name, lot: lotId, sha, code: recordCode(verdict.etat, code), score: verdict.score, date: deps.now.toISOString(), dir,
       ...(verdict.etat === 'non-jugee' ? { nonJuge: verdict.cause ?? 'cause inconnue' } : {}),
+      ...(base ? { base } : {}),
     };
     records.push(record);
     deps.out(caseLine(record));

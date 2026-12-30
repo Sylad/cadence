@@ -265,7 +265,8 @@ sides to two values: the merged budget needs its own raise, written by a lot (up
 Before `raf done`, the integration of a compliant review plays the plugin eval cases that the lot's files touch — those of **all the lot's commits
 on the branch**, as `raf done` reads them (a first pass already carried over included), not only the commits just carried (the `evals` key of the
 repository's `cadence.yaml`) and that have no green verdict for the head: `cadence eval <lot>` (billed, about 1 min per case; nothing is played
-when every case is green or none is touched). Red, killed after 20 min, or still without a green verdict for the head afterwards: the commits are
+when every case is green or none is touched; a red case graded by a model is compared with the lot's starting point, L1309). Not judged (exit 3,
+L1287) reads `cas d'éval non jugée (…)`. Red, killed after 20 min, or still without a green verdict for the head afterwards: the commits are
 undone and `SUITE alpha:L12 au lead : cas d'éval rouges ou non joués (…)`.
 
 ## Lot that cites the bench, banc dû (L1136)

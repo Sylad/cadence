@@ -1,0 +1,629 @@
+{
+  "lot": "L1275",
+  "consigne": "Avant de finir, écris pour CHAQUE point son champ \"rendu\" dans .cadence/contrats/L1275.json, puis commite ce fichier :\n- fait : {\"fait\": true, \"preuve\": \"chemin/du/fichier:ligne\"} — un fichier commité qui le prouve (un test de préférence), la ligne est facultative ;\n- non fait : {\"fait\": false, \"raison\": \"pourquoi\"}.\nNe change ni \"demande\", ni \"n\", ni \"texte\", ni \"source\", ni \"ou\", ni \"citation\", ne retire aucun point. Un point sans rendu valable rend le run « contrat incomplet » : ni intégré, ni fini.",
+  "demande": "Lot L1275 : La passe précédente, non conforme, n'est pas sur main : elle est jointe en patch tmp/patchs/cadence-L1275.patch — l'appliquer d'abord (git am --3way), puis : Corriger les défauts de la revue /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1275.md (hors du dépôt, lecture permise) (les MAJEURS seulement, chacun avec le scénario de la revue comme test ; ne touche pas aux mineurs : 2 défauts sur 3 trouvés après une correction venaient de la correction). Le plus petit changement qui corrige. Tests ciblés seulement. (lire en entier le lot au plan, ses notes et précisions comprises) Avant de rendre : (1) par git grep, chaque appelant et chaque jumeau de ce que tu changes (autre option, autre mode, reprise, autre écran) a un test ou une raison d'être laissé ; (2) les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI), citée dans le test ; (3) aucun état déduit d'un texte libre par motif : lire un champ fixe, sinon dire inconnu ; (4) relire l'état juste avant d'écrire ; (5) jouer la commande que chaque message conseille ; (6) s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas : finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> ». Leçons de nos derniers refus, à contrôler une par une sur ton diff : (a) Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre ; (b) Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé et corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml) ; (c) Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant) et traiter tous les sites dans le même lot ; (d) Quand une valeur est lue avant d'agir (plan, tour, verdict, réglage), tester le cas où la source change entre la lecture et l'usage ; (e) Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée : il ne doit ni accuser une cause voisine ni se contredire ; (f) Casser exprès le code visé et vérifier que le test passe au rouge : un test déjà vert sans le correctif, ou qui ne peut pas échouer sur cette machine, ne prouve rien ; (g) Avant de rendre, cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable : un critère sans code ni test sera refusé ; (h) Tester chaque nouvelle fenêtre de quota avec une remise à zéro située au-delà de la borne maximale des fenêtres déjà reconnues ; (i) Tester deux commits successifs dont le second annule une partie du premier et comparer les fichiers de chaque commit au diff cumulé avant de dispenser une porte ; (j) Rejouer chaque message de refus ou de remède dans un test : la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape. Puis, une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose) avec la demande du lot et le diff à lire lui-même, sans ton résumé ; il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un) et rend chaque défaut avec une commande qui le montre. Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand, avec un test vu rouge puis vert (en correction de revue, les mineurs anciens restent laissés) ; une seule relecture. Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) ».",
+  "points": [
+    {
+      "n": 1,
+      "texte": "Appliquer d'abord le patch tmp/patchs/cadence-L1275.patch de la passe précédente, qui n'est pas sur main.",
+      "source": "demande",
+      "ou": "",
+      "citation": "elle est jointe en patch tmp/patchs/cadence-L1275.patch — l'appliquer d'abord",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 2,
+      "texte": "Appliquer le patch avec git am --3way.",
+      "source": "demande",
+      "ou": "",
+      "citation": "git am --3way",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 3,
+      "texte": "Corriger les défauts de la revue cadence-L1275.md.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Corriger les défauts de la revue /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1275.md",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 4,
+      "texte": "Ne corriger que les défauts classés MAJEURS de la revue.",
+      "source": "demande",
+      "ou": "",
+      "citation": "les MAJEURS seulement",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 5,
+      "texte": "Chaque défaut majeur corrigé a un test qui joue le scénario de la revue.",
+      "source": "demande",
+      "ou": "",
+      "citation": "chacun avec le scénario de la revue comme test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 6,
+      "texte": "Ne pas toucher aux défauts mineurs de la revue.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ne touche pas aux mineurs",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 7,
+      "texte": "Faire le plus petit changement qui corrige.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Le plus petit changement qui corrige",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 8,
+      "texte": "Ne jouer que des tests ciblés.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Tests ciblés seulement",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 9,
+      "texte": "Lire en entier le lot au plan, y compris ses notes et précisions.",
+      "source": "demande",
+      "ou": "",
+      "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 10,
+      "texte": "Avant de rendre, recenser par git grep chaque appelant de ce qui est changé, et donner à chacun un test ou une raison d'être laissé.",
+      "source": "demande",
+      "ou": "",
+      "citation": "par git grep, chaque appelant",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 11,
+      "texte": "Avant de rendre, recenser par git grep chaque jumeau de ce qui est changé (autre option, autre mode, reprise, autre écran), et donner à chacun un test ou une raison d'être laissé.",
+      "source": "demande",
+      "ou": "",
+      "citation": "chaque jumeau de ce que tu changes (autre option, autre mode, reprise, autre écran) a un test ou une raison d'être laissé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 12,
+      "texte": "Les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI).",
+      "source": "demande",
+      "ou": "",
+      "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 13,
+      "texte": "La source réelle des données de test est citée dans le test.",
+      "source": "demande",
+      "ou": "",
+      "citation": "citée dans le test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 14,
+      "texte": "Ne déduire aucun état d'un texte libre par motif.",
+      "source": "demande",
+      "ou": "",
+      "citation": "aucun état déduit d'un texte libre par motif",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 15,
+      "texte": "Lire l'état dans un champ fixe et, à défaut, dire « inconnu ».",
+      "source": "demande",
+      "ou": "",
+      "citation": "lire un champ fixe, sinon dire inconnu",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 16,
+      "texte": "Relire l'état juste avant d'écrire.",
+      "source": "demande",
+      "ou": "",
+      "citation": "relire l'état juste avant d'écrire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 17,
+      "texte": "Jouer la commande que chaque message conseille.",
+      "source": "demande",
+      "ou": "",
+      "citation": "jouer la commande que chaque message conseille",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 18,
+      "texte": "S'il manque une décision du lead (plafond, choix non écrit, accord), ne pas la contourner.",
+      "source": "demande",
+      "ou": "",
+      "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 19,
+      "texte": "S'il manque une décision du lead, finir le message du dernier commit par une ligne « DÉCISION-LEAD : » portant la question et la recommandation.",
+      "source": "demande",
+      "ou": "",
+      "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 20,
+      "texte": "Contrôler une par une sur le diff les leçons des derniers refus.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Leçons de nos derniers refus, à contrôler une par une sur ton diff",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 21,
+      "texte": "Avant de rendre, essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 22,
+      "texte": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 23,
+      "texte": "Corriger avant de rendre toute phrase de documentation devenue fausse (règle docs.sync de cadence.yaml).",
+      "source": "demande",
+      "ou": "",
+      "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 24,
+      "texte": "Avant de modifier une fonction, rechercher par grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant).",
+      "source": "demande",
+      "ou": "",
+      "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 25,
+      "texte": "Traiter tous les sites concernés dans le même lot.",
+      "source": "demande",
+      "ou": "",
+      "citation": "traiter tous les sites dans le même lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 26,
+      "texte": "Quand une valeur est lue avant d'agir (plan, tour, verdict, réglage), tester le cas où la source change entre la lecture et l'usage.",
+      "source": "demande",
+      "ou": "",
+      "citation": "tester le cas où la source change entre la lecture et l'usage",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 27,
+      "texte": "Provoquer l'échec réel dans un test.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Provoquer l'échec réel dans un test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 28,
+      "texte": "Comparer le message affiché à la cause mesurée de l'échec.",
+      "source": "demande",
+      "ou": "",
+      "citation": "comparer le message affiché à la cause mesurée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 29,
+      "texte": "Le message d'échec ne doit pas accuser une cause voisine.",
+      "source": "demande",
+      "ou": "",
+      "citation": "il ne doit ni accuser une cause voisine",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 30,
+      "texte": "Le message d'échec ne doit pas se contredire.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ni se contredire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 31,
+      "texte": "Casser exprès le code visé et vérifier que le test passe au rouge.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Casser exprès le code visé et vérifier que le test passe au rouge",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 32,
+      "texte": "Ne pas retenir comme preuve un test déjà vert sans le correctif.",
+      "source": "demande",
+      "ou": "",
+      "citation": "un test déjà vert sans le correctif",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 33,
+      "texte": "Ne pas retenir comme preuve un test qui ne peut pas échouer sur cette machine.",
+      "source": "demande",
+      "ou": "",
+      "citation": "qui ne peut pas échouer sur cette machine, ne prouve rien",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 34,
+      "texte": "Avant de rendre, cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable.",
+      "source": "demande",
+      "ou": "",
+      "citation": "cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 35,
+      "texte": "Chaque critère d'acceptation a du code ou un test qui le tient.",
+      "source": "demande",
+      "ou": "",
+      "citation": "un critère sans code ni test sera refusé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 36,
+      "texte": "Tester chaque nouvelle fenêtre de quota avec une remise à zéro située au-delà de la borne maximale des fenêtres déjà reconnues.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Tester chaque nouvelle fenêtre de quota avec une remise à zéro située au-delà de la borne maximale des fenêtres déjà reconnues",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 37,
+      "texte": "Tester deux commits successifs dont le second annule une partie du premier.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Tester deux commits successifs dont le second annule une partie du premier",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 38,
+      "texte": "Comparer les fichiers de chaque commit au diff cumulé avant de dispenser une porte.",
+      "source": "demande",
+      "ou": "",
+      "citation": "comparer les fichiers de chaque commit au diff cumulé avant de dispenser une porte",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 39,
+      "texte": "Rejouer chaque message de refus ou de remède dans un test.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Rejouer chaque message de refus ou de remède dans un test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 40,
+      "texte": "La commande citée par un message doit marcher telle quelle, options comprises, depuis le dossier où on la tape.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 41,
+      "texte": "Une fois les tests verts et avant de rendre, faire faire une relecture par un sous-agent neuf (outil Agent, general-purpose).",
+      "source": "demande",
+      "ou": "",
+      "citation": "une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 42,
+      "texte": "Donner au sous-agent la demande du lot et le diff à lire lui-même, sans résumé de l'auteur.",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 43,
+      "texte": "Le sous-agent cherche ce qui casse en contrôlant les points de la demande.",
+      "source": "demande",
+      "ou": "",
+      "citation": "il cherche ce qui casse (les points ci-dessus",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 44,
+      "texte": "Le sous-agent contrôle chaque critère du lot un par un.",
+      "source": "demande",
+      "ou": "",
+      "citation": "chaque critère du lot un par un",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 45,
+      "texte": "Le sous-agent rend chaque défaut avec une commande qui le montre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "rend chaque défaut avec une commande qui le montre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 46,
+      "texte": "Corriger tout défaut montré par la relecture, petit ou grand, dans ce que ce run a écrit.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 47,
+      "texte": "Accompagner chaque correction d'un défaut de relecture d'un test vu rouge puis vert.",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec un test vu rouge puis vert",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 48,
+      "texte": "En correction de revue, laisser les défauts mineurs anciens.",
+      "source": "demande",
+      "ou": "",
+      "citation": "en correction de revue, les mineurs anciens restent laissés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 49,
+      "texte": "Ne faire qu'une seule relecture.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une seule relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 50,
+      "texte": "Écrire dans le dernier commit la ligne « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) ».",
+      "source": "demande",
+      "ou": "",
+      "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 51,
+      "texte": "Un run dont la session s'arrête sur une limite d'usage passe en état quota.",
+      "source": "plan",
+      "ou": "",
+      "citation": "passe en état quota",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 52,
+      "texte": "Le passage en quota vaut quand le dernier message de la session est un rapport du modèle (« The usage limit was reached… ») et non la ligne du CLI.",
+      "source": "plan",
+      "ou": "",
+      "citation": "dernier message est un rapport du modèle, « The usage limit was reached… »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 53,
+      "texte": "Le run en quota reprend seul à la remise à zéro.",
+      "source": "plan",
+      "ou": "",
+      "citation": "reprend seul à la remise à zéro",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 54,
+      "texte": "Un travail non fini n'est jamais intégré.",
+      "source": "plan",
+      "ou": "",
+      "citation": "un travail non fini n est jamais intégré",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 55,
+      "texte": "Reconnaître aussi la ligne « monthly spend limit » comme une limite d'usage.",
+      "source": "plan",
+      "ou": "",
+      "citation": "ajouter aussi « monthly spend limit »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 56,
+      "texte": "Un test montre que le texte vécu du rapport du modèle donne quota.",
+      "source": "plan",
+      "ou": "",
+      "citation": "(rapport du modèle, ligne 5 h, ligne monthly spend limit) donnent quota dans",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 57,
+      "texte": "Un test montre que la ligne vécue de la limite de 5 h donne quota.",
+      "source": "plan",
+      "ou": "",
+      "citation": "(rapport du modèle, ligne 5 h, ligne monthly spend limit) donnent quota dans",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 58,
+      "texte": "Un test montre que la ligne vécue « monthly spend limit » donne quota.",
+      "source": "plan",
+      "ou": "",
+      "citation": "(rapport du modèle, ligne 5 h, ligne monthly spend limit) donnent quota dans",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 59,
+      "texte": "Sans événement rejeté dans le flux, la ligne du CLI du plafond mensuel (« You've hit your monthly spend limit ») met le run en quota, comme weekly, Opus et 5 h.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1275.md",
+      "ou": "DÉFAUT 1 (majeur), v2/src/run/quota.ts:8",
+      "citation": "Sans événement rejeté dans le flux, la ligne du CLI n'est pas reconnue : ni quota, ni reprise seule, contrairement à weekly, Opus et 5 h.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 60,
+      "texte": "Sans événement rejeté dans le flux, un run arrêté par la ligne du plafond mensuel reprend seul, comme weekly, Opus et 5 h.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1275.md",
+      "ou": "DÉFAUT 1 (majeur), v2/src/run/quota.ts:8",
+      "citation": "ni quota, ni reprise seule",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 61,
+      "texte": "Un test joue le texte « monthly spend limit » avec les valeurs du rejet réel du 19-12 dans un événement rejeté.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1275.md",
+      "ou": "DÉFAUT 1 (majeur), scénario",
+      "citation": "Avec les valeurs du rejet réel du 19-12 dans un tel événement, le code rend bien « hebdo », mais aucun test ne joue ce texte.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 62,
+      "texte": "Le scénario de preuve du défaut 1 (reconnaitreQuota sur la ligne « monthly spend ») ne rend plus null pour monthly spend, et un test le joue.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1275.md",
+      "ou": "DÉFAUT 1 (majeur), sortie observée",
+      "citation": "`weekly hebdo` / `5-hour 5h` / `monthly spend null`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 63,
+      "texte": "Ne pas corriger le défaut 2 de la revue (rejet de test fabriqué, phrase de la carte « aucune capture réelle d'un rejet »), classé mineur.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1275.md",
+      "ou": "DÉFAUT 2 (mineur), v2/test/run-limite-usage-l1275.test.ts:14",
+      "citation": "classe : mineur",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 64,
+      "texte": "Sans événement `rejected` dans le flux, le rapport du modèle « The usage limit was reached… » déclenche le quota.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1275.md",
+      "ou": "Second avis Codex, DÉFAUT 1 (majeur), v2/src/run/quota.ts:58",
+      "citation": "Deux des trois messages exigés par le plan ne déclenchent aucun quota.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 65,
+      "texte": "Sans événement `rejected` dans le flux, la ligne « You've hit your monthly spend limit » déclenche le quota.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1275.md",
+      "ou": "Second avis Codex, DÉFAUT 1 (majeur), v2/src/run/quota.ts:58",
+      "citation": "Deux des trois messages exigés par le plan ne déclenchent aucun quota.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 66,
+      "texte": "Un test joue le scénario du défaut 1 de Codex : les trois messages du plan, sans événement rejeté, ne rendent plus `[ null, '5h', null ]` mais un quota chacun.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1275.md",
+      "ou": "Second avis Codex, DÉFAUT 1 (majeur), sortie observée",
+      "citation": "`[ null, '5h', null ]`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 67,
+      "texte": "Un plafond mensuel atteint le 19 décembre avec remise à zéro le 1er janvier, dit par un rejet explicite, donne une reprise automatique du run.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1275.md",
+      "ou": "Second avis Codex, DÉFAUT 2 (majeur), scripts/limite-usage.mjs:21",
+      "citation": "Même avec un rejet explicite, le run refuse la reprise automatique.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 68,
+      "texte": "Une remise à zéro mensuelle lue à 312 h n'est plus rejetée par la borne de 7 j.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1275.md",
+      "ou": "Second avis Codex, DÉFAUT 2 (majeur), sortie observée",
+      "citation": "`remise à zéro lue dans 312,0 h, au-delà des 7 j de la plus longue limite d'usage : lecture rejetée`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 69,
+      "texte": "Un test joue le scénario du défaut 2 de Codex : plafond mensuel atteint le 19 décembre, remise à zéro le 1er janvier.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1275.md",
+      "ou": "Second avis Codex, DÉFAUT 2 (majeur), scénario",
+      "citation": "L’utilisateur atteint son plafond mensuel le 19 décembre avec remise à zéro le 1er janvier.",
+      "citation_verifiee": true,
+      "rendu": null
+    }
+  ],
+  "alertes": []
+}

@@ -17,6 +17,7 @@ import { PLAN_EN_ATTENTE } from '../../../scripts/arbre-non-commite.mjs';
 import { OPTIONS_RAF } from '../../../scripts/options-raf.mjs';
 import type { Jetons } from '../../../scripts/jetons-session.mjs';
 import { departAuPlafond, type Plafond } from '../../../scripts/plafond-escalade.mjs'; // plafond de coût du lot avant Fable
+import { lotEtTache } from '../../../scripts/lot-du-plan.mjs'; // L1132 : les revues d'une sous-tâche sont au plan sur son lot
 import { escaladeLectureSeule, planEnLectureSeule, runsIntegres } from '../../../scripts/plan-lecture-seule.mjs'; // L1005
 import { depotPrincipal, noterDossierRuns, revuesDuLotListe, runsDuLot as lireRuns } from '../../../scripts/runs-du-lot.mjs'; // L1140
 import { nonConforme as nonConformeTexte } from '../../../scripts/revue-cle.mjs'; // L1140 r1 : la règle du plan
@@ -68,8 +69,9 @@ export function revuesEnAttente(repo: string, lot: string): { revues: Revue[]; e
 }
 
 /** Les revues du lot au lancement : `revue` (de code) et `ux`, celles qui vaudront une fois l'attente appliquée ; `precedentes`, les non conformes
- * qu'elles remplaceront, écrites après la dernière revue conforme de leur sorte ; `lectureSeule` : plan tenu par un autre outil (L1005). */
-export interface RevuesDuPlan { revue?: Revue; ux?: Revue; precedentes?: Revue[]; erreur?: string; lectureSeule?: boolean }
+ * qu'elles remplaceront, écrites après la dernière revue conforme de leur sorte ; `lectureSeule` : plan tenu par un autre outil (L1005) ; `lot` : celui
+ * qui porte les revues d'une sous-tâche (L1132 : raf ne note une revue que sur un lot). */
+export interface RevuesDuPlan { lot?: string; revue?: Revue; ux?: Revue; precedentes?: Revue[]; erreur?: string; lectureSeule?: boolean }
 
 /** Les revues d'un lot du plan : la dernière de chaque sorte et, L1140, les non conformes remplacées (`avant`, `avantUx`) ; ou l'erreur de lecture. */
 interface DuPlan { revue?: Revue; ux?: Revue; avant?: Revue[]; avantUx?: Revue[]; erreur?: string }
@@ -83,18 +85,20 @@ export const revueDuPlan = (repo: string, lot: string, raf: string): RevuesDuPla
   lectureStable(join(repo, PLAN_EN_ATTENTE), () => lireDuPlan(repo, lot, raf));
 
 function lireDuPlan(repo: string, lot: string, raf: string): RevuesDuPlan {
-  const attente = revuesEnAttente(repo, lot), auto = revueDuFichier(repo, lot), avec = (p: DuPlan): RevuesDuPlan => {
-    const code = sequence([...(p.avant ?? []), ...(p.revue ? [p.revue] : [])], attente.revues.filter((r) => !r.ux), [auto.precedente, auto.revue]);
+  const avec = (p: DuPlan, porteur = lot): RevuesDuPlan => {
+    const attente = revuesEnAttente(repo, porteur), auto = [...new Set([porteur, lot])].map((l) => revueDuFichier(repo, l));
+    const code = sequence([p.avant ?? [], p.revue ?? []].flat(), attente.revues.filter((r) => !r.ux), auto.flatMap((a) => [a.precedente, a.revue]));
     const ux = sequence([...(p.avantUx ?? []), ...(p.ux ? [p.ux] : [])].map((r) => ({ ...r, ux: true as const })), attente.revues.filter((r) => r.ux));
-    const precedentes = [...code.precedentes, ...ux.precedentes], erreur = [p.erreur, attente.erreur, auto.erreur].filter(Boolean).join(' ; ');
-    return { ...(code.derniere ? { revue: code.derniere } : {}), ...(ux.derniere ? { ux: ux.derniere } : {}),
+    const precedentes = [...code.precedentes, ...ux.precedentes], erreur = [p.erreur, attente.erreur, ...auto.map((x) => x.erreur)].filter(Boolean).join(' ; ');
+    return { ...(porteur === lot ? {} : { lot: porteur }), ...(code.derniere ? { revue: code.derniere } : {}), ...(ux.derniere ? { ux: ux.derniere } : {}),
       ...(precedentes.length ? { precedentes } : {}), ...(erreur ? { erreur } : {}), ...(planEnLectureSeule(repo) ? { lectureSeule: true } : {}) };
   };
   const r = spawnSync(process.execPath, [raf, 'list', '--json'], { cwd: repo, encoding: 'utf8', timeout: 60_000, maxBuffer: 64 << 20 });
   if (r.status !== 0) return avec({ erreur: `plan illisible (raf list : ${`${r.stderr ?? ''}`.trim().split('\n')[0] || r.error?.message || `code ${r.status}`})` });
   try {
-    const l = (JSON.parse(r.stdout) as { id: string; review?: Revue; ux?: Revue }[]).find((x) => x.id === lot);
-    return avec(l ? revuesDuLotListe(l) : { erreur: `lot ${lot} absent du plan` });
+    const lots = JSON.parse(r.stdout) as { id: string; review?: Revue; ux?: Revue; tasks?: { id: string }[] }[];
+    const l = lotEtTache((id) => lots.find((x) => x.id === id), lot)?.lot;
+    return l ? avec(revuesDuLotListe(l), l.id) : avec({ erreur: `lot ${lot} absent du plan` });
   } catch (x) { return avec({ erreur: `plan illisible (raf list : ${(x as Error).message.replace(/\s+/g, ' ').trim()})` }); } // sur une ligne : elle va à la ligne de lancement
 }
 
@@ -131,7 +135,7 @@ export function modeleDeDepart(choisi: { modele: string; raison: string }, lot: 
   const d = { correctionRevue, correctionsAvant: avant, ...(revue ? { revue } : {}), ...(revueUx ? { revueUx } : {}) };
   if (choisi.modele === 'fable') return { ...choisi, ...d };
   const dite = (r: Revue) => `${r.date}${r.ux ? ' UX' : ''}${r.auto ? ' revue auto' : ''}${r.en_attente ? ' en attente' : ''}`;
-  const escalade = revues.length >= REVUES_FABLE ? `${revues.length} revues non conformes du lot ${lot} (${revues.map(dite).join(', ')})`
+  const escalade = revues.length >= REVUES_FABLE ? `${revues.length} revues non conformes du lot ${plan.lot ?? lot} (${revues.map(dite).join(', ')})`
     : correctionRevue && avant + 1 >= PASSE_FABLE ? `${avant + 1}e passe de correction du lot ${lot}`
     : plan.lectureSeule ? escaladeLectureSeule(lot, runs, PASSE_FABLE) : null;
   return departAuPlafond(choisi, escalade, d, { plafond, runs, erreur: plan.erreur });

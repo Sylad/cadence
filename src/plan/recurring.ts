@@ -72,7 +72,10 @@ export function runOfPastPass(lot: Passage | undefined, startedAt: string | unde
   return started <= Date.parse(lot.passed.at);
 }
 
-/** Un passage au moins est-il fait ? Vaut `done` pour ce qui attend le lot (gate, publication, issue) : un lot récurrent ne le reste pas (L1290). */
+/**
+ * Un passage au moins est-il fait ? Vaut `done` pour ce qui attend le lot (gate, publication) : un lot récurrent ne le reste pas (L1290). Pas pour
+ * une issue qu'il cite (`src/lead/issues.ts`) : « un passage » ne dit pas lequel.
+ */
 export const passDone = (lot: Lot): boolean => lot.status === 'done' || (isRecurring(lot) && lot.last !== undefined);
 
 /** Le dernier passage clos n'a pas encore de livraison notée (`passed.delivered`). */

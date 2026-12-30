@@ -341,3 +341,46 @@ describe.skipIf(!lance)('L1252 — revue du 18-12 (navigateur réel)', () => {
     expect(large2.groupes![0]).toMatchObject({ ecart: -40, proche: 'button « Un »' });
   }, 60000);
 });
+
+/** Tout ce que le rapport peut reprendre de la géométrie : le JSON, les lignes de mesure et les constats. */
+const toutLeRapport = (g: Geometrie) => [JSON.stringify(g), ...lignesGeometrie(g), JSON.stringify(constatsGeometrie(g))].join('\n');
+/** Un groupe bordé dont le champ est le premier membre : la ligne du groupe nomme le champ. */
+const groupe = (champ: string) => `<div style="border:1px solid">${champ}<button>Afficher</button></div>`;
+
+describe.skipIf(!lance)('L1252 — revue du 19-12 : une saisie n\'entre jamais dans le rapport (navigateur réel)', () => {
+  it.each([
+    ['mot de passe', '<input type=password placeholder="Clé API" value="CLE_DE_TEST">', 'input « Clé API »'],
+    ['mot de passe sans libellé : son attribut name', '<input type=password name=cle_api value="CLE_DE_TEST">', 'input « cle_api »'],
+    ['mot de passe sans rien : son sélecteur', '<input type=password id=cle value="CLE_DE_TEST">', 'input#cle'],
+    ['champ texte rempli', '<input value="CLE_DE_TEST" name=jeton>', 'input « jeton »'],
+    ['champ rempli à la frappe (propriété value)', '<input id=j><script>document.getElementById("j").value="CLE_DE_TEST"</script>', 'input#j'],
+    ['textarea', '<textarea name=notes>CLE_DE_TEST</textarea>', 'textarea « notes »'],
+    ['contenteditable', '<div contenteditable tabindex=0 id=ed>CLE_DE_TEST</div>', 'div#ed'],
+    ['lien dans un contenteditable', '<div contenteditable><a href="#x" id=li>CLE_DE_TEST</a></div>', 'a#li'],
+    ['role=combobox', '<div role=combobox tabindex=0 id=cb>CLE_DE_TEST</div>', 'div#cb'],
+    ['select', '<select name=pays><option>AUTRE</option><option selected>CLE_DE_TEST</option></select>', 'select « pays »'],
+    ['label qui enveloppe un select', '<label>Pays <select style="vertical-align:top;height:40px"><option selected>CLE_DE_TEST</option></select></label>', 'select « Pays »'],
+    ['title qui reprend la valeur', '<input title="CLE_DE_TEST" value="CLE_DE_TEST" placeholder="Jeton">', 'input « Jeton »'],
+    ['aria-label qui reprend la valeur', '<input aria-label="Jeton CLE_DE_TEST" value="CLE_DE_TEST" name=jeton>', 'input « jeton »'],
+    ['aria-label d\'un bouton qui reprend le mot de passe', '<input type=password value="CLE_DE_TEST" name=mdp><button aria-label="Copier CLE_DE_TEST" id=copier></button>', 'input « mdp »'],
+    ['attribut value d\'un bouton sans texte', '<button id=b value="CLE_DE_TEST" style="width:20px;height:20px"></button>', 'button#b'],
+  ])('%s', async (_cas, champ, nomme) => {
+    const g = await mesurerHtml(groupe(champ));
+    expect(g.nonMesure).toBeUndefined();
+    expect(g.nGroupes).toBeGreaterThan(0);
+    expect(toutLeRapport(g)).not.toContain('CLE_DE_TEST');
+    expect(lignesGeometrie(g).join('\n')).toContain(nomme);
+  }, 60000);
+
+  it('le libellé d\'un bouton input (son attribut value) reste son nom', async () => {
+    const g = await mesurerHtml(groupe('<input type=submit value="Envoyer">'));
+    expect(lignesGeometrie(g).join('\n')).toContain('input « Envoyer »');
+  }, 60000);
+
+  it('un chevauchement de deux champs remplis les nomme sans leur valeur', async () => {
+    const g = await mesurerHtml('<input value="CLE_DE_TEST" name=un><input value="CLE_DE_TEST" name=deux style="margin-left:-30px">');
+    expect(g.chevauchements![0]).toMatchObject({ a: 'input « un »', b: 'input « deux »' });
+    expect(toutLeRapport(g)).not.toContain('CLE_DE_TEST');
+  }, 60000);
+});
+

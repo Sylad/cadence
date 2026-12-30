@@ -17,6 +17,10 @@ const LIGATURES = '.material-icons,.material-icons-outlined,.material-symbols-ou
 /** Au-delà de ce côté (px), une image n'est plus une icône (une photo pleine largeur dans une carte bordée n'est pas mesurée). */
 const ICONE_MAX = 64;
 
+/** Ce qu'on remplit : son texte et sa valeur sont la saisie de quelqu'un, jamais recopiés dans le rapport (revue L1252). Un bouton `input` n'en est pas. */
+const SAISIES = 'input:not([type=button]):not([type=submit]):not([type=reset]):not([type=image]),textarea,select,[contenteditable]:not([contenteditable=false]),'
+  + '[role=textbox],[role=searchbox],[role=combobox],[role=spinbutton]';
+
 const COTES = [['haut', 'Top'], ['droite', 'Right'], ['bas', 'Bottom'], ['gauche', 'Left']];
 
 function sgArrondi(v) {
@@ -179,12 +183,51 @@ function sgUnion(rs) {
   return { x1: bord('x1', Math.min), y1: bord('y1', Math.min), x2: bord('x2', Math.max), y2: bord('y2', Math.max) };
 }
 
+/** Un champ de saisie, ou ce qui est dedans (un lien d'un contenteditable, l'affichage d'un combobox). */
+function sgSaisie(el) {
+  return !!el.isContentEditable || !!el.closest(SAISIES);
+}
+
+/** Le texte d'un élément (innerText) sans celui des saisies qu'il contient : un <label> autour d'un select, le cadre d'un éditeur. */
+function sgTexte(el) {
+  if (sgSaisie(el)) return '';
+  if (!el.querySelector(SAISIES)) return el.innerText || '';
+  let t = '';
+  for (const n of el.childNodes) {
+    if (n.nodeType === 3) t += n.textContent;
+    if (n.nodeType !== 1) continue;
+    const st = getComputedStyle(n);
+    if (st.display === 'none' || st.visibility === 'hidden') continue;
+    const bord = st.display === 'inline' || st.display === 'contents' ? '' : ' ';
+    t += bord + sgTexte(n) + bord;
+  }
+  return t;
+}
+
+const sgNet = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+
+/** Ce que portent le champ de `el`, les champs qu'il contient et les mots de passe de la page : un libellé qui le reprend (title, aria-label) est écarté. */
+function sgValeurs(el) {
+  const champs = [el.closest(SAISIES), ...el.querySelectorAll(SAISIES), ...document.querySelectorAll('input[type=password]')];
+  return champs.filter((c) => c && !c.matches('input[type=checkbox],input[type=radio]'))
+    .flatMap((c) => (c.tagName === 'SELECT' ? [...c.selectedOptions].flatMap((o) => [o.text, o.value]) : [typeof c.value === 'string' ? c.value : c.innerText]))
+    .map((v) => sgNet(v).toLowerCase()).filter(Boolean);
+}
+
+/** `nom` reprend la valeur `v` : il l'est, ou la contient (à partir de 3 signes : « 1 » est aussi dans « Adresse 1 »). */
+function sgReprend(nom, v) {
+  return nom.toLowerCase() === v || (v.length >= 3 && nom.toLowerCase().includes(v));
+}
+
+/** Le libellé ou le nom d'un élément, jamais une saisie ; vide, sgDecrire le désigne par son sélecteur. */
 function sgNom(el) {
   const titre = el.querySelector && el.querySelector(':scope > title');
   const lab = el.labels && el.labels[0];
-  const t = el.getAttribute('aria-label') || el.getAttribute('title') || el.getAttribute('alt') || (titre && titre.textContent) || (lab && lab.innerText)
-    || el.innerText || el.value || el.getAttribute('placeholder') || '';
-  return String(t).replace(/\s+/g, ' ').trim().slice(0, 40);
+  const candidats = [el.getAttribute('aria-label'), el.getAttribute('title'), el.getAttribute('alt'), titre && titre.textContent, lab && sgTexte(lab),
+    sgTexte(el), el.matches('input[type=button],input[type=submit],input[type=reset]') && el.value, el.getAttribute('placeholder'),
+    sgSaisie(el) && el.getAttribute('name')];
+  const valeurs = sgValeurs(el);
+  return (candidats.map(sgNet).find((t) => t && !valeurs.some((v) => sgReprend(t, v))) || '').slice(0, 40);
 }
 
 /** Balise, #id ou première classe, nom ; une icône sans nom prend celui du contrôle qui la porte. Deux homonymes se distinguent par leur boîte. */
@@ -412,7 +455,8 @@ function sgMesurer(seuil) {
 }
 
 const FONCTIONS = [sgArrondi, sgAlpha, sgOmbres, sgOmbre, sgAnneaux, sgBande, sgBandes, sgCroise, sgEcart, sgVu, sgClip, sgCoupeSansDefiler, sgCouper,
-  sgBoites, sgContenu, sgUnion, sgNom, sgDecrire, sgBoite, sgEstIcone, sgCollecter, sgCoupe, sgEmpilees, sgChevauchements, sgVoisines, sgRogner,
+  sgBoites, sgContenu, sgUnion,
+  sgSaisie, sgTexte, sgValeurs, sgReprend, sgNom, sgDecrire, sgBoite, sgEstIcone, sgCollecter, sgCoupe, sgEmpilees, sgChevauchements, sgVoisines, sgRogner,
   sgPassage, sgGroupe, sgBandesEnLigne, sgContourDe, sgVueDe, sgContourSur, sgContours, sgMesurer];
 
 /** Les fonctions pures, pour les tests sans navigateur : les mêmes que celles recopiées dans la page. */
@@ -425,6 +469,8 @@ const CIBLES = ${JSON.stringify(CIBLES)};
 const ICONES = ${JSON.stringify(ICONES)};
 const LIGATURES = ${JSON.stringify(LIGATURES)};
 const ICONE_MAX = ${ICONE_MAX};
+const SAISIES = ${JSON.stringify(SAISIES)};
+const sgNet = ${sgNet.toString()};
 const COTES = ${JSON.stringify(COTES)};
 ${FONCTIONS.map((f) => f.toString()).join('\n')}
 return sgMesurer(${Number(seuil)});

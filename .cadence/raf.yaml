@@ -8167,7 +8167,7 @@ lots:
     created: 2026-12-18
   - id: L1250
     title: "#95 (pro) : moteur et mur de quota — un run en attente de la remise à zéro (état quota) garde sa place : cadence moteur passe ne le compte plus fini et ne tire aucun lot tant qu'un run du moteur attend le quota ; à la remise à zéro, les reprises respectent places et lancement.seuils (une à la fois au-delà des places, les autres attendent)"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-18
     notes:
@@ -8175,6 +8175,9 @@ lots:
       - { date: 2026-12-30, text: "Décision du lead (30-12 06 h) : les 3 recommandations du run sont suivies, toutes réversibles. (1) Un run tué pendant la session REPRISE après le quota relève de #89, hors de ce lot. (2) Le tour de reprise reste limité à la machine « etat: registre » ; machines distantes = lot à part si le cas se présente. (3) Un tour non jugé laisse le run reprendre (source : règle D-108 « on perd rien, quoi qu'il se passe autour »)." }
       - { date: 2026-12-30, text: "Arbitrage du lead (30-12 06 h 45) : réduit aux machines « etat: registre » (critères 2 et 3 de la note du lot limités à elles) ; une machine à commande « etat » illisible garde le mur déjà noté ; relecture et seuils des machines à commande = lot à part" }
       - { date: 2026-12-30, text: "issue #95 (ticket du compte pro que ce lot sert)" }
+    review: { date: 2026-12-30, verdict: "conforme : revue auto ef165a901a9e2cd25bc5e7a7d7b70e8d06a750b0 (.cadence/revues/cadence-L1250.md), reporté sur main f0915e888", commit: f0915e8888c673bda311995b067438e95201f00e, time: "20:04", instant: "2026-12-30T19:04:40.965Z" }
+    started: 2026-12-30
+    finished: 2026-12-30
   - id: L1251
     title: "#96 (pro, D-99 « faut blinder ça ») : un lot de maquette (screen: page, spec, maquette) ne se ferme plus sans lot de construction pour chaque zone ou changement qu'il montre — raf done refuse tant que cadence ref coverage (ou l'inventaire de la maquette) a un élément sans lot ni exclusion écrite ; vécu pro : 5 changements, 2 construits, oubli vu 1,5 j après"
     status: todo

@@ -23,3 +23,4 @@
 - v2/src/run/rejeu.ts ne se charge pas par l'appel synchrone de jiti (`await` de premier niveau, scripts/analyse.mjs:612) ; dans une preuve en `node -e`, utiliser `await createJiti(…).import(…)`. (L1127, 2026-12-30)
 - `cadence/max-len` cumule les colonnes au-delà de 160 par fichier, en comptant deux colonnes par littéral et zéro par commentaire (`eslint.config.mjs:20-25`). (L1296, 2026-12-30)
 - `.github/workflows/tests.yml` annule le passage précédent lors d’un nouveau push sur la même branche. Les trois passages doivent être successifs. (L1283, 2026-12-30)
+- un TMPDIR sous le dossier du lead fait remonter `cadence projets` jusqu’au vrai `cadence.yaml` parent et fausse le golden master. (L1283, 2026-12-30)

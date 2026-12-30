@@ -1249,11 +1249,11 @@
 - Décision (mineur) : le contour d'un groupe en `overflow: hidden|clip` voit ses membres non rognés par lui sur cet axe (`sgVueDe`, `sgClip(el, sauf)`) : écart négatif et ✗ quand ses icônes le dépassent ; un axe qui défile (`auto|scroll`) garde le rognage. Tests : test/sondes-geometrie-l1252.test.ts.
 - Décision (D-87, écriture) : la capture d'une page à constat s'appelle `geometrie-<largeur>x<hauteur>.png` et n'en écrase jamais une autre (`ecrireCapture`, drapeau `wx`, suffixes -2, -3…) ; `controle-N.png` et `parcours-N.png` gardent leur écrasement d'avant (hors lot).
 
-## cadence sondes : aucune saisie dans les mesures d'un clic (L1314, suite de L1252)
+## cadence sondes : saisies tenues hors de la région changée et des noms (L1314, suite de L1252)
 
 - Le filtre des saisies de la géométrie (`SOURCE_SAISIES` de scripts/sondes-geometrie.mjs) est recopié aussi dans scripts/sondes-page.mjs : une seule définition d'une saisie pour les deux sondes.
-- `sdNom` (rapport) ne dit jamais une saisie ; `sdNomBrut` garde la valeur, dans la page seulement : garde des boutons à risque (`sdRisque`) et élément remplacé (`sdSignature`).
-- Région changée et dialogue ouvert : comparés à TOUS les champs de la page, relevés avant ET après le clic (un clic vide un champ ou montre un mot de passe) ; un texte qui en reprend un est tu, le sélecteur reste. Test : test/sondes-saisies-l1314.test.ts.
+- `sdNom` (rapport) ne dit ni le champ du contrôle ni un mot de passe de la page, mais un bouton « Inviter X » peut répéter un autre champ (non traité) ; `sdNomBrut` garde la valeur, dans la page seulement : garde des boutons à risque (`sdRisque`) et élément remplacé (`sdSignature`).
+- Région changée et dialogue ouvert : comparés à tous les champs visibles ou non de la page (`sdSaisies` : ni `type=hidden`, ni `value` d'option), relevés avant ET après le clic (un clic vide un champ ou montre un mot de passe) ; un texte qui en reprend un en entier est tu, le sélecteur reste ; une reprise coupée ou reformatée n'est pas reconnue. Test : test/sondes-saisies-l1314.test.ts.
 
 ## Salle : chiffres et complément de la version enrichie (L1298, D-134)
 

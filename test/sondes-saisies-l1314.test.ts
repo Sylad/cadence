@@ -82,12 +82,32 @@ describe.skipIf(!lance)('L1314 — une saisie n\'entre pas dans le rapport d\'un
     expect(nomDuMauvais(await sonderHtml(dialogue('', `<input value="${TEMOIN}">`)))).toBe('Dialogue mauvais Fermer');
   }, 60000);
 
+  it('une valeur technique (option, champ caché) ne fait pas taire un texte ordinaire ; l\'option choisie, si', async () => {
+    const technique = '<input type="hidden" value="note"><select><option value="all">Toutes</option></select>';
+    const r = await sonderHtml(page(technique, ajoute('Notifications allowed')));
+    expect(region(r)).toMatchObject({ region: 'section', texte: 'Notifications allowed' });
+    expect(nomDuMauvais(await sonderHtml(dialogue('<p>Une note</p>', technique)))).toBe('Dialogue mauvais Une note Fermer');
+    const choisie = await sonderHtml(page(`<select><option value="1">${TEMOIN}</option></select>`, ajoute(`Choix : ${TEMOIN}`)));
+    expect(region(choisie)).toMatchObject({ region: 'section', texte: '' });
+    expect(tout(choisie)).not.toContain(TEMOIN);
+  }, 60000);
+
+  it('deux boutons que seule leur valeur distingue, recréés par le clic : le bon est suivi', async () => {
+    const boutons = '<button value="un" style="width:20px;height:20px"></button><button value="deux" style="width:20px;height:20px"></button>';
+    const r = await sonderHtml(`<!doctype html><meta charset="utf-8"><body><nav id="n">${boutons}</nav><script>
+const n = document.getElementById('n'); n.addEventListener('click', () => { n.innerHTML = n.innerHTML; });</script>`);
+    expect(r.controles[0].mesure.nonMesure).toBeUndefined();
+    expect(r.controles[0].mesure).toMatchObject({ remplace: true, sautMax: 0 });
+  }, 60000);
+
   it.each([
     ['mot de passe', `<input id="c" type="password" value="${TEMOIN}" placeholder="Clé API">`, 'Clé API'],
     ['champ texte, son attribut name', `<input id="c" value="${TEMOIN}" name="jeton">`, 'jeton'],
     ['champ sans rien, son sélecteur', `<input id="c" value="${TEMOIN}">`, 'input#c'],
     ['éditeur', `<div id="c" contenteditable>${TEMOIN}</div>`, 'div#c'],
     ['libellé qui enveloppe un textarea', `<label>Notes <textarea id="c">${TEMOIN}</textarea></label>`, 'Notes'],
+    ['libellé sur deux lignes : les mots restent séparés', '<label><input id="c" type="checkbox"> Alertes<br>par courriel</label>', 'Alertes par courriel'],
+    ['bouton qui montre le choix d\'une liste', `<button id="c" role="combobox">${TEMOIN}</button>`, 'button#c'],
     ['bouton input : sa valeur est son libellé', '<input id="c" type="button" value="Ouvrir">', 'Ouvrir'],
     ['case à cocher sans libellé : sa valeur', '<input id="c" type="checkbox" value="rouge">', 'rouge'],
   ])('étape « cliquer » d\'un parcours : %s', async (_cas, champ, nom) => {

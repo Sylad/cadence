@@ -179,9 +179,11 @@ is reported as not measurable at this viewport size. At most
      measured, never a jump of 0;
    - **changed region**: a `MutationObserver` records what the click added or changed in the DOM, outside the element and its ancestors;
      the report gives the nearest changed region (side and distance in px, edge to edge) and the nearest one **above** the element, which
-     is what pushes it down. Its text, like the name of a control or of an opened dialog, **never copies what a field holds** (L1314): the
-     fields inside it are skipped, and a region or dialog text that repeats a field of the page, before or after the click, is dropped
-     (the selector remains);
+     is what pushes it down. Its text and the name of an opened dialog **leave out what a field holds** (L1314): the fields inside are
+     skipped, and a text that repeats a whole field of the page (3 characters or more), as it is before or after the click, is dropped and
+     the selector remains. A shortened or reformatted copy is not recognized. The name of a control leaves out its own field and the
+     passwords of the page, not the other fields; a button that acts as a `combobox`, or sits in one, may show a choice:
+     without an `aria-label`, its selector names it;
    - **effect out of view**: regions changed, none of them visible in the viewport;
    - **scroll undergone**: a scroll position that moved although the user did not scroll;
    - **dialog**: when the click opened a dialog (`dialog[open]`, `role=dialog|alertdialog`, `aria-modal`), whether the focus is inside it,

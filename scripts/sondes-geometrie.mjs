@@ -199,7 +199,7 @@ function sgTexte(el) {
     if (n.nodeType !== 1) continue;
     const st = getComputedStyle(n);
     if (st.display === 'none' || st.visibility === 'hidden') continue;
-    const bord = st.display === 'inline' || st.display === 'contents' ? '' : ' ';
+    const bord = n.tagName !== 'BR' && (st.display === 'inline' || st.display === 'contents') ? '' : ' ';
     t += bord + sgTexte(n) + bord;
   }
   return t;

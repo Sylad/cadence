@@ -46,9 +46,14 @@ function sdNom(el, valeurs = sgValeurs(el)) {
   return (nom || (sdNomBrut(el) ? sdDecrire(el) : '')).slice(0, 80);
 }
 
-/** Tout ce que portent les champs de la page : une région ou un dialogue peut répéter un champ qui n'est pas dedans. */
+/**
+ * Ce que montrent les champs de la page : une région ou un dialogue peut répéter un champ qui n'est pas dedans. Ni champ caché, ni `value` d'une
+ * option : personne ne les a saisis, et « all » ferait taire « allowed ».
+ */
 function sdSaisies() {
-  return sgValeurs(document.documentElement);
+  const champs = [...document.querySelectorAll(SAISIES)].filter((c) => !c.matches('input[type=hidden],input[type=checkbox],input[type=radio]'));
+  const portes = champs.flatMap((c) => (c.tagName === 'SELECT' ? [...c.selectedOptions].map((o) => o.text) : [typeof c.value === 'string' ? c.value : c.innerText]));
+  return [...new Set(portes.map((v) => sgNet(v).toLowerCase()).filter(Boolean))];
 }
 
 /** L'ancêtre (6 niveaux au plus) qui se répète chez ses frères : la ligne d'une liste, même sans `<li>`. */

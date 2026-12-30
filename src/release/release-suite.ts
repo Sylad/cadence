@@ -119,7 +119,7 @@ function etapes(p: InfoSuite, files: string[], branch: string): Etape[] {
     { texte: `cadence verify --gate --sha HEAD || ${untag}    (la suite et le build rejoués sur le commit de version, où le CHANGELOG n'a plus de [Unreleased] plein ; rouge = tag retiré, pas d'éval)`,
       retireTag: true, jouer: porte },
     ...(p.hasEvalScript ? [{
-      texte: `${evalArgv.join(' ')} || ${untag}    (facturé ; ${p.hasEvalReplay ? 'un cas sous le seuil est rejoué une fois, runs « with » seuls (L740), et seul un cas resté sous le seuil' : 'un cas sous le seuil'} arrête la release et retire le tag ; si la lecture du rapport le juge faux, reposer le tag de l’étape 2 avant le push)`,
+      texte: `${evalArgv.join(' ')} || ${untag}    (facturé ; ${p.hasEvalReplay ? 'un cas sous le seuil est rejoué une fois, runs « with » seuls (L740), et seul un cas rouge après ce rejeu' : 'un cas sous le seuil'} arrête la release et retire le tag ; si la lecture du rapport le juge faux, reposer le tag de l’étape 2 avant le push)`,
       retireTag: true, jouer: evaluation(evalArgv.map((a) => (a === 'node' ? process.execPath : a))),
     }] : []),
     { texte: `git push origin ${branch} ${tag}    (le tag provisoire devient le tag de la release ; il lance le workflow de publication)`,

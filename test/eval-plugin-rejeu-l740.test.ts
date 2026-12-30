@@ -70,7 +70,7 @@ describe('éval du plugin : rejeu d\'un cas sous le seuil (L740)', () => {
     expect(evalAvecRejeu([...ARGV, '--output-dir', out], { run: f.run, log: () => {} })).toBe(1);
     const md = readFileSync(join(out, 'rejeu.md'), 'utf8');
     expect(md).toContain('orchestrate-id-avec-slash : 0,83 au premier passage, rejoué : 0,67 — échoue');
-    expect(md).toContain('Éval rouge : orchestrate-id-avec-slash reste sous le seuil.');
+    expect(md).toContain('Éval rouge : orchestrate-id-avec-slash est sous le seuil au rejeu.');
   });
 
   it('chaque cas sous le seuil est rejoué une seule fois ; un seul qui reste dessous suffit à faire échouer', () => {

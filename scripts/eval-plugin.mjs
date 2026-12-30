@@ -1,6 +1,6 @@
 // L'éval du plugin (étape de `cadence release`, `npm run eval:plugin`) avec un rejeu. Sans lui, un cas sous le seuil sur un seul run sur six
 // arrête la release pour un aléa du modèle ou du juge (un cas à 0,83 sur un run, sans défaut du plugin). Règle :
-// un cas sous le seuil est rejoué une fois, ses runs « with » seuls ; il ne fait échouer l'éval que s'il reste sous le seuil au rejeu.
+// un cas sous le seuil est rejoué une fois, ses runs « with » seuls ; il ne fait échouer l'éval que s'il est sous le seuil au rejeu (ou premier rouge, rejeu sans jugement).
 // Le rapport (rejeu.md, rejeu.json et un bandeau dans report.html) dit « rejoué » et garde les deux mesures.
 // Usage : node scripts/eval-plugin.mjs npm run eval:plugin -- --trust-plugin (l'étape de `cadence release`), ou
 // node scripts/eval-plugin.mjs claude plugin eval . --max-cost-usd 5 --no-publish [options] : la commande enveloppée reçoit en plus
@@ -153,12 +153,18 @@ export function argsDuRejeu(args, cas, dossier, plafond) {
 
 const virgule = (n) => (typeof n === 'number' ? n.toFixed(2).replace('.', ',') : '—');
 
+/** Un rejeu sans score : « incomplet » quand ses essais joués suffisent au rouge, « impossible » sinon ; la cause est dite. */
+function sansScore(r) {
+  const rougeAuRejeu = !r.passe && !r.nonJuge && r.tenu !== 'premier';
+  return `rejeu ${rougeAuRejeu ? 'incomplet' : 'impossible'} (${r.raison ?? r.rejeuIncomplet ?? 'aucun essai jugé'})`;
+}
+
 /** La ligne d'un cas rejoué : les deux mesures, ce qui a manqué à l'une ou l'autre, et la raison du verdict. */
 function ligneRejeu(r) {
   const manque = (texte) => (texte ? ` (${texte})` : '');
   const premier = `- ${r.name} : ${virgule(r.premier)} au premier passage${manque(r.premierIncomplet)}`;
   if (r.nonJuge) return `${premier}, non jugée : ${r.nonJuge}`;
-  if (r.rejeu === null) return `${premier}, rejeu impossible (${r.raison}) — ${r.passe ? 'passe' : 'échoue'}`;
+  if (r.rejeu === null) return `${premier}, ${sansScore(r)} — ${r.passe ? 'passe' : 'échoue'}`;
   const tenu = r.tenu === 'premier' ? ' : le rejeu ne juge pas, le rouge du premier passage reste' : '';
   return `${premier}, rejoué : ${virgule(r.rejeu)}${manque(r.rejeuIncomplet)} — ${r.passe ? 'passe' : 'échoue'}${tenu}`;
 }
@@ -171,7 +177,7 @@ function bilanRejeu(rejoues) {
   const tenus = echecs.filter((r) => r.tenu === 'premier');
   const nonJuges = rejoues.filter((r) => r.nonJuge);
   const lignes = [];
-  if (dessous.length > 0) lignes.push('', `Éval rouge : ${noms(dessous)} reste sous le seuil.`);
+  if (dessous.length > 0) lignes.push('', `Éval rouge : ${noms(dessous)} est sous le seuil au rejeu.`);
   if (tenus.length > 0) lignes.push('', `Éval rouge : ${noms(tenus)} échoue sur son premier passage, le rejeu n'ayant pas jugé.`);
   if (nonJuges.length > 0) lignes.push('', `Éval non jugée : ${nonJuges.map((r) => `${r.name} (${r.nonJuge})`).join(', ')}.`);
   if (echecs.length + nonJuges.length === 0) lignes.push('', 'Éval verte après rejeu.');
@@ -180,8 +186,8 @@ function bilanRejeu(rejoues) {
 
 /** Le rapport du rejeu, en Markdown : chaque cas rejoué avec ses deux mesures et son verdict, puis le verdict de l'éval. */
 export function rapportRejeu(seuil, rejoues) {
-  const lignes = [`# Éval du plugin : rejeu (L740)`, '', `Seuil : ${virgule(seuil)}. Un cas sous le seuil est rejoué une fois (runs « with ») ;`
-    + ' il fait échouer l\'éval s\'il reste sous le seuil au rejeu, ou si le rejeu ne juge pas un premier passage rouge.', '',
+  const lignes = [`# Éval du plugin : rejeu (L740)`, '', `Seuil : ${virgule(seuil)}. Un cas sous le seuil ou non concluant est rejoué une fois (runs « with ») ;`
+    + ' il fait échouer l\'éval s\'il est sous le seuil au rejeu, ou si le rejeu ne juge pas un premier passage rouge.', '',
   ...rejoues.map(ligneRejeu), ...bilanRejeu(rejoues)];
   return `${lignes.join('\n')}\n`;
 }
@@ -262,7 +268,7 @@ function ligneDuCas(name, premier, r) {
 }
 
 /**
- * Lance l'éval, puis rejoue une fois chaque cas sous le seuil. Code de sortie : 0 vert, 1 si un cas reste sous le seuil au rejeu, 3 si aucun
+ * Lance l'éval, puis rejoue une fois chaque cas sous le seuil. Code de sortie : 0 vert, 1 si un cas est rouge après rejeu, 3 si aucun
  * n'est rouge mais qu'un au moins n'a pas pu être jugé (L1287) ; sinon celui du premier passage quand il n'est ni 0 ni 1 (plafond de coût,
  * panne : rien n'est rejoué).
  */
@@ -291,7 +297,7 @@ export function evalAvecRejeu(argv, { run = lancer, maintenant = new Date(), log
   return codeDuRejeu(rejoues);
 }
 
-/** 0 tous passent, 1 un reste sous le seuil, 3 les autres n'ont pas pu être jugés. */
+/** 0 tous passent, 1 un est rouge, 3 les autres n'ont pas pu être jugés. */
 function codeDuRejeu(rejoues) {
   if (rejoues.every((r) => r.passe)) return 0;
   return rejoues.some((r) => !r.passe && !r.nonJuge) ? 1 : CODE_NON_JUGEE;

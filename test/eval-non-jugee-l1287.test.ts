@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { evalAvecRejeu, option } from '../scripts/eval-plugin.mjs';
@@ -193,6 +193,42 @@ describe('enveloppe de rejeu : non jugée (L1287)', () => {
   });
 });
 
+describe('textes du rejeu : la mesure faite, sa cause (L1287, relecture 2)', () => {
+  const rejouer = (seuil: number, premier: unknown[], second: unknown[]) => {
+    const d = mkdtempSync(join(tmpdir(), 'eval-l1287-'));
+    dirs.push(d);
+    const passes = [premier, second];
+    let n = 0;
+    evalAvecRejeu(['claude', 'plugin', 'eval', '.', '--output-dir', join(d, 'r')], {
+      log: () => {},
+      run: (_c, args) => {
+        const essais = passes[n++]!;
+        const dir = option(args, '--output-dir')!;
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, 'aggregate-result.json'), JSON.stringify({ suite: { threshold: seuil }, partial: false, cases: [{ name: 'c', aggregates: { score: 0.5 }, arms: { with: essais } }] }));
+        return 1;
+      },
+    });
+    return readFileSync(join(d, 'r', 'rejeu.md'), 'utf8');
+  };
+  const ok = { score: 1, error: null };
+
+  it('1,00 sur 2 essais jugés puis 0,67 au rejeu (seuil 0,80) : « est sous le seuil au rejeu », pas « reste »', () => {
+    const md = rejouer(0.8, [ok, ok, { score: 0, error: 'timeout' }], [ok, ok, { score: 0, error: null }]);
+    expect(md).toContain('Éval rouge : c est sous le seuil au rejeu.');
+    expect(md).not.toMatch(/reste sous le seuil|reste dessous/);
+  });
+
+  it.each([
+    ['error de session', { score: 0, error: 'timeout\nsuite' }, 'timeout'],
+    ['grader threw', { score: 0.5, error: null, graders: [{ passed: false, explanation: 'grader threw: judge call failed' }] }, 'grader threw: judge call failed'],
+  ])('rejeu sans essai jugé (%s) : la cause est dite', (_n, essai, cause) => {
+    const md = rejouer(1, [{ score: 0.5 }, { score: 0.5 }, { score: 0.5 }], [essai, essai, essai]);
+    expect(md).toContain(`rejeu impossible (0 essai jugé sur 3 : ${cause}) — échoue`);
+    expect(md).not.toContain('undefined');
+  });
+});
+
 describe('cadence release --suite : éval non jugée (L1287)', () => {
   it('le tag est retiré et le message dit « non jugée », pas un cas rouge', () => {
     const out: string[] = [];
@@ -222,8 +258,10 @@ const PASSAGES: Record<string, Passage> = {
   'juge en panne': { essais: ['juge', 'juge', 'juge'] },
   'un juge en panne': { essais: [[1], [1], 'juge'] },
   'partiel vert': { essais: [[1], [1], [1]], extra: { partial: true, partialReason: 'interrupted' } },
+  'partiel rouge': { essais: [[0], [0], [0]], extra: { partial: true, partialReason: 'interrupted' } },
   'absent': null,
 };
+const sousAuJuge = (p: Passage) => !!p && p.essais.some((e) => e !== 'juge' && e[1] === undefined && e[0] < 1);
 const reussitTout = (p: Passage) => !!p && p.essais.every((e) => e === 'juge' || e[1] !== undefined || e[0] === 1);
 const sousLeSeuil = (p: Passage) => !reussitTout(p);
 const note = (e: Essai | 'juge') => (e === 'juge' ? 0.5 : e[0]);
@@ -268,8 +306,13 @@ describe('rapports et journaux : jamais un score au seuil dit « sous le seuil �
     if (!sousLeSeuil(premier)) expect(tout).not.toMatch(/sous le seuil \(/);
     expect(tout).not.toMatch(/sous le seuil \(1,00\)/);
     expect(tout).not.toMatch(/rouge \(code \d\), score 1,00/);
-    // un rejeu au seuil (ou sans essai jugé) n'est jamais dit « resté sous le seuil »
-    if (!sousLeSeuil(rejeu)) expect(tout).not.toMatch(/c1 reste sous le seuil/);
+    // rien d'inventé : ni « undefined » ni « null », et « sous le seuil au rejeu » seulement quand un essai jugé du rejeu l'est
+    const md = join(dossier, 'rejeu.md');
+    const tous = `${tout}\n${existsSync(md) ? readFileSync(md, 'utf8') : ''}`;
+    expect(tous).not.toMatch(/undefined|\bnull\b/);
+    expect(tous).not.toMatch(/reste sous le seuil/);
+    if (!sousAuJuge(rejeu)) expect(tous).not.toMatch(/c1 est sous le seuil au rejeu/);
+    for (const ligne of tous.split('\n')) if (/rejeu impossible/.test(ligne)) expect(tous).not.toMatch(/c1 est sous le seuil au rejeu/);
     // « échoue » face à un 1,00 dit pourquoi
     for (const ligne of tout.split('\n')) if (/rejoué : 1,00.*échoue/.test(ligne)) expect(ligne).toMatch(/essais? jugés? sur|rapport partiel/);
     if (code === 3) expect(tout).not.toMatch(/Éval rouge|— échoue|rouge \(code/);

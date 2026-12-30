@@ -4,12 +4,12 @@
 // Sources des données : le ticket #94 (`gh issue view 94` : run 20261218081252-752004 de canopy-map-ui, 11 fichiers changés, « tests touchés par 102
 // fichier(s) du lot », commande `scripts/fast-gate.sh {files}`, fichiers communs README.md, RELEASE_NOTES.md et docs/specs/**/fiche.yaml) et ce dépôt
 // lui-même (son cadence.yaml, ses tests, son commit 29bb63faa — L1195 —, qui touche README.md, package.json et docs/moteur.md).
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { CITE_MAX, choisir, detail, etapeApresAvance, etapeTests, lirePorteRapide, selectionner } from '../scripts/porte-rapide.mjs';
+import { CITE_MAX, choisir, detail, etapeApresAvance, etapeTests, lirePorteJouee, lirePorteRapide, repliJoue, selectionner, SCRIPT } from '../scripts/porte-rapide.mjs';
 import { lireRegeneration } from '../scripts/regeneration.mjs';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
@@ -110,17 +110,17 @@ describe('L1244 : le seuil run.fastGate.citeMax', () => {
     const r = depotVide();
     ecrire(r, 'docs/guide.md'); citants(r, 'guide', 'docs/guide.md', n);
     const depart = base(r);
-    ecrire(r, 'docs/guide.md', 'lot\n'); lot(r);
+    ecrire(r, 'docs/guide.md', 'lot\n'); ecrire(r, 'src/c.ts'); lot(r);
     return { r, depart };
   }
 
   it(`défaut ${CITE_MAX} : une page citée par ${CITE_MAX} tests les joue, par ${CITE_MAX + 1} ne les joue plus (« plus de N »)`, () => {
     const juste = page(CITE_MAX), trop = page(CITE_MAX + 1);
     expect(lirePorteRapide({ fastGate: true }, { test: 'npx vitest run' }, 'c.yaml')!.citeMax).toBe(CITE_MAX);
-    expect(selectionner(juste.r, juste.depart, cfgDuPro()).fichiers).toHaveLength(1 + CITE_MAX);
-    expect(selectionner(trop.r, trop.depart, cfgDuPro()).fichiers).toEqual(['docs/guide.md']);
+    expect(selectionner(juste.r, juste.depart, cfgDuPro()).fichiers).toHaveLength(2 + CITE_MAX); // la page, le code, ses lecteurs
+    expect(selectionner(trop.r, trop.depart, cfgDuPro()).fichiers).toEqual(['docs/guide.md', 'src/c.ts']);
     // une configuration construite à la main, sans la clé (tests et appelants d'avant L1244) : le même défaut
-    expect(selectionner(trop.r, trop.depart, { command: 'x {files}', dir: '.', full: [] }).fichiers).toEqual(['docs/guide.md']);
+    expect(selectionner(trop.r, trop.depart, { command: 'x {files}', dir: '.', full: [] }).fichiers).toEqual(['docs/guide.md', 'src/c.ts']);
   });
 
   it('le remède que la ligne nomme marche tel quel : run.fastGate.citeMax relevé dans cadence.yaml rejoue les lecteurs ; 0 n\'en joue aucun', () => {
@@ -131,8 +131,8 @@ describe('L1244 : le seuil run.fastGate.citeMax', () => {
     const run = parse(`${cle[2]}:\n  command: scripts/fast-gate.sh {files}\n  ${cle[3]}: ${CITE_MAX + 1}\n`);
     expect(lireRegeneration(run, 'cadence.yaml')).toEqual([]); // la validation de la clé run: l'accepte
     const releve = lirePorteRapide(run, {}, 'cadence.yaml')!;
-    expect(selectionner(r, depart, releve).fichiers).toHaveLength(1 + CITE_MAX + 1);
-    expect(etapeTests(r, depart, releve, {}, ['npm test']).ligne).toBe(`porte rapide (run.fastGate) : tests touchés par ${CITE_MAX + 2} fichier(s) du lot (1 du diff ; docs/guide.md : +${CITE_MAX + 1} par citation)${SUITE}`);
+    expect(selectionner(r, depart, releve).fichiers).toHaveLength(2 + CITE_MAX + 1);
+    expect(etapeTests(r, depart, releve, {}, ['npm test']).ligne).toBe(`porte rapide (run.fastGate) : tests touchés par ${CITE_MAX + 3} fichier(s) du lot (2 du diff ; docs/guide.md : +${CITE_MAX + 1} par citation)${SUITE}`);
     const un = page(1);
     expect(selectionner(un.r, un.depart, cfgDuPro('  citeMax: 0\n')).ajouts).toEqual([{ fichier: 'docs/guide.md', bornes: 0, cite: 0, sans: 'plus de 0 : run.fastGate.citeMax', citants: 1 }]);
   });
@@ -147,12 +147,12 @@ describe('L1244 : le seuil run.fastGate.citeMax', () => {
 
   it('la sélection relit ce qu\'on lui donne : docs.sync ajouté à cadence.yaml entre deux portes écarte la page à la porte suivante, un lecteur ajouté entre-temps est compté', () => {
     const { r, depart } = page(3);
-    expect(selectionner(r, depart, cfgDuPro(), {}).fichiers).toHaveLength(4);
-    expect(selectionner(r, depart, cfgDuPro(), { docs: { sync: [{ paths: ['src/**'], docs: ['docs/*.md'] }] } }).fichiers).toEqual(['docs/guide.md']);
+    expect(selectionner(r, depart, cfgDuPro(), {}).fichiers).toHaveLength(5);
+    expect(selectionner(r, depart, cfgDuPro(), { docs: { sync: [{ paths: ['src/**'], docs: ['docs/*.md'] }] } }).fichiers).toEqual(['docs/guide.md', 'src/c.ts']);
     citants(r, 'nouveau', 'docs/guide.md', 8); lot(r); // 11 lecteurs à présent : au-delà du seuil
     const s = selectionner(r, depart, cfgDuPro(), {});
     expect(s.ajouts).toEqual([{ fichier: 'docs/guide.md', bornes: 0, cite: 0, sans: `plus de ${CITE_MAX} : run.fastGate.citeMax`, citants: 11 }]);
-    expect(s.fichiers).toHaveLength(1 + 8); // la page et les 8 tests que le lot ajoute lui-même
+    expect(s.fichiers).toHaveLength(2 + 8); // la page, le code et les 8 tests que le lot ajoute lui-même
   });
 });
 
@@ -177,11 +177,11 @@ describe('L1244 : noms voisins et formes de docs.sync', () => {
     ecrire(r, 'tests/fiche.spec.ts', "lire('fiche.yaml')\n"); ecrire(r, 'tests/readme.spec.ts', "lire('README.md')\n");
     const depart = base(r);
     const yaml = { docs: { sync: [{ paths: ['src/**'], docs: ['README.md', 'docs/specs/a/*.yaml'] }] } };
-    ecrire(r, 'docs/specs/a/fiche.yaml', 'lot\n'); ecrire(r, 'README.md', 'lot\n'); lot(r);
-    expect(selectionner(r, depart, cfgDuPro(), yaml).fichiers).toEqual(['README.md', 'docs/specs/a/fiche.yaml']);
+    ecrire(r, 'docs/specs/a/fiche.yaml', 'lot\n'); ecrire(r, 'README.md', 'lot\n'); ecrire(r, 'src/c.ts'); lot(r);
+    expect(selectionner(r, depart, cfgDuPro(), yaml).fichiers).toEqual(['README.md', 'docs/specs/a/fiche.yaml', 'src/c.ts']);
     ecrire(r, 'docs/specs/b/fiche.yaml', 'lot\n'); ecrire(r, 'sous/README.md', 'lot\n'); lot(r);
     const s = selectionner(r, depart, cfgDuPro(), yaml);
-    expect(new Set(s.fichiers)).toEqual(new Set(['README.md', 'sous/README.md', 'docs/specs/a/fiche.yaml', 'docs/specs/b/fiche.yaml', 'tests/fiche.spec.ts', 'tests/readme.spec.ts']));
+    expect(new Set(s.fichiers)).toEqual(new Set(['src/c.ts', 'README.md', 'sous/README.md', 'docs/specs/a/fiche.yaml', 'docs/specs/b/fiche.yaml', 'tests/fiche.spec.ts', 'tests/readme.spec.ts']));
     expect(s.ajouts).toEqual([
       { fichier: 'README.md', bornes: 0, cite: 0, sans: 'docs.sync', citants: 1 },
       { fichier: 'docs/specs/a/fiche.yaml', bornes: 0, cite: 0, sans: 'docs.sync', citants: 1 },
@@ -194,13 +194,13 @@ describe('L1244 : noms voisins et formes de docs.sync', () => {
     const r = depotVide();
     ecrire(r, 'docs/v2/x.md'); ecrire(r, 'tests/x.spec.ts', "lire('x.md')\n");
     const depart = base(r);
-    ecrire(r, 'docs/v2/x.md', 'lot\n'); lot(r);
+    ecrire(r, 'docs/v2/x.md', 'lot\n'); ecrire(r, 'src/c.ts'); lot(r);
     const avec = (sync: unknown) => selectionner(r, depart, cfgDuPro(), { docs: { sync } }).fichiers;
-    expect(avec([{ paths: ['src/**'], docs: ['docs/*.md'] }])).toEqual(['docs/v2/x.md', 'tests/x.spec.ts']);
-    expect(avec([{ paths: ['src/**'], docs: ['docs/**/*.md'] }])).toEqual(['docs/v2/x.md']);
-    expect(avec([{ paths: ['src/**'], docs: ['docs/**/*.md', '!docs/v2/**'] }])).toEqual(['docs/v2/x.md', 'tests/x.spec.ts']);
-    expect(avec([{ paths: ['docs/**'], docs: ['README.md'] }])).toEqual(['docs/v2/x.md', 'tests/x.spec.ts']);
-    for (const illisible of ['docs/**', [{ docs: 'docs/**' }], [null, 3], { docs: ['docs/**'] }]) expect(avec(illisible)).toEqual(['docs/v2/x.md', 'tests/x.spec.ts']);
+    expect(avec([{ paths: ['src/**'], docs: ['docs/*.md'] }])).toEqual(['docs/v2/x.md', 'src/c.ts', 'tests/x.spec.ts']);
+    expect(avec([{ paths: ['src/**'], docs: ['docs/**/*.md'] }])).toEqual(['docs/v2/x.md', 'src/c.ts']);
+    expect(avec([{ paths: ['src/**'], docs: ['docs/**/*.md', '!docs/v2/**'] }])).toEqual(['docs/v2/x.md', 'src/c.ts', 'tests/x.spec.ts']);
+    expect(avec([{ paths: ['docs/**'], docs: ['README.md'] }])).toEqual(['docs/v2/x.md', 'src/c.ts', 'tests/x.spec.ts']);
+    for (const illisible of ['docs/**', [{ docs: 'docs/**' }], [null, 3], { docs: ['docs/**'] }]) expect(avec(illisible)).toEqual(['docs/v2/x.md', 'src/c.ts', 'tests/x.spec.ts']);
   });
 
   it('du code cité par son nom dans beaucoup de tests n\'est ni écarté ni annoncé : ses tests viennent du lien d\'import', () => {
@@ -242,5 +242,61 @@ describe('L1244 : sur ce dépôt (son cadence.yaml, ses tests, les fichiers de s
     expect(avant.fichiers).toContain('test/porte-rapide-l838.test.ts');
     expect(avant.fichiers!.length - apres.fichiers!.length).toBeGreaterThan(100); // 199 → 32 pour les 21 fichiers du commit, le 29-12
     expect(apres.touches! + apres.ajouts!.reduce((n, a) => n + a.bornes + a.cite, 0)).toBe(apres.fichiers!.length);
+  });
+});
+
+/** Un dépôt où `docs/guide.md` (nommé par docs.sync) est lu par `n` tests, avec un code qu'aucun test n'importe (src/c.ts) et une commande liée qui,
+ * comme `vitest related`, ne trouve un test que si un fichier de test lui est passé. */
+function depotPage(n: number, touches: string[]): { r: string; depart: string } {
+  const r = depotVide();
+  ecrire(r, 'docs/guide.md'); ecrire(r, 'src/c.ts'); citants(r, 'guide', 'docs/guide.md', n);
+  ecrire(r, 'scripts/fast-gate.sh', '#!/bin/sh\ncase "$*" in *.spec.ts*) echo "JOUES $*";; *) echo "No test files found, exiting with code 0";; esac\n');
+  chmodSync(join(r, 'scripts/fast-gate.sh'), 0o755);
+  const depart = base(r);
+  for (const f of touches) ecrire(r, f, 'lot\n');
+  lot(r);
+  return { r, depart };
+}
+const SYNC = { docs: { sync: [{ paths: ['src/**'], docs: ['docs/guide.md'] }] } };
+const porte = (r: string, commandes: string[]) => spawnSync('bash', ['-c', commandes[0]!], { cwd: r, encoding: 'utf8' }).stdout;
+
+describe('L1244, relecture, défaut 1 : écarter des lecteurs ne fait jamais rejouer la suite complète là où main ne la jouait pas', () => {
+  it.each([['docs.sync', SYNC, ''], ['plus de citeMax tests', {}, '  citeMax: 1\n'], ['citeMax: 0', {}, '  citeMax: 0\n']])(
+    'un lot d\'une page seule (%s) joue les tests qui la lisent, et la ligne le dit', (_, yaml, plus) => {
+      const { r, depart } = depotPage(2, ['docs/guide.md']);
+      const e = etapeTests(r, depart, cfgDuPro(plus), yaml, ['echo SUITE']);
+      expect(e.ligne).toContain('tests touchés par 3 fichier(s) du lot (1 du diff ; docs/guide.md : +2 par citation (écartés pour « ');
+      expect(e.ligne).toContain('», repris : aucun autre test choisi ni code touché)');
+      const sortie = porte(r, e.commandes);
+      expect(sortie).toContain('JOUES docs/guide.md tests/guide-0.spec.ts tests/guide-1.spec.ts');
+      expect(sortie).not.toContain('SUITE');
+      expect(repliJoue(r)).toBe(false);
+    });
+
+  it('une page seule après une avance disjointe (L1149) : mêmes tests repris', () => {
+    const { r, depart } = depotPage(2, ['docs/guide.md']);
+    expect(porte(r, etapeApresAvance(r, depart, cfgDuPro(), SYNC, ['echo SUITE']).commandes)).toContain('JOUES docs/guide.md tests/guide-0.spec.ts');
+  });
+
+  it('la page et un code qu\'aucun test n\'importe : la commande liée ne trouve rien, les lecteurs écartés sont joués, pas la suite', () => {
+    const { r, depart } = depotPage(2, ['docs/guide.md', 'src/c.ts']);
+    const e = etapeTests(r, depart, cfgDuPro(), SYNC, ['echo SUITE']);
+    expect(e.ligne).toContain('docs/guide.md : 2 test(s) qui le citent non joués [docs.sync]');
+    expect(e.ligne).toContain('si la commande liée ne trouve aucun test, les 2 écarté(s) sont repris');
+    const sortie = porte(r, e.commandes);
+    expect(sortie).toContain('porte rapide : aucun test touché trouvé par la commande liée — tests écartés par citation repris');
+    expect(sortie).toContain('JOUES docs/guide.md src/c.ts tests/guide-0.spec.ts tests/guide-1.spec.ts');
+    expect(sortie).not.toContain('SUITE');
+    expect(repliJoue(r)).toBe(false);
+    expect(lirePorteJouee(e.commandes[0]!)).toEqual({ liee: 'scripts/fast-gate.sh docs/guide.md src/c.ts', complete: 'echo SUITE' });
+  });
+
+  it('les lecteurs repris ne trouvent rien non plus : la suite complète, marquée comme repli', () => {
+    const { r, depart } = depotPage(2, ['docs/guide.md', 'src/c.ts']);
+    ecrire(r, 'scripts/fast-gate.sh', '#!/bin/sh\necho "No test files found, exiting with code 0"\n');
+    const e = etapeTests(r, depart, cfgDuPro(), SYNC, ['echo SUITE']);
+    expect(porte(r, e.commandes)).toContain('SUITE');
+    expect(repliJoue(r)).toBe(true);
+    expect(lirePorteJouee(`${process.execPath} ${SCRIPT} --jouer a --sinon b --reprise c --autre d`)).toBeNull();
   });
 });

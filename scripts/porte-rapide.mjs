@@ -134,7 +134,8 @@ export function detail(touches, ajouts = []) {
   const un = (a) => {
     const dit = [];
     if (a.bornes) dit.push(`+${a.bornes} par bounds`);
-    if (a.cite) dit.push(`+${a.cite} par citation`);
+    const repris = a.repris ? ` (écartés pour « ${a.repris} », repris : aucun autre test choisi ni code touché)` : '';
+    if (a.cite) dit.push(`+${a.cite} par citation${repris}`);
     if (a.sans) dit.push(`${a.citants} test(s) qui le citent non joués [${a.sans}]`);
     return `${a.fichier} : ${dit.join(', ')}`;
   };
@@ -149,6 +150,9 @@ export function detail(touches, ajouts = []) {
  * L1244 (#94) : une page touchée que `docs.sync` nomme parmi ses `docs`, ou que plus de `cfg.citeMax` tests citent, n'ajoute plus les tests qui la
  * citent (chaque lot la touche : la moitié de la suite était rejouée) ; ses tests de `bounds` restent. `ajouts` (absent quand tout vient du diff) : par
  * fichier touché, `{ fichier, bornes, cite }` — les tests qu'il a ajoutés — et, s'il n'ajoute pas ses `citants`, `sans` : la raison.
+ * Relecture : écarter ne doit jamais faire rejouer la suite complète, faute de test, là où les lecteurs écartés suffisaient. Sans code touché ni test
+ * choisi, ils sont repris d'emblée (`repris` : la raison levée) ; sinon `reprise` est la commande liée qui les reçoit, jouée si la première ne trouve
+ * aucun test (`ecartes` : leur nombre ; `sansTest` : aucun test dans la première, le code touché n'en a peut-être pas).
  */
 export function selectionner(racine, depart, cfg, yaml = {}) {
   const r = gitSpawnSync(['diff', '--name-status', '-z', '--no-renames', `${depart}..HEAD`], { cwd: racine, encoding: 'utf8', maxBuffer: 64 << 20 });
@@ -166,15 +170,27 @@ function ecarte(f, lus, suivie, max) {
 }
 /** Les fichiers visés (`vus` : les touchés, puis ce que chacun ajoute, une fois) et `ajouts`, par fichier touché : ses tests de `bounds`, ceux qui le citent. */
 function ajouter(racine, touches, prefixe, cfg, yaml) {
-  const vus = new Set(touches), ajouts = [], suivie = docsSuivies(yaml?.docs);
+  const vus = new Set(touches), ajouts = [], ecartes = [], suivie = docsSuivies(yaml?.docs);
   const citants = lecteurs(racine, cfg.dir, [...new Set(touches.filter((f) => !CODE.test(f)).map((f) => basename(f)))]);
   const prendre = (tests) => tests.filter((t) => t.startsWith(prefixe) && existsSync(join(racine, t)) && !vus.has(t) && vus.add(t)).length;
   for (const f of touches) {
     const bornes = prendre(testsDeclares(yaml?.bounds, [f])), lus = CODE.test(f) ? [] : citants.get(basename(f));
     const sans = ecarte(f, lus, suivie, cfg.citeMax ?? CITE_MAX), cite = sans ? 0 : prendre(lus);
-    if (bornes || cite || sans) ajouts.push({ fichier: f, bornes, cite, ...(sans ? { sans, citants: lus.length } : {}) });
+    if (!bornes && !cite && !sans) continue;
+    const a = { fichier: f, bornes, cite, ...(sans ? { sans, citants: lus.length } : {}) };
+    ajouts.push(a);
+    if (sans) ecartes.push({ a, lus });
   }
-  return { vus, ajouts };
+  return { vus, ajouts, ecartes };
+}
+/** Relecture de L1244 : ni code touché ni test choisi, la commande liée ne recevrait que des pages et la porte rejouerait toute la suite : les lecteurs
+ * écartés sont repris, comme avant le lot ; un test cité par plusieurs fichiers est compté au premier. */
+function reprendre(ecartes, vus) {
+  for (const { a, lus } of ecartes) {
+    Object.assign(a, { cite: lus.filter((t) => !vus.has(t) && vus.add(t)).length, repris: a.sans });
+    delete a.sans;
+    delete a.citants;
+  }
 }
 
 /** La sélection pour ces fichiers touchés (ajoutés ou modifiés) et retirés : `{ fichiers, commande }` ou `{ motif }` (selectionner, et sa mesure). */
@@ -185,11 +201,19 @@ export function choisir(racine, touches, retires, cfg, yaml = {}) {
   if (complet) return { motif: `${complet} touché (run.fastGate.full)` };
   const prefixe = cfg.dir === '.' ? '' : `${cfg.dir}/`, dehors = touches.find((f) => !f.startsWith(prefixe));
   if (dehors) return { motif: `${dehors} hors de run.fastGate.dir (${cfg.dir})` };
-  const { vus, ajouts } = ajouter(racine, touches, prefixe, cfg, yaml);
-  const vises = [...vus].filter((f) => f.startsWith(prefixe) && existsSync(join(racine, f)))
+  const { vus, ajouts, ecartes } = ajouter(racine, touches, prefixe, cfg, yaml);
+  const sansTest = ![...vus].some(estTest);
+  if (sansTest && !touches.some((f) => CODE.test(f))) reprendre(ecartes, vus);
+  const restants = [...new Set(ecartes.flatMap((e) => e.lus))].filter((t) => !vus.has(t));
+  const passes = (fichiers) => fichiers.filter((f) => f.startsWith(prefixe) && existsSync(join(racine, f)))
     .map((f) => (RACINE_VITEST.test(cfg.command) ? join(racine, f) : f.slice(prefixe.length)));
-  const lie = cfg.command.replace('{files}', vises.map(argShell).join(' '));
-  return { fichiers: vises, commande: cfg.dir === '.' ? lie : `cd ${argShell(cfg.dir)} && ${lie}`, ...(ajouts.length ? { ajouts, touches: touches.length } : {}) };
+  const lier = (fichiers) => {
+    const lie = cfg.command.replace('{files}', fichiers.map(argShell).join(' '));
+    return cfg.dir === '.' ? lie : `cd ${argShell(cfg.dir)} && ${lie}`;
+  };
+  const vises = passes([...vus]);
+  return { fichiers: vises, commande: lier(vises), ...(ajouts.length ? { ajouts, touches: touches.length } : {}),
+    ...(restants.length ? { reprise: lier(passes([...vus, ...restants])), ecartes: restants.length, sansTest } : {}) };
 }
 
 /**
@@ -215,8 +239,10 @@ export function repliJoue(racine) {
 function etape(racine, depart, cfg, yaml, { complete, nom, quoi }) {
   const s = selectionner(racine, depart, cfg, yaml);
   if (s.motif) return { commandes: complete, ciblee: false, ligne: `${nom} : suite complète jouée — ${s.motif}` };
-  const cmd = [process.execPath, SCRIPT, '--jouer', s.commande, '--sinon', complete.join(' && '), '--repli', fichierRepli(racine)].map(argShell).join(' ');
-  return { commandes: [cmd], ciblee: true, ligne: `${nom} : ${quoi(s.fichiers.length, detail(s.touches, s.ajouts))}` };
+  const cmd = [process.execPath, SCRIPT, '--jouer', s.commande, '--sinon', complete.join(' && '), ...(s.reprise ? ['--reprise', s.reprise] : []),
+    '--repli', fichierRepli(racine)].map(argShell).join(' ');
+  const siRien = s.reprise && s.sansTest ? ` ; si la commande liée ne trouve aucun test, les ${s.ecartes} écarté(s) sont repris` : '';
+  return { commandes: [cmd], ciblee: true, ligne: `${nom} : ${quoi(s.fichiers.length, detail(s.touches, s.ajouts) + siRien)}` };
 }
 
 /** L1149 : le nom, en tête de ligne, de la porte rejouée après un rebase sur une cible avancée par des fichiers disjoints de ceux du lot. */
@@ -275,24 +301,34 @@ export function suiviCible() {
  * commande. Le rejeu seul des rouges (scripts/rejeu-rouges.mjs) retrouve ainsi la suite dont la porte rapide tient lieu. */
 export function lirePorteJouee(commande) {
   const mots = [...commande.matchAll(/(?:'[^']*'|\\.|[^\s'\\])+/g)].map((m) => m[0].replace(/'([^']*)'|\\(.)/g, (_, q, e) => q ?? e));
-  const forme = mots.length === 6 || (mots.length === 8 && mots[6] === '--repli');
+  const forme = mots.length >= 6 && mots.length % 2 === 0 && mots.slice(6).every((m, i) => i % 2 === 1 || m === '--reprise' || m === '--repli');
   return forme && mots[1] === SCRIPT && mots[2] === '--jouer' && mots[4] === '--sinon' ? { liee: mots[3], complete: mots[5] } : null;
 }
 
-/** `--jouer <commande liée> --sinon <suite complète> [--repli <fichier>]` : la commande liée ; si son lanceur n'a trouvé aucun test, la suite complète, et
- * `repli` est posé (la porte du run ne compte pas ce passage comme ciblé). Code : celui de la dernière jouée. */
-export function jouer(liee, complete, io = { out: (t) => process.stdout.write(t), err: (t) => process.stderr.write(t) }, repli = undefined) {
-  const r = spawnSync('bash', ['-c', liee], { encoding: 'utf8', maxBuffer: 256 << 20 });
-  io.out(r.stdout ?? ''); io.err(r.stderr ?? '');
-  if (!aucunTest(`${r.stdout}\n${r.stderr}`)) return r.status ?? 1;
-  io.out('porte rapide : aucun test touché trouvé par la commande liée — suite complète jouée\n');
+/** `--jouer <commande liée> --sinon <suite complète> [--reprise <commande>] [--repli <fichier>]` : la commande liée ; si son lanceur n'a trouvé aucun
+ * test, `reprise` (la même, avec les tests écartés par citation), puis, s'il n'en trouve toujours aucun, la suite complète, et `repli` est posé (la porte
+ * du run ne compte pas ce passage comme ciblé). Code : celui de la dernière jouée. */
+const SORTIES = { out: (t) => process.stdout.write(t), err: (t) => process.stderr.write(t) };
+export function jouer(liee, complete, io = SORTIES, repli = undefined, reprise = undefined) {
+  /** Le code de la commande, ou null quand son lanceur dit n'avoir trouvé aucun test. */
+  const lancer = (commande) => {
+    const r = spawnSync('bash', ['-c', commande], { encoding: 'utf8', maxBuffer: 256 << 20 });
+    io.out(r.stdout ?? ''); io.err(r.stderr ?? '');
+    return aucunTest(`${r.stdout}\n${r.stderr}`) ? null : r.status ?? 1;
+  };
+  const rien = 'porte rapide : aucun test touché trouvé par la commande liée — ';
+  let code = lancer(liee);
+  if (code === null && reprise) { io.out(`${rien}tests écartés par citation repris\n`); code = lancer(reprise); }
+  if (code !== null) return code;
+  io.out(`${rien}suite complète jouée\n`);
   if (repli) writeFileSync(repli, '');
   return spawnSync('bash', ['-c', complete], { stdio: 'inherit' }).status ?? 1;
 }
 
 if (process.argv[1] === SCRIPT) {
-  const [quoi, liee, sinon, complete, option, repli] = process.argv.slice(2);
-  if (quoi !== '--jouer' || !liee || sinon !== '--sinon' || !complete || (option !== undefined && (option !== '--repli' || !repli))) {
-    console.error('usage : porte-rapide.mjs --jouer <commande liée> --sinon <suite complète> [--repli <fichier>]'); process.exitCode = 2;
-  } else process.exitCode = jouer(liee, complete, undefined, repli);
+  const [quoi, liee, sinon, complete, ...reste] = process.argv.slice(2), options = {};
+  for (let i = 0; i < reste.length; i += 2) if (['--reprise', '--repli'].includes(reste[i]) && reste[i + 1]) options[reste[i]] = reste[i + 1];
+  if (quoi !== '--jouer' || !liee || sinon !== '--sinon' || !complete || Object.keys(options).length * 2 !== reste.length) {
+    console.error('usage : porte-rapide.mjs --jouer <commande liée> --sinon <suite complète> [--reprise <commande>] [--repli <fichier>]'); process.exitCode = 2;
+  } else process.exitCode = jouer(liee, complete, undefined, options['--repli'], options['--reprise']);
 }

@@ -1,7 +1,7 @@
 export interface PorteRapide { command: string; dir: string; full: string[]; citeMax?: number }
 export const CITE_MAX: number;
 /** L1244 : ce qu'un fichier touché a ajouté à la sélection ; `sans` : pourquoi ses `citants` (les tests qui citent son nom) ne sont pas joués. */
-export interface Ajout { fichier: string; bornes: number; cite: number; sans?: string; citants?: number }
+export interface Ajout { fichier: string; bornes: number; cite: number; sans?: string; citants?: number; repris?: string }
 export function detail(touches: number, ajouts?: Ajout[]): string;
 export const SCRIPT: string;
 export function aucunTest(sortie: string): boolean;
@@ -9,12 +9,12 @@ export function motif(p: string): (f: string) => boolean;
 export function ensemble(motifs: string[]): (f: string) => boolean;
 export function commandeDerivee(test: unknown): string | null;
 export function lirePorteRapide(run: unknown, orchestrate: unknown, fichier: string): PorteRapide | null;
-export function selectionner(racine: string, depart: string, cfg: PorteRapide, yaml?: unknown): { fichiers: string[]; commande: string; ajouts?: Ajout[]; touches?: number; motif?: undefined } | { motif: string; fichiers?: undefined; commande?: undefined; ajouts?: undefined; touches?: undefined };
+export function selectionner(racine: string, depart: string, cfg: PorteRapide, yaml?: unknown): { fichiers: string[]; commande: string; ajouts?: Ajout[]; touches?: number; reprise?: string; ecartes?: number; sansTest?: boolean; motif?: undefined } | { motif: string; fichiers?: undefined; commande?: undefined; ajouts?: undefined; touches?: undefined };
 export function choisir(racine: string, touches: string[], retires: string[], cfg: PorteRapide, yaml?: unknown): ReturnType<typeof selectionner>;
 export function etapeTests(racine: string, depart: string, cfg: PorteRapide | null, yaml: unknown, complete: string[]): { commandes: string[]; ciblee: boolean; ligne?: string };
 export const AVANCE: string;
 export function etapeApresAvance(racine: string, jugee: string, cfg: PorteRapide | null, yaml: unknown, complete: string[]): ReturnType<typeof etapeTests>;
-export function jouer(liee: string, complete: string, io?: { out: (t: string) => void; err: (t: string) => void }, repli?: string): number;
+export function jouer(liee: string, complete: string, io?: { out: (t: string) => void; err: (t: string) => void }, repli?: string, reprise?: string): number;
 export function repliJoue(racine: string): boolean;
 export function lirePorteJouee(commande: string): { liee: string; complete: string } | null;
 export interface SuiviCible {

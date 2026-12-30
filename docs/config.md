@@ -166,7 +166,10 @@ The files given to the command are the files the lot adds or changes since its s
 declares for them and the tests that cite the name of a touched file that is not code (a page, a data file: the test reads it, it does not
 import it). A touched file that every lot touches would bring half the suite that way (L1244, issue #94: 102 files for a lot of 11): a
 touched file that `docs.sync` names among its `docs`, or whose name more than `citeMax` tests cite (10 by default; `0`: never by citation),
-no longer adds the tests that cite it — the tests `bounds` declares for it are still played, and the delivery gate plays the rest. **The full suite is played instead, and the run says why**, whenever the selection is uncertain: a file deleted or moved (the tests
+no longer adds the tests that cite it — the tests `bounds` declares for it are still played, and the delivery gate plays the rest. Leaving
+tests out never turns a fast gate into a full one: when the lot touches no code and nothing else selects a test (a lot of pages only), the
+tests left out are taken back (« +n par citation (écartés pour « … », repris : …) »); when the command then finds no test (a page plus code
+that no test imports), it is played again with the tests left out, and the full suite only if that finds none either. **The full suite is played instead, and the run says why**, whenever the selection is uncertain: a file deleted or moved (the tests
 that imported it cannot be found from the diff), a file of `full` touched, a file outside `dir`, no file at all, or a command that finds no test
 (`No test files found`, `No tests found`, `no tests ran`). A green fast gate records **no verdict** for the sha: the delivery gate plays the
 whole suite. A red test of a fast gate is first replayed alone, like one of the full gate (L842), through the replay of the suite it stands

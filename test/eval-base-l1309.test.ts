@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { option } from '../scripts/eval-plugin.mjs';
 import { run } from '../src/cli.js';
 import { evalRefusal, readEvalEntries, readEvalRecords, runLotEvals } from '../src/lot-evals.js';
+import { gradedByModel } from '../src/lot-evals-base.js';
 import { git } from './session-harness.js';
 import { cleanupTempDirs, gitRepo, tempDir } from './helpers.js';
 
@@ -222,5 +223,21 @@ describe('main rejouée sous une panne du seul juge (L1287, relecture)', () => {
   it('un refus à score égal ou supérieur à main dit la part d\'essais réussis', () => {
     const r = jouer(depot(), rouge([0.9, 0.9, 0.9]), { code: 1, premier: rapport([1, 1, 0]), rejeu: rapport([1, 1, 0]) });
     expect(r.out).toContain('moins bien que main : 0,90 contre 0,67 (essais réussis : 0 % contre 67 %)');
+  });
+});
+
+describe('gradedByModel lit le YAML de l\'en-tête du grader (L1309, relecture)', () => {
+  const cas = (texte: string) => {
+    const dir = tempDir();
+    mkdirSync(join(dir, 'graders'));
+    writeFileSync(join(dir, 'graders/g.md'), texte);
+    return gradedByModel(dir);
+  };
+  it.each(['type: llm', 'type: "llm"', "type: 'llm'", 'type: llm # juge', 'name: x\ntype: "baseline"', '{ type: llm }'])('jugé par un modèle : %s', (entete) => {
+    expect(cas(`---\n${entete}\n---\ncritère\n`)).toBe(true);
+    expect(cas(`---\r\n${entete.replace(/\n/g, '\r\n')}\r\n---\r\ncritère\r\n`)).toBe(true);
+  });
+  it.each(['---\ntype: regex\n---\nx\n', '---\ntype: regex\n---\ntype: llm\n', 'type: llm\n', '---\nnom: "type: llm"\n---\n', '---\ntype: [llm\n---\n', '---\n---\n'])('pas jugé par un modèle : %j', (texte) => {
+    expect(cas(texte)).toBe(false);
   });
 });

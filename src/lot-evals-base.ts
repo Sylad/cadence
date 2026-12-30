@@ -4,13 +4,25 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { parse } from 'yaml';
 import { git, tryGit } from './git.js';
 
 /** Vrai quand un grader du cas est jugé par un modèle (`type: llm` ou `baseline`). */
 export function gradedByModel(caseDir: string): boolean {
   const graders = join(caseDir, 'graders');
   if (!existsSync(graders)) return false;
-  return readdirSync(graders).some((f) => f.endsWith('.md') && /^---\n(?:(?!---)[\s\S])*?^type:\s*(llm|baseline)\s*$/m.test(readFileSync(join(graders, f), 'utf8')));
+  return readdirSync(graders).some((f) => f.endsWith('.md') && ['llm', 'baseline'].includes(graderType(readFileSync(join(graders, f), 'utf8'))));
+}
+
+/** Le `type` de l'en-tête YAML d'un grader ; vide sans en-tête lisible. */
+function graderType(text: string): string {
+  const header = /^---\r?\n([\s\S]*?)^---\s*$/m.exec(text);
+  if (!header || header.index !== 0) return '';
+  try {
+    return String((parse(header[1]!) as { type?: unknown } | null)?.type ?? '');
+  } catch {
+    return '';
+  }
 }
 
 /** Le point de départ du lot : le parent de son plus ancien commit dans l'histoire de HEAD ; null quand il n'y en a pas. */

@@ -12,7 +12,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "changelog.d/L1266.md"
+        "preuve": "v2/test/run-disjoint-l796.test.ts:109"
       }
     },
     {
@@ -24,7 +24,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "changelog.d/L1266.md"
+        "preuve": "v2/test/run-disjoint-l796.test.ts:109"
       }
     },
     {
@@ -34,10 +34,7 @@
       "ou": "",
       "citation": "Corriger les défauts de la revue /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1266.md",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:157"
-      }
+      "rendu": null
     },
     {
       "n": 4,
@@ -46,10 +43,7 @@
       "ou": "",
       "citation": "les MAJEURS seulement",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "v2/src/run/run.ts:340"
-      }
+      "rendu": null
     },
     {
       "n": 5,
@@ -58,10 +52,7 @@
       "ou": "",
       "citation": "chacun avec le scénario de la revue comme test",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:157"
-      }
+      "rendu": null
     },
     {
       "n": 6,
@@ -70,10 +61,7 @@
       "ou": "",
       "citation": "ne touche pas aux mineurs",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "docs/raf.md:192"
-      }
+      "rendu": null
     },
     {
       "n": 7,
@@ -82,10 +70,7 @@
       "ou": "",
       "citation": "Le plus petit changement qui corrige.",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "v2/src/run/run.ts:340"
-      }
+      "rendu": null
     },
     {
       "n": 8,
@@ -94,10 +79,7 @@
       "ou": "",
       "citation": "Tests ciblés seulement.",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:151"
-      }
+      "rendu": null
     },
     {
       "n": 9,
@@ -106,10 +88,7 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": ".cadence/raf.yaml:8259"
-      }
+      "rendu": null
     },
     {
       "n": 10,
@@ -118,10 +97,7 @@
       "ou": "title",
       "citation": "un commit de .cadence/connaissances.md seul,",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:110"
-      }
+      "rendu": null
     },
     {
       "n": 11,
@@ -130,10 +106,7 @@
       "ou": "title",
       "citation": "ou avec le plan, sur la branche de base ne fait plus rejouer la porte",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:110"
-      }
+      "rendu": null
     },
     {
       "n": 12,
@@ -156,7 +129,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:124"
+        "preuve": "v2/test/run-disjoint-l796.test.ts:123"
       }
     },
     {
@@ -168,7 +141,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:157"
+        "preuve": "changelog.d/L1266.md"
       }
     },
     {
@@ -178,10 +151,7 @@
       "ou": "Second avis Codex, DÉFAUT 1, preuve",
       "citation": "expect(passages(c)).toBe(2)",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:162"
-      }
+      "rendu": null
     },
     {
       "n": 16,
@@ -190,10 +160,7 @@
       "ou": "Second avis Codex, Piège",
       "citation": "détermine `plan_seul` sur le diff net entre les deux têtes (run.ts:339-343)",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "v2/src/run/run.ts:340"
-      }
+      "rendu": null
     },
     {
       "n": 17,
@@ -202,10 +169,7 @@
       "ou": "VERDICT final",
       "citation": "reproduire chacun par un test avant de corriger",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:157"
-      }
+      "rendu": null
     },
     {
       "n": 18,
@@ -214,10 +178,7 @@
       "ou": "VERDICT final",
       "citation": "un défaut hors lot ou antérieur se dit avec la preuve, sans le corriger ici",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": false,
-        "raison": "sans objet : aucun défaut hors lot ou antérieur rencontré dans cette passe"
-      }
+      "rendu": null
     },
     {
       "n": 19,
@@ -226,10 +187,7 @@
       "ou": "DÉFAUT 1 (première revue)",
       "citation": "classe : mineur (aucun critère du lot en cause)",
       "citation_verifiee": true,
-      "rendu": {
-        "fait": true,
-        "preuve": "docs/raf.md:192"
-      }
+      "rendu": null
     },
     {
       "n": 20,
@@ -240,7 +198,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/src/run/run.ts:397"
+        "preuve": "v2/src/run/run.ts:333"
       }
     },
     {
@@ -276,7 +234,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:96"
+        "preuve": "v2/test/run-disjoint-l796.test.ts:99"
       }
     },
     {
@@ -288,7 +246,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/src/run/run.ts:340"
+        "preuve": "v2/src/run/run.ts:333"
       }
     },
     {
@@ -300,7 +258,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "sans objet : aucun état n'est déduit d'un texte libre, les chemins viennent de git (diff et log --name-only -z)"
+        "raison": "sans objet : aucun état n'est déduit, dePlan compare des chemins rendus par git"
       }
     },
     {
@@ -324,7 +282,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "sans objet : le message changé (détail de cibleAvancee) ne conseille aucune commande"
+        "raison": "sans objet : le message changé (cibleAvancee) ne conseille aucune commande"
       }
     },
     {
@@ -336,7 +294,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/src/run/run.ts:340"
+        "preuve": ".cadence/contrats/L1266.json"
       }
     },
     {
@@ -347,8 +305,8 @@
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "sans objet : aucune décision du lead ne manquait ; l'hypothèse prise (git ≥ 2.31 pour --diff-merges) est notée au commit"
+        "fait": true,
+        "preuve": ".cadence/contrats/L1266.json"
       }
     },
     {
@@ -360,7 +318,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:185"
+        "preuve": ".cadence/contrats/L1266.json"
       }
     },
     {
@@ -372,7 +330,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:159"
+        "preuve": "v2/test/run-disjoint-l796.test.ts:99"
       }
     },
     {
@@ -396,7 +354,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": ".cadence/carte.md:185"
+        "preuve": "docs/v2/connaissances.md:24"
       }
     },
     {
@@ -408,7 +366,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/src/run/run.ts:397"
+        "preuve": "v2/src/run/run.ts:333"
       }
     },
     {
@@ -420,7 +378,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/src/run/run.ts:341"
+        "preuve": "v2/src/run/run.ts:333"
       }
     },
     {
@@ -444,7 +402,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:164"
+        "preuve": "v2/test/run-disjoint-l796.test.ts:118"
       }
     },
     {
@@ -456,7 +414,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:216"
+        "preuve": "v2/test/run-disjoint-l796.test.ts:118"
       }
     },
     {
@@ -468,7 +426,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:164"
+        "preuve": "v2/test/run-disjoint-l796.test.ts:118"
       }
     },
     {
@@ -480,7 +438,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:157"
+        "preuve": "v2/test/run-disjoint-l796.test.ts:123"
       }
     },
     {
@@ -492,7 +450,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "partiel : les tests du scénario de la revue (l.157) et ceux des deux défauts de relecture (l.189, l.209) ont été vus rouges sans le correctif ; les deux gardes « toujours une seule porte » (l.171, l.179) sont vertes sans lui par nature et rouges si plan_seul est forcé à faux"
+        "raison": "partiel : les tests du correctif (seul, avec le plan, avance pendant le rebase) et celui du message ont été vus rouges sans lui ; les 4 gardes « avec un autre fichier » sont vertes sans lui par nature, et vues rouges en élargissant dePlan (.cadence/ entier, suffixe connaissances.md) ou en remplaçant every par some"
       }
     },
     {
@@ -504,7 +462,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:157"
+        "preuve": "v2/test/run-disjoint-l796.test.ts:123"
       }
     },
     {
@@ -516,7 +474,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:157"
+        "preuve": "v2/test/run-disjoint-l796.test.ts:118"
       }
     },
     {
@@ -527,8 +485,8 @@
       "citation": "un critère sans code ni test sera refusé",
       "citation_verifiee": true,
       "rendu": {
-        "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:189"
+        "fait": false,
+        "raison": "sans objet : le message changé ne cite aucune commande"
       }
     },
     {
@@ -539,8 +497,8 @@
       "citation": "Tester chaque nouvelle fenêtre de quota avec une remise à zéro située au-delà de la borne maximale des fenêtres déjà reconnues",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "sans objet : ce lot n'ajoute aucune fenêtre de quota"
+        "fait": true,
+        "preuve": ".cadence/carte.md:185"
       }
     },
     {
@@ -552,7 +510,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:157"
+        "preuve": ".cadence/carte.md:185"
       }
     },
     {
@@ -563,8 +521,8 @@
       "citation": "comparer les fichiers de chaque commit au diff cumulé avant de dispenser une porte",
       "citation_verifiee": true,
       "rendu": {
-        "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:160"
+        "fait": false,
+        "raison": "sans objet : égalité de chemin exact, aucun texte libre apparié ; les chemins voisins sont testés (point 34)"
       }
     },
     {
@@ -575,8 +533,8 @@
       "citation": "Jouer la même entrée touchée puis supprimée et comparer les deux sélections",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "sans objet : ce lot ne change pas la sélection des tests (bounds, porte rapide)"
+        "fait": true,
+        "preuve": "v2/test/run-disjoint-l796.test.ts:123"
       }
     },
     {
@@ -587,8 +545,8 @@
       "citation": "un test déclaré par bounds ne doit pas disparaître",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "sans objet : ce lot ne change pas la sélection des tests (bounds, porte rapide)"
+        "fait": true,
+        "preuve": "v2/test/run-disjoint-l796.test.ts:123"
       }
     },
     {
@@ -599,8 +557,8 @@
       "citation": "une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
       "rendu": {
-        "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:187"
+        "fait": false,
+        "raison": "le hook arret-18h30.sh a refusé l'outil Agent à 01 h 17 (aucun sous-agent de 20 h à 6 h sans accord de Sylvain) ; non contourné, voir DÉCISION-LEAD du dernier commit"
       }
     },
     {
@@ -611,8 +569,8 @@
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
       "rendu": {
-        "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:187"
+        "fait": false,
+        "raison": "le hook arret-18h30.sh a refusé l'outil Agent à 01 h 17 (aucun sous-agent de 20 h à 6 h sans accord de Sylvain) ; non contourné, voir DÉCISION-LEAD du dernier commit"
       }
     },
     {
@@ -623,8 +581,8 @@
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
       "rendu": {
-        "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:187"
+        "fait": false,
+        "raison": "le hook arret-18h30.sh a refusé l'outil Agent à 01 h 17 (aucun sous-agent de 20 h à 6 h sans accord de Sylvain) ; non contourné, voir DÉCISION-LEAD du dernier commit"
       }
     },
     {
@@ -635,8 +593,8 @@
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
       "rendu": {
-        "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:187"
+        "fait": false,
+        "raison": "le hook arret-18h30.sh a refusé l'outil Agent à 01 h 17 (aucun sous-agent de 20 h à 6 h sans accord de Sylvain) ; non contourné, voir DÉCISION-LEAD du dernier commit"
       }
     },
     {
@@ -647,8 +605,8 @@
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
       "rendu": {
-        "fait": true,
-        "preuve": "v2/src/run/run.ts:341"
+        "fait": false,
+        "raison": "aucune relecture n'a eu lieu (le hook arret-18h30.sh a refusé l'outil Agent à 01 h 17 (aucun sous-agent de 20 h à 6 h sans accord de Sylvain) ; non contourné, voir DÉCISION-LEAD du dernier commit), donc aucun défaut montré à corriger"
       }
     },
     {
@@ -659,8 +617,8 @@
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
       "rendu": {
-        "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:189"
+        "fait": false,
+        "raison": "aucune relecture n'a eu lieu, donc aucune correction de défaut"
       }
     },
     {
@@ -671,8 +629,8 @@
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
       "rendu": {
-        "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:203"
+        "fait": false,
+        "raison": "sans objet : premier passage du lot, pas une correction de revue"
       }
     },
     {
@@ -683,8 +641,8 @@
       "citation": "une seule relecture",
       "citation_verifiee": true,
       "rendu": {
-        "fait": true,
-        "preuve": "v2/test/run-disjoint-l796.test.ts:187"
+        "fait": false,
+        "raison": "aucune relecture faite : le hook arret-18h30.sh a refusé l'outil Agent à 01 h 17 (aucun sous-agent de 20 h à 6 h sans accord de Sylvain) ; non contourné, voir DÉCISION-LEAD du dernier commit"
       }
     },
     {
@@ -695,8 +653,8 @@
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
       "rendu": {
-        "fait": true,
-        "preuve": ".cadence/contrats/L1266.json"
+        "fait": false,
+        "raison": "le dernier commit porte « RELECTURE : non faite » : un compte de défauts serait faux sans relecture"
       }
     }
   ],

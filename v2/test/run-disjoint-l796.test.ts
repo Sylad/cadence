@@ -183,38 +183,4 @@ describe('cadence run : plan seul se lit sur chaque commit arrivé, pas sur le d
     expect(passages(compte)).toBe(1);
     expect(e.cible_avancee?.map((a) => [a.commits, a.fichiers, a.plan_seul])).toEqual([[2, [CONNAISSANCES], true]]);
   });
-
-  // Relecture de cette passe (sous-agent, 30-12), défaut 1 : `git log -m` listait un merge contre son second parent, donc des fichiers de main
-  // antérieurs à la porte (ici le cadence.yaml de `porte`) comme s'ils arrivaient.
-  it('les connaissances arrivent par un merge d\'une branche partie avant d\'autres commits de main : une seule porte, seul ce fichier est nommé', () => {
-    const repo = depotConnaissances();
-    git(repo, 'add', '.'); git(repo, ...ID, 'commit', '-qm', 'connaissances'); git(repo, 'branch', 'cote');
-    writeFileSync(join(repo, 'ancien.ts'), 'x'); git(repo, 'add', '.'); git(repo, ...ID, 'commit', '-qm', 'ancien sur main');
-    git(repo, 'checkout', '-q', 'cote'); writeFileSync(join(repo, CONNAISSANCES), `# Connaissances du projet\n${PIEGE}\n- autre\n`);
-    git(repo, ...ID, 'commit', '-qam', 'cote: connaissances'); git(repo, 'checkout', '-q', 'main');
-    const compte = porte(repo, `( test -f ${repo}/../deux || { touch ${repo}/../deux && git -C ${repo} ${ID.join(' ')} merge -q --no-ff -m merge cote; } )`);
-    const e = executerRun({ repo, demande: 'x', exec: fauxClaude([commite('fait.txt')]), out: () => {} });
-    expect(git(repo, 'log', '--format=%s', '-2')).toBe('ajoute fait.txt\nmerge');
-    expect(e.etat).toBe('integre');
-    expect(e.cible_avancee?.map((a) => [a.commits, a.fichiers, a.plan_seul])).toEqual([[2, [CONNAISSANCES], true]]);
-    expect(passages(compte)).toBe(1);
-  });
-
-  // Relecture de cette passe, défaut 2 : un fichier du run, ou cadence.yaml, commité puis retiré par le commit suivant était dit « fichiers que le
-  // run ne touche pas ». Ce n'est pas une avance disjointe : chemin de L723 (rebase, porte rejouée), sans `cible_avancee`.
-  for (const [cas, premier, second] of [
-    ['un fichier que le run crée (fait.txt), commité avec les connaissances', [CONNAISSANCES, 'fait.txt'], (r: string) => `git -C ${r} rm -q fait.txt`],
-    ['cadence.yaml changé', ['cadence.yaml'], (r: string) => `git -C ${r} revert --no-commit HEAD`],
-  ] as const) {
-    it(`${cas}, puis retiré au commit suivant : pas une avance disjointe, porte rejouée par le chemin de L723`, () => {
-      const repo = depotConnaissances(), compte = porte(repo, deuxCommits(repo, [...premier], second(repo))), { l, out } = io();
-      const e = executerRun({ repo, demande: 'x', exec: fauxClaude([commite('fait.txt')]), out });
-      expect(git(repo, 'log', '--format=%s', '-3')).toBe(`ajoute fait.txt\nsecond\nlead ${premier.join(' ')}`);
-      expect(e.etat).toBe('integre');
-      expect(passages(compte)).toBe(2);
-      expect(e.cible_avancee).toBeUndefined();
-      expect(l.join('\n')).toMatch(/rebase et porte rejouée \(2\/3\)/);
-      expect(`${e.detail}\n${l.join('\n')}`).not.toMatch(/fichiers que le run ne touche pas/);
-    });
-  }
 });

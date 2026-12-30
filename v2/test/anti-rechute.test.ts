@@ -130,10 +130,9 @@ const FLAGS_CLI: Record<string, string[]> = {
   'src/bench/cible.ts': ['tags', 'abbrev', 'match', 'format', 'grep', 'name-only'], // L975 : git describe --tags --abbrev=0 --match, git log --format --grep, git diff --name-only
   'src/bench/bilan.ts': ['format', 'name-only', 'is-ancestor'], // L912 : git log des commits de v2/ entre deux empreintes (revue : merge-base --is-ancestor), aucune option de cadence2
   'src/sequence/mesures.ts': ['porcelain', 'others', 'exclude-standard', 'reporter', 'outputFile', 'yes', 'reporters', 'output', 'silent', 'ignore', 'name-only', 'gitignore'], // flags git, vitest et jscpd (S2, S7 : --gitignore), aucune option de cadence2
-  'src/run/run.ts': ['verify', 'show-toplevel', 'count', 'abort', 'abbrev-ref', 'short', 'ff-only', 'force', 'resume', 'session-id', 'git-path', 'continue', 'skip', 'name-only', 'diff-filter', 'is-ancestor', 'format', 'no-renames', 'diff-merges'], // git, claude --resume (reprise de la même session) et --session-id (L709 : id écrit dès le lancement) ; L722 : git status au départ du run lu par scripts/arbre-non-commite.mjs
+  'src/run/run.ts': ['verify', 'show-toplevel', 'count', 'abort', 'abbrev-ref', 'short', 'ff-only', 'force', 'resume', 'session-id', 'git-path', 'continue', 'skip', 'name-only', 'diff-filter', 'is-ancestor', 'format', 'no-renames'], // git, claude --resume (reprise de la même session) et --session-id (L709 : id écrit dès le lancement) ; L722 : git status au départ du run lu par scripts/arbre-non-commite.mjs
   // L723 : rebase seul (--git-path, --diff-filter=U, --is-ancestor ; --continue et --skip dans la consigne de résolution), fichiers que le run modifie (--name-only)
   // L796 : diff --no-renames (fichiers du run et de la cible comparés à l'intégration : un renommage dit ses deux chemins)
-  // L1266 (revue) : git log --diff-merges=first-parent (fichiers de chaque commit arrivé, un merge lu contre son premier parent), aucune option de cadence2
   'src/run/cli.ts': ['show-toplevel'],
   // L745 (5e passe) : rev-parse --verify, worktree list --porcelain, status --porcelain --untracked-files --ignore-submodules, merge-base --is-ancestor,
   // rev-list --count --not, checkout --detach, for-each-ref --format ; git worktree remove est lancé sans --force

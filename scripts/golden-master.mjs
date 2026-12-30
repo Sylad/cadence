@@ -9,7 +9,7 @@
 // contenu, dates git dans un format explicite (le même pour toute version de git), secondes d'un instant gardées.
 // --rejouer compare sans rien écrire : code 0 sans écart, 1 avec écarts (un bloc par cas), 2 pour un usage ou un paquet faux.
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
 import { delimiter, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -17,11 +17,12 @@ import { CAS, preparerFixture } from './golden-master-cas.mjs';
 import { empreinteArbre } from './golden-master-arbre.mjs';
 import { diffEtIndex } from './golden-master-diff.mjs';
 import {
-  IDENTITE, SANS_SAUT_FINAL, VIDE, binaire, blancsVisibles, contenuNormalise, echapper, entreeDe, exact, fichierNeuf, memeEntree, nomVisible, rendu,
+  IDENTITE, SANS_SAUT_FINAL, VIDE, binaire, blancsVisibles, contenuNormalise, echapper, entreeDe, exact, fichierNeuf, fichiersSous, memeEntree,
+  memesFichiers, nomVisible, rendu,
 } from './golden-master-rendu.mjs';
 import { gitSync } from './git-tampon.mjs';
 
-export { SANS_SAUT_FINAL, VIDE, binaire, blancsVisibles, contenuNormalise, echapper, entreeDe, exact, fichierNeuf, nomVisible, rendu };
+export { SANS_SAUT_FINAL, VIDE, binaire, blancsVisibles, contenuNormalise, echapper, entreeDe, exact, fichierNeuf, memesFichiers, nomVisible, rendu };
 export { texteFidele } from './golden-master-rendu.mjs';
 
 const DEPOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,12 +35,16 @@ export const OUTILS = ['node', 'git', 'sh', 'bash', 'env', 'cat', 'sed', 'grep',
 export const DELAI_CAS = 60_000;
 /** Le pas de l'horloge figée (scripts/golden-master-horloge.mjs, `GOLDEN_PAS`) : dix fois le délai d'un cas. */
 export const PAS_HORLOGE = 10 * DELAI_CAS;
-const PARALLELES = Math.max(1, Math.min(8, Math.floor(availableParallelism() / 2)));
+/**
+ * Les cas joués à la fois : un par cœur, 8 au plus (L1283). À un cas pour deux cœurs, les 4 cœurs du runner GitHub n'en jouaient que 2, à égalité avec
+ * les 3 autres workers de vitest ; mesures dans docs/mesures/golden-master-l1032.md.
+ */
+export const casEnParallele = (coeurs = availableParallelism()) => Math.max(1, Math.min(8, Math.floor(coeurs)));
 /**
  * L1270 : la borne d'un rejeu de `n` cas, par `paralleles` à la fois : la somme des délais de cas qu'il peut enchaîner (chaque cas est tué à `delaiCas`,
  * son écart dit SIGKILL et son nom), plus l'aide générale et `lecture--aide` jouées à part. Un rejeu lent n'est pas un écart ; un cas bloqué en est un.
  */
-export const delaiDuRejeu = (n, { paralleles = PARALLELES, delaiCas = DELAI_CAS } = {}) => (Math.ceil(n / Math.max(1, paralleles)) + 2) * delaiCas;
+export const delaiDuRejeu = (n, { paralleles = casEnParallele(), delaiCas = DELAI_CAS } = {}) => (Math.ceil(n / Math.max(1, paralleles)) + 2) * delaiCas;
 const USAGE = 'usage : node scripts/golden-master.mjs --enregistrer | --rejouer [--paquet <dossier>] [--golden <dossier>] [--cas <préfixe>]';
 
 /** Paquet jetable, de la forme du paquet publié : `files` de package.json copiés, dist/ et v2/dist/ compilés depuis les sources, node_modules lié. */
@@ -77,7 +82,7 @@ export function cheminReduit(dans, chemin = process.env.PATH ?? '') {
 export const optionsNode = (module) => `--import=${pathToFileURL(module).href}`;
 
 /** L'environnement de la fixture : rien de celui de l'appelant (ni CADENCE_*, ni GIT_*), seulement ce qui est figé ici ; chaque cas en reçoit une copie à lui. */
-function environnement(racine, bin) {
+function environnement(racine, bin, cacheNode) {
   const home = join(racine, 'home');
   return {
     PATH: bin,
@@ -97,7 +102,9 @@ function environnement(racine, bin) {
     NODE_OPTIONS: optionsNode(join(DEPOT, 'scripts', 'golden-master-horloge.mjs')),
     GOLDEN_INSTANT: INSTANT,
     GOLDEN_PAS: String(PAS_HORLOGE),
-    NODE_DISABLE_COMPILE_CACHE: '1',
+    // Le code compilé des modules, partagé entre les cas d'un rejeu (L1283) : chaque cas les recompilait tous, l'essentiel de sa durée. Node le range par
+    // contenu du module ; il ne change que le temps. Hors de `racine` : ce que Node y écrit n'est pas une écriture d'un cas.
+    NODE_COMPILE_CACHE: cacheNode,
   };
 }
 
@@ -173,23 +180,6 @@ export function normaliseur(ctx) {
 
 /** Ce qui, dans .git, n'est pas lu ici : les objets et l'index (les commits et le diff le disent), les refs (lues par for-each-ref), les journaux. */
 const GIT_NON_LU = new Set(['objects', 'index', 'logs', 'refs', 'packed-refs', 'COMMIT_EDITMSG', 'ORIG_HEAD', 'FETCH_HEAD']);
-
-/** Les fichiers sous `dir` : { chemin relatif → entrée (entreeDe) }. */
-function fichiersSous(dir, garder = () => true) {
-  const out = {};
-  const parcourir = (d) => {
-    if (!existsSync(d)) return;
-    for (const n of readdirSync(d)) {
-      const p = join(d, n);
-      const rel = relative(dir, p);
-      if (!garder(rel)) continue;
-      if (lstatSync(p).isDirectory()) parcourir(p);
-      else out[rel] = entreeDe(p);
-    }
-  };
-  parcourir(dir);
-  return out;
-}
 
 /**
  * Les dates git dans un format explicite, le même pour toute version de git (le format ISO strict de git écrit `…Z` en 2.53, `…+00:00` en 2.43) :
@@ -357,6 +347,39 @@ function lancer(cmd, args, options, delai) {
 
 const RENVOI_AIDE = '== stdout : l\'aide générale (lecture--aide.txt)';
 
+/** Les deux premières lignes d'un cas : la commande jouée, son code de sortie (ou le signal qui l'a tuée). */
+const entete = (cas, r) =>
+  [`$ ${[cas.outil, ...cas.args.map(enMot)].join(' ')}${cas.dans === 'dossier' ? '   (depuis le dossier du projet)' : ''}`, `code: ${r.status ?? r.signal}`];
+
+/** Ce qu'un cas a laissé, relevé par git : dans le dépôt depuis golden-base, puis hors de l'arbre suivi depuis la photographie `avant`. */
+const etatDuCas = (zones, avant, norm) =>
+  [etatGit(zones.projet, zones.env, 'golden-base', norm), ecartsHorsArbre(avant, photographier(zones), norm)].filter(Boolean).join('\n');
+
+/** Les zones qu'un cas peut écrire, pour photographier. */
+const zonesDuCas = (racineCas, dossier, projet, env) =>
+  ({ projet, home: env.HOME, service: env.CADENCE_SERVICE_ROOT, tmp: env.TMPDIR, parent: dossier, env, cas: { dossier: racineCas } });
+
+/** Ce que normaliser remplace d'un dépôt : ses commits étiquetés et ses objets. */
+const nomsDuDepot = (projet, env) => ({ commits: etiquettesCommits(projet, env), objets: objetsDuDepot(projet, env) });
+
+/**
+ * Le témoin (L1283) : un cas où aucune commande n'est jouée. Ses fichiers (.git, objets et index compris), sa photographie et ses commits, relevés
+ * une fois par git, valent pour tout cas dont le dossier est resté, à l'octet, celui du témoin : une dizaine d'appels de git synchrones de moins
+ * par cas sans écriture, qui bloquaient les cas joués en parallèle (R9 à 120 s sur le runner GitHub). undefined si le témoin n'est pas propre : tout
+ * est alors relevé par git.
+ */
+function releverTemoin(ctx) {
+  const cas = { nom: 'temoin' };
+  const racineCas = racineDuCas(ctx, cas.nom);
+  const { dossier, projet } = copierFixture(cas, ctx);
+  const { env } = environnementDuCas(ctx, cas.nom);
+  const fichiers = fichiersSous(racineCas); // avant tout appel de git, qui peut réécrire l'index
+  const temoin = { fichiers, photo: photographier(zonesDuCas(racineCas, dossier, projet, env)), noms: nomsDuDepot(projet, env) };
+  const propre = etatGit(projet, env) === '';
+  rmSync(racineCas, { recursive: true, force: true });
+  return propre ? temoin : undefined;
+}
+
 /**
  * Joue un cas dans une copie neuve de la fixture, avec son propre HOME ; rend son texte normalisé : sortie exacte, code, puis ce qu'il a laissé dans
  * le dépôt et hors de l'arbre suivi (photographié avant et après). La sortie égale à l'aide générale est remplacée par un renvoi.
@@ -368,21 +391,24 @@ async function jouerCas(cas, ctx) {
   rmSync(racineCas, { recursive: true, force: true });
   const { dossier, projet } = copierFixture(cas, ctx);
   const cadre = environnementDuCas(ctx, cas.nom);
-  const racine = racineDuCas(ctx, cas.nom);
-  const zones = { projet, home: cadre.env.HOME, service: cadre.env.CADENCE_SERVICE_ROOT, tmp: cadre.env.TMPDIR, parent: dossier, env: cadre.env,
-    cas: { dossier: racine } };
-  const avant = photographier(zones);
-  const bin = join(ctx.pkg, 'bin', `${cas.outil}.js`);
-  const r = await lancer(process.execPath, [bin, ...cas.args], { cwd: cas.dans === 'dossier' ? dossier : projet, env: cadre.env }, ctx.delaiCas);
-  const n = { ...ctx, chemins: cadre.chemins, commits: etiquettesCommits(projet, cadre.env), objets: objetsDuDepot(projet, cadre.env) };
-  const norm = normaliseur(n);
-  const etat = [etatGit(projet, cadre.env, 'golden-base', norm), ecartsHorsArbre(avant, photographier(zones), norm)].filter(Boolean).join('\n');
-  const lignes = [`$ ${[cas.outil, ...cas.args.map(enMot)].join(' ')}${cas.dans === 'dossier' ? '   (depuis le dossier du projet)' : ''}`, `code: ${r.status ?? r.signal}`];
+  const zones = zonesDuCas(racineCas, dossier, projet, cadre.env);
+  // Dépôt et env du cas identiques au témoin juste avant la commande : ses relevés git valent pour ce cas (cas.avant change la fixture : jamais).
+  const depart = fichiersSous(racineCas);
+  const commeTemoin = ctx.temoin !== undefined && memesFichiers(ctx.temoin.fichiers, depart);
+  const avant = commeTemoin ? ctx.temoin.photo : photographier(zones);
+  const commande = [join(ctx.pkg, 'bin', `${cas.outil}.js`), ...cas.args];
+  const r = await lancer(process.execPath, commande, { cwd: cas.dans === 'dossier' ? dossier : projet, env: cadre.env }, ctx.delaiCas);
+  // Relu après la commande : au moindre octet, mode ou fichier changé, tout est relevé par git, comme sans témoin.
+  const intact = commeTemoin && memesFichiers(depart, fichiersSous(racineCas));
+  if (!intact) ctx.releves.push(cas.nom);
+  const n = { ...ctx, chemins: cadre.chemins, ...(intact ? ctx.temoin.noms : nomsDuDepot(projet, cadre.env)) };
+  const etat = intact ? '' : etatDuCas(zones, avant, normaliseur(n));
+  const lignes = entete(cas, r);
   const stdout = normaliser(r.stdout, n);
   if (stdout) lignes.push(ctx.aide !== undefined && stdout === ctx.aide ? RENVOI_AIDE : `== stdout\n${rendu(stdout)}`);
   if (r.stderr) lignes.push(`== stderr\n${rendu(normaliser(r.stderr, n))}`);
   if (etat) lignes.push(normaliser(etat, n));
-  rmSync(racine, { recursive: true, force: true });
+  rmSync(racineCas, { recursive: true, force: true });
   return `${blancsVisibles(lignes.join('\n'))}\n`;
 }
 
@@ -419,16 +445,19 @@ async function aideGenerale(ctx) {
  * Joue les cas (tous, ceux dont le nom commence par `filtre`, ou ceux de `noms`), dans l'ordre de CAS ou à l'envers (`ordre: 'inverse'`) ; rend
  * { nom → texte }. Un cas joué qui renvoie à l'aide générale emporte `lecture--aide` : un rejeu filtré compare aussi le texte de l'aide. Chaque cas est
  * tué à `delaiCas` (DELAI_CAS ; un test le raccourcit pour jouer un cas bloqué) : le rejeu entier tient dans delaiDuRejeu.
+ * `releves` reçoit le nom des cas relevés par git : ceux qui n'ont pas laissé leur dossier identique au témoin (releverTemoin).
  */
-export async function jouer({ pkg, filtre, noms, ordre, paralleles = PARALLELES, delaiCas = DELAI_CAS } = {}) {
+export async function jouer({ pkg, filtre, noms, ordre, paralleles = casEnParallele(), delaiCas = DELAI_CAS, releves = [] } = {}) {
   const racine = mkdtempSync(join(tmpdir(), 'golden-'));
+  const cacheNode = mkdtempSync(join(tmpdir(), 'golden-cache-node-'));
   try {
     const paquet = pkg ?? construirePaquet(racine);
-    const env = environnement(racine, cheminReduit(racine));
+    const env = environnement(racine, cheminReduit(racine), cacheNode);
     for (const d of [env.HOME, env.TMPDIR, env.CADENCE_SERVICE_ROOT]) mkdirSync(d, { recursive: true });
     const version = JSON.parse(readFileSync(join(paquet, 'package.json'), 'utf8')).version;
-    const ctx = { racine, pkg: paquet, version, env, delaiCas, fixture: construireFixture(racine, env, paquet) };
+    const ctx = { racine, pkg: paquet, version, env, delaiCas, releves, fixture: construireFixture(racine, env, paquet) };
     ctx.aide = await aideGenerale(ctx);
+    ctx.temoin = releverTemoin(ctx);
     // Toute écriture hors de la racine d'un cas : la racine commune (fixture, HOME, TMPDIR et service de la fixture, PATH réduit, racines des cas,
     // qui n'existent ni avant ni après) et le paquet. Comparée avant et après tous les cas : jamais attribuable sans doute à un cas joué en parallèle.
     const surveillees = [[racine, '<RACINE>'], ...(pkg ? [[paquet, '<PAQUET>']] : [])];
@@ -444,7 +473,7 @@ export async function jouer({ pkg, filtre, noms, ordre, paralleles = PARALLELES,
     if (hors.length > 0) sorties[HORS_DES_CAS] = `${blancsVisibles(normaliser(hors.join('\n'), ctx))}\n`;
     return sorties;
   } finally {
-    rmSync(racine, { recursive: true, force: true });
+    for (const d of [racine, cacheNode]) rmSync(d, { recursive: true, force: true });
   }
 }
 

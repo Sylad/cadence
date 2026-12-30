@@ -1,7 +1,8 @@
 // Rendu du golden master : un contenu écrit sans rien perdre ni confondre (signes visibles, fin exacte), un binaire par sa taille et
 // l'empreinte de son contenu, un fichier neuf ou photographié. Utilisé par scripts/golden-master.mjs, qui réexporte ces noms.
 import { createHash } from 'node:crypto';
-import { lstatSync, readFileSync, readlinkSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync } from 'node:fs';
+import { join, relative } from 'node:path';
 
 const LIGNES_NEUF = 60;
 
@@ -107,6 +108,29 @@ export const binaireNormalise = (entree, norm = IDENTITE) => (entree.brut ? bina
 export const memeEntree = (a, b) =>
   a.texte === b.texte && a.binaire === b.binaire && a.lien === b.lien && a.dossier === b.dossier && a.exec === b.exec
   && (a.lienBrut === b.lienBrut || (a.lienBrut !== undefined && b.lienBrut !== undefined && a.lienBrut.equals(b.lienBrut)));
+
+/** Les fichiers sous `dir` : { chemin relatif → entrée (entreeDe) }. */
+export function fichiersSous(dir, garder = () => true) {
+  const out = {};
+  const parcourir = (d) => {
+    if (!existsSync(d)) return;
+    for (const n of readdirSync(d)) {
+      const p = join(d, n);
+      const rel = relative(dir, p);
+      if (!garder(rel)) continue;
+      if (lstatSync(p).isDirectory()) parcourir(p);
+      else out[rel] = entreeDe(p);
+    }
+  };
+  parcourir(dir);
+  return out;
+}
+
+/** Deux relevés de fichiersSous égaux : mêmes chemins, mêmes contenus à l'octet, mêmes liens, même bit exécutable. */
+export function memesFichiers(a, b) {
+  const chemins = Object.keys(a);
+  return chemins.length === Object.keys(b).length && chemins.every((f) => b[f] !== undefined && memeEntree(a[f], b[f]));
+}
 
 /**
  * Un fichier neuf (ou modifié) : son texte rendu (rendu()), ou au-delà de LIGNES_NEUF lignes rendues (skills copiés…) leur nombre et une empreinte du

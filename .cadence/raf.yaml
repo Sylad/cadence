@@ -8536,6 +8536,8 @@ lots:
     estimate: 0.5
     visible: true
     created: 2026-12-30
+    notes:
+      - { date: 2026-12-30, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : à partir de quel âge une question sans réponse n'est-elle plus vivante ? Recommandation : 14 jours (les questions de 6 à 12 jours comptent toujours, L1189)" }
   - id: L1298
     title: "Salle des machines : les chiffres de la version enrichie (D-134) — lots intégrés, conformes du premier coup, délai lancement → intégration, attente de relecture, étapes du jour, 14 jours, par projet, mises en ligne ; complément facultatif par commande (places, température, file) ; la page ne change pas"
     status: todo

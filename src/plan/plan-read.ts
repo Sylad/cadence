@@ -159,16 +159,17 @@ const timeOf = (t: unknown): { time?: string } => (typeof t === 'string' && /^\d
 const instantOf = (t: unknown): { instant?: string } =>
   (typeof t === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(t) && !Number.isNaN(Date.parse(t)) ? { instant: t } : {});
 
-/** `passed: { at, commits, delivered }` d'un lot récurrent (L1290) ; sans `at` lisible, la clé est un problème du lot et ne clôt rien. */
+/** `passed: { at, commits, delivered, opened }` d'un lot récurrent (L1290) ; sans `at` lisible, la clé est un problème du lot et ne clôt rien. */
 function readPassed(raw: unknown, problems: string[]): Pick<Lot, 'passed'> {
   if (raw == null) return {};
-  const { at, commits, delivered } = (typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const [end, until] = [instantOf(at).instant, instantOf(commits).instant];
+  const { at, commits, delivered, opened } = (typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const [end, until, start] = [instantOf(at).instant, instantOf(commits).instant, instantOf(opened).instant];
   if (!end || (commits !== undefined && !until)) {
     problems.push('passed : { at: "AAAA-MM-JJTHH:MM:SSZ" } attendu (écrit par raf done)');
     return {};
   }
-  return { passed: { at: end, ...(until ? { commits: until } : {}), ...(delivered == null ? {} : { delivered: String(delivered) }) } };
+  const more = { ...(delivered == null ? {} : { delivered: String(delivered) }), ...(start ? { opened: start } : {}) };
+  return { passed: { at: end, ...(until ? { commits: until } : {}), ...more } };
 }
 
 export function asVerdict(raw: unknown): Verdict | undefined {

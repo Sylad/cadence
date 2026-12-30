@@ -6,7 +6,7 @@ import { linkCommits } from '../plan/link.js';
 import { rebasedCopies } from '../review/review-copy.js';
 import type { Lot, Plan, Ref } from '../plan/plan.js';
 import { lastVerdictNonConforming, mainCheckout, openSibling, planHistory, siblingProjects, verdictAdded, verdictKey, verdictNotes, type Sibling } from './push-review-freres.js';
-import { commitOfPastPass } from '../plan/recurring.js';
+import { commitOfPastPass, unopenedPass } from '../plan/recurring.js';
 import { subjectLots } from './sujet-lots.js';
 
 export { verdictKey } from './push-review-freres.js';
@@ -147,7 +147,7 @@ function judgeSibling(
   if (!s.ok) return void out.unjudged.push(`${short} (${lot} ${project}) : ${s.reason}`);
   const theirs = s.plan.lots().find((l) => l.id === lot);
   if (!theirs) return void out.unjudged.push(`${short} (${lot} ${project}) : ${lot} absent du plan de ${project}`);
-  if (commitOfPastPass(theirs, c)) return; // passage clos d'un lot récurrent (L1290) : relu avant son `raf done`
+  if (commitOfPastPass(unopenedPass(theirs), c)) return; // passage clos d'un lot récurrent (L1290) : relu avant son `raf done`
   const late = work([c]).filter((w) => !s.judge(lot, w));
   add(`${project}:${lot}`, s.gesture(lot), late);
   if (late.length && s.nonConforming(lot)) out.nonConforming.add(`${project}:${lot}`);
@@ -159,7 +159,7 @@ function byLocalLot(plan: Plan, split: { c: Commit; local: Ref[] }[]): Map<strin
   const out = new Map<string, Commit[]>();
   for (const { c, local } of split) {
     const ids = new Set(local.filter((r) => lots.has(r.lot) && (!r.task || lots.get(r.lot)!.tasks.some((t) => t.id === r.task))).map((r) => r.lot));
-    for (const id of ids) if (!commitOfPastPass(lots.get(id)!, c)) out.set(id, [...(out.get(id) ?? []), c]);
+    for (const id of ids) if (!commitOfPastPass(unopenedPass(lots.get(id)!), c)) out.set(id, [...(out.get(id) ?? []), c]);
   }
   return out;
 }

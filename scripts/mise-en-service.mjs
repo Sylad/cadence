@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { lireDerives } from './derives-du-plan.mjs';
 import { gitSpawnSync, gitSync } from './git-tampon.mjs';
+import { passeClose } from './passage-clos.mjs';
 
 const git = (repo, ...args) => gitSync(args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 // vrai quand git sort à 0 (execFileSync levait sur un code non nul, un signal ou un lancement impossible : status null)
@@ -54,7 +55,7 @@ function mettreAJourMod({ dir, modDir, syncMod }) {
 /**
  * Statut des lots du plan du dépôt, tel que HEAD le porte (plan: de cadence.yaml, sinon .cadence/raf.yaml),
  * archive comprise : la même lecture fusionnée que `Plan.lots()` — les lots de `<dossier du plan>/archive/<année>.yaml` sont des lots du plan.
- * Rend aussi le chemin du plan (L1180) et le nom du projet (`project:`).
+ * Rend aussi le chemin du plan (L1180), le nom du projet (`project:`) et les lots eux-mêmes (L1290).
  */
 function planStatuses(repo) {
   let planFile = '.cadence/raf.yaml';
@@ -73,7 +74,8 @@ function planStatuses(repo) {
   }
   const courant = lire(planFile);
   const lots = [...years.flatMap((y) => lire(`${archiveDir}/${y}`)?.lots ?? []), ...(courant?.lots ?? [])];
-  return { status: new Map(lots.map((l) => [String(l.id), String(l.status)])), planFile, projet: courant?.project };
+  const status = new Map(lots.map((l) => [String(l.id), String(l.status)]));
+  return { status, parId: new Map(lots.map((l) => [String(l.id), l])), planFile, projet: courant?.project };
 }
 
 /**
@@ -134,32 +136,33 @@ function annuleEnEntier(repo, commit, cible) {
   }
 }
 
-/** Les commits sous <sha> : sujet, et shas complets que le corps dit annuler (« This reverts commit … », écrit par git revert). */
+/** Les commits sous <sha> : jour et date d'auteur (L1290), sujet, et shas complets que le corps dit annuler (« This reverts commit … », écrit par git revert). */
 function historique(repo, sha) {
-  const log = git(repo, 'log', '--format=%H%x01%s%x01%B%x02', sha);
+  const log = git(repo, 'log', '--format=%H%x01%cs%x01%aI%x01%s%x01%B%x02', sha);
   return new Map(log.split('\u0002').filter((r) => r.trim()).map((r) => {
-    const [commit, subject, corps] = r.trim().split('\u0001');
-    return [commit, { subject, cibles: [...new Set([...corps.matchAll(/This reverts commit ([0-9a-f]{40})/g)].map((m) => m[1]))] }];
+    const [commit, day, authored, subject, corps] = r.trim().split('\u0001');
+    return [commit, { day, authored, subject, cibles: [...new Set([...corps.matchAll(/This reverts commit ([0-9a-f]{40})/g)].map((m) => m[1]))] }];
   }));
 }
 
 /**
  * Les lots cités par les commits (scope « type(L123): ») entre le sha déjà en service et <sha> (le seul <sha>, au premier service) doivent être rendus
- * (done) ; tout autre lot, abandonné ou remis à faire, passe si chacun de ses commits est annulé par un git revert présent sous <sha> (L1358).
+ * (done, ou passage clos d'un lot récurrent, L1290) ; tout autre lot, abandonné ou remis à faire, passe si chacun de ses commits est annulé par un
+ * git revert présent sous <sha> (L1358).
  * L1361 : une annulation dont la cible est hors de ces commits fait regarder tous les commits du lot sous <sha> ; et une annulation se reconnaît
  * au titre par défaut de git, ou à son contenu quand le titre est autre (« revert(L851): … »).
  */
 export function checkLotsDone(repo, sha, served) {
-  const { status, planFile, projet } = planStatuses(repo);
+  const { status, parId, planFile, projet } = planStatuses(repo);
   const range = served && gitOk(repo, 'merge-base', '--is-ancestor', served, sha) ? [`${served}..${sha}`] : ['-1', sha];
   const open = new Set();
   const aAnnuler = new Map(); // lot non rendu -> shas de ses commits, qui doivent tous être annulés
   const SEP = '\u0001';
-  const log = git(repo, 'log', `--format=%H${SEP}%s`, ...range);
+  const log = git(repo, 'log', `--format=%H${SEP}%cs${SEP}%aI${SEP}%s`, ...range);
   for (const line of log.split('\n')) {
-    const [commit, subject] = line.split(SEP);
+    const [commit, day, authored, subject] = line.split(SEP);
     if (!subject || horsLots(repo, commit, subject, planFile)) continue;
-    for (const id of lotsCites(subject, projet)) {
+    for (const id of lotsCites(subject, projet).filter((i) => !passeClose(parId.get(i), { sha: commit, day, authored }))) {
       if (status.get(id) !== 'done') aAnnuler.set(id, [...(aAnnuler.get(id) ?? []), commit]);
     }
   }
@@ -177,8 +180,10 @@ export function checkLotsDone(repo, sha, served) {
     for (const [id, vus] of aAnnuler) {
       // sans cible écrite, on ne sait pas ce qui est annulé ; une cible qui ne cite pas ce lot (seulement nommé par le titre) ne dit rien de lui
       const cibleHorsPlage = vus.some((c) => estAnnulation(id, c) && (!commits.get(c).cibles.length || commits.get(c).cibles.some((t) => !vus.includes(t) && duMemeLot(id, t))));
+      // L1290 : le travail d'un passage clos reste accepté, aussi quand tous les commits du lot sont regardés
       const duLot = cibleHorsPlage
-        ? [...commits].filter(([c, { subject }]) => lotsCites(subject, projet).includes(id) && !horsLots(repo, c, subject, planFile)).map(([c]) => c)
+        ? [...commits].filter(([c, { subject, day, authored }]) => lotsCites(subject, projet).includes(id)
+          && !passeClose(parId.get(id), { sha: c, day, authored }) && !horsLots(repo, c, subject, planFile)).map(([c]) => c)
         : vus;
       if (duLot.some((c) => !reverted.has(c) && !estAnnulation(id, c))) open.add(`${id} (${status.get(id) ?? 'absent du plan'})`);
     }

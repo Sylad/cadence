@@ -96,7 +96,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "Tests ciblés pendant le travail (17 fichiers, 368 tests), puis la suite complète jouée une fois après le refus de la porte complète (porte rouge faute de node_modules dans le worktree) : 12 520 tests verts, 1 rouge sous charge sans lien avec le lot (test/sondes-fenetres-l778.test.ts, navigateur réel), vert rejoué seul."
+        "raison": "Tests ciblés pendant le travail (v2/test/run-limite-usage-l1275.test.ts et v2/test/quota.test.ts, 43 tests), puis la suite complète jouée avant de commiter comme la consigne du run l'exige : 12 540 tests verts, 1 rouge sous charge sans lien avec le lot (test/sous-taches-preuve-l1083.test.ts au second passage, test/lead-salon-l1167.test.ts au premier), verts rejoués seuls (44 tests)."
       }
     },
     {
@@ -227,8 +227,8 @@
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "Sans objet : aucune décision du lead ne manque (la borne de 31 j est le plus long mois, la priorité du message sur le type pour le plafond mensuel vient du rejet réel cité par la revue) ; pas de ligne DÉCISION-LEAD."
+        "fait": true,
+        "preuve": ".cadence/carte.md:17"
       }
     },
     {

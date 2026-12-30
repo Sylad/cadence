@@ -1,5 +1,5 @@
 // Fin de quota d'une session claude -p. Un champ fixe la dit : le dernier événement rate_limit_event du flux (L1275, scripts/limite-usage.mjs), quel que soit
-// le dernier message de la session (la ligne du CLI ou un rapport du modèle). Sans événement rejeté, le texte du résultat la dit : « You've hit your weekly
+// le dernier message de la session (la ligne du CLI ou un rapport du modèle ; ce rapport et un avertissement (allowed_warning) qui porte resetsAt : période de grâce, reprise à cette heure). Sans événement rejeté, le texte du résultat la dit : « You've hit your weekly
 // limit · resets <jour heure> », « … Opus limit » (Opus seul), « … 5-hour limit » (issue #75), « … monthly spend limit », ou le rapport « The usage limit was
 // reached… » (limiteDite). Le résultat COMMENCE par cette ligne : un compte rendu qui la cite plus loin n'est pas une fin de quota.
 import { completerLimite, limiteDite, limiteDuFlux, repriseBornee, SANS_HEURE, type Limite, type Quota, type SessionLue } from '../../../scripts/limite-usage.mjs';

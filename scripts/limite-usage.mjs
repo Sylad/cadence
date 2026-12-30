@@ -34,14 +34,17 @@ export function repriseBornee(t, occurrences, limite) {
 
 const TYPES = new Map([['five_hour', '5h'], ['seven_day', 'hebdo'], ['seven_day_opus', 'opus']]);
 const objet = (l) => { try { return JSON.parse(l); } catch { return null; } };
-/** Le `rate_limit_info` du dernier événement `rate_limit_event` du flux ; null sans événement. */
-const derniereLimite = (stdout) => stdout.split('\n').filter((l) => l.includes('rate_limit_event')).map(objet)
-  .findLast((e) => e?.type === 'rate_limit_event' && e.rate_limit_info)?.rate_limit_info ?? null;
+/** Les `rate_limit_info` des événements `rate_limit_event` du flux, dans l'ordre ; le dernier, ou null sans événement. */
+const limites = (stdout) => stdout.split('\n').filter((l) => l.includes('rate_limit_event')).map(objet)
+  .filter((e) => e?.type === 'rate_limit_event' && e.rate_limit_info).map((e) => e.rate_limit_info);
+const derniereLimite = (stdout) => limites(stdout).at(-1) ?? null;
 
-/** L'heure de l'événement est un instant, pas une heure murale : passée, même de longtemps, la limite est levée et la session reprend maintenant. */
-function repriseDe(resetsAt, limite, maintenant) {
+/** L'heure de l'événement est un instant, pas une heure murale : passée, même de longtemps, la limite d'un rejet est levée et la session reprend maintenant.
+ * Un avertissement n'a rien refusé : son heure passée de plus que la tolérance ne dit plus rien, pas de reprise seule. */
+function repriseDe({ resetsAt, status }, limite, maintenant) {
   if (!Number.isFinite(resetsAt)) return { reprise: null, raison: "heure de remise à zéro absente de l'événement rate_limit_event" };
   const t = maintenant.getTime();
+  if (status !== 'rejected' && resetsAt * 1000 < t - AVANCE_TOLEREE_MS) return { reprise: null, raison: "remise à zéro de l'événement d'avertissement déjà passée" };
   return repriseBornee(t, [Math.max(resetsAt * 1000, t)], limite);
 }
 
@@ -50,7 +53,7 @@ function repriseDe(resetsAt, limite, maintenant) {
 const arreteeParLimite = (s) => !!s.session && (s.sousType ?? 'success') === 'success' && (s.statut ?? 429) === 429
   && (!!s.echec || !s.messages.some((m) => m.marque));
 
-/** Le rapport du modèle du ticket #101, en tête du dernier message : il dit la limite même sans événement rejeté (revue du 30-12), sauf contre un champ
+/** Le rapport du modèle du ticket #101, en tête du dernier message : il dit la limite même sans événement rejeté (revue du 30-12 ; l'heure : limiteDuFlux), sauf contre un champ
  * fixe de la session (`s`) : travail rendu, autre erreur nommée, dépassement payé. */
 export const rapportDeLimite = (texte, s) => /^The usage limit was reached/i.test(texte)
   && (!s || (arreteeParLimite(s) && derniereLimite(s.stdout)?.isUsingOverage !== true));
@@ -64,12 +67,17 @@ export const limiteDite = (nom, texte, s) => (nom ? NOMS[nom.toLowerCase()] ?? '
 export const SANS_HEURE = { reprise: null, raison: 'aucune heure de remise à zéro dans le rapport du modèle' };
 
 /** Le quota que dit le dernier événement de limite d'une session arrêtée, ou null. Un dépassement payé (`isUsingOverage`) n'arrête rien. `dite` : la limite
- * que nomme le dernier message ; le plafond mensuel n'a pas de type d'événement (le rejet réel du 19-12 porte `seven_day`) : nommé, il fait la limite et sa borne. */
+ * que nomme le dernier message ; le plafond mensuel n'a pas de type d'événement (le rejet réel du 19-12 porte `seven_day`) : nommé, il fait la limite et sa borne.
+ * Période de grâce (revue du 30-12, Claude Code 2.1.358) : le rapport du modèle finit la session sous un statut qui n'est pas `rejected` ; le dernier
+ * avertissement (`allowed_warning`) qui porte `resetsAt` donne alors l'heure et le type. Un `allowed` ne dit aucune limite : ni heure ni type lus (relecture).
+ * Sans ce rapport, un événement non rejeté ne dit aucun quota. */
 export function limiteDuFlux(s, texte, maintenant, dite) {
-  const info = derniereLimite(s.stdout);
-  if (info?.status !== 'rejected' || info.isUsingOverage === true || !arreteeParLimite(s)) return null;
+  const tous = limites(s.stdout), dernier = tous.at(-1);
+  const info = dernier?.status === 'rejected' ? dernier
+    : rapportDeLimite(texte, s) ? tous.findLast((i) => i.status === 'allowed_warning' && Number.isFinite(i.resetsAt)) : null;
+  if (!info || info.isUsingOverage === true || !arreteeParLimite(s)) return null;
   const limite = dite === 'mensuelle' ? dite : TYPES.get(info.rateLimitType) ?? 'inconnue';
-  return { limite, ...repriseDe(info.resetsAt, limite, maintenant), texte, source: `l'événement rate_limit_event : rejected, ${info.rateLimitType ?? 'sans type'}` };
+  return { limite, ...repriseDe(info, limite, maintenant), texte, source: `l'événement rate_limit_event : ${info.status}, ${info.rateLimitType ?? 'sans type'}` };
 }
 
 /** L'événement (`fixe`) prime ; la ligne du CLI (`lu`) ne donne que ce qu'il ne dit pas : le type d'une limite, l'heure de remise à zéro. */

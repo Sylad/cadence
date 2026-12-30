@@ -273,3 +273,100 @@ describe('revue de L1275 : plafond mensuel et rapport du modèle sans événemen
     expect(h.maintenant().getTime() - Date.parse('2027-01-01')).toBeLessThan(10 * 60_000);
   });
 });
+
+// Revue du 30-12, DÉFAUT 1 (arbitrage du lead, note du lot au plan) : à la limite, Claude Code 2.1.358 accorde une courte grâce et demande au modèle de
+// finir en disant « usage limit was reached » (`grep -a "short grace allowance"` sur le binaire, .cadence/connaissances.md) : le statut de l'événement n'est
+// alors pas `rejected`. Sources : la commande de preuve de la revue (19-12 15:00 UTC, allowed_warning, five_hour, resetsAt deux heures après, « The usage
+// limit was reached. Left: B. ») et la capture 2.1.293 (son événement `allowed`, seven_day, garde son vrai resetsAt quand `flux` ne le change pas).
+describe('revue de L1275, période de grâce : le rapport du modèle et un événement non rejeté qui porte resetsAt', () => {
+  const LE_19 = new Date('2026-12-19T15:00:00Z'), A_17_H = '2026-12-19T17:00:00.000Z', PREUVE = 'The usage limit was reached. Left: B.';
+  const GRACE = { status: 'allowed_warning', rateLimitType: 'five_hour', resetsAt: s(A_17_H) };
+  const lu = (info: Record<string, unknown>, texte = PREUVE, x: object = {}) => reconnaitreQuota(texte, LE_19, { session: 's', echec: null, messages: [{}],
+    stdout: JSON.stringify({ type: 'rate_limit_event', rate_limit_info: info }), ...x });
+
+  it('le dernier message dit la limite et l\'événement (allowed_warning) porte resetsAt : reprise programmée à cette heure, même session, intégré', () => {
+    expect(lu(GRACE)).toEqual({ limite: '5h', reprise: A_17_H, texte: PREUVE, source: 'l\'événement rate_limit_event : allowed_warning, five_hour' }); // la preuve de la revue
+    expect(lu({ ...GRACE, status: 'rejected' })).toMatchObject({ limite: '5h', reprise: A_17_H, source: 'l\'événement rate_limit_event : rejected, five_hour' });
+    const appels: Appels = [], h = horloge(LE_19.toISOString()), repo = depot();
+    const e = executerRun({ repo, demande: 'x', exec: claude([{ stdout: flux(GRACE, PREUVE) }], appels), out: () => {}, maintenant: h.maintenant, attendre: null });
+    expect(e).toMatchObject({ etat: 'quota', session: SESSION, quota: { limite: '5h', reprise: A_17_H, texte: PREUVE } });
+    expect(e.detail).toBe(`limite de 5 h atteinte ; reprise seule après ${heureLocale(A_17_H)} (« ${PREUVE} », lu dans l'événement rate_limit_event : allowed_warning, five_hour)`
+      + ` ; pour reprendre avant : cadence run --reponse ${e.id} "reprends" (refusé tant qu'un processus attend : cadence run --liste donne son pid)`);
+    const f = executerRun({ repo: depot(), demande: 'x', exec: claude([{ stdout: flux(GRACE, PREUVE) }, commite('fait.txt')], appels), out: () => {}, ...h });
+    expect([f.etat, appels.length, arg(appels[2], '--resume')]).toEqual(['integre', 3, SESSION]);
+    expect(h.attentes.length).toBeGreaterThan(0);
+    expect(h.maintenant().getTime() - Date.parse(A_17_H)).toBeGreaterThanOrEqual(0);
+    expect(h.maintenant().getTime() - Date.parse(A_17_H)).toBeLessThan(10 * 60_000);
+    expect(repondreRun(e.id, repo, 'reprends', { exec: claude([commite('fait.txt')]), out: () => {}, ...horloge(LE_19.toISOString()) }).etat).toBe('integre'); // la commande que le détail conseille
+  });
+
+  it('la grâce garde les gardes du rejet : type et borne de l\'événement, heure absente ou hors borne dite, dépassement payé, rapport marqué, autre erreur', () => {
+    expect(lu({ ...GRACE, rateLimitType: 'seven_day', resetsAt: s('2026-12-23T11:00:00Z') })).toMatchObject({ limite: 'hebdo', reprise: '2026-12-23T11:00:00.000Z' });
+    expect(lu({ ...GRACE, rateLimitType: undefined })).toMatchObject({ limite: 'inconnue', reprise: A_17_H, source: 'l\'événement rate_limit_event : allowed_warning, sans type' });
+    expect(lu({ ...GRACE, resetsAt: s('2026-12-20T11:30:00Z') })).toMatchObject({ limite: '5h', reprise: null, raison: 'remise à zéro lue dans 20,5 h, au-delà des 5 h d\'une limite de 5 h : lecture rejetée' });
+    // sans resetsAt, l'événement non rejeté ne dit rien : comme sans événement, quota sans reprise seule (second avis, défaut 1)
+    expect(lu({ status: 'allowed_warning', rateLimitType: 'five_hour' })).toEqual({ limite: 'inconnue', reprise: null, raison: 'aucune heure de remise à zéro dans le rapport du modèle', texte: PREUVE });
+    expect(lu({ ...GRACE, resetsAt: '17:00' })).toMatchObject({ limite: 'inconnue', reprise: null });
+    expect(lu({ ...GRACE, isUsingOverage: true })).toBeNull();
+    expect(lu(GRACE, PREUVE, { messages: [{ marque: true as const }] })).toBeNull();
+    expect(lu(GRACE, PREUVE, { echec: 'error_max_turns', sousType: 'error_max_turns' })).toBeNull();
+  });
+
+  // Relecture du run (30-12), défauts 1 à 4, chacun avec la commande de la relecture.
+  const SANS = { limite: 'inconnue', reprise: null, raison: 'aucune heure de remise à zéro dans le rapport du modèle', texte: PREUVE };
+  const evs = (...infos: Record<string, unknown>[]) => ({ stdout: infos.map((i) => JSON.stringify({ type: 'rate_limit_event', rate_limit_info: i })).join('\n') });
+  const HEBDO = { status: 'allowed', rateLimitType: 'seven_day', resetsAt: s('2026-12-23T11:00:00Z') };
+
+  it('relecture, défaut 1 : un événement `allowed` ordinaire (celui de la capture réelle, intact) ne donne ni heure ni type : quota sans reprise seule, aucune attente', () => {
+    const intact = { stdout: CAPTURE.map((e) => JSON.stringify(e)).join('\n') }; // 2.1.293 : allowed, seven_day, son vrai resetsAt
+    expect(lu({}, PREUVE, intact)).toEqual(SANS);
+    expect(lu({ ...GRACE, status: 'allowed' })).toEqual(SANS);
+    expect(lu({ ...GRACE, status: 'allowed', rateLimitType: 'seven_day_opus' })).toEqual(SANS); // pas de bascule sur fable non plus
+    expect(lu({ ...GRACE, status: undefined })).toEqual(SANS); // un statut qui ne se lit pas : inconnu, pas « avertissement »
+    const appels: Appels = [], h = horloge();
+    const e = executerRun({ repo: depot(), demande: 'x', exec: claude([{ stdout: flux({}, PREUVE) }, commite('fait.txt')], appels), out: () => {}, ...h });
+    expect([e.etat, e.quota, appels.length, h.attentes]).toEqual(['quota', SANS, 1, []]);
+  });
+
+  it('relecture, défaut 2 : un `allowed` d\'une autre fenêtre après l\'avertissement ne l\'écrase pas ; après un rejet, il le lève comme avant', () => {
+    expect(lu(GRACE, PREUVE, evs(GRACE, HEBDO))).toMatchObject({ limite: '5h', reprise: A_17_H, source: 'l\'événement rate_limit_event : allowed_warning, five_hour' });
+    expect(lu(GRACE, PREUVE, evs(HEBDO, GRACE, HEBDO))).toMatchObject({ limite: '5h', reprise: A_17_H });
+    expect(lu(GRACE, PREUVE, evs({ ...GRACE, status: 'rejected' }, HEBDO))).toEqual(SANS); // avant ce lot déjà : quota sans reprise seule
+    expect(lu(GRACE, NEUTRE, evs({ ...GRACE, status: 'rejected' }, HEBDO))).toBeNull();
+    expect(lu(GRACE, NEUTRE, evs(GRACE, HEBDO))).toBeNull();
+    expect(lu(GRACE, PREUVE, evs(GRACE, { ...HEBDO, isUsingOverage: true }))).toBeNull(); // dépassement payé au dernier événement
+    // deux avertissements : le dernier ; un rejet en dernier : lui
+    expect(lu(GRACE, PREUVE, evs(GRACE, { ...HEBDO, status: 'allowed_warning' }))).toMatchObject({ limite: 'hebdo', reprise: '2026-12-23T11:00:00.000Z' });
+    expect(lu(GRACE, PREUVE, evs(GRACE, { ...HEBDO, status: 'rejected' }))).toMatchObject({ limite: 'hebdo', source: 'l\'événement rate_limit_event : rejected, seven_day' });
+  });
+
+  it('relecture, défaut 3 : un avertissement dont l\'heure est passée ne relance rien (un rejet passé, lui, est levé) : une seule session', () => {
+    const PASSEE = 'remise à zéro de l\'événement d\'avertissement déjà passée';
+    for (const resetsAt of [s('2026-12-19T09:00:00Z'), 0]) expect(lu({ ...GRACE, resetsAt })).toMatchObject({ limite: '5h', reprise: null, raison: PASSEE });
+    expect(lu({ ...GRACE, resetsAt: s('2026-12-19T14:50:00Z') })?.reprise).toBe(LE_19.toISOString()); // passée de 10 min (horloge en avance) : maintenant
+    expect(lu({ ...GRACE, status: 'rejected', resetsAt: s('2026-12-19T09:00:00Z') })?.reprise).toBe(LE_19.toISOString());
+    const appels: Appels = [], h = horloge(LE_19.toISOString());
+    const e = executerRun({ repo: depot(), demande: 'x', exec: claude([{ stdout: flux({ ...GRACE, resetsAt: s('2026-12-19T09:00:00Z') }, PREUVE) }, commite('fait.txt')], appels), out: () => {}, ...h });
+    expect([e.etat, appels.length, h.attentes]).toEqual(['quota', 1, []]);
+    expect(e.detail).toContain(`limite de 5 h atteinte ; ${PASSEE}, pas de reprise seule (« ${PREUVE} », lu dans l'événement rate_limit_event : allowed_warning, five_hour)`);
+  });
+
+  it('relecture, défaut 4 : avertissement de la limite Opus (seven_day_opus) sous ce rapport : bascule sur fable dans la même session, sans attendre', () => {
+    const appels: Appels = [], h = horloge(LE_19.toISOString()), OPUS = { ...GRACE, rateLimitType: 'seven_day_opus', resetsAt: s('2026-12-23T11:00:00Z') };
+    const e = executerRun({ repo: depot(), demande: 'x', exec: claude([{ stdout: flux(OPUS, PREUVE) }, commite('fait.txt')], appels), out: () => {}, ...h });
+    expect([e.etat, e.modele, h.attentes, appels.map((a) => arg(a, '--model')), arg(appels[1], '--resume')]).toEqual(['integre', 'fable', [], ['opus', 'fable'], SESSION]);
+  });
+
+  it('un événement d\'avertissement seul, sans ce message, ne met pas le run en quota : une seule session, aucune attente', () => {
+    for (const texte of [NEUTRE, 'I had to stop: the usage limit was reached.', 'Corrigé `The usage limit was reached` dans result.ts.', 'Reste à faire : B.\nThe usage limit was reached.']) {
+      expect([texte, lu(GRACE, texte)]).toEqual([texte, null]);
+      const appels: Appels = [], h = horloge(LE_19.toISOString());
+      const e = executerRun({ repo: depot(), demande: 'x', exec: claude([{ stdout: flux(GRACE, texte) }, commite('fait.txt')], appels), out: () => {}, ...h });
+      expect([texte, e.etat, e.quota, appels.length, h.attentes]).toEqual([texte, 'sans-commit', undefined, 1, []]);
+    }
+    expect(lu(GRACE, NEUTRE, { stdout: flux(GRACE, NEUTRE) })).toBeNull();
+    // la ligne du CLI garde sa lecture d'avant : son « resets … » fait l'heure, pas le resetsAt d'un événement non rejeté
+    const CLI = 'You\'ve hit your weekly limit · resets Dec 23, 12pm (Europe/Paris)';
+    expect(lu(GRACE, CLI)).toEqual({ limite: 'hebdo', reprise: '2026-12-23T11:00:00.000Z', texte: CLI });
+  });
+});

@@ -76,7 +76,7 @@ export interface Etat extends EtatRapport, Rejoues, AvecGroupe, EtatAttente, Eta
   spec_check?: boolean; lot_visible?: boolean; nouveautes?: { entrees: string[] | null; manquante: boolean }; tuee_par?: string; // L897 : la commande Bash après laquelle la session s'est arrêtée avant son result (pkill -f…), --liste la dit
   /** L875 : le lot ajoute un écran (`screen: page`), sa maquette passe par l'humain avant le code (lot-visible.ts). */ maquette?: Maquette; connaissances_jetons?: number; contrat?: Instantane; // L1016 : jetons estimés des connaissances données à la session (scripts/connaissances-run.mjs)
   /** La cible a avancé pendant la porte par des commits sur des fichiers que le run ne touche pas : rebasé sur `sur` ; `porte` a jugé le run avant ;
-   * `plan_seul` : les commits arrivés ne touchent que le plan, le registre ou les connaissances, la porte n'est pas rejouée ; sinon elle l'est sur le sha rebasé. */
+   * `plan_seul` : les commits arrivés ne touchent que le plan ou le registre, la porte n'est pas rejouée ; sinon elle l'est sur le sha rebasé. */
   cible_avancee?: { sur: string; commits: number; fichiers: string[]; porte: string; plan_seul?: boolean }[];
   /** Des fichiers dérivés du plan modifiés dans l'arbre principal et par le run, régénérés par plan.onWrite après l'avance rapide (la ligne du détail). */
   derives?: string; /** Les états du registre changés par la session et remis par le run (../registre.ts, remettreEtats), dits au rapport. */ etats_remis?: string[];
@@ -328,8 +328,8 @@ function avancer(e: Etat, br: string, cible: string, out: (l: string) => void): 
 const integrer = (e: Etat, br: string, cible: string, out: (l: string) => void) =>
   sousVerrouIntegration(e.repo, e.id, out, () => avancer(e, br, cible, out), (raison) => ({ avance: false, raison }));
 /** « Disjoint » ne compare que des chemins ; un test, un module importé, package.json ou v2/budget.json arrivés changent ce que la porte juge.
- * Seuls le plan, le registre des demandes et les connaissances du projet (L1266), que la porte ne lit jamais, laissent intégrer sans la rejouer. */
-const dePlan = (f: string) => ['.cadence/raf.yaml', '.cadence/connaissances.md'].includes(f) || f.startsWith('docs/plan/') || f.startsWith('.cadence/demandes/');
+ * Seuls le plan et le registre des demandes, que la porte ne lit jamais, laissent intégrer sans la rejouer. */
+const dePlan = (f: string) => f === '.cadence/raf.yaml' || f.startsWith('docs/plan/') || f.startsWith('.cadence/demandes/');
 /** Issue #70 : la cible est passée de `cible` (vue par la porte) à `nouvelle` par des commits disjoints des fichiers du run, sans cadence.yaml (la porte) :
  * rebase sans conflit possible. Un run à commits de régénération ou de gel du formatage garde le chemin du rebase à porte rejouée (ils dépendent du départ). L1149 (revue) : un fichier commun fusionné par union (la carte) ne compte pas, sauf union à relire (./union.ts, recouvrent). */
 function rebaserDisjoint(e: Etat, cible: string, nouvelle: string, out: (l: string) => void): NonNullable<Etat['cible_avancee']>[number] | null {
@@ -343,7 +343,7 @@ function rebaserDisjoint(e: Etat, cible: string, nouvelle: string, out: (l: stri
 }
 const cibleAvancee = (e: Etat, a: NonNullable<Etat['cible_avancee']>[number]) => `${e.cible} a avancé pendant la porte sur des fichiers que le run ne touche pas `
   + `(${a.commits} commit${a.commits > 1 ? 's' : ''}${a.fichiers.length ? ` : ${nommerFichiers(a.fichiers)}` : ''}) : rebasé, `
-  + (a.plan_seul ? `intégré sans rejouer la porte, qui a jugé ${a.porte} : ils ne touchent que le plan, le registre des demandes ou les connaissances du projet, que la porte ne lit pas (L796)`
+  + (a.plan_seul ? `intégré sans rejouer la porte, qui a jugé ${a.porte} : ils ne touchent que le plan ou le registre des demandes, que la porte ne lit pas (L796)`
     : `porte rejouée sur le sha rebasé (L796)`);
 const DISJOINTS_MAX = 10; // une cible qui avance sans fin finit par le chemin des rebases (refus après REBASES_MAX)
 const apres = (e: Etat, o: Opts, quoi?: string): Etat | null => question(e, o) ?? (arbre.sansCommit(e, quoi) ? fin(e, o) : null); // L1236 : question, puis commits ; la correction aussi (revue : la question avant l'arbre, jamais perdue)
@@ -389,7 +389,7 @@ function suite(e: Etat, o: Opts): Etat {
     // L947 : corrections de revue, porte rejouée ; L1123 : un run --sans-integration finit ici, ni avance rapide ni retrait (laisserCible)
     const p = prets(e, o, SUJET_REVUE), b = laisserCible(e, cible, p, contratAvantIntegration(e, p, passeBoucle(e, p))); if (b === 'rejouer') continue; else if (b !== 'suite') return b;
     sauver(noterEtape(e, 'integration')); let refus = integrer(e, br, cible, o.out), rejouer = false;
-    // La cible a avancé sur des fichiers disjoints : rebase ; que du `dePlan`, avance rapide sans porte ; sinon porte ciblée rejouée sur le sha rebasé,
+    // La cible a avancé sur des fichiers disjoints : rebase ; plan ou registre seuls, avance rapide sans porte ; sinon porte ciblée rejouée sur le sha rebasé,
     // sans compter parmi les rebases (un commit disjoint ne rend plus le lot ; L1149 : il ne coûte plus une porte complète)
     while (refus?.avance && disjoints < DISJOINTS_MAX) {
       const a = rebaserDisjoint(e, cible, git(e.repo, 'rev-parse', e.cible), o.out);

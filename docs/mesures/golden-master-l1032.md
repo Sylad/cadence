@@ -59,18 +59,23 @@ choix tiennent le rejeu sous le délai de R9 (120 s) sur le runner GitHub :
 - **le témoin** : une copie de la fixture où aucune commande n'est jouée, relevée une fois par git. Le dossier d'un cas
   est lu en entier (`.git`, objets et index compris) avant et après sa commande. Identique au témoin les deux fois, à
   l'octet et au bit exécutable près, il n'a rien laissé : les relevés du témoin valent pour lui. Sinon tout est relevé
-  par git, comme avant (51 cas sur 373 au 30-12). Ces relevés synchrones bloquaient les cas joués en parallèle ;
+  par git, comme avant (51 cas sur 373 au 30-12). Ces relevés synchrones bloquaient les cas joués en parallèle. La
+  relecture attend 30 ms : l'écriture d'un enfant détaché, finie dans ce temps, est vue ; plus tard, elle ne l'est pas ;
 - **le cache de compilation de Node** (`NODE_COMPILE_CACHE`), partagé entre les cas d'un rejeu, hors de leur racine,
   retiré à la fin ;
 - **un cas par cœur**, 8 au plus (avant : un pour deux cœurs, donc 2 sur les 4 cœurs du runner).
+
+Part de chacun, rejeu complet sur 4 cœurs, un passage ou l'étendue de trois : 50,5 s avant ; 23,2 à 27,7 s avec les trois ;
+48,0 s à 2 cas à la fois ; 31,3 s sans le témoin ; 24,7 à 28,5 s sans le cache. Le parallélisme fait donc l'essentiel. Le
+cache rend une commande seule 16 à 18 % plus courte, ce qui compte surtout quand les cœurs sont disputés.
 
 Mesures de R9 (tous les cas à l'envers). « 4 cœurs occupés » : `taskset` sur 4 cœurs, avec 3 processus concurrents, à la
 place des autres workers de vitest ; la machine portait aussi d'autres travaux, d'où l'écart entre passages.
 
 | Où | Avant | Après |
 |---|---|---|
-| CI, Node 22, 5 runs du 19-12 | 57,8 à 113,9 s | à mesurer au premier push |
-| CI, Node 24, 5 runs du 19-12 | 67,1 s à plus de 120 s (run 50509022886, rouge) | à mesurer au premier push |
+| CI, Node 22, 6 runs du 19-12 | 57,8 à 116,0 s | à mesurer au premier push |
+| CI, Node 24, 6 runs du 19-12 | 67,1 s à plus de 120 s (run 50509022886, rouge) | à mesurer au premier push |
 | Local, 4 cœurs occupés, Node 22, 3 passages | 58,7 / 60,2 / 64,1 s | 34,3 / 35,9 / 34,6 s |
 | Local, 4 cœurs occupés, Node 24, charge de la machine 15 à 26 | 120,8 s | 71,6 / 41,7 s |
 | Local, 4 cœurs occupés, Node 24, charge montée à plus de 100 | 87,1 / 100,5 / 129,5 s | 176,7 / 156,4 s |

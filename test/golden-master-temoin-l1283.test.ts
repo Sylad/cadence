@@ -1,11 +1,12 @@
-import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { CAS } from '../scripts/golden-master-cas.mjs';
 import { HORS_DES_CAS, casEnParallele, construirePaquet, ecarts, jouer, lireGolden, memesFichiers } from '../scripts/golden-master.mjs';
 import { delaiSousCharge, tempDir } from './helpers.js';
 
-// L1283 : R9 de golden-master-l1032.test.ts (les 333 cas rejoués à l'envers) dépassait ses 120 s sur le runner GitHub (gh run 50509022886, Node 24,
-// 19-12 : 120 142 ms ; 57 837 à 113 941 ms sur les neuf autres passages lus). Aucun cas n'est sauté ; un cas qui n'écrit rien n'est plus relevé par git (témoin),
+// L1283 : R9 de golden-master-l1032.test.ts (les 373 cas rejoués à l'envers) dépassait ses 120 s sur le runner GitHub (gh run 50509022886, Node 24,
+// 19-12 : 120 142 ms ; 57 837 à 116 033 ms sur les onze autres passages du 19-12 lus). Aucun cas n'est sauté ; un cas qui n'écrit rien n'est plus relevé par git (témoin),
 // les cas partagent le code compilé par Node, et il s'en joue un par cœur. Données : le paquet du dépôt et test/golden/, l'enregistrement réel.
 /** Un cas qui n'écrit rien, pas même l'index que `git status` rafraîchit (`suivant`, lui, le réécrit) : jamais relevé par git sans mutation. */
 const LECTURE = 'lecture--outil-inconnu';
@@ -17,17 +18,18 @@ describe('L1283 — golden master : témoin, cache de compilation, cas en parall
     paquet = construirePaquet(tempDir());
   }, delaiSousCharge(120_000));
 
-  /** Une copie du paquet dont le cas LECTURE (et lui seul : `cadence <outil inconnu>`) joue d'abord `code`, depuis le dossier du projet. */
-  const muterLecture = (code: string): string => {
+  /** Une copie du paquet dont bin/cadence.js joue `code` juste avant la ligne `avant`. */
+  const muter = (avant: string, code: string): string => {
     const copie = join(tempDir(), 'paquet-mute');
     cpSync(paquet, copie, { recursive: true, verbatimSymlinks: true });
     const f = join(copie, 'bin/cadence.js');
-    const avant = '  io.err(`cadence : outil inconnu';
     const texte = readFileSync(f, 'utf8');
     expect(texte).toContain(avant);
     writeFileSync(f, texte.replace(avant, () => `  ${FS} ${code}\n${avant}`));
     return copie;
   };
+  /** `code` joué, depuis le dossier du projet, par le cas LECTURE et lui seul : `cadence <outil inconnu>`. */
+  const muterLecture = (code: string): string => muter('  io.err(`cadence : outil inconnu', code);
 
   it('une lecture n est pas relevée par git, une écriture l est ; les deux gardent le texte enregistré', async () => {
     const releves: string[] = [];
@@ -72,6 +74,37 @@ describe('L1283 — golden master : témoin, cache de compilation, cas en parall
     expect(existsSync(lu![1])).toBe(false);
     expect(joues[HORS_DES_CAS]).toBeUndefined();
   }, delaiSousCharge(60_000));
+
+  it('un enfant détaché écrit après la fin de la commande, dans le répit : le cas est relevé et l écriture vue', async () => {
+    const releves: string[] = [];
+    const ecrire = 'setTimeout(() => require("node:fs").writeFileSync("tardif.txt", "x\\n"), 100)';
+    const code = `process.getBuiltinModule('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(ecrire)}], { detached: true, stdio: 'ignore' }).unref();`;
+    const joues = await jouer({ pkg: muterLecture(code), noms: [LECTURE], releves, repit: 4_000 });
+    expect(joues[LECTURE]).toContain('--- neuf : tardif.txt');
+    expect(releves).toEqual([LECTURE]);
+  }, delaiSousCharge(60_000));
+
+  it('témoin pas propre (l aide générale a écrit dans la fixture) : tout est relevé par git, l écriture se voit', async () => {
+    const releves: string[] = [];
+    const pkg = muter("  process.exitCode = await run(['help'], io);", "fs.writeFileSync('sale.txt', 'x\\n');");
+    const joues = await jouer({ pkg, noms: [LECTURE], releves });
+    expect(joues[LECTURE]).toContain('== fichiers neufs\n--- neuf : sale.txt');
+    expect(releves).toEqual([LECTURE]);
+  }, delaiSousCharge(60_000));
+
+  // Chaque cas s'inscrit puis attend que casEnParallele() cas soient inscrits (20 s au plus) : joués par moins à la fois, ils ne s'attendent jamais.
+  it('jouer joue par défaut casEnParallele() cas à la fois', async () => {
+    const n = casEnParallele();
+    const rendezVous = tempDir();
+    const code = `if (process.cwd().includes('cas-')) { const d = ${JSON.stringify(rendezVous)}; fs.writeFileSync(d + '/' + process.pid, '');`
+      + ` const fin = performance.now() + 20_000; const la = () => fs.readdirSync(d).length >= ${n};`
+      + ' while (!la() && performance.now() < fin) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);'
+      + " if (!la()) fs.writeFileSync(d + '/seul', ''); }";
+    const noms = CAS.filter((c) => c.nom.startsWith('aide--')).slice(0, n).map((c) => c.nom);
+    await jouer({ pkg: muter('const [tool, ...args] = process.argv.slice(2);', code), noms });
+    expect(readdirSync(rendezVous)).not.toContain('seul');
+    expect(readdirSync(rendezVous).length).toBeGreaterThanOrEqual(n);
+  }, delaiSousCharge(240_000));
 
   it('un cas par cœur, 8 au plus, 1 au moins : 4 sur le runner GitHub (4 cœurs), qui n en jouait que 2', () => {
     expect([1, 2, 4, 8, 32].map((c) => casEnParallele(c))).toEqual([1, 2, 4, 8, 8]);

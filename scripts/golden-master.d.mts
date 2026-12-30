@@ -37,7 +37,7 @@ export const HORS_DES_CAS: string;
 export function bilanEnregistrement(sorties: Record<string, string>): { code: number; texte: string };
 export function casEnParallele(coeurs?: number): number;
 export function memesFichiers(a: Record<string, Entree>, b: Record<string, Entree>): boolean;
-export function jouer(options?: { pkg?: string; filtre?: string; noms?: string[]; ordre?: 'inverse'; paralleles?: number; delaiCas?: number; releves?: string[] }): Promise<Record<string, string>>;
+export function jouer(options?: { pkg?: string; filtre?: string; noms?: string[]; ordre?: 'inverse'; paralleles?: number; delaiCas?: number; releves?: string[]; repit?: number }): Promise<Record<string, string>>;
 export function delaiDuRejeu(n: number, o?: { paralleles?: number; delaiCas?: number }): number;
 export function lireGolden(dir?: string): Record<string, string>;
 export function ecarts(attendu: Record<string, string>, obtenu: Record<string, string>): string[];

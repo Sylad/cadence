@@ -37,6 +37,8 @@ export const OUTILS = ['node', 'git', 'sh', 'bash', 'env', 'cat', 'sed', 'grep',
 export const DELAI_CAS = 60_000;
 /** Le pas de l'horloge figée (scripts/golden-master-horloge.mjs, `GOLDEN_PAS`) : dix fois le délai d'un cas. */
 export const PAS_HORLOGE = 10 * DELAI_CAS;
+/** Le répit entre la fin d'une commande et la relecture de son dossier (L1283) : l'écriture d'un enfant détaché, finie dans ce temps, est vue. */
+const REPIT = 30;
 /**
  * Les cas joués à la fois : un par cœur, 8 au plus (L1283). À un cas pour deux cœurs, les 4 cœurs du runner GitHub n'en jouaient que 2, à égalité avec
  * les 3 autres workers de vitest ; mesures dans docs/mesures/golden-master-l1032.md.
@@ -104,8 +106,8 @@ function environnement(racine, bin, cacheNode) {
     NODE_OPTIONS: optionsNode(join(DEPOT, 'scripts', 'golden-master-horloge.mjs')),
     GOLDEN_INSTANT: INSTANT,
     GOLDEN_PAS: String(PAS_HORLOGE),
-    // Le code compilé des modules, partagé entre les cas d'un rejeu (L1283) : chaque cas les recompilait tous, l'essentiel de sa durée. Node le range par
-    // contenu du module ; il ne change que le temps. Hors de `racine` : ce que Node y écrit n'est pas une écriture d'un cas.
+    // Le code compilé des modules, partagé entre les cas d'un rejeu (L1283) : 16 à 18 % de la durée d'une commande ; il ne change que le temps.
+    // Hors de `racine` : ce que Node y écrit n'est pas une écriture d'un cas.
     NODE_COMPILE_CACHE: cacheNode,
   };
 }
@@ -360,6 +362,7 @@ async function jouerCas(cas, ctx) {
   const commande = [join(ctx.pkg, 'bin', `${cas.outil}.js`), ...cas.args];
   const r = await lancer(process.execPath, commande, { cwd: cas.dans === 'dossier' ? dossier : projet, env: cadre.env }, ctx.delaiCas);
   // Relu après la commande : au moindre octet, mode ou fichier changé, tout est relevé par git, comme sans témoin.
+  if (commeTemoin) await new Promise((fini) => setTimeout(fini, ctx.repit));
   const intact = commeTemoin && memesFichiers(depart, fichiersSous(racineCas));
   if (!intact) ctx.releves.push(cas.nom);
   const n = { ...ctx, chemins: cadre.chemins, ...(intact ? ctx.temoin.noms : nomsDuDepot(projet, cadre.env)) };
@@ -406,9 +409,9 @@ async function aideGenerale(ctx) {
  * Joue les cas (tous, ceux dont le nom commence par `filtre`, ou ceux de `noms`), dans l'ordre de CAS ou à l'envers (`ordre: 'inverse'`) ; rend
  * { nom → texte }. Un cas joué qui renvoie à l'aide générale emporte `lecture--aide` : un rejeu filtré compare aussi le texte de l'aide. Chaque cas est
  * tué à `delaiCas` (DELAI_CAS ; un test le raccourcit pour jouer un cas bloqué) : le rejeu entier tient dans delaiDuRejeu.
- * `releves` reçoit le nom des cas relevés par git : ceux qui n'ont pas laissé leur dossier identique au témoin (releverTemoin).
+ * `releves` reçoit le nom des cas relevés par git : ceux qui n'ont pas laissé leur dossier identique au témoin (releverTemoin), relu `repit` ms après la commande.
  */
-export async function jouer({ pkg, filtre, noms, ordre, paralleles = casEnParallele(), delaiCas = DELAI_CAS, releves = [] } = {}) {
+export async function jouer({ pkg, filtre, noms, ordre, paralleles = casEnParallele(), delaiCas = DELAI_CAS, releves = [], repit = REPIT } = {}) {
   const racine = mkdtempSync(join(tmpdir(), 'golden-'));
   const cacheNode = mkdtempSync(join(tmpdir(), 'golden-cache-node-'));
   try {
@@ -416,7 +419,7 @@ export async function jouer({ pkg, filtre, noms, ordre, paralleles = casEnParall
     const env = environnement(racine, cheminReduit(racine), cacheNode);
     for (const d of [env.HOME, env.TMPDIR, env.CADENCE_SERVICE_ROOT]) mkdirSync(d, { recursive: true });
     const version = JSON.parse(readFileSync(join(paquet, 'package.json'), 'utf8')).version;
-    const ctx = { racine, pkg: paquet, version, env, delaiCas, releves, fixture: construireFixture(racine, env, paquet) };
+    const ctx = { racine, pkg: paquet, version, env, delaiCas, releves, repit, fixture: construireFixture(racine, env, paquet) };
     ctx.aide = await aideGenerale(ctx);
     ctx.temoin = releverTemoin(ctx);
     // Toute écriture hors de la racine d'un cas : la racine commune (fixture, HOME, TMPDIR et service de la fixture, PATH réduit, racines des cas,

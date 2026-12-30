@@ -7216,11 +7216,14 @@ lots:
     finished: 2026-12-30
   - id: L1127
     title: "Porte : détecter une horloge instable avant les tests (saut de l'heure murale par rapport à l'horloge monotone) et le dire en clair (« horloge de la machine instable ») au lieu d'un test de minuterie rouge trompeur — vécu 10-12 : sous WSL2, Big-Blue saute de +2,4 s toutes les ~30 s, alfred L8/t3 rendu porte rouge sans défaut ; mesure : aucune porte rouge pour cause d'horloge non nommée"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-10
     notes:
       - { date: 2026-12-30, text: "Arbitrage du lead (30-12) : garder le lot (305 changements d'heure vus sur Big-Blue le 30-12 entre 00 h et 07 h 13) ; seul le DÉFAUT 1 de Codex est à corriger ; DÉFAUT 2 (saut d'exactement 200 ms) hors du lot : usage normal non" }
+    review: { date: 2026-12-30, verdict: "conforme : revue auto b47029972dc45761bd42a7a15c451ba19eb5f6f8 (.cadence/revues/cadence-L1127.md), reporté sur main b0cae29e0", commit: b0cae29e0112199332e1e9b51278a7bd4e3d0b3f, time: "11:48", instant: "2026-12-30T10:48:14.857Z" }
+    started: 2026-12-30
+    finished: 2026-12-30
   - id: L1128
     title: "cadence run : une passe de correction d'un lot dont la maquette a déjà été validée ne redemande pas de maquette (garde L875) — vécu 10-12 sur L1126, 2 fois, ~45 min perdues en attente ; mesure : 0 attente « maquette non soumise » sur une passe de correction"
     status: todo

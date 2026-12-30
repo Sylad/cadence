@@ -1,0 +1,665 @@
+{
+  "lot": "L1127",
+  "consigne": "Avant de finir, écris pour CHAQUE point son champ \"rendu\" dans .cadence/contrats/L1127.json, puis commite ce fichier :\n- fait : {\"fait\": true, \"preuve\": \"chemin/du/fichier:ligne\"} — un fichier commité qui le prouve (un test de préférence), la ligne est facultative ;\n- non fait : {\"fait\": false, \"raison\": \"pourquoi\"}.\nNe change ni \"demande\", ni \"n\", ni \"texte\", ni \"source\", ni \"ou\", ni \"citation\", ne retire aucun point. Un point sans rendu valable rend le run « contrat incomplet » : ni intégré, ni fini.",
+  "demande": "Lot L1127 : La passe précédente n'est pas sur main : elle est jointe en patch tmp/patchs/cadence-L1127.patch — l'appliquer d'abord (git am --3way), puis : sur une porte distante en plusieurs parties, l'alerte d'horloge est dite dès qu'un saut est vu et AVANT le lancement de la partie suivante ; test qui range dans une même liste les lancements et les messages, et vérifie leur ordre (rouge avant, vert après), pour la porte distante ET la porte locale à plusieurs parties. Rien d'autre. Revue : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1127.md (hors du dépôt, lecture permise) ; rien d'autre de cette revue n'est à corriger. Le plus petit changement qui corrige, tests ciblés seulement. (lire en entier le lot au plan, ses notes et précisions comprises) Avant de rendre : (1) les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI), citée dans le test ; (2) aucun état déduit d'un texte libre par motif : lire un champ fixe, sinon dire inconnu ; (3) relire l'état juste avant d'écrire ; (4) jouer la commande que chaque message conseille ; (5) s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas : finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> ». Leçons de nos derniers refus, à contrôler une par une sur ton diff : (a) Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre ; (b) Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé et corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml) ; (c) Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant) et traiter tous les sites dans le même lot ; (d) Quand une valeur est lue avant d'agir (plan, tour, verdict, réglage), tester le cas où la source change entre la lecture et l'usage ; (e) Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée : il ne doit ni accuser une cause voisine ni se contredire ; (f) Casser exprès le code visé et vérifier que le test passe au rouge : un test déjà vert sans le correctif, ou qui ne peut pas échouer sur cette machine, ne prouve rien ; (g) Rejouer chaque message de refus ou de remède dans un test : la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape ; (h) Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations et des formes voisines réelles, y compris en code en ligne ; (i) Avant de rendre, citer pour chaque critère retiré de la note du lot la ligne du plan ou du brief du lead qui le retire ; sans cette ligne, garder le critère ; (j) Avant de rendre, cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable : un critère sans code ni test sera refusé. Puis, une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose) avec la demande du lot et le diff à lire lui-même, sans ton résumé ; il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un) et rend chaque défaut avec une commande qui le montre. Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand, avec un test vu rouge puis vert (en correction de revue, les mineurs anciens restent laissés) ; une seule relecture. Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) ».",
+  "points": [
+    {
+      "n": 1,
+      "texte": "Appliquer d'abord le patch tmp/patchs/cadence-L1127.patch, avant tout autre travail (la passe précédente n'est pas sur main).",
+      "source": "demande",
+      "ou": "",
+      "citation": "l'appliquer d'abord",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 2,
+      "texte": "Appliquer le patch avec git am --3way.",
+      "source": "demande",
+      "ou": "",
+      "citation": "git am --3way",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 3,
+      "texte": "Sur une porte distante en plusieurs parties, l'alerte d'horloge est dite dès qu'un saut est vu.",
+      "source": "demande",
+      "ou": "",
+      "citation": "sur une porte distante en plusieurs parties, l'alerte d'horloge est dite dès qu'un saut est vu",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 4,
+      "texte": "Sur une porte distante en plusieurs parties, l'alerte d'horloge est dite AVANT le lancement de la partie suivante.",
+      "source": "demande",
+      "ou": "",
+      "citation": "AVANT le lancement de la partie suivante",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 5,
+      "texte": "Écrire un test qui range dans une même liste les lancements de commandes et les messages.",
+      "source": "demande",
+      "ou": "",
+      "citation": "test qui range dans une même liste les lancements et les messages",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 6,
+      "texte": "Ce test vérifie l'ordre des lancements et des messages dans la liste.",
+      "source": "demande",
+      "ou": "",
+      "citation": "et vérifie leur ordre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 7,
+      "texte": "Ce test est vu rouge avant le correctif.",
+      "source": "demande",
+      "ou": "",
+      "citation": "rouge avant",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 8,
+      "texte": "Ce test est vert après le correctif.",
+      "source": "demande",
+      "ou": "",
+      "citation": "vert après",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 9,
+      "texte": "Le test d'ordre couvre la porte distante.",
+      "source": "demande",
+      "ou": "",
+      "citation": "pour la porte distante",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 10,
+      "texte": "Le test d'ordre couvre aussi la porte locale à plusieurs parties.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ET la porte locale à plusieurs parties",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 11,
+      "texte": "Ne rien faire d'autre que l'application du patch, ce correctif et ce test.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Rien d'autre.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 12,
+      "texte": "Lire la revue /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1127.md, hors du dépôt, en lecture.",
+      "source": "demande",
+      "ou": "",
+      "citation": "hors du dépôt, lecture permise",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 13,
+      "texte": "Ne corriger rien d'autre de cette revue.",
+      "source": "demande",
+      "ou": "",
+      "citation": "rien d'autre de cette revue n'est à corriger",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 14,
+      "texte": "Faire le plus petit changement qui corrige.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Le plus petit changement qui corrige",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 15,
+      "texte": "Ne jouer que des tests ciblés.",
+      "source": "demande",
+      "ou": "",
+      "citation": "tests ciblés seulement",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 16,
+      "texte": "Lire en entier le lot au plan, ses notes et précisions comprises.",
+      "source": "demande",
+      "ou": "",
+      "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 17,
+      "texte": "Les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI).",
+      "source": "demande",
+      "ou": "(1)",
+      "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 18,
+      "texte": "La source des données de test est citée dans le test.",
+      "source": "demande",
+      "ou": "(1)",
+      "citation": "citée dans le test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 19,
+      "texte": "Aucun état n'est déduit d'un texte libre par motif : lire un champ fixe.",
+      "source": "demande",
+      "ou": "(2)",
+      "citation": "aucun état déduit d'un texte libre par motif : lire un champ fixe",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 20,
+      "texte": "Sans champ fixe à lire, dire « inconnu ».",
+      "source": "demande",
+      "ou": "(2)",
+      "citation": "sinon dire inconnu",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 21,
+      "texte": "Relire l'état juste avant d'écrire.",
+      "source": "demande",
+      "ou": "(3)",
+      "citation": "relire l'état juste avant d'écrire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 22,
+      "texte": "Jouer la commande que chaque message conseille.",
+      "source": "demande",
+      "ou": "(4)",
+      "citation": "jouer la commande que chaque message conseille",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 23,
+      "texte": "S'il manque une décision du lead (plafond, choix non écrit, accord), ne pas la contourner.",
+      "source": "demande",
+      "ou": "(5)",
+      "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 24,
+      "texte": "Dans ce cas, finir le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> ».",
+      "source": "demande",
+      "ou": "(5)",
+      "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 25,
+      "texte": "Contrôler les leçons (a) à (j) une par une sur le diff.",
+      "source": "demande",
+      "ou": "",
+      "citation": "à contrôler une par une sur ton diff",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 26,
+      "texte": "Avant de rendre, essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé.",
+      "source": "demande",
+      "ou": "(a)",
+      "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 27,
+      "texte": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé.",
+      "source": "demande",
+      "ou": "(b)",
+      "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 28,
+      "texte": "Corriger toute phrase devenue fausse dans ces docs avant de rendre (règle docs.sync de cadence.yaml).",
+      "source": "demande",
+      "ou": "(b)",
+      "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 29,
+      "texte": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant).",
+      "source": "demande",
+      "ou": "(c)",
+      "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 30,
+      "texte": "Traiter tous les sites trouvés dans le même lot.",
+      "source": "demande",
+      "ou": "(c)",
+      "citation": "traiter tous les sites dans le même lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 31,
+      "texte": "Quand une valeur est lue avant d'agir (plan, tour, verdict, réglage), tester le cas où la source change entre la lecture et l'usage.",
+      "source": "demande",
+      "ou": "(d)",
+      "citation": "tester le cas où la source change entre la lecture et l'usage",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 32,
+      "texte": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée.",
+      "source": "demande",
+      "ou": "(e)",
+      "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 33,
+      "texte": "Le message affiché n'accuse pas une cause voisine.",
+      "source": "demande",
+      "ou": "(e)",
+      "citation": "il ne doit ni accuser une cause voisine",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 34,
+      "texte": "Le message affiché ne se contredit pas.",
+      "source": "demande",
+      "ou": "(e)",
+      "citation": "ni se contredire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 35,
+      "texte": "Casser exprès le code visé et vérifier que le test passe au rouge ; un test déjà vert sans le correctif, ou qui ne peut pas échouer sur cette machine, ne compte pas.",
+      "source": "demande",
+      "ou": "(f)",
+      "citation": "Casser exprès le code visé et vérifier que le test passe au rouge",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 36,
+      "texte": "Rejouer chaque message de refus ou de remède dans un test.",
+      "source": "demande",
+      "ou": "(g)",
+      "citation": "Rejouer chaque message de refus ou de remède dans un test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 37,
+      "texte": "La commande citée par un message marche telle quelle, options comprises, depuis le dossier où on la tape.",
+      "source": "demande",
+      "ou": "(g)",
+      "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 38,
+      "texte": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations et des formes voisines réelles, y compris en code en ligne.",
+      "source": "demande",
+      "ou": "(h)",
+      "citation": "jouer deux reformulations et des formes voisines réelles, y compris en code en ligne",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 39,
+      "texte": "Avant de rendre, citer pour chaque critère retiré de la note du lot la ligne du plan ou du brief du lead qui le retire.",
+      "source": "demande",
+      "ou": "(i)",
+      "citation": "citer pour chaque critère retiré de la note du lot la ligne du plan ou du brief du lead qui le retire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 40,
+      "texte": "Sans cette ligne, garder le critère.",
+      "source": "demande",
+      "ou": "(i)",
+      "citation": "sans cette ligne, garder le critère",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 41,
+      "texte": "Avant de rendre, cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable (code ou test).",
+      "source": "demande",
+      "ou": "(j)",
+      "citation": "cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 42,
+      "texte": "Une fois les tests verts et avant de rendre, lancer un sous-agent neuf (outil Agent, general-purpose) pour une relecture.",
+      "source": "demande",
+      "ou": "",
+      "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 43,
+      "texte": "Le sous-agent reçoit la demande du lot et lit lui-même le diff, sans résumé de l'auteur.",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 44,
+      "texte": "Le sous-agent cherche ce qui casse : les points de contrôle de la demande et chaque critère du lot, un par un.",
+      "source": "demande",
+      "ou": "",
+      "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 45,
+      "texte": "Le sous-agent rend chaque défaut avec une commande qui le montre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "rend chaque défaut avec une commande qui le montre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 46,
+      "texte": "Corriger tout défaut montré, petit ou grand, dans ce que ce run a écrit.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 47,
+      "texte": "Chaque défaut corrigé a un test vu rouge puis vert.",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec un test vu rouge puis vert",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 48,
+      "texte": "Les mineurs anciens restent laissés (correction de revue).",
+      "source": "demande",
+      "ou": "",
+      "citation": "en correction de revue, les mineurs anciens restent laissés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 49,
+      "texte": "Faire une seule relecture.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une seule relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 50,
+      "texte": "Écrire dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) ».",
+      "source": "demande",
+      "ou": "",
+      "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 51,
+      "texte": "La porte détecte une horloge instable avant les tests (saut de l'heure murale par rapport à l'horloge monotone).",
+      "source": "plan",
+      "ou": "title",
+      "citation": "Porte : détecter une horloge instable avant les tests",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 52,
+      "texte": "La porte le dit en clair (« horloge de la machine instable ») au lieu de laisser un test de minuterie rouge trompeur.",
+      "source": "plan",
+      "ou": "title",
+      "citation": "le dire en clair",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 53,
+      "texte": "Mesure du lot : aucune porte rouge pour cause d'horloge non nommée.",
+      "source": "plan",
+      "ou": "title",
+      "citation": "aucune porte rouge pour cause d'horloge non",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 54,
+      "texte": "Seul le DÉFAUT 1 de Codex est à corriger.",
+      "source": "plan",
+      "ou": "notes, 2026-12-30",
+      "citation": "seul le DÉFAUT 1 de Codex",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 55,
+      "texte": "Le DÉFAUT 2 (saut d'exactement 200 ms) est hors du lot : ne pas le corriger.",
+      "source": "plan",
+      "ou": "notes, 2026-12-30",
+      "citation": "DÉFAUT 2 (saut d'exactement 200 ms) hors du lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 56,
+      "texte": "Corriger le défaut situé à src/verify/verify-gate.ts:536, introduit par le lot.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1127.md",
+      "ou": "Second avis Codex, DÉFAUT 1",
+      "citation": "- où : src/verify/verify-gate.ts:536",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 57,
+      "texte": "Cas à couvrir : porte déportée en deux parties, l'horloge saute pendant les tests du backend ; les tests du frontend ne doivent pas démarrer avant l'alerte.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1127.md",
+      "ou": "Second avis Codex, DÉFAUT 1, scénario",
+      "citation": "l’horloge saute pendant les tests du backend et les tests du frontend démarrent avant l’alerte",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 58,
+      "texte": "La preuve Codex du DÉFAUT 1 ne doit plus sortir l'ordre « pytest → saut +2400 ms → vitest → alerte » : l'alerte vient avant vitest.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1127.md",
+      "ou": "Second avis Codex, DÉFAUT 1, sortie observée",
+      "citation": "`pytest → saut +2400 ms → vitest → alerte code 1`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 59,
+      "texte": "Le test enregistre dans une même liste les lancements de commandes et les messages reçus par l'utilisateur, puis vérifie leur ordre sur une porte distante.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1127.md",
+      "ou": "Second avis Codex, DÉFAUT 1, leçon",
+      "citation": "Enregistrer dans une même liste les lancements de commandes et les messages reçus par l’utilisateur, puis vérifier leur ordre sur une porte distante",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 60,
+      "texte": "Tenir compte du piège : `runGate` joue toutes les parties de `porte.test` dans une seule étape de `runSteps` (src/porte/gate-parts.ts:87-94) ; l'alerte doit donc sortir entre les parties, pas seulement entre les étapes.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1127.md",
+      "ou": "Second avis Codex, Piège",
+      "citation": "`runGate` joue toutes les parties de `porte.test` dans une seule étape de `runSteps` (src/porte/gate-parts.ts:87-94)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 61,
+      "texte": "Reproduire le défaut par un test avant de le corriger.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1127.md",
+      "ou": "VERDICT final",
+      "citation": "reproduire chacun par un test avant de corriger",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 62,
+      "texte": "Un défaut hors lot ou antérieur se dit avec la preuve, sans le corriger ici.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1127.md",
+      "ou": "VERDICT final",
+      "citation": "un défaut hors lot ou antérieur se dit avec la preuve, sans le corriger ici",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 63,
+      "texte": "Contrainte à garder : la ligne d'horloge reste la dernière de la sortie rouge ; toute ligne ajoutée par `jouerCommandes` (v2/src/run/rejeu.ts) vient avant elle.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1127.md",
+      "ou": "Piège (première revue)",
+      "citation": "toute ligne ajoutée par `jouerCommandes` (v2/src/run/rejeu.ts) doit donc venir avant elle",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 64,
+      "texte": "Le patch porte trois commits (48a4702d9, ae788a05d, 643b0018f) : tous trois sont appliqués.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1127.patch",
+      "ou": "en-têtes des trois commits",
+      "citation": "From 643b0018f097da1dc293c0f85aa229a4ebbcd39e Mon Sep 17 00:00:00 2001",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 65,
+      "texte": "L'alerte d'horloge ne change aucun verdict de porte.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1127.patch",
+      "ou": ".cadence/carte.md, section L1127",
+      "citation": "Elle nomme l'horloge et ne change aucun verdict.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 66,
+      "texte": "L'alerte d'avant commande est dite au premier saut vu, une seule fois.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1127.patch",
+      "ou": "test/horloge-machine-l1127.test.ts, « ce que la porte en dit »",
+      "citation": "avant : au premier saut vu, une seule fois ; rouge : à chaque rouge ; rien sur une horloge stable",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 67,
+      "texte": "En porte déportée, l'alerte d'avant commande passe par `out` tout de suite, pas par `lines` (tenues jusqu'au verdict).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1127.patch",
+      "ou": ".cadence/carte.md, section L1127, ligne « Revue »",
+      "citation": "`tryRemote` dit l'alerte `avant` par `out` tout de suite, pas dans `lines` (tenues jusqu'au verdict)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 68,
+      "texte": "En porte déportée, une mesure de l'horloge de l'hôte est attendue après chaque commande (rejeux compris), donc avant `avant` et `rouge` : à tenir aussi entre les parties.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1127.patch",
+      "ou": ".cadence/carte.md, section L1127, ligne « Revue »",
+      "citation": "`tryRemote` attend `horloge.mesurer()` avant la première commande et après chacune (rejeux compris), donc avant `avant` et `rouge`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 69,
+      "texte": "Phrase de docs/remote-gate.md à relire et à garder vraie : la ligne dite avant une commande est imprimée tout de suite, avant que la commande démarre sur l'hôte.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1127.patch",
+      "ou": "docs/remote-gate.md, « The clock of the host (L1127) »",
+      "citation": "The line said before a command is printed at once, before the command starts on the",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 70,
+      "texte": "Phrase de docs/porte.md à relire et à garder vraie : un saut de 200 ms ou plus est dit avant la commande suivante, une fois, puis à côté de chaque rouge.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1127.patch",
+      "ou": "docs/porte.md, « An unstable machine clock is named (L1127) »",
+      "citation": "A jump of 200 ms or more is said before the next command, once, then next to every red",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 71,
+      "texte": "Phrase de changelog.d/L1127.md à relire et à garder vraie : sur un hôte, la ligne dite avant une commande est imprimée avant que cette commande démarre.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1127.patch",
+      "ou": "changelog.d/L1127.md",
+      "citation": "the line said before a command is printed before that command starts",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 72,
+      "texte": "Contrainte de taille : src/verify/verify-gate.ts est au plafond de 400 lignes, à ne pas dépasser (sinon décision du lead).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1127.patch",
+      "ou": "message du commit 643b0018f, Hypothèses",
+      "citation": "verify-gate.ts est au plafond de 400 lignes",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 73,
+      "texte": "Les tests du lot ne dépendent pas de l'horloge de la machine qui les joue (saut simulé par `decalage` ou par un faux `date`).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1127.patch",
+      "ou": ".cadence/carte.md, section L1127, ligne « Tests »",
+      "citation": "un test ne dépend pas de l'horloge de la machine",
+      "citation_verifiee": true,
+      "rendu": null
+    }
+  ],
+  "alertes": []
+}

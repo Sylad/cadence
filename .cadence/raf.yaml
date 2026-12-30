@@ -8623,9 +8623,12 @@ lots:
     created: 2026-12-30
   - id: L1305
     title: Une seule suite entière de la livraison à la publication, 5 aujourd'hui sur le même commit ; la publication demande des lots relus et une CI verte, plus de banc (D-131, D-135)
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-30
+    review: { date: 2026-12-30, verdict: "conforme : revue auto 392925c50ebbce6b573e864131505a75c942aa1d (.cadence/revues/cadence-L1305.md), reporté sur main 1242941f2", commit: 1242941f2f7f29a9850102ba9a733f458cf8aa58, time: "19:31", instant: "2026-12-30T18:31:32.534Z" }
+    started: 2026-12-30
+    finished: 2026-12-30
   - id: L1306
     title: "Retirer le banc complet et le banc déporté sur mini-blue : 175 h de machine, 2 vraies régressions pour 30 faux rouges (D-135)"
     status: todo

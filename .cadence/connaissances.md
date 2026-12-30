@@ -1,5 +1,4 @@
 # Connaissances du projet
-- Les refus du hook pre-push sont préfixés « raf: » (src/cli/gates.ts:275) : un faux hook de test sans ce préfixe masque toute lecture ancrée en début de ligne (revue L1149, 12-12).
 - Le plan complet de L1275 figure dans `main:.cadence/raf.yaml:8324`, alors que `raf show L1275` échoue dans la branche du lot. (L1275, 2026-12-30)
 - `rebaserDisjoint` compte les commits avec `rev-list`, mais détermine `plan_seul` sur le diff net entre les deux têtes (run.ts:339-343). (L1266, 2026-12-30)
 - après un rebase disjoint, `etapeApresAvance` peut activer la sélection ciblée même sans `run.fastGate` déclaré. (L1265, 2026-12-30)
@@ -41,3 +40,4 @@
 - `sdSaisies` lit la valeur technique vide d’un bouton combobox et le texte d’une option, qui peut différer de son libellé affiché. (L1314, 2026-12-30)
 - `test/probe-L539-bords.test.ts` et `test/probe-L485-bords.test.ts` jouent le cliquet sur le dépôt entier : les 665 tests de la salle peuvent être verts et la porte rouge. (L1297, 2026-12-30)
 - pour dater une relance GitHub, la garde utilise `startedAt` et le workflow `run_started_at` ; la date de création reste celle du premier essai. (L1305, 2026-12-30)
+- `test/helpers.ts:204` fournit déjà `isRunning`, qui distingue les zombies et traite l’absence de `/proc`. (L1318, 2026-12-30)

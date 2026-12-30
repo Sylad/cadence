@@ -8311,6 +8311,7 @@ lots:
     notes:
       - { date: 2026-12-30, text: "Arbitrage du lead (30-12 08 h 26) : seul le DÉFAUT 1 de la section Codex est à corriger ; la fusion par git pull (aucun cas dans l'historique, une porte de trop, jamais une intégration fausse) et le message avant refus (antérieur au lot) sont hors du lot" }
       - { date: 2026-12-30, text: "issue #99 (ticket du compte pro que ce lot sert)" }
+    review: { date: 2026-12-30, verdict: "annulé : report retiré de main par revert, effet net nul ; le lot reste à refaire", commit: c664e83c3f958d0648f4a798602fa046bdf647a8, time: "16:19", instant: "2026-12-30T15:19:58.632Z" }
   - id: L1267
     title: "cadence release <niveau> --dry-run : rejoue la CI de publication et nomme tous les tests rouges même quand le dossier de publication ou une revue manque (ces refus sont dits à la fin, code non nul) ; la sortie d'une CI rouge liste le nom de chaque test en échec avant les extraits. Vécu 19-12 : quatre tests rouges dans cet environnement seul, nés depuis la 3.2.1, vus le jour de publier (D-113)."
     status: todo

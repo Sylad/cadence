@@ -1,7 +1,7 @@
 $ cadence release patch --dry-run
 code: 0
 == stdout
-CI de main : aucun workflow de .github/workflows ne part au push de cette branche, rien à exiger
+CI de main : aucun workflow de .github/workflows ne part au push de cette branche ni de la principale, rien à exiger
 CI de publication : aucun workflow déclenché par un tag dans .github/workflows — rien à rejouer
 release (--dry-run, rien n'est écrit) : 1.2.3 → 1.2.4
   niveau : patch, celui que dicte le CHANGELOG (ni « ### Added », ni « ### Removed », ni entrée « **Breaking** »)

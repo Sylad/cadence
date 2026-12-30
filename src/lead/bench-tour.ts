@@ -1,5 +1,5 @@
 // L'alerte de la garde de publication dans le tour du lead ; un banc complet rouge se lit au tour, sans attendre la prochaine release.
-// Le banc complet ne tourne qu'avant une publication (la garde l'exige pour l'empreinte de v2) ; le reste du temps, le banc
+// Le banc complet ne tourne que lancé à la main, aucune publication ne l'attend (L1305) ; le reste du temps, le banc
 // ciblé (séquences que touche le diff de v2/) lève les mêmes alertes. Pas de ligne « samedi manqué » : `bench statut` ne l'écrit pas.
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';

@@ -217,6 +217,21 @@ describe('L924 — cadence release --suite joue les étapes du lead', () => {
     expect(git(dir, 'ls-remote', '--tags', 'origin')).toContain('refs/tags/v1.2.4');
   });
 
+  // Relecture L1305 : corrigée mais pas poussée, la release était refusée à la reprise par « CI de main absente ».
+  it('porte rouge : le conseil fait pousser la correction et attendre sa CI avant la reprise, dans cet ordre', () => {
+    const dir = depot();
+    const r = release(dir, ['patch'], executant(dir, { ...VERT, 'verify': { code: 1 } }));
+    expect(r.code).toBe(1);
+    expect(r.out).toMatch(/tag v1\.2\.4 retiré.*corriger \(un commit par-dessus.*pousser la branche sans le tag \(git push origin main\).*CI verte.*puis cadence release --suite reprend au tag/);
+    writeFileSync(join(dir, 'scripts/eval-plugin.mjs'), '// corrigé\n');
+    execFileSync('git', ['commit', '-qam', 'fix: x'], { cwd: dir });
+    execFileSync('git', ['push', '-q', 'origin', 'main'], { cwd: dir });
+    expect(git(dir, 'ls-remote', '--tags', 'origin')).toBe('');
+    const repris = release(dir, [], executant(dir, VERT));
+    expect(repris.code, repris.out).toBe(0);
+    expect(repris.out).toContain('au tag provisoire');
+  });
+
   it('tag posé sur HEAD sans porte ni éval vertes notées pour ce commit : la reprise rejoue la porte', () => {
     const dir = depot();
     release(dir, ['patch'], executant(dir, { ...VERT, 'git push': { code: 1 } }));

@@ -62,7 +62,7 @@ The publication moves the npm dist-tag `latest` only; the `stable` channel moves
    while an existing one is left alone. If the package is on npm but the release is still missing, re-run the job;
    the by-hand fallback is `gh release create v<version> --title v<version> --notes-file <the section of CHANGELOG.md> --verify-tag`.
 
-`.github/workflows/tests.yml` runs the type-check and the test suite on the same runner image and `npm ci` as the publish job, and never publishes. Since L1305 it plays Node 24 on every push (the Node the publish job uses), and Node 22 (the minimum `engines.node` allows) only on a `v*` tag, called by `publish.yml`, which waits for it, or when started by hand (both versions then). It starts on every push to `main` (L446: each run is a fresh checkout, which no local tree is), with `gh workflow run tests.yml --ref <branch>` or by pushing a `diag/**` branch, to see on the runner what a red publish run saw. A push on a branch cancels that branch's run still in progress (L834, `concurrency` with `cancel-in-progress`): a burst of pushes costs one run, the run of the tip, which plays every commit of the cancelled ones; `publish.yml` has its own group and is never cancelled. The suite runs once per Node version (`npm test`, after the type-check and the ratchet), and not at all on a pushed version commit whose code the CI already found green; the last step checks the package `publish.yml` would send with `npm publish --dry-run --ignore-scripts` (the `files` list, the tarball, the metadata, on the `dist/` that `npm ci` built) without replaying `prepublishOnly`. Until L834 that step replayed the whole suite inside `npm publish` (L224), which doubled the run (about 55 min a push); the suite inside the publish lifecycle is still played before each version by `cadence release` (`prepublishOnly` in a fresh clone, then the smoke test of the installed package, which also covers a parent npm's configuration, L731), and by `publish.yml` when the CI is not green on that code. On a commit that is not a release, `package.json` carries an already published version and npm ends that dry-run with « You cannot publish over the previously published versions » (L515). That refusal alone, read on an npm error line as `publish.yml` reads it (`EPUBLISHCONFLICT` / « previously published »), is tolerated; any other failure keeps the step red.
+`.github/workflows/tests.yml` runs the type-check and the test suite on the same runner image and `npm ci` as the publish job, and never publishes. Since L1305 it plays Node 24 on every push (the Node the publish job uses), and Node 22 (the minimum `engines.node` allows) only on a `v*` tag, called by `publish.yml`, which waits for it, or when started by hand on a branch (both versions then; started by hand on a tag, Node 22 alone). It starts on every push to `main` (L446: each run is a fresh checkout, which no local tree is), with `gh workflow run tests.yml --ref <branch>` or by pushing a `diag/**` branch, to see on the runner what a red publish run saw. A push on a branch cancels that branch's run still in progress (L834, `concurrency` with `cancel-in-progress`): a burst of pushes costs one run, the run of the tip, which plays every commit of the cancelled ones; `publish.yml` has its own group and is never cancelled. The suite runs once per Node version (`npm test`, after the type-check and the ratchet), and not at all on a pushed version commit, or commits of the plan alone, whose code the CI already found green; the last step checks the package `publish.yml` would send with `npm publish --dry-run --ignore-scripts` (the `files` list, the tarball, the metadata, on the `dist/` that `npm ci` built) without replaying `prepublishOnly`. Until L834 that step replayed the whole suite inside `npm publish` (L224), which doubled the run (about 55 min a push); the suite inside the publish lifecycle is still played before each version by `cadence release` (`prepublishOnly` in a fresh clone, then the smoke test of the installed package, which also covers a parent npm's configuration, L731), and by `publish.yml` when the CI is not green on that code. On a commit that is not a release, `package.json` carries an already published version and npm ends that dry-run with « You cannot publish over the previously published versions » (L515). That refusal alone, read on an npm error line as `publish.yml` reads it (`EPUBLISHCONFLICT` / « previously published »), is tolerated; any other failure keeps the step red.
 
 The suite runs the same way on your machine as on that runner, **without `raf` or `cadence` installed** (L384): `test/global-setup.ts` replaces, in the `PATH` of the tests, every folder outside the repository that carries a `raf` or a `cadence` (`~/.local/bin`, the global npm folder, the plugin's `bin/`) by a mirror of that folder without those two names — the other tools stay, `node` included. A test that relies on the installed tool turns red on the lead's machine and in the gate, not only in the publish run: the 1.16.0 publication failed because the post-commit hook of `test/raf-init-commit.test.ts` (R2) found `raf` in the developer's `PATH` and not on the runner. A test that needs `raf` (a hook, a script) builds its own from the sources (`CADENCE_TEST_PACKAGE`).
 
@@ -134,7 +134,9 @@ It refuses, with exit code 2 and nothing written:
   the evaluation ran stops the suite there, the provisional tag removed, nothing pushed;
 - a CI that is not green on the code being published (L1305, D-131, D-135): every workflow of `.github/workflows` that starts on a push of
   the release's branch must have a successful run on `HEAD`, or on an earlier commit with the same code (only version commits and commits
-  of the plan in between). Red, running, cancelled, absent or unreachable are told apart, each with the command that lifts it. It is read
+  of the plan in between). From another branch, the workflows that only the main branch plays are required too, on `main`: a branch the CI does
+  not play is never a way round. The last run of a commit that concluded decides; a re-run still going, or cancelled, on a commit hides
+  what it said before, so a green parent does not replace it. Red, running, cancelled, absent or unreachable are told apart, each with the command that lifts it. It is read
   with `gh`, before the replay, again just before the files are written, at a `--suite` resume and right before the push. A workflow with a
   `paths` filter is not required (its run can be missing for a good reason), and a repository without a workflow on push has nothing to
   show. This replaces the full bench of v2 and the publication file, which no longer hold a release: no 3.x ever passed that bench green;
@@ -338,7 +340,7 @@ the publish run of the tag (found with `gh run list --branch v<x.y.z>`, waited f
 moves the publication mark (`suite : étape n/N, <commande>`). `/reload-plugins` is left to do by hand, in the open session.
 
 It stops at the first red step (exit 1) and says how to go on. A red gate or evaluation removes the provisional tag and keeps the version
-commit, as the printed `|| { git tag -d …; false; }` did. Lived on 27-11: the evaluation step was copied without its wrapper, a case at 0.83
+commit (a fix must be pushed, without the tag, and its CI green before the resume), as the printed `|| { git tag -d …; false; }` did. Lived on 27-11: the evaluation step was copied without its wrapper, a case at 0.83
 by chance removed the tag, $2.10 and 7 min were lost; played by the command, neither the wrapper nor the tag removal can be dropped.
 
 `cadence release --suite`, with no bump, resumes where git shows the release:
@@ -367,6 +369,7 @@ Node 22 and on Node 24, and `prepublishOnly` in `publish.yml`. Now, between the 
 | `cadence release` | before anything is written | fresh clone of the version commit, no credentials, your Node | **1** |
 | `cadence release` after a green `--dry-run` | same content | — | not replayed |
 | gate of the version commit | step 2, or `--suite` | same content | not replayed (the build is) |
+| `tests.yml`, Node 24 | a push of plan commits alone to `main` | same code as the green run | not replayed |
 | `tests.yml`, Node 24 | the push of the version commit to `main` | same code as the green run | not replayed |
 | `tests.yml`, Node 22 | the `v*` tag, called by `publish.yml` | the version commit | **2** |
 | `npm publish` in `publish.yml` | after the Node 22 run | same code as the green run | not replayed |
@@ -376,9 +379,11 @@ Nothing is skipped on trust; each skip reads a proof, and without it the suite i
 - **On your machine**, the replay notes its green verdict in `<git common dir>/cadence/suite-verdicts.json`, under the parent and the tree of the
   version commit and the version of Node. One byte changed, another start commit, another Node, a `porte.test` that is not the `test` script,
   a replay that did not call the suite, or an unreadable file: the suite is played. A red run is never noted. The date of the section is part of the content: a
-  dry-run of yesterday is replayed today.
-- **On GitHub**, `scripts/suite-verte.mjs` looks for a successful run of `tests.yml` on `main` whose commit has the same code as the tag
-  (everything but the version fields, the CHANGELOG and its fragments, `docs/whats-new.md` and the plan). When it finds one, `publish.yml` sends with
+  dry-run of yesterday is replayed today, and a commit made between the dry-run and the release, even of the plan alone, is another start
+  commit: one more local run.
+- **On GitHub**, `scripts/suite-verte.mjs` looks for the last run of `tests.yml` that concluded on `main` for a commit with the same code as the tag, and wants it green
+  (everything but the version fields, the CHANGELOG and its fragments, `docs/whats-new.md` and the plan; without the tag, everything but the plan:
+  the few tests that read the real plan are then played by the release, in the clone and on Node 22). When it finds one, `publish.yml` sends with
   `--ignore-scripts`: `npm ci` has already built `dist/`. When the API does not answer, the suite is played, up to once more on `main`
   and once more before `npm publish`: a slower publication, never an unchecked one.
 

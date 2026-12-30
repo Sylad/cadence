@@ -90,7 +90,7 @@ describe('L1305 — ecartDeCode : le premier fichier de code qui diffère', () =
   });
 });
 
-interface RunApi { id: number; head_sha: string; head_branch: string; status: string; conclusion: string | null }
+interface RunApi { id: number; head_sha: string; head_branch: string; status: string; conclusion: string | null; run_attempt?: number }
 const vert = (head_sha: string, plus: Partial<RunApi> = {}): RunApi => ({ id: 4242, head_sha, head_branch: 'main', status: 'completed', conclusion: 'success', ...plus });
 
 /** Joue scripts/suite-verte.mjs comme l'étape du workflow : un faux `gh` rend ces runs (ou `brut`, ou une panne). */
@@ -113,7 +113,7 @@ describe('L1305 — suite-verte.mjs : la suite n’est sautée que sur preuve', 
     const r = controle(dir, [vert(code)]);
     expect(r.sortie).toBe('verte=true\n');
     expect(r.texte).toContain(`le run 4242 de tests.yml est vert sur ${code}, même contenu de code que v1.0.1`);
-    expect(r.appel()).toBe('api repos/acme/outil/actions/workflows/tests.yml/runs?branch=main&status=success&per_page=100');
+    expect(r.appel()).toBe('api repos/acme/outil/actions/workflows/tests.yml/runs?branch=main&per_page=100');
   });
 
   it('un octet de code changé depuis le run vert : suite jouée, le fichier est nommé', () => {
@@ -142,14 +142,36 @@ describe('L1305 — suite-verte.mjs : la suite n’est sautée que sur preuve', 
     expect(controle(dir, [vert(code, plus)]).sortie).toBe('verte=false\n');
   });
 
-  it('sans le tag de la version sur HEAD (un push ordinaire de main) : suite jouée', () => {
-    const { dir, code, version } = depot();
+  it('sans le tag de la version sur HEAD, un écart de version seul : suite jouée', () => {
+    const { dir, code } = depot();
     git(dir, 'tag', '-d', 'v1.0.1');
-    const r = controle(dir, [vert(code), vert(version)]);
+    const r = controle(dir, [vert(code)]);
     expect(r.sortie).toBe('verte=false\n');
-    expect(r.texte).toContain('HEAD ne porte pas le tag v1.0.1');
+    expect(r.texte).toMatch(/HEAD ne porte pas le tag v1\.0\.1.*diffère par /);
     git(dir, 'tag', 'v1.0.1', code); // le tag existe, sur un autre commit
     expect(controle(dir, [vert(code)]).sortie).toBe('verte=false\n');
+  });
+
+  it('commits de plan seuls poussés sur main après un run vert : suite non rejouée, sans tag ; un octet de code ou un fichier de version : jouée', () => {
+    const { dir, version } = depot();
+    git(dir, 'tag', '-d', 'v1.0.1');
+    ecrire(dir, { '.cadence/raf.yaml': 'lots: [1]\n' }, 'plan: a');
+    ecrire(dir, { '.cadence/raf.yaml': 'lots: [1, 2]\n', '.cadence/demandes/D-1.json': '{}\n' }, 'plan: b');
+    expect(controle(dir, [vert(version)]).sortie).toBe('verte=true\n');
+    ecrire(dir, { 'CHANGELOG.md': 'c\n' }, 'docs: changelog');
+    expect(controle(dir, [vert(version)]).sortie).toBe('verte=false\n');
+    git(dir, 'reset', '-q', '--hard', 'HEAD^');
+    ecrire(dir, { 'src/a.ts': 'export const a = 3;\n' }, 'fix: a');
+    expect(controle(dir, [vert(version)]).sortie).toBe('verte=false\n');
+  });
+
+  it.each<[string, Partial<RunApi>, string]>([
+    ['rouge', { conclusion: 'failure' }, 'false'], ['hors délai', { conclusion: 'timed_out' }, 'false'],
+    ['rejoué, en cours', { status: 'in_progress', conclusion: null, run_attempt: 2 }, 'false'],
+    ['annulé', { conclusion: 'cancelled' }, 'true'], ['en cours, premier essai', { status: 'in_progress', conclusion: null, run_attempt: 1 }, 'true'],
+  ])('un run plus récent du même code, %s, devant un run vert', (_n, plus, verte) => {
+    const { dir, code, version } = depot();
+    expect(controle(dir, [vert(version, { id: 4243, ...plus }), vert(code)]).sortie).toBe(`verte=${verte}\n`);
   });
 
   it('API en panne, réponse illisible, environnement incomplet : suite jouée, la cause en avertissement, jamais un échec de l’étape', () => {

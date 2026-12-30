@@ -1,6 +1,6 @@
 # La suite sur le runner GitHub, sans rien publier : même image, même identité git et même npm ci que le job de publish.yml. Node 24 (celui de publish.yml)
 # à chaque push sur main (L446) ou une branche diag/** ; Node 22 (le minimal, engines.node) sur un tag v* seulement, où publish.yml appelle ce workflow
-# (workflow_call) et attend son vert avant npm, et avec Node 24 dans un lancement à la main (workflow_dispatch) (L1305). `cadence release` exige ce run vert sur
+# (workflow_call) et attend son vert avant npm, et avec Node 24 dans un lancement à la main (workflow_dispatch) d'une branche ; à la main sur un tag, Node 22 seul (L1305). `cadence release` exige ce run vert sur
 # le code qu'elle publie (src/release/release-ci-main.ts). Chaque run part d'un checkout neuf, sans fichier non suivi, ce que les arbres locaux et les copies de la porte ne sont jamais.
 name: tests
 
@@ -115,8 +115,8 @@ jobs:
           echo "Cliquet contre ${AVANT:-la base seule, sans commit plus ancien}"
           npm run qualite -- ${AVANT:+--contre "$AVANT" --plage}
 
-      # L1305 : le commit de version poussé sur main n'a que ses fichiers de version de plus que le commit de code que la CI a déjà joué en entier ; la suite n'y est
-      # pas rejouée, sur preuve seulement (scripts/suite-verte.mjs) : HEAD porte son tag v*, et un run vert de ce workflow a le même contenu de code. Tout autre
+      # L1305 : des commits de plan seuls, ou le commit de version tagué, poussés sur main n'ont pas d'autre code que celui que la CI a déjà joué en entier ; la suite n'y est
+      # pas rejouée, sur preuve seulement (scripts/suite-verte.mjs) : le dernier run concluant de ce workflow sur le même contenu est vert. Tout autre
       # push la joue ; sur un tag (Node 22) et à la main, elle l'est toujours. Dans le doute (API en panne), elle est jouée.
       - name: La suite est-elle déjà verte sur ce code
         id: suite

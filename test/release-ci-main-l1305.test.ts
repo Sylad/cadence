@@ -38,7 +38,7 @@ function projet(workflows: Record<string, string> = { 'tests.yml': TESTS_YML }) 
   return { dir, code };
 }
 
-interface Run { headSha: string; headBranch: string; status: string; conclusion: string; createdAt: string; databaseId: number }
+interface Run { headSha: string; headBranch: string; status: string; conclusion: string; createdAt: string; databaseId: number; attempt?: number }
 const unRun = (headSha: string, plus: Partial<Run> = {}): Run =>
   ({ headSha, headBranch: 'main', status: 'completed', conclusion: 'success', createdAt: '2026-12-02T17:04:00Z', databaseId: 4242, ...plus });
 
@@ -60,7 +60,7 @@ describe('L1305 — la CI de main, état par état', () => {
     const { dir, code } = projet();
     const g = faux([unRun(code)]);
     expect(exigerCI(dir, g, '1.2.4')).toBe(`CI de main verte : tests.yml (run 4242, commit ${code.slice(0, 7)})`);
-    expect(g.appels).toEqual(['run list --workflow tests.yml --branch main --limit 100 --json headSha,headBranch,status,conclusion,createdAt,databaseId']);
+    expect(g.appels).toEqual(['run list --workflow tests.yml --branch main --limit 100 --json headSha,headBranch,status,conclusion,createdAt,databaseId,attempt']);
   });
 
   it.each<[string, Partial<Run>, string]>([
@@ -97,6 +97,27 @@ describe('L1305 — la CI de main, état par état', () => {
     expect(refus(dir, faux([unRun(code, { databaseId: 1, conclusion: 'failure' }), unRun(code, apres)]))).toContain('ACCEPTÉ');
   });
 
+  it.each<[string, Partial<Run>, Partial<Run>, string]>([
+    ['rouge puis un second run en cours', { conclusion: 'failure' }, { status: 'in_progress', conclusion: '' }, 'CI de main rouge'],
+    ['rouge puis un second run annulé', { conclusion: 'failure' }, { conclusion: 'cancelled' }, 'CI de main rouge'],
+    ['vert puis un second run annulé', {}, { conclusion: 'cancelled' }, 'ACCEPTÉ'],
+    ['vert puis un second run en cours', {}, { status: 'in_progress', conclusion: '' }, 'ACCEPTÉ'],
+  ])('%s sur le même commit : le dernier run qui conclut décide, un parent vert n’y change rien', (_n, premier, second, attendu) => {
+    const { dir, code } = projet();
+    const plan = ecrire(dir, { '.cadence/raf.yaml': 'lots: []\n' }, 'plan: x');
+    const runs = [unRun(code), unRun(plan, { ...premier, databaseId: 1 }), unRun(plan, { ...second, createdAt: '2026-12-02T18:00:00Z', databaseId: 2 })];
+    expect(refus(dir, faux(runs))).toContain(attendu);
+  });
+
+  it.each<[string, Partial<Run>, string]>([
+    ['rejoué, en cours', { status: 'in_progress', conclusion: '' }, 'CI de main en cours'], ['rejoué puis annulé', { conclusion: 'cancelled' }, 'CI de main annulée'],
+  ])('run %s (attempt 2) : sa première conclusion n’est plus lisible, un parent vert ne la remplace pas', (_n, plus, attendu) => {
+    const { dir, code } = projet();
+    const plan = ecrire(dir, { '.cadence/raf.yaml': 'lots: []\n' }, 'plan: x');
+    expect(refus(dir, faux([unRun(code), unRun(plan, { ...plus, attempt: 2 })]))).toContain(attendu);
+    expect(refus(dir, faux([unRun(code), unRun(plan, { ...plus, attempt: 1 })]))).toContain('ACCEPTÉ');
+  });
+
   it.each([[['--branch']], [['--branch', '--commit']]])('L1028 : %s rend [] à tort, le run est trouvé par la liste sans filtre', (vide) => {
     const { dir, code } = projet();
     expect(refus(dir, faux([unRun(code)], vide))).toContain('ACCEPTÉ');
@@ -120,6 +141,22 @@ describe('L1305 — le commit de code publié', () => {
     expect(refus(dir, faux([unRun(plan, { status: 'queued', conclusion: '' })]))).toContain('en cours');
   });
 
+  it('un état réel sur un parent passe avant l’absence sur HEAD : le run à attendre est nommé', () => {
+    const { dir, code } = projet();
+    ecrire(dir, { '.cadence/raf.yaml': 'lots: []\n' }, 'plan: x');
+    expect(refus(dir, faux([unRun(code, { status: 'in_progress', conclusion: '' })]))).toContain(`CI de main en cours sur ${code.slice(0, 7)}`);
+  });
+
+  it('un commit fusionné, même code, hors des premiers parents : son run ne vaut pas pour main', () => {
+    const { dir } = projet();
+    git(dir, 'checkout', '-q', '-b', 'cote');
+    const cote = ecrire(dir, { '.cadence/raf.yaml': 'lots: [1]\n' }, 'plan: cote');
+    git(dir, 'checkout', '-q', 'main');
+    ecrire(dir, { '.cadence/connaissances.md': 'x\n' }, 'plan: main');
+    git(dir, 'merge', '-q', '--no-ff', '-m', 'merge', 'cote');
+    expect(refus(dir, faux([unRun(cote)]))).toContain('CI de main absente');
+  });
+
   it('le plan rangé ailleurs est lu par le chemin que la commande donne', () => {
     const { dir, code } = projet();
     ecrire(dir, { 'docs/raf/raf.yaml': 'lots: []\n' }, 'plan: x');
@@ -135,6 +172,7 @@ describe('L1305 — les workflows exigés', () => {
     ['branche main', on('  push:\n    branches: [main]\n'), true], ['autre branche', on("  push:\n    branches: ['diag/**']\n"), false], ['motif', on("  push:\n    branches: ['ma*']\n"), true],
     ['exclue', on("  push:\n    branches: ['**', '!main']\n"), false], ['branches-ignore', on('  push:\n    branches-ignore: [main]\n'), false],
     ['tags seuls', on("  push:\n    tags: ['v*']\n"), false], ['filtre paths', on('  push:\n    paths: [src/**]\n'), false],
+    ['filtre paths-ignore', on('  push:\n    paths-ignore: [docs/**]\n'), false],
   ])('%s', (_n, texte, exige) => {
     expect(workflowsDeBranche(projet({ 'x.yml': texte }).dir, 'main')).toEqual(exige ? ['x.yml'] : []);
   });
@@ -147,6 +185,50 @@ describe('L1305 — les workflows exigés', () => {
     mkdirSync(join(sans.dir, '.github/workflows'), { recursive: true });
     writeFileSync(join(sans.dir, '.github/workflows/brouillon.yml'), 'on: push\n');
     expect(refus(sans.dir, faux([]))).toContain('ACCEPTÉ CI de main : aucun workflow de .github/workflows ne part au push de cette branche');
+  });
+
+  it('depuis une branche que la CI ne joue pas : c’est la CI de main qui est exigée, jamais « rien à exiger »', () => {
+    const { dir, code } = projet();
+    git(dir, 'checkout', '-q', '-b', 'release-x');
+    const r = refus(dir, faux([]));
+    expect(r).toContain('CI de main absente');
+    expect(r).toContain('git push origin HEAD:main');
+    expect(refus(dir, faux([unRun(code)]))).toContain('ACCEPTÉ CI de main verte');
+    expect(refus(dir, faux([unRun(code, { headBranch: 'release-x' })]))).toContain('CI de main absente');
+  });
+
+  it('une branche jouée par un seul des workflows de main : l’autre est exigé sur main', () => {
+    const { dir, code } = projet({ 'lint.yml': 'on: push\n', 'tests.yml': TESTS_YML });
+    git(dir, 'checkout', '-q', '-b', 'release-x');
+    expect(refus(dir, faux([unRun(code, { headBranch: 'release-x' })]))).toContain('CI de main absente');
+    expect(refus(dir, faux([unRun(code, { headBranch: 'release-x' }), unRun(code)]))).toContain('ACCEPTÉ CI de release-x et main verte');
+  });
+
+  it('la branche principale est celle que dit origin/HEAD, sinon main, sinon master', () => {
+    const { dir } = projet({ 'x.yml': 'on:\n  push:\n    branches: [tronc, master]\n' });
+    git(dir, 'checkout', '-q', '-b', 'release-x');
+    expect(refus(dir, faux([]))).toContain('rien à exiger');
+    git(dir, 'branch', '-m', 'main', 'master');
+    expect(refus(dir, faux([]))).toContain('CI de master absente');
+    git(dir, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/tronc');
+    expect(refus(dir, faux([]))).toContain('CI de tronc absente');
+  });
+
+  it('CI absente d’un workflow sans workflow_dispatch : le conseil est un commit vide, que la garde accepte une fois vert', () => {
+    const { dir } = projet({ 'x.yml': 'on: push\n' });
+    const r = refus(dir, faux([]));
+    expect(r).not.toContain('gh workflow run');
+    const conseil = /sinon lancer la CI \((.*) && git push origin main\)/.exec(r)![1]!;
+    execFileSync('sh', ['-c', conseil], { cwd: dir });
+    expect(refus(dir, faux([unRun(git(dir, 'rev-parse', 'HEAD'))]))).toContain('ACCEPTÉ');
+  });
+
+  it('git en panne : HEAD illisible, sans accuser l’accès à GitHub', () => {
+    const vide = gitRepo(); // aucun commit : HEAD ne mène nulle part
+    const r = refus(vide, faux([]));
+    expect(r).toContain('HEAD illisible');
+    expect(r).not.toMatch(/gh auth|CI injoignable/);
+    expect(() => workflowsDeBranche(vide, 'main')).toThrow('HEAD illisible');
   });
 
   it('workflow illisible : refus qui nomme le fichier, sans accuser l’accès à GitHub', () => {
@@ -206,7 +288,7 @@ describe('L1305 — cadence release, la vraie commande', () => {
     const bin = tempDir();
     for (const o of ['git', 'node', 'npm', 'sh']) execFileSync('ln', ['-s', execFileSync('sh', ['-c', `command -v ${o}`], { encoding: 'utf8' }).trim(), join(bin, o)]);
     vi.stubEnv('PATH', bin);
-    expect(cli(dir, 'patch', '--dry-run').err).toContain('CI injoignable ou illisible : gh introuvable (https://cli.github.com)');
+    expect(cli(dir, 'patch', '--dry-run').err).toContain('CI injoignable ou illisible : gh introuvable (https://cli.github.com) ; installer gh, puis gh auth login');
   });
 });
 
@@ -259,5 +341,17 @@ describe('L1305 — la CI relue juste avant chaque effet', () => {
     expect(verte.texte).toContain('même contenu de code que HEAD');
     expect(appels.some((a) => a.startsWith('git push'))).toBe(true);
     expect(existsSync(join(dir, '.git'))).toBe(true);
+  });
+
+  it('tag déjà poussé : la reprise suit le run sans relire la CI de main, le tag est parti', () => {
+    const { dir, code } = projet();
+    expect(jouer(dir, ['patch'], bascule(() => code, 99), true).texte).toContain('CI de main verte');
+    const distant = tempDir();
+    git(distant, 'init', '-q', '--bare');
+    git(dir, 'remote', 'add', 'origin', distant);
+    git(dir, 'push', '-q', 'origin', 'main', 'v1.2.4');
+    const r = jouer(dir, [], bascule(() => code, 0), true);
+    expect(r.texte).toContain('reprise de 1.2.4');
+    expect(r.texte).not.toContain('CI de main');
   });
 });

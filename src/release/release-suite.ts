@@ -153,8 +153,8 @@ function indexDepuis(liste: Etape[], depuis: Depuis): number {
 }
 
 /** Le conseil de reprise après un rouge à l'étape `i` (0 = commit). */
-function reprise(e: Etape, tag: string, i: number, push: number): string {
-  if (e.retireTag) return `tag ${tag} retiré, la release n'a pas eu lieu ; le commit de version reste : corriger (un commit par-dessus, ou git commit --amend), puis cadence release --suite reprend au tag, posé sur HEAD (la correction comprise)`;
+function reprise(e: Etape, tag: string, i: number, push: number, branch: string): string {
+  if (e.retireTag) return `tag ${tag} retiré, la release n'a pas eu lieu ; le commit de version reste : corriger (un commit par-dessus, ou git commit --amend) ; si une CI est exigée, pousser la branche sans le tag (git push origin ${branch}) et attendre cette CI verte ; puis cadence release --suite reprend au tag, posé sur HEAD (la correction comprise)`;
   if (i === 0) return 'rien n\'est commité : corriger, puis cadence release --suite reprend au commit de version';
   if (i === push) {
     return `le tag ${tag} reste sur HEAD, pas poussé ; la porte et l'éval de ce commit sont vertes (notées) : corriger la cause (réseau, droits), puis cadence release --suite reprend au push sans les rejouer — si la branche distante a avancé (refus non-fast-forward), le rebase change le commit : git tag -d ${tag}, git pull --rebase, puis cadence release --suite reprend au tag et rejoue porte et éval`;
@@ -218,7 +218,7 @@ export function jouerSuite(
     out(`✗ étape ${i + 1} rouge : ${rouge}`);
     out(nonRetire
       ? `  le tag ${tag} n'a pas pu être retiré (git tag -d ${tag} en échec) : le retirer à la main (git tag -d ${tag}), corriger, puis cadence release --suite reprend au tag`
-      : `  ${reprise(e, tag, i, push)}`);
+      : `  ${reprise(e, tag, i, push, branch)}`);
     etape(`suite arrêtée à l'étape ${i + 1} (rouge)`);
     return 1;
   }

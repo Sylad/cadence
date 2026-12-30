@@ -39,9 +39,10 @@ const git = (depot, args) => {
 
 /**
  * Le premier fichier de code qui diffère entre les commits `a` et `b`, null quand ils ont le même contenu de code. Une panne de git ne prouve
- * rien : elle est rendue comme un écart. Un changement de mode (exécutable, lien) est du code.
+ * rien : elle est rendue comme un écart. Un changement de mode (exécutable, lien) est du code. `versions` à false : les fichiers de version aussi,
+ * seul le plan peut différer.
  */
-export function ecartDeCode(depot, a, b, plan = '.cadence/raf.yaml') {
+export function ecartDeCode(depot, a, b, plan = '.cadence/raf.yaml', versions = true) {
   const brut = git(depot, ['diff', '--raw', '--no-abbrev', '--no-renames', '--no-ext-diff', '-z', a, b, '--']);
   if (brut === null) return `git diff ${a} ${b} en échec`;
   const champs = brut.split('\0');
@@ -50,7 +51,7 @@ export function ecartDeCode(depot, a, b, plan = '.cadence/raf.yaml') {
     const f = champs[i + 1];
     if (estPlan(f, plan)) continue;
     if (statut === 'M' && mode !== `:${nouveau}`) return f;
-    if (!fichierDeVersion(f, statut === 'D')) return f;
+    if (!versions || !fichierDeVersion(f, statut === 'D')) return f;
     if (!estManifeste(f)) continue;
     const avant = statut === 'M' ? sansVersion(git(depot, ['show', `${a}:${f}`])) : null;
     if (avant === null || avant !== sansVersion(git(depot, ['show', `${b}:${f}`]))) return f;

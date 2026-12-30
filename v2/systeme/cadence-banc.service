@@ -14,8 +14,8 @@ Environment=PATH=/home/sylvain_ladoire/.nvm/versions/node/v22.22.3/bin:/home/syl
 ExecStartPre=/usr/bin/mkdir -p /home/sylvain_ladoire/bench-cadence
 ExecStartPre=/bin/bash -c 'command -v node >/dev/null || { m="node introuvable sur le PATH de l unité ; mettre à jour la ligne Environment=PATH de /etc/systemd/system/cadence-banc.service après une montée de version nvm"; { date -Is; echo "minuteur : $$m"; } > "$$HOME/bench-cadence/complet-refus.txt"; echo "cadence-banc : $$m" >&2; exit 1; }'
 ExecStartPre=/bin/bash -c 'c=$$(readlink -f "$$(command -v cadence2)"); case "$$c" in /home/sylvain_ladoire/projects/developpeur/cadence/v2/*) ;; *) m="cadence2 pointe sur « $$c » et non sur le checkout principal ; corriger : cd ~/projects/developpeur/cadence/v2 && npm run build && npm link"; { date -Is; echo "minuteur : $$m"; } > "$$HOME/bench-cadence/complet-refus.txt"; echo "cadence-banc : $$m" >&2; exit 1;; esac'
-# L975 (D-52, Sylvain du 30-11 : le banc a pris 29 % du quota sur 120 h) : le banc complet ne tourne plus le samedi ; seule la porte de publication
-# le demande (cadence2 bench verifier-publication, cadence release), une fois par version de v2. Le samedi, le minuteur joue le banc ciblé : les
+# L975 (D-52, Sylvain du 30-11 : le banc a pris 29 % du quota sur 120 h) : le banc complet ne tourne plus le samedi : il se lance à la main, et
+# aucune publication ne l'attend (L1305 ; cadence2 bench verifier-publication dit à la main s'il est à jour). Le samedi, le minuteur joue le banc ciblé : les
 # séquences que touche le diff de v2/ depuis la dernière publication, une répétition chacune ; rien quand le candidat n'a pas changé. Rouge, il
 # lève l'alerte de « bench statut » (hook de démarrage, tour du lead), comme le banc complet (docs/v2/banc.md).
 ExecStart=/bin/bash -c 'cadence2 bench cible >> "$HOME/bench-cadence/cible.log" 2>&1'

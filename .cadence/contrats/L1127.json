@@ -48,7 +48,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:475"
+        "preuve": "test/horloge-machine-l1127.test.ts:489"
       }
     },
     {
@@ -60,7 +60,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:172"
+        "preuve": "test/horloge-machine-l1127.test.ts:177"
       }
     },
     {
@@ -72,7 +72,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:481"
+        "preuve": "test/horloge-machine-l1127.test.ts:495"
       }
     },
     {
@@ -84,7 +84,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:183"
+        "preuve": "test/horloge-machine-l1127.test.ts:188"
       }
     },
     {
@@ -96,7 +96,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:481"
+        "preuve": "test/horloge-machine-l1127.test.ts:495"
       }
     },
     {
@@ -108,7 +108,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:475"
+        "preuve": "test/horloge-machine-l1127.test.ts:489"
       }
     },
     {
@@ -120,7 +120,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:199"
+        "preuve": "test/horloge-machine-l1127.test.ts:204"
       }
     },
     {
@@ -132,7 +132,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "tenu sauf une ligne : après git am --3way sur le main d'aujourd'hui, `node scripts/qualite.mjs --contre main` sortait rouge (v2/src/run/run.ts, cadence/max-len 1007 → 1011, dû au patch) ; l'import d'enBref est passé sur sa propre ligne (v2/src/run/run.ts:17), sans changement de comportement, sinon la porte build refusait le lot"
+        "raison": "tenu sauf une ligne : après git am --3way sur le main d'aujourd'hui, `node scripts/qualite.mjs --contre main` sortait rouge (v2/src/run/run.ts, cadence/max-len 1007 → 1011, dû au patch) ; l'import d'enBref est passé sur sa propre ligne (v2/src/run/run.ts:17), sans changement de comportement, sinon la porte build refusait le lot ; et, la porte complète étant rouge après la passe (3 tests), deux gestes de plus sans changement du produit : les 8 jugements de temps réel de test/horloge-machine-l1127.test.ts (venus du patch, refusés par la garde L1270 arrivée sur main depuis) réécrits en événements (minuteries simulées, `sleep` posé dans le PATH, saut comparé au saut — test/horloge-machine-l1127.test.ts:19), aucune exception ajoutée à la garde ; et la hausse d'office du module run (+5 lignes de v2/src/run/rejeu.ts venues du patch) dans v2/budget.json:4, comme le message du test de budget le prescrit"
       }
     },
     {
@@ -144,7 +144,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:169"
+        "preuve": "test/horloge-machine-l1127.test.ts:174"
       }
     },
     {
@@ -180,7 +180,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:199"
+        "preuve": "test/horloge-machine-l1127.test.ts:204"
       }
     },
     {
@@ -204,7 +204,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:169"
+        "preuve": "test/horloge-machine-l1127.test.ts:174"
       }
     },
     {
@@ -216,7 +216,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:169"
+        "preuve": "test/horloge-machine-l1127.test.ts:174"
       }
     },
     {
@@ -312,7 +312,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:475"
+        "preuve": "test/horloge-machine-l1127.test.ts:489"
       }
     },
     {
@@ -384,7 +384,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:475"
+        "preuve": "test/horloge-machine-l1127.test.ts:489"
       }
     },
     {
@@ -396,7 +396,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:481"
+        "preuve": "test/horloge-machine-l1127.test.ts:495"
       }
     },
     {
@@ -408,7 +408,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:481"
+        "preuve": "test/horloge-machine-l1127.test.ts:495"
       }
     },
     {
@@ -420,7 +420,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:203"
+        "preuve": "test/horloge-machine-l1127.test.ts:208"
       }
     },
     {
@@ -480,7 +480,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:183"
+        "preuve": "test/horloge-machine-l1127.test.ts:188"
       }
     },
     {
@@ -624,7 +624,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:183"
+        "preuve": "test/horloge-machine-l1127.test.ts:188"
       }
     },
     {
@@ -684,7 +684,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:475"
+        "preuve": "test/horloge-machine-l1127.test.ts:489"
       }
     },
     {
@@ -696,7 +696,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:183"
+        "preuve": "test/horloge-machine-l1127.test.ts:188"
       }
     },
     {
@@ -708,7 +708,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:179"
+        "preuve": "test/horloge-machine-l1127.test.ts:184"
       }
     },
     {
@@ -732,7 +732,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:475"
+        "preuve": "test/horloge-machine-l1127.test.ts:489"
       }
     },
     {
@@ -780,7 +780,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:479"
+        "preuve": "test/horloge-machine-l1127.test.ts:480"
       }
     },
     {
@@ -792,7 +792,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:183"
+        "preuve": "test/horloge-machine-l1127.test.ts:188"
       }
     },
     {
@@ -876,7 +876,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "test/horloge-machine-l1127.test.ts:201"
+        "preuve": "test/horloge-machine-l1127.test.ts:206"
       }
     }
   ],

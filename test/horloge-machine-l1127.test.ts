@@ -1,6 +1,6 @@
 // L1127 : une horloge de machine instable est nommée par la porte, avant les tests et à côté d'un rouge. Vécu (plan, L1127, 10-12) : sous WSL2, l'heure
 // murale de Big-Blue sautait de +2,4 s toutes les ~30 s, et un test de minuterie (alfred L8/t3) rendait la porte rouge sans défaut du code.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,6 +15,9 @@ import { fakeRemote, type FakeRemote } from './fake-ssh.js';
 import { cleanupTempDirs, gitRepo, tempDir, testPackage } from './helpers.js';
 
 afterEach(cleanupTempDirs);
+afterEach(() => { vi.useRealTimers(); });
+/** L1270 : l'attente d'une mesure se juge sous une horloge simulée (les minuteries seules : flux et promesses restent vrais), jamais par une durée mesurée. */
+const minuteriesSimulees = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
 /** Le saut vécu sur Big-Blue le 10-12. */
 const VECU = 2400;
@@ -68,13 +71,15 @@ describe('L1127 — la veille de cette machine (le vrai fil)', () => {
   });
 
   it('l\'horloge de cette machine, stable ou non : les sauts dits sont ceux que l\'heure murale a faits', () => {
-    const v = veillerHorloge(), ecart = () => Date.now() - performance.now();
+    // L1270 : jugé en événements, pas par un seuil sur une durée : le saut que la mesure du produit voit ici (une mesure préemptée est reprise, 0 :
+    // horloge stable) est celui que la veille a dit, à 100 ms près comme plus haut.
+    const v = veillerHorloge(), ici = () => { for (;;) { const m = mesurer(() => Date.now(), () => performance.now()); if (m) return m; } };
     try {
       v.sauts();
-      const avant = ecart();
+      const debut = ici();
       spawnSync('sleep', ['1']);
       const dits = v.sauts().reduce((a, b) => a + b, 0);
-      expect(Math.abs(dits - (ecart() - avant))).toBeLessThan(SAUT_MIN_MS);
+      expect(Math.round(dits / 100)).toBe(Math.round(sautEntre(debut, ici()) / 100));
       expect(v.inconnu()).toBeNull();
     } finally { v.arreter(); }
   });
@@ -255,9 +260,7 @@ async function hote(ms: number, dansPath: string): Promise<string> {
   const fini = new Promise((r) => f.on('close', r));
   await Promise.race([attendre(ms), fini]);
   f.stdin.end();
-  const ferme = performance.now();
-  await fini; // la boucle tient la sortie : « close » attend sa fin
-  expect(performance.now() - ferme).toBeLessThan(5000);
+  await fini; // la boucle tient la sortie : « close » attend sa fin ; une boucle qui ne finirait pas avec son entrée n'arrive jamais ici (délai du test, L1270)
   expect(existsSync(dossier)).toBe(true); // finie sans attendre le retrait du worktree
   return s;
 }
@@ -349,10 +352,13 @@ describe.skipIf(!existsSync('/proc/uptime'))('revue L1127 — la mesure demandé
   it('horloge stable : la mesure demandée ne dit aucun saut, et rend vite', async () => {
     const bin = tempDir();
     fauxDate(bin);
-    const v = await veilleIci(bin), t = performance.now();
+    // L1270 : « vite » sans seuil de temps : un `sleep` posé dans le PATH tient le pas de la boucle à 10 s, au-delà des 2 s d'attente d'une mesure
+    // demandée ; une mesure qui attendrait le pas ne serait pas rendue, et l'horloge serait dite non surveillée.
+    writeFileSync(join(bin, 'sleep'), '#!/bin/sh\nPATH=/usr/bin:/bin exec sleep 10\n');
+    chmodSync(join(bin, 'sleep'), 0o755);
+    const v = await veilleIci(bin);
     try {
-      for (let i = 0; i < 5; i++) await v.mesurer!();
-      expect(performance.now() - t).toBeLessThan(1500);
+      for (let i = 0; i < 5; i++) { await v.mesurer!(); expect(v.inconnu(), `demande ${i + 1}`).toBeNull(); }
       expect([v.sauts(), v.inconnu()]).toEqual([[], null]);
     } finally { v.arreter(); }
   });
@@ -361,9 +367,13 @@ describe.skipIf(!existsSync('/proc/uptime'))('revue L1127 — la mesure demandé
     const demandes: string[] = [];
     let suivre = (_: string) => {};
     const v = await veilleHote((a) => { suivre = a.suivre; a.stdin.on('data', (d: Buffer) => demandes.push(d.toString())); a.suivre('veille\n'); return new Promise(() => {}); }, '"/x"');
-    const t = performance.now();
-    await v.mesurer!();
-    expect(performance.now() - t).toBeGreaterThan(1900);
+    minuteriesSimulees();
+    let rendue = false;
+    const attente = v.mesurer!().then(() => { rendue = true; });
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(rendue).toBe(false); // attendue jusqu'au bout des 2 s
+    await vi.advanceTimersByTimeAsync(1);
+    await attente;
     expect(demandes).toEqual(['1\n']);
     expect(suivreHorloge('verify --gate abc1234, hôte machine', v).rouge()).toContain('horloge de la machine non surveillée (l\'hôte n\'a pas rendu la mesure demandée en 2 s)');
     const suite = v.mesurer!();
@@ -374,22 +384,26 @@ describe.skipIf(!existsSync('/proc/uptime'))('revue L1127 — la mesure demandé
   });
 
   it('veille finie, ou hôte qui ne sait pas mesurer : rien n\'est demandé ni attendu', async () => {
-    const demandes: string[] = [], t = performance.now();
+    const demandes: string[] = [];
+    minuteriesSimulees(); // aucune minuterie n'avance : une attente ne finirait pas
     const finie = await veilleHote((a) => { a.stdin.on('data', (d: Buffer) => demandes.push(d.toString())); a.suivre('veille\n'); return Promise.resolve({ lost: true }); }, '"/x"');
     const sans = await veilleHote((a) => { a.stdin.on('data', (d: Buffer) => demandes.push(d.toString())); a.suivre('inconnu date sans millisecondes\n'); return new Promise(() => {}); }, '"/x"');
     await finie.mesurer!();
     await sans.mesurer!();
-    expect(performance.now() - t).toBeLessThan(1000);
+    expect(vi.getTimerCount()).toBe(0);
     expect(demandes).toEqual([]);
     expect([finie.inconnu(), sans.inconnu()]).toEqual(['connexion de la veille perdue', 'date sans millisecondes']);
   });
 
   it('une veille qui finit pendant l\'attente la termine', async () => {
     let finir = (_: { lost?: boolean }) => {};
-    const v = await veilleHote((a) => { a.suivre('veille\n'); return new Promise((r) => { finir = r; }); }, '"/x"'), t = performance.now();
-    setTimeout(() => finir({ lost: true }), 100);
-    await v.mesurer!();
-    expect(performance.now() - t).toBeLessThan(1500);
+    const v = await veilleHote((a) => { a.suivre('veille\n'); return new Promise((r) => { finir = r; }); }, '"/x"');
+    minuteriesSimulees();
+    const attente = v.mesurer!();
+    await vi.advanceTimersByTimeAsync(100);
+    finir({ lost: true });
+    await attente; // sans attendre les 2 s : aucune minuterie n'avance plus
+    expect(vi.getTimerCount()).toBe(0);
     expect(v.inconnu()).toBe('connexion de la veille perdue');
   });
 

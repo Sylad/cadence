@@ -14,6 +14,7 @@ import { lecteurDesPlaces, placesDe, placesDesReleves, placesDuMoteur, suiviDesP
 import { serveurSalle } from '../src/salle/salle-serveur.js';
 import { lecteurDePlans, runsTranches } from '../src/salle/salle-tranche.js';
 import type { Evenement, RunSalle, VueSalle } from '../src/salle/salle-types.js';
+import { entreeDuLot } from './changelog-section.js';
 import { tempDir } from './helpers.js';
 import { etatRun, projet, runDistant } from './salle-helpers.js';
 import { AVEC_CHROME, pageDeVues } from './salle-navigateur.js';
@@ -508,6 +509,16 @@ describe('seconde revue de L1297 : la question d’un lot clos le jour même', (
     const q = { statut: 'attend', raison: 'question posée', projet: 'cadence', lot: 'L1126/t1', posee: new Date(2026, 11, 11, 9).toISOString() } as RunSalle;
     const tranchees = [11, 12].map((j) => runsTranches([{ ...q, dernier: q.posee! }], [join(dossier(), 'cadence')], () => lire(d), new Date(2026, 11, j, 18))[0]!.tranche);
     expect(tranchees).toEqual([undefined, 'lot clos le 11-12']);
+  });
+});
+
+describe('seconde revue de L1297 : la doc ne prête pas aux barres des projets les intégrations', () => {
+  const racine = join(import.meta.dirname, '..'), texte = (f: string) => readFileSync(join(racine, f), 'utf8').replace(/\s+/g, ' ');
+  it('les barres dessinent les commits de 30 jours ; ni la doc ni le journal des changements ne leur font compter des intégrations', () => {
+    expect(texte('templates/salle/salle.js')).toContain('(p.commits30 ?? 0) / max');
+    expect(texte('templates/salle/salle.js')).not.toMatch(/p\.integresAujourdhui[^;]*class="bar"/);
+    for (const t of [texte('docs/salle.md'), entreeDuLot(racine, 'L1297').replace(/\s+/g, ' ')]) expect(t).not.toMatch(/bars of the projects count/);
+    expect(texte('docs/salle.md')).toContain('the `integresAujourdhui` of each project in the view counts the runs the same way');
   });
 });
 

@@ -323,7 +323,7 @@ machines are two lines: a line read through several machines counts once only wh
   (live runs only: a stopped run is not in the sky), launched today, integrated today, reviews today. « Intégrés seuls » counts what
   reached the main branch (L1297): each `INTÉGRÉ…` line of the day, and each run integrated on the main branch (`origin/HEAD`, else
   `main` or `master`) that no such line names. A run carried to the branch of its lot does not count, nor one whose state does not
-  say its branch (a machine with an older version); the bars of the projects count the runs the same way. « Today » starts at local
+  say its branch (a machine with an older version); the `integresAujourdhui` of each project in the view counts the runs the same way. « Today » starts at local
   midnight; a run or a line seen by two machines or two sources counts once.
   Under the subtitle, the day's counter of the projects folder (L1186, D-70): the line of [`cadence lead jour`](lead.md#lead-jour),
   the same as the cadence-hud band, run in a child process (counting 27 projects takes about 5 s of git, the page is never held

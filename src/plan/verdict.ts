@@ -76,8 +76,8 @@ export function poserVerdict(doc: Document, lot: YAMLMap, cle: 'review' | 'ux', 
 const dit = (quoi: string, v: Verdict): string => `${quoi} ${v.date} « ${v.verdict} »${v.commit ? ` (commit ${v.commit.slice(0, 7)})` : ''}`;
 
 /**
- * L1290 : ce qu'un lot récurrent garde en note de son passage clos — chaque revue et revue UX (les remplacées d'abord), la livraison, l'acquittement de
- * doc ; précédé de « : », vide quand le passage n'a rien de tout cela.
+ * L1290 : ce qu'un lot récurrent garde de son passage clos, dans le champ `pass:` de la note datée (jamais dans son texte, que d'autres commandes
+ * lisent par motif) — chaque revue et revue UX (les remplacées d'abord), la livraison, l'acquittement de doc ; vide quand le passage n'a rien de cela.
  */
 export function passText(lot: Lot): string {
   const parts = [
@@ -86,5 +86,5 @@ export function passText(lot: Lot): string {
     ...(lot.delivered ? [`livré le ${lot.delivered.date} (${lot.delivered.sha.slice(0, 7)})`] : []),
     ...(lot.docsOk ? [`doc acquittée le ${lot.docsOk.date} : ${lot.docsOk.reason}`] : []),
   ];
-  return parts.length ? ` : ${parts.join(' ; ')}` : '';
+  return parts.join(' ; ');
 }

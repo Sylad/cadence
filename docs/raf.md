@@ -429,16 +429,23 @@ is done. On 2026-11-17, seven monthly updates were closed by `raf done`: they st
 - **Not due**: the lot is `todo`, listed under « Récurrent » only; `cadence suivant`, `lead tour` and the engine never propose it.
 - **Due**: it is ready like any other lot (`after:`, `apres:`, `gate:` and `uses:` still hold it), so `cadence suivant`, the tour and the engine draw it, and
   `lead tour` says it: `⚠ cadence · 1 récurrent(s) échu(s) à refaire : L746 <titre> (dû depuis 14 j)` (`due` of the row in `--json`).
+- **A lot `after:` a recurring lot** waits while that lot's pass is to do (due, or started); once the pass is ended and until the next due date, it is ready.
 - **`raf start <id>`** opens the pass (also ahead of time); a run treats it as an ordinary lot.
 - **`raf done <id>`** ends the pass, with the same checks as for any lot (review, open sub-tasks, bench…): the lot is `todo` again, `last:` is the day,
-  `started:`, `review:`, `ux:`, the delivery and the sub-tasks' states are cleared, and a dated note keeps what the pass had (review verdict, delivery). It
-  prints `L746 → todo, passage du 2026-12-30 fait — prochain dans 30 j`. A second `raf done` with no work since is refused (`--force` to do it anyway).
+  `started:`, `review:`, `ux:`, the delivery and the sub-tasks' states are cleared, and a dated note keeps what the pass had: its text is always
+  `passage du 2026-12-30 terminé`, and the review verdicts and the delivery go in its `pass:` key, which `raf show` prints after the text and which is never
+  read as the lot's own state (a verdict quoting « à décider » does not make the lot wait for a decision). It
+  prints `L746 → todo, passage du 2026-12-30 fait — prochain dans 30 j`. A second `raf done` the same day is refused, unless a new pass was opened by
+  `raf start` and has work (`--force` to do it anyway).
 - `passed: { at, commits }`, written by `raf done`, bounds the ended pass: the commits and the runs before it are no longer counted in the review, the push
   guard or the engine of the next one. Commits a `--force` closed without a compliant review stay to be reviewed in the next pass. Dates are those the
   commits were authored: an amended commit keeps the date of its first version, and one written before `raf done` but integrated after it is of the ended pass.
-- **Delivery**: commits written after `raf done` and before the next due date (or the next `raf start`) are delivered like those of a `done` lot; later ones
-  are work of the next pass, which blocks until reviewed. A pass delivered after its `raf done` gets the note `passage du 2026-12-30 livré le …` and
-  `passed.delivered`, never `delivered:`, since the lot is to do again.
+- **Commits after `raf done`**: a commit that cites the lot after its pass ended and before the next one opens (the next due date, `last:` + `every`, or the
+  day of the next `raf start`) is a follow-up of the ended pass: it does not put the lot back in progress, does not hold a lot drawn after it, and is not
+  counted in the review of the next pass. From the due date on, or once `raf start` is done, a commit is work of the current pass.
+- **Delivery**: those follow-up commits are delivered like those of a `done` lot; commits of the current pass block until reviewed.
+  A pass delivered after its `raf done` gets the note `passage du 2026-12-30 livré le …` and `passed.delivered`, never `delivered:`, since the lot is
+  to do again.
 - **What waits for the lot** (`gate:`, an open issue it cites, the unpublished lots) takes a pass done as `done`.
 - **`raf drop <id>`** is the only way to stop the recurrence.
 - **Counts** (progress of the tour, panel, `cadence projets`) leave recurring lots out, in whatever state.

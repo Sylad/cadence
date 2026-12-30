@@ -8128,6 +8128,7 @@ lots:
     notes:
       - { date: 2026-12-18, text: "Issue Sylad/cadence#95 (pro, 18-12 15 h 48). Critères d'acceptation : (1) un run qui passe en attente de quota (« limite de 5 h : attente de la remise à zéro ») reste compté dans les places de sa machine pour cadence moteur passe (registre et --liste) ; (2) tant qu'un run du moteur attend le quota, la passe ne lance rien et l'écrit au journal (« quota : aucun lancement jusqu'à HH:MM ») ; (3) à la remise à zéro, les reprises ne dépassent pas places ni lancement.seuils : au-delà, elles attendent leur tour ; (4) cout_usd et etat d'un run tué pendant l'attente ne restent pas 0 / en-cours (voir #89) ; (5) tests qui rejouent la séquence de l'issue (12 passes, 2 places, mur à 12:02, reset 12:50). Mesure : 0 lancement pendant un mur de quota. fichiers : src/lead/moteur*.ts, src/run/, test/" }
       - { date: 2026-12-30, text: "Décision du lead (30-12 06 h) : les 3 recommandations du run sont suivies, toutes réversibles. (1) Un run tué pendant la session REPRISE après le quota relève de #89, hors de ce lot. (2) Le tour de reprise reste limité à la machine « etat: registre » ; machines distantes = lot à part si le cas se présente. (3) Un tour non jugé laisse le run reprendre (source : règle D-108 « on perd rien, quoi qu'il se passe autour »)." }
+      - { date: 2026-12-30, text: "Arbitrage du lead (30-12 06 h 45) : réduit aux machines « etat: registre » (critères 2 et 3 de la note du lot limités à elles) ; une machine à commande « etat » illisible garde le mur déjà noté ; relecture et seuils des machines à commande = lot à part" }
   - id: L1251
     title: "#96 (pro, D-99 « faut blinder ça ») : un lot de maquette (screen: page, spec, maquette) ne se ferme plus sans lot de construction pour chaque zone ou changement qu'il montre — raf done refuse tant que cadence ref coverage (ou l'inventaire de la maquette) a un élément sans lot ni exclusion écrite ; vécu pro : 5 changements, 2 construits, oubli vu 1,5 j après"
     status: todo
@@ -8256,6 +8257,7 @@ lots:
     created: 2026-12-19
     notes:
       - { date: 2026-12-30, text: "Décision du lead (30-12 06 h) : accepté. Un fichier chargé par glob ou par chemin calculé n'est vu qu'à la porte de livraison, qui joue la suite complète (source : filet prévu par L838)." }
+      - { date: 2026-12-30, text: "Arbitrage du lead (30-12 06 h 45) : réduit au cas mesuré du ticket #98 : seul un fichier de TEST supprimé que rien n'importe ni ne cite évite la suite complète ; toute autre suppression la joue, comme sur main ; le choix des lecteurs sort du lot" }
   - id: L1266
     title: "#99 (pro) : cadence run — un commit de .cadence/connaissances.md seul, ou avec le plan, sur la branche de base ne fait plus rejouer la porte (3 portes, environ 17 min chez le pro) : dePlan le compte comme un commit de plan, comme .cadence/raf.yaml. Un commit qui touche aussi un autre fichier la rejoue toujours."
     status: todo
@@ -8284,6 +8286,7 @@ lots:
     created: 2026-12-19
     notes:
       - { date: 2026-12-29, text: "29-12, décision du lead (question du run du 19-12 17 h 04) : oui, release.porteDuClone se décommente après la publication de la version qui porte L1269, comme le recommande le run (réversible, source : la note du run)" }
+      - { date: 2026-12-30, text: "Arbitrage du lead (30-12 06 h 45) : la passe du 19-12 n'avait rien corrigé (patch refusé rendu tel quel) ; les deux majeurs restent à corriger, la passe ne compte pas comme un refus" }
   - id: L1270
     title: "Tests qui dépendent de la vitesse de la machine : 14 passages rouges sur 49 de la CI de main (gh run 50484571859, 50361875048, 50303120027, 50111500176, 48866797244) — salle-rayures-l1210 (écart < 60), salle-moteur-l1126 (part de processeur < 0,02), golden-master-l1032 (délai 120 s), sauvegarde-run-l1227 (minuteur 2 s), run-rejeu-rpc-l1024 (cause à établir) ; plus une garde qui refuse un nouveau test jugeant un temps réel ou une part de processeur (D-113)"
     status: todo
@@ -8362,6 +8365,11 @@ lots:
     created: 2026-12-30
   - id: L1283
     title: "CI de main rouge (gh run 50509022886, be78f8c, 19-12) : test/golden-master-l1032.test.ts « R9 — chaque cas a s… » dépasse son délai de 120 s sur le runner GitHub — sorti du périmètre de L1270 le 19-12. Critères : 1) durée mesurée du test en local et en CI (avant/après) ; 2) le test passe sous le délai en CI sur 3 passages, sans relever le délai au-delà de la durée mesurée × 2 ; 3) si des cas sont lents par nature, ils sont regroupés ou parallélisés, pas sautés"
+    status: todo
+    estimate: 1
+    created: 2026-12-30
+  - id: L1284
+    title: "Moteur et mur de quota, machines à commande « etat » : relire leur état avant chaque lancement et leur appliquer lancement.seuils à la reprise. Scénarios : défauts 2 et 3 de la revue de L1250 du 30-12 (deux lots partis pendant le mur, deux reprises pour une place)"
     status: todo
     estimate: 1
     created: 2026-12-30

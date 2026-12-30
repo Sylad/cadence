@@ -1,5 +1,4 @@
 # Connaissances du projet
-- Le plan complet de L1275 figure dans `main:.cadence/raf.yaml:8324`, alors que `raf show L1275` échoue dans la branche du lot. (L1275, 2026-12-30)
 - `rebaserDisjoint` compte les commits avec `rev-list`, mais détermine `plan_seul` sur le diff net entre les deux têtes (run.ts:339-343). (L1266, 2026-12-30)
 - après un rebase disjoint, `etapeApresAvance` peut activer la sélection ciblée même sans `run.fastGate` déclaré. (L1265, 2026-12-30)
 - `tagPousse` (src/repo/tenue.ts:41) est vrai dès que la branche est poussée, même si l'étiquette est restée locale ; seul `tagPublie` (src/repo/gel-release.ts:109) interroge le remote. (L1269, 2026-12-30)
@@ -41,3 +40,4 @@
 - `test/probe-L539-bords.test.ts` et `test/probe-L485-bords.test.ts` jouent le cliquet sur le dépôt entier : les 665 tests de la salle peuvent être verts et la porte rouge. (L1297, 2026-12-30)
 - pour dater une relance GitHub, la garde utilise `startedAt` et le workflow `run_started_at` ; la date de création reste celle du premier essai. (L1305, 2026-12-30)
 - `test/helpers.ts:204` fournit déjà `isRunning`, qui distingue les zombies et traite l’absence de `/proc`. (L1318, 2026-12-30)
+- les tests L936 supposent un TMPDIR sans CLAUDE.md parent, ce qui explique les trois échecs locaux sur 53 tests ciblés après adaptation des entrées-sorties au sandbox. (L1312, 2026-12-30)

@@ -1,7 +1,7 @@
 // L1234, note du plan du 18-12 (commentaire du pro sur #91, vécu L284) : un `cadence run --fond` rendu au plafond de coût du lot dès son lancement
 // répondait « lancé en arrière-plan », code 0 ; le refus n'allait qu'au journal du run détaché (58 min de place vide). Le lanceur le lit avant de se
 // détacher : le refus s'écrit au terminal, code non nul, et rien n'est détaché.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cmdRun } from '../src/run/cli.js';
@@ -43,6 +43,17 @@ describe('L1234 : cadence run --fond refusé au plafond de coût du lot', () => 
     expect(dit).toContain(`cadence run ${rendu[0].id} : plafond-cout · 0 s · 0.00 $`);
     expect(rendu[0]).toMatchObject({ cout_usd: 0, plafond: { cumul_usd: 0.2, plafond_usd: 0.15, au_lancement: true } });
     expect(existsSync(rendu[0].worktree)).toBe(false);
+  });
+
+  it('L1276 : --fond dit au terminal le mot de la demande sans document joint et son --piece, pas au seul journal', async () => {
+    const repo = lotEscalade('0.15'), t = ioTest(repo);
+    writeFileSync(join(repo, 'cadence.yaml'), `${readFileSync(join(repo, 'cadence.yaml'), 'utf8')}references:\n  run:\n    - { mots: [worktree], docs: [carte.md] }\n`);
+    writeFileSync(join(repo, 'carte.md'), '# carte\n');
+    mkdirSync(join(repo, '.cadence'), { recursive: true });
+    writeFileSync(join(repo, '.cadence', 'raf.yaml'), 'version: 1\nproject: x\nprefix: L\nlots:\n  - { id: L1, title: Un bouton, status: doing }\n');
+    await cmdRun(['projet et worktree homonyme', '--lot', 'L1', '--fond'], t.io, fauxClaude([], []));
+    expect(t.l.join('\n')).toContain('cadence run : mot de la demande absent du lot, document non joint (pour le joindre, relancer avec) : « worktree » → --piece carte.md');
+    expect(journaux(repo)).toEqual([]);
   });
 
   it('sous le plafond : rendreAuPlafond ne rend rien, n\'écrit ni état ni ligne (le lanceur se détache comme avant)', () => {

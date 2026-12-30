@@ -289,7 +289,8 @@ the command is part of the identity, so pointing it at another ruleset is refuse
   such as `2>&1`, `>&2` or `&>/dev/null` as a redirection, never as a command separator). When the request or the
   plan's lot cites `cadence analyse`, the `analyse:` key or « analyse statique », this page is attached to the run as a
   piece to read before writing; a repository that declares `analyse:` gets the command named in the brief, without the piece, and so does a request or lot that already gives the exact command
-  (`cadence analyse --init`, `--contre main`, `--outil eslint`; L1276) — the bare command or a placeholder (`--contre <ref>`) does not.
+  (`cadence analyse --init`, `--contre main`, `--outil eslint`; L1276) — the bare command or a placeholder (`--contre <ref>`) does not, nor does
+  one next to `--ecrire` or `--migrer`. The brief then says where this page is, to read if needed.
 - **The CI**: `npx cadence analyse --contre <the commit before the push>` (full-depth checkout), after the build — the
   [CI recipe](#the-ci-recipe) below, never `--contre origin/main`.
 - **The weekly measure**: each lowering is a commit of `.cadence/analyse/`; `git log -p -- .cadence/analyse/` shows the

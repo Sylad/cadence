@@ -113,7 +113,7 @@ When you pick `alpha:L1`, the lead runs it with `cadence run`. You can do it you
 cd alpha && raf start L1 && cadence run "what L1 must do, in your words" --lot L1 --fond
 ```
 
-If another run already holds the branch, `raf start` is queued and applied when that run ends; meanwhile the tour and `raf now` still show the lot in progress, and its `uses:` resources stay held (same for the `--lot` of any live run). One Opus session does the lot in a worktree next to the project (`../.cadence-run/`), then the gate of `cadence.yaml` runs once and the work lands on your branch by fast-forward; nothing is pushed. `cadence run --liste` shows where it is; a question stops it until `cadence run --reponse <id> "…"`. When the request names references (a `--piece`, a word of `references.run` in `cadence.yaml`), the session reads them in full before writing ([cadence run](v2/2026-11-09-cadence-run.md)).
+If another run already holds the branch, `raf start` is queued and applied when that run ends; meanwhile the tour and `raf now` still show the lot in progress, and its `uses:` resources stay held (same for the `--lot` of any live run). One Opus session does the lot in a worktree next to the project (`../.cadence-run/`), then the gate of `cadence.yaml` runs once and the work lands on your branch by fast-forward; nothing is pushed. `cadence run --liste` shows where it is; a question stops it until `cadence run --reponse <id> "…"`. When the run has references (a `--piece`, a word of `references.run` in the lot's title or notes, or in the request without `--lot`), the session reads them in full before writing ([cadence run](v2/2026-11-09-cadence-run.md)).
 
 ## After the run
 

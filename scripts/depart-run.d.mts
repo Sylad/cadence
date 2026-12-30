@@ -15,5 +15,5 @@ export function departRun<E, D extends { rendu?: boolean }>(a: Lancement, l: { c
   { id: string; runs: string; worktree: string; plafond: number | null; depart: D; rendu: E | null };
 export function rendreAuPlafond<E, D extends { rendu?: boolean }>(a: Lancement, o: OutilsDepart<E, D>): E | null;
 /** `cadence run … --fond` : au plafond de coût du lot, `fin(rendu)` au terminal et rien n'est détaché (L1234) ; sinon détaché, 0. */
-export function lancerAuFond<E, D extends { rendu?: boolean }, S>(a: Lancement & { args: string[]; idFond: string }, o: OutilsDepart<E, D>,
+export function lancerAuFond<E, D extends { rendu?: boolean }, S>(a: Lancement & { args: string[]; idFond: string; notes?: string[] }, o: OutilsDepart<E, D>,
   fin: (e: E, out: (l: string) => void, suivant?: S) => number, suivant?: S): number;

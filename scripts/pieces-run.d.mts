@@ -6,7 +6,7 @@ export function referencesALire(pieces: string[], vus: { mot: string; docs: stri
 export const BORNE_OCTETS: number;
 export function taille(n: number): string;
 export function court(n: number): string;
-export function notesDesMots(o: { lot?: string; dansLeLot: boolean; cites: { mot: string; docs: string[] }[]; pieces: string[]; joints: Map<string, string[]>; resoudre: (p: string) => string }): string[];
+export function notesDesMots(o: { repo: string; run?: { lot?: string; principal?: string }; regles: number; duLot?: string; cites: { mot: string; docs: string[] }[]; pieces: string[]; joints: Map<string, string[]>; chemin: (repo: string, p: string) => string }): string[];
 /** L1276 : ce qu'un run a à lire, gardé dans son état ; `pieces_octets` : la taille de chaque pièce au lancement (cadence inspect). */
 export interface Lecture { mode: 'complet' | 'leger'; pieces: string[]; pieces_octets?: Record<string, number | null> }
 export function lecture(mode: Lecture['mode'], pieces: string[]): Lecture;

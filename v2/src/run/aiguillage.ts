@@ -21,14 +21,14 @@ export function modeleRun(option?: string, env?: string): string {
   if (!MODELES.includes(m)) throw new Error(`cadence run : modèle inconnu : « ${m} »${option === undefined ? ' (CADENCE_RUN_MODELE)' : ''} ; attendu : ${MODELES.join(', ')}`);
   return m;
 }
-export interface Aiguillage { mode: 'complet' | 'leger'; bras: DefBras; pieces: string[]; raison: string; migration?: string } // migration : ancienne forme de references
+export interface Aiguillage { mode: 'complet' | 'leger'; bras: DefBras; pieces: string[]; raison: string; notes: string[]; migration?: string } // notes : la part de la raison qui appelle un geste (L1276) ; migration : ancienne forme de references
 
 /** Chemin d'une pièce ou d'une référence : relatif au dépôt, absolu, ou sous ~ (une base de connaissance hors du dépôt). */
 export const chemin = (repo: string, p: string): string => resolve(repo, p.replace(/^~(?=\/|$)/, homedir()));
 /** Fichiers des pièces (dossier et glob développés), en chemins absolus de l'arbre principal `repo` ; pièce illisible refusée (scripts/pieces-run.mjs). */
 export const piecesDuRun = (repo: string, pieces: string[] = [], relire = false): string[] => piecesALire(pieces, (p) => chemin(repo, p), { relire });
 const plat = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-const contient = (texte: string, mot: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${plat(mot).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}])`, 'u').test(texte);
+const contient = (texte: string, mot: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${plat(mot).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')}($|[^\\p{L}\\p{N}])`, 'u').test(texte);
 
 /** La clé `references:` du cadence.yaml du dépôt ; une forme mal formée lève (refus clair plutôt qu'un aiguillage faux). */
 export const referencesDuDepot = (repo: string, f = join(repo, 'cadence.yaml')): ReturnType<typeof lireReferences> =>
@@ -50,10 +50,9 @@ export function aiguiller(demande: string, repo: string, pieces: string[], force
   const trouves = vus.map((v) => `${v.mot} → ${v.docs.flatMap((x) => parDoc.get(x) ?? []).join(', ') || 'aucun document présent'}`);
   const complet = forcer || donnees.length > 0 || trouves.length > 0;
   const lus = [...(forcer ? ['--complet'] : []), ...donnees, ...trouves].join(' ; ') || `aucune référence dans ${dans}`;
-  const auPrincipal = (x: string) => chemin(run?.principal ?? repo, x), cites = trouver(refs.run, demande);
-  const notes = refs.run.length ? notesDesMots({ lot: run?.lot, dansLeLot: duLot !== undefined, cites, pieces, joints: parDoc, resoudre: auPrincipal }) : [];
+  const notes = notesDesMots({ repo, run, regles: refs.run.length, duLot, cites: trouver(refs.run, demande), pieces, joints: parDoc, chemin });
   const raison = [lus, ...notes].join(' ; ');
-  return { mode: complet ? 'complet' : 'leger', bras: complet ? BRAS_COMPLET : BRAS_LEGER, pieces: docs, raison, ...(refs.migration ? { migration: refs.migration } : {}) };
+  return { mode: complet ? 'complet' : 'leger', bras: complet ? BRAS_COMPLET : BRAS_LEGER, pieces: docs, raison, notes, ...(refs.migration ? { migration: refs.migration } : {}) };
 }
 const trouver = (refs: { mots: string[]; docs: string[] }[], texte: string) => refs.flatMap((r) => {
   const mot = r.mots.find((m) => contient(plat(texte), m));

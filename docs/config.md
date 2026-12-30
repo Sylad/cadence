@@ -107,7 +107,9 @@ references:
 
 **Where the words are searched** (L1276): with `--lot` and a lot the plan holds, in its title and notes only — an instruction the lead pastes in
 every request no longer attaches its documents to every lot. A word found only in the request is named in the launch line, with the `--piece` that
-attaches its document. Without `--lot`, or when the plan does not hold the lot (the launch line says so), in the request.
+attaches its document. A sub-task (`--lot L12/t1`) is read alone. A title or
+note changed without a commit is not read: the launch line says so. With `--fond`, a word left out is also said in
+the terminal; the uncommitted change is said in the journal only. Without `--lot`, or when the plan does not hold the lot (the launch line says so), in the request.
 
 `dir` is relative to the folder of `cadence.yaml`, absolute, or under `~` (`~` alone or `~/…`, replaced by `$HOME`; `~user` is not expanded).
 Both parts are optional. Without `dir`, `cadence ref` stores under `$XDG_DATA_HOME/cadence/references` ([ref](ref.md)); without `run`,

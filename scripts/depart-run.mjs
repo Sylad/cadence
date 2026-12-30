@@ -38,8 +38,10 @@ export function rendreAuPlafond(a, o) {
 }
 
 /** `cadence run … --fond` : relancé détaché, sans --fond (sinon la session du lot meurt avec celle qui l'a lancée) ; un veilleur lance le run, le journal
- * porte l'id du run. Un lot au plafond de coût n'est pas détaché : `fin` (les lignes de fin d'un run, son code) le dit au terminal, code non nul. */
+ * porte l'id du run. Un lot au plafond de coût n'est pas détaché : `fin` (les lignes de fin d'un run, son code) le dit au terminal, code non nul.
+ * `notes` (L1276) : ce que l'aiguillage conseille (un --piece à ajouter), dit ici aussi, sinon le geste n'irait qu'au journal. */
 export function lancerAuFond(a, o, fin, suivant) {
+  if (a.notes?.length) a.out(`cadence run : ${a.notes.join(' ; ')}`);
   const rendu = rendreAuPlafond(a, o);
   if (rendu) return fin(rendu, a.out, suivant);
   const journal = detacher(a.repo, a.args.filter((x) => x !== '--fond'), a.idFond, 'wx');

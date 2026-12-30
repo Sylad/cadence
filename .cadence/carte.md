@@ -1173,6 +1173,7 @@
 
 - Workflow : `aiguiller` (v2/src/run/aiguillage.ts) lit le titre et les notes du lot (`texteDuLot`, scripts/nouveautes-du-run.mjs, champs mappés) à la place de la demande ; lot absent du plan ou plan illisible : la demande, dit dans la raison. Le lot est lu seul, ni sous-tâches ni parent. Le banc et `--relire` ne changent pas.
 - Écran du lancement : « mot de la demande absent du lot, document non joint (pour le joindre, relancer avec) : « mot » → --piece doc » (`notesDesMots`, scripts/pieces-run.mjs).
-- `docs/analyse.md` n'est pas jointe quand la commande exacte est donnée (`commandeExacte`, scripts/commandes-du-brief.mjs : `--init`, `--contre <valeur>`, `--outil <valeur>`) ; commande nue, `--help` ou gabarit `<ref>` : jointe.
+- `docs/analyse.md` n'est pas jointe quand la commande exacte est donnée (`commandeExacte`, scripts/commandes-du-brief.mjs : `--init`, `--contre <valeur>`, `--outil <valeur>`) ; commande nue, `--help`, gabarit (`<ref>`, `REF`, `...`) ou mode du lead cité à côté : jointe. Limite : une commande niée ou racontée compte comme donnée ; le brief dit donc où est la doc.
+- Relecture : `lotDuPlan` trouve `L12/t1` (le plan écrit `id: t1` sous son lot) ; un `t1` porté par plusieurs lots est introuvable. `notesDesMots` compare le texte du lot de l'arbre principal à celui du worktree (plan changé sans commit). `cadence perf` et le tour ne montrent pas le mode : seul `inspect` décrit run par run.
 - `cadence inspect` : colonne `mode`, une ligne « pièces … » par run ; tailles de `pieces_octets`, écrit au lancement dans l'état du run ; un run d'avant L1276 : « taille n/d ».
 - Tests : v2/test/run-references-lot-l1276.test.ts, test/inspect-lecture-l1276.test.ts.

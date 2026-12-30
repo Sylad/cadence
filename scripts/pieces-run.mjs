@@ -13,6 +13,7 @@ import { dirname, extname, join, sep } from 'node:path';
 // L1017 : les figures qu'une pièce cite sont à lire comme elle ; aiguillage.ts les prend ici, avec les pièces (budget de lignes de v2/src).
 export { avecFigures } from './figures.mjs';
 import { consigneAnalyse } from './commandes-du-brief.mjs';
+import { texteDuLot } from './nouveautes-du-run.mjs';
 /** L1235 : la doc de cadence analyse que le run joint d'office aux `pieces` (la demande ou le lot la cite sans donner sa commande exacte, L1276 ; elle existe, et n'est pas déjà une pièce donnée) ;
  * sinon undefined. La même règle que commandesNommees : le contrôle du lancement et l'aiguillage du worktree la comptent, à part des pièces données. */
 export function docAnalyseJointe(repo, demande, lot, pieces) {
@@ -236,9 +237,9 @@ function fichiersDeReference(x, c) {
   return r.fichiers.length === 1 && r.fichiers[0] === c ? [x] : r.fichiers;
 }
 
-/** L1276 : ce qu'un mot de references.run présent dans la seule demande (consigne commune du lead) n'a pas joint, à dire au lancement avec le geste qui
- * le joint : « mot » → --piece <document>. `cites` : { mot, docs } des règles dont le mot est dans la demande et non dans le lot ; `principal` : l'arbre
- * principal, où --piece et `pieces` se résolvent. Un document absent, illisible, déjà donné en pièce ou joint par un mot du lot (`joints`) n'est pas dit. */
+/** L1276 : ce qu'un mot de references.run présent dans la demande (consigne commune du lead) n'a pas joint, à dire au lancement avec le geste qui le
+ * joint : « mot » → --piece <document>. `cites` : { mot, docs } des règles dont le mot est dans la demande ; `resoudre` : le chemin d'une --piece, dans
+ * l'arbre principal. Un document absent, illisible, déjà donné en pièce ou joint par un mot du lot (`joints`) n'est pas dit. */
 function nonJointes(cites, { pieces, joints, resoudre }) {
   const dits = new Set();
   return cites.flatMap(({ mot, docs }) => {
@@ -251,13 +252,16 @@ function nonJointes(cites, { pieces, joints, resoudre }) {
   });
 }
 
-/** Ce que la ligne de lancement ajoute à la raison du mode : un lot introuvable au plan (`dansLeLot` faux : la demande est lue à sa place), sinon les mots
- * de la seule demande (`cites`) et le geste qui joint leur document. Rien sans lot. */
-export function notesDesMots({ lot, dansLeLot, cites, ...o }) {
-  if (!lot) return [];
-  if (!dansLeLot) return [`lot ${lot} introuvable au plan : mots de references.run cherchés dans la demande`];
-  const e = nonJointes(cites, o);
-  return e.length ? [`mot de la demande absent du lot, document non joint (pour le joindre, relancer avec) : ${e.join(', ')}`] : [];
+/** Ce que la ligne de lancement ajoute à la raison du mode. `duLot` : le titre et les notes du lot lus par le run (undefined : introuvable au plan, la
+ * demande est lue à leur place) ; ceux de l'arbre principal (`run.principal`, sinon `repo`) en diffèrent quand le plan y a changé sans commit. Puis les
+ * mots de la seule demande (`cites`) et le geste qui joint leur document. Rien sans lot, ni sans règle references.run (`regles`, leur nombre). */
+export function notesDesMots({ repo, run, regles, duLot, cites, chemin, ...o }) {
+  if (!run?.lot || !regles) return [];
+  const { lot, principal = repo } = run;
+  const change = duLot === texteDuLot(principal, lot) ? [] : [`le titre ou les notes du lot ${lot} ont changé sans commit dans l'arbre principal, le run lit le plan commité (pour qu'ils comptent : commiter le plan, puis relancer)`];
+  if (duLot === undefined) return [`lot ${lot} introuvable au plan : mots de references.run cherchés dans la demande`, ...change];
+  const e = nonJointes(cites, { ...o, resoudre: (x) => chemin(principal, x) });
+  return [...(e.length ? [`mot de la demande absent du lot, document non joint (pour le joindre, relancer avec) : ${e.join(', ')}`] : []), ...change];
 }
 
 /** L1276 : la taille en octets de chaque pièce à lire (chemins absolus), notée dans l'état au lancement : `cadence inspect` la dit après le retrait du

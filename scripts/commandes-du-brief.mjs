@@ -111,22 +111,24 @@ function analyseDeclaree(repo) {
 /** La demande ou le lot du plan (titre, notes) cite l'analyse : `cadence analyse`, la clé `analyse:` ou « analyse statique ». Aucun identifiant
  * de demande (chaque dépôt a son registre, ses D-<n> n'ont pas le même sens ailleurs). */
 const CITE_ANALYSE = /cadence analyse|(^|[^\w-])analyse:|analyse statique/;
-const texteAnalyse = (repo, demande, lot) => plat([demande, ...textes({ ...lotDuPlan(repo, lot), tasks: undefined })].join('\n'));
-export const analyseCitee = (repo, demande, lot) => CITE_ANALYSE.test(texteAnalyse(repo, demande, lot));
+const texteAnalyse = (repo, demande, lot) => [demande, ...textes({ ...lotDuPlan(repo, lot), tasks: undefined })].join('\n');
+export const analyseCitee = (repo, demande, lot) => CITE_ANALYSE.test(plat(texteAnalyse(repo, demande, lot)));
 /**
  * L1276 (#104) : la demande ou le lot donne une commande `cadence analyse` prête à lancer : suivie d'une option permise qui travaille (--init,
  * --contre <ref>, --outil <nom>, valeur écrite), et d'aucune autre. La session n'a alors pas à lire la documentation en entier (vécu du 28-12 : 81 080
- * caractères lus avant la première écriture). Ne le sont pas : la commande nue, --help, un mode du lead (--ecrire, --migrer), une valeur à remplir (<ref>).
+ * caractères lus avant la première écriture). Ne le sont pas : la commande nue, --help, une valeur à remplir (<ref>, REF, ...) ; un mode du lead
+ * (--ecrire, --migrer) cité à côté l'emporte. Une commande niée ou racontée compte comme donnée : le brief dit donc toujours où est la documentation.
  */
 function commandeExacte(texte) {
-  return texte.split('cadence analyse').slice(1).some(optionsExactes);
+  const suites = texte.replace(/(--(?:contre|outil)[ \t]+)(["'])([^"'\s]+)\2/g, '$1$3').split(/cadence analyse/i).slice(1).map(optionsExactes);
+  return suites.includes(true) && !suites.includes(false);
 }
-/** Les options qui suivent la commande, jusqu'à la fin de la commande (ponctuation, guillemet) ou au premier mot de la phrase (« --init et commite »). */
+/** Les options qui suivent la commande, jusqu'à la fin de la commande (ponctuation, guillemet, gras) ou au premier mot de la phrase (« --init et
+ * commite ») : true, exactes ; false, une autre option ou une valeur à remplir ; undefined, aucune. */
 function optionsExactes(suite) {
-  const [colle, ...mots] = suite.split(/[\n`'"«»;|&()]/, 1)[0].split(/[ \t]+/);
-  if (colle !== '') return false;
-  let donnee = false;
-  while (mots.length > 0) {
+  const [colle, ...mots] = suite.split(/[\n`'"«»;|&()*]/, 1)[0].split(/[ \t]+/);
+  let donnee;
+  while (colle === '' && mots.length > 0) {
     const mot = mots.shift().replace(/[.,:]$/, '');
     if (!mot.startsWith('-')) break;
     if (mot !== '--init' && !(OPTIONS_A_VALEUR.has(mot) && valeurEcrite(mots.shift()))) return false;
@@ -135,7 +137,8 @@ function optionsExactes(suite) {
   return donnee;
 }
 const OPTIONS_A_VALEUR = new Set(['--contre', '--outil']);
-const valeurEcrite = (v) => Boolean(v) && !v.startsWith('-') && !/[<>…]/.test(v);
+/** Une ref ou un outil écrit ; `<ref>`, `...`, `{ref}`, `$REF`, `REF`, `ref` (les noms de l'aide, ou tout en capitales, HEAD excepté) restent à remplir. */
+const valeurEcrite = (v) => /^\w/.test(v ?? '') && !/[<>{}$…]/.test(v) && !/^(?:ref|nom|name)[.,:]?$/i.test(v) && !/^(?!HEAD)[A-Z_]+[.,:]?$/.test(v);
 /**
  * Le paragraphe du brief sur `cadence analyse` (vide quand ni la demande, ni le lot, ni la clé analyse: du dépôt n'en parlent) et la pièce à joindre
  * (`piece` : DOC_ANALYSE quand la demande ou le lot la cite sans en donner la commande exacte, et qu'elle existe). `declare` : cadence.yaml du worktree a une clé analyse:.
@@ -146,7 +149,8 @@ export function consigneAnalyse(repo, demande, lot, declare) {
   if (!cite && !declare) return { texte: '', nomme: false };
   const texte = `Analyse statique : ${ANALYSE_DITE} est permise dans cette session (les autres modes, --ecrire et --migrer, restent au lead) ; `
     + 'elle joue les outils de la clé analyse: de cadence.yaml contre leur ligne de base (.cadence/analyse/<outil>.json).'
-    + `${piece ? ` Pièce jointe : ${piece} (la documentation de cadence analyse), à lire en entier avant d'écrire.` : ''}\n\n`;
+    + `${piece ? ` Pièce jointe : ${piece} (la documentation de cadence analyse), à lire en entier avant d'écrire.` : ''}`
+    + `${cite && exacte && existsSync(DOC_ANALYSE) ? ` Documentation, à lire au besoin : ${DOC_ANALYSE}` : ''}\n\n`;
   return { texte, nomme: true, ...(piece ? { piece } : {}) };
 }
 

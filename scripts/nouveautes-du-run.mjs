@@ -22,7 +22,8 @@ function formatDuPlan(repo) {
 
 /**
  * Le lot `lot` du plan du dépôt (sous-tâche comprise), ou undefined. Un plan au format mappé (`plan.lots`, `plan.fields.<champ>` : les clés du projet)
- * est lu avec ses clés. Absent ou illisible : undefined.
+ * est lu avec ses clés. Absent ou illisible : undefined. Une sous-tâche se nomme « <lot>/<id> » (le plan l'écrit `id: t1` sous son lot) ; son id seul ne
+ * la désigne que si un seul lot le porte.
  */
 export function lotDuPlan(repo, lot) {
   if (!lot) return undefined;
@@ -30,8 +31,10 @@ export function lotDuPlan(repo, lot) {
     const f = formatDuPlan(repo);
     const champ = (l, nom) => f.cles(nom).map((k) => l?.[k]).find((v) => v !== undefined);
     const lots = (existsSync(f.fichier) ? parse(readFileSync(f.fichier, 'utf8'))?.[f.lots] : undefined) ?? [];
-    const tous = (Array.isArray(lots) ? lots : []).flatMap((l) => [l, ...(Array.isArray(l?.tasks) ? l.tasks : [])]);
-    const trouve = tous.find((l) => String(champ(l, 'id')) === lot);
+    const id = (l) => String(champ(l, 'id')), tous = Array.isArray(lots) ? lots : [];
+    const taches = tous.flatMap((l) => (Array.isArray(l?.tasks) ? l.tasks : []).map((t) => ({ t, entier: `${id(l)}/${id(t)}` })));
+    const seules = taches.filter(({ t }) => id(t) === lot);
+    const trouve = tous.find((l) => id(l) === lot) ?? taches.find((x) => x.entier === lot)?.t ?? (seules.length === 1 ? seules[0].t : undefined);
     return trouve ? { ...trouve, id: lot, visible: champ(trouve, 'visible'), screen: champ(trouve, 'screen'), spec: champ(trouve, 'spec') } : undefined;
   } catch {
     return undefined;

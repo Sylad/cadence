@@ -102,6 +102,34 @@ describe('L1276 — les mots de references.run se cherchent dans le lot', () => 
     expect(suite.code, suite.sortie).toBe(0);
   });
 
+  // Relecture de L1276 : le plan réel écrit la sous-tâche « id: t1 » sous son lot (.cadence/raf.yaml, L412 : t1 et t2), le lead la nomme « L412/t1 »
+  it('sous-tâche écrite « id: t1 » sous son lot : --lot L13/t2 lit la sienne, pas celle du lot voisin ; t1 seul, porté par deux lots, est introuvable', () => {
+    const lot = (id: string, t1: string, t2: string) => `  - id: ${id}\n    title: Parent\n    status: todo\n    tasks:\n      - { id: t1, title: ${q(t1)}, status: todo }\n      - { id: t2, title: ${q(t2)}, status: todo }\n`;
+    const repo = projet({ '.cadence/raf.yaml': `version: 1\nproject: x\nprefix: L\nlots:\n${lot('L12', 'Les isobars', 'Libellé')}${lot('L13', 'Libellé', 'Trait des `isobars`')}` });
+    expect(['L12/t1', 'L12/t2', 'L13/t1', 'L13/t2'].map((l) => duLot(repo, l).pieces.length)).toEqual([1, 0, 0, 1]);
+    expect(duLot(repo, 'L13/t2').raison).toContain('isobars → docs/isobars.md');
+    expect(duLot(repo, 't1').raison).toContain('lot t1 introuvable au plan');
+    expect(duLot(repo, 'L1/t2').raison).toContain('lot L1/t2 introuvable au plan');
+  });
+
+  it('titre changé sans commit : la ligne de lancement dit que le plan commité est lu ; commité, le document est joint et la ligne part', async () => {
+    const repo = projet();
+    writeFileSync(join(repo, '.cadence/raf.yaml'), PLAN.replace('Ajouter un bouton', 'Tracer les isobars'));
+    const dit = 'le titre ou les notes du lot L118 ont changé sans commit dans l\'arbre principal, le run lit le plan commité (pour qu\'ils comptent : commiter le plan, puis relancer)';
+    const r = await lancer(repo, CONSIGNE, '--lot', 'L118');
+    expect(r.sortie).toContain(dit);
+    git(repo, 'add', '.cadence/raf.yaml'); git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'plan');
+    const suite = await lancer(repo, CONSIGNE, '--lot', 'L118');
+    expect(suite.pieces.map((p) => p.split('/').pop())).toEqual(['isobars.md']);
+    expect(suite.sortie).not.toContain('ont changé sans commit');
+  });
+
+  it('un mot de plusieurs mots est trouvé à travers un retour à la ligne des notes', () => {
+    const repo = projet({ 'cadence.yaml': 'references:\n  run:\n    - { mots: [carte des vents], docs: [docs/isobars.md] }\n',
+      '.cadence/raf.yaml': `version: 1\nproject: x\nprefix: L\nlots:\n  - { id: L1, title: Tracés, status: todo, notes: ${q('la carte des\n  vents')} }\n  - { id: L2, title: la carte des ventes, status: todo }\n` });
+    expect(['L1', 'L2'].map((l) => duLot(repo, l).pieces.length)).toEqual([1, 0]);
+  });
+
   it('un document conseillé au nom à espaces est cité pour le shell', () => {
     const repo = projet({ 'cadence.yaml': 'references:\n  run:\n    - { mots: [worktree], docs: ["docs/ma carte.md", docs/absent.md] }\n', 'docs/ma carte.md': 'x' });
     expect(duLot(repo, 'L118').raison).toContain('« worktree » → --piece \'docs/ma carte.md\'');
@@ -121,6 +149,20 @@ describe('L1276 — docs/analyse.md et la commande exacte', () => {
   it('commande citée sans être donnée (nue, --help, mode du lead, valeur à remplir) : la doc est jointe', () => {
     for (const d of ['Adopte cadence analyse', 'Adopte l\'analyse statique', 'Déclare la clé analyse: de cadence.yaml', 'lis cadence analyse --help', 'cadence analyse --contre <ref>', 'cadence analyse --contre',
       'cadence analyse --init --ecrire', 'cadence analyse --ecrire', 'cadence analyse --migrer --contre main', 'cadence analyse `--init`', 'cadence analyse --initial', 'cadence analyse --contre=main']) expect(piece(d), d).toBe(DOC_ANALYSE);
+  });
+  it('valeur entre guillemets, commande en gras : exacte ; gabarit, ou commande exacte à côté d\'un mode du lead : la doc est jointe', () => {
+    for (const d of ['cadence analyse --contre "main"', 'cadence analyse --outil \'eslint\'', '**cadence analyse --init**', 'cadence analyse --contre origin/main', 'cadence analyse --contre HEAD~1',
+      'Adopte cadence analyse : lance `cadence analyse --init`']) expect(piece(d), d).toBeUndefined();
+    for (const d of ['cadence analyse --contre ...', 'cadence analyse --contre REF', 'cadence analyse --contre ref', 'cadence analyse --outil NOM', 'cadence analyse --contre {ref}', 'cadence analyse --contre $REF',
+      'cadence analyse --init, puis cadence analyse --ecrire']) expect(piece(d), d).toBe(DOC_ANALYSE);
+  });
+  it('commande exacte, même niée ou racontée : le brief dit où est la doc, à lire au besoin ; elle existe', () => {
+    for (const d of ['Lance cadence analyse --init', 'ne lance pas cadence analyse --init']) {
+      const { texte } = consigneAnalyse(depot(), d, undefined, false), doc = /Documentation, à lire au besoin : (\S+\.md)/.exec(texte);
+      expect(doc?.[1], d).toBe(DOC_ANALYSE);
+      expect(readFileSync(doc![1], 'utf8')).toContain('cadence analyse');
+    }
+    expect(consigneAnalyse(depot(), 'Adopte cadence analyse', undefined, false).texte).not.toContain('au besoin');
   });
   it('commande exacte dans une note du lot : mode léger, rien à lire', async () => {
     const plan = 'version: 1\nproject: x\nprefix: L\nlots:\n  - id: L2\n    title: Adopter cadence analyse\n    status: todo\n    notes:\n      - { date: 2026-11-24, text: "lot d adoption : cadence analyse --init" }\n';

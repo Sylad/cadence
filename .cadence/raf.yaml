@@ -8520,6 +8520,12 @@ lots:
     started: 2026-12-30
     review: { date: 2026-12-30, verdict: "conforme : revue auto a047413ad915dc13f942aa2b416bcc8c80976e73 (.cadence/revues/cadence-L1296.md), reporté sur main d02319a03", commit: d02319a039992da22f752d61960ea96afadbdda2, time: "12:05", instant: "2026-12-30T11:05:57.351Z" }
     finished: 2026-12-30
+  - id: L1297
+    title: "Salle des machines : affichages faux — runs morts de la veille montrés « bloqué depuis 14 h », vieilles questions comptées « ? 6 », « intégrés seuls » 55 au lieu de 19, places 2 et 1 au lieu de 4 et 2, noms de lots réduits à « … » (capture de Sylvain, 30-12 13 h 16, D-134)"
+    status: todo
+    estimate: 0.5
+    visible: true
+    created: 2026-12-30
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

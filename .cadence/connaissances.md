@@ -34,3 +34,4 @@
 - `chiffres.enLigne` et `chiffres.parProjet.projets` valent `null`, pas `[]`, quand des lignes existent sans nommer de projet ; la page qui les dessinera doit tester `null` avant `.map`. (L1298, 2026-12-30)
 - `nouvelIdRun` combine la seconde UTC et le PID, sans identifiant de machine ni de projet. (L1297, 2026-12-30)
 - les trois cas d’évaluation du dépôt combinent un grader regex et un grader llm, avec trois essais chacun. (L1287, 2026-12-30)
+- `publishedLots` recherche l’identifiant du lot dans toutes les versions publiées du CHANGELOG, sans distinguer ses passages. (L1290, 2026-12-30)

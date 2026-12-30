@@ -262,6 +262,9 @@ function ajoutsDeLaVue(e: EntreesSalle, o: { maintenant: () => Date; recomposer:
   };
 }
 
+/** Les noms de projet, lus dans leurs dossiers. */
+const nomsDe = (dossiers: readonly string[]): string[] => dossiers.map((d) => basename(d));
+
 /**
  * Le serveur : `ecouter()` rend l'adresse ; `fermer()` arrête lectures et connexions ; `relire()` relit les machines locales et les sources et
  * rend la vue (ce que fait la minuterie de 2 s ; les tests mesurent sa durée).
@@ -292,7 +295,7 @@ export function serveurSalle(e: EntreesSalle) {
     const sources = [...dernieres24h(lues, t), ...evenementsDistants(evsDistants, pannesDistantes, t)];
     const vues = e.config.machines.map((m) => aLInstant(machines.get(m.nom), suivi.get(m.nom), t));
     const composee = composerVue(vues, sources, { ...o, maintenant: t, sourcesDistantes: [...sourcesDistantes.values()].flat() });
-    vue = ajouts.avec(composee, { lectures: lues.lectures, illisibles: lues.pannes.length, maintenant: t, connus: projets.map((d) => basename(d)), worktrees: o.worktrees });
+    vue = ajouts.avec(composee, { lectures: lues.lectures, illisibles: lues.pannes.length, maintenant: t, connus: nomsDe(projets), worktrees: o.worktrees });
     const s = sansHeure(vue);
     if (s !== envoyee) { envoyee = s; const data = `data: ${JSON.stringify(vue)}\n\n`; for (const c of clients) c.write(data); }
     return vue;

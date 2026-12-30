@@ -8506,6 +8506,8 @@ lots:
     status: todo
     estimate: 0.5
     created: 2026-12-30
+    notes:
+      - { date: 2026-12-30, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : la fiche demande C1 et C3 sur ol-companion L249, la consigne du run interdit de lire hors de son dossier ; le lot réel L746 de cadence suffit-il ? Recommandation : oui pour intégrer, puis jouer `raf todo L249` et `cadence suivant` sur ol-companion avant de relancer les récurrences closes." }
   - id: L1291
     title: "Lot à part de l'arbitrage de L1276 (.cadence/decisions/cadence-L1276.txt) : les autres lecteurs du plan du run (lot visible, étape maquette, fiches, relecture du brief) lisent encore le plan commité du worktree ; un lot ajouté par raf add sans commit y reste invisible. Faut-il les faire lire l'"
     status: todo

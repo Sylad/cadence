@@ -7,3 +7,4 @@
 - `cadence moteur passe` ne lit les machines à commande `etat` qu'en début de passage et après une intégration (moteur.ts:462 et :474) ; seul le registre local est relu avant chaque lancement. (L1250, 2026-12-30)
 - `isTestFile` reconnaît les fichiers `.spec.ts`, mais `docSyncSet` applique exclusivement les motifs configurés. (L1124, 2026-12-30)
 - Le banc écarte les sorties invalidées par `temoinsEnDefaut` dans `v2/src/sequence/verdict.ts:95`, même si leur verdict individuel est « oui » ou « non ». (L1125, 2026-12-30)
+- `vitest related --run` qui ne reçoit que des pages (.md, .yaml) sort en code 0 avec « No test files found », et `jouer` (scripts/porte-rapide.mjs:287-290) rejoue alors toute la suite. (L1244, 2026-12-30)

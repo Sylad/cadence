@@ -14,14 +14,14 @@ export function gradedByModel(caseDir: string): boolean {
   return readdirSync(graders).some((f) => f.endsWith('.md') && ['llm', 'baseline'].includes(graderType(readFileSync(join(graders, f), 'utf8'))));
 }
 
-/** Le `type` de l'en-tête YAML d'un grader ; vide sans en-tête lisible. */
+/** Le `type` de l'en-tête YAML d'un grader, lu ligne à ligne quand le YAML est invalide ; vide sans en-tête. */
 function graderType(text: string): string {
   const header = /^---\r?\n([\s\S]*?)^---\s*$/m.exec(text);
   if (!header || header.index !== 0) return '';
   try {
     return String((parse(header[1]!) as { type?: unknown } | null)?.type ?? '');
   } catch {
-    return '';
+    return /^type:[ \t]*["']?([\w-]+)/m.exec(header[1]!)?.[1] ?? '';
   }
 }
 

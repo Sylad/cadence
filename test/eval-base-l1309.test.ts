@@ -233,7 +233,7 @@ describe('gradedByModel lit le YAML de l\'en-tête du grader (L1309, relecture)'
     writeFileSync(join(dir, 'graders/g.md'), texte);
     return gradedByModel(dir);
   };
-  it.each(['type: llm', 'type: "llm"', "type: 'llm'", 'type: llm # juge', 'name: x\ntype: "baseline"', '{ type: llm }'])('jugé par un modèle : %s', (entete) => {
+  it.each(['type: llm', 'type: "llm"', "type: 'llm'", 'type: llm # juge', 'type: llm\ndescription: refus : dit la cause', 'type: "baseline"\nd: a : b', 'name: x\ntype: "baseline"', '{ type: llm }'])('jugé par un modèle : %s', (entete) => {
     expect(cas(`---\n${entete}\n---\ncritère\n`)).toBe(true);
     expect(cas(`---\r\n${entete.replace(/\n/g, '\r\n')}\r\n---\r\ncritère\r\n`)).toBe(true);
   });

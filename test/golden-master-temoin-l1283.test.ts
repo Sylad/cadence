@@ -98,7 +98,8 @@ describe('L1283 — golden master : témoin, cache de compilation, cas en parall
   it('jouer joue par défaut casEnParallele() cas à la fois', async () => {
     const n = casEnParallele();
     const rendezVous = tempDir();
-    const code = `if (process.cwd().includes('cas-')) { const d = ${JSON.stringify(rendezVous)}; fs.writeFileSync(d + '/' + process.pid, '');`
+    // Un cas joue depuis `<racine golden-…>/cas-<nom>/travail/projet` : ces deux segments seuls sont lus, TMPDIR peut contenir `cas-`.
+    const code = `const [racine, cas] = process.cwd().split('/').slice(-4); if (racine?.startsWith('golden-') && cas?.startsWith('cas-')) { const d = ${JSON.stringify(rendezVous)}; fs.writeFileSync(d + '/' + process.pid, '');`
       + ` const fin = performance.now() + 20_000; const la = () => fs.readdirSync(d).length >= ${n};`
       + ' while (!la() && performance.now() < fin) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);'
       + " if (!la()) fs.writeFileSync(d + '/seul', ''); }";

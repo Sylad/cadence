@@ -8429,13 +8429,14 @@ lots:
     created: 2026-12-30
   - id: L1283
     title: "CI de main rouge (gh run 50509022886, be78f8c, 19-12) : test/golden-master-l1032.test.ts « R9 — chaque cas a s… » dépasse son délai de 120 s sur le runner GitHub — sorti du périmètre de L1270 le 19-12. Critères : 1) durée mesurée du test en local et en CI (avant/après) ; 2) le test passe sous le délai en CI sur 3 passages, sans relever le délai au-delà de la durée mesurée × 2 ; 3) si des cas sont lents par nature, ils sont regroupés ou parallélisés, pas sautés"
-    status: todo
+    status: doing
     estimate: 1
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "Décision du lead (30-12, sur la recommandation du run) : garder le filet de L1270 pour R9 ; le critère 2 se valide en CI sur diag/L1283, trois passages sous 120 s" }
       - { date: 2026-12-30, text: "Réunion avec L1270 (30-12) : branche big-blue/L1283 portée sur main, tête 3c60a5fdf ; relecture faite sur aca67c5f5 (gardé : sauve/L1283-origine), écart relu par le lead (range-diff : 5 lignes réunies dans golden-master.mjs et .d.mts, 1 commit de doc), 117 tests ciblés et cliquet verts" }
       - { date: 2026-12-30, text: "Critères 1 (moitié CI) et 2, décision du lead (30-12, 12 h 30) : la porte refuse de pousser un sha non contrôlé, y compris sur diag/** ; ils se mesurent donc APRÈS intégration, sur le main contrôlé (3 branches diag/L1283-a, -b, -c, Node 22 et 24), avant la publication. Repère avant : 67,0 s Node 24 (run 52725316678). R9 au-dessus de 120 s sur un passage = lot rouvert, publication retenue. Leur absence n'est pas un défaut de la relecture" }
+    started: 2026-12-30
   - id: L1284
     title: "Moteur et mur de quota, machines à commande « etat » : relire leur état avant chaque lancement et leur appliquer lancement.seuils à la reprise. Scénarios : défauts 2 et 3 de la revue de L1250 du 30-12 (deux lots partis pendant le mur, deux reprises pour une place)"
     status: todo

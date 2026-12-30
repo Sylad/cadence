@@ -187,7 +187,7 @@ describe('enveloppe de rejeu : non jugée (L1287)', () => {
     const e: Essai[] = [[1], [1], [0, 'timeout']];
     const nj = envelopper([{ code: 1, rapport: rapport('a', e) }, { code: 1, rapport: rapport('a', e) }]);
     expect(nj.code).toBe(3);
-    expect(nj.log).toContain('a : 0,67 au premier passage, non jugée : timeout');
+    expect(nj.log).toContain('a : 1,00 au premier passage (2 essais jugés sur 3 : timeout), non jugée : timeout');
     const ok = envelopper([{ code: 1, rapport: rapport('a', e) }, { code: 0, rapport: rapport('a', [[1], [1], [1]]) }]);
     expect(ok.code).toBe(0);
   });
@@ -201,5 +201,112 @@ describe('cadence release --suite : éval non jugée (L1287)', () => {
     expect(jouerSuite(info as never, { files: ['package.json'], branch: 'main', depuis: 'porte' }, x as never, (l) => out.push(l), () => {})).toBe(1);
     expect(out.join('\n')).toMatch(/non jugée \(code 3\).*relancer après correction de la cause/);
     expect(out.join('\n')).toMatch(/tag v1\.0\.0 retiré/);
+  });
+});
+
+// Relecture de L1287 (30-12) : un rapport écrivait « 0,67 au premier passage, rejoué : 1,00 — échoue » puis « reste sous le seuil ».
+type Passage = { essais: (Essai | 'juge')[]; extra?: Record<string, unknown> } | null;
+const PANNE_JUGE = 'grader threw: judge call failed: Failed to authenticate';
+const passage = (p: NonNullable<Passage>) => {
+  const essais = p.essais.map((e) => (e === 'juge'
+    ? { score: 0.5, error: null, graders: [{ name: 'regex', passed: true, explanation: 'ok' }, { name: 'juge', passed: false, explanation: PANNE_JUGE }] }
+    : { score: e[0], error: e[1] ?? null }));
+  return { suite: { threshold: 1 }, costUsd: 0.2, partial: false, ...p.extra, cases: [{ name: 'c1', aggregates: { score: essais.reduce((s, e) => s + e.score, 0) / essais.length }, arms: { with: essais } }] };
+};
+const PASSAGES: Record<string, Passage> = {
+  'vert': { essais: [[1], [1], [1]] },
+  'rouge': { essais: [[1], [1], [0]] },
+  'réussites et une erreur': { essais: [[1], [1], [0, 'timeout']] },
+  'échec et une erreur': { essais: [[1], [0], [0, 'timeout']] },
+  'tout en erreur': { essais: [[0, 'timeout'], [0, 'timeout'], [0, 'timeout']] },
+  'juge en panne': { essais: ['juge', 'juge', 'juge'] },
+  'un juge en panne': { essais: [[1], [1], 'juge'] },
+  'partiel vert': { essais: [[1], [1], [1]], extra: { partial: true, partialReason: 'interrupted' } },
+  'absent': null,
+};
+const reussitTout = (p: Passage) => !!p && p.essais.every((e) => e === 'juge' || e[1] !== undefined || e[0] === 1);
+const sousLeSeuil = (p: Passage) => !reussitTout(p);
+const note = (e: Essai | 'juge') => (e === 'juge' ? 0.5 : e[0]);
+const rougeAuPremier = Object.entries(PASSAGES).filter(([, p]) => p && !p.extra && p.essais.some((e) => note(e) < 1));
+const TABLE = rougeAuPremier.flatMap(([a, p]) => Object.entries(PASSAGES).map(([b, r]) => [a, b, p!, r] as const));
+
+describe('rapports et journaux : jamais un score au seuil dit « sous le seuil » (L1287, relecture)', () => {
+  it.each(TABLE)('premier « %s » × rejeu « %s »', (_a, _b, premier, rejeu) => {
+    const repo = depot();
+    mkdirSync(join(repo, 'scripts'));
+    writeFileSync(join(repo, 'scripts/eval-plugin.mjs'), '');
+    writeFileSync(join(repo, 'package.json'), JSON.stringify({ scripts: { 'eval:plugin': 'claude plugin eval .' } }));
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '-m', 'enveloppe');
+    const journal: string[] = [];
+    let dossier = '';
+    let code = -1;
+    const out: string[] = [];
+    runLotEvals({ root: repo, entries: readEvalEntries(join(repo, 'cadence.yaml')), id: 'L1', files: ['a.md'] }, {
+      now: new Date('2026-12-30T10:00:00Z'),
+      out: (l) => out.push(l),
+      run: (argv, cwd) => {
+        dossier = join(cwd, option(argv, '--output-dir')!);
+        const passes = [premier, rejeu];
+        let n = 0;
+        code = evalAvecRejeu(['claude', 'plugin', 'eval', '.', '--output-dir', dossier], {
+          log: (s) => journal.push(s),
+          run: (_c, args) => {
+            const p = passes[n++]!;
+            const dir = option(args, '--output-dir')!;
+            mkdirSync(dir, { recursive: true });
+            if (!p) return 2;
+            writeFileSync(join(dir, 'aggregate-result.json'), JSON.stringify(passage(p)));
+            return p.extra ? 2 : p.essais.every((e) => note(e) === 1) ? 0 : 1;
+          },
+        });
+        return code;
+      },
+    });
+    const tout = [...journal, ...out].join('\n');
+    // « sous le seuil (x) » : seulement quand les essais jugés du premier passage sont sous le seuil
+    if (!sousLeSeuil(premier)) expect(tout).not.toMatch(/sous le seuil \(/);
+    expect(tout).not.toMatch(/sous le seuil \(1,00\)/);
+    expect(tout).not.toMatch(/rouge \(code \d\), score 1,00/);
+    // un rejeu au seuil (ou sans essai jugé) n'est jamais dit « resté sous le seuil »
+    if (!sousLeSeuil(rejeu)) expect(tout).not.toMatch(/c1 reste sous le seuil/);
+    // « échoue » face à un 1,00 dit pourquoi
+    for (const ligne of tout.split('\n')) if (/rejoué : 1,00.*échoue/.test(ligne)) expect(ligne).toMatch(/essais? jugés? sur|rapport partiel/);
+    if (code === 3) expect(tout).not.toMatch(/Éval rouge|— échoue|rouge \(code/);
+    if (code === 1) expect(tout).toMatch(/Éval rouge/);
+  });
+
+  it('le scénario de la relecture : rouge, puis deux réussites et un délai : rouge tenu du premier passage, et le texte le dit', () => {
+    const repo = depot();
+    const r = jouer(repo, ['a.md'], [
+      { code: 1, rapport: passage(PASSAGES['rouge']!) },
+      { code: 1, rapport: passage(PASSAGES['réussites et une erreur']!) },
+    ]);
+    // sans enveloppe et sans erreur au premier passage : pas de second appel
+    expect(r.appels).toHaveLength(1);
+    const d = mkdtempSync(join(tmpdir(), 'eval-l1287-'));
+    dirs.push(d);
+    let n = 0;
+    const log: string[] = [];
+    const code = evalAvecRejeu(['claude', '--output-dir', d], {
+      log: (s) => log.push(s),
+      run: (_c, args) => {
+        const dir = option(args, '--output-dir')!;
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, 'aggregate-result.json'), JSON.stringify(passage(PASSAGES[n++ ? 'réussites et une erreur' : 'rouge']!)));
+        return 1;
+      },
+    });
+    expect(code).toBe(1);
+    expect(log.join('\n')).toContain('c1 : 0,67 au premier passage, rejoué : 1,00 (2 essais jugés sur 3 : timeout) — échoue : le rejeu ne juge pas, le rouge du premier passage reste');
+    expect(log.join('\n')).toContain('Éval rouge : c1 échoue sur son premier passage, le rejeu n\'ayant pas jugé.');
+  });
+
+  it('panne du seul juge (error nul, « grader threw » dans graders[]) : essai non jugé, l\'explication pour cause', () => {
+    const repo = depot();
+    const r = jouer(repo, ['a.md'], [{ code: 1, rapport: passage(PASSAGES['juge en panne']!) }]);
+    expect(r.code).toBe(3);
+    expect(r.out).toContain(`c1 : non jugée : ${PANNE_JUGE}`);
+    expect(refus(repo, ['a.md'])).not.toMatch(/rouge|corriger le lot/);
   });
 });

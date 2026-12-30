@@ -205,3 +205,22 @@ process.exit(s === 1 ? 0 : 1);
     expect(sortie.join('\n')).not.toMatch(/rouge|corriger le lot/);
   });
 });
+
+describe('main rejouée sous une panne du seul juge (L1287, relecture)', () => {
+  const panne = { score: 0.5, error: null, graders: [{ name: 'juge', passed: false, explanation: 'grader threw: judge call failed' }] };
+  const enPanne: Passage = { code: 1, premier: { suite: { threshold: 1 }, partial: false, cases: [{ name: 'c1', aggregates: { score: 0.5 }, arms: { with: [panne, panne, panne] } }] } };
+
+  it('jamais « vert, pas moins bien » : lot non jugé, et main non jugée quand seul son juge tombe', () => {
+    const deux = jouer(depot(), enPanne, enPanne);
+    expect([deux.code, deux.appels]).toEqual([3, 1]);
+    const main = jouer(depot(), rouge([0, 0, 0]), enPanne);
+    expect(main.code).toBe(3);
+    expect(main.out).toContain('main non jugée : grader threw: judge call failed');
+    expect(main.out).not.toMatch(/pas moins bien/);
+  });
+
+  it('un refus à score égal ou supérieur à main dit la part d\'essais réussis', () => {
+    const r = jouer(depot(), rouge([0.9, 0.9, 0.9]), { code: 1, premier: rapport([1, 1, 0]), rejeu: rapport([1, 1, 0]) });
+    expect(r.out).toContain('moins bien que main : 0,90 contre 0,67 (essais réussis : 0 % contre 67 %)');
+  });
+});

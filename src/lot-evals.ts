@@ -215,7 +215,7 @@ function againstBase(
   run: EvalRunDeps['run'],
   lot: { root: string; commits?: string[] },
   played: { name: string; dir: string; verdict: Jugement },
-): { verdict: Jugement; base?: EvalRecord['base'] } {
+): { verdict: Jugement; base?: EvalRecord['base']; detail?: string } {
   const { root, commits = [] } = lot;
   const { name, dir, verdict } = played;
   if (verdict.etat !== 'rouge' || !gradedByModel(join(root, EVALS_DIR, name))) return { verdict };
@@ -235,8 +235,13 @@ function againstBase(
     main = { etat: 'non-jugee', cause: `copie de main impossible : ${(e as Error).message.split('\n')[0]}`, score: null, taux: null };
   }
   if (main.etat === 'non-jugee') return { verdict: { ...verdict, etat: 'non-jugee', cause: `main non jugée : ${main.cause}` } };
-  return { verdict: { ...verdict, etat: worseThan(verdict.taux, main.taux) ? 'rouge' : 'vert' }, base: { sha, score: main.score } };
+  const worse = worseThan(verdict.taux, main.taux);
+  // un refus à score égal ou supérieur à main se lirait à l'envers sans la part d'essais réussis qui le motive
+  const detail = worse && (verdict.score ?? 0) >= (main.score ?? 0) ? ` (essais réussis : ${percent(verdict.taux)} contre ${percent(main.taux)})` : '';
+  return { verdict: { ...verdict, etat: worse ? 'rouge' : 'vert' }, base: { sha, score: main.score }, detail };
 }
+
+const percent = (share: number | null): string => `${Math.round((share ?? 0) * 100)} %`;
 
 /** Ce que la comparaison à main dit sur la ligne d'un cas. */
 function compared(record: EvalRecord): string {
@@ -250,11 +255,14 @@ function compared(record: EvalRecord): string {
 /** Le code noté au registre : 0 vert, 3 non jugée, sinon celui de la commande (1 quand elle ne l'a pas dit). */
 const recordCode = (etat: Jugement['etat'], code: number): number => (etat === 'vert' ? 0 : etat === 'non-jugee' ? CODE_NON_JUGEE : code || 1);
 
-/** La ligne d'un cas joué. */
-function caseLine(record: EvalRecord): string {
+/** Ce que dit un rouge gardé du premier passage, son rejeu n'ayant pas jugé. */
+const unconfirmed = ({ suite }: Jugement): string => (suite ? `, rejeu qui ne juge pas (${suite}) : rouge du premier passage` : '');
+
+/** La ligne d'un cas joué ; `detail` précise un rouge (essais réussis, rejeu qui ne juge pas). */
+function caseLine(record: EvalRecord, detail: string): string {
   const head = `${record.lot} · ${record.case} : `;
   if (record.nonJuge) return `${head}non jugée : ${record.nonJuge} — ${record.dir}`;
-  return `${head}${record.code === 0 ? 'vert' : `rouge (code ${record.code})`}${compared(record)} — ${record.dir}`;
+  return `${head}${record.code === 0 ? 'vert' : `rouge (code ${record.code})`}${compared(record)}${record.code === 0 ? '' : detail} — ${record.dir}`;
 }
 
 interface EvalRunDeps {
@@ -318,14 +326,14 @@ export function runLotEvals(lot: LotToEval, deps: EvalRunDeps, dryRun = false): 
     if (dryRun) continue;
     mkdirSync(join(root, dir), { recursive: true });
     const code = deps.run(argv, root);
-    const { verdict, base } = againstBase(deps.run, lot, { name, dir, verdict: judge(deps.run, root, { name, dir, argv, code }) });
+    const { verdict, base, detail = '' } = againstBase(deps.run, lot, { name, dir, verdict: judge(deps.run, root, { name, dir, argv, code }) });
     const record: EvalRecord = {
       case: name, lot: lotId, sha, code: recordCode(verdict.etat, code), score: verdict.score, date: deps.now.toISOString(), dir,
       ...(verdict.etat === 'non-jugee' ? { nonJuge: verdict.cause ?? 'cause inconnue' } : {}),
       ...(base ? { base } : {}),
     };
     records.push(record);
-    deps.out(caseLine(record));
+    deps.out(caseLine(record, detail + unconfirmed(verdict)));
   }
   if (dryRun) return 0;
   return concludeEvals(lot, sha, records, deps.out);
@@ -338,7 +346,7 @@ function concludeEvals(lot: { root: string; id: string }, sha: string, records: 
   const unjudged = records.filter((r) => r.nonJuge);
   if (red.length) out(`${lot.id} : ${red.map((r) => r.case).join(', ')} rouge(s) — lire le rapport, corriger le lot, relancer cadence eval ${lot.id}`);
   if (unjudged.length) {
-    out(`${lot.id} : ${unjudged.map((r) => r.case).join(', ')} non jugée(s) (${[...new Set(unjudged.map((r) => r.nonJuge))].join(' ; ')}) — le lot n'est pas en cause : rétablir la cause, puis relancer cadence eval ${lot.id}`);
+    out(`${lot.id} : ${unjudged.map((r) => r.case).join(', ')} non jugée(s) (${[...new Set(unjudged.map((r) => r.nonJuge))].join(' ; ')}) — pas de verdict sur le lot : rétablir la cause, puis relancer cadence eval ${lot.id}`);
   }
   if (red.length) return 1;
   if (unjudged.length) return CODE_NON_JUGEE;

@@ -403,7 +403,9 @@ every run of a case is in error, or there is no readable report, the line says �
 carries `nonJuge` in the ledger, replaces no earlier green or red verdict for the same content, and `raf done` still refuses (not judged is not
 green). One run in error among others: the case is replayed once and the errored run does not count in the score; if the replay errors again, the
 case is red only when it stays below the threshold even with every errored run credited 1, else not judged. Exit 0 all green, 1 a case red, 3 no
-case red but one not judged.
+case red but one not judged. A model judge that fails leaves `error` empty and « grader threw: … » in `graders[].explanation`: that run is not
+judged either. `rejeu.md` says which pass a red comes from and, for an incomplete pass, how many runs were judged and why; a red first pass
+whose replay cannot judge stays red (L740).
 
 **A model's grade refuses only a lot that does worse than main** (L1309). The same case can be red then green with no change. When a case graded by
 a model (a grader of `type: llm` or `baseline`) is red, `cadence eval` plays it again, at the same time and with the same command (same number of

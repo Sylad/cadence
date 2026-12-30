@@ -8670,6 +8670,8 @@ lots:
     estimate: 0.5
     quickwin: true
     created: 2026-12-30
+    notes:
+      - { date: 2026-12-30, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : l'objectif de 20 000 jetons au premier appel reste à mesurer après `claude auth login` ; accepter L1312 sans ce chiffre ? Ma recommandation : intégrer, puis jouer les deux appels « réponds ok » (docs/mesures/socle-run-2026-11-28.md, « L1312 ») et écrire le chiffre dans changelog.d/L1312.md avant la version." }
   - id: L1313
     title: "Sondes : le texte d'une région changée après un clic et le nom d'un dialogue passent par innerText (scripts/sondes-page.mjs:209 et :27) et peuvent reprendre une saisie dans le rapport (suite de L1252)"
     status: dropped

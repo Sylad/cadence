@@ -9,7 +9,7 @@ import { linkCommits } from '../plan/link.js';
 import { commitCount, lastActivity, lockStatus } from '../session/session.js';
 import { isObject, readYamlFile, readYamlKey } from '../config/yaml-keys.js';
 import { isOpen, RafError, type Lot } from '../plan/plan.js';
-import { isDormant } from '../plan/recurring.js';
+import { isRecurring } from '../plan/recurring.js';
 import { dueOf, tourDueLines, type DueLot } from './tour-dus.js';
 import { decisionPending, priorityRank, readPriority } from './tirage.js';
 import { apresWaiting, HEAD_WAIT_DAYS, headOf, headWait } from '../plan/apres.js';
@@ -245,7 +245,7 @@ export interface TourRow {
   progress: TourProgress;
   /** L1290 : les lots récurrents échus et pas encore démarrés, du plus en retard au moins en retard (« dû depuis 6 j ») ; absent quand aucun. */
   due?: DueLot[];
-  /** Lots non clos hors récurrents en sommeil, sous-tâches ouvertes de ces lots comprises ; absent d'une ligne en erreur. */
+  /** Lots non clos hors récurrents, sous-tâches ouvertes de ces lots comprises ; absent d'une ligne en erreur. */
   lots?: TourLot[];
   /**
    * Lots clos (`done`, hors lots à échéance `every`) avec leur jour de clôture : le panneau des lots en tire les lots clos non livrés ; absent sans
@@ -284,10 +284,10 @@ const empty = (project: string): TourRow => ({
   project, doing: [], drift: [], notes: [], next: null, progress: { done: 0, doing: 0, todo: 0, added7: 0 }, repo: [],
 });
 
-/** Les lots non clos du plan, hors récurrents en sommeil (L1290 : échus, ils y sont), chacun suivi de ses sous-tâches non closes ; celles d'un lot clos ou en sommeil sortent avec lui. */
-function openLots(lots: Lot[], today: Day): TourLot[] {
+/** Les lots non clos du plan, hors récurrents, chacun suivi de ses sous-tâches non closes ; celles d'un lot clos ou récurrent sortent avec lui. */
+function openLots(lots: Lot[]): TourLot[] {
   return lots
-    .filter((l) => isOpen(l.status) && !isDormant(l, today))
+    .filter((l) => isOpen(l.status) && !isRecurring(l))
     .flatMap((l): TourLot[] => [
       {
         id: l.id, title: l.title, status: l.status as 'todo' | 'doing', after: l.after,
@@ -389,7 +389,7 @@ export function planFacts(lots: Lot[], today: Day): Pick<TourRow, 'progress' | '
       ...(l.delivered?.date ? { deliveredOn: l.delivered.date } : {}), ...(qa ? { qa } : {}), ...(visible ? { visible } : {}),
     };
   });
-  return { progress, lots: openLots(lots, today), ...(closed.length ? { closed } : {}) };
+  return { progress, lots: openLots(lots), ...(closed.length ? { closed } : {}) };
 }
 
 /** Les faits de `cadence session start` pour un projet, sous forme de données ; lecture seule. */

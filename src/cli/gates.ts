@@ -18,7 +18,7 @@ import type { PlanSideRefs } from '../plan/plan-side.js';
 import { citedRefs } from '../plan/link.js';
 import { loadEntries } from '../news/news.js';
 import { Plan, RafError } from '../plan/plan.js';
-import { dueLine, isDormant } from '../plan/recurring.js';
+import { dormantLine, isDormant } from '../plan/recurring.js';
 import { TITLE_MAX, truncate } from '../lead/lead.js';
 import { commitRefusal, readPending } from '../repo/repo-held.js';
 import { PASS_HELD_ENV, refRefusal } from '../repo/ref-guard.js';
@@ -207,7 +207,7 @@ function postCommit(load: (() => Plan) | null, newsDir: string, root: string, to
     for (const r of refs) {
       const lot = lots.get(r.lot);
       if (!lot) io.err(`raf: ${r.lot} n'existe pas dans le plan`);
-      else if (isDormant(lot, today)) io.err(`raf: ${r.lot} est récurrent (${dueLine(lot, today)})${plan.readonly ? '' : ` — refait : raf done ${r.lot}`}`);
+      else if (isDormant(lot, today)) io.err(dormantLine(lot, today, plan.readonly));
       else if (lot.status === 'todo' && !planning) io.err(`raf: ${r.lot} est encore todo${plan.readonly ? '' : ` — raf start ${r.lot}`}`);
       else io.err(`raf: ${r.lot} (${lot.status}) ${shortTitle(lot.title, verbose)}`);
     }

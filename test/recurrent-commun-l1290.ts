@@ -54,7 +54,8 @@ export async function cad(dir: string, a: string, ...argv: string[]) {
   const out: string[] = [];
   const err: string[] = [];
   const home = process.env.CADENCE_HOME!;
-  const env = { RAF_TODAY: a.slice(0, 10), HOME: home, CADENCE_HOME: home, CADENCE_MAX_SESSIONS: '3', PATH: process.env.PATH };
+  const message = process.env.CADENCE_COMMIT_MESSAGE;
+  const env = { ...(message ? { CADENCE_COMMIT_MESSAGE: message } : {}), RAF_TODAY: a.slice(0, 10), HOME: home, CADENCE_HOME: home, CADENCE_MAX_SESSIONS: '3', PATH: process.env.PATH };
   const code = await run(argv, { cwd: dir, env, out: (l) => out.push(l), err: (l) => err.push(l), now: () => new Date(a), stdin: () => '' });
   return { code, out: out.join('\n'), err: err.join('\n') };
 }

@@ -27,3 +27,13 @@ export function relaunchText(lot: Lot, reason: string): string {
   const why = reason.trim();
   return `récurrence relancée (était done${lot.finished ? ` depuis le ${lot.finished}` : ''})${passText(lot)}${why ? ` : ${why}` : ''}`;
 }
+
+/** Ce que `raf done` écrit dans `passed:` : la livraison déjà notée sur le lot y va, pour ne pas être notée une seconde fois à la suivante. */
+export const passedOf = (lot: Lot, passed: NonNullable<Lot['passed']>): NonNullable<Lot['passed']> =>
+  lot.delivered ? { ...passed, delivered: lot.delivered.sha } : passed;
+
+/** Note la livraison du dernier passage clos dans `passed:` (le lot, à refaire, n'est pas livré, lui) ; rend le texte de la note datée. */
+export function deliverPass(doc: Document, node: YAMLMap, lot: Lot, at: { date: Day; sha: string }): string {
+  putFlowKey(doc, node, 'passed', { ...lot.passed, delivered: at.sha });
+  return `passage du ${lot.last} livré le ${at.date} (${at.sha.slice(0, 7)})`;
+}

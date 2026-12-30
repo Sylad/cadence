@@ -8560,12 +8560,15 @@ lots:
       - { date: 2026-12-30, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : à partir de quel âge une question sans réponse n'est-elle plus vivante ? Recommandation : 14 jours (les questions de 6 à 12 jours comptent toujours, L1189)" }
   - id: L1298
     title: "Salle des machines : les chiffres de la version enrichie (D-134) — lots intégrés, conformes du premier coup, délai lancement → intégration, attente de relecture, étapes du jour, 14 jours, par projet, mises en ligne ; complément facultatif par commande (places, température, file) ; la page ne change pas"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "D-134 (30-12) : première moitié de la salle enrichie, les données ; la page est L1258." }
       - { date: 2026-12-30, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : 1) qui rejoue le critère 3 (17-12 et 30-12) sur la machine qui a le vrai moteur.log ? Recommandation : le faire avant L1258. 2) L'attente de relecture doit-elle partir aussi d'un A_REVOIR, et pas du seul FINI de la fiche ? Recommandation : oui, 6 des 8 REVUE du journal réel du dépôt suivent un A_REVOIR." }
+    review: { date: 2026-12-30, verdict: "conforme : revue auto e63aac07aa90b7142c1159cdf18ee4b53fef23d8 (.cadence/revues/cadence-L1298.md), reporté sur main e1115c4bf", commit: e1115c4bfbbbc60f771801b5358e41525680c32e, time: "17:17", instant: "2026-12-30T16:17:28.278Z" }
+    started: 2026-12-30
+    finished: 2026-12-30
   - id: L1299
     title: "Tri des tests de cadence, suite de L1294 (D-131) : fichiers 31 à 100, soit un quart de la durée de la suite — les plus lents accélérés sans perdre un comportement protégé (prouvé par mutation), suite sous 650 s à charge égale"
     status: todo

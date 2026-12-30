@@ -55,12 +55,20 @@ const arreteeParLimite = (s) => !!s.session && (s.sousType ?? 'success') === 'su
 export const rapportDeLimite = (texte, s) => /^The usage limit was reached/i.test(texte)
   && (!s || (arreteeParLimite(s) && derniereLimite(s.stdout)?.isUsingOverage !== true));
 
+const NOMS = { weekly: 'hebdo', opus: 'opus', 'monthly spend': 'mensuelle' };
+/** La limite que dit la tête du dernier message : celle que nomme la ligne du CLI (`nom` ; « 5-hour », « 5 hours » : 5 h), « inconnue » pour le rapport
+ * du modèle, sinon rien. */
+export const limiteDite = (nom, texte, s) => (nom ? NOMS[nom.toLowerCase()] ?? '5h' : rapportDeLimite(texte, s) ? 'inconnue' : undefined);
+
+/** Ce rapport est un texte libre : aucune heure n'y est lue (un « resets 10:30 » y parle d'autre chose) ; la raison va au détail, à --liste et au tour. */
+export const SANS_HEURE = { reprise: null, raison: 'aucune heure de remise à zéro dans le rapport du modèle' };
+
 /** Le quota que dit le dernier événement de limite d'une session arrêtée, ou null. Un dépassement payé (`isUsingOverage`) n'arrête rien. `dite` : la limite
- * que nomme le dernier message, retenue (avec sa borne) quand l'événement ne porte pas un type connu. */
+ * que nomme le dernier message ; le plafond mensuel n'a pas de type d'événement (le rejet réel du 19-12 porte `seven_day`) : nommé, il fait la limite et sa borne. */
 export function limiteDuFlux(s, texte, maintenant, dite) {
   const info = derniereLimite(s.stdout);
   if (info?.status !== 'rejected' || info.isUsingOverage === true || !arreteeParLimite(s)) return null;
-  const limite = TYPES.get(info.rateLimitType) ?? dite ?? 'inconnue';
+  const limite = dite === 'mensuelle' ? dite : TYPES.get(info.rateLimitType) ?? 'inconnue';
   return { limite, ...repriseDe(info.resetsAt, limite, maintenant), texte, source: `l'événement rate_limit_event : rejected, ${info.rateLimitType ?? 'sans type'}` };
 }
 

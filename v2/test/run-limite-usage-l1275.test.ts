@@ -9,7 +9,7 @@ import { tourQuotaRunLines } from '../../src/lead/quota-tour.js';
 import { commite, depot, git, horloge, io } from './run-outils.js';
 
 // L1275 (ticket #101) : une session arrêtée par une limite d'usage dont le dernier message est un rapport du modèle (« The usage limit was reached… »), pas
-// la ligne du CLI « You've hit your … ». L'état se lit dans un champ fixe, le dernier événement rate_limit_event du flux, jamais dans les mots du rapport.
+// la ligne du CLI « You've hit your … ». L'état se lit dans un champ fixe, le dernier événement rate_limit_event du flux, jamais dans les mots du rapport (revue du 30-12 : sauf la phrase du ticket en tête du message, dernier describe).
 // Source : v2/test/fixtures/flux-attente-tache-de-fond-2.1.293.jsonl, vraie sortie de claude -p (Claude Code 2.1.293), avec son vrai rate_limit_event
 // (« allowed », seven_day, resetsAt en secondes). Le dépôt n'a aucune capture d'un vrai rejet : `status`, `rateLimitType` et `resetsAt` y sont changés ici,
 // et la phrase du ticket remplace celle du dernier message. Tout le reste du flux est celui de la capture.
@@ -173,6 +173,7 @@ describe('reconnaitreQuota : le champ fixe et la ligne du CLI (L1275)', () => {
 describe('revue de L1275 : plafond mensuel et rapport du modèle sans événement rejeté', () => {
   const LE_19 = new Date('2026-12-19T15:06:13Z'), MENSUEL = 'You\'ve hit your monthly spend limit';
   const ligne = (l: string) => `You've hit your ${l} limit · your weekly limit resets Dec 23, 12pm (Europe/Paris)`;
+  const SANS_HEURE = 'aucune heure de remise à zéro dans le rapport du modèle';
   const REJET_DU_19 = { status: 'rejected', resetsAt: 1798023600, rateLimitType: 'seven_day', overageStatus: 'rejected', isUsingOverage: false };
 
   it('défaut 1 : la ligne du CLI « monthly spend limit », sans événement rejeté, est un quota comme weekly et 5 h, avec son heure', () => {
@@ -196,26 +197,40 @@ describe('revue de L1275 : plafond mensuel et rapport du modèle sans événemen
     expect(h.maintenant().getTime()).toBeGreaterThanOrEqual(Date.parse('2026-12-23T11:00:00Z'));
   });
 
-  it('défaut 1 : la même ligne avec les valeurs du rejet réel du 19-12 dans l\'événement : quota, limite et heure de l\'événement', () => {
+  it('défaut 1 : la même ligne avec les valeurs du rejet réel du 19-12 dans l\'événement : quota, à l\'heure de l\'événement', () => {
     const e = executerRun({ repo: depot(), demande: 'x', exec: claude([{ stdout: flux(REJET_DU_19, MENSUEL, { is_error: true, api_error_status: 429 }), code: 1 }]), out: () => {}, maintenant: () => LE_19, attendre: null });
-    expect(e).toMatchObject({ etat: 'quota', quota: { limite: 'hebdo', reprise: '2026-12-23T11:00:00.000Z', texte: MENSUEL } });
+    expect(e).toMatchObject({ etat: 'quota', quota: { limite: 'mensuelle', reprise: '2026-12-23T11:00:00.000Z', texte: MENSUEL } }); // l'heure de l'événement, la limite que nomme le message
   });
 
   it('second avis, défaut 1 : les trois messages du plan, sans événement rejeté, donnent chacun un quota', () => {
     const textes = ['The usage limit was reached…', 'You\'ve hit your 5-hour limit', MENSUEL];
     const lus = textes.map((t, i) => reconnaitreQuota(t, LE_19, { stdout: JSON.stringify({ type: 'result', session_id: 's', result: t, is_error: i > 0 }), session: 's', messages: [{}], echec: i ? 'erreur' : null }));
     expect(lus.map((q) => q?.limite ?? null)).toEqual(['inconnue', '5h', 'mensuelle']);
-    expect(lus[0]).toEqual({ limite: 'inconnue', reprise: null, texte: textes[0] }); // aucune heure dans le rapport : pas de reprise seule
+    expect(lus[0]).toEqual({ limite: 'inconnue', reprise: null, raison: SANS_HEURE, texte: textes[0] }); // pas de reprise seule, et la raison le dit
     expect(textes.map((t) => reconnaitreQuota(t, LE_19)?.limite ?? null)).toEqual(['inconnue', '5h', 'mensuelle']);
   });
 
-  it('second avis, défaut 1 : un run dont le dernier message est le rapport du modèle, sans rejet, n\'est ni intégré ni fini : quota, repris par --reponse', () => {
-    const repo = depot(), o = { exec: claude([{ stdout: flux(null) }, commite('fait.txt')]), out: () => {}, maintenant: horloge().maintenant, attendre: null };
+  it('second avis, défaut 1 : un run dont le dernier message est le rapport du modèle, sans rejet, n\'est ni intégré ni fini : quota, repris par --reponse', async () => {
+    const repo = depot(), { l, out } = io(), o = { exec: claude([{ stdout: flux(null) }, commite('fait.txt')]), out: () => {}, maintenant: horloge().maintenant, attendre: null };
     const e = executerRun({ repo, demande: 'x', ...o });
     expect(e).toMatchObject({ etat: 'quota', quota: { limite: 'inconnue', reprise: null, texte: RAPPORT } });
-    expect(e.detail).toBe(`limite d'usage (type inconnu) atteinte ; heure de reprise illisible, pas de reprise seule (« ${RAPPORT} »)`
+    expect(e.detail).toBe(`limite d'usage (type inconnu) atteinte ; ${SANS_HEURE}, pas de reprise seule (« ${RAPPORT} »)`
       + ` ; pour reprendre avant : cadence run --reponse ${e.id} "reprends" (refusé tant qu'un processus attend : cadence run --liste donne son pid)`);
+    // relecture, défaut 2 : --liste et le tour disent la même raison (heure absente, pas « illisible ») et la commande de reprise entière
+    await cmdRun(['--liste'], { cwd: repo, env: {}, out, err: out, now: () => new Date() });
+    expect(l.join('\n')).toContain(`· limite d'usage (type inconnu), ${SANS_HEURE} : reprendre : cadence run --reponse ${e.id} "reprends"`);
+    expect(tourQuotaRunLines([repo]).join('\n')).toContain(`${e.id} · limite d'usage (type inconnu) · ${SANS_HEURE} · reprendre : cadence run --reponse ${e.id} "reprends"`);
     expect(repondreRun(e.id, repo, 'reprends', o).etat).toBe('integre'); // la commande que le détail conseille
+  });
+
+  it('relecture, défaut 1 : un « resets 10:30 » dans le texte libre du rapport n\'est pas une heure de reprise : une seule session, pas d\'attente', () => {
+    const texte = 'The usage limit was reached before I could finish.\nReste : corriger le test qui resets the counter at 10:30 each day.'; // la preuve de la relecture
+    expect(reconnaitreQuota(texte, LE_19, { stdout: '', session: 's', echec: null, messages: [{}] })).toMatchObject({ reprise: null, raison: SANS_HEURE });
+    expect(reconnaitreQuota(texte, LE_19)?.reprise).toBeNull();
+    const appels: Appels = [], h = horloge(LE_19.toISOString());
+    const e = executerRun({ repo: depot(), demande: 'x', exec: claude([{ stdout: flux(null, texte) }, commite('fait.txt')], appels), out: () => {}, ...h });
+    expect([e.etat, e.quota?.reprise, appels.length, h.attentes]).toEqual(['quota', null, 1, []]);
+    expect(reconnaitreQuota(ligne('monthly spend'), LE_19)?.reprise).toBe('2026-12-23T11:00:00.000Z'); // la ligne du CLI, elle, garde son « resets … »
   });
 
   it('second avis, défaut 1 : la phrase du rapport ne vaut pas contre un champ fixe (rapport marqué, dépassement payé, max_turns) ni hors de la tête du message', () => {
@@ -236,6 +251,14 @@ describe('revue de L1275 : plafond mensuel et rapport du modèle sans événemen
     // la borne d'un mois, de chaque côté (5 min de marge) : 31 j tenus, 31 j et 6 min rejetés, la raison nomme la limite et sa borne
     expect(lu(le19.getTime() / 1000 + 31 * 86400)?.reprise).toBe('2027-01-19T00:00:00.000Z');
     expect(lu(le19.getTime() / 1000 + 31 * 86400 + 360)).toMatchObject({ limite: 'mensuelle', reprise: null, raison: 'remise à zéro lue dans 744,1 h, au-delà des 31 j d\'une limite mensuelle de dépense : lecture rejetée' });
+    // relecture, défaut 3 : le message nomme le plafond mensuel et l'événement porte seven_day (comme le rejet réel du 19-12) : la borne est celle du mois
+    const typee = (rateLimitType: string, texte = MENSUEL) => reconnaitreQuota(texte, le19, { session: 's', statut: 429, echec: '429', messages: [], stdout: JSON.stringify({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', rateLimitType, resetsAt: janvier } }) });
+    expect(typee('seven_day')).toMatchObject({ limite: 'mensuelle', reprise: '2027-01-01T00:00:00.000Z' });
+    expect(typee('seven_day_opus')?.limite).toBe('mensuelle'); // jamais la bascule sur fable : le plafond mensuel bloque tous les modèles
+    // sans ce message, le type de l'événement garde sa borne : hebdo à 312 h reste rejetée, la raison nomme la limite hebdo
+    expect(typee('seven_day', 'You\'ve hit your weekly limit')).toMatchObject({ limite: 'hebdo', reprise: null, raison: 'remise à zéro lue dans 312,0 h, au-delà des 7 j d\'une limite hebdo : lecture rejetée' });
+    // un événement sans type et un message « 5-hour » : comme avant la revue, l'heure de l'événement (borne du type inconnu), la limite du message
+    expect(lu(le19.getTime() / 1000 + 72 * 3600, 'You\'ve hit your 5-hour limit')).toMatchObject({ limite: '5h', reprise: '2026-12-22T00:00:00.000Z' });
     // un type que ni l'événement ni le message ne disent : la borne de la plus longue limite connue, le mois
     expect(lu(janvier, RAPPORT)).toMatchObject({ limite: 'inconnue', reprise: '2027-01-01T00:00:00.000Z' });
     expect(lu(le19.getTime() / 1000 + 32 * 86400, RAPPORT)).toMatchObject({ reprise: null, raison: 'remise à zéro lue dans 768,0 h, au-delà des 31 j de la plus longue limite d\'usage : lecture rejetée' });

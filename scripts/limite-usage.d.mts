@@ -7,6 +7,8 @@ export interface SessionLue { stdout: string; session: string; echec: string | n
 export function nomLimite(l: Limite | undefined): string;
 export function citer(q: Quota): string;
 export function repriseBornee(t: number, occurrences: number[], limite: Limite): { reprise: string | null; raison?: string };
+export const SANS_HEURE: { reprise: null; raison: string };
+export function limiteDite(nom: string | undefined, texte: string, s?: SessionLue): Limite | undefined;
 export function rapportDeLimite(texte: string, s?: SessionLue): boolean;
 export function limiteDuFlux(s: SessionLue, texte: string, maintenant: Date, dite?: Limite): Quota | null;
 export function completerLimite(fixe: Quota | null, lu: Quota | null): Quota | null;

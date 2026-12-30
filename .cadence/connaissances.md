@@ -30,3 +30,4 @@
 - `decisionPending` parcourt toutes les notes historiques du lot, verdicts archivés compris. (L1290, 2026-12-30)
 - le moteur écrit aussi A_REVOIR entre deux lancements, sans nouveau FINI. Pour L1125, la revue de 11 h 24 reste ainsi associée au FINI de 00 h 49. (L1298, 2026-12-30)
 - sur Big-Blue, les états des runs lancés depuis un worktree portent aussi le préfixe `.bb-cadence-`. (L1293, 2026-12-30)
+- `docs/salle.md:148` autorise le lot seul dans une source tabulée, sans préfixe de projet. (L1298, 2026-12-30)

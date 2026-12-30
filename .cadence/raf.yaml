@@ -8501,6 +8501,8 @@ lots:
     status: todo
     estimate: 1
     created: 2026-12-30
+    notes:
+      - { date: 2026-12-30, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : (1) ouvrir un lot config: true qui pose forceRerunTriggers sans package.json dans vitest.config.ts ? Recommandé : 20 lots mesurés sur 58 touchent package.json et rejouent tout. (2) Ouvrir un lot qui réduit l'éventail d'imports des modules centraux ? Recommandé ensuite : leur gain n'est que de 1,5 à 3 fois, contre 16 à 18 pour les lots périphériques." }
   - id: L1294
     title: "Tri des tests de cadence (D-131) : 10 768 tests et 150 000 lignes pour 73 000 lignes de code, 616 fichiers sur 861 au nom d'un lot — garder ceux qui protègent (prouvé par mutation), retirer doublons et scénarios périmés, suite deux fois plus courte, et ne plus créer un fichier de test par lot"
     status: todo

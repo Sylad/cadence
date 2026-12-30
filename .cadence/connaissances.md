@@ -13,3 +13,4 @@
 - `raf note L1126/t1` écrit dans les notes du parent avec le préfixe `[L1126/t1]` (src/plan/plan.ts:897-903). (L1276, 2026-12-30)
 - `git log --format= --name-only -z` conserve le texte de vérification des signatures avec `log.showSignature=true`, que `fichiersGit` prend pour un chemin. (L1266, 2026-12-30)
 - le rapport « usage limit was reached » vient d'une consigne de grâce de Claude Code (`grep -a "short grace allowance"` sur le binaire 2.1.358), donnée quand le statut n'est pas `rejected`. (L1275, 2026-12-30)
+- figer `performance.now()` neutralise le délai d’attente de `test/salle-navigateur.ts`. Utiliser un minuteur indépendant pour attendre le rendu. (L1270, 2026-12-30)

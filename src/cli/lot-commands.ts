@@ -16,8 +16,7 @@ import { declaredFor } from '../plan/resources.js';
 import { type Lot, RafError, type Screen, SCREENS, type Status } from '../plan/plan.js';
 import { localHolding } from '../repo/repo-busy.js';
 import { type Ctx, knownLot, touchedLot } from './context.js';
-import { closePass, passToClose } from './passage.js';
-import { typedAt } from './gates.js';
+import { closePass, followupsAtStart, passToClose } from './passage.js';
 
 /** raf add "titre" : ajoute un lot ou une sous-tâche. */
 export function cmdAdd(c: Ctx): number | Promise<number> {
@@ -54,7 +53,8 @@ export function cmdSetStatus(c: Ctx, commandes: ReadonlySet<string>): number | P
   const nonConforming = verdict !== undefined && isNonConformingVerdict(verdict);
   // L1290 : un lot récurrent ne se clôt pas, son passage oui ; seul raf drop arrête la récurrence.
   const passed = passToClose(plan, root, rest[0], { status, today, now: io.now(), force: !!values.force });
-  plan.setStatus(rest[0], status, today, { force: values.force, unreviewed, nonConforming, at: typedAt(io.now()) });
+  const followups = followupsAtStart(plan, root, rest[0], { status, now: io.now() });
+  plan.setStatus(rest[0], status, today, { force: values.force, unreviewed, nonConforming, followups });
   const delivery = markClosedLot(plan, { root, configPath, err: io.err }, rest[0], status);
   if (command === 'drop' && values.reason) plan.note(rest[0], `abandonné : ${values.reason}`, today);
   const said = closePass(plan, rest[0], { status, today, passed });

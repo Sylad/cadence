@@ -436,14 +436,17 @@ is done. On 2026-11-17, seven monthly updates were closed by `raf done`: they st
   read as the lot's own state (a verdict quoting « à décider » does not make the lot wait for a decision). It
   prints `L746 → todo, passage du 2026-12-30 fait — prochain dans 30 j`. A second `raf done` the same day, with the lot still `todo` and nothing
   committed for it since, is refused (`--force` to do it anyway).
-- `passed: { at, commits, opened }` bounds the ended pass: `at` and `commits` are written by `raf done`, `opened` by the `raf start` of the next pass (its
-  instant, removed by `raf todo`).
+- `passed: { at, commits, followups }` bounds the ended pass: `at` and `commits` are written by `raf done`, `followups` by the `raf start` of the next pass
+  (the follow-up commits it found, a closed list; removed by `raf todo`).
   The commits and the runs before the end of the pass are no longer counted in the review, the push guard or the engine of the next one. Commits a
   `--force` closed without a compliant review stay to be reviewed in the next pass. Dates are those the commits were authored: an amended commit
   keeps the date of its first version, and one written before `raf done` but integrated after it is of the ended pass.
-- **Commits after `raf done`**: a commit that cites the lot after its pass ended and before the next one opens (the next due date, `last:` + `every`, or
-  the instant of the next `raf start`, `passed.opened`) is a follow-up of the ended pass: it does not hold the lot in review when it is due, and once
-  `raf start` is done it is not counted in the review of the pass. From the due date on, or once `raf start` is done, a commit is work of the current pass.
+- **Commits after `raf done`**: a commit that cites the lot after its pass ended and before the next one opens is a follow-up of the ended pass: it does not
+  hold the lot in review when it is due, and it is not counted in the review of the next pass. From the due date (`last:` + `every`) on, a commit is work of
+  the current pass, with or without `raf start`. Before the due date, once `raf start` is done, the follow-ups are the commits it found
+  (`passed.followups`) and those committed on an earlier day than `started:`. No time of day is compared: a commit made in the same second as `raf start`,
+  or cherry-picked after it, is not in the list; a follow-up rebased or amended after it has a new sha and is reviewed with the pass. A queued `raf done`
+  that needs a `raf start` first (detailed states) is not preceded by it while the recurring lot has unreviewed work: it stays queued.
 - **Without `raf start`**: a command that names the lot while it is still `todo` (`raf done`, `raf review`, `raf commits`, `raf show`) and the push guard
   take every commit written since the last `raf done` as the work at hand: work committed ahead of the due date and closed by `raf done <id>`, as the
   post-commit hook advises, is reviewed like that of any lot.

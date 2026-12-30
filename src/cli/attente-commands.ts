@@ -17,7 +17,7 @@ import type { Status } from '../plan/plan-types.js';
 import { playedDry } from '../plan/plan-dry.js';
 import { planCommittedNext } from '../plan/plan-uncommitted.js';
 import { buildCtx, type EarlyCtx, type Io, planFileIn } from './context.js';
-import { passAlreadyClosed } from './passage.js';
+import { passAlreadyClosed, startWouldDropReview } from './passage.js';
 import { regleCloture } from '../../scripts/attente-fin-run.mjs';
 import { estAvisCritereOuvert, LOT_DEMARRE, LOT_EN_ATTENTE } from '../plan/critere-ouvert-avis.js';
 
@@ -150,6 +150,7 @@ function startsFirst(argv: string[], c: EarlyCtx, run: Run): boolean {
   const lot = argv[0] === 'done' && argv[1] && !argv[1].includes('/') ? argv[1] : null;
   const plan = lot ? freshPlan(c) : null;
   if (!lot || !plan || plan.readonly || plan.lots().find((l) => l.id === lot)?.status !== 'todo') return false;
+  if (startWouldDropReview(plan, c.root, lot)) return false;
   const quiet: Io = { ...c.io, out: () => {}, err: () => {}, notice: () => {} };
   let ok = false;
   try {

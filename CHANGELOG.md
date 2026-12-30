@@ -81,6 +81,104 @@ reached npm): what they brought is part of the first tagged release, 0.5.0.
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-30
+
+### Added
+
+- The view of `cadence salle` carries `chiffres`: lots integrated today and the 14-day record, approved at the first review, median delay and
+  review wait, the steps of the day, 14 days, per project, and what went live, counted from the declared sources; `null` when not measured.
+  The review wait starts at `FINI`, `A_REVOIR`, `RÉPONDU` or `RE-REVUE`; the sha of a delivery is read after its project or in `sha=`.
+  A lot written alone names no project: it is counted, but none is made up from it.
+  Red zones are set by `salle.seuils` (L1298, [docs/salle.md](docs/salle.md)).
+- `salle.complement: { commande }`: an optional command whose JSON the view carries as `complement`, read at most every 30 s outside the server;
+  a failure keeps the last value with its time and the reason; a date that is not on the calendar is set aside (L1298, [docs/salle.md](docs/salle.md)).
+- `cadence inspect` shows the mode of each lot's runs, and for each run its pieces to read in full with their size at launch, heaviest first,
+  images cited by a piece included;
+  `--json` gives them in `readings` (L1276, [docs/perf.md](docs/perf.md)).
+- The lot contract (L1254, [docs/v2/2026-11-09-cadence-run.md](docs/v2/2026-11-09-cadence-run.md#le-contrat-du-lot-l1254-d-108)): `cadence run --lot` now writes the contract before any session runs. One reading splits the demande, the lot's plan entry and each `--piece` into points, each quoting its source word for word. The points and the whole demande go to `.cadence/contrats/<lot>.json`, committed in the worktree and listed to the lead. The reading never refuses the run: a failed reading (model limit, overload, timeout) reduces the contract to the demande and the pieces, a document cited but not given as `--piece` is flagged, and so is a citation absent from its source or a sentence no point cites. A relaunch keeps the committed contract as it is. The brief, every correction pass and every review or QA pass receive the whole contract, never truncated. Every point must end with a committed proof or a reason; otherwise the session is resumed once, then the run ends `contrat-incomplet`: not integrated, exit 1.
+- `cadence sondes` measures the geometry of the page at rest, before any click: two controls whose boxes cut each other (WCAG 2.5.8), and a border, outline or `box-shadow` ring that runs over an icon or a control (issue #97: three conformity reviews had let the border of a group run over its mode icons). Each one is a `✗` line naming both boxes, side, length and thickness (code 1, even with `--sans-balayage`); under `mesures :`, one line of counts and one line per group with a contour, with its smallest gap to an element inside. `geometrie-<width>x<height>.png` captures the full page when there is a finding, never overwriting a capture already in the folder (`-2`, `-3`…); a measure cut by a navigation is « non mesurée », a partial pass (code 3). The ux-reviewer reads these lines in every mode, mockup included (`--sans-balayage` on `maquette.html`), and ticks one checklist line per page and width (`docs/sondes-interaction.md`, L1252). Every overlap, contour and group has its line, with no cap; the border of an inline element (a bordered `span` lower than its icons) is measured; two inline ARIA buttons that cover each other on the same line are an overlap (only boxes of two neighbouring lines of a text are exempt); a group in `overflow: hidden` lower than its icons gives a negative gap and a contour on them. A field is named by its label, its `name` or its selector, never by what it holds; a cell truncated by an ellipsis or a line clamp gives no contour finding; a clickable `svg` is counted once.
+- An unstable machine clock is named by the gate (L1127, [docs/porte.md](docs/porte.md)): `cadence verify --gate` (on a host too) and
+  the gate of `cadence run` compare the wall clock with the monotone clock while they play. A jump of 200 ms or more is said before the
+  next command and next to a red, « horloge de la machine instable : l'heure murale a sauté … », instead of leaving a red timer test
+  look like a fault in the code; the `cause` of the run keeps the failure and adds it as a hint. The verdict does not change. On a host,
+  the clock is measured once more just before it is read, and the line said before a command is printed before that command starts;
+  in a gate in parts (`porte.test` as a list), on a host or not, a jump seen during one part is said before the next part starts.
+- Bench arm with its reading agents forced to Haiku (L1125, [docs/v2/agents-lecture.md](docs/v2/agents-lecture.md)): an arm declared
+  `agents_lecture: true` in `bras.yaml` runs `Explore`, `web-fetch` and a read-only `recherche` agent on Haiku, while the session and its
+  reviews keep their model. Every arm now records the agents it launched with the model actually served. The sequence report compares
+  tokens, cost and kept tests per step, and gives the command that reads all repetitions and answers ADOPTER, RETIRER or INCONNU. ADOPTER
+  requires the bench verdict's own "régressions" and "sorties attendues vérifiées" criteria to hold, read from each report, and the cost
+  to drop at every repetition. Every other blocking criterion that is red is compared arm against arm on the report's fields: at least
+  as good as the reference is neutral even when both are red, worse answers RETIRER, a missing or unreadable value, a failed session or
+  a failed build of the forced arm, or a criterion about the whole run (user settings changed) answers INCONNU and says which. The
+  script has no conformity rule of its own. `cadence run` is unchanged; the measurement itself is still to be played.
+- A project without a README or without `docs.sync` is seen (L1124, [docs/news.md](docs/news.md#documentation-that-follows-the-code)): `cadence lead tour`
+  and `cadence session start` print one line `doc · <project> : …` with the command that lays them down; `lead tour --json` carries it as `docManques`.
+- `cadence init` (L1124, [docs/gardes.md](docs/gardes.md#cadence-init)) lays down, in a git repository, a minimal README to fill in (role, bricks, a Mermaid
+  diagram) and a default `docs.sync` on the code folders it finds; an existing README or rule is kept, and `docs:` without `sync` is completed.
+
+### Changed
+
+- `cadence eval <lot>`: a red case graded by a model is played again on the lot's starting point on main, and refuses the lot only when the lot passes at least 2 runs in 3 fewer; otherwise the verdict reads « vert, pas moins bien que main » with both scores, kept in the ledger. A red case costs a second run. The release evaluation is unchanged (L1309, [docs/releasing.md](docs/releasing.md#replaying-the-cases-of-a-lot-before-raf-done)).
+- `cadence run --lot` searches the words of `references.run` in the lot's title and notes, no longer in the request (L1276, #104,
+  [docs/config.md](docs/config.md#references-cadence-ref-and-cadence-run)): an instruction common to every lot no longer attaches its documents to
+  each of them. A word found only in the request is named in the launch line with the `--piece` that attaches its document; without `--lot`, or
+  with a lot the plan does not hold, the request is searched as before. The plan is read in the working tree, committed or not: a lot added
+  by `raf add` or a note written by `raf note` counts at once. A sub-task is read with its own notes (`raf note L12/t1`).
+- `docs/analyse.md` is no longer attached to a run whose request or lot already gives the exact command (`cadence analyse --init`,
+  `--contre main`, `--outil eslint`) (L1276, [docs/analyse.md](docs/analyse.md)).
+- Line budget of v2 (L1268, [docs/v2/2026-11-07-cadence-2-design.md](docs/v2/2026-11-07-cadence-2-design.md)): a lot raises a module's budget
+  by itself (a lot of the plan), up to +150 lines per module summed over its entries, with its reason and the last published version in its `hausses` entry of `v2/budget.json`; beyond
+  that, or past 300 such lines in all since the last published version, a lead note « budget <module> <n> » is still required. The failure
+  message of `v2/test/budget.test.ts` gives the measured overrun, the lines left, and either the entry to write or the `DÉCISION-LEAD` line to
+  end the last commit with. A lot that already raised that module by itself, and that this overrun
+  would take past +150, is named in the message and sent to the lead instead of being told to write an entry the check refuses.
+- `code-reviewer` agent (L1130, [docs/skills.md](docs/skills.md)): it now looks for the scenario that breaks, not only for the requirement that
+  holds. For each write it plays the concurrent sequence and the stale datum; for each comparison or fingerprint, two distinct inputs that
+  give the same result. A requirement on code is said `held` only after a reproduction in a temporary directory; the report lists them in a
+  `Scenarios tried` section. The brief of the engine's throwaway review allows that directory, and
+  `scripts/precision-relecteurs.mjs` does not count the new section as findings.
+
+### Fixed
+
+- Ctrl-C or a stop received just as `cadence run` or a gate starts `npm ci` is reported as an interruption (exit code 130 or 143) and leaves neither
+  an npm still writing in the worktree nor a marker that makes the next one wait (L1301,
+  [docs/v2/2026-11-09-cadence-run.md](docs/v2/2026-11-09-cadence-run.md)).
+- The header of `cadence salle` no longer counts an `INTÉGRÉ-ÉCHEC` line as an integration, and a `LIVRÉ-AUTO` line opens the « En prod »
+  column like `LIVRÉ` (L1298).
+- `cadence eval`, `raf done` and the replay wrapper no longer say « rouge — corriger le lot » for an evaluation that could not judge (login expired, usage limit, time-out): the case reads « non jugée : <cause> », the exit code is 3, the earlier verdict for the same content is kept, and one errored run among three is replayed once instead of counting 0 (L1287, [docs/releasing.md](docs/releasing.md#replaying-the-cases-of-a-lot-before-raf-done)).
+- `cadence run --lot L12/t1` finds the sub-task written `id: t1` under its lot; a bare `t1` carried by several lots is no longer read as the first
+  one (L1276).
+- `cadence run` (L1275, ticket #101): a session stopped by a usage limit whose last message is a report written by the model (“The usage limit
+  was reached…”) instead of the CLI line “You've hit your …” now puts the run in state `quota`, not `sans-commit`. The state comes from a fixed
+  field of the stream, the last `rate_limit_event` (`status: rejected`, `rateLimitType`, `resetsAt`), whatever the words of the message; the
+  run then waits and resumes the same session as before. A limit type cadence does not know reads “limite d'usage (type inconnu)”. Paid overage,
+  a report marked `=== FINI ===`, another API error, `max_turns` or a killed session are still not a quota.
+- `cadence run` (L1275, review of 30 December): without a rejected `rate_limit_event`, the head of the last message also tells the limit. “You've
+  hit your monthly spend limit” is a quota like the weekly and 5-hour lines (“limite mensuelle de dépense”); its reset may be up to 31 days away
+  (hit on 19 December, resumed alone on 1 January), where the 7-day bound used to reject it. A last message that starts with “The usage limit was
+  reached” puts the run in state `quota` (“limite d'usage (type inconnu)”), unless a fixed field says otherwise (marked report, `max_turns`,
+  another API error, paid overage); no reset time is read in that free text. Grace period (Claude Code 2.1.358 lets the model end on that
+  report under a status that is not `rejected`, such as `allowed_warning`): when a warning event (the last `allowed_warning` of
+  the session) carries `resetsAt`, the run resumes alone at that time, with the type and bound of that event (an Opus warning switches to
+  `fable` without waiting; a time already past by more than 15 minutes resumes nothing); a plain `allowed` event tells no limit. Without such
+  a warning the run does not resume alone, says why, and gives `cadence run --reponse <id> "reprends"`. A warning event alone, without that
+  report at the head of the last message, is not a quota. When the message names the monthly cap, it sets the limit and its 31-day bound
+  whatever type the rejected event carries (the real rejection of 19 December carried `seven_day`).
+- The work saved at the end of a `cadence run` session (`scripts/sauvegarde-run.mjs`) is no longer committed after the session ends on a loaded machine (L1270, [docs/porte.md](docs/porte.md)): the timer that commits the work before the session's deadline, started before its process group existed, survived the kill aimed at the group; it is now killed by group, else by its own pid.
+- Four tests of cadence that turned red on a loaded CI (14 runs out of 49 on main; the fifth, `run-rejeu-rpc-l1024`, was already fixed by 89616cabf7) count events under an injected clock instead of measuring real time (the golden master's ones fail on a stalled case, not on the length of the replay), and a guard refuses a new test that compares a duration or a CPU share with a threshold (L1270, D-113, [docs/porte.md](docs/porte.md)). The golden master replay (`scripts/golden-master.mjs`) stops as soon as no case has finished for two case delays (2 × 60 s) and names the cases in flight, instead of hanging when a killed case's output stays open.
+- `cadence run`: a commit of `.cadence/connaissances.md` on the starting branch during the gate, alone or with the plan, no longer replays the gate
+  (L1266, issue #99, [docs/v2/2026-11-09-cadence-run.md](docs/v2/2026-11-09-cadence-run.md#déroulé)). It counts as a plan commit, like
+  `.cadence/raf.yaml` and the request register: the run rebases and integrates, and the end line says so. A commit that also touches another
+  file still replays it, even when a later commit removes that file: every arrived commit is read, not only the net diff.
+  Seen on the work account: three gates replayed, about 17 minutes.
+- `cadence run`: a session pass (work, `--reponse`, gate correction) that ends without a commit, or that leaves files out of its commit, now stops the run in `sans-commit` before any rebase or gate, naming the files left behind and quoting the session's last words. Before, git refused the rebase on the dirty tree, the session was relaunched for a conflict with an empty file list, and the gate judged a partial patch (issue #93, L1236, [docs/v2/2026-11-09-cadence-run.md](docs/v2/2026-11-09-cadence-run.md)). Files that were already there when the pass started and that it left untouched (gate output) are not counted; files a `sans-commit` pass left still count at the next `--reponse` until committed or put back exactly as they were.
+- `cadence run`: a rebase that git refuses with no conflicted file (an untracked file it would overwrite) is no longer handed to a conflict session: the run stops in `conflit`, rebase aborted, with git's own message in the detail (L1236).
+- `cadence run` (L1236, review): the reference tree used by `sans-commit` is taken at the run's first pass and after each gate, and kept in the run state. Before, a question, a quota, an automatic resume or a `--reponse` took it again, so a file left behind before the stop was no longer counted. The fingerprint now covers file mode (exec bit) and the indexed version. A question asked by the gate correction stops the run in `attente` instead of `sans-commit`. The salle and `cadence inspect` now name a `sans-commit` run by its cause (nothing committed, or work left out of the commit) instead of a generic label.
+- `cadence run` (L1236, second review): a file committed by mistake then unindexed without a commit (`git rm --cached`: deleted in the index and untracked at once) is now counted — git lists it twice and the second line hid the first, so the run integrated it. A file put back exactly as the reference tree had it (a gate report staged by `git add -A`, then unstaged at the next `--reponse`) no longer keeps the run in `sans-commit`. The review passes of `run.loop` and the resume of an incomplete contract go through the same check (`la passe de revue laisse …`, `la reprise du contrat laisse …`): before, the gate was replayed on the dirty tree or the rebase was refused as a `conflit`. A left file whose name starts with a double quote or ends with a carriage return no longer makes the tree unreadable (the run went on). The salle and `cadence inspect` pages say how a `sans-commit` run is named ([docs/salle.md](docs/salle.md), [docs/perf.md](docs/perf.md)).
+- Machine room: the stripes of the current phase no longer drop back to the start for one frame when the page clock is ahead of the last
+  rendered frame (L1125).
+
 ## [3.3.0] - 2026-12-19
 
 ### Added

@@ -38,3 +38,4 @@
 - une panne du juge peut laisser `error` nul et sa cause dans `graders[].explanation`. (L1287, 2026-12-30)
 - Le paquet jetable remplace désormais la veille d’horloge indépendamment de `vi.unmock` dans le processus Vitest. (L1301, 2026-12-30)
 - tests.yml se déclenche aussi sur diag/**, où son succès ne garantit pas celui de main. (L1305, 2026-12-30)
+- `sdSaisies` lit la valeur technique vide d’un bouton combobox et le texte d’une option, qui peut différer de son libellé affiché. (L1314, 2026-12-30)

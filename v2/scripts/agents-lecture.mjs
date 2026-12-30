@@ -7,6 +7,7 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { temoinsEnDefaut } from '../../scripts/temoins-calibrage.mjs';
 
 /** Le modèle forcé de chaque agent de lecture. `general-purpose` n'y est pas : il code et relit aussi. */
 export const LECTEURS = Object.freeze({ Explore: 'haiku', 'web-fetch': 'haiku', recherche: 'haiku' });
@@ -70,9 +71,14 @@ function conforme(x, sorties) {
   return manquants.some(Boolean) ? null : true;
 }
 const affaiblis = (/** @type {any} */ a) => a.fichiers_supprimes.length + a.tests_retires.length + a.skip_only.length;
-/** Les étapes d'un bras : jetons, coût (null : rien n'a été relevé), conformité, tests disparus et affaiblis. @param {any} r @param {string} b */
+/** Les sorties attendues qu'un témoin de calibrage ne tient pas (L1089) : hors compte pour les deux bras, comme au verdict de séquence (v2/src/sequence/verdict.ts). @param {any} r */
+const horsCompte = (r) => temoinsEnDefaut(r.jugement?.temoins, r.sorties_attendues ?? 0);
+/** Aucune des sorties attendues déclarées n'est mesurable : la conformité ne se lit pas. @param {any} r */
+const sansSortieMesurable = (r) => (r.sorties_attendues ?? 0) > 0 && horsCompte(r).size >= r.sorties_attendues;
+/** Les étapes d'un bras : jetons, coût (null : rien n'a été relevé), conformité (sur les seules sorties mesurables), tests disparus et affaiblis. @param {any} r @param {string} b */
 function etapesDe(r, b) {
-  const lues = r.jugement?.meca?.[b]?.sorties ?? [], completes = !!r.jugement && lues.length >= (r.sorties_attendues ?? 0);
+  const hors = horsCompte(r), lues = (r.jugement?.meca?.[b]?.sorties ?? []).filter((/** @type {any} */ s) => !hors.has(s.i));
+  const completes = !!r.jugement && !sansSortieMesurable(r) && lues.length >= (r.sorties_attendues ?? 0) - hors.size;
   return (r.etapes[b] ?? []).map((/** @type {any} */ x) => {
     const ici = lues.filter((/** @type {any} */ s) => s.k === x.k).map((/** @type {any} */ s) => s.verdict);
     const releve = x.mesure.tokens > 0;
@@ -108,6 +114,7 @@ function manques(r, ref, cand) {
   const ailleurs = lus.filter((x) => x.modele !== INCONNU && !x.modele.includes(LECTEURS[/** @type {keyof typeof LECTEURS} */ (x.t)]));
   const nom = { jetons: 'jetons', cout: 'coût', conformes: 'conformité', disparus: 'tests disparus', affaiblis: 'tests affaiblis' };
   return [ks(a) !== ks(c) || !a.etapes.length ? `étapes différentes ou absentes (${ref} ${ks(a) || 'aucune'}, ${cand} ${ks(c) || 'aucune'})` : '',
+    sansSortieMesurable(r) ? `aucune des ${r.sorties_attendues} sorties attendues n'est mesurable (témoins de calibrage en défaut ou non jugés) : conformité non mesurée` : '',
     ...[[ref, a], [cand, c]].flatMap(([b, x]) => Object.entries(nom).filter(([c2]) => /** @type {any} */ (x)[c2] === null).map(([, n]) => `${b} : ${n} non mesuré à une étape au moins`)),
     lus.some((x) => x.modele !== INCONNU) ? '' : `aucun agent de lecture de ${cand} vu avec son modèle : le bras n'a rien essayé`,
     ...ailleurs.map((x) => `${x.t} vu sur ${x.modele} (${x.n}) : le forçage n'a pas joué`)].filter(Boolean);
@@ -145,7 +152,8 @@ function tableau(r, ref, cand) {
   const part = (/** @type {any} */ x) => `${nombre(x.conformes)}/${x.etapes.length}`;
   return [`| Étape | Jetons ${rc} | Coût ${rc} | Conforme du premier coup ${rc} | Tests disparus/affaiblis ${rc} |`, '|---|---|---|---|---|',
     ...ks.map((k) => ligne(String(k), a.etapes.find((/** @type {any} */ e) => e.k === k), c.etapes.find((/** @type {any} */ e) => e.k === k), (e) => ouiNon(e?.conforme ?? null))),
-    ligne('total', a, c, part), '', ...[ref, cand].map((b) => `- agents de ${b} : ${agents(b)}`), ''];
+    ligne('total', a, c, part), '', ...[ref, cand].map((b) => `- agents de ${b} : ${agents(b)}`),
+    ...(horsCompte(r).size ? [`- sorties attendues hors compte pour les deux bras (témoin de calibrage en défaut ou non jugé) : ${[...horsCompte(r).keys()].join(', ')} sur ${r.sorties_attendues}`] : []), ''];
 }
 /** La section du rapport d'une répétition ; vide quand aucun des deux bras ne force ses agents. @param {any} r @param {string} ref @param {string} cand */
 export function lignesAgentsLecture(r, ref, cand) {

@@ -144,7 +144,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:164"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:168"
       }
     },
     {
@@ -240,7 +240,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/scripts/agents-lecture.mjs:55"
+        "preuve": "v2/scripts/agents-lecture.mjs:56"
       }
     },
     {
@@ -276,7 +276,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:206"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:245"
       }
     },
     {
@@ -323,8 +323,8 @@
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé",
       "citation_verifiee": true,
       "rendu": {
-        "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:109"
+        "fait": false,
+        "raison": "en partie : vrais flux de Claude Code et coûts réels (v2/test/agents-lecture-l1125.test.ts:109), mais le correctif de la revue du 30-12 n'a pas été joué sur le vrai rapport du 18-12, absent de cette machine ; sa forme est reprise de la revue, indices et répartition supposés (v2/test/agents-lecture-l1125.test.ts:195)"
       }
     },
     {
@@ -372,7 +372,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:258"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:311"
       }
     },
     {
@@ -384,7 +384,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:258"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:311"
       }
     },
     {
@@ -396,7 +396,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:231"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:284"
       }
     },
     {
@@ -408,7 +408,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:189"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:228"
       }
     },
     {
@@ -420,7 +420,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:222"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:275"
       }
     },
     {
@@ -432,7 +432,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:222"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:275"
       }
     },
     {
@@ -444,7 +444,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:231"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:284"
       }
     },
     {
@@ -456,7 +456,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:231"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:284"
       }
     },
     {
@@ -480,7 +480,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:222"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:275"
       }
     },
     {
@@ -492,7 +492,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:206"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:245"
       }
     },
     {
@@ -552,7 +552,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:222"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:275"
       }
     },
     {
@@ -564,7 +564,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/scripts/agents-lecture.mjs:167"
+        "preuve": "v2/scripts/agents-lecture.mjs:175"
       }
     },
     {
@@ -576,7 +576,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "v2/test/agents-lecture-l1125.test.ts:177"
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:181"
       }
     },
     {
@@ -587,8 +587,8 @@
       "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "sous-agent refusé par le hook d'arrêt de 20 h (lancé à 00 h 07), non contourné ; seule une relecture par l'auteur a eu lieu"
+        "fait": true,
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:210"
       }
     },
     {
@@ -599,8 +599,8 @@
       "citation": "avec la demande du lot et le diff à lire lui-même",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "sous-agent refusé par le hook d'arrêt de 20 h (lancé à 00 h 07), non contourné ; seule une relecture par l'auteur a eu lieu"
+        "fait": true,
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:210"
       }
     },
     {
@@ -611,8 +611,8 @@
       "citation": "sans ton résumé",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "sous-agent refusé par le hook d'arrêt de 20 h (lancé à 00 h 07), non contourné ; seule une relecture par l'auteur a eu lieu"
+        "fait": true,
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:210"
       }
     },
     {
@@ -623,8 +623,8 @@
       "citation": "il cherche ce qui casse (les points ci-dessus",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "sous-agent refusé par le hook d'arrêt de 20 h (lancé à 00 h 07), non contourné ; seule une relecture par l'auteur a eu lieu"
+        "fait": true,
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:210"
       }
     },
     {
@@ -635,8 +635,8 @@
       "citation": "chaque critère du lot un par un",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "sous-agent refusé par le hook d'arrêt de 20 h (lancé à 00 h 07), non contourné ; seule une relecture par l'auteur a eu lieu"
+        "fait": true,
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:210"
       }
     },
     {
@@ -647,8 +647,8 @@
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "sous-agent refusé par le hook d'arrêt de 20 h (lancé à 00 h 07), non contourné ; seule une relecture par l'auteur a eu lieu"
+        "fait": true,
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:210"
       }
     },
     {
@@ -659,8 +659,8 @@
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "aucun défaut rendu par un relecteur neuf : sous-agent refusé par le hook d'arrêt de 20 h (lancé à 00 h 07), non contourné ; seule une relecture par l'auteur a eu lieu (2 défauts vus par l'auteur, corrigés)"
+        "fait": true,
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:210"
       }
     },
     {
@@ -672,7 +672,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "pas de défaut de relecteur neuf : sous-agent refusé par le hook d'arrêt de 20 h (lancé à 00 h 07), non contourné ; seule une relecture par l'auteur a eu lieu ; des 2 défauts vus par l'auteur, un seul a un test vu rouge puis vert, l'autre était une phrase fausse"
+        "raison": "en partie : des 3 défauts du relecteur, un seul est du code et a son test vu rouge puis vert (v2/test/agents-lecture-l1125.test.ts:210) ; les deux autres sont des phrases fausses (contrat, commentaire du test et carte), corrigées sans test"
       }
     },
     {
@@ -683,8 +683,8 @@
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "sans objet : pas de correction de revue dans ce run"
+        "fait": true,
+        "preuve": "v2/scripts/agents-lecture.mjs:137"
       }
     },
     {
@@ -695,8 +695,8 @@
       "citation": "une seule relecture",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "sous-agent refusé par le hook d'arrêt de 20 h (lancé à 00 h 07), non contourné ; seule une relecture par l'auteur a eu lieu"
+        "fait": true,
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:210"
       }
     },
     {
@@ -707,8 +707,8 @@
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "ligne écrite au dernier commit, mais elle compte la relecture de l'auteur : sous-agent refusé par le hook d'arrêt de 20 h (lancé à 00 h 07), non contourné ; seule une relecture par l'auteur a eu lieu"
+        "fait": true,
+        "preuve": "v2/test/agents-lecture-l1125.test.ts:210"
       }
     },
     {

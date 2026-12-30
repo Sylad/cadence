@@ -37,6 +37,11 @@ ou n'a été affaibli, et qu'aucune sortie attendue de l'étape n'est jugée « 
 « incertaine » ou non jugée rendent l'étape « inconnue ». Une séquence sans sorties attendues déclarées n'est jugée que sur les faits
 mécaniques.
 
+Une sortie dont un témoin de calibrage est en défaut ([banc](banc.md), L1089) est hors compte pour les deux bras, comme au verdict de la
+séquence : son « non » n'est pas une perte, son « incertain » n'est pas un trou. La section du rapport nomme ces sorties. Une étape dont
+toutes les sorties sont hors compte est jugée sur les faits mécaniques. Quand aucune sortie déclarée n'est mesurable (tous les témoins en
+défaut, ou témoins non jugés), la conformité de la répétition n'est pas mesurée.
+
 ## Jouer la mesure
 
 1. Dans `bras.yaml`, à la racine du banc, recopier l'entrée de `A` sous le nom `A-lecture-haiku` et y ajouter seulement `agents_lecture: true`.
@@ -48,7 +53,7 @@ mécaniques.
 |---|---|---|
 | ADOPTER (code 0) | le coût baisse à chaque répétition, sans perte de conformité ni de tests | poser `gardes: { modeleAgents: on }` ([gardes](../gardes.md)) |
 | RETIRER (code 0) | tout est mesuré, et il y a une perte, ou aucune répétition ne coûte moins | retirer le bras, la clé, le hook, le script et cette page |
-| INCONNU (code 2) | une mesure manque (même si une perte est vue ailleurs), une seule répétition, répétitions contradictoires sur le coût, aucun agent de lecture lancé, ou un agent forcé vu sur un autre modèle | ni l'un ni l'autre : corriger la cause, rejouer |
+| INCONNU (code 2) | une mesure manque (même si une perte est vue ailleurs), aucune sortie attendue mesurable, une seule répétition, répétitions contradictoires sur le coût, aucun agent de lecture lancé, ou un agent forcé vu sur un autre modèle | ni l'un ni l'autre : corriger la cause, rejouer |
 
 La commande refuse aussi (code 2) un passage dont une répétition prévue n'a pas de rapport, et nomme les répétitions absentes.
 

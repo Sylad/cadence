@@ -138,7 +138,11 @@ function rep(r: 'r1' | 'r2', inverse = false, f: (x: ResultatSequence) => void =
   return x;
 }
 const decider = (...r: ResultatSequence[]) => deciderLecture(r, 'A', 'B');
-const sorties = (x: ResultatSequence, b: string, verdicts: ('oui' | 'non' | 'incertain')[]) => { x.sorties_attendues = 2; x.jugement!.meca[b].sorties = verdicts.map((verdict, i) => ({ i: i + 1, k: i + 1, sortie: `s${i}`, verdict, preuve: 'p' })); };
+type V = 'oui' | 'non' | 'incertain';
+const jugees = (verdicts: V[], k = (i: number) => i + 1) => verdicts.map((verdict, i) => ({ i: i + 1, k: k(i), sortie: `s${i}`, verdict, preuve: 'p' }));
+/** Les deux témoins de calibrage (L1089) : la base doit obtenir « non », la solution de référence « oui » ; `defaut` : les sorties i où la base obtient « oui ». */
+const temoins = (n: number, defaut: number[] = []) => ({ vide: jugees(Array.from({ length: n }, (_, i): V => (defaut.includes(i + 1) ? 'oui' : 'non'))), reference: jugees(Array.from({ length: n }, (): V => 'oui')) });
+const sorties = (x: ResultatSequence, b: string, verdicts: V[]) => { x.sorties_attendues = 2; x.jugement!.temoins = temoins(2); x.jugement!.meca[b].sorties = jugees(verdicts); };
 
 describe('la décision, sur les coûts réels du 10-11', () => {
   it('coût en baisse à chaque répétition, rien de perdu : ADOPTER', () => {
@@ -179,6 +183,41 @@ describe('la décision, sur les coûts réels du 10-11', () => {
     expect(d.decision).toBe('INCONNU');
     expect(d.raisons.join('\n')).toContain('répétition 2 : A : ');
   });
+  // Revue du 30-12 (.cadence/revues/cadence-L1125.md, défauts 1 et « second avis » 2) : les sorties dont un témoin de calibrage est en défaut, que
+  // v2/src/sequence/verdict.ts écarte des deux bras, comptaient ici comme « non ». Forme du dernier vrai passage d'aether-b68-court (18-12, rapport
+  // 2026-12-18-1949-56c6e3c4168a-aether-b68-court-r1.json, il n'est pas dans le dépôt) : la revue en donne 3 étapes, 8 sorties attendues, 5 à témoin en défaut ;
+  // lesquelles des 8, et leur répartition par étape, la revue ne le dit pas : HUIT les suppose.
+  const HUIT = { k: (i: number) => [1, 1, 1, 2, 2, 2, 3, 3][i], defaut: [1, 2, 4, 6, 7] };
+  const du1812 = (x: ResultatSequence, de: Partial<Record<'A' | 'B', (i: number) => V>> = {}) => {
+    x.sorties_attendues = 8; x.jugement!.temoins = temoins(8, HUIT.defaut);
+    for (const b of ['A', 'B'] as const) x.jugement!.meca[b].sorties = jugees(Array.from({ length: 8 }, (_, i) => de[b]?.(i + 1) ?? (HUIT.defaut.includes(i + 1) ? 'non' : 'oui')), HUIT.k);
+  };
+  it('revue, défaut 1 : sorties non mesurables « non » des deux côtés, B build cassé, tests rouges et en échec : RETIRER, plus ADOPTER', () => {
+    const casse = (x: ResultatSequence) => { du1812(x); for (const e of x.etapes.B) { e.build_ok = false; e.mesure.echec = 'session tuée'; e.regressions = { rouges: ['t1', 't2', 't3', 't4', 't5'], disparus: [] }; } };
+    expect(decider(rep('r1', false, casse), rep('r2', false, casse))).toEqual({ decision: 'RETIRER', raisons: ['étapes conformes du premier coup : 0 contre 6'] });
+    expect(decider(rep('r1', false, du1812), rep('r2', false, du1812)).decision).toBe('ADOPTER'); // sans la casse : A est conforme (3/3), pas à 0/3
+  });
+  it('second avis, défaut 2 : S1 invalidée par son témoin, B rate S2, seule sortie mesurable tenue par A : RETIRER', () => {
+    const s2 = (x: ResultatSequence) => { x.sorties_attendues = 2; x.jugement!.temoins = temoins(2, [1]); x.jugement!.meca.A.sorties = jugees(['non', 'oui'], () => 1); x.jugement!.meca.B.sorties = jugees(['oui', 'non'], () => 1); };
+    expect(decider(rep('r1', false, s2), rep('r2', false, s2))).toEqual({ decision: 'RETIRER', raisons: ['étapes conformes du premier coup : 4 contre 6'] });
+  });
+  it.each([['non'], ['incertain']] as const)('dans l\'autre sens : un « %s » de B seul sur une sortie non mesurable n\'est ni une perte ni un trou', (v) => {
+    const f = (x: ResultatSequence) => du1812(x, { A: () => 'oui', B: (i) => (i === 4 ? v : 'oui') });
+    expect(decider(rep('r1', false, f), rep('r2', false, f)).decision).toBe('ADOPTER');
+    const mesurable = (x: ResultatSequence) => du1812(x, { B: (i) => (i === 3 ? v : HUIT.defaut.includes(i) ? 'non' : 'oui') }); // la même chose sur la sortie 3, mesurable : compte
+    expect(decider(rep('r1', false, mesurable), rep('r2', false, mesurable)).decision).toBe(v === 'non' ? 'RETIRER' : 'INCONNU');
+  });
+  it.each([['témoins non jugés', undefined], ['tous les témoins en défaut', temoins(2, [1, 2])]] as const)('aucune sortie mesurable (%s) : INCONNU, la cause dite, jamais « conforme » sur les seuls faits mécaniques', (_, t) => {
+    const f = (x: ResultatSequence) => { sorties(x, 'A', ['oui', 'oui']); sorties(x, 'B', ['oui', 'oui']); x.jugement!.temoins = t; };
+    const d = decider(rep('r1', false, f), rep('r2'));
+    expect(d.decision).toBe('INCONNU');
+    expect(d.raisons).toContain('répétition 1 : aucune des 2 sorties attendues n\'est mesurable (témoins de calibrage en défaut ou non jugés) : conformité non mesurée');
+    expect(d.raisons.join('\n')).not.toContain('répétition 2');
+    const x = rep('r1', false, f), section = rapportSequence(x, 'A', 'B', verdictSequence(x, 'A', 'B'), { date: '2026-12-30', empreinte: 'e1', repetition: 1, repetitions: 2 });
+    expect(section).toContain('inconnu · inconnu'); // le tableau du rapport non plus : aucune étape n'y est dite conforme
+    expect(section).toMatch(/\| total \|.*\| inconnu\/3 · inconnu\/3 \|/);
+    expect(section).not.toContain('oui · oui');
+  });
   const trous: [string, (x: ResultatSequence) => void, string][] = [
     ['suite en erreur', (x) => { x.etapes.B[0].suite_en_erreur = 'vitest planté'; }, 'B : conformité non mesuré'],
     ['régressions absentes', (x) => { x.etapes.A[0].regressions = undefined; }, 'A : tests disparus non mesuré'],
@@ -212,6 +251,20 @@ describe('le rapport et la commande qu\'il conseille', () => {
     expect(p.status).toBe(0);
     expect(p.stdout).toContain('ADOPTER : poser `gardes: { modeleAgents: on }`');
     expect(p.stdout.match(/^Répétition /gm)).toHaveLength(2);
+  });
+  it('revue, défaut 1, par la commande : le tableau dit les sorties hors compte et la décision est RETIRER ; sans témoin en défaut, pas de ligne', () => {
+    const racine = dossierTemp('l1125-temoins-');
+    const casse = (x: ResultatSequence) => { x.sorties_attendues = 2; x.jugement!.temoins = temoins(2, [1]); for (const b of ['A', 'B']) x.jugement!.meca[b].sorties = jugees(['non', 'oui'], () => 1); x.etapes.B[0].build_ok = false; };
+    for (const [i, r] of [rep('r1', false, casse), rep('r2', false, casse)].entries()) conclureSequence(racine, r, 'A', 'B', { maintenant: new Date('2026-12-30T10:00:00Z'), empreinte: 'e1', modele_candidat: 'opus', repetition: i + 1, repetitions: 2, alias: { A: 'opus', B: 'opus' }, version: '2.1.358' });
+    const md = readFileSync(join(racine, 'rapports', 'r1-aether-b68-court-r1.md'), 'utf8'), ligne = '- sorties attendues hors compte pour les deux bras (témoin de calibrage en défaut ou non jugé) : 1 sur 2';
+    expect(md).toContain(ligne);
+    expect(md).toContain('| total |'); expect(md).toMatch(/\| total \|.*\| 3\/3 · 2\/3 \|/);
+    const p = spawnSync('bash', ['-c', /depuis la racine du banc : `(.+)`/.exec(md)![1]], { cwd: racine, encoding: 'utf8' });
+    expect(p.status, p.stderr).toBe(0);
+    expect(p.stdout).toContain('RETIRER : ');
+    expect(p.stdout).toContain('- étapes conformes du premier coup : 4 contre 6');
+    expect(p.stdout.split('\n').filter((l) => l === ligne)).toHaveLength(2);
+    expect(rapportDe(rep('r1', false, (x) => { sorties(x, 'A', ['oui', 'oui']); sorties(x, 'B', ['oui', 'oui']); }))).not.toContain('hors compte pour les deux bras');
   });
   const cli = (...reps: [unknown, string][]) => {
     const d = dossierTemp('l1125-cli-'), err: string[] = [], out: string[] = [];

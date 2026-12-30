@@ -27,3 +27,4 @@
 - Le golden master réduit aussi les fichiers texte de plus de 60 lignes à une empreinte (`scripts/golden-master-rendu.mjs:123`). (L1294, 2026-12-30)
 - `scripts/qualite.mjs` ne remplace pas les contrôles d’imports de `retrait-vagues-l851.test.ts:36`. (L1293, 2026-12-30)
 - `RunSalle.dernier` inclut les dates du verrou, du journal et de la transcription. La date de la question est `RunSalle.posee`. (L1297, 2026-12-30)
+- `decisionPending` parcourt toutes les notes historiques du lot, verdicts archivés compris. (L1290, 2026-12-30)

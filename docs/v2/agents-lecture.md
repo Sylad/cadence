@@ -1,8 +1,8 @@
 # Agents de lecture sur Haiku au banc (L1125, A/B)
 
 « Sonnet construit, Haiku cherche, Opus relit » (demande D-62). L'essai : un bras dont les recherches et les audits passent par Haiku,
-comparé au bras A actuel sur la séquence courte. On mesure les jetons et le coût par lot (une étape de séquence), la part de lots
-conformes du premier coup et les tests gardés. `--advisor` n'existe pas dans Claude Code 2.1.337 : seul le modèle par agent est réglable.
+comparé au bras A actuel sur la séquence courte. On mesure les jetons et le coût par lot (une étape de séquence) et les tests gardés ;
+la conformité est celle du verdict du banc. `--advisor` n'existe pas dans Claude Code 2.1.337 : seul le modèle par agent est réglable.
 
 État : l'outillage est posé, **la mesure n'a pas encore été jouée**. Rien n'est adopté.
 
@@ -30,17 +30,21 @@ Chaque bras, A compris, relève ses agents dans `mesure.agents` : par type d'age
 le champ `tool_use_result.resolvedModel` du flux de Claude Code. Sans ce champ, le modèle est « inconnu », jamais celui que l'appel demandait.
 
 Le rapport de séquence a une section « Agents de lecture sur Haiku (L1125) » dès qu'un des deux bras force ses agents : jetons, coût,
-conformité du premier coup, tests disparus et affaiblis par étape, puis les agents vus.
+tests disparus et affaiblis par étape, puis les agents vus.
 
-Une étape est **conforme du premier coup** quand le bras n'est pas en échec, que le build passe, qu'aucun test n'est devenu rouge, n'a disparu
-ou n'a été affaibli, et qu'aucune sortie attendue de l'étape n'est jugée « non ». Une suite en erreur, un juge absent, une sortie
-« incertaine » ou non jugée rendent l'étape « inconnue ». Une séquence sans sorties attendues déclarées n'est jugée que sur les faits
-mécaniques.
+La conformité n'a pas de règle propre à ce script : la décision lit, dans le verdict que le banc écrit dans chaque rapport
+(`verdict.criteres`, calculé par `verdictSequence`), les critères « régressions » et « sorties attendues vérifiées » ([banc](banc.md)).
+« régressions » se lit à chaque répétition. « sorties attendues vérifiées » se lit là où le banc l'a jugé au cumul des répétitions, donc
+dans le rapport de la dernière ; la valeur indicative d'une répétition seule ne compte pas. Une perte du bras forcé à une étape où la
+référence échoue déjà compte donc comme ailleurs : les critères portent sur toute la séquence, pas sur chaque étape.
 
-Une sortie dont un témoin de calibrage est en défaut ([banc](banc.md), L1089) est hors compte pour les deux bras, comme au verdict de la
-séquence : son « non » n'est pas une perte, son « incertain » n'est pas un trou. La section du rapport nomme ces sorties. Une étape dont
-toutes les sorties sont hors compte est jugée sur les faits mécaniques. Quand aucune sortie déclarée n'est mesurable (tous les témoins en
-défaut, ou témoins non jugés), la conformité de la répétition n'est pas mesurée.
+Une sortie dont un témoin de calibrage est en défaut (L1089), ou « incertaine » pour les deux bras, est hors compte, comme au verdict : son
+« non » n'est pas une perte, son « incertain » n'est pas un trou. La section du rapport nomme les sorties au témoin en défaut. Quand le banc
+dit son critère « non mesuré » (sortie « incertaine » pour un seul bras, aucune sortie mesurable sur tout le passage, sorties différentes
+d'une répétition à l'autre), la décision est INCONNU, pas RETIRER.
+
+Les deux critères tenus ne suffisent pas à adopter un passage rouge : si le verdict d'une répétition a un autre critère bloquant rouge
+(bras en échec, build, juge final…), la décision est INCONNU et nomme ces critères.
 
 ## Jouer la mesure
 
@@ -51,9 +55,9 @@ défaut, ou témoins non jugés), la conformité de la répétition n'est pas me
 
 | Décision | Quand | Suite |
 |---|---|---|
-| ADOPTER (code 0) | le coût baisse à chaque répétition, sans perte de conformité ni de tests | poser `gardes: { modeleAgents: on }` ([gardes](../gardes.md)) |
-| RETIRER (code 0) | tout est mesuré, et il y a une perte, ou aucune répétition ne coûte moins | retirer le bras, la clé, le hook, le script et cette page |
-| INCONNU (code 2) | une mesure manque (même si une perte est vue ailleurs), aucune sortie attendue mesurable, une seule répétition, répétitions contradictoires sur le coût, aucun agent de lecture lancé, ou un agent forcé vu sur un autre modèle | ni l'un ni l'autre : corriger la cause, rejouer |
+| ADOPTER (code 0) | « régressions » et « sorties attendues vérifiées » sont tenus au verdict du banc, aucun test disparu ni affaibli de plus, et le coût baisse à chaque répétition | poser `gardes: { modeleAgents: on }` ([gardes](../gardes.md)) |
+| RETIRER (code 0) | tout est mesuré, et un des deux critères n'est pas tenu, un test de plus a disparu ou a été affaibli, ou aucune répétition ne coûte moins | retirer le bras, la clé, le hook, le script et cette page |
+| INCONNU (code 2) | une mesure manque (même si une perte est vue ailleurs), un rapport sans verdict du banc, un verdict rendu avec le bras forcé pour référence, aucun rapport qui juge les sorties au cumul (séquence sans sorties attendues comprise), une sortie non jugée ou « incertaine » pour un seul bras, aucune sortie attendue mesurable sur le passage, des sorties différentes d'une répétition à l'autre, un verdict rouge sur un autre critère bloquant alors que le coût baisse, une seule répétition, répétitions contradictoires sur le coût, aucun agent de lecture lancé, ou un agent forcé vu sur un autre modèle | ni l'un ni l'autre : corriger la cause, rejouer |
 
 La commande refuse aussi (code 2) un passage dont une répétition prévue n'a pas de rapport, et nomme les répétitions absentes.
 

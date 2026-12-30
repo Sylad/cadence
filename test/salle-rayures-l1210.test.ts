@@ -112,7 +112,7 @@ describe.skipIf(!AVEC_CHROME)('L1210 les rayures de la phase en cours, dans un v
     await n.eval('void (performance.now = () => 1499)');
     await pousser(vue());
     expect(await n.eval<number>(`document.querySelector('#chaine .st.on .pb>span').getAnimations()[0].startTime`)).toBeLessThanOrEqual(0); // la ligne de temps part de 0
-    expect(await n.eval<number>(ECART)).toBeLessThan(60);
+    expect(await n.eval(CALAGE)).toEqual({ depart: 'posé', ecart: expect.closeTo(0, 3) }); // ECART (temps réel) n'existe plus depuis L1270 : le calage se lit sur la ligne de temps
   }, 60_000);
 
   it('(3) prefers-reduced-motion: reduce : aucune animation, pas même sur la phase en cours', async () => {

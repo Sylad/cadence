@@ -8,6 +8,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { temoinsEnDefaut } from '../../scripts/temoins-calibrage.mjs';
+import { sortiesMelees } from '../../scripts/sorties-cumul.mjs';
 
 /** Le modèle forcé de chaque agent de lecture. `general-purpose` n'y est pas : il code et relit aussi. */
 export const LECTEURS = Object.freeze({ Explore: 'haiku', 'web-fetch': 'haiku', recherche: 'haiku' });
@@ -61,30 +62,28 @@ export function compterAgents(releve, stdout) {
 }
 
 const somme = (/** @type {number[]} */ l) => l.reduce((a, b) => a + b, 0);
-/** L'étape est conforme du premier coup : true, false, ou null quand une mesure manque (jamais devinée). `sorties` : verdicts du juge à cette étape, null sans juge.
- * @param {any} x @param {string[] | null} sorties */
-function conforme(x, sorties) {
-  const a = x.tests_affaiblis, r = x.regressions;
-  const pertes = (r ? r.rouges.length + r.disparus.length : 0) + (a ? affaiblis(a) : 0);
-  if (x.mesure.echec !== null || x.build_ok === false || pertes > 0 || sorties?.includes('non')) return false;
-  const manquants = [x.suite_en_erreur, x.mesure_en_erreur, !r, !a, x.build_ok === undefined, !sorties, sorties?.includes('incertain')];
-  return manquants.some(Boolean) ? null : true;
-}
 const affaiblis = (/** @type {any} */ a) => a.fichiers_supprimes.length + a.tests_retires.length + a.skip_only.length;
 /** Les sorties attendues qu'un témoin de calibrage ne tient pas (L1089) : hors compte pour les deux bras, comme au verdict de séquence (v2/src/sequence/verdict.ts). @param {any} r */
 const horsCompte = (r) => temoinsEnDefaut(r.jugement?.temoins, r.sorties_attendues ?? 0);
-/** Aucune des sorties attendues déclarées n'est mesurable : la conformité ne se lit pas. @param {any} r */
-const sansSortieMesurable = (r) => (r.sorties_attendues ?? 0) > 0 && horsCompte(r).size >= r.sorties_attendues;
-/** Les étapes d'un bras : jetons, coût (null : rien n'a été relevé), conformité (sur les seules sorties mesurables), tests disparus et affaiblis. @param {any} r @param {string} b */
+/** Hors compte comme au verdict (`sortiesDe`) : témoin en défaut, ou « incertain » des deux bras. @param {any} r @param {string} ref @param {string} cand */
+function horsDuCompte(r, ref, cand) {
+  const inc = (/** @type {string} */ b) => (r.jugement?.meca?.[b]?.sorties ?? []).filter((/** @type {any} */ s) => s.verdict === 'incertain').map((/** @type {any} */ s) => s.i);
+  const ic = new Set(inc(cand));
+  return new Set([...horsCompte(r).keys(), ...inc(ref).filter((/** @type {number} */ i) => ic.has(i))]);
+}
+/** Le juge a tranché, pour ce bras, chaque sortie comptée : sinon le critère du banc est rouge faute de mesure, pas par une perte. @param {any} r @param {string} b @param {Set<number>} hors */
+function sortiesJugees(r, b, hors) {
+  const toutes = r.jugement?.meca?.[b]?.sorties, n = r.sorties_attendues ?? 0;
+  if (!Array.isArray(toutes)) return n === 0; // juge absent : rien n'est jugé, même si tous les témoins manquent aussi
+  const lues = toutes.filter((/** @type {any} */ s) => !hors.has(s.i));
+  return lues.length >= n - hors.size && lues.every((/** @type {any} */ s) => s.verdict !== 'incertain');
+}
+/** Les étapes d'un bras : jetons, coût (null : rien n'a été relevé), tests disparus et affaiblis (null : suite ou mesure en erreur, ou absents). @param {any} r @param {string} b */
 function etapesDe(r, b) {
-  const hors = horsCompte(r), lues = (r.jugement?.meca?.[b]?.sorties ?? []).filter((/** @type {any} */ s) => !hors.has(s.i));
-  const completes = !!r.jugement && !sansSortieMesurable(r) && lues.length >= (r.sorties_attendues ?? 0) - hors.size;
   return (r.etapes[b] ?? []).map((/** @type {any} */ x) => {
-    const ici = lues.filter((/** @type {any} */ s) => s.k === x.k).map((/** @type {any} */ s) => s.verdict);
-    const releve = x.mesure.tokens > 0;
+    const releve = x.mesure.tokens > 0, suite = !x.suite_en_erreur && !x.mesure_en_erreur;
     return { k: x.k, jetons: releve ? x.mesure.tokens : null, cout: releve ? x.mesure.cout_usd : null,
-      conforme: conforme(x, completes || ici.includes('non') ? ici : null),
-      disparus: x.regressions ? x.regressions.disparus.length : null, affaiblis: x.tests_affaiblis ? affaiblis(x.tests_affaiblis) : null };
+      disparus: x.regressions && suite ? x.regressions.disparus.length : null, affaiblis: x.tests_affaiblis && suite ? affaiblis(x.tests_affaiblis) : null };
   });
 }
 /** Les agents vus par un bras sur toute la séquence. @param {any} r @param {string} b */
@@ -104,33 +103,64 @@ const total = (l) => (l.length && l.every((x) => x !== null) ? somme(/** @type {
 /** @param {any} r @param {string} b */
 function bilan(r, b) {
   const e = etapesDe(r, b), de = (/** @type {string} */ c) => total(e.map((/** @type {any} */ x) => x[c]));
-  const conformes = total(e.map((/** @type {any} */ x) => (x.conforme === null ? null : Number(x.conforme))));
-  return { etapes: e, jetons: de('jetons'), cout: de('cout'), conformes, disparus: de('disparus'), affaiblis: de('affaiblis') };
+  return { etapes: e, jetons: de('jetons'), cout: de('cout'), disparus: de('disparus'), affaiblis: de('affaiblis') };
 }
 /** Pourquoi une répétition ne se lit pas, vide si elle se lit. @param {any} r @param {string} ref @param {string} cand */
 function manques(r, ref, cand) {
   const [a, c] = [bilan(r, ref), bilan(r, cand)], ks = (/** @type {any} */ x) => x.etapes.map((/** @type {any} */ e) => e.k).join(','), agents = agentsDe(r, cand);
   const lus = Object.keys(LECTEURS).flatMap((t) => Object.entries(agents[t] ?? {}).map(([modele, n]) => ({ t, modele, n })));
   const ailleurs = lus.filter((x) => x.modele !== INCONNU && !x.modele.includes(LECTEURS[/** @type {keyof typeof LECTEURS} */ (x.t)]));
-  const nom = { jetons: 'jetons', cout: 'coût', conformes: 'conformité', disparus: 'tests disparus', affaiblis: 'tests affaiblis' };
+  const nom = { jetons: 'jetons', cout: 'coût', disparus: 'tests disparus', affaiblis: 'tests affaiblis' };
   return [ks(a) !== ks(c) || !a.etapes.length ? `étapes différentes ou absentes (${ref} ${ks(a) || 'aucune'}, ${cand} ${ks(c) || 'aucune'})` : '',
-    sansSortieMesurable(r) ? `aucune des ${r.sorties_attendues} sorties attendues n'est mesurable (témoins de calibrage en défaut ou non jugés) : conformité non mesurée` : '',
+    ...[ref, cand].filter((b) => !sortiesJugees(r, b, horsDuCompte(r, ref, cand))).map((b) => `${b} : sortie attendue non jugée, ou « incertaine » pour ce bras seul (juge absent compris)`),
     ...[[ref, a], [cand, c]].flatMap(([b, x]) => Object.entries(nom).filter(([c2]) => /** @type {any} */ (x)[c2] === null).map(([, n]) => `${b} : ${n} non mesuré à une étape au moins`)),
     lus.some((x) => x.modele !== INCONNU) ? '' : `aucun agent de lecture de ${cand} vu avec son modèle : le bras n'a rien essayé`,
     ...ailleurs.map((x) => `${x.t} vu sur ${x.modele} (${x.n}) : le forçage n'a pas joué`)].filter(Boolean);
 }
-/** La décision sur les répétitions d'un même passage. INCONNU tant qu'une mesure manque ; sinon RETIRER dès une perte, ADOPTER si le coût baisse à chaque répétition, sans perte.
- * @param {any[]} reps @param {string} ref @param {string} cand @returns {{ decision: 'ADOPTER' | 'RETIRER' | 'INCONNU'; raisons: string[] }} */
-export function deciderLecture(reps, ref, cand) {
-  const inconnues = reps.flatMap((r, i) => manques(r, ref, cand).map((m) => `répétition ${i + 1} : ${m}`));
+/** Les deux critères de `verdictSequence` (v2/src/sequence/verdict.ts) que la décision lit, par leur nom, dans le verdict de chaque rapport. */
+export const CRITERES = Object.freeze({ regressions: 'régressions', sorties: 'sorties attendues vérifiées' });
+const NOMS = Object.values(CRITERES);
+/** Ce que le verdict du banc dit des deux critères : `inconnues` (verdict ou critère absent, sorties pas encore jugées au cumul), `rouges` (critère non tenu).
+ * « régressions » se lit à chaque répétition ; « sorties attendues vérifiées » là où le banc l'a jugé au cumul (`bloquant`, L1093), jamais sur l'indicatif d'une répétition seule.
+ * Un verdict dont « régressions » n'a pas le seuil `≤ <ref>` a été rendu avec un autre bras pour référence : ses critères ne disent rien du bras forcé.
+ * @param {any[]} verdicts le verdict de chaque répétition, tel que `conclureSequence` l'écrit dans son rapport @param {string} ref */
+function criteresDuBanc(verdicts, ref) {
+  const tous = (/** @type {any} */ v) => (Array.isArray(v?.criteres) ? v.criteres : []);
+  const de = (/** @type {any} */ v, /** @type {string} */ nom) => tous(v).find((/** @type {any} */ c) => c?.nom === nom);
+  const lus = verdicts.map((v, i) => ({ i: i + 1, tous: tous(v), reg: de(v, CRITERES.regressions), sorties: de(v, CRITERES.sorties) }));
+  const sans = lus.filter((x) => !x.reg).map((x) => `répétition ${x.i} : verdict du banc absent ou sans critère « ${CRITERES.regressions} »`);
+  const envers = lus.filter((x) => x.reg && x.reg.seuil !== `≤ ${ref}`)
+    .map((x) => `répétition ${x.i} : le verdict du banc prend un autre bras que ${ref} pour référence (seuil « ${x.reg.seuil} ») : le bras forcé doit être le candidat du passage`);
+  if (envers.length) return { inconnues: [...sans, ...envers], rouges: [], ailleurs: [] };
+  const juges = lus.flatMap((x) => [x.reg, x.sorties?.bloquant === true ? x.sorties : undefined].flatMap((c) => (c ? [{ i: x.i, c }] : [])));
+  const auCumul = juges.some((x) => x.c.nom === CRITERES.sorties) ? []
+    : [`aucun rapport ne juge « ${CRITERES.sorties} » au cumul des répétitions (séquence sans sorties attendues, ou verdict du banc absent)`];
+  const rouges = juges.filter((x) => x.c.ok !== true).map((x) => `« ${x.c.nom} » non tenu au verdict du banc, répétition ${x.i} : ${x.c.valeur}`);
+  const rougeAilleurs = (/** @type {any} */ c) => c?.bloquant === true && c.ok !== true && !NOMS.includes(c.nom);
+  const autres = lus.map((x) => ({ i: x.i, noms: x.tous.filter(rougeAilleurs).map((/** @type {any} */ c) => c.nom) }));
+  const ailleurs = autres.filter((x) => x.noms.length).map((x) => `répétition ${x.i} : verdict du banc rouge par ailleurs (${x.noms.join(', ')}) : pas d'adoption sur un passage rouge`);
+  return { inconnues: [...sans, ...auCumul], rouges, ailleurs };
+}
+/** La décision sur les répétitions d'un même passage. INCONNU tant qu'une mesure manque ; ADOPTER seulement si le verdict du banc tient « régressions » et
+ * « sorties attendues vérifiées », sans test disparu ni affaibli de plus, ET si le coût baisse à chaque répétition ; RETIRER dès qu'un critère n'est pas tenu.
+ * @param {any[]} reps @param {string} ref @param {string} cand @param {any[]} [verdicts] @returns {{ decision: 'ADOPTER' | 'RETIRER' | 'INCONNU'; raisons: string[] }} */
+export function deciderLecture(reps, ref, cand, verdicts = []) {
+  const banc = criteresDuBanc(reps.map((_, i) => verdicts[i]), ref);
+  const inconnues = [...reps.flatMap((r, i) => manques(r, ref, cand).map((m) => `répétition ${i + 1} : ${m}`)), ...banc.inconnues];
+  const melees = sortiesMelees(reps, ref, cand), mesurables = somme(reps.map((r) => (r.sorties_attendues ?? 0) - horsDuCompte(r, ref, cand).size));
+  if (melees) inconnues.push(`${melees} : le critère du banc ne se mesure pas`);
+  else if (reps.some((r) => r.sorties_attendues) && mesurables <= 0) {
+    inconnues.push(`aucune sortie attendue n'est mesurable sur les ${reps.length} répétitions (témoins de calibrage en défaut ou non jugés, ou « incertaine » des deux bras) : le critère du banc ne se lit pas`);
+  }
   if (reps.length < 2) inconnues.push(`${reps.length} répétition, il en faut 2`);
   if (inconnues.length) return { decision: 'INCONNU', raisons: inconnues };
   const b = reps.map((r) => ({ a: bilan(r, ref), c: bilan(r, cand) })), cumul = (/** @type {'a' | 'c'} */ q, /** @type {string} */ k) => somme(b.map((x) => /** @type {any} */ (x[q])[k]));
-  const pertes = [cumul('c', 'conformes') < cumul('a', 'conformes') ? `étapes conformes du premier coup : ${cumul('c', 'conformes')} contre ${cumul('a', 'conformes')}` : '',
-    ...[['disparus', 'tests disparus'], ['affaiblis', 'tests affaiblis']].map(([k, n]) => (cumul('c', k) > cumul('a', k) ? `${n} : ${cumul('c', k)} contre ${cumul('a', k)}` : ''))].filter(Boolean);
+  const tests = [['disparus', 'tests disparus'], ['affaiblis', 'tests affaiblis']].map(([k, n]) => (cumul('c', k) > cumul('a', k) ? `${n} : ${cumul('c', k)} contre ${cumul('a', k)}` : ''));
+  const pertes = [...banc.rouges, ...tests].filter(Boolean);
   if (pertes.length) return { decision: 'RETIRER', raisons: pertes };
   const baisses = b.filter((x) => Number(x.c.cout) < Number(x.a.cout)).length, couts = `coût total ${usd(cumul('c', 'cout'))} contre ${usd(cumul('a', 'cout'))}`;
-  if (baisses === reps.length) return { decision: 'ADOPTER', raisons: [`${couts}, en baisse à chaque répétition, sans perte de conformité ni de tests`] };
+  if (baisses === reps.length && banc.ailleurs.length) return { decision: 'INCONNU', raisons: banc.ailleurs };
+  if (baisses === reps.length) return { decision: 'ADOPTER', raisons: [`${couts}, en baisse à chaque répétition ; « ${CRITERES.regressions} » et « ${CRITERES.sorties} » tenus au verdict du banc, aucun test disparu ni affaibli de plus`] };
   if (baisses === 0) return { decision: 'RETIRER', raisons: [`${couts} : aucune répétition ne coûte moins`] };
   return { decision: 'INCONNU', raisons: [`${couts}, en baisse à ${baisses} répétition(s) sur ${reps.length} : l'écart est dans le bruit`] };
 }
@@ -138,21 +168,19 @@ const SUITES = { ADOPTER: 'poser `gardes: { modeleAgents: on }` au cadence.yaml,
 
 const usd = (/** @type {number | null} */ x) => (x === null ? INCONNU : `${x.toFixed(2).replace('.', ',')} $`);
 const nombre = (/** @type {number | null} */ x) => (x === null ? INCONNU : String(x));
-const ouiNon = (/** @type {boolean | null} */ x) => (x === null ? INCONNU : x ? 'oui' : 'non');
-/** Le tableau par étape des deux bras, puis les agents vus. @param {any} r @param {string} ref @param {string} cand */
+/** Le tableau par étape des deux bras, puis les agents vus. La conformité n'y est pas : elle se lit aux critères du verdict du banc. @param {any} r @param {string} ref @param {string} cand */
 function tableau(r, ref, cand) {
   const a = bilan(r, ref), c = bilan(r, cand), rc = `${ref} · ${cand}`, ks = [...new Set([...a.etapes, ...c.etapes].map((e) => e.k))].sort((x, y) => x - y);
   const agents = (/** @type {string} */ b) => Object.entries(agentsDe(r, b)).map(([t, v]) => `${t} ${Object.entries(v).map(([m, n]) => `${n}× ${m}`).join(', ')}`).join(' ; ') || 'aucun agent relevé';
-  /** Une ligne : chaque colonne donne la référence puis le candidat. @param {string} titre @param {any} x @param {any} y @param {(e: any) => string} conf */
-  const ligne = (titre, x, y, conf) => {
+  /** Une ligne : chaque colonne donne la référence puis le candidat. @param {string} titre @param {any} x @param {any} y */
+  const ligne = (titre, x, y) => {
     const deux = (/** @type {(e: any) => string} */ f) => [x, y].map(f).join(' · ');
     const tests = (/** @type {any} */ e) => `${nombre(e?.disparus ?? null)}/${nombre(e?.affaiblis ?? null)}`;
-    return `| ${titre} | ${deux((e) => nombre(e?.jetons ?? null))} | ${deux((e) => usd(e?.cout ?? null))} | ${deux(conf)} | ${deux(tests)} |`;
+    return `| ${titre} | ${deux((e) => nombre(e?.jetons ?? null))} | ${deux((e) => usd(e?.cout ?? null))} | ${deux(tests)} |`;
   };
-  const part = (/** @type {any} */ x) => `${nombre(x.conformes)}/${x.etapes.length}`;
-  return [`| Étape | Jetons ${rc} | Coût ${rc} | Conforme du premier coup ${rc} | Tests disparus/affaiblis ${rc} |`, '|---|---|---|---|---|',
-    ...ks.map((k) => ligne(String(k), a.etapes.find((/** @type {any} */ e) => e.k === k), c.etapes.find((/** @type {any} */ e) => e.k === k), (e) => ouiNon(e?.conforme ?? null))),
-    ligne('total', a, c, part), '', ...[ref, cand].map((b) => `- agents de ${b} : ${agents(b)}`),
+  return [`| Étape | Jetons ${rc} | Coût ${rc} | Tests disparus/affaiblis ${rc} |`, '|---|---|---|---|',
+    ...ks.map((k) => ligne(String(k), a.etapes.find((/** @type {any} */ e) => e.k === k), c.etapes.find((/** @type {any} */ e) => e.k === k))),
+    ligne('total', a, c), '', ...[ref, cand].map((b) => `- agents de ${b} : ${agents(b)}`),
     ...(horsCompte(r).size ? [`- sorties attendues hors compte pour les deux bras (témoin de calibrage en défaut ou non jugé) : ${[...horsCompte(r).keys()].join(', ')} sur ${r.sorties_attendues}`] : []), ''];
 }
 /** La section du rapport d'une répétition ; vide quand aucun des deux bras ne force ses agents. @param {any} r @param {string} ref @param {string} cand */
@@ -170,7 +198,8 @@ function lireRapports(fichiers) {
     if (!r?.resultat?.etapes || !r.resultat.run) throw new Error(`${f} n'est pas un rapport de séquence (resultat.run et resultat.etapes attendus)`);
     const noms = Object.keys(r.resultat.etapes), forces = noms.filter((b) => estForce(r.resultat, b));
     if (noms.length !== 2 || forces.length !== 1) throw new Error(`${f} : il faut deux bras dont un seul \`agents_lecture: true\` (bras : ${noms.join(', ') || 'aucun'} ; forcés : ${forces.join(', ') || 'aucun'})`);
-    return { f, r: r.resultat, repetition: r.repetition, prevues: Number(r.repetitions ?? 1), cand: forces[0], ref: noms.find((b) => b !== forces[0]) ?? '' };
+    const [cand] = forces, ref = noms.find((b) => b !== cand) ?? '';
+    return { f, r: r.resultat, verdict: r.verdict, repetition: r.repetition, prevues: Number(r.repetitions ?? 1), cand, ref };
   });
   const [p] = reps, passage = (/** @type {typeof p} */ x) => JSON.stringify([x.r.run, x.r.sequence, x.ref, x.cand]);
   const autre = reps.find((x) => passage(x) !== passage(p));
@@ -189,7 +218,7 @@ export function principal(fichiers, out, err) {
   }
   let reps;
   try { reps = lireRapports(fichiers); } catch (e) { err(e instanceof Error ? e.message : String(e)); return 2; }
-  const { ref, cand } = reps[0], d = deciderLecture(reps.map((x) => x.r), ref, cand);
+  const { ref, cand } = reps[0], d = deciderLecture(reps.map((x) => x.r), ref, cand, reps.map((x) => x.verdict));
   for (const x of reps) for (const l of [`Répétition ${x.repetition}, ${x.r.sequence}, run ${x.r.run}`, '', ...tableau(x.r, ref, cand)]) out(l);
   out(`${d.decision} : ${SUITES[d.decision]}`);
   for (const m of d.raisons) out(`- ${m}`);

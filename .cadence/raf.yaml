@@ -8384,6 +8384,13 @@ lots:
     status: todo
     estimate: 0.3
     created: 2026-12-30
+  - id: L1286
+    title: "Gardes qui se ferment en cas de panne : les hooks PreToolUse (arret, pipe, processus, modele-agent, et la lecture des pièces des runs) finissent par || true, donc une garde introuvable ou plantée laisse passer la commande ; poser onFailure: block (Claude Code 2.1.295 et plus) sur ceux qui refusent"
+    status: todo
+    estimate: 0.4
+    created: 2026-12-30
+    notes:
+      - { date: 2026-12-30, text: "Source : https://code.claude.com/docs/en/hooks.md (Block the action when a hook fails), vue par la veille Human Coders du 23-12. Critères : (1) une garde qui sort en 1, expire ou manque refuse la commande, essai par hook ; (2) cadence absent du PATH : les autres postes ne doivent pas être bloqués, le dire une fois et laisser passer ; (3) les hooks qui ne font que rappeler gardent || true ; (4) même traitement pour les réglages que cadence run écrit à ses sessions. Vaut aussi pour le compte pro." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

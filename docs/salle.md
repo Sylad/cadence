@@ -289,8 +289,9 @@ guesses nothing:
   dernière lecture ». A run read finished stays a finished run.
 - What was read still folds them, as on any machine: a run read stopped (its process dead) is in the folded line, and a run read
   « bloqué » or waiting leaves the sky as soon as a newer run of its lot is read on any machine, folded as « relancé à HH:MM »; a
-  run read in flight is never replaced (two planes). The folded line shows `cadence run --clore <id>`, to run on the machine of the run:
-  typed here, it does not reach it. A question read more than 2 h ago is under the question icon, « · lue à HH:MM », not in the sky.
+  run read in flight is never replaced (two planes). The folded line shows the command of the run (below, « The command of a folded
+  line »), such as `cadence run --clore <id>`, to run on the machine of the run: typed here, it does not reach it. A question read
+  more than 2 h ago is under the question icon, « · lue à HH:MM », not in the sky.
 - « Runs en vol » counts the runs of the machines that are read, and its label says so: « runs en vol (machines lues) ».
 - A frozen machine (above) is treated the same way: « figée depuis HH:MM — son état n’est plus réécrit », its runs in outline
   « lue à HH:MM », or « runs inconnus : machine figée ».
@@ -376,11 +377,18 @@ machines are two lines: a line read through several machines counts once only wh
 | blocked, handed back less than 12 h ago or its process alive | red plane in the sky, « bloqué depuis N min » |
 | stopped (process interrupted or dead, or handed back to the lead more than 12 h ago with no process) | out of the sky, in the folded line « N runs arrêtés », « arrêté vers HH:MM » |
 | stopped and blocked, its lot decided by the lead since (`raf apres` to a date to come or an open lot, review « conforme » or « non conforme » dated after the stop, lot done or dropped) | grey, out of the sky, in the folded line: « mis de côté jusqu'au 30-12 », « mis de côté jusqu'à L42 », « revu le 17-12 à 17:23 (non conforme) », « lot clos le 18-12 », « lot abandonné au plan »; a stopped run whose lot nothing decided stays red « bloqué depuis N h » (see [decided lots](#decided-lots)) |
-| blocked or waiting for quota, no sign of life for more than 24 h | out of the sky, in a folded line under it with `cadence run --clore <id>`; a question never folds at 24 h (past 2 h it is under the question icon only); it folds after 14 days (L1297), like any stopped or waiting run once its lot is launched again (« relancé à HH:MM »), or once the plan closed or dropped its lot on a later day, or the day of the question once that day is over (« lot clos le 18-12 ») |
+| blocked or waiting for quota, no sign of life for more than 24 h | out of the sky, in a folded line under it with the command of the run (below); a question never folds at 24 h (past 2 h it is under the question icon only); it folds after 14 days (L1297), like any stopped or waiting run once its lot is launched again (« relancé à HH:MM »), or once the plan closed or dropped its lot on a later day, or the day of the question once that day is over (« lot clos le 18-12 ») |
 | no source for a box or a column | the box or the column is absent |
 | loading | grey shapes for 1 s at most, then « connexion… » |
 | server lost after the first view (`cadence salle` stopped, machine asleep) | the page stops at that instant: planes and durations no longer move, the counters are those of the last view, everything stays clickable; an amber banner at the bottom right says « Connexion au serveur perdue à HH:MM:SS … »; when the server is back the browser reconnects by itself, the banner leaves and the page resumes at the server's time |
 | wrong `salle:` key | the error and the path of the key, instead of the page |
+
+**The command of a folded line** (L1297) is one `cadence run` accepts for that run, as its machine says (`nettoyage` in
+`--etat`): `cadence run --clore <id>` (« — nettoyer : »); for a run that takes up again, which `--clore` refuses — a question, a
+quota, a process interrupted or dead — its `--reponse` (« — répondre : » for a question, « — reprendre : » otherwise), or for a
+launch interrupted before any session, the same `cadence run` again; none while a process holds the run (« son processus tourne
+encore »), nor to take up again a run whose lot was launched again or decided since (« rien à lancer »: it would redo that
+work). A machine with an older version does not say it: a waiting or interrupted run takes up again, a silent one is held.
 
 ## Movement
 

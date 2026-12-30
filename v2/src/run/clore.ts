@@ -7,11 +7,10 @@ import { etatVu, occupantRun, oublierReglages, sauver, type Etat } from './run.j
 import { arreterEtDire } from '../processus.js';
 import { listePlafond } from '../../../scripts/plafond-escalade.mjs';
 import { listeConnexion } from '../../../scripts/connexion-run.mjs';
-import { listePerimeAuLancement, refusTenuSansSession, vuReprise, vuSousVerrou } from '../../../scripts/environnement-run.mjs';
+// REPRENABLES : un run qui vit ou se reprend (--reponse) n'est ni « intégré à la main » ni clos, sauf sans processus vivant et sa tête déjà sur la cible.
+import { listePerimeAuLancement, refusTenuSansSession, REPRENABLES, vuReprise, vuSousVerrou } from '../../../scripts/environnement-run.mjs';
 import { etatAReviser } from '../../../scripts/sans-integration-run.mjs';
 
-/** Un run qui vit ou se reprend (--reponse) n'est ni « intégré à la main » ni clos, sauf sans processus vivant et sa tête déjà sur la cible. */
-const REPRENABLES = ['en-cours', 'interrompu', 'attente', 'quota'];
 export const ARCHIVES = 'refs/cadence/archive/';
 export interface Tete { ref: string; sha: string }
 

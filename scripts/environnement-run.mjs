@@ -152,6 +152,12 @@ export function etatFrais(fichier, lire, occupant) {
 }
 
 /**
+ * Un run qui vit ou se reprend (--reponse) : --clore le refuse tant que sa tête n'est pas sur sa cible (v2/src/run/clore.ts). L1297 : la salle lit
+ * la même liste, elle ne conseille pas --clore pour lui.
+ */
+export const REPRENABLES = ['en-cours', 'interrompu', 'attente', 'quota'];
+
+/**
  * Revue du 11-12 (salle des machines) : le geste d'un run arrêté sans session, que --reponse refuse (refusReponse) ; null quand le run se reprend.
  * `mort` : aucun processus vivant ne tient le run.
  */

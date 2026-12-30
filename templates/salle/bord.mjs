@@ -141,7 +141,7 @@ export function journalDuRun(r, evenements, n = 4, runs = [r]) {
  * - `question` : les runs qui attendent une réponse (sous l'icône « ? N » de l'en-tête, L1189, avec la commande pour répondre) ;
  * - `abandonnes` : ceux qui ne bougent plus depuis plus de 24 h, dont le lot a été relancé depuis (`relance` : l'heure du run qui le remplace),
  *   tranché par le lead (`tranche`, L1232 : « mis de côté jusqu'au 30-12 ») ou dont le processus est arrêté (`arrete` : son dernier signe de
- *   vie), et les questions sans réponse depuis plus de 14 jours (`question`, L1297 : l'heure où elle a été posée) : hors du ciel, ligne repliée, commande pour nettoyer (`nettoyer`) ;
+ *   vie), et les questions sans réponse depuis plus de 14 jours (`question`, L1297 : l'heure où elle a été posée) : hors du ciel, ligne repliée, commande de son geste (`nettoyer`, gesteReplie) ;
  * - `enVol` : les runs vivants qui avancent (revue du 10-12 23 h 45 : ni un bloqué, ni une question, ni un run arrêté), lus sur leur machine —
  *   L1126/t8 : un run resté de la dernière lecture d'une machine qu'on ne lit plus n'est pas compté, rien ne dit qu'il vole encore ;
  * - `aucun` : le ciel est vide ; `vide` : ce que la page écrit alors (« Aucun run en vol », ou ce qu'on ignore quand une machine n'est pas lue) ;
@@ -162,7 +162,7 @@ export function etatsDeLaVue(vue, maintenant = Date.now()) {
       : `Aucun run en vol sur les machines lues · runs inconnus sur ${nonLues.join(', ')}`,
     // toutes les questions en attente, même sorties du ciel (R5 : plus de 2 h), la plus ancienne d'abord
     question: ciel.filter((r) => r.statut === 'attend').sort((a, b) => poseeLe(a).localeCompare(poseeLe(b))),
-    abandonnes: perdus.map((r) => { const relance = relanceLe(r, runs); return { run: r, nettoyer: `cadence run --clore ${r.id}`,
+    abandonnes: perdus.map((r) => { const relance = relanceLe(r, runs); return { run: r, nettoyer: gesteReplie(r, relance ?? tranche(r)).commande,
       ...(relance ? { relance } : tranche(r) ? { tranche: tranche(r) } : r.arrete ? { arrete: r.fin ?? r.dernier } : questionPerimee(r, maintenant) ? { question: poseeLe(r) } : {}) }; }),
   };
 }
@@ -173,10 +173,23 @@ export const libelleEnVol = (etats) => (etats.nonLues.length ? 'runs en vol (mac
 /** « relancé à 09:00 », « arrêté hier vers 22:56 », « relancé le 26/12 à 09:00 » (L1297 : la ligne repliée garde des runs de plusieurs jours). */
 const leJour = (quoi, mot, iso, maintenant) => { const j = jourDe(iso, maintenant); return `${quoi} ${j ? `${j} ` : ''}${mot} ${hhmm(iso)}`; };
 
-/** La ligne repliée d'un run sorti du ciel : `texte`, et `commande`, celle qui le nettoie. */
+/**
+ * L1297 : le geste d'un run de la ligne repliée, celui que `cadence run` accepte : `--clore`, sa reprise quand --clore le refuse, rien tant qu'un
+ * processus le tient. Sa machine le dit (`nettoyage`, salle-etapes.ts) ; une version plus ancienne non : un run qui attend ou arrêté en route se
+ * reprend, un run muet est tenu. `reparti` (lot relancé ou tranché) : le reprendre referait un travail reparti, rien à lancer.
+ */
+function gesteReplie(r, reparti) {
+  const n = r.nettoyage ?? (r.statut === 'attend' || r.raison === 'processus du run arrêté' ? 'reprendre' : /sans événement/.test(r.raison) ? 'tenu' : 'clore');
+  if (n === 'tenu') return { suite: 'son processus tourne encore', commande: '' };
+  if (n === 'clore') return { suite: 'nettoyer :', commande: `cadence run --clore ${r.id}` };
+  if (reparti) return { suite: 'rien à lancer', commande: '' };
+  return { suite: estQuestion(r) ? 'répondre :' : 'reprendre :', commande: reponseQuestion(r).commande };
+}
+
+/** La ligne repliée d'un run sorti du ciel : `texte`, et `commande`, celle de son geste (vide : aucune). */
 export function ligneRepliee({ run: r, nettoyer, relance, tranche: decision, arrete, question }, maintenant = Date.now()) {
   const quoi = relance ? leJour('relancé', 'à', relance, maintenant) : decision ? decision : arrete ? leJour('arrêté', 'vers', arrete, maintenant) : question ? `question sans réponse ${depuisQuand(question, maintenant)}` : `sans bouger depuis ${duree(minutesDepuis(depuisBloque(r), maintenant))}`;
-  return { texte: `${etiquetteRun(r)} sur ${r.machine}, ${quoi} — nettoyer :`, commande: nettoyer };
+  return { texte: `${etiquetteRun(r)} sur ${r.machine}, ${quoi} — ${gesteReplie(r, relance ?? decision).suite}`, commande: nettoyer };
 }
 
 /** Le titre de la ligne repliée : « 2 runs abandonnés » (plus de 24 h sans bouger), « arrêtés » dès que l'un y est parce que son processus est arrêté ou son lot relancé. */

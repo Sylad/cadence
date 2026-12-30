@@ -44,6 +44,11 @@ export interface RunSalle {
   reprendre?: string;
   /** Son processus est arrêté (interrompu, ou mort en cours de route) : ni en vol ni dans le ciel, dans la ligne repliée sous lui (L1126/t2, point 9). */
   arrete?: boolean;
+  /**
+   * L1297 : d'un run bloqué ou en attente, ce que `cadence run` accepte pour le sortir de la ligne repliée : `clore` (--clore), `reprendre`
+   * (--clore le refuse : la commande de `reprendre`), `tenu` (un processus le tient : aucune des deux). Absent : une version plus ancienne.
+   */
+  nettoyage?: 'clore' | 'reprendre' | 'tenu';
   /** L1297 : l'heure de lancement du dernier run du même lot lancé après lui sur sa machine, même fini depuis longtemps ou clos (hors de la vue). */
   relance?: string;
   /**

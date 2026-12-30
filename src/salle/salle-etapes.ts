@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { basename, isAbsolute, resolve } from 'node:path';
 import type { EtapeRun, RunSalle, StatutRun } from './salle-types.js';
-import { gesteSansSession } from '../../scripts/environnement-run.mjs';
+import { gesteSansSession, REPRENABLES } from '../../scripts/environnement-run.mjs';
 import { causeSansCommit } from '../../scripts/arbre-du-run.mjs'; // revue L1236 (défaut 1) : la cause d'un run sans-commit lue dans son détail
 import { titreDemande } from '../../scripts/echanges-ia.mjs'; // revue L1195 (D2) : un brief se nomme par son but
 
@@ -265,11 +265,20 @@ function questionDe(e: EtatBrut, raison: string, fichier?: string): { question?:
 /** L1167 : le dépôt d'un run en attente, où `cadence run --reponse` le trouve. */
 const depotDe = (e: EtatBrut, statut: StatutRun): { depot?: string } => (statut === 'attend' ? { depot: e.repo } : {});
 
-/** D'un run bloqué ou qui attend : la commande qui le reprend, et (L1297) le lancement du run qui a repris son lot. */
-const repriseDe = (e: EtatBrut, s: Signaux, statut: StatutRun): { reprendre?: string; relance?: string } =>
+/**
+ * L1297 : comment `cadence run` laisse sortir ce run de la ligne repliée. Tenu par un processus, --clore et --reponse le refusent ; --clore refuse
+ * aussi un run qui se reprend (REPRENABLES), sauf arrêté pendant son lancement, sans session.
+ */
+function nettoyageDe(e: EtatBrut, s: Signaux): NonNullable<RunSalle['nettoyage']> {
+  if (s.processus) return 'tenu';
+  return REPRENABLES.includes(e.etat) && !e.lancement ? 'reprendre' : 'clore';
+}
+
+/** D'un run bloqué ou qui attend : la commande qui le reprend, son nettoyage, et (L1297) le lancement du run qui a repris son lot. */
+const repriseDe = (e: EtatBrut, s: Signaux, statut: StatutRun): { reprendre?: string; relance?: string; nettoyage?: RunSalle['nettoyage'] } =>
   (statut !== 'bloque' && statut !== 'attend' ? {} : {
     // L1061 (revue du 11-12) : un run arrêté avant toute session se relance, --reponse le refuse
-    reprendre: gesteSansSession(e, !s.vivant) ?? `cadence run --reponse ${e.id} "…"`, ...(s.relance ? { relance: s.relance } : {}),
+    reprendre: gesteSansSession(e, !s.vivant) ?? `cadence run --reponse ${e.id} "…"`, nettoyage: nettoyageDe(e, s), ...(s.relance ? { relance: s.relance } : {}),
   });
 
 /** Le run de la salle, ou null pour un run clos (--clore). */

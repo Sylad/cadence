@@ -6,6 +6,8 @@ import { appendFileSync, mkdirSync, readFileSync, realpathSync, utimesSync, writ
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { clore } from '../v2/src/run/clore.js';
+import { occupantRun } from '../v2/src/run/run.js';
 import type { ConfigSalle, MachineConfig } from '../src/salle/salle-config.js';
 import { compteursDuJour } from '../src/salle/salle-evenements.js';
 import { cmdSalle } from '../src/salle/salle-commande.js';
@@ -519,6 +521,86 @@ describe('seconde revue de L1297 : la doc ne prête pas aux barres des projets l
     expect(texte('templates/salle/salle.js')).not.toMatch(/p\.integresAujourdhui[^;]*class="bar"/);
     for (const t of [texte('docs/salle.md'), entreeDuLot(racine, 'L1297').replace(/\s+/g, ' ')]) expect(t).not.toMatch(/bars of the projects count/);
     expect(texte('docs/salle.md')).toContain('the `integresAujourdhui` of each project in the view counts the runs the same way');
+  });
+});
+
+describe('seconde revue de L1297 : la ligne repliée ne conseille que ce que `cadence run` accepte', () => {
+  /** Les états d'un run non intégré (EtatRun, v2/src/run/run.ts). */
+  const ETATS = ['en-cours', 'interrompu', 'attente', 'quota', 'sans-commit', 'echec', 'conflit', 'porte-rouge', 'environnement-perime', 'sans-porte',
+    'refus-integration', 'plafond-cout', 'connexion', 'contrat-incomplet'];
+  /**
+   * Un état du 10-12 sous un identifiant d'essai (`clore` arrête les processus marqués de cet identifiant : aucun vrai ne le porte). Un run rendu ne
+   * reste dans la salle que 24 h après son dernier signe de vie : le sien est d'hier soir ; un run en cours, en question ou en quota y reste toujours.
+   */
+  const poserEtat = (d: string, repo: string, nom: string, plus: { etat?: string } & Record<string, unknown>, o: { vivant?: boolean } = {}): string => {
+    const id = `essai-l1297-${nom}`, etat = plus.etat ?? 'en-cours', quand = new Date(['en-cours', 'attente', 'quota'].includes(etat) ? le(10, 9) : le(29, 20));
+    const f = etatRun(d, { id, repo, branche: `run/${id}`, cible: 'main', base: 'main', worktree: join(d, `wt-${id}`), debut: le(10, 8),
+      travail: [{ debut: le(10, 8), fin: le(10, 9) }], etapes: [{ nom: 'session', depuis: le(10, 8) }, { nom: 'fin', depuis: le(10, 9) }], ...plus, etat }, o);
+    for (const x of [f, ...(o.vivant ? [f.replace(/\.json$/, '.verrou')] : [])]) utimesSync(x, quand, quand);
+    return f;
+  };
+  const lignesRepliees = (d: string) => new Map(etats(lire(d)).abandonnes.map((x) => [x.run.id, ligneRepliee(x, T.getTime()) as { texte: string; commande: string }]));
+  /** La vraie commande, jouée sur l'état : vrai quand elle accepte. */
+  const clorAccepte = (f: string): boolean => clore(JSON.parse(readFileSync(f, 'utf8')), () => {}, occupantRun(f)) === 0;
+
+  it('pour chaque état : --clore conseillé quand la vraie commande l’accepte, la reprise quand elle le refuse', () => {
+    const d = dossier(), repo = projet(d, 'atlas-web');
+    const fichiers = [...ETATS.map((etat) => poserEtat(d, repo, etat, { etat })), poserEtat(d, repo, 'lancement', { lancement: true }),
+      poserEtat(d, repo, 'npm-ci', { etat: 'interrompu', interrompu_au_lancement: true })];
+    const lignes = lignesRepliees(d);
+    expect(lignes.size).toBe(fichiers.length);
+    const conseils = Object.fromEntries(fichiers.map((f) => {
+      const id = (JSON.parse(readFileSync(f, 'utf8')) as { id: string }).id, { commande } = lignes.get(id)!;
+      return [id.replace('essai-l1297-', ''), [commande.startsWith(`cadence run --clore ${id}`), commande, clorAccepte(f)] as const];
+    }));
+    expect(Object.entries(conseils).filter(([, [conseille, , accepte]]) => conseille !== accepte)).toEqual([]);
+    const reprises = Object.entries(conseils).filter(([, [conseille]]) => !conseille).map(([n, [, commande]]) => [n, commande.replace(`essai-l1297-${n}`, '<id>')]);
+    expect(reprises).toEqual([['en-cours', 'cadence run --reponse <id> "…"'], ['interrompu', 'cadence run --reponse <id> "…"'], ['attente', 'cadence run --reponse <id> "…"'],
+      ['quota', 'cadence run --reponse <id> "…"'], ['npm-ci', 'relancer la même commande cadence run']]);
+    const texte = (nom: string) => lignes.get(`essai-l1297-${nom}`)!.texte;
+    expect([texte('attente'), texte('quota'), texte('en-cours'), texte('porte-rouge')].map((t) => t.slice(t.indexOf(' — '))))
+      .toEqual([' — répondre :', ' — reprendre :', ' — reprendre :', ' — nettoyer :']);
+  });
+
+  it('un run qu’un processus tient : --clore et --reponse sont refusés, la ligne ne conseille aucune commande', () => {
+    const d = dossier(), repo = projet(d, 'atlas-web');
+    const muet = poserEtat(d, repo, 'tenu-muet', { lot: 'L1' }, { vivant: true }), quota = poserEtat(d, repo, 'tenu-quota', { etat: 'quota' }, { vivant: true });
+    poserEtat(d, repo, 'suite', { lot: 'L1', etat: 'porte-rouge', debut: le(10, 10) });
+    const lignes = lignesRepliees(d);
+    for (const [nom, f] of [['tenu-muet', muet], ['tenu-quota', quota]] as const) {
+      expect([clorAccepte(f), lignes.get(`essai-l1297-${nom}`)!.commande], nom).toEqual([false, '']);
+      expect(lignes.get(`essai-l1297-${nom}`)!.texte, nom).toMatch(/ — son processus tourne encore$/);
+    }
+  });
+
+  it('une machine d’une version plus ancienne ne dit pas le geste : un run qui attend ou arrêté en route se reprend, un muet est tenu', () => {
+    const r = { id: '20261210090000-42', projet: 'p', lot: 'L1', machine: 'm', posee: '2026-12-10', dernier: '2026-12-10', debut: '2026-12-10', etapes: [] };
+    const commande = (plus: Partial<RunSalle>) => ligneRepliee(etats([{ ...r, ...plus } as RunSalle]).abandonnes[0], T.getTime()).commande as string;
+    expect([{ statut: 'attend', raison: 'question posée' }, { statut: 'attend', raison: 'quota' }, { statut: 'bloque', raison: 'processus du run arrêté', arrete: true },
+      { statut: 'bloque', raison: 'sans événement depuis 900 min', relance: '2026-12-11' }, { statut: 'bloque', raison: 'porte rouge, corrections épuisées', arrete: true }]
+      .map((p) => commande(p as Partial<RunSalle>))).toEqual([...Array(3).fill('cadence run --reponse 20261210090000-42 "…"'), '', 'cadence run --clore 20261210090000-42']);
+  });
+
+  it('un run à reprendre dont le lot est relancé ou tranché : aucune commande, la reprise referait un travail reparti', () => {
+    const d = dossier(), repo = projet(d, 'atlas-web');
+    const cas = (['attente', 'quota', 'interrompu', 'porte-rouge'] as const).map((etat) => {
+      const f = poserEtat(d, repo, `remplace-${etat}`, { etat, lot: `L-${etat}` });
+      poserEtat(d, repo, `suite-${etat}`, { etat: 'sans-commit', lot: `L-${etat}`, debut: le(10, 10) });
+      return [etat, f] as const;
+    });
+    const lignes = lignesRepliees(d);
+    const vus = cas.map(([etat, f]) => {
+      const { texte, commande } = lignes.get(`essai-l1297-remplace-${etat}`)!;
+      return [etat, /, relancé .*\d\d:\d\d — /.test(texte), texte.slice(texte.indexOf(' — ')), commande, clorAccepte(f)];
+    });
+    const rien = (etat: string) => [etat, true, ' — rien à lancer', '', false];
+    expect(vus).toEqual([rien('attente'), rien('quota'), rien('interrompu'),
+      ['porte-rouge', true, ' — nettoyer :', 'cadence run --clore essai-l1297-remplace-porte-rouge', true]]);
+    const r = { id: '20261210090000-42', projet: 'p', lot: 'L1', machine: 'm', posee: '2026-12-29', dernier: '2026-12-29', debut: '2026-12-10', etapes: [], tranche: 'lot clos le 18-12' };
+    const ligne = (plus: Partial<RunSalle>) => ligneRepliee(etats([{ ...r, ...plus } as RunSalle]).abandonnes[0], T.getTime()).commande as string;
+    expect([ligne({ statut: 'attend', raison: 'question posée', nettoyage: 'reprendre' }),
+      ligne({ statut: 'bloque', raison: 'processus du run arrêté', arrete: true }),
+      ligne({ statut: 'bloque', raison: 'porte rouge', arrete: true, nettoyage: 'clore' })]).toEqual(['', '', 'cadence run --clore 20261210090000-42']);
   });
 });
 

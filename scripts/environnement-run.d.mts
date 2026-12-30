@@ -25,6 +25,8 @@ export function refusTenuSansSession(id: string, p: { pid: number; role?: string
 export function refusTenuSansSession(id: string, p: { pid: number; role?: string } | null | undefined, sinon: string): string;
 /** Revue du 11-12 : l'état relu juste avant sa ligne de --liste ; « en-cours » sans porteur est relu une fois avant d'être dit interrompu. */
 export function etatFrais<E extends { etat: string }>(fichier: string, lire: (f: string) => E, occupant: (f: string) => unknown): { e: E; vu: E['etat'] | 'interrompu' };
+/** Les états d'un run qui vit ou se reprend, que --clore refuse tant que sa tête n'est pas sur la cible. */
+export const REPRENABLES: string[];
 /** Revue du 11-12 : le geste d'un run arrêté sans session (que --reponse refuse), null s'il se reprend ; `mort` : aucun processus ne le tient. */
 export function gesteSansSession(e: AvecPerimeAuLancement & { id: string }, mort: boolean): string | null;
 export function listePerimeAuLancement(e: AvecPerimeAuLancement & { etat: string }): string | null;

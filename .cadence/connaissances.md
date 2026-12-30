@@ -32,3 +32,4 @@
 - sur Big-Blue, les états des runs lancés depuis un worktree portent aussi le préfixe `.bb-cadence-`. (L1293, 2026-12-30)
 - `docs/salle.md:148` autorise le lot seul dans une source tabulée, sans préfixe de projet. (L1298, 2026-12-30)
 - `chiffres.enLigne` et `chiffres.parProjet.projets` valent `null`, pas `[]`, quand des lignes existent sans nommer de projet ; la page qui les dessinera doit tester `null` avant `.map`. (L1298, 2026-12-30)
+- `nouvelIdRun` combine la seconde UTC et le PID, sans identifiant de machine ni de projet. (L1297, 2026-12-30)

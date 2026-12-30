@@ -1219,3 +1219,11 @@
 - Décisions (revue Codex) : aucun plafond, une ligne par mesure (la 31e carte comme la 1re) ; deux contrôles en ligne ne sont exemptés que pour leurs boîtes de deux lignes voisines (`sgEmpilees` : milieu de l'une hors de la hauteur de l'autre), deux `role=button` en ligne qui se couvrent sur la même ligne comptent ; le contour d'un élément en ligne est mesuré boîte de ligne par boîte (gauche sur la 1re, droite sur la dernière, sauf `box-decoration-break: clone`), groupe seulement s'il n'a qu'une boîte.
 - Décision (mineur) : le contour d'un groupe en `overflow: hidden|clip` voit ses membres non rognés par lui sur cet axe (`sgVueDe`, `sgClip(el, sauf)`) : écart négatif et ✗ quand ses icônes le dépassent ; un axe qui défile (`auto|scroll`) garde le rognage. Tests : test/sondes-geometrie-l1252.test.ts.
 - Décision (D-87, écriture) : la capture d'une page à constat s'appelle `geometrie-<largeur>x<hauteur>.png` et n'en écrase jamais une autre (`ecrireCapture`, drapeau `wx`, suffixes -2, -3…) ; `controle-N.png` et `parcours-N.png` gardent leur écrasement d'avant (hors lot).
+
+## Salle : chiffres et complément de la version enrichie (L1298, D-134)
+
+- La page ne change pas (L1258). `VueSalle.chiffres` : src/salle/salle-chiffres.ts, fonction pure sur les lignes ENTIÈRES des sources d'ici (`lireEntieres`, salle-sources.ts) ; le fil et l'en-tête gardent 24 h (`dernieres24h`). Les machines distantes n'y entrent pas (24 h exportées seulement).
+- null = non mesuré, jamais 0 : jour sans ligne, ou premier jour d'un journal de plus de 1 Mio (lu en partie).
+- Une seule définition d'une intégration, `estIntegration` (salle-evenements.ts), pour l'en-tête et les chiffres : `INTÉGRÉ-ÉCHEC` n'en est pas une. L1297 doit la reprendre.
+- Recompté seulement si une source ou la minute a changé (`suiviDesChiffres`, identité du tableau de lignes).
+- `VueSalle.complement` : src/salle/salle-complement.ts, commande `sh -c` dans son groupe, 20 s, 1 Mo, une à la fois, au plus toutes les 30 s ; un échec garde la dernière valeur.

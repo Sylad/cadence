@@ -487,3 +487,10 @@ pages with their budget and their scripted interaction (`pages`, otherwise the r
 default 4; `reseau`, default `4g`), the default budget (`budget`, LCP 2 500 ms, INP 200 ms, CLS 0.1) and the `tolerance` over the previous
 measure. Nothing machine-specific is in the code: without the key the command refuses, and it never falls back to a headless browser.
 A wrong value is refused naming the key, by the command and by the gate that validates `cadence.yaml`. Detail: [vitesse](vitesse.md).
+
+## Machine room figures: `salle.seuils`, `salle.complement`
+
+`salle:` declares the machine room (`cadence salle`): its machines and sources, and since L1298 the red zones of its figures
+(`salle.seuils: { integres: 10, integresDes: 14, premierCoup: 40, premierCoupDes: 5, delai: 480, attente: 60 }`, the defaults) and an
+optional command that prints, as JSON, what the logs do not say (`salle.complement: { commande: "…" }`). A wrong value is refused naming the key when
+the room starts. Detail: [salle](salle.md).

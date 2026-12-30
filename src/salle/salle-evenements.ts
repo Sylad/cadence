@@ -5,7 +5,13 @@ import type { EtapeRun, Evenement, RunSalle } from './salle-types.js';
 
 const FIL_MAX = 200;
 
-const estLance = (e: Evenement) => /^lanc[ée]$/.test(e.type);
+/** L1298 : le mot d'une ligne sans son suffixe « -auto » (« INTÉGRÉ-AUTO », « LIVRÉ-AUTO » : le même fait, sans geste du lead). */
+export const motDe = (type: string) => type.replace(/-auto$/, '');
+export const estLance = (e: Evenement) => /^lanc[ée]$/.test(motDe(e.type));
+export const estRevue = (e: Evenement) => motDe(e.type) === 'revue';
+export const estLivraison = (e: Evenement) => /^livr[ée]$/.test(motDe(e.type));
+/** L1298 : la seule définition d'une ligne d'intégration (en-tête et chiffres) ; « INTÉGRÉ-ÉCHEC » et « INTÉGRATION » n'en sont pas. */
+export const estIntegration = (e: Evenement) => /^int[ée]gr[ée]e?s?$/.test(motDe(e.type));
 
 /** « projet:lot », ou le projet seul pour un run sans lot. */
 const cleLot = (r: Pick<RunSalle, 'projet' | 'lot'>): string => (r.lot ? `${r.projet}:${r.lot}` : r.projet);
@@ -78,7 +84,7 @@ export function etapesDesSources(runs: RunSalle[], evs: Evenement[]): RunSalle[]
   // une ligne REVUE d'une source est l'étape « Revue » de son run, une ligne LIVRÉ son étape « En prod » (passe « maquette + spec »)
   // revue du 11-12 20 h 14 : une ligne d'heure seule (jour pas sûr) ne s'accroche à aucun run
   const decl = evs.filter((e) => !e.heureSeule)
-    .flatMap((e) => (e.type === 'etape' && e.texte ? [e] : ETAPE_DE_TYPE[e.type] ? [{ ...e, texte: ETAPE_DE_TYPE[e.type]! }] : []));
+    .flatMap((e) => (e.type === 'etape' && e.texte ? [e] : ETAPE_DE_TYPE[motDe(e.type)] ? [{ ...e, texte: ETAPE_DE_TYPE[motDe(e.type)]! }] : []));
   if (!decl.length) return runs;
   const proprietaire = new Map(decl.map((e) => [e, runDeLEtape(runs, e)]));
   return runs.map((r) => {
@@ -189,7 +195,7 @@ export function compteursDuJour(runs: RunSalle[], sources: Evenement[], maintena
   const integres = tous.filter((r) => r.statut === 'fini' && !!r.integre && !!r.fin && memeJour(r.fin));
   // revue du 11-12 18 h 07 (mineur 4) : chaque intégration compte — chaque ligne INTÉGRÉ… du jour, plus chaque run intégré aujourd'hui qu'aucune
   // ne nomme (même lot, une ligne pour un run, écrite au plus tôt 10 min avant sa fin : la ligne d'une intégration d'avant n'est pas la sienne)
-  const integrees = lignes.filter((e) => /^int[ée]gr[ée]/.test(e.type)), prisesI = new Set<Evenement>();
+  const integrees = lignes.filter(estIntegration), prisesI = new Set<Evenement>();
   const integresSansLigne = integres.filter((r) => {
     const l = integrees.filter((e) => !prisesI.has(e) && memeLot(e, r) && Date.parse(e.heure) >= Date.parse(r.fin!) - AVANCE_ETAPE_MS)
       .sort((x, y) => x.heure.localeCompare(y.heure))[0];
@@ -197,7 +203,7 @@ export function compteursDuJour(runs: RunSalle[], sources: Evenement[], maintena
     prisesI.add(l);
     return false;
   });
-  const revues = lignes.filter((e) => e.type === 'revue');
+  const revues = lignes.filter(estRevue);
   return {
     lances: lancees.length + sansLigne.length,
     integresSeuls: integrees.length + integresSansLigne.length,
@@ -208,7 +214,7 @@ export function compteursDuJour(runs: RunSalle[], sources: Evenement[], maintena
 
 /** Une livraison est-elle connue : une ligne LIVRÉ d'une source, ou une étape de run rangée « En prod » (QA après livraison). */
 export const livraisonConnue = (runs: RunSalle[], sources: Evenement[]): boolean =>
-  sources.some((e) => ETAPE_DE_TYPE[e.type] === 'En prod') || runs.some((r) => r.etapes.some((x) => x.nom === 'QA' || x.nom === 'En prod'));
+  sources.some(estLivraison) || runs.some((r) => r.etapes.some((x) => x.nom === 'QA' || x.nom === 'En prod'));
 
 /**
  * Le nom d'un projet tel que la salle le connaît (spec v3, R1) : un projet du dossier tel quel, un dossier de travail (worktree) par le projet

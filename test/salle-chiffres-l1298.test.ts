@@ -1,0 +1,316 @@
+// L1298 (D-134) : les chiffres de la version enrichie de la salle, comptés sur les lignes entières des sources déclarées (salle-chiffres.ts).
+// Les lignes ont les formes du vrai journal d'un moteur, test/fixtures/salle-11-12/moteur.log (11-12, 07:31 à 09:06, anonymisé) : ce journal est
+// rejoué tel quel plus bas ; le journal figé reprend ses formes (verdict après « (branche sha) : », INTÉGRÉ-AUTO, « FINI <machine> <lot> »).
+process.env.TZ = 'Europe/Paris';
+import { appendFileSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { chiffresDeLaSalle, type EntreesChiffres } from '../src/salle/salle-chiffres.js';
+import { lireSalle, type ConfigSalle } from '../src/salle/salle-config.js';
+import { compteursDuJour, etapesDesSources, livraisonConnue } from '../src/salle/salle-evenements.js';
+import { sansHeure, serveurSalle } from '../src/salle/salle-serveur.js';
+import { lireEntieres, lireJournal, lireSources, type SourcesLues } from '../src/salle/salle-sources.js';
+import type { ChiffresSalle, RunSalle } from '../src/salle/salle-types.js';
+import { tempDir } from './helpers.js';
+
+const T = new Date('2026-12-30T15:00:00');
+const chiffres = (texte: string, o: Partial<EntreesChiffres> & { tronque?: boolean } = {}): ChiffresSalle => {
+  const maintenant = o.maintenant ?? T;
+  return chiffresDeLaSalle({ lectures: [{ evs: lireJournal(texte, { maintenant, source: 'moteur' }), tronque: !!o.tronque }], connus: [], ...o, maintenant });
+};
+const l = (...lignes: string[]) => `${lignes.join('\n')}\n`;
+/** `n` lots du projet `p` intégrés le `jour` à 10:00. */
+const integres = (jour: string, n: number, p = 'alpha') => Array.from({ length: n }, (_, i) => `${jour} 10:00 INTÉGRÉ-AUTO ${p}:${jour.slice(8)}-${i} : clos`);
+
+// 30-12, à la main : L1 relu trois fois (1re non conforme), intégré deux fois ; L2 du premier coup, lancé la veille avant minuit ; L3 sans LANCÉ ;
+// L4 intégré sans revue ; L5 relu, pas intégré. Le 28-12 a des lignes sans intégration, le 29-12 en a deux, le 27-12 aucune ligne.
+const FIGE = l(
+  '2026-12-26 09:00 INTÉGRÉ alpha:L90 : 2 commit(s) reporté(s) sur main 1a2b3c4d5',
+  '2026-12-28 09:00 LANCÉ tour alpha:L91',
+  '2026-12-29 23:50 LANCÉ tour beta:L2',
+  '2026-12-29 11:00 INTÉGRÉ-AUTO alpha:L92 : clos', '2026-12-29 12:00 INTÉGRÉ-AUTO beta:L93 : clos', '2026-12-29 12:30 INTÉGRÉ-AUTO beta:L93 : clos',
+  '2026-12-30 00:00 LANCÉ tour alpha:L1',
+  '2026-12-30 01:00 FINI tour alpha:L1 fini rc=integre',
+  '2026-12-30 01:10 REVUE alpha:L1 (tour/L1 d4b45c23b) : non conforme → .cadence/revues/alpha-L1.md',
+  '2026-12-30 02:00 FINI tour alpha:L1 fini rc=integre',
+  '2026-12-30 02:30 REVUE alpha:L1 (tour/L1 d4b45c23c) : non conforme → .cadence/revues/alpha-L1.md',
+  '2026-12-30 03:00 FINI portable beta:L2 fini rc=integre',
+  '2026-12-30 03:40 REVUE beta:L2 (portable/L2 07797fa81) : conforme → .cadence/revues/beta-L2.md',
+  '2026-12-30 03:50 INTÉGRÉ-AUTO beta:L2 : beta:L2 : conforme, sur main, clos (testé)',
+  '2026-12-30 04:00 REVUE alpha:L1 : conforme → .cadence/revues/alpha-L1.md',
+  '2026-12-30 05:00 INTÉGRÉ alpha:L1 : 2 commit(s) reporté(s) sur main 1a2b3c4d5',
+  '2026-12-30 06:00 INTÉGRÉ alpha:L1 : 1 commit(s) reporté(s) sur main 2a2b3c4d5',
+  '2026-12-30 07:00 REVUE gamma:L3 : conforme → .cadence/revues/gamma-L3.md',
+  '2026-12-30 07:05 INTÉGRÉ-AUTO gamma:L3 : clos',
+  '2026-12-30 08:00 LANCÉ tour gamma:L4', '2026-12-30 09:00 INTÉGRÉ-AUTO gamma:L4 : clos',
+  '2026-12-30 09:30 REVUE-ÉCHEC gamma:L6 : worktree impossible sur main',
+  '2026-12-30 10:00 REVUE beta:L5 : indécis (session de revue arrêtée sans ligne VERDICT) → x.md',
+  '2026-12-30 11:00 LIVRÉ alpha:L1 : en ligne 1a2b3c4d5e6f7', '2026-12-30 12:00 LIVRÉ-AUTO alpha:L1 : en ligne 2a2b3c4', '2026-12-30 12:30 LIVRÉ beta:L2 : en ligne',
+);
+
+describe('L1298 : les chiffres d’un journal figé, comptés à la main', () => {
+  const c = chiffres(FIGE);
+  it('1. intégrés : lots distincts du jour (L1 intégré deux fois compte un) et record des jours d’avant, avec sa date', () => {
+    expect(c.integres).toMatchObject({ n: 4, record: { n: 2, jour: '2026-12-29' }, rouge: false });
+  });
+  it('2. premier coup : première revue du lot, « non conforme » n’en est pas un, un lot sans REVUE n’entre pas dans `sur`', () => {
+    expect(c.premierCoup).toMatchObject({ n: 2, sur: 3, pourcent: 66.7 });
+  });
+  it('3. délai : premier LANCÉ → première intégration du jour, minuit passé compris ; lot sans LANCÉ hors du calcul', () => {
+    // L1 00:00 → 05:00 = 300 ; L2 23:50 la veille → 03:50 = 240 ; L4 60
+    expect(c.delai).toMatchObject({ minutes: 240, lots: 3 });
+  });
+  it('4. attente de relecture : dernier FINI avant chaque REVUE', () => {
+    // L1 10, 30, puis 120 (04:00 après le FINI de 02:00) ; L2 40 ; L3 et L5 sans FINI
+    expect(c.attenteRelecture).toMatchObject({ minutes: 35, relectures: 4 });
+  });
+  it('5. étapes du jour', () => {
+    expect(c.etapes).toEqual({ lances: 2, relus: 6, conformes: 3, integres: 4, misEnLigne: 2, renvois: 3 });
+  });
+  it('6. par jour : 14 jours finissant aujourd’hui, null sans aucune ligne, 0 avec des lignes sans intégration', () => {
+    expect(c.parJour).toHaveLength(14);
+    expect(c.parJour[0]).toEqual({ jour: '2026-12-17', n: null });
+    expect(c.parJour.slice(-5)).toEqual([{ jour: '2026-12-26', n: 1 }, { jour: '2026-12-27', n: null }, { jour: '2026-12-28', n: 0 },
+      { jour: '2026-12-29', n: 2 }, { jour: '2026-12-30', n: 4 }]);
+  });
+  it('7. par projet : lots distincts, du plus grand au plus petit puis par nom, depuis le premier jour lu', () => {
+    expect(c.parProjet).toEqual({ depuis: '2026-12-26', projets: [{ projet: 'alpha', n: 3 }, { projet: 'beta', n: 2 }, { projet: 'gamma', n: 2 }] });
+    expect(c.depuis).toBe(new Date('2026-12-26T09:00:00').toISOString());
+  });
+  it('8. en ligne : la dernière ligne LIVRÉ de chaque projet, la plus récente d’abord ; sans sha lisible, null', () => {
+    expect(c.enLigne).toEqual([{ projet: 'beta', heure: new Date('2026-12-30T12:30:00').toISOString(), sha: null },
+      { projet: 'alpha', heure: new Date('2026-12-30T12:00:00').toISOString(), sha: '2a2b3c4' }]);
+    expect(chiffres(l('2026-12-30 11:00 LIVRÉ alpha:L1 : en ligne 1a2b3c4d5e6f7a8b')).enLigne![0]!.sha).toBe('1a2b3c4d5');
+  });
+});
+
+describe('L1298 : rien de mesuré n’est null, jamais 0 ni NaN', () => {
+  const nombres = (v: unknown): number[] => (typeof v === 'number' ? [v] : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => (k === 'borne' ? [] : nombres(x))) : []);
+  it.each([['aucune source', { lectures: [], maintenant: T, connus: [] }], ['source vide', { lectures: [{ evs: [], tronque: false }], maintenant: T, connus: [] }]])('%s', (_, e) => {
+    const c = chiffresDeLaSalle(e);
+    expect(nombres(c)).toEqual([]);
+    expect(c).toMatchObject({ depuis: null, integres: { n: null, record: null, rouge: false }, premierCoup: { n: null, sur: null, pourcent: null, rouge: false },
+      delai: { minutes: null, lots: null, rouge: false }, attenteRelecture: { minutes: null, relectures: null, rouge: false },
+      etapes: { lances: null, relus: null, conformes: null, integres: null, misEnLigne: null, renvois: null }, parProjet: { depuis: null, projets: null }, enLigne: null });
+    expect(c.parJour.map((j) => j.n)).toEqual(Array(14).fill(null));
+  });
+  it('des lignes hier, aucune aujourd’hui : le jour est null, le record reste', () => {
+    const c = chiffres(l(...integres('2026-12-29', 3)));
+    expect(c.integres).toMatchObject({ n: null, record: { n: 3, jour: '2026-12-29' }, rouge: false });
+    expect(c.etapes.lances).toBeNull();
+    expect(c.enLigne).toBeNull();
+  });
+  it('des lignes aujourd’hui sans intégration : 0 mesuré, médianes et pourcentage null', () => {
+    const c = chiffres(l('2026-12-30 09:00 LANCÉ tour alpha:L1'));
+    expect(c.integres).toMatchObject({ n: 0, record: null });
+    expect(c.premierCoup).toMatchObject({ n: 0, sur: 0, pourcent: null });
+    expect(c.delai).toMatchObject({ minutes: null, lots: 0 });
+    expect(c.enLigne).toEqual([]);
+  });
+  it('une panne et une ligne d’heure seule (jour pas sûr) ne mesurent rien', () => {
+    expect(nombres(chiffres('09:00\tINTÉGRÉ\ttour\talpha:L1\tclos\n'))).toEqual([]);
+    const panne = { heure: T.toISOString(), type: 'source', machine: '', lot: '', texte: 'illisible', panne: true };
+    expect(nombres(chiffresDeLaSalle({ lectures: [{ evs: [panne], tronque: false }], maintenant: T, connus: [] }))).toEqual([]);
+  });
+});
+
+describe('L1298 : les bords', () => {
+  it('minuit : 23:59 la veille est d’hier, 00:00 est d’aujourd’hui, demain ne compte pas', () => {
+    const c = chiffres(l('2026-12-29 23:59 INTÉGRÉ a:L1 : x', '2026-12-30 00:00 INTÉGRÉ a:L2 : x', '2026-12-31 00:00 INTÉGRÉ a:L3 : x'));
+    expect(c.parJour.slice(-2)).toEqual([{ jour: '2026-12-29', n: 1 }, { jour: '2026-12-30', n: 1 }]);
+    expect(c.parProjet.projets).toEqual([{ projet: 'a', n: 2 }]);
+  });
+  it('record : les 14 jours avant aujourd’hui, le 14e compris, le 15e exclu ; à égalité le plus récent', () => {
+    expect(chiffres(l(...integres('2026-12-16', 5), ...integres('2026-12-20', 2))).integres.record).toEqual({ n: 5, jour: '2026-12-16' });
+    expect(chiffres(l(...integres('2026-12-15', 5), ...integres('2026-12-20', 2), ...integres('2026-12-21', 2))).integres.record).toEqual({ n: 2, jour: '2026-12-21' });
+  });
+  it('par projet : 14 jours au plus, le même premier jour que `parJour`', () => {
+    const c = chiffres(l(...integres('2026-12-16', 5), ...integres('2026-12-17', 1)));
+    expect(c.parProjet).toEqual({ depuis: '2026-12-17', projets: [{ projet: 'alpha', n: 1 }] });
+  });
+  it('attente sur 24 h glissantes : une REVUE d’il y a 24 h compte, une minute avant non', () => {
+    const paire = (h: string) => ['2026-12-29 14:00 FINI tour a:L1 fini', `2026-12-29 ${h} REVUE a:L1 : conforme → x`];
+    expect(chiffres(l(...paire('15:00'))).attenteRelecture).toMatchObject({ minutes: 60, relectures: 1 });
+    expect(chiffres(l(...paire('14:59'), '2026-12-30 08:00 LANCÉ tour a:L2')).attenteRelecture).toMatchObject({ minutes: null, relectures: 0 });
+    expect(chiffres(l(...paire('14:59'))).attenteRelecture).toMatchObject({ minutes: null, relectures: null }); // aucune ligne en 24 h : pas mesuré
+  });
+  it('un FINI écrit après la REVUE ne la mesure pas, même à la même minute', () => {
+    expect(chiffres(l('2026-12-30 09:00 REVUE a:L1 : conforme → x', '2026-12-30 09:00 FINI tour a:L1 fini')).attenteRelecture.relectures).toBe(0);
+    expect(chiffres(l('2026-12-30 09:00 FINI tour a:L1 fini', '2026-12-30 09:00 REVUE a:L1 : conforme → x')).attenteRelecture).toMatchObject({ minutes: 0, relectures: 1 });
+  });
+  it('un lot intégré deux fois : son délai s’arrête à la première intégration du jour', () => {
+    const c = chiffres(l('2026-12-30 08:00 LANCÉ tour a:L1', '2026-12-30 09:00 INTÉGRÉ a:L1 : x', '2026-12-30 12:00 INTÉGRÉ a:L1 : y'));
+    expect(c.delai).toMatchObject({ minutes: 60, lots: 1 });
+  });
+  it('par projet : le plus grand nombre d’abord, même contre l’ordre des noms', () => {
+    const c = chiffres(l(...integres('2026-12-30', 1, 'alpha'), ...integres('2026-12-30', 3, 'zeta')));
+    expect(c.parProjet.projets).toEqual([{ projet: 'zeta', n: 3 }, { projet: 'alpha', n: 1 }]);
+  });
+  it('un LANCÉ lu seulement après l’intégration n’est pas son lancement', () => {
+    expect(chiffres(l('2026-12-30 09:00 INTÉGRÉ a:L1 : x', '2026-12-30 10:00 LANCÉ tour a:L1')).delai).toMatchObject({ minutes: null, lots: 0 });
+  });
+  it('changement d’heure : le jour de 25 h (25-10) reste un jour, la suite des jours n’en saute aucun', () => {
+    const jours = chiffres(l('2026-10-25 23:30 INTÉGRÉ a:L1 : x'), { maintenant: new Date('2026-10-26T00:10:00') }).parJour;
+    expect(jours.slice(-3)).toEqual([{ jour: '2026-10-24', n: null }, { jour: '2026-10-25', n: 1 }, { jour: '2026-10-26', n: null }]);
+  });
+  it('journal lu à partir du milieu : le premier jour, incomplet, est null et la date de départ réelle est rendue', () => {
+    const texte = l(...integres('2026-12-28', 9), ...integres('2026-12-29', 2), ...integres('2026-12-30', 1));
+    const c = chiffres(texte, { tronque: true });
+    expect(c.parJour.slice(-3).map((j) => j.n)).toEqual([null, 2, 1]);
+    expect(c.integres.record).toEqual({ n: 2, jour: '2026-12-29' });
+    expect(c.parProjet).toEqual({ depuis: '2026-12-29', projets: [{ projet: 'alpha', n: 3 }] });
+    expect(c.depuis).toBe(new Date('2026-12-28T10:00:00').toISOString());
+    expect(chiffres(l(...integres('2026-12-30', 1)), { tronque: true }).integres.n).toBeNull(); // même aujourd'hui est incomplet
+  });
+  it('un worktree compte pour son projet, la même ligne lue dans deux sources compte une fois', () => {
+    const evs = (t: string) => ({ evs: lireJournal(t, { maintenant: T }), tronque: false });
+    const t = l('2026-12-30 09:00 INTÉGRÉ alpha-L1_t1:L1/t1 : x', '2026-12-30 09:00 LANCÉ tour alpha:L2');
+    const c = chiffresDeLaSalle({ lectures: [evs(t), evs(t)], maintenant: T, connus: ['alpha'], worktrees: new Map([['alpha-L1_t1', 'alpha']]) });
+    expect(c.parProjet.projets).toEqual([{ projet: 'alpha', n: 1 }]);
+    expect(c.etapes.lances).toBe(1);
+  });
+  it('une ligne LIVRÉ qui ne nomme que le projet : reconnu parmi les projets du dossier, sinon le compte est inconnu, pas 0', () => {
+    const t = l('2026-12-30 09:00 LIVRÉ alpha 1a2b3c4d5');
+    expect(chiffres(t, { connus: ['alpha'] })).toMatchObject({ etapes: { misEnLigne: 1 }, enLigne: [{ projet: 'alpha', sha: '1a2b3c4d5' }] });
+    expect(chiffres(t, { connus: ['alp'] })).toMatchObject({ etapes: { misEnLigne: null }, enLigne: null });
+  });
+  it.each([['sur main 1a2b3c4d5', '1a2b3c4d5'], ['1a2b3c4d5.', '1a2b3c4d5'], ['1a2b3c4d5 puis 2a2b3c4d5', null], ['le 20261230', null], ['effacee', null]])(
+    'le sha d’une livraison est le seul mot qui en a la forme : « %s » → %s', (texte, sha) => {
+      expect(chiffres(l(`2026-12-30 09:00 LIVRÉ a:L1 : ${texte}`)).enLigne![0]!.sha).toBe(sha);
+    });
+});
+
+describe('L1298 : le verdict se lit à sa place', () => {
+  const premier = (texte: string) => chiffres(l(`2026-12-30 08:00 REVUE a:L1 ${texte}`, '2026-12-30 09:00 INTÉGRÉ a:L1 : x')).premierCoup;
+  it.each([
+    [': conforme → f.md', 1, 1], ['(tour/L1 d4b45c23b) : conforme → f.md', 1, 1], [': conforme : revue auto a047413ad → f.md', 1, 1],
+    [': non conforme → conforme.md', 0, 1], [': non conforme (second avis) → f.md', 0, 1], ['(tour/conforme d4b45c23b) : non conforme → f.md', 0, 1],
+    [': indécis (rien de conforme) → f.md', 0, 1],
+    [': relu, tout est conforme', 0, 0], ['(tour/L1 d4b45c23b) sans verdict', 0, 0],
+  ])('« REVUE a:L1 %s » : %i sur %i', (texte, n, sur) => { expect(premier(texte)).toMatchObject({ n, sur }); });
+});
+
+describe('L1298 : une intégration est la même partout', () => {
+  it.each([['INTÉGRÉ', 1], ['INTÉGRÉ-AUTO', 1], ['INTEGRE', 1], ['INTÉGRÉ-ÉCHEC', 0], ['INTÉGRATION', 0], ['RÉINTÉGRÉ', 0]])('%s : %i dans les chiffres et dans l’en-tête', (mot, n) => {
+    const evs = lireJournal(l(`2026-12-30 09:00 ${mot} a:L1 : x`), { maintenant: T });
+    expect(chiffresDeLaSalle({ lectures: [{ evs, tronque: false }], maintenant: T, connus: [] }).integres.n).toBe(n);
+    expect(compteursDuJour([], evs, T).integresSeuls).toBe(n);
+  });
+});
+
+describe('L1298 : LIVRÉ-AUTO et REVUE-AUTO sont une livraison et une revue pour toute la vue', () => {
+  const run: RunSalle = { id: 'r1', machine: '', projet: 'a', lot: 'L1', demande: '', debut: '2026-12-30T08:00:00.000Z', dernier: '2026-12-30T09:00:00.000Z',
+    fin: '2026-12-30T09:00:00.000Z', statut: 'fini', integre: true, raison: '', etapes: [] } as unknown as RunSalle;
+  it.each([['LIVRÉ', 'En prod', true], ['LIVRÉ-AUTO', 'En prod', true], ['REVUE-AUTO', 'Revue', false], ['LIVRÉ-ÉCHEC', undefined, false]])('%s : étape %s, livraison connue %s', (mot, etape, prod) => {
+    const evs = lireJournal(l(`2026-12-30 11:00 ${mot} a:L1 : x`), { maintenant: T });
+    expect(etapesDesSources([run], evs)[0]!.etapes.map((e) => e.nom)).toEqual(etape ? [etape] : []);
+    expect(livraisonConnue([], evs)).toBe(prod);
+  });
+});
+
+describe('L1298 : les zones rouges', () => {
+  const S = lireSalle({ salle: {} }, 'c.yaml').seuils!;
+  it('intégrés : sous 10 % du record, à partir de 14 h seulement', () => {
+    const j = (n: number, h: string) => chiffres(l(...integres('2026-12-29', 20), '2026-12-30 08:00 LANCÉ tour a:L1', ...integres('2026-12-30', n)), { maintenant: new Date(`2026-12-30T${h}`) }).integres;
+    expect(j(1, '14:00:00').rouge).toBe(true);
+    expect(j(1, '13:59:59').rouge).toBe(false);
+    expect(j(2, '14:00:00').rouge).toBe(false); // 10 % pile n'est pas dessous
+    expect(j(1, '14:00:00').borne).toEqual({ sousPourcentDuRecord: 10, desHeure: 14 });
+  });
+  it('premier coup : sous 40 %, à partir de 5 lots seulement', () => {
+    const p = (bons: number, sur: number) => chiffres(l(...Array.from({ length: sur }, (_, i) => [`2026-12-30 08:00 REVUE a:L${i} : ${i < bons ? '' : 'non '}conforme → f`, `2026-12-30 09:00 INTÉGRÉ a:L${i} : x`]).flat())).premierCoup;
+    expect(p(1, 5)).toMatchObject({ rouge: true, borne: { sousPourcent: 40, desLots: 5 } });
+    expect(p(1, 4).rouge).toBe(false);
+    expect(p(2, 5).rouge).toBe(false); // 40 % pile
+  });
+  it('délai dès 480 min, attente dès 60 min', () => {
+    const d = (fin: string) => chiffres(l('2026-12-30 01:00 LANCÉ tour a:L1', `2026-12-30 ${fin} INTÉGRÉ a:L1 : x`)).delai;
+    expect(d('09:00')).toMatchObject({ minutes: 480, rouge: true, borne: { desMinutes: 480 } });
+    expect(d('08:59').rouge).toBe(false);
+    const w = (fin: string) => chiffres(l('2026-12-30 01:00 FINI tour a:L1 fini', `2026-12-30 ${fin} REVUE a:L1 : conforme → f`)).attenteRelecture;
+    expect(w('02:00')).toMatchObject({ minutes: 60, rouge: true, borne: { desMinutes: 60 } });
+    expect(w('01:59').rouge).toBe(false);
+  });
+  it('salle.seuils remplace les défauts un par un', () => {
+    expect(S).toEqual({ integres: 10, integresDes: 14, premierCoup: 40, premierCoupDes: 5, delai: 480, attente: 60 });
+    expect(lireSalle({ salle: { seuils: { delai: 90, integresDes: 0 } } }, 'c.yaml').seuils).toEqual({ ...S, delai: 90, integresDes: 0 });
+    expect(chiffres(l('2026-12-30 01:00 LANCÉ tour a:L1', '2026-12-30 02:00 INTÉGRÉ a:L1 : x'), { seuils: { ...S, delai: 60 } }).delai.rouge).toBe(true);
+  });
+  it.each([[{ delai: 0 }, 'delai'], [{ attente: '60' }, 'attente'], [{ integres: 101 }, 'integres'], [{ integres: -1 }, 'integres'], [{ integresDes: 24 }, 'integresDes'],
+    [{ premierCoup: 4.5 }, 'premierCoup'], [{ premierCoupDes: 0 }, 'premierCoupDes']])('valeur invalide %j : l’erreur nomme la clé', (seuils, cle) => {
+    expect(() => lireSalle({ salle: { seuils } }, 'c.yaml')).toThrow(`c.yaml : salle.seuils.${cle} doit être un entier`);
+  });
+  it('salle.seuils qui n’est pas une table : refusé', () => {
+    expect(() => lireSalle({ salle: { seuils: 10 } }, 'c.yaml')).toThrow('c.yaml : salle.seuils doit être une table');
+  });
+});
+
+describe('L1298 : le vrai journal du 11-12 (test/fixtures/salle-11-12/moteur.log), compté à la main', () => {
+  const c = chiffres(readFileSync(new URL('./fixtures/salle-11-12/moteur.log', import.meta.url), 'utf8'), { maintenant: new Date('2026-12-11T09:11:30') });
+  it('10 lancés, 8 relus dont 2 conformes, 2 lots intégrés, 0 du premier coup sur 2', () => {
+    expect(c.etapes).toEqual({ lances: 10, relus: 8, conformes: 2, integres: 2, misEnLigne: 0, renvois: 6 });
+    expect(c.premierCoup).toMatchObject({ n: 0, sur: 2, pourcent: 0, rouge: false });
+  });
+  it('délai : admin-7 07:31 → 09:04 (93), a-propos-2 07:32 → 08:53 (81), médiane 87 ; attente : FINI 08:56 → REVUE 09:04 (8), L23 08:59 → 09:06 (7)', () => {
+    expect(c.delai).toMatchObject({ minutes: 87, lots: 2 });
+    expect(c.attenteRelecture).toMatchObject({ minutes: 7.5, relectures: 2 });
+  });
+});
+
+const fermer: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const f of fermer.splice(0)) await f(); });
+
+/** Un journal sur le disque, daté d'une heure passée. */
+function surDisque(texte: string, modifie = new Date('2026-12-30T12:00:00')) {
+  const f = join(realpathSync(tempDir()), 'moteur.log');
+  writeFileSync(f, texte);
+  utimesSync(f, modifie, modifie);
+  return f;
+}
+
+describe('L1298 : les lignes entières et le serveur', () => {
+  it('les lignes de plus de 24 h servent aux chiffres, jamais au fil', () => {
+    const f = surDisque(l(...integres('2026-12-20', 1), ...integres('2026-12-30', 1)));
+    expect(lireEntieres([{ fichier: f }], T).lectures[0]!.evs).toHaveLength(2);
+    expect(lireSources([{ fichier: f }], T)).toHaveLength(1);
+  });
+  it('un journal de plus de 1 Mio est dit lu à partir du milieu ; 1 Mio pile est entier', () => {
+    const ligne = '2026-12-30 09:00 NOTE a:L1 : x\n', plein = ligne + '#'.repeat(1024 * 1024 - Buffer.byteLength(ligne) - 1) + '\n';
+    expect(lireEntieres([{ fichier: surDisque(plein) }], T).lectures[0]!.tronque).toBe(false);
+    expect(lireEntieres([{ fichier: surDisque(`#${plein}`) }], T).lectures[0]!.tronque).toBe(true);
+  });
+  it('les lignes d’un fichier inchangé sont le même tableau d’une lecture à l’autre ; une source illisible n’a pas de lecture', () => {
+    const f = surDisque(FIGE), lues: SourcesLues = new Map(), lire = () => lireEntieres([{ fichier: f }, { fichier: `${f}.absent` }], T, new Map(), lues);
+    const a = lire(), b = lire();
+    expect(b.lectures[0]!.evs).toBe(a.lectures[0]!.evs);
+    expect([a.lectures.length, a.pannes.length]).toEqual([1, 1]);
+  });
+
+  const salle = (f: string, o: Partial<ConfigSalle> = {}) => {
+    let t = T;
+    const s = serveurSalle({ config: { machines: [], sources: [{ fichier: f }], bloqueApresMin: 20, port: 0, fichier: null, ...o }, dossiers: [], projets: [], env: {},
+      maintenant: () => t, compterCommits: async () => 0 });
+    fermer.push(s.fermer);
+    return (d: Date) => { t = d; return s.relire(); };
+  };
+  it('la vue porte les chiffres ; ils ne sont recalculés que si la minute ou la source a changé', () => {
+    const f = surDisque(FIGE), voir = salle(f);
+    const a = voir(T).chiffres!;
+    expect(a.integres.n).toBe(4);
+    expect(voir(new Date('2026-12-30T15:00:58')).chiffres).toBe(a); // même minute, même source : le même objet, rien n'est recompté
+    const b = voir(new Date('2026-12-30T15:01:00')).chiffres!;
+    expect(b).not.toBe(a);
+    expect(b).toEqual(a);
+    appendFileSync(f, '2026-12-30 13:00 INTÉGRÉ a:L77 : x\n');
+    utimesSync(f, new Date('2026-12-30T13:00:00'), new Date('2026-12-30T13:00:00'));
+    expect(voir(new Date('2026-12-30T15:01:02')).chiffres!.integres.n).toBe(5);
+  });
+  it('la minute qui passe sans rien de neuf ne change pas la vue poussée à la page', () => {
+    const voir = salle(surDisque(FIGE));
+    expect(sansHeure(voir(new Date('2026-12-30T15:02:00')))).toBe(sansHeure(voir(T)));
+  });
+  it('les seuils de la config arrivent jusqu’à la vue', () => {
+    const seuils = lireSalle({ salle: { seuils: { delai: 100 } } }, 'c.yaml').seuils!;
+    expect(salle(surDisque(FIGE), { seuils })(T).chiffres!.delai).toMatchObject({ rouge: true, borne: { desMinutes: 100 } });
+  });
+});

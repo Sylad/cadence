@@ -50,6 +50,8 @@ salle:
     - { nom: runner, lire: commande, commande: "docker exec runner cadence salle --etat" }
   sources:
     - { nom: moteur, fichier: ~/.cadence/moteur/journal.log, machine: tour }
+  seuils: { delai: 480 }   # red zones of the figures (« Figures » below)
+  complement: { commande: "my-tool etat --json" }   # what the logs do not say (« Complement » below)
   bloqueApres: 20          # minutes without any sign of life before a running run is « bloqué » (20)
   port: 4317
 ```
@@ -126,7 +128,7 @@ stopped run stays on the page 24 h after its last sign of life; a closed one (`c
 
 ## More sources: `salle.sources`
 
-A source is a log file, of which the room reads the last megabyte. **One line = time, type, machine, lot, text**, separated by tabs,
+A source is a log file, of which the room reads the last megabyte (1 MiB). **One line = time, type, machine, lot, text**, separated by tabs,
 or an engine's line with spaces, `2026-12-10 11:16 LANCÉ [machine] project:lot text` (the word in capitals is the type; `REVUE` and
 `LIVRÉ` lines feed the `Revue` and `En prod` columns and the counters of the day);
 `#` starts a comment, and a malformed line is skipped:
@@ -137,7 +139,8 @@ or an engine's line with spaces, `2026-12-10 11:16 LANCÉ [machine] project:lot 
 ```
 
 - **heure**: the full date, ISO 8601 or `YYYY-MM-DD HH:MM[:SS]` in local time; `HH:MM[:SS]` alone is read too, but counts only
-  when a date line dates it (below). Lines older than 24 h are left out.
+  when a date line dates it (below). Lines older than 24 h are left out of the page's log and
+  of the counters of the day; only the figures (below, « Figures ») count them.
 - **type**: free (`lance`, `question`…). The type `etape` declares a step named by the text: it enters the chain of the run with the
   same machine and lot, at its time.
 - **machine**: the name of a declared machine; `-` or empty: no machine. A line is never given the machine of its source (an engine
@@ -175,6 +178,64 @@ launch of the next run of the same lot. A line written once but read twice (two 
 machine) is one line: same time, type, machine, lot and text, and same rank among the identical lines of its file. Two identical
 lines of one file are two events (two real `LANCÉ` of one lot on one machine in the same minute count for two): each reader of the
 file numbers them the same way (field `fois` of the second and next ones in `cadence salle --etat`). An ISO time with `Z`, an offset or milliseconds is read at its instant.
+
+## Figures: `chiffres` and `salle.seuils`
+
+The view sent to the page (`/vue`, `/flux`) carries `chiffres` (L1298, D-134): numbers counted from the whole lines of the sources declared
+**here**, up to 14 days back. The page does not draw them yet. The lines of a remote machine are not counted: it exports 24 h only,
+which would distort the past days, the first reviews and the delays. Each value is a measured number or `null`, **never 0 for « not measured »**: a day
+without a single line is `null`, a day with lines and no integration is 0. The day is the local day. A line counts as its word whether or
+not it ends in `-AUTO` (`INTÉGRÉ-AUTO`, `LIVRÉ-AUTO`); `INTÉGRÉ-ÉCHEC` is not an integration, here or in the header. A time alone (above) counts nowhere.
+
+| Field | What it counts |
+|---|---|
+| `integres` | `n`: distinct lots with an `INTÉGRÉ` line today; `record`: the best of the 14 days before today, with its day (a tie: the latest) |
+| `premierCoup` | among those lots, `n` whose first `REVUE` line of the whole log read is « conforme », out of `sur`; `pourcent`. A lot without `REVUE` is not in `sur` |
+| `delai` | median minutes from the first `LANCÉ` of each of those lots to its first `INTÉGRÉ` of the day, over `lots` lots; a lot whose `LANCÉ` was not read is left out |
+| `attenteRelecture` | over the last 24 h, median minutes from the last `FINI` of the lot before a `REVUE` to that `REVUE`, over `relectures` reviews |
+| `etapes` | lines of the day: `lances`, `relus`, `conformes`, `renvois` (`relus` - `conformes`); `integres` (as above); `misEnLigne`: distinct projects with a `LIVRÉ` line |
+| `parJour` | 14 days, today last: lots integrated each day |
+| `parProjet` | lots integrated per project over those 14 days, largest first, and `depuis`, the first day counted |
+| `enLigne` | the last `LIVRÉ` line of the day of each project: `projet`, `heure`, `sha` |
+| `depuis` | the time of the first line read |
+
+The verdict of a `REVUE` is read at the start of its text, or right after `(branch sha) :`; « indécis » is not « conforme », and a
+line without a verdict there is out of `premierCoup`. A `LIVRÉ` line names its project by its lot, or by its first word when that is a
+project of the folder; when none of the day's `LIVRÉ` lines names one, `misEnLigne` and `enLigne` are `null`. `sha` is the only word of the line that looks
+like one (7 to 40 hexadecimal characters with letters and digits), cut to 9, else `null`. When a log is larger than the megabyte read, its first
+day is incomplete: it is `null`, and `parProjet.depuis` starts the day after.
+
+`integres`, `premierCoup`, `delai` and `attenteRelecture` also give `rouge` (true in the red zone) and `borne` (the thresholds applied), set by
+`salle.seuils`, whole numbers all optional:
+
+| Key | Default | Red when |
+|---|---|---|
+| `integres` | 10 | fewer lots than this % of the record (0 to 100)… |
+| `integresDes` | 14 | …from this hour of the day on (0 to 23) |
+| `premierCoup` | 40 | under this % (0 to 100)… |
+| `premierCoupDes` | 5 | …from this number of lots on |
+| `delai` | 480 | this many minutes or more |
+| `attente` | 60 | this many minutes or more |
+
+A wrong value is refused naming the key (`cadence.yaml : salle.seuils.delai doit être un entier ≥ 1, pas 0`). The figures are counted again only
+when a source or the minute has changed. Tested by `test/salle-chiffres-l1298.test.ts`.
+
+## Complement: `salle.complement`
+
+`salle.complement: { commande: "…" }` (optional, L1298) names a command, run by `sh -c`, that prints what no log says, as JSON. Every field is optional:
+
+```json
+{ "machines": { "tour": { "prises": 3, "places": 3, "temperature": 86, "ecartee": "too hot" } },
+  "suivre": [ { "titre": "Sort", "lot": "atlas-web:L212", "etat": "in review" } ],
+  "reste": 37,
+  "questions": [ { "texte": "Which port?", "depuis": "2026-12-30T09:00:00+01:00" } ] }
+```
+
+The view carries it as `complement`: `donnees` (the fields above), `lu` (when it was read), and `ecartes`, the fields of the wrong type,
+left out and named by their path (`machines.tour.prises : nombre attendu`); an unknown field is ignored. The command runs outside the
+server's thread, one at a time, at most every 30 s; after 20 s or 1 MB of output it is stopped with its children. When it fails or
+prints something else than a JSON object, the last good value stays with its time, and `echec` says why (`code 3 : …`, the last line of
+its error output). Without the key there is no `complement`. Tested by `test/salle-complement-l1298.test.ts`.
 
 ## A machine that cannot be read
 

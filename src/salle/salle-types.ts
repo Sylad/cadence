@@ -108,6 +108,35 @@ export interface ProjetSalle {
   integresAujourdhui: number;
 }
 
+/** L1298 : une livraison du jour ; `sha` null quand sa ligne n'en porte pas un et un seul. */
+export interface MiseEnLigne { projet: string; heure: string; sha: string | null }
+
+/**
+ * L1298 (D-134) : les chiffres de la salle enrichie (salle-chiffres.ts, docs/salle.md « Figures »). null : non mesuré, jamais remplacé par 0. Un jour
+ * est un jour local AAAA-MM-JJ ; `rouge` : la valeur est en zone rouge, `borne` : les seuils appliqués (`salle.seuils`).
+ */
+export interface ChiffresSalle {
+  /** L'heure de la première ligne lue : le vrai départ de ces chiffres quand le journal lu ne couvre pas 14 jours. */
+  depuis: string | null;
+  integres: { n: number | null; record: { n: number; jour: string } | null; rouge: boolean; borne: { sousPourcentDuRecord: number; desHeure: number } };
+  premierCoup: { n: number | null; sur: number | null; pourcent: number | null; rouge: boolean; borne: { sousPourcent: number; desLots: number } };
+  delai: { minutes: number | null; lots: number | null; rouge: boolean; borne: { desMinutes: number } };
+  attenteRelecture: { minutes: number | null; relectures: number | null; rouge: boolean; borne: { desMinutes: number } };
+  etapes: Record<'lances' | 'relus' | 'conformes' | 'integres' | 'misEnLigne' | 'renvois', number | null>;
+  /** 14 jours, le plus ancien d'abord, aujourd'hui compris ; null : aucune ligne ce jour-là (machines éteintes), ou jour lu en partie. */
+  parJour: { jour: string; n: number | null }[];
+  parProjet: { depuis: string | null; projets: { projet: string; n: number }[] | null };
+  enLigne: MiseEnLigne[] | null;
+}
+
+/** L1298 : ce que la commande de `salle.complement` imprime (salle-complement.ts) ; tout champ est facultatif. */
+export interface DonneesComplement {
+  machines?: Record<string, { prises?: number; places?: number; temperature?: number; ecartee?: string }>;
+  suivre?: { titre?: string; lot?: string; etat?: string }[];
+  reste?: number;
+  questions?: { texte?: string; depuis?: string }[];
+}
+
 /** Ce que la page reçoit à chaque lecture. */
 export interface VueSalle {
   maintenant: string;
@@ -125,6 +154,13 @@ export interface VueSalle {
    * dernière lecture a échoué (la ligne du même jour reste, « lu à HH:MM »), `ligne` null : aucune lecture réussie aujourd'hui.
    */
   jour?: { ligne: string | null; jour: string; lu: string; echec?: string };
+  /** L1298 : les chiffres comptés sur les sources déclarées ici. */
+  chiffres?: ChiffresSalle;
+  /**
+   * L1298 : la dernière sortie lisible de `salle.complement` et l'heure de sa lecture (`donnees` null et `lu` vide : aucune encore) ; `echec` : pourquoi
+   * la dernière lecture a échoué ; `ecartes` : les champs du mauvais type, par leur chemin. Absent sans la clé, et avant la première lecture finie.
+   */
+  complement?: { donnees: DonneesComplement | null; lu: string; echec?: string; ecartes?: string[] };
   /** Les noms des sources déclarées : sans « moteur » ni « pré-lecture », leurs cases et colonnes sont absentes de la page. */
   sources?: string[];
   /** Une livraison est connue (ligne LIVRÉ d'une source, QA d'un run) : la colonne « En prod » existe. */

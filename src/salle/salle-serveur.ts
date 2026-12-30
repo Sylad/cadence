@@ -6,6 +6,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { basename, extname, join } from 'node:path';
 import type { Day } from '../dates.js';
 import { PACKAGE_ROOT } from '../session-claude/snapshot.js';
+import { suiviDesChiffres, type EntreesChiffres } from './salle-chiffres.js';
+import { suiviDuComplement } from './salle-complement.js';
 import type { ConfigSalle, MachineConfig } from './salle-config.js';
 import {
   compteursDuJour, dedoublonner, etapesDesSources, filDeBord, ligneBrute, livraisonConnue, lotConnu, prelectureConnue, projetConnu,
@@ -15,7 +17,7 @@ import { suiviDuJour } from './salle-jour.js';
 import { runsLocaux } from './salle-local.js';
 import { noteurOuvertures } from './salle-ouvertures.js';
 import { commits30, echelle, journalDeLivraisons, worktreesDesProjets } from './salle-projets.js';
-import { heurePanne, JOUR_MS, lireMachineDistante, lireSources, type Pannes, type SourcesLues } from './salle-sources.js';
+import { dernieres24h, heurePanne, JOUR_MS, lireEntieres, lireMachineDistante, type Pannes, type SourcesLues } from './salle-sources.js';
 import { lecteurDePlans, runsTranches, type LotsDuPlan } from './salle-tranche.js';
 import type { EtatMachine, Evenement, MachineSalle, RunSalle, VueSalle } from './salle-types.js';
 
@@ -48,6 +50,8 @@ interface EntreesSalle {
   dossierJour?: string;
   /** La ligne du compteur de `jour` ; par défaut `cadence lead jour --json` dans un processus à part (salle-jour.ts). Les tests la donnent. */
   lireJour?: (dossier: string, jour: Day, signal: AbortSignal) => Promise<string>;
+  /** L1298 : la sortie de la commande de `salle.complement` ; par défaut la commande est lancée (salle-complement.ts). Les tests la donnent. */
+  lireComplement?: (commande: string, signal: AbortSignal) => Promise<string>;
   /** L1186 : le journal des ouvertures de la page ; absent : rien n'est noté. `signaler` dit un échec d'écriture, une fois par suite d'échecs. */
   ouvertures?: { fichier: string; signaler: (message: string) => void };
 }
@@ -128,7 +132,9 @@ function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[],
  */
 export const sansHeure = (v: VueSalle) => JSON.stringify({ ...v, maintenant: '', machines: v.machines.map((m) => ({ ...m, lu: m.erreur ? m.lu : '' })),
   // L1186 : l'heure de lecture du compteur du jour non plus, sauf quand sa lecture échoue (la page dit alors « lu à HH:MM »)
-  jour: v.jour && !v.jour.echec ? { ...v.jour, lu: '' } : v.jour });
+  jour: v.jour && !v.jour.echec ? { ...v.jour, lu: '' } : v.jour,
+  // L1298 : ni celle du complément, pour la même raison
+  complement: v.complement && !v.complement.echec ? { ...v.complement, lu: '' } : v.complement });
 
 /**
  * Les événements des machines distantes. Leurs pannes de source, que leur salle date à chacune de ses lectures, sont datées ici de leur apparition
@@ -224,6 +230,21 @@ async function projetsRelus(lire: (() => string[]) | undefined, projets: string[
 }
 
 /**
+ * Ce que la vue porte en plus des machines et du fil : le compteur du jour (L1186), les chiffres et le complément (L1298). Les chiffres ne comptent
+ * que les sources d'ici, lues entières : les lignes d'une machine distante ne couvrent que 24 h, elles fausseraient les jours passés et les délais.
+ */
+function ajoutsDeLaVue(e: EntreesSalle, o: { maintenant: () => Date; recomposer: () => void; estFerme: () => boolean }) {
+  const jour = suiviDuJour({ dossier: e.dossierJour, lire: e.lireJour, env: e.env, ...o }), chiffres = suiviDesChiffres();
+  const complement = suiviDuComplement({ commande: e.config.complement?.commande, lire: e.lireComplement, env: e.env, ...o });
+  return {
+    avec: (v: VueSalle, c: EntreesChiffres): VueSalle =>
+      complement.avec(jour.avec({ ...v, chiffres: chiffres({ ...c, seuils: e.config.seuils }) }, c.maintenant), c.maintenant),
+    relireJour: jour.attendre, relireComplement: complement.attendre,
+    arreter: () => { jour.arreter(); complement.arreter(); },
+  };
+}
+
+/**
  * Le serveur : `ecouter()` rend l'adresse ; `fermer()` arrête lectures et connexions ; `relire()` relit les machines locales et les sources et
  * rend la vue (ce que fait la minuterie de 2 s ; les tests mesurent sa durée).
  */
@@ -238,20 +259,21 @@ export function serveurSalle(e: EntreesSalle) {
   const suivi = new Map<string, SuiviLu>(), retenus = new Map<string, EtatMachine>();
   // le journal de cadence deliver d'un projet (colonne « En prod ») : relu avec les commits, toutes les 5 min
   let envoyee = '', ferme = false, projets = e.projets, livraisons = journalDeLivraisons(projets);
-  const jour = suiviDuJour({ dossier: e.dossierJour, lire: e.lireJour, env: e.env, maintenant, recomposer: () => void recomposer(), estFerme: () => ferme });
+  const ajouts = ajoutsDeLaVue(e, { maintenant, recomposer: () => void recomposer(), estFerme: () => ferme });
   let vue = composerVue(e.config.machines.map(() => undefined), [], { config: e.config, projets, commits, maintenant: maintenant(), livraisons, lirePlan });
   /** Une lecture en cours par machine distante : une machine lente ne retarde pas les autres, et deux lectures d'une même machine ne se croisent pas. */
-  const enCours = new Set<string>(), projetsAttendus = { liste: null as string | null };
-  const minuteries: NodeJS.Timeout[] = [];
+  const enCours = new Set<string>(), projetsAttendus = { liste: null as string | null }, minuteries: NodeJS.Timeout[] = [];
 
   function recomposer(): VueSalle {
     if (ferme) return vue;
     const t = maintenant();
     for (const m of e.config.machines) if (m.lire === 'local') machines.set(m.nom, machineLocale(m, e, t, memoire, machines.get(m.nom)));
-    const sources = [...lireSources(e.config.sources, t, pannes, sourcesLues), ...evenementsDistants(evsDistants, pannesDistantes, t)];
-    const vues = e.config.machines.map((m) => aLInstant(machines.get(m.nom), suivi.get(m.nom), t));
-    vue = jour.avec(composerVue(vues, sources, { config: e.config, projets, commits, maintenant: t, sourcesDistantes: [...sourcesDistantes.values()].flat(),
-      livraisons, worktrees: worktreesDesProjets(projets), lirePlan, ...(e.erreur ? { erreur: e.erreur } : {}) }), t);
+    const lues = lireEntieres(e.config.sources, t, pannes, sourcesLues), worktrees = worktreesDesProjets(projets);
+    const sources = [...dernieres24h(lues, t), ...evenementsDistants(evsDistants, pannesDistantes, t)];
+    const composee = composerVue(e.config.machines.map((m) => aLInstant(machines.get(m.nom), suivi.get(m.nom), t)), sources, {
+      config: e.config, projets, commits, maintenant: t, livraisons, sourcesDistantes: [...sourcesDistantes.values()].flat(),
+      worktrees, lirePlan, ...(e.erreur ? { erreur: e.erreur } : {}) });
+    vue = ajouts.avec(composee, { lectures: lues.lectures, maintenant: t, connus: projets.map((d) => basename(d)), worktrees });
     const s = sansHeure(vue);
     if (s !== envoyee) { envoyee = s; const data = `data: ${JSON.stringify(vue)}\n\n`; for (const c of clients) c.write(data); }
     return vue;
@@ -273,9 +295,7 @@ export function serveurSalle(e: EntreesSalle) {
       }
     } catch (x) {
       machines.set(m.nom, enPanne(enTete(m), machines.get(m.nom), (x as Error).message, maintenant()));
-    } finally {
-      enCours.delete(m.nom);
-    }
+    } finally { enCours.delete(m.nom); }
     recomposer();
   };
   const lireDistantes = () => Promise.all(e.config.machines.filter((m) => m.lire !== 'local').map((m) => lireUne(m)));
@@ -309,9 +329,9 @@ export function serveurSalle(e: EntreesSalle) {
     }),
     relire: recomposer,
     relireDistantes: lireDistantes,
-    relireCommits: lireCommits, relireProjets, relireJour: jour.attendre,
+    relireCommits: lireCommits, relireProjets, relireJour: ajouts.relireJour, relireComplement: ajouts.relireComplement,
     fermer: (): Promise<void> => new Promise((ok) => {
-      ferme = true; jour.arreter(); // la lecture du compteur du jour en vol est abandonnée : elle n'écrit plus rien
+      ferme = true; ajouts.arreter(); // les lectures en vol (compteur du jour, complément) sont abandonnées : elles n'écrivent plus rien
       minuteries.forEach(clearInterval);
       for (const c of clients) c.end();
       server.close(() => ok());

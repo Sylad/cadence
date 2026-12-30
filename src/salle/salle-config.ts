@@ -26,11 +26,31 @@ export interface SourceConfig {
   machine?: string;
 }
 
+/** L1298 : les seuils de zone rouge des chiffres (`salle.seuils`, docs/salle.md) : pourcentages, heure locale, nombre de lots, minutes. */
+export interface SeuilsSalle {
+  integres: number;
+  integresDes: number;
+  premierCoup: number;
+  premierCoupDes: number;
+  delai: number;
+  attente: number;
+}
+
+export const SEUILS_DEFAUT: Readonly<SeuilsSalle> = { integres: 10, integresDes: 14, premierCoup: 40, premierCoupDes: 5, delai: 480, attente: 60 };
+/** Les valeurs permises de chaque seuil, bornes comprises. */
+const BORNES_SEUILS: Record<keyof SeuilsSalle, [number, number]> = {
+  integres: [0, 100], integresDes: [0, 23], premierCoup: [0, 100], premierCoupDes: [1, Infinity], delai: [1, Infinity], attente: [1, Infinity],
+};
+
 export interface ConfigSalle {
   machines: MachineConfig[];
   sources: SourceConfig[];
   bloqueApresMin: number;
   port: number;
+  /** L1298 : absents, les défauts (SEUILS_DEFAUT). */
+  seuils?: SeuilsSalle;
+  /** L1298 : la commande qui imprime le complément ; absent : pas de complément. */
+  complement?: { commande: string };
   /** Le fichier qui porte la clé, ou null (zéro config). */
   fichier: string | null;
 }
@@ -71,11 +91,33 @@ function lireMachine(v: unknown, ou: string): MachineConfig {
   return m;
 }
 
+function lireSeuils(v: unknown, ou: string): SeuilsSalle {
+  if (v != null && !isObject(v)) throw new RafError(`${ou} doit être une table (${Object.keys(SEUILS_DEFAUT).join(', ')})`);
+  const seuils = { ...SEUILS_DEFAUT };
+  for (const [cle, [min, max]] of Object.entries(BORNES_SEUILS) as [keyof SeuilsSalle, [number, number]][]) {
+    const x = v?.[cle];
+    if (x == null) continue;
+    const bornes = max === Infinity ? `≥ ${min}` : `de ${min} à ${max}`;
+    if (typeof x !== 'number' || !Number.isInteger(x) || x < min || x > max)
+      throw new RafError(`${ou}.${cle} doit être un entier ${bornes}, pas ${JSON.stringify(x)}`);
+    seuils[cle] = x;
+  }
+  return seuils;
+}
+
+function lireCleComplement(v: unknown, ou: string): { complement?: { commande: string } } {
+  if (v == null) return {};
+  if (!isObject(v)) throw new RafError(`${ou} doit être une table (commande)`);
+  return { complement: { commande: texte(v.commande, `${ou}.commande`, true)! } };
+}
+
 /** La salle déclarée sous `salle:` dans `doc` (le document de `fichier`), validée ; une erreur dit le chemin de la clé fautive. */
 export function lireSalle(doc: unknown, fichier: string): ConfigSalle {
   const s = isObject(doc) ? doc.salle : undefined;
-  if (s == null) return { machines: [machineLocale()], sources: [], bloqueApresMin: BLOQUE_APRES_MIN, port: PORT_SALLE, fichier: null };
-  if (!isObject(s)) throw new RafError(`${fichier} : salle doit être une table (machines, sources, bloqueApres, port)`);
+  if (s == null) {
+    return { machines: [machineLocale()], sources: [], bloqueApresMin: BLOQUE_APRES_MIN, port: PORT_SALLE, seuils: { ...SEUILS_DEFAUT }, fichier: null };
+  }
+  if (!isObject(s)) throw new RafError(`${fichier} : salle doit être une table (machines, sources, bloqueApres, port, seuils, complement)`);
   const brutes = s.machines ?? [];
   if (!Array.isArray(brutes)) throw new RafError(`${fichier} : salle.machines doit être une liste`);
   const machines = brutes.map((m, i) => lireMachine(m, `${fichier} : salle.machines[${i}]`));
@@ -92,6 +134,7 @@ export function lireSalle(doc: unknown, fichier: string): ConfigSalle {
   return {
     machines: machines.length ? machines : [machineLocale()], sources, fichier,
     bloqueApresMin: entier(s.bloqueApres, `${fichier} : salle.bloqueApres`, BLOQUE_APRES_MIN), port: entier(s.port, `${fichier} : salle.port`, PORT_SALLE),
+    seuils: lireSeuils(s.seuils, `${fichier} : salle.seuils`), ...lireCleComplement(s.complement, `${fichier} : salle.complement`),
   };
 }
 

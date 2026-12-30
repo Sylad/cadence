@@ -8,7 +8,7 @@ import type { MachineConfig, SourceConfig } from './salle-config.js';
 import type { EtatMachine, Evenement, RunSalle } from './salle-types.js';
 
 const DELAI_MS = 30_000;
-/** On ne lit que la fin d'un journal : 1 Mo suffit à une journée de lignes. */
+/** On ne lit que la fin d'un journal : 1 Mio couvre une journée du fil, et 14 jours des chiffres (L1298 : 709 Ko pour 24 jours, le 30-12) ; sinon `tronque` le dit. */
 const FIN_JOURNAL = 1024 * 1024;
 export const JOUR_MS = 24 * 3600_000;
 
@@ -225,30 +225,33 @@ export function lireJournal(texte: string, o: { maintenant: Date; source?: strin
  * La fin d'un fichier (au plus FIN_JOURNAL octets), en lignes entières : sans sa première ligne coupée quand la lecture commence au milieu, ni sa
  * dernière quand elle n'est pas encore finie (une ligne en cours d'écriture, relue entière à la lecture suivante, ferait deux événements).
  */
-function finDe(fichier: string, etat: Stats): { texte: string; modifie: Date } {
+function finDe(fichier: string, etat: Stats): { texte: string; modifie: Date; tronque: boolean } {
   const taille = etat.size, debut = Math.max(0, taille - FIN_JOURNAL), buf = Buffer.alloc(taille - debut);
   const fd = openSync(fichier, 'r');
   try { readSync(fd, buf, 0, buf.length, debut); } finally { closeSync(fd); }
   const t = buf.toString('utf8'), entier = t.slice(0, t.lastIndexOf('\n') + 1);
-  return { texte: debut > 0 ? entier.slice(entier.indexOf('\n') + 1) : entier, modifie: etat.mtime };
+  return { texte: debut > 0 ? entier.slice(entier.indexOf('\n') + 1) : entier, modifie: etat.mtime, tronque: debut > 0 };
 }
 
 /**
  * L1214 : les lignes d'une source déjà lue, gardées par le serveur d'une lecture à l'autre (toutes les 2 s) tant que son fichier ne change pas —
  * même inode, même taille, même date de modification. Relire 1 Mio de journal inchangé à chaque fois coûtait le tiers du processeur de la salle
  * au repos. Leur heure ne dépend que du texte et de la date du fichier quand celle-ci n'est pas après `maintenant` (lireJournal) : seule une
- * source datée du passé est gardée ; la fenêtre de 24 h est appliquée à chaque lecture (lireSources).
+ * source datée du passé est gardée ; la fenêtre de 24 h est appliquée à chaque lecture (dernieres24h).
  */
-export type SourcesLues = Map<string, { cle: string; evs: Evenement[] }>;
+export type SourcesLues = Map<string, LectureSource & { cle: string }>;
 
-function lireUneSource(s: SourceConfig, maintenant: Date, lues?: SourcesLues): Evenement[] {
+/** Les lignes lues d'une source ; `tronque` : le fichier dépasse FIN_JOURNAL, ses premières lignes n'ont pas été lues. */
+export interface LectureSource { evs: Evenement[]; tronque: boolean }
+
+function lireUneSource(s: SourceConfig, maintenant: Date, lues?: SourcesLues): LectureSource {
   const etat = statSync(s.fichier), source = s.nom ?? 'moteur', ou = `${source}\t${s.fichier}`, cle = `${etat.ino}:${etat.size}:${etat.mtimeMs}`;
   const avant = lues?.get(ou), passe = etat.mtimeMs <= maintenant.getTime();
-  if (passe && avant?.cle === cle) return avant.evs;
-  const fin = finDe(s.fichier, etat), evs = lireJournal(fin.texte, { maintenant, source, modifie: fin.modifie });
-  if (passe) lues?.set(ou, { cle, evs });
+  if (passe && avant?.cle === cle) return avant;
+  const fin = finDe(s.fichier, etat), evs = lireJournal(fin.texte, { maintenant, source, modifie: fin.modifie }), lecture = { cle, evs, tronque: fin.tronque };
+  if (passe) lues?.set(ou, lecture);
   else lues?.delete(ou);
-  return evs;
+  return lecture;
 }
 
 /** Une panne en cours : son message et l'heure où il est apparu. */
@@ -265,21 +268,32 @@ export function heurePanne(pannes: Pannes, cle: string, texte: string, maintenan
   return maintenant.toISOString();
 }
 
+interface Lectures { lectures: LectureSource[]; pannes: Evenement[] }
+
 /**
- * Les événements des sources déclarées des dernières 24 h ; une source illisible le dit par un événement « source » marqué `panne`, daté de
- * l'apparition de son message (`pannes`, gardé d'une lecture à l'autre par le serveur ; la clé est la place de la source dans la config).
+ * L1298 : les lignes entières des sources déclarées, plus vieilles que 24 h comprises (les chiffres en comptent 14 jours) ; une source illisible n'a
+ * pas de lecture, elle le dit par un événement « source » marqué `panne`, daté de l'apparition de son message (`pannes`, gardé d'une lecture à
+ * l'autre par le serveur ; la clé est la place de la source dans la config).
  */
-export function lireSources(sources: SourceConfig[], maintenant: Date, pannes: Pannes = new Map(), lues?: SourcesLues): Evenement[] {
-  const evs: Evenement[] = [], ok: Evenement[] = [];
+export function lireEntieres(sources: SourceConfig[], maintenant: Date, connues: Pannes = new Map(), lues?: SourcesLues): Lectures {
+  const lectures: LectureSource[] = [], pannes: Evenement[] = [];
   sources.forEach((s, i) => {
     const cle = `source ${i} ${s.fichier}`;
     try {
-      ok.push(...lireUneSource(s, maintenant, lues));
-      pannes.delete(cle);
+      lectures.push(lireUneSource(s, maintenant, lues));
+      connues.delete(cle);
     } catch (e) {
       const texte = `${s.fichier} illisible : ${(e as Error).message}`;
-      evs.push({ heure: heurePanne(pannes, cle, texte, maintenant), type: 'source', machine: s.machine ?? '', lot: '', texte, panne: true });
+      pannes.push({ heure: heurePanne(connues, cle, texte, maintenant), type: 'source', machine: s.machine ?? '', lot: '', texte, panne: true });
     }
   });
-  return [...evs, ...ok.filter((e) => maintenant.getTime() - Date.parse(e.heure) <= JOUR_MS)];
+  return { lectures, pannes };
 }
+
+/** Ce que le fil et les compteurs prennent d'une lecture : les pannes, puis les lignes des dernières 24 h. */
+export const dernieres24h = (l: Lectures, maintenant: Date): Evenement[] =>
+  [...l.pannes, ...l.lectures.flatMap((s) => s.evs).filter((e) => maintenant.getTime() - Date.parse(e.heure) <= JOUR_MS)];
+
+/** Les événements des sources déclarées des dernières 24 h, et les pannes de celles qui ne se lisent pas. */
+export const lireSources = (sources: SourceConfig[], maintenant: Date, pannes: Pannes = new Map(), lues?: SourcesLues): Evenement[] =>
+  dernieres24h(lireEntieres(sources, maintenant, pannes, lues), maintenant);

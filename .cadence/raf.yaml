@@ -8434,6 +8434,7 @@ lots:
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "Décision du lead (30-12, sur la recommandation du run) : garder le filet de L1270 pour R9 ; le critère 2 se valide en CI sur diag/L1283, trois passages sous 120 s" }
+      - { date: 2026-12-30, text: "Réunion avec L1270 (30-12) : branche big-blue/L1283 portée sur main, tête 3c60a5fdf ; relecture faite sur aca67c5f5 (gardé : sauve/L1283-origine), écart relu par le lead (range-diff : 5 lignes réunies dans golden-master.mjs et .d.mts, 1 commit de doc), 117 tests ciblés et cliquet verts" }
   - id: L1284
     title: "Moteur et mur de quota, machines à commande « etat » : relire leur état avant chaque lancement et leur appliquer lancement.seuils à la reprise. Scénarios : défauts 2 et 3 de la revue de L1250 du 30-12 (deux lots partis pendant le mur, deux reprises pour une place)"
     status: todo

@@ -8536,6 +8536,14 @@ lots:
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "D-134 (30-12) : première moitié de la salle enrichie, les données ; la page est L1258." }
+  - id: L1299
+    title: "Tri des tests de cadence, suite de L1294 (D-131) : fichiers 31 à 100, soit un quart de la durée de la suite — les plus lents accélérés sans perdre un comportement protégé (prouvé par mutation), suite sous 650 s à charge égale"
+    status: todo
+    estimate: 1
+    after: [ L1294 ]
+    created: 2026-12-30
+    notes:
+      - { date: 2026-12-30, text: "fiche : tmp/fiches/cadence-L1299.md du dossier parent ; demande D-131" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

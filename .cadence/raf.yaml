@@ -8643,9 +8643,12 @@ lots:
     created: 2026-12-30
   - id: L1309
     title: "Évaluation d'un lot (cadence eval) : un cas noté par un modèle ne refuse un lot que s'il fait moins bien que main au même rejeu ; vécu livrer-sh-sans-bloc, rouge puis vert sans changement (L1130), rouge à l'entrée de L1124"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-30
+    review: { date: 2026-12-30, verdict: "conforme (relu avec L1287, arbitrage du lead au sha 632f9253c)", commit: dd7341ec3c409d8b5c35e43914d81c5f4c1a3694, time: "18:12", instant: "2026-12-30T17:12:23.538Z" }
+    started: 2026-12-30
+    finished: 2026-12-30
   - id: L1310
     title: "Lot à part de l'arbitrage de L1266 (.cadence/revues/cadence-L1266.md) : reprendre les 2 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
     status: todo

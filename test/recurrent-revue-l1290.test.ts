@@ -113,11 +113,11 @@ describe('L1290 revue, défaut 1 — un commit écrit après raf done est du pas
     expect((await suivant(join(dir, '..'), '2027-02-19T09:00:00Z')).next).toMatchObject({ lot: 'L746' });
   });
 
-  // Relecture de ce run (défaut 2) : la suite du passage clos et le raf start suivant le même jour — la borne est la liste `passed.followups`.
+  // Relecture de ce run (défaut 2) : la suite du passage clos et le raf start suivant le même jour — la borne est l'instant `passed.opened`.
   it('voisin 1 le jour même : correctif à 16 h, raf start à 17 h, raf todo remet en attente ; un commit de 18 h est du passage ouvert', async () => {
-    const { dir, sha } = await closPuisCorrige();
+    const { dir } = await closPuisCorrige();
     expect((await cad(dir, '2026-12-30T17:00:00Z', 'start', 'L746')).code).toBe(0);
-    expect(L(dir).passed).toEqual({ at: '2026-12-30T12:00:00.000Z', followups: [sha] });
+    expect(L(dir).passed).toEqual({ at: '2026-12-30T12:00:00.000Z', opened: '2026-12-30T17:00:00.000Z' });
     expect((await cad(dir, '2026-12-30T17:05:00Z', 'commits', 'L746', '--revue')).out).not.toContain('commit non revu');
     const remis = await cad(dir, '2026-12-30T17:10:00Z', 'todo', 'L746');
     expect(remis.code, remis.err).toBe(0);
@@ -149,10 +149,10 @@ describe('L1290 revue, défaut 1 — un commit écrit après raf done est du pas
     expect(commitOfPastPass(force, c('2026-12-30T09:00:00Z'))).toBe(true);
     expect(commitOfPastPass(force, c('2026-12-30T10:00:00Z'))).toBe(false);
     expect(commitOfPastPass(force, c(SOIR))).toBe(true);
-    // démarré le jour même : la liste que raf start a trouvée (`passed.followups`) borne, pas l'heure ; sans elle (démarrage hors raf start), le jour `started`
-    const rouvert = { ...clos, passed: { ...clos.passed, followups: ['a1'] }, status: 'doing' as const, started: '2026-12-30' };
-    expect(commitOfPastPass(rouvert, { ...c(SOIR), sha: 'a1' })).toBe(true);
-    expect(commitOfPastPass(rouvert, { ...c(SOIR), sha: 'b2' })).toBe(false);
+    // démarré le jour même : l'instant du raf start (`passed.opened`) borne, pas le jour ; sans lui (démarrage sans heure), le jour `started`
+    const rouvert = { ...clos, passed: { ...clos.passed, opened: '2026-12-30T17:00:00.000Z' }, status: 'doing', started: '2026-12-30' } as const;
+    expect(commitOfPastPass(rouvert, c(SOIR))).toBe(true);
+    expect(commitOfPastPass(rouvert, c('2026-12-30T17:30:00Z'))).toBe(false);
     expect(commitOfPastPass({ ...clos, status: 'doing', started: '2026-12-30' }, c(SOIR))).toBe(false);
     // un geste qui nomme le lot pas encore rouvert (raf done, review, commits, push) : tout ce qui suit la clôture est son travail
     expect(commitOfPastPass(unopenedPass({ ...clos, status: 'todo' }), c(SOIR))).toBe(false);

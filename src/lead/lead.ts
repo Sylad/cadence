@@ -10,7 +10,7 @@ import { commitCount, lastActivity, lockStatus } from '../session/session.js';
 import { isObject, readYamlFile, readYamlKey } from '../config/yaml-keys.js';
 import { isOpen, RafError, type Lot } from '../plan/plan.js';
 import { isRecurring } from '../plan/recurring.js';
-import { dueOf, tourDueLines, type DueRow } from './tour-dus.js';
+import { dueOf, tourDueLines, type DueLot } from './tour-dus.js';
 import { decisionPending, priorityRank, readPriority } from './tirage.js';
 import { apresWaiting, HEAD_WAIT_DAYS, headOf, headWait } from '../plan/apres.js';
 import { readNext, sharedStateDir, stateDir } from '../session/state.js';
@@ -223,7 +223,7 @@ function chainFields(l: Lot): Pick<TourLot, 'review' | 'ux' | 'visible' | 'decid
   };
 }
 
-export interface TourRow extends DueRow {
+export interface TourRow {
   project: string;
   /** Renseigné quand le projet n'a pas pu être lu : les autres champs sont alors vides. */
   error?: string;
@@ -243,6 +243,8 @@ export interface TourRow extends DueRow {
   /** Lots prêts dont aucune ressource (`uses:`) n'est prise par un lot en cours ; absent quand aucun n'est libre. */
   free?: FreeLot[];
   progress: TourProgress;
+  /** L1290 : les lots récurrents échus et pas encore démarrés, du plus en retard au moins en retard (« dû depuis 6 j ») ; absent quand aucun. */
+  due?: DueLot[];
   /** Lots non clos hors récurrents, sous-tâches ouvertes de ces lots comprises ; absent d'une ligne en erreur. */
   lots?: TourLot[];
   /**
@@ -418,7 +420,8 @@ export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basena
     row.notes = readNext(stateDir(root))?.lines ?? [];
     const stale = [...new Set(staleNotes(row.notes, lots).flatMap((n) => n.stale))];
     if (stale.length) row.staleNotes = stale;
-    Object.assign(row, planFacts(lots, today), dueOf(known, today));
+    Object.assign(row, planFacts(lots, today));
+    Object.assign(row, dueOf(known, today));
     const waiting = [...gateWaiting(lots, blocked), ...apresWaiting(lots, blocked, today)].map((g) => g.lot.id);
     if (waiting.length) row.waiting = waiting;
     Object.assign(row, headFields(lots, ready, today));

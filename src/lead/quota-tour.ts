@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { holderAlive } from '../porte/lock.js';
 import { cadenceHome } from '../registre/registry.js';
+import { nomLimite, type Quota } from '../../scripts/limite-usage.mjs';
 
 /** Fichier que la bande écrit dans CADENCE_HOME à chaque rafraîchissement : { window, percent, resetsAt, at }. */
 export const QUOTA_FILE = 'hud-quota.json';
@@ -58,7 +59,7 @@ export function tourQuotaLine(env: NodeJS.ProcessEnv, now: number): string {
   return parts.join(' · ');
 }
 
-interface RunState { id?: string; repo?: string; etat?: string; quota?: { limite?: string; reprise?: string | null; raison?: string }; verrou?: string }
+interface RunState { id?: string; repo?: string; etat?: string; quota?: Partial<Quota>; verrou?: string }
 
 /** Le pid du processus vivant qui attend le run (verrou `<run>.verrou` qu'écrit v2/src/run/run.ts), ou null. */
 function waitingPid(lockFile: string | undefined): number | null {
@@ -89,7 +90,7 @@ function runStates(dir: string): RunState[] {
 }
 
 function quotaRunLine(e: RunState): string {
-  const limit = e.quota?.limite === 'opus' ? 'limite Opus' : e.quota?.limite === '5h' ? 'limite de 5 h' : 'limite hebdo', resume = `cadence run --reponse ${e.id} "reprends"`;
+  const limit = nomLimite(e.quota?.limite), resume = `cadence run --reponse ${e.id} "reprends"`;
   const pid = e.quota?.reprise ? waitingPid(e.verrou) : null;
   const when = !e.quota?.reprise ? `${e.quota?.raison ?? 'heure de reprise illisible'} · reprendre : ${resume}` // une lecture rejetée dit sa raison
     : pid ? `reprise seule après ${localTime(e.quota.reprise)} (processus ${pid} en attente) · avant : kill ${pid}, puis ${resume}`

@@ -47,7 +47,7 @@ export const AIDE_RUN = `  cadence run "<demande>" [--piece chemin]… [--lot L1
            L726 : fable d'office à la 3e passe de correction du lot (--lot : runs du lot relancés après intégration, corrections de porte rouge) ou après
            deux revues non conformes (revues de code et UX du plan au lancement, L874) ; la ligne de lancement et la fin du run disent le modèle de chaque passe et pourquoi
            L971 : pas au-delà de run.escalationCostCap (cadence.yaml, 40 $ par défaut) de coût cumulé du lot : état plafond-cout, rendu au lead
-  quota (D-15) : une session qui finit sur « You've hit your weekly limit · resets … » (L864 : ou « 5-hour limit ») met le run en état quota ; il reprend seul la même session après l'heure dite ;
+  quota (D-15) : une session qui finit sur « You've hit your weekly limit · resets … » (L864 : ou « 5-hour limit »), ou que son flux dit arrêtée par la limite (L1275 : rate_limit_event rejeté), met le run en état quota ; il reprend seul la même session après l'heure dite ;
            tant que son processus attend, --reponse est refusé (kill <pid> d'abord) ; processus mort, --liste dit « attente arrêtée » : --reponse le reprend
            « You've hit your Opus limit » bascule sur fable dans la même session (jamais sur la limite hebdo, qui bloque tous les modèles)
   L875 : un lot qui ajoute un écran (--lot, screen: page au plan) fait d'abord une maquette 1440/390 hors du dépôt et s'arrête en question ;

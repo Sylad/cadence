@@ -105,6 +105,8 @@
     "scripts/cause-du-run.d.mts",
     "scripts/reprise-api.mjs",
     "scripts/reprise-api.d.mts",
+    "scripts/limite-usage.mjs",
+    "scripts/limite-usage.d.mts",
     "scripts/analyse.mjs",
     "scripts/signal-porte.mjs",
     "scripts/signal-porte.d.mts",

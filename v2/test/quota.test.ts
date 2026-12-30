@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { reconnaitreQuota } from '../src/run/quota.js';
 
-// D-15 : en claude -p, la fin de quota ne se reconnaît qu'au texte du résultat. Heure de référence : mercredi 11-11-2026 17:00 à Paris (16:00 UTC).
+// D-15 : en claude -p, la ligne du CLI dit la fin de quota (le champ fixe du flux : run-limite-usage-l1275.test.ts). Heure de référence : mercredi 11-11-2026 17:00 à Paris (16:00 UTC).
 const MAINTENANT = new Date('2026-11-11T16:00:00Z');
 
 describe('reconnaitreQuota', () => {

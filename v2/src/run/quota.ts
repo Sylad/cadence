@@ -1,20 +1,13 @@
-// Fin de quota d'une session claude -p. D'après la doc officielle, en claude -p, elle ne se reconnaît qu'au texte du résultat,
-// « You've hit your weekly limit · resets <jour heure> » (limite hebdo : tous les modèles) ou « You've hit your Opus limit » (Opus seul).
-// Le résultat COMMENCE par ce texte : un compte rendu qui le cite plus loin n'est pas une fin de quota.
-// Issue #75 : la limite de 5 h, « You've hit your 5-hour limit · resets 1:30pm », bloque aussi tous les modèles : on attend.
-
-export type Limite = 'hebdo' | 'opus' | '5h';
-/** `raison` : pourquoi `reprise` est null quand l'heure se lit mais ne se croit pas. */
-export interface Quota { limite: Limite; reprise: string | null; texte: string; raison?: string }
+// Fin de quota d'une session claude -p. Un champ fixe la dit : le dernier événement rate_limit_event du flux (L1275, scripts/limite-usage.mjs), quel que soit
+// le dernier message de la session (la ligne du CLI ou un rapport du modèle). Sans événement rejeté, la ligne du CLI reste lue au texte du résultat :
+// « You've hit your weekly limit · resets <jour heure> » (tous les modèles), « … Opus limit » (Opus seul), « … 5-hour limit » (issue #75, tous les modèles).
+// Le résultat COMMENCE par cette ligne : un compte rendu qui la cite plus loin n'est pas une fin de quota.
+import { completerLimite, limiteDuFlux, repriseBornee, type Limite, type Quota, type SessionLue } from '../../../scripts/limite-usage.mjs';
+export { citer, nomLimite, type Quota } from '../../../scripts/limite-usage.mjs';
 
 const MESSAGE = /^You['’]ve hit your (weekly|Opus|5[- ]?hours?) limit\b/i;
 const JOURS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const MOIS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-// Une remise à zéro n'est jamais au-delà de la borne de sa limite (5 h ; 7 j pour hebdo et Opus). Une heure passée de peu (horloge en
-// avance, « Mon 9am » lu à 9:05) se lit comme maintenant : reprise après la marge (REPRISES_QUOTA_MAX de run.ts). Au-delà de la borne : pas de reprise seule.
-const AVANCE_TOLEREE_MS = 15 * 60_000, RETARD_TOLERE_MS = 5 * 60_000, SEPT_J_MS = 7 * 24 * 3600_000;
-const BORNES: Record<Limite, { ms: number; dit: string }> = { '5h': { ms: 5 * 3600_000, dit: "5 h d'une limite de 5 h" },
-  hebdo: { ms: SEPT_J_MS, dit: "7 j d'une limite hebdo" }, opus: { ms: SEPT_J_MS, dit: "7 j d'une limite Opus" } };
 
 /** Décalage du fuseau à l'instant `t` (ms), en ms : heure murale du fuseau moins UTC. */
 function decalage(t: number, fuseau: string): number {
@@ -55,28 +48,15 @@ function lireReprise(texte: string, maintenant: Date, limite: Limite): { reprise
   const ecart = js ? (JOURS.indexOf(js[1].toLowerCase()) - auj.js + 7) % 7 : 0, pas = js ? 7 : 1;
   const occurrences = [-1, 0, 1].map((d) => (md ? instant(auj.a + d, MOIS.indexOf(md[1].toLowerCase()), Number(md[2]), h, mn, fuseau)
     : instant(auj.a, auj.m, auj.j + ecart + d * pas, h, mn, fuseau)));
-  return repriseBornee(t, occurrences, BORNES[limite]);
+  return repriseBornee(t, occurrences, limite);
 }
 
-/** L'occurrence de l'heure dite à retenir : passée de peu, maintenant ; sinon la prochaine dans la borne ; aucune, lecture rejetée avec sa raison. */
-function repriseBornee(t: number, occurrences: number[], borne: { ms: number; dit: string }): { reprise: string | null; raison?: string } {
-  if (occurrences.some((r) => r <= t && t - r <= AVANCE_TOLEREE_MS)) return { reprise: new Date(t).toISOString() };
-  const avenir = occurrences.find((r) => r > t && r - t <= borne.ms + RETARD_TOLERE_MS);
-  if (avenir !== undefined) return { reprise: new Date(avenir).toISOString() };
-  const prochaine = occurrences.find((r) => r > t)!;
-  return { reprise: null, raison: `remise à zéro lue dans ${((prochaine - t) / 3600_000).toFixed(1).replace('.', ',')} h, au-delà des ${borne.dit} : lecture rejetée` };
+/** Le quota sur lequel une session s'est arrêtée, ou null : l'événement du flux (`s`), complété par la ligne du CLI, sinon cette ligne seule. */
+export function reconnaitreQuota(resultat: string, maintenant: Date, s?: SessionLue): Quota | null {
+  const texte = resultat.trim(), m = MESSAGE.exec(texte), nom = m?.[1].toLowerCase();
+  const limite: Limite = nom === 'weekly' ? 'hebdo' : nom === 'opus' ? 'opus' : '5h';
+  return completerLimite(s ? limiteDuFlux(s, texte, maintenant) : null, m ? { limite, ...lireReprise(texte, maintenant, limite), texte } : null);
 }
-
-/** Le quota que le résultat d'une session annonce, ou null quand ce n'en est pas un. */
-export function reconnaitreQuota(resultat: string, maintenant: Date): Quota | null {
-  const texte = resultat.trim(), m = MESSAGE.exec(texte);
-  if (!m) return null;
-  const nom = m[1].toLowerCase(), limite: Limite = nom === 'weekly' ? 'hebdo' : nom === 'opus' ? 'opus' : '5h';
-  return { limite, ...lireReprise(texte, maintenant, limite), texte };
-}
-
-/** Le nom d'une limite pour le journal et --liste : « limite hebdo », « limite Opus », « limite de 5 h ». */
-export const nomLimite = (l: Limite | undefined): string => (l === 'opus' ? 'limite Opus' : l === '5h' ? 'limite de 5 h' : 'limite hebdo');
 
 /** Une heure locale lisible, sans dépendre de la langue de la machine : 2026-11-13 09:01. */
 export function heureLocale(iso: string): string {

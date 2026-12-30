@@ -13,7 +13,7 @@ import { ajouterSession, claudeVide } from '../session/environnement.js'; import
 import { aiguiller, avecPiecesALire, piecesDuRun, BRAS_COMPLET, BRAS_LEGER, chemin, modeleRun, referencesDuDepot } from './aiguillage.js';
 import { departDuLot, depotPrincipal, noterDossierRuns, lignePasses, modeleDit, numeroCorrection, PASSE_FABLE, runsDuLot, type Passe, type Revue } from './escalade.js';
 import { champsDepart, correctionAuPlafond, rougeARepondre, type Plafond } from '../../../scripts/plafond-escalade.mjs'; // plafond de coût du lot avant Fable
-import { heureLocale, nomLimite, reconnaitreQuota, type Quota } from './quota.js'; import { champsSansIntegration, laisserCible } from '../../../scripts/sans-integration-run.mjs'; import { ecrireEtat } from '../../../scripts/cause-du-run.mjs'; // L1123 ; L1137 : cause d'arrêt
+import { citer, heureLocale, nomLimite, reconnaitreQuota, type Quota } from './quota.js'; import { champsSansIntegration, laisserCible } from '../../../scripts/sans-integration-run.mjs'; import { ecrireEtat } from '../../../scripts/cause-du-run.mjs'; // L1123 ; L1137 : cause d'arrêt
 import { causeSession, ligneCause } from '../trace.js'; import { echecOuReprise, lignesReprisesApi, type EtatApi } from '../../../scripts/reprise-api.mjs'; // erreur d'API passagère, la même session reprise
 import { arreterGroupe, dansGroupe, dormir, type AvecGroupe } from '../processus.js'; import { lecture, type Lecture } from '../../../scripts/pieces-run.mjs';
 import { CONSIGNE_FINI, garderRapport, noterReponse, noterTravail, origineRapport, reprendreTravail, type EtatRapport } from '../rapport.js';
@@ -187,7 +187,7 @@ function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string
   noterTueuse(e, r.diagnostic, brut.stdout, (t) => o.out(ligneCause(t))); noterPasse(e.passes.at(-1)!, id, r.jetons); // L897 : sa dernière commande l'a-t-elle tuée ? ; issue #61 : l'id exact de la session ; L820 : ses jetons, lus par cadence perf
   const reprise = e.session; e.session = r.session || e.session; noterCoutDePasse(e, r.passe, e.session, reprise); // L1234 : total_cost_usd est cumulé, une reprise n'ajoute que l'écart au relevé de la session reprise, même rendue sous un autre id
   // Une fin de quota n'est pas un échec. La limite Opus seule bascule sur fable dans la même session ; hebdo et 5 h bloquent tous les modèles : on attend.
-  const q = reconnaitreQuota(r.resultat || brut.stdout, (o.maintenant ?? (() => new Date()))());
+  const q = reconnaitreQuota(r.resultat || brut.stdout, (o.maintenant ?? (() => new Date()))(), { ...r, stdout: brut.stdout });
   // Issue #57 : chaque message de la session va au journal et à l'état quelle que soit sa fin (travail fini, échec, délai, signal, quota) : c'est là que le
   // lead lit ce qui a été fait et ce qui reste. Le rapport est le dernier message marqué « === FINI === » (../rapport.ts, consigne du brief), fixé seulement
   // si le travail a fini ; ce qui vient après lui va au journal sans le remplacer. Sans marqueur, le dernier message, et l'état le dit (à vérifier au journal).
@@ -206,7 +206,7 @@ function session(e: Etat, prompt: string, o: Opts, neuve = false, sujet?: string
   if (q) {
     e.etat = 'quota'; e.quota = q;
     e.detail = `${nomLimite(q.limite)} atteinte ; ${q.reprise ? `reprise seule après ${heureLocale(q.reprise)}` : `${q.raison ?? 'heure de reprise illisible'}, pas de reprise seule`}`
-      + ` (« ${q.texte.split('\n')[0]} ») ; pour reprendre avant : cadence run --reponse ${e.id} "reprends" (refusé tant qu'un processus attend : cadence run --liste donne son pid)`;
+      + ` (${citer(q)}) ; pour reprendre avant : cadence run --reponse ${e.id} "reprends" (refusé tant qu'un processus attend : cadence run --liste donne son pid)`;
     return false;
   }
   if (r.echec) return echecOuReprise(e, r, { ...o, fini: CONSIGNE_FINI, heure: heureLocale, dormir }, sauver, (consigne) => session(e, consigne, o, false, sujet)); // erreur d'API passagère, la même session reprise ; sinon echec

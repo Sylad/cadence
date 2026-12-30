@@ -23,7 +23,7 @@ export const creerExecuteur = (commande: string | string[] = 'claude', delaiMs =
 
 /** Ce que `lire` rend d'une session ; `jetons` (L820) : le détail des jetons et la part des agents de revue, absent sans result. */
 interface Lecture { session: string; tokens: number; cout: number; passe: PasseCout; // passe (L1234) : total cumulé, estimations ; run.ts n'en ajoute que l'écart
-  echec: string | null; diagnostic?: string; resultat: string; messages: Message[]; statut?: number | null; jetons?: Jetons; estime?: { inconnus: string[] } } // estime (L1227) : une part de `cout` estimée d'après les jetons des messages (session tuée, tour coupé) ; `inconnus` : modèles sans tarif, non comptés
+  echec: string | null; diagnostic?: string; resultat: string; messages: Message[]; statut?: number | null; sousType?: string; jetons?: Jetons; estime?: { inconnus: string[] } } // estime (L1227) : une part de `cout` estimée d'après les jetons des messages (session tuée, tour coupé) ; `inconnus` : modèles sans tarif, non comptés
 
 /** Le tour du rapport (`travail`, ../rapport.ts, issue #58) décide de la session, de l'échec et du résultat ; un tour ouvert après lui n'en décide plus (issue #57).
  * Coût et jetons : ceux du dernier result, cumulés depuis le début de la session. `messages` : chaque message sans appel d'outil, avec son tour. */
@@ -48,7 +48,7 @@ export function lire(e: { stdout: string; code: number; erreur?: string }): Lect
   }
   // Le code de sortie est celui du dernier tour : il ne compte que si le travail n'a pas fini, ou si aucun tour n'a commencé après lui.
   if (e.code !== 0 && (!travailFini || !apres)) causes.push(`code ${e.code}${e.erreur ? ` (${e.erreur})` : ''}`);
-  return { session, tokens, ...coutDeSession(e.stdout, fin), resultat: travail.result ?? '', messages, echec: causes.join(', ') || null, statut: travail.api_error_status, jetons: jetonsDeSession(fin.modelUsage, e.stdout) }; // statut : le statut HTTP d'une erreur d'API
+  return { session, tokens, ...coutDeSession(e.stdout, fin), resultat: travail.result ?? '', messages, echec: causes.join(', ') || null, statut: travail.api_error_status, sousType: travail.subtype, jetons: jetonsDeSession(fin.modelUsage, e.stdout) }; // statut : le statut HTTP d'une erreur d'API
 }
 const fusion = (f: Record<string, unknown>, s: Record<string, unknown>) => // le bloc env fusionné, jamais remplacé (revue L946)
   ({ ...f, ...s, ...(f.env && s.env ? { env: { ...f.env as object, ...s.env as object } } : {}) });

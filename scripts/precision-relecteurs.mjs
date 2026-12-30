@@ -38,13 +38,13 @@ function libelle(ligne) {
 }
 /** Les autres sections du rapport (code-reviewer, ux-reviewer) : leur titre ferme celle des constats. */
 const AUTRES_SECTIONS = ['not verified', 'non vérifié', 'proposed sub-tasks', 'sous-tâches proposées', 'pre-existing defects', 'défauts préexistants',
-  'verdict', 'requirements', 'exigences', 'commits reviewed', 'described mockup'];
-/** Un titre de section parmi `noms` : un titre markdown, ou le nom suivi de rien, de `**` ou de `:` (pas « verdict line is… »). */
+  'verdict', 'requirements', 'exigences', 'commits reviewed', 'described mockup', 'scenarios tried', 'scénarios joués', 'scénarios essayés'];
+/** Un titre de section parmi `noms` : un titre markdown, ou le nom, une parenthèse éventuelle (`(L968)`), puis rien, `**` ou `:` (pas « verdict line is… »). */
 function estSection(ligne, noms) {
   const l = libelle(ligne).trimEnd();
   return noms.some((m) => {
     if (!l.startsWith(m)) return false;
-    const reste = l.slice(m.length);
+    const reste = l.slice(m.length).replace(/^ \([^()]*\)/, '');
     return ligne.trimStart().startsWith('#') || reste === '' || reste.startsWith('**') || reste.startsWith(':');
   });
 }

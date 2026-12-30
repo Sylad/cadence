@@ -19,7 +19,8 @@ travail. Chaque dépôt monté a donc un `origin` : un dépôt nu voisin (`<depo
 avec `origin/HEAD` → `origin/main` (`git remote set-head`). Sans lui, `REVIEW.md` serait ignoré sans bruit.
 
 `REVIEW.md` recopie le texte de l'agent : ce qui peut compter contre le code (étape 1), les contrôles de l'étape 6, liste
-exigence par exigence de L968 comprise, le classement de l'étape 7 et les interdits de jugement. Il donne aussi le but du lot,
+exigence par exigence de L968 et recherche du scénario qui casse de L1130 comprises (un relevé antérieur à L1130 ne se compare donc
+pas à un relevé postérieur), le classement de l'étape 7 et les interdits de jugement. Il donne aussi le but du lot,
 que le bras `agent` reçoit dans son brief. Sa dernière consigne demande de finir le rapport par la ligne
 `Rules read: REVIEW.md (L1091)` : un rapport `code-review` sans elle compte dans la colonne « REVIEW.md non lu ». Le script refuse
 un texte d'agent dont une section manque, plutôt que d'écrire des règles amputées. Voir le fichier d'un cas sans rien lancer :

@@ -333,7 +333,8 @@ machines are two lines: a line read through several machines counts once only wh
   a grey icon « ? N » next to the title, N the runs waiting for an answer or a quota; it is absent with none. Only live
   questions count (L1297): not one whose lot was launched again (even by a run since closed or gone from the page; a run interrupted then
   closed without integration did not take the lot over), nor one whose lot
-  the plan closed or dropped on a later day, nor one older than 14 days (« question sans réponse depuis le 04/12 à 15 h 41 »): these
+  the plan closed or dropped on a later day — or on the day of the question, from the next day: the plan only has the day of the
+  closure, so on that day the question stays —, nor one older than 14 days (« question sans réponse depuis le 04/12 à 15 h 41 »): these
   are in the folded line under the sky. When two machines hold the state of the same run, the older copy that still says « question »
   or « bloqué » is ignored: by the times written in the state (its end, its question), not by the date of the file; only a run in
   flight, which writes no time when it resumes, wins by its last sign of life. The age of a
@@ -375,7 +376,7 @@ machines are two lines: a line read through several machines counts once only wh
 | blocked, handed back less than 12 h ago or its process alive | red plane in the sky, « bloqué depuis N min » |
 | stopped (process interrupted or dead, or handed back to the lead more than 12 h ago with no process) | out of the sky, in the folded line « N runs arrêtés », « arrêté vers HH:MM » |
 | stopped and blocked, its lot decided by the lead since (`raf apres` to a date to come or an open lot, review « conforme » or « non conforme » dated after the stop, lot done or dropped) | grey, out of the sky, in the folded line: « mis de côté jusqu'au 30-12 », « mis de côté jusqu'à L42 », « revu le 17-12 à 17:23 (non conforme) », « lot clos le 18-12 », « lot abandonné au plan »; a stopped run whose lot nothing decided stays red « bloqué depuis N h » (see [decided lots](#decided-lots)) |
-| blocked or waiting for quota, no sign of life for more than 24 h | out of the sky, in a folded line under it with `cadence run --clore <id>`; a question never folds at 24 h (past 2 h it is under the question icon only); it folds after 14 days (L1297), like any stopped or waiting run once its lot is launched again (« relancé à HH:MM »), or once the plan closed or dropped its lot on a later day (« lot clos le 18-12 ») |
+| blocked or waiting for quota, no sign of life for more than 24 h | out of the sky, in a folded line under it with `cadence run --clore <id>`; a question never folds at 24 h (past 2 h it is under the question icon only); it folds after 14 days (L1297), like any stopped or waiting run once its lot is launched again (« relancé à HH:MM »), or once the plan closed or dropped its lot on a later day, or the day of the question once that day is over (« lot clos le 18-12 ») |
 | no source for a box or a column | the box or the column is absent |
 | loading | grey shapes for 1 s at most, then « connexion… » |
 | server lost after the first view (`cadence salle` stopped, machine asleep) | the page stops at that instant: planes and durations no longer move, the counters are those of the last view, everything stays clickable; an amber banner at the bottom right says « Connexion au serveur perdue à HH:MM:SS … »; when the server is back the browser reconnects by itself, the banner leaves and the page resumes at the server's time |

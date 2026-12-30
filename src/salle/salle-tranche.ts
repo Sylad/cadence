@@ -2,7 +2,7 @@
 // 2026-12-30` à 16:51, encore rouge « bloqué depuis 3 h 58 » à 20:19. La salle lit le plan du projet du run (celui du dossier des projets) et dit
 // la décision : lot mis de côté (`apres:` à venir), relu après l'arrêt (verdict tranché de `raf review` postérieur), ou clos (done, dropped). Le run
 // sort alors du ciel, en gris dans la ligne repliée (templates/salle/disposition.mjs, horsDuCiel). Un lot relancé depuis l'est déjà (remplacant).
-// L1297 : une question l'est aussi, seulement quand son lot a été clos ou abandonné un jour d'après.
+// L1297 : une question l'est aussi, seulement quand son lot a été clos ou abandonné (questionTranchee).
 // Ne sont jamais tranchés : un run vivant (muet, porte muette : son processus tourne), un run en attente de quota, un run sans lot, un projet introuvable ou
 // ambigu (deux dossiers du même nom), un plan illisible jamais lu.
 import { createHash } from 'node:crypto';
@@ -74,13 +74,14 @@ export function decisionDuLot(lots: LotsDuPlan, id: string, arret: number, aujou
 }
 
 /**
- * L1297 : une question n'attend plus personne quand son lot (celui de sa tâche, pour le run d'une tâche) a été clos ou abandonné au plan un jour
- * d'après. Le même jour, ou sans date, le plan ne dit pas qui précède : la question reste. Un lot mis de côté ou relu ne répond pas à la question.
+ * L1297 : une question n'attend plus personne quand son lot (celui de sa tâche, pour le run d'une tâche) a été clos ou abandonné au plan. Le plan
+ * n'a que le jour de la clôture : un jour d'après celui de la question, elle sort aussitôt ; le même jour, on ne sait pas qui précède, elle reste
+ * ce jour-là et sort le lendemain. Clos avant la question, ou sans date : elle reste. Un lot mis de côté ou relu ne répond pas à la question.
  */
 function questionTranchee(lots: LotsDuPlan, id: string, posee: number, aujourdhui: Day): string | null {
-  const trouve = lotEtTache(lots, id), fini = trouve?.lot.finished;
+  const trouve = lotEtTache(lots, id), fini = trouve?.lot.finished, jour = toDay(new Date(posee));
   const clos = trouve && (trouve.lot.status === 'done' || trouve.lot.status === 'dropped');
-  return clos && fini && fini > toDay(new Date(posee)) ? decisionDuLot(lots, id, posee, aujourdhui) : null;
+  return clos && fini && (fini > jour || (fini === jour && aujourdhui > fini)) ? decisionDuLot(lots, id, posee, aujourdhui) : null;
 }
 
 /**

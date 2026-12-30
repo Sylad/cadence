@@ -182,10 +182,10 @@ describe('L1297 (2) : « ? N » ne compte que des questions vivantes', () => {
     expect(await vue([{ ...q, posee: le(30, 13), dernier: le(30, 11) }], rouge)).toEqual([[], ['attend']]); // reprise puis une nouvelle question
   });
 
-  it('une question dont le lot est clos au plan un jour d’après ne compte plus ; clos le jour même, mis de côté ou ouvert, elle compte', async () => {
+  it('une question dont le lot est clos au plan un jour d’après ne compte plus ; clos avant elle, mis de côté ou ouvert, elle compte', async () => {
     const d = dossier(), repo = projet(d, 'atlas-web');
     const lot = (id: string, plus: string) => `  - id: ${id}\n    title: "Lot ${id}"\n    estimate: 1\n    created: 2026-12-08\n${plus}`;
-    writeFileSync(join(repo, '.cadence', 'raf.yaml'), `lots:\n${lot('L1', '    status: done\n    finished: 2026-12-29\n')}${lot('L2', '    status: done\n    finished: 2026-12-28\n')}${
+    writeFileSync(join(repo, '.cadence', 'raf.yaml'), `lots:\n${lot('L1', '    status: done\n    finished: 2026-12-29\n')}${lot('L2', '    status: done\n    finished: 2026-12-27\n')}${
       lot('L3', '    status: todo\n    apres: 2027-01-15\n')}${lot('L4', '    status: todo\n')}`);
     for (const l of ['L1', 'L2', 'L3', 'L4']) poser(d, question(repo, l, le(28, 9)), le(28, 9));
     const s = serveurSalle({ config: config([{ nom: 'dark-blue', libelle: '', lire: 'local' }]), dossiers: [d], projets: [repo], env: {}, maintenant: () => T });
@@ -475,6 +475,39 @@ describe('revue de L1297 : une question se date de l’heure où elle a été po
     const q = { ...Q, id: 'a', projet: 'p', lot: 'L5', debut: '2026-12-09', posee: '2026-12-10', dernier: '2026-12-10' };
     const b = { id: 'b', projet: 'p', lot: 'L5', statut: 'fini', debut: '2026-12-28', fin: '2026-12-28T12:00Z' } as const;
     expect([[b], []].map((runs, i) => questions([{ nom: 'A', figeDepuis: '2026-12-26', runs: [q] }, { nom: 'B', runs }], Date.UTC(2026, 11, 28 + i, 13)))).toEqual([0, 0]);
+  });
+});
+
+describe('seconde revue de L1297 : la question d’un lot clos le jour même', () => {
+  /** Le plan n'a que le jour de la clôture : on juge à midi, heure locale, comme le lead le lit. */
+  const comptees = (lot: { status: string; finished?: string }, posee: string, vue: Date, raison = 'question posée'): number => {
+    const q = { statut: 'attend', raison, projet: 'p', lot: 'L1', posee, dernier: posee } as RunSalle;
+    const runs = runsTranches([q], ['/p'], () => new Map([['L1', lot]]) as never, vue);
+    return (etatsDeLaVue({ machines: [{ runs }] }, vue.getTime()) as { question: unknown[] }).question.length;
+  };
+
+  it('posée à 9 h, lot clos le jour même : elle compte ce jour-là (on ne sait pas qui précède), plus ensuite', () => {
+    for (const status of ['done', 'dropped']) {
+      expect([20, 21, 30].map((j) => comptees({ status, finished: '2026-12-20' }, le(20, 9), new Date(2026, 11, j, 12))), status).toEqual([1, 0, 0]);
+    }
+    expect(comptees({ status: 'done', finished: '2026-12-20' }, le(20, 9), new Date(2026, 11, 30, 12), 'maquette à valider')).toBe(0);
+  });
+
+  it('clos avant la question, sans date de clôture, ou encore ouvert : elle compte toujours', () => {
+    const vue = new Date(2026, 11, 30, 12);
+    expect([{ status: 'done', finished: '2026-12-19' }, { status: 'done' }, { status: 'doing' }].map((lot) => comptees(lot, le(20, 9), vue))).toEqual([1, 1, 1]);
+  });
+
+  it('le jour est le jour local : posée à 23 h 59, lot clos à minuit passé : elle ne compte plus', () => {
+    expect(comptees({ status: 'done', finished: '2026-12-21' }, new Date(2026, 11, 20, 23, 59).toISOString(), new Date(2026, 11, 21, 0, 5))).toBe(0);
+  });
+
+  it('le vrai plan du dépôt clôt L1126 le 11-12 : sa question du 11-12 ne compte plus le 12', () => {
+    const lire = lecteurDePlans(), d = join(import.meta.dirname, '..');
+    expect(lire(d)!.get('L1126')!.finished).toBe('2026-12-11');
+    const q = { statut: 'attend', raison: 'question posée', projet: 'cadence', lot: 'L1126/t1', posee: new Date(2026, 11, 11, 9).toISOString() } as RunSalle;
+    const tranchees = [11, 12].map((j) => runsTranches([{ ...q, dernier: q.posee! }], [join(dossier(), 'cadence')], () => lire(d), new Date(2026, 11, j, 18))[0]!.tranche);
+    expect(tranchees).toEqual([undefined, 'lot clos le 11-12']);
   });
 });
 

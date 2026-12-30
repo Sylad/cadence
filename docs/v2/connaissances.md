@@ -21,6 +21,8 @@ par une commande (« les tests du front veulent `TZ=UTC`, la CI la pose »). Pas
 - Le lead ajoute cette ligne au fichier et la commite avec le plan (`skills/lead/SKILL.md`, section 3, point 3).
   Ce commit suit `raf done` et cite le lot : le fichier compte comme fichier du plan (`isKnowledgeFile`, `src/plan/plan-side.ts`), le
   commit n'est pas du travail du lot et ne rouvre pas sa revue. Avec un autre fichier hors du plan, il en est.
+  Arrivé sur la branche de base pendant la porte d'un `cadence run`, seul ou avec le plan, il ne la fait pas rejouer (L1266) ; avec un autre
+  fichier, si ([2026-11-09-cadence-run.md](2026-11-09-cadence-run.md#déroulé)).
 - Une session de run ne le modifie pas : son brief le lui dit.
 
 ## Ce que le run en fait

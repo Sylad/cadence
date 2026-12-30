@@ -8593,12 +8593,15 @@ lots:
       - { date: 2026-12-30, text: "Mesuré par L1293 (30-12) : 22 lots sur 60 rejouent toute la suite, 2 avec le réglage ; part moyenne de la suite 61 % → 51 %. Gain moyen de 10 points : passe après L1299." }
   - id: L1301
     title: "Tests : une porte jouée dans un test ne dépend plus de l'horloge réelle de la machine (CI de main rouge, run 52754249040)"
-    status: todo
+    status: done
     estimate: 0.3
     quickwin: true
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "Périmètre élargi le 30-12 à 14 h 45 : second test rouge selon l'heure, v2/test/temoins-revue-l1089.test.ts:314 (deux dépôts dont le premier commit doit tomber dans la même seconde ; run GitHub 52755640809). Voir la fiche, critères 6 et 7." }
+    review: { date: 2026-12-30, verdict: "conforme : revue auto 8e2ec3a703c0b8a25b6edf8e8ca17894afce4154 (.cadence/revues/cadence-L1301.md), reporté sur main f042000be", commit: f042000bef5e11e5b21fba5addafc5dcca0eebf5, time: "18:09", instant: "2026-12-30T17:09:19.152Z" }
+    started: 2026-12-30
+    finished: 2026-12-30
   - id: L1302
     title: "cadence2 bench <niveau> --help affiche l'aide et une option inconnue est refusée, sans jamais lancer de banc ; la connexion de Claude est contrôlée avant le premier bras. Vécu du 30-12 14 h 47 : bench eclair --help a joué un vrai banc court, rouge en 125 s sur une connexion expirée. Critères : (1) --help et -h rendent 0 sans créer de dossier de run ; (2) option inconnue : code 2 qui la nomme ; (3) connexion absente ou expirée : code 2 avant tout bras, aucune ligne dans l'historique ; (4) un test par cas."
     status: todo

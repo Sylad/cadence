@@ -287,7 +287,7 @@ default done state when it has no `state:`) moves to it; a lot in another done s
 after the `plan.regenerate` command, L868: see [raf.md](raf.md#regenerate-the-derived-files-planregenerate-l868)), so the tree stays clean.
 
 - The plan is read again just before: a lot the project script closed during the delivery is seen and marked, and what the script committed is kept.
-- A lot still `todo` or `doing` is never marked, even when cited by its sub-tasks; a lot that already has `delivered:` is not delivered again.
+- A lot still `todo` or `doing` is never marked, even when cited by its sub-tasks (a [recurring lot](raf.md#recurring-lots-every-l1290) gets a note on its ended pass); a lot that already has `delivered:` is not delivered again.
 - If `plan.transitions` forbids `doneState → deliveredState`, the lot is left as it is (neither `delivered:` nor state) and
   `deliver : L1 non marqué livré : transition termine → livre refusée par plan.transitions` goes to the error output; the delivery stays green.
 - If the plan, an archive file to write or a derived file (`plan.files`, `plan.onWrite`, anything under `plan.generated`) was already modified or new

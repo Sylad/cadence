@@ -11,10 +11,10 @@ import { Document, isMap, isSeq, parseDocument, YAMLMap, YAMLSeq } from 'yaml';
 import { toDay, type Day } from '../dates.js';
 import { putApres } from './apres.js';
 import { normalizeLot } from './plan-read.js';
-import { isDeadRecurrence } from './recurring.js';
+import { isDeadRecurrence, undeliveredPass } from './recurring.js';
 import { horodate, passText, poserVerdict } from './verdict.js';
 import { cleanUses, newLotNode } from './plan-entry.js';
-import { lastPass, relaunchText, resetPass } from './plan-pass.js';
+import { deliverPass, lastPass, passedOf, relaunchText, resetPass } from './plan-pass.js';
 import { ForeignPlan } from './plan-foreign.js';
 import { NativeReader, type NativeHost } from './plan-native.js';
 import { currentState, defaultState, rebase, transitionProblem, type StateModel } from './plan-states.js';
@@ -668,7 +668,7 @@ export class Plan {
    */
   closePass(ref: string, today: Day, passed: NonNullable<Lot['passed']>): void {
     this.writable();
-    this.again(ref, today, `passage du ${today} terminé${passText(this.lot(ref))}`, { last: today, passed });
+    this.again(ref, today, `passage du ${today} terminé${passText(this.lot(ref))}`, { last: today, passed: passedOf(this.lot(ref), passed) });
   }
 
   /** Le lot récurrent `ref` repart à faire (`resetPass`), avec sa note datée. */
@@ -751,11 +751,12 @@ export class Plan {
   /**
    * Marque livré un lot terminé : pose `delivered: { date, sha }` et, avec `plan.deliveredState`, passe de doneState à cet état.
    * Rend `null` quand c'est fait ou sans objet (le lot est déjà livré ou n'est pas terminé), sinon le refus de `plan.transitions`
-   * (alors ni `delivered:` ni l'état ne sont posés). Une sous-tâche ne se livre pas.
+   * (alors ni `delivered:` ni l'état ne sont posés). Une sous-tâche ne se livre pas ; d'un lot récurrent à refaire, c'est son passage clos (`deliverPass`).
    */
   markDelivered(id: string, at: { date: Day; sha: string }): string | null {
     this.writable();
     const lot = this.lot(id);
+    if (undeliveredPass(lot)) this.note(id, deliverPass(this.doc, this.lotNode(id), lot, at), at.date);
     if (lot.delivered || lot.status !== 'done') return null;
     const model = this.settings.states;
     const to = model?.delivered;

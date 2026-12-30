@@ -5,7 +5,7 @@ import { linkCommits } from '../plan/link.js';
 import { latestVersionTag } from '../git.js';
 import { addDays, diffDays, isDay, toDay, type Day } from '../dates.js';
 import type { Lot, Plan } from '../plan/plan.js';
-import { isRecurring } from '../plan/recurring.js';
+import { isRecurring, passDone } from '../plan/recurring.js';
 
 /** Au-delà de ce nombre de jours entre la fin d'un lot et le tour, sa publication est en retard : la ligne prend son ⚠ (L895). */
 const UNPUBLISHED_LATE_DAYS = 3;
@@ -94,7 +94,7 @@ export function unpublished(plan: Plan, root: string, today: Day = toDay(new Dat
   if (!tag) return null;
   const lots = plan.lots();
   // Un lot récurrent ne reste pas `done` (L1290) : son passage clos compte, avec ses seuls commits à lui.
-  const done = lots.filter((l) => l.status === 'done' || (isRecurring(l) && l.last !== undefined));
+  const done = lots.filter(passDone);
   if (done.length === 0) return null;
   const linked = linkCommits(lots, planCommits(plan, root, { range: `${tag}..HEAD` }), plan.refs, 'clos');
   const work = workByLot(plan, root, linked, done.map((l) => l.id));

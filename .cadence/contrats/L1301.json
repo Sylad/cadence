@@ -1,0 +1,917 @@
+{
+  "lot": "L1301",
+  "consigne": "Avant de finir, écris pour CHAQUE point son champ \"rendu\" dans .cadence/contrats/L1301.json, puis commite ce fichier :\n- fait : {\"fait\": true, \"preuve\": \"chemin/du/fichier:ligne\"} — un fichier commité qui le prouve (un test de préférence), la ligne est facultative ;\n- non fait : {\"fait\": false, \"raison\": \"pourquoi\"}.\nNe change ni \"demande\", ni \"n\", ni \"texte\", ni \"source\", ni \"ou\", ni \"citation\", ne retire aucun point. Un point sans rendu valable rend le run « contrat incomplet » : ni intégré, ni fini.",
+  "demande": "Lot L1301 : Suivre la fiche tmp/fiches/cadence-L1301.md : la CI de main est rouge à cause de l horloge de la machine, elle retient la publication. (lire en entier le lot au plan, ses notes et précisions comprises) Fiche du lot : /home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md, jointe en pièce : ses critères numérotés sont ceux de l'acceptation, ses voisins sont à traiter ou à laisser avec la raison, la recommandation de chacune de ses questions vaut décision du lead. Avant de rendre : (1) les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI), citée dans le test ; (2) aucun état déduit d'un texte libre par motif : lire un champ fixe, sinon dire inconnu ; (3) relire l'état juste avant d'écrire ; (4) jouer la commande que chaque message conseille ; (5) s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas : finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> » ; (6) une preuve de durée tient en 3 tirages avant et 3 après, une seule version de node, sans charge fabriquée et en 15 min au plus au total : la machine est partagée, écris la charge à côté du chiffre ; un test déjà vert dont le code n'a pas changé ne se rejoue pas ; (7) la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture : la porte de fin la joue une fois, et te rend ses rouges ; pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent, et une suite entière seulement pour comprendre un rouge de la porte. Leçons de nos derniers refus, à contrôler une par une sur ton diff : (a) Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre ; (b) Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé et corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml) ; (c) Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant) et traiter tous les sites dans le même lot ; (d) Quand une valeur est lue avant d'agir (plan, tour, verdict, réglage), tester le cas où la source change entre la lecture et l'usage ; (e) Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée : il ne doit ni accuser une cause voisine ni se contredire ; (f) Casser exprès le code visé et vérifier que le test passe au rouge : un test déjà vert sans le correctif, ou qui ne peut pas échouer sur cette machine, ne prouve rien ; (g) Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations et des formes voisines réelles, y compris en code en ligne ; (h) Rejouer chaque message de refus ou de remède dans un test : la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape ; (i) Avant de rendre, cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable : un critère sans code ni test sera refusé ; (j) Avant de rendre, citer pour chaque critère retiré de la note du lot la ligne du plan ou du brief du lead qui le retire ; sans cette ligne, garder le critère. Puis, une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose) avec la demande du lot et le diff à lire lui-même, sans ton résumé ; il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un) et rend chaque défaut avec une commande qui le montre. Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand, avec un test vu rouge puis vert (en correction de revue, les mineurs anciens restent laissés) ; une seule relecture. Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) ».",
+  "points": [
+    {
+      "n": 1,
+      "texte": "Suivre la fiche tmp/fiches/cadence-L1301.md.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Suivre la fiche tmp/fiches/cadence-L1301.md",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 2,
+      "texte": "Lire en entier le lot au plan, y compris ses notes et précisions.",
+      "source": "demande",
+      "ou": "",
+      "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 3,
+      "texte": "Les critères numérotés de la fiche sont ceux de l'acceptation du lot.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ses critères numérotés sont ceux de l'acceptation",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 4,
+      "texte": "Traiter les voisins cités par la fiche, ou les laisser en donnant la raison.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ses voisins sont à traiter ou à laisser avec la raison",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 5,
+      "texte": "Appliquer la recommandation de chaque question de la fiche comme décision du lead.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la recommandation de chacune de ses questions vaut décision du lead",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 6,
+      "texte": "Les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI).",
+      "source": "demande",
+      "ou": "",
+      "citation": "les données de test viennent d'une vraie source du projet",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 7,
+      "texte": "La vraie source des données de test est citée dans le test.",
+      "source": "demande",
+      "ou": "",
+      "citation": "citée dans le test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 8,
+      "texte": "Aucun état n'est déduit d'un texte libre par motif.",
+      "source": "demande",
+      "ou": "",
+      "citation": "aucun état déduit d'un texte libre par motif",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 9,
+      "texte": "Un état se lit dans un champ fixe ; à défaut, le code dit « inconnu ».",
+      "source": "demande",
+      "ou": "",
+      "citation": "lire un champ fixe, sinon dire inconnu",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 10,
+      "texte": "Relire l'état juste avant d'écrire.",
+      "source": "demande",
+      "ou": "",
+      "citation": "relire l'état juste avant d'écrire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 11,
+      "texte": "Jouer la commande que chaque message conseille.",
+      "source": "demande",
+      "ou": "",
+      "citation": "jouer la commande que chaque message conseille",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 12,
+      "texte": "Ne pas contourner une décision du lead manquante (plafond, choix non écrit, accord).",
+      "source": "demande",
+      "ou": "",
+      "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 13,
+      "texte": "Si une décision du lead manque, finir le message du dernier commit par une ligne « DÉCISION-LEAD : » avec la question et la recommandation.",
+      "source": "demande",
+      "ou": "",
+      "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 14,
+      "texte": "Une preuve de durée tient en 3 tirages avant et 3 après.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 15,
+      "texte": "Une preuve de durée se fait sur une seule version de node.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une seule version de node",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 16,
+      "texte": "Une preuve de durée se fait sans charge fabriquée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "sans charge fabriquée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 17,
+      "texte": "Une preuve de durée prend 15 minutes au plus au total.",
+      "source": "demande",
+      "ou": "",
+      "citation": "en 15 min au plus au total",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 18,
+      "texte": "Écrire la charge de la machine à côté du chiffre de durée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "écris la charge à côté du chiffre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 19,
+      "texte": "Ne pas rejouer un test déjà vert dont le code n'a pas changé.",
+      "source": "demande",
+      "ou": "",
+      "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 20,
+      "texte": "Ne pas jouer la suite entière du projet dans la session.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 21,
+      "texte": "La relecture ne joue pas non plus la suite entière.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ni par la relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 22,
+      "texte": "Pendant le lot, jouer seulement les tests des fichiers touchés et de ceux qui les importent.",
+      "source": "demande",
+      "ou": "",
+      "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 23,
+      "texte": "Ne jouer une suite entière que pour comprendre un rouge de la porte.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une suite entière seulement pour comprendre un rouge de la porte",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 24,
+      "texte": "Contrôler une par une, sur le diff, les leçons des derniers refus.",
+      "source": "demande",
+      "ou": "",
+      "citation": "à contrôler une par une sur ton diff",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 25,
+      "texte": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Essayer le code sur la vraie entrée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 26,
+      "texte": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 27,
+      "texte": "Corriger dans ces docs toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml).",
+      "source": "demande",
+      "ou": "",
+      "citation": "corriger toute phrase devenue fausse avant de rendre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 28,
+      "texte": "Avant de modifier une fonction, chercher par grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant).",
+      "source": "demande",
+      "ou": "",
+      "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 29,
+      "texte": "Traiter tous les sites trouvés dans le même lot.",
+      "source": "demande",
+      "ou": "",
+      "citation": "traiter tous les sites dans le même lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 30,
+      "texte": "Quand une valeur est lue avant d'agir, tester le cas où la source change entre la lecture et l'usage.",
+      "source": "demande",
+      "ou": "",
+      "citation": "tester le cas où la source change entre la lecture et l'usage",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 31,
+      "texte": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 32,
+      "texte": "Un message d'échec n'accuse pas une cause voisine.",
+      "source": "demande",
+      "ou": "",
+      "citation": "il ne doit ni accuser une cause voisine",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 33,
+      "texte": "Un message d'échec ne se contredit pas.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ni se contredire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 34,
+      "texte": "Casser exprès le code visé et vérifier que le test passe au rouge.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Casser exprès le code visé et vérifier que le test passe au rouge",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 35,
+      "texte": "Pour tout appariement de textes, jouer deux reformulations.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 36,
+      "texte": "Pour tout appariement de textes, jouer des formes voisines réelles, y compris en code en ligne.",
+      "source": "demande",
+      "ou": "",
+      "citation": "des formes voisines réelles, y compris en code en ligne",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 37,
+      "texte": "Rejouer chaque message de refus ou de remède dans un test.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Rejouer chaque message de refus ou de remède dans un test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 38,
+      "texte": "La commande citée par un message marche telle quelle, options comprises, depuis le dossier où on la tape.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 39,
+      "texte": "Avant de rendre, cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable (code et test).",
+      "source": "demande",
+      "ou": "",
+      "citation": "cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 40,
+      "texte": "Pour chaque critère retiré de la note du lot, citer la ligne du plan ou du brief du lead qui le retire.",
+      "source": "demande",
+      "ou": "",
+      "citation": "citer pour chaque critère retiré de la note du lot la ligne du plan ou du brief du lead qui le retire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 41,
+      "texte": "Sans ligne qui le retire, garder le critère.",
+      "source": "demande",
+      "ou": "",
+      "citation": "sans cette ligne, garder le critère",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 42,
+      "texte": "Une fois les tests verts et avant de rendre, faire faire une relecture par un sous-agent neuf (outil Agent, general-purpose).",
+      "source": "demande",
+      "ou": "",
+      "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 43,
+      "texte": "Donner au sous-agent la demande du lot et le diff à lire lui-même, sans résumé.",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 44,
+      "texte": "Le sous-agent cherche ce qui casse : les points de la demande et chaque critère du lot un par un.",
+      "source": "demande",
+      "ou": "",
+      "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 45,
+      "texte": "Le sous-agent rend chaque défaut avec une commande qui le montre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "rend chaque défaut avec une commande qui le montre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 46,
+      "texte": "Corriger tout défaut montré, petit ou grand, dans ce que ce run a écrit.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 47,
+      "texte": "Chaque correction de défaut a un test vu rouge puis vert.",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec un test vu rouge puis vert",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 48,
+      "texte": "En correction de revue, laisser les défauts mineurs anciens.",
+      "source": "demande",
+      "ou": "",
+      "citation": "en correction de revue, les mineurs anciens restent laissés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 49,
+      "texte": "Faire une seule relecture.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une seule relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 50,
+      "texte": "Écrire dans le dernier commit la ligne « RELECTURE : » avec le nombre de défauts trouvés et corrigés.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 51,
+      "texte": "Une porte jouée dans un test ne dépend plus de l'horloge réelle de la machine.",
+      "source": "plan",
+      "ou": "",
+      "citation": "une porte jouée dans un test ne dépend plus de l'horloge réelle",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 52,
+      "texte": "Traiter aussi le second test rouge selon l'heure, v2/test/temoins-revue-l1089.test.ts:314.",
+      "source": "plan",
+      "ou": "",
+      "citation": "v2/test/temoins-revue-l1089.test.ts:314",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 53,
+      "texte": "Suivre les critères 6 et 7 de la fiche pour ce second test.",
+      "source": "plan",
+      "ou": "",
+      "citation": "fiche, critères 6 et 7",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 54,
+      "texte": "Hors des tests dédiés à L1127, une porte locale jouée par un test n'écrit aucun avis d'horloge, que l'horloge saute ou non.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Critère 1",
+      "citation": "une porte jouée par un test (locale",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 55,
+      "texte": "Hors des tests dédiés à L1127, une porte sur hôte simulé jouée par un test n'écrit aucun avis d'horloge, que l'horloge saute ou non.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Critère 1",
+      "citation": "sur hôte simulé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 56,
+      "texte": "Hors des tests dédiés à L1127, la porte de `cadence run` jouée par un test n'écrit aucun avis d'horloge, que l'horloge saute ou non.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Critère 1",
+      "citation": "porte de `cadence run`) n'écrit aucun avis d'horloge, que l'horloge de la machine saute ou non",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 57,
+      "texte": "Le mécanisme choisi n'ajoute aucun réglage public.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Critère 1",
+      "citation": "sans réglage public nouveau",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 58,
+      "texte": "La surveillance de l'horloge n'est pas affaiblie dans l'usage réel.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Critère 1",
+      "citation": "ni surveillance affaiblie dans l'usage réel",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 59,
+      "texte": "Un essai prouve le critère 1 en jouant une porte de test avec un saut simulé de l'horloge.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Critère 2",
+      "citation": "une porte de test jouée avec un saut simulé de l'horloge",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 60,
+      "texte": "Cet essai est rouge avant la correction et vert après.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Critère 2",
+      "citation": "rouge avant la correction, vert après",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 61,
+      "texte": "Cet essai ne dépend pas de l'horloge réelle.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Critère 2",
+      "citation": "Il ne dépend pas de l'horloge réelle",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 62,
+      "texte": "Le test de `porte-deportee.test.ts:274` vérifie le verdict : pas de « : rouge ».",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Critère 3",
+      "citation": "vérifie le verdict (pas de « : rouge »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 63,
+      "texte": "Le test de `porte-deportee.test.ts:274` vérifie le code 0.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Critère 3",
+      "citation": "code 0",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 64,
+      "texte": "Ce test n'exige plus l'absence du mot « rouge » n'importe où dans la sortie.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Critère 3",
+      "citation": "pas l'absence du mot « rouge » n'importe où",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 65,
+      "texte": "Passer en revue tout test de `test/` et `v2/test/` qui compare une sortie de porte entière.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Critère 4",
+      "citation": "tout test de `test/` et `v2/test/` qui compare une sortie de porte entière",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 66,
+      "texte": "Passer en revue tout test de `test/` et `v2/test/` qui interdit un mot présent dans les avis de `horloge-machine.mjs`.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Critère 4",
+      "citation": "interdit un mot présent dans les avis de `horloge-machine.mjs`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 67,
+      "texte": "Donner dans le rapport la liste de ces tests, avec pour chacun le geste ou la raison de ne rien faire.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Critère 4",
+      "citation": "la liste est dans le rapport, avec le geste ou la raison de ne rien faire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 68,
+      "texte": "Les tests de L1127 (`test/horloge-machine-l1127.test.ts`, `v2/test/run-horloge-l1127.test.ts`) restent verts.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Critère 5",
+      "citation": "restent verts",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 69,
+      "texte": "Les tests de L1127 ne perdent aucun cas.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Critère 5",
+      "citation": "sans perdre un cas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 70,
+      "texte": "Ne pas toucher au texte de l'avis d'horloge (hors périmètre).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Hors périmètre",
+      "citation": "Hors périmètre : texte de l'avis",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 71,
+      "texte": "Ne pas toucher au seuil de 200 ms (hors périmètre).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Hors périmètre",
+      "citation": "seuil de 200 ms",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 72,
+      "texte": "Ne pas toucher à la mesure de l'horloge (hors périmètre).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Hors périmètre",
+      "citation": "mesure de l'horloge",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 73,
+      "texte": "Le test `v2/test/temoins-revue-l1089.test.ts:314` passe quand les deux commits sont faits à des secondes différentes.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Second cas, critère 6",
+      "citation": "Ce test passe quand les deux commits sont faits à des secondes différentes",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 74,
+      "texte": "Un essai avec des dates de commit imposées et différentes, ou une attente simulée, est rouge avant et vert après.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Second cas, critère 6",
+      "citation": "essai rouge avant (dates de commit imposées et différentes, ou attente simulée), vert après",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 75,
+      "texte": "Corriger par des dates de commit fixes ou par un dépôt cloné de l'autre, au choix.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Second cas, critère 6",
+      "citation": "Correction au choix : dates de commit fixes, ou un dépôt cloné de l'autre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 76,
+      "texte": "Chercher dans `test/` et `v2/test/` les fixtures où deux dépôts créés séparément doivent partager un sha.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Second cas, critère 7",
+      "citation": "les fixtures où deux dépôts créés séparément doivent partager un sha",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 77,
+      "texte": "Chercher dans `test/` et `v2/test/` les fixtures qui comparent deux dates ou deux shas nés de deux commandes.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Second cas, critère 7",
+      "citation": "qui comparent deux dates ou deux shas nés de deux commandes",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 78,
+      "texte": "Corriger les fixtures qui ne tiennent que dans la même seconde.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Second cas, critère 7",
+      "citation": "corriger ceux qui ne tiennent que dans la même seconde",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 79,
+      "texte": "Donner la liste de ces fixtures au rapport.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Second cas, critère 7",
+      "citation": "Liste au rapport",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 80,
+      "texte": "Dans `scripts/npm-ci-garde.mjs`, les écouteurs de signaux sont posés avant le lancement de npm.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Troisième cas, critère 8",
+      "citation": "Les écouteurs sont posés avant le lancement de npm",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 81,
+      "texte": "Les écouteurs de signaux sont posés avant l'écriture de la marque.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Troisième cas, critère 8",
+      "citation": "avant l'écriture de la marque",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 82,
+      "texte": "Un signal reçu avant que npm existe rend le code 130 ou 143.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Troisième cas, critère 8",
+      "citation": "un signal reçu avant que npm existe rend 130 ou 143",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 83,
+      "texte": "Après ce signal, aucun npm ne reste vivant.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Troisième cas, critère 8",
+      "citation": "sans npm vivant",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 84,
+      "texte": "Après ce signal, aucune marque ne reste sur le disque.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Troisième cas, critère 8",
+      "citation": "ni marque",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 85,
+      "texte": "Un essai force cette fenêtre entre lancement et écouteurs, rouge avant et vert après.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Troisième cas, critère 8",
+      "citation": "Essai qui force cette fenêtre, rouge avant, vert après",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 86,
+      "texte": "Réduire ce que lance `test/sous-taches-preuve-l1083.test.ts:110` (une boucle de runs entiers).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Troisième cas, critère 9",
+      "citation": "réduire ce que le test lance (une boucle de runs entiers)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 87,
+      "texte": "Ne pas augmenter le délai de ce test.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Troisième cas, critère 9",
+      "citation": "pas augmenter son délai",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 88,
+      "texte": "Vérifier l'hypothèse que l'avion et la traînée n'ont pas exactement le même départ sur une machine lente et que l'écart reste sous le trajet d'une image.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Quatrième cas",
+      "citation": "hypothèse à vérifier, elles n'ont pas exactement le même départ sur une machine lente, et l'écart reste sous le trajet d'une image",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 89,
+      "texte": "L'accord avion / traînée est vérifié sans dépendre de la vitesse de la machine.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Quatrième cas, critère 10",
+      "citation": "L'accord avion / traînée est vérifié sans dépendre de la vitesse de la machine",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 90,
+      "texte": "La marge de comparaison reste serrée.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Quatrième cas, critère 10",
+      "citation": "Marge serrée gardée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 91,
+      "texte": "Une traînée qui ne suit pas l'avion rend toujours le test rouge, avec preuve par mutation.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Quatrième cas, critère 10",
+      "citation": "Une traînée qui ne suit pas l'avion rend toujours le test rouge : preuve par mutation",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 92,
+      "texte": "Si la mesure montre un vrai décalage visible à l'écran, le corriger dans la page.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Quatrième cas, critère 10",
+      "citation": "Si la mesure montre un vrai décalage visible à l'écran, le corriger dans la page",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 93,
+      "texte": "Passer en revue les autres assertions de `test/salle-mouvement-l1126.test.ts` qui lisent une position pendant une animation.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Quatrième cas, critère 11",
+      "citation": "les autres assertions de ce fichier",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 94,
+      "texte": "Passer en revue les tests navigateur de la salle qui lisent une position pendant une animation.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Quatrième cas, critère 11",
+      "citation": "des tests navigateur de la salle qui lisent une position pendant une animation",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 95,
+      "texte": "Donner au rapport la liste de ces assertions avec le geste fait.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Quatrième cas, critère 11",
+      "citation": "liste au rapport avec le geste",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 96,
+      "texte": "Le test `test/porte-au-sha-l928.test.ts:101` ne regarde plus que ce que sa propre commande a créé.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Critère 12",
+      "citation": "Le test ne regarde plus que ce que sa propre commande a créé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 97,
+      "texte": "Ce test a un dossier temporaire à lui, passé à la commande par TMPDIR.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Critère 12",
+      "citation": "dossier temporaire à lui, passé à la commande par TMPDIR",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 98,
+      "texte": "Chercher tous les tests qui listent `tmpdir()` avec un préfixe partagé.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Critère 12",
+      "citation": "Chercher tous les tests qui listent `tmpdir()` avec un préfixe partagé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 99,
+      "texte": "Appliquer la même correction à tous ces tests.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Critère 12",
+      "citation": "leur appliquer la même correction",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 100,
+      "texte": "Un essai joue l'un de ces tests pendant qu'un autre processus crée un fichier du même préfixe, et il est vert.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Critère 12",
+      "citation": "un essai joue l'un d'eux pendant qu'un autre processus crée un fichier du même préfixe : vert",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 101,
+      "texte": "Ce lot passe en premier.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1301.md",
+      "ou": "Fin de la fiche",
+      "citation": "Ce lot passe en premier",
+      "citation_verifiee": true,
+      "rendu": null
+    }
+  ],
+  "alertes": []
+}

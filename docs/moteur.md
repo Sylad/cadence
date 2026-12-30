@@ -293,13 +293,17 @@ for 2 places.
   ([cadence run](v2/2026-11-09-cadence-run.md)); `etat: registre` shows it with its `quota` time, a command `etat` must print the
   field. It counts in the places of its machine (the pass, `cadence suivant`, the runs cap of `lancement:` and `--liste`) and its
   lot is not finished. A run killed while it waits is no longer shown: its lot is finished after `grace`, as before.
-- **No launch during the wall.** While a run seen on any readable machine waits for a time still to come, the pass launches nothing,
+- **No launch during the wall.** While a run seen on any machine waits for a time still to come, the pass launches nothing,
   on any machine (the limit is the account's), and starts no review: each machine with a free place prints
   `machine dark : 0/1 places prises — libre, quota : aucun lancement jusqu'à 12:50 UTC` (the latest time among the waiting runs,
   with ` le 2026-12-21` when it is another UTC day). It is a valid reason, never a hole. The journal gets one `quota` event when
   the wall appears or its time changes (`machine`, `run`, `cause`), not one per pass. With an `etat: registre` machine, the
   registry is read again before every launch of the pass: a run that hits the limit while a `lancer` command plays stops the next
   launch, on that machine and on the following ones. The lead's hour reminder does not say `aucun run vivant` while runs wait.
+  A machine whose `etat` fails is not an empty machine: while one is unreadable (`machine dark : état en échec (code 255 : …)`,
+  ssh down), the wall already written in the state (`quota`) stays until its time, on every machine; once the time has passed,
+  or once every machine is read again and no run waits, it is lifted. No wall is made up when none was written.
+  The re-read before each launch and the thresholds at the resume hold for `etat: registre` machines only.
 - **Resumes take their turn.** Once the time has passed, each waiting run plays `cadence moteur reprise <run> --json` from its
   repository before it resumes, and again every minute while the answer is no; its state stays `quota` until then. Under the pass
   lock, the command counts the places of the `etat: registre` machine of the nearest `moteur:` key: runs that run, lots just

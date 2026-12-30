@@ -1,5 +1,6 @@
 // L1250 (issue #95) : le moteur de lots et le mur de quota. Un run qui attend la remise à zéro du quota (état `quota` de cadence run) garde
-// sa place ; tant qu'un run vu sur une machine attend une heure à venir, le passage ne lance rien (un lot lancé buterait sur le même mur) ;
+// sa place ; tant qu'un run vu sur une machine attend une heure à venir (ou que le mur déjà noté court encore et qu'une machine ne se lit
+// pas), le passage ne lance rien (un lot lancé buterait sur le même mur) ;
 // l'heure passée, chaque run demande son tour avant de reprendre (`cadence moteur reprise`) : pas plus de sessions que de places, ni
 // au-dessus des seuils de la clé `lancement:`. Tout se lit dans des champs fixes (état du run, sortie de `etat`), jamais dans un texte.
 import { dirname } from 'node:path';
@@ -32,6 +33,17 @@ export function murDeQuota(vues: Map<string, EtatMachine>, now: Date): Mur | nul
     }
   }
   return mur;
+}
+
+/**
+ * Le mur en vigueur au passage : celui vu sur les machines lues, ou le mur déjà noté à l'état (`etat.quota`, heure ISO) quand une machine
+ * ne se lit pas — illisible n'est pas vide : il tient jusqu'à son heure, l'état ne dit pas quelle machine le portait. Sans note : rien d'inventé.
+ */
+export function murEnVigueur(vues: Map<string, EtatMachine>, p: { now: Date; etat: Pick<EtatMoteur, 'quota'> }): Mur | null {
+  const vu = murDeQuota(vues, p.now), note = p.etat.quota;
+  const illisible = [...vues].find(([, v]) => 'erreur' in v)?.[0];
+  if (illisible === undefined || note === undefined) return vu;
+  return Date.parse(note) > Math.max(p.now.getTime(), vu ? Date.parse(vu.jusqua) : 0) ? { jusqua: note, machine: illisible } : vu;
 }
 
 /**

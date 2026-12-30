@@ -8,7 +8,7 @@ import { contexteHeure } from '../src/gardes/heure.js';
 import { trouverMoteur } from '../src/lead/moteur-config.js';
 import { ecrireEtat, lireEtat, lireJournal, prendreVerrou } from '../src/lead/moteur-etat.js';
 import { lireRuns } from '../src/lead/moteur-machines.js';
-import { murDeQuota, murRelu, raisonDuMur, tourDeReprise } from '../src/lead/moteur-quota.js';
+import { murDeQuota, murEnVigueur, murRelu, raisonDuMur, tourDeReprise } from '../src/lead/moteur-quota.js';
 import { runsVivantsParMachine } from '../src/lead/runs-distants.js';
 import { liveRuns, quotaRuns } from '../src/registre/registry.js';
 import { executerRun } from '../v2/src/run/run.js';
@@ -314,6 +314,74 @@ describe('L1250 — cadence moteur reprise : le tour d\'un run après la remise 
     expect(sans.code).not.toBe(0);
     expect(sans.err).toContain('moteur reprise <run> [--json]');
     expect((await cad(alpha, a(51), ['moteur', 'passe'], { CADENCE_ORCHESTRATED: 'r1' })).err).toContain('moteur refusé dans une session de run');
+  });
+});
+
+// Revue du 30-12 (.cadence/revues/cadence-L1250.md du dossier parent, DÉFAUT 1) et arbitrage du lead du 30-12 06 h 45 (.cadence/raf.yaml, L1250) :
+// « une machine à commande etat illisible garde le mur déjà noté ». Le scénario est celui de la revue, mot pour mot : un run sur `dark`
+// attend 12:50, le mur est noté à 12:05, à 12:10 la commande `etat` de `dark` échoue (ssh coupé) ; les entrées sont celles de sa preuve.
+describe('L1250, revue du 30-12 (DÉFAUT 1) — une machine illisible : le mur déjà noté reste en vigueur jusqu\'à son heure', () => {
+  const deuxMachines = async (): Promise<string> => {
+    const p = parent([{ id: 'dark' }, { id: 'ici2' }]);
+    await project(p, 'p', ['lot 1', 'lot 2']);
+    return p;
+  };
+  const attendSurDark = (p: string): void => writeFileSync(join(p, 'etat-dark.json'), JSON.stringify([{ projet: 'b', id: 'r', lot: 'L9', quota: RESET }]));
+
+  it('le scénario de la revue : mur noté à 12:05, etat de dark en échec à 12:10 — aucun lancement sur ici2 ; après 12:50 le mur ne vaut plus', async () => {
+    const p = await deuxMachines();
+    attendSurDark(p);
+    expect((await passe(p, a(5))).out).toContain('quota : aucun lancement jusqu\'à 12:50 UTC');
+    expect(lireEtat(home).quota).toBe(RESET);
+    rmSync(join(p, 'etat-dark.json')); // `cat etat-dark.json` sort en code 1 : la machine est illisible
+    const r = await passe(p, a(10));
+    expect(r.out).toContain('machine dark : état en échec (code 1)');
+    expect(r.out).not.toContain('lancé');
+    expect(r.out).toContain('machine ici2 : 0/1 places prises — libre, quota : aucun lancement jusqu\'à 12:50 UTC');
+    expect(lances(p)).toEqual([]);
+    expect(lireEtat(home).quota).toBe(RESET);
+    // le mur gardé n'est pas un mur neuf : une seule ligne au journal, pas de trou
+    expect(duType('quota')).toHaveLength(1);
+    expect(duType('trou').filter((t) => t.machine === 'ici2')).toEqual([]);
+    // à l'heure exacte comme après, dark toujours illisible : le mur noté ne vaut plus, ici2 lance, l'état l'oublie
+    const apres = await passe(p, a(50));
+    expect(apres.out).toContain('lancé p:L1 sur ici2');
+    expect(lances(p)).toEqual(['ici2 p:L1']);
+    expect(lireEtat(home).quota).toBeUndefined();
+  });
+
+  it('dark redevient lisible et plus personne n\'y attend : le mur est levé avant son heure', async () => {
+    const p = await deuxMachines();
+    attendSurDark(p);
+    await passe(p, a(5));
+    rmSync(join(p, 'etat-dark.json'));
+    await passe(p, a(10));
+    writeFileSync(join(p, 'etat-dark.json'), '[]');
+    await passe(p, a(15));
+    expect(lances(p)[0]).toBe('dark p:L1');
+    expect(lireEtat(home).quota).toBeUndefined();
+  });
+
+  it('aucun mur noté et une machine illisible : pas de mur inventé, l\'autre machine lance', async () => {
+    const p = await deuxMachines();
+    rmSync(join(p, 'etat-dark.json'));
+    const r = await passe(p, a(10));
+    expect(r.out).not.toContain('quota :');
+    expect(lances(p)).toEqual(['ici2 p:L1']);
+  });
+
+  it('murEnVigueur : le mur noté ne vaut que si une machine est illisible et que son heure est à venir ; un mur vu plus tardif l\'emporte ; une note illisible : rien', () => {
+    const tenu = (vues: Parameters<typeof murEnVigueur>[0], now: Date, quota?: string) => murEnVigueur(vues, { now, etat: quota === undefined ? {} : { quota } });
+    const illisible = new Map([['dark', { erreur: 'état en échec (code 1)' }], ['ici2', { runs: [] }]]);
+    expect(tenu(illisible, a(10), RESET)).toEqual({ jusqua: RESET, machine: 'dark' });
+    expect(tenu(illisible, a(50), RESET)).toBeNull();
+    expect(tenu(illisible, a(10))).toBeNull();
+    expect(tenu(illisible, a(10), 'bientôt')).toBeNull();
+    expect(tenu(new Map([['dark', { runs: [] }], ['ici2', { runs: [] }]]), a(10), RESET)).toBeNull();
+    const plusTard = new Map([['dark', { erreur: 'x' }], ['ici2', { runs: [{ id: 'r2', projet: 'a', quota: `${JOUR}T13:30:00.000Z` }] }]]);
+    expect(tenu(plusTard, a(10), RESET)).toEqual({ jusqua: `${JOUR}T13:30:00.000Z`, machine: 'ici2', run: 'r2' });
+    const plusTot = new Map([['dark', { erreur: 'x' }], ['ici2', { runs: [{ id: 'r2', projet: 'a', quota: `${JOUR}T12:30:00.000Z` }] }]]);
+    expect(tenu(plusTot, a(10), RESET)).toEqual({ jusqua: RESET, machine: 'dark' });
   });
 });
 

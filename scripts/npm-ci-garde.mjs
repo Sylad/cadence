@@ -18,31 +18,39 @@ const GRACE_MS = 5000;
 const REGARD_MS = 50;
 
 const [lanceur, marque] = process.argv.slice(2);
-const npm = spawn('npm', ['ci'], { stdio: ['ignore', 'inherit', 'inherit'], detached: true });
-let recu = null;
+let npm = null, recu = null;
 
 const auGroupe = (s) => { try { process.kill(-npm.pid, s); } catch { /* npm et les siens sont finis */ } };
+/** Le code d'une interruption demandée. */
+const interrompu = () => (recu === 'SIGINT' ? 130 : 143);
 /** La marque n'est retirée que si elle est encore celle de ce garde (un autre garde du même dossier a pu écrire la sienne). */
 const finir = (code) => {
   try { if (readFileSync(marque, 'utf8') === String(process.pid)) rmSync(marque, { force: true }); } catch { /* pas de marque */ }
   process.exit(code);
 };
 
-if (marque) writeFileSync(marque, String(process.pid));
-
-npm.on('error', (e) => { process.stderr.write(`npm ci n'a pas pu être lancé : ${e.message}\n`); finir(127); });
-npm.on('exit', (code, signal) => {
-  if (recu) auGroupe('SIGKILL'); // un script d'installation resté derrière npm
-  finir(recu ? (recu === 'SIGINT' ? 130 : 143) : signal ? 128 + (constants.signals[signal] ?? 0) : code ?? 1);
-});
-
+// L1301 : les signaux d'abord, puis la marque, puis npm. Posés après, un signal reçu entre-temps tuait le garde par sa disposition par défaut : ni
+// 130 ni 143, la marque restée et npm orphelin (vécu en CI le 30-12).
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   process.on(s, () => {
-    if (!recu) setTimeout(() => auGroupe('SIGKILL'), GRACE_MS);
+    const premier = !recu;
     recu ??= s;
+    if (!npm) return; // lu plus bas, avant de lancer npm
+    if (premier) setTimeout(() => auGroupe('SIGKILL'), GRACE_MS);
     auGroupe(s === 'SIGHUP' ? 'SIGTERM' : s);
   });
 }
+
+if (marque) writeFileSync(marque, String(process.pid));
+await new Promise((r) => { setImmediate(r); }); // un signal déjà reçu n'est remis à son écouteur qu'au tour de boucle suivant
+if (recu) finir(interrompu());
+
+npm = spawn('npm', ['ci'], { stdio: ['ignore', 'inherit', 'inherit'], detached: true });
+npm.on('error', (e) => { process.stderr.write(`npm ci n'a pas pu être lancé : ${e.message}\n`); finir(recu ? interrompu() : 127); });
+npm.on('exit', (code, signal) => {
+  if (recu) auGroupe('SIGKILL'); // un script d'installation resté derrière npm
+  finir(recu ? interrompu() : signal ? 128 + (constants.signals[signal] ?? 0) : code ?? 1);
+});
 
 // Le lanceur mort (son pid n'est plus le parent) : personne ne lira ce npm ci, il ne doit plus rien écrire.
 setInterval(() => {

@@ -132,6 +132,23 @@ describe('L1061 : le garde de npm ci (scripts/npm-ci-garde.mjs)', { timeout: 30_
     expect(existsSync(marqueGarde(d))).toBe(false);
   });
 
+  // L1301, vécu en CI le 30-12 : le cas ci-dessus rendait null au lieu de 143, marque restée ; les écouteurs étaient posés après npm et après la marque.
+  it.each([
+    ['la marque écrite', 'fs', 'writeFileSync', 'SIGTERM', 143], ['la marque écrite', 'fs', 'writeFileSync', 'SIGINT', 130],
+    ['npm sur le point de partir', 'child_process', 'spawn', 'SIGTERM', 143], ['npm sur le point de partir', 'child_process', 'spawn', 'SIGHUP', 143],
+  ])('signal reçu avant que npm existe (%s, %s.%s, %s) : %i, npm n\'écrit rien, marque retirée', async (_, module, appel, signal, code) => {
+    const d = tempDir(), pre = join(tempDir(), 'pre.mjs');
+    // Le signal part du garde lui-même, à l'instant voulu : ni attente ni course.
+    writeFileSync(pre, `import m from 'node:${module}';\nimport { syncBuiltinESMExports } from 'node:module';\nconst vrai = m.${appel};\n`
+      + `m.${appel} = (...a) => { ${appel === 'spawn' ? '' : 'vrai(...a); '}process.kill(process.pid, '${signal}'); ${appel === 'spawn' ? 'return vrai(...a);' : ''} };\nsyncBuiltinESMExports();\n`);
+    const g = spawn(process.execPath, ['--import', pre, GARDE, String(process.pid), marqueGarde(d)], { cwd: d, env: fauxNpm(`echo $$ > ${join(d, 'pid')}; sleep 2; touch ${join(d, 'fini')}`), stdio: ['ignore', 'ignore', 'pipe'] });
+    expect((await fin(g)).code).toBe(code);
+    expect(existsSync(marqueGarde(d))).toBe(false);
+    if (appel === 'writeFileSync') expect(existsSync(join(d, 'pid'))).toBe(false); // npm n'a jamais été lancé
+    else if (existsSync(join(d, 'pid'))) await attendre(() => !enVie(Number(readFileSync(join(d, 'pid'), 'utf8'))), 5000, 'npm encore vivant');
+    expect(existsSync(join(d, 'fini'))).toBe(false);
+  });
+
   it('le lanceur n\'est plus son parent (lanceur tué seul) : npm et ses enfants sont tués, rien n\'est plus écrit dans le dossier', async () => {
     const d = tempDir(), g = garde(d, `(sleep 1; touch ${join(d, 'enfant')}) &\nsleep 1; touch ${join(d, 'fini')}`, 1); // 1 : jamais le parent du garde
     expect((await fin(g)).code).toBe(137);

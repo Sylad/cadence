@@ -1,8 +1,9 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { TestProject } from 'vitest/node';
+import { moduleStable } from './horloge-stable.mjs';
 import { JOURNAL_ENV, JOURNAL_NOM, controlerFichiersJoues, lireJournal, suiteComplete } from './fichiers-joues.js';
 import { runCompiler } from './run-tsc.js';
 import { GIT_REPO_VARS } from './git-env-hygiene.js';
@@ -26,6 +27,10 @@ function buildThrowawayPackage(into: string): string {
   mkdirSync(join(pkg, 'scripts'));
   const published = (JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8')) as { files: string[] }).files.filter((f) => f.startsWith('scripts/'));
   for (const f of published) cpSync(join(REPO, f), join(pkg, f));
+  // L1301 : la porte qu'un test joue par ce paquet ne dit rien de l'horloge de la machine ; le vrai module y reste, sous un autre nom.
+  renameSync(join(pkg, 'scripts/horloge-machine.mjs'), join(pkg, 'scripts/horloge-machine-vraie.mjs'));
+  cpSync(join(REPO, 'test/horloge-stable.mjs'), join(pkg, 'scripts/horloge-stable.mjs'));
+  writeFileSync(join(pkg, 'scripts/horloge-machine.mjs'), moduleStable('./horloge-machine-vraie.mjs', './horloge-stable.mjs'));
   symlinkSync(join(REPO, 'node_modules'), join(pkg, 'node_modules'), 'dir');
   return pkg;
 }

@@ -14,6 +14,7 @@ import { veilleHote } from '../src/porte/remote-horloge.js';
 import { fakeRemote, type FakeRemote } from './fake-ssh.js';
 import { cleanupTempDirs, gitRepo, tempDir, testPackage } from './helpers.js';
 
+vi.unmock('../scripts/horloge-machine.mjs'); // L1301 : la suite en remplace le suivi ; ici, le vrai
 afterEach(cleanupTempDirs);
 afterEach(() => { vi.useRealTimers(); });
 /** L1270 : l'attente d'une mesure se juge sous une horloge simulée (les minuteries seules : flux et promesses restent vrais), jamais par une durée mesurée. */

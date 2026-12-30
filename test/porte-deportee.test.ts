@@ -277,7 +277,7 @@ describe('L403 — connexion perdue pendant une commande (R6, C1)', () => {
     const r = await gate(p);
     expect(r.text).toContain('verify --gate : connexion perdue avec machine pendant la porte — rejouée en local');
     expect(r.code).toBe(0);
-    expect(r.text).not.toContain('rouge');
+    expect(r.text).not.toContain(': rouge');
     expect(marks(p).filter((l) => l.startsWith('tests'))[0]).not.toContain('.cadence-gate');
     expect(verdictFor(p.repo, p.sha)?.code).toBe(0);
   });

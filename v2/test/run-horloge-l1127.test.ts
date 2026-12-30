@@ -2,7 +2,7 @@
 // Big-Blue sautait de +2,4 s toutes les ~30 s, un test de minuterie d'alfred (L8/t3) rendait la porte rouge sans défaut du code.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { causeDuRun, enBref } from '../../scripts/cause-du-run.mjs';
 import { veillerHorloge } from '../../scripts/horloge-machine.mjs';
 import { VARIABLE_PLAFOND } from '../../scripts/plafond-memoire.mjs';
@@ -11,6 +11,7 @@ import { correctionFaite } from '../src/run/run.js';
 import { io } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
+vi.unmock('../../scripts/horloge-machine.mjs'); // L1301 : la suite en remplace le suivi ; ici, le vrai
 const W = { workers: 3, part: 3, raison: 'test' }, INSTABLE = 'horloge de la machine instable';
 const fausse = (sauts: number[], raison: string | null = null) => {
   const v = { arrets: 0, sauts: () => [...sauts], inconnu: () => raison, arreter: () => { v.arrets++; } };

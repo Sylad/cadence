@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { retirerVariablesSession } from '../../test/variables-session.js';
 import { dossierTemp } from './temp.js';
 
@@ -17,3 +18,10 @@ process.env.CADENCE_CONNEXION = 'true';
 
 // L1087 : le banc lit les réglages administrés de Claude Code (/etc/claude-code sous Linux) ; jamais ceux de la machine qui lance la suite.
 process.env.CADENCE_BANC_REGLAGES_ADMINISTRES = dossierTemp('reglages-administres-');
+
+// L1301 : aucune porte jouée par un test ne dit rien de l'horloge de la machine (test/horloge-stable.mjs) : un saut pendant la suite ajoutait un avis à
+// la sortie que le test compare. Les tests de L1127 reprennent la vraie veille par vi.unmock.
+vi.mock('../../scripts/horloge-machine.mjs', async (vrai) => {
+  const module = await vrai<typeof import('../../scripts/horloge-machine.mjs')>();
+  return { ...module, suivreHorloge: (await import('../../test/horloge-stable.mjs')).suivreStable(module.suivreHorloge) };
+});

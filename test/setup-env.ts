@@ -45,3 +45,10 @@ process.env.CADENCE_SECURITE = 'off';
 // L922/t11 : cadence run vérifie la connexion de Claude Code (claude auth status) avant d'ouvrir la session ; dans la suite, le faux claude des tests
 // ne sait pas répondre à cette commande : la vérification joue `true` (connecté). Les tests de la connexion posent leur propre commande.
 process.env.CADENCE_CONNEXION = 'true';
+
+// L1301 : aucune porte jouée par un test ne dit rien de l'horloge de la machine (test/horloge-stable.mjs) : un saut pendant la suite ajoutait un avis à
+// la sortie que le test compare. Les tests de L1127 reprennent la vraie veille par vi.unmock.
+vi.mock('../scripts/horloge-machine.mjs', async (vrai) => {
+  const module = await vrai<typeof import('../scripts/horloge-machine.mjs')>();
+  return { ...module, suivreHorloge: (await import('./horloge-stable.mjs')).suivreStable(module.suivreHorloge) };
+});

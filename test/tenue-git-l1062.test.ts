@@ -365,10 +365,11 @@ async function withGate(
   const f = join(tempDir(), 'porte.ts');
   writeFileSync(f, `import { writeFileSync, appendFileSync } from 'node:fs';\n`
     + `import { verifyGate } from ${src('src/verify/verify-gate.ts')};\n`
+    + `import { VEILLE_STABLE } from ${src('test/horloge-stable.mjs')};\n`
     + `import { readPorteConfig } from ${src('src/porte/porte-config.ts')};\n`
     + `import { readVerifyConfig } from ${src('src/verify/verify-config.ts')};\n`
     + `const y = ${JSON.stringify(join(dir, 'cadence.yaml'))};\n`
-    + `const code = await verifyGate({ repo: ${JSON.stringify(dir)}, sha: ${JSON.stringify(sha)}, config: readPorteConfig(y), verify: readVerifyConfig(y), out: (l) => appendFileSync(${JSON.stringify(out)}, l + '\\n') });\n`
+    + `const code = await verifyGate({ repo: ${JSON.stringify(dir)}, sha: ${JSON.stringify(sha)}, config: readPorteConfig(y), verify: readVerifyConfig(y), out: (l) => appendFileSync(${JSON.stringify(out)}, l + '\\n'), horloge: () => VEILLE_STABLE });\n`
     + `writeFileSync(${JSON.stringify(out)} + '.code', String(code));\n`);
   const c = spawn(VITE_NODE, [f], { stdio: 'ignore' });
   const done = new Promise((r) => c.on('exit', r));

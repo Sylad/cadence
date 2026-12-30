@@ -95,8 +95,8 @@
       "citation": "Tests ciblés seulement",
       "citation_verifiee": true,
       "rendu": {
-        "fait": true,
-        "preuve": "v2/test/run-limite-usage-l1275.test.ts"
+        "fait": false,
+        "raison": "Tests ciblés pendant le travail (17 fichiers, 368 tests), puis la suite complète jouée une fois après le refus de la porte complète (porte rouge faute de node_modules dans le worktree) : 12 520 tests verts, 1 rouge sous charge sans lien avec le lot (test/sondes-fenetres-l778.test.ts, navigateur réel), vert rejoué seul."
       }
     },
     {

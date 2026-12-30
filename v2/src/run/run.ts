@@ -12,8 +12,8 @@ import { argsClaude, creerExecuteur, libererReglages, lire, noterPasse, OUTILS_I
 import { ajouterSession, claudeVide } from '../session/environnement.js'; import { etapeAnalyse } from '../../../scripts/analyse.mjs'; // l'étape analyse de la porte, cliquet par outil
 import { aiguiller, avecPiecesALire, piecesDuRun, BRAS_COMPLET, BRAS_LEGER, chemin, modeleRun, referencesDuDepot } from './aiguillage.js';
 import { departDuLot, depotPrincipal, noterDossierRuns, lignePasses, modeleDit, numeroCorrection, PASSE_FABLE, runsDuLot, type Passe, type Revue } from './escalade.js';
-import { champsDepart, correctionAuPlafond, rougeARepondre, type Plafond } from '../../../scripts/plafond-escalade.mjs'; // plafond de coût du lot avant Fable
-import { citer, heureLocale, nomLimite, reconnaitreQuota, type Quota } from './quota.js'; import { champsSansIntegration, laisserCible } from '../../../scripts/sans-integration-run.mjs'; import { ecrireEtat, enBref } from '../../../scripts/cause-du-run.mjs'; // L1123 ; L1137 : cause d'arrêt
+import { champsDepart, correctionAuPlafond, rougeARepondre, type Plafond } from '../../../scripts/plafond-escalade.mjs'; import { ecrireEtat, enBref } from '../../../scripts/cause-du-run.mjs'; // plafond de coût du lot avant Fable ; L1137 : cause d'arrêt
+import { citer, heureLocale, nomLimite, reconnaitreQuota, type Quota } from './quota.js'; import { champsSansIntegration, laisserCible } from '../../../scripts/sans-integration-run.mjs'; // L1123
 import { causeSession, ligneCause } from '../trace.js'; import { echecOuReprise, lignesReprisesApi, type EtatApi } from '../../../scripts/reprise-api.mjs'; // erreur d'API passagère, la même session reprise
 import { arreterGroupe, dansGroupe, dormir, type AvecGroupe } from '../processus.js'; import { lecture, type Lecture } from '../../../scripts/pieces-run.mjs';
 import { CONSIGNE_FINI, garderRapport, noterReponse, noterTravail, origineRapport, reprendreTravail, type EtatRapport } from '../rapport.js';

@@ -15,7 +15,7 @@ import { departDuLot, depotPrincipal, noterDossierRuns, lignePasses, modeleDit, 
 import { champsDepart, correctionAuPlafond, rougeARepondre, type Plafond } from '../../../scripts/plafond-escalade.mjs'; // plafond de coût du lot avant Fable
 import { heureLocale, nomLimite, reconnaitreQuota, type Quota } from './quota.js'; import { champsSansIntegration, laisserCible } from '../../../scripts/sans-integration-run.mjs'; import { ecrireEtat } from '../../../scripts/cause-du-run.mjs'; // L1123 ; L1137 : cause d'arrêt
 import { causeSession, ligneCause } from '../trace.js'; import { echecOuReprise, lignesReprisesApi, type EtatApi } from '../../../scripts/reprise-api.mjs'; // erreur d'API passagère, la même session reprise
-import { arreterGroupe, dansGroupe, dormir, type AvecGroupe } from '../processus.js';
+import { arreterGroupe, dansGroupe, dormir, type AvecGroupe } from '../processus.js'; import { lecture, type Lecture } from '../../../scripts/pieces-run.mjs';
 import { CONSIGNE_FINI, garderRapport, noterReponse, noterTravail, origineRapport, reprendreTravail, type EtatRapport } from '../rapport.js';
 import { cheminWorktree, HOOKS, OUTILS_DU_LEAD, reglagesRun } from '../socle.js';
 import { briefRegistre, entreeCommitee, lignesEtatsRemis, preparerRegistre, registreAIntegrer, registreOuvert } from '../registre.js';
@@ -54,9 +54,9 @@ export interface Conflit { cible: string; sur: string; fichiers: string[]; resol
 export interface Correction { rouge: string; message?: string; verte?: boolean; commits?: number; fichiers?: string[] }
 export type EtatRun = 'en-cours' | 'interrompu' | 'attente' | 'quota' | 'sans-commit' | 'echec' | 'conflit' | 'porte-rouge' | 'environnement-perime' | 'sans-porte' | 'refus-integration' | 'integre' | 'plafond-cout' | 'fini-sans-integration' | 'connexion' | 'contrat-incomplet';
 /** `rapport`, `rapport_tour`, `rapport_sans_marqueur`, `messages` : ../rapport.ts (EtatRapport, issues #57 et #58). */
-export interface Etat extends EtatRapport, Rejoues, AvecGroupe, EtatAttente, EtatApi, AvecPerimeAuLancement { id: string; repo: string; branche: string; cible: string; base: string; worktree: string; fichier: string; demande: string;
+export interface Etat extends EtatRapport, Rejoues, AvecGroupe, EtatAttente, EtatApi, AvecPerimeAuLancement, Lecture { id: string; repo: string; branche: string; cible: string; base: string; worktree: string; fichier: string; demande: string;
   /** L1140 : le dépôt principal (git-common-dir), lu par l'escalade des runs suivants du lot. */ depot?: string; /** L1236 : laissés non commités par un passage rendu sans-commit ; l'arbre de référence (départ du run, puis après chaque porte), gardé à travers questions et quotas (../../../scripts/arbre-du-run.mjs) */ laisses?: string[]; arbre_reference?: [string, string][] | null;
-  pieces: string[]; taille: string; mode: 'complet' | 'leger'; modele?: string; acces_cluster: boolean; registre?: string; lot?: string; session: string; cout_usd: number;
+  taille: string; modele?: string; acces_cluster: boolean; registre?: string; lot?: string; session: string; cout_usd: number;
   /** L1234 : par id de session, le dernier total_cost_usd lu et ce qui a été estimé depuis (cout-session.mjs, coutDePasse) ; une reprise ajoute l'écart. */ cout_sessions?: Record<string, ReleveCout>;
   etat: EtatRun; detail: string; debut: string; integre?: string; quota?: Quota; journal?: string; conflits?: Conflit[]; corrections?: Correction[];
   /** escalade.ts : pourquoi `modele` ; le run est une correction après revue (un run du lot déjà intégré) ; passes de correction du lot avant ce run ;
@@ -484,11 +484,11 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   git(repo, 'worktree', 'add', '-q', '-b', `cadence/run-${id}`, worktree, 'HEAD'); const contrat = ecrireContrat(worktree, lu, a.out); // L1254 : avant e.base
   const copie = copierDeps(repo, worktree, cleLue(cadenceYaml(worktree)).valeur, cleRun(cadenceYaml(worktree))); // L1023 : porte.worktreeDeps et porte.worktreeFiles aussi, dits après la ligne de lancement ; L1116 : run.links liés
   const nommees = commandesNommees(worktree, { ...cleLue(cadenceYaml(worktree)), sansMaquette: a.sansMaquette }, a.demande, a.lot, pieces); // L875/t1
-  const aig = ouDefaire(() => aiguiller(a.demande, worktree, pieces, a.complet, { lot: a.lot }), () => retirerRun({ repo, worktree, branche: `cadence/run-${id}` } as Etat)); // L1235 : refus tardif, rien ne reste
+  const aig = ouDefaire(() => aiguiller(a.demande, worktree, pieces, a.complet, { lot: a.lot, principal: repo }), () => retirerRun({ repo, worktree, branche: `cadence/run-${id}` } as Etat)); // L1235 : refus tardif, rien ne reste
   const visible = lotVisible(worktree, a.lot), porte = commandesDeCadenceYaml(worktree, cible); // visible: true ou screen ; L1135 : les outils de porte
   const e: Etat = { id, repo, branche: `cadence/run-${id}`, cible, base: git(worktree, 'rev-parse', 'HEAD'), worktree, fichier: join(runs, `${basename(repo)}-${id}.json`),
-    depot: depotPrincipal(repo), cout_usd: 0, ...champsContrat(contrat), // L1140 : un run lancé depuis un worktree compte pour le dépôt principal
-    demande: a.demande, pieces: aig.pieces.map((p) => chemin(worktree, p)), taille: a.taille ?? 'fonction', mode: aig.mode, modele, acces_cluster: cfg(worktree).o.prodAccess === true, registre: a.registre, ...(a.lot ? { lot: a.lot } : {}),
+    demande: a.demande, depot: depotPrincipal(repo), cout_usd: 0, ...champsContrat(contrat), // L1140 : un run lancé depuis un worktree compte pour le dépôt principal
+    ...lecture(aig.mode, aig.pieces.map((p) => chemin(worktree, p))), taille: a.taille ?? 'fonction', modele, acces_cluster: cfg(worktree).o.prodAccess === true, registre: a.registre, ...(a.lot ? { lot: a.lot } : {}),
     ...(nommees.nommeSpec ? { spec_check: true } : {}), ...(visible ? { lot_visible: true } : {}), ...champsSansIntegration(a.sansIntegration),
     ...champsDepart(depart, plafond), ...sousTaches.champs, ...(a.journal ? { journal: a.journal } : {}), session: crypto.randomUUID(), etat: 'en-cours', detail: '', debut: new Date().toISOString() };
   const lancer = { sauver, verrouiller, rendre: () => rendreVerrou(fichierVerrou(e.fichier)), retirer: retirerRun, out: a.out, a, commandes: porte };

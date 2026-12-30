@@ -2,9 +2,14 @@ export function fichiersDePiece(c: string): { fichiers: string[]; raison?: undef
 export { avecFigures } from './figures.mjs';
 export function piecesALire(pieces: string[], resoudre: (p: string) => string, o?: { relire?: boolean }): string[];
 export const BORNE_FICHIERS: number;
-export function referencesALire(pieces: string[], vus: { mot: string; docs: string[] }[], resoudre: (p: string) => string, o?: { jointe?: string; depot?: string }): { parDoc: Map<string, string[]>; tous: string[] };
+export function referencesALire(pieces: string[], vus: { mot: string; docs: string[] }[], resoudre: (p: string) => string, o?: { jointe?: string; depot?: string; dans?: string }): { parDoc: Map<string, string[]>; tous: string[] };
 export const BORNE_OCTETS: number;
 export function taille(n: number): string;
-export function aLireDuRun(a: { repo: string; demande: string; pieces: string[]; run?: { lot?: string } }, vus: { mot: string; docs: string[] }[], resoudre: (p: string) => string):
+export function court(n: number): string;
+export function notesDesMots(o: { lot?: string; dansLeLot: boolean; cites: { mot: string; docs: string[] }[]; pieces: string[]; joints: Map<string, string[]>; resoudre: (p: string) => string }): string[];
+/** L1276 : ce qu'un run a à lire, gardé dans son état ; `pieces_octets` : la taille de chaque pièce au lancement (cadence inspect). */
+export interface Lecture { mode: 'complet' | 'leger'; pieces: string[]; pieces_octets?: Record<string, number | null> }
+export function lecture(mode: Lecture['mode'], pieces: string[]): Lecture;
+export function aLireDuRun(a: { repo: string; demande: string; pieces: string[]; run?: { lot?: string }; dans?: string }, vus: { mot: string; docs: string[] }[], resoudre: (p: string) => string):
   { parDoc: Map<string, string[]>; tous: string[]; donnees: string[] };
 export function docAnalyseJointe(repo: string, demande: string, lot: string | undefined, pieces: string[]): string | undefined;

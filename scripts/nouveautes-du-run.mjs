@@ -38,6 +38,20 @@ export function lotDuPlan(repo, lot) {
   }
 }
 
+/**
+ * L1276 (#104) : le titre et les notes du lot `lot` au plan, en un texte, ou undefined quand le lot n'y est pas lisible : c'est ce texte, propre au lot, que
+ * les mots de references.run regardent. Clés mappées du projet comprises (`plan.fields.title`, `plan.fields.notes`) ; notes en texte ou en liste
+ * (`{ date, text }`, la forme de `raf note`). Un lot est lu seul : ni ses sous-tâches, ni son lot parent.
+ */
+export function texteDuLot(repo, lot) {
+  const l = lotDuPlan(repo, lot);
+  if (!l) return undefined;
+  const { cles } = formatDuPlan(repo), champ = (nom) => cles(nom).map((k) => l[k]).find((v) => v !== undefined);
+  return [champ('title'), champ('notes')].flatMap(textes).join('\n');
+}
+/** Les textes d'une valeur du plan, dans l'ordre : un texte, une liste, les valeurs d'un objet ; dates, nombres et booléens écartés. */
+export const textes = (v) => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(textes) : []);
+
 /** Le lot du plan est visible : `visible: true` (ou « oui », « yes ») ou un écran (`screen:` non vide). */
 export function lotVisible(repo, lot) {
   const l = lotDuPlan(repo, lot);

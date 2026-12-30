@@ -100,10 +100,14 @@ One key of `cadence.yaml`, `references`, serves both commands that read referenc
 ```yaml
 references:
   dir: ~/kb/references            # cadence ref: where its documents go (outside any Git repository)
-  run:                            # cadence run: a word of the request turns on the complete mode
+  run:                            # cadence run: a word of the lot (title, notes) turns on the complete mode
     - mots: [sigwx, jet, cb]      #   words, compared without accents or case, as whole words
       docs: [docs/normes/sigwx.md] #   documents read in full (relative to the repository, absolute or under ~)
 ```
+
+**Where the words are searched** (L1276): with `--lot` and a lot the plan holds, in its title and notes only — an instruction the lead pastes in
+every request no longer attaches its documents to every lot. A word found only in the request is named in the launch line, with the `--piece` that
+attaches its document. Without `--lot`, or when the plan does not hold the lot (the launch line says so), in the request.
 
 `dir` is relative to the folder of `cadence.yaml`, absolute, or under `~` (`~` alone or `~/…`, replaced by `$HOME`; `~user` is not expanded).
 Both parts are optional. Without `dir`, `cadence ref` stores under `$XDG_DATA_HOME/cadence/references` ([ref](ref.md)); without `run`,

@@ -13,7 +13,7 @@ import { dirname, extname, join, sep } from 'node:path';
 // L1017 : les figures qu'une pièce cite sont à lire comme elle ; aiguillage.ts les prend ici, avec les pièces (budget de lignes de v2/src).
 export { avecFigures } from './figures.mjs';
 import { consigneAnalyse } from './commandes-du-brief.mjs';
-/** L1235 : la doc de cadence analyse que le run joint d'office aux `pieces` (la demande ou le lot la cite, elle existe, et n'est pas déjà une pièce donnée) ;
+/** L1235 : la doc de cadence analyse que le run joint d'office aux `pieces` (la demande ou le lot la cite sans donner sa commande exacte, L1276 ; elle existe, et n'est pas déjà une pièce donnée) ;
  * sinon undefined. La même règle que commandesNommees : le contrôle du lancement et l'aiguillage du worktree la comptent, à part des pièces données. */
 export function docAnalyseJointe(repo, demande, lot, pieces) {
   const d = consigneAnalyse(repo, demande, lot, false).piece;
@@ -143,7 +143,7 @@ export function taille(n) {
   const v = n >= 1024 * 1024 ? [n / 1024 / 1024, 'Mio'] : [n / 1024, 'Kio'];
   return `${v[0].toFixed(1).replace('.', ',')} ${v[1]} (${n} octets)`;
 }
-const court = (n) => taille(n).replace(/ \(.*/, '');
+export const court = (n) => taille(n).replace(/ \(.*/, '');
 /** Lève si les octets de texte des `groupes` (`{ nom, fichiers, origine, mot? }`, chemins absolus ; origine : 'piece' (--piece), 'analyse' (doc de cadence
  * analyse jointe d'office) ou 'reference' (document de references.run, ajouté par `mot`)) dépassent BORNE_OCTETS.
  * Un même fichier réel (lien, dossier et motif qui se recouvrent, pièce répétée) ne compte qu'une fois, dans le premier groupe qui le donne, comme le hook
@@ -175,14 +175,15 @@ function octetsNeufs(fichiers, vus, copies) {
 }
 /** Ce qui s'applique à chaque origine du texte : une pièce (--piece ; `relire` : le relecteur n'a que Read sur ses pièces), la doc de cadence analyse, un document de references.run (son mot). */
 function conseils(parts, relire) {
-  const de = (o) => parts.filter((g) => g.origine === o), mots = [...new Set(de('reference').map((g) => `« ${g.mot ?? g.nom} »`))].join(', ');
+  const de = (o) => parts.filter((g) => g.origine === o), refs = de('reference');
+  const mots = [...new Set(refs.map((g) => `« ${g.mot ?? g.nom} »`))].join(', ');
   const piece = 'pour une pièce : passer un extrait (la partie utile dans un fichier à part)' + (relire
     ? ' ; le relecteur ne lit que ses pièces : un fichier nommé dans la demande sans --piece ne lui est pas lisible'
     : ', ou, s\'il est commité dans le dépôt, le nommer dans la demande sans --piece (la session l\'a dans son worktree et y cherchera ce qu\'il lui faut, Grep, jq)');
   return [
     ...(de('piece').length ? [piece] : []),
-    ...(de('analyse').length ? ['pour la documentation de cadence analyse (jointe parce que la demande ou le lot cite la commande) : alléger le reste, ou ne pas citer « cadence analyse »'] : []),
-    ...(mots ? [`pour un document de references.run : le retirer de la clé (cadence.yaml) ou ne pas citer son mot (${mots}) dans la demande`] : []),
+    ...(de('analyse').length ? ['pour la documentation de cadence analyse (jointe parce que la demande ou le lot cite la commande) : alléger le reste, ou ne pas citer « cadence analyse », ou en donner la commande exacte (par exemple `cadence analyse --init`), qui ne la joint pas'] : []),
+    ...(mots ? [`pour un document de references.run : le retirer de la clé (cadence.yaml) ou ne pas citer son mot (${mots}) dans ${refs[0].dans}`] : []),
   ];
 }
 
@@ -193,14 +194,14 @@ function borner(n, parPiece) {
   }
 }
 
-/** L1068 : fichiers des documents de references.run (`vus` : { mot, docs } des règles dont le mot est dans la demande) ajoutés à `pieces`
+/** L1068 : fichiers des documents de references.run (`vus` : { mot, docs } des règles dont le mot est trouvé ; `dans` : où, dit au refus de taille) ajoutés à `pieces`
  * (fichiers déjà développés) sans doublon, dans l'ordre des règles.
  * Un document absent, un dossier vide ou sans fichier lisible par Read comptent comme absents ; un document fichier est gardé tel que nommé, un dossier
  * devient ses fichiers (chemins absolus, mêmes règles qu'une --piece) ; un document illisible (droits) est refusé, et le total borné comme pour --piece.
  * L1235 : `jointe`, la doc de cadence analyse jointe d'office (docAnalyseJointe), lue après les pièces et dite à part d'elles dans les refus ; `depot`,
  * le dépôt d'un cadence run (arbre principal au lancement, worktree ensuite) : ses documents ne se confondent pas avec les pièces données (bornerOctets).
  * Rend `parDoc` (document présent → ses fichiers) et `tous` (pièces, doc jointe, puis fichiers des documents). */
-export function referencesALire(pieces, vus, resoudre, { jointe, depot } = {}) {
+export function referencesALire(pieces, vus, resoudre, { jointe, depot, dans = 'la demande' } = {}) {
   const tous = [...pieces, ...(jointe ? [jointe] : [])], parDoc = new Map();
   const parPiece = [...(pieces.length ? [`pièces données : ${pieces.length}`] : []), ...(jointe ? [`${jointe} : 1 (${DOC_DITE})`] : [])];
   const mots = new Map(vus.flatMap((v) => v.docs.map((x) => [x, v.mot])).reverse()); // L1235 : le mot (le premier) qui a ajouté le document, dit au refus de taille
@@ -215,17 +216,17 @@ export function referencesALire(pieces, vus, resoudre, { jointe, depot } = {}) {
   const absolus = (l) => l.map((y) => resoudre(y));
   const donnees = pieces.length ? [{ nom: 'pièces données', fichiers: absolus(pieces), origine: 'piece' }] : [];
   const doc = jointe ? [{ nom: jointe, fichiers: [jointe], origine: 'analyse' }] : [];
-  bornerOctets([...donnees, ...doc, ...[...parDoc].map(([x, f]) => ({ nom: x, fichiers: absolus(f), mot: mots.get(x), origine: 'reference' }))], { depot });
+  bornerOctets([...donnees, ...doc, ...[...parDoc].map(([x, f]) => ({ nom: x, fichiers: absolus(f), mot: mots.get(x), dans, origine: 'reference' }))], { depot });
   return { parDoc, tous };
 }
 
 /** L1235 : ce qu'un aiguillage donne à lire. `run` ({ lot }) : l'aiguillage d'un cadence run joint la doc de cadence analyse et compte dans son dépôt `repo` ;
  * sans lui (banc), les pièces et les références seules. Rend aussi `donnees`, ce qui est donné d'office à lire, dit pour la raison du mode :
  * les pièces données, puis la doc jointe — à part, elle n'est pas une pièce donnée. */
-export function aLireDuRun({ repo, demande, pieces, run }, vus, resoudre) {
+export function aLireDuRun({ repo, demande, pieces, run, dans }, vus, resoudre) {
   const jointe = run ? docAnalyseJointe(repo, demande, run.lot, pieces) : undefined;
   const donnees = [...(pieces.length ? [`pièces données : ${pieces.join(', ')}`] : []), ...(jointe ? [`documentation de cadence analyse jointe : ${jointe}`] : [])];
-  return { ...referencesALire(pieces, vus, resoudre, run ? { jointe, depot: repo } : {}), donnees };
+  return { ...referencesALire(pieces, vus, resoudre, run ? { jointe, depot: repo, dans } : {}), donnees };
 }
 /** Fichiers du document `x` (résolu en `c`) : un fichier tel que nommé, un dossier ou un motif ses fichiers ; undefined s'il compte comme absent ; lève s'il est illisible. */
 function fichiersDeReference(x, c) {
@@ -234,3 +235,33 @@ function fichiersDeReference(x, c) {
   if (!r.fichiers) return undefined;
   return r.fichiers.length === 1 && r.fichiers[0] === c ? [x] : r.fichiers;
 }
+
+/** L1276 : ce qu'un mot de references.run présent dans la seule demande (consigne commune du lead) n'a pas joint, à dire au lancement avec le geste qui
+ * le joint : « mot » → --piece <document>. `cites` : { mot, docs } des règles dont le mot est dans la demande et non dans le lot ; `principal` : l'arbre
+ * principal, où --piece et `pieces` se résolvent. Un document absent, illisible, déjà donné en pièce ou joint par un mot du lot (`joints`) n'est pas dit. */
+function nonJointes(cites, { pieces, joints, resoudre }) {
+  const dits = new Set();
+  return cites.flatMap(({ mot, docs }) => {
+    const restent = docs.filter((x) => {
+      const f = joints.has(x) || dits.has(x) ? undefined : fichiersDePiece(resoudre(x)).fichiers;
+      return f && !f.every((y) => pieces.includes(y));
+    });
+    restent.forEach((x) => dits.add(x));
+    return restent.length ? [`« ${mot} » → ${restent.map((x) => `--piece ${/^[\w./~@%+:,-]+$/.test(x) ? x : `'${x.replaceAll("'", "'\\''")}'`}`).join(' ')}`] : [];
+  });
+}
+
+/** Ce que la ligne de lancement ajoute à la raison du mode : un lot introuvable au plan (`dansLeLot` faux : la demande est lue à sa place), sinon les mots
+ * de la seule demande (`cites`) et le geste qui joint leur document. Rien sans lot. */
+export function notesDesMots({ lot, dansLeLot, cites, ...o }) {
+  if (!lot) return [];
+  if (!dansLeLot) return [`lot ${lot} introuvable au plan : mots de references.run cherchés dans la demande`];
+  const e = nonJointes(cites, o);
+  return e.length ? [`mot de la demande absent du lot, document non joint (pour le joindre, relancer avec) : ${e.join(', ')}`] : [];
+}
+
+/** L1276 : la taille en octets de chaque pièce à lire (chemins absolus), notée dans l'état au lancement : `cadence inspect` la dit après le retrait du
+ * worktree. Un fichier disparu n'a pas de taille (null), jamais 0. */
+const octetsDesPieces = (fichiers) => Object.fromEntries(fichiers.map((f) => [f, statSync(f, { throwIfNoEntry: false })?.size ?? null]));
+/** Ce qu'un run a à lire, tel que son état le garde. */
+export const lecture = (mode, pieces) => ({ mode, pieces, pieces_octets: octetsDesPieces(pieces) });

@@ -38,6 +38,12 @@ interface RunState {
   interrompu_au_lancement?: boolean;
   connexion_au_lancement?: boolean;
   clos?: { date?: string };
+  /** Le mode de l'aiguillage, les pièces à lire en entier (chemins absolus) et leur taille en octets au lancement (L1276 ; absente d'un état plus ancien,
+   * null : fichier disparu), lus par `cadence inspect` ; `worktree` : celui du run, retiré après l'intégration. */
+  mode?: string;
+  pieces?: string[];
+  pieces_octets?: Record<string, number | null>;
+  worktree?: string;
   /** La branche du run (L1094 : celle d'un run fini sans intégration, à revoir puis intégrer). */
   branche?: string;
   /**

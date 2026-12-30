@@ -7,7 +7,8 @@
 // le hook PreToolUse v2/hooks/seul-spec-check.mjs (posé par avecRefusCadence) refuse donc tout appel de cadence ou de raf autre que `cadence spec check|qa`.
 // `cadence analyse` (--help, --init, sans option, --contre <ref>, filtrée par --outil <nom>) est permise dans TOUTE session de run : une session
 // d'adoption qui voit `cadence analyse --init` et même `--help` refusées (deny `Bash(cadence:*)`) s'arrête sur une question.
-// Ses autres modes (--ecrire, --migrer) réécrivent une ligne de base : refusés par le hook. Une demande ou un lot qui cite l'analyse reçoit docs/analyse.md.
+// Ses autres modes (--ecrire, --migrer) réécrivent une ligne de base : refusés par le hook. Une demande ou un lot qui cite l'analyse reçoit docs/analyse.md,
+// sauf quand il en donne déjà la commande exacte (L1276).
 // JavaScript, comme scripts/etapes-porte.mjs : v2 l'importe hors de son rootDir.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
@@ -15,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { lireEtapes } from './etapes-porte.mjs';
 import { etapeMaquette } from './maquette-du-run.mjs';
-import { lotDuPlan } from './nouveautes-du-run.mjs';
+import { lotDuPlan, textes } from './nouveautes-du-run.mjs';
 import { consigneCorrection } from './echanges-ia.mjs'; // L1195 : les défauts majeurs d'une revue jointe, tels quels
 
 /** Les outils de bin/cadence.js hors `spec` (ses verbes autres que check|qa sont refusés par le hook) ; une session de run n'en lance aucun, sauf ceux
@@ -25,7 +26,8 @@ export const OUTILS_CADENCE = ['run', 'sondes', 'analyse', 'ecriture', 'vitesse'
 const SPEC_DU_LEAD = ['green', 'reseal'];
 /** Les outils de cadence qu'une session de run peut lancer, options bornées par le hook (cadence-permise.mjs). */
 export const OUTILS_PERMIS = ['analyse'];
-/** La documentation de `cadence analyse`, publiée avec le paquet (files de package.json), jointe comme pièce quand la demande ou le lot la cite. */
+/** La documentation de `cadence analyse`, publiée avec le paquet (files de package.json), jointe comme pièce quand la demande ou le lot la cite
+ * sans en donner la commande exacte. */
 export const DOC_ANALYSE = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'analyse.md');
 const OPTIONS_ANALYSE = new Set(['--help', '-h', '--init']), OPTIONS_ANALYSE_VALEUR = new Set(['--contre', '--outil']);
 
@@ -54,7 +56,8 @@ export function lotAFiches(repo, lot) {
  * Le paragraphe du brief (`texte`, vide quand ni la demande, ni le dépôt, ni le lot du plan n'ont de fiches) et s'il nomme `cadence spec check` (`nommeSpec`).
  * `{ valeur, sansMaquette }` : la clé `porte:` du cadence.yaml du worktree du run, déjà lue (clePorte), et `sansMaquette` (le bras témoin) ; `lot` : le lot
  * du plan du run, s'il en a un. Suivi du paragraphe sur
- * `cadence analyse` (consigneAnalyse) ; `analyse` : le brief la nomme ; `pieces` : celles du run, docs/analyse.md ajoutée quand la demande ou le lot la cite.
+ * `cadence analyse` (consigneAnalyse) ; `analyse` : le brief la nomme ; `pieces` : celles du run, docs/analyse.md ajoutée quand la demande ou le lot la cite sans
+ * en donner la commande exacte (L1276).
  * L'étape maquette d'un écran neuf active (L875, etapeMaquette de scripts/maquette-du-run.mjs) : sa consigne interdit fiche et tests scellés pour le lot,
  * le paragraphe ne garde donc que le build et les tests, sans fiche, sans `cadence spec check` ni tests d'acceptation (revue du 08-12, L875/t1).
  */
@@ -108,16 +111,38 @@ function analyseDeclaree(repo) {
 /** La demande ou le lot du plan (titre, notes) cite l'analyse : `cadence analyse`, la clé `analyse:` ou « analyse statique ». Aucun identifiant
  * de demande (chaque dépôt a son registre, ses D-<n> n'ont pas le même sens ailleurs). */
 const CITE_ANALYSE = /cadence analyse|(^|[^\w-])analyse:|analyse statique/;
-export function analyseCitee(repo, demande, lot) {
-  const l = lotDuPlan(repo, lot), texte = `${demande}\n${l ? JSON.stringify({ ...l, tasks: undefined }) : ''}`;
-  return CITE_ANALYSE.test(plat(texte));
+const texteAnalyse = (repo, demande, lot) => plat([demande, ...textes({ ...lotDuPlan(repo, lot), tasks: undefined })].join('\n'));
+export const analyseCitee = (repo, demande, lot) => CITE_ANALYSE.test(texteAnalyse(repo, demande, lot));
+/**
+ * L1276 (#104) : la demande ou le lot donne une commande `cadence analyse` prête à lancer : suivie d'une option permise qui travaille (--init,
+ * --contre <ref>, --outil <nom>, valeur écrite), et d'aucune autre. La session n'a alors pas à lire la documentation en entier (vécu du 28-12 : 81 080
+ * caractères lus avant la première écriture). Ne le sont pas : la commande nue, --help, un mode du lead (--ecrire, --migrer), une valeur à remplir (<ref>).
+ */
+function commandeExacte(texte) {
+  return texte.split('cadence analyse').slice(1).some(optionsExactes);
 }
+/** Les options qui suivent la commande, jusqu'à la fin de la commande (ponctuation, guillemet) ou au premier mot de la phrase (« --init et commite »). */
+function optionsExactes(suite) {
+  const [colle, ...mots] = suite.split(/[\n`'"«»;|&()]/, 1)[0].split(/[ \t]+/);
+  if (colle !== '') return false;
+  let donnee = false;
+  while (mots.length > 0) {
+    const mot = mots.shift().replace(/[.,:]$/, '');
+    if (!mot.startsWith('-')) break;
+    if (mot !== '--init' && !(OPTIONS_A_VALEUR.has(mot) && valeurEcrite(mots.shift()))) return false;
+    donnee = true;
+  }
+  return donnee;
+}
+const OPTIONS_A_VALEUR = new Set(['--contre', '--outil']);
+const valeurEcrite = (v) => Boolean(v) && !v.startsWith('-') && !/[<>…]/.test(v);
 /**
  * Le paragraphe du brief sur `cadence analyse` (vide quand ni la demande, ni le lot, ni la clé analyse: du dépôt n'en parlent) et la pièce à joindre
- * (`piece` : DOC_ANALYSE quand la demande ou le lot la cite et qu'elle existe). `declare` : cadence.yaml du worktree a une clé analyse:.
+ * (`piece` : DOC_ANALYSE quand la demande ou le lot la cite sans en donner la commande exacte, et qu'elle existe). `declare` : cadence.yaml du worktree a une clé analyse:.
  */
 export function consigneAnalyse(repo, demande, lot, declare) {
-  const cite = analyseCitee(repo, demande, lot), piece = cite && existsSync(DOC_ANALYSE) ? DOC_ANALYSE : undefined;
+  const cite = analyseCitee(repo, demande, lot), exacte = commandeExacte(texteAnalyse(repo, demande, lot));
+  const piece = cite && !exacte && existsSync(DOC_ANALYSE) ? DOC_ANALYSE : undefined;
   if (!cite && !declare) return { texte: '', nomme: false };
   const texte = `Analyse statique : ${ANALYSE_DITE} est permise dans cette session (les autres modes, --ecrire et --migrer, restent au lead) ; `
     + 'elle joue les outils de la clé analyse: de cadence.yaml contre leur ligne de base (.cadence/analyse/<outil>.json).'

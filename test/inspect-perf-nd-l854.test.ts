@@ -19,7 +19,7 @@ describe('inspect : portes non mesurées (run sans champ portes, d\'avant L838)'
     const { lots } = measureRuns([etat('L1', D), etat('L2', D, { portes: [] }), etat('L3', D, { portes: [{ ok: true, duree_s: 90 }] }), etat('L4', D, { portes: [{ ok: true, duree_s: 60 }] }), etat('L4', D, {}, '11:00', '11:10')]);
     expect(lots.map((l) => [l.lot, l.gates, l.gateMinutes])).toEqual([['alpha:L1', null, null], ['alpha:L2', 0, 0], ['alpha:L3', 1, 1.5], ['alpha:L4', null, null]]);
     const out = renderInspection(inspectRuns([etat('L1', D)], D, []));
-    expect(out[2]).toMatch(/^alpha:L1\s+1\s+30\s+n\/d\s+n\/d\s+0\s+integre$/);
+    expect(out[2]).toMatch(/^alpha:L1\s+1\s+30\s+n\/d\s+n\/d\s+0\s+n\/d\s+integre$/);
   });
 
   it('M11 — un run sans portes compte une perte « porte rouge » par correction, de durée non mesurée (null), jamais 0 min', () => {

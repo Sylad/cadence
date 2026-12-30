@@ -1169,3 +1169,10 @@
 - Méthode : `agents/code-reviewer.md`, étape 6, avant la liste L968 : chaque écriture (séquence concurrente, donnée périmée), chaque comparaison ou empreinte (deux entrées distinctes, même résultat), et une reproduction en dossier temporaire avant `held`. Rapport : section `Scenarios tried`, entre `Requirements` et `Findings`.
 - Voisins : `reviewMd` (scripts/banc-code-review-regles.mjs) copie l'étape 6, le bras `/code-review` du banc L1091 reçoit donc la règle ; `AUTRES_SECTIONS` (scripts/precision-relecteurs.mjs) liste les titres qui ferment les constats, toute section neuve du rapport s'y ajoute ; la consigne de la revue jetable (src/lead/moteur-revues.ts) permet le dossier temporaire hors du worktree.
 - Mesure : `docs/mesures/scenario-qui-casse-l1130.md` (10 lots revus en double, cible moins de 2), tenue par le lead. Test : `test/scenario-qui-casse-l1130.test.ts`.
+## cadence run --lot : mots de references.run cherchés dans le lot (L1276, #104)
+
+- Workflow : `aiguiller` (v2/src/run/aiguillage.ts) lit le titre et les notes du lot (`texteDuLot`, scripts/nouveautes-du-run.mjs, champs mappés) à la place de la demande ; lot absent du plan ou plan illisible : la demande, dit dans la raison. Le lot est lu seul, ni sous-tâches ni parent. Le banc et `--relire` ne changent pas.
+- Écran du lancement : « mot de la demande absent du lot, document non joint (pour le joindre, relancer avec) : « mot » → --piece doc » (`notesDesMots`, scripts/pieces-run.mjs).
+- `docs/analyse.md` n'est pas jointe quand la commande exacte est donnée (`commandeExacte`, scripts/commandes-du-brief.mjs : `--init`, `--contre <valeur>`, `--outil <valeur>`) ; commande nue, `--help` ou gabarit `<ref>` : jointe.
+- `cadence inspect` : colonne `mode`, une ligne « pièces … » par run ; tailles de `pieces_octets`, écrit au lancement dans l'état du run ; un run d'avant L1276 : « taille n/d ».
+- Tests : v2/test/run-references-lot-l1276.test.ts, test/inspect-lecture-l1276.test.ts.

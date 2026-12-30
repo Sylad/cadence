@@ -3,6 +3,7 @@
 // Base : l'agent inspecteur-travaux ; la source est l'état des runs (perf-runs.ts).
 import { toDay } from '../dates.js';
 import type { ProjectRun } from '../perf/perf-runs.js';
+import { court } from '../../scripts/pieces-run.mjs';
 import { causeSansCommit } from '../../scripts/arbre-du-run.mjs'; // revue L1236 (défaut 1)
 
 type Category = 'porte rouge' | 'rendu au lead' | 'refus d\'intégration' | 'conflit' | 'correction après revue' | 'reprise du lead';
@@ -38,6 +39,18 @@ export interface LotTime {
   fixes: { porte: number; revue: number };
   /** L'état final du dernier run du lot (integre, porte-rouge, conflit…). */
   last: string;
+  /** Ce que chaque run du lot a eu à lire avant d'écrire, dans l'ordre des runs. */
+  readings: Reading[];
+}
+
+/** L1276 (#104) : le mode d'un run et ses pièces à lire en entier ; null (n/d) : l'état du run ne le dit pas, jamais « léger » ni 0. */
+interface Reading {
+  run: string;
+  mode: string | null;
+  /** Chaque pièce, relative au dépôt ou au worktree du run, absolue hors d'eux ; `bytes` : sa taille au lancement. */
+  pieces: { path: string; bytes: number | null }[] | null;
+  /** Le total des tailles connues, null quand une pièce n'en a pas. */
+  bytes: number | null;
 }
 
 /** Une reprise à la main du lead, lue dans git : un commit « correctif du lead » ou « rebase du lead » d'un lot, à sa date. */
@@ -166,6 +179,17 @@ function lossesOfRun(lot: string, s: ProjectRun, minutes: number): Loss[] {
   return out;
 }
 
+/** Le chemin d'une pièce tel que le lead le nomme : relatif au worktree du run ou au dépôt, sinon absolu. */
+function pathSaid(s: ProjectRun, p: string): string {
+  const root = [s.worktree, s.repo].find((r) => r && p.startsWith(`${r}/`));
+  return root ? p.slice(root.length + 1) : p;
+}
+function readingOf(s: ProjectRun): Reading {
+  const pieces = Array.isArray(s.pieces) ? s.pieces.map((p) => ({ path: pathSaid(s, p), bytes: s.pieces_octets?.[p] ?? null })) : null;
+  const known = pieces !== null && pieces.every((p) => p.bytes !== null);
+  return { run: s.id, mode: s.mode ?? null, pieces, bytes: known ? pieces.reduce((n, p) => n + (p.bytes ?? 0), 0) : null };
+}
+
 interface Result {
   lots: LotTime[];
   losses: Loss[];
@@ -173,7 +197,8 @@ interface Result {
 
 /** Le temps, les portes, les sessions et les corrections des runs d'un lot. */
 function lotTime(lot: string, runs: ProjectRun[]): LotTime {
-  const t: LotTime = { lot, runs: runs.length, minutes: 0, gateMinutes: 0, gates: 0, sessions: 0, fixes: { porte: 0, revue: 0 }, last: runs.at(-1)!.etat };
+  const t: LotTime = { lot, runs: runs.length, minutes: 0, gateMinutes: 0, gates: 0, sessions: 0, fixes: { porte: 0, revue: 0 }, last: runs.at(-1)!.etat,
+    readings: runs.map(readingOf) };
   for (const s of runs) {
     t.minutes = Math.round((t.minutes + runMinutes(s)) * 10) / 10;
     // Un run sans `portes` (journal ancien) a joué des portes qu'on ne connaît pas : le compte du lot devient n/d, pas un 0 ni un compte partiel.
@@ -294,7 +319,7 @@ function durationOf(c: Cause): string {
   if (c.minutes === null) return 'durée n/d';
   return c.unmeasured > 0 ? `${c.minutes} min (+ ${c.unmeasured} de durée n/d)` : `${c.minutes} min`;
 }
-const nd = (v: number | null) => (v === null ? 'n/d' : v);
+const nd = (v: number | string | null) => (v === null ? 'n/d' : v);
 
 /** La ligne d'une cause, et la suite qu'elle appelle (lot du plan ou commande proposée). */
 function causeLines(c: Cause): string[] {
@@ -307,15 +332,33 @@ function causeLines(c: Cause): string[] {
   return c.planLot ? [head, `    au plan : ${c.planLot.id} (${c.planLot.status})`] : [head];
 }
 
+/** Les modes des runs d'un lot, chacun une fois (« leger+complet »). */
+const modesOf = (l: LotTime) => [...new Set(l.readings.map((r) => nd(r.mode)))].join('+');
+const sizeSaid = (n: number | null) => (n === null ? 'taille n/d' : court(n));
+
+/** Une ligne par run qui a eu des pièces à lire : leur nombre, leur taille totale, puis chacune, la plus lourde d'abord. */
+function readingLines(l: LotTime): string[] {
+  return l.readings.flatMap((r) => {
+    if (r.pieces === null) return r.mode === null ? [] : [`pièces ${l.lot} (${r.run}, mode ${r.mode}) : n/d`]; // rien de lu : la colonne « mode » dit déjà n/d
+    if (r.pieces.length === 0) return [];
+    const each = [...r.pieces].sort((a, b) => (b.bytes ?? 0) - (a.bytes ?? 0)).map((p) => `${p.path} ${sizeSaid(p.bytes)}`);
+    return [`pièces ${l.lot} (${r.run}, mode ${nd(r.mode)}) : ${r.pieces.length}, ${sizeSaid(r.bytes)} : ${each.join(', ')}`];
+  });
+}
+
 /** Le tableau imprimé par `cadence inspect`. */
 export function renderInspection(i: Inspection): string[] {
   const unmeasured = i.unmeasured > 0 ? ` (+ ${i.unmeasured} perte(s) de durée n/d)` : '';
   const out = [`inspection des runs du ${i.day} : ${i.lots.length} lot(s), ${i.totalMinutes} min de runs, ${i.lostMinutes} min perdues${unmeasured}`];
   // La colonne du lot s'élargit au plus long id (une sous-tâche « projet:Q4/… » dépasse 16 caractères).
   const width = Math.max(16, ...i.lots.map((l) => l.lot.length + 2));
-  out.push(`${pad('lot', width)}${pad('runs', 6)}${pad('minutes', 9)}${pad('porte', 8)}${pad('portes', 8)}${pad('sessions', 10)}fin`);
+  const modeWidth = Math.max(9, ...i.lots.map((l) => modesOf(l).length + 2));
+  const head = `${pad('lot', width)}${pad('runs', 6)}${pad('minutes', 9)}${pad('porte', 8)}${pad('portes', 8)}${pad('sessions', 10)}${pad('mode', modeWidth)}fin`;
+  out.push(head);
   for (const l of i.lots)
-    out.push(`${pad(l.lot, width)}${pad(l.runs, 6)}${pad(l.minutes, 9)}${pad(nd(l.gateMinutes), 8)}${pad(nd(l.gates), 8)}${pad(l.sessions, 10)}${l.last}`);
+    out.push(`${pad(l.lot, width)}${pad(l.runs, 6)}${pad(l.minutes, 9)}${pad(nd(l.gateMinutes), 8)}${pad(nd(l.gates), 8)}${pad(l.sessions, 10)}`
+      + `${pad(modesOf(l), modeWidth)}${l.last}`);
+  out.push(...i.lots.flatMap(readingLines));
   const fixes = i.lots.reduce((s, l) => ({ porte: s.porte + l.fixes.porte, revue: s.revue + l.fixes.revue }), { porte: 0, revue: 0 });
   if (fixes.porte + fixes.revue > 0) out.push(`corrections : ${fixes.porte + fixes.revue}, détectées à la porte : ${fixes.porte}, à la revue : ${fixes.revue}`);
   return [...out, ...(i.causes.length === 0 ? ['aucune perte mesurée'] : i.causes.flatMap(causeLines))];

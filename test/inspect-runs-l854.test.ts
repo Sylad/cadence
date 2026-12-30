@@ -30,7 +30,8 @@ describe('cadence inspect sur les runs (L854) — temps et pertes', () => {
       etat('L3', D2, { fin: undefined }),
       etat('L4', D2, { lot: undefined }),
     ]);
-    expect(lots).toEqual([{ lot: 'alpha:L1', runs: 2, minutes: 55, gateMinutes: 3, gates: 2, sessions: 3, fixes: { porte: 1, revue: 1 }, last: 'integre' }]);
+    expect(lots).toEqual([{ lot: 'alpha:L1', runs: 2, minutes: 55, gateMinutes: 3, gates: 2, sessions: 3, fixes: { porte: 1, revue: 1 }, last: 'integre',
+      readings: [expect.objectContaining({ mode: null, pieces: null, bytes: null }), expect.objectContaining({ mode: null, pieces: null, bytes: null })] }]);
     expect(losses.map((l) => [l.category, l.cause, l.minutes, l.level])).toEqual([
       ['porte rouge', 'tests rouges à la porte', 2, 'porte'],
       ['rendu au lead', 'porte rouge après corrections', 40, 'porte'],
@@ -113,8 +114,8 @@ describe('cadence inspect sur les runs (L854) — tableau et résumé', () => {
     const out = renderInspection(i);
     expect(out[0]).toBe(`inspection des runs du ${D2} : 2 lot(s), 60 min de runs, 61 min perdues`);
     const width = 'alpha:Q4/donnees-123456'.length + 2;
-    expect(out[1]).toBe(`${'lot'.padEnd(width)}runs  minutes  porte   portes  sessions  fin`);
-    expect(out[2]).toBe(`${'alpha:L1'.padEnd(width)}1     30       2       2       0         conflit`);
+    expect(out[1]).toBe(`${'lot'.padEnd(width)}runs  minutes  porte   portes  sessions  mode     fin`);
+    expect(out[2]).toBe(`${'alpha:L1'.padEnd(width)}1     30       2       2       0         n/d      conflit`);
     expect(out[3]!.startsWith('alpha:Q4/donnees-123456  1     30')).toBe(true);
     expect(out[4]).toBe('corrections : 2, détectées à la porte : 1, à la revue : 1');
     expect(out).toContain(`⚠ conflit · conflit de rebase : 30 min, 1 fois, 1 lot(s) · détectée à : intégration · RÉCIDIVE (déjà vue : ${D1})`);

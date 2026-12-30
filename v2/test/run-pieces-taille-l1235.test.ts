@@ -219,7 +219,7 @@ describe('L1235 — texte à lire borné au lancement', () => {
     const { code, sortie, appels } = await lancer(repo, ['Lance', 'cadence', 'analyse', 'sur', 'la', 'charte']);
     expect(code).toBe(1);
     expect(sortie).toContain(`plus que la borne de 1 Mio (${DOC}, ${doc} : ${taille(BORNE_OCTETS - 20000).replace(/ \(.*/, '')} (references.run, mot « charte »)) ; ${VECU} ; `
-      + 'pour la documentation de cadence analyse (jointe parce que la demande ou le lot cite la commande) : alléger le reste, ou ne pas citer « cadence analyse » ; '
+      + 'pour la documentation de cadence analyse (jointe parce que la demande ou le lot cite la commande) : alléger le reste, ou ne pas citer « cadence analyse », ou en donner la commande exacte (par exemple `cadence analyse --init`), qui ne la joint pas ; '
       + 'pour un document de references.run : le retirer de la clé (cadence.yaml) ou ne pas citer son mot (« charte ») dans la demande ; rien n\'est lancé');
     expect(sortie).not.toContain('pièces données');
     expect(sortie).not.toContain('--piece');

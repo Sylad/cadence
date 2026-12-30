@@ -1,13 +1,14 @@
 // Aiguillage de cadence run : le brief complet ne gagne au banc que quand la demande a des références à lire
 // (normes, captures) ; sans elles, Claude seul fait aussi bien plus vite (banc court).
-// La règle est mécanique : une pièce donnée, ou un mot de `references.run` de cadence.yaml dans la demande (lue par scripts/references.mjs, comme cadence ref).
+// La règle est mécanique : une pièce donnée, ou un mot de `references.run` de cadence.yaml dans le titre ou les notes du lot (L1276 ; dans la demande sans lot) (lue par scripts/references.mjs, comme cadence ref).
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parse } from 'yaml';
 import type { DefBras } from '../session/claude.js';
 import { lireReferences } from '../../../scripts/references.mjs';
-import { aLireDuRun, avecFigures, piecesALire } from '../../../scripts/pieces-run.mjs';
+import { aLireDuRun, avecFigures, notesDesMots, piecesALire } from '../../../scripts/pieces-run.mjs';
+import { texteDuLot } from '../../../scripts/nouveautes-du-run.mjs';
 
 const BRIEFS = join(import.meta.dirname, '..', '..', 'briefs');
 export const BRAS_COMPLET: DefBras = { nom: 'sequence-v2d', modele: 'opus', brief: join(BRIEFS, 'bras-sequence-v2d.md'), settings: join(BRIEFS, 'settings-sequence-v2.json') };
@@ -38,18 +39,23 @@ export const referencesDuDepot = (repo: string, f = join(repo, 'cadence.yaml')):
  * (docs/etudes/temps-mode-complet-2026-12-02.md). L1017 : les images qu'une pièce cite aussi, le hook les exige. Sans pièce, la marque s'efface. */
 export const avecPiecesALire = (brief: string, pieces: string[]): string =>
   brief.replaceAll('{{A_LIRE}}', pieces.length ? ` ; ici : ${avecFigures(pieces).map((p) => `\`${p}\``).join(', ')}` : '');
-/** `pieces` : relatives au dépôt. Rend les pièces à lire (données d'abord, puis documents des références trouvées, existants). L1235 : `run`, l'aiguillage d'un cadence run (au lancement dans l'arbre principal, puis dans le worktree) : la doc de cadence analyse que la demande ou le lot cite est jointe et comptée à part des pièces. */
-export function aiguiller(demande: string, repo: string, pieces: string[], forcer = false, run?: { lot?: string }): Aiguillage {
-  const refs = referencesDuDepot(repo);
-  const texte = plat(demande), vus: { mot: string; docs: string[] }[] = [];
-  for (const r of refs.run) {
-    const mot = r.mots.find((m) => contient(texte, m));
-    if (mot) vus.push({ mot, docs: r.docs });
-  }
+/** `pieces` : relatives au dépôt. Rend les pièces à lire (données d'abord, puis documents des références trouvées, existants). L1235 : `run`, l'aiguillage d'un cadence run (au lancement dans l'arbre principal, puis dans le worktree) : la doc de cadence analyse que la demande ou le lot cite est jointe et comptée à part des pièces.
+ * L1276 (#104) : avec un lot lisible au plan, les mots se cherchent dans son titre et ses notes, plus dans la demande (une consigne commune à tous les lots y citait un mot et joignait ses documents à chacun) ;
+ * un mot de la seule demande est dit dans la raison avec le `--piece` qui joint son document (`principal` : l'arbre où une --piece se résout). Lot absent du plan : la demande, et la raison le dit. */
+export function aiguiller(demande: string, repo: string, pieces: string[], forcer = false, run?: { lot?: string; principal?: string }): Aiguillage {
+  const refs = referencesDuDepot(repo), duLot = texteDuLot(repo, run?.lot);
+  const dans = duLot === undefined ? 'la demande' : `le titre ou les notes du lot ${run?.lot}`, vus = trouver(refs.run, duLot ?? demande);
   // L1067, L1068 : un document dossier devient ses fichiers (chemins absolus), comme une --piece, sous la même borne ; vide, il compte comme absent ; illisible, refusé
-  const { parDoc, tous: docs, donnees } = aLireDuRun({ repo, demande, pieces, run }, vus, (x) => chemin(repo, x));
+  const { parDoc, tous: docs, donnees } = aLireDuRun({ repo, demande, pieces, run, dans }, vus, (x) => chemin(repo, x));
   const trouves = vus.map((v) => `${v.mot} → ${v.docs.flatMap((x) => parDoc.get(x) ?? []).join(', ') || 'aucun document présent'}`);
   const complet = forcer || donnees.length > 0 || trouves.length > 0;
-  const raison = [...(forcer ? ['--complet'] : []), ...donnees, ...trouves].join(' ; ');
-  return { mode: complet ? 'complet' : 'leger', bras: complet ? BRAS_COMPLET : BRAS_LEGER, pieces: docs, raison: raison || 'aucune référence dans la demande', ...(refs.migration ? { migration: refs.migration } : {}) };
+  const lus = [...(forcer ? ['--complet'] : []), ...donnees, ...trouves].join(' ; ') || `aucune référence dans ${dans}`;
+  const auPrincipal = (x: string) => chemin(run?.principal ?? repo, x), cites = trouver(refs.run, demande);
+  const notes = refs.run.length ? notesDesMots({ lot: run?.lot, dansLeLot: duLot !== undefined, cites, pieces, joints: parDoc, resoudre: auPrincipal }) : [];
+  const raison = [lus, ...notes].join(' ; ');
+  return { mode: complet ? 'complet' : 'leger', bras: complet ? BRAS_COMPLET : BRAS_LEGER, pieces: docs, raison, ...(refs.migration ? { migration: refs.migration } : {}) };
 }
+const trouver = (refs: { mots: string[]; docs: string[] }[], texte: string) => refs.flatMap((r) => {
+  const mot = r.mots.find((m) => contient(plat(texte), m));
+  return mot ? [{ mot, docs: r.docs }] : [];
+});

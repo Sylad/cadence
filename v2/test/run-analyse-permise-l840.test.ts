@@ -90,7 +90,7 @@ describe('L840 : cadence analyse permise dans la session d un run, et seulement 
   });
 
   it('la demande cite cadence analyse, la clé analyse: ou l analyse statique : docs/analyse.md jointe comme pièce (mode complet), nommée dans le brief', () => {
-    for (const demande of ['Adopte l analyse statique du dépôt', 'Lance cadence analyse --init et commite la base', 'Déclare la clé analyse: de cadence.yaml']) {
+    for (const demande of ['Adopte l analyse statique du dépôt', 'Lance cadence analyse et commite la base', 'Déclare la clé analyse: de cadence.yaml']) {
       const appels: Appel[] = [];
       const e = executerRun({ repo: depot(), demande, exec: fauxClaude([commite('fait.txt')], appels), out: () => {} });
       expect(e.pieces, demande).toContain(DOC_ANALYSE);
@@ -110,7 +110,7 @@ describe('L840 : cadence analyse permise dans la session d un run, et seulement 
 
   it('le lot du plan cite cadence analyse (titre ou note) : la pièce est jointe sans mot de la demande ; un identifiant de demande ne suffit pas (revue r1, M2)', () => {
     const plan = 'version: 1\nproject: x\nprefix: L\nlots:\n  - id: L1\n    title: "Adopter cadence analyse dans ce projet (D-31)"\n    status: todo\n'
-      + '  - id: L2\n    title: Autre\n    status: todo\n    notes:\n      - { date: 2026-11-24, text: "lot d adoption : cadence analyse --init" }\n  - id: L3\n    title: Analyse du besoin\n    status: todo\n'
+      + '  - id: L2\n    title: Autre\n    status: todo\n    notes:\n      - { date: 2026-11-24, text: "lot d adoption : cadence analyse" }\n  - id: L3\n    title: Analyse du besoin\n    status: todo\n'
       + '  - id: L4\n    title: "Adoption (D-31)"\n    status: todo\n';
     for (const [i, [lot, jointe]] of ([['L1', true], ['L2', true], ['L3', false], ['L4', false]] as const).entries()) {
       const repo = avec(depot(), { '.cadence/raf.yaml': plan }), appels: Appel[] = [];

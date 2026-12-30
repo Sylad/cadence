@@ -4,14 +4,19 @@ import { dueLine, dueRecurring } from '../plan/recurring.js';
 import { TITLE_MAX, truncate, type TourRow } from './lead.js';
 
 /** Un lot récurrent échu du tour (L1290) : son retard en clair (« dû depuis 6 j »). */
-export interface DueLot {
+interface DueLot {
   id: string;
   title: string;
   due: string;
 }
 
 /** Le champ `due` d'une ligne du tour : les lots récurrents échus et pas démarrés, du plus en retard au moins en retard ; absent quand aucun. */
-export function dueOf(lots: Lot[], today: Day): { due?: DueLot[] } {
+export interface DueRow {
+  due?: DueLot[];
+}
+
+/** Ce champ, lu au plan : vide quand aucun lot récurrent n'est échu. */
+export function dueOf(lots: Lot[], today: Day): DueRow {
   const due = dueRecurring(lots, today).map((l) => ({ id: l.id, title: l.title, due: dueLine(l, today) }));
   return due.length ? { due } : {};
 }

@@ -3,3 +3,4 @@
 - Le plan complet de L1275 figure dans `main:.cadence/raf.yaml:8324`, alors que `raf show L1275` échoue dans la branche du lot. (L1275, 2026-12-30)
 - `rebaserDisjoint` compte les commits avec `rev-list`, mais détermine `plan_seul` sur le diff net entre les deux têtes (run.ts:339-343). (L1266, 2026-12-30)
 - après un rebase disjoint, `etapeApresAvance` peut activer la sélection ciblée même sans `run.fastGate` déclaré. (L1265, 2026-12-30)
+- `tagPousse` (src/repo/tenue.ts:41) est vrai dès que la branche est poussée, même si l'étiquette est restée locale ; seul `tagPublie` (src/repo/gel-release.ts:109) interroge le remote. (L1269, 2026-12-30)

@@ -1,5 +1,5 @@
 import { cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CAS } from '../scripts/golden-master-cas.mjs';
 import { HORS_DES_CAS, casEnParallele, construirePaquet, ecarts, jouer, lireGolden, memesFichiers } from '../scripts/golden-master.mjs';
@@ -66,12 +66,14 @@ describe('L1283 — golden master : témoin, cache de compilation, cas en parall
   }, delaiSousCharge(60_000));
 
   it('les cas partagent un cache de compilation de Node hors de leur racine, retiré à la fin', async () => {
-    const dire = 'const d = process.env.NODE_COMPILE_CACHE; process.stdout.write(`cache=${d} ${fs.readdirSync(d).length > 0}\\n`);';
+    // Le cas écrit le chemin brut dans un fichier : sa sortie est normalisée (une version du paquet dans TMPDIR y devient `<version>`).
+    const releve = join(tempDir(), 'cache.json');
+    const dire = `const d = process.env.NODE_COMPILE_CACHE; fs.writeFileSync(${JSON.stringify(releve)}, JSON.stringify({ d, rempli: fs.readdirSync(d).length > 0 }));`;
     const joues = await jouer({ pkg: muterLecture(dire), noms: [LECTURE] });
-    const lu = /^cache=(\S+) (\S+)$/m.exec(joues[LECTURE]);
-    expect(lu?.[1]).toMatch(/^\//);
-    expect(lu?.[2]).toBe('true');
-    expect(existsSync(lu![1])).toBe(false);
+    const { d, rempli } = JSON.parse(readFileSync(releve, 'utf8')) as { d: string; rempli: boolean };
+    expect(isAbsolute(d)).toBe(true);
+    expect(rempli).toBe(true);
+    expect(existsSync(d), d).toBe(false);
     expect(joues[HORS_DES_CAS]).toBeUndefined();
   }, delaiSousCharge(60_000));
 

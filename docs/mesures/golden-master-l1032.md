@@ -154,15 +154,17 @@ Un fichier de plus de 60 lignes n'est gardé que par son nombre de lignes et son
 générale renvoie à `lecture--aide.txt`. Un rejeu filtré (`--cas aide--`) qui joue un tel renvoi rejoue aussi
 `lecture--aide` et le compare : un changement du texte de l'aide reste un écart.
 
+Les 373 cas au 30-12 (`CAS` de `scripts/golden-master-cas.mjs`, comptés par famille) :
+
 | Famille | Cas | Contenu |
 |---|---|---|
-| `aide--*`, `refus--*` | 109 + 109 | `--help` et une option inconnue pour chacune des 109 commandes citées par `README.md` et `docs/*.md` |
-| `lecture--*` | 56 | `show`, `list`, `check`, `now`, `gantt`, `export`, `events`, `commits`, `quickwins`, `news list/check`, `spec check/qa`, `ref check/coverage`, `lead tour`, `suivant`, `perf`, `inspect`, `session`, `run --liste`… |
+| `aide--*`, `refus--*` | 127 + 127 | `--help` et une option inconnue pour chacune des 127 commandes citées par `README.md` et `docs/*.md` |
+| `lecture--*` | 58 | `show`, `list`, `check`, `now`, `gantt`, `export`, `events`, `commits`, `quickwins`, `news list/check`, `spec check/qa`, `ref check/coverage`, `lead tour`, `suivant`, `perf`, `inspect`, `session`, `run --liste`… |
 | `ecriture--*` | 53 | `add`, `start`, `done`, `drop`, `todo`, `note`, `move`, `archive`, `ignore`, `docs-ok`, `estimate`, `title`, `public`, `visible`, `screen`, `spec on/off`, `apres`, `plan`, `did`, `review`, `ux`, `demande new`, `hook install`, `migrate` (dont plan hérité et clé `orchestrate:`), `config set`, `news new/stamp/build`, `skills install`… |
 | `dry-run--*` | 8 | `release patch --dry-run`, `release stable`, `deliver --dry-run`, `eval --dry-run`, `import --dry-run` sans plan externe, puis trois fois sur un projet configuré |
 
-Les cas vivent dans `scripts/golden-master-cas.mjs`. Les 109 commandes ne sont pas recopiées : elles sont relues dans
-la doc à chaque jeu, par le grep de l'étude. Une commande ajoutée à la doc ajoute donc ses deux cas, et le rejeu les
+Les cas vivent dans `scripts/golden-master-cas.mjs`. Les commandes documentées ne sont pas recopiées : elles sont relues
+dans la doc à chaque jeu, par le grep de l'étude. Une commande ajoutée à la doc ajoute donc ses deux cas, et le rejeu les
 signale « joué, jamais enregistré » jusqu'au réenregistrement.
 
 `run`, `deliver`, `verify --gate`, `vitesse`, `sondes`, `eval` et `ref corpus` ont besoin de Claude, du réseau, d'un
@@ -173,8 +175,9 @@ Les trois cas `import --dry-run` sur un projet configuré (plan tenu par un autr
 les gardes d'écriture : `--from-config` vers un fichier absent, `--from-config --force` sur le plan natif existant,
 `--to-config --force` avec son journal. Un `--dry-run` qui écrirait quand même fait un écart.
 
-**Avant / après.** Avant : 0 commande couverte (sonde de l'étude : 44 commandes). Après : 335 cas, dont les
-109 commandes documentées. Durée : 10 s pour un rejeu, compilation comprise. Preuve : deux enregistrements successifs
+**Avant / après, à la livraison de L1032.** Avant : 0 commande couverte (sonde de l'étude : 44 commandes). Après :
+335 cas, dont l'aide et le refus des 109 commandes documentées alors. Durée : 10 s pour un rejeu, compilation comprise
+(depuis : « Durée du rejeu »). Preuve : deux enregistrements successifs
 identiques (`diff -r` vide), puis le rejeu à l'envers sans écart.
 
 **Mutations rejouées (revue r4).** Chacune fait tomber son test : `suivant` qui écrit `../env/cache.json`,

@@ -93,7 +93,8 @@ function lireMachine(v: unknown, ou: string): MachineConfig {
 
 function lireSeuils(v: unknown, ou: string): SeuilsSalle {
   if (v != null && !isObject(v)) throw new RafError(`${ou} doit être une table (${Object.keys(SEUILS_DEFAUT).join(', ')})`);
-  const seuils = { ...SEUILS_DEFAUT };
+  const seuils = { ...SEUILS_DEFAUT }, inconnue = Object.keys(v ?? {}).find((c) => !(c in SEUILS_DEFAUT));
+  if (inconnue !== undefined) throw new RafError(`${ou}.${inconnue} : clé inconnue (${Object.keys(SEUILS_DEFAUT).join(', ')})`);
   for (const [cle, [min, max]] of Object.entries(BORNES_SEUILS) as [keyof SeuilsSalle, [number, number]][]) {
     const x = v?.[cle];
     if (x == null) continue;

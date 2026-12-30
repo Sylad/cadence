@@ -1223,7 +1223,7 @@
 ## Salle : chiffres et complément de la version enrichie (L1298, D-134)
 
 - La page ne change pas (L1258). `VueSalle.chiffres` : src/salle/salle-chiffres.ts, fonction pure sur les lignes ENTIÈRES des sources d'ici (`lireEntieres`, salle-sources.ts) ; le fil et l'en-tête gardent 24 h (`dernieres24h`). Les machines distantes n'y entrent pas (24 h exportées seulement).
-- null = non mesuré, jamais 0 : jour sans ligne, ou premier jour d'un journal de plus de 1 Mio (lu en partie).
+- null = non mesuré, jamais 0 : jour sans ligne, premier jour d'un journal de plus de 1 Mio (lu en partie, `joursEntiers` : source par source), 0 compté quand une source est illisible (`sansFauxZero`).
 - Une seule définition d'une intégration, `estIntegration` (salle-evenements.ts), pour l'en-tête et les chiffres : `INTÉGRÉ-ÉCHEC` n'en est pas une. L1297 doit la reprendre.
-- Recompté seulement si une source ou la minute a changé (`suiviDesChiffres`, identité du tableau de lignes).
-- `VueSalle.complement` : src/salle/salle-complement.ts, commande `sh -c` dans son groupe, 20 s, 1 Mo, une à la fois, au plus toutes les 30 s ; un échec garde la dernière valeur.
+- Recompté seulement si une source ou la minute a changé (`suiviDesChiffres` : même tableau de lignes, ou même `cle` inode/taille/date).
+- `VueSalle.complement` : src/salle/salle-complement.ts, commande `sh -c` dans son groupe, 20 s, 1 Mo, une à la fois, au plus toutes les 30 s ; un échec garde la dernière valeur. La limite est aussi dans le groupe (`bornee`) : pas de gestionnaire SIGHUP, il arrêterait une salle lancée par nohup.

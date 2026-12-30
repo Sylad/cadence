@@ -60,13 +60,20 @@ export function lireComplement(sortie: string): { donnees: DonneesComplement; ec
 }
 
 /**
+ * Les arguments de `sh` qui lancent `commande` avec sa propre limite, une seconde après celle de la salle : une salle tuée net (SIGKILL, terminal
+ * fermé) n'arrête plus rien, la commande et ses fils s'arrêtent alors seuls. À lancer dans son propre groupe : c'est lui qui est tué.
+ */
+export const bornee = (commande: string, delaiMs: number): string[] =>
+  ['-c', '(sleep "$2"; kill -9 0) </dev/null >/dev/null 2>&1 & exec sh -c "$1"', 'sh', commande, String(Math.ceil(delaiMs / 1000) + 1)];
+
+/**
  * La sortie de `commande` (lancée par `sh -c`), ou une erreur qui dit pourquoi elle n'en a pas. Elle a son propre groupe de processus : au délai, à
  * l'arrêt de la salle (`signal`) ou passé 1 Mo de sortie, ses fils sont arrêtés avec elle ; un fils laissé derrière elle aussi.
  */
 export function lireComplementParCommande(commande: string, env: NodeJS.ProcessEnv, signal: AbortSignal, delaiMs = DELAI_MS): Promise<string> {
   return new Promise((ok, ko) => {
     if (signal.aborted) { ko(new Error('arrêtée')); return; }
-    const fils = spawn('sh', ['-c', commande], { env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const fils = spawn('sh', bornee(commande, delaiMs), { env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     const sortie: Buffer[] = [];
     let erreur = '', recu = 0, fini = false;
     const finir = (echec: string | null) => {
@@ -101,6 +108,10 @@ type EntreesComplement = {
   maintenant: () => Date; recomposer: () => void; estFerme: () => boolean;
 };
 
+/** Le complément sans ce qui change sans rien dire de neuf : l'heure d'une lecture réussie, les nombres d'un échec (un pid, une heure). */
+export const complementSansHeure = (c: VueSalle['complement']): VueSalle['complement'] =>
+  c && { ...c, ...(c.echec ? { echec: c.echec.replace(/\d+/g, '0') } : { lu: '' }) };
+
 /** Le complément de la vue, relu au plus toutes les 30 s ; sans commande, rien n'est lu et la vue n'en a pas. */
 export function suiviDuComplement(o: EntreesComplement) {
   const { commande } = o, lire = o.lire ?? ((c: string, signal: AbortSignal) => lireComplementParCommande(c, o.env, signal));
@@ -116,8 +127,9 @@ export function suiviDuComplement(o: EntreesComplement) {
     }
     enVol = null;
     if (o.estFerme()) return;
+    const change = JSON.stringify(complementSansHeure(neuf)) !== JSON.stringify(complementSansHeure(complement));
     complement = neuf;
-    o.recomposer();
+    if (change) o.recomposer(); // sinon la recomposition suivante de la salle prend la nouvelle heure de lecture
   };
   const relire = (t: Date): Promise<void> | null => {
     if (!commande || o.estFerme()) return null;

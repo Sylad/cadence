@@ -7,7 +7,7 @@ import { basename, extname, join } from 'node:path';
 import type { Day } from '../dates.js';
 import { PACKAGE_ROOT } from '../session-claude/snapshot.js';
 import { suiviDesChiffres, type EntreesChiffres } from './salle-chiffres.js';
-import { suiviDuComplement } from './salle-complement.js';
+import { complementSansHeure, suiviDuComplement } from './salle-complement.js';
 import type { ConfigSalle, MachineConfig } from './salle-config.js';
 import {
   compteursDuJour, dedoublonner, etapesDesSources, filDeBord, ligneBrute, livraisonConnue, lotConnu, prelectureConnue, projetConnu,
@@ -133,8 +133,7 @@ function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[],
 export const sansHeure = (v: VueSalle) => JSON.stringify({ ...v, maintenant: '', machines: v.machines.map((m) => ({ ...m, lu: m.erreur ? m.lu : '' })),
   // L1186 : l'heure de lecture du compteur du jour non plus, sauf quand sa lecture échoue (la page dit alors « lu à HH:MM »)
   jour: v.jour && !v.jour.echec ? { ...v.jour, lu: '' } : v.jour,
-  // L1298 : ni celle du complément, pour la même raison
-  complement: v.complement && !v.complement.echec ? { ...v.complement, lu: '' } : v.complement });
+  complement: complementSansHeure(v.complement) }); // L1298 : ni celle du complément
 
 /**
  * Les événements des machines distantes. Leurs pannes de source, que leur salle date à chacune de ses lectures, sont datées ici de leur apparition
@@ -236,9 +235,10 @@ async function projetsRelus(lire: (() => string[]) | undefined, projets: string[
 function ajoutsDeLaVue(e: EntreesSalle, o: { maintenant: () => Date; recomposer: () => void; estFerme: () => boolean }) {
   const jour = suiviDuJour({ dossier: e.dossierJour, lire: e.lireJour, env: e.env, ...o }), chiffres = suiviDesChiffres();
   const complement = suiviDuComplement({ commande: e.config.complement?.commande, lire: e.lireComplement, env: e.env, ...o });
+  const machines = e.config.machines.map((m) => m.nom);
   return {
     avec: (v: VueSalle, c: EntreesChiffres): VueSalle =>
-      complement.avec(jour.avec({ ...v, chiffres: chiffres({ ...c, seuils: e.config.seuils }) }, c.maintenant), c.maintenant),
+      complement.avec(jour.avec({ ...v, chiffres: chiffres({ ...c, seuils: e.config.seuils, machines }) }, c.maintenant), c.maintenant),
     relireJour: jour.attendre, relireComplement: complement.attendre,
     arreter: () => { jour.arreter(); complement.arreter(); },
   };
@@ -273,7 +273,7 @@ export function serveurSalle(e: EntreesSalle) {
     const composee = composerVue(e.config.machines.map((m) => aLInstant(machines.get(m.nom), suivi.get(m.nom), t)), sources, {
       config: e.config, projets, commits, maintenant: t, livraisons, sourcesDistantes: [...sourcesDistantes.values()].flat(),
       worktrees, lirePlan, ...(e.erreur ? { erreur: e.erreur } : {}) });
-    vue = ajouts.avec(composee, { lectures: lues.lectures, maintenant: t, connus: projets.map((d) => basename(d)), worktrees });
+    vue = ajouts.avec(composee, { lectures: lues.lectures, illisibles: lues.pannes.length, maintenant: t, connus: projets.map((d) => basename(d)), worktrees });
     const s = sansHeure(vue);
     if (s !== envoyee) { envoyee = s; const data = `data: ${JSON.stringify(vue)}\n\n`; for (const c of clients) c.write(data); }
     return vue;

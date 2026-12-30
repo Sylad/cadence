@@ -492,5 +492,5 @@ A wrong value is refused naming the key, by the command and by the gate that val
 
 `salle:` declares the machine room (`cadence salle`): its machines and sources, and since L1298 the red zones of its figures
 (`salle.seuils: { integres: 10, integresDes: 14, premierCoup: 40, premierCoupDes: 5, delai: 480, attente: 60 }`, the defaults) and an
-optional command that prints, as JSON, what the logs do not say (`salle.complement: { commande: "…" }`). A wrong value is refused naming the key when
-the room starts. Detail: [salle](salle.md).
+optional command that prints, as JSON, what the logs do not say (`salle.complement: { commande: "…" }`). A wrong value is an error that names
+the key, shown on the page: the room then runs without its configuration. Detail: [salle](salle.md).

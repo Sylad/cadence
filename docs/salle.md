@@ -200,10 +200,13 @@ not it ends in `-AUTO` (`INTÉGRÉ-AUTO`, `LIVRÉ-AUTO`); `INTÉGRÉ-ÉCHEC` is 
 | `depuis` | the time of the first line read |
 
 The verdict of a `REVUE` is read at the start of its text, or right after `(branch sha) :`; « indécis » is not « conforme », and a
-line without a verdict there is out of `premierCoup`. A `LIVRÉ` line names its project by its lot, or by its first word when that is a
-project of the folder; when none of the day's `LIVRÉ` lines names one, `misEnLigne` and `enLigne` are `null`. `sha` is the only word of the line that looks
-like one (7 to 40 hexadecimal characters with letters and digits), cut to 9, else `null`. When a log is larger than the megabyte read, its first
-day is incomplete: it is `null`, and `parProjet.depuis` starts the day after.
+line without a verdict there is out of `premierCoup`. A `LIVRÉ` line names its project by its lot, or by its first word (after a declared
+machine) when that is a project of the folder; a `LIVRÉ` line of the day that names none makes `misEnLigne` `null`, and `enLigne` too when no
+other does. `sha` is the only word of the line that looks like one (7 to 40 hexadecimal characters with letters and digits), cut to 9, else `null`.
+When a log is larger than the megabyte read, its first
+day is incomplete: its lines leave the counts of that day, and `parProjet.depuis` starts the day after when that log writes `INTÉGRÉ` lines.
+When a declared source cannot be read, or gives only a part of the day, a 0 counted on the other ones is not measured: it is `null`, what they did
+count stays, and `integres` is never red while a source cannot be read.
 
 `integres`, `premierCoup`, `delai` and `attenteRelecture` also give `rouge` (true in the red zone) and `borne` (the thresholds applied), set by
 `salle.seuils`, whole numbers all optional:
@@ -217,7 +220,8 @@ day is incomplete: it is `null`, and `parProjet.depuis` starts the day after.
 | `delai` | 480 | this many minutes or more |
 | `attente` | 60 | this many minutes or more |
 
-A wrong value is refused naming the key (`cadence.yaml : salle.seuils.delai doit être un entier ≥ 1, pas 0`). The figures are counted again only
+A wrong value or an unknown key is an error that names it (`cadence.yaml : salle.seuils.delai doit être un entier ≥ 1, pas 0`): as for any error of
+`salle:`, the page shows it and the room runs without its configuration. The figures are counted again only
 when a source or the minute has changed. Tested by `test/salle-chiffres-l1298.test.ts`.
 
 ## Complement: `salle.complement`
@@ -233,8 +237,9 @@ when a source or the minute has changed. Tested by `test/salle-chiffres-l1298.te
 
 The view carries it as `complement`: `donnees` (the fields above), `lu` (when it was read), and `ecartes`, the fields of the wrong type,
 left out and named by their path (`machines.tour.prises : nombre attendu`); an unknown field is ignored. The command runs outside the
-server's thread, one at a time, at most every 30 s; after 20 s or 1 MB of output it is stopped with its children. When it fails or
-prints something else than a JSON object, the last good value stays with its time, and `echec` says why (`code 3 : …`, the last line of
+server's thread, one at a time, at most every 30 s; after 20 s or 1 MB of output it is stopped with its children, and it stops by
+itself a second later if the room was killed. When it fails or prints something else than a JSON object, the last good
+value stays with its time, and `echec` says why (`code 3 : …`, the last line of
 its error output). Without the key there is no `complement`. Tested by `test/salle-complement-l1298.test.ts`.
 
 ## A machine that cannot be read

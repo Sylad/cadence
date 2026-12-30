@@ -10,10 +10,14 @@ import type { ChiffresSalle, Evenement, MiseEnLigne } from './salle-types.js';
 
 export interface EntreesChiffres {
   lectures: readonly LectureSource[];
+  /** Combien de sources déclarées ne se lisent pas : ce qu'elles disent manque, un 0 des autres n'est alors pas mesuré. */
+  illisibles?: number;
   maintenant: Date;
   /** Les projets du dossier et leurs worktrees : une ligne d'un worktree compte pour son projet (lotConnu), comme au fil. */
   connus: readonly string[];
   worktrees?: ReadonlyMap<string, string>;
+  /** Les machines déclarées : une ligne sans lot peut nommer la sienne avant son projet (« LIVRÉ tour alpha 1a2b3c4 »). */
+  machines?: readonly string[];
   seuils?: SeuilsSalle;
 }
 
@@ -37,8 +41,7 @@ function mediane(valeurs: number[]): number | null {
  * false : non conforme ou indécis ; null : rien de lisible à cette place (le reste de la ligne n'est pas interprété).
  */
 function verdictConforme(texte: string): boolean | null {
-  const suite = texte.startsWith('(') ? texte.slice(texte.indexOf(')') + 1).trimStart() : `:${texte}`;
-  const verdict = suite.startsWith(':') ? suite.slice(1).trimStart() : '';
+  const verdict = texte.replace(/^\(\S+ [0-9a-f]{7,40}\) ?:? ?/, ''); // une branche n'a pas d'espace, mais peut avoir des parenthèses : « feat(x) »
   if (conforme(verdict)) return true;
   return nonConforme(verdict) || /^ind[ée]cis/i.test(verdict) ? false : null;
 }
@@ -49,33 +52,44 @@ function shaDe(texte: string): string | null {
   return shas.length === 1 ? shas[0]!.slice(0, 9) : null;
 }
 
-/** Le projet d'une ligne : celui de son lot ; sans lot, le premier mot du texte s'il est un projet du dossier (« LIVRÉ alpha 1a2b3c4 ») ; sinon null. */
-function projetDe(e: Evenement, connus: readonly string[]): string | null {
+/** Le projet d'une ligne : celui de son lot ; sans lot, le premier mot du texte (après une machine déclarée) s'il est un projet du dossier ; sinon null. */
+function projetDe(e: Evenement, o: EntreesChiffres): string | null {
   if (e.lot) return e.lot.split(':')[0]!;
-  const mot = e.texte.split(/\s+/)[0]!;
-  return connus.includes(mot) ? mot : null;
+  const mots = e.texte.split(/[\s:]+/), mot = mots[o.machines?.includes(mots[0]!) ? 1 : 0] ?? '';
+  return o.connus.includes(mot) ? mot : null;
 }
 
+const mesure = (e: Evenement) => !e.panne && !e.heureSeule;
+
 /** Les lignes qui comptent, chacune une fois, dans l'ordre du temps (à la même minute, l'ordre du journal), jusqu'à la fin d'aujourd'hui. */
-function lignesComptees(o: EntreesChiffres, aujourdhui: Day): Ligne[] {
-  const evs = o.lectures.flatMap((s) => s.evs).filter((e) => !e.panne && !e.heureSeule);
-  return dedoublonner(evs.map((e) => (e.lot ? { ...e, lot: lotConnu(e.lot, o.connus, o.worktrees) } : e)))
+function lignesComptees(evs: Evenement[], o: EntreesChiffres, aujourdhui: Day): Ligne[] {
+  return dedoublonner(evs.filter(mesure).map((e) => (e.lot ? { ...e, lot: lotConnu(e.lot, o.connus, o.worktrees) } : e)))
     .map((e) => ({ e, t: Date.parse(e.heure), jour: toDay(new Date(e.heure)) }))
     .filter((l) => l.jour <= aujourdhui)
     .sort((a, b) => a.t - b.t);
 }
 
-/** Le premier jour lu en entier : une source lue à partir de son milieu (plus de 1 Mio) a perdu le début de son plus vieux jour. */
-function premierJourEntier(lectures: readonly LectureSource[], lignes: Ligne[]): Day | null {
-  let premier = lignes[0]?.jour ?? null;
-  for (const s of lectures) {
-    if (!s.tronque) continue;
-    const heures = s.evs.filter((e) => !e.panne && !e.heureSeule).map((e) => Date.parse(e.heure));
-    if (!heures.length) continue;
-    const entier = addDays(toDay(new Date(heures.reduce((a, b) => Math.min(a, b)))), 1);
-    if (premier === null || entier > premier) premier = entier;
-  }
-  return premier;
+/**
+ * Le premier jour qu'une source donne en entier : null quand elle est lue depuis son début. Lue à partir de son milieu (plus de 1 Mio), elle a perdu
+ * le début de son plus vieux jour ; sans une ligne datée, aucun jour n'est entier.
+ */
+function premierJourEntier(s: LectureSource): Day | null {
+  if (!s.tronque) return null;
+  const premiere = s.evs.filter(mesure).reduce((min, e) => Math.min(min, Date.parse(e.heure)), Infinity);
+  return premiere === Infinity ? '9999-12-31' as Day : addDays(toDay(new Date(premiere)), 1);
+}
+
+/** Les sources avec leur premier jour entier, et les lignes de leurs seuls jours entiers : une source lue en partie ne retire rien aux autres. */
+function joursEntiers(o: EntreesChiffres, aujourdhui: Day) {
+  const sources = o.lectures.map((s) => ({ evs: s.evs, entier: premierJourEntier(s) }));
+  const lignes = lignesComptees(sources.flatMap(({ evs, entier }) =>
+    (entier === null ? evs : evs.filter((e) => toDay(new Date(e.heure)) >= entier))), o, aujourdhui);
+  // une source lue en partie qui écrit des intégrations manque aux jours d'avant : ils ne sont pas mesurés, quoi qu'en disent les autres
+  const coupes = sources.flatMap(({ evs, entier }) => (entier !== null && evs.some(estIntegration) ? [entier] : []));
+  const premier = [...(lignes[0] ? [lignes[0].jour] : []), ...coupes].sort().at(-1) ?? null;
+  /** Une source manque, ou n'a pas `jour` en entier : un 0 de ce jour n'est pas mesuré. */
+  const incomplet = (jour: Day) => !!o.illisibles || sources.some(({ entier }) => entier !== null && entier > jour);
+  return { lignes, premier, incomplet };
 }
 
 /** Les lots distincts intégrés, par jour ; un jour lu sans intégration a un ensemble vide, un jour sans ligne n'a pas d'entrée. */
@@ -137,10 +151,10 @@ function attenteDe(lignes: Ligne[], maintenant: Date, s: SeuilsSalle): ChiffresS
 }
 
 /** La dernière livraison du jour de chaque projet, la plus récente d'abord ; null quand des lignes LIVRÉ existent sans qu'aucune nomme un projet. */
-function enLigneDe(duJour: Ligne[], connus: readonly string[]): MiseEnLigne[] | null {
-  const livrees = duJour.filter((l) => estLivraison(l.e)), parProjet = new Map<string, MiseEnLigne>();
+function enLigneDe(livrees: Ligne[], o: EntreesChiffres): MiseEnLigne[] | null {
+  const parProjet = new Map<string, MiseEnLigne>();
   for (const { e } of livrees) {
-    const projet = projetDe(e, connus);
+    const projet = projetDe(e, o);
     if (projet) parProjet.set(projet, { projet, heure: e.heure, sha: shaDe(e.texte) });
   }
   if (livrees.length && !parProjet.size) return null;
@@ -156,50 +170,73 @@ function parProjetDe(jours: Map<Day, Set<string>>, premier: Day | null, debut: D
     projets: [...n].map(([projet, k]) => ({ projet, n: k })).sort((a, b) => b.n - a.n || a.projet.localeCompare(b.projet)) };
 }
 
-/** Combien de lots intégrés aujourd'hui (null : aucune ligne), et le record ; rouge à partir de l'heure des seuils seulement. */
-function integresDe(n: number | null, record: { n: number; jour: Day } | null, heure: number, s: SeuilsSalle): ChiffresSalle['integres'] {
-  const rouge = n !== null && record !== null && heure >= s.integresDes && 100 * n < s.integres * record.n;
+/** Combien de lots intégrés aujourd'hui (null : aucune ligne), et le record ; rouge à partir de l'heure des seuils, et si toutes les sources se lisent. */
+function integresDe(n: number | null, record: { n: number; jour: Day } | null, o: EntreesChiffres, s: SeuilsSalle): ChiffresSalle['integres'] {
+  const rouge = n !== null && record !== null && !o.illisibles && o.maintenant.getHours() >= s.integresDes && 100 * n < s.integres * record.n;
   return { n, record, rouge, borne: { sousPourcentDuRecord: s.integres, desHeure: s.integresDes } };
 }
 
-/** Les étapes d'un jour qui a des lignes. */
-function etapesDe(duJour: Ligne[], integres: number | null, enLigne: MiseEnLigne[] | null): ChiffresSalle['etapes'] {
+/** Les étapes d'un jour qui a des lignes ; `misEnLigne` est null dès qu'une ligne LIVRÉ ne dit pas de quel projet : le compte n'est pas sûr. */
+function etapesDe(duJour: Ligne[], integres: number | null, o: EntreesChiffres): ChiffresSalle['etapes'] {
   const revues = duJour.filter((l) => estRevue(l.e)), conformes = revues.filter((l) => verdictConforme(l.e.texte) === true).length;
-  return { lances: duJour.filter((l) => estLance(l.e)).length, relus: revues.length, conformes, integres, misEnLigne: enLigne?.length ?? null,
-    renvois: revues.length - conformes };
+  const livres = duJour.filter((l) => estLivraison(l.e)).map((l) => projetDe(l.e, o));
+  return { lances: duJour.filter((l) => estLance(l.e)).length, relus: revues.length, conformes, integres,
+    misEnLigne: livres.includes(null) ? null : new Set(livres).size, renvois: revues.length - conformes };
+}
+
+const sansZero = <T>(v: T): T | null => (v === 0 ? null : v);
+
+/** Une source manque ou n'est lue qu'en partie : un 0 compté sur les autres n'est pas mesuré, il devient null ; ce qu'elles ont compté reste. */
+function sansFauxZero(c: ChiffresSalle, manque: { toujours: boolean; aujourdhui: boolean; hier: boolean }): ChiffresSalle {
+  const r = { ...c };
+  if (manque.hier) r.attenteRelecture = { ...c.attenteRelecture, relectures: sansZero(c.attenteRelecture.relectures) };
+  if (manque.aujourdhui) {
+    r.etapes = { ...Object.fromEntries(Object.entries(c.etapes).map(([k, n]) => [k, sansZero(n)])) as ChiffresSalle['etapes'], integres: c.etapes.integres };
+    if (!c.premierCoup.sur) r.premierCoup = { ...c.premierCoup, n: null, sur: null };
+    r.delai = { ...c.delai, lots: sansZero(c.delai.lots) };
+    if (!c.enLigne?.length) r.enLigne = null;
+  }
+  if (!manque.toujours) return r;
+  r.integres = { ...c.integres, n: sansZero(c.integres.n), record: c.integres.record?.n ? c.integres.record : null };
+  r.etapes = { ...r.etapes, integres: sansZero(c.etapes.integres) };
+  r.parJour = c.parJour.map((j) => ({ ...j, n: sansZero(j.n) }));
+  if (!c.parProjet.projets?.length) r.parProjet = { depuis: null, projets: null };
+  return r;
 }
 
 /** Les chiffres de la salle à `maintenant` (docs/salle.md, « Figures ») ; le jour est le jour local. */
 export function chiffresDeLaSalle(o: EntreesChiffres): ChiffresSalle {
-  const s = o.seuils ?? SEUILS_DEFAUT, aujourdhui = toDay(o.maintenant), lignes = lignesComptees(o, aujourdhui);
-  const premier = premierJourEntier(o.lectures, lignes), jours = lotsParJour(lignes, premier), debut = addDays(aujourdhui, 1 - JOURS);
+  const s = o.seuils ?? SEUILS_DEFAUT, aujourdhui = toDay(o.maintenant), lues = lignesComptees(o.lectures.flatMap((x) => x.evs), o, aujourdhui);
+  const { lignes, premier, incomplet } = joursEntiers(o, aujourdhui), jours = lotsParJour(lignes, premier), debut = addDays(aujourdhui, 1 - JOURS);
   const lots = jours.get(aujourdhui), n = lots?.size ?? null;
   const duJour = lots ? lignes.filter((l) => l.jour === aujourdhui) : [];
-  const enLigne = lots ? enLigneDe(duJour, o.connus) : null;
-  return {
-    depuis: lignes[0]?.e.heure ?? null,
-    integres: integresDe(n, recordDe(jours, aujourdhui), o.maintenant.getHours(), s),
-    premierCoup: lots ? premierCoupDe(lignes, lots, s)
+  return sansFauxZero({
+    depuis: lues[0]?.e.heure ?? null,
+    integres: integresDe(n, recordDe(jours, aujourdhui), o, s),
+    premierCoup: lots ? premierCoupDe(lues, lots, s)
       : { n: null, sur: null, pourcent: null, rouge: false, borne: { sousPourcent: s.premierCoup, desLots: s.premierCoupDes } },
-    delai: lots ? delaiDe(lignes, duJour, lots, s) : { minutes: null, lots: null, rouge: false, borne: { desMinutes: s.delai } },
-    attenteRelecture: attenteDe(lignes, o.maintenant, s),
-    etapes: lots ? etapesDe(duJour, n, enLigne)
+    delai: lots ? delaiDe(lues, duJour, lots, s) : { minutes: null, lots: null, rouge: false, borne: { desMinutes: s.delai } },
+    attenteRelecture: attenteDe(lues, o.maintenant, s),
+    etapes: lots ? etapesDe(duJour, n, o)
       : { lances: null, relus: null, conformes: null, integres: null, misEnLigne: null, renvois: null },
     parJour: Array.from({ length: JOURS }, (_, i) => ({ jour: addDays(debut, i), n: jours.get(addDays(debut, i))?.size ?? null })),
     parProjet: parProjetDe(jours, premier, debut),
-    enLigne,
-  };
+    enLigne: lots ? enLigneDe(duJour.filter((l) => estLivraison(l.e)), o) : null,
+  }, { toujours: !!o.illisibles, aujourdhui: incomplet(aujourdhui), hier: incomplet(addDays(aujourdhui, -1)) });
 }
 
+/** Un fichier inchangé : le même tableau, ou la même clé (un fichier daté du futur est relu à chaque fois, salle-sources.ts). */
+const memeLecture = (a: LectureSource, b: LectureSource) => a.evs === b.evs || (a.cle !== undefined && a.cle === b.cle);
+
 /**
- * Les chiffres gardés d'une lecture à l'autre : recomptés seulement quand une source a changé (salle-sources.ts rend le même tableau pour un fichier
- * inchangé) ou quand la minute a changé. Un worktree ou un projet neuf est donc pris en compte à la minute suivante.
+ * Les chiffres gardés d'une lecture à l'autre : recomptés seulement quand une source a changé (memeLecture ; une source qui devient illisible n'a plus de
+ * lecture) ou quand la minute a changé. Un worktree ou un projet neuf est donc pris en compte à la minute suivante.
  */
 export function suiviDesChiffres(): (o: EntreesChiffres) => ChiffresSalle {
   let minute = NaN, lues: readonly LectureSource[] = [], gardes: ChiffresSalle | null = null;
   return (o) => {
     const m = Math.floor(o.maintenant.getTime() / MINUTE_MS);
-    const pareil = m === minute && lues.length === o.lectures.length && lues.every((s, i) => s.evs === o.lectures[i]!.evs);
+    const pareil = m === minute && lues.length === o.lectures.length && lues.every((s, i) => memeLecture(s, o.lectures[i]!));
     if (gardes && pareil) return gardes;
     minute = m; lues = o.lectures;
     gardes = chiffresDeLaSalle(o);

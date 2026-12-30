@@ -1,12 +1,14 @@
 // L1298 (D-134) : le complément facultatif de la salle, imprimé par la commande de `salle.complement` (salle-complement.ts). Le JSON d'essai est
 // celui de la demande du lot L1298, clé par clé ; les commandes sont de vrais processus lancés par `sh -c`, comme en service.
 process.env.TZ = 'Europe/Paris';
+import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { lireComplement, lireComplementParCommande } from '../src/salle/salle-complement.js';
+import { bornee, lireComplement, lireComplementParCommande, suiviDuComplement } from '../src/salle/salle-complement.js';
 import { lireSalle, type ConfigSalle } from '../src/salle/salle-config.js';
 import { sansHeure, serveurSalle } from '../src/salle/salle-serveur.js';
+import type { VueSalle } from '../src/salle/salle-types.js';
 import { tempDir } from './helpers.js';
 
 const BON = { machines: { tour: { prises: 3, places: 3, temperature: 86, ecartee: 'trop chaude' } }, suivre: [{ titre: 'Tri', lot: 'alpha:L1', etat: 'en relecture' }],
@@ -54,6 +56,7 @@ describe('L1298 : le JSON du complément', () => {
   });
 });
 
+const mort = (pid: number) => { try { return /^State:\s+Z/m.test(readFileSync(`/proc/${pid}/status`, 'utf8')); } catch { return true; } };
 describe('L1298 : la commande du complément', () => {
   const lancer = (commande: string, delaiMs = 20_000, signal = new AbortController().signal) => lireComplementParCommande(commande, process.env, signal, delaiMs);
   it('rend la sortie de la commande', async () => { expect(await lancer(`printf '%s' '${JSON.stringify(BON)}'`)).toBe(JSON.stringify(BON)); });
@@ -65,7 +68,7 @@ describe('L1298 : la commande du complément', () => {
     const f = join(realpathSync(tempDir()), 'pid');
     await expect(lancer(`sleep 60 & echo $! > ${f}; wait`, 300)).rejects.toThrow('pas de réponse en 0,3 s');
     const pid = Number(readFileSync(f, 'utf8'));
-    await expect.poll(() => { try { return /^State:\s+Z/m.test(readFileSync(`/proc/${pid}/status`, 'utf8')); } catch { return true; } }).toBe(true);
+    await expect.poll(() => mort(pid)).toBe(true);
   });
   it('un fils laissé en arrière-plan ne retient pas la réponse', async () => {
     // sans la garde, la réponse attendrait la fin du fils : le délai tomberait avant elle
@@ -75,6 +78,13 @@ describe('L1298 : la commande du complément', () => {
     const ctl = new AbortController(), p = lancer('sleep 60', 20_000, ctl.signal);
     ctl.abort();
     await expect(p).rejects.toThrow('arrêtée');
+  });
+  it('salle tuée net : la commande et ses fils s’arrêtent seuls', async () => {
+    // lancée comme la salle la lance, mais sans personne pour l'arrêter au délai
+    const f = join(realpathSync(tempDir()), 'pid'), fils = spawn('sh', bornee(`sleep 60 & echo $! > ${f}; wait`, 100), { detached: true, stdio: 'ignore' });
+    const signal = await new Promise((ok) => fils.once('exit', (_, par) => ok(par)));
+    expect(signal).toBe('SIGKILL');
+    await expect.poll(() => mort(Number(readFileSync(f, 'utf8')))).toBe(true);
   });
   it('une sortie sans fin est coupée', async () => { await expect(lancer('yes')).rejects.toThrow('plus de 1 Mo'); });
 });
@@ -126,6 +136,37 @@ describe('L1298 : le complément dans la vue', () => {
     await voir(a('10:00:00'));
     const avant = sansHeure(s.relire());
     await voir(a('10:01:00'));
+    expect(sansHeure(s.relire())).toBe(avant);
+    await voir(a('10:02:00'));
+    expect(sansHeure(s.relire())).not.toBe(avant);
+  });
+  it('le même échec sous un autre pid ne recompose pas la vue ; un autre échec, si', async () => {
+    let n = 0, t = a('10:00:00');
+    const suite = ['code 3 : pid 12', 'code 3 : pid 345', 'code 3 : disque plein'];
+    const suivi = suiviDuComplement({ commande: 'etat', lire: async () => { throw new Error(suite.shift()); }, env: {}, maintenant: () => t, recomposer: () => { n++; }, estFerme: () => false });
+    const comptes: number[] = [];
+    for (const h of ['10:00:00', '10:00:31', '10:01:02']) { t = a(h); suivi.avec({} as VueSalle, t); await suivi.attendre(); comptes.push(n); }
+    expect(comptes).toEqual([1, 1, 2]);
+  });
+  it('relire la même valeur ne recompose pas la vue ; une valeur neuve, si', async () => {
+    const suite = ['{"reste":1}', '{"reste":1}', '{"reste":2}'];
+    let t = a('10:00:00'), n = 0;
+    const suivi = suiviDuComplement({ commande: 'etat', lire: async () => suite.shift()!, env: {}, maintenant: () => t, recomposer: () => { n++; }, estFerme: () => false });
+    const lire = async (d: Date) => { t = d; const v = suivi.avec({} as VueSalle, t); await suivi.attendre(); return v; };
+    await lire(t);
+    expect(n).toBe(1);
+    await lire(a('10:00:30'));
+    expect(n).toBe(1);
+    expect(suivi.avec({} as VueSalle, t).complement!.lu).toBe(a('10:00:30').toISOString()); // l'heure de lecture suit quand même
+    await lire(a('10:01:00'));
+    expect(n).toBe(2);
+  });
+  it('un échec qui ne varie que par ses nombres (pid, heure) ne pousse rien de plus', async () => {
+    const suite = ['code 1 : pid 4312 perdu', 'code 1 : pid 4377 perdu', 'code 1 : base fermée'];
+    const { s, voir } = salle(() => Promise.reject(new Error(suite.shift())));
+    await voir(a('10:00:00'));
+    const avant = sansHeure(s.relire());
+    expect((await voir(a('10:01:00')))!.echec).toContain('4377');
     expect(sansHeure(s.relire())).toBe(avant);
     await voir(a('10:02:00'));
     expect(sansHeure(s.relire())).not.toBe(avant);

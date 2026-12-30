@@ -241,8 +241,11 @@ function finDe(fichier: string, etat: Stats): { texte: string; modifie: Date; tr
  */
 export type SourcesLues = Map<string, LectureSource & { cle: string }>;
 
-/** Les lignes lues d'une source ; `tronque` : le fichier dépasse FIN_JOURNAL, ses premières lignes n'ont pas été lues. */
-export interface LectureSource { evs: Evenement[]; tronque: boolean }
+/**
+ * Les lignes lues d'une source ; `tronque` : le fichier dépasse FIN_JOURNAL, ses premières lignes n'ont pas été lues ;
+ * `cle` : l'inode, la taille et la date du fichier, la même d'une lecture à l'autre quand il n'a pas changé.
+ */
+export interface LectureSource { evs: Evenement[]; tronque: boolean; cle?: string }
 
 function lireUneSource(s: SourceConfig, maintenant: Date, lues?: SourcesLues): LectureSource {
   const etat = statSync(s.fichier), source = s.nom ?? 'moteur', ou = `${source}\t${s.fichier}`, cle = `${etat.ino}:${etat.size}:${etat.mtimeMs}`;

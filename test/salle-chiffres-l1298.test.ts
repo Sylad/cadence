@@ -2,7 +2,7 @@
 // Les lignes ont les formes du vrai journal d'un moteur, test/fixtures/salle-11-12/moteur.log (11-12, 07:31 à 09:06, anonymisé) : ce journal est
 // rejoué tel quel plus bas ; le journal figé reprend ses formes (verdict après « (branche sha) : », INTÉGRÉ-AUTO, « FINI <machine> <lot> »).
 process.env.TZ = 'Europe/Paris';
-import { appendFileSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { chiffresDeLaSalle, type EntreesChiffres } from '../src/salle/salle-chiffres.js';
@@ -84,8 +84,10 @@ describe('L1298 : les chiffres d’un journal figé, comptés à la main', () =>
   });
 });
 
+/** Tous les nombres d'une valeur, bornes des seuils exceptées. */
+const nombres = (v: unknown): number[] => (typeof v === 'number' ? [v] : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => (k === 'borne' ? [] : nombres(x))) : []);
+
 describe('L1298 : rien de mesuré n’est null, jamais 0 ni NaN', () => {
-  const nombres = (v: unknown): number[] => (typeof v === 'number' ? [v] : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => (k === 'borne' ? [] : nombres(x))) : []);
   it.each([['aucune source', { lectures: [], maintenant: T, connus: [] }], ['source vide', { lectures: [{ evs: [], tronque: false }], maintenant: T, connus: [] }]])('%s', (_, e) => {
     const c = chiffresDeLaSalle(e);
     expect(nombres(c)).toEqual([]);
@@ -174,10 +176,60 @@ describe('L1298 : les bords', () => {
     expect(chiffres(t, { connus: ['alpha'] })).toMatchObject({ etapes: { misEnLigne: 1 }, enLigne: [{ projet: 'alpha', sha: '1a2b3c4d5' }] });
     expect(chiffres(t, { connus: ['alp'] })).toMatchObject({ etapes: { misEnLigne: null }, enLigne: null });
   });
+  it.each(['LIVRÉ tour alpha 1a2b3c4d5', 'LIVRÉ alpha: en ligne 1a2b3c4d5', 'LIVRÉ alpha : en ligne 1a2b3c4d5'])('« %s » : le projet, après sa machine ou avant deux points', (t) => {
+    expect(chiffres(l(`2026-12-30 09:00 ${t}`), { connus: ['alpha'], machines: ['tour'] }).enLigne).toMatchObject([{ projet: 'alpha', sha: '1a2b3c4d5' }]);
+    expect(chiffres(l('2026-12-30 09:00 LIVRÉ avec alpha 1a2b3c4d5'), { connus: ['alpha'], machines: ['tour'] }).enLigne).toBeNull(); // « avec » n'est pas une machine
+  });
+  it('des lignes LIVRÉ dont une sans projet connu : la liste rend les autres, le compte est inconnu', () => {
+    const c = chiffres(l('2026-12-30 09:00 LIVRÉ alpha 1a2b3c4d5', '2026-12-30 09:01 LIVRÉ zeta 2a2b3c4d5'), { connus: ['alpha'] });
+    expect(c.enLigne).toHaveLength(1);
+    expect(c.etapes.misEnLigne).toBeNull();
+  });
   it.each([['sur main 1a2b3c4d5', '1a2b3c4d5'], ['1a2b3c4d5.', '1a2b3c4d5'], ['1a2b3c4d5 puis 2a2b3c4d5', null], ['le 20261230', null], ['effacee', null]])(
     'le sha d’une livraison est le seul mot qui en a la forme : « %s » → %s', (texte, sha) => {
       expect(chiffres(l(`2026-12-30 09:00 LIVRÉ a:L1 : ${texte}`)).enLigne![0]!.sha).toBe(sha);
     });
+});
+
+// Relecture du lot : plusieurs sources, dont une qui manque ou n'est lue qu'en partie.
+describe('L1298 : une source illisible ou lue en partie', () => {
+  const evs = (t: string) => lireJournal(t, { maintenant: T });
+  const petite = l('2026-12-29 10:00 ETAPE tour alpha:9 pré-lecture', '2026-12-30 10:00 ETAPE tour alpha:9 pré-lecture');
+  it('une source déclarée illisible : un 0 des autres n’est pas mesuré, il est null ; ce qu’elles comptent reste', () => {
+    const c = chiffres(petite, { illisibles: 1 });
+    expect(nombres(c)).toEqual([]);
+    expect(c.integres.record).toBeNull();
+    expect([c.enLigne, c.parProjet.projets]).toEqual([null, null]);
+    expect(chiffres(petite).integres).toMatchObject({ n: 0, record: { n: 0 } }); // toutes lues : 0 est mesuré
+    expect(chiffres(l(...integres('2026-12-30', 2)), { illisibles: 1 })).toMatchObject({ integres: { n: 2 }, etapes: { integres: 2, lances: null } });
+  });
+  it('une source illisible : un compte partiel sous le record n’est pas une zone rouge', () => {
+    const t = l(...integres('2026-12-29', 20), ...integres('2026-12-30', 1));
+    expect(chiffres(t).integres.rouge).toBe(true);
+    expect(chiffres(t, { illisibles: 1 }).integres.rouge).toBe(false);
+  });
+  it('une source tronquée sans une seule ligne datée : aucun de ses jours n’est entier, un 0 des autres est null', () => {
+    const c = chiffresDeLaSalle({ lectures: [{ evs: evs(petite), tronque: false }, { evs: [], tronque: true }], maintenant: T, connus: [] });
+    expect([c.etapes.lances, c.etapes.relus, c.integres.n]).toEqual([null, null, 0]); // sans intégration lue, elle ne retire rien aux intégrations
+  });
+  it('une source tronquée : les lignes de son jour incomplet ne font pas un compte partiel', () => {
+    const lances = (tronque: boolean) => chiffresDeLaSalle({ lectures: [{ evs: evs(petite), tronque: false }, { evs: evs(l('2026-12-30 08:00 LANCÉ tour alpha:L1')), tronque }],
+      maintenant: T, connus: [] }).etapes.lances;
+    expect([lances(false), lances(true)]).toEqual([1, null]);
+  });
+  it('une source annexe tronquée, sans intégration, ne retire rien aux jours du moteur', () => {
+    const moteur = { evs: evs(l(...integres('2026-12-28', 3), ...integres('2026-12-29', 3), ...integres('2026-12-30', 3))), tronque: false };
+    const seul = chiffresDeLaSalle({ lectures: [moteur], maintenant: T, connus: [] });
+    const c = chiffresDeLaSalle({ lectures: [moteur, { evs: evs(l('2026-12-30 08:00 ETAPE tour alpha:9 pré-lecture')), tronque: true }], maintenant: T, connus: [] });
+    expect([c.integres, c.parJour, c.parProjet]).toEqual([seul.integres, seul.parJour, seul.parProjet]);
+    expect(c.etapes).toEqual({ lances: null, relus: null, conformes: null, integres: 3, misEnLigne: null, renvois: null }); // son jour lu en partie : un 0 n'est pas sûr
+  });
+  it('une source tronquée qui intègre, elle, coupe les jours qu’elle n’a pas en entier', () => {
+    const c = chiffresDeLaSalle({ lectures: [{ evs: evs(l(...integres('2026-12-28', 3), ...integres('2026-12-30', 3))), tronque: false },
+      { evs: evs(l(...integres('2026-12-28', 1, 'beta'), ...integres('2026-12-29', 1, 'beta'))), tronque: true }], maintenant: T, connus: [] });
+    expect(c.parJour.slice(-3).map((j) => j.n)).toEqual([null, 1, 3]);
+    expect(c.parProjet.depuis).toBe('2026-12-29');
+  });
 });
 
 describe('L1298 : le verdict se lit à sa place', () => {
@@ -186,6 +238,7 @@ describe('L1298 : le verdict se lit à sa place', () => {
     [': conforme → f.md', 1, 1], ['(tour/L1 d4b45c23b) : conforme → f.md', 1, 1], [': conforme : revue auto a047413ad → f.md', 1, 1],
     [': non conforme → conforme.md', 0, 1], [': non conforme (second avis) → f.md', 0, 1], ['(tour/conforme d4b45c23b) : non conforme → f.md', 0, 1],
     [': indécis (rien de conforme) → f.md', 0, 1],
+    ['(feat(x) d4b45c23b) : conforme → f.md', 1, 1], ['(cadence/x d4b45c23b) conforme → f.md', 1, 1], ['(feat(conforme) d4b45c23b) : non conforme → f.md', 0, 1],
     [': relu, tout est conforme', 0, 0], ['(tour/L1 d4b45c23b) sans verdict', 0, 0],
   ])('« REVUE a:L1 %s » : %i sur %i', (texte, n, sur) => { expect(premier(texte)).toMatchObject({ n, sur }); });
 });
@@ -240,6 +293,9 @@ describe('L1298 : les zones rouges', () => {
     [{ premierCoup: 4.5 }, 'premierCoup'], [{ premierCoupDes: 0 }, 'premierCoupDes']])('valeur invalide %j : l’erreur nomme la clé', (seuils, cle) => {
     expect(() => lireSalle({ salle: { seuils } }, 'c.yaml')).toThrow(`c.yaml : salle.seuils.${cle} doit être un entier`);
   });
+  it('clé inconnue sous salle.seuils (faute de frappe) : refusée en la nommant', () => {
+    expect(() => lireSalle({ salle: { seuils: { delais: 90 } } }, 'c.yaml')).toThrow('c.yaml : salle.seuils.delais : clé inconnue');
+  });
   it('salle.seuils qui n’est pas une table : refusé', () => {
     expect(() => lireSalle({ salle: { seuils: 10 } }, 'c.yaml')).toThrow('c.yaml : salle.seuils doit être une table');
   });
@@ -268,6 +324,7 @@ function surDisque(texte: string, modifie = new Date('2026-12-30T12:00:00')) {
   return f;
 }
 
+const petiteSource = l('2026-12-30 10:00 ETAPE tour alpha:9 pré-lecture');
 describe('L1298 : les lignes entières et le serveur', () => {
   it('les lignes de plus de 24 h servent aux chiffres, jamais au fil', () => {
     const f = surDisque(l(...integres('2026-12-20', 1), ...integres('2026-12-30', 1)));
@@ -305,9 +362,28 @@ describe('L1298 : les lignes entières et le serveur', () => {
     utimesSync(f, new Date('2026-12-30T13:00:00'), new Date('2026-12-30T13:00:00'));
     expect(voir(new Date('2026-12-30T15:01:02')).chiffres!.integres.n).toBe(5);
   });
+  it('un fichier daté du futur, relu à chaque fois, ne fait pas recompter dans la même minute', () => {
+    const voir = salle(surDisque(FIGE, new Date('2026-12-30T18:00:00')));
+    expect(voir(new Date('2026-12-30T15:00:02')).chiffres).toBe(voir(new Date('2026-12-30T15:00:01')).chiffres);
+  });
+  it('une source qui devient illisible change les chiffres dans la même minute', () => {
+    const f = surDisque(petiteSource), sources = [{ fichier: f }, { fichier: `${f}.bis` }];
+    writeFileSync(`${f}.bis`, petiteSource);
+    const voir = salle(f, { sources });
+    expect(voir(T).chiffres!.integres.n).toBe(0);
+    rmSync(`${f}.bis`);
+    expect(voir(T).chiffres!.integres.n).toBeNull();
+  });
   it('la minute qui passe sans rien de neuf ne change pas la vue poussée à la page', () => {
     const voir = salle(surDisque(FIGE));
     expect(sansHeure(voir(new Date('2026-12-30T15:02:00')))).toBe(sansHeure(voir(T)));
+  });
+  it('une machine de la config, en tête d’une ligne LIVRÉ, n’est pas prise pour le projet', () => {
+    const f = surDisque('2026-12-30 09:00 LIVRÉ tour alpha 1a2b3c4d5\n');
+    const s = serveurSalle({ config: { machines: [{ nom: 'tour', lire: 'local' }], sources: [{ fichier: f }], bloqueApresMin: 20, port: 0, fichier: null } as unknown as ConfigSalle,
+      dossiers: [], projets: ['/x/alpha'], env: {}, maintenant: () => T, compterCommits: async () => 0 });
+    fermer.push(s.fermer);
+    expect(s.relire().chiffres!.enLigne).toMatchObject([{ projet: 'alpha', sha: '1a2b3c4d5' }]);
   });
   it('les seuils de la config arrivent jusqu’à la vue', () => {
     const seuils = lireSalle({ salle: { seuils: { delai: 100 } } }, 'c.yaml').seuils!;

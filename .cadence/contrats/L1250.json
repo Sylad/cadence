@@ -1,0 +1,769 @@
+{
+  "lot": "L1250",
+  "consigne": "Avant de finir, écris pour CHAQUE point son champ \"rendu\" dans .cadence/contrats/L1250.json, puis commite ce fichier :\n- fait : {\"fait\": true, \"preuve\": \"chemin/du/fichier:ligne\"} — un fichier commité qui le prouve (un test de préférence), la ligne est facultative ;\n- non fait : {\"fait\": false, \"raison\": \"pourquoi\"}.\nNe change ni \"demande\", ni \"n\", ni \"texte\", ni \"source\", ni \"ou\", ni \"citation\", ne retire aucun point. Un point sans rendu valable rend le run « contrat incomplet » : ni intégré, ni fini.",
+  "demande": "Lot L1250 : La passe précédente n'est pas sur main : elle est jointe en patch tmp/patchs/cadence-L1250.patch — l'appliquer d'abord (git am --3way), puis : corriger le seul DÉFAUT 1 : quand la commande etat d'une machine échoue, le mur de quota déjà noté reste en vigueur jusqu'à son heure (inconnu n'est pas vide), avec le scénario de la revue comme test. DÉFAUTS 2 et 3 : hors du lot sur décision du lead (machines à commande etat = lot à part) ; dire dans docs/ en une phrase que la relecture avant chaque lancement et les seuils à la reprise valent pour les machines « etat: registre ». Revue : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1250.md (hors du dépôt, lecture permise) ; rien d'autre de cette revue n'est à corriger. Le plus petit changement qui corrige, tests ciblés seulement. (lire en entier le lot au plan, ses notes et précisions comprises) Avant de rendre : (1) les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI), citée dans le test ; (1 bis) Capture de preuve d'un écran : la donnée de ce qui est montré doit se voir (une couche cochée est dessinée sur la carte, jamais une légende seule sur une carte vide) ; si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier ; (2) aucun état déduit d'un texte libre par motif : lire un champ fixe, sinon dire inconnu ; (3) relire l'état juste avant d'écrire ; (4) jouer la commande que chaque message conseille ; (5) s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas : finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> » ; (6) une preuve de durée tient en 3 tirages avant et 3 après, une seule version de node, sans charge fabriquée et en 15 min au plus au total : la machine est partagée, écris la charge à côté du chiffre ; un test déjà vert dont le code n'a pas changé ne se rejoue pas ; (7) la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture : la porte de fin la joue une fois, et te rend ses rouges ; pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent, et une suite entière seulement pour comprendre un rouge de la porte. Leçons de nos derniers refus, à contrôler une par une sur ton diff : (a) Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre ; (b) Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé et corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml) ; (c) Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant) et traiter tous les sites dans le même lot ; (d) Quand une valeur est lue avant d'agir (plan, tour, verdict, réglage), tester le cas où la source change entre la lecture et l'usage ; (e) Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée : il ne doit ni accuser une cause voisine ni se contredire ; (f) Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations et des formes voisines réelles, y compris en code en ligne ; (g) Pour toute clé de cache ou d'identité, chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune) et en faire un test ; (h) Rejouer chaque message de refus ou de remède dans un test : la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape ; (i) Avant de rendre, cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable : un critère sans code ni test sera refusé ; (j) Avant de rendre, citer pour chaque critère retiré de la note du lot la ligne du plan ou du brief du lead qui le retire ; sans cette ligne, garder le critère. Puis, une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose) avec la demande du lot et le diff à lire lui-même, sans ton résumé ; il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un) et rend chaque défaut avec une commande qui le montre. Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand, avec un test vu rouge puis vert (en correction de revue, les mineurs anciens restent laissés) ; une seule relecture. Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) ».",
+  "points": [
+    {
+      "n": 1,
+      "texte": "Appliquer d'abord le patch tmp/patchs/cadence-L1250.patch avec git am --3way, avant tout autre changement.",
+      "source": "demande",
+      "ou": "",
+      "citation": "l'appliquer d'abord (git am --3way)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 2,
+      "texte": "Corriger le DÉFAUT 1 de la revue, et lui seul.",
+      "source": "demande",
+      "ou": "",
+      "citation": "corriger le seul DÉFAUT 1",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 3,
+      "texte": "Quand la commande etat d'une machine échoue, le mur de quota déjà noté reste en vigueur.",
+      "source": "demande",
+      "ou": "",
+      "citation": "quand la commande etat d'une machine échoue, le mur de quota déjà noté reste en vigueur jusqu'à son heure",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 4,
+      "texte": "Le mur gardé malgré l'échec de etat ne vaut que jusqu'à son heure de remise à zéro, pas au-delà.",
+      "source": "demande",
+      "ou": "",
+      "citation": "jusqu'à son heure",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 5,
+      "texte": "Un état de machine inconnu (commande etat en échec) n'est pas traité comme une machine vide, sans run en attente.",
+      "source": "demande",
+      "ou": "",
+      "citation": "inconnu n'est pas vide",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 6,
+      "texte": "Le scénario du DÉFAUT 1 de la revue est rejoué dans un test.",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec le scénario de la revue comme test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 7,
+      "texte": "Ne pas corriger les DÉFAUTS 2 et 3 : ils sont hors du lot (machines à commande etat = lot à part).",
+      "source": "demande",
+      "ou": "",
+      "citation": "DÉFAUTS 2 et 3 : hors du lot sur décision du lead (machines à commande etat = lot à part)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 8,
+      "texte": "Écrire dans docs/, en une phrase, que la relecture avant chaque lancement vaut pour les machines « etat: registre ».",
+      "source": "demande",
+      "ou": "",
+      "citation": "dire dans docs/ en une phrase que la relecture avant chaque lancement et les seuils à la reprise valent pour les machines « etat: registre »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 9,
+      "texte": "Écrire dans docs/, dans cette même phrase, que les seuils à la reprise valent pour les machines « etat: registre ».",
+      "source": "demande",
+      "ou": "",
+      "citation": "les seuils à la reprise valent pour les machines « etat: registre »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 10,
+      "texte": "Ne rien corriger d'autre de la revue (le DÉFAUT 4, mineur, reste tel quel).",
+      "source": "demande",
+      "ou": "",
+      "citation": "rien d'autre de cette revue n'est à corriger",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 11,
+      "texte": "Faire le plus petit changement qui corrige.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Le plus petit changement qui corrige",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 12,
+      "texte": "N'écrire et ne jouer que des tests ciblés.",
+      "source": "demande",
+      "ou": "",
+      "citation": "tests ciblés seulement",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 13,
+      "texte": "Lire en entier le lot au plan, ses notes et précisions comprises.",
+      "source": "demande",
+      "ou": "",
+      "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 14,
+      "texte": "Les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI).",
+      "source": "demande",
+      "ou": "",
+      "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 15,
+      "texte": "La source réelle des données de test est citée dans le test.",
+      "source": "demande",
+      "ou": "",
+      "citation": "citée dans le test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 16,
+      "texte": "Dans une capture de preuve d'un écran, la donnée de ce qui est montré se voit (une couche cochée est dessinée sur la carte, jamais une légende seule sur une carte vide).",
+      "source": "demande",
+      "ou": "",
+      "citation": "la donnée de ce qui est montré doit se voir",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 17,
+      "texte": "Si la sonde ne sert pas la donnée de la capture, la servir depuis un vrai fichier.",
+      "source": "demande",
+      "ou": "",
+      "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 18,
+      "texte": "Aucun état n'est déduit d'un texte libre par motif : il se lit dans un champ fixe.",
+      "source": "demande",
+      "ou": "",
+      "citation": "aucun état déduit d'un texte libre par motif : lire un champ fixe",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 19,
+      "texte": "Sans champ fixe à lire, l'état est dit inconnu.",
+      "source": "demande",
+      "ou": "",
+      "citation": "sinon dire inconnu",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 20,
+      "texte": "Relire l'état juste avant d'écrire.",
+      "source": "demande",
+      "ou": "",
+      "citation": "relire l'état juste avant d'écrire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 21,
+      "texte": "Jouer la commande que chaque message conseille.",
+      "source": "demande",
+      "ou": "",
+      "citation": "jouer la commande que chaque message conseille",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 22,
+      "texte": "Ne pas contourner une décision du lead qui manque (plafond, choix non écrit, accord).",
+      "source": "demande",
+      "ou": "",
+      "citation": "ne la contourne pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 23,
+      "texte": "Si une décision du lead manque, finir le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> ».",
+      "source": "demande",
+      "ou": "",
+      "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 24,
+      "texte": "Une preuve de durée tient en 3 tirages avant et 3 après.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 25,
+      "texte": "Une preuve de durée se fait avec une seule version de node.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une seule version de node",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 26,
+      "texte": "Une preuve de durée se fait sans charge fabriquée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "sans charge fabriquée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 27,
+      "texte": "Une preuve de durée tient en 15 min au plus au total.",
+      "source": "demande",
+      "ou": "",
+      "citation": "en 15 min au plus au total",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 28,
+      "texte": "La charge de la machine partagée est écrite à côté du chiffre de durée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "écris la charge à côté du chiffre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 29,
+      "texte": "Un test déjà vert dont le code n'a pas changé ne se rejoue pas.",
+      "source": "demande",
+      "ou": "",
+      "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 30,
+      "texte": "La suite entière du projet ne se joue pas dans la session.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 31,
+      "texte": "La suite entière du projet ne se joue pas non plus par la relecture (sous-agent).",
+      "source": "demande",
+      "ou": "",
+      "citation": "ni par la relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 32,
+      "texte": "Pendant le lot, ne jouer que les tests des fichiers touchés et de ceux qui les importent.",
+      "source": "demande",
+      "ou": "",
+      "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 33,
+      "texte": "Une suite entière ne se joue que pour comprendre un rouge rendu par la porte de fin.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une suite entière seulement pour comprendre un rouge de la porte",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 34,
+      "texte": "Contrôler les leçons (a) à (j) une par une sur le diff.",
+      "source": "demande",
+      "ou": "",
+      "citation": "à contrôler une par une sur ton diff",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 35,
+      "texte": "Leçon (a) : essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 36,
+      "texte": "Leçon (b) : relire chaque doc, carte.md et aide CLI qui décrit le comportement changé (règle docs.sync de cadence.yaml).",
+      "source": "demande",
+      "ou": "",
+      "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 37,
+      "texte": "Leçon (b) : corriger toute phrase devenue fausse dans ces docs, carte.md et aide CLI avant de rendre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "corriger toute phrase devenue fausse avant de rendre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 38,
+      "texte": "Leçon (c) : avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant).",
+      "source": "demande",
+      "ou": "",
+      "citation": "grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 39,
+      "texte": "Leçon (c) : traiter tous les sites trouvés dans le même lot.",
+      "source": "demande",
+      "ou": "",
+      "citation": "traiter tous les sites dans le même lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 40,
+      "texte": "Leçon (d) : quand une valeur est lue avant d'agir, tester le cas où la source change entre la lecture et l'usage.",
+      "source": "demande",
+      "ou": "",
+      "citation": "tester le cas où la source change entre la lecture et l'usage",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 41,
+      "texte": "Leçon (e) : provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée ; il n'accuse pas une cause voisine et ne se contredit pas.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée : il ne doit ni accuser une cause voisine ni se contredire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 42,
+      "texte": "Leçon (f) : pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations et des formes voisines réelles, y compris en code en ligne.",
+      "source": "demande",
+      "ou": "",
+      "citation": "jouer deux reformulations et des formes voisines réelles, y compris en code en ligne",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 43,
+      "texte": "Leçon (g) : pour toute clé de cache ou d'identité, chercher deux entrées distinctes qui donnent la même clé et en faire un test.",
+      "source": "demande",
+      "ou": "",
+      "citation": "chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune) et en faire un test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 44,
+      "texte": "Leçon (h) : rejouer chaque message de refus ou de remède dans un test ; la commande citée marche telle quelle, options comprises, depuis le dossier où on la tape.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Rejouer chaque message de refus ou de remède dans un test : la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 45,
+      "texte": "Leçon (i) : avant de rendre, cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable (un critère sans code ni test sera refusé).",
+      "source": "demande",
+      "ou": "",
+      "citation": "cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 46,
+      "texte": "Leçon (j) : pour chaque critère retiré de la note du lot, citer la ligne du plan ou du brief du lead qui le retire ; sans cette ligne, garder le critère.",
+      "source": "demande",
+      "ou": "",
+      "citation": "citer pour chaque critère retiré de la note du lot la ligne du plan ou du brief du lead qui le retire ; sans cette ligne, garder le critère",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 47,
+      "texte": "Une fois les tests verts et avant de rendre, lancer un sous-agent neuf (outil Agent, general-purpose) pour une relecture dans la session.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 48,
+      "texte": "Le sous-agent reçoit la demande du lot et lit lui-même le diff, sans résumé de l'auteur.",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 49,
+      "texte": "Le sous-agent cherche ce qui casse : les points de contrôle de la demande et chaque critère du lot, un par un.",
+      "source": "demande",
+      "ou": "",
+      "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 50,
+      "texte": "Le sous-agent rend chaque défaut avec une commande qui le montre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "rend chaque défaut avec une commande qui le montre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 51,
+      "texte": "Corriger tout défaut montré par la relecture dans ce que ce run a écrit, petit ou grand.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 52,
+      "texte": "Chaque défaut corrigé après la relecture a un test vu rouge puis vert.",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec un test vu rouge puis vert",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 53,
+      "texte": "Les défauts mineurs anciens (non écrits par ce run) restent laissés.",
+      "source": "demande",
+      "ou": "",
+      "citation": "en correction de revue, les mineurs anciens restent laissés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 54,
+      "texte": "Une seule relecture par sous-agent.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une seule relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 55,
+      "texte": "Le dernier commit porte la ligne « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) ».",
+      "source": "demande",
+      "ou": "",
+      "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 56,
+      "texte": "Un run en attente de la remise à zéro (état quota) garde sa place.",
+      "source": "plan",
+      "ou": "title",
+      "citation": "zéro (état quota) garde sa place : cadence moteur passe ne le compte plus fini",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 57,
+      "texte": "cadence moteur passe ne compte plus fini un run en attente du quota.",
+      "source": "plan",
+      "ou": "title",
+      "citation": "cadence moteur passe ne le compte plus fini",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 58,
+      "texte": "cadence moteur passe ne tire aucun lot tant qu'un run du moteur attend le quota.",
+      "source": "plan",
+      "ou": "title",
+      "citation": "et ne tire aucun lot tant qu'un run du moteur attend le quota",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 59,
+      "texte": "Au-delà des places, les reprises se font une à la fois et les autres attendent.",
+      "source": "plan",
+      "ou": "title",
+      "citation": "au-delà des places, les autres attendent)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 60,
+      "texte": "Critère 1 : un run qui passe en attente de quota reste compté dans les places de sa machine pour cadence moteur passe, au registre.",
+      "source": "plan",
+      "ou": "note du 2026-12-18, critère (1)",
+      "citation": "remise à zéro ») reste compté dans les places de sa machine pour cadence",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 61,
+      "texte": "Critère 1 : ce run reste aussi compté dans les places pour --liste.",
+      "source": "plan",
+      "ou": "note du 2026-12-18, critère (1)",
+      "citation": "moteur passe (registre et --liste)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 62,
+      "texte": "Critère 2 : tant qu'un run du moteur attend le quota, la passe ne lance rien.",
+      "source": "plan",
+      "ou": "note du 2026-12-18, critère (2)",
+      "citation": "le quota, la passe ne lance rien",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 63,
+      "texte": "Critère 2 : la passe écrit au journal « quota : aucun lancement jusqu'à HH:MM ».",
+      "source": "plan",
+      "ou": "note du 2026-12-18, critère (2)",
+      "citation": "l'écrit au journal (« quota : aucun",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 64,
+      "texte": "Critère 3 : à la remise à zéro, les reprises ne dépassent pas les places.",
+      "source": "plan",
+      "ou": "note du 2026-12-18, critère (3)",
+      "citation": "dépassent pas places ni lancement.seuils",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 65,
+      "texte": "Critère 3 : à la remise à zéro, les reprises ne dépassent pas lancement.seuils.",
+      "source": "plan",
+      "ou": "note du 2026-12-18, critère (3)",
+      "citation": "ni lancement.seuils",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 66,
+      "texte": "Critère 3 : au-delà des places ou des seuils, les reprises attendent leur tour.",
+      "source": "plan",
+      "ou": "note du 2026-12-18, critère (3)",
+      "citation": "au-delà, elles attendent leur",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 67,
+      "texte": "Critère 4 : le cout_usd d'un run tué pendant l'attente ne reste pas à 0.",
+      "source": "plan",
+      "ou": "note du 2026-12-18, critère (4)",
+      "citation": "cout_usd et etat d'un run tué pendant l'attente ne restent pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 68,
+      "texte": "Critère 4 : l'etat d'un run tué pendant l'attente ne reste pas en-cours.",
+      "source": "plan",
+      "ou": "note du 2026-12-18, critère (4)",
+      "citation": "0 / en-cours (voir #89)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 69,
+      "texte": "Critère 5 : des tests rejouent la séquence de l'issue (12 passes, 2 places, mur à 12:02, reset 12:50).",
+      "source": "plan",
+      "ou": "note du 2026-12-18, critère (5)",
+      "citation": "tests qui rejouent la séquence de l'issue",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 70,
+      "texte": "Mesure : 0 lancement pendant un mur de quota.",
+      "source": "plan",
+      "ou": "note du 2026-12-18",
+      "citation": "Mesure : 0 lancement",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 71,
+      "texte": "Fichiers du lot : src/lead/moteur*.ts, src/run/, test/.",
+      "source": "plan",
+      "ou": "note du 2026-12-18",
+      "citation": "fichiers : src/lead/moteur*.ts, src/run/, test/",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 72,
+      "texte": "Un run tué pendant la session REPRISE après le quota relève de #89 : ne pas le traiter dans ce lot.",
+      "source": "plan",
+      "ou": "note du 2026-12-30, décision (1)",
+      "citation": "après le quota relève de #89, hors de ce lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 73,
+      "texte": "Le tour de reprise reste limité à la machine « etat: registre » ; les machines distantes sont un lot à part.",
+      "source": "plan",
+      "ou": "note du 2026-12-30, décision (2)",
+      "citation": "limité à la machine « etat: registre » ; machines distantes = lot à part",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 74,
+      "texte": "Un tour non jugé laisse le run reprendre.",
+      "source": "plan",
+      "ou": "note du 2026-12-30, décision (3)",
+      "citation": "Un tour non jugé laisse le run reprendre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 75,
+      "texte": "Les critères 2 et 3 de la note du lot sont limités aux machines « etat: registre ».",
+      "source": "plan",
+      "ou": "note du 2026-12-30, arbitrage 06 h 45",
+      "citation": "(critères 2 et 3 de la note du lot limités à elles)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 76,
+      "texte": "Une machine dont la commande « etat » est illisible garde le mur déjà noté.",
+      "source": "plan",
+      "ou": "note du 2026-12-30, arbitrage 06 h 45",
+      "citation": "commande « etat » illisible garde le mur déjà noté",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 77,
+      "texte": "La relecture et les seuils des machines à commande ne sont pas traités dans ce lot (lot à part).",
+      "source": "plan",
+      "ou": "note du 2026-12-30, arbitrage 06 h 45",
+      "citation": "des machines à commande = lot à part",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 78,
+      "texte": "Une machine dont l'état est illisible ne doit plus être ignorée dans le calcul du mur (src/lead/moteur-quota.ts:28).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1250.md",
+      "ou": "DÉFAUT 1, où",
+      "citation": "src/lead/moteur-quota.ts:28 (machine illisible ignorée)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 79,
+      "texte": "Le mur déjà noté dans l'état ne doit plus être effacé quand la machine qui le portait est illisible (src/lead/moteur-quota.ts:60).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1250.md",
+      "ou": "DÉFAUT 1, où",
+      "citation": ":60 (mur déjà noté effacé)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 80,
+      "texte": "Cas à tester : un run sur dark attend 12:50, le mur est noté à 12:05, puis à 12:10 la commande etat de dark échoue une fois.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1250.md",
+      "ou": "DÉFAUT 1, scénario",
+      "citation": "un run sur `dark` attend 12:50 et le mur est noté à 12:05. À 12:10, la commande `etat` de `dark` échoue une fois (ssh coupé).",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 81,
+      "texte": "Dans ce scénario, le moteur ne lance aucun lot sur l'autre machine avant la remise à zéro.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1250.md",
+      "ou": "DÉFAUT 1, scénario",
+      "citation": "Le moteur oublie le mur et lance un lot sur l'autre machine, 40 min avant la remise à zéro.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 82,
+      "texte": "Le critère 2 demande 0 lancement, même si l'écart était annoncé dans le commit.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1250.md",
+      "ou": "DÉFAUT 1, scénario",
+      "citation": "le critère 2 demande 0 lancement",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 83,
+      "texte": "Rejouée, la commande de preuve du DÉFAUT 1 ne donne plus « lancé p:L1 sur ici2 » à 12:10.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1250.md",
+      "ou": "DÉFAUT 1, sortie observée",
+      "citation": "`lancé p:L1 sur ici2 · lot 1`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 84,
+      "texte": "Pour toute lecture d'une machine distante, jouer la machine injoignable (ssh sans réponse) et vérifier que l'inconnu n'est pas traité comme vide.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1250.md",
+      "ou": "DÉFAUT 1, leçon",
+      "citation": "jouer la machine injoignable (ssh sans réponse) et vérifier que l'inconnu n'est pas traité comme vide",
+      "citation_verifiee": true,
+      "rendu": null
+    }
+  ],
+  "alertes": [
+    "document cité et pas donné : « Issue Sylad/cadence#95 (GitHub), dont la séquence doit être rejouée par les tests » (cité : « Issue Sylad/cadence#95 (pro, 18-12 15 h 48) ») — donne-le avec --piece <chemin>",
+    "document cité et pas donné : « Issue #89 » (cité : « 0 / en-cours (voir #89) ») — donne-le avec --piece <chemin>",
+    "phrase de la demande citée par aucun point : « Revue : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1250.md (hors du dépôt, lecture permise) ; »",
+    "phrase de la demande citée par aucun point : « (j) Avant de rendre, citer pour chaque critère retiré de la note du lot la ligne du plan ou du brief du lead qui le retire ; »"
+  ]
+}

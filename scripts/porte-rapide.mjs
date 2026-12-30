@@ -136,7 +136,7 @@ export function detail(touches, ajouts = []) {
     if (a.bornes) dit.push(`+${a.bornes} par bounds`);
     const repris = a.repris ? ` (écartés pour « ${a.repris} », repris : aucun autre test choisi ni code touché)` : '';
     if (a.cite) dit.push(`+${a.cite} par citation${repris}`);
-    if (a.sans) dit.push(`${a.citants} test(s) qui le citent non joués [${a.sans}]`);
+    if (a.sans) dit.push(`${a.citants}${a.sur ? ` des ${a.sur}` : ''} test(s) qui le citent non joués [${a.sans}]`);
     return `${a.fichier} : ${dit.join(', ')}`;
   };
   const reste = ajouts.slice(DETAIL_MAX), plus = reste.reduce((n, a) => n + a.bornes + a.cite, 0);
@@ -167,6 +167,17 @@ function ecarte(f, lus, suivie, max) {
   if (!lus.length) return undefined;
   if (suivie(f)) return 'docs.sync';
   return lus.length > max ? `plus de ${max} : run.fastGate.citeMax` : undefined;
+}
+/** Relecture de L1244 : « non joués » ne compte que les lecteurs que la commande ne reçoit pas (un lecteur touché par le lot, ou joué par `bounds` ou par
+ * la citation d'un autre fichier, l'est) ; `sur` : le nombre de lecteurs, quand il diffère. Un fichier dont plus rien n'est à dire sort de la liste. */
+function compter(ajouts, ecartes, vus) {
+  for (const { a, lus } of ecartes) {
+    if (!a.sans) continue;
+    const non = lus.filter((t) => !vus.has(t)).length;
+    if (!non) { delete a.sans; delete a.citants; }
+    else if (non < lus.length) Object.assign(a, { citants: non, sur: lus.length });
+  }
+  return ajouts.filter((a) => a.bornes || a.cite || a.sans);
 }
 /** Les fichiers visés (`vus` : les touchés, puis ce que chacun ajoute, une fois) et `ajouts`, par fichier touché : ses tests de `bounds`, ceux qui le citent. */
 function ajouter(racine, touches, prefixe, cfg, yaml) {
@@ -204,6 +215,7 @@ export function choisir(racine, touches, retires, cfg, yaml = {}) {
   const { vus, ajouts, ecartes } = ajouter(racine, touches, prefixe, cfg, yaml);
   const sansTest = ![...vus].some(estTest);
   if (sansTest && !touches.some((f) => CODE.test(f))) reprendre(ecartes, vus);
+  const dits = compter(ajouts, ecartes, vus);
   const restants = [...new Set(ecartes.flatMap((e) => e.lus))].filter((t) => !vus.has(t));
   const passes = (fichiers) => fichiers.filter((f) => f.startsWith(prefixe) && existsSync(join(racine, f)))
     .map((f) => (RACINE_VITEST.test(cfg.command) ? join(racine, f) : f.slice(prefixe.length)));
@@ -212,7 +224,7 @@ export function choisir(racine, touches, retires, cfg, yaml = {}) {
     return cfg.dir === '.' ? lie : `cd ${argShell(cfg.dir)} && ${lie}`;
   };
   const vises = passes([...vus]);
-  return { fichiers: vises, commande: lier(vises), ...(ajouts.length ? { ajouts, touches: touches.length } : {}),
+  return { fichiers: vises, commande: lier(vises), ...(dits.length ? { ajouts: dits, touches: touches.length } : {}),
     ...(restants.length ? { reprise: lier(passes([...vus, ...restants])), ecartes: restants.length, sansTest } : {}) };
 }
 

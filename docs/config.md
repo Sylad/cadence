@@ -175,7 +175,7 @@ that imported it cannot be found from the diff), a file of `full` touched, a fil
 whole suite. A red test of a fast gate is first replayed alone, like one of the full gate (L842), through the replay of the suite it stands
 for (`testReplay`, deduced launcher, or the replay of the part whose folder is `dir`). The state of the run keeps each gate it played (`portes`: targeted or not, green or red, seconds) and the integrated detail says
 « porte rapide (run.fastGate) : tests touchés par N fichier(s) du lot ; la suite complète se joue à la porte de livraison ». When a touched
-file added tests, or was kept from adding them, the line says so file by file, and the numbers add up to N: « … par 14 fichier(s) du lot
+file added tests, or was kept from adding them, the line says so file by file (« non joués » counts only the citing tests the command does not receive: « 71 des 73 » when 2 of them are played anyway), and the numbers add up to N: « … par 14 fichier(s) du lot
 (11 du diff ; README.md : +1 par bounds, 70 test(s) qui le citent non joués [docs.sync] ; docs/data.yaml : +2 par citation ; package.json :
 122 test(s) qui le citent non joués [plus de 10 : run.fastGate.citeMax]) ; … » (the first 12 files by name, the others counted together). A malformed key
 (no `{files}`, a command that cannot be derived, a `dir` outside the repository, a `citeMax` that is not a whole number ≥ 0) is refused by `cadence run` (state `sans-porte`) and by the

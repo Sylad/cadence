@@ -8686,11 +8686,14 @@ lots:
       - { date: 2026-12-30, text: "abandonné : doublon de L1314, ouvert automatiquement par l'arbitrage de L1252 pour le même défaut (scripts/sondes-page.mjs:209 et :27)" }
   - id: L1314
     title: "Lot à part de l'arbitrage de L1252 (.cadence/revues/cadence-L1252.md) : reprendre les 1 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
-    status: todo
+    status: done
     estimate: 0.3
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1252.md" }
+    review: { date: 2026-12-30, verdict: "conforme : revue auto 7d196b0b604822ac633c043a0f3212fd10658c78 (.cadence/revues/cadence-L1314.md), reporté sur main 98b662f9a", commit: 98b662f9a2d79981b178971499bc04060bbf48c4, time: "19:33", instant: "2026-12-30T18:33:54.142Z" }
+    started: 2026-12-30
+    finished: 2026-12-30
   - id: L1315
     title: La bande et la salle montrent les fournées (plusieurs lots dans un run) et les corrections sur place, depuis l'état du run et les sessions déclarées (D-140)
     status: todo
@@ -8720,6 +8723,13 @@ lots:
     review: { date: 2026-12-30, verdict: "conforme : revue auto 8dfe3da3c30ae0e70ec8759af0ddb2c6086f6daa (.cadence/revues/cadence-L1318.md), reporté sur main 50a20ee1d", commit: 50a20ee1d685c289447235968881243329d6bf03, time: "19:32", instant: "2026-12-30T18:32:21.421Z" }
     started: 2026-12-30
     finished: 2026-12-30
+  - id: L1319
+    title: "Lot à part de l'arbitrage de L1318 (.cadence/revues/cadence-L1318.md) : reprendre les 2 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
+    status: todo
+    estimate: 0.3
+    created: 2026-12-30
+    notes:
+      - { date: 2026-12-30, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1318.md" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

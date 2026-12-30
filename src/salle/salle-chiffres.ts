@@ -16,7 +16,7 @@ export interface EntreesChiffres {
   /** Les projets du dossier et leurs worktrees : une ligne d'un worktree compte pour son projet (lotConnu), comme au fil. */
   connus: readonly string[];
   worktrees?: ReadonlyMap<string, string>;
-  /** Les machines déclarées : une ligne sans lot peut nommer la sienne avant son projet (« LIVRÉ tour alpha 1a2b3c4 »). */
+  /** Les machines déclarées : une ligne sans lot peut nommer la sienne avant son projet (« LIVRÉ tour alpha 1a2b3c4 ») ; son nom n'est jamais un sha. */
   machines?: readonly string[];
   seuils?: SeuilsSalle;
 }
@@ -46,17 +46,20 @@ function verdictConforme(texte: string): boolean | null {
   return nonConforme(verdict) || /^ind[ée]cis/i.test(verdict) ? false : null;
 }
 
-/** Le sha d'une livraison : le seul mot de la ligne qui a la forme d'un sha (7 à 40 caractères hexadécimaux, chiffres et lettres) ; aucun ou plusieurs : null. */
-function shaDe(texte: string): string | null {
-  const shas = texte.split(/[\s,;:.()«»]+/).filter((m) => /^[0-9a-f]{7,40}$/.test(m) && /\d/.test(m) && /[a-f]/.test(m));
-  return shas.length === 1 ? shas[0]!.slice(0, 9) : null;
-}
+const SHA = /^[0-9a-f]{7,40}$/;
 
-/** Le projet d'une ligne : celui de son lot ; sans lot, le premier mot du texte (après une machine déclarée) s'il est un projet du dossier ; sinon null. */
-function projetDe(e: Evenement, o: EntreesChiffres): string | null {
-  if (e.lot) return e.lot.split(':')[0]!;
-  const mots = e.texte.split(/[\s:]+/), mot = mots[o.machines?.includes(mots[0]!) ? 1 : 0] ?? '';
-  return o.connus.includes(mot) ? mot : null;
+/**
+ * Le projet d'une ligne et le sha qu'elle livre, lus chacun à sa place, jamais à l'aspect d'un mot (un sha tout en chiffres ou tout en lettres est
+ * un sha ; le nom hexadécimal d'une machine, le sha d'un autre dépôt cité plus loin n'en sont pas) :
+ * - le projet : celui du lot ; sans lot, le premier mot du texte (après une machine déclarée) s'il est un projet du dossier ; sinon null ;
+ * - le sha : le champ « sha=<sha> » du texte ; sinon, sur une ligne sans lot, le mot qui suit le projet ; ailleurs null.
+ */
+function livraisonDe(e: Evenement, o: EntreesChiffres): { projet: string | null; sha: string | null } {
+  const mots = e.texte.split(/\s+/), champ = mots.find((m) => m.startsWith('sha='))?.slice(4);
+  const i = e.lot ? -1 : o.machines?.includes(mots[0]!) ? 1 : 0, nom = (mots[i] ?? '').replace(/:$/, '');
+  const projet = e.lot ? e.lot.split(':')[0]! : o.connus.includes(nom) ? nom : null;
+  const sha = champ !== undefined ? champ : !e.lot && projet ? mots[i + 1] ?? '' : '';
+  return { projet, sha: SHA.test(sha) ? sha.slice(0, 9) : null };
 }
 
 const mesure = (e: Evenement) => !e.panne && !e.heureSeule;
@@ -136,15 +139,26 @@ function delaiDe(lignes: Ligne[], duJour: Ligne[], lots: Set<string>, s: SeuilsS
   return { minutes, lots: durees.length, rouge: minutes !== null && minutes >= s.delai, borne: { desMinutes: s.delai } };
 }
 
-/** Sur 24 h glissantes : de la dernière ligne FINI du lot avant chaque REVUE à cette REVUE ; une REVUE sans FINI lu avant elle est hors du calcul. */
+/** Les mots qui mettent un lot en revue (liste fermée, journal du moteur) ; « RÉPONDU » : la réponse du lead à la QUESTION d'un run avant sa revue. */
+const MIS_EN_REVUE: readonly string[] = ['fini', 'a_revoir', 'répondu', 're-revue'];
+
+/**
+ * Les REVUE des 24 h glissantes, chacune depuis la dernière mise en revue de son lot (MIS_EN_REVUE) qu'aucune REVUE n'a encore servie : une mise en
+ * revue sert une seule REVUE, un LANCÉ la retire (le lot est reparti), et elle peut dater d'avant les 24 h. Une REVUE sans elle est hors du calcul.
+ */
 function attenteDe(lignes: Ligne[], maintenant: Date, s: SeuilsSalle): ChiffresSalle['attenteRelecture'] {
-  const finis = new Map<string, number>(), durees: number[] = [], debut = maintenant.getTime() - FENETRE_MS;
+  const mises = new Map<string, number>(), durees: number[] = [], debut = maintenant.getTime() - FENETRE_MS;
   let vues = 0;
   for (const l of lignes) {
     if (l.t >= debut) vues++;
-    if (motDe(l.e.type) === 'fini') finis.set(l.e.lot, l.t);
-    const fini = finis.get(l.e.lot);
-    if (estRevue(l.e) && l.e.lot && l.t >= debut && fini !== undefined) durees.push((l.t - fini) / MINUTE_MS);
+    if (!l.e.lot) continue;
+    if (MIS_EN_REVUE.includes(motDe(l.e.type))) mises.set(l.e.lot, l.t);
+    else if (estLance(l.e)) mises.delete(l.e.lot);
+    else if (estRevue(l.e)) {
+      const mise = mises.get(l.e.lot);
+      mises.delete(l.e.lot);
+      if (mise !== undefined && l.t >= debut) durees.push((l.t - mise) / MINUTE_MS);
+    }
   }
   const minutes = mediane(durees);
   return { minutes, relectures: vues ? durees.length : null, rouge: minutes !== null && minutes >= s.attente, borne: { desMinutes: s.attente } };
@@ -154,8 +168,8 @@ function attenteDe(lignes: Ligne[], maintenant: Date, s: SeuilsSalle): ChiffresS
 function enLigneDe(livrees: Ligne[], o: EntreesChiffres): MiseEnLigne[] | null {
   const parProjet = new Map<string, MiseEnLigne>();
   for (const { e } of livrees) {
-    const projet = projetDe(e, o);
-    if (projet) parProjet.set(projet, { projet, heure: e.heure, sha: shaDe(e.texte) });
+    const { projet, sha } = livraisonDe(e, o);
+    if (projet) parProjet.set(projet, { projet, heure: e.heure, sha });
   }
   if (livrees.length && !parProjet.size) return null;
   return [...parProjet.values()].sort((a, b) => b.heure.localeCompare(a.heure) || a.projet.localeCompare(b.projet));
@@ -179,7 +193,7 @@ function integresDe(n: number | null, record: { n: number; jour: Day } | null, o
 /** Les étapes d'un jour qui a des lignes ; `misEnLigne` est null dès qu'une ligne LIVRÉ ne dit pas de quel projet : le compte n'est pas sûr. */
 function etapesDe(duJour: Ligne[], integres: number | null, o: EntreesChiffres): ChiffresSalle['etapes'] {
   const revues = duJour.filter((l) => estRevue(l.e)), conformes = revues.filter((l) => verdictConforme(l.e.texte) === true).length;
-  const livres = duJour.filter((l) => estLivraison(l.e)).map((l) => projetDe(l.e, o));
+  const livres = duJour.filter((l) => estLivraison(l.e)).map((l) => livraisonDe(l.e, o).projet);
   return { lances: duJour.filter((l) => estLance(l.e)).length, relus: revues.length, conformes, integres,
     misEnLigne: livres.includes(null) ? null : new Set(livres).size, renvois: revues.length - conformes };
 }

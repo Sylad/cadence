@@ -192,7 +192,7 @@ not it ends in `-AUTO` (`INTÉGRÉ-AUTO`, `LIVRÉ-AUTO`); `INTÉGRÉ-ÉCHEC` is 
 | `integres` | `n`: distinct lots with an `INTÉGRÉ` line today; `record`: the best of the 14 days before today, with its day (a tie: the latest) |
 | `premierCoup` | among those lots, `n` whose first `REVUE` line of the whole log read is « conforme », out of `sur`; `pourcent`. A lot without `REVUE` is not in `sur` |
 | `delai` | median minutes from the first `LANCÉ` of each of those lots to its first `INTÉGRÉ` of the day, over `lots` lots; a lot whose `LANCÉ` was not read is left out |
-| `attenteRelecture` | over the last 24 h, median minutes from the last `FINI` of the lot before a `REVUE` to that `REVUE`, over `relectures` reviews |
+| `attenteRelecture` | over the last 24 h, median minutes from the line that sent the lot to review (`FINI`, `A_REVOIR`, `RÉPONDU` or `RE-REVUE`, the last one written) to its `REVUE`, over `relectures` reviews; each such line serves one `REVUE`, and a new `LANCÉ` drops it |
 | `etapes` | lines of the day: `lances`, `relus`, `conformes`, `renvois` (`relus` - `conformes`); `integres` (as above); `misEnLigne`: distinct projects with a `LIVRÉ` line |
 | `parJour` | 14 days, today last: lots integrated each day |
 | `parProjet` | lots integrated per project over those 14 days, largest first, and `depuis`, the first day counted |
@@ -202,7 +202,8 @@ not it ends in `-AUTO` (`INTÉGRÉ-AUTO`, `LIVRÉ-AUTO`); `INTÉGRÉ-ÉCHEC` is 
 The verdict of a `REVUE` is read at the start of its text, or right after `(branch sha) :`; « indécis » is not « conforme », and a
 line without a verdict there is out of `premierCoup`. A `LIVRÉ` line names its project by its lot, or by its first word (after a declared
 machine) when that is a project of the folder; a `LIVRÉ` line of the day that names none makes `misEnLigne` `null`, and `enLigne` too when no
-other does. `sha` is the only word of the line that looks like one (7 to 40 hexadecimal characters with letters and digits), cut to 9, else `null`.
+other does. `sha` is read at its place, never guessed from the look of a word: the `sha=<sha>` field of the text, else, on a line without
+a lot, the word after the project (`LIVRÉ-AUTO cadence dcc94ad : …`); 7 to 40 hexadecimal characters, cut to 9, else `null`.
 When a log is larger than the megabyte read, its first
 day is incomplete: its lines leave the counts of that day, and `parProjet.depuis` starts the day after when that log writes `INTÉGRÉ` lines.
 When a declared source cannot be read, or gives only a part of the day, a 0 counted on the other ones is not measured: it is `null`, what they did
@@ -240,7 +241,7 @@ left out and named by their path (`machines.tour.prises : nombre attendu`); an u
 server's thread, one at a time, at most every 30 s; after 20 s or 1 MB of output it is stopped with its children, and it stops by
 itself a second later if the room was killed. When it fails or prints something else than a JSON object, the last good
 value stays with its time, and `echec` says why (`code 3 : …`, the last line of
-its error output). Without the key there is no `complement`. Tested by `test/salle-complement-l1298.test.ts`.
+its error output); a reason that differs from the last one by a single character is pushed to the page. Without the key there is no `complement`. Tested by `test/salle-complement-l1298.test.ts`.
 
 ## A machine that cannot be read
 

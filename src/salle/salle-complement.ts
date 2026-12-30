@@ -108,9 +108,11 @@ type EntreesComplement = {
   maintenant: () => Date; recomposer: () => void; estFerme: () => boolean;
 };
 
-/** Le complément sans ce qui change sans rien dire de neuf : l'heure d'une lecture réussie, les nombres d'un échec (un pid, une heure). */
-export const complementSansHeure = (c: VueSalle['complement']): VueSalle['complement'] =>
-  c && { ...c, ...(c.echec ? { echec: c.echec.replace(/\d+/g, '0') } : { lu: '' }) };
+/**
+ * Le complément sans l'heure d'une lecture réussie, qui change sans rien dire de neuf. La raison d'un échec reste mot pour mot : deux raisons
+ * différentes sont deux états (« code 1 » et « code 2 », « runner-1 » et « runner-2 »), aucune n'est rapprochée d'une autre par un motif.
+ */
+export const complementSansHeure = (c: VueSalle['complement']): VueSalle['complement'] => (c && !c.echec ? { ...c, lu: '' } : c);
 
 /** Le complément de la vue, relu au plus toutes les 30 s ; sans commande, rien n'est lu et la vue n'en a pas. */
 export function suiviDuComplement(o: EntreesComplement) {

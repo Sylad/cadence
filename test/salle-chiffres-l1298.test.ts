@@ -45,7 +45,7 @@ const FIGE = l(
   '2026-12-30 08:00 LANCÉ tour gamma:L4', '2026-12-30 09:00 INTÉGRÉ-AUTO gamma:L4 : clos',
   '2026-12-30 09:30 REVUE-ÉCHEC gamma:L6 : worktree impossible sur main',
   '2026-12-30 10:00 REVUE beta:L5 : indécis (session de revue arrêtée sans ligne VERDICT) → x.md',
-  '2026-12-30 11:00 LIVRÉ alpha:L1 : en ligne 1a2b3c4d5e6f7', '2026-12-30 12:00 LIVRÉ-AUTO alpha:L1 : en ligne 2a2b3c4', '2026-12-30 12:30 LIVRÉ beta:L2 : en ligne',
+  '2026-12-30 11:00 LIVRÉ alpha:L1 : sha=1a2b3c4d5e6f7 en ligne', '2026-12-30 12:00 LIVRÉ-AUTO alpha:L1 : sha=2a2b3c4 en ligne', '2026-12-30 12:30 LIVRÉ beta:L2 : en ligne',
 );
 
 describe('L1298 : les chiffres d’un journal figé, comptés à la main', () => {
@@ -60,9 +60,9 @@ describe('L1298 : les chiffres d’un journal figé, comptés à la main', () =>
     // L1 00:00 → 05:00 = 300 ; L2 23:50 la veille → 03:50 = 240 ; L4 60
     expect(c.delai).toMatchObject({ minutes: 240, lots: 3 });
   });
-  it('4. attente de relecture : dernier FINI avant chaque REVUE', () => {
-    // L1 10, 30, puis 120 (04:00 après le FINI de 02:00) ; L2 40 ; L3 et L5 sans FINI
-    expect(c.attenteRelecture).toMatchObject({ minutes: 35, relectures: 4 });
+  it('4. attente de relecture : la mise en revue qui précède chaque REVUE, servie une seule fois', () => {
+    // L1 10, 30 ; sa REVUE de 04:00 n'a pas de mise en revue à elle (le FINI de 02:00 a déjà servi) ; L2 40 ; L3 et L5 sans FINI
+    expect(c.attenteRelecture).toMatchObject({ minutes: 30, relectures: 3 });
   });
   it('5. étapes du jour', () => {
     expect(c.etapes).toEqual({ lances: 2, relus: 6, conformes: 3, integres: 4, misEnLigne: 2, renvois: 3 });
@@ -80,7 +80,7 @@ describe('L1298 : les chiffres d’un journal figé, comptés à la main', () =>
   it('8. en ligne : la dernière ligne LIVRÉ de chaque projet, la plus récente d’abord ; sans sha lisible, null', () => {
     expect(c.enLigne).toEqual([{ projet: 'beta', heure: new Date('2026-12-30T12:30:00').toISOString(), sha: null },
       { projet: 'alpha', heure: new Date('2026-12-30T12:00:00').toISOString(), sha: '2a2b3c4' }]);
-    expect(chiffres(l('2026-12-30 11:00 LIVRÉ alpha:L1 : en ligne 1a2b3c4d5e6f7a8b')).enLigne![0]!.sha).toBe('1a2b3c4d5');
+    expect(chiffres(l('2026-12-30 11:00 LIVRÉ alpha:L1 : sha=1a2b3c4d5e6f7a8b en ligne')).enLigne![0]!.sha).toBe('1a2b3c4d5');
   });
 });
 
@@ -176,8 +176,9 @@ describe('L1298 : les bords', () => {
     expect(chiffres(t, { connus: ['alpha'] })).toMatchObject({ etapes: { misEnLigne: 1 }, enLigne: [{ projet: 'alpha', sha: '1a2b3c4d5' }] });
     expect(chiffres(t, { connus: ['alp'] })).toMatchObject({ etapes: { misEnLigne: null }, enLigne: null });
   });
-  it.each(['LIVRÉ tour alpha 1a2b3c4d5', 'LIVRÉ alpha: en ligne 1a2b3c4d5', 'LIVRÉ alpha : en ligne 1a2b3c4d5'])('« %s » : le projet, après sa machine ou avant deux points', (t) => {
-    expect(chiffres(l(`2026-12-30 09:00 ${t}`), { connus: ['alpha'], machines: ['tour'] }).enLigne).toMatchObject([{ projet: 'alpha', sha: '1a2b3c4d5' }]);
+  it.each([['LIVRÉ tour alpha 1a2b3c4d5', '1a2b3c4d5'], ['LIVRÉ alpha: en ligne 1a2b3c4d5', null], ['LIVRÉ alpha : en ligne 1a2b3c4d5', null], ['LIVRÉ alpha: 1a2b3c4d5', '1a2b3c4d5']])(
+    '« %s » : le projet, après sa machine ou avant deux points ; le sha, le mot qui suit le projet (%s)', (t, sha) => {
+    expect(chiffres(l(`2026-12-30 09:00 ${t}`), { connus: ['alpha'], machines: ['tour'] }).enLigne).toEqual([{ projet: 'alpha', heure: new Date('2026-12-30T09:00:00').toISOString(), sha }]);
     expect(chiffres(l('2026-12-30 09:00 LIVRÉ avec alpha 1a2b3c4d5'), { connus: ['alpha'], machines: ['tour'] }).enLigne).toBeNull(); // « avec » n'est pas une machine
   });
   it('des lignes LIVRÉ dont une sans projet connu : la liste rend les autres, le compte est inconnu', () => {
@@ -185,8 +186,10 @@ describe('L1298 : les bords', () => {
     expect(c.enLigne).toHaveLength(1);
     expect(c.etapes.misEnLigne).toBeNull();
   });
-  it.each([['sur main 1a2b3c4d5', '1a2b3c4d5'], ['1a2b3c4d5.', '1a2b3c4d5'], ['1a2b3c4d5 puis 2a2b3c4d5', null], ['le 20261230', null], ['effacee', null]])(
-    'le sha d’une livraison est le seul mot qui en a la forme : « %s » → %s', (texte, sha) => {
+  // Revue de L1298 (défaut 2) : le sha se lit à sa place (champ `sha=`, ou mot qui suit le projet), jamais à l'aspect d'un mot du texte.
+  it.each([['sur main 1a2b3c4d5', null], ['1a2b3c4d5 puis 2a2b3c4d5', null], ['le 20261230', null], ['effacee', null], ['sha=1a2b3c4d5 puis 2a2b3c4d5', '1a2b3c4d5'],
+    ['sha=effacee', 'effacee'], ['sha=20261230', '20261230'], ['sha=', null], ['sha=pas-un-sha suivi de 1a2b3c4d5', null]])(
+    'ligne LIVRÉ d’un lot : le sha est celui du champ `sha=`, rien d’autre : « %s » → %s', (texte, sha) => {
       expect(chiffres(l(`2026-12-30 09:00 LIVRÉ a:L1 : ${texte}`)).enLigne![0]!.sha).toBe(sha);
     });
 });
@@ -307,9 +310,90 @@ describe('L1298 : le vrai journal du 11-12 (test/fixtures/salle-11-12/moteur.log
     expect(c.etapes).toEqual({ lances: 10, relus: 8, conformes: 2, integres: 2, misEnLigne: 0, renvois: 6 });
     expect(c.premierCoup).toMatchObject({ n: 0, sur: 2, pourcent: 0, rouge: false });
   });
-  it('délai : admin-7 07:31 → 09:04 (93), a-propos-2 07:32 → 08:53 (81), médiane 87 ; attente : FINI 08:56 → REVUE 09:04 (8), L23 08:59 → 09:06 (7)', () => {
+  it('délai : admin-7 07:31 → 09:04 (93), a-propos-2 07:32 → 08:53 (81), médiane 87', () => {
     expect(c.delai).toMatchObject({ minutes: 87, lots: 2 });
-    expect(c.attenteRelecture).toMatchObject({ minutes: 7.5, relectures: 2 });
+  });
+  it('attente (voisin 1 de la revue) : les 8 relectures ont leur mise en revue, 6 par A_REVOIR et 2 par FINI : 4 6 7 7 7 8 8 8, médiane 7', () => {
+    expect(c.attenteRelecture).toMatchObject({ minutes: 7, relectures: 8, rouge: false });
+  });
+});
+
+// Revue de L1298 (.cadence/revues/cadence-L1298.md) : lignes recopiées du vrai journal du moteur (~/projects/developpeur/.cadence/moteur.log), texte
+// coupé après le verdict ou le sha. Un lot part en revue par FINI, A_REVOIR, RÉPONDU ou RE-REVUE ; chaque mise en revue sert une seule relecture.
+describe('L1298 : l’attente de relecture sur les vraies lignes du moteur', () => {
+  const attente = (quand: string, ...lignes: string[]) => chiffres(l(...lignes), { maintenant: new Date(quand) }).attenteRelecture;
+  const L1125 = [
+    '2026-12-29 23:33 LANCÉ big-blue cadence:L1125',
+    '2026-12-30 00:49 FINI big-blue cadence:L1125 fini rc=integre → branche big-blue/L1125 à revoir et intégrer',
+    '2026-12-30 06:12 REVUE-PERDUE cadence:L1125 : rendu sans revue ni suite au journal — remis en file (big-blue/L1125)',
+    '2026-12-30 06:49 REVUE cadence:L1125 (big-blue/L1125 43ea9be02) : non conforme → .cadence/revues/cadence-L1125.md',
+    '2026-12-30 07:15 LANCÉ mini-blue cadence:L1125',
+    '2026-12-30 08:03 QUESTION mini-blue cadence:L1125 : décision du lead avant la revue (branche mini-blue/L1125)',
+    '2026-12-30 08:06 RÉPONDU mini-blue cadence:L1125 : recommandation du run acceptée par le lead — part en revue',
+    '2026-12-30 08:35 REVUE cadence:L1125 (mini-blue/L1125 00d7a092f) : non conforme → .cadence/revues/cadence-L1125.md',
+    '2026-12-30 08:47 LANCÉ dark-blue cadence:L1125',
+    '2026-12-30 09:55 QUESTION dark-blue cadence:L1125 : décision du lead avant la revue (branche dark-blue/L1125)',
+    '2026-12-30 09:57 RÉPONDU dark-blue cadence:L1125 : recommandation du run tenue (INCONNU sur un passage rouge), envoyé en revue',
+    '2026-12-30 10:02 REVUE cadence:L1125 (dark-blue/L1125 902ea4e30) : non conforme → .cadence/revues/cadence-L1125.md',
+    '2026-12-30 10:04 LANCÉ dark-blue cadence:L1125',
+    '2026-12-30 11:19 A_REVOIR dark-blue cadence:L1125 : 8 commit(s) gardés sur la branche dark-blue/L1125 jusqu\'à la revue (D-57)',
+    '2026-12-30 11:24 REVUE cadence:L1125 (dark-blue/L1125 360f257a4) : conforme → .cadence/revues/cadence-L1125.md',
+  ];
+  it('défaut 1, cadence:L1125 le 30-12 : le FINI de 00:49 ne sert que la revue de 06:49 ; les suivantes partent de RÉPONDU et de A_REVOIR', () => {
+    // 00:49 → 06:49 = 360 ; 08:06 → 08:35 = 29 ; 09:57 → 10:02 = 5 ; 11:19 → 11:24 = 5 : médiane 17 (avant : 360, 466, 553, 635)
+    expect(attente('2026-12-30T13:17:30', ...L1125)).toMatchObject({ minutes: 17, relectures: 4, rouge: false });
+  });
+  it('un nouveau LANCÉ retire la mise en revue qui n’a pas servi : la REVUE d’après ne mesure rien', () => {
+    expect(attente('2026-12-30T13:17:30', L1125[1]!, L1125[4]!, L1125[7]!)).toMatchObject({ minutes: null, relectures: 0 });
+  });
+  it('voisin 2, cadence:L1268 le 19-12 : RÉPONDU 14:24 → REVUE 14:34 (10), puis FINI 15:48 → REVUE 16:02 (14) : médiane 12', () => {
+    expect(attente('2026-12-19T16:05:00',
+      '2026-12-19 14:11 QUESTION dark-blue cadence:L1268',
+      '2026-12-19 14:24 RÉPONDU dark-blue cadence:L1268 : oui, garder ce partage — part en revue',
+      '2026-12-19 14:34 REVUE cadence:L1268 (dark-blue/L1268 6321b302d) : non conforme',
+      '2026-12-19 14:56 LANCÉ big-blue cadence:L1268',
+      '2026-12-19 15:48 FINI big-blue cadence:L1268 fini rc=integre',
+      '2026-12-19 16:02 REVUE cadence:L1268 (big-blue/L1268 b442cfac7) : non conforme')).toMatchObject({ minutes: 12, relectures: 2 });
+  });
+  it('voisin 3, cadence:L1095 le 16-12 : la RE-REVUE de 17:53 date la seconde relecture (10 et 10), pas le FINI de 12:37 (326, rouge)', () => {
+    expect(attente('2026-12-16T18:04:00',
+      '2026-12-16 12:37 FINI big-blue cadence:L1095 fini rc=integre',
+      '2026-12-16 12:47 REVUE cadence:L1095 (big-blue/L1095 e31c160e2) : non conforme',
+      '2026-12-16 17:53 RE-REVUE cadence:L1095',
+      '2026-12-16 18:03 REVUE cadence:L1095 (big-blue/L1095 e31c160e2) : non conforme')).toMatchObject({ minutes: 10, relectures: 2, rouge: false });
+  });
+  it('voisin 4, cadence:L1228 : une mise en revue sortie des 24 h (A_REVOIR la veille à 20:36) date encore la REVUE qui y reste : 687 min, rouge', () => {
+    expect(attente('2026-12-18T21:00:00',
+      '2026-12-17 20:36 A_REVOIR mini-blue cadence:L1228',
+      '2026-12-18 08:03 REVUE cadence:L1228 (mini-blue/L1228 a8b5838d3) : conforme')).toMatchObject({ minutes: 687, relectures: 1, rouge: true });
+  });
+  it.each(['REVUE-PERDUE', 'QUESTION', 'RELANCE', 'ARBITRÉ', 'CORRECTION-AUTO', 'DÉCISION-PRISE'])('%s n’est pas une mise en revue (liste fermée de quatre mots)', (mot) => {
+    expect(attente('2026-12-30T13:17:30', `2026-12-30 09:00 ${mot} tour cadence:L1125 : x`, L1125[14]!)).toMatchObject({ minutes: null, relectures: 0 });
+  });
+});
+
+describe('L1298 : le sha d’une livraison sur les vraies lignes du moteur', () => {
+  const enLigne = (ligne: string, o: Partial<EntreesChiffres> = {}) => chiffres(l(ligne), { connus: ['avatar-pandora', 'cadence', 'maritime-atlas'], ...o }).enLigne;
+  it('défaut 2 : un sha tout en chiffres (avatar-pandora 4514600, le 30-12 à 12:12)', () => {
+    expect(enLigne('2026-12-30 12:12 LIVRÉ-AUTO avatar-pandora 4514600 : porte verte, poussé, rien à déployer (plan seul) — tmp/livraison-auto/avatar-pandora-1230-1150.txt'))
+      .toEqual([{ projet: 'avatar-pandora', heure: new Date('2026-12-30T12:12:00').toISOString(), sha: '4514600' }]);
+  });
+  it('défaut 2 : deux sha sur la ligne (cadence dcc94ad, « d3bafc5 + plan », le 17-12) : celui qui suit le projet', () => {
+    expect(enLigne('2026-12-17 18:15 LIVRÉ-AUTO cadence dcc94ad : porte verte (d3bafc5 + plan), poussé (pas de clé deliver ; lancé par le lead)', { maintenant: new Date('2026-12-17T19:00:00') }))
+      .toMatchObject([{ projet: 'cadence', sha: 'dcc94ad' }]);
+  });
+  it('voisin 5 : un sha tout en lettres hexadécimales (edaeceded, commit de L394)', () => {
+    expect(enLigne('2026-12-30 15:55 LIVRÉ-AUTO cadence edaeceded : porte verte, poussé')).toMatchObject([{ projet: 'cadence', sha: 'edaeceded' }]);
+  });
+  it('voisin 6 : une machine au nom hexadécimal, une livraison sans sha : null, pas le nom de la machine', () => {
+    expect(enLigne('2026-12-30 15:55 LIVRÉ 6f9c33acb802 cadence : en ligne', { machines: ['6f9c33acb802'] })).toMatchObject([{ projet: 'cadence', sha: null }]);
+  });
+  it('voisin 7 : ligne tabulée d’un lot, le champ `sha=` du texte', () => {
+    expect(enLigne('2026-12-30 15:55\tLIVRÉ\ttour\tcadence:L1298\tsha=186667d7a')).toMatchObject([{ projet: 'cadence', sha: '186667d7a' }]);
+  });
+  it('ligne d’un lot qui cite le sha d’un autre dépôt (maritime-atlas:I-GRAF1, le 18-12, aetherwx-gitops a643488) : null', () => {
+    expect(enLigne('2026-12-18 12:54 LIVRÉ big-blue maritime-atlas:I-GRAF1 : aetherwx-gitops a643488 poussé par le lead (check-monitoring.sh vert), ArgoCD monitoring Synced Healthy',
+      { maintenant: new Date('2026-12-18T13:00:00') })).toMatchObject([{ projet: 'maritime-atlas', sha: null }]);
   });
 });
 

@@ -140,13 +140,50 @@ describe('L1298 : le complément dans la vue', () => {
     await voir(a('10:02:00'));
     expect(sansHeure(s.relire())).not.toBe(avant);
   });
-  it('le même échec sous un autre pid ne recompose pas la vue ; un autre échec, si', async () => {
-    let n = 0, t = a('10:00:00');
-    const suite = ['code 3 : pid 12', 'code 3 : pid 345', 'code 3 : disque plein'];
-    const suivi = suiviDuComplement({ commande: 'etat', lire: async () => { throw new Error(suite.shift()); }, env: {}, maintenant: () => t, recomposer: () => { n++; }, estFerme: () => false });
-    const comptes: number[] = [];
-    for (const h of ['10:00:00', '10:00:31', '10:01:02']) { t = a(h); suivi.avec({} as VueSalle, t); await suivi.attendre(); comptes.push(n); }
-    expect(comptes).toEqual([1, 1, 2]);
+  // Revue de L1298 (second avis, défaut 2 ; voisins 8 à 10) : deux raisons d'échec sont la même si elles sont le même texte, mot pour mot. La
+  // règle d'avant (effacer les nombres pour qu'un pid qui change ne pousse rien) confondait HTTP 429 et 401, code 1 et code 2, runner-1 et runner-2.
+  const suivre = (lire: () => Promise<string>) => {
+    let t = a('10:00:00');
+    const vues: (string | undefined)[] = [];
+    const suivi = suiviDuComplement({ commande: 'etat', lire, env: {}, maintenant: () => t, recomposer: () => { vues.push(suivi.avec({} as VueSalle, t).complement!.echec); }, estFerme: () => false });
+    return { vues, tour: async (h: string) => { t = a(h); suivi.avec({} as VueSalle, t); await suivi.attendre(); return suivi.avec({} as VueSalle, t).complement!.echec; } };
+  };
+  it('le même échec, mot pour mot, ne recompose pas la vue ; la moindre différence, un nombre compris, si', async () => {
+    const suite = ['code 3 : pid 12', 'code 3 : pid 12', 'code 3 : pid 345', 'code 3 : disque plein'];
+    const { vues, tour } = suivre(async () => { throw new Error(suite.shift()); });
+    for (const h of ['10:00:00', '10:00:31', '10:01:02', '10:01:33']) await tour(h);
+    expect(vues).toEqual(['code 3 : pid 12', 'code 3 : pid 345', 'code 3 : disque plein']);
+  });
+  it('second avis, défaut 2 : HTTP 429 puis HTTP 401 (curl, code 22), la vue poussée porte la seconde raison', async () => {
+    const codes = [429, 401];
+    const { vues, tour } = suivre(() => Promise.reject(new Error(`code 22 : HTTP ${codes.shift()}`)));
+    await tour('10:00:00');
+    expect(await tour('10:00:30')).toBe('code 22 : HTTP 401');
+    expect(vues).toEqual(['code 22 : HTTP 429', 'code 22 : HTTP 401']);
+  });
+  it('voisin 8 : la vraie commande sortie en code 1 puis en code 2 donne deux vues différentes pour le flux', async () => {
+    const lire = (n: number) => lireComplementParCommande(`exit ${n}`, process.env, new AbortController().signal).catch((e: Error) => e.message);
+    const cle = (echec: string) => sansHeure({ machines: [], complement: { donnees: null, lu: '', echec } } as unknown as VueSalle);
+    const [un, deux] = [await lire(1), await lire(2)];
+    expect([un, deux]).toEqual(['code 1', 'code 2']);
+    expect(cle(un)).not.toBe(cle(deux));
+    expect(cle(un)).toBe(cle(await lire(1)));
+  });
+  it('voisin 9 : un JSON mal formé qui cite L1297 puis L1298 : la dernière vue recomposée nomme L1298', async () => {
+    const lots = [1297, 1298];
+    const { vues, tour } = suivre(async () => `{"suivre":[{"lot":L${lots.shift()}}]}`);
+    await tour('10:00:00');
+    const dit = await tour('10:00:30');
+    expect(vues).toHaveLength(2);
+    expect(vues[0]).toContain('L1297');
+    expect(vues[1]).toContain('L1298');
+    expect(vues[1]).toBe(dit);
+  });
+  it('voisin 10 : après une bonne lecture, saturation sur runner-1 puis runner-2 : chaque raison est poussée', async () => {
+    const file = [0, 1, 2];
+    const { vues, tour } = suivre(async () => { const n = file.shift(); if (n) throw new Error(`code 3 : capacité atteinte sur runner-${n}`); return '{"reste":37}'; });
+    for (const h of ['10:00:00', '10:00:30', '10:01:00']) await tour(h);
+    expect(vues).toEqual([undefined, 'code 3 : capacité atteinte sur runner-1', 'code 3 : capacité atteinte sur runner-2']);
   });
   it('relire la même valeur ne recompose pas la vue ; une valeur neuve, si', async () => {
     const suite = ['{"reste":1}', '{"reste":1}', '{"reste":2}'];
@@ -161,14 +198,14 @@ describe('L1298 : le complément dans la vue', () => {
     await lire(a('10:01:00'));
     expect(n).toBe(2);
   });
-  it('un échec qui ne varie que par ses nombres (pid, heure) ne pousse rien de plus', async () => {
-    const suite = ['code 1 : pid 4312 perdu', 'code 1 : pid 4377 perdu', 'code 1 : base fermée'];
+  it('par le serveur : le même échec ne pousse rien de plus ; le même au pid près, si (la raison affichée est celle de la dernière lecture)', async () => {
+    const suite = ['code 1 : pid 4312 perdu', 'code 1 : pid 4312 perdu', 'code 1 : pid 4377 perdu'];
     const { s, voir } = salle(() => Promise.reject(new Error(suite.shift())));
     await voir(a('10:00:00'));
     const avant = sansHeure(s.relire());
-    expect((await voir(a('10:01:00')))!.echec).toContain('4377');
+    await voir(a('10:01:00'));
     expect(sansHeure(s.relire())).toBe(avant);
-    await voir(a('10:02:00'));
+    expect((await voir(a('10:02:00')))!.echec).toContain('4377');
     expect(sansHeure(s.relire())).not.toBe(avant);
   });
   it('salle fermée pendant une lecture : la commande est tuée, rien n’est plus écrit', async () => {

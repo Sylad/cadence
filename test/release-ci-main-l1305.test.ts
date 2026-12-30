@@ -38,7 +38,7 @@ function projet(workflows: Record<string, string> = { 'tests.yml': TESTS_YML }) 
   return { dir, code };
 }
 
-interface Run { headSha: string; headBranch: string; status: string; conclusion: string; createdAt: string; databaseId: number; attempt?: number }
+interface Run { headSha: string; headBranch: string; status: string; conclusion: string; createdAt: string; startedAt?: string; databaseId: number; attempt?: number }
 const unRun = (headSha: string, plus: Partial<Run> = {}): Run =>
   ({ headSha, headBranch: 'main', status: 'completed', conclusion: 'success', createdAt: '2026-12-02T17:04:00Z', databaseId: 4242, ...plus });
 
@@ -60,7 +60,7 @@ describe('L1305 — la CI de main, état par état', () => {
     const { dir, code } = projet();
     const g = faux([unRun(code)]);
     expect(exigerCI(dir, g, '1.2.4')).toBe(`CI de main verte : tests.yml (run 4242, commit ${code.slice(0, 7)})`);
-    expect(g.appels).toEqual(['run list --workflow tests.yml --branch main --limit 100 --json headSha,headBranch,status,conclusion,createdAt,databaseId,attempt']);
+    expect(g.appels).toEqual(['run list --workflow tests.yml --branch main --limit 100 --json headSha,headBranch,status,conclusion,createdAt,startedAt,databaseId,attempt']);
   });
 
   it.each<[string, Partial<Run>, string]>([
@@ -116,6 +116,32 @@ describe('L1305 — la CI de main, état par état', () => {
     const plan = ecrire(dir, { '.cadence/raf.yaml': 'lots: []\n' }, 'plan: x');
     expect(refus(dir, faux([unRun(code), unRun(plan, { ...plus, attempt: 2 })]))).toContain(attendu);
     expect(refus(dir, faux([unRun(code), unRun(plan, { ...plus, attempt: 1 })]))).toContain('ACCEPTÉ');
+  });
+
+  // Relecture (Codex) : un passage rouge relancé perd sa conclusion ; le vert plus ancien du même commit ne la remplace pas.
+  it.each<[string, Partial<Run>, string]>([
+    ['en cours', { status: 'in_progress', conclusion: '' }, 'CI de main en cours'],
+    ['en file', { status: 'queued', conclusion: '' }, 'CI de main en cours'],
+    ['annulée', { conclusion: 'cancelled' }, 'CI de main annulée'],
+  ])('vert, puis un second run dont la relance est %s : refus, sur HEAD comme sur un parent de même code', (_n, plus, attendu) => {
+    const { dir, code } = projet();
+    const vert = unRun(code, { databaseId: 1 });
+    const relance = unRun(code, { ...plus, databaseId: 2, createdAt: '2026-12-02T18:00:00Z', attempt: 2 });
+    expect(refus(dir, faux([vert, relance]))).toContain(`${attendu} sur ${code.slice(0, 7)}`);
+    ecrire(dir, { '.cadence/raf.yaml': 'lots: []\n' }, 'plan: x'); // HEAD sans run : la relance est celle du parent
+    expect(refus(dir, faux([vert, relance]))).toContain(`${attendu} sur ${code.slice(0, 7)}`);
+    const neuf = unRun(code, { databaseId: 3, createdAt: '2026-12-02T19:00:00Z' }); // un run neuf et vert, après elle : le doute est levé
+    expect(refus(dir, faux([vert, relance, neuf]))).toContain('ACCEPTÉ');
+  });
+
+  it.each<[string, Partial<Run>, string]>([
+    ['en cours', { status: 'in_progress', conclusion: '' }, 'CI de main en cours'],
+    ['rouge de nouveau', { conclusion: 'failure' }, 'CI de main rouge'],
+  ])('un run relancé après un vert créé après lui, %s : la date de la relance compte, pas celle de la création', (_n, plus, attendu) => {
+    const { dir, code } = projet();
+    const relance = unRun(code, { ...plus, databaseId: 1, attempt: 2, createdAt: '2026-12-02T17:00:00Z', startedAt: '2026-12-02T19:00:00Z' });
+    const vert = unRun(code, { databaseId: 2, createdAt: '2026-12-02T18:00:00Z', startedAt: '2026-12-02T18:00:00Z' });
+    expect(refus(dir, faux([vert, relance]))).toContain(attendu);
   });
 
   it.each([[['--branch']], [['--branch', '--commit']]])('L1028 : %s rend [] à tort, le run est trouvé par la liste sans filtre', (vide) => {

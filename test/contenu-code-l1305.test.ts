@@ -90,7 +90,7 @@ describe('L1305 — ecartDeCode : le premier fichier de code qui diffère', () =
   });
 });
 
-interface RunApi { id: number; head_sha: string; head_branch: string; status: string; conclusion: string | null; run_attempt?: number }
+interface RunApi { id: number; head_sha: string; head_branch: string; status: string; conclusion: string | null; run_attempt?: number; created_at?: string; run_started_at?: string }
 const vert = (head_sha: string, plus: Partial<RunApi> = {}): RunApi => ({ id: 4242, head_sha, head_branch: 'main', status: 'completed', conclusion: 'success', ...plus });
 
 /** Joue scripts/suite-verte.mjs comme l'étape du workflow : un faux `gh` rend ces runs (ou `brut`, ou une panne). */
@@ -172,6 +172,13 @@ describe('L1305 — suite-verte.mjs : la suite n’est sautée que sur preuve', 
   ])('un run plus récent du même code, %s, devant un run vert', (_n, plus, verte) => {
     const { dir, code, version } = depot();
     expect(controle(dir, [vert(version, { id: 4243, ...plus }), vert(code)]).sortie).toBe(`verte=${verte}\n`);
+  });
+
+  it('un run relancé rouge après un vert créé après lui : la relance est la dernière nouvelle, suite jouée', () => {
+    const { dir, code, version } = depot();
+    const apres = vert(code, { id: 2, created_at: '2026-12-02T18:00:00Z', run_started_at: '2026-12-02T18:00:00Z' });
+    const relance = vert(version, { id: 1, conclusion: 'failure', run_attempt: 2, created_at: '2026-12-02T17:00:00Z', run_started_at: '2026-12-02T19:00:00Z' });
+    expect(controle(dir, [apres, relance]).sortie).toBe('verte=false\n'); // l'API les range par date de création
   });
 
   it('API en panne, réponse illisible, environnement incomplet : suite jouée, la cause en avertissement, jamais un échec de l’étape', () => {

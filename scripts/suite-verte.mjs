@@ -14,14 +14,18 @@ const git = (...args) => gitSpawnSync(args, { encoding: 'utf8' });
 /** Annulé, sauté ou neutre : le run ne dit rien du code. */
 const MUETTES = new Set(['cancelled', 'skipped', 'neutral']);
 
+/** La date de la dernière tentative d'un run : `created_at`, qui ordonne la liste de l'API, reste celle de son premier essai. */
+const tentative = (r) => ((r.run_started_at ?? '') > (r.created_at ?? '') ? r.run_started_at : (r.created_at ?? ''));
+
 /**
- * Les runs qui disent quelque chose du code, le plus récent d'abord (ordre de l'API) : conclus, ou rejoués (run_attempt > 1), dont la première
+ * Les runs qui disent quelque chose du code, la dernière tentative d'abord : conclus, ou rejoués (run_attempt > 1), dont la première
  * conclusion n'est plus lisible et a pu être rouge.
  */
 function runsParlants(depot, branche) {
   const url = `repos/${depot}/actions/workflows/tests.yml/runs?branch=${encodeURIComponent(branche)}&per_page=100`;
   const lu = JSON.parse(execFileSync('gh', ['api', url], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }));
-  return lu.workflow_runs.filter((r) => r.head_branch === branche && ((r.status === 'completed' && !MUETTES.has(r.conclusion)) || r.run_attempt > 1));
+  return lu.workflow_runs.filter((r) => r.head_branch === branche && ((r.status === 'completed' && !MUETTES.has(r.conclusion)) || r.run_attempt > 1))
+    .sort((a, b) => tentative(b).localeCompare(tentative(a)));
 }
 
 /** { verte, raison } ; lève sur une panne. */

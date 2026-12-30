@@ -13,7 +13,9 @@ import { ecartDeCode } from '../../scripts/contenu-code.mjs';
 /** `gh` joué dans le dépôt (src/gh.ts), ou celui d'un test ; `plan` : le chemin du plan dans le dépôt, null sans plan. */
 export interface GardeCI { gh: (args: string[]) => string; plan: () => string | null }
 
-interface Run { headSha: string; headBranch: string; status: string; conclusion: string; createdAt: string; databaseId: number; attempt?: number }
+interface Run {
+  headSha: string; headBranch: string; status: string; conclusion: string; createdAt: string; startedAt?: string; databaseId: number; attempt?: number;
+}
 interface Constat { etat: 'verte' | 'rouge' | 'en cours' | 'annulée' | 'absente'; sha: string; run?: Run; douteux?: boolean }
 
 const DOSSIER = '.github/workflows';
@@ -90,6 +92,9 @@ function injoignable(e: unknown): RafError {
   return new RafError(`CI injoignable ou illisible : ${(e as Error).message.split('\n')[0]} ; ${quoi}, puis relancer la release`);
 }
 
+/** La date de la dernière tentative d'un run : `createdAt` reste celle de son premier essai quand on le relance. */
+const tentative = (r: Run): string => ((r.startedAt ?? '') > r.createdAt ? r.startedAt! : r.createdAt);
+
 /**
  * Les runs d'un workflow, par sha, le plus récent d'abord. Les filtres de l'API (`--branch`, `--commit`) rendent parfois 0 run alors qu'ils existent
  * (L1028) : on lit la branche, puis tout le workflow, puis le commit, et on filtre soi-même sur headSha et headBranch. Chaque liste n'est lue qu'une fois.
@@ -100,7 +105,7 @@ function lecteur(gh: GardeCI['gh'], fichier: string, branche: string): (sha: str
     const cle = filtre.join(' ');
     if (!lues.has(cle)) {
       try {
-        const champs = 'headSha,headBranch,status,conclusion,createdAt,databaseId,attempt';
+        const champs = 'headSha,headBranch,status,conclusion,createdAt,startedAt,databaseId,attempt';
         const brut: unknown = JSON.parse(gh(['run', 'list', '--workflow', fichier, ...filtre, '--limit', String(LIMITE), '--json', champs]));
         if (!Array.isArray(brut)) throw new Error('réponse de gh run list illisible');
         lues.set(cle, brut as Run[]);
@@ -113,7 +118,7 @@ function lecteur(gh: GardeCI['gh'], fichier: string, branche: string): (sha: str
   return (sha) => {
     for (const filtre of [['--branch', branche], [], ['--commit', sha]]) {
       const runs = lire(...filtre).filter((x) => x.headSha === sha && x.headBranch === branche);
-      if (runs.length) return runs.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      if (runs.length) return runs.sort((a, b) => tentative(b).localeCompare(tentative(a)));
     }
     return [];
   };
@@ -122,11 +127,15 @@ function lecteur(gh: GardeCI['gh'], fichier: string, branche: string): (sha: str
 /** Annulé par le push suivant (concurrency), sauté ou neutre : le run ne dit rien du code. */
 const MUETTES = ['cancelled', 'skipped', 'neutral'];
 
-/** L'état d'un commit : le dernier de ses runs qui conclut. Un run rejoué (attempt > 1) sans conclusion a pu être rouge avant : `douteux`. */
+/**
+ * L'état d'un commit : le dernier de ses runs qui conclut. Un run rejoué (attempt > 1) sans conclusion a pu être rouge avant : `douteux` ; plus
+ * récent qu'un vert, il l'emporte sur lui.
+ */
 function constatDe(sha: string, runs: Run[]): Constat {
-  const conclu = runs.find((r) => r.status === 'completed' && !MUETTES.includes(r.conclusion));
-  if (conclu) return { etat: conclu.conclusion === 'success' ? 'verte' : 'rouge', sha, run: conclu };
-  const rejoue = runs.find((r) => (r.attempt ?? 1) > 1);
+  const fin = runs.findIndex((r) => r.status === 'completed' && !MUETTES.includes(r.conclusion));
+  const conclu = runs[fin];
+  const rejoue = runs.slice(0, fin < 0 ? runs.length : fin).find((r) => (r.attempt ?? 1) > 1);
+  if (conclu && (conclu.conclusion !== 'success' || !rejoue)) return { etat: conclu.conclusion === 'success' ? 'verte' : 'rouge', sha, run: conclu };
   const run = rejoue ?? runs[0];
   if (!run) return { etat: 'absente', sha };
   return { etat: run.status === 'completed' ? 'annulée' : 'en cours', sha, run, douteux: rejoue !== undefined };

@@ -135,8 +135,8 @@ It refuses, with exit code 2 and nothing written:
 - a CI that is not green on the code being published (L1305, D-131, D-135): every workflow of `.github/workflows` that starts on a push of
   the release's branch must have a successful run on `HEAD`, or on an earlier commit with the same code (only version commits and commits
   of the plan in between). From another branch, the workflows that only the main branch plays are required too, on `main`: a branch the CI does
-  not play is never a way round. The last run of a commit that concluded decides; a re-run still going, or cancelled, on a commit hides
-  what it said before, so a green parent does not replace it. Red, running, cancelled, absent or unreachable are told apart, each with the command that lifts it. It is read
+  not play is never a way round. The last run of a commit that concluded decides, a re-run being dated by its new start; a re-run still going,
+  or cancelled, hides what it said before, so neither an older green run of the commit nor a green parent replaces it. Red, running, cancelled, absent or unreachable are told apart, each with the command that lifts it. It is read
   with `gh`, before the replay, again just before the files are written, at a `--suite` resume and right before the push. A workflow with a
   `paths` filter is not required (its run can be missing for a good reason), and a repository without a workflow on push has nothing to
   show. This replaces the full bench of v2 and the publication file, which no longer hold a release: no 3.x ever passed that bench green;
@@ -381,7 +381,7 @@ Nothing is skipped on trust; each skip reads a proof, and without it the suite i
   a replay that did not call the suite, or an unreadable file: the suite is played. A red run is never noted. The date of the section is part of the content: a
   dry-run of yesterday is replayed today, and a commit made between the dry-run and the release, even of the plan alone, is another start
   commit: one more local run.
-- **On GitHub**, `scripts/suite-verte.mjs` looks for the last run of `tests.yml` that concluded on `main` for a commit with the same code as the tag, and wants it green
+- **On GitHub**, `scripts/suite-verte.mjs` looks for the last run of `tests.yml` that concluded or was re-run (by the start of its latest attempt) on `main` for a commit with the same code as the tag, and wants it green
   (everything but the version fields, the CHANGELOG and its fragments, `docs/whats-new.md` and the plan; without the tag, everything but the plan:
   the few tests that read the real plan are then played by the release, in the clone and on Node 22). When it finds one, `publish.yml` sends with
   `--ignore-scripts`: `npm ci` has already built `dist/`. When the API does not answer, the suite is played, up to once more on `main`

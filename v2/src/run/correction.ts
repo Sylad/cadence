@@ -7,12 +7,12 @@ import { readFileSync } from 'node:fs';
 import { leverPourCadence, testsTouchesDuBrief } from '../../../scripts/commandes-du-brief.mjs';
 import { CONSIGNE_FINI } from '../rapport.js';
 import { briefRegistre } from '../registre.js';
-import { optionsSession } from '../socle.js';
+import { optionsDuRun, type EtatChargement } from '../socle.js';
 import { BRAS_LEGER } from './aiguillage.js';
 import { retirerRegenerations } from './regenerer.js';
 
 /** Ce que la passe de correction lit de l'état du run ; `session` est remplacée quand la session est neuve. */
-interface EtatCorrection { id: string; worktree: string; base: string; branche: string; demande: string; mode: 'complet' | 'leger'; session: string;
+interface EtatCorrection extends EtatChargement { id: string; worktree: string; base: string; branche: string; demande: string; mode: 'complet' | 'leger'; session: string;
   lot?: string; registre?: string; spec_check?: boolean; rapport?: string }
 
 /** Les `max` premières lignes de la sortie de git (vide si git échoue), et le nombre de celles qui restent. */
@@ -36,7 +36,7 @@ export function resumeDuTravail(e: EtatCorrection): string {
  */
 export function passeCorrection(e: EtatCorrection, sortie: string, suite: string): { prompt: string; neuve: boolean } {
   const rouge = `La porte ${suite} est rouge après ton travail :\n${sortie}\nCorrige la cause (sans affaiblir aucun test), commite, ${CONSIGNE_FINI}.`;
-  if (e.mode !== 'leger' || !optionsSession(e.worktree).freshFix) return { prompt: rouge, neuve: false };
+  if (e.mode !== 'leger' || !optionsDuRun(e).freshFix) return { prompt: rouge, neuve: false };
   e.session = crypto.randomUUID();
   retirerRegenerations(e.worktree, e.id, e.base);
   const demande = `Passe de correction (session neuve) : le travail résumé plus bas est déjà fait et commité sur la branche ${e.branche} ; ne le refais pas. `

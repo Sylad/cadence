@@ -4,8 +4,9 @@
 // (v2/src/run/regenerer.ts) et par la validation de cadence.yaml (src/config/config-set.ts, validateConfig) : un fichier que l'une accepte, l'autre l'accepte.
 // JavaScript sans dépendance, comme scripts/references.mjs : src et v2 l'importent hors de leur rootDir. Il lit la valeur déjà analysée (pas de yaml ici).
 import { totalmem } from 'node:os'; // le défaut de run.memoryMax suit la mémoire de la machine
+import { verifierOutils } from './chargement-session.mjs';
 
-const FORME = 'run: { purgeAfterDays: <jours>, worktreeOutside: <true|false>, regenerate: [{ command: <commande>, dir: <dossier du dépôt> }], fastGate: <true|{ command, dir, full }>, union: [<motif de chemin>], links: [<dossier non suivi>], escalationCostCap: <dollars|false>, memoryMax: <taille|false>, loop: <true|false|{ passes: <1|2>, deliver: <true|false> }>, session: { parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers, bashOutputMax, compactWindow, freshFix } }';
+const FORME = 'run: { purgeAfterDays: <jours>, worktreeOutside: <true|false>, regenerate: [{ command: <commande>, dir: <dossier du dépôt> }], fastGate: <true|{ command, dir, full }>, union: [<motif de chemin>], links: [<dossier non suivi>], escalationCostCap: <dollars|false>, memoryMax: <taille|false>, loop: <true|false|{ passes: <1|2>, deliver: <true|false> }>, session: { parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers, keepTools, bashOutputMax, compactWindow, freshFix } }';
 const CLES_RUN = ['purgeAfterDays', 'worktreeOutside', 'regenerate', 'fastGate', 'union', 'links', 'escalationCostCap', 'memoryMax', 'loop', 'session']; // loop : ici, lue par v2/src/run/boucle.ts ; les clés de run: lues ailleurs : v2/src/run/purger.ts, v2/src/socle.ts ; fastGate : scripts/porte-rapide.mjs ; session : ici, lue par v2/src/socle.ts ; union : ici, lue par v2/src/run/union.ts ; links : ici, lue par scripts/copie-run.mjs ; escalationCostCap : ici, lue par v2/src/run/plafond.ts ; memoryMax : ici, lue par scripts/plafond-memoire.mjs
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const texte = (v) => typeof v === 'string' && v.trim() !== '';
@@ -50,14 +51,14 @@ export function lireRegeneration(valeur, fichier) {
 }
 
 // `run.session`, ce que le socle d'une session de cadence run garde de la configuration de l'utilisateur (v2/src/socle.ts). Défauts :
-// le CLAUDE.md des dossiers au-dessus du dépôt coupé (destiné au lead), celui de l'utilisateur gardé ; agents, skills et serveurs MCP de l'utilisateur
-// et des plugins gardés coupés, sauf ceux nommés ici (et, pour un skill, ceux que la demande, le brief ou un CLAUDE.md gardé citent).
+// le CLAUDE.md des dossiers au-dessus du dépôt coupé (destiné au lead), celui de l'utilisateur gardé ; agents de l'utilisateur et des plugins gardés
+// coupés ; L1312 : aucun skill, aucun serveur MCP, les seuls outils de base (scripts/chargement-session.mjs) ; sauf ce qui est nommé ici.
 // L938 (D-45, piste 3) : le contexte d'une session bornée. `bashOutputMax` (caractères gardés d'une sortie Bash, BASH_MAX_OUTPUT_LENGTH de Claude Code,
 // 30 000 par défaut chez lui), `compactWindow` (la fenêtre, en jetons, sur laquelle Claude Code décide du compactage automatique,
 // CLAUDE_CODE_AUTO_COMPACT_WINDOW : sur une fenêtre de 1M, il ne compactait jamais un run), `false` : le défaut de Claude Code ;
 // `freshFix` : la correction après porte rouge d'un run léger dans une session neuve, avec un résumé du travail (v2/src/run/correction.ts).
-const CLES_SESSION = ['parentClaudeMd', 'userClaudeMd', 'keepAgents', 'keepSkills', 'keepMcpServers', 'bashOutputMax', 'compactWindow', 'freshFix'];
-const FORME_SESSION = 'run.session: { parentClaudeMd: <true|false>, userClaudeMd: <true|false>, keepAgents: [<nom>], keepSkills: [<nom>], keepMcpServers: [<nom>], '
+const CLES_SESSION = ['parentClaudeMd', 'userClaudeMd', 'keepAgents', 'keepSkills', 'keepMcpServers', 'keepTools', 'bashOutputMax', 'compactWindow', 'freshFix'];
+const FORME_SESSION = 'run.session: { parentClaudeMd: <true|false>, userClaudeMd: <true|false>, keepAgents: [<nom>], keepSkills: [<nom>], keepMcpServers: [<nom>], keepTools: [<outil>], '
   + 'bashOutputMax: <caractères|false>, compactWindow: <jetons|false>, freshFix: <true|false> }';
 const SORTIE_BASH_DEFAUT = 15_000;
 const FENETRE_COMPACTAGE_DEFAUT = 160_000;
@@ -87,6 +88,7 @@ function sessionRun(s) {
   if (inconnue) throw new Error(`run.session.${inconnue} inconnu (attendu : ${CLES_SESSION.join(', ')})`);
   return { parentClaudeMd: booleen(s, 'parentClaudeMd', false), userClaudeMd: booleen(s, 'userClaudeMd', true),
     keepAgents: noms(s, 'keepAgents'), keepSkills: noms(s, 'keepSkills'), keepMcpServers: noms(s, 'keepMcpServers'),
+    keepTools: verifierOutils(noms(s, 'keepTools')),
     bashOutputMax: borne(s, 'bashOutputMax', SORTIE_BASH_DEFAUT, 1000), compactWindow: borne(s, 'compactWindow', FENETRE_COMPACTAGE_DEFAUT, 50_000),
     freshFix: booleen(s, 'freshFix', true) };
 }

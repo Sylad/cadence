@@ -1,6 +1,7 @@
 export interface Regenere { command: string; dir: string }
 export function lireRegeneration(valeur: unknown, fichier: string): Regenere[];
 export interface SessionRun { parentClaudeMd: boolean; userClaudeMd: boolean; keepAgents: string[]; keepSkills: string[]; keepMcpServers: string[];
+  /** L1312 : outils gardés en plus de ceux de toute session (scripts/chargement-session.mjs). */ keepTools: string[];
   /** L938 : null, le défaut de Claude Code. */ bashOutputMax: number | null; compactWindow: number | null; freshFix: boolean }
 export function lireSessionRun(valeur: unknown, fichier: string): SessionRun;
 export const FICHIERS_UNION: string[];

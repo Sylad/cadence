@@ -53,6 +53,8 @@
     "scripts/options-raf.d.mts",
     "scripts/references.mjs",
     "scripts/references.d.mts",
+    "scripts/chargement-session.mjs",
+    "scripts/chargement-session.d.mts",
     "scripts/regeneration.mjs",
     "scripts/regeneration.d.mts",
     "scripts/plafond-escalade.mjs",

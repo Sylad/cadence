@@ -1,15 +1,17 @@
 // L936 (D-45, piste 1) : le socle d'une session de cadence run ne garde de la configuration de l'utilisateur que ce qui sert à un run. Coupés par
 // défaut : CLAUDE.md des dossiers au-dessus du dépôt, agents et skills de l'utilisateur et des plugins gardés, serveurs MCP de l'utilisateur, outils
-// intégrés du lead ; `run.session` du cadence.yaml en garde ce que le projet nomme. Mesure : docs/mesures/socle-run-2026-11-28.md. Le banc ne change pas.
+// intégrés du lead ; `run.session` du cadence.yaml en garde ce que le projet nomme. L1312 : skills et serveurs MCP ne sont plus gardés parce qu'un texte
+// les cite ou que leur nom évoque un navigateur, seule la clé compte (les arguments : run-chargement-l1312.test.ts). Mesure : docs/mesures/socle-run-2026-11-28.md. Le banc ne change pas.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { argsChargement, SKILLS_INTEGRES } from '../../scripts/chargement-session.mjs';
 import { lireRegeneration, lireSessionRun } from '../../scripts/regeneration.mjs';
 import { argsClaude, OUTILS_INTERDITS } from '../src/session/claude.js';
 import { BRAS_LEGER } from '../src/run/aiguillage.js';
 import { executerRun } from '../src/run/run.js';
-import { coupesSession, OUTILS_DU_LEAD, reglagesRun } from '../src/socle.js';
+import { coupesSession, optionsSession, ouChercher, OUTILS_DU_LEAD, reglagesRun } from '../src/socle.js';
 import { commite, depot, fauxClaude } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
@@ -48,14 +50,13 @@ describe('L936 : socle allégé de cadence run', () => {
   beforeEach(() => { conf = configuration(); process.env.CLAUDE_CONFIG_DIR = conf; process.env.CADENCE_HOME = dossierTemp('cadence-home-'); });
   afterEach(() => { for (const [k, v] of Object.entries(avant)) if (v === undefined) delete process.env[k]; else process.env[k] = v; });
 
-  it('par défaut : CLAUDE.md parent exclu, agents de l\'utilisateur et du plugin gardé refusés, skills non cités coupés, serveurs MCP de l\'utilisateur refusés', () => {
+  it('par défaut : CLAUDE.md parent exclu, agents de l\'utilisateur et du plugin gardé refusés, aucun réglage de skill ni de serveur MCP (coupés par les arguments, L1312)', () => {
     const { wt, parent } = worktree();
-    const r = reglagesRun(wt, process.env, undefined, 'Demande : déploie avec le skill deploiement.');
+    const r = reglagesRun(wt, process.env);
     expect(r.claudeMdExcludes).toEqual([parent]); // celui de l'utilisateur et celui du projet restent
     expect(r.permissions).toEqual({ deny: ['Agent(expert-cartes)', 'Agent(fichier-sans-nom)', 'Agent(cadence:code-reviewer)'] }); // superpowers est coupé (C2) : rien de lui
-    // interface-utilisable : cité par le CLAUDE.md de l'utilisateur, gardé ; deploiement : cité par la demande ; reprise : cité par le seul CLAUDE.md parent, exclu
-    expect(r.skillOverrides).toEqual({ reprise: 'off' });
-    expect(r.deniedMcpServers).toEqual([{ serverName: 'docs' }, { serverName: 'nuage' }]);
+    expect(r).not.toHaveProperty('skillOverrides');
+    expect(r).not.toHaveProperty('deniedMcpServers');
     expect(r).toMatchObject({ enabledPlugins: { 'superpowers@claude-plugins-official': false }, disableClaudeAiConnectors: true, autoMemoryEnabled: false });
   });
 
@@ -64,9 +65,9 @@ describe('L936 : socle allégé de cadence run', () => {
     const r = coupesSession(wt, process.env, ['cadence@cadence']);
     expect(r.claudeMdExcludes).toEqual([join(conf, 'CLAUDE.md')]);
     expect(r.permissions).toEqual({ deny: ['Agent(fichier-sans-nom)'] });
-    // le CLAUDE.md parent, gardé, cite reprise ; celui de l'utilisateur, exclu, ne garde plus interface-utilisable
-    expect(r.skillOverrides).toEqual({ 'interface-utilisable': 'off' });
-    expect(r.deniedMcpServers).toEqual([{ serverName: 'nuage' }]);
+    // le CLAUDE.md parent, gardé, cite reprise : coupé quand même, seul keepSkills garde un skill (L1312)
+    expect(r.skillOverrides).toEqual(Object.fromEntries(['interface-utilisable', 'reprise', ...SKILLS_INTEGRES].map((n) => [n, 'off'])));
+    expect(r).not.toHaveProperty('deniedMcpServers'); // il bloquerait aussi le serveur gardé ; --strict-mcp-config écarte les autres
   });
 
   it('rien à couper : aucune clé ajoutée (configuration vide, aucun CLAUDE.md au-dessus)', () => {
@@ -74,10 +75,11 @@ describe('L936 : socle allégé de cadence run', () => {
     expect(coupesSession(dossierTemp('wt-'), process.env, [])).toEqual({});
   });
 
-  it('un nom cité se lit comme un mot : « reprise-x » ou « cadence:reprise » ne gardent pas le skill reprise', () => {
-    const { wt } = worktree('run:\n  session:\n    parentClaudeMd: true\n');
-    writeFileSync(join(dirname(dirname(wt)), 'CLAUDE.md'), 'Voir reprise-x et cadence:reprise.\n');
-    expect(coupesSession(wt, process.env, []).skillOverrides).toMatchObject({ reprise: 'off' });
+  it('keepSkills garde le nom entier : reprise-x ou cadence:reprise ne gardent pas le skill reprise', () => {
+    for (const nom of ['reprise-x', 'cadence:reprise']) {
+      const { wt } = worktree(`run:\n  session:\n    keepSkills: [deploiement, '${nom}']\n`);
+      expect(coupesSession(wt, process.env, []).skillOverrides).toMatchObject({ reprise: 'off', 'interface-utilisable': 'off' });
+    }
   });
 
   it('dans un vrai run : chaque session reçoit les coupes et les outils du lead dans --disallowedTools, les mêmes à la reprise', () => {
@@ -93,7 +95,8 @@ describe('L936 : socle allégé de cadence run', () => {
       for (const o of ['Bash', 'Read', 'Edit', 'Write', 'Agent', 'Task', 'Skill', 'ToolSearch']) expect(interdits).not.toContain(o);
       const r = lus[i];
       expect(r.claudeMdExcludes).toEqual([join(dirname(repo), 'CLAUDE.md')]);
-      expect(r.skillOverrides).toEqual({ deploiement: 'off' }); // reprise : cité par la demande
+      expect(a).toContain('--disable-slash-commands'); // reprise, cité par la demande, est coupé comme les autres (L1312)
+      expect(r).not.toHaveProperty('skillOverrides');
     }
     expect(lus[0]).toEqual(lus[1]);
   });
@@ -103,19 +106,26 @@ describe('L936 : socle allégé de cadence run', () => {
       [{ parentClaudeMd: 'oui' }, 'run.session.parentClaudeMd : true ou false attendu (reçu « oui »)'],
       [{ keepAgents: 'expert' }, 'run.session.keepAgents : liste de noms attendue'],
       [{ keepSkills: [''] }, 'run.session.keepSkills : liste de noms attendue'],
-      [{ garder: [] }, 'run.session.garder inconnu (attendu : parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers, bashOutputMax, compactWindow, freshFix)'],
+      [{ garder: [] }, 'run.session.garder inconnu (attendu : parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers, keepTools, bashOutputMax, compactWindow, freshFix)'],
       [[], 'run.session doit être un objet'],
     ] as const) {
       expect(() => lireSessionRun({ session }, 'cadence.yaml')).toThrow(`cadence.yaml : ${attendu}`);
       expect(() => lireRegeneration({ session }, 'cadence.yaml')).toThrow(`cadence.yaml : ${attendu}`);
     }
-    expect(lireSessionRun(undefined, 'f')).toEqual({ parentClaudeMd: false, userClaudeMd: true, keepAgents: [], keepSkills: [], keepMcpServers: [],
+    expect(lireSessionRun(undefined, 'f')).toEqual({ parentClaudeMd: false, userClaudeMd: true, keepAgents: [], keepSkills: [], keepMcpServers: [], keepTools: [],
       bashOutputMax: 15_000, compactWindow: 160_000, freshFix: true }); // L938
   });
 
-  it('revue M1 : un serveur MCP de navigateur de l\'utilisateur (claude mcp add playwright) reste par défaut, les autres sont refusés', () => {
-    ecrire(join(conf, '.claude.json'), JSON.stringify({ mcpServers: { playwright: {}, 'chrome-devtools': {}, docs: {} } }));
-    expect(coupesSession(worktree().wt, process.env, []).deniedMcpServers).toEqual([{ serverName: 'docs' }]);
+  it('revue M1, changée par L1312 : un serveur MCP de navigateur (claude mcp add playwright) ne reste plus par défaut ; nommé, il est le seul chargé', () => {
+    ecrire(join(conf, '.claude.json'), JSON.stringify({ mcpServers: { playwright: { command: 'npx' }, 'chrome-devtools': {}, docs: {} } }));
+    const servis = (yaml?: string) => {
+      const { wt } = worktree(yaml), o = optionsSession(wt), reglages = argsClaude(BRAS_LEGER, wt, [], reglagesRun(wt, process.env)).at(-1)!;
+      const a = argsChargement(o, reglages, ouChercher(wt, wt));
+      expect(a).toContain('--strict-mcp-config');
+      return a.includes('--mcp-config') ? JSON.parse(readFileSync(a[a.indexOf('--mcp-config') + 1], 'utf8')).mcpServers : null;
+    };
+    expect(servis()).toBeNull();
+    expect(servis('run:\n  session:\n    keepMcpServers: [playwright]\n')).toEqual({ playwright: { command: 'npx' } });
   });
 
   it('revue m3 : run.session mal formé refusé avant toute création (ni worktree, ni branche, ni session)', () => {

@@ -352,14 +352,20 @@ refused by `cadence run` before the worktree and by the gate that validates `cad
 
 ## Session base of a run: `run.session`
 
-Each session of `cadence run` keeps from the user's Claude Code configuration only what a run uses (L936). By default its `--settings`
-exclude the `CLAUDE.md` of the folders above the repository (`claudeMdExcludes`: they speak to the session that leads, not to the run),
-deny the agents of the user (`<config>/agents`) and of the kept plugins (`permissions.deny` `Agent(<name>)`), turn off the user's skills
-that neither the request, the brief nor a kept `CLAUDE.md` names (`skillOverrides`), deny the user's MCP servers (`mcpServers` of
-`.claude.json`, `deniedMcpServers`), and add the lead's built-in tools (`Artifact`, `Workflow`, `ScheduleWakeup`, `SendMessage`, …) to the
-disallowed tools. The user's `CLAUDE.md`, the project's own agents, skills and servers, the built-in ones, the hooks, the plugins cadence
-and playwright, and any browser MCP server whatever its source (a name matching `playwright`, `puppeteer`, `chrome-devtools` or `browser`,
-such as one added by `claude mcp add playwright`) stay. First call: 70k → 25k tokens ([measure](mesures/socle-run-2026-11-28.md)). A project keeps what it needs:
+Each session of `cadence run` loads only what a run uses (L936, L1312). By default:
+
+- **tools**: `Read`, `Grep`, `Glob`, `Edit`, `Write`, `Bash` and `Agent` (`--tools`); `WebSearch`, `WebFetch`, `NotebookEdit`, `ToolSearch` and the
+  `Task…` tools only when `keepTools` names them;
+- **MCP servers**: none (`--strict-mcp-config`), whatever declares them: the user, the project's `.mcp.json`, a plugin;
+- **skills**: none (`--disable-slash-commands`), even when the request, the brief or a `CLAUDE.md` names one;
+- **agents**: the built-in ones and the project's own, with the tools of the session only: an agent whose `tools:` names `WebFetch`, `WebSearch` or
+  an MCP tool gets it when `keepTools` or `keepMcpServers` keeps it; those of the user (`<config>/agents`) and of the kept plugins are denied
+  (`permissions.deny` `Agent(<name>)`);
+- **`CLAUDE.md`**: the user's and the repository's; those of the folders above the repository are excluded (`claudeMdExcludes`: they speak to the
+  session that leads, not to the run).
+
+The hooks of the user and of the project, the write guards of the run, `.cadence/connaissances.md` and the pieces are not touched by any of this.
+Measures: [base of a run](mesures/socle-run-2026-11-28.md). A project keeps what it needs:
 
 ```yaml
 run:
@@ -367,8 +373,9 @@ run:
     parentClaudeMd: true          # default false: keep the CLAUDE.md of the folders above the repository
     userClaudeMd: false           # default true: also exclude the user's CLAUDE.md
     keepAgents: [gis-expert]      # agents of the user or of a kept plugin (cadence:code-reviewer) the run may call
-    keepSkills: [norme-etude]     # user skills kept even when nothing names them
-    keepMcpServers: [context7]    # user MCP servers kept
+    keepSkills: [norme-etude]     # skills kept, by folder name (cadence:lead for one of a kept plugin); the Skill tool comes with them
+    keepMcpServers: [playwright]  # MCP servers kept, by name; ToolSearch comes with them
+    keepTools: [WebSearch]        # built-in tools added to the seven above
     bashOutputMax: 15000          # default 15000 (L938): characters kept of a Bash output, cut in the middle beyond; false: Claude Code's 30000
     compactWindow: 160000         # default 160000 (L938): the window, in tokens, on which auto-compaction is decided; false: the model's (1M)
     freshFix: true                # default true (L938): the red-gate fix of a light run in a new session with a summary; false: the same session
@@ -380,9 +387,22 @@ the re-reading of that context. `bashOutputMax` and `compactWindow` go to the `e
 light run in a new session whose request is the fix, with the work's commits, files and report; a full run keeps resuming its session
 (a new one would have to read every piece again). The measure: `node scripts/contexte-runs.mjs` ([cadence run](v2/2026-11-09-cadence-run.md)).
 
-A skill is kept when the request, the brief or a kept `CLAUDE.md` names it as a word. It is cut when only something else names it: an
-`@import`, a page or script of the repository, another skill, the excluded parent `CLAUDE.md`. If a run of the project needs such a
-skill (one the model calls on its own for a kind of lot), list it in `keepSkills`. Agents are never kept by a mention, only by `keepAgents`.
+**Names (L1312).** An unknown name is refused before the worktree is created, with the key at fault and the names found: `keepTools` also by the
+gate that validates `cadence.yaml`; `keepSkills` and `keepMcpServers`, which depend on the machine, by `cadence run` only. A skill is named
+by its folder (`.claude/skills/<name>`, `.claude/commands/<name>.md` of the repository or of the user), not by the `name:` of its header. As soon as one skill is
+kept, the others are cut one by one (`skillOverrides`), and Claude Code does not let the skills of the plugin cadence be cut that way: they come back.
+An MCP server is looked for in `.claude.json` (the repository, then the user), in the `.mcp.json` of the repository (committed: the run works in a
+worktree), and in the plugins cadence and playwright when enabled. Its definition goes to a file readable by the user only, next to the
+settings of the session, never into the arguments.
+
+**A visible lot** drives a browser by Bash: a Playwright script of the project (`cadence sondes` stays with the lead: the run refuses it). For the `browser_*` tools, declare the server
+(`claude mcp add playwright …`, or the playwright plugin) and name it, `keepMcpServers: [playwright]`: its tools are `mcp__playwright__*`, which the
+agent `cadence:ux-reviewer` of `run.loop` also accepts. Without it, that agent works by Bash.
+
+**One choice for the whole run.** The options are read at the launch and kept in the state of the run: a fix after a red gate, `--reponse` and every
+other resume start with the same ones, even if the session edits `cadence.yaml`; the project's `.mcp.json` is read at the commit the run starts from. The
+definitions of the user and of the plugins are read again at each resume (they may hold a secret, never copied to the state): a kept server
+removed from them stops the resume with its name; put it back, then resume.
 
 Any other key or a malformed value is refused by `cadence run` before the worktree is created, and by the gate that validates `cadence.yaml`,
 with the key at fault. The bench does not take these cuts.

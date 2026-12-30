@@ -107,18 +107,29 @@ describe('L1083 : la fin d un run ne clôt qu une sous-tâche que la demande nom
     expect(e.sous_taches_ouvertes).toEqual(['L1/t1']);
   });
 
+  // L1301 (délai de 90 s atteint en CI Node 20) : un run entier par demande, plus un, jouait quatre fois le même chemin. Un seul le joue ; chaque demande
+  // est jugée par `sousTachesDesCommits`, la fonction que le run appelle pour décider, sur le vrai plan et de vrais commits.
   it('les demandes mesurées par la revue (sans toucher à, pas encore, garde pour plus tard) : t1 reste ouverte, t2 déclarée est close', () => {
-    for (const demande of ['Fais L1/t2 sans toucher à L1/t1', 'Fais L1/t2 mais pas encore L1/t1', 'Fais L1/t2, garde L1/t1 pour plus tard']) {
-      const dir = project();
-      // Le pire cas : le commit cite aussi t1, dans son titre et dans son corps, pour dire qu'elle n'est pas faite.
-      const { e } = lancer(dir, demande, [declare('feat(L1): fond ; L1/t1 pas encore\n\nL1/t1 : en attente', 'L1/t2')]);
-      expect(taches(dir), demande).toEqual(['t1:todo', 't2:done']);
-      expect(e.sous_taches_ouvertes, demande).toEqual(['L1/t1']);
-    }
-    // Le scénario de la revue : aucun commit ne déclare rien, rien n'est clos.
+    const demandes = ['Fais L1/t2 sans toucher à L1/t1', 'Fais L1/t2 mais pas encore L1/t1', 'Fais L1/t2, garde L1/t1 pour plus tard'];
+    // Le pire cas : le commit cite aussi t1, dans son titre et dans son corps, pour dire qu'elle n'est pas faite.
+    const pire = declare('feat(L1): fond ; L1/t1 pas encore\n\nL1/t1 : en attente', 'L1/t2');
     const dir = project();
-    lancer(dir, 'Fais L1/t2 sans toucher à L1/t1', ['feat(L1): fond']);
-    expect(taches(dir)).toEqual(['t1:todo', 't2:todo']);
+    const juge = (demande: string) => {
+      const e = { repo: dir, worktree: dir, etat: 'integre', lot: 'L1', demande, sous_taches: undefined as string[] | undefined,
+        sous_taches_hors_demande: undefined as string[] | undefined, sous_taches_non_lues: undefined as string | undefined };
+      sousTachesDesCommits(e, 'HEAD~1', RAF_JS());
+      return { closes: e.sous_taches, hors: e.sous_taches_hors_demande, nonLues: e.sous_taches_non_lues };
+    };
+    const rien = { closes: undefined, hors: undefined, nonLues: undefined };
+    // Le scénario de la revue : aucun commit ne déclare rien, rien n'est clos.
+    git(dir, 'commit', '-q', '--allow-empty', '-m', 'feat(L1): fond');
+    expect(demandes.map(juge)).toEqual(demandes.map(() => rien));
+    git(dir, 'commit', '-q', '--allow-empty', '-m', pire);
+    expect(demandes.map(juge)).toEqual(demandes.map(() => ({ ...rien, closes: ['L1/t2'] })));
+    // Le run entier, une fois : ce que cette décision laisse au plan et à l'état.
+    const { e } = lancer(dir, demandes[0]!, [pire]);
+    expect(taches(dir)).toEqual(['t1:todo', 't2:done']);
+    expect(e.sous_taches_ouvertes).toEqual(['L1/t1']);
   });
 
   it('toutes nommées et déclarées : toutes closes, le done du lead passe, aucune ligne de sous-tâche laissée', () => {

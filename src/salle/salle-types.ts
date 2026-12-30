@@ -32,6 +32,8 @@ export interface RunSalle {
   /** Le dernier signe de vie : écriture de l'état, du journal ou de la session. */
   dernier: string;
   fin?: string;
+  /** L1297 : d'un run qui attend, l'heure où il s'est mis à attendre, écrite dans son état (`dernier` bouge avec tout fichier retouché). */
+  posee?: string;
   /** Intégré : le sha de la cible. */
   integre?: string;
   /** L1297 : intégré sur la branche principale de son dépôt (true), ou reporté sur une autre, celle de son lot (false) ; absent : branche inconnue. */

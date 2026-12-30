@@ -309,7 +309,7 @@ describe.skipIf(!AVEC_CHROME)('L1189, revue du 16-12 : plus de texte ambre pour 
     await n.eval(`document.activeElement.dataset.marque = 'x'`);
     const lire = `[document.activeElement.textContent, document.activeElement.dataset.marque ?? null, ${montre('#questions-liste')}]`;
     expect(await n.eval(lire)).toEqual(['cadence:L1102', 'x', true]);
-    // L1104 reposée il y a 13 jours (la plus ancienne), une neuve d'il y a 20 j avant tout, une d'il y a 5 h à la fin ; L1101 reposée récemment
+    // L1104 reposée il y a 13 jours (la plus ancienne), une neuve d'il y a 13 jours et demi avant tout, une d'il y a 5 h à la fin ; L1101 reposée récemment
     const [a, b, c, d] = SEPT;
     const plus = [question('L1600', 13.5 * 24 * 60), { ...d!, dernier: il(13 * 24 * 60) }, b!, c!, { ...a!, dernier: il(6 * 60) }, question('L1601', 5 * 60)];
     await pousser(vue(plus));

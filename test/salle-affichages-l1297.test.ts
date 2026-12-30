@@ -57,7 +57,7 @@ describe('L1297 (1) : un run mort depuis plus de 12 h est un run arrêté, plus 
     const runs = lire(d);
     expect(runs.map((r) => [r.statut, r.arrete])).toEqual(Array(4).fill(['bloque', true]));
     expect(surLaCarte(runs)).toEqual([]);
-    expect(replies(runs).every((t) => t.includes('arrêté vers 22:56')) && replies(runs).length === 4, replies(runs).join('\n')).toBe(true);
+    expect(replies(runs).every((t) => t.includes('arrêté hier vers 22:56')) && replies(runs).length === 4, replies(runs).join('\n')).toBe(true);
   });
 
   it('à 12 h juste il attend encore le lead, rouge ; une minute de plus, il est arrêté ; tenu par un processus vivant, jamais', () => {
@@ -117,13 +117,56 @@ describe('L1297 (2) : « ? N » ne compte que des questions vivantes', () => {
     expect(etats(runs).question.map((r) => r.lot).sort()).toEqual(['L3', 'L4']);
   });
 
+  it('l’âge d’une question est celui où elle a été posée, écrit dans l’état : son journal réécrit ce matin n’en fait pas une question neuve', () => {
+    const d = dossier(), repo = projet(d, 'atlas-web');
+    poser(d, question(repo, 'L1', le(4, 9)), le(30, 12));
+    poser(d, question(repo, 'L2', le(20, 9)), le(30, 12));
+    // reposée depuis : la date est celle du dernier tronçon de travail, pas d'une fin d'avant
+    poser(d, { ...question(repo, 'L3', le(4, 9)), etapes: [{ nom: 'fin', depuis: le(4, 9) }], travail: [{ debut: le(4, 9), fin: le(4, 9) }, { debut: le(29, 9), fin: le(29, 10) }] }, le(30, 12));
+    const runs = lire(d);
+    expect(etats(runs).question.map((r) => r.lot)).toEqual(['L2', 'L3']);
+    expect(replies(runs)).toEqual([expect.stringContaining('question sans réponse depuis le 04/12 à 09 h 00')]);
+  });
+
+  it('un doublon interrompu puis clos sans intégration n’a pas repris le lot : la question compte ; clos intégré, ou allé jusqu’à sa porte, il l’a repris', () => {
+    const d = dossier(), repo = projet(d, 'atlas-web');
+    const suite = (lot: string, etat: string, integre: boolean) => poser(d, { ...reel('20261117115936-2839035', repo), id: `s-${lot}`, lot, etat, debut: le(30, 12, 5),
+      clos: { date: le(30, 12, 6), cible: 'x', tete: 'y', integre } }, le(30, 12, 6));
+    for (const lot of ['L1', 'L2', 'L3']) poser(d, question(repo, lot, le(30, 12)), le(30, 12));
+    suite('L1', 'interrompu', false); suite('L2', 'interrompu', true); suite('L3', 'porte-rouge', false);
+    expect(etats(lire(d)).question.map((r) => r.lot)).toEqual(['L1']);
+  });
+
+  it('le même run dans deux dossiers, une vieille copie finie ou close lue d’abord : la question reste comptée, une fois', () => {
+    const a = dossier(), b = dossier(), repo = projet(a, 'atlas-web'), q = question(repo, 'L1', le(30, 9));
+    for (const vieille of [{ etat: 'porte-rouge' }, { clos: { integre: false } }]) {
+      poser(a, { ...q, ...vieille }, le(20, 10)); poser(b, q, le(30, 9));
+      for (const dossiers of [[a, b], [b, a], [b, b]]) {
+        const runs = runsLocaux({ dossiers, machine: 'dark-blue', maintenant: T, bloqueApresMin: 20, env: {} });
+        expect(runs.map((r) => [r.lot, r.statut])).toEqual([['L1', 'attend']]);
+      }
+    }
+    // deux copies encore dans la vue : la première lue, une seule fois
+    poser(a, { ...q, etat: 'porte-rouge' }, le(30, 9));
+    const deux = (dossiers: string[]) => runsLocaux({ dossiers, machine: 'dark-blue', maintenant: T, bloqueApresMin: 20, env: {} }).map((r) => r.statut);
+    expect([deux([a, b]), deux([b, a])]).toEqual([['bloque'], ['attend']]);
+  });
+
+  it('« relancé », « arrêté » : un autre jour que celui de la page est dit', () => {
+    const texte = (plus: object) => ligneRepliee({ run: { lot: 'L1', projet: 'p', machine: 'm' }, nettoyer: 'x', ...plus }, T.getTime()).texte as string;
+    expect([le(30, 9), le(29, 9), le(26, 9)].map((relance) => texte({ relance }).split(', ')[1]))
+      .toEqual(['relancé à 09:00 — nettoyer :', 'relancé hier à 09:00 — nettoyer :', 'relancé le 26/12 à 09:00 — nettoyer :']);
+    expect([le(30, 9), le(29, 9), le(26, 9)].map((arrete) => texte({ arrete }).split(', ')[1]))
+      .toEqual(['arrêté vers 09:00 — nettoyer :', 'arrêté hier vers 09:00 — nettoyer :', 'arrêté le 26/12 vers 09:00 — nettoyer :']);
+  });
+
   const config = (machines: MachineConfig[]): ConfigSalle => ({ port: 0, machines, sources: [], bloqueApresMin: 20 } as unknown as ConfigSalle);
   it('un run répondu sur une machine, dont une autre garde la copie en question : la copie ne compte pas ; seule, elle compte', async () => {
     const q = runDistant('r144', 'atlas-web', 'L144', 'Session', 'attend', T, { raison: 'question posée', debut: le(30, 9), dernier: le(30, 10) });
     const repris: RunSalle = { ...q, statut: 'vol', raison: '', dernier: le(30, 13) };
-    const vue = async (autre: RunSalle[]) => {
+    const vue = async (autre: RunSalle[], ici = q) => {
       const s = serveurSalle({ config: config([{ nom: 'a', libelle: '', lire: 'fichier', fichier: 'a' }, { nom: 'b', libelle: '', lire: 'fichier', fichier: 'b' }]), dossiers: [], projets: [], env: {},
-        maintenant: () => T, lireDistante: async (m) => ({ lu: T.toISOString(), runs: m.nom === 'a' ? [q] : autre }) });
+        maintenant: () => T, lireDistante: async (m) => ({ lu: T.toISOString(), runs: m.nom === 'a' ? [ici] : autre }) });
       fermer.push(s.fermer);
       await s.relireDistantes();
       return s.relire().machines.map((m) => m.runs.map((r) => r.statut));
@@ -131,6 +174,11 @@ describe('L1297 (2) : « ? N » ne compte que des questions vivantes', () => {
     expect(await vue([repris])).toEqual([[], ['vol']]);
     expect(await vue([])).toEqual([['attend'], []]);
     expect(await vue([q])).toEqual([['attend'], ['attend']]); // la même lecture des deux côtés : aucune n'est en retard
+    // une vieille copie recopiée sans ses dates (fichier plus neuf que le vrai état) : les dates écrites dans l'état départagent, pas celle du fichier
+    const rouge: RunSalle = { ...q, statut: 'bloque', raison: 'porte rouge', dernier: le(30, 12), fin: le(30, 12, 50) }, copie = { ...q, posee: le(30, 10), dernier: le(30, 13) };
+    expect(await vue([copie], rouge)).toEqual([['bloque'], []]);
+    expect(await vue([rouge], copie)).toEqual([[], ['bloque']]);
+    expect(await vue([{ ...q, posee: le(30, 13), dernier: le(30, 11) }], rouge)).toEqual([[], ['attend']]); // reprise puis une nouvelle question
   });
 
   it('une question dont le lot est clos au plan un jour d’après ne compte plus ; clos le jour même, mis de côté ou ouvert, elle compte', async () => {
@@ -282,7 +330,7 @@ describe('L1297 (5) : un nom de lot n’est pas réduit à « … » quand la pl
     const etats: [string, Partial<RunSalle>][] = [['Session', {}], ['Porte', {}], ['Revue', {}], ['Intégré', { statut: 'fini', integre: 'a1b2c3d', fin: il(1) }]];
     for (const largeur of [700, 1000, 1440]) for (let k = 0; k < 640; k++) {
       const runs = [0, 1, 2, 3].map((i) => { const [etape, plus] = etats[(k >> (2 * i)) & 3]!; return r(`r${i}`, 'atlas', `${noms[(k + i) % 3]!}-${i}`, etape, 90 - i * 10, plus); });
-      const c = pose(runs, largeur) as { appareils: (Pose & { id: string; x: number; y: number; eclair?: boolean })[] };
+      const c = pose(runs, largeur) as { gauche: number; routes: { y: number }[]; appareils: (Pose & { id: string; x: number; y: number; eclair?: boolean })[] };
       vus.cartes++; sansContact(c, largeur);
       for (const a of c.appareils) {
         if (a.gauche) vus.aGauche++;
@@ -290,15 +338,39 @@ describe('L1297 (5) : un nom de lot n’est pas réduit à « … » quand la pl
         if (a.etiquette.titre === entier) continue;
         vus.coupes++;
         const l = mesure(entier), autres = (boitesAppareils(c) as Boite[]).filter((b) => b.id !== a.id);
+        // la marge de la machine (son nom, sa description) n'est pas une place : sur la ligne et les deux rangées dessous
+        const ecartLigne = a.y - c.routes[0]!.y, bord = ecartLigne >= 0 && ecartLigne <= 52 ? c.gauche - 10 : 9;
         const libre = (x: number) => !autres.some((b) => recouvre({ x: x - 7, y: a.y - 25, l: l + 14, h: 24 }, b));
         const e = ecartEtiquette(a.run) as number, places: number[] = [];
         for (let x = a.x + e; x + l <= largeur - 9; x++) if (libre(x)) places.push(x);
-        for (let x = a.x - e - l; x >= 9; x--) if (libre(x)) places.push(x);
+        for (let x = a.x - e - l; x >= bord; x--) if (libre(x)) places.push(x);
         expect(places, `${entier} à ${a.x} px, carte ${k}, ${largeur} px`).toEqual([]);
       }
     }
     expect(vus.cartes).toBe(1920);
     expect(vus.coupes > 0 && vus.aGauche > 0, JSON.stringify(vus)).toBe(true); // les deux issues sont bien jouées
+  });
+
+  it('une étiquette posée à gauche ne passe jamais sur le nom de la machine ni sur sa description, de 610 à 700 px (cartes tirées au hasard, graine fixe)', () => {
+    let graine = 7, aGauche = 0;
+    const hasard = (n: number) => { graine = (graine * 1103515245 + 12345) % 2147483648; return Math.floor(graine / 2147483648 * n); };
+    const sur: string[] = [];
+    for (const largeur of [610, 640, 680, 700]) for (let k = 0; k < 5000; k++) {
+      const runs = Array.from({ length: 2 + hasard(4) }, (_, i) => {
+        const x = r(`r${i}`, ['atlas-web', 'cadence', 'warhammer40k'][hasard(3)]!, `L${1100 + i}`, ['Lancé', 'Session', 'Porte'][hasard(3)]!, 90 - i * 10, hasard(5) ? {} : { statut: 'bloque', fin: il(1) });
+        const entree = il(hasard(60));
+        return { ...x, etapes: x.etapes.map((e) => (e.nom === x.etape ? { ...e, debut: entree } : e)) };
+      });
+      const c = disposerCarte([{ nom: 'dark-blue', runs }], largeur, mesure, T.getTime()) as { routes: { y: number }[]; appareils: (Pose & { y: number })[] };
+      for (const a of c.appareils) {
+        const d = a.y - c.routes[0]!.y;
+        if (!a.gauche || !a.etiquette.titre || d < 0 || d > 52) continue;
+        aGauche++;
+        if (a.etiquette.debut < 14 + mesure('dark-blue', 16)) sur.push(`${a.run.lot}, carte ${k}, ${largeur} px`);
+      }
+    }
+    expect(sur).toEqual([]);
+    expect(aGauche).toBeGreaterThan(0);
   });
 
   it('quand aucune place ne le contient, il reste coupé, et le texte entier est au survol', () => {

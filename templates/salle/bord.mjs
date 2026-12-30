@@ -1,7 +1,7 @@
 // « À bord » d'un run et les états de la salle des machines (L1126/t1, passe « maquette + spec » du 10-12) : ce que la page montre pour une vue,
 // sans DOM (les tests jouent chaque ligne du tableau des états de la spec ici, puis sur la page). Les cases sont celles de la maquette ; celles
 // que remplit une source déclarée (`salle.sources[].nom` : « moteur », « pré-lecture ») sont absentes quand la source ne l'est pas.
-import { colonneDe, depuisBloque, depuisLe, duree, estQuestion, etiquetteRun, horsDuCiel, lueA, minutesDepuis, quandLe, questionAncienne, questionPerimee, relanceLe, surLaCarte, texteLueA, tranche } from './disposition.mjs';
+import { colonneDe, depuisBloque, depuisLe, duree, estQuestion, etiquetteRun, horsDuCiel, jourDe, lueA, minutesDepuis, poseeLe, quandLe, questionAncienne, questionPerimee, relanceLe, surLaCarte, texteLueA, tranche } from './disposition.mjs';
 
 const runsDe = (vue) => (vue.machines ?? []).flatMap((m) => m.runs);
 const hhmm = (iso) => new Date(iso).toTimeString().slice(0, 5);
@@ -161,18 +161,21 @@ export function etatsDeLaVue(vue, maintenant = Date.now()) {
     vide: !nonLues.length ? 'Aucun run en vol' : nonLues.length === vue.machines.length ? 'Runs inconnus : aucune machine lue'
       : `Aucun run en vol sur les machines lues · runs inconnus sur ${nonLues.join(', ')}`,
     // toutes les questions en attente, même sorties du ciel (R5 : plus de 2 h), la plus ancienne d'abord
-    question: ciel.filter((r) => r.statut === 'attend').sort((a, b) => a.dernier.localeCompare(b.dernier)),
+    question: ciel.filter((r) => r.statut === 'attend').sort((a, b) => poseeLe(a).localeCompare(poseeLe(b))),
     abandonnes: perdus.map((r) => { const relance = relanceLe(r, runs); return { run: r, nettoyer: `cadence run --clore ${r.id}`,
-      ...(relance ? { relance } : tranche(r) ? { tranche: tranche(r) } : r.arrete ? { arrete: r.fin ?? r.dernier } : questionPerimee(r, maintenant) ? { question: r.dernier } : {}) }; }),
+      ...(relance ? { relance } : tranche(r) ? { tranche: tranche(r) } : r.arrete ? { arrete: r.fin ?? r.dernier } : questionPerimee(r, maintenant) ? { question: poseeLe(r) } : {}) }; }),
   };
 }
 
 /** Le libellé du compteur « runs en vol » : il dit sur quoi il porte dès qu'une machine n'est pas lue à jour (L1126/t8), première lecture comprise (t9). */
 export const libelleEnVol = (etats) => (etats.nonLues.length ? 'runs en vol (machines lues)' : 'runs en vol');
 
+/** « relancé à 09:00 », « arrêté hier vers 22:56 », « relancé le 26/12 à 09:00 » (L1297 : la ligne repliée garde des runs de plusieurs jours). */
+const leJour = (quoi, mot, iso, maintenant) => { const j = jourDe(iso, maintenant); return `${quoi} ${j ? `${j} ` : ''}${mot} ${hhmm(iso)}`; };
+
 /** La ligne repliée d'un run sorti du ciel : `texte`, et `commande`, celle qui le nettoie. */
 export function ligneRepliee({ run: r, nettoyer, relance, tranche: decision, arrete, question }, maintenant = Date.now()) {
-  const quoi = relance ? `relancé à ${hhmm(relance)}` : decision ? decision : arrete ? `arrêté vers ${hhmm(arrete)}` : question ? `question sans réponse ${depuisQuand(question, maintenant)}` : `sans bouger depuis ${duree(minutesDepuis(depuisBloque(r), maintenant))}`;
+  const quoi = relance ? leJour('relancé', 'à', relance, maintenant) : decision ? decision : arrete ? leJour('arrêté', 'vers', arrete, maintenant) : question ? `question sans réponse ${depuisQuand(question, maintenant)}` : `sans bouger depuis ${duree(minutesDepuis(depuisBloque(r), maintenant))}`;
   return { texte: `${etiquetteRun(r)} sur ${r.machine}, ${quoi} — nettoyer :`, commande: nettoyer };
 }
 
@@ -205,7 +208,7 @@ export function depuisQuand(iso, maintenant = Date.now()) {
  * Le texte d'une question, dans la bulle de l'icône des questions (spec v3, R5 ; L1189) : « question posée depuis hier 18 h 11 · hors place » ; `vuA` (lueA) : sa machine n'est plus lue, la
  * question est celle de sa dernière lecture (« · lue à 09:12 » : on ne sait pas si elle attend encore).
  */
-export const texteQuestion = (r, maintenant = Date.now(), vuA = undefined) => `${r.raison} ${depuisQuand(r.dernier, maintenant)}${estQuestion(r) ? ' · hors place' : ''}${vuA ? ` · ${texteLueA(vuA, maintenant)}` : ''}`;
+export const texteQuestion = (r, maintenant = Date.now(), vuA = undefined) => `${r.raison} ${depuisQuand(poseeLe(r), maintenant)}${estQuestion(r) ? ' · hors place' : ''}${vuA ? ` · ${texteLueA(vuA, maintenant)}` : ''}`;
 
 /**
  * Pourquoi une machine n'est pas lue, en quelques mots : « ssh : cadence absent » pour « bash: cadence: command not found », « ssh : version

@@ -62,13 +62,17 @@ function etatDuFichier(f: string, memoire: LectureLocale['memoire']): EtatLu | n
   return estEtat(e) ? e : null;
 }
 
+/** L1297 : un run arrêté en route puis clos (--clore) sans intégration. */
+const doublonRetire = (e: EtatLu): boolean => e.etat === 'interrompu' && (e.clos as { integre?: boolean } | undefined)?.integre === false;
+
 /**
  * L1297 : le lancement du dernier run du même lot et du même projet lancé après `e`, parmi TOUS les états de la machine : un run fini depuis plus
- * de 24 h, ou clos, n'est plus dans la vue mais il a bien relancé le lot. Rien pour un run sans lot, ni quand `e` est le dernier.
+ * de 24 h, ou clos, n'est plus dans la vue mais il a bien relancé le lot. Un doublon interrompu puis clos sans intégration ne l'a pas repris. Rien
+ * pour un run sans lot, ni quand `e` est le dernier.
  */
 function relanceDe(e: EtatLu, tous: EtatLu[]): string | undefined {
   if (!e.lot) return undefined;
-  const suivants = tous.filter((x) => x.lot === e.lot && x.debut > e.debut);
+  const suivants = tous.filter((x) => x.lot === e.lot && x.debut > e.debut && !doublonRetire(x));
   if (!suivants.length) return undefined;
   const projet = nomDuProjet(e.repo, e.lot);
   return suivants.filter((x) => nomDuProjet(x.repo, x.lot) === projet).map((x) => x.debut).sort().at(-1);
@@ -99,17 +103,21 @@ const etatsDu = (d: string): string[] => {
   }
 };
 
-/** Les runs de cette machine, du plus récent au plus ancien ; un même run vu par deux dossiers n'est compté qu'une fois. Lève si un dossier d'états est illisible. */
+/** Les runs de cette machine, du plus récent au plus ancien ; un même run vu par deux dossiers n'est compté qu'une fois (sa première copie encore dans la vue). Lève si un dossier d'états est illisible. */
 export function runsLocaux(o: LectureLocale): RunSalle[] {
-  const lus = new Map<string, { f: string; e: EtatLu }>(), presents = new Set<string>();
+  const etats: { f: string; e: EtatLu }[] = [], presents = new Set<string>();
   for (const d of new Set(o.dossiers.map((x) => join(x, '.cadence-run')))) {
     for (const f of etatsDu(d)) {
       presents.add(f);
       const e = etatDuFichier(f, o.memoire);
-      if (e && !lus.has(e.id)) lus.set(e.id, { f, e });
+      if (e) etats.push({ f, e });
     }
   }
   for (const f of o.memoire?.keys() ?? []) if (!presents.has(f)) o.memoire!.delete(f); // un état retiré (--purger) ne revient pas de la mémoire
-  const etats = [...lus.values()], tous = etats.map((x) => x.e);
-  return etats.flatMap(({ f, e }) => runDuFichier(f, e, o, tous) ?? []).sort((a, b) => b.debut.localeCompare(a.debut));
+  const tous = etats.map((x) => x.e), runs = new Map<string, RunSalle>();
+  for (const { f, e } of etats) {
+    const r = runs.has(e.id) ? null : runDuFichier(f, e, o, tous);
+    if (r) runs.set(e.id, r);
+  }
+  return [...runs.values()].sort((a, b) => b.debut.localeCompare(a.debut));
 }

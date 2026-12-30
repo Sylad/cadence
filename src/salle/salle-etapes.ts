@@ -152,6 +152,13 @@ function finDuRun(e: EtatBrut): string | undefined {
   return e.etapes?.filter((x) => x.nom === 'fin').at(-1)?.depuis ?? e.travail?.at(-1)?.fin;
 }
 
+/** L1297 : depuis quand un run attend : la plus récente des fins que son état note (l'étape « fin », le dernier tronçon de travail). */
+function poseeDe(e: EtatBrut, statut: StatutRun): { posee?: string } {
+  if (statut !== 'attend') return {};
+  const posee = [finDuRun(e), e.travail?.at(-1)?.fin].flatMap((x) => (x ? [x] : [])).sort().at(-1);
+  return posee ? { posee } : {};
+}
+
 /** L1259 : ce que dit la porte rouge d'un run qui la corrige : la session corrige (en vol), ou s'est arrêtée ou attend avant de la rejouer. */
 export const PORTE_EN_CORRECTION = 'rouge · correction en cours', PORTE_A_REJOUER = 'rouge · à rejouer';
 
@@ -272,7 +279,8 @@ export function runDeEtat(e: EtatBrut, s: Signaux): RunSalle | null {
   const fin = statut === 'fini' || (statut === 'bloque' && e.etat !== 'en-cours') ? finDuRun(e) : undefined;
   return {
     id: e.id, projet: nomDuProjet(e.repo, e.lot), ...(e.lot ? { lot: e.lot } : {}), demande: titreDemande(e.demande).slice(0, 120), machine: s.machine,
-    statut, raison, etape, etapes, debut: e.debut, dernier: s.dernier, ...(fin ? { fin } : {}), ...(e.integre ? { integre: e.integre } : {}),
+    statut, raison, etape, etapes, debut: e.debut, dernier: s.dernier, ...(fin ? { fin } : {}), ...poseeDe(e, statut),
+    ...(e.integre ? { integre: e.integre } : {}),
     ...(e.modele ? { modele: e.modele } : {}), ...(typeof e.cout_usd === 'number' ? { cout: e.cout_usd } : {}),
     ...repriseDe(e, s, statut), ...(estArrete(e, s, statut) ? { arrete: true } : {}),
     ...questionDe(e, raison, s.fichier), ...depotDe(e, statut), ...principaleDe(e, s),

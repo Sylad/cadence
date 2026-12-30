@@ -57,10 +57,12 @@ export const remplacant = (r, tous = []) => (r.statut === 'bloque' || r.statut =
  * L1297 : l'heure du run qui a relancé le lot de `r` : celui de la vue, ou celui que son état seul connaît (`relance`, salle-local.ts : fini depuis plus de 24 h, ou clos).
  */
 export const relanceLe = (r, tous = []) => remplacant(r, tous)?.debut ?? (r.statut === 'bloque' || r.statut === 'attend' ? r.relance : undefined);
+/** L1297 : l'heure où un run s'est mis à attendre, que son état note ; à défaut (version plus ancienne) son dernier signe de vie. */
+export const poseeLe = (r) => r.posee ?? r.dernier;
 /** L1297 : une question sans réponse depuis plus de 14 jours n'attend plus personne (vécu le 30-12 : des questions du 4 au 8-12, 22 jours et plus, comptées
  * « ? 6 » ; le 16-12, les mêmes, 12 jours au plus, étaient encore de vraies questions : L1189). */
 const QUESTION_PERIMEE_MS = 14 * 24 * 3600_000;
-export const questionPerimee = (r, maintenant = Date.now(), lueA = undefined) => !lueA && estQuestion(r) && maintenant - Date.parse(r.dernier) > QUESTION_PERIMEE_MS;
+export const questionPerimee = (r, maintenant = Date.now(), lueA = undefined) => !lueA && estQuestion(r) && maintenant - Date.parse(poseeLe(r)) > QUESTION_PERIMEE_MS;
 /**
  * L1232 : la décision du lead sur le lot d'un run arrêté bloqué (le serveur la lit au plan : salle-tranche.ts) — « mis de côté jusqu'au 30-12 »,
  * « revu le 17-12 à 17:23 (non conforme) », « lot clos le 18-12 » ; rien pour un autre run. Il ne dit plus « bloqué depuis N h ».
@@ -240,7 +242,7 @@ export function disposerCarte(machines, largeur, mesurer, maintenant = Date.now(
       const vuA = lueA(m, r), x = eclair ? x0 : x0 + (x1 - x0) * glisse(r, maintenant, !!vuA);
       rangs.set(id, rang);
       appareils.push({ id, run: r, machine: m.nom, rang, x, y: yLigne + decalageRangee(rang), eclair, depart: Math.min(xLance, x),
-        vuA, colonne: nom, balise: x0 });
+        vuA, colonne: nom, balise: x0, bord: bordGauche(rang, gauche) });
     }
     y += hauteur;
   }
@@ -272,7 +274,7 @@ export const perimeDepuis = (m) => m.figeDepuis ?? (m.erreur ? m.lu : undefined)
  */
 export const lueA = (m, r) => (m && r.statut !== 'fini' ? perimeDepuis(m) : undefined);
 /** Le jour d'une heure par rapport à celui de `maintenant` : rien pour aujourd'hui, « hier », sinon « le 09/12 ». */
-function jourDe(iso, maintenant) {
+export function jourDe(iso, maintenant) {
   const d = new Date(iso), jour = new Date(maintenant), hier = new Date(maintenant);
   hier.setDate(jour.getDate() - 1);
   if (d.toDateString() === jour.toDateString()) return '';
@@ -350,11 +352,14 @@ function poserEtiquette(a, appareils, largeur, mesurer, maintenant) {
   const r = a.run, titre = etiquetteRun(r, a.eclair), sous = sousEtiquette(r, maintenant, a.vuA), suite = sous ? ` · ${sous}` : '';
   const entiere = mesurer(titre, 13) + mesurer(suite, 12, true), ecart = ecartEtiquette(r);
   // à droite si elle y tient entière ; sinon à gauche si elle y tient, ou s'il y a là plus de place (elle sera coupée)
-  const aDroite = largeur - 8 - a.x - ecart, aGauche = a.x - ecart - 8;
+  const aDroite = largeur - 8 - a.x - ecart, aGauche = a.x - ecart - a.bord;
   const gauche = entiere > aDroite && (entiere <= aGauche || aGauche > aDroite), sens = gauche ? -1 : 1;
-  const [u0, u1] = placeLibre(sens * a.x + ecart, gauche ? -8 : largeur - 8, voisins(a, appareils, sens));
+  const [u0, u1] = placeLibre(sens * a.x + ecart, gauche ? -a.bord : largeur - 8, voisins(a, appareils, sens));
   return etiquetteDans(u0, u1, gauche, titre, suite, mesurer);
 }
+
+/** L1297 : jusqu'où une étiquette va à gauche : la ligne d'une machine et les deux rangées dessous ont son nom et sa description dans la marge. */
+const bordGauche = (rang, gauche) => { const d = decalageRangee(rang); return d >= 0 && d <= 2 * HAUTEUR_RANGEE ? gauche - 10 : 8; };
 
 /** Les appareils voisins sur la bande de l'étiquette de `a`, avec ce qui les entoure, comptés dans le sens `sens`. */
 function voisins(a, appareils, sens) {
@@ -380,7 +385,7 @@ function nomEntier(a, appareils, largeur, mesurer, maintenant) {
   if (a.etiquette.titre === titre) return {};
   const large = mesurer(titre, 13);
   for (const sens of [1, -1]) {
-    const obstacles = voisins(a, appareils, sens), bout = sens > 0 ? largeur - 8 : -8;
+    const obstacles = voisins(a, appareils, sens), bout = sens > 0 ? largeur - 8 : -a.bord;
     for (let u = sens * a.x + ecartEtiquette(a.run); u + large <= bout;) {
       const [u0, u1] = placeLibre(u, bout, obstacles);
       if (u1 - u0 >= large) return etiquetteDans(u0, u1, sens < 0, titre, suite, mesurer);

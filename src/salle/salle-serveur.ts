@@ -83,6 +83,15 @@ function machineLocale(m: MachineConfig, e: EntreesSalle, maintenant: Date, memo
   }
 }
 
+/** La dernière heure que l'état d'un run note lui-même : sa fin, sa question, l'entrée dans ses étapes. */
+const noteLe = (r: RunSalle): number => Math.max(...[r.debut, r.fin, r.posee, ...r.etapes.map((e) => e.debut)].flatMap((x) => (x ? [Date.parse(x)] : [])));
+/**
+ * L1297 : `r`, arrêté, est la copie en retard de `x`, le même run lu ailleurs. Entre deux copies arrêtées, les heures notées dans l'état départagent
+ * (une copie peut porter un fichier plus neuf que le vrai état) ; un run en vol ou fini l'emporte par son dernier signe de vie.
+ */
+const arretee = (r: RunSalle) => r.statut === 'attend' || r.statut === 'bloque';
+const depassee = (r: RunSalle, x: RunSalle): boolean => arretee(r) && (arretee(x) ? noteLe(r) < noteLe(x) : r.dernier < x.dernier);
+
 /** La vue : les machines dans l'ordre de la config, leurs runs enrichis des étapes de source, le fil et l'échelle. */
 function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[], o: { config: ConfigSalle; projets: string[];
   commits: Map<string, number | null>; maintenant: Date; erreur?: string; sourcesDistantes?: string[]; livraisons?: boolean;
@@ -111,10 +120,8 @@ function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[],
     return { ...lue, ...(creneaux ? { creneaux } : {}), runs: lue.runs.map(leProjet) };
   });
   // L1297 : un même run lu sur deux machines (dossier d'états copié) : la copie en retard dit encore « question » ou « bloqué » d'un run reparti ailleurs
-  const derniers = new Map<string, string>();
-  for (const r of lues.flatMap((m) => m.runs)) if (r.dernier > (derniers.get(r.id) ?? '')) derniers.set(r.id, r.dernier);
-  const perimee = (r: RunSalle) => (r.statut === 'attend' || r.statut === 'bloque') && r.dernier < derniers.get(r.id)!;
-  for (const m of lues) m.runs = m.runs.filter((r) => !perimee(r));
+  const copies = lues.flatMap((m) => m.runs);
+  for (const m of lues) m.runs = m.runs.filter((r) => !copies.some((x) => x.id === r.id && depassee(r, x)));
   // revue L1126/t1 (majeur 2) : les étapes de source sont réparties sur les runs de toutes les machines à la fois — une ligne sans machine va à
   // un seul run de son lot, pas à un run par machine
   // L1232 : un run arrêté bloqué dont le lot a été tranché par le lead depuis (plan de son projet) porte la décision, il n'est plus « bloqué »

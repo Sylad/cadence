@@ -323,10 +323,12 @@ machines are two lines: a line read through several machines counts once only wh
   same day with « lu à HH:MM »; yesterday's line is never shown as today's.
 - **Questions of runs** (L1189, D-71): a question of a run is for the lead, not for whoever watches the room. No banner, no amber text:
   a grey icon « ? N » next to the title, N the runs waiting for an answer or a quota; it is absent with none. Only live
-  questions count (L1297): not one whose lot was launched again (even by a run since closed or gone from the page), nor one whose lot
+  questions count (L1297): not one whose lot was launched again (even by a run since closed or gone from the page; a run interrupted then
+  closed without integration did not take the lot over), nor one whose lot
   the plan closed or dropped on a later day, nor one older than 14 days (« question sans réponse depuis le 04/12 à 15 h 41 »): these
   are in the folded line under the sky. When two machines hold the state of the same run, the older copy that still says « question »
-  or « bloqué » is ignored. Its bubble lists them,
+  or « bloqué » is ignored: between two stopped copies, by the times written in the state, not by the date of the file. The age of a
+  question is the time its state notes, not the last write of its files. Its bubble lists them,
   the oldest first, each with its text (« question posée depuis le 04/12 à 15 h 41 · hors place ») and the command to answer. The
   bubble opens on hover, on keyboard focus and on a click (touch), and `aria-expanded` says whether it is shown; a second click, a
   click elsewhere or Escape closes it (focus goes back to the icon). Escape does nothing while the bubble is closed: typed elsewhere,
@@ -339,7 +341,8 @@ machines are two lines: a line read through several machines counts once only wh
   as in the mock-up: green from `Lecture` to `Tests`, amber at `Porte` and `Revue`, magenta at `Intégré` and `En prod`; red only
   for a blocked run that waits for the lead (red gate, conflict, refused integration…, « bloqué depuis N min »). A stopped run
   (its process interrupted or dead, or handed back more than 12 h ago with no process, L1297) is neither in flight nor in the sky: it is in the folded line under it (« arrêté vers HH:MM »),
-  as is a stopped or waiting run whose lot was launched again (« relancé à HH:MM »). A route keeps room for its margin, even with
+  as is a stopped or waiting run whose lot was launched again (« relancé à HH:MM »). On another day than today, the line says it
+  (« arrêté hier vers 22:56 », « relancé le 26/12 à 09:00 »). A route keeps room for its margin, even with
   one or two rows: its name above the line, its description, or instead its state, below.
 - **« À bord »**: the run launched last, or the one clicked. Six boxes (Moteur, Session, Porte, Revue auto, IA locale,
   Lead) on one row, each done, running, red or waiting (the striped bar of the running box slides slowly to the right, one pattern

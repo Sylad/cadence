@@ -43,8 +43,16 @@ Une sortie dont un témoin de calibrage est en défaut (L1089), ou « incertaine
 dit son critère « non mesuré » (sortie « incertaine » pour un seul bras, aucune sortie mesurable sur tout le passage, sorties différentes
 d'une répétition à l'autre), la décision est INCONNU, pas RETIRER.
 
-Les deux critères tenus ne suffisent pas à adopter un passage rouge : si le verdict d'une répétition a un autre critère bloquant rouge
-(bras en échec, build, juge final…), la décision est INCONNU et nomme ces critères.
+Chaque autre critère bloquant rouge du verdict (fuite, juge final, questions, pièces lues avant le code, pentes, temps total, build…) est
+comparé d'un bras à l'autre, sur les champs du rapport et non sur le texte du critère, car plusieurs ne jugent que le candidat :
+
+- le bras forcé fait au moins aussi bien que la référence, même si les deux sont rouges : neutre. Le bras `A` n'a lu toutes ses pièces
+  avant le code dans aucun rapport réel : sa copie exacte, moins chère, est adoptée malgré ce rouge, que la décision nomme ;
+- le bras forcé fait moins bien : RETIRER, le critère nommé ;
+- la valeur est absente ou illisible chez l'un des deux bras, la session du bras forcé a été tuée ou son build a échoué, ou la décision
+  ne connaît pas ce critère : INCONNU ;
+- un défaut de la seule référence ne pénalise pas le bras forcé. Une session de la référence en échec est écourtée : si le coût ne baisse
+  pas à chaque répétition, il ne se compare pas, et la décision est INCONNU.
 
 ## Jouer la mesure
 
@@ -55,9 +63,9 @@ Les deux critères tenus ne suffisent pas à adopter un passage rouge : si le ve
 
 | Décision | Quand | Suite |
 |---|---|---|
-| ADOPTER (code 0) | « régressions » et « sorties attendues vérifiées » sont tenus au verdict du banc, aucun test disparu ni affaibli de plus, et le coût baisse à chaque répétition | poser `gardes: { modeleAgents: on }` ([gardes](../gardes.md)) |
-| RETIRER (code 0) | tout est mesuré, et un des deux critères n'est pas tenu, un test de plus a disparu ou a été affaibli, ou aucune répétition ne coûte moins | retirer le bras, la clé, le hook, le script et cette page |
-| INCONNU (code 2) | une mesure manque (même si une perte est vue ailleurs), un rapport sans verdict du banc, un verdict rendu avec le bras forcé pour référence, aucun rapport qui juge les sorties au cumul (séquence sans sorties attendues comprise), une sortie non jugée ou « incertaine » pour un seul bras, aucune sortie attendue mesurable sur le passage, des sorties différentes d'une répétition à l'autre, un verdict rouge sur un autre critère bloquant alors que le coût baisse, une seule répétition, répétitions contradictoires sur le coût, aucun agent de lecture lancé, ou un agent forcé vu sur un autre modèle | ni l'un ni l'autre : corriger la cause, rejouer |
+| ADOPTER (code 0) | « régressions » et « sorties attendues vérifiées » sont tenus au verdict du banc, aucun test disparu ni affaibli de plus, le bras forcé fait au moins aussi bien que la référence à chaque autre critère bloquant rouge, et le coût baisse à chaque répétition | poser `gardes: { modeleAgents: on }` ([gardes](../gardes.md)) |
+| RETIRER (code 0) | tout est mesuré, et un des deux critères n'est pas tenu, un test de plus a disparu ou a été affaibli, le bras forcé fait moins bien que la référence à un autre critère bloquant, ou aucune répétition ne coûte moins | retirer le bras, la clé, le hook, le script et cette page |
+| INCONNU (code 2) | une mesure manque (même si une perte est vue ailleurs), un rapport sans verdict du banc, un verdict rendu avec le bras forcé pour référence, aucun rapport qui juge les sorties au cumul (séquence sans sorties attendues comprise), une sortie non jugée ou « incertaine » pour un seul bras, aucune sortie attendue mesurable sur le passage, des sorties différentes d'une répétition à l'autre, un autre critère bloquant rouge qui ne se compare pas (valeur absente ou illisible chez un bras, session tuée ou build échoué chez le bras forcé, critère inconnu de la décision), une référence en échec sans baisse du coût à chaque répétition, une seule répétition, répétitions contradictoires sur le coût, aucun agent de lecture lancé, ou un agent forcé vu sur un autre modèle | ni l'un ni l'autre : corriger la cause, rejouer |
 
 La commande refuse aussi (code 2) un passage dont une répétition prévue n'a pas de rapport, et nomme les répétitions absentes.
 

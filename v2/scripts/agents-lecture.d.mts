@@ -10,6 +10,8 @@ export function releveAgents(d: { agents_lecture?: boolean }): ReleveAgents;
 export function compterAgents(releve: ReleveAgents, stdout: string): void;
 export function lignesAgentsLecture(r: object, ref: string, cand: string): string[];
 export const CRITERES: Readonly<{ regressions: 'régressions'; sorties: 'sorties attendues vérifiées' }>;
+/** Par critère bloquant de `verdictSequence` (hors `CRITERES`) : le défaut qu'il compte pour un bras, null s'il ne se lit pas. */
+export const COMPARES: Readonly<Record<string, (r: object, b: string, autre: string) => number | null>>;
 /** `verdicts` : le verdict de `verdictSequence` de chaque répétition, tel qu'écrit dans son rapport. */
 export function deciderLecture(reps: object[], ref: string, cand: string, verdicts?: object[]): { decision: 'ADOPTER' | 'RETIRER' | 'INCONNU'; raisons: string[] };
 export function principal(fichiers: string[], out: (l: string) => void, err: (l: string) => void): number;

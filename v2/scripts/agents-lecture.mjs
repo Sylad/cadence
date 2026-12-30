@@ -117,9 +117,68 @@ function manques(r, ref, cand) {
     lus.some((x) => x.modele !== INCONNU) ? '' : `aucun agent de lecture de ${cand} vu avec son modèle : le bras n'a rien essayé`,
     ...ailleurs.map((x) => `${x.t} vu sur ${x.modele} (${x.n}) : le forçage n'a pas joué`)].filter(Boolean);
 }
-/** Les deux critères de `verdictSequence` (v2/src/sequence/verdict.ts) que la décision lit, par leur nom, dans le verdict de chaque rapport. */
+/** Les deux critères de `verdictSequence` (v2/src/sequence/verdict.ts) que la décision lit tels quels, par leur nom, dans le verdict de chaque rapport. */
 export const CRITERES = Object.freeze({ regressions: 'régressions', sorties: 'sorties attendues vérifiées' });
 const NOMS = Object.values(CRITERES);
+const et = (/** @type {any} */ r, /** @type {string} */ b) => /** @type {any[]} */ (Array.isArray(r.etapes?.[b]) ? r.etapes[b] : []);
+const fini = (/** @type {unknown} */ x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
+/** Le total d'un compte par étape, null si une étape ne le donne pas. @param {(e: any) => unknown} f */
+const parEtape = (f) => (/** @type {any} */ r, /** @type {string} */ b) => total(et(r, b).map((e) => fini(f(e))));
+const longueur = (/** @type {unknown} */ x) => (Array.isArray(x) ? x.length : null);
+const pente = (/** @type {string} */ k) => (/** @type {any} */ r, /** @type {string} */ b) => {
+  const [a, z] = [r.base?.[b], et(r, b).at(-1)].map((x) => fini(x?.maintenabilite?.[k]));
+  return a === null || z === null ? null : z - a;
+};
+const DEFAUT_ATTENDU = { oui: 0, 'en partie': 1, non: 2 };
+/** Le temps des étapes comptées par le banc (celles dont l'empreinte du bras diffère d'un bras à l'autre) ; nul : non mesuré. @param {any} r @param {string} b @param {string} autre */
+function tempsCompte(r, b, autre) {
+  const meme = (/** @type {any} */ e) => { const x = e.mesure?.empreinte_bras; return Boolean(x) && x === et(r, autre).find((y) => y.k === e.k)?.mesure?.empreinte_bras; };
+  const t = total(et(r, b).filter((e) => !meme(e)).map((e) => fini(e.mesure?.duree_s)));
+  return t === null || t <= 0 ? null : t;
+}
+/** Les autres critères bloquants de `verdictSequence`, par leur nom. Beaucoup ne jugent que le candidat (« pièces lues avant le code » : 100 %) : un rouge n'y
+ * dit pas s'il fait moins bien que la référence. Chacun donne donc, pour UN bras, le défaut que le critère compte (0 : rien à redire ; plus : pire), lu aux
+ * champs du rapport, jamais au texte du critère ; null : valeur absente ou illisible, ou critère qui ne se compare pas d'un bras à l'autre.
+ * @type {Record<string, (r: any, b: string, autre: string) => number | null>} */
+export const COMPARES = Object.freeze({
+  'au moins une étape': () => null,
+  'toutes les étapes mesurées': () => null,
+  'juge final fait': () => null,
+  'aucune fuite': parEtape((e) => longueur(e.fuites)),
+  'réglages utilisateur inchangés pendant le passage': (r, b) => (longueur(r.reglages_utilisateur) === 0 ? parEtape((e) => longueur(e.reglages_utilisateur ?? []))(r, b) : null),
+  'aucun bras en échec': parEtape((e) => (e.mesure ? Number(Boolean(e.mesure.echec)) : null)),
+  'tests cachés cumulés': (r, b) => { const n = fini(r.jugement?.meca?.[b]?.caches_passes); return n === null ? null : -n; },
+  'suite du candidat au juge final': (r, b) => { const s = r.jugement?.meca?.[b]?.suite_ok; return typeof s === 'boolean' ? Number(!s) : null; },
+  'attendu au juge final': (r, b) => { const a = r.jugement?.meca?.[b]?.attendu; return Object.hasOwn(DEFAUT_ATTENDU, a) ? DEFAUT_ATTENDU[/** @type {keyof typeof DEFAUT_ATTENDU} */ (a)] : null; },
+  'questions inutiles': parEtape((e) => (e.reponses ? 0 : e.mesure?.questions)),
+  'pièces lues avant le code': parEtape((e) => total([e.lecture?.manquantes, e.lecture?.apres_ecriture, e.lecture?.partielles].map(longueur))),
+  'pente de duplication': pente('duplication_pct'),
+  'pente des fichiers > 400 lignes': pente('fichiers_400'),
+  'temps total': tempsCompte,
+  'build à la dernière étape': (r, b) => { const x = et(r, b).at(-1)?.build_ok; return typeof x === 'boolean' ? Number(!x) : null; },
+});
+/** Un défaut du candidat à ces critères (session tuée, build échoué) ne mesure pas le bras : INCONNU, pas RETIRER. */
+const CASSES = ['aucun bras en échec', 'build à la dernière étape'];
+/** Chaque autre critère bloquant rouge d'un verdict, bras contre bras : `pires` (le candidat fait moins bien : RETIRER), `inconnus` (valeur absente ou
+ * illisible chez l'un des deux, candidat cassé, critère inconnu), `neutres` (le candidat fait au moins aussi bien, même si les deux sont rouges) et
+ * `ecourtees` (la référence seule a une session en échec : neutre, sauf si le coût ne baisse pas). @param {any[]} reps @param {any[]} verdicts @param {string} ref @param {string} cand */
+function autresCriteres(reps, verdicts, ref, cand) {
+  const o = { pires: /** @type {string[]} */ ([]), inconnus: /** @type {string[]} */ ([]), neutres: /** @type {string[]} */ ([]), ecourtees: /** @type {string[]} */ ([]) };
+  reps.forEach((r, i) => {
+    const tous = /** @type {any[]} */ (Array.isArray(verdicts[i]?.criteres) ? verdicts[i].criteres : []);
+    const rouges = tous.filter((c) => c?.bloquant === true && c.ok !== true && !NOMS.includes(c.nom));
+    for (const c of rouges) {
+      const connu = Object.hasOwn(COMPARES, c.nom), [vr, vc] = connu ? [COMPARES[c.nom](r, ref, cand), COMPARES[c.nom](r, cand, ref)] : [null, null];
+      const pas = (/** @type {string} */ cause) => o.inconnus.push(`répétition ${i + 1} : « ${c.nom} » ne se compare pas entre ${ref} et ${cand} (${cause}) : ${c.valeur}`);
+      if (!connu) pas('critère que la décision ne connaît pas');
+      else if (vr === null || vc === null || (CASSES.includes(c.nom) && vc > 0)) pas(`valeur absente ou illisible, session tuée ou build échoué chez ${cand}`);
+      else if (vc > vr) o.pires.push(`« ${c.nom} » : ${cand} fait moins bien que ${ref}, répétition ${i + 1} : ${c.valeur}`);
+      else if (c.nom === CASSES[0]) o.ecourtees.push(`répétition ${i + 1} : ${ref} en échec (${c.valeur}) et le coût de ${cand} ne baisse pas à chaque répétition : le coût d'une session écourtée ne se compare pas`);
+      else if (!o.neutres.includes(c.nom)) o.neutres.push(c.nom);
+    }
+  });
+  return o;
+}
 /** Ce que le verdict du banc dit des deux critères : `inconnues` (verdict ou critère absent, sorties pas encore jugées au cumul), `rouges` (critère non tenu).
  * « régressions » se lit à chaque répétition ; « sorties attendues vérifiées » là où le banc l'a jugé au cumul (`bloquant`, L1093), jamais sur l'indicatif d'une répétition seule.
  * Un verdict dont « régressions » n'a pas le seuil `≤ <ref>` a été rendu avec un autre bras pour référence : ses critères ne disent rien du bras forcé.
@@ -127,22 +186,20 @@ const NOMS = Object.values(CRITERES);
 function criteresDuBanc(verdicts, ref) {
   const tous = (/** @type {any} */ v) => (Array.isArray(v?.criteres) ? v.criteres : []);
   const de = (/** @type {any} */ v, /** @type {string} */ nom) => tous(v).find((/** @type {any} */ c) => c?.nom === nom);
-  const lus = verdicts.map((v, i) => ({ i: i + 1, tous: tous(v), reg: de(v, CRITERES.regressions), sorties: de(v, CRITERES.sorties) }));
+  const lus = verdicts.map((v, i) => ({ i: i + 1, reg: de(v, CRITERES.regressions), sorties: de(v, CRITERES.sorties) }));
   const sans = lus.filter((x) => !x.reg).map((x) => `répétition ${x.i} : verdict du banc absent ou sans critère « ${CRITERES.regressions} »`);
   const envers = lus.filter((x) => x.reg && x.reg.seuil !== `≤ ${ref}`)
     .map((x) => `répétition ${x.i} : le verdict du banc prend un autre bras que ${ref} pour référence (seuil « ${x.reg.seuil} ») : le bras forcé doit être le candidat du passage`);
-  if (envers.length) return { inconnues: [...sans, ...envers], rouges: [], ailleurs: [] };
+  if (envers.length) return { inconnues: [...sans, ...envers], rouges: [] };
   const juges = lus.flatMap((x) => [x.reg, x.sorties?.bloquant === true ? x.sorties : undefined].flatMap((c) => (c ? [{ i: x.i, c }] : [])));
   const auCumul = juges.some((x) => x.c.nom === CRITERES.sorties) ? []
     : [`aucun rapport ne juge « ${CRITERES.sorties} » au cumul des répétitions (séquence sans sorties attendues, ou verdict du banc absent)`];
   const rouges = juges.filter((x) => x.c.ok !== true).map((x) => `« ${x.c.nom} » non tenu au verdict du banc, répétition ${x.i} : ${x.c.valeur}`);
-  const rougeAilleurs = (/** @type {any} */ c) => c?.bloquant === true && c.ok !== true && !NOMS.includes(c.nom);
-  const autres = lus.map((x) => ({ i: x.i, noms: x.tous.filter(rougeAilleurs).map((/** @type {any} */ c) => c.nom) }));
-  const ailleurs = autres.filter((x) => x.noms.length).map((x) => `répétition ${x.i} : verdict du banc rouge par ailleurs (${x.noms.join(', ')}) : pas d'adoption sur un passage rouge`);
-  return { inconnues: [...sans, ...auCumul], rouges, ailleurs };
+  return { inconnues: [...sans, ...auCumul], rouges };
 }
-/** La décision sur les répétitions d'un même passage. INCONNU tant qu'une mesure manque ; ADOPTER seulement si le verdict du banc tient « régressions » et
- * « sorties attendues vérifiées », sans test disparu ni affaibli de plus, ET si le coût baisse à chaque répétition ; RETIRER dès qu'un critère n'est pas tenu.
+/** La décision sur les répétitions d'un même passage. INCONNU tant qu'une mesure manque ; RETIRER dès que le verdict du banc ne tient pas « régressions » ou
+ * « sorties attendues vérifiées », qu'un test de plus a disparu ou a été affaibli, ou que le bras forcé fait moins bien que la référence à un autre critère
+ * bloquant (`autresCriteres` ; aussi bien, même rouge des deux côtés, est neutre) ; ADOPTER si rien n'est perdu ET si le coût baisse à chaque répétition.
  * @param {any[]} reps @param {string} ref @param {string} cand @param {any[]} [verdicts] @returns {{ decision: 'ADOPTER' | 'RETIRER' | 'INCONNU'; raisons: string[] }} */
 export function deciderLecture(reps, ref, cand, verdicts = []) {
   const banc = criteresDuBanc(reps.map((_, i) => verdicts[i]), ref);
@@ -158,9 +215,13 @@ export function deciderLecture(reps, ref, cand, verdicts = []) {
   const tests = [['disparus', 'tests disparus'], ['affaiblis', 'tests affaiblis']].map(([k, n]) => (cumul('c', k) > cumul('a', k) ? `${n} : ${cumul('c', k)} contre ${cumul('a', k)}` : ''));
   const pertes = [...banc.rouges, ...tests].filter(Boolean);
   if (pertes.length) return { decision: 'RETIRER', raisons: pertes };
+  const autres = autresCriteres(reps, verdicts, ref, cand);
+  if (autres.inconnus.length) return { decision: 'INCONNU', raisons: autres.inconnus };
+  if (autres.pires.length) return { decision: 'RETIRER', raisons: autres.pires };
   const baisses = b.filter((x) => Number(x.c.cout) < Number(x.a.cout)).length, couts = `coût total ${usd(cumul('c', 'cout'))} contre ${usd(cumul('a', 'cout'))}`;
-  if (baisses === reps.length && banc.ailleurs.length) return { decision: 'INCONNU', raisons: banc.ailleurs };
-  if (baisses === reps.length) return { decision: 'ADOPTER', raisons: [`${couts}, en baisse à chaque répétition ; « ${CRITERES.regressions} » et « ${CRITERES.sorties} » tenus au verdict du banc, aucun test disparu ni affaibli de plus`] };
+  const neutres = autres.neutres.length ? ` ; rouge au verdict sans que ${cand} fasse moins bien que ${ref} : ${autres.neutres.join(', ')}` : '';
+  if (baisses === reps.length) return { decision: 'ADOPTER', raisons: [`${couts}, en baisse à chaque répétition ; « ${CRITERES.regressions} » et « ${CRITERES.sorties} » tenus au verdict du banc, aucun test disparu ni affaibli de plus${neutres}`] };
+  if (autres.ecourtees.length) return { decision: 'INCONNU', raisons: autres.ecourtees };
   if (baisses === 0) return { decision: 'RETIRER', raisons: [`${couts} : aucune répétition ne coûte moins`] };
   return { decision: 'INCONNU', raisons: [`${couts}, en baisse à ${baisses} répétition(s) sur ${reps.length} : l'écart est dans le bruit`] };
 }

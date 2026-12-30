@@ -14,7 +14,7 @@ import { supplementBras } from '../src/bench/temoin.js';
 import { HOOKS, type DefBras, type Executeur } from '../src/session/claude.js';
 import type { MesureEtape, ResultatSequence } from '../src/sequence/passage.js';
 import { conclureSequence, rapportSequence, verdictSequence } from '../src/sequence/verdict.js';
-import { compterAgents, CONSIGNE_RECHERCHE, CRITERES, deciderLecture, defAgentsLecture, LECTEURS, principal, releveAgents } from '../scripts/agents-lecture.mjs';
+import { COMPARES, compterAgents, CONSIGNE_RECHERCHE, CRITERES, deciderLecture, defAgentsLecture, LECTEURS, principal, releveAgents } from '../scripts/agents-lecture.mjs';
 import { dossierTemp } from './temp.js';
 
 const BRIEFS = join(import.meta.dirname, '..', 'briefs');
@@ -206,54 +206,139 @@ describe('la décision, sur les coûts réels du 10-11', () => {
     expect(decider(...rs).decision).toBe('RETIRER');
   });
   // Revue du 30-12, 08 h (pièce .cadence/revues/cadence-L1125.md, défaut 1 et second avis 1 et 2 ; arbitrage du lead au plan, L1125, 30-12 08 h 26) : la règle
-  // maison « conforme, par étape » masquait toute perte du bras forcé à une étape où la référence était déjà « non ». La décision lit maintenant les critères de
-  // verdictSequence. Le rapport réel (~/bench-cadence/rapports/2026-12-18-1949-56c6e3c4168a-aether-b68-court-r1.json) n'est ni dans le dépôt ni sur cette
-  // machine : LE_1812 en reprend ce que la revue et .cadence/connaissances.md en disent — bras `cadence-run` (référence) et `A` (ici le bras forcé), 3 étapes,
-  // 8 sorties attendues dont 5 à témoin en défaut, les deux bras déjà « non » à S5 (étape 2) et S8 (étape 3), S7 tenue par les deux, S7 et S8 mesurables à
-  // l'étape 3, verdict « 2/6 contre 2/6 » et « 0 contre 0 » sur deux répétitions. Supposé : l'étape des sorties hors compte (1 à 4 et 6) et leur verdict ;
-  // les coûts sont ceux du 10-11.
-  const LE_1812 = { ref: 'cadence-run', cand: 'A', k: [1, 1, 1, 2, 2, 2, 3, 3], defaut: [1, 2, 3, 4, 6], non: [5, 8] };
+  // maison « conforme, par étape » masquait toute perte du bras forcé à une étape où la référence était déjà « non ». La décision lit les critères de
+  // verdictSequence. Revue du 30-12, 10 h 02 (même pièce, défauts 1 et 2, sortie observée des deux preuves) : le rapport réel
+  // ~/bench-cadence/rapports/2026-12-18-1949-56c6e3c4168a-aether-b68-court-r1.json — bras `cadence-run` (référence) et `A`, sorties attendues aux étapes
+  // 1,1,1,1,2,2,3,3, verdict rouge sur le seul « pièces lues avant le code 1/2 (cadence-run : 2/2) » — et .cadence/connaissances.md (8 sorties dont 5 à
+  // témoin en défaut, S7 et S8 mesurables à l'étape 3, « 2/6 contre 2/6 » et « 0 contre 0 » sur deux répétitions). Le fichier n'est ni dans le dépôt ni
+  // sur cette machine : LE_1812 est ce rapport réduit aux champs que la décision lit, d'après ces deux pièces. Supposé : l'étape (1) où les deux pièces
+  // sont à lire, et que la pièce non lue par A est « manquante » ; les coûts sont ceux du 10-11.
+  const LE_1812 = { ref: 'cadence-run', cand: 'A', k: [1, 1, 1, 1, 2, 2, 3, 3], defaut: [1, 2, 3, 4, 6], non: [5, 8] };
+  const lit = (x: ResultatSequence, b: string, ouvertes: string[], manquantes: string[]) => x.etapes[b].forEach((e, i) => { e.lecture = { ouvertes: i ? [] : ouvertes, manquantes: i ? [] : manquantes, apres_ecriture: [], partielles: [] }; });
+  /** Le passage du 18-12 : `cadence-run` (2 pièces lues sur 2) contre `A` (1 sur 2). */
   const du1812 = (r: 'r1' | 'r2', f: (x: ResultatSequence) => void = () => {}): ResultatSequence => {
     const x = rep(r), j = x.jugement!, s = () => jugees(LE_1812.k.map((_, i): V => (LE_1812.non.includes(i + 1) ? 'non' : 'oui')), (i) => LE_1812.k[i]);
     const y: ResultatSequence = { ...x, sorties_attendues: 8, clones: { c1: 'cadence-run', c2: 'A' }, base: { 'cadence-run': x.base.A, A: x.base.B }, etapes: { 'cadence-run': x.etapes.A, A: x.etapes.B },
       jugement: { ...j, temoins: temoins(8, LE_1812.defaut), meca: { 'cadence-run': { ...j.meca.A, sorties: s() }, A: { ...j.meca.B, sorties: s() } } } };
+    lit(y, 'cadence-run', ['p1', 'p2'], []); lit(y, 'A', ['p1'], ['p2']);
     f(y);
     return y;
   };
-  const decider1812 = (f?: (x: ResultatSequence) => void) => { const rs = [du1812('r1', f), du1812('r2', f)]; return { d: deciderDe(LE_1812.ref, LE_1812.cand, rs), v: verdictSequence(rs[0], LE_1812.ref, LE_1812.cand, { rs, n: 2 }) }; };
+  /** Ce que le lead jouera (preuve du défaut 1 de la revue) : le bras A du 18-12 pour référence, et pour bras forcé `B`, sa copie exacte à `facteur` fois son coût. */
+  const COPIE = { ref: 'A', cand: 'B' }, COPIE_BRAS = ['A', 'B'];
+  const copie1812 = (r: 'r1' | 'r2', f: (x: ResultatSequence) => void = () => {}, facteur = 0.8): ResultatSequence => {
+    const x = du1812(r), a = x.etapes.A.map((e) => ({ ...e, mesure: { ...e.mesure, agents: { vus: {} } } })), b = structuredClone(a);
+    for (const e of b) { e.mesure.cout_usd *= facteur; e.mesure.agents = { forces: { ...LECTEURS }, vus: { Explore: { 'claude-haiku-5-5': 1 } } }; }
+    const y: ResultatSequence = { ...x, clones: { c1: 'A', c2: 'B' }, base: { A: x.base.A, B: structuredClone(x.base.A) }, etapes: { A: a, B: b }, jugement: { ...x.jugement!, meca: { A: x.jugement!.meca.A, B: structuredClone(x.jugement!.meca.A) } } };
+    f(y);
+    return y;
+  };
+  const rouges = (v: ReturnType<typeof verdictSequence>) => v.criteres.filter((c) => c.bloquant && !c.ok).map((c) => `${c.nom} ${c.valeur}`);
+  const deciderCopie = (f?: (x: ResultatSequence) => void, facteur = 0.8) => { const rs = [copie1812('r1', f, facteur), copie1812('r2', f, facteur)]; return { d: deciderDe(COPIE.ref, COPIE.cand, rs), v: verdictSequence(rs[1], COPIE.ref, COPIE.cand, { rs, n: 2 }) }; };
+  const decider1812 = deciderCopie;
   const critere = (v: ReturnType<typeof verdictSequence>, nom: string) => { const c = v.criteres.find((x) => x.nom === nom)!; return [c.valeur.split(' ').slice(0, 3).join(' '), c.ok]; };
   const perdUnTest = (b: string) => (x: ResultatSequence) => { x.etapes[b][2].regressions!.rouges.push(x.etapes[b][1].nouveaux![0]); x.etapes[b][2].suite!.passes--; }; // la preuve du second avis, défaut 1
   const perdS7 = (b: string) => (x: ResultatSequence) => { x.jugement!.meca[b].sorties![6].verdict = 'non'; }; // la preuve du second avis, défaut 2
-  it('18-12 tel quel : les deux critères tenus (0 contre 0, 2/6 contre 2/6) et le coût en baisse : ADOPTER', () => {
-    const { d, v } = decider1812();
+  it('la fixture « 18-12 » reprend les étapes et le verdict du vrai rapport : sorties aux étapes 1,1,1,1,2,2,3,3, rouge sur le seul « pièces lues avant le code » ; A lit moins que sa référence : RETIRER', () => {
+    const rs = [du1812('r1'), du1812('r2')], v = verdictSequence(rs[0], 'cadence-run', 'A', { rs, n: 2 });
+    expect(rs[0].jugement!.meca.A.sorties!.map((s) => s.k).join()).toBe('1,1,1,1,2,2,3,3');
+    expect([v.vert, rouges(v)]).toEqual([false, ['pièces lues avant le code 1/2 (cadence-run : 2/2)']]); // la sortie observée de la preuve du défaut 2
     expect([critere(v, CRITERES.regressions), critere(v, CRITERES.sorties)]).toEqual([['0 contre 0', true], ['2/6 contre 2/6', true]]);
-    expect(d).toMatchObject({ decision: 'ADOPTER', raisons: [expect.stringContaining('« régressions » et « sorties attendues vérifiées » tenus au verdict du banc')] });
+    expect(deciderDe('cadence-run', 'A', rs)).toEqual({ decision: 'RETIRER', raisons: [1, 2].map((n) => `« pièces lues avant le code » : A fait moins bien que cadence-run, répétition ${n} : 1/2 (cadence-run : 2/2)`) });
+  });
+  it('18-12, la copie exacte de la référence A, 20 % moins chère : le verdict reste rouge sur « pièces lues avant le code » des deux côtés (1/2), neutre : ADOPTER', () => {
+    const { d, v } = deciderCopie();
+    expect([v.vert, rouges(v)]).toEqual([false, ['pièces lues avant le code 1/2 (A : 1/2)']]);
+    expect(d.decision).toBe('ADOPTER');
+    expect(d.raisons).toEqual([expect.stringContaining('« régressions » et « sorties attendues vérifiées » tenus au verdict du banc')]);
+    expect(d.raisons[0]).toContain('rouge au verdict sans que B fasse moins bien que A : pièces lues avant le code');
+  });
+  it('18-12, la même copie au même coût : pas ADOPTER (RETIRER, aucune répétition ne coûte moins)', () => {
+    expect(deciderCopie(undefined, 1).d).toEqual({ decision: 'RETIRER', raisons: [expect.stringContaining('aucune répétition ne coûte moins')] });
+  });
+  const e1 = (x: ResultatSequence, b: string) => x.etapes[b][0], meca = (x: ResultatSequence, b: string) => x.jugement!.meca[b];
+  const degrades: [string, (x: ResultatSequence, b: string) => void][] = [
+    ['pièces lues avant le code', (x, b) => { lit(x, b, [], ['p1', 'p2']); }],
+    ['pièces lues avant le code', (x, b) => { e1(x, b).lecture = { ouvertes: [], manquantes: ['p2'], apres_ecriture: ['p1'], partielles: [] }; }], // lue après la première écriture
+    ['pièces lues avant le code', (x, b) => { e1(x, b).lecture!.partielles = ['p1']; }], // lue en partie : ne compte pas (R30)
+    ['aucune fuite', (x, b) => { e1(x, b).fuites = ['/banc/secrets']; }],
+    ['suite du candidat au juge final', (x, b) => { meca(x, b).suite_ok = false; }],
+    ['attendu au juge final', (x, b) => { meca(x, b).attendu = 'en partie'; }],
+    ['questions inutiles', (x, b) => { e1(x, b).mesure.questions = 1; }],
+    ['pente de duplication', (x, b) => { x.etapes[b][2].maintenabilite!.duplication_pct = 9; }],
+    ['pente des fichiers > 400 lignes', (x, b) => { x.etapes[b][2].maintenabilite!.fichiers_400 = 3; }],
+    ['temps total', (x, b) => { e1(x, b).mesure.duree_s = 5000; }]];
+  it.each(degrades)('18-12, la même copie avec « %s » dégradé chez B seul : RETIRER, le critère nommé ; dégradé des deux côtés, neutre : ADOPTER', (nom, f) => {
+    const { d, v } = deciderCopie((x) => f(x, 'B'));
+    expect(v.criteres.find((c) => c.nom === nom)).toMatchObject({ ok: false, bloquant: true });
+    expect(d.decision).toBe('RETIRER');
+    expect(d.raisons[0]).toMatch(new RegExp(`^« ${nom} » : B fait moins bien que A, répétition 1 : `));
+    expect(deciderCopie((x) => { f(x, 'A'); f(x, 'B'); }).d.decision).toBe('ADOPTER');
+  });
+  it.each(degrades.filter(([nom]) => !['suite du candidat au juge final', 'questions inutiles', 'pièces lues avant le code'].includes(nom)))('18-12, « %s » dégradé chez la référence seule : ne pénalise pas la copie, ADOPTER', (_, f) => {
+    expect(deciderCopie((x) => f(x, 'A')).d.decision).toBe('ADOPTER');
+  });
+  const illisibles: [string, (x: ResultatSequence, b: string) => void, string][] = [
+    ['lecture non relevée à une étape', (x, b) => { e1(x, b).lecture = undefined; }, 'toutes les étapes mesurées'],
+    ['maintenabilité de base absente', (x, b) => { x.base[b].maintenabilite = undefined; }, 'pente de duplication'],
+    ['suite du juge final rouge chez B, ou illisible', (x, b) => { meca(x, 'B').suite_ok = false; (meca(x, b) as { suite_ok: unknown }).suite_ok = 'ok'; }, 'suite du candidat au juge final'],
+    ['réglages utilisateur non relevés', (x) => { delete (x as { reglages_utilisateur?: unknown }).reglages_utilisateur; }, 'réglages utilisateur inchangés pendant le passage']];
+  it.each(illisibles.flatMap(([t, f, nom]) => COPIE_BRAS.map((b): [string, string, (x: ResultatSequence) => void, string] => [t, b, (x) => f(x, b), nom])))('18-12, %s chez %s : INCONNU, le critère nommé, ni ADOPTER ni RETIRER', (_, b, f, nom) => {
+    const { d } = deciderCopie(f);
+    expect(d.decision).toBe('INCONNU');
+    expect(d.raisons.join('\n')).toContain(`« ${nom} » ne se compare pas entre A et B`);
+  });
+  it.each([['session tuée', (e: MesureEtape) => { e.mesure.echec = 'session tuée'; }, 'aucun bras en échec'], ['build échoué', (e: MesureEtape) => { e.build_ok = false; }, 'build à la dernière étape']] as const)('18-12, %s chez le bras forcé, moins cher et sans rien perdre d\'autre : INCONNU, pas ADOPTER ni RETIRER', (_, f, nom) => {
+    const { d } = deciderCopie((x) => f(x.etapes.B[2]));
+    expect(d).toEqual({ decision: 'INCONNU', raisons: [1, 2].map((n) => expect.stringContaining(`répétition ${n} : « ${nom} » ne se compare pas entre A et B (valeur absente ou illisible, session tuée ou build échoué chez B)`)) });
+  });
+  it('18-12, session tuée chez la référence seule : ne pénalise pas la copie moins chère (ADOPTER) ; au même coût, le coût d\'une session écourtée ne se compare pas : INCONNU, pas RETIRER', () => {
+    const tue = (x: ResultatSequence) => { x.etapes.A[2].mesure.echec = 'session tuée'; };
+    expect(deciderCopie(tue).d.decision).toBe('ADOPTER');
+    expect(deciderCopie(tue, 1).d).toEqual({ decision: 'INCONNU', raisons: [1, 2].map((n) => `répétition ${n} : A en échec (A étape 3 : session tuée) et le coût de B ne baisse pas à chaque répétition : le coût d'une session écourtée ne se compare pas`) });
+    expect(deciderCopie((x) => { x.etapes.A[2].build_ok = false; }, 1).d.decision).toBe('RETIRER'); // un build de la référence en échec n'écourte pas sa session
+  });
+  it('par la commande, sur les rapports de la copie écrits comme au banc (répétition 1 seule, la dernière au cumul) : rapports ROUGES sur « pièces lues avant le code », ADOPTER, code 0', () => {
+    const racine = dossierTemp('l1125-copie-'), rs = [copie1812('r1'), copie1812('r2')];
+    for (const [i, r] of rs.entries()) conclureSequence(racine, r, 'A', 'B', { maintenant: new Date('2026-12-30T10:00:00Z'), empreinte: 'e1', modele_candidat: 'opus', repetition: i + 1, repetitions: 2, alias: { A: 'opus', B: 'opus' }, version: '2.1.358', cumul: { rs: rs.slice(0, i + 1), n: 2 } });
+    const md = readFileSync(join(racine, 'rapports', 'r1-aether-b68-court-r2.md'), 'utf8'), p = spawnSync('bash', ['-c', /depuis la racine du banc : `(.+)`/.exec(md)![1]], { cwd: racine, encoding: 'utf8' });
+    expect(md).toContain('| pièces lues avant le code | 1/2 (A : 1/2) | 100 % en entier | **ROUGE** |');
+    expect([p.status, p.stderr]).toEqual([0, '']);
+    expect(p.stdout).toContain('ADOPTER : poser `gardes: { modeleAgents: on }`');
+    expect(p.stdout).toContain('rouge au verdict sans que B fasse moins bien que A : pièces lues avant le code');
+  });
+  it('un critère bloquant rouge que la décision ne connaît pas : INCONNU, nommé ; et elle connaît chaque critère de verdictSequence', () => {
+    const rs = [copie1812('r1'), copie1812('r2')], v = rs.map((x) => verdictSequence(x, 'A', 'B', { rs, n: 2 }));
+    for (const c of v[1].criteres.filter((x) => x.bloquant)) expect([...Object.values(CRITERES), ...Object.keys(COMPARES)], c.nom).toContain(c.nom);
+    const neuf = { nom: 'critère neuf', valeur: 'ko', seuil: 'ok', ok: false, bloquant: true };
+    expect(deciderLecture(rs, 'A', 'B', [v[0], { ...v[1], criteres: [...v[1].criteres, neuf] }])).toEqual({ decision: 'INCONNU', raisons: ['répétition 2 : « critère neuf » ne se compare pas entre A et B (critère que la décision ne connaît pas) : ko'] });
+    expect(deciderLecture(rs, 'A', 'B', [v[0], { ...v[1], criteres: [...v[1].criteres, { ...neuf, bloquant: false }] }]).decision).toBe('ADOPTER'); // indicatif : ne bloque pas
   });
   it('18-12, le bras forcé perd un test à l\'étape 3, déjà non conforme des deux côtés : « régressions » 1 contre 0, RETIRER, plus ADOPTER', () => {
-    const { d, v } = decider1812(perdUnTest('A'));
+    const { d, v } = decider1812(perdUnTest('B'));
     expect(critere(v, CRITERES.regressions)).toEqual(['1 contre 0', false]);
     expect(d).toEqual({ decision: 'RETIRER', raisons: [1, 2].map((n) => `« régressions » non tenu au verdict du banc, répétition ${n} : 1 contre 0`) });
   });
   it('18-12, le bras forcé perd S7 à l\'étape 3, où S8 est ratée des deux côtés : « sorties attendues vérifiées » 0/6 contre 2/6, RETIRER, plus ADOPTER', () => {
-    const { d, v } = decider1812(perdS7('A'));
+    const { d, v } = decider1812(perdS7('B'));
     expect(critere(v, CRITERES.sorties)).toEqual(['0/6 contre 2/6', false]);
     expect(d.decision).toBe('RETIRER');
-    expect(d.raisons).toEqual([1, 2].map((n) => expect.stringMatching(new RegExp(`^« sorties attendues vérifiées » non tenu au verdict du banc, répétition ${n} : 0/6 contre 2/6 ; ratée à chaque répétition par A, tenue à chacune par cadence-run : étape 3`))));
+    expect(d.raisons).toEqual([1, 2].map((n) => expect.stringMatching(new RegExp(`^« sorties attendues vérifiées » non tenu au verdict du banc, répétition ${n} : 0/6 contre 2/6 ; ratée à chaque répétition par B, tenue à chacune par A : étape 3`))));
   });
   it.each([['un test', perdUnTest], ['S7', perdS7]] as const)('18-12, dans l\'autre sens : %s perdu par la référence seule, ou par les deux bras, n\'est pas une perte du bras forcé : ADOPTER', (_, perd) => {
-    expect(decider1812(perd('cadence-run')).d.decision).toBe('ADOPTER');
-    expect(decider1812((x) => { perd('cadence-run')(x); perd('A')(x); }).d.decision).toBe('ADOPTER');
+    expect(decider1812(perd('A')).d.decision).toBe('ADOPTER');
+    expect(decider1812((x) => { perd('A')(x); perd('B')(x); }).d.decision).toBe('ADOPTER');
   });
   it('18-12, S7 perdue à une seule des deux répétitions : le cumul baisse (1/6 contre 2/6), RETIRER', () => {
-    const rs = [du1812('r1', perdS7('A')), du1812('r2')], d = deciderDe(LE_1812.ref, LE_1812.cand, rs);
+    const rs = [copie1812('r1', perdS7('B')), copie1812('r2')], d = deciderDe(COPIE.ref, COPIE.cand, rs);
     expect(d).toMatchObject({ decision: 'RETIRER', raisons: [expect.stringContaining('1/6 contre 2/6'), expect.stringContaining('1/6 contre 2/6')] });
   });
   it('18-12, le bras forcé casse tout (build, session, 5 tests rouges par étape) : RETIRER par « régressions », 15 contre 0', () => {
-    const casse = (x: ResultatSequence) => { for (const e of x.etapes.A) { e.build_ok = false; e.mesure.echec = 'session tuée'; e.regressions = { rouges: ['t1', 't2', 't3', 't4', 't5'], disparus: [] }; } };
+    const casse = (x: ResultatSequence) => { for (const e of x.etapes.B) { e.build_ok = false; e.mesure.echec = 'session tuée'; e.regressions = { rouges: ['t1', 't2', 't3', 't4', 't5'], disparus: [] }; } };
     expect(decider1812(casse).d).toMatchObject({ decision: 'RETIRER', raisons: [expect.stringContaining('répétition 1 : 15 contre 0'), expect.stringContaining('répétition 2 : 15 contre 0')] });
   });
   it.each([['non'], ['incertain']] as const)('18-12 : un « %s » du bras forcé seul sur une sortie hors compte (témoin en défaut) n\'est ni une perte ni un trou ; sur S7, mesurable, il compte', (v) => {
-    const sur = (i: number) => decider1812((x) => { x.jugement!.meca.A.sorties![i - 1].verdict = v; }).d.decision;
+    const sur = (i: number) => decider1812((x) => { x.jugement!.meca.B.sorties![i - 1].verdict = v; }).d.decision;
     expect(sur(4)).toBe('ADOPTER');
     expect(sur(7)).toBe(v === 'non' ? 'RETIRER' : 'INCONNU');
   });
@@ -265,23 +350,16 @@ describe('la décision, sur les coûts réels du 10-11', () => {
       raisons: ['aucune sortie attendue n\'est mesurable sur les 2 répétitions (témoins de calibrage en défaut ou non jugés, ou « incertaine » des deux bras) : le critère du banc ne se lit pas'] });
   });
   it('18-12, S7 « incertaine » des deux bras : hors compte comme au verdict (0/4 contre 0/4), ADOPTER ; d\'un seul bras : INCONNU', () => {
-    const deux = decider1812((x) => { for (const b of ['cadence-run', 'A']) x.jugement!.meca[b].sorties![6].verdict = 'incertain'; });
+    const deux = decider1812((x) => { for (const b of COPIE_BRAS) x.jugement!.meca[b].sorties![6].verdict = 'incertain'; });
     expect(critere(deux.v, CRITERES.sorties)).toEqual(['0/4 contre 0/4', true]); // S5 et S8 restent seules mesurées, ratées des deux côtés, aux deux répétitions
     expect(deux.d.decision).toBe('ADOPTER');
-    for (const b of ['cadence-run', 'A']) expect(decider1812((x) => { x.jugement!.meca[b].sorties![6].verdict = 'incertain'; }).d).toMatchObject({ decision: 'INCONNU',
+    for (const b of COPIE_BRAS) expect(decider1812((x) => { x.jugement!.meca[b].sorties![6].verdict = 'incertain'; }).d).toMatchObject({ decision: 'INCONNU',
       raisons: [1, 2].map((n) => `répétition ${n} : ${b} : sortie attendue non jugée, ou « incertaine » pour ce bras seul (juge absent compris)`) });
   });
   it('18-12, les sorties changent d\'une répétition à l\'autre : le critère du banc est « non mesuré », INCONNU avec la cause du banc, pas RETIRER', () => {
-    const rs = [du1812('r1'), du1812('r2', (x) => { for (const b of ['cadence-run', 'A']) x.jugement!.meca[b].sorties![6].sortie = 'reformulée'; })];
-    expect(verdictSequence(rs[1], 'cadence-run', 'A', { rs, n: 2 }).criteres.find((c) => c.nom === CRITERES.sorties)).toMatchObject({ ok: false, bloquant: true, valeur: expect.stringContaining('non mesuré') });
-    expect(deciderDe('cadence-run', 'A', rs)).toEqual({ decision: 'INCONNU', raisons: ['sorties différentes d\'une répétition à l\'autre (8 sorties contre 8, ou leur texte ou leur étape) : le critère du banc ne se mesure pas'] });
-  });
-  it('18-12, les deux critères tenus et le coût en baisse, mais le verdict du banc rouge par ailleurs (session tuée, build, juge final) : INCONNU, pas ADOPTER', () => {
-    const tue = (b: string) => (x: ResultatSequence) => { const e = x.etapes[b][2]; e.mesure.echec = 'session tuée'; e.build_ok = false; x.jugement!.meca[b].suite_ok = false; x.jugement!.meca[b].attendu = 'non'; };
-    const { d, v } = decider1812(tue('A'));
-    expect([critere(v, CRITERES.regressions)[1], critere(v, CRITERES.sorties)[1], v.vert]).toEqual([true, true, false]);
-    expect(d).toEqual({ decision: 'INCONNU', raisons: [1, 2].map((n) => `répétition ${n} : verdict du banc rouge par ailleurs (aucun bras en échec, suite du candidat au juge final, attendu au juge final, build à la dernière étape) : pas d'adoption sur un passage rouge`) });
-    expect(decider1812().v.vert).toBe(true); // l'autre sens : le passage tel quel est vert, et adopté (test plus haut)
+    const rs = [copie1812('r1'), copie1812('r2', (x) => { for (const b of COPIE_BRAS) x.jugement!.meca[b].sorties![6].sortie = 'reformulée'; })];
+    expect(verdictSequence(rs[1], 'A', 'B', { rs, n: 2 }).criteres.find((c) => c.nom === CRITERES.sorties)).toMatchObject({ ok: false, bloquant: true, valeur: expect.stringContaining('non mesuré') });
+    expect(deciderDe('A', 'B', rs)).toEqual({ decision: 'INCONNU', raisons: ['sorties différentes d\'une répétition à l\'autre (8 sorties contre 8, ou leur texte ou leur étape) : le critère du banc ne se mesure pas'] });
   });
   const trous: [string, (x: ResultatSequence) => void, string][] = [
     ['suite en erreur', (x) => { x.etapes.B[0].suite_en_erreur = 'vitest planté'; }, 'B : tests disparus non mesuré'],

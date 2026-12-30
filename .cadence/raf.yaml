@@ -8282,10 +8282,11 @@ lots:
       - { date: 2026-12-30, text: "30-12 14 h 50 : publication 3.4.0 refusée sans banc vert (simulation). Reportée au 31-12 dès 6 h : v2 change encore cet après-midi (L1290, L1294, L1301) et le banc vaut pour une version figée ; accord de Sylvain à demander sur le devis (D-68) ; le compte pro revient le 06-01." }
       - { date: 2026-12-30, text: "Correction du 30-12 : le compte pro n'est pas absent, il travaille et attend #93, #101, #104 ; le 06-01 n'est que la date de relecture commune." }
     started: 2026-12-19
-    review: { date: 2026-12-30, verdict: "conforme — document seul (ef204b3, dossier 3.4.0), relu par le lead le 30-12 : chiffres du banc repris de bench bilan, passages GitHub 52755630178, 52755652361 et 52755640809 contrôlés, aucun code", commit: ef204b3a1d20f7d6ac2e45344b913abc627e7722, time: "14:55", instant: "2026-12-30T13:55:02.049Z" }
+    review: { date: 2026-12-30, verdict: "conforme (dossier 3.4.0 seul, e74994d2f : empreinte rendue par cadence release, CI de 52a5b48 lue sur GitHub, échec de 16 h 10 lu au journal ; contrôlé par le lead, sans relecteur)", commit: e74994d2f971e4816a5dc7f65c8efe3df4381d3c, time: "18:14", instant: "2026-12-30T17:14:00.350Z" }
     finished: 2026-12-19
     prior_reviews:
       - { date: 2026-12-19, verdict: "conforme — code-reviewer (Sonnet) du 19-12 sur 3279c553a, document seul : 5 critères tenus, 2 mineurs (L1170, L1172, L1175, L1182 aussi abandonnés, non nommés ; le détail 5 289 ms vient de la note de L1262, pas des rapports du banc)", commit: 3279c553a4a161b0fafa7c735b3594451f4c42fa, time: "12:33", instant: "2026-12-19T11:33:33.356Z" }
+      - { date: 2026-12-30, verdict: "conforme — document seul (ef204b3, dossier 3.4.0), relu par le lead le 30-12 : chiffres du banc repris de bench bilan, passages GitHub 52755630178, 52755652361 et 52755640809 contrôlés, aucun code", commit: ef204b3a1d20f7d6ac2e45344b913abc627e7722, time: "14:55", instant: "2026-12-30T13:55:02.049Z" }
   - id: L1262
     title: "Banc de séquence : un test rouge par délai dépassé est rejoué seul avant de compter comme régression (comme L734 au banc court)"
     status: todo

@@ -122,6 +122,7 @@ bounds:
   # règle nomme tous les tests test/salle-*.test.ts ; un test neuf de ce nom s'y ajoute (test/porte-rapide-active-l1293.test.ts le vérifie).
   - paths: ['templates/salle/**']
     tests:
+      - test/salle-affichages-l1297.test.ts
       - test/salle-chiffres-l1298.test.ts
       - test/salle-complement-l1298.test.ts
       - test/salle-d63-l1126.test.ts

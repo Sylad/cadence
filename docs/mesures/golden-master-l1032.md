@@ -76,11 +76,13 @@ place des autres workers de vitest ; la machine portait aussi d'autres travaux, 
 |---|---|---|
 | CI, Node 22, 6 runs du 19-12 | 57,8 à 116,0 s | à mesurer au premier push |
 | CI, Node 24, 6 runs du 19-12 | 67,1 s à plus de 120 s (run 50509022886, rouge) | à mesurer au premier push |
-| Local, 4 cœurs occupés, Node 22, 3 passages | 58,7 / 60,2 / 64,1 s | 34,3 / 35,9 / 34,6 s |
-| Local, 4 cœurs occupés, Node 24, charge de la machine 15 à 26 | 120,8 s | 71,6 / 41,7 s |
-| Local, 4 cœurs occupés, Node 24, charge montée à plus de 100 | 87,1 / 100,5 / 129,5 s | 176,7 / 156,4 s |
+| Local, 4 cœurs occupés, Node 22, passages alternés avant / après | 192,9 / 66,1 / 144,3 s | 42,7 / 47,2 / 67,8 s |
+| Local, 4 cœurs occupés, Node 22, autre série, après seul | | 63,2 / 83,0 / 52,1 s |
+| Local, 4 cœurs occupés, Node 24, autre série, après seul | | 54,7 / 43,7 / 44,4 s |
 
-La dernière ligne ne compare rien : la charge a changé pendant les passages. Tests : `test/golden-master-temoin-l1283.test.ts`.
+La charge de la machine a varié de 11 à 62 pendant ces passages : seule la ligne alternée compare. Une première version
+du lot, jouée quand la charge dépassait 100, a pris 156 à 177 s sous Node 24 : une machine saturée dépasse encore 120 s,
+et `delaiSousCharge` y allonge le délai. Tests : `test/golden-master-temoin-l1283.test.ts`.
 
 **Ce qui est normalisé.** Les chemins (`<HOME>`, `<TMP>`, `<SERVICE>` du cas, `<RACINE>`, `<PAQUET>`), les durées et
 le numéro de version du paquet : une publication ne rompt pas le golden master. Un sha de commit, entier ou abrégé,

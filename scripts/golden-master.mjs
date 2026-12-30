@@ -317,6 +317,12 @@ const RENVOI_AIDE = '== stdout : l\'aide générale (lecture--aide.txt)';
 const entete = (cas, r) =>
   [`$ ${[cas.outil, ...cas.args.map(enMot)].join(' ')}${cas.dans === 'dossier' ? '   (depuis le dossier du projet)' : ''}`, `code: ${r.status ?? r.signal}`];
 
+/** Le dossier du cas relu `repit` ms après la commande : au moindre octet, mode ou fichier changé, tout est relevé par git, comme sans témoin. */
+async function resteIntact(racineCas, depart, repit) {
+  await new Promise((fini) => setTimeout(fini, repit));
+  return memesFichiers(depart, fichiersSous(racineCas));
+}
+
 /** Ce qu'un cas a laissé, relevé par git : dans le dépôt depuis golden-base, puis hors de l'arbre suivi depuis la photographie `avant`. */
 const etatDuCas = (zones, avant, norm) =>
   [etatGit(zones.projet, zones.env, 'golden-base', norm), ecartsHorsArbre(avant, photographier(zones), norm)].filter(Boolean).join('\n');
@@ -361,9 +367,7 @@ async function jouerCas(cas, ctx) {
   const avant = commeTemoin ? ctx.temoin.photo : photographier(zones);
   const commande = [join(ctx.pkg, 'bin', `${cas.outil}.js`), ...cas.args];
   const r = await lancer(process.execPath, commande, { cwd: cas.dans === 'dossier' ? dossier : projet, env: cadre.env }, ctx.delaiCas);
-  // Relu après la commande : au moindre octet, mode ou fichier changé, tout est relevé par git, comme sans témoin.
-  if (commeTemoin) await new Promise((fini) => setTimeout(fini, ctx.repit));
-  const intact = commeTemoin && memesFichiers(depart, fichiersSous(racineCas));
+  const intact = commeTemoin && await resteIntact(racineCas, depart, ctx.repit);
   if (!intact) ctx.releves.push(cas.nom);
   const n = { ...ctx, chemins: cadre.chemins, ...(intact ? ctx.temoin.noms : nomsDuDepot(projet, cadre.env)) };
   const etat = intact ? '' : etatDuCas(zones, avant, normaliseur(n));

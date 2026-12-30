@@ -40,3 +40,4 @@
 - tests.yml se déclenche aussi sur diag/**, où son succès ne garantit pas celui de main. (L1305, 2026-12-30)
 - `sdSaisies` lit la valeur technique vide d’un bouton combobox et le texte d’une option, qui peut différer de son libellé affiché. (L1314, 2026-12-30)
 - `test/probe-L539-bords.test.ts` et `test/probe-L485-bords.test.ts` jouent le cliquet sur le dépôt entier : les 665 tests de la salle peuvent être verts et la porte rouge. (L1297, 2026-12-30)
+- pour dater une relance GitHub, la garde utilise `startedAt` et le workflow `run_started_at` ; la date de création reste celle du premier essai. (L1305, 2026-12-30)

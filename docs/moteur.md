@@ -172,7 +172,7 @@ leaving when one hands back. It writes `<parent of the repository>/.cadence/revu
 the review it replaces kept as `<…>.prec.md`): a header `projet:`, `lot:`, `sha:` (the head of the run branch), `passe:`, `date:`, then `---`, then
 the report of `claude -p --agent cadence:code-reviewer` run in a throwaway worktree at that sha (read tools and commands, no edit; killed
 after 50 min; the repository's dependencies copied in as for `cadence verify --gate`: `porte.worktreeDeps`, else every `node_modules` and
-the `.venv`; the brief lets the session play a reproduction in a temporary directory outside that worktree, L1130), then the second opinion of [`cadence relecture --passe <n>`](config.md) when the project's `review.second` asks for one (never
+the `.venv`), then the second opinion of [`cadence relecture --passe <n>`](config.md) when the project's `review.second` asks for one (never
 beyond the 2nd pass). The pass is 1, or the pass of the lot's previous review at another sha plus one when that review said `non conforme`;
 a review `indécis` or without `VERDICT` (killed after 50 min, or by the quota) does not count: it keeps the pass and leaves the
 `.prec.md` to the last decided review (L1167/t3). From the 2nd pass the scope is closed: the session gets the previous report and reviews `git diff <base> HEAD` against its points only. `<base>` is the sha of the previous review when the reviewed branch continues it; when it does not (the engine carried the code over to the current branch, or the lot is redone: the correction starts again from that branch), it is the commit where the reviewed branch left the current branch, so that lots integrated in between stay out of the closed scope.

@@ -205,8 +205,6 @@ describe('L1167/t2 — revues jetables du moteur', () => {
     expect(await revoir(t, env, T0, relire)).toBe('non conforme');
     expect(secondes.at(-1)!.slice(-2)).toEqual(['--passe', '1']);
     expect(readFileSync(vu, 'utf8')).not.toContain('Périmètre fermé');
-    // L1130 : « ne modifie rien » vaut pour le worktree ; la reproduction que demande l'agent a sa place, dès la 1re passe
-    expect(readFileSync(vu, 'utf8')).toMatch(/ne modifie rien dans ce worktree\.\nUne reproduction se joue dans un dossier temporaire neuf hors du worktree/);
 
     const sha2 = auBout(depot, t.branche, 'y.txt');
     expect(await revoir({ ...t, sha: sha2 }, env, plus(30), relire)).toBe('non conforme');

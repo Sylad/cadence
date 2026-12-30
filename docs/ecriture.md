@@ -85,9 +85,6 @@ It shortens what is flagged, then replies.
 
 The `code-reviewer` report also lists the lot's requirements, one line each, with their neighbouring paths and input types (L968).
 Each line is short: the requirement or the neighbour, `held`, `not held` or `no evidence`, and its `file:line`.
-A requirement on code is `held` only after a reproduction was played (L1130); a requirement on a text alone cites the line that states it,
-and a neighbour the lot excludes cites that exclusion. The `Scenarios tried` section gives one line per write and per comparison:
-the sequence or the two inputs, the command, its output, and `holds`, `breaks` or `not played`.
 Its bench, with and without that list, is described in `docs/mesures/revue-exhaustivite-l968.md` of the repository.
 
 ## The day's report of a parent folder

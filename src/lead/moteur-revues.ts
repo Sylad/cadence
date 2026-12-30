@@ -202,8 +202,7 @@ const consigne = (t: TravailRevue, dir: string, passe: number, precedente?: Prec
     ...(precedente.base === precedente.sha ? [] : [`Ce commit n'est pas un ancêtre de HEAD : son code a été reporté sur la branche du dépôt (ou le lot refait), la correction en part au commit ${precedente.base}.`]),
     `Relis seulement \`git diff ${precedente.base} HEAD\` et juge seulement si chacun de ses points est corrigé, sans régression dans ce diff ; aucun point neuf hors de ce diff.`,
   ] : ['Lis toi-même les commits du lot et ce que le plan en attend.']),
-  'Tu peux lancer les tests ciblés des fichiers touchés (les dépendances du dépôt sont copiées dans le worktree) ; ne modifie rien dans ce worktree.',
-  'Une reproduction se joue dans un dossier temporaire neuf hors du worktree, retiré ensuite (L1130).',
+  'Tu peux lancer les tests ciblés des fichiers touchés (les dépendances du dépôt sont copiées dans le worktree) ; ne modifie rien.',
   consigneRevue(attendus),
   'Termine par une ligne seule : « VERDICT: conforme », « VERDICT: non conforme » ou « VERDICT: indécis ».',
 ].join('\n');

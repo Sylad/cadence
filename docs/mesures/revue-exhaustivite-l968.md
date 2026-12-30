@@ -3,7 +3,7 @@
 Veille #78 (D-50) : E2EDevBench relève 27,9 % d'exigences ignorées, FrontierCode 2.0 une exhaustivité de 19,2 %. Décision du lead
 du 30-11 (D-51, simplifier) : d'abord la variante sans session neuve. Le brief de `agents/code-reviewer.md` (étape 6 et section
 `Requirements` du rapport) demande une ligne par exigence du lot, et sous chacune les chemins et types d'entrée voisins que du code
-semblable traite déjà. Chaque ligne porte un statut et son `file:line` : `held` (tenu, reproduction jouée depuis L1130), `not held` (non tenu), `no evidence`
+semblable traite déjà. Chaque ligne porte un statut et son `file:line` : `held` (tenu), `not held` (non tenu), `no evidence`
 (pas de preuve). Une ligne `not held` est un constat ; une ligne `no evidence` va sous « Not verified ».
 
 Une session distincte de revue d'exhaustivité ne viendra que si cette variante ne gagne rien au banc ci-dessous.
@@ -14,9 +14,6 @@ Deux bras, même modèle, même brief de revue, mêmes dépôts :
 
 - `avec` : `agents/code-reviewer.md` du dépôt, qui porte la liste ;
 - `sans` : le même fichier au parent du commit qui a ajouté la liste (trouvé par `git log -S`), ou à `--sans-ref <ref>`.
-
-Depuis L1130, le bras `avec` porte aussi la recherche du scénario qui casse ([scenario-qui-casse-l1130.md](scenario-qui-casse-l1130.md)) :
-l'écart entre les bras mesure les deux ajouts ensemble, et le temps médian compte les reproductions.
 
 Trois chiffres par bras : omissions plantées vues, faux signalements sur les témoins, temps médian d'une revue (et son coût).
 

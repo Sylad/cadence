@@ -85,9 +85,7 @@ A new file the plugin must load goes under `skills/`, `agents/` or `hooks/`, or 
   measurement (a failing command, changed code without a test, a duplicated
   block, dead code) or a named rule, each with `file:line` and a concrete
   scenario; real defects only, ranked, what it could not verify, and a one-line
-  verdict for `raf review`. It looks for the scenario that breaks (L1130): the concurrent sequence and the stale datum for each write,
-  two distinct inputs with the same result for each comparison, and a reproduction in a temporary directory before a requirement on
-  code is said held; the report lists them under `Scenarios tried`. It takes the lot's commits from `raf commits`, never
+  verdict for `raf review`. It takes the lot's commits from `raf commits`, never
   runs a build whose output is used live, and never edits code. A README or usage
   documentation that does not follow the lot's change is a *major* finding.
   **Short reply (L440):** both reviewers answer in 5 lines at most (`Verdict:`, `Blocking:`, `Follow-ups:`, `Report:`) when the brief

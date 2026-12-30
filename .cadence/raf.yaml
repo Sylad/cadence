@@ -8656,10 +8656,13 @@ lots:
     created: 2026-12-30
   - id: L1313
     title: "Sondes : le texte d'une région changée après un clic et le nom d'un dialogue passent par innerText (scripts/sondes-page.mjs:209 et :27) et peuvent reprendre une saisie dans le rapport (suite de L1252)"
-    status: todo
+    status: dropped
     estimate: 0.25
     quickwin: true
     created: 2026-12-30
+    finished: 2026-12-30
+    notes:
+      - { date: 2026-12-30, text: "abandonné : doublon de L1314, ouvert automatiquement par l'arbitrage de L1252 pour le même défaut (scripts/sondes-page.mjs:209 et :27)" }
   - id: L1314
     title: "Lot à part de l'arbitrage de L1252 (.cadence/revues/cadence-L1252.md) : reprendre les 1 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
     status: todo

@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "l'appliquer d'abord (git am --3way)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/budget.json:4"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "corriger le seul DÉFAUT 1",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur-quota.ts:42"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "quand la commande etat d'une machine échoue, le mur de quota déjà noté reste en vigueur jusqu'à son heure",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur-quota.ts:46"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "",
       "citation": "jusqu'à son heure",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:347"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "",
       "citation": "inconnu n'est pas vide",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur-quota.ts:45"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "",
       "citation": "avec le scénario de la revue comme test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:331"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "",
       "citation": "DÉFAUTS 2 et 3 : hors du lot sur décision du lead (machines à commande etat = lot à part)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/moteur.md:306"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "",
       "citation": "dire dans docs/ en une phrase que la relecture avant chaque lancement et les seuils à la reprise valent pour les machines « etat: registre »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/moteur.md:306"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "",
       "citation": "les seuils à la reprise valent pour les machines « etat: registre »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/moteur.md:306"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "",
       "citation": "rien d'autre de cette revue n'est à corriger",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1254"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "",
       "citation": "Le plus petit changement qui corrige",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur-quota.ts:42"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "",
       "citation": "tests ciblés seulement",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:320"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/raf.yaml:8168"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:322"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:320"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "",
       "citation": "la donnée de ce qui est montré doit se voir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne touche aucun écran, aucune capture"
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune capture d'écran dans ce lot"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "",
       "citation": "aucun état déduit d'un texte libre par motif : lire un champ fixe",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur-quota.ts:44"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "",
       "citation": "sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur-quota.ts:45"
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur.ts:481"
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:373"
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "",
       "citation": "ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/moteur.md:306"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune décision du lead ne manquait (arbitrage du 30-12 06 h 45 au plan, .cadence/raf.yaml:8168)"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot"
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot"
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot"
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot"
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:320"
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:320"
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "",
       "citation": "ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:320"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "",
       "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:320"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : la porte de fin n'a pas encore joué, aucun rouge à comprendre"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "",
       "citation": "à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:320"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:336"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/moteur.md:303"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "",
       "citation": "corriger toute phrase devenue fausse avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1251"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "",
       "citation": "grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur.ts:468"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur.ts:481"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:353"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée : il ne doit ni accuser une cause voisine ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:338"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "",
       "citation": "jouer deux reformulations et des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun appariement de textes ajouté par ce run"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "",
       "citation": "chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune) et en faire un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune clé de cache ou d'identité ajoutée par ce run"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "",
       "citation": "Rejouer chaque message de refus ou de remède dans un test : la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:373"
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "",
       "citation": "cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:331"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "",
       "citation": "citer pour chaque critère retiré de la note du lot la ligne du plan ou du brief du lead qui le retire ; sans cette ligne, garder le critère",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/raf.yaml:8168"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "",
       "citation": "une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:373"
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:373"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:373"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:373"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/moteur.md:303"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:373"
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1254"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:373"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1250.md:6"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "title",
       "citation": "zéro (état quota) garde sa place : cadence moteur passe ne le compte plus fini",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:76"
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "title",
       "citation": "cadence moteur passe ne le compte plus fini",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:76"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "title",
       "citation": "et ne tire aucun lot tant qu'un run du moteur attend le quota",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:76"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "title",
       "citation": "au-delà des places, les autres attendent)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:226"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "note du 2026-12-18, critère (1)",
       "citation": "remise à zéro ») reste compté dans les places de sa machine pour cadence",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:76"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "note du 2026-12-18, critère (1)",
       "citation": "moteur passe (registre et --liste)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:175"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "note du 2026-12-18, critère (2)",
       "citation": "le quota, la passe ne lance rien",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:76"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "note du 2026-12-18, critère (2)",
       "citation": "l'écrit au journal (« quota : aucun",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur-quota.ts:78"
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "note du 2026-12-18, critère (3)",
       "citation": "dépassent pas places ni lancement.seuils",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:226"
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "note du 2026-12-18, critère (3)",
       "citation": "ni lancement.seuils",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:279"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "note du 2026-12-18, critère (3)",
       "citation": "au-delà, elles attendent leur",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:226"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "note du 2026-12-18, critère (4)",
       "citation": "cout_usd et etat d'un run tué pendant l'attente ne restent pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:480"
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "note du 2026-12-18, critère (4)",
       "citation": "0 / en-cours (voir #89)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:480"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "note du 2026-12-18, critère (5)",
       "citation": "tests qui rejouent la séquence de l'issue",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:76"
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "note du 2026-12-18",
       "citation": "Mesure : 0 lancement",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:341"
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": "note du 2026-12-18",
       "citation": "fichiers : src/lead/moteur*.ts, src/run/, test/",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur-quota.ts:42"
+      }
     },
     {
       "n": 72,
@@ -649,7 +862,10 @@
       "ou": "note du 2026-12-30, décision (1)",
       "citation": "après le quota relève de #89, hors de ce lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1253"
+      }
     },
     {
       "n": 73,
@@ -658,7 +874,10 @@
       "ou": "note du 2026-12-30, décision (2)",
       "citation": "limité à la machine « etat: registre » ; machines distantes = lot à part",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:265"
+      }
     },
     {
       "n": 74,
@@ -667,7 +886,10 @@
       "ou": "note du 2026-12-30, décision (3)",
       "citation": "Un tour non jugé laisse le run reprendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/tour-reprise.mjs:15"
+      }
     },
     {
       "n": 75,
@@ -676,7 +898,10 @@
       "ou": "note du 2026-12-30, arbitrage 06 h 45",
       "citation": "(critères 2 et 3 de la note du lot limités à elles)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/moteur.md:306"
+      }
     },
     {
       "n": 76,
@@ -685,7 +910,10 @@
       "ou": "note du 2026-12-30, arbitrage 06 h 45",
       "citation": "commande « etat » illisible garde le mur déjà noté",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur-quota.ts:46"
+      }
     },
     {
       "n": 77,
@@ -694,7 +922,10 @@
       "ou": "note du 2026-12-30, arbitrage 06 h 45",
       "citation": "des machines à commande = lot à part",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/moteur.md:306"
+      }
     },
     {
       "n": 78,
@@ -703,7 +934,10 @@
       "ou": "DÉFAUT 1, où",
       "citation": "src/lead/moteur-quota.ts:28 (machine illisible ignorée)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur-quota.ts:44"
+      }
     },
     {
       "n": 79,
@@ -712,7 +946,10 @@
       "ou": "DÉFAUT 1, où",
       "citation": ":60 (mur déjà noté effacé)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur.ts:481"
+      }
     },
     {
       "n": 80,
@@ -721,7 +958,10 @@
       "ou": "DÉFAUT 1, scénario",
       "citation": "un run sur `dark` attend 12:50 et le mur est noté à 12:05. À 12:10, la commande `etat` de `dark` échoue une fois (ssh coupé).",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:331"
+      }
     },
     {
       "n": 81,
@@ -730,7 +970,10 @@
       "ou": "DÉFAUT 1, scénario",
       "citation": "Le moteur oublie le mur et lance un lot sur l'autre machine, 40 min avant la remise à zéro.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:341"
+      }
     },
     {
       "n": 82,
@@ -739,7 +982,10 @@
       "ou": "DÉFAUT 1, scénario",
       "citation": "le critère 2 demande 0 lancement",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:339"
+      }
     },
     {
       "n": 83,
@@ -748,7 +994,10 @@
       "ou": "DÉFAUT 1, sortie observée",
       "citation": "`lancé p:L1 sur ici2 · lot 1`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:339"
+      }
     },
     {
       "n": 84,
@@ -757,7 +1006,10 @@
       "ou": "DÉFAUT 1, leçon",
       "citation": "jouer la machine injoignable (ssh sans réponse) et vérifier que l'inconnu n'est pas traité comme vide",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-quota-l1250.test.ts:383"
+      }
     }
   ],
   "alertes": [

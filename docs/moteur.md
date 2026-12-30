@@ -300,7 +300,7 @@ for 2 places.
   the wall appears or its time changes (`machine`, `run`, `cause`), not one per pass. With an `etat: registre` machine, the
   registry is read again before every launch of the pass: a run that hits the limit while a `lancer` command plays stops the next
   launch, on that machine and on the following ones. The lead's hour reminder does not say `aucun run vivant` while runs wait.
-  A machine whose `etat` fails is not an empty machine: while one is unreadable (`machine dark : état en échec (code 255 : …)`,
+  A machine whose `etat` fails is not an empty machine: while one is unreadable (`machine dark : état en échec (code 255) : …`,
   ssh down), the wall already written in the state (`quota`) stays until its time, on every machine; once the time has passed,
   or once every machine is read again and no run waits, it is lifted. No wall is made up when none was written.
   The re-read before each launch and the thresholds at the resume hold for `etat: registre` machines only.

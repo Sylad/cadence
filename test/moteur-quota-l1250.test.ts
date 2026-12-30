@@ -370,6 +370,16 @@ describe('L1250, revue du 30-12 (DÉFAUT 1) — une machine illisible : le mur d
     expect(lances(p)).toEqual(['ici2 p:L1']);
   });
 
+  it('docs/moteur.md cite la ligne d\'une machine illisible sous la forme que le passage imprime (relecture du lot : le code ferme la parenthèse avant la cause)', async () => {
+    const p = await deuxMachines();
+    rmSync(join(p, 'etat-dark.json'));
+    const ligne = (await passe(p, a(10))).out.split('\n').find((l) => l.trimStart().startsWith('machine dark : état en échec'))!;
+    // la ligne vécue, son code remplacé par celui de ssh (255) et sa cause par « … » : le motif que la page doit citer
+    const motif = ligne.trim().replace(/\(code \d+\) : .*$/, '(code 255) : …');
+    expect(motif).toBe('machine dark : état en échec (code 255) : …');
+    expect(readFileSync(join(__dirname, '..', 'docs', 'moteur.md'), 'utf8')).toContain(`\`${motif}\``);
+  });
+
   it('murEnVigueur : le mur noté ne vaut que si une machine est illisible et que son heure est à venir ; un mur vu plus tardif l\'emporte ; une note illisible : rien', () => {
     const tenu = (vues: Parameters<typeof murEnVigueur>[0], now: Date, quota?: string) => murEnVigueur(vues, { now, etat: quota === undefined ? {} : { quota } });
     const illisible = new Map([['dark', { erreur: 'état en échec (code 1)' }], ['ici2', { runs: [] }]]);

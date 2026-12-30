@@ -44,8 +44,7 @@ de `full`, `cadence.yaml`) joue la suite complète, comme avant.
 
 Pour chaque porte rouge des états de run (`.cadence-run/`, du 08 au 30-12), la sélection de `choisir` est refaite sur les fichiers du lot,
 puis on regarde si le fichier de test rouge en fait partie. Une porte est « vue » dès qu'un de ses tests rouges est joué : elle est alors
-rouge et la session corrige. Deux machines ont été lues ; **les états de Big-Blue ne sont lisibles d'aucune des deux** : ses 26 portes
-rouges ne sont pas rejouées ici (question laissée au lead dans le commit de la revue).
+rouge et la session corrige. Trois machines sont lues : dark-blue et mini-blue par le lot, Big-Blue à la relecture.
 
 **`package.json` dans un run.** Hors d'un run, vitest rejoue toute la suite quand `related` reçoit `package.json` (`forceRerunTriggers`, réglage
 par défaut). Dans le worktree d'un run il ne le fait pas : ce motif ne traverse pas un dossier pointé, et le worktree est sous
@@ -86,6 +85,27 @@ une règle `bounds` de `scripts/rouges-porte.mjs` vers un test de Chromium ne se
 ne viennent pas du travail du lot (Chromium, git, charge, date du jour, nom de branche) : la porte rapide ne les voit que si le lot touche le
 fichier en cause, et c'est la porte de livraison qui les trouve. Rattrapé par `bounds` : `templates/salle/**` nomme maintenant les 26 tests `test/salle-*`, qui chargent ou
 servent ces pages sans les importer (L1119 et L1245 en borne large).
+
+#### Big-Blue : 26 portes rouges, 25 runs (rejoué à la relecture le 30-12, sur Big-Blue)
+
+Les états des runs lancés depuis un worktree s'appellent `.bb-cadence-*.json` : le script les lit (18 des 26 portes).
+
+| Résultat | Borne étroite | Borne large | Lesquelles (borne étroite) |
+|---|---|---|---|
+| Rouge au build ou au cliquet, joués par la porte rapide comme avant | 9 | 9 | L1044, L1049, L1062, L1073 (4e), L1084, L1112, L1212, L1235, L1275 |
+| Vu par la sélection | 5 | 11 | L1044, L1064, L1073 (2e), L1076 (run 173839), L1149 (run 115033) |
+| Vu par la seule règle `**` de `bounds` | 5 | 5 | L922, L1076 (run 213323), L1086, L1127, L1266 |
+| **Manqué** | 6 | 0 | voir ci-dessous |
+| Sans test nommé dans le rouge gardé | 1 | 1 | L1149 (run 193419) |
+
+| Lot | Test rouge non joué (borne étroite) | Cause, lue dans le rouge et le message de la correction |
+|---|---|---|
+| L1061, L1126/t2 | `v2/test/ecran-l993` | un paquet Playwright sans navigateur dans le cache npx ; correction dans le test |
+| L1088 | `test/porte-mod` | délai de 120 s dépassé sous charge |
+| L1090 | `test/salle-maquette-l1126` | Chrome des tests de la salle ; correction dans le test et `test/salle-navigateur.ts` |
+| L1125, L1250 | `test/salle-rayures-l1210` | défaut antérieur de `templates/salle/salle.js`, révélé sous charge |
+
+Aucune des six ne vient du code du lot ; toutes sont vues en borne large.
 
 #### mini-blue : 26 portes rouges, 20 runs (première passe, sélection refaite avant la revue)
 
@@ -160,7 +180,8 @@ la porte (1,4 fois en moyenne du 08 au 30-12). Une suite, laissée au lead : ré
 
 La règle `paths: ['**']` de `bounds` (`cadence.yaml`) nomme les tests qui relisent tout le dépôt ou y lancent un outil : structure et budgets,
 imports, workflows, paquet publié, pages, configuration, cliquet de qualité, commandes documentées, évaluations. C'est une liste fermée : un test neuf
-de ce genre s'y ajoute. Preuve : `test/porte-rapide-active-l1293.test.ts` joue un lot factice qui dépasse le budget d'un module sans toucher
+de ce genre s'y ajoute. Deux tests qui tiennent une liste à partir d'un dossier ont leur propre règle, jouée quand ce dossier change :
+`test/porte-rapide-active-l1293.test.ts` (`test/salle-*.test.ts`) et `v2/test/agents-lecture-l1125.test.ts` (`v2/src/run/**`). Preuve : `test/porte-rapide-active-l1293.test.ts` joue un lot factice qui dépasse le budget d'un module sans toucher
 `v2/test/budget.test.ts` (la porte rapide est rouge avec la règle, verte sans), et vérifie pour treize fichiers pris dans la revue du lot et
 dans une porte rouge passée que le test qui les relit est sélectionné.
 

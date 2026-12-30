@@ -1,6 +1,6 @@
 // Rejeu des portes rouges passées contre la sélection de la porte rapide (L1293) : la preuve de docs/mesures/porte-rapide-l838.md.
 // usage, depuis la racine du dépôt : node docs/mesures/porte-rapide-l1293-rejeu.mjs <dossier des états de run> <sortie.json> [--large]
-// Pour chaque porte rouge d'un état `cadence-*.json` (du 08 au 30-12-2026), l'arbre du commit intégré (sinon de la branche du run) est
+// Pour chaque porte rouge d'un état `cadence-*.json` ou `.bb-cadence-*.json` (run lancé depuis un worktree), du 08 au 30-12-2026, l'arbre du commit intégré (sinon de la branche du run) est
 // extrait sous un dossier `.cadence-run/` (un dossier pointé, comme le worktree d'un vrai run : vitest n'y relance rien pour package.json),
 // `choisir` est appelé avec le cadence.yaml du dépôt courant, et vitest dit si chaque fichier de test rouge serait joué.
 // Fichiers du lot : ceux des commits qui citent le lot entre `base` et le commit intégré. Sans --large, les fichiers de la correction de
@@ -28,7 +28,7 @@ const git = (...a) => cp.spawnSync('git', a, { cwd: W, encoding: 'utf8', maxBuff
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'rejeu-l1293-'));
 const res = [];
 
-for (const f of fs.readdirSync(ETATS).filter((x) => /^cadence-.*\.json$/.test(x)).sort()) {
+for (const f of fs.readdirSync(ETATS).filter((x) => /^(\.bb-)?cadence-.*\.json$/.test(x)).sort()) {
   let s; try { s = JSON.parse(fs.readFileSync(path.join(ETATS, f), 'utf8')); } catch { continue; }
   const jour = s.debut?.slice(0, 10); if (!jour || jour < '2026-12-08' || jour > '2026-12-30') continue;
   const rouges = (s.portes ?? []).map((x, i) => ({ ...x, i })).filter((x) => !x.ok); if (!rouges.length) continue;

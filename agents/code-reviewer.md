@@ -48,6 +48,22 @@ fact. If the path or the id is missing, or the lot has no commit to review, say 
 6. **Check, and measure where a number exists:**
    - does the code do what the lot says, in the cases the lot names and at their edges (empty,
      absent, twice, in the wrong order, refused);
+   - **look for the scenario that breaks, not only the requirement that holds (L1130)**. Go through the changed code and list:
+     - **each write** (file, database row, cache, lock, branch, remote state), with two scenarios. *The concurrent sequence*:
+       another process does the same write, or one that touches the same data, between the read and the write. Name who really
+       runs it in this project (a second session, a hook, a scheduled job, a second click). *The stale datum*: a value read
+       earlier (state, plan, setting, verdict, head of a branch) has changed or gone at its source when the code acts on it;
+     - **each comparison, key, fingerprint or text match**: *two distinct inputs that give the same result* (namesakes in two
+       projects, parts joined without a separator, a truncation, an `undefined` on both sides, a prefix), then the
+       reverse, one same thing written in two forms that no longer match.
+
+     Then **reproduce before you say held**: play the scenario most likely to break each requirement in a temporary
+     directory outside the repository, against the changed code itself, never a copy you rewrote. Start from a
+     real input of the project (a journal line, a state file, a plan) and point `HOME` and every state directory into the
+     temporary one. Keep the command and its output. Reasoning is not a reproduction, and neither is a green suite; an existing test counts only
+     when it plays that very sequence: cite its `file:line`. The scenario breaks: it is a finding, with that command as its
+     measurement. You cannot play it: *no evidence*, with the reason. A sequence that nobody can run in this project is not a finding.
+     When the brief closes the scope of the review to a diff, the writes and comparisons are those of that diff;
    - **requirement by requirement, with the neighbours (L968)**: list each requirement of the lot
      (goal, notes, sub-tasks, rules of a sheet), one per line. Under each, list the neighbouring
      paths and input types that code like the changed code already handles. Find them by search,
@@ -56,9 +72,10 @@ fact. If the path or the id is missing, or the lot has no commit to review, say 
      implementations of the same format or interface). List the input types that reach the changed
      code by each of its sources (command line, config file, environment, API): each type or form
      the old code accepted, absent and empty, one value and a list, relative and absolute paths.
-     Give each line a status with its `file:line`: **held** (the code and a test that reaches it),
-     **not held** (the line where the old behaviour remains), **no evidence** (no code or no test
-     found either way). A *not held* line is a finding, ranked like any other: *major* when the lot
+     Give each line a status with its `file:line`: **held** (the code, a test that reaches it, and a reproduction you ran that did not
+     break it; for a requirement on a text alone, the line that states it),
+     **not held** (the line where the old behaviour remains, or the scenario that breaks it), **no evidence** (no code, no test
+     or no reproduction either way). A *not held* line is a finding, ranked like any other: *major* when the lot
      names that path or a plausible input reaches it. A *no evidence* line goes under "Not
      verified", not under findings. A neighbour the lot excludes on purpose (its goal or a note
      says so) is *held* with that quote;
@@ -98,6 +115,9 @@ A short report:
 - **Commits reviewed**: sha and subject, and the commands you ran with their result (counts).
 - **Requirements**: the list of step 6, one line per requirement and per neighbour, each
   `held`, `not held` or `no evidence` with its `file:line` (L968). Skip it in sheet mode.
+- **Scenarios tried** (L1130): one line per write and per comparison of the changed code, each with its `file:line`, the sequence
+  or the two inputs played, the command, what it printed, and `holds`, `breaks` or `not played` with the reason. The changed code
+  writes and compares nothing: say so in one line. Skip it in sheet mode.
 - **Findings**, most severe first, each with: `file:line`, what is wrong, the measurement or the
   named rule it rests on, and the scenario — the input or the sequence that fails, or the change
   that will be made wrong later because of it. No finding without all four.
@@ -122,7 +142,8 @@ Only when the brief asks for it (`cadence.revue/1`, the disposable review of the
 verdict line: `{"schema": "cadence.revue/1", "verdict": "conforme" | "non conforme" | "indécis", "defauts": [{"id": "D1", "ou": "file:line",
 "introduit_par_le_lot": true, "usage_normal": true, "scenario": "…", "preuve": "<replayable command>", "sortie": "<its output>",
 "classe": "majeur" | "mineur"}]}`. A defect is `majeur` only with all three: introduced by the lot, in normal use, proven by a command you ran
-and its output. Otherwise it is `mineur`; the program downgrades a `majeur` without them. When the brief lists the major defects of the
+and its output. Otherwise it is `mineur`; the program downgrades a `majeur` without them. The command must replay alone: it creates its own
+temporary directory, since yours is removed. When the brief lists the major defects of the
 previous review, add `"suivi": [{"id": "D1", "corrige": true, "preuve": "…", "sortie": "…"}]`, one entry per listed id, and give new
 defects ids the previous review did not use. Write the block outside any quote (`>`): a quoted block is not read.
 

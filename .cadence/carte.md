@@ -1462,3 +1462,4 @@
 - `lots` du tour `--json` (panneau) : sans aucun récurrent ; l'échu n'est que dans `due`.
 - Moteur : le début d'un run fini vient de `debut` (commande `etat`) ou du lancement qui porte son id ; inconnu, le lot reste retenu (`cadence moteur oublier`).
 - Tests : test/recurrent-l1290.test.ts (plan, CLI), test/recurrent-moteur-l1290.test.ts (moteur, machines), test/recurrent-livraison-l1290.test.ts (livraison, gate, issues, hooks), lot réel L746 dans test/recurrent-commun-l1290.ts.
+- Contrôles de L1290 : une relecture par un sous-agent neuf (demande et diff à lire lui-même) : 8 défauts, 8 corrigés. 64 mutations du code écrit, toutes détectées. Joués sur le code d'avant le lot, 11 cas des trois fichiers sont déjà verts : ce sont des garde-fous (contrôles de `raf done`, drop, comptes, lot ordinaire, pre-push), pas des preuves du correctif.

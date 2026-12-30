@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { stringify } from 'yaml';
@@ -335,5 +335,20 @@ describe('L1290 C6 — les comptes excluent les récurrents', () => {
     expect(await avancement()).toEqual(echu);
     await cad(dir, a, 'done', 'L746');
     expect(await avancement()).toEqual(echu);
+  });
+});
+
+describe('L1290 C2, C7 — la doc dit ce que le programme fait', () => {
+  const doc = readFileSync(join(import.meta.dirname, '../docs/raf.md'), 'utf8');
+
+  it('docs/raf.md : la ligne --every et la section citent raf done, seul raf drop arrête, et les sorties citées sont les vraies', async () => {
+    const every = doc.split('\n').find((l) => l.startsWith('| `raf add "title" --every <days>`'));
+    expect(every).toContain('`raf done <id>` ends the pass and puts the lot back to `todo`');
+    expect(every).toContain('only `raf drop <id>` stops the recurrence');
+    expect(doc).toContain('**`raf drop <id>`** is the only way to stop the recurrence.');
+    const dir = seul(), tour = await cad(join(dir, '..'), '2026-12-30T09:00:00Z', 'lead', 'tour');
+    const du = tour.out.split('\n').find((l) => l.startsWith('⚠') && l.includes('récurrent'))!;
+    expect(doc).toContain(`\`${du.replace(/(?<=: L746 ).*(?= \(dû depuis)/, '<titre>')}\``);
+    expect(doc).toContain(`\`${ligne(await cad(dir, '2026-12-30T12:00:00Z', 'done', 'L746'))}\``);
   });
 });

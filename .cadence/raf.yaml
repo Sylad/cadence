@@ -8595,6 +8595,7 @@ lots:
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "Mesuré par L1293 (30-12) : 22 lots sur 60 rejouent toute la suite, 2 avec le réglage ; part moyenne de la suite 61 % → 51 %. Gain moyen de 10 points : passe après L1299." }
+      - { date: 2026-12-30, text: "Même sujet que L1321 (1) : 20 lots sur 58 touchent package.json. L1321 est fermé, son point (2) est noté ici comme écarté : gain de 1,5 à 3 fois seulement contre 16 à 18 pour les lots périphériques." }
   - id: L1301
     title: "Tests : une porte jouée dans un test ne dépend plus de l'horloge réelle de la machine (CI de main rouge, run 52754249040)"
     status: done
@@ -8744,11 +8745,13 @@ lots:
       - { date: 2026-12-30, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1314.md" }
   - id: L1321
     title: "Lot à part de l'arbitrage de L1293 (.cadence/decisions/cadence-L1293.txt) : (1) ouvrir un lot config: true qui pose forceRerunTriggers sans package.json dans vitest.config.ts ? Recommandé : 20 lots mesurés sur 58 touchent package.json et rejouent tout. (2) Ouvrir un lot qui réduit l'éventail d'"
-    status: todo
+    status: dropped
     estimate: 0.3
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "(1) ouvrir un lot config: true qui pose forceRerunTriggers sans package.json dans vitest.config.ts ? Recommandé : 20 lots mesurés sur 58 touchent package.json et rejouent tout. (2) Ouvrir un lot qui réduit l'éventail d'imports des modules centraux ? Recommandé ensuite : leur gain n'est que de 1,5 à 3 fois, contre 16 à 18 pour les lots périphériques." }
+      - { date: 2026-12-30, text: "abandonné : doublon de L1300 pour le point (1) ; le point (2), gain trop faible, est noté dans L1300" }
+    finished: 2026-12-30
   - id: L1322
     title: "cadence run : un réglage pour que le contrat du lot commité ne contienne ni la demande entière ni la consigne commune (dépôt partagé)"
     status: todo

@@ -384,3 +384,18 @@ describe.skipIf(!lance)('L1252 — revue du 19-12 : une saisie n\'entre jamais d
   }, 60000);
 });
 
+describe.skipIf(!lance)('L1252 — revue du 19-12 : lignes, tailles mélangées et troncatures (navigateur réel)', () => {
+  it('deux liens de tailles différentes qui se couvrent sur la même ligne sont un chevauchement', async () => {
+    for (const [a, b] of [['48px', '16px'], ['16px', '48px'], ['32px', '10px']]) {
+      const g = await mesurerHtml(`<nav style="white-space:nowrap"><a href="/" style="font-size:${a}">Cadence</a><a href="/aide" style="font-size:${b};margin-left:-20px">Aide</a></nav>`);
+      expect(g.nChevauchements, `${a} / ${b}`).toBe(1);
+    }
+  }, 60000);
+
+  it('deux liens de lignes voisines, de tailles différentes, ne sont pas signalés', async () => {
+    for (const [a, b] of [['32px', '14px'], ['14px', '32px']]) {
+      const g = await mesurerHtml(`<p style="font:14px sans-serif;line-height:1.2"><a href="#a" style="font-size:${a}">Cadence</a><br><a href="#b" style="font-size:${b}">Aide</a></p>`);
+      expect(g.nChevauchements, `${a} / ${b}`).toBe(0);
+    }
+  }, 60000);
+});

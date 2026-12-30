@@ -282,12 +282,13 @@ function sgCoupe(as, bs, exempte = null) {
 }
 
 /**
- * Deux boîtes de deux lignes voisines d'un texte : le milieu de l'une est hors de la hauteur de l'autre. Deux contrôles en ligne ainsi empilés se
- * touchent par l'interligne (exemption « inline » de WCAG 2.5.8) ; sur la même ligne, leurs milieux sont chacun dans la hauteur de l'autre.
+ * Deux boîtes de deux lignes voisines d'un texte : aucun des deux milieux n'est dans la hauteur de l'autre. Deux contrôles en ligne ainsi empilés se
+ * touchent par l'interligne (exemption « inline » de WCAG 2.5.8) ; sur la même ligne, le milieu de la plus petite est dans la hauteur de l'autre,
+ * même quand les tailles de police diffèrent (le milieu de la grande, lui, peut être au-dessus de la petite : revue L1252).
  */
 function sgEmpilees(a, b) {
   const hors = (r, s) => (s.y1 + s.y2) / 2 <= r.y1 || (s.y1 + s.y2) / 2 >= r.y2;
-  return hors(a, b) || hors(b, a);
+  return hors(a, b) && hors(b, a);
 }
 
 /**

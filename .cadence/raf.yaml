@@ -7203,6 +7203,7 @@ lots:
     created: 2026-12-10
     notes:
       - { date: 2026-12-30, text: "Décision du lead (30-12 08 h 10), à tenir pour acquise en revue : la mesure réelle (bras A-lecture-haiku, aether-b68-court, 2 répétitions) se joue au prochain banc, L1261 ; d'ici là gardes.modeleAgents n'est pas posé. Son absence n'est pas un défaut." }
+      - { date: 2026-12-30, text: "Arbitrage du lead (30-12 08 h 26) : même cause pour les trois défauts : la décision recalcule sa propre conformité au lieu de lire le verdict du banc ; mesure réelle au banc L1261, inchangé" }
   - id: L1127
     title: "Porte : détecter une horloge instable avant les tests (saut de l'heure murale par rapport à l'horloge monotone) et le dire en clair (« horloge de la machine instable ») au lieu d'un test de minuterie rouge trompeur — vécu 10-12 : sous WSL2, Big-Blue saute de +2,4 s toutes les ~30 s, alfred L8/t3 rendu porte rouge sans défaut ; mesure : aucune porte rouge pour cause d'horloge non nommée"
     status: todo

@@ -1,3 +1,4 @@
 # Connaissances du projet
 - Les refus du hook pre-push sont préfixés « raf: » (src/cli/gates.ts:275) : un faux hook de test sans ce préfixe masque toute lecture ancrée en début de ligne (revue L1149, 12-12).
 - Le plan complet de L1275 figure dans `main:.cadence/raf.yaml:8324`, alors que `raf show L1275` échoue dans la branche du lot. (L1275, 2026-12-30)
+- `rebaserDisjoint` compte les commits avec `rev-list`, mais détermine `plan_seul` sur le diff net entre les deux têtes (run.ts:339-343). (L1266, 2026-12-30)

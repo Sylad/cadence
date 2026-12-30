@@ -185,8 +185,10 @@ function chargee(maintenant: Date, lotA = 'L1'): RunSalle[] {
   ];
 }
 const seul = (maintenant: Date, lotA = 'L1') => [chargee(maintenant, lotA)[0]!];
-/** Passe « maquette + spec » : l'étiquette d'un run en vol est son nom seul ; pour qu'elle atteigne son voisin, le lot de a est long (selon la largeur). */
-const LOT_LONG: Record<number, string> = { 1440: 'lot-au-nom-vraiment-tres-long-qui-file-jusque-sous-son-voisin-de-droite', 700: 'lot-au-nom-vraiment-long' };
+/** Passe « maquette + spec » : l'étiquette d'un run en vol est son nom seul ; pour qu'elle atteigne son voisin, le lot de a est long (selon la largeur).
+ * L1297 : plus long qu'avant, pour ne tenir ni avant son voisin ni après lui ; un nom qui tient après lui y est posé entier (salle-affichages-l1297). */
+const LOT_LONG: Record<number, string> = { 1440: 'lot-au-nom-vraiment-tres-long-qui-file-jusque-sous-son-voisin-de-droite-et-encore-au-dela',
+  700: 'lot-au-nom-vraiment-long-de-37-lettres' };
 
 describe('L1126/t1 passe 4, mineur 5 : une étiquette ne passe ni sous un appareil voisin ni sous son halo (disposition)', () => {
   const mesure = (t: string, taille = 13) => t.length * taille * 0.62;

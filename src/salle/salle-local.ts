@@ -5,7 +5,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { holderAlive } from '../porte/lock.js';
 import { claudeConfigDir } from '../session-claude/launch.js';
-import { runDeEtat, type EtatBrut } from './salle-etapes.js';
+import { nomDuProjet, runDeEtat, type EtatBrut } from './salle-etapes.js';
+import { estPrincipale } from './salle-projets.js';
 import type { RunSalle } from './salle-types.js';
 
 /** Un run fini ou arrêté reste dans la salle tant que son dernier signe de vie a moins de 24 h ; un run qui vole, attend ou tourne y est toujours. */
@@ -21,7 +22,7 @@ const lireJson = (f: string): unknown => {
   try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; }
 };
 
-const estEtat = (x: unknown): x is EtatBrut & { fichier?: string; journal?: string; session?: string; worktree?: string } => {
+const estEtat = (x: unknown): x is EtatLu => {
   const e = x as Record<string, unknown> | null;
   return !!e && typeof e.id === 'string' && typeof e.repo === 'string' && typeof e.etat === 'string' && typeof e.debut === 'string';
 };
@@ -51,18 +52,38 @@ interface LectureLocale {
   memoire?: Map<string, unknown>;
 }
 
-/** Le run d'un fichier d'état, ou null (pas un état, déjà vu, fini depuis plus de 24 h, clos). */
-function runDuFichier(f: string, o: LectureLocale, vus: Set<string>): RunSalle | null {
+type EtatLu = EtatBrut & { fichier?: string; journal?: string; session?: string; worktree?: string };
+
+/** L'état d'un fichier, ou celui de sa dernière lecture entière ; null : pas un état. */
+function etatDuFichier(f: string, memoire: LectureLocale['memoire']): EtatLu | null {
   const lu = lireJson(f);
-  if (estEtat(lu)) o.memoire?.set(f, lu);
-  const e = estEtat(lu) ? lu : o.memoire?.get(f);
-  if (!estEtat(e) || vus.has(e.id)) return null;
+  if (estEtat(lu)) memoire?.set(f, lu);
+  const e = estEtat(lu) ? lu : memoire?.get(f);
+  return estEtat(e) ? e : null;
+}
+
+/**
+ * L1297 : le lancement du dernier run du même lot et du même projet lancé après `e`, parmi TOUS les états de la machine : un run fini depuis plus
+ * de 24 h, ou clos, n'est plus dans la vue mais il a bien relancé le lot. Rien pour un run sans lot, ni quand `e` est le dernier.
+ */
+function relanceDe(e: EtatLu, tous: EtatLu[]): string | undefined {
+  if (!e.lot) return undefined;
+  const suivants = tous.filter((x) => x.lot === e.lot && x.debut > e.debut);
+  if (!suivants.length) return undefined;
+  const projet = nomDuProjet(e.repo, e.lot);
+  return suivants.filter((x) => nomDuProjet(x.repo, x.lot) === projet).map((x) => x.debut).sort().at(-1);
+}
+
+/** Le run d'un fichier d'état, ou null (fini depuis plus de 24 h, clos). */
+function runDuFichier(f: string, e: EtatLu, o: LectureLocale, tous: EtatLu[]): RunSalle | null {
   const verrou = f.replace(/\.json$/, '.verrou');
   const session = e.worktree && e.session ? mtime(transcription(e.worktree, e.session, o.env)) : 0;
   const dernierMs = Math.max(mtime(f), mtime(verrou), mtime(e.journal), session);
   if (!VIVANTS.has(e.etat) && o.maintenant.getTime() - dernierMs > FENETRE_MS) return null;
+  const processus = verrouVivant(verrou);
   return runDeEtat(e, {
-    vivant: e.etat !== 'en-cours' || verrouVivant(verrou), dernier: new Date(dernierMs || Date.parse(e.debut)).toISOString(),
+    vivant: e.etat !== 'en-cours' || processus, processus, estPrincipale, relance: relanceDe(e, tous),
+    dernier: new Date(dernierMs || Date.parse(e.debut)).toISOString(),
     maintenant: o.maintenant, bloqueApresMin: o.bloqueApresMin, machine: o.machine, fichier: f,
   });
 }
@@ -80,14 +101,15 @@ const etatsDu = (d: string): string[] => {
 
 /** Les runs de cette machine, du plus récent au plus ancien ; un même run vu par deux dossiers n'est compté qu'une fois. Lève si un dossier d'états est illisible. */
 export function runsLocaux(o: LectureLocale): RunSalle[] {
-  const vus = new Map<string, RunSalle>(), ids = new Set<string>(), presents = new Set<string>();
+  const lus = new Map<string, { f: string; e: EtatLu }>(), presents = new Set<string>();
   for (const d of new Set(o.dossiers.map((x) => join(x, '.cadence-run')))) {
     for (const f of etatsDu(d)) {
       presents.add(f);
-      const r = runDuFichier(f, o, ids);
-      if (r) { vus.set(r.id, r); ids.add(r.id); }
+      const e = etatDuFichier(f, o.memoire);
+      if (e && !lus.has(e.id)) lus.set(e.id, { f, e });
     }
   }
   for (const f of o.memoire?.keys() ?? []) if (!presents.has(f)) o.memoire!.delete(f); // un état retiré (--purger) ne revient pas de la mémoire
-  return [...vus.values()].sort((a, b) => b.debut.localeCompare(a.debut));
+  const etats = [...lus.values()], tous = etats.map((x) => x.e);
+  return etats.flatMap(({ f, e }) => runDuFichier(f, e, o, tous) ?? []).sort((a, b) => b.debut.localeCompare(a.debut));
 }

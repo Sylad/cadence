@@ -160,8 +160,8 @@ describe('L1126/t2, vu par le lead sur la vraie salle (10-12 23 h 45)', () => {
     const sources = [L(a(9), 'revue', 'api:L2'), L(a(9), 'revue', 'api:L2'), L(a(9), 'revue', 'api:L2'), L(hier, 'revue', 'api:L3'),
       L(a(9, 5), 'lancé', 'api:L9', 'portable'), L(a(9, 5), 'lancé', 'api:L9', 'portable'), L(hier, 'lancé', 'api:L8'),
       L(a(10), 'intégré-auto', 'api:L9'), L(a(10), 'intégré-auto', 'api:L9')];
-    const r1 = { ...run('r1', a(8)), lot: 'L1' }, fini = { ...run('r2', a(8, 30)), lot: 'L2', statut: 'fini' as const, integre: 'abc', fin: a(9, 30) };
-    const runs = [r1, { ...r1, machine: 'ci' }, fini, { ...fini, machine: 'portable' }, { ...run('r0', hier), lot: 'L0', statut: 'fini' as const, integre: 'def', fin: hier }];
+    const r1 = { ...run('r1', a(8)), lot: 'L1' }, fini = { ...run('r2', a(8, 30)), lot: 'L2', statut: 'fini' as const, integre: 'abc', principale: true, fin: a(9, 30) };
+    const runs = [r1, { ...r1, machine: 'ci' }, fini, { ...fini, machine: 'portable' }, { ...run('r0', hier), lot: 'L0', statut: 'fini' as const, integre: 'def', principale: true, fin: hier }];
     expect(compteursDuJour(runs, sources, T)).toEqual({ lances: 3, integresSeuls: 2, revues: 1 }); // r1, r2, L9 ; r2 et L9 ; la revue de L2
     // l'autre côté : deux lignes différentes restent deux, deux runs différents restent deux
     expect(compteursDuJour([r1, { ...r1, id: 'r3', debut: a(11) }], [L(a(9), 'revue', 'api:L2'), L(a(9, 1), 'revue', 'api:L2')], T)).toEqual({ lances: 2, integresSeuls: 0, revues: 2 });

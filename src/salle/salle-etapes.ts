@@ -19,6 +19,8 @@ export interface EtatBrut {
   modele?: string;
   cout_usd?: number;
   integre?: string;
+  /** La branche où le run s'intègre : la principale, ou celle de son lot quand il est lancé depuis un dossier de travail. */
+  cible?: string;
   /** Lancé avec --sans-integration (L1123) : il finit porte verte, sans intégration ; sa chaîne n'a pas d'étape « Intégré ». */
   sans_integration?: boolean;
   maquette?: { etat: string; demandee?: string; reponses?: string[] };
@@ -47,6 +49,11 @@ interface Signaux {
   /** L1208 : le silence permis à un run dans sa porte, dont les commandes se taisent jusqu'à leur délai (PORTE_BLOQUE_APRES_MIN par défaut). */
   porteApresMin?: number;
   machine: string;
+  /** L1297 : un processus vivant tient-il le verrou du run, quel que soit son état ; absent : inconnu. */
+  processus?: boolean;
+  /** L1297 : la branche principale du dépôt du run (estPrincipale, salle-projets.ts), et le lancement du run suivant du même lot. */
+  estPrincipale?: (repo: string, branche: string) => boolean;
+  relance?: string;
   /** Le fichier d'état lu, où est la question entière (L1167). */
   fichier?: string;
 }
@@ -219,8 +226,18 @@ export function nomDuProjet(repo: string, lot?: string): string {
   return projetDuDossier(nom, lot) ?? (nom.replace(/^\.[^-]+-/, '') || nom);
 }
 
-/** Son processus est arrêté : interrompu, ou mort alors que le run était en cours (L1126/t2 : ni en vol ni dans le ciel). */
-const estArrete = (e: EtatBrut, s: Signaux, statut: StatutRun) => statut === 'bloque' && (e.etat === 'interrompu' || (e.etat === 'en-cours' && !s.vivant));
+/** L1297 : un run rendu (porte rouge, conflit…) que plus aucun processus ne tient attend le lead dans le ciel pendant 12 h, puis il est arrêté. */
+const RENDU_ARRETE_MS = 12 * 3600_000;
+const renduDepuisLongtemps = (e: EtatBrut, s: Signaux): boolean =>
+  s.processus === false && s.maintenant.getTime() - Date.parse(finDuRun(e) ?? s.dernier) > RENDU_ARRETE_MS;
+
+/** Son processus est arrêté : interrompu, mort alors que le run était en cours (L1126/t2 : ni en vol ni dans le ciel), ou rendu depuis plus de 12 h (L1297). */
+const estArrete = (e: EtatBrut, s: Signaux, statut: StatutRun) => statut === 'bloque'
+  && (e.etat === 'interrompu' || (e.etat === 'en-cours' ? !s.vivant : renduDepuisLongtemps(e, s)));
+
+/** L1297 : le run intégré l'est-il sur la branche principale ; rien quand son état ne dit pas sa branche. */
+const principaleDe = (e: EtatBrut, s: Signaux): { principale?: boolean } =>
+  (e.integre && e.cible && s.estPrincipale ? { principale: s.estPrincipale(e.repo, e.cible) } : {});
 
 /** Une ligne sans texte : image, balise, filet, clôture de bloc ou titre vide d'une question en markdown. */
 const sansTexte = (l: string): boolean => /^(!\[[^\]]*\]\([^)]*\)|<[^>]*>|[-*_=]{3,}|```.*|#+)$/.test(l);
@@ -241,6 +258,13 @@ function questionDe(e: EtatBrut, raison: string, fichier?: string): { question?:
 /** L1167 : le dépôt d'un run en attente, où `cadence run --reponse` le trouve. */
 const depotDe = (e: EtatBrut, statut: StatutRun): { depot?: string } => (statut === 'attend' ? { depot: e.repo } : {});
 
+/** D'un run bloqué ou qui attend : la commande qui le reprend, et (L1297) le lancement du run qui a repris son lot. */
+const repriseDe = (e: EtatBrut, s: Signaux, statut: StatutRun): { reprendre?: string; relance?: string } =>
+  (statut !== 'bloque' && statut !== 'attend' ? {} : {
+    // L1061 (revue du 11-12) : un run arrêté avant toute session se relance, --reponse le refuse
+    reprendre: gesteSansSession(e, !s.vivant) ?? `cadence run --reponse ${e.id} "…"`, ...(s.relance ? { relance: s.relance } : {}),
+  });
+
 /** Le run de la salle, ou null pour un run clos (--clore). */
 export function runDeEtat(e: EtatBrut, s: Signaux): RunSalle | null {
   if (e.clos) return null;
@@ -250,8 +274,7 @@ export function runDeEtat(e: EtatBrut, s: Signaux): RunSalle | null {
     id: e.id, projet: nomDuProjet(e.repo, e.lot), ...(e.lot ? { lot: e.lot } : {}), demande: titreDemande(e.demande).slice(0, 120), machine: s.machine,
     statut, raison, etape, etapes, debut: e.debut, dernier: s.dernier, ...(fin ? { fin } : {}), ...(e.integre ? { integre: e.integre } : {}),
     ...(e.modele ? { modele: e.modele } : {}), ...(typeof e.cout_usd === 'number' ? { cout: e.cout_usd } : {}),
-    // L1061 (revue du 11-12) : un run arrêté avant toute session se relance, --reponse le refuse
-    ...(statut === 'bloque' || statut === 'attend' ? { reprendre: gesteSansSession(e, !s.vivant) ?? `cadence run --reponse ${e.id} "…"` } : {}), ...(estArrete(e, s, statut) ? { arrete: true } : {}),
-    ...questionDe(e, raison, s.fichier), ...depotDe(e, statut),
+    ...repriseDe(e, s, statut), ...(estArrete(e, s, statut) ? { arrete: true } : {}),
+    ...questionDe(e, raison, s.fichier), ...depotDe(e, statut), ...principaleDe(e, s),
   };
 }

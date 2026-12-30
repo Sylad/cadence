@@ -17,6 +17,7 @@ import { suiviDuJour } from './salle-jour.js';
 import { runsLocaux } from './salle-local.js';
 import { noteurOuvertures } from './salle-ouvertures.js';
 import { commits30, echelle, journalDeLivraisons, worktreesDesProjets } from './salle-projets.js';
+import { placesDe, suiviDesPlaces, type PlacesDuMoteur } from './salle-places.js';
 import { dernieres24h, heurePanne, JOUR_MS, lireEntieres, lireMachineDistante, type Pannes, type SourcesLues } from './salle-sources.js';
 import { lecteurDePlans, runsTranches, type LotsDuPlan } from './salle-tranche.js';
 import type { EtatMachine, Evenement, MachineSalle, RunSalle, VueSalle } from './salle-types.js';
@@ -46,6 +47,8 @@ interface EntreesSalle {
   compterCommits?: (dir: string) => Promise<number | null>;
   /** L1232 : les lots du plan d'un projet (par défaut son plan, relu quand il change : salle-tranche.ts) ; null quand il ne se lit pas. */
   lirePlan?: (dir: string) => LotsDuPlan | null;
+  /** L1297 : les places du moteur (cadence.yaml), relues avec la liste des projets ; absent : le `creneaux` de chaque machine. */
+  lirePlaces?: () => PlacesDuMoteur;
   /** L1186 : le dossier lead dont l'en-tête compte les lots du jour (le même compte que `cadence lead jour`) ; absent : pas de ligne. */
   dossierJour?: string;
   /** La ligne du compteur de `jour` ; par défaut `cadence lead jour --json` dans un processus à part (salle-jour.ts). Les tests la donnent. */
@@ -83,7 +86,7 @@ function machineLocale(m: MachineConfig, e: EntreesSalle, maintenant: Date, memo
 /** La vue : les machines dans l'ordre de la config, leurs runs enrichis des étapes de source, le fil et l'échelle. */
 function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[], o: { config: ConfigSalle; projets: string[];
   commits: Map<string, number | null>; maintenant: Date; erreur?: string; sourcesDistantes?: string[]; livraisons?: boolean;
-  worktrees?: ReadonlyMap<string, string>; lirePlan?: (dir: string) => LotsDuPlan | null }): VueSalle {
+  worktrees?: ReadonlyMap<string, string>; lirePlan?: (dir: string) => LotsDuPlan | null; places?: PlacesDuMoteur }): VueSalle {
   // spec v3, R1 : le projet d'une ligne ou d'un run est son dépôt, jamais le dossier de travail (« cadence-L1126_t1 ») : un worktree d'un projet
   // du dossier mène à ce projet ; revue de L1126/t3 (majeur 1) : jamais par préfixe. Revue de L1126/t4 (majeur 2) : un worktree retiré mène encore
   // à son projet par son nom, quand il nomme un projet du dossier suivi du lot (projetConnu) — pour les lignes comme pour les runs (une machine
@@ -104,8 +107,14 @@ function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[],
   // lecture telle quelle (la page la dessine en contour, « lue à HH:MM ») ou n'a aucun run (« runs inconnus : machine non lue »).
   const lues = o.config.machines.map((m, i): MachineSalle => {
     const lue = machines[i] ?? { ...enTete(m), runs: [], enLecture: true };
-    return { ...lue, runs: lue.runs.map(leProjet) };
+    const creneaux = placesDe(m, o.places ?? {}); // L1297 : les places du moteur passent avant le creneaux de la clé salle:
+    return { ...lue, ...(creneaux ? { creneaux } : {}), runs: lue.runs.map(leProjet) };
   });
+  // L1297 : un même run lu sur deux machines (dossier d'états copié) : la copie en retard dit encore « question » ou « bloqué » d'un run reparti ailleurs
+  const derniers = new Map<string, string>();
+  for (const r of lues.flatMap((m) => m.runs)) if (r.dernier > (derniers.get(r.id) ?? '')) derniers.set(r.id, r.dernier);
+  const perimee = (r: RunSalle) => (r.statut === 'attend' || r.statut === 'bloque') && r.dernier < derniers.get(r.id)!;
+  for (const m of lues) m.runs = m.runs.filter((r) => !perimee(r));
   // revue L1126/t1 (majeur 2) : les étapes de source sont réparties sur les runs de toutes les machines à la fois — une ligne sans machine va à
   // un seul run de son lot, pas à un run par machine
   // L1232 : un run arrêté bloqué dont le lot a été tranché par le lead depuis (plan de son projet) porte la décision, il n'est plus « bloqué »
@@ -256,11 +265,13 @@ export function serveurSalle(e: EntreesSalle) {
   const memoire = new Map<string, unknown>(), pannes: Pannes = new Map(), pannesDistantes: Pannes = new Map(), sourcesLues: SourcesLues = new Map();
   /** L'heure `lu` de chaque machine distante, suivie d'une lecture à l'autre : un instantané qui ne change plus est figé (salle-fige.ts). */
   /** Et son dernier instantané retenu, celui que la vue dessine : enRetard lui compare le suivant. */
-  const suivi = new Map<string, SuiviLu>(), retenus = new Map<string, EtatMachine>();
+  const suivi = new Map<string, SuiviLu>(), retenus = new Map<string, EtatMachine>(), suiviPlaces = suiviDesPlaces(e.lirePlaces);
   // le journal de cadence deliver d'un projet (colonne « En prod ») : relu avec les commits, toutes les 5 min
   let envoyee = '', ferme = false, projets = e.projets, livraisons = journalDeLivraisons(projets);
   const ajouts = ajoutsDeLaVue(e, { maintenant, recomposer: () => void recomposer(), estFerme: () => ferme });
-  let vue = composerVue(e.config.machines.map(() => undefined), [], { config: e.config, projets, commits, maintenant: maintenant(), livraisons, lirePlan });
+  const entrees = () => ({ config: e.config, projets, commits, livraisons, lirePlan, erreur: e.erreur,
+    worktrees: worktreesDesProjets(projets), places: suiviPlaces.places() });
+  let vue = composerVue(e.config.machines.map(() => undefined), [], { ...entrees(), maintenant: maintenant() });
   /** Une lecture en cours par machine distante : une machine lente ne retarde pas les autres, et deux lectures d'une même machine ne se croisent pas. */
   const enCours = new Set<string>(), projetsAttendus = { liste: null as string | null }, minuteries: NodeJS.Timeout[] = [];
 
@@ -268,12 +279,11 @@ export function serveurSalle(e: EntreesSalle) {
     if (ferme) return vue;
     const t = maintenant();
     for (const m of e.config.machines) if (m.lire === 'local') machines.set(m.nom, machineLocale(m, e, t, memoire, machines.get(m.nom)));
-    const lues = lireEntieres(e.config.sources, t, pannes, sourcesLues), worktrees = worktreesDesProjets(projets);
+    const lues = lireEntieres(e.config.sources, t, pannes, sourcesLues), o = entrees();
     const sources = [...dernieres24h(lues, t), ...evenementsDistants(evsDistants, pannesDistantes, t)];
-    const composee = composerVue(e.config.machines.map((m) => aLInstant(machines.get(m.nom), suivi.get(m.nom), t)), sources, {
-      config: e.config, projets, commits, maintenant: t, livraisons, sourcesDistantes: [...sourcesDistantes.values()].flat(),
-      worktrees, lirePlan, ...(e.erreur ? { erreur: e.erreur } : {}) });
-    vue = ajouts.avec(composee, { lectures: lues.lectures, illisibles: lues.pannes.length, maintenant: t, connus: projets.map((d) => basename(d)), worktrees });
+    const vues = e.config.machines.map((m) => aLInstant(machines.get(m.nom), suivi.get(m.nom), t));
+    const composee = composerVue(vues, sources, { ...o, maintenant: t, sourcesDistantes: [...sourcesDistantes.values()].flat() });
+    vue = ajouts.avec(composee, { lectures: lues.lectures, illisibles: lues.pannes.length, maintenant: t, connus: projets.map((d) => basename(d)), worktrees: o.worktrees });
     const s = sansHeure(vue);
     if (s !== envoyee) { envoyee = s; const data = `data: ${JSON.stringify(vue)}\n\n`; for (const c of clients) c.write(data); }
     return vue;
@@ -305,6 +315,7 @@ export function serveurSalle(e: EntreesSalle) {
     recomposer();
   });
   const relireProjets = unSeul(async () => {
+    if (!ferme && suiviPlaces.relire()) recomposer();
     const lus = ferme ? null : await projetsRelus(e.lireProjets, projets, commits, compter, projetsAttendus);
     if (lus && !ferme) { projets = lus; livraisons = journalDeLivraisons(projets); recomposer(); }
   });
@@ -322,8 +333,7 @@ export function serveurSalle(e: EntreesSalle) {
         if (ferme) return ok(`http://127.0.0.1:${typeof a === 'object' && a ? a.port : port}/`); // fermé pendant la lecture : aucune minuterie
         void lireDistantes();
         minuteries.push(setInterval(recomposer, 2_000), setInterval(() => void lireDistantes(), 10_000), setInterval(() => void lireCommits(), 300_000),
-          setInterval(() => void relireProjets(), 10_000),
-          setInterval(() => { for (const c of clients) c.write(': veille\n\n'); }, 15_000));
+          setInterval(() => void relireProjets(), 10_000), setInterval(() => { for (const c of clients) c.write(': veille\n\n'); }, 15_000));
         ok(`http://127.0.0.1:${typeof a === 'object' && a ? a.port : port}/`);
       });
     }),

@@ -279,8 +279,8 @@ describe('L1126/t4 (4) docs/salle.md dit le repli réel d’une question', () =>
     expect(horsDuCiel(q, t, [q, { ...relance, debut: il_y_a(40) }])).toBe(false);
   });
 
-  it('le tableau des états ne dit plus « a question never folds » sans réserve : jamais par l’âge, repliée quand son lot est relancé', () => {
-    expect(DOC).not.toMatch(/a question never folds:/);
-    expect(DOC).toMatch(/a question never folds by age \(past 2 h it is under the question icon only\); it folds, like any stopped or waiting run, once its lot is launched again \(« relancé à HH:MM »\)/);
+  it('le tableau des états ne dit plus « a question never folds » sans réserve : jamais à 24 h, repliée à 14 jours (L1297) ou quand son lot est relancé', () => {
+    expect(DOC).not.toMatch(/a question never folds(:| by age)/);
+    expect(DOC).toMatch(/a question never folds at 24 h \(past 2 h it is under the question icon only\); it folds after 14 days \(L1297\), like any stopped or waiting run once its lot is launched again \(« relancé à HH:MM »\)/);
   });
 });

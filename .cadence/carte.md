@@ -1267,3 +1267,13 @@
 - Sha d'une livraison (`livraisonDe`) : lu à sa place, champ `sha=` du texte, sinon mot qui suit le projet sur une ligne sans lot ; jamais « le mot qui ressemble à un sha » (un sha tout en chiffres existe, une machine peut avoir un nom hexadécimal, une ligne de lot cite le sha d'un autre dépôt).
 - Recompté seulement si une source ou la minute a changé (`suiviDesChiffres` : même tableau de lignes, ou même `cle` inode/taille/date).
 - `VueSalle.complement` : src/salle/salle-complement.ts, commande `sh -c` dans son groupe, 20 s, 1 Mo, une à la fois, au plus toutes les 30 s ; un échec garde la dernière valeur ; deux échecs sont le même au texte exact de `echec` (`complementSansHeure` n'efface que `lu` d'une bonne lecture, aucun motif sur la raison). La limite est aussi dans le groupe (`bornee`) : pas de gestionnaire SIGHUP, il arrêterait une salle lancée par nohup.
+
+## Salle : affichages faux du 30-12 (L1297)
+
+- Écran : salle des machines, sans changement de mise en page. Rendu au lead depuis plus de 12 h (`fin`, sinon dernier signe) sans processus au verrou → `arrete` (salle-etapes.ts) ; en dessous, rouge dans le ciel comme avant.
+- Questions vivantes (« ? N ») : hors du compte si relancée (`relance`, cherchée parmi TOUS les états de la machine, clos compris), si son lot est clos/abandonné un jour d'après au plan (`questionTranchee`), au-delà de 14 jours (`questionPerimee`, disposition.mjs), ou copie en retard du même id sur une autre machine (`composerVue`). Une question de 6 à 12 jours compte toujours (L1189).
+- « Intégrés seuls » et échelle : `principale === true` (champ `cible` de l'état comparé à `origin/HEAD`, sinon main/master : `estPrincipale`, salle-projets.ts) ; branche inconnue = non comptée, sauf par sa ligne `INTÉGRÉ…`.
+- Places : clé `moteur:` avant `creneaux` (salle-places.ts), relues toutes les 10 s ; un changement n'est pris qu'à la deuxième lecture identique.
+- Noms : `nomEntier` (disposition.mjs) reprend après coup un nom coupé et le pose à la première place, à droite puis à gauche, où il tient entier.
+- Laissé : L1243 (« en file derrière <lot> »), il faut l'état de file du moteur, que la salle ne reçoit pas. L1154 (run clos) tenu par `runDeEtat`, avec un essai.
+- Test : test/salle-affichages-l1297.test.ts.

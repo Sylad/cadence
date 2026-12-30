@@ -35,11 +35,11 @@ export function commits30(dir: string): Promise<number | null> {
 
 const memeJour = (iso: string, maintenant: Date) => new Date(iso).toDateString() === maintenant.toDateString();
 
-/** L'échelle : un projet par dossier, ses commits (null : git illisible) et ses runs intégrés aujourd'hui (toutes machines). */
+/** L'échelle : un projet par dossier, ses commits (null : git illisible) et ses runs intégrés aujourd'hui sur la branche principale (L1297, toutes machines). */
 export function echelle(dirs: string[], commits: Map<string, number | null>, runs: RunSalle[], maintenant: Date): ProjetSalle[] {
   return dirs.map((d, i) => {
     const nom = basename(d);
-    const integres = runs.filter((r) => r.projet === nom && r.statut === 'fini' && !!r.integre && !!r.fin && memeJour(r.fin, maintenant)).length;
+    const integres = runs.filter((r) => r.projet === nom && r.statut === 'fini' && r.principale === true && !!r.fin && memeJour(r.fin, maintenant)).length;
     return { nom, rang: i + 1, commits30: commits.get(d) ?? null, integresAujourdhui: integres };
   });
 }
@@ -60,6 +60,19 @@ export function dossierGitCommun(dir: string): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * L1297 : `branche` est-elle la branche principale du dépôt `dir` (ou d'un de ses worktrees) ? Celle que nomme `refs/remotes/origin/HEAD` (posée par
+ * clone), lue sans lancer git ; sans elle — dépôt sans distant, worktree retiré —, `main` ou `master`, comme upstreamIsDefaultBranch (src/git.ts).
+ */
+export function estPrincipale(dir: string, branche: string): boolean {
+  const commun = dossierGitCommun(dir), prefixe = 'ref: refs/remotes/origin/';
+  try {
+    const tete = commun ? readFileSync(join(commun, 'refs', 'remotes', 'origin', 'HEAD'), 'utf8').trim() : '';
+    if (tete.startsWith(prefixe)) return branche === tete.slice(prefixe.length);
+  } catch { /* pas d'origin/HEAD : les noms usuels */ }
+  return branche === 'main' || branche === 'master';
 }
 
 /**

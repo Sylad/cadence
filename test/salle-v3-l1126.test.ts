@@ -147,7 +147,8 @@ describe.skipIf(!AVEC_CHROME)('L1126/t3 la page nourrie de la vraie salle figée
     expect(lu).toEqual({
       // lancés : les 10 lignes LANCÉ du jour (tour, ci-runner) + les 5 runs lus sur portable qu'aucune ne nomme (revue de t3, majeur 2 : 12 perdait des lancements)
       // L1126/t8 : en vol, les 2 runs lus sur portable (5 comptait 3 runs tirés du journal, retirés)
-      compteurs: ['2', '15', '4', '8'],
+      // L1297 : intégrés, les 2 lignes INTÉGRÉ-AUTO de 08:53 et 09:04 ; 4 comptait 2 runs dont l'état figé ne dit pas la branche (dépôts « …-lead »)
+      compteurs: ['2', '15', '2', '8'],
       // L1189 : sous l'icône « ? 1 » de l'en-tête, plus dans un bandeau
       question: ['atlas-web:Q4/admin-5question posée depuis hier 19 h 12 · hors place — répondre :cadence run --reponse 20261210181110-2171670 "…"'], nQuestions: '1',
       nonlues: ['tour et ci-runner non lues depuis 09:00 — ssh : cadence absent · runs inconnus'],

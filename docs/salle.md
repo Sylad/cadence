@@ -56,6 +56,10 @@ salle:
   port: 4317
 ```
 
+The places of a machine are those the engine fills (L1297): `places` of the machine of the `moteur:` key ([moteur.md](moteur.md)) whose
+`id` is its `nom`, else its `hote`, else, for the local machine, the name of this computer. `creneaux` is used only when the engine
+declares none of them. They are read again every 10 s while the room runs; a file read while it is being written changes nothing.
+
 `description` is the line under the machine's name on the map (`libelle` is still read). `sources[].nom` names the tool that
 writes the log (default `moteur`): « lancé par le moteur » in « À bord » comes from it. `sources[].machine` (optional) only names the
 machine of the source's own failure line (« 1 source illisible ») ; it is never the machine of the lines it holds: each line names
@@ -110,7 +114,7 @@ A run's status:
 | Status | When |
 |---|---|
 | en vol (green) | `en-cours`, its process alive, a sign of life less than `bloqueApres` minutes ago — or, in its gate, less than its commands' delay ago (1 h 30, longer when the gate runs on fewer workers: up to 2 h, L1214): past `bloqueApres` its label says « porte en cours depuis N min » |
-| attend (amber) | a question is waiting for an answer (`attente`), or a quota; a question older than 2 h leaves the sky and stays under the question icon of the header (« question posée depuis hier 19 h 12 · hors place », below) |
+| attend (amber) | a question is waiting for an answer (`attente`), or a quota; a question older than 2 h leaves the sky and stays under the question icon of the header (« question posée depuis hier 19 h 12 · hors place », below) until it is no longer alive (« Questions of runs », below) |
 | bloqué (red) | red gate with no correction left, unresolved conflict, refused integration, failed session, no commit, cost cap, dead process, or `bloqueApres` minutes without a sign of life (in its gate, the time its commands are given: 1 h 30, or the longer delay the gate noted, L812, L1214), counted by the machine that runs it — never by the room for a machine it no longer reads |
 | intégré (magenta) | integrated; its plane flashes on the `Intégré` beacon and leaves the sky 2 min later |
 
@@ -125,6 +129,9 @@ machine): a run in its gate is « bloqué » only after 1 h 30 without a sign of
 commands up to four times longer (fewer test workers, L812) and notes that delay in the run's state when it starts (`delai_ms` on its « porte »
 step): the room then waits that long — a run quiet for 95 min under a 2 h delay is in flight, « bloqué » from 2 h on (L1214). A finished or
 stopped run stays on the page 24 h after its last sign of life; a closed one (`cadence run --clore`) leaves it.
+
+A run handed back to the lead (red gate, conflict, failed session…) that no process holds any more stays red in the sky for 12 h after
+its end. Then it is a stopped run: out of the sky, in the folded line « runs arrêtés » (L1297). A run whose process is alive never is.
 
 ## More sources: `salle.sources`
 
@@ -305,14 +312,21 @@ machines are two lines: a line read through several machines counts once only wh
 ## The page, zone by zone
 
 - **Title and counters**: « N machines, M projets… » from the config and the folder; four counters, always shown: runs in flight
-  (live runs only: a stopped run is not in the sky), launched today, integrated today, reviews today. « Today » starts at local
+  (live runs only: a stopped run is not in the sky), launched today, integrated today, reviews today. « Intégrés seuls » counts what
+  reached the main branch (L1297): each `INTÉGRÉ…` line of the day, and each run integrated on the main branch (`origin/HEAD`, else
+  `main` or `master`) that no such line names. A run carried to the branch of its lot does not count, nor one whose state does not
+  say its branch (a machine with an older version); the bars of the projects count the runs the same way. « Today » starts at local
   midnight; a run or a line seen by two machines or two sources counts once.
   Under the subtitle, the day's counter of the projects folder (L1186, D-70): the line of [`cadence lead jour`](lead.md#lead-jour),
   the same as the cadence-hud band, run in a child process (counting 27 projects takes about 5 s of git, the page is never held
   up meanwhile). It is read every 30 s, and at once when the day changes. A failed reading keeps the line of the
   same day with « lu à HH:MM »; yesterday's line is never shown as today's.
 - **Questions of runs** (L1189, D-71): a question of a run is for the lead, not for whoever watches the room. No banner, no amber text:
-  a grey icon « ? N » next to the title, N the runs waiting for an answer or a quota; it is absent with none. Its bubble lists them,
+  a grey icon « ? N » next to the title, N the runs waiting for an answer or a quota; it is absent with none. Only live
+  questions count (L1297): not one whose lot was launched again (even by a run since closed or gone from the page), nor one whose lot
+  the plan closed or dropped on a later day, nor one older than 14 days (« question sans réponse depuis le 04/12 à 15 h 41 »): these
+  are in the folded line under the sky. When two machines hold the state of the same run, the older copy that still says « question »
+  or « bloqué » is ignored. Its bubble lists them,
   the oldest first, each with its text (« question posée depuis le 04/12 à 15 h 41 · hors place ») and the command to answer. The
   bubble opens on hover, on keyboard focus and on a click (touch), and `aria-expanded` says whether it is shown; a second click, a
   click elsewhere or Escape closes it (focus goes back to the icon). Escape does nothing while the bubble is closed: typed elsewhere,
@@ -324,7 +338,7 @@ machines are two lines: a line read through several machines counts once only wh
   A plane is named `project:lot` (the project of the repository, never the name of a worktree) and its colour follows its step
   as in the mock-up: green from `Lecture` to `Tests`, amber at `Porte` and `Revue`, magenta at `Intégré` and `En prod`; red only
   for a blocked run that waits for the lead (red gate, conflict, refused integration…, « bloqué depuis N min »). A stopped run
-  (its process interrupted or dead) is neither in flight nor in the sky: it is in the folded line under it (« arrêté vers HH:MM »),
+  (its process interrupted or dead, or handed back more than 12 h ago with no process, L1297) is neither in flight nor in the sky: it is in the folded line under it (« arrêté vers HH:MM »),
   as is a stopped or waiting run whose lot was launched again (« relancé à HH:MM »). A route keeps room for its margin, even with
   one or two rows: its name above the line, its description, or instead its state, below.
 - **« À bord »**: the run launched last, or the one clicked. Six boxes (Moteur, Session, Porte, Revue auto, IA locale,
@@ -345,10 +359,10 @@ machines are two lines: a line read through several machines counts once only wh
 | no run | the routes, and « Aucun run en vol » under the sky; with a machine not read, « Aucun run en vol sur les machines lues · runs inconnus sur <machine> »; with none read, « Runs inconnus : aucune machine lue » |
 | machine not read or frozen | dashed amber route, « non lue depuis HH:MM » / « figée depuis HH:MM », a grey banner with the reason; its sky says « runs inconnus : machine non lue », or shows its last read as outlines « lue à HH:MM » (below) |
 | question | amber plane, its label « question posée · hors place » in grey; a grey icon « ? N » next to the title, its bubble lists each question with the command to answer (above, « Questions of runs »); past 2 h, the icon only (out of the sky and of the phone list) |
-| blocked, less than 24 h | red plane in the sky, « bloqué depuis N min » |
-| stopped (process interrupted or dead) | out of the sky, in the folded line « N runs arrêtés », « arrêté vers HH:MM » |
+| blocked, handed back less than 12 h ago or its process alive | red plane in the sky, « bloqué depuis N min » |
+| stopped (process interrupted or dead, or handed back to the lead more than 12 h ago with no process) | out of the sky, in the folded line « N runs arrêtés », « arrêté vers HH:MM » |
 | stopped and blocked, its lot decided by the lead since (`raf apres` to a date to come or an open lot, review « conforme » or « non conforme » dated after the stop, lot done or dropped) | grey, out of the sky, in the folded line: « mis de côté jusqu'au 30-12 », « mis de côté jusqu'à L42 », « revu le 17-12 à 17:23 (non conforme) », « lot clos le 18-12 », « lot abandonné au plan »; a stopped run whose lot nothing decided stays red « bloqué depuis N h » (see [decided lots](#decided-lots)) |
-| blocked or waiting for quota, no sign of life for more than 24 h | out of the sky, in a folded line under it with `cadence run --clore <id>`; a question never folds by age (past 2 h it is under the question icon only); it folds, like any stopped or waiting run, once its lot is launched again (« relancé à HH:MM ») |
+| blocked or waiting for quota, no sign of life for more than 24 h | out of the sky, in a folded line under it with `cadence run --clore <id>`; a question never folds at 24 h (past 2 h it is under the question icon only); it folds after 14 days (L1297), like any stopped or waiting run once its lot is launched again (« relancé à HH:MM »), or once the plan closed or dropped its lot on a later day (« lot clos le 18-12 ») |
 | no source for a box or a column | the box or the column is absent |
 | loading | grey shapes for 1 s at most, then « connexion… » |
 | server lost after the first view (`cadence salle` stopped, machine asleep) | the page stops at that instant: planes and durations no longer move, the counters are those of the last view, everything stays clickable; an amber banner at the bottom right says « Connexion au serveur perdue à HH:MM:SS … »; when the server is back the browser reconnects by itself, the banner leaves and the page resumes at the server's time |
@@ -363,7 +377,7 @@ machines are two lines: a line read through several machines counts once only wh
   which starts at the first column, grows with it.
 - **The flash comes on arrival.** A run integrated while the page is open slides to `Intégré`, then flashes. Choosing another
   run meanwhile does not cut the flash. Two runs integrated at once each make their trip.
-- **Nothing jumps.** A route reserves its rows (`creneaux`, else 5, 26 px apart) and never shrinks while the page is open; it grows only when
+- **Nothing jumps.** A route reserves its rows (the places of its machine, else 5, 26 px apart) and never shrinks while the page is open; it grows only when
   a run arrives beyond them. Every route has the height of the largest, 5 rows at least, as in the v3 mock-up. « À bord » keeps its height
   whatever run it follows: its six boxes stay on one row, never scrolled. On a phone, each machine card
   reserves its lines the same way.
@@ -373,8 +387,9 @@ machines are two lines: a line read through several machines counts once only wh
   a run kept from the last read of a machine no longer read adds « lue à HH:MM ». It never crosses a trail; a machine that cannot be read, or whose state is
   frozen, says so in the margin under its name, in place of its description (« non lue depuis HH:MM », the detail on hover).
 - **Never under a neighbour.** A label passes neither under another plane nor under what surrounds it (its halo, the disc of a
-  blocked run, the rings of an integrated one): it starts after the one that covers its start and stops before the next, cut
-  with « … »; hovering a cut label shows its whole text. It never leaves the map either.
+  blocked run, the rings of an integrated one): it starts after the one that covers its start and stops before the next.
+  When the name of the lot is cut there, the label takes the first place where the name fits whole, further right, else on the left
+  (L1297); the name ends with « … » only when there is none. Hovering a cut label shows its whole text. It never leaves the map either.
 - **The time in the current step** is in « À bord ».
 
 ## Reliability and cost

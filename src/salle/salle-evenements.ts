@@ -178,7 +178,9 @@ const memeLot = (e: Evenement, r: RunSalle) => e.lot === cleLot(r) || (!!r.lot &
  * - Lancés (revue de L1126/t3, majeur 2) : chaque ligne LANCÉ du jour, plus chaque run lu lancé aujourd'hui qu'aucune d'elles ne nomme (même lot,
  *   à 10 min près, une ligne pour un run) : un lot lancé deux fois compte deux. Les lignes ne font que compter (L1126/t8) : aucune ne crée,
  *   ne retire ni ne change un run.
- * - Intégrés seuls : chaque ligne INTÉGRÉ… du jour, plus chaque run intégré aujourd'hui qu'aucune d'elles ne nomme : un lot intégré deux fois compte deux.
+ * - Intégrés seuls : les intégrations sur la branche principale (L1297) — chaque ligne INTÉGRÉ… du jour (le moteur l'écrit quand le lot y est), plus
+ *   chaque run intégré aujourd'hui sur elle qu'aucune ligne ne nomme : un lot intégré deux fois compte deux. Un run reporté sur la branche de son
+ *   lot, ou dont l'état ne dit pas la branche, ne compte pas.
  * - Revues : les lignes REVUE, plus la revue notée par un run quand aucune ligne REVUE de son lot n'est du jour.
  */
 export function compteursDuJour(runs: RunSalle[], sources: Evenement[], maintenant: Date): { lances: number; integresSeuls: number; revues: number } {
@@ -192,7 +194,7 @@ export function compteursDuJour(runs: RunSalle[], sources: Evenement[], maintena
     prises.add(l);
     return false;
   });
-  const integres = tous.filter((r) => r.statut === 'fini' && !!r.integre && !!r.fin && memeJour(r.fin));
+  const integres = tous.filter((r) => r.statut === 'fini' && r.principale === true && !!r.fin && memeJour(r.fin));
   // revue du 11-12 18 h 07 (mineur 4) : chaque intégration compte — chaque ligne INTÉGRÉ… du jour, plus chaque run intégré aujourd'hui qu'aucune
   // ne nomme (même lot, une ligne pour un run, écrite au plus tôt 10 min avant sa fin : la ligne d'une intégration d'avant n'est pas la sienne)
   const integrees = lignes.filter(estIntegration), prisesI = new Set<Evenement>();

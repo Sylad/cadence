@@ -2,7 +2,8 @@
 // 2026-12-30` à 16:51, encore rouge « bloqué depuis 3 h 58 » à 20:19. La salle lit le plan du projet du run (celui du dossier des projets) et dit
 // la décision : lot mis de côté (`apres:` à venir), relu après l'arrêt (verdict tranché de `raf review` postérieur), ou clos (done, dropped). Le run
 // sort alors du ciel, en gris dans la ligne repliée (templates/salle/disposition.mjs, horsDuCiel). Un lot relancé depuis l'est déjà (remplacant).
-// Ne sont jamais tranchés : un run vivant (muet, porte muette : son processus tourne), un run en attente, un run sans lot, un projet introuvable ou
+// L1297 : une question l'est aussi, seulement quand son lot a été clos ou abandonné un jour d'après.
+// Ne sont jamais tranchés : un run vivant (muet, porte muette : son processus tourne), un run en attente de quota, un run sans lot, un projet introuvable ou
 // ambigu (deux dossiers du même nom), un plan illisible jamais lu.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -21,6 +22,9 @@ export type LotsDuPlan = Map<string, Lot>;
 
 /** Un run bloqué dont le processus ne tourne plus : ni muet (« sans événement »), ni dans une porte muette — un run vivant n'est jamais tranché. */
 const arreteBloque = (r: RunSalle): boolean => r.statut === 'bloque' && !r.raison.startsWith('sans événement') && !r.raison.startsWith(PORTE_MUETTE);
+
+/** L1297 : une question posée (pas un quota). */
+const estQuestion = (r: RunSalle): boolean => r.statut === 'attend' && !r.raison.startsWith('quota');
 
 const jjmm = (d: Day): string => `${d.slice(8, 10)}-${d.slice(5, 7)}`;
 /** La minute d'un instant, en ms (une revue n'a que l'heure HH:MM). */
@@ -67,6 +71,16 @@ export function decisionDuLot(lots: LotsDuPlan, id: string, arret: number, aujou
   if (tache?.status === 'done') return `tâche ${tache.id} close`;
   if (tache?.status === 'dropped') return `tâche ${tache.id} abandonnée au plan`;
   return misDeCote(lot, lots, aujourdhui) ?? revuApres(lot, arret);
+}
+
+/**
+ * L1297 : une question n'attend plus personne quand son lot (ou sa tâche) a été clos ou abandonné au plan un jour d'après. Le même jour, ou sans
+ * date, le plan ne dit pas qui précède : la question reste. Un lot mis de côté ou relu ne répond pas à la question.
+ */
+function questionTranchee(lots: LotsDuPlan, id: string, posee: number, aujourdhui: Day): string | null {
+  const trouve = lotEtTache(lots, id), fini = trouve?.lot.finished;
+  const clos = trouve && (trouve.lot.status === 'done' || trouve.lot.status === 'dropped');
+  return clos && fini && fini > toDay(new Date(posee)) ? decisionDuLot(lots, id, posee, aujourdhui) : null;
 }
 
 /**
@@ -145,7 +159,7 @@ export function lecteurDePlans(charger: (dir: string) => Plan = (dir) => planLoa
 }
 
 /**
- * Les runs, chacun avec sa décision (`tranche`) quand il est arrêté bloqué et que le plan de son projet tranche son lot. `projets` : les dossiers
+ * Les runs, chacun avec sa décision (`tranche`) quand il est arrêté bloqué (ou qu'il attend une réponse, L1297) et que le plan de son projet tranche son lot. `projets` : les dossiers
  * des projets ; le projet d'un run est celui dont le dossier porte son nom, un seul (deux dossiers du même nom : on ne devine pas).
  */
 export function runsTranches(runs: RunSalle[], projets: string[], lire: (dir: string) => LotsDuPlan | null, maintenant: Date): RunSalle[] {
@@ -162,10 +176,10 @@ export function runsTranches(runs: RunSalle[], projets: string[], lire: (dir: st
   return runs.map((r) => {
     const sans: RunSalle = { ...r };
     delete sans.tranche; // une décision venue d'ailleurs (autre salle, état périmé) : seule celle du plan lu ici compte
-    const dir = r.lot && arreteBloque(r) ? parNom.get(r.projet) : null;
+    const dir = r.lot && (arreteBloque(r) || estQuestion(r)) ? parNom.get(r.projet) : null;
     const lots = dir ? lireUneFois(dir) : null;
     const arret = Date.parse(r.fin ?? r.dernier);
-    const t = lots && r.lot && Number.isFinite(arret) ? decisionDuLot(lots, r.lot, arret, aujourdhui) : null;
+    const t = lots && r.lot && Number.isFinite(arret) ? (estQuestion(r) ? questionTranchee : decisionDuLot)(lots, r.lot, arret, aujourdhui) : null;
     return t ? { ...sans, tranche: t } : sans;
   });
 }

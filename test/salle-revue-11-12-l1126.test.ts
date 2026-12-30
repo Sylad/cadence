@@ -397,7 +397,7 @@ describe('revue du 11-12 19 h 26 (mineur) : un cadence.yaml lu pendant son écri
 
 describe('revue du 11-12 (4) : « Intégrés » compte chaque intégration', () => {
   const T = a('16:00');
-  const integre = (id: string, hm: string) => run(id, 'p:L1', a('14:00'), { statut: 'fini', integre: 'abc1234', fin: a(hm).toISOString(), raison: 'intégré' });
+  const integre = (id: string, hm: string) => run(id, 'p:L1', a('14:00'), { statut: 'fini', integre: 'abc1234', principale: true, fin: a(hm).toISOString(), raison: 'intégré' }); // L1297 : sur la principale
   const ligne = (hm: string, lot = 'p:L1', jour = 11): Evenement => ({ heure: a(hm, jour).toISOString(), type: 'intégré-auto', machine: '', lot, texte: 'conforme, sur main', source: 'moteur' });
   const n = (runs: RunSalle[], lignes: Evenement[]) => compteursDuJour(runs, lignes, T).integresSeuls;
 

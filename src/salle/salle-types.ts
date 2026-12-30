@@ -34,12 +34,16 @@ export interface RunSalle {
   fin?: string;
   /** Intégré : le sha de la cible. */
   integre?: string;
+  /** L1297 : intégré sur la branche principale de son dépôt (true), ou reporté sur une autre, celle de son lot (false) ; absent : branche inconnue. */
+  principale?: boolean;
   modele?: string;
   cout?: number;
   /** Le geste d'un run bloqué ou en attente : la reprise par --reponse, ou le relancement d'un run arrêté avant toute session (L1061). */
   reprendre?: string;
   /** Son processus est arrêté (interrompu, ou mort en cours de route) : ni en vol ni dans le ciel, dans la ligne repliée sous lui (L1126/t2, point 9). */
   arrete?: boolean;
+  /** L1297 : l'heure de lancement du dernier run du même lot lancé après lui sur sa machine, même fini depuis longtemps ou clos (hors de la vue). */
+  relance?: string;
   /**
    * L1232 : arrêté bloqué, son lot a été tranché par le lead depuis — « mis de côté jusqu'au 30-12 », « revu le 17-12 à 17:23 (non conforme) »,
    * « lot clos le 18-12 » (salle-tranche.ts). Le run n'est plus « bloqué depuis N h » : gris, dans la ligne repliée sous le ciel.

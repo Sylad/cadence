@@ -34,7 +34,8 @@ export function colonnesDe(machines, o = {}, vues = []) {
 export const estQuestion = (r) => r.statut === 'attend' && !/^quota/.test(r.raison);
 /**
  * Un run qui ne bouge plus depuis plus de 24 h n'est plus dans le ciel : il est compté sous le ciel (« N runs abandonnés »). Bloqué, ou en attente
- * de quota (revue de L1126/t3, mineur 6 : la décision de garder au bandeau ne parlait que des questions) ; une question n'est jamais abandonnée.
+ * de quota (revue de L1126/t3, mineur 6 : la décision de garder au bandeau ne parlait que des questions) ; une question ne l'est
+ * qu'après 14 jours (L1297, questionPerimee).
  * Un run en vol ne l'est jamais. `lueA` (L1126/t8) : le run reste de la dernière lecture d'une machine qu'on ne lit plus — aucun état n'est
  * déduit de son âge, il reste dessiné en contour, « lue à HH:MM ».
  */
@@ -53,16 +54,25 @@ export const questionAncienne = (r, maintenant = Date.now()) => estQuestion(r) &
 export const remplacant = (r, tous = []) => (r.statut === 'bloque' || r.statut === 'attend') && r.lot
   ? tous.filter((x) => x !== r && x.projet === r.projet && x.lot === r.lot && x.debut > r.debut).sort((a, b) => b.debut.localeCompare(a.debut))[0] : undefined;
 /**
+ * L1297 : l'heure du run qui a relancé le lot de `r` : celui de la vue, ou celui que son état seul connaît (`relance`, salle-local.ts : fini depuis plus de 24 h, ou clos).
+ */
+export const relanceLe = (r, tous = []) => remplacant(r, tous)?.debut ?? (r.statut === 'bloque' || r.statut === 'attend' ? r.relance : undefined);
+/** L1297 : une question sans réponse depuis plus de 14 jours n'attend plus personne (vécu le 30-12 : des questions du 4 au 8-12, 22 jours et plus, comptées
+ * « ? 6 » ; le 16-12, les mêmes, 12 jours au plus, étaient encore de vraies questions : L1189). */
+const QUESTION_PERIMEE_MS = 14 * 24 * 3600_000;
+export const questionPerimee = (r, maintenant = Date.now(), lueA = undefined) => !lueA && estQuestion(r) && maintenant - Date.parse(r.dernier) > QUESTION_PERIMEE_MS;
+/**
  * L1232 : la décision du lead sur le lot d'un run arrêté bloqué (le serveur la lit au plan : salle-tranche.ts) — « mis de côté jusqu'au 30-12 »,
  * « revu le 17-12 à 17:23 (non conforme) », « lot clos le 18-12 » ; rien pour un autre run. Il ne dit plus « bloqué depuis N h ».
  */
-export const tranche = (r) => (r.statut === 'bloque' && typeof r.tranche === 'string' && r.tranche ? r.tranche : undefined);
+export const tranche = (r) => ((r.statut === 'bloque' || estQuestion(r)) && typeof r.tranche === 'string' && r.tranche ? r.tranche : undefined);
 /**
  * Hors du ciel (L1232 : ou tranché par le lead), dans la ligne repliée sous lui : abandonné (plus de 24 h sans bouger), remplacé par un run plus récent du même lot, ou arrêté
  * (son processus ne tourne plus : « un run arrêté n'est ni en vol ni dans le ciel », revue du 10-12 23 h 45, point 9). Un run bloqué dont le
  * processus attend le lead (porte rouge, conflit, intégration refusée…) reste rouge dans le ciel.
  */
-export const horsDuCiel = (r, maintenant = Date.now(), tous = [], lueA = undefined) => !!r.arrete || !!tranche(r) || abandonne(r, maintenant, lueA) || !!remplacant(r, tous);
+export const horsDuCiel = (r, maintenant = Date.now(), tous = [], lueA = undefined) => !!r.arrete || !!tranche(r) || abandonne(r, maintenant, lueA)
+  || questionPerimee(r, maintenant, lueA) || !!relanceLe(r, tous);
 export const abandonnes = (machines, maintenant = Date.now()) => { const tous = machines.flatMap((m) => m.runs);
   return machines.flatMap((m) => m.runs.filter((r) => horsDuCiel(r, maintenant, tous, lueA(m, r)))); };
 /**
@@ -236,6 +246,8 @@ export function disposerCarte(machines, largeur, mesurer, maintenant = Date.now(
   }
   memoire.rangs = rangs;
   for (const a of appareils) Object.assign(a, poserEtiquette(a, appareils, largeur, mesurer, maintenant));
+  // L1297 : un nom coupé alors que la place existe plus loin y est posé entier
+  for (const a of appareils) Object.assign(a, nomEntier(a, appareils, largeur, mesurer, maintenant));
   return { largeur, hauteur: y + BAS_CIEL, gauche, haut, yLibelle: Y_LIBELLE, colonnes, libelles: { lignes: libelles.lignes, n: memoire.lignes }, routes, appareils };
 }
 
@@ -340,13 +352,42 @@ function poserEtiquette(a, appareils, largeur, mesurer, maintenant) {
   // à droite si elle y tient entière ; sinon à gauche si elle y tient, ou s'il y a là plus de place (elle sera coupée)
   const aDroite = largeur - 8 - a.x - ecart, aGauche = a.x - ecart - 8;
   const gauche = entiere > aDroite && (entiere <= aGauche || aGauche > aDroite), sens = gauche ? -1 : 1;
+  const [u0, u1] = placeLibre(sens * a.x + ecart, gauche ? -8 : largeur - 8, voisins(a, appareils, sens));
+  return etiquetteDans(u0, u1, gauche, titre, suite, mesurer);
+}
+
+/** Les appareils voisins sur la bande de l'étiquette de `a`, avec ce qui les entoure, comptés dans le sens `sens`. */
+function voisins(a, appareils, sens) {
   const haut = a.y - HAUT_ETIQUETTE - MARGE_BANDE, bas = a.y - BAS_ETIQUETTE + MARGE_BANDE;
-  const obstacles = appareils.filter((b) => b !== a && b.y - rayonAppareil(b.run) < bas && haut < b.y + rayonAppareil(b.run))
+  return appareils.filter((b) => b !== a && b.y - rayonAppareil(b.run) < bas && haut < b.y + rayonAppareil(b.run))
     .map((b) => [sens * b.x - rayonAppareil(b.run) - JEU, sens * b.x + rayonAppareil(b.run) + JEU]);
-  const [u0, u1] = placeLibre(sens * a.x + ecart, gauche ? -8 : largeur - 8, obstacles);
+}
+
+/** L'étiquette posée dans la place [u0, u1], comptée dans son sens. */
+function etiquetteDans(u0, u1, gauche, titre, suite, mesurer) {
   const e = couperEtiquette(titre, suite, u1 - u0, mesurer);
   return { gauche, largeur: e.largeur, etiquette: { titre: e.titre, suite: e.suite, coupee: e.coupee, complet: `${titre}${suite}`,
     debut: gauche ? -u0 - e.largeur : u0, fin: gauche ? -u0 : u0 + e.largeur } };
+}
+
+/**
+ * L1297 : l'étiquette d'un appareil dont le nom est coupé (« wa… ») : posée dans la première place, à droite puis à gauche, où le nom tient entier
+ * entre les appareils voisins (deux étiquettes ne se croisent pas : chaque rangée a la sienne) ; nulle part assez de place : elle reste coupée. Un nom
+ * entier ne bouge pas.
+ */
+function nomEntier(a, appareils, largeur, mesurer, maintenant) {
+  const titre = etiquetteRun(a.run, a.eclair), sous = sousEtiquette(a.run, maintenant, a.vuA), suite = sous ? ` · ${sous}` : '';
+  if (a.etiquette.titre === titre) return {};
+  const large = mesurer(titre, 13);
+  for (const sens of [1, -1]) {
+    const obstacles = voisins(a, appareils, sens), bout = sens > 0 ? largeur - 8 : -8;
+    for (let u = sens * a.x + ecartEtiquette(a.run); u + large <= bout;) {
+      const [u0, u1] = placeLibre(u, bout, obstacles);
+      if (u1 - u0 >= large) return etiquetteDans(u0, u1, sens < 0, titre, suite, mesurer);
+      u = u1 > u ? u1 + 0.01 : bout; // la place suivante, après l'obstacle qui ferme celle-ci
+    }
+  }
+  return {};
 }
 
 /** Les boîtes des étiquettes posées (pour la vérification par mesure : aucune ne recouvre une autre, ni un appareil voisin). */

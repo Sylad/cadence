@@ -8437,6 +8437,7 @@ lots:
       - { date: 2026-12-30, text: "Décision du lead (30-12, sur la recommandation du run) : garder le filet de L1270 pour R9 ; le critère 2 se valide en CI sur diag/L1283, trois passages sous 120 s" }
       - { date: 2026-12-30, text: "Réunion avec L1270 (30-12) : branche big-blue/L1283 portée sur main, tête 3c60a5fdf ; relecture faite sur aca67c5f5 (gardé : sauve/L1283-origine), écart relu par le lead (range-diff : 5 lignes réunies dans golden-master.mjs et .d.mts, 1 commit de doc), 117 tests ciblés et cliquet verts" }
       - { date: 2026-12-30, text: "Critères 1 (moitié CI) et 2, décision du lead (30-12, 12 h 30) : la porte refuse de pousser un sha non contrôlé, y compris sur diag/** ; ils se mesurent donc APRÈS intégration, sur le main contrôlé (3 branches diag/L1283-a, -b, -c, Node 22 et 24), avant la publication. Repère avant : 67,0 s Node 24 (run 52725316678). R9 au-dessus de 120 s sur un passage = lot rouvert, publication retenue. Leur absence n'est pas un défaut de la relecture" }
+      - { date: 2026-12-30, text: "Mesuré le 30-12 sur 3 runs GitHub (6 passages, Node 22 et 24) : R9 à 37,2 / 71,5 / 52,7 / 52,4 / 61,4 / 37,0 s, limite 120 s : tenu." }
     started: 2026-12-30
     review: { date: 2026-12-30, verdict: "conforme : revue auto 372c0d64ed769c76c65af8eeff34f7c6472c2135 (.cadence/revues/cadence-L1283.md), reporté sur main ad8a62610", commit: ad8a626103bec29bb599bf7634f72dce9cf0ce35, time: "13:22", instant: "2026-12-30T12:22:22.748Z" }
     finished: 2026-12-30
@@ -8560,6 +8561,8 @@ lots:
     estimate: 0.3
     quickwin: true
     created: 2026-12-30
+    notes:
+      - { date: 2026-12-30, text: "Périmètre élargi le 30-12 à 14 h 45 : second test rouge selon l'heure, v2/test/temoins-revue-l1089.test.ts:314 (deux dépôts dont le premier commit doit tomber dans la même seconde ; run GitHub 52755640809). Voir la fiche, critères 6 et 7." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

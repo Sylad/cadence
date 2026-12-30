@@ -7194,9 +7194,12 @@ lots:
       - { date: 2026-12-10, text: "Revue détaillée 10-12 : non conforme, 1 majeur (état absent de perf/inspect/passes-sans-commit, fausse la mesure) → sous-tâche ; main inchangé vérifié sur porte verte et rouge" }
   - id: L1124
     title: "Doc tenue avec le code, vue par cadence (idée du 10-12, consigne de Sylvain devenue règle globale) : cadence lead tour et cadence session start signalent un projet sans README ou sans clé docs.sync (une ligne « doc · <projet> : … ») ; cadence init propose un README minimal (rôle, briques, schéma Mermaid à remplir) et une clé docs.sync par défaut. Vécu : alfred créé le 05-12 sans README ni docs.sync, vu par Sylvain le 10-12 ; contrôle provisoire dans scripts/doc-projets.sh du dossier parent. Mesure : aucun projet du tour sans README ni docs.sync"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-10
+    review: { date: 2026-12-30, verdict: "conforme : revue auto 5f7d6610a6851ce6e023afd26e120cd5fc8b90c0 (.cadence/revues/cadence-L1124.md), reporté sur main 25e7342d4", commit: 25e7342d4bd579cf73b7e0d1068d5ba754ed73a8, time: "16:28", instant: "2026-12-30T15:28:25.474Z" }
+    started: 2026-12-30
+    finished: 2026-12-30
   - id: L1125
     title: "Banc A/B : recherches et audits sur Haiku, relecture sur Opus (« Sonnet construit, Haiku cherche, Opus relit », tweet relayé par Sylvain le 10-12 ; --advisor n'existe pas dans Claude Code 2.1.337, seul le modèle par agent) — bras B = agents de lecture (Explore, web-fetch, recherche de la session) forcés sur Haiku, comparé au bras A actuel sur la séquence courte ; mesure : jetons et coût par lot, part conforme du premier coup, tests gardés ; adopté (gardes.modeleAgents) seulement si le coût baisse sans perte de conformité, sinon retiré"
     status: done

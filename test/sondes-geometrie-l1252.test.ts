@@ -398,4 +398,16 @@ describe.skipIf(!lance)('L1252 — revue du 19-12 : lignes, tailles mélangées 
       expect(g.nChevauchements, `${a} / ${b}`).toBe(0);
     }
   }, 60000);
+
+  it('une case bordée tronquée par ellipsis (ou line-clamp) ne fait pas passer sa bordure sur le lien coupé', async () => {
+    const td = await mesurerHtml('<table><tr><td style="border:1px solid;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'
+      + '<a href="#m">jean.dupont@exemple-tres-long.fr</a></td></tr></table>');
+    expect(constatsGeometrie(td)).toEqual([]);
+    const chip = await mesurerHtml('<span style="display:inline-block;border:1px solid;width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'
+      + '<a href="#m">jean.dupont@exemple-tres-long.fr</a></span>');
+    expect(constatsGeometrie(chip)).toEqual([]);
+    const clamp = await mesurerHtml('<div style="border:1px solid;width:80px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden">'
+      + 'un texte<br><a href="#s">la suite cachée</a></div>');
+    expect(constatsGeometrie(clamp)).toEqual([]);
+  }, 60000);
 });

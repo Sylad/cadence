@@ -141,12 +141,13 @@ function sgClip(el, sauf = null) {
     fixe = st.position === 'fixed';
     const r = a.getBoundingClientRect();
     // `sauf` : le groupe dont on mesure le contour ; ce qu'il rogne sans défiler (hidden, clip) est coupé par son bord, et compte (revue L1252)
-    const rogne = (o) => o !== 'visible' && !(a === sauf && sgCoupeSansDefiler(o));
-    if (rogne(st.overflowX)) {
+    // sauf s'il tronque exprès (ellipsis en largeur, line-clamp en hauteur) : rien ne passe alors sous son bord
+    const rogne = (o, tronque) => o !== 'visible' && !(a === sauf && sgCoupeSansDefiler(o) && !tronque);
+    if (rogne(st.overflowX, st.textOverflow !== 'clip')) {
       c.x1 = Math.max(c.x1, r.left + parseFloat(st.borderLeftWidth));
       c.x2 = Math.min(c.x2, r.right - parseFloat(st.borderRightWidth));
     }
-    if (rogne(st.overflowY)) {
+    if (rogne(st.overflowY, !!st.webkitLineClamp && st.webkitLineClamp !== 'none')) {
       c.y1 = Math.max(c.y1, r.top + parseFloat(st.borderTopWidth));
       c.y2 = Math.min(c.y2, r.bottom - parseFloat(st.borderBottomWidth));
     }

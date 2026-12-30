@@ -7408,9 +7408,12 @@ lots:
     created: 2026-12-11
   - id: L1156
     title: "Salle : le test de part de processeur (test/salle-moteur-l1126.test.ts:363, seuil 2 % sur 8 s) rougit la CI tests sous Node 22 à 2,07 % (166 ms en 8 000 ms, run 48866797244 du 11-12) ; vert sous Node 24 et en local. Mesure stable : seuil lu sur plusieurs fenêtres ou marge sur le runner partagé, sans perdre ce qu'il garde (la salle ne relit pas les commits en boucle)."
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-12-11
+    finished: 2026-12-30
+    notes:
+      - { date: 2026-12-30, text: "abandonné : couvert par L1270 (clos, conforme) : le test de part de processeur est remplacé par un compte des tâches sur une horloge posée ; rien à coder" }
   - id: L1157
     title: "publish.yml : l'étape « Le registre donne le commit du tag » attend trop peu (10 × 15 s) — vécu 11-12 22 h 51 : 3.2.1 publiée (+ @sylad/cadence@3.2.1, provenance signée) mais le job finit rouge, le registre a donné le gitHead ~3 min plus tard. Attendre plus longtemps ou distinguer « pas encore visible » d'« autre commit ». Mesure : aucun job publish rouge sur une version bien publiée."
     status: todo
@@ -8429,6 +8432,11 @@ lots:
       - { date: 2026-12-30, text: "Entrée réelle : evals/results/L1130-livrer-sh-sans-bloc-2026-12-30T07-32-50-877Z/aggregate-result.json (3 essais, champ error « exit 1: Not logged in · Please run /login »). Critères : (1) tous les essais en erreur → code de sortie propre, message « non jugée : <cause> », le lot n'est pas à corriger ; (2) un essai en erreur parmi trois est rejoué une fois, pas compté rouge ; (3) lire le champ error, jamais le texte de la réponse." }
   - id: L1288
     title: "D-108 (suite de L1256) : « points tenus N/M » par lot et par demande dans cadence lead tour et le HUD, et relevé hebdomadaire des points oubliés — séparé de L1256, qui garde le seul refus sur la demande"
+    status: todo
+    estimate: 1
+    created: 2026-12-30
+  - id: L1289
+    title: "Salle : 14 % d'un cœur en continu mesurés le 30-12 (40 s, un client branché, runs actifs) pour un budget de 2 % posé par L1126 ; dire quelle tâche coûte, la réduire, et garder le chiffre visible"
     status: todo
     estimate: 1
     created: 2026-12-30

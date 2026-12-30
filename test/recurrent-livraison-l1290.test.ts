@@ -20,7 +20,7 @@ const DONE = '2026-12-30T12:00:00Z', APRES = '2026-12-30T12:01:00Z', RUN = '2026
 const REVUE = 'reviewSince: 2026-10-03\n';
 const projet = (texte = L746, tete = '', yaml?: string): string => depot(join(tempDir(), 'cadence'), plan(texte, tete), yaml);
 const L = (dir: string) => lePlan(dir).lot('L746');
-const notes = (dir: string): string[] => L(dir).notes.map((n) => (n.pass ? `${n.text} : ${n.pass}` : n.text));
+const notes = (dir: string): string[] => L(dir).notes.map((n) => n.text);
 
 describe('L1290 — le run d\'une récurrence relancée est du passage clos', () => {
   /** L'état d'un run intégré du 17-11, tel que le registre des runs l'écrit. */

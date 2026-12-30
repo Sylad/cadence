@@ -161,9 +161,7 @@ export function cmdShow(c: Ctx): number | Promise<number> {
   need(1, 'show <lot> [--notes]');
   const plan = loadPlan();
   const lot = knownLot(plan, rest[0], 'show se lit par lot, pas par sous-tâche');
-  // L1290 : l'archive d'un passage clos (champ `pass:` de la note) se montre à la suite de son texte.
-  const said = (n: Lot['notes'][number]) => (n.pass ? `${n.text} : ${n.pass}` : n.text);
-  const notes = lot.notes.map((n) => `${n.date}  ${said(n)}`);
+  const notes = lot.notes.map((n) => `${n.date}  ${n.text}`);
   if (values.notes) {
     for (const n of notes) io.out(n);
     return 0;
@@ -172,7 +170,7 @@ export function cmdShow(c: Ctx): number | Promise<number> {
   if (notes.length) {
     io.out('notes :');
     // Les lignes suivantes d'une note multiligne s'alignent sous son texte, pas en colonne 0.
-    for (const n of lot.notes) io.out(`  ${n.date}  ${said(n).replace(/\n/g, `\n${' '.repeat(n.date.length + 4)}`)}`);
+    for (const n of lot.notes) io.out(`  ${n.date}  ${n.text.replace(/\n/g, `\n${' '.repeat(n.date.length + 4)}`)}`);
   }
   const commits = lotWork(plan, root, lot.id).reverse();
   io.out(`commits (${commits.length}) :`);

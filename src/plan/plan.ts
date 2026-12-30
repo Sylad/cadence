@@ -668,12 +668,12 @@ export class Plan {
    */
   closePass(ref: string, today: Day, passed: NonNullable<Lot['passed']>): void {
     this.writable();
-    this.again(ref, today, `passage du ${today} terminé`, { last: today, passed: passedOf(this.lot(ref), passed) });
+    this.again(ref, today, `passage du ${today} terminé${passText(this.lot(ref))}`, { last: today, passed: passedOf(this.lot(ref), passed) });
   }
 
-  /** Le lot récurrent `ref` repart à faire (`resetPass`), avec sa note datée : `said` en texte, verdicts et livraison du passage dans son champ `pass:`. */
+  /** Le lot récurrent `ref` repart à faire (`resetPass`), avec sa note datée. */
   private again(ref: string, today: Day, said: string, pass: { last?: Day; passed?: Lot['passed'] }): void {
-    this.note(ref, said, today, passText(this.lot(ref)));
+    this.note(ref, said, today);
     resetPass(this.doc, this.lotNode(ref), pass);
     this.syncState(this.lotNode(ref), 'todo');
   }
@@ -886,8 +886,7 @@ export class Plan {
     else node.delete('config');
   }
 
-  /** Ajoute une note datée au lot ; `pass` (L1290) : l'archive d'un passage clos, gardée dans le champ `pass:` de la note, hors de son texte. */
-  note(ref: string, text: string, today: Day, pass = ''): void {
+  note(ref: string, text: string, today: Day): void {
     this.writable();
     const [lotId, taskId] = ref.split('/');
     const lot = this.lotNode(lotId);
@@ -897,7 +896,7 @@ export class Plan {
       notes = this.doc.createNode([]);
       lot.set('notes', notes);
     }
-    const entry = this.doc.createNode({ date: today, text: ref === lotId ? text : `[${ref}] ${text}`, ...(pass ? { pass } : {}) }) as YAMLMap;
+    const entry = this.doc.createNode({ date: today, text: ref === lotId ? text : `[${ref}] ${text}` }) as YAMLMap;
     entry.flow = true;
     (notes as YAMLSeq).add(entry);
   }

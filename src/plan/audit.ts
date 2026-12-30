@@ -15,7 +15,7 @@ import { findAcceptation } from '../acceptation/accept.js';
 import { reglesDuLotPourBrief } from '../acceptation/accept-regles.js';
 import { gapMessage, lotDocSyncGaps } from '../docsync/docsync.js';
 import { type Entry, loadEntries, newsIssues, PUBLIC_TITLE_DEFAULT, publicTitleTooLong, reusedNewsTitle } from '../news/news.js';
-import { commitBetweenPasses, commitOfPastPass, isDormant, isRecurring, passDone } from './recurring.js';
+import { commitBetweenPasses, isDormant, isRecurring, passDone } from './recurring.js';
 import { resourceIssues } from './resources.js';
 import { windowIssues } from './plan-window.js';
 import { isFragmentPath } from '../news/changelog-fragments.js';
@@ -374,15 +374,14 @@ interface DeliveryLot {
  */
 export function deliveryLots(plan: Plan, root: string, sha: string, base: string | null): DeliveryLot[] {
   const inRange = planCommits(plan, root, { range: base ? `${base}..${sha}` : sha });
-  // Passages clos compris (L1290) : le travail d'un passage clos se livre comme celui d'un lot `done`, écrit avant ou après son `raf done`.
-  const { byLot } = linkCommits(plan.lots(), inRange, plan.refs, 'tous');
+  const { byLot } = linkCommits(plan.lots(), inRange, plan.refs);
   // La même règle que le hook pre-push : un commit qui ne touche que le plan, `.cadence/` (registre des demandes) et les sorties de `plan.onWrite`
   // n'est pas du travail du lot qu'il cite (sinon un commit de plan qui cite un autre lot bloquerait la livraison de ce lot).
   const work = (commits: Commit[]) => workCommits(plan, root, commits).filter((c) => !isPlanSideOnly(c.sha, plan, root));
   return plan.lots().flatMap((l) => {
     const commits = work(byLot.get(l.id) ?? []);
     if (commits.length === 0) return [];
-    const closed = commits.every((c) => commitOfPastPass(l, c) || commitBetweenPasses(l, c));
+    const closed = commits.every((c) => commitBetweenPasses(l, c));
     return [{ id: l.id, title: l.title, ...(closed ? { blocking: false, state: `passage du ${l.last} terminé` } : deliveryState(plan, root, l, sha)) }];
   });
 }
@@ -511,8 +510,8 @@ export function nextUp(all: Lot[], today: Day = toDay(new Date())): { doing: Lot
   // Un lot récurrent en sommeil (échéance à venir) n'est ni prêt ni bloqué ; échu ou démarré, il se tire et se suit comme un autre (L1290).
   const lots = all.filter((l) => !isDormant(l, today));
   const byId = new Map(all.map((l) => [l.id, l]));
-  // Un lot récurrent ne se clôt jamais : une dépendance `after:` vers lui retient tant que son passage est dû (échu ou démarré), plus en sommeil.
-  const holds = (id: string) => { const dep = byId.get(id); return dep !== undefined && isOpen(dep.status) && !(isRecurring(dep) && isDormant(dep, today)); };
+  // Un lot récurrent ne se clôt jamais : une dépendance `after:` vers lui ne retient rien.
+  const holds = (id: string) => { const dep = byId.get(id); return dep !== undefined && isOpen(dep.status) && !isRecurring(dep); };
   const doing = lots.filter((l) => l.status === 'doing');
   const head = new Map<Lot, Head | null>();
   const ready = lots

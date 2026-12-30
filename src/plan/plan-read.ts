@@ -107,9 +107,7 @@ export function normalizeLot(raw: Record<string, unknown>, problems: string[] = 
     started: asDay('started'),
     finished: asDay('finished'),
     notes: Array.isArray(raw.notes)
-      ? raw.notes.map((n: Record<string, unknown>) => ({
-          date: String(n.date ?? ''), text: String(n.text ?? ''), ...(typeof n.pass === 'string' && n.pass ? { pass: n.pass } : {}),
-        }))
+      ? raw.notes.map((n: Record<string, unknown>) => ({ date: String(n.date ?? ''), text: String(n.text ?? '') }))
       : [],
     tasks: Array.isArray(raw.tasks)
       ? raw.tasks.map((t: Record<string, unknown>) => ({

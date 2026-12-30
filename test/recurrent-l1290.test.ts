@@ -42,11 +42,8 @@ describe('L1290 C1 — raf done clôt le passage, pas le lot', () => {
     expect(l.tasks.map((t) => t.status)).toEqual(['todo', 'dropped']);
     expect(l.notes.at(-1)).toMatchObject({
       date: '2026-12-30',
-      text: 'passage du 2026-12-30 terminé',
-      pass: `revue 2026-12-28 « non conforme » (commit ${sha.slice(0, 7)}) ; revue 2026-12-28 « conforme » (commit ${corrige.slice(0, 7)})`,
+      text: `passage du 2026-12-30 terminé : revue 2026-12-28 « non conforme » (commit ${sha.slice(0, 7)}) ; revue 2026-12-28 « conforme » (commit ${corrige.slice(0, 7)})`,
     });
-    // la note se lit entière dans raf show : son texte, puis ce que le passage laisse
-    expect((await cad(dir, '2026-12-30T12:01:00Z', 'show', 'L746', '--notes')).out).toContain(`2026-12-30  passage du 2026-12-30 terminé : revue 2026-12-28 « non conforme » (commit ${sha.slice(0, 7)}) ; revue`);
   });
 
   it('le jour d\'après, raf now le dit à venir ; 30 jours plus tard, dû : il ne s\'est pas perdu', async () => {
@@ -73,7 +70,7 @@ describe('L1290 C1 — raf done clôt le passage, pas le lot', () => {
     expect(texteDuPlan(dir)).toBe(faite);
   });
 
-  it('un second raf done le même jour est refusé, même après un commit de suite ; la commande qu\'il conseille marche ; passage rouvert par raf start, il passe sans elle', async () => {
+  it('un second raf done le même jour est refusé ; la commande qu\'il conseille marche ; après un nouveau travail, il passe sans elle', async () => {
     const dir = seul();
     await cad(dir, '2026-12-30T12:00:00Z', 'done', 'L746');
     const avant = texteDuPlan(dir);
@@ -83,13 +80,8 @@ describe('L1290 C1 — raf done clôt le passage, pas le lot', () => {
     expect(texteDuPlan(dir)).toBe(avant);
     expect((await cad(dir, '2026-12-30T12:06:00Z', 'done', 'L746', '--force')).code).toBe(0);
     expect(L(dir).passed).toEqual({ at: '2026-12-30T12:06:00.000Z' });
-    // Revue du 30-12 : un commit écrit après la clôture, avant l'échéance, est une suite du passage clos — il n'en ouvre pas un autre.
     commit(dir, 'chore(L746): encore', '2026-12-30T13:00:00Z', 'b.txt');
-    expect((await cad(dir, '2026-12-30T13:30:00Z', 'done', 'L746')).err).toContain('L746 est déjà fait le 2026-12-30');
-    await cad(dir, '2026-12-30T13:40:00Z', 'start', 'L746');
-    commit(dir, 'chore(L746): second passage', '2026-12-30T13:50:00Z', 'b.txt');
     expect((await cad(dir, '2026-12-30T14:00:00Z', 'done', 'L746')).code).toBe(0);
-    expect(L(dir).passed).toEqual({ at: '2026-12-30T14:00:00.000Z' });
   });
 
   it('un lot ordinaire se clôt comme avant', async () => {
@@ -217,7 +209,7 @@ describe('L1290 C4 — le passage suivant repart de zéro', () => {
     expect(ligne(await cad(dir, '2027-01-29T12:00:00Z', 'done', 'L746'))).toBe('L746 → todo, passage du 2027-01-29 fait — prochain dans 30 j');
   });
 
-  it('un commit écrit après la clôture reste du passage clos, comme un rebase de celui d\'avant ; à l\'échéance, ou le passage rouvert, il est du suivant', async () => {
+  it('un commit du jour même, écrit après la clôture, est du passage suivant ; un rebase de celui d\'avant (même date d\'auteur) non', async () => {
     const { dir, vieux } = await second();
     commit(dir, 'chore(L746): le soir', '2026-12-30T18:00:00Z', 'b.txt');
     git(dir, 'branch', 'copie', `${vieux}~1`);
@@ -228,15 +220,7 @@ describe('L1290 C4 — le passage suivant repart de zéro', () => {
     writeFileSync(join(dir, '.cadence/raf.yaml'), `${planClos}\n`);
     expect(relies()).toEqual([]);
     git(dir, 'checkout', '-qf', 'main');
-    expect(relies()).toEqual([]);
-    commit(dir, 'chore(L746): la veille', '2027-01-28T10:00:00Z', 'b.txt');
-    commit(dir, 'chore(L746): à l\'échéance', '2027-01-29T10:00:00Z', 'b.txt');
-    expect(relies()).toEqual(['chore(L746): à l\'échéance']);
-    // rouvert le jour même de sa clôture : ce qui suit est du passage rouvert, à l'heure près (`passed.at`)
-    git(dir, 'reset', '-q', '--hard', 'HEAD~2');
-    await cad(dir, '2026-12-30T19:00:00Z', 'start', 'L746');
-    commit(dir, 'chore(L746): rouvert', '2026-12-30T20:00:00Z', 'b.txt');
-    expect(relies()).toEqual(['chore(L746): rouvert', 'chore(L746): le soir']);
+    expect(relies()).toEqual(['chore(L746): le soir']);
   });
 
   it('un --force sans revue laisse ses commits à relire au passage suivant', async () => {
@@ -274,11 +258,10 @@ describe('L1290 C4 — le passage suivant repart de zéro', () => {
     expect(tirer()).toBeUndefined();
   });
 
-  it('`last:` posé à la main (l\'usage d\'avant, sans `passed:`) : les commits jusqu\'à la veille de l\'échéance sont du passage clos', () => {
+  it('`last:` posé à la main (l\'usage d\'avant, sans `passed:`) : les commits jusqu\'à ce jour sont du passage clos', () => {
     const dir = seul(L746 + '    last: 2026-12-15\n');
     commit(dir, 'chore(L746): ancien', '2026-12-15T09:00:00Z', 'a.txt');
-    commit(dir, 'chore(L746): suite', '2026-12-16T09:00:00Z', 'b.txt');
-    commit(dir, 'chore(L746): nouveau', '2027-01-14T09:00:00Z', 'b.txt');
+    commit(dir, 'chore(L746): nouveau', '2026-12-16T09:00:00Z', 'b.txt');
     const { byLot } = linkCommits(lePlan(dir).lots(), readCommits(dir), lePlan(dir).refs);
     expect(byLot.get('L746')!.map((c) => c.subject)).toEqual(['chore(L746): nouveau']);
   });

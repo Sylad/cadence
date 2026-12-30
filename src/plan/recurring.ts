@@ -45,32 +45,19 @@ export function dormantLine(lot: Lot, today: Day, readonly: boolean): string {
 export const dueRecurring = (lots: Lot[], today: Day): Lot[] =>
   recurringByDue(lots, today).filter((l) => l.status === 'todo' && !isDormant(l, today));
 
-/** Ce qu'un passage clos dit de lui (`passed:`, écrit par `raf done`) avec les clés `last:`, `status:` et `started:` du lot. */
-type Passage = Pick<Lot, 'every' | 'last' | 'passed'> & Partial<Pick<Lot, 'status' | 'started'>>;
+/** Ce qu'un passage clos dit de lui (`passed:`, écrit par `raf done`) avec la clé `last:` du lot. */
+type Passage = Pick<Lot, 'every' | 'last' | 'passed'>;
 
 /**
- * Le commit précède-t-il l'ouverture du passage suivant ? Lu dans les clés du plan, pas déduit de l'heure du commit : avant l'échéance (`last` +
- * `every`) tant que le lot est `todo`, avant `started` quand il est `doing`. Faux sans passage fait (`last` absent) : il se livre comme celui d'un
- * lot `done`, même laissé sans revue par un `--force`.
- */
-export function commitBetweenPasses(lot: Passage, c: Pick<Commit, 'day'>): boolean {
-  if (lot.every === undefined || lot.last === undefined) return false;
-  if (lot.status === 'todo') return diffDays(lot.last, c.day) < lot.every;
-  return lot.status === 'doing' && lot.started !== undefined && c.day < lot.started;
-}
-
-/**
- * Le commit est-il d'un passage déjà clos ? Oui s'il est écrit (date d'auteur, qu'un rebase garde) avant la clôture `passed` — sans `passed` (`last:`
- * posé à la main, récurrence relancée), au plus tard le jour de `last` — ou après elle mais avant l'ouverture du passage suivant (`commitBetweenPasses`) :
- * un correctif commité après `raf done` reste du passage clos, il ne retient ni ne charge le suivant. Seule exception, les commits que `raf done
- * --force` a clos sans revue (entre `passed.commits` et `passed.at`) : ils restent à relire au passage suivant.
+ * Le commit est-il d'un passage déjà clos ? Jugé sur sa date d'auteur, qu'un rebase garde ; `passed` l'emporte sur `last`. Sans `passed` (`last:` posé à
+ * la main), le jour du commit suffit : ceux du jour de `last` sont du passage clos.
  */
 export function commitOfPastPass(lot: Passage, c: Pick<Commit, 'day' | 'authored'>): boolean {
   if (lot.every === undefined) return false;
+  if (!lot.passed) return lot.last !== undefined && c.day <= lot.last;
+  const until = Date.parse(lot.passed.commits ?? lot.passed.at);
   const written = Date.parse(c.authored ?? '');
-  if (!lot.passed || Number.isNaN(written)) return (lot.last !== undefined && c.day <= lot.last) || commitBetweenPasses(lot, c);
-  if (written <= Date.parse(lot.passed.commits ?? lot.passed.at)) return true;
-  return written > Date.parse(lot.passed.at) && commitBetweenPasses(lot, c);
+  return Number.isNaN(written) ? lot.last !== undefined && c.day <= lot.last : written <= until;
 }
 
 /**
@@ -86,6 +73,15 @@ export function runOfPastPass(lot: Passage | undefined, startedAt: string | unde
 
 /** Un passage au moins est-il fait ? Vaut `done` pour ce qui attend le lot (gate, publication, issue) : un lot récurrent ne le reste pas (L1290). */
 export const passDone = (lot: Lot): boolean => lot.status === 'done' || (isRecurring(lot) && lot.last !== undefined);
+
+/**
+ * Le commit, écrit après la clôture du dernier passage, est-il hors de tout passage ouvert ? Oui avant l'échéance suivante tant que le lot est `todo`,
+ * avant son démarrage quand il est `doing` : il se livre comme celui d'un lot `done` ; ensuite c'est le travail du passage à relire.
+ */
+export function commitBetweenPasses(lot: Lot, c: Pick<Commit, 'day'>): boolean {
+  if (!isRecurring(lot) || lot.last === undefined) return false;
+  return lot.status === 'todo' ? diffDays(lot.last, c.day) < lot.every! : lot.started !== undefined && c.day < lot.started;
+}
 
 /** Le dernier passage clos n'a pas encore de livraison notée (`passed.delivered`). */
 export const undeliveredPass = (lot: Lot): boolean => isRecurring(lot) && lot.passed !== undefined && lot.passed.delivered === undefined;

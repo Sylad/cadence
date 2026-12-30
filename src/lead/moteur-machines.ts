@@ -19,17 +19,11 @@ export interface RunVu {
   lot?: string;
   question?: string;
   fini?: boolean;
-  /** Le début du run (ISO), quand la commande `etat` le dit (L1290) : un run fini d'un passage clos d'un lot récurrent ne le retient plus. */
-  debut?: string;
   /** Le dépôt du run (`etat: registre` : la racine du dépôt écrite au registre), pour le reconnaître sans le nom du tour (L1049). */
   depot?: string;
 }
 
 export type EtatMachine = { runs: RunVu[] } | { erreur: string };
-
-/** Le début d'un run vu (L1290) : celui que dit sa machine, sinon l'heure du lancement du moteur qui porte son id ; undefined : inconnu. */
-export const debutDuRun = (r: Pick<RunVu, 'id' | 'debut'>, lances: { a: string; run?: string }[]): string | undefined =>
-  r.debut ?? (r.id ? lances.find((l) => l.run === r.id)?.a : undefined);
 
 /** Les runs en cours d'une machine. */
 export const enCours = (runs: RunVu[]): RunVu[] => runs.filter((r) => !r.fini);
@@ -149,11 +143,10 @@ function runVu(x: unknown, i: number): RunVu {
     ...(typeof x.lot === 'string' && x.lot ? { lot: x.lot } : {}),
     ...(question ? { question } : {}),
     ...(x.fini === true ? { fini: true } : {}),
-    ...(texteOu(x.debut) ? { debut: texteOu(x.debut)! } : {}),
   };
 }
 
-/** La sortie de `etat` lue (pur) : `[{ id?, projet, lot?, question?, fini?, debut? }]` ou `{ runs: [...] }` (`run` vaut `id`). */
+/** La sortie de `etat` lue (pur) : `[{ id?, projet, lot?, question?, fini? }]` ou `{ runs: [...] }` (`run` vaut `id`). */
 export function lireRuns(stdout: string): RunVu[] {
   const json = JSON.parse(stdout) as unknown;
   const liste = Array.isArray(json) ? json : isObject(json) && Array.isArray(json.runs) ? json.runs : null;

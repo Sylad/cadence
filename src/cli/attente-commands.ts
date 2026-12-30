@@ -5,7 +5,6 @@ import { writeCommitter } from './attente-commit.js';
 import { reviewedAt, seenArgs, verdictQueuedAt } from './gates.js';
 import { VERDICT_PERIME } from '../plan/verdict.js';
 import { dirname } from 'node:path';
-import { toDay } from '../dates.js';
 import { parseArgs } from 'node:util';
 import { OPTIONS_RAF } from '../../scripts/options-raf.mjs';
 import { ARCHIVE_DIR } from '../plan/archive.js';
@@ -17,7 +16,6 @@ import type { Status } from '../plan/plan-types.js';
 import { playedDry } from '../plan/plan-dry.js';
 import { planCommittedNext } from '../plan/plan-uncommitted.js';
 import { buildCtx, type EarlyCtx, type Io, planFileIn } from './context.js';
-import { passAlreadyClosed } from './passage.js';
 import { regleCloture } from '../../scripts/attente-fin-run.mjs';
 import { estAvisCritereOuvert, LOT_DEMARRE, LOT_EN_ATTENTE } from '../plan/critere-ouvert-avis.js';
 
@@ -111,13 +109,9 @@ function staleTaskDone(argv: string[], c: EarlyCtx): string | null {
  * Un `raf done <lot>` dont le lot est déjà clos (par le lead, ou par le même done mis en attente par deux runs) n'a plus d'objet ; joué, il échouerait
  * (« déjà done ») et resterait en attente (L1110). Rend la ligne qui l'écarte, ou null quand il est à jouer.
  */
-function staleLotDone(argv: string[], w: PendingWrite, c: EarlyCtx): string | null {
+function staleLotDone(argv: string[], c: EarlyCtx): string | null {
   if (argv[0] !== 'done' || !argv[1] || argv[1].includes('/')) return null;
-  const plan = freshPlan(c), lot = plan?.lots().find((l) => l.id === argv[1]), status = lot?.status;
-  // L1290 : le passage d'un lot récurrent clos entre-temps le laisse `todo`, daté du jour du premier done
-  if (plan && lot && !argv.includes('--force') && passAlreadyClosed(plan, c.root, lot, toDay(new Date(w.date)))) {
-    return `raf done ${argv[1]} sans objet : son passage est déjà clos (le ${lot.last}) — retiré du plan en attente`;
-  }
+  const status = freshPlan(c)?.lots().find((l) => l.id === argv[1])?.status;
   if (status === 'done') return `raf done ${argv[1]} sans objet : ${argv[1]} est déjà done — retiré du plan en attente`;
   if (status === 'dropped') return `raf done ${argv[1]} écarté : ${argv[1]} est dropped — retiré du plan en attente`;
   return null;
@@ -252,7 +246,7 @@ function apply(c: EarlyCtx, run: Run, first: PendingWrite[] = []): number {
   planCommittedNext(true);
   try {
     return applyPending(c.root, (argv, later, w) => {
-      const stale = staleStart(argv, c) ?? staleTaskDone(argv, c) ?? staleLotDone(argv, w, c);
+      const stale = staleStart(argv, c) ?? staleTaskDone(argv, c) ?? staleLotDone(argv, c);
       if (stale) {
         c.io.out(stale);
         return ECARTEE;

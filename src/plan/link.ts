@@ -1,6 +1,5 @@
 import type { Commit } from '../git.js';
 import type { Lot, Ref } from './plan.js';
-import { commitOfPastPass, isRecurring } from './recurring.js';
 
 export interface Linked {
   /** Commits per lot id, newest first (same order as the log). */
@@ -73,28 +72,8 @@ export function citedRefs(c: Commit, refsOf: (text: string) => Ref[]): Ref[] {
   return subjectRefs(c.subject, refsOf).refs;
 }
 
-/** Quels commits d'un lot récurrent lui sont reliés : ceux du passage à faire (défaut), des passages clos seulement, ou de tous. */
-type Passes = 'courant' | 'clos' | 'tous';
-
-/** Le commit compte-t-il pour ce lot ? Tous comptent quand on demande les passages clos d'un lot qui n'est pas (ou plus) récurrent. */
-const ofPasses = (lot: Lot, c: Commit, passes: Passes) =>
-  passes === 'tous' || (passes === 'clos' && !isRecurring(lot)) || commitOfPastPass(lot, c) === (passes === 'clos');
-
-/** `byLot` réduit aux passages demandés des lots récurrents ; un lot dont il ne reste aucun commit en sort. */
-function keepPasses(byLot: Map<string, Commit[]>, lots: Lot[], passes: Passes): Map<string, Commit[]> {
-  for (const lot of lots) {
-    const kept = lot.every === undefined ? undefined : byLot.get(lot.id)?.filter((c) => ofPasses(lot, c, passes));
-    if (kept?.length) byLot.set(lot.id, kept);
-    else if (kept) byLot.delete(lot.id);
-  }
-  return byLot;
-}
-
-/**
- * `refsOf` lit les références d'un message : `plan.refs`. Un commit d'un passage clos d'un lot récurrent (L1290) n'est ni relié à lui, ni « sans lot » :
- * il ne compte pas dans la revue du passage suivant ; une vue de l'historique les demande par `passes`.
- */
-export function linkCommits(lots: Lot[], commits: Commit[], refsOf: (text: string) => Ref[], passes: Passes = 'courant'): Linked {
+/** `refs` lit les références d'un message : `plan.refs`. */
+export function linkCommits(lots: Lot[], commits: Commit[], refsOf: (text: string) => Ref[]): Linked {
   const ids = new Set(lots.map((l) => l.id));
   const tasks = new Set(lots.flatMap((l) => l.tasks.map((t) => `${l.id}/${t.id}`)));
   const byLot = new Map<string, Commit[]>();
@@ -118,5 +97,5 @@ export function linkCommits(lots: Lot[], commits: Commit[], refsOf: (text: strin
       byLot.set(r.lot, [...(byLot.get(r.lot) ?? []), c]);
     }
   }
-  return { byLot: keepPasses(byLot, lots, passes), orphans, unknown };
+  return { byLot, orphans, unknown };
 }

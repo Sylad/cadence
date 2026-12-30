@@ -14,7 +14,7 @@ import { headOf } from '../plan/apres.js';
 import { leadTourEntries, TITLE_MAX, truncate, type TourEntry } from './lead.js';
 import { taken, takenLot, type FreeLot, type Taken } from '../plan/ready-free.js';
 import type { Lot, Plan } from '../plan/plan.js';
-import { isDormant, runsOfThisPass } from '../plan/recurring.js';
+import { isRecurring } from '../plan/recurring.js';
 import { currentState } from '../plan/plan-states.js';
 import { decisionPending, drawFilter } from './tirage.js';
 import { cadenceHome, freeSlots, outsideSessions } from '../registre/registry.js';
@@ -82,7 +82,7 @@ const excluded = (lot: Lot, x: Pick<OpenRepo, 'setting' | 'ecarte' | 'parallel'>
 function doingLots(x: OpenRepo, home: string, now: Date): { resume: Lot[]; waiting: { lot: string; reason: string }[] } {
   const root = gitRoot(x.dir) ?? resolve(x.dir);
   const started = startedElsewhere(root, home);
-  const all = x.plan.lots().filter((l) => l.status === 'doing' && !started.has(l.id));
+  const all = x.plan.lots().filter((l) => l.status === 'doing' && !isRecurring(l) && !started.has(l.id));
   // L1096 : un lot qui tourne dans le dépôt (run délégué, lot lancé par le moteur) n'est pas à reprendre : dit une fois (un lot que le filtre
   // des runs distants écarte — en cours au dernier relevé d'une machine illisible — l'est déjà, avec sa raison)
   const runningHere = all.flatMap((l) => {
@@ -237,7 +237,7 @@ function ouvrir(parent: string, today: Day, o: Tirage): { done: Suivant } | { or
   const rien = () => (skipped.length ? 'aucun lot tirable aux ressources libres dans un dépôt libre' : 'aucun lot tirable aux ressources libres');
   // L1211 : les lots qui tournent ailleurs tiennent leurs ressources, dans leur dépôt comme dans ceux qui les partagent
   const enCours = enCoursParDepot(o.ailleurs, (projet) => order.find((x) => x.project === projet)?.dir);
-  return { ordre: lotsDansLOrdre(open, home, waiting, enCours, { today, now: o.now }), rest: { slots, skipped, waiting, order }, rien };
+  return { ordre: lotsDansLOrdre(open, home, waiting, enCours, o.now), rest: { slots, skipped, waiting, order }, rien };
 }
 
 /**
@@ -247,9 +247,7 @@ function ouvrir(parent: string, today: Day, o: Tirage): { done: Suivant } | { or
  * rendu une seconde fois parmi les tirables ; le doublon se juge par dépôt et par lot, jamais par « projet:lot » (deux projets homonymes sous des
  * dossiers différents gardent chacun leurs lots).
  */
-function* lotsDansLOrdre(
-  open: OpenRepo[], home: string, waiting: Suivant['waiting'], enCours: Map<string, Set<string>>, { today, now }: { today: Day; now: Date },
-): Generator<NextLot> {
+function* lotsDansLOrdre(open: OpenRepo[], home: string, waiting: Suivant['waiting'], enCours: Map<string, Set<string>>, now: Date): Generator<NextLot> {
   const lot = (x: OpenRepo, l: Pick<Lot, 'id' | 'title'> & { uses?: string[] }, kind: NextLot['kind'], head?: string): NextLot => ({
     project: x.project, lot: l.id, title: l.title, kind, dir: x.dir, ...(head ? { head } : {}),
     ...(x.parallel?.running.length ? { beside: x.parallel.running.map((r) => r.lot ?? r.quoi) } : {}), ...(l.uses?.length ? { uses: l.uses } : {}),
@@ -269,11 +267,10 @@ function* lotsDansLOrdre(
     const byId = new Map(x.plan.lots().map((l) => [l.id, l]));
     // revue L1094 : la liste des tirables vient du tour (`entries`, parfois calculé plus tôt) ; le plan relu à l'ouverture du dépôt décide — un lot
     // passé `done` (ou repris, abandonné) entre les deux n'est plus neuf. Revue L1107 : il décide aussi des ressources — un lot qui prend depuis une
-    // ressource qu'un autre lot passé en cours tient n'est plus libre, et ses `uses` sont ceux du plan relu, pas ceux du tour. L1290 : un lot
-    // récurrent dont le passage vient d'être clos attend son échéance
+    // ressource qu'un autre lot passé en cours tient n'est plus libre, et ses `uses` sont ceux du plan relu, pas ceux du tour
     const todo = x.free.flatMap((f): Lot[] => {
       const l = byId.get(f.id);
-      return l?.status === 'todo' && !isDormant(l, today) && !excluded(l, x) ? [l] : [];
+      return l?.status === 'todo' && !excluded(l, x) ? [l] : [];
     });
     if (todo.length) pris ??= taken(open.map((o) => o.dir), home, enCours);
     const free = todo.filter((l) => !takenLot(pris!, x.dir, l))
@@ -373,9 +370,9 @@ interface OpenRepo {
   lastRuns?: ReturnType<typeof lastRunByLot>;
 }
 
-/** Le dernier run de chaque lot du dépôt ouvert, lu une fois par tirage ; sans ceux d'un passage clos d'un lot récurrent (L1290). */
+/** Le dernier run de chaque lot du dépôt ouvert, lu une fois par tirage. */
 function runsOf(x: OpenRepo, root: string): ReturnType<typeof lastRunByLot> {
-  x.lastRuns ??= runsOfThisPass(lastRunByLot(root), x.plan.lots());
+  x.lastRuns ??= lastRunByLot(root);
   return x.lastRuns;
 }
 

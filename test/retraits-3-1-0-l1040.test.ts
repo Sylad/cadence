@@ -34,7 +34,7 @@ describe('commandes retirées : le remplaçant, code 2, rien de lu ni d\'écrit'
     [['orchestrate'], 'cadence orchestrate est retiré (3.1.0)', 'cadence run "<demande>" --lot <lot>'],
     [['orchestrate', '--status'], 'cadence orchestrate est retiré (3.1.0)', 'cadence run --liste'],
     [['orchestrate', 'queue', 'show'], 'cadence orchestrate est retiré (3.1.0)', 'cadence lead tour'],
-    [['did', 'L1'], 'raf did est retiré (3.1.0)', 'raf done <lot> (il revient à faire'],
+    [['did', 'L1'], 'raf did est retiré (3.1.0)', 'last: <AAAA-MM-JJ> sur le lot dans le plan'],
     [['did', 'L1', 'refait à la main'], 'raf did est retiré (3.1.0)', 'raf note <lot> "texte"'],
     [['quickwins'], 'raf quickwins est retiré (3.1.0)', 'cadence session start'],
     [['quickwins', '--by', 'equipe', '--max', '1'], 'raf quickwins est retiré (3.1.0)', 'raf now'],

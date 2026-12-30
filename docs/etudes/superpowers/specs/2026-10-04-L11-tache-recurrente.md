@@ -5,7 +5,7 @@ Cadrage (lead, 04-10) : indépendant de L4 — le nettoyage de L4 se fait à cha
 ## Modèle
 - `every: N` — périodicité en jours (entier > 0) : le lot est récurrent.
 - `last: AAAA-MM-JJ` — dernier passage ; absent = jamais fait (référence : `created`, sinon `started`, sinon aujourd'hui).
-- Un lot récurrent reste `todo` : il ne se termine pas. `raf done` / `raf drop` y mettent fin comme pour tout lot. (Changé par L1290 : `raf done` clôt le passage et le remet à faire, seul `raf drop` y met fin.)
+- Un lot récurrent reste `todo` : il ne se termine pas. `raf done` / `raf drop` y mettent fin comme pour tout lot.
 
 ## Échéance
 `échéance = référence + every` ; `retard = aujourd'hui − échéance`.
@@ -13,7 +13,7 @@ Cadrage (lead, 04-10) : indépendant de L4 — le nettoyage de L4 se fait à cha
 
 ## Commandes
 - `raf add "titre" --every N` crée un lot récurrent.
-- (retiré en 3.1.0, remplacé par `raf done` en L1290) `raf did <id> ["texte"]` pose `last` à aujourd'hui (+ une note si texte) ; refuse un lot non récurrent ou une sous-tâche.
+- `raf did <id> ["texte"]` pose `last` à aujourd'hui (+ une note si texte) ; refuse un lot non récurrent ou une sous-tâche.
 - `raf now` : section « Récurrent » ; ces lots sortent de « À suivre », du planning (gantt) et des propositions de session-start (dus d'abord listés dans « Récurrent »).
 - `raf check` ne signale rien : un lot dû n'est pas un écart plan/historique.
 

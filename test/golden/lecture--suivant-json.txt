@@ -4,9 +4,9 @@ code: 0
 {
   "next": {
     "project": "projet",
-    "lot": "L5",
-    "title": "Lot récurrent",
-    "kind": "en cours",
+    "lot": "L2",
+    "title": "Second lot",
+    "kind": "neuf",
     "dir": "<RACINE>/cas-lecture--suivant-json/travail/projet"
   },
   "slots": {

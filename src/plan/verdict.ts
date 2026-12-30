@@ -1,7 +1,7 @@
 // Ce qu'un verdict de revue dit, lu par la porte de `raf done` (audit.ts) et par l'historique des revues du plan (plan.ts, L1140).
 import { isMap, isScalar, isSeq, type Document, type YAMLMap } from 'yaml';
 import { asVerdict, verdicts } from './plan-read.js';
-import { type Lot, RafError, type Verdict } from './plan-types.js';
+import { RafError, type Verdict } from './plan-types.js';
 import { cleRevue, nonConforme, poser } from '../../scripts/revue-cle.mjs';
 
 /** Un texte de verdict de revue COMMENCE par « non conforme » / « not compliant » (ponctuation et guillemets d'ouverture admis ; le mot « conforme » dedans ne
@@ -70,21 +70,4 @@ export function poserVerdict(doc: Document, lot: YAMLMap, cle: 'review' | 'ux', 
   lot.set(cle, enLigne(doc, entree));
   if (remplacees.length) lot.set(avant, doc.createNode(remplacees.map((v) => enLigne(doc, v))));
   else lot.delete(avant);
-}
-
-/** « revue 2026-12-30 « conforme » (commit abc1234) » : un verdict tel que la note d'un passage clos le garde. */
-const dit = (quoi: string, v: Verdict): string => `${quoi} ${v.date} « ${v.verdict} »${v.commit ? ` (commit ${v.commit.slice(0, 7)})` : ''}`;
-
-/**
- * L1290 : ce qu'un lot récurrent garde en note de son passage clos — chaque revue et revue UX (les remplacées d'abord), la livraison, l'acquittement de
- * doc ; précédé de « : », vide quand le passage n'a rien de tout cela.
- */
-export function passText(lot: Lot): string {
-  const parts = [
-    ...(lot.priorReviews ?? []).map((v) => dit('revue', v)), ...(lot.review ? [dit('revue', lot.review)] : []),
-    ...(lot.priorUx ?? []).map((v) => dit('revue UX', v)), ...(lot.ux ? [dit('revue UX', lot.ux)] : []),
-    ...(lot.delivered ? [`livré le ${lot.delivered.date} (${lot.delivered.sha.slice(0, 7)})`] : []),
-    ...(lot.docsOk ? [`doc acquittée le ${lot.docsOk.date} : ${lot.docsOk.reason}`] : []),
-  ];
-  return parts.length ? ` : ${parts.join(' ; ')}` : '';
 }

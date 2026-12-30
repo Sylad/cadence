@@ -83,15 +83,10 @@ export interface Lot {
   goal?: string;
   /** Cas d'acceptation du lot (clé `cas:`, L1044) : la liste finie qu'un lot à critère ouvert porte avant le code ; absente sans clé ou mal formée. */
   cas?: string[];
-  /** Périodicité en jours : le lot est récurrent, `raf done` le remet à `todo` avec `last:` au lieu de le clore, `raf drop` l'arrête (L1290). */
+  /** Périodicité en jours : le lot est récurrent, il reste `todo` et se refait (`last:`, posé à la main dans le plan). */
   every?: number;
   /** Dernier passage d'un lot récurrent ; absent = jamais fait. */
   last?: Day;
-  /**
-   * L'instant (ISO, UTC) où `raf done` a clos le dernier passage d'un lot récurrent : un run commencé avant est de ce passage, un commit écrit avant
-   * aussi. `commits` : borne plus ancienne pour les commits, quand `--force` a clos le passage avec du travail non relu, qui reste alors à relire.
-   */
-  passed?: { at: string; commits?: string };
   after: string[];
   /**
    * Événement après lequel le lot est à lancer (clé `apres:`) : un lot du plan clos ou une date passée ; tant qu'il ne l'est pas, le lot n'est pas tirable,

@@ -10,7 +10,6 @@ import { cleLot, journaliser, type EtatMoteur, type Lance } from './moteur-etat.
 import { REFUS_MAX } from './moteur-suivi.js';
 import { enCoursParDepot, fitsBeside, parallelOf, pleinTexte, repoHold, unir, type Ailleurs } from './suivant-runs.js';
 import { ressourceTenue, taken } from '../plan/ready-free.js';
-import { runOfPastPass } from '../plan/recurring.js';
 import type { Lot, Plan } from '../plan/plan.js';
 import type { TourEntry } from './lead.js';
 
@@ -87,14 +86,7 @@ function correctionDe(p: PassageCorrections, de: Lance): Correction | null {
     return null;
   }
   // une sous-tâche (`L12/t3`) touche les fichiers et prend les ressources de son lot
-  const lot = plan.lots().find((l) => l.id === de.lot.split('/')[0]);
-  // L1290 : un lot récurrent dont le passage est clos est revenu à todo ; la correction de ce passage n'a plus rien à corriger
-  if (runOfPastPass(lot, de.a)) {
-    de.correction!.cause = `${de.lot} : passage clos au plan : correction retirée`;
-    p.lignes.push(`correction de ${cle} retirée : passage de ${de.lot} clos au plan`);
-    return null;
-  }
-  const pas = pasACote(p, de.projet, dir, plan, lot);
+  const pas = pasACote(p, de.projet, dir, plan, plan.lots().find((l) => l.id === de.lot.split('/')[0]));
   if (pas) {
     if (pas.valable) p.attend.set(cle, pas.raison);
     return null;

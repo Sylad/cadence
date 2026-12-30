@@ -15,7 +15,7 @@ import { findAcceptation } from '../acceptation/accept.js';
 import { reglesDuLotPourBrief } from '../acceptation/accept-regles.js';
 import { gapMessage, lotDocSyncGaps } from '../docsync/docsync.js';
 import { type Entry, loadEntries, newsIssues, PUBLIC_TITLE_DEFAULT, publicTitleTooLong, reusedNewsTitle } from '../news/news.js';
-import { isDormant, isRecurring } from './recurring.js';
+import { isRecurring } from './recurring.js';
 import { resourceIssues } from './resources.js';
 import { windowIssues } from './plan-window.js';
 import { isFragmentPath } from '../news/changelog-fragments.js';
@@ -502,15 +502,13 @@ export function closableLines(all: Lot[], readonly: boolean): string[] {
  * `today` juge un `apres:` daté (le jour local à défaut).
  */
 export function nextUp(all: Lot[], today: Day = toDay(new Date())): { doing: Lot[]; ready: Lot[]; blocked: Lot[] } {
-  // Un lot récurrent en sommeil (échéance à venir) n'est ni prêt ni bloqué ; échu ou démarré, il se tire et se suit comme un autre (L1290).
-  const lots = all.filter((l) => !isDormant(l, today));
-  const byId = new Map(all.map((l) => [l.id, l]));
-  // Un lot récurrent ne se clôt jamais : une dépendance `after:` vers lui ne retient rien.
-  const holds = (id: string) => { const dep = byId.get(id); return dep !== undefined && isOpen(dep.status) && !isRecurring(dep); };
+  // Les lots récurrents ont leur propre section (raf now) : ils ne sont ni « en cours » ni « à suivre ».
+  const lots = all.filter((l) => !isRecurring(l));
+  const byId = new Map(lots.map((l) => [l.id, l]));
   const doing = lots.filter((l) => l.status === 'doing');
   const head = new Map<Lot, Head | null>();
   const ready = lots
-    .filter((l) => l.status === 'todo' && !l.after.some(holds)
+    .filter((l) => l.status === 'todo' && l.after.every((d) => !byId.has(d) || !isOpen(byId.get(d)!.status))
       && (gateProgress(all, l)?.met ?? true) && (apresState(l, byId, today)?.passed ?? true))
     .map((l) => (head.set(l, headOf(l, byId, today)), l))
     .sort((a, b) => headRank(head.get(a)!, head.get(b)!) || Number(b.quickwin) - Number(a.quickwin));

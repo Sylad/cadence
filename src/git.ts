@@ -8,8 +8,6 @@ export interface Commit {
   day: string;
   subject: string;
   body: string;
-  /** Date d'auteur (ISO, avec fuseau) : gardée par un rebase ou un cherry-pick ; absente d'un commit composé à la main (message pas encore commité). */
-  authored?: string;
 }
 
 export function git(cwd: string, args: string[]): string {
@@ -41,7 +39,7 @@ const RECORD = '\x1e';
 /** Commits reachable from HEAD, newest first. Empty when the repo has no commit yet. */
 /** `range` : une plage (`a..b`, un sha) ou ses arguments de `git log` (`[sha, '--not', '--remotes=origin']`). */
 export function readCommits(cwd: string, opts: { since?: string; range?: string | string[] } = {}): Commit[] {
-  const args = ['log', `--format=%H${FIELD}%cs${FIELD}%s${FIELD}%b${FIELD}%aI${RECORD}`];
+  const args = ['log', `--format=%H${FIELD}%cs${FIELD}%s${FIELD}%b${RECORD}`];
   if (opts.since) args.push(`--since=${opts.since}`);
   if (opts.range) args.push(...(Array.isArray(opts.range) ? opts.range : [opts.range]));
   let out: string;
@@ -55,8 +53,8 @@ export function readCommits(cwd: string, opts: { since?: string; range?: string 
     .map((r) => r.replace(/^\n/, ''))
     .filter((r) => r.length > 0)
     .map((r) => {
-      const [sha, day, subject, body = '', authored] = r.split(FIELD);
-      return { sha, day, subject, body: body.trim(), ...(authored ? { authored } : {}) };
+      const [sha, day, subject, body = ''] = r.split(FIELD);
+      return { sha, day, subject, body: body.trim() };
     });
 }
 

@@ -122,7 +122,7 @@ function lecteurs(racine, dir, noms) {
 /** L1244 : vrai pour un fichier qu'une règle de `docs.sync` de cadence.yaml nomme parmi ses `docs` (la page que chaque lot met à jour) ; forme illisible : aucun. */
 function docsSuivies(docs) {
   const regles = estObjet(docs) && Array.isArray(docs.sync) ? docs.sync : [];
-  const pages = regles.map((r) => ensemble(estObjet(r) && Array.isArray(r.docs) ? r.docs.filter(texte) : []));
+  const pages = regles.map((r) => ensemble(estObjet(r) ? [r.docs ?? []].flat().filter(texte) : []));
   return (f) => pages.some((p) => p(f));
 }
 /** Au plus tant de fichiers nommés dans le détail de la ligne ; les autres y sont comptés ensemble. */

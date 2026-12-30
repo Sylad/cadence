@@ -199,7 +199,7 @@ describe('L1244 : noms voisins et formes de docs.sync', () => {
     expect(avec([{ paths: ['src/**'], docs: ['docs/**/*.md'] }])).toEqual(['docs/v2/x.md', 'src/c.ts']);
     expect(avec([{ paths: ['src/**'], docs: ['docs/**/*.md', '!docs/v2/**'] }])).toEqual(['docs/v2/x.md', 'src/c.ts', 'tests/x.spec.ts']);
     expect(avec([{ paths: ['docs/**'], docs: ['README.md'] }])).toEqual(['docs/v2/x.md', 'src/c.ts', 'tests/x.spec.ts']);
-    for (const illisible of ['docs/**', [{ docs: 'docs/**' }], [null, 3], { docs: ['docs/**'] }]) expect(avec(illisible)).toEqual(['docs/v2/x.md', 'src/c.ts', 'tests/x.spec.ts']);
+    for (const illisible of ['docs/**', [{ docs: 3 }], [null, 3], { docs: ['docs/**'] }]) expect(avec(illisible)).toEqual(['docs/v2/x.md', 'src/c.ts', 'tests/x.spec.ts']);
   });
 
   it('du code cité par son nom dans beaucoup de tests n\'est ni écarté ni annoncé : ses tests viennent du lien d\'import', () => {
@@ -345,5 +345,14 @@ describe('L1244, relecture, défaut 2 : le compte « non joués » ne compte que
     const readme = s.ajouts!.find((a) => a.fichier === 'README.md')!;
     expect(joues.length).toBeGreaterThan(0);
     expect(readme.sur! - readme.citants!).toBe(joues.length);
+  });
+});
+
+describe('L1244, relecture, défaut 3 : docs.sync écrit `docs` en chaîne seule', () => {
+  it('même lecture qu\'en liste, comme le validateur de docs.sync', () => {
+    const { r, depart } = depotPage(2, ['docs/guide.md', 'src/c.ts']);
+    for (const docs of [['docs/guide.md'], 'docs/guide.md'])
+      expect(selectionner(r, depart, cfgDuPro(), { docs: { sync: [{ paths: ['src/**'], docs }] } }).ajouts)
+        .toEqual([{ fichier: 'docs/guide.md', bornes: 0, cite: 0, sans: 'docs.sync', citants: 2 }]);
   });
 });

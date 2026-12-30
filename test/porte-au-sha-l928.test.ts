@@ -1,12 +1,14 @@
 // L928 : `cadence verify --gate --sha X` lit la porte du cadence.yaml AU SHA vérifié, pas celui de l'arbre courant. Vécu 27-11 (canopy-map) : la
 // porte de HEAD appelait scripts/ci-skipped_test.sh, absent à 3db3f71 ; verify --gate --sha 3db3f71 rendait un faux rouge « not found ».
-import { afterEach, describe, expect, it } from 'vitest';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { run } from '../src/cli.js';
 import { cleanupTempDirs, gitRepo, tempDir } from './helpers.js';
+import { sousTempDir } from './sondes-tmp-l778.js';
 
 afterEach(cleanupTempDirs);
 
@@ -20,6 +22,21 @@ function commit(repo: string, fichiers: Record<string, string>, message: string)
   git(repo, 'add', '-A');
   git(repo, 'commit', '-q', '-m', message);
   return git(repo, 'rev-parse', 'HEAD');
+}
+
+/** Un processus voisin qui crée un dossier `prefixe<n>` toutes les 5 ms ; rendu une fois le premier créé, tout est retiré par `arreter`. */
+async function creerSansArret(prefixe: string): Promise<{ arreter(): Promise<void> }> {
+  const code = 'let n = 0; const un = () => require("node:fs").mkdirSync(process.argv[1] + n++); un(); console.log("pret"); setInterval(un, 5);';
+  const fils = spawn(process.execPath, ['-e', code, prefixe], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const fini = once(fils, 'exit');
+  await Promise.race([once(fils.stdout, 'data'), fini]);
+  return {
+    async arreter() {
+      fils.kill('SIGKILL');
+      await fini;
+      for (const n of readdirSync(dirname(prefixe))) if (n.startsWith(basename(prefixe))) rmSync(join(dirname(prefixe), n), { recursive: true, force: true });
+    },
+  };
 }
 
 async function verify(cwd: string, ...args: string[]) {
@@ -89,16 +106,25 @@ describe('L928 — verify --gate --sha lit la porte du cadence.yaml au sha', () 
     expect(text).not.toContain('porte lue dans le cadence.yaml');
   });
 
-  it('un cadence.yaml mal formé au sha : le refus nomme le sha, pas un fichier temporaire, et rien ne reste dans le dossier temporaire', async () => {
+  // L1301 (CI Node 22 du 30-12) : tous les fichiers de la suite partagent le même dossier temporaire ; un autre test qui y crée le même préfixe pendant
+  // la commande faisait rougir celui-ci. Il ne regarde plus que le dossier donné à sa commande ; le second cas joue ce voisin, un vrai processus.
+  it.each([['seul', false], ['pendant qu\'un autre processus crée le même préfixe dans le dossier temporaire de la suite', true]])('un cadence.yaml mal formé au sha : le refus nomme le sha, pas un fichier temporaire, et rien ne reste dans le dossier temporaire (%s)', async (_, avecVoisin) => {
     const repo = gitRepo();
-    const avant = new Set(readdirSync(tmpdir()).filter((n) => n.startsWith('cadence-porte-au-sha-')));
+    const restes = (d: string) => readdirSync(d).filter((n) => n.startsWith('cadence-porte-au-sha-'));
     const ancien = commit(repo, { 'cadence.yaml': 'porte:\n  test: [\n', 'valeur.txt': 'v1\n' }, 'init');
     commit(repo, { 'cadence.yaml': porte('true') }, 'réparé');
-    const { code, text } = await verify(repo, '--sha', ancien);
-    expect(code).toBe(2);
-    expect(text).toContain(`cadence.yaml de ${ancien.slice(0, 7)} illisible`);
-    expect(text).not.toContain(tmpdir());
-    expect(readdirSync(tmpdir()).filter((n) => n.startsWith('cadence-porte-au-sha-') && !avant.has(n))).toEqual([]);
+    const voisin = avecVoisin ? await creerSansArret(join(tmpdir(), 'cadence-porte-au-sha-voisin-')) : undefined;
+    try {
+      const avant = new Set(restes(tmpdir()));
+      const { rendu: { code, text }, dossier } = await sousTempDir(() => verify(repo, '--sha', ancien));
+      expect(code).toBe(2);
+      expect(text).toContain(`cadence.yaml de ${ancien.slice(0, 7)} illisible`);
+      expect(text).not.toContain(tmpdir());
+      if (voisin) await vi.waitUntil(() => restes(tmpdir()).some((n) => !avant.has(n)), { timeout: 20_000 });
+      expect(restes(dossier)).toEqual([]);
+    } finally {
+      await voisin?.arreter();
+    }
   });
 
   it('verify.inPlace est lu au sha aussi : true au sha refuse l\'arbre principal qui n\'y est pas', async () => {

@@ -6,7 +6,6 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { cheminsPlaywright, codeSortie, essaisDeLancement, constatsClic, DEFAUTS, formater, lancerNavigateur, lireOptions, lireParcours, main, nonMesures, sonder, tousLesConstats, type Rapport } from '../scripts/sondes-interaction.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { gardeDe } from '../scripts/sondes-garde.mjs';
 import { serveurSondes } from './sondes-serveur-l778.js';
@@ -318,17 +317,19 @@ describe.skipIf(!lance)('L778 revue r2 — workers dédiés, partagés, module e
   it('sans garde (navigateur lancé sans port de débogage), rien n\'est sondé', async () => {
     const pw = createRequire(join(lance!.chemin, 'package.json'))(lance!.chemin);
     // Correctif de publication : Chromium lancé hors de lancerNavigateur prend ses dossiers (artefacts, profil) dans un tempDir(), jamais dans la racine temporaire de la suite.
+    // L1301 : le test joue sous une racine temporaire à lui ; dans celle de la suite, le Chromium d'un autre fichier de tests faisait bouger la liste.
     const playwrightDans = (d: string) => readdirSync(d).filter((n) => n.startsWith('playwright')).sort();
-    const avant = playwrightDans(tmpdir());
-    const { rendu: nu, dossier } = await sousTempDir((): Promise<{ close(): Promise<void> }> => pw.chromium.launch({ headless: true }));
-    try {
-      expect(playwrightDans(dossier).length, 'les dossiers de Playwright sont sous le tempDir() du test').toBeGreaterThan(0);
-      expect(gardeDe(nu)).toBeUndefined();
-      await expect(sonder(nu, page('stable'), RAPIDE, [])).rejects.toThrow(/garde de lecture seule absente/);
-    } finally {
-      await nu.close();
-    }
-    expect(playwrightDans(tmpdir()), 'rien de Playwright ajouté au dossier temporaire de la suite').toEqual(avant);
+    const { dossier: racine } = await sousTempDir(async () => {
+      const { rendu: nu, dossier } = await sousTempDir((): Promise<{ close(): Promise<void> }> => pw.chromium.launch({ headless: true }));
+      try {
+        expect(playwrightDans(dossier).length, 'les dossiers de Playwright sont sous le tempDir() du test').toBeGreaterThan(0);
+        expect(gardeDe(nu)).toBeUndefined();
+        await expect(sonder(nu, page('stable'), RAPIDE, [])).rejects.toThrow(/garde de lecture seule absente/);
+      } finally {
+        await nu.close();
+      }
+    });
+    expect(playwrightDans(racine), 'rien de Playwright ajouté à la racine temporaire du test').toEqual([]);
   // Porte de L1077 (05-12) : 0,1 s machine au repos, 5 à 30 s machine chargée (charge 20 sur 20 cœurs) : le lancement de Chromium dépassait les 30 s par
   // défaut. 120 s comme l'autre essai en navigateur réel du fichier ; un lancement vraiment bloqué échoue alors par le délai de Playwright, qui le nomme.
   }, 120_000);

@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { readPorteConfig } from '../src/porte/porte-config.js';
@@ -12,6 +11,7 @@ import { REPO_LOCK } from '../src/porte/lock.js';
 import { sharedStateDir } from '../src/session/state.js';
 import { verdictFor } from '../src/porte/gate-verdict.js';
 import { cleanupTempDirs, gitRepo, isRunning, tempDir } from './helpers.js';
+import { sousTempDir } from './sondes-tmp-l778.js';
 
 afterEach(cleanupTempDirs);
 
@@ -137,12 +137,13 @@ describe('verifyGate : la porte rejouée au sha dans un worktree jetable (L348)'
 
   it('retire le worktree, vert ou rouge', async () => {
     const green = project('porte:\n  test: "true"\n');
-    await gate(green.repo, green.sha);
+    const vert = await sousTempDir(() => gate(green.repo, green.sha));
     expect(leftovers(green.repo)).toBe(1);
     const red = project('porte:\n  test: "false"\n');
-    await gate(red.repo, red.sha);
+    const rouge = await sousTempDir(() => gate(red.repo, red.sha));
     expect(leftovers(red.repo)).toBe(1);
-    expect(readdirSync(tmpdir()).filter((n) => n.startsWith('cadence-verify-')).length).toBe(0);
+    // L1301 : le dossier donné à chaque porte, pas celui de la suite, où un autre fichier de tests peut jouer une porte au même moment.
+    for (const { dossier } of [vert, rouge]) expect(readdirSync(dossier).filter((n) => n.startsWith('cadence-verify-'))).toEqual([]);
   });
 
   it('l\'arbre principal de dépendances reste intact après le retrait', async () => {
@@ -219,7 +220,8 @@ describe('verifyGate : délai, noms des suites, signal (L348)', () => {
         `import { readVerifyConfig } from ${JSON.stringify(join(process.cwd(), 'src/verify/verify-config.ts'))};\n` +
         `process.exitCode = await verifyGate({ repo: ${JSON.stringify(repo)}, sha: ${JSON.stringify(sha)}, config: readPorteConfig(${JSON.stringify(join(repo, 'cadence.yaml'))}), verify: readVerifyConfig(${JSON.stringify(join(repo, 'cadence.yaml'))}), out: (l) => console.log(l), horloge: () => VEILLE_STABLE });\n`,
     );
-    const child = spawn(join(process.cwd(), 'node_modules/.bin/vite-node'), [probe], { detached: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    const tmp = tempDir(); // L1301 : le dossier temporaire de CETTE porte ; dans celui de la suite, le pid.txt lu pouvait être celui d'une autre porte
+    const child = spawn(join(process.cwd(), 'node_modules/.bin/vite-node'), [probe], { detached: true, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, TMPDIR: tmp, TEMP: tmp, TMP: tmp } });
     let said = '';
     child.stdout!.on('data', (d: Buffer) => (said += d.toString()));
     const exited = new Promise<NodeJS.Signals | null>((r) => child.on('exit', (_c, s) => r(s)));
@@ -231,7 +233,7 @@ describe('verifyGate : délai, noms des suites, signal (L348)', () => {
     const alive = isRunning;
     let cmdPid = 0;
     try {
-      const pidFile = () => (inPlace ? [join(repo, 'pid.txt')] : readdirSync(tmpdir()).map((n) => join(tmpdir(), n, 'pid.txt')).filter((f) => f.includes('cadence-verify-'))).find((f) => existsSync(f));
+      const pidFile = () => (inPlace ? [join(repo, 'pid.txt')] : readdirSync(tmp).map((n) => join(tmp, n, 'pid.txt')).filter((f) => f.includes('cadence-verify-'))).find((f) => existsSync(f));
       expect(await wait(() => !!pidFile() && readFileSync(pidFile()!, 'utf8').trim() !== '', 20_000)).toBe(true);
       cmdPid = Number(readFileSync(pidFile()!, 'utf8').trim());
       process.kill(child.pid!, sig);

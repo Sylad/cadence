@@ -8,6 +8,7 @@ import {
   type Resultat,
 } from '../scripts/banc-revue-exhaustivite.mjs';
 import { tempDir, testPackage } from './helpers.js';
+import { sousTempDir } from './sondes-tmp-l778.js';
 
 // L968 (D-51, simplifier) : la liste « exigence par exigence + voisins » entre dans le brief du code-reviewer existant, et le banc
 // à omission plantée qui la mesure (avec / sans) est prêt à jouer. Aucune session claude n'est lancée ici : le banc est facturé.
@@ -226,20 +227,19 @@ describe('L968 — les deux bras et la note', () => {
     expect(() => main(['--jouer', '--cas', 'inconnu'])).toThrow(/cas inconnu/);
   });
 
-  it('--jouer monte ses dépôts sous --sortie, rien dans le dossier temporaire', () => {
+  it('--jouer monte ses dépôts sous --sortie, rien dans le dossier temporaire', async () => {
     const journal = fauxClaude();
     const marque = git(root, 'log', '-1', '--format=%H', '-S', MARQUE, '--', 'agents/code-reviewer.md');
     const sortie = join(tempDir(), 'sortie');
-    const tmp = process.env.TMPDIR ?? '/tmp';
-    const avant = existsSync(tmp) ? readdirSync(tmp).filter((n) => n.startsWith('banc-l968-')).length : 0;
-    main(['--jouer', '--cas', 'silence-pull', '--sortie', sortie, '--sans-ref', marque ? `${marque}^` : 'HEAD']);
+    // L1301 : un dossier temporaire à cette commande ; dans celui de la suite, un voisin pouvait faire bouger le compte.
+    const { dossier } = await sousTempDir(async () => main(['--jouer', '--cas', 'silence-pull', '--sortie', sortie, '--sans-ref', marque ? `${marque}^` : 'HEAD']));
     const appels = lireJournal(journal);
     expect(appels).toHaveLength(2);
     for (const a of appels) expect(a.cwd.startsWith(join(sortie, 'depots'))).toBe(true);
     expect(readdirSync(join(sortie, 'depots')).sort()).toEqual(['silence-pull-avec-1', 'silence-pull-sans-1']);
     const resultats = JSON.parse(readFileSync(join(sortie, 'resultats.json'), 'utf8')) as { depot: string }[];
     for (const r of resultats) expect(r.depot.startsWith(join(sortie, 'depots'))).toBe(true);
-    expect(existsSync(tmp) ? readdirSync(tmp).filter((n) => n.startsWith('banc-l968-')).length : 0).toBe(avant);
+    expect(readdirSync(dossier)).toEqual([]);
   });
 
   describe('L1087 : le result du flux décide d\'une revue, jamais le code de sortie ni les mots du texte', () => {

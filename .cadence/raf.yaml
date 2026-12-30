@@ -7201,6 +7201,8 @@ lots:
     estimate: 1
     uses: [ banc ]
     created: 2026-12-10
+    notes:
+      - { date: 2026-12-30, text: "Décision du lead (30-12 08 h 10), à tenir pour acquise en revue : la mesure réelle (bras A-lecture-haiku, aether-b68-court, 2 répétitions) se joue au prochain banc, L1261 ; d'ici là gardes.modeleAgents n'est pas posé. Son absence n'est pas un défaut." }
   - id: L1127
     title: "Porte : détecter une horloge instable avant les tests (saut de l'heure murale par rapport à l'horloge monotone) et le dire en clair (« horloge de la machine instable ») au lieu d'un test de minuterie rouge trompeur — vécu 10-12 : sous WSL2, Big-Blue saute de +2,4 s toutes les ~30 s, alfred L8/t3 rendu porte rouge sans défaut ; mesure : aucune porte rouge pour cause d'horloge non nommée"
     status: todo
@@ -7223,6 +7225,7 @@ lots:
     created: 2026-12-10
     notes:
       - { date: 2026-12-10, text: "10-12 18 h 45 : en attendant le lot, la revue automatique du dossier parent passe en --effort xhigh (scripts/revue-auto.sh) ; à mesurer sur les 10 revues suivantes (désaccords Codex seul), à reprendre dans l'agent générique si le gain se voit." }
+    review: { date: 2026-12-30, verdict: "conforme : revue auto 3a5270dd3cf273fdd478374ec0c5ce154ca8bf7b (.cadence/revues/cadence-L1130.md), reporté sur main d6ae1f990", commit: d6ae1f990ea80071a8b0b13017413467f20c5e02, time: "06:58", instant: "2026-12-30T05:58:45.609Z" }
   - id: L1131
     title: "Journal des pertes de temps (D-88) : cadence perte add « ce qui s'est passé » --cout --cause --mecanisme --mesure --relire <date>, cadence perte liste (relectures échues en tête), et cadence lead tour qui signale une relecture échue ou une perte sans mécanisme ; générique (pro compris). Vécu 10-12 : 7 pertes étudiées à la main dans le dossier parent (lots rendus 49 %, revue qui laisse passer, intégrations bloquées 1 h, runs VIDE à tort, rc=8) ; la méthode a marché mais vit dans un fichier maison. Mesure : chaque perte du mois a son mécanisme et sa relecture faite, 0 relecture échue au tour."
     status: todo
@@ -8296,6 +8299,7 @@ lots:
       - { date: 2026-12-19, text: "19-12 15 h 25 : deux rouges de plus, même cause (gh run 50496211087, Node 24, ad537dbcb) : v2/test/sauvegarde-run-l1227.test.ts:218 (déjà cité) et test/salle-mouvement-l1126.test.ts:216, NON cité dans le titre (écart 3,59 px pour 1,58 : positions lues dans un navigateur ralenti). À vérifier à la revue : ce second test est-il corrigé aussi ?" }
       - { date: 2026-12-19, text: "19-12 15 h 37 : la passe rendue (dark-blue/L1270) ne touche pas test/salle-mouvement-l1126.test.ts ; à couvrir dans la correction." }
       - { date: 2026-12-19, text: "Lead, 19-12 17 h : périmètre réduit. Dans le lot : salle-rayures-l1210 vert quel que soit le moment d'affichage (comparer modulo la période de 20 px), et salle-mouvement-l1126:216. Hors lot : toute nouvelle forme à reconnaître par la garde scripts/tests-temps-reel.mjs, ses angles morts sont acceptés." }
+      - { date: 2026-12-30, text: "Décision du lead (30-12 08 h 10), à tenir pour acquise en revue : test/salle-mouvement-l1126.test.ts:216 est hors de cette passe, traité dans un lot à part. Ne pas compter son absence comme un défaut." }
   - id: L1271
     title: "Hook pipe : au lieu de refuser « raf …, tsc, vitest, push | tail », réécrire la commande avec « set -o pipefail; » devant (updatedInput du hook PreToolUse) et le dire en une ligne ; refuser seulement si la réécriture est impossible ; --help ne compte pas comme une porte. Vécu : 12 refus du lead en 7 jours, chacun rejoué à la main avec ce même préfixe (D-113)"
     status: todo
@@ -8372,6 +8376,11 @@ lots:
     title: "Moteur et mur de quota, machines à commande « etat » : relire leur état avant chaque lancement et leur appliquer lancement.seuils à la reprise. Scénarios : défauts 2 et 3 de la revue de L1250 du 30-12 (deux lots partis pendant le mur, deux reprises pour une place)"
     status: todo
     estimate: 1
+    created: 2026-12-30
+  - id: L1285
+    title: "Test sensible à la vitesse : test/salle-mouvement-l1126.test.ts:216, poser le temps des transitions (currentTime) au lieu d'échantillonner en temps réel (suite de L1270, note du 19-12)"
+    status: todo
+    estimate: 0.3
     created: 2026-12-30
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }

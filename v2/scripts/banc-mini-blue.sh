@@ -272,10 +272,10 @@ lance() {
   # échec ici : le job existe là-bas, « jamais lancé », et ne bloque rien
   detacher "$JOB" >/dev/null || { echo "banc-mini-blue : $JOB envoyé, démarrage impossible (mini-blue injoignable ?) : rien lancé" >&2; exit 5; }
   local k e
-  for k in $(seq 1 100); do # le banc a démarré là-bas (pid écrit) avant de rendre la main : attendre ne le prend jamais pour fini
+  for k in $(seq 1 33); do # le banc a démarré là-bas (pid écrit) avant de rendre la main : attendre ne le prend jamais pour fini
     e=$(etat_job "$JOB" 2>/dev/null | sed -n 1p) || true
     [ -z "$e" ] || [ "$e" = "etat=jamais lancé" ] || break
-    sleep 0.3
+    if [ "$k" -le 4 ]; then sleep 0.3; else sleep 1; fi   # 30 s en tout ; chaque tour est aussi un ssh : peu de tours courts
   done
   [ -n "$e" ] && [ "$e" != "etat=jamais lancé" ] || { echo "banc-mini-blue : $JOB envoyé mais pas démarré sur mini-blue après 30 s : banc-mini-blue.sh etat" >&2; exit 1; }
   echo "banc-mini-blue : $JOB lancé sur mini-blue (cadence ${SHA:0:8}, empreinte $EMP, $n source(s)) : ${COMMANDE:-cadence2 bench $*}"

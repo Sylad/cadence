@@ -55,7 +55,7 @@ describe('L1051 r2 — le vrai lot de config de main, mesuré à son sommet', ()
     const base = JSON.parse(ref.contenuA!(SOMMET_L994, BASELINE)!);
     expect(Object.keys(mesure).length).toBeGreaterThan(500);
     expect(ecartsALaMesure(base, mesure)).toEqual([]);
-    // l'autre côté : le commit d'avant (db67d213, base écrite avant le rebase sur main) n'est PAS sa mesure — register.tsx de L996 compte
+    // l'autre côté : la base du commit d'avant (db67d213, écrite avant le rebase sur main) n'est PAS la mesure du sommet — register.tsx de L996 compte
     const ecarts = ecartsALaMesure(JSON.parse(ref.contenuA!(`${SOMMET_L994}^`, BASELINE)!), mesure);
     expect(ecarts.map((e) => e.cle)).toEqual(['eslint|plugins/cadence-hud/hooks/register.tsx|max-lines-per-function|total', 'eslint|plugins/cadence-hud/hooks/register.tsx|max-lines|total']);
   }, 2 * PAR_MESURE_DU_DEPOT_MS);

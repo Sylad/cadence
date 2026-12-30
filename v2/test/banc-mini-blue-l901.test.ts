@@ -210,6 +210,21 @@ describe('banc détaché sur mini-blue (L901)', () => {
     expect(statut([seq, avant, meca], new Date('2026-11-27T12:00:00Z'), 'e1', { 'cadence-run': 'opus' }).publication_ok).toBe(true);
   });
 
+  it('un banc qui ne démarre pas : lance le dit après 30 s d\'attente, en une trentaine d\'appels distants (L1294)', () => {
+    // setsid ne lance rien (le job reste « jamais lancé ») ; sleep note sa durée et rend la main. Chaque tour de lance est aussi un ssh vers mini-blue.
+    const bin = join(dossierTemp('l901-muet-'), 'bin'), attentes = join(bin, 'attentes');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'setsid'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    writeFileSync(join(bin, 'sleep'), `#!/bin/sh\necho "$1" >> ${attentes}\n`, { mode: 0o755 });
+    const { depot, sh } = banc('l901-pas-demarre-', { PATH: `${bin}${delimiter}${process.env.PATH ?? ''}` });
+    const l = sh('lance', '--depot', depot, '--sans-construction', '--commande', 'true', 'court');
+    expect(l.status).toBe(1);
+    expect(l.stderr).toContain('pas démarré sur mini-blue après 30 s');
+    const durees = readFileSync(attentes, 'utf8').trim().split('\n').map(Number);
+    expect(Math.round(durees.reduce((s, d) => s + d, 0))).toBe(30);
+    expect(durees.length).toBeLessThanOrEqual(35);
+  });
+
   it('mini-blue injoignable : état inconnu, jamais fini — lance refuse (5), attendre réessaie puis échoue (6), rien n’est marqué ramené', () => {
     const { t, depot, sh } = banc('l901-injoignable-', { BANC_MB_ESSAIS: '2' });
     expect(sh('lance', '--depot', depot, '--sans-construction', '--commande', 'sleep 8; echo vert', 'court').status).toBe(0);

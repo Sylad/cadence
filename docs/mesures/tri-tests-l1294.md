@@ -1,12 +1,13 @@
 # Tri des tests : les 100 fichiers les plus lents (L1294, D-131)
 
-Point de départ (29-12) : 861 fichiers de test, deux fois plus de lignes que le code, 616 fichiers au nom d'un lot. But du lot : une suite deux
-fois plus courte sans perdre de protection. **Obtenu : 23 % de moins (980 → 758 s), dont 20 % dus au lot, pas la moitié ; la protection mesurée est gardée.**
+Point de départ (30-12) : 861 fichiers de test, deux fois plus de lignes que le code, 616 fichiers au nom d'un lot. But du lot : une suite deux
+fois plus courte sans perdre de protection. **Obtenu : 23 % de moins
+(980 → 758 s), pas la moitié ; en durée cumulée, 24 % de moins, dont environ 18 points dus au lot. La protection mesurée est gardée.**
 
 ## Méthode
 
-- Durée d'un fichier : temps mural, du premier au dernier cas (des cas joués ensemble se chevauchent), `CADENCE_TEST_WORKERS=3 npx vitest run --reporter=json`, le 30-12, sur la même machine (12 cœurs partagés
-  avec d'autres sessions).
+- Durée d'un fichier : temps mural, du premier au dernier cas (des cas joués ensemble se chevauchent),
+  `CADENCE_TEST_WORKERS=3 npx vitest run --reporter=json`, le 30-12, sur la même machine (12 cœurs partagés avec d'autres sessions).
 - Carte de la suite : les fonctions nommées de `src/`, `v2/src/` et `scripts/` que chaque fichier de test exécute, processus enfants compris
   (`NODE_V8_COVERAGE`). La colonne « propres » compte celles qu'aucun autre fichier n'exécute. La carte ne voit ni les scripts shell, ni les pages,
   et zéro fonction propre ne prouve pas un doublon : le même code sert plusieurs comportements.
@@ -23,7 +24,11 @@ fois plus courte sans perdre de protection. **Obtenu : 23 % de moins (980 → 75
 | Fichiers, cas | 861, 12 618 | 862, 12 617 | |
 
 Charge moyenne sur 1 min : de 6 à 20 pendant la mesure « avant », de 4 à 20 pendant « après ». Les 830 fichiers que le lot n'a pas touchés ont aussi
-baissé de 6 % : cette part vient de la machine. Le lot lui-même retire 476 s cumulées, 20 % du total.
+baissé de 6 % : cette part vient de la machine. La même baisse ôtée aux 31 fichiers du lot (861 → 809 s à charge égale), le lot retire environ 424 s
+cumulées, 18 % du total.
+
+La suite « avant » avait deux cas rouges, le cliquet de `probe-L485-bords` et de `probe-L539-bords` : une ligne de `v2/src/run/run.ts` trop longue sur
+`main` depuis L1275, réglée par ce lot. La suite « après » est verte.
 
 Avant, les 10 premiers fichiers font 29 % de la durée, les 30 premiers 48 %, les 100 premiers 73 %. Le reste est réparti sur 761 fichiers : la
 moitié ne s'atteint pas par ces 30 fichiers seuls, même en les retirant tous.
@@ -44,7 +49,8 @@ suivante.
 
 ## Ce qui a été accéléré sans retrait
 
-- Bancs mini-blue (cinq fichiers) : les attentes du script deviennent réglables (`BANC_MB_PAS`, `BANC_MB_MARGE_S`) ; la valeur livrée ne change pas.
+- Bancs mini-blue (cinq fichiers) : les attentes du script deviennent réglables (`BANC_MB_PAS`, `BANC_MB_MARGE_S`) ; leur valeur livrée ne
+  change pas. Au lancement, l'état du banc est relu toutes les 0,3 s pendant quatre tours, puis chaque seconde comme avant (30 s au plus hors appels).
 - Cas qui attendent un processus ou un navigateur : joués ensemble dans leur fichier (`describe.concurrent`), trois passages verts chacun. Les sondes
   ouvrent trois navigateurs au plus (`test/sondes-reserve.ts`).
 - `tempDir()` effaçait le dossier d'un cas concurrent à la fin d'un autre : corrigé (`test/helpers.ts`), test dans `test/menage-par-test-l1273.test.ts`.

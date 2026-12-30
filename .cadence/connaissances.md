@@ -5,3 +5,4 @@
 - après un rebase disjoint, `etapeApresAvance` peut activer la sélection ciblée même sans `run.fastGate` déclaré. (L1265, 2026-12-30)
 - `tagPousse` (src/repo/tenue.ts:41) est vrai dès que la branche est poussée, même si l'étiquette est restée locale ; seul `tagPublie` (src/repo/gel-release.ts:109) interroge le remote. (L1269, 2026-12-30)
 - `cadence moteur passe` ne lit les machines à commande `etat` qu'en début de passage et après une intégration (moteur.ts:462 et :474) ; seul le registre local est relu avant chaque lancement. (L1250, 2026-12-30)
+- `isTestFile` reconnaît les fichiers `.spec.ts`, mais `docSyncSet` applique exclusivement les motifs configurés. (L1124, 2026-12-30)

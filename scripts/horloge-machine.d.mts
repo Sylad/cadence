@@ -6,7 +6,8 @@ export function sautEntre(avant: MesureHorloge, apres: MesureHorloge): number;
 export interface VeilleHorloge { sauts(): number[]; inconnu(): string | null; arreter(): void }
 export function veillerHorloge(o?: { decalage?: Int32Array }): VeilleHorloge;
 export function scriptVeilleHote(dossier: string): string;
+export const AUCUNE_MESURE: string;
 export function lireVeilleHote(sortie: string): { sauts: number[]; inconnu: string | null };
-export interface SuiviHorloge { avant(out: (ligne: string) => void): void; rouge(): string; fin(): void }
+export interface SuiviHorloge { avant(out: (ligne: string) => void): void; rouge(): string; sous(sortie: string, out: (ligne: string) => void): string; fin(): void }
 export function suivreHorloge(qui: string, veille?: VeilleHorloge): SuiviHorloge;
 export function ligneHorloge(ligne: string): 'instable' | 'inconnu' | null;

@@ -2,16 +2,17 @@
 // murale de Big-Blue sautait de +2,4 s toutes les ~30 s, et un test de minuterie (alfred L8/t3) rendait la porte rouge sans défaut du code.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as attendre } from 'node:timers/promises';
-import { ligneHorloge, lireVeilleHote, mesurer, SAUT_MIN_MS, sautEntre, scriptVeilleHote, suivreHorloge, veillerHorloge } from '../scripts/horloge-machine.mjs';
+import { AUCUNE_MESURE, ligneHorloge, lireVeilleHote, mesurer, SAUT_MIN_MS, sautEntre, scriptVeilleHote, suivreHorloge, veillerHorloge } from '../scripts/horloge-machine.mjs';
 import type { VeilleHorloge } from '../scripts/horloge-machine.mjs';
 import { readPorteConfig } from '../src/porte/porte-config.js';
 import { readVerifyConfig } from '../src/verify/verify-config.js';
 import { verifyGate, verifyTests } from '../src/verify/verify-gate.js';
+import { veilleHote } from '../src/porte/remote-horloge.js';
 import { fakeRemote, type FakeRemote } from './fake-ssh.js';
-import { cleanupTempDirs, gitRepo, tempDir } from './helpers.js';
+import { cleanupTempDirs, gitRepo, tempDir, testPackage } from './helpers.js';
 
 afterEach(cleanupTempDirs);
 
@@ -56,14 +57,57 @@ describe('L1127 — la veille de cette machine (le vrai fil)', () => {
     } finally { v.arreter(); }
   });
 
-  it('une machine stable n\'est pas accusée', () => {
-    const v = veillerHorloge();
+  it('une horloge stable n\'est pas accusée', () => {
+    const v = veillerHorloge({ decalage: cases() });
     try {
       v.sauts();
       spawnSync('sleep', ['1']);
       expect(v.sauts()).toEqual([]);
       expect(v.inconnu()).toBeNull();
     } finally { v.arreter(); }
+  });
+
+  it('l\'horloge de cette machine, stable ou non : les sauts dits sont ceux que l\'heure murale a faits', () => {
+    const v = veillerHorloge(), ecart = () => Date.now() - performance.now();
+    try {
+      v.sauts();
+      const avant = ecart();
+      spawnSync('sleep', ['1']);
+      const dits = v.sauts().reduce((a, b) => a + b, 0);
+      expect(Math.abs(dits - (ecart() - avant))).toBeLessThan(SAUT_MIN_MS);
+      expect(v.inconnu()).toBeNull();
+    } finally { v.arreter(); }
+  });
+
+  it('un fil lent à démarrer (machine chargée) : non surveillée tant qu\'il n\'a rien mesuré, surveillée ensuite', () => {
+    const v = veillerHorloge({ decalage: cases() }), vraie = performance.now;
+    try {
+      let t = 0;
+      performance.now = () => (t += 1500); // les 2 s d'attente passent avant la première mesure
+      v.sauts();
+      performance.now = vraie;
+      expect(v.inconnu()).toBe('le fil de surveillance n\'a rien mesuré en 2 s');
+      v.sauts();
+      expect(v.inconnu()).toBeNull();
+    } finally { performance.now = vraie; v.arreter(); }
+  });
+
+  /** Joue `corps` dans un node neuf qui a `v`, une vraie veille ; `argv` et `env` y préchargent un module. */
+  const ailleurs = (corps: string, argv: string[] = [], env: Record<string, string> = {}) => spawnSync(process.execPath, [...argv, '--input-type=module', '-e',
+    `import { veillerHorloge } from ${JSON.stringify(new URL('../scripts/horloge-machine.mjs', import.meta.url).href)};\nconst v = veillerHorloge();\n${corps}`],
+  { encoding: 'utf8', timeout: 20_000, env: { ...process.env, NODE_OPTIONS: '', ...env } });
+
+  it.each(['ligne de commande', 'NODE_OPTIONS'])('un module préchargé (%s) qui remplace Date.now ne trompe pas la veille', (voie) => {
+    const pre = join(tempDir(), 'pre.mjs');
+    writeFileSync(pre, 'let n = 0;\nDate.now = () => (n += 5000);\n'); // 5 s de plus à chaque lecture
+    const corps = 'v.sauts(); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500); console.log(v.sauts().filter((s) => s > 4000).length, v.inconnu());';
+    const r = voie === 'NODE_OPTIONS' ? ailleurs(corps, [], { NODE_OPTIONS: `--import=${pre}` }) : ailleurs(corps, [`--import=${pre}`]);
+    expect(r.stdout.trim(), r.stderr).toBe('0 null');
+  });
+
+  it('une veille jamais arrêtée ne retient pas le processus', () => {
+    const r = ailleurs('v.sauts(); console.log("fini");');
+    expect([r.status, r.stdout.trim()]).toEqual([0, 'fini']);
   });
 
   it('un fil arrêté : dit non surveillée, jamais stable', () => {
@@ -178,34 +222,58 @@ describe('L1127 — cadence verify --gate', () => {
   });
 });
 
-/** Joue le script de l'hôte `ms` ms avec `dansPath` en tête du PATH, puis retire son dossier ; rend sa sortie. */
-async function hote(ms: number, dansPath?: string): Promise<string> {
+/** Joue le script de l'hôte `ms` ms avec `dansPath` en tête du PATH, puis ferme son entrée comme le fait un cadence mort ; rend sa sortie. */
+async function hote(ms: number, dansPath: string): Promise<string> {
   const dossier = tempDir();
-  const env = { ...process.env, ...(dansPath ? { PATH: `${dansPath}:${process.env.PATH}` } : {}) };
-  const f = spawn('sh', ['-c', scriptVeilleHote(`"${dossier}"`)], { env, stdio: ['ignore', 'pipe', 'inherit'] });
+  const env = { ...process.env, PATH: `${dansPath}:${process.env.PATH}` };
+  const f = spawn('sh', ['-c', scriptVeilleHote(`"${dossier}"`)], { env, stdio: ['pipe', 'pipe', 'inherit'] });
   let s = '';
   f.stdout.on('data', (d: Buffer) => (s += d.toString()));
   const fini = new Promise((r) => f.on('close', r));
   await Promise.race([attendre(ms), fini]);
-  rmSync(dossier, { recursive: true });
-  const retire = performance.now();
-  await fini;
-  expect(performance.now() - retire).toBeLessThan(5000); // le script finit seul, le dossier retiré
+  f.stdin.end();
+  const ferme = performance.now();
+  await fini; // la boucle tient la sortie : « close » attend sa fin
+  expect(performance.now() - ferme).toBeLessThan(5000);
+  expect(existsSync(dossier)).toBe(true); // finie sans attendre le retrait du worktree
   return s;
 }
 
-/** Un `date` d'hôte : l'heure vraie plus `$(cat saut)` ms, ou `corps`. */
+/** Un `date` d'hôte : /proc/uptime plus une constante et `$(cat saut)` ms, stable même si l'horloge de cette machine ne l'est pas ; ou `corps`. */
 function fauxDate(dans: string, corps?: string): string {
   const saut = join(dans, 'saut');
   writeFileSync(saut, '0');
-  writeFileSync(join(dans, 'date'), `#!/bin/sh\n${corps ?? `n=$(/bin/date +%s%3N); echo $((n + $(cat ${saut})))`}\n`);
+  writeFileSync(join(dans, 'date'), `#!/bin/sh\n${corps ?? `read -r a b < /proc/uptime; echo $((1765000000000 + \${a%.*}\${a#*.}0 + $(cat ${saut})))`}\n`);
   chmodSync(join(dans, 'date'), 0o755);
   return saut;
 }
 
 describe.skipIf(!existsSync('/proc/uptime'))('L1127 — le script joué sur l\'hôte', () => {
   it('horloge stable : veille, aucun saut', async () => {
-    expect(lireVeilleHote(await hote(1500))).toEqual({ sauts: [], inconnu: null });
+    const bin = tempDir();
+    fauxDate(bin);
+    expect(lireVeilleHote(await hote(1500, bin))).toEqual({ sauts: [], inconnu: null });
+  });
+
+  it('le vrai date de cette machine est lu', async () => {
+    expect(lireVeilleHote(await hote(1000, tempDir())).inconnu).toBeNull();
+  });
+
+  it('une mesure préemptée (0,4 s entre ses deux lectures) ne dit rien : ni veille ni saut', async () => {
+    const bin = tempDir();
+    fauxDate(bin, 'sleep 0.4; echo 1765000000000');
+    expect(lireVeilleHote(await hote(1500, bin))).toEqual({ sauts: [], inconnu: AUCUNE_MESURE });
+  });
+
+  it('le worktree retiré, la boucle finit même si l\'entrée reste ouverte', async () => {
+    const dossier = tempDir(), f = spawn('sh', ['-c', scriptVeilleHote(`"${dossier}"`)], { stdio: ['pipe', 'pipe', 'inherit'], detached: true });
+    f.stdout.once('data', () => rmSync(dossier, { recursive: true }));
+    const enfants = () => readdirSync('/proc').filter((p) => /^\d+$/.test(p)).filter((p) => {
+      try { return readFileSync(`/proc/${p}/stat`, 'utf8').split(') ')[1]!.split(' ')[2] === String(f.pid) && readFileSync(`/proc/${p}/cmdline`, 'utf8').startsWith('sh'); } catch { return false; }
+    });
+    await expect.poll(() => [existsSync(dossier), enfants().length], { timeout: 5000 }).toEqual([false, 1]); // reste le sh qui attend la fin de l'entrée
+    f.stdin.end();
+    await new Promise((r) => f.on('close', r));
   });
 
   it('un saut de +2,4 s puis son retour sont écrits, à la précision de /proc/uptime', async () => {
@@ -230,6 +298,7 @@ it('L1127 — lireVeilleHote : terminal en \\r\\n, ligne coupée, bannière de l
   expect(lireVeilleHote('Bienvenue sur Big-Blue\r\nveille\r\nsaut 2400\r\nsaut -2400\r\n')).toEqual({ sauts: [2400, -2400], inconnu: null });
   expect(lireVeilleHote('')).toEqual({ sauts: [], inconnu: 'aucune mesure reçue' });
   expect(lireVeilleHote('le saut 2400 de la veille\n').sauts).toEqual([]);
+  expect(lireVeilleHote('veille\nsaut 24').sauts).toEqual([]); // « 00 » pas encore arrivé
 });
 
 describe.skipIf(!existsSync('/proc/uptime'))('L1127 — porte déportée : l\'horloge de l\'hôte', () => {
@@ -254,6 +323,38 @@ describe.skipIf(!existsSync('/proc/uptime'))('L1127 — porte déportée : l\'ho
     expect(readdirSync(join(p.remote.home, '.cadence-gate')).length).toBe(1);
   });
 
+  it('un rouge plus rapide que l\'ouverture du ssh de la veille : l\'horloge est surveillée, le rouge n\'en dit rien', async () => {
+    const p = deporte('sh gate.sh');
+    fauxDate(p.bin);
+    // 0,3 s de latence pour le ssh de la veille, reconnu à /proc/uptime
+    const ssh = join(p.bin, 'ssh');
+    renameSync(ssh, `${ssh}.vrai`);
+    writeFileSync(ssh, `#!/bin/sh\ncase "$*" in */proc/uptime*) sleep 0.3;; esac\nexec sh ${ssh}.vrai "$@"\n`);
+    chmodSync(ssh, 0o755);
+    const { code, l } = await porte(p, ici, { env: p.remote.env });
+    expect(code).toBe(1);
+    expect(horlogeDe(l).map((i) => l[i])).toEqual([]);
+  });
+
+  it('nettoyage de l\'hôte en échec : la veille finit avec la porte quand même', async () => {
+    const p = deporte('"true"');
+    p.remote.lose('kill -s KILL'); // le nettoyage, et lui seul
+    const { l } = await porte(p, ici, { env: p.remote.env });
+    expect(l.join('\n')).toContain('nettoyage de l\'hôte machine en échec');
+    await expect.poll(() => orphelins(p.remote), { timeout: 5000 }).toEqual([]);
+  });
+
+  it('cadence tué net pendant la porte : ni la veille de l\'hôte ni son ssh ne restent', async () => {
+    const p = deporte('sleep 2');
+    const f = spawn(process.execPath, [join(testPackage(), 'bin/cadence.js'), 'verify', '--gate', '--sha', p.sha], { cwd: p.repo, env: p.remote.env as NodeJS.ProcessEnv, stdio: 'ignore' });
+    await expect.poll(() => p.remote.commands().some((c) => c.includes('sleep 2')), { timeout: 20_000 }).toBe(true);
+    f.kill('SIGKILL');
+    // la commande de la porte finit d'elle-même (2 s) ; la veille, elle, ne finirait jamais
+    await expect.poll(() => orphelins(p.remote), { timeout: 10_000 }).toEqual([]);
+    const racine = join(p.remote.home, '.cadence-gate'), wt = join(racine, readdirSync(racine)[0]!, 'wt');
+    expect(readdirSync(wt).filter((x) => !x.endsWith('.pid'))).toHaveLength(1); // finie sans nettoyage : le worktree est resté
+  }, 40_000);
+
   it('hôte stable et porte verte : rien', async () => {
     const p = deporte('"true"');
     const { code, l } = await porte(p, ici, { env: p.remote.env });
@@ -268,5 +369,13 @@ describe.skipIf(!existsSync('/proc/uptime'))('L1127 — porte déportée : l\'ho
     expect(code).toBe(1);
     expect(l.join('\n')).toContain(`hôte machine : horloge de la machine non surveillée (connexion de la veille perdue)`);
     expect(l.join('\n')).not.toContain('rejouée en local');
+  });
+
+  it('veille finie en cours de porte sans connexion perdue (tuée sur l\'hôte) : non surveillée, jamais stable', async () => {
+    let finir = (_: { lost?: boolean }) => {};
+    const v = await veilleHote((a) => { a.suivre('veille\n'); return new Promise((r) => { finir = r; }); }, '"/x"');
+    expect(v.inconnu()).toBeNull();
+    finir({ lost: false });
+    await expect.poll(() => v.inconnu()).toBe('veille arrêtée avant la fin de la porte');
   });
 });

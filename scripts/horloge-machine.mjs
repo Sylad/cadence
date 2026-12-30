@@ -36,7 +36,7 @@ export function sautEntre(avant, apres) {
 /** Le fil de la veille : une mesure tous les PAS_MS, ou dès que `sauts()` en demande une. */
 function veiller({ cases, decalage }) {
   const monotone = () => Number(process.hrtime.bigint()) / 1e6;
-  const mur = () => Date.now() + (decalage ? Atomics.load(decalage, 0) : 0);
+  const mur = decalage ? () => monotone() + Atomics.load(decalage, 0) : () => Date.now();
   let derniere = null;
   for (;;) {
     const demande = Atomics.load(cases, DEMANDE), m = mesurer(mur, monotone);
@@ -53,45 +53,51 @@ function veiller({ cases, decalage }) {
 if (!isMainThread && workerData?.veilleHorloge) veiller(workerData.veilleHorloge);
 
 /** Démarre la veille de cette machine. `sauts()` prend une mesure puis rend les sauts vus (ms) ; `inconnu()` : pourquoi l'horloge n'est pas surveillée,
- * null si elle l'est. `decalage` (tests) : un Int32Array partagé, en ms, ajouté à l'heure murale lue. */
+ * null si elle l'est. `decalage` (tests) : un Int32Array partagé ; l'heure murale est alors l'horloge monotone plus ces ms, jamais celle de la machine
+ * (un test rouge parce que la machine a une horloge instable serait le défaut que L1127 nomme). */
 export function veillerHorloge({ decalage } = {}) {
   const cases = new Int32Array(new SharedArrayBuffer(4 * (SAUTS + SAUTS_MAX)));
-  let fil, raison = null;
+  let fil, erreur = null, muet = false;
   try {
-    // execArgv vide : un module préchargé (l'horloge figée du golden master) ne remplace pas l'heure murale du fil
-    fil = new Worker(new URL(import.meta.url), { workerData: { veilleHorloge: { cases, decalage } }, execArgv: [] });
-    fil.on('error', (e) => { raison = e.message; });
+    // Un module préchargé (l'horloge figée du golden master) ne remplace pas l'heure murale du fil : execArgv vide écarte celui de la ligne de
+    // commande, NODE_OPTIONS vide celui de l'environnement ; l'un sans l'autre ne suffit pas.
+    fil = new Worker(new URL(import.meta.url), { workerData: { veilleHorloge: { cases, decalage } }, execArgv: [], env: { ...process.env, NODE_OPTIONS: '' } });
+    fil.on('error', (e) => { erreur = e.message; });
     fil.unref();
-  } catch (e) { raison = e.message; }
+  } catch (e) { erreur = e.message; }
   return {
     sauts() {
-      if (raison === null) {
+      if (erreur === null) {
         const n = Atomics.add(cases, DEMANDE, 1) + 1, fin = performance.now() + REPONSE_MS;
         Atomics.notify(cases, DEMANDE);
         for (let r = 0; (r = Atomics.load(cases, REPONSE)) < n && performance.now() < fin;) Atomics.wait(cases, REPONSE, r, fin - performance.now());
-        if (Atomics.load(cases, REPONSE) === 0) raison = `le fil de surveillance n'a rien mesuré en ${REPONSE_MS / 1000} s`;
+        muet = Atomics.load(cases, REPONSE) < n; // relu à chaque appel : un fil lent à démarrer finit par mesurer
       }
       return [...cases.subarray(SAUTS, SAUTS + Atomics.load(cases, NOMBRE))];
     },
-    inconnu: () => raison,
+    inconnu: () => erreur ?? (muet ? `le fil de surveillance n'a rien mesuré en ${REPONSE_MS / 1000} s` : null),
     arreter: () => { void fil?.terminate(); },
   };
 }
 
-/** La veille de l'hôte d'une porte déportée, en sh : /proc/uptime contre `date`, une ligne « saut <ms> » ou « inconnu <raison> » ; elle finit seule quand
- * le worktree `dossier` (expression sh) est retiré. */
-export const scriptVeilleHote = (dossier) => `[ -r /proc/uptime ] || { echo "inconnu pas de /proc/uptime"; exit 0; }; p=; while [ -d ${dossier} ]; do `
+/** La veille de l'hôte d'une porte déportée, en sh : /proc/uptime contre `date`, une ligne « saut <ms> » ou « inconnu <raison> ». Elle finit avec
+ * son entrée standard, que cadence tient ouverte : cadence tué net (SIGKILL) ou la connexion coupée, `cat` finit et la boucle est tuée. Elle finit aussi
+ * quand le worktree `dossier` (expression sh) est retiré. */
+export const scriptVeilleHote = (dossier) => `{ [ -r /proc/uptime ] || { echo "inconnu pas de /proc/uptime"; exit 0; }; p=; while [ -d ${dossier} ]; do `
   + 'read -r a b < /proc/uptime; u=${a%.*}${a#*.}0; w=$(date +%s%3N); read -r a b < /proc/uptime; v=${a%.*}${a#*.}0; '
   + 'case "$w" in ""|*[!0-9]*) echo "inconnu date sans millisecondes"; exit 0;; esac; '
   + `if [ $((v - u)) -le ${MESURE_HOTE_MAX_MS} ]; then d=$((w - u)); if [ -z "$p" ]; then echo veille; else s=$((d - p)); `
-  + `if [ $s -ge ${SAUT_MIN_MS} ] || [ $s -le -${SAUT_MIN_MS} ]; then echo "saut $s"; fi; fi; p=$d; fi; sleep ${PAS_HOTE_S}; done`;
+  + `if [ $s -ge ${SAUT_MIN_MS} ] || [ $s -le -${SAUT_MIN_MS} ]; then echo "saut $s"; fi; fi; p=$d; fi; sleep ${PAS_HOTE_S}; done; } < /dev/null & v=$!; cat > /dev/null; kill $v 2>/dev/null`;
 
-/** Ce que dit la sortie de `scriptVeilleHote` : les sauts, et pourquoi l'horloge de l'hôte n'est pas surveillée (rien d'écrit : aucune mesure). */
+export const AUCUNE_MESURE = 'aucune mesure reçue';
+
+/** Ce que dit la sortie de `scriptVeilleHote` : les sauts, et pourquoi l'horloge de l'hôte n'est pas surveillée (rien d'écrit : aucune mesure). Une
+ * dernière ligne sans fin de ligne est en cours d'arrivée (« saut 24 » de « saut 2400 ») : pas encore lue. */
 export function lireVeilleHote(sortie) {
-  const lignes = sortie.split('\n').map((l) => l.trim());
+  const lignes = sortie.split('\n').slice(0, -1).map((l) => l.trim());
   const sauts = lignes.flatMap((l) => (/^saut -?\d+$/.test(l) ? [Number(l.slice(5))] : []));
   const inconnu = lignes.find((l) => l.startsWith('inconnu '))?.slice(8);
-  return { sauts, inconnu: inconnu ?? (lignes.includes('veille') ? null : 'aucune mesure reçue') };
+  return { sauts, inconnu: inconnu ?? (lignes.includes('veille') ? null : AUCUNE_MESURE) };
 }
 
 const INSTABLE = 'horloge de la machine instable';
@@ -105,10 +111,10 @@ function constat(sauts) {
 }
 
 /** Ce qu'une porte dit de l'horloge : `avant(out)`, avant une commande, au premier saut vu ; `rouge()`, à côté d'un rouge (excusé au rejeu compris), la
- * ligne ou '' ; `fin()` arrête la veille. */
+ * ligne ou '' ; `sous(sortie, out)`, la même dite par `out` et ajoutée en dernière ligne d'une sortie rouge ('' : commande verte) ; `fin()` arrête la veille. */
 export function suivreHorloge(qui, veille = veillerHorloge()) {
   let dit = false;
-  return {
+  const suivi = {
     avant(out) {
       const sauts = veille.sauts();
       if (dit || !sauts.length) return;
@@ -120,8 +126,14 @@ export function suivreHorloge(qui, veille = veillerHorloge()) {
       if (sauts.length) return `${qui} : ${constat(sauts)} — un rouge de minuterie peut venir d'elle et non du code : le rejouer une fois l'horloge stable avant de le corriger (L1127)`;
       return raison === null ? '' : `${qui} : horloge de la machine non surveillée (${raison}) : un saut de l'heure murale n'aurait pas été vu (L1127)`;
     },
+    sous(sortie, out) {
+      const ligne = sortie && suivi.rouge();
+      if (ligne) out(ligne);
+      return ligne ? `${sortie}\n${ligne}` : sortie;
+    },
     fin: () => veille.arreter(),
   };
+  return suivi;
 }
 
 /** Une ligne de `rouge()` écrite par la porte de cadence run en fin de sortie : 'instable', 'inconnu', ou null pour une autre ligne. */

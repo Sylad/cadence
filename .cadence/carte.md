@@ -458,8 +458,9 @@
 
 - `scripts/horloge-machine.mjs` : `veillerHorloge()` (Worker, mesure tous les 100 ms, heure murale contre `hrtime` ; un fil à part car la porte du run bloque le sien en `spawnSync`), `suivreHorloge(qui, veille)` → `avant(out)` / `rouge()` / `fin()`. Branché dans `playSteps` (src/verify/verify-gate.ts, copie, en place, `--tests`), `tryRemote` (src/verify/verify-gate-remote.ts : l'horloge de l'hôte, script sh par un ssh de plus, src/porte/remote-horloge.ts) et `jouerCommandes` (v2/src/run/rejeu.ts).
 - Décision : une veille continue et non une sonde avant les tests (sauts toutes les ~30 s : une sonde fiable coûterait 30 s par porte). Elle nomme l'horloge et ne change aucun verdict.
-- `scripts/cause-du-run.mjs` lit la ligne d'horloge seulement en dernière ligne de la sortie (`ligneHorloge`) : la garder dernière dans `jouerCommande`.
-- Tests : test/horloge-machine-l1127.test.ts, v2/test/run-horloge-l1127.test.ts ; `decalage` (Int32Array partagé) simule un saut sans toucher l'heure de la machine.
+- `scripts/cause-du-run.mjs` lit la ligne d'horloge seulement en dernière ligne de la sortie (`ligneHorloge`) : la garder dernière dans `jouerCommandes`, à toute sortie rouge (signal et plafond mémoire compris) ; la cause garde l'échec et l'ajoute en indice, jamais comme cause.
+- Sur l'hôte, la boucle vit tant que son entrée standard est ouverte (`cat`) : cadence tué net, elle finit ; `veilleHote` attend la première mesure (10 s au plus) avant les commandes.
+- Tests : test/horloge-machine-l1127.test.ts, v2/test/run-horloge-l1127.test.ts ; `decalage` (Int32Array partagé) remplace l'heure murale par l'horloge monotone plus ces ms : un test ne dépend pas de l'horloge de la machine.
 
 ## cadence run : « No response from API », récidive et 429 (L1055, revue r1)
 

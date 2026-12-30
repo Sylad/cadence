@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { causeDuRun } from '../../scripts/cause-du-run.mjs';
 import { veillerHorloge } from '../../scripts/horloge-machine.mjs';
+import { VARIABLE_PLAFOND } from '../../scripts/plafond-memoire.mjs';
 import { jouerCommandes } from '../src/run/rejeu.js';
 import { io } from './run-outils.js';
 import { dossierTemp } from './temp.js';
@@ -34,7 +35,7 @@ describe('L1127 — la porte de cadence run', () => {
     expect(dites).toHaveLength(2);
     expect(dites[0]).toContain('l\'heure murale a sauté 1 fois (+2,4 s)');
     expect(r.p.sortie.split('\n').at(-1)).toBe(dites[1]);
-    expect(causeDuRun({ etat: 'porte-rouge', detail: r.p.sortie })).toBe('porte rouge (horloge de la machine instable) sur « sh gate.sh » : Tests 1 failed | 20 passed');
+    expect(causeDuRun({ etat: 'porte-rouge', detail: r.p.sortie })).toBe('porte rouge sur « sh gate.sh » : Tests 1 failed | 20 passed (vu aussi : horloge de la machine instable)');
     expect(r.v.arrets).toBe(1);
   });
 
@@ -55,7 +56,40 @@ describe('L1127 — la porte de cadence run', () => {
   it('sans bilan de lanceur : la cause garde la dernière ligne de la commande, pas celle de l\'horloge', () => {
     for (const v of [fausse([2400]), fausse([], 'fil refusé')]) {
       const r = jouer(['echo "délai dépassé"; false'], worktree(), v);
-      expect(causeDuRun({ etat: 'porte-rouge', detail: r.p.sortie })).toMatch(/^porte rouge .*sur « echo .* : délai dépassé$/);
+      expect(causeDuRun({ etat: 'porte-rouge', detail: r.p.sortie })).toMatch(/^porte rouge sur « echo .* : délai dépassé( \(vu aussi : horloge de la machine instable\))?$/);
+    }
+  });
+
+  it('une erreur de compilation à côté d\'un saut : la cause est l\'erreur, l\'horloge un indice qui survit à la coupe', () => {
+    const erreur = 'src/porte/remote-gate.ts(12,3): error TS2322: Type \'string\' is not assignable to type \'number\'.';
+    const r = jouer([`echo "${erreur}"; exit 2`], worktree(), fausse([2400]));
+    const cause = causeDuRun({ etat: 'porte-rouge', detail: r.p.sortie.replace(/^\$ .*/, '$ npx tsc --noEmit') })!;
+    expect(cause).toBe(`porte rouge sur « npx tsc --noEmit » : ${erreur} (vu aussi : horloge de la machine instable)`);
+    const longue = causeDuRun({ etat: 'porte-rouge', detail: r.p.sortie.replace(erreur, erreur.repeat(4)) })!;
+    expect(longue).toHaveLength(200);
+    expect(longue).toMatch(/^porte rouge sur .*… \(vu aussi : horloge de la machine instable\)$/);
+  });
+
+  it('tuée par un signal : l\'horloge est dite aussi, la cause reste le signal', () => {
+    const r = jouer(['kill -9 $$'], worktree(), fausse([2400]));
+    expect(r.l.filter((x) => x.includes(INSTABLE))).toHaveLength(2);
+    expect(r.p.sortie.split('\n').at(-1)).toContain(INSTABLE);
+    expect(causeDuRun({ etat: 'porte-rouge', detail: r.p.sortie })).toMatch(/tuée par un signal \(.*\) au rejeu aussi \(vu aussi : horloge de la machine instable\)$/);
+  });
+
+  it('tuée au plafond mémoire : l\'horloge est dite aussi, la cause reste le plafond', () => {
+    // systemd-run et systemctl simulés : le scope finit en oom-kill, ce que systemd rend d'une commande tuée au plafond (run-plafond-memoire-l1056, réel).
+    const bin = dossierTemp('l1127-bin-'), w = worktree(), avant = { path: process.env.PATH, plafond: process.env[VARIABLE_PLAFOND] };
+    writeFileSync(join(bin, 'systemd-run'), '#!/bin/sh\nwhile [ $# -gt 0 ] && [ "$1" != -- ]; do shift; done\n[ $# -eq 0 ] && exit 0\nshift\nexec "$@"\n', { mode: 0o755 });
+    writeFileSync(join(bin, 'systemctl'), '#!/bin/sh\necho LoadState=loaded\necho ActiveState=failed\necho Result=oom-kill\n', { mode: 0o755 });
+    Object.assign(process.env, { PATH: `${bin}:${avant.path}`, [VARIABLE_PLAFOND]: '65M' });
+    try {
+      const r = jouer(['echo alloue; exit 137'], w, fausse([2400]));
+      expect(r.p.sortie.split('\n').at(-1)).toContain(INSTABLE);
+      expect(causeDuRun({ etat: 'porte-rouge', detail: r.p.sortie })).toMatch(/ : plafond mémoire atteint \(run\.memoryMax = 65M, .* \(vu aussi : horloge de la machine instable\)$/);
+    } finally {
+      process.env.PATH = avant.path;
+      if (avant.plafond === undefined) delete process.env[VARIABLE_PLAFOND]; else process.env[VARIABLE_PLAFOND] = avant.plafond;
     }
   });
 

@@ -125,7 +125,8 @@ function ssh(c: SshCall): Promise<Ran> {
     let output = '';
     for (const s of [child.stdout!, child.stderr!]) s.on('data', (d: Buffer) => (output += d.toString()));
     if (c.suivre) child.stdout!.on('data', (d: Buffer) => c.suivre!(d.toString()));
-    c.arret?.addEventListener('abort', () => killGroup(pgid));
+    const arreter = () => killGroup(pgid);
+    c.arret?.addEventListener('abort', arreter);
     // Un terminal écrit « \r\n » : la sortie de la porte est celle d'une commande locale.
     const text = () => output.replace(/\r\n/g, '\n');
     // Au délai le ssh local est tué et la porte n'attend pas la fermeture de ses tubes : ce qui tourne encore sur l'hôte est arrêté par le nettoyage (R19).
@@ -140,6 +141,7 @@ function ssh(c: SshCall): Promise<Ran> {
       : undefined;
     child.once('close', (code) => {
       clearTimeout(timer);
+      c.arret?.removeEventListener('abort', arreter); // le numéro du groupe peut resservir
       killGroup(pgid);
       liveSsh.delete(pgid);
       resolveRan({ code: code ?? 1, output: text(), lost: code === 255 });
@@ -187,8 +189,8 @@ interface RemoteGate {
   cache: string;
   /** Une commande de la porte, dans le worktree de l'hôte au sha. */
   run(command: string, timeoutMs: number): Promise<Ran>;
-  /** Surveille l'horloge de l'hôte jusqu'à son arrêt (L1127). */
-  veillerHorloge(): VeilleHorloge;
+  /** Surveille l'horloge de l'hôte jusqu'à son arrêt ; rendue une fois la première mesure reçue (L1127). */
+  veillerHorloge(): Promise<VeilleHorloge>;
   /**
    * Arrête ce qui tourne encore sur l'hôte et y retire le worktree (R10, R19) ; rend la cause si l'hôte n'a pas pu être
    * nettoyé. Synchrone : appelable depuis un signal.
@@ -381,7 +383,7 @@ async function prepare(o: OpenOpts, onWork: (w: Work) => void): Promise<Opened> 
       const pid = `"$R/wt/${id}.${++runs}.pid"`;
       return ssh({ host, env, tty: true, timeoutMs, script: `${w.head}echo $$ > ${pid}; cd ${w.wt} && export CADENCE_TEST_WORKERS=${workers} && exec sh -c ${shq(command)}` });
     },
-    veillerHorloge: () => veilleHote((c) => ssh({ host, env, tty: true, ...c, script: `${w.head}echo $$ > "$R/wt/${id}.${++runs}.pid"; ${c.script}` }), w.wt),
+    veillerHorloge: () => veilleHote((c) => ssh({ host, env, ...c, script: `${w.head}echo $$ > "$R/wt/${id}.${++runs}.pid"; ${c.script}` }), w.wt),
     close: () => cleanupHost(o, w),
   };
   return { ok: true, gate };

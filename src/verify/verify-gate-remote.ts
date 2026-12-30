@@ -69,7 +69,7 @@ export async function tryRemote(
   // Les lignes des étapes sont tenues jusqu'au bout : une connexion perdue en cours de porte la fait rejouer en local,
   // les ✓ de l'hôte ne seraient pas ceux du verdict.
   const lines: string[] = [];
-  const horloge = suivreHorloge(`verify --gate ${short}, hôte ${host}`, gate.veillerHorloge()); // L1127 : l'horloge de l'hôte, pas celle d'ici
+  const horloge = suivreHorloge(`verify --gate ${short}, hôte ${host}`, await gate.veillerHorloge()); // L1127 : l'horloge de l'hôte, pas celle d'ici
   try {
     const { code, summary } = await play(async (cmd) => {
       const r = await gate.run(cmd, timeout);

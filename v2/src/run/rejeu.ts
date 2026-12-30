@@ -9,7 +9,7 @@ import { codeDeSignal, DEJA_REJOUE, ligneSignalRejoue, outilsRejoues, rejouerSur
 import { jouerRejeu, rejeuDeCommandeJouee, rejeuxDesTests, rejouerRouges, WORKERS_REDUITS } from '../../../scripts/rejeu-rouges.mjs';
 import { jouerSousPlafond, lignePlafondAtteint, plafondDuRun } from '../../../scripts/plafond-memoire.mjs'; // la commande et son rejeu dans un scope systemd plafonné
 import { delaiSelonWorkers, ligneWorkers, workersDeLaMachine, type WorkersPorte } from '../../../scripts/workers-charge.mjs'; // les workers de la porte selon la charge
-import { suivreHorloge, type SuiviHorloge, type VeilleHorloge } from '../../../scripts/horloge-machine.mjs'; // L1127 : une horloge qui saute, dite avant les commandes et à côté d'un rouge
+import { suivreHorloge, type VeilleHorloge } from '../../../scripts/horloge-machine.mjs'; // L1127 : une horloge qui saute, dite avant les commandes et à côté d'un rouge
 import { noterDelaiCommandes } from '../../../scripts/etapes-du-run.mjs'; // L1214 : le délai des commandes, noté à l'entrée « porte » (lu par la salle)
 export { lignesRepli, plafondDuRun, plafondMemoireDuDepot, sessionPlafonnee, type Sonde } from '../../../scripts/plafond-memoire.mjs'; // pour run.ts, la session et le lancement sous run.memoryMax
 export { avecMesure } from '../../../scripts/passes-porte-rouge.mjs'; // les commits d'une correction, écrits à côté de la mesure qui les lit
@@ -77,8 +77,7 @@ function lancer(c: string, e: Joueur, out: (l: string) => void, ms: number, work
 /** Une commande de la porte ; en échec (pas un délai dépassé, pas un signal), ses rouges sont rejoués seuls d'abord. `ok` : verte, ou rouge de tests
  * sensibles seulement ; `signal` : tuée par un signal au rejeu aussi, aucune correction (L932). */
 type Jouee = { ok: boolean; sortie: string; stdout: string; signal?: number };
-function jouerCommande(c: string, e: Joueur, out: (l: string) => void, { ms, workers, horloge }: { ms: number; workers: number; horloge: SuiviHorloge }): Jouee {
-  horloge.avant(out);
+function jouerCommande(c: string, e: Joueur, out: (l: string) => void, ms: number, workers: number): Jouee {
   const { r, plafond, memoire, signal } = lancer(c, e, out, ms, workers);
   const stdout = r.stdout ?? '', tout = `${stdout}${r.stderr ?? ''}`;
   noterPlantages(e, outilsRejoues(tout).map((x) => ({ commande: c, ...x }))); // l'analyse a rejoué elle-même un outil tué (scripts/analyse.mjs)
@@ -89,8 +88,7 @@ function jouerCommande(c: string, e: Joueur, out: (l: string) => void, { ms, wor
     return { ok: false, sortie: `$ ${c}\n${tout.slice(-4000)}\n${ligneSignal(c, signal)}`, stdout, signal }; // aucune correction (L932)
   }
   const seul = r.status === null ? { vert: false, dit: '' } : rejeuSeul(e, c, tout, out, memoire);
-  const saut = horloge.rouge(); if (saut) out(saut); // en dernière ligne : scripts/cause-du-run.mjs l'y lit
-  return { ok: seul.vert, sortie: `$ ${c}\n${tout.slice(-4000)}${r.error ? `\n${r.error.message}` : ''}${seul.dit}${saut && `\n${saut}`}`, stdout };
+  return { ok: seul.vert, sortie: `$ ${c}\n${tout.slice(-4000)}${r.error ? `\n${r.error.message}` : ''}${seul.dit}`, stdout };
 }
 
 /** Les commandes de la porte jusqu'à la première rouge (`p`), avec CADENCE_TEST_WORKERS selon la charge lue au départ (`workers`, dit en une ligne) et
@@ -104,8 +102,9 @@ export function jouerCommandes<J extends Joueur>(cmds: string[], e: J, out: (l: 
   const horloge = cmds.length ? suivreHorloge('porte du run', o.horloge?.()) : undefined;
   try {
     for (const c of horloge ? cmds : []) {
-      const r = jouerCommande(c, e, out, { ms: delai, workers: workers.workers, horloge: horloge! });
-      if (!r.ok) return { p: { ok: false, sortie: r.sortie, signal: r.signal }, dites, excuses: excuses() };
+      horloge!.avant(out);
+      const r = jouerCommande(c, e, out, delai, workers.workers), sortie = horloge!.sous(r.sortie, out); // une sortie est gardée à tout rouge : test, signal, plafond, excusé au rejeu
+      if (!r.ok) return { p: { ok: false, sortie, signal: r.signal }, dites, excuses: excuses() };
       dites.push(...lignesARelire(r.stdout));
     }
   } finally { horloge?.fin(); }

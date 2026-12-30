@@ -19,7 +19,7 @@ const DITS_AILLEURS = ['integre', 'fini-sans-integration', 'quota'];
 
 const uneLigne = (s) => s.replace(/\s+/g, ' ').trim();
 const lignes = (t) => String(t ?? '').split('\n').map(uneLigne).filter(Boolean);
-const couper = (s) => (s.length > CAUSE_MAX ? `${s.slice(0, CAUSE_MAX - 1).trimEnd()}…` : s);
+const couper = (s, max = CAUSE_MAX) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
 
 // Revue du 16-12 : la cause prenait la DERNIÈRE ligne du détail, or cadence écrit ses propres lignes autour de la sortie de la commande : le plafond
 // mémoire en 2e ligne, suivi de la fin de la sortie (un test vert était donné pour cause), la consigne de régénération ou la raison du rejeu en dernière.
@@ -45,10 +45,11 @@ function echec(l) {
   return l.at(-1);
 }
 
-/** L1127 : la sortie sans la ligne de l'horloge, la dernière que la porte écrit (après celle du rejeu), et la porte rouge qu'elle fait dire. */
+/** L1127 : la sortie sans la ligne de l'horloge, la dernière que la porte écrit (après celle du rejeu), et ce que la cause ajoute après l'échec : un saut
+ * est vu à côté de tout rouge, une erreur de compilation comprise ; il est un indice, jamais la cause. */
 function sansHorloge(corps) {
   const horloge = ligneHorloge(corps.at(-1) ?? '');
-  return { corps: horloge ? corps.slice(0, -1) : corps, quoi: horloge === 'instable' ? 'porte rouge (horloge de la machine instable)' : 'porte rouge' };
+  return { corps: horloge ? corps.slice(0, -1) : corps, indice: horloge === 'instable' ? ' (vu aussi : horloge de la machine instable)' : '' };
 }
 
 /** La porte rouge : la commande rouge (« $ <commande> », première ligne de la sortie, rejeu.ts) et son échec — la ligne du plafond mémoire ou du signal
@@ -59,14 +60,15 @@ function porteRouge(detail) {
   const l = lignes(stripAnsi(String(detail ?? '')));
   if (!l[0]?.startsWith('$ ')) return l.length ? `porte rouge : ${l[0].replace(/^porte du run : /, '').replace(/ :$/, '')}` : 'porte rouge (sortie vide)';
   const cmd = l[0].slice(2);
-  let { corps, quoi } = sansHorloge(l.slice(1)), fin;
+  const { corps: sortie, indice } = sansHorloge(l.slice(1));
+  let corps = sortie, quoi = 'porte rouge', fin;
   if (PLAFOND.test(corps[0] ?? '')) fin = corps[0].split(' — ')[0];
   else if (signal(corps.at(-1) ?? '')) fin = signal(corps.at(-1));
   else {
     if (CONSIGNE.test(corps.at(-1) ?? '')) { quoi = 'porte rouge (régénération)'; corps = corps.slice(0, -1); } else if (REJEU.test(corps.at(-1) ?? '')) corps = corps.slice(0, -1);
     fin = echec(corps);
   }
-  return `${quoi} sur « ${cmd} »${fin ? ` : ${fin}` : ''}`;
+  return couper(`${quoi} sur « ${cmd} »${fin ? ` : ${fin}` : ''}`, CAUSE_MAX - indice.length) + indice; // l'indice survit à la coupe
 }
 
 /** Une ligne : pourquoi le run `e` s'est arrêté ; undefined tant qu'il travaille (en-cours) ou que son processus est mort sans le dire (interrompu). */

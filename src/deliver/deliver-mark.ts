@@ -2,7 +2,6 @@ import { relative } from 'node:path';
 import { commitPaths } from '../git.js';
 import { PLAN_ACTIONS, planCommitMessage } from '../plan/plan-commit.js';
 import { alreadyDirtyState, commitCommand, committedState, dirtyBefore, planWithDerived } from '../plan/plan-derived.js';
-import { undeliveredPass } from '../plan/recurring.js';
 import type { DeliveredCtx } from './deliver.js';
 
 /**
@@ -10,8 +9,7 @@ import type { DeliveredCtx } from './deliver.js';
  * `plan.deliveredState`), le plan est commité avec les fichiers d'archive modifiés et ses fichiers dérivés (`plan.onWrite`, `plan.files`,
  * `plan.generated`, après `plan.regenerate`). `ids` : les lots cités
  * (lot ou sous-tâche) par la plage de la livraison ; le plan est relu ici, le script du projet a pu fermer des lots depuis le départ.
- * Un lot récurrent dont un passage est clos garde cette livraison en note datée et dans `passed:` (L1290).
- * Un autre lot ouvert, un lot déjà livré, ou dont `plan.transitions` refuse l'état livré n'est pas marqué. Plan en lecture seule : rien n'est écrit.
+ * Un lot ouvert, déjà livré, ou dont `plan.transitions` refuse l'état livré n'est pas marqué. Plan en lecture seule : rien n'est écrit.
  * Une erreur n'en est pas une pour la livraison, déjà faite : elle est dite, jamais levée. Le plan ou ces fichiers déjà modifiés avant
  * l'écriture (le lead y a des modifications que ce commit emporterait, y compris un fichier sous `plan.generated`) : marqué, non commité, le message nomme
  * ces fichiers et dit la commande qui le commite avec ses dérivés. Commité : la ligne nomme les dérivés qui partent avec le plan.
@@ -21,7 +19,7 @@ export function markDelivered(ctx: DeliveredCtx, ids: string[], sha: string): vo
   try {
     const plan = ctx.plan.reloaded();
     const wanted = new Set(ids);
-    const pending = plan.lots().filter((l) => wanted.has(l.id) && ((l.status === 'done' && !l.delivered) || undeliveredPass(l))).map((l) => l.id);
+    const pending = plan.lots().filter((l) => wanted.has(l.id) && l.status === 'done' && !l.delivered).map((l) => l.id);
     const marked = pending.filter((id) => {
       const refused = plan.markDelivered(id, { date: ctx.today, sha });
       if (refused) ctx.err(`deliver : ${id} non marqué livré : ${refused}`);

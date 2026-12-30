@@ -1282,9 +1282,7 @@
 ## Lots récurrents : `every:` (L1290)
 
 - `raf done` d'un lot `every:` clôt un PASSAGE (src/cli/passage.ts → `Plan.closePass`, `resetPass` de src/plan/plan-pass.ts) : retour à `todo`, `last:` au jour, note datée du verdict et de la livraison. Seul `raf drop` arrête.
-- Borne du passage clos : champ `passed: { at, commits? }`. Toute lecture d'un commit ou d'un run d'un lot passe par `commitOfPastPass` / `runOfPastPass` / `runsOfThisPass` (src/plan/recurring.ts) ; `linkCommits(…, passes)` prend `courant` (défaut), `clos` (lots non publiés) ou `tous`. Sans `passed` (relance par `raf todo`, `last:` à la main), le jour de `last` borne aussi les runs. Un nouveau lecteur de lancements ou de runs doit faire de même, sinon le passage d'il y a un mois retient le lot.
+- Borne du passage clos : champ `passed: { at, commits? }`. Toute lecture d'un commit ou d'un run d'un lot passe par `commitOfPastPass` / `runOfPastPass` / `runsOfThisPass` (src/plan/recurring.ts) ; `linkCommits(…, passes)` prend `courant` (défaut), `clos` (lots non publiés) ou `tous`. Un nouveau lecteur de lancements ou de runs doit faire de même, sinon le passage d'il y a un mois retient le lot.
 - Échu et `todo` = tirable comme un autre ; pas échu = `isDormant`, écarté par `nextUp` (src/plan/audit.ts). Ligne ⚠ du tour : src/lead/tour-dus.ts.
-- « Fait » d'un récurrent = `passDone` (gate, issues, non publiés), jamais `status === 'done'`. Livraison : `commitBetweenPasses` (src/plan/audit.ts, `deliveryLots`) et `passed.delivered` (src/deliver/deliver-mark.ts).
-- `lots` du tour `--json` (panneau) : sans aucun récurrent ; l'échu n'est que dans `due`.
 - Moteur : le début d'un run fini vient de `debut` (commande `etat`) ou du lancement qui porte son id ; inconnu, le lot reste retenu (`cadence moteur oublier`).
-- Tests : test/recurrent-l1290.test.ts (plan, CLI), test/recurrent-moteur-l1290.test.ts (moteur, machines), test/recurrent-livraison-l1290.test.ts (livraison, gate, issues, hooks), lot réel L746 dans test/recurrent-commun-l1290.ts.
+- Tests : test/recurrent-l1290.test.ts (plan, CLI), test/recurrent-moteur-l1290.test.ts (moteur, machines), lot réel L746 dans test/recurrent-commun-l1290.ts.

@@ -90,9 +90,8 @@ export interface Lot {
   /**
    * L'instant (ISO, UTC) où `raf done` a clos le dernier passage d'un lot récurrent : un run commencé avant est de ce passage, un commit écrit avant
    * aussi. `commits` : borne plus ancienne pour les commits, quand `--force` a clos le passage avec du travail non relu, qui reste alors à relire.
-   * `delivered` : le sha de la livraison qui contient ce passage.
    */
-  passed?: { at: string; commits?: string; delivered?: string };
+  passed?: { at: string; commits?: string };
   after: string[];
   /**
    * Événement après lequel le lot est à lancer (clé `apres:`) : un lot du plan clos ou une date passée ; tant qu'il ne l'est pas, le lot n'est pas tirable,

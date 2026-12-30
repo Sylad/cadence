@@ -14,7 +14,7 @@ interface Quickwins {
 
 /**
  * Les gains rapides du plan, pour la section « Gains rapides » de `cadence session start` : les lots prêts (`nextUp` : à faire, `after` clos,
- * condition de tirage tenue, ni récurrents en sommeil ni en cours) dont l'estimation tient dans QUICKWIN_MAX ou qui portent `quickwin:`, et à part les prêts
+ * condition de tirage tenue, ni récurrents ni en cours) dont l'estimation tient dans QUICKWIN_MAX ou qui portent `quickwin:`, et à part les prêts
  * sans estimation. `today` : le jour du tirage (RAF_TODAY), qui juge les `apres:` datés.
  */
 export function quickwins(plan: Plan, today?: Day): Quickwins {

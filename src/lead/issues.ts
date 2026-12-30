@@ -5,7 +5,6 @@ import { planLoader } from '../plan/plan-config.js';
 import { gitRoot } from '../git.js';
 import { TITLE_MAX, truncate } from './lead.js';
 import type { Lot } from '../plan/plan.js';
-import { passDone } from '../plan/recurring.js';
 import { hasLot } from '../release/unpublished.js';
 
 /** Au-delà de ce délai, `gh` est tenu pour injoignable : le tour ne l'attend pas. */
@@ -83,12 +82,12 @@ function pendingLine(project: string, pending: { issue: number; lots: string[] }
 
 /**
  * Ce que le tour dit d'une issue ouverte, d'après les lots non abandonnés qui la citent : sa ligne (aucun lot, ou tous publiés : la fermer),
- * les lots finis qui l'attendent encore (tous `done` ou récurrents au passage fait, un au moins non publié), ou null quand un lot la tient encore.
+ * les lots finis qui l'attendent encore (tous `done`, un au moins non publié), ou null quand un lot la tient encore.
  */
 function issueLine(project: string, i: OpenIssue, by: Lot[], published: Set<string>): string | { waiting: string[] } | null {
   const head = `${project} · issue #${i.number} « ${truncate(i.title, TITLE_MAX)} » · ouverte`;
   if (by.length === 0) return `${head}, aucun lot du plan ne la cite`;
-  if (!by.every(passDone)) return null;
+  if (!by.every((l) => l.status === 'done')) return null;
   const waiting = by.filter((l) => !published.has(l.id)).map((l) => l.id);
   if (waiting.length) return { waiting };
   return `${head}, mais ${by.map((l) => l.id).join(', ')} ${by.length > 1 ? 'sont publiés' : 'est publié'} — la fermer : gh issue close ${i.number}`;

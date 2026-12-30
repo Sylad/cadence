@@ -53,6 +53,12 @@ code: 0
         ]
       },
       {
+        "id": "L5",
+        "title": "Lot récurrent",
+        "status": "doing",
+        "after": []
+      },
+      {
         "id": "L6",
         "title": "Écran visible",
         "status": "todo",

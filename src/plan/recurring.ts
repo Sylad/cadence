@@ -1,4 +1,4 @@
-import { diffDays, toDay, type Day } from '../dates.js';
+import { diffDays, type Day } from '../dates.js';
 import type { Commit } from '../git.js';
 import type { Lot } from './plan.js';
 
@@ -34,13 +34,6 @@ export function isDormant(lot: Lot, today: Day): boolean {
   return lot.every !== undefined && lot.status === 'todo' && dueDays(lot, today) < 0;
 }
 
-/** Ce que le hook post-commit dit d'un lot en sommeil : passage clos du jour (rien à refaire), sinon la commande qui note le passage. */
-export function dormantLine(lot: Lot, today: Day, readonly: boolean): string {
-  const said = `raf: ${lot.id} est récurrent (${dueLine(lot, today)})`;
-  if (lot.last !== undefined && lot.last >= today) return `${said}, passage du ${lot.last} fait`;
-  return readonly ? said : `${said} — refait : raf done ${lot.id}`;
-}
-
 /** Les lots récurrents échus et à faire, du plus en retard au moins en retard : ceux que le tour compte en ⚠. */
 export const dueRecurring = (lots: Lot[], today: Day): Lot[] =>
   recurringByDue(lots, today).filter((l) => l.status === 'todo' && !isDormant(l, today));
@@ -60,31 +53,11 @@ export function commitOfPastPass(lot: Passage, c: Pick<Commit, 'day' | 'authored
   return Number.isNaN(written) ? lot.last !== undefined && c.day <= lot.last : written <= until;
 }
 
-/**
- * Un run (ou un lancement du moteur) commencé à `startedAt` est-il d'un passage déjà clos ? Sans `passed` (`last:` posé à la main, récurrence morte
- * relancée), le jour du début suffit, comme pour un commit. Faux quand rien ne dit la fin du passage ou le début du run.
- */
+/** Un run (ou un lancement du moteur) commencé à `startedAt` est-il d'un passage déjà clos ? Faux quand l'un des deux instants manque. */
 export function runOfPastPass(lot: Passage | undefined, startedAt: string | undefined): boolean {
-  const started = Date.parse(startedAt ?? '');
-  if (lot?.every === undefined || Number.isNaN(started)) return false;
-  if (!lot.passed) return lot.last !== undefined && toDay(new Date(started)) <= lot.last;
-  return started <= Date.parse(lot.passed.at);
+  if (lot?.every === undefined || !lot.passed || !startedAt) return false;
+  return Date.parse(startedAt) <= Date.parse(lot.passed.at);
 }
-
-/** Un passage au moins est-il fait ? Vaut `done` pour ce qui attend le lot (gate, publication, issue) : un lot récurrent ne le reste pas (L1290). */
-export const passDone = (lot: Lot): boolean => lot.status === 'done' || (isRecurring(lot) && lot.last !== undefined);
-
-/**
- * Le commit, écrit après la clôture du dernier passage, est-il hors de tout passage ouvert ? Oui avant l'échéance suivante tant que le lot est `todo`,
- * avant son démarrage quand il est `doing` : il se livre comme celui d'un lot `done` ; ensuite c'est le travail du passage à relire.
- */
-export function commitBetweenPasses(lot: Lot, c: Pick<Commit, 'day'>): boolean {
-  if (!isRecurring(lot) || lot.last === undefined) return false;
-  return lot.status === 'todo' ? diffDays(lot.last, c.day) < lot.every! : lot.started !== undefined && c.day < lot.started;
-}
-
-/** Le dernier passage clos n'a pas encore de livraison notée (`passed.delivered`). */
-export const undeliveredPass = (lot: Lot): boolean => isRecurring(lot) && lot.passed !== undefined && lot.passed.delivered === undefined;
 
 /** `runs` sans ceux d'un passage clos de leur lot : un run intégré il y a un mois ne dit rien du passage à faire. */
 export function runsOfThisPass<R extends { debut?: string }>(runs: Map<string, R>, lots: (Passage & { id: string })[]): Map<string, R> {

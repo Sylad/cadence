@@ -15,7 +15,7 @@ import { findAcceptation } from '../acceptation/accept.js';
 import { reglesDuLotPourBrief } from '../acceptation/accept-regles.js';
 import { gapMessage, lotDocSyncGaps } from '../docsync/docsync.js';
 import { type Entry, loadEntries, newsIssues, PUBLIC_TITLE_DEFAULT, publicTitleTooLong, reusedNewsTitle } from '../news/news.js';
-import { commitBetweenPasses, isDormant, isRecurring, passDone } from './recurring.js';
+import { isDormant, isRecurring } from './recurring.js';
 import { resourceIssues } from './resources.js';
 import { windowIssues } from './plan-window.js';
 import { isFragmentPath } from '../news/changelog-fragments.js';
@@ -367,7 +367,7 @@ interface DeliveryLot {
 
 /**
  * Les lots dont les commits de travail sont dans l'histoire de `sha` après `base` (toute l'histoire sans `base`), avec
- * leur état de livraison : `done`, passage clos d'un lot récurrent et abandonné ne bloquent pas ; un lot « prêt » (son verdict de revue, conforme,
+ * leur état de livraison : `done` et abandonné ne bloquent pas ; un lot « prêt » (son verdict de revue, conforme,
  * couvre tous ses commits) non plus ; un lot à faire ou en cours, non relu ou relu avant des commits postérieurs,
  * bloque — sauf dans un plan en lecture seule sans revue, où il se livre, marqué `unchecked`. Un commit qui cite un lot
  * que le plan ne connaît pas (clos et archivé, ou inconnu) n'en fait pas un lot.
@@ -378,12 +378,7 @@ export function deliveryLots(plan: Plan, root: string, sha: string, base: string
   // La même règle que le hook pre-push : un commit qui ne touche que le plan, `.cadence/` (registre des demandes) et les sorties de `plan.onWrite`
   // n'est pas du travail du lot qu'il cite (sinon un commit de plan qui cite un autre lot bloquerait la livraison de ce lot).
   const work = (commits: Commit[]) => workCommits(plan, root, commits).filter((c) => !isPlanSideOnly(c.sha, plan, root));
-  return plan.lots().flatMap((l) => {
-    const commits = work(byLot.get(l.id) ?? []);
-    if (commits.length === 0) return [];
-    const closed = commits.every((c) => commitBetweenPasses(l, c));
-    return [{ id: l.id, title: l.title, ...(closed ? { blocking: false, state: `passage du ${l.last} terminé` } : deliveryState(plan, root, l, sha)) }];
-  });
+  return plan.lots().filter((l) => work(byLot.get(l.id) ?? []).length > 0).map((l) => ({ id: l.id, title: l.title, ...deliveryState(plan, root, l, sha) }));
 }
 
 /** L'état de livraison d'un lot qui a du travail sous `sha` (cf. deliveryLots). */
@@ -461,7 +456,7 @@ function reviewIssues(plan: Plan, root: string, byLot: Map<string, Commit[]>): {
     }));
 }
 
-/** Avancement de la condition de tirage d'un lot ; `undefined` sans champ `gate`. Le compte porte sur tous les lots du plan ; un récurrent compte dès son premier passage fait. */
+/** Avancement de la condition de tirage d'un lot ; `undefined` sans champ `gate`. Le compte porte sur tous les lots du plan, récurrents compris. */
 interface GateProgress {
   count: number;
   n: number;
@@ -473,7 +468,7 @@ export function gateProgress(all: Lot[], lot: Lot): GateProgress | undefined {
   const g = lot.gate;
   if (!g) return undefined;
   if (g.invalid) return { count: 0, n: 0, label: '', met: false };
-  const count = all.filter((l) => passDone(l) && (g.criterion === 'spec' ? l.spec === true : l.screen === 'page')).length;
+  const count = all.filter((l) => l.status === 'done' && (g.criterion === 'spec' ? l.spec === true : l.screen === 'page')).length;
   return { count, n: g.count, label: g.criterion === 'spec' ? 'spec: true' : 'screen: page', met: count >= g.count };
 }
 

@@ -6,7 +6,7 @@ import { tempDir } from './helpers.js';
 
 describe('L298 — délai des étapes d’écriture', () => {
 
-  describe('prolongation tant que la session commite', () => {
+  describe.concurrent('prolongation tant que la session commite', () => {
     const slow = (dir: string): string => {
       const bin = join(dir, 'fake-claude.sh');
       writeFileSync(bin, `#!/bin/sh\nsleep 60\n`, { mode: 0o755 });

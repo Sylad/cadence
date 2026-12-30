@@ -42,7 +42,7 @@ async function jouer(d: string, argv: string[], sortie = dossierTemp('ecran-revu
   return { code, texte: lignes.join('\n'), lignes, sortie };
 }
 
-describe('M1 — un Chrome joint par CDP qui rate sa capture : reprise en SwiftShader', () => {
+describe.concurrent('M1 — un Chrome joint par CDP qui rate sa capture : reprise en SwiftShader', () => {
   it('l\'app hors de vue du Chrome joint (tunnel, WSL ↔ Windows) : reprise en SwiftShader, code 0, le Chrome écarté nommé avec sa raison', async () => {
     const { d, pw } = factice({ cdp: { gl: 'ANGLE (NVIDIA)', pages: ['goto'] }, lance: { gl: 'SwiftShader', pages: [] } });
     const r = await jouer(d, ['--cdp', CDP]);
@@ -248,7 +248,7 @@ const lancer = async (args: string[]): Promise<Nav | null> => {
 const sonde = await lancer(ARGS_WEBGL);
 await sonde?.close();
 
-describe.skipIf(!sonde)('revue L1086 — navigateur réel', () => {
+describe.concurrent.skipIf(!sonde)('revue L1086 — navigateur réel', () => {
   const recette = async (argv: string[]) => {
     const lignes: string[] = [];
     const code = await main(['--commande', `node ${join(FIX, 'serveur.mjs')} {{PORT}}`, '--url', 'http://127.0.0.1:{{PORT}}/', '--largeurs', '800', '--pause', '300',

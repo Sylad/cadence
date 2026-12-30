@@ -66,7 +66,7 @@ describe('banc détaché sur mini-blue (L901)', () => {
     })) { mkdirSync(join(racine, f, '..'), { recursive: true }); writeFileSync(join(racine, f), c); }
     mkdirSync(join(t, 'echange')); // transport local : le dossier d'échange présent, c'est mini-blue joignable
     const env = { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: join(t, 'echange'), BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mini-blue'),
-      BENCH_ROOT: racine, BANC_MB_PAS: '1', SHA_ATTENDU: sha, BIGBLUE, BASE_SOURCE: base };
+      BENCH_ROOT: racine, BANC_MB_PAS: '0.1', BANC_MB_MARGE_S: '0.05', SHA_ATTENDU: sha, BIGBLUE, BASE_SOURCE: base };
     const sh = (...a: string[]) => spawnSync('bash', [SCRIPT, ...a], { env, encoding: 'utf8', timeout: 60_000 });
 
     const debut = Date.now();
@@ -112,7 +112,7 @@ describe('banc détaché sur mini-blue (L901)', () => {
       const depot = join(t, 'cadence'), racine = join(t, 'bench-cadence');
       depotGit(depot, { 'v2/src/a.ts': '\n', 'v2/briefs/b.md': '\n', ...fichiers });
       mkdirSync(racine); writeFileSync(join(racine, 'bras.yaml'), 'A: {}\n'); mkdirSync(join(t, 'echange'));
-      const env = { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: join(t, 'echange'), BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mb'), BENCH_ROOT: racine, BANC_MB_PAS: '1', ...avecClaudeFactice(t) };
+      const env = { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: join(t, 'echange'), BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mb'), BENCH_ROOT: racine, BANC_MB_PAS: '0.1', BANC_MB_MARGE_S: '0.05', ...avecClaudeFactice(t) };
       const sh = (...a: string[]) => spawnSync('bash', [SCRIPT, ...a], { env, encoding: 'utf8', timeout: 60_000 });
       const lance = () => {
         const l = sh('lance', '--depot', depot, '--sans-construction', '--commande', 'true', 'court');
@@ -144,7 +144,7 @@ describe('banc détaché sur mini-blue (L901)', () => {
     const depot = join(t, 'cadence'), racine = join(t, 'bench-cadence');
     depotGit(depot, { 'v2/src/a.ts': '\n', 'v2/briefs/b.md': '\n' });
     mkdirSync(racine); writeFileSync(join(racine, 'bras.yaml'), 'A: {}\n'); mkdirSync(join(t, 'echange'));
-    const env = { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: join(t, 'echange'), BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mb'), BENCH_ROOT: racine, BANC_MB_PAS: '1', ...avecClaudeFactice(t) };
+    const env = { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: join(t, 'echange'), BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mb'), BENCH_ROOT: racine, BANC_MB_PAS: '0.1', BANC_MB_MARGE_S: '0.05', ...avecClaudeFactice(t) };
     const sh = (...a: string[]) => spawnSync('bash', [SCRIPT, ...a], { env, encoding: 'utf8', timeout: 60_000 });
     expect(sh('lance', '--depot', depot, '--sans-construction', '--commande', 'echo bench refusé >&2; exit 2', 'mecanique').status).toBe(0);
     const a = sh('attendre');
@@ -160,7 +160,7 @@ describe('banc détaché sur mini-blue (L901)', () => {
     const depot = join(t, 'cadence'), racine = join(t, 'bench-cadence');
     depotGit(depot, { 'v2/src/a.ts': '\n', 'v2/briefs/b.md': '\n' }); // ni package.json ni lock : npm ci échoue là-bas
     mkdirSync(racine); writeFileSync(join(racine, 'bras.yaml'), 'A: {}\n'); mkdirSync(join(t, 'echange'));
-    const env = { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: join(t, 'echange'), BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mb'), BENCH_ROOT: racine, BANC_MB_PAS: '1', ...avecClaudeFactice(t) };
+    const env = { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: join(t, 'echange'), BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mb'), BENCH_ROOT: racine, BANC_MB_PAS: '0.1', BANC_MB_MARGE_S: '0.05', ...avecClaudeFactice(t) };
     const sh = (...a: string[]) => spawnSync('bash', [SCRIPT, ...a], { env, encoding: 'utf8', timeout: 60_000 });
     expect(sh('lance', '--depot', depot, 'court').status).toBe(0);
     const a = sh('attendre');
@@ -182,7 +182,7 @@ describe('banc détaché sur mini-blue (L901)', () => {
     const depot = join(t, 'cadence'), racine = join(t, 'bench-cadence');
     depotGit(depot, { 'v2/src/a.ts': '\n', 'v2/briefs/b.md': '\n' });
     mkdirSync(racine); writeFileSync(join(racine, 'bras.yaml'), 'A: {}\n'); mkdirSync(join(t, 'echange'));
-    const env = { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: join(t, 'echange'), BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mb'), BENCH_ROOT: racine, BANC_MB_PAS: '1', ...avecClaudeFactice(t), ...extra };
+    const env = { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: join(t, 'echange'), BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mb'), BENCH_ROOT: racine, BANC_MB_PAS: '0.1', BANC_MB_MARGE_S: '0.05', ...avecClaudeFactice(t), ...extra };
     const sh = (...a: string[]) => spawnSync('bash', [SCRIPT, ...a], { env, encoding: 'utf8', timeout: 60_000 });
     return { t, depot, racine, sh };
   };
@@ -310,6 +310,7 @@ describe('banc détaché sur mini-blue (L901)', () => {
     const avant = Date.now();
     expect(sh('lance', '--depot', depot, '--sans-construction', '--commande', ecrit, 'complet').status).toBe(0);
     expect(sh('attendre').stdout).toContain('fini rc=0');
+    const finA = Date.now();
     const lignes = readFileSync(join(racine, 'premier-rouge.jsonl'), 'utf8').trim().split('\n').map((x) => JSON.parse(x) as { lancement?: string; cause?: string });
     expect(lignes).toHaveLength(2); // la locale, puis la dernière de là-bas seulement
     expect(lignes[0]).toEqual({ locale: 1 });
@@ -318,6 +319,7 @@ describe('banc détaché sur mini-blue (L901)', () => {
     const lance = Date.parse(lignes[1].lancement ?? '');
     expect(lance).toBeGreaterThanOrEqual(Math.floor(avant / 1000) * 1000); // l'heure de lance ici, pas une valeur vide ou figée
     expect(lance).toBeLessThanOrEqual(Date.now());
+    while (Math.floor(Date.now() / 1000) === Math.floor(finA / 1000)) spawnSync('sleep', ['0.05']); // un job porte sa seconde de lancement : jamais deux dans la même
     // un banc suivant qui n'écrit pas de ligne : rien ne revient (l'ancienne ligne de là-bas, antérieure à son début, reste là-bas)
     expect(sh('lance', '--depot', depot, '--sans-construction', '--commande', 'echo vert', 'complet').status).toBe(0);
     expect(sh('attendre').stdout).toContain('fini rc=0');

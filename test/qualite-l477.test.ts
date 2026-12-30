@@ -526,7 +526,7 @@ describe('L477 — --migrer et la porte', () => {
 });
 
 /** Un dépôt git réel : tout ce qui touche git (lireRef, git show, fichier non suivi, renommage, CLI). */
-describe('L477 — dépôt réel', () => {
+describe.concurrent('L477 — dépôt réel', () => {
   // L1000 : ces tests lancent les vrais outils ; leur délai est compté en mesures (helpers.ts), R6 en faisait 5 et dépassait 30 s sous charge
   const PAR_MESURE_MS = PAR_MESURE_QUALITE_MS;
   // L1000 : la CLI et la mesure tournent dans des processus attendus sans bloquer le worker (helpers.ts, lancer)

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { appliquer, BASELINE, comparer, lireDirectives, lireEslint, lireJscpd, lireKnip, lireRef } from '../scripts/qualite.mjs';
+import { LIGNE_TEST_DE_LOT } from '../scripts/tests-de-lot.mjs';
 import { separer } from './cliquet-ci.js';
 import { cleanupTempDirs, mesurerHors, PAR_MESURE_QUALITE_MS, qualiteCli, tempDir } from './helpers.js';
 
@@ -201,10 +202,17 @@ describe('L462 — la base ne peut pas remonter par rapport au point de départ 
     git('switch', '-q', '-c', 'lot');
     // src/cli.ts est une entrée de knip : c'est un fichier que personne n'importe qui est du code mort
     writeFileSync(join(dir, 'src/mort.ts'), `${corps}\nexport const mort = 1;\n`);
+    // L1294 : un fichier de test neuf au nom d'un lot du plan est dit sur la sortie de la porte, une fois, sans en changer le code
+    mkdirSync(join(dir, '.cadence')); mkdirSync(join(dir, 'test'));
+    writeFileSync(join(dir, '.cadence/raf.yaml'), 'lots:\n  - id: L462\n    title: qualité\n    status: wip\n');
+    writeFileSync(join(dir, 'test/qualite-l462.test.ts'), '// test\n');
+    git('add', '.cadence', 'test');
+    git('commit', '-q', '-m', 'lot');
     const qualite = (...args: string[]) => qualiteCli(dir, args);
     const d = await qualite('--contre', 'main');
     expect(d.stderr).toContain('knip|src/mort.ts|files');
     expect(d.status).toBe(1);
+    expect(d.stdout.split('\n').filter((l) => l.startsWith(LIGNE_TEST_DE_LOT))).toHaveLength(1);
     // la « réparation » : réécrire la base à la mesure du lot
     rmSync(join(dir, BASELINE));
     expect((await qualite('--init')).status).toBe(0);

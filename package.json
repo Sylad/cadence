@@ -165,6 +165,8 @@
     "scripts/lot-de-config.d.mts",
     "scripts/contenu-code.mjs",
     "scripts/contenu-code.d.mts",
+    "scripts/tests-de-lot.mjs",
+    "scripts/tests-de-lot.d.mts",
     "scripts/verdicts-porte.mjs",
     "scripts/verdicts-porte.d.mts",
     "scripts/porte-du-run.mjs",

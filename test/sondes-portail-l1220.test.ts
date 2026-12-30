@@ -7,9 +7,9 @@ import { writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import { classerOuverture, codeSortie, DEFAUTS, formater, lancerNavigateur, lireEtatSession, sonder, type Rapport } from '../scripts/sondes-interaction.mjs';
+import { classerOuverture, codeSortie, DEFAUTS, formater, lireEtatSession, type Rapport } from '../scripts/sondes-interaction.mjs';
 import { tempDir } from './helpers.js';
-import { sousTempDir } from './sondes-tmp-l778.js';
+import { reserveDeNavigateurs } from './sondes-reserve.js';
 
 describe('L1220 — classerOuverture : une requête qui route vers la connexion, sans mot de passe', () => {
   it('la preuve rejouée : ?action=login est une connexion (code 3), ?login=success reste la même page (code 0)', () => {
@@ -96,21 +96,21 @@ const session = (nom: string, valeur: string) => {
   return { etatSession: etat, session: resume };
 };
 
-const { rendu: lance } = await sousTempDir(() => lancerNavigateur(process.env, process.cwd()));
+const lance = await reserveDeNavigateurs();
 afterAll(async () => { await lance?.fermer(); });
 const noms = (r: Rapport) => r.controles.map((c) => c.nom);
 
 describe.skipIf(!lance)('L1220 — le portail rejoué (navigateur réel, serveur local)', () => {
-  it('session expirée : redirigé vers ?action=login qui demande l\'adresse : page de connexion, passe partielle (code 3)', async () => {
-    const r = await sonder(lance!.navigateur, `${base}/index.php`, { ...RAPIDE, ...session('perime.json', 'perime') }, []);
+  it.concurrent('session expirée : redirigé vers ?action=login qui demande l\'adresse : page de connexion, passe partielle (code 3)', async () => {
+    const r = await lance!.sonder(`${base}/index.php`, { ...RAPIDE, ...session('perime.json', 'perime') }, []);
     expect(noms(r)).toEqual(['Se souvenir de moi']);
     expect(r.redirections).toEqual([{ vers: `${base}/index.php?action=login`, fois: 1, connexion: true }]);
     expect(codeSortie(r)).toBe(3);
     expect(formater(r)).toContain(`page ouverte sur ${base}/index.php?action=login et non sur ${base}/index.php (1 ouverture(s) sur 1), une page de connexion — session de --storage-state refusée ou expirée ?`);
   }, 60000);
 
-  it('contre-épreuve : la session valide reste sur la page : code 0, aucune redirection', async () => {
-    const r = await sonder(lance!.navigateur, `${base}/index.php`, { ...RAPIDE, ...session('valide.json', JETON) }, []);
+  it.concurrent('contre-épreuve : la session valide reste sur la page : code 0, aucune redirection', async () => {
+    const r = await lance!.sonder(`${base}/index.php`, { ...RAPIDE, ...session('valide.json', JETON) }, []);
     expect(noms(r)).toEqual(['Filtre connecté']);
     expect(r.redirections).toEqual([]);
     expect(codeSortie(r)).toBe(0);

@@ -4,6 +4,7 @@ export function commandesNommees(repo: string, porte: { valeur?: unknown; sansMa
 export function testsTouchesDuBrief(repo: string): string | null;
 export const OUTILS_PERMIS: string[];
 export const DOC_ANALYSE: string;
+export const PLACE_DES_TESTS: string;
 export function leverPourCadence(brief: string, o?: { specCheck?: boolean; analyse?: boolean; porteRapide?: string | null }): string;
 export function analyseCitee(repo: string, demande: string, lot?: string): boolean;
 export function consigneAnalyse(repo: string, demande: string, lot: string | undefined, declare: boolean): { texte: string; nomme: boolean; piece?: string };

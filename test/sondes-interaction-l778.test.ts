@@ -4,12 +4,13 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { cheminsPlaywright, codeSortie, essaisDeLancement, constatsClic, DEFAUTS, formater, lancerNavigateur, lireOptions, lireParcours, main, nonMesures, sonder, tousLesConstats, type Rapport } from '../scripts/sondes-interaction.mjs';
+import { cheminsPlaywright, codeSortie, essaisDeLancement, constatsClic, DEFAUTS, formater, lireOptions, lireParcours, main, nonMesures, sonder, tousLesConstats, type Rapport } from '../scripts/sondes-interaction.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { gardeDe } from '../scripts/sondes-garde.mjs';
 import { serveurSondes } from './sondes-serveur-l778.js';
 import { entreeDuLot } from './changelog-section.js';
+import { reserveDeNavigateurs } from './sondes-reserve.js';
 import { sousTempDir } from './sondes-tmp-l778.js';
 import { ENTETES_LARGE, essaiLarge, essaiMinimal, essaiPrudent } from './sondes-essais-r3-l778.js';
 
@@ -129,14 +130,12 @@ describe('L778 — options et recherche de Playwright', () => {
   });
 });
 
-const { rendu: lance } = await sousTempDir(() => lancerNavigateur(process.env, process.cwd()));
+const lance = await reserveDeNavigateurs();
 afterAll(async () => { await lance?.fermer(); });
 
 describe.skipIf(!lance)('L778 — sondes jouées sur des pages de test locales (navigateur réel)', () => {
-  const nav = () => lance!.navigateur;
-
-  it('la liste qui saute : chaque case cochée saute d\'une ligne, au clic et au retour, et la cause est au-dessus', async () => {
-    const r = await sonder(nav(), page('saute'), RAPIDE, []);
+  it.concurrent('la liste qui saute : chaque case cochée saute d\'une ligne, au clic et au retour, et la cause est au-dessus', async () => {
+    const r = await lance!.sonder(page('saute'), RAPIDE, []);
     const sauts = tousLesConstats(r).filter((k) => k.type === 'saut');
     expect(r.controles.length).toBe(3); // 3 par liste au plus
     expect(sauts.length).toBe(6);
@@ -144,23 +143,23 @@ describe.skipIf(!lance)('L778 — sondes jouées sur des pages de test locales (
     expect(r.controles[0]!.mesure.regions?.dessus?.texte).toContain('Active : a');
   });
 
-  it('la liste stable : 0 px pour chaque case, aucun constat, la région changée est en dessous', async () => {
-    const r = await sonder(nav(), page('stable'), RAPIDE, []);
+  it.concurrent('la liste stable : 0 px pour chaque case, aucun constat, la région changée est en dessous', async () => {
+    const r = await lance!.sonder(page('stable'), RAPIDE, []);
     expect(r.controles.length).toBe(3);
     for (const c of r.controles) expect(c.mesure.sautMax).toBe(0);
     expect(tousLesConstats(r)).toEqual([]);
     expect(r.controles[0]!.mesure.regions?.proche?.cote).toBe('en dessous');
   });
 
-  it('un parcours déclaré joue les mêmes sondes : 3 cases voisines cochées, 3 sauts', async () => {
+  it.concurrent('un parcours déclaré joue les mêmes sondes : 3 cases voisines cochées, 3 sauts', async () => {
     const parcours = lireParcours('## /p\nparcours: cocher 3 couches voisines → cliquer #couches input ×3', '/p');
-    const r = await sonder(nav(), page('saute'), { ...RAPIDE, sansBalayage: true }, parcours);
+    const r = await lance!.sonder(page('saute'), { ...RAPIDE, sansBalayage: true }, parcours);
     expect(r.controles).toEqual([]);
     expect(r.parcours[0]!.pas.map((s) => s.constats.map((k) => k.type))).toEqual([['saut'], ['saut'], ['saut']]);
   });
 
-  it('dialogues : le bon porte le focus et se ferme par Échap, le mauvais fait deux constats', async () => {
-    const r = await sonder(nav(), page('dialogues'), RAPIDE, []);
+  it.concurrent('dialogues : le bon porte le focus et se ferme par Échap, le mauvais fait deux constats', async () => {
+    const r = await lance!.sonder(page('dialogues'), RAPIDE, []);
     const bon = r.controles.find((c) => c.nom === 'Détails bons')!;
     const mauvais = r.controles.find((c) => c.nom === 'Détails mauvais')!;
     expect(bon.mesure.dialogue?.focusDedans).toBe(true);
@@ -169,29 +168,28 @@ describe.skipIf(!lance)('L778 — sondes jouées sur des pages de test locales (
     expect(mauvais.constats.map((k) => k.type)).toEqual(['focus', 'echap']);
   });
 
-  it('un contrôle couvert par un autre élément n\'est pas retenu ; un parcours qui en demande plus qu\'il n\'y en a le dit', async () => {
+  it.concurrent('un contrôle couvert par un autre élément n\'est pas retenu ; un parcours qui en demande plus qu\'il n\'y en a le dit', async () => {
     const parcours = lireParcours('## /c\nparcours: trois cases → cliquer #liste input ×3', '/c');
-    const r = await sonder(nav(), page('couvert'), RAPIDE, parcours);
+    const r = await lance!.sonder(page('couvert'), RAPIDE, parcours);
     expect(r.controles.map((c) => c.nom)).toEqual(['Découverte']);
     expect(nonMesures(r).some((m) => m.includes('pour 3 attendu(s)'))).toBe(true);
     expect(nonMesures(r)).toContain('« Sous le voile » — couvert par un autre élément à cette taille de vue : non mesurable');
   });
 
-  it('défilement subi au repos : le fil qui défile seul est vu ; la page stable n\'en a pas', async () => {
-    const r = await sonder(nav(), page('defile'), RAPIDE, []);
+  it.concurrent('défilement subi au repos : le fil qui défile seul est vu ; la page stable n\'en a pas', async () => {
+    const r = await lance!.sonder(page('defile'), RAPIDE, []);
     expect(r.repos).toEqual([{ cible: 'div#fil', dx: 0, dy: 160 }]);
-    expect((await sonder(nav(), page('stable'), { ...RAPIDE, sansBalayage: true }, [])).repos).toEqual([]);
+    expect((await lance!.sonder(page('stable'), { ...RAPIDE, sansBalayage: true }, [])).repos).toEqual([]);
   });
 });
 
 describe.skipIf(!lance)('L778 revue r1 — lecture seule, navigation, rien de mesuré, élément remplacé (navigateur réel)', () => {
-  const nav = () => lance!.navigateur;
   const dossier = join(import.meta.dirname, 'fixtures', 'sondes');
 
-  it('aucune écriture n\'atteint le serveur (WebSocket, fetch, XHR, balise, formulaire POST, WebRTC) ; chaque tentative est comptée et signalée', async () => {
+  it.concurrent('aucune écriture n\'atteint le serveur (WebSocket, fetch, XHR, balise, formulaire POST, WebRTC) ; chaque tentative est comptée et signalée', async () => {
     const srv = await serveurSondes(dossier);
     try {
-      const r = await sonder(nav(), `${srv.url}/ecritures.html`, RAPIDE, []);
+      const r = await lance!.sonder(`${srv.url}/ecritures.html`, RAPIDE, []);
       expect(srv.recu.connexions).toBeGreaterThan(0); // la page a bien ouvert sa socket : la lecture passe
       expect(srv.recu.websocket).toEqual([]);
       expect(srv.recu.http.filter((l) => !l.startsWith('GET '))).toEqual([]);
@@ -213,7 +211,7 @@ describe.skipIf(!lance)('L778 revue r1 — lecture seule, navigation, rien de me
   });
 
   it('un bouton qui navigue par script : noté « navigue », page rouverte, la suite mesurée, code 0 et pas 1', async () => {
-    const r = await sonder(nav(), page('navigue'), RAPIDE, []);
+    const r = await lance!.sonder(page('navigue'), RAPIDE, []);
     const [ouvrir, voir, option] = r.controles;
     expect(ouvrir!.mesure).toMatchObject({ navigation: true });
     expect(ouvrir!.mesure.vers).toContain('autre.html');
@@ -226,16 +224,16 @@ describe.skipIf(!lance)('L778 revue r1 — lecture seule, navigation, rien de me
     expect(code).toBe(0);
   });
 
-  it('tout est couvert : 0 clic mesuré, les couverts sont nommés, code 4', async () => {
-    const r = await sonder(nav(), page('tout-couvert'), RAPIDE, []);
+  it.concurrent('tout est couvert : 0 clic mesuré, les couverts sont nommés, code 4', async () => {
+    const r = await lance!.sonder(page('tout-couvert'), RAPIDE, []);
     expect(r.controles).toEqual([]);
     expect(r.couverts!.map((c) => c.nom)).toEqual(['Couche A', 'Couche B']);
     expect(formater(r)).not.toContain('aucun constat');
     expect(codeSortie(r)).toBe(4);
   });
 
-  it('un élément remplacé par le clic est suivi par son équivalent : le saut de la liste reconstruite est vu', async () => {
-    const r = await sonder(nav(), page('remplace'), RAPIDE, []);
+  it.concurrent('un élément remplacé par le clic est suivi par son équivalent : le saut de la liste reconstruite est vu', async () => {
+    const r = await lance!.sonder(page('remplace'), RAPIDE, []);
     const [c] = r.controles;
     expect(c!.mesure.remplace).toBe(true);
     expect(c!.constats.filter((k) => k.type === 'saut').length).toBe(2); // au clic et au retour : l'équivalent est remis
@@ -243,8 +241,8 @@ describe.skipIf(!lance)('L778 revue r1 — lecture seule, navigation, rien de me
     expect(codeSortie(r)).toBe(1);
   });
 
-  it('un élément remplacé sans équivalent unique est non mesurable, jamais un saut nul', async () => {
-    const r = await sonder(nav(), page('remplace-perdu'), RAPIDE, []);
+  it.concurrent('un élément remplacé sans équivalent unique est non mesurable, jamais un saut nul', async () => {
+    const r = await lance!.sonder(page('remplace-perdu'), RAPIDE, []);
     const [c] = r.controles;
     expect(c!.mesure.nonMesure).toMatch(/remplacé par le clic.*2 équivalent/);
     expect(c!.constats).toEqual([]);
@@ -289,10 +287,10 @@ describe.skipIf(!lance)('L778 revue r2 — workers dédiés, partagés, module e
   const dossier = join(import.meta.dirname, 'fixtures', 'sondes');
 
   // Revue r3 : le SharedWorker de la page n'est plus « gardé » (il écrivait encore) : son constructeur est retiré, il ne démarre pas, le bouton « y » n'a plus rien à écrire.
-  it('l\'essai du relecteur : POST et ws.send depuis Worker, worker module, worker blob et worker qui garde les natives : rien n\'est reçu ; le SharedWorker ne démarre pas', async () => {
+  it.concurrent('l\'essai du relecteur : POST et ws.send depuis Worker, worker module, worker blob et worker qui garde les natives : rien n\'est reçu ; le SharedWorker ne démarre pas', async () => {
     const srv = await serveurSondes(dossier);
     try {
-      const r = await sonder(lance!.navigateur, `${srv.url}/workers.html`, { ...RAPIDE, parListe: 6, charge: 600 }, []);
+      const r = await lance!.sonder(`${srv.url}/workers.html`, { ...RAPIDE, parListe: 6, charge: 600 }, []);
       expect(srv.recu.connexions).toBeGreaterThanOrEqual(4); // chaque Worker dédié a ouvert sa socket : la lecture passe
       expect(srv.recu.http.filter((l) => !l.startsWith('GET '))).toEqual([]);
       expect(srv.recu.websocket).toEqual([]);
@@ -315,7 +313,7 @@ describe.skipIf(!lance)('L778 revue r2 — workers dédiés, partagés, module e
   });
 
   it('sans garde (navigateur lancé sans port de débogage), rien n\'est sondé', async () => {
-    const pw = createRequire(join(lance!.chemin, 'package.json'))(lance!.chemin);
+    const pw = createRequire(join(lance!.premier.chemin, 'package.json'))(lance!.premier.chemin);
     // Correctif de publication : Chromium lancé hors de lancerNavigateur prend ses dossiers (artefacts, profil) dans un tempDir(), jamais dans la racine temporaire de la suite.
     // L1301 : le test joue sous une racine temporaire à lui ; dans celle de la suite, le Chromium d'un autre fichier de tests faisait bouger la liste.
     const playwrightDans = (d: string) => readdirSync(d).filter((n) => n.startsWith('playwright')).sort();
@@ -395,7 +393,7 @@ describe.skipIf(!lance)('L778 revue r3 — les deux essais du relecteur rejoués
   it('essai minimal (exp3/run2.mjs) : ni « SHARED DELETE NATIF » ni « PAGE STREAM DELETE » ; le SharedWorker ne démarre pas, le rapport le dit', async () => {
     const srv = await serveurSondes(dossier, essaiMinimal());
     try {
-      const r = await sonder(lance!.navigateur, `${srv.url}/p.html`, ESSAI, []);
+      const r = await lance!.sonder(`${srv.url}/p.html`, ESSAI, []);
       expect(srv.recu.websocket).toEqual([]);
       expect(ecrits(srv.recu.http)).toEqual([]);
       expect(srv.recu.http.filter((l) => /\/(shared|sw)\.js/.test(l))).toEqual([]); // ni le SharedWorker ni le service worker n'ont été chargés
@@ -425,7 +423,7 @@ describe.skipIf(!lance)('L778 revue r3 — les deux essais du relecteur rejoués
     for (let essai = 1; ; essai++) {
       const srv = await serveurSondes(dossier, essaiPrudent());
       try {
-        const r = await sonder(lance!.navigateur, `${srv.url}/p.html`, ESSAI, []);
+        const r = await lance!.sonder(`${srv.url}/p.html`, ESSAI, []);
         const vus = rapports(srv.recu.http);
         if (essai === POPUP_ESSAIS || !vus.includes('popup.SharedWorker=bloque')) return { srv, r };
         expect(srv.recu.websocket).toEqual([]);
@@ -464,7 +462,7 @@ describe.skipIf(!lance)('L778 revue r3 — les deux essais du relecteur rejoués
   it('essai large (exp3/run.mjs) : page, 4 sortes d\'iframe, popup, Workers de toute sorte, SharedWorker, service worker, ping, formulaire, CSP : rien n\'est reçu', async () => {
     const srv = await serveurSondes(dossier, essaiLarge(), ENTETES_LARGE);
     try {
-      const r = await sonder(lance!.navigateur, `${srv.url}/p.html`, ESSAI, []);
+      const r = await lance!.sonder(`${srv.url}/p.html`, ESSAI, []);
       expect(srv.recu.websocket).toEqual([]); // r3 : 31 messages reçus
       expect(ecrits(srv.recu.http)).toEqual([]);
       expect(srv.recu.connexions).toBeGreaterThan(10); // page, iframes et Workers dédiés ont ouvert leur socket : la lecture passe

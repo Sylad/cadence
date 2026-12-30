@@ -44,6 +44,26 @@ describe('L1273 : un dossier de tempDir() vit le temps de ce qui l’a créé', 
   });
 });
 
+// L1294 : vécu sur qualite-l477 passé en concurrence (« ENOENT … uv_cwd ») : le dossier créé après un `await` était accroché au dernier cas démarré.
+describe.concurrent('L1294 : entre cas concurrents, la fin de l’un n’efface pas le dossier de l’autre', () => {
+  const rendezVous = () => { let ouvrir = () => {}; const p = new Promise<void>((ok) => { ouvrir = ok; }); return { p, ouvrir }; };
+  const secondParti = rendezVous(), dossierCree = rendezVous(), secondFini = rendezVous();
+
+  it('le dossier créé pendant que le second cas tourne survit à la fin de ce second cas', async () => {
+    await secondParti.p;
+    const d = tempDir();
+    dossierCree.ouvrir();
+    await secondFini.p;
+    expect(existsSync(d)).toBe(true);
+  });
+
+  it('second cas, démarré en dernier et fini en premier', async ({ onTestFinished }) => {
+    onTestFinished(secondFini.ouvrir); // inscrit en premier, joué en dernier : après le ménage de ce cas
+    secondParti.ouvrir();
+    await dossierCree.p;
+  });
+});
+
 /**
  * Fichier de test fabriqué, joué par un vitest à part : il garde jusqu'à la fin du fichier (beforeAll) un dossier de `entrees` entrées
  * (le dossier lui-même et ses fichiers), puis le ménage de fin de fichier (afterAll(cleanupTempDirs), comme setup-env.ts) s'en charge.

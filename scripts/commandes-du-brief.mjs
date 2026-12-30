@@ -113,6 +113,11 @@ function verificationsSpec(repo, porte, { demande, lot, porteRapide, plan }) {
 }
 
 const ANALYSE_DITE = '`cadence analyse` (sans option, `--init`, `--contre <ref>`, `--outil <nom>`, `--help`)';
+/** L1294 : où écrire un test. Posée par cadence run dans les deux briefs, sous leur ligne sur les tests (le bras A du banc, lui, reste Claude seul). */
+export const PLACE_DES_TESTS = "- Place des tests : un test par comportement visible, ajouté au fichier de test du module touché (s'il n'en a pas, crée-le au nom du module), "
+  + 'jamais dans un fichier au nom du lot ou de la demande. Quand la demande remplace un écran ou une commande, supprime les tests de ce qui disparaît au lieu de les '
+  + 'réécrire, et nomme-les dans le message de commit : c\'est le seul cas où un test se supprime.';
+const LIGNE_DES_TESTS = /^- (?:Fais le changement avec ses tests|Travaille comme une session Claude Code normale) : .*$/m;
 /** Les phrases des briefs (bras-sequence-v2d.md, bras-A.md) qui demandent à la session de jouer tous les tests elle-même. */
 const TOUS_LES_TESTS = ['lance la suite COMPLÈTE du projet, pas seulement les fichiers touchés.', 'écris ou ajuste les tests, lance-les.'];
 /**
@@ -124,10 +129,11 @@ function direTestsTouches(brief, porteRapide) {
     + 'la suite entière à la porte de livraison).';
   return TOUS_LES_TESTS.reduce((b, dit) => b.replaceAll(dit, () => (dit.startsWith('écris') ? `écris ou ajuste les tests, ${phrase}` : phrase)), brief);
 }
-/** La ligne « N'utilise ni raf ni cadence » des briefs, avec ses exceptions : `cadence spec check` (`specCheck`), `cadence analyse` (`analyse`) ; et la phrase
+/** La ligne « N'utilise ni raf ni cadence » des briefs, avec ses exceptions : `cadence spec check` (`specCheck`), `cadence analyse` (`analyse`) ; la place des tests ; et la phrase
  * des tests quand le projet déclare run.fastGate (`porteRapide`, la commande de testsTouchesDuBrief). */
 export function leverPourCadence(envoye, { specCheck = false, analyse = false, porteRapide } = {}) {
-  const brief = porteRapide ? direTestsTouches(envoye, porteRapide) : envoye;
+  const place = envoye.replace(LIGNE_DES_TESTS, (l) => `${l}\n${PLACE_DES_TESTS}`);
+  const brief = porteRapide ? direTestsTouches(place, porteRapide) : place;
   const ex = [...(specCheck ? ['`cadence spec check`, nommée dans les vérifications plus haut'] : []), ...(analyse ? [`${ANALYSE_DITE}, nommée plus haut`] : [])];
   if (!ex.length) return brief;
   return brief.replaceAll("N'utilise ni `raf` ni `cadence`", `N'utilise ni \`raf\` ni \`cadence\` (${ex.length > 1 ? 'seules exceptions' : 'seule exception'} : ${ex.join(' ; ')})`);

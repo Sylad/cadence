@@ -293,7 +293,7 @@ lance() {
 
   # 3. le banc ; tout ce qu'il écrit après ce repère revient à Big-Blue
   arreter_restes "$R/runs" "avant le banc, reste d'un banc précédent"   # L960 : un banc interrompu n'a pas fait son ménage
-  touch "$JOB/debut"; sleep 1
+  touch "$JOB/debut"; sleep "${BANC_MB_MARGE_S:-1}"   # marge : $JOB est sur C:, dont l'horloge n'est pas celle de Linux ; les tests, d'un seul disque, la mettent à 0.05
   echo "banc-mini-blue : cadence ${SHA:0:8} (empreinte $EMPREINTE) / node $(node --version) / $(claude --version 2>/dev/null || echo 'claude absent')"
   if [ -n "$COMMANDE" ]; then (cd "$C" && CADENCE_BANC_LANCE=${LANCE:-} BENCH_ROOT=$R bash -c "$COMMANDE") 2>&1 | tee "$JOB/run.log"; rc=${PIPESTATUS[0]}
   else (cd "$C" && CADENCE_BANC_LANCE=${LANCE:-} BENCH_ROOT=$R node v2/bin/cadence2.js bench "${BENCH_ARGS[@]}") 2>&1 | tee "$JOB/run.log"; rc=${PIPESTATUS[0]}; fi

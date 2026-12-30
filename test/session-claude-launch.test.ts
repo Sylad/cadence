@@ -438,7 +438,7 @@ describe('relance de mise en forme (L26)', () => {
   });
 });
 
-describe('revue coupée (code 143, sortie vide) : une relance en session neuve (L256)', () => {
+describe.concurrent('revue coupée (code 143, sortie vide) : une relance en session neuve (L256)', () => {
   const cut = { code: 143, stdout: '', stderr: 'Terminated', timedOut: false };
   const run = (outs: { code: number; stdout: string; stderr: string; timedOut: boolean }[], over: Partial<StepSpec> = {}) => {
     const calls: string[][] = [];
@@ -552,7 +552,7 @@ describe('dossier des journaux de session', () => {
   });
 });
 
-describe('realClaude : fin de session (L83)', () => {
+describe.concurrent('realClaude : fin de session (L83)', () => {
   const alive = (pid: number): boolean => {
     try {
       process.kill(pid, 0);
@@ -633,7 +633,7 @@ describe('realClaude : fin de session (L83)', () => {
   }, 20_000);
 });
 
-describe('étape sur le modèle local (L146)', () => {
+describe.concurrent('étape sur le modèle local (L146)', () => {
   const agents = { 'precheck-reader': { description: 'd', prompt: 'PROMPT-AGENT', tools: ['Read', 'Grep', 'StructuredOutput'] } };
   const local: StepSpec = { ...spec, kind: 'precheck', model: 'sonnet', agent: 'precheck-reader', local: true, effort: 'low' };
 

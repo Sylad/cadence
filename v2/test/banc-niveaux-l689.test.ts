@@ -121,7 +121,7 @@ describe('garde de publication : cadence run contre A, sur la version à publier
   });
 });
 
-describe('bancs d\'un passage en parallèle, un processus par banc (L689)', () => {
+describe.concurrent('bancs d\'un passage en parallèle, un processus par banc (L689)', () => {
   it('enParallele : au plus n à la fois, résultats dans l\'ordre des tâches', async () => {
     let enCours = 0, max = 0;
     const res = await enParallele([30, 10, 20, 5], 2, async (ms) => { enCours++; max = Math.max(max, enCours); await new Promise((f) => setTimeout(f, ms)); enCours--; return ms; });

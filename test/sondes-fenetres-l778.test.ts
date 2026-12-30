@@ -6,10 +6,10 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { codeSortie, DEFAUTS, formater, lancerNavigateur, sonder, type Rapport } from '../scripts/sondes-interaction.mjs';
+import { codeSortie, DEFAUTS, formater, type Rapport } from '../scripts/sondes-interaction.mjs';
 import { serveurSondes } from './sondes-serveur-l778.js';
 import { entreeDuLot } from './changelog-section.js';
-import { sousTempDir } from './sondes-tmp-l778.js';
+import { reserveDeNavigateurs } from './sondes-reserve.js';
 
 /** Les variantes de l'essai r4 (pages5.mjs), plus trois voies voisines : document.open à trois arguments, deux popups avec page, popup refermé par l'app. */
 const V: Record<string, string> = {
@@ -42,7 +42,7 @@ document.getElementById('b1').addEventListener('click', () => { ${V[v]} });
   '/shared.js': `const ws = new WebSocket(location.origin.replace('http', 'ws') + '/socket?shared'); ws.onopen = () => ws.send('SHARED DELETE');`,
 });
 
-const { rendu: lance } = await sousTempDir(() => lancerNavigateur(process.env, process.cwd()));
+const lance = await reserveDeNavigateurs();
 afterAll(async () => { await lance?.fermer(); });
 
 const BASE: Rapport = { url: 'u', largeur: 390, hauteur: 844, seuil: 1, date: 'd', repos: [], ecrituresBloquees: 0, parcours: [],
@@ -89,7 +89,7 @@ describe.skipIf(!lance)('L778 revue r4 — l\'essai du relecteur rejoué (exp4/r
   const jouer = async (v: string) => {
     const srv = await serveurSondes(dossier, pages(v));
     try {
-      const r = await sonder(lance!.navigateur, `${srv.url}/p.html`, ESSAI, []);
+      const r = await lance!.sonder(`${srv.url}/p.html`, ESSAI, []);
       await new Promise((ok) => setTimeout(ok, 300));
       return { r, recu: srv.recu, texte: formater(r) };
     } finally {
@@ -98,27 +98,23 @@ describe.skipIf(!lance)('L778 revue r4 — l\'essai du relecteur rejoué (exp4/r
   };
 
   const vues: number[] = [];
-  // Chaque variante deux fois, comme le relecteur : le défaut était déterministe.
-  for (const v of ['v15', 'v16', 'v4', 'v9', 'v14', 'docopen', 'avecpage', 'iframe']) {
-    for (const passe of [1, 2]) {
-      it(`${v} (passe ${passe}) : le serveur ne reçoit aucun message, « fenêtre non gardée » et code 2, jamais code 0`, async () => {
-        const { r, recu, texte } = await jouer(v);
-        expect(recu.websocket).toEqual([]); // r4 : « v15 WSSTREAM DELETE item 1 », « v16 WS DELETE item 1 »
-        expect(ecrits(recu.http)).toEqual([]);
-        expect(recu.http.filter((l) => l.includes('/shared.js'))).toEqual([]);
-        expect(codeSortie(r)).not.toBe(0);
-        expect(texte).not.toMatch(/^aucun constat$/m);
-        // Mesuré ici : le second popup n'a jamais le script au retour de window.open, il est fermé et dit. S'il l'avait à temps (l'ordre d'attache
-        // du navigateur n'est pas garanti), il serait gardé comme le premier : écriture coupée ou fonction retirée, code 3, toujours non nul.
-        if (r.fenetres!.length) {
-          expect(texte).toContain('✗ fenêtre non gardée');
-          expect(texte).toMatch(/^passe non vérifiée : /m);
-          expect(codeSortie(r)).toBe(2);
-        }
-        vues.push(r.fenetres!.length);
-      });
+  // Chaque variante une fois (L1294) : le relecteur les jouait deux fois, mais le défaut était déterministe, la seconde passe rejouait la première.
+  it.concurrent.each(['v15', 'v16', 'v4', 'v9', 'v14', 'docopen', 'avecpage', 'iframe'])('%s : le serveur ne reçoit aucun message, « fenêtre non gardée » et code 2, jamais code 0', async (v) => {
+    const { r, recu, texte } = await jouer(v);
+    expect(recu.websocket).toEqual([]); // r4 : « v15 WSSTREAM DELETE item 1 », « v16 WS DELETE item 1 »
+    expect(ecrits(recu.http)).toEqual([]);
+    expect(recu.http.filter((l) => l.includes('/shared.js'))).toEqual([]);
+    expect(codeSortie(r)).not.toBe(0);
+    expect(texte).not.toMatch(/^aucun constat$/m);
+    // Mesuré ici : le second popup n'a jamais le script au retour de window.open, il est fermé et dit. S'il l'avait à temps (l'ordre d'attache
+    // du navigateur n'est pas garanti), il serait gardé comme le premier : écriture coupée ou fonction retirée, code 3, toujours non nul.
+    if (r.fenetres!.length) {
+      expect(texte).toContain('✗ fenêtre non gardée');
+      expect(texte).toMatch(/^passe non vérifiée : /m);
+      expect(codeSortie(r)).toBe(2);
     }
-  }
+    vues.push(r.fenetres!.length);
+  });
 
   it('la fermeture par défaut a bien joué : au moins une passe a fermé et dit une fenêtre non gardée', () => {
     expect(vues.filter((n) => n > 0).length).toBeGreaterThan(0);

@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { briefEnvoye } from '../src/run/run.js';
+import { PLACE_DES_TESTS } from '../../scripts/commandes-du-brief.mjs';
 
 const brief = (b: string) => readFileSync(join(import.meta.dirname, '..', 'briefs', b), 'utf8');
 const TESTS = /^- Fais le changement avec ses tests : .*Chaque test tombe si l'on casse sa règle dans un sens ou dans l'autre/m;
@@ -72,6 +73,20 @@ describe('L945 — brief v2d : tests qui tuent les mutations, app arrêtée d\'u
       expect(briefEnvoye(brief('bras-sequence-v2d.md'), 'humaine', o)).toMatch(PREUVE);
       expect(briefEnvoye(brief('bras-sequence-v2d.md'), undefined, o)).not.toMatch(PREUVE);
     }
+  });
+
+  it('L1294 : cadence run dit où écrire un test, sous la ligne des tests, dans le brief complet comme dans le léger ; les fichiers du banc ne le disent pas', () => {
+    for (const b of ['bras-sequence-v2d.md', 'bras-A.md']) {
+      expect(brief(b)).not.toContain(PLACE_DES_TESTS);
+      for (const o of [{}, { specCheck: true }]) {
+        const lignes = briefEnvoye(brief(b), undefined, o).split('\n');
+        const n = lignes.indexOf(PLACE_DES_TESTS);
+        expect(lignes[n - 1]).toMatch(/^- (Fais le changement avec ses tests|Travaille comme une session Claude Code normale) : /);
+        expect(lignes.filter((l) => l === PLACE_DES_TESTS)).toHaveLength(1);
+      }
+    }
+    for (const m of ['un test par comportement visible', 'au fichier de test du module touché', 'jamais dans un fichier au nom du lot', 'supprime les tests de ce qui disparaît'])
+      expect(PLACE_DES_TESTS).toContain(m);
   });
 
   it('le bras A, la référence du banc, reste Claude seul : il ne reçoit aucune des trois', () => {

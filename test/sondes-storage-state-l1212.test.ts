@@ -6,10 +6,10 @@ import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import { classerOuverture, codeSortie, DEFAUTS, formater, lancerNavigateur, refusDuNavigateur, lireEtatSession, lireOptions, main, nonMesures, sonder, type Rapport } from '../scripts/sondes-interaction.mjs';
+import { classerOuverture, codeSortie, DEFAUTS, formater, refusDuNavigateur, lireEtatSession, lireOptions, main, nonMesures, sonder, type Rapport } from '../scripts/sondes-interaction.mjs';
 import { libelleSession } from '../scripts/sondes-options.mjs';
 import { tempDir } from './helpers.js';
-import { sousTempDir } from './sondes-tmp-l778.js';
+import { reserveDeNavigateurs } from './sondes-reserve.js';
 
 const JETON = 'jeton-secret-85';
 const RAPIDE = { ...DEFAUTS, charge: 200, repos: 300, attente: 300 };
@@ -230,13 +230,13 @@ describe('L1212 — lecture de --storage-state (sans navigateur)', () => {
   });
 });
 
-const { rendu: lance } = await sousTempDir(() => lancerNavigateur(process.env, process.cwd()));
+const lance = await reserveDeNavigateurs();
 afterAll(async () => { await lance?.fermer(); });
 const noms = (r: Rapport) => r.controles.map((c) => c.nom);
 
 describe.skipIf(!lance)('L1212 — page derrière une connexion (navigateur réel, serveur local)', () => {
-  it('sans --storage-state : comportement inchangé, la page de connexion est sondée (code 0), la redirection est dite', async () => {
-    const r = await sonder(lance!.navigateur, `${base}/app`, RAPIDE, []);
+  it.concurrent('sans --storage-state : comportement inchangé, la page de connexion est sondée (code 0), la redirection est dite', async () => {
+    const r = await lance!.sonder(`${base}/app`, RAPIDE, []);
     expect(noms(r)).toEqual(['Se souvenir de moi']);
     expect(r.session).toBeUndefined();
     expect(r.redirections).toEqual([{ vers: `${base}/login`, fois: 1, connexion: true }]);
@@ -263,19 +263,19 @@ describe.skipIf(!lance)('L1212 — page derrière une connexion (navigateur rée
     }
   }, 60000);
 
-  it('l\'état est lu une fois : le fichier changé puis retiré avant la passe ne change rien à la session chargée', async () => {
+  it.concurrent('l\'état est lu une fois : le fichier changé puis retiré avant la passe ne change rien à la session chargée', async () => {
     const f = ecrire('etat-une-fois.json', etat());
     const { etat: e, resume } = lireEtatSession('etat-une-fois.json', f);
     writeFileSync(f, JSON.stringify(etat([])));
     rmSync(f);
-    const r = await sonder(lance!.navigateur, `${base}/app`, { ...RAPIDE, max: 2, etatSession: e, session: resume }, []);
+    const r = await lance!.sonder(`${base}/app`, { ...RAPIDE, max: 2, etatSession: e, session: resume }, []);
     expect(noms(r)).toEqual(['Filtre connecté', 'Équipe Bleue']);
     expect(r.redirections).toEqual([]);
   }, 60000);
 
-  it('une session expirée (cookie refusé) : la page de connexion est sondée, la passe est partielle (code 3), jamais « aucun constat » seul', async () => {
+  it.concurrent('une session expirée (cookie refusé) : la page de connexion est sondée, la passe est partielle (code 3), jamais « aucun constat » seul', async () => {
     const { etat: e, resume } = lireEtatSession('perime.json', ecrire('perime.json', etat([{ name: 'session', value: 'perime', domain: '127.0.0.1', path: '/' }])));
-    const r = await sonder(lance!.navigateur, `${base}/app`, { ...RAPIDE, etatSession: e, session: resume }, []);
+    const r = await lance!.sonder(`${base}/app`, { ...RAPIDE, etatSession: e, session: resume }, []);
     expect(noms(r)).toEqual(['Se souvenir de moi']);
     expect(codeSortie(r)).toBe(3);
     expect(formater(r)).toContain('session de --storage-state refusée ou expirée ?');
@@ -293,43 +293,43 @@ describe.skipIf(!lance)('L1212 — page derrière une connexion (navigateur rée
     expect(code).toBe(0);
   }, 60000);
 
-  it('connecté, le routeur réécrit / en /tableau : la page est sondée, une note, code 0 (pas « session refusée »)', async () => {
+  it.concurrent('connecté, le routeur réécrit / en /tableau : la page est sondée, une note, code 0 (pas « session refusée »)', async () => {
     const { etat: e, resume } = lireEtatSession('etat-racine.json', ecrire('etat-racine.json', etat()));
-    const r = await sonder(lance!.navigateur, `${base}/`, { ...RAPIDE, etatSession: e, session: resume }, []);
+    const r = await lance!.sonder(`${base}/`, { ...RAPIDE, etatSession: e, session: resume }, []);
     expect(noms(r)).toEqual(['Racine connectée']);
     expect(r.redirections).toEqual([{ vers: `${base}/tableau`, fois: 1, connexion: false }]);
     expect(codeSortie(r)).toBe(0);
     expect(formater(r)).toContain(`note : page ouverte sur ${base}/tableau et non sur ${base}/ (1 ouverture(s) sur 1), sans signe de page de connexion`);
   }, 60000);
 
-  it('sans --storage-state, une page publique qui réécrit son adresse : rien sur une requête ou une ancre, une note neutre sur un autre chemin, jamais « derrière une connexion »', async () => {
-    const vue = await sonder(lance!.navigateur, `${base}/public`, RAPIDE, []);
+  it.concurrent('sans --storage-state, une page publique qui réécrit son adresse : rien sur une requête ou une ancre, une note neutre sur un autre chemin, jamais « derrière une connexion »', async () => {
+    const vue = await lance!.sonder(`${base}/public`, RAPIDE, []);
     expect(noms(vue)).toEqual(['Carte publique']);
     expect(vue.redirections).toEqual([]);
     expect(formater(vue)).not.toMatch(/page ouverte sur/);
-    const accueil = await sonder(lance!.navigateur, `${base}/accueil`, RAPIDE, []);
+    const accueil = await lance!.sonder(`${base}/accueil`, RAPIDE, []);
     expect(accueil.redirections).toEqual([{ vers: `${base}/tableau-public`, fois: 1, connexion: false }]);
     expect(codeSortie(accueil)).toBe(0);
     expect(formater(accueil)).not.toMatch(/⚠|connexion :|derrière une connexion/);
   }, 60000);
 
-  it('une passerelle sans mot de connexion dans l\'adresse mais avec un champ de mot de passe (/espace → /bienvenue) : vue comme connexion', async () => {
-    const sans = await sonder(lance!.navigateur, `${base}/espace`, RAPIDE, []);
+  it.concurrent('une passerelle sans mot de connexion dans l\'adresse mais avec un champ de mot de passe (/espace → /bienvenue) : vue comme connexion', async () => {
+    const sans = await lance!.sonder(`${base}/espace`, RAPIDE, []);
     expect(sans.redirections).toEqual([{ vers: `${base}/bienvenue`, fois: 1, connexion: true }]);
     expect(codeSortie(sans)).toBe(0);
     expect(formater(sans)).toContain(`⚠ page ouverte sur ${base}/bienvenue et non sur ${base}/espace (1 ouverture(s) sur 1), une page de connexion`);
     const { etat: e, resume } = lireEtatSession('perime2.json', ecrire('perime2.json', etat([{ name: 'session', value: 'perime', domain: '127.0.0.1', path: '/' }])));
-    const avec = await sonder(lance!.navigateur, `${base}/espace`, { ...RAPIDE, etatSession: e, session: resume }, []);
+    const avec = await lance!.sonder(`${base}/espace`, { ...RAPIDE, etatSession: e, session: resume }, []);
     expect(codeSortie(avec)).toBe(3);
   }, 60000);
 
   it('revue L1212, défaut 2 : un état que le navigateur refuse (lecture contournée) nomme le fichier et la raison, sans journal d\'appels', async () => {
     const etatSession = { cookies: [{ name: 's', value: JETON, domain: '127.0.0.1' }], origins: [] };
     const session = { fichier: 'main.json', cookies: 1, expires: 0, origines: 0 };
-    await expect(sonder(lance!.navigateur, `${base}/app`, { ...RAPIDE, etatSession, session }, []))
+    await expect(sonder(lance!.premier.navigateur, `${base}/app`, { ...RAPIDE, etatSession, session }, []))
       .rejects.toThrow(/^--storage-state main\.json : refusé par le navigateur \(Error setting storage state: Cookie should have a url or a domain\/path pair\)$/);
     // la passe refusée est fermée : une passe suivante sur le même navigateur part
-    const r = await sonder(lance!.navigateur, `${base}/login`, RAPIDE, []);
+    const r = await sonder(lance!.premier.navigateur, `${base}/login`, RAPIDE, []);
     expect(noms(r)).toEqual(['Se souvenir de moi']);
   }, 60000);
 
@@ -343,10 +343,10 @@ describe.skipIf(!lance)('L1212 — page derrière une connexion (navigateur rée
     expect(err).toEqual([`sondes : --storage-state httponly.json : refusé par le navigateur (storageState.cookies[0].httpOnly: expected boolean, got string) : rien n'est sondé, non vérifié`]);
   }, 60000);
 
-  it('une session perdue en cours de passe (un clic qui déconnecte) : la réouverture suivante est vue ailleurs, passe partielle', async () => {
+  it.concurrent('une session perdue en cours de passe (un clic qui déconnecte) : la réouverture suivante est vue ailleurs, passe partielle', async () => {
     const { etat: e, resume } = lireEtatSession('etat2.json', ecrire('etat2.json', etat()));
     // le balayage clique « Se déconnecter » (GET /logout, permis par la garde, qui efface le cookie) ; le parcours rouvre la page
-    const r = await sonder(lance!.navigateur, `${base}/app`, { ...RAPIDE, etatSession: e, session: resume }, [{ nom: 'rouvrir', etapes: [{ type: 'attendre', ms: 10 }] }]);
+    const r = await lance!.sonder(`${base}/app`, { ...RAPIDE, etatSession: e, session: resume }, [{ nom: 'rouvrir', etapes: [{ type: 'attendre', ms: 10 }] }]);
     expect(noms(r)).toEqual(['Filtre connecté', 'Équipe Bleue', 'Se déconnecter']);
     expect(r.ouvertures).toBe(2);
     expect(r.redirections).toEqual([{ vers: `${base}/login`, fois: 1, connexion: true }]);

@@ -60,9 +60,24 @@ describe('L1106 — le golden master tient quand la version du paquet monte', ()
     expect(criteres.filter((c) => normaliser(c.l, { racine: '/racine-absente', pkg: '/paquet-absent', version: c.version }) !== c.l)).toEqual([]);
   });
 
-  it.each(versionsSuivantes(actuelle))('rejoué avec la version %s : aucun écart avec test/golden/', async (vers) => {
-    monter(paquet, JSON.parse(readFileSync(join(paquet, 'package.json'), 'utf8')).version, vers);
-    const joues = await jouer({ pkg: paquet });
-    expect(ecarts(lireGolden(), joues), `le golden master casse à la version ${vers} : une version écrite en dur est masquée comme celle du paquet`).toEqual([]);
+  // L1294 : une version écrite en dur est dans le texte enregistré, elle s'y cherche sans rejouer les cas ; un seul rejeu suffit au reste (une version lue
+  // dans le paquet et imprimée hors du masque).
+  const casses = (golden: Record<string, string>, version: string) => Object.entries(golden)
+    .filter(([, t]) => normaliser(t, { racine: '/racine-absente', pkg: '/paquet-absent', version }) !== normaliser(t, { racine: '/racine-absente', pkg: '/paquet-absent', version: '' }))
+    .map(([nom]) => nom);
+
+  it.each(versionsSuivantes(actuelle))('test/golden/ : aucune version %s écrite en dur, qui serait masquée comme celle du paquet', (vers) => {
+    expect(casses(lireGolden(), vers)).toEqual([]);
+  });
+
+  it('le contrôle : la recherche voit une version écrite en dur, et laisse « retiré (x.y.z) »', () => {
+    expect(casses({ dur: 'rapport de Cadence (3.3.0)', retrait: 'clé retirée (3.3.0)', autre: 'Cadence (3.2.9)' }, '3.3.0')).toEqual(['dur']);
+  });
+
+  it('rejoué avec la version mineure suivante, dans l\'ordre inverse : aucun écart avec test/golden/ (chaque cas a son HOME : R9 de L1032)', async () => {
+    const vers = versionsSuivantes(actuelle)[1];
+    monter(paquet, actuelle, vers);
+    const joues = await jouer({ pkg: paquet, ordre: 'inverse' });
+    expect(ecarts(lireGolden(), joues), `le golden master casse à la version ${vers}, ou selon l'ordre des cas`).toEqual([]);
   }, delaiSousCharge(240_000));
 });

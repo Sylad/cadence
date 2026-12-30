@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { codeDeSignal, signalDit } from './signal-porte.mjs';
 import { configChangee, declarationsEnChemin, differences, ecartsALaMesure, fichiersDifferents, haussesDeConfig, lireSiPresent, lotDeConfigQuiMonte, lotsDeConfig, mesurerAuCommit } from './lot-de-config.mjs';
 import { gitSpawnSync } from './git-tampon.mjs';
+import { direTestsDeLot } from './tests-de-lot.mjs';
 
 export const BASELINE = 'qualite-baseline.json';
 
@@ -717,19 +718,18 @@ function jugerMesure(racine, mode, { base, mesure }, ref) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2);
-  const i = args.indexOf('--contre');
+  const args = process.argv.slice(2), i = args.indexOf('--contre');
   const ref = i >= 0 ? args.splice(i, 2)[1] : null;
   // --plage (la CI) : `--contre` est le départ d'une plage poussée où le lead déclare et intègre des lots, chacun passé par sa porte (docs/qualite.md)
-  const p = args.indexOf('--plage');
-  const plage = p >= 0 && Boolean(args.splice(p, 1));
-  const arg = args[0];
-  const mode = { '--init': 'init', '--ecrire': 'ecrire', '--migrer': 'migrer' }[arg ?? ''];
-  if ((arg && !mode) || args.length > 1 || (i >= 0 && !ref) || (plage && (!ref || mode))) { console.error('usage : node scripts/qualite.mjs [--init | --ecrire | --migrer] [--contre <ref>] | --contre <ref> --plage'); process.exit(2); }
+  const plage = args.includes('--plage') && Boolean(args.splice(args.indexOf('--plage'), 1));
+  const mode = { '--init': 'init', '--ecrire': 'ecrire', '--migrer': 'migrer' }[args[0] ?? ''];
+  if ((args[0] && !mode) || args.length > 1 || (i >= 0 && !ref) || (plage && (!ref || mode))) { console.error('usage : node scripts/qualite.mjs [--init | --ecrire | --migrer] [--contre <ref>] | --contre <ref> --plage'); process.exit(2); }
   try {
     const retard = ref ? retardSurBranche(process.cwd(), ref) : null;
     if (retard) { console.error(retard.texte); process.exit(retard.code); }
-    const { code, texte } = appliquer(process.cwd(), mode ?? 'verifier', undefined, ref ? lireRef(process.cwd(), ref, { plage }) : null);
+    const depart = ref ? lireRef(process.cwd(), ref, { plage }) : null;
+    const { code, texte } = appliquer(process.cwd(), mode ?? 'verifier', undefined, depart);
+    direTestsDeLot(console.log, process.cwd(), { mode: mode ?? 'verifier' }, depart);
     (code ? console.error : console.log)(texte);
     process.exit(code);
   } catch (e) {

@@ -92,7 +92,7 @@ console.log('banc ' + niveau + ' ' + nom + (refus ? ' refusé' : ' mesuré'));\n
   const bin = join(t, 'bin'); outils(bin);
   const f = (n: string) => join(t, n);
   const env: Record<string, string> = { ...process.env as Record<string, string>, BANC_MB_TRANSPORT: transport, BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mb'),
-    BENCH_ROOT: racine, BANC_MB_PAS: '1', CLAUDE_CONFIG_DIR: claude, PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`, TMPDIR: join(t, 'tmp'),
+    BENCH_ROOT: racine, BANC_MB_PAS: '0.1', BANC_MB_MARGE_S: '0.05', CLAUDE_CONFIG_DIR: claude, PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`, TMPDIR: join(t, 'tmp'),
     FAUX_JOURNAL: f('journal'), FAUX_ECHANGE: echange, FAUX_COUPE: f('coupe'), FAUX_PLEIN_ICI: f('plein-ici'), FAUX_PLEIN_LA: f('plein-la'),
     FAUX_LENT: f('lent'), FAUX_PLEIN_X: f('plein-x'), FAUX_TAR_COPIE: f('tar-copie'), FAUX_TAR_ARCHIVE: f('tar-archive'), FAUX_TAR_CASSE: f('tar-casse'),
     FAUX_MEURT: f('meurt'), FAUX_MUET: f('muet'), FAUX_PS1_ECHEC: f('ps1-echec') };
@@ -105,11 +105,12 @@ console.log('banc ' + niveau + ' ' + nom + (refus ? ' refusé' : ' mesuré'));\n
     const avant = new Set(existsSync(join(t, 'jobs')) ? readdirSync(join(t, 'jobs')) : []);
     const l = commande ? sh('lance', '--depot', depot, '--sans-construction', '--commande', commande, ...args) : sh('lance', '--depot', depot, '--sans-construction', ...args);
     expect(l.status, l.stderr).toBe(0);
+    const lanceA = Math.floor(Date.now() / 1000);
     const job = readdirSync(join(t, 'jobs')).find((j) => !avant.has(j))!;
     const FINI = /etat=(fini|retour en échec)/; // 3e revue : joué sans fin.txt ni retour, le banc n'est plus « interrompu »
-    for (let i = 0; i < 60 && !FINI.test(sh('etat').stdout.split('\n').find((x) => x.includes(job)) ?? ''); i++) attendreMs(500);
+    for (let i = 0; i < 300 && !FINI.test(sh('etat').stdout.split('\n').find((x) => x.includes(job)) ?? ''); i++) attendreMs(100);
     expect(sh('etat').stdout.split('\n').find((x) => x.includes(job))).toMatch(FINI);
-    attendreMs(1100); // deux jobs ne partagent jamais leur seconde de lancement
+    while (Math.floor(Date.now() / 1000) === lanceA) attendreMs(50); // deux jobs ne partagent jamais leur seconde de lancement
     return job;
   };
   return { t, depot, racine, echange, env, sh, shEnv, poser, lancer, f, jobs: join(t, 'jobs') };
@@ -492,7 +493,7 @@ describe('3e revue L1084 (majeur 1) : une erreur de copie autre qu\'un disque pl
     expect(e).toMatch(/⚠ retour partiel sur mini-blue : passages \(runs\/\) : \S*tar: runs\/p1\/b1\/illisible\.txt: Cannot open: Permission denied/);
     expect(e).not.toContain('retour non écrit');
     expect(sh('lance', '--depot', depot, '--sans-construction', '--commande', 'true', 'court').status).toBe(0); // un retour partiel ne refuse rien
-    for (let i = 0; i < 40 && /en cours/.test(sh('etat').stdout); i++) attendreMs(500);
+    for (let i = 0; i < 200 && /en cours/.test(sh('etat').stdout); i++) attendreMs(100);
     const r = sh('recup');
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toMatch(/⚠ retour partiel, copie incomplète sur mini-blue :\n {5}passages \(runs\/\) : \S*tar: runs\/p1\/b1\/illisible\.txt: Cannot open: Permission denied/);
@@ -520,7 +521,7 @@ describe('3e revue L1084 (majeur 1) : une erreur de copie autre qu\'un disque pl
     expect(e).not.toContain('retour non écrit');
     expect(execFileSync(TAR, ['-xzOf', join(echange, job, 'retour.tar.gz'), './partiel.txt'], { encoding: 'utf8' })).toBe(`${ligne}\n`); // la marque voyage dans l'archive
     expect(sh('lance', '--depot', depot, '--sans-construction', '--commande', 'true', 'court').status).toBe(0);
-    for (let i = 0; i < 40 && /en cours/.test(sh('etat').stdout); i++) attendreMs(500);
+    for (let i = 0; i < 200 && /en cours/.test(sh('etat').stdout); i++) attendreMs(100);
     const r = sh('recup');
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toContain(`   ⚠ retour partiel, copie incomplète sur mini-blue :\n     ${ligne}`);
@@ -551,7 +552,7 @@ describe('3e revue L1084 (majeur 1) : une erreur de copie autre qu\'un disque pl
     expect(sh('etat').stdout).toMatch(new RegExp(`JOB ${job} etat=abandonné le \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d : retour non ramené`));
     rmSync(f('tar-archive'));
     expect(sh('lance', '--depot', depot, '--sans-construction', '--commande', 'true', 'court').status).toBe(0);
-    for (let i = 0; i < 40 && /en cours/.test(sh('etat').stdout); i++) attendreMs(500);
+    for (let i = 0; i < 200 && /en cours/.test(sh('etat').stdout); i++) attendreMs(100);
     expect(sh('recup').status).toBe(0);
     expect(existsSync(join(racine, 'runs', 'p1'))).toBe(false); // abandonné : jamais ramené ensuite
     expect(recupere(jobs, job)).toMatch(/^rc=abandonné$/m);
@@ -575,7 +576,7 @@ describe('3e revue L1084 (majeur 1) : une erreur de copie autre qu\'un disque pl
     const enCours = sh('abandonne', vif);
     expect(enCours.status).toBe(3);
     expect(enCours.stderr).toContain(`${vif} tourne encore sur mini-blue : rien abandonné`);
-    for (let i = 0; i < 40 && /en cours/.test(sh('etat').stdout); i++) attendreMs(500);
+    for (let i = 0; i < 200 && /en cours/.test(sh('etat').stdout); i++) attendreMs(100);
     execFileSync('mv', [echange, join(t, 'echange-parti')]); // transport local : dossier d'échange absent = injoignable
     const inj = sh('abandonne', vif);
     execFileSync('mv', [join(t, 'echange-parti'), echange]);

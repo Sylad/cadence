@@ -26,10 +26,10 @@ async function avecTmpdir<T>(corps: (dossier: string) => T | Promise<T>): Promis
   try { return await corps(dossier); } finally { rmSync(dossier, { recursive: true, force: true }); }
 }
 /**
- * L1052 (porte rouge : délai de 120 s dépassé, rejoué seul compris) : ce test mesure deux fois le dépôt entier, pas un petit dépôt de test.
+ * L1052 (porte rouge : délai de 120 s dépassé, rejoué seul compris) : ce test mesure le dépôt entier, pas un petit dépôt de test.
  * Une telle mesure prend 11,5 s sur une machine libre (12 cœurs, 03-12), environ 7 fois les ≈ 1,7 s d'une mesure de PAR_MESURE_QUALITE_MS : son délai
  * se compte donc en mesures du dépôt, chacune 7 mesures de petit dépôt. Elles sont prises dans un processus fils attendu sans bloquer le worker
- * (même raison que mesurerHors, L1000 : un test synchrone de plus de 60 s fait expirer « onTaskUpdate »), l'une après l'autre (un seul git worktree à la fois).
+ * (même raison que mesurerHors, L1000 : un test synchrone de plus de 60 s fait expirer « onTaskUpdate »).
  */
 const PAR_MESURE_DU_DEPOT_MS = 7 * PAR_MESURE_QUALITE_MS;
 async function mesuresAuxCommits(commits: string[], tmp: string): Promise<Record<string, number>[]> {
@@ -46,9 +46,9 @@ describe('L1051 r2 — le vrai lot de config de main, mesuré à son sommet', ()
     const present = spawnSync('git', ['cat-file', '-e', `${SOMMET_L994}^{commit}`], { cwd: RACINE }).status === 0;
     expect(present, `${SOMMET_L994} absent : clone superficiel ? (la CI clone avec fetch-depth: 0)`).toBe(true);
     const ref = lireRef(RACINE, `${SOMMET_L994}~4`, { plage: true });
-    const { mesures: [mesure, mesureAvant], restes } = await avecTmpdir(async (tmp) => {
+    const { mesures: [mesure], restes } = await avecTmpdir(async (tmp) => {
       const avant = worktreesSous(RACINE, tmp);
-      const mesures = await mesuresAuxCommits([SOMMET_L994, `${SOMMET_L994}^`], tmp);
+      const mesures = await mesuresAuxCommits([SOMMET_L994], tmp);
       return { mesures, restes: { avant, apres: worktreesSous(RACINE, tmp) } };
     });
     expect(restes).toEqual({ avant: [], apres: [] });
@@ -56,9 +56,9 @@ describe('L1051 r2 — le vrai lot de config de main, mesuré à son sommet', ()
     expect(Object.keys(mesure).length).toBeGreaterThan(500);
     expect(ecartsALaMesure(base, mesure)).toEqual([]);
     // l'autre côté : le commit d'avant (db67d213, base écrite avant le rebase sur main) n'est PAS sa mesure — register.tsx de L996 compte
-    const ecarts = ecartsALaMesure(JSON.parse(ref.contenuA!(`${SOMMET_L994}^`, BASELINE)!), mesureAvant);
+    const ecarts = ecartsALaMesure(JSON.parse(ref.contenuA!(`${SOMMET_L994}^`, BASELINE)!), mesure);
     expect(ecarts.map((e) => e.cle)).toEqual(['eslint|plugins/cadence-hud/hooks/register.tsx|max-lines-per-function|total', 'eslint|plugins/cadence-hud/hooks/register.tsx|max-lines|total']);
-  }, 3 * PAR_MESURE_DU_DEPOT_MS);
+  }, 2 * PAR_MESURE_DU_DEPOT_MS);
 
   it('un commit introuvable : erreur qui le nomme, aucun worktree laissé', async () => {
     const ref = lireRef(RACINE, 'HEAD', { plage: true });

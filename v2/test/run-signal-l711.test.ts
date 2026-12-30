@@ -34,7 +34,7 @@ async function runFond() {
   return { repo, journal: journal!, e, pidRun, pidClaude, lu, finir };
 }
 
-describe('le journal d\'un run --fond dit qui il était et ce qui l\'a arrêté (L711, issue #55)', { timeout: DUREE_CAS }, () => {
+describe.concurrent('le journal d\'un run --fond dit qui il était et ce qui l\'a arrêté (L711, issue #55)', { timeout: DUREE_CAS }, () => {
   it('un run factice reçoit SIGTERM : le journal le dit avec l\'heure, l\'arrêt est celui d\'avant, --liste affiche la cause', async () => {
     const { repo, journal, e, pidRun, lu, finir } = await runFond();
     try {

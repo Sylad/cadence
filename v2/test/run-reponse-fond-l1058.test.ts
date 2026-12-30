@@ -43,7 +43,7 @@ const lancer = (repo: string, bin: string, args: string[]) => new Promise<{ sort
   void sortieProcessus(p).then((r) => fini({ sortie: r.sortie + r.err, code: r.code, ms: Date.now() - debut })); // L1048 : sur 'close', pas 'exit'
 });
 
-describe('cadence run --reponse … --fond détache toujours la reprise (L1058)', { timeout: 60_000 }, () => {
+describe.concurrent('cadence run --reponse … --fond détache toujours la reprise (L1058)', { timeout: 60_000 }, () => {
   for (const [nom, args] of [['--fond en dernier', (id: string) => ['--reponse', id, 'reprends', '--fond']], ['--fond en premier', (id: string) => ['--fond', '--reponse', id, 'reprends']]] as const) {
     it(`${nom} : la commande rend la main en moins de 5 s pendant que la session reprise tourne, la réponse sans « --fond », le run va au bout`, async () => {
       const { repo, e } = runInterrompu(), trace = dossierTemp('reponse-fond-trace-'), bin = fauxClaudeRepris(trace); // la session attend le fichier go du test (30 s au plus)

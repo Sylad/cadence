@@ -9,6 +9,9 @@ import { gitSpawnSync } from './git-tampon.mjs';
 // Les plans que cadence lit par défaut (un plan tenu par un autre outil, `plan:` de cadence.yaml, n'est pas cherché : le lot n'y est pas de config).
 const PLANS = ['.cadence/raf.yaml', 'docs/plan/raf.yaml'];
 
+// la ligne qui ouvre le bloc d'un lot dans un plan natif
+const LIGNE_ID = /^  - id:\s*["']?([^"'\s#]+)["']?\s*(#.*)?$/;
+
 /** Vrai si le départ a un plan natif (l'un de PLANS) : sans lui aucun lot ne peut être `config: true`, et scripts/analyse.mjs ouvre sa voie déclarée. */
 export const planNatif = (config) => PLANS.some((f) => config(f) !== null);
 
@@ -20,10 +23,10 @@ export function lotsDeConfig(config) {
   const texte = PLANS.map((f) => config(f)).find((t) => t !== null);
   const lots = new Set();
   if (!texte) return lots;
-  // le bloc d'un lot : de sa ligne « - id: » à la suivante ; ses clés sont indentées de 4 espaces
+  // le bloc d'un lot : de sa ligne « - id: » (LIGNE_ID) à la suivante ; ses clés sont indentées de 4 espaces
   let courant = null;
   for (const l of texte.split('\n')) {
-    const id = /^  - id:\s*["']?([^"'\s#]+)["']?\s*(#.*)?$/.exec(l);
+    const id = LIGNE_ID.exec(l);
     if (id) courant = id[1];
     else if (courant && /^    config:\s*true\s*(#.*)?$/.test(l)) lots.add(courant);
   }
@@ -39,6 +42,10 @@ const estComptabilite = (f) => f === 'CHANGELOG.md' || f.startsWith('.cadence/')
 const estPaquet = (f) => /(^|\/)package(-lock)?\.json$/.test(f);
 const fragmentDe = (ids, f) => ids.some((id) => f === `changelog.d/${id}.md` || f === `changelog.d/${id.split('/').join('__')}.md`);
 const horsConfig = (ids, config) => (f) => !config(f) && !estPaquet(f) && !estTest(f) && !estComptabilite(f) && !fragmentDe(ids, f);
+
+/** Les ids de tous les lots du plan natif de l'arbre `racine` ; vide sans plan natif. */
+export const idsDuPlan = (racine) => (PLANS.map((f) => lireSiPresent(racine, f)).find((t) => t !== null) ?? '').split('\n')
+  .flatMap((l) => LIGNE_ID.exec(l)?.[1] ?? []);
 
 export const lireSiPresent = (racine, f) => (existsSync(join(racine, f)) ? readFileSync(join(racine, f), 'utf8') : null);
 const etat = (depart, actuel) => (depart === null ? 'nouveau' : actuel === null ? 'supprimé' : 'modifié');

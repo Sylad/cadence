@@ -61,11 +61,13 @@ export const PLAFOND_MENAGE_FIN_DE_FICHIER = 20_000;
 /**
  * Dossier temporaire. Créé PENDANT un test (corps, beforeEach, afterEach), il est supprimé à la fin de ce test (onTestFinished, L1273) :
  * le ménage se répartit test par test au lieu d'un bloc en fin de fichier. Créé au chargement du fichier ou dans beforeAll, il reste
- * jusqu'à la fin du fichier (setup-env.ts). Un test qui le crée pour le passer aux tests suivants le dit : `tempDir({ partage: true })`.
+ * jusqu'à la fin du fichier (setup-env.ts), comme celui d'un cas concurrent (`it.concurrent`). Un test qui le crée pour le passer aux tests suivants le dit : `tempDir({ partage: true })`.
  */
 export function tempDir(opts: { partage?: boolean } = {}): string {
   const dir = mkdtempSync(join(tmpdir(), 'cadence-'));
-  if (!opts.partage && TestRunner.getCurrentTest()) {
+  // cas concurrents : le runner ne connaît que le dernier démarré ; accroché à lui, le dossier d'un autre cas serait effacé sous ses pieds. Il reste jusqu'à la fin du fichier.
+  const cas = TestRunner.getCurrentTest();
+  if (!opts.partage && cas && !cas.concurrent) {
     onTestFinished(() => {
       const i = created.indexOf(dir);
       if (i >= 0) created.splice(i, 1);

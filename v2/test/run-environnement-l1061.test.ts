@@ -58,7 +58,7 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const etatDuRun = (repo: string): Etat => { const d = join(dirname(repo), '.cadence-run'); return JSON.parse(readFileSync(join(d, readdirSync(d).find((f) => f.endsWith('.json'))!), 'utf8')) as Etat; };
 const appel = async (repo: string, a: string[]) => { const sortie: string[] = []; const code = await cmdRun(a, { cwd: repo, env: {}, now: () => new Date(), out: (l: string) => sortie.push(l), err: (l: string) => sortie.push(l) } as never); return { code, sortie: sortie.join('\n') }; };
 
-describe('L1061 : Ctrl-C pendant le npm ci du lancement', { timeout: 60_000 }, () => {
+describe.concurrent('L1061 : Ctrl-C pendant le npm ci du lancement', { timeout: 60_000 }, () => {
   // Revue du 11-12 (majeur) : npm attrape le SIGINT et sort en code 1 ; lu « a échoué », le run disait « environnement périmé » et, avec
   // CADENCE_PORTE_ENV=jouer, lançait la session payante malgré le Ctrl-C
   it.each([[{}], [{ CADENCE_PORTE_ENV: 'jouer' }]])('SIGINT au groupe, npm l\'attrape et sort en code 1 (%o) : run refusé à 0 $, ni worktree ni branche, geste « relancer » ; --liste et --reponse le disent', async (env) => {
@@ -126,7 +126,7 @@ async function attendreFichier(f: string): Promise<void> {
 const npmLent = (trace: string, go: string, s: number, apres = '') => `echo "npm $PWD" >> ${trace}; touch ${go}; sleep ${s}; ${apres}`
   + 'mkdir -p node_modules/yaml && echo \'{"name":"yaml","version":"2.9.0"}\' > node_modules/yaml/package.json';
 
-describe('L1061, revue du 10-12 : signal au run seul, lancement vivant, reprises qui se chevauchent', { timeout: 60_000 }, () => {
+describe.concurrent('L1061, revue du 10-12 : signal au run seul, lancement vivant, reprises qui se chevauchent', { timeout: 60_000 }, () => {
   it('SIGTERM au run seul pendant npm ci : le run s\'arrête, aucune session (avant, le signal était avalé et la session partait) ; son npm ci est arrêté par le garde (revue du 11-12)', async () => {
     const repo = monorepo(), r = await lancer(repo, npmLong, (p) => p.kill('SIGTERM'));
     expect(r.sig, r.sortie).toBe('SIGTERM');

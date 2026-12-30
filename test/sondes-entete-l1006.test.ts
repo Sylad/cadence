@@ -4,8 +4,8 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { codeSortie, DEFAUTS, formater, lancerNavigateur, nonMesures, sonder, type Rapport } from '../scripts/sondes-interaction.mjs';
-import { sousTempDir } from './sondes-tmp-l778.js';
+import { codeSortie, DEFAUTS, formater, nonMesures, type Rapport } from '../scripts/sondes-interaction.mjs';
+import { reserveDeNavigateurs } from './sondes-reserve.js';
 
 const page = (nom: string) => pathToFileURL(join(import.meta.dirname, 'fixtures', 'sondes', `${nom}.html`)).href;
 const TELEPHONE = { ...DEFAUTS, largeur: 390, hauteur: 844, charge: 200, repos: 300, attente: 300 };
@@ -27,12 +27,12 @@ describe('L1006 — des contrôles apparus au clic laissés par la limite renden
   });
 });
 
-const { rendu: lance } = await sousTempDir(() => lancerNavigateur(process.env, process.cwd()));
+const lance = await reserveDeNavigateurs();
 afterAll(async () => { await lance?.fermer(); });
 
 describe.skipIf(!lance)('L1006 — en-tête et menu d\'une page de téléphone (navigateur réel, 390 px)', () => {
-  it('balaye l\'aide et le menu de l\'en-tête, puis le bouton et la bascule du menu ouvert ; jamais les liens ; code 0', async () => {
-    const r = await sonder(lance!.navigateur, page('entete-390'), TELEPHONE, []);
+  it.concurrent('balaye l\'aide et le menu de l\'en-tête, puis le bouton et la bascule du menu ouvert ; jamais les liens ; code 0', async () => {
+    const r = await lance!.sonder(page('entete-390'), TELEPHONE, []);
     expect(r.controles.map((c) => [c.id, c.nom, c.revelePar ?? null])).toEqual([
       ['1', 'Aide', null], ['2', 'Menu', null], ['2.1', 'Langue', 'Menu'], ['2.2', 'Thème sombre', 'Menu']]);
     for (const c of r.controles) expect(c.mesure.sautMax, `${c.nom} : ${JSON.stringify(c.mesure)}`).toBe(0);
@@ -46,8 +46,8 @@ describe.skipIf(!lance)('L1006 — en-tête et menu d\'une page de téléphone (
     expect(codeSortie(r)).toBe(0);
   }, 60000);
 
-  it('la limite --max laisse des contrôles du menu : ils sont comptés, la passe est partielle (code 3)', async () => {
-    const r = await sonder(lance!.navigateur, page('entete-390'), { ...TELEPHONE, max: 3 }, []);
+  it.concurrent('la limite --max laisse des contrôles du menu : ils sont comptés, la passe est partielle (code 3)', async () => {
+    const r = await lance!.sonder(page('entete-390'), { ...TELEPHONE, max: 3 }, []);
     expect(r.controles.map((c) => c.nom)).toEqual(['Aide', 'Menu', 'Langue']);
     expect(r.nonBalayes).toEqual([{ nom: 'Menu', nombre: 1 }]);
     expect(codeSortie(r)).toBe(3);

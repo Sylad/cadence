@@ -765,7 +765,7 @@ describe('cadence deliver (CLI)', () => {
   });
 });
 
-describe('deliver : Ctrl-C et raccrochage (revue L19)', () => {
+describe.concurrent('deliver : Ctrl-C et raccrochage (revue L19)', () => {
   const alive = (pid: number) => {
     try {
       process.kill(pid, 0);
@@ -785,7 +785,7 @@ describe('deliver : Ctrl-C et raccrochage (revue L19)', () => {
     expect(await realDeps(tempDir()).exec(probe, { WANT_SID: sid!, WANT_PGID: pgid! }, 5_000)).toBe(0);
   });
 
-  it('relevé des processus indisponible : le message part une seule fois sur stderr, la commande va au bout', async () => {
+  it.sequential('relevé des processus indisponible : le message part une seule fois sur stderr, la commande va au bout', async () => {
     const write = vi.spyOn(process.stderr, 'write');
     try {
       const d = realDeps(tempDir(), () => null);
@@ -799,7 +799,7 @@ describe('deliver : Ctrl-C et raccrochage (revue L19)', () => {
     }
   });
 
-  it('relevé indisponible au délai : une ligne sur stderr dit que le kill s\'est replié sur la racine (descendants possibles)', async () => {
+  it.sequential('relevé indisponible au délai : une ligne sur stderr dit que le kill s\'est replié sur la racine (descendants possibles)', async () => {
     const write = vi.spyOn(process.stderr, 'write');
     try {
       const d = realDeps(tempDir(), () => null);
@@ -875,7 +875,7 @@ describe('deliver : Ctrl-C et raccrochage (revue L19)', () => {
   );
 });
 
-describe('deliver : délai dépassé et SIGTERM à cadence seul (L20)', () => {
+describe.concurrent('deliver : délai dépassé et SIGTERM à cadence seul (L20)', () => {
   const alive = (pid: number) => {
     try {
       process.kill(pid, 0);
@@ -1005,7 +1005,7 @@ describe('deliver : délai dépassé et SIGTERM à cadence seul (L20)', () => {
   }, 90_000);
 });
 
-describe('deliver : suivi continu des descendants, verrou tenu jusqu’à l’arbre vide (re-revue L20)', () => {
+describe.concurrent('deliver : suivi continu des descendants, verrou tenu jusqu’à l’arbre vide (re-revue L20)', () => {
   const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const until = async (ok: () => boolean, ms: number) => {
     for (let t = 0; t < ms && !ok(); t += 50) await pause(50);

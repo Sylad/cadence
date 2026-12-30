@@ -17,6 +17,7 @@ import {
   cheminDeCle, comparer, comparerMigration, creerLien, haussesDuSignal, ligne, lireEslint, lireRef, neufsAuDessus, remontees, retardSurBranche, serialiser,
 } from './qualite.mjs';
 import { gitSpawnSync } from './git-tampon.mjs';
+import { direTestsDeLot, LIGNE_TEST_DE_LOT } from './tests-de-lot.mjs';
 
 /** Le chemin de ce script : la porte de cadence run le lance par lui (`node <script> --contre <cible>`). */
 export const SCRIPT = fileURLToPath(import.meta.url);
@@ -504,8 +505,9 @@ export function etapeAnalyse(valeur, cible) {
 }
 
 // Ce que l'analyse dit d'une porte VERTE et qui se relit : une base née dans le lot, une config changée par déclaration, la base du formatage gelée au
-// premier passage (L1070/t1). La porte de cadence run reprend ces lignes au journal et au détail de l'état integre, pas seulement la sortie d'une porte rouge.
-const A_RELIRE = ['analyse : ligne de base neuve : ', 'analyse : config changée : ', LIGNE_GEL];
+// premier passage (L1070/t1), un fichier de test neuf au nom d'un lot (L1294). La porte de cadence run reprend ces lignes au journal et au détail de l'état
+// integre, pas seulement la sortie d'une porte rouge.
+const A_RELIRE = ['analyse : ligne de base neuve : ', 'analyse : config changée : ', LIGNE_GEL, LIGNE_TEST_DE_LOT];
 /** Les lignes à relire de la sortie d'une commande de porte : celles de l'analyse, et une par hausse de longueur que le cliquet de ce dépôt attribue au lot (L1330). */
 export const lignesARelire = (sortie) => sortie.split('\n').flatMap((l, i, toutes) => (A_RELIRE.some((p) => l.startsWith(p)) ? [l] : haussesDuSignal(toutes, i)));
 
@@ -614,6 +616,7 @@ function jugerTout(io, o, tous, parse) {
   const { ref, gels, depart } = premierPassage(io, o, tous, parse);
   if (ref && !garder(io, o, tous, parse, ref)) return 1;
   ecrireGels(io, gels);
+  direTestsDeLot(io.out, io.cwd, o, depart);
   let code = 0;
   for (const outil of tous.filter((x) => !o.outil || x.name === o.outil)) {
     let r;
@@ -627,6 +630,4 @@ function jugerTout(io, o, tous, parse) {
   return code;
 }
 
-if (process.argv[1] === SCRIPT) {
-  process.exitCode = await main(process.argv.slice(2), { cwd: process.cwd(), out: (l) => console.log(l), err: (l) => console.error(l) });
-}
+if (process.argv[1] === SCRIPT) process.exitCode = await main(process.argv.slice(2), { cwd: process.cwd(), out: console.log, err: console.error });

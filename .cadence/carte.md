@@ -1427,3 +1427,10 @@
 - Relecture du 31-12 (4 mineurs corrigés) : `maquette:` ni true ni false dit par raf check (plan-read `declares`) ; `lecteur` lit chaque inventaire et les ids de chaque lot une fois par appel (tour) ; dossier des fiches illisible = aucune justification, pas d'exception ; le plan en lecture seule est prouvé sur le montage réel (`plan: lots:`), où le champ n'est pas lu.
 - Hypothèse : les « changements listés » d'une maquette sont les éléments d'un inventaire (écrit par `ref analyse` ou à la main à la forme de templates/inventaire.json) ; aucun autre format de liste n'est lu.
 - Tests : test/maquette-lots-l1251.test.ts (données : inventaire « maq » du ticket, templates/inventaire.json du dépôt), test/moteur-integration-l1167.test.ts (C8), golden `ecriture--maquette-on/off`.
+
+## Tri des tests (L1294, D-131)
+
+- `scripts/tests-de-lot.mjs` : `direTestsDeLot` signale (jamais un refus) un fichier de test neuf au nom d'un lot du plan natif, contre un départ ; appelé par `scripts/analyse.mjs` (repris dans `A_RELIRE`) et `scripts/qualite.mjs`. Tests : test/tests-de-lot.test.ts, test/qualite-l462.test.ts.
+- `PLACE_DES_TESTS` (scripts/commandes-du-brief.mjs), posée dans les deux briefs par `leverPourCadence` : un test va dans le fichier du module touché. Test : v2/test/brief-tests-mutations-l945.test.ts.
+- `tempDir()` (test/helpers.ts) : le dossier d'un cas concurrent reste jusqu'à la fin du fichier (le runner ne connaît que le dernier cas démarré). `test/sondes-reserve.ts` : trois navigateurs au plus à la fois.
+- Mesure, classement des 100 fichiers les plus lents et mutations : docs/mesures/tri-tests-l1294.md.

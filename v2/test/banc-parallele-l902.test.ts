@@ -194,7 +194,7 @@ for (let i = 0; i < 2000; i++) signaler(x, 1, 'bras', i);
   }, 30_000);
 });
 
-describe('bench sequence --paralleles 2 : les répétitions r1 et r2 en même temps, chacune avec ses clones et ses ports (L902)', () => {
+describe.concurrent('bench sequence --paralleles 2 : les répétitions r1 et r2 en même temps, chacune avec ses clones et ses ports (L902)', () => {
   it('refusé (code 2) quand le banc de bruit n\'admet pas le parallèle ; --paralleles invalide : usage', async () => {
     const r = racineSequence(), io = ioTest({ BENCH_ROOT: r, HOME: r });
     expect(await sequence(['s1', '--repetitions', '2', '--paralleles', '2'], io, depSeq(r, '/x', { ...admis, admis: false, raison: 'hors seuil' }))).toBe(2);
@@ -240,7 +240,7 @@ process.exitCode = await sequence(['s1', '--repetitions', '2', '--paralleles', '
 const vivant = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const lignes = (f: string) => (existsSync(f) ? readFileSync(f, 'utf8').trim().split('\n').filter(Boolean) : []);
 
-describe('revue L902 : SIGINT ou SIGTERM du parent arrête aussi les répétitions détachées', () => {
+describe.concurrent('revue L902 : SIGINT ou SIGTERM du parent arrête aussi les répétitions détachées', () => {
   for (const sig of ['SIGTERM', 'SIGINT'] as const) {
     it(`${sig} : les deux répétitions et leurs sessions arrêtées, verrou rendu, aucune ligne d'historique, le parent meurt du signal`, async () => {
       const r = racineSequence(), bin = fauxClaude(r, { lente: '*' }), p = parentSequence(r, bin);
@@ -264,7 +264,7 @@ describe('revue L902 : SIGINT ou SIGTERM du parent arrête aussi les répétitio
   }
 });
 
-describe('banc complet : le parallèle décidé avant les parties (L902)', () => {
+describe.concurrent('banc complet : le parallèle décidé avant les parties (L902)', () => {
   const racineComplet = () => { const r = dossierTemp('banc-l902-complet-'); mkdirSync(join(r, 'sequences', 's1'), { recursive: true }); return r; };
   const io = (r: string) => ioTest({ BENCH_ROOT: r, HOME: '/x' });
   it('parallèle non mesuré : le banc de bruit en parallèle d\'abord, puis le court à 3 bancs et les répétitions ensemble', async () => {
@@ -298,7 +298,7 @@ describe('banc complet : le parallèle décidé avant les parties (L902)', () =>
 });
 
 
-describe('L1090 : une répétition jouée dans son processus joue les bras lus par le parent, pas un bras.yaml changé entre-temps', () => {
+describe.concurrent('L1090 : une répétition jouée dans son processus joue les bras lus par le parent, pas un bras.yaml changé entre-temps', () => {
   it('le candidat `perimetre: true` retiré de bras.yaml dès la 1re session : r3, partie ensuite, a la consigne comme r1 et r2 ; A jamais', async () => {
     const r = racineSequence(), consigne = 'Périmètre : fais le changement minimal';
     writeFileSync(join(r, 'bras.yaml'), `A:\n  modele: opus\n  brief: ${BRIEF}\nsequence-v2:\n  modele: sonnet\n  brief: ${BRIEF}\n  perimetre: true\n`);

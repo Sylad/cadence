@@ -7,9 +7,9 @@ import { writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import { classerOuverture, codeSortie, DEFAUTS, formater, lancerNavigateur, lireEtatSession, sonder, type Rapport } from '../scripts/sondes-interaction.mjs';
+import { classerOuverture, codeSortie, DEFAUTS, formater, lireEtatSession, type Rapport } from '../scripts/sondes-interaction.mjs';
 import { tempDir } from './helpers.js';
-import { sousTempDir } from './sondes-tmp-l778.js';
+import { reserveDeNavigateurs } from './sondes-reserve.js';
 
 const JETON = 'jeton-l1217';
 const RAPIDE = { ...DEFAUTS, charge: 400, repos: 300, attente: 300 };
@@ -104,28 +104,28 @@ describe('L1217 — classerOuverture (sans navigateur)', () => {
   });
 });
 
-const { rendu: lance } = await sousTempDir(() => lancerNavigateur(process.env, process.cwd()));
+const lance = await reserveDeNavigateurs();
 afterAll(async () => { await lance?.fermer(); });
 const noms = (r: Rapport) => r.controles.map((c) => c.nom);
 
 describe.skipIf(!lance)('L1217 — les deux cas rejoués (navigateur réel, serveur local)', () => {
-  it('cas 1 : app à fragment, session expirée (#/dashboard → #/login) : passe partielle (code 3), « session refusée ou expirée ? »', async () => {
-    const r = await sonder(lance!.navigateur, `${base}/spa#/dashboard`, { ...RAPIDE, ...session('perime.json', 'perime') }, []);
+  it.concurrent('cas 1 : app à fragment, session expirée (#/dashboard → #/login) : passe partielle (code 3), « session refusée ou expirée ? »', async () => {
+    const r = await lance!.sonder(`${base}/spa#/dashboard`, { ...RAPIDE, ...session('perime.json', 'perime') }, []);
     expect(noms(r)).toEqual(['Se souvenir de moi']);
     expect(r.redirections).toEqual([{ vers: `${base}/spa#/login`, fois: 1, connexion: true }]);
     expect(codeSortie(r)).toBe(3);
     expect(formater(r)).toContain(`page ouverte sur ${base}/spa#/login et non sur ${base}/spa#/dashboard (1 ouverture(s) sur 1), une page de connexion — session de --storage-state refusée ou expirée ?`);
   }, 60000);
 
-  it('cas 1, contre-épreuve : la même app connectée reste sur #/dashboard : code 0, aucune redirection', async () => {
-    const r = await sonder(lance!.navigateur, `${base}/spa#/dashboard`, { ...RAPIDE, ...session('valide.json', JETON) }, []);
+  it.concurrent('cas 1, contre-épreuve : la même app connectée reste sur #/dashboard : code 0, aucune redirection', async () => {
+    const r = await lance!.sonder(`${base}/spa#/dashboard`, { ...RAPIDE, ...session('valide.json', JETON) }, []);
     expect(noms(r)).toEqual(['Filtre connecté']);
     expect(r.redirections).toEqual([]);
     expect(codeSortie(r)).toBe(0);
   }, 60000);
 
-  it('cas 2 : page connectée qui ajoute ?login=success : même page, code 0, aucune alerte', async () => {
-    const r = await sonder(lance!.navigateur, `${base}/accueil`, { ...RAPIDE, ...session('accueil.json', JETON) }, []);
+  it.concurrent('cas 2 : page connectée qui ajoute ?login=success : même page, code 0, aucune alerte', async () => {
+    const r = await lance!.sonder(`${base}/accueil`, { ...RAPIDE, ...session('accueil.json', JETON) }, []);
     expect(noms(r)).toEqual(['Filtre connecté']);
     expect(r.redirections).toEqual([]);
     expect(codeSortie(r)).toBe(0);

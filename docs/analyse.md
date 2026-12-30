@@ -291,6 +291,11 @@ the command is part of the identity, so pointing it at another ruleset is refuse
   piece to read before writing; a repository that declares `analyse:` gets the command named in the brief, without the piece, and so does a request or lot that already gives the exact command
   (`cadence analyse --init`, `--contre main`, `--outil eslint`; L1276) — the bare command or a placeholder (`--contre <ref>`) does not, nor does
   one next to `--ecrire` or `--migrer`. The brief then says where this page is, to read if needed.
+- **A new test file named after a lot** (L1294): against a start (`--contre <ref>`), the whole check names each test file the lot adds whose name
+  carries the id of a lot of the native plan (« analyse : fichier de test au nom d'un lot : test/panier-l12.test.ts (L12) : ranger ses cas dans le
+  fichier de test du module touché, … »). It never refuses: the exit code does not change. A file that existed at the start is not named, even
+  modified; without a native plan nothing is said; neither with `--outil`. `cadence run` puts the line in its log and in the detail of `integre`
+  (« … — à relire »). cadence's own ratchet (`scripts/qualite.mjs`) says the same. Code: `scripts/tests-de-lot.mjs`; test: `test/tests-de-lot.test.ts`.
 - **The CI**: `npx cadence analyse --contre <the commit before the push>` (full-depth checkout), after the build — the
   [CI recipe](#the-ci-recipe) below, never `--contre origin/main`.
 - **The weekly measure**: each lowering is a commit of `.cadence/analyse/`; `git log -p -- .cadence/analyse/` shows the

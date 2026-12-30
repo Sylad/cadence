@@ -18,7 +18,7 @@ function banc(prefixe: string) {
   git(depot, 'init', '-q', '-b', 'main'); git(depot, 'add', '.'); git(depot, 'commit', '-qm', 'base');
   mkdirSync(racine); writeFileSync(join(racine, 'bras.yaml'), 'A: {}\n'); mkdirSync(join(t, 'echange'));
   const env = { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: join(t, 'echange'), BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mb'),
-    BENCH_ROOT: racine, BANC_MB_PAS: '1', CLAUDE_CONFIG_DIR: claude }; // le ~/.claude de « mini-blue » : jamais celui de la machine des tests
+    BENCH_ROOT: racine, BANC_MB_PAS: '0.1', BANC_MB_MARGE_S: '0.05', CLAUDE_CONFIG_DIR: claude }; // le ~/.claude de « mini-blue » : jamais celui de la machine des tests
   const sh = (...a: string[]) => spawnSync('bash', [SCRIPT, ...a], { env, encoding: 'utf8', timeout: 60_000 });
   return { t, depot, racine, claude, sh };
 }
@@ -89,7 +89,7 @@ describe('banc-mini-blue : les sessions des bras et des juges reviennent avec ch
     const { t, racine, depot, sh } = banc('l1084-coupe-');
     expect(sh('lance', '--depot', depot, '--sans-construction', '--commande', FAUX_BANC, 'court').status).toBe(0);
     const [job] = readdirSync(join(t, 'jobs')), retour = join(t, 'echange', job, 'retour.tar.gz');
-    for (let i = 0; i < 40 && !/etat=fini/.test(sh('etat').stdout); i++) execFileSync('sleep', ['0.5']);
+    for (let i = 0; i < 200 && !/etat=fini/.test(sh('etat').stdout); i++) execFileSync('sleep', ['0.1']);
     expect(sh('etat').stdout).toMatch(/etat=fini rc=0/);
     const octets = statSync(retour).size;
 

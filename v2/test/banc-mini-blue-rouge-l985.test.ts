@@ -17,7 +17,7 @@ function banc(prefixe: string) {
   writeFileSync(join(depot, 'v2', 'src', 'a.ts'), '\n'); writeFileSync(join(depot, 'v2', 'briefs', 'b.md'), '\n');
   git(depot, 'init', '-q', '-b', 'main'); git(depot, 'add', '.'); git(depot, 'commit', '-qm', 'base');
   mkdirSync(racine); writeFileSync(join(racine, 'bras.yaml'), 'A: {}\n'); mkdirSync(join(t, 'echange'));
-  const env = { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: join(t, 'echange'), BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mb'), BENCH_ROOT: racine, BANC_MB_PAS: '1' };
+  const env = { ...process.env, BANC_MB_TRANSPORT: 'local', BANC_MB_ECHANGE: join(t, 'echange'), BANC_MB_JOBS: join(t, 'jobs'), BANC_MB_BASE: join(t, 'mb'), BENCH_ROOT: racine, BANC_MB_PAS: '0.1', BANC_MB_MARGE_S: '0.05' };
   const sh = (...a: string[]) => spawnSync('bash', [SCRIPT, ...a], { env, encoding: 'utf8', timeout: 60_000 });
   return { t, depot, racine, sh };
 }
@@ -34,10 +34,10 @@ exit 1`;
 
 /** Attend (au plus 20 s) que `etat` montre la ligne ROUGE du banc encore en cours. */
 function etatAvecRouge(sh: ReturnType<typeof banc>['sh']): string {
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 200; i++) {
     const e = sh('etat').stdout;
     if (/ROUGE — /.test(e)) return e;
-    execFileSync('sleep', ['0.5']);
+    execFileSync('sleep', ['0.1']);
   }
   return sh('etat').stdout;
 }

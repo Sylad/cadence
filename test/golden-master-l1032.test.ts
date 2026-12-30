@@ -123,11 +123,10 @@ describe('L1032 — golden master des commandes documentées', () => {
     expect(joues['ecriture--config-set']).toMatch(/✓ projet · L7 · hook\.docs = warn · commit <commit \d+>/);
   });
 
-  it('R9 — chaque cas a son HOME : rejoué dans l ordre inverse, le golden master est le même (lead hold avant lead tour)', async () => {
-    const inverse = await jouer({ pkg: paquet, ordre: 'inverse' });
-    expect(ecarts(joues, inverse)).toEqual([]);
+  // Le rejeu dans l'ordre inverse est joué une fois, avec la version montée : golden-master-version-montee-l1106.test.ts (L1294).
+  it('R9 — chaque cas a son HOME : lead tour ne lit pas le lead hold d un autre cas', () => {
     expect(joues['lecture--lead-tour']).not.toContain('essai');
-  }, borne(CAS.length));
+  });
 
   it('R10 — import --dry-run sur un projet configuré atteint les gardes d écriture et n écrit rien', () => {
     expect(joues['dry-run--import-from-config']).toMatch(/code: 0\n== stdout\n\d+ lots vérifiés, sans perte — rien n'est écrit \(--dry-run\)/);

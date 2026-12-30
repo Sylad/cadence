@@ -1,0 +1,207 @@
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { commandeReprise } from '../../scripts/environnement-run.mjs';
+import { cite, texteDeReprise } from '../../scripts/reponse-revue.mjs';
+import { cmdRun } from '../src/run/cli.js';
+import type { Etat } from '../src/run/run.js';
+import { commite, depot, etats, fauxClaude, git, poserTranscript, sortieProcessus } from './run-outils.js';
+import { dossierTemp } from './temp.js';
+
+// L1307 : une branche `fini-sans-integration` relue et refusée repartait dans une session neuve, qui relisait tout (relevé du 30-12 sur l'état réel des runs :
+// 55 lancements sur 94 refaisaient un lot déjà lancé, 115 h sur 183). `cadence run --reponse <id> "<texte>" --piece revue.md` rend la revue à la session qui a
+// écrit le lot, dans son worktree, et rejoue la porte.
+// La revue est un extrait mot pour mot d'une vraie : tmp/codex-revues/cadence-L1287-d2f48d153-voisins/revue.md, second avis « non conforme » du 30-12.
+const REVUE = `## Second avis Codex (non conforme)
+
+33 tests ciblés réussis. Les tests de bout en bout restent bloqués par l’environnement. Aucune capture à contrôler.
+DÉFAUT 1
+- où : scripts/eval-plugin.mjs:215
+- introduit par le lot : oui (6834dffb4)
+- usage normal : oui
+- sortie observée : \`- c : 0,67 au premier passage, rejoué : 1,00 — échoue\` puis \`Éval rouge : c reste sous le seuil.\`
+- classe : majeur
+- cause : message faux
+`;
+const FOND = join(import.meta.dirname, 'fond');
+type Appel = { args: string[]; env: NodeJS.ProcessEnv };
+
+const lancer = async (repo: string, a: string[], exec?: Parameters<typeof cmdRun>[2]) => {
+  const out: string[] = [], err: string[] = [];
+  const code = await cmdRun(a, { cwd: repo, env: {}, now: () => new Date(), out: (l: string) => out.push(l), err: (l: string) => err.push(l) }, exec);
+  return { code, texte: out.join('\n'), erreur: err.join('\n') };
+};
+const relu = (e: Etat) => JSON.parse(readFileSync(e.fichier, 'utf8')) as Etat;
+const prompt = (a: Appel) => a.args[a.args.indexOf('-p') + 1];
+
+/** Un run fini sans intégration (la porte veut fait.txt) et la revue qui le refuse, dans un dossier à part. */
+async function runRefuse() {
+  const repo = depot(), main = git(repo, 'rev-parse', 'main');
+  await lancer(repo, ['Crée fait.txt', '--sans-integration'], fauxClaude([commite('fait.txt')]));
+  const [e] = etats(repo), revue = join(dossierTemp('revue-l1307-'), 'revue.md');
+  expect(e.etat).toBe('fini-sans-integration');
+  writeFileSync(revue, REVUE);
+  return { repo, main, e, revue };
+}
+const copie = (e: Etat, n: number, nom = 'revue.md') => join(`${e.worktree}.revue`, String(n), nom);
+
+describe('cadence run --reponse <id> "<texte>" --piece revue.md sur un run fini sans intégration (L1307)', () => {
+  it('même session, même worktree, porte rejouée, fini-sans-integration de nouveau, main inchangé', async () => {
+    const { repo, main, e, revue } = await runRefuse(), appels: Appel[] = [];
+    let cwd = '', lue = '';
+    const r = await lancer(repo, ['--reponse', e.id, 'Corrige le défaut 1', '--piece', revue], fauxClaude([(d) => { cwd = d; lue = readFileSync(copie(e, 1), 'utf8'); commite('corrige.txt')(d); }], appels));
+    expect(r.code, r.erreur).toBe(0);
+    expect(appels).toHaveLength(1);
+    expect(appels[0].args[appels[0].args.indexOf('--resume') + 1]).toBe(e.session);
+    expect(cwd).toBe(e.worktree);
+    expect(lue).toBe(REVUE); // la session lit la revue entière
+    const apres = relu(e);
+    expect(apres.etat).toBe('fini-sans-integration');
+    expect(git(repo, 'rev-parse', 'main')).toBe(main);
+    expect(git(repo, 'log', '--format=%s', `main..${e.branche}`)).toBe('ajoute corrige.txt\najoute fait.txt');
+    expect(git(e.worktree, 'status', '--porcelain')).toBe(''); // la revue n'est pas entrée dans le worktree
+  });
+
+  it('la porte est vraiment rejouée : une correction qui la casse rend porte-rouge', async () => {
+    const { repo, e, revue } = await runRefuse();
+    const casse = (d: string) => { git(d, 'rm', '-q', 'fait.txt'); commite('autre.txt')(d); };
+    const r = await lancer(repo, ['--reponse', e.id, 'Corrige', '--piece', revue], fauxClaude([casse, () => {}, () => {}]));
+    expect(r.code).toBe(1);
+    expect(relu(e).etat).toBe('porte-rouge');
+  });
+
+  it('le brief dit la revue, jamais « Réponse de Sylvain » ; la pièce y est nommée et exigée par le hook de lecture', async () => {
+    const { repo, e, revue } = await runRefuse(), appels: Appel[] = [];
+    await lancer(repo, ['--reponse', e.id, 'Corrige le défaut 1', '--piece', revue], fauxClaude([commite('corrige.txt')], appels));
+    const p = prompt(appels[0]);
+    expect(p).toContain('Revue du lot : corrige les seuls défauts majeurs');
+    expect(p).toContain('Corrige le défaut 1');
+    expect(p).toContain(copie(e, 1));
+    expect(p).not.toContain('Réponse de Sylvain');
+    expect(p).not.toContain('--piece');
+    expect(JSON.parse(appels[0].env.CADENCE_PIECES ?? '[]')).toContain(copie(e, 1));
+  });
+
+  it('sans pièce, le texte seul reste une revue', async () => {
+    const { repo, e } = await runRefuse(), appels: Appel[] = [];
+    await lancer(repo, ['--reponse', e.id, 'Corrige le défaut 1'], fauxClaude([commite('corrige.txt')], appels));
+    expect(prompt(appels[0])).toMatch(/^Revue du lot : corrige les seuls défauts majeurs/);
+  });
+
+  it('la réponse à une question (attente) garde « Réponse de Sylvain », avec ou sans pièce', () => {
+    for (const p of [[], ['/x/revue.md']]) expect(texteDeReprise({ etat: 'attente' } as Etat, 'oui', p)).toMatch(/^Réponse de Sylvain : oui/);
+  });
+
+  it('deux revues de même nom ne s\'écrasent pas, et la copie ne suit pas une pièce modifiée après', async () => {
+    const { repo, e, revue } = await runRefuse();
+    await lancer(repo, ['--reponse', e.id, 'Un', '--piece', revue], fauxClaude([(d) => { writeFileSync(revue, 'changée pendant la session'); commite('un.txt')(d); }]));
+    await lancer(repo, ['--reponse', e.id, 'Deux', '--piece', revue], fauxClaude([commite('deux.txt')]));
+    expect(readFileSync(copie(e, 1), 'utf8')).toBe(REVUE);
+    expect(readFileSync(copie(e, 2), 'utf8')).toBe('changée pendant la session');
+  });
+
+  it('les figures que la revue cite la suivent', async () => {
+    const { repo, e, revue } = await runRefuse();
+    mkdirSync(join(dirname(revue), 'fig')); writeFileSync(join(dirname(revue), 'fig', 'a.png'), 'png'); writeFileSync(revue, `${REVUE}\n![écran](fig/a.png)\n`);
+    await lancer(repo, ['--reponse', e.id, 'Corrige', '--piece', revue], fauxClaude([commite('un.txt')]));
+    expect(readFileSync(copie(e, 1, 'fig/a.png'), 'utf8')).toBe('png');
+  });
+
+  it('une pièce absente, ou --piece sans valeur : refusée avant tout, état inchangé, aucune session', async () => {
+    const { repo, e } = await runRefuse(), avant = readFileSync(e.fichier, 'utf8'), appels: Appel[] = [];
+    const absente = await lancer(repo, ['--reponse', e.id, 'Corrige', '--piece', '/nulle/part/revue.md'], fauxClaude([], appels));
+    expect(absente.code).not.toBe(0);
+    expect(absente.erreur).toContain('/nulle/part/revue.md');
+    const vide = await lancer(repo, ['--reponse', e.id, 'Corrige', '--piece'], fauxClaude([], appels));
+    expect(vide.code).toBe(2);
+    expect(vide.erreur).toContain('[--piece chemin]…');
+    expect(appels).toHaveLength(0);
+    expect(readFileSync(e.fichier, 'utf8')).toBe(avant);
+    expect(existsSync(`${e.worktree}.revue`)).toBe(false);
+  });
+
+  it('la commande de reprise redonnée par un refus garde les pièces, citées pour le shell', () => {
+    const c = commandeReprise('r1', 'l\'état', true, ['/tmp/ma revue.md']);
+    expect(execFileSync('bash', ['-c', `cadence() { printf '%s\\n' "$@"; }; ${c}`], { encoding: 'utf8' })).toBe('run\n--reponse\nr1\nl\'état\n--piece\n/tmp/ma revue.md\n--fond\n');
+  });
+});
+
+/** `cadence run <args>` dans un vrai processus : `config` tient les transcripts, un faux claude reprend la session et commite corrige.txt. */
+function vrai(repo: string, config: string, args: string[]) {
+  const bin = dossierTemp('revue-l1307-bin-');
+  writeFileSync(join(bin, 'claude'), `#!/bin/bash
+sid=; prec=; for a in "$@"; do [ "$prec" = --resume ] && sid=$a; prec=$a; done
+printf '%s\\n' "$@" > "${bin}/args"
+echo ok > corrige.txt; git add -A; git -c user.email=t@t -c user.name=t commit -qm 'corrige'
+printf '{"session_id":"%s","total_cost_usd":0,"result":"fini","subtype":"success"}' "$sid"
+`, { mode: 0o755 });
+  const p = spawn(process.execPath, ['--import', join(FOND, 'ts.mjs'), join(FOND, 'cadence.mjs'), 'run', ...args], { cwd: repo, env: { ...process.env, CLAUDE_CONFIG_DIR: config, PATH: `${bin}:${process.env.PATH}` } });
+  return sortieProcessus(p).then((r) => ({ ...r, appele: existsSync(join(bin, 'args')) }));
+}
+describe('la session ou le worktree n\'existe plus : code 3, rien de modifié (L1307)', { timeout: 60_000 }, () => {
+  for (const fond of [[], ['--fond']]) {
+    for (const quoi of ['worktree', 'session'] as const) {
+      it(`${quoi} disparu${fond.length ? ', --fond' : ''} : une ligne, la commande d'un run neuf, aucune session`, async () => {
+        const { repo, e, revue } = await runRefuse();
+        const config = quoi === 'worktree' ? poserTranscript(e) : dossierTemp('revue-l1307-vide-');
+        if (quoi === 'worktree') renameSync(e.worktree, `${e.worktree}-ailleurs`);
+        const avant = readFileSync(e.fichier, 'utf8');
+        const r = await vrai(repo, config, ['--reponse', e.id, 'Corrige l\'état\net le reste', '--piece', revue, ...fond]);
+        expect(r.code, r.sortie + r.err).toBe(3);
+        expect(r.err.trim().split('\n')).toHaveLength(1);
+        expect(r.err).toMatch(quoi === 'worktree' ? /son worktree n'existe plus/ : /sa session n'existe plus/);
+        expect(r.err).toContain('rien n\'est modifié ; lance un run neuf : cadence run "');
+        expect(r.appele).toBe(false);
+        expect(readFileSync(e.fichier, 'utf8')).toBe(avant);
+        expect(existsSync(`${e.worktree}.revue`)).toBe(false);
+        expect(existsSync(join(dirname(e.fichier), `fond-${e.id}.log`))).toBe(false);
+        // Le remède, joué tel quel dans un vrai bash : la demande du run, la revue et ses options arrivent à cadence, un mot chacune.
+        const commande = r.err.slice(r.err.indexOf('lance un run neuf : ') + 'lance un run neuf : '.length).trim();
+        const mots = execFileSync('bash', ['-c', `cadence() { printf '%s\\0' "$@"; }; ${commande}`], { cwd: repo, encoding: 'utf8' }).split('\0').slice(0, -1);
+        expect(mots).toEqual(['run', 'Crée fait.txt', 'Revue du lot : Corrige l\'état et le reste', '--sans-integration', '--piece', revue]);
+        // … et cadence l'accepte : un run neuf va au bout.
+        const neuf = await lancer(repo, mots.slice(1), fauxClaude([commite('fait.txt')]));
+        expect(neuf.code, neuf.erreur).toBe(0);
+        expect(etats(repo).filter((x) => x.id !== e.id).map((x) => x.etat)).toEqual(['fini-sans-integration']);
+      });
+    }
+  }
+
+  it('session et worktree présents : la reprise va au bout au premier plan', async () => {
+    const { repo, e, revue } = await runRefuse();
+    const r = await vrai(repo, poserTranscript(e), ['--reponse', e.id, 'Corrige', '--piece', revue]);
+    expect(r.code, r.sortie + r.err).toBe(0);
+    expect(r.appele).toBe(true);
+    expect(relu(e).etat).toBe('fini-sans-integration');
+  });
+
+  it('--fond avec une pièce en chemin relatif : la reprise détachée va au bout avec la revue', async () => {
+    const { repo, e, revue } = await runRefuse();
+    writeFileSync(join(repo, 'node_modules', basename(revue)), REVUE); // ignoré par git, comme une pièce posée à la main
+    const r = await vrai(repo, poserTranscript(e), ['--reponse', e.id, 'Corrige', '--piece', 'node_modules/revue.md', '--fond']);
+    expect(r.code, r.sortie + r.err).toBe(0);
+    for (const fin = Date.now() + 40_000; Date.now() < fin && git(repo, 'rev-list', '--count', `main..${e.branche}`) !== '2';) await new Promise((ok) => setTimeout(ok, 100));
+    for (const fin = Date.now() + 40_000; Date.now() < fin && relu(e).etat !== 'fini-sans-integration';) await new Promise((ok) => setTimeout(ok, 100));
+    expect(relu(e).etat).toBe('fini-sans-integration');
+    expect(git(repo, 'log', '--format=%s', `main..${e.branche}`)).toBe('corrige\najoute fait.txt');
+    expect(readFileSync(copie(e, 1), 'utf8')).toBe(REVUE);
+  });
+
+  it('la purge du run retire ses revues copiées', async () => {
+    const { repo, e, revue } = await runRefuse();
+    await lancer(repo, ['--reponse', e.id, 'Corrige', '--piece', revue], fauxClaude([commite('un.txt')]));
+    git(repo, 'merge', '-q', '--ff-only', e.branche);
+    expect((await lancer(repo, ['--clore', e.id])).code).toBe(0);
+    const { purger } = await import('../src/run/purger.js');
+    rmSync(e.worktree, { recursive: true, force: true });
+    purger(repo, dirname(e.fichier), { dryRun: false, out: () => {}, maintenant: () => new Date(Date.now() + 400 * 86_400_000) });
+    expect(existsSync(e.fichier)).toBe(false);
+    expect(existsSync(`${e.worktree}.revue`)).toBe(false);
+  });
+});
+
+it('cite : un mot pour bash, quel que soit son contenu', () => {
+  const t = 'l\'$HOME `id` "x" !\\';
+  expect(execFileSync('bash', ['-c', `printf %s ${cite(t)}`], { encoding: 'utf8' })).toBe(t);
+});

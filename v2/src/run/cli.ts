@@ -26,7 +26,9 @@ const quotaListe = (e: Etat, q: Quota, l = nomLimite(q.limite), p = q.reprise ? 
 export const AIDE_RUN = `  cadence run "<demande>" [--piece chemin]… [--lot L12] [--demande-humaine | --registre D-n] [--taille retouche|fonction] [--complet] [--modele ${MODELES.join('|')}] [--sans-porte] [--sans-maquette] [--hors-ordre] [--sans-integration] [--fond]   une demande, une session (mode complet si références), porte, intégration
   cadence run --relire "<demande>" [--piece chemin]… [--lot L12] [--modele ${MODELES.join('|')}]   avant de lancer (L1009) : un relecteur sans contexte (ni CLAUDE.md, ni code)
                                          paraphrase la demande et liste les décisions qu'elle laisse à celui qui code ; ni worktree, ni état
-  cadence run --reponse <id> "<texte>" [--fond]   reprend un run en attente, en quota ou rendu, dans la même session
+  cadence run --reponse <id> "<texte>" [--piece chemin]… [--fond]   reprend un run en attente, en quota ou rendu, dans la même session ; un run
+                                         fini-sans-integration refusé à la relecture (L1307) : la session corrige d'après la revue (--piece revue.md, copiée à côté
+                                         du worktree), la porte est rejouée ; session ou worktree disparu : code 3, rien de modifié, la commande d'un run neuf
   cadence run --liste [--inactif <min>]  les runs du dépôt et leur état ; « interrompu » : en-cours, processus mort (L709) : --reponse reprend la même session ;
                                          « session bloquée ? » (L763, issue #63) : session vivante sans commande en cours ni écriture depuis <min> minutes
                                          (${SEUIL_INACTIF_MIN} par défaut), avec la commande de reprise ;
@@ -67,16 +69,19 @@ function finRun(e: Etat, out: (l: string) => void, suivant?: Suivant): number {
   return 0;
 }
 
-/** `cadence run --reponse <id> "<texte>" [--fond]` ; une reprise --fond rend la main aussitôt et reprend dans le journal du run. */
+/** `cadence run --reponse <id> "<texte>" [--piece chemin]… [--fond]` ; une reprise --fond rend la main aussitôt et reprend dans le journal du run. */
 function cmdReponse(rep: Reponse, io: Io, exec?: Executeur, suivant?: Suivant): number {
-  if (!rep.id || !rep.texte) { io.err('usage : cadence run --reponse <id> "<texte>" [--fond]'); return 2; }
+  if (!rep.id || !rep.texte || rep.pieces.includes('')) { io.err('usage : cadence run --reponse <id> "<texte>" [--piece chemin]… [--fond]'); return 2; }
   const contredit = refusSansIntegration(rep.args); // L1123 : l'option partirait comme un mot de la réponse
   if (contredit) { io.err(contredit); return 2; }
-  if (rep.fond) return reprendreAuFond(io, rep, fichierRun(io.cwd, rep.id), { occupantVivant, prendreVerrou, rendreVerrou }); // verrou du run tenu jusqu'au run détaché (L1061)
+  const pieces = rep.pieces.length ? piecesDuRun(execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: io.cwd, encoding: 'utf8' }).trim(), rep.pieces) : []; // L1307 : refusée ici, avant l'état et avant --fond
+  if (rep.fond) return reprendreAuFond(io, { ...rep, pieces }, fichierRun(io.cwd, rep.id), { occupantVivant, prendreVerrou, rendreVerrou }); // verrou du run tenu jusqu'au run détaché (L1061)
   if (io.env.CADENCE_RUN_JOURNAL) io.out(identite()); // comme au lancement d'un run --fond
-  return finRun(repondreRun(rep.id, io.cwd, rep.texte, { exec, out: io.out }), io.out, suivant);
+  return finRun(repondreRun(rep.id, io.cwd, rep.texte, { exec, pieces, out: io.out }), io.out, suivant);
 }
 
+/** Le code de sortie d'une erreur : 1, ou celui qu'elle porte (L1307 : 3, session ou worktree disparu). */
+const codeErreur = (e: unknown) => (e as { codeSortie?: number }).codeSortie ?? 1;
 /** `exec` : l'exécuteur de la session, pour les tests (claude par défaut) ; `suivant` : la lecture du prochain lot (`cadence suivant` par défaut). */
 export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Suivant): Promise<number> {
   const out = io.out;
@@ -136,5 +141,5 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
     return finRun(executerRun({ ...depart, id: io.env.CADENCE_RUN_JOURNAL ? io.env.CADENCE_RUN_ID || undefined : undefined, pieces, taille, complet,
       registre: registres[0], exec, sansPorte, sansMaquette: a.includes('--sans-maquette'), sansIntegration,
       journal: io.env.CADENCE_RUN_JOURNAL || undefined }), out, suivant);
-  } catch (e) { io.err(String((e as Error).message ?? e)); return 1; }
+  } catch (e) { io.err(String((e as Error).message ?? e)); return codeErreur(e); }
 }

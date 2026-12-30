@@ -3,7 +3,7 @@ import { chmodSync, copyFileSync, existsSync, readdirSync, readFileSync, writeFi
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { executerRun, type Etat } from '../src/run/run.js';
-import { attendre, etats, depot, fauxClaude, sortieProcessus, vivant } from './run-outils.js';
+import { attendre, etats, depot, fauxClaude, poserTranscript, sortieProcessus, vivant } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
 // L1058 (retour du compte pro du 03-12) : « cadence run --reponse <id> "…" --fond » restait au premier plan : la branche --reponse rendait avant de lire
@@ -18,6 +18,7 @@ function runInterrompu(): { repo: string; e: Etat } {
   const exec = fauxClaude([() => { const d = join(dirname(repo), '.cadence-run'); photo = join(d, readdirSync(d).find((f) => f.endsWith('.json'))!); copyFileSync(photo, `${photo}.vu`); }]);
   const e = executerRun({ repo, demande: 'Crée fait.txt', exec, out: () => {}, attendre: null });
   copyFileSync(`${photo}.vu`, photo);
+  poserTranscript(JSON.parse(readFileSync(photo, 'utf8')) as Etat); // L1307
   return { repo, e: JSON.parse(readFileSync(photo, 'utf8')) as Etat }; // l'état sur disque : celui du lancement, avec son id de session
 }
 

@@ -9,15 +9,18 @@ import { dirname, join } from 'node:path';
 import { refusReponse, refusTenuSansSession } from './environnement-run.mjs';
 import { ecrireEtat } from './cause-du-run.mjs'; // L1137
 import { gitSync } from './git-tampon.mjs';
+import { lirePieces } from './reponse-revue.mjs';
 
 /** ../.cadence-run à côté de la racine du dépôt qui contient `cwd` : états, verrous et journaux des runs. */
 const dossierRuns = (cwd) => join(dirname(gitSync(['rev-parse', '--show-toplevel'], { cwd, encoding: 'utf8' }).trim()), '.cadence-run');
 
-/** `cadence run --reponse <id> "<texte>"` avec ou sans --fond (avant --reponse ou n'importe où après) ; null pour une autre commande de run. */
+/** `cadence run --reponse <id> "<texte>"` avec ou sans --fond (avant --reponse ou n'importe où après), avec ses --piece (L1307, jamais dans le texte) ;
+ * null pour une autre commande de run. */
 export function lireReponse(a) {
   if (a[0] !== '--reponse' && !(a[0] === '--fond' && a[1] === '--reponse')) return null;
   const r = a.filter((x) => x !== '--fond');
-  return { id: r[1] ?? '', texte: r.slice(2).join(' '), fond: r.length < a.length, args: r };
+  const { pieces, reste } = lirePieces(r);
+  return { id: reste[1] ?? '', texte: reste.slice(2).join(' '), pieces, fond: r.length < a.length, args: r };
 }
 
 /**
@@ -37,19 +40,19 @@ export function detacher(cwd, args, id, mode) {
 }
 
 /**
- * L1060 (revue de L1058, 04-12) : les refus de repondreRun (v2/src/run/run.ts), lus ici avant de se détacher, sans verrou ni session ; un détail qui
- * refuse, null pour reprendre. Avant, un run intégré, clos ou refusé au lancement (L1057) répondait « repris en arrière-plan », code 0, et le refus
+ * L1060 (revue de L1058, 04-12) : les refus de repondreRun (v2/src/run/run.ts), lus ici avant de se détacher, sans verrou ni session ; `{ ligne, code }`
+ * du refus, null pour reprendre (code 3 : session ou worktree disparu, L1307). Avant, un run intégré, clos ou refusé au lancement (L1057) répondait « repris en arrière-plan », code 0, et le refus
  * n'allait qu'au journal. Un run rendu environnement-perime à la porte est relu (et remis à niveau, npm ci) ici, au premier plan, par refusReponse :
  * toujours périmé, il est refusé sans « repris ». `e` : l'état du run sur disque.
  */
 function refusAvantDetacher(e, rep, fichier, out) {
-  if (e.etat === 'integre') return `cadence run : ${rep.id} est déjà intégré : rien à reprendre, aucune reprise lancée ; une suite : cadence run "<demande>"`;
-  if (e.clos) return `cadence run : ${rep.id} est clos (--clore) le ${e.clos.date.slice(0, 10)} : sa branche est retirée, son travail archivé (cadence run --archives), `
-    + 'rien à reprendre, aucune reprise lancée ; une suite : cadence run "<demande>"';
+  if (e.etat === 'integre') return { code: 1, ligne: `cadence run : ${rep.id} est déjà intégré : rien à reprendre, aucune reprise lancée ; une suite : cadence run "<demande>"` };
+  if (e.clos) return { code: 1, ligne: `cadence run : ${rep.id} est clos (--clore) le ${e.clos.date.slice(0, 10)} : sa branche est retirée, son travail archivé (cadence run --archives), `
+    + 'rien à reprendre, aucune reprise lancée ; une suite : cadence run "<demande>"' };
   try {
-    refusReponse(e, { out, texte: rep.texte, fond: true, sauver: (x) => { ecrire(fichier, x); return x; } });
+    refusReponse(e, { out, texte: rep.texte, pieces: rep.pieces, transcripts: process.env, fond: true, sauver: (x) => { ecrire(fichier, x); return x; } });
     return null;
-  } catch (err) { return err.message; }
+  } catch (err) { return { code: err.codeSortie ?? 1, ligne: err.message }; }
 }
 
 /** Même écriture atomique que sauver (v2/src/run/run.ts) ; faite sous le verrou du run, pris par reprendreAuFond. */
@@ -58,7 +61,7 @@ function ecrire(fichier, e) {
 }
 
 /**
- * Une reprise --fond : refusée avant de se détacher (code 1, avec l'état du run) quand le run est inconnu, tenu par un processus vivant (session en
+ * Une reprise --fond : refusée avant de se détacher (code 1, ou 3 si sa session ou son worktree n'existe plus, avec l'état du run) quand le run est inconnu, tenu par un processus vivant (session en
  * cours, attente du quota, lancement), intégré, clos, refusé au lancement ou toujours périmé (L1060) ; sinon elle ne le dirait que dans son journal.
  * « repris en arrière-plan » n'est dit que d'une reprise qui part. Rend le code et la ligne à écrire (erreur si code 1) ;
  * `out` : la sortie de la remise à niveau d'un run périmé (npm ci). `verrou` : le verrou du run, pris (rôle `reprise`) le temps de la relecture
@@ -79,7 +82,7 @@ function reprendre(cwd, rep, fichier, verrou, out) {
   }
   try {
     const e = JSON.parse(readFileSync(fichier, 'utf8')), refus = refusAvantDetacher(e, rep, fichier, out);
-    if (refus) return { code: 1, ligne: refus };
+    if (refus) return refus;
     // L'état cite le journal de la reprise (un run lancé au premier plan n'en avait pas) : --liste y lit la cause d'un arrêt, --purger le retire avec le run.
     const journal = join(dossierRuns(cwd), `fond-${rep.id}.log`), lu = JSON.parse(readFileSync(fichier, 'utf8'));
     if (lu.journal !== journal) ecrire(fichier, { ...lu, journal });

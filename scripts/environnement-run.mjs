@@ -7,6 +7,8 @@
 import { ignorerPerime, JOUER_QUAND_MEME, lignesPerime, remettreANiveau } from './environnement-porte.mjs';
 import { connexionPerdue, refuserPourConnexion, refusReponseConnexion } from './connexion-run.mjs';
 import { outilsAbsents } from './outils-porte.mjs';
+import { rougeARepondre } from './plafond-escalade.mjs';
+import { cite, refusDisparu } from './reponse-revue.mjs'; // L1307
 
 /**
  * Avant la porte du run (npm ci joué ici, seul son échec est rendu) : la sortie à rendre quand l'environnement du worktree reste périmé,
@@ -82,18 +84,15 @@ function interrompuAuLancement(e, qui, p) {
     ...lignesPerime(qui, p.filter((x) => x.interrompu)).slice(1, -1), `  ensuite : ${RELANCER_RUN}`].join('\n');
 }
 
-/** Une commande collée telle quelle dans bash : entre apostrophes (ni $, ni `, ni ! interprétés), une apostrophe fermée, échappée, rouverte. */
-const cite = (t) => `'${String(t).replaceAll("'", "'\\''")}'`;
-
-/** La commande qui rejoue une reprise : réponse citée pour le shell, --fond gardé quand la reprise l'avait (L1061). */
-export const commandeReprise = (id, texte, fond) => `cadence run --reponse ${id} ${cite(texte)}${fond ? ' --fond' : ''}`;
+/** La commande qui rejoue une reprise : réponse citée pour le shell, ses --piece (L1307) et --fond gardés quand la reprise les avait (L1061). */
+export const commandeReprise = (id, texte, fond, pieces = []) => `cadence run --reponse ${id} ${cite(texte)}${pieces.map((p) => ` --piece ${cite(p)}`).join('')}${fond ? ' --fond' : ''}`;
 
 /**
  * --reponse sur un run rendu environnement-perime à la porte. Avant d'appeler Claude, l'environnement du worktree est relu et remis à
  * niveau comme à la porte (npm ci, Node d'abord) ; s'il reste périmé, rend le détail du refus (aucune session, 0 $, le geste puis la même reprise), null sinon
  * (à jour, ou CADENCE_PORTE_ENV=jouer, dit par `out`). Un run dans un autre état n'est pas relu ici. `texte` : la réponse, redonnée dans la commande à rejouer.
  */
-export function perimeALaReprise(e, out, texte, env = process.env, fond = false) {
+export function perimeALaReprise(e, out, texte, env = process.env, { fond = false, pieces = [] } = {}) {
   if (e.etat !== 'environnement-perime' || e.perime_au_lancement) return null;
   const qui = `cadence run ${e.id} (reprise)`;
   // L1135 : les outils qui manquaient à la porte (rendus par eux) sont cherchés à nouveau, le PATH de la reprise pouvant différer
@@ -101,7 +100,7 @@ export function perimeALaReprise(e, out, texte, env = process.env, fond = false)
   const p = outils.length ? outils : remettreANiveau({ qui, racine: e.worktree, env, out, par: 'la reprise du run', nodeDAbord: true }).problemes;
   if (!p.length) { delete e.perime; delete e.outils_absents; return null; }
   const problemes = lignesPerime(qui, p).slice(1, -1);
-  if (p.some((x) => x.interrompu)) return interrompuALaReprise(e, qui, p, commandeReprise(e.id, texte, fond)); // revue du 10-12 : Ctrl-C n'est pas un faux positif
+  if (p.some((x) => x.interrompu)) return interrompuALaReprise(e, qui, p, commandeReprise(e.id, texte, fond, pieces)); // revue du 10-12 : Ctrl-C n'est pas un faux positif
   if (ignorerPerime(env)) {
     out([`${qui} : environnement périmé, session reprise quand même (${JOUER_QUAND_MEME}=jouer) — la porte le dira aussi :`, ...problemes].join('\n'));
     return null;
@@ -110,7 +109,7 @@ export function perimeALaReprise(e, out, texte, env = process.env, fond = false)
   return [
     `${qui} : environnement toujours périmé : aucune session lancée (0 $), le run reste environnement-perime :`,
     ...problemes,
-    `  après la remise à niveau, puis : ${commandeReprise(e.id, texte, fond)}`,
+    `  après la remise à niveau, puis : ${commandeReprise(e.id, texte, fond, pieces)}`,
     `  (faux positif : ${JOUER_QUAND_MEME}=jouer reprend la session quand même)`,
   ].join('\n');
 }
@@ -245,6 +244,7 @@ export function demarrerOuRefuser(e, o) {
 /**
  * --reponse : un run refusé au lancement n'a rien à reprendre (lève). Un run rendu environnement-perime à la porte est relu par
  * perimeALaReprise avant d'appeler Claude ; toujours périmé, son détail devient le refus, sauvé par `o.sauver`, et la reprise lève sans session.
+ * L1307 : avant ce npm ci et toute écriture, un run dont le worktree ou la session n'existe plus lève (refusDisparu, code de sortie 3).
  */
 export function refusReponse(e, o) {
   refusReponseConnexion(e); // L922/t11 : rendu pour la connexion au lancement, rien à reprendre
@@ -254,7 +254,9 @@ export function refusReponse(e, o) {
   }
   if (e.interrompu_au_lancement) throw new Error(`cadence run : ${e.id} n'a lancé aucune session (npm ci interrompu au lancement, L1061) : ${RELANCER_RUN}`);
   if (!e.perime_au_lancement) {
-    const vieux = o ? perimeALaReprise(e, o.out, o.texte, undefined, o.fond) : null;
+    rougeARepondre(e); // L971 : rendu au plafond dès son lancement, ni session ni worktree à chercher
+    if (o) refusDisparu(e, o);
+    const vieux = o ? perimeALaReprise(e, o.out, o.texte, undefined, o) : null;
     if (!vieux) return;
     e.detail = vieux;
     o.sauver(e);

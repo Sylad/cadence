@@ -1,5 +1,5 @@
 /** La commande de reprise lue par `lireReponse` (`args` : la commande sans --fond, relancée détachée). */
-export interface Reponse { id: string; texte: string; fond: boolean; args: string[] }
+export interface Reponse { id: string; texte: string; pieces: string[]; fond: boolean; args: string[] }
 export function lireReponse(a: string[]): Reponse | null;
 export function detacher(cwd: string, args: string[], id: string, mode: 'wx' | 'a'): string;
 /** `v` : prendreVerrou (null quand pris, sinon le porteur vivant), rendreVerrou et occupantVivant de v2/src/verrou.ts ; écrit la reprise ou son

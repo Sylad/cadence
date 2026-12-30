@@ -20,6 +20,7 @@ import { CONSIGNE_FINI, garderRapport, noterReponse, noterTravail, origineRappor
 import { cheminWorktree, HOOKS, OUTILS_DU_LEAD, reglagesRun } from '../socle.js';
 import { briefRegistre, entreeCommitee, lignesEtatsRemis, preparerRegistre, registreAIntegrer, registreOuvert } from '../registre.js';
 import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-commite.mjs'; import * as arbre from '../../../scripts/arbre-du-run.mjs'; // même lecture que src/repo/repo-held.ts ; L1236 : ni rebase ni porte sur un arbre sale
+import { copierPieces, texteDeReprise } from '../../../scripts/reponse-revue.mjs'; // L1307
 import { environnementDuRun, demarrerOuRefuser, refusReponse, refusTenuSansSession, vuSousVerrou, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // même lecture que src/verify/verify-gate.ts, au lancement aussi
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
 import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } from '../../../scripts/commandes-du-brief.mjs'; // commandes cadence permises
@@ -84,7 +85,8 @@ export interface Etat extends EtatRapport, Rejoues, AvecGroupe, EtatAttente, Eta
   clos?: { date: string; cible: string; tete: string; integre?: boolean; archives?: string[]; restes?: string[]; force?: true }; sans_integration?: true }
 /** `maintenant` et `attendre` : l'horloge et l'attente du quota, simulées par les tests ; `attendre: null` rend la main sans attendre la remise à zéro
  * (la reprise après une erreur d'API passagère se fait alors sans attente). */
-interface Opts { exec?: Executeur; out: (l: string) => void; sansPorte?: boolean; raf?: string; maintenant?: () => Date; attendre?: ((ms: number) => void) | null; sondeMemoire?: Sonde; tour?: OptsAttente['tour'] } // sondeMemoire : la sonde du plafond mémoire, pour les tests
+interface Opts { /** L1307 : les pièces d'une reprise (la revue), chemins absolus. */ pieces?: string[];
+  exec?: Executeur; out: (l: string) => void; sansPorte?: boolean; raf?: string; maintenant?: () => Date; attendre?: ((ms: number) => void) | null; sondeMemoire?: Sonde; tour?: OptsAttente['tour'] } // sondeMemoire : la sonde du plafond mémoire, pour les tests
 
 const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const essaiGit = (cwd: string, ...a: string[]) => spawnSync('git', a, { cwd, encoding: 'utf8' }), dossierRuns = (repo: string) => join(dirname(repo), '.cadence-run');
@@ -506,7 +508,8 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   try { return attendreQuota(tenu(e, o, () => (session(e, brief, o, true) ? suite(e, o) : fin(e, o))), o); } finally { rendreVerrou(fichierVerrou(e.fichier)); }
 }
 
-/** Reprend un run en attente (question) ou rendu (porte rouge, conflit, sans porte) : la réponse va à la même session. */
+/** Reprend un run en attente (question) ou rendu (porte rouge, conflit, sans porte) : la réponse va à la même session.
+ * L1307 : fini sans intégration et refusé à la relecture, la revue y va de même. */
 export function repondreRun(id: string, repo: string, reponse: string, o: Opts): Etat {
   const f = fichierRun(repo, id);
   if (!existsSync(f)) throw new Error(`cadence run : run inconnu : ${id} (${f})`);
@@ -516,14 +519,16 @@ export function repondreRun(id: string, repo: string, reponse: string, o: Opts):
     if (e.etat === 'integre') throw new Error(`cadence run : ${id} est déjà intégré`);
     // Un run clos n'a plus sa branche ; la session partirait pour rien et réécrirait son état
     if (e.clos) throw new Error(`cadence run : ${id} est clos (--clore) le ${e.clos.date.slice(0, 10)} : sa branche est retirée, son travail archivé (cadence run --archives), rien à reprendre ; une suite : cadence run "<demande>"`);
-    refusReponse(e, { out: o.out, texte: reponse, sauver, fond: Boolean(process.env.CADENCE_RUN_JOURNAL) }); // refusé au lancement, rien à reprendre ; rendu environnement-perime et toujours périmé, aucune session
+    refusReponse(e, { out: o.out, texte: reponse, sauver, fond: Boolean(process.env.CADENCE_RUN_JOURNAL),
+      pieces: o.pieces, transcripts: o.exec ? null : process.env }); const texte = texteDeReprise(e, reponse, copierPieces(e, o.pieces ?? []));
+    // ci-dessus : refusé au lancement, session ou worktree disparu (L1307), ou environnement toujours périmé, aucune session ; puis une revue ou une réponse, d'après l'état repris
     // La réponse du lead, notée avec l'état qu'elle reprend (L919, bilan du banc) ; à une porte rouge, c'est une correction ;
     // de même au plafond de coût, sans escalade
     const rouge = rougeARepondre(noterReponse(e));
     if (rouge !== undefined) ouvrirCorrection(e, rouge, o.out, true);
     reponseMaquette(e); // L875 : la réponse à une maquette soumise franchit l'étape
     e.etat = 'en-cours'; delete e.quota; sauver(e); lignesRepli(`cadence run ${id}`, plafondDuRun(e.worktree), { sonde: o.sondeMemoire, quoi: ['session', 'porte'] }).forEach((l) => o.out(l)); // un run interrompu reprend la même session (son id est dans l'état dès le lancement), même worktree ; la session reprise sans plafond le dit, comme au lancement
-    return attendreQuota(tenu(e, o, () => (session(e, `${coupe}Réponse de Sylvain : ${reponse}`, o, false, sujetEnCours(e)) ? suite(e, o) : fin(e, o))), o);
+    return attendreQuota(tenu(e, o, () => (session(e, `${coupe}${texte}`, o, false, sujetEnCours(e)) ? suite(e, o) : fin(e, o))), o);
   } finally { rendreVerrou(fichierVerrou(f)); }
 }
 

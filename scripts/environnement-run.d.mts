@@ -13,7 +13,8 @@ export function environnementDuRun(e: AvecPerimeAuLancement & { id: string; work
   commandes?: string[]): { vieux: string | null; rouge: string | null };
 export function perimeAuLancement(e: AvecPerimeAuLancement & { id: string; worktree: string; repo: string }, out: (l: string) => void, env?: Env, commandes?: string[]): string | null;
 export function refuserAuLancement<E extends { id: string }>(e: E, detail: string, o: { retirer: (e: E) => void; sauver: (e: E) => E; out: (l: string) => void }): E;
-export function refusReponse<E extends AvecPerimeAuLancement & { id: string; worktree: string; etat: string; detail: string }>(e: E, o?: { out: (l: string) => void; texte: string; sauver: (e: E) => E; fond?: boolean }): void;
+export function refusReponse<E extends AvecPerimeAuLancement & { id: string; worktree: string; etat: string; detail: string }>(e: E, o?: { out: (l: string) => void; texte: string; sauver: (e: E) => E; fond?: boolean;
+  /** L1307 : les --piece de la reprise ; où chercher la session (`refusDisparu`, reponse-revue.mjs), null quand un test la simule. */ pieces?: string[]; transcripts: Env | null }): void;
 /** L922/t11 : `o.a`, les arguments du run (exec, connexion, out) ; une connexion de Claude Code perdue rend le run en état « connexion ». */
 export function demarrerOuRefuser<E extends AvecPerimeAuLancement & { id: string; worktree: string; repo: string; fichier: string }>(e: E, o: {
   sauver: (e: E) => E; verrouiller: (e: E, role: 'lancement') => void; rendre: () => void; retirer: (e: E) => void; out: (l: string) => void;
@@ -30,9 +31,9 @@ export const REPRENABLES: string[];
 /** Revue du 11-12 : le geste d'un run arrêté sans session (que --reponse refuse), null s'il se reprend ; `mort` : aucun processus ne le tient. */
 export function gesteSansSession(e: AvecPerimeAuLancement & { id: string }, mort: boolean): string | null;
 export function listePerimeAuLancement(e: AvecPerimeAuLancement & { etat: string }): string | null;
-export function perimeALaReprise(e: AvecPerimeAuLancement & { id: string; worktree: string; etat: string }, out: (l: string) => void, texte: string, env?: Env, fond?: boolean): string | null;
-/** L1061 : la commande d'une reprise, réponse entre apostrophes pour le shell, --fond gardé. */
-export function commandeReprise(id: string, texte: string, fond?: boolean): string;
+export function perimeALaReprise(e: AvecPerimeAuLancement & { id: string; worktree: string; etat: string }, out: (l: string) => void, texte: string, env?: Env, suite?: { fond?: boolean; pieces?: string[] }): string | null;
+/** L1061 : la commande d'une reprise, réponse entre apostrophes pour le shell, --piece (L1307) et --fond gardés. */
+export function commandeReprise(id: string, texte: string, fond?: boolean, pieces?: string[]): string;
 /** Revue du 11-12 : l'état vu par --clore sous le verrou du run ; `p` null : le verrou est à --clore, « en-cours » est interrompu. */
 export function vuSousVerrou<E extends { etat: string }, V extends string>(e: E, p: unknown, etatVu: (e: E) => V): V | 'interrompu';
 export function vuReprise(e: { lancement?: true }, vu: string): string;

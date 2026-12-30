@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { type Etat } from '../src/run/run.js';
 import { cmdRun } from '../src/run/cli.js';
 import { marqueGarde } from '../../scripts/environnement-porte.mjs';
-import { depot, git, sortieProcessus } from './run-outils.js';
+import { depot, git, poserTranscript, sortieProcessus } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
 const FOND = join(import.meta.dirname, 'fond');
@@ -166,6 +166,7 @@ describe('L1061, revue du 10-12 : signal au run seul, lancement vivant, reprises
     writeFileSync(e.fichier, JSON.stringify({ ...JSON.parse(readFileSync(e.fichier, 'utf8')), etat: 'environnement-perime', detail: 'porte du run : environnement périmé' }, null, 1));
     rmSync(join(e.worktree, 'frontend', 'node_modules'), { recursive: true, force: true }); // frontend de nouveau à remettre à niveau
     writeFileSync(trace, '');
+    poserTranscript(e); // L1307
     const fond = cadence(repo, ['--reponse', e.id, 'reprends', '--fond'], npmLent(trace, join(t, 'go'), 3));
     try {
       await attendreFichier(join(t, 'go'));

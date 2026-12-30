@@ -53,6 +53,14 @@ export const sortieProcessus = (p: ChildProcess) => new Promise<{ sortie: string
 });
 export const etats = (repo: string) => { const d = join(dirname(repo), '.cadence-run'); return existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(d, f), 'utf8')) as Etat) : []; };
 
+/** L1307 : une reprise en vrai processus vérifie que Claude Code a encore la session. Pose son transcript là où il le range (projects/<chemin du
+ * worktree>/<session>.jsonl), dans un CLAUDE_CONFIG_DIR jetable dont les processus lancés ensuite par ce fichier de test héritent ; rend ce dossier. */
+export function poserTranscript(e: Pick<Etat, 'session' | 'worktree'>): string {
+  const config = dossierTemp('claude-config-'), d = join(config, 'projects', e.worktree.replace(/[^A-Za-z0-9]/g, '-'));
+  mkdirSync(d, { recursive: true }); writeFileSync(join(d, `${e.session}.jsonl`), '{}\n');
+  return (process.env.CLAUDE_CONFIG_DIR = config);
+}
+
 /** Faux claude : note son pid, ses arguments et son environnement, attend le signal du test, puis commite fait.txt et rend l'id de --session-id. */
 export function fauxClaudeBin(trace: string): string {
   const bin = join(dossierTemp('fond-bin-'), 'claude');

@@ -12,7 +12,7 @@ import { regenerer } from '../src/run/regenerer.js';
 import { jouerCommandes, ligneSignal } from '../src/run/rejeu.js';
 import { cmdRun } from '../src/run/cli.js';
 import { executerRun, repondreRun, sauver, type Etat } from '../src/run/run.js';
-import { commite, depot, fauxClaude } from './run-outils.js';
+import { commite, depot, fauxClaude, poserTranscript } from './run-outils.js';
 
 const SANS = 'à vérifier dans le journal';
 const lire = (e: Etat) => JSON.parse(readFileSync(e.fichier, 'utf8')) as Etat;
@@ -263,10 +263,11 @@ describe('cadence run : l\'état garde la cause, --liste la dit à la place de �
   it('reprise --fond refusée (environnement toujours périmé) : l\'état réécrit porte la cause de son nouveau détail, pas celle d\'avant', () => {
     const repo = depot();
     const e = executerRun({ repo, demande: 'Travaille', exec: fauxClaude([commite('autre.txt')]), out: () => {}, attendre: null });
+    poserTranscript(e); // L1307
     writeFileSync(join(e.worktree, '.nvmrc'), '1\n'); // aucun Node 1 : périmé avant tout npm ci
     writeFileSync(e.fichier, JSON.stringify({ ...lire(e), etat: 'environnement-perime', detail: 'vieux détail', cause: 'vieille cause' }));
     const dit: string[] = [], libre = { occupantVivant: () => null, prendreVerrou: () => null, rendreVerrou: () => {} };
-    const code = reprendreAuFond({ cwd: repo, out: (x: string) => dit.push(x), err: (x: string) => dit.push(x) }, { id: e.id, texte: 'reprends', fond: true, args: ['--reponse', e.id, 'reprends'] }, e.fichier, libre);
+    const code = reprendreAuFond({ cwd: repo, out: (x: string) => dit.push(x), err: (x: string) => dit.push(x) }, { id: e.id, texte: 'reprends', pieces: [], fond: true, args: ['--reponse', e.id, 'reprends'] }, e.fichier, libre);
     expect(code, dit.join('\n')).toBe(1);
     expect(dit.join('\n')).toMatch(/environnement toujours périmé : aucune session lancée/);
     const ecrit = lire(e) as Etat & { perime?: { probleme: string }[] };

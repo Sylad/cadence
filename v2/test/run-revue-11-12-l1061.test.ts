@@ -12,7 +12,7 @@ import { fichierRun, type Etat } from '../src/run/run.js';
 import { cmdRun } from '../src/run/cli.js';
 import { debutProcessus, occupantVivant, prendreVerrou, rendreVerrou, roleVerrou } from '../src/verrou.js';
 import { reprendreAuFond } from '../../scripts/reponse-fond.mjs';
-import { depot, git, sortieProcessus } from './run-outils.js';
+import { depot, git, poserTranscript, sortieProcessus } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
 const FOND = join(import.meta.dirname, 'fond');
@@ -58,6 +58,7 @@ async function runRendu(repo: string): Promise<Etat> {
   const e = etatsDe(repo).find((x) => !avant.includes(x.id))!;
   expect(e?.worktree && existsSync(e.worktree), lance.sortie + lance.err).toBe(true);
   expect(existsSync(verrouDe(e))).toBe(false);
+  poserTranscript(e); // L1307 : la session que --reponse reprend
   return e;
 }
 
@@ -101,7 +102,8 @@ describe('L1061, revue du 11-12 : verrous et npm ci, vrais processus', { timeout
   it('(b) le run détaché ne prend jamais le verrou : pas de « repris », code 1, le journal à lire, verrou rendu', () => {
     const repo = depot(), id = '20261211-relais', fichier = fichierRun(repo, id), err: string[] = [], out: string[] = [], argv1 = process.argv[1]!;
     mkdirSync(dirname(fichier), { recursive: true });
-    writeFileSync(fichier, JSON.stringify({ id, etat: 'echec', repo, fichier }));
+    writeFileSync(fichier, JSON.stringify({ id, etat: 'echec', repo, fichier, worktree: repo, session: 's1' }));
+    poserTranscript({ worktree: repo, session: 's1' }); // L1307
     const cale = join(dossierTemp('l1061-r2-cale-'), 'rien.mjs');
     writeFileSync(cale, 'process.exit(0);\n');
     process.argv[1] = cale; // le « run détaché » de ce test sort aussitôt, sans rien prendre

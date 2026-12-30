@@ -93,6 +93,8 @@
     "scripts/attente-fin-run.d.mts",
     "scripts/reponse-fond.mjs",
     "scripts/reponse-fond.d.mts",
+    "scripts/reponse-revue.mjs",
+    "scripts/reponse-revue.d.mts",
     "scripts/battement-run.mjs",
     "scripts/battement-run.d.mts",
     "scripts/relecture-brief.mjs",

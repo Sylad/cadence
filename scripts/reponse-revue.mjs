@@ -1,0 +1,95 @@
+// L1307 : `cadence run --reponse <id> "<texte>" [--piece revue.md]…` après la relecture d'une branche `fini-sans-integration` refusée. La session qui a
+// écrit le lot corrige, dans son worktree, au lieu d'une session neuve qui relit tout (relevé du 30-12 : 55 lancements sur 94 refaisaient un lot déjà lancé).
+// Ici : les pièces de la reprise, leur copie à côté du worktree, le texte envoyé à la session, et le refus quand la session ou le worktree n'existe plus.
+// JavaScript sans dépendance, comme scripts/reponse-fond.mjs : le budget de lignes de v2/src (R29) garde la colle seule.
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, dirname, isAbsolute, join, relative } from 'node:path';
+import { avecFigures } from './figures.mjs';
+
+/** Le code de sortie d'une reprise impossible (session ou worktree disparu) : ni 1 (refus, échec), ni 2 (usage). Un script y lit « lancer un run neuf ». */
+export const CODE_REPRISE_IMPOSSIBLE = 3;
+
+/** Une commande collée telle quelle dans bash : entre apostrophes (ni $, ni `, ni ! interprétés), une apostrophe fermée, échappée, rouverte. */
+export const cite = (t) => `'${String(t).replaceAll("'", "'\\''")}'`;
+
+/** Sépare les `--piece <chemin>` d'une reprise de ses autres mots ; une valeur manquante rend '' (cli.ts refuse alors l'usage). */
+export function lirePieces(mots) {
+  const pieces = [], reste = [];
+  for (let i = 0; i < mots.length; i++) if (mots[i] === '--piece') pieces.push(mots[++i] ?? ''); else reste.push(mots[i]);
+  return { pieces, reste };
+}
+
+/**
+ * Vrai si Claude Code n'a plus le transcript de la session : `--resume` échouerait. Cherché dans le dossier du worktree, puis dans tous (un chemin long
+ * y porte un autre nom, l'id de session est unique) ; `env` : celui où tournera la session (CLAUDE_CONFIG_DIR, HOME).
+ */
+export function sessionAbsente(e, env) {
+  const d = join(env.CLAUDE_CONFIG_DIR || join(env.HOME || homedir(), '.claude'), 'projects'), f = `${e.session}.jsonl`;
+  if (!e.session) return true;
+  if (existsSync(join(d, e.worktree.replace(/[^A-Za-z0-9]/g, '-'), f))) return false;
+  return !existsSync(d) || !readdirSync(d).some((x) => existsSync(join(d, x, f)));
+}
+
+/** La commande d'un run neuf sur la même demande, sur une ligne et collable telle quelle : la demande, parfois longue, est relue dans l'état du run. */
+function commandeNeuve(e, texte, pieces) {
+  const demande = `"$(node -p 'JSON.parse(fs.readFileSync(process.argv[1], "utf8")).demande' ${cite(e.fichier)})"`;
+  const gardees = (e.pieces ?? []).filter((p) => isAbsolute(p) && existsSync(p)); // une pièce relative vient d'une référence, que le run neuf retrouve
+  return ['cadence run', demande, cite(`Revue du lot : ${texte.replace(/\s+/g, ' ').trim()}`), ...(e.lot ? [`--lot ${cite(e.lot)}`] : []),
+    ...(e.registre === 'humaine' ? ['--demande-humaine'] : e.registre ? [`--registre ${cite(e.registre)}`] : []), ...(e.sans_integration ? ['--sans-integration'] : []),
+    ...[...new Set([...gardees, ...pieces])].map((p) => `--piece ${cite(p)}`)].join(' ');
+}
+
+/**
+ * Lève quand le worktree ou la session du run n'existe plus, avant toute écriture (refusReponse, scripts/environnement-run.mjs) ; l'erreur porte
+ * `codeSortie`. `o.transcripts` : l'environnement où chercher la session, null quand elle est simulée (exécuteur injecté par un test : aucun transcript).
+ */
+export function refusDisparu(e, o) {
+  const quoi = !existsSync(e.worktree) ? `son worktree n'existe plus (${e.worktree})`
+    : o.transcripts && sessionAbsente(e, o.transcripts) ? `sa session n'existe plus (${e.session || 'aucune notée dans son état'} : transcript introuvable chez Claude Code)` : '';
+  if (!quoi) return;
+  throw Object.assign(new Error(`cadence run : ${e.id} ne peut pas être repris, ${quoi} ; rien n'est modifié ; lance un run neuf : `
+    + commandeNeuve(e, o.texte, o.pieces ?? [])), { codeSortie: CODE_REPRISE_IMPOSSIBLE });
+}
+
+/**
+ * Copie les pièces (fichiers absolus) dans `<worktree>.revue/<n>/`, un dossier par pièce et par reprise : deux revues de même nom ne s'écrasent pas, et rien
+ * n'entre dans le worktree, où un fichier non suivi rendrait le run « sans-commit ». `--purger` retire ce dossier avec le run. Les figures qu'une pièce cite
+ * sous son dossier la suivent ; une figure d'ailleurs reste lue où elle est. Les copies s'ajoutent à `e.pieces` (hook de lecture) ; rend leurs chemins.
+ */
+export function copierPieces(e, pieces) {
+  const racine = `${e.worktree}.revue`, faits = [];
+  let n = existsSync(racine) ? Math.max(0, ...readdirSync(racine).map(Number).filter(Number.isInteger)) : 0;
+  try {
+    const copies = pieces.flatMap((p) => {
+      const d = join(racine, String(++n));
+      faits.push(d);
+      mkdirSync(d, { recursive: true });
+      for (const f of avecFigures([p]).slice(1)) {
+        const r = relative(dirname(p), f);
+        if (r.startsWith('..')) continue;
+        mkdirSync(dirname(join(d, r)), { recursive: true });
+        copyFileSync(f, join(d, r));
+      }
+      copyFileSync(p, join(d, basename(p)));
+      return [join(d, basename(p)), ...avecFigures([p]).slice(1).filter((f) => relative(dirname(p), f).startsWith('..'))];
+    });
+    if (copies.length) e.pieces = [...(e.pieces ?? []), ...copies];
+    return copies;
+  } catch (x) {
+    for (const d of faits) rmSync(d, { recursive: true, force: true });
+    throw x;
+  }
+}
+
+/** Une reprise est la correction d'une revue d'après l'état du run (champ fixe), jamais d'après le texte : fini sans intégration, ou rendu avec une pièce
+ * jointe (une passe de correction coupée ou rouge). Un run en `attente` a posé une question : une pièce y accompagne la réponse. */
+export const estRevue = (e, pieces) => e.etat === 'fini-sans-integration' || (pieces.length > 0 && e.etat !== 'attente');
+
+/** Le texte envoyé à la session reprise ; `copies` : les pièces copiées ; à appeler avant que l'état repasse « en-cours ». */
+export function texteDeReprise(e, texte, copies) {
+  const lire = copies.length ? `\n\nÀ lire en entier avant toute écriture :\n${copies.map((p) => `- ${p}`).join('\n')}` : '';
+  if (!estRevue(e, copies)) return `Réponse de Sylvain : ${texte}${lire}`;
+  const contrat = e.contrat && e.lot ? ` Le contrat du lot (.cadence/contrats/${e.lot}.json) reste dû : mets à jour les preuves que ta correction déplace.` : '';
+  return `Revue du lot : corrige les seuls défauts majeurs, dans ce même dossier, puis commite ; les règles de ta demande tiennent toujours.${contrat}\n\n${texte}${lire}`;
+}

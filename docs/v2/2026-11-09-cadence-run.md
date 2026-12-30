@@ -5,7 +5,7 @@ Depuis le 2026-11-09, `cadence run` remplace `cadence orchestrate` pour faire un
 ```bash
 cadence run "<demande>" [--piece docs/norme.md]… [--lot L12] [--demande-humaine | --registre D-n] [--taille retouche|fonction] [--complet] [--modele opus|fable] [--sans-porte] [--sans-maquette] [--hors-ordre] [--sans-integration] [--fond]
 cadence run --relire "<demande>" [--piece docs/norme.md]… [--lot L12] [--modele opus|fable]
-cadence run --reponse <id> "<texte>" [--fond]
+cadence run --reponse <id> "<texte>" [--piece revue.md]… [--fond]
 cadence run --liste [--inactif <minutes>]
 cadence run --clore <id>
 cadence run --archives
@@ -210,6 +210,26 @@ Le moteur de lots lance des runs sur une autre machine (Big-Blue) dont le clone 
 
 Code : `scripts/sans-integration-run.mjs`, `scripts/options-run.mjs` (option, refus, aide) ; tests : `v2/test/run-sans-integration-l1123.test.ts`.
 
+### Branche refusée à la relecture : la même session corrige (L1307)
+
+Une session neuve relit tout pour corriger ce que la première a écrit : sur le relevé du 30-12, 55 lancements sur 94 refaisaient un lot déjà lancé, 115 h sur 183. La session qui a écrit le lot reprend donc avec la revue :
+
+```bash
+cadence run --reponse <id> "Corrige le défaut 1 de la revue" --piece revue.md [--fond]
+```
+
+- **Ce qui se passe** : même session (`--resume`), même worktree, même branche ; la porte est rejouée, et le run lancé avec `--sans-integration` finit de nouveau `fini-sans-integration`, à relire. Rien n'est intégré.
+- **La revue** (`--piece`, répétable, même règle de chemin qu'au lancement) est copiée dans `<worktree>.revue/<n>/`, à côté du worktree : rien de non suivi n'y entre, deux revues de même nom ne s'écrasent pas, une revue modifiée ensuite ne change pas ce que la session lit. Les images qu'elle cite sous son dossier la suivent. Le hook de lecture (mode complet) l'exige en entier ; `--purger` retire le dossier avec le run.
+- **Le brief** dit « Revue du lot : corrige les seuls défauts majeurs », puis le texte et la revue à lire. L'état du run en décide, jamais le texte : `fini-sans-integration`, ou tout run rendu repris avec une pièce, sauf une question (`attente`), qui garde « Réponse de Sylvain ».
+
+| Refus | Code | Ce qui est écrit |
+|---|---|---|
+| `--piece` sans valeur, id ou texte absent | 2 | rien |
+| Pièce introuvable ou refusée comme au lancement ; run intégré, clos, tenu par un processus, ou arrêté avant toute session | 1 | rien |
+| Worktree disparu, ou session que Claude Code n'a plus (`projects/*/<session>.jsonl` sous `CLAUDE_CONFIG_DIR`, sinon `~/.claude`) | 3 | rien |
+
+Le code 3 vaut pour toute reprise, avec ou sans pièce, avec ou sans `--fond`. Sa ligne finit par la commande d'un run neuf, à coller telle quelle : elle relit la demande dans l'état du run et garde le lot, le registre, `--sans-integration`, les pièces encore présentes et la revue. Code : `scripts/reponse-revue.mjs` ; tests : `v2/test/run-reponse-revue-l1307.test.ts`.
+
 ### `--liste` : affichage seul
 
 - `integre a la main (était conflit ; worktree et branche : cadence run --clore <id>)` seulement quand la tête de la branche du run est un **ancêtre** de la cible (`git merge-base --is-ancestor`) et que le run a au moins un commit. Branche retirée à la main : la tête notée dans l'état à la fin du run (`tete`) en tient lieu.
@@ -337,7 +357,7 @@ Chaque écriture est un compare-and-swap (`git update-ref <ref> <nouveau> <atten
 |---|---|
 | `--piece` | Le hook « lecture obligatoire » est le seul gain clairement prouvé au banc séquence (lecture des références). La pièce est la liste qu'il fait respecter. |
 | `--taille` | Le brief mesuré reçoit la taille du gardien. Sans gardien, la valeur par défaut est `fonction`, comme au banc court. |
-| `--reponse` | Une question à Sylvain reprend la même session (cause C2 : ne pas découper le contexte). |
+| `--reponse` | Une question à Sylvain, ou la revue d'une branche refusée (`--piece revue.md`, L1307), reprend la même session (cause C2 : ne pas découper le contexte). |
 | `--liste` | Retrouver un run rendu, en attente, rouge ou interrompu (L709), sans fouiller le disque. |
 | `--inactif` | Le seuil du signalement « session bloquée ? » de `--liste` (L763, issue #63 : deux runs bloqués 21 et 55 min le 17-11), 15 min par défaut. |
 | `--complet` | Forcer le mode complet quand l'aiguillage rate une demande qui a des références. |

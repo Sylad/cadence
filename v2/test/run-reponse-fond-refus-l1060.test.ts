@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { executerRun, fichierVerrou, type Etat } from '../src/run/run.js';
 import { debutProcessus } from '../src/verrou.js';
-import { commite, depot, fauxClaude, sortieProcessus } from './run-outils.js';
+import { commite, depot, fauxClaude, poserTranscript, sortieProcessus } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
 // L1060 (revue de L1058, 04-12) : « cadence run --reponse <id> "…" --fond » sur un run intégré, clos ou refusé au lancement (L1057) répondait
@@ -29,6 +29,7 @@ function runInterrompu(): { repo: string; e: Etat } {
   let photo = '';
   executerRun({ repo, demande: 'Crée fait.txt', exec: fauxClaude([() => { photo = fichierEtat(repo); copyFileSync(photo, `${photo}.vu`); }]), out: () => {}, attendre: null });
   copyFileSync(`${photo}.vu`, photo);
+  poserTranscript(JSON.parse(readFileSync(photo, 'utf8')) as Etat); // L1307
   return { repo, e: JSON.parse(readFileSync(photo, 'utf8')) as Etat };
 }
 

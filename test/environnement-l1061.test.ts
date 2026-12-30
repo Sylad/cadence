@@ -69,7 +69,7 @@ describe('L1061 (2) : npm ci arrêté par un signal est interrompu, pas « en é
       chmodSync(join(bin, 'npm'), 0o755);
       const e: Record<string, unknown> = { id: '20261210-1', etat: 'environnement-perime', worktree: racine };
       const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...(jouer ? { CADENCE_PORTE_ENV: 'jouer' } : {}) };
-      const refus = perimeALaReprise(e as never, (l) => dits.push(l), "c'est bon", env, true);
+      const refus = perimeALaReprise(e as never, (l) => dits.push(l), "c'est bon", env, { fond: true });
       expect(refus, `jouer=${jouer} : ${dits.join('\n')}`).toContain('cadence run 20261210-1 (reprise) : npm ci interrompu pendant la vérification de l\'environnement : aucune session lancée (0 $), le run reste environnement-perime :');
       expect(refus).toContain("  ensuite, la même reprise : cadence run --reponse 20261210-1 'c'\\''est bon' --fond");
       expect(refus).not.toContain('toujours périmé');

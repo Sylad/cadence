@@ -67,15 +67,14 @@ function principale(root: string): string {
 }
 
 /**
- * Les workflows exigés, chacun avec la branche dont on lit les runs : ceux de la branche courante, puis ceux que seule la branche principale joue.
- * Sans ces derniers, une release lancée depuis une branche hors CI passerait sans aucune CI.
+ * Les workflows exigés, chacun avec la branche dont on lit les runs : ceux de la branche courante sur elle, et ceux de la branche principale sur elle,
+ * même joués par les deux (un vert de diag/x ne dit rien du run de main). Sans les seconds, une release lancée depuis une branche passerait à côté.
  */
 function exiges(root: string): { courante: string; liste: { f: string; b: string }[] } {
   const tronc = principale(root);
   const courante = tryGit(root, ['symbolic-ref', '-q', '--short', 'HEAD']) || tronc; // HEAD détachée : la branche principale
-  const ici = workflowsDeBranche(root, courante);
-  const la = workflowsDeBranche(root, tronc).filter((f) => !ici.includes(f));
-  return { courante, liste: [...ici.map((f) => ({ f, b: courante })), ...la.map((f) => ({ f, b: tronc }))] };
+  const sur = (b: string) => workflowsDeBranche(root, b).map((f) => ({ f, b }));
+  return { courante, liste: [...sur(courante), ...(courante === tronc ? [] : sur(tronc))] };
 }
 
 /** HEAD, puis ses premiers parents tant que leur contenu de code est celui de HEAD. */

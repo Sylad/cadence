@@ -230,6 +230,21 @@ describe('L1305 — les workflows exigés', () => {
     expect(refus(dir, faux([unRun(code, { headBranch: 'release-x' }), unRun(code)]))).toContain('ACCEPTÉ CI de release-x et main verte');
   });
 
+  // Relecture (Codex) : le vrai tests.yml part aussi sur diag/** ; un vert sur diag/x ne dit rien du run de main sur le même commit.
+  it('depuis une branche que la CI joue aussi : la CI de main reste exigée, avec celle de la branche', () => {
+    const { dir, code } = projet();
+    git(dir, 'checkout', '-q', '-b', 'diag/x');
+    const deDiag = unRun(code, { headBranch: 'diag/x', databaseId: 2 });
+    expect(refus(dir, faux([deDiag, unRun(code, { conclusion: 'failure' })]))).toContain(`CI de main rouge sur ${code.slice(0, 7)}`);
+    expect(refus(dir, faux([deDiag]))).toContain('CI de main absente');
+    expect(refus(dir, faux([unRun(code, { headBranch: 'diag/x', conclusion: 'failure' }), unRun(code)]))).toContain('CI de diag/x rouge');
+    expect(refus(dir, faux([deDiag, unRun(code)]))).toContain('ACCEPTÉ CI de diag/x et main verte');
+    git(dir, 'checkout', '-q', '--detach'); // HEAD détachée : la branche principale seule, lue une fois
+    const g = faux([unRun(code)]);
+    expect(refus(dir, g)).toContain(`ACCEPTÉ CI de main verte : tests.yml (run 4242, commit ${code.slice(0, 7)})`);
+    expect(g.appels).toHaveLength(1);
+  });
+
   it('la branche principale est celle que dit origin/HEAD, sinon main, sinon master', () => {
     const { dir } = projet({ 'x.yml': 'on:\n  push:\n    branches: [tronc, master]\n' });
     git(dir, 'checkout', '-q', '-b', 'release-x');

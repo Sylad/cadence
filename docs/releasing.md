@@ -134,8 +134,8 @@ It refuses, with exit code 2 and nothing written:
   the evaluation ran stops the suite there, the provisional tag removed, nothing pushed;
 - a CI that is not green on the code being published (L1305, D-131, D-135): every workflow of `.github/workflows` that starts on a push of
   the release's branch must have a successful run on `HEAD`, or on an earlier commit with the same code (only version commits and commits
-  of the plan in between). From another branch, the workflows that only the main branch plays are required too, on `main`: a branch the CI does
-  not play is never a way round. The last run of a commit that concluded decides, a re-run being dated by its new start; a re-run still going,
+  of the plan in between). From another branch, every workflow the main branch plays is required on `main` too, even when the branch plays it as
+  well: a green run on the branch does not stand for the one on `main`. The last run of a commit that concluded decides, a re-run being dated by its new start; a re-run still going,
   or cancelled, hides what it said before, so neither an older green run of the commit nor a green parent replaces it. Red, running, cancelled, absent or unreachable are told apart, each with the command that lifts it. It is read
   with `gh`, before the replay, again just before the files are written, at a `--suite` resume and right before the push. A workflow with a
   `paths` filter is not required (its run can be missing for a good reason), and a repository without a workflow on push has nothing to

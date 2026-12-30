@@ -8118,6 +8118,7 @@ lots:
   - id: L1243
     title: "Salle : un lot en correction qui attend sa place (même dépôt, fichiers communs avec un run vivant, ou file du moteur) n'est plus montré « bloqué depuis N min » en rouge mais « en file derrière <lot> » — vécu 18-12 10 h 17, alfred:L17 en correction n° 1 derrière L18 (templates/, tests/ communs), vu par Sylvain ; cas voisin de L1232 (lot tranché par le lead). Test : les deux états."
     status: todo
+    after: [L1297, L1298]
     estimate: 0.3
     created: 2026-12-18
   - id: L1244
@@ -8588,6 +8589,7 @@ lots:
   - id: L1303
     title: "#105 (pro) : moteur oublier avec une clé sans le dossier parent répond « rien à oublier », code 0 — un lot resté hors de la file du 28-12 16 h 11 au 29-12 18 h 52. Critères : lire le ticket ; une clé inconnue ou incomplète rend un code non nul et nomme les clés proches ; test sur la clé du ticket."
     status: todo
+    after: [L1250]
     estimate: 1
     quickwin: true
     created: 2026-12-30

@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { markDelivered } from '../src/deliver/deliver-mark.js';
@@ -8,7 +8,7 @@ import { runOfPastPass } from '../src/plan/recurring.js';
 import { cad, commit, depot, git, L746, L746_MORT, lePlan, lot, plan, suivant, texteDuPlan } from './recurrent-commun-l1290.js';
 import { tempDir } from './helpers.js';
 
-// L1290, défauts de la relecture : ce qui suit la clôture d'un passage (relance d'une récurrence morte, livraison, gate, hooks), lot réel L746.
+// L1290, défauts de la relecture : ce qui suit la clôture d'un passage (relance d'une récurrence morte, livraison, gate, issues, hooks), lot réel L746.
 
 let home: string;
 beforeEach(() => {
@@ -160,6 +160,23 @@ describe('L1290 — un passage clos vaut un lot fait pour qui l\'attend', () => 
     expect(compte()).toMatchObject({ count: 0, met: false });
     await cad(dir, DONE, 'done', 'L746');
     expect(compte()).toMatchObject({ count: 1, met: true });
+  });
+
+  it('une issue citée par un récurrent dont un passage est clos et publié est à fermer ; jamais fait, elle reste suivie', async () => {
+    const dir = projet(L746.replace('mensuelle', 'mensuelle (issue #20)'));
+    writeFileSync(join(dir, 'CHANGELOG.md'), '# Changelog\n\n## [Unreleased]\n\n## [1.0.0] - 2026-12-30\n\n- Dépendances (L746).\n');
+    const bin = tempDir();
+    writeFileSync(join(bin, 'gh'), '#!/bin/sh\necho \'[{"number":20,"title":"Vieilles dépendances"}]\'\n');
+    chmodSync(join(bin, 'gh'), 0o755);
+    const path = process.env.PATH;
+    process.env.PATH = `${bin}:${path}`;
+    try {
+      expect((await cad(dir, DONE, 'lead', 'tour')).out).not.toContain('gh issue close');
+      await cad(dir, DONE, 'done', 'L746');
+      expect((await cad(dir, DONE, 'lead', 'tour')).out).toContain('mais L746 est publié — la fermer : gh issue close 20');
+    } finally {
+      process.env.PATH = path;
+    }
   });
 });
 

@@ -117,14 +117,17 @@ bounds:
     tests: [test/changelog-fragments-l679.test.ts]
   - paths: [package.json, 'docs/*.md']
     tests: [test/docs-publiees-l626.test.ts]
-  # Les pages de la salle des machines (L1293) : chargées dans un navigateur ou lues comme texte, jamais importées. Un `.js` ou un `.mjs` est du code :
-  # la porte rapide ne cherche pas les tests qui citent son nom, et `vitest related` ne trouve aucun lien.
+  # Les pages de la salle des machines (L1293) : chargées dans un navigateur, servies par le serveur de la salle ou lues comme texte, jamais importées.
+  # Un `.js` ou un `.mjs` est du code : la porte rapide ne cherche pas les tests qui citent son nom, et `vitest related` ne trouve aucun lien. La
+  # règle nomme tous les tests test/salle-*.test.ts ; un test neuf de ce nom s'y ajoute (test/porte-rapide-active-l1293.test.ts le vérifie).
   - paths: ['templates/salle/**']
     tests:
       - test/salle-d63-l1126.test.ts
+      - test/salle-delai-porte-l1214.test.ts
       - test/salle-jour-l1186.test.ts
       - test/salle-l1126.test.ts
       - test/salle-maquette-l1126.test.ts
+      - test/salle-moteur-l1126.test.ts
       - test/salle-mouvement-l1126.test.ts
       - test/salle-passe4-l1126.test.ts
       - test/salle-porte-longue-l1208.test.ts
@@ -132,16 +135,22 @@ bounds:
       - test/salle-questions-l1189.test.ts
       - test/salle-rayures-l1210.test.ts
       - test/salle-revue-11-12-l1126.test.ts
+      - test/salle-revue-l1126.test.ts
+      - test/salle-revue-t1-l1126.test.ts
+      - test/salle-sources-lues-l1214.test.ts
+      - test/salle-suite-l1126.test.ts
       - test/salle-t2-l1126.test.ts
       - test/salle-t4-l1126.test.ts
+      - test/salle-t5-l1126.test.ts
       - test/salle-t6-l1126.test.ts
+      - test/salle-t7-l1126.test.ts
       - test/salle-t8-l1126.test.ts
       - test/salle-t9-l1126.test.ts
       - test/salle-tranche-l1232.test.ts
       - test/salle-v3-l1126.test.ts
   # Toujours joués (L1293) : ces tests relisent tout le dépôt (structure, imports, code mort, budgets, workflows, paquet construit et publié, commandes des
   # pages, numéros de version). Aucun lien d'import ni nom de fichier ne les rattache à un lot : la porte rapide les joue donc quel que soit le fichier
-  # touché, même les longs (2 min en tout, mesurées : docs/mesures/porte-rapide-l838.md). Un test qui énumère un dossier du dépôt ou y lance un outil
+  # touché, même les longs (2 min 15 en tout, mesurées : docs/mesures/porte-rapide-l838.md). Un test qui énumère un dossier du dépôt ou y lance un outil
   # (knip, tsc, npm run) s'ajoute ici.
   - paths: ['**']
     tests:

@@ -52,10 +52,21 @@ describe('L1293 — run.fastGate de ce dépôt', () => {
     ['src/lead/lead.ts', 'build-dist'], ['scripts/qualite-fusion.mjs', 'probe-L539-bords'], ['.github/workflows/tests.yml', 'release-ci-l698'],
     ['src/lead/lead.ts', 'mise-en-service'], ['src/lead/lead.ts', 'demarrage-lead'], ['knip.json', 'qualite-l483'], ['knip.json', 'qualite-l484'],
     ['evals/deliver-sha/prompt.md', 'eval-lot-l755'], ['templates/salle/salle.js', 'salle-rayures-l1210'],
+    // relecture du 30-12 : ces deux tests servent la page par le serveur de la salle ou par test/salle-navigateur.ts, sans citer son dossier
+    ['templates/salle/salle.js', 'salle-t5-l1126'], ['templates/salle/salle.css', 'salle-revue-l1126'],
   ])('un lot qui touche %s joue test/%s.test.ts, qui relit le dépôt sans l\'importer', (touche, test) => {
     expect(existsSync(join(RACINE, touche)), touche).toBe(true);
     const choix = choisir(RACINE, [touche], [], lirePorteRapide(YAML.run, YAML.porte, 'cadence.yaml')!, YAML);
     expect(choix.fichiers).toContain(`test/${test}.test.ts`);
+  });
+
+  // Relecture du 30-12 : chercher les tests qui citent `templates/salle` en oubliait huit, qui servent ces pages par le serveur ou par un montage.
+  // La règle ne s'appuie plus sur le texte des tests : elle nomme tous les fichiers test/salle-*.test.ts, et celui qui s'ajoute doit y entrer.
+  it('la règle templates/salle/** nomme tous les tests test/salle-*.test.ts suivis', () => {
+    const regle = YAML.bounds.find((b) => b.paths.includes('templates/salle/**'))!.tests!;
+    const salle = git(RACINE, 'ls-files', 'test').split('\n').filter((f) => /^test\/salle-.*\.test\.ts$/.test(f));
+    expect(salle.length).toBeGreaterThan(20);
+    expect(salle.filter((f) => !regle.includes(f))).toEqual([]);
   });
 
   it('un lot factice casse une règle de structure sans toucher le test : rouge à la porte rapide, que la sélection par imports laissait verte', () => {
@@ -114,11 +125,11 @@ describe('L1293 — la page de mesure (docs/mesures/porte-rapide-l838.md) dit ce
     expect(lots('**Manqué**', 3)).toContain('L1090');
   });
 
-  it('L1231 ne figure pas parmi les lots qui touchent package.json', () => {
-    const debut = lignes.findIndex((l) => l[1]?.includes('touche') && l[1].includes('package.json'));
-    expect(debut).toBeGreaterThan(-1);
-    expect(lignes.slice(debut).filter((l) => l[1] === 'L1231')).toEqual([]);
-    expect(lignes.slice(0, debut).filter((l) => l[1] === 'L1231')).toHaveLength(1);
+  // Relecture du 30-12 : la mesure de L1231 (707 fichiers de test) n'est pas non plus celle de sa sélection (514) : elle sort des tableaux.
+  it('L1231 ne figure ni parmi les lots qui touchent package.json ni dans un autre tableau des temps', () => {
+    expect(lignes.findIndex((l) => l[1]?.includes('touche') && l[1].includes('package.json'))).toBeGreaterThan(-1);
+    expect(lignes.filter((l) => l[1] === 'L1231')).toEqual([]);
+    expect(PAGE).toMatch(/L1231[^|\n]*est retiré/);
   });
 
   // Source : second avis de la revue de L1293 (défaut 2) : le tableau des 26 portes venait de mini-blue, pas de Big-Blue.

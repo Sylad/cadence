@@ -83,9 +83,9 @@ Quatre des portes vues par la règle `**` le sont par les tests ajoutés à la r
 
 Une seule manquée vient du code du lot : L1002. Son rouge naît dans le rejeu de la porte elle-même, pas dans un test lié au fichier changé :
 une règle `bounds` de `scripts/rouges-porte.mjs` vers un test de Chromium ne se justifie pas, la porte de livraison le voit. Les dix autres
-viennent de la machine (Chromium, git, charge, date) : la porte rapide ne les voit que si le lot touche le fichier en cause, et c'est la porte
-de livraison qui les trouve. Rattrapé par `bounds` : `templates/salle/**` nomme maintenant les 18 tests `test/salle-*` qui lisent ces pages
-sans les importer (L1119 et L1245 en borne large).
+ne viennent pas du travail du lot (Chromium, git, charge, date du jour, nom de branche) : la porte rapide ne les voit que si le lot touche le
+fichier en cause, et c'est la porte de livraison qui les trouve. Rattrapé par `bounds` : `templates/salle/**` nomme maintenant les 26 tests `test/salle-*`, qui chargent ou
+servent ces pages sans les importer (L1119 et L1245 en borne large).
 
 #### mini-blue : 26 portes rouges, 20 runs (première passe, sélection refaite avant la revue)
 
@@ -128,7 +128,6 @@ retrouvée dans les journaux. Limite : un test qui lance la CLI en sous-processu
 | L1205 | 48 | 978 s | 55 s | 18 → 16 |
 | L1183 | 110 | 588 s | 182 s | 16 → 2 |
 | L1130 | 362 | 1182 s | 789 s | 54 → 32 |
-| L1231 | 707 | 770 s | 889 s | 24 → 22 |
 
 | Lot (touche `package.json`) | Fichiers de test joués | Avant | Après | Charge |
 |---|---|---|---|---|
@@ -136,6 +135,10 @@ retrouvée dans les journaux. Limite : un test qui lance la CLI en sous-processu
 | L1252 | 430 | 915 s | 1206 s | 54 → 19 |
 | L1127 | 584 | 681 s | 1277 s | 25 → 19 |
 | L1275 | 570 | 1474 s | 1278 s | 19 → 24 |
+
+L1231, mesuré à la première passe parmi les lots qui touchent `package.json` alors qu'il n'y touche pas (707 fichiers de test, 889 s), est retiré
+de ces tableaux : sa sélection recomptée est de 514 fichiers de test sur 845, et elle n'a pas été remesurée. Les nombres de fichiers des
+autres lignes sont ceux de la première passe ; recomptés sur dark-blue, ils s'en écartent de 3 à 9 fichiers.
 
 **Ces « Après » datent d'avant la revue**, quand la règle `**` nommait 44 tests (11 s seuls). Elle en nomme 56, qui prennent 2 min 15 seuls
 (voir plus bas) : chaque porte rapide en reçoit jusqu'à 2 min de plus, non remesurées lot par lot. Un lot périphérique passerait d'environ

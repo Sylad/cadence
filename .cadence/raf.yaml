@@ -8305,13 +8305,17 @@ lots:
       - { date: 2026-12-30, text: "issue #98 (ticket du compte pro que ce lot sert)" }
   - id: L1266
     title: "#99 (pro) : cadence run — un commit de .cadence/connaissances.md seul, ou avec le plan, sur la branche de base ne fait plus rejouer la porte (3 portes, environ 17 min chez le pro) : dePlan le compte comme un commit de plan, comme .cadence/raf.yaml. Un commit qui touche aussi un autre fichier la rejoue toujours."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-19
     notes:
       - { date: 2026-12-30, text: "Arbitrage du lead (30-12 08 h 26) : seul le DÉFAUT 1 de la section Codex est à corriger ; la fusion par git pull (aucun cas dans l'historique, une porte de trop, jamais une intégration fausse) et le message avant refus (antérieur au lot) sont hors du lot" }
       - { date: 2026-12-30, text: "issue #99 (ticket du compte pro que ce lot sert)" }
-    review: { date: 2026-12-30, verdict: "annulé : report retiré de main par revert, effet net nul ; le lot reste à refaire", commit: c664e83c3f958d0648f4a798602fa046bdf647a8, time: "16:19", instant: "2026-12-30T15:19:58.632Z" }
+    review: { date: 2026-12-30, verdict: "conforme : revue auto cb2c72b179e3b88c799bedc01c01de83cb315d72 (.cadence/revues/cadence-L1266.md), reporté sur main 0fc127dec", commit: b3417e3e9cba398882e205e0eca455f719863a79, time: "16:26", instant: "2026-12-30T15:26:02.803Z" }
+    prior_reviews:
+      - { date: 2026-12-30, verdict: "annulé : report retiré de main par revert, effet net nul ; le lot reste à refaire", commit: c664e83c3f958d0648f4a798602fa046bdf647a8, time: "16:19", instant: "2026-12-30T15:19:58.632Z" }
+    started: 2026-12-30
+    finished: 2026-12-30
   - id: L1267
     title: "cadence release <niveau> --dry-run : rejoue la CI de publication et nomme tous les tests rouges même quand le dossier de publication ou une revue manque (ces refus sont dits à la fin, code non nul) ; la sortie d'une CI rouge liste le nom de chaque test en échec avant les extraits. Vécu 19-12 : quatre tests rouges dans cet environnement seul, nés depuis la 3.2.1, vus le jour de publier (D-113)."
     status: todo
@@ -8609,6 +8613,11 @@ lots:
     status: todo
     estimate: 0.5
     quickwin: true
+    created: 2026-12-30
+  - id: L1309
+    title: "Évaluation d'un lot (cadence eval) : un cas noté par un modèle ne refuse un lot que s'il fait moins bien que main au même rejeu ; vécu livrer-sh-sans-bloc, rouge puis vert sans changement (L1130), rouge à l'entrée de L1124"
+    status: todo
+    estimate: 0.5
     created: 2026-12-30
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }

@@ -8,6 +8,10 @@ code: 0
       {
         "id": "L1",
         "commits": 1
+      },
+      {
+        "id": "L5",
+        "commits": 0
       }
     ],
     "drift": [
@@ -47,6 +51,12 @@ code: 0
         "after": [
           "L2"
         ]
+      },
+      {
+        "id": "L5",
+        "title": "Lot récurrent",
+        "status": "doing",
+        "after": []
       },
       {
         "id": "L6",

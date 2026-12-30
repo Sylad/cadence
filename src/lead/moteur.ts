@@ -11,7 +11,8 @@ import { prochainLot, type Suivant } from './suivant.js';
 import { disponibilite, type Disponibilite } from './lancement.js';
 import { heureOuverte, permise, trouverMoteur, type ConfigMoteur, type MachineMoteur } from './moteur-config.js';
 import { ajouterRun, type Ailleurs } from './suivant-runs.js';
-import { ecartDeVersion, enCours, enGraceNonVus, etatMachine, jouer, projetsParRacine, type Echec, type EtatMachine, type RunVu } from './moteur-machines.js';
+import { runOfPastPass } from '../plan/recurring.js';
+import { debutDuRun, ecartDeVersion, enCours, enGraceNonVus, etatMachine, jouer, projetsParRacine, type Echec, type EtatMachine, type RunVu } from './moteur-machines.js';
 import { gelActif } from '../repo/gel-release.js';
 import { dirDe, nommerRuns, recupererFinis, reprendreLancements, REFUS_MAX } from './moteur-suivi.js';
 import { lancerDetache, revues, type LancerRevue } from './moteur-revues.js';
@@ -46,6 +47,8 @@ interface Passage {
   ailleurs: Ailleurs;
   /** Lots vus sur une machine (en cours ou finis), lancés par d'autres que le moteur : jamais tirés ; `fini` : à intégrer. */
   vusAilleurs: Map<string, 'en cours' | 'fini'>;
+  /** L1290 : le début de chaque run fini vu d'un lot (undefined : inconnu) ; tous d'un passage clos, ils ne retiennent plus un lot récurrent. */
+  debutsFinis: Map<string, (string | undefined)[]>;
   /** Lots refusés pendant ce passage : on passe au suivant. */
   refusesIci: Map<string, string>;
   /** L1211 : corrections en attente d'un consommateur (dépôt plein, run voisin sur leurs fichiers, ressource prise) → pourquoi ; raison valable. */
@@ -66,11 +69,17 @@ const iso = (d: Date): string => d.toISOString();
  * fois, ou lancé et fini sans être intégré, est noté dans `ecartes` : si la place reste libre, c'est un trou, avec cette cause.
  */
 /** Lancé et fini (ou vu fini ailleurs) sans être intégré : noté « à intégrer » ; L1096 : intégré par le moteur (L1167/t4), il n'attend plus rien. */
-function aIntegrer(p: Passage, cle: string, lot: Lot, lance: Lance | undefined): boolean {
-  if (!lance?.fini && p.vusAilleurs.get(cle) !== 'fini') return false;
+function aIntegrer(p: Passage, cle: string, lot: Lot, lance: Lance | undefined, vu: 'en cours' | 'fini' | undefined): boolean {
+  if (!lance?.fini && vu !== 'fini') return false;
   if (lance?.integration?.sha) return true;
   p.ecartes.set(cle, `${lot.id} lancé, run fini : à intégrer${lance?.fini ? ` (fini à ${lance.fini.slice(11, 16)} UTC sur ${lance.machine})` : ''}`);
   return true;
+}
+
+/** Ce que les machines montrent du lot ; L1290 : undefined quand elles n'en montrent que des runs finis d'un passage clos (lot récurrent). */
+function vuAilleurs(p: Passage, cle: string, lot: Lot): 'en cours' | 'fini' | undefined {
+  const vu = p.vusAilleurs.get(cle);
+  return vu === 'fini' && (p.debutsFinis.get(cle) ?? [undefined]).every((d) => runOfPastPass(lot, d)) ? undefined : vu;
 }
 
 function ecarte(p: Passage, m: MachineMoteur, projet: string, lot: Lot): boolean {
@@ -87,17 +96,18 @@ function ecarte(p: Passage, m: MachineMoteur, projet: string, lot: Lot): boolean
 function juger(p: Passage, m: MachineMoteur, projet: string, lot: Lot): boolean {
   const cle = cleLot(projet, lot.id);
   if (p.refusesIci.has(cle) || horsMoteur(lot) !== null || !permise(p.cfg, projet, m.id)) return true;
-  // le dernier lancement du lot (L1104 : une correction en est un autre)
-  const lance = p.etat.lances.filter((l) => cleLot(l.projet, l.lot) === cle).at(-1);
+  // le dernier lancement du lot (L1104 : une correction en est un autre) ; L1290 : fini dans un passage clos d'un lot récurrent, il ne compte plus
+  const lance = p.etat.lances.filter((l) => cleLot(l.projet, l.lot) === cle && !(l.fini && runOfPastPass(lot, l.a))).at(-1);
   if (lance && correctionEnAttente(p.etat, lance)) {
     if (p.attend.has(cle)) return true; // L1211 : elle attend un run ou un lot, dit dans `attentes` (raison valable)
     p.ecartes.set(cle, `${lot.id} non conforme : correction en tête, en attente d'une machine qui déclare corriger et d'un dépôt libre`);
     return true;
   }
+  const vu = vuAilleurs(p, cle, lot);
   // second avis de la revue L1096 : le dernier lancement court encore (sa machine est peut-être illisible) — un ancien run fini du lot vu ailleurs
   // ne fait pas de lui un lot « à intégrer » (et `fini` n'est lu que d'un lancement fini)
-  if ((lance && !lance.fini) || aIntegrer(p, cle, lot, lance)) return true;
-  if (p.vusAilleurs.has(cle)) return true;
+  if ((lance && !lance.fini) || aIntegrer(p, cle, lot, lance, vu)) return true;
+  if (vu) return true;
   if (sansSesPieces(p, m, projet, lot, 'partout')) return true;
   if ((p.etat.refus[cle] ?? 0) < REFUS_MAX) return false;
   p.ecartes.set(cle, `${lot.id} refusé ${p.etat.refus[cle]} fois (cadence moteur oublier ${cle})`);
@@ -133,14 +143,17 @@ function lireMachines(p: Passage): Map<string, EtatMachine> {
 }
 
 
+/** Le lot d'un run vu ailleurs : en cours l'emporte sur fini ; le début d'un run fini dit s'il est d'un passage clos (L1290). */
+function noterLotVu(p: Passage, cle: string, r: RunVu): void {
+  if (p.vusAilleurs.get(cle) !== 'en cours') p.vusAilleurs.set(cle, r.fini ? 'fini' : 'en cours');
+  if (r.fini) p.debutsFinis.set(cle, [...(p.debutsFinis.get(cle) ?? []), debutDuRun(r, p.etat.lances)]);
+}
+
 /** Un run vu sur `machine` : il compte au plafond de son dépôt (L1096), son lot n'est pas tiré, sa question est signalée une fois ; rend la clé de sa question. */
 function noterRun(p: Passage, machine: string, r: RunVu, avant: Record<string, Demandeur[]>): string | null {
   // un run fini dont le lead a oublié le lot ne le retient plus (reconnu par son id)
   if (r.fini && r.id && p.etat.runsIgnores.includes(r.id)) return null;
-  for (const lot of lotsDuRun(r)) { // L1346 : chaque lot d'une fournée
-    const cle = cleLot(r.projet, lot);
-    if (p.vusAilleurs.get(cle) !== 'en cours') p.vusAilleurs.set(cle, r.fini ? 'fini' : 'en cours');
-  }
+  for (const lot of lotsDuRun(r)) noterLotVu(p, cleLot(r.projet, lot), r); // L1346 : chaque lot d'une fournée
   if (r.fini) return null;
   const quoi = `run ${r.lot ? `${lotsDits(r)} ` : ''}en cours sur ${machine}${r.id ? ` (${r.id})` : ''}`;
   ajouterRun(p.ailleurs, r.projet, { ...(r.lot ? { lot: r.lot } : {}), ...champLots(r), ...(r.id ? { id: r.id } : {}), machine, quoi });
@@ -499,7 +512,8 @@ export function passage(
     const p: Passage = {
       parent, today, now: o.now, horloge: o.horloge, env: o.env, home: o.home, cfg, etat: lireEtat(o.home),
       entries: leadTourEntries(parent, today, undefined, o.depth),
-      lignes: [], ailleurs: new Map(), vusAilleurs: new Map(), refusesIci: new Map(), attend: new Map(), ecartes: new Map(), identite: o.identite,
+      lignes: [], ailleurs: new Map(), vusAilleurs: new Map(), debutsFinis: new Map(), refusesIci: new Map(),
+      attend: new Map(), ecartes: new Map(), identite: o.identite,
     };
     partirDe(p.etat, resolve(parent)); // L1303 : les noms de projet des clés de l'état partent d'ici
     // L1112 : un gel de release fini (tag publié, 6 h sans écriture) est retiré à chaque passage, lot à intégrer ou non : l'intégrateur du

@@ -1453,3 +1453,10 @@
 - `PLACE_DES_TESTS` (scripts/commandes-du-brief.mjs), posée dans les deux briefs par `leverPourCadence` : un test va dans le fichier du module touché. Test : v2/test/brief-tests-mutations-l945.test.ts.
 - `tempDir()` (test/helpers.ts) : le dossier d'un cas concurrent reste jusqu'à la fin du fichier (le runner ne connaît que le dernier cas démarré). `test/sondes-reserve.ts` : trois navigateurs au plus à la fois.
 - Mesure, classement des 100 fichiers les plus lents et mutations : docs/mesures/tri-tests-l1294.md.
+## Lots récurrents : `every:` (L1290)
+
+- `raf done` d'un lot `every:` clôt un PASSAGE (src/cli/passage.ts → `Plan.closePass`, `resetPass` de src/plan/plan-pass.ts) : retour à `todo`, `last:` au jour, note datée du verdict et de la livraison. Seul `raf drop` arrête.
+- Borne du passage clos : champ `passed: { at, commits? }`. Toute lecture d'un commit ou d'un run d'un lot passe par `commitOfPastPass` / `runOfPastPass` / `runsOfThisPass` (src/plan/recurring.ts) ; `linkCommits(…, passes)` prend `courant` (défaut), `clos` (lots non publiés) ou `tous`. Un nouveau lecteur de lancements ou de runs doit faire de même, sinon le passage d'il y a un mois retient le lot.
+- Échu et `todo` = tirable comme un autre ; pas échu = `isDormant`, écarté par `nextUp` (src/plan/audit.ts). Ligne ⚠ du tour : src/lead/tour-dus.ts.
+- Moteur : le début d'un run fini vient de `debut` (commande `etat`) ou du lancement qui porte son id ; inconnu, le lot reste retenu (`cadence moteur oublier`).
+- Tests : test/recurrent-l1290.test.ts (plan, CLI), test/recurrent-moteur-l1290.test.ts (moteur, machines), lot réel L746 dans test/recurrent-commun-l1290.ts.

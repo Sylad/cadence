@@ -2,11 +2,13 @@ import { diffDays, type Day } from '../dates.js';
 import type { Commit } from '../git.js';
 import type { Linked } from './link.js';
 import { isOpen, type Lot } from './plan.js';
-import { isRecurring } from './recurring.js';
+import { isDeadRecurrence, isRecurring } from './recurring.js';
 
 interface Issue {
-  kind: 'orphan-commit' | 'unknown-ref' | 'todo-with-commits' | 'idle' | 'done-open-tasks' | 'bad-dependency' | 'cycle' | 'bad-field' | 'ux-review-not-visible';
+  kind: 'orphan-commit' | 'unknown-ref' | 'todo-with-commits' | 'idle' | 'done-open-tasks' | 'bad-dependency' | 'cycle' | 'bad-field' | 'ux-review-not-visible' | 'dead-recurrence';
   message: string;
+  /** Signalé sans faire échouer `raf check`. */
+  warning?: true;
 }
 
 /** Un commit sur une ligne : sha abrégé et sujet. */
@@ -60,6 +62,7 @@ export function check(lots: Lot[], linked: Linked, today: Day, idleDays = 7, pla
       }
     }
     if (lot.status === 'done') {
+      issues.push(...deadRecurrence(lot, plan));
       const open = lot.tasks.filter((t) => isOpen(t.status));
       if (open.length > 0) {
         issues.push({ kind: 'done-open-tasks', message: `${lot.id} terminé avec sous-tâche(s) ouverte(s) : ${open.map((t) => t.id).join(', ')}` });
@@ -78,6 +81,13 @@ export function check(lots: Lot[], linked: Linked, today: Day, idleDays = 7, pla
 
   for (const cycle of findCycles(lots)) issues.push({ kind: 'cycle', message: `dépendances circulaires : ${cycle.join(' → ')}` });
   return issues;
+}
+
+/** Une récurrence morte (L1290) : le lot `every:` est clos, il ne reviendrait plus sans que rien ne le dise. */
+function deadRecurrence(lot: Lot, plan: PlanKind): Issue[] {
+  if (!isDeadRecurrence(lot)) return [];
+  const fix = plan.readonly ? "la rouvrir avec l'outil du projet" : `la relancer : raf todo ${lot.id} (ou l'arrêter : raf todo ${lot.id} puis raf drop ${lot.id})`;
+  return [{ kind: 'dead-recurrence', warning: true, message: `${lot.id} est récurrent (tous les ${lot.every} j) mais done : il ne reviendra plus — ${fix}` }];
 }
 
 /** Un `apres:` qui nomme un lot absent n'est jamais passé, le lot ne serait jamais tiré. */

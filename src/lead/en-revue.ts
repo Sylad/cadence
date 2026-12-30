@@ -10,6 +10,7 @@ import type { Verdict } from '../plan/plan-types.js';
 import { linkCommits } from '../plan/link.js';
 import { isNonConformingVerdict, planCommits, unreviewedByLot, workCommits } from '../plan/audit.js';
 import { lastRunByLot, type LastRun } from '../perf/perf-runs.js';
+import { runsOfThisPass } from '../plan/recurring.js';
 import { patchIds } from '../review/review-copy.js';
 import { conforme, shaRevueAuto } from '../../scripts/revue-cle.mjs';
 
@@ -36,7 +37,9 @@ const plural = (n: number, word: string): string => `${n} ${word}${n > 1 ? 's' :
  * L1231 (#90) : un dernier run intégré sans revue postérieure (`revueApres`) retient le lot « en revue depuis HH:MM », commits comptés ou non — avant,
  * un run intégré dont aucun commit n'était compté (git illisible, commits qui ne citent pas le lot) laissait le lot se tirer deux minutes après.
  */
-export function inReview(plan: Plan, root: string, ids: string[], runs = lastRunByLot(root), now = new Date()): Map<string, string> {
+export function inReview(
+  plan: Plan, root: string, ids: string[], runs = runsOfThisPass(lastRunByLot(root), plan.lots()), now = new Date(),
+): Map<string, string> {
   if (!ids.length) return new Map();
   // Seconde revue L1094 : HEAD est lu UNE fois, et les deux lectures de git partent de ce sha. Lues l'une après l'autre au nom « HEAD », une
   // branche intégrée entre les deux n'était ni dans la première (HEAD d'avant) ni dans la seconde (`--not HEAD` d'après) : le lot se tirait.
@@ -264,9 +267,11 @@ export const enRevueCourt = (e: LotEnRevue, now: Date): string =>
   e.etat === 'integre' ? `${e.id}${depuisTexte(e.fin, now) || ' (intégré)'}` : `${e.id} rendu au lead (${e.etat})`;
 
 /** L1231 : les lots prêts du tour sans ceux en revue (`lotsEnRevue`, lus avec les lots en cours) ; `champ` : `enRevue` du tour, absent sans lot en revue. */
-export function horsRevue<L extends Pick<Lot, 'id' | 'review'>>(root: string, doing: L[], ready: L[]): { champ: { enRevue?: LotEnRevue[] }; ready: L[] } {
+export function horsRevue<L extends Pick<Lot, 'id' | 'review' | 'every' | 'last' | 'passed'>>(
+  root: string, doing: L[], ready: L[],
+): { champ: { enRevue?: LotEnRevue[] }; ready: L[] } {
   // Seconde revue L1231, mineur 2 : un projet sans lot en cours ni prêt ne relit pas les états de run du dossier parent
-  const enRevue = doing.length || ready.length ? lotsEnRevue([...doing, ...ready], lastRunByLot(root), root) : [];
+  const enRevue = doing.length || ready.length ? lotsEnRevue([...doing, ...ready], runsOfThisPass(lastRunByLot(root), [...doing, ...ready]), root) : [];
   if (!enRevue.length) return { champ: {}, ready };
   const retenus = new Set(enRevue.map((e) => e.id));
   return { champ: { enRevue }, ready: ready.filter((l) => !retenus.has(l.id)) };

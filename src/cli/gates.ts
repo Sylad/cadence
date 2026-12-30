@@ -18,7 +18,7 @@ import type { PlanSideRefs } from '../plan/plan-side.js';
 import { citedRefs } from '../plan/link.js';
 import { loadEntries } from '../news/news.js';
 import { Plan, RafError } from '../plan/plan.js';
-import { dueLine, isRecurring } from '../plan/recurring.js';
+import { dueLine, isDormant } from '../plan/recurring.js';
 import { TITLE_MAX, truncate } from '../lead/lead.js';
 import { commitRefusal, readPending } from '../repo/repo-held.js';
 import { PASS_HELD_ENV, refRefusal } from '../repo/ref-guard.js';
@@ -54,13 +54,16 @@ export function verdictQueuedAt(at: Date | null): void {
   queuedAt = at;
 }
 
+/** L'instant où la commande en cours a été tapée : celui de la mise en attente quand elle est jouée depuis le plan en attente, `now` sinon. */
+export const typedAt = (now: Date): Date => (queuedAt && !Number.isNaN(queuedAt.getTime()) ? queuedAt : now);
+
 /**
  * L1140 r2 : l'heure locale HH:MM écrite avec le verdict — cadence run y place la revue automatique restée en fichier parmi les revues du jour. Un
  * verdict joué depuis l'attente garde l'heure où il a été tapé, 00:00 s'il l'a été un jour d'avant (son jour au plan est celui de l'application) ;
  * rien quand le jour du verdict n'est pas celui de l'horloge (RAF_TODAY).
  */
 function verdictTime(today: Day, now: Date): string | undefined {
-  const at = queuedAt && !Number.isNaN(queuedAt.getTime()) ? queuedAt : now, day = toDay(at);
+  const at = typedAt(now), day = toDay(at);
   if (day > today) return undefined;
   return day < today ? (queuedAt ? '00:00' : undefined) : `${`${at.getHours()}`.padStart(2, '0')}:${`${at.getMinutes()}`.padStart(2, '0')}`;
 }
@@ -72,7 +75,7 @@ function verdictTime(today: Day, now: Date): string | undefined {
  */
 function verdictInstant(today: Day, now: Date): string | undefined {
   if (verdictTime(today, now) === undefined) return undefined;
-  return (queuedAt && !Number.isNaN(queuedAt.getTime()) ? queuedAt : now).toISOString();
+  return typedAt(now).toISOString();
 }
 
 /** `seen` : ce que la revue a relu quand elle a été tapée (revue mise en attente), sinon lu maintenant. */
@@ -131,7 +134,7 @@ function preCommit(load: (() => Plan) | null, mode: 'warn' | 'refuse' | 'start' 
     if (staged.length > 0 && staged.every((f) => own.has(f) && f !== relative(root, plan.configFile ?? join(root, 'cadence.yaml')))) return 0;
     const todo = [...new Set(refs.map((r) => r.lot))].filter((id) => {
       const lot = plan.lots().find((l) => l.id === id);
-      return lot?.status === 'todo' && !isRecurring(lot);
+      return lot?.status === 'todo' && !isDormant(lot, today);
     });
     if (todo.length === 0) return 0;
     if (mode === 'refuse') {
@@ -204,7 +207,7 @@ function postCommit(load: (() => Plan) | null, newsDir: string, root: string, to
     for (const r of refs) {
       const lot = lots.get(r.lot);
       if (!lot) io.err(`raf: ${r.lot} n'existe pas dans le plan`);
-      else if (isRecurring(lot)) io.err(`raf: ${r.lot} est récurrent (${dueLine(lot, today)})${plan.readonly ? '' : ` — refait : last: ${today} sur le lot dans le plan`}`);
+      else if (isDormant(lot, today)) io.err(`raf: ${r.lot} est récurrent (${dueLine(lot, today)})${plan.readonly ? '' : ` — refait : raf done ${r.lot}`}`);
       else if (lot.status === 'todo' && !planning) io.err(`raf: ${r.lot} est encore todo${plan.readonly ? '' : ` — raf start ${r.lot}`}`);
       else io.err(`raf: ${r.lot} (${lot.status}) ${shortTitle(lot.title, verbose)}`);
     }

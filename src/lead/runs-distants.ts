@@ -5,9 +5,10 @@
 import { dirname } from 'node:path';
 import { champLots, lotsDits, lotsDuRun } from '../../scripts/fournee-run.mjs';
 import type { Lot } from '../plan/plan.js';
+import { runOfPastPass } from '../plan/recurring.js';
 import type { TourEntry } from './lead.js';
 import { trouverMoteur, type ConfigMoteur } from './moteur-config.js';
-import { enCours, enGraceNonVus, etatMachine, projetsParRacine, vuSur, type EtatMachine, type RunVu } from './moteur-machines.js';
+import { debutDuRun, enCours, enGraceNonVus, etatMachine, projetsParRacine, vuSur, type EtatMachine, type RunVu } from './moteur-machines.js';
 import { cleLot, lancementVivant, lireEtat, minutesEntre } from './moteur-etat.js';
 import { garderRunsVus, lireRunsVus, type RunVuGarde } from './finis-vus.js';
 import { ajouterRun, type Ailleurs, type RunDuDepot } from './suivant-runs.js';
@@ -19,8 +20,11 @@ interface RunsDistants {
    * d'un relevé gardé encore en cours (machine illisible depuis : second avis de la revue L1096).
    */
   ailleurs: Ailleurs;
-  /** `projet:lot` vu sur une machine, run fini (à récupérer, à intégrer) : ni à reprendre ni à tirer. */
-  finis: Map<string, string>;
+  /**
+   * `projet:lot` vu sur une machine, run fini (à récupérer, à intégrer) : ni à reprendre ni à tirer. Le dernier est celui que le tirage dit ; L1290 :
+   * ceux d'un passage clos d'un lot récurrent (`debut` connu) ne le retiennent pas.
+   */
+  finis: Map<string, Fini[]>;
   /**
    * `projet:lot` dont le run était en cours au dernier relevé lu d'une machine illisible depuis (seconde revue L1094) : fini ou non, on ne le sait
    * plus — le lot n'est ni repris ni tiré tant que sa machine ne répond pas.
@@ -28,6 +32,16 @@ interface RunsDistants {
   incertains: Map<string, string>;
   /** Les machines dont l'état n'a pas pu être lu, avec la cause : un lot en cours y tourne peut-être, aucun n'est proposé à reprendre. */
   illisibles: string[];
+}
+
+/** Un run fini : ce qu'en dit le tirage, et son début (ISO) quand il est connu. */
+interface Fini { quoi: string; debut?: string }
+
+/** Note un run fini de `cle` ; `derriere` : un autre est déjà dit à sa place, celui-ci ne compte que si l'autre est d'un passage clos. */
+function noterFini(r: RunsDistants, cle: string, quoi: string, debut: string | undefined, derriere = false): void {
+  const fini: Fini = { quoi, ...(debut ? { debut } : {}) };
+  const connus = r.finis.get(cle) ?? [];
+  r.finis.set(cle, derriere ? [fini, ...connus] : [...connus, fini]);
 }
 
 type Etat = ReturnType<typeof lireEtat>;
@@ -82,15 +96,16 @@ export function runsDistants(parent: string, entries: TourEntry[], o: { env: Nod
  * et il compte au plafond de son dépôt (second avis de la revue L1096 : une coupure ssh après la grâce le faisait sortir du compte).
  */
 function noterIllisibles(r: RunsDistants, vues: [string, EtatMachine][], etat: Etat, vus: ReturnType<typeof lireRunsVus>): void {
-  const ignore = (run: RunVuGarde): boolean => (!!run.run && etat.runsIgnores.includes(run.run)) || r.finis.has(run.cle);
+  const ignore = (run: RunVuGarde): boolean => !!run.run && etat.runsIgnores.includes(run.run);
   for (const [id, v] of vues) {
     const releve = 'erreur' in v ? vus.get(id) : undefined;
     for (const run of (releve?.runs ?? []).filter((x) => !ignore(x))) {
       const quand = `au dernier relevé lu (${releve!.lu.slice(0, 10)} ${releve!.lu.slice(11, 16)} UTC), machine illisible depuis`;
+      const dejaDit = r.finis.has(run.cle);
       if (run.enCours) {
         noterCles(r.incertains, run, `${run.quoi} ${quand} : fini ou non, à vérifier sur ${id} avant de relancer`);
-        ajouterRun(r.ailleurs, projetDe(run.cle), runGarde(run, id, `${run.quoi} ${quand}`));
-      } else noterCles(r.finis, run, `${run.quoi} ${quand}`);
+        if (!dejaDit) ajouterRun(r.ailleurs, projetDe(run.cle), runGarde(run, id, `${run.quoi} ${quand}`));
+      } else for (const cle of cles(run)) noterFini(r, cle, `${run.quoi} ${quand}`, run.debut, r.finis.has(cle));
     }
   }
 }
@@ -117,10 +132,15 @@ function noterLue(r: RunsDistants, id: string, runs: RunVu[], o: { etat: Etat; r
   for (const run of runs) noterRun(r, id, run, o.etat);
   // seconde revue L1094 : les runs en cours sont gardés aussi — la sonde peut tomber avant le premier relevé qui les voit finis
   return runs.flatMap((run): RunVuGarde[] => (run.lot
-    ? [{ cle: cleLot(run.projet, run.lot), ...champLots(run), quoi: quoiRun(id, run), ...(run.id ? { run: run.id } : {}), ...(run.fini ? {} : { enCours: true as const }),
-      ...(!run.fini && run.question ? { question: true as const } : {}) }]
+    ? [{ cle: cleLot(run.projet, run.lot), ...champLots(run), quoi: quoiRun(id, run), ...(run.id ? { run: run.id } : {}), ...debutConnu(run, o.etat),
+      ...(run.fini ? {} : { enCours: true as const }), ...(!run.fini && run.question ? { question: true as const } : {}) }]
     : []));
 }
+
+const debutConnu = (run: RunVu, etat: Etat): { debut?: string } => {
+  const debut = debutDuRun(run, etat.lances);
+  return debut ? { debut } : {};
+};
 
 /**
  * Revue L1107 : les runs d'un relevé gardé plus récent que la réponse de la machine, notés comme s'ils venaient d'être lus : en cours, il tient
@@ -130,7 +150,7 @@ function noterGardes(r: RunsDistants, machine: string, runs: RunVuGarde[], etat:
   for (const run of runs) {
     if (run.enCours) {
       ajouterRun(r.ailleurs, projetDe(run.cle), runGarde(run, machine, run.quoi));
-    } else if (!(run.run && etat.runsIgnores.includes(run.run))) for (const cle of cles(run)) r.finis.set(cle, run.quoi);
+    } else if (!(run.run && etat.runsIgnores.includes(run.run))) for (const cle of cles(run)) noterFini(r, cle, run.quoi, run.debut);
   }
 }
 
@@ -150,7 +170,7 @@ function noterRun(r: RunsDistants, machine: string, run: RunVu, etat: Etat): voi
   const quoi = quoiRun(machine, run);
   if (!run.fini) ajouterRun(r.ailleurs, run.projet, { ...(run.lot ? { lot: run.lot } : {}), ...champLots(run), ...(run.id ? { id: run.id } : {}), machine, quoi });
   // un run fini dont le lead a fait oublier le lot au moteur ne le retient plus (reconnu par son id)
-  else if (!(run.id && etat.runsIgnores.includes(run.id))) for (const lot of lotsDuRun(run)) r.finis.set(cleLot(run.projet, lot), quoi);
+  else if (!(run.id && etat.runsIgnores.includes(run.id))) for (const lot of lotsDuRun(run)) noterFini(r, cleLot(run.projet, lot), quoi, debutDuRun(run, etat.lances));
 }
 
 /**
@@ -168,11 +188,15 @@ function noterLances(r: RunsDistants, etat: Etat, o: { grace: number; now: Date;
     const vivant = lancementVivant(l);
     if (!l.fini && (vivant || minutesEntre(l.a, o.now) < o.grace)) {
       ajouterLance(r, l, vivant ? `${l.lot} en lancement sur ${l.machine} depuis ${a}` : `${l.lot} lancé sur ${l.machine} à ${a}`);
-    } else if (!l.douteux && !l.enLancement && !r.finis.has(cleLot(l.projet, l.lot))) apresGrace(r, l, a, l.fini ? undefined : o.vues.get(l.machine));
+    } else if (!l.douteux && !l.enLancement) {
+      apresGrace(r, l, a, l.fini ? undefined : o.vues.get(l.machine));
+    }
   }
 }
 
 type LanceLu = Etat['lances'][number];
+
+const finiDuMoteur = (l: LanceLu, a: string): string => `lancé sur ${l.machine} à ${a} par le moteur, run fini`;
 
 /** Un lot lancé par le moteur, compté dans son dépôt (`ajouterRun` le reconnaît s'il y est déjà, par le relevé de sa machine ou le registre local). */
 const ajouterLance = (r: RunsDistants, l: LanceLu, quoi: string): void =>
@@ -185,6 +209,7 @@ const ajouterLance = (r: RunsDistants, l: LanceLu, quoi: string): void =>
  */
 function apresGrace(r: RunsDistants, l: LanceLu, a: string, v: EtatMachine | undefined): void {
   const cle = cleLot(l.projet, l.lot);
+  if (r.finis.has(cle)) return noterFini(r, cle, finiDuMoteur(l, a), l.a, true);
   if (v && !('erreur' in v)) {
     if (vuSur(l, v.runs)) return ajouterLance(r, l, `${l.lot} lancé sur ${l.machine} à ${a}, en cours`);
     if (vuEnCours(r.ailleurs, l)) return;
@@ -193,7 +218,7 @@ function apresGrace(r: RunsDistants, l: LanceLu, a: string, v: EtatMachine | und
     r.incertains.set(cle, `${l.lot} lancé sur ${l.machine} à ${a}, machine illisible : fini ou non, à vérifier sur ${l.machine} avant de relancer`);
     return ajouterLance(r, l, `${l.lot} lancé sur ${l.machine} à ${a}, machine illisible`);
   }
-  r.finis.set(cle, `lancé sur ${l.machine} à ${a} par le moteur, run fini`);
+  noterFini(r, cle, finiDuMoteur(l, a), l.a);
 }
 
 /** L1211 : un run en cours déjà compté dans le dépôt du lot lancé, vu sur sa machine : par l'id de son run quand il est connu, sinon par son lot. */
@@ -265,7 +290,7 @@ export function filtreDistant(d: RunsDistants): { ecarte: (project: string, lot:
   const ecartes = new Map<string, Ecarte>();
   const ecarte = (project: string, lot: Lot): boolean => {
     const cle = cleLot(project, lot.id);
-    const fini = d.finis.get(cle);
+    const fini = (d.finis.get(cle) ?? []).filter((f) => !runOfPastPass(lot, f.debut)).at(-1)?.quoi;
     const incertain = d.incertains.get(cle);
     const reason = fini
       ? `${lot.id} : ${fini}, à récupérer et intégrer`

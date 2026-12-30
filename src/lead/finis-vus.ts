@@ -18,6 +18,8 @@ export interface RunVuGarde {
   lots?: string[];
   quoi: string;
   run?: string;
+  /** Le début du run, quand il est connu (L1290). */
+  debut?: string;
   enCours?: true;
   question?: true;
 }

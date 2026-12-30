@@ -108,6 +108,7 @@ export function normalizeLot(raw: Record<string, unknown>, problems: string[] = 
     ...readCas(raw.cas, problems),
     ...(Number.isInteger(raw.every) && (raw.every as number) > 0 ? { every: raw.every as number } : {}),
     ...(last ? { last } : {}),
+    ...readPassed(raw.passed, problems),
     after,
     ...readApres(raw.apres, problems),
     ...(uses?.length ? { uses } : {}),
@@ -165,6 +166,18 @@ const timeOf = (t: unknown): { time?: string } => (typeof t === 'string' && /^\d
 /** L1231 : l'instant d'un verdict (`instant: "AAAA-MM-JJTHH:MM:SS(.mmm)Z"`, UTC) ; rien s'il est absent, d'une autre forme ou d'une date impossible. */
 const instantOf = (t: unknown): { instant?: string } =>
   (typeof t === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(t) && !Number.isNaN(Date.parse(t)) ? { instant: t } : {});
+
+/** `passed: { at, commits }` d'un lot récurrent (L1290) ; sans `at` lisible, la clé est un problème du lot et ne clôt rien. */
+function readPassed(raw: unknown, problems: string[]): Pick<Lot, 'passed'> {
+  if (raw == null) return {};
+  const { at, commits } = (typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const [end, until] = [instantOf(at).instant, instantOf(commits).instant];
+  if (!end || (commits !== undefined && !until)) {
+    problems.push('passed : { at: "AAAA-MM-JJTHH:MM:SSZ" } attendu (écrit par raf done)');
+    return {};
+  }
+  return { passed: { at: end, ...(until ? { commits: until } : {}) } };
+}
 
 export function asVerdict(raw: unknown): Verdict | undefined {
   if (!raw || typeof raw !== 'object') return undefined;

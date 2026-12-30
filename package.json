@@ -34,6 +34,8 @@
     "scripts/arbre-du-run.d.mts",
     "scripts/derives-du-plan.mjs",
     "scripts/derives-du-plan.d.mts",
+    "scripts/passage-clos.mjs",
+    "scripts/passage-clos.d.mts",
     "scripts/environnement-porte.mjs",
     "scripts/environnement-porte.d.mts",
     "scripts/ecarts-lockfile.mjs",

@@ -68,7 +68,7 @@ Every folder cadence writes to, this one included, is listed in [config.md](conf
 On the cadence repository itself, the `raf` and `cadence` commands of the `PATH` do not read the
 working repository's `dist/`: they read a separate worktree under `~/.local/share/cadence`, updated
 only by `npm run service -- <sha>`. The command refuses a sha that is not an ancestor of `HEAD` and a
-sha whose cited lots are not `done`, so a run cannot put unreviewed code in service. In the
+sha whose cited lots are not `done` (for a recurring lot, a commit of an [ended pass](raf.md#recurring-lots-every-l1290) counts as done), so a run cannot put unreviewed code in service. In the
 working repository, `npm run build` is a typecheck only. A `dropped` lot whose every commit is undone
 by a `git revert` under the sha no longer blocks. A commit that only touches the plan or `.cadence/` (a « plan: » or « registre: » commit) never blocks, whatever lot it cites. The command keeps the copy in service and the 3 put in service before it (rollback), removes the older ones unless a live process still uses one, and says what it purged (number of copies, space freed). It also synchronises `plugins/cadence-hud` of the new copy into the local `cadence-hud` mod (`~/.claude/mods/cadence-hud`, `.claude-plugin/types` left alone), so the mod Claude Code loads is never an older release.
 

@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { lireDerives } from './derives-du-plan.mjs';
 import { gitSpawnSync, gitSync } from './git-tampon.mjs';
+import { passeClose } from './passage-clos.mjs';
 
 const git = (repo, ...args) => gitSync(args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 // vrai quand git sort à 0 (execFileSync levait sur un code non nul, un signal ou un lancement impossible : status null)
@@ -54,7 +55,7 @@ function mettreAJourMod({ dir, modDir, syncMod }) {
 /**
  * Statut des lots du plan du dépôt, tel que HEAD le porte (plan: de cadence.yaml, sinon .cadence/raf.yaml),
  * archive comprise : la même lecture fusionnée que `Plan.lots()` — les lots de `<dossier du plan>/archive/<année>.yaml` sont des lots du plan.
- * Rend aussi le chemin du plan (L1180).
+ * Rend aussi le chemin du plan (L1180) et les lots eux-mêmes (L1290).
  */
 function planStatuses(repo) {
   let planFile = '.cadence/raf.yaml';
@@ -72,7 +73,7 @@ function planStatuses(repo) {
     years = []; // pas de dossier d'archive sous HEAD
   }
   const lots = [...years.flatMap((y) => lotsOf(`${archiveDir}/${y}`)), ...lotsOf(planFile)];
-  return { status: new Map(lots.map((l) => [String(l.id), String(l.status)])), planFile };
+  return { status: new Map(lots.map((l) => [String(l.id), String(l.status)])), parId: new Map(lots.map((l) => [String(l.id), l])), planFile };
 }
 
 /**
@@ -116,21 +117,22 @@ export function checkAccepted(repo, rev) {
   return sha;
 }
 
-/** Les lots cités par les commits (scope « type(L123): ») entre le sha déjà en service et <sha> doivent être rendus (done) ; un lot abandonné (dropped) passe si chacun de ses commits est annulé par un git revert présent sous <sha>. */
+/** Les lots cités par les commits (scope « type(L123): ») entre le sha déjà en service et <sha> doivent être rendus (done, ou passage clos d'un lot récurrent) ; un lot abandonné (dropped) passe si chacun de ses commits est annulé par un git revert présent sous <sha>. */
 export function checkLotsDone(repo, sha, served) {
-  const { status, planFile } = planStatuses(repo);
+  const { status, parId, planFile } = planStatuses(repo);
   const range = served && gitOk(repo, 'merge-base', '--is-ancestor', served, sha) ? [`${served}..${sha}`] : ['-1', sha];
   const open = new Set();
   const droppedCommits = new Map(); // lot abandonné -> shas de ses commits
   const SEP = '\u0001';
-  const log = git(repo, 'log', `--format=%H${SEP}%s`, ...range);
+  const log = git(repo, 'log', `--format=%H${SEP}%cs${SEP}%aI${SEP}%s`, ...range);
   for (const line of log.split('\n')) {
-    const [commit, subject] = line.split(SEP);
+    const [commit, day, authored, subject] = line.split(SEP);
     if (!subject || horsLots(repo, commit, subject, planFile)) continue;
     // la portée « type(L1, L2/t3): » décide seule ; sans portée citant un lot, tout le sujet est lu (« fix: L3/t1 »)
     const scope = /^[a-z]+\(([^)]*)\)!?:/.exec(subject)?.[1] ?? '';
     const text = /(?<![\w-])L\d+(?![\w.]*\w)/.test(scope) ? scope : subject;
-    for (const id of text.match(/(?<![\w-])L\d+(?![\w.]*\w)/g) ?? []) {
+    const cites = text.match(/(?<![\w-])L\d+(?![\w.]*\w)/g) ?? [];
+    for (const id of cites.filter((i) => !passeClose(parId.get(i), { sha: commit, day, authored }))) {
       if (status.get(id) === 'dropped') droppedCommits.set(id, [...(droppedCommits.get(id) ?? []), commit]);
       else if (status.get(id) !== 'done') open.add(`${id} (${status.get(id) ?? 'absent du plan'})`);
     }

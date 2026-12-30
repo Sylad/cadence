@@ -145,3 +145,42 @@ describe('cadence run : un commit des connaissances du projet ne rejoue pas la p
     expect(passages(compte)).toBe(2);
   });
 });
+
+// Revue de L1266 (second avis Codex, défaut 1, .cadence/revues/cadence-L1266.md) : le lead commite les connaissances avec un fichier ajouté par erreur,
+// puis le retire dans un second commit. Le diff net entre les deux têtes ne montre que les connaissances ; la porte n'a pourtant pas jugé le commit mixte.
+describe('cadence run : plan seul se lit sur chaque commit arrivé, pas sur le diff net (revue de L1266)', () => {
+  /** Le lead fait deux commits de suite pendant la première porte : `premier`, puis `second` (commande shell qui prépare l'index) sous le sujet « second ». */
+  const deuxCommits = (repo: string, premier: string[], second: string) => `( test -f ${repo}/../deux || { touch ${repo}/../deux && ${lead(repo, premier)} `
+    + `&& ${second} && git -C ${repo} ${ID.join(' ')} commit -qm second; } )`;
+
+  for (const autre of ['b.ts', 'src/b.ts']) {
+    it(`${CONNAISSANCES} commité avec ${autre}, retiré au commit suivant : la porte est rejouée, le détail nomme ${autre}`, () => {
+      const repo = depotConnaissances(), compte = porte(repo, deuxCommits(repo, [CONNAISSANCES, autre], `git -C ${repo} rm -q ${autre}`));
+      const e = executerRun({ repo, demande: 'x', exec: fauxClaude([commite('fait.txt')]), out: () => {} });
+      expect(git(repo, 'log', '--format=%s', '-3')).toBe(`ajoute fait.txt\nsecond\nlead ${CONNAISSANCES} ${autre}`);
+      expect(git(repo, 'diff', '--name-only', 'HEAD~3', 'HEAD~1')).toBe(CONNAISSANCES); // le diff net cache le fichier retiré
+      expect(e.etat).toBe('integre');
+      expect(passages(compte)).toBe(2);
+      expect(e.cible_avancee?.map((a) => [a.commits, [...a.fichiers].sort(), a.plan_seul])).toEqual([[2, [CONNAISSANCES, autre].sort(), false]]);
+      expect(e.detail).toContain(`(2 commits : ${[CONNAISSANCES, autre].sort().join(', ')}) : rebasé, porte rejouée sur le sha rebasé (L796)`);
+      expect(e.detail).not.toMatch(/sans rejouer la porte/);
+      expect(existsSync(join(repo, autre))).toBe(false);
+    });
+  }
+
+  it('deux commits de suite, connaissances puis plan : toujours une seule porte', () => {
+    const repo = depotConnaissances(), compte = porte(repo, deuxCommits(repo, [CONNAISSANCES], `echo x >> ${repo}/.cadence/raf.yaml && git -C ${repo} add .cadence/raf.yaml`));
+    const e = executerRun({ repo, demande: 'x', exec: fauxClaude([commite('fait.txt')]), out: () => {} });
+    expect(e.etat).toBe('integre');
+    expect(passages(compte)).toBe(1);
+    expect(e.cible_avancee?.map((a) => [a.commits, [...a.fichiers].sort(), a.plan_seul])).toEqual([[2, [CONNAISSANCES, '.cadence/raf.yaml'].sort(), true]]);
+  });
+
+  it('un commit des connaissances annulé par le suivant (diff net vide) : une seule porte', () => {
+    const repo = depotConnaissances(), compte = porte(repo, deuxCommits(repo, [CONNAISSANCES], `git -C ${repo} revert --no-commit HEAD`));
+    const e = executerRun({ repo, demande: 'x', exec: fauxClaude([commite('fait.txt')]), out: () => {} });
+    expect(e.etat).toBe('integre');
+    expect(passages(compte)).toBe(1);
+    expect(e.cible_avancee?.map((a) => [a.commits, a.fichiers, a.plan_seul])).toEqual([[2, [CONNAISSANCES], true]]);
+  });
+});

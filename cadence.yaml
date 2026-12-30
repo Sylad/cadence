@@ -148,6 +148,11 @@ bounds:
       - test/salle-t9-l1126.test.ts
       - test/salle-tranche-l1232.test.ts
       - test/salle-v3-l1126.test.ts
+  # Un test qui tient une liste à partir d'un dossier (L1293) est joué quand ce dossier change : un fichier ajouté n'a aucun lien d'import avec lui.
+  - paths: ['test/salle-*.test.ts']          # la liste templates/salle/** ci-dessus les nomme tous
+    tests: [test/porte-rapide-active-l1293.test.ts]
+  - paths: ['v2/src/run/**']                 # relit chaque fichier de v2/src/run
+    tests: [v2/test/agents-lecture-l1125.test.ts]
   # Toujours joués (L1293) : ces tests relisent tout le dépôt (structure, imports, code mort, budgets, workflows, paquet construit et publié, commandes des
   # pages, numéros de version). Aucun lien d'import ni nom de fichier ne les rattache à un lot : la porte rapide les joue donc quel que soit le fichier
   # touché, même les longs (2 min 15 en tout, mesurées : docs/mesures/porte-rapide-l838.md). Un test qui énumère un dossier du dépôt ou y lance un outil

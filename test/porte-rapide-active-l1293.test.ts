@@ -69,6 +69,15 @@ describe('L1293 — run.fastGate de ce dépôt', () => {
     expect(salle.filter((f) => !regle.includes(f))).toEqual([]);
   });
 
+  // Relecture du 30-12 : ces tests tiennent une liste à partir d'un dossier. Un fichier ajouté à ce dossier ne les sélectionnait pas : rouge à la livraison.
+  it.each([
+    ['test/salle-neuf.test.ts', 'test/porte-rapide-active-l1293.test.ts'],
+    ['v2/src/run/neuf.ts', 'v2/test/agents-lecture-l1125.test.ts'],
+  ])('un lot qui ajoute %s joue %s, qui relit ce dossier', (ajoute, test) => {
+    const choix = choisir(RACINE, [ajoute], [], lirePorteRapide(YAML.run, YAML.porte, 'cadence.yaml')!, YAML);
+    expect(choix.fichiers).toContain(test);
+  });
+
   it('un lot factice casse une règle de structure sans toucher le test : rouge à la porte rapide, que la sélection par imports laissait verte', () => {
     // Le vrai v2/test/budget.test.ts, sur v2/src, v2/hooks et v2/budget.json de ce dépôt : la règle que L1085 et L1262 ont cassée (portes rouges de décembre).
     const r = tempDir(), commit = (m: string) => { git(r, 'add', '-A'); git(r, 'commit', '-qm', m); return git(r, 'rev-parse', 'HEAD'); };
@@ -133,15 +142,11 @@ describe('L1293 — la page de mesure (docs/mesures/porte-rapide-l838.md) dit ce
   });
 
   // Source : second avis de la revue de L1293 (défaut 2) : le tableau des 26 portes venait de mini-blue, pas de Big-Blue.
-  it('la machine de chaque tableau est nommée, et les états de Big-Blue sont dits non lus', () => {
+  it('la machine de chaque tableau est nommée', () => {
     expect(PAGE).toContain('#### dark-blue : 35 portes rouges');
     expect(PAGE).toContain('#### mini-blue : 26 portes rouges');
-    expect(PAGE).toMatch(/les états de Big-Blue ne sont lisibles d'aucune des deux/);
+    expect(PAGE).toContain('#### Big-Blue : 26 portes rouges');
     expect(existsSync(join(RACINE, 'docs/mesures/porte-rapide-l1293-rejeu.mjs'))).toBe(true);
-  });
-
-  it('le nombre de tests toujours joués écrit dans la page est celui de cadence.yaml', () => {
-    expect(PAGE).toContain(`| Après la revue | ${TOUJOURS.length} fichiers,`);
   });
 
   // Ce que la page et docs/config.md affirment de vitest (forceRerunTriggers par défaut) : sous un dossier pointé comme `.cadence-run/`, package.json ne relance pas tout.

@@ -21,7 +21,7 @@ import { entreeDuLot } from './changelog-section.js';
 import { tempDir } from './helpers.js';
 import { constanteMaquette, nommer, vueDemo } from './salle-demo.js';
 import { etatRun, projet } from './salle-helpers.js';
-import { AVEC_CHROME, navigateur, pageDeVues } from './salle-navigateur.js';
+import { auRepos, AVEC_CHROME, navigateur, pageDeVues } from './salle-navigateur.js';
 
 const racine = join(import.meta.dirname, '..');
 const MAQUETTE = join(racine, 'docs', 'maquettes', 'salle', 'demo-v2.html');
@@ -308,7 +308,6 @@ const ZONES = `(() => { const h = (s) => Math.round(document.querySelector(s).ge
 describe.skipIf(!AVEC_CHROME)('L1126/t2 : la page à 1440 px, à côté de la maquette', () => {
   it('11-13. mêmes zones et mêmes hauteurs que la maquette (±20 px), avions sur leur ligne et colorés par étape, « À bord » rempli ; captures (SALLE_CAPTURES)', async () => {
     const v = vueDemo(), { n } = await pageDeVues(1440, v, fermer);
-    await new Promise((ok) => setTimeout(ok, 800));
     const m = await navigateur(1440);
     fermer.push(m.fermer);
     await m.aller(`file://${MAQUETTE}`);
@@ -319,9 +318,9 @@ describe.skipIf(!AVEC_CHROME)('L1126/t2 : la page à 1440 px, à côté de la ma
     const [page, maquette] = [await n.eval<Record<string, number>>(ZONES), await m.eval<Record<string, number>>(ZONES)];
     for (const z of Object.keys(maquette)) expect(Math.abs(page[z]! - maquette[z]!), `${z} : page ${page[z]}, maquette ${maquette[z]}`).toBeLessThanOrEqual(20);
     // chaque avion sur sa ligne (ou à une rangée d'elle), dans la couleur de son étape
-    const avions = await n.eval<[string, string, number][]>(`[...document.querySelectorAll('#avions .appareil')].map((g) => { const b = g.querySelector('path').getBoundingClientRect();
+    const avions = await n.eval<[string, string, number][]>(auRepos(`[...document.querySelectorAll('#avions .appareil')].map((g) => { const b = g.querySelector('path').getBoundingClientRect();
       const lignes = [...document.querySelectorAll('line.route')].map((l) => l.getBoundingClientRect().top);
-      return [g.querySelector('.etiquette text').textContent, g.querySelector('path').getAttribute('fill'), Math.min(...lignes.map((y) => Math.abs(b.top + b.height / 2 - y)))]; })`);
+      return [g.querySelector('.etiquette text').textContent, g.querySelector('path').getAttribute('fill'), Math.min(...lignes.map((y) => Math.abs(b.top + b.height / 2 - y)))]; })`));
     const couleurs = Object.fromEntries(avions.map(([nom, fill]) => [nom, fill]));
     expect(couleurs).toEqual({ 'majordome:L10': '#3ee07a', 'majordome:L8/t3': '#3ee07a', 'cadence:L1026': '#3ee07a', 'cadence:L924': '#ffb627', 'atlas-web:N0/colour-state': '#3ee07a' });
     for (const [nom, , d] of avions) expect(d, nom).toBeLessThanOrEqual(27);

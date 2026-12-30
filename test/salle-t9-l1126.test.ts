@@ -16,7 +16,7 @@ import type { EtatMachine, Evenement, MachineSalle, RunSalle, VueSalle } from '.
 import { entreeDuLot } from './changelog-section.js';
 import { tempDir } from './helpers.js';
 import { etatRun, runDistant } from './salle-helpers.js';
-import { AVEC_CHROME, pageDeVues } from './salle-navigateur.js';
+import { auRepos, AVEC_CHROME, pageDeVues } from './salle-navigateur.js';
 
 const PAGE = '../templates/salle/';
 const { bandeauNonLues, etatsDeLaVue, libelleEnVol, panneDe, raisonNonLue } = await import(`${PAGE}bord.mjs`);
@@ -266,14 +266,14 @@ it('L1126/t9 (7) le changelog n’annonce plus de run « bloqué » par l’âge
 });
 
 describe.skipIf(!AVEC_CHROME)('L1126/t9 la page dans un vrai navigateur', () => {
-  const lire = (n: { eval: <T>(e: string) => Promise<T> }) => n.eval<{ libelle: string; vide: string; nonlues: string; marges: string[]; cartes: string[]; touches: string[][]; defile: boolean }>(`(() => {
+  const lire = (n: { eval: <T>(e: string) => Promise<T> }) => n.eval<{ libelle: string; vide: string; nonlues: string; marges: string[]; cartes: string[]; touches: string[][]; defile: boolean }>(auRepos(`(() => {
     const b = [...document.querySelectorAll('[data-etiquette]')].map((e) => [e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.width && r.height);
     const touches = []; for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) { const [p, r] = b[i], [q, s] = b[j];
       if (r.left < s.right && s.left < r.right && r.top < s.bottom && s.top < r.bottom) touches.push([p, q]); }
     return { libelle: document.getElementById('enVol-lib').textContent, vide: document.getElementById('vide').hidden ? '' : document.getElementById('vide').textContent,
       nonlues: document.getElementById('nonlues').hidden ? '' : document.getElementById('nonlues').textContent,
       marges: [...document.querySelectorAll('.etat-route')].map((e) => [...e.querySelectorAll('tspan')].map((x) => x.textContent).join(' ')),
-      cartes: [...document.querySelectorAll('.machine .md')].filter((e) => e.getBoundingClientRect().width).map((e) => e.textContent.trim()), touches, defile: document.documentElement.scrollWidth > innerWidth }; })()`);
+      cartes: [...document.querySelectorAll('.machine .md')].filter((e) => e.getBoundingClientRect().width).map((e) => e.textContent.trim()), touches, defile: document.documentElement.scrollWidth > innerWidth }; })()`)); // L1301 : au repos, pas en plein glissement d'une vue à l'autre
   const capture = async (n: { capture: () => Promise<string> }, nom: string) => {
     if (!process.env.SALLE_CAPTURES) return;
     mkdirSync(process.env.SALLE_CAPTURES, { recursive: true });

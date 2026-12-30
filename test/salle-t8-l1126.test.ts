@@ -18,7 +18,7 @@ import { entreeDuLot } from './changelog-section.js';
 import { tempDir } from './helpers.js';
 import { ERREUR_SSH, MAINTENANT, vueFigee } from './salle-fixture-11-12.js';
 import { runDistant } from './salle-helpers.js';
-import { AVEC_CHROME, pageDeVues } from './salle-navigateur.js';
+import { auRepos, AVEC_CHROME, pageDeVues } from './salle-navigateur.js';
 
 const PAGE = '../templates/salle/';
 const { bandeauNonLues, cielInconnu, etatsDeLaVue, raisonNonLue, texteQuestion } = await import(`${PAGE}bord.mjs`);
@@ -270,7 +270,7 @@ it('L1126/t8 docs/salle.md et le changelog disent la décision : état de chaque
 
 describe.skipIf(!AVEC_CHROME)('L1126/t8 la page dans un vrai navigateur', () => {
   const lire = (n: { eval: <T>(e: string) => Promise<T> }) => n.eval<{ enVol: string; libelle: string; avions: [string, string, boolean, string][]; inconnus: string[]; nonlues: string; vide: string;
-    marges: string[]; cartes: string[]; touches: string[][]; defile: boolean }>(`(() => {
+    marges: string[]; cartes: string[]; touches: string[][]; defile: boolean }>(auRepos(`(() => {
     const t = (s) => [...document.querySelectorAll(s)].filter((e) => e.getBoundingClientRect().width).map((e) => e.textContent.trim());
     const b = [...document.querySelectorAll('[data-etiquette]')].map((e) => [e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.width && r.height);
     const touches = []; for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) { const [p, r] = b[i], [q, s] = b[j];
@@ -279,7 +279,7 @@ describe.skipIf(!AVEC_CHROME)('L1126/t8 la page dans un vrai navigateur', () => 
       avions: [...document.querySelectorAll('#avions .appareil')].filter((g) => g.getBoundingClientRect().width).map((g) => [g.querySelector('[data-etiquette]').textContent, g.dataset.statut, g.classList.contains('contour'), g.querySelector(':scope > path').getAttribute('fill')]),
       inconnus: t('.ciel-inconnu'), nonlues: document.getElementById('nonlues').hidden ? '' : document.getElementById('nonlues').textContent,
       vide: document.getElementById('vide').hidden ? '' : document.getElementById('vide').textContent, marges: [...document.querySelectorAll('.etat-route')].map((e) => [...e.querySelectorAll('tspan')].map((x) => x.textContent).join(' ')),
-      cartes: t('.machine .corps'), touches, defile: document.documentElement.scrollWidth > innerWidth }; })()`);
+      cartes: t('.machine .corps'), touches, defile: document.documentElement.scrollWidth > innerWidth }; })()`)); // L1301 : au repos, pas en plein glissement d'une vue à l'autre
   const capture = async (n: { capture: () => Promise<string> }, nom: string) => {
     if (!process.env.SALLE_CAPTURES) return;
     mkdirSync(process.env.SALLE_CAPTURES, { recursive: true });

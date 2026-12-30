@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 // @ts-expect-error module de la page, sans déclaration de types
 import { attribuerRangs, boitesEtiquettes, depuisLe, disposerCarte, memoireCarte, recouvre, sousEtiquette } from '../templates/salle/disposition.mjs';
 import type { EtapeRun, RunSalle, VueSalle } from '../src/salle/salle-types.js';
-import { AVEC_CHROME, navigateur, serveurDeVues } from './salle-navigateur.js';
+import { auRepos, AVEC_CHROME, navigateur, serveurDeVues } from './salle-navigateur.js';
 
 const fermer: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const f of fermer.splice(0).reverse()) await f(); });
@@ -51,6 +51,23 @@ async function page(largeur: number, premiere: VueSalle) {
 /** Une expression qui attend (au plus 5 s) que `cond` soit vraie, puis joue `ensuite`. */
 const attendreQue = (cond: string, ensuite = '') => `new Promise((ok, ko) => { const t0 = performance.now(); (function f() {
   if (${cond}) { ${ensuite}; ok(true); } else if (performance.now() - t0 > 5000) ko(new Error('attente : ${cond.replace(/'/g, '')}')); else requestAnimationFrame(f); })(); })`;
+
+/**
+ * L1301 : lit la page dans le tour de script où elle a rendu la vue qui rend `cond` vraie, avant toute image. Les transitions de cette vue existent, le
+ * temps ne peut pas avancer pendant la lecture, et `a(ms)` les met toutes à `ms` de leur départ : la lecture ne dépend pas de la vitesse de la machine.
+ * Rien n'est mis en pause : `a(0)` rend la main au navigateur, qui joue le trajet. À poser avant de pousser la vue ; `LU` attend le résultat.
+ */
+const auRendu = (cond: string, lecture: string) => `void (window.__lu = new Promise((ok, ko) => {
+  const fin = setTimeout(() => ko(new Error('attente : ${cond.replace(/['"]/g, '')}')), 5000);
+  const o = new MutationObserver(() => { if (!(${cond})) return; o.disconnect(); clearTimeout(fin);
+    const anims = ['avions', 'trainees'].flatMap((id) => document.getElementById(id).getAnimations({ subtree: true })), a = (ms) => { for (const x of anims) x.currentTime = ms; };
+    try { ok((() => { ${lecture} })()); } catch (e) { ko(e); } });
+  o.observe(document.body, { subtree: true, childList: true, attributes: true }); }))`;
+const LU = 'window.__lu';
+/** Dans la page : où est l'appareil `id`, d'où part sa traînée et jusqu'où elle va. */
+const ou = (id: string) => `(() => { const m = (e) => new DOMMatrix(getComputedStyle(e).transform), t = document.querySelector('#trainees [data-run="${id}"]'), g = m(document.querySelector('#avions [data-run="${id}"]'));
+  return { x: g.e, y: g.f, tx: m(t).e, ty: m(t).f, w: parseFloat(getComputedStyle(t.firstChild).width) }; })()`;
+interface Ou { x: number; y: number; tx: number; ty: number; w: number }
 
 /** Les blocs de la page : haut et hauteur de chacun. */
 const BLOCS = `(() => { const r = (s) => { const e = document.querySelector(s).getBoundingClientRect(); return [Math.round(e.top), Math.round(e.height)]; };
@@ -196,24 +213,26 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 mouvement dans un vrai navigateur', () =
     const { n, s } = await page(1440, vue([{ nom: 'tour', runs: [run('tour', 'a', 'Session'), run('tour', 'b', 'Lancé', { lance: 5 })] }]));
     await n.eval(attendreQue(`document.querySelectorAll('#avions .appareil').length === 2`));
     const lance = await n.eval<number>(`+[...document.querySelectorAll('.lib-col')].find((t) => t.textContent === 'Lecture').getAttribute('x')`);
-    await n.eval(`void (window.__ech = (async () => { const g = document.querySelector('#avions [data-run="tour/a"]'), t = document.querySelector('#trainees [data-run="tour/a"]');
-      const out = []; const x0 = new DOMMatrix(getComputedStyle(g).transform).e;
-      for (let i = 0; i < 1000 && new DOMMatrix(getComputedStyle(g).transform).e === x0; i++) await new Promise((r) => setTimeout(r, 5));
-      const t0 = performance.now();
-      while (performance.now() - t0 < 1000) { const m = new DOMMatrix(getComputedStyle(g).transform), tm = new DOMMatrix(getComputedStyle(t).transform);
-        out.push({ t: performance.now() - t0, x: m.e, y: m.f, tx: tm.e, ty: tm.f, w: parseFloat(getComputedStyle(t.firstChild).width) }); await new Promise((r) => requestAnimationFrame(r)); }
-      return { x0, out }; })())`);
+    const x0 = (await n.eval<Ou>(auRepos(ou('tour/a')))).x;
+    // L1301 : lu image par image, l'appareil avait 33 ms d'avance sur sa traînée en CI (593,68 contre 597,285 : elle à 0 ms, lui à deux images) ; les
+    // instants sont posés, l'accord se lit à chacun d'eux avec la même marge.
+    await n.eval(auRendu(`document.querySelector('#avions [data-run="tour/a"]').dataset.colonne === 'Porte'`,
+      `const out = []; for (let t = 0; t <= 1000; t += 20) { a(t); out.push({ t, ...${ou('tour/a')} }); } a(0); return out;`));
     s.pousser(vue([{ nom: 'tour', runs: [run('tour', 'a', 'Porte'), run('tour', 'b', 'Lancé', { lance: 5 })] }]));
-    const { x0, out } = await n.eval<{ x0: number; out: { t: number; x: number; y: number; tx: number; ty: number; w: number }[] }>('window.__ech');
+    const out = await n.eval<(Ou & { t: number })[]>(LU);
     const x1 = out.at(-1)!.x, entre = out.filter((e) => e.x > x0 + 1 && e.x < x1 - 1);
     expect(x1).toBeGreaterThan(x0 + 100);
-    expect(entre.length, JSON.stringify(out.map((e) => Math.round(e.x)))).toBeGreaterThanOrEqual(5); // des positions intermédiaires : pas de saut
+    expect(out[0]!.x).toBeCloseTo(x0, 0); // il part d'où il était
+    expect(entre.length, JSON.stringify(out.map((e) => Math.round(e.x)))).toBeGreaterThanOrEqual(20); // des positions intermédiaires : pas de saut
     expect(out.every((e, i) => i === 0 || e.x >= out[i - 1]!.x - 0.5)).toBe(true); // vers l'avant seulement
     expect(new Set(out.map((e) => Math.round(e.y))).size).toBe(1); // le long de sa rangée
     const arrivee = out.find((e) => Math.abs(e.x - x1) < 0.5)!.t;
     expect(arrivee).toBeGreaterThan(400);
     expect(arrivee).toBeLessThan(900);
-    for (const e of out) { expect(e.tx).toBeCloseTo(lance, 0); expect(e.ty).toBeCloseTo(e.y, 0); expect(e.tx + e.w).toBeCloseTo(e.x, -0.5); }
+    // le trajet, joué par le navigateur, finit là où il devait ; la traînée aussi
+    const fin = await n.eval<Ou>(auRepos(ou('tour/a')));
+    expect(Math.abs(fin.x - x1)).toBeLessThan(5); // au plus le glissement dans la colonne, entre-temps
+    for (const e of [...out, fin]) { expect(e.tx).toBeCloseTo(lance, 0); expect(e.ty).toBeCloseTo(e.y, 0); expect(e.tx + e.w).toBeCloseTo(e.x, -0.5); }
     const b = await n.eval<{ tx: number }>(`({ tx: new DOMMatrix(getComputedStyle(document.querySelector('#trainees [data-run="tour/b"]')).transform).e })`);
     expect(b.tx).toBeCloseTo(lance, 0); // la traînée de b (à Lancé) aussi : comparée à la colonne, pas à celle de a
   }, 60_000);
@@ -233,10 +252,9 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 mouvement dans un vrai navigateur', () =
     const ys = new Map<string, number>();
     for (const [i, v] of suite.entries()) {
       if (i) await pousser(v);
-      await new Promise((ok) => setTimeout(ok, 700)); // trajets finis
-      expect(await n.eval(BLOCS), `vue ${i + 1}`).toEqual(blocs0);
+      const { blocs, pos } = await n.eval<{ blocs: Record<string, number[]>; pos: Record<string, [number, number]> }>(auRepos(`{ blocs: ${BLOCS}, pos: ${POSITIONS} }`)); // trajets finis
+      expect(blocs, `vue ${i + 1}`).toEqual(blocs0);
       if (largeur < 600) continue;
-      const pos = await n.eval<Record<string, [number, number]>>(POSITIONS);
       // L1126/t2 : le plus ancien sur la ligne, le suivant au-dessus, le troisième au-dessous (avions sur leur ligne, comme la maquette)
       if (i === 0) expect(pos['tour/b']![1] < pos['tour/a']![1] && pos['tour/a']![1] < pos['tour/c']![1]).toBe(true);
       for (const [id, [, y]] of Object.entries(pos)) {
@@ -273,19 +291,22 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 mouvement dans un vrai navigateur', () =
   it('intégration vue en direct : l’éclair attend l’arrivée à Intégré ; un clic pendant le trajet ne l’annule pas ; deux intégrations, deux trajets', async () => {
     const { n, s } = await page(1440, vue([{ nom: 'tour', runs: [run('tour', 'a', 'Porte', { lance: 40 }), run('tour', 'b', 'Porte', { lance: 30 }), run('tour', 'c', 'Session', { lance: 10 })] }]));
     await n.eval(attendreQue(`document.querySelectorAll('#avions .appareil').length === 3`));
-    const x0 = await n.eval<Record<string, [number, number]>>(POSITIONS);
+    const x0 = await n.eval<Record<string, [number, number]>>(auRepos(POSITIONS));
+    // L1301 : pendant le trajet (250 ms), puis après l'arrivée (800 ms), à des instants posés ; le clic tombe entre les deux, l'éclat est resté le même
+    await n.eval(auRendu(`document.querySelectorAll('#avions .arrive').length === 2`, `const g = document.querySelector('#avions [data-run="tour/a"]'), eclat = g.querySelector('.eclat'), o = (s) => +getComputedStyle(g.querySelector(s)).opacity;
+      a(250); const pendant = { eclat: o('.eclat'), anneaux: o('.anneaux'), x: ${ou('tour/a')}.x };
+      document.querySelector('#avions [data-run="tour/c"]').dispatchEvent(new MouseEvent('click', { bubbles: true })); // on choisit un autre run en plein trajet
+      const x = ${ou('tour/a')}.x, e = g.querySelector('.eclat');
+      a(800); const apres = { meme: e === eclat, etat: e.getAnimations()[0]?.playState ?? 'aucune', opacite: o('.eclat'), bord: document.getElementById('bord-nom').textContent };
+      a(0); return { pendant, x, apres };`));
     s.pousser(vue([{ nom: 'tour', runs: [run('tour', 'a', 'Intégré', { lance: 40, statut: 'fini' }), run('tour', 'b', 'Intégré', { lance: 30, statut: 'fini' }), run('tour', 'c', 'Session', { lance: 10 })] }]));
-    await n.eval(attendreQue(`document.querySelectorAll('#avions .arrive').length === 2`, `window.__eclat = document.querySelector('#avions [data-run="tour/a"] .eclat')`));
-    const pendant = await n.eval<{ eclat: string; anneaux: string; x: number }>(`new Promise((ok) => setTimeout(() => { const g = document.querySelector('#avions [data-run="tour/a"]');
-      ok({ eclat: getComputedStyle(g.querySelector('.eclat')).opacity, anneaux: getComputedStyle(g.querySelector('.anneaux')).opacity, x: new DOMMatrix(getComputedStyle(g).transform).e }); }, 250))`);
-    expect([pendant.eclat, pendant.anneaux]).toEqual(['0', '0']); // pendant le trajet : ni éclat ni anneaux
+    const { pendant, x, apres } = await n.eval<{ pendant: { eclat: number; anneaux: number; x: number }; x: number; apres: { meme: boolean; etat: string; opacite: number; bord: string } }>(LU);
+    expect([pendant.eclat, pendant.anneaux]).toEqual([0, 0]); // pendant le trajet : ni éclat ni anneaux
     expect(pendant.x).toBeGreaterThan(x0['tour/a']![0]);
-    await n.eval(`document.querySelector('#avions [data-run="tour/c"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))`); // on choisit un autre run en plein trajet
-    const apres = await n.eval<{ meme: boolean; etat: string; opacite: number; bord: string }>(`new Promise((ok) => setTimeout(() => { const e = document.querySelector('#avions [data-run="tour/a"] .eclat');
-      ok({ meme: e === window.__eclat, etat: e.getAnimations()[0]?.playState ?? 'aucune', opacite: +getComputedStyle(e).opacity, bord: document.getElementById('bord-nom').textContent }); }, 550))`);
+    expect(x).toBeCloseTo(pendant.x, 0); // le clic ne remet pas le trajet au départ
     expect(apres).toMatchObject({ meme: true, etat: 'running', bord: 'atlas:c' });
     expect(apres.opacite).toBeGreaterThan(0);
-    const fin = await n.eval<Record<string, [number, number]>>(`new Promise((ok) => setTimeout(() => ok(${POSITIONS}), 1500))`);
+    const fin = await n.eval<Record<string, [number, number]>>(auRepos(POSITIONS));
     expect(fin['tour/a']![0]).toBe(fin['tour/b']![0]); // les deux à Intégré
     expect(await n.eval(`[...document.querySelectorAll('#avions .anneaux')].map((a) => getComputedStyle(a).opacity)`)).toEqual(['1', '1']);
   }, 60_000);
@@ -314,9 +335,9 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 mouvement dans un vrai navigateur', () =
       run(m, `r${k}-${j}-${i}`, BASE[(i + k) % 3]!, { lance: 5 + i * 3, statut: i % 7 === 3 ? 'bloque' : i === 9 ? 'attend' : 'vol' })) })));
     const { n, pousser } = await page(1440, trente(0));
     await n.eval(attendreQue(`document.querySelectorAll('#avions .appareil').length === 30`));
-    const chev = await n.eval<string[]>(`(() => { const b = [...document.querySelectorAll('#avions [data-etiquette]')].map((e) => [e.textContent, e.getBoundingClientRect()]); const out = [];
+    const chev = await n.eval<string[]>(auRepos(`(() => { const b = [...document.querySelectorAll('#avions [data-etiquette]')].map((e) => [e.textContent, e.getBoundingClientRect()]); const out = [];
       for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) { const p = b[i][1], q = b[j][1];
-        if (p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom) out.push(b[i][0] + ' / ' + b[j][0]); } return out; })()`);
+        if (p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom) out.push(b[i][0] + ' / ' + b[j][0]); } return out; })()`));
     expect(chev).toEqual([]);
     // revue L1126/t1 (mineur) : aucun seuil de durée de rendu ici — un chiffre de perf sorti du Chrome sans tête ne prouve rien (règle du 21-11)
     // une nuit : des runs qui avancent, partent et arrivent (ids neufs) ; on compare l'état gardé et le tas entre la vue 50 et la vue 300

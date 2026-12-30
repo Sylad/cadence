@@ -16,7 +16,7 @@ import type { EtatMachine, MachineSalle, RunSalle, VueSalle } from '../src/salle
 import { abandonne, boitesAppareils, boitesEtiquettes, depuisLe, disposerCarte, lueA, recouvre, sousEtiquette, texteLueA } from '../templates/salle/disposition.mjs';
 import { tempDir } from './helpers.js';
 import { runDistant } from './salle-helpers.js';
-import { AVEC_CHROME, pageDeVues } from './salle-navigateur.js';
+import { auRepos, AVEC_CHROME, pageDeVues } from './salle-navigateur.js';
 
 const fermer: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const f of fermer.splice(0).reverse()) await f(); });
@@ -238,8 +238,7 @@ describe.skipIf(!AVEC_CHROME)('L1126/t1 passe 4 : mesuré dans un vrai navigateu
 
   it.each([1440, 700])('à %i px : aucune étiquette sous un appareil voisin ni sous son halo ; coupée, elle porte son texte entier au survol', async (largeur) => {
     const { n, pousser } = await pageDeVues(largeur, vue(chargee(new Date(), LOT_LONG[largeur])), fermer);
-    await attendre(700);
-    const m = await n.eval<{ formes: number[]; sous: string[] }>(SOUS_UN_APPAREIL);
+    const m = await n.eval<{ formes: number[]; sous: string[] }>(auRepos(SOUS_UN_APPAREIL));
     expect(m.formes.every((f) => f >= 2) && m.formes.length === 6, JSON.stringify(m.formes)).toBe(true); // la mesure voit bien l'avion et ce qui l'entoure
     expect(m.sous).toEqual([]);
     const entier = `atlas:${LOT_LONG[largeur]!}`;

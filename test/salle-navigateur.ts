@@ -127,6 +127,15 @@ const quand = (cond: string) => `new Promise((ok, ko) => { const t0 = performanc
   if (${cond}) ok(true); else if (performance.now() - t0 > 5000) ko(new Error('attente : ${cond.replace(/'/g, '')}')); else requestAnimationFrame(f); })(); })`;
 
 /**
+ * L1301 : la valeur de `lecture` une fois les appareils et leurs traînées au repos (au plus 5 s), lue dans le même tour de script que ce constat.
+ * Une position lue après un délai fixe, ou juste après une vue, est celle d'un trajet en cours : elle dépend de la vitesse de la machine.
+ */
+export const auRepos = (lecture: string) => `new Promise((ok, ko) => { let fini = false; const fin = setTimeout(() => { fini = true; ko(new Error('appareils encore en mouvement après 5 s')); }, 5000);
+  (function f() { if (fini) return;
+    if (['avions', 'trainees'].some((id) => document.getElementById(id)?.getAnimations({ subtree: true }).some((a) => a.playState === 'running'))) { requestAnimationFrame(f); return; }
+    clearTimeout(fin); try { ok(${lecture}); } catch (e) { ko(e); } })(); })`;
+
+/**
  * La page de la salle ouverte à `largeur` px sur un serveur de vues, sa première vue rendue ; `pousser` envoie une vue et attend son rendu.
  * `fermer` reçoit de quoi tout arrêter (le test le joue dans son afterEach).
  */

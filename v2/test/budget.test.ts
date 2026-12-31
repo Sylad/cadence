@@ -558,4 +558,64 @@ describe('hausses du budget (L951, L1268)', () => {
       .toContain('Si ton lot est L1268 (déjà +150 d\'office sur run) ou L1270 (déjà +150 d\'office sur run), il n\'y tient pas');
     expect(depassement('run', 2134, 2133, 3731, [b[0], doffice('L1268', 'hooks', 677)], planRun, '3.3.0')).not.toContain('Si ton lot est');
   });
+
+  // L1312 (revue du 30-12, .cadence/revues/cadence-L1312.md du dossier developpeur, défaut 1 et ses trois cas voisins). Source : le vrai v2/budget.json,
+  // le vrai package.json et le vrai plan. La hausse `L1312 | racine | 845` portait « 3.3.0 » alors que main venait de publier la 3.4.0 : absente du
+  // budget publié, elle sortait du cumul. Le témoin ne lit pas le champ version : il compte d'après git ce qui a été ajouté depuis la publication.
+  describe('L1312 : les hausses ajoutées depuis la publication comptent dans le cumul, quel que soit leur champ version', () => {
+    const publiees = haussesALaPublication(VERSION);
+    const inconnu = `commit de publication de ${VERSION} introuvable dans l'historique (clone superficiel ?) : inconnu`;
+    const session = budget.noyau.modules.session, total = budget.noyau.total;
+    it('les hausses de L1312 (racine, run) sont au budget avec leur raison, et aucune n\'esquive le cumul (défaut 1, cas voisin 1)', (ctx) => {
+      if (rejeu) return ctx.skip('rejeu L1268 : le budget lu est celui du scénario');
+      const miennes = hausses.filter((h) => h.lot === 'L1312');
+      expect(miennes.map((h) => h.module).sort()).toEqual(['racine', 'run']);
+      for (const h of miennes) expect(h.raison?.trim(), cle(h)).toBeTruthy();
+      if (publiees === undefined) return ctx.skip(inconnu);
+      expect(horsVersion(hausses, publiees, plans(), VERSION).filter((k) => k.startsWith('L1312|'))).toEqual([]);
+    });
+    it('cumulDepuis : une hausse ajoutée depuis la publication compte même sous une version ancienne ; publiée ou citée par le lead, non', () => {
+      const publiee = doffice('L10', 'bench', 3500, '3.2.1');
+      const hs = [...reel, publiee, doffice('L11', 'bench', 3550, '3.2.1'), doffice('L12', 'sequence', 1300)];
+      expect(cumulDepuis(hs, [...reel, publiee], plan1093)).toBe(50 + 29); // bench 3500 → 3550, sequence 1271 → 1300
+      expect(cumulDepuis(hs, hs, plan1093)).toBe(0);
+      expect(cumulDepuis([{ lot: 'L1', module: 'run', budget: 2150 }], [], plan)).toBe(0); // note du lead « budget run 2150 »
+    });
+    it('une ligne de plus dans session : le reste affiché est 300 moins tout ce qui a été relevé d\'office depuis la publication (cas voisin 2)', (ctx) => {
+      if (publiees === undefined) return ctx.skip(inconnu);
+      const reste = PLAFOND_VERSION - cumulDepuis(hausses, publiees, plans());
+      expect(depassement('session', session + 1, session, total)).toContain(`(${Math.max(reste, 0)} restantes, L1268)`);
+      // la même hausse sous la version d'avant (l'état refusé) : le message annonce un reste plus grand que le vrai
+      const perimees = hausses.map((h) => (h.lot === 'L1312' ? { ...h, version: '3.3.0' } : h));
+      if (!rejeu && !publiees.some((h) => h.lot === 'L1312') && VERSION !== '3.3.0') {
+        expect(depassement('session', session + 1, session, total, perimees)).not.toContain(`(${Math.max(reste, 0)} restantes, L1268)`);
+      }
+    });
+    it('après +150 sur hooks, session tient jusqu\'au reste exact et pas une ligne de plus : au-delà, DÉCISION-LEAD (cas voisin 3)', (ctx) => {
+      if (publiees === undefined) return ctx.skip(inconnu);
+      const plan = plans() + lots('L1271'); // le lot du scénario de la revue, présent au plan quoi qu'il devienne
+      const hs = [...hausses, { lot: 'L1271', module: 'hooks', budget: budget.noyau.modules.hooks + 150, raison: 'contrôles du hook', version: VERSION }];
+      const reste = PLAFOND_VERSION - cumulDepuis(hs, publiees, plan);
+      const trop = depassement('session', session + Math.max(reste, 0) + 1, session, total + 150, hs, plan);
+      expect(trop).toContain('Ce dépassement n\'y tient pas : c\'est au lead');
+      expect(trop).toContain(`« DÉCISION-LEAD : budget session ${session + Math.max(reste, 0) + 1} (+${Math.max(reste, 0) + 1}) — <découpe ou hausse, ta recommandation> »`);
+      expect(trop).not.toContain('dépassement y tient');
+      if (reste < 1) return; // plus rien d'office : seul le refus se joue
+      const juste = depassement('session', session + reste, session, total + 150, hs, plan);
+      expect(juste).toContain('Ce dépassement y tient : ajoute');
+      expect(juste).not.toContain('DÉCISION-LEAD');
+    });
+  });
 });
+/** Les lignes relevées d'office depuis la publication, comptées d'après git (hausses absentes de `publiees`), sans lire leur champ version (L1312). */
+function cumulDepuis(hs: Hausse[], publiees: Hausse[], plan: string): number {
+  const deja = new Set(publiees.map(cle));
+  const plafond: Record<string, number> = { ...BASE };
+  let n = 0;
+  for (const h of hs) {
+    const avant = plafond[h.module];
+    plafond[h.module] = Math.max(avant ?? h.budget, h.budget);
+    if (avant !== undefined && !deja.has(cle(h)) && !noteDuLead(h, plan)) n += Math.max(h.budget - avant, 0);
+  }
+  return n;
+}

@@ -225,15 +225,13 @@ describe('L1229 — revue de ef42cad', () => {
 });
 
 // Reste avant intégration, écrit par le lead au plan (.cadence/raf.yaml, lot L1229, note du 2026-12-31) : « ?page=connexion-client,
-// ?page=login-2fa et ?page=staff-login doivent alerter (rejoué « meme » sur 9a8b139f9) ». Les trois adresses sont lues dans cette note.
+// ?page=login-2fa et ?page=staff-login doivent alerter (rejoué « meme » sur 9a8b139f9) ». Les trois adresses sont celles de cette note.
 describe('L1229 — reste du 31-12 : connexion-client, login-2fa, staff-login alertent', () => {
   const u = 'https://h/index.php';
-  const plan = readFileSync(join(import.meta.dirname, '..', '.cadence', 'raf.yaml'), 'utf8');
-  const note = plan.split('\n').find((l) => l.includes('rejoué « meme » sur 9a8b139f9')) ?? '';
-  const duPlan = [...note.matchAll(/\?page=[a-z0-9-]+/g)].map((m) => m[0]);
+  // en dur et non relues dans le plan à chaque passage : un lot fini quitte .cadence/raf.yaml pour .cadence/archive/ (relecture, défaut 1)
+  const duPlan = ['?page=connexion-client', '?page=login-2fa', '?page=staff-login'];
 
   it('la preuve du plan : les trois adresses de la note sont des connexions (alerte, code 3), sans champ de mot de passe', () => {
-    expect(duPlan).toEqual(['?page=connexion-client', '?page=login-2fa', '?page=staff-login']);
     for (const q of duPlan) expect([q, classe(q), code(classe(q))]).toEqual([q, 'connexion', 3]);
   });
 
@@ -291,5 +289,45 @@ describe('L1229 — reste du 31-12 : connexion-client, login-2fa, staff-login al
       expect(doc, q).toContain(q.slice('?page='.length));
       expect(carte, q).toContain(q.slice('?page='.length));
     }
+  });
+
+  // Relecture du 31-12 (sous-agent neuf, sur 52267b0c3), chaque défaut avec sa preuve.
+  it('relecture, défaut 1 : ce fichier ne relit pas le plan, d\'où un lot fini est retiré à l\'archivage', () => {
+    const source = readFileSync(join(import.meta.dirname, 'sondes-requete-l1229.test.ts'), 'utf8');
+    expect(source).not.toMatch(/'\.cadence', 'raf\.yaml'/);
+    expect(duPlan).toHaveLength(3);
+  });
+
+  it('relecture, défaut 2 : l\'ordre inverse, l\'étape de vérification, le public français voisin et d\'autres personnels alertent', () => {
+    // la preuve de la relecture, mot pour mot : les 13 valeurs rendaient « meme »
+    for (const p of ['2fa-login', 'otp-login', 'mfa-login', 'login-verify', 'login-2fa-verify', 'login-two-factor-auth', 'connexion-partenaire',
+      'connexion-professionnel', 'connexion-staff', 'connexion-etudiant', 'connexion-espace-client', 'team-login', 'vendor-login'])
+      expect([p, classe(`?page=${p}`), code(classe(`?page=${p}`))]).toEqual([p, 'connexion', 3]);
+    for (const q of ['?page=connexion-%C3%A9tudiant', '?page=login-verification', '?page=totp_signin', '?page=supplier-login', '?page=connexion-pro'])
+      expect([q, classe(q)]).toEqual([q, 'connexion']);
+    // les voisins qui ne sont pas la connexion
+    for (const q of ['?page=connexion-profil', '?page=connexion-partenaires', '?page=connexion-espace', '?page=espace-client', '?page=team',
+      '?page=login-verify-logs', '?page=verify', '?page=2fa-login-history', '?page=teams-login-logs', '?page=vendor-list'])
+      expect([q, classe(q)]).toEqual([q, 'meme']);
+  });
+
+  it('relecture, défaut 3 : connexion-admin suit sso-admin et login-admin ; une étape après auth, sso ou oauth2 est un réglage', () => {
+    // la preuve de la relecture : connexion, meme, meme, connexion, connexion
+    expect(['connexion-admin', 'sso-admin', 'login-admin', 'auth-totp', 'auth-2fa'].map((p) => classe(`?page=${p}`)))
+      .toEqual(['meme', 'meme', 'meme', 'meme', 'meme']);
+    for (const q of ['?page=sso-mfa', '?page=oauth2-otp', '?page=2fa-auth', '?page=authorize-2fa', '?page=se-connecter-admin'])
+      expect([q, classe(q)]).toEqual([q, 'meme']);
+    // l'étape reste une route après un mot de saisie, même précédé d'un autre mot de connexion
+    for (const q of ['?page=sso-login-2fa', '?page=auth/login-2fa', '?page=admin-login-otp']) expect([q, classe(q)]).toEqual([q, 'connexion']);
+  });
+
+  it('relecture, défauts 4 et 5 : la doc dit « the same page » ; le commentaire de routeConnexion n\'a plus de ligne collée', () => {
+    const doc = readFileSync(join(import.meta.dirname, '..', 'docs', 'sondes-interaction.md'), 'utf8');
+    const code = readFileSync(join(import.meta.dirname, '..', 'scripts', 'sondes-rapport.mjs'), 'utf8');
+    expect(doc).not.toMatch(/stay\s+another\s+page/);
+    expect(doc).toMatch(/`oauth2-clients`, which\s+stay\s+the\s+same\s+page/);
+    expect(code).not.toMatch(/restent une autre page/);
+    // une ligne de commentaire ne porte pas un second « * » de début de ligne en son milieu
+    expect(code.split('\n').filter((l) => /^ \* .*\. \* [A-Z]/.test(l))).toEqual([]);
   });
 });

@@ -143,10 +143,12 @@ before the page opens. The path is relative to the current folder.
     sign-in route, or a bare `?login`: `index.php?action=login` asking for the address first). A route is the word itself or the last
     segment of a path (its own query, anchor and `;` parameters dropped: `/login?lang=fr`), dotted name or file, any web page extension
     dropped from each segment and trailing view segments skipped (`site/login`, `login/index`, `login/index.php`, `user.login`,
-    `login.php`, `login.xhtml`), with any number of portal prefixes or other sign-in words before it and of view, demand or second-step
-    suffixes after it (`user_login`, `staff-login`, `dologin`, `site-admin-user-login`, `login-form`, `login_page`, `login-required`,
-    `login-2fa`, `login-otp`); the French word may carry its audience, singular (`connexion-client`, `connexion-membre`; not
-    `connexion-clients`, `login-user` nor `oauth2-clients`, which stay another page); a word that only contains
+    `login.php`, `login.xhtml`), with any number of portal prefixes (staff ones too) or other sign-in words before it and of view or
+    demand suffixes after it (`user_login`, `staff-login`, `dologin`, `site-admin-user-login`, `login-form`, `login_page`, `login-required`);
+    a second step may stick to a sign-in word, before or after (`login-2fa`, `login-otp`, `otp-login`, `login-verify`; not `auth-2fa`
+    nor `sso-mfa`, a setting); the French word may carry its audience, singular (`connexion-client`, `connexion-espace-client`,
+    `connexion-partenaire`; not `connexion-clients`, `connexion-admin`, `login-user` nor `oauth2-clients`, which stay the same page);
+    a word that only contains
     it (`?view=login-history`, `?page=login-logs`, `?login-success`, `last-login`, a signed-in page) routes only next to a new return
     parameter (`redirect`, `return`, `back`, `next`, `continue`, `goto`, `came_from`… alone or with `to`, `url`, `uri`, `path`:
     `returnUri`, `return_uri`, `backUrl`). Its value is an address, absolute or relative (`&next=%2Fapp`, `&returnUrl=%3Fpage%3Dorders`,

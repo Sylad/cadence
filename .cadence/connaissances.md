@@ -1,5 +1,4 @@
 # Connaissances du projet
-- `scripts/qualite.mjs` ne remplace pas les contrôles d’imports de `retrait-vagues-l851.test.ts:36`. (L1293, 2026-12-30)
 - `RunSalle.dernier` inclut les dates du verrou, du journal et de la transcription. La date de la question est `RunSalle.posee`. (L1297, 2026-12-30)
 - `decisionPending` parcourt toutes les notes historiques du lot, verdicts archivés compris. (L1290, 2026-12-30)
 - le moteur écrit aussi A_REVOIR entre deux lancements, sans nouveau FINI. Pour L1125, la revue de 11 h 24 reste ainsi associée au FINI de 00 h 49. (L1298, 2026-12-30)
@@ -44,3 +43,4 @@
 - Le moteur conserve les refus par clé projet:lot, sans chemin absolu du dépôt, contrairement aux lancements. (L1303, 2026-12-31)
 - `runGate` joue toutes les parties séquentiellement, chacune avec son propre délai, même après une partie rouge. (L1331, 2026-12-31)
 - la note SARIF `ruleId` de `.cadence/connaissances.md` (L1330) est périmée depuis b8bf64358 ; seul le compte affiché (`scripts/analyse.mjs:266`) prend encore `total` et `lignes` pour des mesures. (L1330, 2026-12-31)
+- Le dossier du dernier passage est commun à toutes les clés historiques du moteur, même après un changement de racine. (L1303, 2026-12-31)

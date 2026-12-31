@@ -1,5 +1,4 @@
 # Connaissances du projet
-- `avecSignes` protège les tirets initiaux, mais `normaliser` retire encore le séparateur Git `--` final. (L1334, 2026-12-31)
 - dans cette copie, `node_modules` pointe vers le dépôt réel et contient les versions de main. `npm ls --package-lock-only` permet de vérifier celles du lot. (L746, 2026-12-31)
 - `.cadence/moteur-places.json` contient les décisions du moteur, ses capacités et occupations figurent dans `.cadence/places-releve.tsv`. (L1329, 2026-12-31)
 - Le lecteur SARIF accepte directement `ruleId`, y compris `total` et `lignes`, que le cliquet interprète désormais comme des suffixes de mesure. (L1330, 2026-12-31)
@@ -42,3 +41,4 @@
 - `hors_spec` décrit toute la fournée, tandis que `lots_sans_commit` distingue les lots sans commit, quelle que soit la nature des fichiers modifiés. (L1327, 2026-12-31)
 - Le job `tests` de Cadence apparaît sous le nom `tests (24)` dans la réponse réelle de `gh run view --json jobs`. (L1354, 2026-12-31)
 - Le test moteur L1251 s’arrête ici avant `raf done` sur `spawnSync sh EPERM`. Les 81 tests de maquette et couverture passent. (L1251, 2026-12-31)
+- une publication faite pendant qu'un lot attend rend `v2/test/budget.test.ts` rouge pour toute hausse absente du commit de publication : sa `version` doit devenir la version publiée. (L1294, 2026-12-31)

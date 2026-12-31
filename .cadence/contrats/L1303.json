@@ -48,7 +48,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "la porte de fin est jouée par cadence run après la session, pas par la session"
+        "raison": "la porte est jouée par cadence run après la session ; premier passage du 31-12 : un seul rouge (6558 verts), déjà dans la base (scripts/reponse-revue.mjs, L1307), corrigé, donc un second passage"
       }
     },
     {
@@ -792,7 +792,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "la porte est jouée par cadence run après la session"
+        "raison": "la porte est jouée par cadence run après la session ; premier passage du 31-12 : un seul rouge (6558 verts), déjà dans la base (scripts/reponse-revue.mjs, L1307), corrigé, donc un second passage"
       }
     },
     {

@@ -1,6 +1,4 @@
 # Connaissances du projet
-- un TMPDIR sous le dossier du lead fait remonter `cadence projets` jusqu’au vrai `cadence.yaml` parent et fausse le golden master. (L1283, 2026-12-30)
-- Le golden master réduit aussi les fichiers texte de plus de 60 lignes à une empreinte (`scripts/golden-master-rendu.mjs:123`). (L1294, 2026-12-30)
 - `scripts/qualite.mjs` ne remplace pas les contrôles d’imports de `retrait-vagues-l851.test.ts:36`. (L1293, 2026-12-30)
 - `RunSalle.dernier` inclut les dates du verrou, du journal et de la transcription. La date de la question est `RunSalle.posee`. (L1297, 2026-12-30)
 - `decisionPending` parcourt toutes les notes historiques du lot, verdicts archivés compris. (L1290, 2026-12-30)
@@ -45,3 +43,4 @@
 - Le lecteur SARIF accepte directement `ruleId`, y compris `total` et `lignes`, que le cliquet interprète désormais comme des suffixes de mesure. (L1330, 2026-12-31)
 - Le moteur conserve les refus par clé projet:lot, sans chemin absolu du dépôt, contrairement aux lancements. (L1303, 2026-12-31)
 - `runGate` joue toutes les parties séquentiellement, chacune avec son propre délai, même après une partie rouge. (L1331, 2026-12-31)
+- la note SARIF `ruleId` de `.cadence/connaissances.md` (L1330) est périmée depuis b8bf64358 ; seul le compte affiché (`scripts/analyse.mjs:266`) prend encore `total` et `lignes` pour des mesures. (L1330, 2026-12-31)

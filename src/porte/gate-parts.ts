@@ -105,6 +105,12 @@ export function gateUnnamed(ran: GateRan): boolean {
 }
 
 /**
+ * Une commande de la porte (n'importe quelle partie) a été tuée à son délai : code 124, celui de `sh`, de l'hôte et de `timeout`. Le reste de sa suite
+ * n'a pas été joué : ses rouges verts rejoués seuls n'excusent rien (L1345). Le code seul fait foi, jamais le texte de la sortie.
+ */
+export const gateCoupee = (ran: GateRan): boolean => (ran.parts ?? [ran]).some((p) => p.code === 124);
+
+/**
  * Par partie rouge, les noms de `names` qu'elle a imprimés et le verdict de `judge` sur eux seuls ; null (rien de
  * prouvable) pour une partie sans `replay` ou à échec sans nom.
  */

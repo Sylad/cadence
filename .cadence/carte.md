@@ -1126,8 +1126,14 @@
 ## verify --gate : étape verte à plus de 70 % de son délai (L1331)
 
 - Écran : après les étapes et avant le verdict, une ligne par étape verte : `verify --gate <sha> : étape verte à plus de 70 % de son délai — tests (frontend : npx vitest run) : durée 28 min, délai 30 min, part 93,3 % (L1331)`. À 70 % ou moins : rien ; code de sortie inchangé.
-- Décisions : `chronometrer` (src/verify/verify-gate-delai.ts) joint à chaque commande son temps (horloge monotone, L1127) et SON délai (allongé sous charge en local, 30 min sur l'hôte) ; en parties, chaque partie se compare au sien ; les rejeux seuls ne comptent pas ; une étape rouge n'est jamais signalée ; une commande coupée à son délai (code 124, durée ≥ délai) puis verte au rejeu le dit (« coupée à son délai »). La porte de `cadence run` n'est pas concernée. Tests : test/porte-delai-proche-l1331.test.ts.
-- Relecture du lot (une seule, sous-agent neuf, demande et diff seuls, tests ciblés seulement, une commande par défaut) : 4 défauts, 3 corrigés (test jugeant un temps réel, coupure au délai non dite, « juste avant le verdict » faux au rouge). Laissé, plus ancien que le lot : une partie tuée à son délai (code 124) dont la sortie nomme un rouge vert au rejeu rend la porte verte, alors que la suite n'est pas allée au bout (`replayableStep`, src/verify/verify-gate.ts).
+- Décisions : `chronometrer` (src/verify/verify-gate-delai.ts) joint à chaque commande son temps (horloge monotone, L1127) et SON délai (allongé sous charge en local, 30 min sur l'hôte) ; en parties, chaque partie se compare au sien ; les rejeux seuls ne comptent pas ; une étape rouge n'est jamais signalée ; une commande coupée à son délai laisse l'étape rouge (L1345). La porte de `cadence run` n'est pas concernée. Tests : test/porte-delai-proche-l1331.test.ts.
+- Relecture du lot (une seule, sous-agent neuf, demande et diff seuls, tests ciblés seulement, une commande par défaut) : 4 défauts, 3 corrigés (test jugeant un temps réel, coupure au délai non dite, « juste avant le verdict » faux au rouge). La coupure au délai excusée par le rejeu, laissée alors : corrigée par L1345.
+
+## Porte : une suite coupée à son délai n'est jamais verte (L1345, revue de L1331)
+
+- Workflow : une commande coupée à son délai n'est ni rejouée ni excusée, même si le rouge qu'elle a nommé passe seul : le reste de la suite n'a pas été joué. `verify --gate` : code 1, verdict rouge noté, `✗ tests (…) — code 124 — une commande a dépassé son délai (code 124) : elle n'est pas allée au bout, rien n'est rejoué ni excusé`.
+- Décisions : champ fixe seul, jamais le texte ni la durée. `verify --gate` : code 124 de n'importe quelle partie (`gateCoupee`, src/porte/gate-parts.ts), donc aussi le `timeout` interne d'une commande et l'hôte. `cadence run` (v2/src/run/rejeu.ts) : `error` de spawnSync ou code 124 ; `status === null` ne suffisait pas, `node --test` attrape le SIGTERM du délai et sort en 1. Un rejeu coupé n'est jamais vert (`jouerRejeu`).
+- Tests : test/porte-coupee-delai-l1345.test.ts (vraie suite `node --test` tuée en cours). Fichiers jamais joués d'une suite incomplète : lot L1341.
 
 ## cadence release gèle le projet (L1112, revue du 17-12)
 

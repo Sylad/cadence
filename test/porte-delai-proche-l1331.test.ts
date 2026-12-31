@@ -146,14 +146,15 @@ describe('L1331 — une étape verte à plus de 70 % de son délai', () => {
     expect(r.signal[0]).toContain('tests (true) : durée 28 min, délai 30 min, part 93,3 %');
   });
 
-  it('coupée à son délai puis verte au rejeu : la ligne le dit ; un code 124 rendu avant le délai n\'est pas une coupure', async () => {
+  // L1345 : ce cas exigeait le code 0 (verte au rejeu, « coupée à son délai »), un faux vert : le reste de la suite n'avait jamais été joué
+  it('coupée à son délai, un rouge nommé vert seul : étape rouge, jamais signalée ; un code 124 rendu avant le délai (`timeout` interne) aussi', async () => {
     const npx = 'case "$*" in *a.test.ts*) echo " ✓ a.test.ts (1 test) 5ms";; *) echo " FAIL  a.test.ts > suite > cas"; exit 124;; esac';
     const p = project(WARHAMMER);
     const coupee = await gate(p, { env: lanceurs({ npx }), chrono: chrono(MIN, 30 * MIN, MIN) });
-    expect(coupee.code).toBe(0);
-    expect(coupee.signal[0]).toContain('durée 30 min, délai 30 min, part 100 %, coupée à son délai (L1331)');
+    expect([coupee.code, coupee.signal]).toEqual([1, []]);
+    expect(coupee.lines.join('\n')).toContain('code 124 — une commande a dépassé son délai (code 124) : elle n\'est pas allée au bout, rien n\'est rejoué ni excusé');
     const avant = await gate(p, { env: lanceurs({ npx }), chrono: chrono(MIN, 28 * MIN, MIN) });
-    expect(avant.signal[0]).toContain('part 93,3 % (L1331)');
+    expect([avant.code, avant.signal]).toEqual([1, []]);
   });
 
   // L1270 (D-113) : aucun temps réel jugé. L'horloge de Node avance de 28 min quand la commande a vraiment tourné (son fichier existe).

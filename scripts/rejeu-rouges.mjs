@@ -231,7 +231,7 @@ export function jouerRejeu(commande, cwd, memoire = null, o = {}) {
   const env = { ...envRejeu(process.env), ...(o.workers ? { CADENCE_TEST_WORKERS: String(o.workers) } : {}) }; // `o.workers` : rejeu à workers réduits (L1024)
   const debut = Date.now(), { r, plafond } = jouerSousPlafond(memoire, commande, { cwd, env, encoding: 'utf8', timeout: REJEU_MS, maxBuffer: 64 << 20 }, o);
   const sortie = `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? `\n${r.error.message}` : ''}${plafond ? `\n${lignePlafondAtteint('le rejeu', memoire)}` : ''}`;
-  return { code: plafond ? r.status || 137 : r.status ?? 1, sortie, ms: Date.now() - debut, ...(plafond ? { plafond: true } : {}) }; // tué au plafond : jamais un code 0, même si le shell a survécu
+  return { code: plafond ? r.status || 137 : r.error ? r.status || 1 : r.status ?? 1, sortie, ms: Date.now() - debut, ...(plafond ? { plafond: true } : {}) }; // tué au plafond : jamais un code 0, même si le shell a survécu ; au délai (`error`) non plus (L1345)
 }
 
 /**

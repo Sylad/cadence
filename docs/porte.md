@@ -66,7 +66,8 @@ déclarer en porte.test)`. The probable command is read from the repository, nev
   {files}`, if the script passes its arguments on and its reds name their test file: a red named `porte::<suite>` gives
   `{files}` nothing to replay), a list of parts for a gate chained by `&&`, `||` or a sub-shell, where `testReplay` is
   refused; in a gate in parts, the `replay` of the part, named by its `dir`. The run gate plays a declared `testReplay` wherever the reading of `cadence.yaml` accepts it
-  (a `;` or a pipe included), as `verify --gate` does.
+  (a `;` or a pipe included), as `verify --gate` does. A command killed at its delay (code 124 included) is never
+  replayed, in either gate: the rest of its suite was not played, so it stays red whatever its named reds do alone (L1345).
 - **A vitest internal call timed out under load: the files in progress are replayed once (L1024).** `Timeout calling
   "onTaskUpdate"` (vitest 3) or `[birpc] timeout on calling "onTaskUpdate"` (vitest 4) is an unhandled error that names
   no test. In the gate of `cadence run`, when every unhandled error of the output is such a timeout and names its file

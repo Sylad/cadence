@@ -82,12 +82,12 @@ function jouerCommande(c: string, e: Joueur, out: (l: string) => void, ms: numbe
   const stdout = r.stdout ?? '', tout = `${stdout}${r.stderr ?? ''}`;
   noterPlantages(e, outilsRejoues(tout).map((x) => ({ commande: c, ...x }))); // l'analyse a rejoué elle-même un outil tué (scripts/analyse.mjs)
   if (plafond) { out(`porte du run : ${lignePlafondAtteint(`« ${c} »`, memoire!)}`); return { ok: false, sortie: `$ ${c}\n${lignePlafondAtteint('la commande', memoire!)}\n${tout.slice(-4000)}`, stdout }; } // jamais rejouée ; rouge même sortie en 0 (un lanceur qui survit au worker tué)
-  if (r.status === 0) return { ok: true, sortie: '', stdout };
+  if (r.status === 0 && !r.error) return { ok: true, sortie: '', stdout };
   if (signal !== null) {
     out(ligneSignal(c, signal));
     return { ok: false, sortie: `$ ${c}\n${tout.slice(-4000)}\n${ligneSignal(c, signal)}`, stdout, signal }; // aucune correction (L932)
   }
-  const seul = r.status === null ? { vert: false, dit: '' } : rejeuSeul(e, c, tout, out, memoire);
+  const seul = r.status === null || r.status === 124 || r.error ? { vert: false, dit: '\nla commande n\'est pas allée au bout (délai dépassé ou sortie trop longue) : rouge, rien n\'est rejoué seul ni excusé (L1345)' } : rejeuSeul(e, c, tout, out, memoire); // `node --test` attrape le signal du délai et sort en 1 (`error` le dit), `timeout` rend 124
   return { ok: seul.vert, sortie: `$ ${c}\n${tout.slice(-4000)}${r.error ? `\n${r.error.message}` : ''}${seul.dit}`, stdout };
 }
 

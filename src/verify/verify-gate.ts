@@ -16,7 +16,7 @@ import { delaiSelonWorkers, ligneWorkers, coeursPosesOuLus, workersSelonCharge }
 import { configuredCap } from '../registre/status.js';
 import { cadenceHome } from '../registre/registry.js';
 import { etapePublication } from '../repo/tenue.js';
-import { gateLabel, gateReplayable, gateUnnamed, replayGate, runGate, type GateTest } from '../porte/gate-parts.js';
+import { gateCoupee, gateLabel, gateReplayable, gateUnnamed, replayGate, runGate, type GateTest } from '../porte/gate-parts.js';
 import { git, gitFailure } from '../porte/worktree.js';
 import { copyGateDeps } from './verify-gate-copie.js';
 import { avantLaPorte } from './verify-gate-avant.js';
@@ -500,6 +500,9 @@ function ditPlafond(avant: boolean, apres: boolean): string {
   return apres ? ' — plafond mémoire atteint pendant un rejeu (L1056), aucun rouge n\'est excusé' : '';
 }
 
+/** Ce que la ligne d'une étape rouge ajoute quand une de ses commandes a été tuée à son délai (L1345). */
+const COUPEE = ' — une commande a dépassé son délai (code 124) : elle n\'est pas allée au bout, rien n\'est rejoué ni excusé';
+
 /** Une commande jouée par la porte, avec son temps (L1331) ; `plafond` : tuée au plafond mémoire. */
 type Jouee = Ran & { temps: Temps; plafond?: true };
 
@@ -521,6 +524,7 @@ function suiviCommandes(run: (cmd: string) => Promise<Jouee>): { exec: (cmd: str
  * Un échec que la sortie ne rattache à aucun test, ou un fichier qui ne se charge pas, n'est jamais rejoué.
  * Porte en parties : une partie rouge sans test nommé, ou à échec sans nom, bloque
  * tout rejeu (`gateUnnamed`) : l'instable d'une autre partie n'excuse jamais la porte.
+ * Une étape dont une commande a été tuée à son délai (`gateCoupee`) n'est jamais rejouée : le reste de sa suite n'a pas été joué (L1345).
  * Une étape dont une commande a été tuée au plafond mémoire (`plafond`) n'est jamais rejouée : elle reste rouge.
  * L'indicateur est relu après les rejeux (`runSteps`) ; un dépassement à n'importe quel rejeu laisse l'étape rouge, même si un rejeu suivant passe.
  */
@@ -528,7 +532,7 @@ function replayableStep(
   step: Step, config: PorteConfig, r: Awaited<ReturnType<typeof runGate>>, failed: { names: string[]; unloaded: string[] }, plafond: boolean,
 ): boolean {
   return !plafond && step.name === 'tests' && gateReplayable(step.gate, config.testReplay)
-    && failed.names.length > 0 && failed.unloaded.length === 0 && !gateUnnamed(r);
+    && failed.names.length > 0 && failed.unloaded.length === 0 && !gateUnnamed(r) && !gateCoupee(r);
 }
 
 /** Sous une étape rouge : les tests verts rejoués seuls (instables sous charge) ; après un rejeu tué au plafond (`depasse`), ils n'excusent rien, dit. */
@@ -578,7 +582,7 @@ async function runSteps(
       continue;
     }
     red++;
-    out(`✗ ${step.name} (${step.cmd}) — code ${r.code}${ditPlafond(plafond, depasse)}`);
+    out(`✗ ${step.name} (${step.cmd}) — code ${r.code}${ditPlafond(plafond, depasse) || (gateCoupee(r) ? COUPEE : '')}`);
     if (r.parts) out(`  parties rouges : ${r.parts.filter((p) => p.code !== 0).map((p) => `${p.part.dir} (code ${p.code})`).join(', ')}`);
     for (const n of still) out(`  - ${n}`);
     for (const n of unloaded) out(`  - ${n} (ne se charge pas)`);

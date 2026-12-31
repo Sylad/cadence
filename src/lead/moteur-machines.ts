@@ -71,29 +71,31 @@ interface Valeurs {
   machine: string;
   revue?: string;
   correction?: 'reporte' | 'refaire';
+  /** L1187 : les options `--piece <chemin>` du lot (moteur-pieces.ts), vide sans pièce ; chaque chemin est déjà sûr pour le shell. */
+  pieces?: string;
   /** L1096 : l'id du run du lot (recuperer), quand la machine l'a montré. */
   run?: string;
 }
 
 /** Une valeur qu'on peut poser telle quelle dans une ligne de shell (pas d'espace ni de caractère spécial). */
-const SURE = /^[\w./@+:~-]+$/;
+export const SURE = /^[\w./@+:~-]+$/;
 
 /** La commande avec ses valeurs posées ; une valeur citée qui n'est pas sûre pour le shell est refusée (null et la raison). */
 export function substituer(cmd: string, v: Valeurs): { cmd: string } | { erreur: string } {
   for (const [k, x] of Object.entries(v) as [string, string][]) {
-    if (cmd.includes(`{${k}}`) && !SURE.test(x)) return { erreur: `{${k}} vaut « ${x} », pas sûr dans une commande (utiliser $CADENCE_MOTEUR_${k.toUpperCase()})` };
+    if (k !== 'pieces' && cmd.includes(`{${k}}`) && !SURE.test(x)) return { erreur: `{${k}} vaut « ${x} », pas sûr dans une commande (utiliser $CADENCE_MOTEUR_${k.toUpperCase()})` };
   }
   if (cmd.includes('{revue}') && v.revue === undefined) return { erreur: '{revue} sans revue : seule une correction (corriger) la donne' };
   if (cmd.includes('{run}') && v.run === undefined) return { erreur: '{run} sans run : la machine n\'a montré aucun id de run pour ce lot' };
   if (cmd.includes('{correction}') && v.correction === undefined) return { erreur: '{correction} sans correction : seule une correction (corriger) la donne' };
-  return { cmd: cmd.replace(/\{(projet|lot|dir|machine|revue|correction|run)\}/g, (_, k: keyof Valeurs) => v[k]!) };
+  return { cmd: cmd.replace(/\{(projet|lot|dir|machine|revue|correction|run|pieces)\}/g, (_, k: keyof Valeurs) => v[k] ?? '') };
 }
 
 const envDe = (v: Valeurs, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({
   ...process.env, ...env,
   CADENCE_MOTEUR_PROJET: v.projet, CADENCE_MOTEUR_LOT: v.lot, CADENCE_MOTEUR_DIR: v.dir, CADENCE_MOTEUR_MACHINE: v.machine,
   ...(v.revue !== undefined ? { CADENCE_MOTEUR_REVUE: v.revue } : {}), ...(v.correction ? { CADENCE_MOTEUR_CORRECTION: v.correction } : {}),
-  ...(v.run !== undefined ? { CADENCE_MOTEUR_RUN: v.run } : {}),
+  ...(v.run !== undefined ? { CADENCE_MOTEUR_RUN: v.run } : {}), ...(v.pieces !== undefined ? { CADENCE_MOTEUR_PIECES: v.pieces } : {}),
 });
 
 /** La dernière ligne non vide d'une sortie, pour dire une erreur en une ligne. */

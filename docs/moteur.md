@@ -28,7 +28,7 @@ moteur:
     - id: big                  # the same id as in the lancement: probes, if any
       places: 2                # runs at the same time (1)
       delai: 120               # optional: seconds `lancer` has to hand back (600)
-      lancer: 'cd {dir} && cadence run "Lot {lot}" --lot {lot} --fond'
+      lancer: 'cd {dir} && cadence run "Lot {lot}" --lot {lot} {pieces} --fond'
       corriger: 'cd {dir} && cadence run "Corriger le lot {lot} selon la revue jointe" --lot {lot} --piece {revue} --fond'   # optional (L1104)
       etat: registre           # the live runs of the local registry (CADENCE_HOME)
     - id: dark
@@ -92,6 +92,15 @@ moteur:
   the launch itself. Independently of this key, a project whose `cadence.yaml` the lead's delivery gate would refuse, in the working
   tree or at `HEAD`, is skipped by [`cadence suivant`](lead.md#suivant), so the engine never launches it; and the gate of
   [`cadence run`](v2/2026-11-09-cadence-run.md) judges the `cadence.yaml` it integrates with the same rule.
+- **Pieces of a lot** (L1187). A document the lot's text cites (title, `goal`, `cas`, notes) and its repository does not track — mockup, screen
+  spec, sheet, review — leaves with the run: `{pieces}` in `lancer` (and `corriger`) becomes `--piece <path> --piece <path>`, nothing for a lot
+  without any (`$CADENCE_MOTEUR_PIECES` holds the same text). When the machine's `lancer` has no `{pieces}`, the lot is **not drawn** there: a
+  hole, and a line of `cadence suivant`, `cite des pièces hors de son dépôt (…) et moteur.machines dark ne les passe pas : ajouter {pieces} à sa
+  commande lancer`. Not drawn either: an absolute path outside the repository with no file, or a file name unsafe in a command.
+  A relative path is looked for in the repository, then in the folders above it up to the engine's `cadence.yaml`, then beside the pieces already
+  found (`maquette-B.html et criteres.md`); found nowhere, it is ignored. Read as documents: `.md`, `.markdown`, `.html`, `.htm`, `.pdf`, `.png`,
+  `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`, `.txt`; a folder is not, nor a name with a space. The paths are the lead's: a `lancer` through `ssh` must copy
+  the files first, or name a script that does.
 - A step proper to one plan (starting the lot in a plan kept by another tool, for instance) belongs to `lancer` or to the plan's
   adapter, not to the engine. The engine writes nothing to any plan.
 

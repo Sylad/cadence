@@ -21,6 +21,7 @@ import { horsMoteur } from './hors-moteur.js';
 import { murEnVigueur, murRelu, noterMur, raisonDeRuns, raisonDuMur, type Mur } from './moteur-quota.js';
 import { essaiPasDu, leverPause, mettreEnPause, parvenu, pausesEnDernier, raisonDePause, sshCoupe } from './moteur-pause.js';
 import { gitRoot } from '../git.js';
+import { optionsPieces, piecesAuPlan, piecesDuLot, sansPieces } from './moteur-pieces.js';
 import { dirname, resolve } from 'node:path';
 import { champLots, lotsDits, lotsDuRun } from '../../scripts/fournee-run.mjs';
 import {
@@ -97,6 +98,7 @@ function juger(p: Passage, m: MachineMoteur, projet: string, lot: Lot): boolean 
   // ne fait pas de lui un lot « à intégrer » (et `fini` n'est lu que d'un lancement fini)
   if ((lance && !lance.fini) || aIntegrer(p, cle, lot, lance)) return true;
   if (p.vusAilleurs.has(cle)) return true;
+  if (sansSesPieces(p, m, projet, lot, 'partout')) return true;
   if ((p.etat.refus[cle] ?? 0) < REFUS_MAX) return false;
   p.ecartes.set(cle, `${lot.id} refusé ${p.etat.refus[cle]} fois (cadence moteur oublier ${cle})`);
   question(p, `refus:${cle}`, { projet, lot: lot.id, cause: `lancement refusé ${p.etat.refus[cle]} fois : lot sauté (cadence moteur oublier ${cle} pour le reprendre)` });
@@ -107,6 +109,21 @@ function juger(p: Passage, m: MachineMoteur, projet: string, lot: Lot): boolean 
 function oublierEcartes(p: Passage): void {
   const prets = new Set(p.entries.flatMap((e) => (e.prets ?? e.row.free ?? []).map((l) => cleLot(e.row.project, l.id))));
   p.etat.ecartes = Object.fromEntries(Object.entries(p.etat.ecartes ?? {}).filter(([cle]) => prets.has(cle)));
+}
+
+/**
+ * L1187 : le lot cite des pièces hors de son dépôt que la machine ne peut pas lui passer : noté dans `ecartes`, la cause du trou de cette machine.
+ * `partout` : seulement si aucune de ses machines ne le peut (le moteur ne le tirera pas) ; `ici` : une autre le tirera.
+ */
+function sansSesPieces(p: Passage, m: MachineMoteur, projet: string, lot: Lot, ou: 'partout' | 'ici'): boolean {
+  const cle = cleLot(projet, lot.id);
+  const dir = dirDe(p, projet);
+  const pieces = piecesDuLot(lot, resolve(gitRoot(dir) ?? dir), dirname(p.cfg.file));
+  const ailleurs = ou === 'partout' && p.cfg.machines.some((x) => permise(p.cfg, projet, x.id) && sansPieces(x, pieces) === null);
+  const raison = ailleurs ? null : sansPieces(m, pieces);
+  if (raison) p.ecartes.set(cle, `${lot.id} ${raison}`);
+  else p.ecartes.delete(cle);
+  return raison !== null;
 }
 
 /** Lit l'état de chaque machine, une fois par passage. */
@@ -313,13 +330,27 @@ function tirer(p: Passage, m: MachineMoteur): { corr?: Correction; s: Suivant | 
   if (corr) return { corr, s: null, next: corr.next };
   const s = prochainLot(p.parent, p.today, {
     cap: Number.POSITIVE_INFINITY, env: p.env, now: p.now, entries: p.entries, ailleurs: p.ailleurs, parDepot: p.cfg.parDepot,
-    ecarte: (projet, lot) => ecarte(p, m, projet, lot),
+    ecarte: (projet, lot) => ecarte(p, m, projet, lot) || sansSesPieces(p, m, projet, lot, 'ici'),
   });
   return { s, next: s.next };
 }
 
 /** Ce qu'un lancement lit du lot à lancer. */
 type Lancable = Pick<NonNullable<Suivant['next']>, 'project' | 'lot' | 'dir' | 'kind' | 'title'>;
+
+/**
+ * Joue la commande `lancer` (ou `corriger`) de la machine avec ses valeurs. L1187 : les pièces du lot, plan relu à cet instant ; une pièce disparue
+ * depuis le tirage : rien n'est lancé (une correction a sa revue, elle part avec les pièces qui restent).
+ */
+function jouerLancement(p: Passage, m: MachineMoteur, x: Lancable, corr?: Correction): Echec | null {
+  const { project: projet, lot, dir } = x;
+  const lues = piecesAuPlan(dir, lot, dirname(p.cfg.file));
+  const sans = corr ? null : sansPieces(m, lues);
+  if (sans) return { cause: sans };
+  // L930 : le lot vient du tirage dans l'ordre priority: ; CADENCE_RUN_ORDRE dit à la garde de cadence run de ne pas le refaire (lancement local)
+  const valeurs = { projet, lot, dir, machine: m.id, pieces: optionsPieces(lues), ...(corr ? { revue: corr.revue, correction: corr.mode } : {}) };
+  return jouer(corr ? m.corriger! : m.lancer, valeurs, { cwd: dir, env: { ...p.env, CADENCE_RUN_ORDRE: 'moteur' }, delaiS: m.delai });
+}
 
 /**
  * Lance un lot sur la machine ; rend l'échec du lancement, ou null. Revues L1049 du 11-12 : le lot est écrit dans l'état AVANT que la commande
@@ -334,9 +365,7 @@ function lancer(p: Passage, m: MachineMoteur, x: Lancable, corr?: Correction): E
   if (corr) l.corrige = corr.de.correction!.n;
   p.etat.lances.push(l);
   ecrireEtat(p.home, p.etat);
-  // L930 : le lot vient du tirage dans l'ordre priority: ; CADENCE_RUN_ORDRE dit à la garde de cadence run de ne pas le refaire (lancement local)
-  const valeurs = { projet, lot, dir, machine: m.id, ...(corr ? { revue: corr.revue, correction: corr.mode } : {}) };
-  const echec = jouer(corr ? m.corriger! : m.lancer, valeurs, { cwd: dir, env: { ...p.env, CADENCE_RUN_ORDRE: 'moteur' }, delaiS: m.delai });
+  const echec = jouerLancement(p, m, x, corr);
   delete l.enLancement;
   l.a = iso(p.horloge());
   if (!echec || parvenu(echec)) leverPause(p, m.id);

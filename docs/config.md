@@ -554,6 +554,25 @@ under `ux:`, or a wrong value, is refused naming the key by `cadence config set`
 at the defaults and name that key and the widths they did not review in what they could not verify. The delivery grid of the `ux-reviewer` keeps its own
 widths (375, 768, 1024 and 1440 px).
 
+## Spec reviewers and refused wordings: `spec`
+
+The reviewers of a screen spec belong to the project, not to cadence (L1327). `cadence spec pret` launches those declared here:
+
+```yaml
+spec:
+  relecteurs:
+    - { role: ux, agent: ux-reviewer }
+    - { role: metier, agent: expert-marees, quand: [marée, coefficient, src/marees/**] }
+    - { role: metier, skill: droit-maritime, quand: [navire] }
+```
+
+- `role` is `ux` or `metier` (the domain expert); exactly one of `agent` or `skill` gives the name, looked up in the project's `.claude/`, then the user's, then the package.
+- `quand` (optional: always) lists words read in the sheet, whole, whatever their case, accents or plural, or path patterns (with `/` or `*`) compared to the files of the spec and the paths the sheet quotes.
+- Without the key, `ux-reviewer` alone, and the output says « aucun relecteur métier déclaré ». `ux-reviewer` also stands in when no declared `ux` reviewer applies to the sheet.
+- `formulations` **replaces** the list of wordings `cadence spec check` refuses: texts, or `{ mot: par exemple, ou: enonce }` for one refused only in the statement of a rule; `[]` refuses none.
+
+A malformed value or an unknown key is refused, naming the key. See [spec](spec.md#ready-spec-cadence-spec-pret-l1327).
+
 ## Conflicts settled by the lot engine: `conflicts`
 
 `conflicts: [{ paths: [v2/budget.json], command: node scripts/fusion-budget.mjs }]` names, per file pattern, the command that merges a file in

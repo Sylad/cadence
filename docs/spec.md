@@ -25,6 +25,12 @@ The invariants:
   a `statut` — `sourcee` with the `source` it comes from, or `hypothese` with the `si_faux` that says what would change — and at least one planned test, named `Rn — …`;
 - **at least one negative criterion** (D-27, L759): a rule marked `negatif: true` states what must **not** happen (« the list is never shown empty », « nothing is written », « never an incident ») and its test checks that it does not. A new sheet without one gets `✗ regles : aucun critère négatif …`; a sheet first committed before 2026-12-07 without one gets a `⚠` warning instead (the upgrade path); `negatif` is `true` or `false` (anything else is reported). This holds for every kind of sheet (screen, back-end, mixed); the four templates and the examples carry one. See [Negative criteria](#negative-criteria-l759) below;
 - `masque` (optional, only on a rule of state `vide`, `empty` with `language: en`) lists the fields the rule makes disappear: every id must be a field of the sheet and none may be one the rule shows in `champs`;
+- **no question left to the coder** (L1327): the four keys below are required on the screen part. A value that does not apply is written `sans objet : <raison>` (`not applicable: <reason>` in English), never left out:
+  - `interactions[]`: `geste`, `souris`, `clavier`, `tactile`, `effet`, `retour` (the visible feedback), and optionally `champ`;
+  - `donnees[]`: one entry per field of `champs`, with `champ`, `source` (exact), `unite`, `format`, `absente` (what is shown without a value), or `champ` and `sans_objet`;
+  - `etats_donnees`: `perimee` (stale), `panne` (source down), `partielle`, `changement_de_jour`;
+  - `hors_perimetre`: what the lot does not do;
+- **no doubtful wording** (L1327): « etc. », « si besoin », « adapté », « approprié », « à voir », « TODO » and their English forms anywhere in the sheet, « par exemple » / « for example » in the statement of a rule, are refused with their line. Exact texts (`message`, `libelle`, `titre`), code spans and paths are not judged. The list lives in `src/spec-formulations.ts`; `spec.formulations` of `cadence.yaml` replaces it ([config](config.md#spec-reviewers-and-refused-wordings-spec)). For these two rules, a sheet first committed before 2027-01-01 gets `⚠` warnings instead of a refusal;
 - `actions[]` are numbered `A1`… in order, their `declencheur` is a field id (or `null` for the page load), their `appel` reads `VERB /path`, and the `regles` they carry exist.
 
 **Back-end sheet** (L187; design: [docs/etudes/superpowers/specs/2026-10-11-etape-spec-back-design.md](etudes/superpowers/specs/2026-10-11-etape-spec-back-design.md)). Start from [`templates/fiche-back.yaml`](../templates/fiche-back.yaml) (it passes the check as is); a worked example, a real lot of ol-companion, sits next to the design. The sheet has `sujet` instead of `ecran` (no `etats`, `champs`, mockup), and the same `regles`. The back-end invariants, one `✗ …` line each:
@@ -60,6 +66,22 @@ error output, nothing on the standard one, and exits 1. The derivation is built 
 
 
 
+## Ready spec: `cadence spec pret` (L1327)
+
+A screen spec is ready when another session can code it without asking a question. `cadence spec pret <fiche.yaml>` says so, in this order, and stops at the first step that fails:
+
+1. `cadence spec check`, the invariants above; the mockup (`ecran.maquette`) must exist.
+2. **The project's reviewers** read the mockup and the sheet, at the same time: those of `spec.relecteurs` in `cadence.yaml` ([config](config.md#spec-reviewers-and-refused-wordings-spec)). Without the key, `ux-reviewer` alone, and the output says « aucun relecteur métier déclaré ». A blocking or major finding stops here: fix the sheet or the mockup, then replay; minor ones are printed and do not stop. A declared agent or skill that is not found is an error before any session.
+3. **The blind reading**: a new session, in an empty folder that holds only the mockup and the sheet (no `CLAUDE.md`, no code, no plugin), returns the questions it would ask before coding, each with the field or the rule it is about. No question: ready. Otherwise answer each one **in the sheet** and replay: there is **one** second reading. Questions still left go to the human; write the decision in the sheet, then `cadence spec pret <fiche.yaml> --tranche "<the decision>"`. An unreadable output is a failure, never « zero questions ».
+
+The result is `fiche.pret.json`, next to the sheet (`docs/specs/<screen>/`), with the fingerprint of the sheet, the mockup, its captures and the files the mockup loads. **Any change to one of them cancels « ready »**. The last line prints the `git add … && git commit …` to play: a run starts from the commit. Replayed with nothing changed, the command launches no session. Exit codes: 0 ready, 1 not ready, 2 usage or configuration. It is the lead's command, refused inside a run's session. Expect 2 to 3 short sessions per screen.
+
+**`cadence run` asks for it.** A run on a lot that is `visible`, or has a `screen:` in the plan, stops before writing anything when the lot has no ready and committed spec; it prints what is missing and the command to play. The sheets of a lot are those of `porte.spec.dir` (default `docs/specs`) whose `ecran.lot` or `sujet.lot` names it; all of them must be ready, and `screen: page` needs one with an `ecran` part. A subtask uses its own sheet, else its lot's; `visible: false` on the subtask takes it out. Two exceptions: a lot already begun (a run integrated or with commits, or a review in the plan), so that corrections go through, and `--sans-spec "<reason>"`, whose reason is noted on the lot in the plan. The brief of the run then names the sheet and the mockup as the reference to read.
+
+**The human comes after the reviewers.** The mockup of a `screen: page` lot is still validated by the human in the run (L875, below), but it is the mockup of the repository, already reviewed, that is submitted; their corrections are carried into the sheet and the mockup with the code.
+
+**Measure:** share of visible lots compliant at the first review, and passes per visible lot (target: 2 at most), 10 lots before against 10 after. Without a gain, the step is withdrawn.
+
 ## Negative criteria (L759)
 
 A sheet and its acceptance tests say what the lot must do *and* what must not happen: a defect that escapes review is often a side effect nobody asked to rule out (an incident raised for a tolerated commit, a baseline silently tightened). So:
@@ -84,12 +106,12 @@ with the `spec-writer` and `acceptance-writer` agents; since their removal (L850
 `cadence run` of its own and has it reviewed (`docs/lead.md`). The design is in
 `docs/etudes/superpowers/specs/2026-10-10-etape-spec-design.md` (with an example sheet). Delivered: the sheet templates
 `templates/fiche.yaml` (screen) and `templates/fiche-back.yaml` (a lot without a screen: `sujet`, `cas`, `regles`, `contrats`,
-`donnees`), `cadence spec check` (the sheet's invariants), `cadence spec qa` (the screen's `docs/qa/expectations.md` section,
+`donnees`), `cadence spec check` (the sheet's invariants), `cadence spec pret` (reviewers, then blind reading), `cadence spec qa` (the screen's `docs/qa/expectations.md` section,
 derived from the sheet), and `cadence spec reseal|green` for the acceptance tests; see [spec](#spec) below.
 
-**Mockup validated by the human first, in `cadence run` (L875).** A `cadence run` on a lot with `screen: page` now
-starts with the mockup alone (static HTML, 1440 and 390 px captures, outside the repository) and stops on a question; the
-human validates or corrects it, and the same session then codes from the validated mockup and the raw request, without a
-frozen sheet or sealed acceptance tests. The run plays no gate and integrates nothing before the mockup is submitted;
+**Mockup validated by the human first, in `cadence run` (L875).** A `cadence run` on a lot with `screen: page`
+starts with the mockup alone, the one of the [ready spec](#ready-spec-cadence-spec-pret-l1327) when the lot has it (static HTML, 1440 and 390 px captures, outside the repository) and stops on a question; the
+human validates or corrects it, and the same session then codes from the validated mockup and the raw request, without
+sealed acceptance tests. The run plays no gate and integrates nothing before the mockup is submitted;
 `--sans-maquette` removes the step (the control arm of its bench measure; the step is withdrawn without a gain). See
 [cadence run](v2/2026-11-09-cadence-run.md).

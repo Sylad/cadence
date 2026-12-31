@@ -48,7 +48,7 @@ export function datePremierCommit(path: string): string | null {
  * son premier commit est antérieur, ou d'une date illisible dans un clone superficiel. `null` pour une fiche neuve : pas encore commitée, hors
  * dépôt, ou commitée ce jour-là ou après.
  */
-export function versionDAvant(path: string, seuil: string): string | null {
+function versionDAvant(path: string, seuil: string): string | null {
   const date = datePremierCommit(path);
   if (date === null || (date !== 'inconnu' && date >= seuil)) return null;
   try {

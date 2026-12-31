@@ -30,6 +30,7 @@ export declare const OPTIONS_RAF: {
   readonly back: { readonly type: 'boolean' };
   readonly reason: { readonly type: 'string' };
   readonly porteur: { readonly type: 'string' };
+  readonly tranche: { readonly type: 'string' };
   readonly status: { readonly type: 'string' };
   readonly since: { readonly type: 'string' };
   readonly before: { readonly type: 'string' };

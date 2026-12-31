@@ -7,7 +7,7 @@ const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !
 const texte = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
 
 /** Un manque de la fiche : la clé de premier niveau, le message, et si la clé entière est absente (seul cas averti sur une fiche ancienne). */
-export interface Exigence { cle: string; message: string; absente: boolean }
+interface Exigence { cle: string; message: string; absente: boolean }
 
 const SANS_OBJET = /^(?:sans objet|not applicable)(?![\p{L}\p{N}])/iu;
 /** « sans objet » : `raison` quand le texte la donne (« sans objet : écran en lecture seule »), `nu` quand il manque, null pour tout autre texte. */

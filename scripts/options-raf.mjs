@@ -33,6 +33,7 @@ export const OPTIONS_RAF = Object.freeze({
     back: { type: 'boolean' },
     reason: { type: 'string' },
     porteur: { type: 'string' },
+    tranche: { type: 'string' },
     status: { type: 'string' },
     since: { type: 'string' },
     before: { type: 'string' },

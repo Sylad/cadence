@@ -4,7 +4,7 @@ import { isObject, readYamlKey } from './yaml-keys.js';
 
 /** Un relecteur de spec déclaré par le projet : son rôle, l'agent ou le skill qui relit, et quand (toujours, sans `quand`). */
 export interface Relecteur { role: 'ux' | 'metier'; type: 'agent' | 'skill'; nom: string; quand?: string[] }
-export interface SpecConfig {
+interface SpecConfig {
   /** null : la clé `spec.relecteurs` est absente (ux-reviewer seul). */
   relecteurs: Relecteur[] | null;
   formulations: readonly Formulation[];

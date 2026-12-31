@@ -15,6 +15,7 @@ import { checkFiche, critereNegatifManquant, deriveQa, readFiche, summary } from
 import { ecartsSpecPrete, ficheAvantCritereNegatif, SEUIL_CRITERE_NEGATIF, SEUIL_SPEC_PRETE } from '../spec-montee.js';
 import { sansCritereNegatif } from '../acceptation/accept-regles.js';
 import { readSpecConfig } from '../config/spec-keys.js';
+import { specPret } from '../spec-pret.js';
 import { readLanguage } from '../language.js';
 import { type Ctx, type EarlyCtx, type Io } from './context.js';
 import { gitSync } from '../../scripts/git-tampon.mjs';
@@ -224,6 +225,12 @@ function spec(rest: string[], io: Io, configPath: string): number {
     io.out(deriveQa(doc, lang).trimEnd());
     return 0;
   }
+  return direCheck({ path, doc, manque, configPath }, problems, io);
+}
+
+/** `check` : les écarts et leur nombre (code 1), sinon les avertissements d'une fiche d'avant une règle et le résumé. */
+function direCheck(f: { path: string; doc: unknown; manque: string | null; configPath: string }, problems: string[], io: Io): number {
+  const { path, doc, manque, configPath } = f;
   const avant = manque !== null && ficheAvantCritereNegatif(path);
   if (manque && !avant) problems.push(manque);
   // L1327 : ce qui manque pour coder l'écran sans question, et les formulations douteuses
@@ -256,7 +263,10 @@ export function cmdSpec(c: Ctx): number | Promise<number> {
   return 0;
 }
 
-/** `spec` est aussi un verbe de raf (raf spec <id> on|off) : seuls check et qa vont à la fiche, sans lire le plan ; null pour les autres. */
-export function cmdSpecChecks(c: EarlyCtx): number | null {
-  return c.rest[0] === 'check' || c.rest[0] === 'qa' ? spec(c.rest, c.io, resolve(c.io.cwd, c.values.config ?? join(c.root, 'cadence.yaml'))) : null;
+/** `spec` est aussi un verbe de raf (raf spec <id> on|off) : seuls check, qa et pret vont à la fiche, sans lire le plan ; null pour les autres. */
+export function cmdSpecChecks(c: EarlyCtx): number | Promise<number> | null {
+  const { rest, values, io, root } = c, configPath = resolve(io.cwd, values.config ?? join(root, 'cadence.yaml'));
+  if (values.tranche !== undefined && rest[0] !== 'pret') throw new RafError('--tranche ne va qu\'avec cadence spec pret');
+  if (rest[0] === 'pret') return specPret(rest.slice(1), { io, root, configPath, tranche: values.tranche, check: () => spec(['check', rest[1]!], io, configPath) });
+  return rest[0] === 'check' || rest[0] === 'qa' ? spec(rest, io, configPath) : null;
 }

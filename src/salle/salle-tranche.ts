@@ -67,7 +67,7 @@ export function decisionDuLot(lots: LotsDuPlan, id: string, arret: number, aujou
  * ce jour-là et sort le lendemain. Clos avant la question, ou sans date : elle reste. Un lot mis de côté ou relu ne répond pas à la question.
  */
 function questionTranchee(lots: LotsDuPlan, id: string, posee: number, aujourdhui: Day): string | null {
-  const trouve = lotEtTache(lots, id), fini = trouve?.lot.finished, jour = toDay(new Date(posee));
+  const trouve = lotEtTache((x) => lots.get(x), id), fini = trouve?.lot.finished, jour = toDay(new Date(posee));
   const clos = trouve && (trouve.lot.status === 'done' || trouve.lot.status === 'dropped');
   return clos && fini && (fini > jour || (fini === jour && aujourdhui > fini)) ? decisionDuLot(lots, id, posee, aujourdhui) : null;
 }

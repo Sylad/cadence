@@ -1,6 +1,4 @@
 # Connaissances du projet
-- la garde L1215 parcourt tous les scripts, même lorsqu’un appel Git ne peut produire que quelques lignes. (L1307, 2026-12-31)
-- `rev-list --cherry-pick` saute aussi les commits déjà reportés puis annulés par revert. (L1325, 2026-12-31)
 - npm 10 et 11 inscrivent `optional` sur la cible du lien `file:`, tandis que `devOptional` peut désigner une dépendance de développement obligatoire. (L1200, 2026-12-31)
 - `fusionnerBudgets` refuse les hausses concurrentes du même module. Vérifié ici pour `run`, 2177 sur main contre 2170 sur L1312. (L1312, 2026-12-31)
 - `sousTachesDeclarees` reconnaît les annulations par le titre des commits de revert, perdu lors du squash (scripts/attente-fin-run.mjs:81-94). (L1328, 2026-12-31)
@@ -43,3 +41,4 @@
 - les 16 tests L1344 passent malgré ces deux défauts, car le contrôle des majeures intermédiaires dépend du texte du CHANGELOG. (L1344, 2026-12-31)
 - Le premier run validé de L1126 a codé son écran dans `templates/salle/salle.js`, extension absente de la liste `ECRAN`. (L1342, 2026-12-31)
 - la branche d'un lot peut être rebasée entre deux passes (133ce917c est devenu 564503fd0) : un sha noté dans un test ou une carte n'y est alors plus. (L1344, 2026-12-31)
+- Le registre distingue `depot` et `repo`, mais le collecteur du panneau ne transmet que `repo` pour les runs affichés. (L1346, 2026-12-31)

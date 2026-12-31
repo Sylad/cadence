@@ -10,12 +10,12 @@ import { headSha, isAncestor, onRemote, repoStatus, resolveCommit } from '../git
 import { ghRuns, planOnlySince, pollGithubCi, stamped, stepJournal, type StepWriter } from './deliver-ci.js';
 import { refreshArticles } from './deliver-articles.js';
 import { markDelivered } from './deliver-mark.js';
-import { deliveredTarget, guardMessage, shellQuote } from './deliver-tete.js';
+import { deliveredTarget, guardMessage, pushedHeadReader, shellQuote } from './deliver-tete.js';
 import { deliveredIds, deliveredLots } from './deliver-lots.js';
 import { type Blocks, previousDelivery, readBlocks } from './deliver-blocks.js';
 import { describeArticle, type ArticleRule } from './articles.js';
 import {
-  codeText, deliveredLine, describeCheck, parseCheck, parseRetry, relayOutput, retryCheck, retriedNote, retryOpts, retryText, TIMED_OUT, type Retried,
+  acceptedText, atHeadNote, codeText, deliveredLine, describeCheck, parseCheck, parseRetry, type PushedHead, readsVersion, relayOutput, retryCheck, retriedNote, retryOpts, retryText, TIMED_OUT, type Retried,
 } from './deliver-verify.js';
 import { RafError, type Lot, type Plan } from '../plan/plan.js';
 import { appendDelivery, appendFailedDelivery, type FailClass, lockAlive, lockFault, lockPath, readLock, releaseLock, removeStaleLock, writeLock } from '../session/state.js';
@@ -302,6 +302,11 @@ export function realDeps(
   };
 }
 
+/** La ligne qui dit, avant les vérifications, que la version de la tête poussée sera acceptée aussi (L1201) ; vide sinon. */
+function acceptedLines(ctx: DeliverCtx, sha: string, head: PushedHead | null): string[] {
+  return head && ctx.config.verify.some(readsVersion) ? [`  ${acceptedText(head, sha)}`] : [];
+}
+
 /** La simulation de `--dry-run` : ce que la livraison jouerait, sans rien exécuter. */
 function describeSimulation(ctx: DeliverCtx, sha: string, env: Record<string, string>, branch: string, script: string | null): void {
   const { config, out } = ctx;
@@ -320,6 +325,7 @@ function describeSimulation(ctx: DeliverCtx, sha: string, env: Record<string, st
   if (ctx.articles?.length) out(`  Articles rafraîchis après une livraison verte (lot « Article <projet> à rafraîchir ») : ${ctx.articles.map(describeArticle).join(', ')}`);
   if (config.verify.length) out(`  Vérifications (${retryText(config)}) :`);
   config.verify.forEach((c, i) => out(`    ${i + 1}. ${describeCheck(c, sha)}`));
+  acceptedLines(ctx, sha, pushedHeadReader(ctx.root, config, () => ctx.plan, sha)()).forEach(out);
   out(`  Variables : ${Object.entries(env).map(([k, v]) => `${k}=${v}`).join(' ')}`);
 }
 
@@ -436,7 +442,7 @@ export async function deliver(ctx: DeliverCtx, deps: DeliverDeps): Promise<numbe
       }
     }
 
-    const { failed, retried } = await verifyAll(ctx, deps, sha, env, step);
+    const { failed, retried, passed } = await verifyAll(ctx, deps, sha, env, step);
     if (failed) return fail(failed.message, 'verification', failed.tail);
 
     // Ce qui est journalisé : le sha que le script déclare (CADENCE_DEPLOYED_FILE) l'emporte. Sans déclaration, un script qui a commité
@@ -459,7 +465,7 @@ export async function deliver(ctx: DeliverCtx, deps: DeliverDeps): Promise<numbe
     // Une vérification passée après un essai en échec ne rend pas la livraison rouge, mais la ligne verte le dit (L1072/t1).
     if (how === 'declared') out(stamped(deps, `✓ livré : ${final.slice(0, 7)} (sha déclaré par le script) ${took}${retriedNote(retried)}`));
     else if (how === 'moved') out(stamped(deps, `✓ livré : ${final.slice(0, 7)} (tête déplacée par le script depuis ${env.CADENCE_SHORT}) ${took}${retriedNote(retried)}`));
-    else out(stamped(deps, deliveredLine(config.verify.length, `${env.CADENCE_SHORT} ${took}`, retried)));
+    else out(stamped(deps, deliveredLine(config.verify.length, `${env.CADENCE_SHORT} ${took}${atHeadNote(passed, sha)}`, retried)));
     announceDelivered(ctx, prev, final);
     return 0;
   } finally {
@@ -481,7 +487,8 @@ async function waitCi(ctx: DeliverCtx, deps: DeliverDeps, sha: string, env: Reco
 
 /**
  * Chaque vérification est réessayée jusqu'au délai commun ; message d'échec, ou les vérifications qui n'ont réussi
- * qu'après un essai en échec (le dernier essai fait foi : la livraison est verte, la ligne verte le dit).
+ * qu'après un essai en échec (le dernier essai fait foi : la livraison est verte, la ligne verte le dit) et celles qui ont
+ * passé à la tête poussée plutôt qu'au sha (`passed` : la tête, ou null, de chaque vérification passée, L1201).
  */
 async function verifyAll(
   ctx: DeliverCtx,
@@ -489,23 +496,27 @@ async function verifyAll(
   sha: string,
   env: Record<string, string>,
   step: StepWriter,
-): Promise<{ failed: { message: string; tail: string[] } | null; retried: Retried[] }> {
+): Promise<{ failed: { message: string; tail: string[] } | null; retried: Retried[]; passed: (PushedHead | null)[] }> {
   const deadline = deps.now() + ctx.config.verifyTimeout * 1000;
   const retried: Retried[] = [];
   const total = ctx.config.verify.length;
+  const pushed = pushedHeadReader(ctx.root, ctx.config, () => ctx.plan, sha);
+  acceptedLines(ctx, sha, pushed()).forEach(ctx.out);
+  const passed: (PushedHead | null)[] = [];
   for (const [i, c] of ctx.config.verify.entries()) {
     const label = describeCheck(c, sha);
     ctx.out(stamped(deps, `→ vérification ${i + 1}/${total} : ${label}`));
     const checkStart = deps.now();
     const onRetry = (n: number, why: string, waitMs: number) => ctx.out(stamped(deps, `  essai ${n} en échec : ${why} — nouvel essai dans ${Math.ceil(waitMs / 1000)} s`));
-    const run = { sha, env, until: deadline, attemptMs: () => deadline - deps.now() };
-    const { reason, tries, exhausted, first } = await retryCheck(c, deps, run, { ...retryOpts(ctx.config), onRetry });
+    const run = { sha, env, until: deadline, attemptMs: () => deadline - deps.now(), pushed };
+    const { reason, tries, exhausted, first, head } = await retryCheck(c, deps, run, { ...retryOpts(ctx.config), onRetry });
     step(`verification ${i + 1}/${total}`, checkStart, reason === null, { essais: tries });
     const after = exhausted ? `${tries} essai${tries > 1 ? 's' : ''}` : `${ctx.config.verifyTimeout} s`;
-    if (reason !== null) return { failed: { message: `vérification en échec après ${after} : ${label} — ${reason}`, tail: c.command !== undefined ? (deps.lastOutput?.() ?? []) : [] }, retried };
+    if (reason !== null) return { failed: { message: `vérification en échec après ${after} : ${label} — ${reason}`, tail: c.command !== undefined ? (deps.lastOutput?.() ?? []) : [] }, retried, passed };
     if (first !== null) retried.push({ which: `${i + 1}/${total}`, tries, first });
+    passed.push(head);
   }
-  return { failed: null, retried };
+  return { failed: null, retried, passed };
 }
 
 /** Ce qu'il faut pour annoncer les lots livrés et rafraîchir leur article : deliver, et `cadence verify` quand il inscrit une ligne verte. */

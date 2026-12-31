@@ -9,6 +9,7 @@ import { blockProblem } from '../deliver/deliver-blocks.js';
 import { deliver, type DeliveredCtx, parseDeliverConfig, realDeps } from '../deliver/deliver.js';
 import { constat, readDeployed, realConstatDeps } from '../deliver/deliver-constat.js';
 import { planAtSha } from '../deliver/deliver-lots.js';
+import { pushedHeadReader } from '../deliver/deliver-tete.js';
 import { defaultTarget, realCheckDeps, verifyCommand } from '../verify/verify.js';
 import { verifyGate, verifyTests } from '../verify/verify-gate.js';
 import { lireConfigAuSha } from '../verify/config-au-sha.js';
@@ -129,8 +130,17 @@ export function cmdVerify(c: Ctx): number | Promise<number> {
   // Une ligne verte écrite par verify est une livraison : mêmes effets que deliver (lots annoncés, article à rafraîchir).
   // Une tâche locale du lead n'empêche pas de rejouer les vérifications.
   const effects = () => deliveredEffects({ root, configPath, planPath, loadPlan, newsDir, today, io, early: c });
+  // Un plan illisible n'empêche pas de rejouer les vérifications au sha demandé ; il est lu une fois, et seulement devant une tête au-dessus.
+  const plan = (): Plan | null => {
+    try {
+      return existsSync(planPath) ? loadPlan() : null;
+    } catch (e) {
+      io.out(`verify : plan non lu, seule la version de ${target.sha.slice(0, 7)} est cherchée — ${(e as Error).message.split('\n')[0]}`);
+      return null;
+    }
+  };
   return verifyCommand(
-    { config, sha: target.sha, note: target.note, retry, out: io.out, journal: { dir: sharedStateDir(root), day: today, effects } },
+    { config, sha: target.sha, note: target.note, pushed: pushedHeadReader(root, config, plan, target.sha), retry, out: io.out, journal: { dir: sharedStateDir(root), day: today, effects } },
     realCheckDeps(root),
   );
 }

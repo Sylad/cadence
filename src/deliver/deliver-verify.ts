@@ -28,6 +28,34 @@ export function describeCheck(c: VerifyCheck, sha: string): string {
   return `GET ${substitute(c.url ?? '', sha)} → ${c.status ?? 200}${contains}`;
 }
 
+/** La tête poussée que l'hôte construit, séparée du sha demandé par `above` commits de plan seul (L1201, `pushedHeadReader`). */
+export interface PushedHead {
+  sha: string;
+  /** « origin/main ». */
+  ref: string;
+  above: number;
+}
+
+/** « tête poussée 7080faa (origin/main) ». */
+const headText = (h: PushedHead) => `tête poussée ${h.sha.slice(0, 7)} (${h.ref})`;
+
+/** Annonce faite avant les vérifications : la version de la tête sera acceptée aussi. */
+export const acceptedText = (h: PushedHead, sha: string) =>
+  `${headText(h)}, ${h.above} commit${h.above > 1 ? 's' : ''} de plan seul au-dessus de ${sha.slice(0, 7)} : sa version est acceptée aussi`;
+
+/** Où une vérification a passé quand ce n'est pas au sha demandé. */
+export const seenAtHead = (h: PushedHead, sha: string) => `${headText(h)}, plan seul au-dessus de ${sha.slice(0, 7)}`;
+
+/** « — vérification 1/2 passée à la tête poussée … » à la fin de la ligne verte ; `passed` : la tête (null : le sha) de chaque vérification. */
+export function atHeadNote(passed: (PushedHead | null)[], sha: string): string {
+  const notes = passed.flatMap((h, i) => (h ? [`vérification ${i + 1}/${passed.length} passée à la ${seenAtHead(h, sha)}`] : []));
+  return notes.length ? ` — ${notes.join(' ; ')}` : '';
+}
+
+/** La vérification dépend-elle du sha ? Une commande le reçoit toujours ; une url seulement si elle cite ${SHA} ou ${SHORT}. */
+export const readsVersion = (c: VerifyCheck): boolean =>
+  c.command !== undefined || [c.url, c.contains].some((t) => t !== undefined && substitute(t, '') !== t);
+
 type Bad = (what: string) => Error;
 
 /** Recopie une sortie à l'identique (`to` absent : en silence) et passe son texte à `keep`. */
@@ -134,6 +162,8 @@ interface CheckRun {
   until: number;
   /** Délai de chaque essai, en millisecondes. */
   attemptMs: () => number;
+  /** La tête poussée dont la version est acceptée aussi, relue à chaque essai : un push pendant l'attente la change (L1201). */
+  pushed?: () => PushedHead | null;
 }
 
 /** Comment une vérification est réessayée (L1072) : intervalle, nombre d'essais au plus, et l'essai en échec qu'on annonce. */
@@ -161,12 +191,31 @@ interface CheckOutcome {
   tries: number;
   exhausted: boolean;
   first: string | null;
+  /** La tête poussée à laquelle la vérification a passé ; null au sha demandé, ou en échec. */
+  head: PushedHead | null;
 }
 
-/** Un essai d'une vérification : cause de l'échec, ou null. */
-function tryCheck(c: VerifyCheck, deps: CheckDeps, run: CheckRun): Promise<string | null> {
+/** Une vérification jouée à un sha : cause de l'échec, ou null. */
+function tryAt(c: VerifyCheck, deps: CheckDeps, at: Pick<CheckRun, 'sha' | 'env'>, budget: number): Promise<string | null> {
+  return c.command === undefined ? tryUrl(c, deps, at.sha, budget) : tryCommand({ ...c, command: c.command }, deps, at.env, budget);
+}
+
+/**
+ * Un essai d'une vérification. Avec une tête acceptée, elle est jouée à la tête (ce que l'hôte finit par servir), puis au sha :
+ * la moitié du délai au plus pour la tête, pour qu'une commande qui attend elle-même sa version laisse au sha sa chance.
+ */
+async function tryCheck(c: VerifyCheck, deps: CheckDeps, run: CheckRun): Promise<{ reason: string | null; head: PushedHead | null }> {
+  const head = readsVersion(c) ? (run.pushed?.() ?? null) : null;
   const budget = run.attemptMs();
-  return c.command === undefined ? tryUrl(c, deps, run.sha, budget) : tryCommand({ ...c, command: c.command }, deps, run.env, budget);
+  if (!head) return { reason: await tryAt(c, deps, run, budget), head: null };
+  const end = deps.now() + budget;
+  const env = { ...run.env, CADENCE_SHA: head.sha, CADENCE_SHORT: head.sha.slice(0, 7) };
+  const atHead = await tryAt(c, deps, { sha: head.sha, env }, Math.ceil(budget / 2));
+  if (atHead === null) return { reason: null, head };
+  const atSha = await tryAt(c, deps, run, Math.max(1, end - deps.now()));
+  if (atSha === null) return { reason: null, head: null };
+  const where = `à la ${headText(head)}, plan seul au-dessus`;
+  return { reason: atSha === atHead ? `${atSha}, de même ${where}` : `${atSha} ; ${where} : ${atHead}`, head: null };
 }
 
 /**
@@ -179,12 +228,12 @@ export async function retryCheck(c: VerifyCheck, deps: CheckDeps, run: CheckRun,
   const max = opts.attempts ?? Infinity;
   let first: string | null = null;
   for (let tries = 1; ; tries++) {
-    const reason = await tryCheck(c, deps, run);
-    if (reason === null) return { reason, tries, exhausted: false, first };
+    const { reason, head } = await tryCheck(c, deps, run);
+    if (reason === null) return { reason, tries, exhausted: false, first, head };
     first ??= reason;
-    if (tries >= max) return { reason, tries, exhausted: true, first };
+    if (tries >= max) return { reason, tries, exhausted: true, first, head };
     const left = run.until - deps.now();
-    if (left <= 0) return { reason, tries, exhausted: false, first };
+    if (left <= 0) return { reason, tries, exhausted: false, first, head };
     // jamais au-delà du délai : une commande tuée « à l'échéance » peut rendre la main un rien avant elle
     const wait = Math.min(interval, left);
     opts.onRetry?.(tries, reason, wait);

@@ -1,12 +1,13 @@
 import { spawn } from 'node:child_process';
 import { constants } from 'node:os';
-import { headSha, repoStatus, upstreamHead, upstreamIsDefaultBranch } from '../git.js';
+import { headSha, repoStatus } from '../git.js';
 import type { Day } from '../dates.js';
 import { lastDelivery, readFailedEntries, recordVerifiedDelivery, sharedStateDir } from '../session/state.js';
 import { previousDelivery } from '../deliver/deliver-blocks.js';
+import { builtAtPush, productionHead } from '../deliver/deliver-tete.js';
 import { onTermination } from '../proc.js';
 import { announceDelivered, realDeps, type CheckDeps, type DeliveredCtx, type DeliverConfig, type VerifyCheck } from '../deliver/deliver.js';
-import { describeCheck, relayOutput, retryCheck, retryOpts, TIMED_OUT, type RetryOpts } from '../deliver/deliver-verify.js';
+import { describeCheck, type PushedHead, relayOutput, retryCheck, retryOpts, seenAtHead, TIMED_OUT, type RetryOpts } from '../deliver/deliver-verify.js';
 
 function killGroup(pgid: number, sig: NodeJS.Signals): void {
   try {
@@ -85,7 +86,7 @@ interface VerifyResult {
  * Rejoue des vérifications d'effet, TOUTES EN PARALLÈLE : chaque essai reçoit le budget entier
  * (`attemptMs`, tuée au-delà : « délai dépassé »), une vérification lente ne prend rien aux autres.
  * UNE passe par défaut ; avec `retryMs`, chacune est réessayée de son côté (toutes les POLL_VERIFY)
- * jusqu'à ce délai. Durée totale bornée par retryMs + attemptMs. Résultats dans l'ordre des vérifications.
+ * jusqu'à ce délai. `pushed` : la tête poussée dont la version est acceptée aussi (L1201). Durée totale bornée par retryMs + attemptMs. Résultats dans l'ordre des vérifications.
  * Le code d'une vérification est celui de deliver (tryCheck/retryCheck) : aucune règle n'est dupliquée.
  */
 export async function replayChecks(
@@ -93,13 +94,13 @@ export async function replayChecks(
   deps: CheckDeps,
   sha: string,
   env: Record<string, string>,
-  opts: { retryMs: number; attemptMs: number; retry?: RetryOpts },
+  opts: { retryMs: number; attemptMs: number; retry?: RetryOpts; pushed?: () => PushedHead | null },
 ): Promise<VerifyResult[]> {
   const until = deps.now() + opts.retryMs;
   return Promise.all(
     checks.map(async (c) => {
-      const { reason } = await retryCheck(c, deps, { sha, env, until, attemptMs: () => opts.attemptMs }, opts.retry);
-      return { label: describeCheck(c, sha), reason };
+      const { reason, head } = await retryCheck(c, deps, { sha, env, until, attemptMs: () => opts.attemptMs, pushed: opts.pushed }, opts.retry);
+      return { label: head ? `${describeCheck(c, head.sha)} (${seenAtHead(head, sha)})` : describeCheck(c, sha), reason };
     }),
   );
 }
@@ -131,9 +132,9 @@ function verifyEnv(sha: string): Record<string, string> {
  */
 export function expectedTarget(root: string, config: DeliverConfig, last: string | null): { sha: string; note: string | null } {
   const fallback = last ?? headSha(root) ?? '';
-  if (config.script !== undefined || config.deploy.length > 0 || config.ci !== 'none') return { sha: fallback, note: null };
-  const up = upstreamHead(root);
-  if (!up || !upstreamIsDefaultBranch(root, up.ref)) return { sha: fallback, note: null };
+  if (!builtAtPush(config)) return { sha: fallback, note: null };
+  const up = productionHead(root);
+  if (!up) return { sha: fallback, note: null };
   const ahead = repoStatus(root).ahead;
   return { sha: up.sha, note: ahead > 0 ? `${ahead} commit(s) non poussé(s) — l'effet vérifié est celui de ${up.ref}` : null };
 }
@@ -147,6 +148,8 @@ interface VerifyCtx {
   sha: string;
   /** Ligne d'information (commits non poussés), affichée avant les résultats. */
   note?: string | null;
+  /** La tête poussée dont la version est acceptée à la place de `sha` (pushedHeadReader) ; absente : `sha` seul. */
+  pushed?: () => PushedHead | null;
   /** Secondes de réessai ; 0 = une seule passe. */
   retry: number;
   out: (line: string) => void;
@@ -174,7 +177,7 @@ export async function verifyCommand(ctx: VerifyCtx, deps: CheckDeps): Promise<nu
     return 2;
   }
   if (ctx.note) out(ctx.note);
-  const replay = { retryMs: ctx.retry * 1000, attemptMs: VERIFY_ATTEMPT_MS, retry: retryOpts(config) };
+  const replay = { retryMs: ctx.retry * 1000, attemptMs: VERIFY_ATTEMPT_MS, retry: retryOpts(config), pushed: ctx.pushed };
   const results = await replayChecks(config.verify, deps, ctx.sha, verifyEnv(ctx.sha), replay);
   for (const r of results) out(resultLine(r));
   out(summaryLine(results));

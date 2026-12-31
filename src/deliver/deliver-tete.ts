@@ -1,8 +1,10 @@
 import { deliveryLots, isPlanSideOnly } from '../plan/audit.js';
-import { changedFiles, isAncestor, readCommits, tryGit, type Commit } from '../git.js';
+import { changedFiles, isAncestor, readCommits, tryGit, upstreamHead, upstreamIsDefaultBranch, type Commit } from '../git.js';
+import type { Plan } from '../plan/plan.js';
 import { previousDelivery } from './deliver-blocks.js';
 import { planOnlySince } from './deliver-ci.js';
-import type { DeliverCtx, DeliverDeps, GhRun } from './deliver.js';
+import type { DeliverConfig, DeliverCtx, DeliverDeps, GhRun } from './deliver.js';
+import type { PushedHead } from './deliver-verify.js';
 
 /**
  * L1071 (maritime, 04-12) : `deliver --sha 299059c` refusé « AUCUN run CI » parce que GitHub ne construit que la tête d'un
@@ -54,6 +56,38 @@ function shaLots(ctx: DeliverCtx, sha: string): { id: string; state: string }[] 
   const blocking = lots.filter((l) => l.blocking), unchecked = lots.filter((l) => l.unchecked).map((l) => l.id).join(', ');
   if (unchecked && !blocking.length && !ctx.dryRun) ctx.out(`Plan en lecture seule, sans champ de revue : ${unchecked} livré(s) avec leurs commits sous ${sha.slice(0, 7)}, relecture non vérifiée par cadence`);
   return blocking;
+}
+
+/** La livraison EST le push : l'hôte (Cloudflare Pages) construit chaque tête poussée, cadence ne déploie rien (`ci: none`, ni `deploy` ni `script`). */
+export const builtAtPush = (config: DeliverConfig): boolean => config.script === undefined && config.deploy.length === 0 && config.ci === 'none';
+
+/** La tête poussée de la branche de production suivie, telle que connue localement (aucun réseau) ; null sur une branche de travail. */
+export function productionHead(root: string): { ref: string; sha: string } | null {
+  const up = upstreamHead(root);
+  return up && upstreamIsDefaultBranch(root, up.ref) ? up : null;
+}
+
+/**
+ * L1201 (claude-code-codex L141, 17-12) : sur un hôte qui construit la tête poussée, le site ne sert jamais le sha d'un lot sous un commit
+ * de plan. Rend de quoi lire la tête dont la version vaut celle de `sha` : elle en descend, et CHAQUE commit entre les deux ne touche que le
+ * plan (`isPlanSideOnly`) ; null sinon. À relire à chaque essai, un push change la tête ; les commits d'une tête déjà vue ne sont pas relus.
+ * `plan` n'est appelé que devant une tête au-dessus du sha.
+ */
+export function pushedHeadReader(root: string, config: DeliverConfig, plan: () => Plan | null, sha: string): () => PushedHead | null {
+  if (!builtAtPush(config)) return () => null;
+  let seen: { sha: string; head: PushedHead | null } | null = null;
+  const judge = (up: { ref: string; sha: string }): PushedHead | null => {
+    if (up.sha === sha || !isAncestor(root, sha, up.sha)) return null;
+    const loaded = plan();
+    const commits = loaded ? readCommits(root, { range: `${sha}..${up.sha}` }) : [];
+    return commits.length > 0 && commits.every((c) => isPlanSideOnly(c.sha, loaded!, root)) ? { ...up, above: commits.length } : null;
+  };
+  return () => {
+    const up = productionHead(root);
+    if (!up) return null;
+    if (seen?.sha !== up.sha) seen = { sha: up.sha, head: judge(up) };
+    return seen.head;
+  };
 }
 
 /** Têtes des branches distantes qui contiennent le sha (sans `origin/HEAD`), la plus proche d'abord. */

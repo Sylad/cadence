@@ -188,6 +188,30 @@ cadence deliver              # 0 delivered and verified · 1 a step failed · 2 
 - With [`docs.articles`](news.md#an-article-elsewhere-that-follows-the-delivery), a green delivery of lots with a
   public title also opens the lot `Article <project> à rafraîchir` in the plan (committed, with the files `plan.onWrite` produces, L388, L420).
 
+## A host that builds the pushed head: a plan-only head counts as the sha (L1201)
+
+With `ci: none` and neither `deploy` nor `script`, the host (Cloudflare Pages) builds the pushed head of the production branch.
+With a plan commit pushed above the lot, the site serves the head, never the lot's sha: `cadence deliver --sha <lot>` used to
+look for the lot's version until `verifyTimeout`, then fail. The version of the pushed head is now accepted too, when **every**
+commit between the sha and that head only touches the plan (`isPlanSideOnly`, the files decide, never the subject). It is said
+before the checks (and by `--dry-run`), then on the green line:
+
+```text
+  tête poussée 7080faa (origin/main), 1 commit de plan seul au-dessus de f95b791 : sa version est acceptée aussi
+✓ livré et vérifié : f95b791 en 41 s — vérification 1/1 passée à la tête poussée 7080faa (origin/main), plan seul au-dessus de f95b791
+```
+
+- Each try checks the head first, then the sha: `${SHA}` / `${SHORT}` of a `url` check, `CADENCE_SHA` / `CADENCE_SHORT` of a
+  `command` check, which can therefore run twice per try. The head gets at most half of the time limit of the try. A `url` check
+  that cites neither variable runs once.
+- The head is read again at each try, from the tracked upstream as last fetched or pushed (no network): a plan commit pushed
+  during the wait is accepted, a commit that touches anything else ends the acceptance. A merge commit counts as anything else.
+- Nothing changes with a CI, `deploy` or `script`, without a plan, or when the current branch does not track the production
+  branch (same rule as « Which sha is expected » below). The delivery log keeps the sha you asked for.
+- A failure names both versions looked for. `cadence deliver --constat` and `cadence verify --sha` follow the same rule.
+
+Tested by `test/deliver-tete-plan-seul-l1201.test.ts`.
+
 ## A check is retried until it passes, and its exit code is the verdict (L1072)
 
 Each check of `deliver.verify` is tried, and while it fails it is tried again, until it passes or its bound is reached:
@@ -458,10 +482,11 @@ is not published by such a host, so it keeps the default rule. A project with `c
 or a `ci.command` and no deploy also keeps the last delivery. When local `HEAD` is ahead
 of the upstream, the report says so first — `2 commit(s) non poussé(s) — l'effet vérifié
 est celui de origin/main` — so a red there reads "waiting for a push", not "broken
-effect". `session start` uses the same rule; `--sha` always wins.
+effect". `session start` uses the same rule. `--sha` always wins; on such a host,
+the version of a pushed head that only plan commits separate from that sha is accepted too (L1201).
 
 Time limits differ from deliver's. `verify` runs all the checks **in parallel**,
-each try with the whole 120 s limit (a `url` request gives up after 20 s; a slow
+each try with the whole 120 s limit, shared by the head and the sha when both are looked for (L1201) (a `url` request gives up after 20 s; a slow
 check is killed at its limit, "délai dépassé", and takes nothing from the others); results are printed in the order
 of `cadence.yaml`. Retries repeat every `verifyInterval` (10 s by default, at most `verifyAttempts` tries) up to `--retry`
 seconds for each check on its own, so a run lasts at most `--retry` + 120 s.

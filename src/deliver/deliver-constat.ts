@@ -3,6 +3,7 @@ import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { isAncestor, onRemote, resolveCommit } from '../git.js';
 import { previousDelivery } from './deliver-blocks.js';
+import { pushedHeadReader } from './deliver-tete.js';
 import { announceDelivered, type CheckDeps, type DeliverConfig, type DeliveredCtx } from './deliver.js';
 import { RafError } from '../plan/plan.js';
 import { appendDelivery, lockAlive, readDeliveryLines, readFailedEntries, readLock } from '../session/state.js';
@@ -122,7 +123,8 @@ function guard(ctx: ConstatCtx, sha: string, prev: string | null): void {
 /** `deliver.verify` rejoué une fois au sha constaté ; refus quand un effet est rouge. */
 async function checkEffect(ctx: ConstatCtx, sha: string, deps: ConstatDeps): Promise<void> {
   const env = { CADENCE_SHA: sha, CADENCE_SHORT: sha.slice(0, 7), CADENCE_BRANCH: '' };
-  const results = await replayChecks(ctx.config.verify, deps, sha, env, { retryMs: 0, attemptMs: CONSTAT_MS });
+  const pushed = pushedHeadReader(ctx.root, ctx.config, () => ctx.plan, sha);
+  const results = await replayChecks(ctx.config.verify, deps, sha, env, { retryMs: 0, attemptMs: CONSTAT_MS, pushed });
   for (const r of results) ctx.out(resultLine(r));
   if (results.some((r) => r.reason !== null)) throw new Refus(`l'effet de ${sha.slice(0, 7)} n'est pas constaté (vérification rouge) : rien n'est inscrit`, 1);
 }

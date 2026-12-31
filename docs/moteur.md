@@ -65,7 +65,8 @@ moteur:
   to the lead as `lot/<lot>` (the review reads `cadence/run-<id>`, else `lot/<lot>`). A failure (ssh cut: code 255) is said
   (`⚠ récupération de proj:L12 sur dark en échec (1/3, nouvel essai au passage suivant) : …`) and played again at the next passes, three
   tries in all (L1096); the review waits for it while the branch is missing. So the command must bear being played again: a push and a
-  fetch do, even when the network fell after the push. After the third failure the review says why the branch is missing
+  fetch do, even when the network fell after the push. The try is written to the state before the command and its result right after (L1169): a
+  pass killed meanwhile leaves one counted try, played again at the next pass; a recovery that ended is never played again. After the third failure the review says why the branch is missing
   (`branche … introuvable … (récupération en échec 3 fois : …)`).
 - `version` (L1073) prints the identity of the machine's cadence: `cadence --version --empreinte` gives `3.1.1+0a1b2c3d4e5f`, the
   version and a fingerprint of the sources of the code it runs (30 s at most). The run there plays its gate with that code, the lead
@@ -166,7 +167,8 @@ then), taken out (plain refusal) or kept `douteux`. A pass killed while `lancer`
 `douteux` once that pass is dead (it counts during `grace`, then no longer, and is never « à récupérer »), and the next pass says so
 (`⚠ lancement de proj:L12 sur mini à 15:12 UTC interrompu (passage arrêté pendant la commande) : le run a peut-être démarré, vérifier
 sur mini`) and follows it as any `douteux` launch: seen running or finished, a launch like any other; never seen, taken out with no
-FINI and no `recuperer`.
+FINI and no `recuperer`. That turn to `douteux`, like each FINI, is written to the state at once (L1169): a pass killed right after does not
+journal it, nor count the refusal, twice.
 
 Once `grace` is over, `cadence suivant` says a launched lot `run fini, à récupérer` only when its machine was read and no longer shows it
 running (L1211: a run launched 10 min ago and still running was said finished). Still shown running, the lot `tourne`; on a machine

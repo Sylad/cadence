@@ -40,6 +40,7 @@ export interface Lance {
   /**
    * L1096 : la commande `recuperer` du lot fini a échoué `essais` fois (dernière cause) ; elle est rejouée aux passages suivants jusqu'à
    * RECUP_MAX, et la revue l'attend tant que la branche du run manque. `a` : l'heure du dernier essai. Retiré quand elle réussit.
+   * L1169 : posé avant la commande ; resté tel quel, le passage est mort pendant qu'elle jouait, et cet essai compte.
    */
   recuperation?: { essais: number; cause: string; a: string };
   /** L1167/t4 : l'intégration de la revue conforme (moteur-integration.ts) — `sha` : la tête après le commit du plan ; `suite` : la cause montée au lead. */

@@ -86,6 +86,9 @@ function suivre(p: Suivi, l: Lance, runs: RunVu[], vues: Map<string, EtatMachine
   if (fini?.id) l.run = fini.id;
   confirmer(p, l);
   l.fini = iso(p.now);
+  // L1169 : écrit avant le journal et la récupération : un passage coupé ensuite ne redit pas FINI, et la récupération due (0 essai) est jouée au suivant
+  if (p.cfg.machines.some((m) => m.id === l.machine && m.recuperer)) l.recuperation = { essais: 0, cause: RECUP_ARRETEE, a: l.fini };
+  ecrireEtat(p.home, p.etat);
   journaliser(p.home, { a: l.fini, type: 'fini', machine: l.machine, projet: l.projet, lot: l.lot, ...(l.run ? { run: l.run } : {}) });
   p.lignes.push(`FINI ${l.projet}:${l.lot} sur ${l.machine}${l.run ? ` (run ${l.run})` : ''}, lancé à ${l.a.slice(11, 16)} UTC`);
   recuperer(p, l);
@@ -123,6 +126,7 @@ export function reprendreLancements(p: Suivi): void {
     l.douteux = PASSAGE_ARRETE;
     const cle = cleLot(l.projet, l.lot);
     p.etat.refus[cle] = (p.etat.refus[cle] ?? 0) + 1;
+    ecrireEtat(p.home, p.etat); // L1169 : un passage coupé ensuite ne reprend pas ce lancement une seconde fois
     journaliser(p.home, { a: iso(p.now), type: 'douteux', machine: l.machine, projet: l.projet, lot: l.lot, cause: PASSAGE_ARRETE });
     p.lignes.push(`⚠ lancement de ${cle} sur ${l.machine} à ${l.a.slice(11, 16)} UTC interrompu (passage arrêté pendant la commande) : le run a peut-être démarré, vérifier sur ${l.machine}`);
   }
@@ -159,26 +163,31 @@ function retirerDouteux(p: Suivi, l: Lance, vues: Map<string, EtatMachine>): voi
 /** Le dossier d'un projet du tour, sinon celui de la clé `moteur:`. */
 export const dirDe = (p: Pick<Suivi, 'entries' | 'cfg'>, projet: string): string => p.entries.find((e) => e.row.project === projet)?.dir ?? dirname(p.cfg.file);
 
+/** La cause d'une récupération dont le passage est mort avant de savoir si elle a réussi. */
+const RECUP_ARRETEE = 'passage arrêté pendant la récupération';
+
 /**
  * Joue la commande `recuperer` de la machine d'un lot fini, s'il y en a une ; un échec est journalisé, dit, et compté dans `l.recuperation`
  * (rejouée au passage suivant jusqu'à RECUP_MAX essais, L1096). Une commande qui écrit puis perd le réseau est rejouée : elle doit pouvoir
- * l'être (un push et un fetch le sont).
+ * l'être (un push et un fetch le sont). L1169 : l'essai est écrit dans l'état avant la commande et son résultat aussitôt après ; un passage coupé
+ * pendant la commande laisse un essai compté, repris au passage suivant, et une récupération finie n'est jamais rejouée.
  */
 function recuperer(p: Suivi, l: Lance): void {
   const m = p.cfg.machines.find((x) => x.id === l.machine);
   if (!m?.recuperer) return;
   const dir = dirDe(p, l.projet);
   const valeurs = { projet: l.projet, lot: l.lot, dir, machine: l.machine, ...(l.run ? { run: l.run } : {}) };
+  const essais = (l.recuperation?.essais ?? 0) + 1;
+  l.recuperation = { essais, cause: RECUP_ARRETEE, a: iso(p.now) };
+  ecrireEtat(p.home, p.etat);
   const erreur = jouer(m.recuperer, valeurs, { cwd: dir, env: p.env })?.cause;
+  if (erreur) l.recuperation.cause = erreur;
+  else delete l.recuperation;
+  ecrireEtat(p.home, p.etat);
   journaliser(p.home, {
     a: iso(p.now), type: 'recupere', machine: l.machine, projet: l.projet, lot: l.lot, ...(l.run ? { run: l.run } : {}), ...(erreur ? { cause: erreur } : {}),
   });
-  if (!erreur) {
-    delete l.recuperation;
-    return;
-  }
-  const essais = (l.recuperation?.essais ?? 0) + 1;
-  l.recuperation = { essais, cause: erreur, a: iso(p.now) };
+  if (!erreur) return;
   const suite = essais < RECUP_MAX ? 'nouvel essai au passage suivant' : 'abandonnée';
   p.lignes.push(`⚠ récupération de ${l.projet}:${l.lot} sur ${l.machine} en échec (${essais}/${RECUP_MAX}, ${suite}) : ${erreur}`);
 }

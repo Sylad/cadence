@@ -138,10 +138,18 @@ function haussesDites(hausses) {
   return [...parCle.values()].filter((h) => h.cle !== sansTotal(h.cle) || !parCle.has(`${h.cle}|total`)).sort((a, b) => (a.cle < b.cle ? -1 : 1));
 }
 
+const SURVEILLER = 'À surveiller : ', FIN_SIGNAL = ' hausse(s) de longueur (ligne ou fichier), signalée(s) sans refuser :';
 /** Le signal des hausses de longueur (« À surveiller »), vide sans hausse : il s'ajoute au verdict sans changer son code. */
 export function aSurveiller(hausses) {
   const dites = haussesDites(hausses);
-  return dites.length ? `\nÀ surveiller : ${dites.length} hausse(s) de longueur (ligne ou fichier), signalée(s) sans refuser :\n${dites.map(ligne).join('\n')}` : '';
+  return dites.length ? `\n${SURVEILLER}${dites.length}${FIN_SIGNAL}\n${dites.map(ligne).join('\n')}` : '';
+}
+/** Les hausses du signal d'aSurveiller dont l'en-tête est `lignes[i]`, chacune sur une ligne qui se lit seule (le journal de cadence run) ; [] si cette ligne n'en est pas un. */
+export function haussesDuSignal(lignes, i) {
+  const l = lignes[i];
+  if (!l.startsWith(SURVEILLER) || !l.endsWith(FIN_SIGNAL)) return [];
+  const n = Number(l.slice(SURVEILLER.length, -FIN_SIGNAL.length));
+  return lignes.slice(i + 1, i + 1 + n).map((h) => `${SURVEILLER}${h.trim()}`);
 }
 
 /** La mesure à écrire dans la base : une longueur qui a monté (`hausses`) y garde sa valeur d'avant (absente si elle n'y était pas) et reste signalée tant qu'elle dépasse. */
@@ -345,6 +353,12 @@ export function perimetres(racine, eslint, jscpd) {
     'jscpd-ignore': sources.map((f) => chemin(racine, f)),
     'knip-tag': globSync(motifs('project'), { cwd: racine, exclude: [...motifs('ignore'), 'node_modules/**'] }).map((f) => f.split('\\').join('/')),
   };
+}
+
+/** Les longueurs (estLongueur) des seuls `fichiers` (relatifs à `racine`), par ESLint seul : la fusion de la base les dit avant la porte (L1330). Sans fichier, rien n'est lancé. */
+export function mesurerLongueurs(racine, fichiers) {
+  if (!fichiers.length) return {};
+  return longueurs(lireEslint(JSON.parse(lancer(racine, 'eslint/bin/eslint.js', ['-f', 'json', '--', ...fichiers], [0, 1])), racine));
 }
 
 /** Joue les trois outils dans `racine` (qui porte eslint.config.mjs, knip.json et .jscpd.json) et rend la mesure à plat. */
@@ -593,12 +607,13 @@ function empire(pires, ref) {
  * (réécrit la base après un déplacement ou un découpage de fichiers, voir comparerMigration ; exige `ref`). Rend { code, texte }.
  * `ref` (voir lireRef) : la base du point de départ du lot ; la base du lot ne peut pas la dépasser, sinon une session
  * « réparerait » la base au lieu du code et la porte comme la CI resteraient vertes. Une hausse de longueur (estLongueur) s'ajoute
- * au texte sans changer le code (L1308).
+ * au texte sans changer le code (L1308) : après un verdict vert, avant un refus (L1330).
  */
 export function appliquer(racine, mode, mesure = mesurer(racine), ref = null) {
   const { code, texte, vert } = decider(racine, mode, mesure, ref);
   const signal = mode === 'init' ? '' : aSurveiller(haussesDeLongueur(racine, mesure, ref));
-  const resultat = { code, texte: `${vert ? vert(signal !== '') : texte}${signal}` };
+  // L1330 : un refus se lit par la fin (verify --gate, la cause d'un run rouge) : le signal passe devant, la cause reste la dernière chose dite
+  const resultat = { code, texte: code ? `${signal.slice(1)}${signal && '\n'}${texte}` : `${vert ? vert(signal !== '') : texte}${signal}` };
   const exclus = exclusLocaux(racine);
   return exclus.length ? { ...resultat, texte: `${resultat.texte}\nAvertissement : .git/info/exclude n'est pas vide (${exclus.slice(0, 3).join(', ')}${exclus.length > 3 ? `, … ${exclus.length - 3} autre(s)` : ''}) ; il n'est pas versionné et ESLint, knip et jscpd ne le comparent pas au départ : ces chemins échappent peut-être à la mesure (docs/qualite.md).` } : resultat;
 }

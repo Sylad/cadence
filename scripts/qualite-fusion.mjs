@@ -1,14 +1,15 @@
 // La base du cliquet (qualite-baseline.json) fusionnée clé par clé avec celle de main, après le rebase d'un lot de cadence run.
 // Sans fusion, la porte rougit en « Qualité : mesure empire » : le lot a figé (--ecrire) un gain de main sur un fichier qu'il ne touche pas,
 // main y a ajouté une ligne en gardant sa valeur, et git garde la ligne du lot au rebase (docs/specs/base-cliquet-integration/fiche.yaml).
-// Choix : fusionner plutôt que re-mesurer — aucune mesure (ESLint, knip, jscpd : ~20 s) en plus de celle de la porte, un calcul sur trois fichiers JSON
-// et le diff du lot, qui couvre ces deux cas. Un fichier touché des deux côtés garde la valeur la plus basse : si la mesure la dépasse, la porte le dit.
+// Choix : fusionner plutôt que re-mesurer — la base sort d'un calcul sur trois fichiers JSON et le diff du lot, qui couvre ces deux cas ; la mesure entière
+// (ESLint, knip, jscpd : ~20 s) reste à la porte. Seules les longueurs des fichiers touchés sont mesurées (ESLint seul), pour dire leur hausse (L1330).
+// Un fichier touché des deux côtés garde la valeur la plus basse : si la mesure la dépasse, la porte le dit.
 // Lancé par cadence run avant chaque porte (run.regenerate de cadence.yaml) : node scripts/qualite-fusion.mjs --contre main. Recette : docs/qualite.md.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lotDeConfigQuiMonte } from './lot-de-config.mjs';
-import { aSurveiller, BASELINE, estLongueur, ligne, lireBase, lireRef, retardSurBranche, serialiser } from './qualite.mjs';
+import { aSurveiller, BASELINE, estLongueur, ligne, lireBase, lireRef, mesurerLongueurs, retardSurBranche, serialiser } from './qualite.mjs';
 
 /**
  * La base d'un lot (`lot`) fusionnée avec celle de main (`main`, la base au départ du lot : après un rebase, le sommet de main). Une clé mesure un fichier
@@ -23,6 +24,23 @@ export function fusionnerBases(lot, main, touche) {
     if (v) fusion[cle] = v;
   }
   return fusion;
+}
+
+/**
+ * Les longueurs que le lot a montées dans les fichiers du départ qu'il touche (un fichier neuf est jugé par la porte, qui connaît sa source) : la mesure
+ * au-dessus de la base fusionnée (`fusion`), comme à la porte (L1330). Sans mesure possible, c'est dit, avec ce que le lot a écrit dans sa base (`avant`).
+ */
+function longueursDuLot(racine, ref, { touches, avant, fusion }) {
+  const duDepart = new Set([...touches].filter((f) => ref.existe(f)));
+  const montees = (valeurs, base) => aSurveiller(Object.keys(valeurs)
+    .filter((c) => estLongueur(c) && valeurs[c] > (base[c] ?? 0) && duDepart.has(c.split('|')[1]))
+    .map((cle) => ({ cle, avant: base[cle] ?? 0, apres: valeurs[cle] })));
+  try {
+    const presents = [...duDepart].filter((f) => statSync(join(racine, f), { throwIfNoEntry: false })?.isFile());
+    return montees(mesurerLongueurs(racine, presents), fusion);
+  } catch (e) {
+    return `\nLongueurs non mesurées ici, la porte les mesure : ${e.message}${montees(avant, ref.base)}`;
+  }
 }
 
 /**
@@ -42,9 +60,7 @@ export function fusionner(racine, ref) {
   const texte = serialiser(fusion);
   if (readFileSync(fichier, 'utf8') !== texte) writeFileSync(fichier, texte);
   const detail = reprises.map((cle) => `\n${ligne({ cle, avant: avant[cle] ?? 0, apres: fusion[cle] ?? 0 })}`).join('');
-  // L1308 : une longueur que le lot a montée dans la base d'un fichier du départ se dit ; un fichier neuf est jugé par la porte, qui connaît sa source
-  const montees = Object.keys(avant).filter((c) => estLongueur(c) && avant[c] > (ref.base[c] ?? 0) && touches.has(c.split('|')[1]) && ref.existe(c.split('|')[1]));
-  const signal = aSurveiller(montees.map((cle) => ({ cle, avant: ref.base[cle] ?? 0, apres: avant[cle] })));
+  const signal = longueursDuLot(racine, ref, { touches, avant, fusion });
   return { code: 0, texte: `${BASELINE} fusionnée avec ${ref.nom} : ${reprises.length} clé(s) reprise(s) de sa base.${detail}${signal}` };
 }
 

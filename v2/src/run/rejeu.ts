@@ -92,8 +92,8 @@ function jouerCommande(c: string, e: Joueur, out: (l: string) => void, ms: numbe
 }
 
 /** Les commandes de la porte jusqu'à la première rouge (`p`), avec CADENCE_TEST_WORKERS selon la charge lue au départ (`workers`, dit en une ligne) et
- * un délai `ms` (celui de la part pleine) allongé d'autant que les workers sont réduits, 4 fois au plus (`delaiSelonWorkers`) ; `dites` : ce que l'analyse
- * d'une porte verte dit à relire (scripts/analyse.mjs) ; `excuses` : un rouge excusé ne vaut pas une suite verte, aucun verdict au sha (verify --gate). */
+ * un délai `ms` (celui de la part pleine) allongé d'autant que les workers sont réduits, 4 fois au plus (`delaiSelonWorkers`) ; `dites` : ce qu'une
+ * porte verte dit à relire (`lignesARelire`, scripts/analyse.mjs) ; `excuses` : un rouge excusé ne vaut pas une suite verte, aucun verdict au sha (verify --gate). */
 export function jouerCommandes<J extends Joueur>(cmds: string[], e: J, out: (l: string) => void, ms: number, o: OptionsCommandes<J> = {}): { p: Omit<Jouee, 'stdout'>; dites: string[]; excuses: string[] } {
   const dites: string[] = [], avant = e.sensibles_charge?.length ?? 0, workers = o.workers ?? workersDeLaMachine(process.env);
   const delai = delaiSelonWorkers(ms, workers);

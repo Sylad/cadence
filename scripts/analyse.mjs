@@ -13,7 +13,7 @@ import { AUCUN_FORMATEUR, avecFormateurs, DIRECTIVES_FORMAT, estFormateur, LECTE
 import { ecrireGels, gelerAuPremierPassage, LIGNE_GEL } from './formatage-gel.mjs';
 import { configChangee, differences, fichiersDifferents, lireSiPresent, planNatif } from './lot-de-config.mjs';
 import { refusDErreur, rejouerOutil } from './signal-porte.mjs';
-import { comparer, comparerMigration, creerLien, ligne, lireEslint, lireRef, neufsAuDessus, remontees, retardSurBranche, serialiser } from './qualite.mjs';
+import { comparer, comparerMigration, creerLien, haussesDuSignal, ligne, lireEslint, lireRef, neufsAuDessus, remontees, retardSurBranche, serialiser } from './qualite.mjs';
 import { gitSpawnSync } from './git-tampon.mjs';
 
 /** Le chemin de ce script : la porte de cadence run le lance par lui (`node <script> --contre <cible>`). */
@@ -487,8 +487,8 @@ export function etapeAnalyse(valeur, cible) {
 // Ce que l'analyse dit d'une porte VERTE et qui se relit : une base née dans le lot, une config changée par déclaration, la base du formatage gelée au
 // premier passage (L1070/t1). La porte de cadence run reprend ces lignes au journal et au détail de l'état integre, pas seulement la sortie d'une porte rouge.
 const A_RELIRE = ['analyse : ligne de base neuve : ', 'analyse : config changée : ', LIGNE_GEL];
-/** Les lignes à relire de la sortie d'une commande de porte (vide pour toute autre commande que l'analyse). */
-export const lignesARelire = (sortie) => sortie.split('\n').filter((l) => A_RELIRE.some((p) => l.startsWith(p)));
+/** Les lignes à relire de la sortie d'une commande de porte : celles de l'analyse, et une par hausse de longueur que le cliquet de ce dépôt signale (L1330). */
+export const lignesARelire = (sortie) => sortie.split('\n').flatMap((l, i, toutes) => (A_RELIRE.some((p) => l.startsWith(p)) ? [l] : haussesDuSignal(toutes, i)));
 
 const USAGE = 'usage : cadence analyse [--init | --ecrire | --migrer] [--contre <ref>] [--outil <nom>] (clé analyse: de cadence.yaml, docs/analyse.md)';
 

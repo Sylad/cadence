@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { appliquer, BASELINE, comparer, lireDirectives, lireEslint, lireJscpd, lireKnip, lireRef } from '../scripts/qualite.mjs';
+import { separer } from './cliquet-ci.js';
 import { cleanupTempDirs, mesurerHors, PAR_MESURE_QUALITE_MS, qualiteCli, tempDir } from './helpers.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
@@ -246,7 +247,7 @@ describe('L462 — parcours réel dans un dépôt jetable (vrais ESLint, knip, j
     writeFileSync(join(dir, 'src/gros.ts'), gros(500));
     const pire = await qualite(dir);
     expect(pire.status).toBe(1);
-    const [refus, signal] = pire.stderr.split('À surveiller');
+    const [refus, signal] = separer(pire.stderr);
     expect(refus).toContain('src/gros.ts|max-lines-per-function|total');
     expect(refus).not.toContain('src/gros.ts|max-lines|total');
     expect(signal).toContain('src/gros.ts|max-lines|total');

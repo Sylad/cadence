@@ -11,6 +11,8 @@ export function comparer(base: Mesure, courant: Mesure): { pires: { cle: string;
 export function serialiser(mesure: Mesure): string;
 export function lireBase(racine: string): Mesure;
 export function mesurer(racine: string): Mesure;
+/** Les longueurs des seuls `fichiers`, par ESLint seul. */
+export function mesurerLongueurs(racine: string, fichiers: string[]): Mesure;
 export type Ref = { nom: string; base: Mesure | null; existe?: (chemin: string) => boolean; contenu?: (chemin: string) => string | null; config?: (chemin: string) => string | null; fichiers?: () => string[]; touches?: () => string[]; commits?: () => { sha?: string; sujet: string; fichiers: string[]; lotsConfig?: Set<string> }[]; contenuA?: (commit: string, chemin: string) => string | null; nonCommites?: () => string[]; mesureA?: (commit: string) => Mesure; plage?: boolean; lotsConfig?: Set<string>; lotConfig?: string };
 export type Pire = { cle: string; avant: number; apres: number; note?: string };
 /** `lien(neuf)` : la source liée ou null ; `lien.proche(neuf)` : la source la plus proche même sous le seuil, avec la part des lignes du fichier neuf qui en viennent. */
@@ -30,3 +32,5 @@ export function ligne(p: Pire): string;
 export function estLongueur(cle: string): boolean;
 /** Le signal « À surveiller » des hausses de longueur parmi `hausses`, vide sans hausse. */
 export function aSurveiller(hausses: Pire[]): string;
+/** Les hausses du signal d'aSurveiller dont l'en-tête est `lignes[i]`, une ligne chacune ; [] si cette ligne n'en est pas un. */
+export function haussesDuSignal(lignes: string[], i: number): string[];

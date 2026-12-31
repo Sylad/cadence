@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { appliquer, aSurveiller, BASELINE, estLongueur, lireRef, serialiser, type Mesure } from '../scripts/qualite.mjs';
 import { fusionner } from '../scripts/qualite-fusion.mjs';
-import { jouer } from './cliquet-ci.js';
+import { jouer, separer } from './cliquet-ci.js';
 import { cleanupTempDirs, gitRepo, lancer, PAR_MESURE_QUALITE_MS, qualiteCli, tempDir } from './helpers.js';
 
 afterAll(cleanupTempDirs);
@@ -133,7 +133,7 @@ describe('L1308 — critère 2 : le reste refuse, un cas par sorte', () => {
         const d = depot();
         const r = d.juger({ ...mesure, [cle]: avant + 1 }, mode);
         expect(r.code, r.texte).toBe(1);
-        const [refus, signal = ''] = r.texte.split('À surveiller');
+        const [refus, signal] = separer(r.texte);
         expect(refus).toContain('1 mesure(s) empirent');
         expect(refus).toContain(`${cle} : ${avant} → ${avant + 1}`);
         expect(refus).not.toContain('max-len');
@@ -149,8 +149,8 @@ describe('L1308 — critère 2 : le reste refuse, un cas par sorte', () => {
     d.commit('feat(L1): base relevée', { [BASELINE]: serialiser(relevee) });
     const r = d.juger(relevee);
     expect(r.code).toBe(1);
-    expect(r.texte.split('À surveiller')[0]).toContain(`${COMPLEXE}|total : 20 → 25`);
-    expect(r.texte.split('À surveiller')[0]).not.toContain('max-len');
+    expect(separer(r.texte)[0]).toContain(`${COMPLEXE}|total : 20 → 25`);
+    expect(separer(r.texte)[0]).not.toContain('max-len');
   });
 });
 
@@ -177,7 +177,7 @@ describe('L1308 — relecture : le signal est dit quel que soit le verdict, et i
     config.commit('feat(L1): seuil', { 'knip.json': '{"entry":[]}\n' });
     for (const [r, cause] of [[migration, 'la migration empire'], [relevee.juger(mesure), 'remonte par rapport à'], [config.juger(mesure), 'knip.json']] as const) {
       expect(r.code, r.texte).toBe(1);
-      const [refus, signal] = r.texte.split('À surveiller');
+      const [refus, signal] = separer(r.texte);
       expect(refus).toContain(cause);
       expect(signal).toContain(`${LIGNE}|total : 1007 → 1011`);
     }
@@ -364,6 +364,6 @@ describe('L1308 — parcours réel dans un dépôt jetable (vrais ESLint, knip, 
     const refus = await qualiteCli(dir, ['--contre', 'main']);
     rmSync(join(dir, 'src/mort.ts'));
     expect(refus.status).toBe(1);
-    expect(refus.stderr.split('À surveiller')[0]).toContain('knip|src/mort.ts|files : 0 → 1');
+    expect(separer(refus.stderr)[0]).toContain('knip|src/mort.ts|files : 0 → 1');
   });
 });

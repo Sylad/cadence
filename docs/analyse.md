@@ -215,7 +215,7 @@ the line. Two ways, both
 printed by the gate (« analyse : ligne de base neuve : tsc (.cadence/analyse/tsc.json) — … ») and both kept by
 `cadence run` when the gate is green: the line goes to the run's log, once, and to the detail of the `integre` state
 (« … — à relire »), on the run's last line and in its state file — a run that adopts a tool never ends as a plain
-`integre`:
+`integre` (cadence's own ratchet uses the same way for a longer line or file, [qualite.md](qualite.md#length-is-reported-not-refused)):
 
 - **A declared adoption, in an ordinary lot.** A commit of the lot carries, on a line of its message,
   `Analyse-adoption: <name>[, <name>…]`. The gate accepts for each named tool an entry of `analyse:` that did not exist at

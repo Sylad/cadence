@@ -76,3 +76,9 @@ export function jouer(dir: string, verts: string[] | 'panne', mesure: Record<str
 /** Le vrai cliquet contre une référence donnée, hors workflow : ce qu'aurait rendu l'étape d'avant (r0 : github.event.before, ou HEAD~1). */
 export const contre = (dir: string, ref: string, mesure: Record<string, number>) =>
   spawnSync('node', [lanceur, '--contre', ref], { cwd: dir, encoding: 'utf8', env: { ...process.env, QUALITE_TEST_MESURE: JSON.stringify(mesure) } }).status;
+
+/** Le texte du cliquet en deux : le verdict, puis le bloc « À surveiller » (en-tête et hausses de longueur), écrit avant un refus et après un vert (L1330) ; '' sans signal. */
+export function separer(texte: string): [string, string] {
+  const signal = /^À surveiller : .*(?:\n {2}.*)*\n?/m.exec(texte)?.[0] ?? '';
+  return [texte.replace(signal, ''), signal];
+}

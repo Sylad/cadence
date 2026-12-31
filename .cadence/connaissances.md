@@ -42,3 +42,4 @@
 - Une porte verte de `cadence run` ne reprend au journal que les préfixes de `A_RELIRE` dans `scripts/analyse.mjs:489`. (L1308, 2026-12-31)
 - `budget-geste-nominal-l1268.test.ts` rejoue tout `budget.test.ts` avec un budget, une version ou un plan avancés ; un cas ajouté à ce dernier doit rester vrai après une publication. (L1312, 2026-12-31)
 - Git partage la copie privée des contrats entre les worktrees du même clone via `--git-common-dir`. (L1322, 2026-12-31)
+- un `TMPDIR` sous le dépôt fait reconnaître le dépôt parent au test « sans git » de L1307. `GIT_CEILING_DIRECTORIES="$TMPDIR"` rétablit son isolation. (L1328, 2026-12-31)

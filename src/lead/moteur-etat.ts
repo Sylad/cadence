@@ -48,6 +48,8 @@ export interface Lance {
   enIntegration?: { pid: number; start?: string };
   /** L1109 : l'intégration attend la fin d'une porte jouée en place dans le dépôt, ou (L1112) le push d'une release qui le gèle (qui, dit une fois au salon). */
   attentePorte?: string;
+  /** L1325 : le report a montré des cas d'éval à jouer pendant un mur de quota : le lot n'est pas reporté de nouveau avant la fin du mur. */
+  attendEvals?: boolean;
   /**
    * L1104 : la revue de ce lancement est non conforme, sa correction est en tête du moteur (moteur-corrections.ts) depuis `a` — `n` : n° du non
    * conforme du jour ; `refaire` : le code n'a pas pu être reporté, la correction refait le lot depuis la branche courante ; `fichier` : la revue ;

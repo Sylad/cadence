@@ -10,6 +10,8 @@ import { fichierRevue, verrouDe, type LancerRevue } from '../src/lead/moteur-rev
 import { rendu, type Cli } from '../src/lead/moteur-integration.js';
 import { releaseLock, takeLock } from '../src/porte/lock.js';
 import { GEL_TTL_MS, poserGel } from '../src/repo/gel-release.js';
+import { sharedStateDir } from '../src/session/state.js';
+import { writeRun } from './creneaux-libres-commun-l598.js';
 import { tempDir, testPackage } from './helpers.js';
 
 // L1167/t4 (D-66) : avec lead.salon: on, le moteur intègre une revue conforme — commits de la branche du run reportés sur main, tests ciblés,
@@ -552,7 +554,7 @@ describe('L1112 — le moteur attend le gel d\'une release avant d\'intégrer', 
 
 // L1325 (revue de L1250, DÉFAUT 1) : une revue jouée à la main (`cadence moteur revoir`), puis un run bute sur la limite hebdo : le verdict déjà
 // écrit attendait la fin du mur (7 j au plus). Sources réelles : l'en-tête du fichier de revue est celui de .cadence/revues/cadence-L1250.md
-// (30-12-2026 20:03 ; seuls projet, lot et sha changent), le mur celui de la preuve de cette revue (`quota` de `etat`, 2026-12-21T08:00).
+// (30-12-2026 20:03 ; seuls projet, lot, ref et sha changent), le mur celui de la preuve de cette revue (`quota` de `etat`, 2026-12-21T08:00).
 describe('L1325 — un verdict déjà écrit est rendu et intégré sans place de revue (mur de quota, places prises)', () => {
   const MUR = '2026-12-21T08:00:00.000Z';
   const LIGNE_MUR = "quota : aucun lancement jusqu'à 08:00 UTC le 2026-12-21 (run q sur m1 attend la remise à zéro)";
@@ -628,5 +630,95 @@ describe('L1325 — un verdict déjà écrit est rendu et intégré sans place d
     expect(passe(p, { lancerRevue: jamais }).join('\n')).not.toMatch(/revue lancée|REVUE/);
     const fichier = ecrite(depot, sha, 'VERDICT: conforme');
     expect(passe(p, { lancerRevue: jamais })).toContain(`REVUE alpha:L1 : conforme → ${fichier}`);
+  });
+
+  // relecture de L1325 : `cadence eval` est facturé ; jouée pendant le mur elle rend 3 (non jugée, L1287) et le lot montait au lead sans retour.
+  /** Dépôt à la clé `evals` (forme de test/moteur-corrections-l1104.test.ts), le lot touche un skill ; `cadence eval` compté, vert hors du mur. */
+  const avecEvals = async (): Promise<{ p: string; depot: string; avant: string; appels: string[]; bouchon: (code: number) => Cli }> => {
+    const { p, depot } = await parent();
+    appendFileSync(join(depot, 'cadence.yaml'), 'evals:\n  - { paths: ["*.skill.md"], cases: [cas-un] }\n');
+    mkdirSync(join(depot, 'evals', 'cas-un'), { recursive: true });
+    writeFileSync(join(depot, 'evals', 'cas-un', 'prompt.md'), 'question\n');
+    g(depot, 'add', '-A');
+    g(depot, 'commit', '-qm', 'chore: evals');
+    ecrite(depot, brancheDuRun(depot, 'a.skill.md', 'skill\n'), 'VERDICT: conforme');
+    fini(depot);
+    const appels: string[] = [];
+    const bouchon = (code: number): Cli => (bin, args, cwd, e) => {
+      if (bin !== 'cadence' || args[0] !== 'eval') return cli(bin, args, cwd, e);
+      appels.push(args.join(' '));
+      if (code !== 0) return { code, sortie: 'L1 : cas-un non jugée(s) (limite d\'usage)' };
+      const f = join(sharedStateDir(cwd), 'evals-lots.json');
+      mkdirSync(join(f, '..'), { recursive: true });
+      writeFileSync(f, JSON.stringify([{ case: 'cas-un', lot: 'L1', sha: g(cwd, 'rev-parse', 'HEAD'), code: 0, score: 1, date: plus(8).toISOString(), dir: 'evals/results/x' }]));
+      return { code: 0, sortie: '' };
+    };
+    return { p, depot, avant: g(depot, 'rev-parse', 'HEAD'), appels, bouchon };
+  };
+  /** Un test ciblé en plus sur la branche du run (l'intégration appelle `cadence verify` avant l'éval), le verdict écrit à sa tête. */
+  const avecTest = (depot: string): void => {
+    const wt = join(tempDir(), 'w');
+    g(depot, 'worktree', 'add', '-q', '--force', wt, 'cadence/run-r-alpha');
+    writeFileSync(join(wt, 'x.test.ts'), 'vert\n');
+    g(wt, 'add', 'x.test.ts');
+    g(wt, 'commit', '-qm', 'test(L1): x');
+    ecrite(depot, g(wt, 'rev-parse', 'HEAD'), 'VERDICT: conforme');
+  };
+  const ATTENTE = "ATTENTE alpha:L1 : cas d'éval du lot à jouer, quota : aucun lancement jusqu'à 08:00 UTC le 2026-12-21 — intégré au passage qui suit";
+  const gestes = (l: string[]): string[] => l.filter((x) => /^(REVUE|ATTENTE|INTÉGRÉ|SUITE)/.test(x)).map((x) => x.replace(/^(REVUE|INTÉGRÉ) (\S+) .*$/, '$1 $2'));
+
+  it('mur, cas d\'éval exigés : verdict rendu, aucune éval jouée, main intacte, ATTENTE dite une fois ; mur levé : éval jouée, INTÉGRÉ', async () => {
+    const { p, depot, avant, appels, bouchon } = await avecEvals();
+    mur(p, MUR);
+    expect(gestes(passe(p, { lancerRevue: jamais, cli: bouchon(3) }))).toEqual(['REVUE alpha:L1', ATTENTE]);
+    const joues: string[] = [];
+    const espion: Cli = (bin, args, cwd, e) => { joues.push(`${bin} ${args[0]}`); return bouchon(3)(bin, args, cwd, e); };
+    expect(gestes(passe(p, { lancerRevue: jamais, cli: espion }))).toEqual([]);
+    expect(joues).toEqual([]); // le lot attend sans être reporté de nouveau à chaque passage
+    expect([appels, g(depot, 'rev-parse', 'HEAD'), g(depot, 'status', '--porcelain', '--untracked-files=no')]).toEqual([[], avant, '']);
+    expect(lireEtat(home).lances[0]!.integration).toBeUndefined();
+    mur(p, null);
+    expect(gestes(passe(p, { lancerRevue: jamais, cli: bouchon(0) }))).toEqual(['INTÉGRÉ alpha:L1']);
+    expect(appels).toEqual(['eval L1']);
+    expect(statut(depot)).toBe('done');
+    expect(lireEtat(home).lances[0]).not.toHaveProperty('attendEvals');
+    expect(lireEtat(home).lances[0]).not.toHaveProperty('attentePorte');
+  });
+
+  it('mur, cas d\'éval exigés, un commit venu pendant les tests ciblés : commits du lot annulés par revert, SUITE au lead (un nouveau report les sauterait)', async () => {
+    const { p, depot, appels, bouchon } = await avecEvals();
+    avecTest(depot);
+    mur(p, MUR);
+    const l = passe(p, { lancerRevue: jamais, cli: (bin, args, cwd, e) => {
+      const r = bouchon(3)(bin, args, cwd, e);
+      if (args[0] === 'verify') g(depot, 'commit', '-q', '--allow-empty', '-m', 'plan: du lead');
+      return r;
+    } });
+    expect(l.find((x) => x.startsWith('SUITE')), l.join('\n')).toMatch(/^SUITE alpha:L1 au lead : cas d'éval non joués \(quota : aucun lancement jusqu'à 08:00 UTC le 2026-12-21\) ; commits du lot annulés par revert/);
+    expect(appels).toEqual([]);
+    expect(existsSync(join(depot, 'a.skill.md'))).toBe(false);
+  });
+
+  it('le mur est relu quand l\'éval va être jouée : levé pendant les tests ciblés, elle est jouée ; apparu au registre pendant eux, le lot attend', async () => {
+    const leve = await avecEvals();
+    mur(leve.p, MUR);
+    expect(gestes(passe(leve.p, { lancerRevue: jamais, cli: leve.bouchon(0), horloge: new Date('2026-12-21T08:01:00Z') }))).toEqual(['REVUE alpha:L1', 'INTÉGRÉ alpha:L1']);
+    expect(leve.appels).toEqual(['eval L1']);
+
+    const { p, depot, avant, appels, bouchon } = await avecEvals();
+    avecTest(depot);
+    const yaml = join(p, 'cadence.yaml');
+    writeFileSync(yaml, readFileSync(yaml, 'utf8').replace("etat: 'cat etat.json'", 'etat: registre'));
+    // l'état d'un run en attente du quota : la forme de test/moteur-quota-l1250.test.ts (celle que v2/src/run/run.ts écrit)
+    const l = passe(p, { lancerRevue: jamais, cli: (bin, args, cwd, e) => {
+      const r = bouchon(3)(bin, args, cwd, e);
+      if (args[0] === 'verify') {
+        writeRun(home, p, 'q', { lot: 'L9', pid: process.pid });
+        writeFileSync(join(p, 'proj-q.json'), JSON.stringify({ id: 'q', repo: join(p, 'z'), etat: 'quota', lot: 'L9', quota: { limite: 'hebdo', reprise: MUR } }));
+      }
+      return r;
+    } });
+    expect(gestes(l), l.join('\n')).toEqual(['REVUE alpha:L1', ATTENTE]);
+    expect([appels, g(depot, 'rev-parse', 'HEAD')]).toEqual([[], avant]);
   });
 });

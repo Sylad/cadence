@@ -17,7 +17,7 @@ import { dirDe, nommerRuns, recupererFinis, reprendreLancements, REFUS_MAX } fro
 import { lancerDetache, revues, type LancerRevue } from './moteur-revues.js';
 import { integrations, type Cli } from './moteur-integration.js';
 import { apresCorrection, correctionEnAttente, correctionEnTete, type Correction } from './moteur-corrections.js';
-import { murEnVigueur, murRelu, noterMur, raisonDeRuns, raisonDuMur } from './moteur-quota.js';
+import { murEnVigueur, murRelu, noterMur, raisonDeRuns, raisonDuMur, type Mur } from './moteur-quota.js';
 import { gitRoot } from '../git.js';
 import { dirname, resolve } from 'node:path';
 import {
@@ -467,7 +467,9 @@ export function passage(
     if (cfg.revues > 0 && readLeadSalon(parent) === 'on') {
       revues({ ...p, places: murEnVigueur(vues, p) ? 0 : cfg.revues, dirDe: (projet) => dirDe(p, projet), lancer: o.lancerRevue ?? lancerDetache });
       // L1167/t4 : une revue conforme est intégrée (report, tests ciblés, raf review + done, commit du plan) ; au salon, INTÉGRÉ ou SUITE
-      if (integrations({ ...p, dirDe: (projet) => dirDe(p, projet), cli: o.cli, corrige: cfg.machines.some((m) => m.corriger) }) > 0) {
+      // L1325 : le mur est relu quand une éval (facturée) va être jouée, les tests ciblés ont pu tenir des minutes
+      const murCourant = (): Mur | null => murEnVigueur(vues, { now: o.horloge(), etat: p.etat }) ?? murRelu(cfg, o.home, o.horloge());
+      if (integrations({ ...p, murCourant, dirDe: (projet) => dirDe(p, projet), cli: o.cli, corrige: cfg.machines.some((m) => m.corriger) }) > 0) {
         // les tests ciblés ont pu tenir des minutes : l'heure, le plan et les places sont relus avant tout lancement
         p.now = o.horloge();
         p.entries = leadTourEntries(parent, today, undefined, o.depth);

@@ -15,7 +15,7 @@ import { enGraceNonVus, etatMachine, type EtatMachine } from './moteur-machines.
 export const raisonDeRuns = (r: string): boolean => / runs vivants ≥ plafond |^runs vivants non comptés/.test(r);
 
 /** Un run qui attend le quota, et la machine qui le montre. */
-interface Mur {
+export interface Mur {
   /** L'heure de remise à zéro la plus tardive parmi les runs qui attendent (ISO). */
   jusqua: string;
   run?: string;

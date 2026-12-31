@@ -25,6 +25,7 @@ import { lotWork } from '../plan/audit.js';
 import { bancDu } from '../plan/banc-preuve.js';
 import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
 import { reporterCommits } from './moteur-conflits.js';
+import { raisonDuMur, type Mur } from './moteur-quota.js';
 import { cleLot, ecrireEtat, journaliser, jourLocal, lireJournal, porteurIci, type EtatMoteur, type Lance } from './moteur-etat.js';
 import { GIT_MAX_BUFFER } from '../../scripts/git-tampon.mjs';
 
@@ -59,6 +60,8 @@ interface SuiviIntegrations {
   cli?: Cli;
   /** L1104 : une machine du moteur déclare-t-elle `corriger` ? Sans elle, une revue non conforme monte au lead. */
   corrige?: boolean;
+  /** L1325 : le mur de quota au moment de l'appel ; pendant le mur, un lot dont des cas d'éval sont à jouer attend. */
+  murCourant: () => Mur | null;
 }
 
 /** L1104 : au 3e non conforme du jour d'un lot, plus de correction automatique : SUITE au lead. */
@@ -100,24 +103,28 @@ export function integrations(p: SuiviIntegrations): number {
 /**
  * Ce que le lot attend dans `depot`, ou null. L1109 : une porte jouée en place (`verify.inPlace: true`) lit l'arbre principal du dépôt ; le report
  * y déplacerait HEAD (la garde laisse passer les commits d'un programme) et la rendrait non probante. L1112 : `cadence release` gèle le projet
- * (src/repo/gel-release.ts) jusqu'au push de son tag ; un report rendrait non probante la porte du commit de version.
+ * (src/repo/gel-release.ts) jusqu'au push de son tag ; un report rendrait non probante la porte du commit de version. L1325 : un lot dont le
+ * report a montré des cas d'éval à jouer (`attendEvals`) attend la fin du mur de quota, `cadence eval` est facturé.
  */
-function obstacle(p: SuiviIntegrations, depot: string): { qui: string; ligne: string } | null {
+function obstacle(p: SuiviIntegrations, l: Lance, depot: string): { qui: string; ligne: string } | null {
   const h = gateInPlace(depot);
   if (h) {
     const qui = `${h.label} (pid ${h.pid}, depuis ${h.since})`;
     return { qui, ligne: `une porte joue en place dans ${depot} (${qui}) — intégré au passage qui suit sa fin` };
   }
   const g = gelActif(depot, p.horloge());
-  if (!g) return null;
+  if (!g) {
+    const mur = l.attendEvals ? p.murCourant() : null;
+    return mur && { qui: `quota ${mur.jusqua}`, ligne: `cas d'éval du lot à jouer, ${raisonDuMur(mur, p.horloge())} — intégré au passage qui suit` };
+  }
   if (!g.gel) return { qui: `gel à la main ${g.fichier}`, ligne: `${gelTexte(null)} (${g.fichier}) gèle ${depot} — intégré au passage qui suit son retrait` };
   const qui = `${g.gel.label} (pid ${g.gel.pid}, depuis ${g.gel.since})`;
   return { qui, ligne: `${gelTexte(g.gel)} gèle ${depot} — intégré au passage qui suit le push du tag v${g.gel.version} (gel : ${g.fichier}, à retirer si la release est abandonnée)` };
 }
 
-/** Le lot attend le passage suivant, sans geste ; l'attente est dite une fois par porte ou par gel. */
+/** Le lot attend le passage suivant, sans geste ; l'attente est dite une fois par porte, par gel ou par mur. */
 function attente(p: SuiviIntegrations, l: Lance, depot: string): boolean {
-  const o = obstacle(p, depot);
+  const o = obstacle(p, l, depot);
   if (!o) {
     if (l.attentePorte) {
       delete l.attentePorte;
@@ -154,10 +161,22 @@ function integrer(p: SuiviIntegrations, l: Lance): void {
   const depot = l.depot ?? gitRoot(p.dirDe(l.projet)) ?? p.dirDe(l.projet);
   // marquée en cours avant tout geste : un passage tué pendant le report laisse la marque au suivant
   l.enIntegration = porteurIci();
+  delete l.attendEvals;
   ecrireEtat(p.home, p.etat);
   const verdict = conforme(l.revue!.verdict!) ? 'conforme' : 'non conforme';
-  const r = reporter({ depot, lot: l.lot, sha: l.revue!.sha!, fichier: l.revue!.fichier, env: p.env, cli: p.cli ?? cliPaquet, verdict });
+  const r = reporter({ depot, lot: l.lot, sha: l.revue!.sha!, fichier: l.revue!.fichier, env: p.env, cli: p.cli ?? cliPaquet, verdict,
+    mur: () => {
+      const mur = p.murCourant();
+      return mur && raisonDuMur(mur, p.horloge());
+    } });
   delete l.enIntegration;
+  if ('attendEvals' in r) {
+    // L1325 : la branche est à son état d'avant et rien n'est noté : le lot est repris au passage qui suit la fin du mur
+    l.attendEvals = true;
+    ecrireEtat(p.home, p.etat);
+    attente(p, l, depot);
+    return;
+  }
   if (verdict === 'conforme' || 'suite' in r) return noter(p, l, r);
   corriger(p, l, r);
 }
@@ -211,6 +230,9 @@ interface Report {
   depot: string; lot: string; sha: string; fichier: string; env: NodeJS.ProcessEnv; cli: Cli; plan?: string;
   /** L1104 : la revue reportée ; « non conforme » : pas de raf done, et un report impossible (conflit, test rouge) laisse le lot à refaire. */
   verdict: 'conforme' | 'non conforme';
+  /** L1325 : la raison du mur de quota en vigueur à l'appel, null sans mur ; `evalsRetenues` : elle a retenu une éval de ce report. */
+  mur: () => string | null;
+  evalsRetenues?: boolean;
 }
 /** `refaire` (non conforme) : le code n'est pas sur la branche courante, la correction refait le lot depuis elle. */
 type Issue = { sha: string; dit: string; refaire?: boolean } | { suite: string; sha?: string };
@@ -233,7 +255,7 @@ export function statutAuPlan(plan: Plan, ref: string): string | undefined {
  * Refusé avant tout geste : HEAD détachée, plan non commité, lot déjà done, arbre suivi modifié. Au premier écueil, seuls les commits de
  * l'intégration sont annulés (`annuler`) et la cause est rendue.
  */
-function reporter(r: Report): Issue {
+function reporter(r: Report): Issue | { attendEvals: true } {
   const { depot, sha } = r;
   const branche = currentBranch(depot);
   if (!branche) return { suite: `${depot} en HEAD détachée : rien reporté` };
@@ -269,7 +291,17 @@ function reporter(r: Report): Issue {
   if (r.verdict === 'non conforme') return avecConflits(reportNonConforme(r, { branche, base, avant, tete, n }), regles);
   const suite = apresReport(r, branche, base, tete);
   if (typeof suite !== 'string') return avecConflits(issueReportee(suite, `${n} commit(s) reporté(s) sur ${branche}`), regles);
-  return { suite: `${suite} ; ${annuler(r, branche, avant, tete).dit}` };
+  return issueAnnulee(r, suite, { branche, avant, tete });
+}
+
+/**
+ * Les commits du lot annulés après `suite` : elle monte au lead ; L1325 : une éval retenue par le mur fait attendre le lot, seulement si la branche
+ * est rendue à `avant` (des commits annulés par revert seraient sautés par le report suivant, `--cherry-pick`).
+ */
+function issueAnnulee(r: Report, suite: string, o: { branche: string; avant: string; tete: string }): { suite: string } | { attendEvals: true } {
+  const annule = annuler(r, o.branche, o.avant, o.tete);
+  if (r.evalsRetenues && tryGit(r.depot, ['rev-parse', 'HEAD']) === o.avant) return { attendEvals: true };
+  return { suite: `${suite} ; ${annule.dit}` };
 }
 
 /** Revue 1 de L1104 : l'issue d'un report dont le code est resté sur la branche dit les conflits que le résolveur du projet a réglés. */
@@ -351,7 +383,7 @@ function testsCibles(r: Report, base: string, tete: string): { rouge?: string; d
 
 /**
  * L1104 : les cas d'éval du plugin que le lot touche (clé `evals` du dépôt) sans verdict vert pour le contenu de la tête sont joués (`cadence eval
- * <lot>`, facturé) avant raf done, qui les exige ; rend pourquoi le lot ne peut pas être clos, null quand rien ne manque.
+ * <lot>`, facturé ; jamais pendant un mur de quota, L1325) avant raf done, qui les exige ; rend pourquoi le lot ne peut pas être clos, null quand rien ne manque.
  */
 function evalsExigees(r: Report, base: string): string | null {
   let entries: ReturnType<typeof readEvalEntries>;
@@ -371,6 +403,11 @@ function evalsExigees(r: Report, base: string): string | null {
   }
   const fichiers = [...new Set([...(tryGit(r.depot, ['-c', 'core.quotepath=off', 'diff', '--name-only', base, r.sha]) ?? '').split('\n').filter(Boolean), ...duLot])];
   if (!evalRefusal(r.depot, entries, id, fichiers)) return null;
+  const mur = r.mur();
+  if (mur) {
+    r.evalsRetenues = true;
+    return `cas d'éval non joués (${mur})`;
+  }
   const e = r.cli('cadence', ['eval', id], r.depot, r.env);
   if (e.code !== 0) return `cas d'éval ${raisonEval(e)} (${derniere(e.sortie)})`;
   // relu après le jeu : un cas joué vert mais sur un autre contenu (fichier changé pendant) n'est pas un verdict pour la tête

@@ -271,7 +271,10 @@ Before `raf done`, the integration of a compliant review plays the plugin eval c
 on the branch**, as `raf done` reads them (a first pass already carried over included), not only the commits just carried (the `evals` key of the
 repository's `cadence.yaml`) and that have no green verdict for the head: `cadence eval <lot>` (billed, about 1 min per case; nothing is played
 when every case is green or none is touched; a red case graded by a model is compared with the lot's starting point, L1309). Not judged (exit 3,
-L1287) reads `cas d'éval non jugée (…)`. Red, killed after 20 min, or still without a green verdict for the head afterwards: the commits are
+L1287) reads `cas d'éval non jugée (…)`. During a [quota wall](#quota-wall-l1250-issue-95) they are not played (L1325): the commits are undone, the
+lot waits for the end of the wall (`ATTENTE alpha:L12 : cas d'éval du lot à jouer, quota : aucun lancement jusqu'à 08:00 UTC le 2026-12-21 — intégré
+au passage qui suit`, said once per wall) and the first pass after it integrates it; when another commit landed during the targeted tests, the
+commits are undone by revert and the lead gets a `SUITE` instead (`cas d'éval non joués (quota : …)`). Red, killed after 20 min, or still without a green verdict for the head afterwards: the commits are
 undone and `SUITE alpha:L12 au lead : cas d'éval rouges ou non joués (…)`.
 
 ## Lot that cites the bench, banc dû (L1136)
@@ -296,7 +299,7 @@ for 2 places.
   lot is not finished. A run killed while it waits is no longer shown: its lot is finished after `grace`, as before.
 - **No launch during the wall.** While a run seen on any machine waits for a time still to come, the pass launches nothing,
   on any machine (the limit is the account's), and starts no review (a verdict already written is still handed back and integrated,
-  L1325): each machine with a free place prints
+  L1325, unless [eval cases](#required-eval-cases-l1104) are to be played: that lot waits): each machine with a free place prints
   `machine dark : 0/1 places prises — libre, quota : aucun lancement jusqu'à 12:50 UTC` (the latest time among the waiting runs,
   with ` le 2026-12-21` when it is another UTC day). It is a valid reason, never a hole. The journal gets one `quota` event when
   the wall appears or its time changes (`machine`, `run`, `cause`), not one per pass. With an `etat: registre` machine, the

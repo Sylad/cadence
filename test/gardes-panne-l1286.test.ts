@@ -19,7 +19,8 @@ const garde = (cle: string): Hook => {
 function verdict(h: Hook, corps: string | null, input = '{}', attente = 2000): { refuse: boolean; stdout: string } {
   const bin = tempDir();
   if (corps !== null) {
-    writeFileSync(join(bin, 'cadence'), `#!/bin/sh\n${corps}\n`);
+    // ulimit -t 1 : le faux programme se borne seul (1 s de calcul), car le délai ci-dessous ne tue que sh et laisse son fils.
+    writeFileSync(join(bin, 'cadence'), `#!/bin/sh\nulimit -t 1\n${corps}\n`);
     chmodSync(join(bin, 'cadence'), 0o755);
   }
   const r = spawnSync('/bin/sh', ['-c', h.command], { input, encoding: 'utf8', timeout: attente, env: { PATH: bin } });
@@ -35,6 +36,20 @@ describe('L1286 — hooks/hooks.json : la panne d\'une garde', () => {
     expect(verdict(h, 'exit 0').refuse).toBe(false);
     expect(verdict(h, null)).toEqual({ refuse: false, stdout: '' });
     expect(h.timeout).toBe(30);
+  });
+
+  // Le délai de spawnSync tue sh, pas le faux cadence qu'il a lancé : sans borne propre, chaque passage laissait 5 boucles à 100 % d'un cœur.
+  it('le faux cadence d\'une garde trop lente se borne seul : il s\'arrête après que le délai a tué sh', async () => {
+    const pid = join(tempDir(), 'pid');
+    expect(verdict(garde('Bash pipe'), `echo $$ >'${pid}'\nwhile :; do :; done`, '{}', 300).refuse).toBe(true);
+    const faux = Number(readFileSync(pid, 'utf8'));
+    const vivant = () => { try { return process.kill(faux, 0); } catch { return false; } };
+    try {
+      for (let i = 0; i < 400 && vivant(); i++) await new Promise((r) => setTimeout(r, 50));
+      expect(vivant(), `le faux cadence (pid ${faux}) tourne encore 20 s après le délai`).toBe(false);
+    } finally {
+      if (vivant()) process.kill(faux, 'SIGKILL');
+    }
   });
 
   it('les rappels ne bloquent jamais : aucun onFailure, code 0 quand cadence plante', () => {

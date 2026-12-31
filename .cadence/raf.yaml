@@ -9097,11 +9097,14 @@ lots:
     finished: 2026-12-31
   - id: L1345
     title: "Lot à part de l'arbitrage de L1331 (.cadence/revues/cadence-L1331.md) : reprendre les 1 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
-    status: todo
+    status: done
     estimate: 0.3
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1331.md" }
+    review: { date: 2026-12-31, verdict: "conforme : revue auto c380408e5c27ac6a1f85328efeb7d7eb9439f5de (.cadence/revues/cadence-L1345.md), reporté sur main f397d0f43", commit: f397d0f43d1c7e070a615315ec1b33f5828961fc, time: "19:27", instant: "2026-12-31T18:27:56.191Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1346
     title: "Un run dit lui-même les lots qu'il porte (cadence run --lot L1 --avec L2,L3) : état du run, tirage, garde de commit et listes (D-149, D-140)"
     status: done

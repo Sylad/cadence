@@ -8659,9 +8659,12 @@ lots:
     created: 2026-12-30
   - id: L1307
     title: "Correction après relecture : la session qui a écrit le lot reprend avec la revue (cadence run --reponse), au lieu d'une session neuve qui relit tout"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-30
+    review: { date: 2026-12-31, verdict: "conforme : revue auto ddad90902c8551aaf6f76f4c5d6814b45266cefb (.cadence/revues/cadence-L1307.md), reporté sur main d483ad8be", commit: d483ad8beba67d95d08c1868bff67274d10e62aa, time: "09:26", instant: "2026-12-31T08:26:16.905Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1308
     title: "Qualité : la longueur d'une ligne ou d'un fichier est signalée, elle ne refuse plus un lot (porte, intégration, CI) ; restent bloquants le code mort, les doublons et la complexité"
     status: todo

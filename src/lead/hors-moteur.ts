@@ -1,6 +1,6 @@
 // Les lots que le moteur ne tire pas, et pourquoi (L1081, L1303) : `horsMoteur` pour ce que dit le plan, `lotsHorsMoteur` pour la ligne de
 // `cadence suivant`, `retenuParLeMoteur` pour `raf todo`. Avant L1303 (ticket #105), un lot prêt que le moteur retenait n'était dit nulle part.
-import { basename, dirname, relative, resolve, sep } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { gitRoot } from '../git.js';
 import { planLoader } from '../plan/plan-config.js';
 import type { Lot } from '../plan/plan-types.js';
@@ -10,7 +10,7 @@ import { lireRunsVus } from './finis-vus.js';
 import type { TourEntry } from './lead.js';
 import { permise, trouverMoteur, type ConfigMoteur } from './moteur-config.js';
 import { correctionEnAttente } from './moteur-corrections.js';
-import { cleLot, lireEtat, type EtatMoteur, type Lance } from './moteur-etat.js';
+import { cleLot, lireEtat, nomAuMoteur, type EtatMoteur, type Lance } from './moteur-etat.js';
 import { REFUS_MAX } from './moteur-suivi.js';
 import type { Ailleurs } from './suivant-runs.js';
 import { drawFilter } from './tirage.js';
@@ -32,12 +32,6 @@ export interface LotHorsMoteur {
 const heure = (a: string): string => `${a.slice(0, 10)} ${a.slice(11, 16)} UTC`;
 const reprendre = (cle: string): string => `cadence moteur oublier ${cle} pour le reprendre`;
 
-/**
- * Le nom que le moteur donne au projet de `dir`, celui de ses clés : son chemin depuis le dossier où il passe. Pas le nom du tour, qui dépend du
- * dossier d'où `cadence suivant` part, ni la fin du chemin : `app` et `parent/app` se confondraient.
- */
-const nomAuMoteur = (dossier: string, dir: string): string => relative(dossier, resolve(dir)).split(sep).join('/') || basename(dossier);
-
 /** Le dossier d'où partent ces noms : celui du dernier passage ; état d'avant, celui de la clé `moteur:` au-dessus de `dir` ; inconnu : null. */
 function dossierDuMoteur(etat: EtatMoteur, dir: string): string | null {
   if (etat.dossier) return etat.dossier;
@@ -49,12 +43,12 @@ function dossierDuMoteur(etat: EtatMoteur, dir: string): string | null {
   }
 }
 
-/** Le dernier lancement du lot par le moteur (une correction en est un autre). */
-const dernier = (etat: EtatMoteur, cle: string): Lance | undefined => etat.lances.filter((l) => cleLot(l.projet, l.lot) === cle).at(-1);
+/** Le dernier lancement par le moteur sous ce nom (une correction en est un autre), dans le dépôt `racine` quand il note le sien. */
+const dernier = (etat: EtatMoteur, cle: string, racine: string): Lance | undefined =>
+  etat.lances.filter((l) => cleLot(l.projet, l.lot) === cle && (!l.depot || resolve(l.depot) === racine)).at(-1);
 
 /** Ce que l'état du moteur retient d'un lot fini ou refusé, ou null ; un lancement qui court encore ou dont la correction attend sera suivi d'effet. */
-function retenue(etat: EtatMoteur, cle: string): string | null {
-  const l = dernier(etat, cle);
+function retenue(etat: EtatMoteur, cle: string, l: Lance | undefined): string | null {
   if (l?.fini) {
     const sha = l.integration?.sha;
     return `lancé sur ${l.machine} le ${heure(l.a)}, run fini${sha ? ` et intégré (${sha.slice(0, 9)})` : ', à intégrer'} — ${reprendre(cle)}`;
@@ -89,21 +83,27 @@ function desRuns(v: Vu, cle: string): string | null {
   return v.incertains.get(cle) ?? null;
 }
 
-/** `tourne` : un run du lot est en cours, ici ou sur une machine. */
-function raisonDe(v: Vu, projet: string, lot: Lot, o: { reglage: string | null; tourne: boolean }): string | null {
-  const cle = cleLot(projet, lot.id);
-  const l = dernier(v.etat, cle);
-  if (l && correctionEnAttente(v.etat, l)) return null;
-  // un run du lot tourne (correction, relance, à la main) : ni ce que l'état retient ni un run fini d'avant ne disent rien de lui, rien n'est à oublier
-  if (o.tourne) return v.incertains.get(cle) ?? null;
-  const dit = retenue(v.etat, cle) ?? desRuns(v, cle);
-  if (dit) return dit;
-  if (l) return null; // il tourne, ou vient d'être lancé
+/** Pourquoi le moteur ne tirera pas un lot qu'il n'a ni lancé ni refusé : le plan, le réglage du projet, l'affinité, le dernier passage. */
+function raisonSansLancement(v: Vu, projet: string, lot: Lot, o: { reglage: string | null; ecarte: { a: string; cause: string } | undefined }): string | null {
   const hors = horsMoteur(lot) ?? o.reglage;
   if (hors) return hors;
   if (v.cfg.machines.every((m) => !permise(v.cfg, projet, m.id))) return 'moteur.affinite ne lui laisse aucune machine de la clé moteur:';
-  const e = v.etat.ecartes?.[cle];
-  return e ? `écarté au passage du ${heure(e.a)} : ${e.cause}` : null;
+  return o.ecarte ? `écarté au passage du ${heure(o.ecarte.a)} : ${o.ecarte.cause}` : null;
+}
+
+/** `racine` : le dépôt du lot ; `tourne` : un run du lot est en cours, ici ou sur une machine. */
+function raisonDe(v: Vu, projet: string, lot: Lot, o: { racine: string; reglage: string | null; tourne: boolean }): string | null {
+  const cle = cleLot(projet, lot.id);
+  const l = dernier(v.etat, cle, o.racine);
+  // ce nom n'a de lancement que dans un autre dépôt (le moteur passait d'un autre dossier) : ce que l'état et les machines disent de lui est à l'autre
+  const aUnAutre = !l && v.etat.lances.some((x) => cleLot(x.projet, x.lot) === cle);
+  if (l && correctionEnAttente(v.etat, l)) return null;
+  // un run du lot tourne (correction, relance, à la main) : ni ce que l'état retient ni un run fini d'avant ne disent rien de lui, rien n'est à oublier
+  if (o.tourne) return aUnAutre ? null : v.incertains.get(cle) ?? null;
+  const dit = aUnAutre ? null : retenue(v.etat, cle, l) ?? desRuns(v, cle);
+  if (dit) return dit;
+  if (l) return null; // il tourne, ou vient d'être lancé
+  return raisonSansLancement(v, projet, lot, { reglage: o.reglage, ecarte: aUnAutre ? undefined : v.etat.ecartes?.[cle] });
 }
 
 /**
@@ -141,7 +141,7 @@ export function lotsHorsMoteur(
         if (lot?.status !== 'todo' || dits.has(cleLot(projet, f.id))) return [];
         const filtre = drawFilter(lot, reglage);
         const tourne = ici.has(lot.id) || ailleurs.some((r) => r.lot === lot.id);
-        const reason = raisonDe(v, nom, lot, { reglage: filtre && `écarté par le tirage du projet : ${filtre}`, tourne });
+        const reason = raisonDe(v, nom, lot, { racine: resolve(racine), reglage: filtre && `écarté par le tirage du projet : ${filtre}`, tourne });
         return reason ? [{ project: projet, lot: f.id, reason }] : [];
       });
     } catch {

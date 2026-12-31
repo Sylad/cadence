@@ -1,7 +1,7 @@
 // L'état et le journal du moteur de lots (L1081), sous CADENCE_HOME/moteur/ : ce qu'un passage laisse au suivant, pour que le moteur
 // reprenne seul après un redémarrage (lots lancés, refus, trous ouverts) et que la mesure se lise (trous et lots lancés par jour).
 import { appendFileSync, existsSync, linkSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
 import { holderAlive } from '../porte/lock.js';
 import { processStart } from '../proc.js';
 
@@ -95,7 +95,7 @@ export interface Demandeur {
 }
 
 export interface EtatMoteur {
-  /** L1303 : le dossier du dernier passage. Le `projet` de chaque clé `projet:lot` est le chemin du projet depuis lui (`nomAuMoteur`). */
+  /** L1303 : le dossier du dernier passage. Le `projet` des refus et des écartés est le chemin du projet depuis lui (`nomAuMoteur`, `partirDe`). */
   dossier?: string;
   lances: Lance[];
   /** `projet:lot` → lancements refusés ; à 2, le lot est sauté. */
@@ -150,6 +150,37 @@ export const moteurConnu = (home: string): boolean => existsSync(fichierEtat(hom
 const fichierJournal = (home: string): string => join(dossierMoteur(home), 'journal.jsonl');
 
 export const cleLot = (projet: string, lot: string): string => `${projet}:${lot}`;
+
+/**
+ * Le nom que le moteur donne au projet de `dir`, celui de ses clés : son chemin depuis le dossier où il passe. Pas le nom du tour, qui dépend du
+ * dossier d'où `cadence suivant` part, ni la fin du chemin : `app` et `parent/app` se confondraient.
+ */
+export const nomAuMoteur = (dossier: string, dir: string): string => relative(dossier, resolve(dir)).split(sep).join('/') || basename(dossier);
+
+/** L'inverse : le dossier du projet que `nom` désigne depuis `dossier` (`dossier` lui-même quand il est le projet). */
+function dossierNomme(dossier: string, nom: string): string {
+  const sous = resolve(dossier, nom);
+  return nom === basename(dossier) && !existsSync(sous) ? dossier : sous;
+}
+
+/**
+ * L1303 : le passage part de `dossier`. Les refus, les écartés et les refus déjà signalés ne notent aucun dépôt : leur projet est un chemin depuis le
+ * dossier du passage d'avant. Ils sont renommés depuis le nouveau, sans quoi `app` d'un dossier serait relu comme `app` d'un autre. Les lancements
+ * gardent leur nom, celui que leur machine montre : leur `depot` les distingue.
+ */
+export function partirDe(e: EtatMoteur, dossier: string): void {
+  const avant = e.dossier;
+  e.dossier = dossier;
+  if (avant === undefined || avant === dossier) return;
+  const dIci = (cle: string): string => {
+    const i = cle.lastIndexOf(':');
+    return cleLot(nomAuMoteur(dossier, dossierNomme(avant, cle.slice(0, i))), cle.slice(i + 1));
+  };
+  const renommer = <T>(m: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(m).map(([cle, v]) => [dIci(cle), v]));
+  e.refus = renommer(e.refus);
+  if (e.ecartes) e.ecartes = renommer(e.ecartes);
+  e.questions = e.questions.map((q) => (q.startsWith('refus:') ? `refus:${dIci(q.slice('refus:'.length))}` : q));
+}
 
 /** L'état laissé par le dernier passage ; absent ou illisible : un état vide (le journal garde l'histoire). */
 /** L1096 : essais de la commande `recuperer` d'un lot fini avant d'abandonner (une coupure ssh passagère ne fige plus le lot). */

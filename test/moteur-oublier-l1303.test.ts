@@ -253,6 +253,68 @@ describe('revue L1303 — app et parent/app : jamais l\'un pour l\'autre', () =>
     ecrireEtat(home, { ...lireEtat(home), refus: { [`${basename(p)}:L12`]: 2 } });
     expect(retenuParLeMoteur(home, p, 'L12')).toContain(`cadence moteur oublier ${basename(p)}:L12`);
   });
+
+  /** Ce que `suivant` dit à parent/app, de la racine (texte, --tous, JSON) et de parent/, où il se nomme app. */
+  const ditAParentApp = async (p: string): Promise<string> => {
+    const json = JSON.parse((await cad(p, plus(6), 'suivant', '--json')).out) as { horsMoteur?: { project: string; reason: string }[] };
+    return [
+      (await cad(p, plus(6), 'suivant', '--tous', '--project', 'parent/app')).out,
+      (await cad(join(p, 'parent'), plus(6), 'suivant', '--tous', '--project', 'app')).out,
+      ...(json.horsMoteur ?? []).filter((x) => x.project === 'parent/app').map((x) => `le moteur ne tirera pas parent/app : ${x.reason}`),
+    ].join('\n');
+  };
+
+  it.each([
+    ['intégré', { integration: { a: T0.toISOString(), sha: 'aabbccdde' } }, 'run fini et intégré (aabbccdde)'],
+    ['à intégrer', {}, 'run fini, à intégrer'],
+  ])('moteur passe parent après le lancement d\'app (%s) : rien de lui n\'est prêté à parent/app, et app le retrouve', async (_, fin, sien) => {
+    const p = await lead(DEUX);
+    machine(p, [{ id: 'r1', projet: 'app', lot: 'L12', fini: true }]);
+    ecrireEtat(home, { ...lireEtat(home), dossier: p, lances: [lance('app', { depot: join(p, 'app'), run: 'r1', ...fin })] });
+    expect(await ditAParentApp(p)).not.toContain('le moteur ne tirera pas');
+    await cad(p, plus(6), 'moteur', 'passe', 'parent');
+    expect(await ditAParentApp(p)).not.toContain('le moteur ne tirera pas');
+    machine(p, []); // la machine ne montre plus le run : l'état seul le retient
+    expect(await ditAParentApp(p)).not.toContain('le moteur ne tirera pas');
+    expect(await remettre(p, 'parent/app')).toBe('L12 → todo');
+    await cad(p, plus(7), 'moteur', 'passe');
+    expect((await cad(p, plus(8), 'suivant')).out).toContain(`le moteur ne tirera pas app:L12 : lancé sur dark le 2026-12-28 16:00 UTC, ${sien} — cadence moteur oublier app:L12`);
+  });
+
+  it('moteur passe parent : le refus d\'app reste le sien, sous son chemin depuis parent/, et reprend son nom au passage suivant', async () => {
+    const p = await lead(DEUX);
+    writeFileSync(join(p, 'refus.txt'), 'app:L12\n'); // de parent/, parent/app se nomme app : son lancement est refusé une fois
+    ecrireEtat(home, { ...lireEtat(home), dossier: p, refus: { 'app:L12': 2 }, questions: ['refus:app:L12'] });
+    await cad(p, plus(1), 'moteur', 'passe', 'parent');
+    expect(lireEtat(home).refus).toEqual({ '../app:L12': 2, 'app:L12': 1 });
+    expect(await ditAParentApp(p)).not.toContain('refusé');
+    expect(await remettre(p, 'parent/app')).toBe('L12 → todo');
+    expect(conseil(await remettre(p, 'app'))).toBe('cadence moteur oublier ../app:L12');
+    const retour = (await cad(p, plus(10), 'moteur', 'passe')).out;
+    expect(lireEtat(home).refus).toEqual({ 'app:L12': 2, 'parent/app:L12': 1 });
+    expect(retour).not.toContain('app:L12 : lancement refusé 2 fois : lot sauté'); // déjà signalé avant le changement de dossier
+    expect(conseil(await remettre(p, 'app'))).toBe('cadence moteur oublier app:L12');
+  });
+
+  it('un lot écarté par un passage n\'est pas prêté à son homonyme par le suivant, parti d\'un autre dossier', async () => {
+    const p = await lead(DEUX);
+    machine(p, [{ id: 'x', projet: 'zzz', lot: 'L1' }]); // machine pleine : le passage ne juge aucun lot
+    ecrireEtat(home, { ...lireEtat(home), dossier: p, ecartes: { 'app:L12': { a: T0.toISOString(), cause: 'celle d\'app' } } });
+    await cad(p, plus(1), 'moteur', 'passe', 'parent');
+    expect(await ditAParentApp(p)).not.toContain('celle d\'app');
+  });
+
+  it('d\'un dossier à l\'autre et retour : les mêmes clés, même quand le dossier est le projet ; sans dossier noté, rien n\'est renommé', async () => {
+    const p = await lead(DEUX);
+    const refus = { 'app:L12': 2, 'parent/app:L12': 2 };
+    ecrireEtat(home, { ...lireEtat(home), refus }); // état d'avant : aucun dossier noté
+    await cad(p, plus(1), 'moteur', 'passe');
+    expect(lireEtat(home).refus).toEqual(refus);
+    await cad(p, plus(2), 'moteur', 'passe', 'app');
+    expect(lireEtat(home).refus).toEqual({ 'app:L12': 2, '../parent/app:L12': 2 });
+    await cad(p, plus(3), 'moteur', 'passe');
+    expect(lireEtat(home).refus).toEqual(refus);
+  });
 });
 
 // Relecture de la correction (31-12) : « tant qu'un run du lot tourne, suivant ne conseille rien » vaut pour tout run, pas pour la seule correction.

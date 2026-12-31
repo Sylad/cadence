@@ -379,7 +379,10 @@ the engine and the finished runs its machines show; there is no « rien à oubli
 `cadence suivant` names each ready lot the engine will not draw, with the reason ([docs/lead.md](lead.md#suivant)); `raf todo` on a lot the
 engine launched prints the `oublier` command to type. In a key, the project is its path from the folder the engine runs on (`moteur passe
 [folder]`, kept in the state): both commands name it from there, whatever folder they are typed in, so `app` and `parent/app` are never taken
-for one another. While a run of the lot is going, `cadence suivant` advises nothing to forget.
+for one another. A pass run on another folder renames the refusals and the lots set aside from it (`app:L12` reads `../app:L12` from `parent/`,
+and takes its name back at the next pass on the folder above); a launch keeps the name its machine shows, and `cadence suivant` says nothing
+of it to a project of the same name in another repository. While a run of the lot is going, started by the engine or by hand, on this machine
+or another, `cadence suivant` advises nothing to forget.
 
 A launch whose run id is not known takes a finished run of its lot for its own only if it is not another launch's: by id, or, for runs without
 an id, one finished run per launch of the lot already finished without an id on the same machine (a correction launched while the machine still

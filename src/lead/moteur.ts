@@ -25,7 +25,7 @@ import { optionsPieces, piecesAuPlan, piecesDuLot, sansPieces } from './moteur-p
 import { dirname, resolve } from 'node:path';
 import { champLots, lotsDits, lotsDuRun } from '../../scripts/fournee-run.mjs';
 import {
-  cleLot, ecrireEtat, journaliser, lireEtat, lireJournal, minutesEntre, moteurConnu, porteurIci, prendreVerrou,
+  cleLot, ecrireEtat, journaliser, lireEtat, lireJournal, minutesEntre, moteurConnu, partirDe, porteurIci, prendreVerrou,
   type Demandeur, type EtatMoteur, type Lance, type Saute, type Trou,
 } from './moteur-etat.js';
 import { noterQuestion, question, reporterDemandeurs } from './moteur-questions.js';
@@ -501,7 +501,7 @@ export function passage(
       entries: leadTourEntries(parent, today, undefined, o.depth),
       lignes: [], ailleurs: new Map(), vusAilleurs: new Map(), refusesIci: new Map(), attend: new Map(), ecartes: new Map(), identite: o.identite,
     };
-    p.etat.dossier = resolve(parent); // L1303 : les noms de projet des clés de l'état partent d'ici
+    partirDe(p.etat, resolve(parent)); // L1303 : les noms de projet des clés de l'état partent d'ici
     // L1112 : un gel de release fini (tag publié, 6 h sans écriture) est retiré à chaque passage, lot à intégrer ou non : l'intégrateur du
     // dossier parent ne lit que l'existence du fichier
     for (const e of p.entries) if (e.dir) gelActif(e.dir, p.now);

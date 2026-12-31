@@ -3,6 +3,7 @@ import { testWorkersFrom } from '../porte/workers.js';
 import { ConnectionLost, GATE_TIMEOUT_MS, isSha, openRemoteGate, type Ran } from '../porte/remote-gate.js';
 import { machineDePorte, machineLines, raisonAttente, type MachineDePorte } from '../lead/lancement.js';
 import { suivreHorloge, type SuiviHorloge } from '../../scripts/horloge-machine.mjs';
+import { chronometrer, type Temps } from './verify-gate-delai.js';
 import type { GateCtx } from './verify-gate.js';
 
 /**
@@ -42,7 +43,7 @@ function hoteDeLaPorte(ctx: GateCtx, short: string, base: Record<string, string 
  */
 export async function tryRemote(
   ctx: GateCtx, short: string,
-  play: (exec: (cmd: string) => Promise<Ran>, emit: (line: string) => void, horloge: SuiviHorloge) => Promise<{ code: number; summary: string }>,
+  play: (exec: (cmd: string) => Promise<Ran & { temps: Temps }>, emit: (line: string) => void, horloge: SuiviHorloge) => Promise<{ code: number; summary: string }>,
 ): Promise<number | null> {
   const { repo, sha, config, out } = ctx;
   const { install, refs } = config.gate ?? {};
@@ -72,8 +73,9 @@ export async function tryRemote(
   const horloge = suivreHorloge(`verify --gate ${short}, hôte ${host}`, await gate.veillerHorloge()); // L1127 : l'horloge de l'hôte, pas celle d'ici
   try {
     await horloge.mesurer();
+    const jouer = chronometrer((cmd) => gate.run(cmd, timeout), timeout, ctx.chrono); // L1331 : le délai de l'hôte, sans la mesure de l'horloge
     const { code, summary } = await play(async (cmd) => {
-      const r = await gate.run(cmd, timeout);
+      const r = await jouer(cmd);
       if (r.lost) throw new ConnectionLost();
       await horloge.mesurer(); // revue L1127 : l'hôte ne mesure qu'à son pas (0,5 s) ou à la demande ; lue ensuite par `avant` et `rouge`
       return r;

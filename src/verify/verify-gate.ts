@@ -32,6 +32,7 @@ import { lignePlafondAtteint, ligneRepli, plafondAtteint, sousPlafond, type Sond
 import { suivreHorloge, type SuiviHorloge, type VeilleHorloge } from '../../scripts/horloge-machine.mjs'; // L1127 : une horloge qui saute, dite avant les tests et à côté d'un rouge
 import { lireEtapes } from '../../scripts/etapes-porte.mjs'; // mêmes étapes que la porte de cadence run
 import { detailDe, direSortie, ligneCopie, ligneGarderSansEffet, retirerDetails, type Detail } from './verify-gate-detail.js'; // L1209 : sortie entière, --garder
+import { chronometrer, lignesDelai, type Temps } from './verify-gate-delai.js'; // L1331 : une étape verte près de son délai
 
 /** Lignes de la fin de la sortie montrées quand aucun test n'est identifiable dans une sortie rouge. */
 
@@ -143,6 +144,8 @@ export interface GateCtx {
   load?: number;
   /** L1127 : la veille de l'horloge d'une porte locale, pour les tests (défaut : celle de cette machine). */
   horloge?: () => VeilleHorloge;
+  /** L1331 : l'horloge monotone (ms) qui mesure chaque commande, pour les tests (défaut : `performance.now`). */
+  chrono?: () => number;
   /** L1209 (`--garder`) : au rouge, la copie jetable locale est gardée et son chemin dit, au lieu d'être retirée. */
   garder?: boolean;
 }
@@ -214,6 +217,7 @@ function mainTreeMoved(repo: string, sha: string): string | null {
  * (`gate-verdict.ts`) : le hook pre-push refuse un push dont le sha n'a pas de verdict vert.
  * L990 : avant toute étape, une acceptation scellée par la session qui code dans les commits que le push enverrait
  * (`verify-gate-avant.ts`) la rend rouge (code 1, noté), sans rien jouer.
+ * L1331 : avant le verdict, une ligne par étape verte dont une commande a pris plus de 70 % de son délai (verify-gate-delai.ts) ; le code n'en dépend pas.
  * Le worktree est retiré dans tous les cas. 0 vert, 1 rouge (avec les tests en
  * échec), 2 rien à rejouer, worktree impossible ou environnement périmé (rien joué).
  */
@@ -404,7 +408,7 @@ async function playInPlace(ctx: GateCtx, o: Parameters<typeof playLocal>[1]): Pr
   });
   try {
     const { code, summary } = await runSteps(
-      allSteps, (cmd) => sh(cmd, repo, { timeoutMs, group, env, mem }), ctx.out, config, { short, horloge, detail: detailDe(ctx, short) },
+      allSteps, chronometrer((cmd) => sh(cmd, repo, { timeoutMs, group, env, mem }), timeoutMs, ctx.chrono), ctx.out, config, { short, horloge, detail: detailDe(ctx, short) },
     );
     // Un autre processus peut avancer cet arbre ou y commiter le plan : s'il a bougé pendant la porte, les commandes ont lu un mélange de commits.
     const moved = mainTreeMoved(repo, sha) ?? sentinel.moved();
@@ -470,7 +474,8 @@ async function playLocal(ctx: GateCtx, o: {
     if (why !== obstacle) sayDirty(repo, short, out);
     if (!ready(dir, repo)) return 2;
     for (const l of notes) out(l);
-    const done = await runSteps(allSteps, (cmd) => sh(cmd, dir, { timeoutMs, group, env, mem }), out, config, { short, horloge, detail: detailDe(ctx, short) });
+    const jouer = chronometrer((cmd) => sh(cmd, dir, { timeoutMs, group, env, mem }), timeoutMs, ctx.chrono);
+    const done = await runSteps(allSteps, jouer, out, config, { short, horloge, detail: detailDe(ctx, short) });
     gardee = done.code === 1 && ctx.garder === true;
     if (done.code === 1) out(ligneCopie(repo, short, dir, gardee));
     out(done.summary);
@@ -495,15 +500,20 @@ function ditPlafond(avant: boolean, apres: boolean): string {
   return apres ? ' — plafond mémoire atteint pendant un rejeu (L1056), aucun rouge n\'est excusé' : '';
 }
 
-/** Les commandes d'une étape (parties, rejeux) par `run`, en retenant si l'une a été tuée au plafond mémoire (`atteint`). */
-function suiviPlafond(run: (cmd: string) => Promise<Ran & { plafond?: true }>): { exec: (cmd: string) => Promise<Ran>; atteint: () => boolean } {
+/** Une commande jouée par la porte, avec son temps (L1331) ; `plafond` : tuée au plafond mémoire. */
+type Jouee = Ran & { temps: Temps; plafond?: true };
+
+/** Les commandes d'une étape (parties, rejeux) par `run`, en retenant si l'une a été tuée au plafond mémoire (`atteint`) et le temps de chacune (`temps`). */
+function suiviCommandes(run: (cmd: string) => Promise<Jouee>): { exec: (cmd: string) => Promise<Ran>; atteint: () => boolean; temps: Temps[] } {
   let atteint = false;
+  const temps: Temps[] = [];
   const exec = async (cmd: string): Promise<Ran> => {
     const p = await run(cmd);
     if (p.plafond) atteint = true;
+    temps.push(p.temps);
     return p;
   };
-  return { exec, atteint: () => atteint };
+  return { exec, atteint: () => atteint, temps };
 }
 
 /**
@@ -530,17 +540,20 @@ function direInstables(out: (line: string) => void, unstable: string[], depasse:
 }
 
 async function runSteps(
-  steps: Step[], run: (cmd: string) => Promise<Ran & { plafond?: true }>, out: (line: string) => void, config: PorteConfig,
+  steps: Step[], run: (cmd: string) => Promise<Jouee>, out: (line: string) => void, config: PorteConfig,
   { short, detail, horloge }: { short: string; detail: Detail; horloge: SuiviHorloge },
 ): Promise<{ code: number; summary: string }> {
   let red = 0;
+  const delais: string[] = []; // L1331 : dites à la fin, après les lignes des étapes et avant le verdict
   for (const step of steps) {
     // Une commande tuée au plafond mémoire sort rouge (`sh`, jamais 0) et l'étape n'est alors jamais rejouée ni excusée ; un rejeu tué au plafond reste rouge
     // Revue L1127 : l'alerte d'horloge part avant CHAQUE commande (partie de la porte, rejeu), pas seulement en tête d'étape : `runGate` joue toutes les parties
-    const { exec, atteint } = suiviPlafond((cmd) => (horloge.avant(out), run(cmd)));
+    const { exec, atteint, temps } = suiviCommandes((cmd) => (horloge.avant(out), run(cmd)));
     const r = await runGate(exec, step.gate);
+    const delai = lignesDelai(short, step, temps); // avant les rejeux, qui ont chacun leur délai ; gardées si l'étape est verte
     if (r.code === 0) {
       out(`✓ ${step.name} (${step.cmd})`);
+      delais.push(...delai);
       continue;
     }
     const tests = step.name === 'tests';
@@ -561,6 +574,7 @@ async function runSteps(
     if (replayable && still.length === 0 && !depasse) {
       out(`✓ ${step.name} (${step.cmd}) — ${unstable.length} test(s) rouge(s) sous charge, verts rejoués seuls (instables sous charge) :`);
       for (const n of [...unstable.map((u) => `- ${u}`), ...saut]) out(`  ${n}`);
+      delais.push(...delai);
       continue;
     }
     red++;
@@ -575,5 +589,6 @@ async function runSteps(
     for (const l of saut) out(`  ${l}`);
     direSortie(out, r, still.length + unloaded.length, (output) => detail(step.name, output));
   }
+  for (const l of delais) out(l);
   return { code: red === 0 ? 0 : 1, summary: red === 0 ? `verify --gate ${short} : vert` : `verify --gate ${short} : rouge (${red} étape${red > 1 ? 's' : ''} sur ${steps.length})` };
 }

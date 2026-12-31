@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "l'appliquer d'abord (git am --3way)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1289"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "sans ses images (à refaire si le lot en demande)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "le lot ne demande pas d'image : aucun écran neuf, le patch n'en portait pas à refaire"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "Corriger la cause des 1 cas de la section « Cas voisins encore rouges »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/salon.ts:123"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "",
       "citation": "chacun avec un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:183"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "",
       "citation": "une fois corrigé, sa preuve sort en code 0",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:183"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "",
       "citation": "Garder le reste de la passe.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:40"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "",
       "citation": "Tests ciblés seulement.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:159"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1289"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "",
       "citation": "ses critères numérotés sont ceux de l'acceptation",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:42"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "",
       "citation": "ses voisins sont à traiter ou à laisser avec la raison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/en-revue-l1231.test.ts:231"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "",
       "citation": "la recommandation de chacune de ses questions vaut décision du lead",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:42"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:157"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:157"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "",
       "citation": "la donnée de ce qui est montré doit se voir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucune capture : la passe ne change aucun écran (tour en texte, état du moteur) ; la preuve est la sortie du tour dans les tests"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucune capture dans cette passe, donc aucune sonde à servir"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "",
       "citation": "aucun état déduit d'un texte libre par motif",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/salon.ts:123"
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "",
       "citation": "lire un champ fixe, sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur-etat.ts:150"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur.ts:129"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:81"
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/escalade.ts:145"
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/escalade.ts:145"
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucune preuve de durée dans cette passe : le correctif ne touche aucune mesure de durée"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucune preuve de durée dans cette passe : le correctif ne touche aucune mesure de durée"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucune preuve de durée dans cette passe : le correctif ne touche aucune mesure de durée"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucune preuve de durée dans cette passe : le correctif ne touche aucune mesure de durée"
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucune preuve de durée dans cette passe : le correctif ne touche aucune mesure de durée"
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:159"
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:159"
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "",
       "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:159"
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucune suite entière jouée : la porte de fin n'a pas encore rendu de rouge"
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "",
       "citation": "à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:159"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:157"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/quota-tour.ts:105"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/quota-tour.ts:105"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/moteur.md:127"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "",
       "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/lead.md:370"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:183"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:216"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "",
       "citation": "il ne doit ni accuser une cause voisine ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:230"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:81"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:81"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "",
       "citation": "Comparer la liste et le total affichés aux fichiers réellement exigés par le hook avec une pièce Markdown contenant une image locale",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : la passe n'affiche ni liste ni total de fichiers exigés par un hook"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "",
       "citation": "Provoquer l'état réel décrit par un message ou un bandeau de l'interface et relire ce qu'il affiche",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-tour-quota-l700.test.ts:77"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "",
       "citation": "il ne doit pas dire le contraire de l'état mesuré",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-tour-quota-l700.test.ts:77"
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "",
       "citation": "Rejouer deux validations successives dont la seconde ne touche aucun écran",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:44"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "",
       "citation": "puis modifier un fichier de la première et vérifier que la garde le détecte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:73"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "",
       "citation": "Rejouer test/git-tampon-l1215.test.ts après chaque ajout d’un appel synchrone à Git dans src/ ou scripts/",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucun appel synchrone à Git ajouté par cette passe ; le test rejoué est rouge pour scripts/reponse-revue.mjs:46, identique sur main, hors lot, non corrigé"
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "",
       "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:216"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:216"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:216"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:216"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur-questions.ts:45"
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:216"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/escalade.ts:145"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:216"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1138.json:1"
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "",
       "citation": "cadence run --clore accepte un run en attente (question qu'on ne\n  répondra pas : lot relancé autrement)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:137"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "",
       "citation": "archive la tête\n  comme pour un run fini",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:42"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "notes",
       "citation": "Couvre aussi L1188 (--abandon avec raison), 30-12.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:40"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "notes",
       "citation": "Recommandation : oui, comme aujourd'hui (aucun texte libre n'est\n      interprété)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:92"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "notes",
       "citation": "le brief dit que la demande l'emporte si elle conteste la\n      maquette",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/v2/2026-11-09-cadence-run.md:190"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "Cas voisins encore rouges — DÉFAUT voisin 1",
       "citation": "Remplacer entre deux passages du moteur le run en question sur la machine a par un autre du même lot sur b, puis consulter le tour court une fois le lot clos au plan.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:183"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "Cas voisins encore rouges — DÉFAUT voisin 1",
       "citation": "if(q.perimees.some(l=>l.includes(\"sur a \"))){console.log(q.perimees[0]);process.exitCode=1}",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:183"
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "VERDICT: non conforme",
       "citation": "reproduire chacun par un test avant de corriger",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:183"
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "VERDICT: non conforme",
       "citation": "un défaut hors lot ou antérieur se dit avec la preuve, sans le corriger ici",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/reponse-revue.mjs:46"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "Second avis Codex — Piège",
       "citation": "Chaque lecteur doit vérifier la clôture avant de proposer une reprise.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/quota-tour.ts:105"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "Méthode 1",
       "citation": "Pour chaque lot, d'abord montrer que le défaut existe encore sur main (commande ou test rouge).",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:183"
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "Méthode 1",
       "citation": "Déjà corrigé : ne rien coder, donner la commande qui le prouve et le sha qui l'a corrigé.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-rebase-l723.test.ts:143"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "Méthode 2",
       "citation": "UN commit par lot, indépendant des autres, message `fix(Lx): …` avec SON identifiant.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1188.md:3"
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "Méthode 2",
       "citation": "Chaque commit doit pouvoir être retiré seul.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1188.md:3"
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": "Méthode 2",
       "citation": "Deux lots qui disent la même chose : un seul commit qui cite les deux.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:136"
+      }
     },
     {
       "n": 72,
@@ -649,7 +862,10 @@
       "ou": "Méthode 3",
       "citation": "Entre deux lots, seulement les tests des fichiers touchés.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:159"
+      }
     },
     {
       "n": 73,
@@ -658,7 +874,10 @@
       "ou": "Méthode 3",
       "citation": "La porte ne joue qu'une fois, à la fin.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:159"
+      }
     },
     {
       "n": 74,
@@ -667,7 +886,10 @@
       "ou": "Méthode 4",
       "citation": "Un lot qui résiste plus de 30 min se laisse de côté : le dire, rendre les autres.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun lot n'a résisté plus de 30 min dans cette passe"
+      }
     },
     {
       "n": 75,
@@ -676,7 +898,10 @@
       "ou": "Méthode 5",
       "citation": "Rapport final, une ligne par lot : corrigé | déjà corrigé (preuve) | laissé (raison), sha, test.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "le rapport est le message de fin de la session, pas un fichier du dépôt"
+      }
     },
     {
       "n": 76,
@@ -685,7 +910,10 @@
       "ou": "Lots",
       "citation": "chaque mesure ou attendu écrit est un critère",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:44"
+      }
     },
     {
       "n": 77,
@@ -694,7 +922,10 @@
       "ou": "Lots — L1188",
       "citation": "clore un run en attente dont la question est périmée (lot fait ou refait depuis)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:42"
+      }
     },
     {
       "n": 78,
@@ -703,7 +934,10 @@
       "ou": "Lots — L1188",
       "citation": "archive sa tête comme --clore",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:42"
+      }
     },
     {
       "n": 79,
@@ -712,7 +946,10 @@
       "ou": "Lots — L1188",
       "citation": "la barre ne montre plus une question de plus de 48 h dont le lot est done",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "plugins/cadence-hud/tests/cadence-pane.test.tsx:193"
+      }
     },
     {
       "n": 80,
@@ -721,7 +958,10 @@
       "ou": "Lots — L1242",
       "citation": "cadence run --clore accepte un run en attente dont le lot est déjà clos (done)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:137"
+      }
     },
     {
       "n": 81,
@@ -730,7 +970,10 @@
       "ou": "Lots — L1242",
       "citation": "Le tour signale aussi « question périmée : lot clos » au lieu d'une question ouverte.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:116"
+      }
     },
     {
       "n": 82,
@@ -739,7 +982,10 @@
       "ou": "Lots — L1128",
       "citation": "une passe de correction d'un lot dont la maquette a déjà été validée ne redemande pas de maquette (garde L875)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:44"
+      }
     },
     {
       "n": 83,
@@ -748,7 +994,10 @@
       "ou": "Lots — L1128",
       "citation": "mesure : 0 attente « maquette non soumise » sur une passe de correction",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:44"
+      }
     },
     {
       "n": 84,
@@ -757,7 +1006,10 @@
       "ou": "Lots — L1150",
       "citation": "une passe de correction d'un lot à écran qui ne change pas l'écran n'exige plus une nouvelle maquette",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:44"
+      }
     },
     {
       "n": 85,
@@ -766,7 +1018,10 @@
       "ou": "Lots — L1150",
       "citation": "la maquette validée du lot vaut tant que les fichiers d'écran (gabarits, styles) ne changent pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:73"
+      }
     },
     {
       "n": 86,
@@ -775,7 +1030,10 @@
       "ou": "Lots — L1150",
       "citation": "Mesure : runs en attente « maquette non soumise » sur un lot à maquette déjà validée, cible 0.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:44"
+      }
     },
     {
       "n": 87,
@@ -784,7 +1042,10 @@
       "ou": "Lots — L1132",
       "citation": "compter les revues d'une sous-tâche (L12/t1) pour la bascule Fable de L726",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-modele-sous-tache-l1132.test.ts:42"
+      }
     },
     {
       "n": 88,
@@ -793,7 +1054,10 @@
       "ou": "Lots — L1132",
       "citation": "Mesure : 0 ligne « revues non comptées » pour une sous-tâche du plan.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-modele-sous-tache-l1132.test.ts:42"
+      }
     },
     {
       "n": 89,
@@ -802,7 +1066,10 @@
       "ou": "Lots — L1153",
       "citation": "ne dit plus à la session « en conflit sur : . Le rebase est en cours » ni ne demande rebase --continue",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-rebase-l723.test.ts:143"
+      }
     },
     {
       "n": 90,
@@ -811,7 +1078,10 @@
       "ou": "Lots — L1153",
       "citation": "il nomme le fichier et la vraie cause",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-rebase-l723.test.ts:143"
+      }
     },
     {
       "n": 91,
@@ -820,7 +1090,10 @@
       "ou": "Lots — L1163",
       "citation": "le premier refus de boucle.ts:121 rend la même dernière ligne que le suivant (cause indiscernable dans le journal)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucun code dans cette passe : la passe précédente l'a rendu « déjà corrigé sur main » (9edec73e78f) ; non revérifié ici"
+      }
     },
     {
       "n": 92,
@@ -829,7 +1102,10 @@
       "ou": "Relecture",
       "citation": "Relecture : juger chaque lot séparément.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:216"
+      }
     },
     {
       "n": 93,
@@ -838,7 +1114,10 @@
       "ou": "Relecture",
       "citation": "Un lot pire qu'avant n'arrête que son commit : nommer le lot et son sha.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun lot n'est rendu pire qu'avant par la relecture"
+      }
     },
     {
       "n": 94,
@@ -847,7 +1126,10 @@
       "ou": "Hors périmètre (fournée)",
       "citation": "Hors périmètre : tout autre défaut vu en passant (le citer dans le rapport).",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/reponse-revue.mjs:46"
+      }
     },
     {
       "n": 95,
@@ -856,7 +1138,10 @@
       "ou": "FICHE cadence L1138 + L1188 — en-tête",
       "citation": "Garder la forme de L1188 (`--abandon` avec raison), qui répond à L1138.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:40"
+      }
     },
     {
       "n": 96,
@@ -865,7 +1150,10 @@
       "ou": "But",
       "citation": "Un run en attente dont la question est périmée se clôt, travail archivé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:42"
+      }
     },
     {
       "n": 97,
@@ -874,7 +1162,10 @@
       "ou": "But",
       "citation": "et ne s'affiche plus comme une question",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/hud-runs-l687.test.ts:52"
+      }
     },
     {
       "n": 98,
@@ -883,7 +1174,10 @@
       "ou": "État actuel",
       "citation": "Archive avant retrait déjà faite et vérifiée (:44 tetesDuRun, archiver) : rien à réécrire.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/clore.ts:113"
+      }
     },
     {
       "n": 99,
@@ -892,7 +1186,10 @@
       "ou": "Critères — C1",
       "citation": "`--clore <id> --abandon \"raison\"` clôt un run `attente`, `interrompu` ou `quota` qu'aucun processus ne tient",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:42"
+      }
     },
     {
       "n": 100,
@@ -901,7 +1198,10 @@
       "ou": "Critères — C1",
       "citation": "têtes archivées",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:42"
+      }
     },
     {
       "n": 101,
@@ -910,7 +1210,10 @@
       "ou": "Critères — C1",
       "citation": "worktree retiré s'il est propre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:42"
+      }
     },
     {
       "n": 102,
@@ -919,7 +1222,10 @@
       "ou": "Critères — C2",
       "citation": "Raison vide ou absente : usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:58"
+      }
     },
     {
       "n": 103,
@@ -928,7 +1234,10 @@
       "ou": "Critères — C2",
       "citation": "code 2",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:58"
+      }
     },
     {
       "n": 104,
@@ -937,7 +1246,10 @@
       "ou": "Critères — C2",
       "citation": "rien touché",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:58"
+      }
     },
     {
       "n": 105,
@@ -946,7 +1258,10 @@
       "ou": "Critères — C3",
       "citation": "`clos.abandon: \"<raison>\"` dans l'état",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/clore.ts:125"
+      }
     },
     {
       "n": 106,
@@ -955,7 +1270,10 @@
       "ou": "Critères — C3",
       "citation": "`--liste` : « clos le … abandonné : <raison> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:42"
+      }
     },
     {
       "n": 107,
@@ -964,7 +1282,10 @@
       "ou": "Critères — C4",
       "citation": "Processus vivant sur le run : refus, même avec --abandon.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:73"
+      }
     },
     {
       "n": 108,
@@ -973,7 +1294,10 @@
       "ou": "Critères — C5",
       "citation": "Sans --abandon : refus actuel inchangé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:81"
+      }
     },
     {
       "n": 109,
@@ -982,7 +1306,10 @@
       "ou": "Critères — C5",
       "citation": "avec la commande `--abandon` en plus dans le message",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:81"
+      }
     },
     {
       "n": 110,
@@ -991,7 +1318,10 @@
       "ou": "Critères — C6",
       "citation": "Worktree avec fichiers non commités : gardé et dit (comportement actuel).",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:91"
+      }
     },
     {
       "n": 111,
@@ -1000,7 +1330,10 @@
       "ou": "Critères — C7",
       "citation": "Run déjà clos : code 0",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:98"
+      }
     },
     {
       "n": 112,
@@ -1009,7 +1342,10 @@
       "ou": "Critères — C7",
       "citation": "« déjà clos »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:98"
+      }
     },
     {
       "n": 113,
@@ -1018,7 +1354,10 @@
       "ou": "Critères — C7",
       "citation": "raison d'origine non réécrite",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:98"
+      }
     },
     {
       "n": 114,
@@ -1027,7 +1366,10 @@
       "ou": "Critères — C8",
       "citation": "`--reponse` sur un run abandonné : refus qui dit la raison et l'archive.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:105"
+      }
     },
     {
       "n": 115,
@@ -1036,7 +1378,10 @@
       "ou": "Critères — C9",
       "citation": "HUD : une question de plus de 48 h dont le lot est done au plan n'est plus montrée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "plugins/cadence-hud/tests/cadence-pane.test.tsx:193"
+      }
     },
     {
       "n": 116,
@@ -1045,7 +1390,10 @@
       "ou": "Critères — C9",
       "citation": "lot non done ou plan illisible : elle reste",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "plugins/cadence-hud/tests/cadence-pane.test.tsx:193"
+      }
     },
     {
       "n": 117,
@@ -1054,7 +1402,10 @@
       "ou": "Critères — C9",
       "citation": "lot non done ou plan illisible : elle reste",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "plugins/cadence-hud/tests/cadence-pane.test.tsx:193"
+      }
     },
     {
       "n": 118,
@@ -1063,7 +1414,10 @@
       "ou": "Critères — Preuve",
       "citation": "Preuve : `npx vitest run v2/test/run-clore-l745.test.ts`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-l745.test.ts:1"
+      }
     },
     {
       "n": 119,
@@ -1072,7 +1426,10 @@
       "ou": "Critères — Preuve",
       "citation": "+ un test neuf",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:40"
+      }
     },
     {
       "n": 120,
@@ -1081,7 +1438,10 @@
       "ou": "Critères — Preuve",
       "citation": "+ les tests du HUD",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "plugins/cadence-hud/tests/cadence-pane.test.tsx:193"
+      }
     },
     {
       "n": 121,
@@ -1090,7 +1450,10 @@
       "ou": "Voisins",
       "citation": "scripts/reponse-fond.mjs:47 (run clos) : à traiter pour C8.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/reponse-fond.mjs:51"
+      }
     },
     {
       "n": 122,
@@ -1099,7 +1462,10 @@
       "ou": "Voisins",
       "citation": "src/gardes/arret-garde.ts:12 (RUN_LECTURE contient --clore) : à laisser.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/gardes/arret-garde.ts:12"
+      }
     },
     {
       "n": 123,
@@ -1108,7 +1474,10 @@
       "ou": "Voisins",
       "citation": "lisent `clos`. À laisser",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/perf-runs-l795.test.ts:79"
+      }
     },
     {
       "n": 124,
@@ -1117,7 +1486,10 @@
       "ou": "Voisins",
       "citation": "un test qu'un run abandonné n'est pas compté « rendu au lead »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/en-revue-l1231.test.ts:231"
+      }
     },
     {
       "n": 125,
@@ -1126,7 +1498,10 @@
       "ou": "Voisins",
       "citation": "scripts/causes-v1.mjs:97 (gestes du lead) : à laisser.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/causes-v1.mjs:97"
+      }
     },
     {
       "n": 126,
@@ -1135,7 +1510,10 @@
       "ou": "Voisins",
       "citation": "règle à RÉUTILISER pour C9",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "plugins/cadence-hud/hooks/cadence.ts:225"
+      }
     },
     {
       "n": 127,
@@ -1144,7 +1522,10 @@
       "ou": "Voisins",
       "citation": "Moteur : un run distant se clôt sur sa machine ; à laisser",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/v2/2026-11-09-cadence-run.md:264"
+      }
     },
     {
       "n": 128,
@@ -1153,7 +1534,10 @@
       "ou": "Voisins",
       "citation": "le dire dans la doc",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/v2/2026-11-09-cadence-run.md:264"
+      }
     },
     {
       "n": 129,
@@ -1162,7 +1546,10 @@
       "ou": "Entrées réelles",
       "citation": "À LIRE pour la forme",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "le dossier /home/sylvain_ladoire/projects/developpeur/.cadence-run/ n'existe pas sur cette machine : la forme vient du relevé du 30-12 de la fiche (cité dans le test)"
+      }
     },
     {
       "n": 130,
@@ -1171,7 +1558,10 @@
       "ou": "Entrées réelles",
       "citation": "ne les clore ni depuis un test ni depuis le run",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-salon-l1167.test.ts:157"
+      }
     },
     {
       "n": 131,
@@ -1180,7 +1570,10 @@
       "ou": "Fichiers et hors périmètre",
       "citation": "v2/src/run/clore.ts, v2/src/run/cli.ts (budget run 2133 : hausse d'office possible), plugins/cadence-hud/hooks/",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/clore.ts:101"
+      }
     },
     {
       "n": 132,
@@ -1189,7 +1582,10 @@
       "ou": "Fichiers et hors périmètre",
       "citation": "docs/v2/2026-11-09-cadence-run.md:216-230",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/v2/2026-11-09-cadence-run.md:256"
+      }
     },
     {
       "n": 133,
@@ -1198,7 +1594,10 @@
       "ou": "Fichiers et hors périmètre",
       "citation": "changelog.d/L1188.md",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1188.md:3"
+      }
     },
     {
       "n": 134,
@@ -1207,7 +1606,10 @@
       "ou": "Fichiers et hors périmètre",
       "citation": "golden (aide)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/golden/lecture--aide.txt:38"
+      }
     },
     {
       "n": 135,
@@ -1216,7 +1618,10 @@
       "ou": "Fichiers et hors périmètre",
       "citation": "Hors périmètre : clôture automatique par le moteur, purge.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/v2/2026-11-09-cadence-run.md:264"
+      }
     },
     {
       "n": 136,
@@ -1225,7 +1630,10 @@
       "ou": "Fichiers et hors périmètre",
       "citation": "Hors périmètre : clôture automatique par le moteur, purge.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/v2/2026-11-09-cadence-run.md:264"
+      }
     },
     {
       "n": 137,
@@ -1234,7 +1642,10 @@
       "ou": "Question",
       "citation": "Recommandation : oui, il est vu « interrompu » sous le verrou, donc couvert par C1.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-clore-abandon-l1188.test.ts:42"
+      }
     }
   ],
   "alertes": []

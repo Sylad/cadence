@@ -8814,11 +8814,14 @@ lots:
       - { date: 2026-12-30, text: "src/lead/issues.ts:139-144, hors périmètre de L1290 (.cadence/revues/cadence-L1290.md du dossier parent) ; après L1290" }
   - id: L1325
     title: "Lot à part de l'arbitrage de L1250 (.cadence/revues/cadence-L1250.md) : reprendre les 1 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
-    status: todo
+    status: done
     estimate: 0.3
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1250.md" }
+    review: { date: 2026-12-31, verdict: "conforme : revue auto e4cffc56ec9848ba6905efed52b18e951a7dedfe (.cadence/revues/cadence-L1325.md), reporté sur main 60ccd39b6", commit: 60ccd39b6d2ba5b0f09f8588b99afec5c8053f5e, time: "11:50", instant: "2026-12-31T10:50:05.199Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1326
     title: "verify --gate : une porte qui joue « analyse --contre origin/main » est rouge dès que main a des commits non poussés, et la garde d'envoi exige cette porte : dépôt bloqué (warhammer40k, 31-12, 23 commits). Le refus nomme la commande qui marche (--contre <sha d'origin/main>), ou l'analyse prend ce sha seule dans la porte de livraison"
     status: todo

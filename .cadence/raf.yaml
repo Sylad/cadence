@@ -8894,6 +8894,21 @@ lots:
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1325.md" }
+  - id: L1336
+    title: "cadence vitesse ne lit aucun LCP dans un Chrome à écran visible : « aucune entrée largest-contentful-paint » sur / et /map d'une application en service, alors qu'une sonde CDP simple y lit 4 entrées (1532 ms) sans ralentissement"
+    status: todo
+    estimate: 0.3
+    created: 2026-12-31
+  - id: L1337
+    title: "cadence suivant et lead tour : 57 s sur 16 projets (30 s pour un plan de 804 lots, 23 s pour le plan de cadence), 39 s de temps système ; viser moins de 5 s"
+    status: todo
+    estimate: 0.5
+    created: 2026-12-31
+  - id: L1338
+    title: "remote-gate : porte.gate.overflow sans effet depuis 3.0.0, clé et page à retirer"
+    status: todo
+    estimate: 0.1
+    created: 2026-12-31
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

@@ -2,8 +2,8 @@
  "id": "D-72",
  "texte": "marche pas terrible hud lots",
  "date": "2026-12-16",
- "etat": "ouverte",
- "preuve": null,
+ "etat": "livrée",
+ "preuve": "2026-12-31 12 h 20 : même mod en service que D-65 (L1164, L1171) ; pas de capture de Sylvain après correctif",
  "lots": [
   "L1164",
   "L1171"

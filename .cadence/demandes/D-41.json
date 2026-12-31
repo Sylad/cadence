@@ -2,8 +2,8 @@
  "id": "D-41",
  "texte": "je regardais ta page https://claude-code-codex-25m.pages.dev/case-studies/cadence/, c'est très bien. Il faudra bien garder les 5 causes en mémoire quand on retesteera la V2, pour voir si on a bien répondu à ces sources de pb",
  "date": "2026-11-27",
- "etat": "ouverte",
- "preuve": null,
+ "etat": "livrée",
+ "preuve": "2026-12-31 12 h 20 : revues-cadence/criteres.md section « 5 causes » ; revues 29-11 et 29-12 §2 les relèvent",
  "lots": [
   "L919"
  ],

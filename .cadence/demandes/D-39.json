@@ -1,18 +1,18 @@
 {
-  "id": "D-39",
-  "texte": "Ça. Loque trop longtemps les dev des banc aussi, il faut trouver une solution! On peu les réduire ou parraleliser les tests? Dure*",
-  "date": "2026-11-26",
-  "etat": "ouverte",
-  "preuve": null,
-  "lots": [
-    "L899",
-    "L900",
-    "L901",
-    "L902",
-    "L903"
-  ],
-  "precisions": [
-    "2026-11-26 (lead) : « Ça. Loque » = « ça bloque » ; « Dure* » corrige « Loque » en « dure » : les bancs durent trop longtemps et bloquent les développements de cadence.",
-    "2026-11-26 (Sylvain, décision) : « on va le reserver pour le week-end, c'est breaucoup trop long, et on fait rien sur cadence peandant que ca tourne! » — le banc complet ne tourne plus que le week-end ; en semaine, aucun banc ne tient le dépôt de cadence plus que le banc mécanique (≈ 30 min)."
-  ]
+ "id": "D-39",
+ "texte": "Ça. Loque trop longtemps les dev des banc aussi, il faut trouver une solution! On peu les réduire ou parraleliser les tests? Dure*",
+ "date": "2026-11-26",
+ "etat": "livrée",
+ "preuve": "2026-12-31 12 h 20 : bancs joués détachés sur mini-blue (précision D-68 : 5 h 26 de mini-blue le 13-12) ; décision « banc complet le week-end »",
+ "lots": [
+  "L899",
+  "L900",
+  "L901",
+  "L902",
+  "L903"
+ ],
+ "precisions": [
+  "2026-11-26 (lead) : « Ça. Loque » = « ça bloque » ; « Dure* » corrige « Loque » en « dure » : les bancs durent trop longtemps et bloquent les développements de cadence.",
+  "2026-11-26 (Sylvain, décision) : « on va le reserver pour le week-end, c'est breaucoup trop long, et on fait rien sur cadence peandant que ca tourne! » — le banc complet ne tourne plus que le week-end ; en semaine, aucun banc ne tient le dépôt de cadence plus que le banc mécanique (≈ 30 min)."
+ ]
 }

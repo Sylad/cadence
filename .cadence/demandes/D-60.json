@@ -1,10 +1,10 @@
 {
-  "id": "D-60",
-  "texte": "et aussi de lister les projets, ainsi que leur status, pour savoir ce qui est en pause, et en cours, ou fini si on a pas /hud lots de lancé",
-  "date": "2026-12-09",
-  "etat": "ouverte",
-  "preuve": null,
-  "lots": [
-    "L1118"
-  ]
+ "id": "D-60",
+ "texte": "et aussi de lister les projets, ainsi que leur status, pour savoir ce qui est en pause, et en cours, ou fini si on a pas /hud lots de lancé",
+ "date": "2026-12-09",
+ "etat": "livrée",
+ "preuve": "2026-12-31 12 h 20 : « cadence projets » joué le 31-12 : 16 projets avec état et compte de lots",
+ "lots": [
+  "L1118"
+ ]
 }

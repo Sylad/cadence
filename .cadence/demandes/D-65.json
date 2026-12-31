@@ -2,8 +2,8 @@
  "id": "D-65",
  "texte": "hud lots marche toujours? je ne vois plus la liste des projets (d'ailleurs, l'alignement a été revue, et les projet fini sont revenus?)",
  "date": "2026-12-12",
- "etat": "ouverte",
- "preuve": "",
+ "etat": "livrée",
+ "preuve": "2026-12-31 12 h 20 : mod en service identique à cadence/plugins/cadence-hud/hooks (diff -rq), L1164 et L1171 compris ; pas de capture de Sylvain après correctif",
  "lots": [
   "L1164",
   "L1171"

@@ -1,1 +1,10 @@
-{"id":"D-73","texte":"y a des trous, ou la barre en bas part aussi en couilles","date":"2026-12-16","etat":"ouverte","preuve":null,"lots":["L1193"]}
+{
+ "id": "D-73",
+ "texte": "y a des trous, ou la barre en bas part aussi en couilles",
+ "date": "2026-12-16",
+ "etat": "livrée",
+ "preuve": "2026-12-31 12 h 20 : mod en service : cadence-hud/hooks/fermer.ts (runs, moteur, moniteurs), identique au dépôt",
+ "lots": [
+  "L1193"
+ ]
+}

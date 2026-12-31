@@ -2,8 +2,8 @@
  "id": "D-35",
  "texte": "tient, pour améliorer cadence j'aimerais aussi que l'on rajoute un veille qui recherche quels outils sont utilisé par les vibee codeur pour faire l'équivalent de cadence, voir les pour et les contre, et peut-être s'inspirer pour de futur améliorations. Pour l'instant on là fait essentiellement sur nos besoin et ma volonté de reproduire le taf d'une partie d'une équipe de dev humaine",
  "date": "2026-11-26",
- "etat": "ouverte",
- "preuve": "",
+ "etat": "livrée",
+ "preuve": "2026-12-31 12 h 20 : gh issue list -R Sylad/cadence : #77 (26-11) et #102 (25-12) « Veille outils », fermées après tri",
  "precisions": [
   {
    "date": "2026-11-26",

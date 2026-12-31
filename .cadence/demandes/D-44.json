@@ -2,7 +2,11 @@
  "id": "D-44",
  "texte": "on a viré un orchestrator dans la V1, mais je me demande si on ne devrait pas en avoir un minimaliste  qui retourne un projet + lot disponible en fonction de ce qu'il tourne",
  "date": "2026-11-27",
- "etat": "ouverte",
- "preuve": "",
- "lots": ["L931", "L930", "L927"]
+ "etat": "livrée",
+ "preuve": "2026-12-31 12 h 20 : scripts/moteur-lots.sh:417 « cadence suivant --json » à chaque passage ; moteur.log : 954 LANCÉ",
+ "lots": [
+  "L931",
+  "L930",
+  "L927"
+ ]
 }

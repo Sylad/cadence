@@ -2,8 +2,8 @@
  "id": "D-26",
  "texte": "ok, ouvre un lot pour ce mécanisme",
  "date": "2026-11-16",
- "etat": "ouverte",
- "preuve": "",
+ "etat": "livrée",
+ "preuve": "2026-12-31 12 h 20 : cadence/cadence.yaml clé evals: (2 jeux de cas) ; lots L1287/L1309 : refus vécus à raf done (L1130, L1124, 30-12)",
  "precisions": [
   {
    "date": "2026-11-16",

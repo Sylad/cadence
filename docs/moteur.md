@@ -108,10 +108,18 @@ the cap, not the places, bounded the launches). Such a launch is neither launche
 Seen on its machine, running **or finished**, it is a launch like any other (`démarré proj:L12 sur mini (run …)`, journal `lance`, never
 counted as a refusal by `cadence moteur bilan`; shown finished without ever being shown running — the run died with its connection, or
 the machine stayed unreadable while it ran — it is then `FINI` and `recuperer` runs, as for any launch). Never seen once `grace` is
-over, it did not start: no FINI, no `recuperer`, and only then is it a refused launch (journal `refus`). The line says what awaits the
+over, it did not start: no FINI, no `recuperer`, and only then is it a refused launch (journal `refus`; `pause` after a cut ssh, which is no refusal). The line says what awaits the
 lot: `non démarré proj:L12 sur mini : … — de nouveau tirable`, or `— refusé 2 fois : lot sauté (cadence moteur oublier proj:L12 pour le
 reprendre)`, or `— pas tiré de nouveau : dark montre un run en cours de ce lot` (`fini` likewise). The state is written as soon as such
 a launch is confirmed or taken out: a pass cut afterwards does not write it twice to the journal.
+
+**A machine ssh cannot reach is paused, not its lots** (L1168). On code 255 no refusal is counted to the lot and nothing else is
+launched on that machine in the pass; then one trial launch per `grace` until a launch reaches it (accepted, refused with another code,
+or its run seen there): `machine dark : ssh répond, pause levée après 9 min`. Meanwhile the free places are a hole, reported once past
+`signal`: `libre, machine en pause : ssh coupé depuis 10:00 UTC (code 255 : …), un lancement d'essai toutes les 3 min`. Only the first
+cut is journaled `douteux`; the trials and the end of the pause are `pause`. The other machines go on. No answer in `delai` still
+counts a refusal. A `lancer` whose own command ends with 255 is read as a cut too: exit with another code from a script of yours.
+
 A plain refusal (code 1, code 127, the run's guard saying no) hands the place back: the next lot takes it, else it is a hole. Without `lancement:` no heat is
 checked; with probes that fail, nothing is launched and it is a hole (`chaleur inconnue : …`). The session cap
 (`CADENCE_MAX_SESSIONS`) is not used: the places are the declared resources.
@@ -135,11 +143,12 @@ checked; with probes that fail, nothing is launched and it is a hole (`chaleur i
    then `recuperer`. A lot never shown running (a run shorter than the interval between two passes, a `douteux` launch) is finished
    by the finished run its machine shows for the same `projet` **and** `lot`, whose id it takes; a finished run with no `lot`, or
    one the lead made the engine forget, is never its run. The FINI stays **unread** in `cadence lead tour` until `cadence moteur lu proj:L12`.
-4. For each machine, in the declared order: free places = `places` − its running runs − the lots just launched it does not show
+4. For each machine, in the declared order (paused ones last): free places = `places` − its running runs − the lots just launched it does not show
    yet. A free place at a closed hour or on a hot machine stays free (valid reason). Otherwise the engine asks `cadence suivant`
    for the next lot and runs `lancer`. Never drawn: a lot it already launched (until `cadence moteur oublier`), a bench lot (title
    « Banc … » or `uses: [banc]`, launched by the lead on the bench machine), a lot whose work is in another repository (`repos:`),
-   a lot refused twice, and a project whose `affinite` does not list the machine. A refused launch goes on with the next lot in the same pass (`refusé proj:L12 sur dark (1/2) : code 3 :
+   a lot refused twice, and a project whose `affinite` does not list the machine. On a paused machine nothing is drawn between two trials.
+   A refused launch goes on with the next lot in the same pass (`refusé proj:L12 sur dark (1/2) : code 3 :
    … — lot suivant`); at the second refusal the lot is skipped and reported once
    (`? proj:L12 : lancement refusé 2 fois : lot sauté (cadence moteur oublier proj:L12 pour le reprendre)`).
 5. A free place with no drawable lot is a valid reason **only if no project was skipped for another cause than a full repository**
@@ -152,7 +161,7 @@ checked; with probes that fail, nothing is launched and it is a hole (`chaleur i
 
 The state (`CADENCE_HOME/moteur/etat.json`: lots launched, refusals, open holes, questions already reported and, under `demandeurs`, the runs
 asking each of them at the last pass, with their machine, L1138) and the journal
-(`CADENCE_HOME/moteur/journal.jsonl`: `lance`, `refus`, `douteux`, `fini` and `recupere` with the run's id, `question`, `quota` when a
+(`CADENCE_HOME/moteur/journal.jsonl`: `lance`, `refus`, `douteux`, `pause`, `fini` and `recupere` with the run's id, `question`, `quota` when a
 [quota wall](#quota-wall-l1250-issue-95) appears, and for each hole
 `ouverture`, `signal` and `trou` once closed, with its start, cause, minutes and `sautes`, the skipped projects and their cause) are
 written at each pass. The state is written whole (temporary file, then rename) by the holder of the pass lock only, and each lot is

@@ -18,6 +18,7 @@ import { lancerDetache, revues, type LancerRevue } from './moteur-revues.js';
 import { integrations, type Cli } from './moteur-integration.js';
 import { apresCorrection, correctionEnAttente, correctionEnTete, type Correction } from './moteur-corrections.js';
 import { murEnVigueur, murRelu, noterMur, raisonDeRuns, raisonDuMur, type Mur } from './moteur-quota.js';
+import { essaiPasDu, leverPause, mettreEnPause, parvenu, pausesEnDernier, raisonDePause, sshCoupe } from './moteur-pause.js';
 import { gitRoot } from '../git.js';
 import { dirname, resolve } from 'node:path';
 import { champLots, lotsDits, lotsDuRun } from '../../scripts/fournee-run.mjs';
@@ -225,19 +226,21 @@ function sansLot(p: Passage, s: Suivant, reste: number, refus: string | undefine
  * L1049 : le lancement en échec a-t-il pu démarrer le run ? Oui pour un délai dépassé (groupe tué, le run a pu partir) et pour le code 255
  * de ssh (connexion coupée avant ou après le démarrage) ; non pour un refus franc (code 1, 127, refus de la garde, commande non formée).
  */
-const aPuDemarrer = (echec: Echec): boolean => echec.delai === true || /^code 255\b/.test(echec.cause);
+const aPuDemarrer = (echec: Echec): boolean => echec.delai === true || sshCoupe(echec);
 
-/** Un lancement refusé : compté, journalisé, dit ; sa cause va dans `refusesIci`. Après un délai, plus rien n'est tiré sur la machine. */
+/**
+ * Un lancement refusé : compté, journalisé, dit ; sa cause va dans `refusesIci`. Après un délai, plus rien n'est tiré sur la machine. L1168 : un 255
+ * de ssh ne compte aucun refus au lot, il met la machine en pause.
+ */
 function noterRefus(p: Passage, m: MachineMoteur, x: { projet: string; lot: string }, echec: Echec): void {
   const cle = cleLot(x.projet, x.lot);
+  p.refusesIci.set(cle, echec.cause);
+  if (sshCoupe(echec)) return mettreEnPause(p, m.id, x, echec.cause);
   p.etat.refus[cle] = (p.etat.refus[cle] ?? 0) + 1;
-  // L1049 : ssh rend 255 quand la connexion tombe, avant ou après que le run distant a démarré : ne pas dire « refusé » seulement
-  const cause = /^code 255\b/.test(echec.cause) ? `${echec.cause} (connexion ssh coupée : le run a peut-être démarré, vérifier sur ${m.id})` : echec.cause;
-  p.refusesIci.set(cle, cause);
   // un lancement qui a pu démarrer n'est pas encore un refus (docs/moteur.md) : `douteux`, puis `lance` s'il est vu, `refus` s'il ne l'est jamais
-  journaliser(p.home, { a: iso(p.horloge()), type: aPuDemarrer(echec) ? 'douteux' : 'refus', machine: m.id, ...x, cause });
+  journaliser(p.home, { a: iso(p.horloge()), type: aPuDemarrer(echec) ? 'douteux' : 'refus', machine: m.id, ...x, cause: echec.cause });
   const suite = echec.delai ? `plus de lancement sur ${m.id} à ce passage` : 'lot suivant';
-  p.lignes.push(`refusé ${cle} sur ${m.id} (${p.etat.refus[cle]}/${REFUS_MAX}) : ${cause} — ${suite}`);
+  p.lignes.push(`refusé ${cle} sur ${m.id} (${p.etat.refus[cle]}/${REFUS_MAX}) : ${echec.cause} — ${suite}`);
 }
 
 /** L1073 : pourquoi rien n'est lancé sur `m` à cause de sa cadence (identité relue des deux côtés à chaque appel, jamais gardée), ou null. */
@@ -260,8 +263,8 @@ function arretAvantLancement(p: Passage, m: MachineMoteur, encore: boolean): Pic
 
 /**
  * Tire et lance des lots sur la machine jusqu'à remplir `libres` places ; rend ce qui reste libre et pourquoi. Un lancement refusé passe
- * au lot suivant ; un lancement sans réponse dans le délai de la machine (groupe tué) arrête la machine pour ce passage : un second lot
- * n'y est pas tiré. Plus de lot : raison valable seulement si aucun projet n'a été sauté. `douteux` : les places prises par un lancement
+ * au lot suivant ; un lancement sans réponse dans le délai de la machine (groupe tué), ou coupé par ssh (L1168 : machine en pause), arrête la
+ * machine pour ce passage : un second lot n'y est pas tiré. Plus de lot : raison valable seulement si aucun projet n'a été sauté. `douteux` : les places prises par un lancement
  * en échec qui a pu démarrer.
  * L1073 : la cadence de la machine est relue avant chaque lancement après le premier (la première, par `passerMachine`) : un lancement dure
  * jusqu'au délai de la machine, la machine a pu changer de code entre deux.
@@ -281,6 +284,7 @@ function remplir(p: Passage, m: MachineMoteur, libres: number): Reste & { douteu
     if (echec === null) continue;
     refus = `lancement de ${cleLot(next.project, next.lot)} refusé : ${p.refusesIci.get(cleLot(next.project, next.lot))}`;
     if (aPuDemarrer(echec)) douteux++;
+    if (sshCoupe(echec)) return { reste, trou: raisonDePause(p, m.id)!, douteux };
     // une correction n'a pas de tirage : aucun projet sauté
     if (echec.delai) return { reste, trou: refus, sautes: sautes(p, s ?? { skipped: [] }), douteux };
   }
@@ -324,6 +328,7 @@ function lancer(p: Passage, m: MachineMoteur, x: Lancable, corr?: Correction): E
   const echec = jouer(corr ? m.corriger! : m.lancer, valeurs, { cwd: dir, env: { ...p.env, CADENCE_RUN_ORDRE: 'moteur' }, delaiS: m.delai });
   delete l.enLancement;
   l.a = iso(p.horloge());
+  if (!echec || parvenu(echec)) leverPause(p, m.id);
   if (!echec) {
     ajouterRun(p.ailleurs, projet, { lot, machine: m.id, quoi: `${lot} lancé sur ${m.id} à l'instant` });
     journaliser(p.home, { a: l.a, type: 'lance', machine: m.id, projet, lot });
@@ -335,6 +340,7 @@ function lancer(p: Passage, m: MachineMoteur, x: Lancable, corr?: Correction): E
   noterRefus(p, m, { projet, lot }, echec);
   if (aPuDemarrer(echec)) {
     l.douteux = echec.cause;
+    if (sshCoupe(echec)) l.sansRefus = true;
     ajouterRun(p.ailleurs, projet, { lot, machine: m.id, quoi: `${lot} lancé sur ${m.id} à l'instant (lancement en échec, le run a pu démarrer)` });
   } else p.etat.lances = p.etat.lances.filter((y) => y !== l);
   // L1104 : une correction refusée franchement REFUS_MAX fois monte au lead
@@ -378,20 +384,24 @@ function passerMachine(p: Passage, m: MachineMoteur, v: EtatMachine, d: () => Di
     majTrou(p, m.id, ouverte ? v.erreur : null);
     return;
   }
-  const pris = total(prises(p, m, v.runs));
+  const c0 = prises(p, m, v.runs);
+  const pris = total(c0);
   const libres = m.places - pris;
   const etatLigne = `machine ${m.id} : ${pris}/${m.places} places prises`;
   const libre = (raison: string, trou: string | null): void => {
     p.lignes.push(`${etatLigne} — libre, ${raison}`);
     majTrou(p, m.id, trou);
   };
+  // L1168 : la place que tient un lancement coupé par ssh ne travaille pas : la machine en pause reste un trou, signalé au lead
+  const pause = raisonDePause(p, m.id);
   if (libres <= 0) {
     p.lignes.push(etatLigne);
-    return majTrou(p, m.id, null);
+    return majTrou(p, m.id, ouverte && !p.mur && c0.enCours < m.places ? pause : null);
   }
   // L1250 : un run attend le quota : un lot lancé buterait sur le même mur ; raison valable, pas un trou
   if (p.mur) return libre(p.mur, null);
   if (!ouverte) return libre('heure fermée', null);
+  if (pause && essaiPasDu(p, m.id, p.now)) return libre(pause, pause);
   const c = chaleur(d(), m.id);
   if (c.chaude) return libre(c.chaude, null);
   if (c.inconnue) return libre(c.inconnue, c.inconnue);
@@ -420,7 +430,7 @@ function remplirMachine(p: Passage, m: MachineMoteur, o: { pris: number; libres:
     const laissees = o.libres - permis;
     const s = laissees > 1 ? 's' : '';
     p.lignes.push(`${prises}${laissees > 0 ? ` — plafond de runs atteint (${laissees} place${s} laissée${s} libre${s})` : ''}`);
-    return majTrou(p, m.id, null);
+    return majTrou(p, m.id, raisonDePause(p, m.id));
   }
   const cause = r.trou ?? 'place libre sans lancement';
   p.lignes.push(`${prises} — ${r.reste} libre, trou : ${cause}`);
@@ -428,9 +438,8 @@ function remplirMachine(p: Passage, m: MachineMoteur, o: { pris: number; libres:
   majTrou(p, m.id, cause, r.sautes ?? []);
 }
 
-/** « , dont 1 par un lancement en échec qui a pu démarrer » : les places prises sans run sûr ; rien à zéro. */
-const texteDouteux = (n: number): string =>
-  n === 0 ? '' : `, dont ${n} par ${n > 1 ? 'des lancements en échec qui ont pu démarrer' : 'un lancement en échec qui a pu démarrer'}`;
+/** La place prise sans run sûr, ou rien ; une au plus par passage : un délai dépassé, ou une coupure de ssh (L1168), arrête la machine. */
+const texteDouteux = (n: number): string => (n === 0 ? '' : `, dont ${n} par un lancement en échec qui a pu démarrer`);
 
 /**
  * Un passage du moteur depuis le dossier parent `parent` (`now` : son début ; `horloge` : l'heure réelle, lue à chaque lancement) : lit la clé
@@ -492,7 +501,7 @@ export function passage(
       if (!('lu' in sondes)) sondes.lu = disponibilite(parent, o.env, { runs });
       return sondes.lu ?? null;
     };
-    for (const m of cfg.machines) passerMachine(p, m, vues.get(m.id)!, d, ouverte);
+    for (const m of pausesEnDernier(p, cfg.machines)) passerMachine(p, m, vues.get(m.id)!, d, ouverte);
     ecrireEtat(o.home, p.etat);
     return p.lignes;
   } finally {

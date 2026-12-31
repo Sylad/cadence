@@ -103,6 +103,8 @@ const derniere = (s: string | null | undefined): string => (s ?? '').trim().spli
 export interface Echec {
   cause: string;
   delai?: boolean;
+  /** L1168 : le code de sortie de la commande ; absent quand elle n'en a pas rendu (délai, commande non formée). */
+  code?: number;
 }
 
 /**
@@ -130,8 +132,9 @@ export function jouer(cmd: string, v: Valeurs, o: { cwd: string; env: NodeJS.Pro
   const delaiMs = o.delaiS === undefined ? DELAI_ETAT_MS : o.delaiS * 1000;
   const r = jouerGroupe(s.cmd, { cwd: o.cwd, env: envDe(v, o.env), delaiMs });
   if (r.error || r.signal) return { cause: `sans réponse en ${delaiMs / 1000} s ou non lancée (${r.error?.message ?? r.signal}) : groupe de processus tué`, delai: true };
-  if (r.status !== 0) return { cause: `code ${r.status}${derniere(r.stderr) || derniere(r.stdout) ? ` : ${derniere(r.stderr) || derniere(r.stdout)}` : ''}` };
-  return null;
+  if (r.status === 0) return null;
+  const dit = derniere(r.stderr) || derniere(r.stdout);
+  return { cause: `code ${r.status}${dit ? ` : ${dit}` : ''}`, ...(r.status === null ? {} : { code: r.status }) };
 }
 
 /** Un texte non vide, sinon undefined. */

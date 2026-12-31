@@ -25,6 +25,8 @@ export interface Lance {
    * la grâce ; vu en cours sur sa machine, c'est un lancement comme un autre ; jamais vu après la grâce, il est retiré (revue L1049 du 11-12).
    */
   douteux?: string;
+  /** L1168 : ce lancement douteux n'a compté aucun refus au lot (255 de ssh : c'est la machine qui est en pause) : rien à lui rendre. */
+  sansRefus?: true;
   /**
    * La commande `lancer` du lot joue en ce moment (revue L1049 du 11-12, 19 h 09) : le porteur du passage qui l'a écrit, juste avant de la
    * jouer, avec l'heure réelle dans `a`. Tant que ce passage vit, le lot compte comme un run quelle que soit la grâce (la commande peut
@@ -98,6 +100,8 @@ export interface EtatMoteur {
   refus: Record<string, number>;
   /** machine → trou ouvert. */
   trous: Record<string, Trou>;
+  /** L1168 : machine injoignable (255 de ssh) → en pause depuis quand, l'heure du dernier essai, la cause ; retirée quand un lancement lui parvient. */
+  pauses?: Record<string, { depuis: string; essai: string; cause: string }>;
   /** Les questions déjà signalées (`projet:lot`), pour ne les dire qu'une fois. */
   questions: string[];
   /**
@@ -117,11 +121,12 @@ export interface EtatMoteur {
 
 /**
  * Une ligne du journal (JSONL) ; `type` dit ce qui s'est passé, `minutes` la durée d'un trou refermé. `douteux` : un lancement en échec qui a
- * pu démarrer (ni lancé ni refusé tant qu'on ne sait pas) ; il devient `lance` s'il est vu en cours, `refus` s'il n'est jamais vu.
+ * pu démarrer (ni lancé ni refusé tant qu'on ne sait pas) ; il devient `lance` s'il est vu en cours, `refus` s'il n'est jamais vu. `pause`
+ * (L1168) : un essai sur une machine injoignable, un lancement coupé par ssh et jamais vu (aucun refus), ou la pause levée.
  */
 interface Evenement {
   a: string;
-  type: 'lance' | 'refus' | 'douteux' | 'fini' | 'recupere' | 'ouverture' | 'trou' | 'signal' | 'question' | 'revue' | 'integre' | 'suite' | 'correction' | 'quota';
+  type: 'lance' | 'refus' | 'douteux' | 'fini' | 'recupere' | 'ouverture' | 'trou' | 'signal' | 'question' | 'revue' | 'integre' | 'suite' | 'correction' | 'quota' | 'pause';
   machine?: string;
   projet?: string;
   lot?: string;
@@ -167,6 +172,7 @@ export function lireEtat(home: string): EtatMoteur {
     return {
       lances: e.lances ?? [], refus: e.refus ?? {}, trous: e.trous ?? {}, questions: e.questions ?? [],
       oublies: e.oublies ?? [], runsIgnores: e.runsIgnores ?? [],
+      ...(e.pauses ? { pauses: e.pauses } : {}),
       ...(typeof e.quota === 'string' ? { quota: e.quota } : {}), ...(Array.isArray(e.reprises) && e.reprises.length ? { reprises: e.reprises } : {}),
       ...demandeursLus(e.demandeurs),
     };

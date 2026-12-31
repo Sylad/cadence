@@ -5,6 +5,7 @@ import { lotsDuRun } from '../../scripts/fournee-run.mjs';
 import type { TourEntry } from './lead.js';
 import type { ConfigMoteur } from './moteur-config.js';
 import { enCours, jouer, vuSur, type EtatMachine, type RunVu } from './moteur-machines.js';
+import { leverPause } from './moteur-pause.js';
 import { cleLot, ecrireEtat, journaliser, minutesEntre, RECUP_MAX, recuperationEnAttente, type EtatMoteur, type Lance } from './moteur-etat.js';
 
 /** Un lot refusé ce nombre de fois n'est plus tiré (jusqu'à `cadence moteur oublier`). */
@@ -103,7 +104,11 @@ function confirmer(p: Suivi, l: Lance): void {
   if (!l.douteux) return;
   delete l.douteux;
   const cle = cleLot(l.projet, l.lot);
-  if ((p.etat.refus[cle] ?? 0) > 1) p.etat.refus[cle]!--;
+  if (l.sansRefus) {
+    // L1168 : un 255 de ssh n'a rien compté au lot ; son run est là, donc la machine a bien reçu le lancement
+    delete l.sansRefus;
+    leverPause({ ...p, horloge: () => p.now }, l.machine);
+  } else if ((p.etat.refus[cle] ?? 0) > 1) p.etat.refus[cle]!--;
   else delete p.etat.refus[cle];
   journaliser(p.home, { a: iso(p.now), type: 'lance', machine: l.machine, projet: l.projet, lot: l.lot, ...(l.run ? { run: l.run } : {}) });
   ecrireEtat(p.home, p.etat);
@@ -151,10 +156,11 @@ function suiteDuRetrait(p: Suivi, l: Lance, vues: Map<string, EtatMachine>): str
  * Un lancement douteux que sa machine n'a jamais montré (ni en cours ni fini), la grâce passée : il n'a pas démarré. Ni FINI ni
  * récupération ; c'est maintenant seulement qu'il est journalisé `refus` (à l'heure du lancement : le bilan le compte ce jour-là), et l'état
  * est écrit aussitôt (un passage coupé ensuite ne le compte pas refusé deux fois). La ligne dit ce qui attend le lot (`suiteDuRetrait`).
+ * L1168 : coupé par ssh (`sansRefus`), il n'est pas un refus : journalisé `pause`.
  */
 function retirerDouteux(p: Suivi, l: Lance, vues: Map<string, EtatMachine>): void {
   p.etat.lances = p.etat.lances.filter((x) => x !== l);
-  journaliser(p.home, { a: l.a, type: 'refus', machine: l.machine, projet: l.projet, lot: l.lot, cause: `${l.douteux} — aucun run vu pendant la grâce` });
+  journaliser(p.home, { a: l.a, type: l.sansRefus ? 'pause' : 'refus', machine: l.machine, projet: l.projet, lot: l.lot, cause: `${l.douteux} — aucun run vu pendant la grâce` });
   ecrireEtat(p.home, p.etat);
   const debut = `non démarré ${cleLot(l.projet, l.lot)} sur ${l.machine} : lancement en échec à ${l.a.slice(11, 16)} UTC, aucun run vu depuis`;
   p.lignes.push(`${debut} (${p.cfg.grace} min de grâce) — ${suiteDuRetrait(p, l, vues)}`);

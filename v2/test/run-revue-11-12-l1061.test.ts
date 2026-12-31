@@ -63,7 +63,7 @@ async function runRendu(repo: string): Promise<Etat> {
 }
 
 describe('L1061, revue du 11-12 : verrous et npm ci, vrais processus', { timeout: 120_000 }, () => {
-  it.concurrent('(a) SIGTERM à la reprise seule pendant son npm ci : npm ne va pas au bout ; la reprise suivante, immédiate, installe et lance sa session', async () => {
+  it('(a) SIGTERM à la reprise seule pendant son npm ci : npm ne va pas au bout ; la reprise suivante, immédiate, installe et lance sa session', async () => {
     const repo = monorepo(), t = dossierTemp('l1061-r2-a-'), e = await runRendu(repo), front = join(e.worktree, 'frontend');
     // Rendu environnement-perime à la porte, frontend de nouveau à remettre à niveau
     writeFileSync(e.fichier, JSON.stringify({ ...JSON.parse(readFileSync(e.fichier, 'utf8')), etat: 'environnement-perime', detail: 'porte du run : environnement périmé' }, null, 1));
@@ -81,7 +81,7 @@ describe('L1061, revue du 11-12 : verrous et npm ci, vrais processus', { timeout
     expect(existsSync(join(front, 'node_modules', 'partiel'))).toBe(false);
   });
 
-  it.concurrent('(b) deux reprises --fond à la suite : la première « repris en arrière-plan », la seconde refusée au premier plan (code 1), pas dans le seul journal', async () => {
+  it('(b) deux reprises --fond à la suite : la première « repris en arrière-plan », la seconde refusée au premier plan (code 1), pas dans le seul journal', async () => {
     const repo = monorepo(), e = await runRendu(repo), lent = { claude: 'sleep 4; exit 3' };
     const un = await sortieProcessus(cadence(repo, ['--reponse', e.id, 'un', '--fond'], lent));
     expect(un.code, un.sortie + un.err).toBe(0);
@@ -120,7 +120,7 @@ describe('L1061, revue du 11-12 : verrous et npm ci, vrais processus', { timeout
     } finally { process.argv[1] = argv1; }
   });
 
-  it.concurrent('(c) --clore tient le verrou pendant qu\'il archive : --reponse et --reponse --fond sont refusés, aucune session ; ensuite le verrou est rendu', async () => {
+  it('(c) --clore tient le verrou pendant qu\'il archive : --reponse et --reponse --fond sont refusés, aucune session ; ensuite le verrou est rendu', async () => {
     const repo = monorepo(), t = dossierTemp('l1061-r2-c-'), e = await runRendu(repo);
     const gitLent = `case " $* " in *" update-ref "*) touch ${t}/go; sleep 3;; esac\nexec ${GIT} "$@"`;
     const clore = cadence(repo, ['--clore', e.id], { git: gitLent }), fini = sortieProcessus(clore);

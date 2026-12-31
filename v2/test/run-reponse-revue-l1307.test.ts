@@ -162,7 +162,7 @@ describe('la session ou le worktree n\'existe plus : code 3, rien de modifié (L
         // Le remède, joué tel quel dans un vrai bash : la demande du run, la revue et ses options arrivent à cadence, un mot chacune.
         const commande = r.err.slice(r.err.indexOf('lance un run neuf : ') + 'lance un run neuf : '.length).trim();
         const mots = execFileSync('bash', ['-c', `cadence() { printf '%s\\0' "$@"; }; ${commande}`], { cwd: repo, encoding: 'utf8' }).split('\0').slice(0, -1);
-        expect(mots).toEqual(['run', 'Crée fait.txt', 'Revue du lot : Corrige l\'état et le reste', '--sans-integration', '--piece', revue]);
+        expect(mots).toEqual(['run', 'Crée fait.txt', `Le travail déjà fait est sur la branche ${e.branche} : reprends-le d'abord (git merge ${e.branche}).`, 'Revue du lot : Corrige l\'état et le reste', '--sans-integration', '--piece', revue]);
         // … et cadence l'accepte : un run neuf va au bout.
         const neuf = await lancer(repo, mots.slice(1), fauxClaude([commite('fait.txt')]));
         expect(neuf.code, neuf.erreur).toBe(0);
@@ -245,4 +245,48 @@ describe('la session ou le worktree n\'existe plus : code 3, rien de modifié (L
 it('cite : un mot pour bash, quel que soit son contenu', () => {
   const t = 'l\'$HOME `id` "x" !\\';
   expect(execFileSync('bash', ['-c', `printf %s ${cite(t)}`], { encoding: 'utf8' })).toBe(t);
+});
+
+/** Le message du refus d'un run dont la session n'est plus là. */
+const refusDe = (e: Etat, texte = 'Corrige') => {
+  try { refusDisparu(e, { texte, transcripts: { CLAUDE_CONFIG_DIR: dossierTemp('revue-l1307-vide-') } }); } catch (x) { return (x as Error).message; }
+  return '';
+};
+/** Les mots que bash passe à cadence quand on colle la commande de run neuf que le refus imprime. */
+const motsDuRemede = (repo: string, message: string) => execFileSync('bash', ['-c', `cadence() { printf '%s\\0' "$@"; }; ${message.slice(message.indexOf(' : cadence run "') + 3)}`], { cwd: repo, encoding: 'utf8' }).split('\0').slice(0, -1);
+
+// Relecture du 31-12 : le run neuf proposé partait de la cible, sans le travail refusé, avec une revue qui le vise ; rien ne nommait sa branche.
+describe('la commande du run neuf rend au run neuf le travail déjà fait (L1307)', () => {
+  it('son brief nomme la branche : la session qui le suit voit le travail refusé', async () => {
+    const { repo, e } = await runRefuse(), appels: Appel[] = [];
+    renameSync(e.worktree, `${e.worktree}-ailleurs`);
+    const r = await lancer(repo, ['--reponse', e.id, 'Corrige fait.txt'], fauxClaude([]));
+    let vu = false;
+    const suit = (d: string) => {
+      const branche = /git merge (cadence\/run-[\w-]+)/.exec(prompt(appels[0]))?.[1];
+      if (branche) git(d, '-c', 'user.email=t@t', '-c', 'user.name=t', 'merge', '-q', '--no-edit', branche);
+      vu = existsSync(join(d, 'fait.txt'));
+      commite('corrige.txt')(d);
+    };
+    const neuf = await lancer(repo, motsDuRemede(repo, r.erreur).slice(1), fauxClaude([suit, () => {}, () => {}], appels));
+    expect(vu).toBe(true);
+    expect(neuf.code, neuf.erreur).toBe(0);
+  });
+
+  it('une branche déjà sur la cible, ou retirée, n\'est pas nommée ; un dépôt que git ne lit pas la garde', async () => {
+    const { repo, e } = await runRefuse();
+    expect(refusDe(e)).toContain(`git merge ${e.branche}`);
+    expect(refusDe({ ...e, repo: dossierTemp('revue-l1307-sans-git-') })).toContain(`git merge ${e.branche}`);
+    git(repo, 'merge', '-q', '--ff-only', e.branche);
+    expect(refusDe(e)).toContain('lance un run neuf');
+    expect(refusDe(e)).not.toContain(e.branche);
+    git(repo, 'reset', '-q', '--hard', 'HEAD~1'); git(repo, 'worktree', 'remove', '--force', e.worktree); git(repo, 'branch', '-q', '-D', e.branche);
+    expect(refusDe(e)).not.toContain(e.branche);
+  });
+
+  it('un run --demande-humaine : la demande reste mot pour mot, la branche est dite pour la pièce', async () => {
+    const { repo, e } = await runRefuse(), message = refusDe({ ...e, registre: 'humaine' });
+    expect(message).toContain(`mets-le dans une pièce, avec « git merge ${e.branche} »`);
+    expect(motsDuRemede(repo, message)).toEqual(['run', 'Crée fait.txt', '--demande-humaine', '--sans-integration']);
+  });
 });

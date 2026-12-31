@@ -2,6 +2,7 @@
 // écrit le lot corrige, dans son worktree, au lieu d'une session neuve qui relit tout (relevé du 30-12 : 55 lancements sur 94 refaisaient un lot déjà lancé).
 // Ici : les pièces de la reprise, leur copie à côté du worktree, le texte envoyé à la session, et le refus quand la session ou le worktree n'existe plus.
 // JavaScript sans dépendance, comme scripts/reponse-fond.mjs : le budget de lignes de v2/src (R29) garde la colle seule.
+import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative } from 'node:path';
@@ -38,14 +39,23 @@ export function sessionAbsente(e, env) {
   return !existsSync(d) || !readdirSync(d).some((x) => existsSync(join(d, x, f)));
 }
 
-/** La commande d'un run neuf sur la même demande, sur une ligne et collable telle quelle : la demande, parfois longue, est relue dans l'état du run. */
+/** La branche du run tant qu'elle porte un travail qu'un run neuf n'aurait pas ; null quand git la dit retirée ou déjà là. Un dépôt illisible la garde. */
+function brancheDue(e) {
+  if (!e.branche) return null;
+  const r = spawnSync('git', ['for-each-ref', '--no-merged=HEAD', `refs/heads/${e.branche}`], { cwd: e.repo, encoding: 'utf8' });
+  return r.status === 0 && !r.stdout.trim() ? null : e.branche;
+}
+
+/** La commande d'un run neuf sur la même demande, sur une ligne et collable telle quelle : la demande, parfois longue, est relue dans l'état du run.
+ * Le run neuf part de la cible : son brief nomme la branche du travail déjà fait, à reprendre d'abord. */
 function commandeNeuve(e, texte, pieces) {
+  const branche = brancheDue(e), deja = branche ? [cite(`Le travail déjà fait est sur la branche ${branche} : reprends-le d'abord (git merge ${branche}).`)] : [];
   const demande = `"$(node -p 'JSON.parse(fs.readFileSync(process.argv[1], "utf8")).demande' ${cite(e.fichier)})"`;
   // Une référence du dépôt est notée dans l'ancien worktree (aiguillage) : son double dans le dépôt, jamais une version qui part avec ce worktree
   const auDepot = (p) => (p.startsWith(`${e.worktree}/`) ? join(e.repo, relative(e.worktree, p)) : p);
   const gardees = (e.pieces ?? []).map(auDepot).filter((p) => isAbsolute(p) && existsSync(p));
   // --demande-humaine inscrit la demande mot pour mot au registre : la revue n'y entre pas (refusDisparu le dit)
-  return ['cadence run', demande, ...(e.registre === 'humaine' ? [] : [cite(`Revue du lot : ${texte.replace(/\s+/g, ' ').trim()}`)]), ...(e.lot ? [`--lot ${cite(e.lot)}`] : []),
+  return ['cadence run', demande, ...(e.registre === 'humaine' ? [] : [...deja, cite(`Revue du lot : ${texte.replace(/\s+/g, ' ').trim()}`)]), ...(e.lot ? [`--lot ${cite(e.lot)}`] : []),
     ...(e.registre === 'humaine' ? ['--demande-humaine'] : e.registre ? [`--registre ${cite(e.registre)}`] : []), ...(e.sans_integration ? ['--sans-integration'] : []),
     ...[...new Set([...gardees, ...pieces])].map((p) => `--piece ${cite(p)}`)].join(' ');
 }
@@ -58,8 +68,9 @@ export function refusDisparu(e, o) {
   const quoi = !existsSync(e.worktree) ? `son worktree n'existe plus (${e.worktree})`
     : o.transcripts && sessionAbsente(e, o.transcripts) ? `sa session n'existe plus (${e.session || 'aucune notée dans son état'} : transcript introuvable dans ${dossierTranscripts(o.transcripts)})` : '';
   if (!quoi) return;
+  const branche = brancheDue(e);
   throw Object.assign(new Error(`cadence run : ${e.id} ne peut pas être repris, ${quoi} ; rien n'est modifié ; lance un run neuf${e.registre === 'humaine'
-    ? ' (ton texte n\'y est pas : --demande-humaine inscrit la demande mot pour mot ; mets-le dans une pièce)' : ''} : `
+    ? ` (ton texte n'y est pas : --demande-humaine inscrit la demande mot pour mot ; mets-le dans une pièce${branche ? `, avec « git merge ${branche} » pour reprendre le travail déjà fait` : ''})` : ''} : `
     + commandeNeuve(e, o.texte, o.pieces ?? [])), { codeSortie: CODE_REPRISE_IMPOSSIBLE });
 }
 

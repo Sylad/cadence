@@ -83,6 +83,15 @@ describe('L1345 — une suite coupée à son délai n\'est jamais verte', () => 
     expect(p.rejeux()).toEqual([]);
   });
 
+  it('coupée par `timeout -s KILL` (code 137) : rouge aussi, la ligne dit le signal et non un délai (relecture du lot)', { timeout: 20 * DELAI }, async () => {
+    const p = projet((suite, rejeu) => `porte:\n  test: "timeout -s KILL ${Math.ceil(DELAI / 1000)} ${suite.replaceAll(/([ab])\.test/g, 'front/$1.test')}"\n  testReplay: "${rejeu}"\n`, 600_000);
+    const r = await porte(p);
+    expect(r.code, r.texte).toBe(1);
+    expect(r.texte).toContain(ROUGE);
+    expect(r.texte).toContain('code 137 — une commande a été tuée par un signal (code 137, SIGKILL) : elle n\'est pas allée au bout, rien n\'est rejoué ni excusé');
+    expect(p.rejeux()).toEqual([]);
+  });
+
   it('deux parties : la coupée n\'est pas la première rouge (code 1 d\'abord) ; les rouges de l\'autre ne sont pas rejoués non plus', { timeout: 120_000 }, async () => {
     const p = projet((suite, rejeu) => `porte:\n  test:\n    - { dir: front, run: "${suite}", replay: "${rejeu}" }\n    - { dir: back, run: "echo 'not ok 1 - autre'; exit 124", replay: "${rejeu}" }\n`, 0);
     const r = await porte(p);
@@ -105,11 +114,11 @@ describe('L1345 — une suite coupée à son délai n\'est jamais verte', () => 
     expect(p.rejeux()).toEqual([]);
   });
 
-  it('gateCoupee : le code 124 seul, en chaîne ou dans n\'importe quelle partie', () => {
+  it('gateCoupee : le code 124 ou d\'un signal (128 + n), en chaîne ou dans n\'importe quelle partie', () => {
     const part = (code: number) => ({ part: { dir: 'd', run: 'x' }, code, output: '' });
-    expect([0, 1, 123, 124, 125, 137].map((code) => gateCoupee({ code, output: '' }))).toEqual([false, false, false, true, false, false]);
-    expect(gateCoupee({ code: 1, output: '', parts: [part(1), part(124)] })).toBe(true);
-    expect(gateCoupee({ code: 1, output: 'délai dépassé (30 min)', parts: [part(1), part(0)] })).toBe(false); // le code, jamais le texte
+    expect([0, 1, 123, 124, 125, 128, 137, 255].map((code) => gateCoupee({ code, output: '' }))).toEqual([null, null, null, 124, null, null, 137, null]);
+    expect(gateCoupee({ code: 1, output: '', parts: [part(1), part(124)] })).toBe(124);
+    expect(gateCoupee({ code: 1, output: 'délai dépassé (30 min)', parts: [part(1), part(0)] })).toBeNull(); // le code, jamais le texte
   });
 
   it('le chemin automatique (porte de cadence run) garde la même règle : coupée à son délai, rouge sans rejeu ; allée au bout, verte au rejeu', { timeout: 20 * DELAI }, () => {
@@ -124,7 +133,11 @@ describe('L1345 — une suite coupée à son délai n\'est jamais verte', () => 
       const coupee = jouer(600_000, DELAI);
       expect(coupee).toMatchObject({ ok: false, rejeux: [] });
       expect(coupee.sortie).toContain(`not ok 1 - ${ROUGE}`);
-      expect(coupee.sortie).toContain('la commande n\'est pas allée au bout (délai dépassé ou sortie trop longue) : rouge, rien n\'est rejoué seul');
+      expect(coupee.sortie).toContain('la commande n\'est pas allée au bout : rouge, rien n\'est rejoué seul');
+      expect(coupee.sortie).toContain('ETIMEDOUT');
+      // jamais lancée (dossier disparu) : aucun délai accusé (relecture du lot)
+      const absente = jouerCommandes(['true'], { worktree: join(tempDir(), 'absent') }, () => {}, 5000, { workers: { workers: 1, part: 1, raison: 'test' } }).p;
+      expect([absente.ok, absente.sortie.includes('ENOENT'), /délai|trop longue/.test(absente.sortie)]).toEqual([false, true, false]);
       // un shell qui attrape le signal du délai et sort en 0 : la commande n'est pas allée au bout, elle n'est pas verte
       const attrape = `trap 'kill $!; exit 0' TERM; sleep 600 & wait`;
       expect(jouerCommandes([attrape], { worktree: tempDir() }, () => {}, 500, { workers: { workers: 1, part: 1, raison: 'test' } }).p.ok).toBe(false);

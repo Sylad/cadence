@@ -87,7 +87,7 @@ function jouerCommande(c: string, e: Joueur, out: (l: string) => void, ms: numbe
     out(ligneSignal(c, signal));
     return { ok: false, sortie: `$ ${c}\n${tout.slice(-4000)}\n${ligneSignal(c, signal)}`, stdout, signal }; // aucune correction (L932)
   }
-  const seul = r.status === null || r.status === 124 || r.error ? { vert: false, dit: '\nla commande n\'est pas allée au bout (délai dépassé ou sortie trop longue) : rouge, rien n\'est rejoué seul ni excusé (L1345)' } : rejeuSeul(e, c, tout, out, memoire); // `node --test` attrape le signal du délai et sort en 1 (`error` le dit), `timeout` rend 124
+  const seul = r.status === null || r.status === 124 || r.error ? { vert: false, dit: '\nla commande n\'est pas allée au bout : rouge, rien n\'est rejoué seul ni excusé (L1345)' } : rejeuSeul(e, c, tout, out, memoire); // `node --test` attrape le signal du délai et sort en 1 (`error` le dit), `timeout` rend 124
   return { ok: seul.vert, sortie: `$ ${c}\n${tout.slice(-4000)}${r.error ? `\n${r.error.message}` : ''}${seul.dit}`, stdout };
 }
 

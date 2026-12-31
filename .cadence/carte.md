@@ -1132,8 +1132,9 @@
 ## Porte : une suite coupée à son délai n'est jamais verte (L1345, revue de L1331)
 
 - Workflow : une commande coupée à son délai n'est ni rejouée ni excusée, même si le rouge qu'elle a nommé passe seul : le reste de la suite n'a pas été joué. `verify --gate` : code 1, verdict rouge noté, `✗ tests (…) — code 124 — une commande a dépassé son délai (code 124) : elle n'est pas allée au bout, rien n'est rejoué ni excusé`.
-- Décisions : champ fixe seul, jamais le texte ni la durée. `verify --gate` : code 124 de n'importe quelle partie (`gateCoupee`, src/porte/gate-parts.ts), donc aussi le `timeout` interne d'une commande et l'hôte. `cadence run` (v2/src/run/rejeu.ts) : `error` de spawnSync ou code 124 ; `status === null` ne suffisait pas, `node --test` attrape le SIGTERM du délai et sort en 1. Un rejeu coupé n'est jamais vert (`jouerRejeu`).
+- Décisions : champ fixe seul, jamais le texte ni la durée. `verify --gate` : code 124 ou d'un signal (128 + n, `timeout -s KILL`) de n'importe quelle partie (`gateCoupee`, src/porte/gate-parts.ts), donc aussi le `timeout` interne d'une commande et l'hôte. `cadence run` (v2/src/run/rejeu.ts) : `error` de spawnSync ou code 124 ; `status === null` ne suffisait pas, `node --test` attrape le SIGTERM du délai et sort en 1. Un rejeu coupé n'est jamais vert (`jouerRejeu`).
 - Tests : test/porte-coupee-delai-l1345.test.ts (vraie suite `node --test` tuée en cours). Fichiers jamais joués d'une suite incomplète : lot L1341.
+- Relecture du lot (une seule) : 3 défauts, 2 corrigés (délai accusé à tort quand la commande n'a pas pu être lancée ; suite tuée par signal, code 137, encore excusée). Laissé, mineur et ancien : une sortie de plus de 64 Mio dite « plantage de l'outil » par `cadence run` (`codeDeSignal` n'écarte qu'ETIMEDOUT).
 
 ## cadence release gèle le projet (L1112, revue du 17-12)
 

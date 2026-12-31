@@ -7,6 +7,7 @@
 
 import { failedTests, hasUnnamedFailure } from './baseline.js';
 import { isComposedGate, replayRed, type TightTest } from './workers.js';
+import { codeDeSignal } from '../../scripts/signal-porte.mjs';
 import { commandeDePartie, lirePorteTest } from '../../scripts/etapes-porte.mjs';
 
 /**
@@ -105,10 +106,12 @@ export function gateUnnamed(ran: GateRan): boolean {
 }
 
 /**
- * Une commande de la porte (n'importe quelle partie) a été tuée à son délai : code 124, celui de `sh`, de l'hôte et de `timeout`. Le reste de sa suite
- * n'a pas été joué : ses rouges verts rejoués seuls n'excusent rien (L1345). Le code seul fait foi, jamais le texte de la sortie.
+ * Le code d'une commande de la porte (n'importe quelle partie) qui n'est pas allée au bout, ou null : 124, tuée à son délai (`sh`, l'hôte, `timeout`), ou
+ * 128 + n, tuée par un signal (`timeout -s KILL` ; même lecture que la porte de `cadence run`). Le reste de sa suite n'a pas été joué : ses rouges verts
+ * rejoués seuls n'excusent rien (L1345). Le code seul fait foi, jamais le texte de la sortie.
  */
-export const gateCoupee = (ran: GateRan): boolean => (ran.parts ?? [ran]).some((p) => p.code === 124);
+export const gateCoupee = (ran: GateRan): number | null =>
+  (ran.parts ?? [ran]).map((p) => (p.code === 124 ? p.code : codeDeSignal({ status: p.code }))).find((c) => c !== null) ?? null;
 
 /**
  * Par partie rouge, les noms de `names` qu'elle a imprimés et le verdict de `judge` sur eux seuls ; null (rien de

@@ -5,6 +5,7 @@ import { gitRoot } from '../git.js';
 import { planLoader } from '../plan/plan-config.js';
 import type { Lot } from '../plan/plan-types.js';
 import { porteDuTirage } from '../porte/porte-du-lead.js';
+import { runsInscrits } from '../registre/registry.js';
 import { lireRunsVus } from './finis-vus.js';
 import type { TourEntry } from './lead.js';
 import { permise, trouverMoteur, type ConfigMoteur } from './moteur-config.js';
@@ -74,27 +75,31 @@ interface Vu {
   avecId: Set<string>;
 }
 
-/** Ce que les machines disent des runs du lot : `dit` (null : il tourne, rien à dire) ; null : elles n'en disent rien. */
-function desRuns(v: Vu, projet: string, lot: string): { dit: string | null } | null {
-  const cle = cleLot(projet, lot);
-  const incertain = v.incertains.get(cle);
-  // un run du lot tourne (correction, relance) : le run fini d'avant, que sa machine montre encore, ne dit rien de lui, rien n'est à oublier
-  if (v.ailleurs.get(projet)?.some((r) => r.lot === lot)) return { dit: incertain ?? null };
-  const fini = v.finis.get(cle);
-  if (fini) return { dit: `${fini}, à récupérer et intégrer${v.avecId.has(cle) ? ` — ${reprendre(cle)}` : ' (run sans id : il retient le lot tant que sa machine le montre)'}` };
-  return incertain ? { dit: incertain } : null;
+/** Les lots du dépôt `racine` qu'un run de cette machine sert : en session ou en attente du quota (registre local, que `ailleurs` ne porte pas). */
+function lotsQuiTournentIci(home: string, racine: string): Set<string | undefined> {
+  const { sessions, attentes } = runsInscrits(home);
+  const ici = resolve(racine);
+  return new Set([...sessions, ...attentes].filter((r) => [r.repo, r.depot].some((d) => d && resolve(d) === ici)).map((r) => r.lot));
 }
 
-function raisonDe(v: Vu, projet: string, lot: Lot, reglage: string | null): string | null {
+/** Ce que les machines disent d'un lot dont aucun run ne tourne : fini, à récupérer, ou incertain ; null : elles n'en disent rien. */
+function desRuns(v: Vu, cle: string): string | null {
+  const fini = v.finis.get(cle);
+  if (fini) return `${fini}, à récupérer et intégrer${v.avecId.has(cle) ? ` — ${reprendre(cle)}` : ' (run sans id : il retient le lot tant que sa machine le montre)'}`;
+  return v.incertains.get(cle) ?? null;
+}
+
+/** `tourne` : un run du lot est en cours, ici ou sur une machine. */
+function raisonDe(v: Vu, projet: string, lot: Lot, o: { reglage: string | null; tourne: boolean }): string | null {
   const cle = cleLot(projet, lot.id);
   const l = dernier(v.etat, cle);
   if (l && correctionEnAttente(v.etat, l)) return null;
-  const dit = retenue(v.etat, cle);
+  // un run du lot tourne (correction, relance, à la main) : ni ce que l'état retient ni un run fini d'avant ne disent rien de lui, rien n'est à oublier
+  if (o.tourne) return v.incertains.get(cle) ?? null;
+  const dit = retenue(v.etat, cle) ?? desRuns(v, cle);
   if (dit) return dit;
-  const runs = desRuns(v, projet, lot.id);
-  if (runs) return runs.dit;
   if (l) return null; // il tourne, ou vient d'être lancé
-  const hors = horsMoteur(lot) ?? reglage;
+  const hors = horsMoteur(lot) ?? o.reglage;
   if (hors) return hors;
   if (v.cfg.machines.every((m) => !permise(v.cfg, projet, m.id))) return 'moteur.affinite ne lui laisse aucune machine de la clé moteur:';
   const e = v.etat.ecartes?.[cle];
@@ -129,11 +134,14 @@ export function lotsHorsMoteur(
       const racine = gitRoot(e.dir) ?? e.dir;
       const plan = new Map(planLoader(racine)().lots().map((l) => [l.id, l]));
       const reglage = porteDuTirage(racine);
+      const ici = lotsQuiTournentIci(o.home, racine);
+      const ailleurs = v.ailleurs.get(nom) ?? [];
       return prets.flatMap((f): LotHorsMoteur[] => {
         const lot = plan.get(f.id);
         if (lot?.status !== 'todo' || dits.has(cleLot(projet, f.id))) return [];
         const filtre = drawFilter(lot, reglage);
-        const reason = raisonDe(v, nom, lot, filtre && `écarté par le tirage du projet : ${filtre}`);
+        const tourne = ici.has(lot.id) || ailleurs.some((r) => r.lot === lot.id);
+        const reason = raisonDe(v, nom, lot, { reglage: filtre && `écarté par le tirage du projet : ${filtre}`, tourne });
         return reason ? [{ project: projet, lot: f.id, reason }] : [];
       });
     } catch {

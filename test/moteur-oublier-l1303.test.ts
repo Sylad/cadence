@@ -1,11 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
 import { retenuParLeMoteur } from '../src/lead/hors-moteur.js';
 import { ecrireEtat, lireEtat } from '../src/lead/moteur-etat.js';
 import { Plan } from '../src/plan/plan.js';
+import { dead, reap, writeRun } from './creneaux-libres-commun-l598.js';
 import { tempDir } from './helpers.js';
 
 // L1303, ticket #105 (gh issue view 105) : dossier du lead dont les projets sont un dossier plus bas (`parent/project`), un run fini sans commit, le lot
@@ -17,6 +18,7 @@ beforeEach(() => {
   home = tempDir();
   process.env.CADENCE_HOME = home;
 });
+afterEach(reap);
 
 const T0 = new Date('2026-12-28T16:00:00Z');
 const plus = (min: number): Date => new Date(T0.getTime() + min * 60_000);
@@ -250,6 +252,67 @@ describe('revue L1303 — app et parent/app : jamais l\'un pour l\'autre', () =>
     const p = await lead({});
     ecrireEtat(home, { ...lireEtat(home), refus: { [`${basename(p)}:L12`]: 2 } });
     expect(retenuParLeMoteur(home, p, 'L12')).toContain(`cadence moteur oublier ${basename(p)}:L12`);
+  });
+});
+
+// Relecture de la correction (31-12) : « tant qu'un run du lot tourne, suivant ne conseille rien » vaut pour tout run, pas pour la seule correction.
+describe('revue L1303 — un run du lot tourne, lancé à la main : suivant ne conseille rien à oublier', () => {
+  const FINI = { id: 'r1', projet: 'parent/project', lot: 'L12', fini: true };
+  const A_LA_MAIN = { id: 'r2', projet: 'parent/project', lot: 'L12' };
+  /** `suivant`, `suivant --tous` et la forme JSON : ce que chacun dit des lots que le moteur ne tirera pas. */
+  const dits = async (p: string, min: number): Promise<string[]> => [
+    (await cad(p, plus(min), 'suivant')).out, (await cad(p, plus(min), 'suivant', '--tous')).out,
+    ((JSON.parse((await cad(p, plus(min), 'suivant', '--json')).out).horsMoteur ?? []) as { reason: string }[]).map((x) => x.reason).join('\n'),
+  ];
+
+  it('r1 lancé par le moteur est fini, r2 tourne sur dark : le lot n\'est pas nommé ; r2 fini, il l\'est de nouveau', async () => {
+    const p = await runFini();
+    machine(p, [FINI, A_LA_MAIN]);
+    for (const d of await dits(p, 6)) expect(d).not.toMatch(/moteur oublier|ne tirera pas/);
+    machine(p, [FINI, { ...A_LA_MAIN, fini: true }]);
+    for (const d of await dits(p, 7)) expect(d).toContain('cadence moteur oublier parent/project:L12');
+  });
+
+  it('dark devient illisible pendant r2 : dit incertain, toujours sans conseil', async () => {
+    const p = await runFini();
+    machine(p, [FINI, A_LA_MAIN]);
+    await cad(p, plus(6), 'suivant');
+    rmSync(join(p, 'etat-dark.json'));
+    for (const d of await dits(p, 7)) {
+      expect(d).toContain('machine illisible');
+      expect(d).not.toContain('moteur oublier');
+    }
+  });
+
+  it('le lot intégré, ou refusé deux fois : même silence tant que r2 tourne', async () => {
+    const p = await runFini();
+    const [r1] = lireEtat(home).lances;
+    machine(p, [FINI, A_LA_MAIN]);
+    ecrireEtat(home, { ...lireEtat(home), lances: [{ ...r1!, integration: { a: T0.toISOString(), sha: 'aabbccdde' } }] });
+    for (const d of await dits(p, 6)) expect(d).not.toMatch(/moteur oublier|ne tirera pas/);
+    ecrireEtat(home, { ...lireEtat(home), lances: [], refus: { 'parent/project:L12': 2 } });
+    for (const d of await dits(p, 7)) expect(d).not.toMatch(/moteur oublier|ne tirera pas/);
+  });
+
+  it('r2 lancé à la main sur cette machine (registre local), en session ou en attente du quota : même silence ; mort, le conseil revient', async () => {
+    const p = await runFini();
+    machine(p, [FINI]);
+    const depot = join(p, 'parent/project');
+    for (const etat of [{}, { etat: 'quota', quota: { reprise: plus(120).toISOString() } }]) {
+      writeRun(home, p, 'r2', { lot: 'L12', repo: depot });
+      writeFileSync(join(p, 'proj-r2.json'), JSON.stringify({ id: 'r2', repo: depot, lot: 'L12', etat: 'en-cours', ...etat }));
+      for (const d of await dits(p, 6)) expect(d).not.toMatch(/moteur oublier|ne tirera pas/);
+    }
+    // lancé d'un worktree ou d'un clone : son état nomme le dépôt principal
+    writeRun(home, p, 'r2', { lot: 'L12', repo: join(p, '.bb-project-L12'), depot });
+    for (const d of await dits(p, 6)) expect(d).not.toMatch(/moteur oublier|ne tirera pas/);
+    // un run d'un autre lot du dépôt, ou du même n° dans un autre dépôt, ne dit rien de L12
+    for (const autre of [{ lot: 'L99', repo: depot }, { lot: 'L12', repo: join(p, 'ailleurs') }]) {
+      writeRun(home, p, 'r2', autre);
+      for (const d of await dits(p, 7)) expect(d).toContain('cadence moteur oublier parent/project:L12');
+    }
+    writeRun(home, p, 'r2', { lot: 'L12', repo: depot, pid: dead() });
+    for (const d of await dits(p, 8)) expect(d).toContain('cadence moteur oublier parent/project:L12');
   });
 });
 

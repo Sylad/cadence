@@ -336,7 +336,7 @@ export function registerCadence(on: On): void {
     const publications = await read($, tenues) // L956 : les dépôts tenus, lus par le collecteur de la bande
     const held = liveHolds(holds as LeadHold[], clock).length
     const seen = await read($, engine) // L1329 : la même ligne que la bande quand le moteur vit
-    const slots = { taken: runs.length + held, cap, engine: engineSlotsLine(seen, runs.length, held), unknown: placesUnknown(seen) }
+    const slots = { taken: runs.length + held, cap, engine: engineSlotsLine(seen, runs.length, held, at), unknown: placesUnknown(seen) }
     const view = buildCadence({ board: b, slots, banc: passages, bancError, enCours: running, publications, now: clock })
     const el = $.ui.resolve(e)
     if (e.props.placement === 'widget') {

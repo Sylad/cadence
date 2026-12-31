@@ -109,3 +109,20 @@ test('L1329 — /hud panneau monté dit la même ligne que la bande : ses runs d
   expect(texts).toContain(slotsLine([hold] as never, 5, ICI, 5, MOTEUR))
   expect(texts).toContain(`${VECU} · runs cadence run : 3 · sessions du lead : 1`)
 })
+
+test('L1329 — /hud panneau monté, relevé de la veille (moteur suspendu) : il dit son jour, comme la bande', async ($, on) => {
+  const veille = { ...MOTEUR, places: PLACES.map(p => ({ ...p, at: p.at - 24 * 3600_000 })) }
+  const values: Record<string, unknown> = {
+    cadenceBoard: { at: NOW, runs: [], tour: null, failed: null, last: null, fond: [], errors: {} },
+    leadHolds: [], liveRuns: ICI, slotCap: 5, engine: veille, banc: null, bancErreur: null, enCours: null, publications: [], now: NOW,
+  }
+  mock.env(on, {})
+  on('state.get', (_$, e, next) => (e.plugin === 'cadence-hud' && e.key in values ? { value: { value: values[e.key], version: 1 } } : next(e)))
+  const ui = (await $.ui.mount({
+    plugin: 'cadence-hud', surface: 'desktop', component: 'Pane', requestId: 'cadence',
+    props: { title: 'Cadence', isFocused: false, bodyColumns: 200, placement: 'dock', scroll: { offset: 0, bodyRows: 80 }, view: {} },
+  } as never)) as unknown as { findAll: (q: { type: 'Text' }) => Promise<{ text?: string }[]>; unmount: () => Promise<void> }
+  const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text ?? '')
+  await ui.unmount()
+  expect(texts).toContain(`places du moteur relevées le 30-12 à 9 h 33, avant ses lancements : big-blue 2 sur 3 · dark-blue 3 sur 3 · mini-blue 2 sur 2 · runs cadence run : 3`)
+})

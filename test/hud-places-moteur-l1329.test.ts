@@ -91,6 +91,17 @@ it('moteur suspendu ou hors fenêtre, plus aucun relevé n’est écrit (moteur-
   expect(slotsLine([], 5, [], 5, e, a(20, 30))).toBe(`${DIT('19 h 58')}dark-blue 1 sur 2 · mini-blue 0 sur 2 (à 19 h 50)`);
 });
 
+it('/hud panneau : un run d’ici démarré après le relevé de sa machine ne contredit pas la place vide datée', async () => {
+  const c = await mod('cadence') as { parseRunStates: (s: string) => { runs: unknown[] }; buildCadence: (i: unknown) => { places: string | null; enCours: { items: { lot: string }[] } } };
+  const { engineSlotsLine } = await mod('places-moteur') as { engineSlotsLine: (e: unknown, local: number, held: number, now?: number) => string | null };
+  const at = a(11, 5), e = { actif: true, runs: [], places: [place('dark-blue', 0, 3, a(11, 0)), place('mini-blue', 0, 2, at)] };
+  const debut = new Date(a(11, 2)).toISOString();
+  const value = c.parseRunStates(JSON.stringify({ runs: [{ id: 'r', repo: '/dev/cadence', lot: 'L1308', live: true, etat: 'en-cours', vu: debut, debut }] }));
+  const v = c.buildCadence({ board: { at, fond: null, runs: { ok: true, value } }, slots: { taken: 1, cap: 5, engine: engineSlotsLine(e, 1, 0, at) }, now: at, banc: null, enCours: null });
+  expect(v.enCours.items.map((i) => i.lot)).toEqual(['L1308']);
+  expect(v.places).toBe(`${DIT('11 h 05')}dark-blue 0 sur 3 (à 11 h 00) · mini-blue 0 sur 2 · runs cadence run : 1`);
+});
+
 it('lancés au même passage, juste après le relevé, à la même minute : la ligne dit que les prises sont d’avant ses lancements', () => {
   const m = collecte(RELEVE.replace(/dark-blue\t3\t3/, 'dark-blue\t0\t3'))!; // moteur-lots.sh note 0 sur 3, puis lance b:L3, b:L4, b:L5
   expect(engineRunRows(m)).toContain('▶ sur dark-blue : b:L3 · b:L4 · b:L5');

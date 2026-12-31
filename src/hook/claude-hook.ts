@@ -1,3 +1,4 @@
+import { playedText } from './bash-played.js';
 import { writeReport } from './bounds.js';
 import { KILLED_GESTURE, MAX_GESTURES, refusalGestures } from './geste.js';
 
@@ -238,18 +239,18 @@ function afterKeyword(text: string): string[] {
   return ['if', 'elif', 'while', 'until'].includes(words[0]!) ? words.slice(1) : words;
 }
 
-/** Le texte, à longueur égale, où ce qui est entre guillemets ou échappé devient `_` : il ne ferme rien, n'ouvre ni groupe ni commentaire. */
+/** Le texte, à longueur égale, où ce qui est entre guillemets ou échappé devient `_` : il ne ferme rien, n'ouvre aucun groupe. */
 const bareText = (text: string): string => [...text.matchAll(SHELL_TOKEN)].map(([token]) => (/^["'\\]/.test(token) ? '_'.repeat(token.length) : token)).join('');
 
 /** Vrai pour un étage qui ouvre une boucle ou un test (`… | while read l`) : le `do` ou le `then` qui suit est le sien. */
 const opensBlock = (stage: string): boolean => /^\s*(?:while|until|for|if|case|select)\b/.test(stage);
 
 /**
- * Vrai pour un texte vide, un commentaire, ou ce qui ferme un groupe avec ce qui y est collé (redirection, `| tail`) : le séparateur du pipe est alors le
+ * Vrai pour un texte vide, ou ce qui ferme un groupe avec ce qui y est collé (redirection, `| tail`) : le séparateur du pipe est alors le
  * suivant. Un mot-clé collé (`} then`, `} else`) ou une boucle derrière le groupe (`} | while`) arrête la recherche.
  */
 const closesGroup = (stages: string[] | undefined): boolean => stages !== undefined && !stages.slice(1).some(opensBlock)
-  && /^\s*(?:#|$|[)}](?![\s)}]*(?:then|do|else|elif|fi|done)\b))/.test(stages[0]!);
+  && /^\s*(?:$|[)}](?![\s)}]*(?:then|do|else|elif|fi|done)\b))/.test(stages[0]!);
 
 /**
  * Vrai quand ce qui suit le pipe (un `;`, un retour à la ligne ou la fermeture de son groupe entre les deux) en lit le résultat : `then`, `do`, ou `$?`
@@ -264,24 +265,30 @@ function readsResult(next: string): boolean {
 /** Un pipe pris pour condition : son rang dans la commande, et l'étage qui en décide (le dernier, celui collé à la fermeture de son groupe compris). */
 interface Condition { at: number; decides: string }
 
+/** L'étage qui décide du pipe de rang `from`, et le rang du pipeline qu'il finit : ceux collés à la fermeture de son groupe comptent. */
+function lastStage(all: string[][], ends: string[], from: number): Condition {
+  let at = from;
+  let decides = all[from]![all[from]!.length - 1]!;
+  while (ends[at] !== '&&' && ends[at] !== '||' && closesGroup(all[at + 1])) {
+    at += 1;
+    if (all[at]!.length > 1) decides = all[at]![all[at]!.length - 1]!;
+  }
+  return { at, decides };
+}
+
 /**
  * Le premier pipe retenu par `counts` dont le résultat sert de condition (`&&`, `||` sauf `|| true`, `if`, `while`, `!`, `$?` relu, `set -e`), ou null.
+ * Sous `set -e`, un pipe fini par grep ne compte que si `searchStops` : grep y arrêtait déjà le script, mais pas un étage d'avant (141).
  */
-function pipeAsCondition(command: string, counts: (stages: string[], at: number) => boolean): Condition | null {
+function pipeAsCondition(command: string, counts: (stages: string[], at: number) => boolean, searchStops = false): Condition | null {
   const ends: string[] = [];
   const all = pipelines(command, ends);
   let errexit = false;
   for (const [i, stages] of all.entries()) {
     for (const stage of stages) errexit = errexitAfter(errexit, stage);
     if (!counts(stages, i)) continue;
-    let at = i;
-    let decides = stages[stages.length - 1]!;
-    while (ends[at] !== '&&' && ends[at] !== '||' && closesGroup(all[at + 1])) {
-      at += 1;
-      if (all[at]!.length > 1) decides = all[at]![all[at]!.length - 1]!;
-    }
-    // Sous set -e, grep en dernier étage arrêtait déjà le script ; derrière un autre filtre, il ne l'arrêtait pas.
-    const stops = errexit && !SEARCHES.has(filterOf(decides));
+    const { at, decides } = lastStage(all, ends, i);
+    const stops = errexit && (searchStops || !SEARCHES.has(filterOf(decides)));
     // `if (…) then` : le mot-clé collé à la parenthèse est dans le dernier étage.
     const glued = /\)\s*(?:then|do)\b/.test(bareText(stages[stages.length - 1]!));
     const negated = afterKeyword(stages[0]!)[0] === '!';
@@ -309,46 +316,61 @@ const grepAsCondition = (command: string): Condition | null =>
  * ou le 141 d'un git log coupé, et la suite ne serait pas jouée (L1366). Une boucle (`for f in $(… | head)`, `… | while`) ne lit pas ce code.
  */
 const otherAsCondition = (command: string, masked: Masked[]): Condition | null => pipeAsCondition(command, (stages, at) => stages.length > 1
-  && !masked.some((m) => m.at === at) && !/^\s*for\b/.test(stages[0]!) && !opensBlock(stages[stages.length - 1]!));
+  && !masked.some((m) => m.at === at) && !/^\s*for\b/.test(stages[0]!) && !opensBlock(stages[stages.length - 1]!), true);
 
 /** Ce qui ouvre un pipe sans en faire partie : mots-clés, `!`, groupe ou sous-shell ouvert avant lui. */
 const PIPE_LEAD = /^\s*(?:(?:if|elif|while|until|then|do|else)\s+|[({!]\s*)*/;
 
+/** Vrai pour un étage qui commence une boucle, un test ou un groupe fermé plus loin : le `;` d'après n'est pas la fin du pipe. */
+const opensRest = (stage: string): boolean => opensBlock(stage) || /^\s*[({][^)}]*$/.test(bareText(stage));
+
+/** Où finit le pipe dans son texte (guillemets masqués) : avant la fermeture d'un groupe ouvert avant lui ; null si on ne peut pas l'isoler sûrement. */
+function endOfPipe(text: string, from: number): number | null {
+  if (/[(`]|\{\s|(?<!<)<<(?!<)|(?<![<>|])&(?!>)/.test(text.slice(from))) return null;
+  let depth = 0;
+  for (let i = from; i < text.length; i += 1) {
+    if (text[i] === '{') depth += 1;
+    else if (text[i] === '}' && depth) depth -= 1;
+    else if (text[i] === '}' || text[i] === ')') return text.slice(i).includes('|') ? null : text.slice(0, i).trimEnd().length;
+  }
+  return text.length;
+}
+
 /**
  * La commande où pipefail ne vaut que pour les pipes de porte, chacun dans son sous-shell `(set -o pipefail; …)`, ou null quand un de ces pipes ne s'isole pas
- * sûrement : il a une parenthèse ou une accolade, un commentaire ou un `&`, ou la commande a un heredoc, dont le corps ne se réécrit pas. Rendue telle quelle
- * si aucune porte n'est dans un pipe (elle est seulement dans le même groupe qu'un filtre).
+ * sûrement : il a une parenthèse, un accent grave, un groupe, une boucle, un heredoc ou un `&`. `played` est la commande sans ce qu'elle cite (playedText).
  */
-function isolated(command: string, masked: Masked[]): string | null {
-  const bare = bareText(command);
-  if (/(?<!<)<<(?!<)/.test(bare)) return null;
+function isolated(command: string, played: string, masked: Masked[]): string | null {
+  const bare = bareText(played);
   const ends: string[] = [];
   const starts = [0];
-  pipelines(command, ends, starts);
+  const all = pipelines(played, ends, starts);
   let fixed = command;
   for (const { at } of [...masked].reverse()) {
     const text = bare.slice(starts[at], at < ends.length ? starts[at + 1]! - ends[at]!.length : undefined).trimEnd();
-    // Une fermeture seule n'a pas de pipe à elle : celui du groupe est compté à part.
-    if (!text.includes('|')) continue;
-    const opened = PIPE_LEAD.exec(text)![0];
-    const lead = opened.length;
-    if (opened.includes('(') || /[(){}]|\s#|(?<![<>|])&(?!>)/.test(text.slice(lead))) return null;
+    const lead = PIPE_LEAD.exec(text)![0].length;
+    const end = all[at]!.slice(1).some(opensRest) ? null : endOfPipe(text, lead);
+    if (end === null) return null;
     const from = starts[at]! + lead;
-    const to = starts[at]! + text.length;
-    fixed = `${fixed.slice(0, from)}(${PIPEFAIL}${fixed.slice(from, to)})${fixed.slice(to)}`;
+    const to = starts[at]! + end;
+    // « (( » ouvrirait un calcul.
+    const open = fixed[from - 1] === '(' ? ' (' : '(';
+    fixed = `${fixed.slice(0, from)}${open}${PIPEFAIL}${fixed.slice(from, to)})${fixed.slice(to)}`;
   }
   return fixed;
 }
 
-/** Des étages tels qu'écrits, sans commentaire ni ce qui ferme un groupe ouvert avant eux : `)` ou `}`, et sa redirection jusqu'au `|` suivant. */
+/** Des étages tels qu'écrits, sans ce qui ferme un groupe ouvert avant eux : `)`, `}` ou accent grave, et sa redirection jusqu'au `|` suivant. */
 function asWritten(stages: string[]): string {
   const text = stages.map((stage) => stage.trim()).join(' | ');
   const bare = bareText(text);
-  const comment = bare.search(/(?<=\s)#/);
+  // Un nombre impair d'accents graves : le premier ferme celui ouvert avant ces étages.
+  const tick = (bare.split('`').length - 1) % 2 ? bare.indexOf('`') : -1;
   let depth = 0;
   let closing = false;
-  return text.slice(0, comment < 0 ? text.length : comment).split('').filter((_, i) => {
-    if ('({'.includes(bare[i]!)) depth += 1;
+  return text.split('').filter((_, i) => {
+    if (i === tick) closing = true;
+    else if ('({'.includes(bare[i]!)) depth += 1;
     else if (')}'.includes(bare[i]!)) {
       if (depth) depth -= 1;
       else closing = true;
@@ -360,10 +382,13 @@ function asWritten(stages: string[]): string {
 
 /**
  * Le remède quand pipefail n'en est pas un : séparer le code de la porte et ses filtres. Il rejoue les filtres tels qu'écrits et prend la place du pipe,
- * derrière `!`, `&&`, `$(` ou `set -e` compris. Les filtres ont leur sous-shell : dans un `{ …; }`, le hook ne les rattache alors pas à la porte.
+ * derrière `!`, `&&`, `$(` ou `set -e` compris, jusqu'à une boucle ou un groupe qui se ferme plus loin, laissé en place. Les filtres ont leur sous-shell : dans un `{ …; }`, le hook ne les rattache alors pas à la porte.
  */
 function splitRemedy(gate: string, filters: string[]): string {
-  return `Écrire « { sortie=$(mktemp); code_porte=0; <commande> > "$sortie" 2>&1 || code_porte=$?; echo "code $code_porte" >&2; (cat "$sortie" | ${asWritten(filters)}); } » à la place du pipe de « ${gate} », le reste de la commande inchangé.`;
+  const rest = filters.findIndex(opensRest);
+  const read = ['cat "$sortie"', ...(rest === 0 ? [] : [asWritten(rest < 0 ? filters : filters.slice(0, rest))])].join(' | ');
+  const kept = rest < 0 ? '' : `, « | ${filters[rest]!.trim()} » et la suite gardés après lui`;
+  return `Écrire « { sortie=$(mktemp); code_porte=0; <commande> > "$sortie" 2>&1 || code_porte=$?; echo "code $code_porte" >&2; (${read}); } » à la place du pipe de « ${gate} »${kept}, le reste de la commande inchangé.`;
 }
 
 /** Le refus d'un pipe par grep pris pour condition. `decides` y décide : grep s'il est en dernier, sinon le dernier étage. */
@@ -374,9 +399,22 @@ function conditionReason({ gate, filters }: Masked, condition: string[], decides
   return `refusé : ${why} ${splitRemedy(gate, filters.length ? filters : condition.slice(1))}`;
 }
 
+/** Le refus quand un autre pipe sert de condition et que celui de la porte ne s'isole pas. */
+function otherReason({ gate, filters }: Masked, other: string[]): string {
+  const why = `pipefail vaudrait aussi pour « ${asWritten(other).replace(PIPE_LEAD, '')} », dont le résultat sert de condition, et la suite changerait`;
+  return `refusé : le code de sortie de « ${gate} » est perdu dans son pipe. Non corrigé d'office : ${why}. ${splitRemedy(gate, filters)}`;
+}
+
 /** Le refus, quand la commande ne peut pas être corrigée : pourquoi, et les trois écritures qui gardent le code de sortie. */
 function pipeReason(gate: string, why: string): string {
   return `refusé : « ${gate} » est suivi de | tail/head/grep, et le code de sortie du pipe est celui du filtre : un échec de la commande passe pour un succès. Non corrigé d'office : ${why}. Écrire « set -o pipefail; <commande> | tail », ou lire « \${PIPESTATUS[0]} » juste après le pipe, ou rediriger vers un fichier de $TMPDIR (« > $TMPDIR/sortie.txt 2>&1 ») puis lire le fichier.`;
+}
+
+/** La ligne d'une correction. Elle n'attribue pas le code à la porte : avec pipefail il vient du dernier étage en échec, le filtre compris. */
+function correctedText(gate: string, alone: boolean): string {
+  const where = alone ? `autour du seul pipe de « ${gate} »` : 'devant la commande';
+  const read = alone ? 'dans la parenthèse, avant sa fermeture' : 'juste après le pipe';
+  return `corrigé : pipefail ajouté ${where}, un échec de « ${gate} » n'est plus masqué par le filtre. Le code de sortie du pipe est celui du dernier étage en échec, qui peut être un autre que « ${gate} » (1 si grep ne trouve rien, 141 si head ferme avant la fin) ; chaque code se lit dans \${PIPESTATUS[@]} ${read}.`;
 }
 
 /** Ce qu'un hook répond : un texte à lire, un refus (`deny`), ou une correction (`updatedInput`, l'entrée entière de l'outil). */
@@ -390,32 +428,31 @@ const PIPEFAIL = 'set -o pipefail; ';
  * pipefail avant la porte, ou l'outil est Monitor, dont Claude Code ignore la réécriture par un hook au matcher Bash (hooks.md, « Match Monitor commands »).
  */
 function pipeAnswer(tool: unknown, input: Record<string, unknown>, command: string): HookSaid | null {
-  const masked = maskedGates(command);
+  const played = playedText(command);
+  const masked = maskedGates(played);
   if (!masked.length) return null;
   const event = 'PreToolUse';
-  const condition = grepAsCondition(command);
+  const condition = grepAsCondition(played);
   // Le remède vise le pipe qui sert de condition s'il porte une porte, sinon le premier pipe masqué.
   if (condition) {
     const target = masked.find((m) => m.at === condition.at) ?? masked[0]!;
-    return { event, text: conditionReason(target, pipelines(command)[condition.at]!, condition.decides), deny: true };
+    return { event, text: conditionReason(target, pipelines(played)[condition.at]!, condition.decides), deny: true };
   }
-  const { gate } = masked[0]!;
-  const other = otherAsCondition(command, masked);
-  const alone = other && isolated(command, masked);
-  if (alone === command) return null;
+  const other = otherAsCondition(played, masked);
+  // Une porte seule dans le groupe d'un filtre n'a pas de pipe à isoler : son code n'y est pas perdu.
+  const piped = other ? masked.filter((m) => pipelines(played)[m.at]!.length > 1) : masked;
+  if (!piped.length) return null;
+  const { gate } = piped[0]!;
+  const alone = other && isolated(command, played, piped);
   if (other && (alone === null || tool === 'Monitor')) {
-    const pipe = asWritten(pipelines(command)[other.at]!).replace(PIPE_LEAD, '');
-    const why = `pipefail vaudrait aussi pour « ${pipe} », dont le résultat sert de condition, et la suite changerait`;
-    const text = `refusé : le code de sortie de « ${gate} » est perdu dans son pipe. Non corrigé d'office : ${why}. ${splitRemedy(gate, masked[0]!.filters)}`;
-    return { event, text, deny: true };
+    return { event, text: otherReason(piped[0]!, pipelines(played)[other.at]!), deny: true };
   }
   if (tool === 'Monitor') return { event, text: pipeReason(gate, 'Claude Code ignore la réécriture d\'une commande Monitor'), deny: true };
   const fixed = alone ?? PIPEFAIL + command;
-  if (maskedGates(fixed).length) return { event, text: pipeReason(gate, 'la commande désarme pipefail elle-même. Retirer « set +o pipefail » de la commande'), deny: true };
+  if (alone === null && maskedGates(playedText(fixed)).length) return { event, text: pipeReason(gate, 'la commande désarme pipefail elle-même. Retirer « set +o pipefail » de la commande'), deny: true };
   return {
     event, updatedInput: { ...input, command: fixed },
-    // Ne pas attribuer le code à la porte : avec pipefail il vient du dernier étage en échec, le filtre compris.
-    text: `corrigé : pipefail ajouté ${alone === null ? 'devant la commande' : `autour du seul pipe de « ${gate} »`}, un échec de « ${gate} » n'est plus masqué par le filtre. Le code de sortie du pipe est celui du dernier étage en échec, qui peut être un autre que « ${gate} » (1 si grep ne trouve rien, 141 si head ferme avant la fin) ; chaque code se lit dans \${PIPESTATUS[@]} juste après le pipe.`,
+    text: correctedText(gate, alone !== null),
   };
 }
 

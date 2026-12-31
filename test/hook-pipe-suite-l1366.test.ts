@@ -100,6 +100,9 @@ describe('L1366, défaut 2 — un autre pipe pris pour condition ne reçoit pas 
     'git log | head -1 && { npm test | tail -3; }',
     'git log | head -1 && npm test 2>&1 | tail -3; echo "code $?"',
     'git log | head -1 && npm test |\n  tail -3',
+    '(git log | head -5 && npm test | tail -3)',
+    'git log | head -5 && npm test | tail -3 # fin',
+    'cat <<FIN\ntexte\nFIN\ngit log | head -5 && npm test | tail -3',
   ])('la suite jouée est celle de l’original, et un test rouge se voit : %s', (command) => {
     const c = corrigee(command);
     expect(c).not.toMatch(/^set -o pipefail/);
@@ -120,10 +123,7 @@ describe('L1366, défaut 2 — un autre pipe pris pour condition ne reçoit pas 
   });
 
   it.each([
-    ['(git log | head -5 && npm test | tail -3)', 'npm test | tail -3'],
     ['git log | head -5 && x=$(npm test | tail -3) && echo "$x"', 'npm test | tail -3'],
-    ['git log | head -5 && npm test | tail -3 # fin', 'npm test | tail -3'],
-    ['cat <<FIN\ntexte\nFIN\ngit log | head -5 && npm test | tail -3', 'npm test | tail -3'],
     ['git log | head -5 && npm test | tail -3 & wait', 'npm test | tail -3'],
   ])('le pipe de la porte ne s’isole pas sûrement : refus qui nomme l’autre pipe, et son remède garde la suite : %s', (command, pipeEcrit) => {
     const raison = refus(command);
@@ -148,6 +148,73 @@ describe('L1366, défaut 2 — un autre pipe pris pour condition ne reçoit pas 
     'for f in $(git log | head -2); do npm test $f | tail -3; done',
   ])('l’autre pipe n’est pas une condition : corrigé en tête, comme avant : %s', (command) => {
     expect(corrigee(command)).toBe(`set -o pipefail; ${command}`);
+  });
+});
+
+describe('L1366, relecture — les défauts montrés sur la première écriture', () => {
+  it.each([
+    ['git log | head -1 && npm test | tail -3 | while read l; do echo "$l"; done', 'npm test | tail -3'],
+    ['git log | head -1 && npm test | tail -3 | while read l\ndo echo "$l"; done', 'npm test | tail -3'],
+    ['git log | head -1 && npm test | tail -3 | for i in 1; do cat; done', 'npm test | tail -3'],
+    ['git log | head -1 && npm test | tail -3 | if read l; then echo "$l"; fi', 'npm test | tail -3'],
+    ['(git log | head -1 && npm test | tail -3 | while read l; do echo "$l"; done)', 'npm test | tail -3'],
+    ['git log | head -1 && npm test | tail -3 | { cat; }', 'npm test | tail -3'],
+    ['npm test | grep ligne | while read l; do echo "$l"; done && echo fin', 'npm test | grep ligne'],
+    ['git log | head -1 && x=`npx vitest | tail -1` && echo "x=$x"', 'npx vitest | tail -1'],
+    ['git log | head -1 && npm test <<FIN | tail -3\na\nFIN', 'npm test <<FIN | tail -3'],
+  ])('D1, D2, D7 : une boucle, un groupe ou un accent grave ne se coupe pas : refus, dont le remède se joue : %s', (command, pipeEcrit) => {
+    const raison = refus(command);
+    const porte = pipeEcrit.split(' |')[0]!;
+    const remede = /Écrire « (.*?) » à la place du pipe/.exec(raison)![1]!.replace('<commande>', porte);
+    const remplacee = command.replace(pipeEcrit, () => remede);
+    for (const code of [0, 3]) {
+      const joue = jouer(remplacee, code);
+      expect(joue.stderr, remplacee).toBe(`code ${code}\n`);
+      expect(joue.stdout, remplacee).toBe(jouer(command, code).stdout);
+    }
+  });
+
+  it('D3 : une porte seule dans un groupe ne fait pas accuser un « set +o pipefail » absent ; la ligne nomme la porte du pipe', () => {
+    const command = '{ npm test > /dev/null; git log | head -1; } && npx vitest | tail -3';
+    expect(corrigee(command)).toBe('{ npm test > /dev/null; git log | head -1; } && (set -o pipefail; npx vitest | tail -3)');
+    expect(hook(command)!.text).toContain('autour du seul pipe de « vitest »');
+    expect(refus(command, 'Monitor')).toContain('le code de sortie de « vitest »');
+  });
+
+  it.each([
+    "cat > /dev/null <<'EOF'\ngit log | head -3 && echo suite\nEOF\nnpm test | tail -3",
+    'set -e; cat > /dev/null <<EOF\n| a | b |\nEOF\nnpm test | tail -3',
+    'cat > /dev/null <<-A <<"B"\nc\'est\n\tA\ngit log | head -3 && echo suite\nB\nnpm test | tail -3',
+    'set -e\nnpm test | grep ligne\n# garde | tail\necho fin',
+    'npm test | tail -3 # c\'est git log | head && fini',
+  ])('D4a, D6 : le corps d’un heredoc ou un commentaire est du texte, pas un pipe joué : corrigé en tête : %s', (command) => {
+    const c = corrigee(command);
+    expect(c).toBe(`set -o pipefail; ${command}`);
+    expect(jouer(c, 0).stdout).toBe(jouer(command, 0).stdout);
+    expect(jouer(c, 3).status).toBe(3);
+  });
+
+  it.each([
+    ['git log | head -3 && (cd . && npm test | tail -3)', 'git log | head -3 && (cd . && (set -o pipefail; npm test | tail -3))'],
+    ['git log | head -3 && npm test -- src/{a,b}.test.ts | tail -3', 'git log | head -3 && (set -o pipefail; npm test -- src/{a,b}.test.ts | tail -3)'],
+    ['echo $(git log | head -1) && (npm test | tail -3)', 'echo $(git log | head -1) && ( (set -o pipefail; npm test | tail -3))'],
+    ['git log | head -3 && (npm test | tail -3) 2>/dev/null', 'git log | head -3 && ( (set -o pipefail; npm test | tail -3)) 2>/dev/null'],
+    ['set -e; git log | head -5 | grep 77; npm test | tail -3', 'set -e; git log | head -5 | grep 77; (set -o pipefail; npm test | tail -3)'],
+  ])('D4b, D8 : sous-shell, accolades de noms, grep en dernier sous set -e : isolé, joué comme l’original : %s', (command, attendu) => {
+    const c = corrigee(command);
+    for (const code of [0, 3]) {
+      const joue = jouer(c, code);
+      expect(joue.stdout, c).toBe(jouer(command, code).stdout);
+      expect(joue.stderr, c).toBe('');
+      expect(joue.status, c).toBe(code);
+    }
+    expect(c).toBe(attendu);
+  });
+
+  it('D5 : pipefail isolé, la ligne ne dit plus de lire PIPESTATUS après le pipe', () => {
+    expect(hook('git log | head -1 && npm test | tail -3')!.text).not.toContain('juste après le pipe');
+    expect(hook('git log | head -1 && npm test | tail -3')!.text).toContain('PIPESTATUS[@]} dans la parenthèse');
+    expect(hook('npm test | tail -3')!.text).toContain('juste après le pipe');
   });
 });
 

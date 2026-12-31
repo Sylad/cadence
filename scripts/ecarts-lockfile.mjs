@@ -17,7 +17,7 @@ const nomDe = (cle) => cle.slice(cle.lastIndexOf('node_modules/') + 'node_module
 
 /**
  * (a) Les paquets dont la version installée n'est pas celle de package-lock.json, et ceux que le lockfile demande sans qu'ils soient installés
- * (hors optionnels). Deux lectures réunies : node_modules/.package-lock.json (écrit par npm à chaque installation, tous les paquets), et le
+ * (hors optionnels, liens compris). Deux lectures réunies : node_modules/.package-lock.json (écrit par npm à chaque installation, tous les paquets), et le
  * package.json installé de chaque dépendance directe (node_modules/<nom>/package.json), qui ne dépend pas du lockfile caché : celui-ci peut dire
  * à jour un paquet installé à un autre majeur que le lockfile. L1105 : dans le lockfile caché, aussi les paquets que le verrou a retirés, et ceux
  * installés au même numéro depuis une autre archive (autreArchive) : deux verrous qui ne diffèrent que par là ne se confondent plus. Revue L1105 :
@@ -36,7 +36,7 @@ export function ecartsLockfile(dossier) {
   for (const nom of new Set([...directes(verrou), ...liens(verrou)])) {
     const cle = `node_modules/${nom}`, voulu = verrou.packages[cle];
     if (!voulu || ecarts.has(cle)) continue;
-    const e = ecartDisque(dossier, cle, voulu, installeDirect(dossier, nom, caches));
+    const e = ecartDisque(dossier, verrou, cle, voulu, installeDirect(dossier, nom, caches));
     if (e) ecarts.set(cle, e);
   }
   return [...ecarts.values()];
@@ -50,7 +50,7 @@ function ecartsDuCache(verrou, cache) {
   const ecarts = new Map();
   if (!cache?.packages) return ecarts;
   for (const [cle, voulu] of Object.entries(verrou.packages)) {
-    const e = voulu.link ? ecartLien(cle, voulu, cache.packages[cle]) : ecart(cle, voulu, cache.packages[cle]);
+    const e = voulu.link ? ecartLien(verrou, cle, voulu, cache.packages[cle]) : ecart(cle, voulu, cache.packages[cle]);
     if (e) ecarts.set(cle, e);
   }
   for (const [cle, installe] of Object.entries(cache.packages)) {
@@ -60,11 +60,18 @@ function ecartsDuCache(verrou, cache) {
   return ecarts;
 }
 
+const estOptionnel = (p) => Boolean(p?.optional || p?.devOptional);
+/**
+ * L1200 : npm peut-il laisser ce lien du verrou de côté sans que npm ci échoue (autre système, script d'installation en échec) ? Il n'écrit `optional`
+ * que sur l'entrée de la cible (`resolved`), jamais sur celle du lien.
+ */
+const facultatif = (verrou, lien) => estOptionnel(verrou.packages[lien.resolved]);
+
 /** Revue L1105 : l'écart d'un lien du verrou (workspace, dépendance file:) à ce que dit le lockfile caché ; null s'il pointe au même endroit. */
-function ecartLien(cle, voulu, installe) {
+function ecartLien(verrou, cle, voulu, installe) {
   if (!cle.includes('node_modules/')) return null;
   const nom = nomDe(cle), cible = voulu.resolved ?? '?';
-  if (!installe) return `${nom} absent (lien vers ${cible} au lockfile)`;
+  if (!installe) return facultatif(verrou, voulu) ? null : `${nom} absent (lien vers ${cible} au lockfile)`;
   if (!installe.link) return `${nom} ${installe.version ?? '?'} installé, lien vers ${cible} au lockfile`;
   return installe.resolved === voulu.resolved ? null : `${nom} lien vers ${installe.resolved ?? '?'} installé, vers ${cible} au lockfile`;
 }
@@ -81,7 +88,7 @@ function ecartsResolus(dossier, verrou, caches) {
     .filter((x) => x.voulu);
   if (!lus.some((x) => x.installe)) return [];
   return lus.flatMap((x) => {
-    const e = ecartDisque(dossier, x.cle, x.voulu, x.installe);
+    const e = ecartDisque(dossier, verrou, x.cle, x.voulu, x.installe);
     return e ? [e] : [];
   });
 }
@@ -149,7 +156,7 @@ function paquetLu(dossier, d, nom, pj, caches) {
 /** L'écart d'un paquet du lockfile (`voulu`) à ce qui est installé ; null s'il n'y en a pas, ou si le paquet n'est pas une dépendance installée par npm. */
 function ecart(cle, voulu, installe) {
   if (!cle.includes('node_modules/') || voulu.link || voulu.inBundle) return null;
-  if (!installe) return voulu.optional || voulu.devOptional ? null : `${nomDe(cle)} absent (${voulu.version ?? '?'} au lockfile)`;
+  if (!installe) return estOptionnel(voulu) ? null : `${nomDe(cle)} absent (${voulu.version ?? '?'} au lockfile)`;
   return installe.illisible ? null : ecartInstalle(nomDe(cle), voulu, installe);
 }
 
@@ -157,10 +164,10 @@ function ecart(cle, voulu, installe) {
  * Revue r2 : l'écart d'un paquet du lockfile à ce que Node trouve sur le disque (`installe`, rendu par installeDirect), lien compris : un lien du
  * verrou absent, remplacé par un vrai dossier, ou vers un autre dossier que le sien (`resolved`, relatif au dossier du verrou).
  */
-function ecartDisque(dossier, cle, voulu, installe) {
+function ecartDisque(dossier, verrou, cle, voulu, installe) {
   if (!voulu.link) return ecart(cle, voulu, installe);
   const nom = nomDe(cle), cible = voulu.resolved ?? '?';
-  if (!installe) return `${nom} absent (lien vers ${cible} au lockfile)`;
+  if (!installe) return facultatif(verrou, voulu) ? null : `${nom} absent (lien vers ${cible} au lockfile)`;
   if (installe.illisible) return null;
   if (!installe.link) return `${nom} ${installe.version ?? '?'} installé, lien vers ${cible} au lockfile`;
   if (!voulu.resolved) return null;
@@ -223,7 +230,7 @@ function memeIntegrite(a, b) {
   return algo ? ea.get(algo).some((h) => eb.get(algo).includes(h)) : null;
 }
 
-const CLE_SECRETE = /token|auth|key|secret|sig|pass|cred/i;
+const CLE_SECRETE = /token|auth|key|secret|sig|pass|cred|jwt|bearer|pwd/i;
 /**
  * Revue L1105 : `texte` sans les identifiants de ses URL — l'utilisateur et son mot de passe (`https://***@` ; revue r2 : nom compris,
  * l'utilisateur d'une URL ssh, `git@`, reste lisible) et valeur d'un paramètre de jeton (`?token=***`). Pour une cause écrite dans l'état d'un run.
@@ -255,7 +262,7 @@ function masqueUtilisateur(avant, qui) {
   return deux < 0 ? qui : `${qui.slice(0, deux)}:***`;
 }
 
-/** Un mot dont les paramètres d'URL au nom de jeton (token, auth, key, secret, sig, pass, cred) ont leur valeur masquée. */
+/** Un mot dont les paramètres d'URL au nom de jeton (CLE_SECRETE) ont leur valeur masquée. */
 function sansParametreSecret(mot) {
   const { avant, liste, apres } = parametres(mot);
   return `${avant}${liste.map((p) => {

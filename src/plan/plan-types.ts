@@ -46,6 +46,8 @@ export interface Task {
   id: string;
   title: string;
   status: Status;
+  /** L1329 : sous-tâche d'un plan tenu par un autre outil, à un état déclaré intégré (`Lot.integrated`) : cet état d'origine. */
+  integratedState?: string;
 }
 
 export interface Lot {

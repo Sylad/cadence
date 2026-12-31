@@ -2,7 +2,7 @@
 // constatés le 31-12 vers 09 h 35 : maritime Q-LBL12/a-part-2 (porte rouge finie à 09:19, INTÉGRÉ-AUTO à 09:27, dessinée rouge à 09:31), L144
 // (close le 30-12, sa question du 30-12 à 11:52 encore dessinée le 31-12). L'état « teste » de maritime : test/suivant-etats-projetes-l933.test.ts ;
 // la forme des lignes du moteur : test/salle-chiffres-l1298.test.ts.
-import { realpathSync, writeFileSync, mkdirSync, utimesSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { planLoader } from '../src/plan/plan-config.js';
@@ -138,6 +138,20 @@ describe('L1329, C1 — les gardes de la ligne d’intégration', () => {
   it('le plan passe avant le journal : le lot clos le dit', () => {
     const d = maritime(realpathSync(tempDir()), 'livre');
     expect(runsTranches([run()], [d], lecteurDePlans(), T, [ligne()])[0]!.tranche).toBe('lot clos');
+  });
+
+  it('relecture : une sous-tâche se lit par son propre état, jamais par celui de son parent (maritime : parent Q-LBL12)', () => {
+    const tranche = (parent: string, tache: string) => {
+      const d = maritime(realpathSync(tempDir()), tache, '  integratedStatuses: [teste]\n');
+      writeFileSync(join(d, 'cadence.yaml'), readFileSync(join(d, 'cadence.yaml'), 'utf8').replace('status: etat }', 'status: etat, parent: parent }'));
+      writeFileSync(join(d, 'suivi', 'taches.yaml'), `taches:\n  - { code: Q-LBL12, titre: Étiquettes, etat: ${parent} }\n  - { code: ${LBL}, titre: Suite, etat: ${tache}, parent: Q-LBL12 }\n`);
+      const lots = lecteurDePlans()(d)!;
+      expect(lots.get('Q-LBL12')!.tasks.map((t) => t.id)).toEqual(['a-part-2']);
+      return runsTranches([run()], [d], () => lots, T)[0]!.tranche;
+    };
+    expect(tranche('en_cours', 'teste')).toBe('tâche a-part-2 intégrée (état « teste » du plan)');
+    expect(tranche('teste', 'en_cours')).toBeUndefined(); // un vrai blocage n'est pas masqué par le parent intégré
+    expect(tranche('livre', 'en_cours')).toBe('lot clos');
   });
 
   it('integratedStatuses nomme un état que statuses ne traduit pas : refusé, avec son nom', () => {

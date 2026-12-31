@@ -483,7 +483,7 @@ rest. A lot id may hold a slash (`Q4/admin-6`): the whole id is a lot first, a t
 A stopped blocked run whose lot is integrated is never « bloqué » either (L1329). Two sources say it, the plan first:
 
 - the plan, when another tool keeps it and translates the state to `doing`: the states listed in
-  [`plan.integratedStatuses`](raf.md) (`integratedStatuses: [teste]`) read « lot intégré (état « teste » du plan) »;
+  [`plan.integratedStatuses`](raf.md) (`integratedStatuses: [teste]`) read « lot intégré (état « teste » du plan) »; a sub-task reads its own state, never its parent's;
 - an `INTÉGRÉ` or `INTÉGRÉ-AUTO` line of a declared source that names this very `project:lot`, strictly after the last sign of life of
   the run: « lot intégré le 31-12 à 09:27 ». A line of the same minute or earlier, one that names the lot without its project, or one with a
   time and no sure day decides nothing.

@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { ClientElements, EngineInterface } from 'claude-code'
 
-// L1186 (D-69) : le compteur du jour du dossier lead dans la bande — « aujourd'hui : livrés N · clos M · poussés K · en correction C »
+// L1186 (D-69) : le compteur du jour du dossier lead dans la bande — « aujourd'hui, en lots : livrés au plan N · clos au plan M · poussés sur le distant K · … »
 // (+ « conformes en attente de push : P »). La ligne vient telle quelle de `cadence lead jour <dossier> --json` (champ `ligne`) : la bande ne la recompose
 // pas, elle dit les mêmes chiffres que la CLI et que l'en-tête de la salle des machines. Exception voulue à D-1 (la bande ne montre que le travail en cours).
 

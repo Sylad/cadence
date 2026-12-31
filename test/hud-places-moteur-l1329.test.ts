@@ -9,7 +9,7 @@ import { placesDesReleves } from '../src/salle/salle-places.js';
 import { tempDir } from './helpers.js';
 
 const mod = async (f: string) => await import(new URL(`../plugins/cadence-hud/hooks/${f}.ts`, import.meta.url).href) as Record<string, unknown>;
-type Moteur = { places?: { machine: string; places: number }[]; ici?: string; actif: boolean; runs: unknown[] };
+type Moteur = { places?: { machine: string; prises: number; places: number; at: number }[]; actif: boolean; runs: unknown[] };
 const { COLLECTOR } = await mod('collect') as { COLLECTOR: string };
 const { engineOf } = await mod('moteur') as { engineOf: (x: unknown) => Moteur | null };
 const { slotsLine } = await mod('format') as { slotsLine: (h: unknown[], cap: number, runs: unknown[], setting: number, e: unknown) => string | null };
@@ -33,19 +33,26 @@ function collecte(releve: string | null): Moteur | null {
   return engineOf((JSON.parse(r.stdout) as { moteur: unknown }).moteur);
 }
 
+const H = (s: number) => { const d = new Date(s * 1000); return `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`; };
+
 it('vécu 31-12 : 7 runs, places 3/3/2 : la bande donne chaque machine, jamais « sur 5 »', () => {
   const m = collecte(RELEVE)!;
-  expect(m.places).toEqual([{ machine: 'big-blue', places: 3 }, { machine: 'dark-blue', places: 3 }, { machine: 'mini-blue', places: 2 }]);
+  expect(m.places).toEqual([['big-blue', 2, 3], ['dark-blue', 3, 3], ['mini-blue', 2, 2]].map(([machine, prises, places]) => ({ machine, prises, places, at: 1798704600_000 })));
   expect(m.runs).toHaveLength(7);
-  expect(slotsLine([], 5, [], 5, { ...m, actif: true })).toBe('places du moteur : big-blue 2 sur 3 · dark-blue 3 sur 3 · mini-blue 2 sur 2');
-  expect(slotsLine([], 5, [{ id: 'x', repo: '/d/z' }], 5, { ...m, actif: true })).toContain('dark-blue 4 sur 3'); // un run d'ici que le moteur n'a pas lancé
+  const dit = `places du moteur à ${H(1798704600)} : big-blue 2 sur 3 · dark-blue 3 sur 3 · mini-blue 2 sur 2`;
+  expect(slotsLine([], 5, [], 5, { ...m, actif: true })).toBe(dit);
   expect(slotsLine([], 5, [{ id: 'x', repo: '/d/z' }], 5, { ...m, actif: false })).toBe('runs cadence run : 1 · créneaux libres : 4 sur 5'); // le moteur arrêté
+});
+
+it('relecture : les prises sont celles que le moteur a notées, pas les runs du journal (vécu 31-12 : « dark-blue 4 sur 3 », le relevé disait 2)', () => {
+  const m = collecte(RELEVE.replace('dark-blue\t3\t3', 'dark-blue\t2\t3'))!; // 3 LANCÉ au journal, dont un run fini sans ligne qui le ferme
+  expect(slotsLine([], 5, [], 5, { ...m, actif: true })).toContain('dark-blue 2 sur 3');
 });
 
 it('le relevé se lit comme la salle : dernière ligne entière de chaque machine, une autre forme ignorée, zéro place gardé ; sans relevé, aucune place', () => {
   const releve = `${RELEVE}1798705000\tdark-blue\t2\t4\tpossible\nabc\tdark-blue\t2\t9\tx\n1798705000\tmini-blue\t0\t0\tarrêt\n1798705100\tbig-blue\t2\t9`;
   const m = collecte(releve)!;
-  expect(m.places).toEqual([{ machine: 'big-blue', places: 3 }, { machine: 'dark-blue', places: 4 }, { machine: 'mini-blue', places: 0 }]);
+  expect(m.places!.map((p) => [p.machine, p.prises, p.places])).toEqual([['big-blue', 2, 3], ['dark-blue', 2, 4], ['mini-blue', 0, 0]]);
   const d = tempDir();
   mkdirSync(join(d, '.cadence'));
   writeFileSync(join(d, '.cadence', 'places-releve.tsv'), releve);

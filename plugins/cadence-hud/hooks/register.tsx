@@ -608,7 +608,7 @@ export const register: Register = on => {
     const leadRows = (slots || aliveLate.length > 0) && (
       <Box key="lead" flexDirection="column">
         {slots && (
-          <Text color="subtle" wrap="truncate-end">
+          <Text color="subtle" wrap="wrap">
             {slots}
           </Text>
         )}

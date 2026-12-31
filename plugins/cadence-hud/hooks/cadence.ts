@@ -298,7 +298,7 @@ export type CadenceView = {
 export type CadenceInput = {
   board: CadenceBoard | null
   /** Les créneaux pris et le plafond appliqué, lus du registre comme lead tour (runs vivants, sessions du lead, plafond-lead.json) par le collecteur de la bande. */
-  slots: { taken: number; cap: number; /** L1329 : les places du moteur de lots quand il vit (enginePlacesText), à la place des créneaux d'ici ; `unknown` : ce qui les suit sans relevé (placesUnknown). */ engine?: string | null; unknown?: string }
+  slots: { taken: number; cap: number; /** L1329 : les places du moteur de lots quand il vit (engineSlotsLine), à la place des créneaux d'ici ; `unknown` : ce qui les suit sans relevé (placesUnknown). */ engine?: string | null; unknown?: string }
   banc: BancPassage[] | null
   /** L888/t1 (A8) : pourquoi la dernière lecture du banc a échoué ; null (ou absent) quand elle a réussi. */
   bancError?: string | null

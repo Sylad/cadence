@@ -11,10 +11,10 @@ import { parseDeliveries } from './decisions'
 import { parseLastDeliveries } from './deliveries'
 import { launchFolder, liveHolds, tourDue } from './format'
 import { stampsSignature } from './lots'
-import { enginePlacesText, placesUnknown } from './places-moteur'
+import { engineSlotsLine, placesUnknown } from './places-moteur'
 import { readBoard } from './tour'
 import { parseFondConfig } from './machines'
-import { findConfig, lastLine, readSource, REMOTE_MS, seenWithMachines } from './machines-pane'
+import { findConfig, lastLine, readSource, REMOTE_MS } from './machines-pane'
 
 // L888 (D-37) : le panneau cadence, partie A (`/hud panneau`) : « À toi » (les décisions qui attendent la personne), « En cours » (la chaîne de chaque lot vivant
 // sur les 6 étapes), « Bloquants » (les dépôts tenus par une publication ou le banc, L956, puis le banc), « En fond » (clé hud.fond), « Livré aujourd'hui ». Ses sources ne sont lues que panneau ouvert, toutes les 5 s comme
@@ -334,9 +334,9 @@ export function registerCadence(on: On): void {
     const [b, holds, runs, cap, passages, running, bancError, at] = await Promise.all([read($, board), read($, leadHolds), read($, liveRuns), read($, slotCap), read($, banc), read($, enCours), read($, bancErreur), read($, now)])
     const clock = b?.at ?? at
     const publications = await read($, tenues) // L956 : les dépôts tenus, lus par le collecteur de la bande
-    const seen = await seenWithMachines($, await read($, engine)) // L1329 : les places du moteur quand il vit, comme la bande
-    const taken = runs.length + liveHolds(holds as LeadHold[], clock).length
-    const slots = { taken, cap, engine: enginePlacesText(seen, runs.length), unknown: placesUnknown(seen) }
+    const held = liveHolds(holds as LeadHold[], clock).length
+    const seen = await read($, engine) // L1329 : la même ligne que la bande quand le moteur vit
+    const slots = { taken: runs.length + held, cap, engine: engineSlotsLine(seen, runs.length, held), unknown: placesUnknown(seen) }
     const view = buildCadence({ board: b, slots, banc: passages, bancError, enCours: running, publications, now: clock })
     const el = $.ui.resolve(e)
     if (e.props.placement === 'widget') {

@@ -320,23 +320,23 @@ def places_du_releve(chemin):
     for ligne in lignes:
         c = ligne.split('\\t')
         if len(c) >= 4 and c[1] and all(re.match('^[0-9]+$', x) for x in (c[0], c[2], c[3])):
-            vues[c[1].lower()] = {'machine': c[1], 'places': int(c[3])}
+            vues[c[1].lower()] = {'machine': c[1], 'prises': int(c[2]), 'places': int(c[3]), 'at': int(c[0]) * 1000}
     return [vues[k] for k in sorted(vues)]
 places = places_du_releve(os.path.join(os.path.dirname(journal), 'places-releve.tsv')) if journal is not None else []
 if places:
-    moteur['places'], moteur['ici'] = places, ici
+    moteur['places'] = places
 # sans état, sans run (ni au journal, ni aux relevés des machines), sans passage ni boucle : pas de moteur vu d'ici, rien à dire
 if not moteur['actif'] and not os.path.exists(etat_moteur) and not moteur['runs'] and not moteur['illisible']:
     moteur = None
 `
 
-/** L1329 : les places du moteur et le nom de cette machine ; rien sans relevé, une entrée mal formée est ignorée. */
-const placesOf = (o: Record<string, unknown>): Pick<EngineSeen, 'places' | 'ici'> => {
-  const places = (Array.isArray(o.places) ? o.places : []).filter((p): p is { machine: string; places: number } => {
-    const x = p as { machine?: unknown; places?: unknown } | null
-    return typeof x === 'object' && x !== null && typeof x.machine === 'string' && Number.isInteger(x.places)
-  }).map(p => ({ machine: p.machine, places: p.places }))
-  return places.length > 0 ? { places, ...(typeof o.ici === 'string' ? { ici: o.ici } : {}) } : {}
+/** L1329 : ce que le moteur a noté de ses places ; rien sans relevé, une entrée mal formée est ignorée. */
+const placesOf = (o: Record<string, unknown>): Pick<EngineSeen, 'places'> => {
+  const places = (Array.isArray(o.places) ? o.places : []).filter((p): p is NonNullable<EngineSeen['places']>[number] => {
+    const x = p as Record<string, unknown> | null
+    return typeof x === 'object' && x !== null && typeof x.machine === 'string' && [x.prises, x.places, x.at].every(n => Number.isInteger(n))
+  })
+  return places.length > 0 ? { places } : {}
 }
 
 /** 2e revue L1120 : l'id d'un run quand sa source le donne (une chaîne non vide), rien sinon. */

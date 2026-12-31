@@ -102,7 +102,8 @@ slot. Detail: [lead.md](lead.md#lead-hold-and-release).
 
 **Free slots.** The `créneaux libres : N sur M` figure of `lead tour` and the `cadence-hud` band is M, minus the
 unexpired `lead hold`s and the live `cadence run`s; never below 0. A run is live while `en-cours` with a live process
-on its lock (L710); a dead run and an expired hold count for nothing. `src/registre/registry.ts` and the band
+on its lock (L710); a dead run and an expired hold count for nothing. While an engine of lots lives, the band shows its
+places by machine instead (L1329, [cadence-hud](cadence-hud.md)). `src/registre/registry.ts` and the band
 (`plugins/cadence-hud/hooks/format.ts`) implement it twice; `test/creneaux-libres-contrat-l598.test.ts` plays both.
 
 ## Escalation

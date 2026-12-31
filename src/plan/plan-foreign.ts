@@ -99,7 +99,8 @@ function foreignLots(raw: Record<string, unknown>[], format: PlanFormat): Lot[] 
   for (const { lot, parent } of entries) {
     const into = parent ? top.get(parent) : undefined;
     if (into && lot.id.startsWith(`${into.id}/`)) {
-      into.tasks.push({ id: lot.id.slice(into.id.length + 1), title: lot.title, status: lot.status });
+      const integree = lot.integrated ? { integratedState: lot.foreignState! } : {}; // L1329
+      into.tasks.push({ id: lot.id.slice(into.id.length + 1), title: lot.title, status: lot.status, ...integree });
       into.problems.push(...lot.problems.map((p) => `${lot.id} : ${p}`));
     } else {
       lots.push(parent ? { ...lot, parent } : lot);

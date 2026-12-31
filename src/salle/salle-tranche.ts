@@ -59,7 +59,9 @@ export function decisionDuLot(lots: LotsDuPlan, id: string, arret: number, aujou
   const { lot, tache } = trouve;
   if (lot.status === 'done') return `lot clos${lot.finished ? ` le ${jjmm(lot.finished)}` : ''}`;
   if (lot.status === 'dropped') return 'lot abandonné au plan';
-  if (lot.integrated) return `lot intégré (état « ${lot.foreignState} » du plan)`; // L1329 : traduit en doing, mais déclaré intégré
+  // L1329 : traduit en doing, mais déclaré intégré ; une sous-tâche se lit par son état : son parent intégré ne range pas sa propre porte rouge
+  if (lot.integrated && !tache) return `lot intégré (état « ${lot.foreignState} » du plan)`;
+  if (tache?.integratedState) return `tâche ${tache.id} intégrée (état « ${tache.integratedState} » du plan)`;
   if (tache?.status === 'done') return `tâche ${tache.id} close`;
   if (tache?.status === 'dropped') return `tâche ${tache.id} abandonnée au plan`;
   return misDeCote(lot, lots, aujourdhui) ?? revuApres(lot, arret);

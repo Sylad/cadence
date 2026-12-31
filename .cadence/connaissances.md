@@ -1,5 +1,4 @@
 # Connaissances du projet
-- v2/src/run/rejeu.ts ne se charge pas par l'appel synchrone de jiti (`await` de premier niveau, scripts/analyse.mjs:612) ; dans une preuve en `node -e`, utiliser `await createJiti(…).import(…)`. (L1127, 2026-12-30)
 - `cadence/max-len` cumule les colonnes au-delà de 160 par fichier, en comptant deux colonnes par littéral et zéro par commentaire (`eslint.config.mjs:20-25`). (L1296, 2026-12-30)
 - `.github/workflows/tests.yml` annule le passage précédent lors d’un nouveau push sur la même branche. Les trois passages doivent être successifs. (L1283, 2026-12-30)
 - un TMPDIR sous le dossier du lead fait remonter `cadence projets` jusqu’au vrai `cadence.yaml` parent et fausse le golden master. (L1283, 2026-12-30)
@@ -44,3 +43,4 @@
 - l'intégration rebase le run, donc la date de commit (`%cI`) est celle du rebase ; pour savoir si la session a codé avant ou après une réponse, lire la date d'auteur (`%aI`). (L1138, 2026-12-31)
 - `avecSignes` protège les tirets initiaux, mais `normaliser` retire encore le séparateur Git `--` final. (L1334, 2026-12-31)
 - dans cette copie, `node_modules` pointe vers le dépôt réel et contient les versions de main. `npm ls --package-lock-only` permet de vérifier celles du lot. (L746, 2026-12-31)
+- `.cadence/moteur-places.json` contient les décisions du moteur, ses capacités et occupations figurent dans `.cadence/places-releve.tsv`. (L1329, 2026-12-31)

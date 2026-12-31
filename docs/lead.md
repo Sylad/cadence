@@ -228,7 +228,8 @@ its number of lots ([salle, `misEnLigne`](salle.md#figures-chiffres-and-salleseu
   lot only when the sub-task is closed; in a plan kept by another tool, a sub-lot closed on a later day than its lot is a follow-up and
   does not push that lot again. The sub-lots themselves are not counted, as in clos and livrés. « Today » is read in the local reflog of
   the remote branch, where git dates each push and each fetch made here. When that reflog does not go back before midnight (a clone or a first
-  push of the day, a reflog turned off or expired), the count is today's closed lots that are on the remote branch.
+  push of the day, a reflog turned off or expired), the count is today's closed lots that are on the remote branch (commits of the
+  30 days before the counted day, never of the day the question is asked).
 - **en correction**: open lots whose last code or UX review is non-conforming.
 - **conformes en attente de push**: closed lots (any day), no non-conforming review, with a work commit on the local branch and
   not on the remote branch (a commit of an open sub-task is not the lot's). Shown only when there is at least one.

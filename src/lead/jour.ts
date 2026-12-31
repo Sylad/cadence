@@ -3,7 +3,7 @@
 // les deux disent les mêmes chiffres. Rien n'y est propre à une machine ni à un dossier ; aucun accès réseau (le distant est la référence locale
 // `origin/…`, telle que le dernier fetch ou push l'a laissée). Méthode : docs/lead.md#lead-jour.
 import { basename, relative, sep } from 'node:path';
-import type { Day } from '../dates.js';
+import { toDay, type Day } from '../dates.js';
 import { gitRoot, readCommits, resolveCommit, tryGit, type Commit } from '../git.js';
 import { planLoader } from '../plan/plan-config.js';
 import { subjectRefs } from '../plan/link.js';
@@ -11,7 +11,7 @@ import { isNonConformingVerdict } from '../plan/verdict.js';
 import { isOpen, type Lot, type Ref } from '../plan/plan.js';
 import { findProjects, isProject, readDepth } from './lead.js';
 
-/** Les commits du distant relus pour dire un lot clos poussé : ceux des 30 derniers jours (date de commit, qu'un rebase rafraîchit). */
+/** Les commits du distant relus pour dire un lot clos poussé : ceux des 30 jours d'avant le jour compté (date de commit, qu'un rebase rafraîchit). */
 const FENETRE_POUSSES_JOURS = 30;
 
 export interface JourProjet {
@@ -133,7 +133,10 @@ export function jourDuProjet(dir: string, today: Day, projet = basename(dir)): J
   // de reflog les clos du jour qui y sont, dans la fenêtre
   const { close, avecLeLot } = sousTaches(lots);
   const enAttente = citesPar(readCommits(root, { range: `refs/remotes/${b.distant}..${b.locale}` }), close);
-  const surDistant = citesPar(readCommits(root, { range: `refs/remotes/${b.distant}`, since: `${FENETRE_POUSSES_JOURS} days ago` }), avecLeLot);
+  // la fenêtre part du jour compté, pas de l'heure de la machine : le même jour rend le même compte quand on le redemande
+  const depuis = new Date(`${today}T00:00:00`);
+  depuis.setDate(depuis.getDate() - FENETRE_POUSSES_JOURS);
+  const surDistant = citesPar(readCommits(root, { range: `refs/remotes/${b.distant}`, since: `${toDay(depuis)}T00:00:00` }), avecLeLot);
   out.aPousser = compte.filter((l) => l.status === 'done' && !nonConforme(l.review) && !nonConforme(l.ux) && enAttente.has(l.id)).map((l) => l.id);
   const arrivees = arriveesDuJour(root, b.distant, today);
   const arrives = arrivees === null ? null : citesPar(readCommits(root, { range: arrivees }), avecLeLot);

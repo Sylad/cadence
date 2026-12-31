@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { compteurDuJour, jourDuProjet, ligneDuJour } from '../src/lead/jour.js';
 import { commit, gitRepo, NO_BACKGROUND_GIT, tempDir } from './helpers.js';
 
@@ -21,6 +21,7 @@ function depot(lots: string): { dir: string; travail: (sujet: string, date: stri
   return { dir, travail: (sujet, date) => commit(dir, sujet, date), pousse: (date) => { git(dir, date, 'push', '-q', 'origin', 'main'); } };
 }
 const CLOS = ['L1250', 'L1293', 'L1297', 'L1305', 'L1314', 'L1318'];
+afterEach(() => { vi.unstubAllEnvs(); });
 
 describe('L1329 — un lot clos hier et poussé aujourd’hui est poussé aujourd’hui', () => {
   const vecu = () => {
@@ -79,10 +80,25 @@ describe('L1329 — un lot clos hier et poussé aujourd’hui est poussé aujour
   it('reflog absent : on ne sait pas quand c’est arrivé — les clos du jour qui sont sur le distant, jamais ceux d’hier', () => {
     const d = depot(lot('L1', 'done', '2026-12-30') + lot('L2', 'done', '2026-12-31'));
     git(d.dir, '2026-12-01T08:00:00', 'config', 'core.logAllRefUpdates', 'false');
-    // la fenêtre de lecture part de l'heure réelle de la machine : des commits d'aujourd'hui
-    const reel = new Date().toISOString().slice(0, 19);
-    d.travail('feat(L1): a', reel);
-    d.travail('feat(L2): b', reel);
+    d.travail('feat(L1): a', '2026-12-31T08:00:00');
+    d.travail('feat(L2): b', '2026-12-31T08:00:00');
+    d.pousse('2026-12-31T09:00:00');
+    expect(jourDuProjet(d.dir, '2026-12-31').pousses).toEqual(['L2']);
+  });
+
+  // relecture : la fenêtre de lecture partait de l'heure de la machine ; le 30-01-2027, le commit du 30-12 en sortait et la porte virait au rouge
+  it('le compte d’un jour ne dépend pas du jour où on le demande : la fenêtre de 30 jours part du jour compté', () => {
+    vi.stubEnv('GIT_TEST_DATE_NOW', String(Date.parse('2027-01-30T11:00:00Z') / 1000));
+    const d = vecu();
+    d.pousse('2026-12-31T09:05:25');
+    expect(jourDuProjet(d.dir, '2026-12-30').pousses).toContain('L1231');
+  });
+
+  it('la fenêtre reste bornée à 30 jours avant le jour compté (sans reflog)', () => {
+    const d = depot(lot('L1', 'done', '2026-12-31') + lot('L2', 'done', '2026-12-31'));
+    git(d.dir, '2026-12-01T08:00:00', 'config', 'core.logAllRefUpdates', 'false');
+    d.travail('feat(L1): vieux', '2026-11-30T08:00:00');
+    d.travail('feat(L2): dans la fenêtre', '2026-12-02T08:00:00');
     d.pousse('2026-12-31T09:00:00');
     expect(jourDuProjet(d.dir, '2026-12-31').pousses).toEqual(['L2']);
   });

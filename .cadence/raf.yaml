@@ -8912,6 +8912,7 @@ lots:
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "Fiche : tmp/fiches/cadence-L1329.md du dossier parent (cinq critères, cas vécus du 31-12)" }
+      - { date: 2026-12-31, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : la fiche cite .cadence/moteur-places.json, qu'aucun code du dépôt ne lit ; la bande lit donc .cadence/places-releve.tsv, comme la salle. Garder cette source ? Recommandation : oui. Et maritime doit déclarer « integratedStatuses: [teste] » dans son plan pour que C1 vaille par le plan seul : recommandation, l'ajouter dès la publication de cette version." }
   - id: L1330
     title: "Lot à part de l'arbitrage de L1308 (.cadence/revues/cadence-L1308.md) : reprendre les 4 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
     status: done

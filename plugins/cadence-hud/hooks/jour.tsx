@@ -95,9 +95,9 @@ export async function readJour($: EngineInterface): Promise<(dossier: string | u
   return (dossier: string | undefined, now: number) => texteJour(lu, echec, dossier, now)
 }
 
-/** La ligne grise de la bande, sous les lignes « ⏸ » ; rien sans texte. */
+/** La ligne grise de la bande, sous les lignes « ⏸ » ; rien sans texte. Elle passe à la ligne : coupée en bout, ses derniers chiffres disparaissaient (L1329). */
 export const jourRow = (Text: ClientElements['Text'], text: string | null) => (text ? (
-  <Text key="jour" color="subtle" wrap="truncate-end">
+  <Text key="jour" color="subtle" wrap="wrap">
     {text}
   </Text>
 ) : null)

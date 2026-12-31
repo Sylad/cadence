@@ -158,6 +158,23 @@ test('L1186 — une lecture en échec (code, sortie illisible) garde la dernièr
   expect(t).not.toContain('lu à')
 })
 
+// relecture de L1329 : la ligne dit désormais son unité, elle est plus longue ; coupée en bout, à 80 colonnes les poussés et les corrections
+// disparaissaient, à 120 l'attente de push, à 100 l'avertissement des projets illisibles
+test('L1329 — à 80, 100 et 120 colonnes, la ligne du jour passe à la ligne : aucun chiffre n’en est coupé', async ($, on) => {
+  const longue = 'aujourd\'hui, en lots : livrés au plan 2 · clos au plan 5 · poussés sur le distant 4 · en correction 1 · conformes en attente de push : 7 · 3 projets illisibles'
+  wired(on)
+  mock.clock(on, { now: NOW } as never)
+  processus(on, () => ({ exitCode: 0, stdout: sortie(longue), stderr: '' }))
+  await $.session.start({ cwd: '/p', surface: 'terminal', isInteractive: true } as never)
+  await settle()
+  for (const bodyColumns of [80, 100, 120]) {
+    const ui = await $.ui.mount({ plugin: PLUGIN, surface: 'terminal', ...BAND, props: { ...BAND.props, bodyColumns } } as never)
+    const ligne = (await ui.findAll({ type: 'Text' })).find(t => t.text === longue)
+    await ui.unmount()
+    expect([bodyColumns, ligne?.props.wrap]).toEqual([bodyColumns, 'wrap'])
+  }
+})
+
 test('L1186 — cadence absent du PATH ou trop ancien pour lead jour : aucune ligne du jour, et la bande n’est pas en erreur', async ($, on) => {
   const hud = wired(on)
   const clock = mock.clock(on, { now: NOW } as never)

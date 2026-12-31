@@ -42,3 +42,4 @@
 - `motsDe` retire les tirets des options Git avant de mesurer les citations. `git am --3way` passe ainsi de 13 à 11 caractères. (L1322, 2026-12-31)
 - Le contrat L1254 est commité avant la fixation de `e.base`. Un commit devant la cible ne prouve donc aucun travail de session. (L1138, 2026-12-31)
 - `v2/src/run/regenerer.ts` abandonne la sortie standard des régénérations réussies. Le journal dépend donc du signal émis par la porte. (L1330, 2026-12-31)
+- `revueRefaite` compare le SHA du fichier à celui de l’état du moteur, sans résoudre de nouveau la tête Git du run. (L1325, 2026-12-31)

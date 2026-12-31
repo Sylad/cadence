@@ -8673,12 +8673,15 @@ lots:
     finished: 2026-12-31
   - id: L1308
     title: "Qualité : la longueur d'une ligne ou d'un fichier est signalée, elle ne refuse plus un lot (porte, intégration, CI) ; restent bloquants le code mort, les doublons et la complexité"
-    status: todo
+    status: done
     estimate: 0.5
     quickwin: true
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "Relu conforme, entrée refusée le 30-12 à 19 h 52 : conflit dans docs/releasing.md avec main (fourni aussi par L1305). Geste : rebase, garder les deux textes, puis revue-auto.sh suite." }
+    review: { date: 2026-12-31, verdict: "conforme : revue auto 3eb6c05ba537f07cca5ae6df4cdfcb4c51fac94a (.cadence/revues/cadence-L1308.md), reporté sur main 19fcdd300", commit: 19fcdd3009509cab9bf88c47f1c2d7156a50aca9, time: "10:10", instant: "2026-12-31T09:10:32.428Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1309
     title: "Évaluation d'un lot (cadence eval) : un cas noté par un modèle ne refuse un lot que s'il fait moins bien que main au même rejeu ; vécu livrer-sh-sans-bloc, rouge puis vert sans changement (L1130), rouge à l'entrée de L1124"
     status: done

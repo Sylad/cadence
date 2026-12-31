@@ -4,7 +4,7 @@
 import { existsSync } from 'node:fs';
 import { consigneNouveautes, entreesQuiCitent } from '../../../scripts/nouveautes-du-run.mjs';
 import { apresReponse, apresSession, etapeMaquette, type Maquette } from '../../../scripts/maquette-du-run.mjs';
-import { ecransTouches, poserEtape } from '../../../scripts/maquette-validee.mjs';
+import { ecransTouches, noterCode, poserEtape } from '../../../scripts/maquette-validee.mjs';
 
 export type { Maquette };
 type Dire = (l: string) => void;
@@ -33,7 +33,7 @@ export function consignesLotVisible(e: EtatLot, o: { sansMaquette?: boolean; mai
 /** Après une session : la maquette d'un écran neuf est-elle soumise à l'humain ? Sinon le run passe en attente (vrai), sans porte ni intégration. */
 export function arretMaquette(e: EtatLot, out: Dire): boolean {
   if (e.lot) e.ecrans = ecransTouches(e.worktree, e.cible, 'HEAD') ?? e.ecrans; // L1150 : les fichiers d'écran de ce run, avant que la cible le contienne
-  const m = apresSession(e.maquette, existsSync(`${e.worktree}.question.md`), { id: e.id });
+  const m = apresSession(noterCode(e.worktree, e.cible, e.maquette), existsSync(`${e.worktree}.question.md`), { id: e.id });
   e.maquette = m.maquette;
   if (m.ligne) out(m.ligne);
   if (m.arret) { e.etat = 'attente'; e.detail = m.arret; }

@@ -4,6 +4,7 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { noterCode } from '../../scripts/maquette-validee.mjs';
 import { clore } from '../src/run/clore.js';
 import { executerRun, repondreRun, type Etat } from '../src/run/run.js';
 import { depot, fauxClaude, git, io } from './run-outils.js';
@@ -267,5 +268,77 @@ describe('L1138 — la revue des correctifs de la maquette validée', () => {
     expect(readFileSync(join(repo, 'marees.css'), 'utf8')).toBe('b{}\n');
     autre(repo, { 'marees.css': 'b{color:red}\n' });
     expect(suivante(repo).j.l.join('\n')).toContain(PERIMEE(un.id, 'marees.css'));
+  });
+});
+
+// L1342 : la preuve de la revue de L1138 (.cadence/revues/cadence-L1138.md, défaut 1). Le contrat commité est un vrai contrat du dépôt.
+const CONTRAT = { '.cadence/contrats/L1.json': readFileSync(join(import.meta.dirname, '../../.cadence/contrats/L1138.json'), 'utf8') };
+const redemandee = (repo: string) => {
+  const p = suivante(repo);
+  expect(p.brief).toContain(REDEMANDE);
+  expect(p.brief).not.toContain("la session l'a codée ensuite");
+  expect(p.j.l.join('\n')).not.toContain('déjà validée');
+};
+/** Redate l'auteur du dernier commit, dans un autre fuseau que la réponse (notée en UTC) ; sa date de commit reste celle de maintenant, comme après un rebase. */
+const redater = (cwd: string, minutes: number) => main(cwd, 'commit', '-q', '--amend', '--no-edit', `--date=${Math.floor(Date.now() / 1000) + 60 * minutes} +0900`);
+
+describe('L1342 — la session a codé la maquette : ses propres commits, écrits après la réponse', () => {
+  it.each([
+    ['le contrat seul, la cible avance : rebasé puis intégré', CONTRAT, (repo: string) => autre(repo, { 'autre-lot.ts': '1\n', 'commun.css': 'a{top:0}\n' })],
+    ['le contrat seul, la cible ne bouge pas', CONTRAT, () => {}],
+    ['le contrat et la carte', { ...CONTRAT, '.cadence/carte.md': '# Carte\n' }, () => {}],
+  ])('corrections sans code (%s) : la maquette est redemandée', (_n, fichiers, pendant) => {
+    const repo = projet('test -d .');
+    const un = passe(repo, [maquette, (cwd) => { code(fichiers)(cwd); pendant(repo); }]).repondre('Retire le graphique');
+    expect(un.etat).toBe('integre');
+    expect(relire(un).maquette).toMatchObject({ etat: 'repondue', codee: false });
+    redemandee(repo);
+  });
+
+  it('la session rebase elle-même sur la cible avancée : le contrat seul ne vaut pas code, un écran en .ts seul si', () => {
+    for (const [fichiers, codee] of [[CONTRAT, false], [{ ...CONTRAT, 'salle.ts': '1\n' }, true]] as const) {
+      const repo = projet('test -d .');
+      const un = passe(repo, [maquette, (cwd) => {
+        code(fichiers)(cwd); autre(repo, { 'autre-lot.ts': '1\n' }); main(cwd, 'rebase', '-q', 'main');
+      }]).repondre('Validée');
+      expect(un.etat).toBe('integre');
+      expect(relire(un).maquette?.codee).toBe(codee);
+      if (codee) expect(suivante(repo).brief).toContain(EXISTE); else redemandee(repo);
+    }
+  });
+
+  it('écran codé avant la réponse, puis « Validée » et le contrat seul : la date d auteur décide, pas celle du rebase ; codé après : elle vaut', () => {
+    for (const [minutes, codee] of [[-60, false], [1, true]] as const) {
+      const repo = projet('test -d .');
+      const un = passe(repo, [(cwd) => { code({ 'marees.html': '<p>1</p>\n' })(cwd); redater(cwd, minutes); maquette(cwd); }, (cwd) => {
+        code(CONTRAT)(cwd); autre(repo, { 'autre-lot.ts': '1\n' });
+      }]).repondre('Validée');
+      expect(un.etat).toBe('integre');
+      expect(relire(un).maquette?.codee).toBe(codee);
+      if (codee) expect(suivante(repo).brief).toContain(EXISTE); else redemandee(repo);
+    }
+  });
+
+  it('codé après une première réponse, puis une question et une seconde réponse sans autre commit : la maquette vaut', () => {
+    const repo = projet('test -d .'), p = passe(repo, [maquette, (cwd) => { code({ 'salle.ts': '1\n' })(cwd); redater(cwd, -30); writeFileSync(`${cwd}.question.md`, 'Quelle couleur ?'); }, () => {}]);
+    const f = relire(p.repondre('Validée'));
+    expect(f.etat).toBe('attente');
+    f.maquette!.reponses![0] = new Date(Date.now() - 3_600_000).toISOString(); // une heure avant la seconde ; le code, une demi-heure après elle
+    writeFileSync(f.fichier, JSON.stringify(f));
+    const fin = relire(p.repondre('Bleu'));
+    expect(fin.etat).toBe('integre');
+    expect(fin.maquette).toMatchObject({ codee: true, reponses: [expect.any(String), expect.any(String)] });
+    // QA après livraison : plus aucun commit propre au run, ce qui était noté reste
+    expect(noterCode(repo, 'main', fin.maquette)).toEqual(fin.maquette);
+    expect(suivante(repo).brief).toContain(EXISTE);
+  });
+
+  it('état d avant L1342 (sans `codee`) : des fichiers d écran notés valent code ; aucun, on ne sait pas : redemandée', () => {
+    for (const [fichiers, vaut] of [[{ 'marees.html': '<p>1</p>\n' }, true], [CONTRAT, false]] as const) {
+      const repo = projet('test -d .');
+      const un = relire(passe(repo, [maquette, (cwd) => { code(fichiers)(cwd); autre(repo, { 'commun.css': 'a{top:0}\n' }); }]).repondre('Validée'));
+      delete un.maquette!.codee; writeFileSync(un.fichier, JSON.stringify(un));
+      if (vaut) expect(suivante(repo).brief).toContain(EXISTE); else redemandee(repo);
+    }
   });
 });

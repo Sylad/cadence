@@ -31,6 +31,20 @@ export function ecransTouches(cwd, depuis, ref) {
   return lire(cwd, 'diff', '--name-only', '--no-renames', '-z', `${depuis}...${ref}`)?.split('\0').filter(estFichierEcran) ?? null;
 }
 
+/**
+ * L1342 : l'étape maquette `m` d'un run, avec `codee` : la session a commité hors de `.cadence/` (contrat, carte) depuis la première réponse de l'humain.
+ * Lu à la fin de chaque session dans les commits propres au run (absents de `cible`) : une fois le run rebasé et intégré, ceux de la cible ne s'en
+ * distinguent plus. La date d'auteur, à la seconde : le rebase refait la date de commit. Sans commit propre (QA après livraison) ou illisible, rien ne change.
+ */
+export function noterCode(cwd, cible, m) {
+  if (!m?.reponses?.length || !Number(lire(cwd, 'rev-list', '--count', `${cible}..HEAD`) ?? 0)) return m;
+  const dates = lire(cwd, 'log', '--no-merges', '--format=%aI', `${cible}..HEAD`, '--', ':/', ':(top,exclude).cadence');
+  const reponse = Math.floor(Date.parse(m.reponses[0]) / 1000) * 1000;
+  return dates === null ? m : { ...m, codee: dates.split('\n').some((d) => Date.parse(d) >= reponse) };
+}
+/** La session a codé la maquette ; un état d'avant L1342 ne le note pas : ses fichiers d'écran le disent, sans eux on ne sait pas et elle est redemandée. */
+const codee = ({ e, ecrans }) => e.maquette.codee ?? ecrans.length > 0;
+
 /** Le contenu (blob) de chaque fichier au commit `ref` ; un fichier absent n'y est pas ; null si le commit est illisible. */
 function contenus(cwd, ref, fichiers) {
   if (!fichiers.length) return new Map();
@@ -111,12 +125,12 @@ function travailRepris(cwd, base, ref) {
  * La maquette déjà validée du lot, pour un run qui démarre dans `worktree` (son HEAD fait foi) : null s'il n'y en a pas, sinon le run qui l'a fait valider,
  * son dossier, et `changes`, les fichiers d'écran du lot changés depuis par autre chose que ses runs (vide : elle vaut encore ; null : git ne le dit pas).
  * `absent` : le run de la validation n'a pas été intégré et un de ses écrans est encore ici tel qu'avant lui (`diff` : la commande qui montre son travail).
- * Validée : l'humain a répondu et la session a codé ensuite. Une réponse sans commit après elle (corrections jamais reprises) ne prouve rien.
+ * Validée : l'humain a répondu et la session a codé ensuite (`codee`). Une réponse sans code après elle (corrections jamais reprises) ne prouve rien.
  */
 function maquetteValidee(worktree, { dossier, lot, id }) {
   const { soi, tous } = nomsDuRun(worktree, lot);
   const runs = runsDesNoms(worktree, tous, { dossier, id }).map((e) => ({ e, ecrans: ecransDuRun(worktree, e) })).filter((r) => r.ecrans);
-  const i = runs.findLastIndex(({ e }) => soi.has(e.lot) && e.maquette?.etat === 'repondue' && !e.maquette.validee_par);
+  const i = runs.findLastIndex((r) => soi.has(r.e.lot) && r.e.maquette?.etat === 'repondue' && !r.e.maquette.validee_par && codee(r));
   if (i < 0) return null;
   const connus = contenusDepuisValidation(worktree, runs, i), ici = connus && contenus(worktree, 'HEAD', [...connus.keys()]);
   const changes = ici ? [...connus].filter(([f, c]) => !c.includes(ici.get(f))).map(([f]) => f).sort() : null;

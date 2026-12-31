@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { RafError } from './plan/plan.js';
 import { maquetteEcranProblems } from './acceptation/maquette-ecran.js';
+import { estDonneeDeChamp } from './spec-ecran.js';
 import { requiredStates, requiredStatesText, statesOf, type Language } from './language.js';
 
 /** Les largeurs de rendu d'une fiche (spec etape-spec S2). */
@@ -28,6 +29,9 @@ function appelDe(action: Obj, contrats: unknown): string {
   const c = liste(contrats).filter(isObj).find((x) => x.id === action.contrat);
   return c && texte(c.appel) ? c.appel : '';
 }
+
+/** Les données `D1…` du back ; dans une fiche mixte, les entrées `champ:` de la même liste sont celles de l'écran (src/spec-ecran.ts, L1327). */
+const donneesDuBack = (doc: Obj, mixte: boolean): unknown[] => liste(doc.donnees).filter((d) => !mixte || !estDonneeDeChamp(d));
 
 /** Une règle qui est un critère négatif : elle dit ce qui ne doit PAS arriver (D-27). */
 export const estNegative = (r: unknown): boolean => isObj(r) && r.negatif === true;
@@ -275,7 +279,7 @@ export function checkFiche(doc: unknown, lang?: Language): string[] {
       if (manque.length) p.push(`ids A : A1…A${tous.length} sans trou attendu sur les actions et les contrats, ${manque.join(', ')} manquant(s)`);
     }
 
-    const donnees: unknown[] = Array.isArray(doc.donnees) ? doc.donnees : [];
+    const donnees = donneesDuBack(doc, ecranPart);
     if (!Array.isArray(doc.donnees)) p.push('donnees : liste attendue ([] si le lot ne touche aucune donnée)');
     for (const [i, d] of donnees.entries()) {
       const attendu = `D${i + 1}`;
@@ -300,9 +304,9 @@ export function summary(doc: Obj): string {
   const hyp = (Array.isArray(doc.regles) ? (doc.regles as Obj[]) : []).filter((r) => r.statut === 'hypothese').length;
   const ecran = isObj(doc.ecran);
   const back = isObj(doc.sujet);
-  const partieBack = `${n('cas')} cas, ${n('contrats')} contrats, ${n('donnees')} données`;
+  const partieBack = `${n('cas')} cas, ${n('contrats')} contrats, ${donneesDuBack(doc, ecran).length} données`;
   if (ecran && back) return `fiche valide : ${n('champs')} champs, ${n('regles')} règles (${hyp} hypothèses), ${n('actions')} actions ; ${partieBack}`;
-  if (back) return `fiche valide : ${n('cas')} cas, ${n('regles')} règles (${hyp} hypothèses), ${n('contrats')} contrats, ${n('donnees')} données`;
+  if (back) return `fiche valide : ${n('cas')} cas, ${n('regles')} règles (${hyp} hypothèses), ${n('contrats')} contrats, ${donneesDuBack(doc, ecran).length} données`;
   return `fiche valide : ${n('champs')} champs, ${n('regles')} règles (${hyp} hypothèses), ${n('actions')} actions`;
 }
 

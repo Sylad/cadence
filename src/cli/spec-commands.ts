@@ -12,8 +12,9 @@ import { Plan, RafError } from '../plan/plan.js';
 import { localHolding } from '../repo/repo-busy.js';
 import { type Acceptation, findAcceptation, modeSpecGreen, parseAcceptation, resealAcceptation, resealForGreen, runAcceptation, setVert } from '../acceptation/accept.js';
 import { checkFiche, critereNegatifManquant, deriveQa, readFiche, summary } from '../spec.js';
-import { ficheAvantCritereNegatif, SEUIL_CRITERE_NEGATIF } from '../spec-montee.js';
+import { ecartsSpecPrete, ficheAvantCritereNegatif, SEUIL_CRITERE_NEGATIF, SEUIL_SPEC_PRETE } from '../spec-montee.js';
 import { sansCritereNegatif } from '../acceptation/accept-regles.js';
+import { readSpecConfig } from '../config/spec-keys.js';
 import { readLanguage } from '../language.js';
 import { type Ctx, type EarlyCtx, type Io } from './context.js';
 import { gitSync } from '../../scripts/git-tampon.mjs';
@@ -225,12 +226,17 @@ function spec(rest: string[], io: Io, configPath: string): number {
   }
   const avant = manque !== null && ficheAvantCritereNegatif(path);
   if (manque && !avant) problems.push(manque);
+  // L1327 : ce qui manque pour coder l'écran sans question, et les formulations douteuses
+  const prete = ecartsSpecPrete(path, readFileSync(path, 'utf8'), doc, readSpecConfig(configPath).formulations);
+  problems.push(...prete.refus);
   for (const m of problems) io.out(`✗ ${m}`);
   if (problems.length > 0) {
     io.out(`${problems.length} écart(s)`);
     return 1;
   }
   if (avant) io.out(`⚠ ${manque} (${MONTEE})`);
+  for (const m of prete.avertissements) io.out(`⚠ ${m}`);
+  if (prete.avertissements.length) io.out(`  (fiche commitée avant le ${SEUIL_SPEC_PRETE} : avertissement, pas un refus)`);
   io.out(summary(doc as Record<string, unknown>));
   return 0;
 }

@@ -43,3 +43,29 @@ regles:                        # R1, R2… in order, without gaps
 actions:                       # A1, A2… in order
   - { id: A1, declencheur: ~, appel: "GET /api/items", regles: [R1, R2] }   # ~: the loading of the screen
   - { id: A2, declencheur: retry-button, appel: "GET /api/items", regles: [R2] }
+
+interactions:                  # one gesture per entry: what is done with the mouse, the keyboard and by touch, the effect, the visible feedback
+  - champ: retry-button        # (optional) the field that receives the gesture
+    geste: load the list again
+    souris: click on the button
+    clavier: Tab to the button, then Enter or Space
+    tactile: tap on the button
+    effet: action A2 calls the API again
+    retour: the screen goes to the loading state and the button disappears
+  # no interaction: « interactions: "not applicable: read-only screen" » (the reason is required, here and for every value below)
+
+donnees:                       # one entry per field of "champs": exact source, unit, format, what is shown when the value is missing
+  - { champ: page-title, sans_objet: fixed text }
+  - { champ: item-list, source: "GET /api/items → items[].name", unite: "not applicable: names", format: "one name per line, in the order received", absente: "a dash \"—\" instead of the name" }
+  - { champ: empty-message, sans_objet: fixed text }
+  - { champ: error-message, sans_objet: fixed text }
+  - { champ: retry-button, sans_objet: a button shows no data }
+
+etats_donnees:                 # what the screen shows when the data is not the expected one
+  perimee: "not applicable: the list is read at every opening, nothing is kept"        # stale
+  panne: the error state (rule R2)                                                     # source down
+  partielle: an item without a name keeps its line, with a dash                        # partial
+  changement_de_jour: "not applicable: no date on the screen"                          # the day changes while the screen is open
+
+hors_perimetre:                # what the lot does not do
+  - Sorting or filtering the list.

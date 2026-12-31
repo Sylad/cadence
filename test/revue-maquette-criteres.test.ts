@@ -105,7 +105,7 @@ describe('R9/R10/R11 — le spec-writer', () => {
   });
   it('R11 — le gabarit templates/fiche.yaml garde ses clés et reste une fiche valide pour cadence spec check', () => {
     const doc = parse(read('templates/fiche.yaml')) as Record<string, unknown>;
-    expect(Object.keys(doc)).toEqual(['ecran', 'etats', 'champs', 'regles', 'actions']);
+    expect(Object.keys(doc)).toEqual(['ecran', 'etats', 'champs', 'regles', 'actions', 'interactions', 'donnees', 'etats_donnees', 'hors_perimetre']);
     expect(Object.keys(doc.ecran as object)).toEqual(['id', 'titre', 'route', 'lot', 'largeurs', 'maquette']);
     expect(checkFiche(doc)).toEqual([]);
   });

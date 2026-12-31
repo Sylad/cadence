@@ -41,3 +41,29 @@ regles:                        # R1, R2… dans l'ordre, sans trou
 actions:                       # A1, A2… dans l'ordre
   - { id: A1, declencheur: ~, appel: "GET /api/elements", regles: [R1, R2] }   # ~ : le chargement de l'écran
   - { id: A2, declencheur: bouton-reessayer, appel: "GET /api/elements", regles: [R2] }
+
+interactions:                  # un geste par entrée : ce qu'on fait à la souris, au clavier et au tactile, l'effet, le retour visible
+  - champ: bouton-reessayer    # (optionnel) le champ qui reçoit le geste
+    geste: relancer le chargement
+    souris: clic sur le bouton
+    clavier: Tab jusqu'au bouton, puis Entrée ou Espace
+    tactile: appui sur le bouton
+    effet: l'action A2 rappelle l'API
+    retour: l'écran passe à l'état chargement et le bouton disparaît
+  # aucune interaction : « interactions: "sans objet : écran en lecture seule" » (la raison est obligatoire, ici comme pour chaque valeur ci-dessous)
+
+donnees:                       # une entrée par champ de « champs » : source exacte, unité, format, ce qui s'affiche quand la valeur est absente
+  - { champ: titre-page, sans_objet: texte fixe }
+  - { champ: liste-elements, source: "GET /api/elements → items[].nom", unite: "sans objet : des noms", format: "un nom par ligne, dans l'ordre reçu", absente: "un tiret « — » à la place du nom" }
+  - { champ: message-vide, sans_objet: texte fixe }
+  - { champ: message-erreur, sans_objet: texte fixe }
+  - { champ: bouton-reessayer, sans_objet: un bouton n'affiche pas de donnée }
+
+etats_donnees:                 # ce que l'écran montre quand la donnée n'est pas celle qu'on attend
+  perimee: "sans objet : la liste est lue à chaque ouverture, rien n'est gardé"
+  panne: l'état erreur (règle R2)
+  partielle: un élément sans nom garde sa ligne, avec un tiret
+  changement_de_jour: "sans objet : aucune date à l'écran"
+
+hors_perimetre:                # ce que le lot ne fait pas
+  - Trier ou filtrer la liste.

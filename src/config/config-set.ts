@@ -29,6 +29,7 @@ import { lireEcriture } from '../../scripts/ecriture.mjs';
 import { lireRevue } from '../../scripts/revue-conseillee.mjs';
 import { lireVitesse } from '../../scripts/vitesse.mjs';
 import { readYamlFile, readYamlKey } from './yaml-keys.js';
+import { readSpecConfig } from './spec-keys.js';
 import { readUxWidths } from './ux-keys.js';
 import { readInquisitionConfig } from '../inquisition/inquisition-config.js';
 import { clePorte } from '../../scripts/cle-porte.mjs';
@@ -70,6 +71,7 @@ export function validateConfig(file: string, root: string): void {
   try { lireVitesse(readYamlKey(file, 'vitesse'), file); } catch (e) { throw new RafError((e as Error).message); } // vitesse, la clé de cadence vitesse
   readInquisitionConfig(file); // L1363 : inquisition, la clé de cadence inquisition
   readUxWidths(file); // L1190 : ux.widths, les largeurs des revues UX et QA
+  readSpecConfig(file); // L1327 : spec.relecteurs et spec.formulations
   readMigrateConfig(file);
   readMemoryIndexMax(file);
   [readLeadUx, readLeadChain, readLeadSalon].forEach((lire) => lire(dirname(file))); // L1167 : lead.salon

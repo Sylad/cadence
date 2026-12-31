@@ -27,6 +27,8 @@ const commitDate = (repo: string, msg: string, date?: string) => {
   git(repo, 'add', '-A');
   execFileSync('git', ['commit', '-q', '-m', msg], { cwd: repo, stdio: 'ignore', env: { ...process.env, ...(date ? { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } : {}) } });
 };
+/** L1327 : ce qu'une fiche d'écran neuve porte en plus, hors du sujet de ces tests. */
+const L1327 = Object.fromEntries(['interactions', 'donnees', 'etats_donnees', 'hors_perimetre'].map((k) => [k, 'sans objet : le test porte sur le critère négatif']));
 const sansNegatif = (f: any) => {
   for (const r of f.regles) delete r.negatif;
   return f;
@@ -137,7 +139,7 @@ function depotFiche(o: { commitee: boolean; negatifCommite?: boolean; date?: str
   const repo = gitRepo();
   const fiche = 'docs/specs/ecran/fiche.yaml';
   mkdirSync(join(repo, 'docs/specs/ecran'), { recursive: true });
-  const ecrit = (doc: any) => writeFileSync(join(repo, fiche), stringify(doc));
+  const ecrit = (doc: any) => writeFileSync(join(repo, fiche), stringify({ ...doc, ...L1327 }));
   if (o.commitee) {
     ecrit(o.negatifCommite ? lire(ECRAN) : sansNegatif(lire(ECRAN)));
     commitDate(repo, 'docs(L1): fiche', o.date ?? AVANT);
@@ -216,7 +218,7 @@ describe('cadence spec check : refus sur une fiche neuve, avertissement sur une 
 
   it('fiche qui porte son critère négatif : valide, sans avertissement', () => {
     const { repo, fiche } = depotFiche({ commitee: false });
-    writeFileSync(join(repo, fiche), readFileSync(join(root, ECRAN), 'utf8'));
+    writeFileSync(join(repo, fiche), stringify({ ...lire(ECRAN), ...L1327 }));
     const r = cli(repo, 'spec', 'check', fiche);
     expect(r.code).toBe(0);
     expect(r.out).not.toContain('⚠');

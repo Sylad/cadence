@@ -38,7 +38,7 @@ describe('L574 — gabarit fiche.yaml', () => {
   it('le gabarit parse en un seul document, sans clé en double', () => {
     const t = read('templates/fiche.yaml');
     expect(() => parse(t, { uniqueKeys: true })).not.toThrow();
-    expect(Object.keys(parse(t)).length).toBe(5);
+    expect(Object.keys(parse(t)).length).toBe(9); // cinq, et les quatre de L1327
   });
   it('le gabarit garde largeurs [1440, 390] et les trois états requis', () => {
     const doc = parse(read('templates/fiche.yaml'));

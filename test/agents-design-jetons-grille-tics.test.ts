@@ -130,7 +130,7 @@ describe('R13/R14/R15 — formats inchangés, installation, documentation', () =
     const code = await run(['spec', 'check', join(root, 'docs/specs/revue-maquette-criteres-design/fiche.yaml')], { cwd: root, env: {}, out: (l) => out.push(l), err: (l) => out.push(l), now: () => new Date() });
     expect(code, out.join('\n')).toBe(0);
     const doc = parse(read('templates/fiche.yaml')) as Record<string, unknown>;
-    expect(Object.keys(doc)).toEqual(['ecran', 'etats', 'champs', 'regles', 'actions']);
+    expect(Object.keys(doc)).toEqual(['ecran', 'etats', 'champs', 'regles', 'actions', 'interactions', 'donnees', 'etats_donnees', 'hors_perimetre']);
     expect(checkFiche(doc)).toEqual([]);
   });
   it('R14 — agent installé puis modifié à la main : réinstallation sans --force échoue (code 2) et la copie reste intacte', async () => {

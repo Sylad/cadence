@@ -154,6 +154,7 @@ describe('cadence spec check en ligne de commande', () => {
     const f = fiche();
     f.regles[1].masque = ['fantome'];
     f.regles[0].tests = [];
+    for (const k of ['interactions', 'donnees', 'etats_donnees', 'hors_perimetre']) f[k] = 'sans objet : le test porte sur les invariants'; // exigées depuis L1327
     writeFileSync(join(dir, 'fiche.yaml'), JSON.stringify(f));
     const r = cadence(dir, 'spec', 'check', 'fiche.yaml');
     expect(r.code).toBe(1);

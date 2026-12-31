@@ -91,6 +91,15 @@ export function readForeignEntry(r: Record<string, unknown>, i: number, format: 
   return { lot, parent: parent == null ? undefined : String(parent), used };
 }
 
+/** L'entrée `lot` repliée en sous-tâche de `into` ; L1329 : avec son état intégré, et le fait d'être close après son lot. */
+const sousTacheDe = (lot: Lot, into: Lot): Lot['tasks'][number] => ({
+  id: lot.id.slice(into.id.length + 1),
+  title: lot.title,
+  status: lot.status,
+  ...(lot.integrated ? { integratedState: lot.foreignState! } : {}),
+  ...(lot.finished && into.finished && lot.finished > into.finished ? { closedAfterLot: true } : {}),
+});
+
 /** Lit une liste écrite dans un autre format : champs traduits, entrées à parent repliées en sous-tâches. */
 function foreignLots(raw: Record<string, unknown>[], format: PlanFormat): Lot[] {
   const entries = raw.map((r, i) => readForeignEntry(r, i, format));
@@ -99,9 +108,7 @@ function foreignLots(raw: Record<string, unknown>[], format: PlanFormat): Lot[] 
   for (const { lot, parent } of entries) {
     const into = parent ? top.get(parent) : undefined;
     if (into && lot.id.startsWith(`${into.id}/`)) {
-      const integree = lot.integrated ? { integratedState: lot.foreignState! } : {}; // L1329
-      const suite = lot.finished && into.finished && lot.finished > into.finished ? { closedAfterLot: true } : {}; // L1329
-      into.tasks.push({ id: lot.id.slice(into.id.length + 1), title: lot.title, status: lot.status, ...integree, ...suite });
+      into.tasks.push(sousTacheDe(lot, into));
       into.problems.push(...lot.problems.map((p) => `${lot.id} : ${p}`));
     } else {
       lots.push(parent ? { ...lot, parent } : lot);

@@ -12,7 +12,7 @@ const mod = async (f: string) => await import(new URL(`../plugins/cadence-hud/ho
 type Moteur = { places?: { machine: string; prises: number; places: number; at: number }[]; actif: boolean; runs: unknown[] };
 const { COLLECTOR } = await mod('collect') as { COLLECTOR: string };
 const { engineOf } = await mod('moteur') as { engineOf: (x: unknown) => Moteur | null };
-const { slotsLine } = await mod('format') as { slotsLine: (h: unknown[], cap: number, runs: unknown[], setting: number, e: unknown, now?: number) => string | null };
+const { slotsLine } = await mod('format') as { slotsLine: (h: unknown[], cap: number, runs: unknown[], setting: number, e: unknown) => string | null };
 
 const quand = (min: number): string => {
   const d = new Date(Date.now() - min * 60_000), p = (n: number) => String(n).padStart(2, '0');
@@ -84,11 +84,12 @@ it('un run intégré après le relevé de sa machine, que le moteur n’a pas re
   expect(slotsLine([], 5, [], 5, e)).toBe(`${DIT('10 h 08')}dark-blue 1 sur 2 (à 10 h 00) · mini-blue 0 sur 2`);
 });
 
-it('moteur suspendu ou hors fenêtre, plus aucun relevé n’est écrit (moteur-lots.sh sort avant releve_places) : celui d’un autre jour dit son jour', () => {
+it('moteur suspendu ou hors fenêtre, plus aucun relevé n’est écrit (moteur-lots.sh sort avant releve_places) : celui d’un autre jour dit son jour', async () => {
+  const { engineSlotsLine } = await mod('places-moteur') as { engineSlotsLine: (e: unknown, local: number, held: number, now?: number) => string | null };
   const e = { actif: true, runs: [], places: [place('dark-blue', 1, 2, a(19, 58)), place('mini-blue', 0, 2, a(19, 50))] };
   const lendemain = new Date(2027, 0, 1, 5, 0).getTime();
-  expect(slotsLine([], 5, [], 5, e, lendemain)).toBe('places du moteur relevées le 31-12 à 19 h 58, avant ses lancements : dark-blue 1 sur 2 · mini-blue 0 sur 2 (à 19 h 50)');
-  expect(slotsLine([], 5, [], 5, e, a(20, 30))).toBe(`${DIT('19 h 58')}dark-blue 1 sur 2 · mini-blue 0 sur 2 (à 19 h 50)`);
+  expect(engineSlotsLine(e, 0, 0, lendemain)).toBe('places du moteur relevées le 31-12 à 19 h 58, avant ses lancements : dark-blue 1 sur 2 · mini-blue 0 sur 2 (à 19 h 50)');
+  expect(engineSlotsLine(e, 0, 0, a(20, 30))).toBe(`${DIT('19 h 58')}dark-blue 1 sur 2 · mini-blue 0 sur 2 (à 19 h 50)`);
 });
 
 it('/hud panneau : un run d’ici démarré après le relevé de sa machine ne contredit pas la place vide datée', async () => {

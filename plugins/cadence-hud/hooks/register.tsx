@@ -10,6 +10,7 @@ import { commandRecord, nothingLive, signOfLife, verdictOf, withRegisteredLive, 
 import { bancDetail, bancLine, enCoursLine, readBench } from './banc'
 import { tenues } from './tenue'
 import { runRowsOf } from './run-rows'
+import { engineSlotsLine } from './places-moteur'
 import { buildDecisions, decisionsOf, parseDeliveries } from './decisions'
 import { buildDeliveries, deliveriesHeight, deliveriesOf, parseLastDeliveries } from './deliveries'
 import { attributeTurn, bar, colorOfLot, colorOfPercent, commandsText, endedCommands, endedOwners, fit, expiredHolds,
@@ -602,7 +603,7 @@ export const register: Register = on => {
 
     // comme `cadence lead tour` : la ligne des créneaux (sur le plafond appliqué, L802 ; les places du moteur quand il vit, L1329), puis une ligne par session que le lead a inscrite.
     // Une session échue que rien de vivant ne porte (L802) n'est plus une alerte rouge parmi le travail en cours : elle descend, grise, dans l'historique.
-    const slots = slotsLine(holds, cap, runs, setting, seen, at)
+    const slots = engineSlotsLine(seen, runs.length, holds.length, at) ?? slotsLine(holds, cap, runs, setting, seen)
     const aliveLate = lateHolds.filter(hold => holdAlive(hold, a.names, allShownRuns))
     const staleLate = lateHolds.filter(hold => !holdAlive(hold, a.names, allShownRuns))
     const leadRows = (slots || aliveLate.length > 0) && (

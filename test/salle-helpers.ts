@@ -4,7 +4,26 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { processStart } from '../src/proc.js';
-import type { RunSalle } from '../src/salle/salle-types.js';
+import type { RunSalle, VueSalle } from '../src/salle/salle-types.js';
+
+/**
+ * La première vue que la salle de `url` envoie sur son flux, lue comme la page la lit : jusqu'à la ligne vide qui la finit. Revue de L1329 : une seule
+ * lecture du flux n'est pas une vue. Quand la page se connecte à l'instant où le compteur du jour arrive, la vue de connexion et la vue poussée sont
+ * lues d'un coup (« Unexpected non-whitespace character after JSON at position 1369 », 3 essais sur 5 à 200 connexions espacées de 4 ms, 31-12) ;
+ * une vue plus longue qu'un paquet arrive en plusieurs lectures.
+ */
+export async function premiereVue(url: string): Promise<VueSalle> {
+  const lecteur = (await fetch(`${url}flux`)).body!.getReader(), dec = new TextDecoder();
+  let texte = '';
+  try {
+    do {
+      const { done, value } = await lecteur.read();
+      if (done) throw new Error(`flux fermé avant la fin de sa première vue : ${texte.slice(0, 200)}`);
+      texte += dec.decode(value, { stream: true });
+    } while (!texte.includes('\n\n'));
+  } finally { await lecteur.cancel(); }
+  return JSON.parse(texte.slice(0, texte.indexOf('\n\n')).replace(/^data: /, '')) as VueSalle;
+}
 
 const iso = (maintenant: Date, minutesAvant: number) => new Date(maintenant.getTime() - minutesAvant * 60_000).toISOString();
 

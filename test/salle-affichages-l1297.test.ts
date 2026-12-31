@@ -4,6 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
+import { createServer, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { clore } from '../v2/src/run/clore.js';
@@ -18,7 +19,7 @@ import { lecteurDePlans, runsTranches } from '../src/salle/salle-tranche.js';
 import type { Evenement, RunSalle, VueSalle } from '../src/salle/salle-types.js';
 import { entreeDuLot } from './changelog-section.js';
 import { tempDir } from './helpers.js';
-import { etatRun, projet, runDistant } from './salle-helpers.js';
+import { etatRun, premiereVue, projet, runDistant } from './salle-helpers.js';
 import { AVEC_CHROME, pageDeVues } from './salle-navigateur.js';
 
 const PAGE = '../templates/salle/';
@@ -308,9 +309,7 @@ describe('L1297 (4) : par la commande', () => {
     const fin = cmdSalle(['--port', '0'], io as never);
     try {
       await expect.poll(() => dit.join('\n'), { timeout: 15_000 }).toMatch(/http:\/\/127/);
-      const page = await fetch(`${/http:\/\/127\.0\.0\.1:\d+\//.exec(dit.join('\n'))![0]}flux`), lecteur = page.body!.getReader();
-      const vue = JSON.parse(new TextDecoder().decode((await lecteur.read()).value).replace(/^data: /, '')) as VueSalle;
-      await lecteur.cancel();
+      const vue = await premiereVue(/http:\/\/127\.0\.0\.1:\d+\//.exec(dit.join('\n'))![0]);
       expect(vue.machines.map((m) => [m.nom, m.creneaux])).toEqual([['dark-blue', 4]]);
     } finally { process.emit('SIGTERM'); await fin; }
   }, 30_000);
@@ -353,9 +352,7 @@ describe('revue de L1297 : les places du moteur réel, lues dans son relevé', (
     const fin = cmdSalle(['--port', '0'], io as never);
     try {
       await expect.poll(() => dit.join('\n'), { timeout: 15_000 }).toMatch(/http:\/\/127/);
-      const page = await fetch(`${/http:\/\/127\.0\.0\.1:\d+\//.exec(dit.join('\n'))![0]}flux`), lecteur = page.body!.getReader();
-      const vue = JSON.parse(new TextDecoder().decode((await lecteur.read()).value).replace(/^data: /, '')) as VueSalle;
-      await lecteur.cancel();
+      const vue = await premiereVue(/http:\/\/127\.0\.0\.1:\d+\//.exec(dit.join('\n'))![0]);
       expect(vue.machines.map((m) => [m.nom, m.creneaux])).toEqual([['dark-blue', 4]]);
     } finally { process.emit('SIGTERM'); await fin; }
   }, 30_000);
@@ -416,12 +413,29 @@ describe('revue de L1297 : les places du moteur réel, lues dans son relevé', (
     const fin = cmdSalle(['--port', '0'], io as never);
     try {
       await expect.poll(() => dit.join('\n'), { timeout: 15_000 }).toMatch(/http:\/\/127/);
-      const page = await fetch(`${/http:\/\/127\.0\.0\.1:\d+\//.exec(dit.join('\n'))![0]}flux`), lecteur = page.body!.getReader();
-      const vue = JSON.parse(new TextDecoder().decode((await lecteur.read()).value).replace(/^data: /, '')) as VueSalle;
-      await lecteur.cancel();
+      const vue = await premiereVue(/http:\/\/127\.0\.0\.1:\d+\//.exec(dit.join('\n'))![0]);
       expect(vue.machines.map((m) => [m.nom, m.creneaux])).toEqual([['tour', 4]]);
     } finally { process.emit('SIGTERM'); await fin; }
   }, 30_000);
+
+  // revue de L1329 : « voisin 4 » était rouge quand la page se connectait à l'instant où le compteur du jour arrivait (balayage, retards de 100 et 400 ms)
+  it('revue de L1329 : la première vue se lit entière, que le flux la rende avec la vue suivante ou en deux morceaux', async () => {
+    const s = serveurSalle({ config: { port: 0, machines: [{ nom: 'tour', libelle: '', lire: 'local', creneaux: 1 }], sources: [], bloqueApresMin: 20 } as unknown as ConfigSalle,
+      dossiers: [], projets: [], env: {}, maintenant: () => T, lireProjets: () => [], lirePlaces: () => ({ tour: 4 }) });
+    fermer.push(s.fermer);
+    // les deux vues du vécu : celle de la connexion, puis la même avec la ligne du jour (la vraie ligne d'un dossier sans lot, lue le 31-12)
+    const vue = s.relire(), ligne = 'aujourd’hui, en lots : livrés au plan 0 · clos au plan 0 · poussés sur le distant 0';
+    const suivante = `data: ${JSON.stringify({ ...vue, jour: { ligne, jour: '2026-12-30', lu: T.toISOString() } })}\n\n`, texte = `data: ${JSON.stringify(vue)}\n\n`;
+    const flux = async (ecrire: (res: ServerResponse) => void) => {
+      const srv = createServer((_req, res) => { res.writeHead(200, { 'content-type': 'text/event-stream' }); ecrire(res); });
+      fermer.push(() => new Promise<void>((ok) => { srv.closeAllConnections(); srv.close(() => ok()); }));
+      await new Promise<void>((ok) => srv.listen(0, '127.0.0.1', ok));
+      return `http://127.0.0.1:${(srv.address() as { port: number }).port}/`;
+    };
+    const ensemble = await flux((res) => res.write(texte + suivante));
+    const coupee = await flux((res) => { res.write(texte.slice(0, 700)); setTimeout(() => res.write(texte.slice(700)), 50); });
+    for (const url of [ensemble, coupee]) expect((await premiereVue(url)).machines.map((m) => [m.nom, m.creneaux])).toEqual([['tour', 4]]);
+  });
 });
 
 describe('revue de L1297 : une question se date de l’heure où elle a été posée, sur toute machine', () => {

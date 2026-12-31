@@ -23,6 +23,7 @@ import { noTestGate, noTestText, type NoTestGate } from '../porte/no-test.js';
 import { slowGateField, type SlowGate } from '../porte/porte-lente.js';
 import { unpublishedField, unpublishedLine, type Unpublished } from '../release/unpublished.js';
 import { reviewAdviceField, type ReviewAdvice } from '../review/review-advice.js';
+import { maquettesClosesSansLot } from '../ref/maquette-close.js';
 import { enRevueCourt, horsRevue, type LotEnRevue } from './en-revue.js';
 import { KEPT_TITLE, UNDECIDED_BRANCH_HOURS, ageText, branchStaleness, keptLine, keptTrees, staleRefusal, type KeptTree } from '../porte/worktree.js';
 
@@ -412,7 +413,11 @@ export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basena
       const days = diffDays(last, today);
       return days > idle ? { id: l.id, commits: count, silentDays: days } : { id: l.id, commits: count };
     });
-    row.drift = audit(plan, root, join(root, 'docs/nouveautes'), today).map((i) => `${i.warning ? '⚠' : '✗'} ${i.message}`);
+    row.drift = [
+      ...audit(plan, root, join(root, 'docs/nouveautes'), today).map((i) => `${i.warning ? '⚠' : '✗'} ${i.message}`),
+      // L1251 : une maquette close dont un élément a perdu son lot de construction (abandonné, retitré, clôture forcée)
+      ...maquettesClosesSansLot({ root, configPath: join(root, 'cadence.yaml'), plan, env: process.env }).map((l) => `⚠ ${l}`),
+    ];
     row.notes = readNext(stateDir(root))?.lines ?? [];
     const stale = [...new Set(staleNotes(row.notes, lots).flatMap((n) => n.stale))];
     if (stale.length) row.staleNotes = stale;

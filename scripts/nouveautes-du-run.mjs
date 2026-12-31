@@ -42,7 +42,7 @@ export function lotDuPlan(repo, lot) {
     const { champ, id, tous, taches } = lirePlan(repo);
     const seules = taches.filter(({ t }) => id(t) === lot);
     const trouve = tous.find((l) => id(l) === lot) ?? taches.find((x) => x.entier === lot)?.t ?? (seules.length === 1 ? seules[0].t : undefined);
-    return trouve ? { ...trouve, id: lot, visible: champ(trouve, 'visible'), screen: champ(trouve, 'screen'), spec: champ(trouve, 'spec') } : undefined;
+    return trouve ? { ...trouve, id: lot, visible: champ(trouve, 'visible'), screen: champ(trouve, 'screen'), spec: champ(trouve, 'spec'), maquette: champ(trouve, 'maquette') } : undefined;
   } catch {
     return undefined;
   }

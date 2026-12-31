@@ -507,7 +507,7 @@ export class Plan {
   requireWindow = (opts: { planned?: PlannedWindow; every?: number; under?: string }): void =>
     refuseUnplanned(this.settings.requirePlanned, this.lots(), '', opts);
 
-  add(title: string, today: Day, opts: { estimate?: number; quickwin?: boolean; visible?: boolean; screen?: Screen; spec?: boolean; local?: boolean;
+  add(title: string, today: Day, opts: { estimate?: number; quickwin?: boolean; visible?: boolean; screen?: Screen; spec?: boolean; local?: boolean; maquette?: boolean;
     public?: string; every?: number; after?: string[]; uses?: string[]; planned?: PlannedWindow; extras?: Record<string, string>; id?: string;
     under?: string } = {}): string {
     this.writable();
@@ -529,7 +529,7 @@ export class Plan {
     if (pub !== undefined) entry.public = pub;
     Object.assign(entry, { status: 'todo', estimate: opts.estimate ?? DEFAULT_ESTIMATE }, trueFlags({ quickwin: opts.quickwin, visible: opts.visible }));
     if (opts.screen) entry.screen = opts.screen;
-    Object.assign(entry, trueFlags({ spec: opts.spec, local: opts.local }));
+    Object.assign(entry, trueFlags({ spec: opts.spec, local: opts.local, maquette: opts.maquette }));
     if (opts.every !== undefined) entry.every = opts.every;
     if (opts.after?.length) entry.after = opts.after;
     if (opts.uses?.length) entry.uses = cleanUses(opts.uses);
@@ -874,6 +874,18 @@ export class Plan {
     }
     if (!node.has('spec') || !this.lot(ref).revue) putKeyAfter(this.doc, node, 'spec', true, ['screen', 'visible', 'quickwin', 'estimate']);
     return true;
+  }
+
+  /**
+   * L1251 : pose (true) ou retire (false) le `maquette:` d'un lot existant — le champ qui déclare un lot de maquette, le seul que `raf done`
+   * juge (un lot par élément montré) ; jamais déduit de `screen: page` ni de `spec: true`.
+   */
+  setMaquette(ref: string, on: boolean): void {
+    this.writable();
+    if (ref.includes('/')) throw new RafError(`maquette se pose sur un lot, pas une sous-tâche : ${ref}`);
+    const node = this.lotNode(ref);
+    if (on) putKeyAfter(this.doc, node, 'maquette', true, ['local', 'spec', 'screen', 'visible', 'quickwin', 'estimate', 'status']);
+    else node.delete('maquette');
   }
 
   /**

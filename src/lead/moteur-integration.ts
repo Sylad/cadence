@@ -242,6 +242,16 @@ function noter(p: SuiviIntegrations, l: Lance, r: Issue): void {
 const court = (sha: string): string => sha.slice(0, 9);
 /** La dernière ligne non vide d'une sortie, pour la cause d'une suite. */
 const derniere = (s: string): string => s.trim().split('\n').filter((x) => x.trim()).at(-1)?.trim() ?? '';
+/**
+ * La cause d'un refus de raf (L1251) : un refus écrit sur plusieurs lignes — son en-tête « raf: … : », puis ses lignes en retrait (une par
+ * écart, la dernière son remède) — se résume à son en-tête ; tout autre refus, à sa dernière ligne.
+ */
+function causeDuRefus(sortie: string): string {
+  const lignes = sortie.trimEnd().split('\n').filter((x) => x.trim());
+  const tete = lignes.map((x) => !/^\s/.test(x)).lastIndexOf(true);
+  if (tete < 0 || tete === lignes.length - 1) return derniere(sortie);
+  return lignes[tete]!.trim().replace(/:$/, '').trimEnd();
+}
 
 interface Report {
   depot: string; lot: string; sha: string; fichier: string; env: NodeJS.ProcessEnv; cli: Cli; plan?: string;
@@ -472,7 +482,7 @@ function apresReport(r: Report, branche: string, base: string, tete: string): st
   const rv = cli('raf', ['review', lot.split('/')[0]!, verdict], depot, env);
   if (rv.code !== 0) return remettre(`raf review refusé (${derniere(rv.sortie)})`);
   const done = cli('raf', ['done', lot], depot, env);
-  if (done.code !== 0) return remettre(`raf done refusé (${derniere(done.sortie)})`);
+  if (done.code !== 0) return remettre(`raf done refusé (${causeDuRefus(done.sortie)})`);
   // la commande de commit que raf done donne (plan, archive, fichiers dérivés, plan.regenerate), jouée telle quelle ; raf done d'une
   // sous-tâche ne la donne pas : la même, calculée ici
   const commande = commandeDuPlan(done.sortie) ?? (lot.includes('/') ? commandeDuPlan(commandeSousTache(depot, lot)) : undefined);

@@ -221,6 +221,18 @@ export function cmdVisible(c: Ctx): number | Promise<number> {
   return 0;
 }
 
+/** raf maquette <id> on|off (L1251) : déclare ou non le lot comme lot de maquette, le seul que `raf done` juge élément par élément. */
+export function cmdMaquette(c: Ctx): number | Promise<number> {
+  const { rest, loadPlan, root, configPath, io } = c;
+  if (rest.length !== 2 || (rest[1] !== 'on' && rest[1] !== 'off')) throw new RafError('usage : raf maquette <id> on|off');
+  const plan = loadPlan();
+  plan.setMaquette(rest[0], rest[1] === 'on');
+  plan.save();
+  // Déclaré maquette, le lot ne construit plus rien : les éléments d'une maquette déjà close qu'il était seul à construire le perdent.
+  if (rest[1] === 'on') avisAbandonConstruction({ root, configPath, plan, lot: rest[0], env: io.env }, 'maquette').forEach((l) => io.err(l));
+  return 0;
+}
+
 /** raf ignore <sha> | "<sujet exact>" : acquitte un commit sans lot. */
 export function cmdIgnore(c: Ctx): number | Promise<number> {
   const { rest, values, io, today, root, loadPlan, need } = c;

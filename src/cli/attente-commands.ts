@@ -24,7 +24,7 @@ type Run = (argv: string[], io: Io) => number | Promise<number>;
 
 // Toute commande qui écrit le plan suit la même règle : sinon elle écrit le plan de l'arbre principal pendant qu'un run le tient
 // (review, ux, drop, `raf start <lot> && cadence run … --fond` de l'issue #66). demande écrit le registre, commité avec le code.
-const DEFERRABLE = new Set(['add', 'note', 'start', 'done', 'drop', 'todo', 'title', 'uses', 'move', 'public', 'apres', 'screen', 'estimate', 'visible', 'ignore', 'docs-ok', 'review', 'ux', 'demande']);
+const DEFERRABLE = new Set(['add', 'note', 'start', 'done', 'drop', 'todo', 'title', 'uses', 'move', 'public', 'apres', 'screen', 'estimate', 'visible', 'maquette', 'ignore', 'docs-ok', 'review', 'ux', 'demande']);
 let applying = false;
 
 /** La commande écrit-elle le plan ou le registre ? status, archive et plan ne l'écrivent qu'avec leurs arguments d'écriture. */

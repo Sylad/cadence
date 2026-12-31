@@ -418,49 +418,69 @@ least one is not (the `✗` lines, then the count, **on the standard output**), 
 
 ### Closing a mockup lot: one build lot per element (L1251)
 
-`raf done` of a **mockup lot** — `screen: page`, `spec: true`, or a lot whose sheet draws a mockup (`ecran.maquette`, `ecran.lot`) — is refused
-while a document it quotes has an element **without a build lot nor a written exclusion** (GitHub issue #96: a mockup of 5 changes closed with 2
-built, the gap seen a day and a half later). The lot names its document in its title, its goal or a note of the lead, in one of two ways:
+A **mockup lot** is a lot that says so in the plan: `maquette: true`, written by `raf add "…" --maquette` or, on an existing lot, by
+`raf maquette <id> on` (`off` removes it; refused on a sub-task; `raf show` prints `maquette : true`, `raf list` marks the lot
+`[maquette]`, `raf list --json` carries `"maquette": true`). Nothing is guessed: `screen: page`, `spec: true` or a sheet that draws a
+mockup (`ecran.maquette`) do **not** make a mockup lot, and such a lot closes as before.
 
-- by quoting one of its ids (`raf add "Maquette de exemple#ecran-1" --visible --screen page`): the inventory is `inventaire.json` of that
+`raf done` of a mockup lot is refused while a document it quotes has an element **without a build lot nor a written exclusion** (GitHub
+issue #96: a mockup of 5 changes closed with 2 built, the gap seen a day and a half later). The lot names its document in its title, its
+goal or a note of the lead, in one of two ways:
+
+- by quoting one of its ids (`raf add "Maquette de exemple#ecran-1" --maquette`): the inventory is `inventaire.json` of that
   document in `references.dir`, else `lectures/a.json`;
-- by the path of its inventory (`raf add "Maquette selon docs/exemple/inventaire.json" --spec`), relative to the repository (else to
+- by the path of its inventory (`raf add "Maquette selon docs/exemple/inventaire.json" --maquette`), relative to the repository (else to
   `references.dir`), absolute or under `~/`. Only a file named `inventaire.json` (refused when it is missing or unreadable) or a JSON file
   whose `genre` field says `inventaire` or `lecture` is judged; any other `.json` the lot quotes (`package.json`, a file that does not exist) is
-  not an inventory and is left alone. A path with a space is written as inline code (`` `my docs/inventaire.json` ``); `file://` is a path;
+  not an inventory. A path with a space is written as inline code (`` `my docs/inventaire.json` ``); `file://` is a path;
   any other URL is not read (refused when it names an `inventaire.json`). A file named both ways is judged once; when the path names
   another file than the inventory of `references.dir` its ids point to, both are judged.
 
-A lot that names its document any other way (its name, its folder, its PDF) is not checked: nothing is guessed from free text.
+The changes a mockup shows are the elements of that inventory: written by `cadence ref analyse`, or by hand in the same form
+(`templates/inventaire.json`, checked by `cadence ref check`). **A mockup lot that names no inventory is refused too**, never closed in
+silence, and the line says what to give:
 
-Unlike `ref coverage`, the build lot does not have to be done: any **other** lot not `dropped` that quotes the id counts, unless its sheet
-justifies the element as not taken. **The mockup lot never counts for itself**: the ids it quotes only name its document, so a note
-« lots to create for … » covers nothing, and the screen it quotes needs its build lot or its exclusion like any other element. A build
-lot that is itself `screen: page` or `spec: true` and quotes ids is judged the same way: an element it alone quotes is a gap, the refusal
-says which field makes it a mockup lot and adds `→ si L14 construit lui-même <ids> : … raf done L14 --force le clôt malgré l'écart`.
-Known limit, for the same reason (no plan field tells a mockup lot from a build lot): two mockup lots that quote the same ids count as
-each other's build lot.
+```
+$ raf done L12
+raf: L12 : lot de maquette (maquette: true), 1 ligne(s) à corriger avant de pouvoir le juger — le lot n'est pas clos :
+  ✗ L12 ne désigne aucun inventaire — citer dans son titre, son objectif ou une note un id d'élément (<slug>#<type>-<n>) ou le chemin de l'inventaire : raf note L12 "inventaire : <chemin>/inventaire.json" ; si L12 n'est pas une maquette : raf maquette L12 off
+  → corriger, puis relancer raf done (--force pour passer outre)
+```
+
+Unlike `ref coverage`, the build lot does not have to be done: any **other** lot not `dropped` that quotes the id counts (a `todo` lot
+does: the element is planned), unless its sheet justifies the element as not taken. **A mockup lot never builds**: the lot being closed
+does not count for itself (the ids it quotes only name its document, so a note « lots to create for … » covers nothing, and the screen it
+quotes needs its build lot or its exclusion like any other element), and **another lot that is itself `maquette: true` does not count
+either** — two mockup lots that quote the same ids are both refused (`aucun lot de construction (cité par L12, L13 seuls, des lots de
+maquette)`). A build lot declared a mockup by mistake is told the way out: `→ si L14 construit lui-même <ids>, ce n'est pas une
+maquette : raf maquette L14 off, puis raf done L14`.
 A document quoted with no inventory, an unreadable or invalid file, and a refused exclusion are refused too: a mockup that cannot be judged is not
 closed. The first line counts them apart from the gaps (`1 ligne(s) à corriger avant de pouvoir le juger`), and the remedy then is to fix the line, not to add a lot.
 
 ```
 $ raf done L12
-raf: L12 : lot de maquette (screen: page), 3 écart(s) sans lot de construction ni exclusion écrite — le lot n'est pas clos :
+raf: L12 : lot de maquette (maquette: true), 3 écart(s) sans lot de construction ni exclusion écrite — le lot n'est pas clos :
   ✗ exemple#composant-3 (composant p.1 zone 30,20,100,40 « Filtrer ») : aucun lot, aucune exclusion écrite
   ✗ exemple#ecran-1 (ecran p.1 zone 0,0,1700,2200) : aucun lot de construction (cité par L12 seul, la maquette), aucune exclusion écrite
   …
-  → un lot de construction par élément, autre que la maquette, qui cite son id (raf add "… <id>"), ou l'exclusion avec sa raison (exclusions: [{ id, raison }]) dans …/inventaire.json, puis relancer raf done (--force pour passer outre)
+  → un lot de construction par élément, qui n'est pas lui-même une maquette, qui cite son id (raf add "… <id>"), ou l'exclusion avec sa raison (exclusions: [{ id, raison }]) dans …/inventaire.json, puis relancer raf done (--force pour passer outre)
 ```
 
 The check runs before the plan is written and reads the plan and the inventory again at each `raf done`; a lot dropped by another session in
 between makes the save refuse (the plan changed), never a mockup closed on a stale plan. `--force` only warns, and the warning says the lot
-is closed (`— clos quand même (--force) :`). An id glued to a letter, a digit or `_` (`Exemple#texte-1`, `exemple#texte-1a`) quotes nothing,
-for this check and for `ref coverage`.
+is closed (`— clos quand même (--force) :`). The only refusal is at `raf done` (`raf review` does not refuse; `raf done` of a sub-task of
+a mockup lot is not judged, the lot is; a plan held by another tool, read-only, is never refused). The engine closes a lot through
+`raf done`, so it inherits the refusal: the lot is not integrated and the lead gets `SUITE <projet>:<lot> au lead : raf done refusé
+(raf: L12 : lot de maquette (maquette: true), 3 écart(s) … — le lot n'est pas clos)`. An id glued to a letter, a digit or `_`
+(`Exemple#texte-1`, `exemple#texte-1a`) quotes nothing, for this check and for `ref coverage`.
 
-**After the close**, `raf drop` of a build lot, or `raf title` that removes an id from its title (`L14 ne cite plus …`), warns on stderr
+**After the close**, `raf drop` of a build lot, `raf title` that removes an id from its title (`L14 ne cite plus …`), or `raf maquette
+<id> on` that turns a build lot into a mockup lot (`L14 déclaré maquette`), warns on stderr
 (exit 0, the change is written) for each closed mockup lot one of whose elements is left with no build lot nor exclusion — or whose
 inventory can no longer be read (`la maquette close L12 ne peut plus être jugée`): `avertissement : L14 abandonné : exemple#composant-3 n'a plus de lot de construction ni d'exclusion
 écrite, et sa maquette L12 est close — raf add "… exemple#composant-3" …`. A mockup lot still open says nothing at the drop: its `raf done` will judge.
+`cadence lead tour` says it again at each tour, in the drift of the project, as long as it lasts: `⚠ maquette close L12 : 1 élément(s)
+sans lot de construction ni exclusion écrite (exemple#composant-3)` (or `… ne peut plus être jugée — …`), a forced close included.
 
 ### Planning the coverage: the `reference-planner` agent
 

@@ -82,6 +82,8 @@ export interface Lot {
   screen?: Screen;
   /** Le lot change un comportement (étape spec back) : posé à la planification, jamais déduit du titre. Absent = pas de spec. */
   spec?: true; revue?: true; // revue : `spec: revue`, spec vraie d'un lot dont le sujet est la revue
+  /** L1251 : lot de maquette déclaré (`raf add --maquette`, `raf maquette <id> on`) : `raf done` exige un lot de construction par élément montré ; jamais déduit de screen ni de spec. */
+  maquette?: true;
   local?: true; // lot du lead (`raf add --local`) : fait à la main, `cadence local start` verrouille le dépôt ; absent = lot ordinaire
   /** Titre public du lot, en langage du public (pages Nouveautés et Plan) ; absent = pas de titre public. */
   public?: string;

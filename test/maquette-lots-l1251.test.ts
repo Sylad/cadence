@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan/plan.js';
 import { computeCoverage, idsInText } from '../src/ref/coverage.js';
-import { cheminsCites, isMaquetteLot, maquetteSansLots, slugsCites } from '../src/ref/maquette-close.js';
+import { cheminsCites, isMaquetteLot, maquetteSansLots, refuseMaquetteSansLots, slugsCites } from '../src/ref/maquette-close.js';
+import { tourRow } from '../src/lead/lead.js';
 import { git } from './session-harness.js';
 import { gitRepo, tempDir } from './helpers.js';
 
@@ -36,7 +37,7 @@ function cli(repo: string, refs: string, argv: string[], env: Record<string, str
 }
 
 /**
- * Un dépôt au plan commité : L1 lot de maquette (screen: page) qui cite l'écran maq#ecran-1, puis un lot par titre de `construction`
+ * Un dépôt au plan commité : L1 lot de maquette (déclaré : `raf add --maquette`) qui cite l'écran maq#ecran-1, puis un lot par titre de `construction`
  * (L2, L3…), puis — revue du 18-12 : la maquette ne construit rien, pas même l'écran qu'elle cite — le lot de construction de l'écran
  * (le dernier, sauf `sansEcran`). L'inventaire de « maq » est écrit sous le dossier des documents (hors dépôt) quand `inv` n'est pas null.
  */
@@ -46,7 +47,7 @@ function depot(construction: string[], inv: unknown = inventaire(), opts: { maqu
   const refs = join(data, 'cadence', 'references');
   const c = (argv: string[]) => cli(repo, data, argv);
   c(['init', '--project', 'demo']);
-  c(['add', opts.titre ?? 'Maquette de maq#ecran-1 (5 changements)', ...(opts.maquette ?? ['--visible', '--screen', 'page'])]);
+  c(['add', opts.titre ?? 'Maquette de maq#ecran-1 (5 changements)', ...(opts.maquette ?? ['--visible', '--screen', 'page', '--maquette'])]);
   for (const t of [...construction, ...(opts.sansEcran ? [] : ['Construire l\'écran maq#ecran-1'])]) c(['add', t]);
   c(['start', 'L1']);
   git(repo, 'add', '-A');
@@ -86,7 +87,7 @@ describe('L1251 — zone oubliée', () => {
     const d = depot(['Construire maq#composant-1', 'Construire maq#composant-2']);
     const r = d.c(['done', 'L1']);
     expect(r.code).not.toBe(0);
-    expect(r.err).toContain('L1 : lot de maquette (screen: page), 3 écart(s) sans lot de construction ni exclusion écrite — le lot n\'est pas clos :');
+    expect(r.err).toContain('L1 : lot de maquette (maquette: true), 3 écart(s) sans lot de construction ni exclusion écrite — le lot n\'est pas clos :');
     for (const n of [3, 4, 5]) expect(r.err).toContain(`✗ maq#composant-${n} (composant p.1 zone ${10 * n},20,100,40 « Changement ${n} ») : aucun lot, aucune exclusion écrite`);
     for (const n of [1, 2]) expect(r.err).not.toContain(`maq#composant-${n} (`);
     expect(r.err).toContain(`exclusions: [{ id, raison }]) dans ${d.file}`);
@@ -117,7 +118,7 @@ describe('L1251 — zone oubliée', () => {
   it('la lecture seule (lectures/a.json) sert d\'inventaire quand la double lecture manque', () => {
     const d = depot(['Construire maq#composant-1'], inventaire({ genre: 'lecture' }), { fichier: 'lectures/a.json' });
     const r = d.c(['done', 'L1']);
-    expect(r.err).toContain('L1 : lot de maquette (screen: page), 4 écart(s)');
+    expect(r.err).toContain('L1 : lot de maquette (maquette: true), 4 écart(s)');
     expect(r.err).toContain(d.file);
   });
 
@@ -165,28 +166,47 @@ describe('L1251 — exclusion écrite', () => {
     const d = depot(['Construire maq#composant-1']);
     const r = d.c(['done', 'L1', '--force']);
     expect(r.code).toBe(0);
-    expect(r.err).toMatch(/^avertissement : L1 : lot de maquette \(screen: page\), 4 écart\(s\)/m);
+    expect(r.err).toMatch(/^avertissement : L1 : lot de maquette \(maquette: true\), 4 écart\(s\)/m);
     expect(d.statut('L1')).toBe('done');
   });
 });
 
 describe('L1251 — ce qui est un lot de maquette, ce qui est son document', () => {
-  it('screen: page, spec: true ou une fiche à ecran.maquette ; pas un lot visible ordinaire', () => {
-    expect(isMaquetteLot({ id: 'L1', screen: 'page' }, [])).toBe(true);
-    expect(isMaquetteLot({ id: 'L1', spec: true }, [])).toBe(true);
-    expect(isMaquetteLot({ id: 'L1', screen: 'component' }, [])).toBe(false);
-    expect(isMaquetteLot({ id: 'L1' }, [{ doc: { ecran: { lot: 'L1', maquette: 'docs/specs/x/maquette.html' } } }])).toBe(true);
-    expect(isMaquetteLot({ id: 'L1' }, [{ doc: { ecran: { lot: 'L12', maquette: 'docs/specs/x/maquette.html' } } }])).toBe(false);
-    expect(isMaquetteLot({ id: 'L1' }, [{ doc: { ecran: { lot: 'L1', maquette: ' ' } } }])).toBe(false);
+  it('décision du lead du 19-12 : seul le champ maquette: true fait un lot de maquette ; screen: page et spec: true seuls, non', () => {
+    expect(isMaquetteLot({ maquette: true })).toBe(true);
+    expect(isMaquetteLot({})).toBe(false);
+    const d = depot([], inventaire(), { maquette: ['--visible', '--screen', 'page', '--spec'], sansEcran: true });
+    const lot = Plan.load(join(d.repo, '.cadence/raf.yaml')).lot('L1');
+    expect([lot.screen, lot.spec, lot.maquette]).toEqual(['page', true, undefined]);
+    expect(isMaquetteLot(lot)).toBe(false);
+    const r = d.c(['done', 'L1']); // C2 : six éléments sans lot, et pourtant clos sans un mot
+    expect(r.err).toBe('');
+    expect(r.code).toBe(0);
   });
 
-  it('un lot qui n\'est pas de maquette, ou une maquette qui ne cite aucun document, n\'est pas gardé', () => {
-    const a = depot([], inventaire(), { maquette: [], sansEcran: true });
-    expect(a.c(['done', 'L1']).code).toBe(0);
+  it('C7 : une maquette déclarée qui ne désigne aucun inventaire est refusée, le message dit quoi donner — ses deux commandes jouées', () => {
     const b = depot([], null, { titre: 'Maquette sans document (issue #96, D-99)', sansEcran: true });
     const r = b.c(['done', 'L1']);
-    expect(r.err).not.toContain('lot de maquette');
-    expect(r.code).toBe(0);
+    expect(r.code).not.toBe(0);
+    expect(r.err).toContain('L1 : lot de maquette (maquette: true), 1 ligne(s) à corriger avant de pouvoir le juger — le lot n\'est pas clos :');
+    expect(r.err).toContain('✗ L1 ne désigne aucun inventaire — citer dans son titre, son objectif ou une note un id d\'élément (<slug>#<type>-<n>) ou le chemin de l\'inventaire : raf note L1 "inventaire : <chemin>/inventaire.json" ; si L1 n\'est pas une maquette : raf maquette L1 off');
+    expect(b.statut('L1')).toBe('doing');
+    // première commande du message : la note qui nomme l'inventaire — la maquette est alors jugée sur ses éléments
+    mkdirSync(join(b.repo, 'templates'));
+    copyFileSync(MODELE, join(b.repo, 'templates', 'inventaire.json'));
+    expect(b.c(['note', 'L1', 'inventaire : templates/inventaire.json']).code).toBe(0);
+    expect(b.c(['done', 'L1']).err).toContain('11 écart(s) sans lot de construction ni exclusion écrite');
+    // seconde commande du message, sur un dépôt neuf : le lot n'est pas une maquette
+    const e = depot([], null, { titre: 'Maquette sans document (issue #96, D-99)', sansEcran: true });
+    expect(e.c(['maquette', 'L1', 'off']).code).toBe(0);
+    const f = e.c(['done', 'L1']);
+    expect(f.err).toBe('');
+    expect(e.statut('L1')).toBe('done');
+  });
+
+  it('un lot qui n\'est pas déclaré maquette n\'est pas gardé, même s\'il cite le document', () => {
+    const a = depot([], inventaire(), { maquette: [], sansEcran: true });
+    expect(a.c(['done', 'L1']).code).toBe(0);
   });
 
   it('le document cité sans inventaire : refusé, on ne clôt pas une maquette qu\'on ne peut pas juger', () => {
@@ -229,8 +249,8 @@ describe('L1251 — ce qui est un lot de maquette, ce qui est son document', () 
 const MODELE = join(__dirname, '..', 'templates', 'inventaire.json');
 const modele = (): Obj => JSON.parse(readFileSync(MODELE, 'utf8'));
 
-/** Un dépôt dont L1 est une maquette `--spec` au titre donné ; templates/inventaire.json du projet y est copié (au même chemin). */
-function depotModele(titre: string, maquette: string[] = ['--spec']) {
+/** Un dépôt dont L1 est une maquette déclarée (`--spec --maquette`) au titre donné ; templates/inventaire.json du projet y est copié (au même chemin). */
+function depotModele(titre: string, maquette: string[] = ['--spec', '--maquette']) {
   const repo = gitRepo();
   const data = tempDir();
   const c = (argv: string[]) => cli(repo, data, argv);
@@ -249,7 +269,7 @@ describe('L1251, revue — défaut 1 : l\'inventaire cité par son chemin, sans 
     const d = depotModele('Maquette sans code selon templates/inventaire.json');
     const r = d.c(['done', 'L1']);
     expect(r.code).not.toBe(0);
-    expect(r.err).toContain('L1 : lot de maquette (spec: true), 11 écart(s) sans lot de construction ni exclusion écrite');
+    expect(r.err).toContain('L1 : lot de maquette (maquette: true), 11 écart(s) sans lot de construction ni exclusion écrite');
     expect(r.err).toContain('✗ exemple#silence-1 (silence p.2 « Que voit l\'utilisateur quand le serveur ne répond pas ? ») : aucun lot, aucune exclusion écrite');
     expect(r.err).toContain(`dans ${join(d.repo, 'templates', 'inventaire.json')}`);
     expect(d.statut('L1')).toBe('doing');
@@ -282,8 +302,8 @@ describe('L1251, revue — défaut 1 : l\'inventaire cité par son chemin, sans 
     writeFileSync(join(d.repo, 'package.json'), '{ "name": "demo" }');
     writeFileSync(join(d.repo, 'tsconfig.json'), '{ // commentaire\n}');
     const libre = d.c(['done', 'L1']);
-    expect(libre.err).not.toContain('lot de maquette');
-    expect(libre.code).toBe(0);
+    expect(libre.code).not.toBe(0); // C7 : quatre JSON cités, aucun n'est un inventaire — refusé, et le message les nomme
+    expect(libre.err).toContain('✗ L1 ne désigne aucun inventaire (docs/lecture-exemple.json, package.json, tsconfig.json, absent.json : aucun n\'est un inventaire) — citer');
     const e = depotModele('Maquette selon docs/lecture-exemple.json, package.json, tsconfig.json et absent.json');
     mkdirSync(join(e.repo, 'docs'), { recursive: true });
     writeFileSync(join(e.repo, 'package.json'), '{ "name": "demo" }');
@@ -373,13 +393,13 @@ describe('L1251, revue — l\'avis d\'abandon ne parle qu\'à raf drop', () => {
 
 describe('L1251, revue — défaut 3 : --force ne dit plus « le lot n\'est pas clos »', () => {
   it('scénario de la revue : l\'avertissement dit le lot clos malgré l\'écart, le refus dit qu\'il ne l\'est pas', () => {
-    const d = depot([], null, { titre: 'Maquette demo#ecran-1', maquette: ['--spec'], sansEcran: true });
+    const d = depot([], null, { titre: 'Maquette demo#ecran-1', maquette: ['--spec', '--maquette'], sansEcran: true });
     const refus = d.c(['done', 'L1']);
     expect(refus.err).toContain('le lot n\'est pas clos');
     expect(d.statut('L1')).toBe('doing');
     const r = d.c(['done', 'L1', '--force']);
     expect(r.out).toContain('L1 → done');
-    expect(r.err).toMatch(/^avertissement : L1 : lot de maquette \(spec: true\), 1 ligne\(s\) à corriger avant de pouvoir le juger — clos quand même \(--force\) :/m);
+    expect(r.err).toMatch(/^avertissement : L1 : lot de maquette \(maquette: true\), 1 ligne\(s\) à corriger avant de pouvoir le juger — clos quand même \(--force\) :/m);
     expect(r.err).not.toContain('n\'est pas clos');
     expect(r.err).not.toContain('relancer raf done');
     expect(d.statut('L1')).toBe('done');
@@ -389,19 +409,29 @@ describe('L1251, revue — défaut 3 : --force ne dit plus « le lot n\'est pas 
 // Relecture du 19-12 (sous-agent neuf, sept défauts montrés par une commande) : chaque scénario rejoué tel que la relecture l'a joué.
 // Données : l'inventaire « maq » ci-dessus et templates/inventaire.json du dépôt ; les formes de chemin sont celles de ses commandes.
 describe('L1251, relecture — un lot de construction lui-même screen: page (D1)', () => {
-  it('jugé comme une maquette, le refus le dit et donne l\'issue ; --force le clôt, sans la ligne', () => {
+  it('C2 : un lot de construction screen: page n\'est plus pris pour une maquette — il construit, et se ferme sans refus', () => {
     const d = depot([2, 3, 4, 5].map((n) => `Construire maq#composant-${n}`));
     d.c(['add', 'Construire la page maq#ecran-1 avec maq#composant-1', '--visible', '--screen', 'page']); // L7
     expect(d.c(['done', 'L1']).code).toBe(0);
     d.c(['start', 'L7']);
     const r = d.c(['done', 'L7']);
-    expect(r.code).not.toBe(0);
-    expect(r.err).toContain('✗ maq#composant-1 (');
-    expect(r.err).toContain('→ si L7 construit lui-même maq#composant-1 : le plan ne distingue pas ce lot d\'une maquette (screen: page) — raf done L7 --force le clôt malgré l\'écart');
-    const f = d.c(['done', 'L7', '--force']); // la commande conseillée, jouée
-    expect(f.code).toBe(0);
-    expect(f.err).not.toContain('construit lui-même');
+    expect(r.err).toBe('');
     expect(d.statut('L7')).toBe('done');
+  });
+
+  it('un lot de construction déclaré maquette par erreur : le refus donne l\'issue, et ses commandes jouées le ferment', () => {
+    const d = depot([2, 3, 4, 5].map((n) => `Construire maq#composant-${n}`));
+    d.c(['add', 'Construire la page maq#ecran-1 avec maq#composant-1', '--visible', '--screen', 'page', '--maquette']); // L7
+    d.c(['start', 'L7']);
+    const r = d.c(['done', 'L7']);
+    expect(r.code).not.toBe(0);
+    expect(r.err).toContain('✗ maq#composant-1 (composant p.1 zone 10,20,100,40 « Changement 1 ») : aucun lot de construction (cité par L7 seul, la maquette), aucune exclusion écrite');
+    expect(r.err).toContain('→ si L7 construit lui-même maq#composant-1, ce n\'est pas une maquette : raf maquette L7 off, puis raf done L7');
+    expect(d.c(['maquette', 'L7', 'off']).code).toBe(0); // les deux commandes conseillées, jouées
+    const fin = d.c(['done', 'L7']);
+    expect(fin.err).toBe('');
+    expect(d.statut('L7')).toBe('done');
+    expect(d.c(['done', 'L1']).code).toBe(0); // L7 construit maintenant maq#composant-1
   });
 
   it('une maquette dont l\'écart n\'est cité par personne ne reçoit pas cette ligne', () => {
@@ -444,7 +474,7 @@ describe('L1251, relecture — le chemin mal découpé et le message qui accusai
     copyFileSync(MODELE, join(nu.repo, 'mes docs', 'inventaire.json'));
     const r = nu.c(['done', 'L1']);
     expect(r.code).not.toBe(0);
-    expect(r.err).toContain('L1 : lot de maquette (spec: true), 1 ligne(s) à corriger avant de pouvoir le juger — le lot n\'est pas clos :');
+    expect(r.err).toContain('L1 : lot de maquette (maquette: true), 1 ligne(s) à corriger avant de pouvoir le juger — le lot n\'est pas clos :');
     expect(r.err).toContain('un chemin avec espace s\'écrit entre accents graves');
     expect(r.err).not.toContain('sans lot de construction');
     expect(r.err).not.toContain('un lot de construction par élément');
@@ -456,7 +486,7 @@ describe('L1251, relecture — le chemin mal découpé et le message qui accusai
     expect(r.code).not.toBe(0);
     expect(r.err).toContain('✗ https://example.com/refs/inventaire.json : une URL n\'est pas lue — citer le chemin du fichier d\'inventaire');
     expect(r.err).not.toContain('introuvable');
-    expect(depotModele('Maquette selon https://example.com/api/data.json').c(['done', 'L1']).code).toBe(0);
+    expect(depotModele('Maquette selon https://example.com/api/data.json').c(['done', 'L1']).err).toContain('✗ L1 ne désigne aucun inventaire (https://example.com/api/data.json : aucun n\'est un inventaire)');
     const f = depotModele('Maquette sans code');
     f.c(['note', 'L1', `inventaire : file://${join(f.repo, 'templates', 'inventaire.json')}`]);
     expect(f.c(['done', 'L1']).err).toContain('11 écart(s)');
@@ -523,15 +553,201 @@ describe('L1251, relecture — règles écrites dans la doc, maintenant gardées
     const e = depotModele('Maquette selon docs/doc-exemple.json');
     mkdirSync(join(e.repo, 'docs'));
     writeFileSync(join(e.repo, 'docs', 'doc-exemple.json'), JSON.stringify({ ...modele(), genre: 'brouillon' }));
-    expect(e.c(['done', 'L1']).code).toBe(0);
+    expect(e.c(['done', 'L1']).err).toContain('✗ L1 ne désigne aucun inventaire (docs/doc-exemple.json : aucun n\'est un inventaire)');
   });
 
-  it('par la commande : la fiche à ecran.maquette fait du lot une maquette, et le refus nomme la fiche', () => {
+  it('par la commande : une fiche à ecran.maquette ne fait plus du lot une maquette (seul le champ du plan le dit)', () => {
     const d = depot([], inventaire(), { maquette: [] });
     mkdirSync(join(d.repo, 'docs/specs/l1'), { recursive: true });
     writeFileSync(join(d.repo, 'docs/specs/l1/fiche.yaml'), 'ecran:\n  id: l1\n  lot: L1\n  maquette: docs/specs/l1/maquette.html\n');
     const r = d.c(['done', 'L1']);
+    expect(r.err).not.toContain('lot de maquette');
+    expect(r.code).toBe(0);
+    expect(d.c(['maquette', 'L1', 'on']).code).toBe(0); // déclaré après coup : la clôture suivante le jugerait
+    expect(Plan.load(join(d.repo, '.cadence/raf.yaml')).lot('L1').maquette).toBe(true);
+  });
+});
+
+// Décision du lead du 19-12 (fiche du lot, critères C1 à C10) : la maquette se déclare par un champ du plan. Données : l'inventaire « maq »
+// du ticket (5 changements, noms génériques) et templates/inventaire.json du dépôt.
+describe('L1251, champ explicite — C1 : raf add --maquette, raf maquette <id> on|off, raf show, raf list', () => {
+  const yaml = (repo: string) => readFileSync(join(repo, '.cadence/raf.yaml'), 'utf8');
+
+  it('raf add --maquette écrit maquette: true ; raf show et raf list (texte et --json) le montrent, et rien pour un autre lot', () => {
+    const d = depot(['Construire maq#composant-1'], inventaire(), { sansEcran: true });
+    expect(yaml(d.repo).match(/^\s+maquette: true$/gm)).toHaveLength(1);
+    expect(d.c(['show', 'L1']).out).toMatch(/^maquette : true$/m);
+    expect(d.c(['show', 'L2']).out).not.toContain('maquette :');
+    const liste = d.c(['list']).out.split('\n');
+    expect(liste.find((l) => l.includes('L1 '))).toContain('[maquette] Maquette de maq#ecran-1');
+    expect(liste.find((l) => l.includes('L2 '))).not.toContain('[maquette]');
+    const json = JSON.parse(d.c(['list', '--json']).out) as Obj[];
+    expect(json.find((l) => l.id === 'L1')!.maquette).toBe(true);
+    expect('maquette' in json.find((l) => l.id === 'L2')!).toBe(false);
+  });
+
+  it('raf maquette <id> on le pose sur un lot existant, off le retire ; le plan revient à l\'octet près', () => {
+    const d = depot(['Construire maq#composant-1'], inventaire(), { maquette: ['--visible', '--screen', 'page'], sansEcran: true });
+    const avant = yaml(d.repo);
+    expect(avant).not.toContain('maquette');
+    expect(d.c(['maquette', 'L1', 'on']).code).toBe(0);
+    expect(Plan.load(join(d.repo, '.cadence/raf.yaml')).lot('L1').maquette).toBe(true);
+    expect(d.c(['maquette', 'L1', 'on']).code).toBe(0); // deux fois : une seule clé
+    expect(yaml(d.repo).match(/maquette: true/g)).toHaveLength(1);
+    expect(d.c(['done', 'L1']).err).toContain('L1 : lot de maquette (maquette: true), 5 écart(s)');
+    expect(d.c(['maquette', 'L1', 'off']).code).toBe(0);
+    expect(yaml(d.repo)).toBe(avant);
+    expect(d.c(['maquette', 'L1', 'off']).code).toBe(0); // déjà retiré : rien
+    expect(yaml(d.repo)).toBe(avant);
+  });
+
+  it('refus : usage, lot inconnu, sous-tâche (raf maquette et raf add --parent --maquette) ; rien d\'écrit', () => {
+    const d = depot([], inventaire(), { sansEcran: true });
+    d.c(['add', 'partie un', '--parent', 'L1']);
+    const avant = yaml(d.repo);
+    expect(d.c(['maquette', 'L1']).err).toContain('usage : raf maquette <id> on|off');
+    expect(d.c(['maquette', 'L1', 'oui']).err).toContain('usage : raf maquette <id> on|off');
+    expect(d.c(['maquette', 'L9', 'on']).code).not.toBe(0);
+    expect(d.c(['maquette', 'L1/t1', 'on']).err).toContain('maquette se pose sur un lot, pas une sous-tâche : L1/t1');
+    const r = d.c(['add', 'partie deux', '--parent', 'L1', '--maquette']);
     expect(r.code).not.toBe(0);
-    expect(r.err).toMatch(/L1 : lot de maquette \(fiche \S+ : ecran\.maquette\), 5 écart\(s\)/);
+    expect(r.err).toContain('--maquette');
+    expect(yaml(d.repo)).toBe(avant);
+  });
+
+  it('sous-tâche d\'une maquette : raf done L1/t1 n\'est pas jugé (la sous-tâche n\'est pas le lot) ; raf done L1 l\'est', () => {
+    const d = depot([], inventaire(), { sansEcran: true });
+    d.c(['add', 'partie un', '--parent', 'L1']);
+    const t = d.c(['done', 'L1/t1']);
+    expect(t.err).not.toContain('lot de maquette');
+    expect(t.code).toBe(0);
+    expect(d.c(['done', 'L1']).err).toContain('6 écart(s)');
+  });
+});
+
+describe('L1251, champ explicite — C3, C4, C5 : qui est jugé, qui construit', () => {
+  it('C3 : un lot screen: page ou spec: true sans maquette, qui cite un inventaire aux onze éléments sans lot : aucun refus', () => {
+    for (const drapeaux of [['--visible', '--screen', 'page'], ['--spec'], ['--visible', '--screen', 'page', '--spec']]) {
+      const d = depotModele('Maquette sans code selon templates/inventaire.json', drapeaux);
+      const r = d.c(['done', 'L1']);
+      expect(r.err, drapeaux.join(' ')).toBe('');
+      expect(d.statut('L1')).toBe('done');
+    }
+  });
+
+  it('C4 (D2 de la revue) : deux maquettes qui se citent ne se couvrent pas — refus des deux, chacune nomme l\'autre', () => {
+    const d = depot([], inventaire(), { sansEcran: true });
+    d.c(['add', `Maquette bis de ${[ecran, ...changements].map((e) => e.id).join(', ')}`, '--maquette']); // L2
+    d.c(['start', 'L2']);
+    const un = d.c(['done', 'L1']);
+    expect(un.code).not.toBe(0);
+    expect(un.err).toContain('L1 : lot de maquette (maquette: true), 6 écart(s) sans lot de construction ni exclusion écrite');
+    expect(un.err).toContain('✗ maq#ecran-1 (ecran p.1 zone 0,20,100,40) : aucun lot de construction (cité par L1, L2 seuls, des lots de maquette), aucune exclusion écrite');
+    expect(un.err).toContain('✗ maq#composant-1 (composant p.1 zone 10,20,100,40 « Changement 1 ») : aucun lot de construction (cité par L2 seul, la maquette), aucune exclusion écrite');
+    const deux = d.c(['done', 'L2']);
+    expect(deux.code).not.toBe(0);
+    expect(deux.err).toContain('L2 : lot de maquette (maquette: true), 6 écart(s)');
+    expect([d.statut('L1'), d.statut('L2')]).toEqual(['doing', 'doing']);
+    // un lot de construction, lui, couvre les deux
+    d.c(['add', `Construire ${[ecran, ...changements].map((e) => e.id).join(', ')}`]);
+    expect(d.c(['done', 'L1']).code).toBe(0);
+    expect(d.c(['done', 'L2']).code).toBe(0);
+  });
+
+  it('C4 : la seconde maquette close de force, ou retirée par raf maquette off, change le jugement de la première comme il se doit', () => {
+    const d = depot([], inventaire(), { sansEcran: true });
+    d.c(['add', `Maquette bis de ${[ecran, ...changements].map((e) => e.id).join(', ')}`, '--maquette']); // L2
+    d.c(['start', 'L2']);
+    expect(d.c(['done', 'L2', '--force']).code).toBe(0);
+    expect(d.c(['done', 'L1']).err).toContain('6 écart(s)'); // une maquette close ne construit pas davantage
+    d.c(['maquette', 'L2', 'off']); // L2 n'est plus une maquette : c'est un lot qui cite les six éléments
+    expect(d.c(['done', 'L1']).code).toBe(0);
+  });
+
+  it('C5 : un lot à faire couvre (prévu) ; abandonné, il ne couvre plus', () => {
+    const d = depot([1, 2, 3, 4, 5].map((n) => `Construire maq#composant-${n}`));
+    expect(Plan.load(join(d.repo, '.cadence/raf.yaml')).lot('L2').status).toBe('todo');
+    d.c(['drop', 'L6', '--reason', 'plus tard']);
+    const r = d.c(['done', 'L1']);
+    expect(r.err).toContain('1 écart(s)');
+    expect(r.err).toContain('✗ maq#composant-5 (');
+  });
+
+  it('raf maquette <lot> on d\'un lot de construction d\'une maquette close : averti, l\'élément n\'a plus de lot', () => {
+    const d = depot([1, 2, 3, 4, 5].map((n) => `Construire maq#composant-${n}`));
+    expect(d.c(['maquette', 'L2', 'on']).err).toBe(''); // maquette encore ouverte : raf done jugera
+    d.c(['maquette', 'L2', 'off']);
+    expect(d.c(['done', 'L1']).code).toBe(0);
+    const r = d.c(['maquette', 'L2', 'on']);
+    expect(r.code).toBe(0);
+    expect(r.err).toContain('avertissement : L2 déclaré maquette : maq#composant-1 n\'a plus de lot de construction ni d\'exclusion écrite, et sa maquette L1 est close');
+    expect(r.err).toContain('raf add "… maq#composant-1"');
+    expect(d.c(['add', 'Construire maq#composant-1, de nouveau']).code).toBe(0); // la commande conseillée, jouée
+    expect(d.c(['maquette', 'L3', 'on']).err).toContain('L3 déclaré maquette : maq#composant-2');
+    expect(d.c(['maquette', 'L2', 'off']).err).toBe('');
+    expect(d.c(['drop', 'L2']).err).toBe(''); // maq#composant-1 garde son nouveau lot
+  });
+
+  it('abandonner ou retitrer un lot lui-même maquette ne lâche aucun élément : aucun avis', () => {
+    const d = depot([1, 2, 3, 4, 5].map((n) => `Construire maq#composant-${n}`));
+    d.c(['add', 'Maquette bis de maq#composant-1', '--maquette']); // L8
+    expect(d.c(['done', 'L1']).code).toBe(0);
+    expect(d.c(['title', 'L8', 'Maquette bis']).err).toBe('');
+    expect(d.c(['drop', 'L8']).err).toBe('');
+  });
+});
+
+describe('L1251, champ explicite — plan en lecture seule, plan sans le champ (C10)', () => {
+  it('plan tenu par un autre outil (lecture seule) : la garde ne refuse pas, même devant un lot au champ maquette', () => {
+    const d = depot([], inventaire(), { sansEcran: true });
+    const plan = Plan.load(join(d.repo, '.cadence/raf.yaml'));
+    const c = { root: d.repo, configPath: join(d.repo, 'cadence.yaml'), plan, lot: 'L1', env: { XDG_DATA_HOME: d.data }, force: false, warn: () => {} };
+    expect(() => refuseMaquetteSansLots(c)).toThrow(/6 écart\(s\)/);
+    const lecture = Object.create(plan, { readonly: { value: 'un autre outil' } }) as Plan;
+    expect(() => refuseMaquetteSansLots({ ...c, plan: lecture })).not.toThrow();
+  });
+
+  it('C10 : un plan sans le champ se lit sans lui et se réécrit à l\'identique', () => {
+    const d = depot(['Construire maq#composant-1'], inventaire(), { maquette: ['--visible', '--screen', 'page', '--spec'] });
+    const path = join(d.repo, '.cadence/raf.yaml');
+    const avant = readFileSync(path, 'utf8');
+    const plan = Plan.load(path);
+    expect(plan.lots().every((l) => !('maquette' in l))).toBe(true);
+    plan.save();
+    expect(readFileSync(path, 'utf8')).toBe(avant);
+    expect(d.c(['note', 'L2', 'une note']).code).toBe(0); // une écriture ordinaire n'ajoute pas le champ
+    expect(readFileSync(path, 'utf8')).not.toContain('maquette:');
+    // un champ écrit autrement que true n'est pas une déclaration
+    writeFileSync(path, avant.replace(/^(\s+)screen: page$/m, '$1screen: page\n$1maquette: false'));
+    expect(Plan.load(path).lot('L1').maquette).toBeUndefined();
+  });
+});
+
+describe('L1251, champ explicite — C9 : le tour du lead signale la maquette close dont un élément a perdu son lot', () => {
+  const derive = (repo: string) => tourRow(repo, '2026-12-18').drift.filter((l) => l.includes('maquette close'));
+
+  it('lot de construction abandonné après la clôture : une ligne au tour, avec les éléments ; rien tant que chaque élément a son lot', () => {
+    const d = depotModele('Maquette sans code selon templates/inventaire.json');
+    const ids = modele().elements.map((e: Obj) => e.id) as string[];
+    d.c(['add', `Construire ${ids.slice(0, 10).join(', ')}`]); // L2
+    d.c(['add', `Construire ${ids[10]}`]); // L3
+    expect(derive(d.repo)).toEqual([]); // maquette ouverte : raf done jugera
+    expect(d.c(['done', 'L1']).code).toBe(0);
+    expect(derive(d.repo)).toEqual([]);
+    d.c(['drop', 'L3']);
+    expect(derive(d.repo)).toEqual([`⚠ maquette close L1 : 1 élément(s) sans lot de construction ni exclusion écrite (${ids[10]})`]);
+    d.c(['drop', 'L2']);
+    expect(derive(d.repo)).toEqual([`⚠ maquette close L1 : 11 élément(s) sans lot de construction ni exclusion écrite (${ids.slice(0, 3).join(', ')}, …)`]);
+    writeFileSync(join(d.repo, 'templates', 'inventaire.json'), '{ pas du json');
+    expect(derive(d.repo)[0]).toContain('⚠ maquette close L1 : ne peut plus être jugée — templates/inventaire.json : ');
+  });
+
+  it('un lot screen: page clos sans le champ, ou une maquette abandonnée, ne dit rien au tour', () => {
+    const d = depotModele('Maquette sans code selon templates/inventaire.json', ['--visible', '--screen', 'page']);
+    expect(d.c(['done', 'L1']).code).toBe(0);
+    expect(derive(d.repo)).toEqual([]);
+    const e = depotModele('Maquette sans code selon templates/inventaire.json');
+    e.c(['drop', 'L1']);
+    expect(derive(e.repo)).toEqual([]);
   });
 });

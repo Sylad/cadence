@@ -67,7 +67,7 @@ describe('L1032 — golden master des commandes documentées', () => {
     const joue = (outil: string, ...args: string[]) => CAS.some((c) => c.outil === outil && args.every((a, i) => c.args[i] === a));
     for (const c of ['show', 'list', 'check', 'now', 'gantt', 'export', 'events', 'commits', 'quickwins']) expect(joue('raf', c), c).toBe(true);
     for (const c of [['news', 'list'], ['news', 'check'], ['spec', 'check'], ['ref', 'check']]) expect(joue('cadence', ...c), c.join(' ')).toBe(true);
-    const ecritures = ['add', 'start', 'done', 'drop', 'note', 'move', 'archive', 'ignore', 'docs-ok', 'estimate', 'title', 'public', 'visible', 'screen'];
+    const ecritures = ['add', 'start', 'done', 'drop', 'note', 'move', 'archive', 'ignore', 'docs-ok', 'estimate', 'title', 'public', 'visible', 'screen', 'maquette'];
     for (const c of ecritures) expect(joue('raf', c), c).toBe(true);
     for (const c of [['spec', 'L1', 'on'], ['spec', 'L1', 'off'], ['demande', 'new']]) expect(joue('raf', ...c), c.join(' ')).toBe(true);
     for (const c of [['config', 'set'], ['migrate'], ['release', 'patch', '--dry-run']]) expect(joue('cadence', ...c), c.join(' ')).toBe(true);

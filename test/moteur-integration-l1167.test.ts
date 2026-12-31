@@ -1,5 +1,5 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
@@ -281,6 +281,28 @@ describe('L1167/t4 — intégration d\'une revue conforme par le moteur', () => 
     revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme');
     expect(passe(p).find((x) => x.startsWith('SUITE'))).toBe('SUITE alpha:L1 au lead : L1 déjà dropped au plan : rien reporté');
     expect(g(depot, 'rev-parse', 'HEAD')).toBe(avant);
+  });
+
+  // L1251 (C8) : donnée réelle, templates/inventaire.json du dépôt (11 éléments) — le refus de raf done s'écrit sur plusieurs lignes, la
+  // dernière est son remède ; la cause rendue au lead est le refus lui-même.
+  it('L1251 : lot de maquette sans lot de construction — raf done refuse, le moteur rend la cause en « SUITE », main remise, plan inchangé', async () => {
+    const { p, depot } = await parent();
+    mkdirSync(join(depot, 'templates'));
+    copyFileSync(join(__dirname, '..', 'templates', 'inventaire.json'), join(depot, 'templates', 'inventaire.json'));
+    const plan = Plan.load(join(depot, '.cadence/raf.yaml'));
+    plan.setMaquette('L1', true);
+    plan.note('L1', 'inventaire : templates/inventaire.json', '2026-12-12');
+    plan.save();
+    g(depot, 'add', '-A');
+    g(depot, 'commit', '-qm', 'plan: L1 est une maquette');
+    const avant = g(depot, 'rev-parse', 'HEAD');
+    revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme');
+    const l = passe(p);
+    expect(l.find((x) => x.startsWith('SUITE')), l.join('\n')).toBe(
+      `SUITE alpha:L1 au lead : raf done refusé (raf: L1 : lot de maquette (maquette: true), 11 écart(s) sans lot de construction ni exclusion écrite — le lot n'est pas clos) ; main remise à ${avant.slice(0, 9)}`);
+    expect(g(depot, 'rev-parse', 'HEAD')).toBe(avant);
+    expect(g(depot, 'status', '--porcelain')).toBe('');
+    expect(statut(depot)).not.toBe('done');
   });
 });
 

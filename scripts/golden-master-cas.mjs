@@ -192,6 +192,8 @@ const ECRITURES = [
   raf('ecriture--screen', ['screen', 'L6', 'component']),
   raf('ecriture--spec-on', ['spec', 'L1', 'on']),
   raf('ecriture--spec-off', ['spec', 'L1', 'off']),
+  raf('ecriture--maquette-on', ['maquette', 'L2', 'on']),
+  raf('ecriture--maquette-off', ['maquette', 'L2', 'off']),
   raf('ecriture--apres', ['apres', 'L2', 'L1']),
   raf('ecriture--apres-date', ['apres', 'L2', '2026-12-10']),
   raf('ecriture--uses', ['uses', 'L2']),

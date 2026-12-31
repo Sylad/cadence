@@ -3,31 +3,20 @@ import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { RafError, type Lot, type Plan } from '../plan/plan.js';
 import { readPorteConfig } from '../porte/porte-config.js';
-import { fichesDuDossier } from '../spec.js';
 import { checkInventaire, readInventaire } from './check.js';
 import { computeCoverage, lotIds, nonPris } from './coverage.js';
 import { isProgramNote } from '../plan/notes-programme.js';
 import { referencesDir } from './store.js';
 
 type Obj = Record<string, unknown>;
-type Fiches = { name: string; doc: Obj }[];
 
 /**
- * L1251 (issue #96) : ce qui fait d'un lot un lot de maquette, lu dans des champs fixes — `screen: page`, `spec: true`, ou la fiche
- * qui dessine sa maquette (`ecran.lot`, `ecran.maquette`) ; null sinon. Dit dans le refus : le lead voit pourquoi son lot est jugé.
+ * L1251 (issue #96, décision du lead du 19-12) : un lot de maquette est un lot DÉCLARÉ — `maquette: true` au plan (`raf add --maquette`,
+ * `raf maquette <id> on`). Rien n'est déduit de `screen: page`, de `spec: true` ni d'une fiche : deviner refusait un vrai lot de construction.
  */
-function raisonMaquette(lot: Pick<Lot, 'id' | 'screen' | 'spec'>, fiches: { name?: string; doc: Obj }[]): string | null {
-  if (lot.screen === 'page') return 'screen: page';
-  if (lot.spec === true) return 'spec: true';
-  const fiche = fiches.find(({ doc }) => {
-    const ecran = doc.ecran as Obj | undefined;
-    return ecran?.lot === lot.id && typeof ecran.maquette === 'string' && ecran.maquette.trim() !== '';
-  });
-  return fiche ? `fiche ${fiche.name ?? ''} : ecran.maquette`.replace('  ', ' ') : null;
-}
-
-/** `fiches` : les fiches du dossier des specs, lues une fois par l'appelant. */
-export const isMaquetteLot = (lot: Pick<Lot, 'id' | 'screen' | 'spec'>, fiches: { name?: string; doc: Obj }[]): boolean => raisonMaquette(lot, fiches) !== null;
+export const isMaquetteLot = (lot: Pick<Lot, 'maquette'>): boolean => lot.maquette === true;
+/** Le champ qui fait du lot une maquette, dit dans le refus. */
+const CHAMP = 'maquette: true';
 
 /** Les documents qu'un lot cite : le slug de chaque id `<slug>#<type>-<n>` de son titre, son objectif et ses notes du lead. */
 export const slugsCites = (lot: Pick<Lot, 'title' | 'goal' | 'notes'>): string[] =>
@@ -58,7 +47,8 @@ function inventaireDe(refsDir: string, slug: string): string | null {
 }
 
 type Justifies = (lotId: string) => Map<string, string>;
-type Juge = { lots: Lot[]; justifies: Justifies; maquette: string };
+/** `maquettes` : les autres lots déclarés maquette, qui ne construisent rien non plus. */
+type Juge = { lots: Lot[]; justifies: Justifies; maquette: string; maquettes: string[] };
 /** `ecarts` : les ids des éléments sans lot ; `slug` : le document d'un inventaire valide. */
 type Ecarts = { lignes: string[]; fichier?: string; ecarts?: string[]; slug?: string };
 
@@ -75,7 +65,7 @@ function ecartsDuFichier(path: string, nom: string, j: Juge, lu?: unknown): Ecar
   if (invalid.length > 0) {
     return { lignes: [`${nom} : ${path} n'est ni un inventaire ni une lecture valide (${invalid.length} écart(s), voir cadence ref check) : ${invalid[0]}`], fichier: path };
   }
-  const cov = computeCoverage(inventaire as Obj, j.lots, j.justifies, { mode: 'prevu', maquette: j.maquette });
+  const cov = computeCoverage(inventaire as Obj, j.lots, j.justifies, { mode: 'prevu', maquette: j.maquette, maquettes: j.maquettes });
   const slug = ((inventaire as Obj).document as { slug?: unknown } | undefined)?.slug;
   return {
     lignes: [...cov.problems.map((p) => `${path} : ${p}`), ...cov.gaps.map((g) => g.text)], fichier: path, ecarts: cov.gaps.map((g) => g.id),
@@ -119,7 +109,7 @@ function ecartsDuChemin(cite: string, bases: string[], home: string, j: Juge): E
   return genre === 'inventaire' || genre === 'lecture' ? ecartsDuFichier(path, cite, j) : null;
 }
 
-/** Le dossier des specs de cadence.yaml, ou null s'il est illisible : screen/spec du plan jugent alors seuls, sans les fiches (cadence check en parle). */
+/** Le dossier des specs de cadence.yaml, ou null s'il est illisible : aucune fiche ne justifie alors un élément non pris (cadence check en parle). */
 function specDirOf(configPath: string): string | null {
   try {
     return readPorteConfig(configPath).spec.dir;
@@ -137,27 +127,31 @@ const reel = (p: string): string => {
 };
 
 type Contexte = { root: string; configPath: string; plan: Plan; lot: string; env: NodeJS.ProcessEnv };
-type Jugement = { lignes: string[]; fichiers: string[]; raison: string; ecarts: string[] };
+type Jugement = { lignes: string[]; fichiers: string[]; ecarts: string[] };
 
-/** Les fiches et les justifications « non pris » du dépôt, lues une fois pour tous les lots jugés d'un appel. */
-function lecteur(c: Pick<Contexte, 'root' | 'configPath'>): { fiches: Fiches; justifies: Justifies } {
+/** Les justifications « non pris » des fiches du dépôt, lues une fois pour tous les lots jugés d'un appel. */
+function lecteur(c: Pick<Contexte, 'root' | 'configPath'>): { justifies: Justifies } {
   const specDir = specDirOf(c.configPath);
   const cache = new Map<string, Map<string, string>>();
   const justifies: Justifies = (id) => {
     if (!cache.has(id)) cache.set(id, specDir === null ? new Map() : nonPris(c.root, specDir, id));
     return cache.get(id)!;
   };
-  return { fiches: specDir === null ? [] : fichesDuDossier(c.root, specDir), justifies };
+  return { justifies };
 }
 
+/** C7 : une maquette déclarée qui ne désigne aucun inventaire lisible n'est jamais close en silence ; la ligne dit quoi donner. */
+const sansInventaire = (lot: string, cites: string[]): string =>
+  `${lot} ne désigne aucun inventaire${cites.length ? ` (${cites.join(', ')} : aucun n'est un inventaire)` : ''} — citer dans son titre, son objectif ou une note`
+  + ` un id d'élément (<slug>#<type>-<n>) ou le chemin de l'inventaire : raf note ${lot} "inventaire : <chemin>/inventaire.json" ;`
+  + ` si ${lot} n'est pas une maquette : raf maquette ${lot} off`;
+
 function juger(c: Contexte, l: ReturnType<typeof lecteur>): Jugement {
-  const rien = { lignes: [], fichiers: [], raison: '', ecarts: [] };
-  const lot = c.plan.lots().find((x) => x.id === c.lot);
-  const raison = lot ? raisonMaquette(lot, l.fiches) : null;
-  if (!lot || raison === null) return rien;
+  const lots = c.plan.lots();
+  const lot = lots.find((x) => x.id === c.lot);
+  if (!lot || !isMaquetteLot(lot)) return { lignes: [], fichiers: [], ecarts: [] };
   const slugs = slugsCites(lot);
   const chemins = cheminsCites(lot);
-  if (slugs.length === 0 && chemins.length === 0) return rien;
   let refsDir: string | null = null;
   let illisible = '';
   try {
@@ -166,7 +160,7 @@ function juger(c: Contexte, l: ReturnType<typeof lecteur>): Jugement {
     if (!(e instanceof RafError)) throw e;
     illisible = e.message;
   }
-  const j: Juge = { lots: c.plan.lots(), justifies: l.justifies, maquette: lot.id };
+  const j: Juge = { lots, justifies: l.justifies, maquette: lot.id, maquettes: lots.filter((x) => isMaquetteLot(x) && x.id !== lot.id).map((x) => x.id) };
   const home = c.env.HOME || homedir();
   const parChemin = chemins.flatMap((p) => ecartsDuChemin(p, refsDir === null ? [c.root] : [c.root, refsDir], home, j) ?? []);
   // Un document déjà jugé par son fichier cité ne l'est pas une seconde fois par ses ids ; un AUTRE fichier du même slug, sous le
@@ -182,8 +176,10 @@ function juger(c: Contexte, l: ReturnType<typeof lecteur>): Jugement {
     ? restants.map((s): Ecarts => ({ lignes: [`${s} : inventaire illisible, ${illisible}`] }))
     : restants.map((s) => ecartsDuDocument(refsDir, s, j));
   const tous = [...parChemin, ...parSlug];
+  // Ni id, ni chemin d'inventaire (un package.json cité n'en est pas un) : rien n'a été jugé, et on le dit.
+  if (tous.length === 0 && slugs.length === 0) return { lignes: [sansInventaire(lot.id, chemins)], fichiers: [], ecarts: [] };
   return {
-    lignes: tous.flatMap((d) => d.lignes), fichiers: [...new Set(tous.flatMap((d) => (d.fichier ? [d.fichier] : [])))], raison,
+    lignes: tous.flatMap((d) => d.lignes), fichiers: [...new Set(tous.flatMap((d) => (d.fichier ? [d.fichier] : [])))],
     ecarts: tous.flatMap((d) => d.ecarts ?? []),
   };
 }
@@ -191,22 +187,24 @@ function juger(c: Contexte, l: ReturnType<typeof lecteur>): Jugement {
 /**
  * Ce qui empêche de clore le lot de maquette `lotId` : une ligne par élément d'un document qu'il cite (par un id, ou par le chemin
  * de son inventaire) sans lot de construction — un AUTRE lot non abandonné qui cite l'id, sans que sa fiche le justifie non pris —
- * ni exclusion écrite, une par exclusion refusée, une par document qu'on ne peut pas lire. Vide : rien à refuser (lot qui n'est pas
- * de maquette, ou qui ne cite aucun document).
+ * ni exclusion écrite, une par exclusion refusée, une par document qu'on ne peut pas lire, une seule quand il ne désigne aucun
+ * inventaire. Vide : rien à refuser (lot qui n'est pas déclaré maquette, ou maquette dont chaque élément a son lot ou son exclusion).
+ * Un autre lot lui-même `maquette: true` ne construit rien : deux maquettes ne se couvrent pas l'une l'autre.
  * Le plan passé est celui que `raf done` sauvera : un lot abandonné ailleurs entre-temps fait refuser la sauvegarde (plan changé).
  */
 export function maquetteSansLots(c: Contexte): Jugement {
   return juger(c, lecteur(c));
 }
 
-const REMEDE = 'un lot de construction par élément, autre que la maquette, qui cite son id (raf add "… <id>"), ou l\'exclusion avec sa raison (exclusions: [{ id, raison }])';
+const REMEDE = 'un lot de construction par élément, qui n\'est pas lui-même une maquette, qui cite son id (raf add "… <id>"), ou l\'exclusion avec sa raison (exclusions: [{ id, raison }])';
 
 /**
  * `raf done` d'un lot de maquette : refusé tant qu'un élément d'un document qu'il cite n'a ni lot de construction ni exclusion
  * écrite (`maquetteSansLots`) ; `--force` n'en fait qu'un avertissement, qui dit le lot clos. Le refus vient avant toute écriture du plan.
  */
 export function refuseMaquetteSansLots(c: Contexte & { force: boolean; warn: (line: string) => void }): void {
-  const { lignes, fichiers, raison, ecarts } = maquetteSansLots(c);
+  if (c.plan.readonly) return; // plan tenu par un autre outil : raf ne le clôt pas, et le champ n'y existe pas
+  const { lignes, fichiers, ecarts } = maquetteSansLots(c);
   if (lignes.length === 0) return;
   const ou = fichiers.length ? ` dans ${fichiers.join(', ')}` : '';
   // Ce qui n'est pas un élément sans lot (fichier introuvable, inventaire illisible, exclusion refusée) n'est pas compté comme tel.
@@ -218,30 +216,38 @@ export function refuseMaquetteSansLots(c: Contexte & { force: boolean; warn: (li
   const lot = c.plan.lots().find((x) => x.id === c.lot);
   const siens = lot ? lotIds(lot).filter((id) => ecarts.includes(id)) : [];
   const text = (suite: string, fin: string, refus: boolean): string => [
-    `${c.lot} : lot de maquette (${raison}), ${quoi} — ${suite} :`,
+    `${c.lot} : lot de maquette (${CHAMP}), ${quoi} — ${suite} :`,
     ...lignes.map((l) => `  ✗ ${l}`),
     ...(ecarts.length ? [`  → ${REMEDE}${ou}${fin}`] : refus ? [`  → corriger${fin}`] : []),
-    // Revue du 19-12 : un lot de construction lui-même `screen: page` ou `spec: true` est jugé comme une maquette ; le dire, avec l'issue.
-    ...(refus && siens.length ? [`  → si ${c.lot} construit lui-même ${siens.join(', ')} : le plan ne distingue pas ce lot d'une maquette (${raison}) — raf done ${c.lot} --force le clôt malgré l'écart`] : []),
+    // Un lot de construction déclaré maquette par erreur : la maquette ne compte jamais pour elle-même, l'issue est de retirer le champ.
+    ...(refus && siens.length ? [`  → si ${c.lot} construit lui-même ${siens.join(', ')}, ce n'est pas une maquette : raf maquette ${c.lot} off, puis raf done ${c.lot}`] : []),
   ].join('\n');
   if (!c.force) throw new RafError(text('le lot n\'est pas clos', ', puis relancer raf done (--force pour passer outre)', true));
   c.warn(`avertissement : ${text('clos quand même (--force)', '', false)}`);
 }
 
+/** Ce qu'un lot vient de lâcher : abandonné (`raf drop`), déclaré maquette (`raf maquette on`), ou les ids que son titre citait (`raf title`). */
+type Lache = string[] | 'maquette';
+
 /**
  * `raf drop` d'un lot de construction (revue du 18-12 : on clôt la maquette avec des lots à faire, puis on les abandonne, et rien ne le
- * signalait), ou `raf title` qui lui retire un id (`avant` : les ids qu'il citait) : rien si le lot ne lâche aucun id, sinon une ligne
- * par maquette déjà close dont un élément lâché reste sans lot ni exclusion — ou qu'on ne peut plus juger. `plan` porte déjà le
- * changement. Une maquette encore ouverte ne dit rien ici : son `raf done` jugera.
+ * signalait), `raf title` qui lui retire un id (`avant` : les ids qu'il citait), ou `raf maquette <lot> on` qui en fait une maquette
+ * (elle ne construit plus rien) : rien si le lot ne lâche aucun id, sinon une ligne par maquette déjà close dont un élément lâché reste
+ * sans lot ni exclusion — ou qu'on ne peut plus juger. `plan` porte déjà le changement. Une maquette encore ouverte ne dit rien ici :
+ * son `raf done` jugera.
  */
-export function avisAbandonConstruction(c: Contexte, avant: string[] = []): string[] {
+export function avisAbandonConstruction(c: Contexte, avant: Lache = []): string[] {
   const lot = c.plan.lots().find((x) => x.id === c.lot); // une sous-tâche n'est pas un lot : rien
   if (!lot) return [];
+  const declare = avant === 'maquette';
+  // Un lot déjà maquette ne construisait rien : l'abandonner ou le retitrer ne lâche aucun élément.
+  if (!declare && isMaquetteLot(lot)) return [];
   const abandonne = lot.status === 'dropped';
+  if (declare && abandonne) return [];
   const cite = new Set(lotIds(lot));
-  const ids = new Set(abandonne ? cite : avant.filter((id) => !cite.has(id)));
+  const ids = new Set(declare || abandonne ? cite : avant.filter((id) => !cite.has(id)));
   if (ids.size === 0) return [];
-  const fait = abandonne ? `${c.lot} abandonné` : `${c.lot} ne cite plus ${[...ids].join(', ')}`;
+  const fait = declare ? `${c.lot} déclaré maquette` : abandonne ? `${c.lot} abandonné` : `${c.lot} ne cite plus ${[...ids].join(', ')}`;
   const slugs = new Set([...ids].map((id) => id.slice(0, id.indexOf('#'))));
   const l = lecteur(c);
   return c.plan.lots().filter((m) => m.status === 'done' && m.id !== c.lot).flatMap((m) => {
@@ -256,5 +262,23 @@ export function avisAbandonConstruction(c: Contexte, avant: string[] = []): stri
     const ou = j.fichiers.length ? ` dans ${j.fichiers.join(', ')}` : '';
     return [`avertissement : ${fait} : ${perdus.join(', ')} ${verbe} plus de lot de construction ni d'exclusion écrite, et ${sa} maquette ${m.id} est close`
       + ` — raf add "… ${perdus[0]}" pour un nouveau lot de construction, ou l'exclusion avec sa raison (exclusions: [{ id, raison }])${ou}`];
+  });
+}
+
+/**
+ * C9, `cadence lead tour` : une ligne par maquette close dont un élément n'a plus de lot de construction ni d'exclusion écrite (lot
+ * abandonné, retitré ou déclaré maquette depuis, clôture forcée), ou qu'on ne peut plus juger (inventaire disparu ou illisible).
+ */
+export function maquettesClosesSansLot(c: Omit<Contexte, 'lot'>): string[] {
+  const closes = c.plan.lots().filter((m) => m.status === 'done' && isMaquetteLot(m));
+  if (closes.length === 0) return [];
+  const l = lecteur(c);
+  return closes.flatMap((m) => {
+    const j = juger({ ...c, lot: m.id }, l);
+    if (j.ecarts.length) {
+      const ids = [...new Set(j.ecarts)];
+      return [`maquette close ${m.id} : ${ids.length} élément(s) sans lot de construction ni exclusion écrite (${ids.slice(0, 3).join(', ')}${ids.length > 3 ? ', …' : ''})`];
+    }
+    return j.lignes.length ? [`maquette close ${m.id} : ne peut plus être jugée — ${j.lignes[0]}`] : [];
   });
 }

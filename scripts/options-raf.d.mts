@@ -10,6 +10,7 @@ export declare const OPTIONS_RAF: {
   readonly screen: { readonly type: 'string' };
   readonly spec: { readonly type: 'boolean' };
   readonly local: { readonly type: 'boolean' };
+  readonly maquette: { readonly type: 'boolean' };
   readonly public: { readonly type: 'string' };
   readonly every: { readonly type: 'string' };
   readonly dir: { readonly type: 'string' };

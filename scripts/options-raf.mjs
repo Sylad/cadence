@@ -13,6 +13,7 @@ export const OPTIONS_RAF = Object.freeze({
     screen: { type: 'string' },
     spec: { type: 'boolean' },
     local: { type: 'boolean' },
+    maquette: { type: 'boolean' },
     public: { type: 'string' },
     every: { type: 'string' },
     dir: { type: 'string' },

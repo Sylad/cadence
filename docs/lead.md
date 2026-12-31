@@ -287,7 +287,7 @@ The commit count of a lot in progress is the one of `raf commits`: plan commits 
 | Column | Content |
 |---|---|
 | `en cours` | ids of the lots in progress, each with its number of commits (`0 commit` included: a close note on a lot without commit is not « done, `raf done` forgotten »); then `aucune activité` when it has no activity at all, `silencieux Nj` when the lot's last activity (commit, note or start) is more than `--idle` days old (default 3) |
-| `dérive` | the gaps `raf check` reports (a lot whose commits leave a document behind, [`docs.sync`](news.md#documentation-that-follows-the-code), included), counted and the first two shown |
+| `dérive` | the gaps `raf check` reports (a lot whose commits leave a document behind, [`docs.sync`](news.md#documentation-that-follows-the-code), included), then each closed mockup lot (`maquette: true`) one of whose elements has no build lot nor written exclusion any more ([L1251](ref.md#closing-a-mockup-lot-one-build-lot-per-element-l1251)), counted and the first two shown |
 | `notes` | the notes left by the last `session close`, joined with ` / ` and cut at 120 characters; when one quotes a lot already `done` or `dropped` (L347), ` ⚠ note périmée : L217 done le 24-10` follows (not cut) — relay it as stale, never as work to do (`--json`: `staleNotes`, absent when none is stale) |
 | `en revue` | only when a lot's last run waits for the lead (L1231, [in review](#in-review-l1231)): `en revue L308 depuis 19:54` (integrated, no review since), `L12 rendu au lead (porte-rouge)` (handed back, not closed); such a lot is neither `prochain` nor drawable |
 | `prochain` | the first ready lot (quick wins first) — id and title cut at 60 characters; a lot whose [`gate`](raf.md#plan-file) is not met is not ready |

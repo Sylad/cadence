@@ -38,6 +38,12 @@ function readDelivered(raw: unknown): Pick<Lot, 'delivered'> {
 export const DEFAULT_ESTIMATE = 1;
 
 /** L'estimation d'un lot : celle du plan, ou 1 jour par défaut avec la marque `unestimated`. */
+
+/** Les champs qu'un lot déclare par `true`, et rien d'autre : `local` (tâche du lead) et `maquette` (L1251, lot de maquette). */
+function declares(raw: Record<string, unknown>): { local?: true; maquette?: true } {
+  const pris = (['local', 'maquette'] as const).filter((k) => raw[k] === true);
+  return Object.fromEntries(pris.map((k) => [k, true as const]));
+}
 /** `spec:` d'un lot : `true`, `false`, ou `revue` (spec vraie d'un lot dont le sujet est la revue) ; autre chose est un problème. */
 function readSpec(raw: unknown, problems: string[]): { spec?: true; revue?: true } {
   if (raw == null || raw === false) return {};
@@ -91,7 +97,7 @@ export function normalizeLot(raw: Record<string, unknown>, problems: string[] = 
     quickwin: raw.quickwin === true,
     visible: raw.visible === true,
     ...(screen ? { screen } : {}),
-    ...(spec ? { spec } : {}), ...(revue ? { revue } : {}), ...(raw.local === true ? { local: true as const } : {}),
+    ...(spec ? { spec } : {}), ...(revue ? { revue } : {}), ...declares(raw),
     ...(gate ? { gate } : {}),
     ...(typeof raw.public === 'string' && raw.public.trim() !== '' ? { public: raw.public.trim() } : {}),
     ...(typeof raw.goal === 'string' && raw.goal.trim() !== '' ? { goal: raw.goal.trim() } : {}),

@@ -16,6 +16,7 @@ interface AddValues {
   screen?: string;
   spec?: boolean;
   local?: boolean;
+  maquette?: boolean;
   public?: string;
   every?: string;
   after?: string;
@@ -29,7 +30,7 @@ function addSubTask(plan: Plan, parent: string, values: AddValues, title: string
   if (values.id !== undefined) throw new RafError('--id se pose sur un lot, pas sur une sous-tâche');
   if (values.under !== undefined) throw new RafError('--under se pose sur un lot, pas sur une sous-tâche : --parent crée une sous-tâche, --under un sous-lot');
   for (const [flag, given] of [
-    ['screen', values.screen !== undefined], ['spec', values.spec], ['local', values.local],
+    ['screen', values.screen !== undefined], ['spec', values.spec], ['local', values.local], ['maquette', values.maquette],
     ['public', values.public !== undefined], ['every', values.every !== undefined], ['planned', values.planned !== undefined],
   ]) {
     if (given) throw new RafError(`--${flag} se pose sur un lot, pas sur une sous-tâche`);
@@ -66,6 +67,6 @@ export function addLot(
   plan.requireWindow({ planned, every, under: values.under });
   return plan.add(title, today, {
     estimate, quickwin: values.quickwin, visible: values.visible, screen: values.screen as Screen | undefined, spec: values.spec,
-    local: values.local, public: values.public, every, after, uses, planned, extras: parseSet(values.set), id: values.id, under: values.under,
+    local: values.local, maquette: values.maquette, public: values.public, every, after, uses, planned, extras: parseSet(values.set), id: values.id, under: values.under,
   });
 }

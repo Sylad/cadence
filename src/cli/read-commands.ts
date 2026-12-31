@@ -186,7 +186,7 @@ export function cmdList(c: Ctx): number | Promise<number> {
   if (values.status && !STATUSES.includes(values.status as Status)) throw new RafError(`statut inconnu : ${values.status}`);
   const shown = plan.lots().filter((l) => !values.status || l.status === values.status);
   if (values.json) io.out(JSON.stringify(shown.map(lotJson), null, 2));
-  else for (const l of shown) io.out(`${l.id.padEnd(6)} ${l.status.padEnd(8)} ${l.quickwin ? '⚡ ' : ''}${l.title}`);
+  else for (const l of shown) io.out(`${l.id.padEnd(6)} ${l.status.padEnd(8)} ${l.quickwin ? '⚡ ' : ''}${l.maquette ? '[maquette] ' : ''}${l.title}`);
   return 0;
 }
 

@@ -5,7 +5,7 @@ import { RafError, setPlanNotice } from './plan/plan.js';
 import { commandesDocumentees } from './plan/critere-ouvert-avis.js';
 import { setConfigNotice } from './porte/porte-config.js';
 import {
-  cmdAdd, cmdArchive, cmdDocsOk, cmdEstimate, cmdIgnore, cmdMove, cmdNote, cmdApres, cmdPublic, cmdScreen, cmdSetStatus, cmdStatus, cmdTitle,
+  cmdAdd, cmdArchive, cmdDocsOk, cmdEstimate, cmdIgnore, cmdMove, cmdNote, cmdApres, cmdMaquette, cmdPublic, cmdScreen, cmdSetStatus, cmdStatus, cmdTitle,
   cmdTodo, cmdUses, cmdVisible,
 } from './cli/lot-commands.js';
 import { cmdImport } from './cli/import-commands.js';
@@ -46,13 +46,14 @@ const HELP = `cadence — une méthode de travail qui vit dans le dépôt ; raf 
 Une seule aide : « raf --help », « cadence --help » et « cadence help » impriment ce texte. « cadence raf … » est « raf … ».
 
   raf init [--project nom] [--prefix L] [--no-hook]   le plan seul ; cadence init y ajoute les mécanismes génériques (L922)
-  raf add "titre" [--estimate j] [--quickwin] [--visible [--screen page|component|journey]] [--spec] [--local] [--public "titre public"] [--every jours] [--after L2,L4] [--uses banc,passerelle] [--planned AAAA-MM-JJ..AAAA-MM-JJ] [--set champ=valeur]… [--parent L3] [--id AB-1.2 [--under AB-1]]
+  raf add "titre" [--estimate j] [--quickwin] [--visible [--screen page|component|journey]] [--spec] [--maquette] [--local] [--public "titre public"] [--every jours] [--after L2,L4] [--uses banc,passerelle] [--planned AAAA-MM-JJ..AAAA-MM-JJ] [--set champ=valeur]… [--parent L3] [--id AB-1.2 [--under AB-1]]
   raf estimate <id> <jours>   remplace l'estimation d'un lot existant (archivé compris) ; --id pose un identifiant libre conforme à plan.idPattern (cadence.yaml), --under en fait un sous-lot à plat (parent: AB-1, hors préfixe), --parent une sous-tâche
   raf public <id> "titre public" | --clear   titre du lot dans le langage du public (pages Nouveautés et Plan)
   raf apres <id> <lot|AAAA-MM-JJ> | <id> --clear   pose, remplace ou retire apres: (L1018) : le lot n'est tirable qu'une fois l'événement passé (lot clos, date atteinte), puis il passe en tête des tirables (raf now, lead tour, lead release, cadence suivant), comme un lot qu'une note dit « validé par » l'humain ; lead tour signale en ⚠ celui qui attend plus d'un jour
   raf screen <id> page|component|journey|none   pose, remplace ou retire screen: d'un lot visible existant (seule la valeur page adopte l'étape spec)
   raf visible <id> on|off   pose ou retire visible: d'un lot existant (changement visible : entrée Nouveautés attendue, revue UX par le lead) ; off est refusé tant que le lot a un screen:
   raf spec <id> on|off   pose ou retire spec: d'un lot existant (le lot change un comportement : sa fiche back est écrite et revue avant le code)
+  raf maquette <id> on|off   pose ou retire maquette: d'un lot existant (L1251 : lot de maquette déclaré, aussi par raf add --maquette — raf done le refuse tant qu'un élément de son inventaire n'a ni lot de construction ni exclusion écrite ; screen: page et spec: true seuls ne font pas une maquette)
   raf config <id> [--off]   déclare un lot de config (config: true, après title:) ou le retire, puis relit le plan comme la porte (scripts/lot-de-config.mjs) : sortie 2 si elle ne voit pas ce qui est demandé ; refusé sur un lot inconnu, une sous-tâche, un lot fermé ou un plan en lecture seule
   raf move <id> --before|--after <id>   réordonne un lot (ou une sous-tâche) dans le plan, parmi ceux du même parent ; refusé pendant une tâche locale du dépôt, sur un lot archivé et sur un plan en lecture seule
   raf uses <lot> [<ressource>…]   remplace les ressources partagées du lot (uses:, déclarées par resources: dans le cadence.yaml du dossier parent ; raf check refuse un nom non déclaré) ; sans nom, retire la clé
@@ -288,6 +289,7 @@ const WITH_PLAN: Record<string, (c: Ctx) => number | Promise<number>> = {
   screen: cmdScreen,
   estimate: cmdEstimate,
   visible: cmdVisible,
+  maquette: cmdMaquette,
   config: cmdLotConfig,
   spec: cmdSpec,
   ux: cmdGate,

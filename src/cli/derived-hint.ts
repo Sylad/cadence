@@ -9,7 +9,7 @@ import type { Plan } from '../plan/plan.js';
 import type { Ctx } from './context.js';
 
 /** Les écritures du plan sans ligne « à commiter » à elles (`done`, `archive`, `ux`, `review` et `plan` impriment déjà la leur). */
-const WRITES = new Set(['add', 'start', 'drop', 'todo', 'note', 'title', 'uses', 'move', 'public', 'apres', 'screen', 'estimate', 'visible']);
+const WRITES = new Set(['add', 'start', 'drop', 'todo', 'note', 'title', 'uses', 'move', 'public', 'apres', 'screen', 'estimate', 'visible', 'maquette']);
 
 /**
  * Les écritures du plan après lesquelles raf rejoue `plan.regenerate` (L991) : `WRITES` et celles qui disent leur propre ligne « à commiter ».

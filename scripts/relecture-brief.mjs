@@ -12,7 +12,7 @@ import { stringify } from 'yaml';
 import { lotDuPlan } from './nouveautes-du-run.mjs';
 
 /** Clés de suivi du plan, sans intérêt pour comprendre ce qu'il faut faire. */
-const SUIVI = ['status', 'review', 'started', 'finished', 'created', 'estimate', 'visible', 'screen', 'spec'];
+const SUIVI = ['status', 'review', 'started', 'finished', 'created', 'estimate', 'visible', 'screen', 'spec', 'maquette'];
 /** Les coupes du bras vanilla (ISOLATION, SANS_MODS de v2/src/bench/vanilla.ts) : réglages utilisateur, projet et local, CLAUDE.md, commandes, MCP, mods. */
 const ISOLATION = ['--setting-sources', '', '--disable-slash-commands', '--strict-mcp-config'];
 const SANS_MODS = { CLAUDE_CODE_PLUGIN_DIRS: '' };

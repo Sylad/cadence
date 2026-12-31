@@ -19,7 +19,7 @@ porte:
 `host` is a non-empty string without space, not starting with `-` (ssh would read it as an option);
 anything else refuses `cadence.yaml` with `porte.gate.host : destination ssh attendue …`. `install` is a non-empty command.
 `refs` is a non-empty list of git reference names (no space, not starting with `-`); anything else refuses `cadence.yaml` with `porte.gate.refs : liste de références git attendue …`.
-`install` or `refs` without `host` does nothing while the gate stays local; they serve when another key names the machine (`overflow`, `lancement`, below). `maxParallel` is a positive integer (`1.5`, `0`, `"2"` are refused with `porte.gate.maxParallel : entier positif attendu …`). Any other key of `gate` is refused as unknown (`readsPlan`, `host`, `install`, `refs`, `maxParallel` are the five). Declaring `host` alone is **not** `readsPlan`:
+`install` or `refs` without `host` does nothing while the gate stays local; they serve when the `lancement:` key names the machine ([below](#on-the-machine-the-lancement-key-keeps-l1030)). `maxParallel` is a positive integer (`1.5`, `0`, `"2"` are refused with `porte.gate.maxParallel : entier positif attendu …`). Any other key of `gate` is refused as unknown (`readsPlan`, `host`, `install`, `refs`, `maxParallel` are the five). Declaring `host` alone is **not** `readsPlan`:
 the plan-only commits are still crossed (L444) and the `readsPlan` message does not appear.
 Nothing in cadence names a machine: the host comes from this key, and the work folder on it is derived.
 

@@ -55,9 +55,9 @@ const installs = (p: Proj): number => (existsSync(p.mark) ? readFileSync(p.mark,
 const INSTALL = (p: Proj, extra = ''): string => `echo install >> ${p.mark} && python3 -m venv --without-pip .venv${extra}`;
 const caches = (p: Proj): string[] => readdirSync(join(p.work, 'deps'));
 
-async function gate(p: Proj, install?: string, test = '.venv/bin/python -c "print(1)"', extra = '') {
+async function gate(p: Proj, install?: string, test = '.venv/bin/python -c "print(1)"', extra = '', ou = '    host: machine\n') {
   const cfg = join(tempDir(), 'cadence.yaml');
-  writeFileSync(cfg, `porte:\n  test: ${JSON.stringify(test)}\n${extra}  gate:\n    host: machine\n${install ? `    install: ${JSON.stringify(install)}\n` : ''}verify:\n  inPlace: false\n`);
+  writeFileSync(cfg, `porte:\n  test: ${JSON.stringify(test)}\n${extra}  gate:\n${ou}${install ? `    install: ${JSON.stringify(install)}\n` : ''}verify:\n  inPlace: false\n`);
   const lines: string[] = [];
   const code = await verifyGate({ repo: p.repo, sha: git(p.repo, 'rev-parse', 'HEAD'), config: readPorteConfig(cfg), verify: readVerifyConfig(cfg), env: p.remote.env, out: (l) => lines.push(l) });
   return { code, text: lines.join('\n'), first: lines[0]! };
@@ -152,6 +152,39 @@ describe('L1351 — le cache de la porte distante suit gate.install et les dépe
     writeFileSync(join(p.repo, 'requirements.txt'), 'black\n');
     const r = await gate(p);
     expect(r.text).toContain('cache de dépendances impossible sur machine (gate.install absent et requirements.txt local différent de celui du sha : dépendances locales non copiées) — repli sur la porte locale');
+  });
+});
+
+describe('L1351 — gate.install sans gate.host : docs/remote-gate.md dit vrai', () => {
+  /** Les clés qui, sans gate.host, pourraient désigner une machine, chacune posée comme un projet la pose. */
+  const poser: Record<string, (p: Proj) => string> = {
+    overflow: () => '    overflow: machine\n',
+    lancement: (p) => {
+      writeFileSync(join(p.repo, '..', 'sondes.json'), JSON.stringify({ machines: [{ id: 'dark', cpuPercent: 10, memory: { availableBytes: 30e9 }, temperatures: { cpuCelsius: 50 } }] }));
+      writeFileSync(join(p.repo, '..', 'cadence.yaml'), 'lancement:\n  sondes: cat sondes.json\n  machines: [{ id: dark, porte: machine }]\n');
+      return '';
+    },
+  };
+
+  it('chaque clé que la page dit désigner la machine fait bien jouer gate.install sur une autre machine', async () => {
+    const page = readFileSync(new URL('../docs/remote-gate.md', import.meta.url), 'utf8');
+    const phrase = /`install` or `refs` without `host`.*?\. /.exec(page)![0];
+    const citees = Object.keys(poser).filter((cle) => new RegExp(`\`${cle}:?\``).test(phrase));
+    expect(citees).toContain('lancement');
+    for (const cle of citees) {
+      const p = project({ ...LOCK });
+      const r = await gate(p, INSTALL(p), undefined, '', `${poser[cle]!(p)}    refs: [main]\n`);
+      expect(r.text, `${cle} est citée par « ${phrase.trim()} »`).toContain('porte jouée sur l\'hôte machine');
+      expect(installs(p)).toBe(1);
+      expect(git(join(p.work, 'repo.git'), 'rev-parse', 'refs/heads/main')).toBe(git(p.repo, 'rev-parse', 'main'));
+    }
+  });
+
+  it('overflow et install, sans host : la porte joue en local, sans ssh', async () => {
+    const p = project({ ...LOCK });
+    await gate(p, INSTALL(p), 'true', '', poser.overflow!(p));
+    expect(p.remote.commands()).toEqual([]);
+    expect(installs(p)).toBe(0);
   });
 });
 

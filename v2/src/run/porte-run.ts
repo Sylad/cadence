@@ -16,7 +16,7 @@ import { jouerCommandes, type Sensible } from './rejeu.js'; // une commande de t
 interface EtatGel { cible: string; id: string; lot?: string }
 /** Ce que la porte lit et écrit de l'état du run. */
 export interface EtatPorte extends EtatGel {
-  worktree: string; analyse_dite?: string[]; sensibles_charge?: Sensible[]; porte_rapide?: string; portes?: { ciblee: boolean; ok: boolean; duree_s: number }[];
+  worktree: string; analyse_dite?: string[]; sensibles_charge?: Sensible[]; porte_rapide?: string; portes?: { ciblee: boolean; ok: boolean; duree_s: number; fin?: string }[];
   signaux_rejoues?: SignalRejoue[] }
 
 const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -82,7 +82,7 @@ export function jouerPorte<E extends EtatPorte>(cmds: string[], e: E, out: (l: s
     for (const l of dites) if (!e.analyse_dite?.includes(l)) out(l);
     e.analyse_dite = dites.length ? dites : undefined;
   }
-  e.portes = [...(e.portes ?? []), { ciblee: !!e.porte_rapide && !repliJoue(cwd), ok, duree_s: Math.round((Date.now() - t0) / 100) / 10 }]; // L1149 (revue) : repliée sur la suite complète, pas comptée ciblée
+  e.portes = [...(e.portes ?? []), { ciblee: !!e.porte_rapide && !repliJoue(cwd), ok, duree_s: Math.round((Date.now() - t0) / 100) / 10, fin: new Date().toISOString() }]; // L1149 (revue) : repliée sur la suite complète, pas comptée ciblée
   const raisons = sansVerdict(cwd, sha, avant, e.porte_rapide, excuses);
   if (!raisons.length) noterVerdict(cwd, sha, ok ? 0 : 1, new Date());
   else out(`porte du run : aucun verdict noté pour ${sha.slice(0, 7)} — ${raisons.join(' ; ')} : la porte n'a pas jugé ce commit seul, le hook pre-push exigera une porte de verify à ce sha`);

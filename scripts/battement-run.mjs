@@ -1,12 +1,13 @@
 // L1224 (issue #87 du compte pro) : le journal d'un run --fond (fond-<id>.log) ne disait plus rien après le démarrage ; on ne savait pas, sans
 // ouvrir le worktree, si le run avançait ou s'il était figé. Le veilleur du run (v2/src/trace.ts, veiller) a une boucle d'événements libre : il écrit
-// un battement au départ puis toutes les 10 min (dernier commit du run, commande en cours et sa durée) ; `cadence run --liste` marque ⚠ un run --fond
+// un battement au départ puis toutes les 10 min (dernier commit du run, commande en cours et sa durée ; sans commande, sous-agent ou dernier outil, L1274) ; `cadence run --liste` marque ⚠ un run --fond
 // en cours sans battement ni commit depuis 30 min.
 // JavaScript sans dépendance, comme scripts/reponse-fond.mjs : v2 l'importe hors de son rootDir (le budget de lignes de v2/src, R29, garde la colle seule).
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { gitSpawnSync } from './git-tampon.mjs';
+import { gesteSession } from './transcription-run.mjs';
 
 export const BATTEMENT_MS = 10 * 60_000;
 export const SILENCE_MIN = 30;
@@ -171,14 +172,18 @@ function motShell(s, i) {
   return mot;
 }
 
+/** Le processus claude de la session du run de pid `pidRun`, reconnu à l'id de session dans sa ligne de commande ; undefined : aucune session vivante. */
+function claudeVivant(pidRun, session, procs) {
+  const sous = (p) => procs.filter((x) => x.ppid === p).flatMap((x) => [x, ...sous(x.pid)]);
+  return session ? sous(pidRun).find((x) => !SHELLS.has(x.comm) && x.cmdline.includes(session)) : undefined;
+}
+
 /**
- * Les commandes en cours du run de pid `pidRun` : les shells enfants de sa session claude (un outil Bash), reconnue à l'id de session dans sa ligne de
- * commande ; sans claude vivant (porte, intégration), les enfants directs du run, hors l'enveloppe de la session.
+ * Les commandes en cours du run de pid `pidRun` : les shells enfants de sa session claude (un outil Bash) ; sans claude vivant (porte, intégration), les enfants directs du run, hors l'enveloppe de la session.
  */
 export function commandesEnCours(pidRun, session, procs) {
-  const enfants = (p) => procs.filter((x) => x.ppid === p), sous = (p) => enfants(p).flatMap((x) => [x, ...sous(x.pid)]);
-  const deLaSession = (x) => Boolean(session) && x.cmdline.includes(session);
-  const claude = sous(pidRun).find((x) => !SHELLS.has(x.comm) && deLaSession(x));
+  const enfants = (p) => procs.filter((x) => x.ppid === p), deLaSession = (x) => Boolean(session) && x.cmdline.includes(session);
+  const claude = claudeVivant(pidRun, session, procs);
   return claude ? enfants(claude.pid).filter((x) => SHELLS.has(x.comm)) : enfants(pidRun).filter((x) => !deLaSession(x));
 }
 
@@ -191,15 +196,63 @@ const texteCommandes = (pidRun, session, procs) => {
   return [...c.slice(0, 3).map((x) => `commande en cours : ${texteCommande(x.cmdline)} (depuis ${duree(x.age)})`), ...reste].join(' ; ');
 };
 
+/** Un texte d'une ligne (blancs et caractères de contrôle tassés), 120 caractères au plus ; '' pour ce qui n'est pas un texte. */
+function uneLigne(x) {
+  const t = [...(typeof x === 'string' ? x : '').replace(/[\s\p{Cc}]+/gu, ' ').trim()];
+  return t.length > 120 ? `${t.slice(0, 119).join('')}…` : t.join('');
+}
+
+/** L1274 : ce que fait la session vivante sans commande en cours : ses sous-agents ouverts, sinon son dernier outil ; '' quand sa transcription n'en dit rien. */
+function texteGeste({ agents, dernier }, maintenant) {
+  const age = (t) => (Number.isNaN(t) ? 'depuis un temps inconnu' : `depuis ${duree(maintenant - t)}`);
+  if (agents.length) {
+    const dits = agents.slice(0, 3).map((a) => `${uneLigne(a.description) || 'sans description'} (${age(a.depuis)})`);
+    return `sous-agent en cours : ${[...dits, ...(agents.length > 3 ? [`+${agents.length - 3}`] : [])].join(', ')}`;
+  }
+  return dernier ? `dernier geste : ${uneLigne(dernier.outil)} il y a ${duree(maintenant - dernier.quand)}` : '';
+}
+
+const NOMS_ETAPES = { integration: 'intégration', qa: 'QA' };
+/** La dernière porte jouée : son verdict et l'heure (locale) de sa fin, avec le jour si ce n'est pas aujourd'hui ; un état d'avant L1274 n'a pas d'heure. */
+function textePorte(portes, maintenant) {
+  const p = portes.at(-1), d = new Date(p.fin ?? NaN), verdict = `porte ${p.ok ? 'verte' : 'rouge'}`;
+  if (Number.isNaN(d.getTime())) return verdict;
+  const jour = d.toDateString() === maintenant.toDateString() ? '' : `le ${deux(d.getDate())}-${deux(d.getMonth() + 1)} `;
+  return `${verdict} ${jour}à ${deux(d.getHours())}:${deux(d.getMinutes())}`;
+}
+
 /**
- * Une ligne de battement : l'état du run, son dernier commit, sa commande en cours et sa durée. `fichier` : l'état du run (relu à chaque battement :
- * une copie gardée d'un battement à l'autre ignorerait la session reprise, le worktree retiré) ; `pidRun` : le processus du run, enfant du veilleur.
+ * L1274 : la fin de la ligne, les étapes que le run a passées, prises dans son état seul (`etapes`, dont la dernière est en cours, et `portes`), chacune une
+ * fois. Tests, banc et auto-revue faits par la session ne sont pas des étapes de l'état : ils ne sont pas dits.
+ */
+function texteEtapes(e, maintenant) {
+  const passees = new Set((e.etapes ?? []).slice(0, -1).map((x) => x.nom).filter((n) => n !== 'fin'));
+  if (e.portes?.length) passees.add('porte');
+  const noms = [...passees].map((n) => (n === 'porte' && e.portes?.length ? textePorte(e.portes, maintenant) : NOMS_ETAPES[n] ?? n));
+  return noms.length ? ` ; étapes passées : ${noms.join(', ')}` : '';
+}
+
+/**
+ * La fin d'une ligne de battement. Une commande Bash de la session : elle seule, comme avant L1274. Sinon ce que dit la transcription, lue seulement quand
+ * claude vit (pendant la porte ou l'intégration, le dernier geste est celui d'une session finie), puis les étapes passées.
+ */
+function texteActivite(e, pidRun, procs, maintenant, o) {
+  const commandes = texteCommandes(pidRun, e.session, procs), vivant = Boolean(procs && pidRun && claudeVivant(pidRun, e.session, procs));
+  if (vivant && commandesEnCours(pidRun, e.session, procs).length) return commandes;
+  const geste = vivant ? texteGeste(gesteSession(e.worktree, e.session, o), maintenant.getTime()) : '';
+  return `${geste || commandes}${texteEtapes(e, maintenant)}`;
+}
+
+/**
+ * Une ligne de battement : l'état du run, son dernier commit, sa commande en cours et sa durée, sinon ce que fait sa session (L1274). `fichier` : l'état du run (relu à chaque battement :
+ * une copie gardée d'un battement à l'autre ignorerait la session reprise, le worktree retiré) ; `pidRun` : le processus du run, enfant du veilleur ;
+ * `o.memoire` : ce qui est déjà lu des transcriptions, gardé d'un battement à l'autre (chaque octet n'est lu qu'une fois).
  */
 export function ligneBattement(fichier, pidRun, o = {}) {
   const maintenant = o.maintenant ?? new Date(), debut = `battement (${horodatageZone(maintenant)}) : `, procs = 'procs' in o ? o.procs : processusAges();
   let e;
   try { e = JSON.parse(readFileSync(fichier, 'utf8')); } catch { return `${debut}état du run pas encore écrit ou illisible (${fichier}) ; ${texteCommandes(pidRun, '', procs)}`; }
-  return `${debut}run ${e.etat} ; ${texteCommit(dernierCommit(e, o.git), maintenant.getTime())} ; ${texteCommandes(pidRun, e.session, procs)}`;
+  return `${debut}run ${e.etat} ; ${texteCommit(dernierCommit(e, o.git), maintenant.getTime())} ; ${texteActivite(e, pidRun, procs, maintenant, o)}`;
 }
 
 /**
@@ -212,10 +265,11 @@ export function battre(cwd, env, out) {
   env.CADENCE_RUN_VEILLEUR_BAT = String(process.pid); // passé au run par veiller : --liste sait que ce run a un veilleur qui bat (noteSilence)
   const ms = Number(env.CADENCE_RUN_BATTEMENT_MS) > 0 ? Number(env.CADENCE_RUN_BATTEMENT_MS) : BATTEMENT_MS;
   const racine = gitLire(cwd, ['rev-parse', '--show-toplevel']) ?? cwd, fichier = join(dirname(racine), '.cadence-run', `${basename(racine)}-${env.CADENCE_RUN_ID}.json`);
-  out(`battement (${horodatageZone()}) : veilleur ${process.pid} démarré ; un battement toutes les ${duree(ms)} (dernier commit, commande en cours)`);
+  out(`battement (${horodatageZone()}) : veilleur ${process.pid} démarré ; un battement toutes les ${duree(ms)} (dernier commit, commande en cours, sinon sous-agent ou dernier geste)`);
+  const memoire = new Map();
   const t = setInterval(() => {
     const procs = processusAges(), pidRun = procs?.find((x) => x.ppid === process.pid)?.pid;
-    try { out(ligneBattement(fichier, pidRun, { procs })); } catch (x) { out(`battement (${horodatageZone()}) : non calculé (${x.message})`); }
+    try { out(ligneBattement(fichier, pidRun, { procs, env, memoire })); } catch (x) { out(`battement (${horodatageZone()}) : non calculé (${x.message})`); }
   }, ms);
   t.unref();
   return t;

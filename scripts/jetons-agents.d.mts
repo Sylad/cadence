@@ -9,6 +9,8 @@ export interface AppelAgent {
   reponse: string;
   ratee: boolean;
 }
+export function lignesJson(texte: string): Record<string, unknown>[];
+export function estAppelAgent(b: unknown): boolean;
 export function nomCourt(type: unknown): string;
 export function jetonsParModele(texte: string): Record<string, number>;
 export function appelsAgent(texte: string): { type: string; prompt: string; date: string | null }[];

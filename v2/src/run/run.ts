@@ -72,8 +72,8 @@ export interface Etat extends EtatRapport, EtatChargement, Rejoues, AvecGroupe, 
   tete?: string; /** La porte lue au commit du run quand elle diffère de celle de la cible, reprise au détail de l'état integre. */
   porte_changee?: string; /** Ce que l'analyse d'une porte verte dit à relire (ligne de base neuve, config changée par déclaration). */
   analyse_dite?: string[]; // `sensibles_charge` et `signaux_rejoues` (L842, L1026) : Rejoues, ./rejeu.ts
-  /** La porte rapide (run.fastGate) n'a joué que les tests touchés : la ligne qui le dit ; `portes` : chaque porte jouée, sa portée, son issue et sa durée. */
-  porte_rapide?: string; portes?: { ciblee: boolean; ok: boolean; duree_s: number }[];
+  /** La porte rapide (run.fastGate) n'a joué que les tests touchés : la ligne qui le dit ; `portes` : chaque porte jouée, sa portée, son issue, sa durée et l'heure de sa fin (L1274). */
+  porte_rapide?: string; portes?: { ciblee: boolean; ok: boolean; duree_s: number; fin?: string }[];
   /** `spec_check` : le brief nomme `cadence spec check` (scripts/commandes-du-brief.mjs) ; la session peut la lancer, reprises comprises. `lot_visible` :
    * le lot du plan est visible (scripts/nouveautes-du-run.mjs) ; `nouveautes` : à la fin, les entrées du commit du run qui le citent (null : git illisible). */
   spec_check?: boolean; lot_visible?: boolean; nouveautes?: { entrees: string[] | null; manquante: boolean }; tuee_par?: string; // L897 : la commande Bash après laquelle la session s'est arrêtée avant son result (pkill -f…), --liste la dit

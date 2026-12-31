@@ -11,7 +11,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const jsonOu = (l) => { try { return JSON.parse(l); } catch { return null; } };
-const lignesJson = (texte) => texte.split('\n').filter((l) => l.trim()).map(jsonOu).filter(Boolean);
+/** Les objets d'un texte JSONL ; une ligne coupée ou illisible est sautée. */
+export const lignesJson = (texte) => texte.split('\n').filter((l) => l.trim()).map(jsonOu).filter(Boolean);
 
 /** Texte d'un contenu de message : chaîne, ou blocs `text` mis bout à bout. */
 const texteDe = (contenu) => (typeof contenu === 'string' ? contenu
@@ -36,13 +37,16 @@ export function jetonsParModele(texte) {
   return par;
 }
 
+/** Un bloc de message est-il l'appel d'un sous-agent (outil Agent, Task avant lui) ? */
+export const estAppelAgent = (b) => b?.type === 'tool_use' && (b.name === 'Agent' || b.name === 'Task');
+
 /** Appels d'agent d'un transcript principal : type, prompt et date. */
 export function appelsAgent(texte) {
   const out = [];
   for (const e of lignesJson(texte)) {
     if (e.type !== 'assistant' || !Array.isArray(e.message?.content)) continue;
     for (const b of e.message.content) {
-      if (b?.type === 'tool_use' && (b.name === 'Agent' || b.name === 'Task') && typeof b.input?.prompt === 'string') {
+      if (estAppelAgent(b) && typeof b.input?.prompt === 'string') {
         out.push({ type: String(b.input.subagent_type ?? 'general-purpose'), prompt: b.input.prompt, date: e.timestamp ?? null });
       }
     }

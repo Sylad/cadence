@@ -158,13 +158,16 @@ const AU_LIEU = {
 export const messageRefus = (r, texte = r.commande) =>
   `Refusé par cadence run (L897) : \`${r.commande.includes('$()') ? String(texte).trim().split('\n')[0].slice(0, 160) : r.commande}\` — ${POURQUOI[r.raison]}. ${AU_LIEU[r.raison]}\n`;
 
+/** Les appels d'outil d'une ligne de flux ou de transcription (message d'assistant), hors ceux qu'un flux stream-json attribue à un sous-agent. */
+export const appelsOutil = (e) => (e?.type === 'assistant' && !e.parent_tool_use_id && Array.isArray(e.message?.content) ? e.message.content : [])
+  .filter((x) => x?.type === 'tool_use');
+
 /** La dernière commande Bash d'un flux stream-json de session, hors sous-agents (un sous-agent ne tue pas la session par sa dernière commande vue ici). */
 function derniereCommande(flux) {
   let derniere = null;
   for (const ligne of String(flux).split('\n').filter((l) => l.includes('"tool_use"'))) {
     let e; try { e = JSON.parse(ligne); } catch { continue; }
-    const blocs = e?.type === 'assistant' && !e.parent_tool_use_id && Array.isArray(e.message?.content) ? e.message.content : [];
-    for (const b of blocs.filter((x) => x?.type === 'tool_use' && x.name === 'Bash')) derniere = String(b.input?.command ?? '');
+    for (const b of appelsOutil(e).filter((x) => x.name === 'Bash')) derniere = String(b.input?.command ?? '');
   }
   return derniere;
 }

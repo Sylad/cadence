@@ -2,8 +2,7 @@
 // fin. Le hook premier-plan.mjs refuse ce lancement (../hooks, posé par socle.ts) ; `cadence run --liste`
 // signale en plus une session vivante qui n'a aucune commande en cours (aucun shell enfant de claude) et n'a rien écrit dans son transcript depuis N minutes.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { fichiersTranscription } from '../../scripts/transcription-run.mjs';
 
 /** Le seuil par défaut de --liste (--inactif <minutes> le change) : au-dessus d'un long tour de réflexion, bien en dessous des 21 min du premier cas. */
 export const SEUIL_INACTIF_MIN = 15;
@@ -25,9 +24,8 @@ export function processus(): Proc[] {
 
 /** Dernière écriture du transcript de la session, sous-agents compris (ms), ou undefined s'il est introuvable. Même dossier que le banc (bench/fuites.ts). */
 export function derniereEcriture(worktree: string, session: string, env: NodeJS.ProcessEnv): number | undefined {
-  const d = join(env.CLAUDE_CONFIG_DIR || join(env.HOME || homedir(), '.claude'), 'projects', worktree.replace(/[^A-Za-z0-9]/g, '-'));
-  const sous = join(d, session, 'subagents'), fichiers = [join(d, `${session}.jsonl`), ...(existsSync(sous) ? readdirSync(sous).map((f) => join(sous, f)) : [])];
-  const t = fichiers.filter((f) => existsSync(f)).map((f) => statSync(f).mtimeMs);
+  const { principale, sousAgents } = fichiersTranscription(worktree, session, env);
+  const t = [principale, ...sousAgents].filter((f) => existsSync(f)).map((f) => statSync(f).mtimeMs);
   return t.length ? Math.max(...t) : undefined;
 }
 

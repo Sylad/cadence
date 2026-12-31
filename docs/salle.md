@@ -309,7 +309,8 @@ When `cadence` is not on the `PATH` of a non-interactive `ssh` (the usual cause 
 `cadence salle --etat` prints the runs of this machine and the lines of its sources of the last 24 h, all of them: the room that
 reads it adds them to its log and its counters.
 
-The project of a run or of a line is the one it names: a project of the folder, or the main repository of a worktree of one of them (read in
+The project of a run is the main repository written in its state (key `depot`), when it is a project of the folder (L1139). For an older state, and for a
+line, it is the one it names: a project of the folder, or the main repository of a worktree of one of them (read in
 git: `cadence-L1126_t1`, a worktree of `cadence`, is `cadence`); a worktree already removed by its name, when it is a project of the
 folder followed by the lot, without the `.<machine>-` prefix and the `-lead` and `--passe-<n>` suffixes (`atlas-web-Q4_admin-6-lead`
 for lot `Q4/admin-6` is `atlas-web`; `cadence-L1126_t1` for lot `L1126/t2`, a sibling task, is `cadence`);

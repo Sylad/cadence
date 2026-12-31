@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { basename, dirname, join, relative } from 'node:path';
 import { cleLot, lireEtat, lireJournal, moteurConnu, type Demandeur } from './moteur-etat.js';
 import { closAuPlan } from '../../scripts/lot-du-plan.mjs';
+import { depuisSonDossier } from '../registre/reprise.js';
 import { lecteurDePlans, type LotsDuPlan } from '../salle/salle-tranche.js';
 import type { RunSalle } from '../salle/salle-types.js';
 
@@ -83,9 +84,10 @@ const pourSh = (p: string): string => (/^[\w./@%+=:,-]+$/.test(p) ? p : `'${p.re
 
 /**
  * La commande qui répond à un run, jouable depuis `parent` (le dossier du salon) : `cadence run --reponse` cherche le run du dépôt du dossier
- * courant, la commande y entre d'abord (`cd alpha && …`) quand le dépôt n'est pas `parent` lui-même.
+ * courant, la commande y entre d'abord (`cd alpha && …`) quand le dépôt n'est pas `parent` lui-même ; un worktree retiré est d'abord recréé (L1139).
  */
 function geste(r: RunSalle, parent: string, g = r.reprendre ?? `cadence run --reponse ${r.id} "…"`): string {
+  if (r.depot && r.depotPrincipal && !existsSync(r.depot) && g.startsWith('cadence ')) return depuisSonDossier({ repo: r.depot, depot: r.depotPrincipal }, g);
   const rel = r.depot ? relative(parent, r.depot) : '';
   return rel && g.startsWith('cadence ') ? `cd ${pourSh(rel)} && ${g}` : g;
 }

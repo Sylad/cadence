@@ -84,7 +84,7 @@ export function mesurer(etats) {
   const total = vide(), parProjet = {};
   for (const e of etats) {
     compterRun(total, e);
-    const projet = basename(e.repo);
+    const projet = basename(e.depot || e.repo);
     parProjet[projet] ??= vide();
     compterRun(parProjet[projet], e);
   }

@@ -6,8 +6,8 @@ import { cpus, homedir, loadavg } from 'node:os';
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { occupantVivant } from '../verrou.js';
+import { lecteurPrincipal } from '../../../scripts/runs-du-lot.mjs';
 
-/** Les vagues d'orchestrate (`waves/<pid>.json`) ne sont plus lues : aucune ne peut plus tourner. */
 export interface Occupants { runs: { id: string; repo: string; lot?: string }[]; sessions: { label: string; expires: string }[] }
 /** `malgre_charge` : les occupants nommés au départ quand --malgre-charge a forcé le banc.
  * `pic`, la plus haute charge à 1 min lue pendant le passage (départ, relevés de chaque minute, fin) ; `seuil`, la charge au-delà de laquelle
@@ -22,13 +22,13 @@ export const registreCreneaux = (env: NodeJS.ProcessEnv): string => env.CADENCE_
 const json = (f: string): Record<string, unknown> | null => { try { const x = JSON.parse(readFileSync(f, 'utf8')); return x && typeof x === 'object' ? x : null; } catch { return null; } };
 const lister = (d: string): string[] => { try { return readdirSync(d).filter((n) => n.endsWith('.json')).sort(); } catch { return []; } };
 
-/** Runs en cours tenus par un processus vivant (comme liveRuns de src/orchestrate/registry.ts) et sessions du lead non échues à `maintenant` (comme liveHolds). */
+/** Runs en cours tenus par un processus vivant (comme liveRuns de src/orchestrate/registry.ts) et sessions du lead non échues à `maintenant` (comme liveHolds) ; un run lancé d'un worktree est nommé par son dépôt (L1139). */
 export function occupants(home: string, maintenant: Date): Occupants {
   const runs = lister(join(home, 'runs')).flatMap((n) => {
     const r = json(join(home, 'runs', n));
     if (!r || typeof r.fichier !== 'string' || !occupantVivant(r.fichier.replace(/\.json$/, '.verrou'))) return [];
     const e = json(r.fichier);
-    return e?.etat === 'en-cours' ? [{ id: String(r.id), repo: String(r.repo), ...(typeof e.lot === 'string' && e.lot ? { lot: e.lot } : {}) }] : [];
+    return e?.etat === 'en-cours' ? [{ id: String(r.id), repo: lecteurPrincipal()({ repo: String(r.repo), depot: e.depot })!, ...(typeof e.lot === 'string' && e.lot ? { lot: e.lot } : {}) }] : [];
   });
   const sessions = lister(join(home, 'holds')).flatMap((n) => {
     const h = json(join(home, 'holds', n));

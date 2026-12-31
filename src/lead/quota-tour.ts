@@ -1,10 +1,12 @@
 // Le quota dans le tour du lead : la jauge hebdo que publie la bande cadence-hud, et les runs de cadence run en état
 // quota. D'après la doc officielle, la status line reçoit rate_limits.seven_day (used_percentage, resets_at), sans
 // détail par modèle ; la limite hebdo bloque tous les modèles.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { holderAlive } from '../porte/lock.js';
 import { cadenceHome } from '../registre/registry.js';
+import { depuisSonDossier } from '../registre/reprise.js';
+import { etatsDesDepots } from '../../scripts/runs-du-lot.mjs';
 import { nomLimite, type Quota } from '../../scripts/limite-usage.mjs';
 
 /** Fichier que la bande écrit dans CADENCE_HOME à chaque rafraîchissement : { window, percent, resetsAt, at }. */
@@ -59,12 +61,12 @@ export function tourQuotaLine(env: NodeJS.ProcessEnv, now: number): string {
   return parts.join(' · ');
 }
 
-interface RunState { id?: string; repo?: string; etat?: string; quota?: Partial<Quota>; verrou?: string; clos?: unknown }
+interface RunState { id?: string; repo: string; etat?: string; quota?: Partial<Quota> }
 
 /** Le pid du processus vivant qui attend le run (verrou `<run>.verrou` qu'écrit v2/src/run/run.ts), ou null. */
-function waitingPid(lockFile: string | undefined): number | null {
+function waitingPid(lockFile: string): number | null {
   try {
-    const v = JSON.parse(readFileSync(lockFile ?? '', 'utf8')) as { pid?: unknown; start?: unknown };
+    const v = JSON.parse(readFileSync(lockFile, 'utf8')) as { pid?: unknown; start?: unknown };
     const pid = Number(v.pid);
     return Number.isInteger(pid) && holderAlive(pid, typeof v.start === 'string' ? v.start : undefined) ? pid : null;
   } catch {
@@ -77,33 +79,18 @@ const localTime = (iso: string): string => {
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`;
 };
 
-/** Les états de run d'un dossier `.cadence-run`, illisibles passés (cadence run --liste les montre déjà). */
-function runStates(dir: string): RunState[] {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir).filter((x) => x.endsWith('.json')).sort().flatMap((f) => {
-    try {
-      return [{ ...(JSON.parse(readFileSync(join(dir, f), 'utf8')) as RunState), verrou: join(dir, f.replace(/\.json$/, '.verrou')) }];
-    } catch {
-      return [];
-    }
-  });
-}
-
-function quotaRunLine(e: RunState): string {
-  const limit = nomLimite(e.quota?.limite), resume = `cadence run --reponse ${e.id} "reprends"`;
-  const pid = e.quota?.reprise ? waitingPid(e.verrou) : null;
+function quotaRunLine(e: RunState, depot: string, verrou: string): string {
+  const limit = nomLimite(e.quota?.limite), resume = depuisSonDossier({ repo: e.repo, depot }, `cadence run --reponse ${e.id} "reprends"`);
+  const pid = e.quota?.reprise ? waitingPid(verrou) : null;
   const when = !e.quota?.reprise ? `${e.quota?.raison ?? 'heure de reprise illisible'} · reprendre : ${resume}` // une lecture rejetée dit sa raison
     : pid ? `reprise seule après ${localTime(e.quota.reprise)} (processus ${pid} en attente) · avant : kill ${pid}, puis ${resume}`
       : `attente arrêtée (aucun processus n'attend ; reprise prévue ${localTime(e.quota.reprise)}) · reprendre : ${resume}`;
-  return `run en quota : ${basename(e.repo ?? '')} ${e.id} · ${limit} · ${when}`;
+  return `run en quota : ${basename(depot)} ${e.id} · ${limit} · ${when}`;
 }
 
-/** Une ligne par run de cadence run en quota, lus dans le dossier `.cadence-run` voisin de chaque projet du tour (là où cadence run les écrit). */
-export function tourQuotaRunLines(roots: string[]): string[] {
-  const wanted = new Set(roots);
-  return [...new Set(roots.map((r) => join(dirname(r), '.cadence-run')))].flatMap(runStates)
-    .filter((e) => e?.etat === 'quota' && !e.clos && !!e.repo && wanted.has(e.repo)).map(quotaRunLine); // L1138 : `clos` garde l'ancien état
-}
+/** Une ligne par run de cadence run en quota des projets du tour, ceux lancés d'un worktree compris, nommés par leur dépôt (L1139). */
+export const tourQuotaRunLines = (roots: string[]): string[] => etatsDesDepots(roots).filter((x) => x.etat.etat === 'quota' && !x.etat.clos) // L1138 : `clos` garde l'ancien état
+  .map((x) => quotaRunLine(x.etat as RunState, x.depot, x.fichier.replace(/\.json$/, '.verrou')));
 
 /** Les lignes du quota dans le tour : la jauge hebdo, puis les runs en quota. La jauge se lit dans le CADENCE_HOME de l'appel, sinon celui du processus. */
 export const tourQuotaLines = (env: NodeJS.ProcessEnv, roots: string[], now: number): string[] =>

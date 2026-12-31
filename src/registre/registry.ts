@@ -250,7 +250,13 @@ export const realPath = (path: string): string => {
  * Le dépôt d'un run (L1204 r1) : `depot` de son état, sinon le dépôt principal du dossier d'où il est lancé (un worktree compte pour son dépôt),
  * chemin réel. Jamais le seul dossier : un run lancé du clone `.bb-cadence-L1206` est un run de cadence.
  */
-export const runRepo = (r: LiveRun): string => realPath(r.depot ?? depotPrincipal(r.repo));
+export const runRepo = (r: Pick<LiveRun, 'repo' | 'depot'>): string => realPath(r.depot || depotPrincipal(r.repo));
+
+/** L1139 : les runs vivants du dépôt de `root`, ceux lancés d'un de ses worktrees compris ; git n'est interrogé que si un run vit. */
+export function runsOf(home: string, root: string): LiveRun[] {
+  const runs = liveRuns(home), depot = runs.length ? realPath(depotPrincipal(root)) : '';
+  return runs.filter((r) => runRepo(r) === depot);
+}
 
 /**
  * Les dossiers d'où tourne un run (L1216) : son worktree ou son clone, tel qu'inscrit et chemin réel. Une étiquette qui cite le worktree

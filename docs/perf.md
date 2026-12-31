@@ -54,7 +54,9 @@ current window, with at least 10 classified passes) is flagged by a `⚠` even w
 
 Since 2.0.0 most lots are made by `cadence run`, which writes no wave journal: a week of runs only left every line `n/d` but `livrés`.
 `perf` now also reads the **state file of every run** (`.cadence-run/<repo>-<id>.json`, in the folder that holds the repository: the
-folder itself and the parent folder of each project) whose repository is a project of the folder and which names a lot (`--lot`).
+folder itself, the parent folder of each project and the one next to each of its git worktrees) whose repository is a project of the folder and
+which names a lot (`--lot`). The repository of a run started in a worktree is its main repository, never the folder of the worktree, even once
+the worktree is removed (key `depot` of its state, else git; L1139).
 A state that does not parse and a run without a lot are not read; a run still going (`en-cours`, `attente`, `quota`) does not count yet.
 A folder is refused only when it has neither wave journal nor run state.
 

@@ -41,6 +41,19 @@ describe('ce qui charge la machine du côté du lead', () => {
     expect(o.sessions).toEqual([{ label: 'revue L700', expires: '2026-11-17T09:30:00Z' }]);
     expect(refusCharge(o)).toMatch(/cadence run run-vivant \(lot L9, run-vivant-depot\) ; session du lead « revue L700 » \(jusqu'à 2026-11-17T09:30:00Z\).*--malgre-charge/);
   });
+  it('L1139 : un run lancé d\'un worktree est nommé par son dépôt, `depot` à l\'état ou non, jamais par le dossier', () => {
+    const h = registre(), base = dossierTemp('banc-l1139-'), depot = join(base, 'cadence'), worktree = join(base, '.po-cadence-L1126_t1');
+    const git = (...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { stdio: 'ignore' });
+    git('init', '-q', depot);
+    git('-C', depot, 'commit', '-q', '--allow-empty', '-m', 'base');
+    git('-C', depot, 'worktree', 'add', '-q', '--detach', worktree);
+    const inscrit = join(h, 'runs', 'run-vivant.json'), r = JSON.parse(readFileSync(inscrit, 'utf8')) as { fichier: string };
+    writeFileSync(inscrit, JSON.stringify({ ...r, repo: worktree }));
+    expect(refusCharge(occupants(h, MAINTENANT))).toContain('(lot L9, cadence)');
+    git('-C', depot, 'worktree', 'remove', '--force', worktree);
+    writeFileSync(r.fichier, JSON.stringify({ id: 'run-vivant', etat: 'en-cours', lot: 'L9', depot }));
+    expect(refusCharge(occupants(h, MAINTENANT))).toContain('(lot L9, cadence)');
+  });
   it('registre absent ou vide : aucun refus', () => {
     expect(refusCharge(occupants(join(dossierTemp('vide-l762-'), 'absent'), MAINTENANT))).toBeNull();
   });

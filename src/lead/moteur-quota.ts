@@ -53,7 +53,7 @@ export function murEnVigueur(vues: Map<string, EtatMachine>, p: { now: Date; eta
 export function murRelu(cfg: ConfigMoteur, home: string, now: Date): Mur | null {
   const m = cfg.machines.find((x) => x.etat.trim() === 'registre');
   if (!m) return null;
-  return murDeQuota(new Map([[m.id, { runs: quotaRuns(home).map((q) => ({ id: q.id, projet: q.repo, quota: q.reprise })) }]]), now);
+  return murDeQuota(new Map([[m.id, { runs: quotaRuns(home).map((q) => ({ id: q.id, projet: q.depot ?? q.repo, quota: q.reprise })) }]]), now);
 }
 
 /** « 12:50 UTC », avec le jour quand ce n'est pas celui de `now` (une limite hebdo se lève un autre jour). */

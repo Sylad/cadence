@@ -3,7 +3,7 @@
 // pendant la publication 2.0.20, que Sylvain n'a apprises qu'en demandant pourquoi rien ne tournait.
 import { resolve } from 'node:path';
 import { gitRoot } from '../git.js';
-import { liveRuns } from '../registre/registry.js';
+import { runsOf } from '../registre/registry.js';
 import { repoHolders } from '../repo/repo-held.js';
 import { tenueDuDepot, tenueTexte } from '../repo/tenue.js';
 import type { TourEntry } from './lead.js';
@@ -24,14 +24,13 @@ export function tourTenueLines(entries: TourEntry[], env: NodeJS.ProcessEnv, now
     const root = resolve(gitRoot(e.dir) ?? e.dir);
     parDepot.set(root, [...(parDepot.get(root) ?? []), e]);
   }
-  const runs = parDepot.size ? liveRuns(home) : [];
   return [...parDepot].flatMap(([root, projets]) => {
     const t = tenueDuDepot(root, home, env, now);
     if (!t) return [];
     const libres = projets.flatMap((p) => (p.row.free ?? []).map((l) => l.id));
     const bloque = `aucun run neuf${libres.length ? `, ${libres.length} lot${libres.length > 1 ? 's tirables attendent' : ' tirable attend'} (${nommer(libres)})` : ''}`;
     const enCours = [
-      ...runs.filter((r) => resolve(r.repo) === root).map((r) => `run ${r.id}${r.lot ? ` (${r.lot})` : ''}`),
+      ...runsOf(home, root).map((r) => `run ${r.id}${r.lot ? ` (${r.lot})` : ''}`),
       ...repoHolders(root, false).filter((h) => h.kind !== 'run').map((h) => h.label),
     ];
     return [`⏸ ${projets.map((p) => p.row.project).join(', ')} ${tenueTexte(t)} · bloqué : ${bloque}${enCours.length ? ` · en cours : ${enCours.join(', ')}` : ''}`];

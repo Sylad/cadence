@@ -58,8 +58,10 @@ export interface RunSalle {
   tranche?: string;
   /** En attente d'une réponse : la première ligne de texte de la question posée ou de la maquette, et le chemin de la question entière si elle a plus (L1167). */
   question?: string;
-  /** En attente : le dépôt du run, où `cadence run --reponse` le trouve (L1167, tour court du salon). */
+  /** En attente : le dossier de lancement du run, où `cadence run --reponse` le trouve (L1167, tour court du salon). */
   depot?: string;
+  /** L1139 : son dépôt principal quand il est lancé d'un worktree, d'où ce worktree se recrée s'il a été retiré. */
+  depotPrincipal?: string;
 }
 
 /** Un événement du fil de bord : une ligne du journal documenté (heure, type, machine, lot, texte). */

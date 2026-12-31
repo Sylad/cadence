@@ -1,12 +1,12 @@
 // L922/t5 (H6) : la consigne de compactage. Avant que Claude Code résume une session longue (PreCompact), le hook lui donne la liste à garder mot
 // pour mot et l'état relevé à l'instant : les runs non finis des projets du dossier et les demandes ouvertes du registre. Une session de lead
 // compactée sans elle oublie un run en attente ou une question posée à l'humain.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { basename, dirname, join, relative, sep } from 'node:path';
+import { basename, relative, sep } from 'node:path';
 import { gitRoot } from '../git.js';
 import { hhmm } from '../lead/arret.js';
 import { findLeadDir, findProjects, isProject, readDepth } from '../lead/lead.js';
 import { isOpenDemande, readRegistre } from '../plan/demandes-registre.js';
+import { etatsDesDepots } from '../../scripts/runs-du-lot.mjs';
 
 /** Ce que le résumé garde mot pour mot, quel que soit l'état relevé. */
 const CONSIGNE_COMPACTAGE = [
@@ -21,7 +21,7 @@ const CONSIGNE_COMPACTAGE = [
 const FINIS = new Set(['integre', 'fini-sans-integration']);
 const court = (t: string, n: number) => { const l = t.split('\n')[0]!; return l.length > n ? `${l.slice(0, n - 1)}…` : l; };
 
-interface EtatRun { id?: string; repo?: string; etat?: string; lot?: string; demande?: string; clos?: unknown }
+interface EtatRun { id?: string; etat?: string; lot?: string; demande?: string; clos?: unknown }
 
 /** Le nom d'un dépôt ou d'un projet dans la ligne d'état : son chemin sous le dossier du lead (`groupe/app` à la profondeur 2, comme le tour : deux
  * `app` de groupes différents ne se confondent pas, L1203), son nom seul hors du dossier ou pour le dossier lui-même. */
@@ -30,20 +30,12 @@ function nomSous(lead: string, dir: string): string {
   return !r || r.startsWith('..') || r.startsWith(sep) ? basename(dir) : r.split(sep).join('/');
 }
 
-/** Les runs non finis des dépôts `roots`, lus dans le dossier `.cadence-run` voisin de chacun (là où cadence run les écrit). */
-function runsNonFinis(roots: string[], nom: (dir: string) => string): string[] {
-  const voulus = new Set(roots);
-  const dossiers = [...new Set(roots.map((r) => join(dirname(r), '.cadence-run')))].filter((d) => existsSync(d));
-  return dossiers.flatMap((d) => readdirSync(d).filter((f) => f.endsWith('.json')).sort().flatMap((f) => {
-    try {
-      const e = JSON.parse(readFileSync(join(d, f), 'utf8')) as EtatRun;
-      if (!e.repo || !voulus.has(e.repo) || !e.etat || FINIS.has(e.etat) || e.clos) return [];
-      return [`- run ${nom(e.repo)} ${e.id ?? f}${e.lot ? ` (${e.lot})` : ''} : ${e.etat} — ${court(e.demande ?? '', 80)}`];
-    } catch {
-      return [];
-    }
-  }));
-}
+/** Les runs non finis des dépôts `roots`, ceux lancés d'un worktree compris, nommés par leur dépôt (L1139). */
+const runsNonFinis = (roots: string[], nom: (dir: string) => string): string[] => etatsDesDepots(roots).flatMap(({ depot, fichier, etat }) => {
+  const e = etat as EtatRun;
+  if (!e.etat || FINIS.has(e.etat) || e.clos) return [];
+  return [`- run ${nom(depot)} ${e.id ?? basename(fichier)}${e.lot ? ` (${e.lot})` : ''} : ${e.etat} — ${court(String(e.demande ?? ''), 80)}`];
+});
 
 /** Les demandes ouvertes du registre (`.cadence/demandes/D-n.json`) de chaque dossier de `dirs` (lecture commune : plan/demandes-registre.ts). */
 function demandesOuvertes(dirs: string[], nom: (dir: string) => string): string[] {

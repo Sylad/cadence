@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { holderAlive } from '../porte/lock.js';
 import { claudeConfigDir } from '../session-claude/launch.js';
-import { nomDuProjet, runDeEtat, type EtatBrut } from './salle-etapes.js';
+import { projetDuRun, runDeEtat, type EtatBrut } from './salle-etapes.js';
 import { estPrincipale } from './salle-projets.js';
 import type { RunSalle } from './salle-types.js';
 
@@ -74,8 +74,8 @@ function relanceDe(e: EtatLu, tous: EtatLu[]): string | undefined {
   if (!e.lot) return undefined;
   const suivants = tous.filter((x) => x.lot === e.lot && x.debut > e.debut && !doublonRetire(x));
   if (!suivants.length) return undefined;
-  const projet = nomDuProjet(e.repo, e.lot);
-  return suivants.filter((x) => nomDuProjet(x.repo, x.lot) === projet).map((x) => x.debut).sort().at(-1);
+  const projet = projetDuRun(e);
+  return suivants.filter((x) => projetDuRun(x) === projet).map((x) => x.debut).sort().at(-1);
 }
 
 /** Le run d'un fichier d'état, ou null (fini depuis plus de 24 h, clos). */

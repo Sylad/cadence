@@ -5,11 +5,12 @@
 // Sans modèle : lit git (`git log`, dates de commit = dates d'intégration) et le plan natif (.cadence/raf.yaml et .cadence/archive/*.yaml)
 // de chaque dépôt, plus, s'il existe, le dossier des états de cadence run (`<parent du dépôt>/.cadence-run/<dépôt>-<id>.json`) pour le mode.
 // Sortie : le CSV (une ligne par lot livré) sur la sortie standard ou dans --csv, puis le résumé par projet et par mode.
-import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { gitSpawnSync } from './git-tampon.mjs';
+import { depotPrincipal, lecteurPrincipal } from './runs-du-lot.mjs';
 
 export const JOURS = 30;
 /** Deux commits du lot intégrés à moins de 5 min d'écart appartiennent à la même intégration (un run rebase et intègre ses commits d'un bloc). */
@@ -102,14 +103,13 @@ export function lirePlan(repo, fichier) {
   return { projet: typeof doc.project === 'string' && doc.project ? doc.project : basename(repo), prefixe: typeof doc.prefix === 'string' ? doc.prefix : 'L', lots };
 }
 
-/** États de cadence run du dépôt (`<dossier>/<dépôt>-<id>.json`), illisibles écartés. */
+/** États de cadence run du dépôt (`<dossier>/<dossier de lancement>-<id>.json`), illisibles écartés. */
 export function lireRuns(dossier, repo) {
   if (!dossier || !existsSync(dossier)) return [];
-  const vrai = (p) => { try { return realpathSync(p); } catch { return resolve(p); } };
-  const cible = vrai(repo);
+  const principal = lecteurPrincipal(), cible = depotPrincipal(repo); // L1139 : runs lancés d'un worktree du dépôt compris
   return readdirSync(dossier).filter((f) => f.endsWith('.json')).flatMap((f) => {
     try { return [JSON.parse(readFileSync(join(dossier, f), 'utf8'))]; } catch { return []; }
-  }).filter((e) => e && typeof e.repo === 'string' && vrai(e.repo) === cible && typeof e.lot === 'string');
+  }).filter((e) => e && principal(e) === cible && typeof e.lot === 'string');
 }
 
 /**

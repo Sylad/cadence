@@ -1,6 +1,6 @@
 export interface Commit { sha: string; t: number; date: string; sujet: string; fichiers: string[] }
 export interface LotDuPlan { id: string; status?: string; title?: string; goal?: string; after?: string[]; notes?: { text?: string }[]; review?: { verdict?: string } }
-export interface EtatRun { repo: string; lot: string; mode?: string; etat?: string; debut?: string; id?: string }
+export interface EtatRun { repo: string; depot?: string; lot: string; mode?: string; etat?: string; debut?: string; id?: string }
 export interface Ligne {
   projet: string; lot: string; mode: string; integre: string; commits: number; zone: number; correctifs: number; lots_suite: number;
   commits_suite: number; fix_lignes: number; revues_non_conformes: number; fenetre_complete: boolean; sans_retouche: boolean; retouches: string; suites: string;

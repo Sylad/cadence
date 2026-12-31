@@ -4,7 +4,7 @@
 // `date:` jusqu'à `---`, puis le rapport terminé par « VERDICT: conforme | non conforme | indécis » ; la revue qu'il remplace est gardée en
 // `<fichier>.prec.md`. Au salon ne monte qu'une ligne par revue : « REVUE <projet>:<lot> : <verdict> → <fichier> » (journal, type `revue`).
 import { spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +15,7 @@ import { copyDeps, ignoredDeps, isCopiedDep } from '../porte/worktree.js';
 import { RafError } from '../plan/plan-types.js';
 import { processStart } from '../proc.js';
 import { PASSE_MAX } from '../review/second-reviewer.js';
+import { depotPrincipal } from '../../scripts/runs-du-lot.mjs';
 import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
 import { consigneRevue, defautsMajeurs, revueNormalisee } from '../../scripts/echanges-ia.mjs'; // L1195 : revue en JSON (cadence.revue/1)
 import { cleLot, ecrireEtat, journaliser, recuperationEnAttente, type EtatMoteur, type Lance } from './moteur-etat.js';
@@ -47,9 +48,14 @@ interface SuiviRevues {
 /** Une revue tient plus longtemps que ce délai : sa session est tuée, le fichier dit « indécis » (mesure de t2 : FINI → verdict < 1 h). */
 const DELAI_REVUE_MS = 50 * 60_000;
 
-/** Le fichier de revue du lot dans le dépôt principal `depot` (même nom que revue-auto.mjs). */
-export const fichierRevue = (depot: string, lot: string): string =>
-  join(dirname(depot), '.cadence', 'revues', `${basename(depot)}-${lot.replaceAll('/', '_')}.md`);
+/** L1139 : le dépôt dont une revue porte le nom, comme scripts/revue-auto.mjs : le principal d'un worktree (son `.git` est un fichier), sinon le dossier tel quel. */
+const depotNomme = (depot: string): string => (statSync(join(depot, '.git'), { throwIfNoEntry: false })?.isFile() ? depotPrincipal(depot) : depot);
+
+/** Le fichier de revue du lot, à côté du dépôt principal de `depot` (même nom que revue-auto.mjs). */
+export function fichierRevue(depot: string, lot: string): string {
+  const d = depotNomme(depot);
+  return join(dirname(d), '.cadence', 'revues', `${basename(d)}-${lot.replaceAll('/', '_')}.md`);
+}
 
 /** La dernière ligne `VERDICT:` d'un rapport (gras retiré), sans le préfixe ; '' sans elle. */
 function verdictDe(texte: string): string {
@@ -274,7 +280,7 @@ export async function revoir(travail: TravailRevue, env: NodeJS.ProcessEnv, now:
     const ici = lireEcrite(t.fichier);
     // une revue non tranchée n'écrase pas la `.prec.md` : la dernière revue tranchée y reste, la passe suivante la reprend
     if (ici && !(ici.lot === t.lot && ici.sha === t.sha) && tranche(ici.verdict)) renameSync(t.fichier, precDe(t.fichier));
-    writeFileSync(t.fichier, `projet: ${basename(t.depot)}\nlot: ${t.lot}\nsha: ${t.sha}\npasse: ${passe}\ndate: ${heureLocale(now)}\n---\n\n`);
+    writeFileSync(t.fichier, `projet: ${basename(depotNomme(t.depot))}\nlot: ${t.lot}\nsha: ${t.sha}\npasse: ${passe}\ndate: ${heureLocale(now)}\n---\n\n`);
     return await relireDans(t, env, passe, precedente, relire);
   } finally {
     releaseLock(verrou, process.pid);

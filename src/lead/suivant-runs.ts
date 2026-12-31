@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { gitRoot } from '../git.js';
 import type { Lot, Plan } from '../plan/plan.js';
 import { filesOverlap, lotFiles } from '../plan/lot-files.js';
-import { liveRuns } from '../registre/registry.js';
+import { runsOf } from '../registre/registry.js';
 import { repoHolders } from '../repo/repo-held.js';
 import { localHolding } from '../repo/repo-busy.js';
 import { localLotOf } from '../repo/local-task.js';
@@ -89,7 +89,7 @@ export function repoHold(dir: string, env: NodeJS.ProcessEnv, now: Date, home: s
   if (tenue) return { reason: tenueTexte(tenue) };
   const holder = repoHolders(root, false).find((h) => h.kind !== 'run');
   if (holder) return { reason: `tenu par ${holder.label} depuis ${holder.since.slice(11, 16)}` };
-  const runs = liveRuns(home).filter((r) => resolve(r.repo) === resolve(root));
+  const runs = runsOf(home, root);
   return { runs: runs.map((r) => ({ id: r.id, ...(r.lot ? { lot: r.lot } : {}), quoi: runText(r) })) };
 }
 

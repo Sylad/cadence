@@ -70,8 +70,9 @@ for rf in sorted(glob.glob(os.path.join(home, 'runs', '*.json'))):
     lock = load(r['fichier'][:-5] + '.verrou' if r['fichier'].endswith('.json') else r['fichier'])
     state = load(r['fichier'])
     if isinstance(lock, dict) and isinstance(lock.get('pid'), int) and holder_alive(lock['pid'], lock.get('start')) and isinstance(state, dict) and state.get('etat') == 'en-cours':
-        runs.append({'id': str(r.get('id')), 'repo': str(r.get('repo')), 'lot': state.get('lot') if isinstance(state.get('lot'), str) else None})
+        runs.append({'id': str(r.get('id')), 'repo': str(state.get('depot') or r.get('repo')), 'lot': state.get('lot') if isinstance(state.get('lot'), str) else None})
 
+# L1139 : nommés par depot, le dépôt principal que l'état porte depuis L1140 ; repo, le dossier de lancement, est parfois un worktree
 # L687 (D-1) : les runs de cadence run À MONTRER, avec leur état : les fichiers d'état du dossier .cadence-run du cwd et de son parent (cadence run
 # les écrit à côté du dépôt : dirname(dépôt)/.cadence-run), et celui de chaque run inscrit. Un run dont un processus vivant tient le verrou se montre
 # toujours (rôle session : il joue ; rôle attente : il attend le quota) ; sinon un run intégré reste RUN_LINGER, un run qui attend un geste RUN_KEEP.
@@ -87,7 +88,8 @@ for d in run_dirs:
     if real in seen_dirs:
         continue
     seen_dirs.add(real)
-    for sf in glob.glob(os.path.join(d, '*.json')):
+    # pas glob : il passe les noms qui commencent par un point, ceux des runs lancés d'un worktree .bb-… (L1139)
+    for sf in [os.path.join(d, n) for n in (os.listdir(d) if os.path.isdir(d) else []) if n.endswith('.json')]:
         e = load(sf)
         if not isinstance(e, dict) or not isinstance(e.get('id'), str) or not isinstance(e.get('etat'), str):
             continue
@@ -108,7 +110,7 @@ for d in run_dirs:
             continue
         q = e.get('quota') if isinstance(e.get('quota'), dict) else {}
         shown.append({
-            'id': e['id'], 'repo': str(e.get('repo') or ''), 'lot': e.get('lot') if isinstance(e.get('lot'), str) else None,
+            'id': e['id'], 'repo': str(e.get('depot') or e.get('repo') or ''), 'lot': e.get('lot') if isinstance(e.get('lot'), str) else None,
             'etat': etat, 'role': lock.get('role') if held else None, 'debut': e.get('debut'), 'modele': e.get('modele'),
             'cout': e.get('cout_usd') if isinstance(e.get('cout_usd'), (int, float)) else None,
             'titre': str(e.get('demande') or '').strip().split('\\n')[0][:240], 'reprise': q.get('reprise'),

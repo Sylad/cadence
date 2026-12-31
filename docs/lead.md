@@ -369,7 +369,7 @@ The full tour ends with `salon : on (lead.salon ; …)` while the key is on, and
 1. the `⚠` lines of the perf header (as in the full tour);
 2. the **questions waiting for an answer**: each `cadence run` of this machine that waits for a reply or a mockup (not a quota), read from
    the `.cadence-run/` folders next to the projects, with the first text line of its question (a longer question adds the path of the run's
-   state file, key `detail`) and the command that answers it from the lead's folder
+   state file, key `detail`) and the command that answers it from the lead's folder (for a run started in a git worktree, it goes to that worktree, and makes it again first when it was removed; L1139)
    (`question alpha:L7 (run r1, question posée) : Garder l'ancien format ? — cd alpha && cadence run --reponse r1 "…"`); then the questions
    the engine raised on its machines and that are still open (`question beta:B2 (moteur) : quel port ?`), one line per lot; last, a question
    whose lot is `done` in the plan, no longer open but still to close (L1242):

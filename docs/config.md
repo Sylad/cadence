@@ -484,7 +484,7 @@ itself keeps its file, and an empty output with no file written gives `aucun rap
 It is **not** called — the output says why — from the 3rd pass on, on a lot whose unreviewed commits touch only docs (`docs/`, `changelog.d/`,
 `*.md`, `*.txt`…) or only the plan's files, on any other lot, and once `cap` reviews were launched in the last `windowHours` hours: then
 `plafond atteint (8 relectures sur 8 en 5 h) : la revue seule suffit`. The pass is `--passe` (the rank of the review), or one more than the
-passes of the lot already seen by `cadence relecture`. Every pass is appended to `relectures-secondes.jsonl` of `CADENCE_HOME`
+passes of the lot already seen by `cadence relecture` in this repository, its git worktrees included (L1139). Every pass is appended to `relectures-secondes.jsonl` of `CADENCE_HOME`
 (`~/.cadence/orchestrate` by default; appends only, so two `cadence relecture` at the same moment lose no entry). A reviewer that fails
 never blocks the lot: exit 0, `second relecteur indisponible (…) : la revue seule suffit`. A quick failure (non-zero exit, usage limit)
 read nothing and does not count against the ceiling. The command runs in its own process group: at `timeoutMinutes` the whole group

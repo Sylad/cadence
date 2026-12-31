@@ -15,6 +15,7 @@ import type { Plan } from '../plan/plan.js';
 import { cadenceHome } from '../registre/registry.js';
 import { onTermination } from '../proc.js';
 import { ajouterAuJournal, lireJournal } from '../../scripts/journal-relectures.mjs';
+import { depotPrincipal, lecteurPrincipal } from '../../scripts/runs-du-lot.mjs';
 import type { SecondReglage } from '../../scripts/revue-conseillee.mjs';
 import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
 
@@ -67,9 +68,14 @@ const compte = (l: Relecture) => l.appel && (l.ok !== false || l.delai === true)
 const relecturesRecentes = (lignes: Relecture[], now: Date, windowHours: number) =>
   lignes.filter((l) => compte(l) && now.getTime() - Date.parse(l.date) < windowHours * 3_600_000).length;
 
-/** La passe de revue du lot : celle donnée (--passe), sinon une de plus que les passes du lot déjà inscrites au journal. */
-const passeDuLot = (lignes: Relecture[], repo: string, lot: string, donnee?: number) =>
-  donnee ?? lignes.filter((l) => l.repo === repo && l.lot === lot).length + 1;
+/**
+ * La passe de revue du lot : celle donnée (--passe), sinon une de plus que les passes du lot déjà inscrites au journal pour ce dépôt, une ligne
+ * d'avant L1139 écrite au nom d'un worktree comprise.
+ */
+function passeDuLot(lignes: Relecture[], repo: string, lot: string, donnee?: number): number {
+  const principal = lecteurPrincipal();
+  return donnee ?? lignes.filter((l) => l.lot === lot && principal(l) === repo).length + 1;
+}
 
 /** Les fichiers des commits non revus du lot, hors fichiers du plan (le plan, `.cadence/`, plan.onWrite.files, plan.generated). */
 export function fichiersARelire(plan: Plan, root: string, lot: string): string[] {
@@ -165,13 +171,14 @@ export async function relire(reglage: SecondReglage | undefined, l: Omit<LotARel
   if (!reglage) return [`second relecteur : non lancé — ${decider(reglage, { ...l, passe: 1 }).raison}`];
   const fichier = journalRelectures(a.env);
   const journal = lireJournal(fichier) as unknown as Relecture[];
-  const lot = { ...l, passe: passeDuLot(journal, a.root, a.lot, l.passe) };
+  const repo = depotPrincipal(a.root); // L1139 : les passes d'un lot se comptent au dépôt, d'où qu'elles partent
+  const lot = { ...l, passe: passeDuLot(journal, repo, a.lot, l.passe) };
   const decision = decider(reglage, lot);
   const recentes = relecturesRecentes(journal, a.now, reglage.windowHours);
   const plafond = decision.appel && recentes >= reglage.cap;
   const raison = plafond ? `plafond atteint (${recentes} relectures sur ${reglage.cap} en ${reglage.windowHours} h) : la revue seule suffit` : decision.raison;
   const ligne: Relecture = {
-    id: randomUUID(), date: a.now.toISOString(), repo: a.root, lot: a.lot, passe: lot.passe, appel: decision.appel && !plafond, raison,
+    id: randomUUID(), date: a.now.toISOString(), repo, lot: a.lot, passe: lot.passe, appel: decision.appel && !plafond, raison,
   };
   ajouterAuJournal(fichier, ligne);
   if (!ligne.appel) return [`second relecteur : non lancé — ${raison}`];

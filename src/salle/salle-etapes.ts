@@ -12,6 +12,8 @@ import { titreDemande } from '../../scripts/echanges-ia.mjs'; // revue L1195 (D2
 export interface EtatBrut {
   id: string;
   repo: string;
+  /** Le dépôt principal (écrit au lancement depuis L1140) ; `repo` est le dossier de lancement, un worktree parfois retiré depuis. */
+  depot?: string;
   lot?: string;
   demande?: string;
   etat: string;
@@ -233,6 +235,9 @@ export function nomDuProjet(repo: string, lot?: string): string {
   return projetDuDossier(nom, lot) ?? (nom.replace(/^\.[^-]+-/, '') || nom);
 }
 
+/** L1139 : le projet d'un état de run : son dépôt écrit au lancement, sinon ce que dit son dossier. */
+export const projetDuRun = (e: Pick<EtatBrut, 'repo' | 'depot' | 'lot'>): string => nomDuProjet(e.depot || e.repo, e.lot);
+
 /** L1297 : un run rendu (porte rouge, conflit…) que plus aucun processus ne tient attend le lead dans le ciel pendant 12 h, puis il est arrêté. */
 const RENDU_ARRETE_MS = 12 * 3600_000;
 const renduDepuisLongtemps = (e: EtatBrut, s: Signaux): boolean =>
@@ -263,7 +268,8 @@ function questionDe(e: EtatBrut, raison: string, fichier?: string): { question?:
 }
 
 /** L1167 : le dépôt d'un run en attente, où `cadence run --reponse` le trouve. */
-const depotDe = (e: EtatBrut, statut: StatutRun): { depot?: string } => (statut === 'attend' ? { depot: e.repo } : {});
+const depotDe = (e: EtatBrut, statut: StatutRun): { depot?: string; depotPrincipal?: string } =>
+  (statut === 'attend' ? { depot: e.repo, ...(e.depot && e.depot !== e.repo ? { depotPrincipal: e.depot } : {}) } : {});
 
 /**
  * L1297 : comment `cadence run` laisse sortir ce run de la ligne repliée. Tenu par un processus, --clore et --reponse le refusent ; --clore refuse
@@ -287,7 +293,7 @@ export function runDeEtat(e: EtatBrut, s: Signaux): RunSalle | null {
   const { statut, raison } = statutDuRun(e, s), { etape, etapes } = chaineDuRun(e, statut);
   const fin = statut === 'fini' || (statut === 'bloque' && e.etat !== 'en-cours') ? finDuRun(e) : undefined;
   return {
-    id: e.id, projet: nomDuProjet(e.repo, e.lot), ...(e.lot ? { lot: e.lot } : {}), demande: titreDemande(e.demande).slice(0, 120), machine: s.machine,
+    id: e.id, projet: projetDuRun(e), ...(e.lot ? { lot: e.lot } : {}), demande: titreDemande(e.demande).slice(0, 120), machine: s.machine,
     statut, raison, etape, etapes, debut: e.debut, dernier: s.dernier, ...(fin ? { fin } : {}), ...poseeDe(e, statut),
     ...(e.integre ? { integre: e.integre } : {}),
     ...(e.modele ? { modele: e.modele } : {}), ...(typeof e.cout_usd === 'number' ? { cout: e.cout_usd } : {}),

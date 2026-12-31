@@ -1,7 +1,7 @@
-import { basename } from 'node:path';
-import { cadenceHome, expiredHolds, freeSlots, liveHolds, liveRuns, outsideSessions } from './registry.js';
+import { cadenceHome, expiredHolds, freeSlots, liveHolds, liveRuns, outsideSessions, runRepo } from './registry.js';
 import { longDuration } from '../duree.js';
 import { shellQuote } from '../deliver/deliver-tete.js';
+import { nomDuProjet } from '../salle/salle-etapes.js';
 import { DEFAULT_MAX_SESSIONS, parseMaxSessions } from './command-args.js';
 import { appliedCap, readLeadCap } from './plafond-lead.js';
 
@@ -38,7 +38,7 @@ export function slotsLine(cap = DEFAULT_MAX_SESSIONS, now = new Date(), setting 
   const holds = liveHolds(home, now);
   const runs = liveRuns(home);
   const free = freeSlots(cap, outsideSessions(home, now)); // la formule, pas une copie : une source ajoutée là s'affiche ici
-  const run = runs.length ? ` · runs cadence run : ${runs.length} (${runs.map((r) => `${basename(r.repo)} ${r.id}`).join(', ')})` : '';
+  const run = runs.length ? ` · runs cadence run : ${runs.length} (${runs.map((r) => `${nomDuProjet(runRepo(r), r.lot)} ${r.id}`).join(', ')})` : '';
   const lead = holds.length ? ` · sessions du lead : ${holds.length} (${holds.map((h) => h.label).join(', ')})` : '';
   return { line: `vagues en cours : 0 · sessions en cours : ${runs.length}${run}${lead} · créneaux libres : ${free} sur ${cap}${setting > cap ? ` (plafond du lead, réglage ${setting})` : ''}`, free };
 }

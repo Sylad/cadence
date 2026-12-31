@@ -119,7 +119,7 @@ the places of a `moteur:` key ([moteur.md](moteur.md)); the room does. Without a
 `tests/places-moteur-l1329.test.tsx` and `test/hud-places-moteur-l1329.test.ts` (the real collector, against the room's reader).
 
 **The `cadence run`s and their state (L687, D-1).** Above the slots line, one aligned line per **live** run (L802: a finished run goes to the grey history line, see « Can I close? »): `▶ run cadence:L687  en cours  opus 12 min · $1.20  HUD 2.0 (D-1) : …`
-— repository folder and lot (the run id without a lot), its state, then for a live run the model and the time since it started (`attend le quota · reprise 14:05`
+— repository (the main one for a run started in a worktree, L1139) and lot (the run id without a lot), its state, then for a live run the model and the time since it started (`attend le quota · reprise 14:05`
 while it waits for the quota), for a finished one how long ago it ended, then its cost, and the first line of its request without the lot id. The states are those of
 `cadence run --liste`: `en cours`, `interrompu` (state `en-cours` with no live process on its lock), `question`, `quota`, `sans commit`, `échec`, `conflit`, `porte rouge`,
 `sans porte`, `intégration refusée`, `intégré`; accent colour while it plays, green once integrated, orange when it waits for a gesture, red when it failed. Shown: every run

@@ -60,7 +60,8 @@ for d in dirs:
     if os.path.realpath(d) in seen:
         continue
     seen.add(os.path.realpath(d))
-    for path in sorted(glob.glob(os.path.join(d, '*.json'))):
+    # pas glob : il passe les noms qui commencent par un point, ceux des runs lancés d'un worktree .bb-… (L1139)
+    for path in sorted(os.path.join(d, n) for n in (os.listdir(d) if os.path.isdir(d) else []) if n.endswith('.json')):
         st = read_json(path)
         if not isinstance(st, dict) or not isinstance(st.get('id'), str) or not isinstance(st.get('etat'), str) or st.get('clos'):
             continue
@@ -79,7 +80,7 @@ for d in dirs:
         quota = st.get('quota') if isinstance(st.get('quota'), dict) else {}
         detail = str(st.get('detail') or '')
         runs.append({
-            'id': st['id'], 'repo': str(st.get('repo') or ''), 'lot': st['lot'] if isinstance(st.get('lot'), str) else None,
+            'id': st['id'], 'repo': str(st.get('depot') or st.get('repo') or ''), 'lot': st['lot'] if isinstance(st.get('lot'), str) else None,
             'etat': etat, 'live': live, 'role': lock.get('role') if live else None,
             'debut': st.get('debut') if isinstance(st.get('debut'), str) else None,
             'modele': st.get('modele') if isinstance(st.get('modele'), str) else None,

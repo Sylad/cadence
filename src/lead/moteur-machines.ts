@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { gitRoot } from '../git.js';
 import { identiteDuCode, identiteLue } from '../empreinte-du-code.js';
 import { isObject } from '../config/yaml-keys.js';
-import { runsInscrits } from '../registre/registry.js';
+import { runRepo, runsInscrits } from '../registre/registry.js';
 import type { MachineMoteur } from './moteur-config.js';
 import { lancementVivant } from './moteur-etat.js';
 
@@ -176,9 +176,10 @@ export function lireRuns(stdout: string): RunVu[] {
  */
 export function etatMachine(m: MachineMoteur, o: { cwd: string; env: NodeJS.ProcessEnv; home: string; projets: Map<string, string> }): EtatMachine {
   if (m.etat.trim() === 'registre') {
-    const duRegistre = (r: { id: string; repo: string; lot?: string }): RunVu => {
-      const depot = resolve(r.repo);
-      return { id: r.id, projet: o.projets.get(depot) ?? r.repo, depot, ...(r.lot ? { lot: r.lot } : {}) };
+    const duRegistre = (r: { id: string; repo: string; lot?: string; depot?: string }): RunVu => {
+      // L1139 : un run lancé d'un worktree est du dépôt principal ; pris au nom du dossier, son lot passait pour fini et partait en revue (2 REVUE-ÉCHEC, 11-12)
+      const ici = resolve(r.repo), depot = o.projets.has(ici) ? ici : runRepo(r);
+      return { id: r.id, projet: o.projets.get(depot) ?? depot, depot, ...(r.lot ? { lot: r.lot } : {}) };
     };
     // L1250 : une seule lecture du registre — un run est en session ou en attente du quota, jamais les deux ni aucun des deux
     const { sessions, attentes } = runsInscrits(o.home);

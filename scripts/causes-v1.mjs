@@ -29,7 +29,7 @@ const heures = (s) => `${fr(s / 3600)} h`;
 const somme = (l, f) => l.reduce((n, x) => n + f(x), 0);
 const dans = (r, depuis, jusqua) => { const t = Date.parse(r.debut); return t >= depuis.getTime() && t <= jusqua.getTime(); };
 /** Le lot d'un run : dépôt et lot du plan ; un run sans lot est sa propre demande. */
-export const cleLot = (r) => `${basename(String(r.repo ?? '?'))} ${r.lot ?? `run ${r.id}`}`;
+export const cleLot = (r) => `${basename(String(r.depot || (r.repo ?? '?')))} ${r.lot ?? `run ${r.id}`}`;
 const grouper = (runs) => runs.reduce((m, r) => m.set(cleLot(r), [...(m.get(cleLot(r)) ?? []), r]), new Map());
 
 /** Le lot a-t-il été rendu, et pourquoi : « fiche » (revue non conforme ou porte rouge qui en parle), « demande » (autre revue non conforme), ou null. */

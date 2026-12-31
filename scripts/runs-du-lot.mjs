@@ -64,39 +64,69 @@ export function runsDuLot(dossier, repo, lot, id) {
 }
 
 /**
+ * Les dossiers d'états (`.cadence-run`) où les runs du dépôt `depot` écrivent, qui existent, par chemin réel : le voisin du dépôt tel que donné, de
+ * son chemin réel, de son dépôt principal et de chacun de ses worktrees, et ceux que le registre du dépôt a notés (noterDossierRuns).
+ */
+export function dossiersDesRuns(depot) {
+  const commun = dossierCommun(depot), principal = depotPrincipal(depot);
+  const voisins = [resolve(depot), reel(depot), principal, ...(commun && existsSync(join(commun, 'worktrees')) ? arbres(depot) : [])].map((a) => join(dirname(a), '.cadence-run'));
+  return [...new Set([...voisins, ...(commun ? lignesRegistre(join(commun, REGISTRE)) : [])].map(reel))].filter((d) => existsSync(d));
+}
+
+/**
+ * Le lecteur du dépôt principal d'un état de run : son `depot`, écrit au lancement depuis L1140, sinon celui que git donne au dossier de lancement
+ * (`repo`) ; un dossier disparu reste lui-même ; null sans `repo`. Seconde revue L1094 : le dossier parent porte les états de tous les projets (1 234
+ * le 12-12), chacun jugé ici. Un chemin n'est donc résolu qu'une fois par lecteur, et git n'est interrogé que pour un dossier qui peut être un worktree (son `.git`
+ * est un fichier, ou manque : sous-dossier) — un dossier dont `.git` est un dossier est son propre dépôt principal.
+ */
+export function lecteurPrincipal() {
+  const reels = new Map(), principaux = new Map();
+  const garde = (m, k, f) => (m.has(k) ? m : m.set(k, f(k))).get(k);
+  const gitEstUnDossier = (r) => { try { return statSync(join(r, '.git')).isDirectory(); } catch { return false; } };
+  const parGit = (r) => (!existsSync(r) || gitEstUnDossier(r) ? r : depotPrincipal(r));
+  return (e) => {
+    if (typeof e?.repo !== 'string') return null;
+    return typeof e.depot === 'string' && e.depot ? garde(reels, e.depot, reel) : garde(principaux, garde(reels, e.repo, reel), parGit);
+  };
+}
+
+/**
+ * L1139 : les états de run des dépôts `depots`, runs lancés d'un worktree compris (le worktree peut avoir été retiré), chacun avec son dépôt — tel que
+ * donné quand c'est le dépôt principal, sinon le dépôt principal — et son fichier. Un état illisible est passé ; un run lu dans deux fichiers compte
+ * une fois, par le fichier écrit en dernier. Vécu 11-12 : lus au nom du dossier de lancement, deux runs du lead manquaient à leur dépôt.
+ */
+export function etatsDesDepots(depots, dossiersEnPlus = []) {
+  const noms = nomsDesDepots(depots), principal = lecteurPrincipal(), parCle = new Map();
+  const dossiers = new Set([...dossiersEnPlus.map(reel).filter((d) => existsSync(d)), ...depots.flatMap(dossiersDesRuns)]);
+  for (const { fichier, etat } of [...dossiers].flatMap(etatsLus)) {
+    const depot = noms.get(principal(etat));
+    if (depot === undefined) continue;
+    const cle = typeof etat.id === 'string' ? etat.id : fichier, deja = parCle.get(cle);
+    if (!deja || ecritLe(fichier) > ecritLe(deja.fichier)) parCle.set(cle, { depot, fichier, etat });
+  }
+  return [...parCle.values()];
+}
+const ecritLe = (f) => { try { return statSync(f).mtimeMs; } catch { return -Infinity; } };
+/** Les fichiers d'état lisibles d'un dossier, par nom. */
+const etatsLus = (d) => readdirSync(d).filter((x) => x.endsWith('.json')).sort().flatMap((f) => {
+  const fichier = join(d, f);
+  try { return [{ fichier, etat: JSON.parse(readFileSync(fichier, 'utf8')) }]; } catch { return []; }
+});
+/** Le dépôt principal de chacun des `depots` → le nom à lui donner : le dossier demandé quand c'est lui, sinon le dépôt principal. */
+function nomsDesDepots(depots) {
+  const noms = new Map();
+  for (const d of depots) {
+    const p = depotPrincipal(d);
+    if (reel(d) === p || !noms.has(p)) noms.set(p, reel(d) === p ? d : p);
+  }
+  return noms;
+}
+
+/**
  * Les états de run de ce dépôt, tous lots confondus (la lecture de `runsDuLot`), un par id ; L1094 : `cadence suivant` y lit le dernier run de chaque
  * lot, runs lancés depuis un worktree du dépôt compris (vécu revue L1094 : un run Big-Blue D-57 écrit `repo` = `.bb-<projet>-<lot>`).
  */
-export function runsDuDepot(dossier, repo) {
-  const principal = depotPrincipal(repo), ici = reel(repo), reels = new Map(), memes = new Map();
-  // Seconde revue L1094 : le dossier parent porte les états de tous les projets (1 234 le 12-12) et chacun est jugé ici. Un chemin n'est résolu
-  // qu'une fois, et git n'est interrogé que pour un `repo` qui peut être un worktree (son `.git` est un fichier, ou manque : sous-dossier) —
-  // un dossier dont `.git` est un dossier est son propre dépôt principal, donc un autre dépôt.
-  const vrai = (p) => {
-    if (!reels.has(p)) reels.set(p, reel(p));
-    return reels.get(p);
-  };
-  const gitEstUnDossier = (r) => { try { return statSync(join(r, '.git')).isDirectory(); } catch { return false; } };
-  const duDepot = (r) => r === ici || r === principal || (existsSync(r) && !gitEstUnDossier(r) && depotPrincipal(r) === principal);
-  const memeDepot = (e) => {
-    if (typeof e.repo !== 'string') return false;
-    if (typeof e.depot === 'string') return vrai(e.depot) === principal;
-    const r = vrai(e.repo);
-    if (!memes.has(r)) memes.set(r, duDepot(r));
-    return memes.get(r);
-  };
-  const commun = dossierCommun(repo), notes = commun ? lignesRegistre(join(commun, REGISTRE)) : [];
-  const dossiers = [...new Set([reel(dossier), ...[principal, ...arbres(repo)].map((a) => reel(join(dirname(a), '.cadence-run'))), ...notes.map(reel)])];
-  const parId = new Map();
-  for (const d of dossiers.filter((x) => existsSync(x))) {
-    for (const f of readdirSync(d).filter((x) => x.endsWith('.json'))) {
-      let e;
-      try { e = JSON.parse(readFileSync(join(d, f), 'utf8')); } catch { continue; }
-      if (e && typeof e.id === 'string' && !parId.has(e.id) && memeDepot(e)) parId.set(e.id, e);
-    }
-  }
-  return [...parId.values()];
-}
+export const runsDuDepot = (dossier, repo) => etatsDesDepots([repo], [dossier]).map((x) => x.etat).filter((e) => typeof e.id === 'string');
 
 /** L'historique du plan (`prior_reviews`, `prior_ux`) : une entrée sans verdict textuel est écartée, une valeur qui n'est pas une liste vaut aucune. */
 const liste = (v) => (Array.isArray(v) ? v.filter((x) => typeof x?.verdict === 'string') : []);

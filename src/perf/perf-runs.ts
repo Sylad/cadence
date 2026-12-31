@@ -6,7 +6,8 @@ import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import type { Journal, JournalPass, JournalStep } from '../corrections/corrections.js';
 import type { PriceGrid } from './perf-config.js';
 import type { Lot } from '../plan/plan.js';
-import { runsDuDepot } from '../../scripts/runs-du-lot.mjs';
+import { realPath } from '../registre/registry.js';
+import { dossiersDesRuns, lecteurPrincipal, runsDuDepot } from '../../scripts/runs-du-lot.mjs';
 
 /** Ce que perf lit d'un état de run (sous-ensemble de `Etat`, v2/src/run/run.ts). */
 interface RunState {
@@ -91,9 +92,9 @@ const IMPLEMENTED = new Set(['integre', 'porte-rouge', 'conflit', 'sans-porte', 
 /** Un run abandonné (L1188) n'a rien rendu au lead : comme avant sa clôture (en-cours, attente, quota), il ne compte pas. */
 const statusOf = (s: RunState): string | null => STATUS[s.etat] ?? (s.clos && !s.clos.abandon ? 'handed-back' : null);
 
-/** Les dossiers `.cadence-run` où les runs des projets de `parent` écrivent leur état : celui du dossier parent de chaque dépôt (`dossierRuns`, run.ts). */
+/** Les dossiers `.cadence-run` où les runs des projets de `parent` écrivent leur état : celui du dossier parent de chaque dépôt (`dossierRuns`, run.ts) et de ses worktrees (L1139). */
 function runDirs(parent: string, projects: string[]): string[] {
-  return [...new Set([join(parent, '.cadence-run'), ...projects.map((p) => join(dirname(join(parent, p)), '.cadence-run'))])].filter((d) => existsSync(d));
+  return [...new Set([join(parent, '.cadence-run'), ...projects.flatMap((p) => dossiersDesRuns(join(parent, p)))].filter((d) => existsSync(d)).map(realPath))];
 }
 
 /** Un état de run lisible, ou null (JSON illisible, champs attendus absents). */
@@ -125,13 +126,14 @@ function projectOf(parent: string, repo: string): string | null {
  * Un même run (son id) lu dans deux fichiers (une copie de l'état) compte une fois : le fichier écrit en dernier, qui porte sa fin (L820).
  */
 export function readRunStates(parent: string, projects: string[]): ProjectRun[] {
-  const known = new Set(projects);
+  const known = new Set(projects), principal = lecteurPrincipal();
   const byId = new Map<string, { run: ProjectRun; written: number }>();
   for (const dir of runDirs(parent, projects)) for (const file of readdirSync(dir).sort().filter((f) => f.endsWith('.json'))) {
     const path = join(dir, file);
     const s = readState(path);
-    const project = s && projectOf(parent, s.repo);
-    if (!s || project === null || !known.has(project)) continue;
+    // L1139 : le projet du dépôt principal ; le dossier de lancement seulement quand c'est lui le projet demandé
+    const project = s && [projectOf(realPath(parent), principal(s) ?? s.repo), projectOf(parent, s.repo)].find((p) => p !== null && known.has(p));
+    if (!s || typeof project !== 'string') continue;
     const written = statSync(path).mtimeMs;
     if ((byId.get(s.id)?.written ?? -Infinity) >= written) continue;
     byId.set(s.id, { run: { ...s, project, ...(s.clos ? {} : { fin: new Date(written).toISOString() }) }, written });

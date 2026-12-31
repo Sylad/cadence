@@ -227,8 +227,8 @@
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "Sans objet : aucune décision du lead ne manque."
+        "fait": true,
+        "preuve": ".cadence/carte.md:1294"
       }
     },
     {
@@ -239,8 +239,8 @@
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
       "rendu": {
-        "fait": false,
-        "raison": "Sans objet : aucune décision du lead ne manque, donc pas de ligne DÉCISION-LEAD."
+        "fait": true,
+        "preuve": ".cadence/carte.md:1294"
       }
     },
     {

@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { readLeadSalon, tourSettingsLines } from '../src/lead/lead.js';
 import { TOUR_COURT_MAX, tourCourt } from '../src/lead/salon.js';
+import { passage } from '../src/lead/moteur.js';
+import { lireEtat, lireJournal } from '../src/lead/moteur-etat.js';
 import { validateConfig } from '../src/config/config-set.js';
 import { tempDir } from './helpers.js';
 
@@ -35,10 +37,10 @@ const ev = (i: number, type: string, extra: Record<string, unknown> = {}) =>
   JSON.stringify({ a: `2026-12-12T${String(10 + Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}:00Z`, type, ...extra });
 
 /** Le journal et l'état du moteur sous `home`. */
-function moteur(home: string, lignes: string[], questions: string[] = []): void {
+function moteur(home: string, lignes: string[], questions: string[] = [], demandeurs?: Record<string, { machine: string; run?: string; cause: string }[]>): void {
   mkdirSync(join(home, 'moteur'), { recursive: true });
   writeFileSync(join(home, 'moteur', 'journal.jsonl'), `${lignes.join('\n')}\n`);
-  writeFileSync(join(home, 'moteur', 'etat.json'), JSON.stringify({ lances: [], refus: {}, trous: {}, questions, oublies: [], runsIgnores: [] }));
+  writeFileSync(join(home, 'moteur', 'etat.json'), JSON.stringify({ lances: [], refus: {}, trous: {}, questions, oublies: [], runsIgnores: [], ...(demandeurs ? { demandeurs } : {}) }));
 }
 
 describe('lead.salon (L1167/t1)', () => {
@@ -142,12 +144,78 @@ describe('cadence lead tour --court (L1167/t1)', () => {
     const lot = (id: string, statut: string) => `  - { id: ${id}, title: x, status: ${statut}${statut === 'done' ? ', finished: 2026-12-11' : ''} }\n`;
     writeFileSync(join(dir, 'beta', '.cadence', 'raf.yaml'), `lots:\n${lot('B1', 'done')}${lot('B2', 'doing')}${lot('B3', 'done')}`);
     const q = (l: string, cause: string) => ev(1, 'question', { machine: 'dark', projet: 'beta', lot: l, cause });
-    moteur(home, [q('B1', 'quel port ?'), q('B2', 'quel nom ?'), q('B3', 'lancement refusé 2 fois : lot sauté')], ['question:beta:B1', 'question:beta:B2', 'refus:beta:B3']);
+    // l'état tel qu'un passage l'écrit depuis L1138 : les runs qui posent la question, avec leur machine
+    const qui = { 'question:beta:B1': [{ machine: 'dark', run: 'r1', cause: 'quel port ?' }], 'question:beta:B2': [{ machine: 'dark', run: 'r2', cause: 'quel nom ?' }] };
+    moteur(home, [q('B1', 'quel port ?'), q('B2', 'quel nom ?'), q('B3', 'lancement refusé 2 fois : lot sauté')], ['question:beta:B1', 'question:beta:B2', 'refus:beta:B3'], qui);
     expect((await cad(dir, home, 'lead', 'tour', '--court')).out.filter((l) => l.startsWith('question'))).toEqual([
       'question beta:B2 (moteur) : quel nom ?',
       'question beta:B3 (moteur) : lancement refusé 2 fois : lot sauté',
       'question périmée : lot clos, beta:B1 (moteur) — run à clore sur dark (cadence run --liste, puis --clore <id>)',
     ]);
+  });
+
+  // L1138 (revue du 31-12, cas voisin) : la forme des runs est celle du relevé du 30-12 de la fiche du lot (run cadence-20261211191457-1096015,
+  // lot L1126, en attente alors que le lot est done au plan), vus par la commande `etat` de deux machines (sortie JSON de docs/moteur.md).
+  describe('L1138 — la machine où clore le run d’une question du moteur est celle du run qui la pose maintenant', () => {
+    const PLAN_CLOS = 'lots:\n  - { id: L1126, title: x, status: done, finished: 2026-12-11 }\n';
+    const PLAN_OUVERT = 'lots:\n  - { id: L1126, title: x, status: doing }\n';
+    const run1126 = (id: string, question: string) => ({ id, projet: 'cadence', lot: 'L1126', question });
+
+    /** Un salon à deux machines `a` et `b` dont `etat` lit un fichier ; `passe` écrit ce que chacune montre puis joue un vrai passage du moteur. */
+    function deuxMachines(plan: string) {
+      const machines = ['a', 'b'].map((id) => `    - { id: ${id}, lancer: 'true', etat: 'cat ${id}.json' }\n`).join('');
+      const { dir, home } = salon(`lead:\n  salon: on\nmoteur:\n  revues: 0\n  machines:\n${machines}`);
+      mkdirSync(join(dir, 'cadence', '.cadence'), { recursive: true });
+      writeFileSync(join(dir, 'cadence', '.cadence', 'raf.yaml'), plan);
+      const passe = (a: unknown[], b: unknown[]): string[] => {
+        writeFileSync(join(dir, 'a.json'), JSON.stringify({ runs: a }));
+        writeFileSync(join(dir, 'b.json'), JSON.stringify({ runs: b }));
+        return passage(dir, '2026-12-12', { env: {}, home, now: NOW, horloge: () => NOW }).filter((l) => l.startsWith('? '));
+      };
+      const tour = async () => (await cad(dir, home, 'lead', 'tour', '--court')).out.filter((l) => l.startsWith('question'));
+      return { dir, home, passe, tour };
+    }
+    const PERIMEE = (ou: string) => `question périmée : lot clos, cadence:L1126 (moteur) — run à clore sur ${ou} (cadence run --liste, puis --clore <id>)`;
+
+    it('le run en question sur a est remplacé entre deux passages par un autre du même lot sur b : le tour dit b, et la question du 2e run est signalée', async () => {
+      const { home, passe, tour } = deuxMachines(PLAN_CLOS);
+      expect(passe([run1126('cadence-20261211191457-1096015', 'Quel port ?')], [])).toEqual(['? cadence:L1126 sur a : Quel port ?']);
+      expect(await tour()).toEqual([PERIMEE('a')]);
+      // le lead a clos le run sur a ; un autre run du même lot pose sa question sur b avant le passage suivant
+      expect(passe([], [run1126('cadence-20261212101500-22', 'Quel nom ?')])).toEqual(['? cadence:L1126 sur b : Quel nom ?']);
+      expect(await tour()).toEqual([PERIMEE('b')]);
+      expect(lireEtat(home).demandeurs).toEqual({ 'question:cadence:L1126': [{ machine: 'b', run: 'cadence-20261212101500-22', cause: 'Quel nom ?' }] });
+      // le même run revu au passage suivant : rien n'est signalé de nouveau
+      expect(passe([], [run1126('cadence-20261212101500-22', 'Quel nom ?')])).toEqual([]);
+      expect(lireJournal(home).filter((e) => e.type === 'question').map((e) => e.machine)).toEqual(['a', 'b']);
+      // le run de b clos à son tour : la question quitte le tour et l'état
+      expect(passe([], [])).toEqual([]);
+      expect(await tour()).toEqual([]);
+      expect(lireEtat(home).demandeurs).toBeUndefined();
+    });
+
+    it('deux runs du lot en question en même temps sur a et b : les deux machines sont dites ; l’un clos, il ne reste que l’autre', async () => {
+      const { passe, tour } = deuxMachines(PLAN_CLOS);
+      expect(passe([run1126('ra', 'Quel port ?')], [run1126('rb', 'Quel nom ?')])).toEqual(['? cadence:L1126 sur a : Quel port ?']);
+      expect(await tour()).toEqual([PERIMEE('a, b')]);
+      expect(passe([], [run1126('rb', 'Quel nom ?')])).toEqual([]);
+      expect(await tour()).toEqual([PERIMEE('b')]);
+    });
+
+    it('lot ouvert : la question montrée est celle du run qui la pose maintenant, pas celle du premier run du journal', async () => {
+      const { passe, tour } = deuxMachines(PLAN_OUVERT);
+      passe([run1126('ra', 'Quel port ?')], []);
+      passe([], [run1126('rb', 'Quel nom ?')]);
+      expect(await tour()).toEqual(['question cadence:L1126 (moteur) : Quel nom ?']);
+    });
+
+    it('état écrit avant L1138 (sans demandeurs) : la machine n’est pas devinée d’après le journal ; le passage suivant l’écrit sans re-signaler la question', async () => {
+      const { home, passe, tour } = deuxMachines(PLAN_CLOS);
+      moteur(home, [ev(1, 'question', { machine: 'a', projet: 'cadence', lot: 'L1126', cause: 'Quel port ?' })], ['question:cadence:L1126']);
+      expect(await tour()).toEqual([PERIMEE('sa machine')]);
+      expect(passe([], [run1126('rb', 'Quel nom ?')])).toEqual([]);
+      expect(await tour()).toEqual([PERIMEE('b')]);
+    });
   });
 
   it('questions des runs (machine et moteur, une fois chacune), lignes « au lead » du moteur non dites lues, 30 lignes au plus ; seul --lu avance', async () => {

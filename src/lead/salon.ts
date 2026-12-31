@@ -3,7 +3,7 @@
 // du moteur (L1081) que le lead n'a pas dites lues (`--lu <rang>`), et les créneaux — rien d'autre. Le tour complet reste `cadence lead tour`.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
-import { cleLot, lireEtat, lireJournal, moteurConnu } from './moteur-etat.js';
+import { cleLot, lireEtat, lireJournal, moteurConnu, type Demandeur } from './moteur-etat.js';
 import { closAuPlan } from '../../scripts/lot-du-plan.mjs';
 import { lecteurDePlans, type LotsDuPlan } from '../salle/salle-tranche.js';
 import type { RunSalle } from '../salle/salle-types.js';
@@ -113,11 +113,16 @@ function questionDuRun(q: Questions, r: RunSalle, parent: string, clos: string |
   else q.ouvertes.push(`question ${lotDe(r)} (run ${r.id}, ${r.raison})${r.question ? ` : ${r.question}` : ''} — ${geste(r, parent)}`);
 }
 
-/** La ligne d'une question que le moteur a relevée : son run se clôt sur sa machine. */
-function questionDuMoteur(q: Questions, lot: string, e: Evenement | undefined, clos: string | null): void {
-  const ou = `run à clore sur ${e?.machine ?? 'sa machine'} (cadence run --liste, puis --clore <id>)`;
+/**
+ * La ligne d'une question que le moteur a relevée : son run se clôt sur sa machine. `qui` : les runs qui la posent au dernier passage (champ
+ * `demandeurs` de l'état, L1138) — le journal garde la machine du premier run qui l'a posée, pas celle du run à clore ; sans ce champ (état
+ * écrit avant L1138, refus de lancement), la machine n'est pas connue et la ligne le dit.
+ */
+function questionDuMoteur(q: Questions, lot: string, e: Evenement | undefined, qui: Demandeur[], clos: string | null): void {
+  const machines = [...new Set(qui.map((d) => d.machine))].join(', ');
+  const ou = `run à clore sur ${machines || 'sa machine'} (cadence run --liste, puis --clore <id>)`;
   if (clos) q.perimees.push(`question périmée : ${clos}, ${lot} (moteur) — ${ou}`);
-  else q.ouvertes.push(`question ${lot} (moteur) : ${e?.cause ?? 'question en attente'}`);
+  else q.ouvertes.push(`question ${lot} (moteur) : ${qui.at(-1)?.cause ?? e?.cause ?? 'question en attente'}`);
 }
 
 /**
@@ -134,12 +139,13 @@ export function questionsEnAttente(runs: RunSalle[], home: string | null, parent
   }
   if (home === null || !moteurConnu(home)) return q;
   const journal = lireJournal(home);
-  for (const cle of lireEtat(home).questions) {
+  const etat = lireEtat(home);
+  for (const cle of etat.questions) {
     const lot = cle.slice(cle.indexOf(':') + 1);
     if (vus.has(lot)) continue;
     vus.add(lot);
     const e = evenementQuestion(journal, cle);
-    questionDuMoteur(q, lot, e, cle.startsWith('question:') ? closDans(lire, depotDe(projets, e?.projet), e?.lot) : null);
+    questionDuMoteur(q, lot, e, etat.demandeurs?.[cle] ?? [], cle.startsWith('question:') ? closDans(lire, depotDe(projets, e?.projet), e?.lot) : null);
   }
   return q;
 }

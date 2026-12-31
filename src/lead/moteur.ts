@@ -22,8 +22,9 @@ import { gitRoot } from '../git.js';
 import { dirname, resolve } from 'node:path';
 import {
   cleLot, ecrireEtat, journaliser, lireEtat, lireJournal, minutesEntre, moteurConnu, porteurIci, prendreVerrou,
-  type EtatMoteur, type Lance, type Saute, type Trou,
+  type Demandeur, type EtatMoteur, type Lance, type Saute, type Trou,
 } from './moteur-etat.js';
+import { noterQuestion, question } from './moteur-questions.js';
 
 /** Pourquoi le moteur ne tire jamais ce lot (pur), ou null : lot de banc, travail dans un autre dépôt. */
 export function horsMoteur(lot: Pick<Lot, 'title' | 'uses' | 'repos'>): string | null {
@@ -95,14 +96,6 @@ function ecarte(p: Passage, m: MachineMoteur, projet: string, lot: Lot): boolean
   return true;
 }
 
-/** Signale une question au lead une seule fois (journal et sortie). */
-function question(p: Passage, cle: string, ev: { projet: string; lot?: string; machine?: string; cause: string }): void {
-  if (p.etat.questions.includes(cle)) return;
-  p.etat.questions.push(cle);
-  journaliser(p.home, { a: iso(p.now), type: 'question', ...ev });
-  p.lignes.push(`? ${ev.projet}${ev.lot ? `:${ev.lot}` : ''}${ev.machine ? ` sur ${ev.machine}` : ''} : ${ev.cause}`);
-}
-
 /** Lit l'état de chaque machine, une fois par passage. */
 function lireMachines(p: Passage): Map<string, EtatMachine> {
   const projets = projetsParRacine(p.entries);
@@ -111,7 +104,7 @@ function lireMachines(p: Passage): Map<string, EtatMachine> {
 
 
 /** Un run vu sur `machine` : il compte au plafond de son dépôt (L1096), son lot n'est pas tiré, sa question est signalée une fois ; rend la clé de sa question. */
-function noterRun(p: Passage, machine: string, r: RunVu): string | null {
+function noterRun(p: Passage, machine: string, r: RunVu, avant: Record<string, Demandeur[]>): string | null {
   // un run fini dont le lead a oublié le lot ne le retient plus (reconnu par son id)
   if (r.fini && r.id && p.etat.runsIgnores.includes(r.id)) return null;
   if (r.lot) {
@@ -121,20 +114,20 @@ function noterRun(p: Passage, machine: string, r: RunVu): string | null {
   if (r.fini) return null;
   const quoi = `run ${r.lot ? `${r.lot} ` : ''}en cours sur ${machine}${r.id ? ` (${r.id})` : ''}`;
   ajouterRun(p.ailleurs, r.projet, { ...(r.lot ? { lot: r.lot } : {}), ...(r.id ? { id: r.id } : {}), machine, quoi });
-  if (!r.question) return null;
-  const cle = `question:${cleLot(r.projet, r.lot ?? '')}`;
-  question(p, cle, { projet: r.projet, ...(r.lot ? { lot: r.lot } : {}), machine, cause: r.question });
-  return cle;
+  return r.question ? noterQuestion(p, machine, r, r.question, avant) : null;
 }
 
 /** Les runs vus sur les machines, puis les lots lancés par le moteur que leur machine ne montre pas encore : chacun compte dans son dépôt une fois. */
 function noterRuns(p: Passage, vues: Map<string, EtatMachine>): void {
   const questions = new Set<string>();
   ignorerOublies(p, vues);
+  // les runs qui posent une question sont relus à chaque passage : l'état dit ceux de maintenant (L1138)
+  const avant = p.etat.demandeurs ?? {};
+  delete p.etat.demandeurs;
   for (const [machine, v] of vues) {
     if ('erreur' in v) continue;
     for (const r of v.runs) {
-      const q = noterRun(p, machine, r);
+      const q = noterRun(p, machine, r, avant);
       if (q) questions.add(q);
     }
   }

@@ -59,7 +59,7 @@ export function tourQuotaLine(env: NodeJS.ProcessEnv, now: number): string {
   return parts.join(' · ');
 }
 
-interface RunState { id?: string; repo?: string; etat?: string; quota?: Partial<Quota>; verrou?: string }
+interface RunState { id?: string; repo?: string; etat?: string; quota?: Partial<Quota>; verrou?: string; clos?: unknown }
 
 /** Le pid du processus vivant qui attend le run (verrou `<run>.verrou` qu'écrit v2/src/run/run.ts), ou null. */
 function waitingPid(lockFile: string | undefined): number | null {
@@ -102,7 +102,7 @@ function quotaRunLine(e: RunState): string {
 export function tourQuotaRunLines(roots: string[]): string[] {
   const wanted = new Set(roots);
   return [...new Set(roots.map((r) => join(dirname(r), '.cadence-run')))].flatMap(runStates)
-    .filter((e) => e?.etat === 'quota' && !!e.repo && wanted.has(e.repo)).map(quotaRunLine);
+    .filter((e) => e?.etat === 'quota' && !e.clos && !!e.repo && wanted.has(e.repo)).map(quotaRunLine); // L1138 : `clos` garde l'ancien état
 }
 
 /** Les lignes du quota dans le tour : la jauge hebdo, puis les runs en quota. La jauge se lit dans le CADENCE_HOME de l'appel, sinon celui du processus. */

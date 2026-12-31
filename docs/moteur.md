@@ -123,7 +123,8 @@ checked; with probes that fail, nothing is launched and it is a hole (`chaleur i
    never relaunched. Since L1096 a run no longer holds its repository alone: another lot of it is launched beside it, the repositories
    where nothing runs first, until `parDepot` runs (2) are counted there — local runs, delegated runs seen on every machine, lots just
    launched and unsure ones (a run kept from an unreadable machine), each run once (same id; without id, same lot on the same machine).
-   A run with no lot in a repository stops any lot of it in progress from being resumed (it may be that lot's run). Each `question` is printed once: `? proj:L12 sur dark : quel port ?`.
+   A run with no lot in a repository stops any lot of it in progress from being resumed (it may be that lot's run). Each `question` is printed once: `? proj:L12 sur dark : quel port ?`;
+   when another run of the same lot asks at a later pass (other id or other machine), its question is printed too (L1138).
 3. A lot the engine launched is tied to the id of the run its machine shows for it. It is **finished** when that run shows
    `fini`, or when the machine no longer shows it (after `grace`): `FINI proj:L12 sur dark (run 20261207-0812-ab12), lancé à …`,
    then `recuperer`. A lot never shown running (a run shorter than the interval between two passes, a `douteux` launch) is finished
@@ -144,7 +145,8 @@ checked; with probes that fail, nothing is launched and it is a hole (`chaleur i
    big) ; beta (plan illisible : …)`. A free place left by refusals, an unreadable `etat` or unknown heat is a hole too; past
    `signal` minutes it is reported once: `⚠ trou de 11 min sur dark (place libre, heure ouverte, sans raison valable) : …`.
 
-The state (`CADENCE_HOME/moteur/etat.json`: lots launched, refusals, open holes, questions already reported) and the journal
+The state (`CADENCE_HOME/moteur/etat.json`: lots launched, refusals, open holes, questions already reported and, under `demandeurs`, the runs
+asking each of them at the last pass, with their machine, L1138) and the journal
 (`CADENCE_HOME/moteur/journal.jsonl`: `lance`, `refus`, `douteux`, `fini` and `recupere` with the run's id, `question`, `quota` when a
 [quota wall](#quota-wall-l1250-issue-95) appears, and for each hole
 `ouverture`, `signal` and `trou` once closed, with its start, cause, minutes and `sautes`, the skipped projects and their cause) are

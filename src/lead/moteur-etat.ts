@@ -84,6 +84,13 @@ export interface Trou {
   signale?: boolean;
 }
 
+/** Un run qui pose une question au lead, tel que sa machine le montre au dernier passage. */
+export interface Demandeur {
+  machine: string;
+  run?: string;
+  cause: string;
+}
+
 export interface EtatMoteur {
   lances: Lance[];
   /** `projet:lot` → lancements refusés ; à 2, le lot est sauté. */
@@ -92,6 +99,11 @@ export interface EtatMoteur {
   trous: Record<string, Trou>;
   /** Les questions déjà signalées (`projet:lot`), pour ne les dire qu'une fois. */
   questions: string[];
+  /**
+   * L1138 : pour chaque clé `question:projet:lot`, les runs qui la posent au dernier passage (machine, id, texte), réécrits à chaque passage.
+   * C'est là que le tour lit où clore le run, jamais dans le journal : celui-ci garde la machine du premier run qui a posé la question.
+   */
+  demandeurs?: Record<string, Demandeur[]>;
   /** Lots oubliés (`projet:lot`) dont les runs finis restent à ignorer au prochain passage (leur id passe dans `runsIgnores`). */
   oublies: string[];
   /** Ids de runs finis qui ne retiennent plus leur lot (oublié par le lead) : le moteur peut le tirer de nouveau. */
@@ -144,6 +156,7 @@ export function lireEtat(home: string): EtatMoteur {
       lances: e.lances ?? [], refus: e.refus ?? {}, trous: e.trous ?? {}, questions: e.questions ?? [],
       oublies: e.oublies ?? [], runsIgnores: e.runsIgnores ?? [],
       ...(typeof e.quota === 'string' ? { quota: e.quota } : {}), ...(Array.isArray(e.reprises) && e.reprises.length ? { reprises: e.reprises } : {}),
+      ...(e.demandeurs && typeof e.demandeurs === 'object' && !Array.isArray(e.demandeurs) ? { demandeurs: e.demandeurs } : {}),
     };
   } catch {
     return vide;

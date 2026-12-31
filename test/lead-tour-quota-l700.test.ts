@@ -72,6 +72,16 @@ describe('lead tour — runs en quota (L700)', () => {
       expect(l).toMatch(new RegExp(`^run en quota : cadence r${i + 1} · limite hebdo · attente arrêtée \\(aucun processus n'attend ; reprise prévue \\d{4}-11-12 \\d\\d:\\d\\d\\) · reprendre : cadence run --reponse r${i + 1} "reprends"$`));
     }
   });
+  // L1138 (second avis Codex, défaut 2) : `clos` garde l'ancien `etat` du run. La forme est celle qu'écrit `cadence run --clore <id> --abandon`
+  // (v2/src/run/clore.ts : clos.date, clos.abandon) sur un run en quota ; sa reprise est refusée (refusReponseClos), le tour ne la conseille plus.
+  it('L1138 : un run en quota clos (abandonné par --clore --abandon) n\'est plus dit « en quota » et sa reprise n\'est plus conseillée', () => {
+    const quota = { limite: 'hebdo', reprise: '2026-11-12T08:00:00.000Z' };
+    const { repo } = runs({ id: 'r1', etat: 'quota', quota, clos: { date: '2026-11-11', abandon: 'refait' } }, { id: 'r2', etat: 'quota', quota });
+    const lines = tourQuotaRunLines([repo]);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('cadence run --reponse r2 "reprends"');
+    expect(lines.join('\n')).not.toContain('r1');
+  });
   it('un run d\'un autre dépôt du même dossier n\'est pas compté deux fois ; pas de .cadence-run : rien', () => {
     const { repo, parent } = runs({ id: 'r1', etat: 'quota', quota: { limite: 'hebdo', reprise: null } });
     expect(tourQuotaRunLines([repo, join(parent, 'autre')])).toHaveLength(1);

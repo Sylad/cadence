@@ -44,3 +44,4 @@
 - `.cadence/moteur-places.json` contient les décisions du moteur, ses capacités et occupations figurent dans `.cadence/places-releve.tsv`. (L1329, 2026-12-31)
 - Le lecteur SARIF accepte directement `ruleId`, y compris `total` et `lignes`, que le cliquet interprète désormais comme des suffixes de mesure. (L1330, 2026-12-31)
 - Le moteur conserve les refus par clé projet:lot, sans chemin absolu du dépôt, contrairement aux lancements. (L1303, 2026-12-31)
+- `runGate` joue toutes les parties séquentiellement, chacune avec son propre délai, même après une partie rouge. (L1331, 2026-12-31)

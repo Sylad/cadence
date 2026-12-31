@@ -105,7 +105,7 @@ porte:
   fewer than the machine's, and the load average is the whole machine's: the free cores are then min(run's cores, machine's
   cores − load). 6 CPU of quota on 24 cores at a load of 11.5 gets the full share, 3, not the floor; the reason names both:
   `charge 11,5 sur les 24 cœurs de la machine, 6 cœurs pour ce run (quota cgroup ou affinité) : la part pleine, …`.
-  `cadence verify --gate` says a green step over 70 % of that delay before it exceeds it
+  `cadence verify --gate` says in one line a green step over 70 % of that delay
   (L1331, [deliver](deliver.md#verify---gate-replay-the-projects-gate-at-a-sha-l348)).
   The single replay of a red test gets the same number (`envRejeu`); one calculation serves every gate.
   A gate on `gate.host` computes its share from the host's cores. Cadence's own test timeouts follow the load too

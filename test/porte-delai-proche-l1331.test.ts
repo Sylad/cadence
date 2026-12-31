@@ -2,10 +2,12 @@
 // Sources des données :
 // - cas vécu : plan, lot L1331 (.cadence/raf.yaml) et sa demande (.cadence/contrats/L1331.json) : warhammer40k, 31-12, une partie de tests à 28 min pour 30 ;
 // - la porte en parties de warhammer40k : docs/specs/rejeu-porte-composee/fiche.yaml, cas C4 (« orchestrate.test de warhammer40k ») ;
+//   (la partie longue placée au frontend et la durée de l'autre partie sont des choix du test, la demande ne les donne pas) ;
 // - 1 998 s à 4 workers, 120 min de délai au plancher : docs/etudes/2026-11-25-temps-lot-prod-et-tests.md, docs/porte.md (L812/t1).
-import { afterEach, describe, expect, it } from 'vitest';
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
+import { performance } from 'node:perf_hooks';
 import { readPorteConfig } from '../src/porte/porte-config.js';
 import { readVerifyConfig } from '../src/verify/verify-config.js';
 import { verifyGate, verifyTests, type GateCtx } from '../src/verify/verify-gate.js';
@@ -144,16 +146,33 @@ describe('L1331 — une étape verte à plus de 70 % de son délai', () => {
     expect(r.signal[0]).toContain('tests (true) : durée 28 min, délai 30 min, part 93,3 %');
   });
 
-  it('la vraie horloge : 7,2 s pour un délai de 10 s → signalée ; une commande immédiate → rien ; le délai dépassé → rouge « délai dépassé », pas de signalement', async () => {
-    const [lente, vite, coupee] = await Promise.all([
-      gate(project('porte:\n  build: sleep 7.2\n'), { timeoutMs: 10_000 }),
-      gate(project('porte:\n  build: "true"\n'), { timeoutMs: 10_000 }),
-      gate(project('porte:\n  build: sleep 30\n'), { timeoutMs: 500 }),
-    ]);
-    expect(lente.code).toBe(0);
-    expect(lente.signal[0]).toMatch(/build \(sleep 7\.2\) : durée (7,[2-9]|[89](,\d)?|10) s, délai 10 s, part \d+(,\d)? %/);
-    expect([vite.code, vite.signal]).toEqual([0, []]);
-    expect([coupee.code, coupee.signal]).toEqual([1, []]);
-    expect(coupee.lines.join('\n')).toContain('délai dépassé');
-  }, 30_000);
+  it('coupée à son délai puis verte au rejeu : la ligne le dit ; un code 124 rendu avant le délai n\'est pas une coupure', async () => {
+    const npx = 'case "$*" in *a.test.ts*) echo " ✓ a.test.ts (1 test) 5ms";; *) echo " FAIL  a.test.ts > suite > cas"; exit 124;; esac';
+    const p = project(WARHAMMER);
+    const coupee = await gate(p, { env: lanceurs({ npx }), chrono: chrono(MIN, 30 * MIN, MIN) });
+    expect(coupee.code).toBe(0);
+    expect(coupee.signal[0]).toContain('durée 30 min, délai 30 min, part 100 %, coupée à son délai (L1331)');
+    const avant = await gate(p, { env: lanceurs({ npx }), chrono: chrono(MIN, 28 * MIN, MIN) });
+    expect(avant.signal[0]).toContain('part 93,3 % (L1331)');
+  });
+
+  // L1270 (D-113) : aucun temps réel jugé. L'horloge de Node avance de 28 min quand la commande a vraiment tourné (son fichier existe).
+  it('sans horloge posée par l\'appelant : celle de Node (performance.now) est lue avant et après la commande', async () => {
+    const temoin = join(tempDir(), 'jouee');
+    const p = project(`porte:\n  build: touch ${temoin}\n`);
+    const horloge = vi.spyOn(performance, 'now').mockImplementation(() => (existsSync(temoin) ? 28 * MIN : 0));
+    try {
+      const r = await gate(p);
+      expect(r.code).toBe(0);
+      expect(r.signal[0]).toContain('durée 28 min, délai 30 min, part 93,3 %');
+    } finally {
+      horloge.mockRestore();
+    }
+  });
+
+  it('délai vraiment dépassé : étape rouge « délai dépassé », pas de signalement', async () => {
+    const r = await gate(project('porte:\n  build: sleep 30\n'), { timeoutMs: 500 });
+    expect([r.code, r.signal]).toEqual([1, []]);
+    expect(r.lines.join('\n')).toContain('délai dépassé');
+  });
 });

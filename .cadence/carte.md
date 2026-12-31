@@ -1095,8 +1095,9 @@
 
 ## verify --gate : étape verte à plus de 70 % de son délai (L1331)
 
-- Écran : juste avant le verdict, une ligne par étape verte : `verify --gate <sha> : étape verte à plus de 70 % de son délai — tests (frontend : npx vitest run) : durée 28 min, délai 30 min, part 93,3 % (L1331)`. À 70 % ou moins : rien ; code de sortie inchangé.
-- Décisions : `chronometrer` (src/verify/verify-gate-delai.ts) joint à chaque commande son temps (horloge monotone, L1127) et SON délai (allongé sous charge en local, 30 min sur l'hôte) ; en parties, chaque partie se compare au sien ; les rejeux seuls ne comptent pas ; une étape rouge n'est jamais signalée. La porte de `cadence run` n'est pas concernée. Tests : test/porte-delai-proche-l1331.test.ts.
+- Écran : après les étapes et avant le verdict, une ligne par étape verte : `verify --gate <sha> : étape verte à plus de 70 % de son délai — tests (frontend : npx vitest run) : durée 28 min, délai 30 min, part 93,3 % (L1331)`. À 70 % ou moins : rien ; code de sortie inchangé.
+- Décisions : `chronometrer` (src/verify/verify-gate-delai.ts) joint à chaque commande son temps (horloge monotone, L1127) et SON délai (allongé sous charge en local, 30 min sur l'hôte) ; en parties, chaque partie se compare au sien ; les rejeux seuls ne comptent pas ; une étape rouge n'est jamais signalée ; une commande coupée à son délai (code 124, durée ≥ délai) puis verte au rejeu le dit (« coupée à son délai »). La porte de `cadence run` n'est pas concernée. Tests : test/porte-delai-proche-l1331.test.ts.
+- Relecture du lot (une seule, sous-agent neuf, demande et diff seuls, tests ciblés seulement, une commande par défaut) : 4 défauts, 3 corrigés (test jugeant un temps réel, coupure au délai non dite, « juste avant le verdict » faux au rouge). Laissé, plus ancien que le lot : une partie tuée à son délai (code 124) dont la sortie nomme un rouge vert au rejeu rend la porte verte, alors que la suite n'est pas allée au bout (`replayableStep`, src/verify/verify-gate.ts).
 
 ## cadence release gèle le projet (L1112, revue du 17-12)
 

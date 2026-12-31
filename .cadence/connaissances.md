@@ -1,5 +1,4 @@
 # Connaissances du projet
-- une panne du juge peut laisser `error` nul et sa cause dans `graders[].explanation`. (L1287, 2026-12-30)
 - Le paquet jetable remplace désormais la veille d’horloge indépendamment de `vi.unmock` dans le processus Vitest. (L1301, 2026-12-30)
 - tests.yml se déclenche aussi sur diag/**, où son succès ne garantit pas celui de main. (L1305, 2026-12-30)
 - `sdSaisies` lit la valeur technique vide d’un bouton combobox et le texte d’une option, qui peut différer de son libellé affiché. (L1314, 2026-12-30)
@@ -43,3 +42,4 @@
 - dans `verify --gate`, `sh` transforme un signal reçu directement par le processus en code 1, ce qui le rend invisible à `gateCoupee`. (L1345, 2026-12-31)
 - Le test L768 vérifie que `overflow` reste sans effet, mais ne détecte pas la promesse contraire ajoutée dans la documentation. (L1351, 2026-12-31)
 - `test/moteur-quota-l1250.test.ts:511` (« cadence run tué (SIGKILL) ») a rougi joué avec 16 autres fichiers, puis passé seul (25 sur 25) : le rejouer seul avant d'accuser un lot. (L1303, 2026-12-31)
+- `test/plan-reel.ts` fournit déjà `lotsDuPlanReel()` pour lire ensemble les lots actifs et archivés. (L1344, 2026-12-31)

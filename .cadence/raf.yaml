@@ -7426,9 +7426,12 @@ lots:
     finished: 2026-12-31
   - id: L1151
     title: "Moteur (moteur-etat.ts:176-181) : le verrou de passage est écrit d'un coup (fichier temporaire puis rename, ou O_EXCL avec contenu) ; un passage qui lit un verrou vide ne le supprime plus — hors périmètre de la revue L1049 du 11-12 20 h 37"
-    status: todo
+    status: done
     estimate: 0.1
     created: 2026-12-11
+    review: { date: 2026-12-31, verdict: "conforme : relu avec L1303, qui le porte (4da1d80a06a52f2e5c01f937e63c6f82436d248c, .cadence/revues/cadence-L1303.md)", commit: 8d81f4edd03a70a9d2226efbc057e1e089b16d30, time: "19:25", instant: "2026-12-31T18:25:46.183Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1152
     title: "Salle : une ligne datée dans le futur (ligne de date mal tapée) ne reste plus en tête du fil — salle-sources.ts:267 et salle-serveur.ts:80 bornent aussi l'avenir (tolérance de quelques minutes d'horloge) ; hors périmètre de la revue L1126 du 11-12 20 h 39"
     status: todo
@@ -7570,14 +7573,20 @@ lots:
     finished: 2026-12-13
   - id: L1168
     title: "moteur : une machine injoignable (ssh coupé) ne doit pas écarter les lots — aujourd'hui chaque passage y lance N lots qui sortent en 255, prennent chacun un refus, atteignent REFUS_MAX = 2 après deux périodes de grâce et ne reviennent qu'avec cadence moteur oublier (moteur.ts:74, :332-346, docs/moteur.md:86-90). Attendu : un 255 de ssh met la MACHINE en pause (un lancement d'essai par période), sans refus compté aux lots. Hors périmètre de la revue L1073 du 12-12 (~/projects/developpeur/.cadence/revues/cadence-L1073.md). Mesure : test d'une machine à 3 places en 255 pendant 3 périodes → 0 lot écarté, 1 essai par période."
-    status: todo
+    status: done
     estimate: 0.25
     created: 2026-12-12
+    review: { date: 2026-12-31, verdict: "conforme : relu avec L1303, qui le porte (4da1d80a06a52f2e5c01f937e63c6f82436d248c, .cadence/revues/cadence-L1303.md)", commit: 8298280942bc40868e2f2f108306033c6cba8a51, time: "19:25", instant: "2026-12-31T18:25:49.228Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1169
     title: "moteur-suivi : un passage coupé laisse un état rejoué — coupé pendant recuperer, le passage suivant rejoue FINI et la récupération (moteur-suivi.ts:72-77) ; mort entre reprendreLancements et l'écriture de l'état, le lot reste « en lancement » sur disque et « douteux » est journalisé deux fois (moteur-suivi.ts:107-115). Hors périmètre de la revue L1049 du 12-12 (~/projects/developpeur/.cadence/revues/cadence-L1049.md). Mesure : test qui coupe le passage à chacun des deux points et voit un seul FINI et un seul douteux."
-    status: todo
+    status: done
     estimate: 0.25
     created: 2026-12-12
+    review: { date: 2026-12-31, verdict: "conforme : relu avec L1303, qui le porte (4da1d80a06a52f2e5c01f937e63c6f82436d248c, .cadence/revues/cadence-L1303.md)", commit: 6a4318e0d36bd6f1e080584e3b999cd85d3ef1b3, time: "19:25", instant: "2026-12-31T18:25:52.353Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1170
     title: "banc-code-review : un échec du juge (réseau coupé) efface un avis valable — chemin size > 1 de banc-code-review.mjs:249 : chaque échec retire un avis déjà gardé, jusqu'à ce qu'un seul modèle juge reste (ex. 3 avis perdus sur 6). Attendu : un échec du juge laisse les avis gardés intacts et se compte à part. Hors périmètre de la revue L1091 du 12-12 (~/projects/developpeur/.cadence/revues/cadence-L1091.md). Mesure : test avec juge en échec sur 3 appels → 6 avis gardés, 3 échecs comptés."
     status: dropped
@@ -7709,9 +7718,12 @@ lots:
     finished: 2026-12-17
   - id: L1187
     title: "Moteur : un lot dont le plan cite des pièces hors dépôt (maquette, spec) part avec ces pièces en --piece, ou n'est pas tiré (vécu pro 14-12 : L284 lancé sans maquette ni spec, arrêté en question)"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-14
+    review: { date: 2026-12-31, verdict: "conforme : relu avec L1303, qui le porte (4da1d80a06a52f2e5c01f937e63c6f82436d248c, .cadence/revues/cadence-L1303.md)", commit: dd47f7bb2218d75df6d06a1eca6ea27860271da6, time: "19:25", instant: "2026-12-31T18:25:55.317Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1188
     title: 'cadence run --clore <id> --abandon "<raison>" : clore un run en attente dont la question est périmée (lot fait ou refait depuis), archive sa tête comme --clore ; la barre ne montre plus une question de plus de 48 h dont le lot est done — 16-12 : 7 questions du 04 au 10-12 restées dans la barre, refusées par --clore'
     status: done
@@ -8730,11 +8742,14 @@ lots:
     created: 2026-12-30
   - id: L1303
     title: "#105 (pro) : moteur oublier avec une clé sans le dossier parent répond « rien à oublier », code 0 — un lot resté hors de la file du 28-12 16 h 11 au 29-12 18 h 52. Critères : lire le ticket ; une clé inconnue ou incomplète rend un code non nul et nomme les clés proches ; test sur la clé du ticket."
-    status: todo
+    status: done
     after: [ L1250 ]
     estimate: 1
     quickwin: true
     created: 2026-12-30
+    review: { date: 2026-12-31, verdict: "conforme : revue auto 4da1d80a06a52f2e5c01f937e63c6f82436d248c (.cadence/revues/cadence-L1303.md), reporté sur main 89749b6fe", commit: 89749b6fe152885643c3b9d9c5585ac90567b40f, time: "19:23", instant: "2026-12-31T18:23:37.758Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1304
     title: "#106 (pro) : cadence inspect annonce 0 min perdue pour un run de 246 min dont 54 en compactage (22 compactages, compactMetadata.durationMs). Critères : lire le ticket ; le temps de compactage compté et dit à part ; test sur une session réelle abrégée."
     status: done

@@ -32,15 +32,19 @@ const paquets = (nm) => { try { return JSON.parse(readFileSync(join(nm, '.packag
 /**
  * Après un npm ci réussi : un lien de `nm` (premier niveau, portée comprise) qui pointe dans le vide reprend la cible vivante qu'il a dans le premier
  * des node_modules `sources` qui la connaît (celui d'avant, puis celui de l'arbre principal : la session a pu rejouer npm ci ou retirer le sien), si le
- * verrou installé y nomme la même (`resolved` des lockfiles cachés) ; une dépendance passée à un autre voisin ne garde pas le premier.
+ * verrou installé y nomme la même (`resolved` des lockfiles cachés) ; une dépendance passée à un autre voisin ne garde pas le premier. L1355 : une cible
+ * qui ne sort pas de `frontiere` (la racine de l'arbre principal) n'est jamais reprise, le lien reste mort : le dossier de travail devrait la porter, et le
+ * lot a pu la supprimer. Rend ces cibles, relatives à `frontiere`.
  */
-export function garderLiensVivants(sources, nm) {
+export function garderLiensVivants(sources, nm, frontiere) {
   const morts = liensSous(nm, 2).filter((l) => !vraiChemin(l));
-  if (!morts.length) return;
-  const avants = sources.map((d) => ({ d, noms: paquets(d) })), apres = paquets(nm);
+  if (!morts.length) return [];
+  const avants = sources.map((d) => ({ d, noms: paquets(d) })), apres = paquets(nm), depot = vraiChemin(frontiere) ?? frontiere, internes = [];
   for (const lien of morts) {
     const nom = relative(nm, lien), cle = `node_modules/${nom.split(sep).join('/')}`, voulu = apres[cle]?.resolved;
     const cible = voulu && avants.filter((a) => a.noms[cle]?.resolved === voulu).map((a) => vraiChemin(join(a.d, nom))).find(Boolean);
-    if (cible) refaire(lien, cible);
+    if (cible && sort(depot, cible)) refaire(lien, cible);
+    else if (cible) internes.push(relative(depot, cible));
   }
+  return internes;
 }

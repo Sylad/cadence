@@ -220,6 +220,18 @@ function remiseLockfile(racine, arbre, d) {
     + ` (HEAD à un autre commit, ou lockfile modifié) — ${JOUER_QUAND_MEME}=jouer joue la porte quand même ; sinon la rejouer une fois l'arbre principal au sha et « cd ${shell(cible)} && npm ci » fait`;
 }
 
+/**
+ * L1355 : le problème `p` d'un dossier où npm ci a réussi, avec son vrai geste quand des paquets `internes` au dépôt (`file:vendor/x`) n'y sont pas : rejouer npm ci n'y changerait rien. `copie` : ce dossier est
+ * dans une copie retirée après le refus (lancement d'un run, verify --gate), le geste se fait alors dans l'arbre principal.
+ */
+function avecRemedeInterne(p, internes, copie) {
+  if (!internes?.length) return p;
+  const noms = internes.join(', '), constat = `${noms} est absent de ce dossier de travail mais présent dans l'arbre principal, d'où il n'est pas repris`;
+  const remede = copie ? `${constat} : commiter ${noms}, ou le nommer dans porte.worktreeFiles de cadence.yaml ; sinon l'ôter de package.json`
+    : `${constat} : le remettre ici, ou l'ôter de package.json, puis : cd ${shell(p.dossier)} && npm install`;
+  return { ...p, remede };
+}
+
 /** (a) Les dossiers dont node_modules est en retard sur package-lock.json, ou n'en vient pas alors que le lot l'a changé (`reference`, L963). */
 function perimesLockfile(racine, dirs, arbre, reference, installes) {
   const problemes = [];
@@ -425,11 +437,11 @@ export const MIS_DE_COTE = '.node_modules.avant-npm-ci';
  * Npm ci vide node_modules avant d'installer ; en échec (réseau coupé, registre sans jeton, délai), l'arbre du lead resterait
  * sans dépendances. Le node_modules en place est donc mis de côté (renommé dans le même dossier, sans copie), npm ci installe à neuf, puis : réussi,
  * l'ancien est retiré ; en échec, l'installation partielle est retirée et l'ancien remis en place, utilisable comme avant la porte. `principal` : le
- * même dossier dans l'arbre principal, d'où un lien sortant reprend sa cible.
+ * même dossier dans l'arbre principal, d'où un lien sortant de `depot` (sa racine) reprend sa cible ; `internes` du résultat : celles qui n'en sortent pas (L1355).
  */
-function aCoteDeLAncien(dossier, f, principal) {
+function aCoteDeLAncien(dossier, f, principal, depot) {
   const nm = join(dossier, 'node_modules'), ancien = join(dossier, MIS_DE_COTE);
-  if (!existsSync(nm)) return sansAncien(nm, f, join(principal, 'node_modules')); // un dossier qui résout ses dépendances au-dessus n'a rien à mettre de côté
+  if (!existsSync(nm)) return sansAncien(nm, f, join(principal, 'node_modules'), depot); // un dossier qui résout ses dépendances au-dessus n'a rien à mettre de côté
   try {
     rmSync(ancien, { recursive: true, force: true });
     renameSync(nm, ancien);
@@ -442,7 +454,7 @@ function aCoteDeLAncien(dossier, f, principal) {
     return r;
   } finally {
     if (r.code === 0) {
-      garderLiensVivants([ancien, join(principal, 'node_modules')], nm); // L1239 : npm repose un lien file: relatif, mort dans le worktree d'un run
+      r.internes = garderLiensVivants([ancien, join(principal, 'node_modules')], nm, depot); // L1239 : npm repose un lien file: relatif, mort dans le worktree d'un run
       rmSync(ancien, { recursive: true, force: true });
     } else {
       rmSync(nm, { recursive: true, force: true });
@@ -452,13 +464,13 @@ function aCoteDeLAncien(dossier, f, principal) {
 }
 
 /** npm ci dans un dossier sans node_modules : en échec, l'installation partielle est retirée (le dossier résout de nouveau au-dessus, comme avant). */
-function sansAncien(nm, f, principal) {
+function sansAncien(nm, f, principal, depot) {
   let r = { code: 1, sortie: 'npm ci interrompu' };
   try {
     r = f();
     return r;
   } finally {
-    if (r.code === 0) garderLiensVivants([principal], nm); // L1239
+    if (r.code === 0) r.internes = garderLiensVivants([principal], nm, depot); // L1239
     else rmSync(nm, { recursive: true, force: true });
   }
 }
@@ -504,10 +516,10 @@ export function remettreANiveau(a) {
   // Au lancement d'un run (`nodeDAbord`), un Node refusé l'est avant tout npm ci, qui ne changerait rien au refus ; la porte, elle,
   // remet node_modules à niveau quand même (la porte suivante, relancée sous le bon Node, n'a plus à le faire)
   if (!retard.length || (nodeDAbord && retard.length < avant.length)) return { problemes: avant, remis: [], lignes: [] };
-  const remis = [], lignes = [], dire = (l) => { lignes.push(l); out(l); };
+  const remis = [], internes = new Map(), lignes = [], dire = (l) => { lignes.push(l); out(l); };
   for (const p of retard) {
     const nom = nomRelatif(racine, p.dossier), debut = Date.now(), jouer = () => lancer(p.dossier, env);
-    const r = aCoteDeLAncien(p.dossier, () => (nodeDAbord ? survivreAuSignal(jouer) : jouer()), dansPrincipal(a, p.dossier)), ms = Date.now() - debut;
+    const r = aCoteDeLAncien(p.dossier, () => (nodeDAbord ? survivreAuSignal(jouer) : jouer()), dansPrincipal(a, p.dossier), dansPrincipal(a, racine)), ms = Date.now() - debut;
     if (r.code !== 0) {
       const cause = causeEchec(p, r, `${nom} (code ${r.code}, ${secondes(ms)}), joué par ${par}`);
       dire(`${qui} : npm ci ${r.interrompu ? 'interrompu' : 'en échec'} dans ${nom} (code ${r.code}, ${secondes(ms)}), son node_modules d'avant remis en place — la porte n'est pas jouée`);
@@ -515,12 +527,14 @@ export function remettreANiveau(a) {
       return { problemes: [cause, ...avant.filter((x) => x !== p && !remis.some((m) => m.dossier === x.dossier))], remis, lignes };
     }
     marquer(p.dossier); // L963 : installé depuis ce verrou, la porte suivante ne rejoue pas npm ci
+    internes.set(p.dossier, r.internes);
     remis.push({ dossier: p.dossier, ecarts: p.ecarts, ms });
     dire(`${qui} : ${pourquoiNpmCi(p, nom)} : npm ci joué dans ${p.dossier} (${secondes(ms)})${p.verrou ? ', la porte joue sur les node_modules de ce verrou' : ''}`);
   }
   const total = remis.reduce((a, m) => a + m.ms, 0);
   if (remis.length > 1) dire(`${qui} : remise à niveau, temps ajouté à la porte : ${secondes(total)}`);
-  return { problemes: environnementPerime(racine, env, node, { ...o, installes: new Set(remis.map((m) => m.dossier)) }), remis, lignes };
+  const reste = environnementPerime(racine, env, node, { ...o, installes: new Set(remis.map((m) => m.dossier)) });
+  return { problemes: reste.map((p) => avecRemedeInterne(p, internes.get(p.dossier), arbre !== racine)), remis, lignes };
 }
 
 /** Les lignes qui disent l'environnement périmé et sa remise à niveau, préfixées par `qui` (« verify --gate abc1234 », « porte du run »). */

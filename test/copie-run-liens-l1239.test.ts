@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { copierDeps } from '../scripts/copie-run.mjs';
 import { ecartsLockfile } from '../scripts/ecarts-lockfile.mjs';
 import { remettreANiveau } from '../scripts/environnement-porte.mjs';
-import { perimeALaReprise, perimeDuRun } from '../scripts/environnement-run.mjs';
+import { perimeALaReprise, perimeAuLancement, perimeDuRun } from '../scripts/environnement-run.mjs';
 import { envNpm } from './env-npm.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
@@ -198,5 +198,90 @@ describe('L1239 : la vérification de l\'environnement du run accepte ce lien, e
     execFileSync('ln', ['-sfn', '../../disparu', join(nm, 'voisin')]);
     expect(existsSync(join(nm, 'voisin'))).toBe(false);
     expect(ecartsLockfile(repo)).toEqual(['voisin absent (lien vers ../voisin au lockfile)']);
+  });
+});
+
+// L1355 (revue de L1239, défaut 1 : preuves rejouées de .cadence/revues/cadence-L1239.md, « vendor/x » déclaré en file:vendor/x et « v » en file:./v).
+// La session supprime dans le worktree un paquet interne encore déclaré : sa copie restée dans l'arbre principal ne doit pas en revenir.
+describe('L1355 : un paquet interne supprimé par la session ne revient pas de l\'arbre principal', { timeout: 120_000 }, () => {
+  const NPM = ['--offline', '--no-audit', '--no-fund', '--workspaces=false'];
+  /** Le projet, plus `x` déclaré en `spec` dans le dossier `sous` ('' : la racine) ; `vendor/x` à la racine du dépôt, dans l'arbre et le worktree. */
+  function interne(spec = 'file:vendor/x', sous = '') {
+    const p = projet(), ici = join(p.repo, sous), la = join(p.wt, sous);
+    for (const d of [p.repo, p.wt]) ecrire(join(d, 'vendor', 'x'), { name: 'x' });
+    ecrire(ici, { name: 'app', dependencies: { x: spec, voisin: `file:${sous ? '../' : ''}../voisin` } });
+    rmSync(join(ici, 'package-lock.json'), { force: true });
+    npm(ici, 'install', ...NPM);
+    mkdirSync(la, { recursive: true });
+    for (const f of ['package.json', 'package-lock.json']) cpSync(join(ici, f), join(la, f));
+    copierDeps(p.repo, p.wt);
+    return { ...p, la };
+  }
+  const porte = (repo: string, wt: string) => perimeDuRun({ id: 'r1', repo, worktree: wt }, () => {}, envNpm());
+  const reprise = (repo: string, wt: string) => perimeALaReprise({ id: 'r1', repo, worktree: wt, etat: 'environnement-perime' }, () => {}, 'ok', envNpm());
+  const refuse = (r: unknown, la: string) => {
+    expect(r).toContain('x absent (lien vers ');
+    expect(r).toContain(`remise à niveau : vendor/x est absent de ce dossier de travail mais présent dans l'arbre principal`);
+    expect(existsSync(join(la, 'node_modules', 'x'))).toBe(false);
+    expect(() => execFileSync(process.execPath, ['-p', "require('x')"], { cwd: la, stdio: 'pipe' })).toThrow(/Cannot find module/);
+  };
+
+  it.each([
+    ['la porte', 'file:vendor/x', '', false, porte],
+    ['la porte, après un npm ci de la session', 'file:./vendor/x', '', true, porte],
+    ['la reprise', 'file:vendor/x', '', false, reprise],
+    ['la reprise, après un npm ci de la session', 'file:./vendor/x', '', true, reprise],
+    ['la porte, projet en sous-dossier (cible hors de lui, dans le dépôt)', 'file:../vendor/x', 'front', true, porte],
+  ])('%s (%s) refuse, et ne charge pas la copie de l\'arbre principal ; le voisin sortant reste vivant', (_, spec, sous, ci, controle) => {
+    const { repo, wt, la, voisin } = interne(spec, sous);
+    rmSync(join(wt, 'vendor'), { recursive: true });
+    if (ci) npm(la, 'ci', ...NPM);
+    refuse(controle(repo, wt), la);
+    expect(realpathSync(join(la, 'node_modules', 'voisin'))).toBe(voisin);
+  });
+
+  it('le paquet gardé par la session : la porte passe et charge celui du worktree', () => {
+    const { repo, wt } = interne();
+    npm(wt, 'ci', ...NPM);
+    expect(porte(repo, wt)).toBeNull();
+    expect(realpathSync(join(wt, 'node_modules', 'x'))).toBe(join(wt, 'vendor', 'x'));
+  });
+
+  it('un voisin dont le nom commence par celui du dépôt n\'est pas pris pour un paquet interne', () => {
+    const { repo, wt } = projet(), voisin = `${repo}-outils`;
+    ecrire(voisin, { name: 'outils' });
+    ecrire(repo, { name: 'discotheque', dependencies: { outils: 'file:../discotheque-outils' } });
+    npm(repo, 'install', ...NPM);
+    for (const f of ['package.json', 'package-lock.json']) cpSync(join(repo, f), join(wt, f));
+    copierDeps(repo, wt);
+    npm(wt, 'ci', ...NPM);
+    expect(porte(repo, wt)).toBeNull();
+    expect(realpathSync(join(wt, 'node_modules', 'outils'))).toBe(voisin);
+  });
+
+  it.each([
+    ['remettre le paquet', (wt: string) => ecrire(join(wt, 'vendor', 'x'), { name: 'x' })],
+    ['l\'ôter de package.json', (wt: string) => ecrire(wt, { name: 'app', dependencies: { voisin: 'file:../voisin' } })],
+  ])('le geste conseillé, %s, puis la commande citée : la reprise passe', (_, geste) => {
+    const { repo, wt } = interne();
+    rmSync(join(wt, 'vendor'), { recursive: true });
+    const commande = /puis : (cd .* && npm install)$/m.exec(String(porte(repo, wt)))?.[1];
+    expect(commande).toBe(`cd ${wt} && npm install`);
+    geste(wt);
+    execFileSync('bash', ['-c', commande!], { env: envNpm(), stdio: 'pipe' });
+    expect(reprise(repo, wt)).toBeNull();
+  });
+
+  // Copie jetable (verify --gate) et lancement d'un run : le dossier de travail est retiré après le refus, le geste se fait dans l'arbre principal.
+  it('au lancement, un paquet interne absent du commit est refusé ; nommé dans porte.worktreeFiles, il est copié et le lancement passe', () => {
+    const { repo, wt } = interne(), e = { id: 'r1', repo, worktree: wt };
+    rmSync(join(wt, 'vendor'), { recursive: true });
+    const r = perimeAuLancement(e, () => {}, envNpm());
+    refuse(r, wt);
+    expect(r).toContain('commiter vendor/x, ou le nommer dans porte.worktreeFiles de cadence.yaml');
+    expect(r).not.toContain(`cd ${wt}`);
+    copierDeps(repo, wt, { worktreeFiles: ['vendor/x'] });
+    expect(perimeAuLancement(e, () => {}, envNpm())).toBeNull();
+    expect(realpathSync(join(wt, 'node_modules', 'x'))).toBe(join(wt, 'vendor', 'x'));
   });
 });

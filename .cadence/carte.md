@@ -1087,6 +1087,7 @@
 
 - Workflow : `copierDeps` (scripts/copie-run.mjs) copie par `cp -al`, puis `refaireLiensSortants` (scripts/liens-sortants.mjs) refait vers sa cible réelle chaque lien qui sort du dépôt ; un lien interne (espace de travail) mène au dossier du worktree, un lien mort reste tel quel.
 - Piège : npm ci repose le lien relatif, mort dans le worktree. Après un npm ci joué par le contrôle, ou par la session, `garderLiensVivants` reprend la cible dans le node_modules d'avant, sinon dans celui de l'arbre principal, seulement si le verrou y nomme la même (`resolved`).
+- L1355 : `garderLiensVivants` ne reprend jamais une cible interne à l'arbre principal (`file:vendor/x` supprimé par la session) : le lien reste mort, porte, reprise, lancement et `verify --gate` refusent. Le remède (`avecRemedeInterne`) n'est plus « npm ci », qui n'y changerait rien : remettre le paquet ou l'ôter de package.json puis `npm install` ; dans une copie retirée après le refus, commiter ou `porte.worktreeFiles`.
 - Relecture de la fournée L1239, L1240, L1291, L1139 (un sous-agent neuf, une fois, demande et diff bruts, chaque lot jugé séparément) : 3 défauts montrés, 3 corrigés ; aucun lot pire qu'avant.
 - Tests : test/copie-run-liens-l1239.test.ts (vrai npm, hors ligne).
 ## Un run lancé dans un worktree est un run de son dépôt principal (L1139)

@@ -9252,6 +9252,7 @@ lots:
     title: "Une version ne rejoue plus la suite chez GitHub après son tag : Node 22 joué sur main, en parallèle de Node 24"
     status: todo
     estimate: 1
+    apres: L1354
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "D-160, D-161. Mesure 31-12 : 24 min de suite sous Node 22 après le tag 3.5.0. Fiche : /home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1368.md" }

@@ -1,5 +1,4 @@
 # Connaissances du projet
-- `sousTachesDeclarees` reconnaît les annulations par le titre des commits de revert, perdu lors du squash (scripts/attente-fin-run.mjs:81-94). (L1328, 2026-12-31)
 - une optionnelle `file:` systématiquement sautée par npm fait rejouer `npm ci` à chaque porte, même après une installation réussie. (L1200, 2026-12-31)
 - Une porte verte de `cadence run` ne reprend au journal que les préfixes de `A_RELIRE` dans `scripts/analyse.mjs:489`. (L1308, 2026-12-31)
 - `budget-geste-nominal-l1268.test.ts` rejoue tout `budget.test.ts` avec un budget, une version ou un plan avancés ; un cas ajouté à ce dernier doit rester vrai après une publication. (L1312, 2026-12-31)
@@ -42,3 +41,4 @@
 - Le registre distingue `depot` et `repo`, mais le collecteur du panneau ne transmet que `repo` pour les runs affichés. (L1346, 2026-12-31)
 - `readsResult` (`src/hook/claude-hook.ts:248`) prend un `do` qui suit un pipe pour une condition : `<porte> | grep x | while read l; do …` est refusé, pas corrigé. (L1280, 2026-12-31)
 - `nomsDuRun().entier` contient toutes les sous-tâches sœurs, même quand le run vise une seule sous-tâche. (L1342, 2026-12-31)
+- `garderLiensVivants` renvoie aussi les cibles optionnelles que `ecartsLockfile` écarte après un `npm ci` réussi. (L1355, 2026-12-31)

@@ -15,6 +15,8 @@ import { addLot } from './cli-add.js';
 import { declaredFor } from '../plan/resources.js';
 import { type Lot, RafError, type Screen, SCREENS, type Status } from '../plan/plan.js';
 import { localHolding } from '../repo/repo-busy.js';
+import { retenuParLeMoteur } from '../lead/hors-moteur.js';
+import { cadenceHome } from '../registre/registry.js';
 import { type Ctx, knownLot, touchedLot } from './context.js';
 
 /** raf add "titre" : ajoute un lot ou une sous-tâche. */
@@ -98,9 +100,13 @@ export function cmdTodo(c: Ctx): number | Promise<number> {
   const { rest, values, io, today, root, loadPlan, need } = c;
   need(1, 'todo <id> [--reason texte]');
   const plan = loadPlan();
+  // L1303 : un lot que le moteur a lancé reste hors de sa file, au plan ou non : dit aussi quand le lot est déjà todo (le refus suit)
+  const retenu = retenuParLeMoteur(cadenceHome(io.env), root, rest[0]);
+  if (retenu && plan.lots().some((l) => l.id === rest[0] && l.status === 'todo')) io.out(`${rest[0]} : ${retenu}`);
   plan.putBack(rest[0], today, values.reason ?? '', () => lotWork(plan, root, rest[0]).length);
   plan.save();
   io.out(`${rest[0]} → todo`);
+  if (retenu) io.out(`${rest[0]} : ${retenu}`);
   return 0;
 }
 

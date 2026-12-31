@@ -359,11 +359,18 @@ with its machine, start, minutes and cause (still open ones included, counted on
 
 `cadence moteur oublier <projet:lot>` forgets the launches and refusals of a lot: the engine may draw it again. The finished runs
 the machines show for it, recognised by their id at the next pass, no longer hold it back (a finished run without an id still does).
+The key may leave out the folders above the project (L1303, issue #105): `project:L12` stands for `parent/project:L12` when it is the only
+known key ending so, and the answer names the whole key (`parent/project:L12 oublié : …`). No such key, or several: exit code 2,
+nothing is written, and the possible keys are listed as commands to type. The known keys are the lots launched, refused or set aside by
+the engine and the finished runs its machines show; there is no « rien à oublier » with exit 0 any more.
+`cadence suivant` names each ready lot the engine will not draw, with the reason ([docs/lead.md](lead.md#suivant)); `raf todo` on a lot the
+engine launched prints the `oublier` command to type.
+
 A launch whose run id is not known takes a finished run of its lot for its own only if it is not another launch's: by id, or, for runs without
 an id, one finished run per launch of the lot already finished without an id on the same machine (a correction launched while the machine still
 shows the first pass waits for a second finished run, or for the grace period).
 
-`cadence moteur lu <projet:lot|tout>` marks the FINI of a lot (or all of them) as read.
+`cadence moteur lu <projet:lot|tout>` marks the FINI of a lot (or all of them) as read; same short keys, same refusal of an unknown one.
 
 `cadence lead tour` prints, after the line of `cadence suivant`, the engine's open holes (or, with none, the last closed one) and
 each unread FINI: `moteur : trou ouvert sur dark depuis 10:34 UTC (6 min) : …`, `moteur : FINI non lu proj:L12 sur dark (run …) à

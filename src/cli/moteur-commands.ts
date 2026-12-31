@@ -5,7 +5,8 @@ import { isDay } from '../dates.js';
 import { RafError } from '../plan/plan.js';
 import { RUN_SESSION_VAR } from '../proc.js';
 import { cadenceHome } from '../registre/registry.js';
-import { marquerLus, oublier, passage } from '../lead/moteur.js';
+import { passage } from '../lead/moteur.js';
+import { marquerLus, oublier } from '../lead/moteur-gestes.js';
 import { bilan, jourLocal } from '../lead/moteur-etat.js';
 import { revoir } from '../lead/moteur-revues.js';
 import { tourDeReprise } from '../lead/moteur-quota.js';
@@ -51,9 +52,9 @@ function lu(c: EarlyCtx, home: string): number {
   const { rest, io } = c;
   const cible = rest[1];
   if (rest.length !== 2 || !cible || (cible !== 'tout' && !cible.includes(':'))) throw new RafError(USAGE);
-  const n = marquerLus(home, cible, io.now());
+  const { cle, lus: n } = marquerLus(home, cible, io.now());
   const s = n > 1 ? 's' : '';
-  io.out(n ? `${n} FINI marqué${s} lu${s}` : `${cible} : aucun FINI non lu`);
+  io.out(n ? `${n} FINI marqué${s} lu${s}${cle === cible ? '' : ` (${cle})`}` : `${cle} : aucun FINI non lu`);
   return 0;
 }
 
@@ -89,6 +90,7 @@ export function cmdMoteur(c: EarlyCtx): number | Promise<number> {
     return revoir(t, io.env, io.now()).then((v) => { io.out(`VERDICT: ${v}`); return 0; });
   }
   if (rest[0] !== 'oublier' || rest.length !== 2 || !rest[1]!.includes(':')) throw new RafError(USAGE);
-  io.out(oublier(home, rest[1]!) ? `${rest[1]} oublié : le moteur peut le tirer de nouveau` : `${rest[1]} : rien à oublier`);
+  // L1303 : la clé entière est dite ; une clé inconnue ou ambiguë est refusée (code 2) avec les clés possibles
+  io.out(`${oublier(home, rest[1]!, { cwd: io.cwd, env: io.env })} oublié : le moteur peut le tirer de nouveau`);
   return 0;
 }

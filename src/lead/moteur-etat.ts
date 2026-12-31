@@ -98,6 +98,8 @@ export interface EtatMoteur {
   lances: Lance[];
   /** `projet:lot` → lancements refusés ; à 2, le lot est sauté. */
   refus: Record<string, number>;
+  /** L1303 : les lots prêts que le dernier passage qui les a jugés n'a pas tirés, `projet:lot` → quand et pourquoi (dit par `cadence suivant`). */
+  ecartes?: Record<string, { a: string; cause: string }>;
   /** machine → trou ouvert. */
   trous: Record<string, Trou>;
   /** L1168 : machine injoignable (255 de ssh) → en pause depuis quand, l'heure du dernier essai, la cause ; retirée quand un lancement lui parvient. */
@@ -170,6 +172,7 @@ export function lireEtat(home: string): EtatMoteur {
   try {
     const e = JSON.parse(readFileSync(fichierEtat(home), 'utf8')) as Partial<EtatMoteur>;
     return {
+      ...(e.ecartes ? { ecartes: e.ecartes } : {}),
       lances: e.lances ?? [], refus: e.refus ?? {}, trous: e.trous ?? {}, questions: e.questions ?? [],
       oublies: e.oublies ?? [], runsIgnores: e.runsIgnores ?? [],
       ...(e.pauses ? { pauses: e.pauses } : {}),

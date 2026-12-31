@@ -17,6 +17,7 @@ import { dirDe, nommerRuns, recupererFinis, reprendreLancements, REFUS_MAX } fro
 import { lancerDetache, revues, type LancerRevue } from './moteur-revues.js';
 import { integrations, type Cli } from './moteur-integration.js';
 import { apresCorrection, correctionEnAttente, correctionEnTete, type Correction } from './moteur-corrections.js';
+import { horsMoteur } from './hors-moteur.js';
 import { murEnVigueur, murRelu, noterMur, raisonDeRuns, raisonDuMur, type Mur } from './moteur-quota.js';
 import { essaiPasDu, leverPause, mettreEnPause, parvenu, pausesEnDernier, raisonDePause, sshCoupe } from './moteur-pause.js';
 import { gitRoot } from '../git.js';
@@ -27,13 +28,6 @@ import {
   type Demandeur, type EtatMoteur, type Lance, type Saute, type Trou,
 } from './moteur-etat.js';
 import { noterQuestion, question, reporterDemandeurs } from './moteur-questions.js';
-
-/** Pourquoi le moteur ne tire jamais ce lot (pur), ou null : lot de banc, travail dans un autre dépôt. */
-export function horsMoteur(lot: Pick<Lot, 'title' | 'uses' | 'repos'>): string | null {
-  if (lot.uses?.includes('banc') || /^banc\b/i.test(lot.title.trim())) return 'lot de banc : lancé par le lead sur la machine du banc';
-  if (lot.repos?.length) return 'travail dans un autre dépôt (repos:) : se lance depuis ce dépôt-là';
-  return null;
-}
 
 interface Passage {
   parent: string;
@@ -80,6 +74,17 @@ function aIntegrer(p: Passage, cle: string, lot: Lot, lance: Lance | undefined):
 
 function ecarte(p: Passage, m: MachineMoteur, projet: string, lot: Lot): boolean {
   const cle = cleLot(projet, lot.id);
+  const oui = juger(p, m, projet, lot);
+  // L1303 : gardé dans l'état avec l'heure, pour que `cadence suivant` nomme le lot ; retiré dès qu'un passage ne l'écarte plus
+  const cause = p.ecartes.get(cle);
+  p.etat.ecartes ??= {};
+  if (cause === undefined) delete p.etat.ecartes[cle];
+  else p.etat.ecartes[cle] = { a: iso(p.now), cause };
+  return oui;
+}
+
+function juger(p: Passage, m: MachineMoteur, projet: string, lot: Lot): boolean {
+  const cle = cleLot(projet, lot.id);
   if (p.refusesIci.has(cle) || horsMoteur(lot) !== null || !permise(p.cfg, projet, m.id)) return true;
   // le dernier lancement du lot (L1104 : une correction en est un autre)
   const lance = p.etat.lances.filter((l) => cleLot(l.projet, l.lot) === cle).at(-1);
@@ -96,6 +101,12 @@ function ecarte(p: Passage, m: MachineMoteur, projet: string, lot: Lot): boolean
   p.ecartes.set(cle, `${lot.id} refusé ${p.etat.refus[cle]} fois (cadence moteur oublier ${cle})`);
   question(p, `refus:${cle}`, { projet, lot: lot.id, cause: `lancement refusé ${p.etat.refus[cle]} fois : lot sauté (cadence moteur oublier ${cle} pour le reprendre)` });
   return true;
+}
+
+/** L1303 : un lot écarté qui n'est plus prêt à ce passage (démarré, clos, retiré du plan) n'est plus gardé comme écarté. */
+function oublierEcartes(p: Passage): void {
+  const prets = new Set(p.entries.flatMap((e) => (e.prets ?? e.row.free ?? []).map((l) => cleLot(e.row.project, l.id))));
+  p.etat.ecartes = Object.fromEntries(Object.entries(p.etat.ecartes ?? {}).filter(([cle]) => prets.has(cle)));
 }
 
 /** Lit l'état de chaque machine, une fois par passage. */
@@ -489,6 +500,7 @@ export function passage(
     const mur = murEnVigueur(vues, p); // sur les machines telles que relues en dernier ; une machine illisible : le mur noté tient
     p.lignes.push(...noterMur(p, mur));
     if (mur) p.mur = raisonDuMur(mur, p.now);
+    oublierEcartes(p);
     const ouverte = heureOuverte(cfg.heures, p.now);
     // les sondes ne sont lues qu'une fois, et seulement si une machine a une place libre à l'heure ouverte
     const sondes: { lu?: Disponibilite | null } = {};
@@ -507,44 +519,6 @@ export function passage(
   } finally {
     rendre();
   }
-}
-
-/** Joue `f` sur l'état, sous le verrou du passage ; `geste` nomme la commande dans le refus. */
-function sousVerrou<T>(home: string, geste: string, f: (e: EtatMoteur) => T): T {
-  const rendre = prendreVerrou(home);
-  if (!rendre) throw new RafError(`moteur ${geste} : un passage est en cours, réessayer dans un instant`);
-  try {
-    const e = lireEtat(home);
-    const r = f(e);
-    ecrireEtat(home, e);
-    return r;
-  } finally {
-    rendre();
-  }
-}
-
-/**
- * Oublie un lot (lancements, refus, et les runs finis que les machines montrent pour lui, reconnus par leur id au prochain passage) :
- * le moteur pourra le tirer de nouveau. Rend vrai s'il y avait quelque chose à oublier.
- */
-export function oublier(home: string, cle: string): boolean {
-  return sousVerrou(home, 'oublier', (e) => {
-    const avant = e.lances.length + Object.keys(e.refus).length + e.questions.length;
-    e.lances = e.lances.filter((l) => cleLot(l.projet, l.lot) !== cle);
-    delete e.refus[cle];
-    e.questions = e.questions.filter((q) => q !== `refus:${cle}`);
-    if (!e.oublies.includes(cle)) e.oublies.push(cle);
-    return e.lances.length + Object.keys(e.refus).length + e.questions.length < avant;
-  });
-}
-
-/** Marque lus les FINI d'un lot (`projet:lot`), ou tous (`tout`) : le tour ne les montre plus. Rend le nombre marqué. */
-export function marquerLus(home: string, cible: string, now: Date): number {
-  return sousVerrou(home, 'lu', (e) => {
-    const lus = e.lances.filter((l) => l.fini && !l.lu && (cible === 'tout' || cleLot(l.projet, l.lot) === cible));
-    for (const l of lus) l.lu = iso(now);
-    return lus.length;
-  });
 }
 
 const hhmm = (a: string): string => `${a.slice(11, 16)} UTC`;

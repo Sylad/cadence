@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan/plan.js';
 import { heureOuverte, lireMoteur } from '../src/lead/moteur-config.js';
-import { horsMoteur } from '../src/lead/moteur.js';
+import { horsMoteur } from '../src/lead/hors-moteur.js';
 import { lireRuns, substituer } from '../src/lead/moteur-machines.js';
 import { fichierVerrou, lireJournal, prendreVerrou } from '../src/lead/moteur-etat.js';
 import { processStart } from '../src/proc.js';

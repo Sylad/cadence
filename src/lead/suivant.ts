@@ -25,6 +25,7 @@ import { planCommits, workCommits } from '../plan/audit.js';
 import { enRevueIntegre, inReview, nonRevus } from './en-revue.js';
 import { disponibilite, machineLines, raisonAttente, type Disponibilite } from './lancement.js';
 import { filtreDistant, runsDistants } from './runs-distants.js';
+import { lignesHorsMoteur, lotsHorsMoteur, type LotHorsMoteur } from './hors-moteur.js';
 import { parDepotDepuis } from './moteur-config.js';
 import { enCoursParDepot, fitsBeside, parallelOf, pleinTexte, repoHold, sansLot, tourne, unir, type Ailleurs, type Parallel } from './suivant-runs.js';
 import { lotsDits } from '../../scripts/fournee-run.mjs';
@@ -61,6 +62,8 @@ export interface Suivant {
   order: { project: string; dir: string }[];
   /** L1020 : les machines de la clé `moteur:` dont l'état n'a pu être lu, avec la cause ; absent quand toutes l'ont été (ou sans la clé). */
   illisibles?: string[];
+  /** L1303 (#105) : les lots prêts que le moteur (clé `moteur:`) ne tirera pas, et pourquoi ; absent sans la clé, ou sans un tel lot. */
+  horsMoteur?: LotHorsMoteur[];
 }
 
 /**
@@ -191,7 +194,9 @@ function avecDistants(parent: string, today: Day, o: Omit<Tirage, 'ailleurs' | '
   if (!d) return prochainLot(parent, today, { ...o, entries, parDepot });
   const f = filtreDistant(d);
   const s = prochainLot(parent, today, { ...o, entries, parDepot, ailleurs: d.ailleurs, ecarte: f.ecarte });
-  return { ...s, waiting: [...s.waiting, ...f.ecartes.values()], ...(d.illisibles.length ? { illisibles: d.illisibles } : {}) };
+  const waiting = [...s.waiting, ...f.ecartes.values()];
+  const horsMoteur = lotsHorsMoteur(parent, entries, d, { home: cadenceHome(), attendent: waiting });
+  return { ...s, waiting, ...(d.illisibles.length ? { illisibles: d.illisibles } : {}), ...(horsMoteur.length ? { horsMoteur } : {}) };
 }
 
 /**
@@ -316,9 +321,11 @@ export function tousLesLots(parent: string, today: Day, o: Omit<Tirage, 'ailleur
   const lots = du(base.lots).map((l, i) => ({ rang: i + 1, ...l }));
   const skipped = du(base.skipped);
   const reason = lots.length ? undefined : 'done' in t ? t.done.reason : rienDuProjet(o.project, { ...base, skipped }) ?? t.rien();
+  const waiting = du([...base.waiting, ...(f ? f.ecartes.values() : [])]);
+  const horsMoteur = d ? du(lotsHorsMoteur(parent, entries, d, { home: cadenceHome(), attendent: waiting })) : [];
   return {
     version: TOUS_VERSION, lots, ...(reason ? { reason } : {}), slots: base.slots, skipped,
-    waiting: du([...base.waiting, ...(f ? f.ecartes.values() : [])]), order: base.order, ...(d?.illisibles.length ? { illisibles: d.illisibles } : {}),
+    waiting, order: base.order, ...(d?.illisibles.length ? { illisibles: d.illisibles } : {}), ...(horsMoteur.length ? { horsMoteur } : {}),
   };
 }
 
@@ -349,9 +356,9 @@ export function tousLines(t: Tous): string[] {
 const kindText = (n: NextLot): string => (n.kind === 'en cours' ? 'en cours sans run ni commit : à reprendre' : n.head ? `neuf, en tête : ${n.head}` : 'neuf');
 
 /** Revue L1107 : les lignes des projets sautés, des lots qui attendent et des machines illisibles, les mêmes pour `cadence suivant` et `--tous`. */
-const ecartesLines = (s: Pick<Suivant, 'skipped' | 'waiting' | 'illisibles'>): string[] => [
+const ecartesLines = (s: Pick<Suivant, 'skipped' | 'waiting' | 'illisibles' | 'horsMoteur'>): string[] => [
   ...s.skipped.map((k) => `  sauté ${k.project} : ${k.reason}`), ...s.waiting.map((w) => `  pas à relancer ${w.project}:${w.reason}`),
-  ...(s.illisibles ?? []).map((m) => `  machine ${m} : aucun lot en cours proposé à reprendre`),
+  ...(s.illisibles ?? []).map((m) => `  machine ${m} : aucun lot en cours proposé à reprendre`), ...lignesHorsMoteur(s.horsMoteur),
 ];
 
 /** Un projet du tour dont le dépôt est libre, avec son plan lu et son réglage de tirage. */

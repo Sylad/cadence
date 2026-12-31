@@ -1,6 +1,14 @@
 // L1304 (#106) : `cadence inspect` et `cadence perf` disent le temps de compactage de chaque run, et le comptent comme perdu au-delà du seuil. Les mesures
 // viennent du ticket #106 (run du 29-12 : 246 min, 22 compactages, 54 min) et du run 20261130180009-437552 (L856 : 51,6 min, 3 compactages, 247 202 ms).
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { run as cli } from '../src/cli.js';
+import { perf } from '../src/cli/stats-commands.js';
+import type { Io } from '../src/cli/context.js';
+import { toDay } from '../src/dates.js';
+import { tempDir } from './helpers.js';
 import type { Compactages } from '../scripts/compactages-run.mjs';
 import { inspectRuns, renderInspection } from '../src/inspect/inspect.js';
 import { compactagesDesRuns, compactagesLines } from '../src/perf/perf-compactage.js';
@@ -14,6 +22,8 @@ const run = (id: string, lot: string, minutes: number, plus: Partial<ProjectRun>
     portes: [], corrections: [], passes: [], ...plus } as ProjectRun;
 };
 const JOUR = '2026-12-29';
+/** Un run de deux sessions, l'une sans compactage, l'autre à la transcription disparue : 0 n'est pas tout ce qu'il y a à dire. */
+const ZERO_ET_PERDUE: Compactages = { ...L856, nombre: 0, ms: 0, sessions_illisibles: 1 };
 
 describe('cadence inspect', () => {
   it('au-delà du seuil : les minutes de compactage sont perdues, avec leur cause et une proposition', () => {
@@ -25,6 +35,16 @@ describe('cadence inspect', () => {
     expect(dit).toContain('compactages : 22 en 54 min, sur 1 run(s) mesuré(s)');
     expect(dit).toContain('compactage beta:L11 (r1) : 22 fois, 54 min (22 % du run), au-delà du seuil de 10 %');
     expect(i.causes[0]!.proposal).toMatch(/^raf add /);
+  });
+  it('la commande proposée marche telle quelle, et inspect reconnaît ensuite le lot qu\'elle crée', async () => {
+    const etats = [run('r1', 'L11', 246, { compactages: TICKET })], cwd = tempDir(), plan = join(cwd, '.cadence', 'raf.yaml');
+    mkdirSync(join(cwd, '.cadence')); writeFileSync(plan, 'lots:\n  - id: L1\n    title: Un lot\n    status: todo\n    estimate: 1\n    created: 2026-12-29\n');
+    const mots = execFileSync('bash', ['-c', `set -- ${inspectRuns(etats, JOUR, []).causes[0]!.proposal!.replace(/^raf /, '')}; printf '%s\\0' "$@"`], { encoding: 'utf8' }).split('\0').slice(0, -1);
+    const err: string[] = [];
+    expect([await cli(mots, { cwd, env: { RAF_TODAY: JOUR }, out: () => undefined, err: (l) => err.push(l), now: () => new Date(`${JOUR}T12:00:00`) }), err]).toEqual([0, []]);
+    const title = /title: ["']?(compactage au-delà du seuil .*)/.exec(readFileSync(plan, 'utf8'))![1]!;
+    const lot = { project: 'beta', id: 'L2', title, status: 'todo' };
+    expect(inspectRuns(etats, JOUR, [lot]).causes[0]).toMatchObject({ planLot: { id: 'beta:L2' }, proposal: null });
   });
   it('sous le seuil : comptés et dits, sans perte', () => {
     const i = inspectRuns([run('r1', 'L856', 51.6, { compactages: L856 })], JOUR, []);
@@ -52,6 +72,16 @@ describe('cadence inspect', () => {
     const rouge = inspectRuns([run('r1', 'L11', 246, { compactages: TICKET, portes: [{ ok: false, duree_s: 600 }] })], JOUR, []);
     expect(rouge.lostMinutes).toBe(64);
   });
+  it('une session sans transcription lisible est dite, même quand les autres n\'ont rien compacté', () => {
+    expect(renderInspection(inspectRuns([run('r1', 'L11', 60, { compactages: ZERO_ET_PERDUE })], JOUR, [])))
+      .toContain('compactage beta:L11 (r1) : 0 fois ; 1 session(s) sans transcription lisible, non comptée(s)');
+  });
+  it('la part dite dépasse toujours le seuil dit : 10.04 % se lit 10 % et n\'est pas perdu, 10.1 % l\'est', () => {
+    const part = (pct: number) => inspectRuns([run('r1', 'L11', 246, { compactages: { ...TICKET, ms: pct * TICKET.duree_s * 10 } })], JOUR, []);
+    expect(part(10.04).lostMinutes).toBe(0);
+    expect(renderInspection(part(10.04)).join('\n')).not.toContain('au-delà du seuil');
+    expect(renderInspection(part(10.1)).join('\n')).toContain('(10.1 % du run), au-delà du seuil de 10 %');
+  });
 });
 
 describe('cadence perf', () => {
@@ -71,8 +101,22 @@ describe('cadence perf', () => {
     const beaucoup = Array.from({ length: 12 }, (_, n) => run(`r${n}`, `L${n}`, 246, { compactages: { ...TICKET, ms: (n + 1) * 60_000 } }));
     const lignes = compactagesLines(compactagesDesRuns(beaucoup, windows));
     expect(lignes.filter((l) => l.includes(' fois, '))).toHaveLength(10);
-    expect(lignes.at(-1)).toBe('  +2 run(s) avec compactage (--json)');
+    expect(lignes.at(-1)).toBe('  +2 autre(s) run(s) (--json)');
     expect(compactagesLines(compactagesDesRuns([run('r1', 'L1', 5)], windows))[2]).toBe('  non mesurés (1 run(s)) · précédente n/d');
     expect(compactagesLines(compactagesDesRuns([], windows))).toEqual([]);
+  });
+  it('une session sans transcription lisible est dite, même quand les autres n\'ont rien compacté', () => {
+    const m = compactagesDesRuns([run('r1', 'L11', 60, { compactages: ZERO_ET_PERDUE })], windows);
+    expect(compactagesLines(m)).toContain('  beta:L11 (r1) : 0 fois ; 1 session(s) sans transcription lisible, non comptée(s)');
+  });
+  it('la commande imprime la section, lue dans un état de run écrit sur le disque', () => {
+    const cwd = tempDir(), out: string[] = [], etats = join(cwd, '.cadence-run');
+    mkdirSync(etats); mkdirSync(join(cwd, 'beta', '.cadence'), { recursive: true });
+    writeFileSync(join(cwd, 'beta', '.cadence', 'raf.yaml'), 'lots:\n  - id: L11\n    titre: Un lot\n    statut: todo\n');
+    writeFileSync(join(etats, 'beta-r1.json'), JSON.stringify({ ...run('r1', 'L11', 246, { compactages: TICKET }), repo: join(cwd, 'beta') }));
+    const io = { cwd, env: {}, out: (l: string) => out.push(l), err: () => undefined } as unknown as Io;
+    expect(perf([], {}, toDay(new Date()), io)).toBe(0);
+    expect(out).toContain('  beta:L11 (r1) : 22 fois, 54 min (22 % du run)');
+    expect(out).toContain('  au-delà du seuil (run.compactLossPercent) : 1 run(s), 54 min perdues');
   });
 });

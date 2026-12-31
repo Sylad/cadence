@@ -1,12 +1,12 @@
 // L1304 (#106) : le temps de compactage des runs dans `cadence perf`. Lu dans la mesure que `cadence run` note à la fin de chaque run (`compactages` de
 // l'état, scripts/compactages-run.mjs) : un run d'avant cette mesure, ou sans transcription lisible, est « non mesuré », jamais 0.
-import { compactagePerdu, direCompactages, type Compactages } from '../../scripts/compactages-run.mjs';
+import { aDireCompactages, compactagePerdu, direCompactages, type Compactages } from '../../scripts/compactages-run.mjs';
 import { toDay, type Day } from '../dates.js';
 import type { Windows } from './perf.js';
 
 /** Ce que la mesure lit d'un état de run (sous-ensemble de `ProjectRun`, perf-runs.ts). */
 interface CompactageState { id: string; project: string; lot?: string; debut: string; fin?: string; clos?: { date?: string }; compactages?: Compactages }
-/** Un run qui a compacté ; `perdu` : ses minutes passent le seuil de son projet. */
+/** Un run qui a compacté, ou dont une session n'a pas pu être lue ; `perdu` : ses minutes passent le seuil de son projet. */
 interface RunCompacte { id: string; lot: string | null; mesure: Compactages; perdu: boolean }
 /** Les compactages d'une fenêtre ; `minutes` et `minutesPerdues` : les durées connues seulement, `sansDuree` compte les autres. */
 interface CompactageRuns {
@@ -27,7 +27,7 @@ function mesure(states: CompactageState[]): CompactageRuns | null {
     const c = s.compactages;
     return c ? [{ id: s.id, lot: s.lot ? `${s.project}:${s.lot}` : null, mesure: c, perdu: compactagePerdu(c) }] : [];
   });
-  const parRun = mesures.filter((r) => r.mesure.nombre > 0).sort((a, b) => b.mesure.ms - a.mesure.ms), perdus = parRun.filter((r) => r.perdu);
+  const parRun = mesures.filter((r) => aDireCompactages(r.mesure)).sort((a, b) => b.mesure.ms - a.mesure.ms), perdus = parRun.filter((r) => r.perdu);
   const somme = (rs: RunCompacte[], f: (c: Compactages) => number) => rs.reduce((n, r) => n + f(r.mesure), 0);
   return { runs: states.length, mesures: mesures.length, nombre: somme(parRun, (c) => c.nombre), minutes: minutes(somme(parRun, (c) => c.ms)),
     sansDuree: somme(parRun, (c) => c.sans_duree), auDela: perdus.length, minutesPerdues: minutes(somme(perdus, (c) => c.ms)), parRun };
@@ -56,5 +56,5 @@ export function compactagesLines(m: CompactagesFenetres | undefined): string[] {
   return ['', 'Compactages (cadence run, L1304)', `  ${total(c)} (${c.mesures} run(s) mesuré(s) sur ${c.runs})${avant}`,
     `  au-delà du seuil (run.compactLossPercent) : ${c.auDela} run(s), ${c.minutesPerdues} min perdues`,
     ...c.parRun.slice(0, RUNS_DITS).map((r) => `  ${r.lot ?? 'sans lot'} (${r.id}) : ${direCompactages(r.mesure)}`),
-    ...(reste > 0 ? [`  +${reste} run(s) avec compactage (--json)`] : [])];
+    ...(reste > 0 ? [`  +${reste} autre(s) run(s) (--json)`] : [])];
 }

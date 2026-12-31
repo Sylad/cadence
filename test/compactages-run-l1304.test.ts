@@ -98,7 +98,8 @@ describe('le seuil', () => {
   });
   it('au seuil exact, ou sans seuil, rien n\'est perdu', () => {
     expect(compactagePerdu(c(24.6))).toBe(false);
-    expect(compactagePerdu(c(24.7))).toBe(true);
+    expect(compactagePerdu(c(24.7))).toBe(false); // 10.04 %, dit « 10 % » : la comparaison se fait sur la part dite
+    expect(compactagePerdu(c(24.8))).toBe(true);
     expect(compactagePerdu(c(200, null))).toBe(false);
     expect(compactagePerdu(undefined)).toBe(false);
   });

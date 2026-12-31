@@ -60,21 +60,26 @@ export function noterCompactages(e, env, maintenant) {
   return e;
 }
 
-/** La part de la durée du run en compactage, en %, sur les durées connues ; null sans durée de run ou sans aucune durée connue. */
-export const partCompactage = (c) => (c.duree_s > 0 && c.nombre > c.sans_duree ? (c.ms / 10 / c.duree_s) : null);
+const dixieme = (n) => Math.round(n * 10) / 10;
+/**
+ * La part de la durée du run en compactage, en % au dixième, sur les durées connues ; null sans durée de run ou sans aucune durée connue. Arrondie ici et
+ * comparée telle quelle au seuil : 10,04 % se dirait « 10 % du run, au-delà du seuil de 10 % ».
+ */
+export const partCompactage = (c) => (c.duree_s > 0 && c.nombre > c.sans_duree ? dixieme(c.ms / 10 / c.duree_s) : null);
 /** Vrai quand les minutes de compactage passent le seuil du run : elles sont alors du temps perdu. */
 export const compactagePerdu = (c) => c != null && c.seuil_pct != null && (partCompactage(c) ?? 0) > c.seuil_pct;
 
-const dixieme = (n) => Math.round(n * 10) / 10;
 /** « 22 fois, 54 min (22 % du run) » ; `part` null : non dite ; une durée absente de la transcription est dite inconnue, jamais 0. */
 export function direMesure({ nombre, minutes, part, sans_duree, sessions_illisibles }) {
   const connus = nombre - sans_duree;
   let dit = `${nombre} fois`;
   if (nombre && !connus) dit += ', durée inconnue';
-  if (connus) dit += `, ${dixieme(minutes)} min${part === null ? '' : ` (${dixieme(part)} % du run)`}`;
+  if (connus) dit += `, ${dixieme(minutes)} min${part === null ? '' : ` (${part} % du run)`}`;
   if (connus && sans_duree) dit += ` et ${sans_duree} de durée inconnue`;
   return sessions_illisibles ? `${dit} ; ${sessions_illisibles} session(s) sans transcription lisible, non comptée(s)` : dit;
 }
+/** Vrai quand un run a sa ligne : il a compacté, ou une de ses sessions n'a pas pu être lue (son 0 n'est alors pas sûr). */
+export const aDireCompactages = (c) => c.nombre > 0 || c.sessions_illisibles > 0;
 export const direCompactages = (c) => direMesure({ ...c, minutes: c.ms / 60_000, part: partCompactage(c) });
 /** La fin de la ligne de fin de cadence run : vide sous le seuil. */
 export const suffixeCompactage = (c) => (compactagePerdu(c) ? ` · compactage : ${direCompactages(c)}` : '');

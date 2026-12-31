@@ -101,7 +101,7 @@ A folder is refused only when it has neither wave journal nor run state.
   `escaladeRuns: { current, previous }`, each `{ runs, depense, escalades, depenseEscalade, part, lotsPlafond }` or `null`.
 - **Compactions** (L1304). Under « Compactages (cadence run, L1304) », for the current window with the previous one beside it: their number,
   their minutes and how many runs were measured (`25 en 58.1 min, dont 1 de durée inconnue (3 run(s) mesuré(s) sur 4)`), then the runs above
-  the threshold and their lost minutes, then one line per run that compacted, heaviest first, ten at most. Nothing is printed without a run in the window; in `--json`:
+  the threshold and their lost minutes, then one line per run that compacted or has an unreadable session, heaviest first, ten at most. Nothing is printed without a run in the window; in `--json`:
   `compactagesRuns: { current, previous }`, each `{ runs, mesures, nombre, minutes, sansDuree, auDela, minutesPerdues, parRun }` or `null`.
   How they are counted: [below](#compaction-time-of-a-run-l1304).
 - **Sources.** Under `Débit`, when runs were read: `sources des lots rendus : vague n · cadence run m · les deux k` (current window,
@@ -185,7 +185,7 @@ the table now counts the minutes of each lot, of its gates and of its sessions. 
   an image that a Markdown or HTML piece cites, which the reading hook also requires, is listed and counted;
   a run started before L1276 did not record the sizes: `taille n/d`, never 0.
 - **Compactions of each run** (L1304). The day's total (`compactages : 22 en 54 min, sur 1 run(s) mesuré(s)`), then one line per run that
-  compacted: `compactage alpha:L1 (r1) : 22 fois, 54 min (22 % du run), au-delà du seuil de 10 %`. See [below](#compaction-time-of-a-run-l1304).
+  compacted or has an unreadable session: `compactage alpha:L1 (r1) : 22 fois, 54 min (22 % du run), au-delà du seuil de 10 %`. See [below](#compaction-time-of-a-run-l1304).
 - **Losses by cause**, seven categories: `porte rouge`, `rendu au lead`, `refus d'intégration`, `conflit`, `correction après revue`,
   `compactage` (« compactage au-delà du seuil », its minutes; not added to a run whose whole duration is already lost) and `reprise du lead`. The lead's by-hand takeovers are read from git: in each project of the folder, a commit whose subject is
   `plan: <lot> … (correctif du lead)` or `… (rebase du lead)` is one `reprise du lead`, dated by the commit, with no minutes (git does not
@@ -215,4 +215,6 @@ On 29-12 a run of 246 min spent 54 min (22 %) in 22 compactions, and `cadence in
   (`n session(s) sans transcription lisible`); a run with no readable transcript, or finished before L1304, is `non mesuré`.
 - **Lost time.** Strictly above `run.compactLossPercent` of the run's wall time (10 % by default, [config](config.md#compaction-time-as-lost-time-runcompactlosspercent)), the
   minutes are lost time in `inspect` and `perf`, and the end line of `cadence run` gives them. The wall time is the one of that line, from the
-  start of the run: time spent waiting for an answer or for the quota is in it, and lowers the share.
+  start of the run: time spent waiting for an answer or for the quota is in it, and lowers the share. The share is compared as printed, to
+  one decimal: 10.04 % reads `10 %` and is not above 10 %. `perf` counts the minutes of every run above the threshold; `inspect` leaves out
+  those of a run whose whole duration is already lost (a failure, a correction after review), so its figure can be lower.

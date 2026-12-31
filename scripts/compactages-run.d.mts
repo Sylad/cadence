@@ -10,6 +10,7 @@ export function mesurerCompactages(e: EtatMesure, env: Env, maintenant?: number)
 export function noterCompactages<E extends EtatMesure>(e: E, env: Env, maintenant?: number): E;
 export function partCompactage(c: Compactages): number | null;
 export function compactagePerdu(c: Compactages | null | undefined): boolean;
+export function aDireCompactages(c: Compactages): boolean;
 export function direMesure(m: { nombre: number; minutes: number; part: number | null; sans_duree: number; sessions_illisibles: number }): string;
 export function direCompactages(c: Compactages): string;
 export function suffixeCompactage(c: Compactages | null | undefined): string;

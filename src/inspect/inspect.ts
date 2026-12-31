@@ -222,7 +222,7 @@ function compactionOf(lot: string, s: ProjectRun): Compaction {
   const c = s.compactages, part = c ? partCompactage(c) : null;
   const known = c && (c.nombre === 0 || c.nombre > c.sans_duree);
   return { lot, run: s.id, count: c?.nombre ?? null, minutes: known ? minutesOf(c.ms) : null, unknown: c?.sans_duree ?? 0,
-    missingSessions: c?.sessions_illisibles ?? 0, share: part === null ? null : dixieme(part), threshold: c?.seuil_pct ?? null, lost: compactagePerdu(c) };
+    missingSessions: c?.sessions_illisibles ?? 0, share: part, threshold: c?.seuil_pct ?? null, lost: compactagePerdu(c) };
 }
 
 interface Result {
@@ -396,7 +396,7 @@ function compactionLines(all: Compaction[]): string[] {
     nombre: c.count!, minutes: c.minutes ?? 0, part: c.share, sans_duree: c.unknown, sessions_illisibles: c.missingSessions,
   });
   return [`compactages : ${n}${duree}, sur ${mesures.length} run(s) mesuré(s)${non ? `, ${non} non mesuré(s)` : ''}`,
-    ...mesures.filter((c) => c.count! > 0).map((c) => `compactage ${c.lot} (${c.run}) : ${dit(c)}${c.lost ? `, au-delà du seuil de ${c.threshold} %` : ''}`)];
+    ...mesures.filter((c) => c.count! > 0 || c.missingSessions > 0).map((c) => `compactage ${c.lot} (${c.run}) : ${dit(c)}${c.lost ? `, au-delà du seuil de ${c.threshold} %` : ''}`)];
 }
 
 /** Le tableau imprimé par `cadence inspect`. */

@@ -118,15 +118,15 @@ function returnGestures(data: Record<string, unknown>, command: string): string[
 
 /**
  * Les étages `a | b` (ou `a |& b`) de chaque pipeline de la commande (`&&`, `||`, `;`, retour à la ligne les séparent),
- * hors guillemets. Un retour à la ligne ou un `\\` en fin de ligne après le `|` ne coupe pas le pipeline.
+ * hors guillemets. Un retour à la ligne ou un `\\` en fin de ligne après le `|` ne coupe pas le pipeline. `ends` reçoit le séparateur qui ferme chacun.
  */
-function pipelines(command: string): string[][] {
+function pipelines(command: string, ends: string[] = []): string[][] {
   const result: string[][] = [['']];
   for (const [token] of command.matchAll(SHELL_TOKEN)) {
     const stages = result[result.length - 1]!;
     if (token === '|' || token === '|&') stages.push('');
     else if (token === '\n' && stages.length > 1 && !stages[stages.length - 1]!.trim()) continue;
-    else if (SEPARATOR.test(token)) result.push(['']);
+    else if (SEPARATOR.test(token)) { result.push(['']); ends.push(token); }
     else stages[stages.length - 1] += token === '\\\n' ? ' ' : token;
   }
   return result;
@@ -168,13 +168,22 @@ function pipefailAfter(armed: boolean, stage: string): boolean {
   return state;
 }
 
+/** Vrai pour un étage qui demande l'aide (`--help` ou `-h` hors guillemets, avant un éventuel `--`) : il ne joue aucune porte (L1271). */
+function asksHelp(stage: string): boolean {
+  const bare = [...stage.matchAll(SHELL_TOKEN)].map(([token]) => (/^["']/.test(token) ? '""' : token)).join('');
+  const words = commandWords(bare);
+  const end = words.indexOf('--');
+  return (end < 0 ? words : words.slice(0, end)).some((w) => w === '--help' || w === '-h');
+}
+
 /**
  * La première commande de porte, de test, de push ou de livraison (cadence/raf qui peut refuser, ou testGate) des
- * étages placés avant un filtre tail/head/grep, ou null s'il n'y a pas de filtre.
+ * étages placés avant un filtre tail/head/grep, ou null s'il n'y a pas de filtre. Une demande d'aide n'est pas une porte.
  */
 function gateBeforeFilter(stages: string[]): string | null {
   const filterAt = stages.findIndex((stage, i) => i > 0 && FILTERS.has(filterOf(stage)));
   for (const stage of filterAt < 0 ? [] : stages.slice(0, filterAt)) {
+    if (asksHelp(stage)) continue;
     const cadence = cadenceArgs(stage);
     if (cadence && canRefuse(cadence)) return cadence.slice(0, 3).join(' ');
     const gate = testGate(commandWords(stage));
@@ -203,9 +212,78 @@ function maskedGate(command: string): string | null {
   return null;
 }
 
-/** Le refus : pourquoi, et les trois écritures qui gardent le code de sortie. */
-function pipeReason(gate: string): string {
-  return `refusé : « ${gate} » est suivi de | tail/head/grep, et le code de sortie du pipe est celui du filtre : un échec de la commande passe pour un succès. Écrire « set -o pipefail; <commande> | tail », ou lire « \${PIPESTATUS[0]} » juste après le pipe, ou rediriger vers un fichier de $TMPDIR (« > $TMPDIR/sortie.txt 2>&1 ») puis lire le fichier.`;
+/** Les filtres qui répondent à une question par leur code de sortie (trouvé ou non). */
+const SEARCHES = new Set(['grep', 'egrep', 'fgrep', 'rg']);
+
+/** Les mots d'un texte de commande, sans les mots-clés `if`, `elif`, `while`, `until` de tête. */
+function afterKeyword(text: string): string[] {
+  const words = text.trim().split(/\s+/);
+  return ['if', 'elif', 'while', 'until'].includes(words[0]!) ? words.slice(1) : words;
+}
+
+/** Vrai pour un texte vide ou une accolade ou parenthèse fermante seule : le séparateur du pipe est alors le suivant. */
+const closesGroup = (text: string | undefined): boolean => text !== undefined && ['', ')', '}'].includes(text.trim());
+
+/** Vrai quand ce qui suit le pipe (un `;` ou un retour à la ligne entre les deux) en lit le résultat : `then`, `do`, ou un test de `$?`. */
+function readsResult(next: string): boolean {
+  if (/^\s*(?:then|do)\b/.test(next)) return true;
+  const words = afterKeyword(next).filter((w) => w !== '!');
+  return next.includes('$?') && /^(?:\[|\(\(|test$)/.test(words[0] ?? '');
+}
+
+/**
+ * Vrai quand le résultat d'un pipe fini par grep sert de condition (`&&`, `||` sauf `|| true`, `if`, `while`, `!`, `[ $? … ]`) : pipefail la fausserait,
+ * un test rouge dont grep trouve « FAIL » deviendrait « rien trouvé ». Tout pipe de la commande compte : pipefail vaut pour tous.
+ */
+function grepAsCondition(command: string): boolean {
+  const ends: string[] = [];
+  const all = pipelines(command, ends);
+  const text = (i: number) => all[i]?.join('|');
+  return all.some((stages, i) => {
+    if (stages.length < 2 || !SEARCHES.has(filterOf(stages[stages.length - 1]!))) return false;
+    if (afterKeyword(stages[0]!)[0] === '!') return true;
+    let at = i;
+    while (ends[at] !== '&&' && ends[at] !== '||' && closesGroup(text(at + 1))) at += 1;
+    const next = text(at + 1) ?? '';
+    if (ends[at] === '&&') return true;
+    if (ends[at] === '||') return !['true', ':'].includes(next.replace(/[)}]/g, '').trim());
+    return readsResult(next);
+  });
+}
+
+/** Le refus d'un grep pris pour condition : pipefail n'est pas le remède, il faut séparer le code de la porte et la recherche. */
+function conditionReason(gate: string): string {
+  return `refusé : le résultat de grep sert de condition après un pipe, et le code de sortie de « ${gate} » est perdu. Non corrigé d'office : pipefail rendrait la condition fausse quand la commande échoue, même si grep trouve. `
+    + 'Écrire « f=$(mktemp); <commande> > "$f" 2>&1; echo "code $?"; grep -q \'<motif>\' "$f" », puis la suite de la condition.';
+}
+
+/** Le refus, quand la commande ne peut pas être corrigée : pourquoi, et les trois écritures qui gardent le code de sortie. */
+function pipeReason(gate: string, why: string): string {
+  return `refusé : « ${gate} » est suivi de | tail/head/grep, et le code de sortie du pipe est celui du filtre : un échec de la commande passe pour un succès. Non corrigé d'office : ${why}. Écrire « set -o pipefail; <commande> | tail », ou lire « \${PIPESTATUS[0]} » juste après le pipe, ou rediriger vers un fichier de $TMPDIR (« > $TMPDIR/sortie.txt 2>&1 ») puis lire le fichier.`;
+}
+
+/** Ce qu'un hook répond : un texte à lire, un refus (`deny`), ou une correction (`updatedInput`, l'entrée entière de l'outil). */
+interface HookSaid { event: string; text: string; deny?: true; updatedInput?: Record<string, unknown> }
+
+const PIPEFAIL = 'set -o pipefail; ';
+
+/**
+ * La réponse du hook `pipe` (L502, corrigée et non plus refusée depuis L1280) : la commande dont le pipe masque le code de sortie repart avec
+ * « set -o pipefail; » en tête. Refus seulement quand la correction serait fausse (un grep pris pour condition) ou sans effet : la commande désarme
+ * pipefail avant la porte, ou l'outil est Monitor, dont Claude Code ignore la réécriture par un hook au matcher Bash (hooks.md, « Match Monitor commands »).
+ */
+function pipeAnswer(tool: unknown, input: Record<string, unknown>, command: string): HookSaid | null {
+  const gate = maskedGate(command);
+  if (!gate) return null;
+  const event = 'PreToolUse';
+  const fixed = PIPEFAIL + command;
+  if (grepAsCondition(command)) return { event, text: conditionReason(gate), deny: true };
+  if (tool === 'Monitor') return { event, text: pipeReason(gate, 'Claude Code ignore la réécriture d\'une commande Monitor'), deny: true };
+  if (maskedGate(fixed)) return { event, text: pipeReason(gate, 'la commande désarme pipefail elle-même. Retirer « set +o pipefail » de la commande'), deny: true };
+  return {
+    event, updatedInput: { ...input, command: fixed },
+    text: `corrigé : pipefail ajouté devant la commande, le code de sortie du pipe est celui de « ${gate} » et non du filtre (qui rend 1 si grep ne trouve rien, 141 si head ferme avant la fin).`,
+  };
 }
 
 /** La réponse du hook `bornes` après Write, Edit ou MultiEdit : les bornes que le fichier écrit dépasse, sinon null. */
@@ -218,37 +296,39 @@ function boundsContext(data: Record<string, unknown> | null): { event: string; t
 
 /**
  * Le texte que le lead doit lire, ou null : `retour` (geste d'un refus de cadence/raf, ou du code 137), `attente`
- * (rappel contre la boucle d'attente) et `pipe` (refus du pipe qui masque le code de sortie). Toujours null pour un
+ * (rappel contre la boucle d'attente) et `pipe` (correction du pipe qui masque le code de sortie). Toujours null pour un
  * sous-agent (agent_id).
  */
-export function claudeHookContext(name: string, input: unknown): { event: string; text: string; deny?: true } | null {
+export function claudeHookContext(name: string, input: unknown): HookSaid | null {
   const data = input as Record<string, unknown> | null;
   const command = (data?.tool_input as { command?: unknown } | undefined)?.command;
   // `bornes` : l'écrivain, sous-agent compris, est celui qui doit lire la limite.
   if (name === 'bornes') return boundsContext(data);
   if (!data || data.agent_id || typeof command !== 'string') return null;
-  if (name === 'pipe') {
-    const gate = maskedGate(command);
-    return gate ? { event: 'PreToolUse', text: pipeReason(gate), deny: true } : null;
-  }
+  if (name === 'pipe') return pipeAnswer(data.tool_name, data.tool_input as Record<string, unknown>, command);
   if (name === 'attente') return hasWaitLoop(command) ? { event: 'PreToolUse', text: WAIT_REMINDER } : null;
   const gestures = returnGestures(data, command);
   if (!gestures.length) return null;
   return { event: data.hook_event_name === 'PostToolUseFailure' ? 'PostToolUseFailure' : 'PostToolUse', text: ['retour → geste :', ...gestures].join('\n') };
 }
 
+/** Le JSON de Claude Code. Une correction se dit aussi à l'utilisateur (`systemMessage`), sans décision de permission : un `allow` passerait outre ses règles. */
+function hookJson({ event, text, deny, updatedInput }: HookSaid): Record<string, unknown> {
+  if (deny) return { hookSpecificOutput: { hookEventName: event, permissionDecision: 'deny', permissionDecisionReason: text } };
+  if (updatedInput) return { systemMessage: text, hookSpecificOutput: { hookEventName: event, updatedInput, additionalContext: text } };
+  return { hookSpecificOutput: { hookEventName: event, additionalContext: text } };
+}
+
 /**
  * `cadence claude-hook retour|attente|pipe|bornes` : l'entrée standard est le JSON de Claude Code ; la sortie, le JSON
- * additionalContext (pour `pipe` : permissionDecision deny) ou rien. Sort toujours en 0, sans rien dire d'une entrée
+ * additionalContext (pour `pipe` : updatedInput et la ligne qui le dit, ou permissionDecision deny) ou rien. Sort toujours en 0, sans rien dire d'une entrée
  * illisible.
  */
 export function claudeHook(name: string | undefined, readInput: () => string, out: (line: string) => void): number {
   if (name !== 'retour' && name !== 'attente' && name !== 'pipe' && name !== 'bornes') return 0;
   try {
     const said = claudeHookContext(name, JSON.parse(readInput()));
-    if (said) out(JSON.stringify({ hookSpecificOutput: {
-      hookEventName: said.event, ...(said.deny ? { permissionDecision: 'deny', permissionDecisionReason: said.text } : { additionalContext: said.text }),
-    } }));
+    if (said) out(JSON.stringify(hookJson(said)));
   } catch {
     // Entrée vide ou illisible : le hook ne gêne jamais.
   }

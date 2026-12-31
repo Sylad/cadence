@@ -15,6 +15,11 @@ const denied = async (command: string) => {
   expect(r.out).not.toBe('');
   expect((JSON.parse(r.out) as { hookSpecificOutput: { permissionDecision: string } }).hookSpecificOutput.permissionDecision).toBe('deny');
 };
+const corrige = async (command: string) => {
+  const o = (JSON.parse((await pipe(pre(command))).out) as { hookSpecificOutput: Record<string, unknown> }).hookSpecificOutput;
+  expect(o.updatedInput).toEqual({ command: `set -o pipefail; ${command}` });
+  expect(o).not.toHaveProperty('permissionDecision');
+};
 const silent = async (command: string) => expect(await pipe(pre(command))).toEqual({ code: 0, out: '' });
 
 describe('L502 sonde — formes de shell qui masquent le code de sortie', () => {
@@ -40,18 +45,16 @@ describe('L502 sonde — formes de shell qui masquent le code de sortie', () => 
     'npm test --silent | rg fail',
     'npm test | egrep fail',
     'npm test | tail',
-  ])('refuse « %s »', async (c) => denied(c));
+  ])('corrige « %s » (L1280 : refusé avant)', async (c) => corrige(c));
 
   it.each([
     'npm test | tail # pipefail',
     'echo pipefail; npm test | tail',
     'git commit -m "pipefail"; npm test | tail',
-  ])('pipefail seulement cité, pas posé : refuse « %s »', async (c) => denied(c));
+  ])('pipefail seulement cité, pas posé : corrige « %s »', async (c) => corrige(c));
 
-  it.each([
-    'set +o pipefail; npm test | tail',
-    'npm test | tail; echo $?',
-  ])('pipefail désarmé ou $? du filtre : refuse « %s »', async (c) => denied(c));
+  it('$? du filtre : corrige', async () => corrige('npm test | tail; echo $?'));
+  it('pipefail désarmé par la commande : la correction serait sans effet, refuse', async () => denied('set +o pipefail; npm test | tail'));
 
   it.each([
     'npm test > $TMPDIR/o.txt 2>&1; tail $TMPDIR/o.txt',

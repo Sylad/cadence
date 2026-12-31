@@ -1,5 +1,13 @@
 # Carte
 
+## Une garde en panne refuse (L1286, L1185) et le hook pipe corrige (L1280, L1271)
+
+- Workflow : dans hooks/hooks.json, processus, pipe, arret et modele-agent sortent en 2 si `cadence claude-hook` échoue, et portent `onFailure: block` avec 30 s ; les rappels gardent `|| true`. Sessions de run : `GARDE` (scripts/commandes-du-brief.mjs), repris par v2/src/socle.ts et les réglages de v2/briefs.
+- Entrée illisible : `gardeEnPanne` (src/hook/claude-hook.ts) rend 2 avec la cause, seulement pour une garde demandée (pipe l'est toujours). Réglage `gardes:` illisible : `gardesFrom` garde tout actif sauf les `off` lus, `faute` sort en ⚠ par src/gardes/verifier.ts.
+- Décision : cadence absent du PATH laisse passer et le dit une fois au SessionStart (JSON, pas après un compactage) ; un compte sans la commande n'est jamais bloqué.
+- hook pipe : renvoie la commande avec `set -o pipefail; ` devant (`updatedInput`) ; refus gardé pour un grep pris pour condition (pipefail l’inverserait), Monitor et `set +o pipefail`.
+- Tests : test/gardes-panne-l1286.test.ts, v2/test/gardes-panne-l1286.test.ts, test/hook-pipe-corrige-l1280.test.ts.
+
 ## Une seule suite entière de la livraison à la publication (L1305, D-131, D-135)
 
 - Workflow : `cadence release` n'exige plus le banc v2 ni le dossier de publication (release-banc.ts retiré), mais des lots relus et une CI verte sur le code publié (src/release/release-ci-main.ts, `gh run list` par src/gh.ts) : lue avant le rejeu, juste avant d'écrire, à la reprise `--suite` et avant le push. Rouge, en cours, annulée, absente, injoignable : refus distincts, chacun avec sa commande.

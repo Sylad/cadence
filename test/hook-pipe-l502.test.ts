@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { run } from '../src/cli.js';
 
-// L502 — le hook « pipe » : PreToolUse Bash refuse une commande de porte, de test, de push ou de livraison suivie de | tail/head/grep sans pipefail ni PIPESTATUS.
+// L502 — le hook « pipe » : PreToolUse Bash vise une commande de porte, de test, de push ou de livraison suivie de | tail/head/grep sans pipefail ni PIPESTATUS.
+// L1280 : il la corrige (updatedInput, « set -o pipefail; » en tête) au lieu de la refuser ; les commandes visées n'ont pas changé.
 async function pipe(stdin: string) {
   const out: string[] = [];
   const err: string[] = [];
@@ -11,11 +12,12 @@ async function pipe(stdin: string) {
 }
 const pre = (command: string, extra: Record<string, unknown> = {}) => JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, ...extra });
 const silent = { code: 0, out: '', err: '' };
-const reason = (out: string): string => {
-  const o = (JSON.parse(out) as { hookSpecificOutput: { hookEventName: string; permissionDecision: string; permissionDecisionReason: string } }).hookSpecificOutput;
-  expect(o.hookEventName).toBe('PreToolUse');
-  expect(o.permissionDecision).toBe('deny');
-  return o.permissionDecisionReason;
+type Corrige = { systemMessage: string; hookSpecificOutput: { hookEventName: string; additionalContext: string; updatedInput: { command: string }; permissionDecision?: string } };
+const corrige = (out: string): Corrige => {
+  const o = JSON.parse(out) as Corrige;
+  expect(o.hookSpecificOutput.hookEventName).toBe('PreToolUse');
+  expect(o.hookSpecificOutput).not.toHaveProperty('permissionDecision');
+  return o;
 };
 
 describe('L502 — le pipe qui masque le code de sortie', () => {
@@ -34,19 +36,17 @@ describe('L502 — le pipe qui masque le code de sortie', () => {
     'false || cadence verify | tail',
     'tsc --noEmit | head',
     'pytest -q | tail',
-  ])('R1 — refuse « %s » : la porte est suivie de tail/head/grep sans pipefail', async (command) => {
+  ])('R1 — corrige « %s » : la porte est suivie de tail/head/grep sans pipefail', async (command) => {
     const r = await pipe(pre(command));
     expect(r.code).toBe(0);
     expect(r.err).toBe('');
-    const text = reason(r.out);
-    expect(text).toContain('set -o pipefail');
-    expect(text).toContain('PIPESTATUS');
+    expect(corrige(r.out).hookSpecificOutput.updatedInput.command).toBe(`set -o pipefail; ${command}`);
   });
 
-  it('R2 — le message nomme la commande de porte et dit quoi écrire', async () => {
-    const text = reason((await pipe(pre('cd x && npx vitest run | tail'))).out);
-    expect(text).toContain('vitest run');
-    expect(text).toContain('set -o pipefail; ');
+  it('R2 — le message nomme la commande de porte et dit la correction, à Claude et à l’utilisateur', async () => {
+    const o = corrige((await pipe(pre('cd x && npx vitest run | tail'))).out);
+    expect(o.systemMessage).toMatch(/^corrigé : pipefail ajouté .*« vitest run »/);
+    expect(o.hookSpecificOutput.additionalContext).toBe(o.systemMessage);
   });
 
   it.each([

@@ -1,0 +1,139 @@
+import { spawnSync } from 'node:child_process';
+import { chmodSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { run } from '../src/cli.js';
+import { cleanupTempDirs, tempDir } from './helpers.js';
+
+// L1280 + L1271 — le hook « pipe » corrige la commande (updatedInput) au lieu de la refuser. Les commandes corrigées sont jouées dans un vrai bash ; les
+// portes y sont de faux programmes au code choisi. Commandes prises au dépôt : « npx vitest run --help | tail -1 » (docs/etudes/2026-11-25-code-mode-banc-court.md,
+// ligne 109), « cadence verify --gate … | tail -1 » (.cadence/raf.yaml, lot du push de evatosorus, 29-10), « raf …, tsc, vitest, push | tail » (lot L1271).
+// Les 3 commandes refusées le 29-12 ne sont pas dans le dépôt : elles ne sont pas imitées ici.
+afterAll(cleanupTempDirs);
+
+type Sortie = { systemMessage?: string; hookSpecificOutput: { updatedInput?: Record<string, unknown>; additionalContext?: string; permissionDecision?: string; permissionDecisionReason?: string } };
+async function pipe(tool_input: Record<string, unknown>, tool_name = 'Bash'): Promise<Sortie | null> {
+  const out: string[] = [];
+  const stdin = () => JSON.stringify({ hook_event_name: 'PreToolUse', tool_name, tool_input });
+  expect(await run(['claude-hook', 'pipe'], { cwd: process.cwd(), env: {}, out: (l) => out.push(l), err: () => {}, now: () => new Date(), stdin })).toBe(0);
+  return out.length ? JSON.parse(out.join('\n')) as Sortie : null;
+}
+const corrigee = async (command: string): Promise<string> => (await pipe({ command }))!.hookSpecificOutput.updatedInput!.command as string;
+
+/** Un dossier de faux programmes (npx, npm, git, tsc, cadence, raf) qui écrivent une ligne et sortent avec `$CODE`. */
+const faux = tempDir();
+for (const nom of ['npx', 'npm', 'git', 'tsc', 'cadence', 'raf']) {
+  writeFileSync(join(faux, nom), '#!/bin/sh\necho "ligne de $0"\nexit "${CODE:-0}"\n');
+  chmodSync(join(faux, nom), 0o755);
+}
+const jouer = (command: string, code: number) => spawnSync('bash', ['-c', command], { encoding: 'utf8', env: { PATH: `${faux}:${process.env.PATH}`, CODE: String(code) } });
+
+describe('L1280 — la commande corrigée rend le code de sortie de la commande de tête', () => {
+  it.each([
+    'npx vitest run | tail -5',
+    'tsc --noEmit | tail',
+    'git push origin main | tail -3',
+    'raf done L1 | tail -3',
+    'cadence verify --gate 2>&1 | tail -1',
+    '# la porte\nnpm test 2>&1 | tail -5',
+    'cat > /dev/null <<\'FIN\'\ntexte\nFIN\nnpm test | grep ligne',
+    'npm test |\n  head -50',
+    '(npm test) | tail',
+    'x=$(npm test | tail -3)',
+    'npm test | tail; exit $?',
+  ])('%s', async (command) => {
+    const c = await corrigee(command);
+    expect(jouer(command, 3).status, 'le défaut : le code du filtre').toBe(0);
+    expect(jouer(c, 3).status).toBe(3);
+    expect(jouer(c, 0).status).toBe(0);
+    expect(jouer(c, 0).stdout).toBe(jouer(command, 0).stdout);
+  });
+
+  it('la commande corrigée, relue par le hook, n’est plus touchée', async () => {
+    expect(await pipe({ command: await corrigee('npx vitest run | tail -5') })).toBeNull();
+  });
+
+  it('les autres champs de l’appel sont recopiés : updatedInput remplace toute l’entrée', async () => {
+    const r = await pipe({ command: 'npm test | tail', timeout: 600000, description: 'Joue les tests', run_in_background: true });
+    expect(r!.hookSpecificOutput.updatedInput).toEqual({ command: 'set -o pipefail; npm test | tail', timeout: 600000, description: 'Joue les tests', run_in_background: true });
+  });
+
+  it('une seule ligne « corrigé : pipefail ajouté », qui dit d’où viennent un 1 de grep et un 141 de head ; aucune décision de permission', async () => {
+    const r = (await pipe({ command: 'npx vitest run | tail -5' }))!;
+    expect(r.systemMessage).toMatch(/^corrigé : pipefail ajouté[^\n]*$/);
+    expect(r.hookSpecificOutput.additionalContext).toBe(r.systemMessage);
+    expect(r.hookSpecificOutput).not.toHaveProperty('permissionDecision');
+    // les deux codes que la ligne attribue au filtre, mesurés
+    expect(r.systemMessage).toContain('1 si grep ne trouve rien');
+    expect(jouer(await corrigee('npm test | grep absent'), 0).status).toBe(1);
+    expect(r.systemMessage).toContain('141 si head ferme avant la fin');
+    writeFileSync(join(faux, 'pytest'), '#!/bin/bash\nwhile echo ligne; do :; done\n', { mode: 0o755 });
+    expect(jouer(await corrigee('pytest -q | head -1'), 0).status).toBe(141);
+  });
+});
+
+describe('L1271 — refus seulement quand la réécriture est impossible', () => {
+  it('la commande désarme pipefail avant la porte : refus, et le remède cité passe', async () => {
+    const o = (await pipe({ command: 'set +o pipefail; npm test | tail' }))!.hookSpecificOutput;
+    expect(o.permissionDecision).toBe('deny');
+    expect(o.permissionDecisionReason).toContain('la commande désarme pipefail elle-même');
+    expect(o.permissionDecisionReason).toContain('Retirer « set +o pipefail »');
+    expect(o).not.toHaveProperty('updatedInput');
+    // les trois écritures conseillées, jouées et relues par le hook
+    for (const remede of ['set -o pipefail; npm test | tail', 'npm test | tail; exit ${PIPESTATUS[0]}', 'npm test > "$(mktemp)" 2>&1']) {
+      expect(await pipe({ command: remede }), remede).toBeNull();
+      expect(jouer(remede, 3).status, remede).toBe(3);
+    }
+  });
+
+  // Relecture du lot : tests rouges dont la sortie contient le mot cherché. Avec pipefail, la condition devient fausse et « VERT » s'affiche.
+  it.each([
+    'npx vitest run 2>&1 | grep -q ligne && echo ROUGE || echo VERT',
+    'if npx vitest run 2>&1 | grep -q ligne; then echo ROUGE; else echo VERT; fi',
+    'if npx vitest run 2>&1 | grep -q ligne\nthen echo ROUGE; else echo VERT; fi',
+    'tsc --noEmit | grep ligne || echo VERT',
+    '{ npm test | grep -q ligne; } && echo ROUGE || echo VERT',
+    '(npm test | rg -q ligne) && echo ROUGE || echo VERT',
+    'npm test | grep -q ligne; if [ $? -eq 0 ]; then echo ROUGE; else echo VERT; fi',
+    'npm test | tail -3; npm test | grep -q ligne && echo ROUGE || echo VERT',
+    'if ! npm test | grep -q ligne; then echo VERT; else echo ROUGE; fi',
+    '! npm test | grep -q ligne; [ $? -eq 1 ] && echo ROUGE || echo VERT',
+  ])('le résultat de grep sert de condition : refus, car pipefail l’inverserait : %s', async (command) => {
+    if (!command.includes('rg ')) expect(jouer(`set -o pipefail; ${command}`, 3).stdout, 'le défaut : la condition inversée').toContain('VERT');
+    const o = (await pipe({ command }))!.hookSpecificOutput;
+    expect(o).not.toHaveProperty('updatedInput');
+    expect(o.permissionDecision).toBe('deny');
+    expect(o.permissionDecisionReason).toContain('sert de condition');
+    expect(o.permissionDecisionReason, 'pipefail n’est pas un remède ici').not.toContain('set -o pipefail; <commande>');
+  });
+
+  it('grep en condition : le remède cité, joué tel quel, rend le code et le bon résultat ; Monitor reçoit le même', async () => {
+    const command = 'npm test | grep -q ligne && echo ROUGE || echo VERT';
+    for (const outil of ['Bash', 'Monitor']) {
+      const raison = (await pipe({ command }, outil))!.hookSpecificOutput.permissionDecisionReason!;
+      const remede = /Écrire « (.*?) »/.exec(raison)![1]!.replace('<commande>', 'npm test').replace('<motif>', 'ligne') + ' && echo ROUGE || echo VERT';
+      expect(await pipe({ command: remede })).toBeNull();
+      expect(jouer(remede, 3).stdout).toBe('code 3\nROUGE\n');
+    }
+  });
+
+  it.each(['npm test | grep ligne', 'npm test | grep ligne; echo "code $?"', 'npm test | grep ligne | tail -3 && echo suite', 'npm test | tail -3 && echo suite', 'npm test | grep ligne || true'])(
+    'pas une condition sur grep : corrigé : %s', async (command) => {
+      expect(await corrigee(command)).toBe(`set -o pipefail; ${command}`);
+    });
+
+  it('outil Monitor : Claude Code ignore la réécriture d’un hook Bash (hooks.md, « Match Monitor commands ») : refus', async () => {
+    const o = (await pipe({ command: 'npx vitest run | grep FAIL' }, 'Monitor'))!.hookSpecificOutput;
+    expect(o.permissionDecision).toBe('deny');
+    expect(o.permissionDecisionReason).toContain('Monitor');
+  });
+});
+
+describe('L1271 — une demande d’aide n’est pas une porte', () => {
+  it.each(['npx vitest run --help | tail -1', 'npx vitest --help 2>&1 | grep reporter', 'cadence verify --help | head -20', 'raf done -h | tail', 'git push -h | head', '(tsc --help) | head'])('pas touchée : %s', async (command) => {
+    expect(await pipe({ command })).toBeNull();
+  });
+  it.each(['raf add "dire --help dans l’aide" | tail', "raf done L1 --note 'voir -h' | tail", 'npm test -- --help | tail', 'npx vitest --help; npm test | tail', 'npm test --helper | tail'])('reste une porte : %s', async (command) => {
+    expect(await corrigee(command)).toBe(`set -o pipefail; ${command}`);
+  });
+});

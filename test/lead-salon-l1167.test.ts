@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { readLeadSalon, tourSettingsLines } from '../src/lead/lead.js';
@@ -167,9 +167,12 @@ describe('cadence lead tour --court (L1167/t1)', () => {
       const { dir, home } = salon(`lead:\n  salon: on\nmoteur:\n  revues: 0\n  machines:\n${machines}`);
       mkdirSync(join(dir, 'cadence', '.cadence'), { recursive: true });
       writeFileSync(join(dir, 'cadence', '.cadence', 'raf.yaml'), plan);
-      const passe = (a: unknown[], b: unknown[]): string[] => {
-        writeFileSync(join(dir, 'a.json'), JSON.stringify({ runs: a }));
-        writeFileSync(join(dir, 'b.json'), JSON.stringify({ runs: b }));
+      // null : la machine est illisible à ce passage (sa commande `etat` échoue)
+      const passe = (a: unknown[] | null, b: unknown[] | null): string[] => {
+        for (const [id, runs] of [['a', a], ['b', b]] as const) {
+          if (runs) writeFileSync(join(dir, `${id}.json`), JSON.stringify({ runs }));
+          else rmSync(join(dir, `${id}.json`), { force: true });
+        }
         return passage(dir, '2026-12-12', { env: {}, home, now: NOW, horloge: () => NOW }).filter((l) => l.startsWith('? '));
       };
       const tour = async () => (await cad(dir, home, 'lead', 'tour', '--court')).out.filter((l) => l.startsWith('question'));
@@ -207,6 +210,32 @@ describe('cadence lead tour --court (L1167/t1)', () => {
       passe([run1126('ra', 'Quel port ?')], []);
       passe([], [run1126('rb', 'Quel nom ?')]);
       expect(await tour()).toEqual(['question cadence:L1126 (moteur) : Quel nom ?']);
+    });
+
+    // relecture du 31-12 : une machine illisible à un passage ne dit pas que ses runs ont répondu
+    it('machine illisible un passage : ses runs en question restent dits, et ne sont pas signalés une 2e fois quand elle est relue', async () => {
+      const { home, passe, tour } = deuxMachines(PLAN_CLOS);
+      expect(passe([run1126('ra', 'Quel port ?')], [run1126('rb', 'Quel nom ?')])).toEqual(['? cadence:L1126 sur a : Quel port ?']);
+      expect(passe(null, [run1126('rb', 'Quel nom ?')])).toEqual([]);
+      expect(await tour()).toEqual([PERIMEE('a, b')]);
+      expect(passe([run1126('ra', 'Quel port ?')], [run1126('rb', 'Quel nom ?')])).toEqual([]);
+      // seule machine à poser la question, illisible : la question ne quitte pas le tour, elle n'est pas redite au retour
+      expect(passe([run1126('ra', 'Quel port ?')], [])).toEqual([]);
+      expect(passe(null, [])).toEqual([]);
+      expect(await tour()).toEqual([PERIMEE('a')]);
+      expect(passe([run1126('ra', 'Quel port ?')], [])).toEqual([]);
+      expect(lireJournal(home).filter((e) => e.type === 'question')).toHaveLength(1);
+    });
+
+    it('demandeurs mal formé dans l’état (abîmé, autre version) : ni le tour ni le passage ne jettent, la machine est dite inconnue', async () => {
+      const { home, passe, tour } = deuxMachines(PLAN_CLOS);
+      const journal = [ev(1, 'question', { machine: 'a', projet: 'cadence', lot: 'L1126', cause: 'Quel port ?' })];
+      for (const abime of ['a', [{ machine: 7 }], [null], { machine: 'a' }]) {
+        moteur(home, journal, ['question:cadence:L1126'], { 'question:cadence:L1126': abime } as never);
+        expect(await tour()).toEqual([PERIMEE('sa machine')]);
+      }
+      expect(passe([], [run1126('rb', 'Quel nom ?')])).toEqual([]);
+      expect(await tour()).toEqual([PERIMEE('b')]);
     });
 
     it('état écrit avant L1138 (sans demandeurs) : la machine n’est pas devinée d’après le journal ; le passage suivant l’écrit sans re-signaler la question', async () => {

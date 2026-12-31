@@ -36,3 +36,19 @@ export function noterQuestion(p: Porteur, machine: string, r: RunVu, cause: stri
   p.etat.demandeurs = demandeurs;
   return cle;
 }
+
+/**
+ * Machine illisible à ce passage : on ne sait pas si ses runs ont eu leur réponse. Ses demandeurs du passage d'avant sont gardés tels
+ * quels et leur question reste notée : elle ne quitte pas le tour, et n'est pas signalée une 2e fois quand la machine est relue.
+ * Rend les clés gardées.
+ */
+export function reporterDemandeurs(etat: EtatMoteur, machine: string, avant: Record<string, Demandeur[]>): string[] {
+  const cles: string[] = [];
+  for (const [cle, qui] of Object.entries(avant)) {
+    const gardes = qui.filter((d) => d.machine === machine);
+    if (!gardes.length || !etat.questions.includes(cle)) continue;
+    etat.demandeurs = { ...etat.demandeurs, [cle]: [...(etat.demandeurs?.[cle] ?? []), ...gardes] };
+    cles.push(cle);
+  }
+  return cles;
+}

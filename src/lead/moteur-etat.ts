@@ -148,6 +148,17 @@ export const RECUP_MAX = 3;
 /** L1096 : la récupération du lot a échoué et sera rejouée : la revue l'attend. */
 export const recuperationEnAttente = (l: Lance): boolean => !!l.recuperation && l.recuperation.essais < RECUP_MAX;
 
+/** `demandeurs` de l'état, entrée par entrée : une entrée qui n'est pas une liste de { machine, cause } est ignorée (machine inconnue). */
+function demandeursLus(x: unknown): { demandeurs?: Record<string, Demandeur[]> } {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return {};
+  const bon = (d: unknown): d is Demandeur => {
+    const o = d as Partial<Demandeur> | null;
+    return !!o && typeof o.machine === 'string' && typeof o.cause === 'string' && (o.run === undefined || typeof o.run === 'string');
+  };
+  const lus = Object.entries(x).filter(([, qui]) => Array.isArray(qui) && qui.every(bon)) as [string, Demandeur[]][];
+  return lus.length ? { demandeurs: Object.fromEntries(lus) } : {};
+}
+
 export function lireEtat(home: string): EtatMoteur {
   const vide: EtatMoteur = { lances: [], refus: {}, trous: {}, questions: [], oublies: [], runsIgnores: [] };
   try {
@@ -156,7 +167,7 @@ export function lireEtat(home: string): EtatMoteur {
       lances: e.lances ?? [], refus: e.refus ?? {}, trous: e.trous ?? {}, questions: e.questions ?? [],
       oublies: e.oublies ?? [], runsIgnores: e.runsIgnores ?? [],
       ...(typeof e.quota === 'string' ? { quota: e.quota } : {}), ...(Array.isArray(e.reprises) && e.reprises.length ? { reprises: e.reprises } : {}),
-      ...(e.demandeurs && typeof e.demandeurs === 'object' && !Array.isArray(e.demandeurs) ? { demandeurs: e.demandeurs } : {}),
+      ...demandeursLus(e.demandeurs),
     };
   } catch {
     return vide;

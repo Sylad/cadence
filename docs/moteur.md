@@ -125,6 +125,8 @@ checked; with probes that fail, nothing is launched and it is a hole (`chaleur i
    launched and unsure ones (a run kept from an unreadable machine), each run once (same id; without id, same lot on the same machine).
    A run with no lot in a repository stops any lot of it in progress from being resumed (it may be that lot's run). Each `question` is printed once: `? proj:L12 sur dark : quel port ?`;
    when another run of the same lot asks at a later pass (other id or other machine), its question is printed too (L1138).
+   A machine that cannot be read at a pass keeps its askers as they were: the question stays in the tour and is not printed again when the
+   machine is read again.
 3. A lot the engine launched is tied to the id of the run its machine shows for it. It is **finished** when that run shows
    `fini`, or when the machine no longer shows it (after `grace`): `FINI proj:L12 sur dark (run 20261207-0812-ab12), lancé à …`,
    then `recuperer`. A lot never shown running (a run shorter than the interval between two passes, a `douteux` launch) is finished

@@ -24,7 +24,7 @@ import {
   cleLot, ecrireEtat, journaliser, lireEtat, lireJournal, minutesEntre, moteurConnu, porteurIci, prendreVerrou,
   type Demandeur, type EtatMoteur, type Lance, type Saute, type Trou,
 } from './moteur-etat.js';
-import { noterQuestion, question } from './moteur-questions.js';
+import { noterQuestion, question, reporterDemandeurs } from './moteur-questions.js';
 
 /** Pourquoi le moteur ne tire jamais ce lot (pur), ou null : lot de banc, travail dans un autre dépôt. */
 export function horsMoteur(lot: Pick<Lot, 'title' | 'uses' | 'repos'>): string | null {
@@ -125,7 +125,10 @@ function noterRuns(p: Passage, vues: Map<string, EtatMachine>): void {
   const avant = p.etat.demandeurs ?? {};
   delete p.etat.demandeurs;
   for (const [machine, v] of vues) {
-    if ('erreur' in v) continue;
+    if ('erreur' in v) {
+      for (const q of reporterDemandeurs(p.etat, machine, avant)) questions.add(q);
+      continue;
+    }
     for (const r of v.runs) {
       const q = noterRun(p, machine, r, avant);
       if (q) questions.add(q);

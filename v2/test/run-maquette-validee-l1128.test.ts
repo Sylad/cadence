@@ -413,3 +413,51 @@ describe('L1342 — la session a codé la maquette : ses propres commits, écrit
     redemandee(repo);
   });
 });
+
+// L1342, relecture, défaut 1. État réel d'avant `maquette.codee` : .cadence-run/cadence-20261211173559-3561516.json (L1126) — maquette répondue, ni `codee` ni
+// `ecrans`, écran codé dans templates/salle/salle.js par le commit 121a371c7 « fix(L1126): salle des machines — … », cible avancée pendant le run.
+const SALLE = { 'templates/salle/salle.js': 'ECRAN\n' };
+/** Récrit l'état du run `e` tel qu'une version d'avant L1342 l'écrivait. */
+const ancien = (e: Etat) => {
+  const x = relire(e);
+  delete x.maquette!.codee; delete x.ecrans;
+  writeFileSync(x.fichier, JSON.stringify(x));
+};
+const commitSous = (cwd: string, sujet: string, fichiers: Record<string, string>) => { ecrire(cwd, fichiers); commit(cwd, sujet); };
+
+describe('L1342 — état d avant `codee`, écran en .js : les commits du run dont la portée cite le lot disent le code', () => {
+  it.each([
+    ['la cible ne bouge pas', 'fix(L1): salle des machines', () => {}],
+    ['la cible avance pendant le run (rebase avant la porte)', 'fix(L1): salle des machines', (repo: string) => autre(repo, { 'autre-lot.ts': '1\n' })],
+    ['le commit cite une sous-tâche', 'feat(L1/t2): salle des machines', () => {}],
+    ['le commit cite deux lots', 'fix(L2, L1)!: salle des machines', () => {}],
+  ])('%s : la maquette vaut', (_n, sujet, pendant) => {
+    const repo = projet('test -d .');
+    const un = passe(repo, [maquette, (cwd) => { commitSous(cwd, sujet, SALLE); pendant(repo); }]).repondre('Validée');
+    expect(un.etat).toBe('integre');
+    ancien(un);
+    const p = suivante(repo);
+    expect(p.brief).not.toContain(REDEMANDE);
+    expect(p.brief).toContain(EXISTE);
+  });
+
+  it('run à sa porte rouge, fusionné à la main : la maquette vaut', () => {
+    const repo = projet('test -f vert.txt'), un = valide(repo, SALLE);
+    expect(un.etat).toBe('porte-rouge');
+    main(repo, 'merge', '-q', '--no-ff', '-m', 'à la main', un.branche);
+    ancien(un);
+    expect(suivante(repo).brief).toContain(EXISTE);
+  });
+
+  it('contrat seul : les commits de la cible arrivés par le rebase, d un lot voisin (L11) ou citant L1 hors de leur portée, ne sont pas le code du run', () => {
+    const repo = projet('test -d .');
+    const un = passe(repo, [maquette, (cwd) => {
+      code(CONTRAT)(cwd);
+      commitSous(repo, 'feat(L11): lot voisin', { 'voisin.ts': '1\n' });
+      commitSous(repo, 'feat(L2): reprend L1', { 'reprise.ts': '1\n' });
+    }]).repondre('Retire le graphique');
+    expect(un.etat).toBe('integre');
+    ancien(un);
+    redemandee(repo);
+  });
+});

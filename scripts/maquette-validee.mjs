@@ -1,8 +1,9 @@
 // L1128, L1150 : la maquette qu'un humain a validée pour un lot vaut pour les runs suivants du même lot (passe de correction après revue, run relancé) tant
 // que les fichiers d'écran du lot n'ont pas changé en dehors de ses propres runs. Avant, la garde L875 redemandait une maquette à chaque passe : le run
 // finissait en attente, « maquette non soumise », sur un écran déjà validé et livré.
-// Rien ne se lit dans un texte : l'état des runs du lot (`maquette`, `ecrans`, `integre`, `tete`, `branche`) et les blobs de git. Dans le doute (réponse sans aucun
-// code après elle, objet git disparu), la maquette est redemandée. JavaScript, comme maquette-du-run.mjs : v2 l'importe hors de son rootDir.
+// Aucun texte libre n'est interprété : l'état des runs du lot (`maquette`, `ecrans`, `integre`, `tete`, `branche`) et les blobs de git ; d'un sujet de commit, la
+// seule portée, pour un état d'avant L1342. Dans le doute (réponse sans aucun code après elle, objet git disparu), la maquette est redemandée.
+// JavaScript, comme maquette-du-run.mjs : v2 l'importe hors de son rootDir.
 import { existsSync } from 'node:fs';
 import { dirname, extname, join, relative } from 'node:path';
 import { gitSpawnSync } from './git-tampon.mjs';
@@ -43,16 +44,17 @@ function horsCode(cwd) {
  * au run (`ref`, absents de `cible`) avant l'intégration : après, ceux que la cible a reçus ne s'en distinguent plus. Un commit suit la réponse par sa date
  * d'auteur, à la seconde (le rebase refait la date de commit), ou, si elle est plus ancienne (`commit --amend` d'une ébauche), par un contenu qu'aucun
  * commit de la tête d'alors (`tete_reponse`) ne porte. Les commits de cadence run (régénération, gel) ne sont pas de la session. Sans commit propre
- * (QA après livraison) ou illisible, rien ne change.
+ * (QA après livraison) ou illisible, rien ne change. `garder` : parmi ces commits, ceux dont le sujet est retenu.
  */
-export function noterCode(cwd, cible, m, ref = 'HEAD') {
+export function noterCode(cwd, cible, m, ref = 'HEAD', garder = () => true) {
   if (!m?.reponses?.length || !Number(lire(cwd, 'rev-list', '--count', `${cible}..${ref}`) ?? 0)) return m;
-  const session = (...plage) => lire(cwd, 'log', '--no-merges', '--format=%aI', '--invert-grep', `--grep=^${TRAILER_REGENERATION}: `, `--grep=^${TRAILER_GEL}: `,
-    ...plage, `^${cible}`, '--', ':/', ...horsCode(cwd));
-  const dates = session(ref), reponse = Math.floor(Date.parse(m.reponses[0]) / 1000) * 1000;
-  if (dates === null) return m;
-  const change = () => !!m.tete_reponse && !!session('--cherry-pick', '--right-only', `${m.tete_reponse}...${ref}`);
-  return { ...m, codee: dates.split('\n').some((d) => Date.parse(d) >= reponse) || change() };
+  // Une ligne par commit : sa date d'auteur, une espace, son sujet.
+  const session = (...plage) => lire(cwd, 'log', '--no-merges', '--format=%aI %s', '--invert-grep', `--grep=^${TRAILER_REGENERATION}: `, `--grep=^${TRAILER_GEL}: `,
+    ...plage, `^${cible}`, '--', ':/', ...horsCode(cwd))?.split('\n').filter((l) => l && garder(l.slice(l.indexOf(' ') + 1)));
+  const commits = session(ref), reponse = Math.floor(Date.parse(m.reponses[0]) / 1000) * 1000;
+  if (!commits) return m;
+  const change = () => !!m.tete_reponse && !!session('--cherry-pick', '--right-only', `${m.tete_reponse}...${ref}`)?.length;
+  return { ...m, codee: commits.some((l) => Date.parse(l.split(' ')[0]) >= reponse) || change() };
 }
 
 /** Les fichiers d'écran du run `e` (L1150) et si sa session a codé la maquette, notés dans son état avant que la cible contienne ses commits. */
@@ -66,8 +68,15 @@ export function noterTete(cwd, m) {
   const tete = m?.reponses?.length === 1 && !m.tete_reponse ? lire(cwd, 'rev-parse', 'HEAD')?.trim() : '';
   return tete ? { ...m, tete_reponse: tete } : m;
 }
-/** La session a codé la maquette ; un état d'avant L1342 ne le note pas : ses fichiers d'écran le disent, sans eux on ne sait pas et elle est redemandée. */
-const codee = ({ e, ecrans }) => e.maquette.codee ?? ecrans.length > 0;
+/** Les noms que cite la portée d'un sujet conventionnel : « fix(L1, L2/t1): … » donne L1 et L2/t1. */
+const portee = (sujet) => /^\w+\(([^)]*)\)!?:/.exec(sujet)?.[1].split(',').map((n) => n.trim()) ?? [];
+
+/**
+ * La session a codé la maquette. Un état d'avant L1342 ne le note pas : ses fichiers d'écran le disent. Sans eux (écran en .js ou .ts), ses commits depuis sa
+ * base le disent, ceux dont la portée cite le lot (`noms`) : la cible arrivée par le rebase s'y mêle. Ni l'un ni l'autre : on ne sait pas, elle est redemandée.
+ */
+const codee = (cwd, noms, { e, ecrans }) => e.maquette.codee ?? (ecrans.length > 0
+  || !!(e.base && noterCode(cwd, e.base, e.maquette, refDuRun(e), (sujet) => portee(sujet).some((n) => noms.has(n)))?.codee));
 
 /** Le contenu (blob) de chaque fichier au commit `ref` ; un fichier absent n'y est pas ; null si le commit est illisible. */
 function contenus(cwd, ref, fichiers) {
@@ -157,9 +166,9 @@ function travailRepris(cwd, base, ref) {
  * Validée : l'humain a répondu et la session a codé ensuite (`codee`). Une réponse sans code après elle (corrections jamais reprises) ne prouve rien.
  */
 function maquetteValidee(worktree, { dossier, lot, id }) {
-  const { soi, tous } = nomsDuRun(worktree, lot);
+  const { soi, tous, entier } = nomsDuRun(worktree, lot);
   const runs = runsDesNoms(worktree, tous, { dossier, id }).map((x) => relu(worktree, x)).map((e) => ({ e, ecrans: ecransDuRun(worktree, e) })).filter((r) => r.ecrans);
-  const i = runs.findLastIndex((r) => soi.has(r.e.lot) && r.e.maquette?.etat === 'repondue' && !r.e.maquette.validee_par && codee(r));
+  const i = runs.findLastIndex((r) => soi.has(r.e.lot) && r.e.maquette?.etat === 'repondue' && !r.e.maquette.validee_par && codee(worktree, entier, r));
   if (i < 0) return null;
   const connus = contenusDepuisValidation(worktree, runs, i), ici = connus && contenus(worktree, 'HEAD', [...connus.keys()]);
   const changes = ici ? [...connus].filter(([f, c]) => !c.includes(ici.get(f))).map(([f]) => f).sort() : null;

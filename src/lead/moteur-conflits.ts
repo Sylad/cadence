@@ -97,12 +97,12 @@ function reglerArret(d: Depot, fichiers: string[], cle: Cle, regles: Set<string>
 
 /**
  * Reporte `commits` sur la branche courante (cherry-pick) ; à chaque arrêt sur un conflit dont tous les fichiers ont un résolveur, le règle et
- * poursuit (un commit devenu vide est sauté). Rend la cause du premier échec (le cherry-pick est alors laissé en cours : à l'appelant de
- * l'abandonner) et les fichiers réglés. Les résolveurs sont lus avant le report : ceux de la branche courante, pas ceux que le lot apporte.
+ * poursuit (un commit devenu vide est sauté ; un commit déjà vide sur la branche est repris, son message compte : L1328).
+ * Rend la cause du premier échec (le cherry-pick est alors laissé en cours : à l'appelant de l'abandonner) et les fichiers réglés. Les résolveurs sont lus avant le report : ceux de la branche courante, pas ceux que le lot apporte.
  */
 export function reporterCommits(d: Depot, commits: string[]): { echec: string | null; regles: string[] } {
   const regles = new Set<string>(), cle = lireCle(d.depot);
-  let echec = commits.length ? lancer(d, 'git', ['cherry-pick', ...commits]) : null;
+  let echec = commits.length ? lancer(d, 'git', ['cherry-pick', '--allow-empty', ...commits]) : null;
   // au plus un arrêt par commit
   for (let i = 0; echec && i < commits.length; i++) {
     const fichiers = enConflit(d.depot);

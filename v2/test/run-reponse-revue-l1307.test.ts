@@ -6,6 +6,7 @@ import { parse } from 'yaml';
 import { commandeReprise } from '../../scripts/environnement-run.mjs';
 import { cite, copierPieces, refusDisparu, texteDeReprise } from '../../scripts/reponse-revue.mjs';
 import { ligneDeclaration, sousTachesDeclarees } from '../../scripts/attente-fin-run.mjs';
+import { reporterCommits } from '../../src/lead/moteur-conflits.js';
 import { cmdRun } from '../src/run/cli.js';
 import { executerRun, type Etat } from '../src/run/run.js';
 import { commite, depot, etats, fauxClaude, git, poserTranscript, sortieProcessus } from './run-outils.js';
@@ -49,8 +50,8 @@ async function runRefuse() {
 /** Ce que la commande du run neuf dit de la branche du travail déjà fait (L1328 : en --squash, déclarations recopiées, une seule branche d'une chaîne). */
 const consigneReprise = (e: Etat) => `Le travail déjà fait est sur la branche ${e.branche} : reprends-le d'abord (${consigne(e.branche)}). `
   + 'Une autre branche nommée avant elle n\'est à reprendre que si son travail n\'y est pas.';
-const consigne = (b: string) => `git merge --ff-only ${b}, ou, si git le refuse, git cherry-pick --no-merges --allow-empty HEAD..${b} ; un commit vidé par un conflit : `
-  + 'git cherry-pick --skip, ou GIT_EDITOR=true git commit --allow-empty puis --continue si son message déclare quelque chose ; ni squash ni commit de '
+const consigne = (b: string) => `git merge --ff-only ${b}, ou, si git le refuse, git cherry-pick --no-merges --allow-empty HEAD..${b} ; un commit que git dit vide, `
+  + 'après un conflit ou non, se garde, jamais de --skip : GIT_EDITOR=true git commit --allow-empty puis git cherry-pick --continue ; ni squash ni commit de '
   + 'fusion, le run lit les déclarations et les reverts commit par commit';
 const copie = (e: Etat, n: number, nom = 'revue.md') => join(`${e.worktree}.revue`, String(n), nom);
 
@@ -264,10 +265,10 @@ const refusDe = (e: Etat, texte = 'Corrige') => {
 const motsDuRemede = (repo: string, message: string) => execFileSync('bash', ['-c', `cadence() { printf '%s\\0' "$@"; }; ${message.slice(message.indexOf(' : cadence run "') + 3)}`], { cwd: repo, encoding: 'utf8' }).split('\0').slice(0, -1);
 
 /** Suit dans `d` la consigne de `texte` (un brief, un refus) comme la session qui la lit, chaque commande telle quelle : la `git merge`, sinon le
- * `git cherry-pick` ; un conflit garde la version de `d` ; un commit vidé est passé, ou commité vide s'il déclare ; ce qu'un squash indexe est commité avec
- * les lignes « Clé: … » que la consigne nomme. Rend les fichiers qui ont été en conflit. */
+ * `git cherry-pick` ; un conflit garde la version de `d` ; un commit vide est commité vide, sauf consigne qui le fait passer (`git cherry-pick --skip`)
+ * quand il ne déclare rien ; ce qu'un squash indexe est commité avec les lignes « Clé: … » que la consigne nomme. Rend les fichiers qui ont été en conflit. */
 const reprendre = (d: string, texte: string) => {
-  const env = { ...process.env, GIT_EDITOR: 'true', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+  const env = { ...process.env, LC_ALL: 'C', GIT_EDITOR: 'true', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
   const conseillee = (motif: RegExp) => [...texte.matchAll(motif)].at(-1)?.[0] ?? 'false';
   const jouer = (commande: string) => spawnSync('bash', ['-c', commande], { cwd: d, encoding: 'utf8', env });
   const conflits = new Set<string>(), enCours = () => jouer('git rev-parse -q --verify CHERRY_PICK_HEAD').status === 0;
@@ -280,11 +281,13 @@ const reprendre = (d: string, texte: string) => {
   if (r.status !== 0 && !resoudre()) r = jouer(conseillee(/git cherry-pick [^,;»)]*cadence\/run-[\w-]+/g));
   for (let i = 0; i < 9 && enCours(); i++) {
     if (resoudre()) r = jouer('git cherry-pick --continue');
-    else if (/^(Sous-taches-faites|Analyse-\w+):/m.test(git(d, 'log', '-1', '--format=%B', 'CHERRY_PICK_HEAD'))) {
+    else if (!/git cherry-pick --skip/.test(texte) || /^(Sous-taches-faites|Analyse-\w+):/m.test(git(d, 'log', '-1', '--format=%B', 'CHERRY_PICK_HEAD'))) {
       r = jouer(`${conseillee(/GIT_EDITOR=true git commit --allow-empty/g)} && git cherry-pick --continue`);
     } else r = jouer(conseillee(/git cherry-pick --skip/g));
   }
-  if (enCours() || (r.status !== 0 && !git(d, 'diff', '--cached', '--name-only'))) throw new Error(`consigne non suivie : ${r.stdout}${r.stderr}`);
+  // après le dernier commit, gardé vide, `git commit` a clos le cherry-pick : le --continue conseillé n'a plus rien à poursuivre
+  const fini = /no cherry-pick or revert in progress/.test(String(r.stderr));
+  if (enCours() || (r.status !== 0 && !fini && !git(d, 'diff', '--cached', '--name-only'))) throw new Error(`consigne non suivie : ${r.stdout}${r.stderr}`);
   if (git(d, 'diff', '--cached', '--name-only')) {
     const cles = [...texte.matchAll(/« ([\w-]+): … »/g)].map((m) => m[1]);
     const lignes = readFileSync(git(d, 'rev-parse', '--path-format=absolute', '--git-path', 'SQUASH_MSG'), 'utf8').split('\n').map((l) => l.trim());
@@ -521,17 +524,56 @@ describe('la reprise rend les commits un par un : ce que le run et la porte lise
       });
       expect(messages(repo).filter((m) => !m.startsWith('chore(L13): contrat')).sort()).toEqual([...anciens].sort());
       expect(git(repo, 'log', '--merges', '--format=%s', 'main..HEAD')).toBe('');
+      expect(reporte(repo)).toEqual({ echec: null, messages: expect.arrayContaining(anciens) });
     });
   });
 
-  // Le contrat de l'ancienne branche entre en conflit avec le neuf : le commit que la résolution vide est passé, sauf s'il porte une déclaration.
-  it.each<[string, string[], string[]]>([
-    ['sans déclaration : passé, aucun commit vide', [], ['L13/t2']],
-    ['avec une déclaration : gardé vide', [ligneDeclaration(['L13/t1'])], ['L13/t1', 'L13/t2']],
-  ])('un commit vidé par le conflit, %s', (_, lignes, declarees) => {
-    const repo = reprise(true, (d) => { ecrit(d, { 'contrat.json': 'ancien' }, 'chore(L13): ancien contrat', ...lignes); fait(d, 't2'); });
-    expect(lues(repo).declarees).toEqual(declarees);
-    expect(messages(repo)).toHaveLength(declarees.length + 1);
+  /** Ce que fait la suite : main avance (un commit vide compris), le run rebase sa branche, puis le moteur reporte ses commits sur main. */
+  const reporte = (repo: string) => {
+    git(repo, 'checkout', '-q', 'main');
+    ecrit(repo, { 'autre.txt': 'autre' }, 'feat: autre lot');
+    ecrit(repo, {}, 'chore: commit vide de main');
+    const avant = git(repo, 'rev-parse', 'HEAD'), env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+    git(repo, 'checkout', '-q', 'neuf'); git(repo, ...SIGNE, 'rebase', '-q', 'main'); git(repo, 'checkout', '-q', 'main');
+    const commits = git(repo, 'rev-list', '--reverse', '--no-merges', '--right-only', '--cherry-pick', 'main...neuf').split('\n');
+    const { echec } = reporterCommits({ depot: repo, env }, commits);
+    return { echec, messages: git(repo, 'log', '--reverse', '-z', '--format=%B', `${avant}..HEAD`).split('\0').filter(Boolean) };
+  };
+
+  // Relecture de b1578e264 (cadence-L1328.md, les deux avis) : la consigne passait le commit vidé qui ne déclare rien, or un revert vidé, passé, laissait
+  // close la sous-tâche qu'il annulait ; et le commit gardé vide arrêtait le report du moteur, un cherry-pick sans --allow-empty.
+  it.each<[string, (d: string) => void, string[], string[]]>([
+    ['sans déclaration', (d) => { ecrit(d, { 'contrat.json': 'ancien' }, 'chore(L13): ancien contrat'); fait(d, 't2'); }, ['L13/t2'], []],
+    ['avec une déclaration', (d) => { ecrit(d, { 'contrat.json': 'ancien' }, 'chore(L13): ancien contrat', ligneDeclaration(['L13/t1'])); fait(d, 't2'); },
+      ['L13/t1', 'L13/t2'], []],
+    ['un revert, vidé comme le commit qu\'il annule', (d) => { ecrit(d, { 'contrat.json': 'ancien' }, 'feat(L13): t2', ligneDeclaration(['L13/t2']));
+      git(d, ...SIGNE, 'revert', '--no-edit', 'HEAD'); }, [], ['L13/t2']],
+    ['sans conflit, le run neuf ayant déjà le même changement', (d) => { ecrit(d, { 'contrat.json': 'neuf' }, 'feat(L13): t1', ligneDeclaration(['L13/t1']));
+      fait(d, 't2'); }, ['L13/t1', 'L13/t2'], []],
+  ])('un commit vide, %s : gardé, lu comme avant, et reporté par le moteur', (_, faire, declarees, annulees) => {
+    let anciens: string[] = [];
+    const repo = reprise(true, (d) => { faire(d); anciens = messages(d); }, { surMain: (d) => ecrit(d, { 'contrat.json': 'base' }, 'chore: base') });
+    expect(lues(repo)).toEqual({ declarees, annulees });
+    expect(messages(repo).slice(1)).toEqual(anciens);
     expect(readFileSync(join(repo, 'contrat.json'), 'utf8')).toBe('neuf');
+    const r = reporte(repo);
+    expect(r.echec).toBeNull();
+    expect(r.messages.slice(1)).toEqual(anciens);
+    expect(sousTachesDeclarees(['L13/t1', 'L13/t2'], r.messages)).toEqual({ declarees, annulees });
+  });
+
+  // Même cause, autre chemin du moteur : le conflit réglé par le résolveur du projet (clé conflicts), puis --continue ou --skip.
+  it.each(['--theirs', '--ours'])('après un conflit réglé par le résolveur (%s), le moteur reporte encore le commit vide qui suit', (cote) => {
+    const repo = depot(), declare = ligneDeclaration(['L13/t2']);
+    ecrit(repo, { 'cadence.yaml': `conflicts:\n  - paths: [contrat.json]\n    command: git checkout ${cote} --\n`, 'contrat.json': 'base' }, 'chore: base');
+    git(repo, 'checkout', '-qb', 'neuf');
+    ecrit(repo, { 'contrat.json': 'neuf' }, 'feat(L13): contrat');
+    ecrit(repo, {}, 'docs(L13): mesure', declare);
+    const commits = git(repo, 'rev-list', '--reverse', 'main..neuf').split('\n');
+    git(repo, 'checkout', '-q', 'main');
+    ecrit(repo, { 'contrat.json': 'main' }, 'feat: autre lot');
+    const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+    expect(reporterCommits({ depot: repo, env }, commits)).toEqual({ echec: null, regles: ['contrat.json'] });
+    expect(git(repo, 'log', '-1', '--format=%B')).toBe(`docs(L13): mesure\n\n${declare}`);
   });
 });

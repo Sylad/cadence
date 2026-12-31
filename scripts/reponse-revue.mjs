@@ -49,9 +49,10 @@ function brancheDue(e) {
 
 /** Comment reprendre `branche` dans un run neuf (L1328). Les commits un par un : le run et la porte lisent leurs messages (sous-tâches déclarées, reverts
  * visés par leur titre, lignes Analyse-), qu'un squash réécrit. Sans commit de fusion : le rebase avant la porte l'aplatirait et rouvrirait les conflits que la
- * session vient de résoudre (sur un lot sous contrat, celui du contrat). Un commit que la résolution vide est passé : le report du moteur s'arrête sur un vide. */
+ * session vient de résoudre (sur un lot sous contrat, celui du contrat). Un commit vide se garde : passé, un revert laisserait close la sous-tâche qu'il
+ * annule ; le report du moteur le reprend (src/lead/moteur-conflits.ts). */
 const commentReprendre = (branche) => `git merge --ff-only ${branche}, ou, si git le refuse, git cherry-pick --no-merges --allow-empty HEAD..${branche} ; `
-  + 'un commit vidé par un conflit : git cherry-pick --skip, ou GIT_EDITOR=true git commit --allow-empty puis --continue si son message déclare quelque chose ; '
+  + 'un commit que git dit vide, après un conflit ou non, se garde, jamais de --skip : GIT_EDITOR=true git commit --allow-empty puis git cherry-pick --continue ; '
   + 'ni squash ni commit de fusion, le run lit les déclarations et les reverts commit par commit';
 
 /** La commande d'un run neuf sur la même demande, sur une ligne et collable telle quelle : la demande, parfois longue, est relue dans l'état du run.

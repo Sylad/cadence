@@ -20,7 +20,8 @@ import { cite, refusDisparu } from './reponse-revue.mjs'; // L1307
 export function perimeDuRun(e, out, env = process.env, commandes = []) {
   // L1135 : un outil de la porte absent du PATH (mvn) rendait une porte rouge, puis des sessions de correction qui n'y pouvaient rien
   const outils = outilsDuRun(e, { commandes, env, qui: 'porte du run', out, suite: 'porte jouée' });
-  const p = outils.length ? outils : remettreANiveau({ qui: 'porte du run', racine: e.worktree, env, out, reference: e.cible }).problemes;
+  // L1239 : la session a pu rejouer npm ci, la cible vivante d'un lien file: se relit dans l'arbre principal (`principal`, pas `arbre` : le geste reste au worktree)
+  const p = outils.length ? outils : remettreANiveau({ qui: 'porte du run', racine: e.worktree, principal: e.repo, env, out, reference: e.cible }).problemes;
   if (!p.length) return null;
   const refuse = p.find((x) => x.verrouRefuse);
   if (refuse) return { rouge: rougeDuVerrou(refuse) };

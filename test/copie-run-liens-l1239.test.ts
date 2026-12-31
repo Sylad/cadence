@@ -2,12 +2,13 @@
 // Données : l'installation est écrite par le vrai npm du PATH (lockfile, lockfile caché, liens), hors ligne ; le lien interne reprend la forme des
 // espaces de travail du package-lock.json de discotheque (`node_modules/discotheque-backend` → `backend`), le worktree la place de ceux de cadence run.
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { copierDeps } from '../scripts/copie-run.mjs';
 import { ecartsLockfile } from '../scripts/ecarts-lockfile.mjs';
 import { remettreANiveau } from '../scripts/environnement-porte.mjs';
+import { perimeDuRun } from '../scripts/environnement-run.mjs';
 import { envNpm } from './env-npm.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
@@ -123,6 +124,32 @@ describe('L1239 : la vérification de l\'environnement du run accepte ce lien, e
     expect(r.remis).toHaveLength(1);
     expect(existsSync(join(wt, 'node_modules', 'voisin'))).toBe(false);
     expect(ecartsLockfile(wt)).toEqual(['voisin absent (lien vers ../voisin2 au lockfile)']);
+  });
+
+  // Revue du 31-12 : la porte du run n'indiquait pas l'arbre principal ; les cas ci-dessus le donnaient à sa place. Ceux-ci passent par elle.
+  it.each([
+    ['la session a joué npm ci', (wt: string) => { npm(wt, 'ci', '--offline', '--no-audit', '--no-fund'); }],
+    ['la session a retiré son node_modules, un autre au-dessus en retard', (wt: string) => {
+      rmSync(join(wt, 'node_modules'), { recursive: true });
+      ecrire(join(wt, '..', 'node_modules', 'voisin'), { name: 'voisin', version: '0.9.0' });
+    }],
+  ])('porte du run, %s : la cible vivante vient de l\'arbre principal', (_, session) => {
+    const { repo, wt, voisin } = projet();
+    copierDeps(repo, wt);
+    session(wt);
+    expect(perimeDuRun({ id: 'r1', repo, worktree: wt }, () => {}, envNpm())).toBeNull();
+    expect(realpathSync(join(wt, 'node_modules', 'voisin'))).toBe(voisin);
+  });
+
+  it('porte du run, npm ci en échec : la remise à niveau nomme le worktree, pas l\'arbre principal au verrou différent', () => {
+    const { repo, wt } = projet();
+    copierDeps(repo, wt);
+    writeFileSync(join(wt, 'package.json'), readFileSync(join(wt, 'package.json'), 'utf8').replace('"file:../voisin"', '"file:../voisin","absent-du-cache-l1239":"1.0.0"'));
+    const lock = JSON.parse(readFileSync(join(wt, 'package-lock.json'), 'utf8')) as { packages: Record<string, object> };
+    lock.packages['node_modules/absent-du-cache-l1239'] = { version: '1.0.0', resolved: 'https://registry.npmjs.org/absent-du-cache-l1239/-/absent-du-cache-l1239-1.0.0.tgz' };
+    writeFileSync(join(wt, 'package-lock.json'), JSON.stringify(lock));
+    const r = perimeDuRun({ id: 'r1', repo, worktree: wt }, () => {}, envNpm());
+    expect(r).toContain(`remise à niveau : cd ${wt} && npm ci`);
   });
 
   it('un lien vers un autre dossier que celui du verrou reste un écart quand la cible du verrou existe ; un lien mort aussi', () => {

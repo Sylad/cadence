@@ -6,10 +6,10 @@ export interface AvecPerimeAuLancement { perime_au_lancement?: true; /** Cause e
   /** L1135 : les outils de la porte introuvables sur le PATH du run, cherchés à nouveau par la reprise quand la porte du worktree ne se lit pas (L1240). */ outils_absents?: string[] }
 type Env = Record<string, string | undefined>;
 /** L963 : `{ rouge }` quand npm ci refuse le package-lock.json changé par le lot contre `e.cible` : une porte rouge du lot. */
-export function perimeDuRun(e: AvecPerimeAuLancement & { id: string; worktree: string; cible?: string }, out: (l: string) => void, env?: Env, commandes?: string[]):
+export function perimeDuRun(e: AvecPerimeAuLancement & { id: string; worktree: string; repo?: string; cible?: string }, out: (l: string) => void, env?: Env, commandes?: string[]):
   string | { rouge: string } | null;
 /** L963 : avant la porte du run ; `r`, le refus du registre. `vieux` : environnement périmé ; `rouge` : porte rouge du lot (registre, verrou refusé par npm ci). */
-export function environnementDuRun(e: AvecPerimeAuLancement & { id: string; worktree: string; cible?: string }, out: (l: string) => void, r: string | null, env?: Env,
+export function environnementDuRun(e: AvecPerimeAuLancement & { id: string; worktree: string; repo?: string; cible?: string }, out: (l: string) => void, r: string | null, env?: Env,
   commandes?: string[]): { vieux: string | null; rouge: string | null };
 export function perimeAuLancement(e: AvecPerimeAuLancement & { id: string; worktree: string; repo: string }, out: (l: string) => void, env?: Env, commandes?: string[]): string | null;
 export function refuserAuLancement<E extends { id: string }>(e: E, detail: string, o: { retirer: (e: E) => void; sauver: (e: E) => E; out: (l: string) => void }): E;

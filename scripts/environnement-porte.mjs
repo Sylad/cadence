@@ -203,6 +203,12 @@ const lireTexte = (f) => {
 const dansArbre = (racine, arbre, d) => (arbre === racine ? d : join(arbre, relative(racine, d)));
 
 /**
+ * L1239 : le dossier correspondant à `d` dans l'arbre dont les node_modules donnent sa cible vivante à un lien file: que npm ci repose mort :
+ * `principal`, sinon `arbre`. La porte et la reprise d'un run passent `principal` seul, leurs remises à niveau se jouant dans le worktree.
+ */
+const dansPrincipal = ({ racine, arbre = racine, principal = arbre }, d) => dansArbre(racine, principal, d);
+
+/**
  * La remise à niveau de node_modules de `d`. Dans une copie, ses node_modules viennent de l'arbre principal : `npm ci`
  * y remet la copie à niveau à la porte suivante seulement si son package-lock.json est celui de la copie ; sinon (arbre
  * principal à un autre commit, ou lockfile modifié) aucune commande ne le peut.
@@ -487,7 +493,7 @@ const pourquoiNpmCi = (p, nom) => [p.ecarts ? `${nom}/node_modules en retard sur
  * environnementPerime ; `lancer` (tests) remplace `npmCi` ; `par` : qui joue npm ci, dit dans la cause d'un échec
  * (« la porte » par défaut, « le lancement du run ») ; `nodeDAbord` (lancement et reprise d'un run) : un Node refusé rend sans jouer aucun npm ci, et un
  * Ctrl-C pendant npm ci l'arrête sans tuer le run (L1061) : sa cause porte `interrompu`. `attenteGardeMs` (tests) : ce qu'on attend d'un garde
- * encore vivant dans un dossier (attendreLesGardes).
+ * encore vivant dans un dossier (attendreLesGardes). `principal` : voir dansPrincipal.
  */
 export function remettreANiveau(a) {
   const { qui, racine, env = process.env, node, arbre = racine, out = () => {}, lancer = npmCi, par = 'la porte', nodeDAbord = false, reference } = a;
@@ -501,7 +507,7 @@ export function remettreANiveau(a) {
   const remis = [], lignes = [], dire = (l) => { lignes.push(l); out(l); };
   for (const p of retard) {
     const nom = nomRelatif(racine, p.dossier), debut = Date.now(), jouer = () => lancer(p.dossier, env);
-    const r = aCoteDeLAncien(p.dossier, () => (nodeDAbord ? survivreAuSignal(jouer) : jouer()), dansArbre(racine, arbre, p.dossier)), ms = Date.now() - debut;
+    const r = aCoteDeLAncien(p.dossier, () => (nodeDAbord ? survivreAuSignal(jouer) : jouer()), dansPrincipal(a, p.dossier)), ms = Date.now() - debut;
     if (r.code !== 0) {
       const cause = causeEchec(p, r, `${nom} (code ${r.code}, ${secondes(ms)}), joué par ${par}`);
       dire(`${qui} : npm ci ${r.interrompu ? 'interrompu' : 'en échec'} dans ${nom} (code ${r.code}, ${secondes(ms)}), son node_modules d'avant remis en place — la porte n'est pas jouée`);

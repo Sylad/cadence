@@ -8,7 +8,8 @@ export interface Remis { dossier: string; ecarts: number; ms: number }
 export function remettreANiveau(o: { qui: string; racine: string; env?: Record<string, string | undefined>; node?: string | null; arbre?: string; out?: (ligne: string) => void;
   lancer?: (dossier: string, env: Record<string, string | undefined>) => { code: number; sortie: string; interrompu?: true }; par?: string; nodeDAbord?: boolean;
   /** L1061 : ce qu'on attend (ms, 10 s par défaut) du garde d'un npm ci encore vivant dans un dossier avant d'y toucher. */ attenteGardeMs?: number;
-  /** L963 : la référence git du lot (cible du run, origin/main) ; un package-lock.json changé contre elle fait jouer npm ci. */ reference?: string | null }): { problemes: Perime[]; remis: Remis[]; lignes: string[] };
+  /** L963 : la référence git du lot (cible du run, origin/main) ; un package-lock.json changé contre elle fait jouer npm ci. */ reference?: string | null;
+  /** L1239 : l'arbre dont les node_modules donnent sa cible vivante à un lien file: que npm ci repose mort (`arbre` par défaut). */ principal?: string }): { problemes: Perime[]; remis: Remis[]; lignes: string[] };
 export const JOUER_QUAND_MEME: string;
 /** L1061 : la marque (pid) du garde qui joue npm ci dans `dossier` (scripts/npm-ci-garde.mjs), hors du dossier. */
 export function marqueGarde(dossier: string): string;

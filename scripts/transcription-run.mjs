@@ -25,8 +25,12 @@ function octets(fd, de, a) {
   return b.subarray(0, readSync(fd, b, 0, b.length, de));
 }
 
-/** L'agent dont une notification de tâche dit la fin (écrite par Claude Code : `<task-notification>` puis `<task-id>`, en file ou en message), ou null. */
+/**
+ * L'agent dont la ligne `e` dit la fin, ou null : arrêté par TaskStop (son résultat nomme la tâche ; aucune notification ne suit toujours), ou notifié fini
+ * par Claude Code (`<task-notification>` puis `<task-id>`, en file ou en message).
+ */
 function agentFini(e) {
+  if (e.type === 'user' && e.toolUseResult?.task_type === 'local_agent') return e.toolUseResult.task_id;
   const t = e.type === 'queue-operation' ? e.content : e.type === 'user' && e.origin?.kind === 'task-notification' ? e.message?.content : null;
   return typeof t === 'string' ? /^<task-notification>\s*<task-id>([^<]+)<\/task-id>/.exec(t)?.[1] ?? null : null;
 }
@@ -42,7 +46,7 @@ function rendreAgent(agents, id, rendu) {
 
 /**
  * Les sous-agents ouverts après la ligne `e` de la transcription principale. Un appel est fermé par son résultat ; lancé en arrière-plan, par la
- * notification de sa tâche. Un message de `claude -p` (`promptSource: sdk`) ouvre un nouveau processus : les agents du précédent sont morts avec lui,
+ * notification de sa tâche ou son arrêt (TaskStop). Un message de `claude -p` (`promptSource: sdk`) ouvre un nouveau processus : les agents du précédent sont morts avec lui,
  * même sans résultat (session tuée puis reprise).
  */
 function suivreAgents(agents, e) {
@@ -57,7 +61,7 @@ function suivreAgents(agents, e) {
 function suivreLigne(s, e) {
   suivreAgents(s.agents, e);
   const quand = Date.parse(e.timestamp);
-  for (const b of appelsOutil(e)) if (quand >= (s.dernier?.quand ?? 0)) s.dernier = { outil: String(b.name), quand };
+  for (const b of appelsOutil(e)) if (b.name && quand >= (s.dernier?.quand ?? 0)) s.dernier = { outil: String(b.name), quand };
 }
 
 /**

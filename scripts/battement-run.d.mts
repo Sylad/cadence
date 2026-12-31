@@ -20,6 +20,6 @@ export function texteCommande(cmdline: string): string;
 export function commandesEnCours(pidRun: number, session: string, procs: ProcAge[]): ProcAge[];
 export function ligneBattement(fichier: string, pidRun: number | undefined, o?: { maintenant?: Date; procs?: ProcAge[] | null; git?: GitLire;
   env?: NodeJS.ProcessEnv; memoire?: Map<string, Suivi> }): string;
-export function battre(cwd: string, env: NodeJS.ProcessEnv, out: (l: string) => void): NodeJS.Timeout | null;
+export function battre(cwd: string, env: NodeJS.ProcessEnv, out: (l: string) => void, memoire?: Map<string, Suivi>): NodeJS.Timeout | null;
 export function noteSilence(e: EtatBattu, vu: string, occupant: { pid: number } | null | undefined,
   o?: { maintenant?: number; seuilMin?: number; git?: GitLire; estDuFond?: (pid: number) => boolean | null; veilleurBat?: (pid: number) => boolean | null }): string;

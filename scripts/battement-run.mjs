@@ -196,9 +196,9 @@ const texteCommandes = (pidRun, session, procs) => {
   return [...c.slice(0, 3).map((x) => `commande en cours : ${texteCommande(x.cmdline)} (depuis ${duree(x.age)})`), ...reste].join(' ; ');
 };
 
-/** Un texte d'une ligne (blancs et caractères de contrôle tassés), 120 caractères au plus ; '' pour ce qui n'est pas un texte. */
+/** Un texte d'une ligne (blancs, caractères de contrôle et invisibles tassés), 120 caractères au plus ; '' pour ce qui n'est pas un texte. */
 function uneLigne(x) {
-  const t = [...(typeof x === 'string' ? x : '').replace(/[\s\p{Cc}]+/gu, ' ').trim()];
+  const t = [...(typeof x === 'string' ? x : '').replace(/\p{Cf}/gu, '').replace(/[\s\p{Cc}]+/gu, ' ').trim()];
   return t.length > 120 ? `${t.slice(0, 119).join('')}…` : t.join('');
 }
 
@@ -213,23 +213,33 @@ function texteGeste({ agents, dernier }, maintenant) {
 }
 
 const NOMS_ETAPES = { integration: 'intégration', qa: 'QA' };
-/** La dernière porte jouée : son verdict et l'heure (locale) de sa fin, avec le jour si ce n'est pas aujourd'hui ; un état d'avant L1274 n'a pas d'heure. */
-function textePorte(portes, maintenant) {
-  const p = portes.at(-1), d = new Date(p.fin ?? NaN), verdict = `porte ${p.ok ? 'verte' : 'rouge'}`;
+/** L'ordre des étapes d'un run (scripts/etapes-du-run.mjs) : une étape est passée quand le run est entré dans une étape plus loin qu'elle. */
+const ORDRE_ETAPES = ['session', 'porte', 'revue', 'integration', 'qa'];
+const liste = (x) => (Array.isArray(x) ? x.filter(Boolean) : []);
+
+/**
+ * La dernière porte jouée : son verdict et l'heure (locale) de sa fin, avec le jour si ce n'est pas aujourd'hui ; un état d'avant L1274 n'a pas d'heure.
+ * `depuis` : l'entrée dans la dernière étape « porte » ; un verdict plus ancien qu'elle est celui d'une autre porte (celle-ci n'en a pas noté) : tu.
+ */
+function textePorte(p, depuis, maintenant) {
+  const d = new Date(p?.fin ?? NaN), verdict = p ? `porte ${p.ok ? 'verte' : 'rouge'}` : 'porte';
   if (Number.isNaN(d.getTime())) return verdict;
+  if (d.getTime() < Date.parse(depuis)) return 'porte';
   const jour = d.toDateString() === maintenant.toDateString() ? '' : `le ${deux(d.getDate())}-${deux(d.getMonth() + 1)} `;
   return `${verdict} ${jour}à ${deux(d.getHours())}:${deux(d.getMinutes())}`;
 }
 
 /**
  * L1274 : la fin de la ligne, les étapes que le run a passées, prises dans son état seul (`etapes`, dont la dernière est en cours, et `portes`), chacune une
- * fois. Tests, banc et auto-revue faits par la session ne sont pas des étapes de l'état : ils ne sont pas dits.
+ * fois. Ni une étape interrompue (suivie de `fin`) ou renvoyée en arrière (intégration refusée, revue qui rend la main à la session), ni celle que le run
+ * refait en ce moment. La porte, elle, dit son verdict, rouge compris. Tests, banc et auto-revue faits par la session ne sont pas à l'état : ils ne sont pas dits.
  */
 function texteEtapes(e, maintenant) {
-  const passees = new Set((e.etapes ?? []).slice(0, -1).map((x) => x.nom).filter((n) => n !== 'fin'));
-  if (e.portes?.length) passees.add('porte');
-  const noms = [...passees].map((n) => (n === 'porte' && e.portes?.length ? textePorte(e.portes, maintenant) : NOMS_ETAPES[n] ?? n));
-  return noms.length ? ` ; étapes passées : ${noms.join(', ')}` : '';
+  const etapes = liste(e.etapes), rang = (x) => ORDRE_ETAPES.indexOf(x?.nom), enCours = etapes.at(-1)?.nom;
+  const portes = etapes.filter((x) => x.nom === 'porte'), passee = (x, i) => rang(x) >= 0 && (x.nom === 'porte' || rang(etapes[i + 1]) > rang(x));
+  const noms = [...new Set(etapes.slice(0, -1).filter(passee).map((x) => x.nom))].filter((n) => n !== enCours);
+  const dits = noms.map((n) => (n === 'porte' ? textePorte(liste(e.portes).at(-1), portes.at(-1).depuis, maintenant) : NOMS_ETAPES[n] ?? n));
+  return dits.length ? ` ; étapes passées : ${dits.join(', ')}` : '';
 }
 
 /**
@@ -257,16 +267,15 @@ export function ligneBattement(fichier, pidRun, o = {}) {
 
 /**
  * Le battement du veilleur d'un run --fond (env CADENCE_RUN_ID, posé par detacher) : une ligne au départ, puis une toutes les 10 min
- * (CADENCE_RUN_BATTEMENT_MS pour les tests). La minuterie ne retient pas le veilleur : il finit avec le run. Rend la minuterie, ou null hors d'un run --fond.
+ * (CADENCE_RUN_BATTEMENT_MS pour les tests). `memoire` : ce qu'il a lu des transcriptions, gardé d'un battement à l'autre. La minuterie ne retient pas le veilleur : il finit avec le run. Rend la minuterie, ou null hors d'un run --fond.
  */
-export function battre(cwd, env, out) {
+export function battre(cwd, env, out, memoire = new Map()) {
   delete env.CADENCE_RUN_VEILLEUR_BAT; // une marque héritée (veilleur lancé depuis un run --fond) n'est pas la sienne : sans battement, son run n'en porte aucune
   if (!env.CADENCE_RUN_ID || !env.CADENCE_RUN_JOURNAL) return null;
   env.CADENCE_RUN_VEILLEUR_BAT = String(process.pid); // passé au run par veiller : --liste sait que ce run a un veilleur qui bat (noteSilence)
   const ms = Number(env.CADENCE_RUN_BATTEMENT_MS) > 0 ? Number(env.CADENCE_RUN_BATTEMENT_MS) : BATTEMENT_MS;
   const racine = gitLire(cwd, ['rev-parse', '--show-toplevel']) ?? cwd, fichier = join(dirname(racine), '.cadence-run', `${basename(racine)}-${env.CADENCE_RUN_ID}.json`);
   out(`battement (${horodatageZone()}) : veilleur ${process.pid} démarré ; un battement toutes les ${duree(ms)} (dernier commit, commande en cours, sinon sous-agent ou dernier geste)`);
-  const memoire = new Map();
   const t = setInterval(() => {
     const procs = processusAges(), pidRun = procs?.find((x) => x.ppid === process.pid)?.pid;
     try { out(ligneBattement(fichier, pidRun, { procs, env, memoire })); } catch (x) { out(`battement (${horodatageZone()}) : non calculé (${x.message})`); }

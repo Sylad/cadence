@@ -572,10 +572,9 @@ describe('hausses du budget (L951, L1268)', () => {
       doffice('L1312', 'run', 2180, '3.4.0')];
     const planFige = '  - id: L1214\n    notes:\n      - { date: 2026-12-17, text: "budget run 2133" }\n' + lots('L1125', 'L1127', 'L1250', 'L1307', 'L1312', 'L1271');
     it('les hausses de L1312 (racine, run) sont au budget avec leur raison, et aucune n\'esquive le cumul (défaut 1, cas voisin 1)', (ctx) => {
-      if (rejeu) return ctx.skip('rejeu L1268 : le budget lu est celui du scénario');
       const miennes = hausses.filter((h) => h.lot === 'L1312');
-      expect(miennes.map((h) => h.module).sort()).toEqual(['racine', 'run']);
-      for (const h of miennes) expect(h.raison?.trim(), cle(h)).toBeTruthy();
+      expect(miennes.map((h) => h.module)).toEqual(expect.arrayContaining(['racine', 'run']));
+      for (const h of miennes) if (!noteDuLead(h, plans())) expect(h.raison?.trim(), cle(h)).toBeTruthy(); // une note du lead dispense de la raison (L951)
       const publiees = haussesALaPublication(VERSION);
       if (publiees === undefined) return ctx.skip(`commit de publication de ${VERSION} introuvable dans l'historique (clone superficiel ?) : inconnu`);
       expect(horsVersion(hausses, publiees, plans(), VERSION).filter((k) => k.startsWith('L1312|'))).toEqual([]);

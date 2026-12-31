@@ -41,7 +41,7 @@ const scenarios: Record<string, Scenario> = {
     { budget: avecHausse('L1271', 'session', 1, suivante), version: suivante, saute: deja('L1271', 'session', suivante) },
 };
 
-// L1312 (revue du 31-12, défaut 1) : budget.test.ts doit aussi rester vert quand l'état en place avance sans défaut. `publie` : le budget au
+// L1312 (revue du 31-12, défauts 1 et 3) : budget.test.ts doit aussi rester vert quand l'état en place avance sans défaut. `publie` : le budget au
 // commit qui a publié la version du scénario (git simulé pour cette seule lecture) ; `notes` : des notes du lead mises en tête du vrai plan.
 const apres = suivante.replace(/^(\d+)\.(\d+)\.\d+$/, (_, a: string, b: string) => `${a}.${Number(b) + 1}.0`);
 /** Les lignes d'office que ce lot a déjà prises sur ce module dans le vrai budget.json : avec une de plus, au-delà de 150, le geste serait refusé. */
@@ -53,14 +53,22 @@ function pris(lot: string, module: string): number {
   }
   return n;
 }
+const sousSuivante = (lot: string, module: string) => ({ budget: avecHausse(lot, module, 1, suivante), version: suivante, publie: budgetReel, saute: pris(lot, module) >= 150 });
 const releveAvant = avecHausse('L1271', 'session', 1, suivante);
+const accordee = JSON.parse(budgetReel) as { noyau: Groupe; hausses: object[] };
+accordee.noyau.modules.run += 200; accordee.noyau.total += 200;
+accordee.hausses.push({ lot: 'L1312', module: 'run', budget: accordee.noyau.modules.run });
 const notesL1312 = (JSON.parse(budgetReel) as { hausses: { lot: string; module: string; budget: number }[] }).hausses.filter((h) => h.lot === 'L1312')
   .map((h) => `      - { date: 2026-12-31, text: "budget ${h.module} ${h.budget}" }\n`).join('');
 Object.assign(scenarios, {
   'un lot relève session d\'une ligne, puis la version suivante est publiée (L1312, défaut 1)':
     { budget: releveAvant, version: apres, publie: releveAvant, saute: pris('L1271', 'session') >= 150 },
+  'une version est publiée, puis une correction de revue de L1312 relève run d\'une seconde ligne (L1312, défaut 3)': sousSuivante('L1312', 'run'),
+  'une version est publiée, puis une correction de revue de L1312 relève hooks, qu\'il n\'avait pas relevé (L1312, défaut 3)': sousSuivante('L1312', 'hooks'),
   'le lead accorde par une note les hausses de L1312 (L1312, même cause : le plan avance aussi)':
     { budget: budgetReel, version: versionReelle, notes: `  - id: L1312\n    notes:\n${notesL1312}`, saute: false },
+  'le lead accorde à L1312 une hausse de plus, écrite sans raison ni version (L951, même cause)':
+    { budget: JSON.stringify(accordee), version: versionReelle, notes: `  - id: L1312\n    notes:\n      - { date: 2026-12-31, text: "budget run ${accordee.noyau.modules.run}" }\n`, saute: false },
 } satisfies Record<string, Scenario>);
 
 // Lu par budget.test.ts : dans ce rejeu, il ne mesure pas les lignes des modules (leur message porterait le budget et la version du scénario).

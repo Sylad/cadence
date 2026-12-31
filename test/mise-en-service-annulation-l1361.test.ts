@@ -98,6 +98,32 @@ describe('L1361 — une série de reverts : ce qui reste du lot refuse, avec ou 
     expect(verdict(dir, annuler(dir, travail))).toBe('accepté');
   });
 
+  it('le lot voisin que le titre annulé nomme n’est pas retenu : vrai historique, L1118 cité par le sujet de 56a6a1821 (L1117)', () => {
+    const dir = vraiHistorique({ L1117: 'done', L1118: 'todo' });
+    for (const enService of [undefined, '56a6a1821de^']) expect(verdict(dir, '56a6a1821de', enService && git(dir, 'rev-parse', enService)), String(enService)).toBe('accepté');
+  });
+
+  it('le commit d’un autre projet au même numéro (beta:L2) ne compte pas, celui du projet même nommé (x:L2) compte', () => {
+    for (const [portee, attendu] of [['beta:L2', /^accepté$/], ['x:L2', /L2 \(todo\)/], ['beta:L2, L2', /L2 \(todo\)/]] as const) {
+      const { dir } = depot({ L2: 'todo' });
+      commit(dir, `feat(${portee}): resté`, 'b.txt');
+      const travail = commit(dir, 'feat(L2): annulé', 'a.txt');
+      expect(verdict(dir, annuler(dir, travail)), portee).toMatch(attendu);
+    }
+    const { dir } = depot({ L2: 'todo' });
+    expect(verdict(dir, commit(dir, 'fix:L2 sans espace', 'a.txt'))).toContain('L2 (todo)');
+  });
+
+  it('un seul revert de deux commits, dont un déjà en service, fait regarder tout le lot', () => {
+    const { dir } = depot({ L2: 'todo' });
+    commit(dir, 'feat(L2): resté', 'c.txt');
+    const servi = commit(dir, 'feat(L2): en service', 'a.txt');
+    const ajout = commit(dir, 'feat(L2): ajout', 'b.txt');
+    git(dir, 'revert', '--no-commit', ajout, servi);
+    git(dir, 'commit', '-q', '-m', 'Revert "feat(L2): ajout"', '-m', `This reverts commit ${ajout}.`, '-m', `This reverts commit ${servi}.`);
+    expect(verdict(dir, 'HEAD', servi)).toContain('L2 (todo)');
+  });
+
   it('un revert sans corps ne dit pas ce qu’il annule : tout le lot est regardé', () => {
     const { dir } = depot({ L2: 'todo' });
     const travail = commit(dir, 'feat(L2): travail', 'a.txt');
@@ -155,6 +181,22 @@ describe('L1361 — une annulation intégrale est reconnue quel que soit son tit
       expect(verdict(dir, retabli), String(titre)).toContain('L2 (todo)');
       expect(verdict(dir, annuler(dir, retabli, 'revert(L2): retire de nouveau'), base), String(titre)).toBe('accepté');
     }
+  });
+
+  it('git revert d’une annulation au titre conventionnel rétablit le travail : refusé (299fea539 de L851, et dépôt neuf)', () => {
+    const { dir, base } = depot({ L2: 'todo' });
+    const annulation = annuler(dir, commit(dir, 'feat(L2): travail', 'a.txt'), 'revert(L2): retire le travail');
+    const retabli = annuler(dir, annulation);
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Revert "revert(L2): retire le travail"');
+    for (const enService of [undefined, base, annulation]) expect(verdict(dir, retabli, enService), String(enService)).toContain('L2 (todo)');
+    expect(verdict(dir, annuler(dir, retabli), base)).toBe('accepté');
+
+    const vrai = vraiHistorique({ L851: 'doing' });
+    git(vrai, 'checkout', '-q', '-f', '299fea53913');
+    git(vrai, 'revert', '--no-edit', 'HEAD');
+    const sha = git(vrai, 'rev-parse', 'HEAD');
+    git(vrai, 'checkout', '-q', '-f', 'plan-du-test');
+    expect(verdict(vrai, sha, git(vrai, 'rev-parse', 'd3758f92aa4^'))).toContain('L851 (doing)');
   });
 
   it('un lot non rendu qui annule le travail d’un lot rendu est un changement non relu : refusé', () => {

@@ -54,7 +54,7 @@ function mettreAJourMod({ dir, modDir, syncMod }) {
 /**
  * Statut des lots du plan du dépôt, tel que HEAD le porte (plan: de cadence.yaml, sinon .cadence/raf.yaml),
  * archive comprise : la même lecture fusionnée que `Plan.lots()` — les lots de `<dossier du plan>/archive/<année>.yaml` sont des lots du plan.
- * Rend aussi le chemin du plan (L1180).
+ * Rend aussi le chemin du plan (L1180) et le nom du projet (`project:`).
  */
 function planStatuses(repo) {
   let planFile = '.cadence/raf.yaml';
@@ -63,7 +63,7 @@ function planStatuses(repo) {
     if (typeof cfg.plan === 'string') planFile = cfg.plan;
     else if (cfg.plan && typeof cfg.plan.path === 'string') planFile = cfg.plan.path;
   }
-  const lotsOf = (file) => parse(git(repo, 'show', `HEAD:${file}`))?.lots ?? [];
+  const lire = (file) => parse(git(repo, 'show', `HEAD:${file}`));
   const archiveDir = `${dirname(planFile)}/archive`;
   let years = [];
   try {
@@ -71,8 +71,9 @@ function planStatuses(repo) {
   } catch {
     years = []; // pas de dossier d'archive sous HEAD
   }
-  const lots = [...years.flatMap((y) => lotsOf(`${archiveDir}/${y}`)), ...lotsOf(planFile)];
-  return { status: new Map(lots.map((l) => [String(l.id), String(l.status)])), planFile };
+  const courant = lire(planFile);
+  const lots = [...years.flatMap((y) => lire(`${archiveDir}/${y}`)?.lots ?? []), ...(courant?.lots ?? [])];
+  return { status: new Map(lots.map((l) => [String(l.id), String(l.status)])), planFile, projet: courant?.project };
 }
 
 /**
@@ -116,11 +117,12 @@ export function checkAccepted(repo, rev) {
   return sha;
 }
 
-/** Les lots qu'un sujet cite : la portée « type(L1, L2/t3): » décide seule ; sans portée citant un lot, tout le sujet est lu (« fix: L3/t1 »). */
-function lotsCites(subject) {
+/** Les lots qu'un sujet cite : la portée « type(L1, L2/t3): » décide seule ; sans portée citant un lot, tout le sujet est lu (« fix: L3/t1 »). Le lot d'un autre projet (« beta:L2 ») n'en est pas un. */
+function lotsCites(subject, projet) {
   const LOT = /(?<![\w-])L\d+(?![\w.]*\w)/g;
-  const scope = /^[a-z]+\(([^)]*)\)!?:/.exec(subject)?.[1] ?? '';
-  return scope.match(LOT) ?? subject.match(LOT) ?? [];
+  const sujet = projet ? subject.replace(/(?<=[(,\s])([\w.-]+):L\d+/g, (cite, nom) => (nom === projet ? cite : '')) : subject;
+  const scope = /^[a-z]+\(([^)]*)\)!?:/.exec(sujet)?.[1] ?? '';
+  return scope.match(LOT) ?? sujet.match(LOT) ?? [];
 }
 
 /** <commit> est-il exactement ce que `git revert <cible>` écrit sur son parent ? L'arbre décide, pas le titre ; un conflit ou un git sans --merge-base (< 2.40) : non. */
@@ -148,7 +150,7 @@ function historique(repo, sha) {
  * au titre par défaut de git, ou à son contenu quand le titre est autre (« revert(L851): … »).
  */
 export function checkLotsDone(repo, sha, served) {
-  const { status, planFile } = planStatuses(repo);
+  const { status, planFile, projet } = planStatuses(repo);
   const range = served && gitOk(repo, 'merge-base', '--is-ancestor', served, sha) ? [`${served}..${sha}`] : ['-1', sha];
   const open = new Set();
   const aAnnuler = new Map(); // lot non rendu -> shas de ses commits, qui doivent tous être annulés
@@ -157,24 +159,26 @@ export function checkLotsDone(repo, sha, served) {
   for (const line of log.split('\n')) {
     const [commit, subject] = line.split(SEP);
     if (!subject || horsLots(repo, commit, subject, planFile)) continue;
-    for (const id of lotsCites(subject)) {
+    for (const id of lotsCites(subject, projet)) {
       if (status.get(id) !== 'done') aAnnuler.set(id, [...(aAnnuler.get(id) ?? []), commit]);
     }
   }
   if (aAnnuler.size) {
     const commits = historique(repo, sha);
     const reverted = new Set([...commits.values()].flatMap((c) => c.cibles));
-    // un commit annulant n'est pas du travail du lot ; annuler une annulation (rétablir), ou le travail d'un autre lot, en est
+    const duMemeLot = (id, c) => commits.has(c) && lotsCites(commits.get(c).subject, projet).includes(id);
+    // un commit annulant n'est pas du travail du lot ; annuler une annulation (rétablir), ou le travail d'un autre lot sous un titre à soi, en est
+    // (reste, mineur laissé de la revue de L1358 : « Revert "Revert "…"" » compte comme une annulation)
     const estAnnulation = (id, c) => {
       const { subject, cibles } = commits.get(c);
-      if (/^Revert "/.test(subject)) return true;
-      const cible = cibles.length === 1 ? commits.get(cibles[0]) : undefined;
-      return !!cible && lotsCites(cible.subject).includes(id) && !estAnnulation(id, cibles[0]) && annuleEnEntier(repo, c, cibles[0]);
+      if (/^Revert "/.test(subject)) return !cibles.some((t) => commits.has(t) && !/^Revert "/.test(commits.get(t).subject) && estAnnulation(id, t));
+      return cibles.length === 1 && duMemeLot(id, cibles[0]) && !estAnnulation(id, cibles[0]) && annuleEnEntier(repo, c, cibles[0]);
     };
     for (const [id, vus] of aAnnuler) {
-      const cibleHorsPlage = vus.some((c) => estAnnulation(id, c) && !commits.get(c).cibles.some((t) => vus.includes(t)));
+      // sans cible écrite, on ne sait pas ce qui est annulé ; une cible qui ne cite pas ce lot (seulement nommé par le titre) ne dit rien de lui
+      const cibleHorsPlage = vus.some((c) => estAnnulation(id, c) && (!commits.get(c).cibles.length || commits.get(c).cibles.some((t) => !vus.includes(t) && duMemeLot(id, t))));
       const duLot = cibleHorsPlage
-        ? [...commits].filter(([c, { subject }]) => lotsCites(subject).includes(id) && !horsLots(repo, c, subject, planFile)).map(([c]) => c)
+        ? [...commits].filter(([c, { subject }]) => lotsCites(subject, projet).includes(id) && !horsLots(repo, c, subject, planFile)).map(([c]) => c)
         : vus;
       if (duLot.some((c) => !reverted.has(c) && !estAnnulation(id, c))) open.add(`${id} (${status.get(id) ?? 'absent du plan'})`);
     }

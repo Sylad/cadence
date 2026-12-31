@@ -9,8 +9,8 @@
 - Tests : test/gardes-panne-l1286.test.ts, v2/test/gardes-panne-l1286.test.ts, test/hook-pipe-corrige-l1280.test.ts.
 ## Mise en service : une série de reverts, et un revert au titre conventionnel (L1361, suite de L1358)
 
-- Workflow : `npm run service -- <sha>` (scripts/mise-en-service.mjs, `checkLotsDone`) refuse au milieu d'une série de reverts. Si une annulation vise un commit hors de la plage regardée (premier service, ou travail déjà en service), tous les commits du lot sous le sha doivent être annulés.
-- Une annulation au titre autre que `Revert "…"` se reconnaît au contenu : même arbre que `git revert` (`git merge-tree --merge-base`, git 2.40), cible du même lot, et cible qui n'est pas elle-même une annulation. Conflit résolu à la main sous un tel titre : refusé.
+- Workflow : `npm run service -- <sha>` (scripts/mise-en-service.mjs, `checkLotsDone`) refuse au milieu d'une série de reverts. Si une annulation vise un commit hors de la plage regardée (premier service, ou travail déjà en service), tous les commits du lot sous le sha doivent être annulés. Un lot seulement nommé par le titre annulé (L1118 dans un revert de L1117) n'est pas concerné ; `beta:L2` n'est pas L2 (`project:` du plan).
+- Une annulation au titre autre que `Revert "…"` se reconnaît au contenu : même arbre que `git revert` (`git merge-tree --merge-base`, git 2.40), cible du même lot, et cible qui n'est pas elle-même une annulation. `Revert "revert(L2): …"` rétablit donc le travail et refuse. Conflit résolu à la main sous un tel titre : refusé.
 - Laissé (mineur de la revue de L1358) : `Revert "Revert "…""` compte encore comme une annulation.
 
 ## Une seule suite entière de la livraison à la publication (L1305, D-131, D-135)

@@ -161,6 +161,8 @@
     "scripts/contenu-code.d.mts",
     "scripts/verdicts-porte.mjs",
     "scripts/verdicts-porte.d.mts",
+    "scripts/porte-du-run.mjs",
+    "scripts/porte-du-run.d.mts",
     "scripts/etapes-porte.mjs",
     "scripts/etapes-porte.d.mts",
     "scripts/cle-porte.mjs",

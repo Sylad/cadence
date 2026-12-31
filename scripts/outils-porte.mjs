@@ -288,7 +288,7 @@ function remedeOutil(nom, { chemin, lu }, env) {
 /**
  * L1135 : les outils qu'appellent `commandes` (la porte du run) et que bash ne trouve pas dans `cwd` avec `env`, en problèmes { probleme, remede, outil }
  * comme ceux de environnement-porte.mjs ([] si tous sont trouvés, ou si la recherche n'a pas pu se faire : `out` le dit, préfixé par `qui`).
- * `noms` : des outils à chercher sans commande (la reprise d'un run rendu pour eux). Un PATH qui a un dossier relatif (ou vide : le dossier courant)
+ * `noms` : des outils à chercher sans commande (la reprise d'un run rendu pour eux, quand sa porte ne se lit plus). Un PATH qui a un dossier relatif (ou vide : le dossier courant)
  * ne désigne plus les mêmes dossiers après un `cd` de la porte : ce qui suit ce `cd` n'est pas cherché.
  */
 export function outilsAbsents({ commandes = [], noms = [], cwd, env = process.env, qui, out = () => {}, delaiMs }) {

@@ -7,6 +7,7 @@
 import { ignorerPerime, JOUER_QUAND_MEME, lignesPerime, remettreANiveau } from './environnement-porte.mjs';
 import { connexionPerdue, refuserPourConnexion, refusReponseConnexion } from './connexion-run.mjs';
 import { outilsAbsents } from './outils-porte.mjs';
+import { commandesRelues } from './porte-du-run.mjs'; // L1240
 import { rougeARepondre } from './plafond-escalade.mjs';
 import { cite, refusDisparu } from './reponse-revue.mjs'; // L1307
 
@@ -95,8 +96,10 @@ export const commandeReprise = (id, texte, fond, pieces = []) => `cadence run --
 export function perimeALaReprise(e, out, texte, env = process.env, { fond = false, pieces = [] } = {}) {
   if (e.etat !== 'environnement-perime' || e.perime_au_lancement) return null;
   const qui = `cadence run ${e.id} (reprise)`;
-  // L1135 : les outils qui manquaient à la porte (rendus par eux) sont cherchés à nouveau, le PATH de la reprise pouvant différer
-  const outils = outilsDuRun(e, { noms: e.outils_absents ?? [], env, qui, out, suite: 'session reprise' });
+  // L1240 : les outils de la porte telle que le worktree la dit maintenant (elle a pu changer depuis l'arrêt, le PATH aussi) ; les noms notés à l'arrêt
+  // (L1135) ne servent que si elle ne se lit pas
+  const commandes = commandesRelues(e.worktree, e.cible), porte = commandes ? { commandes } : { noms: e.outils_absents ?? [] };
+  const outils = outilsDuRun(e, { ...porte, env, qui, out, suite: 'session reprise' });
   const p = outils.length ? outils : remettreANiveau({ qui, racine: e.worktree, env, out, par: 'la reprise du run', nodeDAbord: true }).problemes;
   if (!p.length) { delete e.perime; delete e.outils_absents; return null; }
   const problemes = lignesPerime(qui, p).slice(1, -1);
@@ -168,7 +171,7 @@ export function gesteSansSession(e, mort) {
 
 /**
  * La cause (première ligne, sans la fin de sortie de npm) et la commande de chaque problème, gardées dans l'état pour --liste ; L1135 : les
- * outils de la porte introuvables, que la reprise cherche à nouveau (elle n'a pas les commandes de la porte : scripts/reponse-fond.mjs).
+ * outils de la porte introuvables, que la reprise cherche à nouveau si la porte du worktree ne se lit plus (L1240).
  */
 function noterPerime(e, p) {
   e.perime = p.map((x) => ({ probleme: x.probleme.split('\n')[0].replace(/ :$/, ''), remede: x.remede }));
@@ -178,7 +181,7 @@ function noterPerime(e, p) {
 }
 
 /**
- * L1135 : les outils de la porte (`commandes`, ou les `noms` d'une reprise) introuvables sur le PATH du run, en problèmes ; CADENCE_PORTE_ENV=jouer
+ * L1135 : les outils de la porte (`commandes`, ou les `noms` d'une reprise dont la porte ne se lit pas) introuvables sur le PATH du run, en problèmes ; CADENCE_PORTE_ENV=jouer
  * les dit par `out` (`suite` : ce qui est joué quand même) et n'en rend aucun.
  */
 function outilsDuRun(e, { commandes, noms, env, qui, out, suite }) {

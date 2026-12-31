@@ -7,9 +7,9 @@ import { execFileSync, spawnSync } from 'node:child_process'; import { juges } f
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path'; import { abandonnerRebase, rendreGelsDeCote, retirerGelsNonSuivis } from '../../../scripts/gel-du-run.mjs'; // L1076
 import { fileURLToPath } from 'node:url'; import type { VerifierConnexion } from '../../../scripts/connexion-run.mjs';
-import { parse } from 'yaml'; import { noterTueuse } from '../../../scripts/commandes-hote.mjs'; // L897 : une session tuée par sa propre commande
+import { noterTueuse } from '../../../scripts/commandes-hote.mjs'; // L897 : une session tuée par sa propre commande
 import { argsClaude, creerExecuteur, libererReglages, lire, noterPasse, OUTILS_INTERDITS, type Executeur } from '../session/claude.js';
-import { ajouterSession, claudeVide } from '../session/environnement.js'; import { etapeAnalyse } from '../../../scripts/analyse.mjs'; import { haussesEnDernier } from '../../../scripts/qualite.mjs'; // l'étape analyse de la porte, cliquet par outil
+import { ajouterSession, claudeVide } from '../session/environnement.js'; import { haussesEnDernier } from '../../../scripts/qualite.mjs'; // L1330 : les longueurs avant la cause d'un refus
 import { aiguiller, avecPiecesALire, piecesDuRun, BRAS_COMPLET, BRAS_LEGER, chemin, modeleRun, referencesDuDepot } from './aiguillage.js';
 import { departDuLot, depotPrincipal, noterDossierRuns, lignePasses, modeleDit, numeroCorrection, PASSE_FABLE, runsDuLot, type Passe, type Revue } from './escalade.js';
 import { champsDepart, correctionAuPlafond, rougeARepondre, type Plafond } from '../../../scripts/plafond-escalade.mjs'; import { ecrireEtat, enBref } from '../../../scripts/cause-du-run.mjs'; // plafond de coût du lot avant Fable ; L1137 : cause d'arrêt
@@ -26,9 +26,9 @@ import { environnementDuRun, demarrerOuRefuser, refusReponse, refusTenuSansSessi
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
 import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } from '../../../scripts/commandes-du-brief.mjs'; // commandes cadence permises
 import { jouerPorte, lignesGelCommite, ligneTestsTouches, quelleSuite, sansCorrectionSurSignal, signalDe, TRAILER_GEL } from './porte-run.js'; // la porte jouée, son verdict et sa mesure
-import { clePorte as cleLue, lireEtapes } from '../../../scripts/etapes-porte.mjs'; import { arretSansRendu, avecContrat, champsContrat, contratAvantIntegration, contratDeCorrection, ecrireContrat, lireContrat, SUJET_CONTRAT, texteDuBrief, type Instantane } from '../../../scripts/contrat-run.mjs'; // mêmes étapes que verify --gate ; porte: (orchestrate: refusée)
+import { clePorte as cleLue } from '../../../scripts/etapes-porte.mjs'; import { cadenceYaml, etapesDeCadenceYaml } from '../../../scripts/porte-du-run.mjs'; import { arretSansRendu, avecContrat, champsContrat, contratAvantIntegration, contratDeCorrection, ecrireContrat, lireContrat, SUJET_CONTRAT, texteDuBrief, type Instantane } from '../../../scripts/contrat-run.mjs'; // mêmes étapes que verify --gate ; porte: (orchestrate: refusée)
 import { avecMesure, lignesRejoues, lignesRepli, plafondDuRun, plafondMemoireDuDepot, sessionPlafonnee, type Rejoues, type Sonde } from './rejeu.js'; // rouges rejoués seuls avant correction, commits des corrections ; run.memoryMax
-import { lirePorteRapide as lireTestsTouches, suiviCible, type PorteRapide, type SuiviCible } from '../../../scripts/porte-rapide.mjs'; // run.fastGate, les tests touchés seulement
+import { suiviCible, type SuiviCible } from '../../../scripts/porte-rapide.mjs'; // run.fastGate, les tests touchés seulement
 import { ligneNouveautes, lotVisible } from '../../../scripts/nouveautes-du-run.mjs'; // entrée Nouveautés d'un lot visible
 import { arretMaquette, consignesLotVisible, noterNouveautes, reponseMaquette, type Maquette } from './lot-visible.js'; // Nouveautés (L794), maquette d'un écran neuf (L875)
 import { appliquerAttente, sousTachesDesCommits, sousTachesDuRun, type EtatAttente } from '../../../scripts/attente-fin-run.mjs'; // sous_taches et attente_restee de l'état
@@ -134,18 +134,7 @@ function verrouiller(e: Etat, role = 'session'): void { // L1061 : « lancement 
     + `pour reprendre maintenant : kill ${p.pid}, puis relance cette commande` : `une session de ce run tourne déjà (processus ${p.pid}) : attends sa fin`)}`);
 }
 
-const cadenceYaml = (repo: string) => (existsSync(join(repo, 'cadence.yaml')) ? parse(readFileSync(join(repo, 'cadence.yaml'), 'utf8')) as { porte?: object; analyse?: unknown; run?: unknown } | null : null);
 const cfg = (repo: string): { o: { prodAccess?: boolean }; refus?: string } => { const c = cleLue(cadenceYaml(repo)); return { o: (c.valeur ?? {}) as { prodAccess?: boolean }, refus: c.refus }; }; // refus : orchestrate: (ancien nom) là
-/** Les étapes de verify --gate (scripts/etapes-porte.mjs : build puis test, en chaîne ou en parties) ; `refus` : cadence.yaml que
- * verify --gate refuserait, rien n'est joué ni noté. L'analyse (clé analyse:, scripts/analyse.mjs) après le build, avant les tests, contre `cible`. */
-function etapesDeCadenceYaml(repo: string, cible = 'main'): { commandes: string[]; tests: string[]; rapide?: PorteRapide | null; refus?: string } {
-  const { o, refus } = cfg(repo), p: ReturnType<typeof lireEtapes> = refus ? { refus } : lireEtapes(o), a = etapeAnalyse(cadenceYaml(repo)?.analyse, cible);
-  let rapide: PorteRapide | null = null, r: string | undefined; // run.fastGate mal formé, rien n'est joué (comme une porte que verify --gate refuserait)
-  try { rapide = lireTestsTouches(cadenceYaml(repo)?.run, o, 'cadence.yaml'); } catch (x) { r = (x as Error).message; }
-  if (p.refus !== undefined || a.refus !== undefined || r !== undefined) return { commandes: [], tests: [], refus: p.refus !== undefined ? (refus ? p.refus : `porte.${p.refus}`) : a.refus ?? r };
-  const [build, ...reste] = p.etapes, avant = build?.nom === 'build' ? build.commandes : [], tests = (avant.length ? reste : p.etapes).flatMap((x) => x.commandes);
-  return { commandes: [...avant, ...a.commandes, ...tests], tests, rapide };
-}
 const commandesDeCadenceYaml = (repo: string, cible?: string): string[] => etapesDeCadenceYaml(repo, cible).commandes;
 /** La porte d'un run est lue dans cadence.yaml AU COMMIT DU RUN (le worktree, rebasé sur la cible) : un run qui corrige sa propre commande de porte est
  * jugé par elle. Quand elle diffère de celle de l'arbre principal, la sortie le dit (une porte affaiblie par le run se voit dans le journal et à la revue). */

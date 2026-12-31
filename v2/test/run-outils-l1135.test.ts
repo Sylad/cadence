@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { executerRun, repondreRun, type Etat } from '../src/run/run.js';
+import { refusReponse } from '../../scripts/environnement-run.mjs';
 import { commite, depot, fauxClaude, git } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
@@ -96,6 +97,43 @@ describe('L1135 : avant la porte, puis à la reprise', () => {
     expect(appels).toHaveLength(2);
     expect(relire(e2).etat).toBe('integre');
     expect(relire(e2).outils_absents).toBeUndefined();
+  });
+
+  // L1240 : la reprise relit la porte du worktree. `reecrire` : cadence.yaml corrigé dans le worktree entre l'arrêt et la reprise.
+  const reecrire = (e: Etat, test: string) => writeFileSync(join(e.worktree, 'cadence.yaml'), test);
+  it('L1240 : porte corrigée dans le worktree entre-temps, l\'outil noté n\'y est plus : la reprise part et le run s\'intègre', () => {
+    const repo = depot('test -f fait.txt'), appels: unknown[] = [];
+    const exec = fauxClaude([changePorte, (cwd) => { git(cwd, 'add', '-A'); commite('suite.txt')(cwd); }], appels as never);
+    const e1 = executerRun({ repo, demande: 'x', exec, out: () => {} });
+    expect(relire(e1).outils_absents).toEqual([OUTIL]);
+    reecrire(e1, 'porte:\n  test: test -f fait.txt\n');
+    const e2 = repondreRun(e1.id, repo, 'porte corrigée', { exec, out: () => {} });
+    expect(appels).toHaveLength(2);
+    expect(relire(e2).etat).toBe('integre');
+    expect(relire(e2).outils_absents).toBeUndefined();
+  });
+
+  it('L1240 : porte passée à un autre outil absent : refusée pour lui, avec sa commande, au premier plan comme par --fond', () => {
+    const repo = depot('test -f fait.txt'), appels: unknown[] = [];
+    const exec = fauxClaude([changePorte], appels as never), e = executerRun({ repo, demande: 'x', exec, out: () => {} });
+    reecrire(e, 'porte:\n  test: autre-absent-l1240 check\n');
+    const attendu = '  - autre-absent-l1240 introuvable sur le PATH du run (appelé par la porte : « autre-absent-l1240 check »)';
+    expect(() => repondreRun(e.id, repo, 'ok', { exec, out: () => {} })).toThrow(attendu);
+    expect(relire(e).outils_absents).toEqual(['autre-absent-l1240']);
+    expect(relire(e).detail).not.toContain(OUTIL);
+    reecrire(e, `porte:\n  test: ${OUTIL} encore\n`);
+    // --fond : le même refus que lit scripts/reponse-fond.mjs avant de se détacher (sans la session du faux claude à chercher)
+    expect(() => refusReponse(relire(e), { out: () => {}, texte: 'ok', transcripts: null, fond: true, sauver: (x) => x }))
+      .toThrow(`${OUTIL} introuvable sur le PATH du run (appelé par la porte : « ${OUTIL} encore »)`);
+    expect(appels).toHaveLength(1);
+  });
+
+  it.each([['YAML illisible', 'porte: [\n'], ['porte refusée', 'orchestrate:\n  test: x\n']])('L1240 : %s dans le worktree : les noms notés servent', (_, yaml) => {
+    const repo = depot('test -f fait.txt'), appels: unknown[] = [];
+    const exec = fauxClaude([changePorte], appels as never), e = executerRun({ repo, demande: 'x', exec, out: () => {} });
+    reecrire(e, yaml);
+    expect(() => repondreRun(e.id, repo, 'ok', { exec, out: () => {} })).toThrow(`${OUTIL} introuvable sur le PATH du run (appelé par la porte du run)`);
+    expect(appels).toHaveLength(1);
   });
 
   it('PATH bon au lancement, perdu pendant la session : la porte cherche à nouveau (aucun cache du lancement)', () => {

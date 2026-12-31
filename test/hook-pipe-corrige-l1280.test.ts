@@ -26,7 +26,7 @@ for (const nom of ['npx', 'npm', 'git', 'tsc', 'cadence', 'raf', 'python3']) {
   writeFileSync(join(faux, nom), '#!/bin/sh\necho "ligne de $0"\nexit "${CODE:-0}"\n');
   chmodSync(join(faux, nom), 0o755);
 }
-const jouer = (command: string, code: number) => spawnSync('bash', ['-c', command], { encoding: 'utf8', env: { PATH: `${faux}:${process.env.PATH}`, CODE: String(code) } });
+const jouer = (command: string, code: number) => spawnSync('bash', ['-c', command], { encoding: 'utf8', env: { PATH: `${faux}:${process.env.PATH}`, CODE: String(code), TMPDIR: faux } });
 
 describe('L1280 — la commande corrigée rend le code de sortie de la commande de tête', () => {
   it.each([
@@ -161,8 +161,92 @@ describe('L1271 — refus seulement quand la réécriture est impossible', () =>
       const raison = (await pipe({ command }, outil))!.hookSpecificOutput.permissionDecisionReason!;
       const remede = /Écrire « (.*?) »/.exec(raison)![1]!.replace('<commande>', 'npm test').replace('<motif>', 'ligne') + ' && echo ROUGE || echo VERT';
       expect(await pipe({ command: remede })).toBeNull();
-      expect(jouer(remede, 3).stdout).toBe('code 3\nROUGE\n');
+      expect(jouer(remede, 3)).toMatchObject({ stdout: 'ROUGE\n', stderr: 'code 3\n' });
     }
+  });
+
+  /** Le remède cité par le refus, `<commande>` remplacée par la porte : ce qu'un lecteur écrit à la place du pipe. */
+  const remedeDe = (raison: string, porte: string): string => /Écrire « (.*?) » à la place du pipe/.exec(raison)![1]!.replace('<commande>', porte);
+  /** Le remède mis à la place du pipe passe le hook, et la commande fait ce qu'elle faisait, tests verts comme rouges. */
+  async function remedeTient(command: string, pipeEcrit: string, porte: string): Promise<void> {
+    const raison = (await pipe({ command }))!.hookSpecificOutput.permissionDecisionReason!;
+    const remplacee = command.replace(pipeEcrit, () => remedeDe(raison, porte));
+    expect(await pipe({ command: remplacee }), remplacee).toBeNull();
+    for (const code of [0, 3]) {
+      const joue = jouer(remplacee, code);
+      expect(joue.stdout, `${remplacee} (code ${code})`).toBe(jouer(command, code).stdout);
+      // La ligne « code N » va sur stderr, pour ne rien ajouter à un $(…) ; la commande qui jette son stderr la jette avec.
+      expect([...new Set(joue.stderr.split('\n'))]).toEqual(command.includes(') 2>/dev/null') ? [''] : [`code ${code}`, '']);
+    }
+  }
+
+  // Relecture de 8194d3afe : grep suivi d'un autre filtre. C'est ce filtre qui décide, le refus disait grep, et son remède (grep seul) sautait la suite.
+  // [commande, pipe remplacé par le remède, porte, étage qui décide]
+  const TSC = 'tsc --noEmit --skipLibCheck src/hook/geste.ts';
+  it.each([
+    [`${TSC} | grep TS2322 | tail -3 && echo suite`, `${TSC} | grep TS2322 | tail -3`, TSC, 'tail -3'],
+    ['npm test | grep absent | head -3 || echo VERT', 'npm test | grep absent | head -3', 'npm test', 'head -3'],
+    ['if npm test | grep absent | tail -1; then echo suite; fi', 'npm test | grep absent | tail -1', 'npm test', 'tail -1'],
+    ['! npm test | grep absent | tail -1 || echo suite', 'npm test | grep absent | tail -1', 'npm test', 'tail -1'],
+    ['npm test | grep absent | tail -3; rc=$?; [ "$rc" = 0 ] && echo suite', 'npm test | grep absent | tail -3', 'npm test', 'tail -3'],
+    ['set -e; npm test | grep absent | tail -3; echo suite', 'npm test | grep absent | tail -3', 'npm test', 'tail -3'],
+    ['set -e\nnpm test | grep absent | tail -3 # fin\necho suite', 'npm test | grep absent | tail -3', 'npm test', 'tail -3'],
+    ['set +o pipefail; npm test | grep absent | tail -3 && echo suite', 'npm test | grep absent | tail -3', 'npm test', 'tail -3'],
+    ['x=$(npm test | grep absent | wc -l) && echo "n=$x"', 'npm test | grep absent | wc -l', 'npm test', 'wc -l'],
+    ['npm test |& egrep absent | sort | tail -n 2 && echo suite', 'npm test |& egrep absent | sort | tail -n 2', 'npm test', 'tail -n 2'],
+    ["npm test 2>&1 | grep -E '(absent|nulle)' | tail -3 && echo suite", "npm test 2>&1 | grep -E '(absent|nulle)' | tail -3", 'npm test 2>&1', 'tail -3'],
+    ['{ npm test | grep absent | tail -3; } && echo suite', 'npm test | grep absent | tail -3', 'npm test', 'tail -3'],
+    ['(npm test | grep absent | tail -3) 2>/dev/null && echo suite', 'npm test | grep absent | tail -3', 'npm test', 'tail -3'],
+    ['(npm test | grep absent) | tail -3 && echo suite', '(npm test | grep absent) | tail -3', 'npm test', 'tail -3'],
+    ['{ npm test; } | grep absent | tail -3 && echo suite', '{ npm test; } | grep absent | tail -3', '{ npm test; }', 'tail -3'],
+    // la condition est sur un autre pipe que celui de la porte
+    ['npm test | tail -3; echo a | grep absent | head -1 && echo suite', 'npm test | tail -3', 'npm test', 'head -1'],
+  ])('grep suivi d’un filtre : le refus nomme ce qui décide, et son remède garde la suite : %s', async (command, pipeEcrit, porte, decide) => {
+    expect(jouer(`set -o pipefail; ${command.replace('set +o pipefail; ', '')}`, 0).stdout, 'le refus est fondé').not.toBe(jouer(command, 0).stdout);
+    for (const outil of ['Bash', 'Monitor']) {
+      const raison = (await pipe({ command }, outil))!.hookSpecificOutput.permissionDecisionReason!;
+      expect(raison).not.toContain('le résultat de grep sert de condition');
+      expect(raison).toContain(`c'est « ${decide} », après grep, qui en décide`);
+    }
+    await remedeTient(command, pipeEcrit, porte);
+  });
+
+  // Les mêmes formes quand grep décide : le remède rejoue les filtres tels qu'écrits, et tient à la place du pipe.
+  it.each([
+    ['npm test | grep -qi LIGNE && echo ROUGE || echo VERT', 'npm test | grep -qi LIGNE'],
+    ['npm test | grep -v ligne | grep -q . && echo ROUGE || echo VERT', 'npm test | grep -v ligne | grep -q .'],
+    ['npm test | head -0 | grep -q ligne && echo ROUGE || echo VERT', 'npm test | head -0 | grep -q ligne'],
+    ['! npm test | grep -q ligne && echo VERT || echo ROUGE', 'npm test | grep -q ligne'],
+    ['set -e; npm test | grep -q ligne && echo ROUGE || echo VERT', 'npm test | grep -q ligne'],
+    ['{ npm test | grep -q ligne; } && echo ROUGE || echo VERT', 'npm test | grep -q ligne'],
+    ['until npm test | grep -q ligne; do break; done; echo suite', 'npm test | grep -q ligne'],
+  ])('grep décide : le remède cité garde la suite : %s', async (command, pipeEcrit) => {
+    expect((await pipe({ command }))!.hookSpecificOutput.permissionDecisionReason).toContain('le résultat de grep sert de condition');
+    await remedeTient(command, pipeEcrit, 'npm test');
+  });
+
+  it('le remède ne prend pas les variables de la commande : la boucle sur $f joue toujours la porte sur $f', async () => {
+    await remedeTient('for f in a b; do npm test $f | grep absent | tail -1 && echo suite-$f; done', 'npm test $f | grep absent | tail -1', 'npm test $f');
+    await remedeTient('code=7; npm test $code | grep absent | tail -1 && echo "reste $code"', 'npm test $code | grep absent | tail -1', 'npm test $code');
+  });
+
+  // Le hook rattache à la porte tout filtre du même groupe { … } (comme sur main) : le pipe de la porte n'a alors aucun filtre à rejouer.
+  it('un groupe où la porte n’est pas dans le pipe filtré : le remède cité reste du bash', async () => {
+    const raison = (await pipe({ command: '{ npm test > /dev/null; echo a | grep a | tail -1; } && echo suite' }))!.hookSpecificOutput.permissionDecisionReason!;
+    expect(spawnSync('bash', ['-n', '-c', remedeDe(raison, 'npm test')]).status, raison).toBe(0);
+    expect(raison).toContain('(cat "$sortie" | grep a | tail -1)');
+  });
+
+  it('deux portes filtrées : le remède vise le pipe qui sert de condition, puis l’autre, et la commande passe', async () => {
+    const command = 'npm test | tail -3; npm test | grep absent | head -1 && echo suite';
+    const raison = async (c: string) => (await pipe({ command: c }))!.hookSpecificOutput.permissionDecisionReason!;
+    const premier = await raison(command);
+    expect(premier).toContain('grep absent | head -1');
+    const moitie = command.replace('npm test | grep absent | head -1', () => remedeDe(premier, 'npm test'));
+    const second = await raison(moitie);
+    const fini = moitie.replace('npm test | tail -3', () => remedeDe(second, 'npm test'));
+    expect(await pipe({ command: fini }), fini).toBeNull();
+    for (const code of [0, 3]) expect(jouer(fini, code).stdout).toBe(jouer(command, code).stdout);
   });
 
   // Relecture : le même résultat lu plus tard par $?, ou remonté à travers head, tail ou wc. Tests rouges, mot trouvé : « ROUGE » attendu.

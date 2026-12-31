@@ -189,38 +189,43 @@ function asksHelp(stage: string): boolean {
 
 /**
  * La première commande de porte, de test, de push ou de livraison (cadence/raf qui peut refuser, ou testGate) des
- * étages placés avant un filtre tail/head/grep, ou null s'il n'y a pas de filtre. Une demande d'aide n'est pas une porte.
+ * étages placés avant un filtre tail/head/grep, avec son rang, ou null s'il n'y a pas de filtre. Une demande d'aide n'est pas une porte.
  */
-function gateBeforeFilter(stages: string[]): string | null {
+function gateBeforeFilter(stages: string[]): { gate: string; rank: number } | null {
   const filterAt = stages.findIndex((stage, i) => i > 0 && FILTERS.has(filterOf(stage)));
-  for (const stage of filterAt < 0 ? [] : stages.slice(0, filterAt)) {
+  for (const [rank, stage] of (filterAt < 0 ? [] : stages.slice(0, filterAt)).entries()) {
     if (asksHelp(stage)) continue;
     const cadence = cadenceArgs(stage);
-    if (cadence && canRefuse(cadence)) return cadence.slice(0, 3).join(' ');
+    if (cadence && canRefuse(cadence)) return { gate: cadence.slice(0, 3).join(' '), rank };
     const gate = testGate(commandWords(stage));
-    if (gate) return gate;
+    if (gate) return { gate, rank };
   }
   return null;
 }
 
+/** Un pipe de porte masqué : la porte, les étages qui la suivent dans son pipe, et le rang du pipeline dans la commande. */
+interface Masked { gate: string; filters: string[]; at: number }
+
 /**
- * La première porte, test, push ou livraison suivie d'un filtre dans le même pipe, quand pipefail n'est pas armé par un
+ * Les portes, tests, push ou livraisons suivis d'un filtre dans le même pipe, quand pipefail n'est pas armé par un
  * `set -o pipefail` joué avant (le mot cité, en commentaire ou dans un `set +o`, n'arme rien) et que la commande ne lit
- * pas PIPESTATUS ; sinon null. Un `)` ou un `}` qui ouvre le pipeline le rattache au groupe ouvert avant.
+ * pas PIPESTATUS. Un `)` ou un `}` qui ouvre le pipeline le rattache au groupe ouvert avant.
  */
-function maskedGate(command: string): string | null {
-  if (/PIPESTATUS/.test(command)) return null;
+function maskedGates(command: string): Masked[] {
+  if (/PIPESTATUS/.test(command)) return [];
   let armed = false;
   let group: string[] = [];
-  for (const stages of pipelines(command)) {
+  const masked: Masked[] = [];
+  for (const [at, stages] of pipelines(command).entries()) {
     group = /^\s*[({]/.test(stages[0]!) ? [] : group;
-    const closing = /^\s*[)}]/.test(stages[0]!);
+    const before = /^\s*[)}]/.test(stages[0]!) ? group : [];
     for (const stage of stages) armed = pipefailAfter(armed, stage);
-    const gate = armed ? null : gateBeforeFilter(closing ? [...group, ...stages] : stages);
-    if (gate) return gate;
+    const found = armed ? null : gateBeforeFilter([...before, ...stages]);
+    // Une porte restée dans le groupe fermé n'est pas un étage de ce pipe : ses filtres commencent alors au deuxième.
+    if (found) masked.push({ gate: found.gate, filters: stages.slice(Math.max(1, found.rank - before.length + 1)), at });
     group.push(...stages);
   }
-  return null;
+  return masked;
 }
 
 /** Les filtres qui répondent à une question par leur code de sortie (trouvé ou non). */
@@ -246,16 +251,16 @@ function readsResult(next: string): boolean {
 }
 
 /**
- * Vrai quand le résultat d'un pipe qui passe par grep sert de condition (`&&`, `||` sauf `|| true`, `if`, `while`, `!`, `$?` relu, `set -e`) : pipefail la
- * fausserait, un test rouge dont grep trouve « FAIL » deviendrait « rien trouvé ». grep compte à tout étage après le premier : son code remonte à travers
- * head, tail ou wc. Tout pipe de la commande compte : pipefail vaut pour tous.
+ * Le rang du premier pipe qui passe par grep et dont le résultat sert de condition (`&&`, `||` sauf `|| true`, `if`, `while`, `!`, `$?` relu, `set -e`), ou
+ * -1 : pipefail la fausserait, un test rouge dont grep trouve « FAIL » deviendrait « rien trouvé ». grep compte à tout étage après le premier : pipefail
+ * ferait remonter son code à travers head, tail ou wc. Tout pipe de la commande compte : pipefail vaut pour tous.
  */
-function grepAsCondition(command: string): boolean {
+function grepAsCondition(command: string): number {
   const ends: string[] = [];
   const all = pipelines(command, ends);
   const text = (i: number) => all[i]?.join('|');
   let errexit = false;
-  return all.some((stages, i) => {
+  return all.findIndex((stages, i) => {
     for (const stage of stages) errexit = errexitAfter(errexit, stage);
     if (!stages.slice(1).some((stage) => SEARCHES.has(filterOf(stage)))) return false;
     // Sous set -e, grep en dernier étage arrêtait déjà le script ; derrière un autre filtre, il ne l'arrêtait pas.
@@ -270,10 +275,37 @@ function grepAsCondition(command: string): boolean {
   });
 }
 
-/** Le refus d'un grep pris pour condition : pipefail n'est pas le remède, il faut séparer le code de la porte et la recherche. */
-function conditionReason(gate: string): string {
-  return `refusé : le résultat de grep sert de condition après un pipe, et le code de sortie de « ${gate} » est perdu. Non corrigé d'office : pipefail rendrait la condition fausse quand la commande échoue, même si grep trouve. `
-    + 'Écrire « f=$(mktemp); <commande> > "$f" 2>&1; echo "code $?"; grep -q \'<motif>\' "$f" », puis la suite de la condition.';
+/** Des étages tels qu'écrits, sans commentaire ni ce qui ferme un groupe ouvert avant eux : `)` ou `}`, et sa redirection jusqu'au `|` suivant. */
+function asWritten(stages: string[]): string {
+  const text = stages.map((stage) => stage.trim()).join(' | ');
+  // Ce qui est entre guillemets ou échappé ne ferme rien et n'ouvre pas de commentaire.
+  const bare = [...text.matchAll(SHELL_TOKEN)].map(([token]) => (/^["'\\]/.test(token) ? '_'.repeat(token.length) : token)).join('');
+  const comment = bare.search(/(?<=\s)#/);
+  let depth = 0;
+  let closing = false;
+  return text.slice(0, comment < 0 ? text.length : comment).split('').filter((_, i) => {
+    if ('({'.includes(bare[i]!)) depth += 1;
+    else if (')}'.includes(bare[i]!)) {
+      if (depth) depth -= 1;
+      else closing = true;
+    }
+    if (/^\s*\|/.test(bare.slice(i))) closing = false;
+    return !closing;
+  }).join('').trim();
+}
+
+/**
+ * Le refus d'un pipe par grep pris pour condition : pipefail n'est pas le remède, il faut séparer le code de la porte et ses filtres. `condition` est ce
+ * pipe : grep y décide s'il est en dernier, sinon c'est le dernier étage. Le remède rejoue les filtres tels qu'écrits et prend la place du pipe, derrière
+ * `!`, `&&`, `$(` ou `set -e` compris. Les filtres ont leur sous-shell : dans un `{ …; }`, le hook ne les rattache alors pas à la porte.
+ */
+function conditionReason({ gate, filters }: Masked, condition: string[]): string {
+  const last = condition[condition.length - 1]!;
+  const why = SEARCHES.has(filterOf(last))
+    ? `le résultat de grep sert de condition après un pipe, et le code de sortie de « ${gate} » est perdu. Non corrigé d'office : pipefail rendrait la condition fausse quand la commande échoue, même si grep trouve.`
+    : `un pipe sert de condition et c'est « ${asWritten([last])} », après grep, qui en décide ; le code de sortie de « ${gate} » est perdu. Non corrigé d'office : pipefail y mettrait le code du dernier étage en échec (1 si grep ne trouve rien), et la suite changerait.`;
+  const replayed = asWritten(filters.length ? filters : condition.slice(1));
+  return `refusé : ${why} Écrire « { sortie=$(mktemp); code_porte=0; <commande> > "$sortie" 2>&1 || code_porte=$?; echo "code $code_porte" >&2; (cat "$sortie" | ${replayed}); } » à la place du pipe de « ${gate} », le reste de la commande inchangé.`;
 }
 
 /** Le refus, quand la commande ne peut pas être corrigée : pourquoi, et les trois écritures qui gardent le code de sortie. */
@@ -292,13 +324,16 @@ const PIPEFAIL = 'set -o pipefail; ';
  * pipefail avant la porte, ou l'outil est Monitor, dont Claude Code ignore la réécriture par un hook au matcher Bash (hooks.md, « Match Monitor commands »).
  */
 function pipeAnswer(tool: unknown, input: Record<string, unknown>, command: string): HookSaid | null {
-  const gate = maskedGate(command);
-  if (!gate) return null;
+  const masked = maskedGates(command);
+  if (!masked.length) return null;
   const event = 'PreToolUse';
   const fixed = PIPEFAIL + command;
-  if (grepAsCondition(command)) return { event, text: conditionReason(gate), deny: true };
+  const condition = grepAsCondition(command);
+  // Le remède vise le pipe qui sert de condition s'il porte une porte, sinon le premier pipe masqué.
+  if (condition >= 0) return { event, text: conditionReason(masked.find((m) => m.at === condition) ?? masked[0]!, pipelines(command)[condition]!), deny: true };
+  const { gate } = masked[0]!;
   if (tool === 'Monitor') return { event, text: pipeReason(gate, 'Claude Code ignore la réécriture d\'une commande Monitor'), deny: true };
-  if (maskedGate(fixed)) return { event, text: pipeReason(gate, 'la commande désarme pipefail elle-même. Retirer « set +o pipefail » de la commande'), deny: true };
+  if (maskedGates(fixed).length) return { event, text: pipeReason(gate, 'la commande désarme pipefail elle-même. Retirer « set +o pipefail » de la commande'), deny: true };
   return {
     event, updatedInput: { ...input, command: fixed },
     // Ne pas attribuer le code à la porte : avec pipefail il vient du dernier étage en échec, le filtre compris.

@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "l'appliquer d'abord (git am --3way)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:22 (fichier créé par le patch ; l'ancien contrat à 60 points du patch est écarté, le contrat neuf est gardé)"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "sans ses images (à refaire si le lot en demande)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : le patch ne portait aucune image et le lot n'en produit pas (pas d'écran)."
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "Corriger les défauts MAJEURS de la revue",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:87"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "",
       "citation": "et leurs 5 cas voisins",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:95 (puis 104, 111, 121, 127)"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "",
       "citation": "corriger la cause pour tous ces cas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/contrat-prive.mjs:128 (un seul changement dans suitesDe et recopie sert les six cas)"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "",
       "citation": "chaque défaut et chaque cas avec son test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:87"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "",
       "citation": "chaque cas avec son test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:127 (un test par cas : 95, 104, 111, 121, 127)"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "",
       "citation": "une fois corrigé, la preuve d'un cas voisin sort en code 0",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:127 (les cinq commandes de la pièce rejouées à la main après correction : cinq sorties à 0)"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "",
       "citation": "ne l'affine pas : change de moyen (champ fixe, liste fermée, relecture)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/contrat-prive.mjs:138 (égalité de mots entiers à la place du motif à bords)"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "",
       "citation": "dis-le dans le commit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1309 (et le message du commit 6f6fdb166f)"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "",
       "citation": "Ne touche pas aux mineurs.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, sans ligne à montrer : le défaut mineur du premier avis (séparateur de tableau) n'est pas modifié ; sa preuve sort comme avant."
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "",
       "citation": "Tests ciblés seulement.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, sans ligne à montrer : seuls trois fichiers de test ont été lancés (contrat-prive-l1334, run-contrat-l1254, changelog-fragments-l679)."
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, sans ligne à montrer : l'entrée L1334 du plan a été lue avec ses notes avant le premier changement."
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "",
       "citation": "les données de test viennent d'une vraie source du projet",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:95 (golden master), 163 (contrats de L1138 et L1125), 25 (contrat de L1127)"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:76"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "",
       "citation": "la donnée de ce qui est montré doit se voir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : le lot ne touche aucun écran, aucune capture n'est produite."
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "",
       "citation": "une couche cochée est dessinée sur la carte, jamais une légende seule sur une carte vide",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : le lot ne touche aucun écran, aucune capture n'est produite."
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : le lot ne touche aucun écran, aucune capture n'est produite."
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "",
       "citation": "aucun état déduit d'un texte libre par motif",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : le lot ne lit aucun état ; il compare des textes, et le motif cherché dans le texte y est justement remplacé par une égalité de mots."
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "",
       "citation": "lire un champ fixe, sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucun état n'est lu par ce lot."
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : le lot n'écrit aucun état."
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:127 (le remède de fuitesPassees, déjà joué par run-contrat-l1254, n'a pas changé ; ce lot n'ajoute aucun message)"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:182 (limite antérieure gardée telle quelle, question posée au lead)"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1309 (limite écrite ; la ligne finit le message du dernier commit)"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : le lot ne rend aucune preuve de durée."
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : le lot ne rend aucune preuve de durée."
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : le lot ne rend aucune preuve de durée."
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : le lot ne rend aucune preuve de durée."
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : le lot ne rend aucune preuve de durée."
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, sans ligne à montrer : run-contrat-l1254 n'a été rejoué qu'après chaque changement de contrat-prive.mjs, qu'il importe."
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, sans ligne à montrer : la suite du projet n'a pas été lancée dans la session."
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "",
       "citation": "ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, sans ligne à montrer : la relecture a joué le seul fichier contrat-prive-l1334."
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "",
       "citation": "seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, sans ligne à montrer : tests lancés = le fichier du lot, run-contrat-l1254 (qui importe le script) et changelog-fragments-l679 (fragment touché)."
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : la porte de fin n'a pas encore tourné."
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "",
       "citation": "à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, sans ligne à montrer : leçons contrôlées une à une sur le diff ; leurs traces sont aux points 36 à 53."
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "",
       "citation": "Essayer le code sur la vraie entrée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:37 (les 15 vrais contrats convertis ; mesure refaite sur 1392 rendus commités : mêmes 6 retraits qu'avant)"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/contrat-prive.mjs:138 (appelants relus : citeLaDemande, suitesGardees, versionFuit, pointFuit, recopiesAilleurs ; seul importateur : contrat-run.mjs)"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/contrat-prive.mjs:93 (les textes JSON de versionFuit et pointFuit passent par les mêmes mots : test v2/test/contrat-prive-l1334.test.ts:187)"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1309 (relus aussi : docs/config.md, sans phrase fausse ; aucune aide CLI ne décrit ce seuil)"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "",
       "citation": "corriger toute phrase devenue fausse avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/v2/2026-11-09-cadence-run.md:92"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : le lot ne lit aucune valeur avant d'agir ; la comparaison se fait sur des textes passés en argument."
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:87 (le refus est provoqué par l'option réellement recopiée, et absent pour l'option voisine)"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "",
       "citation": "il ne doit ni accuser une cause voisine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:87"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "",
       "citation": "ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucun message d'échec n'est ajouté ni changé."
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "",
       "citation": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:87 (trois reformulations de la réponse honnête)"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "",
       "citation": "et des formes voisines réelles",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:155 (ponctuation, parenthèses, tiret de phrase) et 173 (italique, tableau)"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "",
       "citation": "y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:87 (réponse et recopie en code en ligne)"
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:127 (refus de fuitesPassees rejoué dans les deux sens)"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucun message de ce lot ne cite de commande nouvelle ; celle de fuitesPassees est inchangée."
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "",
       "citation": "Jouer dans une copie le geste nominal que le lot ouvre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:25 (conversion du vrai contrat de L1127 en copie de mémoire)"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "",
       "citation": "puis rejouer tout le fichier de test : aucun autre cas ne doit rougir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:80 (fichier entier rejoué : 18 tests verts)"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "",
       "citation": "Comparer la liste et le total affichés aux fichiers réellement exigés par le hook avec une pièce Markdown contenant une image locale",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : le lot ne touche pas le hook de lecture des pièces."
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "",
       "citation": "Vérifier qu'un test qui relit une note datée reste vert quand le fichier vivant évolue sans défaut",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:37 (liste fixe de contrats commités, clos ; un contrat ajouté ne change pas le résultat)"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "",
       "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:154"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, sans ligne à montrer : le sous-agent a reçu le chemin du contrat (la demande), celui de la revue et la plage du diff, sans résumé."
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu en partie : le sous-agent a cherché ce qui casse par rapport à la demande et à la revue ; il n'a pas rendu une liste point par point."
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:155 (ses quatre commandes sont devenues les tests « relecture 1 » à « relecture 4 »)"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/contrat-prive.mjs:93 (défauts 1 à 3) et scripts/contrat-prive.mjs:127 (défaut 4)"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:155 (puis 163, 173, 182 : quatre rouges avant, verts après)"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "",
       "citation": "les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:182 (comparaison sans signes des extraits longs, antérieure : laissée, dite)"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, sans ligne à montrer : un seul sous-agent a été lancé."
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu dans le message du dernier commit, pas dans un fichier."
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "",
       "citation": "reprendre les 1 défaut(s) « à suivre » de sa relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:25"
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "notes, 2026-12-31",
       "citation": "défauts, scénarios et preuves rejouables :",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "La revue cadence-L1322.md n'est pas jointe au lot ; son défaut repris est celui que décrit l'en-tête du test, corrigé par le patch appliqué."
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "Second avis Codex, DÉFAUT 1, scénario",
       "citation": "la session précise avoir testé seulement `--allow-empty-message`, et le contrôle privé refuse cette réponse",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:87"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "Second avis Codex, DÉFAUT 1, pire qu'avant",
       "citation": "main accepte le rendu qui cite une autre option Git",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:89"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "Second avis Codex, DÉFAUT 1, sortie observée",
       "citation": "sortie observée : `son rendu recopie la demande : contrat privé (run.privateContract), à dire autrement`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:87 (commande de la pièce rejouée : sortie vide)"
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "VERDICT (après le rejeu des preuves Codex)",
       "citation": "reproduire chacun par un test avant de corriger",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:87 (défaut 1) et 146 (défaut 2), rouges avant correction"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "VERDICT (après le rejeu des preuves Codex)",
       "citation": "un défaut hors lot ou antérieur se dit avec la preuve, sans le corriger ici",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:182 (limite antérieure, avec sa commande, non corrigée)"
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "Cas voisins prouvés, DÉFAUT voisin 1",
       "citation": "la conversion retire le rendu indiquant que seul `ecriture--ux-enable` a été rejoué",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:95"
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": "Cas voisins prouvés, DÉFAUT voisin 2",
       "citation": "une preuve commentée mentionnant `git log --all-match`, que le contrôle privé refuse",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:104"
+      }
     },
     {
       "n": 72,
@@ -649,7 +862,10 @@
       "ou": "Cas voisins prouvés, DÉFAUT voisin 3",
       "citation": "le lead perd la raison concernant le dossier `app_v2` parce que le premier point cite l'option npm `--prefix=app`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:111"
+      }
     },
     {
       "n": 73,
@@ -658,7 +874,10 @@
       "ou": "Cas voisins prouvés, DÉFAUT voisin 4",
       "citation": "le contrôle privé refuse la réponse qui indique avoir utilisé `--color-moved-ws` au lieu de `--color-moved`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:121"
+      }
     },
     {
       "n": 74,
@@ -667,7 +886,10 @@
       "ou": "Cas voisins prouvés, DÉFAUT voisin 5",
       "citation": "reste bloquée par le contrôle des versions précédentes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:127"
+      }
     },
     {
       "n": 75,
@@ -676,7 +898,10 @@
       "ou": "Piège (avant le premier VERDICT)",
       "citation": "lancer avec un délai de 600 s, pas les 120 s par défaut",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Fait à la main, sans ligne à montrer : le fichier a été lancé avec un délai de test de 600 s ; il a duré 61 s puis 76 s."
+      }
     },
     {
       "n": 76,
@@ -685,7 +910,10 @@
       "ou": ".cadence/contrats/L1334.json, point 3",
       "citation": "la citation de 13 caractères `git am --3way` subsiste dans la raison du point 11",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:25"
+      }
     },
     {
       "n": 77,
@@ -694,7 +922,10 @@
       "ou": ".cadence/contrats/L1334.json, point 4",
       "citation": "les tirets sont supprimés avant le calcul du seuil",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:54 (tirets de tête : 60 ; « -- » final : 146)"
+      }
     },
     {
       "n": 78,
@@ -703,7 +934,10 @@
       "ou": ".cadence/contrats/L1334.json, point 6",
       "citation": "Rejouer la conversion des contrats réels et rechercher chaque citation dans le JSON produit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:37"
+      }
     },
     {
       "n": 79,
@@ -712,7 +946,10 @@
       "ou": ".cadence/contrats/L1334.json, point 7",
       "citation": "y compris celles sous le seuil de détection",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/contrat-prive-l1334.test.ts:37 (« changelog.d », 11 caractères, reste et est nommée)"
+      }
     }
   ],
   "alertes": [

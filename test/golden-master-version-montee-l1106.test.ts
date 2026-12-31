@@ -50,8 +50,9 @@ describe('L1106 — le golden master tient quand la version du paquet monte', ()
     expect(norme('3.3.1')('WCAG 2.2, cadence 3.3.1 ; v3.3.1 ; WCAG 2.2 (3.3.1)')).toBe('WCAG 2.2, cadence <version> ; v<version> ; WCAG 2.2 (<version>)');
   });
 
-  // Les versions publiées avant la courante (titres de CHANGELOG.md) : le paquet ne les reportera plus, les citer ne change rien à une release.
-  const publiees = new Set([...readFileSync(join(racine, 'CHANGELOG.md'), 'utf8').matchAll(/^## \[(\d+\.\d+\.\d+)\]/gm)].map((m) => m[1]).filter((v) => v !== actuelle));
+  // La courante et les versions publiées (titres de CHANGELOG.md) : aucune release à venir ne les écrira. La courante écrite en dur dans un fichier que
+  // le golden master lit n'a pas besoin de ce contrôle : les trois rejeux la voient (elle n'y est plus masquée à la version suivante).
+  const publiees = new Set([actuelle, ...[...readFileSync(join(racine, 'CHANGELOG.md'), 'utf8').matchAll(/^## \[(\d+\.\d+\.\d+)\]/gm)].map((m) => m[1])]);
 
   /** Les numéros x.y.z de ce texte, hors versions déjà publiées, que le golden master masquerait le jour où le paquet porte ce numéro. */
   const masquables = (t: string) => {
@@ -75,9 +76,18 @@ describe('L1106 — le golden master tient quand la version du paquet monte', ()
     expect(masquables(`${agent}\nExample: Login form — Error Identification (3.3.1).\n`)).toEqual([...masquables(agent), '3.3.1']);
   });
 
-  it('le contrôle : version à venir et version courante nommées ; version déjà publiée, critère sous sa norme, forme de retrait et adresse, non (L1294)', () => {
-    expect(masquables(`Status Messages (99.1.3).\ncompatible ${actuelle}`)).toEqual(['99.1.3', actuelle]);
+  it('le contrôle : version à venir nommée ; version déjà publiée, critère sous sa norme, forme de retrait et adresse, non (L1294)', () => {
+    expect(masquables('Status Messages (99.1.3).')).toEqual(['99.1.3']);
     expect(masquables('since 2.0.0, left the help in 3.1.0\n(WCAG 4.1.2, 4.1.3)\nretiré (9.9.9)\nhttp://127.0.0.1:5173')).toEqual([]);
+  });
+
+  // L1294 (revue du 31-12, défaut 1) : la version courante en commentaire d'un gabarit que le golden master ne lit pas, refusée par la porte.
+  it('la version courante écrite dans un gabarit n\'est pas refusée ; dans un fichier que le golden master lit, les trois rejeux la voient (L1294)', () => {
+    const bord = readFileSync(join(racine, 'templates/salle/bord.mjs'), 'utf8');
+    expect(masquables(`${bord}\n// cadence ${actuelle} écrit « outil inconnu : salle »\n`)).toEqual(masquables(bord));
+    const skill = entreeDe(join(racine, 'skills/lead/SKILL.md')), texte = `${skill.texte}\nInstallé par cadence ${actuelle}.\n`;
+    const rendu = (version: string) => fichierNeuf('.claude/skills/cadence-lead/SKILL.md', { ...skill, texte }, { norm: normaliseur({ racine: '/racine-absente', pkg: '/paquet-absent', version }) });
+    for (const suivante of versionsSuivantes(actuelle)) expect(rendu(suivante), suivante).not.toBe(rendu(actuelle));
   });
 
   // L1294 (revue du 30-12) : les trois rejeux avaient été remplacés par une recherche de la version suivante dans le texte de test/golden/. Elle ne

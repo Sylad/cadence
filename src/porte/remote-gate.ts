@@ -4,8 +4,8 @@
 
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { existsSync, lstatSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
+import { basename, join, relative, resolve } from 'node:path';
 import { onTermination } from '../proc.js';
 import { causeVenvMortes, declarePython, scriptVenvMortes } from './remote-venv.js';
 import { git, gitFailure, ignoredDeps, isCopiedDep } from './worktree.js';
@@ -38,6 +38,22 @@ export const isSha = (s: string): boolean => /^[0-9a-f]{4,64}$/i.test(s);
  */
 export const shq = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
 
+/** Le contenu du fichier `f` au sha ; un lien symbolique suivi rend le fichier qu'il vise, ou son propre texte s'il mène hors du dépôt (ou nulle part). */
+function contenuAuSha(repo: string, sha: string, f: string): Buffer {
+  const { stdout } = gitSpawnSync(['cat-file', '--batch', '--follow-symlinks'], { cwd: repo, maxBuffer: 1 << 28, input: `${sha}:${f}\n` });
+  const fin = stdout.indexOf('\n');
+  const taille = / blob (\d+)$/.exec(stdout.subarray(0, fin).toString())?.[1];
+  return taille ? stdout.subarray(fin + 1, fin + 1 + Number(taille)) : gitSpawnSync(['show', `${sha}:${f}`], { cwd: repo, maxBuffer: 1 << 28 }).stdout;
+}
+
+/** Le même contenu lu sur le disque, sous `dir` ; null si le fichier manque. */
+function contenuDuDisque(dir: string, f: string): Buffer | null {
+  const p = join(dir, f);
+  const lien = lstatSync(p, { throwIfNoEntry: false })?.isSymbolicLink();
+  if (lien && (!existsSync(p) || relative(realpathSync(dir), realpathSync(p)).startsWith('..'))) return Buffer.from(readlinkSync(p));
+  return existsSync(p) ? readFileSync(p) : null;
+}
+
 const estLockfile = (f: string): boolean => LOCKFILES.includes(basename(f));
 
 /**
@@ -53,7 +69,7 @@ export function lockfileFingerprint(repo: string, sha: string, install?: string)
   const h = createHash('sha256');
   for (const f of files) {
     h.update(`${f}\0`);
-    h.update(gitSpawnSync(['show', `${sha}:${f}`], { cwd: repo, maxBuffer: 1 << 28 }).stdout);
+    h.update(contenuAuSha(repo, sha, f));
     h.update('\0');
   }
   if (install) h.update(`gate.install\0${install}\0`);
@@ -64,9 +80,10 @@ export function lockfileFingerprint(repo: string, sha: string, install?: string)
 function diskFingerprint(dir: string, files: string[]): string | null {
   const h = createHash('sha256');
   for (const f of files) {
-    if (!existsSync(join(dir, f))) return null;
+    const contenu = contenuDuDisque(dir, f);
+    if (!contenu) return null;
     h.update(`${f}\0`);
-    h.update(readFileSync(join(dir, f)));
+    h.update(contenu);
     h.update('\0');
   }
   return h.digest('hex');
@@ -74,7 +91,7 @@ function diskFingerprint(dir: string, files: string[]): string | null {
 
 /** Le premier de ces fichiers dont le disque n'a pas le contenu du sha, dit à l'humain. */
 function fichierDifferent(o: OpenOpts, files: string[]): string {
-  const f = files.find((x) => !existsSync(join(o.depsFrom, x)) || !readFileSync(join(o.depsFrom, x)).equals(gitSpawnSync(['show', `${o.sha}:${x}`], { cwd: o.repo, maxBuffer: 1 << 28 }).stdout));
+  const f = files.find((x) => !contenuDuDisque(o.depsFrom, x)?.equals(contenuAuSha(o.repo, o.sha, x)));
   return !f || estLockfile(f) ? 'lockfile' : f;
 }
 
@@ -337,53 +354,87 @@ function cleanupHost(o: OpenOpts, w: Work): string | null {
   const { head, bare, id } = w;
   // Un fichier pid par commande distante (`<id>.<n>.pid`) et un pour l'installation (`<id>-i.pid`) : tous lus, le groupe de chacun tué.
   const script = `${head}for f in "$R/wt/${id}".*pid "$R/wt/${id}-i.pid"; do if [ -f "$f" ]; then p=$(cat "$f"); kill -s KILL -- "-$p" 2>/dev/null || true; rm -f "$f"; fi; done; ` +
-    `for i in ${id} ${id}-i; do git -C ${bare} worktree remove --force "$R/wt/$i" 2>/dev/null || rm -rf "$R/wt/$i"; done; rm -rf "$R/deps/.tmp-${id}" "$R/deps/.tmp-${id}-morte"; git -C ${bare} worktree prune 2>/dev/null || true`;
+    `for i in ${id} ${id}-i; do git -C ${bare} worktree remove --force "$R/wt/$i" 2>/dev/null || rm -rf "$R/wt/$i"; done; rm -rf "$R/deps/.tmp-${id}" "$R/deps/.tmp-${id}-morte" "$R/deps/.tmp-${id}-paths"; git -C ${bare} worktree prune 2>/dev/null || true`;
   const r = spawnSync('ssh', sshArgs({ host: o.host, env: o.env, script }), { env: o.env, encoding: 'utf8', timeout: 30_000 });
   return r.status === 0 ? null : `${(r.stderr || r.stdout || `code ${r.status}`).trim().split('\n').slice(-1)[0]}`;
 }
 
+/** Le cache lu sur l'hôte : absent, ou copié dans le worktree avec son identité et la cause de ses .venv mortes. */
+type Lu = { hit: false } | { hit: true; id: string; morte: string | null };
+
+/**
+ * Copie le cache `cache` dans le worktree. D'autres portes tournent en même temps : un cache échangé pendant la copie (son `.id` change) est relu, et
+ * ce qu'une copie précédente a laissé (`.tmp-<id>-paths`) est retiré d'abord, sinon `cp -R` écrirait dans l'ancienne .venv.
+ */
+async function lireCache(o: OpenOpts, w: Work, cache: string): Promise<Lu | { cause: string }> {
+  const { wt } = w;
+  const poses = `"$R/deps/.tmp-${w.id}-paths"`;
+  const script = `${w.head}id() { cat ${cache}/.id 2>/dev/null || true; }; ` +
+    `copie() { while IFS= read -r p; do mkdir -p ${wt}/"$(dirname "$p")" && cp -R ${cache}/"$p" ${wt}/"$p" || return 1; done < ${poses}; }; ` +
+    `n=0; while :; do n=$((n + 1)); ` +
+    `if [ -f ${poses} ]; then while IFS= read -r p; do rm -rf ${wt}/"$p"; done < ${poses}; rm -f ${poses}; fi; ` +
+    `if [ ! -d ${cache} ]; then echo MISS; exit 0; fi; a=$(id); e=0; { cp ${cache}/.paths ${poses} && copie; } || e=1; ` +
+    `if [ -d ${cache} ] && [ "$(id)" = "$a" ]; then break; fi; [ $n -lt 5 ] || { echo "cache remplacé $n fois pendant sa lecture"; exit 1; }; done; ` +
+    `[ $e = 0 ] || exit 1; printf 'ID\\t%s\\n' "$a"; ${scriptVenvMortes(wt, poses)}`;
+  const r = await ssh({ host: o.host, env: o.env, script });
+  if (r.code !== 0) return { cause: `lecture du cache impossible : ${causeOf(r)}` };
+  const lignes = r.output.split('\n');
+  if (lignes.includes('MISS')) return { hit: false };
+  return { hit: true, id: lignes.find((l) => l.startsWith('ID\t'))?.slice(3) ?? '', morte: causeVenvMortes(r.output, o.host, !!o.install) };
+}
+
+/**
+ * Retire de l'hôte le cache jugé mort, et lui seul : le nom peut porter entre-temps le cache sain d'une autre porte. Il quitte son nom d'un coup
+ * (renommage), son `.id` est relu après, et un cache pris à tort est remis. Rend la suite à dire en cas d'échec, sinon vide.
+ */
+async function retirerCache(o: OpenOpts, w: Work, cache: string, id: string): Promise<string> {
+  const tmp = `"$R/deps/.tmp-${w.id}-morte"`;
+  const estLui = (d: string): string => `[ "$(cat ${d}/.id 2>/dev/null)" = ${shq(id)} ]`;
+  const script = `${w.head}if [ -d ${cache} ] && ${estLui(cache)}; then if mv ${cache} ${tmp}; then ` +
+    `if ! ${estLui(tmp)} && [ ! -e ${cache} ]; then mv ${tmp} ${cache}; fi; rm -rf ${tmp}; elif [ -d ${cache} ]; then exit 1; fi; fi`;
+  const r = await ssh({ host: o.host, env: o.env, script });
+  return r.code === 0 ? '' : ` ; retrait du cache impossible : ${causeOf(r)}`;
+}
+
 /**
  * Le cache de dépendances du sha dans le worktree de l'hôte (R3) : copié s'il existe, sinon rempli (R15, R16) puis
- * copié ; rend la ligne qui dit son état, ou `{ cause }`. Sans lockfile ni fichier de dépendances Python au sha, il n'y a pas de cache. L'empreinte
- * porte gate.install : un cache rempli par copie n'est jamais repris une fois la clé déclarée (L1351). Un cache dont une .venv vise un interpréteur
- * absent de l'hôte est retiré puis rempli une fois ; encore mort, il est refusé avec la cause.
+ * copié ; rend la ligne qui dit son état, ou `{ cause }`. Pas de cache sans lockfile ni fichier de dépendances Python au sha, ni avec les seuls
+ * fichiers Python quand gate.install est absent. L'empreinte porte gate.install : un cache rempli par copie n'est jamais repris une fois la clé
+ * déclarée (L1351). Un cache dont une .venv vise un interpréteur absent de l'hôte est retiré puis rempli ; encore mort, il est refusé avec la cause.
  */
 async function prepareCache(o: OpenOpts, w: Work, hostPlatform: string): Promise<string | { cause: string }> {
   const prints = lockfileFingerprint(o.repo, o.sha, o.install);
-  if (!prints) return 'sans cache (aucun lockfile au sha)';
-  const { head, wt } = w;
-  const short = prints.fp.slice(0, 8);
-  const key = o.install ? `${prints.fp}-${hostPlatform}` : prints.fp;
-  const cache = `"$R/deps/"${shq(key)}`;
-  const onHost = (script: string): Promise<Ran> => ssh({ host: o.host, env: o.env, script: `${head}set -e; ${script}` });
-  const copyDeps = async (): Promise<{ hit: boolean; morte: string | null } | { cause: string }> => {
-    const r = await onHost(`if [ -d ${cache} ]; then while IFS= read -r p; do mkdir -p ${wt}/"$(dirname "$p")"; cp -R ${cache}/"$p" ${wt}/"$p"; done < ${cache}/.paths; ` +
-      `echo HIT; ${scriptVenvMortes(wt, `${cache}/.paths`)}; else echo MISS; fi`);
-    if (r.code !== 0) return { cause: `lecture du cache impossible : ${causeOf(r)}` };
-    return { hit: !r.output.split('\n').includes('MISS'), morte: causeVenvMortes(r.output, o.host, !!o.install) };
-  };
-  // Le cache mort quitte son nom d'un coup (renommage), ses copies quittent le worktree : la porte suivante repart de dépendances neuves.
-  const retirer = (): Promise<Ran> => {
-    const tmp = `"$R/deps/.tmp-${w.id}-morte"`;
-    return onHost(`if mv ${cache} ${tmp} 2>/dev/null; then while IFS= read -r p; do rm -rf ${wt}/"$p"; done < ${tmp}/.paths; rm -rf ${tmp}; fi`);
-  };
-  const remplir = (): Promise<null | string> =>
-    o.install ? fillByInstall(o, key, w.id, head, w.bare) : fillByCopy(o, prints, hostPlatform, w.id, head);
-  let r = await copyDeps();
-  if ('cause' in r) return r;
-  if (r.hit && !r.morte) return `cache utilisé (empreinte ${short})`;
-  if (r.hit) await retirer();
-  else if (!o.install && !prints.files.some(estLockfile) && !localDeps(o).length) return 'sans cache (aucun lockfile au sha, aucune dépendance locale à copier)';
-  const filled = await remplir();
-  if (typeof filled === 'string') return { cause: filled };
-  r = await copyDeps();
-  if ('cause' in r) return r;
-  if (!r.hit) return { cause: 'cache introuvable après remplissage' };
-  if (r.morte) {
-    await retirer();
-    return { cause: r.morte };
-  }
+  if (!prints) return o.install ? 'sans cache (aucun lockfile ni fichier de dépendances Python au sha : gate.install non jouée)' : 'sans cache (aucun lockfile au sha)';
+  if (!o.install && !prints.files.some(estLockfile)) return 'sans cache (aucun lockfile au sha, gate.install absent)';
+  const cache = `"$R/deps/"${shq(o.install ? `${prints.fp}-${hostPlatform}` : prints.fp)}`;
+  return suivreCache(o, w, cache, prints.fp.slice(0, 8), () =>
+    o.install ? fillByInstall(o, `${prints.fp}-${hostPlatform}`, w.id, w.head, w.bare) : fillByCopy(o, prints, hostPlatform, w.id, w.head));
+}
+
+/** La ligne d'un cache prêt : repris, ou rempli par cette porte. */
+function cachePret(o: OpenOpts, short: string, rempli: boolean): string {
+  if (!rempli) return `cache utilisé (empreinte ${short})`;
   return `cache rempli ${o.install ? 'par gate.install' : 'par copie des dépendances locales'} (empreinte ${short})`;
+}
+
+/** Lit le cache, le remplit s'il manque, le retire s'il est mort ; borné, car une autre porte peut retirer celui qu'on vient de remplir. */
+async function suivreCache(o: OpenOpts, w: Work, cache: string, short: string, remplir: () => Promise<null | string>): Promise<string | { cause: string }> {
+  let rempli = false;
+  let morte = '';
+  for (let tour = 0; tour < 5; tour++) {
+    const r = await lireCache(o, w, cache);
+    if ('cause' in r) return r;
+    if (!r.hit) {
+      const refus = await remplir();
+      if (refus) return { cause: morte + refus };
+      rempli = true;
+    } else if (r.morte) {
+      const echec = await retirerCache(o, w, cache, r.id);
+      if (echec || rempli) return { cause: r.morte + echec };
+      morte = `${r.morte} ; cache retiré, non refait : `;
+    } else return cachePret(o, short, rempli);
+  }
+  return { cause: 'cache introuvable après remplissage' };
 }
 
 /** Les dépendances non suivies du disque à copier (R16), ou la cause quand elles sont illisibles. */
@@ -437,7 +488,7 @@ async function fillByInstall(o: OpenOpts, key: string, id: string, head: string,
     : `find . -name .git -prune -o \\( -name node_modules -o -name .venv \\) -type d -print -prune`;
   const script =
     `${head}echo $$ > "$R/wt/${id}-i.pid"; set -e; git -C ${bare} worktree add -q --detach ${iw} ${shq(o.sha)}; cd ${iw}; sh -c ${shq(o.install!)}; ` +
-    `mkdir -p ${tmp}; : > ${tmp}/.paths; (${dirs}) | while IFS= read -r p; do p="\${p#./}"; mkdir -p ${tmp}/"$(dirname "$p")"; cp -R "$p" ${tmp}/"$p"; echo "$p" >> ${tmp}/.paths; done; ` +
+    `mkdir -p ${tmp}; echo ${id} > ${tmp}/.id; : > ${tmp}/.paths; (${dirs}) | while IFS= read -r p; do p="\${p#./}"; mkdir -p ${tmp}/"$(dirname "$p")"; cp -R "$p" ${tmp}/"$p"; echo "$p" >> ${tmp}/.paths; done; ` +
     `cd "$R"; git -C ${bare} worktree remove --force ${iw} || true; mv ${tmp} "$R/deps/${key}" 2>/dev/null || true; rm -rf "$R/deps/${key}/.tmp-${id}" ${tmp}; [ -d "$R/deps/${key}" ]`;
   const r = await ssh({ host: o.host, env: o.env, tty: true, timeoutMs: o.timeoutMs, script });
   return r.code === 0 ? null : `gate.install en échec sur ${o.host} (code ${r.code}) : ${causeOf(r)}`;
@@ -466,7 +517,7 @@ async function fillByCopy(o: OpenOpts, prints: { fp: string; files: string[] }, 
   const publish = await ssh({
     host: o.host,
     env: o.env,
-    script: `${head}set -e; printf '%s\\n' ${paths.map(shq).join(' ')} > ${tmp}/.paths; mv ${tmp} "$R/deps/${key}" 2>/dev/null || true; rm -rf "$R/deps/${key}/.tmp-${id}" ${tmp}; [ -d "$R/deps/${key}" ]`,
+    script: `${head}set -e; printf '%s\\n' ${paths.map(shq).join(' ')} > ${tmp}/.paths; echo ${id} > ${tmp}/.id; mv ${tmp} "$R/deps/${key}" 2>/dev/null || true; rm -rf "$R/deps/${key}/.tmp-${id}" ${tmp}; [ -d "$R/deps/${key}" ]`,
   });
   return publish.code === 0 ? null : `publication du cache impossible : ${causeOf(publish)}`;
 }

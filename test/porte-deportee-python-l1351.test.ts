@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { readPorteConfig } from '../src/porte/porte-config.js';
 import { readVerifyConfig } from '../src/verify/verify-config.js';
@@ -55,9 +55,9 @@ const installs = (p: Proj): number => (existsSync(p.mark) ? readFileSync(p.mark,
 const INSTALL = (p: Proj, extra = ''): string => `echo install >> ${p.mark} && python3 -m venv --without-pip .venv${extra}`;
 const caches = (p: Proj): string[] => readdirSync(join(p.work, 'deps'));
 
-async function gate(p: Proj, install?: string, test = '.venv/bin/python -c "print(1)"') {
+async function gate(p: Proj, install?: string, test = '.venv/bin/python -c "print(1)"', extra = '') {
   const cfg = join(tempDir(), 'cadence.yaml');
-  writeFileSync(cfg, `porte:\n  test: ${JSON.stringify(test)}\n  gate:\n    host: machine\n${install ? `    install: ${JSON.stringify(install)}\n` : ''}verify:\n  inPlace: false\n`);
+  writeFileSync(cfg, `porte:\n  test: ${JSON.stringify(test)}\n${extra}  gate:\n    host: machine\n${install ? `    install: ${JSON.stringify(install)}\n` : ''}verify:\n  inPlace: false\n`);
   const lines: string[] = [];
   const code = await verifyGate({ repo: p.repo, sha: git(p.repo, 'rev-parse', 'HEAD'), config: readPorteConfig(cfg), verify: readVerifyConfig(cfg), env: p.remote.env, out: (l) => lines.push(l) });
   return { code, text: lines.join('\n'), first: lines[0]! };
@@ -124,15 +124,17 @@ describe('L1351 — le cache de la porte distante suit gate.install et les dépe
     expect(r.code).toBe(0);
   });
 
-  it('pyproject.toml sans lockfile, sans install ni dépendance locale : la porte joue sur l\'hôte sans cache, comme avant', async () => {
+  it('pyproject.toml sans lockfile, sans install : la porte joue sur l\'hôte sans cache, comme avant, même avec une .venv locale et un hôte d\'une autre plateforme', async () => {
     const p = project({ 'pyproject.toml': '[tool.ruff]\n' });
+    venv(p);
+    p.remote.machine({ arch: 'aarch64' });
     const r = await gate(p, undefined, 'true');
     expect(r.first).toContain('porte jouée sur l\'hôte machine');
-    expect(r.first).toContain('sans cache (aucun lockfile au sha, aucune dépendance locale à copier)');
+    expect(r.first).toContain('sans cache (aucun lockfile au sha, gate.install absent)');
   });
 
   it('R18 — les noms couverts, et leurs voisins qui ne le sont pas', () => {
-    const oui = ['Pipfile', 'api/pyproject.toml', 'constraints.txt', 'dev-requirements.txt', 'requirements-dev.txt', 'requirements.in', 'requirements.txt', 'requirements/base.txt', 'requirements_dev.txt', 'setup.cfg', 'setup.py'];
+    const oui = ['.python-version', 'Pipfile', 'Requirements.txt', 'environment.yml', 'pdm.lock', 'pylock.toml', 'requirements-dev.lock', 'requirements/dev/base.txt', 'requirements3.txt', 'api/pyproject.toml', 'constraints.txt', 'dev-requirements.txt', 'requirements-dev.txt', 'requirements.in', 'requirements.txt', 'requirements/base.txt', 'requirements_dev.txt', 'setup.cfg', 'setup.py'];
     const non = ['docs/requirements.md', 'outils/requirements', 'src/requirements.py', 'pyproject.toml.bak', 'mesrequirements.txt', 'notes.txt', 'front/node_modules/x/pyproject.toml'];
     const p = project(Object.fromEntries(oui.map((f) => [f, 'x\n'])));
     for (const f of non) {
@@ -155,7 +157,7 @@ describe('L1351 — le cache de la porte distante suit gate.install et les dépe
 
 describe('L1351 — une .venv dont l\'interpréteur est absent de l\'hôte est refusée avec la cause', () => {
   const refus = (lien: string, cible: string) =>
-    `cache de dépendances impossible sur machine (.venv inutilisable sur machine : ${lien} vise ${cible}, absent de cet hôte ; déclarer porte.gate.install dans cadence.yaml pour l'installer sur l'hôte) — repli sur la porte locale`;
+    `cache de dépendances impossible sur machine (.venv inutilisable sur machine : ${lien} vise ${cible}, absent de cet hôte ; déclarer porte.gate.install dans cadence.yaml pour l'installer sur l'hôte, et lancer ses outils par .venv/bin/python -m <outil>) — repli sur la porte locale`;
 
   it('R16 — copie refusée, aucun cache gardé ; le remède du message (déclarer gate.install) marche', async () => {
     const p = project({ ...LOCK });
@@ -215,5 +217,93 @@ describe('L1351 — une .venv dont l\'interpréteur est absent de l\'hôte est r
     const r = await gate(p, 'mkdir -p .venv/bin && ln -s "$PWD/absent/python3" .venv/bin/python');
     expect(r.text).toMatch(/\(\.venv inutilisable sur machine : \.venv\/bin\/python vise \S+-i\/absent\/python3, absent de cet hôte ; posée ainsi par porte\.gate\.install\) — repli/);
     expect(caches(p)).toEqual([]);
+  });
+
+  it('deux portes en même temps sur un cache mort, .venv locale refaite : les deux jouent, un seul cache sain reste', async () => {
+    for (let tour = 0; tour < 3; tour++) {
+      const p = project({ ...LOCK });
+      const python = venv(p);
+      await gate(p);
+      rmSync(python);
+      venv(p);
+      const deux = await Promise.all([gate(p), gate(p)]);
+      for (const r of deux) expect(r.text).toContain('porte jouée sur l\'hôte machine');
+      expect(deux.map((r) => r.code)).toEqual([0, 0]);
+      expect(caches(p)).toHaveLength(1);
+      expect((await gate(p)).first).toContain('cache utilisé');
+    }
+  }, 60_000);
+
+  it('deux portes en même temps sur un cache mort posé par gate.install : installé de nouveau, aucune des deux n\'est refusée', async () => {
+    for (let tour = 0; tour < 3; tour++) {
+      const p = project({ ...LOCK });
+      const python = join(tempDir(), 'python3');
+      const vrai = execFileSync('sh', ['-c', 'command -v python3'], { encoding: 'utf8' }).trim();
+      symlinkSync(vrai, python);
+      writeFileSync(`${p.mark}.cible`, python);
+      const install = `mkdir -p .venv/bin && ln -s "$(cat ${p.mark}.cible)" .venv/bin/python`;
+      await gate(p, install);
+      rmSync(python);
+      writeFileSync(`${p.mark}.cible`, vrai);
+      for (const r of await Promise.all([gate(p, install), gate(p, install)])) expect(r.text).toContain('porte jouée sur l\'hôte machine');
+      expect(caches(p)).toHaveLength(1);
+    }
+  }, 60_000);
+
+  it('connexion perdue pendant le retrait du cache mort : la cause dit la connexion', async () => {
+    const p = project({ ...LOCK });
+    const python = venv(p);
+    await gate(p);
+    rmSync(python);
+    venv(p);
+    p.remote.loseNth('-morte', 1);
+    expect((await gate(p)).text).toContain('retrait du cache impossible : Connection to machine closed by remote host.');
+  });
+
+  it('cache mort et requirements.txt local modifié : les deux causes sont dites', async () => {
+    const p = project({ ...LOCK, 'requirements.txt': REQUIREMENTS });
+    const python = venv(p);
+    await gate(p);
+    rmSync(python);
+    writeFileSync(join(p.repo, 'requirements.txt'), 'black\n');
+    const { text } = await gate(p);
+    expect(text).toContain(`.venv/bin/python vise ${python}, absent de cet hôte`);
+    expect(text).toContain('cache retiré, non refait : gate.install absent et requirements.txt local différent');
+  });
+
+  it.skipIf(process.getuid?.() === 0)('interpréteur dans un dossier fermé à ce compte : dit illisible, pas absent', async () => {
+    const p = project({ ...LOCK });
+    const python = venv(p);
+    chmodSync(dirname(python), 0o000);
+    const { text } = await gate(p);
+    chmodSync(dirname(python), 0o755);
+    expect(text).toContain(`vise ${python}, illisible par ce compte (dossier ${dirname(python)} fermé)`);
+    expect(text).not.toContain('absent de cet hôte');
+  });
+
+  it('requirements.txt suivi comme lien symbolique, arbre propre : la copie est faite, et la cible changée change l\'empreinte', async () => {
+    const p = project({ ...LOCK, 'deps/liste': REQUIREMENTS });
+    symlinkSync('deps/liste', join(p.repo, 'requirements.txt'));
+    write(p, {});
+    venv(p);
+    expect((await gate(p)).first).toContain('cache rempli par copie');
+    write(p, { 'deps/liste': 'black\n' });
+    expect((await gate(p)).first).toContain('cache rempli par copie');
+    symlinkSync(join(tempDir(), 'ailleurs'), join(p.repo, 'constraints.txt'));
+    write(p, {});
+    expect((await gate(p)).first).toContain('cache rempli par copie');
+  });
+
+  it('.venv morte sous un dossier de porte.worktreeDeps : refusée elle aussi', async () => {
+    const p = project({ ...LOCK, '.gitignore': 'services\n' });
+    const python = venv(p, 'services/api/.venv');
+    rmSync(python);
+    expect((await gate(p, undefined, 'true', '  worktreeDeps: [services]\n')).text).toContain(refus('services/api/.venv/bin/python', python));
+  });
+
+  it('gate.install déclarée sans aucun fichier de dépendances au sha : la ligne dit qu\'elle n\'est pas jouée', async () => {
+    const p = project({ 'app.txt': 'x\n' });
+    expect((await gate(p, INSTALL(p), 'true')).first).toContain('sans cache (aucun lockfile ni fichier de dépendances Python au sha : gate.install non jouée)');
+    expect(installs(p)).toBe(0);
   });
 });

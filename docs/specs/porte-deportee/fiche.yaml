@@ -23,14 +23,14 @@ cas:
     nominal:
       - "La commande sonde l'hôte par ssh (non interactif, délai court)."
       - "Elle pousse le sha dans le dépôt nu de l'hôte (créé au premier usage)."
-      - "Elle calcule l'empreinte des lockfiles du sha et cherche le cache de dépendances de cette empreinte sur l'hôte ; absent, elle le remplit."
+      - "Elle calcule l'empreinte des fichiers de dépendances du sha et de gate.install (R3, R18) et cherche le cache de dépendances de cette empreinte sur l'hôte ; absent, elle le remplit."
       - "Elle crée sur l'hôte un worktree jetable au sha, y place les dépendances du cache, joue le build puis les tests (avec le rejeu seul des rouges) en ssh."
       - "Elle écrit en première ligne que la porte a tourné sur l'hôte, au sha, avec l'état du cache (utilisé ou rempli)."
       - "Elle retire le worktree distant, note le verdict du sha comme aujourd'hui et sort en 0 (vert) ou 1 (rouge, avec les tests en échec)."
     alternatives:
       - { si: "l'hôte ne répond pas, le push ou la préparation du cache échoue", alors: "repli sur la porte locale, dit dans la sortie avec la cause", regles: [R4, R5] }
       - { si: "la connexion tombe pendant une commande de la porte (code ssh 255)", alors: "la porte est rejouée en local, dit dans la sortie", regles: [R6] }
-      - { si: "les dépendances du lockfile sont déjà en cache sur l'hôte", alors: "elles sont réutilisées sans réinstallation", regles: [R3] }
+      - { si: "les dépendances de cette empreinte sont déjà en cache sur l'hôte", alors: "elles sont réutilisées sans réinstallation", regles: [R3] }
       - { si: "verify.inPlace vaut true", alors: "l'hôte est ignoré, la sortie le dit", regles: [R9] }
       - { si: "une commande dépasse le délai", alors: "la commande distante est arrêtée et le worktree distant retiré", regles: [R10] }
     resultat: "Le verdict du sha vient de l'autre machine, la sortie dit où et comment, le cache évite la réinstallation."
@@ -174,7 +174,7 @@ regles:
     tests: ["R17 — deux remplissages simultanés de même empreinte : un seul cache publié, les deux portes lisent un cache complet", "R17 — installation en échec : aucun dossier deps/<empreinte> publié", "R17 — temporaire orphelin d'un appel précédent nettoyé"]
   - id: R18
     cas: [C1, C2]
-    enonce: "L'empreinte couvre les lockfiles présents au sha parmi : package-lock.json, npm-shrinkwrap.json, pnpm-lock.yaml, yarn.lock, poetry.lock, uv.lock, Pipfile.lock, Cargo.lock, go.sum, et les fichiers de dépendances Python (pyproject.toml, setup.py, setup.cfg, Pipfile, requirements et constraints en .txt ou .in, L1351) ; aucun de ces fichiers au sha : pas de cache, la porte joue sans dépendances préparées. Le sha, l'hôte et les chemins sont insérés dans les commandes ssh entre quotes simples échappées ; un sha qui n'est pas hexadécimal (4 à 64 caractères) est refusé avant toute commande. Les caches ne sont jamais purgés par cadence, sauf celui dont la .venv est morte sur l'hôte (R16) (voir note de D2) : le nettoyage de l'espace disque de l'hôte est à la charge du lead."
+    enonce: "L'empreinte couvre les lockfiles présents au sha parmi : package-lock.json, npm-shrinkwrap.json, pnpm-lock.yaml, yarn.lock, poetry.lock, uv.lock, Pipfile.lock, Cargo.lock, go.sum, et les fichiers de dépendances Python (pyproject.toml, setup.py, setup.cfg, Pipfile, pdm.lock, pylock.toml, environment.yml, .python-version, requirements et constraints en .txt, .in ou .lock, L1351) ; aucun de ces fichiers au sha, ou les seuls fichiers Python sans gate.install : pas de cache, la porte joue sans dépendances préparées. Le sha, l'hôte et les chemins sont insérés dans les commandes ssh entre quotes simples échappées ; un sha qui n'est pas hexadécimal (4 à 64 caractères) est refusé avant toute commande. Les caches ne sont jamais purgés par cadence, sauf celui dont la .venv est morte sur l'hôte (R16) (voir note de D2) : le nettoyage de l'espace disque de l'hôte est à la charge du lead."
     statut: hypothese
     si_faux: "Si la liste de lockfiles est incomplète, un projet de ce type n'aurait pas de cache (porte plus lente, verdict juste) ; sans quoting, un sha ou un chemin hostile exécuterait une commande sur l'hôte ; sans purge, le disque de l'hôte peut se remplir (effet sur l'hôte, pas sur le dépôt)."
     tests: ["R18 — lockfile yarn.lock seul : empreinte calculée", "R18 — aucun lockfile : pas de cache, la porte joue", "R18 — sha « abc; rm -rf x » refusé avant toute commande ssh", "R18 — chemin avec apostrophe correctement quoté", "R18 — requirements.txt sans aucun lockfile : gate.install est jouée", "R18 — les noms couverts, et leurs voisins qui ne le sont pas"]
@@ -217,5 +217,5 @@ contrats:
 
 donnees:
   - { id: D1, objet: "cadence.yaml : clés orchestrate.gate.host et orchestrate.gate.install (facultatives)", existant: true, modification: ajout, decision: "ajout facultatif à la clé gate de la config : l'absence laisse la porte inchangée (R1) ; la clé host est nommée par le lot ; install est une hypothèse de ce lot (R15, avec si_faux), pas une décision du lead ; aucune clé de dossier (R14)", note: "clés facultatives, lues par src/config.ts" }
-  - { id: D2, objet: "dépôt nu et caches de dépendances sur l'hôte (dossier de travail distant, un cache par empreinte de lockfile)", existant: false, modification: aucune, note: "nouveau, hors du dépôt et jetable mais sans purge par cadence (R18) : le supprimer ne fait que forcer un push et une réinstallation" }
+  - { id: D2, objet: "dépôt nu et caches de dépendances sur l'hôte (dossier de travail distant, un cache par empreinte, R3)", existant: false, modification: aucune, note: "nouveau, hors du dépôt et jetable mais sans purge par cadence (R18) : le supprimer ne fait que forcer un push et une réinstallation" }
   - { id: D3, objet: "verdict par sha de l'état partagé du dépôt local (gate-verdict)", existant: true, modification: aucune, note: "écrit comme avant, vert ou rouge, par la porte déportée (R8)" }

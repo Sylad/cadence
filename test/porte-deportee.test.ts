@@ -383,7 +383,7 @@ describe('L403 — cache sûr en concurrence (R17)', () => {
     const [a, b] = await Promise.all([gate(p), gate(p)]);
     expect([a.code, b.code]).toEqual([0, 0]);
     expect(caches(p)).toHaveLength(1);
-    expect(readdirSync(join(p.work, 'deps', caches(p)[0])).sort()).toEqual(['.paths', 'node_modules']);
+    expect(readdirSync(join(p.work, 'deps', caches(p)[0])).sort()).toEqual(['.id', '.paths', 'node_modules']);
   });
 
   it('R17 — six portes simultanées sur un hôte neuf : le dépôt de travail est créé une fois, aucune ne se replie à cause de la création', async () => {
@@ -453,7 +453,7 @@ describe('L403 — empreinte et quoting (R18)', () => {
     expect(lockfileFingerprint(p.repo, sha)).toBeNull();
     const r = await gate(p, sha);
     expect(r.code).toBe(0);
-    expect(r.lines[0]).toContain('sans cache (aucun lockfile au sha)');
+    expect(r.lines[0]).toContain('sans cache (aucun lockfile ni fichier de dépendances Python au sha : gate.install non jouée)');
     expect(caches(p)).toEqual([]);
     expect(marks(p).filter((l) => l.startsWith('install'))).toEqual([]);
   });

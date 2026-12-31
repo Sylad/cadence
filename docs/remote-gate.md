@@ -19,7 +19,7 @@ porte:
 `host` is a non-empty string without space, not starting with `-` (ssh would read it as an option);
 anything else refuses `cadence.yaml` with `porte.gate.host : destination ssh attendue …`. `install` is a non-empty command.
 `refs` is a non-empty list of git reference names (no space, not starting with `-`); anything else refuses `cadence.yaml` with `porte.gate.refs : liste de références git attendue …`.
-`install` or `refs` without `host` does nothing (the gate stays local). `maxParallel` is a positive integer (`1.5`, `0`, `"2"` are refused with `porte.gate.maxParallel : entier positif attendu …`). Any other key of `gate` is refused as unknown (`readsPlan`, `host`, `install`, `refs`, `maxParallel` are the five). Declaring `host` alone is **not** `readsPlan`:
+`install` or `refs` without `host` does nothing while the gate stays local; they serve when another key names the machine (`overflow`, `lancement`, below). `maxParallel` is a positive integer (`1.5`, `0`, `"2"` are refused with `porte.gate.maxParallel : entier positif attendu …`). Any other key of `gate` is refused as unknown (`readsPlan`, `host`, `install`, `refs`, `maxParallel` are the five). Declaring `host` alone is **not** `readsPlan`:
 the plan-only commits are still crossed (L444) and the `readsPlan` message does not appear.
 Nothing in cadence names a machine: the host comes from this key, and the work folder on it is derived.
 
@@ -131,9 +131,9 @@ Start-ScheduledTask -TaskName Keep-WSL-alive
 
 The key is the sha256 of the lockfiles and of the Python dependency files of the sha, at any level of the repository, and of the `gate.install` command (L1351).
 Lockfiles: `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`,
-`yarn.lock`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `Cargo.lock`, `go.sum`. Python files: `pyproject.toml`, `setup.py`, `setup.cfg`, `Pipfile`, `requirements*.txt` and `constraints*.txt` under their usual names
-(`dev-requirements.txt`, `requirements/base.txt`, `.in` too). A change to one of them, or to `gate.install`, fills a new cache. None of these files at the sha: no cache, the gate
-plays without prepared dependencies; the same when there are only Python files, no `gate.install` and nothing to copy locally.
+`yarn.lock`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `Cargo.lock`, `go.sum`. Python files: `pyproject.toml`, `setup.py`, `setup.cfg`, `Pipfile`, `pdm.lock`, `pylock.toml`, `environment.yml`, `.python-version`,
+`requirements*` and `constraints*` in `.txt`, `.in` or `.lock` under their usual names (`dev-requirements.txt`, `requirements/base.txt`). A change to one of them, or to `gate.install`, fills a new cache. None of these files at the sha: no cache, the gate
+plays without prepared dependencies, and says that a declared `gate.install` was not played; the same when there are only Python files and no `gate.install`.
 A known fingerprint is reused without installing; the worktree receives a **copy** of the cache, never a link. An absent cache is filled once:
 
 - with `gate.install`: played **on the host**, in a worktree at the sha; the cache folder carries the platform of the host in its key (`<fingerprint>-linux-x64`);
@@ -143,8 +143,9 @@ A known fingerprint is reused without installing; the worktree receives a **copy
 A cache filled by copy is never reused once `gate.install` is declared, nor an installed one once the key is removed.
 
 **A `.venv` whose interpreter is not on the host (L1351).** `.venv/bin/python` is a link to the Python of the machine that created it (the one of uv, pyenv or the system). When it
-leads to a path absent from the host, the cache is dropped and filled again once; still dead, the gate falls back to local and says which link and which path:
+leads to a path absent from the host (or closed to the ssh account, said as such), the cache is dropped and filled again; still dead, the gate falls back to local and says which link and which path:
 `cache de dépendances impossible sur <host> (.venv inutilisable sur <host> : .venv/bin/python vise /home/me/.local/share/uv/python/…/python3.12, absent de cet hôte ; déclarer porte.gate.install …)`.
+Two gates at the same time are safe: each cache carries its identity (`.id`), and only the one read as dead is dropped.
 Only the interpreter is checked. The scripts of a `.venv` (`.venv/bin/pytest`) carry on their first line the folder where they were installed, which is not the gate's: write
 `.venv/bin/python -m pytest` in `porte.test`.
 

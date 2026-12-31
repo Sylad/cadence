@@ -74,10 +74,12 @@ describe('L1200 (2) : une dépendance optionnelle que npm saute n\'est pas absen
     return d;
   };
 
-  it.each([['réservée à un autre système', { os: AUTRE_OS }], ['dont le script d\'installation échoue', { scripts: { install: 'exit 1' } }]])(
-    'optionnelle %s : npm ci réussit sans elle, aucun écart', (_, pj) => {
+  // La dernière ligne dit pourquoi toute optionnelle est tolérée, pas seulement celle qui porte `os` : npm ci peut les sauter toutes.
+  it.each([['réservée à un autre système', { os: AUTRE_OS }, []], ['dont le script d\'installation échoue', { scripts: { install: 'exit 1' } }, []],
+    ['sans contrainte, npm réglé sur omit=optional', {}, ['--omit=optional']]])(
+    'optionnelle %s : npm ci réussit sans elle, aucun écart', (_, pj, options) => {
       const d = projet(pj);
-      npm(d, 'ci');
+      npm(d, 'ci', ...options);
       const verrou = lire(join(d, 'package-lock.json')).packages;
       expect(verrou['node_modules/natif']).toEqual({ resolved: 'natif', link: true }); // npm ne marque « optional » que la cible du lien
       expect(verrou['natif']).toMatchObject({ optional: true });
@@ -87,6 +89,22 @@ describe('L1200 (2) : une dépendance optionnelle que npm saute n\'est pas absen
       rmSync(join(d, 'node_modules', '.package-lock.json')); // le disque seul, sans lockfile caché
       expect(ecartsLockfile(d)).toEqual([]);
     });
+
+  it('dépendance de dev obligatoire, optionnelle d\'un autre paquet (devOptional) : npm ci ne peut pas la sauter, son lien absent reste un écart', () => {
+    const d = tempDir();
+    ecrire(d, 'natif', {});
+    ecrire(d, 'socle', { optionalDependencies: { natif: 'file:../natif' } });
+    ecrire(d, '.', { name: 'app', dependencies: { socle: 'file:./socle' }, devDependencies: { natif: 'file:./natif' } });
+    npm(d, 'install');
+    expect(lire(join(d, 'package-lock.json')).packages['natif']).toMatchObject({ devOptional: true });
+    expect(ecartsLockfile(d)).toEqual([]);
+    rmSync(join(d, 'node_modules', 'natif'));
+    expect(ecartsLockfile(d)).toEqual(['natif absent (lien vers natif au lockfile)']);
+    const cache = join(d, 'node_modules', '.package-lock.json'), lu = lire(cache);
+    delete lu.packages['node_modules/natif'];
+    writeFileSync(cache, JSON.stringify(lu)); // jamais installé, dit aussi par le lockfile caché
+    expect(ecartsLockfile(d)).toEqual(['natif absent (lien vers natif au lockfile)']);
+  });
 
   it('un sous-projet sans node_modules, résolu au-dessus : l\'optionnelle sautée n\'y est pas absente non plus', () => {
     const d = projet({ os: AUTRE_OS });

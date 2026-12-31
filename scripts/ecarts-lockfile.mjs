@@ -60,12 +60,11 @@ function ecartsDuCache(verrou, cache) {
   return ecarts;
 }
 
-const estOptionnel = (p) => Boolean(p?.optional || p?.devOptional);
 /**
- * L1200 : npm peut-il laisser ce lien du verrou de côté sans que npm ci échoue (autre système, script d'installation en échec) ? Il n'écrit `optional`
- * que sur l'entrée de la cible (`resolved`), jamais sur celle du lien.
+ * L1200 : npm ci peut-il réussir sans poser ce lien du verrou (autre système, script d'installation en échec, omit=optional) ? Il n'écrit `optional`
+ * que sur l'entrée de la cible (`resolved`), jamais sur celle du lien. `devOptional` ne compte pas : une dépendance de dev obligatoire le porte aussi.
  */
-const facultatif = (verrou, lien) => estOptionnel(verrou.packages[lien.resolved]);
+const facultatif = (verrou, lien) => Boolean(verrou.packages[lien.resolved]?.optional);
 
 /** Revue L1105 : l'écart d'un lien du verrou (workspace, dépendance file:) à ce que dit le lockfile caché ; null s'il pointe au même endroit. */
 function ecartLien(verrou, cle, voulu, installe) {
@@ -156,7 +155,7 @@ function paquetLu(dossier, d, nom, pj, caches) {
 /** L'écart d'un paquet du lockfile (`voulu`) à ce qui est installé ; null s'il n'y en a pas, ou si le paquet n'est pas une dépendance installée par npm. */
 function ecart(cle, voulu, installe) {
   if (!cle.includes('node_modules/') || voulu.link || voulu.inBundle) return null;
-  if (!installe) return estOptionnel(voulu) ? null : `${nomDe(cle)} absent (${voulu.version ?? '?'} au lockfile)`;
+  if (!installe) return voulu.optional || voulu.devOptional ? null : `${nomDe(cle)} absent (${voulu.version ?? '?'} au lockfile)`;
   return installe.illisible ? null : ecartInstalle(nomDe(cle), voulu, installe);
 }
 

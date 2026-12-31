@@ -4,17 +4,18 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { envNpm, reglagesHostiles } from '../../test/env-npm.js';
 import { depot, etats, git, sortieProcessus } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
 const FOND = join(import.meta.dirname, 'fond');
 const DE_CADENCE = (JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', 'package-lock.json'), 'utf8')) as { packages: Record<string, { os?: string[] }> }).packages;
 const AUTRE_OS = ['node_modules/fsevents', 'node_modules/@esbuild/linux-x64'].map((k) => DE_CADENCE[k]!.os!).find((os) => !os.includes(process.platform))!;
-const HORS_LIGNE = { npm_config_offline: 'true', npm_config_audit: 'false', npm_config_fund: 'false' };
 
 it('node_modules en retard, optionnelle d\'un autre système : npm ci joué, réussi, et la session est lancée', { timeout: 60_000 }, async () => {
-  const repo = depot('test -f fait.txt'), env = { ...process.env, ...HORS_LIGNE };
+  Object.entries(reglagesHostiles(AUTRE_OS[0]!)).forEach(([k, v]) => vi.stubEnv(k, v)); // revue : les réglages npm de qui lance la suite sont écartés
+  const repo = depot('test -f fait.txt'), env = envNpm();
   const paquet = (nom: string, pj: object) => { mkdirSync(join(repo, nom), { recursive: true }); writeFileSync(join(repo, nom, 'package.json'), JSON.stringify({ name: nom, version: '1.0.0', ...pj })); };
   paquet('natif', { os: AUTRE_OS });
   paquet('socle', {});

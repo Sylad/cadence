@@ -6,9 +6,10 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environnementPerime, remettreANiveau } from '../scripts/environnement-porte.mjs';
 import { ecartsLockfile, sansSecrets } from '../scripts/ecarts-lockfile.mjs';
+import { envNpm, reglagesHostiles } from './env-npm.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
 afterEach(cleanupTempDirs);
@@ -59,7 +60,10 @@ describe('L1200 (1) : la valeur de ?jwt= ne sort pas dans l\'écart d\'archive',
 });
 
 describe('L1200 (2) : une dépendance optionnelle que npm saute n\'est pas absente', { timeout: 60_000 }, () => {
-  const npm = (d: string, ...a: string[]) => execFileSync('npm', [...a, '--offline', '--no-audit', '--no-fund'], { cwd: d, encoding: 'utf8', stdio: 'pipe' });
+  // Revue : les réglages npm de qui lance la suite ne changent pas ce que ces tests installent.
+  beforeEach(() => Object.entries(reglagesHostiles(AUTRE_OS[0]!)).forEach(([k, v]) => vi.stubEnv(k, v)));
+  afterEach(() => vi.unstubAllEnvs());
+  const npm = (d: string, ...a: string[]) => execFileSync('npm', a, { cwd: d, env: envNpm(), encoding: 'utf8', stdio: 'pipe' });
   const ecrire = (d: string, nom: string, pj: object) => {
     mkdirSync(join(d, nom), { recursive: true });
     writeFileSync(join(d, nom, 'package.json'), JSON.stringify({ name: nom, version: '1.0.0', ...pj }));
@@ -123,7 +127,7 @@ describe('L1200 (2) : une dépendance optionnelle que npm saute n\'est pas absen
     rmSync(join(d, 'node_modules', 'socle'));
     expect(ecartsLockfile(d)).toEqual(['socle absent (lien vers socle au lockfile)']);
     const [p] = environnementPerime(d, process.env, null);
-    execFileSync('bash', ['-c', p!.remede], { cwd: d, env: { ...process.env, npm_config_offline: 'true', npm_config_audit: 'false' }, stdio: 'pipe' });
+    execFileSync('bash', ['-c', p!.remede], { cwd: d, env: envNpm(), stdio: 'pipe' });
     expect(existsSync(join(d, 'node_modules', 'socle', 'package.json'))).toBe(true);
     expect(environnementPerime(d, process.env, null)).toEqual([]);
   });

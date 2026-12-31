@@ -1,5 +1,4 @@
 # Connaissances du projet
-- `revueRefaite` compare le SHA du fichier à celui de l’état du moteur, sans résoudre de nouveau la tête Git du run. (L1325, 2026-12-31)
 - l'intégration rebase le run, donc la date de commit (`%cI`) est celle du rebase ; pour savoir si la session a codé avant ou après une réponse, lire la date d'auteur (`%aI`). (L1138, 2026-12-31)
 - `avecSignes` protège les tirets initiaux, mais `normaliser` retire encore le séparateur Git `--` final. (L1334, 2026-12-31)
 - dans cette copie, `node_modules` pointe vers le dépôt réel et contient les versions de main. `npm ls --package-lock-only` permet de vérifier celles du lot. (L746, 2026-12-31)
@@ -42,3 +41,4 @@
 - `jiti`, déjà installé dans ce dépôt, permet de sonder directement les hooks TypeScript hors ligne lorsque `npx tsx` échoue. (L1366, 2026-12-31)
 - un Agent lancé en arrière-plan reçoit immédiatement son `tool_result` avec le statut `async_launched`, avant sa notification de fin. (L1274, 2026-12-31)
 - `hors_spec` décrit toute la fournée, tandis que `lots_sans_commit` distingue les lots sans commit, quelle que soit la nature des fichiers modifiés. (L1327, 2026-12-31)
+- Le job `tests` de Cadence apparaît sous le nom `tests (24)` dans la réponse réelle de `gh run view --json jobs`. (L1354, 2026-12-31)

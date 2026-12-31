@@ -5,6 +5,7 @@
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { idRunLibre } from './branche-du-lot.mjs';
+import { seuilDuDepot } from './compactages-run.mjs';
 import { gitSync } from './git-tampon.mjs';
 import { plafondDuDepot, renduAuLancement } from './plafond-escalade.mjs';
 import { detacher } from './reponse-fond.mjs';
@@ -22,6 +23,7 @@ export function departRun(a, l, o) {
   if (!ID_RUN.test(id)) throw new Error(`cadence run : id de run mal formé : ${id}`);
   // le worktree hors du dépôt avec run.worktreeOutside (run.session validé aussi) ; état, verrou, journal dans runs
   const runs = join(dirname(repo), '.cadence-run'), nom = `${basename(repo)}-${id}`, worktree = o.cheminWorktree(repo, runs, nom);
+  seuilDuDepot(repo); // L1304 : run.compactLossPercent mal formé refusé ici, --fond compris ; à la fin du run, il ne le ferait plus échouer
   const plafond = plafondDuDepot(repo), choisi = { modele: l.choisi, raison: a.modele ? a.modeleRaison ?? '--modele' : 'par défaut' };
   const depart = o.departDuLot(choisi, a.lot, { dossier: runs, repo, id, raf: a.raf ?? RAF, plafond });
   if (!depart.rendu) return { id, runs, worktree, plafond, depart, rendu: null };

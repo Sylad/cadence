@@ -30,15 +30,19 @@ export function lirePieces(mots) {
 const dossierTranscripts = (env) => join(env.CLAUDE_CONFIG_DIR || join(env.HOME || homedir(), '.claude'), 'projects');
 
 /**
- * Vrai si Claude Code n'a plus le transcript de la session : `--resume` échouerait. Cherché dans le dossier du worktree, puis dans tous (un chemin long
- * y porte un autre nom, l'id de session est unique) ; `env` : celui où tournera la session (CLAUDE_CONFIG_DIR, HOME).
+ * Le chemin du transcript de la session, ou null. Cherché dans le dossier du worktree, puis dans tous (un chemin long y porte un autre nom, l'id de
+ * session est unique) ; `env` : celui où tourne la session (CLAUDE_CONFIG_DIR, HOME). Lu aussi par compactages-run.mjs (L1304).
  */
-export function sessionAbsente(e, env) {
+export function transcriptDeSession(e, env) {
   const d = dossierTranscripts(env), f = `${e.session}.jsonl`;
-  if (!e.session) return true;
-  if (existsSync(join(d, e.worktree.replace(/[^A-Za-z0-9]/g, '-'), f))) return false;
-  return !existsSync(d) || !readdirSync(d).some((x) => existsSync(join(d, x, f)));
+  if (!e.session) return null;
+  const direct = join(d, e.worktree.replace(/[^A-Za-z0-9]/g, '-'), f);
+  if (existsSync(direct)) return direct;
+  const ailleurs = existsSync(d) ? readdirSync(d).find((x) => existsSync(join(d, x, f))) : undefined;
+  return ailleurs === undefined ? null : join(d, ailleurs, f);
 }
+/** Vrai si Claude Code n'a plus le transcript de la session : `--resume` échouerait. */
+export const sessionAbsente = (e, env) => transcriptDeSession(e, env) === null;
 
 /** La branche du run tant qu'elle porte un travail qu'un run neuf n'aurait pas ; null quand git la dit retirée ou déjà là. Un dépôt illisible la garde. */
 function brancheDue(e) {

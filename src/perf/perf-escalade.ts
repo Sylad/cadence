@@ -3,6 +3,7 @@
 // Une mesure a trouvé 26 % de la dépense pour 8 % des runs escaladés : d'où le plafond, et cette mesure pour le suivre.
 import { toDay, type Day } from '../dates.js';
 import type { PerfResult, Windows } from './perf.js';
+import type { CompactagesFenetres } from './perf-compactage.js';
 
 /** Ce que la mesure lit d'un état de run (sous-ensemble de `Etat`, v2/src/run/run.ts). */
 interface EscaladeState {
@@ -43,9 +44,9 @@ const jour = (s: EscaladeState): Day | null => {
 type ParFenetre = { current: EscaladeRuns | null; previous: EscaladeRuns | null };
 /**
  * Le résultat de `cadence perf` lu dans un dossier (perf-read.ts) : `escaladeRuns`, la mesure du plafond de coût, en
- * plus ; rendue par `escaladeLines` après `renderPerf`.
+ * plus ; rendue par `escaladeLines` après `renderPerf` ; `compactagesRuns` (L1304), par `compactagesLines` ensuite.
  */
-export type PerfAvecEscalade = PerfResult & { escaladeRuns?: ParFenetre };
+export type PerfAvecEscalade = PerfResult & { escaladeRuns?: ParFenetre; compactagesRuns?: CompactagesFenetres };
 
 function mesure(states: EscaladeState[]): EscaladeRuns | null {
   if (states.length === 0) return null;

@@ -81,6 +81,8 @@
     "scripts/sauvegarde-run.d.mts",
     "scripts/contexte-session.mjs",
     "scripts/contexte-session.d.mts",
+    "scripts/compactages-run.mjs",
+    "scripts/compactages-run.d.mts",
     "scripts/contexte-runs.mjs",
     "scripts/contexte-runs.d.mts",
     "scripts/horloge-machine.mjs",

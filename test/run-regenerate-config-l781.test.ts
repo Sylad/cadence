@@ -33,7 +33,7 @@ describe('run.regenerate de cadence.yaml (L781)', () => {
   it('une forme mal formée est refusée pareil par validateConfig et cadence run, en nommant la clé', () => {
     for (const [yaml, raison] of [
       ['run: abc\n', 'run doit être un objet'],
-      ['run:\n  regenerat: []\n', 'run.regenerat inconnu (attendu : purgeAfterDays, worktreeOutside, regenerate, fastGate, union, links, escalationCostCap, memoryMax, loop, privateContract, session)'],
+      ['run:\n  regenerat: []\n', 'run.regenerat inconnu (attendu : purgeAfterDays, worktreeOutside, regenerate, fastGate, union, links, escalationCostCap, compactLossPercent, memoryMax, loop, privateContract, session)'],
       ['run:\n  privateContract: "oui"\n', 'run.privateContract : true ou false attendu (reçu « oui »)'], // L1322
       ['run:\n  privateContract:\n', 'run.privateContract : true ou false attendu (reçu « null »)'], // L1322 : vide n'est pas false
       ['run:\n  privateContract: ~\n', 'run.privateContract : true ou false attendu (reçu « null »)'],

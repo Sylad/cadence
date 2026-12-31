@@ -6,8 +6,8 @@
 import { totalmem } from 'node:os'; // le défaut de run.memoryMax suit la mémoire de la machine
 import { verifierOutils } from './chargement-session.mjs';
 
-const FORME = 'run: { purgeAfterDays: <jours>, worktreeOutside: <true|false>, regenerate: [{ command: <commande>, dir: <dossier du dépôt> }], fastGate: <true|{ command, dir, full }>, union: [<motif de chemin>], links: [<dossier non suivi>], escalationCostCap: <dollars|false>, memoryMax: <taille|false>, loop: <true|false|{ passes: <1|2>, deliver: <true|false> }>, privateContract: <true|false>, session: { parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers, keepTools, bashOutputMax, compactWindow, freshFix } }';
-const CLES_RUN = ['purgeAfterDays', 'worktreeOutside', 'regenerate', 'fastGate', 'union', 'links', 'escalationCostCap', 'memoryMax', 'loop', 'privateContract', 'session']; // privateContract : ici, lue par scripts/contrat-prive.mjs ; loop : ici, lue par v2/src/run/boucle.ts ; les clés de run: lues ailleurs : v2/src/run/purger.ts, v2/src/socle.ts ; fastGate : scripts/porte-rapide.mjs ; session : ici, lue par v2/src/socle.ts ; union : ici, lue par v2/src/run/union.ts ; links : ici, lue par scripts/copie-run.mjs ; escalationCostCap : ici, lue par v2/src/run/plafond.ts ; memoryMax : ici, lue par scripts/plafond-memoire.mjs
+const FORME = 'run: { purgeAfterDays: <jours>, worktreeOutside: <true|false>, regenerate: [{ command: <commande>, dir: <dossier du dépôt> }], fastGate: <true|{ command, dir, full }>, union: [<motif de chemin>], links: [<dossier non suivi>], escalationCostCap: <dollars|false>, compactLossPercent: <pourcentage|false>, memoryMax: <taille|false>, loop: <true|false|{ passes: <1|2>, deliver: <true|false> }>, privateContract: <true|false>, session: { parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers, keepTools, bashOutputMax, compactWindow, freshFix } }';
+const CLES_RUN = ['purgeAfterDays', 'worktreeOutside', 'regenerate', 'fastGate', 'union', 'links', 'escalationCostCap', 'compactLossPercent', 'memoryMax', 'loop', 'privateContract', 'session']; // privateContract : ici, lue par scripts/contrat-prive.mjs ; loop : ici, lue par v2/src/run/boucle.ts ; les clés de run: lues ailleurs : v2/src/run/purger.ts, v2/src/socle.ts ; fastGate : scripts/porte-rapide.mjs ; session : ici, lue par v2/src/socle.ts ; union : ici, lue par v2/src/run/union.ts ; links : ici, lue par scripts/copie-run.mjs ; escalationCostCap : ici, lue par v2/src/run/plafond.ts ; compactLossPercent : ici, lue par scripts/compactages-run.mjs ; memoryMax : ici, lue par scripts/plafond-memoire.mjs
 /** Trailer des commits de régénération de cadence run : lu par v2/src/run/regenerer.ts et par scripts/maquette-validee.mjs (leurs fichiers d'écran). */
 export const TRAILER_REGENERATION = 'Cadence-Run-Regeneration';
 /** Trailer du commit de gel, `<trailer>: <id du run>` : écrit par scripts/gel-du-run.mjs ; ici pour être lu sans charger tout ce module. */
@@ -42,6 +42,7 @@ export function lireRegeneration(valeur, fichier) {
     unionRun(valeur.union);
     liensRun(valeur.links);
     plafondRun(valeur.escalationCostCap);
+    seuilCompactageRun(valeur.compactLossPercent);
     memoireRun(valeur.memoryMax);
     boucleRun(valeur.loop);
     contratPriveRun(valeur.privateContract);
@@ -198,6 +199,26 @@ export function lirePlafondEscalade(valeur, fichier) {
   try {
     if (valeur != null && !estObjet(valeur)) throw new Error(`run doit être un objet ${FORME}`);
     return plafondRun(valeur?.escalationCostCap);
+  } catch (e) {
+    throw new Error(`${fichier} : ${e.message}`);
+  }
+}
+
+// L1304 (#106) : au-delà de cette part de la durée d'un run, en %, ses minutes de compactage sont du temps perdu (scripts/compactages-run.mjs), dites par
+// la ligne de fin de cadence run, cadence inspect et cadence perf. `false` : jamais du temps perdu, toujours comptées.
+export const SEUIL_COMPACTAGE_DEFAUT = 10;
+function seuilCompactageRun(v) {
+  if (v == null) return SEUIL_COMPACTAGE_DEFAUT;
+  if (v === false) return null;
+  if (typeof v !== 'number' || !(v > 0 && v <= 100)) throw new Error(`run.compactLossPercent : un pourcentage de la durée du run, plus grand que 0 et au plus 100, ou false (jamais du temps perdu) attendu (reçu « ${String(v)} »)`);
+  return v;
+}
+
+/** `valeur` : ce que le YAML donne sous `run:`. Rend le seuil en % (défaut sans la clé), null pour `false` ; une forme mal formée lève une Error `fichier : …`. */
+export function lireSeuilCompactage(valeur, fichier) {
+  try {
+    if (valeur != null && !estObjet(valeur)) throw new Error(`run doit être un objet ${FORME}`);
+    return seuilCompactageRun(valeur?.compactLossPercent);
   } catch (e) {
     throw new Error(`${fichier} : ${e.message}`);
   }

@@ -3,6 +3,7 @@ interface RunARevoir { id: string; etat: string; worktree: string; repo?: string
 export const CODE_REPRISE_IMPOSSIBLE: number;
 export function cite(t: string): string;
 export function lirePieces(mots: string[]): { pieces: string[]; reste: string[] };
+export function transcriptDeSession(e: { worktree: string; session?: string }, env: Record<string, string | undefined>): string | null;
 export function sessionAbsente(e: { worktree: string; session?: string }, env: Record<string, string | undefined>): boolean;
 export function refusDisparu(e: RunARevoir, o: { texte: string; pieces?: string[]; transcripts?: Record<string, string | undefined> | null }): void;
 export function copierPieces(e: RunARevoir, pieces: string[]): string[];

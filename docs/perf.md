@@ -47,7 +47,7 @@ current window, with at least 10 classified passes) is flagged by a `⚠` even w
 - **Review findings set aside by L622 and L646** (L638). Under the section « Revues : constats écartés », for the current window: `constats de revue écartés par L622 et L646 : n sur m (p % ; précédente q %)`, then one line per wave `<wave> : n sur m (p %)`. A minor that repeats one the previous review had noted (L646) is kept as `ecarte-deja-note`: it is read in `constatsRevue` and counted in `n` with `ecarte-inchange` (L649: a reworded repeat is recognised by file and line, or file and `classe`). Each review step of a lot now keeps `constatsRevue` in its state: for every finding of the report its `texte`, `gravite`, `rang` (the rank L622 read the mark with: a narrowed lot counts the mark from rank 2) and `decision` (`compte`, `ecarte-inchange` = a major marked `inchange: true` set aside by L622, or `ecarte-hors-regle` = an out-of-rule probe expectation, L625). The rate counts `ecarte-inchange` and `ecarte-deja-note` over all kept findings of the rendered lots; steps written before L638 keep nothing and are not counted, and nothing is printed without a kept finding. In `--json`: `ecartes` (`{ current, previous }`, each `{ constats, ecartes, taux, vagues: [{ wave, constats, ecartes, taux }] }`, `taux` null without finding). A high rate does not say which rule played: read `decision` in the findings of the steps, `ecarte-inchange` for L622 (a mark that sets aside more than a reviewer would), `ecarte-deja-note` for L646 (minors repeated, which is the intended effect of L649).
 - **`--since date`** is an ISO date that ignores everything before that day in both windows (a wave created before that day is not read, even if its lots end after it); a window starting before it is *truncated* (its per-day rates divide by the days covered, no `⚠`).
   It is **not** the instant of `cadence corrections --since` (waves created strictly after).
-- **`--json`** prints one object `{ since, today, windows: { current, previous }, throughput, corrections, interventions, precheck, escalations, instables, ecartes, sources, tokens, lotMinutes, delays, durations, cost, quality, orphans, warnings, escaladeRuns }`; every indicator carries
+- **`--json`** prints one object `{ since, today, windows: { current, previous }, throughput, corrections, interventions, precheck, escalations, instables, ecartes, sources, tokens, lotMinutes, delays, durations, cost, quality, orphans, warnings, escaladeRuns, compactagesRuns }`; every indicator carries
   `{ current, previous, change, warn, twin, lots, note }` (`twin`: the path of its quality twin, e.g. `throughput.escaped`). Same values as the text.
 
 ## Lots made by `cadence run` (L795)
@@ -99,6 +99,11 @@ A folder is refused only when it has neither wave journal nor run state.
   lots with a run stopped by the cap ([docs/config.md](config.md#cost-cap-before-fable-runescalationcostcap)). The cost is per run, not
   per session: a run that switched to Fable mid-way counts whole. Nothing is printed without a run in the window; in `--json`:
   `escaladeRuns: { current, previous }`, each `{ runs, depense, escalades, depenseEscalade, part, lotsPlafond }` or `null`.
+- **Compactions** (L1304). Under « Compactages (cadence run, L1304) », for the current window with the previous one beside it: their number,
+  their minutes and how many runs were measured (`25 en 58.1 min, dont 1 de durée inconnue (3 run(s) mesuré(s) sur 4)`), then the runs above
+  the threshold and their lost minutes, then one line per run that compacted, heaviest first, ten at most. Nothing is printed without a run in the window; in `--json`:
+  `compactagesRuns: { current, previous }`, each `{ runs, mesures, nombre, minutes, sansDuree, auDela, minutesPerdues, parRun }` or `null`.
+  How they are counted: [below](#compaction-time-of-a-run-l1304).
 - **Sources.** Under `Débit`, when runs were read: `sources des lots rendus : vague n · cadence run m · les deux k` (current window,
   then the previous one); in `--json`, `sources: { current, previous }`, each `{ vague, run, both }`. It tells a slower flow from
   bigger lots made another way.
@@ -179,8 +184,10 @@ the table now counts the minutes of each lot, of its gates and of its sessions. 
   and each piece with its size at launch, heaviest first (`pièces alpha:L1 (r1, mode complet) : 3, 82,2 Kio : docs/norme.md 79,2 Kio, …`);
   an image that a Markdown or HTML piece cites, which the reading hook also requires, is listed and counted;
   a run started before L1276 did not record the sizes: `taille n/d`, never 0.
-- **Losses by cause**, six categories: `porte rouge`, `rendu au lead`, `refus d'intégration`, `conflit`, `correction après revue`, and
-  `reprise du lead`. The lead's by-hand takeovers are read from git: in each project of the folder, a commit whose subject is
+- **Compactions of each run** (L1304). The day's total (`compactages : 22 en 54 min, sur 1 run(s) mesuré(s)`), then one line per run that
+  compacted: `compactage alpha:L1 (r1) : 22 fois, 54 min (22 % du run), au-delà du seuil de 10 %`. See [below](#compaction-time-of-a-run-l1304).
+- **Losses by cause**, seven categories: `porte rouge`, `rendu au lead`, `refus d'intégration`, `conflit`, `correction après revue`,
+  `compactage` (« compactage au-delà du seuil », its minutes; not added to a run whose whole duration is already lost) and `reprise du lead`. The lead's by-hand takeovers are read from git: in each project of the folder, a commit whose subject is
   `plan: <lot> … (correctif du lead)` or `… (rebase du lead)` is one `reprise du lead`, dated by the commit, with no minutes (git does not
   say how long the lead worked); a folder without git gives none. A run handed back `environnement-perime` has two labels (L1105):
   `environnement périmé à la porte` (its session worked, its gate found the environment stale) and `environnement périmé au lancement
@@ -195,4 +202,17 @@ the table now counts the minutes of each lot, of its gates and of its sessions. 
 - **Lead tour.** `cadence lead tour` prints one `⚠ inspect <day> : récidive « … »` line after the project lines when the last day of runs
   has a recurrence; nothing otherwise.
 
-`--json` gives `lots` (each with `fixes` and `readings`: `run`, `mode`, `pieces` as `{ path, bytes }`, `bytes`), `causes` (with `seenIn`, `planLot`, `proposal`), `totalMinutes` and `lostMinutes`.
+`--json` gives `compactions` (per run: `count`, `minutes`, `unknown`, `missingSessions`, `share`, `threshold`, `lost`), `lots` (each with `fixes` and `readings`: `run`, `mode`, `pieces` as `{ path, bytes }`, `bytes`), `causes` (with `seenIn`, `planLot`, `proposal`), `totalMinutes` and `lostMinutes`.
+
+## Compaction time of a run (L1304)
+
+On 29-12 a run of 246 min spent 54 min (22 %) in 22 compactions, and `cadence inspect` said 0 min lost (ticket #106). At its end,
+`cadence run` reads the transcripts of all its sessions and keeps the measure in its state (`compactages`); `inspect` and `perf` read it there.
+
+- **Counted**: the `system` / `compact_boundary` entries of the main thread, with `compactMetadata.durationMs`. A sub-agent compacts its
+  own context, often while the thread goes on: not counted.
+- **Unknown is never 0.** An entry without a duration is counted and said `durée inconnue`; a session whose transcript is gone is said
+  (`n session(s) sans transcription lisible`); a run with no readable transcript, or finished before L1304, is `non mesuré`.
+- **Lost time.** Strictly above `run.compactLossPercent` of the run's wall time (10 % by default, [config](config.md#compaction-time-as-lost-time-runcompactlosspercent)), the
+  minutes are lost time in `inspect` and `perf`, and the end line of `cadence run` gives them. The wall time is the one of that line, from the
+  start of the run: time spent waiting for an answer or for the quota is in it, and lowers the share.

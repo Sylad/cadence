@@ -9,6 +9,7 @@ import { computePerf, perfWindows, readPlans, readProjectDeliveries, readProject
 import { RafError } from '../plan/plan.js';
 import { costWarnings, type ProjectRun, readRunStates, runJournals } from './perf-runs.js';
 import { escaladeDesRuns, type PerfAvecEscalade } from './perf-escalade.js';
+import { compactagesDesRuns } from './perf-compactage.js';
 
 /**
  * Ce que perf lit : `parent`, le dossier des projets et de leurs `.cadence-run` ; `projects`, les seuls projets lus (tous ceux du dossier sans lui) ;
@@ -96,7 +97,9 @@ export function perfOfJournals(
     journals, plans, cache, ...(sousCache ? { sousCache } : {}), deliveries, failedDeliveries, failures, prices, currency,
     windows: perfWindows(today, since), today, since,
   });
-  result.escaladeRuns = escaladeDesRuns(since === undefined ? states : states.filter((s) => Date.parse(s.debut) >= Date.parse(since)), result.windows);
+  const mesures = since === undefined ? states : states.filter((s) => Date.parse(s.debut) >= Date.parse(since));
+  result.escaladeRuns = escaladeDesRuns(mesures, result.windows);
+  result.compactagesRuns = compactagesDesRuns(mesures, result.windows);
   if (defaultCacheWrite) warnings.push(`perf : ${cacheWriteWarning(defaultCacheWrite)}`);
   for (const [model, lots] of Object.entries(result.cost.withoutPrice)) warnings.push(`perf : modèle sans prix dans perf.prices : ${model}, coût n/d pour ${lots} lot(s)`);
   if (sousWarning) warnings.push(sousWarning);

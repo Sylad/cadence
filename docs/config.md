@@ -283,6 +283,19 @@ run:
 
 `cadence perf` gives the share of the spending in escalation and the lots handed back for the cap ([docs/perf.md](perf.md)).
 
+## Compaction time as lost time: `run.compactLossPercent`
+
+```yaml
+run:
+  compactLossPercent: 10     # % of the run's wall time, the default; false: never lost time
+```
+
+`cadence run` counts the compactions of its sessions and their minutes. Strictly above this share of the run, the minutes are lost time:
+the end line of the run gives them (« · compactage : 22 fois, 54 min (22 % du run) »), and `cadence inspect` and `cadence perf` add them to the lost time
+([docs/perf.md](perf.md#compaction-time-of-a-run-l1304)). Under it, or with `false`, `inspect` and `perf` still give the count and the minutes. The
+threshold is read at the end of the run and kept with the measure: changing it does not rewrite past runs. A value that is not a number
+above 0 and at most 100, or `false`, is refused by `cadence run` before its worktree and by the validation of `cadence.yaml`.
+
 ## Memory cap of runs and gates: `run.memoryMax`
 
 On the pro account on 03-12, one mutant of a mutation test took 12 GB and brought the PC down (WSL out of memory at 24 GB). Every session of

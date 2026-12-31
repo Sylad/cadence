@@ -1,6 +1,7 @@
 // Issue #69 : `cadence perf`, `cadence corrections` et `cadence inspect` lisent les fichiers d'état de `cadence run`
 // (`<dossier du dépôt>/.cadence-run/<dépôt>-<id>.json`, v2/src/run/run.ts).
 // Les runs d'un même lot font un seul journal de lot.
+import type { Compactages } from '../../scripts/compactages-run.mjs';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import type { Journal, JournalPass, JournalStep } from '../corrections/corrections.js';
@@ -46,6 +47,8 @@ interface RunState {
   pieces?: string[];
   pieces_octets?: Record<string, number | null>;
   worktree?: string;
+  /** L1304 : les compactages du run, notés à sa fin (scripts/compactages-run.mjs) ; absents : non mesurés. */
+  compactages?: Compactages;
   /** La branche du run (L1094 : celle d'un run fini sans intégration, à revoir puis intégrer). */
   branche?: string;
   /**

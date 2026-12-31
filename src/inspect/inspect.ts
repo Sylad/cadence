@@ -4,9 +4,10 @@
 import { toDay } from '../dates.js';
 import type { ProjectRun } from '../perf/perf-runs.js';
 import { court } from '../../scripts/pieces-run.mjs';
+import { compactagePerdu, direMesure, partCompactage } from '../../scripts/compactages-run.mjs';
 import { causeSansCommit } from '../../scripts/arbre-du-run.mjs'; // revue L1236 (défaut 1)
 
-type Category = 'porte rouge' | 'rendu au lead' | 'refus d\'intégration' | 'conflit' | 'correction après revue' | 'reprise du lead';
+type Category = 'porte rouge' | 'rendu au lead' | 'refus d\'intégration' | 'conflit' | 'correction après revue' | 'reprise du lead' | 'compactage';
 /**
  * Où l'erreur a été détectée : le commit manquant, la porte, la revue, l'intégration ; null : une reprise lue dans git
  * ne dit pas son niveau, un échec ou un environnement périmé n'est détecté à aucun d'eux.
@@ -53,6 +54,22 @@ interface Reading {
   bytes: number | null;
 }
 
+/** L1304 (#106) : les compactages d'un run fini ; `count` null : non mesurés (run d'avant la mesure, transcription absente), jamais 0. */
+interface Compaction {
+  lot: string;
+  run: string;
+  count: number | null;
+  /** Durées connues ; null quand aucune ne l'est. `unknown` : compactages sans durée ; `missingSessions` : sessions du run sans transcription lisible. */
+  minutes: number | null;
+  unknown: number;
+  missingSessions: number;
+  /** Part de la durée du run, en %, et le seuil du projet (`run.compactLossPercent`, null : aucun). */
+  share: number | null;
+  threshold: number | null;
+  /** Au-delà du seuil : du temps perdu. */
+  lost: boolean;
+}
+
 /** Une reprise à la main du lead, lue dans git : un commit « correctif du lead » ou « rebase du lead » d'un lot, à sa date. */
 export interface Retake {
   lot: string;
@@ -87,6 +104,8 @@ export interface Inspection {
   /** Le jour inspecté (AAAA-MM-JJ) : celui où les runs ont fini. */
   day: string;
   lots: LotTime[];
+  /** Un élément par run fini, dans l'ordre des lots. */
+  compactions: Compaction[];
   causes: Cause[];
   totalMinutes: number;
   /** Minutes perdues mesurées ; `unmeasured` : pertes de durée n/d, hors de ce compte. */
@@ -176,7 +195,13 @@ function lossesOfRun(lot: string, s: ProjectRun, minutes: number): Loss[] {
   else if (s.etat === 'environnement-perime') out.push({ lot, category: 'rendu au lead', cause: causePerime(s), level: null, minutes });
   else if (s.etat === 'sans-commit' && causeSansCommit(s.detail).laisse) out.push({ lot, category: 'rendu au lead', cause: 'run au travail laissé hors du commit', level: 'commit', minutes }); // revue L1236 : des commits, mais un fichier laissé
   else if (RENDUS[s.etat]) out.push({ lot, category: 'rendu au lead', ...RENDUS[s.etat]!, minutes });
-  return out;
+  return [...out, ...compactionLoss(lot, s, out)];
+}
+
+/** L1304 : seule une porte rouge laisse le reste du run hors des pertes ; toute autre perte compte déjà le run entier, compactage compris. */
+function compactionLoss(lot: string, s: ProjectRun, others: Loss[]): Loss[] {
+  if (!s.compactages || !compactagePerdu(s.compactages) || others.some((l) => l.category !== 'porte rouge')) return [];
+  return [{ lot, category: 'compactage', cause: 'compactage au-delà du seuil', minutes: minutesOf(s.compactages.ms), level: null }];
 }
 
 /** Le chemin d'une pièce tel que le lead le nomme : relatif au worktree du run ou au dépôt, sinon absolu. */
@@ -192,8 +217,17 @@ function readingOf(s: ProjectRun): Reading {
   return { run: s.id, mode: s.mode ?? null, pieces, bytes: known ? pieces.reduce((n, p) => n + (p.bytes ?? 0), 0) : null };
 }
 
+const dixieme = (n: number) => Math.round(n * 10) / 10;
+function compactionOf(lot: string, s: ProjectRun): Compaction {
+  const c = s.compactages, part = c ? partCompactage(c) : null;
+  const known = c && (c.nombre === 0 || c.nombre > c.sans_duree);
+  return { lot, run: s.id, count: c?.nombre ?? null, minutes: known ? minutesOf(c.ms) : null, unknown: c?.sans_duree ?? 0,
+    missingSessions: c?.sessions_illisibles ?? 0, share: part === null ? null : dixieme(part), threshold: c?.seuil_pct ?? null, lost: compactagePerdu(c) };
+}
+
 interface Result {
   lots: LotTime[];
+  compactions: Compaction[];
   losses: Loss[];
 }
 
@@ -229,7 +263,7 @@ export function measureRuns(states: ProjectRun[], retakes: Retake[] = []): Resul
   const lots = [...byLot].map(([lot, runs]) => lotTime(lot, runs));
   const losses = [...byLot].flatMap(([lot, runs]) => runs.flatMap((s) => lossesOfRun(lot, s, runMinutes(s))));
   for (const r of retakes) losses.push({ lot: r.lot, category: 'reprise du lead', cause: r.cause, minutes: null, level: null });
-  return { lots, losses };
+  return { lots, losses, compactions: [...byLot].flatMap(([lot, runs]) => runs.map((s) => compactionOf(lot, s))) };
 }
 
 /** Les causes de plus de zéro occurrence, regroupées par catégorie et étiquette. */
@@ -264,6 +298,7 @@ const MECHANISM: Record<Category, string> = {
   conflit: 'les fichiers en conflit sont déclarés en ressource, deux runs n\'y écrivent plus ensemble (niveau : source)',
   'correction après revue': 'le brief porte la règle que la revue a trouvée manquante (niveau : source)',
   'reprise du lead': 'le run fait lui-même le geste que le lead reprend à la main (niveau : source)',
+  compactage: 'le contexte du run reste court (sorties bornées, lecture par tranches, lot découpé) (niveau : source)',
 };
 
 /** Le lot du plan qui traite la cause, en préférant un lot terminé (un mécanisme livré) puis le plus récent. */
@@ -289,7 +324,7 @@ export function runDays(states: ProjectRun[]): string[] {
 export function inspectRuns(states: ProjectRun[], day: string, plan: PlanLot[], retakes: Retake[] = []): Inspection {
   const ofDay = (d: string) => states.filter((s) => runDay(s) === d);
   const retakesOf = (d: string) => retakes.filter((r) => toDay(new Date(r.at)) === d);
-  const { lots, losses } = measureRuns(ofDay(day), retakesOf(day));
+  const { lots, losses, compactions } = measureRuns(ofDay(day), retakesOf(day));
   const earlier = runDays(states).filter((d) => d < day).slice(0, 30).map((d) => ({ day: d, causes: groupCauses(measureRuns(ofDay(d), retakesOf(d)).losses) }));
   // Le plan qui traite une cause est celui du projet des runs : les lots des autres projets du dossier n'en disent rien.
   const projects = new Set([...lots.map((l) => l.lot), ...losses.map((l) => l.lot)].map((l) => l.split(':')[0]!));
@@ -307,7 +342,7 @@ export function inspectRuns(states: ProjectRun[], day: string, plan: PlanLot[], 
   causes.sort((a, b) => Number(b.recidive) - Number(a.recidive) || (b.minutes ?? 0) - (a.minutes ?? 0) || b.count - a.count);
   const lostMinutes = Math.round(causes.reduce((s, c) => s + (c.minutes ?? 0), 0) * 10) / 10;
   return {
-    day, lots, causes, totalMinutes: Math.round(lots.reduce((s, l) => s + l.minutes, 0) * 10) / 10, lostMinutes,
+    day, lots, compactions, causes, totalMinutes: Math.round(lots.reduce((s, l) => s + l.minutes, 0) * 10) / 10, lostMinutes,
     unmeasured: causes.reduce((s, c) => s + c.unmeasured, 0),
   };
 }
@@ -348,6 +383,22 @@ function readingLines(l: LotTime): string[] {
   });
 }
 
+/** L1304 : le total des compactages du jour, puis une ligne par run qui a compacté ; une durée absente est dite inconnue, un run sans mesure non mesuré. */
+function compactionLines(all: Compaction[]): string[] {
+  const mesures = all.filter((c) => c.count !== null), non = all.length - mesures.length;
+  if (all.length === 0) return [];
+  if (mesures.length === 0) return [`compactages : non mesurés (${non} run(s))`];
+  const n = mesures.reduce((s, c) => s + c.count!, 0), inconnus = mesures.reduce((s, c) => s + c.unknown, 0);
+  const minutes = dixieme(mesures.reduce((s, c) => s + (c.minutes ?? 0), 0)), dont = inconnus ? `, dont ${inconnus} de durée inconnue` : '';
+  const toutInconnu = n ? ', durée inconnue' : '';
+  const duree = n === inconnus ? toutInconnu : ` en ${minutes} min${dont}`;
+  const dit = (c: Compaction) => direMesure({
+    nombre: c.count!, minutes: c.minutes ?? 0, part: c.share, sans_duree: c.unknown, sessions_illisibles: c.missingSessions,
+  });
+  return [`compactages : ${n}${duree}, sur ${mesures.length} run(s) mesuré(s)${non ? `, ${non} non mesuré(s)` : ''}`,
+    ...mesures.filter((c) => c.count! > 0).map((c) => `compactage ${c.lot} (${c.run}) : ${dit(c)}${c.lost ? `, au-delà du seuil de ${c.threshold} %` : ''}`)];
+}
+
 /** Le tableau imprimé par `cadence inspect`. */
 export function renderInspection(i: Inspection): string[] {
   const unmeasured = i.unmeasured > 0 ? ` (+ ${i.unmeasured} perte(s) de durée n/d)` : '';
@@ -360,7 +411,7 @@ export function renderInspection(i: Inspection): string[] {
   for (const l of i.lots)
     out.push(`${pad(l.lot, width)}${pad(l.runs, 6)}${pad(l.minutes, 9)}${pad(nd(l.gateMinutes), 8)}${pad(nd(l.gates), 8)}${pad(l.sessions, 10)}`
       + `${pad(modesOf(l), modeWidth)}${l.last}`);
-  out.push(...i.lots.flatMap(readingLines));
+  out.push(...i.lots.flatMap(readingLines), ...compactionLines(i.compactions));
   const fixes = i.lots.reduce((s, l) => ({ porte: s.porte + l.fixes.porte, revue: s.revue + l.fixes.revue }), { porte: 0, revue: 0 });
   if (fixes.porte + fixes.revue > 0) out.push(`corrections : ${fixes.porte + fixes.revue}, détectées à la porte : ${fixes.porte}, à la revue : ${fixes.revue}`);
   return [...out, ...(i.causes.length === 0 ? ['aucune perte mesurée'] : i.causes.flatMap(causeLines))];

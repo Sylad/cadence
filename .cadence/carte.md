@@ -1359,3 +1359,9 @@
 - Pièges : `npm update --before=<date>` redescend les correctifs de faille récents (minimatch 11.0.31 → 11.0.22, monté par L746) ; épingler la version voulue dans package.json, `npm install --package-lock-only`, remettre la plage, recommencer. Lire les versions avec `npm ls --package-lock-only`.
 - Contrôlé le 31-12 : plan lu en entier pour L746, L1343 et L1344 ; tests ciblés seuls (dépendances, verrou, changelog, cliquet et ESLint), jamais la suite entière ; une relecture par un sous-agent neuf : 1 défaut (raison vide non vue par le test), corrigé, vu rouge puis vert. Joué dans une copie : lots archivés, eslint 10 et typescript-eslint 8.79.0 au verrou, le fichier de test reste vert ; rebase sans conflit quand le lead démarre L1344 et ajoute un lot.
 - Décision laissée au lead : ouvrir ou non un lot par majeure proposée (aucun numéro de lot pris par le run). Pour un relevé de majeures : lister les majeures intermédiaires (`npm view <paquet> versions`) et recopier `engines.node` tel quel.
+
+## Temps de compactage d'un run (L1304, #106)
+
+- `scripts/compactages-run.mjs` : lit les `compact_boundary` des transcriptions de toutes les sessions du run (`transcriptDeSession` de reponse-revue.mjs), fil principal seul. `noterCompactages` est appelé par `fin()` (run.ts) et, après livraison et QA, par `finBoucle` (boucle.ts) ; il écrit `compactages` dans l'état, avec la durée et le seuil (`run.compactLossPercent`) du moment.
+- `inspect` (`compactions`, catégorie `compactage`) et `perf` (src/perf/perf-compactage.ts) ne lisent que l'état, jamais les transcriptions : un run d'avant L1304 est « non mesuré ».
+- Une durée absente est `null` / « durée inconnue », jamais 0. Le run déjà perdu en entier ne reçoit pas en plus la perte `compactage`.

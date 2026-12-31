@@ -10,6 +10,8 @@ export const FICHIERS_UNION: string[];
 export function lireUnion(valeur: unknown, fichier: string): string[];
 export const PLAFOND_ESCALADE_DEFAUT: number;
 export function lirePlafondEscalade(valeur: unknown, fichier: string): number | null;
+export const SEUIL_COMPACTAGE_DEFAUT: number;
+export function lireSeuilCompactage(valeur: unknown, fichier: string): number | null;
 export function plafondMemoireDefaut(totale?: number): string;
 export function lirePlafondMemoire(valeur: unknown, fichier: string, totale?: number): string | null;
 /** L947 : `run.loop`, la boucle revue → correction → verdicts → livraison et QA de cadence run ; null : aucune boucle. */

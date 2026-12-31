@@ -9,12 +9,13 @@ import { parse } from 'yaml';
 import { lireBoucle, type BoucleRun } from '../../../scripts/regeneration.mjs';
 import { conforme, consigneQa, consigneRevue, ligneBoucle, ligneLivraison, lireQa, lireVerdictRevue, suiteBoucle, urlQa, verdictPose, type Boucle } from '../../../scripts/boucle-du-run.mjs';
 import { pousser, raisonPush } from '../../../scripts/boucle-du-run.mjs'; // L1149 : le push de la livraison, porte de livraison comprise
+import { noterCompactages, suffixeCompactage, type EtatMesure } from '../../../scripts/compactages-run.mjs';
 import { CONSIGNE_FINI } from '../rapport.js';
 import { arreterGroupe, type AvecGroupe } from '../processus.js';
 
 export type { Boucle };
 /** Ce que la boucle lit et écrit de l'état du run (Etat, run.ts). */
-interface EtatBoucle extends AvecGroupe { id: string; repo: string; worktree: string; base: string; cible: string; lot?: string; lot_visible?: boolean;
+interface EtatBoucle extends AvecGroupe, EtatMesure { id: string; repo: string; worktree: string; base: string; cible: string; lot?: string; lot_visible?: boolean;
   cout_usd: number; etat: string; detail: string; boucle?: Boucle }
 /** Ce que run.ts prête à la boucle : la session reprise (sujet de la boucle), la question, la fin du run, l'écriture de l'état et le journal. */
 interface Prets<T> { session: (prompt: string) => boolean; question: () => T | null; fin: () => T; sauver: () => void; out: (l: string) => void;
@@ -151,7 +152,8 @@ export function finBoucle<T>(e: EtatBoucle, p: Prets<T> & { retirer: () => void 
   try { livrer(e, p); } finally {
     p.retirer();
     const l = ligneLivraison(b!); // revue L947 (m2) : la ligne de fin est passée sans la livraison ni la QA ; elles sont dites en dernier, au détail aussi
-    if (l) { e.detail = `${e.detail}\n${l}`; p.out(`cadence run ${e.id} : ${e.etat} · ${l}`); }
+    noterCompactages(e, process.env); // L1304 : la QA a pu compacter après la mesure de fin()
+    if (l) { e.detail = `${e.detail}\n${l}`; p.out(`cadence run ${e.id} : ${e.etat} · ${l}${suffixeCompactage(e.compactages)}`); }
     p.sauver();
   }
   return f;

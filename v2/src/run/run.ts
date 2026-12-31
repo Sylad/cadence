@@ -21,6 +21,7 @@ import { argsDuRun, chargementDuRun, cheminWorktree, HOOKS, optionsDuRun, OUTILS
 import { briefRegistre, entreeCommitee, lignesEtatsRemis, preparerRegistre, registreAIntegrer, registreOuvert } from '../registre.js';
 import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-commite.mjs'; import * as arbre from '../../../scripts/arbre-du-run.mjs'; // même lecture que src/repo/repo-held.ts ; L1236 : ni rebase ni porte sur un arbre sale
 import { copierPieces, texteDeReprise } from '../../../scripts/reponse-revue.mjs'; // L1307
+import { noterCompactages, suffixeCompactage, type Compactages } from '../../../scripts/compactages-run.mjs'; // L1304 : le temps de compactage du run
 import { refusReponseClos } from '../../../scripts/abandon-run.mjs';
 import { environnementDuRun, demarrerOuRefuser, refusReponse, refusTenuSansSession, vuSousVerrou, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // même lecture que src/verify/verify-gate.ts, au lancement aussi
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
@@ -58,6 +59,7 @@ export interface Etat extends EtatRapport, EtatChargement, Rejoues, AvecGroupe, 
   /** L1140 : le dépôt principal (git-common-dir), lu par l'escalade des runs suivants du lot. */ depot?: string; /** L1236 : laissés non commités par un passage rendu sans-commit ; l'arbre de référence (départ du run, puis après chaque porte), gardé à travers questions et quotas (../../../scripts/arbre-du-run.mjs) */ laisses?: string[]; arbre_reference?: [string, string][] | null;
   taille: string; modele?: string; acces_cluster: boolean; registre?: string; lot?: string; session: string; cout_usd: number;
   /** L1234 : par id de session, le dernier total_cost_usd lu et ce qui a été estimé depuis (cout-session.mjs, coutDePasse) ; une reprise ajoute l'écart. */ cout_sessions?: Record<string, ReleveCout>;
+  /** L1304 : ses compactages, lus dans ses transcriptions à la fin ; absent : non mesurés. */ compactages?: Compactages;
   etat: EtatRun; detail: string; debut: string; integre?: string; quota?: Quota; journal?: string; conflits?: Conflit[]; corrections?: Correction[];
   /** escalade.ts : pourquoi `modele` ; le run est une correction après revue (un run du lot déjà intégré) ; passes de correction du lot avant ce run ;
    * revues non conformes du plan au lancement, de code et UX (L874) ; chaque session jouée, son modèle et pourquoi. */
@@ -445,8 +447,9 @@ function fin(e: Etat, o: Opts, registre = registreOuvert(e.worktree)): Etat {
   rmSync(fichierTenu(e.repo), { force: true }); // rend la branche, puis raf applique le plan mis en attente pendant le run (refusé si un autre la tient)
   const attente = appliquerAttente(noterTravail(noterEtape(e, 'fin')), o.raf); // ses lignes sont dites après la ligne de fin ; le tronçon de travail finit ici (revue L919)
   const duree = Math.round((Date.now() - Date.parse(e.debut)) / 1000);
+  noterCompactages(e, process.env); // avant la ligne de fin, qui les dit au-delà du seuil
   const ou = e.integre ? ` (${e.cible} = ${e.integre})` : '', rapport = e.rapport_tour ? ` · ${origineRapport(e)}` : '';
-  o.out(`cadence run ${e.id} : ${e.etat}${ou} · ${duree} s · ${e.cout_usd.toFixed(2)} $${rapport}${relaiDuDetail(e)}`); // L938 : un détail long va à un fichier, le lead lit son début et le chemin
+  o.out(`cadence run ${e.id} : ${e.etat}${ou} · ${duree} s · ${e.cout_usd.toFixed(2)} $${suffixeCompactage(e.compactages)}${rapport}${relaiDuDetail(e)}`); // L938 : un détail long va à un fichier, le lead lit son début et le chemin
   if (e.passes?.length) o.out(lignePasses(e.passes)); // quel modèle a joué chaque passe, et pourquoi
   if (e.lot && e.nouveautes) o.out(ligneNouveautes(e.lot, e.nouveautes.entrees)); // « Nouveautés manquante » pour un lot visible sans entrée
   for (const r of registre) o.out(`registre : ${r}`);

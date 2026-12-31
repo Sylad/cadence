@@ -117,10 +117,11 @@ describe('cadence inspect sur les runs (L854) — tableau et résumé', () => {
     expect(out[1]).toBe(`${'lot'.padEnd(width)}runs  minutes  porte   portes  sessions  mode     fin`);
     expect(out[2]).toBe(`${'alpha:L1'.padEnd(width)}1     30       2       2       0         n/d      conflit`);
     expect(out[3]!.startsWith('alpha:Q4/donnees-123456  1     30')).toBe(true);
-    expect(out[4]).toBe('corrections : 2, détectées à la porte : 1, à la revue : 1');
+    expect(out[4]).toBe('compactages : non mesurés (2 run(s))'); // L1304 : ces états n'ont pas la mesure
+    expect(out[5]).toBe('corrections : 2, détectées à la porte : 1, à la revue : 1');
     expect(out).toContain(`⚠ conflit · conflit de rebase : 30 min, 1 fois, 1 lot(s) · détectée à : intégration · RÉCIDIVE (déjà vue : ${D1})`);
     expect(out).toContain('- porte rouge · tests rouges à la porte : 1 min, 1 fois, 1 lot(s) · détectée à : porte');
-    expect(renderInspection(inspectRuns([etat('L1', D2)], D2, []))).toEqual([`inspection des runs du ${D2} : 1 lot(s), 30 min de runs, 0 min perdues`, expect.any(String), expect.any(String), 'aucune perte mesurée']);
+    expect(renderInspection(inspectRuns([etat('L1', D2)], D2, []))).toEqual([`inspection des runs du ${D2} : 1 lot(s), 30 min de runs, 0 min perdues`, expect.any(String), expect.any(String), 'compactages : non mesurés (1 run(s))', 'aucune perte mesurée']);
   });
 
   it('le résumé du tour ne dit que la première récidive, avec sa proposition ou son lot du plan ; rien sans récidive', () => {

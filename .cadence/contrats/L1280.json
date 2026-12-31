@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "suivre la fiche tmp/fiches/cadence-L1280.md (L1280, L1271, L1286)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "commits 77e0c8aad (L1280, L1271) et 8c85da7ff (L1286)"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "FOURNÉE de corrections en un seul run",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "un seul run ; commits 77e0c8aad et 8c85da7ff"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "un commit par lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "commits 77e0c8aad et 8c85da7ff"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "",
       "citation": "une seule porte à la fin",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "aucune porte jouée dans la session ; elle reste à la fin du run"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "notes du plan reprises dans docs/gardes.md:62"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "",
       "citation": "ses critères numérotés sont ceux de l'acceptation",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/hook-pipe-corrige-l1280.test.ts:31 ; test/gardes-panne-l1286.test.ts:30, sauf le critère 4 de L1280 (point 63)"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "",
       "citation": "ses voisins sont à traiter ou à laisser avec la raison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "L1185 traité avec L1286 dans 8c85da7ff ; sa ligne de lead tour pour un dossier sans gardes: est laissée (règle opt-in), dit dans ce commit"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "",
       "citation": "la recommandation de chacune de ses questions vaut décision du lead",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : la fiche ne pose aucune question"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/hook-pipe-corrige-l1280.test.ts:9"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/hook-pipe-corrige-l1280.test.ts:9"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "",
       "citation": "la donnée de ce qui est montré doit se voir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun écran"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune sonde"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "",
       "citation": "aucun état déduit d'un texte libre par motif",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/gardes/gardes-config.ts:73 : réglage lu par ses champs ; seul le texte de la commande est analysé"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "",
       "citation": "lire un champ fixe, sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/gardes/gardes-config.ts:73"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot n’écrit aucun état"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "écritures conseillées par le hook pipe jouées (test/hook-pipe-corrige-l1280.test.ts:82, test/hook-pipe-corrige-l1280.test.ts:110) ; « npm i -g @sylad/cadence » et « claude plugin disable cadence@cadence » non jouées : elles modifient la machine et ~/.claude"
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "décision manquante portée au dernier commit, ligne DÉCISION-LEAD"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "dernier commit, ligne DÉCISION-LEAD"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne donne aucune preuve de durée"
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne donne aucune preuve de durée"
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne donne aucune preuve de durée"
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne donne aucune preuve de durée"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne donne aucune preuve de durée"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "seuls les fichiers liés au code modifié ont été rejoués"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "seulement des fichiers ciblés"
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "",
       "citation": "ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "interdit dans sa consigne ; 8 fichiers ciblés à son rapport"
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "",
       "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "fichiers liés : 127 pour L1286, 91 après la relecture"
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun rouge de porte"
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "",
       "citation": "Leçons de nos derniers refus, à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "points 30 à 46"
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "hooks.json joué dans Claude Code 2.1.358 avec un faux cadence ; test/hook-pipe-corrige-l1280.test.ts:31"
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/socle.ts:14 ; scripts/commandes-du-brief.mjs:200"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "v2/hooks/agents-lecture.mjs (bras du banc, change seulement le modèle) n’est pas traité ; le banc relève le modèle réellement servi"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/lead.md:105 ; docs/gardes.md:62 ; .cadence/carte.md:3 ; test/golden/lecture--aide.txt"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "",
       "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/lead.md:105 ; docs/gardes.md:62"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : chaque hook lit son réglage une fois par appel et n’écrit rien"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/gardes-panne-l1286.test.ts:30 ; test/gardes-panne-l1286.test.ts:84"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "",
       "citation": "il ne doit ni accuser une cause voisine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/gardes-panne-l1286.test.ts:84"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "",
       "citation": "ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/gardes-panne-l1286.test.ts:84"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "",
       "citation": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/hook-pipe-corrige-l1280.test.ts:31"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "",
       "citation": "des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/hook-pipe-corrige-l1280.test.ts:101 ; test/hook-pipe-corrige-l1280.test.ts:132"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "refus du hook pipe rejoués (test/hook-pipe-corrige-l1280.test.ts:82, test/hook-pipe-corrige-l1280.test.ts:110) ; les deux remèdes qui touchent la machine ne le sont pas (point 16)"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "écritures du hook pipe jouées telles quelles (test/hook-pipe-corrige-l1280.test.ts:110) ; les deux commandes du point 16 non jouées"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "",
       "citation": "Jouer dans une copie le geste nominal que le lot ouvre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "« npm test | tail -1 » joué dans Claude Code 2.1.358 avec une réponse de hook recopiée : code 3 rendu ; test test/hook-pipe-corrige-l1280.test.ts:31"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "",
       "citation": "puis rejouer tout le fichier de test : aucun autre cas ne doit rougir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "fichier entier rejoué vert : test/hook-pipe-corrige-l1280.test.ts"
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "",
       "citation": "Comparer la liste et le total affichés aux fichiers réellement exigés par le hook avec une pièce Markdown contenant une image locale",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le hook de lecture des pièces et sa liste ne sont pas modifiés"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "",
       "citation": "Vérifier qu'un test qui relit une note datée reste vert quand le fichier vivant évolue sans défaut",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun test de ce lot ne lit une note datée"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "",
       "citation": "une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "sous-agent general-purpose, une fois les tests verts"
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "demande et diff donnés, sans résumé"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "tableau des critères rendu par la relecture"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "6 défauts rendus, chacun avec sa commande"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "4 corrigés sur 6 ; laissés : retrait de L1280 sans retirer L1286 (mêmes fichiers) et refus de tout appel Bash quand cadence plante (c’est la demande de L1286)"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "vu rouge puis vert pour les deux défauts de code (test/hook-pipe-corrige-l1280.test.ts:101, test/hook-pipe-corrige-l1280.test.ts:82) ; les deux défauts de doc sont corrigés sans test"
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "aucun défaut ancien corrigé"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "une seule relecture"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "dernier commit, ligne RELECTURE"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "",
       "citation": "un pipe vers tail/head/grep sans pipefail est CORRIGÉ",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/hook/claude-hook.ts:284"
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "",
       "citation": "updatedInput « set -o pipefail; » en tête",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/hook/claude-hook.ts:284"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "",
       "citation": "la commande passe avec pipefail posé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/hook-pipe-corrige-l1280.test.ts:31"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "",
       "citation": "le code de sortie réel de la",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/hook-pipe-corrige-l1280.test.ts:31"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "",
       "citation": "une commande qui a déjà pipefail",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/hook-pipe-corrige-l1280.test.ts:52"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "",
       "citation": "lit PIPESTATUS",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/hook-pipe-corrige-l1280.test.ts:82"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "",
       "citation": "une ligne « corrigé : pipefail ajouté » reste visible dans la",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/hook-pipe-corrige-l1280.test.ts:61"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "",
       "citation": "essais sur les 3 commandes refusées du 29-12",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "les 3 commandes refusées le 29-12 ne sont pas dans le dépôt (D-119 et D-113 absents du registre local) ; essais sur les commandes réelles que le dépôt cite, test/hook-pipe-corrige-l1280.test.ts:9"
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "",
       "citation": "hook à jour",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/lead.md:105"
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "Méthode, 1",
       "citation": "Pour chaque lot, d'abord montrer que le défaut existe encore sur main (commande ou test rouge)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "tests rouges avant correction : 67 pour L1280, 18 pour L1286"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "Méthode, 1",
       "citation": "Déjà corrigé : ne rien coder",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun défaut déjà corrigé"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "Méthode, 1",
       "citation": "donner la commande qui le prouve",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun défaut déjà corrigé"
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "Méthode, 1",
       "citation": "le sha qui l'a corrigé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun défaut déjà corrigé"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "Méthode, 2",
       "citation": "UN commit par lot, indépendant des autres",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "un commit par lot, mais 8c85da7ff modifie quatre fichiers de 77e0c8aad"
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "Méthode, 2",
       "citation": "message `fix(Lx): …` avec SON identifiant",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "77e0c8aad et 8c85da7ff"
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": "Méthode, 2",
       "citation": "Chaque commit doit pouvoir être retiré seul",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "8c85da7ff se retire seul (essayé dans une copie : sans conflit, 115 tests verts) ; 77e0c8aad seulement après 8c85da7ff, mêmes fichiers"
+      }
     },
     {
       "n": 72,
@@ -649,7 +862,10 @@
       "ou": "Méthode, 2",
       "citation": "Deux lots qui disent la même chose : un seul commit qui cite les deux",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "77e0c8aad"
+      }
     },
     {
       "n": 73,
@@ -658,7 +874,10 @@
       "ou": "Méthode, 3",
       "citation": "Entre deux lots, seulement les tests des fichiers touchés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "fichiers liés seulement"
+      }
     },
     {
       "n": 74,
@@ -667,7 +886,10 @@
       "ou": "Méthode, 3",
       "citation": "La porte ne joue qu'une fois, à la fin",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "aucune porte jouée dans la session"
+      }
     },
     {
       "n": 75,
@@ -676,7 +898,10 @@
       "ou": "Méthode, 4",
       "citation": "Un lot qui résiste plus de 30 min se laisse de côté",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun lot n’a résisté"
+      }
     },
     {
       "n": 76,
@@ -685,7 +910,10 @@
       "ou": "Méthode, 4",
       "citation": "le dire, rendre les autres",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun lot laissé de côté"
+      }
     },
     {
       "n": 77,
@@ -694,7 +922,10 @@
       "ou": "Méthode, 5",
       "citation": "Rapport final, une ligne par lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "message final du run"
+      }
     },
     {
       "n": 78,
@@ -703,7 +934,10 @@
       "ou": "Méthode, 5",
       "citation": "corrigé | déjà corrigé (preuve) | laissé (raison)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "message final du run"
+      }
     },
     {
       "n": 79,
@@ -712,7 +946,10 @@
       "ou": "Méthode, 5",
       "citation": "sha, test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "message final du run"
+      }
     },
     {
       "n": 80,
@@ -721,7 +958,10 @@
       "ou": "Lots",
       "citation": "chaque mesure ou attendu écrit est un critère",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/hook-pipe-corrige-l1280.test.ts:31 ; test/gardes-panne-l1286.test.ts:30"
+      }
     },
     {
       "n": 81,
@@ -730,7 +970,10 @@
       "ou": "Lots, L1280",
       "citation": "un pipe vers tail/head/grep sans pipefail est CORRIGÉ (updatedInput « set -o pipefail; » en tête) au lieu d'être refusé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/hook/claude-hook.ts:284"
+      }
     },
     {
       "n": 82,
@@ -739,7 +982,10 @@
       "ou": "Lots, L1280",
       "citation": "la commande passe avec pipefail posé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/hook-pipe-corrige-l1280.test.ts:31"
+      }
     },
     {
       "n": 83,
@@ -748,7 +994,10 @@
       "ou": "Lots, L1280",
       "citation": "le code de sortie réel de la commande de tête",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/hook-pipe-corrige-l1280.test.ts:31"
+      }
     },
     {
       "n": 84,
@@ -757,7 +1006,10 @@
       "ou": "Lots, L1280",
       "citation": "une commande qui a déjà pipefail",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/hook-pipe-corrige-l1280.test.ts:52"
+      }
     },
     {
       "n": 85,
@@ -766,7 +1018,10 @@
       "ou": "Lots, L1280",
       "citation": "lit PIPESTATUS n'est pas touchée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/hook-pipe-corrige-l1280.test.ts:82"
+      }
     },
     {
       "n": 86,
@@ -775,7 +1030,10 @@
       "ou": "Lots, L1280",
       "citation": "une ligne « corrigé : pipefail ajouté » reste visible dans la sortie du hook",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/hook-pipe-corrige-l1280.test.ts:61"
+      }
     },
     {
       "n": 87,
@@ -784,7 +1042,10 @@
       "ou": "Lots, L1280",
       "citation": "essais sur les 3 commandes refusées du 29-12",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "les 3 commandes refusées le 29-12 ne sont pas dans le dépôt (D-119 et D-113 absents du registre local) ; essais sur les commandes réelles que le dépôt cite, test/hook-pipe-corrige-l1280.test.ts:9"
+      }
     },
     {
       "n": 88,
@@ -793,7 +1054,10 @@
       "ou": "Lots, L1280",
       "citation": "doc du hook à jour",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/lead.md:105"
+      }
     },
     {
       "n": 89,
@@ -802,7 +1066,10 @@
       "ou": "Lots, L1271",
       "citation": "au lieu de refuser « raf …, tsc, vitest, push | tail », réécrire la commande avec « set -o pipefail; » devant (updatedInput du hook PreToolUse)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/hook/claude-hook.ts:284"
+      }
     },
     {
       "n": 90,
@@ -811,7 +1078,10 @@
       "ou": "Lots, L1271",
       "citation": "le dire en une ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/hook-pipe-corrige-l1280.test.ts:61"
+      }
     },
     {
       "n": 91,
@@ -820,7 +1090,10 @@
       "ou": "Lots, L1271",
       "citation": "refuser seulement si la réécriture est impossible",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/hook-pipe-corrige-l1280.test.ts:75 ; refus gardé aussi quand la réécriture inverserait un grep pris pour condition : test/hook-pipe-corrige-l1280.test.ts:101"
+      }
     },
     {
       "n": 92,
@@ -829,7 +1102,10 @@
       "ou": "Lots, L1271",
       "citation": "--help ne compte pas comme une porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/hook-pipe-corrige-l1280.test.ts:132"
+      }
     },
     {
       "n": 93,
@@ -838,7 +1114,10 @@
       "ou": "Lots, L1286",
       "citation": "Gardes qui se ferment en cas de panne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/gardes-panne-l1286.test.ts:30 ; v2/test/gardes-panne-l1286.test.ts:24 ; cadence absent du PATH : dit et non bloqué, selon la note du plan"
+      }
     },
     {
       "n": 94,
@@ -847,7 +1126,10 @@
       "ou": "Lots, L1286",
       "citation": "les hooks PreToolUse (arret, pipe, processus, modele-agent, et la lecture des pièces des runs)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "hooks/hooks.json:11 ; v2/test/gardes-panne-l1286.test.ts:18"
+      }
     },
     {
       "n": 95,
@@ -856,7 +1138,10 @@
       "ou": "Lots, L1286",
       "citation": "poser onFailure: block (Claude Code 2.1.295 et plus) sur ceux qui refusent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "hooks/hooks.json:11 ; v2/test/gardes-panne-l1286.test.ts:18"
+      }
     },
     {
       "n": 96,
@@ -865,7 +1150,10 @@
       "ou": "après les lots",
       "citation": "L1280 et L1271 sont un seul besoin (un seul commit)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "77e0c8aad"
+      }
     },
     {
       "n": 97,
@@ -874,7 +1162,10 @@
       "ou": "après les lots",
       "citation": "vérifier d’abord dans la documentation officielle ce que Claude Code prend en charge",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "hooks.md officiel, « onFailure » ; cité dans test/gardes-panne-l1286.test.ts:9"
+      }
     },
     {
       "n": 98,
@@ -883,7 +1174,10 @@
       "ou": "Relecture",
       "citation": "juger chaque lot séparément",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "rapport de la relecture, un verdict par lot"
+      }
     },
     {
       "n": 99,
@@ -892,7 +1186,10 @@
       "ou": "Relecture",
       "citation": "Un lot pire qu'avant n'arrête que son commit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "aucun lot écarté : le défaut de L1280 est corrigé dans 77e0c8aad"
+      }
     },
     {
       "n": 100,
@@ -901,7 +1198,10 @@
       "ou": "Relecture",
       "citation": "nommer le lot et son sha",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "la relecture a nommé L1280 et 61bca4626 (devenu 77e0c8aad)"
+      }
     },
     {
       "n": 101,
@@ -910,7 +1210,10 @@
       "ou": "Hors périmètre",
       "citation": "Hors périmètre : tout autre défaut vu en passant",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "aucun autre défaut traité"
+      }
     },
     {
       "n": 102,
@@ -919,7 +1222,10 @@
       "ou": "Hors périmètre",
       "citation": "le citer dans le rapport",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "message final du run"
+      }
     }
   ],
   "alertes": []

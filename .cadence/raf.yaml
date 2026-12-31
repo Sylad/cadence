@@ -9124,12 +9124,14 @@ lots:
     created: 2026-12-31
   - id: L1355
     title: "Lot à part de l'arbitrage de L1239 (.cadence/revues/cadence-L1239.md) : reprendre les 1 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
-    status: todo
+    status: done
     estimate: 0.3
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1239.md" }
     review: { date: 2026-12-31, verdict: "conforme : revue auto b9dadb16038ba3e70ed5b11f064c74684ce65bf4 (.cadence/revues/cadence-L1355.md), reporté sur main 4b8ed9361", commit: 4b8ed9361cba5b68e3b681aef36f7486a35e9729, time: "17:30", instant: "2026-12-31T16:30:38.547Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1356
     title: "Lot à part de l'arbitrage de L1201 (.cadence/revues/cadence-L1201.md) : reprendre les 1 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
     status: todo

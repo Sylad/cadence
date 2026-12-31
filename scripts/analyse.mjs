@@ -13,7 +13,9 @@ import { AUCUN_FORMATEUR, avecFormateurs, DIRECTIVES_FORMAT, estFormateur, LECTE
 import { ecrireGels, gelerAuPremierPassage, LIGNE_GEL } from './formatage-gel.mjs';
 import { configChangee, differences, fichiersDifferents, lireSiPresent, planNatif } from './lot-de-config.mjs';
 import { refusDErreur, rejouerOutil } from './signal-porte.mjs';
-import { comparer, comparerMigration, creerLien, haussesDuSignal, ligne, lireEslint, lireRef, neufsAuDessus, remontees, retardSurBranche, serialiser } from './qualite.mjs';
+import {
+  cheminDeCle, comparer, comparerMigration, creerLien, haussesDuSignal, ligne, lireEslint, lireRef, neufsAuDessus, remontees, retardSurBranche, serialiser,
+} from './qualite.mjs';
 import { gitSpawnSync } from './git-tampon.mjs';
 
 /** Le chemin de ce script : la porte de cadence run le lance par lui (`node <script> --contre <cible>`). */
@@ -263,8 +265,21 @@ export function mesurerOutil(racine, outil, dire) {
 
 const total = (m) => Object.entries(m).filter(([k]) => !k.endsWith('|total') && !k.endsWith('|lignes')).reduce((a, [, n]) => a + n, 0);
 // les clés d'un outil vues par le cliquet de scripts/qualite.mjs (`outil|fichier|règle`) : « analyse » n'est ni «
-// eslint » ni « jscpd », aucune n'est un simple compteur
-const versQualite = (m) => Object.fromEntries(Object.entries(m).map(([k, n]) => [`analyse|${k}`, n]));
+// eslint » ni « jscpd », aucune n'est un simple compteur. Il les découpe aux « | » : ceux du chemin et de la règle y sont masqués (L1330). Le
+// dernier segment n'est une mesure que pour les formats qui en écrivent une à côté de son compte ; le chemin est la plus longue tête qui est un
+// fichier, sinon tout sauf la règle.
+const MESURES = { 'eslint-json': 'total', 'cpd-xml': 'lignes' };
+const MASQUE = '\u0001';
+const rendre = (texte) => texte.replaceAll(MASQUE, '|');
+function cleDeQualite(j, cle, m) {
+  const p = cle.split('|');
+  const mesure = p.at(-1) === MESURES[j.outil.format] && Object.hasOwn(m, p.slice(0, -1).join('|')) ? p.splice(-1) : [];
+  let n = p.length - 1;
+  while (p.length > 2 && n > 0 && !j.estFichier(p.slice(0, n).join('|'))) n--;
+  n ||= p.length - 1;
+  return ['analyse', p.slice(0, n).join(MASQUE), p.slice(n).join(MASQUE), ...mesure].join('|');
+}
+const versQualite = (j, m) => Object.fromEntries(Object.entries(m).map(([k, n]) => [cleDeQualite(j, k, m), n]));
 const deQualite = (cle) => cle.replace(/^analyse\|/, '');
 const lireJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
 const ecrire = (f, m) => { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, serialiser(m)); };
@@ -401,13 +416,14 @@ export function jugerOutil(racine, outil, mode, mesure, ref = null) {
   const fichierDepart = ref ? ref.config(outil.baseline) : null;
   const depart = ref && baseNeuve(ref, ref.analyse ?? [], outil) ? null : fichierDepart;
   const j = { racine, outil, mesure, ref, fichier: join(racine, outil.baseline), baseDepart: depart === null ? null : JSON.parse(depart), reprise: fichierDepart !== null && depart === null, nom: `${outil.name} (${outil.baseline})` };
+  j.estFichier = (c) => existsSync(join(racine, c)) || Boolean(ref?.existe(c));
   if (mode === 'init') return initialiser(j);
   if (!existsSync(j.fichier)) return { code: 2, texte: `${j.nom} absente : lancer « cadence analyse --init --outil ${outil.name} » une fois, puis la versionner.` };
   j.base = lireJson(j.fichier);
   // un « fichier » déjà dans la base du départ existait (une erreur sans fichier, « (global) », un chemin de SpotBugs
   // relatif aux sources) : sinon l'arbre du départ
-  const connus = new Set(Object.keys(j.baseDepart ?? j.base).map((k) => k.split('|').slice(0, /\|(total|lignes)$/.test(k) ? -2 : -1).join('|')));
-  j.existe = (c) => connus.has(c) || ref.existe(c);
+  const connus = new Set(Object.keys(versQualite(j, j.baseDepart ?? j.base)).map((k) => rendre(cheminDeCle(k))));
+  j.existe = (c) => connus.has(rendre(c)) || ref.existe(rendre(c));
   return remonte(j) ?? (mode === 'migrer' ? migrer(j) : comparerBase(j, mode));
 }
 
@@ -430,13 +446,16 @@ function initialiser({ fichier, baseDepart, nom, ref, mesure }) {
   return { code: 0, texte: `${nom} créée : ${total(mesure)} violation(s) gelée(s), ${Object.keys(mesure).length} clés.` };
 }
 
-const lienDe = (j, base) => creerLien(versQualite(base), { depart: j.ref.contenu, courant: (c) => lireLocal(j.racine, c), neuf: (c) => lireLocal(j.racine, c) });
-const lignes = (pires) => pires.map((p) => ligne({ ...p, cle: deQualite(p.cle) })).join('\n');
+const lienDe = (j, base) => {
+  const lire = (c) => lireLocal(j.racine, rendre(c));
+  return creerLien(versQualite(j, base), { depart: (c) => j.ref.contenu(rendre(c)), courant: lire, neuf: lire });
+};
+const lignes = (pires) => rendre(pires.map((p) => ligne({ ...p, cle: deQualite(p.cle) })).join('\n'));
 
 /** La base du lot ne remonte pas au-dessus de celle du départ (un fichier neuf n'y entre que crédité par sa source, comme --migrer) ; null si elle tient. */
 function remonte(j) {
   if (!j.baseDepart) return null;
-  const pires = remontees(versQualite(j.baseDepart), versQualite(j.base), versQualite(j.mesure), j.existe, lienDe(j, j.baseDepart));
+  const pires = remontees(versQualite(j, j.baseDepart), versQualite(j, j.base), versQualite(j, j.mesure), j.existe, lienDe(j, j.baseDepart));
   return pires.length ? { code: 1, texte: `${j.nom} remonte par rapport à ${j.ref.nom} (elle ne peut que baisser : corriger le code, pas la base) :\n${lignes(pires)}` } : null;
 }
 
@@ -447,7 +466,7 @@ function remonte(j) {
 function migrer(j) {
   if (!j.ref) return { code: 2, texte: '--migrer exige --contre <ref> : les fichiers « qui existaient » sont ceux du point de départ du lot.' };
   const depart = j.baseDepart ?? j.base;
-  const pires = comparerMigration(versQualite(j.base), versQualite(j.mesure), j.existe, lienDe(j, depart), versQualite(depart));
+  const pires = comparerMigration(versQualite(j, j.base), versQualite(j, j.mesure), j.existe, lienDe(j, depart), versQualite(j, depart));
   if (pires.length) return { code: 1, texte: `${j.nom} : la migration empire ${pires.length} mesure(s) (ni un fichier qui existait ni le total ne peuvent monter) :\n${lignes(pires)}` };
   ecrire(j.fichier, j.mesure);
   return { code: 0, texte: `${j.nom} migrée : ${total(j.mesure)} violation(s), aucun total en hausse.` };
@@ -461,7 +480,7 @@ function comparerBase(j, mode) {
   const { base, mesure, fichier, nom, baseDepart, existe, ref } = j;
   const { pires, mieux } = comparer(base, mesure);
   if (pires.length) return { code: 1, texte: `${nom} : ${pires.length} mesure(s) empirent (seules les violations gelées passent ; corriger le code, jamais la base) :\n${pires.map(ligne).join('\n')}` };
-  const hautes = mode === 'verifier' && baseDepart ? neufsAuDessus(versQualite(base), versQualite(mesure), existe) : [];
+  const hautes = mode === 'verifier' && baseDepart ? neufsAuDessus(versQualite(j, base), versQualite(j, mesure), existe) : [];
   if (hautes.length) return { code: 1, texte: `${nom} : ${hautes.length} clé(s) de fichier neuf au-dessus de la mesure (gain non figé) : un fichier neuf entre dans ${ref.nom} à sa mesure. Figer : « cadence analyse --ecrire » (ou --migrer --contre si des fichiers ont été déplacés).\n${lignes(hautes)}` };
   const gonflee = mode === 'verifier' && ref && !baseDepart ? neuveHorsMesure(j) : null;
   if (gonflee) return gonflee;

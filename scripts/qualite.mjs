@@ -116,10 +116,13 @@ export function comparer(base, courant) {
 /**
  * « outil|chemin|règle[|total ou lignes] » (jscpd : « jscpd|chemin[|lignes] ») : le chemin peut contenir « | », il se lit entre l'outil et la fin,
  * qui n'en contient pas. Tout lecteur du chemin ou de la règle d'une clé passe par ici (L1330).
+ * « total » ou « lignes » n'est la mesure finale qu'après le chemin et la règle : sinon c'est le nom d'une règle (libre en SARIF, PMD…).
  */
 function partiesDeCle(cle) {
   const p = cle.split('|');
-  const fin = p.length - (p.at(-1) === 'total' || p.at(-1) === 'lignes' ? 1 : 0) - (p[0] === 'jscpd' ? 0 : 1);
+  const regle = p[0] === 'jscpd' ? 0 : 1;
+  const mesure = /^(total|lignes)$/.test(p.at(-1)) && p.length > 2 + regle ? 1 : 0;
+  const fin = p.length - mesure - regle;
   return { outil: p[0], chemin: p.slice(1, fin).join('|'), fin: p.slice(fin) };
 }
 export const cheminDeCle = (cle) => partiesDeCle(cle).chemin;

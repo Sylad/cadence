@@ -3711,10 +3711,13 @@ lots:
     finished: 2026-11-16
   - id: L746
     title: "Mise à jour mensuelle des technos et dépendances (D-1 du registre parent) : versions mineures et correctifs, majeures proposées à part ; noter chaque régression trouvée et sa correction"
-    status: todo
+    status: done
     estimate: 0.5
     every: 30
     created: 2026-11-16
+    review: { date: 2026-12-31, verdict: "conforme : revue auto e433aa8cac39425a14528931a6039b428d6ca1ee (.cadence/revues/cadence-L746.md), reporté sur main a3531c6e7", commit: a3531c6e7d412aa873a0055775c76ad5c8d98339, time: "12:46", instant: "2026-12-31T11:46:18.599Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L747
     title: "deliver --sha refuse à tort un lot d'un plan en lecture seule sans champ de revue (maritime : un lot n'y est « terminé » qu'à la livraison, jamais « prêt ») — vécu 16-11 sur E-A2, livré par le script du projet puis --constat"
     status: done
@@ -8938,6 +8941,19 @@ lots:
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "fichiers : src/verify/verify-gate.ts, src/porte/gate-parts.ts, docs/remote-gate.md. Critères : (1) commande d'une étape tests sortie en 124 avec testReplay déclaré : les rouges nommés sont rejoués seuls ; (2) des fichiers non joués ne donnent jamais un vert ; (3) sans rouge confirmé, code 2 non probant, aucun verdict noté ; (4) message avec joués / total ; (5) lancement: compte une porte en cours comme occupation de la machine. Ne pas livrer dans la 3.5.0." }
+  - id: L1342
+    title: "Lot à part de l'arbitrage de L1138 (.cadence/revues/cadence-L1138.md) : reprendre les 1 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
+    status: todo
+    estimate: 0.3
+    created: 2026-12-31
+    notes:
+      - { date: 2026-12-31, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1138.md" }
+  - id: L1343
+    title: "Mise à jour mensuelle des technos et dépendances (D-1 du registre parent) : versions mineures et correctifs, majeures proposées à part ; noter chaque régression trouvée et sa correction"
+    status: todo
+    estimate: 0.5
+    every: 30
+    created: 2026-12-31
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

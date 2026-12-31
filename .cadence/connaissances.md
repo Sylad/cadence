@@ -1,5 +1,4 @@
 # Connaissances du projet
-- `cadence/max-len` cumule les colonnes au-delà de 160 par fichier, en comptant deux colonnes par littéral et zéro par commentaire (`eslint.config.mjs:20-25`). (L1296, 2026-12-30)
 - `.github/workflows/tests.yml` annule le passage précédent lors d’un nouveau push sur la même branche. Les trois passages doivent être successifs. (L1283, 2026-12-30)
 - un TMPDIR sous le dossier du lead fait remonter `cadence projets` jusqu’au vrai `cadence.yaml` parent et fausse le golden master. (L1283, 2026-12-30)
 - Le golden master réduit aussi les fichiers texte de plus de 60 lignes à une empreinte (`scripts/golden-master-rendu.mjs:123`). (L1294, 2026-12-30)
@@ -44,3 +43,4 @@
 - `avecSignes` protège les tirets initiaux, mais `normaliser` retire encore le séparateur Git `--` final. (L1334, 2026-12-31)
 - dans cette copie, `node_modules` pointe vers le dépôt réel et contient les versions de main. `npm ls --package-lock-only` permet de vérifier celles du lot. (L746, 2026-12-31)
 - `.cadence/moteur-places.json` contient les décisions du moteur, ses capacités et occupations figurent dans `.cadence/places-releve.tsv`. (L1329, 2026-12-31)
+- Le lecteur SARIF accepte directement `ruleId`, y compris `total` et `lignes`, que le cliquet interprète désormais comme des suffixes de mesure. (L1330, 2026-12-31)

@@ -1,5 +1,4 @@
 # Connaissances du projet
-- Sur le rapport réel du 18 décembre, S7 et S8 sont toutes deux mesurables à l’étape 3, contrairement à la répartition supposée par le test L1125. (L1125, 2026-12-30)
 - `runGate` joue toutes les parties de `porte.test` dans une seule étape de `runSteps` (src/porte/gate-parts.ts:87-94). (L1127, 2026-12-30)
 - `cadence analyse --contre` résout ses références par `git merge-base HEAD <ref>` (scripts/qualite.mjs:298). (L1276, 2026-12-30)
 - le bras A n'a lu toutes ses pièces avant le code dans aucun des 26 vrais rapports de séquence où il figure (1/2 ou 0/2) : « pièces lues avant le code » est rouge pour tout candidat qui lit comme A. (L1125, 2026-12-30)
@@ -43,3 +42,4 @@
 - Git partage la copie privée des contrats entre les worktrees du même clone via `--git-common-dir`. (L1322, 2026-12-31)
 - un `TMPDIR` sous le dépôt fait reconnaître le dépôt parent au test « sans git » de L1307. `GIT_CEILING_DIRECTORIES="$TMPDIR"` rétablit son isolation. (L1328, 2026-12-31)
 - `git revert` s'arrête sur un commit vide de la plage (`nothing to commit`), donc `annuler` (moteur-integration.ts) ne retire alors aucun commit du lot. (L1328, 2026-12-31)
+- `motsDe` retire les tirets des options Git avant de mesurer les citations. `git am --3way` passe ainsi de 13 à 11 caractères. (L1322, 2026-12-31)

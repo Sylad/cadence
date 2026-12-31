@@ -63,7 +63,7 @@ Code : `scripts/relecture-brief.mjs`. Test : `v2/test/run-relire-l1009.test.ts`.
 Un run lancé avec `--lot` écrit son contrat avant toute ligne de code. Une exigence de la demande, du plan ou d'une pièce ne peut plus se perdre en route : le run ne finit qu'avec une réponse pour chaque point.
 
 - **Une lecture.** Avant le worktree, une lecture découpe en points la demande, l'entrée du lot au plan et chaque pièce (`--piece`). Elle se fait comme `--relire` : session isolée, sans CLAUDE.md ni code, dans un dossier vide. Un point = une exigence vérifiable qui cite sa source mot pour mot (`demande`, `plan`, ou le chemin de la pièce et sa page ou section). Les points ne sont ni rapprochés ni fondus : deux exigences qui citent la même phrase restent deux points. Deux pièces de même nom ne se confondent pas : une source se reconnaît à son chemin entier ou à la fin de ce chemin, si elle est la seule à finir ainsi.
-- **La demande, mot pour mot.** Le contrat garde la demande entière (`demande`) à côté des points ; la session la relit avec eux. Ce que la lecture aurait laissé n'est donc pas perdu.
+- **La demande, mot pour mot.** Le contrat garde la demande entière (`demande`) à côté des points (dans une copie locale seulement avec `run.privateContract`, ci-dessous) ; la session la relit avec eux. Ce que la lecture aurait laissé n'est donc pas perdu.
 - **Fichier.** Le contrat va dans `.cadence/contrats/<lot>.json`, commité dans le worktree (`chore(<lot>): contrat du lot (L1254)`) avant la session. Il est intégré avec le travail. À la relance du lot, le contrat déjà commité est gardé tel quel : pas de nouvelle lecture, rien d'ajouté. Si la demande de la relance n'est pas celle du contrat, une ligne `⚠` le dit.
 - **Jamais de refus au lancement (D-112).** La lecture ne refuse pas le run ; ce qui cloche est dit par une ligne `⚠`, dans la sortie du lancement, dans le contrat (`alertes`) et dans le brief :
   - lecture en échec (limite du modèle, surcharge, délai, réponse illisible, aucun point) : le contrat est réduit à un point pour la demande entière, un pour l'entrée au plan, un par pièce ;
@@ -80,11 +80,26 @@ Un run lancé avec `--lot` écrit son contrat avant toute ligne de code. Une exi
 
   Avant la porte, la session est reprise **une fois** avec la liste des points manquants. S'il en manque encore, le run finit `contrat-incomplet` : ni intégré ni fini, code 1, rendu au lead avec un point par ligne.
 
+**Un dépôt partagé : le contrat commité sans la demande (`run.privateContract`, L1322).** Par défaut, le fichier commité porte la demande entière, donc aussi la consigne commune que le lead y répète. Un dépôt que d'autres lisent le coupe dans son `cadence.yaml` :
+
+```yaml
+run:
+  privateContract: true   # défaut false : le contrat commité porte la demande, ses citations et la consigne du rendu
+```
+
+- **Ce qui est commité** : le lot, une `empreinte`, et chaque point avec son numéro, sa source et son rendu. Un point du plan ou d'une pièce garde son texte et sa citation, sauf s'il reprend une phrase de la demande ou si sa citation est introuvable dans sa source. Ni `demande`, ni `consigne`, ni `alertes` (les `⚠` citent la demande).
+- **Ce que la session reçoit** : tout, comme sans la clé, au brief et à chaque passe. Le contrat entier est dans une copie locale jamais commitée, `<git-common-dir>/cadence/contrats/<lot>-<empreinte>.json`, commune aux worktrees du clone. L'empreinte est celle de son contenu : une copie changée est tenue pour absente, et deux contrats du même lot ont chacun la leur. Rien ne purge ces copies.
+- **Contrôle** : le même, avant la porte et avant l'intégration. Le run finit aussi `contrat-incomplet` si la session remet la demande dans le contrat commité : un champ ou un point ajouté, l'empreinte changée, ou un rendu qui recopie une phrase de la demande ou une citation (25 caractères ou plus). Le contrôle ne lit que le contrat : la consigne demande à la session de ne pas recopier la demande dans un autre fichier ou un message de commit, rien ne le vérifie.
+- **Relance** : le contrat commité est gardé, la demande et les textes viennent de la copie locale. Sans copie valable (autre clone, copie effacée), le contrat est relu et réécrit, ses rendus sont à refaire, et une ligne `⚠` le dit.
+- **Clé posée après coup** : à la relance d'un lot dont le contrat commité porte la demande, il est réécrit sans elle, rendus gardés ; l'historique git la garde, une ligne `⚠` le dit. Clé retirée ensuite : un contrat privé le reste.
+- **Hors de ce réglage** : `--demande-humaine` inscrit toujours la demande au registre commité (`.cadence/demandes/`), et le plan commité garde ses notes.
+- Une autre valeur que `true` ou `false` est refusée avant toute création.
+
 Une consigne répétée de lot en lot (« lance les tests », « pas de régression ») n'est pas un point de contrat. Elle devient une vérification du projet, une commande de `deliver.verify` ([deliver](../deliver.md)), jouée à chaque livraison. Un point de contrat appartient à son lot.
 
 Un run sans `--lot` n'a pas de contrat. Les tests qui injectent une session sans lecteur non plus. Le verdict de la revue point par point, et le refus d'intégrer ou de livrer un lot dont un point n'est ni tenu ni exclu par l'humain, viennent avec L1255. Le rattachement des points d'une demande D-n à ses lots vient avec L1256.
 
-Code : `scripts/contrat-run.mjs`. Tests : `test/contrat-run-l1254.test.ts`, `v2/test/run-contrat-l1254.test.ts`.
+Code : `scripts/contrat-run.mjs`, `scripts/contrat-prive.mjs` (L1322). Tests : `test/contrat-run-l1254.test.ts`, `v2/test/run-contrat-l1254.test.ts`.
 
 ## Déroulé
 
@@ -371,6 +386,7 @@ Chaque écriture est un compare-and-swap (`git update-ref <ref> <nouveau> <atten
 | `NODEVICE_SELECT` | Toujours `1` (comme au banc et dans les vagues) : la couche Vulkan de Mesa `device_select` n'ouvre plus l'affichage au lancement de Chromium, et une capture Playwright n'attend plus un WSLg qui ne répond pas (L1021, [mesure](../mesures/captures-playwright-2026-12-02.md)). |
 | `run.worktreeOutside` | Sortir le worktree de l'arborescence du dépôt, loin de tout `CLAUDE.md` de projet (L705, −5,3 k jetons au premier tour mesurés le 12-11 avant L936) ; défaut `false`. Depuis L936, le `CLAUDE.md` des dossiers au-dessus est déjà exclu par `run.session.parentClaudeMd` ; la sécurité d'un run tient à `orchestrate.prodAccess`, pas à ce fichier. |
 | `run.session` | Garder du socle ce qu'un projet utilise (CLAUDE.md parent, agents, skills, serveurs MCP, outils), le reste étant coupé par défaut : −45 k jetons au premier appel (L936), puis skills, serveurs MCP et outils hors des sept de base (L1312). |
+| `run.privateContract` | Un dépôt partagé ne doit pas publier la demande du lead ni sa consigne commune avec le contrat du lot (L1322, demande du compte pro du 30-12) ; défaut `false`. |
 | `run.memoryMax` | Plafond mémoire de chaque session et de chaque commande de porte (rejeu compris), sans swap, par `systemd-run --user --scope` (L1056) ; défaut min(`8G`, `50%`), `false` : aucun. Sans systemd utilisateur (macOS), le run dit que le plafond n'est pas appliqué. |
 | `--purger`, `run.purgeAfterDays` | Le dossier des runs grossit sans fin (51 dossiers de captures, 174 états le 17-11) : retirer les fichiers des runs finis depuis N jours, jamais ceux d'un run qui se reprend ou dont le worktree est gardé ; `--dry-run` pour lister d'abord (L767). |
 | `--sans-maquette` | Retirer l'étape maquette d'un lot d'écran neuf (L875) : le bras témoin de sa mesure au banc, ou un écran dont la maquette a déjà été validée hors du run. |

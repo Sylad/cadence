@@ -21,7 +21,7 @@ function projet(yaml: string): { dir: string; file: string } {
 describe('run.regenerate de cadence.yaml (L781)', () => {
   it('lit la liste { command, dir } ; dir absent = racine ; sans la clé : rien', () => {
     expect(lireRegeneration(undefined, 'f')).toEqual([]);
-    expect(lireRegeneration({ purgeAfterDays: 3, worktreeOutside: true }, 'f')).toEqual([]);
+    expect(lireRegeneration({ purgeAfterDays: 3, worktreeOutside: true, privateContract: true }, 'f')).toEqual([]);
     expect(lireRegeneration({ regenerate: [{ command: ' npm run news ', dir: 'frontend/' }, { command: 'npm run plan' }] }, 'f'))
       .toEqual([{ command: 'npm run news', dir: 'frontend' }, { command: 'npm run plan', dir: '.' }]);
     const p = projet('run:\n  purgeAfterDays: 14\n  regenerate:\n    - { command: npm run news, dir: frontend }\n');
@@ -32,7 +32,8 @@ describe('run.regenerate de cadence.yaml (L781)', () => {
   it('une forme mal formée est refusée pareil par validateConfig et cadence run, en nommant la clé', () => {
     for (const [yaml, raison] of [
       ['run: abc\n', 'run doit être un objet'],
-      ['run:\n  regenerat: []\n', 'run.regenerat inconnu (attendu : purgeAfterDays, worktreeOutside, regenerate, fastGate, union, links, escalationCostCap, memoryMax, loop, session)'],
+      ['run:\n  regenerat: []\n', 'run.regenerat inconnu (attendu : purgeAfterDays, worktreeOutside, regenerate, fastGate, union, links, escalationCostCap, memoryMax, loop, privateContract, session)'],
+      ['run:\n  privateContract: "oui"\n', 'run.privateContract : true ou false attendu (reçu « oui »)'], // L1322
       ['run:\n  links: docs/refdocs\n', 'run.links : liste de dossiers relatifs au dépôt attendue (docs/refdocs)'], // L1116
       ['run:\n  regenerate: npm run news\n', 'run.regenerate : liste non vide de { command, dir } attendue'],
       ['run:\n  regenerate: []\n', 'run.regenerate : liste non vide de { command, dir } attendue'],

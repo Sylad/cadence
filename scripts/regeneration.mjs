@@ -6,8 +6,8 @@
 import { totalmem } from 'node:os'; // le défaut de run.memoryMax suit la mémoire de la machine
 import { verifierOutils } from './chargement-session.mjs';
 
-const FORME = 'run: { purgeAfterDays: <jours>, worktreeOutside: <true|false>, regenerate: [{ command: <commande>, dir: <dossier du dépôt> }], fastGate: <true|{ command, dir, full }>, union: [<motif de chemin>], links: [<dossier non suivi>], escalationCostCap: <dollars|false>, memoryMax: <taille|false>, loop: <true|false|{ passes: <1|2>, deliver: <true|false> }>, session: { parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers, keepTools, bashOutputMax, compactWindow, freshFix } }';
-const CLES_RUN = ['purgeAfterDays', 'worktreeOutside', 'regenerate', 'fastGate', 'union', 'links', 'escalationCostCap', 'memoryMax', 'loop', 'session']; // loop : ici, lue par v2/src/run/boucle.ts ; les clés de run: lues ailleurs : v2/src/run/purger.ts, v2/src/socle.ts ; fastGate : scripts/porte-rapide.mjs ; session : ici, lue par v2/src/socle.ts ; union : ici, lue par v2/src/run/union.ts ; links : ici, lue par scripts/copie-run.mjs ; escalationCostCap : ici, lue par v2/src/run/plafond.ts ; memoryMax : ici, lue par scripts/plafond-memoire.mjs
+const FORME = 'run: { purgeAfterDays: <jours>, worktreeOutside: <true|false>, regenerate: [{ command: <commande>, dir: <dossier du dépôt> }], fastGate: <true|{ command, dir, full }>, union: [<motif de chemin>], links: [<dossier non suivi>], escalationCostCap: <dollars|false>, memoryMax: <taille|false>, loop: <true|false|{ passes: <1|2>, deliver: <true|false> }>, privateContract: <true|false>, session: { parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers, keepTools, bashOutputMax, compactWindow, freshFix } }';
+const CLES_RUN = ['purgeAfterDays', 'worktreeOutside', 'regenerate', 'fastGate', 'union', 'links', 'escalationCostCap', 'memoryMax', 'loop', 'privateContract', 'session']; // privateContract : ici, lue par scripts/contrat-prive.mjs ; loop : ici, lue par v2/src/run/boucle.ts ; les clés de run: lues ailleurs : v2/src/run/purger.ts, v2/src/socle.ts ; fastGate : scripts/porte-rapide.mjs ; session : ici, lue par v2/src/socle.ts ; union : ici, lue par v2/src/run/union.ts ; links : ici, lue par scripts/copie-run.mjs ; escalationCostCap : ici, lue par v2/src/run/plafond.ts ; memoryMax : ici, lue par scripts/plafond-memoire.mjs
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const texte = (v) => typeof v === 'string' && v.trim() !== '';
 
@@ -35,6 +35,7 @@ export function lireRegeneration(valeur, fichier) {
     plafondRun(valeur.escalationCostCap);
     memoireRun(valeur.memoryMax);
     boucleRun(valeur.loop);
+    contratPriveRun(valeur.privateContract);
     const r = valeur.regenerate;
     if (r == null) return [];
     if (!Array.isArray(r) || r.length === 0) throw new Error('run.regenerate : liste non vide de { command, dir } attendue');
@@ -245,6 +246,23 @@ export function lireBoucle(valeur, fichier) {
   try {
     if (valeur != null && !estObjet(valeur)) throw new Error(`run doit être un objet ${FORME}`);
     return boucleRun(valeur?.loop);
+  } catch (e) {
+    throw new Error(`${fichier} : ${e.message}`);
+  }
+}
+
+// L1322 : le contrat du lot commité sans la demande ni ses citations, pour un dépôt partagé (scripts/contrat-prive.mjs). Défaut false.
+function contratPriveRun(v) {
+  if (v == null) return false;
+  if (typeof v !== 'boolean') throw new Error(`run.privateContract : true ou false attendu (reçu « ${String(v)} »)`);
+  return v;
+}
+
+/** `valeur` : ce que le YAML donne sous `run:`. Rend `run.privateContract` (false sans la clé) ; une forme mal formée lève une Error `fichier : …`. */
+export function lireContratPrive(valeur, fichier) {
+  try {
+    if (valeur != null && !estObjet(valeur)) throw new Error(`run doit être un objet ${FORME}`);
+    return contratPriveRun(valeur?.privateContract);
   } catch (e) {
     throw new Error(`${fichier} : ${e.message}`);
   }

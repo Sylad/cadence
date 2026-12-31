@@ -16,3 +16,5 @@ export const PASSES_BOUCLE_MAX: number;
 export function lireBoucle(valeur: unknown, fichier: string): BoucleRun | null;
 /** L1116 : `run.links`, les dossiers non suivis de l'arbre principal liés (lien symbolique) dans le worktree d'un run. */
 export function lireLiens(valeur: unknown, fichier: string): string[];
+/** L1322 : `run.privateContract`, le contrat du lot commité sans la demande ni ses citations ; false sans la clé. */
+export function lireContratPrive(valeur: unknown, fichier: string): boolean;

@@ -47,12 +47,18 @@ function brancheDue(e) {
   return r.status === 0 && !r.stdout.trim() ? null : e.branche;
 }
 
+/** Comment reprendre `branche` dans un run neuf (L1328). En --squash : le rebase avant la porte aplatirait un commit de fusion et rouvrirait les conflits que
+ * la session vient de résoudre (sur un lot sous contrat, celui du contrat). Le message que git prépare met tout en retrait : une déclaration L1083 s'y perd (la clé est
+ * celle de CLE_DECLARATION, écrite ici pour ne pas charger yaml ; le test les compare). */
+const commentReprendre = (branche) => `git merge --squash ${branche}, puis un commit qui recopie, sans retrait, les lignes « Sous-taches-faites: … » de ses commits`;
+
 /** La commande d'un run neuf sur la même demande, sur une ligne et collable telle quelle : la demande, parfois longue, est relue dans l'état du run.
- * Le run neuf part de la cible : son brief nomme la branche du travail déjà fait, à reprendre d'abord, en --squash : le rebase avant la porte aplatirait
- * un commit de fusion et rouvrirait les conflits que la session vient de résoudre (L1328 ; sur un lot sous contrat, le contrat l'est toujours). */
+ * Le run neuf part de la cible : son brief nomme la branche du travail déjà fait, à reprendre d'abord. Cette demande sera relue à son tour si
+ * le run neuf est perdu : les branches s'y ajoutent, et la dernière porte d'ordinaire le travail des précédentes. */
 function commandeNeuve(e, texte, pieces) {
   const branche = brancheDue(e);
-  const deja = branche ? [cite(`Le travail déjà fait est sur la branche ${branche} : reprends-le d'abord (git merge --squash ${branche}, puis commite).`)] : [];
+  const deja = branche ? [cite(`Le travail déjà fait est sur la branche ${branche} : reprends-le d'abord (${commentReprendre(branche)}). `
+    + 'Une autre branche nommée avant elle n\'est à reprendre que si son travail n\'y est pas.')] : [];
   const demande = `"$(node -p 'JSON.parse(fs.readFileSync(process.argv[1], "utf8")).demande' ${cite(e.fichier)})"`;
   // Une référence du dépôt est notée dans l'ancien worktree (aiguillage) : son double dans le dépôt, jamais une version qui part avec ce worktree
   const auDepot = (p) => (p.startsWith(`${e.worktree}/`) ? join(e.repo, relative(e.worktree, p)) : p);
@@ -73,7 +79,7 @@ export function refusDisparu(e, o) {
   if (!quoi) return;
   const branche = brancheDue(e);
   throw Object.assign(new Error(`cadence run : ${e.id} ne peut pas être repris, ${quoi} ; rien n'est modifié ; lance un run neuf${e.registre === 'humaine'
-    ? ` (ton texte n'y est pas : --demande-humaine inscrit la demande mot pour mot ; mets-le dans une pièce${branche ? `, avec « git merge --squash ${branche} », puis un commit, pour reprendre le travail déjà fait` : ''})` : ''} : `
+    ? ` (ton texte n'y est pas : --demande-humaine inscrit la demande mot pour mot ; mets-le dans une pièce${branche ? `, avec « ${commentReprendre(branche)} » pour reprendre le travail déjà fait` : ''})` : ''} : `
     + commandeNeuve(e, o.texte, o.pieces ?? [])), { codeSortie: CODE_REPRISE_IMPOSSIBLE });
 }
 

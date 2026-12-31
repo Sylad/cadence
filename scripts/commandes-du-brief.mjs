@@ -57,7 +57,7 @@ export function lotAFiches(repo, lot) {
 /**
  * Le paragraphe du brief (`texte`, vide quand ni la demande, ni le dépôt, ni le lot du plan n'ont de fiches) et s'il nomme `cadence spec check` (`nommeSpec`).
  * `{ valeur, sansMaquette }` : la clé `porte:` du cadence.yaml du worktree du run, déjà lue (clePorte), et `sansMaquette` (le bras témoin) ; `lot` : le lot
- * du plan du run, s'il en a un ; `plan` : l'arbre où lire ce lot pour l'analyse (l'arbre principal, comme aiguiller ; sinon `repo`). Suivi du paragraphe sur
+ * du plan du run, s'il en a un ; `plan` : l'arbre où lire ce lot, pour tout le paragraphe (l'arbre principal, comme aiguiller, L1291 : `raf add` ne commite pas ; sinon `repo`). Suivi du paragraphe sur
  * `cadence analyse` (consigneAnalyse) ; `analyse` : le brief la nomme ; `pieces` : celles du run, docs/analyse.md ajoutée quand la demande ou le lot la cite sans
  * en donner la commande exacte (L1276).
  * L'étape maquette d'un écran neuf active (L875, etapeMaquette de scripts/maquette-du-run.mjs) : sa consigne interdit fiche et tests scellés pour le lot,
@@ -67,8 +67,8 @@ export function commandesNommees(repo, { valeur, sansMaquette, plan = repo } = {
   const a = consigneAnalyse(plan, demande, lot, analyseDeclaree(repo));
   const analyse = { analyse: a.nomme, pieces: a.piece && !pieces.includes(a.piece) ? [...pieces, a.piece] : pieces };
   const porteRapide = testsTouchesDuBrief(repo);
-  const spec = etapeMaquette(repo, lot, sansMaquette) ? verificationsMaquette(valeur, porteRapide)
-    : verificationsSpec(repo, valeur, { demande, lot, porteRapide });
+  const spec = etapeMaquette(plan, lot, sansMaquette) ? verificationsMaquette(valeur, porteRapide)
+    : verificationsSpec(repo, valeur, { demande, lot, porteRapide, plan });
   return { texte: `${spec.texte}${a.texte}${consigneCorrection(pieces)}`, nommeSpec: spec.nommeSpec, porteRapide, ...analyse };
 }
 /**
@@ -96,9 +96,9 @@ function verificationsMaquette(porte, porteRapide) {
   const lignes = lignesPorte(porte ?? {}, porteRapide);
   return { texte: lignes.length ? `${[`${TETE_VERIFICATIONS}.`, ...lignes].join('\n')}\n\n` : '', nommeSpec: false };
 }
-function verificationsSpec(repo, porte, { demande, lot, porteRapide }) {
+function verificationsSpec(repo, porte, { demande, lot, porteRapide, plan }) {
   const o = porte ?? {}, dir = dossierSpecs(o), n = fichesPresentes(repo, dir);
-  if (!n && !demandeToucheFiches(demande) && !lotAFiches(repo, lot)) return { texte: '', nommeSpec: false };
+  if (!n && !demandeToucheFiches(demande) && !lotAFiches(plan, lot)) return { texte: '', nommeSpec: false };
   const lignes = [
     `- Fiches d'écran (\`${dir}/<écran>/fiche.yaml\`, ${n ? `${n} dans le dépôt` : 'aucune encore'}) : \`cadence spec check <fiche.yaml>\`, une fiche par appel ; `
     + 'code 0 et son résumé quand elle est valide, sinon une ligne « ✗ … » par écart et code 1. '

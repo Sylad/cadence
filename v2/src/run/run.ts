@@ -479,7 +479,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   const { aig, chargement } = ouDefaire(() => ({
     chargement: chargementDuRun(worktree, repo), aig: aiguiller(a.demande, worktree, pieces, a.complet, { lot: a.lot, principal: repo }),
   }), () => retirerRun({ repo, worktree, branche: `cadence/run-${id}` } as Etat)); // L1235, L1312 : refus tardif, rien ne reste
-  const visible = lotVisible(worktree, a.lot), porte = commandesDeCadenceYaml(worktree, cible); // visible: true ou screen ; L1135 : les outils de porte
+  const visible = lotVisible(repo, a.lot), porte = commandesDeCadenceYaml(worktree, cible); // visible: true ou screen, au plan de l'arbre principal (L1291) ; L1135 : les outils de porte
   const e: Etat = { id, repo, branche: `cadence/run-${id}`, cible, base: git(worktree, 'rev-parse', 'HEAD'), worktree, fichier: join(runs, `${basename(repo)}-${id}.json`),
     chargement, demande: a.demande, depot: depotPrincipal(repo), cout_usd: 0, ...champsContrat(contrat), // L1140 : un run lancé depuis un worktree compte pour le dépôt principal
     ...lecture(aig.mode, aig.pieces.map((p) => chemin(worktree, p))), taille: a.taille ?? 'fonction', modele, acces_cluster: cfg(worktree).o.prodAccess === true, registre: a.registre, ...(a.lot ? { lot: a.lot } : {}),

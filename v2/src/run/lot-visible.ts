@@ -9,7 +9,7 @@ import { ecransTouches, poserEtape } from '../../../scripts/maquette-validee.mjs
 export type { Maquette };
 type Dire = (l: string) => void;
 /** Ce que ce module lit et écrit de l'état du run (Etat, run.ts). */
-interface EtatLot { id: string; worktree: string; lot?: string; lot_visible?: boolean; nouveautes?: { entrees: string[] | null; manquante: boolean };
+interface EtatLot { id: string; repo: string; worktree: string; lot?: string; lot_visible?: boolean; nouveautes?: { entrees: string[] | null; manquante: boolean };
   maquette?: Maquette; ecrans?: string[]; fichier: string; cible: string; etat: string; detail: string }
 
 /** Les entrées Nouveautés qui citent le lot visible, lues au commit du run ; « manquante » ne bloque pas l'intégration, la fin du run le dit. */
@@ -21,12 +21,12 @@ export function noterNouveautes(e: EtatLot): void {
 
 /**
  * Les paragraphes du brief pour un lot visible : la maquette d'abord quand il ajoute un écran (sauf pour le bras témoin ; l'étape est alors posée
- * dans l'état), puis l'entrée Nouveautés. `regenere` : le projet déclare run.regenerate (lu seulement pour un lot visible).
+ * dans l'état), puis l'entrée Nouveautés. Le plan se lit dans l'arbre principal (`e.repo`), commité ou non, comme tout lecteur du plan du run (L1291). `regenere` : le projet déclare run.regenerate (lu seulement pour un lot visible).
  */
 export function consignesLotVisible(e: EtatLot, o: { sansMaquette?: boolean; maintenant?: () => Date; regenere: () => boolean; out: Dire }): string {
   if (!e.lot || !e.lot_visible) return '';
   const quand = (o.maintenant ?? (() => new Date()))();
-  const ecran = etapeMaquette(e.worktree, e.lot, o.sansMaquette) ? poserEtape(e, e.lot, quand, o.out) : '';
+  const ecran = etapeMaquette(e.repo, e.lot, o.sansMaquette) ? poserEtape(e, e.lot, quand, o.out) : '';
   return `${ecran}${consigneNouveautes(e.lot, { maintenant: quand, regenere: o.regenere() })}`;
 }
 

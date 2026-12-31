@@ -172,7 +172,7 @@ describe('L1139 — les commandes conseillées partent du dossier où cadence ru
   it.each([['présent', false], ['retiré', true]])('la question d\'un run, worktree %s : la commande jouée telle quelle mène au dossier du run', (_, retire) => {
     if (retire) git(depot, 'worktree', 'remove', '--force', worktree);
     const run = runDeEtat({ ...L1126, repo: worktree, depot, etat: 'attente', detail: 'Quelle couleur ?' }, { vivant: true, processus: true, dernier: L1126.debut, maintenant: NOW, bloqueApresMin: 1e9, machine: 'portable' });
-    const [l] = questionsEnAttente([run!], null, parent);
+    const [l] = questionsEnAttente([run!], null, parent, [depot]).ouvertes;
     expect(l).toMatch(/^question cadence:L1126\/t2 /);
     const avant = / — (.*) && cadence run --reponse \S+ "…"$/.exec(l!)![1]!;
     expect(execFileSync('sh', ['-c', `${avant} && git rev-parse --show-toplevel`], { cwd: parent, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim().split('\n').at(-1)).toBe(worktree);

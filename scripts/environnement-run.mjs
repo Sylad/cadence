@@ -101,7 +101,7 @@ export function perimeALaReprise(e, out, texte, env = process.env, { fond = fals
   // (L1135) ne servent que si elle ne se lit pas
   const commandes = commandesRelues(e.worktree, e.cible), porte = commandes ? { commandes } : { noms: e.outils_absents ?? [] };
   const outils = outilsDuRun(e, { ...porte, env, qui, out, suite: 'session reprise' });
-  const p = outils.length ? outils : remettreANiveau({ qui, racine: e.worktree, env, out, par: 'la reprise du run', nodeDAbord: true }).problemes;
+  const p = outils.length ? outils : remettreANiveau({ qui, racine: e.worktree, principal: e.repo, env, out, par: 'la reprise du run', nodeDAbord: true }).problemes; // L1239, comme la porte
   if (!p.length) { delete e.perime; delete e.outils_absents; return null; }
   const problemes = lignesPerime(qui, p).slice(1, -1);
   if (p.some((x) => x.interrompu)) return interrompuALaReprise(e, qui, p, commandeReprise(e.id, texte, fond, pieces)); // revue du 10-12 : Ctrl-C n'est pas un faux positif

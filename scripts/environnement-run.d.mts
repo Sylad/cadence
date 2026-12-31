@@ -31,7 +31,7 @@ export const REPRENABLES: string[];
 /** Revue du 11-12 : le geste d'un run arrêté sans session (que --reponse refuse), null s'il se reprend ; `mort` : aucun processus ne le tient. */
 export function gesteSansSession(e: AvecPerimeAuLancement & { id: string }, mort: boolean): string | null;
 export function listePerimeAuLancement(e: AvecPerimeAuLancement & { etat: string }): string | null;
-export function perimeALaReprise(e: AvecPerimeAuLancement & { id: string; worktree: string; cible?: string; etat: string }, out: (l: string) => void, texte: string, env?: Env, suite?: { fond?: boolean; pieces?: string[] }): string | null;
+export function perimeALaReprise(e: AvecPerimeAuLancement & { id: string; worktree: string; repo?: string; cible?: string; etat: string },out: (l: string) => void, texte: string, env?: Env, suite?: { fond?: boolean; pieces?: string[] }): string | null;
 /** L1061 : la commande d'une reprise, réponse entre apostrophes pour le shell, --piece (L1307) et --fond gardés. */
 export function commandeReprise(id: string, texte: string, fond?: boolean, pieces?: string[]): string;
 /** Revue du 11-12 : l'état vu par --clore sous le verrou du run ; `p` null : le verrou est à --clore, « en-cours » est interrompu. */

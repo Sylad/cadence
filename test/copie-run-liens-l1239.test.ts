@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { copierDeps } from '../scripts/copie-run.mjs';
 import { ecartsLockfile } from '../scripts/ecarts-lockfile.mjs';
 import { remettreANiveau } from '../scripts/environnement-porte.mjs';
-import { perimeDuRun } from '../scripts/environnement-run.mjs';
+import { perimeALaReprise, perimeDuRun } from '../scripts/environnement-run.mjs';
 import { envNpm } from './env-npm.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
@@ -139,6 +139,45 @@ describe('L1239 : la vérification de l\'environnement du run accepte ce lien, e
     session(wt);
     expect(perimeDuRun({ id: 'r1', repo, worktree: wt }, () => {}, envNpm())).toBeNull();
     expect(realpathSync(join(wt, 'node_modules', 'voisin'))).toBe(voisin);
+  });
+
+  // Le geste que la porte conseille (npm ci dans le worktree) repose le lien mort : la reprise doit le refaire elle-même.
+  it.each([
+    ['npm ci', ['ci']],
+    ['npm install d\'un paquet', ['install', './neuf']],
+  ])('%s par la session : la porte passe, et --reponse aussi après le même geste', (_, geste) => {
+    const { repo, wt, voisin } = projet();
+    copierDeps(repo, wt);
+    ecrire(join(wt, 'neuf'), { name: 'neuf' });
+    const jouer = () => { npm(wt, ...geste, '--offline', '--no-audit', '--no-fund'); expect(existsSync(join(wt, 'node_modules', 'voisin'))).toBe(false); };
+    const vivant = () => expect(realpathSync(join(wt, 'node_modules', 'voisin'))).toBe(voisin);
+    jouer();
+    expect(perimeDuRun({ id: 'r1', repo, worktree: wt }, () => {}, envNpm())).toBeNull();
+    vivant();
+    jouer();
+    const e = { id: 'r1', repo, worktree: wt, etat: 'environnement-perime' };
+    expect(perimeALaReprise(e, () => {}, 'ok', envNpm())).toBeNull();
+    vivant();
+  });
+
+  // Son propre voisin : le même qu'à la racine serait trouvé par Node au-dessus, et le lien mort du sous-dossier ne se verrait pas.
+  it('un projet en sous-dossier : la cible vivante vient du même sous-dossier de l\'arbre principal, à la porte et à la reprise', () => {
+    const { repo, wt, voisin } = projet(), front = join(repo, 'front'), copie = join(wt, 'front'), outil = join(voisin, '..', 'outil');
+    ecrire(outil, { name: 'outil' });
+    ecrire(front, { name: 'front', dependencies: { outil: 'file:../../outil' } });
+    npm(front, 'install', '--workspaces=false', '--offline', '--no-audit', '--no-fund');
+    ecrire(copie, { name: 'front', dependencies: { outil: 'file:../../outil' } });
+    cpSync(join(front, 'package-lock.json'), join(copie, 'package-lock.json'));
+    copierDeps(repo, wt);
+    for (const controle of [
+      () => perimeDuRun({ id: 'r1', repo, worktree: wt }, () => {}, envNpm()),
+      () => perimeALaReprise({ id: 'r1', repo, worktree: wt, etat: 'environnement-perime' }, () => {}, 'ok', envNpm()),
+    ]) {
+      npm(copie, 'ci', '--workspaces=false', '--offline', '--no-audit', '--no-fund');
+      expect(existsSync(join(copie, 'node_modules', 'outil'))).toBe(false);
+      expect(controle()).toBeNull();
+      expect(realpathSync(join(copie, 'node_modules', 'outil'))).toBe(outil);
+    }
   });
 
   it('porte du run, npm ci en échec : la remise à niveau nomme le worktree, pas l\'arbre principal au verrou différent', () => {

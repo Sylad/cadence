@@ -1,5 +1,4 @@
 # Connaissances du projet
-- `budget-geste-nominal-l1268.test.ts` rejoue tout `budget.test.ts` avec un budget, une version ou un plan avancés ; un cas ajouté à ce dernier doit rester vrai après une publication. (L1312, 2026-12-31)
 - Git partage la copie privée des contrats entre les worktrees du même clone via `--git-common-dir`. (L1322, 2026-12-31)
 - un `TMPDIR` sous le dépôt fait reconnaître le dépôt parent au test « sans git » de L1307. `GIT_CEILING_DIRECTORIES="$TMPDIR"` rétablit son isolation. (L1328, 2026-12-31)
 - `git revert` s'arrête sur un commit vide de la plage (`nothing to commit`), donc `annuler` (moteur-integration.ts) ne retire alors aucun commit du lot. (L1328, 2026-12-31)
@@ -42,3 +41,4 @@
 - `garderLiensVivants` renvoie aussi les cibles optionnelles que `ecartsLockfile` écarte après un `npm ci` réussi. (L1355, 2026-12-31)
 - Au premier service, `checkLotsDone` examine uniquement le commit demandé, même si plusieurs commits du lot le précèdent. (L1358, 2026-12-31)
 - `readRunStates` date la fin d’un run non clos par la dernière modification du fichier d’état, même si celui-ci contient déjà `fin`. (L1304, 2026-12-31)
+- `test/fournee-tirage-l1346.test.ts` et `v2/test/run-fournee-l1346.test.ts` lancent le `bin/` du dépôt. Sans `dist/`, écrit par `npm run prepare` et non par `npm run build`, ils sont rouges avec « plan illisible : Node.js v… ». (L1346, 2026-12-31)

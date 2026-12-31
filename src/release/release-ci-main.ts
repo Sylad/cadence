@@ -13,7 +13,7 @@ import { ecartDeCode } from '../../scripts/contenu-code.mjs';
 /** `gh` joué dans le dépôt (src/gh.ts), ou celui d'un test ; `plan` : le chemin du plan dans le dépôt, null sans plan. */
 export interface GardeCI { gh: (args: string[]) => string; plan: () => string | null }
 
-interface Run {
+export interface Run {
   headSha: string; headBranch: string; status: string; conclusion: string; createdAt: string; startedAt?: string; databaseId: number; attempt?: number;
 }
 interface Constat { etat: 'verte' | 'rouge' | 'en cours' | 'annulée' | 'absente'; sha: string; run?: Run; douteux?: boolean }
@@ -44,14 +44,14 @@ function partAuPush(doc: unknown, branche: string): boolean {
   return liste(push.branches).reduce((ok, m) => (m.startsWith('!') ? ok && !motif(m.slice(1)).test(branche) : ok || motif(m).test(branche)), false);
 }
 
-/** Les workflows du commit HEAD (pas de l'arbre de travail) qui partent au push de `branche`, par nom de fichier. */
-export function workflowsDeBranche(root: string, branche: string): string[] {
-  const lus = tryGit(root, ['ls-tree', '--name-only', 'HEAD', `${DOSSIER}/`]);
-  if (lus === null) throw new RafError(`release : HEAD illisible (git ls-tree en échec) ; ${VOIR_GIT}`); // une panne ne dit pas « aucun workflow »
+/** Les workflows du commit `ref` (HEAD par défaut, jamais l'arbre de travail) qui partent au push de `branche`, par nom de fichier. */
+export function workflowsDeBranche(root: string, branche: string, ref = 'HEAD'): string[] {
+  const lus = tryGit(root, ['ls-tree', '--name-only', ref, `${DOSSIER}/`]);
+  if (lus === null) throw new RafError(`release : ${ref} illisible (git ls-tree en échec) ; ${VOIR_GIT}`); // une panne ne dit pas « aucun workflow »
   const noms = lus.split('\n').filter((f) => /\.ya?ml$/.test(f));
   return noms.filter((f) => {
     try {
-      return partAuPush(parse(fileAt(root, 'HEAD', f) ?? ''), branche);
+      return partAuPush(parse(fileAt(root, ref, f) ?? ''), branche);
     } catch (e) {
       throw new RafError(`release : ${f} illisible : ${(e as Error).message.split('\n')[0]} ; corriger ce fichier et le commiter, puis relancer la release`);
     }
@@ -59,7 +59,7 @@ export function workflowsDeBranche(root: string, branche: string): string[] {
 }
 
 /** La branche principale du dépôt distant (origin/HEAD) ; sans elle main, ou master quand lui seul existe. */
-function principale(root: string): string {
+export function principale(root: string): string {
   const tete = tryGit(root, ['symbolic-ref', '-q', '--short', 'refs/remotes/origin/HEAD']);
   if (tete) return tete.replace(/^origin\//, '');
   const existe = (b: string) => ['heads', 'remotes/origin'].some((r) => tryGit(root, ['rev-parse', '-q', '--verify', `refs/${r}/${b}`]) !== null);
@@ -70,23 +70,23 @@ function principale(root: string): string {
  * Les workflows exigés, chacun avec la branche dont on lit les runs : ceux de la branche courante sur elle, et ceux de la branche principale sur elle,
  * même joués par les deux (un vert de diag/x ne dit rien du run de main). Sans les seconds, une release lancée depuis une branche passerait à côté.
  */
-function exiges(root: string): { courante: string; liste: { f: string; b: string }[] } {
+export function exiges(root: string, ref = 'HEAD'): { courante: string; liste: { f: string; b: string }[] } {
   const tronc = principale(root);
   const courante = tryGit(root, ['symbolic-ref', '-q', '--short', 'HEAD']) || tronc; // HEAD détachée : la branche principale
-  const sur = (b: string) => workflowsDeBranche(root, b).map((f) => ({ f, b }));
+  const sur = (b: string) => workflowsDeBranche(root, b, ref).map((f) => ({ f, b }));
   return { courante, liste: [...sur(courante), ...(courante === tronc ? [] : sur(tronc))] };
 }
 
-/** HEAD, puis ses premiers parents tant que leur contenu de code est celui de HEAD. */
-function memesCodes(root: string, plan: string | undefined): string[] {
-  const shas = (tryGit(root, ['rev-list', '--first-parent', `--max-count=${LIMITE}`, 'HEAD']) ?? '').split('\n').filter(Boolean);
-  if (!shas.length) throw new RafError(`release : HEAD illisible (git rev-list en échec) ; ${VOIR_GIT}`);
+/** `ref` (HEAD par défaut), puis ses premiers parents tant que leur contenu de code est le sien. */
+export function memesCodes(root: string, plan: string | undefined, ref = 'HEAD'): string[] {
+  const shas = (tryGit(root, ['rev-list', '--first-parent', `--max-count=${LIMITE}`, ref]) ?? '').split('\n').filter(Boolean);
+  if (!shas.length) throw new RafError(`release : ${ref} illisible (git rev-list en échec) ; ${VOIR_GIT}`);
   const fin = shas.findIndex((s, i) => i > 0 && ecartDeCode(root, s, shas[0]!, plan) !== null);
   return fin < 0 ? shas : shas.slice(0, fin);
 }
 
 /** Une panne de gh, dite avec sa cause et ce qui la lève : l'installer quand il manque, l'accès sinon. */
-function injoignable(e: unknown): RafError {
+export function injoignable(e: unknown): RafError {
   const quoi = e instanceof GhAbsent ? 'installer gh, puis gh auth login' : 'vérifier l\'accès (gh auth status)';
   return new RafError(`CI injoignable ou illisible : ${(e as Error).message.split('\n')[0]} ; ${quoi}, puis relancer la release`);
 }
@@ -98,7 +98,7 @@ const tentative = (r: Run): string => ((r.startedAt ?? '') > r.createdAt ? r.sta
  * Les runs d'un workflow, par sha, le plus récent d'abord. Les filtres de l'API (`--branch`, `--commit`) rendent parfois 0 run alors qu'ils existent
  * (L1028) : on lit la branche, puis tout le workflow, puis le commit, et on filtre soi-même sur headSha et headBranch. Chaque liste n'est lue qu'une fois.
  */
-function lecteur(gh: GardeCI['gh'], fichier: string, branche: string): (sha: string) => Run[] {
+export function lecteur(gh: GardeCI['gh'], fichier: string, branche: string): (sha: string) => Run[] {
   const lues = new Map<string, Run[]>();
   const lire = (...filtre: string[]): Run[] => {
     const cle = filtre.join(' ');
@@ -130,7 +130,7 @@ const MUETTES = ['cancelled', 'skipped', 'neutral'];
  * L'état d'un commit : le dernier de ses runs qui conclut. Un run rejoué (attempt > 1) sans conclusion a pu être rouge avant : `douteux` ; plus
  * récent qu'un vert, il l'emporte sur lui.
  */
-function constatDe(sha: string, runs: Run[]): Constat {
+export function constatDe(sha: string, runs: Run[]): Constat {
   const fin = runs.findIndex((r) => r.status === 'completed' && !MUETTES.includes(r.conclusion));
   const conclu = runs[fin];
   const rejoue = runs.slice(0, fin < 0 ? runs.length : fin).find((r) => (r.attempt ?? 1) > 1);
@@ -141,7 +141,7 @@ function constatDe(sha: string, runs: Run[]): Constat {
 }
 
 /** Le commit le plus récent qui conclut (ou reste douteux) décide ; sans aucun, le premier état qui n'est pas une absence, sinon l'absence sur HEAD. */
-function constater(shas: string[], runsDe: (sha: string) => Run[]): Constat {
+export function constater(shas: string[], runsDe: (sha: string) => Run[]): Constat {
   let reste: Constat | undefined;
   for (const sha of shas) {
     const c = constatDe(sha, runsDe(sha));

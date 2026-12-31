@@ -15,6 +15,8 @@ porte:
   testReplay: npx vitest run --maxWorkers=$CADENCE_TEST_WORKERS {files}
   # Garde-fous de qualité (L462) : le cliquet (ESLint, sonarjs, knip, jscpd contre qualite-baseline.json) fait partie de la porte, après le typecheck ; un code mort, un doublon ou une complexité qui monte repart en correction (la longueur d'une ligne ou d'un fichier est seulement signalée, L1308), et la base du lot ne peut pas dépasser celle de main (--contre).
   build: npx tsc --noEmit && node scripts/qualite.mjs --contre main
+  # L1354 (D-154) : tests.yml joue chaque envoi de main ; le hook pre-push laisse donc partir main sans verdict de porte. La garde des lots relus reste entière.
+  push: ci
   # Porte sur la machine libre (L639, activée par L661) : Big-Blue d'abord, mini-blue en débordement quand une porte locale tient déjà la machine (docs/remote-gate.md).
   # L674 : jamais d'attente d'un créneau de mini-blue (créneau libre et file vide, sinon le tour local) ; mesure : 0 min d'attente de créneau, minutes de porte par lot < 27.
   # Mesure du 06-11 (vague 1805) : les portes locales tenaient 216,9 min sur 369,7 actives, 44 % des créneaux ; cible < 20 % sur la vague suivante.

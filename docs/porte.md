@@ -9,7 +9,8 @@ and played by cadence, never guessed. Three commands play it:
   [`run.fastGate`](config.md#fast-gate-during-a-run-runfastgate), only the touched tests, the full suite at the end);
 - [`cadence verify --gate --sha <sha>`](deliver.md#verify---gate-replay-the-projects-gate-at-a-sha-l348), the lead's
   re-verification of a sha (the `livreur` agent plays it before a push);
-- the `pre-push` hook that [`raf hook install`](raf.md) sets, which asks for a green verdict at the pushed sha.
+- the `pre-push` hook that [`raf hook install`](raf.md) sets, which asks for a green verdict at the pushed sha
+  (the main branch excepted under [`push: ci`](#the-main-branch-judged-by-its-ci-push-ci-l1354)).
 
 Since 3.0.0 (removal of the waves, L850-L856) the gate is what is left of `cadence orchestrate`: this page replaces the
 gate part of the old `orchestrate-gate.md`. The acceptance tests of a screen have their own page:
@@ -29,7 +30,7 @@ porte:
 ```
 
 The known keys are `test`, `build`, `testReplay`, `testRelated`, `worktreeDeps`, `worktreeFiles`, `gate` (where it is played),
-`accept` ([acceptation](acceptation.md)), `prodAccess` (`cadence run`), `verdict` (the pre-push of a read-only plan),
+`accept` ([acceptation](acceptation.md)), `prodAccess` (`cadence run`), `verdict` (the pre-push of a read-only plan), `push` (below),
 `spec` (`dir` of the screen sheets) and `continue` (`cadence suivant`). The reference, the old name `orchestrate:` and
 **`cadence migrate`**, which renames it and removes the keys that only served the waves, are in
 [config](config.md#the-gate-key-porte-formerly-orchestrate). A project still under `orchestrate:` has its gate refused
@@ -51,6 +52,21 @@ A project without `porte.test` is flagged by [`cadence lead tour`](lead.md#lead-
 porte.test n'est pas déclaré, ni cadence run ni verify --gate ne lanceront la suite · commande probable : npm test (à
 déclarer en porte.test)`. The probable command is read from the repository, never run (`npm test`, `pytest`,
 `mvn test`).
+
+## The main branch judged by its CI: `push: ci` (L1354)
+
+```yaml
+porte:
+  push: ci     # the only value; absent: every pushed branch needs its verdict
+```
+
+With this key the `pre-push` hook lets the main branch go to `origin` without a verdict of the gate, when a workflow of `.github/workflows`, read at the pushed
+sha, starts on every push of that branch (one filtered by `paths` does not count). Nothing else moves: a sha whose gate is **red** is still refused, another
+branch or another remote still needs its verdict, and the guard of the reviewed lots (`CADENCE_PUSH_UNREVIEWED`) is whole. When the key cannot apply, the refusal ends
+with « porte.push: ci sans effet : <reason> ». Another value refuses the gate and the push, never a gate lifted by a typo.
+
+The gate of a **version commit** plays its build alone when GitHub already played the suite green on the same code: see
+[who plays the full suite](releasing.md#who-plays-the-full-suite-and-when).
 
 ## What the gate does with a red
 

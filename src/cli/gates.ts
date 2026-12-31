@@ -12,7 +12,7 @@ import { derivedRefusal } from '../plan/derived-guard.js';
 import { isFixCommit, docsOkReason, staleDocCitations, touchesSource } from '../docsync/doc-follow.js';
 import { matchesHead, readCommits, stage, stagedFiles, syncIndexWithHead } from '../git.js';
 import { installHook, pendingCommitMessage, REFUSED } from '../hook/hook.js';
-import { gateRefusal, pushedBranchShas, UNGATED_ENV } from '../push/push-guard.js';
+import { gateRefusal, pushedBranchShas, UNGATED_ENV, type PorteCI } from '../push/push-guard.js';
 import { reviewRefusal, UNREVIEWED_ENV, type ReviewGuard } from '../push/push-review.js';
 import type { PlanSideRefs } from '../plan/plan-side.js';
 import { citedRefs } from '../plan/link.js';
@@ -222,7 +222,7 @@ function postCommit(load: (() => Plan) | null, newsDir: string, root: string, to
  * `raf hook pre-push` : quand le projet déclare une porte, refuse (code 3) un push dont le sha de tête n'a pas de verdict vert de `cadence verify --gate`
  * (`CADENCE_PUSH_UNGATED=1` passe outre, et le dit) ; un commit qui ne change que le plan reprend le verdict de son parent. Une porte refusée pour son
  * ancien nom `orchestrate:` (`PorteRefusee`) refuse le push d'une branche, verdict ou non, en nommant `cadence migrate` (même variable pour passer outre) ;
- * une autre config illisible laisse passer.
+ * une autre config illisible laisse passer. `porte.push: ci` (L1354) : la branche principale part sans verdict quand sa CI joue chaque envoi.
  * Puis refuse un push qui emporte un commit de lot sans verdict de revue postérieur (`reviewRefusal`, `CADENCE_PUSH_UNREVIEWED=1` passe outre) ; une panne
  * de cette garde laisse passer le push, en le disant.
  */
@@ -234,6 +234,12 @@ interface PrePushArgs {
   configPath: string;
   planFile: string;
   review: Omit<ReviewGuard, 'plan' | 'verdictCommand'> & { load: (() => Plan) | null };
+}
+
+/** La porte que le projet déclare : aucune (faux), exigée (vrai), ou remplacée sur la branche principale par sa CI (`porte.push: ci`, L1354). */
+function porteAuPush(config: ReturnType<typeof readPorteConfig> | null, remoteName: string | undefined): boolean | PorteCI {
+  if (!config?.test && !config?.build) return false;
+  return config.push === 'ci' ? { remote: remoteName || undefined } : true;
 }
 
 function prePush(io: Io, { root, remoteName, configPath, planFile, review }: PrePushArgs): number {
@@ -254,7 +260,7 @@ function prePush(io: Io, { root, remoteName, configPath, planFile, review }: Pre
   const side = gateSide(config, { planFile, config: relative(root, configPath) });
   const refusal = refusee
     ? (pushedBranchShas(input).length ? `push refusé — ${refusee} ; ${UNGATED_ENV}=1 git push … pour passer outre` : null)
-    : gateRefusal(root, Boolean(config?.test || config?.build), input, planFile, side);
+    : gateRefusal(root, porteAuPush(config, remoteName), input, planFile, side);
   const gated = overridable(io, refusal, UNGATED_ENV);
   if (gated) return gated;
   if (!review.load) return 0;

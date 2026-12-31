@@ -80,6 +80,8 @@ export interface PorteConfig {
    * lanceurs (front Vitest, back Jest) : chacune ne prend que les fichiers listés sous sa racine (le dossier de son `cd <dossier> &&` initial, sinon le dépôt).
    */
   accept?: string | string[];
+  /** `push: ci` (L1354) : le pre-push laisse partir la branche principale sans verdict de porte quand un workflow est joué à chacun de ses envois. */
+  push?: 'ci';
   /** Les sessions de `cadence run` ont accès à la production ? Défaut : non, elles partent sans kubeconfig (`KUBECONFIG=/dev/null`) ni jeton de prod. */
   prodAccess: boolean;
   /**
@@ -153,6 +155,13 @@ export function readPorteConfig(file: string, nom = file): PorteConfig {
   return config;
 }
 
+/** La clé `porte.push`. PorteRefusee, pas `bad` : le pre-push laisse passer une config illisible, une faute dans cette clé lèverait la porte en silence. */
+function readPush(v: unknown, file: string): Pick<PorteConfig, 'push'> {
+  if (v == null) return {};
+  if (v !== 'ci') throw new PorteRefusee(file, `porte.push : ${JSON.stringify(v)} inconnu (ci, ou la clé absente)`);
+  return { push: v };
+}
+
 /**
  * La porte résolue de `file`, comme readPorteConfig, sans rien dire. `ancienNom` : lue aussi sous `orchestrate:` seule — `cadence migrate` compare
  * celle d'avant sa réécriture et celle d'après (src/migrate/migrate-verdict.ts).
@@ -180,6 +189,7 @@ export function resolvePorte(file: string, ancienNom?: boolean): PorteConfig {
   if (o.worktreeDeps != null) config.worktreeDeps = relativePaths(o.worktreeDeps, 'worktreeDeps', bad, bad('worktreeDeps : liste de chemins relatifs au dépôt, sans « .. » (node_modules, .venv…)'));
   if (o.worktreeFiles != null) config.worktreeFiles = relativePaths(o.worktreeFiles, 'worktreeFiles', bad, bad('worktreeFiles : liste de chemins relatifs au dépôt, sans « .. » (.env.test, donnees/termes.txt…)'));
   if (o.gate != null) config.gate = readGate(o.gate, bad);
+  Object.assign(config, readPush(o.push, file));
   if (o.prodAccess != null) config.prodAccess = booleanKey(o.prodAccess, bad('prodAccess : true ou false attendu'));
   if (o.spec != null) {
     if (!isObject(o.spec)) throw bad('spec doit être un objet { dir }');

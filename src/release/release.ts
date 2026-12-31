@@ -498,7 +498,7 @@ function prepare(p: Planned, d: Demande): number {
   // La CI de publication (le workflow déclenché par un tag) rejouée dans un clone neuf du commit de version, tagué ; un rouge refuse la release.
   // L1106 : les formes que la commande écrit sont contrôlées dans le clone (liens, plan hérité) avant la CI, qui les refuserait cinq minutes plus tard.
   const controler = wn.draft ? controleDesFormes(wn.draft, p.version, root) : undefined;
-  ciAvantEcriture(root, dryRun, { version: p.version, writes: wn.ciWrites, removes: p.removes, copies: wn.copies, controler }, out);
+  ciAvantEcriture(root, dryRun, { version: p.version, writes: wn.ciWrites, removes: p.removes, copies: wn.copies, controler }, out, d.ci);
   // revue L1106 : un fichier de version (fragment, CHANGELOG…) changé pendant la CI refuse ici, avant tout écrit
   refusSiChange(root, p.lus, dryRun);
   if (!dryRun) garderPublication(d, p.version); // L1305 : revues et CI relues juste avant l'écriture, un run a pu finir rouge pendant le rejeu

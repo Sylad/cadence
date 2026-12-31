@@ -22,6 +22,8 @@ import { signalDit } from '../../scripts/signal-porte.mjs';
 import { copyGateDeps } from './verify-gate-copie.js';
 import { avantLaPorte } from './verify-gate-avant.js';
 import { sansSuiteDejaVerte } from './suite-verdict.js';
+import { sansSuiteVerteSurGitHub } from '../release/release-ci-preuve.js';
+import type { GardeCI } from '../release/release-ci-main.js';
 import { watchGateTree } from './verify-gate-sentinelle.js';
 import type { MachineDePorte } from '../lead/lancement.js';
 import { tryRemote } from './verify-gate-remote.js';
@@ -147,6 +149,8 @@ export interface GateCtx {
   horloge?: () => VeilleHorloge;
   /** L1331 : l'horloge monotone (ms) qui mesure chaque commande, pour les tests (défaut : `performance.now`). */
   chrono?: () => number;
+  /** L1354 : `gh` et le plan, pour lire la CI du commit de version ; absente (tests) : aucune preuve cherchée sur GitHub, la suite est jouée. */
+  ci?: GardeCI;
   /** L1209 (`--garder`) : au rouge, la copie jetable locale est gardée et son chemin dit, au lieu d'être retirée. */
   garder?: boolean;
 }
@@ -211,7 +215,8 @@ function mainTreeMoved(repo: string, sha: string): string | null {
  * le délai de chaque commande (GATE_TIMEOUT_MS pour la part pleine) est allongé d'autant, quatre fois au plus ;
  * sans elle le rejeu `--maxWorkers=$CADENCE_TEST_WORKERS` de `porte.testReplay` sortirait en erreur et ne prouverait rien.
  * La porte est toujours jouée, jamais reprise d'un verdict au même sha ; seule sa suite est sautée quand le clone neuf de `cadence release` l'a jouée,
- * verte, sur le même contenu (L1305, src/verify/suite-verdict.ts).
+ * verte, sur le même contenu (L1305, src/verify/suite-verdict.ts), ou, pour le commit de version, quand la CI de la branche l'a jouée verte sur ce
+ * code (L1354, src/release/release-ci-preuve.ts).
  * Une seule porte locale à la fois par dépôt (L934, verrou `GATE_LOCK` de l'état commun aux worktrees) : une seconde, lancée pendant qu'une première
  * tourne, est refusée en code 2 sans rien jouer ni noter, et la sortie nomme celle qui tourne. Les portes jouées sur l'hôte (`gate.host`) n'en prennent pas.
  * Le verdict (0 ou 1, pas 2) est noté par sha dans l'état partagé du dépôt
@@ -333,7 +338,14 @@ async function playGate(ctx: GateCtx): Promise<number> {
   // Rien à rejouer, la parité porte ↔ CI, une acceptation scellée par la session qui code (L990) : dits avant de jouer.
   const avant = avantLaPorte({ repo: ctx.repo, sha: ctx.sha, config: ctx.config, steps: allSteps.length, out: ctx.out });
   if (avant !== null) return avant;
-  return playSteps(ctx, sansSuiteDejaVerte(ctx.repo, ctx.sha, allSteps, ctx.out), ctx.config, true);
+  // L1354 : pour le commit de version, la suite que GitHub a jouée verte sur ce code n'est pas rejouée ; la preuve est relue avant que le vert soit noté
+  const { etapes, relire } = sansSuiteVerteSurGitHub(ctx, sansSuiteDejaVerte(ctx.repo, ctx.sha, allSteps, ctx.out));
+  const code = await playSteps(ctx, etapes, ctx.config, true);
+  const perdue = code === 0 ? relire() : null;
+  if (perdue === null) return code;
+  const short = ctx.sha.slice(0, 7);
+  ctx.out(`verify --gate ${short} : verdict non probant, rien n'est noté — la preuve de la suite a changé pendant la porte : ${perdue} ; relancer : cadence verify --gate --sha ${short}`);
+  return 2;
 }
 
 /**

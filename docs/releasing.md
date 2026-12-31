@@ -38,9 +38,10 @@ The publication moves the npm dist-tag `latest` only; the `stable` channel moves
    files it is about to write are committed and tagged `v<version>` exactly as the CI checkout will see them, then the `run` steps of
    `.github/workflows/publish.yml` (tag check, CHANGELOG section, `npm ci`, and what `npm publish` runs before sending: `prepublishOnly`, then
    `prepare` through `npm pack --dry-run`). Red: the release is refused with the step, its command and the end of its output, nothing written;
-   the clone is removed either way. The lead no longer plays a clone step by hand. That replay is the one full run of the suite on your machine:
-   the gate of this step reads its green verdict and does not play the suite again on the same content (L1305, see
-   [who plays the suite](#who-plays-the-full-suite-and-when)).
+   the clone is removed either way. The lead no longer plays a clone step by hand. When the CI of the branch
+   already played the suite green on this code, neither that replay nor the gate of this step plays it again (L1354): each says
+   « suite non rejouée : verte sur GitHub, run <id> » and plays the rest. Without that proof the suite is played, once
+   ([who plays the suite](#who-plays-the-full-suite-and-when)).
    With `porte.gate.host` ([remote-gate.md](remote-gate.md)) the gate is played on another machine that receives only the commit
    (`refs/cadence-gate/<sha>`), so that host does not see the provisional tag and a test reading the latest tag passes there without checking
    anything; the command's fresh-clone replay, which does carry the tag, catches it.
@@ -170,7 +171,7 @@ It refuses, with exit code 2 and nothing written:
   outside the clone or absent from the version commit refuses the step. Every step of a **job under `if:`** is listed as not replayed
   (cadence cannot evaluate the condition), with the job's name and condition.
   A step that runs `npm publish` is replaced as a whole by `npm run prepublishOnly --if-present`, then `npm pack --dry-run` (what `npm publish`
-  runs before sending: the suite, then `prepack`, `prepare`, `postpack`; nothing is sent): its own text, `echo … && npm publish` included,
+  runs before sending: the suite, then `prepack`, `prepare`, `postpack`; nothing is sent; `prepublishOnly` is left out when GitHub already played the suite green on this code, L1354): its own text, `echo … && npm publish` included,
   never runs. Every other step is listed as « non rejouée » with the reason (`uses:` actions, `sudo`, `npm install -g`, `npm view`,
   `pnpm`/`yarn`/`changeset publish`, `git push`, `curl`, a shell character, a command outside the list, a step under `if:`). (2) An
   **environment without your accesses**. Only these variables of the caller are passed: `PATH`, `LANG`, `LANGUAGE`, `LC_*`, `TERM`, `TZ`,
@@ -192,8 +193,8 @@ It refuses, with exit code 2 and nothing written:
   `changelog.d/` removed, version bumped, tag `v<version>`) in the same throwaway clone: nothing is committed, tagged or written in your
   repository, and a red step refuses the dry-run (code 2) as it would refuse the release. Until L918 the dry-run only listed the steps, and
   on 27-11 two refusals of the publication (L913, L917) were first seen at the real release after a green dry-run; a green dry-run now
-  answers for the CI, so a fix run can show it as proof (the full suite takes minutes). The release that follows a green dry-run does not replay it when
-  nothing changed: same commit, same version files, same date, same Node (L1305); it says « CI de publication non rejouée ». For cadence, the replay runs `npm ci` and `prepublishOnly` + `prepare`; the tag and CHANGELOG checks of `publish.yml`
+  answers for the CI, so a fix run can show it as proof. The release that follows a green dry-run does not replay it when
+  nothing changed: same commit, same version files, same date, same Node (L1305); it says « CI de publication non rejouée ». For cadence, the replay runs `npm ci` and `npm pack --dry-run` (with `prepare`), and `prepublishOnly` only without the proof of GitHub (L1354); the tag and CHANGELOG checks of `publish.yml`
   are shell scripts, not replayed (the command writes those files itself).
 - a **red smoke test of the installed package** (L696). Before writing anything, the command packs `HEAD` with `npm pack` in a detached
   `git worktree` (what is not committed does not get in; the repository's `node_modules` are linked so that `prepare` builds), installs the
@@ -317,7 +318,7 @@ nor removes it.
 
 Without `--suite` it prints the lead's steps, in order, and runs none: the `git add` of exactly the files of the version commit and the commit,
 the provisional tag `git tag v<x.y.z>` (L508: made before the gate, removed by `git tag -d` when the gate or the evaluation is red),
-`cadence verify --gate --sha HEAD` (always printed, before the evaluation; it plays the build, and the suite only without a green verdict on that content, L1305; the fresh-clone replay of L446 is no longer a step of the lead: the command played it itself, on the version commit and its tag, before writing — L698),
+`cadence verify --gate --sha HEAD` (always printed, before the evaluation; it plays the build, and the suite only when neither GitHub, L1354, nor the fresh-clone replay, L1305, played it green on that content; the fresh-clone replay of L446 is no longer a step of the lead: the command played it itself, on the version commit and its tag, before writing — L698),
 `npm run eval:plugin -- --trust-plugin` (only when `package.json` has that script; prefixed by `node scripts/eval-plugin.mjs` when the repository has that file, which replays a case below the threshold once, L740), `git push origin <branch> v<x.y.z>`,
 `gh run watch`, `npm view <package> version` (not for a private package), `npm run service -- v<x.y.z>` (only when `package.json` has a `service`
 script, as cadence's own repository does: the copy of cadence in service follows each publication the same day, L964) and, only with a `.claude-plugin/plugin.json`,
@@ -352,7 +353,7 @@ by chance removed the tag, $2.10 and 7 min were lost; played by the command, nei
 - the tag is on `HEAD` and not pushed: from the push when the gate and the evaluation were noted green for that very commit
   (`.git/cadence-release-verte`, written just before the push), so a red push (network, rights) replays neither the gate nor the billed
   evaluation; from the gate otherwise. A push refused as non-fast-forward needs a rebase, which changes the commit: `git tag -d`, then the
-  resume goes from the tag and replays the gate (the suite with it: the start commit is another one) and the evaluation;
+  resume goes from the tag and replays the gate (its build alone once the CI of the rebased code is green, the suite too otherwise) and the evaluation;
 - the tag is pushed: from the publish run.
 
 Nothing prepared, a tag not on `HEAD`, or `--suite` with `--dry-run`: refused (exit 2); a refusal of the resume is the last step of the open
@@ -361,22 +362,31 @@ publication's mark, and opens none. Logic in `src/release/release-suite.ts`, tes
 ## Who plays the full suite, and when
 
 Until L1305 a publication played the full suite five times on the same commit: the fresh clone of `cadence release`, the gate of `--suite`, the CI on
-Node 22 and on Node 24, and `prepublishOnly` in `publish.yml`. Now, between the last delivery and npm, it is played **twice, CI included**:
+Node 22 and on Node 24, and `prepublishOnly` in `publish.yml`. L1305 brought it to two, one of them on
+your machine. Since L1354 (D-154), between the last delivery and npm, it is played **once, on GitHub**, and never on your machine:
 
 | Who | When | On what | Full suite |
 |---|---|---|---|
 | `tests.yml`, Node 24 | the push of the last delivery to `main` | the code to publish | it belongs to the delivery; the release requires it green |
-| `cadence release` | before anything is written | fresh clone of the version commit, no credentials, your Node | **1** |
-| `cadence release` after a green `--dry-run` | same content | — | not replayed |
-| gate of the version commit | step 2, or `--suite` | same content | not replayed (the build is) |
+| `cadence release`, `--dry-run` or not | before anything is written | fresh clone of the version commit: same code as the green run | not replayed (`npm ci`, `npm pack --dry-run` and the other steps are) |
+| gate of the version commit | step 2, or `--suite` | same code as the green run | not replayed (the build is) |
 | `tests.yml`, Node 24 | a push of plan commits alone to `main` | same code as the green run | not replayed |
 | `tests.yml`, Node 24 | the push of the version commit to `main` | same code as the green run | not replayed |
-| `tests.yml`, Node 22 | the `v*` tag, called by `publish.yml` | the version commit | **2** |
+| `tests.yml`, Node 22 | the `v*` tag, called by `publish.yml` | the version commit | **1** |
 | `npm publish` in `publish.yml` | after the Node 22 run | same code as the green run | not replayed |
 
 Nothing is skipped on trust; each skip reads a proof, and without it the suite is played:
 
-- **On your machine**, the replay notes its green verdict in `<git common dir>/cadence/suite-verdicts.json`, under the parent and the tree of the
+- **On your machine, the proof of GitHub (L1354)**. `cadence release` and `cadence verify --gate` ask `gh` for the runs of every workflow started by a
+  push of the branch, on a commit with the same code (`scripts/contenu-code.mjs`: everything but the version fields, the CHANGELOG and its fragments,
+  `docs/whats-new.md` and the plan). All must be green, and the jobs of one of them (`gh run view <id> --json jobs`) must show a step that runs
+  `npm test` with the conclusion `success`: a run that skipped the suite sends the search to an older commit with the same code. The gate asks
+  only for a version commit (the one tagged `v<version>`, or a commit with one parent that changes nothing but the version); a lot is judged by its
+  whole gate. It reads the proof again after a green build: lost meanwhile, it exits 2, notes nothing and names the command to run again.
+- **No proof** (no workflow on a push of the branch, `gh` unreachable, a red, running or cancelled run, one byte of code changed, a step under
+  `continue-on-error` or `npm test || …`): as before L1354. `cadence release` refuses when the CI it requires is not green, and plays the suite when
+  there is no such workflow or none played `npm test`; the gate plays the suite. Both say « suite jouée ici : <reason> ».
+- **On your machine, when the suite was played there**, the replay notes its green verdict in `<git common dir>/cadence/suite-verdicts.json`, under the parent and the tree of the
   version commit and the version of Node. One byte changed, another start commit, another Node, a `porte.test` that is not the `test` script,
   a replay that did not call the suite, or an unreadable file: the suite is played. A red run is never noted. The date of the section is part of the content: a
   dry-run of yesterday is replayed today, and a commit made between the dry-run and the release, even of the plan alone, is another start

@@ -9,8 +9,11 @@ import { tryGit } from '../git.js';
 const FICHIER = 'suite-verdicts.json';
 const GARDES = 50;
 
-/** `suite` : le corps du script npm `test` que le rejeu a joué, null s'il ne l'a pas joué (rejeu sans suite). */
-interface VerdictSuite { cle: string; suite: string | null; node: string; at: string }
+/**
+ * `suite` : le corps du script npm `test` que le rejeu a joué, null s'il ne l'a pas joué (rejeu sans suite). `ci` (L1354) : le run GitHub qui avait
+ * joué la suite à la place du rejeu ; la preuve est relue à chaque usage, ce verdict ne vaut rien sans elle.
+ */
+interface VerdictSuite { cle: string; suite: string | null; node: string; at: string; ci?: number }
 
 /** Le contenu d'un commit à un seul parent : `<parent>:<arbre>` ; null sinon, ou si git ne répond pas. */
 export function cleDuCommit(depot: string, sha: string): string | null {
@@ -50,7 +53,7 @@ export function suiteVerte(depot: string, cle: string | null, node = process.ver
 }
 
 /** `porte.test` joue-t-elle la suite que le script npm `test` joue ? Écrite autrement, on ne sait pas : elle est jouée. */
-const memeSuite = (porte: string, suite: string): boolean =>
+export const memeSuite = (porte: string, suite: string): boolean =>
   [suite, `npx ${suite}`, 'npm test', 'npm run test'].includes(porte.trim());
 
 /** Les étapes de la porte au sha, sans la suite quand le clone neuf de `cadence release` l'a déjà jouée, verte, sur ce même contenu ; dit en une ligne. */

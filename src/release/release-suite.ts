@@ -117,7 +117,7 @@ function etapes(p: InfoSuite, files: string[], branch: string): Etape[] {
       jouer: enChaine(simple(['git', 'add', '--', ...files]), simple(['git', 'commit', '-m', `release: ${p.version}`])) },
     { texte: `git tag ${tag}    (tag local provisoire sur le commit de version : les tests qui lisent le dernier tag, comme test/changelog.test.ts, voient la version publiée ; retiré si une des deux étapes suivantes est rouge, jamais poussé avant)`,
       jouer: simple(['git', 'tag', tag]) },
-    { texte: `cadence verify --gate --sha HEAD || ${untag}    (le build sur le commit de version, et la suite sauf si le rejeu en clone neuf l'a déjà jouée, verte, sur ce même contenu ; rouge = tag retiré, pas d'éval)`,
+    { texte: `cadence verify --gate --sha HEAD || ${untag}    (le build sur le commit de version, et la suite sauf si la CI de la branche ou le rejeu en clone neuf l'a déjà jouée, verte, sur ce même contenu ; rouge = tag retiré, pas d'éval)`,
       retireTag: true, jouer: porte },
     ...(p.hasEvalScript ? [{
       texte: `${evalArgv.join(' ')} || ${untag}    (facturé ; ${p.hasEvalReplay ? 'un cas sous le seuil est rejoué une fois, runs « with » seuls (L740), et seul un cas rouge après ce rejeu' : 'un cas sous le seuil'} arrête la release et retire le tag ; si la lecture du rapport le juge faux, reposer le tag de l’étape 2 avant le push)`,

@@ -20,10 +20,17 @@
 
 - Workflow : `cadence release` n'exige plus le banc v2 ni le dossier de publication (release-banc.ts retiré), mais des lots relus et une CI verte sur le code publié (src/release/release-ci-main.ts, `gh run list` par src/gh.ts) : lue avant le rejeu, juste avant d'écrire, à la reprise `--suite` et avant le push. Rouge, en cours, annulée, absente, injoignable : refus distincts, chacun avec sa commande.
 - « Même code » = scripts/contenu-code.mjs : tout sauf champs de version, CHANGELOG et fragments, docs/whats-new.md, plan. Sert à la garde et à la CI (scripts/suite-verte.mjs).
-- Suite en local : jouée une fois, dans le clone neuf ; verdict noté dans `<git commun>/cadence/suite-verdicts.json` (parent + arbre + version de node, src/verify/suite-verdict.ts), lu par la release qui suit l'essai à blanc et par `verify --gate`. Pas de preuve = suite jouée ; un rouge n'est jamais noté.
+- Suite en local : 0 passage quand GitHub l'a jouée verte sur ce code (L1354, plus bas) ; sinon une fois, dans le clone neuf, verdict noté dans `<git commun>/cadence/suite-verdicts.json` (parent + arbre + version de node, src/verify/suite-verdict.ts), lu par la release qui suit l'essai à blanc et par `verify --gate`. Pas de preuve = suite jouée ; un rouge n'est jamais noté.
 - Garde de CI : le dernier run concluant d'un commit décide ; un run rejoué (attempt > 1) sans conclusion refuse ; hors de main, les workflows que seule main joue sont exigés sur main.
-- CI : tests.yml joue Node 24 à chaque push (suite sautée si seul le plan diffère d'un commit vert, ou la version quand HEAD porte son tag), Node 22 sur un tag (appelé par publish.yml, job `node-minimal`, que npm attend) ou à la main. publish.yml envoie avec `--ignore-scripts` si la CI est verte sur ce code, sinon `prepublishOnly` rejoue tout. Compte : 2 suites entre la dernière livraison et npm.
+- CI : tests.yml joue Node 24 à chaque push (suite sautée si seul le plan diffère d'un commit vert, ou la version quand HEAD porte son tag), Node 22 sur un tag (appelé par publish.yml, job `node-minimal`, que npm attend) ou à la main. publish.yml envoie avec `--ignore-scripts` si la CI est verte sur ce code, sinon `prepublishOnly` rejoue tout. Compte : 1 suite entre la dernière livraison et npm (Node 22 sur le tag).
 - Décisions : dépôt sans workflow au push = rien à exiger ; workflow à filtre `paths` non exigé ; qualite.mjs n'est plus rejoué dans vitest (porte `build` et CI). `cadence2 bench verifier-publication` reste, à la main, sans retenir de publication (suite : L1306).
+
+## La suite jouée une seule fois par publication, sur GitHub (L1354, L1269, D-154)
+
+- src/release/release-ci-preuve.ts : preuve = tous les workflows exigés verts sur ce code ET un de ces runs a joué une étape `npm test` en `success` (`gh run view --json jobs`). Étape sautée = commit de même code plus ancien ; run rouge ou douteux = arrêt. Lue par la répétition de `cadence release` et par `verify --gate` au seul commit de version (tag `v<version>`, ou un commit qui ne change que la version) ; relue après le build, perdue = code 2, rien n'est noté.
+- Un verdict de rejeu noté sans la suite porte `ci: <run>` : il ne vaut que si la preuve tient encore.
+- `porte.push: ci` (src/push/push-guard.ts) : main part vers origin sans verdict si un workflow du sha poussé part à chaque envoi ; un verdict rouge refuse toujours ; une autre valeur que `ci` lève `PorteRefusee`, sinon le hook laisserait tout passer.
+- Tests : test/suite-sur-github-l1354.test.ts, sur de vraies réponses de gh (test/fixtures/ci-l1354). Les skills `lead` et `deliver` gardent la règle générale du push : les changer rejoue des évals facturées.
 
 ## cadence release : rejeu de la CI de publication (L698, D-14, D-16, D-17)
 

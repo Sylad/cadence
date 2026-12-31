@@ -1,9 +1,10 @@
 // deliver, verify (et sa porte --gate) et local : la livraison du projet.
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { readDocsConfig } from '../docsync/docs-config.js';
 import { lireConfigDeLaPorte } from '../porte/porte-du-lead.js';
-import { readPlanConfig } from '../plan/plan-config.js';
+import { PLAN_DEFAULT, readPlanConfig } from '../plan/plan-config.js';
+import { ghReel } from '../gh.js';
 import { type Day } from '../dates.js';
 import { blockProblem } from '../deliver/deliver-blocks.js';
 import { deliver, type DeliveredCtx, parseDeliverConfig, realDeps } from '../deliver/deliver.js';
@@ -19,7 +20,7 @@ import { type Lot, Plan, RafError } from '../plan/plan.js';
 import { localHolding } from '../repo/repo-busy.js';
 import { localCommand } from '../repo/local-task.js';
 import { sharedStateDir } from '../session/state.js';
-import { type Ctx, type EarlyCtx, type Io } from './context.js';
+import { type Ctx, type EarlyCtx, type Io, planFileIn } from './context.js';
 import { deferredMark, deferredStart } from './attente-commands.js';
 import { markDelivered } from '../deliver/deliver-mark.js';
 import { refreshArticles } from '../deliver/deliver-articles.js';
@@ -73,7 +74,10 @@ async function verifyGateCommand(
   const ctx = { repo: top, sha, ...lu, now: io.now, out: io.out, garder: values.garder === true };
   // L1030 : --tests, les tests ciblés d'une revue, joués là où joue la porte, sans verdict noté
   if (values.tests !== undefined) return verifyTests(ctx, values.tests.split(',').map((f) => f.trim()).filter(Boolean));
-  return verifyGate(ctx);
+  // L1354 : la CI de la branche, lue pour le seul commit de version ; le plan du projet, dont les commits ne changent pas le code
+  const config = values.config === undefined ? join(top, 'cadence.yaml') : resolve(io.cwd, values.config);
+  const plan = () => planFileIn(top, resolve(top, readPlanConfig(config, top)?.path ?? PLAN_DEFAULT));
+  return verifyGate({ ...ctx, ci: { gh: ghReel(top), plan } });
 }
 
 /**

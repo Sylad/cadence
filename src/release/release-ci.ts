@@ -5,7 +5,9 @@ import { dirname, isAbsolute, join, normalize } from 'node:path';
 import { parse } from 'yaml';
 import { RafError } from '../plan/plan.js';
 import { isObject } from '../config/yaml-keys.js';
-import { uneSeuleFois } from './release-ci-verdict.js';
+import type { GardeCI } from './release-ci-main.js';
+import { preuveDuClone, sansLaSuite } from './release-ci-preuve.js';
+import { suiteJouee, uneSeuleFois } from './release-ci-verdict.js';
 import { queueSortie, texteSortie, type Sortie } from './release-fumee.js';
 import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
 
@@ -28,7 +30,7 @@ const WORKFLOWS = '.github/workflows';
 type EtapeCI =
   | { nom: string; commandes: string[][]; dossier?: string; sautee?: undefined }
   | { nom: string; sautee: string; commandes?: undefined; dossier?: undefined };
-interface WorkflowCI { fichier: string; etapes: EtapeCI[] }
+export interface WorkflowCI { fichier: string; etapes: EtapeCI[] }
 /** Le commit de version que la release écrira : ses fichiers calculés, plus ceux repris de l'arbre de travail (docs/whats-new.md). */
 interface CommitDeVersion {
   version: string; writes: Map<string, string>; removes?: string[]; copies: string[];
@@ -379,8 +381,9 @@ function rejouerCI(
  * un tag, le dit. Le clone est retiré, vert ou rouge. --dry-run la rejoue aussi (L918) : le 27-11, deux refus de publication n'ont été
  * vus qu'au vrai release après un dry-run vert qui ne faisait que lister les étapes ; un rouge refuse le dry-run comme la release.
  * L1305 : le même contenu déjà rejoué vert (l'essai à blanc, puis la release) ne l'est pas une seconde fois.
+ * L1354 (D-154) : avec `ci`, la suite que GitHub a jouée verte sur ce code n'est pas rejouée ; sans cette preuve, elle l'est, avec la raison.
  */
-export function ciAvantEcriture(root: string, dryRun: boolean, cv: CommitDeVersion, out: (l: string) => void): void {
+export function ciAvantEcriture(root: string, dryRun: boolean, cv: CommitDeVersion, out: (l: string) => void, ci?: GardeCI): void {
   const tmp = mkdtempSync(join(tmpdir(), 'cadence-ci-'));
   const clone = join(tmp, 'clone');
   try {
@@ -388,7 +391,12 @@ export function ciAvantEcriture(root: string, dryRun: boolean, cv: CommitDeVersi
     cv.controler?.(clone);
     const workflows = workflowsCI(clone);
     if (workflows.length === 0) out('CI de publication : aucun workflow déclenché par un tag dans .github/workflows — rien à rejouer');
-    else uneSeuleFois(root, clone, workflows.flatMap((w) => w.etapes), () => rejouerCI(tmp, clone, workflows, { version: cv.version, dryRun }, out), out);
+    else {
+      const etapes = workflows.flatMap((w) => w.etapes);
+      const preuve = () => (ci && suiteJouee(clone, etapes) !== null ? preuveDuClone(root, clone, ci, out) : null);
+      const jouer = (run: number | null) => rejouerCI(tmp, clone, run === null ? workflows : sansLaSuite(clone, workflows, run), { version: cv.version, dryRun }, out);
+      uneSeuleFois(root, clone, { etapes, preuve, jouer }, out);
+    }
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

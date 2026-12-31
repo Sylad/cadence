@@ -322,7 +322,7 @@ raises it. Code: `scripts/plafond-memoire.mjs`; tests: `test/plafond-memoire-l10
 ## A committed contract without the request: `run.privateContract`
 
 `cadence run --lot` commits the contract of the lot, `.cadence/contrats/<lot>.json`, with the whole request and its quotes. In a repository
-shared with others, this key keeps them out of the commit (L1322):
+shared with others, this key keeps them out of that file (L1322):
 
 ```yaml
 run:
@@ -331,6 +331,8 @@ run:
 
 - The committed file keeps the number, the source and the answer of each point, and a fingerprint. The full contract stays in a local copy,
   `<git-common-dir>/cadence/contrats/`, never committed; the session still receives all of it, and the point-by-point check is the same.
+- A run that commits the request back into the contract, even in an earlier commit, ends `contrat-incomplet`. Copied into another file or a
+  commit message, it is only named by a `⚠` line before the integration; a paraphrase is not seen.
 - `--demande-humaine` still writes the request in the committed register (`.cadence/demandes/`).
 - A value that is not `true` or `false` is refused by `cadence run` before its worktree and by the validation of `cadence.yaml`.
 

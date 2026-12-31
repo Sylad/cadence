@@ -9,7 +9,8 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { SUJET_QA, SUJET_REVUE } from './etapes-du-run.mjs';
 import {
-  completer, contratCommis, ecartsPrives, estPrive, garderCopie, normaliser, phrasesDe, pointsCommis, reglagePrive, relire,
+  completer, contratCommis, ecartsPrives, estPrive, fuitesPassees, garderCopie, normaliser, phrasesDe, pointsCommis, recopiesAilleurs, reglagePrive,
+  relire, sansRecopies,
 } from './contrat-prive.mjs';
 import { gitSpawnSync } from './git-tampon.mjs';
 import { argsRelecture, lotPourRelecture } from './relecture-brief.mjs';
@@ -190,6 +191,12 @@ export function texteContrat(worktree, lot, instantane) {
     + `La demande du contrat, mot pour mot (une exigence qu'aucun point ne porte compte aussi) :\n<demande>\n${c?.demande ?? ''}\n</demande>\n\n${consigneRendu(lot, prive)}`;
 }
 
+/** Ce qu'un lancement refusé laisse, et la commande qui le retire. */
+function resteDuLancement(worktree) {
+  const br = git(worktree, 'rev-parse', '--abbrev-ref', 'HEAD').stdout.trim();
+  return `aucune session lancée ; le worktree ${worktree} et la branche ${br} restent : git worktree remove --force ${worktree} && git branch -D ${br} avant de relancer`;
+}
+
 /** Écrit `contenu` dans le fichier du contrat et le commite ; rend le sha court. Un commit refusé lève en disant ce qui reste. */
 function commiterContrat(worktree, lot, contenu, sujet) {
   const f = fichierContrat(lot), chemin = join(worktree, f);
@@ -200,15 +207,13 @@ function commiterContrat(worktree, lot, contenu, sujet) {
     r = git(worktree, 'commit', '-q', '-m', `chore(${lot}): ${sujet}`, '--', f);
   }
   if (r.status !== 0) {
-    const br = git(worktree, 'rev-parse', '--abbrev-ref', 'HEAD').stdout.trim();
     const cause = `${r.stderr ?? ''}${r.stdout ?? ''}`.trim().split('\n').at(-1) || `code ${r.status}`;
-    throw new Error(`cadence run : contrat du lot écrit dans ${chemin} mais son commit est refusé (${cause}) ; aucune session lancée ; `
-      + `le worktree ${worktree} et la branche ${br} restent : git worktree remove --force ${worktree} && git branch -D ${br} avant de relancer`);
+    throw new Error(`cadence run : contrat du lot écrit dans ${chemin} mais son commit est refusé (${cause}) ; ${resteDuLancement(worktree)}`);
   }
   return git(worktree, 'rev-parse', '--short', 'HEAD').stdout.trim();
 }
 
-const PORTAIT_LA_DEMANDE = 'le contrat déjà commité portait la demande : réécrit sans elle, ses rendus gardés ; l\'historique git la garde';
+const PORTAIT_LA_DEMANDE = 'le contrat déjà commité portait la demande : réécrit sans elle ; l\'historique git la garde';
 
 /** Commite le contrat entier `c` ; `prive` : sans la demande, l'entier dans la copie locale. Rend le contrat du run et ce que le lancement en dit. */
 function poser(worktree, c, sujet, prive) {
@@ -223,8 +228,10 @@ function contratDuRun(worktree, lu, prive) {
   const { contrat: c, erreur } = contratGarde(worktree, lu.lot);
   if (c && (!prive || estPrive(c))) return { garde: true, contrat: c, etat: 'déjà commité, gardé tel quel' };
   if (c) {
-    const alertes = [...(Array.isArray(c.alertes) ? c.alertes : []), PORTAIT_LA_DEMANDE];
-    const entier = { lot: lu.lot, demande: c.demande ?? '', points: c.points, alertes };
+    const { points, retires } = sansRecopies({ ...c, demande: c.demande ?? '' });
+    const alertes = [...(Array.isArray(c.alertes) ? c.alertes : []), PORTAIT_LA_DEMANDE,
+      ...(retires ? [`${retires} rendu(s) du contrat commité recopiaient la demande : retirés, à refaire`] : [])];
+    const entier = { lot: lu.lot, demande: c.demande ?? '', points, alertes };
     return { garde: true, ...poser(worktree, entier, 'contrat du lot sans la demande (L1322)', true) };
   }
   const alertes = [...(erreur ? [`contrat illisible au commit de départ (${erreur}) : réécrit`] : []), ...lu.alertes];
@@ -234,7 +241,14 @@ function contratDuRun(worktree, lu, prive) {
 
 /** Ce que le contrôle de fin compare : la demande et les champs figés de chaque point ; d'un contrat privé, aussi ce que le fichier commité en porte. */
 const instantaneDe = (c) => ({ demande: c.demande, points: c.points.map((p) => Object.fromEntries(['n', ...FIGES].map((k) => [k, p[k]]))),
-  ...(c.empreinte ? { empreinte: c.empreinte, commis: pointsCommis(c) } : {}) });
+  ...(c.empreinte ? { empreinte: c.empreinte, commis: pointsCommis(c), alertes: c.alertes } : {}) });
+
+/** Le contrat est privé : la clé au commit de départ, ou un contrat déjà commité sans la demande (la clé retirée depuis ne l'y remet pas). */
+function priveAuDepart(worktree, lot) {
+  try { return reglagePrive(worktree) || estPrive(contratAuCommit(worktree, lot).contrat); } catch (x) {
+    throw new Error(`${x.message} ; cadence.yaml a changé pendant la lecture du contrat, ${resteDuLancement(worktree)}`);
+  }
+}
 
 /** Dans le worktree tout juste créé : un contrat déjà à son commit de départ est gardé (relance, ou contrat arrivé pendant la lecture) ; sinon le
  * contrat lu est écrit et commité. `run.privateContract` est relue au commit de départ : posée pendant la lecture, elle vaut aussi. Dit les points et
@@ -242,7 +256,7 @@ const instantaneDe = (c) => ({ demande: c.demande, points: c.points.map((p) => O
  * du brief. */
 export function ecrireContrat(worktree, lu, out) {
   if (!lu) return null;
-  const { contrat, etat, garde } = contratDuRun(worktree, lu, lu.prive || reglagePrive(worktree));
+  const { contrat, etat, garde } = contratDuRun(worktree, lu, lu.prive || priveAuDepart(worktree, lu.lot));
   out(`contrat du lot ${lu.lot} (${fichierContrat(lu.lot)}, ${etat}) : ${contrat.points.length} point(s) ; lecture : ${lu.cout.toFixed(2)} $`);
   for (const p of contrat.points) out(`  ${ligneDuPoint(p)}${p.citation_verifiee === false ? '  ⚠ citation introuvable dans sa source' : ''}`);
   for (const x of Array.isArray(contrat.alertes) ? contrat.alertes : []) out(`  ⚠ ${x}`);
@@ -297,17 +311,20 @@ function manquesDuContrat(worktree, contrat, instantane) {
 
 /**
  * Le contrôle du contrat au commit du run (HEAD du worktree : un rendu non commité ne compte pas) contre l'instantané du lancement : la demande et chaque point du
- * lancement présents et inchangés, aucun numéro en double, chaque point avec un rendu valable. Rend { ok, manques, detail }.
+ * lancement présents et inchangés, aucun numéro en double, chaque point avec un rendu valable. D'un contrat privé, aucun commit du run (depuis `cible`) ne porte la demande. Rend { ok, manques, detail }.
  */
-export function controleContrat(worktree, lot, instantane) {
+export function controleContrat(worktree, lot, instantane, cible) {
   const f = fichierContrat(lot), lu = contratAuCommit(worktree, lot);
-  const manques = lu.contrat ? manquesDuContrat(worktree, lu.contrat, instantane)
+  const passees = instantane.empreinte ? fuitesPassees(worktree, f, lot, instantane, cible) : [];
+  const manques = lu.contrat ? [...manquesDuContrat(worktree, lu.contrat, instantane), ...passees]
     : instantane.points.map((p) => ({ n: p.n, texte: p.texte, pourquoi: `contrat ${lu.erreur ?? 'absent du commit du run'}` }));
   const total = Math.max(lu.contrat?.points.length ?? 0, instantane.points.length), touches = new Set(manques.map((m) => m.n)).size;
   return { ok: manques.length === 0, manques,
     detail: `contrat incomplet (L1254) : ${touches} point(s) sur ${total} sans rendu valable dans ${f} :\n${manques.map((m) => `- point ${m.n} (« ${m.texte} ») : ${m.pourquoi}`).join('\n')}` };
 }
 
+/** D'où partent les commits du run : sa branche de départ ; lancé en HEAD détachée, son commit de départ (« HEAD » serait celui du worktree). */
+const departDe = (e) => (e.cible === 'HEAD' ? e.base : e.cible);
 const rendre = (e, c, p) => { e.etat = 'contrat-incomplet'; e.detail = c.detail; return p.fin(); };
 
 /**
@@ -317,13 +334,13 @@ const rendre = (e, c, p) => { e.etat = 'contrat-incomplet'; e.detail = c.detail;
 export function arretSansRendu(e, p, sansCommit, fini) {
   if (sansCommit) { e.etat = 'sans-commit'; e.detail = 'la session n\'a rien commité'; return p.fin(); }
   if (!e.contrat || !e.lot) return null;
-  const c = controleContrat(e.worktree, e.lot, e.contrat);
+  const c = controleContrat(e.worktree, e.lot, e.contrat, departDe(e));
   if (c.ok) return null;
   p.out(`${c.detail}\nreprise de la session pour rendre chaque point`);
   if (!p.session(`${c.detail}\n\n${consigneRendu(e.lot, Boolean(e.contrat.empreinte))}\n\nRends ces points, commite le contrat, ${fini}.`)) return p.fin();
   const q = p.question();
   if (q) return q;
-  const c2 = controleContrat(e.worktree, e.lot, e.contrat);
+  const c2 = controleContrat(e.worktree, e.lot, e.contrat, departDe(e));
   return c2.ok ? null : rendre(e, c2, p);
 }
 
@@ -331,8 +348,11 @@ export function arretSansRendu(e, p, sansCommit, fini) {
  * contrat est relu au commit qui serait intégré, et un contrat incomplet rend le run sans reprise (la porte a jugé ce commit). `b` : la boucle. */
 export function contratAvantIntegration(e, p, b) {
   if (b !== 'suite' || !e.contrat || !e.lot) return b;
-  const c = controleContrat(e.worktree, e.lot, e.contrat);
-  return c.ok ? b : rendre(e, c, p);
+  const c = controleContrat(e.worktree, e.lot, e.contrat, departDe(e));
+  if (!c.ok) return rendre(e, c, p);
+  const ailleurs = e.contrat.empreinte ? recopiesAilleurs(e.worktree, fichierContrat(e.lot), e.contrat, departDe(e)) : [];
+  if (ailleurs.length) p.out(`⚠ contrat privé (run.privateContract) : des mots de la demande sont commités hors du contrat, à relire : ${ailleurs.join(', ')}`);
+  return b;
 }
 
 /** Le prompt d'une passe de revue ou de QA de la boucle (leurs corrections) ou de la reprise d'un contrat incomplet, avec le contrat entier (critère 11). */

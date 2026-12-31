@@ -270,7 +270,7 @@ describe('contrat du lot sans la demande (run.privateContract, L1322)', () => {
     const g = join(e.worktree, CONTRAT), bon = JSON.parse(readFileSync(g, 'utf8')); delete bon.demande;
     /** Le contrôle du run, sur le même worktree, avec un autre changement du fichier commité. */
     const essai = (f: Parameters<typeof change>[0]) => {
-      const c = structuredClone(bon); f(c); writeFileSync(g, JSON.stringify(c, null, 2)); commiter(e.worktree, 'essai'); return controleContrat(e.worktree, 'L1', e.contrat!);
+      const c = structuredClone(bon); f(c); writeFileSync(g, JSON.stringify(c, null, 2)); git(e.worktree, 'reset', '-q', '--soft', 'main'); commiter(e.worktree, 'essai'); return controleContrat(e.worktree, 'L1', e.contrat!, 'main');
     };
     const cas: [Parameters<typeof change>[0], string][] = [
       [(c) => { c.demande = VRAI.demande; }, '- point 0 (« le fichier du contrat ») : « demande » en trop : contrat privé (run.privateContract), à retirer du fichier'],
@@ -279,9 +279,13 @@ describe('contrat du lot sans la demande (run.privateContract, L1322)', () => {
       // La même citation reformulée par sa typographie : guillemets et capitales, puis code en ligne.
       [(c) => { c.points[i].rendu = { fait: false, raison: `hors du lot : « ${cite.toUpperCase()} »` }; }, 'son rendu recopie la demande'],
       [(c) => { c.points[i].rendu = { fait: true, preuve: `fait.txt:1 (\`${cite}\`)` }; }, 'son rendu recopie la demande'],
+      // Un mot en code ou en gras au milieu, le premier mot retiré : la même suite de mots.
+      [(c) => { c.points[i].rendu = { fait: false, raison: cite.replace(/ (\p{L}+) /u, ' `$1` ') }; }, 'son rendu recopie la demande'],
+      [(c) => { c.points[i].rendu = { fait: false, raison: cite.replace(/ (\p{L}+) /u, ' **$1** ') }; }, 'son rendu recopie la demande'],
+      [(c) => { c.points[i].rendu = { fait: false, raison: cite.split(' ').slice(1).join(' ') }; }, 'son rendu recopie la demande'],
       [(c) => { c.points.push({ n: 999, texte: cite, rendu: { fait: true, preuve: 'fait.txt' } }); }, 'ajouté depuis le lancement : un contrat privé n\'en reçoit pas'],
     ];
-    for (const [f, dit] of cas) { const c = essai(f); expect(c.ok, dit).toBe(false); expect(c.detail).toContain(dit); expect(c.detail.split('\n')).toHaveLength(2); }
+    for (const [f, dit] of cas) { const c = essai(f); expect(c.ok, dit).toBe(false); expect(c.detail).toContain(dit); expect(c.detail.split('\n')).toHaveLength(3); expect(c.detail).toContain('les commits du run'); }
     expect(essai((c) => { c.points[i].rendu = { fait: false, raison: 'fait par un autre lot, le lead le sait' }; }).ok).toBe(true); // dit autrement : rien ne sonne
   });
 
@@ -327,7 +331,7 @@ describe('contrat du lot sans la demande (run.privateContract, L1322)', () => {
     const t = normaliser(git(repo, 'show', `main:${CONTRAT}`));
     expect(extraits.filter((x) => x.length >= 25 && t.includes(x))).toEqual([]);
     expect(contrat(repo).points[premier - 1].rendu).toEqual({ fait: true, preuve: 'fait.txt:1' });
-    expect(sorties).toContain('  ⚠ le contrat déjà commité portait la demande : réécrit sans elle, ses rendus gardés ; l\'historique git la garde');
+    expect(sorties).toContain('  ⚠ le contrat déjà commité portait la demande : réécrit sans elle ; l\'historique git la garde');
     expect(prompt(appels[0])).toContain(`<demande>\n${VRAI.demande}\n</demande>`);
     // La clé retirée ensuite : le contrat privé est gardé tel quel, et contrôlé.
     const avant = git(repo, 'show', `main:${CONTRAT}`); regler(repo, PORTE);
@@ -350,6 +354,9 @@ describe('contrat du lot sans la demande (run.privateContract, L1322)', () => {
     expect(e.etat).toBe('integre');
     expect(prompt(appels[1])).toContain(`<demande>\n${VRAI.demande}\n</demande>`);
     expect(prompt(appels[1])).toContain(`« ${lecture().points[premier - 1].citation} » — ${lecture().points[premier - 1].texte} (rendu : fait, autre.txt:1)`);
+    const alertes = (i: number) => prompt(appels[i]).split('\n').filter((l) => l.startsWith('⚠ '));
+    expect(alertes(0).length).toBeGreaterThan(0);
+    expect(alertes(1)).toEqual(alertes(0));
   });
 
   it('deux contrats du même lot (un run rendu, puis une autre demande) ont deux copies : chacun retrouve la sienne', () => {
@@ -364,6 +371,72 @@ describe('contrat du lot sans la demande (run.privateContract, L1322)', () => {
     expect(lectures).toEqual([]);
     expect(prompt(appels[0])).toContain(`<demande>\n${VRAI.demande}\n</demande>`);
     expect(prompt(appels[0])).not.toContain(autre);
+  });
+
+  it('la demande remise puis retirée : le commit qui la porte est refusé, et la commande citée, jouée telle quelle, rend le run intégrable', () => {
+    const remise = change((c) => { c.demande = VRAI.demande; });
+    const retire = (cwd: string) => { const g = join(cwd, CONTRAT), c = JSON.parse(readFileSync(g, 'utf8')); delete c.demande; writeFileSync(g, JSON.stringify(c)); commiter(cwd, 'retire'); };
+    const seul = depotPrive(), un = lancer(seul, VRAI.demande, [remise, retire], fauxLecteur([lecture()])).e;
+    expect(un.etat).toBe('contrat-incomplet');
+    expect(un.detail).toContain('la retirer du fichier ne suffit pas');
+    const detache = depotPrive(); git(detache, 'checkout', '-q', '--detach'); // cible « HEAD » : le commit de départ du run
+    expect(lancer(detache, VRAI.demande, [remise, retire], fauxLecteur([lecture()])).e.detail).toContain('la retirer du fichier ne suffit pas');
+    const repo = depotPrive(), commandes: string[] = [];
+    const suit = (cwd: string, args: string[]) => {
+      retire(cwd); const cmd = /git add -A && git reset --soft [0-9a-f]{40} && git commit -m "[^"]+"/.exec(args.join('\n'))![0]; commandes.push(cmd);
+      execFileSync('bash', ['-c', cmd], { cwd, env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
+    };
+    expect(lancer(repo, VRAI.demande, [remise, suit], fauxLecteur([lecture()])).e.etat).toBe('integre');
+    expect(commandes).toHaveLength(1);
+    const main = normaliser(git(repo, 'log', 'main', '-p', '--format=%B'));
+    expect(extraits.filter((x) => x.length >= 25 && main.includes(x))).toEqual([]);
+  });
+
+  it('clé retirée et copie locale absente : le contrat relu reste privé', () => {
+    const repo = depotPrive();
+    expect(lancer(repo, VRAI.demande, [travaille(tous)], fauxLecteur([lecture()])).e.etat).toBe('integre');
+    regler(repo, PORTE); rmSync(copies(repo), { recursive: true });
+    expect(lancer(repo, VRAI.demande, [travaille(tous, { fichier: 'b.txt' })], fauxLecteur([lecture()])).e.etat).toBe('integre');
+    expect(fuites(repo)).toEqual([]);
+  });
+
+  it('clé posée sur un contrat en clair dont un rendu cite la demande : ce rendu est retiré avant le commit, la ⚠ le dit, la session le refait', () => {
+    const repo = depotPrive(PORTE), sorties: string[] = [], cite = lecture().points[premier - 1].citation;
+    expect(cite.length).toBeGreaterThan(25);
+    expect(lancer(repo, VRAI.demande, [change((c) => { c.points[premier - 1].rendu = { fait: false, raison: `exclu : « ${cite} »` }; })], fauxLecteur([lecture()])).e.etat).toBe('integre');
+    regler(repo, PRIVE); const avant = git(repo, 'rev-parse', 'main');
+    expect(lancer(repo, VRAI.demande, [travaille([premier], { fichier: 'b.txt' })], fauxLecteur([lecture()]), { sorties }).e.etat).toBe('integre');
+    expect(sorties).toContain('  ⚠ 1 rendu(s) du contrat commité recopiaient la demande : retirés, à refaire');
+    const apres = normaliser(git(repo, 'log', '-p', '--format=%B', `${avant}..main`).split('\n').filter((l) => !l.startsWith('-')).join('\n'));
+    expect(extraits.filter((x) => x.length >= 25 && apres.includes(x))).toEqual([]);
+  });
+
+  it('une raison qui nomme un fichier cité par la demande passe ; un point du plan qui redit la demande autrement ponctuée n\'est pas commité en clair', () => {
+    const repo = depotPrive(), demande = 'Mets à jour docs/v2/2026-11-09-cadence-run.md pour ce lot. Écris le fichier `fait.txt` à la racine pour le compte partagé.';
+    const redit = 'Écrire le fichier fait.txt à la racine pour le compte partagé';
+    const points = [...pts(['docs/v2/2026-11-09-cadence-run.md']), { texte: redit, source: 'plan', ou: '', citation: lecture().points.find((p) => p.source === 'plan')!.citation }];
+    const session = (cwd: string) => {
+      travaille([2])(cwd); const g = join(cwd, CONTRAT), c = JSON.parse(readFileSync(g, 'utf8'));
+      c.points[0].rendu = { fait: false, raison: 'docs/v2/2026-11-09-cadence-run.md n\'existe pas ici' }; writeFileSync(g, JSON.stringify(c)); commiter(cwd, 'suite');
+    };
+    expect(lancer(repo, demande, [session], fauxLecteur([{ points }])).e.etat).toBe('integre');
+    expect(contrat(repo).points[1]).toEqual({ n: 2, source: 'plan', rendu: { fait: true, preuve: 'fait.txt:1' } });
+  });
+
+  it('clé mal formée commitée pendant la lecture : refusée, ce qui reste est dit, et la commande citée le retire', () => {
+    const repo = depotPrive(PORTE), lit = fauxLecteur([lecture()]);
+    let dit = '';
+    try { lancer(repo, VRAI.demande, [rien], (a, o) => { regler(repo, `${PORTE}run:\n  privateContract: oui\n`); return lit(a, o); }); } catch (x) { dit = (x as Error).message; }
+    expect(dit).toContain('run.privateContract : true ou false attendu (reçu « oui ») ; cadence.yaml a changé pendant la lecture du contrat, aucune session lancée');
+    execFileSync('bash', ['-c', /git worktree remove .*(?= avant de relancer)/.exec(dit)![0]], { cwd: repo });
+    expect(git(repo, 'branch', '--list', 'cadence/*')).toBe('');
+  });
+
+  it('la demande recopiée hors du contrat (fichier, message de commit) : le run s\'intègre, une ⚠ nomme où', () => {
+    const repo = depotPrive(), sorties: string[] = [];
+    const ecrit = (cwd: string) => { travaille(tous)(cwd); writeFileSync(join(cwd, 'notes é.md'), VRAI.demande); commiter(cwd, VRAI.demande); };
+    expect(lancer(repo, VRAI.demande, [ecrit], fauxLecteur([lecture()]), { sorties }).e.etat).toBe('integre');
+    expect(sorties).toContain('⚠ contrat privé (run.privateContract) : des mots de la demande sont commités hors du contrat, à relire : notes é.md, un message de commit');
   });
 
   it('lecture en échec : le contrat réduit (la demande entière en citation) n\'est pas commité non plus', () => {

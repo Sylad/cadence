@@ -4,7 +4,7 @@
 // copies, et une copie changée ou absente se voit. Ce qui n'est pas sûrement étranger à la demande n'est pas commité.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { gitSpawnSync } from './git-tampon.mjs';
 import { lireContratPrive } from './regeneration.mjs';
@@ -77,15 +77,41 @@ export function relire(cwd, lot, c) {
   return e && e.points.length === c.points.length && e.points.every((p, i) => p.n === c.points[i]?.n) ? e : null;
 }
 
-/** `texte` est un extrait de la demande, ou en contient une phrase. */
-function citeLaDemande(texte, demande) {
-  const t = normaliser(texte);
-  return t.length >= PHRASE_MIN && (normaliser(demande).includes(t) || phrasesDe(demande).some((s) => t.includes(normaliser(s))));
+/** Les mots d'un texte, sans sa mise en forme (code en ligne, gras, guillemets) ni les chemins : un chemin ne se dit pas autrement. */
+const motsDe = (t) => normaliser(t).split(' ').filter((m) => !m.includes('/')).join(' ').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+/** Une recopie : autant de mots de suite que la demande, ou un extrait entier plus court. Mesuré sur les 737 rendus des contrats commités le 31-12-2026 :
+ * 0 refus à tort avec 7 mots, 6 avec 6 (« message de refus ou de remède »). */
+const MOTS_RECOPIE = 7;
+/** En dessous, un extrait commun à la demande et à une raison est un tour de phrase (« avant l'intégration »), pas une recopie. */
+const RECOPIE_MIN = 25;
+
+/** Les suites de mots de `extraits` qui font une recopie, par longueur ; un extrait de moins de `min` caractères n'en est pas un. */
+function suitesDe(extraits, min) {
+  const suites = new Map();
+  for (const m of extraits.map(motsDe).filter((x) => x.join(' ').length >= min)) {
+    const n = Math.min(MOTS_RECOPIE, m.length), l = suites.get(n) ?? new Set();
+    for (let i = 0; i + n <= m.length; i++) l.add(m.slice(i, i + n).join(' '));
+    suites.set(n, l);
+  }
+  return suites;
+}
+/** `texte` contient une de ces suites. */
+function recopie(texte, suites) {
+  const m = motsDe(texte);
+  return [...suites].some(([n, l]) => m.some((_, i) => l.has(m.slice(i, i + n).join(' '))));
 }
 
-/** Un point tel qu'il est commité : entier quand il vient du plan ou d'une pièce et ne reprend rien de la demande ; sinon son numéro et sa source. */
+/** `texte` est un extrait de la demande, ou en recopie une phrase. */
+function citeLaDemande(texte, demande) {
+  const t = normaliser(texte);
+  return t.length >= PHRASE_MIN && (normaliser(demande).includes(t) || recopie(texte, suitesDe(phrasesDe(demande), PHRASE_MIN)));
+}
+
+/** Un point tel qu'il est commité : entier quand il vient du plan ou d'une pièce, que sa citation n'y est pas introuvable (ni invérifiable : pièce binaire) et
+ * qu'il ne reprend rien de la demande ; sinon son numéro et sa source. Une pièce hors du dépôt est dite par son nom, pas par son chemin sur la machine. */
 function pointCommis(p, demande) {
-  const { n, texte, source, ou, citation } = p, sure = p.citation_verifiee !== false;
+  const { n, texte, ou, citation } = p, source = isAbsolute(p.source ?? '') ? basename(p.source) : p.source;
+  const sure = p.citation_verifiee !== false && p.citation_verifiee !== null;
   if (source !== 'demande' && sure && ![texte, ou, citation].some((x) => citeLaDemande(x, demande))) return { n, texte, source, ou, citation };
   return { n, ...(source === 'demande' || source === 'plan' ? { source } : {}) };
 }
@@ -95,19 +121,23 @@ export const pointsCommis = (c) => c.points.map((p) => pointCommis(p, c.demande 
 export const contratCommis = (c, empreinte) => ({ lot: c.lot, empreinte,
   points: pointsCommis(c).map((p, i) => ({ ...p, rendu: c.points[i].rendu ?? null })) });
 
-/** En dessous, un extrait commun à la demande et à une raison est un tour de phrase (« avant l'intégration »), pas une recopie. */
-const RECOPIE_MIN = 25;
-/** Ce qu'un rendu dit librement d'un champ : tout, sauf le chemin de la preuve (une citation peut être un chemin). */
+/** Ce qu'un rendu dit librement d'un champ : tout, sauf le chemin de la preuve. */
 function texteDuChamp([k, v]) {
   if (typeof v !== 'string') return JSON.stringify(v);
   return k === 'preuve' ? v.trim().replace(/^\S+/, '') : v;
 }
-const texteDuRendu = (r) => normaliser(Object.entries(r && typeof r === 'object' ? r : {}).map(texteDuChamp).join(' '));
+const texteDuRendu = (r) => Object.entries(r && typeof r === 'object' ? r : {}).map(texteDuChamp).join(' ');
 
-/** Les phrases de la demande et les citations que le fichier commité ne porte pas, normalisées. */
-const extraitsGardes = ({ demande, points, commis }) => [
-  ...phrasesDe(demande), ...points.filter((_, i) => commis[i].citation === undefined).map((p) => p.citation)].map(normaliser)
-  .filter((x) => x.length >= RECOPIE_MIN);
+/** Les suites de mots de la demande et des citations que le fichier commité ne porte pas. */
+const suitesGardees = ({ demande, points, commis }) => suitesDe(
+  [...phrasesDe(demande), ...points.filter((_, i) => commis[i].citation === undefined).map((p) => p.citation)], RECOPIE_MIN);
+
+/** Un contrat en clair qui devient privé : ses rendus qui recopient la demande sont à refaire (null), leur nombre est dit. */
+export function sansRecopies(c) {
+  const suites = suitesGardees({ demande: c.demande, points: c.points, commis: pointsCommis(c) });
+  const points = c.points.map((p) => (p.rendu && recopie(texteDuRendu(p.rendu), suites) ? { ...p, rendu: null } : p));
+  return { points, retires: points.filter((p, i) => p !== c.points[i]).length };
+}
 
 /** Les clés de `o` hors de `permises`, dites ; null quand il n'y en a pas. */
 function clesEnTrop(o, permises) {
@@ -116,19 +146,65 @@ function clesEnTrop(o, permises) {
 }
 
 /** Ce que la session a remis de la demande dans un point du fichier commité. `connu` : le même point au lancement. */
-function ecartsDuPoint(p, connu, extraits) {
+function ecartsDuPoint(p, connu, suites) {
   if (!connu) return [{ n: p?.n, texte: 'point ajouté', pourquoi: 'ajouté depuis le lancement : un contrat privé n\'en reçoit pas, à retirer du fichier' }];
-  const t = texteDuRendu(p.rendu), recopie = extraits.some((x) => t.includes(x));
   return [clesEnTrop(p, ['n', 'texte', 'source', 'ou', 'citation', 'rendu']),
-    recopie ? 'son rendu recopie la demande : contrat privé (run.privateContract), à dire autrement' : null]
+    recopie(texteDuRendu(p.rendu), suites) ? 'son rendu recopie la demande : contrat privé (run.privateContract), à dire autrement' : null]
     .filter(Boolean).map((pourquoi) => ({ n: p.n, texte: connu.texte, pourquoi }));
 }
 
 /** Ce que la session a remis de la demande dans le fichier commité `c` d'un contrat privé (`instantane` : celui du lancement) : { n, texte, pourquoi }. */
 export function ecartsPrives(c, instantane) {
-  const textes = new Map(instantane.points.map((p) => [p.n, p])), extraits = extraitsGardes(instantane);
+  const textes = new Map(instantane.points.map((p) => [p.n, p])), suites = suitesGardees(instantane);
   const duFichier = [clesEnTrop(c, ['lot', 'empreinte', 'points']),
     c.empreinte === instantane.empreinte ? null : `« empreinte » changée ou retirée depuis le lancement (attendue : ${instantane.empreinte})`];
   return [...duFichier.filter(Boolean).map((pourquoi) => ({ n: 0, texte: 'le fichier du contrat', pourquoi })),
-    ...c.points.flatMap((p) => ecartsDuPoint(p, textes.get(p?.n), extraits))];
+    ...c.points.flatMap((p) => ecartsDuPoint(p, textes.get(p?.n), suites))];
+}
+
+const CHAMPS = ['texte', 'source', 'ou', 'citation'];
+/** Un point d'une version commitée du contrat porte de la demande : un champ que le lancement n'y a pas mis, ou une recopie. */
+function pointFuit(p, commis, suites) {
+  const ajoutes = Object.entries(p ?? {}).filter(([k, v]) => k !== 'n' && k !== 'rendu' && v !== commis?.[k]);
+  const masque = commis && commis.citation === undefined;
+  return ajoutes.some(([k, v]) => (masque && CHAMPS.includes(k)) || recopie(JSON.stringify(v), suites)) || recopie(texteDuRendu(p?.rendu), suites);
+}
+/** Une version commitée du contrat (son texte) porte de la demande. */
+function versionFuit(texte, instantane, suites) {
+  let c;
+  try { c = JSON.parse(texte); } catch { return recopie(texte, suites); }
+  const commis = new Map(instantane.commis.map((p) => [p.n, p]));
+  return c?.demande !== undefined || recopie(JSON.stringify({ ...c, points: null }), suites)
+    || (Array.isArray(c?.points) ? c.points : []).some((p) => pointFuit(p, commis.get(p?.n), suites));
+}
+
+const git = (cwd, ...a) => gitSpawnSync(a, { cwd, encoding: 'utf8', maxBuffer: 1 << 30 });
+/** D'où partent les commits du run : son ancêtre commun avec la branche de départ `cible` (juste après un rebase aussi) ; null si git ne le dit pas. */
+function departDuRun(cwd, cible) {
+  const r = cible ? git(cwd, 'merge-base', 'HEAD', cible) : null;
+  return r?.status === 0 ? r.stdout.trim() : null;
+}
+
+/** Les commits du run dont le contrat `f` porte la demande, même retirée depuis : ils seraient intégrés avec elle. { n, texte, pourquoi } avec le geste. */
+export function fuitesPassees(cwd, f, lot, instantane, cible) {
+  const depart = departDuRun(cwd, cible);
+  if (!depart) return [];
+  const suites = suitesGardees(instantane), commits = git(cwd, 'log', '--format=%H', `${depart}..HEAD`, '--', f).stdout.split('\n').filter(Boolean);
+  const fuient = commits.filter((c) => { const v = git(cwd, 'show', `${c}:${f}`); return v.status === 0 && versionFuit(v.stdout, instantane, suites); });
+  return fuient.length ? [{ n: 0, texte: 'les commits du run', pourquoi: `la demande est dans le contrat de ${fuient.map((c) => c.slice(0, 9)).join(', ')} : `
+    + 'la retirer du fichier ne suffit pas, ces commits seraient intégrés ; une fois le fichier corrigé, réunis les commits du run en un seul : '
+    + `git add -A && git reset --soft ${depart} && git commit -m "feat(${lot}): travail du lot"` }] : [];
+}
+
+/** Les autres fichiers et les messages des commits du run qui recopient la demande : dits au lead, jamais un refus (une demande cite un message à écrire,
+ * un nom de test ; mesuré : 2 lots sur 9). */
+export function recopiesAilleurs(cwd, f, instantane, cible) {
+  const depart = departDuRun(cwd, cible);
+  if (!depart) return [];
+  const suites = suitesGardees(instantane);
+  const noms = git(cwd, 'diff', '--name-only', '--no-renames', '-z', '--diff-filter=d', depart, 'HEAD').stdout.split('\0').filter((x) => x && x !== f);
+  const ajoute = (n) => git(cwd, 'diff', '-U0', '--no-renames', '--no-ext-diff', '--no-color', depart, 'HEAD', '--', `:(top,literal)${n}`).stdout.split('\n')
+    .filter((l) => l.startsWith('+') && !l.startsWith('+++')).map((l) => l.slice(1)).join('\n');
+  const message = recopie(git(cwd, 'log', '--no-show-signature', '--format=%B', `${depart}..HEAD`).stdout, suites) ? ['un message de commit'] : [];
+  return [...noms.filter((n) => recopie(ajoute(n), suites)), ...message];
 }

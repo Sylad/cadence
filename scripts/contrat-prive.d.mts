@@ -12,4 +12,8 @@ export function completer(cwd: string, lot: string, c: { empreinte?: string; poi
 export function relire(cwd: string, lot: string, c: ContratCommis): ContratEntier | null;
 export function pointsCommis(c: ContratEntier): Partial<Point>[];
 export function contratCommis(c: ContratEntier, empreinte: string): ContratCommis;
-export function ecartsPrives(c: ContratCommis, instantane: Instantane): { n: unknown; texte: unknown; pourquoi: string }[];
+export function sansRecopies(c: ContratEntier): { points: Point[]; retires: number };
+type Ecart = { n: unknown; texte: unknown; pourquoi: string };
+export function fuitesPassees(cwd: string, f: string, lot: string, instantane: Instantane, cible?: string): Ecart[];
+export function recopiesAilleurs(cwd: string, f: string, instantane: Instantane, cible?: string): string[];
+export function ecartsPrives(c: ContratCommis, instantane: Instantane): Ecart[];

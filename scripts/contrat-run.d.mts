@@ -4,11 +4,11 @@ export type PointLu = { texte: string; source: string; ou: string; citation: str
 export type Point = PointLu & { citation_verifiee?: boolean | null; n?: number; rendu?: unknown };
 /** La demande et les champs figés de chaque point au lancement : le contrôle de fin les compare au contrat commité. */
 /** `empreinte` et `commis` : contrat privé (L1322), l'empreinte de sa copie locale et ses points tels que commités. */
-export type Instantane = { empreinte?: string; commis?: Partial<PointLu & { n: number }>[]; demande: string; points: { n: number; texte: string; source: string; ou: string; citation: string }[] };
+export type Instantane = { empreinte?: string; commis?: Partial<PointLu & { n: number }>[]; alertes?: string[]; demande: string; points: { n: number; texte: string; source: string; ou: string; citation: string }[] };
 export type ContratLu = { lot: string; demande: string; points: Point[]; alertes: string[]; cout: number; prive?: boolean };
 export type ContratEcrit = { instantane: Instantane; cout: number; texte: string };
 export type Controle = { ok: boolean; manques: { n: unknown; texte: unknown; pourquoi: string }[]; detail: string };
-type EtatContrat = { etat: string; detail: string; worktree: string; lot?: string; contrat?: Instantane };
+type EtatContrat = { etat: string; detail: string; worktree: string; lot?: string; cible?: string; base?: string; contrat?: Instantane };
 type PretsContrat<T> = { session: (prompt: string) => boolean; question: () => T | null; fin: () => T; out: (l: string) => void };
 
 export const SUJET_CONTRAT: string;
@@ -30,7 +30,7 @@ export function texteContrat(worktree: string, lot: string, instantane?: Instant
 export function ecrireContrat(worktree: string, lu: ContratLu | null, out: (l: string) => void): ContratEcrit | null;
 export function champsContrat(c: ContratEcrit | null): { contrat?: Instantane; cout_usd?: number };
 export function texteDuBrief(c: ContratEcrit | null): string;
-export function controleContrat(worktree: string, lot: string, instantane: Instantane): Controle;
+export function controleContrat(worktree: string, lot: string, instantane: Instantane, cible?: string): Controle;
 export function arretSansRendu<T>(e: EtatContrat, p: PretsContrat<T>, sansCommit: boolean, fini: string): T | null;
 export function contratAvantIntegration<T, B>(e: EtatContrat, p: PretsContrat<T>, b: B): B | T;
 export function avecContrat(e: EtatContrat, prompt: string, sujet: string): string;

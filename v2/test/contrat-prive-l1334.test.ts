@@ -1,8 +1,11 @@
 // L1334 (défaut 4 de la revue de L1322, .cadence/revues/cadence-L1322.md du lead) : le seuil d'une citation se mesurait une fois ses tirets retirés ;
 // « git am --3way » (13 caractères, vrai point 2 du contrat de L1127) passait à 11 et restait dans la raison du point 11 d'un contrat privé.
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { contratCommis, ecartsPrives, normaliser, pointsCommis, sansRecopies, type ContratEntier } from '../../scripts/contrat-prive.mjs';
+import { contratCommis, ecartsPrives, fuitesPassees, normaliser, pointsCommis, sansRecopies, type ContratEntier } from '../../scripts/contrat-prive.mjs';
 
 const DOSSIER = new URL('../../.cadence/contrats/', import.meta.url);
 const lire = (f: string) => JSON.parse(readFileSync(new URL(f, DOSSIER), 'utf8')) as ContratEntier;
@@ -67,5 +70,97 @@ describe('contrat privé : une citation courte à tirets (L1334)', () => {
     expect(refuse('=== FINI ===', 'la ligne === FINI === est là')).toBe(true);
     expect(refuse('→ → → → → → →', 'rien à dire')).toBe(false);
     expect(refuse('docs/config-privee.md', 'voir docs/config-privee.md')).toBe(false);
+  });
+});
+
+// Correction de revue (pièce du lot : la revue cadence-L1334.md du lead, « Second avis Codex » et « Cas voisins prouvés », vus rouges au sha 820391c471) :
+// la citation cherchée « telle quelle » l'était par un motif à bords de mot, qui la trouvait au début d'un mot plus long (« --allow-empty » dans
+// « --allow-empty-message »). Les données sont celles des preuves de cette revue ; `ecriture--ux` et `ecriture--ux-enable` sont deux vrais cas de
+// scripts/golden-master-cas.mjs, `git am --3way` le vrai point 2 du contrat de L1127.
+describe('contrat privé : un mot plus long que la citation n\'est pas la citation (L1334, revue)', () => {
+  const P = { n: 1, source: 'demande' };
+  /** Les refus du contrôle de fin pour un rendu, comme dans les preuves de la revue. */
+  const ecarts = (demande: string, citation: string, rendu: object) => ecartsPrives({ empreinte: 'x', points: [{ ...P, rendu }] } as never,
+    { empreinte: 'x', demande, points: [{ ...P, citation }], commis: [P] } as never).map((e) => e.pourquoi);
+  const REFUS = ['son rendu recopie la demande : contrat privé (run.privateContract), à dire autrement'];
+
+  it('défaut majeur 1 : la demande cite `--allow-empty`, le rendu qui dit n\'avoir testé que `--allow-empty-message` passe ; l\'option citée reste refusée', () => {
+    const joue = (raison: string) => ecarts('Tester --allow-empty', '--allow-empty', { fait: false, raison });
+    for (const r of ['Seul git commit --allow-empty-message a été testé', 'Testé : `--allow-empty-message` seulement', 'le test passe --allow-empty-message, pas l\'autre option',
+      '--allow-empty=oui', '--no-allow-empty', 'x--allow-empty']) expect(joue(r), r).toEqual([]);
+    for (const r of ['Seul git commit --allow-empty a été testé', 'Testé : `--allow-empty`.', 'option (--allow-empty), puis --allow-empty-message', '« --allow-empty » non joué',
+      '**--allow-empty**: non']) expect(joue(r), r).toEqual(REFUS);
+  });
+
+  it('cas voisin 1 : `ecriture--ux` cité, le rendu « seul ecriture--ux-enable a été rejoué » reste à la conversion (deux vrais cas du golden master)', async () => {
+    const { CAS } = await import('../../scripts/golden-master-cas.mjs') as { CAS: { nom: string }[] };
+    const [a, b] = CAS.filter((c) => c.nom === 'ecriture--ux' || c.nom === 'ecriture--ux-enable');
+    expect([a.nom, b.nom]).toEqual(['ecriture--ux', 'ecriture--ux-enable']);
+    const converti = (raison: string) => sansRecopies({ demande: `Rejouer ${a.nom}`, points: [{ n: 1, source: 'demande', citation: a.nom, rendu: { fait: false, raison } }] } as never);
+    expect(converti(`Seul ${b.nom} a été rejoué`).retires).toBe(0);
+    expect(converti(`Seul ${a.nom} a été rejoué`).retires).toBe(1);
+  });
+
+  it('cas voisin 2 : `git log --all` cité, la preuve commentée par `git log --all-match` passe', () => {
+    const joue = (commentaire: string) => ecarts('Retrouver le correctif dans git log --all', 'git log --all', { fait: true, preuve: `scripts/contrat-prive.mjs:105 (${commentaire})` });
+    expect(joue('retrouvé avec git log --all-match --grep=fix --grep=L1334')).toEqual([]);
+    expect(joue('retrouvé avec git log --all --grep=fix')).toEqual(REFUS);
+    expect(joue('retrouvé avec git log --all')).toEqual(REFUS); // la parenthèse qui ferme n'est pas du mot
+  });
+
+  it('cas voisin 3 : `--prefix=app` cité par le point 1, la raison du point 2 sur `--prefix=app_v2` reste à la conversion', () => {
+    const converti = (raison: string) => {
+      const points = ['--prefix=app', 'Tester aussi le second dossier'].map((citation, i) => ({ n: i + 1, source: 'demande', citation, rendu: null as object | null }));
+      points[1].rendu = { fait: false, raison };
+      return sansRecopies({ demande: 'Vérifier --prefix=app. Tester aussi le second dossier.', points } as never).points[1].rendu;
+    };
+    expect(converti('npm run gate --prefix=app_v2 échoue')).toEqual({ fait: false, raison: 'npm run gate --prefix=app_v2 échoue' });
+    expect(converti('npm run gate --prefix=app échoue')).toBeNull();
+  });
+
+  it('cas voisin 4 : une commande de 26 caractères dans la demande, la réponse qui a joué `--color-moved-ws` passe', () => {
+    const joue = (raison: string) => ecarts('Examiner le diff.\ngit diff -U0 --color-moved', 'Examiner le diff', { fait: false, raison });
+    expect(joue('Seul git diff -U0 --color-moved-ws=ignore-all-space a été joué')).toEqual([]);
+    expect(joue('Seul git diff -U0 --color-moved a été joué')).toEqual(REFUS);
+  });
+
+  it('cas voisin 5 : `HEAD~3..HEAD` cité, le rendu `HEAD~3..HEAD~1` reformulé dans un second commit ne bloque pas ; la citation recopiée puis retirée bloque', () => {
+    const instantane = { demande: 'Comparer HEAD~3..HEAD', points: [{ n: 1, citation: 'HEAD~3..HEAD' }], commis: [{ n: 1 }] } as never;
+    const joue = (premiere: string) => {
+      const cwd = mkdtempSync(join(tmpdir(), 'l1334-voisin5-'));
+      const git = (...a: string[]) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=t@example.org', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a],
+        { cwd, stdio: 'ignore' });
+      try {
+        git('init', '-q'); git('commit', '--allow-empty', '-qm', 'base');
+        for (const raison of [premiere, 'Dernier commit exclu']) {
+          writeFileSync(join(cwd, 'c.json'), JSON.stringify({ empreinte: 'x', points: [{ n: 1, rendu: { fait: false, raison } }] }));
+          git('add', 'c.json'); git('commit', '-qm', 'rendu');
+        }
+        return fuitesPassees(cwd, 'c.json', 'L1', instantane, 'HEAD~2').map((e) => e.texte);
+      } finally { rmSync(cwd, { recursive: true }); }
+    };
+    expect(joue('Diff limité à HEAD~3..HEAD~1')).toEqual([]);
+    expect(joue('Diff limité à HEAD~3..HEAD')).toEqual(['les commits du run']);
+  });
+
+  it('défaut 2 de la revue : le « -- » qui finit `git log -1 --` (13 caractères) compte, la commande recopiée devant un fichier est retirée', () => {
+    const converti = (citation: string, raison: string) => sansRecopies({ demande: `Tester ${citation}`,
+      points: [{ n: 1, source: 'demande', citation, rendu: { fait: false, raison } }] } as never).retires;
+    expect(converti('git log -1 --', 'Essai limité à git log -1 -- README.md')).toBe(1);
+    expect(converti('git log -1 --', 'Essai limité à git log -1 --oneline')).toBe(0);
+    expect(converti('git log -1 —', 'Essai limité à git log -1 README.md')).toBe(0); // 10 caractères sans le tiret de phrase : un tour de phrase
+  });
+
+  it('un champ ajouté à une version passée du contrat, texte sur plusieurs lignes : la citation en fin de ligne est vue', () => {
+    const instantane = { demande: 'Applique avec git am --3way.', points: [{ n: 1, citation: 'git am --3way' }], commis: [{ n: 1 }] } as never;
+    const cwd = mkdtempSync(join(tmpdir(), 'l1334-lignes-'));
+    const git = (...a: string[]) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=t@example.org', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a],
+      { cwd, stdio: 'ignore' });
+    try {
+      git('init', '-q'); git('commit', '--allow-empty', '-qm', 'base');
+      writeFileSync(join(cwd, 'c.json'), JSON.stringify({ empreinte: 'x', note: 'fait après git am --3way\nrien de plus', points: [{ n: 1, rendu: null }] }));
+      git('add', 'c.json'); git('commit', '-qm', 'rendu');
+      expect(fuitesPassees(cwd, 'c.json', 'L1', instantane, 'HEAD~1').map((e) => e.texte)).toEqual(['les commits du run']);
+    } finally { rmSync(cwd, { recursive: true }); }
   });
 });

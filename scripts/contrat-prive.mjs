@@ -13,13 +13,16 @@ import { lotPourRelecture } from './relecture-brief.mjs';
 
 /** Le texte comparé : casse, espaces, guillemets et apostrophes typographiques, ponctuation de bord. Deux citations qui ne diffèrent que par là sont la même. */
 export function normaliser(s) {
-  const t = String(s ?? '').normalize('NFKC').toLowerCase().replace(/\\"/g, '"').replace(/[‘’ʼ`]/g, "'").replace(/[«»“”„"]/g, ' ').replace(/…/g, '...')
-    .replace(/\s+/g, ' ');
-  const bord = (c) => " .,;:!?'—–-".includes(c);
+  const t = sansRognage(s), bord = (c) => " .,;:!?'—–-".includes(c);
   let i = 0, j = t.length;
   while (i < j && bord(t[i])) i++;
   while (j > i && bord(t[j - 1])) j--;
   return t.slice(i, j);
+}
+/** Le même, ses bords gardés. */
+function sansRognage(s) {
+  return String(s ?? '').normalize('NFKC').toLowerCase().replace(/\\"/g, '"').replace(/[‘’ʼ`]/g, "'").replace(/[«»“”„"]/g, ' ').replace(/…/g, '...')
+    .replace(/\s+/g, ' ');
 }
 
 /** En dessous, un bout de texte est un mot (« plan », « notes »), pas une phrase. */
@@ -81,15 +84,21 @@ export function relire(cwd, lot, c) {
 
 /** Un texte sans les chemins : un chemin ne se dit pas autrement. */
 const sansChemins = (t) => normaliser(t).split(' ').filter((m) => !m.includes('/')).join(' ');
-/** Le même sans sa mise en forme (code en ligne, gras), ses autres signes gardés, dont les tirets collés à son premier mot (« --verify-only ») : le « x »
- * de tête les garde du nettoyage des bords, le reste de ce bord (puce, ponctuation) est retiré. */
-function avecSignes(t) {
-  const s = sansChemins(`x ${String(t ?? '').replace(/[`*]/g, '')}`).slice(2);
-  let i = s.search(/[^ .,;:!?'—–-]/);
-  if (i < 0) return '';
-  while (s[i - 1] === '-') i--;
-  return s.slice(i);
+/** Les mots entiers d'un texte, coupés aux blancs, leurs signes gardés (« --verify-only », « head~3..head ») : sans la mise en forme (code en ligne, gras),
+ * sans les chemins, sans la ponctuation de la phrase collée au mot (parenthèse, virgule, point final ; jamais un tiret) ni les sauts de ligne d'un texte
+ * JSON. Un mot qui n'est que ponctuation ou tiret de phrase n'en est pas un. */
+function motsSignes(t) {
+  const mots = sansRognage(String(t ?? '').replace(/[`*]/g, '').replace(/\\[nrt]/g, ' ')).split(' ').filter((m) => !m.includes('/'));
+  const nu = (m) => {
+    let i = 0, j = m.length;
+    while (i < j && "([{'".includes(m[i])) i++;
+    while (j > i && ".,;:!?)]}'".includes(m[j - 1])) j--;
+    return m.slice(i, j);
+  };
+  return mots.map(nu).filter((m) => m && !/^[—–•]+$/.test(m));
 }
+/** Les mots entiers d'un extrait de la demande : sans sa puce de tête ; le « -- » qui le finit (séparateur de Git) reste. */
+const motsSignesDe = (extrait) => { const m = motsSignes(extrait); return m[0] === '-' ? m.slice(1) : m; };
 /** Les mots d'un texte, sans aucun signe. */
 const motsDe = (t) => sansChemins(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 /** Une recopie : autant de mots de suite que la demande, ou un extrait entier plus court. Mesuré sur les 737 rendus des contrats commités le 31-12-2026 :
@@ -101,23 +110,22 @@ const MOTS_RECOPIE = 7;
  * Une quatrième, « git am --3way », n'a ses 12 caractères qu'avec ses tirets (L1334). */
 const RECOPIE_MIN = 25;
 
-/** `x` tel quel, signes compris, entre deux bords de mot. */
-const telQuel = (x) => new RegExp(`(?<![\\p{L}\\p{N}])${x.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u');
 /** Les suites de mots de `extraits` qui font une recopie, par longueur, ajoutées à `suites` ; un extrait de moins de `min` caractères n'en est pas un.
- * Celui qui n'atteint `min` qu'avec ses signes (« git am --3way », L1334) se cherche tel quel (clé 0) : ses mots seuls sont un tour de phrase. */
+ * Celui qui n'atteint `min` qu'avec ses signes (« git am --3way », L1334) se compare par ses mots entiers, signes compris (clé négative : leur nombre) :
+ * ses mots seuls sont un tour de phrase, et un motif cherché dans le texte le trouvait au début d'un mot plus long (« --allow-empty-message »). */
 function suitesDe(extraits, min, suites = new Map()) {
   const ajouter = (n, x) => suites.set(n, (suites.get(n) ?? new Set()).add(x));
   for (const x of extraits) {
-    const m = motsDe(x), n = Math.min(MOTS_RECOPIE, m.length), t = avecSignes(x);
+    const m = motsDe(x), n = Math.min(MOTS_RECOPIE, m.length), t = motsSignesDe(x);
     if (m.join(' ').length >= min) for (let i = 0; i + n <= m.length; i++) ajouter(n, m.slice(i, i + n).join(' '));
-    else if (t.length >= min) ajouter(0, telQuel(t));
+    else if (t.join(' ').length >= min) ajouter(-t.length, t.join(' '));
   }
   return suites;
 }
-/** `texte` contient une de ces suites. */
+/** `texte` contient une de ces suites : mots égaux un à un, jamais un mot qui commence ou finit comme un autre. */
 function recopie(texte, suites) {
-  const m = motsDe(texte), t = avecSignes(texte);
-  return [...suites].some(([n, l]) => (n === 0 ? [...l].some((x) => x.test(t)) : m.some((_, i) => l.has(m.slice(i, i + n).join(' ')))));
+  const m = motsDe(texte), t = motsSignes(texte);
+  return [...suites].some(([n, l]) => (n < 0 ? t.some((_, i) => l.has(t.slice(i, i - n).join(' '))) : m.some((_, i) => l.has(m.slice(i, i + n).join(' ')))));
 }
 
 /** `texte` est un extrait de la demande, ou en recopie une phrase. */

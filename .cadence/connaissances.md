@@ -1,5 +1,4 @@
 # Connaissances du projet
-- `vitest related --run` qui ne reçoit que des pages (.md, .yaml) sort en code 0 avec « No test files found », et `jouer` (scripts/porte-rapide.mjs:287-290) rejoue alors toute la suite. (L1244, 2026-12-30)
 - Le test de publication L626 ne parcourt que les fichiers Markdown directement sous docs/, sans descendre dans docs/mesures/. (L1130, 2026-12-30)
 - `tryRemote` conserve les lignes des étapes jusqu’au verdict pour pouvoir les abandonner si la connexion tombe. (L1127, 2026-12-30)
 - `raf note L1126/t1` écrit dans les notes du parent avec le préfixe `[L1126/t1]` (src/plan/plan.ts:897-903). (L1276, 2026-12-30)
@@ -42,3 +41,4 @@
 - la garde L1215 parcourt tous les scripts, même lorsqu’un appel Git ne peut produire que quelques lignes. (L1307, 2026-12-31)
 - `rev-list --cherry-pick` saute aussi les commits déjà reportés puis annulés par revert. (L1325, 2026-12-31)
 - npm 10 et 11 inscrivent `optional` sur la cible du lien `file:`, tandis que `devOptional` peut désigner une dépendance de développement obligatoire. (L1200, 2026-12-31)
+- `fusionnerBudgets` refuse les hausses concurrentes du même module. Vérifié ici pour `run`, 2177 sur main contre 2170 sur L1312. (L1312, 2026-12-31)

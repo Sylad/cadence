@@ -54,11 +54,14 @@ describe('L1106 — le golden master tient quand la version du paquet monte', ()
   // le golden master lit n'a pas besoin de ce contrôle : les trois rejeux la voient (elle n'y est plus masquée à la version suivante).
   const publiees = new Set([actuelle, ...[...readFileSync(join(racine, 'CHANGELOG.md'), 'utf8').matchAll(/^## \[(\d+\.\d+\.\d+)\]/gm)].map((m) => m[1])]);
 
-  /** Les numéros x.y.z de ce texte, hors versions déjà publiées, que le golden master masquerait le jour où le paquet porte ce numéro. */
-  const masquables = (t: string) => {
+  /**
+   * Les numéros x.y.z de ce texte qu'un paquet à la version `courante` pourrait porter un jour et que le golden master masquerait alors : jamais ceux
+   * d'une majeure close (un outil tiers 1.x, un critère 2.x), jamais ceux de `publiees`.
+   */
+  const masquables = (t: string, courante = actuelle) => {
     const ctx = { racine: '/racine-absente', pkg: '/paquet-absent' };
     return t.split('\n').flatMap((l) => [...l.matchAll(/(?<![\d.])\d+\.\d+\.\d+(?!\.?\d)/g)].map((m) => m[0])
-      .filter((version) => !publiees.has(version) && normaliser(l, { ...ctx, version }) !== normaliser(l, ctx)));
+      .filter((version) => parseInt(version, 10) >= parseInt(courante, 10) && !publiees.has(version) && normaliser(l, { ...ctx, version }) !== normaliser(l, ctx)));
   };
 
   // L1294 : la sélection des lignes ne reprend plus les mots que le masquage épargne (« WCAG », « SC ») : un numéro écrit sans eux ne se voyait pas.
@@ -67,13 +70,22 @@ describe('L1106 — le golden master tient quand la version du paquet monte', ()
       .filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name)).map((f) => ({ f, t: readFileSync(f, 'utf8') })).filter(({ t }) => !t.includes('\0'));
     for (const lu of ['agents/ux-reviewer.md', 'templates/salle/salle.js']) expect(textes.map(({ f }) => f)).toContain(join(racine, lu));
     expect(textes.flatMap(({ f, t }) => masquables(t).map((version) => ({ f, version }))),
-      'numéro masqué le jour où le paquet le porte : écrire « WCAG x.y.z » pour un critère, ou citer une version déjà publiée').toEqual([]);
+      'numéro masqué le jour où le paquet le porte : écrire « WCAG x.y.z » pour un critère, « x.y » pour un outil, ou citer une version publiée').toEqual([]);
   });
 
-  // L1294 (revue du 30-12, voisin 7) : un exemple de constat citant le critère 3.3.1 sans répéter la norme sur sa ligne.
+  // L1294 (revue du 30-12, voisin 7) : un exemple de constat citant le critère 3.3.1 sans répéter la norme sur sa ligne. La version du paquet est celle
+  // de la revue, écrite ici : le cas reste le même après une montée de majeure.
   it('un critère cité sans nommer la norme sur sa ligne est nommé (L1294)', () => {
     const agent = readFileSync(join(racine, 'agents/ux-reviewer.md'), 'utf8');
-    expect(masquables(`${agent}\nExample: Login form — Error Identification (3.3.1).\n`)).toEqual([...masquables(agent), '3.3.1']);
+    expect(masquables(`${agent}\nExample: Login form — Error Identification (3.3.1).\n`, '3.3.0')).toEqual([...masquables(agent, '3.3.0'), '3.3.1']);
+  });
+
+  // L1294 (revue du 31-12, défaut 2) : la version d'un outil tiers précisée dans un agent, prise pour une future version de cadence.
+  it('un numéro d\'une majeure antérieure à celle du paquet n\'est pas refusé : version d\'un outil tiers, critère 1.x (L1294)', () => {
+    const agent = readFileSync(join(racine, 'agents/ux-reviewer.md'), 'utf8');
+    const precise = agent.replace('Playwright launches', 'Playwright 1.65.2 launches');
+    expect(precise).not.toBe(agent);
+    expect(masquables(`${precise}\nContrast (Minimum) (1.4.3).\n`)).toEqual(masquables(agent));
   });
 
   it('le contrôle : version à venir nommée ; version déjà publiée, critère sous sa norme, forme de retrait et adresse, non (L1294)', () => {

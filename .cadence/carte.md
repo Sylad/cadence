@@ -1252,7 +1252,7 @@
 - Décisions : un sous-agent en arrière-plan reçoit son résultat aussitôt (`toolUseResult.status: async_launched`) : il reste en cours jusqu'à la `<task-notification>` de son `agentId`, ou son arrêt par TaskStop (`toolUseResult.task_id`) ; un message `promptSource: sdk` (nouveau `claude -p`) clôt les agents du processus d'avant. Jamais l'`input` d'un outil au journal.
 - Lecture : une `memoire` par veilleur garde position, repère (256 octets) et agents ouverts ; seule la suite est lue, un fichier raccourci ou réécrit est relu du début.
 - `fichiersTranscription` est le seul chemin de transcription de v2 (`derniereEcriture` y est branchée). Laissés : `transcription` de src/salle/salle-local.ts (échange de plus d'une ligne, salle hors périmètre), `transcripts` de v2/hooks/lecture-obligatoire.mjs, `noteSilence`, `noteBloquee`.
-- Tests : v2/test/run-battement-l1274.test.ts, sur des extraits anonymisés de vraies transcriptions (L1283, L1322, L1304).
+- Tests : v2/test/run-battement-l1274.test.ts, sur des extraits anonymisés de vraies transcriptions (L1283, L1322, L1304). L'aide de `cadence run` est aussi dans test/golden/ (3 cas) : la changer demande `node scripts/golden-master.mjs --enregistrer`, diff relu.
 
 ## cadence run --lot : contrat du lot, une lecture, jamais de refus au lancement (L1254, D-108 réduit par D-112)
 

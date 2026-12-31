@@ -4,7 +4,7 @@
 // dans fixtures/transcription-run-l1274.jsonl, textes et entrées d'outils retirés ; le sous-agent de L1283 : transcription-sous-agent-l1274.jsonl.
 // Les états (`etapes`, `portes`) ont la forme de l'état réel cluster-sante-20261212131148-3589927.json (porte rouge, correction, porte verte).
 import { spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { battre, heureBattement, ligneBattement } from '../../scripts/battement-run.mjs';
@@ -252,8 +252,16 @@ describe('L1274 : qui travaille, et les étapes passées', () => {
   it('derniereEcriture (--liste) lit les mêmes fichiers, sous-agents compris', () => {
     const r = run();
     expect(derniereEcriture(r.e.worktree, SESSION, r.env)).toBeUndefined();
-    r.ecrire(SOUS, join(r.sous, 'agent-a.jsonl'));
-    expect(derniereEcriture(r.e.worktree, SESSION, r.env)).toBeGreaterThan(Date.now() - MIN);
+    // dates de fichier posées, celles des vraies dernières lignes : la session à 08:45:38, son sous-agent à 09:01:26 ; le plus récent des deux, dans les deux sens
+    const agent = join(r.sous, 'agent-a.jsonl'), tot = new Date('2026-12-30T08:45:38Z'), tard = new Date('2026-12-30T09:01:26Z');
+    r.ecrire(L);
+    r.ecrire(SOUS, agent);
+    utimesSync(r.principale, tot, tot);
+    utimesSync(agent, tard, tard);
+    expect(derniereEcriture(r.e.worktree, SESSION, r.env)).toBe(tard.getTime());
+    utimesSync(r.principale, tard, tard);
+    utimesSync(agent, tot, tot);
+    expect(derniereEcriture(r.e.worktree, SESSION, r.env)).toBe(tard.getTime());
   });
 
   it('C5 : étapes de l\'état, chacune une fois ; la dernière porte avec son verdict et son heure ; sans heure à l\'état, aucune heure', () => {

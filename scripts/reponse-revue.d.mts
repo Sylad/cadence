@@ -1,5 +1,5 @@
 /** L1307 : la reprise d'un run par la revue de sa branche (scripts/reponse-revue.mjs). */
-interface RunARevoir { id: string; etat: string; worktree: string; repo?: string; branche?: string; session?: string; pieces?: string[]; fichier?: string; demande?: string; lot?: string; registre?: string; sans_integration?: boolean; contrat?: unknown }
+interface RunARevoir { id: string; etat: string; worktree: string; repo?: string; branche?: string; session?: string; mode?: string; pieces?: string[]; pieces_octets?: Record<string, number | null>; fichier?: string; demande?: string; lot?: string; registre?: string; sans_integration?: boolean; contrat?: unknown }
 export const CODE_REPRISE_IMPOSSIBLE: number;
 export function cite(t: string): string;
 export function lirePieces(mots: string[]): { pieces: string[]; reste: string[] };

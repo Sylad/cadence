@@ -219,7 +219,7 @@ cadence run --reponse <id> "Corrige le défaut 1 de la revue" --piece revue.md [
 ```
 
 - **Ce qui se passe** : même session (`--resume`), même worktree, même branche ; la porte est rejouée, et le run lancé avec `--sans-integration` finit de nouveau `fini-sans-integration`, à relire. Rien n'est intégré.
-- **La revue** (`--piece`, répétable, même règle de chemin qu'au lancement) est copiée dans `<worktree>.revue/<n>/`, à côté du worktree : rien de non suivi n'y entre, deux revues de même nom ne s'écrasent pas, une revue modifiée ensuite ne change pas ce que la session lit. Les images qu'elle cite sous son dossier la suivent. Le hook de lecture (mode complet) l'exige en entier ; `--purger` retire le dossier avec le run.
+- **La revue** (`--piece`, répétable, même règle de chemin qu'au lancement) est copiée dans `<worktree>.revue/<n>/`, à côté du worktree : rien de non suivi n'y entre, deux revues de même nom ne s'écrasent pas, une revue modifiée ensuite ne change pas ce que la session lit. Les images qu'elle cite sous son dossier la suivent. Chaque fichier n'est copié qu'une fois : les pièces d'une même arborescence (un dossier entier) partagent un `<n>` et gardent leurs chemins relatifs. Le hook de lecture (mode complet) l'exige en entier et `cadence inspect` la dit avec ses images et leur taille ; `--purger` retire le dossier avec le run.
 - **Le brief** dit « Revue du lot : corrige les seuls défauts majeurs », puis le texte et la revue à lire. L'état du run en décide, jamais le texte : `fini-sans-integration`, ou tout run rendu repris avec une pièce, sauf une question (`attente`), qui garde « Réponse de Sylvain ».
 
 | Refus | Code | Ce qui est écrit |

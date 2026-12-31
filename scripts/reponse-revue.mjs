@@ -5,8 +5,9 @@
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join, relative } from 'node:path';
-import { avecFigures } from './figures.mjs';
+import { dirname, isAbsolute, join, relative } from 'node:path';
+import { figuresCitees } from './figures.mjs';
+import { lecture } from './pieces-run.mjs';
 
 /** Le code de sortie d'une reprise impossible (session ou worktree disparu) : ni 1 (refus, échec), ni 2 (usage). Un script y lit « lancer un run neuf ». */
 export const CODE_REPRISE_IMPOSSIBLE = 3;
@@ -74,34 +75,40 @@ export function refusDisparu(e, o) {
     + commandeNeuve(e, o.texte, o.pieces ?? [])), { codeSortie: CODE_REPRISE_IMPOSSIBLE });
 }
 
+const sous = (dossier, f) => !`${relative(dossier, f)}/`.startsWith('../');
+
 /**
- * Copie les pièces (fichiers absolus) dans `<worktree>.revue/<n>/`, un dossier par pièce et par reprise : deux revues de même nom ne s'écrasent pas, et rien
- * n'entre dans le worktree, où un fichier non suivi rendrait le run « sans-commit ». `--purger` retire ce dossier avec le run. Les figures qu'une pièce cite
- * sous son dossier la suivent ; une figure d'ailleurs reste lue où elle est. Les copies s'ajoutent à `e.pieces` (hook de lecture) ; rend leurs chemins.
+ * Copie les pièces (fichiers absolus) dans `<worktree>.revue/<n>/` : rien n'entre dans le worktree, où un fichier non suivi rendrait le run
+ * « sans-commit » ; `--purger` retire ce dossier avec le run. Les figures qu'une pièce cite sous son dossier la suivent ; une figure d'ailleurs reste lue où
+ * elle est, sauf donnée aussi en pièce. Chaque fichier n'est copié qu'une fois : les pièces d'une même arborescence partagent un `<n>` et gardent leurs
+ * chemins relatifs (les liens des documents tiennent), deux arborescences ou deux reprises ne s'écrasent pas. Les copies s'ajoutent à `e.pieces` (hook de
+ * lecture) et leurs tailles, figures comprises, à `e.pieces_octets` (cadence inspect) ; rend leurs chemins.
  */
 export function copierPieces(e, pieces) {
-  const racine = `${e.worktree}.revue`, faits = [];
+  if (!pieces.length) return [];
+  const figures = pieces.flatMap((p) => figuresCitees(p).map((f) => ({ f, suit: sous(dirname(p), f) })));
+  const aCopier = [...new Set([...pieces, ...figures.filter((x) => x.suit).map((x) => x.f)])];
+  const ailleurs = figures.map((x) => x.f).filter((f) => !aCopier.includes(f));
+  const racine = `${e.worktree}.revue`, hauts = aCopier.map((f) => dirname(f)).sort((a, b) => a.length - b.length), numeros = new Map(), copie = new Map();
   let n = existsSync(racine) ? Math.max(0, ...readdirSync(racine).map(Number).filter(Number.isInteger)) : 0;
+  for (const f of aCopier) {
+    const haut = hauts.find((d) => sous(d, f));
+    if (!numeros.has(haut)) numeros.set(haut, String(++n));
+    copie.set(f, join(racine, numeros.get(haut), relative(haut, f)));
+  }
   try {
-    const copies = pieces.flatMap((p) => {
-      const d = join(racine, String(++n));
-      faits.push(d);
-      mkdirSync(d, { recursive: true });
-      for (const f of avecFigures([p]).slice(1)) {
-        const r = relative(dirname(p), f);
-        if (r.startsWith('..')) continue;
-        mkdirSync(dirname(join(d, r)), { recursive: true });
-        copyFileSync(f, join(d, r));
-      }
-      copyFileSync(p, join(d, basename(p)));
-      return [join(d, basename(p)), ...avecFigures([p]).slice(1).filter((f) => relative(dirname(p), f).startsWith('..'))];
-    });
-    if (copies.length) e.pieces = [...(e.pieces ?? []), ...copies];
-    return copies;
+    for (const [f, c] of copie) {
+      mkdirSync(dirname(c), { recursive: true });
+      copyFileSync(f, c);
+    }
   } catch (x) {
-    for (const d of faits) rmSync(d, { recursive: true, force: true });
+    for (const d of numeros.values()) rmSync(join(racine, d), { recursive: true, force: true });
     throw x;
   }
+  const copies = [...new Set([...pieces.map((p) => copie.get(p)), ...ailleurs])];
+  e.pieces = [...(e.pieces ?? []), ...copies];
+  e.pieces_octets = { ...e.pieces_octets, ...lecture(e.mode, copies).pieces_octets };
+  return copies;
 }
 
 /** Une reprise est la correction d'une revue d'après l'état du run (champ fixe), jamais d'après le texte : fini sans intégration, ou rendu avec une pièce

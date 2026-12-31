@@ -1,9 +1,9 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { commandeReprise } from '../../scripts/environnement-run.mjs';
-import { cite, refusDisparu, texteDeReprise } from '../../scripts/reponse-revue.mjs';
+import { cite, copierPieces, refusDisparu, texteDeReprise } from '../../scripts/reponse-revue.mjs';
 import { cmdRun } from '../src/run/cli.js';
 import type { Etat } from '../src/run/run.js';
 import { commite, depot, etats, fauxClaude, git, poserTranscript, sortieProcessus } from './run-outils.js';
@@ -288,5 +288,58 @@ describe('la commande du run neuf rend au run neuf le travail déjà fait (L1307
     const { repo, e } = await runRefuse(), message = refusDe({ ...e, registre: 'humaine' });
     expect(message).toContain(`mets-le dans une pièce, avec « git merge ${e.branche} »`);
     expect(motsDuRemede(repo, message)).toEqual(['run', 'Crée fait.txt', '--demande-humaine', '--sans-integration']);
+  });
+});
+
+// Relecture du 31-12 (Codex et cas voisins) : les copies d'une reprise s'ajoutaient à `pieces` sans taille ni figures, et une figure donnée aussi comme
+// pièce (un dossier entier) était copiée deux fois : cadence inspect ne disait plus ce que le hook exige, ni le total.
+describe('les pièces d\'une reprise : le hook exige chaque fichier une fois, et cadence inspect dit les mêmes avec leur total (L1307)', () => {
+  const dossier = (fichiers: Record<string, string>) => {
+    const d = dossierTemp('revue-l1307-pieces-');
+    for (const [nom, texte] of Object.entries(fichiers)) { mkdirSync(dirname(join(d, nom)), { recursive: true }); writeFileSync(join(d, nom), texte); }
+    return d;
+  };
+  /** Ce que le hook de lecture exige, et ce que cadence inspect dit du même état. */
+  const lus = async (e: Etat) => {
+    const { avecFigures } = await import('../../scripts/pieces-run.mjs'), { measureRuns } = await import('../../src/inspect/inspect.js');
+    const exiges: string[] = avecFigures(e.pieces ?? []);
+    const dit = measureRuns([{ ...e, project: 'p', lot: 'L1', etat: 'integre', fin: e.debut }]).lots[0].readings[0];
+    return { exiges, dit, total: exiges.reduce((n, f) => n + statSync(f).size, 0) };
+  };
+
+  it.each<[string, Record<string, string>, string[]]>([
+    ['une revue Markdown et son image', { 'revue.md': '![écran](a.png)', 'a.png': 'A' }, ['revue.md']],
+    ['une revue HTML et ses deux captures', { 'revue.html': '<img src=390.png><img src=1440.png>', '390.png': '390', '1440.png': '1440' }, ['revue.html']],
+    ['un dossier entier', { 'revue.md': '![vue](vue.png)', 'vue.png': 'V' }, ['.']],
+    ['un dossier à sous-dossier', { 'revue.md': '![vue](fig/vue.png)', 'fig/vue.png': 'V' }, ['.']],
+    ['deux revues d\'une même figure', { 'a.md': '![vue](vue.png) A', 'b.md': '![vue](vue.png) B', 'vue.png': 'V' }, ['a.md', 'b.md']],
+    ['une figure d\'un dossier voisin, donnée aussi en pièce', { 'revues/revue.md': '![vue](../captures/vue.png)', 'captures/vue.png': 'V' }, ['revues/revue.md', 'captures/vue.png']],
+    ['deux revues de même nom, de deux dossiers', { 'un/revue.md': 'UN', 'deux/revue.md': 'DEUX' }, ['un/revue.md', 'deux/revue.md']],
+    ['deux revues de même nom, l\'une sous le dossier de l\'autre', { 'revue.md': 'HAUT', 'sous/revue.md': 'BAS' }, ['revue.md', 'sous/revue.md']],
+  ])('%s', async (_, fichiers, donnees) => {
+    const { repo, e } = await runRefuse(), d = dossier(fichiers);
+    const r = await lancer(repo, ['--reponse', e.id, 'Corrige', ...donnees.flatMap((p) => ['--piece', join(d, p)])], fauxClaude([commite('corrige.txt')]));
+    expect(r.code, r.erreur).toBe(0);
+    const { exiges, dit, total } = await lus(relu(e));
+    expect(exiges.map((f) => readFileSync(f, 'utf8')).sort()).toEqual(Object.values(fichiers).sort());
+    expect(dit.pieces?.map((p) => p.path).sort()).toEqual([...exiges].sort());
+    expect(dit.bytes).toBe(total);
+  });
+
+  it('la pièce donnée au lancement et la revue : les deux dites, total connu', async () => {
+    const repo = depot(), d = dossier({ 'norme.md': '# Norme\n', 'revue.md': REVUE });
+    await lancer(repo, ['Crée fait.txt', '--sans-integration', '--piece', join(d, 'norme.md')], fauxClaude([commite('fait.txt')]));
+    const [e] = etats(repo);
+    await lancer(repo, ['--reponse', e.id, 'Corrige', '--piece', join(d, 'revue.md')], fauxClaude([commite('corrige.txt')]));
+    const { dit, total } = await lus(relu(e));
+    expect(dit.pieces?.map((p) => p.path)).toEqual([join(d, 'norme.md'), copie(e, 1)]);
+    expect(dit.bytes).toBe(total);
+  });
+
+  it('une copie qui échoue ne laisse ni dossier ni pièce', async () => {
+    const { e } = await runRefuse(), d = dossier({ 'revue.md': REVUE }), avant = JSON.stringify(e);
+    expect(() => copierPieces(e, [join(d, 'revue.md'), join(d, 'absente.md')])).toThrow('absente.md');
+    expect(existsSync(join(`${e.worktree}.revue`, '1'))).toBe(false);
+    expect(JSON.stringify(e)).toBe(avant);
   });
 });

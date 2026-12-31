@@ -7331,12 +7331,14 @@ lots:
     finished: 2026-12-31
   - id: L1139
     title: "Un run lancé dans un worktree se rattache à son dépôt principal (git-common-dir) : la salle, cadence suivant et toute revue le nomment par son dépôt, jamais par le dossier. Vécu 11-12 : 2 REVUE-ÉCHEC du moteur (L1126/t2, N0) sur des runs du lead dans .bb-…-t1/-lead. Mesure : 0 run nommé d'après son dossier."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-11
     notes:
       - { date: 2026-12-11, text: "11-12 10 h (lead) : même famille — la correction automatique d'une passe non conforme repart de main même quand la passe vit sur une branche non intégrée (L1126/t3) ; et cadence salle lit dist/ que la passe ne recompile pas (capture t3 sur le dist de la veille)." }
     review: { date: 2026-12-31, verdict: "conforme : relu avec L1239, qui le porte (f4bb6c11c0c2c8c6cf14cb7161edcfac4555b24c, .cadence/revues/cadence-L1239.md)", commit: 814002437624bfc3507668bf6affdc3f207f5dc3, time: "16:54", instant: "2026-12-31T15:54:30.801Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1140
     title: "cadence run : la montée en Fable après deux revues non conformes (L726) ne voit pas les revues écrites hors de raf review — vécu le 11-12 : L1061 (3 non conformes du moteur) et L23 relancés en Opus « par défaut ». Lire aussi les verdicts que la revue automatique dépose (fichier de revue avec VERDICT) ou exiger qu'elle passe par raf review. Mesure : un lot à 2 revues non conformes repart en Fable, ligne de lancement à l'appui."
     status: done
@@ -9127,6 +9129,7 @@ lots:
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1239.md" }
+    review: { date: 2026-12-31, verdict: "conforme : revue auto b9dadb16038ba3e70ed5b11f064c74684ce65bf4 (.cadence/revues/cadence-L1355.md), reporté sur main 4b8ed9361", commit: 4b8ed9361cba5b68e3b681aef36f7486a35e9729, time: "17:30", instant: "2026-12-31T16:30:38.547Z" }
   - id: L1356
     title: "Lot à part de l'arbitrage de L1201 (.cadence/revues/cadence-L1201.md) : reprendre les 1 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
     status: todo

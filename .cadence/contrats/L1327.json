@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "l'appliquer d'abord (git am --3way)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:60"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "scripts/options-run.mjs, une fonction de complexité 17 (la découper)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:60"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "src/session-claude/launch.ts, une expression régulière super-linéaire (sonarjs/super-linear-regex)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:60"
+      }
     },
     {
       "n": 4,
@@ -118,7 +127,10 @@
       "ou": "",
       "citation": "ses voisins sont à traiter ou à laisser avec la raison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1339"
+      }
     },
     {
       "n": 14,
@@ -127,7 +139,10 @@
       "ou": "",
       "citation": "la recommandation de chacune de ses questions vaut décision du lead",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1333"
+      }
     },
     {
       "n": 15,
@@ -136,7 +151,10 @@
       "ou": "",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:11"
+      }
     },
     {
       "n": 16,
@@ -145,7 +163,10 @@
       "ou": "",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:11"
+      }
     },
     {
       "n": 17,
@@ -154,7 +175,10 @@
       "ou": "",
       "citation": "la donnée de ce qui est montré doit se voir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne montre aucun écran, il n'y a pas de capture de preuve"
+      }
     },
     {
       "n": 18,
@@ -163,7 +187,10 @@
       "ou": "",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:11"
+      }
     },
     {
       "n": 19,
@@ -172,7 +199,10 @@
       "ou": "",
       "citation": "aucun état déduit d'un texte libre par motif",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:177"
+      }
     },
     {
       "n": 20,
@@ -181,7 +211,10 @@
       "ou": "",
       "citation": "lire un champ fixe, sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:177"
+      }
     },
     {
       "n": 21,
@@ -190,7 +223,10 @@
       "ou": "",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:165"
+      }
     },
     {
       "n": 22,
@@ -199,7 +235,10 @@
       "ou": "",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:81"
+      }
     },
     {
       "n": 23,
@@ -208,7 +247,10 @@
       "ou": "",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune décision du lead ne manque, donc pas de ligne DÉCISION-LEAD ; les hypothèses sont dans les commits"
+      }
     },
     {
       "n": 24,
@@ -217,7 +259,10 @@
       "ou": "",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune décision du lead ne manque, donc pas de ligne DÉCISION-LEAD ; les hypothèses sont dans les commits"
+      }
     },
     {
       "n": 25,
@@ -226,7 +271,10 @@
       "ou": "",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot n'affirme aucun gain de durée, donc aucune preuve de durée"
+      }
     },
     {
       "n": 26,
@@ -235,7 +283,10 @@
       "ou": "",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot n'affirme aucun gain de durée, donc aucune preuve de durée"
+      }
     },
     {
       "n": 27,
@@ -244,7 +295,10 @@
       "ou": "",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot n'affirme aucun gain de durée, donc aucune preuve de durée"
+      }
     },
     {
       "n": 28,
@@ -253,7 +307,10 @@
       "ou": "",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot n'affirme aucun gain de durée, donc aucune preuve de durée"
+      }
     },
     {
       "n": 29,
@@ -262,7 +319,10 @@
       "ou": "",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot n'affirme aucun gain de durée, donc aucune preuve de durée"
+      }
     },
     {
       "n": 30,
@@ -271,7 +331,10 @@
       "ou": "",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1338"
+      }
     },
     {
       "n": 31,
@@ -280,7 +343,10 @@
       "ou": "",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1338"
+      }
     },
     {
       "n": 32,
@@ -289,7 +355,10 @@
       "ou": "",
       "citation": "seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1338"
+      }
     },
     {
       "n": 33,
@@ -298,7 +367,10 @@
       "ou": "",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1338"
+      }
     },
     {
       "n": 34,
@@ -307,7 +379,10 @@
       "ou": "",
       "citation": "trois passages et 25 min au plus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-prete-l1327.test.ts:166"
+      }
     },
     {
       "n": 35,
@@ -316,7 +391,10 @@
       "ou": "",
       "citation": "jamais remis à un autre lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/options-run.mjs:43"
+      }
     },
     {
       "n": 36,
@@ -325,7 +403,10 @@
       "ou": "",
       "citation": "à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/options-run.mjs:43"
+      }
     },
     {
       "n": 37,
@@ -343,7 +424,10 @@
       "ou": "",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/spec.md:69"
+      }
     },
     {
       "n": 39,
@@ -352,7 +436,10 @@
       "ou": "",
       "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/spec.md:69"
+      }
     },
     {
       "n": 40,
@@ -379,7 +466,10 @@
       "ou": "",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:165"
+      }
     },
     {
       "n": 43,
@@ -388,7 +478,10 @@
       "ou": "",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:41"
+      }
     },
     {
       "n": 44,
@@ -397,7 +490,10 @@
       "ou": "",
       "citation": "il ne doit ni accuser une cause voisine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:51"
+      }
     },
     {
       "n": 45,
@@ -406,7 +502,10 @@
       "ou": "",
       "citation": "ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:51"
+      }
     },
     {
       "n": 46,
@@ -415,7 +514,10 @@
       "ou": "",
       "citation": "jouer deux reformulations",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-prete-l1327.test.ts:130"
+      }
     },
     {
       "n": 47,
@@ -424,7 +526,10 @@
       "ou": "",
       "citation": "des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-prete-l1327.test.ts:130"
+      }
     },
     {
       "n": 48,
@@ -433,7 +538,10 @@
       "ou": "",
       "citation": "chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune) et en faire un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:202"
+      }
     },
     {
       "n": 49,
@@ -442,7 +550,10 @@
       "ou": "",
       "citation": "Tester chaque format documenté du champ lot (`projet:lot`, lot seul, `-`)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:202"
+      }
     },
     {
       "n": 50,
@@ -451,7 +562,10 @@
       "ou": "",
       "citation": "aucun nom de projet n’est inventé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:90"
+      }
     },
     {
       "n": 51,
@@ -460,7 +574,10 @@
       "ou": "",
       "citation": "nommer quand ce test tourne (porte, report du moteur, CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:90"
+      }
     },
     {
       "n": 52,
@@ -469,7 +586,10 @@
       "ou": "",
       "citation": "vérifier qu'il tourne avant l'arrivée sur main",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun critère n'est retiré de la note du lot"
+      }
     },
     {
       "n": 53,
@@ -478,7 +598,10 @@
       "ou": "",
       "citation": "Lister changelog.d/ au sha rendu et y trouver le fragment <lot>.md exigé par CLAUDE.md (L679) avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:246"
+      }
     },
     {
       "n": 54,
@@ -487,7 +610,10 @@
       "ou": "",
       "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1338"
+      }
     },
     {
       "n": 55,
@@ -496,7 +622,10 @@
       "ou": "",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1338"
+      }
     },
     {
       "n": 56,
@@ -505,7 +634,10 @@
       "ou": "",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1338"
+      }
     },
     {
       "n": 57,
@@ -514,7 +646,10 @@
       "ou": "",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1338"
+      }
     },
     {
       "n": 58,
@@ -523,7 +658,10 @@
       "ou": "",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1338"
+      }
     },
     {
       "n": 59,
@@ -532,7 +670,10 @@
       "ou": "",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1338"
+      }
     },
     {
       "n": 60,
@@ -541,7 +682,10 @@
       "ou": "",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : ce run n'est pas une correction de revue"
+      }
     },
     {
       "n": 61,
@@ -550,7 +694,10 @@
       "ou": "",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1338"
+      }
     },
     {
       "n": 62,
@@ -559,7 +706,10 @@
       "ou": "",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1338"
+      }
     },
     {
       "n": 63,
@@ -568,7 +718,10 @@
       "ou": "title",
       "citation": "une spec d'écran est prête quand une autre session peut la coder",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:60"
+      }
     },
     {
       "n": 64,
@@ -577,7 +730,10 @@
       "ou": "title",
       "citation": "maquette + fiche (comportement, règles de gestion)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:60"
+      }
     },
     {
       "n": 65,
@@ -586,7 +742,10 @@
       "ou": "title",
       "citation": "relues par les experts UX et métier du projet",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:262"
+      }
     },
     {
       "n": 66,
@@ -595,7 +754,10 @@
       "ou": "title",
       "citation": "puis lues à l'aveugle",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:60"
+      }
     },
     {
       "n": 67,
@@ -604,7 +766,10 @@
       "ou": "title",
       "citation": "run refuse un lot visible sans spec prête",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:41"
+      }
     },
     {
       "n": 68,
@@ -613,7 +778,10 @@
       "ou": "BUT",
       "citation": "aucun lot visible n'est codé tant que sa spec n'est pas prête",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:41"
+      }
     },
     {
       "n": 69,
@@ -622,7 +790,10 @@
       "ou": "BUT",
       "citation": "maquette + fiche que quelqu'un qui n'a pas suivi la conversation peut coder sans rien deviner",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:60"
+      }
     },
     {
       "n": 70,
@@ -631,7 +802,10 @@
       "ou": "DEMANDE",
       "citation": "les specs concernant les ihm soient vu par des skills/memoire/agens expert ui/ux/métier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:262"
+      }
     },
     {
       "n": 71,
@@ -640,7 +814,10 @@
       "ou": "DEMANDE",
       "citation": "suffisament détaillées pour pouvoir etre reprise dans un lot plus tard dans une autre session",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:60"
+      }
     },
     {
       "n": 72,
@@ -649,7 +826,10 @@
       "ou": "DEMANDE",
       "citation": "rédigé par l'IA pour l'IA, optimise la rédaction des spec pour ne pas douter",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-prete-l1327.test.ts:118"
+      }
     },
     {
       "n": 73,
@@ -658,7 +838,10 @@
       "ou": "EXISTANT À RÉUTILISER",
       "citation": "EXISTANT À RÉUTILISER, ne pas le doubler : `templates/fiche.yaml` et `cadence spec check`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/fiche.yaml:45"
+      }
     },
     {
       "n": 74,
@@ -667,7 +850,10 @@
       "ou": "EXISTANT À RÉUTILISER",
       "citation": "agent `ux-reviewer` en mode maquette",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:256"
+      }
     },
     {
       "n": 75,
@@ -676,7 +862,10 @@
       "ou": "EXISTANT À RÉUTILISER",
       "citation": "garde L875 de `v2/src/run/lot-visible.ts`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:247"
+      }
     },
     {
       "n": 76,
@@ -685,7 +874,10 @@
       "ou": "EXISTANT À RÉUTILISER",
       "citation": "`docs/spec.md` § Spec step",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/spec.md:109"
+      }
     },
     {
       "n": 77,
@@ -694,7 +886,10 @@
       "ou": "Critère 1",
       "citation": "`interactions` (geste → effet → retour visible",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-prete-l1327.test.ts:68"
+      }
     },
     {
       "n": 78,
@@ -703,7 +898,10 @@
       "ou": "Critère 1",
       "citation": "souris, clavier et tactile",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-prete-l1327.test.ts:68"
+      }
     },
     {
       "n": 79,
@@ -712,7 +910,10 @@
       "ou": "Critère 1",
       "citation": "`donnees` (par champ affiché : source exacte, unité, format, valeur absente)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-prete-l1327.test.ts:74"
+      }
     },
     {
       "n": 80,
@@ -721,7 +922,10 @@
       "ou": "Critère 1",
       "citation": "`etats_donnees` (périmée, panne, partielle, changement de jour)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-prete-l1327.test.ts:81"
+      }
     },
     {
       "n": 81,
@@ -730,7 +934,10 @@
       "ou": "Critère 1",
       "citation": "et `hors_perimetre`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-prete-l1327.test.ts:81"
+      }
     },
     {
       "n": 82,
@@ -739,7 +946,10 @@
       "ou": "Critère 1",
       "citation": "« sans objet » avec sa raison est accepté",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-prete-l1327.test.ts:56"
+      }
     },
     {
       "n": 83,
@@ -748,7 +958,10 @@
       "ou": "Critère 1",
       "citation": "une clé absente ne l'est pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-prete-l1327.test.ts:46"
+      }
     },
     {
       "n": 84,
@@ -757,7 +970,10 @@
       "ou": "Critère 1",
       "citation": "Une fiche existante sans ces clés donne un avertissement, pas un refus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-prete-l1327.test.ts:87"
+      }
     },
     {
       "n": 85,
@@ -766,7 +982,10 @@
       "ou": "Critère 2",
       "citation": "Formulations douteuses refusées par `cadence spec check`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-prete-l1327.test.ts:118"
+      }
     },
     {
       "n": 86,
@@ -775,7 +994,10 @@
       "ou": "Critère 2",
       "citation": "« par exemple » dans un énoncé de règle",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-prete-l1327.test.ts:144"
+      }
     },
     {
       "n": 87,
@@ -784,7 +1006,10 @@
       "ou": "Critère 2",
       "citation": "ligne nommée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-prete-l1327.test.ts:118"
+      }
     },
     {
       "n": 88,
@@ -793,7 +1018,10 @@
       "ou": "Critère 2",
       "citation": "Liste dans un seul endroit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/spec-formulations.ts:16"
+      }
     },
     {
       "n": 89,
@@ -802,7 +1030,10 @@
       "ou": "Critère 2",
       "citation": "surchargeable dans `cadence.yaml`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-prete-l1327.test.ts:149"
+      }
     },
     {
       "n": 90,
@@ -811,7 +1042,10 @@
       "ou": "Critère 2",
       "citation": "français et anglais",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/spec-formulations.ts:16"
+      }
     },
     {
       "n": 91,
@@ -820,7 +1054,10 @@
       "ou": "Critère 3",
       "citation": "Relecteurs déclarés par projet, jamais écrits dans le code",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:262"
+      }
     },
     {
       "n": 92,
@@ -829,7 +1066,10 @@
       "ou": "Critère 3",
       "citation": "clé `spec.relecteurs` de `cadence.yaml` = liste de { role: ux | metier, agent ou skill, quand: mots ou chemins }",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-prete-l1327.test.ts:180"
+      }
     },
     {
       "n": 93,
@@ -838,7 +1078,10 @@
       "ou": "Critère 3",
       "citation": "Sans la clé : `ux-reviewer` seul",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:256"
+      }
     },
     {
       "n": 94,
@@ -847,7 +1090,10 @@
       "ou": "Critère 3",
       "citation": "la sortie dit « aucun relecteur métier déclaré »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:256"
+      }
     },
     {
       "n": 95,
@@ -856,7 +1102,10 @@
       "ou": "Critère 3",
       "citation": "Clé mal formée : erreur nommée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:304"
+      }
     },
     {
       "n": 96,
@@ -865,7 +1114,10 @@
       "ou": "Critère 4",
       "citation": "une session neuve ne reçoit QUE la maquette et la fiche (ni la demande, ni la conversation, ni les avis)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:191"
+      }
     },
     {
       "n": 97,
@@ -874,7 +1126,10 @@
       "ou": "Critère 4",
       "citation": "rend en JSON la liste des questions qu'elle devrait poser pour coder",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:201"
+      }
     },
     {
       "n": 98,
@@ -883,7 +1138,10 @@
       "ou": "Critère 4",
       "citation": "chacune avec le champ ou la règle visés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:201"
+      }
     },
     {
       "n": 99,
@@ -892,7 +1150,10 @@
       "ou": "Critère 4",
       "citation": "Zéro question = passe",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:214"
+      }
     },
     {
       "n": 100,
@@ -901,7 +1162,10 @@
       "ou": "Critère 4",
       "citation": "chaque question est corrigée dans la fiche",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:201"
+      }
     },
     {
       "n": 101,
@@ -910,7 +1174,10 @@
       "ou": "Critère 4",
       "citation": "puis UNE relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:201"
+      }
     },
     {
       "n": 102,
@@ -919,7 +1186,10 @@
       "ou": "Critère 4",
       "citation": "s'il en reste, elles montent à l'humain",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:201"
+      }
     },
     {
       "n": 103,
@@ -928,7 +1198,10 @@
       "ou": "Critère 5",
       "citation": "`cadence spec pret <fiche>` enchaîne check, relecteurs, lecture à l'aveugle",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:60"
+      }
     },
     {
       "n": 104,
@@ -937,7 +1210,10 @@
       "ou": "Critère 5",
       "citation": "écrit le résultat à côté de la fiche",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:60"
+      }
     },
     {
       "n": 105,
@@ -946,7 +1222,10 @@
       "ou": "Critère 5",
       "citation": "avec l'empreinte de la fiche et de la maquette",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:60"
+      }
     },
     {
       "n": 106,
@@ -955,7 +1234,10 @@
       "ou": "Critère 5",
       "citation": "Toute modification de l'une ou de l'autre annule l'état « prêt »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:117"
+      }
     },
     {
       "n": 107,
@@ -964,7 +1246,10 @@
       "ou": "Critère 6",
       "citation": "`cadence run` d'un lot `visible` ou `screen: page` sans spec prête s'arrête avant toute écriture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:41"
+      }
     },
     {
       "n": 108,
@@ -973,7 +1258,10 @@
       "ou": "Critère 6",
       "citation": "dit ce qui manque",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:41"
+      }
     },
     {
       "n": 109,
@@ -982,7 +1270,10 @@
       "ou": "Critère 6",
       "citation": "et la commande à jouer",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:41"
+      }
     },
     {
       "n": 110,
@@ -991,7 +1282,10 @@
       "ou": "Critère 6",
       "citation": "passe de correction d'un lot déjà commencé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:115"
+      }
     },
     {
       "n": 111,
@@ -1000,7 +1294,10 @@
       "ou": "Critère 6",
       "citation": "`--sans-spec \"<raison>\"`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:137"
+      }
     },
     {
       "n": 112,
@@ -1009,7 +1306,10 @@
       "ou": "Critère 6",
       "citation": "raison notée au plan",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:137"
+      }
     },
     {
       "n": 113,
@@ -1018,7 +1318,10 @@
       "ou": "Critère 6",
       "citation": "Une `fiche.yaml` vaut document de fonctionnement",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:59"
+      }
     },
     {
       "n": 114,
@@ -1027,7 +1330,10 @@
       "ou": "Critère 7",
       "citation": "La validation humaine de la maquette (L875) reste",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:247"
+      }
     },
     {
       "n": 115,
@@ -1036,7 +1342,10 @@
       "ou": "Critère 7",
       "citation": "vient APRÈS les relecteurs : l'humain ne voit qu'une maquette déjà relue",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:247"
+      }
     },
     {
       "n": 116,
@@ -1045,7 +1354,10 @@
       "ou": "Critère 8",
       "citation": "Docs : `docs/spec.md`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/spec.md:69"
+      }
     },
     {
       "n": 117,
@@ -1054,7 +1366,10 @@
       "ou": "Critère 8",
       "citation": "`docs/lead.md`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/lead.md:28"
+      }
     },
     {
       "n": 118,
@@ -1063,7 +1378,10 @@
       "ou": "Critère 8",
       "citation": "`docs/v2/2026-11-09-cadence-run.md`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/v2/2026-11-09-cadence-run.md:202"
+      }
     },
     {
       "n": 119,
@@ -1072,7 +1390,10 @@
       "ou": "Critère 8",
       "citation": "gabarits fr et en",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "templates/fiche.yaml:45"
+      }
     },
     {
       "n": 120,
@@ -1081,7 +1402,10 @@
       "ou": "Critère 8",
       "citation": "note de version",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1327.md:3"
+      }
     },
     {
       "n": 121,
@@ -1090,7 +1414,10 @@
       "ou": "TESTS",
       "citation": "un par critère",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-garde-spec-l1327.test.ts:40"
+      }
     },
     {
       "n": 122,
@@ -1099,7 +1426,10 @@
       "ou": "TESTS",
       "citation": "fiche modifiée après « prêt »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:117"
+      }
     },
     {
       "n": 123,
@@ -1108,7 +1438,10 @@
       "ou": "TESTS",
       "citation": "agent déclaré introuvable",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:274"
+      }
     },
     {
       "n": 124,
@@ -1117,7 +1450,10 @@
       "ou": "TESTS",
       "citation": "lecteur à l'aveugle qui rend un JSON illisible (jamais compté comme zéro question)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-pret-l1327.test.ts:233"
+      }
     },
     {
       "n": 125,
@@ -1126,7 +1462,10 @@
       "ou": "HORS PÉRIMÈTRE",
       "citation": "HORS PÉRIMÈTRE : réécrire les fiches existantes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-prete-l1327.test.ts:166"
+      }
     },
     {
       "n": 126,
@@ -1135,7 +1474,10 @@
       "ou": "HORS PÉRIMÈTRE",
       "citation": "juger l'écran codé (mode conformité)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/spec.md:69"
+      }
     },
     {
       "n": 127,
@@ -1144,7 +1486,10 @@
       "ou": "HORS PÉRIMÈTRE",
       "citation": "la classification des défauts hors fiche en revue (reste à L1133)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1339"
+      }
     },
     {
       "n": 128,
@@ -1153,7 +1498,10 @@
       "ou": "FICHIERS",
       "citation": "src/spec*, v2/src/run/lot-visible.ts, templates/fiche*.yaml, docs/, tests",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/spec-prete-l1327.test.ts:45"
+      }
     },
     {
       "n": 129,
@@ -1162,7 +1510,10 @@
       "ou": "FICHIERS",
       "citation": "Si le tout dépasse un lot raisonnable, livrer d'abord 1, 2, 5, 6",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : les huit critères sont livrés ensemble, il n'y a pas de découpe"
+      }
     },
     {
       "n": 130,
@@ -1171,7 +1522,10 @@
       "ou": "FICHIERS",
       "citation": "rendre le reste en lot suivant, nommé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : les huit critères sont livrés ensemble, il n'y a pas de découpe"
+      }
     },
     {
       "n": 131,
@@ -1180,7 +1534,10 @@
       "ou": "COÛT ATTENDU",
       "citation": "2 à 3 sessions courtes par écran",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/spec.md:77"
+      }
     },
     {
       "n": 132,
@@ -1189,7 +1546,10 @@
       "ou": "MESURE",
       "citation": "part des lots visibles conformes dès la 1re revue",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "mesure à faire après coup : il faut 10 lots visibles passés par la spec prête ; méthode et cible écrites dans docs/spec.md, « Measure »"
+      }
     },
     {
       "n": 133,
@@ -1198,7 +1558,10 @@
       "ou": "MESURE",
       "citation": "passes par lot visible (cible 2 au plus)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "mesure à faire après coup : il faut 10 lots visibles passés par la spec prête ; méthode et cible écrites dans docs/spec.md, « Measure »"
+      }
     },
     {
       "n": 134,
@@ -1207,7 +1570,10 @@
       "ou": "MESURE",
       "citation": "10 lots visibles avant contre 10 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "mesure à faire après coup : il faut 10 lots visibles passés par la spec prête ; méthode et cible écrites dans docs/spec.md, « Measure »"
+      }
     },
     {
       "n": 135,
@@ -1216,7 +1582,10 @@
       "ou": "MESURE",
       "citation": "Sans gain : retiré",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "dépend de la mesure sur 10 lots ; la règle de retrait est écrite dans docs/spec.md, « Measure »"
+      }
     }
   ],
   "alertes": []

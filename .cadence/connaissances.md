@@ -42,3 +42,4 @@
 - Le tirage remonte jusqu'au cadence.yaml du lead pour lire lancement:, même si le dépôt d'essai possède son propre cadence.yaml. (L1346, 2026-12-31)
 - `productionHead` exige un amont de production suivi. Une copie en HEAD détachée ne bénéficie pas de l’acceptation du plan seul. (L1201, 2026-12-31)
 - une ouverture classée « meme » ne laisse aucune trace au rapport des sondes : `noterOuverture` sort avant d'enregistrer l'adresse (scripts/sondes-interaction.mjs:237 et 241). (L1229, 2026-12-31)
+- les 16 tests L1344 passent malgré ces deux défauts, car le contrôle des majeures intermédiaires dépend du texte du CHANGELOG. (L1344, 2026-12-31)

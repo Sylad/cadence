@@ -43,6 +43,11 @@ test('L1329 — vécu 31-12 : la bande montée dit les places du moteur par mach
   expect(all).not.toContain('créneaux libres')
 })
 
+test('L1329 — relevé de la veille (moteur suspendu) : la bande montée dit son jour', async ($, on) => {
+  const veille = { ...MOTEUR, places: PLACES.map(p => ({ ...p, at: p.at - 24 * 3600_000 })) }
+  expect(await band($, on, veille)).toContain('places du moteur relevées le 30-12 à 9 h 33, avant ses lancements : big-blue 2 sur 3')
+})
+
 test('L1329 — sans moteur, la bande montée garde ses créneaux', async ($, on) => {
   expect(await band($, on, null)).toContain('runs cadence run : 3 · créneaux libres : 2 sur 5')
 })

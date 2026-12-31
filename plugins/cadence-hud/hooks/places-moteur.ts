@@ -23,10 +23,11 @@ const placeText = (p: Place, last: number): string => {
  * lancer ses runs : la ligne le dit, la bande nomme des runs plus récents que le relevé. Relecture de L1329 : compter les runs du journal disait « 4 sur 3 »
  * d'une machine à qui le moteur en comptait 2 (un run répondu puis fini sans ligne qui le ferme).
  */
-const enginePlacesText = (engine: EngineSeen | null | undefined): string | null => {
+const enginePlacesText = (engine: EngineSeen | null | undefined, now?: number): string | null => {
   if (!engine?.actif || !engine.places?.length) return null
   const last = Math.max(...engine.places.map(p => p.at))
-  return `places du moteur relevées ${whenOf(last, last)}, avant ses lancements : ${engine.places.map(p => placeText(p, last)).join(' · ')}`
+  // moteur suspendu ou hors fenêtre : sa boucle vit, plus aucun relevé n'est écrit ; celui d'un autre jour dit son jour
+  return `places du moteur relevées ${whenOf(last, now ?? last)}, avant ses lancements : ${engine.places.map(p => placeText(p, last)).join(' · ')}`
 }
 
 /** Ce qui accompagne les créneaux d'ici quand un moteur vit sans relevé lisible de ses places : ils ne valent que pour cette machine ; vide sinon. */
@@ -40,8 +41,8 @@ export const capNote = (cap: number, setting: number, engine: EngineSeen | null 
 }
 
 /** La ligne des créneaux quand un moteur vit, dans la bande comme dans `/hud panneau` : ses places, puis les runs d'ici et les sessions du lead. */
-export const engineSlotsLine = (engine: EngineSeen | null | undefined, localRuns: number, held: number): string | null => {
-  const places = enginePlacesText(engine)
+export const engineSlotsLine = (engine: EngineSeen | null | undefined, localRuns: number, held: number, now?: number): string | null => {
+  const places = enginePlacesText(engine, now)
   if (!places) return null
   return [places, ...(localRuns > 0 ? [`runs cadence run : ${localRuns}`] : []), ...(held > 0 ? [`sessions du lead : ${held}`] : [])].join(' · ')
 }

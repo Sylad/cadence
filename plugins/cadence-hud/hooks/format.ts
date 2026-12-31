@@ -353,8 +353,8 @@ export const freeSlots = (cap: number, outside: number): number => Math.max(0, c
  * Les runs ne sont plus nommés ici (L687) : chacun a sa ligne au-dessus (runRows), la ligne ne les répète pas. L855 : plus de lots de vague « en porte ».
  * L1329 : un moteur de lots vit (`seen`) : ses places par machine à la place des créneaux de cette seule machine (vécu 31-12 : « 2 sur 5 » pour 7 runs).
  */
-export const slotsLine = (holds: readonly LeadHold[], cap: number, runs: readonly LiveRun[] = [], setting = cap, seen?: EngineSeen | null): string | null => {
-  const places = engineSlotsLine(seen, runs.length, holds.length)
+export const slotsLine = (holds: readonly LeadHold[], cap: number, runs: readonly LiveRun[] = [], setting = cap, seen?: EngineSeen | null, now?: number): string | null => {
+  const places = engineSlotsLine(seen, runs.length, holds.length, now)
   if (places || (holds.length === 0 && runs.length === 0)) return places
   const run = runs.length > 0 ? `runs cadence run : ${runs.length} · ` : '', lead = holds.length > 0 ? `sessions du lead : ${holds.length} · ` : ''
   return `${run}${lead}créneaux libres : ${freeSlots(cap, holds.length + runs.length)} sur ${cap}${capNote(cap, setting, seen)}`

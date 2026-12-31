@@ -106,13 +106,13 @@ line says so: `créneaux libres : 1 sur 3 (plafond du lead, réglage 5)`. `test/
 seven runs flew on three machines and the band said `2 sur 5`. The line then gives the places of the engine, machine by machine:
 
 ```
-places du moteur à 9 h 33 : big-blue 2 sur 3 · dark-blue 3 sur 3 · mini-blue 2 sur 2
+places du moteur relevées à 9 h 33, avant ses lancements : big-blue 2 sur 3 · dark-blue 3 sur 3 · mini-blue 2 sur 2
 ```
 
-Taken and total are what the engine itself noted, at the time shown, in `.cadence/places-releve.tsv` next to its log: the record the
-[machine room](salle.md) reads by the same rules (last whole line of each machine). A run launched or finished since shows at the next pass. A machine
-whose line is more than 10 min older than the last pass carries its own time: `mini-blue 2 sur 2 (à 9 h 22)`. The live `cadence run`s of this machine
-and the lead's sessions follow when there are some. An engine without a readable record keeps the slots line, which says what it covers:
+Taken and total are what the engine itself noted in `.cadence/places-releve.tsv` next to its log: the record the [machine room](salle.md) reads by the
+same rules (last whole line of each machine). The engine notes a machine before it launches runs there, and the line says so: the runs the band names may
+be newer than the count, which follows at the next pass. The header gives the time of the latest line; a machine noted at any other minute carries its own:
+`mini-blue 2 sur 2 (à 9 h 22)`. The live `cadence run`s of this machine and the lead's sessions follow when there are some. An engine without a readable record keeps the slots line, which says what it covers:
 `créneaux libres : 2 sur 5 (cette machine seule ; pas de relevé des places du moteur)`. The band does not read
 the places of a `moteur:` key ([moteur.md](moteur.md)); the room does. Without an engine nothing changes. Tested by
 `tests/places-moteur-l1329.test.tsx` and `test/hud-places-moteur-l1329.test.ts` (the real collector, against the room's reader).

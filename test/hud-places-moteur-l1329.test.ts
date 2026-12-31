@@ -39,7 +39,7 @@ it('vécu 31-12 : 7 runs, places 3/3/2 : la bande donne chaque machine, jamais �
   const m = collecte(RELEVE)!;
   expect(m.places).toEqual([['big-blue', 2, 3], ['dark-blue', 3, 3], ['mini-blue', 2, 2]].map(([machine, prises, places]) => ({ machine, prises, places, at: 1798704600_000 })));
   expect(m.runs).toHaveLength(7);
-  const dit = `places du moteur à ${H(1798704600)} : big-blue 2 sur 3 · dark-blue 3 sur 3 · mini-blue 2 sur 2`;
+  const dit = `places du moteur relevées à ${H(1798704600)}, avant ses lancements : big-blue 2 sur 3 · dark-blue 3 sur 3 · mini-blue 2 sur 2`;
   expect(slotsLine([], 5, [], 5, { ...m, actif: true })).toBe(dit);
   expect(slotsLine([], 5, [{ id: 'x', repo: '/d/z' }], 5, { ...m, actif: false })).toBe('runs cadence run : 1 · créneaux libres : 4 sur 5'); // le moteur arrêté
 });
@@ -59,4 +59,25 @@ it('le relevé se lit comme la salle : dernière ligne entière de chaque machin
   const salle = placesDesReleves(d);
   for (const p of m.places!) expect(salle[p.machine], p.machine).toBe(p.places);
   for (const vide of [null, '', 'illisible\n']) expect(collecte(vide)!.places, String(vide)).toBeUndefined();
+});
+
+// Relecture (31-12) : un relevé est daté à sa machine. Il précède les lancements du passage (moteur-lots.sh : releve_places, puis la boucle qui lance),
+// et la bande nomme des runs plus récents que lui : sous l'heure d'une autre machine, son chiffre passait pour actuel et se contredisait.
+const { withMachines } = await mod('ailleurs') as { withMachines: (e: unknown, b: unknown, now: number) => Moteur };
+const { engineRunRows } = await mod('format') as { engineRunRows: (e: unknown) => string[] };
+const a = (h: number, min: number) => new Date(2026, 11, 31, h, min).getTime();
+const place = (machine: string, prises: number, places: number, at: number) => ({ machine, prises, places, at });
+const DIT = (heure: string) => `places du moteur relevées à ${heure}, avant ses lancements : `;
+
+it('un run lancé à la main après le relevé de sa machine : ce relevé garde son heure, pas celle d’une autre machine', () => {
+  const e = withMachines({ actif: true, runs: [], places: [place('dark-blue', 0, 2, a(9, 30)), place('mini-blue', 2, 2, a(9, 36))] },
+    { remote: [{ name: 'dark-blue', readAt: a(9, 34), error: null, runs: [{ id: 'r1', repo: '/dev/cadence', lot: 'L1003', live: true }] }] }, a(9, 36));
+  expect(engineRunRows(e)).toEqual(['▶ sur dark-blue : cadence:L1003']);
+  expect(slotsLine([], 5, [], 5, e)).toBe(`${DIT('9 h 36')}dark-blue 0 sur 2 (à 9 h 30) · mini-blue 2 sur 2`);
+});
+
+it('lancés au même passage, juste après le relevé, à la même minute : la ligne dit que les prises sont d’avant ses lancements', () => {
+  const m = collecte(RELEVE.replace(/dark-blue\t3\t3/, 'dark-blue\t0\t3'))!; // moteur-lots.sh note 0 sur 3, puis lance b:L3, b:L4, b:L5
+  expect(engineRunRows(m)).toContain('▶ sur dark-blue : b:L3 · b:L4 · b:L5');
+  expect(slotsLine([], 5, [], 5, { ...m, actif: true })).toMatch(/relevées à [^,]+, avant ses lancements : big-blue 2 sur 3 · dark-blue 0 sur 3 · /);
 });

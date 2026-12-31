@@ -4,27 +4,29 @@ import type { EngineSeen } from '../types'
 // sur trois machines, places 3/3/2, et la bande disait « 2 sur 5 » de cette seule machine.
 
 type Place = NonNullable<EngineSeen['places']>[number]
-/** Au-delà, une machine que le dernier passage n'a pas relevée porte sa propre heure. */
-const PASS_MS = 10 * 60_000
 
 const clockOf = (at: number): string => `${new Date(at).getHours()} h ${String(new Date(at).getMinutes()).padStart(2, '0')}`
 const dayOf = (at: number): string => `${String(new Date(at).getDate()).padStart(2, '0')}-${String(new Date(at).getMonth() + 1).padStart(2, '0')}`
 
-/** « mini-blue 2 sur 2 », avec son heure quand son relevé est plus vieux que le dernier passage (et son jour s'il a changé). */
+/** « à 9 h 33 », précédé de son jour (« le 30-12 à 9 h 33 ») quand ce n'est pas celui de `ref`. */
+const whenOf = (at: number, ref: number): string => `${dayOf(at) === dayOf(ref) ? '' : `le ${dayOf(at)} `}à ${clockOf(at)}`
+
+/** « mini-blue 2 sur 2 », avec l'heure de son relevé dès que ce n'est pas celle de l'en-tête : sous l'heure d'une autre machine, un chiffre plus vieux passait pour actuel. */
 const placeText = (p: Place, last: number): string => {
-  const day = dayOf(p.at) === dayOf(last) ? '' : `le ${dayOf(p.at)} `
-  return `${p.machine} ${p.prises} sur ${p.places}${last - p.at > PASS_MS ? ` (${day}à ${clockOf(p.at)})` : ''}`
+  const own = whenOf(p.at, last)
+  return `${p.machine} ${p.prises} sur ${p.places}${own === whenOf(last, last) ? '' : ` (${own})`}`
 }
 
 /**
- * « places du moteur à 9 h 33 : big-blue 2 sur 3 · dark-blue 3 sur 3 · mini-blue 2 sur 2 » quand un moteur de lots vit ; null sans moteur vivant, ou sans
- * relevé lisible (placesUnknown le dit). Prises et places sont ce que le moteur a noté à son passage, à cette heure : relecture de L1329, compter les runs
- * du journal disait « 4 sur 3 » d'une machine à qui le moteur en comptait 2 (un run répondu puis fini sans ligne qui le ferme).
+ * « places du moteur relevées à 9 h 33, avant ses lancements : big-blue 2 sur 3 · dark-blue 3 sur 3 · mini-blue 2 sur 2 » quand un moteur de lots vit ; null
+ * sans moteur vivant, ou sans relevé lisible (placesUnknown le dit). Prises et places sont ce que le moteur a noté à son passage, à cette heure, avant d'y
+ * lancer ses runs : la ligne le dit, la bande nomme des runs plus récents que le relevé. Relecture de L1329 : compter les runs du journal disait « 4 sur 3 »
+ * d'une machine à qui le moteur en comptait 2 (un run répondu puis fini sans ligne qui le ferme).
  */
 const enginePlacesText = (engine: EngineSeen | null | undefined): string | null => {
   if (!engine?.actif || !engine.places?.length) return null
   const last = Math.max(...engine.places.map(p => p.at))
-  return `places du moteur à ${clockOf(last)} : ${engine.places.map(p => placeText(p, last)).join(' · ')}`
+  return `places du moteur relevées ${whenOf(last, last)}, avant ses lancements : ${engine.places.map(p => placeText(p, last)).join(' · ')}`
 }
 
 /** Ce qui accompagne les créneaux d'ici quand un moteur vit sans relevé lisible de ses places : ils ne valent que pour cette machine ; vide sinon. */

@@ -19,7 +19,7 @@ const PLACES = [['big-blue', 2, 3], ['dark-blue', 3, 3], ['mini-blue', 2, 2]].ma
 /** Les 3 runs de dark-blue (ici) sont au registre local, le collecteur ne les compte pas deux fois. */
 const MOTEUR: EngineSeen = { runs: [...runs('big-blue', 2), ...runs('mini-blue', 2)], revues: 0, actif: true, at: NOW - 60_000, illisible: false, places: PLACES }
 const ICI = [1, 2, 3].map(n => ({ id: `r${n}`, repo: '/d/cadence', lot: `L${n}` }))
-const VECU = 'places du moteur à 9 h 33 : big-blue 2 sur 3 · dark-blue 3 sur 3 · mini-blue 2 sur 2'
+const VECU = 'places du moteur relevées à 9 h 33, avant ses lancements : big-blue 2 sur 3 · dark-blue 3 sur 3 · mini-blue 2 sur 2'
 
 const band = async ($: { ui: { mount: (o: never) => Promise<unknown> } }, on: On, engine: EngineSeen | null) => {
   const values: Record<string, unknown> = {
@@ -60,9 +60,10 @@ test('L1329 — les sessions du lead et les runs d’ici restent dits ; sans run
   expect(slotsLine([], 5, [], 5, MOTEUR)).toBe(VECU)
 })
 
-test('L1329 — une machine que le moteur ne relève plus depuis plus de 10 min porte sa propre heure, son jour s’il a changé', () => {
+test('L1329 — une machine relevée à une autre minute que l’en-tête porte sa propre heure, son jour s’il a changé', () => {
   const vieille = (min: number) => slotsLine([], 5, [], 5, { ...MOTEUR, places: PLACES.map(p => (p.machine === 'mini-blue' ? { ...p, at: p.at - min * 60_000 } : p)) })
-  expect(vieille(10)).toBe(VECU)
+  expect(vieille(0)).toBe(VECU)
+  expect(vieille(1)).toBe(`${VECU} (à 9 h 32)`)
   expect(vieille(11)).toBe(`${VECU} (à 9 h 22)`)
   expect(vieille(24 * 60)).toBe(`${VECU} (le 30-12 à 9 h 33)`)
 })

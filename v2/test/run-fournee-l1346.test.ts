@@ -73,7 +73,7 @@ describe('L1346 critère 1 : l\'état du run porte ses lots', () => {
     await lance(repo, ['La salle v3', '--lot', 'L1346', '--avec', 'L1347,L1348', '--hors-ordre'], [(cwd) => commiteMessage(cwd, 'b.txt', 'feat(L1346): sans fait.txt'),
       (cwd) => commiteMessage(cwd, 'fait.txt', 'fix(L1347): la porte')], appels);
     expect(appels).toHaveLength(2);
-    expect(brief(appels[1])).toContain('Lots du plan : L1346, L1347, L1348. Fais un commit par lot, dont le message cite l\'id de ce lot, selon les conventions de commit du dépôt (par exemple fix(L1347): …)');
+    expect(brief(appels[1])).toContain('Lots du plan : L1346, L1347, L1348. Fais un commit par lot, dont le sujet cite l\'id de ce lot, selon les conventions de commit du dépôt (par exemple fix(L1347): …)');
     expect(surDisque(repo)).toMatchObject({ etat: 'integre', lots: FOURNEE, lots_sans_commit: ['L1348'] });
   });
 
@@ -207,7 +207,7 @@ describe('L1346 critère 4 : la session reçoit ses lots', () => {
   it('titre et notes de chacun, un commit par lot citant son id', async () => {
     const repo = depotFournee(), r = await lance(repo, ['x', '--lot', 'L1346', '--avec', 'L1351', '--hors-ordre'], [commite('fait.txt')]);
     const b = brief(r.appels[0]);
-    expect(b).toContain('Lots du plan : L1346, L1351. Fais un commit par lot, dont le message cite l\'id de ce lot');
+    expect(b).toContain('Lots du plan : L1346, L1351. Fais un commit par lot, dont le sujet cite l\'id de ce lot');
     expect(b).toContain('### L1346 : Un run dit lui-même les lots qu\'il porte');
     expect(b).toContain(`### L1351 : Porte sur une autre machine`);
     expect(b).toContain(`- 2026-12-31 : ${NOTE_L1351}`);

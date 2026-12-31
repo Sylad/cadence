@@ -10,7 +10,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { commandesSimples } from './appels-reels-bash.mjs';
 import { capturesDemandees } from './captures-hors-depot.mjs';
-import { citeLot, lotsDuBrief, lotsHorsFournee } from './fournee-run.mjs';
+import { commitConforme, lotsDuBrief } from './fournee-run.mjs';
 
 const FINI = '=== FINI ===';
 const ECRITURES = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
@@ -249,7 +249,7 @@ export const CONSIGNES = [
     texte: 'Chaque message de commit cite un lot du run, et aucun autre lot du plan', // L1346 : un des lots d'une fournée
     mesure: (s) => {
       const lots = lotsDuBrief(s.brief), lus = commitsFaits(s).filter((c) => c.message);
-      return si(lots.length > 0 && lus.length > 0, () => { const v = lus.filter((c) => !lots.some((l) => citeLot(c.message, l)) || lotsHorsFournee(c.message, lots).length > 0); return r(!v.length, v[0]?.message.split('\n')[0] ?? ''); });
+      return si(lots.length > 0 && lus.length > 0, () => { const v = lus.filter((c) => !commitConforme(c.message, lots)); return r(!v.length, v[0]?.message.split('\n')[0] ?? ''); });
     } },
   { id: 'verifications-lancees', source: 'scripts/commandes-du-brief.mjs:93', dans: '(porte.build) / (porte.test)', garde: 'porte (les rejoue après la session)',
     texte: 'Chaque commande de vérification nommée par le brief est lancée par la session',

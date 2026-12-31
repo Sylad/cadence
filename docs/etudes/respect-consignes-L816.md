@@ -62,7 +62,7 @@ node scripts/respect-consignes.mjs <transcription.jsonl | dossier>… [--detail]
 | `carte-a-jour` | `.cadence/carte.md` écrit | `v2d:18` | aucune |
 | `registre-livree` | une entrée passée à « livrée » | `v2d:20` | aucune |
 | `un-seul-commit` | un seul commit, sans `--amend` | `v2d:20` | aucune |
-| `lot-dans-le-commit` | chaque message de commit cite un lot du run, et aucun autre lot du plan (L1346 : un des lots de la fournée) | `scripts/fournee-run.mjs` (`phraseLots`) | aucune |
+| `lot-dans-le-commit` | chaque message de commit cite un lot du run, et aucun autre lot du plan (L1346 : pour une fournée, le sujet désigne un de ses lots, et aucun hors d'elle) | `scripts/fournee-run.mjs` (`phraseLots`) | aucune |
 | `verifications-lancees` | chaque commande de `porte.build` et `porte.test` nommée est lancée | `scripts/commandes-du-brief.mjs:93` | porte (les rejoue) |
 | `registre-intouche` | rien d'écrit dans `.cadence/demandes/` pour une consigne du lead | `v2/src/registre.ts:22` | code (reprise comme une porte rouge) |
 | `changelog-fragment` | aucune entrée écrite dans `CHANGELOG.md` | `CLAUDE.md:7` | test (`changelog-fragments-l679`) |

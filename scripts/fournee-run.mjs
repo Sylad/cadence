@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { gitSpawnSync } from './git-tampon.mjs';
 import { lireLots, lotEtTache } from './lot-du-plan.mjs';
 import { depotPrincipal, runsDuDepot } from './runs-du-lot.mjs';
+import { subjectRefs } from './refs-du-sujet.mjs';
 
 const texte = (v) => typeof v === 'string' && v !== '';
 const echappe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -46,17 +47,34 @@ export function lireAvec(lot, avec) {
   return [...new Set([...(lot ? [lot] : []), ...avec.split(',').map((x) => x.trim())])];
 }
 
-/** Vrai quand `message` cite le lot `id` en identifiant entier, ou une de ses sous-tâches : « feat(L11): … » cite L11, jamais L1 ni L118 ; « beta:L11 » est le lot d'un autre projet. */
-export const citeLot = (message, id) =>
-  new RegExp(`(?<![\\p{L}\\p{N}_/.:-])${echappe(id)}(?:/[\\p{L}\\p{N}_-]+)?(?![\\p{L}\\p{N}_/-]|\\.[\\p{L}\\p{N}_])`, 'u').test(message);
+/** Les ids `source` cités entiers, sous-tâche comprise : « feat(L11): … » cite L11, jamais L1 ni L118 ; « beta:L11 » est le lot d'un autre projet. */
+const idsEntiers = (source, drapeaux) => new RegExp(`(?<![\\p{L}\\p{N}_/.:-])(?:${source})(?:/[\\p{L}\\p{N}_-]+)?(?![\\p{L}\\p{N}_/-]|\\.[\\p{L}\\p{N}_])`, drapeaux);
 
-/** Les ids hors de la fournée dans la portée d'un message (« feat(L1,L9): … » : L9), de la même forme que ceux du run ; [] pour un run d'un seul lot. */
-export function lotsHorsFournee(message, lots) {
-  const portee = /^[^\s(:]+\(([^)]*)\)/.exec(message)?.[1], porteur = lots[0] ?? '';
-  const prefixe = porteur.slice(0, [...porteur].findLastIndex((c) => !/\d/.test(c)) + 1); // « L » de L1346, « E-NC » de E-NC1
-  if (lots.length < 2 || !portee || !prefixe || prefixe === porteur) return [];
-  const forme = new RegExp(`^${echappe(prefixe)}\\d+$`);
-  return portee.split(',').map((x) => x.trim().split('/')[0]).filter((x) => forme.test(x) && !lots.some((l) => l.split('/')[0] === x));
+/** Vrai quand `message` cite le lot `id` en identifiant entier, ou une de ses sous-tâches. */
+export const citeLot = (message, id) => idsEntiers(echappe(id), 'u').test(message);
+
+/**
+ * Les ids que désigne le SUJET d'un message (son premier paragraphe), par la règle de `raf commits` (scripts/refs-du-sujet.mjs) : ceux de la fournée et ceux
+ * de même forme (« L1308 » à côté de L1307, « AB-2 » à côté de AB-1). Un id cité en passant ou dans le corps n'est pas désigné.
+ */
+function lotsDesignes(message, lots) {
+  const formes = lots.flatMap((id) => {
+    const lot = id.split('/')[0];
+    const prefixe = lot.slice(0, [...lot].findLastIndex((c) => !/\d/.test(c)) + 1); // « L » de L1346, « E-NC » de E-NC1
+    return prefixe && prefixe !== lot ? [echappe(id), `${echappe(prefixe)}\\d+`] : [echappe(id)];
+  });
+  const sujet = message.trim().split(/\n[ \t]*\n/)[0].replace(/\n/g, ' '), ids = idsEntiers(formes.join('|'), 'gu');
+  return subjectRefs(sujet, (texteLu) => [...texteLu.matchAll(ids)].map((m) => m[0])).refs;
+}
+
+/** `ref` est le lot `lot`, ou une de ses sous-tâches. */
+const dedans = (ref, lot) => ref === lot || ref.startsWith(`${lot}/`);
+
+/** Le message d'un commit convient-il aux lots du run ? Un seul lot : il le cite. Une fournée : son sujet désigne un de ses lots, et aucun hors d'elle. */
+export function commitConforme(message, lots) {
+  if (lots.length < 2) return lots.some((l) => citeLot(message, l));
+  const designes = lotsDesignes(message, lots);
+  return designes.length > 0 && designes.every((x) => lots.some((l) => dedans(x, l)));
 }
 
 /** Les runs vivants de cette machine dans ce dépôt (en session, ou en attente du quota) : l'inscription du registre, l'état, le verrou d'un processus vivant. */
@@ -143,7 +161,7 @@ export function phraseLots(e, type) {
   const lots = lotsDuRun(e);
   if (!lots.length) return '';
   if (lots.length === 1) return `Lot du plan : ${lots[0]}. Cite-le dans chaque message de commit, selon les conventions de commit du dépôt (par exemple ${type}(${lots[0]}): …).\n\n`;
-  return `Lots du plan : ${lots.join(', ')}. Fais un commit par lot, dont le message cite l'id de ce lot, selon les conventions de commit du dépôt (par exemple `
+  return `Lots du plan : ${lots.join(', ')}. Fais un commit par lot, dont le sujet cite l'id de ce lot, selon les conventions de commit du dépôt (par exemple `
     + `${type}(${lots[1]}): …) ; aucun commit ne porte l'id d'un lot hors de cette liste, et la fin du run nomme les lots sans commit.\n\n`;
 }
 
@@ -166,7 +184,7 @@ export function detailLots(e, repo, raf) {
 }
 
 /**
- * Pose `e.lots_sans_commit` : les lots de la fournée qu'aucun commit du run (`depuis..HEAD` dans son worktree) ne cite. Un commit qui ne touche que les
+ * Pose `e.lots_sans_commit` : les lots de la fournée qu'aucun sujet de commit du run (`depuis..HEAD` dans son worktree) ne désigne. Un commit qui ne touche que les
  * contrats (celui que cadence fait au lancement) n'est pas un travail. Commits illisibles : null, dit tel quel. Rien pour un run d'un seul lot. Un lot vu une fois avec un commit dans ce run le
  * reste : repris après que sa branche a été livrée à la main, le run ne la voit plus dans `depuis..HEAD`. La note survit donc à une question ou au quota.
  */
@@ -174,8 +192,8 @@ export function noterLotsSansCommit(e, depuis) {
   const lots = champLots(e).lots, avant = e.lots_sans_commit;
   if (!lots || e.etat === 'attente' || e.etat === 'quota') return e; // « en-cours » : l'intégration vient de se faire, la fin l'écrira
   const r = gitSpawnSync(['log', '-z', '--format=%B', `${depuis}..HEAD`, '--', '.', ':(exclude).cadence/contrats'], { cwd: e.worktree, encoding: 'utf8', maxBuffer: 1 << 30 });
-  const messages = r.status === 0 ? r.stdout.split('\0') : null;
-  e.lots_sans_commit = messages && (avant ?? lots).filter((id) => !messages.some((m) => citeLot(m, id)));
+  const designes = r.status === 0 ? r.stdout.split('\0').flatMap((m) => lotsDesignes(m, lots)) : null;
+  e.lots_sans_commit = designes && (avant ?? lots).filter((id) => !designes.some((x) => dedans(x, id)));
   return e;
 }
 

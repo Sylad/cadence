@@ -11,7 +11,7 @@ export function citeLot(message: string, id: string): boolean;
 export function refusFournee(fournee: string[], repo: string, o: { registre: string; occupant: (verrou: string) => unknown; sauf?: string; reprenable: (e: { worktree: string; session?: string }) => boolean; raf?: string }): string | null;
 export function garderFournee(fournee: string[] | undefined, repo: string, o: { registre: string; occupant: (verrou: string) => unknown; sauf?: string; reprenable: (e: { worktree: string; session?: string }) => boolean; raf?: string }): void;
 export function phraseLots(e: AvecLots, type: string): string;
-export function lotsHorsFournee(message: string, lots: string[]): string[];
+export function commitConforme(message: string, lots: string[]): boolean;
 export function lotsDuBrief(brief: string): string[];
 export function detailLots(e: AvecLots, repo: string, raf?: string): string;
 export function noterLotsSansCommit<E extends AvecLots & { worktree: string; etat?: string; lots_sans_commit?: string[] | null }>(e: E, depuis: string): E;

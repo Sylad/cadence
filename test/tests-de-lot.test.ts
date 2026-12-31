@@ -6,7 +6,7 @@ import { dirname, join, relative } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { direTestsDeLot, idsDuPlan, LIGNE_TEST_DE_LOT, LIGNE_TESTS_DE_LOT_INCONNUS, testsDeLot } from '../scripts/tests-de-lot.mjs';
 import { lotDuPlan } from '../scripts/nouveautes-du-run.mjs';
-import { planLoader } from '../src/plan/plan-config.js';
+import { PLAN_LEGACY, planLoader } from '../src/plan/plan-config.js';
 import { lignesARelire, main } from '../scripts/analyse.mjs';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
@@ -75,7 +75,7 @@ describe('cadence analyse --contre signale le fichier neuf, sans refuser', () =>
 });
 
 // Revue du 30-12 (défaut 1, second avis 2, cas voisins 1 à 6) : les ids étaient lus par un motif de ligne (« - id: » indenté de deux espaces) dans
-// .cadence/raf.yaml puis docs/plan/raf.yaml du worktree. Le moyen a changé : le plan actif (celui que `planLoader` charge) est lu en YAML et son champ
+// .cadence/raf.yaml puis l'ancien emplacement (PLAN_LEGACY) du worktree. Le moyen a changé : le plan actif (celui que `planLoader` charge) est lu en YAML et son champ
 // `id` rendu tel quel, dans l'arbre jugé et dans les autres worktrees du dépôt. Chaque forme vient d'un plan que le projet écrit déjà dans ses tests.
 describe('les ids viennent du champ id du plan actif, lu en YAML : les mêmes que raf et que le run', () => {
   const ecrire = (r: string, f: string, t: string) => { mkdirSync(dirname(join(r, f)), { recursive: true }); writeFileSync(join(r, f), t); };
@@ -119,7 +119,7 @@ describe('les ids viennent du champ id du plan actif, lu en YAML : les mêmes qu
     const r = projet({ 'cadence.yaml': 'plan: suivi/plan.yaml\n', 'suivi/plan.yaml': lot('L8') });
     expect(idsDuPlan(r)).toEqual(deRaf(r));
     expect(dites(r, 'test/panier-l8.test.ts')).toEqual([expect.stringContaining('(L8)')]);
-    const s = projet({ 'cadence.yaml': 'plan:\n  path: docs/plan/raf.yaml\n', 'docs/plan/raf.yaml': lot('L8'), '.cadence/raf.yaml': lot('L3') });
+    const s = projet({ 'cadence.yaml': `plan:\n  path: ${PLAN_LEGACY}\n`, [PLAN_LEGACY]: lot('L8'), '.cadence/raf.yaml': lot('L3') });
     expect(idsDuPlan(s)).toEqual(deRaf(s));
     expect(dites(s, 'test/cache-l3.test.ts', 'test/panier-l8.test.ts')).toEqual([expect.stringContaining('(L8)')]);
   });
@@ -136,7 +136,7 @@ describe('les ids viennent du champ id du plan actif, lu en YAML : les mêmes qu
     expect(dites(projet({}), 'test/panier-l1.test.ts')).toEqual([]);
     const autre = projet({ 'cadence.yaml': 'plan:\n  path: suivi.yaml\n  lots: items\n  fields:\n    id: key\n', 'suivi.yaml': 'items:\n  - key: L1\n    id: L1\n' });
     expect(dites(autre, 'test/panier-l1.test.ts')).toEqual([]);
-    expect(dites(projet({ 'docs/plan/raf.yaml': BLOC }), 'test/panier-l1.test.ts')).toEqual([]);
+    expect(dites(projet({ [PLAN_LEGACY]: BLOC }), 'test/panier-l1.test.ts')).toEqual([]);
   });
 
   it('un cadence.yaml ou un plan qui ne se lit pas : les ids sont dits inconnus, avec le fichier, au lieu de « rien à signaler »', () => {

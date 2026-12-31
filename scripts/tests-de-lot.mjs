@@ -25,7 +25,7 @@ const premiereLigne = (e) => String(e?.message ?? e).split('\n')[0];
 
 /**
  * Le plan natif de l'arbre `racine`, là où `planLoader` (src/plan/plan-config.ts) le charge : `{ ids }`, le champ `id` de chaque lot dans l'ordre du
- * plan (aucun sans plan natif : pas de plan, plan tenu par un autre outil, plan resté à l'ancien docs/plan/raf.yaml que rien ne désigne), ou
+ * plan (aucun sans plan natif : pas de plan, plan tenu par un autre outil, plan resté à son ancien emplacement d'avant 3.1.0 que rien ne désigne), ou
  * `{ ids: [], inconnu }` quand cadence.yaml ou le plan ne se lit pas, ou que raf refuse la clé `plan:` (ni chemin ni objet, clé inconnue, `path`
  * vide) ou la racine du plan : `inconnu` nomme le fichier, relatif à `racine`, et la raison.
  */

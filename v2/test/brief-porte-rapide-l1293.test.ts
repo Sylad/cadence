@@ -4,7 +4,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { commandesNommees, leverPourCadence, testsTouchesDuBrief } from '../../scripts/commandes-du-brief.mjs';
+import { commandesNommees, leverPourCadence, PLACE_DES_TESTS, testsTouchesDuBrief } from '../../scripts/commandes-du-brief.mjs';
 import { BRAS_COMPLET, BRAS_LEGER } from '../src/run/aiguillage.js';
 import { briefEnvoye, executerRun } from '../src/run/run.js';
 import { commite, depot, fauxClaude, git } from './run-outils.js';
@@ -58,9 +58,12 @@ describe('L1293 — la demande de cadence run avec run.fastGate', () => {
     expect(briefEnvoye(brut(BRAS_COMPLET.brief), undefined, { porteRapide: CMD })).toContain("ne supprime, n'ignore et n'affaiblis aucun test pour y arriver");
   });
 
-  it('sans la clé : le brief est inchangé, au caractère près', () => {
+  // L1294 : la levée ajoute sa ligne « Place des tests », une fois, avec ou sans la clé ; tout le reste est tenu au caractère près.
+  it('sans la clé : le brief est inchangé, au caractère près, hors la ligne « Place des tests » de L1294', () => {
     for (const bras of [BRAS_LEGER, BRAS_COMPLET]) for (const porteRapide of [undefined, null]) {
-      expect(leverPourCadence(brut(bras.brief), { porteRapide })).toBe(brut(bras.brief));
+      const lignes = leverPourCadence(brut(bras.brief), { porteRapide }).split('\n');
+      expect(lignes.filter((l) => l === PLACE_DES_TESTS), bras.nom).toHaveLength(1);
+      expect(lignes.filter((l) => l !== PLACE_DES_TESTS).join('\n')).toBe(brut(bras.brief));
     }
   });
 

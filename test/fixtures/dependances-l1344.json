@@ -1,5 +1,5 @@
 {
-  "source": "npm view <paquet> time dist-tags --json (registry.npmjs.org), gardé : les versions stables du majeur verrouillé à partir de celle du verrou, et la dist-tag latest ; verrou : package-lock.json au commit a3531c6e7 (L746) ; plage : package.json",
+  "source": "npm view <paquet> time dist-tags --json (registry.npmjs.org), gardé : les versions stables du majeur verrouillé à partir de celle du verrou, la dernière stable de chaque majeure intermédiaire, et la dist-tag latest ; verrou : package-lock.json au commit a3531c6e7 (L746) ; plage : package.json",
   "releve": "2026-12-31T12:26:06.043Z",
   "paquets": {
     "@types/node": {
@@ -11,6 +11,8 @@
         "22.20.6": "2026-11-25T07:37:03.725Z",
         "22.20.7": "2026-11-25T11:34:24.378Z",
         "22.20.8": "2026-12-10T11:36:52.552Z",
+        "24.19.5": "2026-12-10T11:36:44.796Z",
+        "25.9.13": "2026-12-10T11:36:36.397Z",
         "26.6.12": "2026-12-10T11:38:42.682Z"
       }
     },
@@ -56,6 +58,7 @@
       "latest": "7.1.2",
       "time": {
         "5.9.3": "2025-09-30T21:19:38.784Z",
+        "6.0.3": "2026-04-16T23:38:27.905Z",
         "7.1.2": "2026-12-17T21:07:07.951Z"
       }
     },

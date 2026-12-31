@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
+import { changelogWithFragments } from '../src/news/changelog-fragments.js';
 
 const RACINE = join(import.meta.dirname, '..');
 const lire = (f: string) => readFileSync(join(RACINE, f), 'utf8');
@@ -61,7 +62,17 @@ describe('L1344 — chaque dépendance directe à sa dernière version permise, 
     expect(sansRaison(`${avant}${l}`)).toContain(l);
   });
 
-  it('chaque majeure disponible est proposée au plan, sur le lot de la maintenance suivante (L1343)', () => {
+  it('le CHANGELOG n’annonce les majeures disponibles que si la note de L1343 les cite toutes, intermédiaires comprises', () => {
+    const disponibles = Object.entries(paquets).flatMap(([nom, p]) => [...new Set(Object.keys(p.time).map(majeur))]
+      .filter((m) => m > majeur(p.plage.slice(1))).map((m) => `${nom} ${m}`));
+    expect(disponibles).toEqual(expect.arrayContaining(['typescript 6', '@types/node 24', '@types/node 25']));
+    const entrees = changelogWithFragments(RACINE).split(/\n(?=- |#)/).filter((e) => e.includes('(L1344)'));
+    expect(entrees.join('\n')).toContain('typescript-eslint');
+    const absentes = disponibles.filter((m) => !notes('L1343').includes(m));
+    expect(entrees.some((e) => /major/i.test(e)) ? absentes : []).toEqual([]);
+  });
+
+  it('la majeure `latest` de chaque dépendance est proposée au plan, sur le lot de la maintenance suivante (L1343)', () => {
     const majeures = Object.entries(paquets).filter(([, p]) => majeur(p.latest) > majeur(p.plage.slice(1))).map(([nom, p]) => `${nom} ${majeur(p.latest)}`);
     expect(majeures).toContain('eslint 10');
     const texte = notes('L1343');

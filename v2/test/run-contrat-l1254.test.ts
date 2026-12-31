@@ -533,6 +533,41 @@ describe('contrat du lot sans la demande (run.privateContract, L1322)', () => {
     expect(git(repo, 'branch', '--list', 'cadence/*')).toBe('');
   });
 
+  // Défaut 3 (Codex) : la citation masquée d'un point, sous le seuil de 25 caractères, restait dans son rendu. Vrai point 56 du contrat de L1297.
+  const COURT = JSON.parse(readFileSync(new URL('../../.cadence/contrats/L1297.json', import.meta.url), 'utf8')).points[55] as Pt & { rendu: { preuve: string } };
+
+  it('défaut 3 : la citation courte d\'un point, recopiée dans son rendu, est refusée ; retirée puis encore dans un commit, aussi', () => {
+    expect(COURT.citation.length).toBeLessThan(25);
+    const demande = `Il y a ${COURT.citation} par passage. Écris le fichier fait.txt pour le compte partagé.`;
+    const points = pts([COURT.citation, 'Écris le fichier fait.txt pour le compte partagé.']);
+    const rend = (preuve: string) => (cwd: string) => {
+      travaille([1, 2])(cwd); const g = join(cwd, CONTRAT), c = JSON.parse(readFileSync(g, 'utf8'));
+      c.points[0].rendu = { fait: true, preuve }; writeFileSync(g, JSON.stringify(c)); commiter(cwd, 'suite');
+    };
+    const recopie = COURT.rendu.preuve.replace(/^\S+/, 'fait.txt:1');
+    const reste = lancer(depotPrive(), demande, [rend(recopie), rien], fauxLecteur([{ points }])).e;
+    expect(reste.etat).toBe('contrat-incomplet');
+    expect(reste.detail).toContain('- point 1 (« une seule relecture ») : son rendu recopie la demande');
+    const retiree = lancer(depotPrive(), demande, [rend(recopie), rend('fait.txt:1')], fauxLecteur([{ points }])).e;
+    expect(retiree.etat).toBe('contrat-incomplet');
+    expect(retiree.detail).toContain('la retirer du fichier ne suffit pas');
+    expect(lancer(depotPrive(), demande, [rend('fait.txt:1 (relecture unique)')], fauxLecteur([{ points }])).e.etat).toBe('integre');
+  });
+
+  it('défaut 3 : la clé posée sur un contrat en clair retire le rendu qui porte la citation courte de son point', () => {
+    const repo = depotPrive(PORTE), sorties: string[] = [];
+    const demande = `Il y a ${COURT.citation} par passage.`, points = pts([COURT.citation]);
+    const rend = (preuve: string) => (cwd: string) => {
+      travaille([1])(cwd); const g = join(cwd, CONTRAT), c = JSON.parse(readFileSync(g, 'utf8'));
+      c.points[0].rendu = { fait: true, preuve }; writeFileSync(g, JSON.stringify(c)); commiter(cwd, 'suite');
+    };
+    expect(lancer(repo, demande, [rend(COURT.rendu.preuve.replace(/^\S+/, 'fait.txt:1'))], fauxLecteur([{ points }])).e.etat).toBe('integre');
+    regler(repo, PRIVE);
+    expect(lancer(repo, demande, [travaille([1], { fichier: 'b.txt' })], fauxLecteur([{ points }]), { sorties }).e.etat).toBe('integre');
+    expect(sorties).toContain('  ⚠ 1 rendu(s) du contrat commité recopiaient la demande : retirés, à refaire');
+    expect(git(repo, 'show', `main:${CONTRAT}`)).not.toContain(COURT.citation);
+  });
+
   it('lecture en échec : le contrat réduit (la demande entière en citation) n\'est pas commité non plus', () => {
     const repo = depotPrive();
     const { e, appels } = lancer(repo, VRAI.demande, [travaille([1, 2])], fauxLecteur(['limite']));

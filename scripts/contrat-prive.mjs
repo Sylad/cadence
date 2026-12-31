@@ -84,12 +84,13 @@ const motsDe = (t) => normaliser(t).split(' ').filter((m) => !m.includes('/')).j
 /** Une recopie : autant de mots de suite que la demande, ou un extrait entier plus court. Mesuré sur les 737 rendus des contrats commités le 31-12-2026 :
  * 0 refus à tort avec 7 mots, 6 avec 6 (« message de refus ou de remède »). */
 const MOTS_RECOPIE = 7;
-/** En dessous, un extrait commun à la demande et à une raison est un tour de phrase (« avant l'intégration »), pas une recopie. */
+/** En dessous, un extrait commun à la demande et à une raison est un tour de phrase (« avant l'intégration »), pas une recopie. La citation qu'un point
+ * ne porte pas, elle, se cherche dans le contrat dès la longueur d'une phrase (PHRASE_MIN) : sur les 1114 rendus commités le 31-12-2026, les 3 qui
+ * redisent une citation de 12 à 24 caractères la recopient mot pour mot (« une seule relecture », « ne rien changer d'autre »). */
 const RECOPIE_MIN = 25;
 
-/** Les suites de mots de `extraits` qui font une recopie, par longueur ; un extrait de moins de `min` caractères n'en est pas un. */
-function suitesDe(extraits, min) {
-  const suites = new Map();
+/** Les suites de mots de `extraits` qui font une recopie, par longueur, ajoutées à `suites` ; un extrait de moins de `min` caractères n'en est pas un. */
+function suitesDe(extraits, min, suites = new Map()) {
   for (const m of extraits.map(motsDe).filter((x) => x.join(' ').length >= min)) {
     const n = Math.min(MOTS_RECOPIE, m.length), l = suites.get(n) ?? new Set();
     for (let i = 0; i + n <= m.length; i++) l.add(m.slice(i, i + n).join(' '));
@@ -158,9 +159,10 @@ function texteDuChamp([k, v]) {
 }
 const texteDuRendu = (r) => Object.entries(r && typeof r === 'object' ? r : {}).map(texteDuChamp).join(' ');
 
-/** Les suites de mots de la demande et des citations que le fichier commité ne porte pas. */
-const suitesGardees = ({ demande, points, commis }) => suitesDe(
-  [...phrasesDe(demande), ...points.filter((_, i) => commis[i].citation === undefined).map((p) => p.citation)], RECOPIE_MIN);
+/** Les suites de mots de la demande et des citations que le fichier commité ne porte pas ; `min` : la longueur dès laquelle une de ces citations,
+ * reprise entière, est une recopie. */
+const suitesGardees = ({ demande, points, commis }, min = PHRASE_MIN) => suitesDe(
+  points.filter((_, i) => commis[i].citation === undefined).map((p) => p.citation), min, suitesDe(phrasesDe(demande), RECOPIE_MIN));
 
 /** Un contrat en clair qui devient privé : ses rendus qui recopient la demande sont à refaire (null), leur nombre est dit. */
 export function sansRecopies(c) {
@@ -230,7 +232,7 @@ export function fuitesPassees(cwd, f, lot, instantane, cible) {
 export function recopiesAilleurs(cwd, f, instantane, cible) {
   const depart = departDuRun(cwd, cible);
   if (!depart) return [];
-  const suites = suitesGardees(instantane);
+  const suites = suitesGardees(instantane, RECOPIE_MIN); // hors du contrat, une citation courte est partout : la ⚠ ne nommerait plus rien
   const noms = git(cwd, 'diff', '--name-only', '--no-renames', '-z', '--diff-filter=d', depart, 'HEAD').stdout.split('\0').filter((x) => x && x !== f);
   const ajoute = (n) => git(cwd, 'diff', '-U0', '--no-renames', '--no-ext-diff', '--no-color', depart, 'HEAD', '--', `:(top,literal)${n}`).stdout.split('\n')
     .filter((l) => l.startsWith('+') && !l.startsWith('+++')).map((l) => l.slice(1)).join('\n');

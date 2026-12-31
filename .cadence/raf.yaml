@@ -8077,12 +8077,15 @@ lots:
     finished: 2026-12-18
   - id: L1229
     title: "Suite de L1220 (#85, défaut Codex rejoué vrai) : scripts/sondes-rapport.mjs:149 — une URL dont la requête contient « login » (?view=login-history, ?page=login-logs, ?login-success) est prise pour une redirection vers la connexion : alerte « session expirée » et code 3 à tort. Critères : seul un vrai chemin de connexion (ou un paramètre de retour explicite) déclenche l'alerte ; test avec ces 5 URL ; commit « Refs #85 »."
-    status: todo
+    status: done
     estimate: 0.1
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : scripts/sondes-rapport.mjs, test/" }
       - { date: 2026-12-31, text: "31-12 : travail écrit et jamais intégré sur la branche locale mini-blue/L1241--passe-1218-1653 (7a3f3831b, dce696b98, 9a8b139f9) : le reporter d'abord. Reste avant intégration : ?page=connexion-client, ?page=login-2fa et ?page=staff-login doivent alerter (rejoué « meme » sur 9a8b139f9)" }
+    review: { date: 2026-12-31, verdict: "conforme : revue auto bc2b902ee4633c42d3b0e23dae0e2b50947ca7a6 (.cadence/revues/cadence-L1229.md), reporté sur main 417d80e1c", commit: 417d80e1cc4732514151ff4f9acbabcf801abea4, time: "17:18", instant: "2026-12-31T16:18:06.223Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1230
     title: "D-105 (dossier developpeur) : effort réglé selon la complexité du lot pour la session qui code, la revue Claude et la revue Codex. Critères : (1) niveau calculé par lot (estimation, logique d'état déclarée, rang de passe) → effort par rôle, clé de cadence.yaml, absente = comportement actuel ; (2) la ligne de lancement et la fin disent l'effort et sa raison ; (3) mode essai alterné un lot sur deux, consigné ; (4) relevé par bras : conformes au 1er passage, défauts trouvés après intégration, coût, durée ; (5) tests, docs, CHANGELOG. Générique."
     status: todo

@@ -1,7 +1,8 @@
 // L1344 (défaut « à suivre » de la revue de L746) : après la maintenance de L746, des mineures permises manquaient au verrou (typescript-eslint 8.74.0
 // alors que 8.77.0, dans ^8.72.1, avait plus de 7 jours), les majeures n'étaient pas proposées au plan et le lot ne disait pas pourquoi.
 // Données : le vrai registre npm relevé le 2026-12-31 (test/fixtures/dependances-l1344.json, champ `source`), les vrais verrous et le vrai plan du dépôt.
-// Le relevé est daté : une version publiée ensuite ne rougit rien, un verrou plus récent passe, un paquet retiré n'est plus comparé.
+// Le relevé est daté : une version publiée ensuite ne rougit rien, un verrou plus récent passe, un paquet retiré n'est plus comparé,
+// un paquet ajouté depuis n'est pas dans le relevé.
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -34,6 +35,11 @@ function notes(id: string): string {
   return (lot?.notes ?? []).map((n) => n.text ?? '').join('\n');
 }
 
+/** Les versions plus récentes laissées de côté, telles que la note les écrit avant leur raison. */
+const laissees = Object.entries(paquets).flatMap(([nom, p]) => [...new Set([plusHaute(p, false), p.latest])]
+  .filter((v) => v !== plusHaute(p, true)).map((v) => `${nom} ${plusHaute(p, true)} → ${v} : `));
+const sansRaison = (texte: string) => laissees.filter((l) => !/^[^\s;.]/.test(texte.split(l)[1] ?? ''));
+
 describe('L1344 — chaque dépendance directe à sa dernière version permise, sinon la raison au plan', () => {
   it('le relevé porte le scénario de la revue : le verrou de L746 est en retard de deux dépendances, celles de moins de 7 jours exclues', () => {
     const deL746 = Object.fromEntries(Object.entries(paquets).map(([nom, p]) => [`node_modules/${nom}`, { version: p.verrou }]));
@@ -45,11 +51,14 @@ describe('L1344 — chaque dépendance directe à sa dernière version permise, 
   });
 
   it('chaque version plus récente laissée de côté a sa raison dans les notes de L1344, majeures comprises', () => {
-    const laissees = Object.entries(paquets).flatMap(([nom, p]) => [...new Set([plusHaute(p, false), p.latest])]
-      .filter((v) => v !== plusHaute(p, true)).map((v) => `${nom} ${plusHaute(p, true)} → ${v} : `));
     expect(laissees).toHaveLength(10);
-    const texte = notes('L1344');
-    expect(laissees.filter((l) => !texte.includes(l))).toEqual([]);
+    expect(sansRaison(notes('L1344'))).toEqual([]);
+  });
+
+  it.each(laissees)('« %s » suivi de rien dans la vraie note : la raison manque', (l) => {
+    const [avant, apres] = notes('L1344').split(l);
+    expect(sansRaison(`${avant}${l}${apres.slice(apres.search(/ ; |\. /))}`)).toEqual([l]);
+    expect(sansRaison(`${avant}${l}`)).toContain(l);
   });
 
   it('chaque majeure disponible est proposée au plan, sur le lot de la maintenance suivante (L1343)', () => {

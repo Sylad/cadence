@@ -12,7 +12,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "commits 77e0c8aad (L1280, L1271) et 8c85da7ff (L1286)"
+        "preuve": ".cadence/contrats/L1280-trace.md:5 (commits 77e0c8aad (L1280, L1271) et 8c85da7ff (L1286))"
       }
     },
     {
@@ -24,7 +24,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "un seul run ; commits 77e0c8aad et 8c85da7ff"
+        "preuve": ".cadence/contrats/L1280-trace.md:5 (un seul run ; commits 77e0c8aad et 8c85da7ff)"
       }
     },
     {
@@ -36,7 +36,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "commits 77e0c8aad et 8c85da7ff"
+        "preuve": ".cadence/contrats/L1280-trace.md:5 (commits 77e0c8aad et 8c85da7ff)"
       }
     },
     {
@@ -48,7 +48,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "aucune porte jouée dans la session ; elle reste à la fin du run"
+        "preuve": ".cadence/contrats/L1280-trace.md:22 (aucune porte jouée dans la session ; elle reste à la fin du run)"
       }
     },
     {
@@ -60,7 +60,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "notes du plan reprises dans docs/gardes.md:62"
+        "preuve": ".cadence/contrats/L1280-trace.md:11 (notes du plan reprises dans docs/gardes.md:62)"
       }
     },
     {
@@ -84,7 +84,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "L1185 traité avec L1286 dans 8c85da7ff ; sa ligne de lead tour pour un dossier sans gardes: est laissée (règle opt-in), dit dans ce commit"
+        "preuve": ".cadence/contrats/L1280-trace.md:63 (L1185 traité avec L1286 dans 8c85da7ff ; sa ligne de lead tour pour un dossier sans gardes: est laissée (règle opt-in), dit dans ce commit)"
       }
     },
     {
@@ -204,7 +204,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "décision manquante portée au dernier commit, ligne DÉCISION-LEAD"
+        "preuve": ".cadence/contrats/L1280-trace.md:76 (décision manquante portée au dernier commit, ligne DÉCISION-LEAD)"
       }
     },
     {
@@ -216,7 +216,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "dernier commit, ligne DÉCISION-LEAD"
+        "preuve": ".cadence/contrats/L1280-trace.md:76 (dernier commit, ligne DÉCISION-LEAD)"
       }
     },
     {
@@ -288,7 +288,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "seuls les fichiers liés au code modifié ont été rejoués"
+        "preuve": ".cadence/contrats/L1280-trace.md:22 (seuls les fichiers liés au code modifié ont été rejoués)"
       }
     },
     {
@@ -300,7 +300,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "seulement des fichiers ciblés"
+        "preuve": ".cadence/contrats/L1280-trace.md:22 (seulement des fichiers ciblés)"
       }
     },
     {
@@ -312,7 +312,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "interdit dans sa consigne ; 8 fichiers ciblés à son rapport"
+        "preuve": ".cadence/contrats/L1280-trace.md:81 (interdit dans sa consigne ; 8 fichiers ciblés à son rapport)"
       }
     },
     {
@@ -324,7 +324,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "fichiers liés : 127 pour L1286, 91 après la relecture"
+        "preuve": ".cadence/contrats/L1280-trace.md:22 (fichiers liés : 320, puis 127, 32, 91 et 6)"
       }
     },
     {
@@ -348,7 +348,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "points 30 à 46"
+        "preuve": ".cadence/contrats/L1280-trace.md:50 (points 30 à 46)"
       }
     },
     {
@@ -360,7 +360,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "hooks.json joué dans Claude Code 2.1.358 avec un faux cadence ; test/hook-pipe-corrige-l1280.test.ts:31"
+        "preuve": ".cadence/contrats/L1280-trace.md:37 (hooks.json joué dans Claude Code 2.1.358 avec un faux cadence ; test/hook-pipe-corrige-l1280.test.ts:31)"
       }
     },
     {
@@ -516,7 +516,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "« npm test | tail -1 » joué dans Claude Code 2.1.358 avec une réponse de hook recopiée : code 3 rendu ; test test/hook-pipe-corrige-l1280.test.ts:31"
+        "preuve": ".cadence/contrats/L1280-trace.md:37 (« npm test | tail -1 » joué dans Claude Code 2.1.358 avec une réponse de hook recopiée : code 3 rendu ; test test/hook-pipe-corrige-l1280.test.ts:31)"
       }
     },
     {
@@ -528,7 +528,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "fichier entier rejoué vert : test/hook-pipe-corrige-l1280.test.ts"
+        "preuve": ".cadence/contrats/L1280-trace.md:22 (fichier entier rejoué vert : test/hook-pipe-corrige-l1280.test.ts)"
       }
     },
     {
@@ -564,7 +564,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "sous-agent general-purpose, une fois les tests verts"
+        "preuve": ".cadence/contrats/L1280-trace.md:81 (sous-agent general-purpose, une fois les tests verts)"
       }
     },
     {
@@ -576,7 +576,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "demande et diff donnés, sans résumé"
+        "preuve": ".cadence/contrats/L1280-trace.md:81 (demande et diff donnés, sans résumé)"
       }
     },
     {
@@ -588,7 +588,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "tableau des critères rendu par la relecture"
+        "preuve": ".cadence/contrats/L1280-trace.md:81 (tableau des critères rendu par la relecture)"
       }
     },
     {
@@ -600,7 +600,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "6 défauts rendus, chacun avec sa commande"
+        "preuve": ".cadence/contrats/L1280-trace.md:81 (6 défauts rendus, chacun avec sa commande)"
       }
     },
     {
@@ -636,7 +636,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "aucun défaut ancien corrigé"
+        "preuve": ".cadence/contrats/L1280-trace.md:81 (aucun défaut ancien corrigé)"
       }
     },
     {
@@ -648,7 +648,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "une seule relecture"
+        "preuve": ".cadence/contrats/L1280-trace.md:81 (une seule relecture)"
       }
     },
     {
@@ -660,7 +660,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "dernier commit, ligne RELECTURE"
+        "preuve": ".cadence/contrats/L1280-trace.md:76 (dernier commit, ligne RELECTURE)"
       }
     },
     {
@@ -780,7 +780,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "tests rouges avant correction : 67 pour L1280, 18 pour L1286"
+        "preuve": ".cadence/contrats/L1280-trace.md:16 (tests rouges avant correction : 67 pour L1280, 18 pour L1286)"
       }
     },
     {
@@ -840,7 +840,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "77e0c8aad et 8c85da7ff"
+        "preuve": ".cadence/contrats/L1280-trace.md:5 (77e0c8aad et 8c85da7ff)"
       }
     },
     {
@@ -864,7 +864,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "77e0c8aad"
+        "preuve": ".cadence/contrats/L1280-trace.md:5 (77e0c8aad)"
       }
     },
     {
@@ -876,7 +876,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "fichiers liés seulement"
+        "preuve": ".cadence/contrats/L1280-trace.md:22 (fichiers liés seulement)"
       }
     },
     {
@@ -888,7 +888,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "aucune porte jouée dans la session"
+        "preuve": ".cadence/contrats/L1280-trace.md:22 (aucune porte jouée dans la session)"
       }
     },
     {
@@ -924,7 +924,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "message final du run"
+        "preuve": ".cadence/contrats/L1280-trace.md:63 (message final du run)"
       }
     },
     {
@@ -936,7 +936,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "message final du run"
+        "preuve": ".cadence/contrats/L1280-trace.md:63 (message final du run)"
       }
     },
     {
@@ -948,7 +948,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "message final du run"
+        "preuve": ".cadence/contrats/L1280-trace.md:63 (message final du run)"
       }
     },
     {
@@ -1152,7 +1152,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "77e0c8aad"
+        "preuve": ".cadence/contrats/L1280-trace.md:5 (77e0c8aad)"
       }
     },
     {
@@ -1164,7 +1164,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "hooks.md officiel, « onFailure » ; cité dans test/gardes-panne-l1286.test.ts:9"
+        "preuve": ".cadence/contrats/L1280-trace.md:11 (hooks.md officiel, « onFailure » ; cité dans test/gardes-panne-l1286.test.ts:9)"
       }
     },
     {
@@ -1176,7 +1176,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "rapport de la relecture, un verdict par lot"
+        "preuve": ".cadence/contrats/L1280-trace.md:81 (rapport de la relecture, un verdict par lot)"
       }
     },
     {
@@ -1188,7 +1188,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "aucun lot écarté : le défaut de L1280 est corrigé dans 77e0c8aad"
+        "preuve": ".cadence/contrats/L1280-trace.md:81 (aucun lot écarté : le défaut de L1280 est corrigé dans 77e0c8aad)"
       }
     },
     {
@@ -1200,7 +1200,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "la relecture a nommé L1280 et 61bca4626 (devenu 77e0c8aad)"
+        "preuve": ".cadence/contrats/L1280-trace.md:81 (la relecture a nommé L1280 et 61bca4626 (devenu 77e0c8aad))"
       }
     },
     {
@@ -1212,7 +1212,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "aucun autre défaut traité"
+        "preuve": ".cadence/contrats/L1280-trace.md:71 (aucun autre défaut traité)"
       }
     },
     {
@@ -1224,7 +1224,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": true,
-        "preuve": "message final du run"
+        "preuve": ".cadence/contrats/L1280-trace.md:71 (message final du run)"
       }
     }
   ],

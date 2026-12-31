@@ -8577,6 +8577,7 @@ lots:
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : la suite passe de 980 à 758 s, pas à la moitié ; ouvrir un lot de suite pour les fichiers 31 à 100, classés sans mutation (67 « protège », 3 « texte ou configuration », aucun doublon vu) ? Recommandation : oui, pour les éprouver par mutation et accélérer les plus lents ; en attendre peu de retraits." }
+      - { date: 2026-12-31, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : la suite entière n'a pas été remesurée après le retour des trois rejeux du golden master (les 758 s datent d'un seul rejeu) ; la remesurer dans le lot de suite des fichiers 31 à 100 ? Recommandation : oui" }
   - id: L1295
     title: "Lot à part de l'arbitrage de L1125 (.cadence/decisions/cadence-L1125.txt) : le vrai rapport du 18-12 (~/bench-cadence/rapports/2026-12-18-1949-56c6e3c4168a-aether-b68-court-r1.json) n'est ni dans le dépôt ni sur la machine du run, la fixture est refaite d'après les sorties observées de la revue"
     status: todo

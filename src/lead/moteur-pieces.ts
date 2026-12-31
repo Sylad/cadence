@@ -12,43 +12,78 @@ import { SURE } from './moteur-machines.js';
 
 type Texte = Pick<Lot, 'title' | 'goal' | 'cas' | 'notes'>;
 const DOCUMENT = /[^/]\.(?:md|markdown|html?|pdf|png|jpe?g|gif|webp|svg|txt)$/i;
-/** Ce qui entoure un chemin dans une phrase ; un motif (`docs/*.md`) ou une variable (`$HOME/…`) coupés là ne désignent plus aucun fichier. */
-const SEPARE = /[\s«»()[\]{}<>"'`,;|=*$→…]+/;
+/** Ce qui sépare les mots d'une phrase, flèches comprises. */
+const SEPARE = /(?:[\s«»()[\]"'`,;|→]|[-=]>)+/;
+/** Dans un mot : motif, variable, gabarit, paramètre ou abréviation. Ses morceaux ne désignent pas sûrement un fichier (`skills/*​/SKILL.md`). */
+const COUPE = /\.{3}|[{}<>=*?$…]+/;
+/** Le n° de ligne d'une citation : « :12 », « :12-20 », « :12:5 », « :L12-L20 ». */
+const LIGNE = /:L?\d+(?:[-–]L?\d+)?$/;
 
-/** Un chemin de document cité ; `apres` : écrit collé derrière « x: », c'est « spec:~/x.md » ou un chemin d'une autre machine (`dark:/x.md`), on ne sait pas. */
+/**
+ * Un chemin de document cité ; `douteux` : rien ne dit que c'est un fichier à lire — collé derrière « x: » (« spec:~/x.md », ou le chemin d'une
+ * autre machine, `dark:/x.md`), morceau d'un motif ou d'une variable, ou fichier qu'une commande écrit. Joint s'il existe, jamais dit manquant.
+ */
 interface Citation {
   chemin: string;
-  apres: boolean;
+  douteux: boolean;
 }
 
 /** Le mot sans sa ponctuation finale ni son n° de ligne (« capture.png:12. » → « capture.png »). */
 function sansSuffixe(mot: string): string {
   let fin = mot.length;
-  while (fin > 0 && '.:!?'.includes(mot[fin - 1]!)) fin--;
+  while (fin > 0 && '.:!?…*'.includes(mot[fin - 1]!)) fin--;
   const nu = mot.slice(0, fin);
-  const ligne = nu.lastIndexOf(':');
-  return ligne >= 0 && /^\d+$/.test(nu.slice(ligne + 1)) ? sansSuffixe(nu.slice(0, ligne)) : nu;
+  return LIGNE.test(nu) ? sansSuffixe(nu.replace(LIGNE, '')) : nu;
 }
 
-/** Les documents que le texte du lot cite, dans l'ordre, une fois chacun ; ni URL, ni ancre, ni n° de ligne. */
-function citations(lot: Texte): Citation[] {
-  const mots = [lot.title, lot.goal ?? '', ...(lot.cas ?? []), ...lot.notes.map((n) => n.text)].flatMap((t) => t.split(SEPARE)).filter((m) => !m.includes('://'));
-  const vus = new Map<string, Citation>();
-  for (const mot of mots) {
-    const nu = sansSuffixe(mot.split('#')[0]!);
+/** Le mot sans ses chevrons de lien ni son gras markdown ; « **​/x.md » et « *.md » restent des motifs. */
+function sansHabit(mot: string): string {
+  if (mot.startsWith('<') && mot.endsWith('>')) return mot.slice(1, -1);
+  let debut = 0;
+  while (mot[debut] === '*') debut++;
+  return debut && (mot.endsWith('*') || !'/.'.includes(mot[debut] ?? '/')) ? mot.slice(debut) : mot;
+}
+
+/** Le mot `i` est-il écrit par une commande ? Après `>`, `>>`, `2>`, `&>` (en tête de ligne, `>` est une citation) ou `tee [-a]`. */
+function ecrit(mots: string[], i: number): boolean {
+  const avant = mots[i - 1] === '-a' ? mots[i - 2] : mots[i - 1];
+  return avant === 'tee' || (i > 1 && /^[\d&]?>{1,2}$/.test(avant ?? ''));
+}
+
+/** Les documents que cite le mot `i` de la ligne ; aucun dans une URL, l'ancre est ôtée. */
+function citationsDuMot(mots: string[], i: number): Citation[] {
+  if (mots[i]!.includes('://')) return [];
+  const morceaux = sansSuffixe(sansHabit(mots[i]!).split('#')[0]!).split(COUPE);
+  const incertain = morceaux.length > 1 || ecrit(mots, i);
+  return morceaux.flatMap((m): Citation[] => {
+    const nu = sansSuffixe(m);
     const chemin = nu.slice(nu.lastIndexOf(':') + 1);
-    if (DOCUMENT.test(chemin) && !vus.has(chemin)) vus.set(chemin, { chemin, apres: chemin !== nu });
+    return DOCUMENT.test(chemin) ? [{ chemin, douteux: incertain || chemin !== nu }] : [];
+  });
+}
+
+/** Les documents que le texte du lot cite, dans l'ordre, une fois chacun ; cité une fois sans doute possible, un chemin n'est plus douteux. */
+function citations(lot: Texte): Citation[] {
+  const lignes = [lot.title, lot.goal ?? '', ...(lot.cas ?? []), ...lot.notes.map((n) => n.text)].flatMap((t) => t.split('\n'));
+  const vus = new Map<string, Citation>();
+  for (const mots of lignes.map((l) => l.split(SEPARE).filter(Boolean))) {
+    for (const c of mots.flatMap((_, i) => citationsDuMot(mots, i))) {
+      if (!c.douteux || !vus.has(c.chemin)) vus.set(c.chemin, c);
+    }
   }
   return [...vus.values()];
 }
 
-const fichier = (f: string): boolean => {
+const est = (f: string, quoi: 'isFile' | 'isDirectory'): boolean => {
   try {
-    return statSync(f).isFile();
+    return statSync(f)[quoi]();
   } catch {
     return false;
   }
 };
+const fichier = (f: string): boolean => est(f, 'isFile');
+/** « /404.html », « /assets/logo.svg » : la route d'un site, pas un fichier — son premier dossier n'est pas sur cette machine. */
+const route = (f: string): boolean => !est(`/${f.split('/')[1]}`, 'isDirectory');
 
 /** Les dossiers où chercher un chemin relatif hors du dépôt : ceux au-dessus de lui, jusqu'au dossier du lead compris. */
 function parents(depot: string, lead: string): string[] {
@@ -68,7 +103,7 @@ interface Pieces {
  * Les pièces du lot dont le dépôt est `depot`, `lead` étant le dossier du cadence.yaml qui porte la clé `moteur:`. Un fichier suivi par git dans le dépôt
  * n'en est pas une (le run l'a dans son worktree) ; un fichier du dossier que git ne suit pas en est une. Un chemin relatif se cherche dans le dépôt, puis
  * au-dessus jusqu'à `lead`, puis à côté des pièces déjà trouvées (« maquette-B.html et criteres.md ») ; introuvable, il est ignoré : rien ne dit que c'est
- * un document à joindre (fichier à créer, exemple). Un chemin absolu hors du dépôt sans fichier est `absente`.
+ * un document à joindre (fichier à créer, exemple). Un chemin absolu hors du dépôt sans fichier est `absente`, sauf douteux (`Citation`) ou route.
  */
 export function piecesDuLot(lot: Texte, depot: string, lead: string): Pieces {
   const absentes: string[] = [];
@@ -76,12 +111,12 @@ export function piecesDuLot(lot: Texte, depot: string, lead: string): Pieces {
   const relatifs: string[] = [];
   const haut = parents(depot, lead);
   const dedans = (f: string): boolean => f.startsWith(`${depot}/`);
-  for (const { chemin: c, apres } of citations(lot)) {
+  for (const { chemin: c, douteux } of citations(lot)) {
     const abs = c.startsWith('~/') ? join(homedir(), c.slice(2)) : isAbsolute(c) ? resolve(c) : null;
     const f = abs ?? [depot, ...haut].map((d) => resolve(d, c)).find(fichier);
     if (f === undefined) relatifs.push(c);
     else if (fichier(f)) vus.push(f);
-    else if (!dedans(f) && !apres) absentes.push(f);
+    else if (!dedans(f) && !douteux && !route(f)) absentes.push(f);
   }
   const voisins = [...new Set(vus.filter((f) => !dedans(f)).map((f) => dirname(f)))];
   vus.push(...relatifs.flatMap((c) => voisins.map((d) => resolve(d, c)).find(fichier) ?? []));

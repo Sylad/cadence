@@ -163,7 +163,52 @@ describe('L1187 — ce qui est une pièce, sur les textes du plan de cadence', (
     const local = poser(join(d, 'tmp/capture.png'));
     const t = lot('écrire docs/neuf.md, voir https://x.org/a/spec.html et docs/*.md, dark:/home/x/spec.md, $HOME/x.md', 'capture : tmp/capture.png:12, README.md#titre.', `le même : ${local}`, `à créer : ${d}/docs/neuf.md`);
     expect(piecesDuLot(t, d, l)).toEqual({ chemins: [local], absentes: [] });
-    expect(piecesDuLot(lot('x', 'spec:/nulle/part.md et /nulle/ailleurs.md.'), d, l)).toEqual({ chemins: [], absentes: ['/nulle/ailleurs.md'] });
+    // le dossier absent est sous le dossier du lead : à la racine (« /nulle/… »), c'est la route d'un site (revue L1303)
+    expect(piecesDuLot(lot('x', `spec:${l}/nulle/part.md et ${l}/nulle/ailleurs.md.`), d, l)).toEqual({ chemins: [], absentes: [`${l}/nulle/ailleurs.md`] });
+  });
+
+  // revue de la fournée L1303 (31-12) : un texte du plan n'est pas une liste de fichiers ; ce qui n'en désigne pas un ne retient pas le lot
+  it.each([
+    ['route d\'un site (claude-code-codex, « vrai 404 »)', 'servir un vrai 404 (/404.html en 200)'],
+    ['route HTTP à tester', 'Tester la route HTTP GET /p.html'],
+    ['route à plusieurs dossiers', 'le logo servi en /assets-du-site/img/logo.svg répond 404'],
+    ['motif (docs/etudes/prompt-audit-L1092.md)', 'Auditer skills/*/SKILL.md'],
+    ['motif sous un dossier qui existe', 'lire /tmp/*/SKILL.md puis /tmp/L??.md'],
+    ['variable du shell', 'Tester la lecture de ${HOME}/.claude/CLAUDE.md et de ${TMPDIR}/tmp/essai.md'],
+    ['paramètre d\'une URL', 'https://exemple.org/login?next=/tmp/aide.html'],
+    ['paramètre d\'une route', 'ouvrir /connexion?next=/tmp/aide.html'],
+    ['sortie d\'une commande (golden-master-l1032.md)', 'node scripts/appels-reels.mjs ~/.claude/projects <dossier projects du compte pro> > /tmp/appels.md'],
+    ['sortie ajoutée, erreurs, collée', 'jouer >> /tmp/a-l1303.md 2> /tmp/b-l1303.txt &> /tmp/c-l1303.txt puis >/tmp/d-l1303.md'],
+    ['sortie par tee', 'jouer | tee /tmp/tee-l1303.txt | tee -a /tmp/tee2-l1303.txt'],
+    ['dossier à remplir', 'le run écrit <dossier du lead>/tmp/essai-l1303.md et /tmp/<lot>/revue.md'],
+    ['chemin abrégé', 'voir /tmp/.../essai-l1303.md et …/tmp/essai-l1303.md'],
+  ])('ni pièce ni absente : %s', (_quoi, texte) => {
+    const { l, d } = depot();
+    expect(piecesDuLot(lot(texte), d, l)).toEqual({ chemins: [], absentes: [] });
+  });
+
+  it('une plage de lignes, une ligne et sa colonne, une ancre de lignes : la pièce part', () => {
+    const { l, d } = depot();
+    const spec = poser(join(l, 'spec.md'));
+    for (const suite of [':12', ':12-20', ':12–20', ':12:5', ':L12-L20', ':12-20.', '#L12-L20', ':12-20,', ':12,20']) {
+      expect([suite, piecesDuLot(lot(`voir ${spec}${suite}`), d, l)]).toEqual([suite, { chemins: [spec], absentes: [] }]);
+    }
+    expect(piecesDuLot(lot('voir spec.md:12-20'), d, l).chemins).toEqual([spec]);
+    rmSync(spec);
+    expect(piecesDuLot(lot(`voir ${spec}:12-20`), d, l).absentes).toEqual([spec]);
+  });
+
+  it('un vrai chemin qui manque est toujours dit : gras, chevrons, points de suspension, après un >, en tête d\'une citation', () => {
+    const { l, d } = depot();
+    const manque = join(l, 'specs/ecran.md');
+    for (const t of [`**${manque}**`, `**spec : ${manque}**`, `<${manque}>`, `${manque}…`, `spec -> ${manque}`, `> ${manque}`, `(${manque}).`]) {
+      expect([t, piecesDuLot(lot(t), d, l).absentes]).toEqual([t, [manque]]);
+    }
+    // et posé sous l'une de ces formes, il part
+    poser(manque);
+    for (const t of [`**${manque}**`, `--piece=${manque}`, `jouer > ${manque}`, `{${manque}}`]) {
+      expect([t, piecesDuLot(lot(t), d, l)]).toEqual([t, { chemins: [manque], absentes: [] }]);
+    }
   });
 
   it('un chemin relatif n\'est pas cherché au-dessus du dossier du lead', () => {

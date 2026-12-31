@@ -96,7 +96,11 @@ moteur:
   spec, sheet, review — leaves with the run: `{pieces}` in `lancer` (and `corriger`) becomes `--piece <path> --piece <path>`, nothing for a lot
   without any (`$CADENCE_MOTEUR_PIECES` holds the same text). When the machine's `lancer` has no `{pieces}`, the lot is **not drawn** there: a
   hole, and a line of `cadence suivant`, `cite des pièces hors de son dépôt (…) et moteur.machines dark ne les passe pas : ajouter {pieces} à sa
-  commande lancer`. Not drawn either: an absolute path outside the repository with no file, or a file name unsafe in a command.
+  commande lancer`. Not drawn either: an absolute path outside the repository with no file, or a file name unsafe in a command. A path is called
+  missing only when the text names it without doubt. It is not for a web route (its first folder is not on this machine: `/404.html`), a part of
+  a pattern, variable, placeholder, URL or abbreviated path (`skills/*/SKILL.md`, `${HOME}/x.md`, `<lead>/x.md`), a file a command writes
+  (`> /tmp/x.md`, `tee`) or a path glued after `x:`; those still leave with the run when the file exists. A line number or range after a path
+  (`spec.md:12-20`) is not part of it.
   A relative path is looked for in the repository, then in the folders above it up to the engine's `cadence.yaml`, then beside the pieces already
   found (`maquette-B.html et criteres.md`); found nowhere, it is ignored. Read as documents: `.md`, `.markdown`, `.html`, `.htm`, `.pdf`, `.png`,
   `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`, `.txt`; a folder is not, nor a name with a space. The paths are the lead's: a `lancer` through `ssh` must copy

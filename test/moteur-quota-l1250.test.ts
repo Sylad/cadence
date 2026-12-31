@@ -508,6 +508,9 @@ executerRun({ repo: ${JSON.stringify(repo)}, demande: 'Crée fait.txt', out: (l)
     while (quotaRuns(home).length === 0 && enfant.exitCode === null && Date.now() - t0 < 60_000) await new Promise((ok) => setTimeout(ok, 100));
     const [q] = quotaRuns(home);
     expect(q, sortie).toBeDefined();
+    // l'état est écrit avant la ligne : sur une machine chargée, elle arrive après (rouge le 31-12 à la publication)
+    const attente = 'limite de 5 h : attente de la remise à zéro';
+    while (!sortie.includes(attente) && enfant.exitCode === null && Date.now() - t0 < 60_000) await new Promise((ok) => setTimeout(ok, 100));
     expect(sortie).toContain('limite de 5 h : attente de la remise à zéro');
     // le run vivant qui attend tient la seule place : rien n'est lancé
     expect((await passe(p, new Date())).out).toContain('machine ici : 1/1 places prises');

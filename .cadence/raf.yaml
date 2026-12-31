@@ -9235,11 +9235,14 @@ lots:
       - { date: 2026-12-31, text: "fiche : /home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-fournees-auto.md (à joindre par --piece)" }
   - id: L1366
     title: "Lot à part de l'arbitrage de L1280 (.cadence/revues/cadence-L1280.md) : reprendre les 3 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
-    status: todo
+    status: done
     estimate: 0.3
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1280.md" }
+    review: { date: 2026-12-31, verdict: "conforme : revue auto 3a61a0e01b0614ee3900025f44f77598efa94044 (.cadence/revues/cadence-L1366.md), reporté sur main 774a370f2", commit: 774a370f2dbee553e1d8f34cdb09ed566afb97d9, time: "19:10", instant: "2026-12-31T18:10:13.460Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1367
     title: "release : ne plus rejouer la suite entière sur le poste quand la CI de main est verte ; avant le tag, seulement les tests que les fichiers de version peuvent changer"
     status: dropped

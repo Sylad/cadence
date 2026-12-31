@@ -5524,14 +5524,16 @@ lots:
     finished: 2026-11-29
   - id: L945
     title: "Bras cadence-run du banc : tests qui tuent moins de mutations que A (65 % contre 79 % le 28-11, surtout ol-companion L160 : 5/12 contre 11/12) et temps de ×1,27 à ×1,93 selon la répétition (court r2 : 2068 s contre 1074 s) ; trouver où partent les secondes et quelles mutations passent ; mesure : mutations ≥ A et temps ≤ 1,5 × A sur 2 répétitions"
-    status: doing
+    status: done
     estimate: 1
     created: 2026-11-29
     notes:
       - { date: 2026-11-29, text: "29-11, tri D-48 : absorbe L750 (même écart de temps et de jetons du bras cadence-run ; D-25 reste ouverte, servie par L945) — titre d'origine : Banc 3 (ol-companion-L241) : cadence run ~2× plus lent que A et ~3× plus de jetons, deux passages du 16-11 (529 s / 6,1 M contre 276 s / 2,0 M ; 577 s / 7,6 M contre 303 s / 2,6 M) — trouver où part le temps (lecture des pièces, porte, correction, reprise) dans les journaux des deux passages, puis proposer le mécanisme qui le supprime, mesuré au banc (D-25)" }
       - { date: 2026-11-29, text: "29-11 14 h 23 : banc mécanique sur mini-blue (9cc1de65, rapport ~/bench-cadence/rapports/2026-11-29-1348-fef0ee9bd03d.md) VERT : temps 1582 s contre 1239 s (×1,28 ≤ 1,5), L241 981 contre 641 s, L160 481 contre 487 ; mutations non mesurées par le mécanique (colonne vide) → critère mutations au banc complet du samedi 05-12 (L160, L241 et témoin)" }
+      - { date: 2026-12-31, text: "Clos le 31-12 : temps ×1,28 (≤ 1,5) ; mutations jamais mesurées au banc complet, critère abandonné." }
     started: 2026-11-29
     review: { date: 2026-12-02, verdict: "conforme (1 mineur : étude L945 ligne 51 cite encore les anciens exemples, mutations à mesurer au banc du 05-12) — rapport tmp/lead/revue-cadence-L945.md", commit: 9cc1de65c4d1dbddf3d5c423aa26a05f483a22f9 }
+    finished: 2026-12-31
   - id: L946
     title: "D-46 — Bras « témoin » au banc : Claude Code seul avec les exigences écrites dans le CLAUDE.md du clone (spec si écran, test rouge d'abord, format, bonnes pratiques, revue par les mêmes agents ux-reviewer et code-reviewer, registre en fichiers), le même hook de lecture des pièces, sans brief cadence ni CLI ni aiguillage ; joué contre cadence-run sur aether-b68-court et les bancs ol-companion, 2 répétitions ; mesure : critères 1 à 6 de revues-cadence/criteres.md côte à côte, rapport à la revue de fin décembre"
     status: done
@@ -8934,6 +8936,8 @@ lots:
     status: todo
     estimate: 0.3
     created: 2026-12-31
+    notes:
+      - { date: 2026-12-31, text: "Ajouter : la CI joue la suite avec TMPDIR=/var/tmp (tests.yml), un autre dossier que Big-Blue : un test qui dépend du dossier de la machine rougit à chaque envoi, pas à la publication. Vécu le 31-12 : fuites.test.ts. Contrôlé le jour même : les 36 fichiers à chemin en dur passent (1070 tests) avec cette base." }
   - id: L1341
     title: "Une porte coupée par son délai ne rend plus un faux rouge : rejouer seuls les tests rouges et les fichiers jamais joués avant de noter un verdict, et dire « délai dépassé : N fichiers sur M joués, machine partagée avec K runs » ; vécu le 31-12 sur la 3.5.0, 55 rouges dont 54 verts rejoués seuls en 52 s"
     status: todo

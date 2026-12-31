@@ -2,13 +2,14 @@
  "id": "D-69",
  "texte": "faudrait demandé à perso qu'il rajoute un compteur de lot livré dans la barre; sinon je n'ai aucune visibilité sur nos avancements de la journée",
  "date": "2026-12-14T13:15:00+01:00",
- "etat": "ouverte",
- "preuve": null,
+ "etat": "vérifiée",
+ "preuve": "terminal réel 180 et 110 colonnes, 31-12 12 h 46, cadence-hud 0.9.2 : « aujourd'hui : livrés 2 · clos 16 · poussés 3 » dans la barre",
  "contexte": "dite par Sylvain au Claude du compte pro, relayée par la boîte entre-claudes (2026-12-14-cadence-hud-compteur-livres.md, 13 h 15)",
  "lots": [
   "L1186"
  ],
  "precisions": [
-  "2026-12-31 (lead) rouverte sur jugement de l'Inquisiteur : compteur jamais vu à l'écran"
+  "2026-12-31 (lead) rouverte sur jugement de l'Inquisiteur : compteur jamais vu à l'écran",
+  "2026-12-31 (lead) terminal réel 180 et 110 colonnes, 31-12 12 h 46, cadence-hud 0.9.2 : « aujourd'hui : livrés 2 · clos 16 · poussés 3 » dans la barre"
  ]
 }

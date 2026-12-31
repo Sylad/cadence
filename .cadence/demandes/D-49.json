@@ -6,9 +6,11 @@
  "preuve": null,
  "contexte": "29-11, 15 h 19 : Sylvain demandait pourquoi presque rien ne tournait ; le dépôt cadence était tenu par la publication 2.0.20 (banc puis cadence release refusé deux fois), sans que le tour, la barre ni le panneau le disent.",
  "lots": [
-  "L956"
+  "L956",
+  "L1339"
  ],
  "precisions": [
-  "2026-12-31 (lead) rouverte sur jugement de l'Inquisiteur : la porte jouée avant « cadence release » n'est inscrite nulle part : une publication en cours reste invisible"
+  "2026-12-31 (lead) rouverte sur jugement de l'Inquisiteur : la porte jouée avant « cadence release » n'est inscrite nulle part : une publication en cours reste invisible",
+  "2026-12-31 (lead) rouverte : porte avant publication invisible ; lot L1339"
  ]
 }

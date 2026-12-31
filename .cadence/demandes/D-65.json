@@ -2,8 +2,8 @@
  "id": "D-65",
  "texte": "hud lots marche toujours? je ne vois plus la liste des projets (d'ailleurs, l'alignement a été revue, et les projet fini sont revenus?)",
  "date": "2026-12-12",
- "etat": "ouverte",
- "preuve": null,
+ "etat": "vérifiée",
+ "preuve": "terminal réel 180 et 110 colonnes, 31-12 12 h 46, cadence-hud 0.9.2 : 16 projets listés avec leur barre, colonnes alignées",
  "lots": [
   "L1164",
   "L1171"
@@ -17,6 +17,7 @@
    "date": "2026-12-16",
    "texte": "17 h 39, Sylvain (capture du panneau) : « ok ca c'est revenu, malheureusement les projets fini sont toujours disparut » puis « et l'alignement pas fixé non plus » — L1171 resté en file 4 jours, mis en tête du moteur le 16-12."
   },
-  "2026-12-31 (lead) rouverte sur jugement de l'Inquisiteur : aucune capture après correctif"
+  "2026-12-31 (lead) rouverte sur jugement de l'Inquisiteur : aucune capture après correctif",
+  "2026-12-31 (lead) terminal réel 180 et 110 colonnes, 31-12 12 h 46, cadence-hud 0.9.2 : 16 projets listés avec leur barre, colonnes alignées"
  ]
 }

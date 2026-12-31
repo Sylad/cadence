@@ -2,12 +2,13 @@
  "id": "D-73",
  "texte": "y a des trous, ou la barre en bas part aussi en couilles",
  "date": "2026-12-16",
- "etat": "ouverte",
- "preuve": null,
+ "etat": "vérifiée",
+ "preuve": "terminal réel 180 et 110 colonnes, 31-12 12 h 46, cadence-hud 0.9.2 : barre sans trou, lignes trop longues coupées par « … »",
  "lots": [
   "L1193"
  ],
  "precisions": [
-  "2026-12-31 (lead) rouverte sur jugement de l'Inquisiteur : aucune capture après correctif"
+  "2026-12-31 (lead) rouverte sur jugement de l'Inquisiteur : aucune capture après correctif",
+  "2026-12-31 (lead) terminal réel 180 et 110 colonnes, 31-12 12 h 46, cadence-hud 0.9.2 : barre sans trou, lignes trop longues coupées par « … »"
  ]
 }

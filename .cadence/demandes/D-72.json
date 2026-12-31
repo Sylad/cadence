@@ -2,13 +2,14 @@
  "id": "D-72",
  "texte": "marche pas terrible hud lots",
  "date": "2026-12-16",
- "etat": "ouverte",
- "preuve": null,
+ "etat": "vérifiée",
+ "preuve": "terminal réel 180 et 110 colonnes, 31-12 12 h 46, cadence-hud 0.9.2 : /hud lots ouvre le panneau, livraisons, bancs, projets et lots lisibles",
  "lots": [
   "L1164",
   "L1171"
  ],
  "precisions": [
-  "2026-12-31 (lead) rouverte sur jugement de l'Inquisiteur : aucune capture après correctif"
+  "2026-12-31 (lead) rouverte sur jugement de l'Inquisiteur : aucune capture après correctif",
+  "2026-12-31 (lead) terminal réel 180 et 110 colonnes, 31-12 12 h 46, cadence-hud 0.9.2 : /hud lots ouvre le panneau, livraisons, bancs, projets et lots lisibles"
  ]
 }

@@ -2,12 +2,13 @@
  "id": "D-67",
  "texte": "après pour éviter des pb dez versions, ou autre, ca serais bien que la version du panneau soit affiché quelque part",
  "date": "2026-12-12",
- "etat": "ouverte",
- "preuve": null,
+ "etat": "vérifiée",
+ "preuve": "terminal réel 180 et 110 colonnes, 31-12 12 h 46, cadence-hud 0.9.2 : « cadence-hud 0.9.2 · cadence… » en tête du panneau",
  "lots": [
   "L1171"
  ],
  "precisions": [
-  "2026-12-31 (lead) rouverte sur jugement de l'Inquisiteur : version jamais lue à l'écran"
+  "2026-12-31 (lead) rouverte sur jugement de l'Inquisiteur : version jamais lue à l'écran",
+  "2026-12-31 (lead) terminal réel 180 et 110 colonnes, 31-12 12 h 46, cadence-hud 0.9.2 : « cadence-hud 0.9.2 · cadence… » en tête du panneau"
  ]
 }

@@ -1,6 +1,4 @@
 # Connaissances du projet
-- `comparer()` retourne toujours les hausses de longueur dans `pires`. Seul le jugement de `appliquer()` les retire des refus. (L1308, 2026-12-30)
-- les tests de v2 se lancent depuis la racine (`npx vitest run v2/test/x.test.ts`) ; avec `--root v2`, le paquet jetable de `test/global-setup.ts` manque et 5 tests rougissent à tort. (L1250, 2026-12-30)
 - Sur main, le module run consomme déjà ses 2 167 lignes autorisées. L1307 ajoute dix lignes nettes à ce module. (L1307, 2026-12-31)
 - `clos` conserve l’ancien `etat` du run. Chaque lecteur doit vérifier la clôture avant de proposer une reprise. (L1138, 2026-12-31)
 - la garde L1215 parcourt tous les scripts, même lorsqu’un appel Git ne peut produire que quelques lignes. (L1307, 2026-12-31)
@@ -43,3 +41,4 @@
 - Le test du voisin 4 sort en code 0 dès que le hook refuse, sans vérifier le message de refus ni son remède. (L1280, 2026-12-31)
 - Le tirage remonte jusqu'au cadence.yaml du lead pour lire lancement:, même si le dépôt d'essai possède son propre cadence.yaml. (L1346, 2026-12-31)
 - `productionHead` exige un amont de production suivi. Une copie en HEAD détachée ne bénéficie pas de l’acceptation du plan seul. (L1201, 2026-12-31)
+- une ouverture classée « meme » ne laisse aucune trace au rapport des sondes : `noterOuverture` sort avant d'enregistrer l'adresse (scripts/sondes-interaction.mjs:237 et 241). (L1229, 2026-12-31)

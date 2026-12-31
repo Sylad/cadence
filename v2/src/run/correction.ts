@@ -5,6 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { leverPourCadence, testsTouchesDuBrief } from '../../../scripts/commandes-du-brief.mjs';
+import { phraseLots } from '../../../scripts/fournee-run.mjs';
 import { CONSIGNE_FINI } from '../rapport.js';
 import { briefRegistre } from '../registre.js';
 import { optionsDuRun, type EtatChargement } from '../socle.js';
@@ -13,7 +14,7 @@ import { retirerRegenerations } from './regenerer.js';
 
 /** Ce que la passe de correction lit de l'état du run ; `session` est remplacée quand la session est neuve. */
 interface EtatCorrection extends EtatChargement { id: string; worktree: string; base: string; branche: string; demande: string; mode: 'complet' | 'leger'; session: string;
-  lot?: string; registre?: string; spec_check?: boolean; rapport?: string }
+  lot?: string; lots?: string[]; registre?: string; spec_check?: boolean; rapport?: string }
 
 /** Les `max` premières lignes de la sortie de git (vide si git échoue), et le nombre de celles qui restent. */
 function lignesGit(cwd: string, max: number, ...a: string[]): string {
@@ -42,7 +43,7 @@ export function passeCorrection(e: EtatCorrection, sortie: string, suite: string
   const demande = `Passe de correction (session neuve) : le travail résumé plus bas est déjà fait et commité sur la branche ${e.branche} ; ne le refais pas. `
     + `Ta seule tâche : rendre verte la porte ${suite}, rouge après ce travail.\n\nLa porte ${suite} est rouge :\n${sortie}\n\n`
     + 'Corrige la cause (sans affaiblir aucun test), commite.\n\n'
-    + `${e.lot ? `Lot du plan : ${e.lot}. Cite-le dans chaque message de commit, selon les conventions de commit du dépôt (par exemple fix(${e.lot}): …).\n\n` : ''}`
+    + `${phraseLots(e, 'fix')}`
     + `Résumé du travail déjà fait :\n\n${resumeDuTravail(e)}`;
   const o = { specCheck: e.spec_check, porteRapide: testsTouchesDuBrief(e.worktree) };
   const brief = briefRegistre(e.registre)(leverPourCadence(readFileSync(BRAS_LEGER.brief, 'utf8'), o));

@@ -6,13 +6,14 @@ const DRAPEAUX = { '--sans-porte': 'sansPorte', '--complet': 'complet', '--relir
 
 /** Les options lues ; une valeur manquante reste vide ou undefined, cli.ts refuse alors l'usage. */
 export function optionsLancement(a) {
-  const o = { pieces: [], mots: [], registres: [], taille: undefined, lot: undefined, choix: undefined,
+  const o = { pieces: [], mots: [], registres: [], taille: undefined, lot: undefined, avec: undefined, choix: undefined,
     sansPorte: false, complet: false, relire: false, sansIntegration: false };
   for (let i = 0; i < a.length; i++) {
     if (a[i] === '--piece') o.pieces.push(a[++i]);
     else if (a[i] === '--taille') o.taille = a[++i];
     else if (DRAPEAUX[a[i]]) o[DRAPEAUX[a[i]]] = true;
     else if (a[i] === '--lot') o.lot = a[++i];
+    else if (a[i] === '--avec') o.avec = [o.avec, a[++i] ?? ''].filter((x) => x !== undefined).join(','); // L1346 : plusieurs --avec s'ajoutent
     else if (a[i] === '--demande-humaine') o.registres.push('humaine');
     else if (a[i] === '--registre') o.registres.push(/^D-\d+$/.test(a[++i] ?? '') ? a[i] : ''); // une seule des deux, et un id D-<n>
     else if (a[i] === '--modele') o.choix = a[++i] ?? '';
@@ -35,14 +36,24 @@ export function refusSansIntegration(a) {
   return `cadence run : --sans-integration et ${avec} ne vont pas ensemble : ${pourquoi} (L1123)`;
 }
 
+/** L1346 : `--avec` sans porteur (--lot), ou là où aucun run ne se lance ; la ligne nomme les lots demandés. null quand la combinaison a un sens. */
+export function refusAvec(a) {
+  if (!a.includes('--avec')) return null;
+  const lots = a[a.indexOf('--avec') + 1] ?? '';
+  const pourquoi = a.includes('--reponse') ? 'un run repris garde les lots de son lancement'
+    : a.includes('--relire') ? '--relire ne lance aucun run, aucun lot n\'est porté'
+      : !a.includes('--lot') ? '--lot manque : il nomme le lot porteur (cadence run "<demande>" --lot L1 --avec L2,L3)'
+        : lots.split(',').some((l) => !l.trim()) ? 'une liste d\'ids séparés par des virgules est attendue (--avec L2,L3)' : '';
+  return pourquoi ? `cadence run : --avec ${lots} refusé : ${pourquoi} (L1346)` : null;
+}
 
 /**
- * Le refus d'un lancement, message complet, ou null : --sans-integration contredit par une autre option (L1123), puis une option inconnue (un mot de
+ * Le refus d'un lancement, message complet, ou null : --sans-integration (L1123) ou --avec (L1346) contredit par une autre option, puis une option inconnue (un mot de
  * `mots` qui commence par « - » : une option mal tapée, ou une demande qui commence par « - », ne part pas en session).
  */
 export function refusLancement(a, mots, aide) {
   const inconnue = mots.find((m) => m.startsWith('-'));
-  return refusSansIntegration(a) ?? (inconnue ? `cadence run : option inconnue : ${inconnue}\nusage :\n${aide}` : null);
+  return refusSansIntegration(a) ?? refusAvec(a) ?? (inconnue ? `cadence run : option inconnue : ${inconnue}\nusage :\n${aide}` : null);
 }
 
 /** L1123 : les lignes de l'aide de cadence run (AIDE_RUN, v2/src/run/cli.ts) qui disent --sans-integration. */

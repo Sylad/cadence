@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { PLAN_EN_ATTENTE } from './arbre-non-commite.mjs';
+import { lotsDuRun } from './fournee-run.mjs';
 import { gitSpawnSync } from './git-tampon.mjs';
 
 // Le raf du paquet, comme v2/src/run/run.ts (un test passe le sien).
@@ -19,7 +20,7 @@ const ouverte = (status) => status === 'todo' || status === 'doing';
 const echappe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * Les sous-tâches ouvertes du lot dans le plan (`raf list --json`), en `<lot>/<tâche>` ; [] quand le plan ne se lit pas (le run part quand même).
+ * Les sous-tâches ouvertes du lot (ou des lots d'une fournée, L1346) dans le plan (`raf list --json`), en `<lot>/<tâche>` ; [] quand le plan ne se lit pas (le run part quand même).
  * `lireOuvertes` dit en plus pourquoi la lecture a échoué (`erreur`), pour la fin du run qui ne doit pas taire une liste qu'elle n'a pas pu lire.
  */
 export const sousTachesOuvertes = (repo, lot, raf = RAF) => lireOuvertes(repo, lot, raf).ids;
@@ -27,8 +28,8 @@ function lireOuvertes(repo, lot, raf) {
   const r = spawnSync(process.execPath, [raf, 'list', '--json'], { cwd: repo, encoding: 'utf8', timeout: 60_000, maxBuffer: 64 << 20 });
   if (r.status !== 0) return { ids: [], erreur: `${r.stderr ?? ''}`.trim().split('\n').at(-1) || r.error?.message || `code ${r.status ?? r.signal}` };
   try {
-    const l = JSON.parse(r.stdout).find((x) => x.id === lot);
-    return { ids: (l?.tasks ?? []).filter((t) => ouverte(t.status)).map((t) => `${lot}/${t.id}`) };
+    const plan = JSON.parse(r.stdout);
+    return { ids: [lot].flat().flatMap((id) => (plan.find((x) => x.id === id)?.tasks ?? []).filter((t) => ouverte(t.status)).map((t) => `${id}/${t.id}`)) };
   } catch (err) {
     return { ids: [], erreur: `sortie illisible (${err.message})` };
   }
@@ -99,7 +100,7 @@ export function sousTachesDeclarees(ouvertes, messages) {
  * sous-tâches ouvertes à ce moment-là (une liste notée au lancement serait périmée si le lead en clôt ou en ajoute une pendant le run).
  */
 export function sousTachesDuRun(a) {
-  const ouvertes = a.lot ? sousTachesOuvertes(a.repo, a.lot, a.raf) : [];
+  const ouvertes = a.lot ? sousTachesOuvertes(a.repo, lotsDuRun(a), a.raf) : [];
   if (!ouvertes.length) return { champs: {}, lignes: [], consigne: '' };
   const ids = sousTachesCitees(ouvertes, a.demande);
   const ligne = ligneDeclaration([ids[0] ?? ouvertes[0]]);
@@ -132,7 +133,7 @@ export function sousTachesDesCommits(e, depuis, raf = RAF) {
     e.sous_taches_non_lues = `git log : ${`${log.stderr ?? ''}`.trim().split('\n')[0] || log.error?.message || `code ${log.status ?? log.signal}`}`;
     return;
   }
-  const lu = lireOuvertes(e.repo, e.lot, raf);
+  const lu = lireOuvertes(e.repo, lotsDuRun(e), raf);
   if (lu.erreur) { e.sous_taches_non_lues = `raf list : ${lu.erreur}`; return; }
   const { declarees, annulees } = sousTachesDeclarees(lu.ids, log.stdout.split('\0'));
   const nommees = sousTachesCitees(lu.ids, `${e.demande ?? ''}`);
@@ -173,7 +174,7 @@ function laissees(e, clore, appliquee, raf) {
   if (e.etat !== 'integre' || !e.lot) return [];
   const { lu, file } = instantane(e, appliquee, raf);
   if (lu.erreur) {
-    return [`⚠ sous-tâches de ${e.lot} non relues après l'attente (raf list : ${lu.erreur}) : celles laissées ouvertes ne sont pas nommées — raf list pour les voir`];
+    return [`⚠ sous-tâches de ${lotsDuRun(e).join(', ')} non relues après l'attente (raf list : ${lu.erreur}) : celles laissées ouvertes ne sont pas nommées — raf list pour les voir`];
   }
   const ids = lu.ids.filter((id) => !clore.includes(id));
   const enAttente = appliquee ? [] : lu.ids.filter((id) => clore.includes(id));
@@ -183,7 +184,7 @@ function laissees(e, clore, appliquee, raf) {
   const dont = (texte, champ) => { const l = (e[champ] ?? []).filter((id) => ids.includes(id)); return l.length ? ` ; ${texte} : ${l.join(', ')}` : ''; };
   if (ids.length) lignes.push(`sous-tâche(s) laissée(s) ouverte(s) (L1083 : ${pourquoi}) : ${ids.join(', ')}`
     + dont('déclarée(s) faite(s) par le run mais pas nommée(s) par la demande', 'sous_taches_hors_demande')
-    + dont('déclaration annulée par un revert du run', 'sous_taches_annulees') + ` — chacune faite : raf done <lot>/<tâche> ; ${e.lot} ne se clôt qu'ensuite`);
+    + dont('déclaration annulée par un revert du run', 'sous_taches_annulees') + ` — chacune faite : raf done <lot>/<tâche> ; ${lotsDuRun(e).join(' ou ')} ne se clôt qu'ensuite`);
   if (enAttente.length) lignes.push(...clotureEnSuspens(enAttente, file));
   const ouvertes = [...ids, ...enAttente];
   if (ouvertes.length) e.sous_taches_ouvertes = ouvertes;
@@ -195,7 +196,7 @@ function instantane(e, appliquee, raf) {
   let lu, file;
   for (let essai = 0; essai < 3; essai++) {
     file = lireFile(e.repo);
-    lu = lireOuvertes(e.repo, e.lot, raf);
+    lu = lireOuvertes(e.repo, lotsDuRun(e), raf);
     if (appliquee || JSON.stringify(lireFile(e.repo)) === JSON.stringify(file)) break;
   }
   return { lu, file };

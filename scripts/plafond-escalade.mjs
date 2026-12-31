@@ -7,6 +7,7 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parse } from 'yaml';
+import { optionAvec } from './fournee-run.mjs';
 import { lirePlafondEscalade } from './regeneration.mjs';
 
 /** `run.escalationCostCap` du cadence.yaml de `dossier` : dollars, ou null sans plafond ; une forme mal formée lève (le run la refuse avant son worktree). */
@@ -110,7 +111,7 @@ export function rougeARepondre(e) {
   if (e.etat !== 'plafond-cout') return undefined;
   if (e.plafond?.au_lancement) {
     throw new Error(`cadence run : ${e.id} n'a lancé aucune session (plafond de coût du lot, L971) : rien à reprendre ; `
-      + `relance cadence run --lot ${e.lot} avec --modele opus ou --modele fable`);
+      + `relance cadence run --lot ${e.lot}${optionAvec(e)} avec --modele opus ou --modele fable`);
   }
   return e.plafond?.rouge ?? e.detail;
 }

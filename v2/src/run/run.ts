@@ -30,6 +30,7 @@ import { jouerPorte, lignesGelCommite, ligneTestsTouches, quelleSuite, sansCorre
 import { clePorte as cleLue } from '../../../scripts/etapes-porte.mjs'; import { cadenceYaml, etapesDeCadenceYaml } from '../../../scripts/porte-du-run.mjs'; import { arretSansRendu, avecContrat, champsContrat, contratAvantIntegration, contratDeCorrection, ecrireContrat, lireContrat, SUJET_CONTRAT, texteDuBrief, type Instantane } from '../../../scripts/contrat-run.mjs'; // mêmes étapes que verify --gate ; porte: (orchestrate: refusée)
 import { avecMesure, lignesRejoues, lignesRepli, plafondDuRun, plafondMemoireDuDepot, sessionPlafonnee, type Rejoues, type Sonde } from './rejeu.js'; // rouges rejoués seuls avant correction, commits des corrections ; run.memoryMax
 import { suiviCible, type SuiviCible } from '../../../scripts/porte-rapide.mjs'; // run.fastGate, les tests touchés seulement
+import { champLots, detailLots, lignesLots, lotsDuRun, noterLotsSansCommit, phraseLots } from '../../../scripts/fournee-run.mjs'; // L1346
 import { ligneNouveautes, lotVisible } from '../../../scripts/nouveautes-du-run.mjs'; // entrée Nouveautés d'un lot visible
 import { arretMaquette, consignesLotVisible, noterNouveautes, reponseMaquette, type Maquette } from './lot-visible.js'; // Nouveautés (L794), maquette d'un écran neuf (L875)
 import { appliquerAttente, sousTachesDesCommits, sousTachesDuRun, type EtatAttente } from '../../../scripts/attente-fin-run.mjs'; // sous_taches et attente_restee de l'état
@@ -57,7 +58,7 @@ export type EtatRun = 'en-cours' | 'interrompu' | 'attente' | 'quota' | 'sans-co
 /** `rapport`, `rapport_tour`, `rapport_sans_marqueur`, `messages` : ../rapport.ts (EtatRapport, issues #57 et #58). */
 export interface Etat extends EtatRapport, EtatChargement, Rejoues, AvecGroupe, EtatAttente, EtatApi, AvecPerimeAuLancement, Lecture { id: string; repo: string; branche: string; cible: string; base: string; worktree: string; fichier: string; demande: string;
   /** L1140 : le dépôt principal (git-common-dir), lu par l'escalade des runs suivants du lot. */ depot?: string; /** L1236 : laissés non commités par un passage rendu sans-commit ; l'arbre de référence (départ du run, puis après chaque porte), gardé à travers questions et quotas (../../../scripts/arbre-du-run.mjs) */ laisses?: string[]; arbre_reference?: [string, string][] | null;
-  taille: string; modele?: string; acces_cluster: boolean; registre?: string; lot?: string; session: string; cout_usd: number;
+  taille: string; modele?: string; acces_cluster: boolean; registre?: string; lot?: string; lots?: string[]; lots_sans_commit?: string[] | null; session: string; cout_usd: number;
   /** L1234 : par id de session, le dernier total_cost_usd lu et ce qui a été estimé depuis (cout-session.mjs, coutDePasse) ; une reprise ajoute l'écart. */ cout_sessions?: Record<string, ReleveCout>;
   /** L1304 : ses compactages, lus dans ses transcriptions à la fin ; absent : non mesurés. */ compactages?: Compactages;
   etat: EtatRun; detail: string; debut: string; integre?: string; quota?: Quota; journal?: string; conflits?: Conflit[]; corrections?: Correction[];
@@ -109,7 +110,7 @@ const fichierTenu = (repo: string) => join(resolve(repo, git(repo, 'rev-parse', 
 function tenir(e: Etat): void {
   const f = fichierTenu(e.repo);
   mkdirSync(dirname(f), { recursive: true });
-  writeFileSync(f, JSON.stringify({ pid: process.pid, start: debutProcessus(process.pid), kind: 'run', label: `cadence run ${e.id}`, branch: e.cible, since: new Date().toISOString(), worktree: e.worktree, ...(e.lot ? { lot: e.lot } : {}) }));
+  writeFileSync(f, JSON.stringify({ pid: process.pid, start: debutProcessus(process.pid), kind: 'run', label: `cadence run ${e.id}`, branch: e.cible, since: new Date().toISOString(), worktree: e.worktree, ...(e.lot ? { lot: e.lot } : {}), ...champLots(e) }));
 }
 /**
  * Joue le run en tenant la branche : une exception (un git qui échoue, l'exécuteur qui lève) finit le run en échec et rend le dépôt comme les autres fins.
@@ -395,7 +396,7 @@ function suite(e: Etat, o: Opts): Etat {
       cible = a.sur; refus = integrer(e, br, cible, o.out);
     }
     if (rejouer) continue;
-    if (!refus) { sousTachesDesCommits(e, cible, o.raf); break; } // les sous-tâches que la demande nomme ET qu'un commit du run déclare (Sous-taches-faites:), closes en rendant le dépôt
+    if (!refus) { sousTachesDesCommits(e, cible, o.raf); noterLotsSansCommit(e, cible); break; } // les sous-tâches que la demande nomme ET qu'un commit du run déclare (Sous-taches-faites:), closes en rendant le dépôt
     if (!refus.avance || rebase === REBASES_MAX) {
       e.etat = 'refus-integration'; e.detail = refus.avance ? `${e.cible} a encore avancé après ${REBASES_MAX} rebases : ${refus.raison}` : refus.raison; return fin(e, o);
     }
@@ -443,7 +444,7 @@ function retirerRun(e: Etat): void {
 
 function fin(e: Etat, o: Opts, registre = registreOuvert(e.worktree)): Etat {
   arreterGroupe(e, o.out); // tout ce que le run a lancé est arrêté, à chaque fin
-  if (e.etat !== 'integre' && existsSync(e.worktree)) { e.tete = essaiGit(e.worktree, 'rev-parse', 'HEAD').stdout.trim() || e.tete; noterNouveautes(e); }
+  if (e.etat !== 'integre' && existsSync(e.worktree)) { e.tete = essaiGit(e.worktree, 'rev-parse', 'HEAD').stdout.trim() || e.tete; noterNouveautes(e); noterLotsSansCommit(e, e.cible); }
   rmSync(fichierTenu(e.repo), { force: true }); // rend la branche, puis raf applique le plan mis en attente pendant le run (refusé si un autre la tient)
   const attente = appliquerAttente(noterTravail(noterEtape(e, 'fin')), o.raf); // ses lignes sont dites après la ligne de fin ; le tronçon de travail finit ici (revue L919)
   const duree = Math.round((Date.now() - Date.parse(e.debut)) / 1000);
@@ -451,6 +452,7 @@ function fin(e: Etat, o: Opts, registre = registreOuvert(e.worktree)): Etat {
   const ou = e.integre ? ` (${e.cible} = ${e.integre})` : '', rapport = e.rapport_tour ? ` · ${origineRapport(e)}` : '';
   o.out(`cadence run ${e.id} : ${e.etat}${ou} · ${duree} s · ${e.cout_usd.toFixed(2)} $${suffixeCompactage(e.compactages)}${rapport}${relaiDuDetail(e)}`); // L938 : un détail long va à un fichier, le lead lit son début et le chemin
   if (e.passes?.length) o.out(lignePasses(e.passes)); // quel modèle a joué chaque passe, et pourquoi
+  lignesLots(e).forEach((l) => o.out(l)); // L1346 : une fournée nomme ses lots sans commit
   if (e.lot && e.nouveautes) o.out(ligneNouveautes(e.lot, e.nouveautes.entrees)); // « Nouveautés manquante » pour un lot visible sans entrée
   for (const r of registre) o.out(`registre : ${r}`);
   lignesNonIntegre(e).forEach((l) => o.out(l)); // L1114 : un refus d'intégration pose ses commits sur run/<lot> et la nomme, puis le worktree gardé
@@ -461,7 +463,7 @@ function fin(e: Etat, o: Opts, registre = registreOuvert(e.worktree)): Etat {
 
 export { nouvelIdRun } from '../../../scripts/depart-run.mjs'; export const DEPART = { cheminWorktree, departDuLot, modeleRun, sauver }; // L1234 : le départ du lot, lu aussi par le lanceur --fond avant de se détacher
 /** `modeleRaison` : d'où vient `modele` (--modele, CADENCE_RUN_MODELE) ; sans `modele`, opus « par défaut ». `id` : celui que le lanceur --fond a choisi. */
-export function executerRun(a: { id?: string; repo: string; demande: string; pieces?: string[]; taille?: string; complet?: boolean; lot?: string; registre?: string; modele?: string; modeleRaison?: string; exec?: Executeur;
+export function executerRun(a: { id?: string; repo: string; demande: string; pieces?: string[]; taille?: string; complet?: boolean; lot?: string; lots?: string[]; registre?: string; modele?: string; modeleRaison?: string; exec?: Executeur;
   sansMaquette?: boolean; lecteur?: Executeur | null; sansIntegration?: boolean; connexion?: VerifierConnexion; // L875 : le bras témoin de la mesure de l'étape maquette ; L1123 : porte verte, la cible ne bouge pas
   out: (l: string) => void; sansPorte?: boolean; raf?: string; maintenant?: () => Date; attendre?: ((ms: number) => void) | null; journal?: string; sondeMemoire?: Sonde; tour?: OptsAttente['tour'] }): Etat {
   const choisi = modeleRun(a.modele); // avant le worktree : un modèle inconnu ne crée rien, une entrée --registre absente non plus
@@ -471,10 +473,10 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   optionsBoucle(repo); liensDuDepot(repo, cadenceYaml(repo)); // L947 : run.loop mal formée refusée avant le worktree ; L1116 : run.links aussi
   const memoire = plafondMemoireDuDepot(repo), { id, runs, worktree, plafond, depart, rendu } = departRun(a, { choisi, repo, cible }, DEPART); // run.memoryMax mal formée refusée avant tout ; au plafond de coût du lot (L971), le run est rendu au lead sans session
   if (rendu) return rendu;
-  const lu = lireContrat({ ...a, repo, pieces, modele: choisi }, { creer: creerExecuteur, lire, lienHote: LIEN_HOTE }); commiterStart(repo, a.lot, id, a.out, a.sansIntegration); // avant le worktree, qui part du commit ; sans lot, rien ; L1123 : sans intégration, rien sur la cible
+  const lu = lireContrat({ ...a, repo, pieces, modele: choisi }, { creer: creerExecuteur, lire, lienHote: LIEN_HOTE }); commiterStart(repo, lotsDuRun(a), id, a.out, a.sansIntegration); // avant le worktree, qui part du commit ; sans lot, rien ; L1123 : sans intégration, rien sur la cible
   // Un fichier modifié à la main pendant un run peut faire refuser l'intégration : ce qui n'est pas commité au départ est nommé (lu avant le worktree).
   const sales = fichiersNonCommites(repo) ?? [];
-  const modele = depart.modele, sousTaches = sousTachesDuRun({ id, repo, lot: a.lot, demande: a.demande, raf: a.raf });
+  const modele = depart.modele, sousTaches = sousTachesDuRun({ id, repo, lot: a.lot, lots: a.lots, demande: a.demande, raf: a.raf });
   mkdirSync(runs, { recursive: true }); noterDossierRuns(repo, runs); // L1140 r1 : retrouvé après le retrait d'un worktree placé sous un autre parent
   git(repo, 'worktree', 'add', '-q', '-b', `cadence/run-${id}`, worktree, 'HEAD'); const contrat = ecrireContrat(worktree, lu, a.out); // L1254 : avant e.base
   const copie = copierDeps(repo, worktree, cleLue(cadenceYaml(worktree)).valeur, cleRun(cadenceYaml(worktree))); // L1023 : porte.worktreeDeps et porte.worktreeFiles aussi, dits après la ligne de lancement ; L1116 : run.links liés
@@ -485,7 +487,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   const visible = lotVisible(repo, a.lot), porte = commandesDeCadenceYaml(worktree, cible); // visible: true ou screen, au plan de l'arbre principal (L1291) ; L1135 : les outils de porte
   const e: Etat = { id, repo, branche: `cadence/run-${id}`, cible, base: git(worktree, 'rev-parse', 'HEAD'), worktree, fichier: join(runs, `${basename(repo)}-${id}.json`),
     chargement, demande: a.demande, depot: depotPrincipal(repo), cout_usd: 0, ...champsContrat(contrat), // L1140 : un run lancé depuis un worktree compte pour le dépôt principal
-    ...lecture(aig.mode, aig.pieces.map((p) => chemin(worktree, p))), taille: a.taille ?? 'fonction', modele, acces_cluster: cfg(worktree).o.prodAccess === true, registre: a.registre, ...(a.lot ? { lot: a.lot } : {}),
+    ...lecture(aig.mode, aig.pieces.map((p) => chemin(worktree, p))), taille: a.taille ?? 'fonction', modele, acces_cluster: cfg(worktree).o.prodAccess === true, registre: a.registre, ...(a.lot ? { lot: a.lot } : {}), ...champLots(a),
     ...(nommees.nommeSpec ? { spec_check: true } : {}), ...(visible ? { lot_visible: true } : {}), ...champsSansIntegration(a.sansIntegration),
     ...champsDepart(depart, plafond), ...sousTaches.champs, ...(a.journal ? { journal: a.journal } : {}), session: crypto.randomUUID(), etat: 'en-cours', detail: '', debut: new Date().toISOString() };
   const lancer = { sauver, verrouiller, rendre: () => rendreVerrou(fichierVerrou(e.fichier)), retirer: retirerRun, out: a.out, a, commandes: porte };
@@ -496,8 +498,8 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   if (sales.length) a.out(`cadence run ${id} : l'arbre principal a des modifications non commitées (hors plan en attente) : ${nommerFichiers(sales)} — le run part de `
     + `${e.base.slice(0, 7)} sans elles ; les commiter sur ${cible} pendant le run est refusé pour un fichier que le run touche (L796), et un fichier que le run change aussi fera échouer l'intégration`);
   const nouveautes = consignesLotVisible(e, { sansMaquette: a.sansMaquette, maintenant: a.maintenant, regenere: () => aRegenerer(worktree), out: a.out }); // L794, L875
-  const demande = `${a.demande}\n\n${a.lot ? `Lot du plan : ${a.lot}. Cite-le dans chaque message de commit, selon les conventions de commit du dépôt (par exemple feat(${a.lot}): …).\n\n` : ''}${sousTaches.consigne}${nommees.texte}${nouveautes}`
-    + preparerRegistre(worktree, a.registre, { demande: a.demande, lot: a.lot, run: id }) + connaissancesDuRun(e, a.out) + texteDuBrief(contrat); // la demande de l'humain seule entre au registre ; L1016 : connaissances du worktree, bornées, à la suite
+  const demande = `${a.demande}\n\n${phraseLots(a, 'feat')}${detailLots(a, repo, a.raf)}${sousTaches.consigne}${nommees.texte}${nouveautes}`
+    + preparerRegistre(worktree, a.registre, { demande: a.demande, lot: a.lot, lots: a.lots, run: id }) + connaissancesDuRun(e, a.out) + texteDuBrief(contrat); // la demande de l'humain seule entre au registre ; L1016 : connaissances du worktree, bornées, à la suite
   const envoye = briefEnvoye(readFileSync(aig.bras.brief, 'utf8'), a.registre, { ...nommees, specCheck: nommees.nommeSpec });
   const brief = avecPiecesALire(envoye.replaceAll('{{DEMANDE}}', () => demande).replaceAll('{{CLONE}}', worktree)
     .replaceAll('{{QUESTION}}', `${worktree}.question.md`).replaceAll('{{BASE}}', e.base).replaceAll('{{TAILLE}}', e.taille), e.pieces); // les pièces que le hook exige, nommées dans le brief ; {{DEMANDE}} remplacé par fonction : $' ou $& restent tels quels

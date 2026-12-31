@@ -20,6 +20,8 @@ export interface RunSalle {
   id: string;
   projet: string;
   lot?: string;
+  /** L1346 : tous les lots d'une fournée (`cadence run --avec`), porteur en premier ; absent d'un run d'un seul lot. */
+  lots?: string[];
   demande: string;
   machine: string;
   statut: StatutRun;

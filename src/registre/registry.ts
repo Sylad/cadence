@@ -4,6 +4,7 @@ import { basename, join, resolve, sep } from 'node:path';
 import type { Tokens } from '../session-claude/result.js';
 import { escapeRe } from '../plan/plan-ids.js';
 import { holderAlive } from '../porte/lock.js';
+import { champLots, lotsDuRun } from '../../scripts/fournee-run.mjs';
 import { depotPrincipal } from '../../scripts/runs-du-lot.mjs';
 
 /**
@@ -141,6 +142,8 @@ interface LiveRun {
   repo: string;
   /** Le lot du plan qu'il sert (`--lot`), écrit dans son état ; absent d'un run sans lot ou lancé par une version d'avant. */
   lot?: string;
+  /** L1346 : tous les lots d'une fournée (`--avec`), porteur en premier ; absent d'un run d'un seul lot. Se lit par `lotsDuRun`. */
+  lots?: string[];
   /**
    * Son dépôt principal (`depot` de son état, L1140) : `repo` est le dossier d'où il est lancé, un worktree ou un clone `.bb-<projet>-<lot>` ;
    * absent d'un run lancé par une version d'avant.
@@ -151,9 +154,9 @@ interface LiveRun {
 const runsDir = (home: string) => join(home, 'runs');
 
 /** Le run que l'état `etat` (lu sur disque) décrit, avec son lot quand il en a un. */
-const runOf = (raw: { id: unknown; repo: unknown }, etat: { lot?: unknown; depot?: unknown }): LiveRun => ({
+const runOf = (raw: { id: unknown; repo: unknown }, etat: { lot?: unknown; lots?: unknown; depot?: unknown }): LiveRun => ({
   id: String(raw.id), repo: String(raw.repo),
-  ...(typeof etat.lot === 'string' && etat.lot ? { lot: etat.lot } : {}), ...(typeof etat.depot === 'string' && etat.depot ? { depot: etat.depot } : {}),
+  ...(typeof etat.lot === 'string' && etat.lot ? { lot: etat.lot } : {}), ...champLots(etat), ...(typeof etat.depot === 'string' && etat.depot ? { depot: etat.depot } : {}),
 });
 
 /**
@@ -283,7 +286,7 @@ const repoIs = (repo: string, name: string): boolean => {
  * d'un run cité — « revue-L304 » ne nomme pas un projet qui s'appellerait L304, il nomme le lot.
  */
 export function reposNamed(label: string, runs: LiveRun[], projects: string[]): Set<string> {
-  const ids = new Set(runs.flatMap((r) => (r.lot ? [r.id, r.lot] : [r.id])));
+  const ids = new Set(runs.flatMap((r) => [r.id, ...lotsDuRun(r)]));
   const names = runs.flatMap((r) => [runRepo(r), ...runDirs(r)].map((p) => basename(p)));
   return citedNames(label, [...projects, ...names].filter((n) => !ids.has(n)));
 }
@@ -299,7 +302,7 @@ export function reposNamed(label: string, runs: LiveRun[], projects: string[]): 
 export function runNamedBy(label: string, runs: LiveRun[], scope: HoldScope = {}): LiveRun | undefined {
   const byId = runs.find((r) => cites(label, r.id));
   if (byId) return byId;
-  const byLot = runs.filter((r) => r.lot !== undefined && cites(label, r.lot));
+  const byLot = runs.filter((r) => lotsDuRun(r).some((l) => cites(label, l)));
   if (scope.repo !== undefined) {
     const repo = realPath(depotPrincipal(scope.repo));
     return byLot.find((r) => runRepo(r) === repo);

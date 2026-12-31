@@ -4,6 +4,7 @@
 // (2) ; un lot qui tourne n'est jamais tiré de nouveau, et un lot ne part pas à côté d'un run dont les fichiers déclarés recoupent les siens. La
 // tâche locale, la livraison, la publication, le banc et la porte tiennent toujours le dépôt entier.
 import { resolve } from 'node:path';
+import { champLots, lotsDits, lotsDuRun } from '../../scripts/fournee-run.mjs';
 import { gitRoot } from '../git.js';
 import type { Lot, Plan } from '../plan/plan.js';
 import { filesOverlap, lotFiles } from '../plan/lot-files.js';
@@ -21,6 +22,8 @@ import { tenueDuDepot, tenueTexte } from '../repo/tenue.js';
  */
 export interface RunDuDepot {
   lot?: string;
+  /** L1346 : tous les lots d'une fournée, porteur en premier (`lotsDuRun`) ; absent d'un run d'un seul lot. */
+  lots?: string[];
   id?: string;
   machine?: string;
   quoi: string;
@@ -31,14 +34,14 @@ export type Ailleurs = Map<string, RunDuDepot[]>;
 
 /**
  * Deux mentions du même run (le registre local, l'état d'une machine, un relevé gardé, un lot lancé par le moteur) : mêmes ids quand les deux en
- * ont un — deux ids différents sont deux runs, même lot ou non (un lot relancé). Sinon même lot, vu sur la même machine ou d'une source sans
+ * ont un — deux ids différents sont deux runs, même lot ou non (un lot relancé). Sinon un lot commun (L1346 : une fournée en a plusieurs), vu sur la même machine ou d'une source sans
  * machine (le registre local, qui est celui d'une machine `etat: registre`) : deux machines qui montrent chacune un run sans id du même lot ont
  * deux runs (second avis de la revue L1096). Une mention sans id ni lot n'est jamais confondue : elle compte à part (mieux vaut un run de trop
  * au plafond qu'un dépôt surchargé).
  */
 function memeRun(a: RunDuDepot, b: RunDuDepot): boolean {
   if (a.id !== undefined && b.id !== undefined) return a.id === b.id;
-  if (a.lot === undefined || a.lot !== b.lot) return false;
+  if (!lotsDuRun(a).some((l) => lotsDuRun(b).includes(l))) return false;
   return a.machine === undefined || b.machine === undefined || a.machine === b.machine;
 }
 
@@ -55,6 +58,7 @@ function poser(l: RunDuDepot[], r: RunDuDepot): void {
   }
   if (x.id === undefined && r.id !== undefined) x.id = r.id;
   if (x.machine === undefined && r.machine !== undefined) x.machine = r.machine;
+  if (r.lots && !x.lots) [x.lot, x.lots] = [r.lot, r.lots]; // « L2 lancé à l'instant », puis le run qui porte L1, L2 et L3
 }
 
 /** Ajoute un run au projet, sauf s'il y est déjà (`poser`). */
@@ -72,7 +76,7 @@ export function unir(a: RunDuDepot[], b: RunDuDepot[]): RunDuDepot[] {
 }
 
 /** « cadence run r1 (L1) vivant » : un run vivant du registre nommé dans la raison d'un dépôt plein. */
-const runText = (run: { id: string; lot?: string }): string => `cadence run ${run.id}${run.lot ? ` (${run.lot})` : ''} vivant`;
+const runText = (run: { id: string; lot?: string; lots?: string[] }): string => `cadence run ${run.id}${run.lot ? ` (${lotsDits(run)})` : ''} vivant`;
 
 /**
  * Ce qui tient le dépôt de `dir` entier : une tâche locale du lead, une livraison (verrou de cadence deliver), une publication ouverte ou un
@@ -90,7 +94,7 @@ export function repoHold(dir: string, env: NodeJS.ProcessEnv, now: Date, home: s
   const holder = repoHolders(root, false).find((h) => h.kind !== 'run');
   if (holder) return { reason: `tenu par ${holder.label} depuis ${holder.since.slice(11, 16)}` };
   const runs = runsOf(home, root);
-  return { runs: runs.map((r) => ({ id: r.id, ...(r.lot ? { lot: r.lot } : {}), quoi: runText(r) })) };
+  return { runs: runs.map((r) => ({ id: r.id, ...(r.lot ? { lot: r.lot } : {}), ...champLots(r), quoi: runText(r) })) };
 }
 
 /** Le dépôt est plein quand ses runs atteignent le plafond ; la raison les nomme. Sous le plafond : null. */
@@ -101,7 +105,7 @@ export function pleinTexte(runs: RunDuDepot[], cap: number): string | null {
 
 /** Les runs d'un dépôt ouvert au tirage : leur lot, et ses fichiers déclarés (note « fichiers : ») quand il est au plan. */
 export interface Parallel {
-  running: { lot?: string; quoi: string; files: string[] | null; uses?: string[] }[];
+  running: { lot?: string; lots?: string[]; quoi: string; files: string[] | null; uses?: string[] }[];
 }
 
 /** Les runs d'un dépôt sous son plafond, avec les fichiers déclarés de leurs lots. */
@@ -109,14 +113,15 @@ export function parallelOf(runs: RunDuDepot[], plan: Plan): Parallel {
   const byId = new Map(plan.lots().map((l) => [l.id, l]));
   return {
     running: runs.map((r) => {
-      const lot = r.lot ? byId.get(r.lot) : undefined;
-      return { ...(r.lot ? { lot: r.lot } : {}), quoi: r.quoi, files: lot ? lotFiles(lot) : null, ...(lot?.uses?.length ? { uses: lot.uses } : {}) };
+      const lots = lotsDuRun(r).flatMap((id) => byId.get(id) ?? []), uses = [...new Set(lots.flatMap((l) => l.uses ?? []))];
+      const files = lots.flatMap((l) => lotFiles(l) ?? []); // L1346 : ceux de tous les lots portés ; aucun déclaré : null
+      return { ...(r.lot ? { lot: r.lot } : {}), ...champLots(r), quoi: r.quoi, files: files.length ? files : null, ...(uses.length ? { uses } : {}) };
     }),
   };
 }
 
 /** Le run qui fait déjà tourner ce lot dans son dépôt, s'il y en a un : le lot n'est ni tiré ni repris. */
-export const tourne = (lot: Pick<Lot, 'id'>, p: Parallel | undefined): Parallel['running'][number] | undefined => p?.running.find((r) => r.lot === lot.id);
+export const tourne = (lot: Pick<Lot, 'id'>, p: Parallel | undefined): Parallel['running'][number] | undefined => p?.running.find((r) => lotsDuRun(r).includes(lot.id));
 
 /**
  * Revue L1096 (majeur 4) : un run du dépôt dont le lot n'est pas connu (`cadence run` sans `--lot`, une machine dont `etat` omet `lot`) sert
@@ -145,7 +150,7 @@ export function enCoursParDepot(ailleurs: Ailleurs | undefined, dirDe: (projet: 
   const out = new Map<string, Set<string>>();
   for (const [projet, runs] of ailleurs ?? []) {
     const dir = dirDe(projet);
-    const lots = runs.flatMap((r) => (r.lot ? [r.lot] : []));
+    const lots = runs.flatMap((r) => lotsDuRun(r));
     if (dir === undefined || !lots.length) continue;
     const root = gitRoot(dir) ?? resolve(dir);
     out.set(root, new Set([...(out.get(root) ?? []), ...lots]));

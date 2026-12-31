@@ -1,4 +1,5 @@
 import type { EnCours, PublicationTenue } from '../types'
+import { lotLabel, lotsOf } from './format'
 
 // L956 (D-49) : ce qui tient un dépôt hors des cadence run — une publication ouverte ou le banc —, dit par la bande et par « Bloquants » du panneau
 // cadence dans les mots du tour (`tenueTexte` de src/repo/tenue.ts, recopiée : le mod ne dépend pas de cadence) : « cadence tenu par la publication 2.0.21
@@ -20,7 +21,7 @@ export const parsePublications = (raw: unknown): PublicationTenue[] =>
     if (!isRecord(p) || !['projet', 'version', 'since', 'etape'].every(k => typeof p[k] === 'string')) return []
     const runs = (Array.isArray(p.runs) ? p.runs : [])
       .filter(isRecord)
-      .flatMap(r => (typeof r.id === 'string' ? [{ id: r.id, lot: typeof r.lot === 'string' ? r.lot : null }] : []))
+      .flatMap(r => (typeof r.id === 'string' ? [{ id: r.id, lot: typeof r.lot === 'string' ? r.lot : null, ...lotsOf(r.lots) }] : []))
     const portes = (Array.isArray(p.portes) ? p.portes : []).filter((x): x is string => typeof x === 'string')
     return [{ projet: p.projet as string, version: p.version as string, since: p.since as string, etape: p.etape as string, runs, portes }]
   })
@@ -40,7 +41,7 @@ const tenue = (projet: string, titre: string, enCours: string[]): Tenue => {
 export const tenues = (publications: readonly PublicationTenue[], banc: EnCours | null): Tenue[] => [
   ...publications.map(p =>
     tenue(p.projet, `${p.projet} tenu par la publication ${p.version} (depuis ${heureParis(p.since)}, ${p.etape})`, [
-      ...p.runs.map(r => `run ${r.id}${r.lot ? ` (${r.lot})` : ''}`),
+      ...p.runs.map(r => `run ${r.id}${r.lot ? ` (${lotLabel(r)})` : ''}`),
       ...p.portes,
     ]),
   ),

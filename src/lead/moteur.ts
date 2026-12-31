@@ -20,6 +20,7 @@ import { apresCorrection, correctionEnAttente, correctionEnTete, type Correction
 import { murEnVigueur, murRelu, noterMur, raisonDeRuns, raisonDuMur, type Mur } from './moteur-quota.js';
 import { gitRoot } from '../git.js';
 import { dirname, resolve } from 'node:path';
+import { champLots, lotsDits, lotsDuRun } from '../../scripts/fournee-run.mjs';
 import {
   cleLot, ecrireEtat, journaliser, lireEtat, lireJournal, minutesEntre, moteurConnu, porteurIci, prendreVerrou,
   type Demandeur, type EtatMoteur, type Lance, type Saute, type Trou,
@@ -107,13 +108,13 @@ function lireMachines(p: Passage): Map<string, EtatMachine> {
 function noterRun(p: Passage, machine: string, r: RunVu, avant: Record<string, Demandeur[]>): string | null {
   // un run fini dont le lead a oublié le lot ne le retient plus (reconnu par son id)
   if (r.fini && r.id && p.etat.runsIgnores.includes(r.id)) return null;
-  if (r.lot) {
-    const cle = cleLot(r.projet, r.lot);
+  for (const lot of lotsDuRun(r)) { // L1346 : chaque lot d'une fournée
+    const cle = cleLot(r.projet, lot);
     if (p.vusAilleurs.get(cle) !== 'en cours') p.vusAilleurs.set(cle, r.fini ? 'fini' : 'en cours');
   }
   if (r.fini) return null;
-  const quoi = `run ${r.lot ? `${r.lot} ` : ''}en cours sur ${machine}${r.id ? ` (${r.id})` : ''}`;
-  ajouterRun(p.ailleurs, r.projet, { ...(r.lot ? { lot: r.lot } : {}), ...(r.id ? { id: r.id } : {}), machine, quoi });
+  const quoi = `run ${r.lot ? `${lotsDits(r)} ` : ''}en cours sur ${machine}${r.id ? ` (${r.id})` : ''}`;
+  ajouterRun(p.ailleurs, r.projet, { ...(r.lot ? { lot: r.lot } : {}), ...champLots(r), ...(r.id ? { id: r.id } : {}), machine, quoi });
   return r.question ? noterQuestion(p, machine, r, r.question, avant) : null;
 }
 
@@ -143,14 +144,14 @@ function noterRuns(p: Passage, vues: Map<string, EtatMachine>): void {
 
 /**
  * Les lots oubliés par le lead (`cadence moteur oublier`) : les runs finis que les machines montrent pour eux, reconnus par leur id, ne
- * retiendront plus le lot (un run fini sans id le retient toujours). L'oubli est consommé quand toutes les machines ont été lues.
+ * retiendront plus le lot (un run fini sans id le retient toujours). L1346 : oublier un lot d'une fournée oublie son run, donc tous ses lots. L'oubli est consommé quand toutes les machines ont été lues.
  */
 function ignorerOublies(p: Passage, vues: Map<string, EtatMachine>): void {
   if (!p.etat.oublies.length) return;
   for (const v of vues.values()) {
     if ('erreur' in v) continue;
     for (const r of v.runs) {
-      if (r.fini && r.id && r.lot && p.etat.oublies.includes(cleLot(r.projet, r.lot)) && !p.etat.runsIgnores.includes(r.id)) p.etat.runsIgnores.push(r.id);
+      if (r.fini && r.id && lotsDuRun(r).some((lot) => p.etat.oublies.includes(cleLot(r.projet, lot))) && !p.etat.runsIgnores.includes(r.id)) p.etat.runsIgnores.push(r.id);
     }
   }
   if ([...vues.values()].every((v) => !('erreur' in v))) p.etat.oublies = [];

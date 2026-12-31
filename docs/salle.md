@@ -306,7 +306,7 @@ When `cadence` is not on the `PATH` of a non-interactive `ssh` (the usual cause 
     - { nom: tour, lire: commande, commande: "ssh -o BatchMode=yes tour /home/me/.npm-global/bin/cadence salle --etat" }
 ```
 
-`cadence salle --etat` prints the runs of this machine and the lines of its sources of the last 24 h, all of them: the room that
+`cadence salle --etat` prints the runs of this machine (a run that carries several lots, `cadence run --avec`, has them all in `lots`, the one of `lot` first; L1346) and the lines of its sources of the last 24 h, all of them: the room that
 reads it adds them to its log and its counters.
 
 The project of a run is the main repository written in its state (key `depot`), when it is a project of the folder (L1139). For an older state, and for a

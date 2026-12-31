@@ -9,6 +9,7 @@ import type { PriceGrid } from './perf-config.js';
 import type { Lot } from '../plan/plan.js';
 import { realPath } from '../registre/registry.js';
 import { dossiersDesRuns, lecteurPrincipal, runsDuDepot } from '../../scripts/runs-du-lot.mjs';
+import { lotsDuRun } from '../../scripts/fournee-run.mjs';
 
 /** Ce que perf lit d'un état de run (sous-ensemble de `Etat`, v2/src/run/run.ts). */
 interface RunState {
@@ -19,6 +20,9 @@ interface RunState {
   /** Le détail de la fin (motif d'un refus d'intégration…), lu par `cadence inspect`. */
   detail?: string;
   debut: string;
+  /** L1346 : les lots d'une fournée, porteur en premier, et ceux qu'aucun commit du run fini ne cite (scripts/fournee-run.mjs). */
+  lots?: string[];
+  lots_sans_commit?: string[] | null;
   cout_usd?: number;
   modele?: string;
   correction_revue?: boolean;
@@ -199,13 +203,19 @@ export function lastRunByLot(repo: string): Map<string, LastRun> {
   const out = new Map<string, LastRun & { debut: string }>();
   for (const raw of runsDuDepot(join(dirname(repo), '.cadence-run'), repo)) {
     const s = validState(raw);
-    if (!s?.lot) continue;
-    const prev = out.get(s.lot);
-    if (prev && s.debut < prev.debut) continue;
-    out.set(s.lot, dernierRun(s));
+    for (const lot of s ? lotsJoues(s) : []) {
+      const prev = out.get(lot);
+      if (!prev || s!.debut >= prev.debut) out.set(lot, dernierRun(s!));
+    }
   }
   return out;
 }
+
+/** L1346 : les lots dont ce run est un run : le porteur, et ceux de sa fournée, sauf un lot que le run fini a laissé sans commit (il reste à faire). */
+const lotsJoues = (s: RunState): string[] => {
+  const sans = Array.isArray(s.lots_sans_commit) ? s.lots_sans_commit : [];
+  return lotsDuRun(s).filter((l) => l === s.lot || !sans.includes(l));
+};
 
 /** Ce que `lastRunByLot` garde d'un état de run. */
 function dernierRun(s: RunState): LastRun & { debut: string } {

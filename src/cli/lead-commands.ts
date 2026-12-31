@@ -44,6 +44,7 @@ import { disponibilite, machineLines, raisonAttente } from '../lead/lancement.js
 import { type EarlyCtx, type Io } from './context.js';
 import { expiredHoldLines, shownCap, slotsLine } from '../registre/status.js';
 import { compteurDuJour, ligneDuJour } from '../lead/jour.js';
+import { lotsDits, lotsDuRun } from '../../scripts/fournee-run.mjs';
 
 /** Les dossiers des projets du tour (la clé `depth:` du dossier, un seul niveau si elle est illisible : le tour a déjà sa ligne d'erreur). */
 function tourDirs(parent: string, depth: number | undefined): string[] {
@@ -128,13 +129,13 @@ function refuseLiveRun(label: string, repo: string | undefined, cwd: string): vo
   const projects = repo === undefined ? leadProjectNames(cwd) : [];
   const run = runNamedBy(label, runs, { repo, projects });
   if (!run) return;
-  const named = run.lot ? `ni ${run.lot} ni ${run.id}` : `pas ${run.id}`;
+  const named = run.lot ? `ni ${lotsDuRun(run).join(' ni ')} ni ${run.id}` : `pas ${run.id}`;
   // refusé sur le seul id du lot, sans dépôt connu : la session peut être d'un autre dépôt, le dire plutôt que d'accuser un double compte
   const unscoped = repo === undefined && !cites(label, run.id) && reposNamed(label, runs, projects).size === 0;
   // le dépôt du run (L1204 r1), pas le clone ou le worktree d'où il est lancé : c'est le nom que le conseil invite à écrire
   const depot = basename(runRepo(run));
   const other = unscoped ? ` ; une session d'un autre dépôt que ${depot} : --projet <dossier>, ou le nom de son dépôt dans l'étiquette` : '';
-  throw new RafError(`« ${label} » nomme le cadence run vivant ${run.id}${run.lot ? ` (lot ${run.lot})` : ''} de ${depot} : il se compte déjà dans les créneaux, le tenir aussi le compterait deux fois ; pour une autre session, une étiquette qui ne cite ${named}${other}`);
+  throw new RafError(`« ${label} » nomme le cadence run vivant ${run.id}${run.lot ? ` (lot ${lotsDits(run)})` : ''} de ${depot} : il se compte déjà dans les créneaux, le tenir aussi le compterait deux fois ; pour une autre session, une étiquette qui ne cite ${named}${other}`);
 }
 
 /**

@@ -25,11 +25,12 @@ const DEFERRED_WRITES = 'les écritures de raf (add, note, start, done, drop, to
 /**
  * `worktree` : le worktree d'un cadence run ; le run ne tient alors que les fichiers qu'il y touche. Sans lui (porte dans l'arbre principal), toute la branche.
  * `lot` : le lot du run, dont il clôt en s'intégrant les sous-tâches nommées par sa demande et déclarées par ses commits.
+ * `lots` (L1346) : tous les lots d'une fournée, porteur en premier ; chacun se clôt comme `lot`.
  * `arbre` : l'arbre d'une porte en place (chemin réel de sa racine), qu'elle lit (L1062, revue bde3787f) : HEAD n'y bouge pas, quelle que soit la
  * branche qu'il porte (une branche prise par `git switch -c` après le départ de la porte, ou aucune : `branch` vide en tête détachée).
  */
 export interface Holder {
-  pid: number; start?: string; kind: string; label: string; branch: string; since: string; worktree?: string; lot?: string; arbre?: string;
+  pid: number; start?: string; kind: string; label: string; branch: string; since: string; worktree?: string; lot?: string; lots?: string[]; arbre?: string;
 }
 /** Une écriture en attente ; `prevu` : l'id qu'un `raf add` sans --id aurait reçu à la mise en attente, comparé à l'application (L828). */
 export interface PendingWrite { date: string; tenu: string; argv: string[]; prevu?: string }

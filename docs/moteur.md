@@ -50,10 +50,11 @@ moteur:
   A machine whose clone is not the lead's starting branch adds `--sans-integration` (L1123): the run plays its gate but leaves `main`
   as it is, its commits stay on its branch (`fini-sans-integration`), and the lead integrates them after the review
   ([cadence run](v2/2026-11-09-cadence-run.md#run-fini-sans-intégration----sans-integration-l1123)).
-- `etat` prints the runs of the machine as JSON, `[{ "id", "projet", "lot", "question", "fini", "quota" }]` or `{ "runs": [...] }`, run in
+- `etat` prints the runs of the machine as JSON, `[{ "id", "projet", "lot", "lots", "question", "fini", "quota" }]` or `{ "runs": [...] }`, run in
   the folder of the `cadence.yaml` (30 s at most, then its process group is killed). `id` (or `run`) is the run's id: a run is
   recognised by its id, never by its lot, so a lot relaunched on the same machine is a new run, followed, recovered and reported on
-  its own. `question` (true or a text) is a run waiting for an answer; `fini: true` is a run that is over (it takes no place, but its
+  its own. `lots` (L1346): every lot of a run that carries several (`cadence run --avec`), the one of `lot` first; each is held and never drawn
+  while the run lives, and `cadence moteur oublier` of one of them forgets the run, so all of them; absent: the run has the one `lot`. `question` (true or a text) is a run waiting for an answer; `fini: true` is a run that is over (it takes no place, but its
   lot is never drawn again until `cadence moteur oublier`). `quota` (L1250) is the time a run waits for before it resumes after a
   quota limit, an ISO date with its time (`"2026-12-18T12:50:00.000Z"`, `quota.reprise` of the run's state); absent or `null`: the
   run does not wait; anything else makes the `etat` unreadable. Such a run is not over: it keeps its place

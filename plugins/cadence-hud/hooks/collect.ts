@@ -1,4 +1,5 @@
 import type { EngineSeen, LeadHold, LiveRun, PublicationTenue, ShownRun } from '../types'
+import { lotsOf } from './format'
 import { parsePublications } from './tenue'
 import { ENGINE_PY, engineOf } from './moteur'
 
@@ -61,6 +62,11 @@ for hf in sorted(glob.glob(os.path.join(home, 'holds', '*.json'))):
     if isinstance(h, dict) and isinstance(h.get('label'), str) and isinstance(h.get('expires'), str):
         holds.append({'label': h['label'], 'since': str(h.get('since')), 'expires': h['expires']})
 
+# L1346 : les lots d'une fournée (cadence run --avec), porteur en premier ; rien pour un run d'un seul lot
+def lots_du_run(e):
+    lots = [l for l in e['lots'] if isinstance(l, str) and l] if isinstance(e.get('lots'), list) else []
+    return {'lots': lots} if len(lots) > 1 else {}
+
 # L710 : les runs de cadence run vivants (inscrits dans runs/ par v2/src/run/run.ts, état en-cours, verrou tenu par un processus vivant), comme liveRuns du registre
 runs = []
 for rf in sorted(glob.glob(os.path.join(home, 'runs', '*.json'))):
@@ -70,7 +76,7 @@ for rf in sorted(glob.glob(os.path.join(home, 'runs', '*.json'))):
     lock = load(r['fichier'][:-5] + '.verrou' if r['fichier'].endswith('.json') else r['fichier'])
     state = load(r['fichier'])
     if isinstance(lock, dict) and isinstance(lock.get('pid'), int) and holder_alive(lock['pid'], lock.get('start')) and isinstance(state, dict) and state.get('etat') == 'en-cours':
-        runs.append({'id': str(r.get('id')), 'repo': str(state.get('depot') or r.get('repo')), 'lot': state.get('lot') if isinstance(state.get('lot'), str) else None})
+        runs.append({'id': str(r.get('id')), 'repo': str(state.get('depot') or r.get('repo')), 'lot': state.get('lot') if isinstance(state.get('lot'), str) else None, **lots_du_run(state)})
 
 # L1139 : nommés par depot, le dépôt principal que l'état porte depuis L1140 ; repo, le dossier de lancement, est parfois un worktree
 # L687 (D-1) : les runs de cadence run À MONTRER, avec leur état : les fichiers d'état du dossier .cadence-run du cwd et de son parent (cadence run
@@ -110,7 +116,7 @@ for d in run_dirs:
             continue
         q = e.get('quota') if isinstance(e.get('quota'), dict) else {}
         shown.append({
-            'id': e['id'], 'repo': str(e.get('depot') or e.get('repo') or ''), 'lot': e.get('lot') if isinstance(e.get('lot'), str) else None,
+            'id': e['id'], 'repo': str(e.get('depot') or e.get('repo') or ''), 'lot': e.get('lot') if isinstance(e.get('lot'), str) else None, **lots_du_run(e),
             'etat': etat, 'role': lock.get('role') if held else None, 'debut': e.get('debut'), 'modele': e.get('modele'),
             'cout': e.get('cout_usd') if isinstance(e.get('cout_usd'), (int, float)) else None,
             'titre': str(e.get('demande') or '').strip().split('\\n')[0][:240], 'reprise': q.get('reprise'),
@@ -165,7 +171,7 @@ for pf in sorted(glob.glob(os.path.join(home, 'publications', '*.json'))):
             portes.append(t['label'])
     publications.append({
         'projet': os.path.basename(real), 'version': p['version'], 'since': p['since'], 'etape': p['etape'],
-        'runs': [{'id': r['id'], 'lot': r['lot']} for r in runs if os.path.realpath(r['repo']) == real], 'portes': portes,
+        'runs': [{k: r[k] for k in ('id', 'lot', 'lots') if k in r} for r in runs if os.path.realpath(r['repo']) == real], 'portes': portes,
     })
 print(json.dumps({'holds': holds, 'runs': runs, 'shownRuns': shown, 'cap': cap, 'capSetting': setting, 'publications': publications, 'moteur': moteur}))
 `
@@ -192,7 +198,7 @@ export const parseCollected = (stdout: string): Collected => {
   )
   const shownRuns = (Array.isArray(obj.shownRuns) ? obj.shownRuns : []).filter(
     (r): r is ShownRun => typeof r === 'object' && r !== null && typeof (r as ShownRun).id === 'string' && typeof (r as ShownRun).etat === 'string' && typeof (r as ShownRun).vu === 'string',
-  ).map(r => ({ ...r, repo: typeof r.repo === 'string' ? r.repo : '', lot: typeof r.lot === 'string' ? r.lot : null, role: typeof r.role === 'string' ? r.role : null, titre: typeof r.titre === 'string' ? r.titre : '', ...(typeof r.question === 'string' ? { question: r.question } : {}) }))
+  ).map(r => ({ ...r, repo: typeof r.repo === 'string' ? r.repo : '', lot: typeof r.lot === 'string' ? r.lot : null, ...lotsOf(r.lots), role: typeof r.role === 'string' ? r.role : null, titre: typeof r.titre === 'string' ? r.titre : '', ...(typeof r.question === 'string' ? { question: r.question } : {}) }))
   const cap = typeof obj.cap === 'number' && Number.isInteger(obj.cap) && obj.cap >= 1 ? obj.cap : DEFAULT_CAP
   const capSetting = typeof obj.capSetting === 'number' && Number.isInteger(obj.capSetting) && obj.capSetting >= cap ? obj.capSetting : cap
   return { holds, runs, shownRuns, cap, capSetting, publications: parsePublications(obj.publications), moteur: engineOf(obj.moteur) }

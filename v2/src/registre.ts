@@ -5,6 +5,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { remettreEtats, type RunRegistre } from '../../scripts/registre-etats.mjs'; // la remise vit hors de v2/src (budget R29)
+import { lotsDuRun } from '../../scripts/fournee-run.mjs';
 
 export const DOSSIER = join('.cadence', 'demandes');
 type Entree = { id: string; texte: string; date?: string; etat: string; lots?: string[]; runs?: string[]; [k: string]: unknown };
@@ -18,12 +19,12 @@ export function entreeCommitee(repo: string, id: string): Entree {
 
 /** Écrit l'entrée du run dans le worktree (non commitée : la session la commite avec son travail) et rend la consigne de registre de la session. */
 /** `choix` : absent (consigne du lead), `humaine` (--demande-humaine) ou l'id d'une entrée existante (--registre D-n). */
-export function preparerRegistre(wt: string, choix: string | undefined, a: { demande: string; lot?: string; run: string }): string {
+export function preparerRegistre(wt: string, choix: string | undefined, a: { demande: string; lot?: string; lots?: string[]; run: string }): string {
   if (!choix) return 'Registre des demandes : ce texte est une consigne du lead, pas une demande de Sylvain : n\'écris rien dans .cadence/demandes/ '
     + '(ni entrée neuve, ni changement d\'état d\'une entrée), même si un CLAUDE.md le demande ; le lot cité suffit.';
   const d = join(wt, DOSSIER), suivant = () => `D-${Math.max(0, ...lister(d).map((f) => Number(f.slice(2, -5)))) + 1}`;
   const e: Entree = choix === 'humaine' ? { id: suivant(), texte: a.demande, date: new Date().toISOString().slice(0, 10), etat: 'ouverte', preuve: '' } : entreeCommitee(wt, choix);
-  e.lots = [...new Set([...(e.lots ?? []), ...(a.lot ? [a.lot] : [])])]; e.runs = [...(e.runs ?? []), a.run];
+  e.lots = [...new Set([...(e.lots ?? []), ...lotsDuRun(a)])]; e.runs = [...(e.runs ?? []), a.run];
   mkdirSync(d, { recursive: true }); writeFileSync(join(d, `${e.id}.json`), `${JSON.stringify(e, null, 1)}\n`);
   return `Registre des demandes : ${choix === 'humaine' ? `cette demande est de Sylvain, cadence run l'a inscrite en ${e.id}` : `ce run sert l'entrée ${e.id} du registre`} `
     + `(${DOSSIER}/${e.id}.json, non commitée) : commite ce fichier avec ton travail, ne crée pas d'autre entrée pour cette demande, ne réécris pas son texte `

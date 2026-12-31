@@ -1,6 +1,7 @@
 // Le suivi des lots lancés par le moteur de lots (L1081), sorti de moteur.ts (borne de lignes) : donner à chaque lot l'id de son run,
 // reprendre les lancements d'un passage mort, confirmer ou retirer un lancement douteux, passer finis et récupérer les runs terminés.
 import { dirname } from 'node:path';
+import { lotsDuRun } from '../../scripts/fournee-run.mjs';
 import type { TourEntry } from './lead.js';
 import type { ConfigMoteur } from './moteur-config.js';
 import { enCours, jouer, vuSur, type EtatMachine, type RunVu } from './moteur-machines.js';
@@ -31,7 +32,7 @@ export function nommerRuns(p: Suivi, vues: Map<string, EtatMachine>): void {
   for (const l of p.etat.lances.filter((x) => !x.fini && !x.run)) {
     const v = vues.get(l.machine);
     if (!v || 'erreur' in v) continue;
-    const r = enCours(v.runs).find((x) => x.id && !pris.has(x.id) && x.projet === l.projet && x.lot === l.lot);
+    const r = enCours(v.runs).find((x) => x.id && !pris.has(x.id) && x.projet === l.projet && lotsDuRun(x).includes(l.lot));
     if (r?.id) {
       l.run = r.id;
       pris.add(r.id);
@@ -52,7 +53,7 @@ function runFini(p: Suivi, l: Lance, runs: RunVu[]): RunVu | undefined {
   // L1104 : le run fini d'un autre lancement du même lot (celui que la correction corrige) n'est pas le sien
   const freres = p.etat.lances.filter((x) => x !== l && x.projet === l.projet && x.lot === l.lot);
   const autres = new Set(freres.flatMap((x) => (x.run ? [x.run] : [])));
-  const finis = runs.filter((r) => r.fini && r.projet === l.projet && r.lot === l.lot && !(r.id && (p.etat.runsIgnores.includes(r.id) || autres.has(r.id))));
+  const finis = runs.filter((r) => r.fini && r.projet === l.projet && lotsDuRun(r).includes(l.lot) && !(r.id && (p.etat.runsIgnores.includes(r.id) || autres.has(r.id))));
   // revue 1 de L1104 : un run fini sans id ne se distingue pas d'un autre ; chaque lancement du lot déjà fini sans id de run sur cette machine en
   // tient un, celui-ci n'a le sien que s'il en reste un de plus (sinon : la grâce, puis fini comme un run absent)
   const tenus = freres.filter((x) => x.machine === l.machine && x.fini && x.run === undefined).length;
@@ -134,7 +135,7 @@ export function reprendreLancements(p: Suivi): void {
 function suiteDuRetrait(p: Suivi, l: Lance, vues: Map<string, EtatMachine>): string {
   for (const [machine, v] of vues) {
     if ('erreur' in v) continue;
-    const r = v.runs.find((x) => x.projet === l.projet && x.lot === l.lot && !(x.fini && x.id && p.etat.runsIgnores.includes(x.id)));
+    const r = v.runs.find((x) => x.projet === l.projet && lotsDuRun(x).includes(l.lot) && !(x.fini && x.id && p.etat.runsIgnores.includes(x.id)));
     if (r) return `pas tiré de nouveau : ${machine} montre un run ${r.fini ? 'fini' : 'en cours'} de ce lot`;
   }
   const cle = cleLot(l.projet, l.lot);

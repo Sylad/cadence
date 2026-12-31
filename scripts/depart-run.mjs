@@ -6,6 +6,7 @@ import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { idRunLibre } from './branche-du-lot.mjs';
 import { seuilDuDepot } from './compactages-run.mjs';
+import { champLots } from './fournee-run.mjs';
 import { gitSync } from './git-tampon.mjs';
 import { plafondDuDepot, renduAuLancement } from './plafond-escalade.mjs';
 import { detacher } from './reponse-fond.mjs';
@@ -28,7 +29,7 @@ export function departRun(a, l, o) {
   const depart = o.departDuLot(choisi, a.lot, { dossier: runs, repo, id, raf: a.raf ?? RAF, plafond });
   if (!depart.rendu) return { id, runs, worktree, plafond, depart, rendu: null };
   const run = { id, repo, cible: l.cible, base: git(repo, 'rev-parse', 'HEAD'), worktree, fichier: join(runs, `${nom}.json`) };
-  const rendu = renduAuLancement({ ...run, demande: a.demande, lot: a.lot, journal: a.journal }, depart, { sauver: o.sauver, out: a.out });
+  const rendu = renduAuLancement({ ...run, demande: a.demande, lot: a.lot, ...champLots(a), journal: a.journal }, depart, { sauver: o.sauver, out: a.out });
   return { id, runs, worktree, plafond, depart, rendu };
 }
 

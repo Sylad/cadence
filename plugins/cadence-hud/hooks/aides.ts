@@ -49,11 +49,11 @@ export const benchOf = (detail: readonly string[], passages: number): { lines: B
   folded: detail[0] !== undefined ? { text: `Banc : ${detail[0]}`, bold: true, ...enRouge(detail[0]) } : undefined,
 })
 
-/** Les lots que joue un run vivant de cadence run : le dossier de son dépôt fait le projet. */
+/** Les lots que joue un run vivant de cadence run (L1346 : tous ceux d'une fournée) : le dossier de son dépôt fait le projet. */
 export const runLotsOf = (runs: readonly ShownRun[]) =>
   runs
     .filter(r => isRunLive(r) && r.lot)
-    .map(r => ({ project: r.repo.split('/').filter(Boolean).pop() ?? '', lot: r.lot!, state: r.role === 'attente' ? 'quota' : 'en-cours' }))
+    .flatMap(r => (r.lots ?? [r.lot!]).map(lot => ({ project: r.repo.split('/').filter(Boolean).pop() ?? '', lot, state: r.role === 'attente' ? 'quota' : 'en-cours' })))
 
 /** La ligne repliée des livraisons : la première, en rouge et avec leur nombre quand des livraisons sont rouges. */
 export const shippedFolded = (first: DeliveryLine | undefined, rouges: number, columns: number): DeliveryLine | undefined =>

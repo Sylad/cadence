@@ -27,6 +27,7 @@ import { disponibilite, machineLines, raisonAttente, type Disponibilite } from '
 import { filtreDistant, runsDistants } from './runs-distants.js';
 import { parDepotDepuis } from './moteur-config.js';
 import { enCoursParDepot, fitsBeside, parallelOf, pleinTexte, repoHold, sansLot, tourne, unir, type Ailleurs, type Parallel } from './suivant-runs.js';
+import { lotsDits } from '../../scripts/fournee-run.mjs';
 
 /** Le lot rendu : `en cours` (doing au plan, sans run ni commit : à reprendre) passe avant `neuf` (tirable, ressources libres). */
 interface NextLot {
@@ -250,7 +251,7 @@ function ouvrir(parent: string, today: Day, o: Tirage): { done: Suivant } | { or
 function* lotsDansLOrdre(open: OpenRepo[], home: string, waiting: Suivant['waiting'], enCours: Map<string, Set<string>>, now: Date): Generator<NextLot> {
   const lot = (x: OpenRepo, l: Pick<Lot, 'id' | 'title'> & { uses?: string[] }, kind: NextLot['kind'], head?: string): NextLot => ({
     project: x.project, lot: l.id, title: l.title, kind, dir: x.dir, ...(head ? { head } : {}),
-    ...(x.parallel?.running.length ? { beside: x.parallel.running.map((r) => r.lot ?? r.quoi) } : {}), ...(l.uses?.length ? { uses: l.uses } : {}),
+    ...(x.parallel?.running.length ? { beside: x.parallel.running.map((r) => lotsDits(r) || r.quoi) } : {}), ...(l.uses?.length ? { uses: l.uses } : {}),
   });
   for (const x of open) {
     const d = doingLots(x, home, now);

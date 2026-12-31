@@ -3,6 +3,7 @@
 // clé `moteur:` (L1081) : la commande `etat` de chacune dit ses runs, et les lots que le moteur vient de lancer comptent pendant sa grâce
 // (le run démarre, sa machine ne le montre pas encore). Rien ici ne nomme une machine ni un projet.
 import { dirname } from 'node:path';
+import { champLots, lotsDits, lotsDuRun } from '../../scripts/fournee-run.mjs';
 import type { Lot } from '../plan/plan.js';
 import type { TourEntry } from './lead.js';
 import { trouverMoteur, type ConfigMoteur } from './moteur-config.js';
@@ -87,16 +88,16 @@ function noterIllisibles(r: RunsDistants, vues: [string, EtatMachine][], etat: E
     for (const run of (releve?.runs ?? []).filter((x) => !ignore(x))) {
       const quand = `au dernier relevé lu (${releve!.lu.slice(0, 10)} ${releve!.lu.slice(11, 16)} UTC), machine illisible depuis`;
       if (run.enCours) {
-        r.incertains.set(run.cle, `${run.quoi} ${quand} : fini ou non, à vérifier sur ${id} avant de relancer`);
+        noterCles(r.incertains, run, `${run.quoi} ${quand} : fini ou non, à vérifier sur ${id} avant de relancer`);
         ajouterRun(r.ailleurs, projetDe(run.cle), runGarde(run, id, `${run.quoi} ${quand}`));
-      } else r.finis.set(run.cle, `${run.quoi} ${quand}`);
+      } else noterCles(r.finis, run, `${run.quoi} ${quand}`);
     }
   }
 }
 
 /** L1096 : un run d'un relevé gardé, compté au plafond de son dépôt (son lot, son id, sa machine). */
 const runGarde = (run: RunVuGarde, machine: string, quoi: string): RunDuDepot =>
-  ({ lot: run.cle.slice(run.cle.lastIndexOf(':') + 1), ...(run.run ? { id: run.run } : {}), machine, quoi });
+  ({ lot: run.cle.slice(run.cle.lastIndexOf(':') + 1), ...(run.lots ? { lots: run.lots } : {}), ...(run.run ? { id: run.run } : {}), machine, quoi });
 
 /** Un relevé de machine : quand sa lecture a commencé (ISO), et les lots de ses runs. */
 type Releve = { lu: string; runs: RunVuGarde[] };
@@ -116,7 +117,7 @@ function noterLue(r: RunsDistants, id: string, runs: RunVu[], o: { etat: Etat; r
   for (const run of runs) noterRun(r, id, run, o.etat);
   // seconde revue L1094 : les runs en cours sont gardés aussi — la sonde peut tomber avant le premier relevé qui les voit finis
   return runs.flatMap((run): RunVuGarde[] => (run.lot
-    ? [{ cle: cleLot(run.projet, run.lot), quoi: quoiRun(id, run), ...(run.id ? { run: run.id } : {}), ...(run.fini ? {} : { enCours: true as const }),
+    ? [{ cle: cleLot(run.projet, run.lot), ...champLots(run), quoi: quoiRun(id, run), ...(run.id ? { run: run.id } : {}), ...(run.fini ? {} : { enCours: true as const }),
       ...(!run.fini && run.question ? { question: true as const } : {}) }]
     : []));
 }
@@ -129,22 +130,27 @@ function noterGardes(r: RunsDistants, machine: string, runs: RunVuGarde[], etat:
   for (const run of runs) {
     if (run.enCours) {
       ajouterRun(r.ailleurs, projetDe(run.cle), runGarde(run, machine, run.quoi));
-    } else if (!(run.run && etat.runsIgnores.includes(run.run))) r.finis.set(run.cle, run.quoi);
+    } else if (!(run.run && etat.runsIgnores.includes(run.run))) for (const cle of cles(run)) r.finis.set(cle, run.quoi);
   }
 }
 
 /** Le projet d'une clé `projet:lot` (un projet nommé par son chemin peut contenir `/`, jamais `:` après lui). */
 const projetDe = (cle: string): string => cle.slice(0, cle.lastIndexOf(':'));
 
+/** L1346 : les clés `projet:lot` d'un run gardé, une par lot porté. */
+const cles = (run: RunVuGarde): string[] => (run.lots ? run.lots.map((l) => cleLot(projetDe(run.cle), l)) : [run.cle]);
+/** Chaque lot que porte un run gardé, noté avec ce qu'on dit de lui. */
+const noterCles = (ou: Map<string, string>, run: RunVuGarde, quoi: string): void => cles(run).forEach((cle) => ou.set(cle, quoi));
+
 const quoiRun = (machine: string, run: RunVu): string =>
-  `run ${run.lot ? `${run.lot} ` : ''}${run.fini ? 'fini' : 'en cours'} sur ${machine}${run.id ? ` (${run.id})` : ''}`;
+  `run ${run.lot ? `${lotsDits(run)} ` : ''}${run.fini ? 'fini' : 'en cours'} sur ${machine}${run.id ? ` (${run.id})` : ''}`;
 
 /** Un run vu sur `machine` : en cours, il compte au plafond de son dépôt (L1096) ; fini, son lot attend d'être récupéré (sauf si le lead l'a fait oublier au moteur). */
 function noterRun(r: RunsDistants, machine: string, run: RunVu, etat: Etat): void {
   const quoi = quoiRun(machine, run);
-  if (!run.fini) ajouterRun(r.ailleurs, run.projet, { ...(run.lot ? { lot: run.lot } : {}), ...(run.id ? { id: run.id } : {}), machine, quoi });
+  if (!run.fini) ajouterRun(r.ailleurs, run.projet, { ...(run.lot ? { lot: run.lot } : {}), ...champLots(run), ...(run.id ? { id: run.id } : {}), machine, quoi });
   // un run fini dont le lead a fait oublier le lot au moteur ne le retient plus (reconnu par son id)
-  else if (run.lot && !(run.id && etat.runsIgnores.includes(run.id))) r.finis.set(cleLot(run.projet, run.lot), quoi);
+  else if (!(run.id && etat.runsIgnores.includes(run.id))) for (const lot of lotsDuRun(run)) r.finis.set(cleLot(run.projet, lot), quoi);
 }
 
 /**
@@ -192,7 +198,7 @@ function apresGrace(r: RunsDistants, l: LanceLu, a: string, v: EtatMachine | und
 
 /** L1211 : un run en cours déjà compté dans le dépôt du lot lancé, vu sur sa machine : par l'id de son run quand il est connu, sinon par son lot. */
 const vuEnCours = (a: Ailleurs, l: { projet: string; lot: string; run?: string; machine: string }): boolean =>
-  (a.get(l.projet) ?? []).some((x) => x.machine === l.machine && (l.run ? x.id === l.run : x.lot === l.lot));
+  (a.get(l.projet) ?? []).some((x) => x.machine === l.machine && (l.run ? x.id === l.run : lotsDuRun(x).includes(l.lot)));
 
 /**
  * Les runs vivants d'une machine (L1049) : ceux que montre son état, et à part les lots que le moteur y a lancés pendant la grâce sans

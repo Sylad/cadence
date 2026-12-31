@@ -129,13 +129,13 @@ export type EngineSeen = {
   places?: { machine: string; prises: number; places: number; at: number }[]
 }
 
-export type LiveRun = { id: string; repo: string; /** L956 : le lot du run, quand son état le dit. */ lot?: string | null }
+export type LiveRun = { id: string; repo: string; /** L956 : le lot du run, quand son état le dit. */ lot?: string | null; /** L1346 : les lots de sa fournée, porteur en premier. */ lots?: string[] }
 
 /**
  * L956 : une publication ouverte (`cadence release`, marque `<CADENCE_HOME>/publications/*.json` de src/repo/tenue.ts) qui tient son dépôt, lue par le
  * collecteur : son projet, sa version, depuis quand, son étape, et ce qui tourne encore dans le dépôt (runs vivants, porte qui le tient).
  */
-export type PublicationTenue = { projet: string; version: string; since: string; etape: string; runs: { id: string; lot: string | null }[]; portes: string[] }
+export type PublicationTenue = { projet: string; version: string; since: string; etape: string; runs: { id: string; lot: string | null; lots?: string[] }[]; portes: string[] }
 
 /**
  * Un run de `cadence run` à montrer (L687, D-1), lu de son fichier d'état (`.cadence-run/<dépôt>-<id>.json`) et de son verrou : `etat` est celui de
@@ -145,6 +145,8 @@ export type ShownRun = {
   id: string
   repo: string
   lot: string | null
+  /** L1346 : tous les lots d'une fournée, porteur en premier ; absent d'un run d'un seul lot. */
+  lots?: string[]
   etat: string
   role: string | null
   debut?: string | null
@@ -200,6 +202,8 @@ export type RunEtat = {
   id: string
   repo: string
   lot: string | null
+  /** L1346 : tous les lots d'une fournée, porteur en premier ; absent d'un run d'un seul lot. */
+  lots?: string[]
   etat: string
   live: boolean
   role: string | null

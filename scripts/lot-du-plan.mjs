@@ -27,13 +27,16 @@ export function closAuPlan(lire, id) {
   return t?.tache?.status === 'done' ? `tâche ${id} close au plan` : null;
 }
 
-/** closAuPlan sur le plan du dépôt, lu par raf (`raf list --json`, lots archivés compris) ; plan illisible : null, on ne sait pas que le lot est clos. */
+/** Les lots du plan du dépôt, lus par raf (`raf list --json`, lots archivés compris) ; `erreur` : pourquoi le plan ne s'est pas lu. */
+export function lireLots(repo, raf = RAF) {
+  const r = spawnSync(process.execPath, [raf, 'list', '--json'], { cwd: repo, encoding: 'utf8', timeout: 60_000, maxBuffer: 64 << 20 });
+  if (r.status !== 0) return { lots: [], erreur: `${r.stderr ?? ''}`.trim().split('\n').at(-1) || r.error?.message || `code ${r.status ?? r.signal}` };
+  try { return { lots: JSON.parse(r.stdout) }; } catch (err) { return { lots: [], erreur: `sortie illisible (${err.message})` }; }
+}
+
+/** closAuPlan sur le plan du dépôt (lireLots) ; plan illisible : null, on ne sait pas que le lot est clos. */
 export function lotClosAuPlan(repo, id, raf = RAF) {
   if (!id) return null;
-  const r = spawnSync(process.execPath, [raf, 'list', '--json'], { cwd: repo, encoding: 'utf8', timeout: 60_000, maxBuffer: 64 << 20 });
-  if (r.status !== 0) return null;
-  try {
-    const lots = new Map(JSON.parse(r.stdout).map((l) => [l.id, l]));
-    return closAuPlan((x) => lots.get(x), id);
-  } catch { return null; }
+  const lu = lireLots(repo, raf), lots = new Map(lu.lots.map((l) => [l.id, l]));
+  return lu.erreur ? null : closAuPlan((x) => lots.get(x), id);
 }

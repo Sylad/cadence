@@ -289,7 +289,7 @@ pid now belongs to another process (`start` differs: a run killed before a reboo
   starts with `⚠ raf add : L77 créé, et non L76 annoncé à la mise en attente`. Cite the id in a commit only once applied.
 - A queued `raf start <lot>` leaves the lot `todo` in the plan until it is applied. `raf now`, `cadence lead tour`,
   `cadence session start` and the free-resources line count it as in progress anyway (marked
-  `raf start en attente`), and so is the `--lot` of a live `cadence run` (marked `cadence run <id>`): not drawable, its
+  `raf start en attente`), and so are the `--lot` and `--avec` lots of a live `cadence run` (marked `cadence run <id>`): not drawable, its
   `uses:` held. Applied after the lot was started some other way (`hook.autostart`) or closed, the start is
   dropped with a line that says so, and the writes after it go through (review L779 r1).
 - `cadence run` releases the branch at its end, integrated or not, and runs `raf attente appliquer`. After a gate, the

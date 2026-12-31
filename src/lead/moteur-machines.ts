@@ -2,6 +2,7 @@
 // (commande `lancer`), récupérer un run fini (commande `recuperer`). Les commandes sont celles de la configuration ; rien n'est propre à une machine.
 import { spawnSync, type SpawnSyncOptionsWithStringEncoding, type SpawnSyncReturns } from 'node:child_process';
 import { resolve } from 'node:path';
+import { champLots, lotsDuRun } from '../../scripts/fournee-run.mjs';
 import { gitRoot } from '../git.js';
 import { identiteDuCode, identiteLue } from '../empreinte-du-code.js';
 import { isObject } from '../config/yaml-keys.js';
@@ -17,6 +18,8 @@ export interface RunVu {
   id?: string;
   projet: string;
   lot?: string;
+  /** L1346 : tous les lots d'une fournée, porteur en premier ; absent d'un run d'un seul lot. */
+  lots?: string[];
   question?: string;
   fini?: boolean;
   /** Le dépôt du run (`etat: registre` : la racine du dépôt écrite au registre), pour le reconnaître sans le nom du tour (L1049). */
@@ -41,7 +44,7 @@ export const enCours = (runs: RunVu[]): RunVu[] => runs.filter((r) => !r.fini);
 export const vuSur = (l: { projet: string; lot: string; run?: string; depot?: string }, runs: RunVu[]): boolean =>
   enCours(runs).some((r) => (l.run
     ? r.id === l.run
-    : (r.projet === l.projet || (l.depot !== undefined && r.depot === l.depot)) && (r.lot === undefined || r.lot === l.lot)));
+    : (r.projet === l.projet || (l.depot !== undefined && r.depot === l.depot)) && (r.lot === undefined || lotsDuRun(r).includes(l.lot))));
 
 /**
  * Les lots lancés par le moteur sur `machine` qu'elle ne montre pas encore, pendant la grâce (L1049) : la même règle pour le moteur et
@@ -141,11 +144,11 @@ const texteOu = (v: unknown): string | undefined => (typeof v === 'string' && v 
 function runVu(x: unknown, i: number): RunVu {
   if (!isObject(x) || typeof x.projet !== 'string' || !x.projet) throw new Error(`entrée ${i} sans « projet » (${JSON.stringify(x).slice(0, 80)})`);
   const question = x.question === true ? 'question en attente' : texteOu(x.question);
-  const id = texteOu(x.id) ?? texteOu(x.run);
+  const id = texteOu(x.id) ?? texteOu(x.run), lots = lotsDuRun(x); // L1346 : `lots`, ceux d'une fournée, porteur en premier
   return {
     ...(id ? { id } : {}),
     projet: x.projet,
-    ...(typeof x.lot === 'string' && x.lot ? { lot: x.lot } : {}),
+    ...(lots.length ? { lot: lots[0] } : {}), ...champLots(x),
     ...(question ? { question } : {}),
     ...(x.fini === true ? { fini: true } : {}),
     ...quotaVu(x.quota, i),
@@ -161,7 +164,7 @@ function quotaVu(v: unknown, i: number): { quota?: string } {
   return { quota: new Date(v).toISOString() };
 }
 
-/** La sortie de `etat` lue (pur) : `[{ id?, projet, lot?, question?, fini?, quota? }]` ou `{ runs: [...] }` (`run` vaut `id`). */
+/** La sortie de `etat` lue (pur) : `[{ id?, projet, lot?, lots?, question?, fini?, quota? }]` ou `{ runs: [...] }` (`run` vaut `id`). */
 export function lireRuns(stdout: string): RunVu[] {
   const json = JSON.parse(stdout) as unknown;
   const liste = Array.isArray(json) ? json : isObject(json) && Array.isArray(json.runs) ? json.runs : null;
@@ -176,10 +179,10 @@ export function lireRuns(stdout: string): RunVu[] {
  */
 export function etatMachine(m: MachineMoteur, o: { cwd: string; env: NodeJS.ProcessEnv; home: string; projets: Map<string, string> }): EtatMachine {
   if (m.etat.trim() === 'registre') {
-    const duRegistre = (r: { id: string; repo: string; lot?: string; depot?: string }): RunVu => {
+    const duRegistre = (r: { id: string; repo: string; lot?: string; lots?: string[]; depot?: string }): RunVu => {
       // L1139 : un run lancé d'un worktree est du dépôt principal ; pris au nom du dossier, son lot passait pour fini et partait en revue (2 REVUE-ÉCHEC, 11-12)
       const ici = resolve(r.repo), depot = o.projets.has(ici) ? ici : runRepo(r);
-      return { id: r.id, projet: o.projets.get(depot) ?? depot, depot, ...(r.lot ? { lot: r.lot } : {}) };
+      return { id: r.id, projet: o.projets.get(depot) ?? depot, depot, ...(r.lot ? { lot: r.lot } : {}), ...champLots(r) };
     };
     // L1250 : une seule lecture du registre — un run est en session ou en attente du quota, jamais les deux ni aucun des deux
     const { sessions, attentes } = runsInscrits(o.home);

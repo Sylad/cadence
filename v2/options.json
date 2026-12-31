@@ -70,6 +70,7 @@
     "cadence2 --complet": "docs/v2/2026-11-09-cadence-run.md",
     "cadence2 --relire": "docs/v2/2026-11-09-cadence-run.md",
     "cadence2 --lot": "docs/v2/2026-11-09-cadence-run.md",
+    "cadence2 --avec": "docs/v2/2026-11-09-cadence-run.md",
     "cadence2 --demande-humaine": "docs/v2/2026-11-09-cadence-run.md",
     "cadence2 --registre": "docs/v2/2026-11-09-cadence-run.md",
     "cadence2 --modele": "docs/v2/2026-11-09-cadence-run.md",

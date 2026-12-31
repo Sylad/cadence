@@ -97,6 +97,8 @@
     "scripts/attente-fin-run.d.mts",
     "scripts/abandon-run.mjs",
     "scripts/abandon-run.d.mts",
+    "scripts/fournee-run.mjs",
+    "scripts/fournee-run.d.mts",
     "scripts/lot-du-plan.mjs",
     "scripts/lot-du-plan.d.mts",
     "scripts/reponse-fond.mjs",

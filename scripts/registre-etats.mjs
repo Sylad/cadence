@@ -5,6 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gitSpawnSync, gitSync } from './git-tampon.mjs';
+import { lotsDuRun } from './fournee-run.mjs';
 
 const DOSSIER = '.cadence/demandes';
 /** Les champs d'état d'une entrée (`raf demande D-n etat …`, src/cli/demande-commands.ts) et sa preuve : la session n'en change aucun :
@@ -67,7 +68,7 @@ function idDuRun(wt, e) {
   return `D-${Math.max(0, ...n) + 1}`;
 }
 /** L'entrée telle que preparerRegistre l'a écrite pour ce run. */
-const inscrite = (id, e) => ({ id, texte: e.demande, date: (e.debut ?? new Date().toISOString()).slice(0, 10), etat: 'ouverte', preuve: '', lots: e.lot ? [e.lot] : [], runs: [e.id] });
+const inscrite = (id, e) => ({ id, texte: e.demande, date: (e.debut ?? new Date().toISOString()).slice(0, 10), etat: 'ouverte', preuve: '', lots: lotsDuRun(e), runs: [e.id] });
 
 /** Une entrée neuve qui porte l'id d'une autre entrée présente (D-1 copiée en D-9 puis supprimée, D-1 restaurée) est une copie :
  *  elle est retirée, et le rapport nomme son fichier. Rend l'id copié, ou null. */

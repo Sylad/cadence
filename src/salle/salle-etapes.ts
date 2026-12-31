@@ -7,6 +7,7 @@ import type { EtapeRun, RunSalle, StatutRun } from './salle-types.js';
 import { gesteSansSession, REPRENABLES } from '../../scripts/environnement-run.mjs';
 import { causeSansCommit } from '../../scripts/arbre-du-run.mjs'; // revue L1236 (défaut 1) : la cause d'un run sans-commit lue dans son détail
 import { titreDemande } from '../../scripts/echanges-ia.mjs'; // revue L1195 (D2) : un brief se nomme par son but
+import { champLots } from '../../scripts/fournee-run.mjs';
 
 /** Ce que la salle lit d'un état de cadence run (sous-ensemble de Etat, v2/src/run/run.ts ; v2 ne se lit pas depuis src/). */
 export interface EtatBrut {
@@ -15,6 +16,7 @@ export interface EtatBrut {
   /** Le dépôt principal (écrit au lancement depuis L1140) ; `repo` est le dossier de lancement, un worktree parfois retiré depuis. */
   depot?: string;
   lot?: string;
+  lots?: string[];
   demande?: string;
   etat: string;
   debut: string;
@@ -293,7 +295,7 @@ export function runDeEtat(e: EtatBrut, s: Signaux): RunSalle | null {
   const { statut, raison } = statutDuRun(e, s), { etape, etapes } = chaineDuRun(e, statut);
   const fin = statut === 'fini' || (statut === 'bloque' && e.etat !== 'en-cours') ? finDuRun(e) : undefined;
   return {
-    id: e.id, projet: projetDuRun(e), ...(e.lot ? { lot: e.lot } : {}), demande: titreDemande(e.demande).slice(0, 120), machine: s.machine,
+    id: e.id, projet: projetDuRun(e), ...(e.lot ? { lot: e.lot } : {}), ...champLots(e), demande: titreDemande(e.demande).slice(0, 120), machine: s.machine,
     statut, raison, etape, etapes, debut: e.debut, dernier: s.dernier, ...(fin ? { fin } : {}), ...poseeDe(e, statut),
     ...(e.integre ? { integre: e.integre } : {}),
     ...(e.modele ? { modele: e.modele } : {}), ...(typeof e.cout_usd === 'number' ? { cout: e.cout_usd } : {}),

@@ -1,6 +1,6 @@
 /** Ce qu'un lancement dit de lui : `modeleRaison`, d'où vient `modele` ; `id`, celui que le lanceur --fond a choisi. */
 interface Lancement {
-  id?: string; repo: string; demande: string; lot?: string; modele?: string; modeleRaison?: string; raf?: string; journal?: string; out: (l: string) => void;
+  id?: string; repo: string; demande: string; lot?: string; lots?: string[]; modele?: string; modeleRaison?: string; raf?: string; journal?: string; out: (l: string) => void;
 }
 /** Ce que v2/src/run/run.ts prête : le chemin du worktree, le départ du lot, le modèle choisi, l'écriture de l'état. */
 export interface OutilsDepart<E, D extends { rendu?: boolean }> {

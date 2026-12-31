@@ -1374,3 +1374,11 @@
 - `inspect` (`compactions`, catégorie `compactage`) et `perf` (src/perf/perf-compactage.ts) ne lisent que l'état, jamais les transcriptions : un run d'avant L1304 est « non mesuré ».
 - La part est arrondie au dixième avant d'être comparée au seuil (`partCompactage`) ; une session illisible est dite même quand le reste vaut 0 (`aDireCompactages`).
 - Une durée absente est `null` / « durée inconnue », jamais 0. Le run déjà perdu en entier ne reçoit pas en plus la perte `compactage`.
+## cadence run --avec : une fournée dite par le run (L1346, D-149, D-140)
+
+- `cadence run "<demande>" --lot L1 --avec L2,L3` pose `lots` (porteur en premier) dans l'état du run, son verrou et la sortie de `etat` ; absent pour un seul lot. Tout se lit par scripts/fournee-run.mjs (`lotsDuRun`, `champLots`, `lotsDits`, `citeLot`) : un lecteur qui prend `e.lot` seul ne voit que le porteur, voulu pour le contrat, la maquette, les Nouveautés, l'escalade et le coût.
+- Refus avant lancement : `refusFournee` (plan et registre des runs vivants de cette machine lus à cet instant ; les runs des autres machines ne sont pas vus là, `cadence suivant` les voit).
+- `lots_sans_commit` : posé à la fin, commits de contrat exclus ; `lastRunByLot` (src/perf/perf-runs.ts) ne compte pas ces lots comme joués, ils redeviennent tirables.
+- Audit `lot-dans-le-commit` (scripts/respect-consignes.mjs) : un des lots de la fournée, et aucun autre dans la portée du commit. La phrase du brief est `phraseLots`, relue par `lotsDuBrief` : changer l'une change l'autre.
+- Hypothèses : un run compte une place quel que soit son nombre de lots ; le panneau des autres machines de la bande (hooks/machines.ts) lit le lot dans la demande, et la fournée n'y arrive que par la note de `--liste`.
+- Essais : v2/test/run-fournee-l1346.test.ts et test/fournee-tirage-l1346.test.ts (un run à blanc, les vrais binaires joués pendant qu'il vit).

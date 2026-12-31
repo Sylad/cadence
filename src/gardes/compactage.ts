@@ -7,6 +7,7 @@ import { hhmm } from '../lead/arret.js';
 import { findLeadDir, findProjects, isProject, readDepth } from '../lead/lead.js';
 import { isOpenDemande, readRegistre } from '../plan/demandes-registre.js';
 import { etatsDesDepots } from '../../scripts/runs-du-lot.mjs';
+import { lotsDits } from '../../scripts/fournee-run.mjs';
 
 /** Ce que le résumé garde mot pour mot, quel que soit l'état relevé. */
 const CONSIGNE_COMPACTAGE = [
@@ -21,7 +22,7 @@ const CONSIGNE_COMPACTAGE = [
 const FINIS = new Set(['integre', 'fini-sans-integration']);
 const court = (t: string, n: number) => { const l = t.split('\n')[0]!; return l.length > n ? `${l.slice(0, n - 1)}…` : l; };
 
-interface EtatRun { id?: string; etat?: string; lot?: string; demande?: string; clos?: unknown }
+interface EtatRun { id?: string; etat?: string; lot?: string; lots?: string[]; demande?: string; clos?: unknown }
 
 /** Le nom d'un dépôt ou d'un projet dans la ligne d'état : son chemin sous le dossier du lead (`groupe/app` à la profondeur 2, comme le tour : deux
  * `app` de groupes différents ne se confondent pas, L1203), son nom seul hors du dossier ou pour le dossier lui-même. */
@@ -34,7 +35,7 @@ function nomSous(lead: string, dir: string): string {
 const runsNonFinis = (roots: string[], nom: (dir: string) => string): string[] => etatsDesDepots(roots).flatMap(({ depot, fichier, etat }) => {
   const e = etat as EtatRun;
   if (!e.etat || FINIS.has(e.etat) || e.clos) return [];
-  return [`- run ${nom(depot)} ${e.id ?? basename(fichier)}${e.lot ? ` (${e.lot})` : ''} : ${e.etat} — ${court(String(e.demande ?? ''), 80)}`];
+  return [`- run ${nom(depot)} ${e.id ?? basename(fichier)}${e.lot ? ` (${lotsDits(e)})` : ''} : ${e.etat} — ${court(String(e.demande ?? ''), 80)}`];
 });
 
 /** Les demandes ouvertes du registre (`.cadence/demandes/D-n.json`) de chaque dossier de `dirs` (lecture commune : plan/demandes-registre.ts). */

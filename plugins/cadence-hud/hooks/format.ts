@@ -382,9 +382,9 @@ const cites = (label: string, word: string): boolean =>
  * L802 (D-30) : une session du lead échue tourne-t-elle encore ? Un hold ne porte aucun processus ; la bande ne peut le dire vivant que s'il nomme
  * ce qu'elle voit vivre : un sous-agent de cette session qui travaille (même nom, ou nom qui cite l'étiquette) ou un run vivant (son id ou son lot cité).
  */
-export const holdAlive = (hold: LeadHold, agentNames: readonly string[], runs: readonly Pick<ShownRun, 'id' | 'lot' | 'role'>[]): boolean =>
+export const holdAlive = (hold: LeadHold, agentNames: readonly string[], runs: readonly Pick<ShownRun, 'id' | 'lot' | 'lots' | 'role'>[]): boolean =>
   agentNames.some(n => n === hold.label || cites(n, hold.label)) ||
-  runs.some(r => isRunLive(r) && (cites(hold.label, r.id) || (r.lot !== null && cites(hold.label, r.lot))))
+  runs.some(r => isRunLive(r) && (cites(hold.label, r.id) || (r.lots ?? (r.lot === null ? [] : [r.lot])).some(l => cites(hold.label, l))))
 
 /**
  * Une session du lead échue que rien de vivant ne porte (L802, D-30) : ce n'est plus du travail, c'est une réservation oubliée. Grise, sous l'historique :
@@ -430,6 +430,16 @@ export const colorOfRun = (run: Pick<ShownRun, 'etat'>): ThemeKey => {
   }
 }
 
+/** L1346 : les lots d'une fournée lus dans un état (porteur en premier) ; rien pour un run d'un seul lot ou une liste mal formée. */
+export const lotsOf = (v: unknown): { lots?: string[] } => {
+  const lots = Array.isArray(v) ? v.filter((l): l is string => typeof l === 'string' && l !== '') : []
+  return lots.length > 1 ? { lots } : {}
+}
+
+/** Le lot d'un run, « L1 + 2 » pour une fournée ; null sans lot. */
+export const lotLabel = (run: { lot?: string | null; lots?: string[] }): string | null =>
+  run.lot ? `${run.lot}${run.lots ? ` + ${run.lots.length - 1}` : ''}` : null
+
 /** Le run est-il tenu par un processus vivant (il joue, ou il attend le quota pour reprendre seul) ? */
 export const isRunLive = (run: Pick<ShownRun, 'role'>): boolean => run.role !== null
 
@@ -443,13 +453,13 @@ const hourOf = (iso: string | null | undefined): string => {
 
 /**
  * Les quatre colonnes d'un run : « cadence:L687 » · « en cours » · « opus 12 min · $1.20 » · « HUD 2.0 (D-1) : … ».
- * L'étiquette est le dossier du dépôt et le lot (l'id du run sans lot) ; le détail dit, pour un run vivant, le modèle et le temps depuis son début
+ * L'étiquette est le dossier du dépôt et le lot (l'id du run sans lot ; « cadence:L1 + 2 » pour une fournée, L1346) ; le détail dit, pour un run vivant, le modèle et le temps depuis son début
  * (« attend le quota · reprise 14:05 » pour celui qui attend), pour un run fini depuis quand il l'est ; puis son coût. Le titre est la première ligne
  * de la demande, sans l'id du lot qui la commence (il est déjà dans l'étiquette).
  */
 export const runCells = (run: ShownRun, now: number): { label: string; status: string; detail: string; title: string } => {
   const repo = run.repo.split('/').filter(Boolean).pop() ?? ''
-  const label = `${repo}${repo ? ':' : ''}${run.lot ?? run.id}`
+  const label = `${repo}${repo ? ':' : ''}${lotLabel(run) ?? run.id}`
   const status = run.role === 'attente' ? 'attend le quota' : (RUN_STATE_FR[run.etat] ?? run.etat)
   const detail: string[] = []
   if (run.role === 'attente') {

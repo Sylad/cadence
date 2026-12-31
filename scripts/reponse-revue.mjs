@@ -6,6 +6,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:f
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import { figuresCitees } from './figures.mjs';
+import { optionAvec } from './fournee-run.mjs';
 import { gitSpawnSync } from './git-tampon.mjs';
 import { lecture } from './pieces-run.mjs';
 
@@ -71,7 +72,7 @@ function commandeNeuve(e, texte, pieces) {
   const auDepot = (p) => (p.startsWith(`${e.worktree}/`) ? join(e.repo, relative(e.worktree, p)) : p);
   const gardees = (e.pieces ?? []).map(auDepot).filter((p) => isAbsolute(p) && existsSync(p));
   // --demande-humaine inscrit la demande mot pour mot au registre : la revue n'y entre pas (refusDisparu le dit)
-  return ['cadence run', demande, ...(e.registre === 'humaine' ? [] : [...deja, cite(`Revue du lot : ${texte.replace(/[\r\n]+/g, ' ')}`)]), ...(e.lot ? [`--lot ${cite(e.lot)}`] : []),
+  return ['cadence run', demande, ...(e.registre === 'humaine' ? [] : [...deja, cite(`Revue du lot : ${texte.replace(/[\r\n]+/g, ' ')}`)]), ...(e.lot ? [`--lot ${cite(e.lot)}${optionAvec(e)}`] : []),
     ...(e.registre === 'humaine' ? ['--demande-humaine'] : e.registre ? [`--registre ${cite(e.registre)}`] : []), ...(e.sans_integration ? ['--sans-integration'] : []),
     ...[...new Set([...gardees, ...pieces])].map((p) => `--piece ${cite(p)}`)].join(' ');
 }

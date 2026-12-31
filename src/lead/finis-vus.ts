@@ -14,6 +14,8 @@ import { join } from 'node:path';
  */
 export interface RunVuGarde {
   cle: string;
+  /** L1346 : tous les lots d'une fournée, porteur (celui de `cle`) en premier ; absent d'un run d'un seul lot. */
+  lots?: string[];
   quoi: string;
   run?: string;
   enCours?: true;

@@ -4,7 +4,7 @@ import { chainOf } from './cycle'
 import type { ChainStage, ChainStageName } from './cycle'
 import { aToiOf } from './decisions'
 import type { AToi, AToiInput } from './decisions'
-import { runStateFr } from './format'
+import { lotsOf, runStateFr } from './format'
 import { isTask } from './lots'
 import { tenues } from './tenue'
 
@@ -81,6 +81,7 @@ for d in dirs:
         detail = str(st.get('detail') or '')
         runs.append({
             'id': st['id'], 'repo': str(st.get('depot') or st.get('repo') or ''), 'lot': st['lot'] if isinstance(st.get('lot'), str) else None,
+            'lots': st['lots'] if isinstance(st.get('lots'), list) else None,
             'etat': etat, 'live': live, 'role': lock.get('role') if live else None,
             'debut': st.get('debut') if isinstance(st.get('debut'), str) else None,
             'modele': st.get('modele') if isinstance(st.get('modele'), str) else None,
@@ -115,7 +116,7 @@ const isRunRecord = (r: unknown): r is Record<string, unknown> & { id: string; e
 
 /** Un état lu, chaque champ mal formé ramené à son défaut. */
 const toRun = (x: Record<string, unknown> & { id: string; etat: string; vu: string }): RunEtat => ({
-  id: x.id, repo: str(x.repo) ?? '', lot: str(x.lot), etat: x.etat, live: x.live === true, role: str(x.role), debut: str(x.debut), modele: str(x.modele),
+  id: x.id, repo: str(x.repo) ?? '', lot: str(x.lot), ...lotsOf(x.lots), etat: x.etat, live: x.live === true, role: str(x.role), debut: str(x.debut), modele: str(x.modele),
   cout: num(x.cout), integre: str(x.integre), portes: Array.isArray(x.portes) ? x.portes.map(p => p === true) : [], correction: x.correction === true,
   visible: typeof x.visible === 'boolean' ? x.visible : null, question: str(x.question), detail: str(x.detail) ?? '', reprise: str(x.reprise), vu: x.vu,
 })
@@ -173,8 +174,10 @@ const byStart = (a: RunEtat, b: RunEtat): number => (a.debut ?? a.vu).localeComp
 export const lotsVivants = (runs: readonly RunEtat[], board: LotsBoard | null, delivering: ReadonlySet<string> | null): LotVivant[] => {
   const groups = new Map<string, RunEtat[]>()
   for (const r of runs.filter(x => x.lot)) {
-    const key = `${projectOf(r.repo)}\u0000${r.lot}`
-    groups.set(key, [...(groups.get(key) ?? []), r])
+    for (const lot of r.lots ?? [r.lot]) {
+      const key = `${projectOf(r.repo)}\u0000${lot}`
+      groups.set(key, [...(groups.get(key) ?? []), r])
+    }
   }
   const out = [...groups].flatMap(([key, list]) => {
     const [project, lot] = key.split('\u0000') as [string, string]

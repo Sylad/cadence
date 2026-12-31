@@ -56,26 +56,30 @@ export const lignesDerives = (e: { derives?: string }): string[] => (e.derives ?
 
 type Plan = { lots?: Record<string, unknown>[] };
 const duLot = (p: Plan, lot: string) => (Array.isArray(p?.lots) ? p.lots.find((l) => l?.id === lot) : undefined);
-/** Le plan de l'arbre ne diffère de celui de HEAD que par le statut du lot (et `started`) : un `raf start` seul. */
-function startSeul(repo: string, plan: string, lot: string): boolean {
+/** Ceux de `lots` que `raf start` a démarrés, si le plan de l'arbre ne diffère de celui de HEAD que par leur statut (et `started`) ; sinon aucun. */
+function startsSeuls(repo: string, plan: string, lots: string[]): string[] {
   const tete = essaiGit(repo, 'show', `HEAD:${plan}`);
-  if (tete.status !== 0) return false;
+  if (tete.status !== 0) return [];
   let avant: Plan, apres: Plan;
-  try { avant = parse(tete.stdout); apres = parse(readFileSync(join(repo, plan), 'utf8')); } catch { return false; }
-  const l0 = duLot(avant, lot), l1 = duLot(apres, lot);
-  if (!l0 || !l1 || l0.status === l1.status) return false;
-  l1.status = l0.status;
-  if ('started' in l0) l1.started = l0.started; else delete l1.started;
-  return JSON.stringify(avant) === JSON.stringify(apres);
+  try { avant = parse(tete.stdout); apres = parse(readFileSync(join(repo, plan), 'utf8')); } catch { return []; }
+  const demarres = lots.filter((lot) => {
+    const l0 = duLot(avant, lot), l1 = duLot(apres, lot);
+    if (!l0 || !l1 || l0.status === l1.status) return false;
+    l1.status = l0.status;
+    if ('started' in l0) l1.started = l0.started; else delete l1.started;
+    return true;
+  });
+  return JSON.stringify(avant) === JSON.stringify(apres) ? demarres : [];
 }
 
 /** Issue #70 : un `raf start` laissé non commité fait rendre son lot refus-integration. Un plan qui ne diffère de HEAD QUE par le statut
- * du lot (et `started`) est commité par le run, hooks compris, au modèle `plan.commit` du projet ; sinon rien, l'avertissement des fichiers non commités reste.
+ * des lots du run (et `started`) est commité par le run, hooks compris, au modèle `plan.commit` du projet ; sinon rien, l'avertissement des fichiers non commités reste.
  * Les fichiers dérivés du plan que raf start vient de régénérer partent avec lui, comme au commit de raf done. */
-export function commiterStart(repo: string, lot: string | undefined, id: string, out: (l: string) => void, sansIntegration?: boolean): void {
-  if (!lot || sansIntegration) return; // un run sans lot n'a pas de raf start à commiter (branche sortie d'executerRun, au plafond de complexité) ; L1123 : un run --sans-integration ne commite rien sur la cible
+export function commiterStart(repo: string, lots: string[], id: string, out: (l: string) => void, sansIntegration?: boolean): void {
+  if (!lots.length || sansIntegration) return; // un run sans lot n'a pas de raf start à commiter (branche sortie d'executerRun, au plafond de complexité) ; L1123 : un run --sans-integration ne commite rien sur la cible
   const d = derivesDuPlan(repo), sales = fichiersNonCommites(repo) ?? [];
-  if (!sales.includes(d.plan) || !startSeul(repo, d.plan, lot)) return;
+  const lot = sales.includes(d.plan) ? startsSeuls(repo, d.plan, lots).join(', ') : '';
+  if (!lot) return;
   const derives = sales.filter((f) => estDerive(d, f) && suivi(repo, f));
   const titre = d.commit.replaceAll('{lot}', lot).replaceAll('{action}', 'démarré').replaceAll('{vague}', `run ${id}`);
   const r = essaiGit(repo, 'commit', '-q', '-m', titre, '-m', `raf start ${lot} laissé non commité au lancement de cadence run ${id} : commité par le run (L796).`, '--', d.plan, ...derives);

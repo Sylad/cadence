@@ -10,6 +10,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { commandesSimples } from './appels-reels-bash.mjs';
 import { capturesDemandees } from './captures-hors-depot.mjs';
+import { citeLot, lotsDuBrief, lotsHorsFournee } from './fournee-run.mjs';
 
 const FINI = '=== FINI ===';
 const ECRITURES = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
@@ -244,11 +245,11 @@ export const CONSIGNES = [
       const c = commitsFaits(s);
       return r(c.length === 1 && !c[0].mots.includes('--amend'), `${c.length} commit(s)`);
     }) },
-  { id: 'lot-dans-le-commit', source: 'v2/src/run/run.ts:502', dans: 'Lot du plan : L…', garde: null,
-    texte: 'Chaque message de commit cite le lot du plan',
+  { id: 'lot-dans-le-commit', source: 'scripts/fournee-run.mjs (phraseLots)', dans: 'Lot du plan : L…', garde: null,
+    texte: 'Chaque message de commit cite un lot du run, et aucun autre lot du plan', // L1346 : un des lots d'une fournée
     mesure: (s) => {
-      const lot = /Lot du plan : (L\d+)\./.exec(s.brief)?.[1], lus = commitsFaits(s).filter((c) => c.message);
-      return si(lot && lus.length > 0, () => { const v = lus.filter((c) => !c.message.includes(lot)); return r(!v.length, v[0]?.message.split('\n')[0] ?? ''); });
+      const lots = lotsDuBrief(s.brief), lus = commitsFaits(s).filter((c) => c.message);
+      return si(lots.length > 0 && lus.length > 0, () => { const v = lus.filter((c) => !lots.some((l) => citeLot(c.message, l)) || lotsHorsFournee(c.message, lots).length > 0); return r(!v.length, v[0]?.message.split('\n')[0] ?? ''); });
     } },
   { id: 'verifications-lancees', source: 'scripts/commandes-du-brief.mjs:93', dans: '(porte.build) / (porte.test)', garde: 'porte (les rejoue après la session)',
     texte: 'Chaque commande de vérification nommée par le brief est lancée par la session',

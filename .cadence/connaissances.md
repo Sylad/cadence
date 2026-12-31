@@ -1,5 +1,4 @@
 # Connaissances du projet
-- npm 10 et 11 inscrivent `optional` sur la cible du lien `file:`, tandis que `devOptional` peut désigner une dépendance de développement obligatoire. (L1200, 2026-12-31)
 - `fusionnerBudgets` refuse les hausses concurrentes du même module. Vérifié ici pour `run`, 2177 sur main contre 2170 sur L1312. (L1312, 2026-12-31)
 - `sousTachesDeclarees` reconnaît les annulations par le titre des commits de revert, perdu lors du squash (scripts/attente-fin-run.mjs:81-94). (L1328, 2026-12-31)
 - une optionnelle `file:` systématiquement sautée par npm fait rejouer `npm ci` à chaque porte, même après une installation réussie. (L1200, 2026-12-31)
@@ -42,3 +41,4 @@
 - Le premier run validé de L1126 a codé son écran dans `templates/salle/salle.js`, extension absente de la liste `ECRAN`. (L1342, 2026-12-31)
 - la branche d'un lot peut être rebasée entre deux passes (133ce917c est devenu 564503fd0) : un sha noté dans un test ou une carte n'y est alors plus. (L1344, 2026-12-31)
 - Le registre distingue `depot` et `repo`, mais le collecteur du panneau ne transmet que `repo` pour les runs affichés. (L1346, 2026-12-31)
+- `readsResult` (`src/hook/claude-hook.ts:248`) prend un `do` qui suit un pipe pour une condition : `<porte> | grep x | while read l; do …` est refusé, pas corrigé. (L1280, 2026-12-31)

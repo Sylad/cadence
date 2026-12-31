@@ -31,7 +31,7 @@ export function fusionnerBases(lot, main, touche) {
 
 /**
  * Les longueurs que le lot a montées dans les fichiers du départ qu'il touche (un fichier neuf est jugé par la porte, qui connaît sa source), comme à la
- * porte (L1330) : la mesure au-dessus de la base fusionnée (`fusion`) que la porte attribue au lot.
+ * porte (L1330) : ce que la base fusionnée (`fusion`) porte au-dessus de celle du départ, et la mesure au-dessus de `fusion` que la porte attribue au lot.
  * Sans mesure possible, c'est dit, avec ce que le lot a écrit dans sa base (`avant`).
  */
 function longueursDuLot(racine, ref, { touches, avant, fusion }) {
@@ -41,7 +41,9 @@ function longueursDuLot(racine, ref, { touches, avant, fusion }) {
     .map((cle) => ({ cle, avant: base[cle] ?? 0, apres: valeurs[cle] }));
   try {
     const presents = [...duDepart].filter((f) => statSync(join(racine, f), { throwIfNoEntry: false })?.isFile());
-    return aSurveiller(montees(mesurerLongueurs(racine, presents), fusion).map(attributionAuLot(racine, ref, [])).filter((h) => !h.note));
+    const ecrites = montees(fusion, ref.base);
+    const mesurees = montees(mesurerLongueurs(racine, presents), fusion).map(attributionAuLot(racine, ref, ecrites)).filter((h) => !h.note);
+    return aSurveiller([...ecrites, ...mesurees]);
   } catch (e) {
     // le message de `lancer` pour un outil tué promet un rejeu de la porte, que cette commande n'a pas : elle sort en 0
     const cause = e.signal ? `ESLint tué par un signal (${signalDit(e.signal)})` : e.message;

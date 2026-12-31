@@ -179,3 +179,25 @@ describe('L1330 D2 et voisins : un chemin qui contient « | » se lit en entier'
     expect(r.texte).not.toContain('À surveiller');
   });
 });
+
+describe('L1330 D3 : la fusion dit la longueur que le lot inscrit pour la première fois', () => {
+  it.each([
+    ['inscrite à sa mesure', 5, 5, 5, ''],
+    ['inscrite au-dessus de sa mesure', 9, 5, 9, ` — écrit dans ${BASELINE}, la mesure est 5`],
+    ['inscrite sous sa mesure', 3, 5, 5, ''],
+  ])('%s : « 0 → n », comme la porte', { timeout: 2 * PAR_MESURE_QUALITE_MS }, (_, ecrite, mesure, dite, raison) => {
+    const d = depot({ fichier: 0, base: {} });
+    d.commit('feat(L2): première longueur', { [F]: long(mesure), [BASELINE]: serialiser(base(ecrite)) });
+    const r = d.jouer();
+    expect(r.fusion).toContain(`  ${max(F)} : 0 → ${dite}`);
+    expect(r.journal).toEqual([`À surveiller : ${max(F)} : 0 → ${dite}${raison}`]);
+  });
+
+  it('base inscrite sous la mesure d\'un fichier que le lot raccourcit : la fusion dit la même hausse que la porte', { timeout: 2 * PAR_MESURE_QUALITE_MS }, () => {
+    const d = depot({ fichier: 8, base: {} });
+    d.commit('feat(L2): première longueur', { [F]: long(5), [BASELINE]: serialiser(base(3)) });
+    const r = d.jouer();
+    expect(r.journal).toEqual([`À surveiller : ${max(F)} : 0 → 5`]);
+    expect(r.fusion).toContain(`  ${max(F)} : 0 → 5`);
+  });
+});

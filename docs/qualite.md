@@ -214,8 +214,8 @@ without measuring for it: a key of a file the lot does not touch (its net diff s
 there: removed), a key of a file it touches keeps the lot's value but never above `main`'s, and a key of a new file keeps the lot's. A key at 0
 is removed; nothing else changes, so a real step back (a measure above `main`'s value, or above what the lot locked on its own files) stays
 red at the gate, except a length, reported. The command itself measures the lengths, and only them (ESLint alone, on the files of the start the
-lot touches), and prints under « À surveiller » the measured lengths above the merged baseline that the gate would give to the lot, whether or not
-the lot wrote them in its own (L1330); it exits 0, and says so when it cannot measure. A config lot (L824) keeps its baseline, the exact measure of its tip. `cadence.yaml` declares the command under
+lot touches), and prints under « À surveiller » what the merged baseline holds above `main`'s and the measured lengths above it that the gate would
+give to the lot, whether or not the lot wrote them in its own (L1330); it exits 0, and says so when it cannot measure. A config lot (L824) keeps its baseline, the exact measure of its tip. `cadence.yaml` declares the command under
 `run.regenerate`, so `cadence run` plays it before each gate, hence after each rebase, and commits what it changes. Measuring everything again after the
 rebase would also cover a file both sides touched, at the cost of a second measure per gate; the key-by-key merge covers both cases seen.
 

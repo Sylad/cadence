@@ -21,6 +21,9 @@ function lire(cwd, ...args) {
   return r.status === 0 ? r.stdout : null;
 }
 
+/** Les noms d'une sortie `-z` de git, [] quand il refuse ; un journal sans format peut laisser une fin de ligne devant le premier nom d'un commit. */
+const noms = (cwd, ...args) => (lire(cwd, ...args) ?? '').split('\0').map((f) => f.replace(/^\n+/, '')).filter(Boolean);
+
 /** Les fichiers d'écran que les commits propres à `ref` ont touchés depuis sa bifurcation d'avec `depuis` ; null sans aucun commit propre, ou illisible. */
 export function ecransTouches(cwd, depuis, ref) {
   if (!Number(lire(cwd, 'rev-list', '--count', `${depuis}..${ref}`) ?? 0)) return null;
@@ -62,6 +65,25 @@ function contenusConnus(cwd, runs) {
   return connus;
 }
 
+/** Le travail d'un run non intégré est passé dans HEAD : un commit depuis sa base y a mis `blob` dans `f` (ou, sans blob, y a supprimé `f`). */
+function repris(cwd, base, f, blob) {
+  const filtre = blob ? `--find-object=${blob}` : '--diff-filter=D';
+  return !!lire(cwd, '--literal-pathspecs', 'log', '--format=%H', filtre, `${base}..HEAD`, '--', f);
+}
+
+/**
+ * Un écran écrit en .js ou .ts seul ne se reconnaît pas : le travail d'un run non intégré est ici quand aucun fichier qu'il a changé n'est resté tel
+ * qu'avant lui, et que sa branche est fusionnée ou qu'au moins un de ses contenus est passé dans HEAD (copie, cherry-pick, squash). Ses fichiers sont
+ * ceux de ses commits absents de HEAD : un rebase pendant le run en met d'autres entre sa base et sa tête.
+ */
+function travailRepris(cwd, base, ref) {
+  const propres = new Set(noms(cwd, 'log', '--no-merges', '--no-renames', '--format=', '--name-only', '-z', `HEAD..${ref}`));
+  const net = noms(cwd, 'diff', '--no-renames', '--name-only', '-z', `${base}...${ref}`), touches = propres.size ? net.filter((f) => propres.has(f)) : net;
+  const [ici, fin, depart] = ['HEAD', ref, base].map((r) => contenus(cwd, r, touches));
+  if (!touches.length || !ici || !fin || !depart || touches.some((f) => ici.get(f) === depart.get(f))) return false;
+  return !propres.size || touches.some((f) => repris(cwd, base, f, fin.get(f)));
+}
+
 /**
  * La maquette déjà validée du lot, pour un run qui démarre dans `worktree` (son HEAD fait foi) : null s'il n'y en a pas, sinon le run qui l'a fait valider,
  * son dossier, et `changes`, les fichiers d'écran du lot changés depuis par autre chose que ses runs (vide : elle vaut encore ; null : git ne le dit pas).
@@ -76,7 +98,7 @@ function maquetteValidee(worktree, { dossier, lot, id }) {
   const connus = contenusConnus(worktree, suite), ici = connus && contenus(worktree, 'HEAD', [...connus.keys()]);
   const changes = ici ? [...connus].filter(([f, c]) => !c.includes(ici.get(f))).map(([f]) => f).sort() : null;
   const { e, ecrans } = runs[i], avant = e.integre || !ici ? null : contenus(worktree, e.base, ecrans);
-  const absent = avant && (!ecrans.length || ecrans.some((f) => ici.get(f) === avant.get(f)));
+  const absent = avant && (ecrans.length ? ecrans.some((f) => ici.get(f) === avant.get(f)) : !travailRepris(worktree, e.base, refDuRun(e)));
   return { run: e.id, dossier: e.maquette.dossier, changes, ...(absent ? { absent: { diff: `git diff ${e.base} ${refDuRun(e)}` } } : {}) };
 }
 

@@ -179,3 +179,36 @@ describe('L1128, L1150 — la maquette validée du lot vaut pour ses passes suiv
     expect(p.repondre('Bleu').etat).toBe('integre');
   });
 });
+
+const main = (cwd: string, ...a: string[]) => git(cwd, '-c', 'user.email=t@t', '-c', 'user.name=t', ...a);
+/** L'autre lot, ou le lead à la main, sur la cible. */
+const autre = (repo: string, fichiers: Record<string, string>) => { ecrire(repo, fichiers); commit(repo, 'feat(L2): autre lot'); };
+const suivante = (repo: string) => passe(repo, [code({ 'suite.txt': String(Math.random()) })]);
+
+describe('L1138 — la revue des correctifs de la maquette validée', () => {
+  it.each([
+    ['fusionné à la main', (repo: string, b: string) => { main(repo, 'merge', '-q', '--no-ff', '-m', 'à la main', b); }],
+    ['repris en un seul commit (squash), un fichier partagé changé entre-temps', (repo: string, b: string) => {
+      autre(repo, { 'serveur.ts': '0\n1\n' }); main(repo, 'merge', '-q', '--squash', b); main(repo, 'commit', '-qm', 'squash à la main');
+    }],
+  ])('écran en .js seul, run à sa porte rouge %s : le brief dit que l écran existe', (_n, reprendre) => {
+    const repo = projet('test -f vert.txt'), un = valide(repo, { 'salle.js': 'ECRAN\n', 'serveur.ts': '1\n2\n' });
+    expect(un.etat).toBe('porte-rouge');
+    reprendre(repo, un.branche);
+    expect(readFileSync(join(repo, 'salle.js'), 'utf8')).toBe('ECRAN\n');
+    const p = suivante(repo);
+    expect(p.brief).toContain(EXISTE);
+    expect(p.brief).not.toContain("n'a pas été intégré");
+  });
+
+  it('écran en .js seul : seul le serveur repris, ou fusion annulée, ou run rebasé jamais fusionné : le brief dit que l écran manque', () => {
+    const manque = (repo: string) => expect(suivante(repo).brief).toContain("n'a pas été intégré : son écran n'est pas dans ce worktree");
+    const partiel = projet('test -f vert.txt'); valide(partiel, { 'salle.js': 'ECRAN\n', 'serveur.ts': '2\n' });
+    autre(partiel, { 'serveur.ts': '2\n' }); manque(partiel);
+    const annule = projet('test -f vert.txt'), un = valide(annule, { 'salle.js': 'ECRAN\n' });
+    main(annule, 'merge', '-q', '--no-ff', '-m', 'à la main', un.branche); main(annule, 'revert', '--no-edit', '-m', '1', 'HEAD'); manque(annule);
+    const rebase = projet('test -f vert.txt');
+    passe(rebase, [maquette, (cwd) => { code({ 'salle.js': 'ECRAN\n' })(cwd); autre(rebase, { 'serveur.ts': '5\n' }); }]).repondre('Validée');
+    manque(rebase);
+  });
+});

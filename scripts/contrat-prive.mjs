@@ -79,29 +79,38 @@ export function relire(cwd, lot, c) {
   return e && e.points.length === c.points.length && e.points.every((p, i) => p.n === c.points[i]?.n) ? e : null;
 }
 
-/** Les mots d'un texte, sans sa mise en forme (code en ligne, gras, guillemets) ni les chemins : un chemin ne se dit pas autrement. */
-const motsDe = (t) => normaliser(t).split(' ').filter((m) => !m.includes('/')).join(' ').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+/** Un texte sans les chemins : un chemin ne se dit pas autrement. */
+const sansChemins = (t) => normaliser(t).split(' ').filter((m) => !m.includes('/')).join(' ');
+/** Le même sans sa mise en forme (code en ligne, gras), ses autres signes gardés. */
+const avecSignes = (t) => sansChemins(String(t ?? '').replace(/[`*]/g, ''));
+/** Les mots d'un texte, sans aucun signe. */
+const motsDe = (t) => sansChemins(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 /** Une recopie : autant de mots de suite que la demande, ou un extrait entier plus court. Mesuré sur les 737 rendus des contrats commités le 31-12-2026 :
  * 0 refus à tort avec 7 mots, 6 avec 6 (« message de refus ou de remède »). */
 const MOTS_RECOPIE = 7;
 /** En dessous, un extrait commun à la demande et à une raison est un tour de phrase (« avant l'intégration »), pas une recopie. La citation qu'un point
  * ne porte pas, elle, se cherche dans le contrat dès la longueur d'une phrase (PHRASE_MIN) : sur les 1114 rendus commités le 31-12-2026, les 3 qui
- * redisent une citation de 12 à 24 caractères la recopient mot pour mot (« une seule relecture », « ne rien changer d'autre »). */
+ * redisent une citation de 12 à 24 caractères la recopient mot pour mot (« une seule relecture », « ne rien changer d'autre »).
+ * Une quatrième, « git am --3way », n'a ses 12 caractères qu'avec ses tirets (L1334). */
 const RECOPIE_MIN = 25;
 
-/** Les suites de mots de `extraits` qui font une recopie, par longueur, ajoutées à `suites` ; un extrait de moins de `min` caractères n'en est pas un. */
+/** `x` tel quel, signes compris, entre deux bords de mot. */
+const telQuel = (x) => new RegExp(`(?<![\\p{L}\\p{N}])${x.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u');
+/** Les suites de mots de `extraits` qui font une recopie, par longueur, ajoutées à `suites` ; un extrait de moins de `min` caractères n'en est pas un.
+ * Celui qui n'atteint `min` qu'avec ses signes (« git am --3way », L1334) se cherche tel quel (clé 0) : ses mots seuls sont un tour de phrase. */
 function suitesDe(extraits, min, suites = new Map()) {
-  for (const m of extraits.map(motsDe).filter((x) => x.join(' ').length >= min)) {
-    const n = Math.min(MOTS_RECOPIE, m.length), l = suites.get(n) ?? new Set();
-    for (let i = 0; i + n <= m.length; i++) l.add(m.slice(i, i + n).join(' '));
-    suites.set(n, l);
+  const ajouter = (n, x) => suites.set(n, (suites.get(n) ?? new Set()).add(x));
+  for (const x of extraits) {
+    const m = motsDe(x), n = Math.min(MOTS_RECOPIE, m.length), t = avecSignes(x);
+    if (m.join(' ').length >= min) for (let i = 0; i + n <= m.length; i++) ajouter(n, m.slice(i, i + n).join(' '));
+    else if (t.length >= min) ajouter(0, telQuel(t));
   }
   return suites;
 }
 /** `texte` contient une de ces suites. */
 function recopie(texte, suites) {
-  const m = motsDe(texte);
-  return [...suites].some(([n, l]) => m.some((_, i) => l.has(m.slice(i, i + n).join(' '))));
+  const m = motsDe(texte), t = avecSignes(texte);
+  return [...suites].some(([n, l]) => (n === 0 ? [...l].some((x) => x.test(t)) : m.some((_, i) => l.has(m.slice(i, i + n).join(' ')))));
 }
 
 /** `texte` est un extrait de la demande, ou en recopie une phrase. */

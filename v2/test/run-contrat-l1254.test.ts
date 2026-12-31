@@ -568,6 +568,24 @@ describe('contrat du lot sans la demande (run.privateContract, L1322)', () => {
     expect(git(repo, 'show', `main:${CONTRAT}`)).not.toContain(COURT.citation);
   });
 
+  it('L1334 : la clé posée sur un contrat en clair, puis la relance, retirent la raison qui porte « git am --3way » (vrais points 2 et 11 de L1127)', () => {
+    const vrais = JSON.parse(readFileSync(new URL('../../.cadence/contrats/L1127.json', import.meta.url), 'utf8')).points as (Pt & { rendu: { raison: string } })[];
+    const repo = depotPrive(PORTE), sorties: string[] = [], points = pts([vrais[1].citation, vrais[10].citation]), demande = 'Applique avec git am --3way. Rien d\'autre.';
+    const rend = (raison: string) => (cwd: string) => {
+      travaille([1, 2], { fichier: 'b.txt' })(cwd); const g = join(cwd, CONTRAT), c = JSON.parse(readFileSync(g, 'utf8'));
+      c.points[1].rendu = { fait: false, raison }; writeFileSync(g, JSON.stringify(c)); writeFileSync(join(cwd, 'fait.txt'), 'ok\n'); commiter(cwd, 'suite');
+    };
+    expect(lancer(repo, demande, [rend(vrais[10].rendu.raison)], fauxLecteur([{ points }])).e.etat).toBe('integre');
+    expect(git(repo, 'show', `main:${CONTRAT}`)).toContain('git am --3way');
+    regler(repo, PRIVE);
+    const refus = lancer(repo, demande, [rend(vrais[10].rendu.raison), rien], fauxLecteur([{ points }]), { sorties }).e;
+    expect(sorties).toContain('  ⚠ 1 rendu(s) du contrat commité recopiaient la demande : retirés, à refaire');
+    expect(refus.etat).toBe('contrat-incomplet');
+    expect(refus.detail).toContain('- point 2 (« Rien d\'autre. ») : son rendu recopie la demande');
+    expect(lancer(repo, demande, [rend('tenu sauf une ligne, après l\'application du patch')], fauxLecteur([{ points }])).e.etat).toBe('integre');
+    expect(git(repo, 'show', `main:${CONTRAT}`)).not.toContain('git am --3way');
+  });
+
   it('lecture en échec : le contrat réduit (la demande entière en citation) n\'est pas commité non plus', () => {
     const repo = depotPrive();
     const { e, appels } = lancer(repo, VRAI.demande, [travaille([1, 2])], fauxLecteur(['limite']));

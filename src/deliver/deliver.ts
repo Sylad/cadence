@@ -18,6 +18,7 @@ import {
   acceptedText, atHeadNote, codeText, deliveredLine, describeCheck, parseCheck, parseRetry, type HeadAbove, type PushedHead, readsVersion, relayOutput, retryCheck, retriedNote, retryOpts, retryText, TIMED_OUT, type Retried, waitFor,
 } from './deliver-verify.js';
 import { RafError, type Lot, type Plan } from '../plan/plan.js';
+import { noterRefus } from '../../scripts/refus-journal.mjs';
 import { appendDelivery, appendFailedDelivery, type FailClass, lockAlive, lockFault, lockPath, readLock, releaseLock, removeStaleLock, writeLock } from '../session/state.js';
 
 export interface VerifyCheck {
@@ -332,16 +333,21 @@ function describeSimulation(ctx: DeliverCtx, sha: string, env: Record<string, st
 /** Livre HEAD. 0 livré, 1 étape en échec, 2 refus avant d'agir. */
 export async function deliver(ctx: DeliverCtx, deps: DeliverDeps): Promise<number> {
   const { config, out, err } = ctx;
-  const refuse = (msg: string) => {
+  const malFormee = (msg: string) => {
     err(`deliver : ${msg}`);
     return 2;
+  };
+  // L1363 : un refus d'avant l'action ne laisse aucune trace ailleurs ; noté pour cadence inquisition, rien sans sa clé. Une simulation ne note rien.
+  const refuse = (msg: string) => {
+    if (!ctx.dryRun) noterRefus({ type: 'livraison', depot: ctx.root, motif: msg, maintenant: new Date(deps.now()) });
+    return malFormee(msg);
   };
 
   const head0 = headSha(ctx.root);
   const asked = ctx.sha === undefined ? head0 : resolveCommit(ctx.root, ctx.sha);
-  if (!asked) return refuse(ctx.sha === undefined ? 'aucun commit à livrer' : `--sha ${ctx.sha} : commit introuvable`);
+  if (!asked) return malFormee(ctx.sha === undefined ? 'aucun commit à livrer' : `--sha ${ctx.sha} : commit introuvable`);
   if (ctx.args.length && config.script === undefined) {
-    return refuse('des arguments ne se passent qu\'à un script de projet (deliver.script dans cadence.yaml)');
+    return malFormee('des arguments ne se passent qu\'à un script de projet (deliver.script dans cadence.yaml)');
   }
   const script = config.script === undefined ? null : [config.script, ...ctx.args.map(shellQuote)].join(' ');
   // --sha livre un commit poussé et ne lit pas l'arbre : un fichier modifié (le plan après raf done) n'y change rien.

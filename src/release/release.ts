@@ -21,6 +21,7 @@ import { degelerApresPush, degelerSansEcrit, gelDeLaReprise, gelerLaRelease, tet
 import { lectures, refusSiChange, type Lectures } from './release-relu.js';
 import type { ReviewGuard } from '../push/push-review.js';
 import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
+import { noterRefus } from '../../scripts/refus-journal.mjs';
 
 const PACKAGE = 'package.json';
 const LOCK = 'package-lock.json';
@@ -392,18 +393,37 @@ const etapeDe = (d: Demande, version: string) => (texte: string): void => {
   if (d.marque && !d.dryRun) noterPublication(d.marque.home, d.root, version, texte, d.marque.now());
 };
 
+/** L'appel mal formé, refusé avant tout : il n'est pas un refus de publication. */
+function verifierAppel(d: Demande): void {
+  if (d.suite && d.dryRun) throw new RafError(`release : --suite joue les étapes, --dry-run n'écrit rien — l'un ou l'autre (${USAGE})`);
+  if (d.suite && d.rest.length === 0) {
+    if (d.forceNiveau !== undefined) throw new RafError(`release : --force-niveau se donne à la préparation (cadence release patch|minor|major), la reprise ne change plus le niveau (${USAGE})`);
+  } else if (d.rest.length !== 1 || !BUMPS.includes(d.rest[0] as Bump)) throw new RafError(USAGE);
+}
+
+/** La release ; un refus ou un arrêt est noté pour `cadence inquisition` (L1363, rien sans la clé inquisition:). Un --dry-run ne note rien. */
+export function releaseMarquee(d: Demande): number {
+  verifierAppel(d);
+  const noter = (motif: string) => { if (d.marque && !d.dryRun) noterRefus({ type: 'publication', depot: d.root, motif, maintenant: d.marque.now() }, { CADENCE_HOME: d.marque.home }); };
+  try {
+    const code = releaseOuverte(d);
+    if (code !== 0) noter(`cadence release arrêté (code ${code}) avant la publication`);
+    return code;
+  } catch (e) {
+    noter(refusCourt(e));
+    throw e;
+  }
+}
+
 /**
  * `release`, et la publication qu'elle ouvre (L956) : sans --dry-run et avec `marque`, elle tient le dépôt dès la première release (fumée, CI
  * rejouée), refusée comprise — le lead la reprend, rien ne doit partir entre deux ; l'étape dit le refus ou la suite. Un --dry-run ne tient rien.
  */
-export function releaseMarquee(d: Demande): number {
-  if (d.suite && d.dryRun) throw new RafError(`release : --suite joue les étapes, --dry-run n'écrit rien — l'un ou l'autre (${USAGE})`);
+function releaseOuverte(d: Demande): number {
   if (d.suite && d.rest.length === 0) return reprendre(d);
-  const bump = d.rest[0] as Bump | undefined;
-  if (d.rest.length !== 1 || !bump || !BUMPS.includes(bump)) throw new RafError(USAGE);
   const m = d.dryRun ? undefined : d.marque;
   const avant = m ? teteAvant(d.root) : null; // L1112 : relue après le gel, une intégration arrivée pendant la lecture du dépôt refuse
-  const p = plan(d.root, bump, d.today, d.forceNiveau);
+  const p = plan(d.root, d.rest[0] as Bump, d.today, d.forceNiveau);
   return m ? publier(d, p, m, avant) : prepare(p, d);
 }
 
@@ -442,7 +462,6 @@ const jouer = (d: Demande, p: InfoSuite, files: string[], branch: string, depuis
  * pointDeReprise) et joue la suite. Avant le commit de version, les deux formes de whats-new sont relues : la reprise suit leur correction à la main.
  */
 function reprendre(d: Demande): number {
-  if (d.forceNiveau !== undefined) throw new RafError(`release : --force-niveau se donne à la préparation (cadence release patch|minor|major), la reprise ne change plus le niveau (${USAGE})`);
   const info = infoDuDepot(d.root);
   const etape = etapeDe(d, info.version);
   try {

@@ -139,6 +139,8 @@ interface Evenement {
   /** Les projets sautés par le tirage (ouverture, signal et fermeture d'un trou). */
   sautes?: Saute[];
   minutes?: number;
+  /** L1363 : une `suite` écrite parce que l'intégration a refusé (les autres suites viennent d'une revue ou d'une correction non lancée). */
+  refus?: 'integration';
   /** Le fichier d'une revue jetable rendue (`revue`, L1167/t2) ; son verdict est dans `cause`. */
   fichier?: string;
 }

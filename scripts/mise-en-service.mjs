@@ -15,6 +15,7 @@ import { parse } from 'yaml';
 import { lireDerives } from './derives-du-plan.mjs';
 import { gitSpawnSync, gitSync } from './git-tampon.mjs';
 import { passeClose } from './passage-clos.mjs';
+import { noterRefus } from './refus-journal.mjs';
 
 const git = (repo, ...args) => gitSync(args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 // vrai quand git sort à 0 (execFileSync levait sur un code non nul, un signal ou un lancement impossible : status null)
@@ -554,7 +555,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     (r.mod.error ? console.error : console.log)(direMod(r.mod));
     (r.purge.error ? console.error : console.log)(direPurge(r.purge)); // une purge ratée : avertissement sur stderr, code de sortie 0 (la version est en service)
   } catch (e) {
-    console.error(e instanceof Error ? e.message : String(e));
+    const motif = e instanceof Error ? e.message : String(e);
+    console.error(motif);
+    noterRefus({ type: 'mise-en-service', depot: resolve(repo), version: rev, motif }); // L1363 : lu par cadence inquisition, rien sans sa clé
     process.exit(1);
   }
 }

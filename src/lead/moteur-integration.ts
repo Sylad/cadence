@@ -230,7 +230,7 @@ function noter(p: SuiviIntegrations, l: Lance, r: Issue): void {
   if ('suite' in r) {
     // L1136 : « banc dû », le code reste reporté (sha) et le lot ouvert au plan
     l.integration = { a, suite: r.suite, ...(r.sha ? { sha: r.sha } : {}) };
-    journaliser(p.home, { a, type: 'suite', projet: l.projet, lot: l.lot, cause: r.suite });
+    journaliser(p.home, { a, type: 'suite', projet: l.projet, lot: l.lot, cause: r.suite, refus: 'integration' });
     p.lignes.push(`SUITE ${lot} au lead : ${r.suite}`);
   } else {
     l.integration = { a, sha: r.sha };

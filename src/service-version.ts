@@ -53,7 +53,7 @@ const ownDir = (): string => dirname(dirname(fileURLToPath(import.meta.url)));
  * La copie en service si `<racine>/service` existe ; sinon le paquet qui tourne s'il vient d'une installation npm (chemin sous `node_modules`) ;
  * null pour un dépôt de travail (rien n'y est « en service »). `{ unreadable }` : la copie existe mais son package.json ne se lit pas.
  */
-function servedCadence(env: NodeJS.ProcessEnv, own: string = ownDir()): ServedCadence | { unreadable: string } | null {
+export function servedCadence(env: NodeJS.ProcessEnv, own: string = ownDir()): ServedCadence | { unreadable: string } | null {
   const link = join(serviceRoot(env), 'service');
   if (existsSync(link)) {
     let dir = link;

@@ -34,7 +34,7 @@ function transcription(worktree: string, session: string, env: NodeJS.ProcessEnv
 }
 
 /** Le porteur du verrou du run vit-il encore (pid et heure de démarrage, comme --liste). */
-function verrouVivant(verrou: string): boolean {
+export function verrouVivant(verrou: string): boolean {
   const v = lireJson(verrou) as { pid?: unknown; start?: unknown } | null;
   return !!v && Number.isInteger(v.pid) && holderAlive(v.pid as number, typeof v.start === 'string' ? v.start : undefined);
 }

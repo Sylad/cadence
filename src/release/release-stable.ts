@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { git, tagExists } from '../git.js';
 import { RafError } from '../plan/plan.js';
 import { addDays, diffDays, type Day } from '../dates.js';
+import { noterRefus } from '../../scripts/refus-journal.mjs';
 
 /** Jours entre deux avances de `stable` sans raison : un samedi au samedi suivant, ou au dimanche quand le banc a fini tard. */
 const STABLE_GAP_DAYS = 6;
@@ -79,7 +80,10 @@ export function releaseStable(rest: string[], reason: string | undefined, root: 
   const { version, why } = stableRequest(rest, reason, root, steps);
   const last = steps[0];
   const refusal = why ? null : weeklyRefusal(version, last, today);
-  if (refusal) throw new RafError(`release stable : ${refusal}`);
+  if (refusal) {
+    noterRefus({ type: 'publication', depot: root, version, motif: `release stable : ${refusal}` }); // L1363 : lu par cadence inquisition, rien sans sa clé
+    throw new RafError(`release stable : ${refusal}`);
+  }
   const pkg = (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { name?: string }).name ?? '<paquet>';
   const tag = stepTag(version, steps);
   const message = why ? `stable: ${version} — correctif : ${why}` : `stable: ${version} — avance de la semaine, après le banc du samedi`;

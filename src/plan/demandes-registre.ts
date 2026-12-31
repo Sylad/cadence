@@ -21,7 +21,7 @@ interface RegistreLu { files: RegistreFile[]; error?: string }
 const firstLine = (e: unknown) => (e instanceof Error ? e.message : String(e)).split('\n')[0]!;
 
 /** « livree » est « livrée », « Ouverte » est « ouverte » : l'état se compare sans accents ni casse, comme raf demande l'accepte. */
-const sansAccent = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+export const sansAccent = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** L'entrée est-elle ouverte ? Un état absent ou d'un autre type ne l'est pas. */
 export const isOpenDemande = (etat: unknown) => typeof etat === 'string' && sansAccent(etat.trim()) === 'ouverte';

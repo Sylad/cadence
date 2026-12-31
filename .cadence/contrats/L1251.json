@@ -1,0 +1,1298 @@
+{
+  "lot": "L1251",
+  "consigne": "Avant de finir, écris pour CHAQUE point son champ \"rendu\" dans .cadence/contrats/L1251.json, puis commite ce fichier :\n- fait : {\"fait\": true, \"preuve\": \"chemin/du/fichier:ligne\"} — un fichier commité qui le prouve (un test de préférence), la ligne est facultative ;\n- non fait : {\"fait\": false, \"raison\": \"pourquoi\"}.\nNe change ni \"demande\", ni \"n\", ni \"texte\", ni \"source\", ni \"ou\", ni \"citation\", ne retire aucun point. Un point sans rendu valable rend le run « contrat incomplet » : ni intégré, ni fini.",
+  "demande": "Lot L1251 : La passe précédente n'est pas sur main : elle est jointe en patch tmp/patchs/cadence-L1251.patch ; n'en reprendre que les commits ebd6f41ec et 5e27c7110 (les trois autres sont L1265), puis finir selon la fiche. Revue : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1251.md. (lire en entier le lot au plan, ses notes et précisions comprises) Fiche du lot : /home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md, jointe en pièce : ses critères numérotés sont ceux de l'acceptation, ses voisins sont à traiter ou à laisser avec la raison, la recommandation de chacune de ses questions vaut décision du lead. Avant de rendre : (1) les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI), citée dans le test ; (1 bis) Capture de preuve d'un écran : la donnée de ce qui est montré doit se voir (une couche cochée est dessinée sur la carte, jamais une légende seule sur une carte vide) ; si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier ; (2) aucun état déduit d'un texte libre par motif : lire un champ fixe, sinon dire inconnu ; (3) relire l'état juste avant d'écrire ; (4) jouer la commande que chaque message conseille ; (5) s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas : finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> » ; (6) une preuve de durée tient en 3 tirages avant et 3 après, une seule version de node, sans charge fabriquée et en 15 min au plus au total : la machine est partagée, écris la charge à côté du chiffre ; un test déjà vert dont le code n'a pas changé ne se rejoue pas ; (7) la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture : la porte de fin la joue une fois, et te rend ses rouges ; pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent, et une suite entière seulement pour comprendre un rouge de la porte. Leçons de nos derniers refus, à contrôler une par une sur ton diff : (a) Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre ; (b) Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant) et traiter tous les sites dans le même lot ; (c) Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé et corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml) ; (d) Quand une valeur est lue avant d'agir (plan, tour, verdict, réglage), tester le cas où la source change entre la lecture et l'usage ; (e) Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée : il ne doit ni accuser une cause voisine ni se contredire ; (f) Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations et des formes voisines réelles, y compris en code en ligne ; (g) Rejouer chaque message de refus ou de remède dans un test : la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape ; (h) Pour toute clé de cache ou d'identité, chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune) et en faire un test ; (i) Tester deux entités voisines de même nom (projet et worktree homonymes, L11 et L118, beta:L18) avant de rendre : toute clé sans projet les confond ; (j) Avant de rendre, citer pour chaque critère retiré de la note du lot la ligne du plan ou du brief du lead qui le retire ; sans cette ligne, garder le critère. Puis, une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose) avec la demande du lot et le diff à lire lui-même, sans ton résumé ; il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un) et rend chaque défaut avec une commande qui le montre. Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand, avec un test vu rouge puis vert (en correction de revue, les mineurs anciens restent laissés) ; une seule relecture. Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) ».",
+  "points": [
+    {
+      "n": 1,
+      "texte": "Ne reprendre du patch joint que les commits ebd6f41ec et 5e27c7110.",
+      "source": "demande",
+      "ou": "",
+      "citation": "n'en reprendre que les commits ebd6f41ec et 5e27c7110",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 2,
+      "texte": "Ne pas reprendre les trois autres commits du patch, qui relèvent de L1265.",
+      "source": "demande",
+      "ou": "",
+      "citation": "les trois autres sont L1265",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 3,
+      "texte": "Après la reprise des deux commits, finir le lot selon la fiche.",
+      "source": "demande",
+      "ou": "",
+      "citation": "puis finir selon la fiche",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 4,
+      "texte": "Lire en entier le lot au plan, ses notes et précisions comprises.",
+      "source": "demande",
+      "ou": "",
+      "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 5,
+      "texte": "Les critères numérotés de la fiche sont les critères d'acceptation du lot.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ses critères numérotés sont ceux de l'acceptation",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 6,
+      "texte": "Chaque voisin listé par la fiche est traité, ou laissé avec la raison écrite.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ses voisins sont à traiter ou à laisser avec la raison",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 7,
+      "texte": "La recommandation de chaque question de la fiche est appliquée comme décision du lead.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la recommandation de chacune de ses questions vaut décision du lead",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 8,
+      "texte": "Les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI).",
+      "source": "demande",
+      "ou": "(1)",
+      "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 9,
+      "texte": "La source réelle des données de test est citée dans le test.",
+      "source": "demande",
+      "ou": "(1)",
+      "citation": "citée dans le test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 10,
+      "texte": "Une capture de preuve d'écran montre la donnée de ce qui est affiché (jamais une légende seule sur une carte vide).",
+      "source": "demande",
+      "ou": "(1 bis)",
+      "citation": "la donnée de ce qui est montré doit se voir",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 11,
+      "texte": "Si la sonde ne sert pas la donnée montrée, la servir depuis un vrai fichier.",
+      "source": "demande",
+      "ou": "(1 bis)",
+      "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 12,
+      "texte": "Aucun état n'est déduit d'un texte libre par motif : lire un champ fixe, sinon dire inconnu.",
+      "source": "demande",
+      "ou": "(2)",
+      "citation": "aucun état déduit d'un texte libre par motif : lire un champ fixe, sinon dire inconnu",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 13,
+      "texte": "Relire l'état juste avant de l'écrire.",
+      "source": "demande",
+      "ou": "(3)",
+      "citation": "relire l'état juste avant d'écrire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 14,
+      "texte": "Jouer la commande que chaque message conseille.",
+      "source": "demande",
+      "ou": "(4)",
+      "citation": "jouer la commande que chaque message conseille",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 15,
+      "texte": "Ne pas contourner une décision manquante du lead (plafond, choix non écrit, accord).",
+      "source": "demande",
+      "ou": "(5)",
+      "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 16,
+      "texte": "Si une décision du lead manque, finir le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> ».",
+      "source": "demande",
+      "ou": "(5)",
+      "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 17,
+      "texte": "Une preuve de durée tient en 3 tirages avant et 3 tirages après.",
+      "source": "demande",
+      "ou": "(6)",
+      "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 18,
+      "texte": "Une preuve de durée se fait sur une seule version de node.",
+      "source": "demande",
+      "ou": "(6)",
+      "citation": "une seule version de node",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 19,
+      "texte": "Une preuve de durée se fait sans charge fabriquée.",
+      "source": "demande",
+      "ou": "(6)",
+      "citation": "sans charge fabriquée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 20,
+      "texte": "Une preuve de durée prend 15 min au plus au total.",
+      "source": "demande",
+      "ou": "(6)",
+      "citation": "en 15 min au plus au total",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 21,
+      "texte": "La charge de la machine est écrite à côté du chiffre de durée.",
+      "source": "demande",
+      "ou": "(6)",
+      "citation": "écris la charge à côté du chiffre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 22,
+      "texte": "Un test déjà vert dont le code n'a pas changé n'est pas rejoué.",
+      "source": "demande",
+      "ou": "(6)",
+      "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 23,
+      "texte": "La suite entière du projet n'est jouée ni dans la session ni par la relecture.",
+      "source": "demande",
+      "ou": "(7)",
+      "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 24,
+      "texte": "Pendant le lot, seuls les tests des fichiers touchés et de ceux qui les importent sont joués.",
+      "source": "demande",
+      "ou": "(7)",
+      "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 25,
+      "texte": "Une suite entière n'est jouée que pour comprendre un rouge rendu par la porte de fin.",
+      "source": "demande",
+      "ou": "(7)",
+      "citation": "une suite entière seulement pour comprendre un rouge de la porte",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 26,
+      "texte": "Contrôler une par une, sur le diff, les leçons (a) à (j).",
+      "source": "demande",
+      "ou": "Leçons",
+      "citation": "à contrôler une par une sur ton diff",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 27,
+      "texte": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre.",
+      "source": "demande",
+      "ou": "(a)",
+      "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 28,
+      "texte": "Avant de modifier une fonction, chercher par grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant).",
+      "source": "demande",
+      "ou": "(b)",
+      "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 29,
+      "texte": "Traiter tous les sites trouvés dans le même lot.",
+      "source": "demande",
+      "ou": "(b)",
+      "citation": "traiter tous les sites dans le même lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 30,
+      "texte": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé.",
+      "source": "demande",
+      "ou": "(c)",
+      "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 31,
+      "texte": "Corriger avant de rendre toute phrase de doc devenue fausse (règle docs.sync de cadence.yaml).",
+      "source": "demande",
+      "ou": "(c)",
+      "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 32,
+      "texte": "Quand une valeur est lue avant d'agir (plan, tour, verdict, réglage), tester le cas où la source change entre la lecture et l'usage.",
+      "source": "demande",
+      "ou": "(d)",
+      "citation": "tester le cas où la source change entre la lecture et l'usage",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 33,
+      "texte": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée.",
+      "source": "demande",
+      "ou": "(e)",
+      "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 34,
+      "texte": "Le message d'échec n'accuse pas une cause voisine et ne se contredit pas.",
+      "source": "demande",
+      "ou": "(e)",
+      "citation": "il ne doit ni accuser une cause voisine ni se contredire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 35,
+      "texte": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations et des formes voisines réelles, y compris en code en ligne.",
+      "source": "demande",
+      "ou": "(f)",
+      "citation": "jouer deux reformulations et des formes voisines réelles, y compris en code en ligne",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 36,
+      "texte": "Rejouer chaque message de refus ou de remède dans un test.",
+      "source": "demande",
+      "ou": "(g)",
+      "citation": "Rejouer chaque message de refus ou de remède dans un test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 37,
+      "texte": "La commande citée par un message marche telle quelle, options comprises, depuis le dossier où on la tape.",
+      "source": "demande",
+      "ou": "(g)",
+      "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 38,
+      "texte": "Pour toute clé de cache ou d'identité, chercher deux entrées distinctes qui donnent la même clé et en faire un test.",
+      "source": "demande",
+      "ou": "(h)",
+      "citation": "chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune) et en faire un test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 39,
+      "texte": "Tester deux entités voisines de même nom (projet et worktree homonymes, L11 et L118, beta:L18) avant de rendre.",
+      "source": "demande",
+      "ou": "(i)",
+      "citation": "Tester deux entités voisines de même nom (projet et worktree homonymes, L11 et L118, beta:L18) avant de rendre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 40,
+      "texte": "Pour chaque critère retiré de la note du lot, citer la ligne du plan ou du brief du lead qui le retire.",
+      "source": "demande",
+      "ou": "(j)",
+      "citation": "citer pour chaque critère retiré de la note du lot la ligne du plan ou du brief du lead qui le retire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 41,
+      "texte": "Sans ligne qui le retire, le critère est gardé.",
+      "source": "demande",
+      "ou": "(j)",
+      "citation": "sans cette ligne, garder le critère",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 42,
+      "texte": "Une fois les tests verts, lancer une relecture par un sous-agent neuf (outil Agent, general-purpose) avant de rendre.",
+      "source": "demande",
+      "ou": "Relecture",
+      "citation": "une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 43,
+      "texte": "Le sous-agent reçoit la demande du lot et lit le diff lui-même, sans résumé du codeur.",
+      "source": "demande",
+      "ou": "Relecture",
+      "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 44,
+      "texte": "Le sous-agent cherche ce qui casse : les points de la demande, et chaque critère du lot un par un.",
+      "source": "demande",
+      "ou": "Relecture",
+      "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 45,
+      "texte": "Le sous-agent rend chaque défaut avec une commande qui le montre.",
+      "source": "demande",
+      "ou": "Relecture",
+      "citation": "rend chaque défaut avec une commande qui le montre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 46,
+      "texte": "Corriger tout défaut montré dans ce que ce run a écrit, petit ou grand.",
+      "source": "demande",
+      "ou": "Relecture",
+      "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 47,
+      "texte": "Chaque correction de relecture a un test vu rouge puis vert.",
+      "source": "demande",
+      "ou": "Relecture",
+      "citation": "avec un test vu rouge puis vert",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 48,
+      "texte": "En correction de revue, les mineurs anciens restent laissés.",
+      "source": "demande",
+      "ou": "Relecture",
+      "citation": "en correction de revue, les mineurs anciens restent laissés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 49,
+      "texte": "Une seule relecture est faite.",
+      "source": "demande",
+      "ou": "Relecture",
+      "citation": "une seule relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 50,
+      "texte": "Le dernier commit porte la ligne « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) ».",
+      "source": "demande",
+      "ou": "Relecture",
+      "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 51,
+      "texte": "Un lot de maquette ne se ferme pas sans lot de construction pour chaque zone ou changement qu'il montre.",
+      "source": "plan",
+      "ou": "title",
+      "citation": "ne se ferme plus sans lot de construction pour chaque zone",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 52,
+      "texte": "raf done refuse tant que l'inventaire de la maquette (cadence ref coverage) a un élément sans lot ni exclusion écrite.",
+      "source": "plan",
+      "ou": "title",
+      "citation": "a un élément sans lot ni exclusion écrite",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 53,
+      "texte": "La maquette se déclare par un champ explicite du plan, posé par raf add --maquette.",
+      "source": "plan",
+      "ou": "notes, 2026-12-19",
+      "citation": "explicite du plan (raf add --maquette)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 54,
+      "texte": "Seuls les lots déclarés maquette par ce champ sont jugés.",
+      "source": "plan",
+      "ou": "notes, 2026-12-19",
+      "citation": "seuls ces lots sont jugés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 55,
+      "texte": "screen: page et spec: true seuls ne font plus juger un lot comme maquette.",
+      "source": "plan",
+      "ou": "notes, 2026-12-19",
+      "citation": "screen: page et spec: true seuls ne le sont plus",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 56,
+      "texte": "Le travail de la passe précédente est repris, pas refait.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "en-tête",
+      "citation": "Travail à REPRENDRE, pas à refaire.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 57,
+      "texte": "raf done d'une maquette refuse tant qu'un élément de la maquette n'est cité par aucun lot du plan.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "But",
+      "citation": "`raf done` d'une maquette refuse tant qu'un élément de la maquette n'est cité par aucun lot du plan",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 58,
+      "texte": "Le refus nomme les éléments sans lot.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "But",
+      "citation": "et les nomme",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 59,
+      "texte": "Les éléments jugés sont les changements listés ou l'inventaire ref de la maquette.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "But",
+      "citation": "chaque élément de la maquette (changements listés ou inventaire `ref`) soit cité par un lot du plan",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 60,
+      "texte": "La décision du lead du 19-12 (champ explicite) prime sur le texte du ticket.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "But",
+      "citation": "Décision du lead (19-12, prime sur le ticket)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 61,
+      "texte": "Les commits [1/5] à [3/5] du patch ne sont pas pris.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Point de départ",
+      "citation": "[1/5] à [3/5] sont L1265 : NE PAS les prendre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 62,
+      "texte": "Les commits ebd6f41ec et 5e27c7110 sont pris par git cherry-pick.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Point de départ",
+      "citation": "Prendre ebd6f41ec et 5e27c7110 seulement (`git cherry-pick`)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 63,
+      "texte": "Corriger le défaut restant de la revue : deux maquettes se couvrent l'une l'autre.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Point de départ",
+      "citation": "reste D2/D3 : deux maquettes se couvrent l'une l'autre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 64,
+      "texte": "C1 : raf add --maquette \"titre\" écrit maquette: true sur le lot.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C1",
+      "citation": "`raf add --maquette \"titre\"` écrit `maquette: true`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 65,
+      "texte": "C1 : raf show montre le champ maquette.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C1",
+      "citation": "`raf show` et la liste le montrent",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 66,
+      "texte": "C1 : la liste des lots montre le champ maquette.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C1",
+      "citation": "`raf show` et la liste le montrent",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 67,
+      "texte": "C1 : raf maquette <id> on pose le champ sur un lot existant.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C1",
+      "citation": "`raf maquette <id> on|off` le pose et le retire sur un lot existant",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 68,
+      "texte": "C1 : raf maquette <id> off retire le champ d'un lot existant.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C1",
+      "citation": "`raf maquette <id> on|off` le pose et le retire sur un lot existant",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 69,
+      "texte": "C2 : raf done d'un lot maquette: true avec un élément sans lot est refusé.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C2",
+      "citation": "`raf done` d'un lot `maquette: true` avec un élément sans lot : refus",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 70,
+      "texte": "C2 : le refus liste les éléments sans lot.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C2",
+      "citation": "liste des éléments",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 71,
+      "texte": "C2 : le plan reste inchangé après le refus.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C2",
+      "citation": "plan inchangé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 72,
+      "texte": "C2 : avec --force, raf done ne donne qu'un avertissement.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C2",
+      "citation": "`--force` : avertissement seulement.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 73,
+      "texte": "C3 : un lot screen: page ou spec: true sans maquette ne reçoit aucun refus nouveau.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C3",
+      "citation": "Un lot `screen: page` ou `spec: true` sans `maquette` : aucun refus nouveau.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 74,
+      "texte": "C4 : un lot lui-même maquette: true ne couvre jamais un élément d'une autre maquette.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C4",
+      "citation": "un lot lui-même `maquette: true` ne couvre jamais un élément d'une autre maquette",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 75,
+      "texte": "C4 : un test pose deux maquettes qui se citent et vérifie le refus des deux.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C4",
+      "citation": "Test : deux maquettes qui se citent, refus des deux.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 76,
+      "texte": "C5 : un lot abandonné (dropped) ne couvre pas un élément.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C5",
+      "citation": "Un lot abandonné (dropped) ne couvre pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 77,
+      "texte": "C5 : un lot todo couvre un élément (« prévu »).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C5",
+      "citation": "un lot todo couvre (« prévu »)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 78,
+      "texte": "C6 : un inventaire cité par son chemin, sans id, est jugé.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C6",
+      "citation": "Inventaire cité par chemin sans id : jugé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 79,
+      "texte": "C6 : une note qui énumère les ids n'efface pas les écarts.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C6",
+      "citation": "note qui énumère les ids : n'efface pas les écarts",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 80,
+      "texte": "C6 : les tests de 5e27c7110 sur ces deux cas sont gardés tels quels.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C6",
+      "citation": "tests de 5e27c7110 gardés tels quels",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 81,
+      "texte": "C7 : un lot maquette: true sans aucun inventaire ni changement lisible est refusé, et le refus dit quoi donner.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C7",
+      "citation": "`maquette: true` sans aucun inventaire ni changement lisible : refus qui dit quoi donner",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 82,
+      "texte": "C7 : un lot maquette: true ne passe jamais sans message.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C7",
+      "citation": "Jamais un passage muet.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 83,
+      "texte": "C8 : le moteur hérite du refus par raf done.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C8",
+      "citation": "Le moteur hérite du refus par `raf done`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 84,
+      "texte": "C8 : le moteur rend la cause du refus en « SUITE » (src/lead/moteur-integration.ts:416).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C8",
+      "citation": "rend la cause en « SUITE » (src/lead/moteur-integration.ts:416)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 85,
+      "texte": "C9 : cadence lead tour signale une maquette close dont un élément a perdu son lot.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C9",
+      "citation": "`cadence lead tour` signale une maquette close dont un élément a perdu son lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 86,
+      "texte": "C9 : si ce signal n'est pas dans le patch, le faire en une ligne ou l'écrire comme non fait.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C9",
+      "citation": "S'il n'est pas dans le patch : le faire en une ligne ou l'écrire comme non fait.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 87,
+      "texte": "C10 : un plan sans le champ maquette se lit et se réécrit à l'identique.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, C10",
+      "citation": "Un plan sans le champ se lit et se réécrit à l'identique.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 88,
+      "texte": "Preuve : npx vitest run test/maquette-lots-l1251.test.ts est joué.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, Preuve",
+      "citation": "`npx vitest run test/maquette-lots-l1251.test.ts`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 89,
+      "texte": "Preuve : le golden master est joué ensuite.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Critères, Preuve",
+      "citation": "puis le golden master",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 90,
+      "texte": "Le champ booléen maquette suit le modèle du champ local.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "modèle à suivre : `local`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 91,
+      "texte": "Les voisins listés « à traiter » le sont un par un.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "À traiter, un par un :",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 92,
+      "texte": "Voisin à traiter : scripts/options-raf.mjs:15.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "scripts/options-raf.mjs:15",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 93,
+      "texte": "Voisin à traiter : src/cli/cli-add.ts:18, :32 et :69.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "src/cli/cli-add.ts:18, :32, :69",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 94,
+      "texte": "Voisin à traiter : src/plan/plan.ts:510 et :532 (trueFlags).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "src/plan/plan.ts:510 et :532 (`trueFlags`)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 95,
+      "texte": "Voisin à traiter : src/plan/plan-types.ts:79 et :152 (FIELDS).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "src/plan/plan-types.ts:79 (et :152 FIELDS)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 96,
+      "texte": "Voisin à traiter : src/plan/plan-read.ts:94.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "src/plan/plan-read.ts:94",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 97,
+      "texte": "Voisin à traiter : src/plan/plan-extras.ts:15 (LOT_KEYS).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "src/plan/plan-extras.ts:15 LOT_KEYS",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 98,
+      "texte": "Voisin à traiter : src/plan/plan-import.ts:21 (RESERVED).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "src/plan/plan-import.ts:21 RESERVED",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 99,
+      "texte": "Voisin à traiter : src/plan/plan-foreign.ts:72.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "src/plan/plan-foreign.ts:72",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 100,
+      "texte": "Voisin à traiter : src/plan/lot-lines.ts:41.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "src/plan/lot-lines.ts:41",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 101,
+      "texte": "Voisin à traiter : src/cli/lot-commands.ts, sur le modèle de cmdVisible.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "src/cli/lot-commands.ts (modèle cmdVisible)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 102,
+      "texte": "Voisin à traiter : l'aide de src/cli.ts:48.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "src/cli.ts:48 (aide)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 103,
+      "texte": "Voisin à traiter : src/cli/attente-commands.ts:26 et :37 (écriture mise en attente sur branche tenue).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "src/cli/attente-commands.ts:26 et :37 (écriture mise en attente sur branche tenue)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 104,
+      "texte": "Voisin à traiter : src/cli/derived-hint.ts:18.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "src/cli/derived-hint.ts:18",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 105,
+      "texte": "Voisin à traiter : scripts/golden-master-cas.mjs:193-194.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "scripts/golden-master-cas.mjs:193-194",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 106,
+      "texte": "Voisin à traiter : scripts/relecture-brief.mjs:15.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "scripts/relecture-brief.mjs:15",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 107,
+      "texte": "Voisin à traiter : scripts/nouveautes-du-run.mjs:35.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "scripts/nouveautes-du-run.mjs:35",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 108,
+      "texte": "Voisin à laisser (juge spec ou screen, pas la maquette) : scripts/critere-negatif.mjs:24.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "scripts/critere-negatif.mjs:24",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 109,
+      "texte": "Voisin à laisser (juge spec ou screen, pas la maquette) : scripts/commandes-du-brief.mjs:50.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "scripts/commandes-du-brief.mjs:50",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 110,
+      "texte": "Voisin à laisser (juge spec ou screen, pas la maquette) : src/plan/audit.ts:484.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "src/plan/audit.ts:484",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 111,
+      "texte": "Voisin à laisser (juge spec ou screen, pas la maquette) : src/plan/plan.ts:860-875.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins",
+      "citation": "src/plan/plan.ts:860-875",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 112,
+      "texte": "Chemin de clôture raf done --force : traité selon C2.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins, autres chemins de clôture",
+      "citation": "`raf done --force` (C2)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 113,
+      "texte": "raf review est laissé sans refus : le refus est à done.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins, autres chemins de clôture",
+      "citation": "`raf review` (à laisser : le refus est à done)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 114,
+      "texte": "La clôture d'une sous-tâche (L3/t1) est traitée par un test.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins, autres chemins de clôture",
+      "citation": "sous-tâche `L3/t1` (à traiter : un test)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 115,
+      "texte": "Sur un plan en lecture seule, le contrôle de maquette ne refuse pas.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Voisins, autres chemins de clôture",
+      "citation": "plan en lecture seule (ne pas refuser)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 116,
+      "texte": "Entrées réelles disponibles : les inventaires et maquettes maquettes/cadence-L888, -L889, -L890, dont la forme reste à vérifier.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Entrées réelles",
+      "citation": "/home/sylvain_ladoire/projects/developpeur/maquettes/cadence-L888, -L889, -L890 (présents ; forme non vérifiée)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 117,
+      "texte": "Entrée réelle disponible : templates/inventaire.json (forme de ref analyse).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Entrées réelles",
+      "citation": "templates/inventaire.json (forme de `ref analyse`)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 118,
+      "texte": "Le cas du ticket (5 changements dont 2 pris) est en fixture, avec des noms génériques.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Entrées réelles",
+      "citation": "Cas du ticket à 5 changements dont 2 pris : en fixture, noms génériques.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 119,
+      "texte": "Réutiliser computeCoverage (src/ref/coverage.ts:73-113).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "À réutiliser",
+      "citation": "`computeCoverage` (src/ref/coverage.ts:73-113)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 120,
+      "texte": "Le refus suit les refus voisins de src/plan/raf-close-checks.ts : même signature, même « --force pour passer outre ».",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "À réutiliser",
+      "citation": "même signature, même « --force pour passer outre »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 121,
+      "texte": "Fichiers du périmètre, hors voisins : docs/raf.md, docs/ref.md, changelog.d/L1251.md et test/golden/*.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Fichiers et hors périmètre",
+      "citation": "Ceux ci-dessus, docs/raf.md, docs/ref.md, changelog.d/L1251.md, test/golden/*.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 122,
+      "texte": "Avant done, le cas d'éval raf-done-sans-revue déclenché par docs/raf.md est joué (cadence eval L1251, facturé).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Fichiers et hors périmètre",
+      "citation": "docs/raf.md déclenche le cas d'éval raf-done-sans-revue (`cadence eval L1251`, facturé) avant done",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 123,
+      "texte": "Hors périmètre : la règle « une demande ne passe à livrée que si tous ses lots le sont » n'est pas faite ici (L1256).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Fichiers et hors périmètre",
+      "citation": "c'est L1256",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 124,
+      "texte": "Décision : pas de refus à raf review ; un seul point de refus, raf done.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1251.md",
+      "ou": "Question",
+      "citation": "Recommandation : non, un seul point de refus (done), par lequel le moteur passe déjà.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 125,
+      "texte": "Chaque défaut du second avis Codex est reproduit par un test avant d'être corrigé.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1251.md",
+      "ou": "VERDICT final",
+      "citation": "reproduire chacun par un test avant de corriger",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 126,
+      "texte": "Un défaut hors lot ou antérieur est dit avec sa preuve, sans être corrigé ici.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1251.md",
+      "ou": "VERDICT final",
+      "citation": "un défaut hors lot ou antérieur se dit avec la preuve, sans le corriger ici",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 127,
+      "texte": "Défaut 1 de la première revue : un lot de construction spec: true qui cite maq#composant-1 n'est pas refusé à raf done pour des éléments qu'il ne touche pas.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1251.md",
+      "ou": "DÉFAUT 1 (première revue)",
+      "citation": "Son `raf done` est refusé pour des éléments qu'il ne touche pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 128,
+      "texte": "Défaut 2 de la première revue : une maquette qui liste en note les ids de ses 5 changements, sans lot de construction, ne se clôt pas.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1251.md",
+      "ou": "DÉFAUT 2 (première revue)",
+      "citation": "Elle se clôt quand même, car elle se compte comme leur constructeur",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 129,
+      "texte": "Défaut 2 de la première revue, second trou : une maquette close dont les lots de construction sont ensuite abandonnés est signalée.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1251.md",
+      "ou": "DÉFAUT 2 (première revue)",
+      "citation": "on clôt avec des lots à faire, puis on les abandonne, et rien ne le signale",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 130,
+      "texte": "Défaut 1 Codex (majeur) : une maquette qui donne le chemin de l'inventaire sans recopier d'id ne se clôt pas avec onze éléments sans construction ni exclusion.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1251.md",
+      "ou": "Second avis Codex, DÉFAUT 1",
+      "citation": "puis clôt le lot malgré onze éléments sans construction ni exclusion",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 131,
+      "texte": "Défaut 2 Codex (majeur) : une note de la maquette qui énumère les éléments dont les lots restent à créer ne fait disparaître aucun écart.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1251.md",
+      "ou": "Second avis Codex, DÉFAUT 2",
+      "citation": "cette note suffit à faire disparaître tous les écarts",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 132,
+      "texte": "Défaut 3 Codex (mineur) : avec --force, l'avertissement ne dit pas que le lot reste ouvert alors que la commande le clôt.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1251.md",
+      "ou": "Second avis Codex, DÉFAUT 3",
+      "citation": "reçoit un avertissement affirmant que le lot reste ouvert alors que la commande le clôt",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 133,
+      "texte": "Comportement repris : une exclusion écrite avec sa raison lève le refus pour l'élément exclu.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1251.patch",
+      "ou": "[PATCH 4/5] ebd6f41ec, message",
+      "citation": "ni exclu avec sa raison",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 134,
+      "texte": "Comportement repris : un document sans inventaire, un inventaire invalide ou une exclusion refusée font aussi refuser la clôture.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1251.patch",
+      "ou": "[PATCH 4/5] ebd6f41ec, message",
+      "citation": "document sans inventaire, inventaire invalide, exclusion refusée : refusés aussi",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 135,
+      "texte": "Comportement repris : un id collé à une lettre, un chiffre ou _ ne cite rien, ref coverage compris.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1251.patch",
+      "ou": "[PATCH 4/5] ebd6f41ec, message",
+      "citation": "Les ids collés à une lettre, un chiffre ou _ ne citent plus rien (ref coverage compris).",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 136,
+      "texte": "Comportement repris : le lot de maquette ne compte jamais comme son propre lot de construction.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1251.patch",
+      "ou": "[PATCH 5/5] 5e27c7110, message",
+      "citation": "le lot de maquette ne compte jamais pour lui-même",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 137,
+      "texte": "Comportement repris : avec --force, l'avertissement dit « clos quand même (--force) ».",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1251.patch",
+      "ou": "[PATCH 5/5] 5e27c7110, message",
+      "citation": "avec --force l'avertissement dit « clos quand même (--force) », plus « le lot n'est pas clos »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 138,
+      "texte": "Comportement repris : raf drop avertit quand il laisse sans lot un élément d'une maquette déjà close.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1251.patch",
+      "ou": "[PATCH 5/5] 5e27c7110, message",
+      "citation": "raf drop avertit quand il laisse sans lot un élément d'une maquette déjà close",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 139,
+      "texte": "Comportement repris : raf title avertit comme raf drop quand le titre ne cite plus un élément d'une maquette close.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1251.patch",
+      "ou": "[PATCH 5/5] 5e27c7110, message",
+      "citation": "raf title avertit comme raf drop quand le titre ne cite plus un élément d'une maquette close",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 140,
+      "texte": "Comportement repris : le refus dit le champ qui fait du lot une maquette.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1251.patch",
+      "ou": "[PATCH 5/5] 5e27c7110, message",
+      "citation": "le refus dit le champ qui fait du lot une maquette",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 141,
+      "texte": "Défaut D2 laissé par le patch, à corriger avec le champ explicite : deux maquettes qui citent les mêmes ids ne se servent plus l'une à l'autre de lot de construction.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1251.patch",
+      "ou": "[PATCH 5/5] 5e27c7110, message, RELECTURE",
+      "citation": "D2 non corrigé (deux maquettes qui citent les mêmes ids se servent l'une à l'autre de lot de construction)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 142,
+      "texte": "Les docs, le changelog et la carte du patch qui définissent le lot de maquette par screen: page, spec: true ou ecran.maquette sont à réécrire selon le champ explicite (docs/raf.md, docs/ref.md, changelog.d/L1251.md, .cadence/carte.md).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1251.patch",
+      "ou": "[PATCH 5/5] 5e27c7110, .cadence/carte.md",
+      "citation": "un lot de maquette (`screen: page`, `spec: true`, fiche à `ecran.maquette`)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 143,
+      "texte": "La décision restée ouverte dans le patch est tranchée par le champ explicite : les lots non déclarés maquette comptent pour ce qu'ils citent.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1251.patch",
+      "ou": "[PATCH 5/5] 5e27c7110, message, DÉCISION-LEAD",
+      "citation": "pour ne juger que les maquettes déclarées, les autres lots comptant alors pour ce qu'ils citent",
+      "citation_verifiee": true,
+      "rendu": null
+    }
+  ],
+  "alertes": [
+    "phrase de la demande citée par aucun point : « Lot L1251 : La passe précédente n'est pas sur main : elle est jointe en patch tmp/patchs/cadence-L1251.patch ; »",
+    "phrase de la demande citée par aucun point : « Revue : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1251.md. »"
+  ]
+}

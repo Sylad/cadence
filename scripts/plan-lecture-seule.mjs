@@ -10,6 +10,9 @@ import { parse } from 'yaml';
 /** Les clés de `plan:` qui décrivent le format d'un autre outil : l'une d'elles rend le plan en lecture seule (src/plan/plan-config.ts). */
 export const FORMAT_KEYS = ['lots', 'fields', 'statuses', 'estimates', 'deliveredStatuses', 'integratedStatuses'];
 
+/** Toutes les clés que `plan:` accepte (readPlanConfig, src/plan/plan-config.ts) : une autre est refusée par raf, et dite par scripts/tests-de-lot.mjs. */
+export const PLAN_KEYS = ['path', 'project', 'since', 'ignore', 'files', 'lots', 'fields', 'statuses', 'estimates', 'deliveredStatuses', 'integratedStatuses', 'add', 'onWrite', 'commit', 'states', 'transitions', 'doneState', 'deliveredState', 'blockedState', 'extras', 'idPattern', 'requirePlanned', 'journal', 'generated', 'regenerate'];
+
 /** Vrai quand le cadence.yaml de `dossier` décrit un plan tenu par un autre outil ; faux sans fichier, sans clé `plan:` objet, ou s'il ne se lit pas. */
 export function planEnLectureSeule(dossier) {
   const f = join(dossier, 'cadence.yaml');

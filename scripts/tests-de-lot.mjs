@@ -4,14 +4,15 @@
 // reprend la ligne au journal et au détail du run (A_RELIRE de scripts/analyse.mjs).
 // Les ids viennent du champ `id` du plan natif, jamais d'une forme devinée : sans plan natif, aucun id n'est connu et rien n'est dit.
 // Revue du 30-12 : ce plan est lu en YAML, là où raf le lit (`plan:` ou `plan.path` de cadence.yaml, sinon .cadence/raf.yaml), et non par un motif de
-// ligne ; il est lu dans l'arbre jugé ET dans l'arbre principal du dépôt, où `raf add` écrit sans commiter (le worktree d'un run part de HEAD).
+// ligne ; il est lu dans l'arbre jugé ET dans chaque autre worktree du dépôt (au même sous-dossier), où `raf add` écrit sans commiter (le worktree d'un run part de HEAD).
 // Un plan ou un cadence.yaml qui ne se lit pas est dit (LIGNE_TESTS_DE_LOT_INCONNUS) : « inconnu » n'est pas « rien à signaler ».
 // JavaScript sans dépendance de src/, comme scripts/nouveautes-du-run.mjs : scripts/analyse.mjs et v2 l'importent.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, isAbsolute, join, relative, resolve } from 'node:path';
 import { parse } from 'yaml';
-import { FORMAT_KEYS } from './plan-lecture-seule.mjs';
-import { depotPrincipal } from './runs-du-lot.mjs';
+import { gitSpawnSync } from './git-tampon.mjs';
+import { FORMAT_KEYS, PLAN_KEYS } from './plan-lecture-seule.mjs';
+import { arbres, depotPrincipal } from './runs-du-lot.mjs';
 
 /** Le début de chaque ligne ; scripts/analyse.mjs la garde parmi celles qu'une porte verte donne à relire. */
 export const LIGNE_TEST_DE_LOT = 'analyse : fichier de test au nom d\'un lot : ';
@@ -25,34 +26,58 @@ const premiereLigne = (e) => String(e?.message ?? e).split('\n')[0];
 /**
  * Le plan natif de l'arbre `racine`, là où `planLoader` (src/plan/plan-config.ts) le charge : `{ ids }`, le champ `id` de chaque lot dans l'ordre du
  * plan (aucun sans plan natif : pas de plan, plan tenu par un autre outil, plan resté à l'ancien docs/plan/raf.yaml que rien ne désigne), ou
- * `{ ids: [], inconnu }` quand cadence.yaml ou le plan ne se lit pas (`inconnu` nomme le fichier et l'erreur).
+ * `{ ids: [], inconnu }` quand cadence.yaml ou le plan ne se lit pas, ou que raf refuse la clé `plan:` (ni chemin ni objet, clé inconnue, `path`
+ * vide) ou la racine du plan : `inconnu` nomme le fichier, relatif à `racine`, et la raison.
  */
 export function planNatifLu(racine) {
   const nom = (f) => relative(racine, f) || f;
   const config = join(racine, 'cadence.yaml'); // chemins relatifs à `racine` tels quels, comme les autres lecteurs du plan (lotDuPlan)
   let plan;
   try { plan = existsSync(config) ? lireYaml(config)?.plan : undefined; } catch (e) { return { ids: [], inconnu: `${nom(config)} ne se lit pas (${premiereLigne(e)})` }; }
+  const refus = refusDeLaCle(plan);
+  if (refus) return { ids: [], inconnu: `${nom(config)} : ${refus}` };
   if (estObjet(plan) && FORMAT_KEYS.some((k) => plan[k] != null)) return { ids: [] };
-  const nomme = typeof plan === 'string' && plan.trim() !== '' ? plan : estObjet(plan) && plan.path != null ? String(plan.path) : '.cadence/raf.yaml';
+  const nomme = typeof plan === 'string' ? plan : plan?.path != null ? String(plan.path) : '.cadence/raf.yaml';
   const fichier = isAbsolute(nomme) ? nomme : join(racine, nomme);
   if (!existsSync(fichier)) return { ids: [] };
-  let lots;
-  try { lots = lireYaml(fichier)?.lots; } catch (e) { return { ids: [], inconnu: `${nom(fichier)} ne se lit pas (${premiereLigne(e)})` }; }
-  const ids = (Array.isArray(lots) ? lots : []).flatMap((l) => (estObjet(l) && ['string', 'number'].includes(typeof l.id) ? [String(l.id)] : []));
+  let doc;
+  try { doc = lireYaml(fichier); } catch (e) { return { ids: [], inconnu: `${nom(fichier)} ne se lit pas (${premiereLigne(e)})` }; }
+  if (!estObjet(doc)) return { ids: [], inconnu: `${nom(fichier)} : la racine doit être un objet` };
+  const ids = (Array.isArray(doc.lots) ? doc.lots : []).flatMap((l) => (estObjet(l) && ['string', 'number'].includes(typeof l.id) ? [String(l.id)] : []));
   return { ids };
+}
+
+/** Ce que raf refuse de la clé `plan:` pour savoir où est le plan (readPlanConfig, src/plan/plan-config.ts), avec ses mots ; undefined sinon. */
+function refusDeLaCle(plan) {
+  if (plan == null || (typeof plan === 'string' && plan.trim() !== '')) return undefined;
+  if (!estObjet(plan)) return 'plan doit être un chemin ou un objet';
+  const inconnue = Object.keys(plan).find((k) => !PLAN_KEYS.includes(k));
+  if (inconnue) return `plan.${inconnue} inconnu (attendu : ${PLAN_KEYS.join(', ')})`;
+  return plan.path != null && String(plan.path).trim() === '' ? 'plan.path est vide' : undefined;
 }
 
 /** Les ids des lots du plan natif de l'arbre `racine` seul (planNatifLu) ; vide sans plan natif ou s'il ne se lit pas. */
 export const idsDuPlan = (racine) => planNatifLu(racine).ids;
 
+const reel = (p) => { try { return realpathSync(p); } catch { return resolve(p); } };
+
 /**
- * Les ids connus à la porte de l'arbre `racine` : ceux de son plan, puis ceux du plan de l'arbre principal du dépôt quand `racine` en est un worktree
- * (`raf add` y écrit sans commiter). Relu à chaque appel, jamais gardé. `inconnus` : chaque plan qui n'a pas pu être lu.
+ * Les ids connus à la porte de l'arbre `racine` : ceux de son plan, puis ceux du même projet dans chaque autre arbre de travail du dépôt (le
+ * principal, un worktree du lead : `raf add` y écrit sans commiter, et le worktree d'un run part de HEAD). « Le même projet » : le même
+ * sous-dossier sous la racine de l'arbre — un projet rangé dans `app/` ne lit pas le plan de la racine du dépôt. Hors git, `racine` seule. Relu à
+ * chaque appel, jamais gardé. `inconnus` : chaque plan qui n'a pas pu être lu, avec son arbre.
  */
 function idsALaPorte(racine) {
-  const principal = depotPrincipal(racine), ici = planNatifLu(racine);
-  const la = resolve(principal) === resolve(racine) || depotPrincipal(principal) !== principal ? { ids: [] } : planNatifLu(principal);
-  return { ids: [...new Set([...ici.ids, ...la.ids])], inconnus: [ici.inconnu, la.inconnu && `arbre principal : ${la.inconnu}`].filter(Boolean) };
+  const ici = planNatifLu(racine), ids = [...ici.ids], inconnus = ici.inconnu ? [ici.inconnu] : [];
+  const haut = gitSpawnSync(['rev-parse', '--show-toplevel'], { cwd: racine, encoding: 'utf8' });
+  if (haut.status !== 0 || !haut.stdout.trim()) return { ids, inconnus };
+  const sommet = reel(haut.stdout.trim()), sous = relative(sommet, reel(racine)), principal = depotPrincipal(racine);
+  for (const arbre of arbres(racine).filter((a) => a !== sommet && existsSync(join(a, sous)))) {
+    const la = planNatifLu(join(arbre, sous));
+    ids.push(...la.ids);
+    if (la.inconnu) inconnus.push(`${arbre === principal ? 'arbre principal' : `arbre ${arbre}`} : ${la.inconnu}`);
+  }
+  return { ids: [...new Set(ids)], inconnus };
 }
 
 // Par le nom seul : une aide rangée sous test/ (test/l12-depot.ts) n'est pas un fichier de test. JS et TS, Python, Go, Java, Kotlin, C#.

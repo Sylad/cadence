@@ -1,7 +1,7 @@
 // scripts/tests-de-lot.mjs (L1294, D-131) : un NOUVEAU fichier de test au nom d'un lot du plan est signalé, par `cadence analyse --contre` et par la
 // porte de ce dépôt (test/qualite-l462.test.ts, R9). Noms réels : ceux de test/ et v2/test/ de ce dépôt au 30-12, contre les ids de .cadence/raf.yaml.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { direTestsDeLot, idsDuPlan, LIGNE_TEST_DE_LOT, LIGNE_TESTS_DE_LOT_INCONNUS, testsDeLot } from '../scripts/tests-de-lot.mjs';
@@ -76,7 +76,7 @@ describe('cadence analyse --contre signale le fichier neuf, sans refuser', () =>
 
 // Revue du 30-12 (défaut 1, second avis 2, cas voisins 1 à 6) : les ids étaient lus par un motif de ligne (« - id: » indenté de deux espaces) dans
 // .cadence/raf.yaml puis docs/plan/raf.yaml du worktree. Le moyen a changé : le plan actif (celui que `planLoader` charge) est lu en YAML et son champ
-// `id` rendu tel quel, dans l'arbre jugé et dans l'arbre principal du dépôt. Chaque forme vient d'un plan que le projet écrit déjà dans ses tests.
+// `id` rendu tel quel, dans l'arbre jugé et dans les autres worktrees du dépôt. Chaque forme vient d'un plan que le projet écrit déjà dans ses tests.
 describe('les ids viennent du champ id du plan actif, lu en YAML : les mêmes que raf et que le run', () => {
   const ecrire = (r: string, f: string, t: string) => { mkdirSync(dirname(join(r, f)), { recursive: true }); writeFileSync(join(r, f), t); };
   const projet = (fichiers: Record<string, string>) => { const r = tempDir(); for (const [f, t] of Object.entries(fichiers)) ecrire(r, f, t); return r; };
@@ -165,5 +165,50 @@ describe('les ids viennent du champ id du plan actif, lu en YAML : les mêmes qu
     const l: string[] = [];
     expect(await main(['--contre', 'main'], { cwd: wt, out: (x: string) => l.push(x), err: (x: string) => l.push(x) })).toBe(0);
     expect(l.join('\n').split('\n').filter((x) => x.startsWith(LIGNE_TEST_DE_LOT))).toEqual([expect.stringContaining('test/panier-l2.test.ts (L2)')]);
+  });
+
+  // Relecture du 31-12 : le lead travaille aussi dans un worktree du dépôt (scripts/runs-du-lot.mjs : run lancé depuis `.bb-<projet>-<lot>`).
+  it('lot ajouté par raf add sans commit dans un worktree du lead, d\'où part celui du run : connu aussi', async () => {
+    const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' });
+    const r = join(tempDir(), 'depot'), lead = join(dirname(r), 'lead'), wt = join(dirname(r), 'wt');
+    mkdirSync(r); git(r, 'init', '-q', '-b', 'main');
+    ecrire(r, 'cadence.yaml', 'analyse:\n  - name: lint\n    command: "echo []"\n    format: eslint-json\n');
+    ecrire(r, '.cadence/raf.yaml', BLOC);
+    expect(await main(['--init'], { cwd: r, out: () => {}, err: () => {} })).toBe(0);
+    git(r, 'add', '-A'); git(r, 'commit', '-qm', 'base');
+    git(r, 'worktree', 'add', '-q', '-b', 'chantier', lead, 'HEAD');
+    const p = planLoader(lead)(); p.add('panier', '2026-12-31'); p.save();
+    git(lead, 'worktree', 'add', '-q', '-b', 'cadence/run-x', wt, 'HEAD');
+    ecrire(wt, 'test/panier-l2.test.ts', '//\n'); git(wt, 'add', '-A'); git(wt, 'commit', '-qm', 'feat(L2): panier');
+    const l: string[] = [];
+    expect(await main(['--contre', 'main'], { cwd: wt, out: (x: string) => l.push(x), err: (x: string) => l.push(x) })).toBe(0);
+    expect(l.join('\n').split('\n').filter((x) => x.startsWith(LIGNE_TEST_DE_LOT))).toEqual([expect.stringContaining('test/panier-l2.test.ts (L2)')]);
+  });
+
+  // Relecture du 31-12 : là où raf refuse la clé `plan:` ou le plan (src/plan/plan-config.ts, src/plan/plan.ts), l'analyse le dit, sans chemin absolu.
+  it.each([
+    ['plan: 42', 'plan: 42\n', BLOC, 'cadence.yaml : plan doit être un chemin ou un objet'],
+    ['plan.chemin, clé inconnue', 'plan:\n  chemin: suivi/plan.yaml\n', BLOC, 'cadence.yaml : plan.chemin inconnu'],
+    ['plan.path vide', 'plan:\n  path: ""\n', BLOC, 'cadence.yaml : plan.path est vide'],
+    ['plan de racine scalaire', 'name: x\n', '42\n', '.cadence/raf.yaml : la racine doit être un objet'],
+  ])('%s : raf refuse, l\'analyse dit les ids non vérifiés et pourquoi', (_, config, plan, raison) => {
+    const r = projet({ 'cadence.yaml': config, '.cadence/raf.yaml': plan });
+    expect(() => deRaf(r)).toThrow(raison.split(' : ')[1]);
+    const l = dites(r, 'test/panier-l1.test.ts');
+    expect(l).toEqual([expect.stringMatching(new RegExp(`^${LIGNE_TESTS_DE_LOT_INCONNUS}${raison.replace(/[.]/g, '\\.')}( \\(attendu : .*\\))?$`))]);
+    expect(l[0]).not.toContain(r); // le fichier est nommé depuis la racine du projet
+  });
+
+  it('projet dans un sous-dossier d\'un dépôt : le plan de la racine du dépôt n\'est pas le sien', () => {
+    const r = projet({ '.cadence/raf.yaml': BLOC.replace('L1', 'L3'), 'app/cadence.yaml': 'name: app\n', 'app/.cadence/raf.yaml': BLOC.replace('L1', 'L8') });
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: r });
+    expect(deRaf(join(r, 'app'))).toEqual(['L8']);
+    expect(dites(join(r, 'app'), 'test/cache-l3.test.ts', 'test/cache-l8.test.ts')).toEqual([expect.stringContaining('test/cache-l8.test.ts (L8)')]);
+  });
+
+  it('racine atteinte par un lien symbolique : le plan illisible est dit une fois', () => {
+    const r = projet({ 'vrai/.cadence/raf.yaml': 'lots:\n  - id: L1\n    id: L2\n' });
+    symlinkSync(join(r, 'vrai'), join(r, 'lien'));
+    expect(dites(join(r, 'lien'), 'test/a-l1.test.ts')).toHaveLength(1);
   });
 });

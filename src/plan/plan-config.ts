@@ -7,7 +7,7 @@ import { planCommitProblem } from './plan-commit.js';
 import { readDerived, readOnWrite } from '../config/config-onwrite.js';
 import { parseStates } from './plan-states.js';
 import { isObject, list, readYamlFile } from '../config/yaml-keys.js';
-import { FORMAT_KEYS } from '../../scripts/plan-lecture-seule.mjs'; // les clés d'un plan d'un autre outil, partagées avec cadence run (L1005)
+import { FORMAT_KEYS, PLAN_KEYS } from '../../scripts/plan-lecture-seule.mjs'; // les clés d'un plan d'un autre outil, partagées avec cadence run (L1005)
 import { FIELDS, Plan, RafError, readIdPattern, STATUSES, type Field, type PlanFormat, type PlanSettings, type Status } from './plan.js';
 
 interface PlanConfig {
@@ -23,7 +23,7 @@ interface PlanConfig {
   settings: PlanSettings;
 }
 
-const KEYS = ['path', 'project', 'since', 'ignore', 'files', 'lots', 'fields', 'statuses', 'estimates', 'deliveredStatuses', 'integratedStatuses', 'add', 'onWrite', 'commit', 'states', 'transitions', 'doneState', 'deliveredState', 'blockedState', 'extras', 'idPattern', 'requirePlanned', 'journal', 'generated', 'regenerate'];
+const KEYS = PLAN_KEYS; // partagées avec scripts/tests-de-lot.mjs, qui dit le même refus (L1294)
 
 
 /**

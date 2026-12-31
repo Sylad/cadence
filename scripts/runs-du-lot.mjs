@@ -45,7 +45,7 @@ export function noterDossierRuns(repo, dossier) {
 }
 
 /** Les arbres de travail du dépôt (`git worktree list`), principal compris ; [] hors git. */
-function arbres(repo) {
+export function arbres(repo) {
   const r = gitSpawnSync(['worktree', 'list', '--porcelain'], { cwd: repo, encoding: 'utf8' });
   return r.status === 0 ? r.stdout.split('\n').filter((l) => l.startsWith('worktree ')).map((l) => reel(l.slice('worktree '.length))) : [];
 }

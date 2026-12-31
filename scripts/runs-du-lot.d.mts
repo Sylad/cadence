@@ -1,4 +1,5 @@
 export function depotPrincipal(repo: string): string;
+export function arbres(repo: string): string[];
 export function noterDossierRuns(repo: string, dossier: string): boolean;
 export function dossiersDesRuns(depot: string): string[];
 export function lecteurPrincipal(): (e: { repo?: unknown; depot?: unknown } | null | undefined) => string | null;

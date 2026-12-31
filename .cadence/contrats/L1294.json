@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "l'appliquer d'abord (git am --3way)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:1"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "sans ses images (à refaire si le lot en demande)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "le lot ne demande aucune image : le patch n'en référence pas"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "Corriger les défauts MAJEURS de la revue",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:152"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "",
       "citation": "et leurs 9 cas voisins (section « Cas voisins prouvés », vus rouges au commit refusé)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:80"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "",
       "citation": "corriger la cause pour tous ces cas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/tests-de-lot.mjs:32"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "",
       "citation": "chaque défaut et chaque cas avec son test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:152"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "",
       "citation": "chaque défaut et chaque cas avec son test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:117"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "",
       "citation": "une fois corrigé, la preuve d'un cas voisin sort en code 0",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "8 des 9 preuves sortent en code 0 (v1 à v6, v8, v9). La preuve du voisin 7 compare 3.3.0 à 3.3.1 : depuis la release 3.4.0 (c9c2b930db1, 30-12 à 18 h 26, après la revue), 3.3.1 n'est plus une version suivante et aucun rejeu ne peut la voir ; la même preuve transposée à 3.4.0 → 3.4.1 sort en code 0."
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "",
       "citation": "Si ces cas tirent une même règle dans les deux sens (trop large ici, trop étroite là), ne l'affine pas : change de moyen (champ fixe, liste fermée, relecture)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/tests-de-lot.mjs:32"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "",
       "citation": "et dis-le dans le commit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1315"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "",
       "citation": "Ne touche pas aux mineurs.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/tests-de-lot.mjs:32"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "",
       "citation": "Tests ciblés seulement.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:53"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/raf.yaml:8563"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "",
       "citation": "ses critères numérotés sont ceux de l'acceptation",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:5"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "",
       "citation": "ses voisins sont à traiter ou à laisser avec la raison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:77"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "",
       "citation": "la recommandation de chacune de ses questions vaut décision du lead",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:5"
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "(1)",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:98"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "(1)",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:94"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "(1 bis)",
       "citation": "la donnée de ce qui est montré doit se voir (une couche cochée est dessinée sur la carte, jamais une légende seule sur une carte vide)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucun écran dans ce lot : pas de capture de preuve"
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "(1 bis)",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucun écran ni sonde dans ce lot"
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "(2)",
       "citation": "aucun état déduit d'un texte libre par motif : lire un champ fixe",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/tests-de-lot.mjs:46"
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "(2)",
       "citation": "sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:142"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "(3)",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-analyse-l801.test.ts:159"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "(4)",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/budget.json:4"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "(5)",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:53"
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "(5)",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:53"
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "(6)",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:47"
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "(6)",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:47"
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "(6)",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:47"
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "(6)",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:47"
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "(6)",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:47"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "(6)",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:53"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "(7)",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:53"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "(7)",
       "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:53"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "(7)",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "la porte de fin n'a rendu aucun rouge dans cette session : aucune suite entière jouée"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "Leçons",
       "citation": "à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1315"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "(a)",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:19"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "(b)",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/tests-de-lot.mjs:60"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "(b)",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/tests-de-lot.mjs:60"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "(c)",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/analyse.md:297"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "(c)",
       "citation": "corriger toute phrase devenue fausse avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:85"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "(d)",
       "citation": "Quand une valeur est lue avant d'agir (plan, tour, verdict, réglage), tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-analyse-l801.test.ts:159"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "(e)",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:142"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "(e)",
       "citation": "il ne doit ni accuser une cause voisine ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:142"
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "(f)",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:142"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "(f)",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucun message écrit par cette passe ne cite de commande ; celle que le test du budget conseille a été jouée (v2/budget.json)"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "(g)",
       "citation": "Jouer dans une copie le geste nominal que le lot ouvre (ex. écrire une hausse d'office)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-analyse-l801.test.ts:170"
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "(g)",
       "citation": "puis rejouer tout le fichier de test : aucun autre cas ne doit rougir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-analyse-l801.test.ts:170"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "(h)",
       "citation": "Comparer la liste et le total affichés aux fichiers réellement exigés par le hook avec une pièce Markdown contenant une image locale",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "le lot ne touche ni au hook des pièces ni à une liste de fichiers exigés"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "(i)",
       "citation": "Vérifier qu'un test qui relit une note datée reste vert quand le fichier vivant évolue sans défaut (version suivante d'un paquet, ligne ajoutée)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/golden-master-version-montee-l1106.test.ts:66"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "(j)",
       "citation": "Jouer un cadence.yaml cassé (crochet oublié, valeur de mauvais type) sur chaque commande qui le lit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:142"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "(j)",
       "citation": "vérifier un message d'erreur clair, pas un repli silencieux",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:142"
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "Relecture",
       "citation": "une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1315"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "Relecture",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1315"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "Relecture",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1315"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "Relecture",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1315"
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "Relecture",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1315"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "Relecture",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1315"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "Relecture",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/tests-de-lot.mjs:32"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "Relecture",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1315"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "Relecture",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1315"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "title",
       "citation": "protègent (prouvé par mutation)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:14"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "title",
       "citation": "retirer doublons et scénarios périmés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:36"
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "title",
       "citation": "deux fois plus courte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "23 % de moins (980 → 758 s), pas la moitié : décision du lead tenue pour acquise (note du 30-12 au plan)"
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "title",
       "citation": "ne plus créer un fichier de test par lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/commandes-du-brief.mjs:117"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "notes, 2026-12-30",
       "citation": "Décision prise d'office (recommandation du run), à tenir pour acquise en",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:5"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "notes, 2026-12-30",
       "citation": "ouvrir un lot de suite pour les fichiers 31 à 100, classés sans mutation",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:77"
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "DÉFAUT 1",
       "citation": "La porte lit le plan commité du worktree, sans L2 : rien n'est signalé, ni au journal ni au détail.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-analyse-l801.test.ts:170"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "DÉFAUT 1, leçon",
       "citation": "rejouer le cas d'un lot ajouté par raf add sans commit dans l'arbre principal, avec un worktree parti de HEAD",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:152"
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "DÉFAUT 2",
       "citation": "classe : mineur",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/tests-de-lot.mjs:32"
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": "en-tête de la revue",
       "citation": "À nettoyer : `/tmp/rev-l1294-main` et `/tmp/rev-l1294-lot`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "/tmp/rev-l1294-main et /tmp/rev-l1294-lot n'existent pas sur cette machine (ls le 31-12) : rien à nettoyer ici"
+      }
     },
     {
       "n": 72,
@@ -649,7 +862,10 @@
       "ou": "Second avis Codex, DÉFAUT 1",
       "citation": "La porte laisse passer la modification qui cassera la publication.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/golden-master-version-montee-l1106.test.ts:77"
+      }
     },
     {
       "n": 73,
@@ -658,7 +874,10 @@
       "ou": "Second avis Codex, DÉFAUT 1, leçon",
       "citation": "Avant de remplacer un rejeu par une recherche de texte, muter un fichier réel dont le golden master ne conserve que l’empreinte et comparer les deux verdicts.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/golden-master-version-montee-l1106.test.ts:66"
+      }
     },
     {
       "n": 74,
@@ -667,7 +886,10 @@
       "ou": "Second avis Codex, DÉFAUT 2",
       "citation": "Le run reconnaît L1, mais l’analyse omet le signalement.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:98"
+      }
     },
     {
       "n": 75,
@@ -676,7 +898,10 @@
       "ou": "Second avis Codex, DÉFAUT 2, leçon",
       "citation": "Rejouer chaque lecteur du plan natif sur le même lot en YAML compact et en bloc, puis comparer les identifiants reconnus.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:98"
+      }
     },
     {
       "n": 76,
@@ -685,7 +910,10 @@
       "ou": "Cas voisins prouvés, DÉFAUT voisin 1",
       "citation": "Le développeur utilise le plan natif `plan: suivi/plan.yaml`, comme dans `test/plan-dossier-cache.test.ts:187`, puis crée `test/panier-l8.test.ts` sans recevoir de signalement.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:117"
+      }
     },
     {
       "n": 77,
@@ -694,7 +922,10 @@
       "ou": "Cas voisins prouvés, DÉFAUT voisin 2",
       "citation": "ce qui fait signaler `test/cache-l3.test.ts` pour un lot absent du plan actif",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:117"
+      }
     },
     {
       "n": 78,
@@ -703,7 +934,10 @@
       "ou": "Cas voisins prouvés, DÉFAUT voisin 3",
       "citation": "son détail ne signale que L1 alors que l’analyse du commit intégré signale aussi L2",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-analyse-l801.test.ts:159"
+      }
     },
     {
       "n": 79,
@@ -712,7 +946,10 @@
       "ou": "Cas voisins prouvés, DÉFAUT voisin 4",
       "citation": "puis le développeur crée `test/b-l2.test.ts` sans signalement",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:110"
+      }
     },
     {
       "n": 80,
@@ -721,7 +958,10 @@
       "ou": "Cas voisins prouvés, DÉFAUT voisin 5",
       "citation": "l’analyse laisse passer `test/facture-l42.spec.ts` alors que raf reconnaît L42",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:96"
+      }
     },
     {
       "n": 81,
@@ -730,7 +970,10 @@
       "ou": "Cas voisins prouvés, DÉFAUT voisin 6",
       "citation": "l’analyse signale à tort le fichier du module `test/gh.test.ts` en interprétant le croisillon comme un commentaire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:127"
+      }
     },
     {
       "n": 82,
@@ -739,7 +982,10 @@
       "ou": "Cas voisins prouvés, DÉFAUT voisin 7",
       "citation": "Le développeur ajoute dans l’agent UX un exemple de constat citant le critère 3.3.1 sans répéter WCAG sur cette ligne et réenregistre le golden master de l’installation des agents.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/golden-master-version-montee-l1106.test.ts:77"
+      }
     },
     {
       "n": 83,
@@ -748,7 +994,10 @@
       "ou": "Cas voisins prouvés, DÉFAUT voisin 8",
       "citation": "dont l’empreinte change à la montée majeure",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/golden-master-version-montee-l1106.test.ts:77"
+      }
     },
     {
       "n": 84,
@@ -757,7 +1006,10 @@
       "ou": "Cas voisins prouvés, DÉFAUT voisin 9",
       "citation": "dont le commit inclut cette fiche inchangée dans son empreinte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/golden-master-version-montee-l1106.test.ts:77"
+      }
     },
     {
       "n": 85,
@@ -766,7 +1018,10 @@
       "ou": "But",
       "citation": "But : une suite deux fois plus courte sans perdre de protection.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "23 % de moins, pas la moitié (décision du lead acquise) ; la protection mesurée est gardée, les trois rejeux du golden master rétablis"
+      }
     },
     {
       "n": 86,
@@ -775,7 +1030,10 @@
       "ou": "Mesures du 30-12",
       "citation": "Un test jamais rouge n'est pas forcément inutile : c'est un tri de départ, pas un verdict.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:14"
+      }
     },
     {
       "n": 87,
@@ -784,7 +1042,10 @@
       "ou": "Critère 1",
       "citation": "Durée par fichier relevée (`vitest --reporter=json`, machine peu chargée)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:9"
+      }
     },
     {
       "n": 88,
@@ -793,7 +1054,10 @@
       "ou": "Critère 1",
       "citation": "rangée dans `docs/mesures/tri-tests-l1294.md`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:1"
+      }
     },
     {
       "n": 89,
@@ -802,7 +1066,10 @@
       "ou": "Critère 1",
       "citation": "les 100 plus lents et leur part",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:80"
+      }
     },
     {
       "n": 90,
@@ -811,7 +1078,10 @@
       "ou": "Critère 2",
       "citation": "Pour ces 100 fichiers, chacun classé : protège un comportement encore livré / doublon d'un autre (lequel) / scénario d'un lot passé déjà couvert / texte ou configuration.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:80"
+      }
     },
     {
       "n": 91,
@@ -820,7 +1090,10 @@
       "ou": "Critère 2",
       "citation": "doublon d'un autre (lequel)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:92"
+      }
     },
     {
       "n": 92,
@@ -829,7 +1102,10 @@
       "ou": "Critère 2",
       "citation": "Une ligne de preuve chacun.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:80"
+      }
     },
     {
       "n": 93,
@@ -838,7 +1114,10 @@
       "ou": "Critère 3",
       "citation": "Avant tout retrait : au moins trois mutations du code protégé (condition inversée, retour changé, appel retiré)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:14"
+      }
     },
     {
       "n": 94,
@@ -847,7 +1126,10 @@
       "ou": "Critère 3",
       "citation": "un fichier se retire seulement si la suite restante attrape chaque mutation que lui seul attrapait",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:14"
+      }
     },
     {
       "n": 95,
@@ -856,7 +1138,10 @@
       "ou": "Critère 3",
       "citation": "Sinon le test utile est déplacé dans le fichier du module.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:36"
+      }
     },
     {
       "n": 96,
@@ -865,7 +1150,10 @@
       "ou": "Critère 4",
       "citation": "Couverture de `src/`, `v2/src/`, `scripts/` : au plus 0,5 point de moins qu'avant.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:73"
+      }
     },
     {
       "n": 97,
@@ -874,7 +1162,10 @@
       "ou": "Critère 5",
       "citation": "Durée de la suite entière avant / après, même machine, même charge.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:20"
+      }
     },
     {
       "n": 98,
@@ -883,7 +1174,10 @@
       "ou": "Critère 5",
       "citation": "Objectif : moitié moins.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "moitié non atteinte : 758 s pour 980 s (décision du lead acquise)"
+      }
     },
     {
       "n": 99,
@@ -892,7 +1186,10 @@
       "ou": "Critère 5",
       "citation": "Dire la valeur obtenue.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:5"
+      }
     },
     {
       "n": 100,
@@ -901,7 +1198,10 @@
       "ou": "Critère 6",
       "citation": "le code de session (`cadence run`) demande d'ajouter le test dans le fichier du module touché, pas dans un fichier au nom du lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/brief-tests-mutations-l945.test.ts:78"
+      }
     },
     {
       "n": 101,
@@ -910,7 +1210,10 @@
       "ou": "Critère 6",
       "citation": "`analyse` signale un nouveau fichier de test nommé d'après un lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:55"
+      }
     },
     {
       "n": 102,
@@ -919,7 +1222,10 @@
       "ou": "Critère 6",
       "citation": "Test de chaque règle.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/brief-tests-mutations-l945.test.ts:78"
+      }
     },
     {
       "n": 103,
@@ -928,7 +1234,10 @@
       "ou": "Hors périmètre",
       "citation": "la porte rapide (L1293)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/commandes-du-brief.mjs:117"
+      }
     },
     {
       "n": 104,
@@ -937,7 +1246,10 @@
       "ou": "Hors périmètre",
       "citation": "la règle de sélection (L1244, L1265)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/commandes-du-brief.mjs:117"
+      }
     },
     {
       "n": 105,
@@ -946,7 +1258,10 @@
       "ou": "Hors périmètre",
       "citation": "les autres projets",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/tests-de-lot.mjs:32"
+      }
     },
     {
       "n": 106,
@@ -955,7 +1270,10 @@
       "ou": "Hors périmètre",
       "citation": "Si le lot dépasse une session : rendre les 30 fichiers les plus lents d'abord, le reste en suite.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/tri-tests-l1294.md:77"
+      }
     },
     {
       "n": 107,
@@ -964,7 +1282,10 @@
       "ou": "Règles du pro",
       "citation": "un test par comportement visible",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/commandes-du-brief.mjs:117"
+      }
     },
     {
       "n": 108,
@@ -973,7 +1294,10 @@
       "ou": "Règles du pro",
       "citation": "les tests d'un écran ou d'une commande remplacés se suppriment au lieu d'être réécrits",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/commandes-du-brief.mjs:117"
+      }
     },
     {
       "n": 109,
@@ -982,7 +1306,10 @@
       "ou": "scripts/tests-de-lot.mjs",
       "citation": "Un signalement, jamais un refus : la porte reste verte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:55"
+      }
     },
     {
       "n": 110,
@@ -991,7 +1318,10 @@
       "ou": "scripts/tests-de-lot.mjs",
       "citation": "Les ids viennent du champ `id` du plan natif de l'arbre, jamais d'une forme devinée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/tests-de-lot.mjs:46"
+      }
     },
     {
       "n": 111,
@@ -1000,7 +1330,10 @@
       "ou": "scripts/tests-de-lot.mjs",
       "citation": "sans plan natif, aucun id n'est connu et rien n'est dit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:135"
+      }
     },
     {
       "n": 112,
@@ -1009,7 +1342,10 @@
       "ou": "scripts/tests-de-lot.mjs",
       "citation": "Un fichier qui existait déjà au départ n'est jamais signalé, même modifié.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-de-lot.test.ts:55"
+      }
     },
     {
       "n": 113,
@@ -1018,7 +1354,10 @@
       "ou": "docs/analyse.md",
       "citation": "`cadence run` puts the line in its log and in the detail of `integre`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-analyse-l801.test.ts:159"
+      }
     },
     {
       "n": 114,
@@ -1027,7 +1366,10 @@
       "ou": "docs/v2/2026-11-09-cadence-run.md",
       "citation": "Le bras A du banc reste sans cette ligne.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/brief-tests-mutations-l945.test.ts:78"
+      }
     }
   ],
   "alertes": [

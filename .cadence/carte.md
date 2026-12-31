@@ -7,6 +7,11 @@
 - Décision : cadence absent du PATH laisse passer et le dit une fois au SessionStart (JSON, pas après un compactage) ; un compte sans la commande n'est jamais bloqué.
 - hook pipe : renvoie la commande avec `set -o pipefail; ` devant (`updatedInput`) ; refus gardé pour un grep pris pour condition (pipefail l’inverserait), Monitor et `set +o pipefail`.
 - Tests : test/gardes-panne-l1286.test.ts, v2/test/gardes-panne-l1286.test.ts, test/hook-pipe-corrige-l1280.test.ts.
+## Mise en service : une série de reverts, et un revert au titre conventionnel (L1361, suite de L1358)
+
+- Workflow : `npm run service -- <sha>` (scripts/mise-en-service.mjs, `checkLotsDone`) refuse au milieu d'une série de reverts. Si une annulation vise un commit hors de la plage regardée (premier service, ou travail déjà en service), tous les commits du lot sous le sha doivent être annulés.
+- Une annulation au titre autre que `Revert "…"` se reconnaît au contenu : même arbre que `git revert` (`git merge-tree --merge-base`, git 2.40), cible du même lot, et cible qui n'est pas elle-même une annulation. Conflit résolu à la main sous un tel titre : refusé.
+- Laissé (mineur de la revue de L1358) : `Revert "Revert "…""` compte encore comme une annulation.
 
 ## Une seule suite entière de la livraison à la publication (L1305, D-131, D-135)
 

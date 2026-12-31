@@ -117,7 +117,7 @@ question always reaches a human, never a session. Detail: [cadence run](v2/2026-
 
 Two moments are easy to confuse. **Putting into service** concerns cadence itself: the commands you type must
 not run the code a run is rewriting, so they read a separate copy, updated only by `npm run service -- <sha>`, which refuses a sha
-not an ancestor of `HEAD` or whose lots are not `done`. A **release** is a published version: `cadence release patch|minor|major` writes the version
+not an ancestor of `HEAD` or citing a lot not `done`, unless every commit of that lot is reverted under the sha. A **release** is a published version: `cadence release patch|minor|major` writes the version
 files and the changelog, then prints the lead's steps (tag, gate, push, CI, publish). Detail: [fonctionnement.md](fonctionnement.md#3-putting-cadence-itself-in-service), [releasing.md](releasing.md).
 
 ## Glossary

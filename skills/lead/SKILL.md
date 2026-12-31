@@ -308,7 +308,7 @@ A `retour → geste :` or `rappel :` line that the cadence plugin's hook adds to
    repository (`npm run build`, `npm install`, `npm ci`, uncommitted `src/` files) changes the code in service. Once the verdict is recorded
    and the lot accepted (`raf done`), the lead updates that copy with `npm run service -- <sha>`, where `<sha>` is the accepted code, not HEAD
    when a lot not yet accepted is stacked above it. The script refuses a sha that is not an
-   ancestor of HEAD, or whose commits cite a lot that is not done; it builds the new copy aside and switches only when the build succeeded.
+   ancestor of HEAD, or whose commits cite a lot that is not done, unless every commit of that lot is reverted under the sha (whatever its status); it builds the new copy aside and switches only when the build succeeded.
    A lot found non-compliant is never put in service.
 
 ## 4. Delivery

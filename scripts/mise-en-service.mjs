@@ -116,7 +116,37 @@ export function checkAccepted(repo, rev) {
   return sha;
 }
 
-/** Les lots cités par les commits (scope « type(L123): ») entre le sha déjà en service et <sha> doivent être rendus (done) ; tout autre lot, abandonné ou remis à faire, passe si chacun de ses commits est annulé par un git revert présent sous <sha> (L1358). */
+/** Les lots qu'un sujet cite : la portée « type(L1, L2/t3): » décide seule ; sans portée citant un lot, tout le sujet est lu (« fix: L3/t1 »). */
+function lotsCites(subject) {
+  const LOT = /(?<![\w-])L\d+(?![\w.]*\w)/g;
+  const scope = /^[a-z]+\(([^)]*)\)!?:/.exec(subject)?.[1] ?? '';
+  return scope.match(LOT) ?? subject.match(LOT) ?? [];
+}
+
+/** <commit> est-il exactement ce que `git revert <cible>` écrit sur son parent ? L'arbre décide, pas le titre ; un conflit ou un git sans --merge-base (< 2.40) : non. */
+function annuleEnEntier(repo, commit, cible) {
+  try {
+    return git(repo, 'merge-tree', '--write-tree', `--merge-base=${cible}`, `${commit}^`, `${cible}^`) === git(repo, 'rev-parse', `${commit}^{tree}`);
+  } catch {
+    return false;
+  }
+}
+
+/** Les commits sous <sha> : sujet, et shas complets que le corps dit annuler (« This reverts commit … », écrit par git revert). */
+function historique(repo, sha) {
+  const log = git(repo, 'log', '--format=%H%x01%s%x01%B%x02', sha);
+  return new Map(log.split('\u0002').filter((r) => r.trim()).map((r) => {
+    const [commit, subject, corps] = r.trim().split('\u0001');
+    return [commit, { subject, cibles: [...new Set([...corps.matchAll(/This reverts commit ([0-9a-f]{40})/g)].map((m) => m[1]))] }];
+  }));
+}
+
+/**
+ * Les lots cités par les commits (scope « type(L123): ») entre le sha déjà en service et <sha> (le seul <sha>, au premier service) doivent être rendus
+ * (done) ; tout autre lot, abandonné ou remis à faire, passe si chacun de ses commits est annulé par un git revert présent sous <sha> (L1358).
+ * L1361 : une annulation dont la cible est hors de ces commits fait regarder tous les commits du lot sous <sha> ; et une annulation se reconnaît
+ * au titre par défaut de git, ou à son contenu quand le titre est autre (« revert(L851): … »).
+ */
 export function checkLotsDone(repo, sha, served) {
   const { status, planFile } = planStatuses(repo);
   const range = served && gitOk(repo, 'merge-base', '--is-ancestor', served, sha) ? [`${served}..${sha}`] : ['-1', sha];
@@ -127,21 +157,26 @@ export function checkLotsDone(repo, sha, served) {
   for (const line of log.split('\n')) {
     const [commit, subject] = line.split(SEP);
     if (!subject || horsLots(repo, commit, subject, planFile)) continue;
-    // la portée « type(L1, L2/t3): » décide seule ; sans portée citant un lot, tout le sujet est lu (« fix: L3/t1 »)
-    const scope = /^[a-z]+\(([^)]*)\)!?:/.exec(subject)?.[1] ?? '';
-    const text = /(?<![\w-])L\d+(?![\w.]*\w)/.test(scope) ? scope : subject;
-    for (const id of text.match(/(?<![\w-])L\d+(?![\w.]*\w)/g) ?? []) {
+    for (const id of lotsCites(subject)) {
       if (status.get(id) !== 'done') aAnnuler.set(id, [...(aAnnuler.get(id) ?? []), commit]);
     }
   }
   if (aAnnuler.size) {
-    const reverted = new Set();
-    const bodies = git(repo, 'log', `--format=%B${SEP}`, sha);
-    for (const m of bodies.matchAll(/This reverts commit ([0-9a-f]{40})/g)) reverted.add(m[1]);
-    for (const [id, commits] of aAnnuler) {
-      // un commit « Revert … » est lui-même annulant : seul compte le travail du lot, non annulé
-      const isRevert = (c) => /^Revert "/.test(git(repo, 'log', '-1', '--format=%s', c));
-      if (commits.some((c) => !isRevert(c) && !reverted.has(c))) open.add(`${id} (${status.get(id) ?? 'absent du plan'})`);
+    const commits = historique(repo, sha);
+    const reverted = new Set([...commits.values()].flatMap((c) => c.cibles));
+    // un commit annulant n'est pas du travail du lot ; annuler une annulation (rétablir), ou le travail d'un autre lot, en est
+    const estAnnulation = (id, c) => {
+      const { subject, cibles } = commits.get(c);
+      if (/^Revert "/.test(subject)) return true;
+      const cible = cibles.length === 1 ? commits.get(cibles[0]) : undefined;
+      return !!cible && lotsCites(cible.subject).includes(id) && !estAnnulation(id, cibles[0]) && annuleEnEntier(repo, c, cibles[0]);
+    };
+    for (const [id, vus] of aAnnuler) {
+      const cibleHorsPlage = vus.some((c) => estAnnulation(id, c) && !commits.get(c).cibles.some((t) => vus.includes(t)));
+      const duLot = cibleHorsPlage
+        ? [...commits].filter(([c, { subject }]) => lotsCites(subject).includes(id) && !horsLots(repo, c, subject, planFile)).map(([c]) => c)
+        : vus;
+      if (duLot.some((c) => !reverted.has(c) && !estAnnulation(id, c))) open.add(`${id} (${status.get(id) ?? 'absent du plan'})`);
     }
   }
   if (open.size) {

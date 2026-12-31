@@ -182,7 +182,12 @@ a review `indécis` or without `VERDICT` (killed after 50 min, or by the quota) 
 `.prec.md` to the last decided review (L1167/t3). From the 2nd pass the scope is closed: the session gets the previous report and reviews `git diff <base> HEAD` against its points only. `<base>` is the sha of the previous review when the reviewed branch continues it; when it does not (the engine carried the code over to the current branch, or the lot is redone: the correction starts again from that branch), it is the commit where the reviewed branch left the current branch, so that lots integrated in between stay out of the closed scope.
 A review in progress for a lot holds a lock (`<…>.verrou`): no pass starts another, and `cadence moteur revoir` by hand is refused (code 2); a review done by hand at
 the same sha with a decided verdict is not run again, the pass hands its verdict back, even with no review place left or during a
-[quota wall](#quota-wall-l1250-issue-95) (it costs no session, L1325). The file always
+[quota wall](#quota-wall-l1250-issue-95) (it costs no session, L1325). A verdict handed back is not trusted later: the pass reads the
+file again just before it acts on it (integration, launch of the correction), since a wall can hold for days between the two. A review in
+progress (lock), or a file rewritten since (no header, another lot, another sha, another last `VERDICT` line or none) undoes the verdict;
+a missing file does not. Before integration nothing is done on it and the next pass reads the file as for a lot never reviewed:
+`revue de alpha:L12 refaite depuis son verdict « conforme » (le fichier dit « non conforme ») : rien n'est fait sur ce verdict, relue au passage qui suit`.
+The file always
 ends with a `VERDICT: conforme | non conforme | indécis` line, the one `cadence run` reads for its escalation; while the second opinion runs, the first
 report stays out of the file (no `VERDICT` line yet, read as a review in progress); a second opinion `non conforme` after a `conforme`
 review adds its own. The pass that sees the session over prints, journals (`revue`) and sends the salon
@@ -248,7 +253,10 @@ exists after it went to the head (a doubtful launch never seen is withdrawn and 
 The engine stops at the **3rd non-compliant review of the day** for the lot (`revue` events of the journal on the review's local day), or when no machine declares
 `corriger`: the code is still carried over, and `SUITE alpha:L12 au lead : 3e non conforme du jour : plus de correction automatique ; …`.
 A correction refused twice is SUITE to the lead too; a lot made `done` or `dropped` in the plan before its correction leaves is withdrawn
-(`correction de alpha:L12 retirée : …`). A non-compliant review handed back more than 12 hours ago (an engine state from before L1104, an engine stopped that long) is left to the lead.
+(`correction de alpha:L12 retirée : …`); a review done again since the correction went to the head (same reading of the file as before an
+integration, L1325) withdraws it too and goes to the lead, the non-compliant code being already on the branch:
+`SUITE alpha:L12 au lead : revue refaite depuis son verdict « non conforme » (le fichier dit « conforme ») : correction retirée, code déjà reporté sur la branche courante`
+(or `code non reporté`). A non-compliant review handed back more than 12 hours ago (an engine state from before L1104, an engine stopped that long) is left to the lead.
 
 ## Conflicts settled at the carry-over (`conflicts` key)
 
@@ -273,7 +281,8 @@ repository's `cadence.yaml`) and that have no green verdict for the head: `caden
 when every case is green or none is touched; a red case graded by a model is compared with the lot's starting point, L1309). Not judged (exit 3,
 L1287) reads `cas d'éval non jugée (…)`. During a [quota wall](#quota-wall-l1250-issue-95) they are not played (L1325): the commits are undone, the
 lot waits for the end of the wall (`ATTENTE alpha:L12 : cas d'éval du lot à jouer, quota : aucun lancement jusqu'à 08:00 UTC le 2026-12-21 — intégré
-au passage qui suit`, said once per wall) and the first pass after it integrates it; when another commit landed during the targeted tests, the
+au passage qui suit`, said once per wall) and the first pass after it integrates it, unless the review was done again meanwhile
+([read again](#reviews-of-finished-runs-salon-l1167t2) at each pass); when another commit landed during the targeted tests, the
 commits are undone by revert and the lead gets a `SUITE` instead (`cas d'éval non joués (quota : …)`). Red, killed after 20 min, or still without a green verdict for the head afterwards: the commits are
 undone and `SUITE alpha:L12 au lead : cas d'éval rouges ou non joués (…)`.
 

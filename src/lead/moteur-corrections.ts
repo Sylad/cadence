@@ -6,6 +6,7 @@ import { planLoader } from '../plan/plan-config.js';
 import type { MachineMoteur } from './moteur-config.js';
 import type { Echec } from './moteur-machines.js';
 import { statutAuPlan } from './moteur-integration.js';
+import { revueRefaite } from './moteur-revues.js';
 import { cleLot, journaliser, type EtatMoteur, type Lance } from './moteur-etat.js';
 import { REFUS_MAX } from './moteur-suivi.js';
 import { enCoursParDepot, fitsBeside, parallelOf, pleinTexte, repoHold, unir, type Ailleurs } from './suivant-runs.js';
@@ -53,6 +54,7 @@ export function correctionEnAttente(etat: EtatMoteur, l: Lance): boolean {
  * La première correction en attente que la machine `m` peut lancer maintenant (elle déclare `corriger`, le projet peut s'y lancer — `moteur.affinite` —,
  * le dépôt du lot est libre et sous son plafond de runs (L1096), aucun run du lot n'est en cours ailleurs, aucun run du dépôt ne touche ses fichiers
  * déclarés ni ne prend sa ressource et aucun autre lot ne tient sa ressource (L1211, `pasACote`), pas refusée à ce passage), ou null. Le plan est relu : un lot clos au plan depuis la revue n'est plus corrigé.
+ * L1325 : le fichier de revue aussi (`revueRefaite`) : refaite depuis, la correction est retirée, SUITE au lead (le code non conforme est peut-être déjà reporté).
  */
 export function correctionEnTete(p: PassageCorrections, m: MachineMoteur): Correction | null {
   if (!m.corriger) return null;
@@ -83,6 +85,13 @@ function correctionDe(p: PassageCorrections, de: Lance): Correction | null {
   if (statut === 'done' || statut === 'dropped') {
     de.correction!.cause = `${de.lot} ${statut} au plan : correction retirée`;
     p.lignes.push(`correction de ${cle} retirée : ${de.lot} ${statut} au plan`);
+    return null;
+  }
+  // L1325 : la revue a pu être refaite depuis sa mise en tête (mur de quota, dépôt tenu) : relue juste avant de lancer, jamais corrigée sur un verdict défait
+  const ecart = revueRefaite(de);
+  if (ecart) {
+    const code = de.correction!.refaire ? 'code non reporté' : 'code déjà reporté sur la branche courante';
+    auLead(p, de, `revue refaite depuis son verdict « ${de.revue!.verdict} » (${ecart}) : correction retirée, ${code}`);
     return null;
   }
   // une sous-tâche (`L12/t3`) touche les fichiers et prend les ressources de son lot

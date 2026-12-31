@@ -25,6 +25,7 @@ import { lotWork } from '../plan/audit.js';
 import { bancDu } from '../plan/banc-preuve.js';
 import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
 import { reporterCommits } from './moteur-conflits.js';
+import { revueRefaite } from './moteur-revues.js';
 import { raisonDuMur, type Mur } from './moteur-quota.js';
 import { cleLot, ecrireEtat, journaliser, jourLocal, lireJournal, porteurIci, type EtatMoteur, type Lance } from './moteur-etat.js';
 import { GIT_MAX_BUFFER } from '../../scripts/git-tampon.mjs';
@@ -75,7 +76,8 @@ const FICHIERS_DE_TEST = [/\.(test|spec)\.[cm]?[jt]sx?$/, /_test\.(py|go)$/, /(^
 /**
  * Le passage des intégrations : chaque lot à la revue conforme, pas encore intégré, l'est (ou monte au lead) ; chaque revue non conforme rendue
  * depuis moins de 12 h est reportée et sa correction mise en tête (L1104 ; une revue rendue à 23 h 50 vue après minuit compris). Plus ancienne
- * (état d'avant L1104, moteur arrêté longtemps), elle n'est pas touchée : son code serait reporté hors de tout suivi. Un lot dont le dépôt porte une porte jouée en place (L1109) ou le gel d'une release (L1112) attend. Rend le nombre de lots tentés.
+ * (état d'avant L1104, moteur arrêté longtemps), elle n'est pas touchée : son code serait reporté hors de tout suivi. Un lot dont le dépôt porte une porte jouée en place (L1109) ou le gel d'une release (L1112) attend.
+ * L1325 : une revue refaite depuis son verdict (`oubliee`) n'est pas intégrée, le passage qui suit la relit. Rend le nombre de lots tentés.
  */
 export function integrations(p: SuiviIntegrations): number {
   reprendreIntegrations(p);
@@ -90,7 +92,8 @@ export function integrations(p: SuiviIntegrations): number {
     const depot = l.depot ?? gitRoot(p.dirDe(l.projet)) ?? p.dirDe(l.projet);
     const rendre = markIntegration(depot, `le moteur intègre ${cleLot(l.projet, l.lot)}`);
     try {
-      if (attente(p, l, depot)) continue;
+      // L1325 : le verdict a pu être rendu des jours avant (mur de quota, porte, gel) : son fichier est relu juste avant d'agir
+      if (oubliee(p, l) || attente(p, l, depot)) continue;
       integrer(p, l);
       tentes++;
     } finally {
@@ -98,6 +101,20 @@ export function integrations(p: SuiviIntegrations): number {
     }
   }
   return tentes;
+}
+
+/**
+ * L1325 : la revue a été refaite depuis le verdict rendu (`revueRefaite`) : rien n'est fait sur lui. Le code n'est pas sur la branche (pas encore
+ * reporté, ou report annulé en attendant le mur) : le lot redevient « fini sans revue », le passage qui suit relit le fichier (`demarrer`).
+ */
+function oubliee(p: SuiviIntegrations, l: Lance): boolean {
+  const ecart = revueRefaite(l);
+  if (!ecart) return false;
+  const rendu = l.revue!.verdict;
+  for (const k of ['revue', 'attendEvals', 'attentePorte'] as const) delete l[k];
+  ecrireEtat(p.home, p.etat);
+  p.lignes.push(`revue de ${cleLot(l.projet, l.lot)} refaite depuis son verdict « ${rendu} » (${ecart}) : rien n'est fait sur ce verdict, relue au passage qui suit`);
+  return true;
 }
 
 /**

@@ -6,7 +6,7 @@ import { run } from '../src/cli.js';
 import { Plan } from '../src/plan/plan.js';
 import { passage } from '../src/lead/moteur.js';
 import { ecrireEtat, lireEtat, lireJournal } from '../src/lead/moteur-etat.js';
-import { fichierRevue, verrouDe, type LancerRevue } from '../src/lead/moteur-revues.js';
+import { fichierRevue, revueRefaite, verrouDe, type LancerRevue } from '../src/lead/moteur-revues.js';
 import { rendu, type Cli } from '../src/lead/moteur-integration.js';
 import { releaseLock, takeLock } from '../src/porte/lock.js';
 import { GEL_TTL_MS, poserGel } from '../src/repo/gel-release.js';
@@ -720,5 +720,155 @@ describe('L1325 — un verdict déjà écrit est rendu et intégré sans place d
     } });
     expect(gestes(l), l.join('\n')).toEqual(['REVUE alpha:L1', ATTENTE]);
     expect([appels, g(depot, 'rev-parse', 'HEAD')]).toEqual([[], avant]);
+  });
+
+  // Correction de la revue de L1325 (31-12-2026 09:24, sha efacdce74) : « Second avis Codex », DÉFAUT 1, et « Cas voisins prouvés » 1 à 3 de
+  // .cadence/revues/cadence-L1325.md du dossier parent. Les scénarios, le mur (2026-12-21T08:00) et les verdicts sont ceux de ses preuves ; l'en-tête
+  // du fichier de revue reste celui de cadence-L1250.md (plus haut). Cause commune : le verdict noté pendant le mur servait encore à sa levée.
+  const refaite = (cause: string, rendu = 'conforme'): string =>
+    `revue de alpha:L1 refaite depuis son verdict « ${rendu} » (${cause}) : rien n'est fait sur ce verdict, relue au passage qui suit`;
+  /** `de`, dont chaque appel est noté « raf review L1 conforme » (le verdict passé à raf review réduit à son premier mot-clé). */
+  const espion = (joues: string[], de: Cli): Cli => (bin, args, cwd, e) => {
+    joues.push([bin, args[0], args[1], ...(args[0] === 'review' ? [args[2]!.split(' :')[0]] : [])].join(' '));
+    return de(bin, args, cwd, e);
+  };
+  const tete = (depot: string): string => g(depot, 'rev-parse', 'cadence/run-r-alpha');
+  const sansVerdictNote = (): void => {
+    const l = lireEtat(home).lances[0]!;
+    expect([l.revue, l.integration, l.attendEvals, l.attentePorte]).toEqual([undefined, undefined, undefined, undefined]);
+  };
+
+  it('DÉFAUT 1 — revue refaite « non conforme » au même sha pendant l\'attente des évals : au retour du quota aucun raf review conforme, le dernier verdict est rendu', async () => {
+    const { p, depot, bouchon } = await avecEvals();
+    mur(p, MUR);
+    expect(gestes(passe(p, { lancerRevue: jamais, cli: bouchon(3) }))).toEqual(['REVUE alpha:L1', ATTENTE]);
+    const fichier = ecrite(depot, tete(depot), 'VERDICT: non conforme');
+    mur(p, null);
+    const joues: string[] = [];
+    const l = passe(p, { lancerRevue: jamais, cli: espion(joues, bouchon(0)) });
+    expect(l, l.join('\n')).toContain(refaite('le fichier dit « non conforme »'));
+    expect([joues, gestes(l), statut(depot)]).toEqual([[], [], 'todo']);
+    sansVerdictNote();
+    // le passage qui suit lit le dernier verdict, comme main : non conforme (sans machine qui corrige, la suite monte au lead)
+    const suite = passe(p, { lancerRevue: jamais, cli: espion(joues, bouchon(0)) });
+    expect(suite, suite.join('\n')).toContain(`REVUE alpha:L1 : non conforme → ${fichier}`);
+    expect(suite.find((x) => x.startsWith('SUITE alpha:L1'))).toMatch(/aucune machine du moteur ne déclare corriger/);
+    expect([joues, statut(depot)]).toEqual([['raf review L1 non conforme'], 'todo']);
+  });
+
+  it('revue refaite au même sha avec le même verdict pendant l\'attente (autre rapport, même ligne VERDICT) : intégrée au retour du quota', async () => {
+    const { p, depot, appels, bouchon } = await avecEvals();
+    mur(p, MUR);
+    expect(gestes(passe(p, { lancerRevue: jamais, cli: bouchon(3) }))).toEqual(['REVUE alpha:L1', ATTENTE]);
+    ecrite(depot, tete(depot), '**Relu une seconde fois :** y.\nVERDICT: conforme');
+    mur(p, null);
+    expect(gestes(passe(p, { lancerRevue: jamais, cli: bouchon(0) }))).toEqual(['INTÉGRÉ alpha:L1']);
+    expect([appels, statut(depot)]).toEqual([['eval L1'], 'done']);
+  });
+
+  it('cas voisin 2 — revue relancée pendant l\'attente, verrou tenu sans verdict au retour du quota : ni éval ni intégration ; verdict écrit et verrou rendu : intégré', async () => {
+    const { p, depot, appels, bouchon } = await avecEvals();
+    mur(p, MUR);
+    expect(gestes(passe(p, { lancerRevue: jamais, cli: bouchon(3) }))).toEqual(['REVUE alpha:L1', ATTENTE]);
+    const verrou = verrouDe(ecrite(depot, tete(depot), ''));
+    expect(takeLock(verrou, { pid: process.pid, wave: 'revue L1', started: plus(9).toISOString() }).ok).toBe(true);
+    mur(p, null);
+    const joues: string[] = [];
+    const l = passe(p, { lancerRevue: jamais, cli: espion(joues, bouchon(0)) });
+    expect(l, l.join('\n')).toContain(refaite(`revue en cours, pid ${process.pid}`));
+    expect([joues, appels, gestes(l), statut(depot)]).toEqual([[], [], [], 'todo']);
+    sansVerdictNote();
+    const tenue = passe(p, { lancerRevue: jamais, cli: espion(joues, bouchon(0)) });
+    expect(tenue).toContain(`revue de alpha:L1 déjà en cours (pid ${process.pid}) : pas relancée`);
+    expect([joues, gestes(tenue)]).toEqual([[], []]);
+    ecrite(depot, tete(depot), 'VERDICT: conforme');
+    releaseLock(verrou, process.pid);
+    expect(gestes(passe(p, { lancerRevue: jamais, cli: bouchon(0) }))).toEqual(['REVUE alpha:L1', 'INTÉGRÉ alpha:L1']);
+    expect([appels, statut(depot)]).toEqual([['eval L1'], 'done']);
+  });
+
+  it('cas voisin 3 — revue refaite « indécis » au même sha pendant le mur, éval prête à rendre vert : au retour du quota ni éval ni raf done, une revue est relancée', async () => {
+    const { p, depot, bouchon } = await avecEvals();
+    mur(p, MUR);
+    expect(gestes(passe(p, { lancerRevue: jamais, cli: bouchon(3) }))).toEqual(['REVUE alpha:L1', ATTENTE]);
+    ecrite(depot, tete(depot), 'VERDICT: indécis');
+    mur(p, null);
+    const joues: string[] = [];
+    const l = passe(p, { lancerRevue: jamais, cli: espion(joues, bouchon(0)) });
+    expect(l, l.join('\n')).toContain(refaite('le fichier dit « indécis »'));
+    expect([joues, gestes(l), statut(depot)]).toEqual([[], [], 'todo']);
+    sansVerdictNote();
+    // comme main devant une revue indécise : une session de revue repart au passage qui suit
+    const relance = passe(p, { cli: espion(joues, bouchon(0)) });
+    expect(relance.filter((x) => x.startsWith('revue lancée alpha:L1')), relance.join('\n')).toHaveLength(1);
+    expect([joues, statut(depot)]).toEqual([[], 'todo']);
+  });
+
+  /** Dossier parent dont la machine déclare `corriger` (la commande de la preuve : la dernière ligne de la revue reçue), lot fini, revue non conforme écrite. */
+  const aCorriger = async (): Promise<{ p: string; depot: string; sha: string; corrige: string }> => {
+    const { p, depot } = await parent();
+    const yaml = join(p, 'cadence.yaml');
+    writeFileSync(yaml, readFileSync(yaml, 'utf8').replace("lancer: 'true'", "lancer: 'true', corriger: 'tail -1 {revue} > ../corrige'"));
+    const sha = brancheDuRun(depot, 'x.txt', 'x\n');
+    ecrite(depot, sha, 'VERDICT: non conforme');
+    fini(depot);
+    mur(p, MUR);
+    const l = passe(p, { lancerRevue: jamais });
+    expect(l.filter((x) => /^(REVUE|CORRECTION) alpha:L1/.test(x)).map((x) => x.split(' :')[0]), l.join('\n')).toEqual(['REVUE alpha:L1', 'CORRECTION alpha:L1']);
+    expect(existsSync(join(p, 'corrige'))).toBe(false); // le mur retient le lancement de la correction
+    return { p, depot, sha, corrige: join(p, 'corrige') };
+  };
+
+  /** Le run qui attendait le quota a repris et fini : la machine ne montre plus rien, sa place est libre (l'état `[]` de la preuve du cas voisin 1). */
+  const finDuMur = (p: string): void => writeFileSync(join(p, 'etat.json'), '[]');
+
+  it('cas voisin 1 — non conforme réexaminé « conforme » au même sha pendant le mur : à sa levée aucune correction lancée, SUITE au lead une fois ; revue inchangée : correction lancée', async () => {
+    const { p, depot, sha, corrige } = await aCorriger();
+    ecrite(depot, sha, 'VERDICT: conforme');
+    finDuMur(p);
+    const SUITE = 'SUITE alpha:L1 au lead : revue refaite depuis son verdict « non conforme » (le fichier dit « conforme ») : correction retirée, code déjà reporté sur la branche courante';
+    const l = passe(p, { lancerRevue: jamais });
+    expect(l.filter((x) => /^(SUITE|correction) /.test(x)), l.join('\n')).toEqual([SUITE]);
+    // la ligne dit vrai : le code du lot est bien sur main, et la suite est au journal
+    expect([existsSync(corrige), existsSync(join(depot, 'x.txt')), lireJournal(home).at(-1)!.type]).toEqual([false, true, 'suite']);
+    const apres = passe(p, { lancerRevue: jamais });
+    expect([apres.filter((x) => /^(SUITE|correction|REVUE|revue lancée) /.test(x)), existsSync(corrige)], apres.join('\n')).toEqual([[], false]);
+
+    const meme = await aCorriger();
+    finDuMur(meme.p);
+    const lance = passe(meme.p, { lancerRevue: jamais });
+    expect(lance.filter((x) => x.startsWith('correction alpha:L1 sur m1')), lance.join('\n')).toHaveLength(1);
+    expect(readFileSync(meme.corrige, 'utf8').trim()).toBe('VERDICT: non conforme');
+  });
+
+  it('revueRefaite : liste fermée de ce qui défait un verdict rendu (verrou, en-tête, lot, sha, ligne VERDICT) ; fichier absent ou identique : le verdict tient', () => {
+    const fichier = join(tempDir(), 'alpha-L1.md');
+    const sha = 'a'.repeat(40);
+    const ecrit = (corps: string, o: { lot?: string; sha?: string } = {}): void =>
+      writeFileSync(fichier, `projet: alpha\nlot: ${o.lot ?? 'L1'}\nref: big-blue/L1\nsha: ${o.sha ?? sha}\ndate: 2026-12-30 20:03\ndurée: 565 s\nrc: 0\n---\n${corps}\n`);
+    /** Ce qui sépare un verdict `rendu` du fichier tel qu'il est, null quand le verdict tient. */
+    const ecart = (rendu = 'conforme', revue: object = {}): string | null => revueRefaite({ projet: 'alpha', lot: 'L1', machine: 'm1', a: T0.toISOString(),
+      fini: plus(5).toISOString(), revue: { a: plus(5).toISOString(), fichier, sha, verdict: rendu, ...revue } });
+    expect(ecart()).toBeNull(); // fichier absent : personne n'a refait la revue
+    ecrit('VERDICT: conforme');
+    expect([ecart(), ecart('non conforme')]).toEqual([null, 'le fichier dit « conforme »']);
+    ecrit('**VERDICT: non conforme** (second avis)');
+    expect([ecart('non conforme (second avis)'), ecart()]).toEqual([null, 'le fichier dit « non conforme (second avis) »']);
+    ecrit('rapport coupé');
+    expect(ecart()).toBe('le fichier n\'a pas de ligne VERDICT');
+    ecrit('VERDICT: conforme', { sha: 'b'.repeat(40) });
+    expect(ecart()).toBe('le fichier relit le sha bbbbbbbbb, pas aaaaaaaaa');
+    ecrit('VERDICT: conforme', { lot: 'L2' });
+    expect(ecart()).toBe('le fichier est la revue de L2, pas de L1');
+    writeFileSync(fichier, 'VERDICT: conforme\n');
+    expect(ecart()).toBe('le fichier n\'a plus d\'en-tête');
+    ecrit('VERDICT: conforme');
+    expect(takeLock(verrouDe(fichier), { pid: process.pid, wave: 'revue L1', started: T0.toISOString() }).ok).toBe(true);
+    expect(ecart()).toBe(`revue en cours, pid ${process.pid}`);
+    releaseLock(verrouDe(fichier), process.pid);
+    expect(ecart()).toBeNull();
+    // une revue sans verdict rendu, ou rendue sans sha (pas de revue : déjà intégré) n'a rien à défaire
+    ecrit('VERDICT: non conforme');
+    expect([ecart('conforme', { verdict: undefined }), ecart('conforme', { sha: undefined })]).toEqual([null, null]);
   });
 });

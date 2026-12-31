@@ -103,6 +103,26 @@ function sansRevue(depot: string, l: Lance, branche: string, sha: string | null)
   return tryGit(depot, ['merge-base', '--is-ancestor', sha, 'HEAD']) !== null ? 'déjà intégré' : null;
 }
 
+/**
+ * L1325 (revue du 31-12) : relecture du fichier de revue juste avant d'agir sur le verdict rendu de `l` (intégration, lancement de la correction) :
+ * entre le rendu et l'action, un mur de quota peut tenir des jours et la revue être refaite à la main. Rend ce qui sépare le verdict rendu du
+ * fichier tel qu'il est, null s'il tient. Liste fermée : verrou d'une revue en cours, en-tête, lot, sha, dernière ligne VERDICT.
+ */
+export function revueRefaite(l: Lance): string | null {
+  const r = l.revue;
+  if (!r?.verdict || !r.sha) return null;
+  const tenu = activeLock(verrouDe(r.fichier));
+  if (tenu) return `revue en cours, pid ${tenu.pid}`;
+  // fichier absent : personne n'a refait la revue, le verdict rendu tient
+  if (!existsSync(r.fichier)) return null;
+  const e = lireEcrite(r.fichier);
+  if (!e) return 'le fichier n\'a plus d\'en-tête';
+  if (e.lot !== l.lot) return `le fichier est la revue de ${e.lot || 'aucun lot'}, pas de ${l.lot}`;
+  if (e.sha !== r.sha) return `le fichier relit le sha ${e.sha.slice(0, 9)}, pas ${r.sha.slice(0, 9)}`;
+  if (e.verdict === r.verdict) return null;
+  return e.verdict ? `le fichier dit « ${e.verdict} »` : 'le fichier n\'a pas de ligne VERDICT';
+}
+
 /** Lance la revue d'un lot fini s'il y a une place (`libre`), ou rend celle déjà écrite ; rend vrai si une session tourne. Sans branche de run (`cadence/run-<id>`, `lot/<lot>`) ou déjà intégré : noté sans revue. */
 function demarrer(p: SuiviRevues, l: Lance, libre: boolean): boolean {
   const depot = l.depot ?? gitRoot(p.dirDe(l.projet)) ?? p.dirDe(l.projet);

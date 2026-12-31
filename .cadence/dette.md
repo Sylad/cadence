@@ -29,3 +29,6 @@ Règle (Sylvain, « ok reco », 12-12 21 h 04, D-66) : un défaut hors périmèt
 
 ### Pièce donnée en dossier : lien d'image entre deux sous-dossiers voisins cassé dans la copie (L1307)
 scripts/reponse-revue.mjs, copierPieces : un dossier sans fichier à sa racine, `revues/revue.md` qui montre `../captures/vue.png`, est copié en `1/vue.png` et `2/revue.md`. Preuve Codex rejouée le 31-12 (figures lues : 1 avant copie, 0 après). Le moteur ne joint que des fichiers, jamais un dossier : sans usage aujourd'hui.
+
+### Report d'une branche : tous les commits vides omis quand la branche courante en porte un (relecture de L1328, défaut antérieur au lot)
+src/lead/moteur-integration.ts:256, `rev-list --cherry-pick` : un commit vide sur main depuis la base fait omettre tous ceux de la branche relue, retours arrière compris. Aucun commit vide dans l'historique de ce dépôt : sans usage aujourd'hui.

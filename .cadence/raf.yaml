@@ -7336,6 +7336,7 @@ lots:
     created: 2026-12-11
     notes:
       - { date: 2026-12-11, text: "11-12 10 h (lead) : même famille — la correction automatique d'une passe non conforme repart de main même quand la passe vit sur une branche non intégrée (L1126/t3) ; et cadence salle lit dist/ que la passe ne recompile pas (capture t3 sur le dist de la veille)." }
+    review: { date: 2026-12-31, verdict: "conforme : relu avec L1239, qui le porte (f4bb6c11c0c2c8c6cf14cb7161edcfac4555b24c, .cadence/revues/cadence-L1239.md)", commit: 814002437624bfc3507668bf6affdc3f207f5dc3, time: "16:54", instant: "2026-12-31T15:54:30.801Z" }
   - id: L1140
     title: "cadence run : la montée en Fable après deux revues non conformes (L726) ne voit pas les revues écrites hors de raf review — vécu le 11-12 : L1061 (3 non conformes du moteur) et L23 relancés en Opus « par défaut ». Lire aussi les verdicts que la revue automatique dépose (fichier de revue avec VERDICT) ou exiger qu'elle passe par raf review. Mesure : un lot à 2 revues non conformes repart en Fable, ligne de lancement à l'appui."
     status: done
@@ -8158,14 +8159,20 @@ lots:
     created: 2026-12-18
   - id: L1239
     title: "Lot à part de l'arbitrage de L1105 (.cadence/revues/cadence-L1105.arbitrage.md) : copie-run (cp -al) : un lien file: sortant du dépôt pointe dans le vide dans le worktree d'un run — le refaire vers sa cible vivante, comme copyDeps"
-    status: todo
+    status: done
     estimate: 0.3
     created: 2026-12-18
+    review: { date: 2026-12-31, verdict: "conforme : revue auto f4bb6c11c0c2c8c6cf14cb7161edcfac4555b24c (.cadence/revues/cadence-L1239.md), reporté sur main 44c83d691", commit: 44c83d69119c75c64044e587ddacfdb1bc311360, time: "16:54", instant: "2026-12-31T15:54:21.575Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1240
     title: "Lot à part de l'arbitrage de L1135 (.cadence/revues/cadence-L1135.arbitrage.md) : cadence run --reponse relit la porte du worktree pour chercher ses outils, au lieu des noms notés à l'état (outils_absents)"
-    status: todo
+    status: done
     estimate: 0.3
     created: 2026-12-18
+    review: { date: 2026-12-31, verdict: "conforme : relu avec L1239, qui le porte (f4bb6c11c0c2c8c6cf14cb7161edcfac4555b24c, .cadence/revues/cadence-L1239.md)", commit: 66729724236385684586f73469f676716f89d459, time: "16:54", instant: "2026-12-31T15:54:25.065Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1241
     title: "Demande du pro (boîte 18-12 09:46, vécu L284 : 4 revues UX, 9 passes) : revues UX qui convergent — (1) lead tour et la bande montrent le nombre de revues UX de chaque lot visible ouvert, ⚠ au-delà de 2 (la cible « 2 au plus » des docs) ; (2) le ux-reviewer termine par une ligne de verdict à champs fixes « bloquants N · majeurs N · mineurs N » ; (3) cadence run et raf ux tiennent un lot visible pour conforme quand bloquants = majeurs = 0, les mineurs vont en note ; (4) à la 3e revue UX, le verdict est rendu au lead (maquette, fiche ou lot en cause) au lieu d'une passe de plus. Tests sur chaque point."
     status: todo
@@ -8592,11 +8599,14 @@ lots:
     review: { date: 2026-12-30, verdict: "annulé : report retiré de main par revert, effet net nul ; le lot reste à refaire", commit: 7224d4bda077229ec42e4f0cecf2483715f223d1, time: "19:52", instant: "2026-12-30T18:52:31.431Z" }
   - id: L1291
     title: "Lot à part de l'arbitrage de L1276 (.cadence/decisions/cadence-L1276.txt) : les autres lecteurs du plan du run (lot visible, étape maquette, fiches, relecture du brief) lisent encore le plan commité du worktree ; un lot ajouté par raf add sans commit y reste invisible. Faut-il les faire lire l'"
-    status: todo
+    status: done
     estimate: 0.3
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "les autres lecteurs du plan du run (lot visible, étape maquette, fiches, relecture du brief) lisent encore le plan commité du worktree ; un lot ajouté par raf add sans commit y reste invisible. Faut-il les faire lire l'arbre principal aussi ? Recommandation : oui, dans un lot à part, avec un seul lecteur du plan pour tout le run. " }
+    review: { date: 2026-12-31, verdict: "conforme : relu avec L1239, qui le porte (f4bb6c11c0c2c8c6cf14cb7161edcfac4555b24c, .cadence/revues/cadence-L1239.md)", commit: 94b1293e1f07d11a715f9271fab0ee5515f4a645, time: "16:54", instant: "2026-12-31T15:54:28.416Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1292
     title: "lead tour : « aucun lot du plan ne la cite » nomme le lot dont le titre porte « #n » sans le mot issue, avec la commande qui le répare"
     status: todo
@@ -9085,6 +9095,18 @@ lots:
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "une citation dont les lettres seules font 12 caractères (« git commit --allow-empty ») se compare encore sans ses signes et refuse « --allow-empty-message », comme sur main depuis L1322 ; faut-il la passer aussi à l'égalité de mots entiers ? Recommandation : oui, dans un lot à part avec mesure sur les contrats commités, car une recopie qui ne change qu'une virgule ne serait alors plus vue." }
+  - id: L1353
+    title: "Lot à part de l'arbitrage de L1329 (.cadence/revues/cadence-L1329.md) : reprendre les 1 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
+    status: todo
+    estimate: 0.3
+    created: 2026-12-31
+    notes:
+      - { date: 2026-12-31, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1329.md" }
+  - id: L1354
+    title: "Une publication ne joue la suite entière qu'une fois, sur GitHub : ni la répétition locale ni la porte ne la rejouent (D-154)"
+    status: todo
+    estimate: 0.5
+    created: 2026-12-31
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

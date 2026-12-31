@@ -41,3 +41,4 @@
 - `comparer()` retourne toujours les hausses de longueur dans `pires`. Seul le jugement de `appliquer()` les retire des refus. (L1308, 2026-12-30)
 - les tests de v2 se lancent depuis la racine (`npx vitest run v2/test/x.test.ts`) ; avec `--root v2`, le paquet jetable de `test/global-setup.ts` manque et 5 tests rougissent à tort. (L1250, 2026-12-30)
 - Sur main, le module run consomme déjà ses 2 167 lignes autorisées. L1307 ajoute dix lignes nettes à ce module. (L1307, 2026-12-31)
+- `clos` conserve l’ancien `etat` du run. Chaque lecteur doit vérifier la clôture avant de proposer une reprise. (L1138, 2026-12-31)

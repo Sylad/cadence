@@ -47,6 +47,11 @@ const CHAMPS: Array<[string, string]> = [
   ['role=combobox', `<div role="combobox">${TEMOIN}</div>`],
 ];
 
+// Toujours joué : un fichier entièrement sauté ne s'inscrit pas au journal L1003 et refuse la publication (31-12, trois fois : HOME vide, sans Chromium).
+it('L1314 — la page de base reçoit le contenu du cas, sans navigateur', () => {
+  expect(dialogue('<p>cas</p>')).toContain('<p>Dialogue mauvais</p><p>cas</p>');
+});
+
 describe.skipIf(!lance)('L1314 — une saisie n\'entre pas dans le rapport d\'un clic (navigateur réel)', () => {
   it.each(CHAMPS)('nom d\'un dialogue qui contient un champ rempli : %s', async (_cas, champ) => {
     const r = await sonderHtml(dialogue(champ));

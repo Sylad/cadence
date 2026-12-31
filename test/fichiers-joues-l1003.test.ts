@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { JOURNAL_ENV, comparer, lireJournal, noterFichierJoue, suiteComplete } from './fichiers-joues.js';
@@ -118,4 +118,13 @@ export default function setup(project) {
     expect(r.code, r.sortie).toBe(0);
     expect(r.sortie).not.toContain('(L1003)');
   }, 150_000);
+
+  it('R7 — aucun fichier n\'est entièrement conditionnel : sans navigateur il serait sauté en entier, donc « non joué » (31-12, L1314)', () => {
+    const fichiers = ['test', 'v2/test'].flatMap((d) => readdirSync(join(REPO, d)).filter((f) => f.endsWith('.test.ts')).map((f) => `${d}/${f}`));
+    const sautes = fichiers.filter((f) => {
+      const t = readFileSync(join(REPO, f), 'utf8');
+      return /^(describe|it|test)\.(skipIf|runIf)\(/m.test(t) && !/^(describe|it|test)(\.each\(.*|\.concurrent|\.sequential)?\(/m.test(t);
+    });
+    expect(sautes).toEqual([]);
+  });
 });

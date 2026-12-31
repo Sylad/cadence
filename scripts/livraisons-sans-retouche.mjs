@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { gitSpawnSync } from './git-tampon.mjs';
 import { depotPrincipal, lecteurPrincipal } from './runs-du-lot.mjs';
-import { lotsDuRun } from './fournee-run.mjs';
+import { lotsJoues } from './fournee-run.mjs';
 
 export const JOURS = 30;
 /** Deux commits du lot intégrés à moins de 5 min d'écart appartiennent à la même intégration (un run rebase et intègre ses commits d'un bloc). */
@@ -118,7 +118,7 @@ export function lireRuns(dossier, repo) {
  * une revue « orchestré (vague …) » dit la vague v1 ; sinon « autre » (lead, session à la main).
  */
 export function modeDuLot(lot, runs) {
-  const siens = runs.filter((e) => lotsDuRun(e).includes(lot.id)).sort((a, b) => String(a.debut ?? a.id ?? '').localeCompare(String(b.debut ?? b.id ?? '')));
+  const siens = runs.filter((e) => lotsJoues(e).includes(lot.id)).sort((a, b) => String(a.debut ?? a.id ?? '').localeCompare(String(b.debut ?? b.id ?? '')));
   const run = siens.find((e) => e.etat === 'integre') ?? siens[0];
   if (run?.mode === 'leger' || run?.mode === 'complet') return `run-${run.mode}`;
   const textes = [lot.review?.verdict, ...(lot.notes ?? []).map((n) => n?.text)].map((x) => String(x ?? ''));

@@ -204,6 +204,8 @@ export type RunEtat = {
   lot: string | null
   /** L1346 : tous les lots d'une fournée, porteur en premier ; absent d'un run d'un seul lot. */
   lots?: string[]
+  /** L1346 : les lots de la fournée restés sans commit, notés à la fin du run ; absent sinon. */
+  lots_sans_commit?: string[]
   etat: string
   live: boolean
   role: string | null

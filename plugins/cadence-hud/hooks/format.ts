@@ -382,9 +382,18 @@ const cites = (label: string, word: string): boolean =>
  * L802 (D-30) : une session du lead échue tourne-t-elle encore ? Un hold ne porte aucun processus ; la bande ne peut le dire vivant que s'il nomme
  * ce qu'elle voit vivre : un sous-agent de cette session qui travaille (même nom, ou nom qui cite l'étiquette) ou un run vivant (son id ou son lot cité).
  */
-export const holdAlive = (hold: LeadHold, agentNames: readonly string[], runs: readonly Pick<ShownRun, 'id' | 'lot' | 'lots' | 'role'>[]): boolean =>
+export const holdAlive = (hold: LeadHold, agentNames: readonly string[], runs: readonly Pick<ShownRun, 'id' | 'repo' | 'lot' | 'lots' | 'role'>[]): boolean =>
   agentNames.some(n => n === hold.label || cites(n, hold.label)) ||
-  runs.some(r => isRunLive(r) && (cites(hold.label, r.id) || (r.lots ?? (r.lot === null ? [] : [r.lot])).some(l => cites(hold.label, l))))
+  runs.some(r => isRunLive(r) && (cites(hold.label, r.id) || (r.lot !== null && cites(hold.label, r.lot)) || nommePassager(hold.label, r)))
+
+/**
+ * L1346 : un passager ne tient la réservation que si elle nomme aussi le dépôt du run, ou finit par le lot sans « projet: » :
+ * « revue-L304-autre » et « autre:L304 » sont le L304 d'un autre projet.
+ */
+const nommePassager = (label: string, r: Pick<ShownRun, 'repo' | 'lot' | 'lots'>): boolean => {
+  const depot = r.repo.split('/').filter(Boolean).pop() ?? ''
+  return (r.lots ?? []).some(l => l !== r.lot && cites(label, l) && (cites(label, depot) || (label.endsWith(l) && !label.includes(':'))))
+}
 
 /**
  * Une session du lead échue que rien de vivant ne porte (L802, D-30) : ce n'est plus du travail, c'est une réservation oubliée. Grise, sous l'historique :

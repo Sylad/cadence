@@ -82,6 +82,7 @@ for d in dirs:
         runs.append({
             'id': st['id'], 'repo': str(st.get('depot') or st.get('repo') or ''), 'lot': st['lot'] if isinstance(st.get('lot'), str) else None,
             'lots': st['lots'] if isinstance(st.get('lots'), list) else None,
+            'lots_sans_commit': st['lots_sans_commit'] if isinstance(st.get('lots_sans_commit'), list) else None,
             'etat': etat, 'live': live, 'role': lock.get('role') if live else None,
             'debut': st.get('debut') if isinstance(st.get('debut'), str) else None,
             'modele': st.get('modele') if isinstance(st.get('modele'), str) else None,
@@ -114,9 +115,12 @@ const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v)
 const isRunRecord = (r: unknown): r is Record<string, unknown> & { id: string; etat: string; vu: string } =>
   typeof r === 'object' && r !== null && ['id', 'etat', 'vu'].every(k => typeof (r as Record<string, unknown>)[k] === 'string')
 
+/** L1346 : les passagers d'une fournée restés sans commit, tels que l'état les dit ; rien sinon. */
+const sansCommitOf = (v: unknown): { lots_sans_commit?: string[] } => (Array.isArray(v) ? { lots_sans_commit: v.filter((l): l is string => typeof l === 'string') } : {})
+
 /** Un état lu, chaque champ mal formé ramené à son défaut. */
 const toRun = (x: Record<string, unknown> & { id: string; etat: string; vu: string }): RunEtat => ({
-  id: x.id, repo: str(x.repo) ?? '', lot: str(x.lot), ...lotsOf(x.lots), etat: x.etat, live: x.live === true, role: str(x.role), debut: str(x.debut), modele: str(x.modele),
+  id: x.id, repo: str(x.repo) ?? '', lot: str(x.lot), ...lotsOf(x.lots), ...sansCommitOf(x.lots_sans_commit), etat: x.etat, live: x.live === true, role: str(x.role), debut: str(x.debut), modele: str(x.modele),
   cout: num(x.cout), integre: str(x.integre), portes: Array.isArray(x.portes) ? x.portes.map(p => p === true) : [], correction: x.correction === true,
   visible: typeof x.visible === 'boolean' ? x.visible : null, question: str(x.question), detail: str(x.detail) ?? '', reprise: str(x.reprise), vu: x.vu,
 })
@@ -166,6 +170,15 @@ export type LotVivant = { project: string; lot: string; runs: RunEtat[]; plan?: 
 
 const byStart = (a: RunEtat, b: RunEtat): number => (a.debut ?? a.vu).localeCompare(b.debut ?? b.vu)
 
+/** Les états d'un run qui n'est pas fini (« interrompu » : un « en-cours » sans processus, qui se reprend). */
+const REPRENABLES = new Set(['en-cours', 'interrompu', 'attente', 'quota'])
+
+/** Les lots qu'un run a joués (la règle de `lotsJoues`, scripts/fournee-run.mjs) : le porteur et les passagers, sauf ceux qu'un run fini a laissés sans commit. */
+const lotsJoues = (r: RunEtat): (string | null)[] => {
+  const sans = REPRENABLES.has(r.etat) ? [] : r.lots_sans_commit ?? []
+  return (r.lots ?? [r.lot]).filter(l => l === r.lot || !sans.includes(l!))
+}
+
 /**
  * Les lots vivants, les runs joués d'abord puis le plus récent : les runs du même projet (dossier du dépôt) et du même lot, rapprochés du plan quand le tour le connaît.
  * Sortent : un lot livré (il passe dans « Livré aujourd'hui »), un lot clos d'un projet qui ne livre pas (`delivering` connu), un lot que le plan ne tient plus ouvert
@@ -174,7 +187,7 @@ const byStart = (a: RunEtat, b: RunEtat): number => (a.debut ?? a.vu).localeComp
 export const lotsVivants = (runs: readonly RunEtat[], board: LotsBoard | null, delivering: ReadonlySet<string> | null): LotVivant[] => {
   const groups = new Map<string, RunEtat[]>()
   for (const r of runs.filter(x => x.lot)) {
-    for (const lot of r.lots ?? [r.lot]) {
+    for (const lot of lotsJoues(r)) {
       const key = `${projectOf(r.repo)}\u0000${lot}`
       groups.set(key, [...(groups.get(key) ?? []), r])
     }
@@ -368,12 +381,14 @@ const fondOf = (fond: CadenceBoard['fond'] | undefined): CadenceView['fond'] => 
   }
 }
 
-/** La vue d'un lot vivant : coût de tous ses runs, temps depuis le premier, chaîne et attente. */
+/** La vue d'un lot vivant : coût de ses runs, temps depuis le premier, chaîne et attente. Le coût d'une fournée est au porteur seul (L1346). */
 const lotView = (v: LotVivant, chain: ChainStage[], now: number): LotView => {
   const first = v.runs[0]!
   const start = Date.parse(first.debut ?? first.vu)
   const duration = Number.isFinite(start) ? duree(now - start) : ''
-  return { project: v.project, lot: v.lot, cost: dollars(v.runs.reduce((n, r) => n + r.cout, 0)), duration, chain, attente: attenteOf(v, chain, now) }
+  const siens = v.runs.filter(r => r.lot === v.lot)
+  const cost = siens.length ? dollars(siens.reduce((n, r) => n + r.cout, 0)) : `compté sur ${lastOf(v).lot}`
+  return { project: v.project, lot: v.lot, cost, duration, chain, attente: attenteOf(v, chain, now) }
 }
 
 type Chained = { v: LotVivant; chain: ChainStage[] }
@@ -381,14 +396,22 @@ const lastOf = (v: LotVivant): RunEtat => v.runs.at(-1)!
 
 type Boards = { leadUx: 'human' | 'lead'; board: CadenceBoard | null; tour: LotsBoard | null }
 
+/** Une seule chaîne par run (L1346) : la question ou la décision d'une fournée se dit une fois, au porteur s'il est encore là. */
+const uneParRun = (chains: readonly Chained[]): Chained[] => {
+  const parRun = new Map<string, Chained>()
+  for (const c of chains) {
+    const r = lastOf(c.v), key = `${c.v.project}\u0000${r.id}`
+    if (!parRun.has(key) || r.lot === c.v.lot) parRun.set(key, c)
+  }
+  return [...parRun.values()]
+}
+
 /** « À toi » : les questions (sauf périmées) et les runs rendus des lots vivants, les verdicts UX qui attendent la personne, les livraisons en échec,
  * les lots à décider. */
 const aToiInputOf = (chains: readonly Chained[], { leadUx, board, tour }: Boards, now: number): AToiInput => ({
-  questions: chains
-    .filter(({ v }) => lastOf(v).etat === 'attente' && !questionPerimee(v, now))
+  questions: uneParRun(chains.filter(({ v }) => lastOf(v).etat === 'attente' && !questionPerimee(v, now)))
     .map(({ v }) => ({ project: v.project, lot: v.lot, run: lastOf(v).id, question: lastOf(v).question, since: lastOf(v).vu })),
-  rendus: chains
-    .filter(({ v, chain }) => lastOf(v).etat !== 'attente' && !lastOf(v).live && chain.slice(0, 2).some(s => s.state === 'red'))
+  rendus: uneParRun(chains.filter(({ v, chain }) => lastOf(v).etat !== 'attente' && !lastOf(v).live && chain.slice(0, 2).some(s => s.state === 'red')))
     .map(({ v }) => ({ project: v.project, lot: v.lot, run: lastOf(v).id, etat: lastOf(v).etat, detail: lastOf(v).detail, since: lastOf(v).vu })),
   ux: leadUx === 'human' ? chains.filter(({ v, chain }) => v.plan?.visible && chain[3]!.state === 'current').map(({ v }) => ({ project: v.project, lot: v.lot, since: v.runs.filter(r => r.etat === 'integre').at(-1)?.vu ?? null })) : [],
   failed: value(board?.failed) ?? [],

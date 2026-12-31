@@ -93,7 +93,9 @@ no longer count (L855: none runs, the registry stopped counting them in L853). T
 [concepts.md](concepts.md#slots-and-holds); `test/creneaux-libres-contrat-l598.test.ts` plays the band's `freeSlots` (fed by the collector) and the registry's on
 the same registry (caps, repositories, a dead process, a hold, an expired hold) and compares them (L598). A session whose
 time limit has run out stops counting in the slots but is not dropped (L278). A hold carries no process, so the band says it alive only when it names
-something it sees alive (L802): a working subagent of this session whose name is or cites the label, or a live run whose id or lot the label cites. Then the
+something it sees alive (L802): a working subagent of this session whose name is or cites the label, or a live run whose id or lot the label cites — for a further lot of a run
+(`--avec`, L1346), only when the label also names the run's repository folder, or ends with that lot and has no `project:` prefix (`revue-L304-other` and
+`other:L304` are another project's L304). Then the
 red row stays with the work in progress, `⚠ session du lead échue : correctif-B28  depuis 5 h 00 · échue depuis 2 h 10 · tourne encore`; otherwise it is a
 forgotten reservation, written grey under the history: `réservation échue, rien ne tourne : correctif-B28  échue depuis 2 h 10 · cadence lead release correctif-B28`.
 Either stays until `cadence lead release <label>` or a renewed `lead hold`. They are read from disk (`holds/` of the cadence home).
@@ -384,12 +386,13 @@ Livré aujourd'hui · 2
   lead's sessions not yet expired, `cadence lead plafond`). While an engine of lots lives, the time alone, and under it the places of the engine by machine,
   as in the band (L1329).
 - **À toi** comes first: each decision that waits for the person, framed with a hand (never the colour alone) with its project, its lot and since when.
-  A run's question (state `attente`; one of more than 48 h whose lot is closed in the plan is no longer shown, L1188), a run handed back (failure, conflict, red gate…), the UX verdict of a visible lot once its run is integrated (only
+  A run's question (state `attente`; one of more than 48 h whose lot is closed in the plan is no longer shown, L1188), a run handed back (failure, conflict, red gate…; a run that carries several lots, `--avec`, asks once, on the lot of `--lot`, L1346), the UX verdict of a visible lot once its run is integrated (only
   while `lead.ux` of the folder's `cadence.yaml` is `human`, the default), a failed delivery (the journal of `cadence deliver`, L412), a lot « à décider »
   (title or note, as the draw rule of the tour). Its buttons put a draft in the prompt box (`Verdict UX de UXW-41 (maritime) : conforme`…): nothing is sent
   or run without the person. With nothing waiting, one line: `✋ Rien ne t'attend`. The decisions of the requests registry are lot L889 (tab B).
 - **En cours**: one line per live lot — a lot that a `cadence run` of the last 7 days played (or a live one) and that the plan does not call delivered:
-  id, project, the cost of all its runs and the time since its first run; then its chain over the 6 steps **Run, Porte, Code, UX, Livraison, QA**,
+  id, project, the cost of its runs (the cost of a run that carries several lots is on the lot of `--lot`; a further lot with no run of its own reads
+  `compté sur L12`, and one that a finished run left without a commit is not a lot it played, L1346) and the time since its first run; then its chain over the 6 steps **Run, Porte, Code, UX, Livraison, QA**,
   each with an icon and a word: `✓ fait`, `⟳ en cours` on the accent background, `◌ à venir`, `▲ rouge`, `⊘ sans objet` struck through (the UX of a lot
   that is not visible, the delivery and QA of a project without a delivery journal). Under it, what it waits for, since when and the deliverable sha
   (the integrated sha of its last integrated run). The run and the gate come from the run's state; the reviews from the plan (`raf review`, `raf ux`: a

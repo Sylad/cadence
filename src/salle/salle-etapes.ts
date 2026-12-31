@@ -17,6 +17,7 @@ export interface EtatBrut {
   depot?: string;
   lot?: string;
   lots?: string[];
+  lots_sans_commit?: string[] | null;
   demande?: string;
   etat: string;
   debut: string;

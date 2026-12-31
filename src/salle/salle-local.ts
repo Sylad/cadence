@@ -8,7 +8,7 @@ import { claudeConfigDir } from '../session-claude/launch.js';
 import { projetDuRun, runDeEtat, type EtatBrut } from './salle-etapes.js';
 import { estPrincipale } from './salle-projets.js';
 import type { RunSalle } from './salle-types.js';
-import { lotsDuRun } from '../../scripts/fournee-run.mjs';
+import { lotsJoues } from '../../scripts/fournee-run.mjs';
 
 /** Un run fini ou arrêté reste dans la salle tant que son dernier signe de vie a moins de 24 h ; un run qui vole, attend ou tourne y est toujours. */
 const FENETRE_MS = 24 * 3600_000;
@@ -73,7 +73,7 @@ const doublonRetire = (e: EtatLu): boolean => e.etat === 'interrompu' && (e.clos
  */
 function relanceDe(e: EtatLu, tous: EtatLu[]): string | undefined {
   if (!e.lot) return undefined;
-  const suivants = tous.filter((x) => lotsDuRun(x).includes(e.lot!) && x.debut > e.debut && !doublonRetire(x));
+  const suivants = tous.filter((x) => lotsJoues(x).includes(e.lot!) && x.debut > e.debut && !doublonRetire(x));
   if (!suivants.length) return undefined;
   const projet = projetDuRun(e);
   return suivants.filter((x) => projetDuRun(x) === projet).map((x) => x.debut).sort().at(-1);

@@ -9093,11 +9093,14 @@ lots:
     created: 2026-12-31
   - id: L1351
     title: "Porte sur une autre machine : dépendances Python copiées inutilisables (interpréteur absent de l'hôte), refus clair, et cache rejoué quand requirements.txt ou pyproject.toml change"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "Vécu 31-12 13 h 43 : après ajout de porte.gate.install dans cadence.yaml, la porte de maritime a dit « cache utilisé (empreinte a8edeb34) » et n'a jamais joué l'installation, 2e porte rouge pour rien. Critère : l'empreinte couvre aussi la commande porte.gate.install et les fichiers de dépendances Python ; un cache rempli par copie n'est jamais réutilisé quand gate.install est déclaré. src/porte/remote-gate.ts:333-436" }
+    review: { date: 2026-12-31, verdict: "conforme : revue auto 4ff6cef256308bffd2c1376aeb5b7515f697b876 (.cadence/revues/cadence-L1351.md), reporté sur main 45835bf40", commit: 45835bf40ad78ac956e0796743b1bd6d33414829, time: "17:29", instant: "2026-12-31T16:29:14.774Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1352
     title: "Lot à part de l'arbitrage de L1334 (.cadence/decisions/cadence-L1334.txt) : une citation dont les lettres seules font 12 caractères (« git commit --allow-empty ») se compare encore sans ses signes et refuse « --allow-empty-message », comme sur main depuis L1322 ; faut-il la passer aussi à l'éga"
     status: todo

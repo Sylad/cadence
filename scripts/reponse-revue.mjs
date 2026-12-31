@@ -2,11 +2,11 @@
 // écrit le lot corrige, dans son worktree, au lieu d'une session neuve qui relit tout (relevé du 30-12 : 55 lancements sur 94 refaisaient un lot déjà lancé).
 // Ici : les pièces de la reprise, leur copie à côté du worktree, le texte envoyé à la session, et le refus quand la session ou le worktree n'existe plus.
 // JavaScript sans dépendance, comme scripts/reponse-fond.mjs : le budget de lignes de v2/src (R29) garde la colle seule.
-import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import { figuresCitees } from './figures.mjs';
+import { gitSpawnSync } from './git-tampon.mjs';
 import { lecture } from './pieces-run.mjs';
 
 /** Le code de sortie d'une reprise impossible (session ou worktree disparu) : ni 1 (refus, échec), ni 2 (usage). Un script y lit « lancer un run neuf ». */
@@ -43,7 +43,7 @@ export function sessionAbsente(e, env) {
 /** La branche du run tant qu'elle porte un travail qu'un run neuf n'aurait pas ; null quand git la dit retirée ou déjà là. Un dépôt illisible la garde. */
 function brancheDue(e) {
   if (!e.branche) return null;
-  const r = spawnSync('git', ['for-each-ref', '--no-merged=HEAD', `refs/heads/${e.branche}`], { cwd: e.repo, encoding: 'utf8' });
+  const r = gitSpawnSync(['for-each-ref', '--no-merged=HEAD', `refs/heads/${e.branche}`], { cwd: e.repo, encoding: 'utf8' });
   return r.status === 0 && !r.stdout.trim() ? null : e.branche;
 }
 

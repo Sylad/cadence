@@ -45,7 +45,7 @@ describe('contrat privé : une citation courte à tirets (L1334)', () => {
     return ecartsPrives({ lot: 'L1', empreinte: 'x', points: [{ n: 1, source: 'demande', rendu }] }, { ...c, commis }).length > 0;
   }
 
-  it('au contrôle de fin : la citation est refusée quelle que soit sa mise en forme, pas ses mots seuls ni un mot qui la prolonge', () => {
+  it('au contrôle de fin : la citation est refusée en code en ligne ou en gras, pas ses mots seuls ni un mot qui la prolonge', () => {
     for (const r of [`après ${CITATION} sur main`, 'après `git am --3way`, rien', 'après `git am` **--3way**', 'Git  am --3WAY.']) expect(refuse(CITATION, r), r).toBe(true);
     for (const r of ['après git am sur main', 'git am, puis 3way', 'git am --3ways', 'legit am --3way']) expect(refuse(CITATION, r), r).toBe(false);
     expect(refuse('`git am` --3way', 'après git am --3way')).toBe(true);
@@ -149,6 +149,39 @@ describe('contrat privé : un mot plus long que la citation n\'est pas la citati
     expect(converti('git log -1 --', 'Essai limité à git log -1 -- README.md')).toBe(1);
     expect(converti('git log -1 --', 'Essai limité à git log -1 --oneline')).toBe(0);
     expect(converti('git log -1 —', 'Essai limité à git log -1 README.md')).toBe(0); // 10 caractères sans le tiret de phrase : un tour de phrase
+  });
+
+  // Relecture de la passe (sous-agent neuf, commandes vues rouges au sha 6f6fdb166f) : quatre défauts de l'égalité de mots telle qu'écrite d'abord.
+  it('relecture 1 : une ponctuation entre deux mots de la citation les sépare (« git log ; --all non passé » ne recopie pas `git log --all`)', () => {
+    const joue = (citation: string, raison: string) => ecarts(`Tester ${citation}`, citation, { fait: false, raison });
+    for (const r of ['Lancé git log ; --all non passé', 'git log (--all exclu) seulement', 'J\'ai lancé git log. --all n\'a pas servi', 'git log, --all', 'git log — --all', 'git log : --all'])
+      expect(joue('git log --all', r), r).toEqual([]);
+    expect(joue('git am --3way', 'J\'ai lancé git am. --3way n\'a pas servi')).toEqual([]);
+    for (const r of ['(git log --all).', 'lancé : git log --all ; rien d\'autre', '— git log --all —']) expect(joue('git log --all', r), r).toEqual(REFUS);
+  });
+
+  it('relecture 2 : la ponctuation de la citation compte dans ses 12 caractères (vraies citations : L1138 point 134, L1125 point 60)', () => {
+    const lue = (lot: number, n: number) => (JSON.parse(readFileSync(`.cadence/contrats/L${lot}.json`, 'utf8')).points as { n: number; citation: string }[]).find((x) => x.n === n)!.citation;
+    const converti = (citation: string, raison: string) => sansRecopies({ demande: '', points: [{ n: 1, source: 'demande', citation, rendu: { fait: false, raison } }] } as never).retires;
+    expect([lue(1138, 134), lue(1125, 60)]).toEqual(['golden (aide)', 'uses:\n  - banc']);
+    for (const c of [lue(1138, 134), lue(1125, 60), 'RELECTURE : 2']) expect(converti(c, `Fait pour ${c} seulement`), c).toBe(1);
+    expect(converti('golden (aide)', 'Fait pour golden et aide seulement')).toBe(0);
+    expect(converti('golden (aid)', 'Fait pour golden (aid) seulement')).toBe(0); // 11 : `golden (aid`, la parenthèse qui ferme est un bord
+    expect(converti('(--no-verify).', 'joué avec (--no-verify).')).toBe(0); // 11 sans sa ponctuation de bord
+  });
+
+  it('relecture 3 : la citation en italique, dans `$(…)` ou dans une cellule de tableau est vue ; collée à un autre mot par un signe, non (assumé)', () => {
+    const converti = (citation: string, raison: string) => sansRecopies({ demande: '', points: [{ n: 1, source: 'demande', citation, rendu: { fait: false, raison } }] } as never).retires;
+    for (const r of ['patch appliqué par $(git am --3way) dans le script', 'appliqué avec _git am --3way_ puis rien', '| commande | git am --3way|', '|git am --3way|', '***git am --3way***'])
+      expect(converti('git am --3way', r), r).toBe(1);
+    expect(converti('--prefix=app_v2', 'joué avec _--prefix=app_v2_')).toBe(1); // le tiret bas dans le mot reste
+    expect(converti('--prefix=app', 'joué avec --prefix=app_v2')).toBe(0);
+    expect(converti('HEAD~3..HEAD', 'diff joué avec plage=HEAD~3..HEAD')).toBe(0); // collée par « = » : un autre mot, comme « --color-moved=zebra »
+  });
+
+  it('relecture 4 : la citation dont les lettres seules font 12 caractères se compare sans ses signes, comme avant le lot (limite gardée, dite dans le code)', () => {
+    expect(ecarts('Tester git commit --allow-empty', 'git commit --allow-empty', { fait: false, raison: 'Seul git commit --allow-empty-message a été testé' })).toEqual(REFUS);
+    expect(readFileSync('scripts/contrat-prive.mjs', 'utf8')).not.toContain('jamais un mot qui commence ou finit comme un autre');
   });
 
   it('un champ ajouté à une version passée du contrat, texte sur plusieurs lignes : la citation en fin de ligne est vue', () => {

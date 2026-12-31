@@ -8321,6 +8321,8 @@ lots:
     status: todo
     estimate: 0.5
     created: 2026-12-19
+    notes:
+      - { date: 2026-12-31, text: "Absorbe L1338 (clé porte.gate.overflow sans effet) : une seule relecture pour les deux retraits." }
   - id: L1264
     title: "Publication 3.3.0 rouge dans son environnement (quatre tests, 19-12) : sous-lots (L1167/t1) non reconnus par le test du CHANGELOG, « WCAG 3.3.1 » masqué comme la version du paquet, test Wayland sans navigateur sous HOME vide, test du modèle git sous GIT_CONFIG_GLOBAL — chacun vert dans l'environnement de release et dans celui du poste"
     status: done
@@ -8899,15 +8901,32 @@ lots:
     status: todo
     estimate: 0.3
     created: 2026-12-31
+    notes:
+      - { date: 2026-12-31, text: "Piste : vitesse-cdp.mjs:18 observe bien le LCP mais son catch vide cache toute erreur." }
   - id: L1337
     title: "cadence suivant et lead tour : 57 s sur 16 projets (30 s pour un plan de 804 lots, 23 s pour le plan de cadence), 39 s de temps système ; viser moins de 5 s"
     status: todo
     estimate: 0.5
     created: 2026-12-31
+    notes:
+      - { date: 2026-12-31, text: "Cause mesurée le 31-12 : suivant.ts:187, 231 et 309 appellent leadTourEntries (38,5 s sur 54), dont audit de dérive 15,2 s et avis de revue 13,2 s que suivant ne lit pas ; option qui les saute ; reste prochainLot, 13,7 s." }
   - id: L1338
     title: "remote-gate : porte.gate.overflow sans effet depuis 3.0.0, clé et page à retirer"
-    status: todo
+    status: dropped
     estimate: 0.1
+    created: 2026-12-31
+    finished: 2026-12-31
+    notes:
+      - { date: 2026-12-31, text: "abandonné : fusionné dans L1263" }
+  - id: L1339
+    title: "Une publication se voit dès sa porte : la salle, le tour et le bandeau disent « publication 3.x : porte en cours depuis N min », pas seulement pendant cadence release (D-49, rouverte)"
+    status: todo
+    estimate: 0.5
+    created: 2026-12-31
+  - id: L1340
+    title: "Les tests n'écrivent jamais dans le vrai ~/.cadence : 36 999 marques de publication laissées par la suite (146 Mo), nettoyées le 31-12 ; CADENCE_HOME temporaire obligatoire, test rouge sinon"
+    status: todo
+    estimate: 0.3
     created: 2026-12-31
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }

@@ -9049,7 +9049,7 @@ lots:
     every: 30
     created: 2026-12-31
     notes:
-      - { date: 2026-12-31, text: "majeures proposées à part (relevé du 31-12, L1344), un lot chacune, à ouvrir par le lead : eslint 10 (typescript-eslint 8 et sonarjs 4 l'acceptent) ; vitest 5 (accepte vite 7 et Node >=22.12) ; vite 8 avec vite-node 6 (qui l'exige ; vitest 4 l'accepte) ; knip 6 et jscpd 5 (outils du cliquet : base à remesurer) ; typescript 7 à attendre : typescript-eslint et sonarjs s'arrêtent avant 6.1 ; @types/node 26 à ne pas prendre tant que engines dit Node >=22.18. Encore à monter dans leur plage après 7 jours : typescript-eslint 8.79.0 et jscpd 4.3.1 (le 04-01)." }
+      - { date: 2026-12-31, text: "majeures (relevé du 31-12, L1344), un lot chacune : eslint 10 ; vitest 5 (accepte vite 7 ; Node ^22.12.0 || ^24.0.0 || >=26.0.0, ni 23 ni 25) ; vite 8 avec vite-node 6 ; knip 6 ; jscpd 5 ; typescript 6.0.3, acceptée par les plages des outils en place (compilation non essayée) ; typescript 7 à attendre (typescript-eslint et sonarjs : <6.1) ; @types/node 24, 25 et 26 à ne pas prendre tant que engines dit Node >=22.18. knip et jscpd sont des outils du cliquet : base à remesurer. Encore à monter dans leur plage après 7 jours : typescript-eslint 8.79.0 et jscpd 4.3.1 (le 04-01)." }
   - id: L1344
     title: "Lot à part de l'arbitrage de L746 (.cadence/revues/cadence-L746.md) : reprendre les 1 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
     status: todo

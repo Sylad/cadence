@@ -1,5 +1,4 @@
 # Connaissances du projet
-- Une porte verte de `cadence run` ne reprend au journal que les préfixes de `A_RELIRE` dans `scripts/analyse.mjs:489`. (L1308, 2026-12-31)
 - `budget-geste-nominal-l1268.test.ts` rejoue tout `budget.test.ts` avec un budget, une version ou un plan avancés ; un cas ajouté à ce dernier doit rester vrai après une publication. (L1312, 2026-12-31)
 - Git partage la copie privée des contrats entre les worktrees du même clone via `--git-common-dir`. (L1322, 2026-12-31)
 - un `TMPDIR` sous le dépôt fait reconnaître le dépôt parent au test « sans git » de L1307. `GIT_CEILING_DIRECTORIES="$TMPDIR"` rétablit son isolation. (L1328, 2026-12-31)
@@ -42,3 +41,4 @@
 - `nomsDuRun().entier` contient toutes les sous-tâches sœurs, même quand le run vise une seule sous-tâche. (L1342, 2026-12-31)
 - `garderLiensVivants` renvoie aussi les cibles optionnelles que `ecartsLockfile` écarte après un `npm ci` réussi. (L1355, 2026-12-31)
 - Au premier service, `checkLotsDone` examine uniquement le commit demandé, même si plusieurs commits du lot le précèdent. (L1358, 2026-12-31)
+- `readRunStates` date la fin d’un run non clos par la dernière modification du fichier d’état, même si celui-ci contient déjà `fin`. (L1304, 2026-12-31)

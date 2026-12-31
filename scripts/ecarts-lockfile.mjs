@@ -25,18 +25,19 @@ const nomDe = (cle) => cle.slice(cle.lastIndexOf('node_modules/') + 'node_module
  * au-dessus (lockfile caché du node_modules où Node le trouve). [] quand node_modules est à jour ou qu'on ne peut rien en dire (pas de
  * node_modules, pas de lockfile v2+). Aucune URL n'y est écrite avec ses identifiants (sansSecrets). Revue r2 : chaque dépendance directe et
  * chaque lien de premier niveau du verrou sont relus sur le disque, lien compris (ecartDisque) : le lockfile caché peut dire en place un lien
- * supprimé, et un sous-projet sans node_modules n'a que le disque.
+ * supprimé, et un sous-projet sans node_modules n'a que le disque. L1200, `apresCi` : npm ci vient de réussir dans ce dossier (marquerSautes).
  */
-export function ecartsLockfile(dossier) {
+export function ecartsLockfile(dossier, { apresCi = false } = {}) {
   const verrou = lireJson(join(dossier, 'package-lock.json'));
   if (!verrou?.packages) return [];
+  if (apresCi) marquerSautes(verrou.packages);
   const caches = new Map();
   if (!existsSync(join(dossier, 'node_modules'))) return ecartsResolus(dossier, verrou, caches);
   const ecarts = ecartsDuCache(verrou, lireJson(join(dossier, 'node_modules', '.package-lock.json')));
   for (const nom of new Set([...directes(verrou), ...liens(verrou)])) {
     const cle = `node_modules/${nom}`, voulu = verrou.packages[cle];
     if (!voulu || ecarts.has(cle)) continue;
-    const e = ecartDisque(dossier, verrou, cle, voulu, installeDirect(dossier, nom, caches));
+    const e = ecartDisque(dossier, cle, voulu, installeDirect(dossier, nom, caches));
     if (e) ecarts.set(cle, e);
   }
   return [...ecarts.values()];
@@ -50,7 +51,7 @@ function ecartsDuCache(verrou, cache) {
   const ecarts = new Map();
   if (!cache?.packages) return ecarts;
   for (const [cle, voulu] of Object.entries(verrou.packages)) {
-    const e = voulu.link ? ecartLien(verrou, cle, voulu, cache.packages[cle]) : ecart(cle, voulu, cache.packages[cle]);
+    const e = voulu.link ? ecartLien(cle, voulu, cache.packages[cle]) : ecart(cle, voulu, cache.packages[cle]);
     if (e) ecarts.set(cle, e);
   }
   for (const [cle, installe] of Object.entries(cache.packages)) {
@@ -61,16 +62,20 @@ function ecartsDuCache(verrou, cache) {
 }
 
 /**
- * L1200 : npm ci peut-il réussir sans poser ce lien du verrou (autre système, script d'installation en échec, omit=optional) ? Il n'écrit `optional`
- * que sur l'entrée de la cible (`resolved`), jamais sur celle du lien. `devOptional` ne compte pas : une dépendance de dev obligatoire le porte aussi.
+ * L1200 : npm ci vient de réussir depuis ce verrou : un lien qu'il n'a pas posé et dont la cible est `optional` (autre système, script d'installation en
+ * échec, omit=optional) est sauté, pas absent. npm n'écrit `optional` que sur l'entrée de la cible (`resolved`), jamais sur celle du lien ;
+ * `devOptional` ne compte pas : une dépendance de dev obligatoire le porte aussi. Avant ce npm ci, rien ne distingue ce lien d'un lien à poser (verrou
+ * récupéré, lien supprimé, script corrigé) : son absence reste un écart, qui fait jouer npm ci (revue).
  */
-const facultatif = (verrou, lien) => Boolean(verrou.packages[lien.resolved]?.optional);
+function marquerSautes(packages) {
+  for (const p of Object.values(packages)) if (p.link) p.saute = Boolean(packages[p.resolved]?.optional);
+}
 
 /** Revue L1105 : l'écart d'un lien du verrou (workspace, dépendance file:) à ce que dit le lockfile caché ; null s'il pointe au même endroit. */
-function ecartLien(verrou, cle, voulu, installe) {
+function ecartLien(cle, voulu, installe) {
   if (!cle.includes('node_modules/')) return null;
   const nom = nomDe(cle), cible = voulu.resolved ?? '?';
-  if (!installe) return facultatif(verrou, voulu) ? null : `${nom} absent (lien vers ${cible} au lockfile)`;
+  if (!installe) return voulu.saute ? null : `${nom} absent (lien vers ${cible} au lockfile)`;
   if (!installe.link) return `${nom} ${installe.version ?? '?'} installé, lien vers ${cible} au lockfile`;
   return installe.resolved === voulu.resolved ? null : `${nom} lien vers ${installe.resolved ?? '?'} installé, vers ${cible} au lockfile`;
 }
@@ -87,7 +92,7 @@ function ecartsResolus(dossier, verrou, caches) {
     .filter((x) => x.voulu);
   if (!lus.some((x) => x.installe)) return [];
   return lus.flatMap((x) => {
-    const e = ecartDisque(dossier, verrou, x.cle, x.voulu, x.installe);
+    const e = ecartDisque(dossier, x.cle, x.voulu, x.installe);
     return e ? [e] : [];
   });
 }
@@ -163,10 +168,10 @@ function ecart(cle, voulu, installe) {
  * Revue r2 : l'écart d'un paquet du lockfile à ce que Node trouve sur le disque (`installe`, rendu par installeDirect), lien compris : un lien du
  * verrou absent, remplacé par un vrai dossier, ou vers un autre dossier que le sien (`resolved`, relatif au dossier du verrou).
  */
-function ecartDisque(dossier, verrou, cle, voulu, installe) {
+function ecartDisque(dossier, cle, voulu, installe) {
   if (!voulu.link) return ecart(cle, voulu, installe);
   const nom = nomDe(cle), cible = voulu.resolved ?? '?';
-  if (!installe) return facultatif(verrou, voulu) ? null : `${nom} absent (lien vers ${cible} au lockfile)`;
+  if (!installe) return voulu.saute ? null : `${nom} absent (lien vers ${cible} au lockfile)`;
   if (installe.illisible) return null;
   if (!installe.link) return `${nom} ${installe.version ?? '?'} installé, lien vers ${cible} au lockfile`;
   if (!voulu.resolved) return null;

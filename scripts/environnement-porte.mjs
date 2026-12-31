@@ -182,9 +182,10 @@ const RELANCER = 'puis relancer la porte depuis un shell où « node --version �
 // `arbre` : le dossier qui fournit les dépendances de `racine` et que nomment les remises à niveau — l'arbre principal quand la porte
 // joue dans une copie jetable, retirée à la fin de la porte (src/verify/verify-gate.ts) ; `racine` elle-même sinon. `reference` (L963) : la référence
 // git du lot (cible du run, origin/main) ; un package-lock.json changé contre elle demande node_modules installé depuis lui (scripts/verrou-lot.mjs).
-export function environnementPerime(racine, env = process.env, node, { arbre = racine, reference } = {}) {
+// `installes` (L1200) : les dossiers où npm ci vient de réussir, les seuls où une dépendance file: optionnelle non posée est dite sautée.
+export function environnementPerime(racine, env = process.env, node, { arbre = racine, reference, installes } = {}) {
   const dirs = dossiers(racine);
-  return [...perimesLockfile(racine, dirs, arbre, reference), ...perimesNode(racine, dirs, env, node, arbre)];
+  return [...perimesLockfile(racine, dirs, arbre, reference, installes), ...perimesNode(racine, dirs, env, node, arbre)];
 }
 
 const nomRelatif = (racine, d) => relative(racine, d) || '.';
@@ -213,12 +214,12 @@ function remiseLockfile(racine, arbre, d) {
 }
 
 /** (a) Les dossiers dont node_modules est en retard sur package-lock.json, ou n'en vient pas alors que le lot l'a changé (`reference`, L963). */
-function perimesLockfile(racine, dirs, arbre, reference) {
+function perimesLockfile(racine, dirs, arbre, reference, installes) {
   const problemes = [];
   for (const d of dirs.filter((x) => existsSync(join(x, 'package-lock.json')))) {
     // Revue L963 : le verrou changé se lit aussi quand il y a des écarts (un lot qui monte une dépendance sans npm install) ; sinon un refus
     // de npm ci y passait pour un environnement périmé, rendu au lead
-    const e = ecartsLockfile(d), nom = nomRelatif(racine, d), ref = verrouChange(racine, d, reference);
+    const e = ecartsLockfile(d, { apresCi: installes?.has(d) }), nom = nomRelatif(racine, d), ref = verrouChange(racine, d, reference);
     if (ref && !e.length) problemes.push(perimeVerrou(racine, arbre, d, ref));
     else if (!e.length && verrouDeLInstallation(d, dansArbre(racine, arbre, d))) problemes.push(perimeCopie(racine, arbre, d));
     if (!e.length) continue;
@@ -476,7 +477,8 @@ const pourquoiNpmCi = (p, nom) => [p.ecarts ? `${nom}/node_modules en retard sur
  * L'environnement de la porte, remis à niveau d'abord : `npm ci` joué dans chaque dossier dont node_modules est en retard sur package-lock.json, puis
  * l'environnement relu. Rend { problemes, remis, lignes } : `problemes`, ce qui reste périmé (rendu comme avant par lignesPerime), avec, si un npm ci a
  * échoué, sa cause (code et fin de sortie) en tête ; `remis`, les npm ci réussis ({ dossier, ecarts, ms }) ; `lignes`, ce que la porte en dit, préfixé par
- * `qui`, avec le temps ajouté, chacune passée aussi à `out` quand il est donné. Un dossier à jour ne voit jamais npm ci. `env`, `node`, `arbre` : comme
+ * `qui`, avec le temps ajouté, chacune passée aussi à `out` quand il est donné. Un dossier à jour ne voit jamais npm ci ; L1200 : une dépendance file:
+ * optionnelle absente le fait jouer à chaque passage, et n'est plus un écart à la relecture s'il a réussi sans la poser. `env`, `node`, `arbre` : comme
  * environnementPerime ; `lancer` (tests) remplace `npmCi` ; `par` : qui joue npm ci, dit dans la cause d'un échec
  * (« la porte » par défaut, « le lancement du run ») ; `nodeDAbord` (lancement et reprise d'un run) : un Node refusé rend sans jouer aucun npm ci, et un
  * Ctrl-C pendant npm ci l'arrête sans tuer le run (L1061) : sa cause porte `interrompu`. `attenteGardeMs` (tests) : ce qu'on attend d'un garde
@@ -507,7 +509,7 @@ export function remettreANiveau(a) {
   }
   const total = remis.reduce((a, m) => a + m.ms, 0);
   if (remis.length > 1) dire(`${qui} : remise à niveau, temps ajouté à la porte : ${secondes(total)}`);
-  return { problemes: environnementPerime(racine, env, node, o), remis, lignes };
+  return { problemes: environnementPerime(racine, env, node, { ...o, installes: new Set(remis.map((m) => m.dossier)) }), remis, lignes };
 }
 
 /** Les lignes qui disent l'environnement périmé et sa remise à niveau, préfixées par `qui` (« verify --gate abc1234 », « porte du run »). */

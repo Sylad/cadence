@@ -32,5 +32,7 @@ export function ligne(p: Pire): string;
 export function estLongueur(cle: string): boolean;
 /** Le signal « À surveiller » des hausses de longueur parmi `hausses`, vide sans hausse. */
 export function aSurveiller(hausses: Pire[]): string;
-/** Les hausses du signal d'aSurveiller dont l'en-tête est `lignes[i]`, une ligne chacune ; [] si cette ligne n'en est pas un. */
+/** Les hausses du signal d'aSurveiller dont l'en-tête est `lignes[i]`, une ligne chacune, sans celles d'un fichier que le lot ne touche pas ; [] si cette ligne n'en est pas un. */
 export function haussesDuSignal(lignes: string[], i: number): string[];
+/** Les lignes d'un détail de run, hausses de longueur à la fin. */
+export function haussesEnDernier(lignes: string[]): string[];

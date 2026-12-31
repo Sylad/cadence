@@ -9,7 +9,7 @@ import { basename, dirname, join, resolve } from 'node:path'; import { abandonne
 import { fileURLToPath } from 'node:url'; import type { VerifierConnexion } from '../../../scripts/connexion-run.mjs';
 import { parse } from 'yaml'; import { noterTueuse } from '../../../scripts/commandes-hote.mjs'; // L897 : une session tuée par sa propre commande
 import { argsClaude, creerExecuteur, libererReglages, lire, noterPasse, OUTILS_INTERDITS, type Executeur } from '../session/claude.js';
-import { ajouterSession, claudeVide } from '../session/environnement.js'; import { etapeAnalyse } from '../../../scripts/analyse.mjs'; // l'étape analyse de la porte, cliquet par outil
+import { ajouterSession, claudeVide } from '../session/environnement.js'; import { etapeAnalyse } from '../../../scripts/analyse.mjs'; import { haussesEnDernier } from '../../../scripts/qualite.mjs'; // l'étape analyse de la porte, cliquet par outil
 import { aiguiller, avecPiecesALire, piecesDuRun, BRAS_COMPLET, BRAS_LEGER, chemin, modeleRun, referencesDuDepot } from './aiguillage.js';
 import { departDuLot, depotPrincipal, noterDossierRuns, lignePasses, modeleDit, numeroCorrection, PASSE_FABLE, runsDuLot, type Passe, type Revue } from './escalade.js';
 import { champsDepart, correctionAuPlafond, rougeARepondre, type Plafond } from '../../../scripts/plafond-escalade.mjs'; import { ecrireEtat, enBref } from '../../../scripts/cause-du-run.mjs'; // plafond de coût du lot avant Fable ; L1137 : cause d'arrêt
@@ -426,10 +426,10 @@ const prets = (e: Etat, o: Opts, sujet: string) => ({ session: (pr: string) => s
 function detailIntegre(e: Etat, o: Opts): string {
   const regenere = regenerations(e, TRAILER_REGENERATION);
   // Intégré, mais une fusion écrite par la session est à relire ; de même pour une correction après porte rouge
-  return [...(e.porte_changee ? [`${e.porte_changee} — à relire : la porte qui a jugé le run est la sienne`] : []), ...(e.analyse_dite ?? []).map((l) => `${l} — à relire`), ...ligneTestsTouches(e),
+  return haussesEnDernier([...(e.porte_changee ? [`${e.porte_changee} — à relire : la porte qui a jugé le run est la sienne`] : []), ...(e.analyse_dite ?? []).map((l) => `${l} — à relire`), ...ligneTestsTouches(e),
     ...lignesRejoues(e), ...(e.cible_avancee ?? []).map((a) => cibleAvancee(e, a)), ...lignesDerives(e), ...lignesEtatsRemis(e),
     ...(e.conflits ?? []).filter((c) => c.resolu).map((c) => conflitResolu(e, c)), ...(e.unions ?? []), ...lignesReprisesApi(e, heureLocale), ...(e.corrections ?? []).filter((c) => c.verte).map(correctionFaite),
-    ...(regenere.length ? [`fichiers générés régénérés par le run avant la porte (run.regenerate, L781) : commit ${regenere.join(', ')}`] : []), ...lignesGelCommite(regenerations(e, TRAILER_GEL)), ...revueDuLot(e, o)].join('\n');
+    ...(regenere.length ? [`fichiers générés régénérés par le run avant la porte (run.regenerate, L781) : commit ${regenere.join(', ')}`] : []), ...lignesGelCommite(regenerations(e, TRAILER_GEL)), ...revueDuLot(e, o)]).join('\n');
 }
 const revueDuLot = (e: Etat, o: Opts) => (e.lot ? `${spawnSync(process.execPath, [o.raf ?? RAF, 'commits', e.lot, '--revue'], { cwd: e.repo, encoding: 'utf8', timeout: 60_000 }).stdout ?? ''}`.split('\n').filter((l) => l.startsWith('revue conseillée : ')) : []); // la mesure du tour (src/review/review-advice.ts), par raf sur le dépôt intégré
 /** run.regenerate déclarée (la consigne dit alors de ne pas régénérer) ; une clé mal formée n'est pas lue ici, la régénération la rendra. */

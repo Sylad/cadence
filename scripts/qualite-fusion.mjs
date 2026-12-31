@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lotDeConfigQuiMonte } from './lot-de-config.mjs';
 import { aSurveiller, BASELINE, estLongueur, ligne, lireBase, lireRef, mesurerLongueurs, retardSurBranche, serialiser } from './qualite.mjs';
+import { signalDit } from './signal-porte.mjs';
 
 /**
  * La base d'un lot (`lot`) fusionnée avec celle de main (`main`, la base au départ du lot : après un rebase, le sommet de main). Une clé mesure un fichier
@@ -39,7 +40,9 @@ function longueursDuLot(racine, ref, { touches, avant, fusion }) {
     const presents = [...duDepart].filter((f) => statSync(join(racine, f), { throwIfNoEntry: false })?.isFile());
     return montees(mesurerLongueurs(racine, presents), fusion);
   } catch (e) {
-    return `\nLongueurs non mesurées ici, la porte les mesure : ${e.message}${montees(avant, ref.base)}`;
+    // le message de `lancer` pour un outil tué promet un rejeu de la porte, que cette commande n'a pas : elle sort en 0
+    const cause = e.signal ? `ESLint tué par un signal (${signalDit(e.signal)})` : e.message;
+    return `\nLongueurs non mesurées ici, la porte les mesure : ${cause}${montees(avant, ref.base)}`;
   }
 }
 

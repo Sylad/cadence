@@ -144,13 +144,20 @@ export function aSurveiller(hausses) {
   const dites = haussesDites(hausses);
   return dites.length ? `\n${SURVEILLER}${dites.length}${FIN_SIGNAL}\n${dites.map(ligne).join('\n')}` : '';
 }
-/** Les hausses du signal d'aSurveiller dont l'en-tête est `lignes[i]`, chacune sur une ligne qui se lit seule (le journal de cadence run) ; [] si cette ligne n'en est pas un. */
+// la note d'une hausse que le lot n'a pas faite : la base ne suit pas une longueur qui monte, la porte de chaque lot suivant la redit
+const HORS_LOT = 'fichier que ce lot ne touche pas';
+/**
+ * Les hausses du signal d'aSurveiller dont l'en-tête est `lignes[i]`, chacune sur une ligne qui se lit seule (le journal de cadence run), sans celles
+ * notées HORS_LOT ; [] si cette ligne n'en est pas un.
+ */
 export function haussesDuSignal(lignes, i) {
   const l = lignes[i];
   if (!l.startsWith(SURVEILLER) || !l.endsWith(FIN_SIGNAL)) return [];
   const n = Number(l.slice(SURVEILLER.length, -FIN_SIGNAL.length));
-  return lignes.slice(i + 1, i + 1 + n).map((h) => `${SURVEILLER}${h.trim()}`);
+  return lignes.slice(i + 1, i + 1 + n).filter((h) => !h.endsWith(` — ${HORS_LOT}`)).map((h) => `${SURVEILLER}${h.trim()}`);
 }
+/** Les lignes d'un détail de run, hausses de longueur à la fin : la ligne de fin d'un run n'en montre que le début (v2/src/run/relais.ts). */
+export const haussesEnDernier = (lignes) => [false, true].flatMap((hausse) => lignes.filter((l) => l.startsWith(SURVEILLER) === hausse));
 
 /** La mesure à écrire dans la base : une longueur qui a monté (`hausses`) y garde sa valeur d'avant (absente si elle n'y était pas) et reste signalée tant qu'elle dépasse. */
 function sansHausseDeLongueur(mesure, base, hausses) {
@@ -174,6 +181,7 @@ function longueursMigrees(mesure, base, empire) {
 /**
  * Les hausses de longueur à signaler, quel que soit le verdict : la mesure au-dessus de la base (telle que la commande la laisse), et ce que le lot a écrit
  * dans sa base au-dessus du départ ou, pour un fichier neuf, au-dessus de sa mesure (il pourrait grossir jusque-là sans signal au lot suivant).
+ * Une hausse d'un fichier que le lot ne touche pas, et qu'il n'a pas écrite, le dit (HORS_LOT).
  */
 function haussesDeLongueur(racine, mesure, ref) {
   if (!existsSync(join(racine, BASELINE))) return [];
@@ -187,7 +195,8 @@ function haussesDeLongueur(racine, mesure, ref) {
     ...neufsAuDessus(base, courante, existe).map(({ cle, avant, apres }) => ({ cle, avant: apres, apres: avant })),
   ];
   const note = (h) => (h.apres > (courante[h.cle] ?? 0) ? `écrit dans ${BASELINE}, la mesure est ${courante[h.cle] ?? 0}` : h.note);
-  return [...ecrites.map((h) => ({ ...h, note: note(h) })), ...reelles];
+  const duLot = new Set([...(ref.touches?.() ?? reelles.map((h) => h.cle.split('|')[1])), ...ecrites.map((h) => h.cle.split('|')[1])]);
+  return [...ecrites.map((h) => ({ ...h, note: note(h) })), ...reelles.map((h) => (duLot.has(h.cle.split('|')[1]) ? h : { ...h, note: HORS_LOT }))];
 }
 // le délai d'un `git show` du contenu d'une source (R16) : un git bloqué (clone partiel) sort en code 2 au lieu d'attendre sans fin ; QUALITE_GIT_DELAI_MS le règle (tests)
 const DELAI_GIT = Number(process.env.QUALITE_GIT_DELAI_MS) || 60000;
@@ -355,10 +364,13 @@ export function perimetres(racine, eslint, jscpd) {
   };
 }
 
-/** Les longueurs (estLongueur) des seuls `fichiers` (relatifs à `racine`), par ESLint seul : la fusion de la base les dit avant la porte (L1330). Sans fichier, rien n'est lancé. */
+/** Les longueurs (estLongueur) des seuls `fichiers` (relatifs à `racine`), par ESLint seul : la fusion de la base les dit avant la porte (L1330). Sans fichier, rien n'est lancé ; un fichier illisible lève une erreur. */
 export function mesurerLongueurs(racine, fichiers) {
   if (!fichiers.length) return {};
-  return longueurs(lireEslint(JSON.parse(lancer(racine, 'eslint/bin/eslint.js', ['-f', 'json', '--', ...fichiers], [0, 1])), racine));
+  const json = JSON.parse(lancer(racine, 'eslint/bin/eslint.js', ['-f', 'json', '--', ...fichiers], [0, 1]));
+  const illisibles = json.flatMap((f) => f.messages.filter((m) => m.fatal).map((m) => `${chemin(racine, f.filePath)} (${m.message})`));
+  if (illisibles.length) throw new Error(`ESLint ne peut pas lire ${illisibles.join(', ')}`);
+  return longueurs(lireEslint(json, racine));
 }
 
 /** Joue les trois outils dans `racine` (qui porte eslint.config.mjs, knip.json et .jscpd.json) et rend la mesure à plat. */

@@ -73,7 +73,9 @@ Counts, not line numbers, are compared: moving code inside a file does not move 
 The length of a line (`cadence/max-len`) and of a file (`max-lines`) never refuses a lot (L1308, D-136): on 30-12 L1266 was handed back
 because the columns over 160 in `v2/src/run/run.ts` went from 1007 to 1011, and a variable had to be renamed to get in. A rise is added to the
 output, whatever the verdict (a refusal prints it too, above its causes: they stay in the last lines, the ones `verify --gate` shows), and does
-not change the exit code. When the gate of `cadence run` is green, each rise goes to the run's log and to the detail of its `integre` state (L1330):
+not change the exit code. When the gate of `cadence run` is green, each rise in a file the lot touches goes to
+the run's log and to the end of the detail of its `integre` state (L1330). The baseline does not follow a rise, so the gate of every later lot prints
+it again, marked « fichier que ce lot ne touche pas » when the lot leaves the file alone:
 
 ```text
 À surveiller : 1 hausse(s) de longueur (ligne ou fichier), signalée(s) sans refuser :

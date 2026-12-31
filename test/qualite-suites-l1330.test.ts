@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { lignesARelire } from '../scripts/analyse.mjs';
 import { causeDuRun, enBref } from '../scripts/cause-du-run.mjs';
-import { appliquer, aSurveiller, BASELINE, serialiser, type Mesure } from '../scripts/qualite.mjs';
+import { appliquer, aSurveiller, BASELINE, lireRef, serialiser, type Mesure } from '../scripts/qualite.mjs';
 import { direSortie } from '../src/verify/verify-gate-detail.js';
 import { separer } from './cliquet-ci.js';
 import { cleanupTempDirs, gitRepo, lancer, PAR_MESURE_QUALITE_MS, tempDir } from './helpers.js';
@@ -77,6 +77,39 @@ describe('L1330 — D2 : une hausse de longueur passée par une porte verte se r
   });
 });
 
+// Relecture du 31-12 (défaut 2) : la base ne suit pas une longueur qui monte, la porte de chaque lot suivant la redit ; elle ne va au journal que du lot qui touche le fichier.
+describe('L1330 — le journal ne reprend que les hausses du lot', () => {
+  const T = 'scripts/analyse.mjs', AUTRE = 'scripts/qualite.mjs';
+  const DEPART: Mesure = { [max(T)]: 131, [max(AUTRE)]: 358 };
+  function lot(fichiers: Record<string, string>) {
+    const dir = gitRepo();
+    const commit = (sujet: string, f: Record<string, string>) => {
+      for (const [n, c] of Object.entries(f)) { mkdirSync(dirname(join(dir, n)), { recursive: true }); writeFileSync(join(dir, n), c); }
+      execFileSync('git', ['add', '-A'], { cwd: dir }); execFileSync('git', ['commit', '-qm', sujet], { cwd: dir });
+    };
+    commit('depart', { [T]: '// 1\n', [AUTRE]: '// 1\n', [BASELINE]: serialiser(DEPART) });
+    execFileSync('git', ['checkout', '-qB', 'main'], { cwd: dir }); execFileSync('git', ['checkout', '-qb', 'lot'], { cwd: dir });
+    commit('feat(L1): lot', fichiers);
+    const r = appliquer(dir, 'verifier', { [max(T)]: 132, [max(AUTRE)]: 368 }, lireRef(dir, 'main'));
+    return { r, dit: lignesARelire(r.texte) };
+  }
+
+  it('le fichier touché est repris ; l\'autre reste signalé par la porte, avec sa raison', () => {
+    const { r, dit } = lot({ [T]: '// 2\n' });
+    expect(r.code, r.texte).toBe(0);
+    expect(r.texte).toContain('À surveiller : 2 hausse(s)');
+    expect(r.texte).toContain(`${max(AUTRE)} : 358 → 368 — fichier que ce lot ne touche pas`);
+    expect(dit).toEqual([`À surveiller : ${max(T)} : 131 → 132`]);
+    expect(lot({ 'README.md': 'doc\n' }).dit).toEqual([]);
+  });
+
+  it('une base que le lot a relevée sans toucher le fichier est son fait : reprise', () => {
+    const { r, dit } = lot({ [T]: '// 2\n', [BASELINE]: serialiser({ ...DEPART, [max(AUTRE)]: 360 }) });
+    expect(r.texte).not.toContain('ne touche pas');
+    expect(dit).toContain(`À surveiller : ${max(AUTRE)} : 358 → 368`);
+  });
+});
+
 describe('L1330 — Codex D1 : la fusion dit la hausse réelle, même sans toucher la base', () => {
   const F = 'scripts/qualite.mjs';
   /** Un fichier dont une ligne tient `n` colonnes de code au-delà de 160. */
@@ -128,6 +161,26 @@ describe('L1330 — Codex D1 : la fusion dit la hausse réelle, même sans touch
       expect(r.status, r.stderr).toBe(0);
       expect(r.stdout, JSON.stringify(fichiers)?.slice(0, 60)).not.toMatch(/À surveiller|non mesurées/);
     }
+  });
+
+  // relecture du 31-12 (défauts 3 et 4) : la fusion se taisait sur un fichier illisible, et promettait un rejeu qu'elle ne fait pas pour un ESLint tué
+  it('un fichier touché qu\'ESLint ne peut pas lire : dit, avec le fichier et la cause, code 0', { timeout: PAR_MESURE_QUALITE_MS }, async () => {
+    const d = depot();
+    d.commit('feat(L1): cassé', { [F]: `${long(368)}const (\n` });
+    const r = await d.fusion();
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toMatch(/\nLongueurs non mesurées ici, la porte les mesure : ESLint ne peut pas lire scripts\/qualite\.mjs \(Parsing error: /);
+  });
+
+  it('ESLint tué par un signal : le signal est nommé, aucun rejeu n\'est promis (la fusion sort en 0)', async () => {
+    const d = depot(false);
+    mkdirSync(join(d.dir, 'node_modules/eslint/bin'), { recursive: true });
+    writeFileSync(join(d.dir, 'node_modules/eslint/bin/eslint.js'), 'process.kill(process.pid, "SIGSEGV");\n');
+    d.commit('feat(L1): ligne allongée', { [F]: long(368) });
+    const r = await d.fusion();
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toContain('\nLongueurs non mesurées ici, la porte les mesure : ESLint tué par un signal (code 139, SIGSEGV)\n');
+    expect(r.stdout).not.toContain('rejoue');
   });
 
   it('ESLint absent : la fusion est faite et dit que les longueurs ne sont pas mesurées, avec la cause', async () => {

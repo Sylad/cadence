@@ -1,5 +1,4 @@
 # Connaissances du projet
-- `git revert` s'arrête sur un commit vide de la plage (`nothing to commit`), donc `annuler` (moteur-integration.ts) ne retire alors aucun commit du lot. (L1328, 2026-12-31)
 - `motsDe` retire les tirets des options Git avant de mesurer les citations. `git am --3way` passe ainsi de 13 à 11 caractères. (L1322, 2026-12-31)
 - Le contrat L1254 est commité avant la fixation de `e.base`. Un commit devant la cible ne prouve donc aucun travail de session. (L1138, 2026-12-31)
 - `v2/src/run/regenerer.ts` abandonne la sortie standard des régénérations réussies. Le journal dépend donc du signal émis par la porte. (L1330, 2026-12-31)
@@ -42,3 +41,4 @@
 - `test/fournee-tirage-l1346.test.ts` et `v2/test/run-fournee-l1346.test.ts` lancent le `bin/` du dépôt. Sans `dist/`, écrit par `npm run prepare` et non par `npm run build`, ils sont rouges avec « plan illisible : Node.js v… ». (L1346, 2026-12-31)
 - `npx tsx -e` qui importe `src/cli.ts` échoue (await de premier niveau dans `scripts/ecriture.mjs`) ; pour sonder un hook, importer `src/hook/claude-hook.ts` directement. (L1280, 2026-12-31)
 - 8 des 15 agents personnels installés ici ont un en-tête refusé par le parseur YAML de Cadence. (L1327, 2026-12-31)
+- `git merge-tree --write-tree` exige une base d’objets accessible en écriture. Dans la copie de revue, son échec silencieux fait refuser le véritable revert de L851. (L1361, 2026-12-31)

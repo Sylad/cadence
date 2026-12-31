@@ -9,7 +9,7 @@ import { basename, dirname, join, resolve } from 'node:path'; import { abandonne
 import { fileURLToPath } from 'node:url'; import type { VerifierConnexion } from '../../../scripts/connexion-run.mjs';
 import { noterTueuse } from '../../../scripts/commandes-hote.mjs'; // L897 : une session tuée par sa propre commande
 import { argsClaude, creerExecuteur, libererReglages, lire, noterPasse, OUTILS_INTERDITS, type Executeur } from '../session/claude.js';
-import { ajouterSession, claudeVide } from '../session/environnement.js'; import { haussesEnDernier } from '../../../scripts/qualite.mjs'; // L1330 : les longueurs avant la cause d'un refus
+import { ajouterSession, claudeVide } from '../session/environnement.js'; import { etapeAnalyse } from '../../../scripts/analyse.mjs'; import { haussesEnDernier } from '../../../scripts/qualite.mjs'; // L1330 : les longueurs avant la cause d'un refus
 import { aiguiller, avecPiecesALire, piecesDuRun, BRAS_COMPLET, BRAS_LEGER, chemin, modeleRun, referencesDuDepot } from './aiguillage.js';
 import { departDuLot, depotPrincipal, noterDossierRuns, lignePasses, modeleDit, numeroCorrection, PASSE_FABLE, runsDuLot, type Passe, type Revue } from './escalade.js';
 import { champsDepart, correctionAuPlafond, rougeARepondre, type Plafond } from '../../../scripts/plafond-escalade.mjs'; import { ecrireEtat, enBref } from '../../../scripts/cause-du-run.mjs'; // plafond de coût du lot avant Fable ; L1137 : cause d'arrêt
@@ -26,7 +26,7 @@ import { refusReponseClos } from '../../../scripts/abandon-run.mjs';
 import { environnementDuRun, demarrerOuRefuser, refusReponse, refusTenuSansSession, vuSousVerrou, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // même lecture que src/verify/verify-gate.ts, au lancement aussi
 import { commandesDeRegeneration, regenerer, retirerRegenerations, TRAILER_REGENERATION } from './regenerer.js';
 import { avecRefusCadence, commandesNommees, interditsDuRun, leverPourCadence } from '../../../scripts/commandes-du-brief.mjs'; // commandes cadence permises
-import { jouerPorte, lignesGelCommite, ligneTestsTouches, quelleSuite, sansCorrectionSurSignal, signalDe, TRAILER_GEL } from './porte-run.js'; // la porte jouée, son verdict et sa mesure
+import { jouerPorte, lignesGelCommite, ligneTestsTouches, quelleSuite, relireTestsDeLot, sansCorrectionSurSignal, signalDe, TRAILER_GEL } from './porte-run.js'; // la porte jouée, son verdict et sa mesure
 import { clePorte as cleLue } from '../../../scripts/etapes-porte.mjs'; import { cadenceYaml, etapesDeCadenceYaml } from '../../../scripts/porte-du-run.mjs'; import { arretSansRendu, avecContrat, champsContrat, contratAvantIntegration, contratDeCorrection, ecrireContrat, lireContrat, SUJET_CONTRAT, texteDuBrief, type Instantane } from '../../../scripts/contrat-run.mjs'; // mêmes étapes que verify --gate ; porte: (orchestrate: refusée)
 import { avecMesure, lignesRejoues, lignesRepli, plafondDuRun, plafondMemoireDuDepot, sessionPlafonnee, type Rejoues, type Sonde } from './rejeu.js'; // rouges rejoués seuls avant correction, commits des corrections ; run.memoryMax
 import { suiviCible, type SuiviCible } from '../../../scripts/porte-rapide.mjs'; // run.fastGate, les tests touchés seulement
@@ -396,7 +396,7 @@ function suite(e: Etat, o: Opts): Etat {
       cible = a.sur; refus = integrer(e, br, cible, o.out);
     }
     if (rejouer) continue;
-    if (!refus) { sousTachesDesCommits(e, cible, o.raf); noterLotsSansCommit(e, cible); break; } // les sous-tâches que la demande nomme ET qu'un commit du run déclare (Sous-taches-faites:), closes en rendant le dépôt
+    if (!refus) { relireTestsDeLot(e, cible, etapeAnalyse(cadenceYaml(e.worktree)?.analyse, cible).commandes.length > 0, o.out); sousTachesDesCommits(e, cible, o.raf); noterLotsSansCommit(e, cible); break; } // les sous-tâches que la demande nomme ET qu'un commit du run déclare (Sous-taches-faites:), closes en rendant le dépôt
     if (!refus.avance || rebase === REBASES_MAX) {
       e.etat = 'refus-integration'; e.detail = refus.avance ? `${e.cible} a encore avancé après ${REBASES_MAX} rebases : ${refus.raison}` : refus.raison; return fin(e, o);
     }

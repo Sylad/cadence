@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { construirePaquet, ecarts, jouer, lireGolden, normaliser } from '../scripts/golden-master.mjs';
+import { construirePaquet, ecarts, entreeDe, fichierNeuf, jouer, lireGolden, normaliser, normaliseur } from '../scripts/golden-master.mjs';
 import { delaiSousCharge, tempDir } from './helpers.js';
 
 // L1106 (note du 08-12) : le commit de version 3.1.0 a rompu le golden master dans le clone de release — « retiré (3.1.0) », « depuis 3.1.0 »,
@@ -60,24 +60,23 @@ describe('L1106 — le golden master tient quand la version du paquet monte', ()
     expect(criteres.filter((c) => normaliser(c.l, { racine: '/racine-absente', pkg: '/paquet-absent', version: c.version }) !== c.l)).toEqual([]);
   });
 
-  // L1294 : une version écrite en dur est dans le texte enregistré, elle s'y cherche sans rejouer les cas ; un seul rejeu suffit au reste (une version lue
-  // dans le paquet et imprimée hors du masque).
-  const casses = (golden: Record<string, string>, version: string) => Object.entries(golden)
-    .filter(([, t]) => normaliser(t, { racine: '/racine-absente', pkg: '/paquet-absent', version }) !== normaliser(t, { racine: '/racine-absente', pkg: '/paquet-absent', version: '' }))
-    .map(([nom]) => nom);
-
-  it.each(versionsSuivantes(actuelle))('test/golden/ : aucune version %s écrite en dur, qui serait masquée comme celle du paquet', (vers) => {
-    expect(casses(lireGolden(), vers)).toEqual([]);
+  // L1294 (revue du 30-12) : les trois rejeux avaient été remplacés par une recherche de la version suivante dans le texte de test/golden/. Elle ne
+  // voit pas un fichier de plus de 60 lignes, dont le golden ne garde que l'empreinte (scripts/golden-master-rendu.mjs) : la version écrite en dur y est
+  // invisible, et l'empreinte change quand même à la release. Le moyen est donc le rejeu, à chacune des trois versions ; la recherche est retirée.
+  it('le contrôle : skills/lead/SKILL.md, réduit à son empreinte, change d\'empreinte à la version qu\'il cite en dur, sans que son texte enregistré la montre', () => {
+    const [corrective] = versionsSuivantes(actuelle) as [string, string, string], norme = (version: string) => normaliseur({ racine: '/racine-absente', pkg: '/paquet-absent', version });
+    const skill = entreeDe(join(racine, 'skills/lead/SKILL.md')), texte = `${skill.texte}\nInstallé par cadence ${corrective}.\n`;
+    const rendu = (version: string) => fichierNeuf('.claude/skills/cadence-lead/SKILL.md', { ...skill, texte }, { norm: norme(version) });
+    expect(rendu(actuelle)).toContain('empreinte');
+    expect(rendu(actuelle)).not.toContain(corrective); // rien à chercher dans le texte enregistré
+    expect(norme(corrective).texte(rendu(actuelle))).toBe(rendu(actuelle)); // la recherche de texte : aucun écart
+    expect(rendu(corrective)).not.toBe(rendu(actuelle)); // le rejeu : un écart
   });
 
-  it('le contrôle : la recherche voit une version écrite en dur, et laisse « retiré (x.y.z) »', () => {
-    expect(casses({ dur: 'rapport de Cadence (3.3.0)', retrait: 'clé retirée (3.3.0)', autre: 'Cadence (3.2.9)' }, '3.3.0')).toEqual(['dur']);
-  });
-
-  it('rejoué avec la version mineure suivante, dans l\'ordre inverse : aucun écart avec test/golden/ (chaque cas a son HOME : R9 de L1032)', async () => {
-    const vers = versionsSuivantes(actuelle)[1];
-    monter(paquet, actuelle, vers);
-    const joues = await jouer({ pkg: paquet, ordre: 'inverse' });
-    expect(ecarts(lireGolden(), joues), `le golden master casse à la version ${vers}, ou selon l'ordre des cas`).toEqual([]);
+  // Le rejeu de la version mineure se fait dans l'ordre inverse : chaque cas a son HOME (R9 de L1032), sans un quatrième rejeu.
+  it.each(versionsSuivantes(actuelle).map((vers, i) => ({ vers, ordre: i === 1 ? 'inverse' as const : undefined })))('rejoué avec la version $vers : aucun écart avec test/golden/', async ({ vers, ordre }) => {
+    monter(paquet, JSON.parse(readFileSync(join(paquet, 'package.json'), 'utf8')).version, vers);
+    const joues = await jouer({ pkg: paquet, ordre });
+    expect(ecarts(lireGolden(), joues), `le golden master casse à la version ${vers}${ordre ? ', ou selon l\'ordre des cas' : ''} : une version écrite en dur est masquée comme celle du paquet`).toEqual([]);
   }, delaiSousCharge(240_000));
 });

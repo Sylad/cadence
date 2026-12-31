@@ -135,3 +135,43 @@ describe('cadence run : une porte verte dit la ligne de base neuve et la config 
     expect(e.detail).toMatch(/analyse : config changée : lint — seuils\.json \(nouveau\) — .* — à relire/);
   });
 });
+
+// L1294, revue du 30-12 : les signalements « fichier de test au nom d'un lot » dépendent du plan, qui change sans que le run y touche. La porte les
+// dit avec le plan qu'elle voit ; à l'intégration le run les relit, pour que son détail dise ce que `analyse --contre` dit du commit intégré.
+// Plan écrit comme raf l'écrit (.cadence/raf.yaml : id, title, status).
+describe('cadence run : les fichiers de test au nom d\'un lot sont relus à l\'intégration (L1294)', () => {
+  const lots = (...ids: string[]) => `lots:\n${ids.map((id) => `  - id: ${id}\n    title: lot ${id}\n    status: todo\n`).join('')}`;
+  const session = (cwd: string) => {
+    writeFileSync(join(cwd, 'a-l1.test.ts'), '//\n'); writeFileSync(join(cwd, 'panier-l2.test.ts'), '//\n');
+    git(cwd, 'add', '-A'); git(cwd, ...ID, 'commit', '-qm', 'feat(L2): panier');
+  };
+  const signale = (texte: string) => texte.split('\n').filter((x) => x.startsWith('analyse : fichier de test au nom d\'un lot : ')).map((x) => x.split(' : ')[2].split(' ')[0]);
+  function projetAuPlan(test: (repo: string) => string): string {
+    const repo = depot('true');
+    writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: ${test(repo)}\nanalyse:\n  - { name: lint, command: "echo []", format: eslint-json }\n`);
+    execFileSync('mkdir', ['-p', join(repo, '.cadence')]);
+    writeFileSync(join(repo, '.cadence/raf.yaml'), lots('L1'));
+    execFileSync(process.execPath, [SCRIPT, '--init'], { cwd: repo });
+    git(repo, 'add', '-A'); git(repo, ...ID, 'commit', '-qm', 'analyse');
+    return repo;
+  }
+
+  it('le lead commite L2 sur la cible pendant la porte : le détail du run intégré signale les deux fichiers, comme l\'analyse du commit intégré', () => {
+    // la commande de test de la porte joue le lead : elle commite le plan à deux lots dans l'arbre principal, une fois (après l'analyse de la porte)
+    const repo = projetAuPlan((r) => `grep -q L2 ${r}/.cadence/raf.yaml || (cp ${r}/../plan ${r}/.cadence/raf.yaml && git -C ${r} -c user.email=t@t -c user.name=t commit -qam plan)`);
+    writeFileSync(join(repo, '..', 'plan'), lots('L1', 'L2'));
+    const { l, out } = io(), e = executerRun({ repo, demande: 'Panier', exec: fauxClaude([session]), out });
+    expect(e.etat).toBe('integre');
+    expect(signale(e.detail ?? '')).toEqual(['a-l1.test.ts', 'panier-l2.test.ts']);
+    expect(signale(execFileSync(process.execPath, [SCRIPT, '--contre', 'HEAD^'], { cwd: repo, encoding: 'utf8' }))).toEqual(signale(e.detail ?? ''));
+    expect(signale(l.join('\n').split('\n').filter((x) => !x.endsWith(' — à relire')).join('\n'))).toEqual(['a-l1.test.ts', 'panier-l2.test.ts']); // au journal : chacun une fois, hors détail de fin
+  });
+
+  it('lot ajouté par raf add sans commit dans l\'arbre principal (v2/test/run-references-lot-l1276.test.ts:91) : signalé au journal et au détail', () => {
+    const repo = projetAuPlan(() => 'echo tests');
+    writeFileSync(join(repo, '.cadence/raf.yaml'), lots('L1', 'L2')); // raf add : écrit, jamais commité
+    const { out } = io(), e = executerRun({ repo, demande: 'Panier', exec: fauxClaude([session]), out });
+    expect(e.etat).toBe('integre');
+    expect(signale(e.detail ?? '')).toEqual(['a-l1.test.ts', 'panier-l2.test.ts']);
+  });
+});

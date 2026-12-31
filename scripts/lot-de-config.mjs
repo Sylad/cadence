@@ -43,10 +43,6 @@ const estPaquet = (f) => /(^|\/)package(-lock)?\.json$/.test(f);
 const fragmentDe = (ids, f) => ids.some((id) => f === `changelog.d/${id}.md` || f === `changelog.d/${id.split('/').join('__')}.md`);
 const horsConfig = (ids, config) => (f) => !config(f) && !estPaquet(f) && !estTest(f) && !estComptabilite(f) && !fragmentDe(ids, f);
 
-/** Les ids de tous les lots du plan natif de l'arbre `racine` ; vide sans plan natif. */
-export const idsDuPlan = (racine) => (PLANS.map((f) => lireSiPresent(racine, f)).find((t) => t !== null) ?? '').split('\n')
-  .flatMap((l) => LIGNE_ID.exec(l)?.[1] ?? []);
-
 export const lireSiPresent = (racine, f) => (existsSync(join(racine, f)) ? readFileSync(join(racine, f), 'utf8') : null);
 const etat = (depart, actuel) => (depart === null ? 'nouveau' : actuel === null ? 'supprimé' : 'modifié');
 

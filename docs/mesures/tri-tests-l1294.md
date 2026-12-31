@@ -40,12 +40,18 @@ moitié ne s'atteint pas par ces 30 fichiers seuls, même en les retirant tous.
 | `probe-L539-bords`, « cliquet contre origin/main » | `probe-L485-bords` (`--contre main`), commande `build` de la porte, `tests.yml` | 8 rouges sur 8 : trois exports et trois types jamais importés, une ligne trop longue, une base montée à la main |
 | `qualite-l483`, knip relancé | le même cliquet | 3 rouges sur 3 : constante, fonction et type exportés sans usage (`src/verify/verify.ts`, `src/lead/lead.ts`, `src/plan/gantt.ts`) |
 | `qualite-l484`, knip relancé | le même cliquet | 3 rouges sur 3 : type, constante et interface (`test/tmp-hygiene.ts`, `src/ref/store.ts`, `src/ref/figures.ts`) |
-| `golden-master-version-montee-l1106`, trois rejeux ; `golden-master-l1032`, rejeu en ordre inverse | recherche de texte avec son contrôle, puis un rejeu en ordre inverse avec la version mineure suivante | 6 rouges sur 6 : version suivante écrite en dur (trois niveaux), exception « retiré (x.y.z) » cassée, `HOME` partagé entre les cas, version non masquée |
+| `golden-master-l1032`, rejeu en ordre inverse | le rejeu de la version mineure suivante de `golden-master-version-montee-l1106`, fait en ordre inverse (ses trois rejeux sont gardés, voir plus bas) | `HOME` partagé entre les cas : rouge |
 | `sondes-fenetres-l778`, second passage des 8 variantes | le premier passage | 3 rouges : fenêtre non gardée acceptée, `document.open` non vérifié, rapport muet. Une quatrième (`dire('fenetre', …)` retiré) survit, avec l'ancien fichier aussi : rien n'est perdu |
 | `qualite-ci-mesure-l1051`, mesures répétées du dépôt | une seule mesure, lue par les cas | 3 rouges sur 3 : sha ignoré, écarts vides, worktree non retiré |
 
-Limite connue : une version écrite en dur qui ne se voit que dans l'empreinte d'un fichier binaire n'est plus cherchée que pour la version mineure
-suivante.
+**Rétabli à la revue du 30-12 : les trois rejeux de `golden-master-version-montee-l1106`.** Le lot les avait remplacés par une recherche de la
+version suivante dans le texte de `test/golden/` et un seul rejeu. La recherche ne voit pas un fichier de plus de 60 lignes, dont le golden ne garde
+que l'empreinte (`scripts/golden-master-rendu.mjs`) : une version corrective ou majeure écrite en dur dans un skill ou un agent passait. Le test
+rejoue de nouveau les trois versions suivantes (la mineure en ordre inverse), et un cas de contrôle mute `skills/lead/SKILL.md` pour montrer
+l'écart d'empreinte que le texte enregistré ne montre pas. Durée du fichier seul, node 22.23.5, le 31-12 : 37,0 s, 35,1 s et 35,2 s (charge de la
+machine sur 1 min : 14,4, 12,2 et 13,8) ; avec la recherche et un seul rejeu, le même jour : 54,5 s, 91,5 s et 51,0 s sous une charge de 37,9, 56,3
+et 86,7 — la charge, pas le test, fait cet écart : ces tirages ne se comparent pas. La suite entière n'a pas été remesurée après ce retour ; les
+758 s ci-dessus datent d'avant, à un rejeu.
 
 ## Ce qui a été accéléré sans retrait
 
@@ -76,10 +82,10 @@ aucun n'est retiré, et un doublon peut y rester. C'est la suite du lot, comme s
 | 1 | `v2/test/banc-mini-blue-revue-l1084` | 165.5 | 70.4 | 0 | protège | seul à jouer la revue du banc distant (`v2/scripts/banc-mini-blue*.sh`, invisibles de la carte) ; attentes réglables, aucun cas retiré |
 | 2 | `test/sondes-fenetres-l778` | 84.5 | 18.7 | 1 | doublon partiel | fenêtres non gardées (v15, v16, v4…) ; second passage identique des 8 variantes retiré : le défaut était déterministe (commit 297a415a55). 3 mutations rouges, 1 survit avec l'ancien test aussi |
 | 3 | `test/sondes-interaction-l778` | 71.6 | 49.1 | 11 | protège | seul à couvrir `apresNavigation`, `auRetour`, `nomDuPas` ; cas en concurrence, trois navigateurs au plus |
-| 4 | `test/golden-master-version-montee-l1106` | 71.3 | 22.6 | 0 | doublon partiel | trois rejeux entiers pour chercher une version écrite en dur : une recherche de texte, son contrôle, un seul rejeu. 6 mutations rouges |
+| 4 | `test/golden-master-version-montee-l1106` | 71.3 | 22.6 à un rejeu ; trois rejeux rétablis à la revue, non remesuré dans la suite | 0 | protège | seul à voir une version suivante écrite en dur dans un fichier réduit à son empreinte : les trois rejeux sont gardés, la mineure en ordre inverse |
 | 5 | `test/porte-mod` | 56.4 | 54.4 | 7 | protège | seul à jouer `claude plugin test` et `tsc` sur le mod (`scripts/porte-mod.mjs`) ; vitest exclut `plugins/**` |
 | 6 | `v2/test/banc-mini-blue-l901` | 50.8 | 19.1 | 0 | protège | passages du banc distant, arrêt et reprise (script shell) ; attentes réglables |
-| 7 | `test/golden-master-l1032` | 44.6 | 31.9 | 8 | doublon partiel | aide et sorties des commandes ; rejeu en ordre inverse retiré, joué par `golden-master-version-montee-l1106`. Mutation « HOME partagé » rouge |
+| 7 | `test/golden-master-l1032` | 44.6 | 31.9 | 8 | doublon partiel | aide et sorties des commandes ; rejeu en ordre inverse retiré, joué par `golden-master-version-montee-l1106` (rejeu de la version mineure). Mutation « HOME partagé » rouge |
 | 8 | `v2/test/banc-parallele-l902` | 43.7 | 21.5 | 12 | protège | seul à couvrir `parallele.ts` ; cas en concurrence |
 | 9 | `test/tenue-git-l1062` | 41.5 | 42.9 | 8 | protège | seul à couvrir `gitCommands`, `runRefusal`, `movedFiles` de `ref-guard.ts` |
 | 10 | `test/mise-en-service` | 41.1 | 41.9 | 16 | protège | seul à couvrir 16 fonctions de `mise-en-service.mjs` |

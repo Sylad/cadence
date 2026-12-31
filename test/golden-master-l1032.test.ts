@@ -123,7 +123,7 @@ describe('L1032 — golden master des commandes documentées', () => {
     expect(joues['ecriture--config-set']).toMatch(/✓ projet · L7 · hook\.docs = warn · commit <commit \d+>/);
   });
 
-  // Le rejeu dans l'ordre inverse est joué une fois, avec la version montée : golden-master-version-montee-l1106.test.ts (L1294).
+  // Le rejeu dans l'ordre inverse est joué une fois, avec la version mineure suivante : golden-master-version-montee-l1106.test.ts (L1294).
   it('R9 — chaque cas a son HOME : lead tour ne lit pas le lead hold d un autre cas', () => {
     expect(joues['lecture--lead-tour']).not.toContain('essai');
   });

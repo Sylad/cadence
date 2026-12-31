@@ -1,11 +1,12 @@
 // scripts/tests-de-lot.mjs (L1294, D-131) : un NOUVEAU fichier de test au nom d'un lot du plan est signalé, par `cadence analyse --contre` et par la
 // porte de ce dépôt (test/qualite-l462.test.ts, R9). Noms réels : ceux de test/ et v2/test/ de ce dépôt au 30-12, contre les ids de .cadence/raf.yaml.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { LIGNE_TEST_DE_LOT, testsDeLot } from '../scripts/tests-de-lot.mjs';
-import { idsDuPlan } from '../scripts/lot-de-config.mjs';
+import { direTestsDeLot, idsDuPlan, LIGNE_TEST_DE_LOT, LIGNE_TESTS_DE_LOT_INCONNUS, testsDeLot } from '../scripts/tests-de-lot.mjs';
+import { lotDuPlan } from '../scripts/nouveautes-du-run.mjs';
+import { planLoader } from '../src/plan/plan-config.js';
 import { lignesARelire, main } from '../scripts/analyse.mjs';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
@@ -70,5 +71,99 @@ describe('cadence analyse --contre signale le fichier neuf, sans refuser', () =>
     expect((await analyse(r, '--ecrire', '--contre', 'main')).lignes).toEqual([]);
     const s = await depot(false); ecrire(s, 'test/tri-l1294.test.ts'); git(s, 'add', '-A'); git(s, 'commit', '-qm', 'x');
     expect(await analyse(s, '--contre', 'main')).toEqual({ code: 0, lignes: [] });
+  });
+});
+
+// Revue du 30-12 (défaut 1, second avis 2, cas voisins 1 à 6) : les ids étaient lus par un motif de ligne (« - id: » indenté de deux espaces) dans
+// .cadence/raf.yaml puis docs/plan/raf.yaml du worktree. Le moyen a changé : le plan actif (celui que `planLoader` charge) est lu en YAML et son champ
+// `id` rendu tel quel, dans l'arbre jugé et dans l'arbre principal du dépôt. Chaque forme vient d'un plan que le projet écrit déjà dans ses tests.
+describe('les ids viennent du champ id du plan actif, lu en YAML : les mêmes que raf et que le run', () => {
+  const ecrire = (r: string, f: string, t: string) => { mkdirSync(dirname(join(r, f)), { recursive: true }); writeFileSync(join(r, f), t); };
+  const projet = (fichiers: Record<string, string>) => { const r = tempDir(); for (const [f, t] of Object.entries(fichiers)) ecrire(r, f, t); return r; };
+  const dites = (r: string, ...touches: string[]) => {
+    const l: string[] = [];
+    direTestsDeLot((x) => l.push(x), r, { mode: 'verifier' }, { touches: () => touches, existe: () => false });
+    return l;
+  };
+  const deRaf = (r: string) => planLoader(r)().lots().map((x) => x.id);
+  const BLOC = 'project: demo\nprefix: L\nlots:\n  - id: L1\n    title: Un lot\n    status: todo\n';
+
+  // chaque lecteur du plan natif, sur le même lot écrit des deux façons : raf (planLoader), le run (lotDuPlan), l'analyse (idsDuPlan)
+  it.each([
+    ['en bloc', BLOC],
+    ['compact (test/migrate.test.ts:9)', 'project: demo\nprefix: L\nlots:\n  - { id: L1, title: Un lot, status: todo }\n'],
+    ['liste sans indentation (test/review.test.ts:77)', 'version: 1\nproject: x\nprefix: L\nlots:\n- id: L1\n  title: a\n  status: todo\n'],
+    ['le titre avant l\'id', 'lots:\n  - title: Un lot\n    id: L1\n    status: todo\n'],
+    ['id entre guillemets, suivi d\'un commentaire', 'lots:\n  - id: "L1" # le premier\n    title: Un lot\n    status: todo\n'],
+  ])('%s : L1 pour les trois lecteurs, et son fichier de test est signalé', (_, plan) => {
+    const r = projet({ '.cadence/raf.yaml': plan });
+    expect([deRaf(r), [lotDuPlan(r, 'L1')?.id], idsDuPlan(r)]).toEqual([['L1'], ['L1'], ['L1']]);
+    expect(dites(r, 'test/panier-l1.test.ts')).toEqual([expect.stringContaining('test/panier-l1.test.ts (L1)')]);
+  });
+
+  it('une racine relative (`.` à la porte) est lue comme la même racine absolue, par les trois lecteurs', () => {
+    const r = projet({ '.cadence/raf.yaml': BLOC }), rel = relative(process.cwd(), r);
+    expect([deRaf(rel), [lotDuPlan(rel, 'L1')?.id], idsDuPlan(rel)]).toEqual([['L1'], ['L1'], ['L1']]);
+    expect(dites(rel, 'test/panier-l1.test.ts')).toEqual(dites(r, 'test/panier-l1.test.ts'));
+  });
+
+  it('un lot ajouté par raf à un plan sans indentation de liste est lu (test/review.test.ts:77)', () => {
+    const r = projet({ '.cadence/raf.yaml': 'version: 1\nproject: x\nprefix: L\nlots:\n- id: L1\n  title: a\n  status: todo\n' });
+    const p = planLoader(r)(); p.add('b', '2026-09-28'); p.save();
+    expect(idsDuPlan(r)).toEqual(deRaf(r));
+    expect(dites(r, 'test/b-l2.test.ts')).toEqual([expect.stringContaining('(L2)')]);
+  });
+
+  it('plan: suivi/plan.yaml (test/plan-dossier-cache.test.ts:187) et plan.path : le plan désigné est lu, pas un .cadence/raf.yaml resté là', () => {
+    const lot = (id: string) => `lots:\n  - id: ${id}\n    title: Panier\n    status: todo\n`;
+    const r = projet({ 'cadence.yaml': 'plan: suivi/plan.yaml\n', 'suivi/plan.yaml': lot('L8') });
+    expect(idsDuPlan(r)).toEqual(deRaf(r));
+    expect(dites(r, 'test/panier-l8.test.ts')).toEqual([expect.stringContaining('(L8)')]);
+    const s = projet({ 'cadence.yaml': 'plan:\n  path: docs/plan/raf.yaml\n', 'docs/plan/raf.yaml': lot('L8'), '.cadence/raf.yaml': lot('L3') });
+    expect(idsDuPlan(s)).toEqual(deRaf(s));
+    expect(dites(s, 'test/cache-l3.test.ts', 'test/panier-l8.test.ts')).toEqual([expect.stringContaining('(L8)')]);
+  });
+
+  it('un id à croisillon (plan.idPattern, test/add-id-pris-l828.test.ts:34) est lu entier : GH#42 n\'est pas « GH » suivi d\'un commentaire', () => {
+    const r = projet({ 'cadence.yaml': 'plan:\n  idPattern: "GH#[0-9]+"\n', '.cadence/raf.yaml': 'lots: []\n' });
+    const p = planLoader(r)(); p.add('Export', '2026-12-30', { id: 'GH#42' }); p.save();
+    expect(idsDuPlan(r)).toEqual(['GH#42']);
+    expect(dites(r, 'test/gh.test.ts')).toEqual([]);
+    expect(dites(r, 'test/export-gh#42.test.ts')).toEqual([expect.stringContaining('(GH#42)')]);
+  });
+
+  it('sans plan natif (aucun plan, plan d\'un autre outil, plan hérité que raf ne lit plus) : aucun id, rien n\'est dit', () => {
+    expect(dites(projet({}), 'test/panier-l1.test.ts')).toEqual([]);
+    const autre = projet({ 'cadence.yaml': 'plan:\n  path: suivi.yaml\n  lots: items\n  fields:\n    id: key\n', 'suivi.yaml': 'items:\n  - key: L1\n    id: L1\n' });
+    expect(dites(autre, 'test/panier-l1.test.ts')).toEqual([]);
+    expect(dites(projet({ 'docs/plan/raf.yaml': BLOC }), 'test/panier-l1.test.ts')).toEqual([]);
+  });
+
+  it('un cadence.yaml ou un plan qui ne se lit pas : les ids sont dits inconnus, avec le fichier, au lieu de « rien à signaler »', () => {
+    const casse = projet({ 'cadence.yaml': 'plan: [\n', '.cadence/raf.yaml': BLOC });
+    expect(dites(casse, 'test/panier-l1.test.ts')).toEqual([expect.stringMatching(new RegExp(`^${LIGNE_TESTS_DE_LOT_INCONNUS}cadence\\.yaml ne se lit pas`))]);
+    const plan = projet({ '.cadence/raf.yaml': 'lots:\n  - id: L1\n   title: décalé\n' });
+    expect(dites(plan, 'test/panier-l1.test.ts')).toEqual([expect.stringMatching(new RegExp(`^${LIGNE_TESTS_DE_LOT_INCONNUS}\\.cadence/raf\\.yaml ne se lit pas`))]);
+    expect(lignesARelire(dites(plan, 'test/panier-l1.test.ts')[0])).toHaveLength(1);
+    expect(dites(plan)).toEqual([]); // aucun fichier de test neuf : rien à vérifier, rien à dire
+  });
+
+  // Revue du 30-12, défaut 1 : `raf add` ne commite jamais ; le worktree d'un run part de HEAD, sans le lot (v2/test/run-references-lot-l1276.test.ts:91).
+  it('lot ajouté par raf add sans commit dans l\'arbre principal : la porte jouée dans le worktree du run le connaît', async () => {
+    const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' });
+    const r = join(tempDir(), 'depot'), wt = join(dirname(r), 'wt');
+    mkdirSync(r); git(r, 'init', '-q', '-b', 'main');
+    ecrire(r, 'cadence.yaml', 'analyse:\n  - name: lint\n    command: "echo []"\n    format: eslint-json\n');
+    ecrire(r, '.cadence/raf.yaml', BLOC);
+    expect(await main(['--init'], { cwd: r, out: () => {}, err: () => {} })).toBe(0);
+    git(r, 'add', '-A'); git(r, 'commit', '-qm', 'base');
+    const p = planLoader(r)(); p.add('panier', '2026-12-30'); p.save(); // raf add : écrit, jamais commité
+    expect(git(r, 'status', '--porcelain')).toContain('.cadence/raf.yaml');
+    git(r, 'worktree', 'add', '-q', '-b', 'cadence/run-x', wt, 'HEAD');
+    expect(readFileSync(join(wt, '.cadence/raf.yaml'), 'utf8')).not.toContain('L2');
+    ecrire(wt, 'test/panier-l2.test.ts', '//\n'); git(wt, 'add', '-A'); git(wt, 'commit', '-qm', 'feat(L2): panier');
+    const l: string[] = [];
+    expect(await main(['--contre', 'main'], { cwd: wt, out: (x: string) => l.push(x), err: (x: string) => l.push(x) })).toBe(0);
+    expect(l.join('\n').split('\n').filter((x) => x.startsWith(LIGNE_TEST_DE_LOT))).toEqual([expect.stringContaining('test/panier-l2.test.ts (L2)')]);
   });
 });

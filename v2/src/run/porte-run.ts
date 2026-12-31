@@ -7,6 +7,8 @@ export { lignesGelCommite, TRAILER_GEL } from '../../../scripts/gel-du-run.mjs';
 import { noterVerdict } from '../../../scripts/verdicts-porte.mjs'; // même écriture que src/porte/gate-verdict.ts (verify --gate)
 import { AVANCE, repliJoue } from '../../../scripts/porte-rapide.mjs'; // L1149 : la porte ciblée d'après un rebase disjoint, nommée au journal ; son repli
 import { PORTE_MS } from '../socle.js';
+import { lireRef } from '../../../scripts/qualite.mjs'; // le départ d'une relecture (L1294)
+import { estLigneTestsDeLot, lignesTestsDeLot } from '../../../scripts/tests-de-lot.mjs';
 import type { SignalRejoue } from '../../../scripts/signal-porte.mjs'; // L1026 : les plantages rejoués, notés à l'état
 import { jouerCommandes, type Sensible } from './rejeu.js'; // une commande de test rouge rejoue seuls ses rouges
 
@@ -45,6 +47,27 @@ function sansVerdict(cwd: string, sha: string, avant: string, rapide: string | u
   if (tete !== sha) raisons.push(`HEAD est passé à ${tete.slice(0, 7)}`);
   if (rapide) raisons.push(`la porte ${rapide.startsWith(AVANCE) ? 'ciblée après avance disjointe (L1149)' : 'rapide (run.fastGate, L838)'} n'a joué que les tests touchés`);
   return [...raisons, ...excuses]; // un rouge excusé ne vaut pas une suite verte
+}
+
+/**
+ * L1294 (revue du 30-12) : les signalements « fichier de test au nom d'un lot » d'une porte verte sont relus juste avant d'être écrits au détail de
+ * l'état integre, contre `depart` (la cible que le run vient d'avancer). Le plan dont ils dépendent change sans que le run y touche (commit de plan
+ * arrivé sur la cible pendant la porte, intégré sans la rejouer ; `raf add` dans l'arbre principal) : le détail dit alors ce que
+ * `cadence analyse --contre` dit du commit intégré. `analysee` : la porte du run a une étape analyse ; à défaut, seule une porte qui a déjà parlé est
+ * relue. Une ligne neuve est dite au journal ; une relecture impossible garde ce que la porte a dit.
+ */
+export function relireTestsDeLot<E extends EtatPorte>(e: E, depart: string, analysee: boolean, out: (l: string) => void): void {
+  const dites = e.analyse_dite ?? [];
+  if (!e.portes?.length || !(analysee || dites.some(estLigneTestsDeLot))) return;
+  let relues: string[];
+  try {
+    const { touches, existe } = lireRef(e.worktree, depart);
+    if (!touches || !existe) return;
+    relues = lignesTestsDeLot(e.worktree, { touches, existe });
+  } catch { return; }
+  for (const l of relues) if (!dites.includes(l)) out(l);
+  const tout = [...dites.filter((l) => !estLigneTestsDeLot(l)), ...relues];
+  e.analyse_dite = tout.length ? tout : undefined;
 }
 
 /** Joue la porte du run dans son worktree, garde sa mesure (`portes`) et note le verdict du commit jugé quand il le peut ; `sauver` : le délai noté (L1214). */

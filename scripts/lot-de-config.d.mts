@@ -5,7 +5,6 @@ export function configChangee(racine: string, ref: Ref | null, jeu: JeuConfig): 
 export function fichiersDifferents(racine: string, ref: Ref, fichiers: string[]): string[];
 export function lotsDeConfig(config: (chemin: string) => string | null): Set<string>;
 /** Les ids de tous les lots du plan natif de l'arbre ; vide sans plan natif. */
-export function idsDuPlan(racine: string): string[];
 export function lireSiPresent(racine: string, fichier: string): string | null;
 export function differences(couples: [string, string | null, string | null][]): string[];
 export function planNatif(config: (chemin: string) => string | null): boolean;

@@ -294,8 +294,13 @@ the command is part of the identity, so pointing it at another ruleset is refuse
 - **A new test file named after a lot** (L1294): against a start (`--contre <ref>`), the whole check names each test file the lot adds whose name
   carries the id of a lot of the native plan (« analyse : fichier de test au nom d'un lot : test/panier-l12.test.ts (L12) : ranger ses cas dans le
   fichier de test du module touché, … »). It never refuses: the exit code does not change. A file that existed at the start is not named, even
-  modified; without a native plan nothing is said; neither with `--outil`. `cadence run` puts the line in its log and in the detail of `integre`
-  (« … — à relire »). cadence's own ratchet (`scripts/qualite.mjs`) says the same. Code: `scripts/tests-de-lot.mjs`; test: `test/tests-de-lot.test.ts`.
+  modified; without a native plan nothing is said; neither with `--outil`. The ids are the `id` field of each lot of the active plan, parsed as YAML
+  where `raf` loads it (`plan:` or `plan.path` of `cadence.yaml`, else `.cadence/raf.yaml`; a plan kept by another tool, or an old
+  `docs/plan/raf.yaml` that nothing designates, gives none), in the tree judged and, from a worktree, in the main tree of the repository too: a lot
+  that `raf add` just wrote there, not yet committed, counts. When `cadence.yaml` or the plan cannot be read and a new test file is to judge, one
+  line says so instead of staying silent (« analyse : fichiers de test au nom d'un lot non vérifiés : .cadence/raf.yaml ne se lit pas (…) »).
+  `cadence run` puts these lines in its log and in the detail of `integre` (« … — à relire »), and reads them again when it integrates: the plan
+  may have changed since the gate. cadence's own ratchet (`scripts/qualite.mjs`) says the same. Code: `scripts/tests-de-lot.mjs`; test: `test/tests-de-lot.test.ts`.
 - **The CI**: `npx cadence analyse --contre <the commit before the push>` (full-depth checkout), after the build — the
   [CI recipe](#the-ci-recipe) below, never `--contre origin/main`.
 - **The weekly measure**: each lowering is a commit of `.cadence/analyse/`; `git log -p -- .cadence/analyse/` shows the

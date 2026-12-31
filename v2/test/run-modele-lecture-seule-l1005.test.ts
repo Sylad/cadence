@@ -71,7 +71,11 @@ describe('cadence run : escalade Fable sur un plan en lecture seule (L1005)', ()
     expect(revueDuPlan(repo, 'L1', raf).lectureSeule).toBeUndefined();
     lectureSeule(repo);
     expect(revueDuPlan(repo, 'L1', raf).lectureSeule).toBe(true);
-    expect(FORMAT_KEYS).toEqual(['lots', 'fields', 'statuses', 'estimates', 'deliveredStatuses']);
+    expect(FORMAT_KEYS).toEqual(['lots', 'fields', 'statuses', 'estimates', 'deliveredStatuses', 'integratedStatuses']); // L1329 : integratedStatuses
+    for (const cle of FORMAT_KEYS) { // chacune, seule, dit un plan tenu par un autre outil
+      writeFileSync(join(repo, 'cadence.yaml'), `plan:\n  path: ROADMAP.yaml\n  ${cle}: [x]\n`);
+      expect(planEnLectureSeule(repo), cle).toBe(true);
+    }
     writeFileSync(join(repo, 'cadence.yaml'), 'plan: ROADMAP.yaml\n'); // un chemin seul : plan de raf
     expect(planEnLectureSeule(repo)).toBe(false);
     writeFileSync(join(repo, 'cadence.yaml'), 'plan: [\n'); // illisible : pas de lecture seule, le run part comme avant

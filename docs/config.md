@@ -388,7 +388,8 @@ light run in a new session whose request is the fix, with the work's commits, fi
 (a new one would have to read every piece again). The measure: `node scripts/contexte-runs.mjs` ([cadence run](v2/2026-11-09-cadence-run.md)).
 
 **Names (L1312).** An unknown name is refused before the worktree is created, with the key at fault and the names found: `keepTools` also by the
-gate that validates `cadence.yaml`; `keepSkills` and `keepMcpServers`, which depend on the machine, by `cadence run` only. A skill is named
+gate that validates `cadence.yaml`; `keepSkills` and `keepMcpServers`, which depend on the machine, by `cadence run` only, and again before each later
+session: a name removed from the machine since the launch stops the run (a skill of the repository the run removes itself does not). A skill is named
 by its folder (`.claude/skills/<name>`, `.claude/commands/<name>.md` of the repository or of the user), not by the `name:` of its header. As soon as one skill is
 kept, the others are cut one by one (`skillOverrides`), and Claude Code does not let the skills of the plugin cadence be cut that way: they come back.
 An MCP server is looked for in `.claude.json` (the repository, then the user), in the `.mcp.json` of the repository (committed: the run works in a

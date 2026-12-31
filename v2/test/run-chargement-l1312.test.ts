@@ -215,6 +215,54 @@ describe('L1312 : ce que charge une session de cadence run', () => {
     expect(repondreRun(e.id, repo, 'va', { out: () => {}, exec: fauxClaude([commite('fait.txt')]) }).etat).toBe('integre');
   });
 
+  // L1312 (revue du 31-12, défaut 2) : chaque nom gardé est revérifié avant chaque session, un skill comme un serveur MCP.
+  const skillDe = (dossier: string, nom: string) => join(dossier, 'skills', nom, 'SKILL.md');
+  for (const [quoi, nom, fichier] of [
+    ['un skill de l\'utilisateur', 'dossier-a', () => skillDe(conf, 'dossier-a')],
+    ['une commande de l\'utilisateur', 'sous:bilan', () => join(conf, 'commands', 'sous', 'bilan.md')],
+    ['un skill d\'un plugin gardé', 'playwright:piloter', () => skillDe(plugin, 'piloter')],
+  ] as const) {
+    it(`${quoi} gardé puis retiré de la machine entre deux tours : la reprise échoue en le nommant, elle ne part pas sans lui`, () => {
+      ecrire(skillDe(plugin, 'piloter'), '---\nname: piloter\ndescription: x\n---\n');
+      const repo = projet(`keepSkills: ['${nom}']`); let appels = 0;
+      const e = executerRun({ repo, demande: 'x', out: () => {}, exec: fauxClaude([(cwd) => { writeFileSync(`${cwd}.question.md`, 'Quoi ?'); }]) });
+      expect(e.etat, e.detail).toBe('attente');
+      const contenu = readFileSync(fichier(), 'utf8');
+      unlinkSync(fichier());
+      const f = repondreRun(e.id, repo, 'va', { out: () => {}, exec: fauxClaude([() => { appels++; }]) });
+      expect(f.etat).toBe('echec');
+      expect(f.detail).toContain(`run.session.keepSkills : skill inconnu « ${nom} »`);
+      expect(appels).toBe(0);
+      writeFileSync(fichier(), contenu); // remis : la même reprise passe
+      expect(repondreRun(e.id, repo, 'va', { out: () => {}, exec: fauxClaude([commite('fait.txt')]) }).etat).toBe('integre');
+    });
+  }
+
+  it('un skill gardé retiré de la machine pendant le premier tour : la correction après porte rouge ne part pas sans lui', () => {
+    for (const freshFix of [true, false]) {
+      ecrire(skillDe(conf, 'dossier-a'), '---\nname: dossier-a\ndescription: x\n---\n');
+      let appels = 0;
+      const e = executerRun({ repo: projet(`keepSkills: [dossier-a]\nfreshFix: ${freshFix}`), demande: 'Crée fait.txt', out: () => {}, exec: fauxClaude([
+        (cwd) => { unlinkSync(skillDe(conf, 'dossier-a')); commite('autre.txt')(cwd); },
+        () => { appels++; }]) });
+      expect(e.etat).toBe('echec');
+      expect(e.detail).toContain('run.session.keepSkills : skill inconnu « dossier-a »');
+      expect(appels).toBe(0);
+    }
+  });
+
+  it('un skill ou une commande du projet que la session retire elle-même : le tour suivant part, comme pour un .mcp.json qu\'elle change', () => {
+    for (const [nom, fichier] of [['maison', '.claude/skills/maison/SKILL.md'], ['sous:outil', '.claude/commands/sous/outil.md']]) {
+      const vus: Vu[] = [];
+      const e = executerRun({ repo: projet(`keepSkills: ['${nom}']`, { [fichier]: '---\ndescription: x\n---\n' }), demande: 'Crée fait.txt', out: () => {}, exec: fauxClaude([
+        (cwd, a, env) => { vus.push(voir(a, env)); git(cwd, 'rm', '-q', fichier); commiteTout(cwd); },
+        (cwd, a, env) => { vus.push(voir(a, env)); commite('fait.txt')(cwd); }]) });
+      expect(e.etat, e.detail).toBe('integre');
+      expect(vus).toHaveLength(2);
+      expect(vus[1].outils).toContain('Skill');
+    }
+  });
+
   describe('critère 4 : chaque garde reste, sur les arguments réellement passés', () => {
     const lancer = (session = '') => jouer(projet(session, { 'CLAUDE.md': 'Règles du projet.\n', '.cadence/connaissances.md': '# Connaissances\n\n- Piège vécu : PIEGE-UNIQUE.\n', 'maquette.md': 'Maquette.\n' }),
       { complet: true, pieces: ['maquette.md'] });

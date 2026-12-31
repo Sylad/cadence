@@ -32,14 +32,21 @@ function analyser(texte, f) {
   try { return objet(JSON.parse(texte)); } catch { throw new Error(`${f} : JSON mal formé, corrige-le (ses serveurs MCP ne se lisent pas)`); }
 }
 const json = (f) => (existsSync(f) ? analyser(readFileSync(f, 'utf8'), f) : {});
+/** La sortie d'un git en lecture sur le commit donné ; un échec nomme ce qu'on y cherchait. */
+function gitSurCommit(cwd, commit, quoi, ...a) {
+  const r = gitSpawnSync(a, { cwd, encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`git ${a[0]} de ${quoi} au commit ${commit} : ${(r.stderr || r.error?.message || 'échec').trim()}`);
+  return r.stdout;
+}
 /** Un fichier du dépôt tel qu'au commit donné : ce que la session change dans son worktree n'y entre pas. */
 function jsonDuCommit(cwd, commit, nom) {
-  const git = (...a) => {
-    const r = gitSpawnSync(a, { cwd, encoding: 'utf8' });
-    if (r.status !== 0) throw new Error(`git ${a[0]} de ${nom} au commit ${commit} : ${(r.stderr || r.error?.message || 'échec').trim()}`);
-    return r.stdout;
-  };
+  const git = (...a) => gitSurCommit(cwd, commit, nom, ...a);
   return git('ls-tree', '--name-only', commit, '--', nom).trim() ? analyser(git('show', `${commit}:./${nom}`), `${nom} (commit ${commit.slice(0, 9)})`) : {};
+}
+/** Les skills et commandes que le dépôt portait au commit donné, nommés comme ceux de deDossier. */
+function skillsDuCommit(cwd, commit) {
+  const fichiers = gitSurCommit(cwd, commit, '.claude', 'ls-tree', '-r', '-z', '--name-only', commit, '--', '.claude/skills', '.claude/commands').split('\0');
+  return fichiers.flatMap((f) => /^\.claude\/skills\/([^/]+)\/SKILL\.md$/.exec(f)?.[1] ?? /^\.claude\/commands\/(.+)\.md$/.exec(f)?.[1].replaceAll('/', ':') ?? []);
 }
 const lister = (d) => { try { return readdirSync(d, { withFileTypes: true }); } catch { return []; } };
 
@@ -96,13 +103,22 @@ export function serveursGardes(noms, ou) {
     + `cherchés dans .mcp.json du dépôt${ou.commit ? ` au commit ${ou.commit.slice(0, 9)}` : ''}, .claude.json de Claude Code et les plugins cadence et playwright activés)`);
   return Object.fromEntries(noms.map((n) => [n, connus[n]]));
 }
+/**
+ * Refuse un skill nommé que rien ne déclare. `ou.commit` : un skill que le projet portait au commit dont part le run reste connu, la session peut le
+ * retirer de son worktree sans arrêter son propre run (comme elle peut changer .mcp.json).
+ */
+function refuserSkillsInconnus(noms, ou) {
+  if (!noms.length) return;
+  const connus = [...skillsCoupables(ou.worktree, ou.env), ...(ou.plugins ?? []).flatMap((p) => deDossier(p.dossier).map((n) => p.prefixe + n))];
+  let inconnu = absent(noms, connus);
+  if (inconnu !== undefined && ou.commit) inconnu = absent(noms, [...connus, ...skillsDuCommit(ou.worktree, ou.commit)]);
+  if (inconnu !== undefined) throw new Error(`run.session.keepSkills : skill inconnu « ${inconnu} » (trouvés : ${liste(connus)} ; `
+    + 'le nom est celui du dossier du skill, cherché dans .claude/skills et .claude/commands du dépôt et de l\'utilisateur et dans les plugins cadence et playwright activés)');
+}
 /** Refuse, avant toute session, un skill ou un serveur MCP nommé que rien ne déclare. `ou` : où chercher (worktree, dépôts, env, plugins gardés). */
 export function refuserInconnus(options, ou) {
   serveursGardes(options.keepMcpServers, ou);
-  const connus = [...skillsCoupables(ou.worktree, ou.env), ...(ou.plugins ?? []).flatMap((p) => deDossier(p.dossier).map((n) => p.prefixe + n))];
-  const inconnu = absent(options.keepSkills, connus);
-  if (inconnu !== undefined) throw new Error(`run.session.keepSkills : skill inconnu « ${inconnu} » (trouvés : ${liste(connus)} ; `
-    + 'le nom est celui du dossier du skill, cherché dans .claude/skills et .claude/commands du dépôt et de l\'utilisateur et dans les plugins cadence et playwright activés)');
+  refuserSkillsInconnus(options.keepSkills, ou);
 }
 
 /** Les définitions des serveurs gardés, à côté des réglages de la session : elles peuvent porter un secret, donc ni dans les arguments ni dans l'état. */
@@ -120,6 +136,7 @@ function ecrireServeurs(reglages, serveurs) {
  */
 export function argsChargement(options, reglages, ou) {
   const serveurs = serveursGardes(options.keepMcpServers, ou), mcp = Object.keys(serveurs).length > 0, skills = options.keepSkills.length > 0;
+  refuserSkillsInconnus(options.keepSkills, ou); // à chaque tour : un skill retiré depuis le lancement arrête le run en le nommant, comme un serveur MCP
   const outils = new Set([...OUTILS_DE_BASE, ...options.keepTools, ...(skills ? ['Skill'] : []), ...(mcp ? ['ToolSearch'] : [])]); // ToolSearch : schémas MCP différés
   return ['--tools', [...outils].join(','), ...(mcp ? ['--mcp-config', ecrireServeurs(reglages, serveurs)] : []), '--strict-mcp-config',
     ...(skills ? [] : ['--disable-slash-commands'])];

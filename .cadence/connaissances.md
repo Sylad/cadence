@@ -1,5 +1,4 @@
 # Connaissances du projet
-- `clos` conserve l’ancien `etat` du run. Chaque lecteur doit vérifier la clôture avant de proposer une reprise. (L1138, 2026-12-31)
 - la garde L1215 parcourt tous les scripts, même lorsqu’un appel Git ne peut produire que quelques lignes. (L1307, 2026-12-31)
 - `rev-list --cherry-pick` saute aussi les commits déjà reportés puis annulés par revert. (L1325, 2026-12-31)
 - npm 10 et 11 inscrivent `optional` sur la cible du lien `file:`, tandis que `devOptional` peut désigner une dépendance de développement obligatoire. (L1200, 2026-12-31)
@@ -43,3 +42,4 @@
 - une ouverture classée « meme » ne laisse aucune trace au rapport des sondes : `noterOuverture` sort avant d'enregistrer l'adresse (scripts/sondes-interaction.mjs:237 et 241). (L1229, 2026-12-31)
 - les 16 tests L1344 passent malgré ces deux défauts, car le contrôle des majeures intermédiaires dépend du texte du CHANGELOG. (L1344, 2026-12-31)
 - Le premier run validé de L1126 a codé son écran dans `templates/salle/salle.js`, extension absente de la liste `ECRAN`. (L1342, 2026-12-31)
+- la branche d'un lot peut être rebasée entre deux passes (133ce917c est devenu 564503fd0) : un sha noté dans un test ou une carte n'y est alors plus. (L1344, 2026-12-31)

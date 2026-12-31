@@ -1,5 +1,4 @@
 # Connaissances du projet
-- Le contrat L1254 est commité avant la fixation de `e.base`. Un commit devant la cible ne prouve donc aucun travail de session. (L1138, 2026-12-31)
 - `v2/src/run/regenerer.ts` abandonne la sortie standard des régénérations réussies. Le journal dépend donc du signal émis par la porte. (L1330, 2026-12-31)
 - `revueRefaite` compare le SHA du fichier à celui de l’état du moteur, sans résoudre de nouveau la tête Git du run. (L1325, 2026-12-31)
 - l'intégration rebase le run, donc la date de commit (`%cI`) est celle du rebase ; pour savoir si la session a codé avant ou après une réponse, lire la date d'auteur (`%aI`). (L1138, 2026-12-31)
@@ -42,3 +41,4 @@
 - 8 des 15 agents personnels installés ici ont un en-tête refusé par le parseur YAML de Cadence. (L1327, 2026-12-31)
 - `git merge-tree --write-tree` exige une base d’objets accessible en écriture. Dans la copie de revue, son échec silencieux fait refuser le véritable revert de L851. (L1361, 2026-12-31)
 - `jiti`, déjà installé dans ce dépôt, permet de sonder directement les hooks TypeScript hors ligne lorsque `npx tsx` échoue. (L1366, 2026-12-31)
+- un Agent lancé en arrière-plan reçoit immédiatement son `tool_result` avec le statut `async_launched`, avant sa notification de fin. (L1274, 2026-12-31)

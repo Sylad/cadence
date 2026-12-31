@@ -1,5 +1,4 @@
 # Connaissances du projet
-- l'intégration rebase le run, donc la date de commit (`%cI`) est celle du rebase ; pour savoir si la session a codé avant ou après une réponse, lire la date d'auteur (`%aI`). (L1138, 2026-12-31)
 - `avecSignes` protège les tirets initiaux, mais `normaliser` retire encore le séparateur Git `--` final. (L1334, 2026-12-31)
 - dans cette copie, `node_modules` pointe vers le dépôt réel et contient les versions de main. `npm ls --package-lock-only` permet de vérifier celles du lot. (L746, 2026-12-31)
 - `.cadence/moteur-places.json` contient les décisions du moteur, ses capacités et occupations figurent dans `.cadence/places-releve.tsv`. (L1329, 2026-12-31)
@@ -42,3 +41,4 @@
 - un Agent lancé en arrière-plan reçoit immédiatement son `tool_result` avec le statut `async_launched`, avant sa notification de fin. (L1274, 2026-12-31)
 - `hors_spec` décrit toute la fournée, tandis que `lots_sans_commit` distingue les lots sans commit, quelle que soit la nature des fichiers modifiés. (L1327, 2026-12-31)
 - Le job `tests` de Cadence apparaît sous le nom `tests (24)` dans la réponse réelle de `gh run view --json jobs`. (L1354, 2026-12-31)
+- Le test moteur L1251 s’arrête ici avant `raf done` sur `spawnSync sh EPERM`. Les 81 tests de maquette et couverture passent. (L1251, 2026-12-31)

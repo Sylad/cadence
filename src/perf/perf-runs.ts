@@ -9,7 +9,7 @@ import type { PriceGrid } from './perf-config.js';
 import type { Lot } from '../plan/plan.js';
 import { realPath } from '../registre/registry.js';
 import { dossiersDesRuns, lecteurPrincipal, runsDuDepot } from '../../scripts/runs-du-lot.mjs';
-import { lotsDuRun } from '../../scripts/fournee-run.mjs';
+import { lotsJoues } from '../../scripts/fournee-run.mjs';
 
 /** Ce que perf lit d'un état de run (sous-ensemble de `Etat`, v2/src/run/run.ts). */
 interface RunState {
@@ -210,12 +210,6 @@ export function lastRunByLot(repo: string): Map<string, LastRun> {
   }
   return out;
 }
-
-/** L1346 : les lots dont ce run est un run : le porteur, et ceux de sa fournée, sauf un lot que le run fini a laissé sans commit (il reste à faire). */
-const lotsJoues = (s: RunState): string[] => {
-  const sans = Array.isArray(s.lots_sans_commit) ? s.lots_sans_commit : [];
-  return lotsDuRun(s).filter((l) => l === s.lot || !sans.includes(l));
-};
 
 /** Ce que `lastRunByLot` garde d'un état de run. */
 function dernierRun(s: RunState): LastRun & { debut: string } {

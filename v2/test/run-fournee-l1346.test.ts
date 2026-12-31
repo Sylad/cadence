@@ -1,10 +1,12 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { lignesLots, lotsJoues } from '../../scripts/fournee-run.mjs';
+import { reprenable } from '../../scripts/reponse-revue.mjs';
 import { cmdRun } from '../src/run/cli.js';
 import { executerRun, repondreRun, type Etat } from '../src/run/run.js';
 import { commiteMessage, depotFournee, NOTE_L1351 } from './fournee-l1346-outils.js';
-import { commite, depot, etats, fauxClaude } from './run-outils.js';
+import { commite, depot, etats, fauxClaude, git } from './run-outils.js';
 
 // L1346 (D-149, D-140) : cadence run "<demande>" --lot L1 --avec L2,L3. Critères 1, 2, 4, 6 et 7 de la fiche ; plan d'essai : fournee-l1346-outils.ts.
 type Appel = { args: string[]; env: NodeJS.ProcessEnv };
@@ -75,6 +77,24 @@ describe('L1346 critère 1 : l\'état du run porte ses lots', () => {
     expect(surDisque(repo)).toMatchObject({ etat: 'integre', lots: FOURNEE, lots_sans_commit: ['L1348'] });
   });
 
+  it('livré à la main puis repris : un lot déjà vu avec un commit n\'est pas redit sans commit, même après une question', async () => {
+    const repo = depotFournee();
+    await lance(repo, ['La salle v3', '--lot', 'L1346', '--avec', 'L1347,L1351', '--sans-integration', '--hors-ordre'], [(cwd) => {
+      commiteMessage(cwd, 'fait.txt', 'feat(L1346): a'); commiteMessage(cwd, 'b.txt', 'feat(L1347): b');
+    }]);
+    const { id, branche } = surDisque(repo), o = { out: () => {}, attendre: null };
+    expect(surDisque(repo).lots_sans_commit).toEqual(['L1351']);
+    git(repo, 'merge', '-q', '--ff-only', branche);
+    repondreRun(id, repo, 'corrige', { ...o, exec: fauxClaude([(cwd) => writeFileSync(`${cwd}.question.md`, 'Laquelle ?\n')]) });
+    const attente = surDisque(repo);
+    expect(attente.etat).toBe('attente');
+    expect(lotsJoues(attente)).toEqual(['L1346', 'L1347', 'L1351']); // il attend : il porte encore toute sa fournée
+    expect(lignesLots(attente)).toEqual([]);
+    repondreRun(id, repo, 'la première', { ...o, exec: fauxClaude([(cwd) => commiteMessage(cwd, 'c.txt', 'fix(L1346): c')]) });
+    expect(surDisque(repo).lots_sans_commit).toEqual(['L1351']);
+    expect(lotsJoues(surDisque(repo))).toEqual(['L1346', 'L1347']);
+  });
+
   it('un run rendu sans intégration nomme aussi ses lots sans commit ; le commit de contrat ne compte pas pour un travail', async () => {
     const repo = depotFournee();
     const r = await lance(repo, ['La salle v3', '--lot', 'L1346', '--avec', 'L1347', '--sans-integration', '--hors-ordre'], [(cwd) => commiteMessage(cwd, 'fait.txt', 'feat(L1347): x')]);
@@ -133,6 +153,53 @@ describe('L1346 critère 2 : refus avant tout lancement', () => {
     ]);
     const apres = await lance(repo, ['Suite', '--lot', 'L1351', '--avec', 'L1346', '--hors-ordre'], [(cwd) => commiteMessage(cwd, 'c.txt', 'feat(L1351): y')]);
     expect(apres.err).toBe('');
+  });
+});
+
+describe('L1346 critère 2 : un run arrêté qui se reprend porte encore ses lots', () => {
+  /** Un run de L1346 et L1351 arrêté sur une question. */
+  const enAttente = async () => {
+    const repo = depotFournee();
+    await lance(repo, ['La salle v3', '--lot', 'L1346', '--avec', 'L1351', '--hors-ordre'], [(cwd) => writeFileSync(`${cwd}.question.md`, 'Quelle couleur ?\n')]);
+    return { repo, e: surDisque(repo) };
+  };
+  const autre = (repo: string) => lance(repo, ['Autre', '--lot', 'L1351', '--avec', 'L1346', '--hors-ordre'], [(cwd) => commiteMessage(cwd, 'fait.txt', 'feat(L1351): x')]);
+
+  it('en attente d\'une réponse : refusé, le run et ses deux gestes dits ; le geste de clôture conseillé marche et libère le lot', async () => {
+    const { repo, e } = await enAttente(), r = await autre(repo);
+    expect([r.code, r.err]).toEqual([2, `cadence run : --avec refusé : L1351 est encore porté par le run ${e.id}, en attente (L1346 + 1 (L1351)) : `
+      + `cadence run --reponse ${e.id} "<réponse>" le reprend, cadence run --clore ${e.id} --abandon "<raison>" le clôt (L1346)`]);
+    expect((await lance(repo, ['--clore', e.id, '--abandon', 'sans objet'])).code).toBe(0);
+    expect((await autre(repo)).err).toBe('');
+  });
+
+  it('coupé par le quota ou interrompu : refusé de même ; un lot voisin (L134) ou un run plus récent qui l\'a rejoué ne bloquent pas', async () => {
+    for (const etat of ['quota', 'en-cours']) {
+      const { repo, e } = await enAttente();
+      writeFileSync(e.fichier, JSON.stringify({ ...e, etat }));
+      expect((await autre(repo)).err, etat).toContain(`porté par le run ${e.id}, en ${etat}`);
+    }
+    const { repo, e } = await enAttente();
+    writeFileSync(e.fichier, JSON.stringify({ ...e, lot: 'L134', lots: undefined }));
+    expect((await autre(repo)).err).toBe('');
+    const b = await enAttente();
+    writeFileSync(b.e.fichier.replace(b.e.id, 'plus-recent'), JSON.stringify({ ...b.e, id: 'plus-recent', etat: 'integre', debut: '2099-01-01T00:00:00.000Z' }));
+    expect((await autre(b.repo)).err).toBe('');
+  });
+
+  it('worktree disparu : la commande neuve que la reprise conseille passe la garde', async () => {
+    const { repo, e } = await enAttente();
+    git(repo, 'worktree', 'remove', '--force', e.worktree);
+    const dit = await lance(repo, ['--reponse', e.id, 'bleu']);
+    expect([dit.code, dit.err.includes('--lot \'L1346\' --avec L1351')]).toEqual([3, true]);
+    expect((await lance(repo, ['Suite', '--lot', 'L1346', '--avec', 'L1351', '--hors-ordre'], [(cwd) => commiteMessage(cwd, 'fait.txt', 'feat(L1346): x')])).err).toBe('');
+  });
+
+  it('session disparue : le run ne se reprend plus, avec un transcript il se reprend', async () => {
+    const { e } = await enAttente(), home = join(dirname(e.fichier), 'config'), d = join(home, 'projects', 'x');
+    expect(reprenable(e, { CLAUDE_CONFIG_DIR: home })).toBe(false);
+    mkdirSync(d, { recursive: true }); writeFileSync(join(d, `${e.session}.jsonl`), '');
+    expect(reprenable(e, { CLAUDE_CONFIG_DIR: home })).toBe(true);
   });
 });
 

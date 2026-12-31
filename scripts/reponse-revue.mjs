@@ -45,6 +45,9 @@ export function transcriptDeSession(e, env) {
 /** Vrai si Claude Code n'a plus le transcript de la session : `--resume` échouerait. */
 export const sessionAbsente = (e, env) => transcriptDeSession(e, env) === null;
 
+/** Vrai si --reponse trouverait encore le worktree et la session du run (les deux motifs de `refusDisparu`) ; `transcripts` : comme là. */
+export const reprenable = (e, transcripts) => existsSync(e.worktree) && !(transcripts && sessionAbsente(e, transcripts));
+
 /** La branche du run tant qu'elle porte un travail qu'un run neuf n'aurait pas ; null quand git la dit retirée ou déjà là. Un dépôt illisible la garde. */
 function brancheDue(e) {
   if (!e.branche) return null;

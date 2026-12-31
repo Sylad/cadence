@@ -45,7 +45,7 @@ usage :
   --avec L2,L3 (L1346) : les lots que ce run porte avec celui de --lot, faits dans la même session, un commit par lot ; l'état le dit (lots, porteur en premier),
            chaque lot est tenu tant que le run vit (ni tiré, ni lancé, ses uses: et ses fichiers aussi), --liste écrit « L1 + 2 (L2, L3) », la fin nomme les lots
            sans commit ; refusé (code 2) sans --lot, avec --reponse ou --relire (un run repris garde ses lots), ou pour un lot absent du plan, clos, abandonné,
-           déjà porté par un run vivant de cette machine, ou dont une dépendance ouverte n'est pas dans la liste
+           porté par un run de cette machine, vivant ou à reprendre (--reponse), ou dont une dépendance ouverte n'est pas dans la liste
   cadence run --brief <fichier.yaml|json> [options du lancement]   L1195 : la demande à champs fixes (but, criteres numérotés C1…Cn, fichiers,
            hors_perimetre, pieces jointes comme --piece) ; refusée avant tout worktree si un champ manque ou est inconnu ; la fin du run dit le rapport
            JSON (cadence.rapport/1) : critères tenus, ou ce qui manque (docs/echanges-ia.md)

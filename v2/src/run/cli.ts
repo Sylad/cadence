@@ -19,7 +19,7 @@ import { etatFrais, lignesListePerime, repriseListe } from '../../../scripts/env
 import { lireClore, quotaAttendu, USAGE_CLORE } from '../../../scripts/abandon-run.mjs';
 import { relireBrief } from '../../../scripts/relecture-brief.mjs'; // L1009
 import { AIDE_BRIEF, AIDE_SANS_INTEGRATION, optionsLancement, refusAvec, refusLancement, refusSansIntegration, titreDemande } from '../../../scripts/options-run.mjs';
-import { AIDE_AVEC, fourneeDite, garderFournee, lireAvec } from '../../../scripts/fournee-run.mjs'; // L1346
+import { AIDE_AVEC, fourneeDite, garderFournee, lireAvec } from '../../../scripts/fournee-run.mjs'; import { reprenable } from '../../../scripts/reponse-revue.mjs'; // L1346
 
 /** Ce que --liste dit d'un run en quota (une lecture rejetée dit sa raison) ; reprise seule si un processus vivant attend, sinon attente arrêtée. */
 const quotaListe = (e: Etat, q: Quota, l = nomLimite(q.limite), p = q.reprise ? occupantRun(e.fichier) : null) => (!q.reprise ? (q.raison ? `${l}, ${q.raison} : reprendre : cadence run --reponse ${e.id} "reprends"` : `${l}, heure de reprise illisible : cadence run --reponse`)
@@ -139,7 +139,7 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
     const aRelire = () => ({ repo: racine, demande: mots.join(' '), lot, pieces: piecesDuRun(racine, pieces, true), modele, env: io.env, out, err: io.err });
     if (relire) return relireBrief(aRelire(), { exec: exec ?? creerExecuteur('claude', 600_000), lire, lienHote: LIEN_HOTE }); // L1009 : ni worktree ni état
     const lots = lireAvec(lot, avec); // L1346 : la fournée, porteur en premier ; son refus lève (code 2)
-    garderFournee(lots, racine, { registre: join(dossierCadence(), 'runs'), occupant: occupantVivant, sauf: io.env.CADENCE_RUN_ID });
+    garderFournee(lots, racine, { registre: join(dossierCadence(), 'runs'), occupant: occupantVivant, sauf: io.env.CADENCE_RUN_ID, reprenable: (e) => reprenable(e, exec ? null : io.env) });
     const { notes } = aiguiller(mots.join(' '), racine, piecesDuRun(racine, pieces), false, { lot }); // pièce ou référence refusée avant --fond (code 1), sinon un run --fond ne le dirait que dans son journal
     garderLancement(racine, a, io, suivant); // L930 : un lancement hors de l'ordre priority: lève son refus (code 1) ; un run --fond est gardé avant de se détacher
     const modeleRaison = choix !== undefined ? '--modele' : io.env.CADENCE_RUN_MODELE ? 'CADENCE_RUN_MODELE' : undefined;

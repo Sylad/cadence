@@ -68,6 +68,18 @@ describe('L1346 : le run à blanc, vu pendant qu\'il vit', () => {
   });
 });
 
+describe('L1346 : après le run, ce que « sans commit » change', () => {
+  it('un passager sans commit redevient tirable ; le porteur sans commit reste à relire', () => {
+    const repo = depotFournee(), parent = dirname(repo);
+    writeFileSync(join(parent, 'cadence.yaml'), 'priority:\n  - projet\n');
+    executerRun({ repo, demande: 'La salle v3', lot: 'L1346', lots: ['L1346', 'L1351'], out: () => {}, exec: fauxClaude([(cwd) => commiteMessage(cwd, 'fait.txt', 'chore: rien de cité')]) });
+    expect(etats(repo)[0]).toMatchObject({ etat: 'integre', lots_sans_commit: ['L1346', 'L1351'] });
+    const s = JSON.parse(bin(parent, 'cadence', 'suivant', '--json')) as { next: { lot: string }; waiting: { lot: string; reason: string }[] };
+    expect(s.next.lot).toBe('L1351');
+    expect(s.waiting.map((w) => w.lot)).toEqual(['L1346']);
+  });
+});
+
 /** Un dossier parent : le projet d'essai et une machine distante qui rend `runs` ; le moteur y écrit ses lancements dans lances.log. */
 function parentDistant(runs: unknown[], lots: object[] = LOTS): string {
   const repo = depotFournee(undefined, lots), p = dirname(repo);

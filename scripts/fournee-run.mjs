@@ -3,10 +3,10 @@
 // premier ; il n'est écrit que pour une fournée. Un état sans `lots` (run d'un seul lot, version d'avant) se lit par `lotsDuRun` comme avant.
 // JavaScript sans dépendance de src/, comme scripts/lot-du-plan.mjs : src et v2 l'importent hors de leur rootDir ; sa déclaration est fournee-run.d.mts.
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { gitSpawnSync } from './git-tampon.mjs';
 import { lireLots, lotEtTache } from './lot-du-plan.mjs';
-import { depotPrincipal } from './runs-du-lot.mjs';
+import { depotPrincipal, runsDuDepot } from './runs-du-lot.mjs';
 
 const texte = (v) => typeof v === 'string' && v !== '';
 const echappe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -73,14 +73,41 @@ function runsVivants(repo, { registre, occupant, sauf }) {
   });
 }
 
-/** Pourquoi ce lot ne part pas dans la fournée, ou null : absent du plan, clos, abandonné, déjà porté par un run vivant, dépendance ouverte hors d'elle. */
-function refusDuLot(id, fournee, lire, vivants) {
+const REPRENABLES = ['en-cours', 'attente', 'quota']; // le run n'est pas fini : vivant, ou arrêté et repris par --reponse
+/**
+ * Les lots dont ce run est un run (L1346) : le porteur, et ceux de sa fournée, sauf un passager que le run fini a laissé sans commit (il reste à faire).
+ * Un run qui se reprend les porte tous : un `lots_sans_commit` d'avant sa reprise ne dit rien de sa fin.
+ */
+export function lotsJoues(e) {
+  const sans = !REPRENABLES.includes(e.etat) && Array.isArray(e.lots_sans_commit) ? e.lots_sans_commit : [];
+  return lotsDuRun(e).filter((l) => l === e.lot || !sans.includes(l));
+}
+
+/** Les runs arrêtés qui portent encore leurs lots : le dernier run d'un lot (règle de `lastRunByLot`, src/perf/perf-runs.ts), ni fini ni clos, que
+ * `reprenable(e)` dit encore repris par --reponse (worktree et session là : sinon la reprise conseille un run neuf, qui doit passer). Rend id de lot → run. */
+function runsArretes(repo, { reprenable, sauf }) {
+  const runs = runsDuDepot(join(dirname(repo), '.cadence-run'), repo).filter((e) => e.id !== sauf && texte(e.debut)).sort((a, z) => Date.parse(a.debut) - Date.parse(z.debut));
+  const derniers = new Map(runs.flatMap((e) => lotsJoues(e).map((l) => [l, e]))); // le plus récent gagne
+  return new Map([...derniers].filter(([, e]) => REPRENABLES.includes(e.etat) && !e.clos && texte(e.worktree) && reprenable(e)));
+}
+
+/** Pourquoi un run tient ce lot, ou null : vivant, ou arrêté et à reprendre ; `est(l)` : `l` est ce lot (ou une de ses tâches). */
+function refusPorte(id, est, vivants, arretes) {
+  const vif = vivants.find((e) => lotsDuRun(e).some(est));
+  if (vif) return `${id} est déjà porté par le run ${vif.id}, vivant (${lotsDits(vif)})`;
+  const e = [...arretes].find(([l]) => est(l))?.[1];
+  return e ? `${id} est encore porté par le run ${e.id}, en ${e.etat} (${lotsDits(e)}) : cadence run --reponse ${e.id} "<réponse>" le reprend, `
+    + `cadence run --clore ${e.id} --abandon "<raison>" le clôt` : null;
+}
+
+/** Pourquoi ce lot ne part pas dans la fournée, ou null : absent du plan, clos, abandonné, porté par un run, dépendance ouverte hors d'elle. */
+function refusDuLot(id, fournee, lire, vivants, arretes) {
   const vu = lotEtTache(lire, id);
   if (!vu || (vu.tache && id !== fournee[0])) return `${id} n'est pas un lot du plan`;
   const { lot, tache } = vu, status = tache?.status ?? lot.status;
   if (!ouvert(lot.status) || !ouvert(status)) return `${id} est ${(ouvert(lot.status) ? status : lot.status) === 'dropped' ? 'abandonné (dropped)' : 'clos (done)'} au plan`;
-  const run = vivants.find((e) => lotsDuRun(e).some((l) => l === id || lotEtTache(lire, l)?.lot.id === lot.id));
-  if (run) return `${id} est déjà porté par le run ${run.id}, vivant (${lotsDits(run)})`;
+  const porte = refusPorte(id, (l) => l === id || lotEtTache(lire, l)?.lot.id === lot.id, vivants, arretes);
+  if (porte) return porte;
   const dep = (lot.after ?? []).find((d) => {
     const x = lotEtTache(lire, d);
     return x && ouvert(x.tache?.status ?? x.lot.status) && !fournee.includes(x.lot.id);
@@ -91,15 +118,15 @@ function refusDuLot(id, fournee, lire, vivants) {
 /**
  * Le refus d'un `--avec` avant tout lancement, une ligne qui nomme le lot, ou null. Le plan et les runs vivants sont lus à cet instant ; un plan illisible
  * refuse (rien ne peut être vérifié). `o.registre` : le dossier runs/ du registre des vivants ; `o.occupant(verrou)` : son porteur vivant ; `o.sauf` :
- * l'id de ce run. Un run d'une autre machine n'est pas au registre local : le tirage et le moteur, qui interrogent les machines, le voient.
+ * l'id de ce run ; `o.reprenable(e)` : un run arrêté se reprend encore (scripts/reponse-revue.mjs). Un run d'une autre machine n'est pas au registre local : le tirage et le moteur, qui interrogent les machines, le voient.
  */
 export function refusFournee(fournee, repo, o) {
   const dit = (m) => `cadence run : --avec refusé : ${m} (L1346)`;
   const { lots, erreur } = lireLots(repo, o.raf);
   if (erreur) return dit(`plan illisible, ${fournee.join(', ')} non vérifiés : ${erreur}`);
-  const parId = new Map(lots.map((l) => [l.id, l])), vivants = runsVivants(repo, o);
+  const parId = new Map(lots.map((l) => [l.id, l])), vivants = runsVivants(repo, o), arretes = runsArretes(repo, o);
   for (const id of fournee) {
-    const r = refusDuLot(id, fournee, (x) => parId.get(x), vivants);
+    const r = refusDuLot(id, fournee, (x) => parId.get(x), vivants, arretes);
     if (r) return dit(r);
   }
   return null;
@@ -138,24 +165,23 @@ export function detailLots(e, repo, raf) {
   return `Les lots de ce run, tels que le plan les dit :\n\n${lots.map(bloc).join('\n\n')}\n\n`;
 }
 
-const EN_ATTENTE = ['attente', 'quota']; // le run n'est pas fini : ses commits viendront
 /**
  * Pose `e.lots_sans_commit` : les lots de la fournée qu'aucun commit du run (`depuis..HEAD` dans son worktree) ne cite. Un commit qui ne touche que les
- * contrats (celui que cadence fait au lancement) n'est pas un travail. Commits illisibles : null, dit tel quel. Rien pour un run d'un seul lot.
+ * contrats (celui que cadence fait au lancement) n'est pas un travail. Commits illisibles : null, dit tel quel. Rien pour un run d'un seul lot. Un lot vu une fois avec un commit dans ce run le
+ * reste : repris après que sa branche a été livrée à la main, le run ne la voit plus dans `depuis..HEAD`. La note survit donc à une question ou au quota.
  */
 export function noterLotsSansCommit(e, depuis) {
-  delete e.lots_sans_commit;
-  const lots = champLots(e).lots;
-  if (!lots || EN_ATTENTE.includes(e.etat)) return e;
+  const lots = champLots(e).lots, avant = e.lots_sans_commit;
+  if (!lots || e.etat === 'attente' || e.etat === 'quota') return e; // « en-cours » : l'intégration vient de se faire, la fin l'écrira
   const r = gitSpawnSync(['log', '-z', '--format=%B', `${depuis}..HEAD`, '--', '.', ':(exclude).cadence/contrats'], { cwd: e.worktree, encoding: 'utf8', maxBuffer: 1 << 30 });
   const messages = r.status === 0 ? r.stdout.split('\0') : null;
-  e.lots_sans_commit = messages && lots.filter((id) => !messages.some((m) => citeLot(m, id)));
+  e.lots_sans_commit = messages && (avant ?? lots).filter((id) => !messages.some((m) => citeLot(m, id)));
   return e;
 }
 
 /** La ligne de fin d'une fournée ; [] pour un run d'un seul lot, ou qui attend encore (question, quota). */
 export function lignesLots(e) {
-  if (e.lots_sans_commit === undefined) return [];
+  if (e.lots_sans_commit === undefined || REPRENABLES.includes(e.etat)) return [];
   if (e.lots_sans_commit === null) return [`lots du run : ${lotsDits(e)} — ⚠ commits illisibles, lots sans commit inconnus`];
   return [`lots du run : ${lotsDits(e)} — ${e.lots_sans_commit.length ? `⚠ sans commit : ${e.lots_sans_commit.join(', ')}` : 'chacun a son commit'}`];
 }
@@ -164,4 +190,4 @@ export function lignesLots(e) {
 export const AIDE_AVEC = `  --avec L2,L3 (L1346) : les lots que ce run porte avec celui de --lot, faits dans la même session, un commit par lot ; l'état le dit (lots, porteur en premier),
            chaque lot est tenu tant que le run vit (ni tiré, ni lancé, ses uses: et ses fichiers aussi), --liste écrit « L1 + 2 (L2, L3) », la fin nomme les lots
            sans commit ; refusé (code 2) sans --lot, avec --reponse ou --relire (un run repris garde ses lots), ou pour un lot absent du plan, clos, abandonné,
-           déjà porté par un run vivant de cette machine, ou dont une dépendance ouverte n'est pas dans la liste`;
+           porté par un run de cette machine, vivant ou à reprendre (--reponse), ou dont une dépendance ouverte n'est pas dans la liste`;

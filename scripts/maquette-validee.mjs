@@ -4,11 +4,11 @@
 // Rien ne se lit dans un texte : l'état des runs du lot (`maquette`, `ecrans`, `integre`, `tete`, `branche`) et les blobs de git. Dans le doute (réponse sans aucun
 // code après elle, objet git disparu), la maquette est redemandée. JavaScript, comme maquette-du-run.mjs : v2 l'importe hors de son rootDir.
 import { existsSync } from 'node:fs';
-import { dirname, extname, join } from 'node:path';
+import { dirname, extname, join, relative } from 'node:path';
 import { gitSpawnSync } from './git-tampon.mjs';
 import { consigneMaquette, maquetteDemandee } from './maquette-du-run.mjs';
-import { nomsDuRun } from './nouveautes-du-run.mjs';
-import { TRAILER_REGENERATION } from './regeneration.mjs';
+import { DOSSIER_NOUVEAUTES, formatDuPlan, nomsDuRun } from './nouveautes-du-run.mjs';
+import { TRAILER_GEL, TRAILER_REGENERATION } from './regeneration.mjs';
 import { runsDuDepot } from './runs-du-lot.mjs';
 
 /** Les fichiers qui font un écran : pages, styles, composants et gabarits. Un écran écrit en .ts ou .js seul n'est pas reconnu : ses changements ne périment rien. */
@@ -26,21 +26,45 @@ function lire(cwd, ...args) {
 const noms = (cwd, ...args) => (lire(cwd, ...args) ?? '').split('\0').map((f) => f.replace(/^\n+/, '')).filter(Boolean);
 
 /** Les fichiers d'écran que les commits propres à `ref` ont touchés depuis sa bifurcation d'avec `depuis` ; null sans aucun commit propre, ou illisible. */
-export function ecransTouches(cwd, depuis, ref) {
+function ecransTouches(cwd, depuis, ref) {
   if (!Number(lire(cwd, 'rev-list', '--count', `${depuis}..${ref}`) ?? 0)) return null;
   return lire(cwd, 'diff', '--name-only', '--no-renames', '-z', `${depuis}...${ref}`)?.split('\0').filter(estFichierEcran) ?? null;
 }
 
+/** Ce qu'une session écrit à côté du code : contrat, carte, plan, changelog et ses fragments, Nouveautés. Un plan illisible reste compté comme du code. */
+function horsCode(cwd) {
+  let plan = '';
+  try { plan = relative(cwd, formatDuPlan(cwd).fichier); } catch { /* cadence.yaml illisible */ }
+  return ['.cadence', 'changelog.d', 'CHANGELOG.md', DOSSIER_NOUVEAUTES, ...(plan && !plan.startsWith('..') ? [plan] : [])].map((f) => `:(top,exclude,literal)${f}`);
+}
+
 /**
- * L1342 : l'étape maquette `m` d'un run, avec `codee` : la session a commité hors de `.cadence/` (contrat, carte) depuis la première réponse de l'humain.
- * Lu à la fin de chaque session dans les commits propres au run (absents de `cible`) : une fois le run rebasé et intégré, ceux de la cible ne s'en
- * distinguent plus. La date d'auteur, à la seconde : le rebase refait la date de commit. Sans commit propre (QA après livraison) ou illisible, rien ne change.
+ * L1342 : l'étape maquette `m` d'un run, avec `codee` : la session a commité du code depuis la première réponse de l'humain. Lu dans les commits propres
+ * au run (`ref`, absents de `cible`) avant l'intégration : après, ceux que la cible a reçus ne s'en distinguent plus. Un commit suit la réponse par sa date
+ * d'auteur, à la seconde (le rebase refait la date de commit), ou, si elle est plus ancienne (`commit --amend` d'une ébauche), par un contenu qu'aucun
+ * commit de la tête d'alors (`tete_reponse`) ne porte. Les commits de cadence run (régénération, gel) ne sont pas de la session. Sans commit propre
+ * (QA après livraison) ou illisible, rien ne change.
  */
-export function noterCode(cwd, cible, m) {
-  if (!m?.reponses?.length || !Number(lire(cwd, 'rev-list', '--count', `${cible}..HEAD`) ?? 0)) return m;
-  const dates = lire(cwd, 'log', '--no-merges', '--format=%aI', `${cible}..HEAD`, '--', ':/', ':(top,exclude).cadence');
-  const reponse = Math.floor(Date.parse(m.reponses[0]) / 1000) * 1000;
-  return dates === null ? m : { ...m, codee: dates.split('\n').some((d) => Date.parse(d) >= reponse) };
+export function noterCode(cwd, cible, m, ref = 'HEAD') {
+  if (!m?.reponses?.length || !Number(lire(cwd, 'rev-list', '--count', `${cible}..${ref}`) ?? 0)) return m;
+  const session = (...plage) => lire(cwd, 'log', '--no-merges', '--format=%aI', '--invert-grep', `--grep=^${TRAILER_REGENERATION}: `, `--grep=^${TRAILER_GEL}: `,
+    ...plage, `^${cible}`, '--', ':/', ...horsCode(cwd));
+  const dates = session(ref), reponse = Math.floor(Date.parse(m.reponses[0]) / 1000) * 1000;
+  if (dates === null) return m;
+  const change = () => !!m.tete_reponse && !!session('--cherry-pick', '--right-only', `${m.tete_reponse}...${ref}`);
+  return { ...m, codee: dates.split('\n').some((d) => Date.parse(d) >= reponse) || change() };
+}
+
+/** Les fichiers d'écran du run `e` (L1150) et si sa session a codé la maquette, notés dans son état avant que la cible contienne ses commits. */
+export function noterEcran(e) {
+  if (e.lot) e.ecrans = ecransTouches(e.worktree, e.cible, 'HEAD') ?? e.ecrans;
+  e.maquette = noterCode(e.worktree, e.cible, e.maquette);
+}
+
+/** La tête du run à la première réponse de l'humain, notée dans l'étape `m` : ce qui était déjà commité avant elle (noterCode). */
+export function noterTete(cwd, m) {
+  const tete = m?.reponses?.length === 1 && !m.tete_reponse ? lire(cwd, 'rev-parse', 'HEAD')?.trim() : '';
+  return tete ? { ...m, tete_reponse: tete } : m;
 }
 /** La session a codé la maquette ; un état d'avant L1342 ne le note pas : ses fichiers d'écran le disent, sans eux on ne sait pas et elle est redemandée. */
 const codee = ({ e, ecrans }) => e.maquette.codee ?? ecrans.length > 0;
@@ -52,8 +76,13 @@ function contenus(cwd, ref, fichiers) {
   return r === null ? null : new Map(r.split('\0').filter(Boolean).map((l) => [l.slice(l.indexOf('\t') + 1), l.split(/[ \t]/)[2]]));
 }
 
-/** Où lire les commits du run : intégré, sa tête notée à la fin ou à la clôture, sinon sa branche (un run à sa porte, ou tué, n'a pas encore de tête). */
-const refDuRun = (e) => e.integre || e.tete || e.clos?.tete || (e.branche && `refs/heads/${e.branche}`);
+/** Où lire les commits du run : intégré, sa tête notée à la fin ou à la clôture, sinon sa branche (un run à sa porte, ou tué : une tête notée date d'avant). */
+const refDuRun = (e) => e.integre || (e.etat !== 'en-cours' && e.tete) || e.clos?.tete || (e.branche ? `refs/heads/${e.branche}` : e.tete);
+/** L'état d'un run jamais intégré, relu dans ses commits absents d'ici : une session tuée n'a rien noté de ce qu'elle a commité. Repris ici, il reste tel quel. */
+function relu(cwd, e) {
+  const ref = !e.integre && refDuRun(e), ecrans = ref ? ecransTouches(cwd, 'HEAD', ref) : null;
+  return ecrans ? { ...e, ecrans: [...new Set([...(e.ecrans ?? []), ...ecrans])], maquette: e.maquette?.codee ? e.maquette : noterCode(cwd, 'HEAD', e.maquette, ref) } : e;
+}
 /**
  * Ce que le run a touché : noté à la fin de chaque session (`ecrans`), relu dans git pour un run d'avant L1128 ; et ce que ses commits de régénération
  * (run.regenerate), joués après la session, ont écrit.
@@ -129,7 +158,7 @@ function travailRepris(cwd, base, ref) {
  */
 function maquetteValidee(worktree, { dossier, lot, id }) {
   const { soi, tous } = nomsDuRun(worktree, lot);
-  const runs = runsDesNoms(worktree, tous, { dossier, id }).map((e) => ({ e, ecrans: ecransDuRun(worktree, e) })).filter((r) => r.ecrans);
+  const runs = runsDesNoms(worktree, tous, { dossier, id }).map((x) => relu(worktree, x)).map((e) => ({ e, ecrans: ecransDuRun(worktree, e) })).filter((r) => r.ecrans);
   const i = runs.findLastIndex((r) => soi.has(r.e.lot) && r.e.maquette?.etat === 'repondue' && !r.e.maquette.validee_par && codee(r));
   if (i < 0) return null;
   const connus = contenusDepuisValidation(worktree, runs, i), ici = connus && contenus(worktree, 'HEAD', [...connus.keys()]);

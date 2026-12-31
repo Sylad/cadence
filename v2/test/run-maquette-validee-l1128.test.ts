@@ -341,4 +341,75 @@ describe('L1342 — la session a codé la maquette : ses propres commits, écrit
       if (vaut) expect(suivante(repo).brief).toContain(EXISTE); else redemandee(repo);
     }
   });
+
+  // Relecture de L1342. Le faux claude qui rend un texte finit en erreur (code 1), comme une session coupée : la garde d'après session n'est pas jouée.
+  const coupee = (a: Action) => ((cwd: string) => { a(cwd); return 'Crédit épuisé'; }) as unknown as Action;
+  const TS = { 'salle.ts': '1\n' }, HTML = { 'marees.html': '<p>1</p>\n' };
+
+  it.each([
+    ['laissée sur sa branche', () => {}, "n'a pas été intégré : son écran n'est pas dans ce worktree"],
+    ['fusionnée à la main', (repo: string, b: string) => { main(repo, 'merge', '-q', '--no-ff', '-m', 'à la main', b); }, EXISTE],
+  ])('écran commité après « Validée » par une session finie en erreur, %s : la maquette vaut', (_n, reprendre, dit) => {
+    for (const fichiers of [HTML, TS]) {
+      const repo = projet('test -d .'), f = passe(repo, [maquette, coupee(code(fichiers))]).repondre('Validée');
+      expect(f.etat).not.toBe('integre');
+      reprendre(repo, f.branche);
+      const p = suivante(repo);
+      expect(p.brief).not.toContain(REDEMANDE);
+      expect(p.brief).toContain(dit);
+    }
+  });
+
+  it('session tuée après avoir commité l écran (rien n est noté) : il se lit sur sa branche, le git diff du brief le montre', () => {
+    const repo = projet('test -d .');
+    let avant = '';
+    const p = passe(repo, [(cwd) => { code(CONTRAT)(cwd); maquette(cwd); }, (cwd) => { avant = readFileSync(p.e.fichier, 'utf8'); code(HTML)(cwd); }]); // le contrat d'abord : `ecrans: []` est noté
+    const f = p.repondre('Validée');
+    git(repo, 'reset', '-q', '--hard', f.base); // le run tué n'a pas intégré : son état est celui du début de la session, sa branche porte l'écran
+    git(repo, 'branch', '-f', f.branche, f.integre!); writeFileSync(f.fichier, avant);
+    expect(relire(f)).toMatchObject({ etat: 'en-cours', maquette: { etat: 'repondue' } });
+    const s = suivante(repo);
+    expect(s.brief).not.toContain(REDEMANDE);
+    const diff = /`(git diff [^`]+)`/.exec(s.brief)![1].split(' ').slice(1);
+    expect(git(repo, ...diff)).toContain('marees.html');
+  });
+
+  it('deux tours de maquette, le second code l écran puis finit en erreur : le « pas codée » du premier tour ne reste pas', () => {
+    const repo = projet('test -d .');
+    const p = passe(repo, [maquette, (cwd) => { code(CONTRAT)(cwd); maquette(cwd); }, coupee(code(HTML))]);
+    expect(relire(p.repondre('Retire le graphique')).maquette).toMatchObject({ etat: 'soumise', codee: false });
+    p.repondre('Validée');
+    expect(suivante(repo).brief).not.toContain(REDEMANDE);
+  });
+
+  it('ébauche commitée avant la réponse : complétée par « commit --amend » après elle, elle vaut code ; seulement rebasée, non', () => {
+    for (const complete of [true, false]) {
+      const repo = projet('test -d .');
+      const un = passe(repo, [(cwd) => { code(HTML)(cwd); redater(cwd, -60); maquette(cwd); }, (cwd) => {
+        if (complete) { ecrire(cwd, { 'marees.html': '<p>validé</p>\n' }); git(cwd, 'add', '-A'); main(cwd, 'commit', '-q', '--amend', '--no-edit'); }
+        autre(repo, { 'autre-lot.ts': '1\n' });
+      }]).repondre('Validée');
+      expect(un.etat).toBe('integre');
+      if (complete) expect(suivante(repo).brief).toContain(EXISTE); else redemandee(repo);
+    }
+  });
+
+  it.each([
+    ['le fragment du changelog', { 'changelog.d/L1.md': '### Fixed\n\n- x\n' }, ''],
+    ['le CHANGELOG et une entrée Nouveautés', { 'CHANGELOG.md': '# x\n', 'docs/nouveautes/2026-12-31-l1.md': 'x\n' }, ''],
+    ['le plan, hors de .cadence', {}, 'plan: plan/lots.yaml\n'],
+  ])('le contrat et %s : ce n est pas du code, la maquette est redemandée', (_n, fichiers, config) => {
+    const repo = projet('test -d .');
+    if (config) autre(repo, { 'cadence.yaml': `porte:\n  test: test -d .\n${config}`, 'plan/lots.yaml': readFileSync(join(repo, '.cadence/raf.yaml'), 'utf8') });
+    const lots = config ? { 'plan/lots.yaml': `# relu\n${readFileSync(join(repo, '.cadence/raf.yaml'), 'utf8')}` } : fichiers;
+    expect(passe(repo, [maquette, code({ ...CONTRAT, ...lots })]).repondre('Retire le graphique').etat).toBe('integre');
+    redemandee(repo);
+  });
+
+  it('commits de régénération joués avant une porte rouge : ils ne sont pas de la session, la maquette est redemandée', () => {
+    const repo = projet();
+    autre(repo, { 'cadence.yaml': 'porte:\n  test: test -f vert.txt\nrun:\n  regenerate:\n    - command: cp theme.txt marees.css\n', 'theme.txt': 'b{}\n' });
+    expect(passe(repo, [maquette, code(CONTRAT)]).repondre('Retire le graphique').etat).toBe('porte-rouge');
+    redemandee(repo);
+  });
 });

@@ -4,7 +4,7 @@
 import { existsSync } from 'node:fs';
 import { consigneNouveautes, entreesQuiCitent } from '../../../scripts/nouveautes-du-run.mjs';
 import { apresReponse, apresSession, etapeMaquette, type Maquette } from '../../../scripts/maquette-du-run.mjs';
-import { ecransTouches, noterCode, poserEtape } from '../../../scripts/maquette-validee.mjs';
+import { noterEcran, noterTete, poserEtape } from '../../../scripts/maquette-validee.mjs';
 
 export type { Maquette };
 type Dire = (l: string) => void;
@@ -15,7 +15,7 @@ interface EtatLot { id: string; repo: string; worktree: string; lot?: string; lo
 /** Les entrées Nouveautés qui citent le lot visible, lues au commit du run ; « manquante » ne bloque pas l'intégration, la fin du run le dit. */
 export function noterNouveautes(e: EtatLot): void {
   if (!e.lot_visible || !e.lot || !existsSync(e.worktree)) return;
-  const entrees = entreesQuiCitent(e.worktree, e.lot);
+  noterEcran(e); const entrees = entreesQuiCitent(e.worktree, e.lot); // L1342 : une session finie en erreur n'est pas passée par arretMaquette
   e.nouveautes = { entrees, manquante: entrees?.length === 0 };
 }
 
@@ -32,8 +32,8 @@ export function consignesLotVisible(e: EtatLot, o: { sansMaquette?: boolean; mai
 
 /** Après une session : la maquette d'un écran neuf est-elle soumise à l'humain ? Sinon le run passe en attente (vrai), sans porte ni intégration. */
 export function arretMaquette(e: EtatLot, out: Dire): boolean {
-  if (e.lot) e.ecrans = ecransTouches(e.worktree, e.cible, 'HEAD') ?? e.ecrans; // L1150 : les fichiers d'écran de ce run, avant que la cible le contienne
-  const m = apresSession(noterCode(e.worktree, e.cible, e.maquette), existsSync(`${e.worktree}.question.md`), { id: e.id });
+  noterEcran(e); // L1150, L1342 : avant que la cible contienne les commits de ce run
+  const m = apresSession(e.maquette, existsSync(`${e.worktree}.question.md`), { id: e.id });
   e.maquette = m.maquette;
   if (m.ligne) out(m.ligne);
   if (m.arret) { e.etat = 'attente'; e.detail = m.arret; }
@@ -42,5 +42,5 @@ export function arretMaquette(e: EtatLot, out: Dire): boolean {
 
 /** La réponse de l'humain à une maquette soumise franchit l'étape (validation ou corrections, que la session lit). */
 export function reponseMaquette(e: EtatLot): void {
-  if (e.maquette) e.maquette = apresReponse(e.maquette);
+  if (e.maquette) e.maquette = noterTete(e.worktree, apresReponse(e.maquette));
 }

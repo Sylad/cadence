@@ -1,5 +1,6 @@
 export interface Regenere { command: string; dir: string }
 export const TRAILER_REGENERATION: string;
+export const TRAILER_GEL: string;
 export function lireRegeneration(valeur: unknown, fichier: string): Regenere[];
 export interface SessionRun { parentClaudeMd: boolean; userClaudeMd: boolean; keepAgents: string[]; keepSkills: string[]; keepMcpServers: string[];
   /** L1312 : outils gardés en plus de ceux de toute session (scripts/chargement-session.mjs). */ keepTools: string[];

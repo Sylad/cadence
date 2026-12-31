@@ -10,6 +10,8 @@ const FORME = 'run: { purgeAfterDays: <jours>, worktreeOutside: <true|false>, re
 const CLES_RUN = ['purgeAfterDays', 'worktreeOutside', 'regenerate', 'fastGate', 'union', 'links', 'escalationCostCap', 'memoryMax', 'loop', 'privateContract', 'session']; // privateContract : ici, lue par scripts/contrat-prive.mjs ; loop : ici, lue par v2/src/run/boucle.ts ; les clés de run: lues ailleurs : v2/src/run/purger.ts, v2/src/socle.ts ; fastGate : scripts/porte-rapide.mjs ; session : ici, lue par v2/src/socle.ts ; union : ici, lue par v2/src/run/union.ts ; links : ici, lue par scripts/copie-run.mjs ; escalationCostCap : ici, lue par v2/src/run/plafond.ts ; memoryMax : ici, lue par scripts/plafond-memoire.mjs
 /** Trailer des commits de régénération de cadence run : lu par v2/src/run/regenerer.ts et par scripts/maquette-validee.mjs (leurs fichiers d'écran). */
 export const TRAILER_REGENERATION = 'Cadence-Run-Regeneration';
+/** Trailer du commit de gel, `<trailer>: <id du run>` : écrit par scripts/gel-du-run.mjs ; ici pour être lu sans charger tout ce module. */
+export const TRAILER_GEL = 'Cadence-Run-Gel';
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const texte = (v) => typeof v === 'string' && v.trim() !== '';
 

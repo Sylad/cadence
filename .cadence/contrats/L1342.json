@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "Reprendre les 1 défaut(s) de classe « à suivre » de la revue",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:287"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "Chaque défaut avec son scénario comme test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:287"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,11 @@
       "ou": "",
       "citation": "rouge avant et vert après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:287",
+        "note": "6 cas sur 7 rouges sur le code de main, verts ensuite"
+      }
     },
     {
       "n": 4,
@@ -37,7 +47,10 @@
       "ou": "",
       "citation": "Le plus petit changement qui corrige",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/maquette-validee.mjs"
+      }
     },
     {
       "n": 5,
@@ -46,7 +59,11 @@
       "ou": "",
       "citation": "ne touche pas aux mineurs",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/maquette-validee.mjs",
+        "note": "mineurs de la revue non repris"
+      }
     },
     {
       "n": 6,
@@ -55,7 +72,10 @@
       "ou": "",
       "citation": "Tests ciblés seulement.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts"
+      }
     },
     {
       "n": 7,
@@ -64,7 +84,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/raf.yaml:9005"
+      }
     },
     {
       "n": 8,
@@ -73,7 +96,10 @@
       "ou": "(1)",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:274"
+      }
     },
     {
       "n": 9,
@@ -82,7 +108,10 @@
       "ou": "(1)",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:274"
+      }
     },
     {
       "n": 10,
@@ -91,7 +120,10 @@
       "ou": "(1 bis)",
       "citation": "la donnée de ce qui est montré doit se voir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun écran changé par ce lot"
+      }
     },
     {
       "n": 11,
@@ -100,7 +132,10 @@
       "ou": "(1 bis)",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune sonde ni capture"
+      }
     },
     {
       "n": 12,
@@ -109,7 +144,10 @@
       "ou": "(2)",
       "citation": "aucun état déduit d'un texte libre par motif : lire un champ fixe",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/maquette-validee.mjs"
+      }
     },
     {
       "n": 13,
@@ -118,7 +156,10 @@
       "ou": "(2)",
       "citation": "sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:336"
+      }
     },
     {
       "n": 14,
@@ -127,7 +168,11 @@
       "ou": "(3)",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/lot-visible.ts",
+        "note": "git relu à chaque fin de session et de run"
+      }
     },
     {
       "n": 15,
@@ -136,7 +181,10 @@
       "ou": "(4)",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:363"
+      }
     },
     {
       "n": 16,
@@ -145,7 +193,11 @@
       "ou": "(5)",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/maquette-validee.mjs",
+        "note": "aucune décision ne manquait"
+      }
     },
     {
       "n": 17,
@@ -154,7 +206,10 @@
       "ou": "(5)",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune décision en suspens"
+      }
     },
     {
       "n": 18,
@@ -163,7 +218,10 @@
       "ou": "(6)",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune durée annoncée"
+      }
     },
     {
       "n": 19,
@@ -172,7 +230,10 @@
       "ou": "(6)",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune durée annoncée"
+      }
     },
     {
       "n": 20,
@@ -181,7 +242,10 @@
       "ou": "(6)",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune durée annoncée"
+      }
     },
     {
       "n": 21,
@@ -190,7 +254,10 @@
       "ou": "(6)",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune durée annoncée"
+      }
     },
     {
       "n": 22,
@@ -199,7 +266,10 @@
       "ou": "(6)",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune durée annoncée"
+      }
     },
     {
       "n": 23,
@@ -208,7 +278,11 @@
       "ou": "(6)",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts",
+        "note": "rejoués seulement après un changement"
+      }
     },
     {
       "n": 24,
@@ -217,7 +291,11 @@
       "ou": "(7)",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts",
+        "note": "fichiers ciblés seuls"
+      }
     },
     {
       "n": 25,
@@ -226,7 +304,11 @@
       "ou": "(7)",
       "citation": "ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts",
+        "note": "consigne donnée au relecteur"
+      }
     },
     {
       "n": 26,
@@ -235,7 +317,10 @@
       "ou": "(7)",
       "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts"
+      }
     },
     {
       "n": 27,
@@ -244,7 +329,11 @@
       "ou": "Leçons",
       "citation": "à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:345",
+        "note": "passées en revue sur le diff"
+      }
     },
     {
       "n": 28,
@@ -253,7 +342,10 @@
       "ou": "(a)",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:274"
+      }
     },
     {
       "n": 29,
@@ -262,7 +354,10 @@
       "ou": "(b)",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/lot-visible.ts"
+      }
     },
     {
       "n": 30,
@@ -271,7 +366,10 @@
       "ou": "(b)",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:352"
+      }
     },
     {
       "n": 31,
@@ -280,7 +378,10 @@
       "ou": "(c)",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/v2/2026-11-09-cadence-run.md:206"
+      }
     },
     {
       "n": 32,
@@ -289,7 +390,10 @@
       "ou": "(c)",
       "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1322"
+      }
     },
     {
       "n": 33,
@@ -298,7 +402,10 @@
       "ou": "(d)",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:287"
+      }
     },
     {
       "n": 34,
@@ -307,7 +414,10 @@
       "ou": "(e)",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:352"
+      }
     },
     {
       "n": 35,
@@ -316,7 +426,10 @@
       "ou": "(e)",
       "citation": "il ne doit ni accuser une cause voisine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:276"
+      }
     },
     {
       "n": 36,
@@ -325,7 +438,10 @@
       "ou": "(e)",
       "citation": "ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:276"
+      }
     },
     {
       "n": 37,
@@ -334,7 +450,10 @@
       "ou": "(f)",
       "citation": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne compare aucun texte libre, seulement des chemins, des dates et des trailers de cadence"
+      }
     },
     {
       "n": 38,
@@ -343,7 +462,10 @@
       "ou": "(f)",
       "citation": "des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : même raison que le point 37"
+      }
     },
     {
       "n": 39,
@@ -352,7 +474,10 @@
       "ou": "(g)",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:363"
+      }
     },
     {
       "n": 40,
@@ -361,7 +486,10 @@
       "ou": "(g)",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:363"
+      }
     },
     {
       "n": 41,
@@ -370,7 +498,10 @@
       "ou": "(h)",
       "citation": "citer pour chaque critère retiré de la note du lot la ligne du plan ou du brief du lead qui le retire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun critère retiré"
+      }
     },
     {
       "n": 42,
@@ -379,7 +510,10 @@
       "ou": "(h)",
       "citation": "sans cette ligne, garder le critère",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:287"
+      }
     },
     {
       "n": 43,
@@ -388,7 +522,10 @@
       "ou": "(i)",
       "citation": "Tester deux entités voisines de même nom (projet et worktree homonymes, L11 et L118, beta:L18) avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "non rejoué : le lot n'ajoute aucune clé de projet ni de lot, la recherche des runs est inchangée"
+      }
     },
     {
       "n": 44,
@@ -397,7 +534,11 @@
       "ou": "(j)",
       "citation": "Jouer dans une copie le geste nominal que le lot ouvre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:287",
+        "note": "dépôt jetable : run, réponse, run suivant"
+      }
     },
     {
       "n": 45,
@@ -406,7 +547,11 @@
       "ou": "(j)",
       "citation": "puis rejouer tout le fichier de test : aucun autre cas ne doit rougir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts",
+        "note": "39 cas verts"
+      }
     },
     {
       "n": 46,
@@ -415,7 +560,10 @@
       "ou": "Relecture",
       "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:345"
+      }
     },
     {
       "n": 47,
@@ -424,7 +572,10 @@
       "ou": "Relecture",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:345"
+      }
     },
     {
       "n": 48,
@@ -433,7 +584,10 @@
       "ou": "Relecture",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:345"
+      }
     },
     {
       "n": 49,
@@ -442,7 +596,10 @@
       "ou": "Relecture",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:345"
+      }
     },
     {
       "n": 50,
@@ -451,7 +608,10 @@
       "ou": "Relecture",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:345"
+      }
     },
     {
       "n": 51,
@@ -460,7 +620,11 @@
       "ou": "Relecture",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:345",
+        "note": "cas A, B, D, E rouges avant, verts après"
+      }
     },
     {
       "n": 52,
@@ -469,7 +633,11 @@
       "ou": "Relecture",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/maquette-validee.mjs",
+        "note": "mineurs anciens laissés"
+      }
     },
     {
       "n": 53,
@@ -478,7 +646,10 @@
       "ou": "Relecture",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:345"
+      }
     },
     {
       "n": 54,
@@ -487,7 +658,11 @@
       "ou": "Relecture",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:345",
+        "note": "écrite au message du commit"
+      }
     },
     {
       "n": 55,
@@ -496,7 +671,10 @@
       "ou": "notes",
       "citation": "défauts, scénarios et preuves rejouables",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:287"
+      }
     },
     {
       "n": 56,
@@ -505,7 +683,10 @@
       "ou": "DÉFAUT 1, où",
       "citation": "où : scripts/maquette-validee.mjs:71",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/maquette-validee.mjs"
+      }
     },
     {
       "n": 57,
@@ -514,7 +695,10 @@
       "ou": "DÉFAUT 1, pire qu'avant",
       "citation": "ici le brief affirme à tort que l'écran est codé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:287"
+      }
     },
     {
       "n": 58,
@@ -523,7 +707,10 @@
       "ou": "DÉFAUT 1, scénario",
       "citation": "l'humain corrige la maquette, la session ne commite que le contrat (« non fait »), main avance, le run est rebasé puis intégré",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:287"
+      }
     },
     {
       "n": 59,
@@ -532,7 +719,10 @@
       "ou": "DÉFAUT 1, scénario",
       "citation": "Au run suivant, les commits de main comptent comme le code de la session.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:287"
+      }
     },
     {
       "n": 60,
@@ -541,7 +731,11 @@
       "ou": "DÉFAUT 1, preuve",
       "citation": "console.log(x?x[0]:\"maquette redemandée\");if(x)process.exitCode=1",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:287",
+        "note": "commande de la revue rejouée : code 1 avant, 0 après"
+      }
     },
     {
       "n": 61,
@@ -550,7 +744,10 @@
       "ou": "DÉFAUT 1, leçon",
       "citation": "Faire avancer la cible pendant la session",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:298"
+      }
     },
     {
       "n": 62,
@@ -559,7 +756,10 @@
       "ou": "DÉFAUT 1, leçon",
       "citation": "vérifier que tout compte `<sha noté>..<tête intégrée>` exclut les commits de la cible arrivés par le rebase",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:298"
+      }
     },
     {
       "n": 63,
@@ -568,7 +768,10 @@
       "ou": "Piège",
       "citation": "pour savoir si la session a codé avant ou après une réponse, lire la date d'auteur (`%aI`)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-maquette-validee-l1128.test.ts:310"
+      }
     },
     {
       "n": 64,
@@ -577,7 +780,10 @@
       "ou": "Intégration",
       "citation": "Reste à effacer `/tmp/l1138-repro`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "le dossier n'existait déjà plus sur cette machine au premier contrôle ; rien effacé par ce run"
+      }
     }
   ],
   "alertes": [

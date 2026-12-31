@@ -15,9 +15,9 @@ import { lireSiPresent } from './lot-de-config.mjs';
 import { jouerSousPlafond, plafondDuRun } from './plafond-memoire.mjs';
 import { lireRef, serialiser } from './qualite.mjs';
 import { gitSpawnSync } from './git-tampon.mjs';
+import { TRAILER_GEL } from './regeneration.mjs';
 
-/** Trailer du commit de gel : `<trailer>: <id du run>`. */
-export const TRAILER_GEL = 'Cadence-Run-Gel';
+export { TRAILER_GEL };
 const SCRIPT = fileURLToPath(import.meta.url);
 const GEL_MS = 30 * 60_000; // la mesure d'un outil est déjà bornée à 20 min (mesurerOutil)
 const COMMITEE = 'base de formatage gelée au premier passage, commitée par le run avant la porte (L1070)';

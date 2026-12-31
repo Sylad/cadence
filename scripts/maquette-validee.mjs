@@ -2,7 +2,7 @@
 // que les fichiers d'écran du lot n'ont pas changé en dehors de ses propres runs. Avant, la garde L875 redemandait une maquette à chaque passe : le run
 // finissait en attente, « maquette non soumise », sur un écran déjà validé et livré.
 // Aucun texte libre n'est interprété : l'état des runs du lot (`maquette`, `ecrans`, `integre`, `tete`, `branche`) et les blobs de git ; d'un sujet de commit, la
-// seule portée, pour un état d'avant L1342. Dans le doute (réponse sans aucun code après elle, objet git disparu), la maquette est redemandée.
+// seule portée, pour un état d'avant L1342. Dans le doute (réponse à un run sans aucun code, objet git disparu), la maquette est redemandée.
 // JavaScript, comme maquette-du-run.mjs : v2 l'importe hors de son rootDir.
 import { existsSync } from 'node:fs';
 import { dirname, extname, join, relative } from 'node:path';
@@ -40,21 +40,16 @@ function horsCode(cwd) {
 }
 
 /**
- * L1342 : l'étape maquette `m` d'un run, avec `codee` : la session a commité du code depuis la première réponse de l'humain. Lu dans les commits propres
- * au run (`ref`, absents de `cible`) avant l'intégration : après, ceux que la cible a reçus ne s'en distinguent plus. Un commit suit la réponse par sa date
- * d'auteur, à la seconde (le rebase refait la date de commit), ou, si elle est plus ancienne (`commit --amend` d'une ébauche), par un contenu qu'aucun
- * commit de la tête d'alors (`tete_reponse`) ne porte. Les commits de cadence run (régénération, gel) ne sont pas de la session. Sans commit propre
- * (QA après livraison) ou illisible, rien ne change. `garder` : parmi ces commits, ceux dont le sujet est retenu.
+ * L1342 : l'étape maquette `m` d'un run répondu, avec `codee` : la session a commité du code, avant ou après la réponse. La date ne décide pas : un écran
+ * commité avant sa maquette, puis validé, est livré sans autre commit. Lu dans les commits propres au run (`ref`, absents de `cible`) avant
+ * l'intégration : après, ceux que la cible a reçus ne s'en distinguent plus. Les commits de cadence run (régénération, gel) ne sont pas de la session.
+ * Sans réponse, sans commit propre (QA après livraison) ou illisible, rien ne change. `garder` : parmi ces commits, ceux dont le sujet est retenu.
  */
 export function noterCode(cwd, cible, m, ref = 'HEAD', garder = () => true) {
   if (!m?.reponses?.length || !Number(lire(cwd, 'rev-list', '--count', `${cible}..${ref}`) ?? 0)) return m;
-  // Une ligne par commit : sa date d'auteur, une espace, son sujet.
-  const session = (...plage) => lire(cwd, 'log', '--no-merges', '--format=%aI %s', '--invert-grep', `--grep=^${TRAILER_REGENERATION}: `, `--grep=^${TRAILER_GEL}: `,
-    ...plage, `^${cible}`, '--', ':/', ...horsCode(cwd))?.split('\n').filter((l) => l && garder(l.slice(l.indexOf(' ') + 1)));
-  const commits = session(ref), reponse = Math.floor(Date.parse(m.reponses[0]) / 1000) * 1000;
-  if (!commits) return m;
-  const change = () => !!m.tete_reponse && !!session('--cherry-pick', '--right-only', `${m.tete_reponse}...${ref}`)?.length;
-  return { ...m, codee: commits.some((l) => Date.parse(l.split(' ')[0]) >= reponse) || change() };
+  const sujets = lire(cwd, 'log', '--no-merges', '--format=-%s', '--invert-grep', `--grep=^${TRAILER_REGENERATION}: `, `--grep=^${TRAILER_GEL}: `,
+    `${cible}..${ref}`, '--', ':/', ...horsCode(cwd));
+  return sujets === null ? m : { ...m, codee: sujets.split('\n').some((l) => l !== '' && garder(l.slice(1))) };
 }
 
 /** Les fichiers d'écran du run `e` (L1150) et si sa session a codé la maquette, notés dans son état avant que la cible contienne ses commits. */
@@ -63,11 +58,6 @@ export function noterEcran(e) {
   e.maquette = noterCode(e.worktree, e.cible, e.maquette);
 }
 
-/** La tête du run à la première réponse de l'humain, notée dans l'étape `m` : ce qui était déjà commité avant elle (noterCode). */
-export function noterTete(cwd, m) {
-  const tete = m?.reponses?.length === 1 && !m.tete_reponse ? lire(cwd, 'rev-parse', 'HEAD')?.trim() : '';
-  return tete ? { ...m, tete_reponse: tete } : m;
-}
 /** Les noms que cite la portée d'un sujet conventionnel : « fix(L1, L2/t1): … » donne L1 et L2/t1. */
 const portee = (sujet) => /^\w+\(([^)]*)\)!?:/.exec(sujet)?.[1].split(',').map((n) => n.trim()) ?? [];
 
@@ -163,7 +153,7 @@ function travailRepris(cwd, base, ref) {
  * La maquette déjà validée du lot, pour un run qui démarre dans `worktree` (son HEAD fait foi) : null s'il n'y en a pas, sinon le run qui l'a fait valider,
  * son dossier, et `changes`, les fichiers d'écran du lot changés depuis par autre chose que ses runs (vide : elle vaut encore ; null : git ne le dit pas).
  * `absent` : le run de la validation n'a pas été intégré et un de ses écrans est encore ici tel qu'avant lui (`diff` : la commande qui montre son travail).
- * Validée : l'humain a répondu et la session a codé ensuite (`codee`). Une réponse sans code après elle (corrections jamais reprises) ne prouve rien.
+ * Validée : l'humain a répondu et le run a codé (`codee`). Une réponse à un run sans aucun code (corrections jamais reprises) ne prouve rien.
  */
 function maquetteValidee(worktree, { dossier, lot, id }) {
   const { soi, tous, entier } = nomsDuRun(worktree, lot);

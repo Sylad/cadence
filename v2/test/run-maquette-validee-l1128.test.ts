@@ -307,16 +307,14 @@ describe('L1342 — la session a codé la maquette : ses propres commits, écrit
     }
   });
 
-  it('écran codé avant la réponse, puis « Validée » et le contrat seul : la date d auteur décide, pas celle du rebase ; codé après : elle vaut', () => {
-    for (const [minutes, codee] of [[-60, false], [1, true]] as const) {
-      const repo = projet('test -d .');
-      const un = passe(repo, [(cwd) => { code({ 'marees.html': '<p>1</p>\n' })(cwd); redater(cwd, minutes); maquette(cwd); }, (cwd) => {
-        code(CONTRAT)(cwd); autre(repo, { 'autre-lot.ts': '1\n' });
-      }]).repondre('Validée');
-      expect(un.etat).toBe('integre');
-      expect(relire(un).maquette?.codee).toBe(codee);
-      if (codee) expect(suivante(repo).brief).toContain(EXISTE); else redemandee(repo);
-    }
+  it('écran codé avant la réponse, puis « Validée » et le contrat seul, la cible avance : il est livré, la maquette vaut', () => {
+    const repo = projet('test -d .');
+    const un = passe(repo, [(cwd) => { code({ 'marees.html': '<p>1</p>\n' })(cwd); redater(cwd, -60); maquette(cwd); }, (cwd) => {
+      code(CONTRAT)(cwd); autre(repo, { 'autre-lot.ts': '1\n' });
+    }]).repondre('Validée');
+    expect(un.etat).toBe('integre');
+    expect(relire(un).maquette?.codee).toBe(true);
+    expect(suivante(repo).brief).toContain(EXISTE);
   });
 
   it('codé après une première réponse, puis une question et une seconde réponse sans autre commit : la maquette vaut', () => {
@@ -382,18 +380,6 @@ describe('L1342 — la session a codé la maquette : ses propres commits, écrit
     expect(suivante(repo).brief).not.toContain(REDEMANDE);
   });
 
-  it('ébauche commitée avant la réponse : complétée par « commit --amend » après elle, elle vaut code ; seulement rebasée, non', () => {
-    for (const complete of [true, false]) {
-      const repo = projet('test -d .');
-      const un = passe(repo, [(cwd) => { code(HTML)(cwd); redater(cwd, -60); maquette(cwd); }, (cwd) => {
-        if (complete) { ecrire(cwd, { 'marees.html': '<p>validé</p>\n' }); git(cwd, 'add', '-A'); main(cwd, 'commit', '-q', '--amend', '--no-edit'); }
-        autre(repo, { 'autre-lot.ts': '1\n' });
-      }]).repondre('Validée');
-      expect(un.etat).toBe('integre');
-      if (complete) expect(suivante(repo).brief).toContain(EXISTE); else redemandee(repo);
-    }
-  });
-
   it.each([
     ['le fragment du changelog', { 'changelog.d/L1.md': '### Fixed\n\n- x\n' }, ''],
     ['le CHANGELOG et une entrée Nouveautés', { 'CHANGELOG.md': '# x\n', 'docs/nouveautes/2026-12-31-l1.md': 'x\n' }, ''],
@@ -411,6 +397,37 @@ describe('L1342 — la session a codé la maquette : ses propres commits, écrit
     autre(repo, { 'cadence.yaml': 'porte:\n  test: test -f vert.txt\nrun:\n  regenerate:\n    - command: cp theme.txt marees.css\n', 'theme.txt': 'b{}\n' });
     expect(passe(repo, [maquette, code(CONTRAT)]).repondre('Retire le graphique').etat).toBe('porte-rouge');
     redemandee(repo);
+  });
+});
+
+// L1342, relecture, défaut 2 : l'écran est commité avant toute maquette, le run s'arrête, la commande conseillée fait poser la maquette, l'humain la valide.
+describe('L1342 — écran commité avant la maquette, puis « Validée » sans autre code : il est validé et livré, la maquette n est pas redemandée', () => {
+  it.each([
+    ['un gabarit', { 'marees.html': '<p>1</p>\n' }],
+    ['un écran en .js seul', { 'templates/salle/salle.js': 'ECRAN\n' }],
+  ])('%s, run arrêté « maquette non soumise » puis repris', (_n, fichiers) => {
+    const repo = projet('test -d .');
+    const p = passe(repo, [(cwd) => { code(fichiers)(cwd); redater(cwd, -60); }, maquette, () => {}]);
+    expect(p.e.detail).toContain('maquette non soumise (L875)');
+    expect(relire(p.repondre('pose la maquette en question')).maquette?.etat).toBe('soumise');
+    const fin = relire(p.repondre('Validée'));
+    expect(fin.etat).toBe('integre');
+    expect(fin.maquette?.codee).toBe(true);
+    const s = suivante(repo);
+    expect(s.brief).not.toContain(REDEMANDE);
+    expect(s.brief).toContain(EXISTE);
+    ancien(fin); // le même run écrit par une version d'avant `codee`
+    expect(suivante(repo).brief).toContain(EXISTE);
+  });
+
+  it('session finie en erreur après « Validée », sans autre code : le run n est pas intégré, la maquette vaut et le brief dit que l écran manque', () => {
+    const repo = projet('test -d .');
+    const coupee = (() => 'Crédit épuisé') as unknown as Action;
+    const f = passe(repo, [(cwd) => { code({ 'marees.html': '<p>1</p>\n' })(cwd); redater(cwd, -60); maquette(cwd); }, coupee]).repondre('Validée');
+    expect(f.etat).not.toBe('integre');
+    const s = suivante(repo);
+    expect(s.brief).not.toContain(REDEMANDE);
+    expect(s.brief).toContain("n'a pas été intégré : son écran n'est pas dans ce worktree");
   });
 });
 

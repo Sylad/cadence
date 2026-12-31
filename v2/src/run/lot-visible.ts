@@ -4,7 +4,7 @@
 import { existsSync } from 'node:fs';
 import { consigneNouveautes, entreesQuiCitent } from '../../../scripts/nouveautes-du-run.mjs';
 import { apresReponse, apresSession, etapeMaquette, type Maquette } from '../../../scripts/maquette-du-run.mjs';
-import { noterEcran, noterTete, poserEtape } from '../../../scripts/maquette-validee.mjs';
+import { noterEcran, poserEtape } from '../../../scripts/maquette-validee.mjs';
 
 export type { Maquette };
 type Dire = (l: string) => void;
@@ -42,5 +42,5 @@ export function arretMaquette(e: EtatLot, out: Dire): boolean {
 
 /** La réponse de l'humain à une maquette soumise franchit l'étape (validation ou corrections, que la session lit). */
 export function reponseMaquette(e: EtatLot): void {
-  if (e.maquette) e.maquette = noterTete(e.worktree, apresReponse(e.maquette));
+  if (e.maquette) e.maquette = apresReponse(e.maquette);
 }

@@ -142,6 +142,7 @@ bounds:
       - test/salle-revue-t1-l1126.test.ts
       - test/salle-sources-lues-l1214.test.ts
       - test/salle-suite-l1126.test.ts
+      - test/salle-suivi-l1329.test.ts
       - test/salle-t2-l1126.test.ts
       - test/salle-t4-l1126.test.ts
       - test/salle-t5-l1126.test.ts

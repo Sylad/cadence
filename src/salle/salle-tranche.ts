@@ -3,6 +3,8 @@
 // la décision : lot mis de côté (`apres:` à venir), relu après l'arrêt (verdict tranché de `raf review` postérieur), ou clos (done, dropped). Le run
 // sort alors du ciel, en gris dans la ligne repliée (templates/salle/disposition.mjs, horsDuCiel). Un lot relancé depuis l'est déjà (remplacant).
 // L1297 : une question l'est aussi, seulement quand son lot a été clos ou abandonné (questionTranchee).
+// L1329 : un run arrêté bloqué l'est aussi quand son lot est intégré : l'état d'origine du plan le dit (`plan.integratedStatuses`), ou une ligne
+// INTÉGRÉ / INTÉGRÉ-AUTO d'une source, postérieure à son dernier signe de vie. Vécu 31-12 : Q-LBL12/a-part-2, fini 09:19, INTÉGRÉ-AUTO 09:27, rouge à 09:31.
 // Ne sont jamais tranchés : un run vivant (muet, porte muette : son processus tourne), un run en attente de quota, un run sans lot, un projet introuvable ou
 // ambigu (deux dossiers du même nom), un plan illisible jamais lu.
 import { createHash } from 'node:crypto';
@@ -16,7 +18,8 @@ import type { Lot, Plan } from '../plan/plan.js';
 import { lotEtTache } from '../../scripts/lot-du-plan.mjs';
 import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
 import { PORTE_MUETTE } from './salle-etapes.js';
-import type { RunSalle } from './salle-types.js';
+import { estIntegration } from './salle-evenements.js';
+import type { Evenement, RunSalle } from './salle-types.js';
 
 /** Les lots d'un plan, par id : ce que la salle en lit. */
 export type LotsDuPlan = Map<string, Lot>;
@@ -56,6 +59,7 @@ export function decisionDuLot(lots: LotsDuPlan, id: string, arret: number, aujou
   const { lot, tache } = trouve;
   if (lot.status === 'done') return `lot clos${lot.finished ? ` le ${jjmm(lot.finished)}` : ''}`;
   if (lot.status === 'dropped') return 'lot abandonné au plan';
+  if (lot.integrated) return `lot intégré (état « ${lot.foreignState} » du plan)`; // L1329 : traduit en doing, mais déclaré intégré
   if (tache?.status === 'done') return `tâche ${tache.id} close`;
   if (tache?.status === 'dropped') return `tâche ${tache.id} abandonnée au plan`;
   return misDeCote(lot, lots, aujourdhui) ?? revuApres(lot, arret);
@@ -65,11 +69,14 @@ export function decisionDuLot(lots: LotsDuPlan, id: string, arret: number, aujou
  * L1297 : une question n'attend plus personne quand son lot (celui de sa tâche, pour le run d'une tâche) a été clos ou abandonné au plan. Le plan
  * n'a que le jour de la clôture : un jour d'après celui de la question, elle sort aussitôt ; le même jour, on ne sait pas qui précède, elle reste
  * ce jour-là et sort le lendemain. Clos avant la question, ou sans date : elle reste. Un lot mis de côté ou relu ne répond pas à la question.
+ * L1329 : une question sans heure (`posee` NaN : état d'une version plus ancienne) sort dès que son lot est clos un jour d'avant aujourd'hui. Vécu :
+ * L144, clos le 30-12, sa question du 30-12 11:52 encore dessinée le 31-12.
  */
 function questionTranchee(lots: LotsDuPlan, id: string, posee: number, aujourdhui: Day): string | null {
-  const trouve = lotEtTache((x) => lots.get(x), id), fini = trouve?.lot.finished, jour = toDay(new Date(posee));
+  const trouve = lotEtTache((x) => lots.get(x), id), fini = trouve?.lot.finished;
+  const jour = Number.isFinite(posee) ? toDay(new Date(posee)) : fini;
   const clos = trouve && (trouve.lot.status === 'done' || trouve.lot.status === 'dropped');
-  return clos && fini && (fini > jour || (fini === jour && aujourdhui > fini)) ? decisionDuLot(lots, id, posee, aujourdhui) : null;
+  return clos && fini && jour && (fini > jour || (fini === jour && aujourdhui > fini)) ? decisionDuLot(lots, id, posee, aujourdhui) : null;
 }
 
 /**
@@ -148,10 +155,36 @@ export function lecteurDePlans(charger: (dir: string) => Plan = (dir) => planLoa
 }
 
 /**
- * Les runs, chacun avec sa décision (`tranche`) quand il est arrêté bloqué (ou qu'il attend une réponse, L1297) et que le plan de son projet tranche son lot. `projets` : les dossiers
- * des projets ; le projet d'un run est celui dont le dossier porte son nom, un seul (deux dossiers du même nom : on ne devine pas).
+ * L1329 : la dernière ligne d'intégration du lot d'un run arrêté, strictement postérieure à son dernier signe de vie (la même minute ne dit pas qui
+ * précède), ou null. La ligne nomme son projet et son lot : un lot seul (« L12 ») peut être celui d'un autre projet. Une heure seule n'a pas de jour sûr.
  */
-export function runsTranches(runs: RunSalle[], projets: string[], lire: (dir: string) => LotsDuPlan | null, maintenant: Date): RunSalle[] {
+function integreAuJournal(r: RunSalle, integrations: Evenement[]): string | null {
+  const vie = Date.parse(r.dernier), lot = `${r.projet}:${r.lot}`;
+  const t = Math.max(...integrations.filter((e) => e.lot === lot).map((e) => Date.parse(e.heure)).filter((h) => h > vie));
+  if (!Number.isFinite(t)) return null;
+  const d = new Date(t);
+  return `lot intégré le ${jjmm(toDay(d))} à ${d.toTimeString().slice(0, 5)}`;
+}
+
+/**
+ * Ce que le plan dit du lot d'un run arrêté ou d'une question. Revue de L1297 : une question se date de l'heure où elle a été posée, notée dans l'état
+ * (`posee`), jamais du dernier fichier touché (un état recopié le 30 ramenait la question d'un lot clos le 29) ; sans cette heure (état d'une version
+ * plus ancienne), seul un lot clos un jour d'avant la retire (L1329).
+ */
+function decisionDuPlan(r: RunSalle, id: string, lots: LotsDuPlan, aujourdhui: Day): string | null {
+  if (estQuestion(r)) return questionTranchee(lots, id, Date.parse(r.posee ?? ''), aujourdhui);
+  const arret = Date.parse(r.fin ?? r.dernier);
+  return Number.isFinite(arret) ? decisionDuLot(lots, id, arret, aujourdhui) : null;
+}
+
+/**
+ * Les runs, chacun avec sa décision (`tranche`) quand il est arrêté bloqué (ou qu'il attend une réponse, L1297) et que le plan de son projet tranche son lot. `projets` : les dossiers
+ * des projets ; le projet d'un run est celui dont le dossier porte son nom, un seul (deux dossiers du même nom : on ne devine pas). `sources` (L1329) :
+ * les lignes des sources déclarées ; une intégration du lot range un run bloqué que le plan ne tranche pas, sans rien changer d'autre au run.
+ */
+export function runsTranches(runs: RunSalle[], projets: string[], lire: (dir: string) => LotsDuPlan | null, maintenant: Date,
+  sources: Evenement[] = []): RunSalle[] {
+  const integrations = sources.filter((e) => !e.panne && !e.heureSeule && estIntegration(e));
   const parNom = new Map<string, string | null>();
   for (const d of projets) parNom.set(basename(d), parNom.has(basename(d)) ? null : d);
   const aujourdhui = toDay(maintenant);
@@ -165,12 +198,9 @@ export function runsTranches(runs: RunSalle[], projets: string[], lire: (dir: st
   return runs.map((r) => {
     const sans: RunSalle = { ...r };
     delete sans.tranche; // une décision venue d'ailleurs (autre salle, état périmé) : seule celle du plan lu ici compte
-    const dir = r.lot && (arreteBloque(r) || estQuestion(r)) ? parNom.get(r.projet) : null;
-    const lots = dir ? lireUneFois(dir) : null;
-    // revue de L1297 : une question se date de l'heure où elle a été posée, notée dans l'état (`posee`), jamais du dernier fichier touché (un état
-    // recopié le 30 ramenait la question d'un lot clos le 29) ; sans cette heure (état d'une version plus ancienne), on ne sait pas : rien n'est tranché
-    const question = estQuestion(r), arret = Date.parse(question ? r.posee ?? '' : r.fin ?? r.dernier);
-    const t = lots && r.lot && Number.isFinite(arret) ? (question ? questionTranchee : decisionDuLot)(lots, r.lot, arret, aujourdhui) : null;
+    if (!r.lot || !(arreteBloque(r) || estQuestion(r))) return sans;
+    const dir = parNom.get(r.projet), lots = dir ? lireUneFois(dir) : null;
+    const t = (lots && decisionDuPlan(r, r.lot, lots, aujourdhui)) ?? (arreteBloque(r) ? integreAuJournal(r, integrations) : null);
     return t ? { ...sans, tranche: t } : sans;
   });
 }

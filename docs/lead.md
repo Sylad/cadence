@@ -206,28 +206,33 @@ The held sessions are kept in the `holds/` folder of the cadence home (`CADENCE_
 per project with the ids of the lots counted:
 
 ```text
-aujourd'hui : livrés 2 · clos 5 · poussés 3 · en correction 1 · conformes en attente de push : 2
+aujourd'hui, en lots : livrés au plan 2 · clos au plan 5 · poussés sur le distant 4 · en correction 1 · conformes en attente de push : 2
   api : livrés L40, L41 · clos L40, L41, L42 · poussés L40, L41 · en attente de push L39
-  web : clos L7, L8 · poussés L8 · en correction L9 · en attente de push L7
+  web : clos L7, L8 · poussés L5, L8 · en correction L9 · en attente de push L7
 ```
 
 A project line names lot ids, never numbers; a heading with no lot is left out (no `en correction 0`), and a project that counts
 nothing has no line. The numbers of the first line are the sums of the ids below.
 
 The folder is the lead folder found from `folder` (default: the current folder), its projects those of `lead tour` (`depth:`);
-a folder that is itself a project counts alone. Each number counts lots of the plans, recurring lots (`every:`) excluded:
+a folder that is itself a project counts alone. Every number has the same unit, the line says it (« en lots », L1329): lots of the
+plans, recurring lots (`every:`) excluded. A `LIVRÉ` line of an engine log counts nowhere here: it is one project put online, whatever
+its number of lots ([salle, `misEnLigne`](salle.md#figures-chiffres-and-salleseuils)).
 
 - **livrés**: `delivered.date` is today (written by `cadence deliver` or `--constat`).
 - **clos**: `done` with `finished:` today. `finished:` holds only the day, so « today » starts at local midnight, not at
   `lead.reprise`.
-- **poussés**: among today's closed lots, those with a work commit (`feat(L12): …`, the rule of `raf commits`; `plan:` and
-  `registre:` commits excluded) on the remote branch and none still waiting on the local branch.
+- **poussés**: closed lots, whatever the day they were closed, with a work commit (`feat(L12): …`, the rule of `raf commits`;
+  `plan:` and `registre:` commits excluded) that reached the remote branch today and none still waiting on the local branch. A lot
+  closed yesterday and pushed this morning counts today (L1329; above, `L5`). « Today » is read in the local reflog of the remote
+  branch, where git dates each push and each fetch made here. When that reflog does not go back before midnight (a clone or a first
+  push of the day, a reflog turned off or expired), the count is today's closed lots that are on the remote branch.
 - **en correction**: open lots whose last code or UX review is non-conforming.
 - **conformes en attente de push**: closed lots (any day), no non-conforming review, with a work commit on the local branch and
   not on the remote branch. Shown only when there is at least one.
 
 The remote branch is `origin/HEAD`, else `origin/main`, else `origin/master`, read without network: it is what the last fetch or
-push left. A push made from another clone shows up after the next fetch. Without a remote, poussés and en attente stay at 0.
+push left. A push made from another clone shows up after the next fetch, on the day of that fetch. Without a remote, poussés and en attente stay at 0.
 A project whose plan cannot be read counts for nothing and says so (`· 1 projet illisible`, `  api : illisible (…)`), never a
 silent zero. `--json` adds the details and `ligne`, the line the cadence-hud band and the machine room show
 ([cadence-hud](cadence-hud.md), [salle](salle.md#the-page-zone-by-zone)). A folder that does not exist exits 1.

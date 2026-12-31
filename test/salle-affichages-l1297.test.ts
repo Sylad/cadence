@@ -435,9 +435,11 @@ describe('revue de L1297 : une question se date de l’heure où elle a été po
     expect(['2026-12-28', '2026-12-30'].map(compte)).toEqual([0, 0]);
   });
 
-  it('sans heure de pose (état d’une version plus ancienne) rien n’est tranché : la question reste comptée', () => {
-    const runs = runsTranches([{ ...Q, projet: 'p', lot: 'L1', dernier: '2026-12-28' } as RunSalle], ['/p'], () => new Map([['L1', { status: 'done', finished: '2026-12-29' }]]) as never, new Date('2026-12-30'));
-    expect(runs[0]!.tranche).toBeUndefined();
+  it('sans heure de pose (état d’une version plus ancienne) : comptée le jour de la clôture, plus le lendemain (L1329 : elle l’était à jamais)', () => {
+    const tranche = (maintenant: string) => runsTranches([{ ...Q, projet: 'p', lot: 'L1', dernier: '2026-12-28' } as RunSalle], ['/p'],
+      () => new Map([['L1', { status: 'done', finished: '2026-12-29' }]]) as never, new Date(maintenant))[0]!.tranche;
+    expect(tranche('2026-12-29T12:00')).toBeUndefined();
+    expect(tranche('2026-12-30T12:00')).toBe('lot clos le 29-12');
   });
 
   it('voisin 5 : L1126/t1 posée le 10-12, dernier signe le 11, jour où le vrai plan du dépôt clôt L1126 : elle ne compte plus', () => {

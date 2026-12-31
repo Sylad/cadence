@@ -2,6 +2,7 @@ import type { ThemeKey } from 'claude-code'
 
 import type { CommandInfo, EngineSeen, LeadHold, LiveRun, ModelsSummary, ShownRun } from '../types'
 import { isMute, PERSISTENT_SILENCE_MS, splitCommands } from './commandes'
+import { capNote, engineSlotsLine } from './places-moteur'
 
 export { MONITOR_GRACE_MS, monitorLife, muteMonitors, PERSISTENT_SILENCE_MS, splitCommands, STALE_COMMAND_MS } from './commandes'
 
@@ -350,14 +351,13 @@ export const freeSlots = (cap: number, outside: number): number => Math.max(0, c
 /**
  * « runs cadence run : 1 · sessions du lead : 1 · créneaux libres : 1 sur 3 » (sans segment à zéro) ; null sans session du lead ni run (L710) : rien à dire.
  * Les runs ne sont plus nommés ici (L687) : chacun a sa ligne au-dessus (runRows), la ligne ne les répète pas. L855 : plus de lots de vague « en porte ».
+ * L1329 : un moteur de lots vit (`seen`) : ses places par machine à la place des créneaux de cette seule machine (vécu 31-12 : « 2 sur 5 » pour 7 runs).
  */
-export const slotsLine = (holds: readonly LeadHold[], cap: number, runs: readonly LiveRun[] = [], setting = cap): string | null => {
-  if (holds.length === 0 && runs.length === 0) return null
-  const run = runs.length > 0 ? `runs cadence run : ${runs.length} · ` : ''
-  const lead = holds.length > 0 ? `sessions du lead : ${holds.length} · ` : ''
-  // L802 (D-30) : les créneaux se comptent sur le plafond appliqué ; quand le lead s'est borné sous le réglage, la ligne le dit
-  const plafond = setting > cap ? ` (plafond du lead, réglage ${setting})` : ''
-  return `${run}${lead}créneaux libres : ${freeSlots(cap, holds.length + runs.length)} sur ${cap}${plafond}`
+export const slotsLine = (holds: readonly LeadHold[], cap: number, runs: readonly LiveRun[] = [], setting = cap, seen?: EngineSeen | null): string | null => {
+  const places = engineSlotsLine(seen, runs.length, holds.length)
+  if (places || (holds.length === 0 && runs.length === 0)) return places
+  const run = runs.length > 0 ? `runs cadence run : ${runs.length} · ` : '', lead = holds.length > 0 ? `sessions du lead : ${holds.length} · ` : ''
+  return `${run}${lead}créneaux libres : ${freeSlots(cap, holds.length + runs.length)} sur ${cap}${capNote(cap, setting, seen)}`
 }
 
 /** « correctif-L12  depuis 4 min · reste 56 min » : l'étiquette, l'âge (omis si la date est illisible) et le TTL restant. */

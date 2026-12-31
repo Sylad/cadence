@@ -53,7 +53,7 @@ export interface RunSalle {
   relance?: string;
   /**
    * L1232 : arrêté bloqué, son lot a été tranché par le lead depuis — « mis de côté jusqu'au 30-12 », « revu le 17-12 à 17:23 (non conforme) »,
-   * « lot clos le 18-12 » (salle-tranche.ts). Le run n'est plus « bloqué depuis N h » : gris, dans la ligne repliée sous le ciel.
+   * « lot clos le 18-12 », ou intégré (L1329 : « lot intégré le 31-12 à 09:27 ») ; d'une question, son lot clos depuis (salle-tranche.ts). Le run n'est plus « bloqué depuis N h » : gris, dans la ligne repliée sous le ciel.
    */
   tranche?: string;
   /** En attente d'une réponse : la première ligne de texte de la question posée ou de la maquette, et le chemin de la question entière si elle a plus (L1167). */

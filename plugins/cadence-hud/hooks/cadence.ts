@@ -283,8 +283,10 @@ export type Livre = { project: string; lot: string; qa: string; ok: boolean | nu
 export type Fond = { name: string; text: string }
 
 export type CadenceView = {
-  /** « 11 h 25 · 2 créneaux pris sur 3 » : l'heure de la dernière lecture, puis les créneaux pris (null avant la première lecture). */
+  /** « 11 h 25 · 2 créneaux pris sur 3 » : l'heure de la dernière lecture, puis les créneaux pris (null avant la première lecture ; L1329 : l'heure seule quand `places` les remplace). */
   header: string | null
+  /** L1329 : la ligne des places du moteur de lots, par machine, quand il vit ; ou que ses places sont inconnues ; null sans moteur. */
+  places: string | null
   aToi: Section<AToi>
   enCours: Section<LotView>
   bloquants: Section<Bloquant>
@@ -296,7 +298,7 @@ export type CadenceView = {
 export type CadenceInput = {
   board: CadenceBoard | null
   /** Les créneaux pris et le plafond appliqué, lus du registre comme lead tour (runs vivants, sessions du lead, plafond-lead.json) par le collecteur de la bande. */
-  slots: { taken: number; cap: number }
+  slots: { taken: number; cap: number; /** L1329 : les places du moteur de lots quand il vit (enginePlacesText), à la place des créneaux d'ici ; `unknown` : ce qui les suit sans relevé (placesUnknown). */ engine?: string | null; unknown?: string }
   banc: BancPassage[] | null
   /** L888/t1 (A8) : pourquoi la dernière lecture du banc a échoué ; null (ou absent) quand elle a réussi. */
   bancError?: string | null
@@ -403,6 +405,12 @@ const errorsOf = (board: CadenceBoard | null) => ({
 })
 
 /** Le panneau entier, à partir de ce qui a été lu. Une source illisible se dit sur chaque section qu'elle nourrit (A8), jamais une section vide. */
+/** L'heure de la lecture et les créneaux d'ici ; L1329 : quand le moteur vit, ses places les remplacent, sur leur propre ligne (46 colonnes ne les tiennent pas). */
+const headOf = (at: number, { taken, cap, engine, unknown }: CadenceInput['slots']): Pick<CadenceView, 'header' | 'places'> => ({
+  header: engine ? heure(at) : `${heure(at)} · ${taken} créneau${taken > 1 ? 'x' : ''} pris sur ${cap}`,
+  places: engine || unknown || null,
+})
+
 export const buildCadence = (input: CadenceInput): CadenceView => {
   const { board, now } = input
   const runsRead = value(board?.runs)
@@ -411,9 +419,8 @@ export const buildCadence = (input: CadenceInput): CadenceView => {
   const errors = errorsOf(board)
   const chains: Chained[] = lotsVivants(runsRead?.runs ?? [], tour, delivering).map(v => ({ v, chain: chainOfLot(v, delivering, red) }))
   const rows = tour?.rows ?? []
-  const taken = input.slots.taken
   return {
-    header: board ? `${heure(board.at)} · ${taken} créneau${taken > 1 ? 'x' : ''} pris sur ${input.slots.cap}` : null,
+    ...(board ? headOf(board.at, input.slots) : { header: null, places: null }),
     aToi: { items: aToiOf(aToiInputOf(chains, { leadUx: runsRead?.leadUx ?? 'human', board, tour }, now)), errors: only(errors.runs, errors.tour, errors.failed) },
     enCours: { items: chains.map(({ v, chain }) => lotView(v, chain, now)), errors: only(errors.runs, errors.tour, errors.last) },
     bloquants: { items: bloquantsOf(input, rows), errors: only(input.bancError ? impossible('banc', input.bancError) : null, errors.tour) },

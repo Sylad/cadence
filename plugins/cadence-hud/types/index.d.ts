@@ -125,6 +125,9 @@ export type EngineSeen = {
   atHorsReleves?: number | null
   /** Revue L1120 : les machines de `hud.machines` que la bande n'a pas pu lire (pas encore lue, injoignable, lecture trop vieille), avec la raison. */
   nonLues?: string[]
+  /** L1329 : les places que le moteur remplit, par machine (`.cadence/places-releve.tsv`, ce que lit la salle), et le nom de cette machine-ci ; absents sans relevé lisible. */
+  places?: { machine: string; places: number }[]
+  ici?: string
 }
 
 export type LiveRun = { id: string; repo: string; /** L956 : le lot du run, quand son état le dit. */ lot?: string | null }

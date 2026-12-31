@@ -1323,3 +1323,9 @@
 - L'escalade Fable d'un run de sous-tâche lit les revues de son lot (`lotEtTache`, scripts/lot-du-plan.mjs) : le plan ne note une revue que sur un lot. La raison nomme le lot qui les porte.
 - Question du moteur périmée : la machine où clore se lit dans `demandeurs` de l'état du moteur (les runs qui posent la question au dernier passage, src/lead/moteur.ts `noterRuns`), jamais dans le journal ; un autre run du même lot qui pose sa question est signalé. État d'avant sans ce champ : « sa machine ». Machine illisible à un passage : ses demandeurs sont reportés tels quels (src/lead/moteur-questions.ts `reporterDemandeurs`), la question reste au tour et n'est pas redite ; entrée mal formée de `demandeurs` ignorée par `lireEtat`.
 - Piège : `clos` garde l'ancien `etat` du run ; tout lecteur qui propose une reprise vérifie `clos` d'abord (src/lead/quota-tour.ts, scripts/abandon-run.mjs `quotaAttendu`).
+## Écrans de suivi fidèles (L1329, D-143)
+
+- Règle : un run arrêté bloqué dont le lot est intégré est rangé (`tranche`), par `plan.integratedStatuses` (`Lot.integrated`, `src/plan/plan-foreign.ts`) puis par une ligne INTÉGRÉ du même `projet:lot`, strictement après son dernier signe de vie (`integreAuJournal`, `src/salle/salle-tranche.ts`). Le journal ne crée, ne retire ni ne bloque aucun run.
+- Compteur du jour : « poussés » se date par le reflog local de la branche distante (`arriveesDuJour`, `src/lead/jour.ts`) ; la ligne dit son unité (lots). `misEnLigne` des chiffres compte des projets.
+- Bande : les places du moteur viennent de `.cadence/places-releve.tsv` (collecteur `hooks/moteur.ts`, texte `hooks/places-moteur.ts`), les mêmes règles que `src/salle/salle-places.ts`. Laissé : la bande ne lit pas les places d'une clé `moteur:`.
+- Tests : test/salle-suivi-l1329.test.ts, test/lead-jour-pousses-l1329.test.ts, test/hud-places-moteur-l1329.test.ts, plugins/cadence-hud/tests/places-moteur-l1329.test.tsx.

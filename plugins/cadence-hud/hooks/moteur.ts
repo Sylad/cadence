@@ -304,10 +304,40 @@ if isinstance(v, dict) and isinstance(v.get('pid'), int) and v['pid'] > 0 and ho
     moteur['actif'] = True
 if not moteur['actif'] and boucle_vivante():
     moteur['actif'] = True
+# L1329 : les places que le moteur remplit, par machine : le relevé « places-releve.tsv » à côté de son journal, le même que lit la salle des machines
+# (src/salle/salle-places.ts, mêmes règles) : une ligne par passage et par machine, à champs fixes séparés par une tabulation (instant, machine, prises,
+# places…) ; la dernière ligne entière de chaque machine vaut, une ligne d'une autre forme est ignorée. Seule la fin du fichier est lue.
+def places_du_releve(chemin):
+    try:
+        with open(chemin, 'rb') as fh:
+            fh.seek(0, 2)
+            taille = fh.tell()
+            fh.seek(max(0, taille - JOURNAL_LU))
+            lignes = fh.read().decode('utf-8', 'replace').split('\\n')[(1 if taille > JOURNAL_LU else 0):-1]
+    except Exception:
+        return []
+    vues = {}
+    for ligne in lignes:
+        c = ligne.split('\\t')
+        if len(c) >= 4 and c[1] and all(re.match('^[0-9]+$', x) for x in (c[0], c[2], c[3])):
+            vues[c[1].lower()] = {'machine': c[1], 'places': int(c[3])}
+    return [vues[k] for k in sorted(vues)]
+places = places_du_releve(os.path.join(os.path.dirname(journal), 'places-releve.tsv')) if journal is not None else []
+if places:
+    moteur['places'], moteur['ici'] = places, ici
 # sans état, sans run (ni au journal, ni aux relevés des machines), sans passage ni boucle : pas de moteur vu d'ici, rien à dire
 if not moteur['actif'] and not os.path.exists(etat_moteur) and not moteur['runs'] and not moteur['illisible']:
     moteur = None
 `
+
+/** L1329 : les places du moteur et le nom de cette machine ; rien sans relevé, une entrée mal formée est ignorée. */
+const placesOf = (o: Record<string, unknown>): Pick<EngineSeen, 'places' | 'ici'> => {
+  const places = (Array.isArray(o.places) ? o.places : []).filter((p): p is { machine: string; places: number } => {
+    const x = p as { machine?: unknown; places?: unknown } | null
+    return typeof x === 'object' && x !== null && typeof x.machine === 'string' && Number.isInteger(x.places)
+  }).map(p => ({ machine: p.machine, places: p.places }))
+  return places.length > 0 ? { places, ...(typeof o.ici === 'string' ? { ici: o.ici } : {}) } : {}
+}
 
 /** 2e revue L1120 : l'id d'un run quand sa source le donne (une chaîne non vide), rien sinon. */
 const idOf = (run: unknown): { run?: string } => (typeof run === 'string' && run !== '' ? { run } : {})
@@ -345,6 +375,7 @@ export const engineOf = (raw: unknown): EngineSeen | null => {
     actif: o.actif === true,
     at: typeof o.at === 'number' && Number.isFinite(o.at) ? o.at : null,
     illisible: o.illisible === true || runs.length !== o.runs.length,
+    ...placesOf(o),
   }
 }
 

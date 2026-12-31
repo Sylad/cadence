@@ -1,5 +1,5 @@
-// L1186 (D-69, D-70) : le compteur du jour d'un dossier lead — « aujourd'hui : livrés N · clos M · poussés K · en correction C », et les lots conformes
-// qui attendent un push. Une seule définition, lue par `cadence lead jour` (la bande cadence-hud l'appelle) et par la salle des machines (son en-tête) :
+// L1186 (D-69, D-70) : le compteur du jour d'un dossier lead — « aujourd'hui, en lots : livrés au plan N · clos au plan M · poussés sur le
+// distant K · en correction C », et les lots conformes qui attendent un push. Une seule définition, lue par `cadence lead jour` (la bande cadence-hud l'appelle) et par la salle des machines (son en-tête) :
 // les deux disent les mêmes chiffres. Rien n'y est propre à une machine ni à un dossier ; aucun accès réseau (le distant est la référence locale
 // `origin/…`, telle que le dernier fetch ou push l'a laissée). Méthode : docs/lead.md#lead-jour.
 import { basename, relative, sep } from 'node:path';
@@ -20,7 +20,10 @@ export interface JourProjet {
   livres: string[];
   /** Lots clos aujourd'hui (`done`, `finished` du jour ; récurrents exclus). */
   clos: string[];
-  /** Parmi les clos du jour : ceux dont un commit de travail est sur la branche distante, et aucun ne l'attend encore. */
+  /**
+   * Lots clos, quel que soit le jour (L1329 : clos hier et poussé aujourd'hui compte), dont un commit de travail est arrivé aujourd'hui sur la branche
+   * distante, et aucun ne l'attend encore. Jour d'arrivée inconnu (`arriveesDuJour`) : les clos du jour qui sont sur le distant.
+   */
   pousses: string[];
   /** Lots ouverts dont la dernière revue de code ou UX est non conforme. */
   enCorrection: string[];
@@ -67,6 +70,25 @@ function branches(root: string): { distant: string; locale: string } | null {
   return { distant, locale: resolveCommit(root, `refs/heads/${nom}`) ? `refs/heads/${nom}` : 'HEAD' };
 }
 
+/**
+ * L1329 : la plage des commits arrivés aujourd'hui sur la branche distante, lue dans son reflog local (git y date chaque push et chaque fetch d'ici) :
+ * de sa position au dernier mouvement d'avant minuit à celle du dernier mouvement du jour. Null quand le reflog ne remonte pas avant aujourd'hui
+ * (clone ou premier push du jour, reflog désactivé ou expiré) : on ne sait pas ce qui y était déjà. Vécu 31-12 : a77b5f3 poussé à 09:05 avec six lots
+ * clos la veille, « poussés 0 ».
+ */
+function arriveesDuJour(root: string, distant: string, today: Day): string | null {
+  const minuit = new Date(`${today}T00:00:00`), demain = new Date(minuit);
+  demain.setDate(demain.getDate() + 1);
+  const sorti = tryGit(root, ['log', '-g', '--no-show-signature', '--date=unix', '--format=%H %gd', `refs/remotes/${distant}`, '--']) ?? '';
+  // « <sha> refs/remotes/origin/main@{1798704325} », du plus récent au plus ancien
+  const mouvements = sorti.split('\n').flatMap((l) => {
+    const m = /^([0-9a-f]+) .*@\{(\d+)\}$/.exec(l);
+    return m ? [{ sha: m[1]!, ms: Number(m[2]) * 1000 }] : [];
+  });
+  const avant = mouvements.find((x) => x.ms < minuit.getTime()), fin = mouvements.find((x) => x.ms < demain.getTime());
+  return avant && fin ? `${avant.sha}..${fin.sha}` : null;
+}
+
 /** Le compte d'un projet ; une erreur de lecture du plan le rend illisible (ses comptes vides), jamais une exception. */
 export function jourDuProjet(dir: string, today: Day, projet = basename(dir)): JourProjet {
   const vide: JourProjet = { projet, livres: [], clos: [], pousses: [], enCorrection: [], aPousser: [], distant: null };
@@ -95,11 +117,14 @@ export function jourDuProjet(dir: string, today: Day, projet = basename(dir)): J
     for (const c of commits) for (const id of lotsCites(c, refsOf)) s.add(id);
     return s;
   };
-  // en attente : sur la branche locale, pas sur le distant (plage entière, bornée par l'écart) ; poussés : sur le distant, dans la fenêtre
+  // en attente : sur la branche locale, pas sur le distant (plage entière, bornée par l'écart) ; poussés : arrivés aujourd'hui sur le distant, à défaut
+  // de reflog les clos du jour qui y sont, dans la fenêtre
   const enAttente = citesPar(readCommits(root, { range: `refs/remotes/${b.distant}..${b.locale}` }));
   const surDistant = citesPar(readCommits(root, { range: `refs/remotes/${b.distant}`, since: `${FENETRE_POUSSES_JOURS} days ago` }));
   out.aPousser = compte.filter((l) => l.status === 'done' && !nonConforme(l.review) && !nonConforme(l.ux) && enAttente.has(l.id)).map((l) => l.id);
-  out.pousses = closAujourdhui.filter((l) => surDistant.has(l.id) && !enAttente.has(l.id)).map((l) => l.id);
+  const arrivees = arriveesDuJour(root, b.distant, today), arrives = arrivees === null ? null : citesPar(readCommits(root, { range: arrivees }));
+  const estArrive = (l: Lot) => (arrives ? arrives.has(l.id) : l.finished === today && surDistant.has(l.id));
+  out.pousses = compte.filter((l) => l.status === 'done' && !enAttente.has(l.id) && estArrive(l)).map((l) => l.id);
   return out;
 }
 
@@ -124,9 +149,12 @@ export function compteurDuJour(parent: string, today: Day): CompteurJour {
   };
 }
 
-/** La ligne du compteur, la même dans `lead jour`, la bande et la salle : les quatre chiffres toujours, l'attente de push et les illisibles quand il y en a. */
+/**
+ * La ligne du compteur, la même dans `lead jour`, la bande et la salle : les quatre chiffres toujours, l'attente de push et les illisibles quand il y en
+ * a. L1329 : elle dit son unité (des lots, comme chaque nombre) et ce que compte chacun ; une mise en ligne (`LIVRÉ`, chiffres de la salle) compte des projets.
+ */
 export function ligneDuJour(c: Pick<CompteurJour, 'livres' | 'clos' | 'pousses' | 'enCorrection' | 'aPousser' | 'illisibles'>): string {
-  const base = `aujourd'hui : livrés ${c.livres} · clos ${c.clos} · poussés ${c.pousses} · en correction ${c.enCorrection}`;
+  const base = `aujourd'hui, en lots : livrés au plan ${c.livres} · clos au plan ${c.clos} · poussés sur le distant ${c.pousses} · en correction ${c.enCorrection}`;
   const attente = c.aPousser > 0 ? ` · conformes en attente de push : ${c.aPousser}` : '';
   const illisible = c.illisibles > 0 ? ` · ${c.illisibles} projet${c.illisibles > 1 ? 's' : ''} illisible${c.illisibles > 1 ? 's' : ''}` : '';
   return base + attente + illisible;

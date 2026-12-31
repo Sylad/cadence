@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { parse } from 'yaml';
 
 /** Les clés de `plan:` qui décrivent le format d'un autre outil : l'une d'elles rend le plan en lecture seule (src/plan/plan-config.ts). */
-export const FORMAT_KEYS = ['lots', 'fields', 'statuses', 'estimates', 'deliveredStatuses'];
+export const FORMAT_KEYS = ['lots', 'fields', 'statuses', 'estimates', 'deliveredStatuses', 'integratedStatuses'];
 
 /** Vrai quand le cadence.yaml de `dossier` décrit un plan tenu par un autre outil ; faux sans fichier, sans clé `plan:` objet, ou s'il ne se lit pas. */
 export function planEnLectureSeule(dossier) {

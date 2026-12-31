@@ -329,13 +329,16 @@ machines are two lines: a line read through several machines counts once only wh
   Under the subtitle, the day's counter of the projects folder (L1186, D-70): the line of [`cadence lead jour`](lead.md#lead-jour),
   the same as the cadence-hud band, run in a child process (counting 27 projects takes about 5 s of git, the page is never held
   up meanwhile). It is read every 30 s, and at once when the day changes. A failed reading keeps the line of the
-  same day with « lu à HH:MM »; yesterday's line is never shown as today's.
+  same day with « lu à HH:MM »; yesterday's line is never shown as today's. Each of its numbers counts lots, and the line says so
+  (« en lots », L1329): « poussés sur le distant » is the closed lots, whatever the day they were closed, whose work reached the remote
+  branch today. The figure `misEnLigne` (above) counts projects put online: the two numbers are not comparable.
 - **Questions of runs** (L1189, D-71): a question of a run is for the lead, not for whoever watches the room. No banner, no amber text:
   a grey icon « ? N » next to the title, N the runs waiting for an answer or a quota; it is absent with none. Only live
   questions count (L1297): not one whose lot was launched again (even by a run since closed or gone from the page; a run interrupted then
   closed without integration did not take the lot over), nor one whose lot
   the plan closed or dropped on a later day — or on the day of the question, from the next day: the plan only has the day of the
-  closure, so on that day the question stays —, nor one older than 14 days (« question sans réponse depuis le 04/12 à 15 h 41 »): these
+  closure, so on that day the question stays; a question whose state notes no time (an older version wrote it) leaves the day after
+  its lot was closed (L1329) —, nor one older than 14 days (« question sans réponse depuis le 04/12 à 15 h 41 »): these
   are in the folded line under the sky. When two machines hold the state of the same run (same identifier, project, lot and launch
   time: the identifier alone, a second and a PID, may repeat from one machine to another), the older copy that still says « question »
   or « bloqué » is ignored: by the times written in the state (its end, its question), not by the date of the file; only a run in
@@ -377,7 +380,7 @@ machines are two lines: a line read through several machines counts once only wh
 | question | amber plane, its label « question posée · hors place » in grey; a grey icon « ? N » next to the title, its bubble lists each question with the command to answer (above, « Questions of runs »); past 2 h, the icon only (out of the sky and of the phone list) |
 | blocked, handed back less than 12 h ago or its process alive | red plane in the sky, « bloqué depuis N min » |
 | stopped (process interrupted or dead, or handed back to the lead more than 12 h ago with no process) | out of the sky, in the folded line « N runs arrêtés », « arrêté vers HH:MM » |
-| stopped and blocked, its lot decided by the lead since (`raf apres` to a date to come or an open lot, review « conforme » or « non conforme » dated after the stop, lot done or dropped) | grey, out of the sky, in the folded line: « mis de côté jusqu'au 30-12 », « mis de côté jusqu'à L42 », « revu le 17-12 à 17:23 (non conforme) », « lot clos le 18-12 », « lot abandonné au plan »; a stopped run whose lot nothing decided stays red « bloqué depuis N h » (see [decided lots](#decided-lots)) |
+| stopped and blocked, its lot decided by the lead since (`raf apres` to a date to come or an open lot, review « conforme » or « non conforme » dated after the stop, lot done or dropped), or its lot integrated (L1329) | grey, out of the sky, in the folded line: « mis de côté jusqu'au 30-12 », « mis de côté jusqu'à L42 », « revu le 17-12 à 17:23 (non conforme) », « lot clos le 18-12 », « lot abandonné au plan », « lot intégré le 31-12 à 09:27 », « lot intégré (état « teste » du plan) »; a stopped run whose lot nothing decided stays red « bloqué depuis N h » (see [decided lots](#decided-lots)) |
 | blocked or waiting for quota, no sign of life for more than 24 h | out of the sky, in a folded line under it with the command of the run (below); a question never folds at 24 h (past 2 h it is under the question icon only); it folds after 14 days (L1297), like any stopped or waiting run once its lot is launched again (« relancé à HH:MM »), or once the plan closed or dropped its lot on a later day, or the day of the question once that day is over (« lot clos le 18-12 ») |
 | no source for a box or a column | the box or the column is absent |
 | loading | grey shapes for 1 s at most, then « connexion… » |
@@ -476,6 +479,17 @@ tell which came first. `apres` carries no date of its own, so it counts whenever
 not hold (or the lot itself) is a broken reference, not a decision: the run stays red. Only stopped runs are decided: a live run
 without events stays red. A task run (`L42/t1`) reads its task's status (« tâche t1 close » while its lot stays open), its lot for the
 rest. A lot id may hold a slash (`Q4/admin-6`): the whole id is a lot first, a task of the lot before the last slash otherwise.
+
+A stopped blocked run whose lot is integrated is never « bloqué » either (L1329). Two sources say it, the plan first:
+
+- the plan, when another tool keeps it and translates the state to `doing`: the states listed in
+  [`plan.integratedStatuses`](raf.md) (`integratedStatuses: [teste]`) read « lot intégré (état « teste » du plan) »;
+- an `INTÉGRÉ` or `INTÉGRÉ-AUTO` line of a declared source that names this very `project:lot`, strictly after the last sign of life of
+  the run: « lot intégré le 31-12 à 09:27 ». A line of the same minute or earlier, one that names the lot without its project, or one with a
+  time and no sure day decides nothing.
+
+The log only puts such a run away: it creates, removes and blocks none. The view (`/vue`) carries the reason in `tranche`, for runs and
+questions alike.
 
 The plan is read by the room that shows the page, for the projects it knows (`projets`); a run of another machine is matched by the
 name of its project, and two projects of the same name decide nothing. The plan is read again as soon as the content of one of its

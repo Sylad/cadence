@@ -22,9 +22,10 @@ interface ForeignEntry {
 const deliveredBy = (lot: Lot, theirs: unknown, format: PlanFormat): Pick<Lot, 'delivered'> =>
   lot.finished !== undefined && theirs != null && format.deliveredStatuses?.includes(String(theirs)) ? { delivered: { date: lot.finished, sha: '' } } : {};
 
-/** L933 : l'état d'origine que `plan.statuses` traduit, gardé à côté du statut (`cadence suivant` ne reprend que l'état « en cours ») ; rien sans traduction. */
-const foreignStateOf = (theirs: unknown, format: PlanFormat): Pick<Lot, 'foreignState'> =>
-  theirs != null && Object.hasOwn(format.statuses, String(theirs)) ? { foreignState: String(theirs) } : {};
+/** L933 : l'état d'origine que `plan.statuses` traduit, gardé à côté du statut (`cadence suivant` ne reprend que l'état « en cours ») ; rien sans traduction. L1329 : et s'il est déclaré intégré. */
+const foreignStateOf = (theirs: unknown, format: PlanFormat): Pick<Lot, 'foreignState' | 'integrated'> =>
+  theirs != null && Object.hasOwn(format.statuses, String(theirs))
+    ? { foreignState: String(theirs), ...(format.integratedStatuses?.includes(String(theirs)) ? { integrated: true } : {}) } : {};
 
 /** Lit une entrée écrite dans un autre format ; `i` n'est que son rang, pour les messages. */
 export function readForeignEntry(r: Record<string, unknown>, i: number, format: PlanFormat): ForeignEntry {

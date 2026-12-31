@@ -61,6 +61,8 @@ export interface Lot {
   state?: string;
   /** L933 : plan tenu par un autre outil, l'état d'origine que `plan.statuses` traduit (« teste » → doing) ; absent ailleurs. */
   foreignState?: string;
+  /** L1329 : cet état d'origine est déclaré intégré (`plan.integratedStatuses`) : le travail du lot est sur la branche principale, même traduit en doing. */
+  integrated?: true;
   /**
    * Livraison du lot (clé `delivered: { date, sha }`) : le jour et le sha de la livraison verte qui le contient ; absente tant que le lot n'est pas livré.
    * « Terminé » et « livré » sont deux faits.
@@ -168,6 +170,8 @@ export interface PlanFormat {
   statuses: Record<string, Status>;
   /** Libellé d'effort du fichier → jours ; puis les états du fichier (clés de `statuses`) d'un lot livré hors de `cadence deliver`. */
   estimates: Record<string, number>; deliveredStatuses?: string[];
+  /** L1329 : états du fichier (clés de `statuses`) d'un lot dont le travail est intégré. */
+  integratedStatuses?: string[];
 }
 
 /** Réglages venus de cadence.yaml ; ceux du plan lui-même l'emportent quand il les porte. */

@@ -49,7 +49,7 @@ describe('L1186 — le compteur du jour dans la vue de la salle', () => {
   it('la vue porte la ligne du dossier lead, la même que `cadence lead jour`', async () => {
     const { s, appels } = salleJour(() => ligne({ livres: 2, clos: 3, pousses: 1, aPousser: 4 }));
     await s.relireJour();
-    expect(s.relire().jour).toEqual({ ligne: "aujourd'hui : livrés 2 · clos 3 · poussés 1 · en correction 0 · conformes en attente de push : 4",
+    expect(s.relire().jour).toEqual({ ligne: "aujourd'hui, en lots : livrés au plan 2 · clos au plan 3 · poussés sur le distant 1 · en correction 0 · conformes en attente de push : 4",
       jour: '2026-12-16', lu: a('10:00:00').toISOString() });
     expect(appels).toEqual(['/lead 2026-12-16']);
   });
@@ -59,7 +59,7 @@ describe('L1186 — le compteur du jour dans la vue de la salle', () => {
     expect(s.relire().jour).toBeUndefined();
     lente.ok(ligne({ clos: 1 }));
     await s.relireJour();
-    expect(s.relire().jour!.ligne).toContain('clos 1');
+    expect(s.relire().jour!.ligne).toContain('clos au plan 1');
   });
 
   it('sans dossier lead (aucun dossierJour), pas de compteur : aucune ligne, aucun zéro', () => {
@@ -73,7 +73,7 @@ describe('L1186 — le compteur du jour dans la vue de la salle', () => {
     const { appels, voir } = salleJour(() => ligne({ clos: ++n }));
     await voir(a('10:00:02')); await voir(a('10:00:20'));
     expect(appels).toHaveLength(1); // la lecture de la construction suffit
-    expect((await voir(a('10:00:31'))).jour!.ligne).toContain('clos 2');
+    expect((await voir(a('10:00:31'))).jour!.ligne).toContain('clos au plan 2');
     expect(appels).toHaveLength(2);
     // minuit passé 5 s après une lecture : la ligne d'hier ne reste pas 30 s
     await voir(a('23:59:58'));
@@ -94,12 +94,12 @@ describe('L1186 — le compteur du jour dans la vue de la salle', () => {
     expect(appels).toHaveLength(1);
     lentes[0]!.ok(ligne({ clos: 4 }));
     await s.relireJour();
-    expect(s.relire().jour!.ligne).toContain('clos 4');
+    expect(s.relire().jour!.ligne).toContain('clos au plan 4');
     expect(appels).toHaveLength(2); // 10:00:40 : la lecture de 10:00:00 a 40 s, la suivante est partie
     lentes[1]!.ok(ligne({ clos: 5 }));
     await s.relireJour();
     expect(s.relire().jour).toMatchObject({ lu: a('10:00:40').toISOString() });
-    expect(s.relire().jour!.ligne).toContain('clos 5');
+    expect(s.relire().jour!.ligne).toContain('clos au plan 5');
   });
 
   it('une réponse en retard : la lecture commencée avant minuit et finie après est jetée, la ligne du jour neuf la remplace', async () => {
@@ -113,7 +113,7 @@ describe('L1186 — le compteur du jour dans la vue de la salle', () => {
     expect(appels).toEqual(['/lead 2026-12-16', '/lead 2026-12-17']);
     lentes[1]!.ok(ligne({ clos: 0 }));
     await s.relireJour();
-    expect(s.relire().jour).toMatchObject({ jour: '2026-12-17', ligne: "aujourd'hui : livrés 0 · clos 0 · poussés 0 · en correction 0" });
+    expect(s.relire().jour).toMatchObject({ jour: '2026-12-17', ligne: "aujourd'hui, en lots : livrés au plan 0 · clos au plan 0 · poussés sur le distant 0 · en correction 0" });
   });
 
   it('la salle arrêtée pendant une lecture : la lecture est interrompue, sa réponse n’écrit rien et ne lève pas', async () => {
@@ -134,11 +134,11 @@ describe('L1186 — le compteur du jour dans la vue de la salle', () => {
     await s.relireJour();
     casse = true;
     const j = (await voir(a('10:00:40'))).jour!;
-    expect(j).toEqual({ ligne: "aujourd'hui : livrés 0 · clos 1 · poussés 0 · en correction 0", jour: '2026-12-16', lu: a('10:00:00').toISOString(),
+    expect(j).toEqual({ ligne: "aujourd'hui, en lots : livrés au plan 0 · clos au plan 1 · poussés sur le distant 0 · en correction 0", jour: '2026-12-16', lu: a('10:00:00').toISOString(),
       echec: 'git introuvable' });
-    expect(texteJour(j)).toBe("aujourd'hui : livrés 0 · clos 1 · poussés 0 · en correction 0 · lu à 10:00");
+    expect(texteJour(j)).toBe("aujourd'hui, en lots : livrés au plan 0 · clos au plan 1 · poussés sur le distant 0 · en correction 0 · lu à 10:00");
     casse = false;
-    expect((await voir(a('10:01:20'))).jour).toEqual({ ligne: "aujourd'hui : livrés 0 · clos 1 · poussés 0 · en correction 0", jour: '2026-12-16',
+    expect((await voir(a('10:01:20'))).jour).toEqual({ ligne: "aujourd'hui, en lots : livrés au plan 0 · clos au plan 1 · poussés sur le distant 0 · en correction 0", jour: '2026-12-16',
       lu: a('10:01:20').toISOString() });
   });
 
@@ -154,11 +154,11 @@ describe('L1186 — le compteur du jour dans la vue de la salle', () => {
 
   it('pousser à la page : un compteur relu sans rien de neuf ne pousse rien ; un chiffre changé ou un échec, si', () => {
     const v = { maintenant: 'x', machines: [], evenements: [], projets: [], bloqueApresMin: 20 };
-    const j = { ligne: "aujourd'hui : livrés 0 · clos 1 · poussés 0 · en correction 0", jour: '2026-12-16', lu: '2026-12-16T09:00:00.000Z' };
+    const j = { ligne: "aujourd'hui, en lots : livrés au plan 0 · clos au plan 1 · poussés sur le distant 0 · en correction 0", jour: '2026-12-16', lu: '2026-12-16T09:00:00.000Z' };
     // même ligne, lue à deux heures différentes : même empreinte
     expect(sansHeure({ ...v, jour: j })).toBe(sansHeure({ ...v, jour: { ...j, lu: '2026-12-16T09:00:30.000Z' } }));
     // deux comptes différents : deux empreintes ; un échec (« lu à HH:MM » à l'écran) : une autre encore
-    expect(sansHeure({ ...v, jour: j })).not.toBe(sansHeure({ ...v, jour: { ...j, ligne: j.ligne.replace('clos 1', 'clos 2') } }));
+    expect(sansHeure({ ...v, jour: j })).not.toBe(sansHeure({ ...v, jour: { ...j, ligne: j.ligne.replace('clos au plan 1', 'clos au plan 2') } }));
     expect(sansHeure({ ...v, jour: j })).not.toBe(sansHeure({ ...v, jour: { ...j, echec: 'x' } }));
     // deux échecs du même jour, lus à des heures différentes, ne se confondent pas : l'heure affichée change
     expect(sansHeure({ ...v, jour: { ...j, echec: 'x' } })).not.toBe(sansHeure({ ...v, jour: { ...j, lu: '2026-12-16T09:01:00.000Z', echec: 'x' } }));
@@ -181,12 +181,12 @@ describe('L1186 — le compteur du jour dans la vue de la salle', () => {
       } });
     fermer.push(s.fermer);
     await s.relireJour();
-    expect(s.relire().jour!.ligne).toBe("aujourd'hui : livrés 0 · clos 1 · poussés 0 · en correction 0");
+    expect(s.relire().jour!.ligne).toBe("aujourd'hui, en lots : livrés au plan 0 · clos au plan 1 · poussés sur le distant 0 · en correction 0");
   });
 
   it('la sortie de la commande : une ligne d’un autre jour, une autre forme ou une erreur ne donnent jamais un compteur', async () => {
-    const sortie = JSON.stringify({ jour: '2026-12-16', ligne: "aujourd'hui : livrés 0 · clos 1 · poussés 0 · en correction 0", livres: 0 });
-    expect(ligneLue(sortie, '2026-12-16')).toBe("aujourd'hui : livrés 0 · clos 1 · poussés 0 · en correction 0");
+    const sortie = JSON.stringify({ jour: '2026-12-16', ligne: "aujourd'hui, en lots : livrés au plan 0 · clos au plan 1 · poussés sur le distant 0 · en correction 0", livres: 0 });
+    expect(ligneLue(sortie, '2026-12-16')).toBe("aujourd'hui, en lots : livrés au plan 0 · clos au plan 1 · poussés sur le distant 0 · en correction 0");
     expect(() => ligneLue(sortie, '2026-12-17')).toThrow('cadence lead jour : compteur du 2026-12-16, attendu 2026-12-17');
     expect(() => ligneLue('[]', '2026-12-16')).toThrow('sortie illisible');
     expect(() => ligneLue('{"jour":"2026-12-16","ligne":"usage : …"}', '2026-12-16')).toThrow('sortie illisible');
@@ -228,9 +228,9 @@ describe('L1186 — le vrai chemin de la salle, dans le paquet construit', () =>
   it('la lecture par défaut (lireJourParCli) réussit par le vrai bin/cadence.js et compte le jour de l’horloge de la salle, pas celui de la machine ni celui de l’environnement', () => {
     const d = realpathSync(tempDir());
     projetClos(d, 'api', [['L1', '2026-12-16'], ['L2', '2026-12-15'], ['L3', '2026-12-15']]);
-    expect(lireDansLePaquet(d, '2026-12-16')).toEqual({ ligne: "aujourd'hui : livrés 0 · clos 1 · poussés 0 · en correction 0", jour: '2026-12-16' });
-    expect(lireDansLePaquet(d, '2026-12-15')).toEqual({ ligne: "aujourd'hui : livrés 0 · clos 2 · poussés 0 · en correction 0", jour: '2026-12-15' });
-    expect(lireDansLePaquet(d, '2026-12-14')).toEqual({ ligne: "aujourd'hui : livrés 0 · clos 0 · poussés 0 · en correction 0", jour: '2026-12-14' });
+    expect(lireDansLePaquet(d, '2026-12-16')).toEqual({ ligne: "aujourd'hui, en lots : livrés au plan 0 · clos au plan 1 · poussés sur le distant 0 · en correction 0", jour: '2026-12-16' });
+    expect(lireDansLePaquet(d, '2026-12-15')).toEqual({ ligne: "aujourd'hui, en lots : livrés au plan 0 · clos au plan 2 · poussés sur le distant 0 · en correction 0", jour: '2026-12-15' });
+    expect(lireDansLePaquet(d, '2026-12-14')).toEqual({ ligne: "aujourd'hui, en lots : livrés au plan 0 · clos au plan 0 · poussés sur le distant 0 · en correction 0", jour: '2026-12-14' });
   });
 
   it('la lecture par défaut refuse pour la vraie raison : le dossier absent est nommé (pas un module introuvable), jamais un zéro', () => {
@@ -263,7 +263,7 @@ describe('L1186 — le vrai chemin de la salle, dans le paquet construit', () =>
       vue = await (await fetch(`${url}vue`)).json() as Vue;
       if (!vue.jour) await new Promise((ok) => setTimeout(ok, 100));
     }
-    expect(vue.jour).toEqual({ ligne: `aujourd'hui : livrés 0 · clos ${vue.jour?.jour === jour ? 2 : 4} · poussés 0 · en correction 0`, jour: vue.jour?.jour, lu: expect.any(String) });
+    expect(vue.jour).toEqual({ ligne: `aujourd'hui, en lots : livrés au plan 0 · clos au plan ${vue.jour?.jour === jour ? 2 : 4} · poussés sur le distant 0 · en correction 0`, jour: vue.jour?.jour, lu: expect.any(String) });
     expect([jour, demain]).toContain(vue.jour!.jour);
     // la vue lue par /vue n'est pas une ouverture ; la page, si — dans le journal de XDG_STATE_HOME, que `--ouvertures` du même environnement compte
     expect(existsSync(journal)).toBe(false);
@@ -377,7 +377,7 @@ describe('L1186 — `cadence salle --ouvertures` : le compte par jour', () => {
 });
 
 describe.skipIf(!AVEC_CHROME)('L1186 — la ligne du jour sur la page (Chrome)', () => {
-  const LIGNE = "aujourd'hui : livrés 12 · clos 14 · poussés 11 · en correction 3 · conformes en attente de push : 5 · 2 projets illisibles";
+  const LIGNE = "aujourd'hui, en lots : livrés au plan 12 · clos au plan 14 · poussés sur le distant 11 · en correction 3 · conformes en attente de push : 5 · 2 projets illisibles";
   for (const largeur of [1440, 390, 320]) {
     it(`à ${largeur} px : la ligne est sous le sous-titre, entière, sans défilement horizontal`, async () => {
       const v = await vueFigee(FIGE);

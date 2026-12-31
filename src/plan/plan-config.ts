@@ -23,7 +23,7 @@ interface PlanConfig {
   settings: PlanSettings;
 }
 
-const KEYS = ['path', 'project', 'since', 'ignore', 'files', 'lots', 'fields', 'statuses', 'estimates', 'deliveredStatuses', 'add', 'onWrite', 'commit', 'states', 'transitions', 'doneState', 'deliveredState', 'blockedState', 'extras', 'idPattern', 'requirePlanned', 'journal', 'generated', 'regenerate'];
+const KEYS = ['path', 'project', 'since', 'ignore', 'files', 'lots', 'fields', 'statuses', 'estimates', 'deliveredStatuses', 'integratedStatuses', 'add', 'onWrite', 'commit', 'states', 'transitions', 'doneState', 'deliveredState', 'blockedState', 'extras', 'idPattern', 'requirePlanned', 'journal', 'generated', 'regenerate'];
 
 
 /**
@@ -103,6 +103,15 @@ export function planFileLoader(root: string): (path: string) => Plan {
   return (path) => Plan.load(path, { ...planConfig?.settings, config: configPath });
 }
 
+/** Les états d'origine que le plan déclare livrés (L530) ou intégrés (L1329) : chacun doit être traduit par `statuses`. */
+function lireEtatsDorigine(p: Record<string, unknown>, format: PlanFormat, bad: (what: string) => RafError): void {
+  for (const key of ['deliveredStatuses', 'integratedStatuses'] as const) {
+    const etats = list(p[key]);
+    for (const s of etats) if (!Object.hasOwn(format.statuses, s)) throw bad(`${key} : « ${s} » n'est pas un état de plan.statuses`);
+    if (etats.length) format[key] = etats;
+  }
+}
+
 function parseFormat(p: Record<string, unknown>, bad: (what: string) => RafError): PlanFormat {
   const format: PlanFormat = { lots: p.lots == null ? 'lots' : String(p.lots), fields: {}, statuses: {}, estimates: {} };
   for (const key of ['fields', 'statuses', 'estimates']) if (p[key] != null && !isObject(p[key])) throw bad(`${key} doit être un objet`);
@@ -122,8 +131,6 @@ function parseFormat(p: Record<string, unknown>, bad: (what: string) => RafError
     if (typeof days !== 'number' || !(days > 0)) throw bad(`estimates.${label} doit être un nombre de jours positif`);
     format.estimates[label] = days;
   }
-  const delivered = list(p.deliveredStatuses);
-  for (const s of delivered) if (!Object.hasOwn(format.statuses, s)) throw bad(`deliveredStatuses : « ${s} » n'est pas un état de plan.statuses`);
-  if (delivered.length) format.deliveredStatuses = delivered;
+  lireEtatsDorigine(p, format, bad);
   return format;
 }

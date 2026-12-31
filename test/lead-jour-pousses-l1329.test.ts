@@ -1,0 +1,89 @@
+// L1329, C4 (D-143) : « poussés 0 » le 31-12, alors que cadence a77b5f357 était poussé à 09:05. Le reflog de origin/main de ce jour : c9c2b930d poussé le
+// 30-12 à 18:55:19, a77b5f357 le 31-12 à 09:05:25, avec le travail de L1250, L1293, L1297, L1305, L1314 et L1318, clos le 30-12, et de L1290, rouvert.
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { compteurDuJour, jourDuProjet, ligneDuJour } from '../src/lead/jour.js';
+import { commit, gitRepo, NO_BACKGROUND_GIT, tempDir } from './helpers.js';
+
+const git = (dir: string, date: string, ...args: string[]) => execFileSync('git', [...NO_BACKGROUND_GIT, ...args],
+  { cwd: dir, stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } }).toString().trim();
+const lot = (id: string, status: string, finished = '') => `  - { id: ${id}, title: "Titre ${id}", status: ${status}, estimate: 1${finished ? `, finished: ${finished}` : ''} }\n`;
+
+/** Un dépôt et son distant nu ; `pousse(date)` pousse main, daté dans le reflog de origin/main comme git le fait ce jour-là. */
+function depot(lots: string): { dir: string; travail: (sujet: string, date: string) => void; pousse: (date: string) => void } {
+  const dir = gitRepo(), nu = tempDir();
+  mkdirSync(join(dir, '.cadence'));
+  writeFileSync(join(dir, '.cadence/raf.yaml'), `version: 1\nproject: demo\nprefix: L\nlots:\n${lots}`);
+  git(nu, '2026-12-01T08:00:00', 'init', '-q', '--bare', '-b', 'main');
+  git(dir, '2026-12-01T08:00:00', 'remote', 'add', 'origin', nu);
+  return { dir, travail: (sujet, date) => commit(dir, sujet, date), pousse: (date) => { git(dir, date, 'push', '-q', 'origin', 'main'); } };
+}
+const CLOS = ['L1250', 'L1293', 'L1297', 'L1305', 'L1314', 'L1318'];
+
+describe('L1329 — un lot clos hier et poussé aujourd’hui est poussé aujourd’hui', () => {
+  const vecu = () => {
+    const d = depot(CLOS.map((id) => lot(id, 'done', '2026-12-30')).join('') + lot('L1290', 'todo') + lot('L1231', 'done', '2026-12-30'));
+    d.travail('feat(L1231): déjà poussé la veille', '2026-12-30T18:00:00');
+    d.pousse('2026-12-30T18:55:19');
+    for (const id of CLOS) d.travail(`feat(${id}): le travail`, '2026-12-30T20:00:00');
+    d.travail('feat(L1290): annulé depuis', '2026-12-30T21:00:00');
+    return d;
+  };
+
+  it('vécu 31-12 : six lots clos le 30, poussés à 09:05 : 6, et non 0 ; ni le lot rouvert, ni celui poussé la veille', () => {
+    const d = vecu();
+    d.pousse('2026-12-31T09:05:25');
+    const j = jourDuProjet(d.dir, '2026-12-31');
+    expect(j.pousses).toEqual(CLOS);
+    expect([j.clos, j.aPousser]).toEqual([[], []]);
+    expect(ligneDuJour(compteurDuJour(d.dir, '2026-12-31')))
+      .toBe("aujourd'hui, en lots : livrés au plan 0 · clos au plan 0 · poussés sur le distant 6 · en correction 0");
+  });
+
+  it('chaque lot compte le jour de sa poussée : L1231 le 30, rien de lui le 31 ; un lot clos et poussé le même jour compte ce jour', () => {
+    const d = vecu();
+    d.pousse('2026-12-31T09:05:25');
+    // le 30, le reflog ne remonte pas avant minuit (premier push du dépôt) : les clos du jour présents sur le distant
+    expect(jourDuProjet(d.dir, '2026-12-30').pousses).toContain('L1231');
+    expect(jourDuProjet(d.dir, '2027-01-01').pousses).toEqual([]);
+  });
+
+  it('minuit local : poussé à 23:59:59 compte la veille, à 00:00:00 le jour même', () => {
+    const deux = (quand: string) => {
+      const d = vecu();
+      d.pousse(quand);
+      return [jourDuProjet(d.dir, '2026-12-31').pousses.length, jourDuProjet(d.dir, '2027-01-01').pousses.length];
+    };
+    expect(deux('2026-12-31T00:00:00')).toEqual([6, 0]);
+    expect(deux('2026-12-30T23:59:59')).toEqual([0, 0]);
+    expect(deux('2026-12-31T23:59:59')).toEqual([6, 0]);
+    expect(deux('2027-01-01T00:00:00')).toEqual([0, 6]);
+  });
+
+  it('deux poussées le même jour : tout le jour compte ; une suite encore locale garde le lot en attente', () => {
+    const d = depot(lot('L1', 'done', '2026-12-30') + lot('L2', 'done', '2026-12-31'));
+    d.travail('chore: début', '2026-12-29T10:00:00');
+    d.pousse('2026-12-29T10:00:00');
+    d.travail('feat(L1): a', '2026-12-30T10:00:00');
+    d.pousse('2026-12-31T09:00:00');
+    d.travail('feat(L2): b', '2026-12-31T10:00:00');
+    d.pousse('2026-12-31T11:00:00');
+    expect(jourDuProjet(d.dir, '2026-12-31').pousses).toEqual(['L1', 'L2']);
+    d.travail('fix(L1): suite', '2026-12-31T12:00:00');
+    const j = jourDuProjet(d.dir, '2026-12-31');
+    expect([j.pousses, j.aPousser]).toEqual([['L2'], ['L1']]);
+  });
+
+  it('reflog absent : on ne sait pas quand c’est arrivé — les clos du jour qui sont sur le distant, jamais ceux d’hier', () => {
+    const d = depot(lot('L1', 'done', '2026-12-30') + lot('L2', 'done', '2026-12-31'));
+    git(d.dir, '2026-12-01T08:00:00', 'config', 'core.logAllRefUpdates', 'false');
+    // la fenêtre de lecture part de l'heure réelle de la machine : des commits d'aujourd'hui
+    const reel = new Date().toISOString().slice(0, 19);
+    d.travail('feat(L1): a', reel);
+    d.travail('feat(L2): b', reel);
+    d.pousse('2026-12-31T09:00:00');
+    expect(jourDuProjet(d.dir, '2026-12-31').pousses).toEqual(['L2']);
+  });
+});

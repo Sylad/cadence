@@ -71,8 +71,8 @@ branch -r --contains`, run only while a mark exists); with it, the live runs of 
 runs (a gate). The bench comes from `en-cours.json`, read only while its pass lives. On 29-11 cadence stayed 35 min without a run during the
 publication of 2.0.20 and the band said nothing. Tested by `tests/hud.test.tsx` and `test/depot-tenu-publication-l956.test.ts` (the collector on real marks).
 
-**The day's counter (L1186, D-69).** Between the `⏸` lines and « Can I close? », one grey line: `aujourd'hui : livrés 2 · clos 5 · poussés 3 ·
-en correction 1 · conformes en attente de push : 2`, the line of [`cadence lead jour <session folder> --json`](lead.md#lead-jour) taken as is,
+**The day's counter (L1186, D-69).** Between the `⏸` lines and « Can I close? », one grey line: `aujourd'hui, en lots : livrés au plan 2 ·
+clos au plan 5 · poussés sur le distant 4 · en correction 1 · conformes en attente de push : 2`, the line of [`cadence lead jour <session folder> --json`](lead.md#lead-jour) taken as is,
 so the band, the CLI and the [machine room](salle.md) give the same numbers. It is a deliberate exception to D-1 (work in progress only). The
 command reads every plan and runs two `git log` per project, so it runs at most once a minute and never twice at once. A reading that
 arrives after the session changed folder is dropped. A failed reading keeps the line of the same day with ` · lu à HH:MM`, the time of the
@@ -101,6 +101,20 @@ Either stays until `cadence lead release <label>` or a renewed `lead hold`. They
 **The cap applied (L802).** `M` of `sur M` is the cap in force: `CADENCE_MAX_SESSIONS` (2 by default) lowered by the cap the lead set with
 [`cadence lead plafond <n>`](lead.md#lead-plafond) (`plafond-lead.json` of the cadence home), never raised. When the lead holds itself below the setting the
 line says so: `créneaux libres : 1 sur 3 (plafond du lead, réglage 5)`. `test/plafond-lead-l802.test.ts` plays the real collector on that file.
+
+**The places of the engine (L1329, D-143).** While an engine of lots lives (its pass or its loop runs), the slots of this machine alone say little: on 31-12
+seven runs flew on three machines and the band said `2 sur 5`. The line then gives the places of the engine, machine by machine:
+
+```
+places du moteur : big-blue 2 sur 3 · dark-blue 3 sur 3 · mini-blue 2 sur 2
+```
+
+The places come from `.cadence/places-releve.tsv` next to the engine's log, the record the [machine room](salle.md) reads by the same rules (last whole
+line of each machine). The taken ones are the runs the band knows: those of the engine, plus, on this machine, its live `cadence run`s; a machine can so show
+`4 sur 3` when a run was started by hand. An engine whose state cannot be read gives `?` for the taken places. An engine without a readable record
+keeps the slots line, which says what it covers: `créneaux libres : 2 sur 5 (cette machine seule ; pas de relevé des places du moteur)`. The band does not read
+the places of a `moteur:` key ([moteur.md](moteur.md)); the room does. Without an engine nothing changes. Tested by
+`tests/places-moteur-l1329.test.tsx` and `test/hud-places-moteur-l1329.test.ts` (the real collector, against the room's reader).
 
 **The `cadence run`s and their state (L687, D-1).** Above the slots line, one aligned line per **live** run (L802: a finished run goes to the grey history line, see « Can I close? »): `▶ run cadence:L687  en cours  opus 12 min · $1.20  HUD 2.0 (D-1) : …`
 — repository folder and lot (the run id without a lot), its state, then for a live run the model and the time since it started (`attend le quota · reprise 14:05`
@@ -365,7 +379,8 @@ Livré aujourd'hui · 2
 ```
 
 - **Header**: the time of the last reading and the slots taken on the applied cap, as the band reads them from the registry (live `cadence run`s and the
-  lead's sessions not yet expired, `cadence lead plafond`).
+  lead's sessions not yet expired, `cadence lead plafond`). While an engine of lots lives, the time alone, and under it the places of the engine by machine,
+  as in the band (L1329).
 - **À toi** comes first: each decision that waits for the person, framed with a hand (never the colour alone) with its project, its lot and since when.
   A run's question (state `attente`; one of more than 48 h whose lot is closed in the plan is no longer shown, L1188), a run handed back (failure, conflict, red gate…), the UX verdict of a visible lot once its run is integrated (only
   while `lead.ux` of the folder's `cadence.yaml` is `human`, the default), a failed delivery (the journal of `cadence deliver`, L412), a lot « à décider »

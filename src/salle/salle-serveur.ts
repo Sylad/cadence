@@ -128,7 +128,8 @@ function composerVue(machines: (MachineSalle | undefined)[], lues0: Evenement[],
   // un seul run de son lot, pas à un run par machine
   // L1232 : un run arrêté bloqué dont le lot a été tranché par le lead depuis (plan de son projet) porte la décision, il n'est plus « bloqué »
   const tous = lues.flatMap((m) => m.runs);
-  const runs = etapesDesSources(o.lirePlan ? runsTranches(tous, o.projets, o.lirePlan, o.maintenant) : tous, sources);
+  // L1329 : ou dont le lot est intégré, dit par le plan ou par une ligne INTÉGRÉ d'une source : elle ne fait que ranger le run (`tranche`)
+  const runs = etapesDesSources(runsTranches(tous, o.projets, o.lirePlan ?? (() => null), o.maintenant, sources), sources);
   let i = 0;
   const vues = lues.map((m): MachineSalle => ({ ...m, runs: m.runs.map(() => runs[i++]!) }));
   return {

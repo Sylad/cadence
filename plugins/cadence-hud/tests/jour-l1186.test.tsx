@@ -21,7 +21,7 @@ const BAND = {
 } as const
 const NOW = new Date(2026, 11, 16, 14, 5, 0).getTime() // 16-12, 14:05 locales
 const JOUR = jourDe(NOW)
-const LIGNE = 'aujourd\'hui : livrés 2 · clos 3 · poussés 1 · en correction 1 · conformes en attente de push : 2'
+const LIGNE = 'aujourd\'hui, en lots : livrés au plan 2 · clos au plan 3 · poussés sur le distant 1 · en correction 1 · conformes en attente de push : 2'
 const sortie = (ligne = LIGNE, jour = JOUR) => JSON.stringify({ jour, dossier: '/p', livres: 2, clos: 3, pousses: 1, enCorrection: 1, aPousser: 2, illisibles: 0, projets: [], ligne })
 
 const wired = (on: On) => {
@@ -114,7 +114,7 @@ test('L1186 — une lecture en vol n’en lance pas une deuxième ; sa réponse,
   let lacher: ((r: Reponse) => void) | undefined
   const appels = processus(on, argv => (argv[3] === '/p'
     ? new Promise<Reponse>(resolve => { lacher = resolve })
-    : { exitCode: 0, stdout: sortie(LIGNE.replace('livrés 2', 'livrés 9')), stderr: '' }))
+    : { exitCode: 0, stdout: sortie(LIGNE.replace('livrés au plan 2', 'livrés au plan 9')), stderr: '' }))
   await $.session.start({ cwd: '/p', surface: 'terminal', isInteractive: true } as never)
   await settle()
   // la lecture de /p tarde : une minute plus tard, aucune seconde lecture ne part
@@ -130,10 +130,10 @@ test('L1186 — une lecture en vol n’en lance pas une deuxième ; sa réponse,
   await clock.advance(5_000)
   await settle()
   expect(appels.map(a => a[3])).toEqual(['/p', '/q'])
-  expect(hud.state('jourLu')).toMatchObject({ dossier: '/q', ligne: LIGNE.replace('livrés 2', 'livrés 9') })
+  expect(hud.state('jourLu')).toMatchObject({ dossier: '/q', ligne: LIGNE.replace('livrés au plan 2', 'livrés au plan 9') })
   const t = await bande($)
-  expect(t).toContain('livrés 9')
-  expect(t).not.toContain('livrés 2')
+  expect(t).toContain('livrés au plan 9')
+  expect(t).not.toContain('livrés au plan 2')
 })
 
 test('L1186 — une lecture en échec (code, sortie illisible) garde la dernière ligne avec l’heure de sa lecture ; la suivante réussie l’efface', async ($, on) => {

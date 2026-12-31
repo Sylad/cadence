@@ -1,0 +1,55 @@
+// L1329, C3 (D-143) : la bande dit les places du moteur par machine. Constat du 31-12 à 09 h 35 (fiche du lot) : moteur actif, 7 runs (big-blue 2,
+// dark-blue 3, mini-blue 2), places 3/3/2, et la bande disait « 2 sur 5 » de cette seule machine. Le collecteur réel lit ici le relevé du moteur,
+// `.cadence/places-releve.tsv`, celui que lit la salle ; la forme de ses lignes : test/salle-affichages-l1297.test.ts (« 1798625483 dark-blue 2 4 possible »).
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, it } from 'vitest';
+import { placesDesReleves } from '../src/salle/salle-places.js';
+import { tempDir } from './helpers.js';
+
+const mod = async (f: string) => await import(new URL(`../plugins/cadence-hud/hooks/${f}.ts`, import.meta.url).href) as Record<string, unknown>;
+type Moteur = { places?: { machine: string; places: number }[]; ici?: string; actif: boolean; runs: unknown[] };
+const { COLLECTOR } = await mod('collect') as { COLLECTOR: string };
+const { engineOf } = await mod('moteur') as { engineOf: (x: unknown) => Moteur | null };
+const { slotsLine } = await mod('format') as { slotsLine: (h: unknown[], cap: number, runs: unknown[], setting: number, e: unknown) => string | null };
+
+const quand = (min: number): string => {
+  const d = new Date(Date.now() - min * 60_000), p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+const LANCES = [['big-blue', 'a:L1'], ['big-blue', 'a:L2'], ['dark-blue', 'b:L3'], ['dark-blue', 'b:L4'], ['dark-blue', 'b:L5'], ['mini-blue', 'c:L6'], ['mini-blue', 'c:L7']];
+const RELEVE = '1798704600\tbig-blue\t2\t3\tpossible\n1798704600\tdark-blue\t3\t3\tpossible\n1798704600\tmini-blue\t2\t2\tpossible\n';
+
+function collecte(releve: string | null): Moteur | null {
+  const root = tempDir(), parent = join(root, 'dev'), cwd = join(parent, 'proj');
+  for (const d of [join(parent, '.cadence'), join(parent, '.cadence-run'), cwd]) mkdirSync(d, { recursive: true });
+  writeFileSync(join(parent, '.cadence', 'moteur.log'), LANCES.map(([m, l]) => `${quand(30)} LANCÉ ${m} ${l}\n`).join(''));
+  if (releve !== null) writeFileSync(join(parent, '.cadence', 'places-releve.tsv'), releve);
+  const env: NodeJS.ProcessEnv = { ...process.env, CADENCE_HOME: join(root, 'home'), CADENCE_HUD_BOUCLE: `sans-boucle-${process.pid}`, CADENCE_HUD_MACHINE: 'Dark-Blue' };
+  delete env.CADENCE_HUD_JOURNAL;
+  const r = spawnSync('python3', ['-I', '-c', COLLECTOR], { encoding: 'utf8', cwd, env });
+  expect(r.status, r.stderr).toBe(0);
+  return engineOf((JSON.parse(r.stdout) as { moteur: unknown }).moteur);
+}
+
+it('vécu 31-12 : 7 runs, places 3/3/2 : la bande donne chaque machine, jamais « sur 5 »', () => {
+  const m = collecte(RELEVE)!;
+  expect(m.places).toEqual([{ machine: 'big-blue', places: 3 }, { machine: 'dark-blue', places: 3 }, { machine: 'mini-blue', places: 2 }]);
+  expect(m.runs).toHaveLength(7);
+  expect(slotsLine([], 5, [], 5, { ...m, actif: true })).toBe('places du moteur : big-blue 2 sur 3 · dark-blue 3 sur 3 · mini-blue 2 sur 2');
+  expect(slotsLine([], 5, [{ id: 'x', repo: '/d/z' }], 5, { ...m, actif: true })).toContain('dark-blue 4 sur 3'); // un run d'ici que le moteur n'a pas lancé
+  expect(slotsLine([], 5, [{ id: 'x', repo: '/d/z' }], 5, { ...m, actif: false })).toBe('runs cadence run : 1 · créneaux libres : 4 sur 5'); // le moteur arrêté
+});
+
+it('le relevé se lit comme la salle : dernière ligne entière de chaque machine, une autre forme ignorée, zéro place gardé ; sans relevé, aucune place', () => {
+  const releve = `${RELEVE}1798705000\tdark-blue\t2\t4\tpossible\nabc\tdark-blue\t2\t9\tx\n1798705000\tmini-blue\t0\t0\tarrêt\n1798705100\tbig-blue\t2\t9`;
+  const m = collecte(releve)!;
+  expect(m.places).toEqual([{ machine: 'big-blue', places: 3 }, { machine: 'dark-blue', places: 4 }, { machine: 'mini-blue', places: 0 }]);
+  const d = tempDir();
+  mkdirSync(join(d, '.cadence'));
+  writeFileSync(join(d, '.cadence', 'places-releve.tsv'), releve);
+  const salle = placesDesReleves(d);
+  for (const p of m.places!) expect(salle[p.machine], p.machine).toBe(p.places);
+  for (const vide of [null, '', 'illisible\n']) expect(collecte(vide)!.places, String(vide)).toBeUndefined();
+});

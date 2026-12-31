@@ -7,8 +7,8 @@ import { compteurDuJour, jourDuProjet, ligneDuJour } from '../src/lead/jour.js';
 import { toDay } from '../src/dates.js';
 import { commit, gitRepo, NO_BACKGROUND_GIT, tempDir } from './helpers.js';
 
-// L1186 (D-69, D-70) : le compteur du jour d'un dossier lead — livrés (delivered.date du jour), clos (done, finished du jour), poussés (clos du jour dont
-// un commit de travail est sur origin/main et aucun n'attend), en correction (ouvert, revue ou UX non conforme), conformes en attente de push.
+// L1186 (D-69, D-70) : le compteur du jour d'un dossier lead — livrés (delivered.date du jour), clos (done, finished du jour), poussés (clos, arrivés ce jour sur le distant, L1329 :
+// test/lead-jour-pousses-l1329.test.ts ; un commit de travail est sur origin/main et aucun n'attend), en correction (ouvert, revue ou UX non conforme), conformes en attente de push.
 
 const TODAY = toDay(new Date());
 const HIER = toDay(new Date(Date.now() - 86_400_000));
@@ -174,7 +174,7 @@ describe('compteurDuJour et ligneDuJour (L1186)', () => {
     expect(k.clos).toBe(2);
     expect(k.illisibles).toBe(1);
     expect(k.projets.map((p) => p.projet).sort()).toEqual(['a', 'b', 'c']);
-    expect(ligneDuJour(k)).toBe('aujourd\'hui : livrés 1 · clos 2 · poussés 0 · en correction 0 · 1 projet illisible');
+    expect(ligneDuJour(k)).toBe('aujourd\'hui, en lots : livrés au plan 1 · clos au plan 2 · poussés sur le distant 0 · en correction 0 · 1 projet illisible');
   });
 
   it('dossier qui est lui-même un projet : son seul compte', () => {
@@ -186,9 +186,9 @@ describe('compteurDuJour et ligneDuJour (L1186)', () => {
 
   it('la ligne : quatre chiffres toujours, l\'attente de push seulement quand elle compte', () => {
     const z = { livres: 0, clos: 0, pousses: 0, enCorrection: 0, aPousser: 0, illisibles: 0 };
-    expect(ligneDuJour(z)).toBe('aujourd\'hui : livrés 0 · clos 0 · poussés 0 · en correction 0');
+    expect(ligneDuJour(z)).toBe('aujourd\'hui, en lots : livrés au plan 0 · clos au plan 0 · poussés sur le distant 0 · en correction 0');
     expect(ligneDuJour({ ...z, livres: 2, clos: 3, pousses: 1, enCorrection: 4, aPousser: 5, illisibles: 2 }))
-      .toBe('aujourd\'hui : livrés 2 · clos 3 · poussés 1 · en correction 4 · conformes en attente de push : 5 · 2 projets illisibles');
+      .toBe('aujourd\'hui, en lots : livrés au plan 2 · clos au plan 3 · poussés sur le distant 1 · en correction 4 · conformes en attente de push : 5 · 2 projets illisibles');
   });
 });
 
@@ -206,9 +206,9 @@ describe('cadence lead jour [dossier] [--json] (L1186)', () => {
     projet(lot('L1', 'todo'), { parent, nom: 'b' });
     const r = await cad(join(parent, 'a'), 'lead', 'jour');
     expect(r.code).toBe(0);
-    expect(r.out).toBe(`aujourd'hui : livrés 0 · clos 1 · poussés 0 · en correction 0\n  a : clos L1`);
+    expect(r.out).toBe(`aujourd'hui, en lots : livrés au plan 0 · clos au plan 1 · poussés sur le distant 0 · en correction 0\n  a : clos L1`);
     const j = await cad(parent, 'lead', 'jour', '--json');
-    expect(JSON.parse(j.out)).toMatchObject({ jour: TODAY, clos: 1, dossier: parent, ligne: 'aujourd\'hui : livrés 0 · clos 1 · poussés 0 · en correction 0' });
+    expect(JSON.parse(j.out)).toMatchObject({ jour: TODAY, clos: 1, dossier: parent, ligne: 'aujourd\'hui, en lots : livrés au plan 0 · clos au plan 1 · poussés sur le distant 0 · en correction 0' });
   });
   it('docs/lead.md : l\'exemple est une sortie possible — des ids par rubrique, aucune rubrique vide, et la première ligne en est la somme', () => {
     const doc = readFileSync(join(import.meta.dirname, '..', 'docs', 'lead.md'), 'utf8');

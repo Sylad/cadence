@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "l'appliquer (git am --3way)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1293"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "autres conflits : docs/releasing.md",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/releasing.md:54"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "résoudre le conflit en gardant les deux intentions",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/releasing.md:54"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "",
       "citation": "ne rien changer d'autre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1293"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "",
       "citation": "jouer les tests des fichiers en conflit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1293"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "",
       "citation": "commiter.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/releasing.md:54"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/raf.yaml:8663"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "",
       "citation": "ses critères numérotés sont ceux de l'acceptation",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:69"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "",
       "citation": "ses voisins sont à traiter ou à laisser avec la raison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : la fiche ne cite aucun voisin."
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "",
       "citation": "la recommandation de chacune de ses questions vaut décision du lead",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : la fiche ne pose aucune question."
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "(1)",
       "citation": "les données de test viennent d'une vraie source du projet",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:1"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "(1)",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:1"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "(1 bis)",
       "citation": "la donnée de ce qui est montré doit se voir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucun écran touché, aucune capture."
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "(1 bis)",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucun écran touché, aucune sonde."
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "(2)",
       "citation": "aucun état déduit d'un texte libre par motif : lire un champ fixe",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:51"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "(2)",
       "citation": "sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucun état déduit d'un texte, la règle se lit dans les champs de la clé de mesure."
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "(3)",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet pour ce report : il ne change que du texte de doc et de carte ; l'écriture de la base par qualite.mjs vient du code déjà relu, non modifié."
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "(4)",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Partiel : `npm run qualite:cliquet` est joué (test L1308, parcours réel) ; les conseils --init et --migrer --contre des messages ne sont pas tous rejoués, et le conseil donné pour un fichier déplacé tel quel est le défaut 3 de la revue conforme, laissé (« ne rien changer d'autre »)."
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "(5)",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucune décision du lead ne manque."
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "(5)",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucune décision du lead ne manque, donc pas de ligne DÉCISION-LEAD."
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "(6)",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : ce lot ne donne aucune preuve de durée."
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "(6)",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : ce lot ne donne aucune preuve de durée."
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "(6)",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : ce lot ne donne aucune preuve de durée."
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "(6)",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : ce lot ne donne aucune preuve de durée."
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "(6)",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : ce lot ne donne aucune preuve de durée."
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "(6)",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1293"
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "(7)",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1293"
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "(7)",
       "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1293"
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "(7)",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1293"
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "",
       "citation": "Leçons de nos derniers refus, à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1293"
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "(a)",
       "citation": "Essayer le code sur la vraie entrée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:326"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "(b)",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/qualite.md:71"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "(b)",
       "citation": "corriger toute phrase devenue fausse avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/releasing.md:54"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "(c)",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet pour ce report : aucune fonction modifiée au-delà du patch déjà relu."
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "(c)",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Les lecteurs de la sortie que la revue conforme a relevés (verify --gate, porte verte de cadence run : défauts 1 et 2, « à suivre ») ne sont pas traités : la demande dit « ne rien changer d'autre ». À reprendre dans un lot à part."
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "(d)",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Non testé : ce report n'ajoute aucune lecture avant usage, et le patch relu n'a pas de test où la base change pendant la commande."
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "(e)",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:146"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "(e)",
       "citation": "il ne doit ni accuser une cause voisine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:218"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "(e)",
       "citation": "ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:171"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "(f)",
       "citation": "jouer deux reformulations",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:51"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "(f)",
       "citation": "des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:51"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "(g)",
       "citation": "chercher deux entrées distinctes qui donnent la même clé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:227"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "(g)",
       "citation": "en faire un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:227"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "(h)",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Partiel : le conseil `npm run qualite:cliquet` est rejoué par le test L1308 ; pas chaque message de refus (--init --contre, --migrer). Aucun message changé par ce report."
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "(h)",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Partiel : prouvé pour `npm run qualite:cliquet` seulement ; pour un fichier déplacé tel quel, ce conseil n'est pas le bon (défaut 3 de la revue conforme, laissé)."
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "(i)",
       "citation": "cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:122"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "(j)",
       "citation": "citer pour chaque critère retiré de la note du lot la ligne du plan ou du brief du lead qui le retire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucun critère retiré."
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "(j)",
       "citation": "sans cette ligne, garder le critère",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucun critère retiré, les quatre sont gardés."
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "",
       "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1293"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1293"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1293"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1293"
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1288"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Le seul défaut corrigé est une ligne vide de .cadence/carte.md : contrôlé par script, faux avant puis vrai après, sans test ajouté au dépôt."
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1293"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1293"
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1293"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "title",
       "citation": "la longueur d'une ligne ou d'un fichier est signalée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:69"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "title",
       "citation": "refuse plus un lot (porte, intégration, CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:259"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "title",
       "citation": "restent bloquants le code mort,",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:122"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "notes, 2026-12-30",
       "citation": "Geste : rebase",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1293"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "notes, 2026-12-30",
       "citation": "garder les deux textes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/releasing.md:54"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "notes, 2026-12-30",
       "citation": "puis revue-auto.sh suite",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Geste du lead, hors de cette session : revue-auto.sh n'est pas dans ce dépôt."
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "Critère 1",
       "citation": "une hausse de longueur de ligne ou de fichier s'affiche (« à surveiller »)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:70"
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "Critère 1",
       "citation": "sort en code 0 s'il n'y a rien d'autre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:70"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "Critère 1",
       "citation": "et `scripts/qualite-fusion.mjs`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:293"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "Critère 2",
       "citation": "Code mort, doublons et complexité restent refusés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:124"
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "Critère 2",
       "citation": "doublons et complexité restent refusés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:125"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "Critère 2",
       "citation": "complexité restent refusés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:126"
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "Critère 2",
       "citation": "un test par sorte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:123"
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": "Critère 3",
       "citation": "Même règle dans la CI",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:259"
+      }
     },
     {
       "n": 72,
@@ -649,7 +862,10 @@
       "ou": "Critère 3",
       "citation": "à la publication : aucune hausse de longueur ne les rougit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/qualite-longueur-signalee-l1308.test.ts:326"
+      }
     },
     {
       "n": 73,
@@ -658,7 +874,10 @@
       "ou": "Critère 4",
       "citation": "docs/qualite.md à jour",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/qualite.md:71"
+      }
     },
     {
       "n": 74,
@@ -667,7 +886,10 @@
       "ou": "dernière ligne",
       "citation": "Tests ciblés seulement",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1293"
+      }
     }
   ],
   "alertes": []

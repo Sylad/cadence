@@ -42,3 +42,4 @@
 - dans `agents/`, `skills/` et `templates/`, écrire la version d'un outil en « x.y » : un x.y.z non publié, de majeure égale ou supérieure à celle du paquet, rougit `test/golden-master-version-montee-l1106.test.ts`, que la porte rapide joue toujours. (L1294, 2026-12-31)
 - `/flux` peut livrer ensemble la vue de connexion et celle du compteur du jour. `premiereVue` les sépare à la ligne vide. (L1329, 2026-12-31)
 - setuptools accepte une liste `file:` poursuivie après une virgule sur la ligne indentée suivante. (L1351, 2026-12-31)
+- `principal` fournit la cible des liens à restaurer, tandis que `arbre` change aussi le dossier conseillé pour la remise à niveau. (L1239, 2026-12-31)

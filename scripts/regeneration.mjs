@@ -8,6 +8,8 @@ import { verifierOutils } from './chargement-session.mjs';
 
 const FORME = 'run: { purgeAfterDays: <jours>, worktreeOutside: <true|false>, regenerate: [{ command: <commande>, dir: <dossier du dépôt> }], fastGate: <true|{ command, dir, full }>, union: [<motif de chemin>], links: [<dossier non suivi>], escalationCostCap: <dollars|false>, memoryMax: <taille|false>, loop: <true|false|{ passes: <1|2>, deliver: <true|false> }>, privateContract: <true|false>, session: { parentClaudeMd, userClaudeMd, keepAgents, keepSkills, keepMcpServers, keepTools, bashOutputMax, compactWindow, freshFix } }';
 const CLES_RUN = ['purgeAfterDays', 'worktreeOutside', 'regenerate', 'fastGate', 'union', 'links', 'escalationCostCap', 'memoryMax', 'loop', 'privateContract', 'session']; // privateContract : ici, lue par scripts/contrat-prive.mjs ; loop : ici, lue par v2/src/run/boucle.ts ; les clés de run: lues ailleurs : v2/src/run/purger.ts, v2/src/socle.ts ; fastGate : scripts/porte-rapide.mjs ; session : ici, lue par v2/src/socle.ts ; union : ici, lue par v2/src/run/union.ts ; links : ici, lue par scripts/copie-run.mjs ; escalationCostCap : ici, lue par v2/src/run/plafond.ts ; memoryMax : ici, lue par scripts/plafond-memoire.mjs
+/** Trailer des commits de régénération de cadence run : lu par v2/src/run/regenerer.ts et par scripts/maquette-validee.mjs (leurs fichiers d'écran). */
+export const TRAILER_REGENERATION = 'Cadence-Run-Regeneration';
 const estObjet = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const texte = (v) => typeof v === 'string' && v.trim() !== '';
 

@@ -7,7 +7,8 @@ import { existsSync } from 'node:fs';
 import { dirname, extname, join } from 'node:path';
 import { gitSpawnSync } from './git-tampon.mjs';
 import { consigneMaquette, maquetteDemandee } from './maquette-du-run.mjs';
-import { lotDuPlan } from './nouveautes-du-run.mjs';
+import { nomsDuRun } from './nouveautes-du-run.mjs';
+import { TRAILER_REGENERATION } from './regeneration.mjs';
 import { runsDuDepot } from './runs-du-lot.mjs';
 
 /** Les fichiers qui font un écran : pages, styles, composants et gabarits. Un écran écrit en .ts ou .js seul n'est pas reconnu : ses changements ne périment rien. */
@@ -39,36 +40,58 @@ function contenus(cwd, ref, fichiers) {
 
 /** Où lire les commits du run : intégré, sa tête notée à la fin ou à la clôture, sinon sa branche (un run à sa porte, ou tué, n'a pas encore de tête). */
 const refDuRun = (e) => e.integre || e.tete || e.clos?.tete || (e.branche && `refs/heads/${e.branche}`);
-/** Ce que le run a touché : noté à la fin de chaque session (`ecrans`), relu dans git pour un run d'avant L1128. */
-const ecransDuRun = (cwd, e) => e.ecrans ?? (e.base && refDuRun(e) ? ecransTouches(cwd, e.base, refDuRun(e)) : null);
-
-/** Les runs du lot et de ses sous-tâches, du plus ancien au plus récent, hors `id`. */
-function runsDuLotEntier(repo, { dossier, lot, id }) {
-  const ids = new Set([lot, ...(lotDuPlan(repo, lot)?.tasks ?? []).map((t) => `${lot}/${t?.id}`)]);
-  return runsDuDepot(dossier, repo).filter((e) => ids.has(e.lot) && e.id !== id).sort((a, b) => String(a.debut).localeCompare(String(b.debut)));
+/**
+ * Ce que le run a touché : noté à la fin de chaque session (`ecrans`), relu dans git pour un run d'avant L1128 ; et ce que ses commits de régénération
+ * (run.regenerate), joués après la session, ont écrit.
+ */
+function ecransDuRun(cwd, e) {
+  const ref = e.base && refDuRun(e), notes = e.ecrans ?? (ref ? ecransTouches(cwd, e.base, ref) : null);
+  if (!notes || !ref) return notes;
+  const regeneres = noms(cwd, 'log', '--no-renames', '--format=', '--name-only', '-z', `--grep=^${TRAILER_REGENERATION}: ${e.id}$`, `${e.base}..${ref}`);
+  return [...new Set([...notes, ...regeneres.filter(estFichierEcran)])];
 }
 
-/**
- * Pour chaque fichier d'écran du lot, les contenus que le lot connaît : celui de son dernier run intégré qui l'a touché, et, pour un run rendu sans
- * intégration, le sien (repris à la main) ou, si rien d'intégré ne le précède, celui d'où il partait. null : un commit illisible.
- */
-function contenusConnus(cwd, runs) {
-  const connus = new Map();
-  for (const { e, ecrans } of runs) {
-    const fin = contenus(cwd, refDuRun(e), ecrans), depart = e.integre ? new Map() : contenus(cwd, e.base, ecrans);
-    if (!fin || !depart) return null;
-    for (const f of ecrans) {
-      const avant = e.integre ? [] : (connus.get(f) ?? [depart.get(f)]);
-      connus.set(f, [...avant, fin.get(f)]);
-    }
-  }
-  return connus;
+/** Les runs lancés sous un des noms `ids` (le lot et ses sous-tâches), du plus ancien au plus récent, hors `id`. */
+function runsDesNoms(repo, ids, { dossier, id }) {
+  return runsDuDepot(dossier, repo).filter((e) => ids.has(e.lot) && e.id !== id).sort((a, b) => String(a.debut).localeCompare(String(b.debut)));
 }
 
 /** Le travail d'un run non intégré est passé dans HEAD : un commit depuis sa base y a mis `blob` dans `f` (ou, sans blob, y a supprimé `f`). */
 function repris(cwd, base, f, blob) {
   const filtre = blob ? `--find-object=${blob}` : '--diff-filter=D';
   return !!lire(cwd, '--literal-pathspecs', 'log', '--format=%H', filtre, `${base}..HEAD`, '--', f);
+}
+
+/**
+ * Pour chaque fichier d'écran du lot, les contenus que le lot connaît : ceux de `socle`, puis celui de son dernier run intégré qui l'a touché, et, pour un
+ * run rendu sans intégration, le sien (repris à la main) ou, tant qu'il n'est jamais passé dans HEAD, celui d'où il partait. null : un commit illisible.
+ */
+function contenusConnus(cwd, runs, socle) {
+  const connus = new Map(socle);
+  for (const { e, ecrans } of runs) {
+    const fin = contenus(cwd, refDuRun(e), ecrans), depart = e.integre ? new Map() : contenus(cwd, e.base, ecrans);
+    if (!fin || !depart) return null;
+    for (const f of ecrans) {
+      const avant = e.integre || repris(cwd, e.base, f, fin.get(f)) ? [] : (connus.get(f) ?? [depart.get(f)]);
+      connus.set(f, [...avant, fin.get(f)]);
+    }
+  }
+  return connus;
+}
+
+/**
+ * Les contenus connus des écrans du lot depuis la validation au run `runs[i]`. L'écran validé est celui de tout le lot, pas seulement ce que ce run a
+ * touché : un fichier écrit avant lui part de ce qu'il était à la fin de ce run, et de ce qu'en a fait un run d'avant fusionné seulement depuis.
+ * null : un commit illisible.
+ */
+function contenusDepuisValidation(cwd, runs, i) {
+  const franchi = ({ e }) => !e.maquette || e.maquette.etat === 'repondue'; // un run arrêté avant la validation n'a rien fait valider
+  const suite = runs.slice(i).filter(franchi), avant = runs.slice(0, i).filter(franchi), vu = refDuRun(runs[i].e);
+  const anciens = new Set(avant.flatMap((r) => r.ecrans).filter((f) => !runs[i].ecrans.includes(f))), socle = contenus(cwd, vu, [...anciens]);
+  if (!socle) return null;
+  const tardifs = avant.filter((r) => lire(cwd, 'merge-base', '--is-ancestor', refDuRun(r.e), vu) === null)
+    .map((r) => ({ e: r.e, ecrans: r.ecrans.filter((f) => anciens.has(f)) }));
+  return contenusConnus(cwd, [...tardifs, ...suite], [...anciens].map((f) => [f, [socle.get(f)]]));
 }
 
 /**
@@ -91,11 +114,11 @@ function travailRepris(cwd, base, ref) {
  * Validée : l'humain a répondu et la session a codé ensuite. Une réponse sans commit après elle (corrections jamais reprises) ne prouve rien.
  */
 function maquetteValidee(worktree, { dossier, lot, id }) {
-  const runs = runsDuLotEntier(worktree, { dossier, lot, id }).map((e) => ({ e, ecrans: ecransDuRun(worktree, e) })).filter((r) => r.ecrans);
-  const i = runs.findLastIndex(({ e }) => e.lot === lot && e.maquette?.etat === 'repondue' && !e.maquette.validee_par);
+  const { soi, tous } = nomsDuRun(worktree, lot);
+  const runs = runsDesNoms(worktree, tous, { dossier, id }).map((e) => ({ e, ecrans: ecransDuRun(worktree, e) })).filter((r) => r.ecrans);
+  const i = runs.findLastIndex(({ e }) => soi.has(e.lot) && e.maquette?.etat === 'repondue' && !e.maquette.validee_par);
   if (i < 0) return null;
-  const suite = runs.slice(i).filter(({ e }) => !e.maquette || e.maquette.etat === 'repondue'); // un run arrêté avant la validation n'a rien fait valider
-  const connus = contenusConnus(worktree, suite), ici = connus && contenus(worktree, 'HEAD', [...connus.keys()]);
+  const connus = contenusDepuisValidation(worktree, runs, i), ici = connus && contenus(worktree, 'HEAD', [...connus.keys()]);
   const changes = ici ? [...connus].filter(([f, c]) => !c.includes(ici.get(f))).map(([f]) => f).sort() : null;
   const { e, ecrans } = runs[i], avant = e.integre || !ici ? null : contenus(worktree, e.base, ecrans);
   const absent = avant && (ecrans.length ? ecrans.some((f) => ici.get(f) === avant.get(f)) : !travailRepris(worktree, e.base, refDuRun(e)));

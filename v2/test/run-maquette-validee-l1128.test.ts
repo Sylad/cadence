@@ -27,7 +27,7 @@ function projet(porte?: string): string {
   commit(repo, 'plan');
   return repo;
 }
-function passe(repo: string, actions: Action[], o: { lot?: string; sansMaquette?: boolean } = {}) {
+function passe(repo: string, actions: Action[], o: { lot?: string; sansMaquette?: boolean; sansIntegration?: boolean } = {}) {
   const appels: Parameters<typeof fauxClaude>[1] = [], j = io(), exec = fauxClaude(actions, appels);
   const e = executerRun({ repo, demande: 'Corrige la revue', lot: 'L1', exec, out: j.out, attendre: null, ...o });
   return { e, j, brief: appels![0].args[appels![0].args.indexOf('-p') + 1], repondre: (t: string) => repondreRun(e.id, repo, t, { exec, out: j.out, attendre: null }) };
@@ -151,7 +151,7 @@ describe('L1128, L1150 — la maquette validée du lot vaut pour ses passes suiv
     const t2 = relire(passe(repo, [code({ 'marees.css': 'b{top:0}\n' }), (cwd) => writeFileSync(`${cwd}.question.md`, '?')], { lot: 'L1/t2' }).e);
     const { integre, tete, ...reste } = t2; // l'état du run pendant sa porte : ni `integre` ni `tete` (posés par fin())
     git(repo, 'branch', '-f', t2.branche, (integre || tete)!); // la branche d'un run en cours porte ses commits
-    git(repo, 'revert', '--no-edit', 'HEAD'); // rien de t2 n'est encore sur la cible
+    git(repo, 'reset', '-q', '--hard', 'HEAD~1'); // rien de t2 n'est encore sur la cible, ni dans son histoire (L1138 : un travail arrivé puis annulé périme)
     writeFileSync(t2.fichier, JSON.stringify({ ...reste, etat: 'en-cours' }));
     const p = passe(repo, [code({ 'suite.txt': '1' })]);
     expect(p.j.l.join('\n')).not.toContain('ne se lit plus dans git');
@@ -184,6 +184,7 @@ const main = (cwd: string, ...a: string[]) => git(cwd, '-c', 'user.email=t@t', '
 /** L'autre lot, ou le lead à la main, sur la cible. */
 const autre = (repo: string, fichiers: Record<string, string>) => { ecrire(repo, fichiers); commit(repo, 'feat(L2): autre lot'); };
 const suivante = (repo: string) => passe(repo, [code({ 'suite.txt': String(Math.random()) })]);
+const PERIMEE = (id: string, fichiers: string) => `la maquette validée au run ${id} ne vaut plus : fichiers d'écran du lot changés depuis (${fichiers})`;
 
 describe('L1138 — la revue des correctifs de la maquette validée', () => {
   it.each([
@@ -210,5 +211,61 @@ describe('L1138 — la revue des correctifs de la maquette validée', () => {
     const rebase = projet('test -f vert.txt');
     passe(rebase, [maquette, (cwd) => { code({ 'salle.js': 'ECRAN\n' })(cwd); autre(rebase, { 'serveur.ts': '5\n' }); }]).repondre('Validée');
     manque(rebase);
+  });
+
+  it('revalidée par une correction du serveur seul, puis page changée par un autre lot : redemandée', () => {
+    const repo = projet(); valide(repo);
+    autre(repo, { 'marees.css': 'b{color:red}\n' });
+    const deux = valide(repo, { 'serveur.ts': '2\n' });
+    expect(suivante(repo).e.etat).toBe('integre'); // rien n'a changé depuis la revalidation : elle vaut
+    autre(repo, { 'marees.html': '<p>autre</p>\n' });
+    const p = suivante(repo);
+    expect(p.brief).toContain(REDEMANDE);
+    expect(p.j.l.join('\n')).toContain(PERIMEE(deux.id, 'marees.html'));
+  });
+
+  it('style intégré par un run --sans-maquette, puis première maquette validée (la page seule) ; style changé par un autre : redemandée', () => {
+    const repo = projet();
+    passe(repo, [code({ 'fait.txt': 'ok', 'marees.css': 'b{}\n' })], { sansMaquette: true });
+    const deux = valide(repo, { 'marees.html': '<p>1</p>\n' });
+    autre(repo, { 'marees.css': 'b{color:red}\n' });
+    expect(suivante(repo).j.l.join('\n')).toContain(PERIMEE(deux.id, 'marees.css'));
+  });
+
+  it('un run d avant la validation fusionné après elle ne la périme pas', () => {
+    const repo = projet('test ! -f rouge.txt');
+    const avant = passe(repo, [code({ 'marees.css': 'b{}\n', 'rouge.txt': 'x' })], { sansMaquette: true }).e;
+    valide(repo, { 'marees.html': '<p>1</p>\n' });
+    main(repo, 'merge', '-q', '--no-ff', '-m', 'à la main', avant.branche);
+    expect(suivante(repo).brief).not.toContain(REDEMANDE);
+  });
+
+  it('plan aux clés mappées (`plan.fields.id: code`) : les fichiers d écran d une sous-tâche sont ceux du lot', () => {
+    const repo = projet();
+    autre(repo, { 'cadence.yaml': 'porte:\n  test: test -f fait.txt\nplan:\n  fields:\n    id: code\n', '.cadence/raf.yaml': readFileSync(join(repo, '.cadence/raf.yaml'), 'utf8').replace(/\bid:/g, 'code:') });
+    const un = valide(repo, { 'fait.txt': 'ok', 'marees.html': '<p>1</p>\n' });
+    expect(passe(repo, [code({ 'marees.css': 'b{}\n' })], { lot: 'L1/t2' }).e.etat).toBe('integre');
+    autre(repo, { 'marees.css': 'b{color:red}\n' });
+    expect(suivante(repo).j.l.join('\n')).toContain(PERIMEE(un.id, 'marees.css'));
+  });
+
+  it('correction validée --sans-integration, fusionnée à la main, close, puis style annulé : redemandée', () => {
+    const repo = projet();
+    const f = passe(repo, [maquette, code({ 'fait.txt': 'ok', 'marees.css': 'b{}\n' })], { sansIntegration: true }).repondre('Validée');
+    expect(f.etat).toBe('fini-sans-integration');
+    main(repo, 'merge', '-q', '--ff-only', f.branche);
+    expect(clore(relire(f), () => {}, null)).toBe(0);
+    expect(suivante(repo).brief).not.toContain(REDEMANDE);
+    main(repo, 'revert', '--no-edit', f.tete!);
+    expect(suivante(repo).j.l.join('\n')).toContain(PERIMEE(f.id, 'marees.css'));
+  });
+
+  it('feuille de style produite par run.regenerate après la session : elle est du lot, changée par un autre elle périme la maquette', () => {
+    const repo = projet();
+    autre(repo, { 'cadence.yaml': 'porte:\n  test: test -f fait.txt\nrun:\n  regenerate:\n    - command: cp theme.txt marees.css\n', 'theme.txt': 'b{}\n' });
+    const un = valide(repo, { 'fait.txt': 'ok', 'marees.html': '<p>1</p>\n' });
+    expect(readFileSync(join(repo, 'marees.css'), 'utf8')).toBe('b{}\n');
+    autre(repo, { 'marees.css': 'b{color:red}\n' });
+    expect(suivante(repo).j.l.join('\n')).toContain(PERIMEE(un.id, 'marees.css'));
   });
 });

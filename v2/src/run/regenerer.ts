@@ -8,11 +8,11 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parse } from 'yaml';
-import { lireRegeneration, type Regenere } from '../../../scripts/regeneration.mjs';
+import { lireRegeneration, TRAILER_REGENERATION, type Regenere } from '../../../scripts/regeneration.mjs';
 import { TRAILER_GEL } from '../../../scripts/gel-du-run.mjs'; // la base de formatage gelée avant la porte (L1070/t1) : un commit du run retiré de même
 
 /** Trailer du commit de régénération : le run le reconnaît pour le retirer avant un rebase ou une reprise de session (rejoué ensuite sur l'arbre à jour). */
-export const TRAILER_REGENERATION = 'Cadence-Run-Regeneration';
+export { TRAILER_REGENERATION };
 const REGENERATION_MS = 5 * 60_000;
 
 /** `run.regenerate` du cadence.yaml du worktree (scripts/regeneration.mjs, le même code que la validation de cadence.yaml) ; absente : []. */

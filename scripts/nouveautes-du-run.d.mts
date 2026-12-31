@@ -1,5 +1,6 @@
 export const DOSSIER_NOUVEAUTES: string;
 export function lotDuPlan(repo: string, lot: string | undefined): (Record<string, unknown> & { id: string; visible?: unknown; screen?: unknown; spec?: unknown }) | undefined;
+export function nomsDuRun(repo: string, nom: string): { soi: Set<string>; tous: Set<string>; entier: Set<string> };
 export function texteDuLot(repo: string, lot: string | undefined): string | undefined;
 export function notesChezLeParent(repo: string, l: unknown): string[];
 export function textes(v: unknown): string[];

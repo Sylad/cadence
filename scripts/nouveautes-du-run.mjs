@@ -20,26 +20,55 @@ export function formatDuPlan(repo) {
   return { fichier: join(repo, nomme ?? '.cadence/raf.yaml'), lots: typeof p.lots === 'string' ? p.lots : 'lots', cles: (champ) => [champ, ...liste(p.fields?.[champ])] };
 }
 
+const PARENT = Symbol('parent'); // sous-tâche : son nom entier et son lot parent, hors des clés du plan
+/** Le plan du dépôt lu une fois : ses lots, ses sous-tâches nommées « <lot>/<id> », et la lecture d'un champ ou de l'id sous les clés du projet. */
+function lirePlan(repo) {
+  const f = formatDuPlan(repo);
+  const champ = (l, nom) => f.cles(nom).map((k) => l?.[k]).find((v) => v !== undefined);
+  const lots = (existsSync(f.fichier) ? parse(readFileSync(f.fichier, 'utf8'))?.[f.lots] : undefined) ?? [];
+  const id = (l) => String(champ(l, 'id')), tous = Array.isArray(lots) ? lots : [];
+  const tache = (l, t, entier) => ({ t: { ...t, [PARENT]: { ref: entier, lot: l } }, entier });
+  const taches = tous.flatMap((l) => (Array.isArray(l?.tasks) ? l.tasks : []).map((t) => tache(l, t, `${id(l)}/${id(t)}`)));
+  return { champ, id, tous, taches };
+}
 /**
  * Le lot `lot` du plan du dépôt (sous-tâche comprise), ou undefined. Un plan au format mappé (`plan.lots`, `plan.fields.<champ>` : les clés du projet)
  * est lu avec ses clés. Absent ou illisible : undefined. Une sous-tâche se nomme « <lot>/<id> » (le plan l'écrit `id: t1` sous son lot) ; son id seul ne
  * la désigne que si un seul lot le porte.
  */
-const PARENT = Symbol('parent'); // sous-tâche : son nom entier et son lot parent, hors des clés du plan
 export function lotDuPlan(repo, lot) {
   if (!lot) return undefined;
   try {
-    const f = formatDuPlan(repo);
-    const champ = (l, nom) => f.cles(nom).map((k) => l?.[k]).find((v) => v !== undefined);
-    const lots = (existsSync(f.fichier) ? parse(readFileSync(f.fichier, 'utf8'))?.[f.lots] : undefined) ?? [];
-    const id = (l) => String(champ(l, 'id')), tous = Array.isArray(lots) ? lots : [];
-    const tache = (l, t, entier) => ({ t: { ...t, [PARENT]: { ref: entier, lot: l } }, entier });
-    const taches = tous.flatMap((l) => (Array.isArray(l?.tasks) ? l.tasks : []).map((t) => tache(l, t, `${id(l)}/${id(t)}`)));
+    const { champ, id, tous, taches } = lirePlan(repo);
     const seules = taches.filter(({ t }) => id(t) === lot);
     const trouve = tous.find((l) => id(l) === lot) ?? taches.find((x) => x.entier === lot)?.t ?? (seules.length === 1 ? seules[0].t : undefined);
     return trouve ? { ...trouve, id: lot, visible: champ(trouve, 'visible'), screen: champ(trouve, 'screen'), spec: champ(trouve, 'spec') } : undefined;
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * L1138 : les noms de run (`--lot`) autour de `nom`. `soi` : ceux qui le désignent (une sous-tâche se nomme « <lot>/<id> », ou son id seul quand lui seul
+ * le porte) ; `tous` : soi et ses sous-tâches ; `entier` : le lot entier, c'est-à-dire le lot (celui de `nom` s'il est une sous-tâche) et toutes ses
+ * sous-tâches. Hors plan, ou plan illisible : `nom` seul partout.
+ */
+export function nomsDuRun(repo, nom) {
+  const seul = { soi: new Set([nom]), tous: new Set([nom]), entier: new Set([nom]) };
+  try {
+    const { id, tous, taches } = lirePlan(repo);
+    const noms = (x) => {
+      const court = id(x.t), libre = !tous.some((l) => id(l) === court) && taches.filter((y) => id(y.t) === court).length === 1;
+      return libre ? [x.entier, court] : [x.entier];
+    };
+    const lot = tous.find((l) => id(l) === nom), tache = lot ? undefined : taches.find((x) => noms(x).includes(nom));
+    const parent = lot ?? tache?.t[PARENT].lot;
+    if (!parent) return seul;
+    const entier = new Set([id(parent), ...taches.filter((x) => x.t[PARENT].lot === parent).flatMap(noms)]);
+    const soi = new Set(tache ? noms(tache) : [nom]);
+    return { soi, tous: tache ? soi : entier, entier };
+  } catch {
+    return seul;
   }
 }
 

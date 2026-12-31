@@ -138,10 +138,41 @@ describe('L1271 — refus seulement quand la réécriture est impossible', () =>
     }
   });
 
-  it.each(['npm test | grep ligne', 'npm test | grep ligne; echo "code $?"', 'npm test | grep ligne | tail -3 && echo suite', 'npm test | tail -3 && echo suite', 'npm test | grep ligne || true'])(
-    'pas une condition sur grep : corrigé : %s', async (command) => {
-      expect(await corrigee(command)).toBe(`set -o pipefail; ${command}`);
-    });
+  // Relecture : le même résultat lu plus tard par $?, ou remonté à travers head, tail ou wc. Tests rouges, mot trouvé : « ROUGE » attendu.
+  it.each([
+    'npm test | grep -q ligne; rc=$?; [ $rc -eq 0 ] && echo ROUGE || echo VERT',
+    'npm test | grep -q ligne\n# lu plus bas\nrc=$?\n[ "$rc" = 0 ] && echo ROUGE || echo VERT',
+    'npm test | grep -q ligne; case $? in 0) echo ROUGE;; *) echo VERT;; esac',
+    'npm test | grep -q ligne; [[ ${?} -eq 0 ]] && echo ROUGE || echo VERT',
+    'npm test | grep -q ligne; echo "$([ $? -eq 0 ] && echo ROUGE || echo VERT)"',
+    'npm test | grep ligne | head -5 && echo ROUGE || echo VERT',
+    'npm test | grep ligne | wc -l && echo ROUGE || echo VERT',
+    'if npm test | grep ligne | tail -1; then echo ROUGE; else echo VERT; fi',
+  ])('le résultat de grep est lu : refus, la commande corrigée conclurait à l’envers : %s', async (command) => {
+    expect(jouer(command, 3).stdout).toContain('ROUGE');
+    expect(jouer(`set -o pipefail; ${command}`, 3).stdout).toContain('VERT');
+    const o = (await pipe({ command }))!.hookSpecificOutput;
+    expect(o.permissionDecision).toBe('deny');
+    expect(o.permissionDecisionReason).toContain('sert de condition');
+  });
+
+  it.each([
+    'npm test | grep absent | tail -3 && echo suite',
+    'set -e; npm test | grep absent | tail -3; echo suite',
+    'set -o errexit\nnpm test | grep absent | head -3\necho suite',
+  ])('tests verts, rien trouvé : refus, la commande corrigée sauterait la suite : %s', async (command) => {
+    expect(jouer(command, 0).stdout).toContain('suite');
+    expect(jouer(`set -o pipefail; ${command}`, 0).stdout).not.toContain('suite');
+    expect((await pipe({ command }))!.hookSpecificOutput.permissionDecision).toBe('deny');
+  });
+
+  it.each([
+    'npm test | grep ligne', 'npm test | grep ligne; echo "code $?"', 'npm test | grep ligne; printf \'%s\\n\' "$?"', 'npm test | grep ligne | tail -3; echo "code $?"',
+    'npm test | tail -3 && echo suite', 'npm test | grep ligne || true', 'set -e; npm test | grep ligne; echo suite', 'set -e; npm test | tail -3; echo suite',
+    'set -e; set +e; npm test | grep ligne | tail -3; echo suite',
+  ])('pas une condition que pipefail changerait : corrigé : %s', async (command) => {
+    expect(await corrigee(command)).toBe(`set -o pipefail; ${command}`);
+  });
 
   it('outil Monitor : Claude Code ignore la réécriture d’un hook Bash (hooks.md, « Match Monitor commands ») : refus', async () => {
     const o = (await pipe({ command: 'npx vitest run | grep FAIL' }, 'Monitor'))!.hookSpecificOutput;

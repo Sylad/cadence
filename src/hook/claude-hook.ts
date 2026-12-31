@@ -168,6 +168,17 @@ function pipefailAfter(armed: boolean, stage: string): boolean {
   return state;
 }
 
+/** Met à jour l'état d'errexit d'après un étage `set` : `-e` (ou `-eu`, `-o errexit`) l'arme, `+e` le désarme. */
+function errexitAfter(armed: boolean, stage: string): boolean {
+  const words = commandWords(stage);
+  if (words[0] !== 'set') return armed;
+  let state = armed;
+  words.forEach((w, i) => {
+    if (/^[-+]\w*e/.test(w) || (/^[-+]\w*o$/.test(w) && words[i + 1] === 'errexit')) state = w[0] === '-';
+  });
+  return state;
+}
+
 /** Vrai pour un étage qui demande l'aide (`--help` ou `-h` hors guillemets, avant un éventuel `--`) : il ne joue aucune porte (L1271). */
 function asksHelp(stage: string): boolean {
   const bare = [...stage.matchAll(SHELL_TOKEN)].map(([token]) => (/^["']/.test(token) ? '""' : token)).join('');
@@ -221,26 +232,34 @@ function afterKeyword(text: string): string[] {
   return ['if', 'elif', 'while', 'until'].includes(words[0]!) ? words.slice(1) : words;
 }
 
-/** Vrai pour un texte vide ou une accolade ou parenthèse fermante seule : le séparateur du pipe est alors le suivant. */
-const closesGroup = (text: string | undefined): boolean => text !== undefined && ['', ')', '}'].includes(text.trim());
+/** Vrai pour un texte vide, un commentaire, ou une accolade ou parenthèse fermante seule : le séparateur du pipe est alors le suivant. */
+const closesGroup = (text: string | undefined): boolean => text !== undefined && /^\s*(?:[)}]\s*|#.*)?$/.test(text);
 
-/** Vrai quand ce qui suit le pipe (un `;` ou un retour à la ligne entre les deux) en lit le résultat : `then`, `do`, ou un test de `$?`. */
+/**
+ * Vrai quand ce qui suit le pipe (un `;` ou un retour à la ligne entre les deux) en lit le résultat : `then`, `do`, ou `$?` (test, `rc=$?`, `case $?`,
+ * `exit $?`). Un echo ou un printf sans substitution l'affiche seulement.
+ */
 function readsResult(next: string): boolean {
   if (/^\s*(?:then|do)\b/.test(next)) return true;
-  const words = afterKeyword(next).filter((w) => w !== '!');
-  return next.includes('$?') && /^(?:\[|\(\(|test$)/.test(words[0] ?? '');
+  const shows = /^\s*(?:echo|printf)\b/.test(next) && !/\$\(|`/.test(next);
+  return /\$\{?\?/.test(next) && !shows;
 }
 
 /**
- * Vrai quand le résultat d'un pipe fini par grep sert de condition (`&&`, `||` sauf `|| true`, `if`, `while`, `!`, `[ $? … ]`) : pipefail la fausserait,
- * un test rouge dont grep trouve « FAIL » deviendrait « rien trouvé ». Tout pipe de la commande compte : pipefail vaut pour tous.
+ * Vrai quand le résultat d'un pipe qui passe par grep sert de condition (`&&`, `||` sauf `|| true`, `if`, `while`, `!`, `$?` relu, `set -e`) : pipefail la
+ * fausserait, un test rouge dont grep trouve « FAIL » deviendrait « rien trouvé ». grep compte à tout étage après le premier : son code remonte à travers
+ * head, tail ou wc. Tout pipe de la commande compte : pipefail vaut pour tous.
  */
 function grepAsCondition(command: string): boolean {
   const ends: string[] = [];
   const all = pipelines(command, ends);
   const text = (i: number) => all[i]?.join('|');
+  let errexit = false;
   return all.some((stages, i) => {
-    if (stages.length < 2 || !SEARCHES.has(filterOf(stages[stages.length - 1]!))) return false;
+    for (const stage of stages) errexit = errexitAfter(errexit, stage);
+    if (!stages.slice(1).some((stage) => SEARCHES.has(filterOf(stage)))) return false;
+    // Sous set -e, grep en dernier étage arrêtait déjà le script ; derrière un autre filtre, il ne l'arrêtait pas.
+    if (errexit && !SEARCHES.has(filterOf(stages[stages.length - 1]!))) return true;
     if (afterKeyword(stages[0]!)[0] === '!') return true;
     let at = i;
     while (ends[at] !== '&&' && ends[at] !== '||' && closesGroup(text(at + 1))) at += 1;

@@ -4,7 +4,7 @@ import type { Plan } from '../plan/plan.js';
 import { previousDelivery } from './deliver-blocks.js';
 import { planOnlySince } from './deliver-ci.js';
 import type { DeliverConfig, DeliverCtx, DeliverDeps, GhRun } from './deliver.js';
-import type { PushedHead } from './deliver-verify.js';
+import type { HeadAbove } from './deliver-verify.js';
 
 /**
  * L1071 (maritime, 04-12) : `deliver --sha 299059c` refusé « AUCUN run CI » parce que GitHub ne construit que la tête d'un
@@ -70,17 +70,20 @@ export function productionHead(root: string): { ref: string; sha: string } | nul
 /**
  * L1201 (claude-code-codex L141, 17-12) : sur un hôte qui construit la tête poussée, le site ne sert jamais le sha d'un lot sous un commit
  * de plan. Rend de quoi lire la tête dont la version vaut celle de `sha` : elle en descend, et CHAQUE commit entre les deux ne touche que le
- * plan (`isPlanSideOnly`) ; null sinon. À relire à chaque essai, un push change la tête ; les commits d'une tête déjà vue ne sont pas relus.
+ * plan (`isPlanSideOnly`) ; sinon la même tête, refusée, avec le commit qui la refuse ; null sans tête au-dessus du sha, ou sans plan. À relire à chaque essai, un push change la tête ; les commits d'une tête déjà vue ne sont pas relus.
  * `plan` n'est appelé que devant une tête au-dessus du sha.
  */
-export function pushedHeadReader(root: string, config: DeliverConfig, plan: () => Plan | null, sha: string): () => PushedHead | null {
+export function pushedHeadReader(root: string, config: DeliverConfig, plan: () => Plan | null, sha: string): () => HeadAbove {
   if (!builtAtPush(config)) return () => null;
-  let seen: { sha: string; head: PushedHead | null } | null = null;
-  const judge = (up: { ref: string; sha: string }): PushedHead | null => {
+  let seen: { sha: string; head: HeadAbove } | null = null;
+  const judge = (up: { ref: string; sha: string }): HeadAbove => {
     if (up.sha === sha || !isAncestor(root, sha, up.sha)) return null;
     const loaded = plan();
-    const commits = loaded ? readCommits(root, { range: `${sha}..${up.sha}` }) : [];
-    return commits.length > 0 && commits.every((c) => isPlanSideOnly(c.sha, loaded!, root)) ? { ...up, above: commits.length } : null;
+    if (!loaded) return null;
+    const commits = readCommits(root, { range: `${sha}..${up.sha}` }).reverse(); // du plus ancien au plus récent
+    const other = commits.find((c) => !isPlanSideOnly(c.sha, loaded, root));
+    if (other) return { ...up, other: { sha: other.sha, subject: other.subject } };
+    return commits.length > 0 ? { ...up, above: commits.length } : null;
   };
   return () => {
     const up = productionHead(root);

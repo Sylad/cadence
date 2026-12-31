@@ -15,7 +15,7 @@ import { deliveredIds, deliveredLots } from './deliver-lots.js';
 import { type Blocks, previousDelivery, readBlocks } from './deliver-blocks.js';
 import { describeArticle, type ArticleRule } from './articles.js';
 import {
-  acceptedText, atHeadNote, codeText, deliveredLine, describeCheck, parseCheck, parseRetry, type PushedHead, readsVersion, relayOutput, retryCheck, retriedNote, retryOpts, retryText, TIMED_OUT, type Retried,
+  acceptedText, atHeadNote, codeText, deliveredLine, describeCheck, parseCheck, parseRetry, type HeadAbove, type PushedHead, readsVersion, relayOutput, retryCheck, retriedNote, retryOpts, retryText, TIMED_OUT, type Retried, waitFor,
 } from './deliver-verify.js';
 import { RafError, type Lot, type Plan } from '../plan/plan.js';
 import { appendDelivery, appendFailedDelivery, type FailClass, lockAlive, lockFault, lockPath, readLock, releaseLock, removeStaleLock, writeLock } from '../session/state.js';
@@ -303,8 +303,8 @@ export function realDeps(
 }
 
 /** La ligne qui dit, avant les vérifications, que la version de la tête poussée sera acceptée aussi (L1201) ; vide sinon. */
-function acceptedLines(ctx: DeliverCtx, sha: string, head: PushedHead | null): string[] {
-  return head && ctx.config.verify.some(readsVersion) ? [`  ${acceptedText(head, sha)}`] : [];
+function acceptedLines(ctx: DeliverCtx, sha: string, head: HeadAbove): string[] {
+  return head && 'above' in head && ctx.config.verify.some(readsVersion) ? [`  ${acceptedText(head, sha)}`] : [];
 }
 
 /** La simulation de `--dry-run` : ce que la livraison jouerait, sans rien exécuter. */
@@ -497,7 +497,7 @@ async function verifyAll(
   env: Record<string, string>,
   step: StepWriter,
 ): Promise<{ failed: { message: string; tail: string[] } | null; retried: Retried[]; passed: (PushedHead | null)[] }> {
-  const deadline = deps.now() + ctx.config.verifyTimeout * 1000;
+  const wait = waitFor(deps, ctx.config.verifyTimeout * 1000);
   const retried: Retried[] = [];
   const total = ctx.config.verify.length;
   const pushed = pushedHeadReader(ctx.root, ctx.config, () => ctx.plan, sha);
@@ -508,10 +508,10 @@ async function verifyAll(
     ctx.out(stamped(deps, `→ vérification ${i + 1}/${total} : ${label}`));
     const checkStart = deps.now();
     const onRetry = (n: number, why: string, waitMs: number) => ctx.out(stamped(deps, `  essai ${n} en échec : ${why} — nouvel essai dans ${Math.ceil(waitMs / 1000)} s`));
-    const run = { sha, env, until: deadline, attemptMs: () => deadline - deps.now(), pushed };
+    const run = { sha, env, wait, attemptMs: wait.left, pushed };
     const { reason, tries, exhausted, first, head } = await retryCheck(c, deps, run, { ...retryOpts(ctx.config), onRetry });
     step(`verification ${i + 1}/${total}`, checkStart, reason === null, { essais: tries });
-    const after = exhausted ? `${tries} essai${tries > 1 ? 's' : ''}` : `${ctx.config.verifyTimeout} s`;
+    const after = exhausted ? `${tries} essai${tries > 1 ? 's' : ''}` : `${wait.seconds()} s`;
     if (reason !== null) return { failed: { message: `vérification en échec après ${after} : ${label} — ${reason}`, tail: c.command !== undefined ? (deps.lastOutput?.() ?? []) : [] }, retried, passed };
     if (first !== null) retried.push({ which: `${i + 1}/${total}`, tries, first });
     passed.push(head);

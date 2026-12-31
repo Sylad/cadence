@@ -36,21 +36,35 @@ export interface PushedHead {
   above: number;
 }
 
+/** Une tête poussée au-dessus du sha dont la version n'est PAS acceptée : `other`, le plus ancien commit entre les deux qui n'est pas de plan seul. */
+interface RefusedHead {
+  sha: string;
+  ref: string;
+  other: { sha: string; subject: string };
+}
+
+/** Ce qu'on sait de la tête poussée : acceptée, refusée, ou null (pas de tête au-dessus du sha, ou rien pour en juger). */
+export type HeadAbove = PushedHead | RefusedHead | null;
+
 /** « tête poussée 7080faa (origin/main) ». */
-const headText = (h: PushedHead) => `tête poussée ${h.sha.slice(0, 7)} (${h.ref})`;
+const headText = (h: Pick<PushedHead, 'sha' | 'ref'>) => `tête poussée ${h.sha.slice(0, 7)} (${h.ref})`;
 
 /** Annonce faite avant les vérifications : la version de la tête sera acceptée aussi. */
 export const acceptedText = (h: PushedHead, sha: string) =>
   `${headText(h)}, ${h.above} commit${h.above > 1 ? 's' : ''} de plan seul au-dessus de ${sha.slice(0, 7)} : sa version est acceptée aussi`;
 
-/** Où une vérification a passé quand ce n'est pas au sha demandé. */
-export const seenAtHead = (h: PushedHead, sha: string) => `${headText(h)}, plan seul au-dessus de ${sha.slice(0, 7)}`;
+/** Avec quel sha une vérification a passé quand ce n'est pas celui demandé : une commande l'a reçu, rien ne dit qu'elle l'a lu. */
+export const seenAtHead = (h: PushedHead, sha: string) => `avec le sha de la ${headText(h)}, plan seul au-dessus de ${sha.slice(0, 7)}`;
 
-/** « — vérification 1/2 passée à la tête poussée … » à la fin de la ligne verte ; `passed` : la tête (null : le sha) de chaque vérification. */
+/** « — vérification 1/2 passée avec le sha de la tête poussée … » à la fin de la ligne verte ; `passed` : la tête (null : le sha) de chaque vérification. */
 export function atHeadNote(passed: (PushedHead | null)[], sha: string): string {
-  const notes = passed.flatMap((h, i) => (h ? [`vérification ${i + 1}/${passed.length} passée à la ${seenAtHead(h, sha)}`] : []));
+  const notes = passed.flatMap((h, i) => (h ? [`vérification ${i + 1}/${passed.length} passée ${seenAtHead(h, sha)}`] : []));
   return notes.length ? ` — ${notes.join(' ; ')}` : '';
 }
+
+/** Pourquoi la version de la tête poussée n'est pas cherchée. */
+const refusedText = (h: RefusedHead) =>
+  `la ${headText(h)} n'est pas acceptée : ${h.other.sha.slice(0, 7)} « ${h.other.subject} » n'est pas un commit de plan seul`;
 
 /** La vérification dépend-elle du sha ? Une commande le reçoit toujours ; une url seulement si elle cite ${SHA} ou ${SHORT}. */
 export const readsVersion = (c: VerifyCheck): boolean =>
@@ -154,16 +168,33 @@ async function tryUrl(c: VerifyCheck, deps: CheckDeps, sha: string, budgetMs: nu
   }
 }
 
+/**
+ * L'attente bornée des vérifications : `ms` en tout. Le temps passé en vain à la tête poussée est rendu (L1201), pour que le sha garde
+ * le délai qu'il aurait eu seul ; `ms` rendus au plus, l'attente ne dépasse donc jamais le double.
+ */
+export function waitFor(deps: Pick<CheckDeps, 'now'>, ms: number) {
+  const end = deps.now() + ms;
+  let given = 0;
+  return {
+    left: () => end + given - deps.now(),
+    giveBack: (spent: number): void => {
+      given = Math.min(ms, given + spent);
+    },
+    /** Sa durée en secondes, temps rendu compris. */
+    seconds: () => Math.round((ms + given) / 1000),
+  };
+}
+
 /** Ce qu'un essai reçoit : le sha substitué, les variables, l'échéance commune et le délai de chaque essai. */
 interface CheckRun {
   sha: string;
   env: Record<string, string>;
-  /** Échéance (horloge de `deps.now`) au-delà de laquelle on ne réessaie plus. */
-  until: number;
+  /** L'attente au bout de laquelle on ne réessaie plus. */
+  wait: ReturnType<typeof waitFor>;
   /** Délai de chaque essai, en millisecondes. */
   attemptMs: () => number;
-  /** La tête poussée dont la version est acceptée aussi, relue à chaque essai : un push pendant l'attente la change (L1201). */
-  pushed?: () => PushedHead | null;
+  /** La tête poussée au-dessus du sha, acceptée ou non, relue à chaque essai : un push pendant l'attente la change (L1201). */
+  pushed?: () => HeadAbove;
 }
 
 /** Comment une vérification est réessayée (L1072) : intervalle, nombre d'essais au plus, et l'essai en échec qu'on annonce. */
@@ -202,25 +233,28 @@ function tryAt(c: VerifyCheck, deps: CheckDeps, at: Pick<CheckRun, 'sha' | 'env'
 
 /**
  * Un essai d'une vérification. Avec une tête acceptée, elle est jouée à la tête (ce que l'hôte finit par servir), puis au sha :
- * la moitié du délai au plus pour la tête, pour qu'une commande qui attend elle-même sa version laisse au sha sa chance.
+ * chacune a le délai entier de l'essai, et le temps passé en vain à la tête est rendu à l'attente. Une tête refusée est nommée dans l'échec.
  */
 async function tryCheck(c: VerifyCheck, deps: CheckDeps, run: CheckRun): Promise<{ reason: string | null; head: PushedHead | null }> {
   const head = readsVersion(c) ? (run.pushed?.() ?? null) : null;
-  const budget = run.attemptMs();
-  if (!head) return { reason: await tryAt(c, deps, run, budget), head: null };
-  const end = deps.now() + budget;
+  if (!head || 'other' in head) {
+    const reason = await tryAt(c, deps, run, run.attemptMs());
+    return { reason: reason !== null && head ? `${reason} ; ${refusedText(head)}` : reason, head: null };
+  }
+  const start = deps.now();
   const env = { ...run.env, CADENCE_SHA: head.sha, CADENCE_SHORT: head.sha.slice(0, 7) };
-  const atHead = await tryAt(c, deps, { sha: head.sha, env }, Math.ceil(budget / 2));
+  const atHead = await tryAt(c, deps, { sha: head.sha, env }, run.attemptMs());
   if (atHead === null) return { reason: null, head };
-  const atSha = await tryAt(c, deps, run, Math.max(1, end - deps.now()));
+  run.wait.giveBack(deps.now() - start);
+  const atSha = await tryAt(c, deps, run, Math.max(1, run.attemptMs()));
   if (atSha === null) return { reason: null, head: null };
-  const where = `à la ${headText(head)}, plan seul au-dessus`;
+  const where = `avec le sha de la ${headText(head)}, plan seul au-dessus`;
   return { reason: atSha === atHead ? `${atSha}, de même ${where}` : `${atSha} ; ${where} : ${atHead}`, head: null };
 }
 
 /**
  * UNE boucle de réessai, pour deliver et pour `cadence verify` : essaie, puis réessaie toutes les `intervalMs`
- * tant que `run.until` n'est pas atteint ni le nombre d'essais `attempts` épuisé. Rend la dernière cause
+ * tant que l'attente `run.wait` n'est pas finie ni le nombre d'essais `attempts` épuisé. Rend la dernière cause
  * d'échec et le nombre d'essais, ou une cause null dès que l'effet est celui attendu.
  */
 export async function retryCheck(c: VerifyCheck, deps: CheckDeps, run: CheckRun, opts: RetryOpts = {}): Promise<CheckOutcome> {
@@ -232,7 +266,7 @@ export async function retryCheck(c: VerifyCheck, deps: CheckDeps, run: CheckRun,
     if (reason === null) return { reason, tries, exhausted: false, first, head };
     first ??= reason;
     if (tries >= max) return { reason, tries, exhausted: true, first, head };
-    const left = run.until - deps.now();
+    const left = run.wait.left();
     if (left <= 0) return { reason, tries, exhausted: false, first, head };
     // jamais au-delà du délai : une commande tuée « à l'échéance » peut rendre la main un rien avant elle
     const wait = Math.min(interval, left);

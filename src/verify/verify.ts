@@ -7,7 +7,7 @@ import { previousDelivery } from '../deliver/deliver-blocks.js';
 import { builtAtPush, productionHead } from '../deliver/deliver-tete.js';
 import { onTermination } from '../proc.js';
 import { announceDelivered, realDeps, type CheckDeps, type DeliveredCtx, type DeliverConfig, type VerifyCheck } from '../deliver/deliver.js';
-import { describeCheck, type PushedHead, relayOutput, retryCheck, retryOpts, seenAtHead, TIMED_OUT, type RetryOpts } from '../deliver/deliver-verify.js';
+import { describeCheck, type HeadAbove, relayOutput, retryCheck, retryOpts, seenAtHead, TIMED_OUT, type RetryOpts, waitFor } from '../deliver/deliver-verify.js';
 
 function killGroup(pgid: number, sig: NodeJS.Signals): void {
   try {
@@ -86,7 +86,7 @@ interface VerifyResult {
  * Rejoue des vérifications d'effet, TOUTES EN PARALLÈLE : chaque essai reçoit le budget entier
  * (`attemptMs`, tuée au-delà : « délai dépassé »), une vérification lente ne prend rien aux autres.
  * UNE passe par défaut ; avec `retryMs`, chacune est réessayée de son côté (toutes les POLL_VERIFY)
- * jusqu'à ce délai. `pushed` : la tête poussée dont la version est acceptée aussi (L1201). Durée totale bornée par retryMs + attemptMs. Résultats dans l'ordre des vérifications.
+ * jusqu'à ce délai. `pushed` : la tête poussée dont la version est acceptée aussi (L1201). Durée totale bornée par retryMs + attemptMs, le double quand la tête est cherchée en vain. Résultats dans l'ordre des vérifications.
  * Le code d'une vérification est celui de deliver (tryCheck/retryCheck) : aucune règle n'est dupliquée.
  */
 export async function replayChecks(
@@ -94,12 +94,11 @@ export async function replayChecks(
   deps: CheckDeps,
   sha: string,
   env: Record<string, string>,
-  opts: { retryMs: number; attemptMs: number; retry?: RetryOpts; pushed?: () => PushedHead | null },
+  opts: { retryMs: number; attemptMs: number; retry?: RetryOpts; pushed?: () => HeadAbove },
 ): Promise<VerifyResult[]> {
-  const until = deps.now() + opts.retryMs;
   return Promise.all(
     checks.map(async (c) => {
-      const { reason, head } = await retryCheck(c, deps, { sha, env, until, attemptMs: () => opts.attemptMs, pushed: opts.pushed }, opts.retry);
+      const { reason, head } = await retryCheck(c, deps, { sha, env, wait: waitFor(deps, opts.retryMs), attemptMs: () => opts.attemptMs, pushed: opts.pushed }, opts.retry);
       return { label: head ? `${describeCheck(c, head.sha)} (${seenAtHead(head, sha)})` : describeCheck(c, sha), reason };
     }),
   );
@@ -148,8 +147,8 @@ interface VerifyCtx {
   sha: string;
   /** Ligne d'information (commits non poussés), affichée avant les résultats. */
   note?: string | null;
-  /** La tête poussée dont la version est acceptée à la place de `sha` (pushedHeadReader) ; absente : `sha` seul. */
-  pushed?: () => PushedHead | null;
+  /** La tête poussée au-dessus de `sha`, acceptée ou refusée (pushedHeadReader) ; absente : `sha` seul. */
+  pushed?: () => HeadAbove;
   /** Secondes de réessai ; 0 = une seule passe. */
   retry: number;
   out: (line: string) => void;

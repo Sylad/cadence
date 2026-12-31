@@ -77,7 +77,7 @@ cadence deliver              # 0 delivered and verified · 1 a step failed · 2 
   has no `[class]`: it is read by its wording (the one `deliver` writes itself, see
   [perf](perf.md#delivery-quality-and-the-tour-header-l227)) and counts as « non classée » only when the wording is not recognised. The file is never rewritten.
 - Every command is killed when it exceeds its budget (CI, `deployTimeout`, what is
-  left of `verifyTimeout`) and reported as "délai dépassé". Killed means the
+  left of `verifyTimeout`, see [below](#a-host-that-builds-the-pushed-head-a-plan-only-head-counts-as-the-sha-l1201) for the time spent on a pushed head) and reported as "délai dépassé". Killed means the
   whole tree, followed while the command runs: every 200 ms cadence lists the
   command's descendants and remembers each process it has seen with its start
   time, so a process whose parent exits (re-parented to init — a background
@@ -198,17 +198,21 @@ before the checks (and by `--dry-run`), then on the green line:
 
 ```text
   tête poussée 7080faa (origin/main), 1 commit de plan seul au-dessus de f95b791 : sa version est acceptée aussi
-✓ livré et vérifié : f95b791 en 41 s — vérification 1/1 passée à la tête poussée 7080faa (origin/main), plan seul au-dessus de f95b791
+✓ livré et vérifié : f95b791 en 41 s — vérification 1/1 passée avec le sha de la tête poussée 7080faa (origin/main), plan seul au-dessus de f95b791
 ```
 
 - Each try checks the head first, then the sha: `${SHA}` / `${SHORT}` of a `url` check, `CADENCE_SHA` / `CADENCE_SHORT` of a
-  `command` check, which can therefore run twice per try. The head gets at most half of the time limit of the try. A `url` check
-  that cites neither variable runs once.
+  `command` check, which can therefore run twice per try (a command that ignores them passes with the head's sha: the green line
+  says which sha it was given, not that it read it). A `url` check that cites neither variable runs once.
+- The head and the sha each get the whole time limit of the try. The time spent on a head that did not pass is added back to
+  `verifyTimeout`, at most `verifyTimeout` in all: the checks last at most twice as long, and the failure gives the real duration.
 - The head is read again at each try, from the tracked upstream as last fetched or pushed (no network): a plan commit pushed
-  during the wait is accepted, a commit that touches anything else ends the acceptance. A merge commit counts as anything else.
+  during the wait is accepted, a commit that touches anything else ends the acceptance, and the failure names
+  it: `la tête poussée 7080faa (origin/main) n'est pas acceptée : 7080faa « feat(L142): suite » n'est pas un commit de plan seul`.
+  A merge commit or an empty one counts as anything else.
 - Nothing changes with a CI, `deploy` or `script`, without a plan, or when the current branch does not track the production
   branch (same rule as « Which sha is expected » below). The delivery log keeps the sha you asked for.
-- A failure names both versions looked for. `cadence deliver --constat` and `cadence verify --sha` follow the same rule.
+- With an accepted head, a failure names both versions looked for. `cadence deliver --constat` and `cadence verify --sha` follow the same rule.
 
 Tested by `test/deliver-tete-plan-seul-l1201.test.ts`.
 
@@ -410,7 +414,8 @@ constat that cannot be made is not a delivery):
 - the sha is pushed (on a remote branch), no delivery is running (live lock), and it is not older than the last green
   delivery (an ancestor of it: already covered, exit 2); the same sha as the last green delivery, with no red one after
   it, writes nothing (exit 0);
-- `deliver.verify`, when declared, runs once with `CADENCE_SHA` set to the sha observed; a red check is exit 1.
+- `deliver.verify`, when declared, runs once with `CADENCE_SHA` set to the sha observed (first to the pushed head's when only plan commits
+  separate them on a host that builds it, [L1201](#a-host-that-builds-the-pushed-head-a-plan-only-head-counts-as-the-sha-l1201)); a red check is exit 1.
 
 Then one `day sha [block]` line joins `deliveries.log`, exactly like a green delivery: the lots cited since the
 previous delivery (with `--block`, the previous line that counts for that block, and only its lots) are announced and
@@ -486,10 +491,10 @@ effect". `session start` uses the same rule. `--sha` always wins; on such a host
 the version of a pushed head that only plan commits separate from that sha is accepted too (L1201).
 
 Time limits differ from deliver's. `verify` runs all the checks **in parallel**,
-each try with the whole 120 s limit, shared by the head and the sha when both are looked for (L1201) (a `url` request gives up after 20 s; a slow
+each try with the whole 120 s limit, once for the head and once for the sha when both are looked for (L1201) (a `url` request gives up after 20 s; a slow
 check is killed at its limit, "délai dépassé", and takes nothing from the others); results are printed in the order
 of `cadence.yaml`. Retries repeat every `verifyInterval` (10 s by default, at most `verifyAttempts` tries) up to `--retry`
-seconds for each check on its own, so a run lasts at most `--retry` + 120 s.
+seconds for each check on its own, so a run lasts at most `--retry` + 120 s, twice that when a pushed head is looked for in vain (L1201).
 deliver, by contrast, runs its checks one after the other, retries each until
 `verifyTimeout` (300 s by default) is spent, and stops at the first check that
 never turns green. The check code is deliver's own (`url` / `status` /

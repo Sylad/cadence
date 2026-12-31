@@ -7,7 +7,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 import { onTermination } from '../proc.js';
-import { causeVenvMortes, declarePython, scriptVenvMortes } from './remote-venv.js';
+import { causeVenvMortes, declarePython, fichiersCites, scriptVenvMortes } from './remote-venv.js';
 import { git, gitFailure, ignoredDeps, isCopiedDep } from './worktree.js';
 import type { VeilleHorloge } from '../../scripts/horloge-machine.mjs';
 import { veilleHote } from './remote-horloge.js';
@@ -38,13 +38,17 @@ export const isSha = (s: string): boolean => /^[0-9a-f]{4,64}$/i.test(s);
  */
 export const shq = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
 
-/** Le contenu du fichier `f` au sha ; un lien symbolique suivi rend le fichier qu'il vise, ou son propre texte s'il mène hors du dépôt (ou nulle part). */
-function contenuAuSha(repo: string, sha: string, f: string): Buffer {
+/** Le fichier `f` au sha, liens symboliques suivis ; null quand le sha ne l'a pas, ou quand le lien mène hors du dépôt (ou nulle part). */
+function blobAuSha(repo: string, sha: string, f: string): Buffer | null {
   const { stdout } = gitSpawnSync(['cat-file', '--batch', '--follow-symlinks'], { cwd: repo, maxBuffer: 1 << 28, input: `${sha}:${f}\n` });
   const fin = stdout.indexOf('\n');
   const taille = / blob (\d+)$/.exec(stdout.subarray(0, fin).toString())?.[1];
-  return taille ? stdout.subarray(fin + 1, fin + 1 + Number(taille)) : gitSpawnSync(['show', `${sha}:${f}`], { cwd: repo, maxBuffer: 1 << 28 }).stdout;
+  return taille ? stdout.subarray(fin + 1, fin + 1 + Number(taille)) : null;
 }
+
+/** Le contenu du fichier `f` au sha ; un lien qui mène hors du dépôt (ou nulle part) rend son propre texte. */
+const contenuAuSha = (repo: string, sha: string, f: string): Buffer =>
+  blobAuSha(repo, sha, f) ?? gitSpawnSync(['show', `${sha}:${f}`], { cwd: repo, maxBuffer: 1 << 28 }).stdout;
 
 /** Le même contenu lu sur le disque, sous `dir` ; null si le fichier manque. */
 function contenuDuDisque(dir: string, f: string): Buffer | null {
@@ -57,14 +61,14 @@ function contenuDuDisque(dir: string, f: string): Buffer | null {
 const estLockfile = (f: string): boolean => LOCKFILES.includes(basename(f));
 
 /**
- * Empreinte des lockfiles et des fichiers de dépendances Python du sha (R3, R18), et de la commande `install` qui les installe (L1351) ; null quand
- * le sha n'a aucun de ces fichiers (pas de cache). `files` : leurs chemins dans le dépôt, triés.
+ * Empreinte des lockfiles et des fichiers de dépendances Python du sha (R3, R18), des fichiers que ceux-ci ou `install` citent, et de la commande
+ * `install` qui les installe (L1351) ; null quand le sha n'a aucun de ces fichiers (pas de cache). `files` : leurs chemins dans le dépôt, triés.
  */
 export function lockfileFingerprint(repo: string, sha: string, install?: string): { fp: string; files: string[] } | null {
-  const files = git(repo, 'ls-tree', '-r', '--name-only', '-z', sha)
-    .split('\0')
-    .filter((f) => f && (estLockfile(f) || declarePython(f)) && !f.split('/').includes('node_modules'))
-    .sort();
+  const suivis = git(repo, 'ls-tree', '-r', '--name-only', '-z', sha).split('\0').filter(Boolean);
+  const declares = suivis.filter((f) => (estLockfile(f) || declarePython(f)) && !f.split('/').includes('node_modules'));
+  const lire = (f: string): string | null => blobAuSha(repo, sha, f)?.toString() ?? (suivis.includes(f) ? '' : null);
+  const files = [...new Set([...declares, ...fichiersCites(declares.filter(declarePython), install, lire)])].sort();
   if (!files.length) return null;
   const h = createHash('sha256');
   for (const f of files) {

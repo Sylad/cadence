@@ -132,7 +132,10 @@ Start-ScheduledTask -TaskName Keep-WSL-alive
 The key is the sha256 of the lockfiles and of the Python dependency files of the sha, at any level of the repository, and of the `gate.install` command (L1351).
 Lockfiles: `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`,
 `yarn.lock`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `Cargo.lock`, `go.sum`. Python files: `pyproject.toml`, `setup.py`, `setup.cfg`, `Pipfile`, `pdm.lock`, `pylock.toml`, `environment.yml`, `.python-version`,
-`requirements*` and `constraints*` in `.txt`, `.in` or `.lock` under their usual names (`dev-requirements.txt`, `requirements/base.txt`). A change to one of them, or to `gate.install`, fills a new cache. None of these files at the sha: no cache, the gate
+`requirements*` and `constraints*` in `.txt`, `.in` or `.lock` under their usual names (`dev-requirements.txt`, `requirements/base.txt`, `constraints/base.txt`).
+The files they cite count too, whatever their name, followed from file to file: `-r` / `-c` (`--requirement` / `--constraint`) of a list, of `environment.yml` or of the `gate.install` command, and the `.txt`, `.in` or `.lock` files of a setuptools `file:` in `setup.cfg` or
+`pyproject.toml`. A cited path is relative to the file that cites it, to the repository root for the command. Not followed: what a script launched by `gate.install` reads, a path written with a variable (`${DIR}/x.txt`), a file outside the repository.
+A change to one of these files, or to `gate.install`, fills a new cache. None of these files at the sha: no cache, the gate
 plays without prepared dependencies, and says that a declared `gate.install` was not played; the same when there are only Python files and no `gate.install`.
 A known fingerprint is reused without installing; the worktree receives a **copy** of the cache, never a link. An absent cache is filled once:
 

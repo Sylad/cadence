@@ -134,7 +134,7 @@ describe('L1351 — le cache de la porte distante suit gate.install et les dépe
   });
 
   it('R18 — les noms couverts, et leurs voisins qui ne le sont pas', () => {
-    const oui = ['.python-version', 'Pipfile', 'Requirements.txt', 'environment.yml', 'pdm.lock', 'pylock.toml', 'requirements-dev.lock', 'requirements/dev/base.txt', 'requirements3.txt', 'api/pyproject.toml', 'constraints.txt', 'dev-requirements.txt', 'requirements-dev.txt', 'requirements.in', 'requirements.txt', 'requirements/base.txt', 'requirements_dev.txt', 'setup.cfg', 'setup.py'];
+    const oui = ['.python-version', 'Pipfile', 'Requirements.txt', 'environment.yml', 'pdm.lock', 'pylock.toml', 'requirements-dev.lock', 'requirements/dev/base.txt', 'requirements3.txt', 'api/pyproject.toml', 'constraints.txt', 'constraints/base.txt', 'dev-requirements.txt', 'requirements-dev.txt', 'requirements.in', 'requirements.txt', 'requirements/base.txt', 'requirements_dev.txt', 'setup.cfg', 'setup.py'];
     const non = ['docs/requirements.md', 'outils/requirements', 'src/requirements.py', 'pyproject.toml.bak', 'mesrequirements.txt', 'notes.txt', 'front/node_modules/x/pyproject.toml'];
     const p = project(Object.fromEntries(oui.map((f) => [f, 'x\n'])));
     for (const f of non) {
@@ -152,6 +152,67 @@ describe('L1351 — le cache de la porte distante suit gate.install et les dépe
     writeFileSync(join(p.repo, 'requirements.txt'), 'black\n');
     const r = await gate(p);
     expect(r.text).toContain('cache de dépendances impossible sur machine (gate.install absent et requirements.txt local différent de celui du sha : dépendances locales non copiées) — repli sur la porte locale');
+  });
+});
+
+describe('L1351 — l\'empreinte suit les listes qu\'un fichier de dépendances ou gate.install cite', () => {
+  /** La liste citée change seule : l'installation est rejouée. */
+  async function rejouee(p: Proj, install: string, liste: string): Promise<void> {
+    await gate(p, install, 'true');
+    expect((await gate(p, install, 'true')).first).toContain('cache utilisé');
+    write(p, { [liste]: 'pytest==8.3.0\n' });
+    expect((await gate(p, install, 'true')).first).toContain('cache rempli par gate.install');
+    expect(installs(p)).toBe(2);
+  }
+  const PIN = 'pytest==8.0.0\n';
+
+  it('R3 — requirements.txt cite -c constraints/base.txt, seule la version imposée change : installation rejouée', async () => {
+    const p = project({ ...LOCK, 'requirements.txt': '-c constraints/base.txt\npytest\n', 'constraints/base.txt': PIN });
+    await rejouee(p, INSTALL(p), 'constraints/base.txt');
+  });
+
+  it('R3 — gate.install cite une liste au nom libre, sans aucun autre fichier de dépendances : jouée, et rejouée quand la liste change', async () => {
+    const p = project({ 'outils/prod.pins': PIN });
+    await rejouee(p, INSTALL(p, ' && true -r outils/prod.pins'), 'outils/prod.pins');
+  });
+
+  it('R18 — toutes les formes de citation, de proche en proche, relatives au fichier qui cite', () => {
+    const cites = {
+      'requirements.txt': '-r deps/a.pins\n-rdeps/b.pins\n--requirement=deps/c.pins\n--requirement deps/d.pins\n-c "deps/e.pins"\n--constraint=deps/f.pins  # pourquoi\n-r \\\ndeps/coupee.pins\n-r "deps/ma liste.pins"\n',
+      'deps/a.pins': '-c ../pins/g.pins\n-r a.pins\n',
+      'environment.yml': 'dependencies:\n  - pip:\n    - -r conda/pip.pins\n',
+      'api/setup.cfg': '[options]\ninstall_requires = file: reqs/h.txt, reqs/i.txt\n',
+      'front/pyproject.toml': '[tool.setuptools.dynamic]\ndependencies = { file = ["j.txt",\n  "k.in"] }\n',
+    };
+    const listes = ['deps/b.pins', 'deps/c.pins', 'deps/d.pins', 'deps/e.pins', 'deps/f.pins', 'deps/coupee.pins', 'pins/g.pins', 'conda/pip.pins', 'api/reqs/h.txt', 'api/reqs/i.txt', 'front/j.txt', 'front/k.in', 'outils/x.pins', 'outils/y.pins', 'outils/z.pins', 'deps/ma liste.pins'];
+    const p = project({ ...cites, ...Object.fromEntries(listes.map((f) => [f, PIN])) });
+    const install = 'pip install -r outils/x.pins -c \'outils/y.pins\' && cp -r outils /tmp/copie && bash -c "pip install -r outils/z.pins"';
+    expect(lockfileFingerprint(p.repo, 'HEAD', install)!.files).toEqual([...Object.keys(cites), ...listes].sort());
+  });
+
+  it('R18 — voisins non suivis : commentaire, adresse, chemin hors dépôt ou absent, option de pytest, readme', () => {
+    const declares = {
+      'requirements.txt': '# -r non/commente.pins\n-r https://example.com/x.txt\n-r /etc/hosts\n-r ../dehors.txt\n-r absente.txt\npytest  # -r non/commente.pins\n',
+      'pyproject.toml': '[project]\nreadme = { file = "README.md" }\n[tool.pytest.ini_options]\naddopts = "-c pytest.ini"\n',
+    };
+    const p = project({ ...declares, 'non/commente.pins': PIN, 'README.md': 'x\n', 'pytest.ini': '[pytest]\n', 'etc/hosts': 'x\n' });
+    expect(lockfileFingerprint(p.repo, 'HEAD', 'npm ci')!.files).toEqual(Object.keys(declares).sort());
+  });
+
+  it('R18 — liste citée à travers un dossier lien symbolique, ou elle-même un lien hors du dépôt : couverte', async () => {
+    const p = project({ 'vendor/base.pins': PIN, 'requirements.txt': '-r partage/base.pins\n-r dehors.pins\n' });
+    symlinkSync('vendor', join(p.repo, 'partage'));
+    symlinkSync(join(tempDir(), 'ailleurs'), join(p.repo, 'dehors.pins'));
+    write(p, {});
+    expect(lockfileFingerprint(p.repo, 'HEAD')!.files).toEqual(['dehors.pins', 'partage/base.pins', 'requirements.txt']);
+    await rejouee(p, INSTALL(p), 'vendor/base.pins');
+  });
+
+  it('copie : une liste citée modifiée en local, la copie est refusée et la cause la nomme', async () => {
+    const p = project({ ...LOCK, 'requirements.txt': '-r deps/a.pins\n', 'deps/a.pins': PIN });
+    venv(p);
+    writeFileSync(join(p.repo, 'deps/a.pins'), 'pytest==8.3.0\n');
+    expect((await gate(p)).text).toContain('gate.install absent et deps/a.pins local différent de celui du sha : dépendances locales non copiées');
   });
 });
 

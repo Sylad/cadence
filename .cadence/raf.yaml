@@ -8898,6 +8898,7 @@ lots:
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1322.md" }
+      - { date: 2026-12-31, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : une citation dont les lettres seules font 12 caractères (« git commit --allow-empty ») se compare encore sans ses signes et refuse « --allow-empty-message », comme sur main depuis L1322 ; faut-il la passer aussi à l'égalité de mots entiers ? Recommandation : oui, dans un lot à part avec mesure sur les contrats commités, car une recopie qui ne change qu'une virgule ne serait alors plus vue." }
   - id: L1335
     title: "Lot à part de l'arbitrage de L1325 (.cadence/revues/cadence-L1325.md) : reprendre les 3 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
     status: todo

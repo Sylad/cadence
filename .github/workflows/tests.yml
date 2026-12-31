@@ -132,8 +132,8 @@ jobs:
       # publish.yml enverrait (liste des fichiers de `files`, archive, métadonnées) sans rejouer prepublishOnly (typecheck, cliquet
       # et suite, déjà joués ci-dessus) : --ignore-scripts. dist/ et v2/dist/ sont ceux que `npm ci` a construits (prepare).
       # Jusqu'à L834 la suite était rejouée ici, dans le cycle de `npm publish` (L224, diagnostic d'un run rouge de publish.yml) :
-      # ce rejeu reste fait avant chaque version par `cadence release` (prepublishOnly en clone neuf, puis npm pack et fumée du
-      # paquet installé), et par publish.yml seulement quand la CI n'est pas verte sur le même code (L1305, docs/releasing.md).
+      # avant chaque version, `cadence release` joue en clone neuf npm ci, npm pack et la fumée du paquet installé ; la suite n'y est rejouée, comme par
+      # publish.yml, que si ce workflow n'est pas vert sur le même code (L1305, L1354, docs/releasing.md).
       # Un commit hors release porte une version déjà publiée : npm refuse alors le dry-run par « You cannot publish over the previously
       # published versions ». Ce seul refus, lu sur une ligne d'erreur de npm comme dans publish.yml, est toléré ; tout autre échec reste rouge.
       - name: Paquet sous npm publish --dry-run

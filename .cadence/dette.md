@@ -26,3 +26,6 @@ Règle (Sylvain, « ok reco », 12-12 21 h 04, D-66) : un défaut hors périmèt
 ## Évals d un lot (17-12, Codex seul, 1 preuve vraie rejouée)
 - src/lot-evals.ts:229 : après un verdict vert, des documents couverts déplacés hors de leur dossier → git ne liste que les destinations, le cas de rejeu est dispensé à tort.
 - Hors usage courant (déplacer des documents couverts après un verdict vert). Preuve : ~/projects/developpeur/tmp/patchs/rejeu-codex-17-12.md (cadence / L1206).
+
+### Pièce donnée en dossier : lien d'image entre deux sous-dossiers voisins cassé dans la copie (L1307)
+scripts/reponse-revue.mjs, copierPieces : un dossier sans fichier à sa racine, `revues/revue.md` qui montre `../captures/vue.png`, est copié en `1/vue.png` et `2/revue.md`. Preuve Codex rejouée le 31-12 (figures lues : 1 avant copie, 0 après). Le moteur ne joint que des fichiers, jamais un dossier : sans usage aujourd'hui.

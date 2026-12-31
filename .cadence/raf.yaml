@@ -9231,6 +9231,13 @@ lots:
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1280.md" }
+  - id: L1367
+    title: "release : ne plus rejouer la suite entière sur le poste quand la CI de main est verte ; avant le tag, seulement les tests que les fichiers de version peuvent changer"
+    status: todo
+    estimate: 0.5
+    created: 2026-12-31
+    notes:
+      - { date: 2026-12-31, text: "D-160 (Sylvain, 31-12). Fait : la même suite est jouée 4 fois par version : porte, CI de main, rejeu local (12 min), CI du tag avant npm. Le 31-12, un délai de 30 s dépassé dans le rejeu local a refusé une version verte sur GitHub. Critères : 1) CI de main verte sur HEAD : le rejeu local joue les étapes hors suite, plus les seuls tests qui lisent un fichier de version ou le dernier tag, en moins de 2 min mesurées ; 2) CI de main absente ou rouge : comportement actuel ; 3) les 4 pannes vécues citées en tête de src/release/release-ci.ts restent arrêtées avant le tag ou par la CI de main, un essai par panne ; 4) la CI du tag garde sa suite avant npm ; 5) docs/releasing.md à jour. fichiers : src/release/release-ci.ts, src/release/release-ci-verdict.ts, test/release-ci.test.ts, docs/releasing.md" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

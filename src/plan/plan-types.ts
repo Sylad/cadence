@@ -48,6 +48,8 @@ export interface Task {
   status: Status;
   /** L1329 : sous-tâche d'un plan tenu par un autre outil, à un état déclaré intégré (`Lot.integrated`) : cet état d'origine. */
   integratedState?: string;
+  /** L1329 : sous-tâche d'un plan tenu par un autre outil, close un jour après son lot : une suite, pas de ce que le lot a clos. */
+  closedAfterLot?: boolean;
 }
 
 export interface Lot {

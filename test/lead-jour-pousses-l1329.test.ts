@@ -87,3 +87,52 @@ describe('L1329 — un lot clos hier et poussé aujourd’hui est poussé aujour
     expect(jourDuProjet(d.dir, '2026-12-31').pousses).toEqual(['L2']);
   });
 });
+
+// relecture : maritime poussait Q4/porte-memoire et SEC-D32/serveur-dev, ouverts, et leurs parents Q4 (clos le 03-10) et SEC-D32 (le 26-11) comptaient
+// comme poussés le 31-12. Un plan tenu par un autre outil replie ses sous-lots (`parent:`) en sous-tâches, chacune avec son état et sa date.
+describe('L1329 — un commit d’une sous-tâche n’est pas la poussée de son lot', () => {
+  const sous = (code: string, etat: string, livre = '', parent = '') =>
+    `  - { code: ${code}, titre: T, etat: ${etat}${livre ? `, livre_le: '${livre}T10:00:00'` : ''}${parent ? `, parent: ${parent}` : ''} }\n`;
+  const maritime = () => {
+    const d = depot('');
+    writeFileSync(join(d.dir, 'cadence.yaml'), 'plan:\n  path: taches.yaml\n  lots: taches\n'
+      + '  fields: { id: code, title: titre, status: etat, finished: livre_le, parent: parent }\n  statuses: { todo: prevu, doing: teste, done: deploye }\n');
+    writeFileSync(join(d.dir, 'taches.yaml'), 'taches:\n'
+      + sous('Q4', 'deploye', '2026-10-03') + sous('Q4/porte-memoire', 'teste', '', 'Q4')
+      + sous('SEC-D32', 'deploye', '2026-11-26') + sous('SEC-D32/serveur-dev', 'deploye', '2026-12-31', 'SEC-D32')
+      + sous('Q-AIS1', 'deploye', '2026-12-31') + sous('Q-AIS1/legende', 'deploye', '2026-12-31', 'Q-AIS1') + sous('Q-AIS1/suite', 'teste', '', 'Q-AIS1'));
+    d.travail('chore: début', '2026-12-29T10:00:00');
+    d.pousse('2026-12-29T10:00:00');
+    return d;
+  };
+  const compte = (d: ReturnType<typeof maritime>) => { const j = jourDuProjet(d.dir, '2026-12-31'); return [j.pousses, j.aPousser]; };
+
+  it('vécu : la sous-tâche ouverte, ou close après son lot, ne le fait pas compter ; close avec lui, elle le fait compter', () => {
+    const d = maritime();
+    d.travail('feat(Q4/porte-memoire): encore ouverte', '2026-12-31T08:00:00');
+    d.travail('feat(SEC-D32/serveur-dev): suite d’un lot clos en novembre', '2026-12-31T08:00:00');
+    d.travail('feat(Q-AIS1/legende): le travail du lot', '2026-12-31T08:00:00');
+    d.pousse('2026-12-31T09:00:00');
+    expect(compte(d)).toEqual([['Q-AIS1'], []]);
+  });
+
+  it('en attente de push, même règle pour la sous-tâche ouverte : ni son lot annoncé, ni le travail poussé du lot retenu', () => {
+    const d = maritime();
+    d.travail('feat(Q-AIS1): le travail', '2026-12-31T08:00:00');
+    d.pousse('2026-12-31T09:00:00');
+    d.travail('feat(Q-AIS1/suite): encore ouverte', '2026-12-31T10:00:00');
+    d.travail('feat(Q4/porte-memoire): encore ouverte', '2026-12-31T10:00:00');
+    expect(compte(d)).toEqual([['Q-AIS1'], []]);
+    d.travail('fix(SEC-D32/serveur-dev): close, pas poussée', '2026-12-31T11:00:00');
+    expect(compte(d)).toEqual([['Q-AIS1'], ['SEC-D32']]);
+  });
+
+  it('sans reflog, les clos du jour suivent la même règle', () => {
+    const d = maritime();
+    git(d.dir, '2026-12-01T08:00:00', 'config', 'core.logAllRefUpdates', 'false');
+    git(d.dir, '2026-12-01T08:00:00', 'reflog', 'expire', '--expire=all', '--all');
+    d.travail('feat(Q-AIS1/suite): encore ouverte', '2026-12-31T08:00:00');
+    d.pousse('2026-12-31T09:00:00');
+    expect(compte(d)).toEqual([[], []]);
+  });
+});

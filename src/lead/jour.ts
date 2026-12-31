@@ -51,10 +51,22 @@ export interface CompteurJour {
 /** Un commit d'entretien du plan (« plan: L3 clos ») ou du registre n'est le travail d'aucun lot : il ne dit ni poussé ni à pousser. */
 const ENTRETIEN = /^(?:plan|registre)!?(?:\s*\([^)]*\))?\s*:/i;
 
-/** Les lots qu'un commit de travail cite (même règle que `raf commits`, link.ts) ; aucun pour un commit d'entretien. */
-function lotsCites(c: Commit, refsOf: (text: string) => Ref[]): Set<string> {
+/** Les lots qu'un commit de travail cite (même règle que `raf commits`, link.ts) ; aucun pour un commit d'entretien. `duLot` écarte des références. */
+function lotsCites(c: Commit, refsOf: (text: string) => Ref[], duLot: (r: Ref) => boolean): Set<string> {
   if (ENTRETIEN.test(c.subject)) return new Set();
-  return new Set(subjectRefs(c.subject, refsOf).refs.map((r) => r.lot));
+  return new Set(subjectRefs(c.subject, refsOf).refs.filter(duLot).map((r) => r.lot));
+}
+
+/**
+ * L1329 : ce qu'une référence de sous-tâche dit de son lot. `close` : une sous-tâche ouverte n'est pas le travail d'un lot clos (maritime
+ * Q4/porte-memoire). `avecLeLot`, pour « poussés » : ni close après lui non plus — la suite d'un lot déjà clos ne le pousse pas une seconde fois
+ * (SEC-D32/serveur-dev, close le 31-12, lot clos le 26-11). Une référence sans sous-tâche, ou à une sous-tâche absente du plan, désigne le lot.
+ */
+function sousTaches(lots: Lot[]): { close: (r: Ref) => boolean; avecLeLot: (r: Ref) => boolean } {
+  const lotDe = new Map(lots.map((l) => [l.id, l]));
+  const tacheDe = (r: Ref) => (r.task === undefined ? undefined : lotDe.get(r.lot)?.tasks.find((t) => t.id === r.task));
+  const close = (r: Ref) => { const t = tacheDe(r); return !t || !isOpen(t.status); };
+  return { close, avecLeLot: (r: Ref) => close(r) && !tacheDe(r)?.closedAfterLot };
 }
 
 /**
@@ -112,17 +124,19 @@ export function jourDuProjet(dir: string, today: Day, projet = basename(dir)): J
   const b = branches(root);
   if (!b) return out;
   out.distant = b.distant;
-  const citesPar = (commits: Commit[]) => {
+  const citesPar = (commits: Commit[], duLot: (r: Ref) => boolean) => {
     const s = new Set<string>();
-    for (const c of commits) for (const id of lotsCites(c, refsOf)) s.add(id);
+    for (const c of commits) for (const id of lotsCites(c, refsOf, duLot)) s.add(id);
     return s;
   };
   // en attente : sur la branche locale, pas sur le distant (plage entière, bornée par l'écart) ; poussés : arrivés aujourd'hui sur le distant, à défaut
   // de reflog les clos du jour qui y sont, dans la fenêtre
-  const enAttente = citesPar(readCommits(root, { range: `refs/remotes/${b.distant}..${b.locale}` }));
-  const surDistant = citesPar(readCommits(root, { range: `refs/remotes/${b.distant}`, since: `${FENETRE_POUSSES_JOURS} days ago` }));
+  const { close, avecLeLot } = sousTaches(lots);
+  const enAttente = citesPar(readCommits(root, { range: `refs/remotes/${b.distant}..${b.locale}` }), close);
+  const surDistant = citesPar(readCommits(root, { range: `refs/remotes/${b.distant}`, since: `${FENETRE_POUSSES_JOURS} days ago` }), avecLeLot);
   out.aPousser = compte.filter((l) => l.status === 'done' && !nonConforme(l.review) && !nonConforme(l.ux) && enAttente.has(l.id)).map((l) => l.id);
-  const arrivees = arriveesDuJour(root, b.distant, today), arrives = arrivees === null ? null : citesPar(readCommits(root, { range: arrivees }));
+  const arrivees = arriveesDuJour(root, b.distant, today);
+  const arrives = arrivees === null ? null : citesPar(readCommits(root, { range: arrivees }), avecLeLot);
   const estArrive = (l: Lot) => (arrives ? arrives.has(l.id) : l.finished === today && surDistant.has(l.id));
   out.pousses = compte.filter((l) => l.status === 'done' && !enAttente.has(l.id) && estArrive(l)).map((l) => l.id);
   return out;

@@ -8905,7 +8905,7 @@ lots:
     finished: 2026-12-31
   - id: L1329
     title: "Écrans de suivi fidèles (D-143) : la salle, la bande et /hud disent ce que fait le moteur, sans chiffres qui se contredisent"
-    status: todo
+    status: done
     estimate: 0.4
     visible: true
     screen: component
@@ -8915,6 +8915,9 @@ lots:
       - { date: 2026-12-31, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : la fiche cite .cadence/moteur-places.json, qu'aucun code du dépôt ne lit ; la bande lit donc .cadence/places-releve.tsv, comme la salle. Garder cette source ? Recommandation : oui. Et maritime doit déclarer « integratedStatuses: [teste] » dans son plan pour que C1 vaille par le plan seul : recommandation, l'ajouter dès la publication de cette version." }
       - { date: 2026-12-31, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : la fiche cite .cadence/moteur-places.json, qu'aucun code du dépôt ne lit ; la relecture y a vu le dernier lancement de chaque machine, pas ses places. La bande lit donc .cadence/places-releve.tsv, comme la salle. Garder cette source ? Recommandation : oui. Et maritime doit déclarer « integratedStatuses: [teste] » dans la clé plan: de son cadence.yaml pour que la salle range par le plan ; sans cela, seule la ligne INTÉGRÉ du journal le fait. Recommandation : l'ajouter dès la publication de cette version." }
       - { date: 2026-12-31, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : la fiche cite .cadence/moteur-places.json, qu'aucun code du dépôt ne lit ; la relecture y a vu le dernier lancement de chaque machine, pas ses places. La bande lit donc .cadence/places-releve.tsv, comme la salle. Garder cette source ? Recommandation : oui. Et maritime doit déclarer « integratedStatuses: [teste] » dans la clé plan: de son cadence.yaml pour que la salle range par le plan ; sans cela, seule la ligne INTÉGRÉ du journal le fait. Recommandation : l'ajouter dès la publication de cette version." }
+    review: { date: 2026-12-31, verdict: "conforme : revue auto 5e044e6d1b203c8ceae1663e6196c50991945841 (.cadence/revues/cadence-L1329.md), reporté sur main fad4bc1c1", commit: fad4bc1c1a8dfd14a34681fb0277b4757efd057b, time: "15:29", instant: "2026-12-31T14:29:59.451Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1330
     title: "Lot à part de l'arbitrage de L1308 (.cadence/revues/cadence-L1308.md) : reprendre les 4 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
     status: done
@@ -9073,6 +9076,13 @@ lots:
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "Vécu 31-12 13 h 43 : après ajout de porte.gate.install dans cadence.yaml, la porte de maritime a dit « cache utilisé (empreinte a8edeb34) » et n'a jamais joué l'installation, 2e porte rouge pour rien. Critère : l'empreinte couvre aussi la commande porte.gate.install et les fichiers de dépendances Python ; un cache rempli par copie n'est jamais réutilisé quand gate.install est déclaré. src/porte/remote-gate.ts:333-436" }
+  - id: L1352
+    title: "Lot à part de l'arbitrage de L1334 (.cadence/decisions/cadence-L1334.txt) : une citation dont les lettres seules font 12 caractères (« git commit --allow-empty ») se compare encore sans ses signes et refuse « --allow-empty-message », comme sur main depuis L1322 ; faut-il la passer aussi à l'éga"
+    status: todo
+    estimate: 0.3
+    created: 2026-12-31
+    notes:
+      - { date: 2026-12-31, text: "une citation dont les lettres seules font 12 caractères (« git commit --allow-empty ») se compare encore sans ses signes et refuse « --allow-empty-message », comme sur main depuis L1322 ; faut-il la passer aussi à l'égalité de mots entiers ? Recommandation : oui, dans un lot à part avec mesure sur les contrats commités, car une recopie qui ne change qu'une virgule ne serait alors plus vue." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

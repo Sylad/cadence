@@ -8,6 +8,7 @@ import { optionsLancement } from '../../scripts/options-run.mjs';
 import type { Etat } from '../src/run/run.js';
 import { empreinteSpec, piecesSpec, resultatDe } from '../../scripts/spec-prete.mjs';
 import { commite, depot, etats, fauxClaude, git } from './run-outils.js';
+import { dossierTemp } from './temp.js';
 
 // L1327, critères 6 et 7 : cadence run d'un lot visible sans spec prête s'arrête avant toute écriture. Données : la fiche, la maquette et les captures réelles
 // de la « bande des lots clos » (docs/specs/bande-lots-clos, ecran.lot: L609), copiées telles quelles ; le plan reprend l'id et le titre de ce lot.
@@ -277,6 +278,52 @@ describe('relecture du lot : ce que la garde laissait passer ou disait mal', () 
   it('questions montées à l humain : la commande porte --tranche', async () => {
     const repo = projet(PAGE); declarerPrete(repo, 'humain'); commit(repo, 'résultat');
     expect((await lancer(repo)).sortie).toContain(`cadence spec pret ${FICHE} --tranche "<sa décision>"`);
+  });
+
+  /** Une autre machine : le dépôt cloné, plan et commits compris, sans aucun état de run. */
+  function autreMachine(repo: string): string {
+    const d = join(dossierTemp('machine-'), 'projet');
+    git(repo, 'clone', '-q', repo, d); git(d, 'config', 'user.email', 't@t'); git(d, 'config', 'user.name', 't');
+    return d;
+  }
+  const VOISIN = '  - id: L60\n    title: Voisin\n    status: todo\n    visible: true\n';
+  const TACHES = '    tasks:\n      - id: t1\n        title: Le compteur\n        status: todo\n';
+
+  it('lot parti avec --sans-spec sur une machine, revue pas notée au plan : la correction lancée sur une autre machine part, la raison déjà au plan suffit', async () => {
+    const a = porteVerte(projet('    visible: true\n', { lots: VOISIN }));
+    expect((await lancer(a, ['--sans-spec', 'urgence', ...sansPorte], { actions: [commite('src.txt')] })).code).toBe(0);
+    const b = autreMachine(a);
+    expect(etats(b)).toHaveLength(0);
+    refuse(await lancer(b, sansPorte, { lot: 'L60' })); // la raison d'un lot ne vaut pas pour son voisin
+    const r = await lancer(b, sansPorte, { actions: [commite('suite.txt')] });
+    expect(r.sortie).not.toContain('sans spec prête'); expect(r.code, r.sortie).toBe(0);
+  });
+
+  it('autre machine, sous-tâche : la raison notée au lot ou à sa sous-tâche vaut pour l un et l autre', async () => {
+    for (const [parti, corrige] of [['L609', 'L609/t1'], ['L609/t1', 'L609/t1'], ['L609/t1', 'L609']] as const) {
+      const a = porteVerte(projet(`    visible: true\n${TACHES}`));
+      expect((await lancer(a, ['--sans-spec', 'urgence', ...sansPorte], { lot: parti, actions: [commite('src.txt')] })).code).toBe(0);
+      const r = await lancer(autreMachine(a), sansPorte, { lot: corrige, actions: [commite('suite.txt')] });
+      expect(r.sortie, `${parti} puis ${corrige}`).not.toContain('sans spec prête'); expect(r.code, r.sortie).toBe(0);
+    }
+  });
+
+  it('passager d une fournée (--avec) : son code commité le commence, la correction lancée pour lui seul part ; sans commit, il reste à faire', async () => {
+    const lots = '  - id: L610\n    title: Panneau des lots\n    status: todo\n    visible: true\n';
+    for (const [sujet, commence] of [['feat(L610): panneau', true], ['feat(L609): bande', false]] as const) {
+      const repo = porteVerte(projet('    visible: true\n', { lots }));
+      writeFileSync(join(repo, FICHE), lire(repo, FICHE).replaceAll('lot: L609', 'lot: [L609, L610]')); declarerPrete(repo); commit(repo, 'fiche des deux lots');
+      const travail = (cwd: string) => { writeFileSync(join(cwd, 'src.txt'), 'x'); commit(cwd, sujet); };
+      expect((await lancer(repo, ['--avec', 'L610', ...sansPorte], { actions: [travail] })).code).toBe(0);
+      writeFileSync(join(repo, FICHE), `${lire(repo, FICHE)}\n# précisée\n`); commit(repo, 'retouche');
+      const r = await lancer(repo, sansPorte, { lot: 'L610', actions: [commite('suite.txt')] });
+      if (commence) { expect(r.sortie).not.toContain('sans spec prête'); expect(r.code, r.sortie).toBe(0); } else refuse(r);
+    }
+    // parti avec --sans-spec, donc la raison est à son lot, mais laissé sans commit par un run de cette machine : la note ne le commence pas
+    const repo = porteVerte(projet('    visible: true\n', { prete: true, lots }));
+    const travail = (cwd: string) => { writeFileSync(join(cwd, 'src.txt'), 'x'); commit(cwd, 'feat(L609): bande'); };
+    expect((await lancer(repo, ['--avec', 'L610', '--sans-spec', 'essai', ...sansPorte], { actions: [travail] })).sortie).toContain('raison notée au lot L610');
+    refuse(await lancer(repo, sansPorte, { lot: 'L610' }));
   });
 });
 

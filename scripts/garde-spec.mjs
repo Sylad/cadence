@@ -11,6 +11,7 @@ import { fichiersNonCommites } from './arbre-non-commite.mjs';
 import { clePorte } from './cle-porte.mjs';
 import { dossierSpecs } from './commandes-du-brief.mjs';
 import { derivesDuPlan, estDerive } from './derives-du-plan.mjs';
+import { lotsDuRun, lotsJoues } from './fournee-run.mjs';
 import { argShell } from './porte-rapide.mjs';
 import { gitSpawnSync } from './git-tampon.mjs';
 import { refDuRun } from './maquette-validee.mjs';
@@ -86,16 +87,23 @@ export function horsSpec(cwd, depuis, ref) {
 /** Un run non abandonné a commencé le code : ce que sa session a noté, sinon ses commits, sinon son intégration. */
 const aCode = (repo, e) => !e.clos?.abandon && (e.hors_spec ?? (e.base && refDuRun(e) ? horsSpec(repo, e.base, refDuRun(e)) : null) ?? !!e.integre);
 
-/** Le lot a déjà du travail : une revue au plan, ou un run (du lot ou d'une de ses sous-tâches) qui a commité autre chose que la spec. */
+/** La note que --sans-spec pose au lot (`noter`) : sur une autre machine, la seule trace partagée d'un lot parti et pas encore revu au plan. */
+const NOTE = 'cadence run --sans-spec, lancé sans spec prête : ';
+
+/**
+ * Le lot a déjà du travail : une revue au plan, ou un run (du lot ou d'une de ses sous-tâches, porteur ou passager d'une fournée) qui a commité autre chose
+ * que la spec. Sans aucun run du lot sur cette machine, la note de --sans-spec au plan ; avec un run ici, ses commits disent s'il a commencé.
+ */
 function dejaCommence(repo, lot, dossier) {
-  const { entier } = nomsDuRun(repo, lot);
-  const revue = [lot, parentDe(repo, lot)].some((x) => { const r = revuesDuLotListe(lotDuPlan(repo, x) ?? {}); return !!(r.revue || r.ux || r.avant.length || r.avantUx.length); });
-  return revue || runsDuDepot(dossier, repo).some((e) => entier.has(e.lot) && aCode(repo, e));
+  const { entier } = nomsDuRun(repo, lot), lies = [lot, parentDe(repo, lot)];
+  if (lies.some((x) => { const r = revuesDuLotListe(lotDuPlan(repo, x) ?? {}); return !!(r.revue || r.ux || r.avant.length || r.avantUx.length); })) return true;
+  const porte = (ids) => ids.some((l) => entier.has(l)), ici = runsDuDepot(dossier, repo).filter((e) => porte(lotsDuRun(e)));
+  return ici.length ? ici.some((e) => porte(lotsJoues(e)) && aCode(repo, e)) : lies.some((x) => texteDuLot(repo, x)?.includes(NOTE));
 }
 
 /** La raison de --sans-spec notée au lot par raf, puis commitée si le plan était propre ; jamais deux fois la même. Un échec est dit, le run part. */
 function noter(repo, lot, raison, { out, sansIntegration }) {
-  const texte = `cadence run --sans-spec, lancé sans spec prête : ${raison}`, d = derivesDuPlan(repo);
+  const texte = `${NOTE}${raison}`, d = derivesDuPlan(repo);
   if (texteDuLot(repo, lot)?.split('\n').some((l) => l.endsWith(texte))) { out(`--sans-spec : raison déjà notée au lot ${lot}`); return; }
   const propre = !(fichiersNonCommites(repo) ?? [d.plan]).includes(d.plan);
   const r = spawnSync(process.execPath, [RAF, 'note', lot, '--', texte], { cwd: repo, encoding: 'utf8', timeout: 60_000 });

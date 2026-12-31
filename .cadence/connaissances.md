@@ -1,6 +1,4 @@
 # Connaissances du projet
-- Le paquet jetable remplace désormais la veille d’horloge indépendamment de `vi.unmock` dans le processus Vitest. (L1301, 2026-12-30)
-- tests.yml se déclenche aussi sur diag/**, où son succès ne garantit pas celui de main. (L1305, 2026-12-30)
 - `sdSaisies` lit la valeur technique vide d’un bouton combobox et le texte d’une option, qui peut différer de son libellé affiché. (L1314, 2026-12-30)
 - `test/probe-L539-bords.test.ts` et `test/probe-L485-bords.test.ts` jouent le cliquet sur le dépôt entier : les 665 tests de la salle peuvent être verts et la porte rouge. (L1297, 2026-12-30)
 - pour dater une relance GitHub, la garde utilise `startedAt` et le workflow `run_started_at` ; la date de création reste celle du premier essai. (L1305, 2026-12-30)
@@ -43,3 +41,4 @@
 - Le test L768 vérifie que `overflow` reste sans effet, mais ne détecte pas la promesse contraire ajoutée dans la documentation. (L1351, 2026-12-31)
 - `test/moteur-quota-l1250.test.ts:511` (« cadence run tué (SIGKILL) ») a rougi joué avec 16 autres fichiers, puis passé seul (25 sur 25) : le rejouer seul avant d'accuser un lot. (L1303, 2026-12-31)
 - `test/plan-reel.ts` fournit déjà `lotsDuPlanReel()` pour lire ensemble les lots actifs et archivés. (L1344, 2026-12-31)
+- dans `agents/`, `skills/` et `templates/`, écrire la version d'un outil en « x.y » : un x.y.z non publié, de majeure égale ou supérieure à celle du paquet, rougit `test/golden-master-version-montee-l1106.test.ts`, que la porte rapide joue toujours. (L1294, 2026-12-31)

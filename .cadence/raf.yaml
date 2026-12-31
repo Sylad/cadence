@@ -9164,9 +9164,12 @@ lots:
       - { date: 2026-12-31, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1329.md" }
   - id: L1354
     title: "Une publication ne joue la suite entière qu'une fois, sur GitHub : ni la répétition locale ni la porte ne la rejouent (D-154)"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-31
+    review: { date: 2026-12-31, verdict: "conforme : revue auto 70b5673158e73b05e53c6bcb93ddb350d419f9d7 (.cadence/revues/cadence-L1354.md), reporté sur main b59573ff4", commit: b59573ff4ea1d6ccea52d60ec248ba4200281381, time: "19:46", instant: "2026-12-31T18:46:56.158Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1355
     title: "Lot à part de l'arbitrage de L1239 (.cadence/revues/cadence-L1239.md) : reprendre les 1 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
     status: done

@@ -43,3 +43,4 @@
 - `revueRefaite` compare le SHA du fichier à celui de l’état du moteur, sans résoudre de nouveau la tête Git du run. (L1325, 2026-12-31)
 - l'intégration rebase le run, donc la date de commit (`%cI`) est celle du rebase ; pour savoir si la session a codé avant ou après une réponse, lire la date d'auteur (`%aI`). (L1138, 2026-12-31)
 - `avecSignes` protège les tirets initiaux, mais `normaliser` retire encore le séparateur Git `--` final. (L1334, 2026-12-31)
+- dans cette copie, `node_modules` pointe vers le dépôt réel et contient les versions de main. `npm ls --package-lock-only` permet de vérifier celles du lot. (L746, 2026-12-31)

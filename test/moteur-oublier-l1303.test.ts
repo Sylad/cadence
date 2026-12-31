@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
+import { retenuParLeMoteur } from '../src/lead/hors-moteur.js';
 import { ecrireEtat, lireEtat } from '../src/lead/moteur-etat.js';
 import { Plan } from '../src/plan/plan.js';
 import { tempDir } from './helpers.js';
@@ -155,6 +156,100 @@ describe('L1303 critères 1 et 2 — cadence moteur oublier', () => {
     expect((await cad(q, plus(20), 'moteur', 'lu', 'project:L13')).code).toBe(2);
     expect((await cad(q, plus(20), 'moteur', 'lu', 'project:L12')).out).toBe('1 FINI marqué lu (parent/project:L12)');
     expect(await cad(q, plus(20), 'moteur', 'lu', 'parent/project:L12')).toMatchObject({ code: 0, out: 'parent/project:L12 : aucun FINI non lu' });
+  });
+});
+
+// Revue de la fournée L1303 (31-12) : une clé `projet:lot` n'a de sens que depuis le dossier où le moteur passe.
+describe('revue L1303 — app et parent/app : jamais l\'un pour l\'autre', () => {
+  const DEUX = { app: { lots: [{ title: 'Lot douze' }] }, 'parent/app': { lots: [{ title: 'Lot douze' }] } };
+  const lance = (projet: string, plus_: object = {}) => ({ projet, lot: 'L12', machine: 'dark', a: T0.toISOString(), fini: T0.toISOString(), ...plus_ });
+  /** Démarre puis remet L12 en attente dans ce projet ; rend ce que dit `raf todo`. */
+  const remettre = async (p: string, projet: string): Promise<string> => {
+    await cad(join(p, projet), plus(6), 'start', 'L12');
+    return (await cad(join(p, projet), plus(6), 'todo', 'L12')).out;
+  };
+
+  it('raf todo : le refus d\'app n\'est pas celui de parent/app, chacun a sa commande', async () => {
+    const p = await lead(DEUX);
+    ecrireEtat(home, { ...lireEtat(home), refus: { 'app:L12': 2 } });
+    expect(await remettre(p, 'parent/app')).toBe('L12 → todo');
+    expect(conseil(await remettre(p, 'app'))).toBe('cadence moteur oublier app:L12');
+    ecrireEtat(home, { ...lireEtat(home), refus: { 'app:L12': 2, 'parent/app:L12': 2 } });
+    const dit = conseil(await remettre(p, 'parent/app'));
+    expect(dit).toBe('cadence moteur oublier parent/app:L12');
+    await taper(p, plus(7), dit);
+    expect(lireEtat(home).refus).toEqual({ 'app:L12': 2 });
+  });
+
+  it('un vieux lancement d\'app, sans dépôt noté, ne passe pas devant le refus de parent/app', async () => {
+    const p = await lead(DEUX);
+    ecrireEtat(home, { ...lireEtat(home), lances: [lance('app')], refus: { 'parent/app:L12': 2 } });
+    const dit = conseil(await remettre(p, 'parent/app'));
+    expect(dit).toBe('cadence moteur oublier parent/app:L12');
+    await taper(p, plus(7), dit);
+    expect(lireEtat(home)).toMatchObject({ lances: [lance('app')], refus: {} });
+  });
+
+  it('ni clé moteur: au-dessus du dépôt ni passage noté : aucun conseil tiré d\'un nom', async () => {
+    const p = await lead(DEUX);
+    writeFileSync(join(p, 'cadence.yaml'), 'depth: 2\n');
+    ecrireEtat(home, { ...lireEtat(home), refus: { 'app:L12': 2 } });
+    expect(await remettre(p, 'parent/app')).toBe('L12 → todo');
+  });
+
+  it('cadence suivant parti de parent/ : rien d\'app n\'est prêté à parent/app ; ce qui est à lui est dit avec sa clé', async () => {
+    const p = await lead(DEUX);
+    const sous = join(p, 'parent');
+    const tous = async (): Promise<string> => (await cad(sous, plus(6), 'suivant', '--tous', '--project', 'app')).out;
+    ecrireEtat(home, { ...lireEtat(home), lances: [lance('app', { depot: join(p, 'app'), integration: { a: T0.toISOString(), sha: 'aabbccdde' } })] });
+    expect(await tous()).not.toContain('le moteur ne tirera pas');
+    ecrireEtat(home, { ...lireEtat(home), lances: [], refus: { 'parent/app:L12': 2 } });
+    expect(await tous()).toContain('le moteur ne tirera pas app:L12 : lancement refusé 2 fois — cadence moteur oublier parent/app:L12 pour le reprendre');
+    const ecartes = { 'app:L12': { a: T0.toISOString(), cause: 'celle d\'app' }, 'parent/app:L12': { a: T0.toISOString(), cause: 'la sienne' } };
+    ecrireEtat(home, { ...lireEtat(home), refus: {}, ecartes });
+    expect(await tous()).toContain('le moteur ne tirera pas app:L12 : écarté au passage du 2026-12-28 16:00 UTC : la sienne');
+  });
+
+  it('pendant la correction r2, le run r1 fini que la machine montre encore ne conseille rien d\'oublier', async () => {
+    const p = await runFini();
+    const [r1] = lireEtat(home).lances;
+    ecrireEtat(home, { ...lireEtat(home), lances: [{ ...r1!, run: 'r1' }, { projet: r1!.projet, lot: 'L12', machine: 'dark', a: plus(10).toISOString(), run: 'r2', corrige: 1, depot: r1!.depot! }] });
+    const fini = { id: 'r1', projet: 'parent/project', lot: 'L12', fini: true };
+    machine(p, [fini, { id: 'r2', projet: 'parent/project', lot: 'L12' }]);
+    expect((await cad(p, plus(60), 'suivant')).out).not.toContain('moteur oublier');
+    rmSync(join(p, 'etat-dark.json')); // la sonde tombe : ce qu'on ne sait plus est dit, toujours sans conseil
+    const illisible = (await cad(p, plus(61), 'suivant')).out;
+    expect(illisible).toContain('le moteur ne tirera pas parent/project:L12 : ');
+    expect(illisible).toContain('machine illisible');
+    expect(illisible).not.toContain('moteur oublier');
+    machine(p, [fini, { id: 'r2', projet: 'parent/project', lot: 'L12', fini: true }]);
+    expect((await cad(p, plus(62), 'suivant')).out).toContain('cadence moteur oublier parent/project:L12');
+  });
+
+  it('moteur lu suit la règle d\'oublier : une clé que désigne aussi une machine est ambiguë, rien n\'est marqué', async () => {
+    const p = await lead({ 'a/app': { lots: [{ title: 'A' }] } });
+    ecrireEtat(home, { ...lireEtat(home), lances: [lance('a/app')] });
+    machine(p, [{ id: 'r2', projet: 'b/app', lot: 'L12', fini: true }]);
+    const r = await cad(p, plus(6), 'moteur', 'lu', 'app:L12');
+    expect(r.code).toBe(2);
+    expect(r.err).toContain('désigne 2 lots');
+    expect(lireEtat(home).lances[0]!.lu).toBeUndefined();
+    expect((await cad(p, plus(6), 'moteur', 'lu', 'b/app:L12')).out).toBe('b/app:L12 : aucun FINI non lu');
+    expect((await cad(p, plus(6), 'moteur', 'lu', 'a/app:L12')).out).toBe('1 FINI marqué lu');
+  });
+
+  it('moteur passe sur un sous-dossier : les noms partent de là, raf todo donne la clé qu\'oublier connaît', async () => {
+    const p = await lead({ 'sous/project': { lots: [{ title: 'Lot douze' }] } });
+    writeFileSync(join(p, 'refus.txt'), 'project:L12\n');
+    for (const m of [0, 1]) await cad(p, plus(m), 'moteur', 'passe', 'sous');
+    expect(lireEtat(home).refus).toEqual({ 'project:L12': 2 });
+    expect(conseil(await remettre(p, 'sous/project'))).toBe('cadence moteur oublier project:L12');
+  });
+
+  it('le dossier du lead est lui-même le projet : la clé est son nom', async () => {
+    const p = await lead({});
+    ecrireEtat(home, { ...lireEtat(home), refus: { [`${basename(p)}:L12`]: 2 } });
+    expect(retenuParLeMoteur(home, p, 'L12')).toContain(`cadence moteur oublier ${basename(p)}:L12`);
   });
 });
 

@@ -95,6 +95,8 @@ export interface Demandeur {
 }
 
 export interface EtatMoteur {
+  /** L1303 : le dossier du dernier passage. Le `projet` de chaque clé `projet:lot` est le chemin du projet depuis lui (`nomAuMoteur`). */
+  dossier?: string;
   lances: Lance[];
   /** `projet:lot` → lancements refusés ; à 2, le lot est sauté. */
   refus: Record<string, number>;
@@ -172,6 +174,7 @@ export function lireEtat(home: string): EtatMoteur {
   try {
     const e = JSON.parse(readFileSync(fichierEtat(home), 'utf8')) as Partial<EtatMoteur>;
     return {
+      ...(typeof e.dossier === 'string' && e.dossier ? { dossier: e.dossier } : {}),
       ...(e.ecartes ? { ecartes: e.ecartes } : {}),
       lances: e.lances ?? [], refus: e.refus ?? {}, trous: e.trous ?? {}, questions: e.questions ?? [],
       oublies: e.oublies ?? [], runsIgnores: e.runsIgnores ?? [],

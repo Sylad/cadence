@@ -66,12 +66,19 @@ function clesDesMachines(home: string, o: { cwd: string; env: NodeJS.ProcessEnv 
 }
 
 /**
+ * Les clés que les machines ajoutent à celles de l'état, pour `tapee` : une clé courte peut en désigner une de plus chez elles ; une clé entière
+ * connue de l'état, aucune. Lues (ssh) avant de prendre le verrou. `oublier` et `lu` cherchent ainsi dans les mêmes clés.
+ */
+function clesEnPlus(home: string, tapee: string, o: { cwd: string; env: NodeJS.ProcessEnv }): string[] {
+  return clesRetenues(home, lireEtat(home)).includes(tapee) ? [] : clesDesMachines(home, o);
+}
+
+/**
  * Oublie un lot (lancements, refus, et les runs finis que les machines montrent pour lui, reconnus par leur id au prochain passage) :
  * le moteur pourra le tirer de nouveau. Rend la clé entière oubliée ; `tapee` inconnue ou ambiguë : refus, rien n'est écrit (`laCle`).
  */
 export function oublier(home: string, tapee: string, o: { cwd: string; env: NodeJS.ProcessEnv }): string {
-  // les machines (ssh) sont lues avant de prendre le verrou, sauf pour une clé entière connue de l'état : une clé courte peut en désigner une de plus chez elles
-  const vues = clesRetenues(home, lireEtat(home)).includes(tapee) ? [] : clesDesMachines(home, o);
+  const vues = clesEnPlus(home, tapee, o);
   return sousVerrou(home, 'oublier', (e) => {
     const cle = laCle('oublier', [...clesRetenues(home, e), ...vues], tapee);
     e.lances = e.lances.filter((l) => cleLot(l.projet, l.lot) !== cle);
@@ -84,10 +91,11 @@ export function oublier(home: string, tapee: string, o: { cwd: string; env: Node
 }
 
 /** Marque lus les FINI d'un lot (`projet:lot`), ou tous (`tout`) : le tour ne les montre plus. Rend la clé entière et le nombre marqué. */
-export function marquerLus(home: string, cible: string, now: Date): { cle: string; lus: number } {
+export function marquerLus(home: string, cible: string, now: Date, o: { cwd: string; env: NodeJS.ProcessEnv }): { cle: string; lus: number } {
+  const vues = cible === 'tout' ? [] : clesEnPlus(home, cible, o);
   return sousVerrou(home, 'lu', (e) => {
     const finis = e.lances.filter((l) => l.fini);
-    const cle = cible === 'tout' ? cible : laCle('lu', clesRetenues(home, e), cible);
+    const cle = cible === 'tout' ? cible : laCle('lu', [...clesRetenues(home, e), ...vues], cible);
     const lus = finis.filter((l) => !l.lu && (cible === 'tout' || cleLot(l.projet, l.lot) === cle));
     for (const l of lus) l.lu = now.toISOString();
     return { cle, lus: lus.length };

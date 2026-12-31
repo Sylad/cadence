@@ -52,7 +52,7 @@ function lu(c: EarlyCtx, home: string): number {
   const { rest, io } = c;
   const cible = rest[1];
   if (rest.length !== 2 || !cible || (cible !== 'tout' && !cible.includes(':'))) throw new RafError(USAGE);
-  const { cle, lus: n } = marquerLus(home, cible, io.now());
+  const { cle, lus: n } = marquerLus(home, cible, io.now(), { cwd: io.cwd, env: io.env });
   const s = n > 1 ? 's' : '';
   io.out(n ? `${n} FINI marqué${s} lu${s}${cle === cible ? '' : ` (${cle})`}` : `${cle} : aucun FINI non lu`);
   return 0;

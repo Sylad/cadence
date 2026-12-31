@@ -8138,6 +8138,8 @@ lots:
     after: [ L1297, L1298, L1258 ]
     estimate: 0.3
     created: 2026-12-18
+    notes:
+      - { date: 2026-12-31, text: "31-12 09 h 23, vu par Sylvain (maritime-atlas:Q-LBL12/a-part-2) : même famille. Un run arrêté porte rouge que le moteur a repris (A_REVOIR au journal, relecture à venir) s'affiche « bloqué depuis 3 min » en rouge : dire « porte rouge, relecture en attente ». Le rouge reste pour ce que personne ne reprend." }
   - id: L1244
     title: "#94 (pro) : la porte rapide (run.fastGate) ne rejoue plus la moitié de la suite parce qu'un lot touche un fichier commun que beaucoup de tests citent (README.md, RELEASE_NOTES.md, CHANGELOG, fiche.yaml : 102 fichiers de test pour 11 fichiers changés, L309 du pro) — un fichier non-code cité par plus de N tests (ou listé dans docs.sync) ne sélectionne plus par citation ; le run dit combien de tests chaque fichier a ajoutés. Test sur le cas mesuré."
     status: todo

@@ -12,9 +12,18 @@ import { AGENTS_DIR, SKILLS_DIR } from './skills.js';
 
 const plat = (t: string): string => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const echappe = (t: string): string => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Le singulier d'un mot au pluriel (ses singuliers possibles : « travaux », de « travail » ou de « traval »), et le pluriel d'un singulier : [fin, remplacements]. */
+const SINGULIERS: [RegExp, string[]][] = [[/eaux$/, ['eau']], [/aux$/, ['au', 'al', 'ail']], [/(?<=[eo]u)x$/, ['']], [/ies$/, ['ie', 'y']], [/(?<=x|z|ch|sh|ss)es$/, ['', 'e']], [/(?<!s)s$/, ['']]];
+const PLURIELS: [RegExp, string[]][] = [[/(?:al|ail)$/, ['aux']], [/(?<=[aeo]u)$/, ['x']], [/y$/, ['ies']], [/(?<=[sxz]|ch|sh)$/, ['es']], [/(?<![sxz])$/, ['s']]];
+/** Un mot et ses formes au singulier et au pluriel. « prix » n'est pas le pluriel de « pri » : un x ne tombe qu'après -eu, -ou, -au. */
+function formesDe(m: string): string[] {
+  const singulier = m.length > 3 ? SINGULIERS.find(([fin]) => fin.test(m)) : undefined;
+  const pluriels = singulier ? [] : PLURIELS.filter(([fin]) => fin.test(m));
+  return [m, ...[...(singulier ? [singulier] : []), ...pluriels].flatMap(([fin, par]) => par.map((p) => m.replace(fin, p)))];
+}
 /** Le mot (ou les mots) de `quand` se lit dans le texte : entier, sans égard à la casse, aux accents ni au pluriel. */
 function motLu(mot: string, texte: string): boolean {
-  const formes = plat(mot).split(/\s+/).map((m) => `${echappe(m.length > 3 ? m.replace(/[sx]$/, '') : m)}(?:e?s|x)?`);
+  const formes = plat(mot).trim().split(/\s+/).map((m) => `(?:${formesDe(m).map(echappe).join('|')})`);
   return new RegExp(`(?<![\\p{L}\\p{N}])${formes.join('\\s+')}(?![\\p{L}\\p{N}])`, 'u').test(plat(texte));
 }
 /** Les chemins cités : les mots qui portent un « / » entre deux noms. */

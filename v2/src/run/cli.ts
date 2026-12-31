@@ -12,14 +12,14 @@ import { origineRapport } from '../rapport.js'; import { notesArret } from '../.
 import { causeListe, identite, veiller } from '../trace.js'; import { noteTueuse } from '../../../scripts/commandes-hote.mjs'; // L897
 import { noteBloquee, SEUIL_INACTIF_MIN } from '../inactif.js';
 import { ligneCreneau, type Suivant } from './creneau.js';
-import { garderLancement } from './ordre.js'; import { garderSpec } from '../../../scripts/garde-spec.mjs'; import { commiterStart } from './derives.js'; // L1327
+import { garderLancement } from './ordre.js'; import { garderSpec } from '../../../scripts/garde-spec.mjs'; // L1327
 import { noteAttente } from '../../../scripts/attente-fin-run.mjs'; import { battre, noteSilence } from '../../../scripts/battement-run.mjs'; // L1224 : battement du veilleur, ⚠ de --liste
 import { lireReponse, reprendreAuFond, sousVerrou, type Reponse } from '../../../scripts/reponse-fond.mjs';
 import { etatFrais, lignesListePerime, repriseListe } from '../../../scripts/environnement-run.mjs';
 import { lireClore, quotaAttendu, USAGE_CLORE } from '../../../scripts/abandon-run.mjs';
 import { relireBrief } from '../../../scripts/relecture-brief.mjs'; // L1009
 import { AIDE_BRIEF, AIDE_SANS_INTEGRATION, AIDE_SANS_SPEC, optionsLancement, refusAvec, refusLancement, refusSansIntegration, refusSansSpec, titreDemande } from '../../../scripts/options-run.mjs';
-import { AIDE_AVEC, fourneeDite, garderFournee, lireAvec, lotsDuRun } from '../../../scripts/fournee-run.mjs'; import { reprenable } from '../../../scripts/reponse-revue.mjs'; // L1346
+import { AIDE_AVEC, fourneeDite, garderFournee, lireAvec } from '../../../scripts/fournee-run.mjs'; import { reprenable } from '../../../scripts/reponse-revue.mjs'; // L1346
 
 /** Ce que --liste dit d'un run en quota (une lecture rejetée dit sa raison) ; reprise seule si un processus vivant attend, sinon attente arrêtée. */
 const quotaListe = (e: Etat, q: Quota, l = nomLimite(q.limite), p = q.reprise ? occupantRun(e.fichier) : null) => (!q.reprise ? (q.raison ? `${l}, ${q.raison} : reprendre : cadence run --reponse ${e.id} "reprends"` : `${l}, heure de reprise illisible : cadence run --reponse`)
@@ -142,14 +142,13 @@ export async function cmdRun(a: string[], io: Io, exec?: Executeur, suivant?: Su
     garderFournee(lots, racine, { registre: join(dossierCadence(), 'runs'), occupant: occupantVivant, sauf: io.env.CADENCE_RUN_ID, reprenable: (e) => reprenable(e, exec ? null : io.env) });
     const { notes } = aiguiller(mots.join(' '), racine, piecesDuRun(racine, pieces), false, { lot }); // pièce ou référence refusée avant --fond (code 1), sinon un run --fond ne le dirait que dans son journal
     garderLancement(racine, a, io, suivant); // L930 : un lancement hors de l'ordre priority: lève son refus (code 1) ; un run --fond est gardé avant de se détacher
-    const idRun = sansSpec === undefined ? undefined : nouvelIdRun(process.pid, io.now()); // celui que dit le commit d'un raf start laissé là, avant la note de --sans-spec
-    garderSpec(racine, { lot, lots, raison: sansSpec, env: io.env, dossier: join(dirname(racine), '.cadence-run'), out, sansIntegration, avantNote: () => commiterStart(racine, lotsDuRun({ lot, lots }), idRun!, out, sansIntegration) }); // L1327
+    const noterSansSpec = garderSpec(racine, { lot, lots, raison: sansSpec, env: io.env, dossier: join(dirname(racine), '.cadence-run'), out, sansIntegration, cwd: io.cwd }); // L1327
     const modeleRaison = choix !== undefined ? '--modele' : io.env.CADENCE_RUN_MODELE ? 'CADENCE_RUN_MODELE' : undefined;
     const depart = { repo: io.cwd, demande: mots.join(' '), lot, lots, modele: modeleRaison ? modele : undefined, modeleRaison, out };
     // L1234 : --fond au plafond de coût du lot, refus au terminal (code 1), rien de détaché
-    if (a.includes('--fond')) return lancerAuFond({ ...depart, notes, args: a, idFond: idRun ?? nouvelIdRun(process.pid, io.now()) }, DEPART, finRun, suivant);
+    if (a.includes('--fond')) return lancerAuFond({ ...depart, notes, args: a, idFond: nouvelIdRun(process.pid, io.now()) }, DEPART, finRun, suivant);
     if (io.env.CADENCE_RUN_JOURNAL) out(identite()); // au lancement d'un run --fond, de quoi savoir au prochain arrêt inexpliqué où il vivait
-    return finRun(executerRun({ ...depart, id: io.env.CADENCE_RUN_JOURNAL ? io.env.CADENCE_RUN_ID || undefined : idRun, pieces, taille, complet,
+    return finRun(executerRun({ ...depart, id: io.env.CADENCE_RUN_JOURNAL ? io.env.CADENCE_RUN_ID || undefined : undefined, noterSansSpec, pieces, taille, complet,
       registre: registres[0], exec, sansPorte, sansMaquette: a.includes('--sans-maquette'), sansIntegration,
       journal: io.env.CADENCE_RUN_JOURNAL || undefined }), out, suivant);
   } catch (e) { io.err(String((e as Error).message ?? e)); return codeErreur(e); }

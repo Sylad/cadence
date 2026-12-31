@@ -77,7 +77,7 @@ export interface Etat extends EtatRapport, EtatChargement, Rejoues, AvecGroupe, 
   /** `spec_check` : le brief nomme `cadence spec check` (scripts/commandes-du-brief.mjs) ; la session peut la lancer, reprises comprises. `lot_visible` :
    * le lot du plan est visible (scripts/nouveautes-du-run.mjs) ; `nouveautes` : à la fin, les entrées du commit du run qui le citent (null : git illisible). */
   spec_check?: boolean; lot_visible?: boolean; nouveautes?: { entrees: string[] | null; manquante: boolean }; tuee_par?: string; // L897 : la commande Bash après laquelle la session s'est arrêtée avant son result (pkill -f…), --liste la dit
-  /** L875 : le lot ajoute un écran (`screen: page`), sa maquette passe par l'humain avant le code (lot-visible.ts) ; `ecrans` (L1150) : les fichiers d'écran que ses commits touchent. */ maquette?: Maquette; ecrans?: string[]; connaissances_jetons?: number; contrat?: Instantane; // L1016 : jetons estimés des connaissances données à la session (scripts/connaissances-run.mjs)
+  /** L875 : le lot ajoute un écran (`screen: page`), sa maquette passe par l'humain avant le code (lot-visible.ts) ; `ecrans` (L1150) : les fichiers d'écran que ses commits touchent. */ maquette?: Maquette; ecrans?: string[]; /** L1327 : ses commits touchent autre chose que la spec du lot. */ hors_spec?: boolean; connaissances_jetons?: number; contrat?: Instantane; // L1016 : jetons estimés des connaissances données à la session (scripts/connaissances-run.mjs)
   /** La cible a avancé pendant la porte par des commits sur des fichiers que le run ne touche pas : rebasé sur `sur` ; `porte` a jugé le run avant ;
    * `plan_seul` : les commits arrivés ne touchent que le plan, le registre ou les connaissances, la porte n'est pas rejouée ; sinon elle l'est sur le sha rebasé. */
   cible_avancee?: { sur: string; commits: number; fichiers: string[]; porte: string; plan_seul?: boolean }[];
@@ -464,7 +464,7 @@ function fin(e: Etat, o: Opts, registre = registreOuvert(e.worktree)): Etat {
 export { nouvelIdRun } from '../../../scripts/depart-run.mjs'; export const DEPART = { cheminWorktree, departDuLot, modeleRun, sauver }; // L1234 : le départ du lot, lu aussi par le lanceur --fond avant de se détacher
 /** `modeleRaison` : d'où vient `modele` (--modele, CADENCE_RUN_MODELE) ; sans `modele`, opus « par défaut ». `id` : celui que le lanceur --fond a choisi. */
 export function executerRun(a: { id?: string; repo: string; demande: string; pieces?: string[]; taille?: string; complet?: boolean; lot?: string; lots?: string[]; registre?: string; modele?: string; modeleRaison?: string; exec?: Executeur;
-  sansMaquette?: boolean; lecteur?: Executeur | null; sansIntegration?: boolean; connexion?: VerifierConnexion; // L875 : le bras témoin de la mesure de l'étape maquette ; L1123 : porte verte, la cible ne bouge pas
+  sansMaquette?: boolean; noterSansSpec?: () => void; lecteur?: Executeur | null; sansIntegration?: boolean; connexion?: VerifierConnexion; // L875 : le bras témoin de la mesure de l'étape maquette ; L1123 : porte verte, la cible ne bouge pas
   out: (l: string) => void; sansPorte?: boolean; raf?: string; maintenant?: () => Date; attendre?: ((ms: number) => void) | null; journal?: string; sondeMemoire?: Sonde; tour?: OptsAttente['tour'] }): Etat {
   const choisi = modeleRun(a.modele); // avant le worktree : un modèle inconnu ne crée rien, une entrée --registre absente non plus
   const repo = git(a.repo, 'rev-parse', '--show-toplevel'), cible = git(repo, 'rev-parse', '--abbrev-ref', 'HEAD');
@@ -473,7 +473,7 @@ export function executerRun(a: { id?: string; repo: string; demande: string; pie
   optionsBoucle(repo); liensDuDepot(repo, cadenceYaml(repo)); // L947 : run.loop mal formée refusée avant le worktree ; L1116 : run.links aussi
   const memoire = plafondMemoireDuDepot(repo), { id, runs, worktree, plafond, depart, rendu } = departRun(a, { choisi, repo, cible }, DEPART); // run.memoryMax mal formée refusée avant tout ; au plafond de coût du lot (L971), le run est rendu au lead sans session
   if (rendu) return rendu;
-  const lu = lireContrat({ ...a, repo, pieces, modele: choisi }, { creer: creerExecuteur, lire, lienHote: LIEN_HOTE }); commiterStart(repo, lotsDuRun(a), id, a.out, a.sansIntegration); // avant le worktree, qui part du commit ; sans lot, rien ; L1123 : sans intégration, rien sur la cible
+  const lu = lireContrat({ ...a, repo, pieces, modele: choisi }, { creer: creerExecuteur, lire, lienHote: LIEN_HOTE }); commiterStart(repo, lotsDuRun(a), id, a.out, a.sansIntegration); a.noterSansSpec?.(); // avant le worktree, qui part du commit ; sans lot, rien ; L1123 : sans intégration, rien sur la cible
   // Un fichier modifié à la main pendant un run peut faire refuser l'intégration : ce qui n'est pas commité au départ est nommé (lu avant le worktree).
   const sales = fichiersNonCommites(repo) ?? [];
   const modele = depart.modele, sousTaches = sousTachesDuRun({ id, repo, lot: a.lot, lots: a.lots, demande: a.demande, raf: a.raf });

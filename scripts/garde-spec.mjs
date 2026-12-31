@@ -13,11 +13,11 @@ import { dossierSpecs } from './commandes-du-brief.mjs';
 import { derivesDuPlan, estDerive } from './derives-du-plan.mjs';
 import { argShell } from './porte-rapide.mjs';
 import { gitSpawnSync } from './git-tampon.mjs';
-import { ecransTouches, refDuRun } from './maquette-validee.mjs';
+import { refDuRun } from './maquette-validee.mjs';
 import { lotEcranNeuf } from './maquette-du-run.mjs';
-import { lotDuPlan, lotVisible, nomsDuRun, texteDuLot } from './nouveautes-du-run.mjs';
+import { DOSSIER_NOUVEAUTES, lotDuPlan, lotVisible, nomsDuRun, texteDuLot } from './nouveautes-du-run.mjs';
 import { revuesDuLotListe, runsDuDepot } from './runs-du-lot.mjs';
-import { etatPret, lireFiche, resultatDe } from './spec-prete.mjs';
+import { aCommiter, depuisIci, etatPret, lireFiche, resultatDe } from './spec-prete.mjs';
 
 const RAF = fileURLToPath(new URL('../bin/raf.js', import.meta.url));
 const GABARIT = fileURLToPath(new URL('../templates/fiche.yaml', import.meta.url));
@@ -42,28 +42,26 @@ function fichesDuLot(repo, lot) {
   return { dir, fiches: siennes.length ? siennes : pour(new Set([parentDe(repo, lot)])), illisibles: lues.filter((l) => l.erreur) };
 }
 
-/** Les fichiers de la spec que git ne tient pas tels quels (modifiés, non suivis, ignorés) : le worktree du run ne les aurait pas. */
-function nonCommites(repo, fichiers) {
-  const r = gitSpawnSync(['--literal-pathspecs', 'status', '--porcelain', '--no-renames', '--ignored', '--untracked-files=all', '-z', '--', ...fichiers], { cwd: repo, encoding: 'utf8' });
-  return r.status === 0 ? r.stdout.split('\0').filter(Boolean).map((l) => l.slice(3)) : fichiers;
-}
-
-/** Ce qui manque à une fiche et la commande qui y répond, ou null quand elle est prête et commitée. */
-function manqueFiche(repo, { fiche }) {
+/** Ce qui manque à une fiche et la commande qui y répond, à jouer depuis `cwd` ; null quand elle est prête et commitée. */
+function manqueFiche(repo, cwd, { fiche }) {
   const e = etatPret(repo, fiche);
-  if (!e.prete) return `${fiche} : ${e.manque}\n    à jouer : cadence spec pret ${argShell(fiche)}`;
-  const non = nonCommites(repo, [...e.pieces.fichiers, resultatDe(fiche)]);
-  return non.length ? `${fiche} : prête mais pas commitée, le run partirait sans elle (${non.join(', ')})\n    à jouer : git add -- ${non.map(argShell).join(' ')} && git commit -m ${argShell('docs: spec prête')} -- ${non.map(argShell).join(' ')}` : null;
+  if (!e.prete) {
+    const humain = e.resultat?.etat === 'humain';
+    return `${fiche} : ${e.manque}\n    à jouer${humain ? ', la décision écrite dans la fiche' : ''} : cadence spec pret ${argShell(depuisIci(repo, cwd, fiche))}${humain ? ' --tranche "<sa décision>"' : ''}`;
+  }
+  const reste = aCommiter(repo, cwd, [...e.pieces.fichiers, resultatDe(fiche)], 'docs: spec prête');
+  const ignores = reste?.ignores.length ? ` ; ignoré par git : ${reste.ignores.join(', ')}, d'où -f` : '';
+  return reste ? `${fiche} : prête mais pas commitée, le run partirait sans elle (${reste.fichiers.join(', ')}${ignores})\n    à jouer : ${reste.commande}` : null;
 }
 
 /** Ce qui manque à la spec du lot pour lancer, en lignes ; vide : prête. Un écran neuf (`screen: page`) veut au moins une fiche avec sa partie `ecran`. */
-function manquesSpec(repo, lot) {
-  const { dir, fiches, illisibles } = fichesDuLot(repo, lot), manques = fiches.map((f) => manqueFiche(repo, f)).filter(Boolean);
+function manquesSpec(repo, lot, cwd) {
+  const { dir, fiches, illisibles } = fichesDuLot(repo, lot), manques = fiches.map((f) => manqueFiche(repo, cwd, f)).filter(Boolean);
   const neuf = lotEcranNeuf(repo, lot) && !fiches.some(({ doc }) => doc.ecran);
   if (fiches.length && !neuf) return manques;
   const quoi = fiches.length ? `le lot ajoute un écran (screen: page) et aucune de ses fiches n'a de partie « ecran » (${fiches.map((f) => f.fiche).join(', ')})`
     : `aucune fiche de ${dir}/ ne nomme le lot ${lot} (clé « lot » de ecran: ou de sujet:)`;
-  return [`${quoi}\n    à écrire : ${dir}/<écran>/fiche.yaml avec « lot: ${lot} » (gabarit : ${GABARIT}) et sa maquette, puis cadence spec pret ${dir}/<écran>/fiche.yaml`,
+  return [`${quoi}\n    à écrire, à la main ou par un cadence run sans --lot : ${dir}/<écran>/fiche.yaml avec « lot: ${lot} » (gabarit : ${GABARIT}) et sa maquette, puis cadence spec pret ${depuisIci(repo, cwd, dir)}/<écran>/fiche.yaml`,
     ...illisibles.map((l) => `⚠ ${l.fiche} : illisible (${l.erreur}), son lot n'est pas connu`), ...manques];
 }
 
@@ -74,12 +72,25 @@ function demandeSpec(repo, lot) {
   return !!l && l.visible === undefined && l.screen === undefined && parent !== lot && lotVisible(repo, parent);
 }
 
-/** Le lot a déjà du travail : une revue au plan, ou un run (du lot ou d'une de ses sous-tâches) intégré ou avec des commits, non abandonné. */
+/**
+ * Les commits propres à `ref` depuis `depuis` ont touché autre chose que la spec : un fichier hors du dossier des fiches, de .cadence/, du plan et de ses dérivés,
+ * et de l'entrée Nouveautés que le brief demande. null sans commit, ou illisible. Noté dans l'état après chaque session (`hors_spec`, lot-visible.ts).
+ */
+export function horsSpec(cwd, depuis, ref) {
+  const lire = (...args) => { const r = gitSpawnSync(args, { cwd, encoding: 'utf8' }); return r.status === 0 ? r.stdout : ''; };
+  if (!Number(lire('rev-list', '--count', `${depuis}..${ref}`))) return null;
+  const d = derivesDuPlan(cwd), dossiers = [dossierDesSpecs(cwd), '.cadence', DOSSIER_NOUVEAUTES].map((x) => `${x}/`);
+  return lire('diff', '--name-only', '--no-renames', '-z', `${depuis}...${ref}`).split('\0').filter(Boolean)
+    .some((f) => f !== d.plan && !estDerive(d, f) && !dossiers.some((x) => f.startsWith(x)));
+}
+/** Un run non abandonné a commencé le code : ce que sa session a noté, sinon ses commits, sinon son intégration. */
+const aCode = (repo, e) => !e.clos?.abandon && (e.hors_spec ?? (e.base && refDuRun(e) ? horsSpec(repo, e.base, refDuRun(e)) : null) ?? !!e.integre);
+
+/** Le lot a déjà du travail : une revue au plan, ou un run (du lot ou d'une de ses sous-tâches) qui a commité autre chose que la spec. */
 function dejaCommence(repo, lot, dossier) {
   const { entier } = nomsDuRun(repo, lot);
   const revue = [lot, parentDe(repo, lot)].some((x) => { const r = revuesDuLotListe(lotDuPlan(repo, x) ?? {}); return !!(r.revue || r.ux || r.avant.length || r.avantUx.length); });
-  return revue || runsDuDepot(dossier, repo).some((e) => entier.has(e.lot) && !e.clos?.abandon
-    && (!!e.integre || (!!e.base && !!refDuRun(e) && ecransTouches(repo, e.base, refDuRun(e)) !== null)));
+  return revue || runsDuDepot(dossier, repo).some((e) => entier.has(e.lot) && aCode(repo, e));
 }
 
 /** La raison de --sans-spec notée au lot par raf, puis commitée si le plan était propre ; jamais deux fois la même. Un échec est dit, le run part. */
@@ -98,23 +109,22 @@ function noter(repo, lot, raison, { out, sansIntegration }) {
 }
 
 /**
- * La garde au lancement de `cadence run` : jette le refus (rien n'est encore écrit), ou note la raison de --sans-spec à chaque lot à qui sa spec manque.
- * `lots` : la fournée (--avec, L1346), porteur en premier ; sans elle, le seul `lot`. `avantNote` : ce qui doit être commité avant que la note ne change le
- * plan (un `raf start` laissé là). Rien dans le run qu'un --fond détache : son lanceur l'a gardé.
+ * La garde au lancement de `cadence run` : jette le refus (rien n'est encore écrit), ou rend la note de --sans-spec à poser au plan, à chaque lot à qui sa spec
+ * manque. `lots` : la fournée (--avec, L1346), porteur en premier ; sans elle, le seul `lot`. executerRun pose la note après ses propres refus et après le commit
+ * d'un `raf start` laissé là. Le run qu'un --fond détache, gardé par son lanceur, n'est plus refusé et pose la note.
  */
-export function garderSpec(repo, { lot, lots = lot ? [lot] : [], raison, env, dossier, out, sansIntegration, avantNote }) {
-  if (env.CADENCE_RUN_JOURNAL) return;
+export function garderSpec(repo, { lot, lots = lot ? [lot] : [], raison, env, dossier, out, sansIntegration, cwd = repo }) {
+  if (env.CADENCE_RUN_JOURNAL && raison === undefined) return undefined;
   const sans = lots.filter((l) => demandeSpec(repo, l) && !dejaCommence(repo, l, dossier))
-    .map((l) => ({ lot: l, manques: manquesSpec(repo, l) })).filter((x) => x.manques.length);
+    .map((l) => ({ lot: l, manques: manquesSpec(repo, l, cwd) })).filter((x) => x.manques.length);
   if (raison === undefined) {
-    if (!sans.length) return;
+    if (!sans.length) return undefined;
     const noms = sans.map((x) => x.lot).join(', '), s = sans.length > 1 ? 's' : '';
     throw new Error(`⚠ lot${s} ${noms} visible${s} sans spec prête (L1327), rien n'est lancé :\n${[...new Set(sans.flatMap((x) => x.manques))].map((m) => `  - ${m}`).join('\n')}\n`
       + '  ou lancer quand même, la raison notée au plan : même commande avec --sans-spec "<raison>"');
   }
-  if (!sans.length) { out(`--sans-spec sans objet : ${lots.length ? `le lot ${lots.join(', ')} n'a pas besoin de cette exception (spec prête, lot non visible ou déjà commencé)` : 'run sans --lot'}`); return; }
-  avantNote();
-  for (const x of sans) noter(repo, x.lot, raison.trim().replace(/\s+/g, ' '), { out, sansIntegration });
+  if (!sans.length) { out(`--sans-spec sans objet : ${lots.length ? `le lot ${lots.join(', ')} n'a pas besoin de cette exception (spec prête, lot non visible ou déjà commencé)` : 'run sans --lot'}`); return undefined; }
+  return () => { for (const x of sans) noter(repo, x.lot, raison.trim().replace(/\s+/g, ' '), { out, sansIntegration }); };
 }
 
 /** Le paragraphe du brief : la spec du lot est la référence à lire. Vide sans spec. */

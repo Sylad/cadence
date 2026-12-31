@@ -150,7 +150,7 @@ A lot that adds or changes a screen is `visible`: after the implementation, have
 proposed sub-tasks back to the human (add a line `Report file: <absolute path>` outside the repository, and the folder of the captures: it answers in 15 lines at most — verdict, findings with their rule or measure, not verified, sub-tasks, the paths — and keeps the measurements in that file, L452) — or, where the folder's `cadence.yaml` says `lead.ux: lead`, form the UX verdict yourself (see « The UX verdict » in section 2c).
 
 A lot with `screen: page` or `spec: true` gets its mockup and sheet **before** the code, each in its own `cadence run`
-(« write the mockup and the sheet of <screen>, no application code », with `--sans-spec "writes the spec"` for a visible lot).
+**without `--lot`** (« write the mockup and the sheet of <screen> for lot <lot>, no application code »: such a run is not asked for a ready spec).
 Then `cadence spec pret <fiche>` (L1327): `spec check`, the project's reviewers (`spec.relecteurs` of `cadence.yaml`; without
 it the `ux-reviewer`, mockup mode), a blind reading; fix what it prints in the sheet, replay, and commit with the command it prints. `cadence run` refuses a visible lot
 without that ready spec, except to correct a lot already begun or with `--sans-spec "<reason>"`. The hypotheses of the sheet are relayed to the human. Its acceptance tests are written from the

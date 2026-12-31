@@ -134,6 +134,13 @@ describe('critère 2 : formulations douteuses', () => {
     expect(trouver('regles:\n  - id: R1\n    enonce: >\n      Une première ligne\n      puis le tri, etc.\n      et le filtre si\n      besoin.\n')).toEqual(['5 R1.enonce etc', '6 R1.enonce si besoin']);
   });
 
+  it('un fuseau, un libellé cité et un titre de test ne sont pas des formulations ; une énumération qui finit par « /etc. » en est une', () => {
+    const e = (t: string) => trouver(`regles:\n  - id: R1\n    enonce: ${JSON.stringify(t)}\n`);
+    for (const t of ['l\'heure en Etc/UTC', 'fuseau Etc/GMT+1', 'le bouton « à voir plus tard » reste actif', 'le bouton “À voir” reste actif', 'le bouton "à voir" reste actif']) expect(e(t), t).toEqual([]);
+    for (const t of ['couleurs/polices/etc.', 'les couleurs/polices/etc', 'couleurs/polices/etc…', 'clair/lisible/adapté', 'le bouton « Suite », etc.', '« a » puis à voir « b »']) expect(e(t), t).toHaveLength(1);
+    expect(trouver('regles:\n  - id: R1\n    tests: ["R1 — appel adapté : accepté"]\n')).toEqual([]);
+  });
+
   it('« par exemple » passe hors d un énoncé ; un texte exact, la source citée d une règle et un commentaire ne sont pas jugés', () => {
     expect(trouver('regles:\n  - id: R1\n    si_faux: par exemple un tiret\n    message: "Vide, etc."\n    source: "le brief : « si besoin »"\n# TODO\n')).toEqual([]);
     expect(trouver('champs:\n  - { id: a, libelle: "À voir", source: "la source appropriée" }\n')).toEqual(['2 a.source appropriée']);

@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -180,6 +180,77 @@ describe('critère 6 : les deux exceptions', () => {
     const repo = projet('    visible: true\n', { prete: true }), r = await lancer(repo, ['--sans-spec', 'au cas où']);
     expect(r.sortie).toContain('--sans-spec sans objet'); expect(r.code).toBe(0);
     expect(lire(repo, '.cadence/raf.yaml')).not.toContain('au cas où');
+  });
+});
+
+describe('relecture du lot : ce que la garde laissait passer ou disait mal', () => {
+  const ecritSpec = (cwd: string) => { writeFileSync(join(cwd, FICHE), `${lire(cwd, FICHE)}\n# précisée\n`); mkdirSync(join(cwd, 'docs/nouveautes'), { recursive: true }); writeFileSync(join(cwd, 'docs/nouveautes/2026-12-31-bande.md'), 'L609\n'); commit(cwd, 'docs(L609): fiche'); };
+  const sansPorte = ['--sans-porte'];
+  /** La porte du projet de test veut `fait.txt` ; un run de spec ne l'écrit pas : il est déjà dans la base. */
+  const porteVerte = (repo: string): string => { writeFileSync(join(repo, 'fait.txt'), 'base\n'); commit(repo, 'base'); return repo; };
+
+  it('un run qui n a écrit que la spec, intégré ou non, ne commence pas le lot : le run de code veut sa spec prête', async () => {
+    const repo = porteVerte(projet('    visible: true\n'));
+    expect((await lancer(repo, ['--sans-spec', 'écrit la spec', ...sansPorte], { actions: [ecritSpec] })).code).toBe(0);
+    expect(etats(repo)[0]).toMatchObject({ etat: 'integre', hors_spec: false });
+    refuse(await lancer(repo));
+    expect((await lancer(repo, ['--sans-spec', 'urgence', ...sansPorte], { actions: [commite('src.txt')] })).code).toBe(0);
+    expect((await lancer(repo, sansPorte, { actions: [commite('suite.txt')] })).code).toBe(0); // du code intégré : une correction
+  });
+
+  it('la spec s écrit dans un run sans --lot : ni garde, ni étape maquette, ni consigne contraire ; il ne commence pas le lot', async () => {
+    const repo = porteVerte(projet(PAGE)), l: string[] = [], appels: { args: string[]; env: NodeJS.ProcessEnv }[] = [];
+    const code = await cmdRun(['Écris la maquette et la fiche de L609, aucun code', ...sansPorte], { cwd: repo, env: {}, out: (x) => l.push(x), err: (x) => l.push(x), now: () => new Date() }, fauxClaude([ecritSpec], appels));
+    expect(code, l.join('\n')).toBe(0);
+    expect(appels[0]!.args.join('\n')).not.toContain('Maquette d\'abord'); expect(appels[0]!.args.join('\n')).not.toContain('N\'écris pour ce lot ni fiche');
+    const r = await lancer(repo);
+    refuse(r);
+    rmSync(join(repo, 'docs/specs'), { recursive: true }); commit(repo, 'sans fiche');
+    expect((await lancer(repo)).sortie).toContain('cadence run sans --lot');
+    for (const f of ['skills/lead/SKILL.md', 'docs/v2/2026-11-09-cadence-run.md']) { expect(lire(racine, f)).not.toMatch(/--sans-spec "writes the spec"|ou le run qui écrit la spec/); }
+  });
+
+  it('lancé depuis un sous-dossier : les commandes conseillées s y jouent telles quelles', async () => {
+    const repo = projet('    visible: true\n'), ici = join(repo, 'docs');
+    const depuis = async (extra: string[] = []) => { const l: string[] = []; const code = await cmdRun(['Montre la bande', '--lot', 'L609', ...extra], { cwd: ici, env: {}, out: (x) => l.push(x), err: (x) => l.push(x), now: () => new Date() }, fauxClaude([commite('fait.txt')])); return { code, sortie: l.join('\n') }; };
+    expect((await depuis()).sortie).toContain('à jouer : cadence spec pret specs/bande-lots-clos/fiche.yaml');
+    declarerPrete(repo);
+    const r = await depuis();
+    execFileSync('bash', ['-c', /git add .*$/m.exec(r.sortie)![0]], { cwd: ici });
+    expect(git(repo, 'status', '--porcelain')).toBe('');
+    expect((await depuis()).code).toBe(0);
+  });
+
+  it('résultat ignoré par .gitignore : la cause est dite et la commande conseillée passe', async () => {
+    const repo = projet('    visible: true\n');
+    writeFileSync(join(repo, '.gitignore'), 'node_modules\n*.json\n'); commit(repo, 'ignore'); declarerPrete(repo);
+    const r = await lancer(repo);
+    refuse(r);
+    expect(r.sortie).toContain(`ignoré par git : ${RESULTAT}`);
+    execFileSync('bash', ['-c', /git add .*$/m.exec(r.sortie)![0]], { cwd: repo });
+    expect((await lancer(repo)).code).toBe(0);
+  });
+
+  it('--sans-spec avec un refus plus tardif : rien noté ni commité', async () => {
+    const repo = projet('    visible: true\n'), tete = git(repo, 'rev-parse', 'HEAD');
+    const r = await lancer(repo, ['--sans-spec', 'essai', '--registre', 'D-99']);
+    expect(r.sortie).toContain('D-99 absente du registre'); expect([r.code, r.lances]).toEqual([1, 0]);
+    expect([git(repo, 'rev-parse', 'HEAD'), git(repo, 'status', '--porcelain')]).toEqual([tete, '']);
+    writeFileSync(join(repo, 'cadence.yaml'), `${lire(repo, 'cadence.yaml')}run:\n  loop: 12\n`); commit(repo, 'réglage mal formé');
+    const avant = git(repo, 'rev-parse', 'HEAD');
+    expect((await lancer(repo, ['--sans-spec', 'essai'])).lances).toBe(0);
+    expect([git(repo, 'rev-parse', 'HEAD'), git(repo, 'status', '--porcelain')]).toEqual([avant, '']);
+  });
+
+  it('--fond détache --sans-spec : le run détaché, déjà gardé, note la raison', async () => {
+    const repo = projet('    visible: true\n');
+    const r = await lancer(repo, ['--sans-spec', 'urgence'], { env: { CADENCE_RUN_JOURNAL: '/dev/null', CADENCE_RUN_ID: '20261231100000-2' } });
+    expect(r.sortie).toContain('raison notée au lot L609 et commitée'); expect(r.lances).toBe(1);
+  });
+
+  it('questions montées à l humain : la commande porte --tranche', async () => {
+    const repo = projet(PAGE); declarerPrete(repo, 'humain'); commit(repo, 'résultat');
+    expect((await lancer(repo)).sortie).toContain(`cadence spec pret ${FICHE} --tranche "<sa décision>"`);
   });
 });
 

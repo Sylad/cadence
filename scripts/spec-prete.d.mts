@@ -22,3 +22,5 @@ export function empreinteSpec(repo: string, fichiers: string[]): Record<string, 
 export function changesDepuis(avant: Record<string, string>, apres: Record<string, string>): string[];
 export function lireResultat(repo: string, fiche: string): ResultatSpec | { erreur: string } | null;
 export function etatPret(repo: string, fiche: string): { prete: boolean; manque?: string; pieces: PiecesSpec; resultat?: ResultatSpec };
+export function depuisIci(repo: string, cwd: string, f: string): string;
+export function aCommiter(repo: string, cwd: string, fichiers: string[], message: string): { fichiers: string[]; ignores: string[]; commande: string } | null;

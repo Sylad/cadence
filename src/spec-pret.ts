@@ -6,7 +6,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import {
-  changesDepuis, empreinteSpec, etatPret, lireFiche, lireResultat, piecesSpec, resultatDe, type DefautSpec, type PiecesSpec, type QuestionSpec, type RelectureSpec, type ResultatSpec,
+  aCommiter, changesDepuis, depuisIci, empreinteSpec, etatPret, lireFiche, lireResultat, piecesSpec, resultatDe, type DefautSpec, type PiecesSpec, type QuestionSpec, type RelectureSpec, type ResultatSpec,
 } from '../scripts/spec-prete.mjs';
 import type { Io } from './cli/context.js';
 import { readSpecConfig, type Relecteur } from './config/spec-keys.js';
@@ -59,7 +59,7 @@ met hors périmètre. N'invente pas de question pour en rendre une : une spec co
 Rends \`questions\` : pour chacune, \`cible\` (l'id du champ ou de la règle, ou la clé de la fiche) et \`question\` (une phrase, qui dit ce qui manque).`,
 };
 
-interface Passe { repo: string; fiche: string; io: Io; home: string; pieces: PiecesSpec; doc: Obj }
+interface Passe { repo: string; fiche: string; io: Io; home: string; pieces: PiecesSpec; doc: Obj; tranche?: string }
 type Sortie = { structured: unknown } | { echec: string };
 
 async function session(p: Passe, s: Pick<StepSpec, 'kind' | 'brief' | 'schema' | 'agent' | 'cwd' | 'label' | 'permissionMode' | 'disablePlugins'>, def: AgentDef): Promise<Sortie> {
@@ -123,13 +123,18 @@ const brut = (p: Passe): string | null => { const f = join(p.repo, resultatDe(p.
 /** Écrit le résultat si la spec et le résultat sont restés tels que la passe les a lus ; sinon le dit et n'écrit rien. */
 function ecrire(p: Passe, empreinte: Record<string, string>, avant: string | null, r: Omit<ResultatSpec, 'version' | 'date' | 'empreinte'>): string | null {
   const changes = changesDepuis(empreinte, empreinteSpec(p.repo, piecesSpec(p.repo, p.fiche).fichiers));
-  if (changes.length) { p.io.err(`✗ modifié pendant la passe, rien n'est écrit : ${changes.join(', ')} — rejouer : ${commande(p)}`); return null; }
-  if (brut(p) !== avant) { p.io.err(`✗ ${resultatDe(p.fiche)} a changé pendant la passe (une autre l'a écrit), rien n'est écrit — rejouer : ${commande(p)}`); return null; }
+  if (changes.length) { p.io.err(`✗ modifié pendant la passe, rien n'est écrit : ${changes.join(', ')} — ${rejouer(p)}`); return null; }
+  if (brut(p) !== avant) { p.io.err(`✗ ${resultatDe(p.fiche)} a changé pendant la passe (une autre l'a écrit), rien n'est écrit — ${rejouer(p)}`); return null; }
   const contenu = `${JSON.stringify({ version: 1, etat: r.etat, date: p.io.now().toISOString(), empreinte, relecteurs: r.relecteurs, avis: r.avis, lecture: r.lecture, ...(r.decision ? { decision: r.decision } : {}) }, null, 2)}\n`;
   writeFileSync(join(p.repo, resultatDe(p.fiche)), contenu);
   return contenu;
 }
-const commande = (p: Pick<Passe, 'fiche'>): string => `cadence spec pret ${shellQuote(p.fiche)}`;
+const commande = (p: Pick<Passe, 'fiche' | 'repo' | 'io'>): string => `cadence spec pret ${shellQuote(depuisIci(p.repo, p.io.cwd, p.fiche))}`;
+/** La même passe à rejouer après un échec : la décision de l'humain n'est à redonner que tant que le résultat écrit l'attend. */
+function rejouer(p: Pick<Passe, 'fiche' | 'repo' | 'io' | 'tranche'>): string {
+  const lu = lireResultat(p.repo, p.fiche), attend = !!lu && 'etat' in lu && lu.etat === 'humain';
+  return `rejouer : ${commande(p)}${attend && p.tranche !== undefined ? ` --tranche ${shellQuote(p.tranche)}` : ''}`;
+}
 
 function direRelectures(io: Io, rs: RelectureSpec[]): void {
   for (const r of rs) {
@@ -157,7 +162,9 @@ function direSuite(p: Passe, r: Pick<ResultatSpec, 'etat' | 'relecteurs' | 'lect
 function direPrete(p: Passe): number {
   const fichiers = [...p.pieces.fichiers, resultatDe(p.fiche)], ecran = p.doc.ecran as Obj | undefined, lot = ecran?.lot ?? (p.doc.sujet as Obj | undefined)?.lot;
   p.io.out(`spec prête : ${p.fiche} (zéro question à la lecture à l'aveugle) ; toute modification de la fiche ou de la maquette l'annule`);
-  p.io.out(`à commiter pour que cadence run la voie : git add -- ${fichiers.map(shellQuote).join(' ')} && git commit -m ${shellQuote(`docs(${texte(lot) ? lot : 'spec'}): spec prête, ${dirname(p.fiche).split('/').at(-1)}`)}`);
+  const reste = aCommiter(p.repo, p.io.cwd, fichiers, `docs(${texte(lot) ? lot : 'spec'}): spec prête, ${dirname(p.fiche).split('/').at(-1)}`);
+  if (reste?.ignores.length) p.io.out(`⚠ ignoré par git : ${reste.ignores.join(', ')} — le commiter quand même (-f), sinon cadence run ne verra pas la spec prête`);
+  if (reste) p.io.out(`à commiter pour que cadence run la voie : ${reste.commande}`);
   return 0;
 }
 
@@ -204,12 +211,12 @@ export async function specPret(rest: string[], o: { io: Io; root: string; config
   if (rest.length !== 1) throw new RafError(USAGE);
   if (io.env[RUN_SESSION_VAR]) throw new RafError(`spec pret refusé dans une session de run (${io.env[RUN_SESSION_VAR]}) : c'est le travail du lead, avant le run`);
   const repo = realpathSync(o.root), fiche = dansLeDepot(repo, io.cwd, rest[0]!);
-  if (o.check() !== 0) { io.out(`pas prête : corriger ces écarts, puis rejouer : ${commande({ fiche })}`); return 1; }
+  if (o.check() !== 0) { io.out(`pas prête : corriger ces écarts, puis ${rejouer({ repo, fiche, io, tranche: o.tranche })}`); return 1; }
   const doc = lireFiche(repo, fiche).doc as Obj, pieces = piecesSpec(repo, fiche), ecran = aPartieEcran(doc);
-  const p: Passe = { repo, fiche, io, home: claudeConfigDir(io.env), pieces, doc };
+  const p: Passe = { repo, fiche, io, home: claudeConfigDir(io.env), pieces, doc, tranche: o.tranche };
   if (ecran && !pieces.maquettes.length) {
     io.out(`✗ maquette absente : ecran.maquette (${String((doc.ecran as Obj | undefined)?.maquette ?? 'non dit')}) n'est pas un fichier du dépôt`);
-    io.out(`pas prête : écrire la maquette, puis rejouer : ${commande(p)}`);
+    io.out(`pas prête : écrire la maquette, puis ${rejouer(p)}`);
     return 1;
   }
   for (const m of pieces.manquants) io.out(`⚠ ${m} : chargé par la maquette, introuvable dans le dépôt — le lecteur ne le verra pas`);
@@ -224,7 +231,7 @@ async function faireRelire(p: Passe, defs: Map<Relecteur, AgentDef>, empreinte: 
   const lu = brut(p);
   if (defs.size) p.io.out(`relecture par ${[...defs.keys()].map(nomDe).join(' ; ')}…`);
   const relues = await relectures(p, defs);
-  if ('echec' in relues) { p.io.err(`✗ ${relues.echec} — rien n'est écrit, la spec n'est pas prête ; rejouer : ${commande(p)}`); return 1; }
+  if ('echec' in relues) { p.io.err(`✗ ${relues.echec} — rien n'est écrit, la spec n'est pas prête ; ${rejouer(p)}`); return 1; }
   const arret = relues.some((x) => x.defauts.some(arrete));
   const etape = { etat: arret ? 'relecture' as const : 'relue' as const, relecteurs: relues, ...reste };
   const avant = ecrire(p, empreinte, lu, etape);
@@ -243,7 +250,7 @@ async function passer(p: Passe, depart: Reprise, defs: Map<Relecteur, AgentDef>,
   const { relues, avant } = acquis;
   io.out('lecture à l\'aveugle…');
   const questions = await lectureAveugle(p);
-  if ('echec' in questions) { io.err(`✗ lecture à l'aveugle : ${questions.echec} — jamais comptée comme zéro question, la spec n'est pas prête ; rejouer : ${commande(p)}`); return 1; }
+  if ('echec' in questions) { io.err(`✗ lecture à l'aveugle : ${questions.echec} — jamais comptée comme zéro question, la spec n'est pas prête ; ${rejouer(p)}`); return 1; }
   const passes = depart.passes + 1, etat = !questions.length ? 'prete' as const : passes >= 2 ? 'humain' as const : 'questions' as const;
   const fin = { etat, relecteurs: relues, avis, lecture: { passes, questions }, ...decision };
   if (ecrire(p, empreinte, avant, fin) === null) return 1;

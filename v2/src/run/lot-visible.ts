@@ -5,19 +5,22 @@ import { existsSync } from 'node:fs';
 import { lotsDuRun } from '../../../scripts/fournee-run.mjs';
 import { consigneNouveautes, entreesQuiCitent, lotVisible } from '../../../scripts/nouveautes-du-run.mjs';
 import { apresReponse, apresSession, etapeMaquette, type Maquette } from '../../../scripts/maquette-du-run.mjs';
-import { consigneSpec, specsDuLot } from '../../../scripts/garde-spec.mjs'; // L1327
+import { consigneSpec, horsSpec, specsDuLot } from '../../../scripts/garde-spec.mjs'; // L1327
 import { noterEcran, poserEtape } from '../../../scripts/maquette-validee.mjs';
 
 export type { Maquette };
 type Dire = (l: string) => void;
 /** Ce que ce module lit et écrit de l'état du run (Etat, run.ts). */
 interface EtatLot { id: string; repo: string; worktree: string; lot?: string; lots?: string[]; lot_visible?: boolean; nouveautes?: { entrees: string[] | null; manquante: boolean };
-  maquette?: Maquette; ecrans?: string[]; fichier: string; cible: string; etat: string; detail: string }
+  maquette?: Maquette; ecrans?: string[]; hors_spec?: boolean; fichier: string; cible: string; etat: string; detail: string }
+
+/** Ce que les commits de la session ont fait, noté avant que la cible les contienne : écrans, et code de l'écran neuf (L1150, L1342), autre chose que la spec (L1327). */
+function noterSession(e: EtatLot): void { noterEcran(e); if (e.lot) e.hors_spec = horsSpec(e.worktree, e.cible, 'HEAD') ?? e.hors_spec; }
 
 /** Les entrées Nouveautés qui citent le lot visible, lues au commit du run ; « manquante » ne bloque pas l'intégration, la fin du run le dit. */
 export function noterNouveautes(e: EtatLot): void {
   if (!e.lot_visible || !e.lot || !existsSync(e.worktree)) return;
-  noterEcran(e); const entrees = entreesQuiCitent(e.worktree, e.lot); // L1342 : une session finie en erreur n'est pas passée par arretMaquette
+  noterSession(e); const entrees = entreesQuiCitent(e.worktree, e.lot); // L1342 : une session finie en erreur n'est pas passée par arretMaquette
   e.nouveautes = { entrees, manquante: entrees?.length === 0 };
 }
 
@@ -39,7 +42,7 @@ export function consignesLotVisible(e: EtatLot, o: { sansMaquette?: boolean; mai
 
 /** Après une session : la maquette d'un écran neuf est-elle soumise à l'humain ? Sinon le run passe en attente (vrai), sans porte ni intégration. */
 export function arretMaquette(e: EtatLot, out: Dire): boolean {
-  noterEcran(e); // L1150, L1342 : avant que la cible contienne les commits de ce run
+  noterSession(e); // L1150, L1342 : avant que la cible contienne les commits de ce run
   const m = apresSession(e.maquette, existsSync(`${e.worktree}.question.md`), { id: e.id });
   e.maquette = m.maquette;
   if (m.ligne) out(m.ligne);

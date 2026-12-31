@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { run } from '../src/cli.js';
+import { relecteursDe } from '../src/spec-relecteurs.js';
 import { git } from './session-harness.js';
 import { gitRepo, readJsonLines, tempDir } from './helpers.js';
 
@@ -40,10 +41,10 @@ function projet(o: { config?: string } = {}) {
   const bin = join(base, 'claude'), log = join(base, 'log'), plan = join(base, 'plan');
   writeFileSync(bin, FAKE); chmodSync(bin, 0o755); writeFileSync(log, '');
   const env: Record<string, string> = { PATH: process.env.PATH!, HOME: base, CADENCE_HOME: join(base, 'cadence'), CADENCE_CLAUDE_BIN: bin, CLAUDE_CONFIG_DIR: home, FAKE_LOG: log, FAKE_PLAN: plan };
-  const pret = async (rendus: { relecture?: Record<string, unknown>; lecture?: unknown; pendant?: object }, args: string[] = [FICHE], plus: Record<string, string> = {}) => {
+  const pret = async (rendus: { relecture?: Record<string, unknown>; lecture?: unknown; pendant?: object }, args: string[] = [FICHE], plus: Record<string, string> = {}, cwd = repo) => {
     writeFileSync(plan, JSON.stringify({ relecture: { '*': RAS }, lecture: { questions: [] }, ...rendus })); writeFileSync(log, '');
     const l: string[] = [];
-    const code = await run(['spec', 'pret', ...args], { cwd: repo, env: { ...env, ...plus }, out: (x) => l.push(x), err: (x) => l.push(x), now: () => new Date('2027-01-05T10:00:00Z') });
+    const code = await run(['spec', 'pret', ...args], { cwd, env: { ...env, ...plus }, out: (x) => l.push(x), err: (x) => l.push(x), now: () => new Date('2027-01-05T10:00:00Z') });
     return { code, sortie: l.join('\n'), appels: readJsonLines(log) as { agent: string; aveugle: boolean; args: string[]; brief: string; cwd: string; fichiers: string[] }[] };
   };
   const resultat = () => JSON.parse(readFileSync(join(repo, RESULTAT), 'utf8'));
@@ -73,6 +74,44 @@ describe('critère 5 : check, relecteurs, lecture à l aveugle, résultat à cô
     execFileSync('bash', ['-c', /git add -- .*$/m.exec(r.sortie)![0]], { cwd: p.repo });
     expect(git(p.repo, 'status', '--porcelain')).toBe('');
     expect(git(p.repo, 'log', '-1', '--format=%s')).toContain('L609');
+  });
+
+  it('la commande de commit n emporte ni un fichier déjà indexé ni rien d autre, se joue depuis un sous-dossier, et passe un résultat ignoré', async () => {
+    const p = projet(), ici = join(p.repo, 'docs');
+    writeFileSync(join(p.repo, '.gitignore'), '*.json\n'); git(p.repo, 'add', '.gitignore'); git(p.repo, 'commit', '-qm', 'ignore');
+    writeFileSync(join(p.repo, 'autre.txt'), 'travail en cours'); git(p.repo, 'add', 'autre.txt');
+    const r = await p.pret({}, ['specs/bande-lots-clos/fiche.yaml'], {}, ici);
+    expect(r.code, r.sortie).toBe(0); expect(r.sortie).toContain('ignoré par git');
+    execFileSync('bash', ['-c', /git add .*$/m.exec(r.sortie)![0]], { cwd: ici });
+    expect(git(p.repo, 'show', '--format=', '--name-only', 'HEAD')).toBe(RESULTAT);
+    expect(git(p.repo, 'status', '--porcelain')).toBe('A  autre.txt');
+    expect((await p.pret({})).sortie).not.toContain('git add'); // déjà commitée : rien à jouer
+  });
+
+  it('« rejouer » depuis un sous-dossier : la commande citée retrouve la fiche', async () => {
+    const p = projet(), ici = join(p.repo, 'docs', 'qa'); mkdirSync(ici, { recursive: true });
+    const r = await p.pret({ lecture: QUESTION }, ['../specs/bande-lots-clos/fiche.yaml'], {}, ici);
+    expect(r.sortie).toMatch(/cadence spec pret \.\.\/specs\/bande-lots-clos\/fiche\.yaml$/m);
+  });
+
+  it('échec d une passe lancée avec --tranche : « rejouer » garde la décision', async () => {
+    const p = projet();
+    await p.pret({ lecture: QUESTION }); p.retoucher(); await p.pret({ lecture: QUESTION }); p.retoucher();
+    const r = await p.pret({ relecture: { '*': 'crash' } }, [FICHE, '--tranche', 'on montre 99+']);
+    expect(r.sortie).toMatch(/rejouer : cadence spec pret \S+ --tranche 'on montre 99\+'$/m);
+    expect((await p.pret({}, [FICHE, '--tranche', 'on montre 99+'])).code).toBe(0);
+  });
+
+  it('srcset, poster et <image href> de la maquette : reçus par le lecteur, et leur modification annule « prête »', async () => {
+    const p = projet(), images = ['a-1x.png', 'a-2x.png', 'b.png', 'poster.jpg', 'fond.png', 'plan.svg'];
+    for (const f of images) writeFileSync(join(p.repo, DIR, f), f);
+    p.retoucher(`${DIR}/maquette.html`, '<img srcset="a-1x.png 1x,a-2x.png 2x, b.png"><video poster="poster.jpg"></video><svg><image href="fond.png"/><use xlink:href="plan.svg#x"/></svg><a href="absent.html">x</a>');
+    const r = await p.pret({});
+    expect(r.code, r.sortie).toBe(0); expect(r.sortie).not.toContain('absent.html');
+    for (const f of images) {
+      expect(r.appels.at(-1)!.fichiers).toContain(`${DIR}/${f}`);
+      expect(Object.keys(p.resultat().empreinte)).toContain(`${DIR}/${f}`);
+    }
   });
 
   it('rejouée sans changement : prête, aucune session ; fiche, maquette ou capture modifiée après « prêt » : tout est relu', async () => {
@@ -254,6 +293,13 @@ describe('critère 3 : les relecteurs déclarés par le projet', () => {
     for (const oui of ['Vagues', 'lot clos', 'CHARGÉ', 'docs/specs/bande-lots-clos/**', '"**/maquette.html"']) expect(await vaut(oui), oui).toBe(true);
     for (const non of ['météo', 'vag', 'docs/specs/autre/**', '"*.sql"']) expect(await vaut(non), non).toBe(false);
   }, 60_000);
+
+  it('quand : pluriels en -aux et -ies retrouvés ; « prix » ne trouve pas « pris », « port » ni « portes »', () => {
+    const lu = (mot: string, texte: string) => relecteursDe([{ role: 'metier', type: 'agent', nom: 'expert', quand: [mot] }], { doc: { cas: `on voit ${texte} ici` }, fichiers: [] }, false).retenus.length === 1;
+    for (const [m, t] of [['canal', 'les canaux'], ['canaux', 'le canal'], ['journal', 'journaux'], ['travail', 'travaux'], ['travaux', 'travail'], ['Tableaux', 'un tableau'], ['jeu', 'jeux'], ['jeux', 'un jeu'],
+      ['prix', 'le prix'], ['lots clos', 'le lot clos'], ['marée', 'MAREES'], ['entry', 'entries'], ['boxes', 'a box'], ['box', 'boxes']] as const) expect(lu(m, t), `${m} / ${t}`).toBe(true);
+    for (const [m, t] of [['prix', 'il a pris'], ['pris', 'le prix'], ['port', 'les portes'], ['canal', 'canard'], ['mal', 'normal']] as const) expect(lu(m, t), `${m} / ${t}`).toBe(false);
+  });
 
   it('clé mal formée : erreur nommée, aucune session', async () => {
     const r = await projet({ config: conf('{ role: chef, agent: x }') }).pret({});

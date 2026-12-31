@@ -31,11 +31,20 @@ function motifDe(mot: string): RegExp {
   return new RegExp(`(?<![\\p{L}\\p{N}_-])${corps}(?![\\p{L}\\p{N}_]|-\\p{Ll})`, exact ? 'gu' : 'giu');
 }
 
-/** Un chemin ou un appel : « /etc/hosts », « src/etc/x », « etc/x.ts » ; « adapté/approprié » n'en est pas un. */
+/** Un chemin ou un appel : « /etc/hosts », « src/etc/x », « etc/x.ts », ou un fuseau (« Etc/UTC ») ; « adapté/approprié » n'en est pas un. */
 const CHEMIN = /(?<![^\s"'(«[])(?:\.{0,2}\/[^\s"')»\]]+|[^\s"'(«[/]+\/[^\s"')»\]]*[/.][^\s"')»\]]+)/g;
+const FUSEAU = /\bEtc\/[A-Z][\w+-]*/g;
+/** Une énumération, pas un chemin : « couleurs/polices/etc. », « clair/lisible/adapté ». Seul ce qui précède son dernier mot est masqué. */
+const FIN_ENUMERATION = /^(?:etc|adaptée?s?|appropriée?s?)(?![\p{L}\d_-]|\.\w)/iu;
+/** Un texte cité entre guillemets est exact (un libellé, un titre) : il ne se reformule pas. */
+const CITE = /«[^«»]*»|“[^“”]*”|"[^"]*"/g;
 const masque = (m: string): string => m.replace(/[^\n]/g, '¤');
-/** Le code entre accents graves et les chemins ne sont pas des formulations : masqués, retours à la ligne gardés (on compte les lignes dessus). */
-const aJuger = (t: string): string => t.normalize('NFC').replace(/`[^`]*`/g, masque).replace(CHEMIN, masque);
+function masqueChemin(m: string): string {
+  const fin = m.lastIndexOf('/');
+  return fin > 0 && !/^[./]/.test(m) && FIN_ENUMERATION.test(m.slice(fin + 1)) ? masque(m.slice(0, fin)) + m.slice(fin) : masque(m);
+}
+/** Le code entre accents graves, les textes cités et les chemins ne sont pas des formulations : masqués, retours à la ligne gardés (on compte les lignes dessus). */
+const aJuger = (t: string): string => t.normalize('NFC').replace(/`[^`]*`/g, masque).replace(CITE, masque).replace(FUSEAU, masque).replace(CHEMIN, masqueChemin);
 
 /** Le nom d'une entrée de liste : son id, sinon son champ. */
 function nomEntree(x: unknown): string | null {
@@ -56,15 +65,16 @@ function textes(n: unknown, ou = '', cle = '', dansRegle = false): Texte[] {
   return isSeq(n) ? n.items.flatMap((x, i) => textes(x, nomEntree(x) ?? `${ou}[${i + 1}]`, cle, dansRegle)) : [];
 }
 
-/** Les textes exacts (à l'écran, titres) et la source citée d'une règle ne se reformulent pas ; la source d'un champ ou d'une donnée se juge. */
+/** Les textes exacts (à l'écran, titres), les titres de tests et la source citée d'une règle ne se reformulent pas ; la source d'un champ ou d'une donnée se juge. */
 const EXACTS = new Set(['message', 'libelle', 'titre']);
-const seJuge = (t: Texte, f: Formulation): boolean => !EXACTS.has(t.cle) && !(t.dansRegle && t.cle === 'source')
+const seJuge = (t: Texte, f: Formulation): boolean => !EXACTS.has(t.cle) && !(t.dansRegle && (t.cle === 'source' || t.cle === 'tests'))
   && (f.ou !== 'enonce' || (t.dansRegle && t.cle === 'enonce'));
 
 /** La ligne de la `n`-ième occurrence dans le texte brut de la valeur ; à défaut (échappement, césure), la ligne où la valeur commence. */
 function ligneDe(source: string, lignes: LineCounter, t: Texte, re: RegExp, n: number): number {
   const [debut, fin] = t.noeud.range ?? [0, 0];
-  const brut = aJuger(source.slice(debut, fin)), m = [...brut.matchAll(re)][n];
+  const brut = aJuger(source.slice(debut, fin).replace(/^"([\s\S]*)"$/, '¤$1¤')), // les guillemets YAML ne citent rien
+     m = [...brut.matchAll(re)][n];
   return lignes.linePos(debut).line + (m ? brut.slice(0, m.index).split('\n').length - 1 : 0);
 }
 

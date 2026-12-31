@@ -6,6 +6,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parse } from 'yaml';
+import { gitSpawnSync } from './git-tampon.mjs';
+import { argShell } from './porte-rapide.mjs';
 
 const estObjet = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const posix = (p) => p.split(sep).join('/');
@@ -21,20 +23,34 @@ function dansLeDepot(repo, f) {
   } catch { return null; }
 }
 
-/** Ce qu'une page, une feuille de style ou un script charge : `src`, `<link href>`, `url()`, `@import`, import de module. Un lien `<a href>` n'est pas suivi. */
+/** Ce qu'une page, une feuille de style ou un script charge : `src`, `poster`, `srcset`, `<link href>`, `<image href>`, `<use href>`, `<object data>`, `url()`, `@import`,
+ * import de module. Un lien `<a href>` n'est pas suivi. */
 const CHARGE = [
-  /\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi,
+  /\s(?:src|poster)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi,
   /\burl\(\s*(?:"([^"]*)"|'([^']*)'|([^\s"')]+))\s*\)/gi,
   /@import\s+(?:"([^"]*)"|'([^']*)')/gi,
   /\b(?:from|import)\s*(?:\(\s*)?(?:"(\.{1,2}\/[^"]*)"|'(\.{1,2}\/[^']*)')/g,
 ];
-const BALISE_LINK = /<link\b[^<>]*/gi;
-const HREF = /\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
+const BALISE_LIEE = /<(?:link|image|feImage|use|object)\b[^<>]*/gi;
+const HREF = /\s(?:xlink:href|href|data)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
+const SRCSET = /\s(?:image)?srcset\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
+/** Les adresses d'un `srcset` : « a.png 1x, b.png 2x », la virgule collée ou non au descripteur ; une virgule au milieu d'une adresse en fait partie. */
+function adressesSrcset(valeur) {
+  const out = [];
+  let adresse = true;
+  for (const mot of valeur.split(/\s+/).filter(Boolean)) {
+    const suite = adresse ? mot : mot.includes(',') ? mot.slice(mot.indexOf(',') + 1) : null;
+    if (suite) out.push(suite.replace(/,$/, ''));
+    adresse = suite === '' || !!suite?.endsWith(',');
+  }
+  return out;
+}
 const TEXTE = new Set(['.html', '.htm', '.css', '.svg', '.js', '.mjs']);
 /** Les chemins locaux que `texte` charge ; une adresse (`https:`, `data:`, `//`), une ancre et un chemin absolu du site ne sont pas des fichiers de la spec. */
 function charges(texte) {
-  const lus = [...CHARGE.flatMap((r) => [...texte.matchAll(r)]), ...(texte.match(BALISE_LINK) ?? []).flatMap((l) => [...l.matchAll(HREF)])];
-  const liens = lus.map((m) => (m[1] ?? m[2] ?? m[3] ?? '').trim().split(/[?#]/)[0]);
+  const valeur = (m) => (m[1] ?? m[2] ?? m[3] ?? '').trim();
+  const lus = [...CHARGE.flatMap((r) => [...texte.matchAll(r)]), ...(texte.match(BALISE_LIEE) ?? []).flatMap((l) => [...l.matchAll(HREF)])].map(valeur);
+  const liens = [...lus, ...[...texte.matchAll(SRCSET)].flatMap((m) => adressesSrcset(valeur(m)))].map((l) => l.split(/[?#]/)[0]);
   return [...new Set(liens)].filter((l) => l && !/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(l));
 }
 const decode = (l) => { try { return decodeURIComponent(l); } catch { return l; } };
@@ -110,4 +126,26 @@ export function etatPret(repo, fiche) {
   const changes = changesDepuis(r.empreinte, empreinteSpec(repo, pieces.fichiers));
   if (changes.length) return non(`modifiée depuis ${r.etat === 'prete' ? 'qu\'elle a été déclarée prête' : 'la dernière passe'} : ${changes.join(', ')}`);
   return r.etat === 'prete' ? { prete: true, pieces, resultat: r } : non(EN_SUSPENS[r.etat]);
+}
+
+/** Le chemin `f` du dépôt tel qu'il se tape depuis `cwd` : une commande conseillée se joue là où on l'a lue. */
+export const depuisIci = (repo, cwd, f) => posix(relative(realpathSync(cwd), join(realpathSync(repo), f)));
+
+/** Les fichiers que HEAD ne tient pas tels quels (modifiés, non suivis, ignorés). */
+function nonCommites(repo, fichiers) {
+  const noms = (...args) => { const r = gitSpawnSync(['--literal-pathspecs', ...args, '--', ...fichiers], { cwd: repo, encoding: 'utf8' }); return r.status === 0 ? r.stdout.split('\0').filter(Boolean) : null; };
+  const tenus = noms('ls-tree', '-r', '-z', '--name-only', '--full-tree', 'HEAD'), changes = noms('diff', '--name-only', '--no-renames', '-z', 'HEAD');
+  return tenus && changes ? fichiers.filter((f) => !tenus.includes(f) || changes.includes(f)) : fichiers;
+}
+
+/**
+ * Ce qui reste à commiter de `fichiers`, ou null : `commande`, à jouer telle quelle depuis `cwd`, ne commite qu'eux ; `ignores` : ceux que .gitignore écarte
+ * (d'où `git add -f` : sans eux au commit, le worktree du run n'aurait pas la spec).
+ */
+export function aCommiter(repo, cwd, fichiers, message) {
+  const non = nonCommites(repo, fichiers);
+  if (!non.length) return null;
+  const r = gitSpawnSync(['check-ignore', '-z', '--stdin'], { cwd: repo, encoding: 'utf8', input: non.join('\0') });
+  const ignores = r.status === 0 ? r.stdout.split('\0').filter(Boolean) : [], noms = non.map((f) => argShell(depuisIci(repo, cwd, f))).join(' ');
+  return { fichiers: non, ignores, commande: `git add ${ignores.length ? '-f ' : ''}-- ${noms} && git commit -m ${argShell(message)} -- ${noms}` };
 }

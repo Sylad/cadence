@@ -50,14 +50,34 @@ describe('L1106 — le golden master tient quand la version du paquet monte', ()
     expect(norme('3.3.1')('WCAG 2.2, cadence 3.3.1 ; v3.3.1 ; WCAG 2.2 (3.3.1)')).toBe('WCAG 2.2, cadence <version> ; v<version> ; WCAG 2.2 (<version>)');
   });
 
-  it('agents/, skills/ et templates/ : aucun numéro de critère WCAG n\'est pris pour la version du paquet qui l\'atteindrait (L1264)', () => {
-    const textes = ['agents', 'skills', 'templates'].flatMap((d) => readdirSync(join(racine, d), { recursive: true, encoding: 'utf8' }).map((f) => join(racine, d, f)))
-      .filter((f) => /\.(md|json|ya?ml|mjs|html)$/.test(f)).map((f) => ({ f, t: readFileSync(f, 'utf8') }));
-    // Une ligne qui nomme la norme : chacun de ses numéros x.y.z devient à son tour la version du paquet.
-    const lignes = textes.flatMap(({ f, t }) => t.split('\n').filter((l) => /\bWCAG\b|\bSC \d/.test(l)).map((l) => ({ f, l })));
-    const criteres = lignes.flatMap(({ f, l }) => [...l.matchAll(/\b\d+\.\d+\.\d+\b/g)].map((m) => ({ f, l, version: m[0] })));
-    expect(criteres.map((c) => c.version)).toContain('3.3.1');
-    expect(criteres.filter((c) => normaliser(c.l, { racine: '/racine-absente', pkg: '/paquet-absent', version: c.version }) !== c.l)).toEqual([]);
+  // Les versions publiées avant la courante (titres de CHANGELOG.md) : le paquet ne les reportera plus, les citer ne change rien à une release.
+  const publiees = new Set([...readFileSync(join(racine, 'CHANGELOG.md'), 'utf8').matchAll(/^## \[(\d+\.\d+\.\d+)\]/gm)].map((m) => m[1]).filter((v) => v !== actuelle));
+
+  /** Les numéros x.y.z de ce texte, hors versions déjà publiées, que le golden master masquerait le jour où le paquet porte ce numéro. */
+  const masquables = (t: string) => {
+    const ctx = { racine: '/racine-absente', pkg: '/paquet-absent' };
+    return t.split('\n').flatMap((l) => [...l.matchAll(/(?<![\d.])\d+\.\d+\.\d+(?!\.?\d)/g)].map((m) => m[0])
+      .filter((version) => !publiees.has(version) && normaliser(l, { ...ctx, version }) !== normaliser(l, ctx)));
+  };
+
+  // L1294 : la sélection des lignes ne reprend plus les mots que le masquage épargne (« WCAG », « SC ») : un numéro écrit sans eux ne se voyait pas.
+  it('agents/, skills/ et templates/ : aucun numéro n\'est pris pour la version du paquet qui l\'atteindrait (L1264)', () => {
+    const textes = ['agents', 'skills', 'templates'].flatMap((d) => readdirSync(join(racine, d), { recursive: true, withFileTypes: true }))
+      .filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name)).map((f) => ({ f, t: readFileSync(f, 'utf8') })).filter(({ t }) => !t.includes('\0'));
+    for (const lu of ['agents/ux-reviewer.md', 'templates/salle/salle.js']) expect(textes.map(({ f }) => f)).toContain(join(racine, lu));
+    expect(textes.flatMap(({ f, t }) => masquables(t).map((version) => ({ f, version }))),
+      'numéro masqué le jour où le paquet le porte : écrire « WCAG x.y.z » pour un critère, ou citer une version déjà publiée').toEqual([]);
+  });
+
+  // L1294 (revue du 30-12, voisin 7) : un exemple de constat citant le critère 3.3.1 sans répéter la norme sur sa ligne.
+  it('un critère cité sans nommer la norme sur sa ligne est nommé (L1294)', () => {
+    const agent = readFileSync(join(racine, 'agents/ux-reviewer.md'), 'utf8');
+    expect(masquables(`${agent}\nExample: Login form — Error Identification (3.3.1).\n`)).toEqual([...masquables(agent), '3.3.1']);
+  });
+
+  it('le contrôle : version à venir et version courante nommées ; version déjà publiée, critère sous sa norme, forme de retrait et adresse, non (L1294)', () => {
+    expect(masquables(`Status Messages (99.1.3).\ncompatible ${actuelle}`)).toEqual(['99.1.3', actuelle]);
+    expect(masquables('since 2.0.0, left the help in 3.1.0\n(WCAG 4.1.2, 4.1.3)\nretiré (9.9.9)\nhttp://127.0.0.1:5173')).toEqual([]);
   });
 
   // L1294 (revue du 30-12) : les trois rejeux avaient été remplacés par une recherche de la version suivante dans le texte de test/golden/. Elle ne

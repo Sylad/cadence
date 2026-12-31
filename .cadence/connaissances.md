@@ -1,5 +1,4 @@
 # Connaissances du projet
-- `git log --format= --name-only -z` conserve le texte de vérification des signatures avec `log.showSignature=true`, que `fichiersGit` prend pour un chemin. (L1266, 2026-12-30)
 - le rapport « usage limit was reached » vient d'une consigne de grâce de Claude Code (`grep -a "short grace allowance"` sur le binaire 2.1.358), donnée quand le statut n'est pas `rejected`. (L1275, 2026-12-30)
 - figer `performance.now()` neutralise le délai d’attente de `test/salle-navigateur.ts`. Utiliser un minuteur indépendant pour attendre le rendu. (L1270, 2026-12-30)
 - Sur le rapport réel du 18 décembre, S7 et S8 sont toutes deux mesurables à l’étape 3, contrairement à la répartition supposée par le test L1125. (L1125, 2026-12-30)
@@ -42,3 +41,4 @@
 - `sousTachesDeclarees` reconnaît les annulations par le titre des commits de revert, perdu lors du squash (scripts/attente-fin-run.mjs:81-94). (L1328, 2026-12-31)
 - une optionnelle `file:` systématiquement sautée par npm fait rejouer `npm ci` à chaque porte, même après une installation réussie. (L1200, 2026-12-31)
 - Une porte verte de `cadence run` ne reprend au journal que les préfixes de `A_RELIRE` dans `scripts/analyse.mjs:489`. (L1308, 2026-12-31)
+- `budget-geste-nominal-l1268.test.ts` rejoue tout `budget.test.ts` avec un budget, une version ou un plan avancés ; un cas ajouté à ce dernier doit rester vrai après une publication. (L1312, 2026-12-31)

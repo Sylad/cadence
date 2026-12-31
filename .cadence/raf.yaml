@@ -9052,13 +9052,16 @@ lots:
       - { date: 2026-12-31, text: "majeures (relevé du 31-12, L1344), un lot chacune : eslint 10 ; vitest 5 (accepte vite 7 ; Node ^22.12.0 || ^24.0.0 || >=26.0.0, ni 23 ni 25) ; vite 8 avec vite-node 6 ; knip 6 ; jscpd 5 ; typescript 6.0.3, acceptée par les plages des outils en place (compilation non essayée) ; typescript 7 à attendre (typescript-eslint et sonarjs : <6.1) ; @types/node 24, 25 et 26 à ne pas prendre tant que engines dit Node >=22.18. knip et jscpd sont des outils du cliquet : base à remesurer. Encore à monter dans leur plage après 7 jours : typescript-eslint 8.79.0 et jscpd 4.3.1 (le 04-01)." }
   - id: L1344
     title: "Lot à part de l'arbitrage de L746 (.cadence/revues/cadence-L746.md) : reprendre les 1 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
-    status: todo
+    status: done
     estimate: 0.3
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "dépendances directes comparées au registre npm le 31-12 (test/fixtures/dependances-l1344.json) ; règle : dernière version de la plage publiée depuis 7 jours au moins. Montées : typescript-eslint 8.74.0 → 8.77.0 (racine), @types/node 22.20.5 → 22.20.8 (racine et v2). Déjà à la dernière : eslint-plugin-sonarjs 4.2.3, yaml 2.9.1. Pas montées, et pourquoi — typescript-eslint 8.77.0 → 8.79.0 : publiée le 28-12, moins de 7 jours (8.78.0 aussi) ; jscpd 4.3.0 → 4.3.1 : publiée le 28-12, moins de 7 jours ; jscpd 4.3.0 → 5.5.0 : majeure, hors de la plage ^4.3.0 ; @types/node 22.20.8 → 26.6.12 : majeure, les types suivent le Node minimal du paquet (engines >=22.18) ; eslint 9.39.5 → 10.17.0 : majeure, hors de la plage ^9.39.5 ; knip 5.88.1 → 6.59.0 : majeure, hors de la plage ^5.88.1 ; typescript 5.9.3 → 7.1.2 : majeure, refusée par typescript-eslint 8.79.0 et eslint-plugin-sonarjs 4.2.3 (typescript <6.1.0) ; vite 7.3.8 → 8.4.6 : majeure, hors de la plage ^7.3.8, à monter avec vite-node ; vite-node 5.3.0 → 6.0.0 : majeure, demande vite ^8.0.0 ; vitest 4.1.12 → 5.1.2 : majeure, hors de la plage ^4.1.12. Majeures proposées au lot L1343." }
       - { date: 2026-12-31, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L746.md" }
       - { date: 2026-12-31, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : ouvrir un lot par majeure proposée dans la note de L1343 ? Recommandation : oui pour eslint 10, vitest 5, vite 8 avec vite-node 6, knip 6 et jscpd 5 ; attendre pour typescript 7 (typescript-eslint et sonarjs demandent <6.1) ; ne pas prendre @types/node 26 tant que engines dit Node >=22.18." }
+    review: { date: 2026-12-31, verdict: "conforme : revue auto 1ce01a50eae11586c0539c86bc5f616645fd21f7 (.cadence/revues/cadence-L1344.md), reporté sur main f9af4d275", commit: f9af4d275cf14d7bafa734bcd586e53375a412aa, time: "17:36", instant: "2026-12-31T16:36:37.432Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1345
     title: "Lot à part de l'arbitrage de L1331 (.cadence/revues/cadence-L1331.md) : reprendre les 1 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
     status: todo

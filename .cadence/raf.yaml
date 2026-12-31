@@ -8874,6 +8874,8 @@ lots:
     status: todo
     estimate: 0.2
     created: 2026-12-31
+    notes:
+      - { date: 2026-12-31, text: "Travail déjà écrit avec ses tests, à reprendre d'abord : ~/projects/developpeur/tmp/patchs/cadence-L1138.reste.patch (reste non commité de la correction coupée de L1138, lignes 27-34 et 140-174)" }
   - id: L1334
     title: "Lot à part de l'arbitrage de L1322 (.cadence/revues/cadence-L1322.md) : reprendre les 1 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
     status: todo

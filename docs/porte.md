@@ -61,7 +61,7 @@ porte:
 ```
 
 With this key the `pre-push` hook lets the main branch go to `origin` without a verdict of the gate, when a workflow of `.github/workflows`, read at the pushed
-sha, starts on every push of that branch (one filtered by `paths` does not count). Nothing else moves: a sha whose gate is **red** is still refused, another
+sha, starts on every push of that branch (one filtered by `paths` does not count; nor does any when the message of the pushed commit carries `[skip ci]` or another mention on which GitHub starts nothing). Nothing else moves: a sha whose gate is **red** is still refused, another
 branch or another remote still needs its verdict, and the guard of the reviewed lots (`CADENCE_PUSH_UNREVIEWED`) is whole. When the key cannot apply, the refusal ends
 with « porte.push: ci sans effet : <reason> ». Another value refuses the gate and the push, never a gate lifted by a typo.
 

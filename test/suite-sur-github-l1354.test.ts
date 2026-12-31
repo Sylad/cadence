@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { readPorteConfig } from '../src/porte/porte-config.js';
 import { poserGel, tagPublie } from '../src/repo/gel-release.js';
+import { sansSuite } from '../src/release/release-ci-verdict.js';
 import { releaseMarquee } from '../src/release/release.js';
 import { cleanupTempDirs, commit, gitRepo, tempDir } from './helpers.js';
 
@@ -88,7 +89,7 @@ describe('L1354 — une publication de bout en bout, CI verte', () => {
     const blanc = await cadence(p.dir, ['release', 'patch', '--dry-run']);
     expect(blanc.code, blanc.texte).toBe(0);
     expect(blanc.texte.split('\n')).toContain(SUITE);
-    expect(blanc.texte).toMatch(/✓ .*→ npm pack --dry-run \(/);
+    expect(blanc.texte).toMatch(/✓ .*→ npm run typecheck && npm pack --dry-run \(/);
     expect(blanc.texte).not.toContain('npm run prepublishOnly');
     expect(p.packs()).toBe(1);
     const vraie = await cadence(p.dir, ['release', 'patch']);
@@ -131,8 +132,47 @@ const ABSENTES: [string, (p: Projet) => void, RegExp, RegExp | null][] = [
   ['run en cours', (p) => p.github([reel(VERT, p.code, { status: 'in_progress', conclusion: '' })]), /CI de main en cours sur/, /CI de main en cours/],
   ['run annulé', (p) => p.github([reel(ANNULE, p.code, { attempt: 1 })]), /CI de main annulée sur/, /CI de main annulée/],
   ['un octet de code différent', (p) => { ecrire(p.dir, { 'a.txt': 'x' }, 'fix: octet'); }, /CI de main absente sur/, /CI de main absente/],
-  ['npm test sauté dans un run vert', (p) => p.github([reel(VERT, p.code)], jobsAvec('skipped')), /la CI est verte, mais aucun de ses runs sur ce code n'a joué npm test$/m, null],
+  ['npm test sauté dans un run vert', (p) => p.github([reel(VERT, p.code)], jobsAvec('skipped')), /la CI est verte, mais aucun de ses runs sur ce code ne montre verte l'étape « Run npm test » du job « tests »$/m, null],
 ];
+
+describe('L1354 — la répétition garde ce que prepublishOnly contrôle en plus de la suite', () => {
+  const avec = (prepublishOnly: string, verif: string) => paquet({ scripts: { prepublishOnly, verif, postprepublishOnly: 'node pack.cjs' } });
+
+  it('un contrôle que la CI ne joue pas : joué, vert ou rouge, sans la suite', async () => {
+    const vert = avec('npm run verif && npm test && node -e "process.exit(0)"', 'node -e 0');
+    const r = await cadence(vert.dir, ['release', 'patch', '--dry-run']);
+    expect(r.code, r.texte).toBe(0);
+    expect(r.texte).toContain('→ npm run verif && npm exec -c node -e "process.exit(0)" && npm exec -c node pack.cjs && npm pack --dry-run (');
+    expect([vert.suites(), vert.packs()]).toEqual([0, 2]);
+    const rouge = avec('npm run verif && npm test', 'node -e process.exit(7)');
+    const refus = await cadence(rouge.dir, ['release', 'patch', '--dry-run']);
+    expect(refus.code).toBe(2);
+    expect(refus.texte).toContain('$ npm run verif');
+    expect(rouge.suites()).toBe(0);
+  }, 180_000);
+
+  it('un prepublishOnly qui ne se découpe pas : joué en entier, suite comprise, et dit', async () => {
+    const p = avec('cd . && npm run verif && npm test', 'node -e 0');
+    const r = await cadence(p.dir, ['release', 'patch', '--dry-run']);
+    expect(r.code, r.texte).toBe(0);
+    expect(r.texte).toContain('suite jouée ici : le script npm qui l\'appelle (prepublishOnly) ne se découpe pas en commandes « a && b »');
+    expect(r.texte).not.toContain('suite non rejouée');
+    expect(p.suites()).toBe(1);
+  }, 180_000);
+
+  it.each<[string, string[][] | null]>([
+    ['npm test', []],
+    ['npm run test', []],
+    ['npm run typecheck && npm run qualite && npm test', [['npm', 'run', 'typecheck'], ['npm', 'run', 'qualite']]],
+    ['npm run tout', [['npm', 'run', 'lint']]],
+    ['CI=1 tsc && npm t', [['npm', 'exec', '-c', 'CI=1 tsc']]],
+    ['X=1 && npm test', null],
+    ['node -e "a && b" && npm test', null],
+    ['(cd v2 && tsc) && npm test', null],
+  ])('%s sans la suite', (commande, reste) => {
+    expect(sansSuite(commande, { test: 'vitest run', tout: 'npm run lint && npm test' })).toEqual(reste);
+  });
+});
 
 describe('L1354 — preuve absente : comportement d’avant', () => {
   it.each(ABSENTES)('%s : la porte joue la suite et dit pourquoi', async (_n, poser, raison) => {
@@ -174,16 +214,21 @@ describe('L1354 — preuve absente : comportement d’avant', () => {
     expect(p.appels()).toEqual([]);
   }, 180_000);
 
-  it.each<[string, string, Jobs | undefined]>([
-    ['sans étape de tests', TESTS_YML.replace(/npm test$/m, 'npm run lint'), undefined],
-    ['npm test au rouge toléré', TESTS_YML.replace('- run: npm test\n', '- run: npm test\n        continue-on-error: true\n'), undefined],
-    ['npm test || true', TESTS_YML.replace('- run: npm test\n', '- run: npm test || true\n'), undefined],
-    ['un job voisin « tests-lint »', TESTS_YML, jobsAvec('success', 'tests-lint (24)')],
-  ])('CI verte, %s : elle ne prouve pas la suite', async (_n, yml, jobs) => {
+  const ILLISIBLE = 'aucune étape de ses workflows ne se lit comme npm test seul à la racine (sans option, continue-on-error, working-directory ni shell)';
+  const PAS_VERTE = (job: string) => `aucun de ses runs sur ce code ne montre verte l'étape « Run npm test » du job « ${job} »`;
+  it.each<[string, string, Jobs | undefined, string]>([
+    ['sans étape de tests', TESTS_YML.replace(/npm test$/m, 'npm run lint'), undefined, ILLISIBLE],
+    ['npm test au rouge toléré', TESTS_YML.replace('- run: npm test\n', '- run: npm test\n        continue-on-error: true\n'), undefined, ILLISIBLE],
+    ['npm test avec une option', TESTS_YML.replace('- run: npm test\n', '- run: npm test -- --reporter=dot\n'), undefined, ILLISIBLE],
+    ['npm test dans un dossier', TESTS_YML.replace('- run: npm test\n', '- run: npm test\n        working-directory: v2\n'), undefined, ILLISIBLE],
+    ['un job au nom calculé', TESTS_YML.replace('  tests:\n    runs-on', '  tests:\n    name: tests node ${{ matrix.node }}\n    runs-on'), jobsAvec('success', 'tests node 24'), PAS_VERTE('tests node ${{ matrix.node }}')],
+    ['npm test || true', TESTS_YML.replace('- run: npm test\n', '- run: npm test || true\n'), undefined, ILLISIBLE],
+    ['un job voisin « tests-lint »', TESTS_YML, jobsAvec('success', 'tests-lint (24)'), PAS_VERTE('tests')],
+  ])('CI verte, %s : elle ne prouve pas la suite, et le message ne dit que ce qui a été lu', async (_n, yml, jobs, raison) => {
     const p = paquet({ workflows: { 'tests.yml': yml } });
     if (yml !== TESTS_YML || jobs) p.github([reel(VERT, p.code)], jobs);
     versionner(p.dir);
-    expect((await porteDe(p.dir)).texte).toContain("aucun de ses runs sur ce code n'a joué npm test");
+    expect((await porteDe(p.dir)).texte).toContain(`suite jouée ici : la CI est verte, mais ${raison}\n`);
     expect(p.suites()).toBe(1);
   }, 180_000);
 
@@ -225,6 +270,7 @@ describe('L1354 — la preuve change entre la lecture et l’usage', () => {
     const r = await porteDe(p.dir);
     expect(r.code, r.texte).toBe(2);
     expect(r.texte).toContain('la preuve de la suite a changé pendant la porte : CI de main rouge');
+    expect(r.texte).not.toMatch(/ : vert$/m);
     const conseil = / ; relancer : cadence (verify --gate --sha [0-9a-f]{7})$/m.exec(r.texte)![1]!;
     const push = `refs/heads/main ${sha} refs/heads/main ${'0'.repeat(40)}\n`;
     expect((await cadence(p.dir, ['hook', 'pre-push', 'origin'], push)).texte).toContain('aucun verdict de la porte');
@@ -263,6 +309,14 @@ describe('L1354 — porte.push: ci', () => {
     ecrire(dir, { '.github/workflows/tests.yml': TESTS_YML }, 'ci: tests');
     expect((await pousser(dir)).code).toBe(0);
     expect((await pousser(dir, { sha: code })).code).toBe(3);
+  });
+
+  it.each(['fix: a [skip ci]', 'fix: a\n\n\nskip-checks: true'])('un commit sur lequel GitHub ne lance rien (%j) : le verdict reste exigé', async (message) => {
+    const { dir } = paquet({ porte: AVEC });
+    ecrire(dir, { 'a.txt': 'x' }, message);
+    const r = await pousser(dir);
+    expect(r.code).toBe(3);
+    expect(r.texte).toContain('porte.push: ci sans effet : le message de ce commit dit à GitHub de ne lancer aucun workflow');
   });
 
   it('un verdict rouge refuse toujours', async () => {

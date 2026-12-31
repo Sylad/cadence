@@ -6,7 +6,7 @@ import { parse } from 'yaml';
 import { RafError } from '../plan/plan.js';
 import { isObject } from '../config/yaml-keys.js';
 import type { GardeCI } from './release-ci-main.js';
-import { preuveDuClone, sansLaSuite } from './release-ci-preuve.js';
+import { preuveDuClone, type SansSuite } from './release-ci-preuve.js';
 import { suiteJouee, uneSeuleFois } from './release-ci-verdict.js';
 import { queueSortie, texteSortie, type Sortie } from './release-fumee.js';
 import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
@@ -393,8 +393,8 @@ export function ciAvantEcriture(root: string, dryRun: boolean, cv: CommitDeVersi
     if (workflows.length === 0) out('CI de publication : aucun workflow déclenché par un tag dans .github/workflows — rien à rejouer');
     else {
       const etapes = workflows.flatMap((w) => w.etapes);
-      const preuve = () => (ci && suiteJouee(clone, etapes) !== null ? preuveDuClone(root, clone, ci, out) : null);
-      const jouer = (run: number | null) => rejouerCI(tmp, clone, run === null ? workflows : sansLaSuite(clone, workflows, run), { version: cv.version, dryRun }, out);
+      const preuve = () => (ci && suiteJouee(clone, etapes) !== null ? preuveDuClone(root, clone, { ci, workflows }, out) : null);
+      const jouer = (sans: SansSuite | null) => rejouerCI(tmp, clone, sans?.workflows ?? workflows, { version: cv.version, dryRun }, out);
       uneSeuleFois(root, clone, { etapes, preuve, jouer }, out);
     }
   } finally {

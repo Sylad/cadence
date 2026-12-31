@@ -9,7 +9,7 @@ import { memeSuite } from '../verify/suite-verdict.js';
 import { ecartDeCode } from '../../scripts/contenu-code.mjs';
 import type { WorkflowCI } from './release-ci.js';
 import { constatDe, constater, exiges, injoignable, lecteur, memesCodes, type GardeCI, type Run } from './release-ci-main.js';
-import { appelle } from './release-ci-verdict.js';
+import { appelle, sansSuite } from './release-ci-verdict.js';
 
 /** `run` : le run GitHub qui a joué la suite, verte ; `suite` : le corps du script npm `test` à ce contenu. */
 type Preuve = { run: number; suite: string } | { raison: string };
@@ -79,14 +79,19 @@ function chercher(root: string, ref: string, garde: GardeCI): Preuve {
   if (!liste.length) return { raison: `aucun workflow ne part à chaque envoi de ${courante}` };
   const shas = memesCodes(root, garde.plan() ?? undefined, ref);
   let run: number | null = null;
+  const cherchees: EtapeDeSuite[] = [];
   for (const w of liste) {
     const runsDe = lecteur(garde.gh, w.f, w.b);
     const c = constater(shas, runsDe);
     if (c.etat !== 'verte') return { raison: `CI de ${w.b} ${c.etat} sur ${c.sha.slice(0, 7)} : ${w.f}${c.run ? ` (run ${c.run.databaseId})` : ''}` };
     const etapes = etapesDeLaSuite(fileAt(root, ref, `.github/workflows/${w.f}`) ?? '', scripts);
+    cherchees.push(...etapes);
     if (run === null && etapes.length) run = runDeLaSuite(garde.gh, shas, runsDe, etapes);
   }
-  return run === null ? { raison: 'la CI est verte, mais aucun de ses runs sur ce code n\'a joué npm test' } : { run, suite: scripts.test };
+  if (run !== null) return { run, suite: scripts.test };
+  return { raison: `la CI est verte, mais ${cherchees.length
+    ? `aucun de ses runs sur ce code ne montre verte l'étape ${cherchees.map((e) => `« ${e.etape} » du job « ${e.job} »`).join(', ni ')}`
+    : 'aucune étape de ses workflows ne se lit comme npm test seul à la racine (sans option, continue-on-error, working-directory ni shell)'}` };
 }
 
 /** La suite est-elle verte sur GitHub pour le code de `ref` ? Toute panne et tout doute rendent la raison, jamais une preuve. */
@@ -98,28 +103,41 @@ function suiteSurGitHub(root: string, ref: string, garde: GardeCI): Preuve {
   }
 }
 
-/** La preuve pour le commit de version du clone, cherchée chez le lead sur son commit de départ ; dite, comme son absence. Rend le run, ou null. */
-export function preuveDuClone(root: string, clone: string, ci: GardeCI, out: (l: string) => void): number | null {
+/**
+ * Les workflows sans la suite : chaque commande de la racine qui l'appelle (`npm run prepublishOnly`, `npm test`) est remplacée par le reste de ce qu'elle
+ * joue (`sansSuite`) ; tout autre pas est gardé tel quel. Null quand une de ces commandes ne se découpe pas.
+ */
+function sansLaSuite(clone: string, workflows: WorkflowCI[], run: number): WorkflowCI[] | null {
+  const scripts = (paquetAu(clone, 'HEAD').scripts ?? {}) as Record<string, string>;
+  const texte = (c: string[][]) => c.map((a) => a.join(' ')).join(' && ');
+  let decoupe = true;
+  const etape = (e: WorkflowCI['etapes'][number]): typeof e => {
+    if (!e.commandes || e.dossier) return e;
+    const restes = e.commandes.map((c) => (appelle(c.join(' '), scripts) ? sansSuite(c.join(' '), scripts) : [c]));
+    if (restes.includes(null)) decoupe = false;
+    const reste = restes.flatMap((r) => r ?? []);
+    if (!reste.length) return { nom: e.nom, sautee: `suite verte sur GitHub, run ${run}` };
+    return { ...e, nom: e.nom.replace(texte(e.commandes), () => texte(reste)), commandes: reste };
+  };
+  const rendus = workflows.map((w) => ({ ...w, etapes: w.etapes.map(etape) }));
+  return decoupe ? rendus : null;
+}
+
+/** Ce que joue la répétition quand GitHub a joué la suite : `run` le dit, `workflows` est le reste. */
+export interface SansSuite { run: number; workflows: WorkflowCI[] }
+
+/** La preuve pour le commit de version du clone, cherchée chez le lead sur son commit de départ ; dite, comme son absence. Null : la suite est à jouer. */
+export function preuveDuClone(root: string, clone: string, { ci, workflows }: { ci: GardeCI; workflows: WorkflowCI[] }, out: (l: string) => void): SansSuite | null {
   const depart = tryGit(clone, ['rev-parse', '-q', '--verify', 'HEAD^']);
   const ecart = depart ? ecartDeCode(clone, depart, 'HEAD', ci.plan() ?? undefined) : 'commit de départ illisible';
   const p = ecart === null ? suiteSurGitHub(root, depart!, ci) : { raison: `le commit de version change du code (${ecart})` };
-  out('run' in p ? ligne(p.run) : `suite jouée ici : ${p.raison}`);
-  return 'run' in p ? p.run : null;
-}
-
-/** Les workflows sans les commandes de la racine qui jouent la suite (`npm run prepublishOnly`, `npm test`) ; le reste est gardé tel quel. */
-export function sansLaSuite(clone: string, workflows: WorkflowCI[], run: number): WorkflowCI[] {
-  const scripts = (paquetAu(clone, 'HEAD').scripts ?? {}) as Record<string, string>;
-  const texte = (c: string[][]) => c.map((a) => a.join(' ')).join(' && ');
-  return workflows.map((w) => ({
-    ...w,
-    etapes: w.etapes.map((e) => {
-      if (!e.commandes || e.dossier) return e;
-      const reste = e.commandes.filter((c) => !appelle(c.join(' '), scripts));
-      if (reste.length === e.commandes.length) return e;
-      return reste.length ? { ...e, nom: e.nom.replace(texte(e.commandes), texte(reste)), commandes: reste } : { nom: e.nom, sautee: `suite verte sur GitHub, run ${run}` };
-    }),
-  }));
+  const reste = 'run' in p ? sansLaSuite(clone, workflows, p.run) : null;
+  if ('run' in p && reste) {
+    out(ligne(p.run));
+    return { run: p.run, workflows: reste };
+  }
+  out(`suite jouée ici : ${'run' in p ? 'le script npm qui l\'appelle (prepublishOnly) ne se découpe pas en commandes « a && b »' : p.raison}`);
+  return null;
 }
 
 /** Le commit d'une version à publier : il porte le tag v<version> de son package.json, ou il ne change que la version de son seul parent. */

@@ -61,6 +61,9 @@ function pushedBranches(input: string): { sha: string; branche: string }[] {
   return pousses;
 }
 
+/** Les mentions du commit de tête sur lesquelles GitHub ne lance aucun workflow (docs.github.com, « Skipping workflow runs »). */
+const SANS_RUN = /\[(skip ci|ci skip|no ci|skip actions|actions skip)\]|^skip-checks: ?true$/im;
+
 /**
  * `porte.push: ci` (L1354) : la branche principale part vers origin sans verdict quand un workflow du sha poussé est joué à chacun de ses envois
  * (un filtre `paths` n'en est pas un). Rend null quand elle part, sinon pourquoi la clé ne vaut pas ici ('' : une autre branche, que la clé ne vise pas).
@@ -68,6 +71,7 @@ function pushedBranches(input: string): { sha: string; branche: string }[] {
 function sansCI(root: string, { sha, branche }: { sha: string; branche: string }, remote: string | undefined): string | null {
   if (branche !== principale(root)) return '';
   if (remote !== undefined && remote !== 'origin') return `l'envoi va à ${remote}, pas à origin`;
+  if (SANS_RUN.test(tryGit(root, ['show', '-s', '--format=%B', sha, '--']) ?? '')) return 'le message de ce commit dit à GitHub de ne lancer aucun workflow ([skip ci])';
   try {
     return workflowsDeBranche(root, branche, sha).length ? null : `aucun workflow de .github/workflows ne part à chaque envoi de ${branche}`;
   } catch (e) {

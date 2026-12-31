@@ -28,6 +28,7 @@
 ## La suite jouée une seule fois par publication, sur GitHub (L1354, L1269, D-154)
 
 - src/release/release-ci-preuve.ts : preuve = tous les workflows exigés verts sur ce code ET un de ces runs a joué une étape `npm test` en `success` (`gh run view --json jobs`). Étape sautée = commit de même code plus ancien ; run rouge ou douteux = arrêt. Lue par la répétition de `cadence release` et par `verify --gate` au seul commit de version (tag `v<version>`, ou un commit qui ne change que la version) ; relue après le build, perdue = code 2, rien n'est noté.
+- La répétition remplace `prepublishOnly` par ses autres commandes (`sansSuite`, release-ci-verdict.ts) : un contrôle que la CI ne joue pas reste joué ; un corps qui n'est pas `a && b` = suite jouée.
 - Un verdict de rejeu noté sans la suite porte `ci: <run>` : il ne vaut que si la preuve tient encore.
 - `porte.push: ci` (src/push/push-guard.ts) : main part vers origin sans verdict si un workflow du sha poussé part à chaque envoi ; un verdict rouge refuse toujours ; une autre valeur que `ci` lève `PorteRefusee`, sinon le hook laisserait tout passer.
 - Tests : test/suite-sur-github-l1354.test.ts, sur de vraies réponses de gh (test/fixtures/ci-l1354). Les skills `lead` et `deliver` gardent la règle générale du push : les changer rejoue des évals facturées.

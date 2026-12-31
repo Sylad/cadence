@@ -151,6 +151,8 @@ export interface GateCtx {
   chrono?: () => number;
   /** L1354 : `gh` et le plan, pour lire la CI du commit de version ; absente (tests) : aucune preuve cherchée sur GitHub, la suite est jouée. */
   ci?: GardeCI;
+  /** L1354, posée par la porte elle-même : la raison pour laquelle la preuve qui remplace la suite ne vaut plus, null si elle tient. */
+  relire?: () => string | null;
   /** L1209 (`--garder`) : au rouge, la copie jetable locale est gardée et son chemin dit, au lieu d'être retirée. */
   garder?: boolean;
 }
@@ -340,12 +342,7 @@ async function playGate(ctx: GateCtx): Promise<number> {
   if (avant !== null) return avant;
   // L1354 : pour le commit de version, la suite que GitHub a jouée verte sur ce code n'est pas rejouée ; la preuve est relue avant que le vert soit noté
   const { etapes, relire } = sansSuiteVerteSurGitHub(ctx, sansSuiteDejaVerte(ctx.repo, ctx.sha, allSteps, ctx.out));
-  const code = await playSteps(ctx, etapes, ctx.config, true);
-  const perdue = code === 0 ? relire() : null;
-  if (perdue === null) return code;
-  const short = ctx.sha.slice(0, 7);
-  ctx.out(`verify --gate ${short} : verdict non probant, rien n'est noté — la preuve de la suite a changé pendant la porte : ${perdue} ; relancer : cadence verify --gate --sha ${short}`);
-  return 2;
+  return playSteps({ ...ctx, relire }, etapes, ctx.config, true);
 }
 
 /**
@@ -361,7 +358,7 @@ async function playSteps(ctx: GateCtx, allSteps: Step[], config: PorteConfig, ve
   // Les fichiers détail d'une tentative sur l'hôte perdue en route sont retirés : ses lignes, qui les nommaient, ne sont jamais écrites.
   const ecrits: string[] = [];
   const remote = await tryRemote(ctx, short, async (exec, emit, horloge) => {
-    const done = await runSteps(allSteps, exec, emit, config, { short, horloge, detail: detailDe(ctx, short, ecrits) });
+    const done = await runSteps(allSteps, exec, emit, config, { short, horloge, detail: detailDe(ctx, short, ecrits), relire: ctx.relire });
     // Émise avec les lignes des étapes, avant le verdict de l'hôte, qui reste la dernière ligne ; le fichier détail n'est cité que s'il a été écrit.
     if (done.code === 1 && ctx.garder) emit(ligneGarderSansEffet(short, 'hote', ecrits.length > 0));
     return done;
@@ -421,7 +418,7 @@ async function playInPlace(ctx: GateCtx, o: Parameters<typeof playLocal>[1]): Pr
   });
   try {
     const { code, summary } = await runSteps(
-      allSteps, chronometrer((cmd) => sh(cmd, repo, { timeoutMs, group, env, mem }), timeoutMs, ctx.chrono), ctx.out, config, { short, horloge, detail: detailDe(ctx, short) },
+      allSteps, chronometrer((cmd) => sh(cmd, repo, { timeoutMs, group, env, mem }), timeoutMs, ctx.chrono), ctx.out, config, { short, horloge, detail: detailDe(ctx, short), relire: ctx.relire },
     );
     // Un autre processus peut avancer cet arbre ou y commiter le plan : s'il a bougé pendant la porte, les commandes ont lu un mélange de commits.
     const moved = mainTreeMoved(repo, sha) ?? sentinel.moved();
@@ -488,7 +485,7 @@ async function playLocal(ctx: GateCtx, o: {
     if (!ready(dir, repo)) return 2;
     for (const l of notes) out(l);
     const jouer = chronometrer((cmd) => sh(cmd, dir, { timeoutMs, group, env, mem }), timeoutMs, ctx.chrono);
-    const done = await runSteps(allSteps, jouer, out, config, { short, horloge, detail: detailDe(ctx, short) });
+    const done = await runSteps(allSteps, jouer, out, config, { short, horloge, detail: detailDe(ctx, short), relire: ctx.relire });
     gardee = done.code === 1 && ctx.garder === true;
     if (done.code === 1) out(ligneCopie(repo, short, dir, gardee));
     out(done.summary);
@@ -561,7 +558,7 @@ function direInstables(out: (line: string) => void, unstable: string[], depasse:
 
 async function runSteps(
   steps: Step[], run: (cmd: string) => Promise<Jouee>, out: (line: string) => void, config: PorteConfig,
-  { short, detail, horloge }: { short: string; detail: Detail; horloge: SuiviHorloge },
+  { short, detail, horloge, relire }: { short: string; detail: Detail; horloge: SuiviHorloge; relire: GateCtx['relire'] },
 ): Promise<{ code: number; summary: string }> {
   let red = 0;
   const delais: string[] = []; // L1331 : dites à la fin, après les lignes des étapes et avant le verdict
@@ -610,5 +607,8 @@ async function runSteps(
     direSortie(out, r, still.length + unloaded.length, (output) => detail(step.name, output));
   }
   for (const l of delais) out(l);
-  return { code: red === 0 ? 0 : 1, summary: red === 0 ? `verify --gate ${short} : vert` : `verify --gate ${short} : rouge (${red} étape${red > 1 ? 's' : ''} sur ${steps.length})` };
+  if (red > 0) return { code: 1, summary: `verify --gate ${short} : rouge (${red} étape${red > 1 ? 's' : ''} sur ${steps.length})` };
+  const perdue = relire?.() ?? null; // L1354 : lue avant de dire « vert », qu'une preuve perdue rendrait faux
+  return perdue === null ? { code: 0, summary: `verify --gate ${short} : vert` }
+    : { code: 2, summary: `verify --gate ${short} : verdict non probant, rien n'est noté — la preuve de la suite a changé pendant la porte : ${perdue} ; relancer : cadence verify --gate --sha ${short}` };
 }

@@ -1,11 +1,11 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { commandeReprise } from '../../scripts/environnement-run.mjs';
 import { cite, copierPieces, refusDisparu, texteDeReprise } from '../../scripts/reponse-revue.mjs';
 import { cmdRun } from '../src/run/cli.js';
-import type { Etat } from '../src/run/run.js';
+import { executerRun, type Etat } from '../src/run/run.js';
 import { commite, depot, etats, fauxClaude, git, poserTranscript, sortieProcessus } from './run-outils.js';
 import { dossierTemp } from './temp.js';
 
@@ -162,7 +162,7 @@ describe('la session ou le worktree n\'existe plus : code 3, rien de modifié (L
         // Le remède, joué tel quel dans un vrai bash : la demande du run, la revue et ses options arrivent à cadence, un mot chacune.
         const commande = r.err.slice(r.err.indexOf('lance un run neuf : ') + 'lance un run neuf : '.length).trim();
         const mots = execFileSync('bash', ['-c', `cadence() { printf '%s\\0' "$@"; }; ${commande}`], { cwd: repo, encoding: 'utf8' }).split('\0').slice(0, -1);
-        expect(mots).toEqual(['run', 'Crée fait.txt', `Le travail déjà fait est sur la branche ${e.branche} : reprends-le d'abord (git merge ${e.branche}).`, 'Revue du lot : Corrige l\'état et le reste', '--sans-integration', '--piece', revue]);
+        expect(mots).toEqual(['run', 'Crée fait.txt', `Le travail déjà fait est sur la branche ${e.branche} : reprends-le d'abord (git merge --squash ${e.branche}, puis commite).`, 'Revue du lot : Corrige l\'état et le reste', '--sans-integration', '--piece', revue]);
         // … et cadence l'accepte : un run neuf va au bout.
         const neuf = await lancer(repo, mots.slice(1), fauxClaude([commite('fait.txt')]));
         expect(neuf.code, neuf.erreur).toBe(0);
@@ -255,6 +255,14 @@ const refusDe = (e: Etat, texte = 'Corrige') => {
 /** Les mots que bash passe à cadence quand on colle la commande de run neuf que le refus imprime. */
 const motsDuRemede = (repo: string, message: string) => execFileSync('bash', ['-c', `cadence() { printf '%s\\0' "$@"; }; ${message.slice(message.indexOf(' : cadence run "') + 3)}`], { cwd: repo, encoding: 'utf8' }).split('\0').slice(0, -1);
 
+/** Joue dans `d`, telle quelle, la commande de reprise que `texte` conseille (un brief, un refus) ; rend les fichiers qu'elle laisse en conflit. */
+const reprendre = (d: string, texte: string) => {
+  const commande = /git merge [^,»)]*cadence\/run-[\w-]+/.exec(texte)?.[0] ?? 'false', env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+  const r = spawnSync('bash', ['-c', commande], { cwd: d, encoding: 'utf8', env }), conflits = git(d, 'diff', '--name-only', '--diff-filter=U');
+  if (r.status !== 0 && !conflits) throw new Error(`${commande} : ${r.stdout}${r.stderr}`);
+  return conflits;
+};
+
 // Relecture du 31-12 : le run neuf proposé partait de la cible, sans le travail refusé, avec une revue qui le vise ; rien ne nommait sa branche.
 describe('la commande du run neuf rend au run neuf le travail déjà fait (L1307)', () => {
   it('son brief nomme la branche : la session qui le suit voit le travail refusé', async () => {
@@ -263,8 +271,7 @@ describe('la commande du run neuf rend au run neuf le travail déjà fait (L1307
     const r = await lancer(repo, ['--reponse', e.id, 'Corrige fait.txt'], fauxClaude([]));
     let vu = false;
     const suit = (d: string) => {
-      const branche = /git merge (cadence\/run-[\w-]+)/.exec(prompt(appels[0]))?.[1];
-      if (branche) git(d, '-c', 'user.email=t@t', '-c', 'user.name=t', 'merge', '-q', '--no-edit', branche);
+      reprendre(d, prompt(appels[0]));
       vu = existsSync(join(d, 'fait.txt'));
       commite('corrige.txt')(d);
     };
@@ -275,8 +282,8 @@ describe('la commande du run neuf rend au run neuf le travail déjà fait (L1307
 
   it('une branche déjà sur la cible, ou retirée, n\'est pas nommée ; un dépôt que git ne lit pas la garde', async () => {
     const { repo, e } = await runRefuse();
-    expect(refusDe(e)).toContain(`git merge ${e.branche}`);
-    expect(refusDe({ ...e, repo: dossierTemp('revue-l1307-sans-git-') })).toContain(`git merge ${e.branche}`);
+    expect(refusDe(e)).toContain(`git merge --squash ${e.branche}, puis commite`);
+    expect(refusDe({ ...e, repo: dossierTemp('revue-l1307-sans-git-') })).toContain(`git merge --squash ${e.branche}, puis commite`);
     git(repo, 'merge', '-q', '--ff-only', e.branche);
     expect(refusDe(e)).toContain('lance un run neuf');
     expect(refusDe(e)).not.toContain(e.branche);
@@ -294,7 +301,7 @@ describe('la commande du run neuf rend au run neuf le travail déjà fait (L1307
 
   it('un run --demande-humaine : la demande reste mot pour mot, la branche est dite pour la pièce', async () => {
     const { repo, e } = await runRefuse(), message = refusDe({ ...e, registre: 'humaine' });
-    expect(message).toContain(`mets-le dans une pièce, avec « git merge ${e.branche} »`);
+    expect(message).toContain(`mets-le dans une pièce, avec « git merge --squash ${e.branche} », puis un commit,`);
     expect(motsDuRemede(repo, message)).toEqual(['run', 'Crée fait.txt', '--demande-humaine', '--sans-integration']);
   });
 });
@@ -350,4 +357,48 @@ describe('les pièces d\'une reprise : le hook exige chaque fichier une fois, et
     expect(existsSync(join(`${e.worktree}.revue`, '1'))).toBe(false);
     expect(JSON.stringify(e)).toBe(avant);
   });
+});
+
+// Défaut « à suivre » de la revue de L1307 (.cadence/revues/cadence-L1307.md du 31-12, DÉFAUT 4) : la commande de secours conseillait `git merge`. Sur un lot
+// sous contrat, le run neuf a déjà commité le sien : le merge est en conflit, la session le résout, puis le rebase avant la porte aplatissait ce merge et
+// rouvrait le conflit, en accusant une avancée de main. Les trois exigences sont citées mot pour mot du vrai contrat .cadence/contrats/L1307.json (points 6, 11, 13).
+describe('le run neuf reprend un lot sous contrat jusqu\'au bout, sans rouvrir le conflit résolu (L1328)', () => {
+  const EXIGENCES = ['les données de test viennent d\'une vraie source du projet', 'lire un champ fixe, sinon dire inconnu', 'jouer la commande que chaque message conseille'];
+  const CONTRAT = '.cadence/contrats/L1.json', points = EXIGENCES.map((c) => ({ texte: c, source: 'demande', ou: '', citation: c }));
+  const lecteur = () => ({ stdout: JSON.stringify({ session_id: 'l', total_cost_usd: 0, result: JSON.stringify({ points, pieces_absentes: [] }), subtype: 'success' }), code: 0 });
+  /** Rend chaque point du contrat, puis commite `fichier`. */
+  const rendre = (d: string, fichier: string) => {
+    const f = join(d, CONTRAT), c = JSON.parse(readFileSync(f, 'utf8')) as { points: { rendu?: object }[] };
+    for (const p of c.points) p.rendu = { fait: true, preuve: 'fait.txt:1' };
+    writeFileSync(f, JSON.stringify(c, null, 2));
+    commite(fichier)(d);
+  };
+
+  for (const avance of [false, true]) {
+    it(avance ? 'main avance pendant le run neuf, sur un autre fichier' : 'main ne bouge pas', () => {
+      const repo = depot(), appels: Appel[] = [], lignes: string[] = [];
+      const o = { repo, lot: 'L1', sansIntegration: true, lecteur, attendre: null, out: (l: string) => { lignes.push(l); } };
+      const e = executerRun({ ...o, demande: `${EXIGENCES.join(' ; ')}.`, exec: fauxClaude([(d) => rendre(d, 'fait.txt')]) });
+      expect(e.etat, e.detail).toBe('fini-sans-integration');
+      renameSync(e.worktree, `${e.worktree}-ailleurs`);
+      const mots = motsDuRemede(repo, refusDe(e, 'Corrige le défaut 1')), demande = mots.slice(1, mots.indexOf('--lot')).join(' ');
+      let conflits = '', vu = false;
+      const suit = (d: string) => {
+        if (avance) commite('autre.txt')(repo);
+        conflits = reprendre(d, prompt(appels[0]));
+        if (conflits) git(d, 'checkout', '-q', '--ours', CONTRAT);
+        vu = existsSync(join(d, 'fait.txt'));
+        rendre(d, 'corrige.txt');
+      };
+      const neuf = executerRun({ ...o, demande, exec: fauxClaude([suit], appels) });
+      expect(conflits).toBe(CONTRAT); // le conflit du scénario a bien eu lieu, une fois, dans la session
+      expect(vu).toBe(true);
+      expect(neuf.etat, neuf.detail).toBe('fini-sans-integration');
+      expect(appels).toHaveLength(1);
+      expect(neuf.conflits ?? []).toEqual([]);
+      expect(lignes.filter((l) => l.startsWith('conflit au rebase'))).toEqual([]);
+      expect(git(repo, 'diff', '--name-only', `main...${neuf.branche}`).split('\n')).toEqual([CONTRAT, 'corrige.txt', 'fait.txt']);
+      expect(git(repo, 'merge-base', 'main', neuf.branche)).toBe(git(repo, 'rev-parse', 'main')); // rebasé sur main, avancé ou non
+    });
+  }
 });

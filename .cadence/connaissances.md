@@ -1,5 +1,4 @@
 # Connaissances du projet
-- `test/helpers.ts:204` fournit déjà `isRunning`, qui distingue les zombies et traite l’absence de `/proc`. (L1318, 2026-12-30)
 - les tests L936 supposent un TMPDIR sans CLAUDE.md parent, ce qui explique les trois échecs locaux sur 53 tests ciblés après adaptation des entrées-sorties au sandbox. (L1312, 2026-12-30)
 - `comparer()` retourne toujours les hausses de longueur dans `pires`. Seul le jugement de `appliquer()` les retire des refus. (L1308, 2026-12-30)
 - les tests de v2 se lancent depuis la racine (`npx vitest run v2/test/x.test.ts`) ; avec `--root v2`, le paquet jetable de `test/global-setup.ts` manque et 5 tests rougissent à tort. (L1250, 2026-12-30)
@@ -43,3 +42,4 @@
 - setuptools accepte une liste `file:` poursuivie après une virgule sur la ligne indentée suivante. (L1351, 2026-12-31)
 - `principal` fournit la cible des liens à restaurer, tandis que `arbre` change aussi le dossier conseillé pour la remise à niveau. (L1239, 2026-12-31)
 - Le test du voisin 4 sort en code 0 dès que le hook refuse, sans vérifier le message de refus ni son remède. (L1280, 2026-12-31)
+- Le tirage remonte jusqu'au cadence.yaml du lead pour lire lancement:, même si le dépôt d'essai possède son propre cadence.yaml. (L1346, 2026-12-31)

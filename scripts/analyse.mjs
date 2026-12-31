@@ -406,7 +406,7 @@ export function jugerOutil(racine, outil, mode, mesure, ref = null) {
   j.base = lireJson(j.fichier);
   // un « fichier » déjà dans la base du départ existait (une erreur sans fichier, « (global) », un chemin de SpotBugs
   // relatif aux sources) : sinon l'arbre du départ
-  const connus = new Set(Object.keys(j.baseDepart ?? j.base).map((k) => k.split('|')[0]));
+  const connus = new Set(Object.keys(j.baseDepart ?? j.base).map((k) => k.split('|').slice(0, /\|(total|lignes)$/.test(k) ? -2 : -1).join('|')));
   j.existe = (c) => connus.has(c) || ref.existe(c);
   return remonte(j) ?? (mode === 'migrer' ? migrer(j) : comparerBase(j, mode));
 }

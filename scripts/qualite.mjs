@@ -113,7 +113,16 @@ export function comparer(base, courant) {
   return { pires, mieux };
 }
 
-const cheminDeCle = (cle) => cle.split('|')[1];
+/**
+ * « outil|chemin|règle[|total ou lignes] » (jscpd : « jscpd|chemin[|lignes] ») : le chemin peut contenir « | », il se lit entre l'outil et la fin,
+ * qui n'en contient pas. Tout lecteur du chemin ou de la règle d'une clé passe par ici (L1330).
+ */
+function partiesDeCle(cle) {
+  const p = cle.split('|');
+  const fin = p.length - (p.at(-1) === 'total' || p.at(-1) === 'lignes' ? 1 : 0) - (p[0] === 'jscpd' ? 0 : 1);
+  return { outil: p[0], chemin: p.slice(1, fin).join('|'), fin: p.slice(fin) };
+}
+export const cheminDeCle = (cle) => partiesDeCle(cle).chemin;
 
 const sansTotal = (cle) => cle.replace(/\|total$/, '');
 // L1308 : les règles de longueur (ligne, fichier). La longueur d'une fonction n'en est pas : elle refuse comme la complexité.
@@ -195,21 +204,19 @@ function haussesDeLongueur(racine, mesure, ref) {
     ...neufsAuDessus(base, courante, existe).map(({ cle, avant, apres }) => ({ cle, avant: apres, apres: avant })),
   ];
   const note = (h) => (h.apres > (courante[h.cle] ?? 0) ? `écrit dans ${BASELINE}, la mesure est ${courante[h.cle] ?? 0}` : h.note);
-  const duLot = new Set([...(ref.touches?.() ?? reelles.map((h) => h.cle.split('|')[1])), ...ecrites.map((h) => h.cle.split('|')[1])]);
-  return [...ecrites.map((h) => ({ ...h, note: note(h) })), ...reelles.map((h) => (duLot.has(h.cle.split('|')[1]) ? h : { ...h, note: HORS_LOT }))];
+  const duLot = new Set([...(ref.touches?.() ?? reelles.map((h) => cheminDeCle(h.cle))), ...ecrites.map((h) => cheminDeCle(h.cle))]);
+  return [...ecrites.map((h) => ({ ...h, note: note(h) })), ...reelles.map((h) => (duLot.has(cheminDeCle(h.cle)) ? h : { ...h, note: HORS_LOT }))];
 }
 // le délai d'un `git show` du contenu d'une source (R16) : un git bloqué (clone partiel) sort en code 2 au lieu d'attendre sans fin ; QUALITE_GIT_DELAI_MS le règle (tests)
 const DELAI_GIT = Number(process.env.QUALITE_GIT_DELAI_MS) || 60000;
 // les clés `eslint|fichier|règle` et `jscpd|fichier` comptent des occurrences ; les autres portent le chiffre à additionner
-const estCompteur = (cle) => { const p = cle.split('|'); return (p[0] === 'eslint' && p.length === 3) || (p[0] === 'jscpd' && p.length === 2); };
+const estCompteur = (cle) => { const { outil, fin } = partiesDeCle(cle); return (outil === 'eslint' && fin.length === 1) || (outil === 'jscpd' && !fin.length); };
 
 /** Le total de chaque mesure (outil, règle) sur tous les fichiers : ce que la ligne de base pèse en tout. */
 function totaux(mesure) {
   const t = {};
   for (const [cle, n] of Object.entries(mesure)) {
-    if (estCompteur(cle)) continue;
-    const p = cle.split('|');
-    ajouter(t, [p[0], ...p.slice(2)].join('|'), n);
+    if (!estCompteur(cle)) ajouter(t, regleDeCle(cle), n);
   }
   return t;
 }
@@ -267,7 +274,7 @@ export function creerLien(base, lecture) {
   return Object.assign(lien, { proche });
 }
 
-const regleDeCle = (cle) => { const p = cle.split('|'); return [p[0], ...p.slice(2)].join('|'); };
+const regleDeCle = (cle) => { const { outil, fin } = partiesDeCle(cle); return [outil, ...fin].join('|'); };
 const TOUS_FICHIERS = ' (total, tous fichiers)';
 const MENTION = 'fichier neuf : au-delà de ce que sa source a perdu';
 // ce que le refus dit de la source d'un fichier neuf : la source liée, sinon la plus proche et la part de ses lignes (sous les 50 % du lien), sinon aucune

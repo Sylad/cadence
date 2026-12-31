@@ -11,6 +11,8 @@ export function comparer(base: Mesure, courant: Mesure): { pires: { cle: string;
 export function serialiser(mesure: Mesure): string;
 export function lireBase(racine: string): Mesure;
 export function mesurer(racine: string): Mesure;
+/** Le chemin d'une clé « outil|chemin|règle[|total] » : il peut contenir « | ». */
+export function cheminDeCle(cle: string): string;
 /** Les longueurs des seuls `fichiers`, par ESLint seul. */
 export function mesurerLongueurs(racine: string, fichiers: string[]): Mesure;
 export type Ref = { nom: string; base: Mesure | null; existe?: (chemin: string) => boolean; contenu?: (chemin: string) => string | null; config?: (chemin: string) => string | null; fichiers?: () => string[]; touches?: () => string[]; commits?: () => { sha?: string; sujet: string; fichiers: string[]; lotsConfig?: Set<string> }[]; contenuA?: (commit: string, chemin: string) => string | null; nonCommites?: () => string[]; mesureA?: (commit: string) => Mesure; plage?: boolean; lotsConfig?: Set<string>; lotConfig?: string };

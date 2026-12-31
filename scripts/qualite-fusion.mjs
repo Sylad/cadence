@@ -9,7 +9,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lotDeConfigQuiMonte } from './lot-de-config.mjs';
-import { aSurveiller, BASELINE, estLongueur, ligne, lireBase, lireRef, mesurerLongueurs, retardSurBranche, serialiser } from './qualite.mjs';
+import { aSurveiller, BASELINE, cheminDeCle, estLongueur, ligne, lireBase, lireRef, mesurerLongueurs, retardSurBranche, serialiser } from './qualite.mjs';
 import { signalDit } from './signal-porte.mjs';
 
 /**
@@ -20,7 +20,7 @@ import { signalDit } from './signal-porte.mjs';
 export function fusionnerBases(lot, main, touche) {
   const fusion = {};
   for (const cle of new Set([...Object.keys(lot), ...Object.keys(main)])) {
-    let v = touche(cle.split('|')[1]) ? lot[cle] ?? 0 : main[cle];
+    let v = touche(cheminDeCle(cle)) ? lot[cle] ?? 0 : main[cle];
     if (cle in main) v = Math.min(v, main[cle]);
     if (v) fusion[cle] = v;
   }
@@ -34,7 +34,7 @@ export function fusionnerBases(lot, main, touche) {
 function longueursDuLot(racine, ref, { touches, avant, fusion }) {
   const duDepart = new Set([...touches].filter((f) => ref.existe(f)));
   const montees = (valeurs, base) => aSurveiller(Object.keys(valeurs)
-    .filter((c) => estLongueur(c) && valeurs[c] > (base[c] ?? 0) && duDepart.has(c.split('|')[1]))
+    .filter((c) => estLongueur(c) && valeurs[c] > (base[c] ?? 0) && duDepart.has(cheminDeCle(c)))
     .map((cle) => ({ cle, avant: base[cle] ?? 0, apres: valeurs[cle] })));
   try {
     const presents = [...duDepart].filter((f) => statSync(join(racine, f), { throwIfNoEntry: false })?.isFile());

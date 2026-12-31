@@ -1,5 +1,4 @@
 # Connaissances du projet
-- Claude Code marque la grâce par `rateLimitGraceActive: true` dans `rate_limit_info` du flux (fonction `Tfo` du binaire 2.1.332) ; ce champ la distingue d'un `allowed` ordinaire, et cadence ne le lit pas. (L1275, 2026-12-30)
 - sur les 26 vrais rapports de séquence où figure A, seuls les deux du 18-12 ont des sorties attendues mesurables ; rejouée sur les 24 autres, `deciderLecture` rend INCONNU quelle que soit la règle testée. (L1125, 2026-12-30)
 - v2/src/run/rejeu.ts ne se charge pas par l'appel synchrone de jiti (`await` de premier niveau, scripts/analyse.mjs:612) ; dans une preuve en `node -e`, utiliser `await createJiti(…).import(…)`. (L1127, 2026-12-30)
 - `cadence/max-len` cumule les colonnes au-delà de 160 par fichier, en comptant deux colonnes par littéral et zéro par commentaire (`eslint.config.mjs:20-25`). (L1296, 2026-12-30)
@@ -43,3 +42,4 @@
 - Le contrat L1254 est commité avant la fixation de `e.base`. Un commit devant la cible ne prouve donc aucun travail de session. (L1138, 2026-12-31)
 - `v2/src/run/regenerer.ts` abandonne la sortie standard des régénérations réussies. Le journal dépend donc du signal émis par la porte. (L1330, 2026-12-31)
 - `revueRefaite` compare le SHA du fichier à celui de l’état du moteur, sans résoudre de nouveau la tête Git du run. (L1325, 2026-12-31)
+- l'intégration rebase le run, donc la date de commit (`%cI`) est celle du rebase ; pour savoir si la session a codé avant ou après une réponse, lire la date d'auteur (`%aI`). (L1138, 2026-12-31)

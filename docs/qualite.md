@@ -73,9 +73,11 @@ Counts, not line numbers, are compared: moving code inside a file does not move 
 The length of a line (`cadence/max-len`) and of a file (`max-lines`) never refuses a lot (L1308, D-136): on 30-12 L1266 was handed back
 because the columns over 160 in `v2/src/run/run.ts` went from 1007 to 1011, and a variable had to be renamed to get in. A rise is added to the
 output, whatever the verdict (a refusal prints it too, above its causes: they stay in the last lines, the ones `verify --gate` shows), and does
-not change the exit code. When the gate of `cadence run` is green, each rise in a file the lot touches goes to
+not change the exit code. When the gate of `cadence run` is green, each rise the lot made goes to
 the run's log and to the end of the detail of its `integre` state (L1330). The baseline does not follow a rise, so the gate of every later lot prints
-it again, marked « fichier que ce lot ne touche pas » when the lot leaves the file alone:
+it again, marked « fichier que ce lot ne touche pas » when the lot leaves the file alone, or « pas plus long qu'au départ du lot » when the lot touches it
+without making it longer than at its start (ESLint judges that file's start content). A rise marked either way does not go to the run's log; one the lot
+wrote into its baseline always does:
 
 ```text
 À surveiller : 1 hausse(s) de longueur (ligne ou fichier), signalée(s) sans refuser :
@@ -212,8 +214,8 @@ without measuring for it: a key of a file the lot does not touch (its net diff s
 there: removed), a key of a file it touches keeps the lot's value but never above `main`'s, and a key of a new file keeps the lot's. A key at 0
 is removed; nothing else changes, so a real step back (a measure above `main`'s value, or above what the lot locked on its own files) stays
 red at the gate, except a length, reported. The command itself measures the lengths, and only them (ESLint alone, on the files of the start the
-lot touches), and prints under « À surveiller » the ones above the merged baseline, whether or not the lot wrote them in its own (L1330); it exits 0,
-and says so when it cannot measure. A config lot (L824) keeps its baseline, the exact measure of its tip. `cadence.yaml` declares the command under
+lot touches), and prints under « À surveiller » the measured lengths above the merged baseline that the gate would give to the lot, whether or not
+the lot wrote them in its own (L1330); it exits 0, and says so when it cannot measure. A config lot (L824) keeps its baseline, the exact measure of its tip. `cadence.yaml` declares the command under
 `run.regenerate`, so `cadence run` plays it before each gate, hence after each rebase, and commits what it changes. Measuring everything again after the
 rebase would also cover a file both sides touched, at the cost of a second measure per gate; the key-by-key merge covers both cases seen.
 

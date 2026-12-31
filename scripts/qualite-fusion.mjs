@@ -9,7 +9,9 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lotDeConfigQuiMonte } from './lot-de-config.mjs';
-import { aSurveiller, BASELINE, cheminDeCle, estLongueur, ligne, lireBase, lireRef, mesurerLongueurs, retardSurBranche, serialiser } from './qualite.mjs';
+import {
+  aSurveiller, attributionAuLot, BASELINE, cheminDeCle, estLongueur, ligne, lireBase, lireRef, mesurerLongueurs, retardSurBranche, serialiser,
+} from './qualite.mjs';
 import { signalDit } from './signal-porte.mjs';
 
 /**
@@ -28,21 +30,22 @@ export function fusionnerBases(lot, main, touche) {
 }
 
 /**
- * Les longueurs que le lot a montées dans les fichiers du départ qu'il touche (un fichier neuf est jugé par la porte, qui connaît sa source) : la mesure
- * au-dessus de la base fusionnée (`fusion`), comme à la porte (L1330). Sans mesure possible, c'est dit, avec ce que le lot a écrit dans sa base (`avant`).
+ * Les longueurs que le lot a montées dans les fichiers du départ qu'il touche (un fichier neuf est jugé par la porte, qui connaît sa source), comme à la
+ * porte (L1330) : la mesure au-dessus de la base fusionnée (`fusion`) que la porte attribue au lot.
+ * Sans mesure possible, c'est dit, avec ce que le lot a écrit dans sa base (`avant`).
  */
 function longueursDuLot(racine, ref, { touches, avant, fusion }) {
   const duDepart = new Set([...touches].filter((f) => ref.existe(f)));
-  const montees = (valeurs, base) => aSurveiller(Object.keys(valeurs)
+  const montees = (valeurs, base) => Object.keys(valeurs)
     .filter((c) => estLongueur(c) && valeurs[c] > (base[c] ?? 0) && duDepart.has(cheminDeCle(c)))
-    .map((cle) => ({ cle, avant: base[cle] ?? 0, apres: valeurs[cle] })));
+    .map((cle) => ({ cle, avant: base[cle] ?? 0, apres: valeurs[cle] }));
   try {
     const presents = [...duDepart].filter((f) => statSync(join(racine, f), { throwIfNoEntry: false })?.isFile());
-    return montees(mesurerLongueurs(racine, presents), fusion);
+    return aSurveiller(montees(mesurerLongueurs(racine, presents), fusion).map(attributionAuLot(racine, ref, [])).filter((h) => !h.note));
   } catch (e) {
     // le message de `lancer` pour un outil tué promet un rejeu de la porte, que cette commande n'a pas : elle sort en 0
     const cause = e.signal ? `ESLint tué par un signal (${signalDit(e.signal)})` : e.message;
-    return `\nLongueurs non mesurées ici, la porte les mesure : ${cause}${montees(avant, ref.base)}`;
+    return `\nLongueurs non mesurées ici, la porte les mesure : ${cause}${aSurveiller(montees(avant, ref.base))}`;
   }
 }
 

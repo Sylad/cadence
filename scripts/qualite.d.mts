@@ -13,6 +13,8 @@ export function lireBase(racine: string): Mesure;
 export function mesurer(racine: string): Mesure;
 /** Le chemin d'une clé « outil|chemin|règle[|total] » : il peut contenir « | ». */
 export function cheminDeCle(cle: string): string;
+/** La hausse réelle telle quelle si elle est du lot (base écrite, ou fichier touché et allongé depuis le départ), sinon avec en `note` la raison qui l'en écarte. */
+export function attributionAuLot(racine: string, ref: Ref, ecrites: Pire[]): (reelle: Pire) => Pire;
 /** Les longueurs des seuls `fichiers`, par ESLint seul. */
 export function mesurerLongueurs(racine: string, fichiers: string[]): Mesure;
 export type Ref = { nom: string; base: Mesure | null; existe?: (chemin: string) => boolean; contenu?: (chemin: string) => string | null; config?: (chemin: string) => string | null; fichiers?: () => string[]; touches?: () => string[]; commits?: () => { sha?: string; sujet: string; fichiers: string[]; lotsConfig?: Set<string> }[]; contenuA?: (commit: string, chemin: string) => string | null; nonCommites?: () => string[]; mesureA?: (commit: string) => Mesure; plage?: boolean; lotsConfig?: Set<string>; lotConfig?: string };
@@ -34,7 +36,7 @@ export function ligne(p: Pire): string;
 export function estLongueur(cle: string): boolean;
 /** Le signal « À surveiller » des hausses de longueur parmi `hausses`, vide sans hausse. */
 export function aSurveiller(hausses: Pire[]): string;
-/** Les hausses du signal d'aSurveiller dont l'en-tête est `lignes[i]`, une ligne chacune, sans celles d'un fichier que le lot ne touche pas ; [] si cette ligne n'en est pas un. */
+/** Les hausses du signal d'aSurveiller dont l'en-tête est `lignes[i]`, une ligne chacune, sans celles que le lot n'a pas faites ; [] si cette ligne n'en est pas un. */
 export function haussesDuSignal(lignes: string[], i: number): string[];
 /** Les lignes d'un détail de run, hausses de longueur à la fin. */
 export function haussesEnDernier(lignes: string[]): string[];

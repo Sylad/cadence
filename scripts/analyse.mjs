@@ -487,7 +487,7 @@ export function etapeAnalyse(valeur, cible) {
 // Ce que l'analyse dit d'une porte VERTE et qui se relit : une base née dans le lot, une config changée par déclaration, la base du formatage gelée au
 // premier passage (L1070/t1). La porte de cadence run reprend ces lignes au journal et au détail de l'état integre, pas seulement la sortie d'une porte rouge.
 const A_RELIRE = ['analyse : ligne de base neuve : ', 'analyse : config changée : ', LIGNE_GEL];
-/** Les lignes à relire de la sortie d'une commande de porte : celles de l'analyse, et une par hausse de longueur que le cliquet de ce dépôt signale (L1330). */
+/** Les lignes à relire de la sortie d'une commande de porte : celles de l'analyse, et une par hausse de longueur que le cliquet de ce dépôt attribue au lot (L1330). */
 export const lignesARelire = (sortie) => sortie.split('\n').flatMap((l, i, toutes) => (A_RELIRE.some((p) => l.startsWith(p)) ? [l] : haussesDuSignal(toutes, i)));
 
 const USAGE = 'usage : cadence analyse [--init | --ecrire | --migrer] [--contre <ref>] [--outil <nom>] (clé analyse: de cadence.yaml, docs/analyse.md)';

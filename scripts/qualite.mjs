@@ -155,15 +155,17 @@ export function aSurveiller(hausses) {
 }
 // la note d'une hausse que le lot n'a pas faite : la base ne suit pas une longueur qui monte, la porte de chaque lot suivant la redit
 const HORS_LOT = 'fichier que ce lot ne touche pas';
+const PAS_MONTEE = 'pas plus long qu\'au départ du lot';
 /**
  * Les hausses du signal d'aSurveiller dont l'en-tête est `lignes[i]`, chacune sur une ligne qui se lit seule (le journal de cadence run), sans celles
- * notées HORS_LOT ; [] si cette ligne n'en est pas un.
+ * notées HORS_LOT ou PAS_MONTEE ; [] si cette ligne n'en est pas un.
  */
 export function haussesDuSignal(lignes, i) {
   const l = lignes[i];
   if (!l.startsWith(SURVEILLER) || !l.endsWith(FIN_SIGNAL)) return [];
   const n = Number(l.slice(SURVEILLER.length, -FIN_SIGNAL.length));
-  return lignes.slice(i + 1, i + 1 + n).filter((h) => !h.endsWith(` — ${HORS_LOT}`)).map((h) => `${SURVEILLER}${h.trim()}`);
+  const duLot = (h) => ![HORS_LOT, PAS_MONTEE].some((note) => h.endsWith(` — ${note}`));
+  return lignes.slice(i + 1, i + 1 + n).filter(duLot).map((h) => `${SURVEILLER}${h.trim()}`);
 }
 /** Les lignes d'un détail de run, hausses de longueur à la fin : la ligne de fin d'un run n'en montre que le début (v2/src/run/relais.ts). */
 export const haussesEnDernier = (lignes) => [false, true].flatMap((hausse) => lignes.filter((l) => l.startsWith(SURVEILLER) === hausse));
@@ -190,7 +192,7 @@ function longueursMigrees(mesure, base, empire) {
 /**
  * Les hausses de longueur à signaler, quel que soit le verdict : la mesure au-dessus de la base (telle que la commande la laisse), et ce que le lot a écrit
  * dans sa base au-dessus du départ ou, pour un fichier neuf, au-dessus de sa mesure (il pourrait grossir jusque-là sans signal au lot suivant).
- * Une hausse d'un fichier que le lot ne touche pas, et qu'il n'a pas écrite, le dit (HORS_LOT).
+ * Une hausse que le lot n'a pas faite et n'a pas écrite le dit : fichier qu'il ne touche pas (HORS_LOT) ou pas plus long qu'au départ (PAS_MONTEE).
  */
 function haussesDeLongueur(racine, mesure, ref) {
   if (!existsSync(join(racine, BASELINE))) return [];
@@ -204,8 +206,43 @@ function haussesDeLongueur(racine, mesure, ref) {
     ...neufsAuDessus(base, courante, existe).map(({ cle, avant, apres }) => ({ cle, avant: apres, apres: avant })),
   ];
   const note = (h) => (h.apres > (courante[h.cle] ?? 0) ? `écrit dans ${BASELINE}, la mesure est ${courante[h.cle] ?? 0}` : h.note);
-  const duLot = new Set([...(ref.touches?.() ?? reelles.map((h) => cheminDeCle(h.cle))), ...ecrites.map((h) => cheminDeCle(h.cle))]);
-  return [...ecrites.map((h) => ({ ...h, note: note(h) })), ...reelles.map((h) => (duLot.has(cheminDeCle(h.cle)) ? h : { ...h, note: HORS_LOT }))];
+  return [...ecrites.map((h) => ({ ...h, note: note(h) })), ...reelles.map(attributionAuLot(racine, ref, ecrites))];
+}
+/**
+ * La règle d'attribution, pour la porte et la fusion : la hausse réelle `h` (mesure au-dessus de la base) revient telle quelle si elle est du lot
+ * (`ecrites` : il a relevé la base de ce fichier ; ou il le touche et l'a allongé), sinon avec en `note` la raison qui l'en écarte.
+ */
+export function attributionAuLot(racine, ref, ecrites) {
+  const ecrits = new Set(ecrites.map((h) => cheminDeCle(h.cle)));
+  const touches = ref.touches && new Set(ref.touches());
+  const montee = monteeDepuisLeDepart(racine, ref);
+  return (h) => {
+    const fichier = cheminDeCle(h.cle);
+    if (ecrits.has(fichier)) return h;
+    if (touches && !touches.has(fichier)) return { ...h, note: HORS_LOT };
+    return montee(h) ? h : { ...h, note: PAS_MONTEE };
+  };
+}
+/**
+ * Vrai pour une hausse (mesure au-dessus de la base) qui dépasse aussi la mesure du fichier au départ du lot : la base ne suit pas une longueur qui
+ * monte, un fichier raccourci ou inchangé peut rester au-dessus d'elle. Sans mesure au départ (fichier absent alors, `ref` sans contenu, contenu ou
+ * ESLint en échec), la hausse reste au lot. Chaque fichier n'est mesuré qu'une fois.
+ */
+function monteeDepuisLeDepart(racine, ref) {
+  const departs = new Map();
+  const mesurerAuDepart = (fichier) => {
+    try {
+      const texte = ref.contenu?.(fichier) ?? null;
+      return texte === null ? {} : longueursLues(racine, ['--stdin', '--stdin-filename', fichier], texte);
+    } catch {
+      return {};
+    }
+  };
+  return ({ cle, apres }) => {
+    const fichier = cheminDeCle(cle);
+    if (!departs.has(fichier)) departs.set(fichier, mesurerAuDepart(fichier));
+    return apres > (departs.get(fichier)[cle] ?? 0);
+  };
 }
 // le délai d'un `git show` du contenu d'une source (R16) : un git bloqué (clone partiel) sort en code 2 au lieu d'attendre sans fin ; QUALITE_GIT_DELAI_MS le règle (tests)
 const DELAI_GIT = Number(process.env.QUALITE_GIT_DELAI_MS) || 60000;
@@ -342,13 +379,13 @@ export const lireBase = (racine) => JSON.parse(readFileSync(join(racine, BASELIN
 export const serialiser = (mesure) => `${JSON.stringify(trier(mesure), null, 2)}\n`;
 const ecrireBase = (racine, mesure) => writeFileSync(join(racine, BASELINE), serialiser(mesure));
 
-function lancer(racine, bin, args, accepte) {
+function lancer(racine, bin, args, accepte, input) {
   // un outil absent ferait sortir node avec 1 et rien sur stdout, que le JSON.parse d'après lirait comme « Unexpected end of JSON input »
   if (!existsSync(join(racine, 'node_modules', bin))) throw new Error(`${bin.split('/')[0]} est absent de node_modules (${racine}) : lancer « npm install » puis relancer.`);
   // Le bin d'ESLint active le cache de compilation de Node (/tmp/node-compile-cache), clé = chemin du module : chaque worktree de run y laissait
   // ~6 500 fichiers jamais repris, jusqu'à épuiser les inodes de /tmp et rougir la porte sur ENOSPC (L962, 551 370 fichiers le 09-12).
   const env = { ...process.env, NODE_DISABLE_COMPILE_CACHE: '1' };
-  const r = spawnSync(process.execPath, [join(racine, 'node_modules', bin), ...args], { cwd: racine, env, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  const r = spawnSync(process.execPath, [join(racine, 'node_modules', bin), ...args], { cwd: racine, env, input, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   // un outil qui plante ne doit jamais passer pour « zéro défaut » ; tué par un signal, rien n'est mesuré : le script sort avec 128 + n et la porte
   // de cadence run rejoue la commande entière une fois et le note (L932, L1026) — jamais de rejeu ici, il jetterait le plantage au vert (L851, 299fea53)
   const signal = codeDeSignal(r), plante = signal ? ` — un plantage de l'outil (${signalDit(signal)}), pas une mesure : la porte de cadence run rejoue la commande une fois (L1026)` : '';
@@ -373,8 +410,11 @@ export function perimetres(racine, eslint, jscpd) {
 
 /** Les longueurs (estLongueur) des seuls `fichiers` (relatifs à `racine`), par ESLint seul : la fusion de la base les dit avant la porte (L1330). Sans fichier, rien n'est lancé ; un fichier illisible lève une erreur. */
 export function mesurerLongueurs(racine, fichiers) {
-  if (!fichiers.length) return {};
-  const json = JSON.parse(lancer(racine, 'eslint/bin/eslint.js', ['-f', 'json', '--', ...fichiers], [0, 1]));
+  return fichiers.length ? longueursLues(racine, ['--', ...fichiers]) : {};
+}
+// `entree` : le texte jugé par `--stdin`
+function longueursLues(racine, args, entree) {
+  const json = JSON.parse(lancer(racine, 'eslint/bin/eslint.js', ['-f', 'json', ...args], [0, 1], entree));
   const illisibles = json.flatMap((f) => f.messages.filter((m) => m.fatal).map((m) => `${chemin(racine, f.filePath)} (${m.message})`));
   if (illisibles.length) throw new Error(`ESLint ne peut pas lire ${illisibles.join(', ')}`);
   return longueurs(lireEslint(json, racine));

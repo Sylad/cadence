@@ -43,6 +43,55 @@ function depot(depart: { fichier: number; base: Mesure }) {
   return { dir, commit, jouer };
 }
 
+describe('L1330 D1 : une hausse que le lot n\'a pas faite n\'est pas la sienne, même dans un fichier qu\'il touche', () => {
+  it.each([
+    ['raccourci de 368 à 360, sans repasser sous la base', long(360), 360],
+    ['modifié sans changer sa longueur', `${long(368)}// plus\n`, 368],
+  ])('%s : la porte le signale avec sa raison, ni le journal ni la fusion', { timeout: 2 * PAR_MESURE_QUALITE_MS }, (_, contenu, mesure) => {
+    const d = depot({ fichier: 368, base: base(357) });
+    d.commit('feat(L2): lot', { [F]: contenu });
+    const r = d.jouer();
+    expect(r.porte.code, r.porte.texte).toBe(0);
+    expect(r.porte.texte).toContain(`  ${max(F)} : 357 → ${mesure} — pas plus long qu'au départ du lot`);
+    expect(r.journal).toEqual([]);
+    expect(r.fusion).not.toContain('À surveiller');
+  });
+
+  it('un fichier long au départ sans clé de base, raccourci : rien au journal ni à la fusion', { timeout: 2 * PAR_MESURE_QUALITE_MS }, () => {
+    const d = depot({ fichier: 8, base: {} });
+    d.commit('feat(L2): lot', { [F]: long(5) });
+    const r = d.jouer();
+    expect(r.porte.texte).toContain(`  ${max(F)} : 0 → 5 — pas plus long`);
+    expect(r.journal).toEqual([]);
+    expect(r.fusion).not.toContain('À surveiller');
+  });
+
+  it('allongé au-delà du départ : toujours dit, contre la base, à la porte, au journal et à la fusion', { timeout: 2 * PAR_MESURE_QUALITE_MS }, () => {
+    const d = depot({ fichier: 368, base: base(357) });
+    d.commit('feat(L2): lot', { [F]: long(369) });
+    const r = d.jouer();
+    expect(r.journal).toEqual([`À surveiller : ${max(F)} : 357 → 369`]);
+    expect(r.fusion).toContain(`  ${max(F)} : 357 → 369`);
+    expect(r.porte.texte).not.toContain('pas plus long');
+  });
+
+  it('une base que le lot a relevée en raccourcissant est son fait : reprise', { timeout: 2 * PAR_MESURE_QUALITE_MS }, () => {
+    const d = depot({ fichier: 368, base: base(357) });
+    d.commit('feat(L2): lot', { [F]: long(360), [BASELINE]: serialiser(base(360)) });
+    const porte = appliquer(d.dir, 'verifier', mesurerLongueurs(d.dir, [F]), lireRef(d.dir, 'main'));
+    expect(lignesARelire(porte.texte)).toEqual([`À surveiller : ${max(F)} : 357 → 360`]);
+  });
+
+  it('départ qu\'ESLint ne peut pas lire : la hausse reste au journal, le code ne change pas', { timeout: 2 * PAR_MESURE_QUALITE_MS }, () => {
+    const d = depot({ fichier: 368, base: base(357) });
+    const illisible = (ref: Ref): Ref => ({ ...ref, contenu: () => `${long(368)}const (\n` });
+    d.commit('feat(L2): lot', { [F]: long(360) });
+    const porte = appliquer(d.dir, 'verifier', mesurerLongueurs(d.dir, [F]), illisible(lireRef(d.dir, 'main')));
+    expect(porte.code).toBe(0);
+    expect(lignesARelire(porte.texte)).toEqual([`À surveiller : ${max(F)} : 357 → 360`]);
+  });
+});
+
 describe('L1330 D2 et voisins : un chemin qui contient « | » se lit en entier', () => {
   const eslint = new ESLint({ cwd: REPO });
   const mesurer = async (chemin: string, texte: string) => lireEslint(await eslint.lintText(texte, { filePath: join(REPO, chemin) }), REPO);

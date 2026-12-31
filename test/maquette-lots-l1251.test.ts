@@ -4,8 +4,9 @@ import { join } from 'node:path';
 import { run } from '../src/cli.js';
 import { Plan } from '../src/plan/plan.js';
 import { computeCoverage, idsInText } from '../src/ref/coverage.js';
-import { cheminsCites, isMaquetteLot, maquetteSansLots, refuseMaquetteSansLots, slugsCites } from '../src/ref/maquette-close.js';
+import { cheminsCites, isMaquetteLot, maquetteSansLots, maquettesClosesSansLot, slugsCites } from '../src/ref/maquette-close.js';
 import { tourRow } from '../src/lead/lead.js';
+import { planLoader } from '../src/plan/plan-config.js';
 import { git } from './session-harness.js';
 import { gitRepo, tempDir } from './helpers.js';
 
@@ -698,13 +699,25 @@ describe('L1251, champ explicite — C3, C4, C5 : qui est jugé, qui construit',
 });
 
 describe('L1251, champ explicite — plan en lecture seule, plan sans le champ (C10)', () => {
-  it('plan tenu par un autre outil (lecture seule) : la garde ne refuse pas, même devant un lot au champ maquette', () => {
-    const d = depot([], inventaire(), { sansEcran: true });
-    const plan = Plan.load(join(d.repo, '.cadence/raf.yaml'));
-    const c = { root: d.repo, configPath: join(d.repo, 'cadence.yaml'), plan, lot: 'L1', env: { XDG_DATA_HOME: d.data }, force: false, warn: () => {} };
-    expect(() => refuseMaquetteSansLots(c)).toThrow(/6 écart\(s\)/);
-    const lecture = Object.create(plan, { readonly: { value: 'un autre outil' } }) as Plan;
-    expect(() => refuseMaquetteSansLots({ ...c, plan: lecture })).not.toThrow();
+  // Relecture du 31-12 (D3) : le montage réel d'un plan tenu par un autre outil (cadence.yaml `plan: lots:`, celui de
+  // test/docs-ok-lecture-seule-l386.test.ts), pas un faux objet.
+  it('plan tenu par un autre outil (lecture seule) : le champ n\'y est pas lu, aucun refus de maquette, rien au tour', () => {
+    const d = depotModele('Maquette sans code selon templates/inventaire.json');
+    writeFileSync(join(d.repo, 'cadence.yaml'), 'plan:\n  lots: lots\n');
+    const path = join(d.repo, '.cadence/raf.yaml');
+    const avant = readFileSync(path, 'utf8');
+    expect(avant).toContain('maquette: true');
+    const plan = planLoader(d.repo)();
+    expect(plan.readonly).toBeTruthy();
+    expect(plan.lot('L1').maquette).toBeUndefined();
+    expect(maquetteSansLots({ root: d.repo, configPath: join(d.repo, 'cadence.yaml'), plan, lot: 'L1', env: {} }).lignes).toEqual([]);
+    expect(d.c(['show', 'L1']).out).not.toContain('maquette :');
+    const r = d.c(['done', 'L1']);
+    expect(r.err).toContain('plan en lecture seule');
+    expect(r.err).not.toContain('lot de maquette');
+    expect(d.c(['maquette', 'L1', 'off']).err).toContain('plan en lecture seule');
+    expect(readFileSync(path, 'utf8')).toBe(avant);
+    expect(tourRow(d.repo, '2026-12-18').drift.filter((l) => l.includes('maquette'))).toEqual([]);
   });
 
   it('C10 : un plan sans le champ se lit sans lui et se réécrit à l\'identique', () => {
@@ -749,5 +762,66 @@ describe('L1251, champ explicite — C9 : le tour du lead signale la maquette cl
     const e = depotModele('Maquette sans code selon templates/inventaire.json');
     e.c(['drop', 'L1']);
     expect(derive(e.repo)).toEqual([]);
+  });
+});
+
+// Relecture du 31-12 (sous-agent neuf, quatre défauts mineurs montrés par une commande) : chaque scénario rejoué tel qu'elle l'a joué.
+describe('L1251, relecture du 31-12', () => {
+  it('D1 : un maquette: écrit à la main autrement que true ou false est dit par raf check, jamais ignoré en silence', () => {
+    for (const valeur of ['yes', '"true"', '1', 'on']) {
+      const d = depotModele('Maquette sans code selon templates/inventaire.json', []);
+      const path = join(d.repo, '.cadence/raf.yaml');
+      writeFileSync(path, readFileSync(path, 'utf8').replace(/^(\s+)estimate: 1$/m, `$1estimate: 1\n$1maquette: ${valeur}`));
+      const r = d.c(['check']);
+      expect(`${r.out}\n${r.err}`, valeur).toMatch(/L1 : maquette : true ou false attendu \(reçu « (yes|true|1|on) »\)/);
+      expect(d.c(['maquette', 'L1', 'on']).code, valeur).toBe(0); // la commande répare la valeur
+      expect(Plan.load(path).lot('L1').maquette).toBe(true);
+      expect(d.c(['check']).out).not.toContain('true ou false attendu');
+    }
+    const f = depotModele('Maquette sans code selon templates/inventaire.json', []);
+    const path = join(f.repo, '.cadence/raf.yaml');
+    writeFileSync(path, readFileSync(path, 'utf8').replace(/^(\s+)estimate: 1$/m, '$1estimate: 1\n$1maquette: false'));
+    expect(f.c(['check']).out).not.toContain('true ou false attendu');
+  });
+
+  it('D2 : le tour lit chaque inventaire une fois, quel que soit le nombre de maquettes closes qui le citent', () => {
+    const d = depotModele('Maquette sans code selon templates/inventaire.json');
+    d.c(['add', `Construire ${modele().elements.map((e: Obj) => e.id).join(', ')}`]); // L2
+    for (let n = 0; n < 5; n++) d.c(['add', `Maquette ${n} selon templates/inventaire.json`, '--maquette']); // L3 à L7
+    for (const id of ['L1', 'L3', 'L4', 'L5', 'L6', 'L7']) expect(d.c(['done', id, '--force']).code, id).toBe(0);
+    const lus: string[] = [];
+    const lire = (path: string): unknown => {
+      lus.push(path);
+      return JSON.parse(readFileSync(path, 'utf8'));
+    };
+    const plan = Plan.load(join(d.repo, '.cadence/raf.yaml'));
+    expect(maquettesClosesSansLot({ root: d.repo, configPath: join(d.repo, 'cadence.yaml'), plan, env: {} }, lire)).toEqual([]);
+    expect(lus).toEqual([join(d.repo, 'templates', 'inventaire.json')]);
+    d.c(['drop', 'L2']);
+    lus.length = 0;
+    const apres = maquettesClosesSansLot({ root: d.repo, configPath: join(d.repo, 'cadence.yaml'), plan: Plan.load(join(d.repo, '.cadence/raf.yaml')), env: {} }, lire);
+    expect(apres).toHaveLength(6);
+    expect(lus).toHaveLength(1);
+    // deux fichiers distincts ne partagent pas une lecture : le second inventaire (« maq », 6 éléments) est lu et jugé pour lui-même
+    mkdirSync(join(d.repo, 'docs/maq'), { recursive: true });
+    writeFileSync(join(d.repo, 'docs/maq/inventaire.json'), JSON.stringify(inventaire()));
+    d.c(['add', 'Maquette selon docs/maq/inventaire.json', '--maquette']); // L8
+    expect(d.c(['done', 'L8', '--force']).code).toBe(0);
+    lus.length = 0;
+    const deux = maquettesClosesSansLot({ root: d.repo, configPath: join(d.repo, 'cadence.yaml'), plan: Plan.load(join(d.repo, '.cadence/raf.yaml')), env: {} }, lire);
+    expect(lus.sort()).toEqual([join(d.repo, 'docs/maq/inventaire.json'), join(d.repo, 'templates', 'inventaire.json')]);
+    expect(deux.find((l) => l.includes('L8 '))).toBe('maquette close L8 : 6 élément(s) sans lot de construction ni exclusion écrite (maq#ecran-1, maq#composant-1, maq#composant-2, …)');
+    expect(deux.filter((l) => l.includes('11 élément(s)'))).toHaveLength(6);
+  });
+
+  it('D4 : porte.spec.dir qui désigne un fichier ne casse pas raf done d\'une maquette — aucune justification lue, le lot se ferme', () => {
+    const d = depotModele('Maquette sans code selon templates/inventaire.json');
+    d.c(['add', `Construire ${modele().elements.map((e: Obj) => e.id).join(', ')}`]);
+    writeFileSync(join(d.repo, 'cadence.yaml'), 'porte:\n  spec:\n    dir: README.md\n');
+    writeFileSync(join(d.repo, 'README.md'), 'x');
+    const r = d.c(['done', 'L1']);
+    expect(r.err).not.toContain('ENOTDIR');
+    expect(r.code).toBe(0);
+    expect(d.statut('L1')).toBe('done');
   });
 });

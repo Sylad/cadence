@@ -39,9 +39,13 @@ export const DEFAULT_ESTIMATE = 1;
 
 /** L'estimation d'un lot : celle du plan, ou 1 jour par défaut avec la marque `unestimated`. */
 
-/** Les champs qu'un lot déclare par `true`, et rien d'autre : `local` (tâche du lead) et `maquette` (L1251, lot de maquette). */
-function declares(raw: Record<string, unknown>): { local?: true; maquette?: true } {
+/**
+ * Les champs qu'un lot déclare par `true` : `local` (tâche du lead) et `maquette` (L1251, lot de maquette). Un `maquette:` qui n'est ni
+ * true ni false (« yes », « "true" », écrit à la main) est un problème dit par raf check : le lot ne serait jamais jugé, sans un mot.
+ */
+function declares(raw: Record<string, unknown>, problems: string[]): { local?: true; maquette?: true } {
   const pris = (['local', 'maquette'] as const).filter((k) => raw[k] === true);
+  if (![undefined, null, true, false].includes(raw.maquette as never)) problems.push(`maquette : true ou false attendu (reçu « ${String(raw.maquette)} »)`);
   return Object.fromEntries(pris.map((k) => [k, true as const]));
 }
 /** `spec:` d'un lot : `true`, `false`, ou `revue` (spec vraie d'un lot dont le sujet est la revue) ; autre chose est un problème. */
@@ -97,7 +101,7 @@ export function normalizeLot(raw: Record<string, unknown>, problems: string[] = 
     quickwin: raw.quickwin === true,
     visible: raw.visible === true,
     ...(screen ? { screen } : {}),
-    ...(spec ? { spec } : {}), ...(revue ? { revue } : {}), ...declares(raw),
+    ...(spec ? { spec } : {}), ...(revue ? { revue } : {}), ...declares(raw, problems),
     ...(gate ? { gate } : {}),
     ...(typeof raw.public === 'string' && raw.public.trim() !== '' ? { public: raw.public.trim() } : {}),
     ...(typeof raw.goal === 'string' && raw.goal.trim() !== '' ? { goal: raw.goal.trim() } : {}),

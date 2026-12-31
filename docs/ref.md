@@ -421,7 +421,8 @@ least one is not (the `✗` lines, then the count, **on the standard output**), 
 A **mockup lot** is a lot that says so in the plan: `maquette: true`, written by `raf add "…" --maquette` or, on an existing lot, by
 `raf maquette <id> on` (`off` removes it; refused on a sub-task; `raf show` prints `maquette : true`, `raf list` marks the lot
 `[maquette]`, `raf list --json` carries `"maquette": true`). Nothing is guessed: `screen: page`, `spec: true` or a sheet that draws a
-mockup (`ecran.maquette`) do **not** make a mockup lot, and such a lot closes as before.
+mockup (`ecran.maquette`) do **not** make a mockup lot, and such a lot closes as before. A `maquette:` written by hand that is neither
+`true` nor `false` (`yes`, `"true"`) declares nothing and is reported by `raf check` (`maquette : true ou false attendu`).
 
 `raf done` of a mockup lot is refused while a document it quotes has an element **without a build lot nor a written exclusion** (GitHub
 issue #96: a mockup of 5 changes closed with 2 built, the gap seen a day and a half later). The lot names its document in its title, its

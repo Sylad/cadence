@@ -97,8 +97,9 @@ function gapReason(id: string, mine: LotRef[], faits: LotRef[], justifies: (lotI
  * pour <ids> » faisait disparaître tous les écarts) ; ses ids ne font que désigner son document.
  * `maquettes` : les autres lots déclarés maquette (`maquette: true`), qui ne construisent rien non plus — deux maquettes qui citent
  * les mêmes ids ne se servent pas l'une à l'autre de lot de construction.
+ * `ids` : les ids cités par un lot, déjà lus par l'appelant qui juge plusieurs inventaires d'un coup (`lotIds` sinon).
  */
-type Regle = { mode?: 'fait' | 'prevu'; maquette?: string; maquettes?: readonly string[] };
+type Regle = { mode?: 'fait' | 'prevu'; maquette?: string; maquettes?: readonly string[]; ids?: (lot: Pick<Lot, 'id' | 'title' | 'goal' | 'notes'>) => string[] };
 
 /**
  * Calcule la couverture d'un inventaire valide par les lots du plan (fait, abandonné compté pour rien) et par ses
@@ -114,7 +115,8 @@ export function computeCoverage(
   const elements = inventaire.elements as Obj[];
   const known = new Set(elements.map((e) => e.id as string));
   const byId = new Map<string, LotRef[]>();
-  for (const lot of lots) for (const id of lotIds(lot)) if (known.has(id)) byId.set(id, [...(byId.get(id) ?? []), { id: lot.id, status: lot.status }]);
+  const idsDe = regle.ids ?? lotIds;
+  for (const lot of lots) for (const id of idsDe(lot)) if (known.has(id)) byId.set(id, [...(byId.get(id) ?? []), { id: lot.id, status: lot.status }]);
   const { problems, excluded } = exclusionsOf(inventaire.exclusions, known);
   const gaps: Coverage['gaps'] = [];
   let done = 0;

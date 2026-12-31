@@ -324,6 +324,19 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
     expect(() => checkLotsDone(seul.dir, 'HEAD', undefined)).toThrow(/L3 \(dropped\)/);
   });
 
+  it('un lot à refaire dont les commits sont annulés un à un ne bloque plus les suivants, un travail resté bloque toujours (L1358)', () => {
+    const { dir } = workRepo({ L1: 'done', L2: 'todo' });
+    const base = git(dir, 'rev-parse', 'HEAD');
+    writeFileSync(join(dir, 'a.txt'), 'a');
+    commitAll(dir, 'feat(L2): annulé', 'a.txt');
+    expect(() => checkLotsDone(dir, 'HEAD', base)).toThrow(/L2 \(todo\)/);
+    git(dir, 'revert', '--no-edit', 'HEAD');
+    expect(() => checkLotsDone(dir, 'HEAD', base)).not.toThrow();
+    writeFileSync(join(dir, 'b.txt'), 'b');
+    commitAll(dir, 'fix(L2): resté', 'b.txt');
+    expect(() => checkLotsDone(dir, 'HEAD', base)).toThrow(/L2 \(todo\)/);
+  });
+
   it('L246 — checkLotsDone lit le plan à .cadence/raf.yaml (le docs/plan/raf.yaml hérité n\'est plus lu depuis 3.1.0, L1040)', () => {
     const { dir } = workRepo({ L1: 'done', L3: 'dropped' });
     writeFileSync(join(dir, 'c.txt'), 'c');

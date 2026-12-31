@@ -116,12 +116,12 @@ export function checkAccepted(repo, rev) {
   return sha;
 }
 
-/** Les lots cités par les commits (scope « type(L123): ») entre le sha déjà en service et <sha> doivent être rendus (done) ; un lot abandonné (dropped) passe si chacun de ses commits est annulé par un git revert présent sous <sha>. */
+/** Les lots cités par les commits (scope « type(L123): ») entre le sha déjà en service et <sha> doivent être rendus (done) ; tout autre lot, abandonné ou remis à faire, passe si chacun de ses commits est annulé par un git revert présent sous <sha> (L1358). */
 export function checkLotsDone(repo, sha, served) {
   const { status, planFile } = planStatuses(repo);
   const range = served && gitOk(repo, 'merge-base', '--is-ancestor', served, sha) ? [`${served}..${sha}`] : ['-1', sha];
   const open = new Set();
-  const droppedCommits = new Map(); // lot abandonné -> shas de ses commits
+  const aAnnuler = new Map(); // lot non rendu -> shas de ses commits, qui doivent tous être annulés
   const SEP = '\u0001';
   const log = git(repo, 'log', `--format=%H${SEP}%s`, ...range);
   for (const line of log.split('\n')) {
@@ -131,18 +131,17 @@ export function checkLotsDone(repo, sha, served) {
     const scope = /^[a-z]+\(([^)]*)\)!?:/.exec(subject)?.[1] ?? '';
     const text = /(?<![\w-])L\d+(?![\w.]*\w)/.test(scope) ? scope : subject;
     for (const id of text.match(/(?<![\w-])L\d+(?![\w.]*\w)/g) ?? []) {
-      if (status.get(id) === 'dropped') droppedCommits.set(id, [...(droppedCommits.get(id) ?? []), commit]);
-      else if (status.get(id) !== 'done') open.add(`${id} (${status.get(id) ?? 'absent du plan'})`);
+      if (status.get(id) !== 'done') aAnnuler.set(id, [...(aAnnuler.get(id) ?? []), commit]);
     }
   }
-  if (droppedCommits.size) {
+  if (aAnnuler.size) {
     const reverted = new Set();
     const bodies = git(repo, 'log', `--format=%B${SEP}`, sha);
     for (const m of bodies.matchAll(/This reverts commit ([0-9a-f]{40})/g)) reverted.add(m[1]);
-    for (const [id, commits] of droppedCommits) {
+    for (const [id, commits] of aAnnuler) {
       // un commit « Revert … » est lui-même annulant : seul compte le travail du lot, non annulé
       const isRevert = (c) => /^Revert "/.test(git(repo, 'log', '-1', '--format=%s', c));
-      if (commits.some((c) => !isRevert(c) && !reverted.has(c))) open.add(`${id} (dropped)`);
+      if (commits.some((c) => !isRevert(c) && !reverted.has(c))) open.add(`${id} (${status.get(id) ?? 'absent du plan'})`);
     }
   }
   if (open.size) {

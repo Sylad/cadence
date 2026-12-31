@@ -88,9 +88,11 @@ const telQuEcrit = (t) => unifier(String(t ?? '').normalize('NFKC')).trim();
 /** Les bords d'une citation qui ne sont pas d'elle (liste fermée) : la puce de tête, la ponctuation de phrase espacée, un seul point, virgule ou
  * point-virgule collé à la fin, une paire de parenthèses autour du tout. */
 const BORDS = [[/^(?:[-•—–:;|] )+/, ''], [/(?: [—–:;!?|])+$/, ''], [/(?<=[^ .,;])[.,;]$/, ''], [/^\(([^()]*)\)$/, '$1']];
+/** Sans le code en ligne ni le gras, qui va par deux « ** » autour d'un texte : une étoile seule est un joker (« v* »), elle reste. */
+const sansHabillage = (t) => String(t).replace(/`/g, '').replace(/\*\*(?! )([^*]*(?:\*[^*]+)*\*?)(?<! )\*\*/g, '$1');
 /** La citation courte à chercher : sans code en ligne, gras ni bords. */
 function citationEcrite(extrait) {
-  let c = telQuEcrit(String(extrait).replace(/[`*]/g, '')), avant;
+  let c = telQuEcrit(sansHabillage(extrait)), avant;
   do { avant = c; for (const [motif, reste] of BORDS) c = c.replace(motif, reste).trim(); } while (c !== avant);
   return c;
 }
@@ -106,7 +108,7 @@ function habillee(t, i, longueur) {
   return DEVANT.test(devant) && DERRIERE.test(derriere) && paires(devant) === paires(derriere);
 }
 /** Les formes où chercher une citation courte : le texte écrit, et sans ses sauts de ligne JSON ; chacun aussi sans code en ligne ni gras. */
-const formes = (texte) => [String(texte), String(texte).replace(/\\[nrt]/g, ' ')].flatMap((x) => [x, x.replace(/[`*]/g, '')]).map(telQuEcrit);
+const formes = (texte) => [String(texte), String(texte).replace(/\\[nrt]/g, ' ')].flatMap((x) => [x, sansHabillage(x)]).map(telQuEcrit);
 /** `t` porte la citation `c`, signes et casse compris, sans la prolonger. */
 function porte(t, c) {
   for (let i = t.indexOf(c); i >= 0; i = t.indexOf(c, i + 1)) if (habillee(t, i, c.length)) return true;

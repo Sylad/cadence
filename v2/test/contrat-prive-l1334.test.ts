@@ -198,6 +198,20 @@ describe('contrat privé : un mot plus long que la citation n\'est pas la citati
     expect(conversion.retires).toBe(0);
   });
 
+  it('seconde relecture, défaut 2 : un joker compte ; `git tag -l "v*"` cité, la raison sur `git tag -l "v"` reste à la conversion, et l\'inverse', () => {
+    const converti = (citation: string, raison: string) => sansRecopies({ demande: `Tester ${citation}`,
+      points: [{ n: 1, source: 'demande', citation, rendu: { fait: false, raison } }] } as never).retires;
+    for (const [citation, autre] of [['git tag -l "v*"', 'git tag -l "v"'], ['git tag -l "v"', 'git tag -l "v*"'], ['--exclude=*.log', '--exclude=.log'],
+      ['--match=rc-v*', '--match=rc-v']]) {
+      for (const r of [autre, `\`${autre}\``, `**${autre}**`]) expect(converti(citation, `Seul ${r} a été lancé`), `${citation} / ${r}`).toBe(0);
+      expect(converti(citation, `Seul ${citation} a été lancé`), citation).toBe(1);
+    }
+    // Le gras, le code en ligne et l'italique posés autour de la citation, des deux côtés, ne la cachent pas ; une demande en gras non plus.
+    for (const r of ['**git tag -l "v*"**', '`git tag -l "v*"`', '**`git tag -l "v*"`**.', '*git tag -l v**']) expect(converti('git tag -l "v*"', `Lancé ${r}`), r).toBe(1);
+    expect(converti('**git am --3way**', 'après git am --3way')).toBe(1);
+    expect(ecarts('Tester git tag -l "v*"', 'git tag -l "v*"', { fait: false, raison: 'Seul git tag -l "v" a été lancé' })).toEqual([]);
+  });
+
   it('un champ ajouté à une version passée du contrat, texte sur plusieurs lignes : la citation en fin de ligne est vue', () => {
     const instantane = { demande: 'Applique avec git am --3way.', points: [{ n: 1, citation: 'git am --3way' }], commis: [{ n: 1 }] } as never;
     const cwd = mkdtempSync(join(tmpdir(), 'l1334-lignes-'));

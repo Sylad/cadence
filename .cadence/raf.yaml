@@ -8874,9 +8874,12 @@ lots:
     review: { date: 2026-12-31, verdict: "code-reviewer (sonnet), passe 1 sur le seul 94369fe20 : Verdict: conforme : sortie identique sur 6 cas, garde L1215 rouge au parent puis verte, 53 tests verts, aucun défaut ; le reste du lot se relit à part", commit: 94369fe20982b3dcbaf32642b5f7d62aae2ad086, time: "11:31", instant: "2026-12-31T10:31:08.846Z" }
   - id: L1331
     title: "verify --gate : avertir quand une étape verte prend plus de 70 % de son délai, avant qu'elle ne le dépasse (warhammer40k, 31-12)"
-    status: todo
+    status: done
     estimate: 0.2
     created: 2026-12-31
+    review: { date: 2026-12-31, verdict: "conforme : revue auto ce04adadbdcee51dcf58722e89a55a71a2067221 (.cadence/revues/cadence-L1331.md), reporté sur main 2d748650e", commit: 2d748650e861ea5e47e4ec5063f51dee9652796a, time: "13:24", instant: "2026-12-31T12:24:36.283Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1332
     title: "Lot à part de l'arbitrage de L1328 (.cadence/revues/cadence-L1328.md) : reprendre les 1 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
     status: todo

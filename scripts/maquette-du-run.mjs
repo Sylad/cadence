@@ -30,8 +30,25 @@ export const etapeMaquette = (repo, lot, sansMaquette = false) => !sansMaquette 
 /** L'état de départ de l'étape, posé au lancement d'un run de lot d'écran neuf (`maquette` de l'état du run). */
 export const maquetteDemandee = (worktree, maintenant = new Date()) => ({ etat: 'demandee', dossier: dossierMaquette(worktree), demandee: maintenant.toISOString() });
 
-/** Le paragraphe du brief : la maquette d'abord, la question, puis le code à partir de la maquette validée et de la demande brute. */
-export function consigneMaquette(lot, dossier) {
+/** L1327 : l'écran a sa spec relue ; l'humain valide la maquette du dépôt, déjà passée par les relecteurs, pas une maquette refaite par la session. */
+function consigneMaquetteRelue(lot, dossier, maquettes) {
+  return [
+    `Maquette d'abord (obligatoire) : le lot ${lot} ajoute un écran (\`screen: page\` au plan). Sa maquette existe et les relecteurs l'ont déjà relue : `
+    + `${maquettes.map((m) => `\`${m}\``).join(', ')}. L'humain la valide avant tout code de l'écran, et sans rien commiter :`,
+    `- Copie-la, avec les fichiers qu'elle charge : \`${dossier}/index.html\`, hors du dépôt. N'en dessine pas une autre ; ne la change que là où la demande ci-dessus la contredit.`,
+    `- Capture-la à ${LARGEURS.map((l) => `${l} px`).join(' et à ')} de large : ${LARGEURS.map((l) => `\`${dossier}/maquette-${l}.png\``).join(', ')}.`,
+    '- Pose ensuite ta question : dans le fichier de question, le chemin de la maquette et de ses deux captures, et ce que l\'écran montre et permet. '
+    + 'Puis arrête-toi : le run ne va pas plus loin tant que l\'humain n\'a pas répondu.',
+    '- À la réponse : si elle corrige la maquette, corrige ta copie, refais les deux captures et repose la question ; si elle la valide, code l\'écran à partir '
+    + 'de la maquette validée, de sa fiche et de la demande ci-dessus. Reporte alors dans la fiche et la maquette du dépôt les corrections de l\'humain, commitées avec '
+    + 'le code. N\'écris pour ce lot ni autre fiche ni tests d\'acceptation scellés ; tes tests unitaires restent les tiens.',
+  ].join('\n') + '\n\n';
+}
+
+/** Le paragraphe du brief : la maquette d'abord, la question, puis le code à partir de la maquette validée et de la demande brute. `relues` : les maquettes
+ * du dépôt que la spec du lot a déjà fait relire (L1327). */
+export function consigneMaquette(lot, dossier, relues = []) {
+  if (relues.length) return consigneMaquetteRelue(lot, dossier, relues);
   return [
     `Maquette d'abord (obligatoire) : le lot ${lot} ajoute un écran (\`screen: page\` au plan). Avant tout code de l'écran, et sans rien commiter :`,
     `- Écris une maquette statique de l'écran, dans le style du projet (ses couleurs, polices et composants existants), avec des données plausibles : `

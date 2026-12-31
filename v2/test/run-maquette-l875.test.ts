@@ -141,7 +141,7 @@ describe('L875 : écran neuf — maquette validée avant tout code', () => {
 
   it('--sans-maquette (bras témoin de la mesure) : ni consigne ni étape, le run s intègre comme avant', async () => {
     const repo = avecPlan(PAGE), appels: Appel[] = [], l: string[] = [];
-    const rc = await cmdRun(['Ajoute l écran des marées', '--lot', 'L1', '--sans-maquette'], { cwd: repo, env: {}, out: (x) => l.push(x), err: (x) => l.push(x), now: () => new Date() },
+    const rc = await cmdRun(['Ajoute l écran des marées', '--lot', 'L1', '--sans-maquette', '--sans-spec', 'bras témoin de la mesure'], { cwd: repo, env: {}, out: (x) => l.push(x), err: (x) => l.push(x), now: () => new Date() },
       fauxClaude([code], appels));
     expect(rc).toBe(0);
     expect(prompt(appels[0])).not.toContain("Maquette d'abord");

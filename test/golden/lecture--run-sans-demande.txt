@@ -2,7 +2,7 @@ $ cadence run
 code: 2
 == stderr
 usage :
-  cadence run "<demande>" [--piece chemin]… [--lot L12 [--avec L13,L14]] [--demande-humaine | --registre D-n] [--taille retouche|fonction] [--complet] [--modele opus|fable] [--sans-porte] [--sans-maquette] [--hors-ordre] [--sans-integration] [--fond]   une demande, une session (mode complet si références), porte, intégration
+  cadence run "<demande>" [--piece chemin]… [--lot L12 [--avec L13,L14]] [--demande-humaine | --registre D-n] [--taille retouche|fonction] [--complet] [--modele opus|fable] [--sans-porte] [--sans-maquette] [--hors-ordre] [--sans-integration] [--sans-spec "<raison>"] [--fond]   une demande, une session (mode complet si références), porte, intégration
   cadence run --relire "<demande>" [--piece chemin]… [--lot L12] [--modele opus|fable]   avant de lancer (L1009) : un relecteur sans contexte (ni CLAUDE.md, ni code)
                                          paraphrase la demande et liste les décisions qu'elle laisse à celui qui code ; ni worktree, ni état
   cadence run --reponse <id> "<texte>" [--piece chemin]… [--fond]   reprend un run en attente, en quota ou rendu, dans la même session ; un run
@@ -45,6 +45,8 @@ usage :
            chaque lot est tenu tant que le run vit (ni tiré, ni lancé, ses uses: et ses fichiers aussi), --liste écrit « L1 + 2 (L2, L3) », la fin nomme les lots
            sans commit ; refusé (code 2) sans --lot, avec --reponse ou --relire (un run repris garde ses lots), ou pour un lot absent du plan, clos, abandonné,
            porté par un run de cette machine, vivant ou à reprendre (--reponse), ou dont une dépendance ouverte n'est pas dans la liste
+  L1327 : un lot visible (visible: true, ou screen: au plan) ne part qu'avec sa spec prête et commitée (cadence spec pret <fiche>) ; sinon refus avant toute écriture,
+           avec ce qui manque et la commande à jouer ; un lot déjà commencé (une correction) passe ; --sans-spec "<raison>" lance quand même, la raison notée au plan
   cadence run --brief <fichier.yaml|json> [options du lancement]   L1195 : la demande à champs fixes (but, criteres numérotés C1…Cn, fichiers,
            hors_perimetre, pieces jointes comme --piece) ; refusée avant tout worktree si un champ manque ou est inconnu ; la fin du run dit le rapport
            JSON (cadence.rapport/1) : critères tenus, ou ce qui manque (docs/echanges-ia.md)

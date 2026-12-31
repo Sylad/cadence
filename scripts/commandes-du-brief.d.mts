@@ -13,3 +13,4 @@ export function lotAFiches(repo: string, lot: string | undefined): boolean;
 export const GARDE: { timeout: number; onFailure: 'block' };
 export function avecRefusCadence<T extends { hooks?: Record<string, unknown[]> }>(reglages: T, hooks: string, o?: { specCheck?: boolean }): T & { hooks: Record<string, unknown[]> };
 export function cadenceHorsPermises(commande: string, cwd?: string, o?: { specCheck?: boolean }): string | null;
+export function dossierSpecs(porte: unknown): string;

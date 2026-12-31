@@ -1493,3 +1493,10 @@
 - Hors lot : l'exécution automatique des sentences (bourreau) ; le retrait des scripts du dossier parent (geste du lead).
 - Porte de fin du 01-01 : `inquisition` ajouté à la liste des outils de bin/cadence.js (sans quoi « outil inconnu »), statut Experimental dans docs/stabilite.md, golden master réenregistré (391 cas) ; le module des réglages s'appelle inquisition-config.ts (garde L608 : aucun `config.js`).
 - Relecture du 01-01 (11 défauts corrigés). Tests : test/inquisition-*-l1363.test.ts (données : test/fixtures/run-etats-l795, test/fixtures/salle-11-12, .cadence/demandes du dépôt), test/moteur-integration-l1167.test.ts.
+
+## Spec d'écran prête : `cadence spec pret` et garde de `cadence run` (L1327, D-141)
+
+- `cadence spec pret <fiche>` (`src/spec-pret.ts`) : check → relecteurs de `spec.relecteurs` (`src/spec-relecteurs.ts`, en parallèle ; bloquant ou majeur arrête) → lecture à l'aveugle (dossier temporaire, maquette et fiche seules ; deux lectures, puis `--tranche`). Résultat `fiche.pret.json` à côté de la fiche ; empreintes et lecture : `scripts/spec-prete.mjs`, partagé avec la garde.
+- Garde (`scripts/garde-spec.mjs`, appelée par v2/src/run/cli.ts après `garderLancement`) : lot `visible` ou `screen:` sans spec prête ET commitée = code 1 avant toute écriture. Passent : lot déjà commencé (run intégré ou avec commits, non abandonné, ou revue au plan ; `doing` seul ne suffit pas), `--sans-spec "<raison>"` notée au plan. `screen: page` : la maquette du dépôt, déjà relue, est soumise à l'humain (L875).
+- `spec check` : clés d'écran `interactions`, `donnees`, `etats_donnees`, `hors_perimetre` (`src/spec-ecran.ts`) et formulations refusées (`src/spec-formulations.ts`, `spec.formulations` REMPLACE la liste) ; avertissement pour une fiche commitée avant le 2027-01-01 (`src/spec-montee.ts`). Piège : un test qui commite une fiche fixe GIT_AUTHOR_DATE et GIT_COMMITTER_DATE.
+- Tests : test/spec-prete-l1327.test.ts, test/spec-pret-l1327.test.ts, v2/test/run-garde-spec-l1327.test.ts. Laissé : L1133 (la revue qui classe un cas hors fiche).

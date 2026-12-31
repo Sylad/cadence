@@ -24,7 +24,9 @@ sessions (precheck, spec, mockup, accept, implement, review, UX); they were remo
    same session when red), then a fast-forward on the starting branch; nothing is pushed
    ([cadence run](v2/2026-11-09-cadence-run.md), [the gate](porte.md)). Several lots in parallel are several runs, one
    worktree each; two lots that share a resource (`uses:`, a bench) run one after the other. A lot that adds or changes
-   a screen (`screen: page`) or pins a behaviour (`spec: true`) first gets its sheet and mockup ([spec](spec.md)), then
+   a screen (`screen: page`) or pins a behaviour (`spec: true`) first gets its sheet and mockup ([spec](spec.md)); a visible lot
+   starts only once `cadence spec pret <fiche>` has declared that spec ready (L1327: the project's reviewers, then a blind
+   reading without a question) and it is committed, or with `--sans-spec "<reason>"`. Then come
    its acceptance tests, written from the sheet by a session other than the one that codes ([acceptation](acceptation.md)).
    A stale title is no reason to work by hand: the request of the run is the goal, in the human's words; a `goal:` key on
    the lot records it in the plan (`raf show` prints it; in a plan kept by another tool, the key of theirs mapped with

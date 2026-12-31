@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { lotsDuRun } from '../../../scripts/fournee-run.mjs';
 import { consigneNouveautes, entreesQuiCitent, lotVisible } from '../../../scripts/nouveautes-du-run.mjs';
 import { apresReponse, apresSession, etapeMaquette, type Maquette } from '../../../scripts/maquette-du-run.mjs';
+import { consigneSpec, specsDuLot } from '../../../scripts/garde-spec.mjs'; // L1327
 import { noterEcran, poserEtape } from '../../../scripts/maquette-validee.mjs';
 
 export type { Maquette };
@@ -22,16 +23,18 @@ export function noterNouveautes(e: EtatLot): void {
 
 /**
  * Les paragraphes du brief pour un lot visible : la maquette d'abord quand il ajoute un écran (sauf pour le bras témoin ; l'étape est alors posée
- * dans l'état), puis l'entrée Nouveautés. Le plan se lit dans l'arbre principal (`e.repo`), commité ou non, comme tout lecteur du plan du run (L1291). `regenere` : le projet déclare run.regenerate (lu seulement pour un lot visible).
+ * dans l'état), puis l'entrée Nouveautés. Le plan se lit dans l'arbre principal (`e.repo`), commité ou non, comme tout lecteur du plan du run (L1291). En tête, la spec prête de chaque lot du run (L1327). `regenere` : le projet déclare run.regenerate (lu seulement pour un lot visible).
  */
 export function consignesLotVisible(e: EtatLot, o: { sansMaquette?: boolean; maintenant?: () => Date; regenere: () => boolean; out: Dire }): string {
   const quand = (o.maintenant ?? (() => new Date()))(), autres = lotsDuRun(e).slice(1).filter((l) => lotVisible(e.repo, l)); // L1346 : ceux de --avec
   const sansEtape = autres.filter((l) => etapeMaquette(e.repo, l, o.sansMaquette));
   if (sansEtape.length) o.out(`⚠ ${sansEtape.join(', ')} : écran neuf porté par --avec, l'étape maquette (L875) ne suit que le lot de --lot : à lancer comme porteur pour l'avoir`);
   const entrees = autres.map((l) => consigneNouveautes(l, { maintenant: quand, regenere: o.regenere() })).join('');
-  if (!e.lot || !e.lot_visible) return entrees;
-  const ecran = etapeMaquette(e.repo, e.lot, o.sansMaquette) ? poserEtape(e, e.lot, quand, o.out) : '';
-  return `${ecran}${consigneNouveautes(e.lot, { maintenant: quand, regenere: o.regenere() })}${entrees}`;
+  const specs = lotsDuRun(e).map((l) => specsDuLot(e.worktree, l)); // L1327 : le porteur en premier
+  const spec = consigneSpec(specs.flat());
+  if (!e.lot || !e.lot_visible) return `${spec}${entrees}`;
+  const ecran = etapeMaquette(e.repo, e.lot, o.sansMaquette) ? poserEtape(e, e.lot, quand, o.out, specs[0]!.flatMap((s) => s.maquettes)) : '';
+  return `${spec}${ecran}${consigneNouveautes(e.lot, { maintenant: quand, regenere: o.regenere() })}${entrees}`;
 }
 
 /** Après une session : la maquette d'un écran neuf est-elle soumise à l'humain ? Sinon le run passe en attente (vrai), sans porte ni intégration. */

@@ -25,7 +25,7 @@ import { consigneCorrection } from './echanges-ia.mjs'; // L1195 : les défauts 
  * d'OUTILS_PERMIS dans les limites du hook. */
 export const OUTILS_CADENCE = ['run', 'sondes', 'analyse', 'ecriture', 'vitesse', 'raf', 'news', 'session', 'deliver', 'verify', 'eval', 'skills', 'lead', 'suivant', 'projets', 'moteur', 'corrections', 'perf',
   'cost', 'inspect', 'ref', 'config', 'release', 'local', 'claude-hook', 'migrate', 'relecture', 'init', 'salle', 'inquisition'];
-const SPEC_DU_LEAD = ['green', 'reseal'];
+const SPEC_DU_LEAD = ['green', 'reseal', 'pret'];
 /** Les outils de cadence qu'une session de run peut lancer, options bornées par le hook (cadence-permise.mjs). */
 export const OUTILS_PERMIS = ['analyse'];
 /** La documentation de `cadence analyse`, publiée avec le paquet (files de package.json), jointe comme pièce quand la demande ou le lot la cite
@@ -34,7 +34,7 @@ export const DOC_ANALYSE = resolve(dirname(fileURLToPath(import.meta.url)), '..'
 const OPTIONS_ANALYSE = new Set(['--help', '-h', '--init']), OPTIONS_ANALYSE_VALEUR = new Set(['--contre', '--outil']);
 
 /** porte.spec.dir (défaut docs/specs, comme src/porte/porte-config.ts) ; une valeur que src/porte/porte-config.ts refuserait garde le défaut. */
-function dossierSpecs(o) {
+export function dossierSpecs(o) {
   const d = typeof o.spec?.dir === 'string' ? o.spec.dir.trim().replace(/\/+$/, '') : '';
   return d && !isAbsolute(d) && !d.split(/[\\/]/).includes('..') ? d : 'docs/specs';
 }

@@ -7,11 +7,12 @@ const DRAPEAUX = { '--sans-porte': 'sansPorte', '--complet': 'complet', '--relir
 /** Les options lues ; une valeur manquante reste vide ou undefined, cli.ts refuse alors l'usage. */
 export function optionsLancement(a) {
   const o = { pieces: [], mots: [], registres: [], taille: undefined, lot: undefined, avec: undefined, choix: undefined,
-    sansPorte: false, complet: false, relire: false, sansIntegration: false };
+    sansPorte: false, complet: false, relire: false, sansIntegration: false, sansSpec: undefined };
   for (let i = 0; i < a.length; i++) {
     if (a[i] === '--piece') o.pieces.push(a[++i]);
     else if (a[i] === '--taille') o.taille = a[++i];
     else if (DRAPEAUX[a[i]]) o[DRAPEAUX[a[i]]] = true;
+    else if (a[i] === '--sans-spec') o.sansSpec = a[++i] ?? '';
     else if (a[i] === '--lot') o.lot = a[++i];
     else if (a[i] === '--avec') o.avec = [o.avec, a[++i] ?? ''].filter((x) => x !== undefined).join(','); // L1346 : plusieurs --avec s'ajoutent
     else if (a[i] === '--demande-humaine') o.registres.push('humaine');
@@ -48,12 +49,24 @@ export function refusAvec(a) {
 }
 
 /**
- * Le refus d'un lancement, message complet, ou null : --sans-integration (L1123) ou --avec (L1346) contredit par une autre option, puis une option inconnue (un mot de
+ * L1327 : `--sans-spec` sans raison (vide, ou l'option suivante prise pour elle), ou ailleurs qu'au lancement d'un run ; null quand elle a un sens. Une reprise
+ * (--reponse) et une relecture de brief (--relire) ne demandent pas de spec prête : la raison y serait notée au plan pour rien.
+ */
+export function refusSansSpec(a) {
+  const i = a.indexOf('--sans-spec');
+  if (i < 0) return null;
+  const avec = ['--relire', '--reponse'].find((x) => a.includes(x)), raison = a[i + 1]?.trim();
+  if (avec) return `cadence run : --sans-spec et ${avec} ne vont pas ensemble : ${avec} ne demande pas de spec prête ; --sans-spec se donne au lancement (cadence run "<demande>" --sans-spec "<raison>") (L1327)`;
+  return !raison || raison.startsWith('-') ? 'cadence run : --sans-spec veut sa raison, notée au plan : --sans-spec "<raison>" (L1327)' : null;
+}
+
+/**
+ * Le refus d'un lancement, message complet, ou null : --sans-integration (L1123), --avec (L1346) ou --sans-spec (L1327) contredit ou incomplet, puis une option inconnue (un mot de
  * `mots` qui commence par « - » : une option mal tapée, ou une demande qui commence par « - », ne part pas en session).
  */
 export function refusLancement(a, mots, aide) {
   const inconnue = mots.find((m) => m.startsWith('-'));
-  return refusSansIntegration(a) ?? refusAvec(a) ?? (inconnue ? `cadence run : option inconnue : ${inconnue}\nusage :\n${aide}` : null);
+  return refusSansIntegration(a) ?? refusAvec(a) ?? refusSansSpec(a) ?? (inconnue ? `cadence run : option inconnue : ${inconnue}\nusage :\n${aide}` : null);
 }
 
 /** L1123 : les lignes de l'aide de cadence run (AIDE_RUN, v2/src/run/cli.ts) qui disent --sans-integration. */
@@ -61,3 +74,7 @@ export const AIDE_SANS_INTEGRATION = `  --sans-integration (L1123) : tout comme 
            sur la branche du run, état fini-sans-integration (« fini sans intégration, branche <nom> à revoir », code 0), intégrés par le lead après la revue ;
            --liste et --clore le traitent comme un run fini sans intégration (L745) ; refusé avec --sans-porte, --relire ou --reponse`;
 export { AIDE_BRIEF, titreDemande } from './echanges-ia.mjs'; // L1195 : l'aide de --brief, dans AIDE_RUN ; le nom d'un run dans --liste (revue L1195, D2)
+
+/** L1327 : les lignes de l'aide de cadence run qui disent la garde de la spec et --sans-spec. */
+export const AIDE_SANS_SPEC = `  L1327 : un lot visible (visible: true, ou screen: au plan) ne part qu'avec sa spec prête et commitée (cadence spec pret <fiche>) ; sinon refus avant toute écriture,
+           avec ce qui manque et la commande à jouer ; un lot déjà commencé (une correction) passe ; --sans-spec "<raison>" lance quand même, la raison notée au plan`;

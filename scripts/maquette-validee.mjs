@@ -27,7 +27,7 @@ function lire(cwd, ...args) {
 const noms = (cwd, ...args) => (lire(cwd, ...args) ?? '').split('\0').map((f) => f.replace(/^\n+/, '')).filter(Boolean);
 
 /** Les fichiers d'écran que les commits propres à `ref` ont touchés depuis sa bifurcation d'avec `depuis` ; null sans aucun commit propre, ou illisible. */
-function ecransTouches(cwd, depuis, ref) {
+export function ecransTouches(cwd, depuis, ref) {
   if (!Number(lire(cwd, 'rev-list', '--count', `${depuis}..${ref}`) ?? 0)) return null;
   return lire(cwd, 'diff', '--name-only', '--no-renames', '-z', `${depuis}...${ref}`)?.split('\0').filter(estFichierEcran) ?? null;
 }
@@ -76,7 +76,7 @@ function contenus(cwd, ref, fichiers) {
 }
 
 /** Où lire les commits du run : intégré, sa tête notée à la fin ou à la clôture, sinon sa branche (un run à sa porte, ou tué : une tête notée date d'avant). */
-const refDuRun = (e) => e.integre || (e.etat !== 'en-cours' && e.tete) || e.clos?.tete || (e.branche ? `refs/heads/${e.branche}` : e.tete);
+export const refDuRun = (e) => e.integre || (e.etat !== 'en-cours' && e.tete) || e.clos?.tete || (e.branche ? `refs/heads/${e.branche}` : e.tete);
 /** L'état d'un run jamais intégré, relu dans ses commits absents d'ici : une session tuée n'a rien noté de ce qu'elle a commité. Repris ici, il reste tel quel. */
 function relu(cwd, e) {
   const ref = !e.integre && refDuRun(e), ecrans = ref ? ecransTouches(cwd, 'HEAD', ref) : null;
@@ -186,10 +186,10 @@ function consigneMaquetteValidee(lot, { run, dossier, absent }) {
 }
 
 /** L'étape posée dans l'état du run `e` et son paragraphe du brief : franchie d'avance si un run du lot a déjà fait valider la maquette et que l'écran n'a pas changé. */
-export function poserEtape(e, lot, quand, out) {
+export function poserEtape(e, lot, quand, out, relues = []) {
   const demandee = maquetteDemandee(e.worktree, quand), v = maquetteValidee(e.worktree, { dossier: dirname(e.fichier), lot, id: e.id });
   if (v) out(`cadence run ${e.id} : ${ligneMaquetteValidee(lot, v)}`);
   const vaut = v?.changes?.length === 0;
   e.maquette = vaut ? { ...demandee, etat: 'repondue', dossier: v.dossier, validee_par: v.run } : demandee;
-  return vaut ? consigneMaquetteValidee(lot, v) : consigneMaquette(lot, demandee.dossier);
+  return vaut ? consigneMaquetteValidee(lot, v) : consigneMaquette(lot, demandee.dossier, relues);
 }

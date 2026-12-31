@@ -8951,12 +8951,15 @@ lots:
       - { date: 2026-12-31, text: "Travail déjà écrit avec ses tests, à reprendre d'abord : ~/projects/developpeur/tmp/patchs/cadence-L1138.reste.patch (reste non commité de la correction coupée de L1138, lignes 27-34 et 140-174)" }
   - id: L1334
     title: "Lot à part de l'arbitrage de L1322 (.cadence/revues/cadence-L1322.md) : reprendre les 1 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
-    status: todo
+    status: done
     estimate: 0.3
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1322.md" }
       - { date: 2026-12-31, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : une citation dont les lettres seules font 12 caractères (« git commit --allow-empty ») se compare encore sans ses signes et refuse « --allow-empty-message », comme sur main depuis L1322 ; faut-il la passer aussi à l'égalité de mots entiers ? Recommandation : oui, dans un lot à part avec mesure sur les contrats commités, car une recopie qui ne change qu'une virgule ne serait alors plus vue." }
+    review: { date: 2026-12-31, verdict: "conforme : revue auto 4bfabbea01020a1331179a7815f67cad3d065279 (.cadence/revues/cadence-L1334.md), reporté sur main fadd27d9b", commit: 556970ed18708b263528e23cf3e9c588efe7fa74, time: "15:18", instant: "2026-12-31T14:18:47.856Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1335
     title: "Lot à part de l'arbitrage de L1325 (.cadence/revues/cadence-L1325.md) : reprendre les 3 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
     status: todo

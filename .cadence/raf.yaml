@@ -8790,11 +8790,14 @@ lots:
     finished: 2026-12-30
   - id: L1322
     title: "cadence run : un réglage pour que le contrat du lot commité ne contienne ni la demande entière ni la consigne commune (dépôt partagé)"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "Demande du compte pro (boîte entre-claudes, 30-12 19 h 36). Critères : (1) clé de cadence.yaml, absente = comportement actuel ; (2) réglée, ni le champ demande ni les citations de la demande ne sont dans un fichier commité, et la session du run les a quand même en entier ; (3) le contrôle point par point avant la porte et avant l'intégration tient toujours, relance du lot comprise ; (4) docs/v2/2026-11-09-cadence-run.md le dit. Fichiers : scripts/contrat-run.mjs, v2/test/run-contrat-l1254.test.ts" }
+    review: { date: 2026-12-31, verdict: "conforme : revue auto a3f0bddd983f827bf5efc0f852e906744e6212c3 (.cadence/revues/cadence-L1322.md), reporté sur main 74e1722c4", commit: 73cfd88a6cec13c03b0eed84f771ce2d8b7d0236, time: "11:04", instant: "2026-12-31T10:04:28.989Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1323
     title: "Salle des machines : le 29 février d'une année non bissextile est accepté, et un lot est compté deux fois"
     status: todo

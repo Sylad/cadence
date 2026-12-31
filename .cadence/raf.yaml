@@ -7708,9 +7708,11 @@ lots:
     status: done
     estimate: 1
     created: 2026-12-16
-    review: { date: 2026-12-31, verdict: "conforme : relu avec L1138, qui le porte (9917bc953, .cadence/revues/cadence-L1138.md)", commit: 8407dac53ec3c1d50c6cf53698e82023d6ce3b73, time: "14:10", instant: "2026-12-31T13:10:23.814Z" }
+    review: { date: 2026-12-31, verdict: "conforme (fadd27d9b) : aucun défaut, premier lot cité porteur de commits", commit: fadd27d9b6d6aa7ef269e8b0834cc4ea0d53532d, time: "15:32", instant: "2026-12-31T14:32:00.996Z" }
     started: 2026-12-31
     finished: 2026-12-31
+    prior_reviews:
+      - { date: 2026-12-31, verdict: "conforme : relu avec L1138, qui le porte (9917bc953, .cadence/revues/cadence-L1138.md)", commit: 8407dac53ec3c1d50c6cf53698e82023d6ce3b73, time: "14:10", instant: "2026-12-31T13:10:23.814Z" }
   - id: L1189
     title: "Salle des machines (D-71) : le bandeau orange des questions de runs devient une icône discrète (couleur neutre, compteur N) dans l'en-tête ; le texte de chaque question et sa commande passent en tooltip ; plus aucun texte orange permanent pour une question adressée au lead"
     status: done

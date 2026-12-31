@@ -8928,6 +8928,13 @@ lots:
     status: todo
     estimate: 0.3
     created: 2026-12-31
+  - id: L1341
+    title: "Une porte coupée par son délai ne rend plus un faux rouge : rejouer seuls les tests rouges et les fichiers jamais joués avant de noter un verdict, et dire « délai dépassé : N fichiers sur M joués, machine partagée avec K runs » ; vécu le 31-12 sur la 3.5.0, 55 rouges dont 54 verts rejoués seuls en 52 s"
+    status: todo
+    estimate: 0.5
+    created: 2026-12-31
+    notes:
+      - { date: 2026-12-31, text: "fichiers : src/verify/verify-gate.ts, src/porte/gate-parts.ts, docs/remote-gate.md. Critères : (1) commande d'une étape tests sortie en 124 avec testReplay déclaré : les rouges nommés sont rejoués seuls ; (2) des fichiers non joués ne donnent jamais un vert ; (3) sans rouge confirmé, code 2 non probant, aucun verdict noté ; (4) message avec joués / total ; (5) lancement: compte une porte en cours comme occupation de la machine. Ne pas livrer dans la 3.5.0." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

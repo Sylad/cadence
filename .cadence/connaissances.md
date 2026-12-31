@@ -1,5 +1,4 @@
 # Connaissances du projet
-- `cadence moteur passe` ne lit les machines à commande `etat` qu'en début de passage et après une intégration (moteur.ts:462 et :474) ; seul le registre local est relu avant chaque lancement. (L1250, 2026-12-30)
 - `isTestFile` reconnaît les fichiers `.spec.ts`, mais `docSyncSet` applique exclusivement les motifs configurés. (L1124, 2026-12-30)
 - Le banc écarte les sorties invalidées par `temoinsEnDefaut` dans `v2/src/sequence/verdict.ts:95`, même si leur verdict individuel est « oui » ou « non ». (L1125, 2026-12-30)
 - `vitest related --run` qui ne reçoit que des pages (.md, .yaml) sort en code 0 avec « No test files found », et `jouer` (scripts/porte-rapide.mjs:287-290) rejoue alors toute la suite. (L1244, 2026-12-30)
@@ -42,3 +41,4 @@
 - les tests de v2 se lancent depuis la racine (`npx vitest run v2/test/x.test.ts`) ; avec `--root v2`, le paquet jetable de `test/global-setup.ts` manque et 5 tests rougissent à tort. (L1250, 2026-12-30)
 - Sur main, le module run consomme déjà ses 2 167 lignes autorisées. L1307 ajoute dix lignes nettes à ce module. (L1307, 2026-12-31)
 - `clos` conserve l’ancien `etat` du run. Chaque lecteur doit vérifier la clôture avant de proposer une reprise. (L1138, 2026-12-31)
+- la garde L1215 parcourt tous les scripts, même lorsqu’un appel Git ne peut produire que quelques lignes. (L1307, 2026-12-31)

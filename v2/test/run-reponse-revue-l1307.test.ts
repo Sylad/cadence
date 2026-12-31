@@ -284,6 +284,14 @@ describe('la commande du run neuf rend au run neuf le travail déjà fait (L1307
     expect(refusDe(e)).not.toContain(e.branche);
   });
 
+  // Relecture du 31-12 (Codex) : tout blanc devenait une espace, « Remplace « 10<fine insécable>km » par « 10 km » » perdait son sens.
+  it('son texte est cité tel quel (insécables, tabulations, doubles espaces) ; seuls les retours à la ligne partent', async () => {
+    const { repo, e } = await runRefuse();
+    const message = refusDe(e, 'Remplace « 10\u202fkm » par « 10 km »,\u00a0puis « a  b »\r\net\t« c » par le caractère \u202f');
+    expect(message).not.toMatch(/[\r\n]/);
+    expect(motsDuRemede(repo, message)).toContain('Revue du lot : Remplace « 10\u202fkm » par « 10 km »,\u00a0puis « a  b » et\t« c » par le caractère \u202f');
+  });
+
   it('un run --demande-humaine : la demande reste mot pour mot, la branche est dite pour la pièce', async () => {
     const { repo, e } = await runRefuse(), message = refusDe({ ...e, registre: 'humaine' });
     expect(message).toContain(`mets-le dans une pièce, avec « git merge ${e.branche} »`);

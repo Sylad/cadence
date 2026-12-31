@@ -56,7 +56,7 @@ function commandeNeuve(e, texte, pieces) {
   const auDepot = (p) => (p.startsWith(`${e.worktree}/`) ? join(e.repo, relative(e.worktree, p)) : p);
   const gardees = (e.pieces ?? []).map(auDepot).filter((p) => isAbsolute(p) && existsSync(p));
   // --demande-humaine inscrit la demande mot pour mot au registre : la revue n'y entre pas (refusDisparu le dit)
-  return ['cadence run', demande, ...(e.registre === 'humaine' ? [] : [...deja, cite(`Revue du lot : ${texte.replace(/\s+/g, ' ').trim()}`)]), ...(e.lot ? [`--lot ${cite(e.lot)}`] : []),
+  return ['cadence run', demande, ...(e.registre === 'humaine' ? [] : [...deja, cite(`Revue du lot : ${texte.replace(/[\r\n]+/g, ' ')}`)]), ...(e.lot ? [`--lot ${cite(e.lot)}`] : []),
     ...(e.registre === 'humaine' ? ['--demande-humaine'] : e.registre ? [`--registre ${cite(e.registre)}`] : []), ...(e.sans_integration ? ['--sans-integration'] : []),
     ...[...new Set([...gardees, ...pieces])].map((p) => `--piece ${cite(p)}`)].join(' ');
 }

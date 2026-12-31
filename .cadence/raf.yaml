@@ -8830,11 +8830,14 @@ lots:
       - { date: 2026-12-31, text: "Fiche complète, 8 critères : /home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1327.md" }
   - id: L1328
     title: "Lot à part de l'arbitrage de L1307 (.cadence/revues/cadence-L1307.md) : reprendre les 1 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
-    status: todo
+    status: done
     estimate: 0.3
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1307.md" }
+    review: { date: 2026-12-31, verdict: "conforme : revue auto 5e4ff6f8e60cb15734911e037db74e11f3802bad (.cadence/revues/cadence-L1328.md), reporté sur main 399e6c672", commit: 48c10f83ea2a1fd81b1f26cedb398ce4fc4e84f9, time: "10:52", instant: "2026-12-31T09:52:36.866Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1329
     title: "Écrans de suivi fidèles (D-143) : la salle, la bande et /hud disent ce que fait le moteur, sans chiffres qui se contredisent"
     status: todo

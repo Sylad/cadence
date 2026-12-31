@@ -81,8 +81,15 @@ export function relire(cwd, lot, c) {
 
 /** Un texte sans les chemins : un chemin ne se dit pas autrement. */
 const sansChemins = (t) => normaliser(t).split(' ').filter((m) => !m.includes('/')).join(' ');
-/** Le même sans sa mise en forme (code en ligne, gras), ses autres signes gardés. */
-const avecSignes = (t) => sansChemins(String(t ?? '').replace(/[`*]/g, ''));
+/** Le même sans sa mise en forme (code en ligne, gras), ses autres signes gardés, dont les tirets collés à son premier mot (« --verify-only ») : le « x »
+ * de tête les garde du nettoyage des bords, le reste de ce bord (puce, ponctuation) est retiré. */
+function avecSignes(t) {
+  const s = sansChemins(`x ${String(t ?? '').replace(/[`*]/g, '')}`).slice(2);
+  let i = s.search(/[^ .,;:!?'—–-]/);
+  if (i < 0) return '';
+  while (s[i - 1] === '-') i--;
+  return s.slice(i);
+}
 /** Les mots d'un texte, sans aucun signe. */
 const motsDe = (t) => sansChemins(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 /** Une recopie : autant de mots de suite que la demande, ou un extrait entier plus court. Mesuré sur les 737 rendus des contrats commités le 31-12-2026 :

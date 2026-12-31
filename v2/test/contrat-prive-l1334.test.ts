@@ -1,6 +1,6 @@
 // L1334 (défaut 4 de la revue de L1322, .cadence/revues/cadence-L1322.md du lead) : le seuil d'une citation se mesurait une fois ses tirets retirés ;
 // « git am --3way » (13 caractères, vrai point 2 du contrat de L1127) passait à 11 et restait dans la raison du point 11 d'un contrat privé.
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { contratCommis, ecartsPrives, normaliser, pointsCommis, sansRecopies, type ContratEntier } from '../../scripts/contrat-prive.mjs';
 
@@ -28,10 +28,11 @@ describe('contrat privé : une citation courte à tirets (L1334)', () => {
     expect(renduDe(c.points[1])).toEqual(renduDe(L1127.points[1]));
   });
 
-  it('les vrais contrats du dépôt convertis : une citation qui reste dans un rendu a moins de 12 caractères (« changelog.d », L1298)', () => {
-    const lots = readdirSync(DOSSIER).filter((f) => f.endsWith('.json')).map(lire).filter((c) => typeof c.demande === 'string');
-    expect(lots.length).toBeGreaterThanOrEqual(15);
-    expect(lots.flatMap(restes).filter((t) => t.length >= 12 && !t.includes('/'))).toEqual([]);
+  // Les contrats commités le 31-12-2026, tous rendus : une liste fixe, pour qu'un contrat ajouté par un autre lot ne change pas ce test.
+  const LOTS = [1125, 1127, 1200, 1250, 1266, 1275, 1283, 1297, 1298, 1301, 1307, 1308, 1312, 1322, 1328];
+
+  it('les 15 vrais contrats convertis : la seule citation, hors chemins, qui reste dans un rendu est sous le seuil (« changelog.d », 11 caractères, L1298)', () => {
+    expect(LOTS.flatMap((n) => restes(lire(`L${n}.json`))).filter((t) => !t.includes('/'))).toEqual(['changelog.d']);
   });
 
   /** Le refus au contrôle de fin : un contrat d'un point masqué, dont le rendu dit `raison`. */
@@ -51,6 +52,14 @@ describe('contrat privé : une citation courte à tirets (L1334)', () => {
     expect(refuse('git a --3way', 'après git a --3way')).toBe(true); // 12
     expect(refuse('git --3way x', 'après git --3way x')).toBe(true); // 12
     expect(refuse('gi a --3way', 'après gi a --3way')).toBe(false); // 11
+  });
+
+  it('les tirets d\'une option en tête de citation comptent aussi, pas le tiret d\'une liste', () => {
+    expect(refuse('--verify-only', 'joué avec `--verify-only` ici')).toBe(true); // 13
+    expect(refuse('--verify-only', 'verify only')).toBe(false);
+    expect(refuse('--no-verify', 'joué avec --no-verify ici')).toBe(false); // 11
+    expect(refuse('- git am --3way', 'après git am --3way')).toBe(true);
+    expect(refuse('- gi a --3way', 'liste : - gi a --3way')).toBe(false); // 11 sans la puce
   });
 
   it('une citation faite surtout de signes ne refuse que son texte exact ; un chemin seul ne refuse rien', () => {

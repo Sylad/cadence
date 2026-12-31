@@ -221,7 +221,7 @@ describe('L1355 : un paquet interne supprimé par la session ne revient pas de l
   const reprise = (repo: string, wt: string) => perimeALaReprise({ id: 'r1', repo, worktree: wt, etat: 'environnement-perime' }, () => {}, 'ok', envNpm());
   const refuse = (r: unknown, la: string) => {
     expect(r).toContain('x absent (lien vers ');
-    expect(r).toContain(`remise à niveau : vendor/x est absent de ce dossier de travail mais présent dans l'arbre principal`);
+    expect(r).toContain("remise à niveau : introuvable(s) dans ce dossier de travail, présent(s) dans l'arbre principal, d'où rien n'est repris : vendor/x — ");
     expect(existsSync(join(la, 'node_modules', 'x'))).toBe(false);
     expect(() => execFileSync(process.execPath, ['-p', "require('x')"], { cwd: la, stdio: 'pipe' })).toThrow(/Cannot find module/);
   };
@@ -272,13 +272,44 @@ describe('L1355 : un paquet interne supprimé par la session ne revient pas de l
     expect(reprise(repo, wt)).toBeNull();
   });
 
+  // Trouvés par la relecture de L1355.
+  it('vendor/x lien vers src/x du dépôt, supprimé seul : le geste nomme vendor/x, pas src/x resté là ; déclaré deux fois, il est cité une fois', () => {
+    const { repo, wt } = projet();
+    for (const d of [repo, wt]) {
+      ecrire(join(d, 'src', 'x'), { name: 'x' });
+      mkdirSync(join(d, 'vendor'));
+      symlinkSync('../src/x', join(d, 'vendor', 'x'));
+    }
+    ecrire(repo, { name: 'app', dependencies: { x: 'file:vendor/x', y: 'file:vendor/x' } });
+    npm(repo, 'install', ...NPM);
+    for (const f of ['package.json', 'package-lock.json']) cpSync(join(repo, f), join(wt, f));
+    copierDeps(repo, wt);
+    rmSync(join(wt, 'vendor'), { recursive: true });
+    expect(existsSync(join(wt, 'src', 'x'))).toBe(true);
+    refuse(porte(repo, wt), wt);
+    mkdirSync(join(wt, 'vendor'));
+    symlinkSync('../src/x', join(wt, 'vendor', 'x'));
+    expect(porte(repo, wt)).toBeNull();
+    expect(realpathSync(join(wt, 'node_modules', 'x'))).toBe(join(wt, 'src', 'x'));
+  });
+
+  it('optionnel (L1200) et supprimé : la porte passe sans lui, jamais avec la copie de l\'arbre principal', () => {
+    const { repo, wt } = interne();
+    for (const d of [repo, wt]) ecrire(d, { name: 'app', optionalDependencies: { x: 'file:vendor/x' } });
+    npm(repo, 'install', ...NPM);
+    cpSync(join(repo, 'package-lock.json'), join(wt, 'package-lock.json'));
+    rmSync(join(wt, 'vendor'), { recursive: true });
+    expect(porte(repo, wt)).toBeNull();
+    expect(existsSync(join(wt, 'node_modules', 'x'))).toBe(false);
+  });
+
   // Copie jetable (verify --gate) et lancement d'un run : le dossier de travail est retiré après le refus, le geste se fait dans l'arbre principal.
   it('au lancement, un paquet interne absent du commit est refusé ; nommé dans porte.worktreeFiles, il est copié et le lancement passe', () => {
     const { repo, wt } = interne(), e = { id: 'r1', repo, worktree: wt };
     rmSync(join(wt, 'vendor'), { recursive: true });
     const r = perimeAuLancement(e, () => {}, envNpm());
     refuse(r, wt);
-    expect(r).toContain('commiter vendor/x, ou le nommer dans porte.worktreeFiles de cadence.yaml');
+    expect(r).toContain('vendor/x — à commiter, à nommer dans porte.worktreeFiles de cadence.yaml, ou à ôter de package.json');
     expect(r).not.toContain(`cd ${wt}`);
     copierDeps(repo, wt, { worktreeFiles: ['vendor/x'] });
     expect(perimeAuLancement(e, () => {}, envNpm())).toBeNull();

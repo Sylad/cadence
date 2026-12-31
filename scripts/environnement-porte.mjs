@@ -224,12 +224,12 @@ function remiseLockfile(racine, arbre, d) {
  * L1355 : le problème `p` d'un dossier où npm ci a réussi, avec son vrai geste quand des paquets `internes` au dépôt (`file:vendor/x`) n'y sont pas : rejouer npm ci n'y changerait rien. `copie` : ce dossier est
  * dans une copie retirée après le refus (lancement d'un run, verify --gate), le geste se fait alors dans l'arbre principal.
  */
-function avecRemedeInterne(p, internes, copie) {
+function avecRemedeInterne(p, internes, racine, copie) {
   if (!internes?.length) return p;
-  const noms = internes.join(', '), constat = `${noms} est absent de ce dossier de travail mais présent dans l'arbre principal, d'où il n'est pas repris`;
-  const remede = copie ? `${constat} : commiter ${noms}, ou le nommer dans porte.worktreeFiles de cadence.yaml ; sinon l'ôter de package.json`
-    : `${constat} : le remettre ici, ou l'ôter de package.json, puis : cd ${shell(p.dossier)} && npm install`;
-  return { ...p, remede };
+  const noms = [...new Set(internes.map((x) => relative(racine, resolve(p.dossier, x))))].join(', ');
+  const geste = copie ? 'à commiter, à nommer dans porte.worktreeFiles de cadence.yaml, ou à ôter de package.json'
+    : `à remettre ici, ou à ôter de package.json, puis : cd ${shell(p.dossier)} && npm install`;
+  return { ...p, remede: `introuvable(s) dans ce dossier de travail, présent(s) dans l'arbre principal, d'où rien n'est repris : ${noms} — ${geste}` };
 }
 
 /** (a) Les dossiers dont node_modules est en retard sur package-lock.json, ou n'en vient pas alors que le lot l'a changé (`reference`, L963). */
@@ -534,7 +534,7 @@ export function remettreANiveau(a) {
   const total = remis.reduce((a, m) => a + m.ms, 0);
   if (remis.length > 1) dire(`${qui} : remise à niveau, temps ajouté à la porte : ${secondes(total)}`);
   const reste = environnementPerime(racine, env, node, { ...o, installes: new Set(remis.map((m) => m.dossier)) });
-  return { problemes: reste.map((p) => avecRemedeInterne(p, internes.get(p.dossier), arbre !== racine)), remis, lignes };
+  return { problemes: reste.map((p) => avecRemedeInterne(p, internes.get(p.dossier), racine, arbre !== racine)), remis, lignes };
 }
 
 /** Les lignes qui disent l'environnement périmé et sa remise à niveau, préfixées par `qui` (« verify --gate abc1234 », « porte du run »). */

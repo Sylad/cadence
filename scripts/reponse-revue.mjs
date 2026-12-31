@@ -47,10 +47,12 @@ function brancheDue(e) {
   return r.status === 0 && !r.stdout.trim() ? null : e.branche;
 }
 
-/** Comment reprendre `branche` dans un run neuf (L1328). En --squash : le rebase avant la porte aplatirait un commit de fusion et rouvrirait les conflits que
- * la session vient de résoudre (sur un lot sous contrat, celui du contrat). Le message que git prépare met tout en retrait : une déclaration L1083 s'y perd (la clé est
- * celle de CLE_DECLARATION, écrite ici pour ne pas charger yaml ; le test les compare). */
-const commentReprendre = (branche) => `git merge --squash ${branche}, puis un commit qui recopie, sans retrait, les lignes « Sous-taches-faites: … » de ses commits`;
+/** Comment reprendre `branche` dans un run neuf (L1328). Les commits un par un : le run et la porte lisent leurs messages (sous-tâches déclarées, reverts
+ * visés par leur titre, lignes Analyse-), qu'un squash réécrit. Sans commit de fusion : le rebase avant la porte l'aplatirait et rouvrirait les conflits que la
+ * session vient de résoudre (sur un lot sous contrat, celui du contrat). Un commit que la résolution vide est passé : le report du moteur s'arrête sur un vide. */
+const commentReprendre = (branche) => `git merge --ff-only ${branche}, ou, si git le refuse, git cherry-pick --no-merges --allow-empty HEAD..${branche} ; `
+  + 'un commit vidé par un conflit : git cherry-pick --skip, ou GIT_EDITOR=true git commit --allow-empty puis --continue si son message déclare quelque chose ; '
+  + 'ni squash ni commit de fusion, le run lit les déclarations et les reverts commit par commit';
 
 /** La commande d'un run neuf sur la même demande, sur une ligne et collable telle quelle : la demande, parfois longue, est relue dans l'état du run.
  * Le run neuf part de la cible : son brief nomme la branche du travail déjà fait, à reprendre d'abord. Cette demande sera relue à son tour si

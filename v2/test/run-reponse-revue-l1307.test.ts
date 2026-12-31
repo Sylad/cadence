@@ -2,9 +2,10 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { commandeReprise } from '../../scripts/environnement-run.mjs';
 import { cite, copierPieces, refusDisparu, texteDeReprise } from '../../scripts/reponse-revue.mjs';
-import { CLE_DECLARATION, ligneDeclaration, sousTachesDeclarees } from '../../scripts/attente-fin-run.mjs';
+import { ligneDeclaration, sousTachesDeclarees } from '../../scripts/attente-fin-run.mjs';
 import { cmdRun } from '../src/run/cli.js';
 import { executerRun, type Etat } from '../src/run/run.js';
 import { commite, depot, etats, fauxClaude, git, poserTranscript, sortieProcessus } from './run-outils.js';
@@ -46,8 +47,11 @@ async function runRefuse() {
   return { repo, main, e, revue };
 }
 /** Ce que la commande du run neuf dit de la branche du travail déjà fait (L1328 : en --squash, déclarations recopiées, une seule branche d'une chaîne). */
-const consigneReprise = (e: Etat) => `Le travail déjà fait est sur la branche ${e.branche} : reprends-le d'abord (git merge --squash ${e.branche}, puis un commit qui recopie, `
-  + `sans retrait, les lignes « ${CLE_DECLARATION}: … » de ses commits). Une autre branche nommée avant elle n'est à reprendre que si son travail n'y est pas.`;
+const consigneReprise = (e: Etat) => `Le travail déjà fait est sur la branche ${e.branche} : reprends-le d'abord (${consigne(e.branche)}). `
+  + 'Une autre branche nommée avant elle n\'est à reprendre que si son travail n\'y est pas.';
+const consigne = (b: string) => `git merge --ff-only ${b}, ou, si git le refuse, git cherry-pick --no-merges --allow-empty HEAD..${b} ; un commit vidé par un conflit : `
+  + 'git cherry-pick --skip, ou GIT_EDITOR=true git commit --allow-empty puis --continue si son message déclare quelque chose ; ni squash ni commit de '
+  + 'fusion, le run lit les déclarations et les reverts commit par commit';
 const copie = (e: Etat, n: number, nom = 'revue.md') => join(`${e.worktree}.revue`, String(n), nom);
 
 describe('cadence run --reponse <id> "<texte>" --piece revue.md sur un run fini sans intégration (L1307)', () => {
@@ -259,12 +263,34 @@ const refusDe = (e: Etat, texte = 'Corrige') => {
 /** Les mots que bash passe à cadence quand on colle la commande de run neuf que le refus imprime. */
 const motsDuRemede = (repo: string, message: string) => execFileSync('bash', ['-c', `cadence() { printf '%s\\0' "$@"; }; ${message.slice(message.indexOf(' : cadence run "') + 3)}`], { cwd: repo, encoding: 'utf8' }).split('\0').slice(0, -1);
 
-/** Joue dans `d`, telle quelle, la commande de reprise que `texte` conseille (un brief, un refus) ; rend les fichiers qu'elle laisse en conflit. */
+/** Suit dans `d` la consigne de `texte` (un brief, un refus) comme la session qui la lit, chaque commande telle quelle : la `git merge`, sinon le
+ * `git cherry-pick` ; un conflit garde la version de `d` ; un commit vidé est passé, ou commité vide s'il déclare ; ce qu'un squash indexe est commité avec
+ * les lignes « Clé: … » que la consigne nomme. Rend les fichiers qui ont été en conflit. */
 const reprendre = (d: string, texte: string) => {
-  const commande = [...texte.matchAll(/git merge [^,»)]*cadence\/run-[\w-]+/g)].at(-1)?.[0] ?? 'false', env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
-  const r = spawnSync('bash', ['-c', commande], { cwd: d, encoding: 'utf8', env }), conflits = git(d, 'diff', '--name-only', '--diff-filter=U');
-  if (r.status !== 0 && !conflits) throw new Error(`${commande} : ${r.stdout}${r.stderr}`);
-  return conflits;
+  const env = { ...process.env, GIT_EDITOR: 'true', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+  const conseillee = (motif: RegExp) => [...texte.matchAll(motif)].at(-1)?.[0] ?? 'false';
+  const jouer = (commande: string) => spawnSync('bash', ['-c', commande], { cwd: d, encoding: 'utf8', env });
+  const conflits = new Set<string>(), enCours = () => jouer('git rev-parse -q --verify CHERRY_PICK_HEAD').status === 0;
+  const resoudre = () => {
+    const en = git(d, 'diff', '--name-only', '--diff-filter=U').split('\n').filter(Boolean);
+    if (en.length) { en.forEach((f) => conflits.add(f)); git(d, 'checkout', '-q', '--ours', ...en); git(d, 'add', ...en); }
+    return en.length > 0;
+  };
+  let r = jouer(conseillee(/git merge [^,»)]*cadence\/run-[\w-]+/g));
+  if (r.status !== 0 && !resoudre()) r = jouer(conseillee(/git cherry-pick [^,;»)]*cadence\/run-[\w-]+/g));
+  for (let i = 0; i < 9 && enCours(); i++) {
+    if (resoudre()) r = jouer('git cherry-pick --continue');
+    else if (/^(Sous-taches-faites|Analyse-\w+):/m.test(git(d, 'log', '-1', '--format=%B', 'CHERRY_PICK_HEAD'))) {
+      r = jouer(`${conseillee(/GIT_EDITOR=true git commit --allow-empty/g)} && git cherry-pick --continue`);
+    } else r = jouer(conseillee(/git cherry-pick --skip/g));
+  }
+  if (enCours() || (r.status !== 0 && !git(d, 'diff', '--cached', '--name-only'))) throw new Error(`consigne non suivie : ${r.stdout}${r.stderr}`);
+  if (git(d, 'diff', '--cached', '--name-only')) {
+    const cles = [...texte.matchAll(/« ([\w-]+): … »/g)].map((m) => m[1]);
+    const lignes = readFileSync(git(d, 'rev-parse', '--path-format=absolute', '--git-path', 'SQUASH_MSG'), 'utf8').split('\n').map((l) => l.trim());
+    git(d, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'feat: reprise', '-m', lignes.filter((l) => cles.some((k) => l.startsWith(k))).join('\n'));
+  }
+  return [...conflits];
 };
 
 // Relecture du 31-12 : le run neuf proposé partait de la cible, sans le travail refusé, avec une revue qui le vise ; rien ne nommait sa branche.
@@ -286,8 +312,8 @@ describe('la commande du run neuf rend au run neuf le travail déjà fait (L1307
 
   it('une branche déjà sur la cible, ou retirée, n\'est pas nommée ; un dépôt que git ne lit pas la garde', async () => {
     const { repo, e } = await runRefuse();
-    expect(refusDe(e)).toContain(`git merge --squash ${e.branche}, puis un commit`);
-    expect(refusDe({ ...e, repo: dossierTemp('revue-l1307-sans-git-') })).toContain(`git merge --squash ${e.branche}, puis un commit`);
+    expect(refusDe(e)).toContain(`git merge --ff-only ${e.branche}, ou`);
+    expect(refusDe({ ...e, repo: dossierTemp('revue-l1307-sans-git-') })).toContain(`git merge --ff-only ${e.branche}, ou`);
     git(repo, 'merge', '-q', '--ff-only', e.branche);
     expect(refusDe(e)).toContain('lance un run neuf');
     expect(refusDe(e)).not.toContain(e.branche);
@@ -305,7 +331,7 @@ describe('la commande du run neuf rend au run neuf le travail déjà fait (L1307
 
   it('un run --demande-humaine : la demande reste mot pour mot, la branche est dite pour la pièce', async () => {
     const { repo, e } = await runRefuse(), message = refusDe({ ...e, registre: 'humaine' });
-    expect(message).toContain(`mets-le dans une pièce, avec « git merge --squash ${e.branche}, puis un commit qui recopie, sans retrait, les lignes « Sous-taches-faites: … » de ses commits »`);
+    expect(message).toContain(`mets-le dans une pièce, avec « ${consigne(e.branche)} »`);
     expect(motsDuRemede(repo, message)).toEqual(['run', 'Crée fait.txt', '--demande-humaine', '--sans-integration']);
   });
 });
@@ -386,16 +412,15 @@ describe('le run neuf reprend un lot sous contrat jusqu\'au bout, sans rouvrir l
       expect(e.etat, e.detail).toBe('fini-sans-integration');
       renameSync(e.worktree, `${e.worktree}-ailleurs`);
       const mots = motsDuRemede(repo, refusDe(e, 'Corrige le défaut 1')), demande = mots.slice(1, mots.indexOf('--lot')).join(' ');
-      let conflits = '', vu = false;
+      let conflits: string[] = [], vu = false;
       const suit = (d: string) => {
         if (avance) commite('autre.txt')(repo);
         conflits = reprendre(d, prompt(appels[0]));
-        if (conflits) git(d, 'checkout', '-q', '--ours', CONTRAT);
         vu = existsSync(join(d, 'fait.txt'));
         rendre(d, 'corrige.txt');
       };
       const neuf = executerRun({ ...o, demande, exec: fauxClaude([suit], appels) });
-      expect(conflits).toBe(CONTRAT); // le conflit du scénario a bien eu lieu, une fois, dans la session
+      expect(conflits).toEqual([CONTRAT]); // le conflit du scénario a bien eu lieu, dans la session
       expect(vu).toBe(true);
       expect(neuf.etat, neuf.detail).toBe('fini-sans-integration');
       expect(appels).toHaveLength(1);
@@ -406,31 +431,107 @@ describe('le run neuf reprend un lot sous contrat jusqu\'au bout, sans rouvrir l
     });
   }
 
-  // Relecture de L1328 : le squash réécrit les commits. Une déclaration L1083 de l'ancienne branche n'est plus lue si la session garde le message que git
-  // prépare (tout y est en retrait) ; et une chaîne de runs perdus cumule les consignes, or la branche du deuxième contient déjà le travail du premier.
-  it('la consigne garde ce que le squash perd : les sous-tâches déclarées ; dans une chaîne de reprises, seule la dernière branche', async () => {
+  // Relecture de L1328 : une chaîne de runs perdus cumule les consignes, or la branche du deuxième contient déjà le travail du premier.
+  it('dans une chaîne de reprises, seule la dernière branche est à prendre ; la sous-tâche déclarée suit', async () => {
     const repo = depot(), appels: Appel[] = [], signe = ['-c', 'user.email=t@t', '-c', 'user.name=t'];
     const declare = (d: string) => { commite('fait.txt')(d); git(d, ...signe, 'commit', '-q', '--amend', '-m', 'feat(L1): fait', '-m', ligneDeclaration(['L1/t1'])); };
     const o = { repo, sansIntegration: true, attendre: null, out: () => {} };
     const a = executerRun({ ...o, demande: 'Crée fait.txt', exec: fauxClaude([declare]) });
-    const recopie = (d: string) => {
-      expect(reprendre(d, prompt(appels.at(-1) as Appel))).toBe('');
-      const lignes = readFileSync(git(d, 'rev-parse', '--path-format=absolute', '--git-path', 'SQUASH_MSG'), 'utf8').split('\n');
-      expect(sousTachesDeclarees(['L1/t1'], [lignes.join('\n')]).declarees).toEqual([]); // le message de git, tel quel, ne déclare rien
+    const corrige = (d: string) => {
+      expect(reprendre(d, prompt(appels.at(-1) as Appel))).toEqual([]);
       writeFileSync(join(d, 'fait.txt'), `${readFileSync(join(d, 'fait.txt'), 'utf8')}corrigé\n`); // la correction touche le fichier déjà repris
       git(d, 'add', '-A');
-      git(d, ...signe, 'commit', '-qm', 'feat(L1): reprise', '-m', lignes.map((l) => l.trim()).filter((l) => l.startsWith(CLE_DECLARATION)).join('\n'));
+      git(d, ...signe, 'commit', '-qm', 'feat(L1): reprise');
     };
     let perdu = a;
     for (const _ of [1, 2]) { // le premier run perdu, puis celui qui l'a repris
       const message = refusDe(perdu), mots = motsDuRemede(repo, message);
       expect(mots).toContain(consigneReprise(perdu));
-      perdu = executerRun({ ...o, demande: mots.slice(1, mots.indexOf('--sans-integration')).join(' '), exec: fauxClaude([recopie], appels) });
+      perdu = executerRun({ ...o, demande: mots.slice(1, mots.indexOf('--sans-integration')).join(' '), exec: fauxClaude([corrige], appels) });
       expect(perdu.etat, perdu.detail).toBe('fini-sans-integration');
       expect(perdu.conflits ?? []).toEqual([]);
       expect(sousTachesDeclarees(['L1/t1'], git(repo, 'log', '-z', '--format=%B', `main..${perdu.branche}`).split('\0')).declarees).toEqual(['L1/t1']);
     }
     expect(prompt(appels[1])).toContain(a.branche); // le troisième run lit bien les deux branches
     expect(git(repo, 'show', `${perdu.branche}:fait.txt`)).toBe('okcorrigé\ncorrigé');
+  });
+});
+
+// Seconde relecture de L1328 (cadence-L1328.md, sha 76194b1, « Second avis Codex » et « Cas voisins prouvés ») : la reprise en --squash réécrivait les
+// commits, or le run et la porte lisent les messages commit par commit (titres des reverts, lignes déclaratives, lignes en retrait qui ne déclarent rien).
+describe('la reprise rend les commits un par un : ce que le run et la porte lisent de leurs messages ne change pas (L1328)', () => {
+  const SIGNE = ['-c', 'user.email=t@t', '-c', 'user.name=t'], BRANCHE = 'cadence/run-r1';
+  const ecrit = (d: string, fichiers: Record<string, string>, ...message: string[]) => {
+    for (const [f, texte] of Object.entries(fichiers)) { mkdirSync(dirname(join(d, f)), { recursive: true }); writeFileSync(join(d, f), texte); }
+    git(d, 'add', '-A'); git(d, ...SIGNE, 'commit', '-q', '--allow-empty', ...message.flatMap((m) => ['-m', m]));
+  };
+  const fait = (d: string, t: string) => ecrit(d, { [t]: t }, `feat(L13): ${t}`, ligneDeclaration([`L13/${t}`]));
+  const messages = (d: string) => git(d, 'log', '--reverse', '--no-merges', '-z', '--format=%B', 'main..HEAD').split('\0').filter(Boolean);
+  const lues = (d: string) => sousTachesDeclarees(['L13/t1', 'L13/t2'], messages(d));
+  /** L'ancienne branche porte `faire` ; le run neuf part de main, avec d'abord son propre commit quand `propre` (le contrat), et suit la consigne du refus. */
+  const reprise = (propre: boolean, faire: (d: string) => void, o: { registre?: string; surMain?: (d: string) => void } = {}) => {
+    const repo = depot();
+    o.surMain?.(repo);
+    git(repo, 'checkout', '-qb', BRANCHE); faire(repo); git(repo, 'checkout', '-qb', 'neuf', 'main');
+    if (propre) ecrit(repo, { 'contrat.json': 'neuf' }, 'chore(L13): contrat du lot');
+    const e = { id: 'r1', repo, worktree: join(repo, 'absent'), branche: BRANCHE, registre: o.registre, demande: 'x', fichier: join(repo, 'e.json') };
+    reprendre(repo, refusDe(e as unknown as Etat));
+    return repo;
+  };
+
+  describe.each([['run neuf sans commit', false], ['run neuf qui a déjà commité son contrat', true]] as const)('%s', (_, propre) => {
+    it('une sous-tâche annulée par revert reste annulée', () => {
+      const repo = reprise(propre, (d) => { fait(d, 't1'); fait(d, 't2'); git(d, ...SIGNE, 'revert', '--no-edit', 'HEAD'); });
+      expect(lues(repo)).toEqual({ declarees: ['L13/t1'], annulees: ['L13/t2'] });
+    });
+
+    it('une déclaration montrée en retrait, en exemple, ne déclare rien (--demande-humaine)', () => {
+      const repo = reprise(propre, (d) => ecrit(d, { doc: 'exemple' }, 'docs(L13): ligne à employer après la mesure', '  Sous-taches-faites: L13/t1'), { registre: 'humaine' });
+      expect(lues(repo)).toEqual({ declarees: [], annulees: [] });
+    });
+
+    it('le revert, après la reprise, du seul commit d\'origine de t2 n\'annule que t2', () => {
+      const repo = reprise(propre, (d) => { fait(d, 't1'); fait(d, 't2'); });
+      git(repo, ...SIGNE, 'revert', '--no-edit', BRANCHE);
+      expect(lues(repo)).toEqual({ declarees: ['L13/t1'], annulees: ['L13/t2'] });
+    });
+
+    const OUTIL = 'analyse:\n  - name: lint\n    command: echo []\n    format: eslint-json\n    configs: [seuils.json]\n';
+    const INSTALLE = { 'cadence.yaml': `porte:\n  test: true\n${OUTIL}`, '.cadence/analyse/lint.json': '{}' };
+    it.each<[string, (d: string) => void, { registre?: string; surMain?: (d: string) => void }]>([
+      ['Analyse-adoption', (d) => ecrit(d, INSTALLE, 'chore: lint', 'Analyse-adoption: lint'), {}],
+      ['Analyse-config, sans plan natif, --demande-humaine', (d) => ecrit(d, { 'seuils.json': '{"max":9}' }, 'chore: seuils', 'Analyse-config: lint'),
+        { registre: 'humaine', surMain: (d) => ecrit(d, INSTALLE, 'base lint') }],
+    ])('la porte d\'analyse lit encore la ligne %s', async (__, faire, o) => {
+      const { gardeIdentite, declarationsDuLot, lireAnalyse } = await import('../../scripts/analyse.mjs'), { lireRef } = await import('../../scripts/qualite.mjs');
+      const repo = reprise(propre, faire, o);
+      expect(gardeIdentite(repo, lireRef(repo, 'main'), lireAnalyse(parse(OUTIL).analyse), parse, declarationsDuLot(repo, 'main')).refus).toBeNull();
+    });
+
+    it('chaque message revient entier, commit vide compris ; une fusion dans l\'ancienne branche n\'arrête rien', () => {
+      let anciens: string[] = [];
+      const repo = reprise(propre, (d) => {
+        fait(d, 't1');
+        ecrit(d, {}, 'docs(L13): mesure', ligneDeclaration(['L13/t2']));
+        if (propre) { // avec un commit propre, la fusion n'est pas reprise : ses deux côtés le sont
+          git(d, 'checkout', '-qb', 'cote', 'main'); ecrit(d, { cote: 'c' }, 'feat(L13): côté');
+          git(d, 'checkout', '-q', BRANCHE); git(d, ...SIGNE, 'merge', '-q', '--no-ff', '--no-edit', 'cote');
+        }
+        anciens = messages(d);
+      });
+      expect(messages(repo).filter((m) => !m.startsWith('chore(L13): contrat')).sort()).toEqual([...anciens].sort());
+      expect(git(repo, 'log', '--merges', '--format=%s', 'main..HEAD')).toBe('');
+    });
+  });
+
+  // Le contrat de l'ancienne branche entre en conflit avec le neuf : le commit que la résolution vide est passé, sauf s'il porte une déclaration.
+  it.each<[string, string[], string[]]>([
+    ['sans déclaration : passé, aucun commit vide', [], ['L13/t2']],
+    ['avec une déclaration : gardé vide', [ligneDeclaration(['L13/t1'])], ['L13/t1', 'L13/t2']],
+  ])('un commit vidé par le conflit, %s', (_, lignes, declarees) => {
+    const repo = reprise(true, (d) => { ecrit(d, { 'contrat.json': 'ancien' }, 'chore(L13): ancien contrat', ...lignes); fait(d, 't2'); });
+    expect(lues(repo).declarees).toEqual(declarees);
+    expect(messages(repo)).toHaveLength(declarees.length + 1);
+    expect(readFileSync(join(repo, 'contrat.json'), 'utf8')).toBe('neuf');
   });
 });

@@ -7406,6 +7406,8 @@ lots:
     status: todo
     estimate: 0.1
     created: 2026-12-11
+    notes:
+      - { date: 2026-12-31, text: "31-12, même fichier (revue de L1298) : salle-sources.ts:102 et jourDe acceptent le 2026-02-29 et le reportent au 1er mars sans le dire → une date impossible est refusée, test à l'appui ; salle-chiffres.ts lotsParJour compte deux fois un lot écrit « cadence:L1298 » dans une source et « L1298 » dans une autre → compté une fois, sans confondre deux projets qui ont le même numéro. fichiers : src/salle/salle-sources.ts, src/salle/salle-serveur.ts, src/salle/salle-chiffres.ts, test/" }
   - id: L1153
     title: "cadence run (run.ts:228-231, :288-292) : un rebase refusé sans conflit (fichier non suivi comme report.json qui serait écrasé) ne dit plus à la session « en conflit sur : . Le rebase est en cours » ni ne demande rebase --continue ; il nomme le fichier et la vraie cause — hors périmètre de la revue L1076 du 11-12 20 h 41"
     status: todo
@@ -7755,11 +7757,15 @@ lots:
     status: todo
     estimate: 0.25
     created: 2026-12-17
+    notes:
+      - { date: 2026-12-31, text: "fichiers : scripts/ecarts-lockfile.mjs, test/" }
   - id: L1201
     title: "cadence deliver --sha <lot> sur un site qui se construit à la tête poussée (Pages, ci: none) : le contrôle cherche la version du sha du lot alors que le site sert la tête, un commit de plan seul au-dessus → échec après 600 s (claude-code-codex L141, 17-12). Accepter la version de la tête quand les commits entre le sha et elle ne touchent que le plan, et le dire. Mesure : 0 échec de contrôle de version sur une tête plan seul."
     status: todo
     estimate: 0.25
     created: 2026-12-17
+    notes:
+      - { date: 2026-12-31, text: "fichiers : src/deliver/deliver-verify.ts, src/deliver/deliver.ts, test/, docs/deliver.md. Rejoué le 30-12 : ci: none, commit de plan au-dessus, cadence deliver --sha → « vérification en échec »" }
   - id: L1202
     title: "Cas d'éval deliver-sha instable : 0,67 au passage et au rejeu sur L1186 (17-12 08 h 28, lot qui ne touche que « lead jour » de docs/lead.md), puis 3/3 vert au rejeu suivant ; il a bloqué raf done d'un lot conforme et coûté un geste du lead. Mesurer sa variance (10 passages au même sha) et soit durcir la consigne de --sha dans docs/lead.md, soit ne compter le cas que pour les lots qui touchent la livraison. Mesure : 0 raf done refusé par deliver-sha sur un lot qui ne touche pas la livraison."
     status: todo
@@ -8026,6 +8032,7 @@ lots:
     created: 2026-12-17
     notes:
       - { date: 2026-12-17, text: "fichiers : scripts/sondes-rapport.mjs, test/" }
+      - { date: 2026-12-31, text: "31-12 : travail écrit et jamais intégré sur la branche locale mini-blue/L1241--passe-1218-1653 (7a3f3831b, dce696b98, 9a8b139f9) : le reporter d'abord. Reste avant intégration : ?page=connexion-client, ?page=login-2fa et ?page=staff-login doivent alerter (rejoué « meme » sur 9a8b139f9)" }
   - id: L1230
     title: "D-105 (dossier developpeur) : effort réglé selon la complexité du lot pour la session qui code, la revue Claude et la revue Codex. Critères : (1) niveau calculé par lot (estimation, logique d'état déclarée, rang de passe) → effort par rôle, clé de cadence.yaml, absente = comportement actuel ; (2) la ligne de lancement et la fin disent l'effort et sa raison ; (3) mode essai alterné un lot sur deux, consigné ; (4) relevé par bras : conformes au 1er passage, défauts trouvés après intégration, coût, durée ; (5) tests, docs, CHANGELOG. Générique."
     status: todo

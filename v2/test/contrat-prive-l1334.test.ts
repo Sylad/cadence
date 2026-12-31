@@ -46,8 +46,9 @@ describe('contrat privé : une citation courte à tirets (L1334)', () => {
   }
 
   it('au contrôle de fin : la citation est refusée en code en ligne ou en gras, pas ses mots seuls ni un mot qui la prolonge', () => {
-    for (const r of [`après ${CITATION} sur main`, 'après `git am --3way`, rien', 'après `git am` **--3way**', 'Git  am --3WAY.']) expect(refuse(CITATION, r), r).toBe(true);
-    for (const r of ['après git am sur main', 'git am, puis 3way', 'git am --3ways', 'legit am --3way']) expect(refuse(CITATION, r), r).toBe(false);
+    for (const r of [`après ${CITATION} sur main`, 'après `git am --3way`, rien', 'après `git am` **--3way**', 'après  git  am --3way.']) expect(refuse(CITATION, r), r).toBe(true);
+    // La casse compte, comme les signes : « --grep=^Fix: » n'est pas « --grep=^fix: ».
+    for (const r of ['après git am sur main', 'git am, puis 3way', 'git am --3ways', 'legit am --3way', 'Git am --3WAY']) expect(refuse(CITATION, r), r).toBe(false);
     expect(refuse('`git am` --3way', 'après git am --3way')).toBe(true);
   });
 
@@ -166,7 +167,7 @@ describe('contrat privé : un mot plus long que la citation n\'est pas la citati
     expect([lue(1138, 134), lue(1125, 60)]).toEqual(['golden (aide)', 'uses:\n  - banc']);
     for (const c of [lue(1138, 134), lue(1125, 60), 'RELECTURE : 2']) expect(converti(c, `Fait pour ${c} seulement`), c).toBe(1);
     expect(converti('golden (aide)', 'Fait pour golden et aide seulement')).toBe(0);
-    expect(converti('golden (aid)', 'Fait pour golden (aid) seulement')).toBe(0); // 11 : `golden (aid`, la parenthèse qui ferme est un bord
+    expect(converti('golden (aid)', 'Fait pour golden (aid) seulement')).toBe(1); // 12 : la parenthèse qui ferme est de la citation
     expect(converti('(--no-verify).', 'joué avec (--no-verify).')).toBe(0); // 11 sans sa ponctuation de bord
   });
 
@@ -182,6 +183,19 @@ describe('contrat privé : un mot plus long que la citation n\'est pas la citati
   it('relecture 4 : la citation dont les lettres seules font 12 caractères se compare sans ses signes, comme avant le lot (limite gardée, dite dans le code)', () => {
     expect(ecarts('Tester git commit --allow-empty', 'git commit --allow-empty', { fait: false, raison: 'Seul git commit --allow-empty-message a été testé' })).toEqual(REFUS);
     expect(readFileSync('scripts/contrat-prive.mjs', 'utf8')).not.toContain('jamais un mot qui commence ou finit comme un autre');
+  });
+
+  it('seconde relecture, défaut 1 : `--grep=^feat:` cité, la recherche élargie à `--grep=^feat` passe ; la citation recopiée reste refusée', () => {
+    const joue = (citation: string, raison: string) => ecarts(`Tester ${citation}`, citation, { fait: false, raison });
+    expect(joue('--grep=^feat:', 'Recherche élargie avec git log --grep=^feat')).toEqual([]);
+    // Même cause : un signe ou la casse d'une commande pris pour de la mise en forme.
+    for (const [citation, autre] of [['--grep=^feat:', '--grep=^feat'], ['--grep=^feat', '--grep=^feat:'], ['--grep=^Fix:', '--grep=^fix:'], ['git log dev..', 'git log dev'],
+      ['git tag -l v?', 'git tag -l v'], ['--prefix=app_', '--prefix=app']]) {
+      expect(joue(citation, `Seul ${autre} a été lancé`), citation).toEqual([]);
+      expect(joue(citation, `Seul ${citation} a été lancé`), citation).toEqual(REFUS);
+    }
+    const conversion = sansRecopies({ demande: '', points: [{ n: 1, source: 'demande', citation: '--grep=^feat:', rendu: { fait: false, raison: 'Joué avec --grep=^feat' } }] } as never);
+    expect(conversion.retires).toBe(0);
   });
 
   it('un champ ajouté à une version passée du contrat, texte sur plusieurs lignes : la citation en fin de ligne est vue', () => {

@@ -13,16 +13,15 @@ import { lotPourRelecture } from './relecture-brief.mjs';
 
 /** Le texte comparé : casse, espaces, guillemets et apostrophes typographiques, ponctuation de bord. Deux citations qui ne diffèrent que par là sont la même. */
 export function normaliser(s) {
-  const t = sansRognage(s), bord = (c) => " .,;:!?'—–-".includes(c);
+  const t = unifier(String(s ?? '').normalize('NFKC').toLowerCase().replace(/`/g, "'")), bord = (c) => " .,;:!?'—–-".includes(c);
   let i = 0, j = t.length;
   while (i < j && bord(t[i])) i++;
   while (j > i && bord(t[j - 1])) j--;
   return t.slice(i, j);
 }
-/** Le même, ses bords gardés. */
-function sansRognage(s) {
-  return String(s ?? '').normalize('NFKC').toLowerCase().replace(/\\"/g, '"').replace(/[‘’ʼ`]/g, "'").replace(/[«»“”„"]/g, ' ').replace(/…/g, '...')
-    .replace(/\s+/g, ' ');
+/** La forme des guillemets, apostrophes, points de suspension et blancs, unifiée. */
+function unifier(t) {
+  return t.replace(/\\"/g, '"').replace(/[‘’ʼ]/g, "'").replace(/[«»“”„"]/g, ' ').replace(/…/g, '...').replace(/\s+/g, ' ');
 }
 
 /** En dessous, un bout de texte est un mot (« plan », « notes »), pas une phrase. */
@@ -83,35 +82,38 @@ export function relire(cwd, lot, c) {
 }
 
 /** Un texte sans les chemins : un chemin ne se dit pas autrement. */
-const sansChemins = (t) => normaliser(t).split(' ').filter((m) => !m.includes('/')).join(' ');
-/** La ponctuation de phrase et la mise en forme collées à un mot : devant, derrière. Jamais un tiret, ni un signe pris dans le mot (« app_v2 »). */
-const DEVANT = "([{'_|", DERRIERE = ".,;:!?)]}'_|", PONCTUATION = new Set(`${DEVANT}${DERRIERE}$—–•`);
-const ponctuation = (m) => [...m].every((c) => PONCTUATION.has(c));
-/** Les mots entiers d'un texte, coupés aux blancs, leurs signes gardés (« --verify-only », « head~3..head »), chacun avec le rang `w` de son mot : sans
- * le code en ligne ni le gras, sans les chemins ni les sauts de ligne d'un texte JSON. La ponctuation collée à un mot (parenthèse, virgule, point final,
- * italique, barre de tableau, « $( ») en est détachée et fait un mot à elle : elle sépare ce qu'elle sépare dans la phrase (« git log ; --all »). */
-function motsSignes(t) {
-  const mots = sansRognage(String(t ?? '').replace(/[`*]/g, '').replace(/\\[nrt]/g, ' ')).split(' ').filter((m) => !m.includes('/'));
-  return mots.flatMap((m, w) => {
-    let i = m.startsWith('$(') ? 2 : 0, j = m.length;
-    while (i < j && DEVANT.includes(m[i])) i++;
-    while (j > i && DERRIERE.includes(m[j - 1])) j--;
-    return [...m.slice(0, i), ...(i < j ? [m.slice(i, j)] : []), ...m.slice(j)].map((x) => ({ t: x, w }));
-  });
+const sansChemins = (t) => t.split(' ').filter((m) => !m.includes('/')).join(' ');
+/** Un texte tel qu'il est écrit, casse et signes gardés : seule la forme des blancs, des guillemets, des apostrophes et des points de suspension change. */
+const telQuEcrit = (t) => unifier(String(t ?? '').normalize('NFKC')).trim();
+/** Les bords d'une citation qui ne sont pas d'elle (liste fermée) : la puce de tête, la ponctuation de phrase espacée, un seul point, virgule ou
+ * point-virgule collé à la fin, une paire de parenthèses autour du tout. */
+const BORDS = [[/^(?:[-•—–:;|] )+/, ''], [/(?: [—–:;!?|])+$/, ''], [/(?<=[^ .,;])[.,;]$/, ''], [/^\(([^()]*)\)$/, '$1']];
+/** La citation courte à chercher : sans code en ligne, gras ni bords. */
+function citationEcrite(extrait) {
+  let c = telQuEcrit(String(extrait).replace(/[`*]/g, '')), avant;
+  do { avant = c; for (const [motif, reste] of BORDS) c = c.replace(motif, reste).trim(); } while (c !== avant);
+  return c;
 }
-/** Les mots entiers d'un extrait de la demande : sans la ponctuation de ses bords ni sa puce de tête ; le « -- » qui le finit (séparateur de Git) reste. */
-function motsSignesDe(extrait) {
-  const m = motsSignes(extrait);
-  let i = 0, j = m.length;
-  while (i < j && ponctuation(m[i].t)) i++;
-  if (m[i]?.t === '-') i++;
-  while (j > i && ponctuation(m[j - 1].t)) j--;
-  return m.slice(i, j);
+/** Ce qui peut toucher la citation sans en faire un autre mot (liste fermée) : devant, « ( », « $( », « | » et l'ouvrant d'une paire (italique,
+ * apostrophe, code en ligne, gras) ; derrière, les fermants, puis un point, une virgule ou un point-virgule seul. « : », « ! » et « ? » seulement après
+ * un fermant : collés au mot, ils peuvent être de la commande (« --grep=^feat: », « v? »). */
+const DEVANT = /^(?:\$\(|[(|*_'`])*$/, DERRIERE = /^(?:[)|*_'`][:!?]?|[.,;](?![.,;]))*$/;
+/** Les signes qui vont par paires : « app_ » n'est pas « _app_ ». */
+const paires = (s) => [...s].filter((x) => "*_'`".includes(x)).sort().join('');
+/** La citation trouvée au rang `i` de `t` y est seule, ou dans ses seuls habillages. */
+function habillee(t, i, longueur) {
+  const devant = t.slice(t.lastIndexOf(' ', i) + 1, i), derriere = t.slice(i + longueur).split(' ', 1)[0];
+  return DEVANT.test(devant) && DERRIERE.test(derriere) && paires(devant) === paires(derriere);
 }
-/** La longueur d'une suite de ces mots : leurs caractères, et un blanc entre deux mots que le texte sépare. */
-const longueur = (m) => m.reduce((n, x) => n + x.t.length, 0) + (m.length ? m[m.length - 1].w - m[0].w : 0);
+/** Les formes où chercher une citation courte : le texte écrit, et sans ses sauts de ligne JSON ; chacun aussi sans code en ligne ni gras. */
+const formes = (texte) => [String(texte), String(texte).replace(/\\[nrt]/g, ' ')].flatMap((x) => [x, x.replace(/[`*]/g, '')]).map(telQuEcrit);
+/** `t` porte la citation `c`, signes et casse compris, sans la prolonger. */
+function porte(t, c) {
+  for (let i = t.indexOf(c); i >= 0; i = t.indexOf(c, i + 1)) if (habillee(t, i, c.length)) return true;
+  return false;
+}
 /** Les mots d'un texte, sans aucun signe. */
-const motsDe = (t) => sansChemins(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const motsDe = (t) => sansChemins(normaliser(t)).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 /** Une recopie : autant de mots de suite que la demande, ou un extrait entier plus court. Mesuré sur les 737 rendus des contrats commités le 31-12-2026 :
  * 0 refus à tort avec 7 mots, 6 avec 6 (« message de refus ou de remède »). */
 const MOTS_RECOPIE = 7;
@@ -122,22 +124,24 @@ const MOTS_RECOPIE = 7;
 const RECOPIE_MIN = 25;
 
 /** Les suites de mots de `extraits` qui font une recopie, par longueur, ajoutées à `suites` ; un extrait de moins de `min` caractères n'en est pas un.
- * Celui qui n'atteint `min` qu'avec ses signes (« git am --3way », L1334) se compare par ses mots entiers, signes compris (clé négative : leur nombre) :
- * ses mots seuls sont un tour de phrase, et un motif cherché dans le texte le trouvait au début d'un mot plus long (« --allow-empty-message »).
+ * Celui qui n'atteint `min` qu'avec ses signes (« git am --3way », L1334 ; un chemin n'y compte pas) est cherché tel qu'il est écrit (clé 0) : ses mots
+ * seuls sont un tour de phrase. Décision des deux relectures de L1334 : on ne découpe plus ce texte ni n'en retire de signe (un motif trouvait
+ * « --allow-empty » dans « --allow-empty-message », le découpage confondait « --grep=^feat: » et « --grep=^feat ») ; une écriture hors de la liste
+ * fermée des habillages n'est pas vue, comme une paraphrase.
  * Limite gardée : l'extrait dont les lettres seules atteignent `min` (« git commit --allow-empty ») se compare sans ses signes, comme avant L1334. */
 function suitesDe(extraits, min, suites = new Map()) {
   const ajouter = (n, x) => suites.set(n, (suites.get(n) ?? new Set()).add(x));
   for (const x of extraits) {
-    const m = motsDe(x), n = Math.min(MOTS_RECOPIE, m.length), t = motsSignesDe(x);
+    const m = motsDe(x), n = Math.min(MOTS_RECOPIE, m.length), c = citationEcrite(x);
     if (m.join(' ').length >= min) for (let i = 0; i + n <= m.length; i++) ajouter(n, m.slice(i, i + n).join(' '));
-    else if (longueur(t) >= min) ajouter(-t.length, t.map((y) => y.t).join(' '));
+    else if (sansChemins(c).length >= min) ajouter(0, c);
   }
   return suites;
 }
-/** `texte` contient une de ces suites. Celles à signes (clé négative) : mots entiers égaux un à un, ponctuation comprise, jamais le début d'un mot plus long. */
+/** `texte` contient une de ces suites de mots, ou porte une de ces citations écrites (clé 0). */
 function recopie(texte, suites) {
-  const m = motsDe(texte), t = motsSignes(texte).map((x) => x.t);
-  return [...suites].some(([n, l]) => (n < 0 ? t.some((_, i) => l.has(t.slice(i, i - n).join(' '))) : m.some((_, i) => l.has(m.slice(i, i + n).join(' ')))));
+  const m = motsDe(texte), t = formes(texte);
+  return [...suites].some(([n, l]) => (n ? m.some((_, i) => l.has(m.slice(i, i + n).join(' '))) : [...l].some((c) => t.some((f) => porte(f, c)))));
 }
 
 /** `texte` est un extrait de la demande, ou en recopie une phrase. */

@@ -195,11 +195,15 @@ export const interditsDuRun = (interdits, { specCheck = false } = {}) => interdi
   ? [...OUTILS_CADENCE.filter((t) => !OUTILS_PERMIS.includes(t)).map((t) => `Bash(cadence ${t}:*)`),
     ...(specCheck ? SPEC_DU_LEAD.map((v) => `Bash(cadence spec ${v}:*)`) : ['Bash(cadence spec:*)'])] : x === 'Bash(gh:*)' ? [] : [x]));
 
+/** L1286 : ce que porte chaque garde d'une session de run. Introuvable, plantée ou trop lente, elle refuse l'appel (`onFailure`, Claude Code ≥ 2.1.295) ;
+ * 30 s, pour qu'une machine chargée ne fasse pas refuser. */
+export const GARDE = { timeout: 30, onFailure: 'block' };
+
 /**
  * Les réglages de la session avec le hook PreToolUse qui refuse tout cadence ou raf hors `cadence analyse` bornée et, avec `specCheck`, `cadence spec check|qa`,
  * et tout gh hors lecture (L953) (`hooks` : le dossier v2/hooks). */
 export const avecRefusCadence = (reglages, hooks, { specCheck = false } = {}) => ({ ...reglages, hooks: { ...reglages.hooks, PreToolUse: [...(reglages.hooks?.PreToolUse ?? []),
-  { matcher: 'Bash', hooks: [{ type: 'command', command: `node "${join(hooks, 'cadence-permise.mjs')}"${specCheck ? ' --spec' : ''}`, timeout: 10 }] }] } });
+  { matcher: 'Bash', hooks: [{ type: 'command', command: `node "${join(hooks, 'cadence-permise.mjs')}"${specCheck ? ' --spec' : ''}`, ...GARDE }] }] } });
 
 /** Les morceaux d'une commande shell : texte entre guillemets, caractère échappé, heredoc (`<<[-]MOT`, dont le corps est sauté), opérateur de redirection
  * (`&>`, `&>>`, `>&`, `<&`, `>|`, `>>`, `<>`, `>`, `<` : son `&` ou son `|` ne sépare pas), séparateur (&& || ; | & retour à la ligne,

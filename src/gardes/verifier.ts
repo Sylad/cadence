@@ -61,7 +61,8 @@ export function verifierGardes(dir: string, env: NodeJS.ProcessEnv): Constat[] {
   out.push(cadenceSurLePath(env)
     ? { niveau: 'ok', texte: 'cadence sur le PATH (les hooks du greffon le lancent)' }
     : { niveau: 'warn', texte: 'cadence absent du PATH : chaque hook du greffon se tait (npm i -g @sylad/cadence)' });
-  const on = gardesFrom(dir).on;
+  const { on, faute } = gardesFrom(dir);
+  if (faute) out.push({ niveau: 'warn', texte: `réglage gardes: illisible, les gardes non éteintes restent actives : ${faute.split('\n')[0]} ; corriger ce cadence.yaml` });
   out.push({ niveau: 'info', texte: on.size
     ? `gardes : ${GARDES.map((g) => `${g} ${on.has(g) ? 'on' : 'off'}`).join(' · ')}`
     : 'gardes : aucune active (aucune clé gardes: avec « on » dans cadence.yaml)' });

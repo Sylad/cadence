@@ -276,10 +276,11 @@ describe('L556 — hooks/hooks.json du plugin (R10)', () => {
     expect(commandOf('PostToolUseFailure')).toContain('cadence claude-hook retour');
     expect(commandOf('PreToolUse')).toContain('cadence claude-hook attente');
   });
-  it('R10 — la commande de chaque ligne sort en 0 sans texte quand cadence est absent du PATH', () => {
-    for (const command of Object.values(file.hooks).flatMap((entries) => entries.map((h) => h.hooks[0]!.command))) {
+  it('R10 — la commande de chaque ligne sort en 0 sans texte quand cadence est absent du PATH, sauf SessionStart qui le dit une fois (L1286)', () => {
+    for (const [event, command] of Object.entries(file.hooks).flatMap(([e, entries]) => entries.map((h) => [e, h.hooks[0]!.command] as const))) {
       const out = execFileSync('/bin/sh', ['-c', command], { env: { PATH: '/nonexistent' }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-      expect(out).toBe('');
+      if (event === 'SessionStart') expect(out).toMatch(/cadence absent du PATH/);
+      else expect(out).toBe('');
     }
   });
   it('R10 — hooks/hooks.json n’est pas confondu avec plugins/cadence-hud/hooks/hooks.json, qui reste inchangé', () => {

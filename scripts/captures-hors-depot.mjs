@@ -9,7 +9,7 @@
 //     `--screenshot[=<fichier>]` d'un navigateur sans tête (sans fichier : screenshot.png dans le dossier courant). Un `cd` de la commande est suivi.
 // Un chemin relatif se lit depuis le dossier courant (le serveur Playwright pose un nom nu à la racine du dépôt). Une capture sans nom, du code écrit
 // dans un fichier (Write, `cat > f <<EOF`) puis lancé, une variable ou un chemin calculé ne sont pas lus : garde contre l'accident, pas une frontière.
-// Le dépôt : 1er argument, sinon CADENCE_CLONE, CLAUDE_PROJECT_DIR, puis le `cwd` de l'appel. Une entrée illisible passe.
+// Le dépôt : 1er argument, sinon CADENCE_CLONE, CLAUDE_PROJECT_DIR, puis le `cwd` de l'appel. Une entrée illisible est refusée (L1286).
 import { readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,7 +53,7 @@ export const capturesDansLeDepot = (nom, entree, cwd, depot) => capturesDemandee
 
 function hook() {
   let entree;
-  try { entree = JSON.parse(readFileSync(0, 'utf8')); } catch { return 0; }
+  try { entree = JSON.parse(readFileSync(0, 'utf8')); } catch (e) { process.stderr.write(`Refusé (L1286) : la garde ${import.meta.filename} n'a pas pu lire l'appel (${e.message}) ; relance le même appel.\n`); return 2; }
   const depot = process.argv[2] || process.env.CADENCE_CLONE || process.env.CLAUDE_PROJECT_DIR || entree?.cwd;
   if (!depot || typeof entree?.tool_name !== 'string') return 0;
   const fautives = capturesDansLeDepot(entree.tool_name, entree.tool_input, entree.cwd || depot, depot);

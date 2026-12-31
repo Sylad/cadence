@@ -319,18 +319,26 @@ function hookJson({ event, text, deny, updatedInput }: HookSaid): Record<string,
   return { hookSpecificOutput: { hookEventName: event, additionalContext: text } };
 }
 
+/** L1286 : une garde qui ne lit pas son entrée ou qui plante refuse l'appel (code 2, le message sur stderr) : son silence passerait pour un accord. */
+export function gardeEnPanne(name: string, cause: unknown, err: (line: string) => void): number {
+  err(`refusé : la garde « cadence claude-hook ${name} » est en panne (${cause instanceof Error ? cause.message : String(cause)}) et ne peut pas juger cet appel. `
+    + 'Le relancer une fois ; si le refus revient, le dire à l\'utilisateur : la garde s\'éteint avec le greffon (« claude plugin disable cadence@cadence » dans un terminal), le temps de la réparer.');
+  return 2;
+}
+
 /**
  * `cadence claude-hook retour|attente|pipe|bornes` : l'entrée standard est le JSON de Claude Code ; la sortie, le JSON
- * additionalContext (pour `pipe` : updatedInput et la ligne qui le dit, ou permissionDecision deny) ou rien. Sort toujours en 0, sans rien dire d'une entrée
- * illisible.
+ * additionalContext (pour `pipe` : updatedInput et la ligne qui le dit, ou permissionDecision deny) ou rien. Les rappels sortent toujours en 0, sans rien
+ * dire d'une entrée illisible ; `pipe`, qui garde, sort alors en 2 et l'appel est refusé (L1286).
  */
-export function claudeHook(name: string | undefined, readInput: () => string, out: (line: string) => void): number {
+export function claudeHook(name: string | undefined, readInput: () => string, out: (line: string) => void, err: (line: string) => void): number {
   if (name !== 'retour' && name !== 'attente' && name !== 'pipe' && name !== 'bornes') return 0;
   try {
     const said = claudeHookContext(name, JSON.parse(readInput()));
     if (said) out(JSON.stringify(hookJson(said)));
-  } catch {
-    // Entrée vide ou illisible : le hook ne gêne jamais.
+  } catch (e) {
+    // Un rappel ne gêne jamais ; une garde en panne ne laisse pas passer.
+    if (name === 'pipe') return gardeEnPanne(name, e, err);
   }
   return 0;
 }

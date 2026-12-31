@@ -12,12 +12,12 @@ import { dossierTemp } from './temp.js';
 
 const PLUGINS = { 'superpowers@claude-plugins-official': true, 'feature-dev@claude-plugins-official': true, 'cadence@cadence': true,
   'playwright@claude-plugins-official': true, 'context7@claude-plugins-official': false };
-const PREMIER_PLAN = { hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: `node "${join(HOOKS, 'premier-plan.mjs')}"`, timeout: 10 }] },
+const PREMIER_PLAN = { hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: `node "${join(HOOKS, 'premier-plan.mjs')}"`, timeout: 30, onFailure: 'block' }] },
   CAPTURES, HOTE] }, // L816/t1 : refus d'une capture écrite dans le dépôt (captures-hors-depot-l816.test.ts) ; L897 : pkill -f, sudo… (commandes-hote-l897.test.ts)
   env: { BASH_MAX_TIMEOUT_MS: String(BASH_MAX_MS), BASH_MAX_OUTPUT_LENGTH: '15000', CLAUDE_CODE_AUTO_COMPACT_WINDOW: '160000' } }; // L938 : le contexte borné
 // L840 : dans une session du run, le hook cadence-permise (cadence analyse bornée seule permise) suit celui du socle
 const SESSION = { ...PREMIER_PLAN, hooks: { PreToolUse: [...PREMIER_PLAN.hooks.PreToolUse,
-  { matcher: 'Bash', hooks: [{ type: 'command', command: `node "${join(HOOKS, 'cadence-permise.mjs')}"`, timeout: 10 }] }] } };
+  { matcher: 'Bash', hooks: [{ type: 'command', command: `node "${join(HOOKS, 'cadence-permise.mjs')}"`, timeout: 30, onFailure: 'block' }] }] } };
 const reglagesLus = (args: string[]) => JSON.parse(readFileSync(args[args.indexOf('--settings') + 1], 'utf8')) as Record<string, unknown>;
 
 describe('L705 : coupes du socle de cadence run', () => {

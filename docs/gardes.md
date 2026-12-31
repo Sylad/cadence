@@ -56,9 +56,25 @@ of the project, and `cadence` is on the `PATH` (every hook starts with `command 
 
 **Opt-in.** cadence also serves accounts that never asked for these guards: nothing is on until asked. Each hook reads its
 setting in the nearest `cadence.yaml` that holds a `gardes:` key, walking up from the folder of the session (a project without
-the key follows its lead folder). A guard acts only under `gardes.<name>: on` (or a table for `modeleAgents`); without the key,
-under `off`, with an unreadable file or a refused value, it does nothing (`cadence config set` names the fault, `cadence init
---verifier` lists the guards on).
+the key follows its lead folder). A guard acts only under `gardes.<name>: on` (or a table for `modeleAgents`); without the key or
+under `off`, it does nothing (`cadence init --verifier` lists the guards on).
+
+### A guard that breaks down
+
+A guard that cannot answer refuses the call, instead of letting it through in silence (L1286):
+
+| Breakdown | What happens |
+|---|---|
+| `processus`, `pipe`, `arret` or `modele-agent` crashes, or cannot read its input (empty or truncated JSON) | the call is refused (exit code 2), with the cause |
+| one of them takes more than 30 s | the call is refused by Claude Code (`"onFailure": "block"` in `hooks/hooks.json`, Claude Code 2.1.295 or later) |
+| `gardes:` holds a refused value | every guard stays on, except those read as `off`; `cadence init --verifier` and `cadence lead tour` print `⚠ … réglage gardes: illisible` with the fault |
+| the whole `cadence.yaml` cannot be read | the guards stay on, but `arret` refuses nothing: its hours (`lead.arret`) are in the unreadable file; `cadence init --verifier` prints the same `⚠`, `cadence lead tour` its error line at the top |
+| `cadence` is not on the `PATH` | nothing is refused, so an account without the command is not blocked; the start of the session says it once |
+
+The reminders (`attente`, `retour`, `bornes`, `heure`, `compactage`) never block. The guards of a `cadence run` session
+(`premier-plan`, `captures-hors-depot`, `commandes-hote`, `cadence-permise`, `lecture-obligatoire`) follow the same rule; there a
+missing script or a missing `node` also refuses. If a broken `cadence` refuses every Bash call, repair it from a terminal, or turn
+the plugin off meanwhile: `claude plugin disable cadence@cadence`.
 
 ```yaml
 gardes:

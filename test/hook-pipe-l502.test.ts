@@ -78,10 +78,9 @@ describe('L502 — le pipe qui masque le code de sortie', () => {
     expect(await pipe(pre(command))).toEqual(silent);
   });
 
-  it('R5 — ne dit rien à un sous-agent, sur une entrée illisible, sans commande ou sans champ', async () => {
+  it('R5 — ne dit rien à un sous-agent, sans commande ou sans champ ; L1286 : refuse une entrée illisible', async () => {
     expect(await pipe(pre('npm test | tail', { agent_id: 'a1' }))).toEqual(silent);
-    expect(await pipe('')).toEqual(silent);
-    expect(await pipe('pas du json')).toEqual(silent);
+    for (const s of ['', 'pas du json']) expect(await pipe(s)).toMatchObject({ code: 2, out: '' });
     expect(await pipe('{}')).toEqual(silent);
     expect(await pipe(JSON.stringify({ tool_input: { command: 42 } }))).toEqual(silent);
   });

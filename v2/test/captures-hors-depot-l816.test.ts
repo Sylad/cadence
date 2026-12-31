@@ -64,10 +64,11 @@ describe('L816/t1 : le hook', () => {
     expect(r.stderr).toContain(`Les captures vont dans ${D}.captures/`);
   });
 
-  it('laisse passer : capture hors du dépôt, autre outil, entrée illisible ou sans outil', () => {
+  it('laisse passer : capture hors du dépôt, autre outil, entrée sans outil ; L1286 : refuse une entrée illisible', () => {
     for (const e of [appel('mcp__p__browser_take_screenshot', { filename: `${D}.captures/a.png` }), appel('Bash', { command: 'npx vitest run' }),
-      appel('mcp__p__browser_navigate', { url: 'http://x' }), 'pas du json', { cwd: D }])
+      appel('mcp__p__browser_navigate', { url: 'http://x' }), { cwd: D }])
       expect(jouer(e).status, JSON.stringify(e)).toBe(0);
+    expect(jouer('pas du json').status).toBe(2);
   });
 
   it('le dépôt : l\'argument, puis CADENCE_CLONE, puis CLAUDE_PROJECT_DIR, puis le cwd de l\'appel (une session qui a fait cd dans un sous-dossier reste gardée)', () => {

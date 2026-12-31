@@ -10,7 +10,7 @@
 //   - sur l'hôte : sudo, doas, su, pkexec, run0, systemctl ou loginctl qui change un état (start, enable, daemon-reload, kill-user…), systemd-run,
 //     systemd-analyze --user ou verify, crontab hors -l, shutdown, reboot, poweroff, halt, telinit.
 // kill <pid>, kill $!, kill %1, kill $(lsof -ti :<port>), kill $(cat x.pid) passent : ils visent un processus connu. Une variable, un script écrit dans un
-// fichier puis lancé ne sont pas lus : garde contre l'accident, pas une frontière. Une entrée illisible passe.
+// fichier puis lancé ne sont pas lus : garde contre l'accident, pas une frontière. Une entrée illisible est refusée (L1286).
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -195,7 +195,7 @@ export const noteTueuse = (e, vu) => (e.tuee_par && vu === 'echec' ? `session tu
 
 function hook() {
   let entree;
-  try { entree = JSON.parse(readFileSync(0, 'utf8')); } catch { return 0; }
+  try { entree = JSON.parse(readFileSync(0, 'utf8')); } catch (e) { process.stderr.write(`Refusé (L1286) : la garde ${import.meta.filename} n'a pas pu lire l'appel (${e.message}) ; relance le même appel.\n`); return 2; }
   const r = entree?.tool_name === 'Bash' ? commandeRefusee(entree.tool_input?.command ?? '') : null;
   if (!r) return 0;
   process.stderr.write(messageRefus(r, entree.tool_input.command));

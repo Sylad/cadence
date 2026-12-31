@@ -11,7 +11,7 @@ import { parse } from 'yaml';
 import { lireSessionRun, type SessionRun } from '../../scripts/regeneration.mjs';
 import { cheminReglages } from './session/claude.js';
 import { dossierCadence } from './verrou.js';
-import { boucleDeclaree } from './run/boucle.js'; import { AGENTS_BOUCLE } from '../../scripts/boucle-du-run.mjs';
+import { boucleDeclaree } from './run/boucle.js'; import { AGENTS_BOUCLE } from '../../scripts/boucle-du-run.mjs'; import { GARDE } from '../../scripts/commandes-du-brief.mjs';
 import { argsChargement, coupesSkills, refuserInconnus, type OuChercher } from '../../scripts/chargement-session.mjs'; import { depotPrincipal } from '../../scripts/runs-du-lot.mjs'; // L1312
 import { delaiMaxSelonWorkers } from '../../scripts/workers-charge.mjs'; // le délai d'une porte au plancher de workers
 
@@ -142,9 +142,9 @@ export const BASH_MAX_MS = delaiMaxSelonWorkers(PORTE_MS);
 export const HOOKS = join(import.meta.dirname, '..', 'hooks');
 
 /** L816/t1 : hook PreToolUse qui refuse une capture écrite dans le dépôt (la règle et le message : scripts/captures-hors-depot.mjs). */
-export const CAPTURES = { matcher: 'Bash|mcp__.*', hooks: [{ type: 'command', command: `node "${join(HOOKS, '..', '..', 'scripts', 'captures-hors-depot.mjs')}"`, timeout: 10 }] };
+export const CAPTURES = { matcher: 'Bash|mcp__.*', hooks: [{ type: 'command', command: `node "${join(HOOKS, '..', '..', 'scripts', 'captures-hors-depot.mjs')}"`, ...GARDE }] };
 /** L897 : hook PreToolUse qui refuse pkill, killall, kill par motif ou vers un groupe, et les commandes qui changent l'hôte (scripts/commandes-hote.mjs). */
-export const HOTE = { matcher: 'Bash', hooks: [{ type: 'command', command: `node "${join(HOOKS, '..', '..', 'scripts', 'commandes-hote.mjs')}"`, timeout: 10 }] };
+export const HOTE = { matcher: 'Bash', hooks: [{ type: 'command', command: `node "${join(HOOKS, '..', '..', 'scripts', 'commandes-hote.mjs')}"`, ...GARDE }] };
 
 /**
  * Issue #63 : une session claude -p n'est jamais réveillée par la fin d'une commande lancée en arrière-plan (le run reste bloqué).
@@ -158,7 +158,7 @@ export const HOTE = { matcher: 'Bash', hooks: [{ type: 'command', command: `node
  */
 function premierPlan(bras: string | undefined, o: SessionRun): { hooks: Record<string, unknown[]>; env: Record<string, string> } {
   const duBras = (bras ? (JSON.parse(readFileSync(bras, 'utf8').replaceAll('{{HOOKS}}', JSON.stringify(HOOKS).slice(1, -1))) as { hooks?: Record<string, unknown[]> }).hooks : undefined) ?? {};
-  const hook = { matcher: 'Bash', hooks: [{ type: 'command', command: `node "${join(HOOKS, 'premier-plan.mjs')}"`, timeout: 10 }] };
+  const hook = { matcher: 'Bash', hooks: [{ type: 'command', command: `node "${join(HOOKS, 'premier-plan.mjs')}"`, ...GARDE }] };
   const env = { BASH_MAX_TIMEOUT_MS: String(BASH_MAX_MS), ...envContexte(o) };
   return { hooks: { ...duBras, PreToolUse: [...(duBras.PreToolUse ?? []), hook, CAPTURES, HOTE] }, env };
 }

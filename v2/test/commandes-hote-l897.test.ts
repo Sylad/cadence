@@ -64,7 +64,7 @@ describe('L897 : suite de revue — les quatre trous du filtre', () => {
 });
 
 describe('L897 : le hook', () => {
-  it('refuse (code 2) et dit quoi faire à la place ; laisse passer le reste et une entrée illisible', () => {
+  it('refuse (code 2) et dit quoi faire à la place ; laisse passer le reste ; L1286 : refuse une entrée illisible', () => {
     const r = jouer('Bash', { command: 'kill $(pgrep -f vite)' });
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('Refusé par cadence run (L897) : `kill $(pgrep -f vite)`');
@@ -73,11 +73,11 @@ describe('L897 : le hook', () => {
     expect([h.status, h.stderr]).toEqual([2, expect.stringContaining('la session n\'y touche pas')]);
     expect(jouer('Bash', { command: 'kill $!' }).status).toBe(0);
     expect(jouer('Read', { file_path: '/x' }).status).toBe(0);
-    expect(spawnSync('node', [SCRIPT], { input: 'pas du json', encoding: 'utf8' }).status).toBe(0);
+    expect(spawnSync('node', [SCRIPT], { input: 'pas du json', encoding: 'utf8' }).status).toBe(2);
   });
 
   it('est posé sur Bash dans le socle de chaque session de cadence run', () => {
-    expect(HOTE).toEqual({ matcher: 'Bash', hooks: [{ type: 'command', command: `node "${SCRIPT}"`, timeout: 10 }] });
+    expect(HOTE).toEqual({ matcher: 'Bash', hooks: [{ type: 'command', command: `node "${SCRIPT}"`, timeout: 30, onFailure: 'block' }] });
   });
 });
 

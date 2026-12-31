@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { cadenceHorsPermises, ghHorsLecture } from '../../scripts/commandes-du-brief.mjs';
 
 let entree;
-try { entree = JSON.parse(readFileSync(0, 'utf8')); } catch { process.exit(0); } // illisible : passe, les interdits par outil restent posés
+try { entree = JSON.parse(readFileSync(0, 'utf8')); } catch (e) { process.stderr.write(`Refusé (L1286) : la garde ${import.meta.filename} n'a pas pu lire l'appel (${e.message}) ; relance le même appel.\n`); process.exit(2); }
 const commande = entree?.tool_name === 'Bash' ? entree.tool_input?.command ?? '' : '';
 const refus = commande ? cadenceHorsPermises(commande, entree.cwd, { specCheck: process.argv.includes('--spec') }) : null;
 if (refus) {

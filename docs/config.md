@@ -329,8 +329,11 @@ run:
   privateContract: true     # false, the default: the committed contract carries the request
 ```
 
-- The committed file keeps the number, the source and the answer of each point, and a fingerprint. The full contract stays in a local copy,
+- The committed file keeps the number and the answer of each point, and a fingerprint. The full contract stays in a local copy,
   `<git-common-dir>/cadence/contrats/`, never committed; the session still receives all of it, and the point-by-point check is the same.
+- A point keeps its text and quote only when the quote is in a text the repository already carries when the run starts (the committed
+  plan, a tracked piece) and does not repeat the request: a sheet, review or common instruction attached from outside the repository, an
+  untracked piece or an uncommitted note is not written into the contract.
 - A run that commits the request back into the contract, even in an earlier commit, ends `contrat-incomplet`. Copied into another file or a
   commit message, it is only named by a `⚠` line before the integration; a paraphrase is not seen.
 - `--demande-humaine` still writes the request in the committed register (`.cadence/demandes/`).

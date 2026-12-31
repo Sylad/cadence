@@ -10,6 +10,7 @@ export function estPrive(c: unknown): boolean;
 export function garderCopie(cwd: string, contrat: ContratEntier): { empreinte: string; copie: string };
 export function completer(cwd: string, lot: string, c: { empreinte?: string; points?: unknown }, secours?: Instantane): ContratEntier | null;
 export function relire(cwd: string, lot: string, c: ContratCommis): ContratEntier | null;
+export function marquerPublies<C extends { lot: string; points: Point[] }>(worktree: string, c: C): C;
 export function pointsCommis(c: ContratEntier): Partial<Point>[];
 export function contratCommis(c: ContratEntier, empreinte: string): ContratCommis;
 export function sansRecopies(c: ContratEntier): { points: Point[]; retires: number };

@@ -13,7 +13,7 @@ export const DOSSIER_NOUVEAUTES = 'docs/nouveautes';
 const liste = (v) => (v == null ? [] : Array.isArray(v) ? v.map(String) : [String(v)]);
 
 /** Où est le plan et comment le lire : `plan` de cadence.yaml (chaîne ou `plan.path`, sinon .cadence/raf.yaml), `plan.lots` et `plan.fields.<champ>`. */
-function formatDuPlan(repo) {
+export function formatDuPlan(repo) {
   const cfg = existsSync(join(repo, 'cadence.yaml')) ? parse(readFileSync(join(repo, 'cadence.yaml'), 'utf8')) ?? {} : {};
   const p = typeof cfg.plan === 'object' && cfg.plan !== null ? cfg.plan : {};
   const nomme = typeof cfg.plan === 'string' ? cfg.plan : typeof p.path === 'string' ? p.path : undefined;

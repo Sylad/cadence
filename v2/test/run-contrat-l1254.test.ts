@@ -439,6 +439,69 @@ describe('contrat du lot sans la demande (run.privateContract, L1322)', () => {
     expect(sorties).toContain('⚠ contrat privé (run.privateContract) : des mots de la demande sont commités hors du contrat, à relire : notes é.md, un message de commit');
   });
 
+  // Défaut 1 de la relecture : le moteur joint au run la fiche ou la revue du lead, rangées hors du dépôt ; un plan peut n'être pas suivi par git.
+  const HORS = 'Toujours jouer la porte ciblée avant de rendre, sans jamais toucher au plan du lead.';
+  const BROUILLON = 'Le brouillon du lead nomme le client et son budget de l\'année.';
+  const AJOUT = 'Le tarif négocié avec ce client reste entre nous.';
+  const NOTE = 'Relancer le client vendredi avant midi, sans le dire ici.';
+  const SUIVIE = 'Le bouton de validation est vert sur tous les écrans.';
+  /** Une pièce hors du dépôt (la consigne), une pièce non suivie, une pièce suivie avec une ligne non commitée ; la lecture cite les quatre textes. */
+  function avecPieces(repo: string) {
+    const hors = join(depot(), 'consigne.md');
+    writeFileSync(hors, `${HORS}\n`); writeFileSync(join(repo, 'spec.md'), `${SUIVIE}\n`); commiter(repo, 'spec');
+    writeFileSync(join(repo, 'spec.md'), `${SUIVIE}\n${AJOUT}\n`); writeFileSync(join(repo, 'brouillon.md'), `${BROUILLON}\n`);
+    const cite = (source: string, citation: string): Pt => ({ texte: `Tenir : ${citation}`, source, ou: '', citation });
+    const points = [cite(hors, HORS), cite(join(repo, 'brouillon.md'), BROUILLON), cite(join(repo, 'spec.md'), AJOUT), cite(join(repo, 'spec.md'), SUIVIE)];
+    return { pieces: [hors, 'brouillon.md', 'spec.md'], points };
+  }
+  const tenus = (repo: string, textes: string[]) => textes.filter((t) => commites(repo).includes(normaliser(t)));
+
+  it('défaut 1 : une pièce hors du dépôt, non suivie ou modifiée n\'est commitée ni en texte ni en citation ; une pièce commitée les garde', () => {
+    const repo = depotPrive(), { pieces, points } = avecPieces(repo);
+    const { e, appels } = lancer(repo, VRAI.demande, [travaille([1, 2, 3, 4])], fauxLecteur([{ points }]), { pieces });
+    expect(e.etat).toBe('integre');
+    expect(tenus(repo, [HORS, BROUILLON])).toEqual([]);
+    const rendu = { fait: true, preuve: 'fait.txt:1' };
+    expect(contrat(repo).points).toEqual([{ n: 1, source: 'consigne.md', rendu }, { n: 2, rendu }, { n: 3, rendu },
+      { n: 4, texte: `Tenir : ${SUIVIE}`, source: 'spec.md', ou: '', citation: SUIVIE, rendu }]);
+    for (const t of [HORS, BROUILLON, AJOUT]) expect(prompt(appels[0])).toContain(`« ${t} » — Tenir : ${t}`); // la session a tout
+  });
+
+  it('défaut 1 : une note du plan pas encore commitée, ou un plan non suivi par git, ne passe pas dans le contrat', () => {
+    const plan = (note: string) => `lots:\n  - id: L1\n    title: essai\n    status: todo\n    notes:\n      - ${JSON.stringify(note)}\n`;
+    const commitee = 'La porte reste ciblée sur les fichiers du lot.';
+    const points = [commitee, NOTE].map((c): Pt => ({ texte: `Tenir : ${c}`, source: 'plan', ou: '', citation: c }));
+    const essai = (prepare: (repo: string) => void) => {
+      const repo = depotPrive(); prepare(repo);
+      expect(lancer(repo, VRAI.demande, [travaille([1, 2])], fauxLecteur([{ points }])).e.etat).toBe('integre');
+      return repo;
+    };
+    const ajoutee = essai((repo) => {
+      writeFileSync(join(repo, '.cadence', 'raf.yaml'), plan(commitee)); commiter(repo, 'plan');
+      writeFileSync(join(repo, '.cadence', 'raf.yaml'), `${plan(commitee)}      - ${JSON.stringify(NOTE)}\n`);
+    });
+    expect(contrat(ajoutee).points.map((p: Pt) => p.citation)).toEqual([commitee, undefined]);
+    expect(git(ajoutee, 'show', `main:${CONTRAT}`)).not.toContain(NOTE);
+    const nonSuivi = essai((repo) => {
+      git(repo, 'rm', '-q', '--cached', '.cadence/raf.yaml'); git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'plan hors git');
+      writeFileSync(join(repo, '.cadence', 'raf.yaml'), `${plan(commitee)}      - ${JSON.stringify(NOTE)}\n`);
+    });
+    expect(git(nonSuivi, 'show', `main:${CONTRAT}`)).not.toContain(NOTE);
+    expect(git(nonSuivi, 'show', `main:${CONTRAT}`)).not.toContain(commitee);
+  });
+
+  it('défaut 1 : la clé posée sur un contrat en clair retire aussi les textes d\'une pièce hors du dépôt', () => {
+    const repo = depotPrive(PORTE), { pieces, points } = avecPieces(repo);
+    expect(lancer(repo, VRAI.demande, [travaille([1, 2, 3, 4])], fauxLecteur([{ points }]), { pieces }).e.etat).toBe('integre');
+    expect(contrat(repo).points[0].citation).toBe(HORS); // en clair sans la clé, comme avant
+    writeFileSync(join(repo, 'cadence.yaml'), PRIVE); // ce seul fichier : le brouillon reste non suivi
+    git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'réglage', '--', 'cadence.yaml');
+    expect(lancer(repo, VRAI.demande, [commite('b.txt')], fauxLecteur([{ points }])).e.etat).toBe('integre');
+    const t = normaliser(git(repo, 'show', `main:${CONTRAT}`));
+    expect([HORS, BROUILLON, AJOUT].filter((x) => t.includes(normaliser(x)))).toEqual([]);
+    expect(contrat(repo).points[3].citation).toBe(SUIVIE);
+  });
+
   it('lecture en échec : le contrat réduit (la demande entière en citation) n\'est pas commité non plus', () => {
     const repo = depotPrive();
     const { e, appels } = lancer(repo, VRAI.demande, [travaille([1, 2])], fauxLecteur(['limite']));

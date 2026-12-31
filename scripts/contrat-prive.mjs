@@ -1,13 +1,15 @@
 // L1322 : le contrat du lot commité sans la demande (`run.privateContract: true` de cadence.yaml, dépôt partagé). Le fichier commité ne garde que ce qui
 // sert au contrôle (numéros, sources, rendus) et l'empreinte du contrat entier ; celui-ci (demande, textes, citations, ⚠) reste dans une copie locale sous
 // `<git-common-dir>/cadence/contrats/`, commune aux worktrees du clone et jamais commitée. L'empreinte nomme la copie : deux contrats du même lot ont deux
-// copies, et une copie changée ou absente se voit. Ce qui n'est pas sûrement étranger à la demande n'est pas commité.
+// copies, et une copie changée ou absente se voit. Ce qui n'est pas sûrement étranger à la demande, ou que le dépôt ne porte pas déjà, n'est pas commité.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { gitSpawnSync } from './git-tampon.mjs';
+import { formatDuPlan } from './nouveautes-du-run.mjs';
 import { lireContratPrive } from './regeneration.mjs';
+import { lotPourRelecture } from './relecture-brief.mjs';
 
 /** Le texte comparé : casse, espaces, guillemets et apostrophes typographiques, ponctuation de bord. Deux citations qui ne diffèrent que par là sont la même. */
 export function normaliser(s) {
@@ -107,13 +109,41 @@ function citeLaDemande(texte, demande) {
   return t.length >= PHRASE_MIN && (normaliser(demande).includes(t) || recopie(texte, suitesDe(phrasesDe(demande), PHRASE_MIN)));
 }
 
-/** Un point tel qu'il est commité : entier quand il vient du plan ou d'une pièce, que sa citation n'y est pas introuvable (ni invérifiable : pièce binaire) et
- * qu'il ne reprend rien de la demande ; sinon son numéro et sa source. Une pièce hors du dépôt est dite par son nom, pas par son chemin sur la machine. */
+const git = (cwd, ...a) => gitSpawnSync(a, { cwd, encoding: 'utf8', maxBuffer: 1 << 30 });
+/** Le texte commité de `chemin`, fichier ordinaire suivi par git au HEAD de `worktree` ; null hors du dépôt, non suivi, dossier ou lien. */
+function texteCommis(worktree, chemin) {
+  return git(worktree, 'ls-tree', 'HEAD', '--', chemin).stdout.startsWith('100') ? git(worktree, 'show', `HEAD:${chemin}`).stdout : null;
+}
+/** L'entrée du lot dans le plan commité (`worktree` tout juste créé) ; null quand le plan n'est pas suivi par git ou n'a pas le lot. */
+function planCommis(worktree, lot) {
+  if (texteCommis(worktree, relative(worktree, formatDuPlan(worktree).fichier)) === null) return null;
+  return lotPourRelecture(worktree, lot) ?? null;
+}
+
+/** Marque `publie` chaque point dont la citation est dans un texte que le dépôt porte déjà au commit de départ : le plan commité ou une pièce suivie par
+ * git. Lui seul peut garder son texte et sa citation dans un contrat privé : la fiche, la revue ou la consigne jointes de hors du dépôt, une pièce ou une
+ * note pas encore commitées, ne sont pas publiées par le contrat. La marque reste dans la copie locale : une relance attend les mêmes points. */
+export function marquerPublies(worktree, c) {
+  const textes = new Map();
+  const texteDe = (source) => {
+    if (source === 'demande') return null;
+    if (!textes.has(source)) textes.set(source, source === 'plan' ? planCommis(worktree, c.lot) : texteCommis(worktree, source));
+    return textes.get(source);
+  };
+  return { ...c, points: c.points.map((p) => {
+    const t = texteDe(p.source ?? '');
+    return { ...p, publie: t !== null && normaliser(t).includes(normaliser(p.citation)) };
+  }) };
+}
+
+/** Un point tel qu'il est commité : entier quand il est marqué `publie` (marquerPublies), que sa citation n'est pas introuvable (ni invérifiable : pièce
+ * binaire) et qu'il ne reprend rien de la demande ; sinon son numéro, et sa source quand c'est la demande, le plan ou une pièce hors du dépôt (dite par
+ * son nom, pas par son chemin sur la machine). */
 function pointCommis(p, demande) {
-  const { n, texte, ou, citation } = p, source = isAbsolute(p.source ?? '') ? basename(p.source) : p.source;
-  const sure = p.citation_verifiee !== false && p.citation_verifiee !== null;
-  if (source !== 'demande' && sure && ![texte, ou, citation].some((x) => citeLaDemande(x, demande))) return { n, texte, source, ou, citation };
-  return { n, ...(source === 'demande' || source === 'plan' ? { source } : {}) };
+  const { n, texte, ou, citation, source } = p, sure = p.citation_verifiee !== false && p.citation_verifiee !== null;
+  if (p.publie === true && sure && ![texte, ou, citation].some((x) => citeLaDemande(x, demande))) return { n, texte, source, ou, citation };
+  if (source === 'demande' || source === 'plan') return { n, source };
+  return { n, ...(isAbsolute(source ?? '') && p.citation_verifiee !== false ? { source: basename(source) } : {}) };
 }
 /** Les points commités d'un contrat entier, sans leurs rendus : ce que le contrôle de fin attend. */
 export const pointsCommis = (c) => c.points.map((p) => pointCommis(p, c.demande ?? ''));
@@ -178,7 +208,6 @@ function versionFuit(texte, instantane, suites) {
     || (Array.isArray(c?.points) ? c.points : []).some((p) => pointFuit(p, commis.get(p?.n), suites));
 }
 
-const git = (cwd, ...a) => gitSpawnSync(a, { cwd, encoding: 'utf8', maxBuffer: 1 << 30 });
 /** D'où partent les commits du run : son ancêtre commun avec la branche de départ `cible` (juste après un rebase aussi) ; null si git ne le dit pas. */
 function departDuRun(cwd, cible) {
   const r = cible ? git(cwd, 'merge-base', 'HEAD', cible) : null;

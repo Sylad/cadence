@@ -9,8 +9,8 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { SUJET_QA, SUJET_REVUE } from './etapes-du-run.mjs';
 import {
-  completer, contratCommis, ecartsPrives, estPrive, fuitesPassees, garderCopie, normaliser, phrasesDe, pointsCommis, recopiesAilleurs, reglagePrive,
-  relire, sansRecopies,
+  completer, contratCommis, ecartsPrives, estPrive, fuitesPassees, garderCopie, marquerPublies, normaliser, phrasesDe, pointsCommis, recopiesAilleurs,
+  reglagePrive, relire, sansRecopies,
 } from './contrat-prive.mjs';
 import { gitSpawnSync } from './git-tampon.mjs';
 import { argsRelecture, lotPourRelecture } from './relecture-brief.mjs';
@@ -218,8 +218,9 @@ const PORTAIT_LA_DEMANDE = 'le contrat déjà commité portait la demande : ré�
 /** Commite le contrat entier `c` ; `prive` : sans la demande, l'entier dans la copie locale. Rend le contrat du run et ce que le lancement en dit. */
 function poser(worktree, c, sujet, prive) {
   if (!prive) return { contrat: c, etat: `commit ${commiterContrat(worktree, c.lot, { lot: c.lot, consigne: consigneRendu(c.lot), ...c }, sujet)}` };
-  const { empreinte, copie } = garderCopie(worktree, c), sha = commiterContrat(worktree, c.lot, contratCommis(c, empreinte), sujet);
-  return { contrat: { ...c, empreinte }, etat: `commit ${sha}, sans la demande (run.privateContract), entier dans ${copie}` };
+  const marque = marquerPublies(worktree, c), { empreinte, copie } = garderCopie(worktree, marque);
+  const sha = commiterContrat(worktree, c.lot, contratCommis(marque, empreinte), sujet);
+  return { contrat: { ...marque, empreinte }, etat: `commit ${sha}, sans la demande (run.privateContract), entier dans ${copie}` };
 }
 
 /** Le contrat entier du run et ce que le lancement en dit. Déjà commité : gardé tel quel, sauf s'il porte la demande alors que `prive` (L1322) — il est
@@ -228,7 +229,7 @@ function contratDuRun(worktree, lu, prive) {
   const { contrat: c, erreur } = contratGarde(worktree, lu.lot);
   if (c && (!prive || estPrive(c))) return { garde: true, contrat: c, etat: 'déjà commité, gardé tel quel' };
   if (c) {
-    const { points, retires } = sansRecopies({ ...c, demande: c.demande ?? '' });
+    const { points, retires } = sansRecopies(marquerPublies(worktree, { ...c, lot: lu.lot, demande: c.demande ?? '' }));
     const alertes = [...(Array.isArray(c.alertes) ? c.alertes : []), PORTAIT_LA_DEMANDE,
       ...(retires ? [`${retires} rendu(s) du contrat commité recopiaient la demande : retirés, à refaire`] : [])];
     const entier = { lot: lu.lot, demande: c.demande ?? '', points, alertes };

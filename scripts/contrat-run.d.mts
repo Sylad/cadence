@@ -1,7 +1,7 @@
 type Exec = (args: string[], o: { cwd: string; env: NodeJS.ProcessEnv }) => { stdout: string; code: number; erreur?: string };
 type Lecture = { echec: string | null; resultat: string; cout: number };
 export type PointLu = { texte: string; source: string; ou: string; citation: string };
-export type Point = PointLu & { citation_verifiee?: boolean | null; n?: number; rendu?: unknown };
+export type Point = PointLu & { citation_verifiee?: boolean | null; publie?: boolean; n?: number; rendu?: unknown };
 /** La demande et les champs figés de chaque point au lancement : le contrôle de fin les compare au contrat commité. */
 /** `empreinte` et `commis` : contrat privé (L1322), l'empreinte de sa copie locale et ses points tels que commités. */
 export type Instantane = { empreinte?: string; commis?: Partial<PointLu & { n: number }>[]; alertes?: string[]; demande: string; points: { n: number; texte: string; source: string; ou: string; citation: string }[] };

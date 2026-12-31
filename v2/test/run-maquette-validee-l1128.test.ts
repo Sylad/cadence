@@ -431,6 +431,24 @@ describe('L1342 — écran commité avant la maquette, puis « Validée » sans 
   });
 });
 
+// L1342, relecture, défaut 3 : le patch-id de git ignore les espaces ; un amend qui ne change qu'elles change pourtant le texte à l'écran.
+describe('L1342 — ébauche amendée après la réponse sans changer son patch-id : elle vaut code', () => {
+  it.each([
+    ['une seule espace dans un texte affiché', '<button>Seconnecter</button>\n', '<button>Se connecter</button>\n'],
+    ['l indentation seule', '<pre>\na\n</pre>\n', '<pre>\n  a\n</pre>\n'],
+    ['rien : seulement rebasée', '<p>1</p>\n', '<p>1</p>\n'],
+  ])('%s', (_n, ebauche, corrige) => {
+    const repo = projet('test -d .');
+    const un = passe(repo, [(cwd) => { code({ 'marees.html': ebauche })(cwd); redater(cwd, -60); maquette(cwd); }, (cwd) => {
+      ecrire(cwd, { 'marees.html': corrige }); git(cwd, 'add', '-A'); main(cwd, 'commit', '-q', '--amend', '--no-edit');
+      autre(repo, { 'autre-lot.ts': '1\n' });
+    }]).repondre('Corrige « Seconnecter » en « Se connecter »');
+    expect(un.etat).toBe('integre');
+    expect(relire(un).maquette?.codee).toBe(true);
+    expect(suivante(repo).brief).toContain(EXISTE);
+  });
+});
+
 // L1342, relecture, défaut 1. État réel d'avant `maquette.codee` : .cadence-run/cadence-20261211173559-3561516.json (L1126) — maquette répondue, ni `codee` ni
 // `ecrans`, écran codé dans templates/salle/salle.js par le commit 121a371c7 « fix(L1126): salle des machines — … », cible avancée pendant le run.
 const SALLE = { 'templates/salle/salle.js': 'ECRAN\n' };

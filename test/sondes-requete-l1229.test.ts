@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { classerOuverture, codeSortie, type Rapport } from '../scripts/sondes-interaction.mjs';
+import { classerOuverture, codeSortie, nonMesures, type Rapport } from '../scripts/sondes-interaction.mjs';
 
 const code = (k: string) => codeSortie({ session: {}, repos: [], parcours: [], controles: [{ nom: 'Filtre', mesure: { sautMax: 0 } }],
   redirections: k === 'meme' ? [] : [{ connexion: k === 'connexion' }] } as unknown as Rapport);
@@ -221,5 +221,75 @@ describe('L1229 — revue de ef42cad', () => {
     expect(classerOuverture('https://h/#/app', 'https://h/#/app?view=login-history&returnUrl=%3Fpage%3Dorders')).toBe('connexion');
     expect(classerOuverture('https://h/#/app', 'https://h/#/app?view=login-history&redirect=dashboard')).toBe('connexion');
     expect(classerOuverture('https://h/#/app', 'https://h/#/app?view=login-history&redirect=1')).toBe('meme');
+  });
+});
+
+// Reste avant intégration, écrit par le lead au plan (.cadence/raf.yaml, lot L1229, note du 2026-12-31) : « ?page=connexion-client,
+// ?page=login-2fa et ?page=staff-login doivent alerter (rejoué « meme » sur 9a8b139f9) ». Les trois adresses sont lues dans cette note.
+describe('L1229 — reste du 31-12 : connexion-client, login-2fa, staff-login alertent', () => {
+  const u = 'https://h/index.php';
+  const plan = readFileSync(join(import.meta.dirname, '..', '.cadence', 'raf.yaml'), 'utf8');
+  const note = plan.split('\n').find((l) => l.includes('rejoué « meme » sur 9a8b139f9')) ?? '';
+  const duPlan = [...note.matchAll(/\?page=[a-z0-9-]+/g)].map((m) => m[0]);
+
+  it('la preuve du plan : les trois adresses de la note sont des connexions (alerte, code 3), sans champ de mot de passe', () => {
+    expect(duPlan).toEqual(['?page=connexion-client', '?page=login-2fa', '?page=staff-login']);
+    for (const q of duPlan) expect([q, classe(q), code(classe(q))]).toEqual([q, 'connexion', 3]);
+  });
+
+  it('le rapport dit « session expirée » et sort en code 3 pour chacune, pas pour ?view=login-history', () => {
+    const rapport = (q: string) => ({ url: u, ouvertures: 1, session: {}, repos: [], parcours: [], controles: [{ nom: 'Filtre', mesure: { sautMax: 0 } }],
+      redirections: classe(q) === 'meme' ? [] : [{ demandee: u, vers: u + q, fois: 1, connexion: classe(q) === 'connexion' }] }) as unknown as Rapport;
+    for (const q of duPlan) {
+      expect(codeSortie(rapport(q)), q).toBe(3);
+      expect(nonMesures(rapport(q)).join('\n'), q).toMatch(/une page de connexion — session de --storage-state refusée ou expirée/);
+    }
+    expect([codeSortie(rapport('?view=login-history')), nonMesures(rapport('?view=login-history'))]).toEqual([0, []]);
+  });
+
+  it('formes voisines : autres écritures des trois routes (casse, séparateur, chemin, extension, clé seule, fragment)', () => {
+    for (const q of ['?page=Connexion-Client', '?page=connexion_client', '?page=connexionclient', '?r=site/connexion-client', '?page=connexion-client.php',
+      '?connexion-client', '?page=connexion-membre', '?page=connexion-utilisateur', '?page=se-connecter-client', '?page=connexion-client-form',
+      '?page=LOGIN-2FA', '?page=login_2fa', '?page=login2fa', '?page=login-mfa', '?page=login-otp', '?page=signin-2fa', '?page=login-2fa.php',
+      '?login-2fa', '?page=user-login-2fa', '?page=login-two-factor', '?page=login-2fa/index.php',
+      '?page=Staff-Login', '?page=staff_login', '?page=stafflogin', '?page=staff-signin', '?page=employee-login', '?page=partner-login',
+      '?staff-login', '?page=staff-login.php', '?page=staff-login-form', '?task=staff.login'])
+      expect([q, classe(q), code(classe(q))]).toEqual([q, 'connexion', 3]);
+    expect(classerOuverture('https://h/#/app', 'https://h/#/app?page=connexion-client')).toBe('connexion');
+    expect(classerOuverture('https://h/#/app', 'https://h/#/app?page=login-2fa')).toBe('connexion');
+    expect(classerOuverture('https://h/#/app', 'https://h/#/app?page=staff-login')).toBe('connexion');
+  });
+
+  it('formes voisines qui ne routent pas : un autre mot à côté, un pluriel de liste, le mot ailleurs que dans une route', () => {
+    for (const q of ['?page=connexion-clients', '?page=connexion-client-historique', '?page=historique-connexion-client', '?page=connexions-client',
+      '?page=client-connexion-logs', '?page=oauth2-clients', '?page=login-user', '?page=login-client', '?page=sso-admin', '?page=client',
+      '?page=login-2fa-settings', '?page=login-2fa-history', '?page=2fa', '?page=2fa-settings', '?page=login-2factor-logs', '?page=login-20',
+      '?page=staff-login-history', '?page=staff', '?page=staff-logins', '?page=staff-list', '?page=login-staff', '?page=staffing-login-logs',
+      '?msg=staff-login', '?tab=login-2fa', '?from=connexion-client', '?staff-login=1'])
+      expect([q, classe(q), code(classe(q))]).toEqual([q, 'meme', 0]);
+  });
+
+  it('la paire déjà portée par la page demandée ne compte pas (la page sondée est elle-même ?page=staff-login)', () => {
+    for (const q of duPlan) {
+      expect(classerOuverture(u + q, u + q)).toBe('meme');
+      expect(classerOuverture(u + q, `${u + q}&lang=fr`)).toBe('meme');
+      expect(classerOuverture(`${u}?page=orders`, u + q)).toBe('connexion');
+    }
+  });
+
+  it('le mot de passe ne rend jamais « même page » une adresse qui l\'est sans (requêtes du reste)', () => {
+    const qs = ['', ...duPlan, '?page=connexion-clients', '?page=login-2fa-settings', '?page=staff-login-history', '?page=orders'];
+    for (const qa of qs) for (const qb of qs) {
+      if (classerOuverture(u + qa, u + qb, true) === 'meme') expect(classerOuverture(u + qa, u + qb, false), `${qa} → ${qb}`).toBe('meme');
+    }
+  });
+
+  it('la doc et la carte nomment les trois routes', () => {
+    const doc = readFileSync(join(import.meta.dirname, '..', 'docs', 'sondes-interaction.md'), 'utf8');
+    const carte = readFileSync(join(import.meta.dirname, '..', '.cadence', 'carte.md'), 'utf8');
+    for (const q of duPlan) {
+      expect(doc, q).toContain(q.slice('?page='.length));
+      expect(carte, q).toContain(q.slice('?page='.length));
+    }
   });
 });

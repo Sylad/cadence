@@ -145,15 +145,21 @@ function paires(requete) {
  * extension de page web (`login.php`, `login.xhtml`, `login.jsf`), le dernier segment en sautant les segments de vue finaux (`login/index`,
  * `login/index.php`), puis sa dernière partie pointée en sautant de même les parties de vue (`user.login`, `user.login.form`) : elle est le
  * mot, précédé d'autant de préfixes de portail ou d'autres mots de connexion qu'on veut (`user_login`, `dologin`, `sso_login`,
- * `site-admin-user-login`) et suivi d'autant de suffixes de vue ou de demande (`login-form`, `signin-step1`, `login-required`).
+ * `site-admin-user-login`, `staff-login`), le mot français pouvant porter son public (`connexion-client`), et suivi d'autant de suffixes de
+ * vue, de demande ou de seconde étape qu'on veut (`login-form`, `signin-step1`, `login-required`, `login-2fa`).
  * Revue de dd1081d : `.xhtml`, `?lang=fr`, `user_login`, `login/index` donnaient « même page » ; revue de ef42cad : `login/index.php` aussi
- * (le segment de vue se lisait avec son extension), et `login-required` sans retour.
+ * (le segment de vue se lisait avec son extension), et `login-required` sans retour. * Reste du 31-12 (note du lot au plan) : `staff-login` (préfixes de personnel : `staff`, `employee`, `partner`…), `login-2fa` (suffixes de
+ * seconde étape : `2fa`, `mfa`, `otp`, `totp`, `two-factor`) et `connexion-client` (l'ordre français : le public suit le mot, seulement après
+ * `connexion` ou `se-connecter` et au singulier — `login-user`, `oauth2-clients`, `connexion-clients` restent une autre page) donnaient « même page ».
  */
 const MOT = 'login|log-in|logon|signin|sign-in|sign_in|connexion|se-connecter|auth|oauth2?|sso|openid-connect|authorize';
 const SUFFIXES_VUE = 'form|page|index|default|view|screen|main|box|step\\d*';
 const SUFFIXES_DEMANDE = 'required|needed|prompt';
-const PREFIXES = 'users?|accounts?|members?|customers?|clients?|admin|portal|site|my|do|show|process|submit';
-const ROUTE_CONNEXION = new RegExp(`^(?:(?:${PREFIXES}|${MOT})[-_]?)*(?:${MOT})(?:[-_]?(?:${SUFFIXES_VUE}|${SUFFIXES_DEMANDE}))*$`, 'i');
+const SUFFIXES_ETAPE = '2fa|mfa|otp|totp|two[-_]?factor';
+const PREFIXES = 'users?|accounts?|members?|customers?|clients?|staff|employees?|partners?|agents?|students?|guests?|admin|portal|site|my|do|show|process|submit';
+const MOT_FR_ET_PUBLIC = '(?:connexion|se-connecter)[-_]?(?:client|membre|utilisateur|adh[eé]rent|abonn[eé]|personnel|agent|pro|admin)';
+const ROUTE_CONNEXION = new RegExp(`^(?:(?:${PREFIXES}|${MOT})[-_]?)*(?:${MOT_FR_ET_PUBLIC}|${MOT})`
+  + `(?:[-_]?(?:${SUFFIXES_VUE}|${SUFFIXES_DEMANDE}|${SUFFIXES_ETAPE}))*$`, 'i');
 const SEGMENT_DE_VUE = new RegExp(`^(?:${SUFFIXES_VUE})$`, 'i');
 const EXTENSIONS_WEB = ['php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'htm', 'html', 'shtml', 'xhtml', 'xht', 'asp', 'aspx', 'ashx',
   'asmx', 'axd', 'jsp', 'jspx', 'jsf', 'faces', 'do', 'action', 'cgi', 'fcgi', 'pl', 'py', 'rb', 'cfm', 'cfml', 'nsf'];

@@ -31,6 +31,7 @@
 - La répétition remplace `prepublishOnly` par ses autres commandes (`sansSuite`, release-ci-verdict.ts) : un contrôle que la CI ne joue pas reste joué ; un corps qui n'est pas `a && b` = suite jouée.
 - Un verdict de rejeu noté sans la suite porte `ci: <run>` : il ne vaut que si la preuve tient encore.
 - `porte.push: ci` (src/push/push-guard.ts) : main part vers origin sans verdict si un workflow du sha poussé part à chaque envoi ; un verdict rouge refuse toujours ; une autre valeur que `ci` lève `PorteRefusee`, sinon le hook laisserait tout passer.
+- Conduite : relu une fois par un agent neuf (demande et diff seuls) : 5 défauts montrés, 5 corrigés, tests vus rouges sur le code d'avant puis verts. Suite entière jamais jouée jusqu'au bout : fichiers de test nommés (`vitest related` ramasse presque tout par src/cli.ts : coupé au bout de deux minutes).
 - Tests : test/suite-sur-github-l1354.test.ts, sur de vraies réponses de gh (test/fixtures/ci-l1354). Les skills `lead` et `deliver` gardent la règle générale du push : les changer rejoue des évals facturées.
 
 ## cadence release : rejeu de la CI de publication (L698, D-14, D-16, D-17)

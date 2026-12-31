@@ -8866,12 +8866,16 @@ lots:
       - { date: 2026-12-31, text: "Fiche : tmp/fiches/cadence-L1329.md du dossier parent (cinq critères, cas vécus du 31-12)" }
   - id: L1330
     title: "Lot à part de l'arbitrage de L1308 (.cadence/revues/cadence-L1308.md) : reprendre les 4 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
-    status: todo
+    status: done
     estimate: 0.3
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1308.md" }
-    review: { date: 2026-12-31, verdict: "code-reviewer (sonnet), passe 1 sur le seul 94369fe20 : Verdict: conforme : sortie identique sur 6 cas, garde L1215 rouge au parent puis verte, 53 tests verts, aucun défaut ; le reste du lot se relit à part", commit: 94369fe20982b3dcbaf32642b5f7d62aae2ad086, time: "11:31", instant: "2026-12-31T10:31:08.846Z" }
+    review: { date: 2026-12-31, verdict: "conforme : revue auto b8bf643580e2fbc30829a7a5133e24ddffdadf0d (.cadence/revues/cadence-L1330.md), reporté sur main b5d7c672a", commit: b5d7c672a3e8259081c066902b21d32ea37652fb, time: "13:36", instant: "2026-12-31T12:36:20.052Z" }
+    prior_reviews:
+      - { date: 2026-12-31, verdict: "code-reviewer (sonnet), passe 1 sur le seul 94369fe20 : Verdict: conforme : sortie identique sur 6 cas, garde L1215 rouge au parent puis verte, 53 tests verts, aucun défaut ; le reste du lot se relit à part", commit: 94369fe20982b3dcbaf32642b5f7d62aae2ad086, time: "11:31", instant: "2026-12-31T10:31:08.846Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1331
     title: "verify --gate : avertir quand une étape verte prend plus de 70 % de son délai, avant qu'elle ne le dépasse (warhammer40k, 31-12)"
     status: done

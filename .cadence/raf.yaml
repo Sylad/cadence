@@ -8857,6 +8857,7 @@ lots:
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1308.md" }
+    review: { date: 2026-12-31, verdict: "code-reviewer (sonnet), passe 1 sur le seul 94369fe20 : Verdict: conforme : sortie identique sur 6 cas, garde L1215 rouge au parent puis verte, 53 tests verts, aucun défaut ; le reste du lot se relit à part", commit: 94369fe20982b3dcbaf32642b5f7d62aae2ad086, time: "11:31", instant: "2026-12-31T10:31:08.846Z" }
   - id: L1331
     title: "verify --gate : avertir quand une étape verte prend plus de 70 % de son délai, avant qu'elle ne le dépasse (warhammer40k, 31-12)"
     status: todo

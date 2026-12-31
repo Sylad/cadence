@@ -8722,9 +8722,12 @@ lots:
     created: 2026-12-30
   - id: L1304
     title: "#106 (pro) : cadence inspect annonce 0 min perdue pour un run de 246 min dont 54 en compactage (22 compactages, compactMetadata.durationMs). Critères : lire le ticket ; le temps de compactage compté et dit à part ; test sur une session réelle abrégée."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-30
+    review: { date: 2026-12-31, verdict: "conforme : revue auto b5fe4d0ef2d2906d560e0aaa8ad5cb655407cc6e (.cadence/revues/cadence-L1304.md), reporté sur main dee8ab4f7", commit: dee8ab4f7e65ae429a28c67905e499c40cfa2d48, time: "17:40", instant: "2026-12-31T16:40:38.379Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1305
     title: Une seule suite entière de la livraison à la publication, 5 aujourd'hui sur le même commit ; la publication demande des lots relus et une CI verte, plus de banc (D-131, D-135)
     status: done

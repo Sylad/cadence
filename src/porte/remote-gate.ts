@@ -1,5 +1,5 @@
 // Porte déportée : build et tests joués par ssh sur l'hôte `porte.gate.host`, au sha poussé dans un dépôt nu, avec un
-// cache de dépendances par empreinte des lockfiles. Ce module ne connaît ni nom de machine ni nom de dépôt : l'hôte
+// cache de dépendances par empreinte (lockfiles, fichiers Python, gate.install). Ce module ne connaît ni nom de machine ni nom de dépôt : l'hôte
 // vient de la config, le dossier de travail distant est dérivé du dossier du projet (`.cadence-gate/<projet>`).
 
 import { spawn, spawnSync } from 'node:child_process';
@@ -7,6 +7,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { onTermination } from '../proc.js';
+import { causeVenvMortes, declarePython, scriptVenvMortes } from './remote-venv.js';
 import { git, gitFailure, ignoredDeps, isCopiedDep } from './worktree.js';
 import type { VeilleHorloge } from '../../scripts/horloge-machine.mjs';
 import { veilleHote } from './remote-horloge.js';
@@ -37,11 +38,16 @@ export const isSha = (s: string): boolean => /^[0-9a-f]{4,64}$/i.test(s);
  */
 export const shq = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
 
-/** Empreinte des lockfiles du sha (R3, R18) ; null quand le sha n'en porte aucun (pas de cache). `files` : leurs chemins dans le dépôt, triés. */
-export function lockfileFingerprint(repo: string, sha: string): { fp: string; files: string[] } | null {
+const estLockfile = (f: string): boolean => LOCKFILES.includes(basename(f));
+
+/**
+ * Empreinte des lockfiles et des fichiers de dépendances Python du sha (R3, R18), et de la commande `install` qui les installe (L1351) ; null quand
+ * le sha n'a aucun de ces fichiers (pas de cache). `files` : leurs chemins dans le dépôt, triés.
+ */
+export function lockfileFingerprint(repo: string, sha: string, install?: string): { fp: string; files: string[] } | null {
   const files = git(repo, 'ls-tree', '-r', '--name-only', '-z', sha)
     .split('\0')
-    .filter((f) => f && LOCKFILES.includes(basename(f)) && !f.split('/').includes('node_modules'))
+    .filter((f) => f && (estLockfile(f) || declarePython(f)) && !f.split('/').includes('node_modules'))
     .sort();
   if (!files.length) return null;
   const h = createHash('sha256');
@@ -50,10 +56,11 @@ export function lockfileFingerprint(repo: string, sha: string): { fp: string; fi
     h.update(gitSpawnSync(['show', `${sha}:${f}`], { cwd: repo, maxBuffer: 1 << 28 }).stdout);
     h.update('\0');
   }
+  if (install) h.update(`gate.install\0${install}\0`);
   return { fp: h.digest('hex'), files };
 }
 
-/** Empreinte des mêmes lockfiles dans le dossier `dir` du disque (R16) ; null si l'un manque. */
+/** Empreinte des mêmes fichiers dans le dossier `dir` du disque (R16) ; null si l'un manque. */
 function diskFingerprint(dir: string, files: string[]): string | null {
   const h = createHash('sha256');
   for (const f of files) {
@@ -63,6 +70,12 @@ function diskFingerprint(dir: string, files: string[]): string | null {
     h.update('\0');
   }
   return h.digest('hex');
+}
+
+/** Le premier de ces fichiers dont le disque n'a pas le contenu du sha, dit à l'humain. */
+function fichierDifferent(o: OpenOpts, files: string[]): string {
+  const f = files.find((x) => !existsSync(join(o.depsFrom, x)) || !readFileSync(join(o.depsFrom, x)).equals(gitSpawnSync(['show', `${o.sha}:${x}`], { cwd: o.repo, maxBuffer: 1 << 28 }).stdout));
+  return !f || estLockfile(f) ? 'lockfile' : f;
 }
 
 const archOf = (m: string): string => ({ x86_64: 'x64', amd64: 'x64', aarch64: 'arm64', arm64: 'arm64' })[m] ?? m;
@@ -184,7 +197,7 @@ interface RemoteGate {
   host: string;
   /**
    * Comment le cache a servi, pour la première ligne de la porte (R10) : « cache utilisé (empreinte 1a2b3c4d) », «
-   * cache rempli … », « sans cache (aucun lockfile) ».
+   * cache rempli … », « sans cache (aucun lockfile …) ».
    */
   cache: string;
   /** Une commande de la porte, dans le worktree de l'hôte au sha. */
@@ -324,36 +337,62 @@ function cleanupHost(o: OpenOpts, w: Work): string | null {
   const { head, bare, id } = w;
   // Un fichier pid par commande distante (`<id>.<n>.pid`) et un pour l'installation (`<id>-i.pid`) : tous lus, le groupe de chacun tué.
   const script = `${head}for f in "$R/wt/${id}".*pid "$R/wt/${id}-i.pid"; do if [ -f "$f" ]; then p=$(cat "$f"); kill -s KILL -- "-$p" 2>/dev/null || true; rm -f "$f"; fi; done; ` +
-    `for i in ${id} ${id}-i; do git -C ${bare} worktree remove --force "$R/wt/$i" 2>/dev/null || rm -rf "$R/wt/$i"; done; rm -rf "$R/deps/.tmp-${id}"; git -C ${bare} worktree prune 2>/dev/null || true`;
+    `for i in ${id} ${id}-i; do git -C ${bare} worktree remove --force "$R/wt/$i" 2>/dev/null || rm -rf "$R/wt/$i"; done; rm -rf "$R/deps/.tmp-${id}" "$R/deps/.tmp-${id}-morte"; git -C ${bare} worktree prune 2>/dev/null || true`;
   const r = spawnSync('ssh', sshArgs({ host: o.host, env: o.env, script }), { env: o.env, encoding: 'utf8', timeout: 30_000 });
   return r.status === 0 ? null : `${(r.stderr || r.stdout || `code ${r.status}`).trim().split('\n').slice(-1)[0]}`;
 }
 
 /**
  * Le cache de dépendances du sha dans le worktree de l'hôte (R3) : copié s'il existe, sinon rempli (R15, R16) puis
- * copié ; rend la ligne qui dit son état, ou `{ cause }`. Sans lockfile au sha, il n'y a pas de cache.
+ * copié ; rend la ligne qui dit son état, ou `{ cause }`. Sans lockfile ni fichier de dépendances Python au sha, il n'y a pas de cache. L'empreinte
+ * porte gate.install : un cache rempli par copie n'est jamais repris une fois la clé déclarée (L1351). Un cache dont une .venv vise un interpréteur
+ * absent de l'hôte est retiré puis rempli une fois ; encore mort, il est refusé avec la cause.
  */
 async function prepareCache(o: OpenOpts, w: Work, hostPlatform: string): Promise<string | { cause: string }> {
-  const prints = lockfileFingerprint(o.repo, o.sha);
+  const prints = lockfileFingerprint(o.repo, o.sha, o.install);
   if (!prints) return 'sans cache (aucun lockfile au sha)';
   const { head, wt } = w;
   const short = prints.fp.slice(0, 8);
-  const keyInstall = `${prints.fp}-${hostPlatform}`;
-  const copyDeps = (): Promise<Ran> =>
-    ssh({
-      host: o.host,
-      env: o.env,
-      script: `${head}set -e; for k in ${shq(keyInstall)} ${shq(prints.fp)}; do if [ -d "$R/deps/$k" ]; then ` +
-        `while IFS= read -r p; do mkdir -p ${wt}/"$(dirname "$p")"; cp -R "$R/deps/$k/$p" ${wt}/"$p"; done < "$R/deps/$k/.paths"; echo "HIT $k"; exit 0; fi; done; echo MISS`,
-    });
+  const key = o.install ? `${prints.fp}-${hostPlatform}` : prints.fp;
+  const cache = `"$R/deps/"${shq(key)}`;
+  const onHost = (script: string): Promise<Ran> => ssh({ host: o.host, env: o.env, script: `${head}set -e; ${script}` });
+  const copyDeps = async (): Promise<{ hit: boolean; morte: string | null } | { cause: string }> => {
+    const r = await onHost(`if [ -d ${cache} ]; then while IFS= read -r p; do mkdir -p ${wt}/"$(dirname "$p")"; cp -R ${cache}/"$p" ${wt}/"$p"; done < ${cache}/.paths; ` +
+      `echo HIT; ${scriptVenvMortes(wt, `${cache}/.paths`)}; else echo MISS; fi`);
+    if (r.code !== 0) return { cause: `lecture du cache impossible : ${causeOf(r)}` };
+    return { hit: !r.output.split('\n').includes('MISS'), morte: causeVenvMortes(r.output, o.host, !!o.install) };
+  };
+  // Le cache mort quitte son nom d'un coup (renommage), ses copies quittent le worktree : la porte suivante repart de dépendances neuves.
+  const retirer = (): Promise<Ran> => {
+    const tmp = `"$R/deps/.tmp-${w.id}-morte"`;
+    return onHost(`if mv ${cache} ${tmp} 2>/dev/null; then while IFS= read -r p; do rm -rf ${wt}/"$p"; done < ${tmp}/.paths; rm -rf ${tmp}; fi`);
+  };
+  const remplir = (): Promise<null | string> =>
+    o.install ? fillByInstall(o, key, w.id, head, w.bare) : fillByCopy(o, prints, hostPlatform, w.id, head);
   let r = await copyDeps();
-  if (r.code !== 0) return { cause: `lecture du cache impossible : ${causeOf(r)}` };
-  if (!r.output.includes('MISS')) return `cache utilisé (empreinte ${short})`;
-  const filled = o.install ? await fillByInstall(o, keyInstall, w.id, head, w.bare) : await fillByCopy(o, prints, hostPlatform, w.id, head);
+  if ('cause' in r) return r;
+  if (r.hit && !r.morte) return `cache utilisé (empreinte ${short})`;
+  if (r.hit) await retirer();
+  else if (!o.install && !prints.files.some(estLockfile) && !localDeps(o).length) return 'sans cache (aucun lockfile au sha, aucune dépendance locale à copier)';
+  const filled = await remplir();
   if (typeof filled === 'string') return { cause: filled };
   r = await copyDeps();
-  if (r.code !== 0 || !r.output.includes('HIT')) return { cause: `cache introuvable après remplissage : ${causeOf(r)}` };
+  if ('cause' in r) return r;
+  if (!r.hit) return { cause: 'cache introuvable après remplissage' };
+  if (r.morte) {
+    await retirer();
+    return { cause: r.morte };
+  }
   return `cache rempli ${o.install ? 'par gate.install' : 'par copie des dépendances locales'} (empreinte ${short})`;
+}
+
+/** Les dépendances non suivies du disque à copier (R16), ou la cause quand elles sont illisibles. */
+function localDeps(o: OpenOpts): string[] | string {
+  try {
+    return o.worktreeDeps ? o.worktreeDeps.filter((n) => existsSync(join(o.depsFrom, n))) : ignoredDeps(o.depsFrom).filter(isCopiedDep);
+  } catch (e) {
+    return `dépendances locales illisibles (${gitFailure(e)})`;
+  }
 }
 
 async function prepare(o: OpenOpts, onWork: (w: Work) => void): Promise<Opened> {
@@ -410,13 +449,9 @@ async function fillByInstall(o: OpenOpts, key: string, id: string, head: string,
  */
 async function fillByCopy(o: OpenOpts, prints: { fp: string; files: string[] }, hostPlatform: string, id: string, head: string): Promise<null | string> {
   if (localPlatform() !== hostPlatform) return `gate.install absent et plateforme locale ${localPlatform()} différente de celle de l'hôte ${hostPlatform} : dépendances locales non copiées`;
-  if (diskFingerprint(o.depsFrom, prints.files) !== prints.fp) return 'gate.install absent et lockfile local différent de celui du sha : dépendances locales non copiées';
-  let paths: string[];
-  try {
-    paths = o.worktreeDeps ? o.worktreeDeps.filter((n) => existsSync(join(o.depsFrom, n))) : ignoredDeps(o.depsFrom).filter(isCopiedDep);
-  } catch (e) {
-    return `dépendances locales illisibles (${gitFailure(e)})`;
-  }
+  if (diskFingerprint(o.depsFrom, prints.files) !== prints.fp) return `gate.install absent et ${fichierDifferent(o, prints.files)} local différent de celui du sha : dépendances locales non copiées`;
+  const paths = localDeps(o);
+  if (typeof paths === 'string') return paths;
   if (!paths.length) return 'gate.install absent et aucune dépendance locale à copier';
   const tmp = `"$R/deps/.tmp-${id}"`;
   const tar = spawn('tar', ['-cf', '-', '-C', o.depsFrom, ...paths], { stdio: ['ignore', 'pipe', 'pipe'] });

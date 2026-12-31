@@ -129,16 +129,27 @@ Start-ScheduledTask -TaskName Keep-WSL-alive
 
 ## The dependency cache
 
-The key is the sha256 of the lockfiles of the sha, at any level of the repository: `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`,
-`yarn.lock`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `Cargo.lock`, `go.sum`. No lockfile at the sha: no cache, the gate plays without prepared dependencies.
+The key is the sha256 of the lockfiles and of the Python dependency files of the sha, at any level of the repository, and of the `gate.install` command (L1351).
+Lockfiles: `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`,
+`yarn.lock`, `poetry.lock`, `uv.lock`, `Pipfile.lock`, `Cargo.lock`, `go.sum`. Python files: `pyproject.toml`, `setup.py`, `setup.cfg`, `Pipfile`, `requirements*.txt` and `constraints*.txt` under their usual names
+(`dev-requirements.txt`, `requirements/base.txt`, `.in` too). A change to one of them, or to `gate.install`, fills a new cache. None of these files at the sha: no cache, the gate
+plays without prepared dependencies; the same when there are only Python files, no `gate.install` and nothing to copy locally.
 A known fingerprint is reused without installing; the worktree receives a **copy** of the cache, never a link. An absent cache is filled once:
 
 - with `gate.install`: played **on the host**, in a worktree at the sha; the cache folder carries the platform of the host in its key (`<fingerprint>-linux-x64`);
-- without `gate.install`: by copying the local dependencies (`node_modules`, `.venv`, or `porte.worktreeDeps`; never the ignored files of `porte.worktreeFiles`, which stay local and are named on a `⚠` line), but only if the lockfiles of the local tree
+- without `gate.install`: by copying the local dependencies (`node_modules`, `.venv`, or `porte.worktreeDeps`; never the ignored files of `porte.worktreeFiles`, which stay local and are named on a `⚠` line), but only if the same files of the local tree
   have the fingerprint of the sha **and** the local system and architecture equal the host's (read by the probe). Otherwise the gate falls back to local, with the cause.
 
+A cache filled by copy is never reused once `gate.install` is declared, nor an installed one once the key is removed.
+
+**A `.venv` whose interpreter is not on the host (L1351).** `.venv/bin/python` is a link to the Python of the machine that created it (the one of uv, pyenv or the system). When it
+leads to a path absent from the host, the cache is dropped and filled again once; still dead, the gate falls back to local and says which link and which path:
+`cache de dépendances impossible sur <host> (.venv inutilisable sur <host> : .venv/bin/python vise /home/me/.local/share/uv/python/…/python3.12, absent de cet hôte ; déclarer porte.gate.install …)`.
+Only the interpreter is checked. The scripts of a `.venv` (`.venv/bin/pytest`) carry on their first line the folder where they were installed, which is not the gate's: write
+`.venv/bin/python -m pytest` in `porte.test`.
+
 A cache is written in a unique temporary folder, then published by a rename to `deps/<fingerprint>`; if it already exists (another `verify --gate` in parallel), the temporary is
-thrown and the existing cache is used. A failed install publishes nothing. cadence **never purges** the caches or the bare repository: freeing the host's disk is up to the lead
+thrown and the existing cache is used. A failed install publishes nothing. cadence **never purges** the caches (except one whose `.venv` is dead, above) or the bare repository: freeing the host's disk is up to the lead
 (deleting `.cadence-gate/<project>` only forces a push and a reinstall). Temporary folders and worktrees left more than 6 hours ago are removed at the next call.
 
 ## When the host does not answer

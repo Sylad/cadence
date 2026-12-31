@@ -82,10 +82,10 @@ regles:
     tests: ["R2 — host « -oProxyCommand=x » refusé", "R2 — host vide ou avec espace refusé", "R2 — host « machine » ou « user@machine » accepté"]
   - id: R3
     cas: [C1, C2]
-    enonce: "Les dépendances sont gardées sur l'hôte dans un cache dont la clé est l'empreinte (sha256) du contenu des lockfiles du sha ; empreinte déjà en cache : réutilisée sans réinstallation, sinon remplie une fois. Le worktree distant reçoit une copie du cache, jamais un lien (comme L455)."
+    enonce: "Les dépendances sont gardées sur l'hôte dans un cache dont la clé est l'empreinte (sha256) du contenu des lockfiles et des fichiers de dépendances Python du sha, et de la commande gate.install (L1351) ; empreinte déjà en cache : réutilisée sans réinstallation, sinon remplie une fois. Le worktree distant reçoit une copie du cache, jamais un lien (comme L455)."
     statut: sourcee
     source: "demande du lot : « dépendances en cache par empreinte du lockfile » ; copie plutôt que lien : src/verify/verify-gate.ts:219-220 (commentaire L455)"
-    tests: ["R3 — même lockfile à deux shas : le second appel n'installe pas", "R3 — lockfile modifié : nouveau cache rempli", "R3 — le worktree distant a une copie des dépendances, pas un lien"]
+    tests: ["R3 — même lockfile à deux shas : le second appel n'installe pas", "R3 — lockfile modifié : nouveau cache rempli", "R3 — le worktree distant a une copie des dépendances, pas un lien", "R3 — gate.install changée : installation rejouée, sous une autre empreinte"]
   - id: R4
     cas: [C1, C2]
     enonce: "Avant toute chose la porte sonde l'hôte (ssh non interactif, délai de connexion court) ; s'il ne répond pas, elle se replie sur la porte locale et la sortie dit « porte déportée indisponible », l'hôte et la cause."
@@ -161,11 +161,11 @@ regles:
     tests: ["R15 — gate.install déclaré : joué sur l'hôte, dans un worktree au sha, une fois par empreinte", "R15 — gate.install vide refusé", "R15 — sans gate.install et copie locale refusée par R16 : repli local dit"]
   - id: R16
     cas: [C1, C2]
-    enonce: "Un cache n'est jamais rempli par copie des dépendances locales sous une empreinte qu'elles ne méritent pas : la copie n'a lieu que si l'empreinte des lockfiles de l'arbre local qui les porte est égale à celle du sha ET si la plateforme locale (système et architecture) est égale à celle de l'hôte (relevée par la sonde) ; sinon pas de copie, repli selon R15. Un cache rempli par gate.install porte la plateforme de l'hôte dans sa clé de dossier."
+    enonce: "Un cache n'est jamais rempli par copie des dépendances locales sous une empreinte qu'elles ne méritent pas : la copie n'a lieu que si l'empreinte des mêmes fichiers (R18) de l'arbre local qui les porte est égale à celle du sha ET si la plateforme locale (système et architecture) est égale à celle de l'hôte (relevée par la sonde) ; sinon pas de copie, repli selon R15. Un cache rempli par gate.install porte la plateforme de l'hôte dans sa clé de dossier. Un cache rempli par copie n'est jamais repris quand gate.install est déclaré, et une .venv dont l'interpréteur vise un chemin absent de l'hôte est refusée avec la cause (L1351)."
     negatif: true
     statut: hypothese
     si_faux: "Si la comparaison est trop stricte, la porte se replie plus souvent en local (plus lent, même verdict) ; si elle était omise, un cache faux serait réutilisé pour tous les shas de même lockfile (verdicts faux) : c'est pourquoi elle est prudente."
-    tests: ["R16 — lockfile local différent de celui du sha : aucune copie, repli local dit", "R16 — plateforme locale différente de l'hôte : aucune copie, repli local dit", "R16 — empreinte et plateforme égales : copie faite et cache utilisé au second appel"]
+    tests: ["R16 — lockfile local différent de celui du sha : aucune copie, repli local dit", "R16 — plateforme locale différente de l'hôte : aucune copie, repli local dit", "R16 — empreinte et plateforme égales : copie faite et cache utilisé au second appel", "R16 — 31-12 13 h 43 : gate.install ajouté après un cache rempli par copie, l'installation est jouée", "R16 — copie refusée, aucun cache gardé ; le remède du message (déclarer gate.install) marche"]
   - id: R17
     cas: [C1, C2]
     enonce: "Le remplissage d'un cache est atomique et sûr en concurrence : il s'écrit dans un dossier temporaire unique, puis est publié par un renommage vers « deps/<empreinte> » ; si ce dossier existe déjà (autre appel de même empreinte, vague en parallèle ou verify --gate), le temporaire est jeté et le cache existant est utilisé. Un lecteur ne voit donc jamais un cache à moitié écrit ; un échec d'installation laisse un temporaire, jamais un cache publié (nettoyé au prochain appel)."
@@ -174,10 +174,10 @@ regles:
     tests: ["R17 — deux remplissages simultanés de même empreinte : un seul cache publié, les deux portes lisent un cache complet", "R17 — installation en échec : aucun dossier deps/<empreinte> publié", "R17 — temporaire orphelin d'un appel précédent nettoyé"]
   - id: R18
     cas: [C1, C2]
-    enonce: "L'empreinte couvre les lockfiles présents au sha parmi : package-lock.json, npm-shrinkwrap.json, pnpm-lock.yaml, yarn.lock, poetry.lock, uv.lock, Pipfile.lock, Cargo.lock, go.sum ; aucun lockfile au sha : pas de cache, la porte joue sans dépendances préparées. Le sha, l'hôte et les chemins sont insérés dans les commandes ssh entre quotes simples échappées ; un sha qui n'est pas hexadécimal (4 à 64 caractères) est refusé avant toute commande. Les caches ne sont jamais purgés par cadence (voir note de D2) : le nettoyage de l'espace disque de l'hôte est à la charge du lead."
+    enonce: "L'empreinte couvre les lockfiles présents au sha parmi : package-lock.json, npm-shrinkwrap.json, pnpm-lock.yaml, yarn.lock, poetry.lock, uv.lock, Pipfile.lock, Cargo.lock, go.sum, et les fichiers de dépendances Python (pyproject.toml, setup.py, setup.cfg, Pipfile, requirements et constraints en .txt ou .in, L1351) ; aucun de ces fichiers au sha : pas de cache, la porte joue sans dépendances préparées. Le sha, l'hôte et les chemins sont insérés dans les commandes ssh entre quotes simples échappées ; un sha qui n'est pas hexadécimal (4 à 64 caractères) est refusé avant toute commande. Les caches ne sont jamais purgés par cadence, sauf celui dont la .venv est morte sur l'hôte (R16) (voir note de D2) : le nettoyage de l'espace disque de l'hôte est à la charge du lead."
     statut: hypothese
     si_faux: "Si la liste de lockfiles est incomplète, un projet de ce type n'aurait pas de cache (porte plus lente, verdict juste) ; sans quoting, un sha ou un chemin hostile exécuterait une commande sur l'hôte ; sans purge, le disque de l'hôte peut se remplir (effet sur l'hôte, pas sur le dépôt)."
-    tests: ["R18 — lockfile yarn.lock seul : empreinte calculée", "R18 — aucun lockfile : pas de cache, la porte joue", "R18 — sha « abc; rm -rf x » refusé avant toute commande ssh", "R18 — chemin avec apostrophe correctement quoté"]
+    tests: ["R18 — lockfile yarn.lock seul : empreinte calculée", "R18 — aucun lockfile : pas de cache, la porte joue", "R18 — sha « abc; rm -rf x » refusé avant toute commande ssh", "R18 — chemin avec apostrophe correctement quoté", "R18 — requirements.txt sans aucun lockfile : gate.install est jouée", "R18 — les noms couverts, et leurs voisins qui ne le sont pas"]
   - id: R19
     cas: [C1, C2]
     enonce: "Au délai, à Ctrl-C ou à un signal, les commandes distantes sont arrêtées côté hôte : elles sont lancées avec un tty alloué (ssh -tt) dans un groupe de processus propre, et le nettoyage envoie ensuite à l'hôte une commande séparée qui tue ce groupe et retire le worktree ; si cette commande échoue, la sortie le dit et le worktree orphelin est retiré au prochain appel."

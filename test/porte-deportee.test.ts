@@ -83,7 +83,7 @@ describe('L403 — la porte jouée sur l\'hôte (C1)', () => {
   it('R10 — première ligne : hôte, sha et état du cache', async () => {
     const p = project(withInstall());
     const r = await gate(p);
-    const fp = lockfileFingerprint(p.repo, p.sha)!.fp.slice(0, 8);
+    const fp = lockfileFingerprint(p.repo, p.sha, readPorteConfig(join(p.repo, 'cadence.yaml')).gate!.install)!.fp.slice(0, 8);
     expect(r.code).toBe(0);
     expect(r.lines[0]).toBe(`verify --gate ${p.sha.slice(0, 7)} : porte jouée sur l'hôte machine (sha ${p.sha.slice(0, 7)}, cache rempli par gate.install (empreinte ${fp}))`);
     expect(marks(p).filter((l) => l.startsWith('tests'))[0]).toContain(`${p.work}/wt/`);
@@ -416,7 +416,7 @@ describe('L403 — empreinte et quoting (R18)', () => {
     git(p.repo, 'add', 'yarn.lock');
     git(p.repo, 'commit', '-qm', 'yarn');
     const sha = git(p.repo, 'rev-parse', 'HEAD');
-    const prints = lockfileFingerprint(p.repo, sha)!;
+    const prints = lockfileFingerprint(p.repo, sha, readPorteConfig(join(p.repo, 'cadence.yaml')).gate!.install)!;
     expect(prints.files).toEqual(['yarn.lock']);
     expect(prints.fp).toMatch(/^[0-9a-f]{64}$/);
     const r = await gate(p, sha);

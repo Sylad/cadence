@@ -502,6 +502,37 @@ describe('contrat du lot sans la demande (run.privateContract, L1322)', () => {
     expect(contrat(repo).points[3].citation).toBe(SUIVIE);
   });
 
+  // Défaut 2 (Codex) et ses voisins : une clé laissée vide n'est pas lue comme false.
+  it('défaut 2 : « privateContract: » vide ou « ~ » est refusée avant le worktree, avec et sans lot, et commitée pendant la lecture', () => {
+    for (const vide of ['privateContract:', 'privateContract: ~', 'privateContract: null']) {
+      const repo = depotPrive(`${PORTE}run:\n  ${vide}\n`), lectures: { args: string[]; cwd: string }[] = [];
+      const dit = 'cadence.yaml : run.privateContract : true ou false attendu (reçu « null »)';
+      expect(() => lancer(repo, VRAI.demande, [rien], fauxLecteur([lecture()], lectures as never))).toThrow(dit);
+      expect(() => executerRun({ repo, demande: 'Crée fait.txt', exec: fauxClaude([commite('fait.txt')]), out: () => {}, attendre: null })).toThrow(dit);
+      expect(lectures).toEqual([]);
+      expect(git(repo, 'branch', '--list', 'cadence/*')).toBe('');
+    }
+    const repo = depotPrive(PORTE), avant = lecture(), lit = fauxLecteur([avant]);
+    expect(() => lancer(repo, VRAI.demande, [rien], (a, o) => { regler(repo, `${PORTE}run:\n  privateContract:\n`); return lit(a, o); }))
+      .toThrow('true ou false attendu (reçu « null ») ; cadence.yaml a changé pendant la lecture du contrat, aucune session lancée');
+    expect(fuites(repo)).toEqual([]);
+  });
+
+  it('défaut 2 : la session d\'un run sans lot qui vide la clé n\'est pas intégrée', () => {
+    const repo = depotPrive(), avant = git(repo, 'rev-parse', 'main');
+    const vide = (cwd: string) => { writeFileSync(join(cwd, 'cadence.yaml'), PRIVE.replace('true', '~')); writeFileSync(join(cwd, 'fait.txt'), 'ok'); commiter(cwd, 'config'); };
+    const e = executerRun({ repo, demande: 'Mets la configuration à jour.', exec: fauxClaude([vide, rien]), out: () => {}, attendre: null });
+    expect(e.etat).toBe('porte-rouge');
+    expect(git(repo, 'rev-parse', 'main')).toBe(avant);
+  });
+
+  it('défaut 2 : une clé mal nommée sous run: est refusée avant le worktree, le contrat ne part pas en clair', () => {
+    const repo = depotPrive(`${PORTE}run:\n  privateContracts: true\n`), lectures: { args: string[]; cwd: string }[] = [];
+    expect(() => lancer(repo, VRAI.demande, [rien], fauxLecteur([lecture()], lectures as never))).toThrow('cadence.yaml : run.privateContracts inconnu (attendu : ');
+    expect(lectures).toEqual([]);
+    expect(git(repo, 'branch', '--list', 'cadence/*')).toBe('');
+  });
+
   it('lecture en échec : le contrat réduit (la demande entière en citation) n\'est pas commité non plus', () => {
     const repo = depotPrive();
     const { e, appels } = lancer(repo, VRAI.demande, [travaille([1, 2])], fauxLecteur(['limite']));

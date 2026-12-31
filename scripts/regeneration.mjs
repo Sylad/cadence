@@ -20,6 +20,11 @@ function dossier(v, ou) {
   return d;
 }
 
+/** Une clé sous `run:` qui n'en est pas une lève, avec la liste de celles attendues. */
+function clesConnues(run) {
+  for (const k of Object.keys(run)) if (!CLES_RUN.includes(k)) throw new Error(`run.${k} inconnu (attendu : ${CLES_RUN.join(', ')})`);
+}
+
 /**
  * `valeur` : ce que le YAML donne sous `run:` (undefined ou null quand la clé manque). Rend la liste { command, dir } de `run.regenerate`, vide
  * sans la clé ; une forme mal formée lève une Error dont le message commence par `fichier : ` et nomme la clé fautive.
@@ -28,7 +33,7 @@ export function lireRegeneration(valeur, fichier) {
   if (valeur == null) return [];
   try {
     if (!estObjet(valeur)) throw new Error(`run doit être un objet ${FORME}`);
-    for (const k of Object.keys(valeur)) if (!CLES_RUN.includes(k)) throw new Error(`run.${k} inconnu (attendu : ${CLES_RUN.join(', ')})`);
+    clesConnues(valeur);
     sessionRun(valeur.session);
     unionRun(valeur.union);
     liensRun(valeur.links);
@@ -251,17 +256,20 @@ export function lireBoucle(valeur, fichier) {
   }
 }
 
-// L1322 : le contrat du lot commité sans la demande ni ses citations, pour un dépôt partagé (scripts/contrat-prive.mjs). Défaut false.
+// L1322 : le contrat du lot commité sans la demande ni ses citations, pour un dépôt partagé (scripts/contrat-prive.mjs). Défaut false, sans la clé
+// seulement : une clé laissée vide (null) ne coupe pas la confidentialité en silence, elle est refusée.
 function contratPriveRun(v) {
-  if (v == null) return false;
+  if (v === undefined) return false;
   if (typeof v !== 'boolean') throw new Error(`run.privateContract : true ou false attendu (reçu « ${String(v)} »)`);
   return v;
 }
 
-/** `valeur` : ce que le YAML donne sous `run:`. Rend `run.privateContract` (false sans la clé) ; une forme mal formée lève une Error `fichier : …`. */
+/** `valeur` : ce que le YAML donne sous `run:`. Rend `run.privateContract` (false sans la clé) ; une forme mal formée ou une clé inconnue sous `run:`
+ * (« privateContracts ») lève une Error `fichier : …` : lue avant le contrat, une clé mal nommée ne le laisse pas partir en clair. */
 export function lireContratPrive(valeur, fichier) {
   try {
     if (valeur != null && !estObjet(valeur)) throw new Error(`run doit être un objet ${FORME}`);
+    clesConnues(valeur ?? {});
     return contratPriveRun(valeur?.privateContract);
   } catch (e) {
     throw new Error(`${fichier} : ${e.message}`);

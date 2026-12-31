@@ -337,7 +337,8 @@ run:
 - A run that commits the request back into the contract, even in an earlier commit, ends `contrat-incomplet`. Copied into another file or a
   commit message, it is only named by a `⚠` line before the integration; a paraphrase is not seen.
 - `--demande-humaine` still writes the request in the committed register (`.cadence/demandes/`).
-- A value that is not `true` or `false` is refused by `cadence run` before its worktree and by the validation of `cadence.yaml`.
+- A value that is not `true` or `false`, an empty key included, is refused by `cadence run` before its worktree and by the validation of
+  `cadence.yaml`, as is an unknown key under `run:`.
 
 Relaunch, missing local copy, key set on an already committed contract: [cadence run](v2/2026-11-09-cadence-run.md). Code:
 `scripts/contrat-prive.mjs`; tests: `v2/test/run-contrat-l1254.test.ts`.

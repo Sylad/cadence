@@ -94,7 +94,7 @@ run:
 - **Relance** : le contrat commité est gardé, la demande et les textes viennent de la copie locale. Sans copie valable (autre clone, copie effacée), le contrat est relu et réécrit, ses rendus sont à refaire, et une ligne `⚠` le dit.
 - **Clé posée après coup** : à la relance d'un lot dont le contrat commité porte la demande, il est réécrit sans elle, rendus gardés sauf ceux qui la recopient, à refaire ; l'historique git la garde, une ligne `⚠` le dit. Clé retirée ensuite : un contrat privé le reste, même relu.
 - **Hors de ce réglage** : `--demande-humaine` inscrit toujours la demande au registre commité (`.cadence/demandes/`), et le plan commité garde ses notes.
-- Une autre valeur que `true` ou `false` est refusée avant toute création ; commitée pendant la lecture du contrat, elle est refusée après, et le message donne la commande qui retire le worktree et la branche.
+- Une autre valeur que `true` ou `false`, la clé laissée vide comprise, est refusée avant toute création, comme une clé inconnue sous `run:` (« privateContracts ») ; commitée pendant la lecture du contrat, elle est refusée après, et le message donne la commande qui retire le worktree et la branche.
 
 Une consigne répétée de lot en lot (« lance les tests », « pas de régression ») n'est pas un point de contrat. Elle devient une vérification du projet, une commande de `deliver.verify` ([deliver](../deliver.md)), jouée à chaque livraison. Un point de contrat appartient à son lot.
 

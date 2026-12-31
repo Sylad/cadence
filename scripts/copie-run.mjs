@@ -4,17 +4,18 @@
 // ou un `dist/` absent du worktree. Hors de v2/src : le noyau est à son budget de lignes (v2/budget.json). Sa déclaration est copie-run.d.mts.
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, lstatSync, mkdirSync, realpathSync, statSync, symlinkSync, unlinkSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { gitSpawnSync } from './git-tampon.mjs';
+import { refaireLiensSortants, sort } from './liens-sortants.mjs';
 import { lireLiens } from './regeneration.mjs';
 
-/** Un dossier lié en dur dans le worktree (copié s'il ne peut pas l'être : autre système de fichiers). */
-function lier(d, cible) {
+/** Un dossier `d` (vrai chemin) lié en dur dans le worktree (copié s'il ne peut pas l'être : autre système de fichiers), ses liens sortants refaits (L1239) ;
+ * une dépendance venue d'hors du dépôt est sa propre frontière, comme copyDeps. */
+function lier(depot, d, cible) {
   mkdirSync(dirname(cible), { recursive: true });
   if (spawnSync('cp', ['-al', d, cible]).status !== 0) spawnSync('cp', ['-a', d, cible]);
+  refaireLiensSortants(sort(depot, d) ? d : depot, d, cible);
 }
-
-const sort = (base, p) => { const r = relative(base, p); return r === '..' || r.startsWith(`..${sep}`) || isAbsolute(r); };
 
 /** Les chemins d'une clé : relatifs, sans « .. » ni motif, barre finale retirée ; les autres sont dits (verify --gate refuse la clé entière). */
 function chemins(v, cle, dire) {
@@ -63,6 +64,7 @@ function copierFichiers(repo, wt, noms) {
     const vers = join(parent, nom.split(/[\\/]/).at(-1));
     try { lstatSync(vers); continue; } catch { /* absent : copié */ }
     cpSync(de, vers, { recursive: true, verbatimSymlinks: true });
+    refaireLiensSortants(depot, de, vers);
     copies.push(nom);
   }
   if (copies.length) lignes.unshift(`fichiers ignorés copiés (porte.worktreeFiles) : ${copies.join(', ')}`);
@@ -139,7 +141,7 @@ export function copierDeps(repo, wt, porte, run) {
   for (const n of [...new Set([...trouves, ...declares.filter((x) => !absentes.includes(x))])]) {
     const cible = join(wt, n);
     if (existsSync(cible) || typeof parentDans(wt, n) !== 'string') continue;
-    lier(realpathSync(join(repo, n)), cible);
+    lier(realpathSync(repo), realpathSync(join(repo, n)), cible);
   }
   if (absentes.length) dire(`⚠ porte.worktreeDeps absentes de l'arbre principal ${repo} : ${absentes.join(', ')}`);
   lignes.push(...copierFichiers(repo, wt, chemins(p.worktreeFiles, 'worktreeFiles', dire)));

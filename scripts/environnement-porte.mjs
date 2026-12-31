@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { marquer, verrouChange, verrouDeLInstallation, verrouRefuse } from './verrou-lot.mjs'; // L963 : verrou changé par le lot, npm ci avant la porte ; L1023 : verrou de la copie autre que celui de l'installation
 import { ecartsLockfile, sansSecrets } from './ecarts-lockfile.mjs'; // (a) les écarts entre package-lock.json et node_modules (sortis de ce module par L1105)
 import { gitSpawnSync } from './git-tampon.mjs';
+import { garderLiensVivants } from './liens-sortants.mjs'; // L1239
 
 export { ecartsLockfile };
 
@@ -417,11 +418,12 @@ export const MIS_DE_COTE = '.node_modules.avant-npm-ci';
 /**
  * Npm ci vide node_modules avant d'installer ; en échec (réseau coupé, registre sans jeton, délai), l'arbre du lead resterait
  * sans dépendances. Le node_modules en place est donc mis de côté (renommé dans le même dossier, sans copie), npm ci installe à neuf, puis : réussi,
- * l'ancien est retiré ; en échec, l'installation partielle est retirée et l'ancien remis en place, utilisable comme avant la porte.
+ * l'ancien est retiré ; en échec, l'installation partielle est retirée et l'ancien remis en place, utilisable comme avant la porte. `principal` : le
+ * même dossier dans l'arbre principal, d'où un lien sortant reprend sa cible.
  */
-function aCoteDeLAncien(dossier, f) {
+function aCoteDeLAncien(dossier, f, principal) {
   const nm = join(dossier, 'node_modules'), ancien = join(dossier, MIS_DE_COTE);
-  if (!existsSync(nm)) return sansAncien(nm, f); // un dossier qui résout ses dépendances au-dessus n'a rien à mettre de côté
+  if (!existsSync(nm)) return sansAncien(nm, f, join(principal, 'node_modules')); // un dossier qui résout ses dépendances au-dessus n'a rien à mettre de côté
   try {
     rmSync(ancien, { recursive: true, force: true });
     renameSync(nm, ancien);
@@ -433,8 +435,10 @@ function aCoteDeLAncien(dossier, f) {
     r = f();
     return r;
   } finally {
-    if (r.code === 0) rmSync(ancien, { recursive: true, force: true });
-    else {
+    if (r.code === 0) {
+      garderLiensVivants([ancien, join(principal, 'node_modules')], nm); // L1239 : npm repose un lien file: relatif, mort dans le worktree d'un run
+      rmSync(ancien, { recursive: true, force: true });
+    } else {
       rmSync(nm, { recursive: true, force: true });
       renameSync(ancien, nm);
     }
@@ -442,13 +446,14 @@ function aCoteDeLAncien(dossier, f) {
 }
 
 /** npm ci dans un dossier sans node_modules : en échec, l'installation partielle est retirée (le dossier résout de nouveau au-dessus, comme avant). */
-function sansAncien(nm, f) {
+function sansAncien(nm, f, principal) {
   let r = { code: 1, sortie: 'npm ci interrompu' };
   try {
     r = f();
     return r;
   } finally {
-    if (r.code !== 0) rmSync(nm, { recursive: true, force: true });
+    if (r.code === 0) garderLiensVivants([principal], nm); // L1239
+    else rmSync(nm, { recursive: true, force: true });
   }
 }
 
@@ -496,7 +501,7 @@ export function remettreANiveau(a) {
   const remis = [], lignes = [], dire = (l) => { lignes.push(l); out(l); };
   for (const p of retard) {
     const nom = nomRelatif(racine, p.dossier), debut = Date.now(), jouer = () => lancer(p.dossier, env);
-    const r = aCoteDeLAncien(p.dossier, () => (nodeDAbord ? survivreAuSignal(jouer) : jouer())), ms = Date.now() - debut;
+    const r = aCoteDeLAncien(p.dossier, () => (nodeDAbord ? survivreAuSignal(jouer) : jouer()), dansArbre(racine, arbre, p.dossier)), ms = Date.now() - debut;
     if (r.code !== 0) {
       const cause = causeEchec(p, r, `${nom} (code ${r.code}, ${secondes(ms)}), joué par ${par}`);
       dire(`${qui} : npm ci ${r.interrompu ? 'interrompu' : 'en échec'} dans ${nom} (code ${r.code}, ${secondes(ms)}), son node_modules d'avant remis en place — la porte n'est pas jouée`);

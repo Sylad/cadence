@@ -1,0 +1,136 @@
+// L1239 (arbitrage de L1105) : un lien `file:` qui sort du dépôt pointait dans le vide dans le worktree d'un run (../.cadence-run/<worktree>).
+// Données : l'installation est écrite par le vrai npm du PATH (lockfile, lockfile caché, liens), hors ligne ; le lien interne reprend la forme des
+// espaces de travail du package-lock.json de discotheque (`node_modules/discotheque-backend` → `backend`), le worktree la place de ceux de cadence run.
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { copierDeps } from '../scripts/copie-run.mjs';
+import { ecartsLockfile } from '../scripts/ecarts-lockfile.mjs';
+import { remettreANiveau } from '../scripts/environnement-porte.mjs';
+import { envNpm } from './env-npm.js';
+import { cleanupTempDirs, tempDir } from './helpers.js';
+
+afterEach(cleanupTempDirs);
+
+const ecrire = (d: string, pj: object) => {
+  mkdirSync(d, { recursive: true });
+  writeFileSync(join(d, 'package.json'), JSON.stringify({ version: '1.0.0', ...pj }));
+  writeFileSync(join(d, 'index.js'), `module.exports = ${JSON.stringify(d.split('/').at(-1))};\n`);
+};
+const npm = (d: string, ...a: string[]) => execFileSync('npm', a, { cwd: d, env: envNpm(), encoding: 'utf8', stdio: 'pipe' });
+
+/** <racine>/discotheque (backend en espace de travail, voisin en file:../voisin) installé par npm ; le worktree du run dans <racine>/.cadence-run. */
+function projet(): { repo: string; wt: string; voisin: string } {
+  const racine = realpathSync(tempDir()), repo = join(racine, 'discotheque'), wt = join(racine, '.cadence-run', 'discotheque-x'), voisin = join(racine, 'voisin');
+  ecrire(voisin, { name: 'voisin' });
+  ecrire(join(repo, 'backend'), { name: 'discotheque-backend' });
+  ecrire(repo, { name: 'discotheque', workspaces: ['backend'], dependencies: { voisin: 'file:../voisin' } });
+  npm(repo, 'install', '--offline', '--no-audit', '--no-fund');
+  ecrire(join(wt, 'backend'), { name: 'discotheque-backend' });
+  for (const f of ['package.json', 'package-lock.json']) cpSync(join(repo, f), join(wt, f));
+  return { repo, wt, voisin };
+}
+const charge = (d: string, nom: string) => execFileSync(process.execPath, ['-p', `require('${nom}')`], { cwd: d, encoding: 'utf8' }).trim();
+
+describe('L1239 : un lien file: qui sort du dépôt est vivant dans le worktree du run', { timeout: 60_000 }, () => {
+  it('refait vers sa cible vivante, chargé par Node ; le lien de l\'arbre principal n\'est pas changé', () => {
+    const { repo, wt, voisin } = projet(), avant = readlinkSync(join(repo, 'node_modules', 'voisin'));
+    copierDeps(repo, wt);
+    expect(realpathSync(join(wt, 'node_modules', 'voisin'))).toBe(voisin);
+    expect(charge(wt, 'voisin')).toBe('voisin');
+    expect(readlinkSync(join(repo, 'node_modules', 'voisin'))).toBe(avant);
+  });
+
+  it('un lien interne (espace de travail) mène au backend du worktree, pas à celui de l\'arbre principal ; un lien mort reste tel quel', () => {
+    const { repo, wt } = projet();
+    symlinkSync('../../disparu', join(repo, 'node_modules', 'mort'));
+    copierDeps(repo, wt);
+    expect(realpathSync(join(wt, 'node_modules', 'discotheque-backend'))).toBe(join(wt, 'backend'));
+    expect(readlinkSync(join(wt, 'node_modules', 'mort'))).toBe('../../disparu');
+  });
+
+  it('une dépendance déclarée qui est un lien vers un dossier hors du dépôt : ses liens internes restent dans la copie, ses sortants sont refaits', () => {
+    const { repo, wt, voisin } = projet(), magasin = join(voisin, '..', 'magasin');
+    ecrire(join(magasin, 'a'), { name: 'a' });
+    symlinkSync('a', join(magasin, 'b'));
+    symlinkSync('../voisin', join(magasin, 'v'));
+    symlinkSync(magasin, join(repo, 'vendor'));
+    copierDeps(repo, wt, { worktreeDeps: ['vendor'] });
+    expect(realpathSync(join(wt, 'vendor', 'b'))).toBe(join(wt, 'vendor', 'a'));
+    expect(realpathSync(join(wt, 'vendor', 'v'))).toBe(voisin);
+  });
+
+  it('porte.worktreeFiles : un lien sortant d\'un dossier copié est refait aussi', () => {
+    const { repo, wt, voisin } = projet();
+    mkdirSync(join(repo, 'frontend', 'dist'), { recursive: true });
+    symlinkSync('../../../voisin', join(repo, 'frontend', 'dist', 'v'));
+    copierDeps(repo, wt, { worktreeFiles: ['frontend/dist'] });
+    expect(realpathSync(join(wt, 'frontend', 'dist', 'v'))).toBe(voisin);
+  });
+});
+
+describe('L1239 : la vérification de l\'environnement du run accepte ce lien, et npm ci ne le recasse pas', { timeout: 60_000 }, () => {
+  it('worktree à jour : aucun écart, npm ci n\'est pas joué', () => {
+    const { repo, wt } = projet();
+    copierDeps(repo, wt);
+    expect(ecartsLockfile(wt)).toEqual([]);
+    const r = remettreANiveau({ qui: 'test', racine: wt, arbre: repo, node: null, lancer: () => { throw new Error('npm ci joué'); } });
+    expect(r).toMatchObject({ problemes: [], remis: [] });
+  });
+
+  it('un écart vrai fait jouer le vrai npm ci, qui repose le lien relatif : il reprend sa cible vivante, l\'environnement est à jour', () => {
+    const { repo, wt, voisin } = projet();
+    copierDeps(repo, wt);
+    ecrire(join(wt, 'neuf'), { name: 'neuf' });
+    writeFileSync(join(wt, 'package.json'), readFileSync(join(wt, 'package.json'), 'utf8').replace('"file:../voisin"', '"file:../voisin","neuf":"file:./neuf"'));
+    // le verrou que la session aurait écrit : celui de npm, sans toucher node_modules
+    npm(wt, 'install', '--package-lock-only', '--offline', '--no-audit', '--no-fund');
+    const r = remettreANiveau({ qui: 'test', racine: wt, arbre: repo, env: envNpm(), node: null });
+    expect(r.remis.map((m) => m.dossier)).toEqual([wt]);
+    expect(lstatSync(join(wt, 'node_modules', 'neuf')).isSymbolicLink()).toBe(true);
+    expect(realpathSync(join(wt, 'node_modules', 'voisin'))).toBe(voisin);
+    expect(r.problemes).toEqual([]);
+  });
+
+  // Trouvé par la relecture : la session joue elle-même npm ci, son node_modules ne porte plus la cible vivante.
+  it('npm ci joué par la session : le contrôle reprend la cible vivante dans l\'arbre principal', () => {
+    const { repo, wt, voisin } = projet();
+    copierDeps(repo, wt);
+    npm(wt, 'ci', '--offline', '--no-audit', '--no-fund');
+    expect(existsSync(join(wt, 'node_modules', 'voisin'))).toBe(false);
+    const r = remettreANiveau({ qui: 'test', racine: wt, arbre: repo, env: envNpm(), node: null });
+    expect(r.problemes).toEqual([]);
+    expect(realpathSync(join(wt, 'node_modules', 'voisin'))).toBe(voisin);
+  });
+
+  it('node_modules retiré par la session, un autre au-dessus en retard : npm ci joue sans ancien, la cible vient de l\'arbre principal', () => {
+    const { repo, wt, voisin } = projet();
+    ecrire(join(wt, '..', 'node_modules', 'voisin'), { name: 'voisin', version: '0.9.0' }); // ce que Node trouve depuis le worktree sans node_modules
+    const r = remettreANiveau({ qui: 'test', racine: wt, arbre: repo, env: envNpm(), node: null });
+    expect(r.remis).toHaveLength(1);
+    expect(r.problemes).toEqual([]);
+    expect(realpathSync(join(wt, 'node_modules', 'voisin'))).toBe(voisin);
+  });
+
+  it('la session passe la dépendance à un autre voisin : le vrai npm ci joue, le lien ne garde pas le premier voisin, et l\'écart est dit', () => {
+    const { repo, wt, voisin } = projet();
+    copierDeps(repo, wt);
+    for (const f of ['package.json', 'package-lock.json']) writeFileSync(join(wt, f), readFileSync(join(wt, f), 'utf8').replaceAll('../voisin', '../voisin2'));
+    ecrire(`${voisin}2`, { name: 'voisin' });
+    expect(ecartsLockfile(wt)).toEqual(['voisin lien vers ../voisin installé, vers ../voisin2 au lockfile']);
+    const r = remettreANiveau({ qui: 'test', racine: wt, arbre: repo, env: envNpm(), node: null });
+    expect(r.remis).toHaveLength(1);
+    expect(existsSync(join(wt, 'node_modules', 'voisin'))).toBe(false);
+    expect(ecartsLockfile(wt)).toEqual(['voisin absent (lien vers ../voisin2 au lockfile)']);
+  });
+
+  it('un lien vers un autre dossier que celui du verrou reste un écart quand la cible du verrou existe ; un lien mort aussi', () => {
+    const { repo } = projet(), nm = join(repo, 'node_modules');
+    execFileSync('ln', ['-sfn', '../backend', join(nm, 'voisin')]);
+    expect(ecartsLockfile(repo)).toEqual(['voisin lien vers backend installé, vers ../voisin au lockfile']);
+    execFileSync('ln', ['-sfn', '../../disparu', join(nm, 'voisin')]);
+    expect(existsSync(join(nm, 'voisin'))).toBe(false);
+    expect(ecartsLockfile(repo)).toEqual(['voisin absent (lien vers ../voisin au lockfile)']);
+  });
+});

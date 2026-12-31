@@ -2,8 +2,8 @@
 // lancement, reprise et porte d'un cadence run). Sorti de environnement-porte.mjs par L1105 (borne de lignes), qui y ajoute ce que les versions seules
 // ne voient pas : un paquet que le verrou a retiré, un paquet au même numéro venu d'une autre archive. JavaScript sans dépendance ; sa déclaration
 // est ecarts-lockfile.d.mts.
-import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { existsSync, lstatSync, readFileSync, realpathSync, readlinkSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 const lireJson = (f) => {
   try {
@@ -151,7 +151,10 @@ function installeDirect(dossier, nom, caches) {
 function paquetLu(dossier, d, nom, pj, caches) {
   if (!pj) return { version: undefined, illisible: true };
   const nm = join(d, 'node_modules'), reel = cibleDuLien(join(nm, nom), d);
-  if (reel) return { version: pj.version, link: true, reel, resolved: relative(reelDe(dossier) ?? dossier, reel).split(sep).join('/') };
+  if (reel) {
+    const resolved = relative(reelDe(dossier) ?? dossier, reel).split(sep).join('/');
+    return { version: pj.version, link: true, reel, absolu: isAbsolute(readlinkSync(join(nm, nom))), resolved };
+  }
   if (!caches.has(nm)) caches.set(nm, lireJson(join(nm, '.package-lock.json'))?.packages ?? {});
   const lu = caches.get(nm)[`node_modules/${nom}`];
   return lu && lu.version === pj.version ? { version: pj.version, integrity: lu.integrity, resolved: lu.resolved } : { version: pj.version };
@@ -164,9 +167,14 @@ function ecart(cle, voulu, installe) {
   return installe.illisible ? null : ecartInstalle(nomDe(cle), voulu, installe);
 }
 
+/** Le vrai chemin `reel` finit comme la cible `voulu` du verrou, ses `../` de tête ôtés (`../voisin` : `…/voisin`). */
+const memeFin = (reel, voulu) => { const fin = voulu.replace(/^(\.\.?\/)+/, ''); return /[^./]/.test(fin) && reel.split(sep).join('/').endsWith(`/${fin}`); };
+
 /**
  * Revue r2 : l'écart d'un paquet du lockfile à ce que Node trouve sur le disque (`installe`, rendu par installeDirect), lien compris : un lien du
- * verrou absent, remplacé par un vrai dossier, ou vers un autre dossier que le sien (`resolved`, relatif au dossier du verrou).
+ * verrou absent, remplacé par un vrai dossier, ou vers un autre dossier que le sien (`resolved`, relatif au dossier du verrou). L1239 : une cible du
+ * verrou qui n'existe pas depuis ce dossier (`../voisin`, lu dans le worktree d'un run) ne contredit pas un lien absolu vivant de même fin de
+ * chemin (`…/voisin`), posé par cadence (liens-sortants.mjs ; npm les écrit relatifs) : npm ci le ferait mort. Une autre cible reste un écart.
  */
 function ecartDisque(dossier, cle, voulu, installe) {
   if (!voulu.link) return ecart(cle, voulu, installe);
@@ -175,7 +183,9 @@ function ecartDisque(dossier, cle, voulu, installe) {
   if (installe.illisible) return null;
   if (!installe.link) return `${nom} ${installe.version ?? '?'} installé, lien vers ${cible} au lockfile`;
   if (!voulu.resolved) return null;
-  return installe.reel === reelDe(resolve(dossier, voulu.resolved)) ? null : `${nom} lien vers ${installe.resolved} installé, vers ${cible} au lockfile`;
+  const attendu = reelDe(resolve(dossier, voulu.resolved));
+  if (installe.reel === attendu || (!attendu && installe.absolu && memeFin(installe.reel, voulu.resolved))) return null;
+  return `${nom} lien vers ${installe.resolved} installé, vers ${cible} au lockfile`;
 }
 
 /** L'écart d'un paquet installé (lien compris, revue L1105) au paquet du lockfile `voulu`, qui n'est pas un lien ; null s'il n'y en a pas. */

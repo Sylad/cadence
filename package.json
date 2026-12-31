@@ -151,6 +151,8 @@
     "scripts/environnement-banc.d.mts",
     "scripts/copie-run.mjs",
     "scripts/copie-run.d.mts",
+    "scripts/liens-sortants.mjs",
+    "scripts/liens-sortants.d.mts",
     "scripts/ecriture.mjs",
     "scripts/ecriture.d.mts",
     "scripts/lot-de-config.mjs",

@@ -9154,9 +9154,12 @@ lots:
       - { date: 2026-12-31, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1342.md" }
   - id: L1358
     title: "Un lot entré puis entièrement annulé (remis à faire) ne bloque plus la mise en service des lots qui le suivent (I25, vécu L1290 : 21 h, 16 lots)"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-31
+    review: { date: 2026-12-31, verdict: "conforme : revue auto 1a9e469a8561821cc90f3ab0d877ea1217a3976a (.cadence/revues/cadence-L1358.md), reporté sur main 07c560fbb", commit: 07c560fbb183b935976f5e326b580fe613080c4c, time: "17:38", instant: "2026-12-31T16:38:59.294Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1359
     title: "Lot à part de l'arbitrage de L1355 (.cadence/revues/cadence-L1355.md) : reprendre les 2 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
     status: todo

@@ -1,5 +1,4 @@
 # Connaissances du projet
-- Le banc écarte les sorties invalidées par `temoinsEnDefaut` dans `v2/src/sequence/verdict.ts:95`, même si leur verdict individuel est « oui » ou « non ». (L1125, 2026-12-30)
 - `vitest related --run` qui ne reçoit que des pages (.md, .yaml) sort en code 0 avec « No test files found », et `jouer` (scripts/porte-rapide.mjs:287-290) rejoue alors toute la suite. (L1244, 2026-12-30)
 - Le test de publication L626 ne parcourt que les fichiers Markdown directement sous docs/, sans descendre dans docs/mesures/. (L1130, 2026-12-30)
 - `tryRemote` conserve les lignes des étapes jusqu’au verdict pour pouvoir les abandonner si la connexion tombe. (L1127, 2026-12-30)
@@ -42,3 +41,4 @@
 - `clos` conserve l’ancien `etat` du run. Chaque lecteur doit vérifier la clôture avant de proposer une reprise. (L1138, 2026-12-31)
 - la garde L1215 parcourt tous les scripts, même lorsqu’un appel Git ne peut produire que quelques lignes. (L1307, 2026-12-31)
 - `rev-list --cherry-pick` saute aussi les commits déjà reportés puis annulés par revert. (L1325, 2026-12-31)
+- npm 10 et 11 inscrivent `optional` sur la cible du lien `file:`, tandis que `devOptional` peut désigner une dépendance de développement obligatoire. (L1200, 2026-12-31)

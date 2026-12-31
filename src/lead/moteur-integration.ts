@@ -113,7 +113,7 @@ function oubliee(p: SuiviIntegrations, l: Lance): boolean {
   const rendu = l.revue!.verdict;
   for (const k of ['revue', 'attendEvals', 'attentePorte'] as const) delete l[k];
   ecrireEtat(p.home, p.etat);
-  p.lignes.push(`revue de ${cleLot(l.projet, l.lot)} refaite depuis son verdict « ${rendu} » (${ecart}) : rien n'est fait sur ce verdict, relue au passage qui suit`);
+  p.lignes.push(`revue de ${cleLot(l.projet, l.lot)} refaite depuis son verdict « ${rendu} » (${ecart.dit}) : rien n'est fait sur ce verdict, relue au passage qui suit`);
   return true;
 }
 

@@ -94,8 +94,19 @@ function runDe(depot: string, commits: Record<string, string>[]): string {
   return commits.map((c, i) => commitSur(wt, c, `feat(L1): commit ${i + 1}`)).at(-1)!;
 }
 
+/**
+ * L1325 : le fichier de la revue rendue, tel que la session le laisse (en-tête de moteur-revues.ts `revoir`, dernière ligne VERDICT) : le moteur relit
+ * ce fichier avant d'agir sur le verdict noté dans l'état, un verdict sans fichier est inconnu.
+ */
+function revueAuFichier(depot: string, sha: string, verdict: string): void {
+  const fichier = fichierRevue(depot, 'L1');
+  mkdirSync(join(fichier, '..'), { recursive: true });
+  writeFileSync(fichier, `projet: alpha\nlot: L1\nsha: ${sha}\npasse: 1\ndate: 2026-12-12 11:05\n---\n\nVERDICT: ${verdict}\n`);
+}
+
 /** Le lancement fini du lot dont la revue jetable a rendu `verdict` au sha `sha` (journalisée comme le fait moteur-revues.ts). */
 function lanceRevu(depot: string, sha: string, verdict: string): Lance {
+  revueAuFichier(depot, sha, verdict);
   journaliser(home, { a: plus(6).toISOString(), type: 'revue', projet: 'alpha', lot: 'L1', cause: verdict, fichier: fichierRevue(depot, 'L1') });
   return { projet: 'alpha', lot: 'L1', machine: 'm1', a: T0.toISOString(), run: 'r-alpha', fini: plus(5).toISOString(), depot,
     revue: { a: plus(5).toISOString(), fichier: fichierRevue(depot, 'L1'), sha, pid: 1, verdict, fin: plus(6).toISOString() } };
@@ -193,6 +204,7 @@ describe('L1104 — revue non conforme : code reporté, correction en tête du m
       journaliser(home, { a: new Date(2026, 11, 12, h, h === 23 ? 50 : 0).toISOString(), type: 'revue', projet: 'alpha', lot: 'L1', cause: 'non conforme', fichier: 'f' });
     }
     const sha = brancheDuRun(depot, 'x.test.ts', 'vert\n');
+    revueAuFichier(depot, sha, 'non conforme');
     etat([{ projet: 'alpha', lot: 'L1', machine: 'm1', a: T0.toISOString(), run: 'r-alpha', fini: fin.toISOString(), depot,
       revue: { a: fin.toISOString(), fichier: fichierRevue(depot, 'L1'), sha, pid: 1, verdict: 'non conforme', fin: fin.toISOString() } }]);
     const l = passage(p, '2026-12-13', { env: env(), now: apres, horloge: () => apres, home, lancerRevue: () => ({ pid: 1 }), cli });

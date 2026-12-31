@@ -54,7 +54,7 @@ export function correctionEnAttente(etat: EtatMoteur, l: Lance): boolean {
  * La première correction en attente que la machine `m` peut lancer maintenant (elle déclare `corriger`, le projet peut s'y lancer — `moteur.affinite` —,
  * le dépôt du lot est libre et sous son plafond de runs (L1096), aucun run du lot n'est en cours ailleurs, aucun run du dépôt ne touche ses fichiers
  * déclarés ni ne prend sa ressource et aucun autre lot ne tient sa ressource (L1211, `pasACote`), pas refusée à ce passage), ou null. Le plan est relu : un lot clos au plan depuis la revue n'est plus corrigé.
- * L1325 : le fichier de revue aussi (`revueRefaite`) : refaite depuis, la correction est retirée, SUITE au lead (le code non conforme est peut-être déjà reporté).
+ * L1325 : le fichier de revue aussi (`revueDefaite`).
  */
 export function correctionEnTete(p: PassageCorrections, m: MachineMoteur): Correction | null {
   if (!m.corriger) return null;
@@ -87,13 +87,7 @@ function correctionDe(p: PassageCorrections, de: Lance): Correction | null {
     p.lignes.push(`correction de ${cle} retirée : ${de.lot} ${statut} au plan`);
     return null;
   }
-  // L1325 : la revue a pu être refaite depuis sa mise en tête (mur de quota, dépôt tenu) : relue juste avant de lancer, jamais corrigée sur un verdict défait
-  const ecart = revueRefaite(de);
-  if (ecart) {
-    const code = de.correction!.refaire ? 'code non reporté' : 'code déjà reporté sur la branche courante';
-    auLead(p, de, `revue refaite depuis son verdict « ${de.revue!.verdict} » (${ecart}) : correction retirée, ${code}`);
-    return null;
-  }
+  if (revueDefaite(p, de, cle)) return null;
   // une sous-tâche (`L12/t3`) touche les fichiers et prend les ressources de son lot
   const pas = pasACote(p, de.projet, dir, plan, plan.lots().find((l) => l.id === de.lot.split('/')[0]));
   if (pas) {
@@ -102,6 +96,22 @@ function correctionDe(p: PassageCorrections, de: Lance): Correction | null {
   }
   const c = de.correction!;
   return { de, revue: c.fichier, mode: c.refaire ? 'refaire' : 'reporte', next: { project: de.projet, lot: de.lot, title: `correction n° ${c.n} (revue ${c.fichier})`, kind: 'neuf', dir } };
+}
+
+/**
+ * L1325 : la revue a pu être refaite depuis la mise en tête de la correction (mur de quota, dépôt tenu) : son fichier est relu juste avant de lancer
+ * (`revueRefaite`), jamais de correction sur un verdict défait. Encore en cours : la correction attend son verdict (raison valable), comme
+ * l'intégration ; autre écart : correction retirée, SUITE au lead (le code non conforme est peut-être déjà reporté). Rend vrai quand elle ne part pas.
+ */
+function revueDefaite(p: PassageCorrections, de: Lance, cle: string): boolean {
+  const ecart = revueRefaite(de);
+  if (!ecart) return false;
+  if (ecart.enCours) p.attend.set(cle, ecart.dit);
+  else {
+    const code = de.correction!.refaire ? 'code non reporté' : 'code déjà reporté sur la branche courante';
+    auLead(p, de, `revue refaite depuis son verdict « ${de.revue!.verdict} » (${ecart.dit}) : correction retirée, ${code}`);
+  }
+  return true;
 }
 
 /**

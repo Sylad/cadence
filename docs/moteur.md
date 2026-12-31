@@ -184,8 +184,9 @@ A review in progress for a lot holds a lock (`<…>.verrou`): no pass starts ano
 the same sha with a decided verdict is not run again, the pass hands its verdict back, even with no review place left or during a
 [quota wall](#quota-wall-l1250-issue-95) (it costs no session, L1325). A verdict handed back is not trusted later: the pass reads the
 file again just before it acts on it (integration, launch of the correction), since a wall can hold for days between the two. A review in
-progress (lock), or a file rewritten since (no header, another lot, another sha, another last `VERDICT` line or none) undoes the verdict;
-a missing file does not. Before integration nothing is done on it and the next pass reads the file as for a lot never reviewed:
+progress (lock), a file removed (the verdict is unknown) or rewritten since (no header, another lot, another sha, a last `VERDICT` line of
+another class — `conforme`, `non conforme`, undecided — or none) undoes the verdict; the same class at the same sha keeps it, whatever
+follows on the line (`non conforme (second avis)`). Before integration nothing is done on it and the next pass reads the file as for a lot never reviewed:
 `revue de alpha:L12 refaite depuis son verdict « conforme » (le fichier dit « non conforme ») : rien n'est fait sur ce verdict, relue au passage qui suit`.
 The file always
 ends with a `VERDICT: conforme | non conforme | indécis` line, the one `cadence run` reads for its escalation; while the second opinion runs, the first
@@ -253,8 +254,10 @@ exists after it went to the head (a doubtful launch never seen is withdrawn and 
 The engine stops at the **3rd non-compliant review of the day** for the lot (`revue` events of the journal on the review's local day), or when no machine declares
 `corriger`: the code is still carried over, and `SUITE alpha:L12 au lead : 3e non conforme du jour : plus de correction automatique ; …`.
 A correction refused twice is SUITE to the lead too; a lot made `done` or `dropped` in the plan before its correction leaves is withdrawn
-(`correction de alpha:L12 retirée : …`); a review done again since the correction went to the head (same reading of the file as before an
-integration, L1325) withdraws it too and goes to the lead, the non-compliant code being already on the branch:
+(`correction de alpha:L12 retirée : …`). The review file is read again before the correction is launched (same reading as before an
+integration, L1325): while a review of the lot is in progress the correction waits (`en attente : alpha:L12 correction en attente (revue en
+cours, pid 4242)`); a review still `non conforme` at the same sha lets it go, with that file; any other change withdraws it and goes to the
+lead, the non-compliant code being already on the branch:
 `SUITE alpha:L12 au lead : revue refaite depuis son verdict « non conforme » (le fichier dit « conforme ») : correction retirée, code déjà reporté sur la branche courante`
 (or `code non reporté`). A non-compliant review handed back more than 12 hours ago (an engine state from before L1104, an engine stopped that long) is left to the lead.
 

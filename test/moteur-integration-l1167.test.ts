@@ -72,7 +72,7 @@ function brancheDuRun(depot: string, nom: string, contenu: string): string {
 function revueRendue(depot: string, sha: string, verdict: string, lot = 'L1'): void {
   ecrireEtat(home, { lances: [{ projet: 'alpha', lot, machine: 'm1', a: T0.toISOString(), run: 'r-alpha', fini: plus(5).toISOString(), depot,
     revue: { a: plus(5).toISOString(), fichier: fichierRevue(depot, lot), sha, pid: 1, verdict, fin: plus(6).toISOString() } }],
-  refus: {}, trous: {}, questions: [], oublies: [], runsIgnores: [] });
+  refus: {}, trous: {}, questions: [], oublies: [], runsIgnores: [] }); revueAuFichier(depot, lot, sha, verdict);
 }
 
 const passe = (p: string, o: { cli?: Cli; horloge?: Date; lancerRevue?: LancerRevue } = {}): string[] =>
@@ -538,7 +538,7 @@ describe('L1112 — le moteur attend le gel d\'une release avant d\'intégrer', 
       g(wt, 'commit', '-qm', `feat(${nom}): x`);
       return g(wt, 'rev-parse', 'HEAD');
     };
-    const lance = (lot: string, sha: string) => ({ projet: 'alpha', lot, machine: 'm1', a: T0.toISOString(), run: `r-${lot}`, fini: plus(5).toISOString(), depot,
+    const lance = (lot: string, sha: string) => (revueAuFichier(depot, lot, sha, 'conforme'), { projet: 'alpha', lot, machine: 'm1', a: T0.toISOString(), run: `r-${lot}`, fini: plus(5).toISOString(), depot,
       revue: { a: plus(5).toISOString(), fichier: fichierRevue(depot, lot), sha, pid: 1, verdict: 'conforme', fin: plus(6).toISOString() } });
     ecrireEtat(home, { lances: [lance('L1', branche('L1', 'a.test.ts')), lance('L2', branche('L2', 'b.test.ts'))],
       refus: {}, trous: {}, questions: [], oublies: [], runsIgnores: [] });
@@ -841,19 +841,69 @@ describe('L1325 — un verdict déjà écrit est rendu et intégré sans place d
     expect(readFileSync(meme.corrige, 'utf8').trim()).toBe('VERDICT: non conforme');
   });
 
-  it('revueRefaite : liste fermée de ce qui défait un verdict rendu (verrou, en-tête, lot, sha, ligne VERDICT) ; fichier absent ou identique : le verdict tient', () => {
+  // Relecture du lot (sous-agent, 31-12) : trois écarts de la relecture du fichier, chacun rejoué ici sur le scénario de sa preuve.
+  it('relecture 1 — correction en attente, revue refaite encore en cours (verrou) : la correction attend son verdict, sans SUITE ; rendue « non conforme » : elle part', async () => {
+    const { p, depot, sha, corrige } = await aCorriger();
+    const verrou = verrouDe(ecrite(depot, sha, ''));
+    expect(takeLock(verrou, { pid: process.pid, wave: 'revue L1', started: plus(9).toISOString() }).ok).toBe(true);
+    finDuMur(p);
+    const l = passe(p, { lancerRevue: jamais });
+    expect(l.filter((x) => /^(SUITE|correction) /.test(x)), l.join('\n')).toEqual([]);
+    expect(l.join('\n')).toContain(`en attente : alpha:L1 correction en attente (revue en cours, pid ${process.pid})`);
+    expect([existsSync(corrige), lireEtat(home).lances[0]!.correction!.cause]).toEqual([false, undefined]);
+    ecrite(depot, sha, 'VERDICT: non conforme');
+    releaseLock(verrou, process.pid);
+    const lance = passe(p, { lancerRevue: jamais });
+    expect(lance.filter((x) => /^(SUITE|correction) /.test(x)).map((x) => x.split(' ·')[0]), lance.join('\n')).toEqual(['correction alpha:L1 sur m1']);
+    expect(readFileSync(corrige, 'utf8').trim()).toBe('VERDICT: non conforme');
+  });
+
+  it('relecture 2 — revue refaite au même sha, toujours non conforme, autre fin de ligne (« (second avis) », le texte de secondAvis) : la correction part, sur la revue refaite', async () => {
+    const { p, depot, sha, corrige } = await aCorriger();
+    ecrite(depot, sha, 'VERDICT: non conforme (second avis)');
+    finDuMur(p);
+    const l = passe(p, { lancerRevue: jamais });
+    expect(l.filter((x) => /^(SUITE|correction) /.test(x)).map((x) => x.split(' ·')[0]), l.join('\n')).toEqual(['correction alpha:L1 sur m1']);
+    expect(readFileSync(corrige, 'utf8').trim()).toBe('VERDICT: non conforme (second avis)');
+  });
+
+  it('relecture 3 — fichier de revue retiré pendant l\'attente des évals : verdict inconnu, ni éval ni raf done au retour du quota, une revue est relancée', async () => {
+    const { p, depot, bouchon } = await avecEvals();
+    mur(p, MUR);
+    expect(gestes(passe(p, { lancerRevue: jamais, cli: bouchon(3) }))).toEqual(['REVUE alpha:L1', ATTENTE]);
+    rmSync(fichierRevue(depot, 'L1'));
+    mur(p, null);
+    const joues: string[] = [];
+    const l = passe(p, { lancerRevue: jamais, cli: espion(joues, bouchon(0)) });
+    expect(l, l.join('\n')).toContain(refaite('le fichier de revue n\'existe plus'));
+    expect([joues, gestes(l), statut(depot)]).toEqual([[], [], 'todo']);
+    sansVerdictNote();
+    const relance = passe(p, { cli: espion(joues, bouchon(0)) });
+    expect(relance.filter((x) => x.startsWith('revue lancée alpha:L1')), relance.join('\n')).toHaveLength(1);
+    expect([joues, statut(depot)]).toEqual([[], 'todo']);
+  });
+
+  it('revueRefaite : liste fermée de ce qui défait un verdict rendu (verrou, fichier, en-tête, lot, sha, classe de la ligne VERDICT) ; même classe au même sha : le verdict tient', () => {
     const fichier = join(tempDir(), 'alpha-L1.md');
     const sha = 'a'.repeat(40);
     const ecrit = (corps: string, o: { lot?: string; sha?: string } = {}): void =>
       writeFileSync(fichier, `projet: alpha\nlot: ${o.lot ?? 'L1'}\nref: big-blue/L1\nsha: ${o.sha ?? sha}\ndate: 2026-12-30 20:03\ndurée: 565 s\nrc: 0\n---\n${corps}\n`);
     /** Ce qui sépare un verdict `rendu` du fichier tel qu'il est, null quand le verdict tient. */
-    const ecart = (rendu = 'conforme', revue: object = {}): string | null => revueRefaite({ projet: 'alpha', lot: 'L1', machine: 'm1', a: T0.toISOString(),
-      fini: plus(5).toISOString(), revue: { a: plus(5).toISOString(), fichier, sha, verdict: rendu, ...revue } });
-    expect(ecart()).toBeNull(); // fichier absent : personne n'a refait la revue
+    const ecart = (rendu = 'conforme', revue: object = {}): string | null => {
+      const r = revueRefaite({ projet: 'alpha', lot: 'L1', machine: 'm1', a: T0.toISOString(),
+        fini: plus(5).toISOString(), revue: { a: plus(5).toISOString(), fichier, sha, verdict: rendu, ...revue } });
+      return r && `${r.dit}${r.enCours ? ' [en cours]' : ''}`;
+    };
+    expect(ecart()).toBe('le fichier de revue n\'existe plus'); // sans fichier, le verdict est inconnu
     ecrit('VERDICT: conforme');
     expect([ecart(), ecart('non conforme')]).toEqual([null, 'le fichier dit « conforme »']);
+    // la classe (conforme, non conforme, non tranché : scripts/revue-cle.mjs), pas le texte : une fin de ligne ajoutée ne défait rien
     ecrit('**VERDICT: non conforme** (second avis)');
-    expect([ecart('non conforme (second avis)'), ecart()]).toEqual([null, 'le fichier dit « non conforme (second avis) »']);
+    expect([ecart('non conforme'), ecart('non conforme (second avis)'), ecart()]).toEqual([null, null, 'le fichier dit « non conforme (second avis) »']);
+    ecrit('VERDICT: conforme après 1 correction');
+    expect([ecart(), ecart('non conforme')]).toEqual([null, 'le fichier dit « conforme après 1 correction »']);
+    ecrit('VERDICT: indécis');
+    expect([ecart(), ecart('non conforme')]).toEqual(['le fichier dit « indécis »', 'le fichier dit « indécis »']);
     ecrit('rapport coupé');
     expect(ecart()).toBe('le fichier n\'a pas de ligne VERDICT');
     ecrit('VERDICT: conforme', { sha: 'b'.repeat(40) });
@@ -864,7 +914,7 @@ describe('L1325 — un verdict déjà écrit est rendu et intégré sans place d
     expect(ecart()).toBe('le fichier n\'a plus d\'en-tête');
     ecrit('VERDICT: conforme');
     expect(takeLock(verrouDe(fichier), { pid: process.pid, wave: 'revue L1', started: T0.toISOString() }).ok).toBe(true);
-    expect(ecart()).toBe(`revue en cours, pid ${process.pid}`);
+    expect(ecart()).toBe(`revue en cours, pid ${process.pid} [en cours]`);
     releaseLock(verrouDe(fichier), process.pid);
     expect(ecart()).toBeNull();
     // une revue sans verdict rendu, ou rendue sans sha (pas de revue : déjà intégré) n'a rien à défaire
@@ -872,3 +922,13 @@ describe('L1325 — un verdict déjà écrit est rendu et intégré sans place d
     expect([ecart('conforme', { verdict: undefined }), ecart('conforme', { sha: undefined })]).toEqual([null, null]);
   });
 });
+
+/**
+ * L1325 : le fichier de la revue rendue, tel que la session le laisse (en-tête de moteur-revues.ts `revoir`, dernière ligne VERDICT) : le moteur relit
+ * ce fichier avant d'agir sur le verdict noté dans l'état, un verdict sans fichier est inconnu. Déclarée en fin de fichier (fonction hissée).
+ */
+function revueAuFichier(depot: string, lot: string, sha: string, verdict: string): void {
+  const fichier = fichierRevue(depot, lot);
+  mkdirSync(join(fichier, '..'), { recursive: true });
+  writeFileSync(fichier, `projet: alpha\nlot: ${lot}\nsha: ${sha}\npasse: 1\ndate: 2026-12-12 11:05\n---\n\nVERDICT: ${verdict}\n`);
+}

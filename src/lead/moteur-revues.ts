@@ -103,24 +103,27 @@ function sansRevue(depot: string, l: Lance, branche: string, sha: string | null)
   return tryGit(depot, ['merge-base', '--is-ancestor', sha, 'HEAD']) !== null ? 'déjà intégré' : null;
 }
 
+/** La classe d'un verdict, liste fermée (scripts/revue-cle.mjs) : une fin de ligne ajoutée (« (second avis) ») ne la change pas. */
+const classe = (v: string): 'conforme' | 'non conforme' | 'non tranché' => (conforme(v) ? 'conforme' : nonConforme(v) ? 'non conforme' : 'non tranché');
+
 /**
  * L1325 (revue du 31-12) : relecture du fichier de revue juste avant d'agir sur le verdict rendu de `l` (intégration, lancement de la correction) :
  * entre le rendu et l'action, un mur de quota peut tenir des jours et la revue être refaite à la main. Rend ce qui sépare le verdict rendu du
- * fichier tel qu'il est, null s'il tient. Liste fermée : verrou d'une revue en cours, en-tête, lot, sha, dernière ligne VERDICT.
+ * fichier tel qu'il est (`dit` ; `enCours` : une revue tient le verrou, son verdict vient), null s'il tient. Liste fermée : verrou, fichier, en-tête,
+ * lot, sha, classe de la dernière ligne VERDICT. Sans fichier, le verdict est inconnu : il ne tient pas.
  */
-export function revueRefaite(l: Lance): string | null {
+export function revueRefaite(l: Lance): { dit: string; enCours?: true } | null {
   const r = l.revue;
   if (!r?.verdict || !r.sha) return null;
   const tenu = activeLock(verrouDe(r.fichier));
-  if (tenu) return `revue en cours, pid ${tenu.pid}`;
-  // fichier absent : personne n'a refait la revue, le verdict rendu tient
-  if (!existsSync(r.fichier)) return null;
+  if (tenu) return { dit: `revue en cours, pid ${tenu.pid}`, enCours: true };
+  if (!existsSync(r.fichier)) return { dit: 'le fichier de revue n\'existe plus' };
   const e = lireEcrite(r.fichier);
-  if (!e) return 'le fichier n\'a plus d\'en-tête';
-  if (e.lot !== l.lot) return `le fichier est la revue de ${e.lot || 'aucun lot'}, pas de ${l.lot}`;
-  if (e.sha !== r.sha) return `le fichier relit le sha ${e.sha.slice(0, 9)}, pas ${r.sha.slice(0, 9)}`;
-  if (e.verdict === r.verdict) return null;
-  return e.verdict ? `le fichier dit « ${e.verdict} »` : 'le fichier n\'a pas de ligne VERDICT';
+  if (!e) return { dit: 'le fichier n\'a plus d\'en-tête' };
+  if (e.lot !== l.lot) return { dit: `le fichier est la revue de ${e.lot || 'aucun lot'}, pas de ${l.lot}` };
+  if (e.sha !== r.sha) return { dit: `le fichier relit le sha ${e.sha.slice(0, 9)}, pas ${r.sha.slice(0, 9)}` };
+  if (classe(e.verdict) === classe(r.verdict)) return null;
+  return { dit: e.verdict ? `le fichier dit « ${e.verdict} »` : 'le fichier n\'a pas de ligne VERDICT' };
 }
 
 /** Lance la revue d'un lot fini s'il y a une place (`libre`), ou rend celle déjà écrite ; rend vrai si une session tourne. Sans branche de run (`cadence/run-<id>`, `lot/<lot>`) ou déjà intégré : noté sans revue. */

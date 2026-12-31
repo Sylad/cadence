@@ -8,7 +8,7 @@ import { cleanupTempDirs, tempDir } from './helpers.js';
 // L1280 + L1271 — le hook « pipe » corrige la commande (updatedInput) au lieu de la refuser. Les commandes corrigées sont jouées dans un vrai bash ; les
 // portes y sont de faux programmes au code choisi. Commandes prises au dépôt : « npx vitest run --help | tail -1 » (docs/etudes/2026-11-25-code-mode-banc-court.md,
 // ligne 109), « cadence verify --gate … | tail -1 » (.cadence/raf.yaml, lot du push de evatosorus, 29-10), « raf …, tsc, vitest, push | tail » (lot L1271).
-// Les 3 commandes refusées le 29-12 ne sont pas dans le dépôt : elles ne sont pas imitées ici.
+// Les 3 commandes refusées le 29-12 (critère 4 de L1280) viennent des journaux de session de Claude Code : voir leur describe.
 afterAll(cleanupTempDirs);
 
 type Sortie = { systemMessage?: string; hookSpecificOutput: { updatedInput?: Record<string, unknown>; additionalContext?: string; permissionDecision?: string; permissionDecisionReason?: string } };
@@ -22,7 +22,7 @@ const corrigee = async (command: string): Promise<string> => (await pipe({ comma
 
 /** Un dossier de faux programmes (npx, npm, git, tsc, cadence, raf) qui écrivent une ligne et sortent avec `$CODE`. */
 const faux = tempDir();
-for (const nom of ['npx', 'npm', 'git', 'tsc', 'cadence', 'raf']) {
+for (const nom of ['npx', 'npm', 'git', 'tsc', 'cadence', 'raf', 'python3']) {
   writeFileSync(join(faux, nom), '#!/bin/sh\necho "ligne de $0"\nexit "${CODE:-0}"\n');
   chmodSync(join(faux, nom), 0o755);
 }
@@ -69,6 +69,33 @@ describe('L1280 — la commande corrigée rend le code de sortie de la commande 
     expect(r.systemMessage).toContain('141 si head ferme avant la fin');
     writeFileSync(join(faux, 'pytest'), '#!/bin/bash\nwhile echo ligne; do :; done\n', { mode: 0o755 });
     expect(jouer(await corrigee('pytest -q | head -1'), 0).status).toBe(141);
+  });
+});
+
+// Refus du 29-12 à 22 h 47 (lead), 22 h 56 (run de L1244) et 23 h 09 (lead). Chemin du projet remplacé par $PROJET, corps Python abrégé ; le reste à la lettre.
+const REFUS_AIDE = [
+  'cd $PROJET && raf add --help 2>&1 | head -12; for l in L1244 L1250 L1251 L1252 L1265 L1266 L1236; do raf show $l 2>/dev/null | head -1 | cut -c1-90; done',
+  'cd $PROJET && raf add --help 2>&1 | head -8',
+];
+const REFUS_VITEST = `python3 - <<'EOF'
+p='test/porte-rapide-l838.test.ts'
+s=open(p,encoding='utf8').read()
+a="fastGate: <true|{ command, dir, full }>"; assert s.count(a)==1; s=s.replace(a,"fastGate: <true|{ command, dir, full, citeMax }>")
+open(p,'w',encoding='utf8').write(s)
+EOF
+git grep -n "command, dir, full" | cut -c1-200; npx vitest run test/porte-rapide-citations-l1244.test.ts test/porte-rapide-l838.test.ts 2>&1 | tail -60 | cut -c1-600`;
+
+describe('L1280 — les 3 commandes refusées le 29-12 ne le sont plus', () => {
+  it.each(REFUS_AIDE)('« raf add --help » lu avec head : une aide, pas une porte, pas touchée : %s', async (command) => {
+    expect(await pipe({ command })).toBeNull();
+  });
+
+  it('les tests ciblés après un heredoc : corrigée, et son code redevient celui de vitest', async () => {
+    const r = (await pipe({ command: REFUS_VITEST }))!;
+    expect(r.hookSpecificOutput.updatedInput).toEqual({ command: `set -o pipefail; ${REFUS_VITEST}` });
+    expect(r.systemMessage).toContain('« vitest run »');
+    expect(jouer(REFUS_VITEST, 1).status, 'le défaut : le code de cut').toBe(0);
+    expect(jouer(`set -o pipefail; ${REFUS_VITEST}`, 1).status).toBe(1);
   });
 });
 

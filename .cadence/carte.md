@@ -1083,6 +1083,12 @@
 - Revue r1 : le dépôt d'un run est `depot` de son état (L1140), sinon `depotPrincipal` du dossier d'où il est lancé (`runRepo`, src/registre/registry.ts) — jamais le clone `.bb-<projet>-<lot>` ni le worktree ; `--projet` d'un worktree désigne aussi son dépôt principal ; `--projet` d'un fichier refusé.
 - Le hold garde `repo` (holds/<étiquette>.json) : un renouvellement sans `--projet` le reprend (pas celui d'un hold échu depuis ≥ 24 h) ; le ⚠ de session échue de `lead tour` propose `cadence lead hold <étiquette> --projet <dossier> --ttl <minutes>` (chemin cité par shellQuote). Tests : test/lead-hold-depot-l1204{,-r1}.test.ts.
 - L1216/L1219 (issue #83) : le dossier d'où tourne un run vivant (worktree, clone) cité par l'étiquette désigne le DÉPÔT de ce run, pour tous ses lots (`viaDirs` de runNamedBy) : L304 lancé de mapui + L305 dans le worktree externe mapui-dev → `revue-L304-mapui-dev` refusé. Un dépôt nommé passe avant. Limite connue (hors lot) : un projet du lead qui est aussi un worktree, sans run vivant dedans, n'est pas ramené à son dépôt. Tests : test/lead-hold-worktree-l12{16,19}.test.ts.
+## cadence run : un lien `file:` qui sort du dépôt reste vivant dans le worktree (L1239)
+
+- Workflow : `copierDeps` (scripts/copie-run.mjs) copie par `cp -al`, puis `refaireLiensSortants` (scripts/liens-sortants.mjs) refait vers sa cible réelle chaque lien qui sort du dépôt ; un lien interne (espace de travail) mène au dossier du worktree, un lien mort reste tel quel.
+- Piège : npm ci repose le lien relatif, mort dans le worktree. Après un npm ci joué par le contrôle, ou par la session, `garderLiensVivants` reprend la cible dans le node_modules d'avant, sinon dans celui de l'arbre principal, seulement si le verrou y nomme la même (`resolved`).
+- Relecture de la fournée L1239, L1240, L1291, L1139 (un sous-agent neuf, une fois, demande et diff bruts, chaque lot jugé séparément) : 3 défauts montrés, 3 corrigés ; aucun lot pire qu'avant.
+- Tests : test/copie-run-liens-l1239.test.ts (vrai npm, hors ligne).
 ## Un run lancé dans un worktree est un run de son dépôt principal (L1139)
 
 - Règle : `depot` de l'état (L1140), sinon git (`lecteurPrincipal`, scripts/runs-du-lot.mjs), jamais `basename(repo)`. Une seule lecture des états d'un dépôt : `etatsDesDepots` (dossiers `.cadence-run` voisins du dépôt et de ses worktrees, dossiers notés ; un run lu deux fois compte une fois).

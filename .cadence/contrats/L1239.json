@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "FOURNÉE de corrections en un seul run : suivre la fiche tmp/fiches/cadence-L1239.md (L1239, L1240, L1291, L1139)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1090"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "un commit par lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1139.md"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "une seule porte à la fin",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1090 (porte laissée au moteur, aucune jouée par la session)"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/raf.yaml"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "",
       "citation": "ses critères numérotés sont ceux de l'acceptation",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1239.json"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "",
       "citation": "ses voisins sont à traiter ou à laisser avec la raison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1098 (voisins laissés : raison au dernier commit)"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "",
       "citation": "la recommandation de chacune de ses questions vaut décision du lead",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-plan-l1291.test.ts:37"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/copie-run-liens-l1239.test.ts:1"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/copie-run-liens-l1239.test.ts:2"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "",
       "citation": "la donnée de ce qui est montré doit se voir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun écran changé, aucune capture"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune capture ni sonde d'écran"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "",
       "citation": "aucun état déduit d'un texte libre par motif : lire un champ fixe",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/run-depot-principal-l1139.test.ts:192"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "",
       "citation": "sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/run-depot-principal-l1139.test.ts:247"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune des 4 corrections n'ajoute d'écriture d'état"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/run-depot-principal-l1139.test.ts:163"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1239.json (point 72 laissé au lead)"
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1239.json (ligne DÉCISION-LEAD du dernier commit)"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot"
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot"
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot"
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "non tenu : un groupe de 32 fichiers verts rejoué pour chercher un dossier temporaire laissé une fois (non reproduit), et le test de L1139 rejoué après le repli des commits"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "non tenu : vitest related sur les scripts de L1239 a joué 529 fichiers (environ 7 min), presque la suite entière ; pas refait ensuite, et pas joué par la relecture"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "",
       "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/copie-run-liens-l1239.test.ts"
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun rouge de porte à comprendre dans la session"
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "",
       "citation": "Leçons de nos derniers refus, à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1239.json (points 28 à 44)"
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/copie-run-liens-l1239.test.ts:82"
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1095"
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1095"
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/v2/2026-11-09-cadence-run.md:124"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "",
       "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:312"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-outils-l1135.test.ts:104"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-outils-l1135.test.ts:116"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "",
       "citation": "il ne doit ni accuser une cause voisine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-outils-l1135.test.ts:116"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "",
       "citation": "ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-outils-l1135.test.ts:131"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "",
       "citation": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun appariement de textes ajouté"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "",
       "citation": "des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun appariement de textes ajouté"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/run-depot-principal-l1139.test.ts:172"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/run-depot-principal-l1139.test.ts:163"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "",
       "citation": "Jouer dans une copie le geste nominal que le lot ouvre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/run-depot-principal-l1139.test.ts:163"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "",
       "citation": "puis rejouer tout le fichier de test : aucun autre cas ne doit rougir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/copie-run-liens-l1239.test.ts"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "",
       "citation": "Comparer la liste et le total affichés aux fichiers réellement exigés par le hook avec une pièce Markdown contenant une image locale",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : ni liste de pièces ni hook de lecture touchés"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "",
       "citation": "Vérifier qu'un test qui relit une note datée reste vert quand le fichier vivant évolue sans défaut",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun test ajouté ne relit une note datée"
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "",
       "citation": "une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1090"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1090"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1090"
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1090"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1090"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/copie-run-liens-l1239.test.ts:97"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : ce run n'est pas une correction de revue"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1090"
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1090"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "",
       "citation": "refaire vers sa cible vivante, comme copyDeps",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/copie-run-liens-l1239.test.ts:37"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "En-tête",
       "citation": "Un seul run, une seule porte, une seule relecture pour 4 corrections du même endroit.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1090"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "Méthode, 1",
       "citation": "Pour chaque lot, d'abord montrer que le défaut existe encore sur main (commande ou test rouge).",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-plan-l1291.test.ts:37"
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "Méthode, 1",
       "citation": "Déjà corrigé : ne rien coder",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : les 4 défauts existaient (tests rouges avant correction)"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "Méthode, 1",
       "citation": "donner la commande qui le prouve",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun lot déjà corrigé"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "Méthode, 1",
       "citation": "le sha qui l'a corrigé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun lot déjà corrigé"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "Méthode, 2",
       "citation": "UN commit par lot, indépendant des autres",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1240.md"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "Méthode, 2",
       "citation": "message `fix(Lx): …` avec SON identifiant",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1291.md"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "Méthode, 2",
       "citation": "Chaque commit doit pouvoir être retiré seul.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1239.md"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "Méthode, 2",
       "citation": "Deux lots qui disent la même chose : un seul commit qui cite les deux.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : les 4 lots sont distincts"
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "Méthode, 3",
       "citation": "Entre deux lots, seulement les tests des fichiers touchés.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "non tenu pour L1239 : vitest related a joué 529 fichiers (point 24) ; tenu pour les trois autres"
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "Méthode, 3",
       "citation": "La porte ne joue qu'une fois, à la fin.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1090 (porte laissée au moteur)"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "Méthode, 4",
       "citation": "Un lot qui résiste plus de 30 min se laisse de côté",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun lot laissé de côté"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "Méthode, 4",
       "citation": "le dire, rendre les autres",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun lot laissé de côté"
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "Méthode, 5",
       "citation": "Rapport final, une ligne par lot : corrigé | déjà corrigé (preuve) | laissé (raison)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1090"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "Méthode, 5",
       "citation": "sha, test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1090"
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "Lots",
       "citation": "chaque mesure ou attendu écrit est un critère",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1239.json (points 71 à 80)"
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": "Lots, L1239",
       "citation": "un lien file: sortant du dépôt pointe dans le vide dans le worktree d'un run — le refaire vers sa cible vivante, comme copyDeps",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/copie-run-liens-l1239.test.ts:37"
+      }
     },
     {
       "n": 72,
@@ -649,7 +862,10 @@
       "ou": "Lots, L1240",
       "citation": "cadence run --reponse relit la porte du worktree pour chercher ses outils, au lieu des noms notés à l'état (outils_absents)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "fait dans l'autre sens, celui du titre du lot et de la carte (L1135) : la reprise relit la porte du worktree, les noms notés ne servent que si elle est illisible ; avec les seuls noms notés, une porte corrigée reste refusée (v2/test/run-outils-l1135.test.ts:104). Sens à confirmer : DÉCISION-LEAD"
+      }
     },
     {
       "n": 73,
@@ -658,7 +874,10 @@
       "ou": "Lots, L1291",
       "citation": "les autres lecteurs du plan du run (lot visible, étape maquette, fiches, relecture du brief) lisent encore le plan commité du worktree",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-plan-l1291.test.ts:37"
+      }
     },
     {
       "n": 74,
@@ -667,7 +886,10 @@
       "ou": "Lots, L1291",
       "citation": "un lot ajouté par raf add sans commit y reste invisible",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-plan-l1291.test.ts:37"
+      }
     },
     {
       "n": 75,
@@ -676,7 +898,10 @@
       "ou": "Lots, L1291",
       "citation": "Faut-il les faire lire l'",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-plan-l1291.test.ts:57"
+      }
     },
     {
       "n": 76,
@@ -685,7 +910,10 @@
       "ou": "Lots, L1139",
       "citation": "Un run lancé dans un worktree se rattache à son dépôt principal (git-common-dir)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/run-depot-principal-l1139.test.ts:84"
+      }
     },
     {
       "n": 77,
@@ -694,7 +922,10 @@
       "ou": "Lots, L1139",
       "citation": "la salle, cadence suivant et toute revue le nomment par son dépôt, jamais par le dossier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/run-depot-principal-l1139.test.ts:192 (exception, dite à la carte : état sans depot dont le worktree est retiré)"
+      }
     },
     {
       "n": 78,
@@ -703,7 +934,10 @@
       "ou": "Lots, L1139",
       "citation": "cadence suivant et toute revue le nomment par son dépôt, jamais par le dossier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/run-depot-principal-l1139.test.ts:84"
+      }
     },
     {
       "n": 79,
@@ -712,7 +946,10 @@
       "ou": "Lots, L1139",
       "citation": "toute revue le nomment par son dépôt, jamais par le dossier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/run-depot-principal-l1139.test.ts:214"
+      }
     },
     {
       "n": 80,
@@ -721,7 +958,10 @@
       "ou": "Lots, L1139",
       "citation": "Mesure : 0 run nommé d'après son dossier.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "0 dans les tests (dépôts et worktrees git réels), non mesuré sur les vrais états des machines : lecture hors du dossier interdite au run ; exception connue : état sans depot dont le worktree est retiré"
+      }
     },
     {
       "n": 81,
@@ -730,7 +970,10 @@
       "ou": "Relecture",
       "citation": "juger chaque lot séparément",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1090"
+      }
     },
     {
       "n": 82,
@@ -739,7 +982,10 @@
       "ou": "Relecture",
       "citation": "Un lot pire qu'avant n'arrête que son commit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1090"
+      }
     },
     {
       "n": 83,
@@ -748,7 +994,10 @@
       "ou": "Relecture",
       "citation": "nommer le lot et son sha",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1090"
+      }
     },
     {
       "n": 84,
@@ -757,7 +1006,10 @@
       "ou": "Hors périmètre",
       "citation": "Hors périmètre : tout autre défaut vu en passant",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1098"
+      }
     },
     {
       "n": 85,
@@ -766,7 +1018,10 @@
       "ou": "Hors périmètre",
       "citation": "le citer dans le rapport",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1098 (liste entière au dernier commit)"
+      }
     }
   ],
   "alertes": []

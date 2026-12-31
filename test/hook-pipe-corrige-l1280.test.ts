@@ -72,6 +72,27 @@ describe('L1280 — la commande corrigée rend le code de sortie de la commande 
   });
 });
 
+// Avec pipefail, le code du pipe est celui du dernier étage en échec : il ne vient pas forcément de la commande que la ligne nomme.
+const VERT = 'npm() { echo "Tests  99 passed (99)"; }';
+describe('L1280 — la ligne n’attribue pas à la commande de tête le code d’un autre étage', () => {
+  it.each([
+    // commande, faux programme de tête, « $? PIPESTATUS » mesuré sur la commande corrigée
+    ['tsc --noEmit --pretty false | grep "error TS"', 'tsc() { :; }', '1 0 1'],
+    ['npm test --silent | rg fail', VERT, '1 0 1'],
+    ['npm test | egrep fail', VERT, '1 0 1'],
+    ['npm test | grep ligne | tail -3', VERT, '1 0 1 0'],
+    ['tsc --listFilesOnly -p tsconfig.json | tee /dev/null | head -1', 'tsc() { echo a; sleep 0.5; echo b; }', '141 0 141 0'],
+    ['tsc --noEmit --skipLibCheck a.ts |& grep -c TS2322', 'tsc() { echo "error TS1005"; return 2; }', '1 2 1'],
+    ['git -c core.hooksPath=/dev/null push --dry-run . HEAD |& grep -c rejected', 'git() { echo "Everything up-to-date"; }', '1 0 1'],
+  ])('%s', async (command, tete, codes) => {
+    const r = (await pipe({ command }))!;
+    const joue = jouer(`${tete}; ${r.hookSpecificOutput.updatedInput!.command as string}\necho "$? \${PIPESTATUS[*]}"`, 0);
+    expect(joue.stdout.trim().split('\n').pop()).toBe(codes);
+    expect(r.systemMessage).not.toMatch(/code de sortie du pipe est celui de «|et non du filtre/);
+    expect(r.systemMessage).toContain('celui du dernier étage en échec');
+  });
+});
+
 describe('L1271 — refus seulement quand la réécriture est impossible', () => {
   it('la commande désarme pipefail avant la porte : refus, et le remède cité passe', async () => {
     const o = (await pipe({ command: 'set +o pipefail; npm test | tail' }))!.hookSpecificOutput;

@@ -282,7 +282,8 @@ function pipeAnswer(tool: unknown, input: Record<string, unknown>, command: stri
   if (maskedGate(fixed)) return { event, text: pipeReason(gate, 'la commande désarme pipefail elle-même. Retirer « set +o pipefail » de la commande'), deny: true };
   return {
     event, updatedInput: { ...input, command: fixed },
-    text: `corrigé : pipefail ajouté devant la commande, le code de sortie du pipe est celui de « ${gate} » et non du filtre (qui rend 1 si grep ne trouve rien, 141 si head ferme avant la fin).`,
+    // Ne pas attribuer le code à la porte : avec pipefail il vient du dernier étage en échec, le filtre compris.
+    text: `corrigé : pipefail ajouté devant la commande, un échec de « ${gate} » n'est plus masqué par le filtre. Le code de sortie du pipe est celui du dernier étage en échec, qui peut être un autre que « ${gate} » (1 si grep ne trouve rien, 141 si head ferme avant la fin) ; chaque code se lit dans \${PIPESTATUS[@]} juste après le pipe.`,
   };
 }
 

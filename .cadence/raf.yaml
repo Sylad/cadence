@@ -7307,12 +7307,15 @@ lots:
     finished: 2026-12-17
   - id: L1138
     title: "cadence run --clore accepte un run en attente (question qu'on ne répondra pas : lot relancé autrement) — vécu 11-12 : maritime Q4/admin-autres-5 en question depuis la veille, --clore refusé, le run reste affiché « question » au tableau de bord et dans --liste ; archive la tête comme pour un run fini"
-    status: todo
+    status: done
     estimate: 0.25
     created: 2026-12-11
     notes:
       - { date: 2026-12-30, text: "Couvre aussi L1188 (--abandon avec raison), 30-12." }
       - { date: 2026-12-30, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : toute réponse à une maquette suivie d'un commit vaut-elle validation pour les runs suivants, même « non, refais tout » ? Recommandation : oui, comme aujourd'hui (aucun texte libre n'est interprété) ; le brief dit que la demande l'emporte si elle conteste la maquette." }
+    review: { date: 2026-12-31, verdict: "conforme : revue auto 9917bc9530d2ad385d6a900ca89b558dde49f9f0 (.cadence/revues/cadence-L1138.md), reporté sur main 1c8a2ce4d", commit: 4f6c5437463f8883d4b9ffed6a0bbef2b8711a94, time: "12:41", instant: "2026-12-31T11:41:48.053Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1139
     title: "Un run lancé dans un worktree se rattache à son dépôt principal (git-common-dir) : la salle, cadence suivant et toute revue le nomment par son dépôt, jamais par le dossier. Vécu 11-12 : 2 REVUE-ÉCHEC du moteur (L1126/t2, N0) sur des runs du lead dans .bb-…-t1/-lead. Mesure : 0 run nommé d'après son dossier."
     status: todo

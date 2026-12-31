@@ -8455,9 +8455,12 @@ lots:
     finished: 2026-12-30
   - id: L1271
     title: "Hook pipe : au lieu de refuser « raf …, tsc, vitest, push | tail », réécrire la commande avec « set -o pipefail; » devant (updatedInput du hook PreToolUse) et le dire en une ligne ; refuser seulement si la réécriture est impossible ; --help ne compte pas comme une porte. Vécu : 12 refus du lead en 7 jours, chacun rejoué à la main avec ce même préfixe (D-113)"
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-19
+    review: { date: 2026-12-31, verdict: "conforme : relu avec L1280, qui le porte (437f004e5fb4793e05535bbf7106e15fd50f9c07, .cadence/revues/cadence-L1280.md)", commit: null, time: "17:56", instant: "2026-12-31T16:56:40.031Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1272
     title: "Leçons de revue et relecture avant de rendre, dans cadence run lui-même (D-115) : chaque défaut de revue porte cause et leçon, les leçons du projet les plus lourdes entrent dans la demande du run suivant, et un sous-agent neuf relit le diff avant de rendre ; générique, réglable dans cadence.yaml. Repris de lecons.py et de la consigne du moteur, en essai ici et au compte pro depuis le 19-12"
     status: todo
@@ -8524,9 +8527,12 @@ lots:
     created: 2026-12-29
   - id: L1280
     title: "Hook Bash : un pipe vers tail/head/grep sans pipefail est CORRIGÉ (updatedInput « set -o pipefail; » en tête) au lieu d'être refusé — D-119 : le refus coûte un aller-retour à chaque fois et revient chez le lead (3 refus le 29-12 entre 22 h 47 et 23 h 08, répétition signalée par heure.sh). Critères : 1) la commande passe avec pipefail posé et le code de sortie réel de la commande de tête ; 2) une commande qui a déjà pipefail ou lit PIPESTATUS n'est pas touchée ; 3) une ligne « corrigé : pipefail ajouté » reste visible dans la sortie du hook ; 4) essais sur les 3 commandes refusées du 29-12 ; 5) doc du hook à jour."
-    status: todo
+    status: done
     estimate: 0.5
     created: 2026-12-29
+    review: { date: 2026-12-31, verdict: "conforme : revue auto 437f004e5fb4793e05535bbf7106e15fd50f9c07 (.cadence/revues/cadence-L1280.md), reporté sur main 19ce7c937", commit: 19ce7c937c8497397a8034ff282fd9e69d3da6c0, time: "17:55", instant: "2026-12-31T16:55:08.925Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1281
     title: "Veille #103 (Siren, Anthropic 24-11) : la consigne de cadence run écrit les règles du bac à sable (ce que la session peut toucher, ce qui est hors limites, « arrête-toi et dis-le si la tâche demande ce qu on ne t a pas donné », par une question de run qui ne bloque pas les autres lots) et ne contient aucune formule d autorité ou de « cherche partout » (−23 à −26 points de sorties mesurés). Critères : 1) la consigne générée contient ces règles (test) ; 2) grep des formules d autorité dans les consignes et briefs générés = 0 ; 3) une tâche impossible dans le bac à sable rend une question, pas une sortie (cas témoin)"
     status: todo
@@ -8567,12 +8573,15 @@ lots:
       - { date: 2026-12-31, text: "Absorbé par la Salle v3 (L1347, L1349 ; D-149) : à clore avec elle, ne pas coder à part" }
   - id: L1286
     title: "Gardes qui se ferment en cas de panne : les hooks PreToolUse (arret, pipe, processus, modele-agent, et la lecture des pièces des runs) finissent par || true, donc une garde introuvable ou plantée laisse passer la commande ; poser onFailure: block (Claude Code 2.1.295 et plus) sur ceux qui refusent"
-    status: todo
+    status: done
     estimate: 0.4
     created: 2026-12-30
     notes:
       - { date: 2026-12-30, text: "Source : https://code.claude.com/docs/en/hooks.md (Block the action when a hook fails), vue par la veille Human Coders du 23-12. Critères : (1) une garde qui sort en 1, expire ou manque refuse la commande, essai par hook ; (2) cadence absent du PATH : les autres postes ne doivent pas être bloqués, le dire une fois et laisser passer ; (3) les hooks qui ne font que rappeler gardent || true ; (4) même traitement pour les réglages que cadence run écrit à ses sessions. Vaut aussi pour le compte pro." }
       - { date: 2026-12-30, text: "Couvre aussi L1185, 30-12 ; cadence absent du PATH laisse passer." }
+    review: { date: 2026-12-31, verdict: "conforme : relu avec L1280, qui le porte (437f004e5fb4793e05535bbf7106e15fd50f9c07, .cadence/revues/cadence-L1280.md)", commit: b0baf69b90cea7a779ead1e168744bc2fa3b33f3, time: "17:56", instant: "2026-12-31T16:56:42.003Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1287
     title: "cadence eval et raf done : une évaluation dont tous les essais finissent en erreur (connexion expirée, limite d'usage, délai) dit « non jugée » et sa cause, jamais « rouge — corriger le lot » (vécu L1130, 30-12 08 h 32)"
     status: done

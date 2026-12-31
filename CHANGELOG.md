@@ -81,6 +81,152 @@ reached npm): what they brought is part of the first tagged release, 0.5.0.
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-31
+
+### Added
+
+- `cadence verify --gate` says, in one line before the verdict, a green step that took more than 70 % of its delay: the step, its duration,
+  the delay and the share (`durée 28 min, délai 30 min, part 93,3 %`), before it exceeds it one day and turns red. In a gate in parts, each part is
+  compared with its own delay. At 70 % or less nothing is printed; the exit code does not change
+  (L1331, [docs/deliver.md](docs/deliver.md#verify---gate-replay-the-projects-gate-at-a-sha-l348)).
+- `plan.integratedStatuses` (L1329, [docs/raf.md](docs/raf.md)): the states of a plan kept by another tool that mean « integrated » while
+  `plan.statuses` translates them to `doing`. The machine room reads it; no count changes.
+- cadence-hud: while an engine of lots lives, the slots line and the header of `/hud panneau` give the places of the engine by machine,
+  `places du moteur relevées à 9 h 33, avant ses lancements : big-blue 2 sur 3 · dark-blue 3 sur 3 · mini-blue 2 sur 2`, instead of the slots of
+  this machine alone (L1329, [docs/cadence-hud.md](docs/cadence-hud.md)). A machine noted at another minute than the header carries its own time, so
+  that an older count never reads as current beside newer runs. Without a record of the places, the line says it covers this machine only.
+- `run.privateContract: true` in `cadence.yaml`, for a shared repository: the lot contract that `cadence run --lot` commits (`.cadence/contrats/<lot>.json`) no longer carries the request, its quotes nor the common instruction, only the number and answer of each point (a point keeps its text only when its quote is already committed in the repository, in the plan or a tracked file). The full contract stays in a local copy under `<git-common-dir>/cadence/contrats/`; the session still receives all of it, and the point-by-point check before the gate and before the integration also refuses a request copied back word for word into the contract, in any commit of the run; copied into another file or a commit message, a `⚠` line names it. Without the key, nothing changes (L1322, [docs/config.md](docs/config.md)).
+- `run.session.keepTools`: built-in tools a project adds to those of every session (`WebSearch`, `WebFetch`, `NotebookEdit`…) (L1312).
+- `cadence run --reponse <id> "<text>" --piece review.md` hands the review of a refused `fini-sans-integration` branch back to the session that
+  wrote the lot: same session, same worktree, gate replayed, `fini-sans-integration` again. The review is copied next to the worktree, each file
+  once, `cadence inspect` lists it with its figures and their size, and the brief says « Revue du lot : corrige les seuls défauts majeurs »
+  (L1307, [docs/v2/2026-11-09-cadence-run.md](docs/v2/2026-11-09-cadence-run.md)).
+- `cadence lead tour` (L1293) flags a project whose full gates are slow and that does not declare `run.fastGate`: one line when the median of
+  the full gates in its run states is over 5 minutes, from 5 gates on, with the key to add. `--json` carries it as `slowGate`
+  ([lead](docs/lead.md#lead-tour)).
+- `cadence moteur reprise <run> [--json]` (L1250): after the reset, each waiting run asks for its turn before it resumes; it waits while
+  the places of its machine are taken or a `lancement:` threshold is reached, instead of all runs resuming in the same minute.
+- `cadence run --clore <id> --abandon "<reason>"` closes an interrupted, waiting or quota run that no process holds and that has no purpose left
+  (lot redone another way): heads archived, clean worktree removed, reason kept in the state and shown by `--liste` (L1138, L1188,
+  [docs/v2/2026-11-09-cadence-run.md](docs/v2/2026-11-09-cadence-run.md)).
+
+### Changed
+
+- The day's counter (`cadence lead jour`, the band, the machine room) says its unit and what each number counts: `aujourd'hui, en lots :
+  livrés au plan 2 · clos au plan 5 · poussés sur le distant 4 · …` (L1329, [docs/lead.md](docs/lead.md#lead-jour)).
+- A session of `cadence run` loads only what it uses (L1312, [docs/config.md](docs/config.md#session-base-of-a-run-runsession)): the tools `Read`, `Grep`, `Glob`,
+  `Edit`, `Write`, `Bash` and `Agent`, no MCP server and no skill, unless `run.session` names them. The first request goes from 36,697 to 29,232
+  characters; its tokens before and after are not measured yet ([measure](docs/mesures/socle-run-2026-11-28.md)). Hooks, `CLAUDE.md`, project
+  knowledge, pieces and write guards stay. To check in a project: a skill is no longer kept because a text names it (`keepSkills`), a
+  browser MCP server is no longer kept by its name (`keepMcpServers: [playwright]`, otherwise Playwright by Bash), and `WebSearch` and `WebFetch` are no longer
+  loaded (`keepTools`), not even for a project agent whose `tools:` names them.
+- `run.session.keepSkills` and `keepMcpServers` refuse an unknown name before the worktree, with the key and the names found, and again before each
+  later session: a name removed from the machine since the launch stops the run (L1312).
+- The options of `run.session` are read once, at the launch: a fix, `--reponse` and any resume start with the same ones (L1312).
+- cadence's own quality ratchet (`npm run qualite`, `scripts/qualite-fusion.mjs`): a line or a file that gets longer is reported under « À surveiller » and no longer refuses a lot, at the gate, at the integration, in the CI and at the publication. Dead code, duplicates, complexity and the length of a function still refuse. `cadence analyse` is unchanged (L1308, [docs/qualite.md](docs/qualite.md#length-is-reported-not-refused)).
+- `cadence run --reponse` exits with code 3 when the session or the worktree of the run no longer exists, with or without `--fond`: nothing is
+  written, and the line gives the command of a new run, which names the branch holding the work already done
+  (L1307, [docs/v2/2026-11-09-cadence-run.md](docs/v2/2026-11-09-cadence-run.md)).
+- `cadence release` publishes only code whose CI is green (L1305, [docs/releasing.md](docs/releasing.md#cadence-release)): every workflow that starts on a push
+  of the branch must have succeeded on `HEAD`, or on an earlier commit with the same code; from another branch, those of `main` are required on `main` too. A red, running, cancelled, absent or unreachable CI
+  refuses, names itself and gives the command to run. It is read with `gh`, again before writing, at a `--suite` resume and before the push.
+  A re-run counts from its new start, and while it runs or once cancelled it is not replaced by an older green run.
+- `cadence release` no longer asks for the full bench of v2 nor for a publication file (L1305): reviewed lots and a green CI are what it requires.
+- The full test suite is played once on your machine per publication, in the fresh clone (L1305,
+  [who plays the suite](docs/releasing.md#who-plays-the-full-suite-and-when)): the release that follows a green `--dry-run` of the same content, and the
+  gate of the version commit, read its verdict instead of playing it again. One byte changed, another commit or another Node: it is played.
+- cadence's own CI plays Node 24 on every push (the suite is skipped when only the plan changed since a green run) and Node 22 on a `v*` tag or by hand; npm waits for that Node 22 run, and `publish.yml` plays the suite
+  only when the CI is not already green on the same code (L1305). Two full runs between the last delivery and npm, five before.
+- `cadence run` (L1293): when the project declares `run.fastGate`, the request sent to the session asks for the tests of the touched files and
+  names the command, instead of the whole suite; the gate plays the rest, and the delivery gate still plays the whole suite. Without the key,
+  the request is unchanged ([config](docs/config.md#fast-gate-during-a-run-runfastgate)).
+- cadence itself now runs with `run.fastGate` (L1293). The tests that read the whole repository are named in a `bounds` entry with
+  `paths: ['**']` and played at every fast gate, including the slow ones that read a whole folder or run a tool over the repository (review of
+  L1293).
+
+### Fixed
+
+- `run.privateContract`: a short quote that reaches 12 characters only with its dashes or other signs, such as `git am --3way`, copied into the answer of a point, no longer stays in the committed contract; the threshold was measured after removing them (L1334, [docs/config.md](docs/config.md)).
+- `run.privateContract`: such a short quote is searched as written, signs and letter case included, so an answer naming a different command (`--allow-empty-message` for a quoted `--allow-empty`, `--grep=^feat` for `--grep=^feat:`, `git tag -l "v"` for `git tag -l "v*"`) is not refused as a copy of the request. Only a fixed list of wrappers around it is ignored: code span, bold, italics, brackets, a table bar and a closing full stop, comma or semicolon (L1334).
+- cadence's own quality ratchet: a refusal prints the longer lines and files (« À surveiller ») above its causes, so `cadence verify --gate` still shows the cause in its last 10 lines when many lengths rose (L1330, [docs/qualite.md](docs/qualite.md#length-is-reported-not-refused)).
+- `cadence run`, on cadence's own repository: a longer line or file behind a green gate is written in the run's log and at the end of the detail of its `integre` state, when the lot touches that file and left it longer than it found it (or raised its baseline) (L1330).
+- `scripts/qualite-fusion.mjs`: the merge of the baseline measures the lengths of the files the lot touches and reports a rise even when the lot left the baseline alone, as well as a length the lot wrote into it for the first time; it says so when it cannot measure (L1330).
+- cadence's own quality ratchet: a key of the baseline whose file path holds a « | » is read with its whole path, at the gate, at the merge and by `cadence analyse`, where a rule named `total` or `lignes`, or holding a « | », is read as a rule too (L1330).
+- cadence-hud: the day's line of the band wraps instead of being cut at its end: with the units, the last counts and the warning about unreadable
+  projects fell outside a terminal of 80 to 120 columns (L1329).
+- The day's counter: a lot closed yesterday and pushed today counts as pushed today (L1329). The day comes from the local reflog of the
+  remote branch. A commit of an open sub-task, or of a sub-lot closed after its lot, does not count that lot as pushed.
+- Machine room (L1329, [docs/salle.md](docs/salle.md#decided-lots)): a stopped run whose lot is integrated is no longer « bloqué »; the plan
+  says it, or an `INTÉGRÉ` / `INTÉGRÉ-AUTO` line of a source later than the last sign of life of the run. A question without a time no
+  longer waits once its lot was closed on an earlier day. The view gives the reason in `tranche`.
+- The command of a new run printed when `cadence run --reponse` exits with code 3 now takes the work already done commit by commit:
+  `git merge --ff-only`, or, when the new run has already committed, `git cherry-pick --no-merges --allow-empty HEAD..<branch>`. The plain
+  `git merge` printed before was flattened by the rebase before the gate, which reopened the conflict on the contract of the lot, already solved
+  by the session, saying that `main` had moved. The commits are not squashed: their messages say which sub-tasks are done, which are reverted and
+  which analysis changes are declared. A commit that git finds empty is kept, so that a revert is never lost. After several lost runs, an
+  earlier branch is taken only if its work is missing from the last one
+  (L1328, [docs/v2/2026-11-09-cadence-run.md](docs/v2/2026-11-09-cadence-run.md)).
+- The report of a reviewed branch on the current branch by the engine no longer fails on a commit that is already empty on that branch:
+  it is carried with its message (L1328).
+- Lot engine (L1325, [docs/moteur.md](docs/moteur.md#quota-wall-l1250-issue-95)): the verdict of a review already written at the head of the
+  run branch (`cadence moteur revoir` by hand) is handed back and integrated by the next pass, even during a quota wall or when every
+  `moteur.revues` place is taken; before, it waited for the end of the wall (up to 7 days for a weekly limit). A lot whose
+  eval cases are still to be played (`cadence eval`, billed) is not handed to the lead during the wall: it waits (`ATTENTE …`) and is
+  integrated by the first pass after it. A verdict handed back is read again in its
+  file just before the engine acts on it: a review done again meanwhile (in progress, file removed, other sha, `VERDICT` line of another
+  class or none) is no longer integrated nor corrected on the old verdict — the next pass reads the file again; a correction not yet launched
+  waits for a review in progress, and goes to the lead (`SUITE …`) when the verdict changed.
+- Ctrl-C or a stop received while `npm ci` is being started and `npm` is not on the PATH is reported as an interruption (exit code 130 or 143), no longer
+  as a failed `npm ci` (exit code 127) (L1318, [docs/v2/2026-11-09-cadence-run.md](docs/v2/2026-11-09-cadence-run.md)).
+- `cadence sondes` no longer copies what a field holds into the measures of a click: the text of the region changed by the click, the name of an opened dialog and the name of a clicked control (a journey step on a field) leave out the typed text, selected option or password of their own fields. A region or dialog text that repeats a whole field of the page, even one the click just emptied, is dropped and the selector stays (`docs/sondes-interaction.md`, L1314).
+- The backup commit of a stopped `cadence run` session is no longer cut by the signal that stops the run's processes: it finishes and removes its
+  temporary directory `cadence-sauvegarde-*` (L1312).
+- Machine room: five wrong displays (L1297, [docs/salle.md](docs/salle.md)). A run handed back to the lead more than 12 h ago that no
+  process holds is a stopped run, no longer « bloqué » in the sky. The « ? N » icon counts live questions only: not one whose lot was
+  launched again or closed since (closed the day of the question: from the next day), nor one older than 14 days, nor the old copy
+  of a run answered on another machine. « Intégrés seuls »
+  and the `integresAujourdhui` of each project in the view count integrations on the main branch, no longer the runs carried to the
+  branch of their lot. The places
+  of a machine are those the engine fills: the `moteur:` key, else the record of the engine (`.cadence/places-releve.tsv` of the projects
+  folder, last line of each machine); `creneaux` is used when no engine names the machine, and zero places are shown as zero; a
+  `moteur:` key malformed at launch is reported once and the record is used meanwhile. A question
+  older than 14 days stays out of the count on a frozen or unreachable machine, and the age of a question is always the time its state
+  notes, never the date of a copied file. The name of a lot is no
+  longer cut to « … » by a neighbouring plane when it fits whole further right or on the left.
+- Machine room: the folded line under the sky gives a command `cadence run` accepts (L1297). A question, a quota or an interrupted
+  run, which `cadence run --clore` refuses, gets its `--reponse`; a run a process still holds gets none, nor does one to take
+  up again whose lot was launched again or decided since.
+- Docs (L1293): in a run, vitest does not replay the whole suite when `package.json` is touched: the worktree is under `.cadence-run/`, and the
+  default `forceRerunTriggers` pattern does not cross a dot-folder ([config](docs/config.md#fast-gate-during-a-run-runfastgate)).
+- Lot engine and quota wall (L1250, issue #95, [docs/moteur.md](docs/moteur.md#quota-wall-l1250-issue-95)): a `cadence run` that waits for
+  the quota reset stays in the registry and keeps its place, so `cadence moteur passe` no longer counts it finished; while a run waits for
+  a reset still to come, the pass launches nothing (`quota : aucun lancement jusqu'à 12:50 UTC`, one `quota` event in the journal). A
+  command `etat` shows such a run with `"quota": "<ISO date>"`. A machine whose `etat` fails is not read as empty: the wall already
+  written stays until its time (before, one failed `etat` forgot the wall and a lot was launched on another machine).
+- The archive gap between `package-lock.json` and `node_modules`, and the tail of a failed `npm ci`, no longer print the value of a `?jwt=`, `bearer` or
+  `pwd` URL parameter (L1200, [docs/deliver.md](docs/deliver.md)).
+- An optional `file:` dependency that npm skips (reserved to another `os`, or whose install script fails) is no longer reported absent after the gate's
+  `npm ci`: `cadence run` and `cadence verify --gate` are no longer refused when it succeeds. Until that `npm ci`, its absence is still a gap, so one
+  that can now be installed is installed (L1200, [docs/deliver.md](docs/deliver.md)).
+- A run's question no longer stays on screen once its lot is done: `--clore` accepts a waiting run whose lot is closed in the plan,
+  `cadence lead tour --court` says « question périmée : lot clos » with the command that closes it, and the HUD drops from « À toi » a question of
+  more than 48 h whose lot is closed (L1188, L1242, [docs/lead.md](docs/lead.md)).
+- `cadence lead tour --court` names the machine where the run of a stale engine question asks it now, not the machine of the first run that
+  asked it: the engine keeps the runs asking each question in its state and reports the question of a run that replaced another (L1138,
+  [docs/moteur.md](docs/moteur.md)).
+- A question asked by a run on a machine the engine cannot read at one pass stays in `cadence lead tour` and is not reported a second time
+  when the machine is read again; a malformed `demandeurs` entry in the engine's state is ignored instead of crashing the tour (L1138).
+- `cadence lead tour` no longer prints « run en quota » with a resume command for a quota run closed by `--clore --abandon` (L1138).
+- `cadence run --lot L12/t1` counts the reviews of lot L12 when it picks its model: two non-compliant reviews send a subtask's run to Fable, as they do
+  for the lot itself. The launch line used to say "revues non comptées : lot L12/t1 absent du plan" (L1132).
+- A correction pass on a lot whose mockup a human already validated no longer stops on "maquette non soumise": the validated mockup holds for the
+  lot's next runs as long as its screen files (pages, styles, components, templates) are unchanged outside the lot's own runs. When another
+  commit changed one, the run log names the files and a mockup is asked for again (L1128, L1150).
+- For a screen written only in `.js` or `.ts`, a run that was not integrated but whose work was merged or taken over by hand is no longer
+  described to the next run as missing from the worktree (L1138).
+- The validated mockup no longer holds after another commit changed a screen file of the lot that the validating run had not written itself, a
+  stylesheet produced by `run.regenerate`, a subtask's file under a mapped plan (`plan.fields.id`), or a hand-merged correction that was later reverted (L1138).
+
 ## [3.4.0] - 2026-12-30
 
 ### Added

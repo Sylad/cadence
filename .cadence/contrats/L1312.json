@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "l'appliquer d'abord (git am --3way)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/budget.json:4"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "sans ses images (à refaire si le lot en demande)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : le lot ne demande aucune image (aucun écran, aucune capture)."
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "Corriger les défauts MAJEURS de la revue",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/budget.json:4"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "",
       "citation": "et leurs 3 cas voisins (section « Cas voisins prouvés », vus rouges au commit refusé)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/budget.test.ts:565"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "",
       "citation": "corriger la cause pour tous ces cas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/budget.test.ts:611"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "",
       "citation": "chaque défaut et chaque cas avec son test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/budget.test.ts:569"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "",
       "citation": "chaque défaut et chaque cas avec son test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/budget.test.ts:584"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "",
       "citation": "une fois corrigé, la preuve d'un cas voisin sort en code 0",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Preuves 1 et 3 : code 0 (la 1 à vide : ses scénarios L1268 sont sautés dès que le budget réel porte une hausse d'office sous la version courante). Preuve 2 : code 1, elle attend 300-(racine-831) = 285 alors que le reste juste est 253 (29 lignes de L1250 arrivées sur main, +15 racine et +3 run de L1312) ; le message affiché, « 253 restantes, L1268 », est exact, et v2/test/budget.test.ts (cas voisin 2) vérifie ce chiffre."
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "",
       "citation": "ne l'affine pas : change de moyen (champ fixe, liste fermée, relecture)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : les trois cas tirent la règle dans le même sens (la hausse doit porter la version publiée) ; la règle n'a été ni affinée ni remplacée."
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "",
       "citation": "et dis-le dans le commit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : le moyen n'a pas changé ; le commit 9f04882228 le dit."
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "",
       "citation": "Ne touche pas aux mineurs.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1294"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "",
       "citation": "Tests ciblés seulement.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu pour les tests nommés, mais `npx vitest related --run` sur cinq fichiers touchés a joué 552 fichiers de test (388 s), presque toute la suite : plus large que « ciblé »."
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/socle-run-2026-11-28.md:96"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "",
       "citation": "ses critères numérotés sont ceux de l'acceptation",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:70"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "",
       "citation": "ses voisins sont à traiter ou à laisser avec la raison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:130"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "",
       "citation": "la recommandation de chacune de ses questions vaut décision du lead",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/config.md:362"
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/budget.test.ts:562"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/budget.test.ts:562"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "",
       "citation": "la donnée de ce qui est montré doit se voir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucune capture d'écran dans ce lot."
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucune capture, aucune sonde."
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "",
       "citation": "aucun état déduit d'un texte libre par motif",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/budget.test.ts:611"
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "",
       "citation": "lire un champ fixe, sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/budget.test.ts:611"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:156"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/budget.test.ts:594"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/budget.test.ts:594"
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Aucune décision du lead ne manque : la mesure en jetons est déjà différée par la note du 30-12, et les hausses du budget tiennent dans la hausse d'office (L1268)."
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : ce lot ne rend aucune preuve de durée."
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : ce lot ne rend aucune preuve de durée."
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : ce lot ne rend aucune preuve de durée."
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : ce lot ne rend aucune preuve de durée."
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : ce lot ne rend aucune preuve de durée."
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Les tests du patch (run-chargement, run-socle, sauvegarde-run) ont été rejoués une fois après le rebase sur main, leur base ayant changé ; `vitest related` en a rejoué bien d'autres dont le code n'avait pas changé."
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "`npx vitest run` sans fichier n'a pas été lancé, mais `npx vitest related --run` a joué 552 fichiers, 9376 tests, soit presque toute la suite."
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "",
       "citation": "ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1294"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "",
       "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Voir point 33 : `vitest related` a suivi les importeurs de run.ts et socle.ts, soit 552 fichiers."
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucune porte de fin n'a rendu de rouge dans cette session."
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "",
       "citation": "à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1294"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/budget.test.ts:562"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1294"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "",
       "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/socle-run-2026-11-28.md:96"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/budget.test.ts:611"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/budget.json:4"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:156"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/budget.test.ts:594"
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "",
       "citation": "il ne doit ni accuser une cause voisine ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/budget.test.ts:584"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "",
       "citation": "il ne doit ni accuser une cause voisine ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/budget.test.ts:594"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "",
       "citation": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet pour cette passe : aucun appariement de textes ajouté ; le témoin cumulDepuis compare des clés lot|module|budget."
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "",
       "citation": "et des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet pour cette passe : voir point 47."
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/budget.test.ts:594"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:105"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "",
       "citation": "Comparer la liste et le total affichés aux fichiers réellement exigés par le hook avec une pièce Markdown contenant une image locale",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : ce lot ne touche ni au hook des pièces ni à leur liste."
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "",
       "citation": "Jouer jusqu'au bout la commande de secours qu'un refus imprime",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucun refus de ce lot n'imprime de commande de secours qui relance un run."
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "",
       "citation": "vérifier que le nouveau run voit le travail déjà fait, pas seulement que ses arguments passent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : voir point 52."
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "",
       "citation": "lister tous les états qui y mènent et lire le texte produit pour chacun",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/budget.test.ts:594"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "",
       "citation": "dont le run interrompu jamais relu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:190"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "",
       "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1294"
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1294"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1294"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1294"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "La relecture a montré 2 écarts dans ce run, tous deux de procédure : la preuve du cas voisin 2 sort en code 1 sans que le commit le dise, et la ligne RELECTURE manquait au dernier commit. Le dernier commit dit les deux ; aucun code à corriger."
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : les deux écarts de la relecture sont des écarts de message de commit, sans code ni test à écrire."
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:253"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1294"
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1294"
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "",
       "citation": "ne charger que ce que la session utilise",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/chargement-session.mjs:124"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "",
       "citation": "réglable dans cadence.yaml",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/config.md:362"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "",
       "citation": "avec le même taux de lots conformes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Non mesuré : le taux de lots conformes ne se voit qu'à l'usage, sur des runs réels ; critère 4 (gardes conservées) testé dans v2/test/run-chargement-l1312.test.ts:218."
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "notes, 2026-12-30",
       "citation": "Décision prise d'office (recommandation du run), à tenir pour acquise en revue",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1312.md:5"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "notes, 2026-12-30",
       "citation": "puis jouer les deux appels « réponds ok » (docs/mesures/socle-run-2026-11-28.md, « L1312 »)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Différé par la décision du lead du 30-12 (note du lot au plan) : claude n'est pas authentifié sur cette machine ; la mesure reste à jouer après `claude auth login`, mode d'emploi dans docs/mesures/socle-run-2026-11-28.md, section « L1312 »."
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "notes, 2026-12-30",
       "citation": "écrire le chiffre dans changelog.d/L1312.md avant la version",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Différé par la décision du lead du 30-12 (note du lot au plan) : claude n'est pas authentifié sur cette machine ; la mesure reste à jouer après `claude auth login`, mode d'emploi dans docs/mesures/socle-run-2026-11-28.md, section « L1312 »."
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": "DÉFAUT 1",
       "citation": "écrire `\"version\": \"3.4.0\"`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/budget.json:4"
+      }
     },
     {
       "n": 72,
@@ -649,7 +862,10 @@
       "ou": "DÉFAUT 1",
       "citation": "Correction : rebaser",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/budget.json:4"
+      }
     },
     {
       "n": 73,
@@ -658,7 +874,10 @@
       "ou": "DÉFAUT 1",
       "citation": "main seul : `budget.test.ts` 25/25 vert ; main + lot : 1 rouge, qui arrêterait la porte de chaque lot suivant",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/budget.test.ts:569"
+      }
     },
     {
       "n": 74,
@@ -667,7 +886,10 @@
       "ou": "DÉFAUT 1, leçon",
       "citation": "Fusionner main dans une copie jetable et y rejouer v2/test/budget.test.ts quand le lot relève v2/budget.json",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1294"
+      }
     },
     {
       "n": 75,
@@ -676,7 +898,10 @@
       "ou": "Cas voisins prouvés, DÉFAUT voisin 1",
       "citation": "Lancer la porte rapide d'un lot suivant, qui rejoue automatiquement les hausses de 1 et 40 lignes de `hooks` prévues par L1268.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/budget.test.ts:569"
+      }
     },
     {
       "n": 76,
@@ -685,7 +910,10 @@
       "ou": "Cas voisins prouvés, DÉFAUT voisin 2",
       "citation": "consulter le budget restant indiqué par le test de dépassement, qui devrait être de 286 lignes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/budget.test.ts:584"
+      }
     },
     {
       "n": 77,
@@ -694,7 +922,10 @@
       "ou": "Cas voisins prouvés, DÉFAUT voisin 3",
       "citation": "recevoir la consigne de relever seul le budget au lieu de demander la décision du lead",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/budget.test.ts:594"
+      }
     },
     {
       "n": 78,
@@ -703,7 +934,10 @@
       "ou": "But",
       "citation": "sans perdre de règle ni de garde",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "La requête du premier appel passe de 36 697 caractères à moins (changelog.d/L1312.md) et les gardes sont testées, mais la baisse en jetons n'est pas mesurée (décision du 30-12)."
+      }
     },
     {
       "n": 79,
@@ -712,7 +946,10 @@
       "ou": "Mesures déjà faites",
       "citation": "Mesures déjà faites (ne pas refaire)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/socle-run-2026-11-28.md:96"
+      }
     },
     {
       "n": 80,
@@ -721,7 +958,10 @@
       "ou": "Mesures déjà faites",
       "citation": "le mettre avant une autre option, jamais juste avant le prompt",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:79"
+      }
     },
     {
       "n": 81,
@@ -730,7 +970,10 @@
       "ou": "Où regarder",
       "citation": "pas `src/session-claude/launch.ts` sauf s'il est partagé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/run.ts:487"
+      }
     },
     {
       "n": 82,
@@ -739,7 +982,10 @@
       "ou": "Critères, 1",
       "citation": "aucun serveur MCP, sauf ceux nommés par le projet",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:70"
+      }
     },
     {
       "n": 83,
@@ -748,7 +994,10 @@
       "ou": "Critères, 1",
       "citation": "les outils de lecture, d'écriture, Bash et Agent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:70"
+      }
     },
     {
       "n": 84,
@@ -757,7 +1006,10 @@
       "ou": "Critères, 1",
       "citation": "les skills coupés, sauf si le projet en nomme",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:70"
+      }
     },
     {
       "n": 85,
@@ -766,7 +1018,10 @@
       "ou": "Critères, 2",
       "citation": "Réglable dans `cadence.yaml`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:86"
+      }
     },
     {
       "n": 86,
@@ -775,7 +1030,10 @@
       "ou": "Critères, 2",
       "citation": "clé documentée : MCP, outils, skills à garder",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/config.md:362"
+      }
     },
     {
       "n": 87,
@@ -784,7 +1042,10 @@
       "ou": "Critères, 2",
       "citation": "Un nom inconnu est refusé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:130"
+      }
     },
     {
       "n": 88,
@@ -793,7 +1054,10 @@
       "ou": "Critères, 2",
       "citation": "avec un message qui cite la clé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:130"
+      }
     },
     {
       "n": 89,
@@ -802,7 +1066,10 @@
       "ou": "Critères, 3",
       "citation": "La reprise (`--reponse`, tour de correction) part avec les mêmes options que le premier tour.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:190"
+      }
     },
     {
       "n": 90,
@@ -811,7 +1078,10 @@
       "ou": "Critères, 3",
       "citation": "La reprise (`--reponse`, tour de correction) part avec les mêmes options que le premier tour.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:177"
+      }
     },
     {
       "n": 91,
@@ -820,7 +1090,10 @@
       "ou": "Critères, 4",
       "citation": "Les hooks du projet et de l'utilisateur",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:222"
+      }
     },
     {
       "n": 92,
@@ -829,7 +1102,10 @@
       "ou": "Critères, 4",
       "citation": "Les hooks du projet et de l'utilisateur",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:222"
+      }
     },
     {
       "n": 93,
@@ -838,7 +1114,10 @@
       "ou": "Critères, 4",
       "citation": "CLAUDE.md, `connaissances.md`, les pièces et les gardes d'écriture restent actifs",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:229"
+      }
     },
     {
       "n": 94,
@@ -847,7 +1126,10 @@
       "ou": "Critères, 4",
       "citation": "CLAUDE.md, `connaissances.md`, les pièces et les gardes d'écriture restent actifs",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:235"
+      }
     },
     {
       "n": 95,
@@ -856,7 +1138,10 @@
       "ou": "Critères, 4",
       "citation": "CLAUDE.md, `connaissances.md`, les pièces et les gardes d'écriture restent actifs",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:236"
+      }
     },
     {
       "n": 96,
@@ -865,7 +1150,10 @@
       "ou": "Critères, 4",
       "citation": "CLAUDE.md, `connaissances.md`, les pièces et les gardes d'écriture restent actifs",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:242"
+      }
     },
     {
       "n": 97,
@@ -874,7 +1162,10 @@
       "ou": "Critères, 4",
       "citation": "un test par garde sur les arguments réellement passés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:218"
+      }
     },
     {
       "n": 98,
@@ -883,7 +1174,10 @@
       "ou": "Critères, 5",
       "citation": "Un lot `visible` garde de quoi piloter un navigateur (Playwright par Bash, ou MCP nommé).",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/test/run-chargement-l1312.test.ts:253"
+      }
     },
     {
       "n": 99,
@@ -892,7 +1186,10 @@
       "ou": "Critères, 5",
       "citation": "Le dire dans la doc.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/config.md:362"
+      }
     },
     {
       "n": 100,
@@ -901,7 +1198,10 @@
       "ou": "Critères, 6",
       "citation": "le premier appel de la session, avant et après, sur UN essai minimal (« réponds ok ») de chaque côté",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Différé par la décision du lead du 30-12 (note du lot au plan) : claude n'est pas authentifié sur cette machine ; la mesure reste à jouer après `claude auth login`, mode d'emploi dans docs/mesures/socle-run-2026-11-28.md, section « L1312 »."
+      }
     },
     {
       "n": 101,
@@ -910,7 +1210,10 @@
       "ou": "Critères, 6",
       "citation": "objectif 20 000 jetons au plus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Différé par la décision du lead du 30-12 (note du lot au plan) : claude n'est pas authentifié sur cette machine ; la mesure reste à jouer après `claude auth login`, mode d'emploi dans docs/mesures/socle-run-2026-11-28.md, section « L1312 »."
+      }
     },
     {
       "n": 102,
@@ -919,7 +1222,10 @@
       "ou": "Critères, 6",
       "citation": "Le chiffre va dans la fiche de version.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Différé par la décision du lead du 30-12 (note du lot au plan) : claude n'est pas authentifié sur cette machine ; la mesure reste à jouer après `claude auth login`, mode d'emploi dans docs/mesures/socle-run-2026-11-28.md, section « L1312 »."
+      }
     },
     {
       "n": 103,
@@ -928,7 +1234,10 @@
       "ou": "Hors périmètre",
       "citation": "Hors périmètre : les relecteurs, `claude-local`, le banc.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/run.ts:487"
+      }
     },
     {
       "n": 104,
@@ -937,7 +1246,10 @@
       "ou": "Hors périmètre",
       "citation": "Hors périmètre : les relecteurs, `claude-local`, le banc.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/run/run.ts:487"
+      }
     },
     {
       "n": 105,
@@ -946,7 +1258,10 @@
       "ou": "Hors périmètre",
       "citation": "Hors périmètre : les relecteurs, `claude-local`, le banc.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "v2/src/socle.ts:87"
+      }
     },
     {
       "n": 106,
@@ -955,7 +1270,10 @@
       "ou": "Coût",
       "citation": "Coût : deux appels « réponds ok », aucun banc.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/socle-run-2026-11-28.md:96"
+      }
     },
     {
       "n": 107,
@@ -964,7 +1282,10 @@
       "ou": "Coût",
       "citation": "aucun banc",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/mesures/socle-run-2026-11-28.md:96"
+      }
     }
   ],
   "alertes": []

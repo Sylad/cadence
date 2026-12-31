@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "l'appliquer d'abord (git am --3way)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-suivi-l1329.test.ts:1"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "sans ses images (à refaire si le lot en demande)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/nouveautes/captures/l1329-run-integre-range.png:1"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "Corriger le seul défaut de /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1329.md",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-helpers.ts:15"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "",
       "citation": "le test doit être vert quel que soit le moment où la page s'affiche",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:422"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "",
       "citation": "Le plus petit changement qui corrige",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-helpers.ts:15"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "",
       "citation": "le lire avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, mais sans trace dans un fichier commité : le patch reste a été lu en entier avant toute écriture (dit au dernier commit)."
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "",
       "citation": "reprendre ce qui sert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Rien n’en est repris : c’est une autre réponse (ligne de la bande réduite à la capacité, sans les prises) au défaut que les commits 8aa3e447927, 66f53dc26b5 et 0b90d8ab2cc de la série traitent déjà ; il ne s’applique plus (conflits sur 6 fichiers sur 8) et ses cas voisins sont couverts par test/hud-places-moteur-l1329.test.ts:72 à 106."
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "",
       "citation": "ne rien refaire de ce qu'il porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, mais sans trace dans un fichier commité : aucun fichier du patch reste n’est récrit par cette reprise, qui ne touche que test/salle-helpers.ts, test/salle-affichages-l1297.test.ts et l’entrée Nouveautés."
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, mais sans trace dans un fichier commité : l’entrée L1329 de .cadence/raf.yaml a été lue : état todo, une seule note qui renvoie à la fiche, aucune précision."
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "",
       "citation": "ses critères numérotés sont ceux de l'acceptation",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-suivi-l1329.test.ts:57"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "",
       "citation": "ses voisins sont à traiter ou à laisser avec la raison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:422"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "",
       "citation": "la recommandation de chacune de ses questions vaut décision du lead",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : la fiche ne pose aucune question."
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-suivi-l1329.test.ts:1"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:421"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "",
       "citation": "la donnée de ce qui est montré doit se voir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/nouveautes/captures/l1329-run-integre-range.png:1"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : la salle lancée pour la capture sert elle-même la donnée montrée (run rangé, raison, compteur du jour), lue dans les fichiers du dossier de démonstration."
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "",
       "citation": "aucun état déduit d'un texte libre par motif",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-tranche.ts:175"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "",
       "citation": "lire un champ fixe, sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "plugins/cadence-hud/tests/places-moteur-l1329.test.tsx:55"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : le code du lot n’écrit aucun état, il lit et affiche."
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Le lot n’ajoute aucun message conseillant une commande ; « cadence run --clore », affichée pour un run rangé, existait avant lui et n’a pas été jouée (commande cadence interdite dans ce run)."
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "",
       "citation": "ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, mais sans trace dans un fichier commité : la source des places (fiche : moteur-places.json, qu’aucun code ne lit) n’est pas tranchée ici, elle est posée à la ligne DÉCISION-LEAD du dernier commit."
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, mais sans trace dans un fichier commité : ligne DÉCISION-LEAD à la fin du message du dernier commit."
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : cette reprise n’avance aucune mesure de durée."
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : cette reprise n’avance aucune mesure de durée."
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : cette reprise n’avance aucune mesure de durée."
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : cette reprise n’avance aucune mesure de durée."
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : cette reprise n’avance aucune mesure de durée."
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Deux fichiers verts ont été rejoués après un changement qui ne touchait pas leur code : test/salle-affichages-l1297.test.ts avec test/news.test.ts après la retouche de l’entrée Nouveautés."
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, mais sans trace dans un fichier commité : aucune suite entière jouée dans la session, seulement des fichiers nommés."
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "",
       "citation": "ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, mais sans trace dans un fichier commité : la consigne donnée au sous-agent lui interdit la suite entière."
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "",
       "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu en partie : test/salle-affichages-l1297.test.ts (touché) et test/news.test.ts ont été joués ; les 17 autres fichiers qui importent test/salle-helpers.ts ne l’ont pas été, l’aide n’y gagnant qu’un export (tsc propre)."
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : la porte n’a pas encore rendu de rouge dans cette reprise ; aucune suite entière jouée."
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "",
       "citation": "à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, mais sans trace dans un fichier commité : les leçons (a) à (j) ont été passées une par une sur le diff de la reprise ; ce qui en reste est aux points 34 à 51."
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:422"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:312"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Trois sites sur cinq : les trois lectures de test/salle-affichages-l1297.test.ts (lignes 312, 355, 416) passent par premiereVue ; les deux de test/salle-l1126.test.ts (214, 236) gardent leur lecture unique, exprès : elles vérifient qu’aucune vue ne suit la première, sur un serveur sans compteur du jour, et le balayage ne les a pas rougies."
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1332"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "",
       "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/nouveautes/2026-12-31-les-ecrans-de-suivi-disent-ce-que-fait-le-moteur.md:1"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:422"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-helpers.ts:15"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "",
       "citation": "il ne doit ni accuser une cause voisine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-helpers.ts:15"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "",
       "citation": "ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-helpers.ts:15"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "",
       "citation": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : la reprise n’apparie aucun texte ; la première vue se découpe à la ligne vide qui clôt un événement du flux, pas par un motif sur son contenu."
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "",
       "citation": "des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : la reprise n’apparie aucun texte ; la première vue se découpe à la ligne vide qui clôt un événement du flux, pas par un motif sur son contenu."
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : la reprise n’ajoute ni refus ni remède."
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : la reprise n’ajoute ni refus ni remède."
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "",
       "citation": "citer pour chaque critère retiré de la note du lot la ligne du plan ou du brief du lead qui le retire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : aucun critère de la note du lot n’est retiré."
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "",
       "citation": "sans cette ligne, garder le critère",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-suivi-l1329.test.ts:57"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "",
       "citation": "Tester deux entités voisines de même nom (projet et worktree homonymes, L11 et L118, beta:L18) avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-suivi-l1329.test.ts:122"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "",
       "citation": "Jouer dans une copie le geste nominal que le lot ouvre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, mais sans trace dans un fichier commité : la vraie « cadence salle » a été lancée sur une copie, et sa première vue lue par premiereVue sur 5 × 360 connexions espacées de 4 ms (0 à 1 436 ms) : toutes entières."
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "",
       "citation": "puis rejouer tout le fichier de test : aucun autre cas ne doit rougir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, mais sans trace dans un fichier commité : test/salle-affichages-l1297.test.ts rejoué en entier après la correction : 58 cas verts."
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "",
       "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, mais sans trace dans un fichier commité : une seule relecture par un sous-agent general-purpose neuf, qui a reçu la demande du lot et la commande du diff à lire lui-même ; son compte est à la ligne RELECTURE du dernier commit."
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, mais sans trace dans un fichier commité : une seule relecture par un sous-agent general-purpose neuf, qui a reçu la demande du lot et la commande du diff à lire lui-même ; son compte est à la ligne RELECTURE du dernier commit."
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, mais sans trace dans un fichier commité : une seule relecture par un sous-agent general-purpose neuf, qui a reçu la demande du lot et la commande du diff à lire lui-même ; son compte est à la ligne RELECTURE du dernier commit."
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, mais sans trace dans un fichier commité : une seule relecture par un sous-agent general-purpose neuf, qui a reçu la demande du lot et la commande du diff à lire lui-même ; son compte est à la ligne RELECTURE du dernier commit."
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet : la relecture n’a montré aucun défaut par une commande. Son doute sur l’heure « à 14:44 » du texte alternatif, que l’image ne montre pas, est levé : l’heure est retirée."
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Sans objet pour la relecture, qui n’a montré aucun défaut ; le défaut de la revue a son test vu rouge (ancienne lecture remise : « Unexpected non-whitespace character after JSON at position 1296 ») puis vert : test/salle-affichages-l1297.test.ts:422."
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-l1126.test.ts:214"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, mais sans trace dans un fichier commité : une seule relecture par un sous-agent general-purpose neuf, qui a reçu la demande du lot et la commande du diff à lire lui-même ; son compte est à la ligne RELECTURE du dernier commit."
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, mais sans trace dans un fichier commité : ligne RELECTURE du message du dernier commit."
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "title",
       "citation": "la salle, la bande et /hud disent ce\n  que fait le moteur, sans chiffres qui se contredisent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1329.md:1"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "notes, 2026-12-31",
       "citation": "Fiche : tmp/fiches/cadence-L1329.md du dossier parent (cinq critères, cas\n      vécus du 31-12)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-suivi-l1329.test.ts:1"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "lignes 8-9",
       "citation": "test/salle-affichages-l1297.test.ts : rouge quand la première vue arrive après (ms) : 100 400",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:416"
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "ligne 7",
       "citation": "la première vue de la page est retardée de 0 à 1 400 ms",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "scripts/balayage-navigateur.sh n’est pas dans ce dépôt : il n’a pas été joué. À sa place, la vraie salle a été balayée par 5 × 360 connexions espacées de 4 ms (0 à 1 436 ms), toutes lues entières ; les deux formes que le balayage provoque sont rejouées dans test/salle-affichages-l1297.test.ts:422."
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "ligne 12",
       "citation": "cause : entrée réelle jamais essayée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-affichages-l1297.test.ts:422"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "But",
       "citation": "aucun chiffre n'en contredit un autre sur le même écran",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "plugins/cadence-hud/tests/places-moteur-l1329.test.tsx:95"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "Critères, C1",
       "citation": "un run arrêté dont le lot est intégré n'est jamais « bloqué »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-suivi-l1329.test.ts:58"
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "Critères, C1",
       "citation": "même si son plan étranger garde un état traduit en `doing` (maritime : `teste`)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-suivi-l1329.test.ts:76"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "Critères, C1",
       "citation": "Source : le plan (état brut déclaré)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-suivi-l1329.test.ts:76"
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "Critères, C1",
       "citation": "une ligne INTÉGRÉ / INTÉGRÉ-AUTO de la source déclarée postérieure au dernier signe de vie du run",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-suivi-l1329.test.ts:116"
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": "Critères, C1",
       "citation": "Le journal ne crée, ne retire ni ne bloque aucun run",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-suivi-l1329.test.ts:96"
+      }
     },
     {
       "n": 72,
@@ -649,7 +862,10 @@
       "ou": "Critères, C1",
       "citation": "il ne fait que le ranger comme `tranche`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-suivi-l1329.test.ts:132"
+      }
     },
     {
       "n": 73,
@@ -658,7 +874,10 @@
       "ou": "Critères, C1",
       "citation": "Cas rejoué : Q-LBL12/a-part-2, run porte-rouge fini 09:19, INTÉGRÉ-AUTO 09:27, dessiné rouge à 09:31",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-suivi-l1329.test.ts:58"
+      }
     },
     {
       "n": 74,
@@ -667,7 +886,10 @@
       "ou": "Critères, C2",
       "citation": "une question posée sans heure (`posee` absente, état écrit par une version antérieure) d'un lot clos un jour antérieur n'attend plus personne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-suivi-l1329.test.ts:184"
+      }
     },
     {
       "n": 75,
@@ -676,7 +898,10 @@
       "ou": "Critères, C2",
       "citation": "vécu : L144, close le 30-12, question du 30-12 11:52 encore dessinée le 31-12",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-suivi-l1329.test.ts:184"
+      }
     },
     {
       "n": 76,
@@ -685,7 +910,10 @@
       "ou": "Critères, C3",
       "citation": "quand un moteur de lots vit, la ligne des créneaux donne les places du moteur par machine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/hud-places-moteur-l1329.test.ts:38"
+      }
     },
     {
       "n": 77,
@@ -694,7 +922,10 @@
       "ou": "Critères, C3",
       "citation": "`.cadence/moteur-places.json`, déjà lu par la salle, salle-places.ts",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "La bande donne les places par machine, mais les lit dans .cadence/places-releve.tsv, la source que lit la salle (src/salle/salle-places.ts:15) : aucun code du dépôt ne connaît moteur-places.json. Voir la ligne DÉCISION-LEAD du dernier commit."
+      }
     },
     {
       "n": 78,
@@ -703,7 +934,10 @@
       "ou": "Critères, C3",
       "citation": "pas « 2 sur 5 » de cette seule machine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "plugins/cadence-hud/tests/places-moteur-l1329.test.tsx:40"
+      }
     },
     {
       "n": 79,
@@ -712,7 +946,10 @@
       "ou": "Critères, C3",
       "citation": "Sans moteur : inchangé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "plugins/cadence-hud/tests/places-moteur-l1329.test.tsx:51"
+      }
     },
     {
       "n": 80,
@@ -721,7 +958,10 @@
       "ou": "Critères, C4",
       "citation": "« poussés 0 » le jour où le même écran dit « 1 mis en ligne » (cadence a77b5f3 poussé à 09:05)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-jour-pousses-l1329.test.ts:36"
+      }
     },
     {
       "n": 81,
@@ -730,7 +970,10 @@
       "ou": "Critères, C4",
       "citation": "Dire ce que chaque nombre compte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/jour.ts:174"
+      }
     },
     {
       "n": 82,
@@ -739,7 +982,10 @@
       "ou": "Critères, C4",
       "citation": "dans la même unité",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/jour.ts:174"
+      }
     },
     {
       "n": 83,
@@ -748,7 +994,10 @@
       "ou": "Critères, C4",
       "citation": "un lot clos hier et poussé aujourd'hui est compté poussé aujourd'hui",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/lead-jour-pousses-l1329.test.ts:36"
+      }
     },
     {
       "n": 84,
@@ -757,7 +1006,10 @@
       "ou": "Critères, C5",
       "citation": "La vue (/vue) porte, pour C1 et C2, la raison de la décision, comme `tranche` aujourd'hui",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-suivi-l1329.test.ts:58"
+      }
     },
     {
       "n": 85,
@@ -766,7 +1018,10 @@
       "ou": "Critères, C5",
       "citation": "pour C1 et C2, la raison de la décision",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-suivi-l1329.test.ts:184"
+      }
     },
     {
       "n": 86,
@@ -775,7 +1030,10 @@
       "ou": "Hors périmètre",
       "citation": "Hors périmètre : L1243 (lot en file derrière un autre)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, mais sans trace dans un fichier commité : rien de L1243 dans le diff."
+      }
     },
     {
       "n": 87,
@@ -784,7 +1042,10 @@
       "ou": "Hors périmètre",
       "citation": "refonte visuelle",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, mais sans trace dans un fichier commité : aucune refonte visuelle dans le diff."
+      }
     },
     {
       "n": 88,
@@ -793,7 +1054,10 @@
       "ou": "Tests",
       "citation": "un test par critère, sur le cas vécu cité",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-suivi-l1329.test.ts:58"
+      }
     },
     {
       "n": 89,
@@ -802,7 +1066,10 @@
       "ou": "Tests",
       "citation": "suite entière une seule fois, à la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "Tenu, mais sans trace dans un fichier commité : aucune suite entière jouée dans la session ; la porte de fin la joue."
+      }
     }
   ],
   "alertes": []

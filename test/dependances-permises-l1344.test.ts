@@ -41,6 +41,20 @@ const laissees = Object.entries(paquets).flatMap(([nom, p]) => [...new Set([plus
   .filter((v) => v !== plusHaute(p, true)).map((v) => `${nom} ${plusHaute(p, true)} → ${v} : `));
 const sansRaison = (texte: string) => laissees.filter((l) => !/^[^\s;.]/.test(texte.split(l)[1] ?? ''));
 
+/** Les « paquet majeure » que le texte ne cite pas : la majeure suit le nom, seule ou dans son énumération (« nom 24, 25 et 26 »). */
+const nonCitees = (texte: string, majeures: string[]) => majeures.filter((m) => {
+  const [nom, n] = m.split(' ');
+  const listes = [...texte.matchAll(new RegExp(`(?<![\\w@/-])${nom} ((?:[\\d.]+(?:, | et ))*[\\d.]+)`, 'g'))];
+  return !listes.some(([, liste]) => liste.split(/, | et /).map(majeur).includes(Number(n)));
+});
+/** Toutes les majeures au-dessus de la plage, intermédiaires comprises. */
+const disponibles = Object.entries(paquets).flatMap(([nom, p]) => [...new Set(Object.keys(p.time).map(majeur))]
+  .filter((m) => m > majeur(p.plage.slice(1))).map((m) => `${nom} ${m}`));
+
+// La note de L1343 proposée au lead (commit 133ce917c), suivie de ce qu’il faut garder de l’ancienne.
+const RECOMMANDEE = 'majeures (relevé du 31-12, L1344), un lot chacune : eslint 10 ; vitest 5 (accepte vite 7 ; Node ^22.12.0 || ^24.0.0 || >=26.0.0, ni 23 ni 25) ; vite 8 avec vite-node 6 ; knip 6 ; jscpd 5 ; typescript 6.0.3, acceptée par les plages des outils en place (compilation non essayée) ; typescript 7 à attendre (typescript-eslint et sonarjs : <6.1) ; @types/node 24, 25 et 26 à ne pas prendre tant que engines dit Node >=22.18.'
+  + ' knip et jscpd sont des outils du cliquet : base à remesurer. Encore à monter dans leur plage après 7 jours : typescript-eslint 8.79.0 et jscpd 4.3.1 (le 04-01).';
+
 describe('L1344 — chaque dépendance directe à sa dernière version permise, sinon la raison au plan', () => {
   it('le relevé porte le scénario de la revue : le verrou de L746 est en retard de deux dépendances, celles de moins de 7 jours exclues', () => {
     const deL746 = Object.fromEntries(Object.entries(paquets).map(([nom, p]) => [`node_modules/${nom}`, { version: p.verrou }]));
@@ -63,19 +77,29 @@ describe('L1344 — chaque dépendance directe à sa dernière version permise, 
   });
 
   it('le CHANGELOG n’annonce les majeures disponibles que si la note de L1343 les cite toutes, intermédiaires comprises', () => {
-    const disponibles = Object.entries(paquets).flatMap(([nom, p]) => [...new Set(Object.keys(p.time).map(majeur))]
-      .filter((m) => m > majeur(p.plage.slice(1))).map((m) => `${nom} ${m}`));
     expect(disponibles).toEqual(expect.arrayContaining(['typescript 6', '@types/node 24', '@types/node 25']));
     const entrees = changelogWithFragments(RACINE).split(/\n(?=- |#)/).filter((e) => e.includes('(L1344)'));
     expect(entrees.join('\n')).toContain('typescript-eslint');
-    const absentes = disponibles.filter((m) => !notes('L1343').includes(m));
+    const absentes = nonCitees(notes('L1343'), disponibles);
     expect(entrees.some((e) => /major/i.test(e)) ? absentes : []).toEqual([]);
   });
 
   it('la majeure `latest` de chaque dépendance est proposée au plan, sur le lot de la maintenance suivante (L1343)', () => {
     const majeures = Object.entries(paquets).filter(([, p]) => majeur(p.latest) > majeur(p.plage.slice(1))).map(([nom, p]) => `${nom} ${majeur(p.latest)}`);
     expect(majeures).toContain('eslint 10');
-    const texte = notes('L1343');
-    expect(majeures.filter((m) => !texte.includes(m))).toEqual([]);
+    expect(nonCitees(notes('L1343'), majeures)).toEqual([]);
+  });
+
+  it('la note recommandée au lead, posée à la place de l’ancienne, cite toutes les majeures, énumérations comprises', () => {
+    expect(nonCitees(RECOMMANDEE, disponibles)).toEqual([]);
+    expect(nonCitees('@types/node 24, @types/node 25 et @types/node 26', ['@types/node 24', '@types/node 25', '@types/node 26'])).toEqual([]);
+  });
+
+  it.each([
+    ['@types/node 24, 25 ; Node 26', '@types/node 26'],
+    ['eslint 9 et jscpd 10', 'eslint 10'],
+    ['typescript-eslint 10', 'eslint 10'],
+  ])('« %s » ne cite pas « %s »', (texte, m) => {
+    expect(nonCitees(texte, [m])).toEqual([m]);
   });
 });

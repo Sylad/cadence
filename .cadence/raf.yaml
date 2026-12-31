@@ -8454,13 +8454,15 @@ lots:
     finished: 2026-12-19
   - id: L1269
     title: "Publier une version sans rejouer trois fois la même suite : un verdict vert vaut pour un contenu identique (même arbre git), du clone neuf de release à la porte du commit de version ; sur GitHub, le workflow tests ne double plus publish sur le commit de version. Vécu 3.3.0, 19-12 : 9 min + 15 min sur le poste, puis deux passages GitHub en parallèle de 22 à 34 min (D-113)"
-    status: todo
+    status: dropped
     estimate: 1
     created: 2026-12-19
     notes:
       - { date: 2026-12-29, text: "29-12, décision du lead (question du run du 19-12 17 h 04) : oui, release.porteDuClone se décommente après la publication de la version qui porte L1269, comme le recommande le run (réversible, source : la note du run)" }
       - { date: 2026-12-30, text: "Arbitrage du lead (30-12 06 h 45) : la passe du 19-12 n'avait rien corrigé (patch refusé rendu tel quel) ; les deux majeurs restent à corriger, la passe ne compte pas comme un refus" }
       - { date: 2026-12-31, text: "31-12 : absorbé par L1354 (même but, D-154), qui reprend le patch et les deux majeurs ; à clore avec lui" }
+      - { date: 2026-12-31, text: "abandonné : absorbé par L1354 (GitHub fait foi, la suite n'est plus rejouée ici), entré le 31-12 à 19 h 48" }
+    finished: 2026-12-31
   - id: L1270
     title: "Tests qui dépendent de la vitesse de la machine : 14 passages rouges sur 49 de la CI de main (gh run 50484571859, 50361875048, 50303120027, 50111500176, 48866797244) — salle-rayures-l1210 (écart < 60), salle-moteur-l1126 (part de processeur < 0,02), golden-master-l1032 (délai 120 s), sauvegarde-run-l1227 (minuteur 2 s), run-rejeu-rpc-l1024 (cause à établir) ; plus une garde qui refuse un nouveau test jugeant un temps réel ou une part de processeur (D-113)"
     status: done

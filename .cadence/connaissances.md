@@ -1,5 +1,4 @@
 # Connaissances du projet
-- Le test de publication L626 ne parcourt que les fichiers Markdown directement sous docs/, sans descendre dans docs/mesures/. (L1130, 2026-12-30)
 - `tryRemote` conserve les lignes des étapes jusqu’au verdict pour pouvoir les abandonner si la connexion tombe. (L1127, 2026-12-30)
 - `raf note L1126/t1` écrit dans les notes du parent avec le préfixe `[L1126/t1]` (src/plan/plan.ts:897-903). (L1276, 2026-12-30)
 - `git log --format= --name-only -z` conserve le texte de vérification des signatures avec `log.showSignature=true`, que `fichiersGit` prend pour un chemin. (L1266, 2026-12-30)
@@ -43,3 +42,4 @@
 - npm 10 et 11 inscrivent `optional` sur la cible du lien `file:`, tandis que `devOptional` peut désigner une dépendance de développement obligatoire. (L1200, 2026-12-31)
 - `fusionnerBudgets` refuse les hausses concurrentes du même module. Vérifié ici pour `run`, 2177 sur main contre 2170 sur L1312. (L1312, 2026-12-31)
 - `sousTachesDeclarees` reconnaît les annulations par le titre des commits de revert, perdu lors du squash (scripts/attente-fin-run.mjs:81-94). (L1328, 2026-12-31)
+- une optionnelle `file:` systématiquement sautée par npm fait rejouer `npm ci` à chaque porte, même après une installation réussie. (L1200, 2026-12-31)

@@ -1391,3 +1391,13 @@
 - Hypothèses : un run compte une place quel que soit son nombre de lots ; le panneau des autres machines de la bande (hooks/machines.ts) lit le lot dans la demande, et la fournée n'y arrive que par la note de `--liste`.
 - Essais : v2/test/run-fournee-l1346.test.ts et test/fournee-tirage-l1346.test.ts (un run à blanc, les vrais binaires joués pendant qu'il vit).
 - Relecture L1346 (une seule, sous-agent neuf, demande et diff bruts) : 4 défauts montrés, 4 corrigés, essais vus rouges puis verts pour les deux de comportement : un run arrêté mais à reprendre laissait partir ses lots ; un passager livré à la main redevenait « sans commit ». Les deux autres : un nom de projet dans les données d'essai, une phrase de doc fausse sur le porteur. Laissés : `--avec` ne lit ni `apres:` ni `gate:` ; deux lancements au même instant peuvent passer la garde ensemble ; la commande neuve conseillée est refusée si un passager a été clos depuis (le refus nomme le lot).
+## Moteur de lots : verrou, pause, coupures, pièces, clés (L1303 avec L1151, L1168, L1169, L1187)
+
+- Fichiers : moteur-pause.ts (255 de ssh : machine en pause, un essai par `grace`, servie après les autres), moteur-pieces.ts (documents cités par le lot → `{pieces}`), moteur-gestes.ts (`oublier`, `lu`), hors-moteur.ts (lots prêts que le moteur ne tirera pas, dits par `cadence suivant`).
+- État : `pauses` (machine), `ecartes` (lot → quand, pourquoi), `lances[].sansRefus` (coupure de ssh, aucun refus au lot) ; tous absents d'un état d'avant. L'état est écrit AVANT le journal et avant `recuperer` : `recuperation.essais: 0` = due, pas encore jouée.
+- Verrou : écrit dans un fichier temporaire puis posé par `linkSync` ; un verrou vide de moins de 60 s est tenu.
+- Pièges : `ecartes` ne reçoit une cause de pièces que si AUCUNE machine permise ne peut les passer (`sansSesPieces`, « partout » / « ici ») ; sans `{pieces}` dans `lancer`, un lot qui cite un document hors dépôt n'est plus tiré.
+- Tests : moteur-verrou-l1151, moteur-pause-l1168, moteur-passage-coupe-l1169, moteur-pieces-l1187, moteur-oublier-l1303.
+- Rendu du 31-12 : L1151 92b8334dc, L1169 cfccfb082, L1168 ac6693a8d, L1303 c440bb2d2, L1187 76ba144b6 ; chaque commit retiré seul dans une copie (`git revert`) : sans conflit, tests des quatre autres lots verts. Suite entière non jouée.
+- Relecture du 31-12 (un sous-agent neuf, demande et diff seuls, verdict par lot) : 5 défauts montrés par une commande, 5 corrigés, chacun par un test vu rouge puis vert ; aucun lot pire qu'avant.
+- Vu, laissé hors périmètre : la reprise d'un verrou mort (`prendreVerrou`) et sa remise suppriment le fichier sans revérifier que c'est celui qu'on a lu ou posé : deux passages simultanés peuvent encore se croiser.

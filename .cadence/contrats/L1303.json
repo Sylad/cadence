@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "FOURNÉE de corrections en un seul run",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1291"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "suivre la fiche tmp/fiches/cadence-L1303.md",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1291"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "un commit par lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1291"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "",
       "citation": "une seule porte à la fin",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "la porte de fin est jouée par cadence run après la session, pas par la session"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "",
       "citation": "Part après L1250.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1284"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-pause-l1168.test.ts:59"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "",
       "citation": "ses critères numérotés sont ceux de l'acceptation",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-pause-l1168.test.ts:59"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "",
       "citation": "ses voisins sont à traiter ou à laisser avec la raison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucun lot voisin traité : hors périmètre, les défauts voisins vus sont cités dans le rapport final"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "",
       "citation": "la recommandation de chacune de ses questions vaut décision du lead",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:78"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "(1)",
       "citation": "les données de test viennent d'une vraie source du projet",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-pieces-l1187.test.ts:16"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "(1)",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-pieces-l1187.test.ts:16"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "(1 bis)",
       "citation": "la donnée de ce qui est montré doit se voir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun écran ni capture dans ce lot"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "(1 bis)",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun écran ni capture dans ce lot"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "(2)",
       "citation": "aucun état déduit d'un texte libre par motif",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur-pause.ts:19"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "(2)",
       "citation": "lire un champ fixe, sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur-pause.ts:19"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "(3)",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur.ts:350"
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "(4)",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:173"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "(5)",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur-pieces.ts:100"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "(5)",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "preuve hors fichier : les lignes « DÉCISION-LEAD : » sont dans le message du dernier commit"
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "(6)",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun lot ne promet une durée, aucune preuve de durée produite"
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "(6)",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun lot ne promet une durée, aucune preuve de durée produite"
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "(6)",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun lot ne promet une durée, aucune preuve de durée produite"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "(6)",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun lot ne promet une durée, aucune preuve de durée produite"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "(6)",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun lot ne promet une durée, aucune preuve de durée produite"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "(6)",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "règle de méthode non prouvable par un fichier ; des tests verts ont été rejoués après chaque reprise des commits"
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "(7)",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1298"
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "(7)",
       "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "règle de méthode non prouvable par un fichier : tests moteur, suivant, lancement, lead, todo, golden, salle-moteur et changelog joués (971 cas)"
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "(7)",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun rouge de porte à comprendre dans la session"
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "",
       "citation": "Leçons de nos derniers refus, à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "contrôle fait en lecture sur le diff, sans trace dans un fichier"
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "(a)",
       "citation": "Essayer le code sur la vraie entrée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-pause-l1168.test.ts:59"
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "(b)",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur-gestes.ts:90"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "(b)",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur-gestes.ts:90"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "(c)",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/moteur.md:94"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "(c)",
       "citation": "corriger toute phrase devenue fausse avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/moteur.md:94"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "(d)",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-pieces-l1187.test.ts:101"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "(e)",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-pause-l1168.test.ts:80"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "(e)",
       "citation": "il ne doit ni accuser une cause voisine ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-pause-l1168.test.ts:80"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "(f)",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:173"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "(f)",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:173"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "(g)",
       "citation": "Jouer dans une copie le geste nominal que le lot ouvre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:70"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "(g)",
       "citation": "rejouer tout le fichier de test : aucun autre cas ne doit rougir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:70"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "(h)",
       "citation": "Comparer la liste et le total affichés aux fichiers réellement exigés par le hook avec une pièce Markdown contenant une image locale",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-pieces-l1187.test.ts:123"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "(i)",
       "citation": "Vérifier qu'un test qui relit une note datée reste vert quand le fichier vivant évolue sans défaut",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-pieces-l1187.test.ts:16"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "(j)",
       "citation": "Provoquer l'état réel décrit par un message ou un bandeau de l'interface et relire ce qu'il affiche",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun bandeau d'interface touché ; les messages du terminal ont leurs tests"
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "",
       "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1299"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1299"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1299"
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1299"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-passage-coupe-l1169.test.ts:103"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-passage-coupe-l1169.test.ts:103"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : ce run n'est pas une correction de revue"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1299"
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "preuve hors fichier : la ligne « RELECTURE : » est dans le message du dernier commit"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "title",
       "citation": "lire le ticket",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:10"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "title",
       "citation": "une clé inconnue ou incomplète rend",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:78"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "title",
       "citation": "nomme les clés proches",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:106"
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "title",
       "citation": "test sur la clé du ticket",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:10"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "Méthode, 1",
       "citation": "Pour chaque lot, d'abord montrer que le défaut existe encore sur main (commande ou test rouge).",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-verrou-l1151.test.ts:27"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "Méthode, 1",
       "citation": "Déjà corrigé : ne rien coder",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun des cinq défauts n'était déjà corrigé, chacun a été vu rouge"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "Méthode, 1",
       "citation": "donner la commande qui le prouve et le sha qui l'a corrigé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun des cinq défauts n'était déjà corrigé, chacun a été vu rouge"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "Méthode, 2",
       "citation": "UN commit par lot, indépendant des autres",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1291"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "Méthode, 2",
       "citation": "message `fix(Lx): …` avec SON identifiant",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1291"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "Méthode, 2",
       "citation": "Chaque commit doit pouvoir être retiré seul.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1298"
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "Méthode, 2",
       "citation": "Deux lots qui disent la même chose : un seul commit qui cite les deux.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun lot ne redit un autre"
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "Méthode, 3",
       "citation": "Entre deux lots, seulement les tests des fichiers touchés.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "règle de méthode non prouvable par un fichier"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "Méthode, 3",
       "citation": "La porte ne joue qu'une fois, à la fin.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "la porte est jouée par cadence run après la session"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "Méthode, 4",
       "citation": "Un lot qui résiste plus de 30 min se laisse de côté",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun lot laissé de côté"
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "Méthode, 4",
       "citation": "le dire, rendre les autres",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun lot laissé de côté"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "Méthode, 5",
       "citation": "Rapport final, une ligne par lot : corrigé | déjà corrigé (preuve) | laissé (raison)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1298"
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "Méthode, 5",
       "citation": "sha, test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1298"
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": "Lots",
       "citation": "chaque mesure ou attendu écrit est un critère",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-pause-l1168.test.ts:59"
+      }
     },
     {
       "n": 72,
@@ -649,7 +862,10 @@
       "ou": "Lots, L1303",
       "citation": "Critères : lire le ticket",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:10"
+      }
     },
     {
       "n": 73,
@@ -658,7 +874,10 @@
       "ou": "Lots, L1303",
       "citation": "une clé inconnue ou incomplète rend un code non nul",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:78"
+      }
     },
     {
       "n": 74,
@@ -667,7 +886,10 @@
       "ou": "Lots, L1303",
       "citation": "nomme les clés proches",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:106"
+      }
     },
     {
       "n": 75,
@@ -676,7 +898,10 @@
       "ou": "Lots, L1303",
       "citation": "test sur la clé du ticket",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:10"
+      }
     },
     {
       "n": 76,
@@ -685,7 +910,10 @@
       "ou": "Lots, L1151",
       "citation": "le verrou de passage est écrit d'un coup (fichier temporaire puis rename, ou O_EXCL avec contenu)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-verrou-l1151.test.ts:27"
+      }
     },
     {
       "n": 77,
@@ -694,7 +922,10 @@
       "ou": "Lots, L1151",
       "citation": "un passage qui lit un verrou vide ne le supprime plus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-verrou-l1151.test.ts:53"
+      }
     },
     {
       "n": 78,
@@ -703,7 +934,10 @@
       "ou": "Lots, L1168",
       "citation": "une machine injoignable (ssh coupé) ne doit pas écarter les lots",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-pause-l1168.test.ts:147"
+      }
     },
     {
       "n": 79,
@@ -712,7 +946,10 @@
       "ou": "Lots, L1168",
       "citation": "un 255 de ssh met la MACHINE en pause",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-pause-l1168.test.ts:59"
+      }
     },
     {
       "n": 80,
@@ -721,7 +958,10 @@
       "ou": "Lots, L1168",
       "citation": "un lancement d'essai par période",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-pause-l1168.test.ts:59"
+      }
     },
     {
       "n": 81,
@@ -730,7 +970,10 @@
       "ou": "Lots, L1168",
       "citation": "sans refus compté aux lots",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-pause-l1168.test.ts:59"
+      }
     },
     {
       "n": 82,
@@ -739,7 +982,10 @@
       "ou": "Lots, L1168",
       "citation": "test d'une machine à 3 places en 255 pendant 3 périodes → 0 lot écarté",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-pause-l1168.test.ts:59"
+      }
     },
     {
       "n": 83,
@@ -748,7 +994,10 @@
       "ou": "Lots, L1168",
       "citation": "1 essai par période",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-pause-l1168.test.ts:59"
+      }
     },
     {
       "n": 84,
@@ -757,7 +1006,10 @@
       "ou": "Lots, L1169",
       "citation": "coupé pendant recuperer, le passage suivant rejoue FINI et la récupération",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "FINI et une récupération finie ne sont plus rejoués ; une récupération tuée en plein milieu est reprise et comptée comme un essai sur trois, faute de savoir si la branche est arrivée (test/moteur-passage-coupe-l1169.test.ts)"
+      }
     },
     {
       "n": 85,
@@ -766,7 +1018,10 @@
       "ou": "Lots, L1169",
       "citation": "mort entre reprendreLancements et l'écriture de l'état, le lot reste « en lancement » sur disque",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-passage-coupe-l1169.test.ts:81"
+      }
     },
     {
       "n": 86,
@@ -775,7 +1030,10 @@
       "ou": "Lots, L1169",
       "citation": "« douteux » est journalisé deux fois",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-passage-coupe-l1169.test.ts:81"
+      }
     },
     {
       "n": 87,
@@ -784,7 +1042,10 @@
       "ou": "Lots, L1169",
       "citation": "test qui coupe le passage à chacun des deux points",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-passage-coupe-l1169.test.ts:48"
+      }
     },
     {
       "n": 88,
@@ -793,7 +1054,10 @@
       "ou": "Lots, L1169",
       "citation": "voit un seul FINI",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-passage-coupe-l1169.test.ts:48"
+      }
     },
     {
       "n": 89,
@@ -802,7 +1066,10 @@
       "ou": "Lots, L1169",
       "citation": "un seul douteux",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-passage-coupe-l1169.test.ts:81"
+      }
     },
     {
       "n": 90,
@@ -811,7 +1078,10 @@
       "ou": "Lots, L1187",
       "citation": "un lot dont le plan cite des pièces hors dépôt (maquette, spec) part avec ces pièces en --piece, ou n'est pas tiré",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-pieces-l1187.test.ts:61"
+      }
     },
     {
       "n": 91,
@@ -820,7 +1090,10 @@
       "ou": "après Lots",
       "citation": "relire main avant de commencer",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "lecture faite au départ de la session, sans trace dans un fichier"
+      }
     },
     {
       "n": 92,
@@ -829,7 +1102,10 @@
       "ou": "Relecture",
       "citation": "juger chaque lot séparément",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1299"
+      }
     },
     {
       "n": 93,
@@ -838,7 +1114,10 @@
       "ou": "Relecture",
       "citation": "Un lot pire qu'avant n'arrête que son commit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun lot jugé pire qu'avant"
+      }
     },
     {
       "n": 94,
@@ -847,7 +1126,10 @@
       "ou": "Relecture",
       "citation": "nommer le lot et son sha",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun lot jugé pire qu'avant"
+      }
     },
     {
       "n": 95,
@@ -856,7 +1138,10 @@
       "ou": "Hors périmètre",
       "citation": "Hors périmètre : tout autre défaut vu en passant",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1300"
+      }
     },
     {
       "n": 96,
@@ -865,7 +1150,10 @@
       "ou": "Hors périmètre",
       "citation": "le citer dans le rapport",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1300"
+      }
     },
     {
       "n": 97,
@@ -874,7 +1162,10 @@
       "ou": "Fiche écrite auparavant pour L1303",
       "citation": "Lire le ticket : `gh issue view 105`.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:10"
+      }
     },
     {
       "n": 98,
@@ -883,7 +1174,10 @@
       "ou": "Fiche écrite auparavant pour L1303, critère 1",
       "citation": "si une seule clé connue finit par `/projet:L12` (ou l'égale), elle est prise",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:70"
+      }
     },
     {
       "n": 99,
@@ -892,7 +1186,10 @@
       "ou": "Fiche écrite auparavant pour L1303, critère 1",
       "citation": "la sortie nomme la clé entière",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:70"
+      }
     },
     {
       "n": 100,
@@ -901,7 +1198,10 @@
       "ou": "Fiche écrite auparavant pour L1303, critère 2",
       "citation": "Aucune clé, ou plusieurs : code 2",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:78"
+      }
     },
     {
       "n": 101,
@@ -910,7 +1210,10 @@
       "ou": "Fiche écrite auparavant pour L1303, critère 2",
       "citation": "la sortie liste les clés possibles",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:106"
+      }
     },
     {
       "n": 102,
@@ -919,7 +1222,10 @@
       "ou": "Fiche écrite auparavant pour L1303, critère 2",
       "citation": "« rien à oublier » avec code 0 n'existe plus que pour `--tout` ou l'équivalent déjà documenté.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/cli/moteur-commands.ts:93"
+      }
     },
     {
       "n": 103,
@@ -928,7 +1234,10 @@
       "ou": "Fiche écrite auparavant pour L1303, critère 3",
       "citation": "`raf todo` sur un lot déjà lancé par le moteur le rend tirable, ou imprime la commande exacte à taper.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:173"
+      }
     },
     {
       "n": 104,
@@ -937,7 +1246,10 @@
       "ou": "Fiche écrite auparavant pour L1303, critère 4",
       "citation": "`cadence suivant` nomme un lot prêt que le moteur ne tirera pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:211"
+      }
     },
     {
       "n": 105,
@@ -946,7 +1258,10 @@
       "ou": "Fiche écrite auparavant pour L1303, critère 4",
       "citation": "avec la raison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:211"
+      }
     },
     {
       "n": 106,
@@ -955,7 +1270,10 @@
       "ou": "Fiche écrite auparavant pour L1303, critère 5",
       "citation": "Tests sur une arborescence `parent/projet`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:33"
+      }
     },
     {
       "n": 107,
@@ -964,7 +1282,10 @@
       "ou": "Fiche écrite auparavant pour L1303, critère 5",
       "citation": "un par critère",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-oublier-l1303.test.ts:70"
+      }
     },
     {
       "n": 108,
@@ -973,7 +1294,10 @@
       "ou": "Fiche écrite auparavant pour L1303, critère 5",
       "citation": "Pendant le lot : tests des fichiers touchés seulement.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "règle de méthode non prouvable par un fichier"
+      }
     },
     {
       "n": 109,
@@ -982,7 +1306,10 @@
       "ou": "Fiche écrite auparavant pour L1303, Départ",
       "citation": "Départ : `src/cli/moteur-commands.ts`.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/cli/moteur-commands.ts:93"
+      }
     }
   ],
   "alertes": [

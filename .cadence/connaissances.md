@@ -1,5 +1,4 @@
 # Connaissances du projet
-- le moteur écrit aussi A_REVOIR entre deux lancements, sans nouveau FINI. Pour L1125, la revue de 11 h 24 reste ainsi associée au FINI de 00 h 49. (L1298, 2026-12-30)
 - sur Big-Blue, les états des runs lancés depuis un worktree portent aussi le préfixe `.bb-cadence-`. (L1293, 2026-12-30)
 - `docs/salle.md:148` autorise le lot seul dans une source tabulée, sans préfixe de projet. (L1298, 2026-12-30)
 - `chiffres.enLigne` et `chiffres.parProjet.projets` valent `null`, pas `[]`, quand des lignes existent sans nommer de projet ; la page qui les dessinera doit tester `null` avant `.map`. (L1298, 2026-12-30)
@@ -44,3 +43,4 @@
 - Le dossier du dernier passage est commun à toutes les clés historiques du moteur, même après un changement de racine. (L1303, 2026-12-31)
 - `motsSignes` supprime tous les astérisques, y compris les jokers Git entre guillemets. (L1334, 2026-12-31)
 - Le normaliseur du golden master remplace la version même au milieu d’un nombre plus long (`scripts/golden-master.mjs:168`). (L1294, 2026-12-31)
+- Le faux shell de test/hook-pipe-corrige-l1280.test.ts:29 perd TMPDIR et ses deux essais avec mktemp échouent lorsque /tmp est en lecture seule. (L1280, 2026-12-31)

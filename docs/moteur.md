@@ -119,7 +119,8 @@ checked; with probes that fail, nothing is launched and it is a hole (`chaleur i
 
 1. Take the engine's lock (`CADENCE_HOME/moteur/passage.verrou`, `{ pid, start }`): a second pass at the same time prints
    `passage déjà en cours` and does nothing. The holder is its pid **and** its start time, like the gate's lock: after a restart,
-   a pid reused by another process does not hold the lock.
+   a pid reused by another process does not hold the lock. The lock appears already written (L1151); an empty one less than a minute old
+   (an older cadence is about to write it) is held, never removed.
 2. Read every machine. A run seen on a machine **counts in its repository** and its lot is never drawn: a lot launched elsewhere is
    never relaunched. Since L1096 a run no longer holds its repository alone: another lot of it is launched beside it, the repositories
    where nothing runs first, until `parDepot` runs (2) are counted there — local runs, delegated runs seen on every machine, lots just

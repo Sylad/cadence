@@ -1,6 +1,6 @@
 // L'état et le journal du moteur de lots (L1081), sous CADENCE_HOME/moteur/ : ce qu'un passage laisse au suivant, pour que le moteur
 // reprenne seul après un redémarrage (lots lancés, refus, trous ouverts) et que la mesure se lise (trous et lots lancés par jour).
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, linkSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { holderAlive } from '../porte/lock.js';
 import { processStart } from '../proc.js';
@@ -225,24 +225,45 @@ function porteur(file: string): { pid: number; start?: string } | null {
   return null;
 }
 
+/** L1151 : au-delà de cet âge, un verrou vide n'est plus en train d'être écrit (celui d'un processus mort entre l'ouverture et l'écriture). */
+const VERROU_VIDE_MS = 60_000;
+
+/** L1151 : le verrou est-il vide et récent ? Un autre passage (cadence d'avant ce lot) vient de l'ouvrir et va l'écrire : il le tient. */
+function enEcriture(file: string): boolean {
+  const s = statSync(file, { throwIfNoEntry: false });
+  return s?.size === 0 && Date.now() - s.mtimeMs < VERROU_VIDE_MS;
+}
+
+/** L1151 : pose le verrou d'un coup, déjà écrit (lien vers un fichier complet, comme `takeLock` de la porte) ; faux quand il y en a déjà un. */
+function poserVerrou(file: string): boolean {
+  const tmp = `${file}.${process.pid}.tmp`;
+  writeFileSync(tmp, JSON.stringify({ pid: process.pid, start: processStart(process.pid) ?? undefined }));
+  try {
+    linkSync(tmp, file);
+    return true;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    throw e;
+  } finally {
+    rmSync(tmp, { force: true });
+  }
+}
+
 /**
  * Prend le verrou du passage : deux passages en même temps (minuteur et lead) lanceraient deux fois le même lot. Rend la fonction qui le
  * rend, ou null quand un processus vivant le tient. Le porteur est le pid ET son heure de démarrage (comme `holderAlive` de la porte) :
- * après un redémarrage, un pid repris par un autre processus ne tient pas le verrou, il est repris ; un verrou illisible aussi.
+ * après un redémarrage, un pid repris par un autre processus ne tient pas le verrou, il est repris ; un verrou illisible aussi. L1151 : un
+ * verrou vide de moins d'une minute est tenu, jamais supprimé.
  */
 export function prendreVerrou(home: string): (() => void) | null {
   mkdirSync(dossierMoteur(home), { recursive: true });
   const file = fichierVerrou(home);
-  const moi = JSON.stringify({ pid: process.pid, start: processStart(process.pid) ?? undefined });
   for (let essai = 0; essai < 2; essai++) {
-    try {
-      writeFileSync(file, moi, { flag: 'wx' });
-      return () => rmSync(file, { force: true });
-    } catch {
-      const h = porteur(file);
-      if (h && Number.isInteger(h.pid) && h.pid > 0 && holderAlive(h.pid, h.start)) return null;
-      rmSync(file, { force: true });
-    }
+    if (poserVerrou(file)) return () => rmSync(file, { force: true });
+    if (enEcriture(file)) return null;
+    const h = porteur(file);
+    if (h && Number.isInteger(h.pid) && h.pid > 0 && holderAlive(h.pid, h.start)) return null;
+    rmSync(file, { force: true });
   }
   return null;
 }

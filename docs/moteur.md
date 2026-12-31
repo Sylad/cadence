@@ -181,7 +181,8 @@ beyond the 2nd pass). The pass is 1, or the pass of the lot's previous review at
 a review `indécis` or without `VERDICT` (killed after 50 min, or by the quota) does not count: it keeps the pass and leaves the
 `.prec.md` to the last decided review (L1167/t3). From the 2nd pass the scope is closed: the session gets the previous report and reviews `git diff <base> HEAD` against its points only. `<base>` is the sha of the previous review when the reviewed branch continues it; when it does not (the engine carried the code over to the current branch, or the lot is redone: the correction starts again from that branch), it is the commit where the reviewed branch left the current branch, so that lots integrated in between stay out of the closed scope.
 A review in progress for a lot holds a lock (`<…>.verrou`): no pass starts another, and `cadence moteur revoir` by hand is refused (code 2); a review done by hand at
-the same sha with a decided verdict is not run again, the pass hands its verdict back. The file always
+the same sha with a decided verdict is not run again, the pass hands its verdict back, even with no review place left or during a
+[quota wall](#quota-wall-l1250-issue-95) (it costs no session, L1325). The file always
 ends with a `VERDICT: conforme | non conforme | indécis` line, the one `cadence run` reads for its escalation; while the second opinion runs, the first
 report stays out of the file (no `VERDICT` line yet, read as a review in progress); a second opinion `non conforme` after a `conforme`
 review adds its own. The pass that sees the session over prints, journals (`revue`) and sends the salon
@@ -294,7 +295,8 @@ for 2 places.
   field. It counts in the places of its machine (the pass, `cadence suivant`, the runs cap of `lancement:` and `--liste`) and its
   lot is not finished. A run killed while it waits is no longer shown: its lot is finished after `grace`, as before.
 - **No launch during the wall.** While a run seen on any machine waits for a time still to come, the pass launches nothing,
-  on any machine (the limit is the account's), and starts no review: each machine with a free place prints
+  on any machine (the limit is the account's), and starts no review (a verdict already written is still handed back and integrated,
+  L1325): each machine with a free place prints
   `machine dark : 0/1 places prises — libre, quota : aucun lancement jusqu'à 12:50 UTC` (the latest time among the waiting runs,
   with ` le 2026-12-21` when it is another UTC day). It is a valid reason, never a hole. The journal gets one `quota` event when
   the wall appears or its time changes (`machine`, `run`, `cause`), not one per pass. With an `etat: registre` machine, the

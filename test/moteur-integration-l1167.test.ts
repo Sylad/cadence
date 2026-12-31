@@ -6,8 +6,9 @@ import { run } from '../src/cli.js';
 import { Plan } from '../src/plan/plan.js';
 import { passage } from '../src/lead/moteur.js';
 import { ecrireEtat, lireEtat, lireJournal } from '../src/lead/moteur-etat.js';
-import { fichierRevue } from '../src/lead/moteur-revues.js';
+import { fichierRevue, verrouDe, type LancerRevue } from '../src/lead/moteur-revues.js';
 import { rendu, type Cli } from '../src/lead/moteur-integration.js';
+import { releaseLock, takeLock } from '../src/porte/lock.js';
 import { GEL_TTL_MS, poserGel } from '../src/repo/gel-release.js';
 import { tempDir, testPackage } from './helpers.js';
 
@@ -72,8 +73,8 @@ function revueRendue(depot: string, sha: string, verdict: string, lot = 'L1'): v
   refus: {}, trous: {}, questions: [], oublies: [], runsIgnores: [] });
 }
 
-const passe = (p: string, o: { cli?: Cli; horloge?: Date } = {}): string[] =>
-  passage(p, '2026-12-12', { env: env(), now: plus(10), horloge: () => o.horloge ?? plus(10), home, lancerRevue: () => ({ pid: 1 }), cli: o.cli ?? cli });
+const passe = (p: string, o: { cli?: Cli; horloge?: Date; lancerRevue?: LancerRevue } = {}): string[] =>
+  passage(p, '2026-12-12', { env: env(), now: plus(10), horloge: () => o.horloge ?? plus(10), home, lancerRevue: o.lancerRevue ?? (() => ({ pid: 1 })), cli: o.cli ?? cli });
 /** `cli`, où `pendant` joue juste après les tests ciblés (ce qui arrive au dépôt pendant qu'ils tournent). */
 const cliAvec = (pendant: () => void): Cli => (bin, args, cwd, e) => {
   const r = cli(bin, args, cwd, e);
@@ -546,5 +547,86 @@ describe('L1112 — le moteur attend le gel d\'une release avant d\'intégrer', 
     }) });
     expect(lignes(l), l.join('\n')).toEqual([expect.stringMatching(/^INTÉGRÉ alpha:L1 : /), expect.stringMatching(/^ATTENTE alpha:L2 : cadence release 3\.1\.1 /)]);
     expect(g(depot, 'log', '--format=%s', '-3')).not.toMatch(/feat\(L2\)/);
+  });
+});
+
+// L1325 (revue de L1250, DÉFAUT 1) : une revue jouée à la main (`cadence moteur revoir`), puis un run bute sur la limite hebdo : le verdict déjà
+// écrit attendait la fin du mur (7 j au plus). Sources réelles : l'en-tête du fichier de revue est celui de .cadence/revues/cadence-L1250.md
+// (30-12-2026 20:03 ; seuls projet, lot et sha changent), le mur celui de la preuve de cette revue (`quota` de `etat`, 2026-12-21T08:00).
+describe('L1325 — un verdict déjà écrit est rendu et intégré sans place de revue (mur de quota, places prises)', () => {
+  const MUR = '2026-12-21T08:00:00.000Z';
+  const LIGNE_MUR = "quota : aucun lancement jusqu'à 08:00 UTC le 2026-12-21 (run q sur m1 attend la remise à zéro)";
+  const mur = (p: string, quota: string | null): void => writeFileSync(join(p, 'etat.json'), JSON.stringify([{ id: 'q', projet: 'z', lot: 'L9', quota }]));
+  const ecrite = (depot: string, sha: string, fin: string): string => {
+    const fichier = fichierRevue(depot, 'L1');
+    mkdirSync(join(fichier, '..'), { recursive: true });
+    writeFileSync(fichier, `projet: alpha\nlot: L1\nref: big-blue/L1\nsha: ${sha}\ndate: 2026-12-30 20:03\ndurée: 565 s\nrc: 0\n---\n**Relu :** x.\n${fin}\n`);
+    return fichier;
+  };
+  /** Le lot L1 fini sans revue à l'état, précédé si `tenue` d'un lot dont la session de revue vit (ce processus). */
+  const fini = (depot: string, tenue = false): void => {
+    const lot = { projet: 'alpha', machine: 'm1', a: T0.toISOString(), fini: plus(5).toISOString(), depot };
+    const vivante = { ...lot, lot: 'L2', run: 'r-deux', revue: { a: plus(5).toISOString(), fichier: fichierRevue(depot, 'L2'), sha: 'a'.repeat(40), pid: process.pid } };
+    ecrireEtat(home, { lances: [...(tenue ? [vivante] : []), { ...lot, lot: 'L1', run: 'r-alpha' }], refus: {}, trous: {}, questions: [], oublies: [], runsIgnores: [] });
+  };
+  const jamais: LancerRevue = () => { throw new Error('session de revue lancée'); };
+
+  it('mur hebdo, conforme : REVUE puis INTÉGRÉ au même passage, aucune session ; le mur est toujours dit', async () => {
+    const { p, depot } = await parent();
+    const fichier = ecrite(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'VERDICT: conforme');
+    fini(depot);
+    mur(p, MUR);
+    const l = passe(p, { lancerRevue: jamais });
+    expect(l).toContain(`REVUE alpha:L1 : conforme → ${fichier}`);
+    expect(l.filter((x) => x.startsWith('INTÉGRÉ alpha:L1')), l.join('\n')).toHaveLength(1);
+    expect(l).toContain(LIGNE_MUR);
+    expect(statut(depot)).toBe('done');
+    expect(passe(p, { lancerRevue: jamais }).filter((x) => /^(REVUE|INTÉGRÉ|SUITE)/.test(x))).toEqual([]);
+  });
+
+  it('mur hebdo, non conforme (la preuve de la revue) : la même ligne REVUE que sans mur, aucune session', async () => {
+    const lignes: string[] = [];
+    for (const quota of [null, MUR]) {
+      const { p, depot } = await parent();
+      const fichier = ecrite(depot, brancheDuRun(depot, 'x.txt', 'x\n'), 'VERDICT: non conforme');
+      fini(depot);
+      mur(p, quota);
+      const l = passe(p, { lancerRevue: jamais });
+      expect(l.includes(LIGNE_MUR)).toBe(quota !== null);
+      lignes.push(...l.filter((x) => x.startsWith('REVUE')).map((x) => x.replace(fichier, '<fichier>')));
+    }
+    expect(lignes).toEqual(['REVUE alpha:L1 : non conforme → <fichier>', 'REVUE alpha:L1 : non conforme → <fichier>']);
+  });
+
+  it('mur : une revue absente, d\'un autre sha, non tranchée ou en cours n\'est ni rendue ni lancée ; tranchée entre deux passages, elle est rendue', async () => {
+    const { p, depot } = await parent();
+    const sha = brancheDuRun(depot, 'x.test.ts', 'vert\n');
+    fini(depot);
+    mur(p, MUR);
+    const rien = (): void => {
+      expect(passe(p, { lancerRevue: jamais }).filter((x) => /^(REVUE|INTÉGRÉ|SUITE|revue lancée|pas de revue)/.test(x))).toEqual([]);
+      expect(lireEtat(home).lances[0]!.revue).toBeUndefined();
+    };
+    rien();
+    ecrite(depot, g(depot, 'rev-parse', 'main'), 'VERDICT: conforme');
+    rien();
+    ecrite(depot, sha, 'VERDICT: indécis');
+    rien();
+    const verrou = verrouDe(ecrite(depot, sha, 'VERDICT: conforme'));
+    expect(takeLock(verrou, { pid: process.pid, wave: 'revue L1', started: T0.toISOString() }).ok).toBe(true);
+    rien();
+    releaseLock(verrou, process.pid);
+    expect(passe(p, { lancerRevue: jamais }).join('\n')).toMatch(/REVUE alpha:L1 : conforme → [^\n]*\nINTÉGRÉ alpha:L1/);
+  });
+
+  it('sans mur, les places de revue prises (2 par défaut, une seule ici) : le verdict écrit est rendu ; sans verdict écrit, la revue attend une place', async () => {
+    const { p, depot } = await parent();
+    const yaml = join(p, 'cadence.yaml');
+    writeFileSync(yaml, readFileSync(yaml, 'utf8').replace('moteur:\n', 'moteur:\n  revues: 1\n'));
+    const sha = brancheDuRun(depot, 'x.test.ts', 'vert\n');
+    fini(depot, true);
+    expect(passe(p, { lancerRevue: jamais }).join('\n')).not.toMatch(/revue lancée|REVUE/);
+    const fichier = ecrite(depot, sha, 'VERDICT: conforme');
+    expect(passe(p, { lancerRevue: jamais })).toContain(`REVUE alpha:L1 : conforme → ${fichier}`);
   });
 });

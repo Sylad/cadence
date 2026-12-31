@@ -64,15 +64,15 @@ const enCoursDe = (l: Lance): boolean => !!l.revue?.pid && !l.revue.verdict && h
 
 /**
  * Le passage des revues : d'abord les revues dont la session est morte rendent leur verdict (lu dans leur fichier, une ligne au salon) ;
- * puis les lots finis sans revue en lancent une, tant que moins de `places` tournent. Un lot sans branche de run, ou déjà dans la branche
+ * puis les lots finis sans revue en lancent une, tant que moins de `places` tournent ; sans place (mur de quota : 0), un verdict déjà écrit est
+ * rendu quand même, il ne coûte pas de session (L1325). Un lot sans branche de run, ou déjà dans la branche
  * courante de son dépôt (intégré), n'est pas relu : la ligne du passage le dit, rien ne monte au salon.
  */
 export function revues(p: SuiviRevues): void {
   for (const l of p.etat.lances.filter((x) => x.revue?.pid && !x.revue.verdict && !enCoursDe(x))) rendre(p, l);
   let tenues = p.etat.lances.filter(enCoursDe).length;
   for (const l of p.etat.lances.filter((x) => x.fini && !x.revue)) {
-    if (tenues >= p.places) return;
-    if (demarrer(p, l)) tenues++;
+    if (demarrer(p, l, tenues < p.places)) tenues++;
   }
 }
 
@@ -103,8 +103,8 @@ function sansRevue(depot: string, l: Lance, branche: string, sha: string | null)
   return tryGit(depot, ['merge-base', '--is-ancestor', sha, 'HEAD']) !== null ? 'déjà intégré' : null;
 }
 
-/** Lance la revue d'un lot fini ; rend vrai si une session tourne. Sans branche de run (`cadence/run-<id>`, `lot/<lot>`) ou déjà intégré : noté sans revue. */
-function demarrer(p: SuiviRevues, l: Lance): boolean {
+/** Lance la revue d'un lot fini s'il y a une place (`libre`), ou rend celle déjà écrite ; rend vrai si une session tourne. Sans branche de run (`cadence/run-<id>`, `lot/<lot>`) ou déjà intégré : noté sans revue. */
+function demarrer(p: SuiviRevues, l: Lance, libre: boolean): boolean {
   const depot = l.depot ?? gitRoot(p.dirDe(l.projet)) ?? p.dirDe(l.projet);
   const { branche, sha } = brancheDuLot(depot, l);
   // L1096 : la branche manque et sa récupération sera rejouée : la revue attend (arrivée malgré l'échec, elle est relue tout de suite)
@@ -125,6 +125,7 @@ function demarrer(p: SuiviRevues, l: Lance): boolean {
     rendre(p, l);
     return false;
   }
+  if (!libre) return false;
   if (sans) {
     l.revue = { a, fichier, sans };
     p.lignes.push(`pas de revue pour ${cleLot(l.projet, l.lot)} : ${sans}`);

@@ -2,7 +2,9 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { cmdRun } from '../src/run/cli.js';
+import { AIDE_RUN, cmdRun } from '../src/run/cli.js';
+import { avecBrief } from '../../scripts/echanges-ia.mjs';
+import { optionsLancement } from '../../scripts/options-run.mjs';
 import type { Etat } from '../src/run/run.js';
 import { empreinteSpec, piecesSpec, resultatDe } from '../../scripts/spec-prete.mjs';
 import { commite, depot, etats, fauxClaude, git } from './run-outils.js';
@@ -246,6 +248,30 @@ describe('relecture du lot : ce que la garde laissait passer ou disait mal', () 
     const repo = projet('    visible: true\n');
     const r = await lancer(repo, ['--sans-spec', 'urgence'], { env: { CADENCE_RUN_JOURNAL: '/dev/null', CADENCE_RUN_ID: '20261231100000-2' } });
     expect(r.sortie).toContain('raison notée au lot L609 et commitée'); expect(r.lances).toBe(1);
+  });
+
+  it('lot lancé par --brief : la commande du refus, rejouée avec --sans-spec "<raison>", part et note la raison', async () => {
+    const repo = projet('    visible: true\n');
+    writeFileSync(join(repo, 'b.yaml'), 'but: Montre la bande\ncriteres: [La bande est montrée]\nfichiers: [fait.txt]\nhors_perimetre: [le reste]\n'); commit(repo, 'brief');
+    const jouer = async (extra: string[]) => {
+      const b = avecBrief(['--brief', 'b.yaml', '--lot', 'L609', ...extra], repo);
+      if (!b.args) return { code: 2, sortie: b.erreur! };
+      const l: string[] = [];
+      return { code: await cmdRun(b.args, { cwd: repo, env: {}, out: (x) => l.push(x), err: (x) => l.push(x), now: () => new Date() }, fauxClaude([commite('fait.txt')])), sortie: l.join('\n') };
+    };
+    expect((await jouer([])).sortie).toContain('même commande avec --sans-spec "<raison>"');
+    const r = await jouer(['--sans-spec', 'urgence en production']);
+    expect(r.sortie).not.toContain('mots en trop'); expect(r.code, r.sortie).toBe(0);
+    expect(lire(repo, '.cadence/raf.yaml')).toContain('lancé sans spec prête : urgence en production');
+  });
+
+  it('--brief accepte la valeur de toute option de cadence run qui en prend une (lue dans l aide)', () => {
+    const d = projet(PAGE);
+    writeFileSync(join(d, 'b.yaml'), 'but: x\ncriteres: [y]\nfichiers: [z]\nhors_perimetre: [w]\n');
+    // une option à valeur la prend : elle ne reste pas dans les mots de la demande
+    const aValeur = [...new Set(AIDE_RUN.match(/--[a-z-]+/g))].filter((o) => !['--brief', '--reponse'].includes(o) && optionsLancement([o, 'valeur']).mots.length === 0);
+    expect(aValeur).toEqual(expect.arrayContaining(['--piece', '--lot', '--avec', '--sans-spec', '--modele']));
+    for (const o of aValeur) expect(avecBrief(['--brief', 'b.yaml', o, 'valeur'], d).erreur, o).toBeUndefined();
   });
 
   it('questions montées à l humain : la commande porte --tranche', async () => {

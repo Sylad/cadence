@@ -315,4 +315,4 @@ export function avecBrief(a, cwd) {
   return { args: [rendreBrief(b), ...reste, ...(b.pieces ?? []).flatMap((p) => ['--piece', p])] };
 }
 /** Les options de lancement qui prennent une valeur (scripts/options-run.mjs) : leur valeur n'est pas un mot de la demande. */
-const AVEC_VALEUR = new Set(['--piece', '--taille', '--lot', '--avec', '--registre', '--modele']);
+const AVEC_VALEUR = new Set(['--piece', '--taille', '--lot', '--avec', '--registre', '--modele', '--sans-spec']);

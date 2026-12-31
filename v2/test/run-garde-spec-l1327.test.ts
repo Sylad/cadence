@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -18,8 +18,8 @@ const commit = (repo: string, m: string) => { git(repo, 'add', '-A'); git(repo, 
 const lire = (repo: string, f: string) => readFileSync(join(repo, f), 'utf8');
 
 /** Le résultat que `cadence spec pret` écrit pour une spec prête (test/spec-pret-l1327.test.ts le montre), à l'empreinte réelle des fichiers. */
-function declarerPrete(repo: string, etat = 'prete') {
-  writeFileSync(join(repo, RESULTAT), JSON.stringify({ version: 1, etat, date: '2026-12-31T10:00:00.000Z', empreinte: empreinteSpec(repo, piecesSpec(repo, FICHE).fichiers),
+function declarerPrete(repo: string, etat = 'prete', fiche = FICHE) {
+  writeFileSync(join(repo, resultatDe(fiche)), JSON.stringify({ version: 1, etat, date: '2026-12-31T10:00:00.000Z', empreinte: empreinteSpec(repo, piecesSpec(repo, fiche).fichiers),
     relecteurs: [], avis: [], lecture: { passes: 1, questions: [] } }));
 }
 function projet(champs: string, o: { fiche?: boolean; prete?: boolean; lots?: string } = {}) {
@@ -278,6 +278,26 @@ describe('relecture du lot : ce que la garde laissait passer ou disait mal', () 
   it('questions montées à l humain : la commande porte --tranche', async () => {
     const repo = projet(PAGE); declarerPrete(repo, 'humain'); commit(repo, 'résultat');
     expect((await lancer(repo)).sortie).toContain(`cadence spec pret ${FICHE} --tranche "<sa décision>"`);
+  });
+
+  it('porte.spec.dir écrit autrement (./, //, lien symbolique) : la même fiche a la même empreinte, et un run de spec ne commence toujours pas le lot', async () => {
+    for (const dir of ['./docs/specs', 'docs//specs', 'docs/./specs/', 'fiches']) {
+      const repo = porteVerte(projet('    visible: true\n', { prete: true }));
+      if (dir === 'fiches') symlinkSync('docs/specs', join(repo, dir));
+      writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: test -f fait.txt\n  spec:\n    dir: ${dir}\n`); commit(repo, 'réglage');
+      const r = await lancer(repo, sansPorte, { actions: [ecritSpec] }); // la spec inchangée passe la garde
+      expect(r.sortie, dir).not.toContain('sans spec prête'); expect(r.code, r.sortie).toBe(0);
+      refuse(await lancer(repo)); // la fiche a changé et ce run n'a écrit qu'elle
+    }
+  });
+
+  it('porte.spec.dir « . » (fiches à la racine) : la fiche déclarée prête est reconnue', async () => {
+    const repo = projet('    visible: true\n', { fiche: false }), fiche = 'bande-lots-clos/fiche.yaml';
+    cpSync(join(racine, DIR), join(repo, 'bande-lots-clos'), { recursive: true });
+    writeFileSync(join(repo, fiche), lire(repo, fiche).replaceAll(`${DIR}/`, 'bande-lots-clos/'));
+    writeFileSync(join(repo, 'cadence.yaml'), 'porte:\n  test: test -f fait.txt\n  spec:\n    dir: .\n'); declarerPrete(repo, 'prete', fiche); commit(repo, 'fiches à la racine');
+    const r = await lancer(repo, ['--sans-maquette']);
+    expect(r.sortie).not.toContain('sans spec prête'); expect(r.code, r.sortie).toBe(0);
   });
 
   /** Une autre machine : le dépôt cloné, plan et commits compris, sans aucun état de run. */

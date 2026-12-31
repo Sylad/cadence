@@ -3,8 +3,8 @@
 // run part du commit. Passent sans elle : un lot déjà commencé (une correction), et `--sans-spec "<raison>"`, la raison notée au plan.
 // JavaScript, comme maquette-du-run.mjs : v2 l'importe hors de son rootDir (budget de lignes de v2/src, R29).
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { join, posix, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { fichiersNonCommites } from './arbre-non-commite.mjs';
@@ -25,9 +25,14 @@ const GABARIT = fileURLToPath(new URL('../templates/fiche.yaml', import.meta.url
 const liste = (v) => (v == null ? [] : Array.isArray(v) ? v.map(String) : [String(v)]);
 const parentDe = (repo, lot) => [...nomsDuRun(repo, lot).entier][0];
 
-/** Le dossier des fiches du projet (porte.spec.dir) ; un cadence.yaml absent ou illisible garde le défaut. */
+/**
+ * Le dossier des fiches du projet (porte.spec.dir), sous le nom que git et `cadence spec pret` lui donnent, lien symbolique suivi : ce nom fait la clé de
+ * chaque empreinte et dit quels commits n'ont touché que la spec. Un cadence.yaml absent ou illisible garde le défaut.
+ */
 function dossierDesSpecs(repo) {
-  try { return dossierSpecs(clePorte(parse(readFileSync(join(repo, 'cadence.yaml'), 'utf8'))).valeur ?? {}); } catch { return dossierSpecs({}); }
+  let dir = dossierSpecs({});
+  try { dir = dossierSpecs(clePorte(parse(readFileSync(join(repo, 'cadence.yaml'), 'utf8'))).valeur ?? {}); } catch { /* le défaut */ }
+  try { return relative(realpathSync(repo), realpathSync(join(repo, dir))).split(sep).join('/') || '.'; } catch { return dir; }
 }
 
 /**
@@ -37,7 +42,7 @@ function dossierDesSpecs(repo) {
 function fichesDuLot(repo, lot) {
   const dir = dossierDesSpecs(repo), { soi, tous } = nomsDuRun(repo, lot), abs = join(repo, dir);
   const dossiers = existsSync(abs) ? readdirSync(abs, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort() : [];
-  const lues = dossiers.map((d) => `${dir}/${d}/fiche.yaml`).filter((f) => existsSync(join(repo, f))).map((fiche) => ({ fiche, ...lireFiche(repo, fiche) }));
+  const lues = dossiers.map((d) => posix.join(dir, d, 'fiche.yaml')).filter((f) => existsSync(join(repo, f))).map((fiche) => ({ fiche, ...lireFiche(repo, fiche) }));
   const pour = (ids) => lues.filter(({ doc }) => doc && [...liste(doc.ecran?.lot), ...liste(doc.sujet?.lot)].some((l) => ids.has(l)));
   const siennes = pour(new Set([...soi, ...tous]));
   return { dir, fiches: siennes.length ? siennes : pour(new Set([parentDe(repo, lot)])), illisibles: lues.filter((l) => l.erreur) };

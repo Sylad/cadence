@@ -11,7 +11,7 @@
 // sauf quand il en donne déjà la commande exacte (L1276).
 // JavaScript, comme scripts/etapes-porte.mjs : v2 l'importe hors de son rootDir.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { lireEtapes } from './etapes-porte.mjs';
@@ -33,9 +33,9 @@ export const OUTILS_PERMIS = ['analyse'];
 export const DOC_ANALYSE = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'analyse.md');
 const OPTIONS_ANALYSE = new Set(['--help', '-h', '--init']), OPTIONS_ANALYSE_VALEUR = new Set(['--contre', '--outil']);
 
-/** porte.spec.dir (défaut docs/specs, comme src/porte/porte-config.ts) ; une valeur que src/porte/porte-config.ts refuserait garde le défaut. */
+/** porte.spec.dir (défaut docs/specs), lu comme src/porte/porte-config.ts : « ./docs//specs/ » vaut docs/specs ; une valeur qu'il refuserait garde le défaut. */
 export function dossierSpecs(o) {
-  const d = typeof o.spec?.dir === 'string' ? o.spec.dir.trim().replace(/\/+$/, '') : '';
+  const brut = typeof o.spec?.dir === 'string' ? o.spec.dir.trim() : '', d = brut && posix.normalize(brut).replace(/\/+$/, '');
   return d && !isAbsolute(d) && !d.split(/[\\/]/).includes('..') ? d : 'docs/specs';
 }
 /** Le nombre de fiches `<dir>/<écran>/fiche.yaml` présentes. */

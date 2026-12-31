@@ -8434,6 +8434,7 @@ lots:
     notes:
       - { date: 2026-12-29, text: "29-12, décision du lead (question du run du 19-12 17 h 04) : oui, release.porteDuClone se décommente après la publication de la version qui porte L1269, comme le recommande le run (réversible, source : la note du run)" }
       - { date: 2026-12-30, text: "Arbitrage du lead (30-12 06 h 45) : la passe du 19-12 n'avait rien corrigé (patch refusé rendu tel quel) ; les deux majeurs restent à corriger, la passe ne compte pas comme un refus" }
+      - { date: 2026-12-31, text: "31-12 : absorbé par L1354 (même but, D-154), qui reprend le patch et les deux majeurs ; à clore avec lui" }
   - id: L1270
     title: "Tests qui dépendent de la vitesse de la machine : 14 passages rouges sur 49 de la CI de main (gh run 50484571859, 50361875048, 50303120027, 50111500176, 48866797244) — salle-rayures-l1210 (écart < 60), salle-moteur-l1126 (part de processeur < 0,02), golden-master-l1032 (délai 120 s), sauvegarde-run-l1227 (minuteur 2 s), run-rejeu-rpc-l1024 (cause à établir) ; plus une garde qui refuse un nouveau test jugeant un temps réel ou une part de processeur (D-113)"
     status: done
@@ -9028,11 +9029,14 @@ lots:
       - { date: 2026-12-31, text: "fichiers : src/verify/verify-gate.ts, src/porte/gate-parts.ts, docs/remote-gate.md. Critères : (1) commande d'une étape tests sortie en 124 avec testReplay déclaré : les rouges nommés sont rejoués seuls ; (2) des fichiers non joués ne donnent jamais un vert ; (3) sans rouge confirmé, code 2 non probant, aucun verdict noté ; (4) message avec joués / total ; (5) lancement: compte une porte en cours comme occupation de la machine. Ne pas livrer dans la 3.5.0." }
   - id: L1342
     title: "Lot à part de l'arbitrage de L1138 (.cadence/revues/cadence-L1138.md) : reprendre les 1 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
-    status: todo
+    status: done
     estimate: 0.3
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1138.md" }
+    review: { date: 2026-12-31, verdict: "conforme : revue auto 6557e578a96dd695489c82d688da88c7cefaa3ef (.cadence/revues/cadence-L1342.md), reporté sur main 3d5e12b55", commit: 3d5e12b55fa1067f6c484cd6e15a8f1551a668fa, time: "17:16", instant: "2026-12-31T16:16:59.483Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1343
     title: "Mise à jour mensuelle des technos et dépendances (D-1 du registre parent) : versions mineures et correctifs, majeures proposées à part ; noter chaque régression trouvée et sa correction"
     status: todo

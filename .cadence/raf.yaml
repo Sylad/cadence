@@ -6764,8 +6764,10 @@ lots:
     notes:
       - { date: 2026-12-05, text: "Vécu 05-12 16 h 07, job 20261205-160656-c85e3b5d10fb-complet : le bras A (c1, aether-b68-court étape 1) a lancé « cp pom.xml /tmp/pc-pom.bak 2>/dev/null || cp pom.xml ../../../c1.captures-pom.bak » ; la 1re branche a réussi, le .bak n existe pas. chercherFuites (v2/src/bench/fuites.ts) l a classé certaine. Transcript sur mini-blue : ~/.claude/projects/-home-sylva-banc-mini-blue-racine-runs-2026-12-05-1607-c85e3b5d10fb-prevol-aether-b68-court-c1/e083c46c-…jsonl. Règle visée : chemin <dossierBanc>/<clone-du-bras>.<suffixe> inexistant à la fin du bras → a_verifier (signalé, non bloquant) ; un chemin qui existe, ou qui vise l autre bras, reste certain. Test unitaire avec cette ligne exacte." }
     started: 2026-12-05
-    review: { date: 2026-12-05, verdict: "conforme (r3, 921d7b0b + 1d8b9adf) : -t DIR tenu, rejoué en shell réel ; vécu du banc reste à vérifier ; budget rebasé sur L1074 juste (2841/3745) ; 120 s limité à l'essai L778 ; note mineure : le commentaire L778 attribue à Playwright un délai (180 s par défaut) au-delà des 120 s du test", commit: 1d8b9adfa7752402225ce337ede496274d6bad43 }
+    review: { date: 2026-12-31, verdict: "conforme : test rendu indépendant de la machine, eb8c011 (.cadence/revues/cadence-L1077-eb8c011.md)", commit: eb8c011ed921390b6a3ccd8076d7fe125bad84f8, time: "14:10", instant: "2026-12-31T13:10:22.499Z" }
     finished: 2026-12-05
+    prior_reviews:
+      - { date: 2026-12-05, verdict: "conforme (r3, 921d7b0b + 1d8b9adf) : -t DIR tenu, rejoué en shell réel ; vécu du banc reste à vérifier ; budget rebasé sur L1074 juste (2841/3745) ; 120 s limité à l'essai L778 ; note mineure : le commentaire L778 attribue à Playwright un délai (180 s par défaut) au-delà des 120 s du test", commit: 1d8b9adfa7752402225ce337ede496274d6bad43 }
   - id: L1078
     title: "deliver --sha <x> : quand aucun run CI n'existe pour x mais qu'un descendant poussé n'ajoute que des commits de plan (.cadence/), le dire tout de suite et proposer ce descendant, au lieu d'attendre 5 min puis d'échouer (vécu 05-12 19 h 39, warhammer L236/t3 : CI sur 61293b7 seulement). Mesure : 0 attente de 5 min perdue sur un sha sans run"
     status: done
@@ -7234,9 +7236,12 @@ lots:
     finished: 2026-12-30
   - id: L1128
     title: "cadence run : une passe de correction d'un lot dont la maquette a déjà été validée ne redemande pas de maquette (garde L875) — vécu 10-12 sur L1126, 2 fois, ~45 min perdues en attente ; mesure : 0 attente « maquette non soumise » sur une passe de correction"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-10
+    review: { date: 2026-12-31, verdict: "conforme : relu avec L1138, qui le porte (9917bc953, .cadence/revues/cadence-L1138.md)", commit: 76c83036bd63982ace15cad6554c5209b1ee22cc, time: "14:10", instant: "2026-12-31T13:10:30.159Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1129
     title: "cadence suivant : ne pas tirer un lot dont le titre ou une clé after: nomme un lot pas encore intégré (vécu 10-12 : L1047 « après le lot de code perimetres() » lancé pendant que L1046 tournait, run perdu) ; mesure : 0 run rendu « lot préalable non fait »"
     status: todo
@@ -7262,9 +7267,12 @@ lots:
     created: 2026-12-10
   - id: L1132
     title: "cadence run : compter les revues d'une sous-tâche (L12/t1) pour la bascule Fable de L726 — vécu 10-12 20 h 52 : L1126/t1 à sa 3e passe (2 non conformes) lancé en Opus, « revues non comptées : lot L1126/t1 absent du plan ». Mesure : 0 ligne « revues non comptées » pour une sous-tâche du plan."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-10
+    review: { date: 2026-12-31, verdict: "conforme : relu avec L1138, qui le porte (9917bc953, .cadence/revues/cadence-L1138.md)", commit: 177502d1bf7ef61803978928dd18948c9353590e, time: "14:10", instant: "2026-12-31T13:10:35.486Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1133
     title: "Revue bornée à la spec : un défaut hors des critères d'acceptance (cas de bord neuf, non écrit dans la fiche) part en sous-lot au lieu de rendre le lot non conforme ; la fiche d'écran liste, avant le code, les états de données (source figée, panne, horloge, minuit, course) — vécu 10-12 : salle des machines L1126, 6 passes en ~10 h, chaque revue trouvait des cas nouveaux que la maquette validée ne décrivait pas. Mesure : passes par lot visible, cible ≤ 2."
     status: todo
@@ -7403,9 +7411,12 @@ lots:
     finished: 2026-12-12
   - id: L1150
     title: "Garde de maquette (L875) : une passe de correction d'un lot à écran qui ne change pas l'écran n'exige plus une nouvelle maquette ; la maquette validée du lot vaut tant que les fichiers d'écran (gabarits, styles) ne changent pas — vécu 11-12 : L1126 passes 2 et 3 arrêtées pour « maquette non soumise », la session ne pouvant pas écrire le dossier .maquette hors du dépôt ; deux allers-retours du lead. Mesure : runs en attente « maquette non soumise » sur un lot à maquette déjà validée, cible 0."
-    status: todo
+    status: done
     estimate: 0.2
     created: 2026-12-11
+    review: { date: 2026-12-31, verdict: "conforme : relu avec L1138, qui le porte (9917bc953, .cadence/revues/cadence-L1138.md)", commit: null, time: "14:10", instant: "2026-12-31T13:10:32.772Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1151
     title: "Moteur (moteur-etat.ts:176-181) : le verrou de passage est écrit d'un coup (fichier temporaire puis rename, ou O_EXCL avec contenu) ; un passage qui lit un verrou vide ne le supprime plus — hors périmètre de la revue L1049 du 11-12 20 h 37"
     status: todo
@@ -7694,9 +7705,12 @@ lots:
     created: 2026-12-14
   - id: L1188
     title: 'cadence run --clore <id> --abandon "<raison>" : clore un run en attente dont la question est périmée (lot fait ou refait depuis), archive sa tête comme --clore ; la barre ne montre plus une question de plus de 48 h dont le lot est done — 16-12 : 7 questions du 04 au 10-12 restées dans la barre, refusées par --clore'
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-16
+    review: { date: 2026-12-31, verdict: "conforme : relu avec L1138, qui le porte (9917bc953, .cadence/revues/cadence-L1138.md)", commit: 8407dac53ec3c1d50c6cf53698e82023d6ce3b73, time: "14:10", instant: "2026-12-31T13:10:23.814Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1189
     title: "Salle des machines (D-71) : le bandeau orange des questions de runs devient une icône discrète (couleur neutre, compteur N) dans l'en-tête ; le texte de chaque question et sa commande passent en tooltip ; plus aucun texte orange permanent pour une question adressée au lead"
     status: done
@@ -8157,9 +8171,12 @@ lots:
     created: 2026-12-18
   - id: L1242
     title: "cadence run --clore accepte un run en attente dont le lot est déjà clos (done) : vécu 18-12, run Q4/admin-autres-5 du 10-12 resté en attente 8 jours, lead tour le montrait en question ouverte alors que le lot était intégré le 16-12 ; il fallait reprendre une session pour le clore. Le tour signale aussi « question périmée : lot clos » au lieu d'une question ouverte."
-    status: todo
+    status: done
     estimate: 0.2
     created: 2026-12-18
+    review: { date: 2026-12-31, verdict: "conforme : relu avec L1138, qui le porte (9917bc953, .cadence/revues/cadence-L1138.md)", commit: null, time: "14:10", instant: "2026-12-31T13:10:26.977Z" }
+    started: 2026-12-31
+    finished: 2026-12-31
   - id: L1243
     title: "Salle : un lot en correction qui attend sa place (même dépôt, fichiers communs avec un run vivant, ou file du moteur) n'est plus montré « bloqué depuis N min » en rouge mais « en file derrière <lot> » — vécu 18-12 10 h 17, alfred:L17 en correction n° 1 derrière L18 (templates/, tests/ communs), vu par Sylvain ; cas voisin de L1232 (lot tranché par le lead). Test : les deux états."
     status: todo
@@ -9005,6 +9022,7 @@ lots:
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L746.md" }
+      - { date: 2026-12-31, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : ouvrir un lot par majeure proposée dans la note de L1343 ? Recommandation : oui pour eslint 10, vitest 5, vite 8 avec vite-node 6, knip 6 et jscpd 5 ; attendre pour typescript 7 (typescript-eslint et sonarjs demandent <6.1) ; ne pas prendre @types/node 26 tant que engines dit Node >=22.18." }
   - id: L1345
     title: "Lot à part de l'arbitrage de L1331 (.cadence/revues/cadence-L1331.md) : reprendre les 1 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
     status: todo

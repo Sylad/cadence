@@ -2,12 +2,11 @@
 // ux-reviewer, livré avec le paquet, quand le projet ne déclare aucun relecteur ux qui vaille pour la fiche. Ce module dit qui relit et où vit sa définition.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { parse } from 'yaml';
 import { motif } from '../scripts/porte-rapide.mjs';
 import { textes } from '../scripts/nouveautes-du-run.mjs';
 import type { Relecteur } from './config/spec-keys.js';
 import { RafError } from './plan/plan-types.js';
-import { type AgentDef, readAgents } from './session-claude/launch.js';
+import { type AgentDef, enTete, readAgents } from './session-claude/launch.js';
 import { AGENTS_DIR, SKILLS_DIR } from './skills.js';
 
 const plat = (t: string): string => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -54,7 +53,7 @@ export function relecteursDe(declares: Relecteur[] | null, m: Matiere, ecran: bo
 /** Le skill `nom` en agent : son texte entier, et le dossier où ses fichiers se lisent. */
 function skillEnAgent(fichier: string, nom: string): AgentDef {
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(readFileSync(fichier, 'utf8'));
-  const description = (m ? (parse(m[1]!) as { description?: unknown } | null)?.description : undefined) ?? nom;
+  const description = (m ? enTete(m[1]!).description : undefined) ?? nom;
   return { description: String(description), prompt: `Base directory for this skill: ${dirname(fichier)}\n\n${(m ? m[2]! : readFileSync(fichier, 'utf8')).trim()}` };
 }
 

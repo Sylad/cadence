@@ -256,15 +256,30 @@ export function buildLocalArgs(spec: StepSpec, agents: Record<string, AgentDef>)
   return args;
 }
 
-/** Définitions d'agents du paquet (`agents/*.md`) au format de --agents. */
+const sansGuillemets = (v: string): string => v.trim().replace(/^(["'])([\s\S]*)\1$/, '$2');
+
+/**
+ * L'en-tête d'une définition d'agent ou de skill. Un fichier installé chez l'utilisateur écrit souvent sa description sans guillemets, avec « : » dedans :
+ * Claude Code le charge, YAML le refuse (L1327). Refusé, il se lit clé par clé, les lignes en retrait à la suite ; `tools` en ligne, entre crochets ou en liste.
+ */
+export function enTete(bloc: string): Record<string, unknown> {
+  const lf = bloc.replace(/\r\n/g, '\n');
+  try { return (parse(lf) ?? {}) as Record<string, unknown>; } catch {
+    return Object.fromEntries([...lf.matchAll(/^([A-Za-z][\w-]*):(.*(?:\n[ \t].*)*)/gm)].map(([, cle, v]) => [cle!,
+      cle === 'tools' ? v!.split(/[,\n]/).map((t) => sansGuillemets(t.replace(/^\s*(?:- |\[)|\]\s*$/g, ''))).filter(Boolean)
+        : cle === 'omitClaudeMd' ? v!.trim() === 'true' : sansGuillemets(v!.replace(/\s*\n\s*/g, ' '))]));
+  }
+}
+
+/** Définitions d'agents d'un dossier (`agents/*.md` : paquet, projet ou utilisateur) au format de --agents. Un fichier sans nom ni description est passé. */
 export function readAgents(dir: string): Record<string, AgentDef> {
   const out: Record<string, AgentDef> = {};
   if (!existsSync(dir)) return out;
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.md'))) {
     const text = readFileSync(join(dir, f), 'utf8');
-    const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text);
+    const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
     if (!m) continue;
-    const meta = parse(m[1]) as { name?: string; description?: string; tools?: string; omitClaudeMd?: unknown };
+    const meta = enTete(m[1]!) as { name?: string; description?: string; tools?: string; omitClaudeMd?: unknown };
     if (!meta?.name || !meta.description) continue;
     out[meta.name] = {
       description: meta.description,

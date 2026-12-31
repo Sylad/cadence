@@ -301,6 +301,42 @@ describe('critère 3 : les relecteurs déclarés par le projet', () => {
     for (const [m, t] of [['prix', 'il a pris'], ['pris', 'le prix'], ['port', 'les portes'], ['canal', 'canard'], ['mal', 'normal']] as const) expect(lu(m, t), `${m} / ${t}`).toBe(false);
   });
 
+  // La forme des agents réellement installés : une description non citée qui contient « : ». Claude Code la charge, un parseur YAML strict la refuse.
+  const installe = (dossier: string, nom: string, outils = 'tools: Read, Grep') => {
+    mkdirSync(dossier, { recursive: true });
+    writeFileSync(join(dossier, `${nom}.md`), `---\nname: ${nom}\ndescription: Expert cartes (projet perso) : OACI, symboles. Exemple : « les vagues ».\n${outils}\nmodel: opus\n---\nTu connais les cartes.\n`);
+  };
+
+  it('un agent sans rapport à l en-tête YAML invalide n arrête ni le relecteur par défaut ni les relecteurs déclarés', async () => {
+    const defaut = projet();
+    installe(join(defaut.home, 'agents'), 'sans-rapport');
+    const r = await defaut.pret({});
+    expect(r.code, r.sortie).toBe(0);
+    expect(r.appels.map((a) => a.agent)).toEqual(['ux-reviewer', 'spec-lecteur']);
+    const p = projet({ config: conf('{ role: ux, skill: interface-utilisable }', '{ role: metier, agent: inquisiteur, quand: [lot] }') });
+    installe(join(p.home, 'agents'), 'sans-rapport'); agentDans(join(p.home, 'agents'), 'inquisiteur');
+    const skill = join(p.home, 'skills/interface-utilisable');
+    mkdirSync(skill, { recursive: true }); writeFileSync(join(skill, 'SKILL.md'), '---\nname: interface-utilisable\ndescription: règles\n---\nCibles de 44 px.\n');
+    const s = await p.pret({});
+    expect(s.code, s.sortie).toBe(0);
+    expect(s.appels.map((a) => a.agent).sort()).toEqual(['inquisiteur', 'interface-utilisable', 'spec-lecteur']);
+  });
+
+  it('relecteur dont l en-tête est invalide : chargé quand même, avec son texte, sa description et ses seuls outils', async () => {
+    for (const outils of ['tools: Read, Grep', 'tools: [Read, Grep]', 'tools:\n  - Read\n  - "Grep"']) {
+      const p = projet({ config: conf('{ role: metier, agent: cartes }', '{ role: metier, skill: symboles }') });
+      installe(join(p.home, 'agents'), 'cartes', outils);
+      const skill = join(p.home, 'skills/symboles');
+      mkdirSync(skill, { recursive: true }); writeFileSync(join(skill, 'SKILL.md'), '---\nname: symboles\ndescription: Symboles : front, grain\n---\nUn front a ses triangles.\n');
+      const r = await p.pret({});
+      expect(r.code, r.sortie).toBe(0);
+      const def = (nom: string) => JSON.parse((r.appels.find((a) => a.agent === nom) as unknown as { agents: string }).agents)[nom];
+      expect(def('cartes'), outils).toMatchObject({ description: 'Expert cartes (projet perso) : OACI, symboles. Exemple : « les vagues ».', prompt: 'Tu connais les cartes.', tools: ['Read', 'Grep', 'StructuredOutput'] });
+      expect(def('symboles').description).toBe('Symboles : front, grain');
+      expect(def('symboles').prompt).toContain('Un front a ses triangles.');
+    }
+  });
+
   it('clé mal formée : erreur nommée, aucune session', async () => {
     const r = await projet({ config: conf('{ role: chef, agent: x }') }).pret({});
     expect(r.appels).toEqual([]);

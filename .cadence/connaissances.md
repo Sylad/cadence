@@ -1,5 +1,4 @@
 # Connaissances du projet
-- `test/plan-reel.ts` fournit déjà `lotsDuPlanReel()` pour lire ensemble les lots actifs et archivés. (L1344, 2026-12-31)
 - dans `agents/`, `skills/` et `templates/`, écrire la version d'un outil en « x.y » : un x.y.z non publié, de majeure égale ou supérieure à celle du paquet, rougit `test/golden-master-version-montee-l1106.test.ts`, que la porte rapide joue toujours. (L1294, 2026-12-31)
 - `/flux` peut livrer ensemble la vue de connexion et celle du compteur du jour. `premiereVue` les sépare à la ligne vide. (L1329, 2026-12-31)
 - setuptools accepte une liste `file:` poursuivie après une virgule sur la ligne indentée suivante. (L1351, 2026-12-31)
@@ -40,3 +39,4 @@
 - `relativePaths` conserve le préfixe `./` de `worktreeDeps`, tandis que `dossierDePartie` le normalise pour `porte.test`. (L1377, 2027-01-01)
 - la parité porte ↔ CI (`key`, src/porte/ci-parity.ts:229) coupe la commande à sa première option : `vitest run --exclude x` et `vitest run` y sont la même commande. (L1327, 2027-01-01)
 - cinq noms de test existent en double (`cli.test.ts` dans `test/` et `v2/test/`, `banc.test.ts`…) ; une page qui cite l'un fait jouer la suite complète quand on supprime l'autre, car la recherche ne lit que le nom, pas le chemin. (L1265, 2027-01-01)
+- les 19 anciens runs Cadence avec porte rouge examinés ont `duree_s` mais aucun `portes[].fin`. (L1386, 2027-01-01)

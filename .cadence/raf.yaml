@@ -9178,6 +9178,7 @@ lots:
     created: 2026-12-31
     notes:
       - { date: 2027-01-01, text: "Sylvain, 01-01 12 h 26 : « ok reco », fiche v11 et ses six choix validés ; L1347a = L1347, L1347b = L1382, L1349a = L1349, L1349b = L1383 ; fiche jointe en pièce (spec-v11.md, § 13)" }
+      - { date: 2027-01-01, text: "sans-spec : fiche v11 de la salle validée par Sylvain le 01-01 à 12 h 26, jointe en pièce (spec-v11.md, § 13), hors du gabarit fiche.yaml" }
   - id: L1350
     title: Salle v3, documentation et images du README refaites (D-149)
     status: todo
@@ -9459,6 +9460,7 @@ lots:
     created: 2027-01-01
     notes:
       - { date: 2027-01-01, text: "Sylvain, 01-01 12 h 26 : « ok reco », fiche v11 et ses six choix validés ; L1347a = L1347, L1347b = L1382, L1349a = L1349, L1349b = L1383 ; fiche jointe en pièce (spec-v11.md, § 13)" }
+      - { date: 2027-01-01, text: "sans-spec : fiche v11 de la salle validée par Sylvain le 01-01 à 12 h 26, jointe en pièce (spec-v11.md, § 13), hors du gabarit fiche.yaml" }
   - id: L1384
     title: "Inquisition : l'acolyte du soupçon entre dans cadence (D-168) — lenteur de chaque étape contre sa médiane, lots abandonnés ou repris, code annulé, fichiers réparés par 4 lots ou plus en 7 jours ; le juge tranche chaque ligne. Modèle éprouvé : cycle.py soupcons du dossier developpeur ; rien de propre à notre dossier dans le code"
     status: todo

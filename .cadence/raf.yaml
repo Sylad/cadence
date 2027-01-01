@@ -9556,6 +9556,13 @@ lots:
       - { date: 2027-01-01, text: "Vu le 01-01 16 h 50 : CI de main rouge au sha 719a6959d (run GitHub 53157020189, tests 22), publication 3.7.0 refusée. test/fichiers-joues-l1003.test.ts R7 attend [] et reçoit ['test/copies-tenues.test.ts'] (L1389 : seul describe.skipIf au premier niveau). La porte du lot L1389 était verte : fichiers-joues-l1003 énumère test/ et v2/test/ mais manque à bounds ** de cadence.yaml." }
       - { date: 2027-01-01, text: "C1 : test/copies-tenues.test.ts a au moins un describe ou it de premier niveau non conditionnel, qui vérifie un vrai comportement sans /proc (copiesTenues sans dossier tenues rend un ensemble vide ; note illisible ou de nom étranger). C2 : test/fichiers-joues-l1003.test.ts vert et ajouté à la règle bounds '**' de cadence.yaml. C3 : un test rougit quand un fichier de test qui énumère test/, v2/test/ ou src/ du dépôt (readdirSync, readdir, glob) n'est pas dans cette règle ; preuve par mutation : retirer fichiers-joues-l1003 de la liste le rend rouge ; les autres manquants trouvés sont ajoutés avec leur durée mesurée. C4 : seuls les tests touchés, tsc et qualité sont joués pendant le run. Hors périmètre : scripts/copies-tenues.mjs, src/acceptation/." }
       - { date: 2027-01-01, text: "fichiers : test/copies-tenues.test.ts, test/porte-rapide-active-l1293.test.ts, cadence.yaml, docs/mesures/porte-rapide-l838.md, changelog.d/L1393.md" }
+  - id: L1394
+    title: "Spec d'écran : lire et contrôler une spec complète en Markdown (positions, couleurs, mouvements, largeurs libres, plusieurs lots), au lieu de la refuser faute de fiche.yaml (D-172, D-141)"
+    status: todo
+    estimate: 1.5
+    created: 2027-01-01
+    notes:
+      - { date: 2027-01-01, text: "Fiche : tmp/fiches/cadence-L1394.md ; demande D-172 de Sylvain." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

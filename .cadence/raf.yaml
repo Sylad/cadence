@@ -9471,6 +9471,12 @@ lots:
     created: 2027-01-01
     notes:
       - { date: 2027-01-01, text: "Issue #107 (compte pro, mesuré sur la 3.3.0). Critères : 1. la perte d'une porte rouge va de son verdict au verdict vert suivant du même run ; 2. --json et le texte montrent les trois parts : porte rouge, correction et attentes, porte rejouée ; leur somme égale le total ; 3. un run fini sans vert compte jusqu'à sa fin et le dit ; 4. cas du ticket rejoué à l'échelle, noms inventés : 395 s + correction + 854 s donnent le temps total entre les deux verdicts, et non 6,6 min ; 5. rien n'est compté deux fois avec la compaction (#106). Hors périmètre : les autres causes." }
+  - id: L1387
+    title: "cadence analyse : lire la sortie de ruff format 0.17 (« unformatted: » puis « --> fichier »), sinon la porte de tout projet Python est rouge sans fichier"
+    status: doing
+    estimate: 1
+    created: 2027-01-01
+    started: 2027-01-01
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

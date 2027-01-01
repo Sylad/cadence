@@ -40,3 +40,4 @@
 - `raf check` reçoit les lots sans le chemin du plan sélectionné, contrairement aux commandes d’écriture qui disposent de `--file` et `RAF_FILE`. (L1390, 2027-01-01)
 - le `npm ci` de cadence joue `prepare`, qui compile `dist/` et `v2/dist/` ; `porte.gate.install` y est donc rejouée (environ 17 s) à chaque porte d'un run dont le commit a changé. (L1377, 2027-01-01)
 - dans cadence, `npm ci` compile (`prepare` lance `tsc` deux fois) ; une erreur de type du lot fait donc échouer `porte.gate.install` en code 2, avant la porte. (L1377, 2027-01-01)
+- `refuseLeadOnly` contrôle les preuves de banc uniquement pour la commande `note`. (L1133, 2027-01-01)

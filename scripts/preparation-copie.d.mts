@@ -11,4 +11,4 @@ export function remettreDependances(racine: string): string[];
 export function ligneSansOutil(preparation: Preparation | undefined, codes: number[]): string | null;
 /** Une porte de run : ce qu'elle rend, `signal` posé quand aucune correction n'est à ouvrir, et ce qui interdit de noter son verdict. */
 export interface PorteRendue { ok: boolean; sortie: string; signal?: number }
-export function rendrePorte(e: AvecPreparation & { id: string }, p: PorteRendue & { code?: number | null }, excuses: string[], out: (l: string) => void): { rendu: PorteRendue; excuses: string[] };
+export function excuserSansOutil(e: AvecPreparation & { id: string }, p: PorteRendue & { code?: number | null }, excuses: string[], out: (l: string) => void): { rendu: PorteRendue; excuses: string[] };

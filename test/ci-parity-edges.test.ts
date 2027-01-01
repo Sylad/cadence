@@ -129,6 +129,16 @@ describe('parité porte ↔ CI — bords (L499)', () => {
     expect(ci('pytest tests/e2e', {}, 'porte:\n  test: pytest\n')).toEqual(['pytest tests/e2e']);
   });
 
+  it('E19 bis — des fichiers nommés sont couverts par la suite entière de la porte, jamais l\'inverse, ni une autre configuration, ni un autre lanceur', () => {
+    const porte = (test: string) => `porte:\n  test: ${test}\n`;
+    expect(ci('npx vitest run test/a.test.ts test/b.test.ts')).toEqual([]);
+    expect(ci('npx jest a.test.js', {}, porte('npx jest'))).toEqual([]);
+    expect(ci('npx vitest run', {}, porte('npx vitest run test/a.test.ts'))).toEqual(['npx vitest run']);
+    expect(ci('npx vitest run test/a.test.ts', {}, porte('npx vitest run test/b.test.ts'))).toEqual(['npx vitest run test/a.test.ts']);
+    expect(ci('npx vitest run e2e/a.test.ts --config e2e.config.ts')).toEqual(['npx vitest run e2e/a.test.ts --config e2e.config.ts']);
+    expect(ci('pytest lent/test_a.py', {}, porte('pytest'))).toEqual(['pytest lent/test_a.py']);
+  });
+
   it('E20 — sous-shells : (cd backend && npm test) && (cd frontend && npx vitest run) est lu, le cd ne fuit pas hors de la parenthèse', () => {
     const files = { 'backend/package.json': '{"scripts":{"test":"jest"}}', 'frontend/package.json': '{"scripts":{"test":"vitest run"}}' };
     const gate = 'porte:\n  test:\n    - { dir: backend, run: npm test }\n    - { dir: frontend, run: npx vitest run }\n';

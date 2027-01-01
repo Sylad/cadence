@@ -159,8 +159,8 @@ porte:
   `.github/workflows/` and print `parité porte ↔ CI : la CI (<workflow>) joue « <command> », que porte.test et
   porte.build ne jouent pas`: a green gate says nothing about that test. An npm script on either side is unfolded through
   its package.json, whatever the shape of the call (L883): `npm run gate 2>&1 | tail -40`, `npm run -s gate`, `npm --prefix app
-  run gate`, `bash -c "npm run gate"`; `--workspace` or `--filter` stays unfolded. A gate that plays the whole
-  `vitest run` covers a CI step that plays `vitest run <files>` with the same configuration (L1327).
+  run gate`, `bash -c "npm run gate"`; `--workspace` or `--filter` stays unfolded.
+  Files named to `vitest run` or `jest` are covered by a gate that plays the whole suite (L1327, L1377); another `--config` is not.
 - **Where it is played.** In a throwaway copy of the sha, even when the main tree is clean at it (L1008: a commit of the lead
   during the gate no longer makes it « non probant »), whose dependencies come from `worktreeDeps` (default: every
   `node_modules` and `.venv`), plus the ignored files named by `worktreeFiles`; `verify.inPlace: true` plays it in the main tree

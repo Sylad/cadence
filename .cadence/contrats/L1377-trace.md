@@ -26,3 +26,8 @@ Les tests des fichiers touchés et de ceux qui les lisent : 54 fichiers et 734 v
 Une seule, par un sous-agent neuf (general-purpose), une fois les tests verts. Il a reçu la demande et le diff à lire, sans résumé, avec l'interdiction de jouer la suite entière.
 Il a rendu 12 défauts, chacun avec une preuve rejouable, tous écrits par ce run. Les 12 sont corrigés ; 11 ont leur test, le douzième est une phrase de `docs/porte.md`.
 Trois soupçons non montrés sont laissés : une installation en échec suivie d'une porte verte sur les anciennes dépendances (documenté), un second `npm ci` si la commande déclarée n'est pas exactement `npm ci`, et une régénération (`run.regenerate`) en 127, qui ouvre encore une correction.
+
+## Passe de correction de la porte rapide
+
+Trois rouges réels : C3 (`rendrePorte`, nom compté comme une porte jouée alors qu'elle n'en joue aucune : `excuserSansOutil`), E19 (rouge depuis L1373 : la CI nomme des fichiers de la suite que la porte joue entière) et le run à blanc de L1346 (il lisait un `v2/dist` compilé en cours de lot : il compile maintenant son paquet).
+Le quatrième (lead-salon) n'était rouge que sous charge. `vitest related` sur les fichiers retouchés a ramené 572 fichiers, 9 669 tests verts.

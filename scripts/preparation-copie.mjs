@@ -157,7 +157,7 @@ export const ligneSansOutil = (preparation, codes) => (preparation && sansOutil(
  * Ce que la porte d'un run rend (`p` : ok, sortie, signal, et `code`, celui de sa commande rouge) et pourquoi son verdict ne se note pas (`excuses`). Rouge
  * faute d'outil : la cause en tête de la sortie, et `signal` à 127, le chemin sans correction de L932. La préparation est oubliée : la reprise la rejoue.
  */
-export function rendrePorte(e, { code, ...p }, excuses, out) {
+export function excuserSansOutil(e, { code, ...p }, excuses, out) {
   const l = p.ok ? null : ligneSansOutil(e.preparation, [code]);
   if (!l) return { rendu: p, excuses };
   delete e.preparation;

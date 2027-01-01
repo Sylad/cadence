@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { citeLot, lotsDuRun, phraseLots } from '../scripts/fournee-run.mjs';
+import { construirePaquet } from '../scripts/golden-master.mjs';
 import { CONSIGNES, lireSession } from '../scripts/respect-consignes.mjs';
 import { run } from '../src/cli.js';
 import { lireRuns } from '../src/lead/moteur-machines.js';
@@ -22,7 +23,10 @@ const { COLLECTOR } = (await import(new URL('../plugins/cadence-hud/hooks/collec
 const { parsePublications, tenues } = (await import(new URL('../plugins/cadence-hud/hooks/tenue.ts', import.meta.url).href)) as {
   parsePublications: (raw: unknown) => object[]; tenues: (p: object[], banc: null) => { detail: string }[];
 };
-const BIN = join(import.meta.dirname, '..', 'bin');
+// Les binaires d'un paquet compilé depuis les sources : le dist/ et le v2/dist/ du dépôt (ignorés par git) peuvent dater d'un code antérieur (rouge de L1377).
+let paquet: string, BIN: string;
+beforeAll(() => { paquet = tempDir({ partage: true }); BIN = join(construirePaquet(paquet), 'bin'); });
+afterAll(() => rmSync(paquet, { recursive: true, force: true }));
 const FOURNEE = ['L1346', 'L1347', 'L1351'], DITE = 'L1346 + 2 (L1347, L1351)';
 
 let home: string;

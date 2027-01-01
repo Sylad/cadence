@@ -10,7 +10,7 @@ import { PORTE_MS } from '../socle.js';
 import { lireRef } from '../../../scripts/qualite.mjs'; // le départ d'une relecture (L1294)
 import { estLigneTestsDeLot, lignesTestsDeLot } from '../../../scripts/tests-de-lot.mjs';
 import type { SignalRejoue } from '../../../scripts/signal-porte.mjs'; // L1026 : les plantages rejoués, notés à l'état
-import { rendrePorte, type AvecPreparation } from '../../../scripts/preparation-copie.mjs'; import { jouerCommandes, type Sensible } from './rejeu.js'; // une commande de test rouge rejoue seuls ses rouges
+import { excuserSansOutil, type AvecPreparation } from '../../../scripts/preparation-copie.mjs'; import { jouerCommandes, type Sensible } from './rejeu.js'; // une commande de test rouge rejoue seuls ses rouges
 
 /** Ce que le gel du formatage lit du run : sa cible, son id, son lot (le commit de gel les cite). */
 interface EtatGel { cible: string; id: string; lot?: string }
@@ -83,7 +83,7 @@ export function jouerPorte<E extends EtatPorte>(cmds: string[], e: E, out: (l: s
     e.analyse_dite = dites.length ? dites : undefined;
   }
   e.portes = [...(e.portes ?? []), { ciblee: !!e.porte_rapide && !repliJoue(cwd), ok, duree_s: Math.round((Date.now() - t0) / 100) / 10, fin: new Date().toISOString() }]; // L1149 (revue) : repliée sur la suite complète, pas comptée ciblée
-  const jugee = rendrePorte(e, p, excuses, out), raisons = sansVerdict(cwd, sha, avant, e.porte_rapide, jugee.excuses); // L1377 : rouge faute d'outil
+  const jugee = excuserSansOutil(e, p, excuses, out), raisons = sansVerdict(cwd, sha, avant, e.porte_rapide, jugee.excuses); // L1377 : rouge faute d'outil
   if (!raisons.length) noterVerdict(cwd, sha, ok ? 0 : 1, new Date());
   else out(`porte du run : aucun verdict noté pour ${sha.slice(0, 7)} — ${raisons.join(' ; ')} : la porte n'a pas jugé ce commit seul, le hook pre-push exigera une porte de verify à ce sha`);
   return jugee.rendu;

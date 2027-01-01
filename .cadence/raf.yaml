@@ -9531,6 +9531,15 @@ lots:
     notes:
       - { date: 2027-01-01, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1389.md" }
       - { date: 2027-01-01, text: "reprend aussi les défauts « à suivre » de L1388 (relectures de L1265, L1385, L1386, L1387) et : un spawnSync de test rendu sans code dit sa cause (r.error)" }
+  - id: L1392
+    title: "Porte : un fichier de suivi rangé sous .cadence/ (brouillon d'essais retiré, plan) ne compte pas comme du code du lot dans le commit des tests d'acceptation"
+    status: todo
+    estimate: 0.1
+    quickwin: true
+    created: 2027-01-01
+    notes:
+      - { date: 2027-01-01, text: "fichiers : src/acceptation/acceptation-scellee.ts, test/acceptation-scellee.test.ts" }
+      - { date: 2027-01-01, text: "Vécu le 01-01 16 h 39 (ol-companion, commit 1b98877) : le commit rouge crée l'acceptation et ses tests et RETIRE .cadence/tests-L287.patch, le brouillon d'où ils viennent ; codeDuCommit le compte comme du code, la porte refuse, livraison bloquée. Critères : C1 un commit rouge qui ajoute, modifie ou retire un fichier sous .cadence/ à la racine du dépôt passe ; C2 le même commit avec en plus un fichier de code (src/a.ts) reste refusé, et le refus ne nomme que ce fichier ; C3 un dossier nommé .cadence plus bas dans l'arbre (src/.cadence/x.ts) reste du code ; C4 chaque cas est un test rouge avant, vert après. Plus petit changement dans codeDuCommit ; la doc qui énumère les exclusions suit." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

@@ -9304,6 +9304,7 @@ lots:
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "fiche : /home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-D153-doc-release.md (à joindre par --piece)" }
+    review: { date: 2027-01-01, verdict: "conforme : revue auto 226cdcaaa0444f7efa00e6e081bdbaa8a97f3805 (.cadence/revues/cadence-L1364.md), reporté sur main e09ebc784", commit: bf44299d3bbc5fb5e3d9ab3946ce6e3b09d366d5, time: "17:34", instant: "2027-01-01T16:34:31.855Z" }
   - id: L1365
     title: Fournées proposées par fichiers communs, jouées dans une même session, avec leur gain mesuré (D-149)
     status: todo
@@ -9571,6 +9572,13 @@ lots:
     created: 2027-01-01
     notes:
       - { date: 2027-01-01, text: "Fiche : tmp/fiches/cadence-L1395.md (correctif de l'inquisition I73)." }
+  - id: L1396
+    title: "Lot à part de l'arbitrage de L1362 (.cadence/revues/cadence-L1362.md) : reprendre les 3 défaut(s) « à suivre » de sa relecture"
+    status: todo
+    estimate: 0.3
+    created: 2027-01-01
+    notes:
+      - { date: 2027-01-01, text: "défauts, scénarios et preuves rejouables : .cadence/revues/cadence-L1362.md du dossier du lead" }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

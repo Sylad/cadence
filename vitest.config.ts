@@ -1,4 +1,5 @@
 import { configDefaults, defineConfig } from 'vitest/config';
+import { TestsChangesDabord } from './test/tests-changes-dabord.js';
 
 // L350 : la suite de cadence respecte la part de machine que la vague donne à chaque session (CADENCE_TEST_WORKERS) ; sans elle, le défaut de vitest (tous les cœurs).
 const workers = Number(process.env.CADENCE_TEST_WORKERS);
@@ -8,6 +9,10 @@ const share = Number.isInteger(workers) && workers >= 1 ? workers : undefined;
 // (absent d'un git clone neuf, donc de la CI publish.yml). Vite lit le tsconfig le plus proche de chaque .ts qu'il transforme et
 // plante sur cet extends ; tsconfigRaw en chaîne lui évite cette lecture (un objet serait fusionné avec le tsconfig lu). La suite n'a besoin d'aucune option de tsconfig (esbuild a ses défauts).
 const esbuild = { tsconfigRaw: '{}' };
+
+// L1375 : sur GitHub (CI=true, aussi posé par la répétition de `cadence release`), les tests changés depuis la dernière version passent d'abord et la
+// suite s'arrête tôt ; ailleurs, l'ordre de vitest et la suite jouée jusqu'au bout.
+const ci = process.env.CI === 'true';
 
 // Le réglage commun à la racine et à chaque projet. Les projets le reprennent sans `extends: true` : un projet qui étend rejoue le globalSetup,
 // qui crée et détruit la racine temporaire de la suite, une fois par projet (le second voit le TMPDIR du premier et refuse de supprimer).
@@ -19,6 +24,8 @@ const commun = {
   testTimeout: 30_000,
   hookTimeout: 30_000,
   setupFiles: ['test/setup-env.ts'],
+  // Dans chaque projet : un worker lit le bail de son projet, jamais celui de la racine.
+  bail: ci ? 3 : 0,
 };
 
 // L583 : deux projets. Les tests « lourds » (probe-L539-bords, mise-en-service L195) lancent des dépôts git et des installations : mesurés
@@ -55,6 +62,8 @@ export default defineConfig({
     ...commun,
     globalSetup: ['test/global-setup.ts'],
     exclude,
+    // L'ordre se décide une fois pour toute la suite : vitest ne lit ce réglage qu'à la racine.
+    ...(ci ? { sequence: { sequencer: TestsChangesDabord } } : {}),
     projects: [
       {
         esbuild,

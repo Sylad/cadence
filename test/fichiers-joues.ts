@@ -50,6 +50,32 @@ export function comparer(racine: string, declares: readonly string[], joues: rea
   return { ligne: `[tests] ${vus.size} fichier(s) de test joué(s) sur ${attendus.size} déclaré(s) (L1003)`, manquants };
 }
 
+/**
+ * À appeler au globalSetup : dit ensuite si vitest a annulé la suite sur des tests rouges (`bail`, L1375). La raison vient de vitest, un Ctrl-C en a
+ * une autre.
+ */
+export function suivreBail(project: TestProject | undefined): () => boolean {
+  let arretee = false;
+  project?.vitest.onCancel((raison) => { if (raison === 'test-failure') arretee = true; });
+  return () => arretee;
+}
+
+/**
+ * Le message d'échec des dossiers temporaires restés en fin de run. Une suite que `bail` a arrêtée (L1375) n'a pas fini son ménage : elle dit qu'ils
+ * sont retirés, sans accuser un test.
+ */
+export function messageRestes(restes: readonly string[], arreteeParBail: boolean, dire: (ligne: string) => void = console.log): string | null {
+  if (!restes.length) return null;
+  if (arreteeParBail) {
+    dire(`[tests] ${restes.length} dossier(s)/fichier(s) temporaire(s) supprimé(s) sans être jugé(s) : la suite arrêtée n'a pas fini son ménage (L1375)`);
+    return null;
+  }
+  return (
+    `La suite laisse ${restes.length} dossier(s)/fichier(s) temporaire(s) (supprimés par cette vérification) :\n  ${restes.join('\n  ')}\n` +
+    'Un test doit créer ses dossiers avec tempDir() (test/helpers.ts) et nettoyer ce que le produit crée ailleurs.'
+  );
+}
+
 /** Le message d'échec de la fin de run quand des fichiers déclarés n'ont pas été joués jusqu'au bout. */
 function messageManquants(ligne: string, manquants: readonly string[]): string {
   return (
@@ -60,12 +86,15 @@ function messageManquants(ligne: string, manquants: readonly string[]): string {
 
 /**
  * Le contrôle de fin de run : rien pour une suite restreinte ou sans projet (vitest d'avant la v3) ; pour une suite complète, la ligne de compte
- * (écrite par `dire`) quand tout est joué, sinon le message d'échec. `joues` : le journal lu avant que la racine temporaire soit retirée.
+ * (écrite par `dire`) quand tout est joué, sinon le message d'échec. Une suite que `bail` a arrêtée (L1375) est déjà rouge de ses tests : elle le dit,
+ * sans accuser les fichiers qui n'ont pas eu leur tour. `joues` : le journal lu avant que la racine temporaire soit retirée.
  */
 export async function controlerFichiersJoues(o: {
   racine: string;
   project: TestProject | undefined;
   complete: boolean;
+  /** Lu de suivreBail. */
+  arreteeParBail?: boolean;
   joues: readonly string[];
   dire?: (ligne: string) => void;
 }): Promise<string | null> {
@@ -73,6 +102,10 @@ export async function controlerFichiersJoues(o: {
   // les fichiers déclarés : ceux que les projets de la config trouvent sur le disque, sans filtre
   const declares = (await o.project.vitest.globTestSpecifications()).map((s) => s.moduleId);
   const { ligne, manquants } = comparer(o.racine, declares, o.joues);
+  if (manquants.length && o.arreteeParBail) {
+    (o.dire ?? console.log)(`[tests] suite arrêtée tôt sur ses tests rouges (bail, L1375) : ${manquants.length} fichier(s) de test sans tour complet`);
+    return null;
+  }
   if (manquants.length) return messageManquants(ligne, manquants);
   (o.dire ?? console.log)(ligne);
   return null;

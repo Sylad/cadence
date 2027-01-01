@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { JOURNAL_ENV, comparer, lireJournal, noterFichierJoue, suiteComplete } from './fichiers-joues.js';
+import { JOURNAL_ENV, comparer, lireJournal, messageRestes, noterFichierJoue, suiteComplete } from './fichiers-joues.js';
 import { tempDir } from './helpers.js';
 
 const REPO = process.cwd();
@@ -47,7 +47,7 @@ describe('L1003 — fichiers joués par la porte = fichiers de test déclarés',
    * Une suite à deux projets comme vitest.config.ts (« lourds » : un seul fork, isolate false), branchée sur le même journal et le même contrôle
    * de fin de run que test/setup-env.ts et test/global-setup.ts.
    */
-  function suiteMiniature(lourd: string): string {
+  function suiteMiniature(lourd: string, bail = 0): string {
     const dir = tempDir();
     symlinkSync(join(REPO, 'node_modules'), join(dir, 'node_modules'), 'dir');
     writeFileSync(
@@ -56,20 +56,21 @@ describe('L1003 — fichiers joués par la porte = fichiers de test déclarés',
 const ordre = (a, b) => a.project.config.sequence.groupOrder - b.project.config.sequence.groupOrder || (a.moduleId < b.moduleId ? -1 : 1);
 class ParChemin { async shard(f) { return f; } async sort(f) { return [...f].sort(ordre); } }
 export default { test: { globalSetup: ['gs.ts'], sequence: { sequencer: ParChemin }, projects: [
-        { test: { name: 'principal', include: ['p/*.test.mjs'], setupFiles: ['se.ts'], sequence: { groupOrder: 0 } } },
-        { test: { name: 'lourds', include: ['l/*.test.mjs'], setupFiles: ['se.ts'], pool: 'forks', maxWorkers: 1, isolate: false, sequence: { groupOrder: 1 } } },
+        { test: { bail: ${bail}, name: 'principal', include: ['p/*.test.mjs'], setupFiles: ['se.ts'], sequence: { groupOrder: 0 } } },
+        { test: { bail: ${bail}, name: 'lourds', include: ['l/*.test.mjs'], setupFiles: ['se.ts'], pool: 'forks', maxWorkers: 1, isolate: false, sequence: { groupOrder: 1 } } },
       ] } };\n`,
     );
     writeFileSync(
       join(dir, 'gs.ts'),
       `import { join } from 'node:path';
-import { JOURNAL_ENV, controlerFichiersJoues, lireJournal, suiteComplete } from ${JSON.stringify(MODULE)};
+import { JOURNAL_ENV, controlerFichiersJoues, lireJournal, suiteComplete, suivreBail } from ${JSON.stringify(MODULE)};
 export default function setup(project) {
   const journal = join(${JSON.stringify(dir)}, 'journal');
   process.env[JOURNAL_ENV] = journal;
   const complete = suiteComplete(process.argv.slice(2));
+  const arreteeParBail = suivreBail(project);
   return async () => {
-    const e = await controlerFichiersJoues({ racine: ${JSON.stringify(dir)}, project, complete, joues: lireJournal(journal) });
+    const e = await controlerFichiersJoues({ racine: ${JSON.stringify(dir)}, project, complete, joues: lireJournal(journal), arreteeParBail: arreteeParBail() });
     if (e) throw new Error(e);
   };
 }\n`,
@@ -118,6 +119,32 @@ export default function setup(project) {
     expect(r.code, r.sortie).toBe(0);
     expect(r.sortie).not.toContain('(L1003)');
   }, 150_000);
+
+  it('une suite que bail arrête sur ses tests rouges (L1375) le dit, sans accuser les fichiers qui n\'ont pas eu leur tour', () => {
+    const dir = suiteMiniature(`import { it } from 'vitest';\nit('vert', () => {});\n`, 3);
+    // espacés : vitest compte les rouges d'après des rapports envoyés par paquets, trois rouges instantanés d'un même fichier ne l'arrêteraient pas
+    writeFileSync(
+      join(dir, 'p/a.test.mjs'),
+      `import { it, expect } from 'vitest';\nfor (const n of [1, 2, 3, 4]) it('rouge ' + n, async () => { await new Promise((r) => setTimeout(r, 1000)); expect(1).toBe(2); });\n`,
+    );
+    const r = vitest(dir, ['run']);
+    expect(r.code, r.sortie).toBe(1);
+    expect(r.sortie).toMatch(/\[tests\] suite arrêtée tôt sur ses tests rouges \(bail, L1375\) : [23] fichier\(s\) de test sans tour complet/);
+    expect(r.sortie).not.toContain('non joué');
+    expect(readFileSync(join(dir, 'journal'), 'utf8')).not.toContain('/l/');
+  }, 150_000);
+
+  it('dossiers temporaires restés : un rouge qui les nomme, sauf quand bail a arrêté la suite avant son ménage (L1375)', () => {
+    // restes réels : suite de cadence arrêtée par bail 3 sur un test rouge posé exprès, 01-01-2027 (7 dossiers de tests coupés en route, aucun fautif)
+    const restes = ['cadence-6tFMED', 'golden-cache-node-2gxMZp', 'l1051-tmpdir-TlWkhY'];
+    const dites: string[] = [];
+    const dire = (l: string) => dites.push(l);
+    expect(messageRestes(restes, false, dire)).toMatch(/^La suite laisse 3 dossier[^]*golden-cache-node-2gxMZp[^]*tempDir\(\)/);
+    expect(messageRestes([], true, dire)).toBeNull();
+    expect(dites).toEqual([]);
+    expect(messageRestes(restes, true, dire)).toBeNull();
+    expect(dites).toEqual([expect.stringContaining('3 dossier(s)/fichier(s) temporaire(s) supprimé(s) sans être jugé(s)')]);
+  });
 
   it('R7 — aucun fichier n\'est entièrement conditionnel : sans navigateur il serait sauté en entier, donc « non joué » (31-12, L1314)', () => {
     const fichiers = ['test', 'v2/test'].flatMap((d) => readdirSync(join(REPO, d)).filter((f) => f.endsWith('.test.ts')).map((f) => `${d}/${f}`));

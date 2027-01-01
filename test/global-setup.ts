@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { TestProject } from 'vitest/node';
 import { moduleStable } from './horloge-stable.mjs';
-import { JOURNAL_ENV, JOURNAL_NOM, controlerFichiersJoues, lireJournal, suiteComplete } from './fichiers-joues.js';
+import { JOURNAL_ENV, JOURNAL_NOM, controlerFichiersJoues, lireJournal, messageRestes, suiteComplete, suivreBail } from './fichiers-joues.js';
 import { runCompiler } from './run-tsc.js';
 import { GIT_REPO_VARS } from './git-env-hygiene.js';
 import { sanitizePath } from './path-hygiene.js';
@@ -77,6 +77,7 @@ export default function setup(project?: TestProject): () => Promise<void> {
   process.env[JOURNAL_ENV] = journal;
   // lu au départ : la ligne de commande de CE vitest (le globalSetup tourne dans son processus principal)
   const complete = suiteComplete(process.argv.slice(2));
+  const arreteeParBail = suivreBail(project);
   return async () => {
     delete process.env[JOURNAL_ENV];
     const joues = lireJournal(journal);
@@ -94,14 +95,10 @@ export default function setup(project?: TestProject): () => Promise<void> {
     const left = leftovers(root);
     removeTree(root);
     const erreurs: string[] = [];
-    const nonJoues = await controlerFichiersJoues({ racine: REPO, project, complete, joues });
+    const nonJoues = await controlerFichiersJoues({ racine: REPO, project, complete, joues, arreteeParBail: arreteeParBail() });
     if (nonJoues) erreurs.push(nonJoues);
-    if (left.length) {
-      erreurs.push(
-        `La suite laisse ${left.length} dossier(s)/fichier(s) temporaire(s) (supprimés par cette vérification) :\n  ${left.join('\n  ')}\n` +
-          'Un test doit créer ses dossiers avec tempDir() (test/helpers.ts) et nettoyer ce que le produit crée ailleurs.',
-      );
-    }
+    const restes = messageRestes(left, arreteeParBail());
+    if (restes) erreurs.push(restes);
     if (erreurs.length) throw new Error(erreurs.join('\n'));
   };
 }

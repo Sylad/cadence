@@ -8,6 +8,12 @@
 - L1294 : hausses de v2/budget.json déjà portées à 3.5.0 sur main (d492c81c2, df7f9b115) ; rien à changer, v2/test/budget.test.ts les garde.
 - Revue L1274, second avis, défaut 2 (un report « conflit seulement » a aussi porté 9e613beef, test/fournee-tirage-l1346.test.ts) : rejoué par `git range-diff ffb76f1fb~4..ffb76f1fb 3ed884c34..9e613beef`, seul fichier en plus ; rien à corriger, le retirer remettrait le test au rouge. Aucun test ne le garde : c'est un geste de report, pas un code.
 - Quand ces règles sont jugées : par la porte du run (suite entière) avant main, puis par tests.yml à chaque push ; les six fichiers du tag, en plus, avant npm.
+## GitHub joue d'abord les tests changés, et s'arrête tôt (L1375)
+
+- Workflow : avec CI=true (GitHub, et la répétition de `cadence release`), vitest.config.ts branche `TestsChangesDabord` (test/tests-changes-dabord.ts) à la racine, seul niveau où vitest lit le tri, et pose `bail: 3` dans chaque projet, car un worker lit celui de son projet. La porte ne pose pas CI : ordre de vitest, suite jusqu'au bout.
+- Tag : le dernier v<x.y.z> AVANT HEAD (`--no-contains HEAD`), car un run de tag porte déjà celui de la version publiée. Sans tag ou git en échec : ordre ordinaire, raison sur stderr.
+- bail : vitest compte aussi le fichier rouge, d'où un arrêt dès le 2e test rouge en général ; la liste des rouges peut être incomplète. Le contrôle L1003 et celui des dossiers temporaires le disent sans accuser un test (`suivreBail`, test/fichiers-joues.ts).
+- Tests : test/tests-changes-dabord.test.ts (diff réel 3.5.0 → L1374, vrai vitest), test/fichiers-joues-l1003.test.ts.
 
 ## Après le tag, plus de suite rejouée quand elle est verte sur main (L1368, D-160, D-161)
 

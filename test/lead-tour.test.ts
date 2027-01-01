@@ -154,7 +154,7 @@ describe('cadence lead tour', () => {
   it("--json compte les lots faits / en cours / à faire / ajoutés sur 7 jours, sans les abandonnés ni les récurrents (L149)", async () => {
     const { root, alpha } = await parent();
     await cad(alpha, 'add', 'Abandonné');
-    await cad(alpha, 'drop', 'L3');
+    await cad(alpha, 'drop', 'L3', '--reason', 'plus utile');
     const plan = join(alpha, '.cadence/raf.yaml');
     writeFileSync(plan, readFileSync(plan, 'utf8').replace(/(title: Export[^\n]*\n(?:.*\n)*?\s+created: )2026-09-28/, '$12026-09-10'));
     const rows = JSON.parse((await cad(root, 'lead', 'tour', '--json')).out) as Array<Record<string, unknown>>;

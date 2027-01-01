@@ -5,6 +5,7 @@ import { realpathSync } from 'node:fs';
 import { basename, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { OPTIONS_RAF } from '../../scripts/options-raf.mjs';
+import { refusArguments } from '../plan/arguments-raf.js';
 import { isOpenDemande, readRegistre } from '../plan/demandes-registre.js';
 import { planLoader } from '../plan/plan-config.js';
 import { pause } from '../plan/plan-lock.js';
@@ -133,20 +134,21 @@ function planLots(root: string, pending: PendingWrite[]): Map<string, LotState> 
 }
 
 /**
- * Un `raf add` en attente met son lot (id donné ou prévu) en attente ; `raf drop` abandonne les siens ; `raf todo` rouvre le sien (la seule façon de
+ * Un `raf add` en attente met son lot (id donné ou prévu) en attente ; `raf drop` abandonne le sien ; `raf todo` rouvre le sien (la seule façon de
  * rouvrir un lot abandonné : sans lui, le tour dirait encore « abandonné » et le lead créerait un second lot). `raf status` ne franchit jamais
  * dropped (rebase de plan-states.ts renvoie à raf drop ou raf todo) : il ne change rien ici. Un lot inconnu du plan n'est pas créé par todo ou drop.
  */
 function pendingLot(lots: Map<string, LotState>, w: PendingWrite): void {
   const p = parsed(w.argv);
   const [cmd, ...args] = p?.pos ?? [];
-  if (!p || !cmd) return;
+  // Une écriture que raf refuse (un abandon sans raison, un mot en trop) sera écartée à l'application : elle ne change aucun lot.
+  if (!p || !cmd || refusArguments(cmd, args, p.values) !== null) return;
+  const [lot = ''] = args;
   if (cmd === 'add') {
     const id = typeof p.values.id === 'string' ? p.values.id : w.prevu;
     if (id && !lots.has(id)) lots.set(id, 'attente');
-  } else if (cmd === 'drop') {
-    for (const id of args) if (lots.has(id)) lots.set(id, 'abandonné');
-  } else if (cmd === 'todo' && lots.get(args[0] ?? '') === 'abandonné') lots.set(args[0]!, 'plan');
+  } else if (cmd === 'drop' && lots.has(lot)) lots.set(lot, 'abandonné');
+  else if (cmd === 'todo' && lots.get(lot) === 'abandonné') lots.set(lot, 'plan');
 }
 
 /** Combien de fois l'instantané est lu quand l'attente est en cours d'application ou change pendant la lecture, et la pause entre deux essais. */

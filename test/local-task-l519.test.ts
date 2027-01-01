@@ -65,7 +65,7 @@ describe('L519 R6 — cadence local start verrouille le dépôt comme une vague'
   it('R6 — un lot inconnu, déjà fini ou abandonné est refusé', async () => {
     const dir = await repoWith(['--local']);
     expect(() => startLocal(dir, plan(dir), 'L9', deps())).toThrow(/inconnu/);
-    await raf(dir, 'drop', 'L1');
+    await raf(dir, 'drop', 'L1', '--reason', 'plus utile');
     expect(() => startLocal(dir, plan(dir), 'L1', deps())).toThrow(/dropped/);
     expect(existsSync(lockFile(dir))).toBe(false);
   });

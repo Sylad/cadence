@@ -365,18 +365,18 @@ describe('L1251, revue — défaut 2 : la maquette n\'est pas son propre lot de 
 
   it('lots créés puis abandonnés après la clôture : raf drop le dit, pour la maquette close seulement et les éléments laissés sans lot', () => {
     const d = depot([1, 2, 3, 4, 5].map((n) => `Construire maq#composant-${n}`));
-    const avant = d.c(['drop', 'L2']); // maq#composant-1 : L2 seul, mais la maquette n'est pas close — raf done jugera
+    const avant = d.c(['drop', 'L2', '--reason', 'plus utile']); // maq#composant-1 : L2 seul, mais la maquette n'est pas close — raf done jugera
     expect(avant.err).toBe('');
     expect(d.c(['done', 'L1']).err).toContain('✗ maq#composant-1 (');
     d.c(['add', 'Construire maq#composant-1, de nouveau']); // L8
     expect(d.c(['done', 'L1']).code).toBe(0);
-    const double = d.c(['drop', 'L8']);
+    const double = d.c(['drop', 'L8', '--reason', 'plus utile']);
     expect(double.code).toBe(0);
     expect(double.err).toContain('avertissement : L8 abandonné : maq#composant-1 n\'a plus de lot de construction ni d\'exclusion écrite, et sa maquette L1 est close');
     expect(double.err).toContain('raf add "… maq#composant-1"');
     expect(double.err).toContain(`dans ${d.file}`);
     d.c(['add', 'Second lot de maq#composant-3']); // L9
-    expect(d.c(['drop', 'L4']).err).toBe(''); // maq#composant-3 garde L9
+    expect(d.c(['drop', 'L4', '--reason', 'plus utile']).err).toBe(''); // maq#composant-3 garde L9
     expect(d.statut('L8')).toBe('dropped');
   });
 });
@@ -388,7 +388,7 @@ describe('L1251, revue — l\'avis d\'abandon ne parle qu\'à raf drop', () => {
     writeFileSync(join(d.repo, 'docs/specs/l4/fiche.yaml'), 'sujet:\n  id: l4\n  lot: L4\n  perimetre:\n    hors_perimetre:\n      - "maq#composant-3 : service absent"\n');
     expect(d.c(['done', 'L1', '--force']).code).toBe(0);
     expect(d.c(['start', 'L4']).err).not.toContain('abandonné');
-    expect(d.c(['drop', 'L4']).err).toContain('avertissement : L4 abandonné : maq#composant-3 n\'a plus');
+    expect(d.c(['drop', 'L4', '--reason', 'plus utile']).err).toContain('avertissement : L4 abandonné : maq#composant-3 n\'a plus');
   });
 });
 
@@ -522,7 +522,7 @@ describe('L1251, relecture — après la clôture, un titre qui ne cite plus l\'
     const d = depot([1, 2, 3, 4, 5].map((n) => `Construire maq#composant-${n}`));
     expect(d.c(['done', 'L1']).code).toBe(0);
     writeFileSync(d.file, '{ pas du json');
-    const r = d.c(['drop', 'L2']);
+    const r = d.c(['drop', 'L2', '--reason', 'plus utile']);
     expect(r.code).toBe(0);
     expect(r.err).toContain('avertissement : L2 abandonné : la maquette close L1 ne peut plus être jugée — maq : ');
   });
@@ -686,7 +686,7 @@ describe('L1251, champ explicite — C3, C4, C5 : qui est jugé, qui construit',
     expect(d.c(['add', 'Construire maq#composant-1, de nouveau']).code).toBe(0); // la commande conseillée, jouée
     expect(d.c(['maquette', 'L3', 'on']).err).toContain('L3 déclaré maquette : maq#composant-2');
     expect(d.c(['maquette', 'L2', 'off']).err).toBe('');
-    expect(d.c(['drop', 'L2']).err).toBe(''); // maq#composant-1 garde son nouveau lot
+    expect(d.c(['drop', 'L2', '--reason', 'plus utile']).err).toBe(''); // maq#composant-1 garde son nouveau lot
   });
 
   it('abandonner ou retitrer un lot lui-même maquette ne lâche aucun élément : aucun avis', () => {
@@ -694,7 +694,7 @@ describe('L1251, champ explicite — C3, C4, C5 : qui est jugé, qui construit',
     d.c(['add', 'Maquette bis de maq#composant-1', '--maquette']); // L8
     expect(d.c(['done', 'L1']).code).toBe(0);
     expect(d.c(['title', 'L8', 'Maquette bis']).err).toBe('');
-    expect(d.c(['drop', 'L8']).err).toBe('');
+    expect(d.c(['drop', 'L8', '--reason', 'plus utile']).err).toBe('');
   });
 });
 
@@ -747,9 +747,9 @@ describe('L1251, champ explicite — C9 : le tour du lead signale la maquette cl
     expect(derive(d.repo)).toEqual([]); // maquette ouverte : raf done jugera
     expect(d.c(['done', 'L1']).code).toBe(0);
     expect(derive(d.repo)).toEqual([]);
-    d.c(['drop', 'L3']);
+    d.c(['drop', 'L3', '--reason', 'plus utile']);
     expect(derive(d.repo)).toEqual([`⚠ maquette close L1 : 1 élément(s) sans lot de construction ni exclusion écrite (${ids[10]})`]);
-    d.c(['drop', 'L2']);
+    d.c(['drop', 'L2', '--reason', 'plus utile']);
     expect(derive(d.repo)).toEqual([`⚠ maquette close L1 : 11 élément(s) sans lot de construction ni exclusion écrite (${ids.slice(0, 3).join(', ')}, …)`]);
     writeFileSync(join(d.repo, 'templates', 'inventaire.json'), '{ pas du json');
     expect(derive(d.repo)[0]).toContain('⚠ maquette close L1 : ne peut plus être jugée — templates/inventaire.json : ');
@@ -760,7 +760,7 @@ describe('L1251, champ explicite — C9 : le tour du lead signale la maquette cl
     expect(d.c(['done', 'L1']).code).toBe(0);
     expect(derive(d.repo)).toEqual([]);
     const e = depotModele('Maquette sans code selon templates/inventaire.json');
-    e.c(['drop', 'L1']);
+    e.c(['drop', 'L1', '--reason', 'plus utile']);
     expect(derive(e.repo)).toEqual([]);
   });
 });
@@ -797,7 +797,7 @@ describe('L1251, relecture du 31-12', () => {
     const plan = Plan.load(join(d.repo, '.cadence/raf.yaml'));
     expect(maquettesClosesSansLot({ root: d.repo, configPath: join(d.repo, 'cadence.yaml'), plan, env: {} }, lire)).toEqual([]);
     expect(lus).toEqual([join(d.repo, 'templates', 'inventaire.json')]);
-    d.c(['drop', 'L2']);
+    d.c(['drop', 'L2', '--reason', 'plus utile']);
     lus.length = 0;
     const apres = maquettesClosesSansLot({ root: d.repo, configPath: join(d.repo, 'cadence.yaml'), plan: Plan.load(join(d.repo, '.cadence/raf.yaml')), env: {} }, lire);
     expect(apres).toHaveLength(6);

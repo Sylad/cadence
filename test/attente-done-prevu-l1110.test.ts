@@ -169,7 +169,7 @@ describe('L1110 : plan aux états détaillés — le done d un lot jamais démar
     rmSync(join(dir, PENDING_PLAN));
     expect(raf(dir, 'start', 'L1').code).toBe(0);
     expect(raf(dir, 'done', 'L1').code).toBe(0);
-    expect(raf(dir, 'drop', 'L2').code).toBe(0);
+    expect(raf(dir, 'drop', 'L2', '--reason', 'plus utile').code).toBe(0);
     git(dir, 'commit', '-qam', 'plan: L1 fait, L2 abandonné');
     writeFileSync(join(dir, PENDING_PLAN), file);
     const r = raf(dir, 'attente', 'appliquer');

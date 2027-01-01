@@ -81,7 +81,7 @@ describe('L1290 — une issue citée par un lot récurrent n\'est jamais à ferm
   it('citée par le titre, passage clos et publié : tenue tant que la récurrence dure ; après raf drop, plus aucun lot ne la cite', async () => {
     const dir = await decembreFait(L746.replace('mensuelle', 'mensuelle (issue #93)'));
     expect(await issue(dir, SOMMEIL)).toEqual([]);
-    expect((await cad(dir, SOMMEIL, 'drop', 'L746')).code).toBe(0);
+    expect((await cad(dir, SOMMEIL, 'drop', 'L746', '--reason', 'plus utile')).code).toBe(0);
     expect(await issue(dir, SOMMEIL)).toEqual(['cadence · issue #93 « Janvier » · ouverte, aucun lot du plan ne la cite']);
   });
 

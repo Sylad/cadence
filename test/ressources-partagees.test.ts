@@ -275,7 +275,7 @@ describe('R7 — raf uses remplace ou retire', () => {
     raf(dir, 'add', 'A', '--quickwin', '--estimate', '2');
     raf(dir, 'add', 'B', '--after', 'L1');
     raf(dir, 'start', 'L2');
-    raf(dir, 'drop', 'L2');
+    raf(dir, 'drop', 'L2', '--reason', 'plus utile');
     const without = yaml(dir);
     raf(dir, 'uses', 'L2', 'banc');
     const withUses = yaml(dir);

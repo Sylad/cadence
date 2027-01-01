@@ -703,7 +703,7 @@ export class Plan {
       return;
     }
     const n = commits();
-    if (n > 0) throw new RafError(`${ref} a ${n} commit(s) qui le citent : le remettre en attente perdrait leur lien — raf drop ou le laisser doing`);
+    if (n > 0) throw new RafError(`${ref} a ${n} commit(s) qui le citent : le remettre en attente perdrait leur lien — raf drop ${ref} --reason "pourquoi", ou le laisser doing`);
     const node = this.lotNode(ref);
     node.set('status', 'todo');
     this.syncState(node, 'todo');

@@ -61,7 +61,8 @@ export function cmdSetStatus(c: Ctx, commandes: ReadonlySet<string>): number | P
   const followups = followupsAtStart(plan, root, rest[0], { status, now: io.now() });
   plan.setStatus(rest[0], status, today, { force: values.force, unreviewed, nonConforming, followups });
   const delivery = markClosedLot(plan, { root, configPath, err: io.err }, rest[0], status);
-  if (command === 'drop' && values.reason) plan.note(rest[0], `abandonné : ${values.reason}`, today);
+  // L1385 : la raison est là, refusArguments (src/plan/arguments-raf.ts) refuse avant d'arriver ici un abandon qui n'en a pas.
+  if (command === 'drop') plan.note(rest[0], `abandonné : ${values.reason!.trim()}`, today);
   const said = closePass(plan, rest[0], { status, today, passed });
   plan.save();
   io.out(said);
@@ -172,7 +173,6 @@ export function cmdMove(c: Ctx): number | Promise<number> {
 export function cmdPublic(c: Ctx): number | Promise<number> {
   const { rest, values, io, loadPlan, refuseLongTitle, need } = c;
   need(values.clear ? 1 : 2, 'public <id> "titre public" | public <id> --clear');
-  if (values.clear && rest.length > 1) throw new RafError('--clear n\'attend pas de titre');
   const plan = loadPlan();
   if (!values.clear) refuseLongTitle(rest.slice(1).join(' '));
   plan.setPublic(rest[0], values.clear ? null : rest.slice(1).join(' '));
@@ -185,7 +185,6 @@ export function cmdPublic(c: Ctx): number | Promise<number> {
 export function cmdApres(c: Ctx): number | Promise<number> {
   const { rest, values, io, loadPlan, need } = c;
   need(values.clear ? 1 : 2, 'apres <id> <lot|AAAA-MM-JJ> | apres <id> --clear');
-  if (rest.length > (values.clear ? 1 : 2)) throw new RafError('usage : raf apres <id> <lot|AAAA-MM-JJ> | raf apres <id> --clear');
   const plan = loadPlan();
   plan.setApres(rest[0], values.clear ? null : rest[1]);
   plan.save();
@@ -197,7 +196,6 @@ export function cmdApres(c: Ctx): number | Promise<number> {
 export function cmdScreen(c: Ctx): number | Promise<number> {
   const { rest, loadPlan, need } = c;
   need(2, 'screen <id> page|component|journey|none');
-  if (rest.length > 2) throw new RafError('usage : raf screen <id> page|component|journey|none');
   const plan = loadPlan();
   if (rest[1] !== 'none' && !(SCREENS as readonly string[]).includes(rest[1])) throw new RafError(`screen inconnu : ${rest[1]} (${SCREENS.join(', ')}, none)`);
   plan.setScreen(rest[0], rest[1] === 'none' ? null : (rest[1] as Screen));
@@ -242,7 +240,6 @@ export function cmdMaquette(c: Ctx): number | Promise<number> {
 export function cmdIgnore(c: Ctx): number | Promise<number> {
   const { rest, values, io, today, root, loadPlan, need } = c;
   need(1, 'ignore <sha> | "<sujet exact>" [--reason texte]');
-  if (rest.length > 1) throw new RafError('un seul commit attendu ; la raison se passe par --reason "texte"');
   const plan = loadPlan();
   const arg = rest[0];
   const commits = planCommits(plan, root);
@@ -264,7 +261,6 @@ export function cmdIgnore(c: Ctx): number | Promise<number> {
 export function cmdDocsOk(c: Ctx): number | Promise<number> {
   const { rest, values, io, today, loadPlan, need } = c;
   need(1, 'docs-ok <lot> --reason texte');
-  if (rest.length > 1) throw new RafError('un seul lot attendu ; la raison se passe par --reason "texte"');
   const plan = loadPlan();
   knownLot(plan, rest[0], 'docs-ok se pose sur un lot, pas sur une sous-tâche');
   plan.setDocsOk(rest[0], values.reason ?? '', today);

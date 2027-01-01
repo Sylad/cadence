@@ -347,7 +347,7 @@ export async function deliver(ctx: DeliverCtx, deps: DeliverDeps): Promise<numbe
   const asked = ctx.sha === undefined ? head0 : resolveCommit(ctx.root, ctx.sha);
   if (!asked) return malFormee(ctx.sha === undefined ? 'aucun commit à livrer' : `--sha ${ctx.sha} : commit introuvable`);
   if (ctx.args.length && config.script === undefined) {
-    return malFormee('des arguments ne se passent qu\'à un script de projet (deliver.script dans cadence.yaml)');
+    return malFormee(`argument en trop ${ctx.args.map((a) => `« ${a} »`).join(', ')} : des arguments ne se passent qu'à un script de projet (deliver.script dans cadence.yaml)`);
   }
   const script = config.script === undefined ? null : [config.script, ...ctx.args.map(shellQuote)].join(' ');
   // --sha livre un commit poussé et ne lit pas l'arbre : un fichier modifié (le plan après raf done) n'y change rien.

@@ -82,7 +82,7 @@ describe('cadence ref check (L263)', () => {
     const err: string[] = [];
     const code = run(['ref', 'check', 'a.json', 'b.json'], { cwd: tempDir(), env: {}, out: () => undefined, err: (l) => err.push(l), now: () => new Date() }) as number;
     expect(code).toBe(2);
-    expect(err.join('\n')).toBe('raf: usage : cadence ref check <inventaire.json | lecture.json>');
+    expect(err.join('\n')).toBe('raf: cadence ref check : argument en trop « b.json » — usage : cadence ref check <inventaire.json | lecture.json>');
   });
 
   it('R3 — fichier absent : code 2 et chemin nommé', () => {

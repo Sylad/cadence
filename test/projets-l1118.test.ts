@@ -220,7 +220,7 @@ describe('cadence projets (L1118)', () => {
 
   it('appels mal formés : code 2, message vrai', async () => {
     const root = dossier();
-    expect(await projets(root, root, 'autre')).toMatchObject({ code: 2, err: 'raf: usage : cadence projets [dossier] [--depth n] [--json]' });
+    expect(await projets(root, root, 'autre')).toMatchObject({ code: 2, err: 'raf: cadence projets : argument en trop « autre » — usage : cadence projets [dossier] [--depth n] [--json]' });
     expect(await projets(root, root, '--depth', '0')).toMatchObject({ code: 2, err: 'raf: --depth invalide : 0 (un entier ≥ 1)' });
     expect(await projets(root, join(root, 'absent'))).toMatchObject({ code: 2, err: `raf: projets : dossier introuvable : ${join(root, 'absent')}` });
     expect(await projets(root, join(root, 'cadence.yaml'))).toMatchObject({ code: 2, err: `raf: projets : dossier introuvable : ${join(root, 'cadence.yaml')}` });

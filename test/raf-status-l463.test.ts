@@ -146,7 +146,7 @@ describe('raf status', () => {
   it('todo → état doing démarre le lot (started posé) ; un lot clos et les autres changements de statut de base renvoient à leur commande', () => {
     const dir = projet('plan:\n  states: { a: todo, b: doing, c: done, x: dropped }\n');
     expect(raf(dir, 'status', 'L1', 'c').err).toMatch(/raf done L1/);
-    expect(raf(dir, 'status', 'L1', 'x').err).toMatch(/raf drop L1/);
+    expect(raf(dir, 'status', 'L1', 'x').err).toMatch(/raf drop L1 --reason "pourquoi"$/);
     expect(raf(dir, 'status', 'L1', 'b').code).toBe(0);
     expect(yaml(dir)).toMatch(/status: doing\n\s+state: b/);
     expect(yaml(dir)).toContain('started: 2026-11-02');
@@ -174,7 +174,7 @@ describe('états gardés par start / done / drop / todo', () => {
     expect(yaml(dir)).toMatch(/- id: L1\n\s+title: Premier lot\n\s+status: doing\n\s+state: en_cours/);
     raf(dir, 'done', 'L1');
     expect(yaml(dir)).toMatch(/status: done\n\s+state: termine/);
-    raf(dir, 'drop', 'L2');
+    raf(dir, 'drop', 'L2', '--reason', 'plus utile');
     expect(yaml(dir)).toMatch(/status: dropped\n\s+state: abandonne/);
     raf(dir, 'todo', 'L1');
     expect(yaml(dir)).toMatch(/- id: L1\n\s+title: Premier lot\n\s+status: todo\n\s+state: a_faire/);
@@ -238,7 +238,7 @@ describe('état bloqué', () => {
     raf(dir, 'status', 'L1', 'en_cours');
     expect(yaml(dir)).not.toContain('state_before');
     raf(dir, 'status', 'L1', 'bloque');
-    raf(dir, 'drop', 'L1');
+    raf(dir, 'drop', 'L1', '--reason', 'plus utile');
     expect(yaml(dir)).toMatch(/status: dropped\n\s+state: abandonne\n/);
     expect(yaml(dir)).not.toContain('state_before');
   });

@@ -69,7 +69,7 @@ describe('raf todo', () => {
     const before = yaml(dir);
     const r = raf(dir, 'todo', 'L1');
     expect(r.code).not.toBe(0);
-    expect(r.err).toContain('L1 a 2 commit(s) qui le citent : le remettre en attente perdrait leur lien — raf drop ou le laisser doing');
+    expect(r.err).toContain('L1 a 2 commit(s) qui le citent : le remettre en attente perdrait leur lien — raf drop L1 --reason "pourquoi", ou le laisser doing');
     expect(yaml(dir)).toBe(before);
   });
 

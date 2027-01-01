@@ -88,7 +88,7 @@ describe('L1044 — critère ouvert au raf start', () => {
     const done = raf(planAvec('Tout changement est vu'), 'done', 'L1', '--force');
     expect(done.out).toContain('L1 → done');
     expect(done.err).not.toMatch(/critère ouvert/);
-    expect(raf(planAvec('Tout changement est vu'), 'drop', 'L1').err).toBe('');
+    expect(raf(planAvec('Tout changement est vu'), 'drop', 'L1', '--reason', 'plus utile').err).toBe('');
   });
 });
 

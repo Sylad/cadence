@@ -68,9 +68,9 @@ describe('revue L893 r1 (M2) : une écriture est jouée à blanc avant sa mise e
       const todo = raf(dir, 'todo', 'L2', '--reason', 'pas maintenant');
       expect(todo.code, todo.err).toBe(0);
       expect(raf(dir, 'move', 'L3', '--before', 'L99').code).toBe(2);
-      expect(raf(dir, 'drop', 'L3').code).toBe(0);
+      expect(raf(dir, 'drop', 'L3', '--reason', 'plus utile').code).toBe(0);
       // Un drop en attente : le second est refusé (L3 serait déjà clos).
-      expect(raf(dir, 'drop', 'L3').code).toBe(2);
+      expect(raf(dir, 'drop', 'L3', '--reason', 'plus utile').code).toBe(2);
       expect(readPending(dir).map((w) => w.argv[0])).toEqual(['start', 'todo', 'drop']);
     } finally {
       unhold();

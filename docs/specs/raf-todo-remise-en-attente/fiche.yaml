@@ -42,7 +42,7 @@ regles:
     tests: ["R1 — lot doing sans commit : status todo, started absent, note datée avec la raison", "R1 — les autres clés du lot et les autres lots sont inchangés"]
   - id: R2
     cas: [C1]
-    enonce: "Si au moins un commit de travail cite le lot, la commande est refusée avec « <id> a <n> commit(s) qui le citent : le remettre en attente perdrait leur lien — raf drop ou le laisser doing », et plan.yaml n'est pas modifié."
+    enonce: "Si au moins un commit de travail cite le lot, la commande est refusée avec « <id> a <n> commit(s) qui le citent : le remettre en attente perdrait leur lien — raf drop <id> --reason \"pourquoi\", ou le laisser doing », et plan.yaml n'est pas modifié."
     statut: sourcee
     source: "demande du lot L220 : « refusé s'il a des commits qui le citent »"
     tests: ["R2 — un commit feat(Lx) existe : refus avec le nombre de commits, plan intact", "R2 — un commit de plan seul (isPlanOnly) qui cite le lot ne bloque pas"]
@@ -90,7 +90,7 @@ contrats:
     entree: "<id> [--reason texte]"
     sortie: "« <id> → todo » sur la sortie standard, code 0 ; plan.yaml écrit (status todo, started retiré, note datée)"
     erreurs:
-      - { code: log error, message: "<id> a <n> commit(s) qui le citent : le remettre en attente perdrait leur lien — raf drop ou le laisser doing" }
+      - { code: log error, message: "<id> a <n> commit(s) qui le citent : le remettre en attente perdrait leur lien — raf drop <id> --reason \"pourquoi\", ou le laisser doing" }
       - { code: log error, message: "<id> est déjà todo" }
       - { code: log error, message: "<id> est <statut> ; le rouvrir à la main dans le YAML si c'est voulu" }
       - { code: log error, message: "raf todo se pose sur un lot, pas une sous-tâche : <ref>" }

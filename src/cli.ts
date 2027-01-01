@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
+import { OPTIONS_RAF } from '../scripts/options-raf.mjs';
 import { isDay, toDay, type Day } from './dates.js';
 import { gitRoot } from './git.js';
 import { RafError, setPlanNotice } from './plan/plan.js';
@@ -37,6 +39,7 @@ import { withDerivedHint } from './cli/derived-hint.js';
 import { RUN_SESSION_VAR } from './proc.js';
 import { ghReel } from './gh.js';
 import { estPreuveDeBanc } from './plan/banc-preuve.js';
+import { refusArguments } from './plan/arguments-raf.js';
 import { imprimerIdentite } from './empreinte-du-code.js';
 
 export type { Io } from './cli/context.js';
@@ -81,7 +84,7 @@ Une seule aide : « raf --help », « cadence --help » et « cadence help » im
   cadence init [--project nom] [--prefix L] [--no-hook] [--regles carte|ecran]… | init --verifier   socle des mécanismes génériques (L922, docs/gardes.md) : raf init s'il manque un plan, cadence.yaml (gardes:, lead.arret et reprise, session.memoire.tasser, borne de CLAUDE.md, docs.sync par défaut, réglages commentés), README minimal à remplir (rôle, briques, schéma Mermaid ; dans un dépôt sans README, L1124), bloc de règles génériques dans CLAUDE.md, tmp/ ignoré ; n'écrase rien ; --regles pose les règles d'une carte ou le skill d'écran ; --verifier dit si les gardes sont toujours branchées (greffon activé, cadence sur le PATH), code 1 sinon
   cadence run "<demande>" [--piece chemin]… [--modele opus|fable] | run --reponse <id> "<texte>" [--piece chemin]… | run --liste | run --clore <id> [--abandon "<raison>"] | run --archives   cadence 2 : une demande, une session (Opus par défaut ; brief gagnant du banc, hook de lecture ; registre des demandes : --demande-humaine ou --registre D-n, rien sans elles), porte complète une fois, intégration en avance rapide ; le plan et deliver restent ceux-ci
   cadence local start <lot> [--ttl minutes] | local done <lot> | local abort <lot>   tâche locale du lead (lot posé par raf add --local) : start verrouille le dépôt (deliver, raf move, spec reseal et green y sont refusés) et passe le lot à doing (mis en attente comme raf start sur une branche tenue, L948), refusé si un autre porteur du verrou ou un autre lot du dépôt est en cours ; le verrou est déclaré (60 min par défaut), tenu sans processus jusqu'à done ou abort, signalé en ⚠ par lead tour au-delà du délai ; done joue la porte du projet UNE fois, libère le dépôt si elle est verte (la capture, la revue du diff, cadence deliver et raf done restent au lead) et le garde verrouillé sinon ; abort libère sans porte
-  raf start <id>        raf done <id> [--force]        raf drop <id> [--reason texte]
+  raf start <id>        raf done <id> [--force]        raf drop <id> --reason "pourquoi"   (un seul lot, raison obligatoire ; partout, un argument en trop est refusé, L1385)
   raf status [<id> <état> ["message"] | <id> --back ["message"]]   états détaillés du projet (cadence.yaml : plan.states) : pose l'état d'un lot sous la garde de plan.transitions et note le message ; --back sort de l'état bloqué vers l'état d'avant ; sans argument, liste les états. start / done / drop / todo posent eux-mêmes l'état de leur statut
   raf todo <id> [--reason texte]   remet en attente un lot démarré sans commit de travail (doing → todo, started retiré, note datée) ; refusé s'il a des commits ; rouvre un lot done ou dropped (→ todo, finished retiré, note « rouvert ») — la seule façon de rouvrir, archivé compris (il revient dans le fichier du plan) ; lot que le moteur a lancé : la commande cadence moteur oublier à taper est dite (L1303)
   raf note <id> "texte"
@@ -349,8 +352,24 @@ function refuseLeadOnly(command: string, rest: string[], env: NodeJS.ProcessEnv)
   }
 }
 
+function refuseEnTrop(command: string, rest: string[], values: EarlyCtx['values']): void {
+  const refus = refusArguments(command, rest, values);
+  if (refus) throw new RafError(refus);
+}
+
+/** La ligne de commande lue ; `raf drop L12 --reason` sans rien derrière donne la commande à taper, pas l'erreur d'analyse de node. */
+function lireCommande(argv: string[]): ReturnType<typeof parseCli> {
+  try {
+    return parseCli(argv);
+  } catch (e) {
+    const { positionals: [command, ...rest], values } = parseArgs({ args: argv, allowPositionals: true, options: OPTIONS_RAF, strict: false });
+    const refus = command === 'drop' && values.reason === true ? refusArguments(command, rest, { ...values, reason: '' }) : null;
+    throw refus ? new RafError(refus) : e;
+  }
+}
+
 function dispatch(argv: string[], io: Io): number | Promise<number> {
-  const { values, positionals } = parseCli(argv);
+  const { values, positionals } = lireCommande(argv);
   const [command, ...rest] = positionals;
   if (!command || values.help || command === 'help') {
     io.out(HELP);
@@ -362,6 +381,8 @@ function dispatch(argv: string[], io: Io): number | Promise<number> {
   if (!isDay(today)) throw new RafError(`RAF_TODAY invalide : ${today} (attendu AAAA-MM-JJ)`);
   // Avant la mise en attente : un done, review ou ux d'une session lancée par cadence ne passe pas par le plan en attente pour être joué plus tard.
   refuseLeadOnly(command, rest, io.env);
+  // Avant la mise en attente aussi : un mot que personne ne lirait n'y entre pas (L1385).
+  refuseEnTrop(command, rest, values);
   const base = { rest, values, io, today, root: gitRoot(io.cwd) ?? io.cwd };
   const early = beforePlan(command, argv, base);
   if (early !== null) return early;

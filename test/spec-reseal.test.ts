@@ -1068,7 +1068,7 @@ describe('cadence spec reseal d’un lot livré, fiche amendée par un lot aband
     const jsonAvant = readFileSync(join(repo, a.json), 'utf8');
     const r = reseal(repo, a.test);
     expect(r.code).not.toBe(0);
-    expect(r.err).toContain(`par ${sha}, commit du lot en cours L3 qui n'est pas le porteur L2 : il bloque le rescellé tant que L3 est en cours — clore L3 (raf done L3) ou l'abandonner (raf drop L3), puis relancer ; ou, si L3 porte la correction du test, relancer avec --porteur L3`);
+    expect(r.err).toContain(`par ${sha}, commit du lot en cours L3 qui n'est pas le porteur L2 : il bloque le rescellé tant que L3 est en cours — clore L3 (raf done L3) ou l'abandonner (raf drop L3 --reason "pourquoi"), puis relancer ; ou, si L3 porte la correction du test, relancer avec --porteur L3`);
     expect(readFileSync(join(repo, a.json), 'utf8')).toBe(jsonAvant);
     expect(git(repo, 'log', '-1', '--format=%s').trim()).toBe('docs(L3): fiche, R62 amendée');
   });
@@ -1146,9 +1146,9 @@ describe('cadence spec reseal d’un lot livré : le refus donne le geste outill
     const { repo, a, sha } = cas('docs(L3): fiche amendée');
     const r = reseal(repo, a.test);
     expect(r.code).not.toBe(0);
-    expect(r.err).toContain(`ni un lot livré : ${sha} (cite : L3) — L3 n'est pas commencé (todo) : clore L3 (raf done L3) ou l'abandonner (raf drop L3), puis relancer ; ou, si L3 porte la correction du test, le démarrer (raf start L3) et relancer avec --porteur L3`);
+    expect(r.err).toContain(`ni un lot livré : ${sha} (cite : L3) — L3 n'est pas commencé (todo) : clore L3 (raf done L3) ou l'abandonner (raf drop L3 --reason "pourquoi"), puis relancer ; ou, si L3 porte la correction du test, le démarrer (raf start L3) et relancer avec --porteur L3`);
     jamaisALaMain(r.err);
-    expect(cli(repo, 'drop', 'L3').code).toBe(0);
+    expect(cli(repo, 'drop', 'L3', '--reason', 'plus utile').code).toBe(0);
     commitPaths(repo, 'plan: L3 abandonné', '.cadence/raf.yaml');
     const apres = reseal(repo, a.test);
     expect(apres.err).toBe('');

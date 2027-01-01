@@ -161,7 +161,7 @@ describe('bords de raf status — bloqué et retour', () => {
     const dir = projet();
     raf(dir, 'start', 'L1');
     raf(dir, 'status', 'L1', 'bloque');
-    expect(raf(dir, 'drop', 'L1').code).toBe(0);
+    expect(raf(dir, 'drop', 'L1', '--reason', 'plus utile').code).toBe(0);
     expect(yaml(dir)).toContain('state: abandonne');
     expect(yaml(dir)).not.toContain('state_before');
   });

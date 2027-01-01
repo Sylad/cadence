@@ -69,10 +69,10 @@ function refusPorteur(
   const debut = `la fiche ${o.fiche} a été modifiée depuis le commit rouge ${o.red.slice(0, 7)} par`;
   const enCours = lots.filter((l) => o.etats[l] === 'doing');
   const [premier] = enCours;
-  if (premier) return `${debut} ${court}, commit du lot en cours ${enCours.join(', ')} qui n'est pas le porteur ${o.porteur} : il bloque le rescellé tant que ${premier} est en cours — clore ${premier} (raf done ${premier}) ou l'abandonner (raf drop ${premier}), puis relancer ; ou, si ${premier} porte la correction du test, relancer avec --porteur ${premier}`;
+  if (premier) return `${debut} ${court}, commit du lot en cours ${enCours.join(', ')} qui n'est pas le porteur ${o.porteur} : il bloque le rescellé tant que ${premier} est en cours — clore ${premier} (raf done ${premier}) ou l'abandonner (raf drop ${premier} --reason "pourquoi"), puis relancer ; ou, si ${premier} porte la correction du test, relancer avec --porteur ${premier}`;
   const constat = `${debut} un commit qui ne cite ni ${o.lot}, ni le porteur ${o.porteur}, ni un lot livré : ${court} (cite : ${lots.length ? lots.join(', ') : 'aucun lot'})`;
   const aFaire = lots.find((l) => o.etats[l] !== undefined);
-  if (aFaire) return `${constat} — ${aFaire} n'est pas commencé (${o.etats[aFaire]}) : clore ${aFaire} (raf done ${aFaire}) ou l'abandonner (raf drop ${aFaire}), puis relancer ; ou, si ${aFaire} porte la correction du test, le démarrer (raf start ${aFaire}) et relancer avec --porteur ${aFaire}`;
+  if (aFaire) return `${constat} — ${aFaire} n'est pas commencé (${o.etats[aFaire]}) : clore ${aFaire} (raf done ${aFaire}) ou l'abandonner (raf drop ${aFaire} --reason "pourquoi"), puis relancer ; ou, si ${aFaire} porte la correction du test, le démarrer (raf start ${aFaire}) et relancer avec --porteur ${aFaire}`;
   const inconnus = lots.length ? ` (${lots.join(', ')} ${lots.length > 1 ? "ne sont pas" : "n'est pas"} au plan)` : '';
   const acquitter = `l'acquitter (raf ignore ${court} --reason "pourquoi ce commit amende la fiche hors d'un lot", plan commité), puis relancer : il est admis et inscrit dans resceaux avec sa raison`;
   if (!onRemote(repo, sha)) return `${constat} — ce commit n'est pas poussé${inconnus} : le réécrire pour qu'il cite le porteur ${o.porteur} (git commit --amend s'il est le dernier commit, sinon git rebase -i ${court}^ et reword), puis relancer ; ou ${acquitter}`;

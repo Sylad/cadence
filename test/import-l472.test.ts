@@ -227,7 +227,7 @@ describe('L472 — raf import --to-config', () => {
     raf(dir, 'import', '--from-config', '--out', '.cadence/raf.yaml');
     const origin = switched(dir, cfg);
     expect(raf(dir, 'add', 'À jeter').code).toBe(0);
-    expect(raf(dir, 'drop', 'L1').code).toBe(0);
+    expect(raf(dir, 'drop', 'L1', '--reason', 'plus utile').code).toBe(0);
     const r = raf(dir, 'import', '--to-config', '--out', 'tmp/retour.yaml', ...origin);
     expect(r.code).toBe(2);
     expect(r.err).toMatch(/L1.*dropped/);

@@ -123,11 +123,11 @@ export function rebase(node: YAMLMap, lot: Lot, move: { ref: string; to: string;
   }
   if (lot.status === 'doing' && base === 'todo') {
     const n = commits();
-    if (n > 0) return `${ref} a ${n} commit(s) qui le citent : le remettre en attente perdrait leur lien — un état doing (raf status ${ref} <état>), ou raf drop ${ref}`;
+    if (n > 0) return `${ref} a ${n} commit(s) qui le citent : le remettre en attente perdrait leur lien — un état doing (raf status ${ref} <état>), ou raf drop ${ref} --reason "pourquoi"`;
     node.set('status', 'todo');
     node.delete('started');
     return undefined;
   }
   const command = base === 'done' ? 'done' : base === 'dropped' ? 'drop' : 'todo';
-  return `${ref} : ${to} a pour statut de base ${base}, ${lot.status} aujourd'hui — passer par raf ${command} ${ref}`;
+  return `${ref} : ${to} a pour statut de base ${base}, ${lot.status} aujourd'hui — passer par raf ${command} ${ref}${command === 'drop' ? ' --reason "pourquoi"' : ''}`;
 }

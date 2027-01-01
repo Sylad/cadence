@@ -112,7 +112,7 @@ describe('L1290 C1 — raf done clôt le passage, pas le lot', () => {
 describe('L1290 C2 — raf drop, et rien d\'autre, arrête la récurrence', () => {
   it('drop : plus dû, plus tirable, aucun ⚠', async () => {
     const dir = seul();
-    expect((await cad(dir, '2026-12-30T12:00:00Z', 'drop', 'L746')).code).toBe(0);
+    expect((await cad(dir, '2026-12-30T12:00:00Z', 'drop', 'L746', '--reason', 'plus utile')).code).toBe(0);
     expect(L(dir).status).toBe('dropped');
     expect((await cad(dir, '2027-03-01T09:00:00Z', 'now')).out).not.toContain('L746');
     expect((await cad(join(dir, '..'), '2027-03-01T09:00:00Z', 'lead', 'tour')).out).not.toContain('L746');
@@ -315,7 +315,7 @@ describe('L1290 C5 — raf check signale une récurrence morte', () => {
     const dir = seul(L746_MORT);
     const r = await cad(dir, '2026-12-10T09:00:00Z', 'check');
     expect(r.code).toBe(0);
-    expect(r.out + r.err).toContain('L746 est récurrent (tous les 30 j) mais done : il ne reviendra plus — la relancer : raf todo L746 (ou l\'arrêter : raf todo L746 puis raf drop L746)');
+    expect(r.out + r.err).toContain('L746 est récurrent (tous les 30 j) mais done : il ne reviendra plus — la relancer : raf todo L746 (ou l\'arrêter : raf todo L746 puis raf drop L746 --reason "pourquoi")');
     expect((await cad(dir, '2026-12-10T09:00:00Z', 'todo', 'L746')).code).toBe(0);
     expect(L(dir)).toMatchObject({ status: 'todo', last: '2026-11-17' });
     expect(L(dir).finished).toBeUndefined();
@@ -323,7 +323,7 @@ describe('L1290 C5 — raf check signale une récurrence morte', () => {
     expect((await cad(dir, '2026-12-10T09:00:00Z', 'check')).out).not.toContain('L746');
     expect((await suivant(join(dir, '..'), '2026-12-16T09:00:00Z')).next).toBeNull();
     expect((await suivant(join(dir, '..'), '2026-12-17T09:00:00Z')).next).toMatchObject({ lot: 'L746' });
-    expect((await cad(dir, '2026-12-17T09:00:00Z', 'drop', 'L746')).code).toBe(0);
+    expect((await cad(dir, '2026-12-17T09:00:00Z', 'drop', 'L746', '--reason', 'plus utile')).code).toBe(0);
   });
 
   it('avec un vrai écart à côté, le code reste celui de l\'écart ; un lot récurrent vivant ne sonne pas', async () => {
@@ -357,8 +357,8 @@ describe('L1290 C2, C7 — la doc dit ce que le programme fait', () => {
   it('docs/raf.md : la ligne --every et la section citent raf done, seul raf drop arrête, et les sorties citées sont les vraies', async () => {
     const every = doc.split('\n').find((l) => l.startsWith('| `raf add "title" --every <days>`'));
     expect(every).toContain('`raf done <id>` ends the pass and puts the lot back to `todo`');
-    expect(every).toContain('only `raf drop <id>` stops the recurrence');
-    expect(doc).toContain('**`raf drop <id>`** is the only way to stop the recurrence.');
+    expect(every).toContain('only `raf drop <id> --reason "text"` stops the recurrence');
+    expect(doc).toContain('**`raf drop <id> --reason "text"`** is the only way to stop the recurrence.');
     const dir = seul(), tour = await cad(join(dir, '..'), '2026-12-30T09:00:00Z', 'lead', 'tour');
     const du = tour.out.split('\n').find((l) => l.startsWith('⚠') && l.includes('récurrent'))!;
     expect(doc).toContain(`\`${du.replace(/(?<=: L746 ).*(?= \(dû depuis)/, '<titre>')}\``);

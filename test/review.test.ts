@@ -114,7 +114,7 @@ describe('transitions', () => {
     raf(dir, ['init', '--no-hook']);
     raf(dir, ['add', 'a']);
     raf(dir, ['done', 'L1']);
-    expect(raf(dir, ['drop', 'L1']).code).toBe(2);
+    expect(raf(dir, ['drop', 'L1', '--reason', 'plus utile']).code).toBe(2);
     expect(raf(dir, ['note', 'L1/t9', 'x']).code).toBe(2);
     raf(dir, ['add', 't', '--parent', 'L1']);
     raf(dir, ['done', 'L1/t1']);

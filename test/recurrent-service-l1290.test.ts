@@ -71,12 +71,12 @@ describe('L1290 défaut 2 — la mise en service accepte le travail d\'un passag
   it('récurrence arrêtée par raf drop : les passages clos restent servis, le passage abandonné doit être annulé', async () => {
     const { dir, servi } = await clos();
     commit(dir, 'fix(L746): décembre', '2026-12-30T16:00:00Z', 'b.txt');
-    expect((await cad(dir, '2027-01-05T10:00:00Z', 'drop', 'L746')).code).toBe(0);
+    expect((await cad(dir, '2027-01-05T10:00:00Z', 'drop', 'L746', '--reason', 'plus utile')).code).toBe(0);
     expect(sert(dir, servi)).not.toThrow();
     const autre = await clos();
     await cad(autre.dir, '2027-01-10T10:00:00Z', 'start', 'L746');
     commit(autre.dir, 'chore(L746): entamé', '2027-01-10T11:00:00Z', 'b.txt');
-    await cad(autre.dir, '2027-01-11T10:00:00Z', 'drop', 'L746');
+    await cad(autre.dir, '2027-01-11T10:00:00Z', 'drop', 'L746', '--reason', 'plus utile');
     expect(sert(autre.dir, autre.servi)).toThrow(/L746 \(dropped\)/);
   });
 

@@ -20,6 +20,7 @@ import { buildCtx, type EarlyCtx, type Io, planFileIn } from './context.js';
 import { passAlreadyClosed, startWouldDropReview } from './passage.js';
 import { regleCloture } from '../../scripts/attente-fin-run.mjs';
 import { estAvisCritereOuvert, LOT_DEMARRE, LOT_EN_ATTENTE } from '../plan/critere-ouvert-avis.js';
+import { refusArguments } from '../plan/arguments-raf.js';
 import { lotsDuRun } from '../../scripts/fournee-run.mjs';
 
 type Run = (argv: string[], io: Io) => number | Promise<number>;
@@ -133,6 +134,21 @@ function foreignRefused(argv: string[], refus: string[], c: EarlyCtx): string | 
   const why = refus.find((l) => l.startsWith('raf: plan en lecture seule : ') && l.includes(TENU_AILLEURS));
   if (!why || freshPlan(c)?.readonly !== true) return null;
   return `raf ${argv.join(' ')} écarté, il ne passera jamais : ${why.replace(/^raf: /, '')} ; retiré du plan en attente`;
+}
+
+/**
+ * Une écriture mise en attente par une version d'avant L1385 et que raf refuse depuis (un abandon sans raison, un mot en trop) serait refusée à chaque
+ * application. Rend la ligne qui l'écarte avec ce qui est à taper, ou null quand elle est à jouer.
+ */
+function malFormee(argv: string[]): string | null {
+  let refus: string | null;
+  try {
+    const { positionals: [command = '', ...rest], values } = parseArgs({ args: argv, allowPositionals: true, options: OPTIONS_RAF, strict: false });
+    refus = refusArguments(command, rest, values);
+  } catch {
+    return null; // illisible : jouée, elle dira pourquoi
+  }
+  return refus ? `raf ${argv.join(' ')} écarté, rien n'est écrit au plan, il ne passera jamais : ${refus} — retiré du plan en attente, à retaper` : null;
 }
 
 /**
@@ -254,7 +270,7 @@ function apply(c: EarlyCtx, run: Run, first: PendingWrite[] = []): number {
   planCommittedNext(true);
   try {
     return applyPending(c.root, (argv, later, w) => {
-      const stale = staleStart(argv, c) ?? staleTaskDone(argv, c) ?? staleLotDone(argv, w, c);
+      const stale = malFormee(argv) ?? staleStart(argv, c) ?? staleTaskDone(argv, c) ?? staleLotDone(argv, w, c);
       if (stale) {
         c.io.out(stale);
         return ECARTEE;

@@ -235,7 +235,7 @@ describe('cadence inspect sur les runs (L854) — commande', () => {
     expect(go(root, 'inspect', '--jour', '2026-11-04')).toMatchObject({ code: 1, err: expect.stringContaining('aucun run fini le 2026-11-04') });
     expect(go(root, 'inspect', '--jour', '06-11')).toMatchObject({ code: 1, err: expect.stringContaining('--jour invalide') });
     expect(go(root, 'inspect', tempDir())).toMatchObject({ code: 1, err: expect.stringContaining('aucun run fini de cadence run') });
-    expect(go(root, 'inspect', 'a', 'b')).toMatchObject({ code: 1, err: expect.stringContaining('usage : cadence inspect') });
+    expect(go(root, 'inspect', 'a', 'b')).toMatchObject({ code: 2, err: expect.stringContaining('argument en trop « b » — usage : cadence inspect') });
   });
 
   it('lit les reprises du lead dans le git du projet, et le plan du projet pour le lot qui traite la cause', () => {

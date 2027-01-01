@@ -123,12 +123,12 @@ describe('L893 (1) : toute écriture de raf suit la même règle d attente', () 
 
   it('une écriture invalide est refusée avant la mise en attente (lot inconnu, drop d un lot clos) : elle ne retiendrait pas les suivantes', () => {
     const dir = project();
-    raf(dir, 'drop', 'L3');
+    raf(dir, 'drop', 'L3', '--reason', 'plus utile');
     const unhold = holdRepo(dir, 'porte', 'cadence verify --gate abc1234');
     try {
-      expect(raf(dir, 'drop', 'L99').code).toBe(2);
+      expect(raf(dir, 'drop', 'L99', '--reason', 'plus utile').code).toBe(2);
       expect(raf(dir, 'title', 'L99', 'x').code).toBe(2);
-      expect(raf(dir, 'drop', 'L3').code).toBe(2);
+      expect(raf(dir, 'drop', 'L3', '--reason', 'plus utile').code).toBe(2);
       expect(readPending(dir)).toEqual([]);
     } finally {
       unhold();
@@ -141,7 +141,7 @@ describe('L893 (2) : sous un cadence run qui ne touche pas le plan, l écriture 
     [['review', 'L1', 'conforme'], /verdict: conforme/],
     [['ux', 'L1', 'lisible'], /verdict: lisible/],
     [['done', 'L1'], /status: done/],
-    [['drop', 'L2'], /status: dropped/],
+    [['drop', 'L2', '--reason', 'plus utile'], /status: dropped/],
     [['note', 'L2', 'une note'], /une note/],
     [['start', 'L2'], /id: L2\n {4}title: Autre lot\n {4}status: doing/],
     [['add', 'Nouveau lot'], /Nouveau lot/],
@@ -172,7 +172,7 @@ describe('L893 (2) : sous un cadence run qui ne touche pas le plan, l écriture 
     const unhold = runHolding(dir, '.cadence/raf.yaml');
     try {
       expect(raf(dir, 'review', 'L1', 'conforme').out).toMatch(/mis en attente : raf review L1 conforme --vu [0-9a-f]{40}/);
-      expect(raf(dir, 'drop', 'L2').out).toMatch(/mis en attente : raf drop L2/);
+      expect(raf(dir, 'drop', 'L2', '--reason', 'plus utile').out).toMatch(/mis en attente : raf drop L2/);
       expect(planText(dir)).toBe(plan);
       // Le registre est un autre côté : une précision passe, mais seulement si l'attente déjà là (le plan, retenu) peut passer avant elle — ici non.
       expect(raf(dir, 'demande', 'D-1', 'precision', 'ajout').out).toMatch(/mis en attente : raf demande D-1 precision ajout/);
@@ -217,7 +217,7 @@ describe('L893 (2) : sous un cadence run qui ne touche pas le plan, l écriture 
   it('raf attente appliquer est permis sous un run qui ne touche pas ce que l attente écrit', () => {
     const dir = project();
     const unporte = holdRepo(dir, 'porte', 'cadence verify --gate abc1234');
-    raf(dir, 'drop', 'L2');
+    raf(dir, 'drop', 'L2', '--reason', 'plus utile');
     unporte();
     const unhold = runHolding(dir, 'src/autre.ts');
     try {

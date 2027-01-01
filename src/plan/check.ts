@@ -86,7 +86,7 @@ export function check(lots: Lot[], linked: Linked, today: Day, idleDays = 7, pla
 /** Une récurrence morte (L1290) : le lot `every:` est clos, il ne reviendrait plus sans que rien ne le dise. */
 function deadRecurrence(lot: Lot, plan: PlanKind): Issue[] {
   if (!isDeadRecurrence(lot)) return [];
-  const fix = plan.readonly ? "la rouvrir avec l'outil du projet" : `la relancer : raf todo ${lot.id} (ou l'arrêter : raf todo ${lot.id} puis raf drop ${lot.id})`;
+  const fix = plan.readonly ? "la rouvrir avec l'outil du projet" : `la relancer : raf todo ${lot.id} (ou l'arrêter : raf todo ${lot.id} puis raf drop ${lot.id} --reason "pourquoi")`;
   return [{ kind: 'dead-recurrence', warning: true, message: `${lot.id} est récurrent (tous les ${lot.every} j) mais done : il ne reviendra plus — ${fix}` }];
 }
 

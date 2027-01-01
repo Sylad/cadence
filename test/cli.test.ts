@@ -444,7 +444,7 @@ describe('lot visible sans titre public (L32)', () => {
     raf(dir, 'add', 'A', '--visible', '--public', 'Une nouveauté');
     raf(dir, 'add', 'B');
     raf(dir, 'add', 'C', '--visible');
-    raf(dir, 'drop', 'L3');
+    raf(dir, 'drop', 'L3', '--reason', 'plus utile');
     const r = raf(dir, 'check');
     expect(r.code).toBe(0);
     expect(r.out).not.toContain('sans titre public');

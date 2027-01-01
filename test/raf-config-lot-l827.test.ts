@@ -82,7 +82,7 @@ describe('raf config <lot> (L827)', () => {
     raf(dir, 'add', 'tâche', '--parent', 'L2');
     raf(dir, 'start', 'L1');
     raf(dir, 'done', 'L1', '--force');
-    raf(dir, 'drop', 'L2');
+    raf(dir, 'drop', 'L2', '--reason', 'plus utile');
     const avant = yaml(dir);
     for (const [id, motif] of [['L99', /lot inconnu : L99/], ['L2/t1', /sous-tâche/], ['L1', /L1 est done/], ['L2', /L2 est dropped/]] as const) {
       const r = raf(dir, 'config', id);

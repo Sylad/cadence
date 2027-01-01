@@ -87,7 +87,7 @@ describe('L582 — raf import --to-config réécrit le journal', () => {
     const origin = switched(dir);
     expect(raf(dir, 'add', 'Lot neuf', '--estimate', '0.25').code).toBe(0);
     expect(raf(dir, 'note', 'AB-2', 'dit côté natif').code).toBe(0);
-    expect(raf(dir, 'drop', 'AB-2').code).toBe(0);
+    expect(raf(dir, 'drop', 'AB-2', '--reason', 'plus utile').code).toBe(0);
     const r = raf(dir, 'import', '--to-config', '--out', 'tmp/retour.yaml', ...origin);
     expect(r.code).toBe(0);
     const text = readFileSync(join(dir, 'docs/plan/journal.ndjson'), 'utf8');
@@ -236,7 +236,7 @@ describe('L582 — le journal, les noms déclarés et les règles de dédoublonn
     const dir = project();
     const origin = switched(dir);
     expect(raf(dir, 'import', '--to-config', '--force', ...origin).code).toBe(0);
-    expect(raf(dir, 'drop', 'AB-2').code).toBe(0);
+    expect(raf(dir, 'drop', 'AB-2', '--reason', 'plus utile').code).toBe(0);
     expect(raf(dir, 'import', '--to-config', '--force', ...origin).code).toBe(0);
     expect(events(dir).filter((e) => e.task === 'AB-2' && e.type === 'ferme')).toHaveLength(1);
     expect(events(dir).filter((e) => e.task === 'AB-2' && e.type === 'etat')).toHaveLength(0);
@@ -324,7 +324,7 @@ describe('L582 — ordre d\'écriture, octets du journal et règles de dédoublo
     const dir = project(cfg);
     const origin = switched(dir, cfg);
     expect(raf(dir, 'import', '--to-config', '--force', ...origin).code).toBe(0);
-    expect(raf(dir, 'drop', 'AB-2').code).toBe(0);
+    expect(raf(dir, 'drop', 'AB-2', '--reason', 'plus utile').code).toBe(0);
     expect(raf(dir, 'import', '--to-config', '--force', ...origin).code).toBe(0);
     expect(events(dir).filter((e) => e.task === 'AB-2' && e.type === 'etat').map((e) => e.message)).toEqual(['caduc']);
     expect(events(dir).some((e) => e.type === 'ferme')).toBe(false);

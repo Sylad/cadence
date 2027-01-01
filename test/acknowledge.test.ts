@@ -67,7 +67,7 @@ describe('raf ignore : acquitter un commit sans réécrire l\'historique', () =>
     const avant = readFileSync(join(dir, '.cadence/raf.yaml'), 'utf8');
     const r = raf(dir, 'ignore', head(dir).slice(0, 7), 'outillage');
     expect(r.code).toBe(2);
-    expect(r.err).toContain('un seul commit attendu ; la raison se passe par --reason "texte"');
+    expect(r.err).toContain('argument en trop « outillage » — usage : raf ignore <sha> | "<sujet exact>" [--reason texte]');
     expect(r.err).not.toContain('aucun commit ne correspond');
     expect(readFileSync(join(dir, '.cadence/raf.yaml'), 'utf8')).toBe(avant);
     expect(raf(dir, 'ignore', head(dir).slice(0, 7), '--reason', 'outillage').code).toBe(0);

@@ -115,7 +115,7 @@ describe('raf — lots récurrents', () => {
     expect(raf(dir, '2026-09-02', 'done', 'L1').out.split('\n')[0]).toBe('L1 → todo, passage du 2026-09-02 fait — prochain dans 7 j');
     expect(Plan.load(join(dir, '.cadence/raf.yaml')).lot('L1')).toMatchObject({ status: 'todo', last: '2026-09-02' });
     expect(raf(dir, '2026-09-20', 'now').out).toMatch(/Récurrent\n\s+L1\s+N.*dû depuis 11 j/);
-    expect(raf(dir, '2026-09-20', 'drop', 'L1').code).toBe(0);
+    expect(raf(dir, '2026-09-20', 'drop', 'L1', '--reason', 'plus utile').code).toBe(0);
     expect(raf(dir, '2026-09-20', 'now').out).not.toContain('Récurrent');
   });
 

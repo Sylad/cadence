@@ -233,7 +233,7 @@ describe('L1100 — écritures en attente (branche tenue) : la donnée périmée
     cli(dir, 'demande', 'D-1', 'lot', 'L1');
     execFileSync('git', ['commit', '-qam', 'lot'], { cwd: dir });
     expect(solo(dir)).toEqual([]);
-    held(dir, () => expect(cli(dir, 'drop', 'L1').out).toMatch(/en attente/));
+    held(dir, () => expect(cli(dir, 'drop', 'L1', '--reason', 'plus utile').out).toMatch(/en attente/));
     expect(solo(dir).join('\n')).toMatch(/D-1 « à porter » : L1 : abandonné/);
   });
 
@@ -309,7 +309,7 @@ const commitAll = (dir: string, m: string) => { for (const a of [['add', '-A'], 
 function porteParL1(dropped: boolean): string {
   const dir = projetTenu();
   expect(cli(dir, 'demande', 'D-1', 'lot', 'L1').code).toBe(0);
-  if (dropped) expect(cli(dir, 'drop', 'L1').code).toBe(0);
+  if (dropped) expect(cli(dir, 'drop', 'L1', '--reason', 'plus utile').code).toBe(0);
   commitAll(dir, 'lot');
   return dir;
 }
@@ -325,12 +325,12 @@ describe('revue L1100 — raf todo et raf status en attente rouvrent ou abandonn
   it('l’ordre compte : drop puis todo en attente → porté ; drop, todo, drop → abandonné', () => {
     const a = porteParL1(false);
     held(a, () => {
-      expect(cli(a, 'drop', 'L1').out).toMatch(/en attente/);
+      expect(cli(a, 'drop', 'L1', '--reason', 'plus utile').out).toMatch(/en attente/);
       expect(solo(a).join('\n')).toMatch(/L1 : abandonné/);
       expect(cli(a, 'todo', 'L1').out).toMatch(/en attente/);
     });
     expect(solo(a)).toEqual([]);
-    held(a, () => expect(cli(a, 'drop', 'L1').out).toMatch(/en attente/));
+    held(a, () => expect(cli(a, 'drop', 'L1', '--reason', 'plus utile').out).toMatch(/en attente/));
     expect(solo(a).join('\n')).toMatch(/D-1 « à porter » : L1 : abandonné/);
   });
 
@@ -364,7 +364,7 @@ describe('revue L1100 — raf todo et raf status en attente rouvrent ou abandonn
     held(vivant, () => {
       const r = cli(vivant, 'status', 'L1', 'abandonne');
       expect(r.code).not.toBe(0);
-      expect(r.err).toMatch(/passer par raf drop L1 — refusé avant la mise en attente/);
+      expect(r.err).toMatch(/passer par raf drop L1 --reason "pourquoi" — refusé avant la mise en attente/);
     });
     expect(solo(vivant)).toEqual([]);
     const mort = projetEtats('abandonne', 'dropped');
@@ -388,7 +388,7 @@ describe('revue L1100 — une option avant la commande ne cache pas l’écritur
 
   it('raf --json drop L1 en attente : le lot est abandonné pour le tour', () => {
     const dir = porteParL1(false);
-    held(dir, () => expect(cli(dir, '--json', 'drop', 'L1').code).toBe(0));
+    held(dir, () => expect(cli(dir, '--json', 'drop', 'L1', '--reason', 'plus utile').code).toBe(0));
     expect(readPending(dir).map((w) => w.argv[0])).toEqual(['--json']);
     expect(solo(dir).join('\n')).toMatch(/L1 : abandonné/);
   });

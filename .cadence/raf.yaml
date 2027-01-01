@@ -9427,6 +9427,12 @@ lots:
     created: 2027-01-01
     notes:
       - { date: 2027-01-01, text: "Sylvain, 01-01 12 h 26 : « ok reco », fiche v11 et ses six choix validés ; L1347a = L1347, L1347b = L1382, L1349a = L1349, L1349b = L1383 ; fiche jointe en pièce (spec-v11.md, § 13)" }
+  - id: L1384
+    title: "Inquisition : l'acolyte du soupçon entre dans cadence (D-168) — lenteur de chaque étape contre sa médiane, lots abandonnés ou repris, code annulé, fichiers réparés par 4 lots ou plus en 7 jours ; le juge tranche chaque ligne. Modèle éprouvé : cycle.py soupcons du dossier developpeur ; rien de propre à notre dossier dans le code"
+    status: todo
+    estimate: 1
+    after: [ L1381 ]
+    created: 2027-01-01
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

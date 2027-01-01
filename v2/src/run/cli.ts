@@ -60,7 +60,7 @@ export const AIDE_RUN = `  cadence run "<demande>" [--piece chemin]… [--lot L1
   L875 : un lot qui ajoute un écran (--lot, screen: page au plan) fait d'abord une maquette 1440/390 hors du dépôt et s'arrête en question ;
            rien n'est jugé ni intégré avant qu'elle soit soumise ; la réponse reprend la session, qui code d'après elle ; --sans-maquette retire l'étape
   L930 : quand le cadence.yaml du dossier parent déclare priority: et qu'un projet placé plus haut a le prochain lot tirable dans un dépôt libre
-           (cadence suivant), le lancement est refusé avec ⚠ et ce lot ; --hors-ordre lance quand même, la sortie le dit (le moteur de lots pose CADENCE_RUN_ORDRE)
+           (cadence suivant), le lancement est refusé avec ⚠ et ce lot ; un lot que moteur.affinite réserve à d'autres machines ne compte pas (L1121) ; --hors-ordre lance quand même, la sortie le dit (le moteur de lots pose CADENCE_RUN_ORDRE)
 ${AIDE_SANS_INTEGRATION}\n${AIDE_AVEC}\n${AIDE_SANS_SPEC}\n${AIDE_BRIEF}
   --fond : le run se détache (il survit à la session qui l'a lancé), son journal est dans ../.cadence-run/ ; L711 : pid, pgid, sid, ppid, cgroup du run et chaque signal reçu ; L1224 : un battement toutes les 10 min (dernier commit du run, commande en cours et sa durée ; L1274 : sans commande, le sous-agent en cours ou le dernier geste de la session, et les étapes passées) ; --liste marque ⚠ un run --fond sans battement ni commit depuis 30 min
   L709 : ses sessions claude ne gardent aucun lien avec la session Claude Code lanceuse (pid, socket, auth par l'hôte) ; l'id de session est dans l'état dès le lancement`;

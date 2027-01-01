@@ -59,6 +59,79 @@ function compterGit(): () => string[] {
 /** Un commit daté d'après la création des lots : plus vieux qu'eux, il ne leur serait pas compté. */
 const commit = (dir: string, message: string): void => commiter(dir, message, '2027-01-01T10:00:00');
 
+// L1121 : un projet que `moteur.affinite` n'ouvre qu'à d'autres machines porte `reserve` (vécu 09-12 : cadence, délégué seulement, désigné sur Big-Blue).
+// La machine courante est celle dont l'état est `registre` : sans elle, rien ne dit où l'on est, et rien n'est réservé.
+describe('cadence suivant : projet réservé à une autre machine (L1121)', () => {
+  const moteur = (affinite: string, etat = 'registre') => `priority: [cadence, alfred]
+moteur:
+  affinite: ${affinite}
+  machines:
+    - { id: big-blue, lancer: 'true', etat: ${etat} }
+    - { id: dark, lancer: 'true', etat: 'echo []' }
+    - { id: mini, lancer: 'true', etat: 'echo []' }
+`;
+  /** Ce que rendent `suivant` et `suivant --tous` (JSON, et texte du premier) sur deux projets d'un lot, sous ce cadence.yaml. */
+  async function lus(yaml: string) {
+    const parent = tempDir();
+    for (const nom of ['cadence', 'alfred']) {
+      const dir = join(parent, nom);
+      mkdirSync(join(dir, '.cadence'), { recursive: true });
+      execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+      writeFileSync(join(dir, '.cadence/raf.yaml'), `version: 1\nproject: ${nom}\nprefix: L\nsince: 2026-12-01\nlots:\n  - id: L1\n    title: Un\n    status: todo\n    created: 2026-12-01\n`);
+    }
+    writeFileSync(join(parent, 'cadence.yaml'), yaml);
+    const lire = async (...a: string[]) => {
+      const out: string[] = [];
+      await run(['suivant', ...a, parent], { cwd: parent, env: { RAF_TODAY: '2026-12-09', CADENCE_MAX_SESSIONS: '3' }, out: (l) => out.push(l), err: (l) => out.push(l), now: () => new Date('2026-12-09T18:37:00Z') });
+      return out.join('\n');
+    };
+    const next = (JSON.parse(await lire('--json')) as { next: { project: string; reserve?: string[] } }).next;
+    const tous = (JSON.parse(await lire('--tous', '--json')) as { lots: { project: string; reserve?: string[] }[] }).lots;
+    return { next: [next.project, next.reserve], tous: tous.map((l) => [l.project, l.reserve]), texte: await lire(), texteTous: await lire('--tous') };
+  }
+
+  it('délégué seulement : reserve nomme les machines permises, en JSON comme en texte ; un projet libre n\'en porte pas', async () => {
+    const l = await lus(moteur('{ cadence: [dark, mini] }'));
+    expect(l.next).toEqual(['cadence', ['dark', 'mini']]);
+    expect(l.tous).toEqual([['cadence', ['dark', 'mini']], ['alfred', undefined]]);
+    expect(l.texte.split('\n')[0]).toMatch(/ · à lancer sur dark ou mini seulement \(moteur\.affinite\)$/);
+    expect(l.texteTous.split('\n')[0]).toMatch(/^1\. cadence:L1 .* · à lancer sur dark ou mini seulement \(moteur\.affinite\)$/);
+    expect(l.texteTous.split('\n')[1]).toBe('2. alfred:L1 · Un · neuf');
+  });
+
+  it('la machine courante est permise, ou aucune machine n\'est la courante (état lu par commande) : rien de réservé', async () => {
+    expect((await lus(moteur('{ cadence: [dark, big-blue] }'))).next).toEqual(['cadence', undefined]);
+    expect((await lus(moteur('{ cadence: [dark] }', "'echo []'"))).next).toEqual(['cadence', undefined]);
+  });
+
+  /** Les sondes de big-blue et de dark, au format de /api/machines (docs/lead.md), `big-blue` la plus libre ; `dark` : son processeur, ou absente. */
+  const sondes = (dark: number | null) => {
+    const m = (id: string, cpuPercent: number) => ({ id, systems: [{ os: 'linux', up: true, cpuPercent, memory: { availableBytes: 40 * 2 ** 30 }, temperatures: { cpuCelsius: 50 }, loadAverage: [1, 1, 1], cores: 20 }] });
+    const json = JSON.stringify({ machines: [m('big-blue', 5), ...(dark === null ? [] : [m('dark', dark)])] });
+    return `lancement:\n  sondes: ${JSON.stringify(`echo '${json}'`)}\n`;
+  };
+  const choisi = async (affinite: string, dark: number | null) => {
+    const parent = tempDir();
+    const dir = join(parent, 'cadence');
+    mkdirSync(join(dir, '.cadence'), { recursive: true });
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+    writeFileSync(join(dir, '.cadence/raf.yaml'), 'version: 1\nproject: cadence\nprefix: L\nsince: 2026-12-01\nlots:\n  - id: L1\n    title: Un\n    status: todo\n    created: 2026-12-01\n');
+    writeFileSync(join(parent, 'cadence.yaml'), moteur(affinite) + sondes(dark));
+    return (await cad(parent, 'suivant')).out.split('\n');
+  };
+
+  it('avec la clé lancement:, la machine se choisit parmi celles du projet ; occupées, on attend ; sans sonde, aucune n\'est nommée', async () => {
+    const libre = await choisi('{ cadence: [dark] }', 30);
+    expect(libre[0]).toMatch(/^cadence:L1 .* · sur dark · à lancer sur dark seulement \(moteur\.affinite\)$/);
+    expect(libre).toContainEqual(expect.stringMatching(/machine big-blue : .* — écartée : hors de moteur\.affinite du projet$/));
+    const occupee = await choisi('{ cadence: [dark] }', 99);
+    expect(occupee[0]).toMatch(/^rien : attendre, aucune machine de moteur\.affinite \(dark\) sous les seuils \(cadence:L1 attend\)/);
+    const muette = await choisi('{ cadence: [dark] }', null);
+    expect(muette[0]).toMatch(/ sur 3 · à lancer sur dark seulement \(moteur\.affinite\)$/);
+    expect((await choisi('{ alfred: [dark] }', 30))[0]).toMatch(/ · sur big-blue$/);
+  });
+});
+
 describe('cadence suivant : le coût en appels git (L1337)', () => {
   /** Appels git permis à un tirage d'un projet, quel que soit le nombre de ses lots et de ses commits. */
   const PLAFOND = 50;

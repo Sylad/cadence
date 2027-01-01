@@ -7,16 +7,24 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { enchainement, titreCourt } from '../../../scripts/creneau-run.mjs'; // lead.chain lu comme le tour, titre coupé (L958)
 
-/** Ce que `cadence suivant <parent> --json` a rendu : code 0 un lot, 1 rien ; autre chose est une erreur. */
-export type Suivant = (parent: string) => { code: number | null; sortie: string };
-interface Reponse { next: { project: string; lot: string; title: string; kind: string; dir: string; machine?: string } | null; reason?: string; slots?: { free: number; cap: number } }
+/** Ce que `cadence suivant <parent> --json` a rendu (`tous` : `cadence suivant --tous`) : code 0 un lot, 1 rien ; autre chose est une erreur. */
+export type Suivant = (parent: string, tous?: boolean) => { code: number | null; sortie: string };
+interface Reponse { next: { project: string; lot: string; title: string; kind: string; dir: string; machine?: string; reserve?: string[] } | null; reason?: string; slots?: { free: number; cap: number } }
 
 export const CADENCE = fileURLToPath(new URL('../../../bin/cadence.js', import.meta.url));
 /** Le vrai `cadence suivant`, borné à une minute (le tour lit les plans de tous les projets) ; les tests passent le binaire du paquet jetable et un délai. */
-export const suivantCadence = (parent: string, bin = CADENCE, delaiMs = 60_000): ReturnType<Suivant> => {
-  const r = spawnSync(process.execPath, [bin, 'suivant', parent, '--json'], { cwd: parent, encoding: 'utf8', timeout: delaiMs });
+export const suivantCadence = (parent: string, bin = CADENCE, delaiMs = 60_000, tous = false): ReturnType<Suivant> => {
+  const r = spawnSync(process.execPath, [bin, 'suivant', ...(tous ? ['--tous'] : []), parent, '--json'], { cwd: parent, encoding: 'utf8', timeout: delaiMs });
   return { code: r.status, sortie: r.status === 0 || r.status === 1 ? r.stdout : `${r.stderr || r.error?.message || ''}`.trim() };
 };
+
+/** L1121 : « à lancer sur dark ou mini seulement (moteur.affinite) », pour un lot que `cadence suivant` dit réservé à d'autres machines. */
+export const reserveA = (machines: string[]): string => `à lancer sur ${machines.join(' ou ')} seulement (moteur.affinite)`;
+
+/** Ce que le lead fait du lot : la commande qui le lance, ou (L1121) les machines où il se lance, sans commande à taper ici. */
+const geste = (n: NonNullable<Reponse['next']>): string => (n.reserve
+  ? ` — ${reserveA(n.reserve)}`
+  : `${n.machine ? ` · sur ${n.machine}` : ''} — à lancer par le lead : cadence run --fond --lot ${n.lot} "<brief>"`);
 
 const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
@@ -37,5 +45,5 @@ export function ligneCreneau(repo: string, o: { suivant?: Suivant; maintenant?: 
   if (!s.next) return `${tete} : rien à tirer (${s.reason ?? 'raison non dite'})`;
   const n = s.next, ailleurs = resolve(n.dir) === resolve(repo) ? '' : ` (dépôt ${n.dir})`;
   const reprise = n.kind === 'en cours' ? ', en cours sans run ni commit : à reprendre' : '';
-  return `${tete} : prochain tirable ${n.project}:${n.lot} « ${titreCourt(n.title)} »${ailleurs}${reprise}${n.machine ? ` · sur ${n.machine}` : ''} — à lancer par le lead : cadence run --fond --lot ${n.lot} "<brief>"`;
+  return `${tete} : prochain tirable ${n.project}:${n.lot} « ${titreCourt(n.title)} »${ailleurs}${reprise}${geste(n)}`;
 }

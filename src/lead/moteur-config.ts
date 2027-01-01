@@ -155,6 +155,25 @@ function lireAffinite(v: unknown, ids: string[]): Map<string, string[]> {
 /** L1096 : le projet peut-il se lancer sur la machine `id` ? Oui sans affinité déclarée pour lui. */
 export const permise = (cfg: Pick<ConfigMoteur, 'affinite'>, projet: string, id: string): boolean => cfg.affinite.get(projet)?.includes(id) ?? true;
 
+/**
+ * L1121 : les seules machines où lancer les lots d'un projet quand la machine courante n'en est pas (« délégué seulement », « réservé »), sinon null.
+ * La courante est celle dont l'état est le registre local (`etat: registre`) ; aucune ne l'est, pas de clé, ou clé illisible (dite par ailleurs) :
+ * rien ne dit où l'on est, aucun projet n'est réservé.
+ */
+export function reserveDepuis(start: string): (projet: string) => string[] | null {
+  let cfg: ConfigMoteur | null = null;
+  try { cfg = trouverMoteur(start); } catch { /* dite par runsDistants */ }
+  const ici = cfg?.machines.filter((m) => m.etat === 'registre') ?? [];
+  return (projet) => (!cfg || !ici.length || ici.some((m) => permise(cfg, projet, m.id)) ? null : cfg.affinite.get(projet) ?? null);
+}
+
+/** L1121 : les machines que `moteur.affinite` ouvre à un projet ; null quand elle ne le nomme pas, sans clé, ou clé illisible (dite par ailleurs). */
+export function affiniteDepuis(start: string): (projet: string) => string[] | null {
+  let cfg: ConfigMoteur | null = null;
+  try { cfg = trouverMoteur(start); } catch { /* dite par runsDistants */ }
+  return (projet) => cfg?.affinite.get(projet) ?? null;
+}
+
 /** L1096 : le plafond de runs par dépôt de la clé `moteur:` trouvée depuis `start` ; sans clé, ou clé illisible (dite par ailleurs) : `PAR_DEPOT`. */
 export function parDepotDepuis(start: string): number {
   try {

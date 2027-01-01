@@ -23,7 +23,7 @@ moteur:
   revues: 2                    # optional: throwaway reviews at the same time with lead.salon: on (2); 0: no review (L1167/t2)
   parDepot: 2                  # optional: cadence runs at the same time in one repository, every machine counted (2, L1096)
   affinite:                    # optional: project → the machines allowed to run it (L1096); a project not listed runs anywhere
-    fonds-ecran: [big]
+    fonds-ecran: [big]         # from another machine, `cadence suivant` says so and the order guard of `cadence run` skips its lots (L1121)
   machines:
     - id: big                  # the same id as in the lancement: probes, if any
       places: 2                # runs at the same time (1)

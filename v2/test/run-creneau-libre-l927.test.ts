@@ -80,6 +80,13 @@ describe('créneau libre à la fin d\'un run intégré (L927)', () => {
     expect(ligneCreneau(repo, { suivant: reponse(null, 'x'), maintenant: new Date(2026, 10, 29, 15, 52) })).toBe('créneau libre à 15:52 (lead.chain: on, L927) : rien à tirer (x)');
   });
 
+  it('L1121 : un lot réservé à une autre machine (next.reserve) n\'est pas conseillé ici', () => {
+    const repo = depot();
+    writeFileSync(join(dirname(repo), 'cadence.yaml'), 'priority: [projet]\n');
+    const l = ligneCreneau(repo, { suivant: reponse({ project: 'projet', lot: 'L2', title: 'Suite', kind: 'neuf', dir: repo, machine: 'big', reserve: ['dark', 'mini'] }) });
+    expect(l).toMatch(/: prochain tirable projet:L2 « Suite » — à lancer sur dark ou mini seulement \(moteur\.affinite\)$/);
+  });
+
   it('L1022 : la machine retenue par cadence suivant (next.machine) est nommée ; sans elle, la ligne d\'avant', () => {
     const repo = depot();
     writeFileSync(join(dirname(repo), 'cadence.yaml'), 'priority: [projet]\n');

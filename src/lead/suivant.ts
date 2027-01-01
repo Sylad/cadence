@@ -27,7 +27,7 @@ import { enRevueIntegre, inReview, nonRevus } from './en-revue.js';
 import { disponibilite, machineLines, raisonAttente, type Disponibilite } from './lancement.js';
 import { filtreDistant, runsDistants } from './runs-distants.js';
 import { lignesHorsMoteur, lotsHorsMoteur, type LotHorsMoteur } from './hors-moteur.js';
-import { parDepotDepuis } from './moteur-config.js';
+import { affiniteDepuis, parDepotDepuis, reserveDepuis } from './moteur-config.js';
 import { enCoursParDepot, fitsBeside, parallelOf, pleinTexte, repoHold, sansLot, tourne, unir, type Ailleurs, type Parallel } from './suivant-runs.js';
 import { lotsDits } from '../../scripts/fournee-run.mjs';
 
@@ -42,6 +42,8 @@ interface NextLot {
   head?: string;
   /** La machine où le lancer, retenue par les sondes de la clé `lancement:` ; absente sans la clé. */
   machine?: string;
+  /** L1121 : les seules machines où `moteur.affinite` laisse lancer ce projet, quand la machine courante n'en est pas ; absent : lançable ici. */
+  reserve?: string[];
   /** L892, L1096 : les runs du même dépôt (leur lot, sinon ce qu'ils sont) à côté desquels il part ; absent dans un dépôt sans run. */
   beside?: string[];
   /** L1107 : les ressources que le lot prend (`uses:`, banc…), libres au moment du tirage ; absent sans ressource. */
@@ -174,13 +176,23 @@ function workByLotId(plan: Plan, root: string, ids: string[]): Map<string, unkno
  * la machine retenue par les sondes ; aucune machine sous ses seuils, ou sondes illisibles : rien, « attendre ».
  */
 export function suivant(parent: string, today: Day, o: { cap: number; env: NodeJS.ProcessEnv; now: Date; depth?: number; entries?: TourEntry[] }): Suivant {
-  const s = avecDistants(parent, today, o);
+  const lu = avecDistants(parent, today, o);
+  const s = lu.next ? { ...lu, next: avecReserve(lu.next, reserveDepuis(parent)) } : lu;
   // La disponibilité des machines décide le lancement, après le plafond (garde-fou) ; les sondes ne sont lues que s'il y a un lot à lancer
   if (!s.next) return s;
-  const d = disponibilite(parent, o.env, { home: cadenceHome(), now: o.now });
+  const permises = affiniteDepuis(parent)(s.next.project);
+  const d = disponibilite(parent, o.env, { home: cadenceHome(), now: o.now }, permises);
   if (!d) return s;
+  // L1121 : aucune machine du projet n'est sondée — aucune à nommer, et le lot ne peut pas attendre des seuils que personne ne mesure
+  if (!d.erreur && permises && !d.machines.some((m) => permises.includes(m.id))) return { ...s, machine: d };
   if (d.choix) return { ...s, next: { ...s.next, machine: d.choix }, machine: d };
-  return { ...s, next: null, reason: `attendre, ${raisonAttente(d)} (${s.next.project}:${s.next.lot} attend)`, machine: d };
+  return { ...s, next: null, reason: `attendre, ${raisonAttente(d, permises)} (${s.next.project}:${s.next.lot} attend)`, machine: d };
+}
+
+/** Le lot `n`, avec les machines auxquelles son projet est réservé quand il ne se lance pas d'ici (L1121). */
+function avecReserve<N extends NextLot>(n: N, reserve: ReturnType<typeof reserveDepuis>): N {
+  const machines = reserve(n.project);
+  return machines ? { ...n, reserve: machines } : n;
 }
 
 /**
@@ -331,7 +343,8 @@ export function tousLesLots(parent: string, today: Day, o: Omit<Tirage, 'ailleur
   const t = ouvrir(parent, today, { ...o, entries, parDepot: parDepotDepuis(parent), ...(d && f ? { ailleurs: d.ailleurs, ecarte: f.ecarte } : {}) });
   const base = 'done' in t ? { ...t.done, lots: [] as NextLot[] } : { ...t.rest, lots: [...t.ordre] };
   const du = <X extends { project: string }>(xs: X[]): X[] => (o.project === undefined ? xs : xs.filter((x) => x.project === o.project));
-  const lots = du(base.lots).map((l, i) => ({ rang: i + 1, ...l }));
+  const reserve = reserveDepuis(parent);
+  const lots = du(base.lots).map((l, i) => avecReserve({ rang: i + 1, ...l }, reserve));
   const skipped = du(base.skipped);
   const reason = lots.length ? undefined : 'done' in t ? t.done.reason : rienDuProjet(o.project, { ...base, skipped }) ?? t.rien();
   const waiting = du([...base.waiting, ...(f ? f.ecartes.values() : [])]);
@@ -358,7 +371,7 @@ function rienDuProjet(project: string | undefined, b: Pick<Suivant, 'skipped' | 
 export function tousLines(t: Tous): string[] {
   const lines = t.lots.length
     ? t.lots.map((l) => {
-      const extra = `${l.beside ? ` · ${besideText(l.beside)}` : ''}${l.uses ? ` · ressources ${l.uses.join(', ')}` : ''}`;
+      const extra = `${l.beside ? ` · ${besideText(l.beside)}` : ''}${l.uses ? ` · ressources ${l.uses.join(', ')}` : ''}${reserveText(l)}`;
       return `${l.rang}. ${l.project}:${l.lot} · ${truncate(l.title, TITLE_MAX)} · ${kindText(l)}${extra}`;
     })
     : [`rien : ${t.reason}`];
@@ -462,8 +475,11 @@ function tetes(row: TourEntry['row'], plan: Plan, today: Day): Map<string, strin
 /** La ligne du tour : « prochain dans l'ordre : projet:lot titre (en cours sans run ni commit : à reprendre) », ou « rien (raison) ». */
 export function suivantLine(s: Suivant): string {
   if (!s.next) return `prochain dans l'ordre : rien (${s.reason})`;
-  return `prochain dans l'ordre : ${s.next.project}:${s.next.lot} ${truncate(s.next.title, TITLE_MAX)}${nextNote(s.next)}${s.next.machine ? ` · sur ${s.next.machine}` : ''}`;
+  return `prochain dans l'ordre : ${s.next.project}:${s.next.lot} ${truncate(s.next.title, TITLE_MAX)}${nextNote(s.next)}${s.next.machine ? ` · sur ${s.next.machine}` : ''}${reserveText(s.next)}`;
 }
+
+/** L1121 : « à lancer sur dark seulement » ; vide pour un lot lançable ici. */
+const reserveText = (n: NextLot): string => (n.reserve ? ` · à lancer sur ${n.reserve.join(' ou ')} seulement (moteur.affinite)` : '');
 
 /** La parenthèse de la ligne du tour : lot en cours à reprendre, ou lot en tête et pourquoi. */
 const nextNote = (n: NextLot): string =>
@@ -479,6 +495,6 @@ export function suivantLines(s: Suivant): string[] {
       + ` · créneaux libres ${s.slots.free} sur ${s.slots.cap}`
     : `rien : ${s.reason} · créneaux libres ${s.slots.free} sur ${s.slots.cap}`;
   return [
-    s.next?.machine ? `${head} · sur ${s.next.machine}` : head, ...(s.machine ? machineLines(s.machine) : []), ...ecartesLines(s),
+    `${head}${s.next?.machine ? ` · sur ${s.next.machine}` : ''}${s.next ? reserveText(s.next) : ''}`, ...(s.machine ? machineLines(s.machine) : []), ...ecartesLines(s),
   ];
 }

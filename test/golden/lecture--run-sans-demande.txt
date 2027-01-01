@@ -37,7 +37,7 @@ usage :
   L875 : un lot qui ajoute un écran (--lot, screen: page au plan) fait d'abord une maquette 1440/390 hors du dépôt et s'arrête en question ;
            rien n'est jugé ni intégré avant qu'elle soit soumise ; la réponse reprend la session, qui code d'après elle ; --sans-maquette retire l'étape
   L930 : quand le cadence.yaml du dossier parent déclare priority: et qu'un projet placé plus haut a le prochain lot tirable dans un dépôt libre
-           (cadence suivant), le lancement est refusé avec ⚠ et ce lot ; --hors-ordre lance quand même, la sortie le dit (le moteur de lots pose CADENCE_RUN_ORDRE)
+           (cadence suivant), le lancement est refusé avec ⚠ et ce lot ; un lot que moteur.affinite réserve à d'autres machines ne compte pas (L1121) ; --hors-ordre lance quand même, la sortie le dit (le moteur de lots pose CADENCE_RUN_ORDRE)
   --sans-integration (L1123) : tout comme d'habitude (worktree, session, porte complète, correction si rouge) mais la cible ne bouge pas : les commits restent
            sur la branche du run, état fini-sans-integration (« fini sans intégration, branche <nom> à revoir », code 0), intégrés par le lead après la revue ;
            --liste et --clore le traitent comme un run fini sans intégration (L745) ; refusé avec --sans-porte, --relire ou --reponse

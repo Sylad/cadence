@@ -315,6 +315,8 @@ function compteRetenu(sonde: number | null, moteur: CompteOuCause): number | nul
 interface OptionsJugement {
   runsMoteur?: () => RunsParMachine;
   plafondRuns?: boolean;
+  /** L1121 : les seules machines que `moteur.affinite` ouvre au projet du lot ; absent ou null : toutes. */
+  permises?: string[] | null;
   /** Joue la commande `charge` d'une machine (L1049). */
   mesurerCharge?: (id: string, commande: string) => ChargeMesuree;
 }
@@ -343,7 +345,8 @@ export function jugerSondes(json: unknown, cfg: Omit<Lancement, 'file' | 'sondes
     const m = lues.find((x) => x.id === id);
     const mesurer = charge && o.mesurerCharge ? { charge: () => o.mesurerCharge!(id, charge) } : {};
     const ctx: Contexte = { ...(coeurs === undefined ? {} : { coeurs }), runsMoteur: runsMoteur(id), plafondRuns: o.plafondRuns ?? true, ...mesurer };
-    return m ? juger(m, id, cfg.systemes, seuils, ctx) : { id, processeur: null, memoireLibreGo: null, temperature: null, raisons: ['absente des sondes'] };
+    const jugee = m ? juger(m, id, cfg.systemes, seuils, ctx) : { id, processeur: null, memoireLibreGo: null, temperature: null, raisons: ['absente des sondes'] };
+    return o.permises && !o.permises.includes(id) ? { ...jugee, raisons: [...jugee.raisons, 'hors de moteur.affinite du projet'] } : jugee;
   });
   const choix = machines
     .filter((m) => m.raisons.length === 0)
@@ -405,14 +408,14 @@ type SourceRuns = { runs: RunsParMachine } | { home: string; now: Date };
 /**
  * Lance la commande des sondes et juge sa sortie. Sans clé `lancement:` : null (rien ne change). Clé mal formée,
  * commande en échec, sortie illisible : `erreur`, aucun choix. Les runs vivants d'une machine sous plafond sont aussi comptés par la clé
- * `moteur:` (`source`), le plus haut des deux comptes retenu (L1049).
+ * `moteur:` (`source`), le plus haut des deux comptes retenu (L1049). `permises` : les machines du projet à lancer (L1121), les autres sont écartées.
  */
-export function disponibilite(start: string, env: NodeJS.ProcessEnv, source: SourceRuns = { home: cadenceHome(), now: new Date() }): Disponibilite | null {
+export function disponibilite(start: string, env: NodeJS.ProcessEnv, source: SourceRuns = { home: cadenceHome(), now: new Date() }, permises: string[] | null = null): Disponibilite | null {
   const cfg = trouverLancement(start);
   if (cfg === null) return null;
   if ('erreur' in cfg) return { file: cfg.file, choix: null, machines: [], erreur: cfg.erreur };
   const runsMoteur = (): RunsParMachine => ('runs' in source ? source.runs : runsVivantsParMachine(start, { env, ...source }));
-  return juge(cfg, cfg.machines, env, { runsMoteur });
+  return juge(cfg, cfg.machines, env, { runsMoteur, permises });
 }
 
 /** Où jouer la porte (L1030) : la disponibilité jugée parmi les machines qui déclarent `porte`, et la destination de la machine retenue. */
@@ -453,7 +456,8 @@ function texteRuns(m: Machine): string[] {
 }
 
 /** Pourquoi on attend, quand aucune machine n'est retenue. */
-export const raisonAttente = (d: Disponibilite): string => (d.erreur ? `disponibilité des machines inconnue : ${d.erreur}` : 'aucune machine sous les seuils');
+export const raisonAttente = (d: Disponibilite, permises: string[] | null = null): string => (d.erreur ? `disponibilité des machines inconnue : ${d.erreur}`
+  : `aucune machine${permises ? ` de moteur.affinite (${permises.join(', ')})` : ''} sous les seuils`);
 
 /** Une ligne par machine : `  machine mini-blue : processeur 29 % · 17 Go libres · 87 °C — écartée : CPU 87 °C ≥ 85` (ou `possible`, `retenue`). */
 export function machineLines(d: Disponibilite): string[] {

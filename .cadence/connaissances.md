@@ -1,5 +1,4 @@
 # Connaissances du projet
-- `motsSignes` supprime tous les astérisques, y compris les jokers Git entre guillemets. (L1334, 2026-12-31)
 - Le normaliseur du golden master remplace la version même au milieu d’un nombre plus long (`scripts/golden-master.mjs:168`). (L1294, 2026-12-31)
 - Le faux shell de test/hook-pipe-corrige-l1280.test.ts:29 perd TMPDIR et ses deux essais avec mktemp échouent lorsque /tmp est en lecture seule. (L1280, 2026-12-31)
 - `.cadence/connaissances.md:38` et `:46` sont périmés, `avecSignes` et `motsSignes` n'existent plus. (L1334, 2026-12-31)
@@ -42,3 +41,4 @@
 - le script `repetition-github.sh` appartient au dossier parent du dépôt Cadence. (L1374, 2027-01-01)
 - Le test L1368 lit le workflow de HEAD mais exécute sa commande dans un clone au tag v3.5.0. (L1373, 2027-01-01)
 - `test/tmp-hygiene.ts:118` écarte un TMPDIR sous Git ou depuis lequel `yaml` se résout. (L1363, 2027-01-01)
+- Vitest 4.1.12 reporte le groupe 0 isolé à un seul worker après les autres groupes. (L1375, 2027-01-01)

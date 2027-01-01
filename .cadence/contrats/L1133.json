@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/moteur.md:271 (le lot et ses deux notes)"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "Lot écrit au plan, notes comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:395"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "les états de données de la fiche sont déjà portés par L1327",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1517 (rien de L1327 refait : la revue lit seulement son résultat, la fiche prête)"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "title",
       "citation": "part en sous-lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:395"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "title",
       "citation": "au lieu de rendre le",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/echanges-ia-l1195.test.ts:312"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "title",
       "citation": "Mesure : passes par lot visible, cible ≤",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/perf-passes.test.ts:35"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "note du 2026-12-10",
       "citation": "la revue lit la fiche",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/echanges-ia-l1195.test.ts:435"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "note du 2026-12-31",
       "citation": "la revue qui classe un cas hors fiche en sous-lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/echanges-ia-l1195.test.ts:319"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "(1)",
       "citation": "les données de test viennent d'une vraie source du projet",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/perf-passes.test.ts:8"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "(1)",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:377 (cas vécu de L1126)"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "(1 bis)",
       "citation": "la donnée de ce qui est montré doit se voir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne change aucun écran, aucune capture n'a été faite"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "(1 bis)",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne change aucun écran, aucune capture n'a été faite"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "(2)",
       "citation": "aucun état déduit d'un texte libre par motif",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/echanges-ia-l1195.test.ts:339"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "(2)",
       "citation": "lire un champ fixe, sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/echanges-ia-l1195.test.ts:333"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "(3)",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:458"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "(4)",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:387 (les commandes de la ligne sont jouées telles quelles)"
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "(5)",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/moteur.md:284 (le moteur ne choisit pas la fenêtre à la place du lead)"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "(5)",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/echanges-ia.md:61 (question posée en dernière ligne du dernier commit : ce qui ne sort jamais de la fiche, et la fenêtre du sous-lot)"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "(6)",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne promet aucune durée, aucune mesure de temps n'a été faite"
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "(6)",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne promet aucune durée, aucune mesure de temps n'a été faite"
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "(6)",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne promet aucune durée, aucune mesure de temps n'a été faite"
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "(6)",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne promet aucune durée, aucune mesure de temps n'a été faite"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "(6)",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne promet aucune durée, aucune mesure de temps n'a été faite"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "(6)",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:379 (tests joués seulement après un changement du code qu'ils couvrent)"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "(7)",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/plan-id-libres-l465.test.ts:137 (seuls les fichiers de test liés au diff ont été joués, 174 en 4 parts)"
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "(7)",
       "citation": "ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:379 (la consigne de la relecture l'interdisait)"
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "(7)",
       "citation": "seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/plan-id-libres-l465.test.ts:137 (174 fichiers liés au diff, verts)"
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "(7)",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun rouge de la porte à comprendre, aucune suite entière jouée"
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "(7)",
       "citation": "trois passages et 25 min au plus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : la demande n'est pas de mesurer la porte ou la suite"
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "(7)",
       "citation": "jamais remis à un autre lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : la demande n'est pas de mesurer la porte ou la suite"
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "Leçons",
       "citation": "à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:379 (leçons a à j reprises une par une, points 32 à 52)"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "(a)",
       "citation": "Essayer le code sur la vraie entrée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/perf-passes.test.ts:8 (perf joué aussi sur une copie du plan réel)"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "(b)",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1517"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "(b)",
       "citation": "corriger toute phrase devenue fausse avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/raf.md:61"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "(c)",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/cli/attente-commands.ts:396 (chemin voisin : les commandes de raf autres que add)"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "(c)",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/lead/moteur-integration.ts:180 (la reprise, chemin voisin de l'intégration)"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "(d)",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:490"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "(e)",
       "citation": "Provoquer l'échec réel dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:423"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "(e)",
       "citation": "comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:423"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "(e)",
       "citation": "il ne doit ni accuser une cause voisine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:423"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "(e)",
       "citation": "ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:498"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "(f)",
       "citation": "jouer deux reformulations",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/echanges-ia-l1195.test.ts:339 (aucun classement par le texte ; seul le titre du sous-lot est comparé, voir le point 43)"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "(f)",
       "citation": "des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:522 (lieu avec une ligne, une plage de lignes)"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "(g)",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:441"
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "(g)",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:387"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "(h)",
       "citation": "chercher deux entrées distinctes qui donnent la même clé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:522"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "(h)",
       "citation": "en faire un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:395 (deux scénarios au même début font deux sous-lots)"
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "(i)",
       "citation": "Comparer chaque commande modifiée avant et après le lot avec la même entrée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/golden/lecture--aide.txt:9 (golden des sorties : seule la ligne d'aide de raf add change)"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "(i)",
       "citation": "une option inconnue ou un cas auparavant refusé ne doit pas passer en silence",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/plan-id-libres-l465.test.ts:137"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "(i)",
       "citation": "un cas auparavant refusé ne doit pas passer en silence",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/plan-id-libres-l465.test.ts:137 (raf done --note reste refusé)"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "(j)",
       "citation": "Tester chaque format documenté du champ lot (`projet:lot`, lot seul, `-`)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "en partie : le lot seul et la sous-tâche (L1/t1) sont testés (test/moteur-integration-l1167.test.ts) et `projet:lot` en sortie de cadence perf (test/perf-passes.test.ts) ; `-` n'est pas testé, aucune commande changée ici ne lit ce champ"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "(j)",
       "citation": "vérifier qu’aucun nom de projet n’est inventé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:546 (le sous-lot va sous le lot du plan du dépôt ; aucun projet n'est nommé par le code du lot)"
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "relecture",
       "citation": "une fois tes tests verts, une relecture ICI avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/echanges-ia-l1195.test.ts:444 (défauts de la relecture, corrigés ici)"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "relecture",
       "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:498 (défauts de la relecture, corrigés ici)"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "relecture",
       "citation": "avec la demande du lot et le diff à lire lui-même",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:458 (défauts de la relecture, corrigés ici)"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "relecture",
       "citation": "sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:490 (défauts de la relecture, corrigés ici)"
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "relecture",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:522 (défauts de la relecture, corrigés ici)"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "relecture",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:423 (défauts de la relecture, corrigés ici)"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "relecture",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:379 (8 défauts sur 8 corrigés)"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "relecture",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "7 défauts sur 8 ont leur test vu rouge puis vert (test/moteur-integration-l1167.test.ts, test/echanges-ia-l1195.test.ts) ; le huitième est un exemple faux dans docs/perf.md, corrigé sans test"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "relecture",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : ce run n'est pas une correction de revue"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "relecture",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/echanges-ia-l1195.test.ts:444 (une seule relecture, aucune seconde)"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "relecture",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1133.json:2 (la ligne est dans le message du commit qui porte ce fichier)"
+      }
     }
   ],
   "alertes": []

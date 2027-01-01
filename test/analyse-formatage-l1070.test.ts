@@ -111,6 +111,17 @@ describe('L1070 — les sorties des formateurs en vérification', () => {
     expect(() => ruff('', R, '.', 127, 'ruff: command not found')).toThrow('code 127');
   });
 
+  // Vécu le 01-01-2027 : 55 fichiers mal formés, « ruff format a échoué (code 1) sans lister de fichier », lot arrêté sans y être pour rien.
+  it('ruff format 0.17 : « unformatted: » puis « --> fichier », en long comme en concise ; le diff affiché ne compte jamais (L1387)', () => {
+    const long = ['unformatted: File would be reformatted', ' --> a.py:1:6', '  |', '  - x = {  "a":1 }', '1 + x = {"a": 1}', '  |', '',
+      'unformatted: File would be reformatted', '  --> b/c d.py:12:2', '   |', '   - unformatted: y', ' --> piege.py:1:1', '   |', '',
+      'invalid-syntax: Expected an identifier', ' --> bad.py:1:5', '  |', '1 | def (', '  |     ^', '', '2 files would be reformatted', ''].join('\n');
+    const attendu = { 'a.py|format': 1, 'b/c d.py|format': 1, 'bad.py|syntax-error': 1 };
+    expect(ruff(long, R, '.', 2, '')).toEqual(attendu);
+    const court = 'a.py:1:6: unformatted: File would be reformatted\nb/c d.py:1:2: unformatted: File would be reformatted\nbad.py:1:5: invalid-syntax: Expected an identifier\n2 files would be reformatted\n';
+    expect(ruff(court, R, '.', 2, '')).toEqual(attendu);
+  });
+
   it('spotless (Maven, Gradle) : les fichiers au premier retrait, pas les lignes de diff ; les fichiers non listés comptent sous (autres fichiers)', () => {
     const maven = [
       '[ERROR] Failed to execute goal com.diffplug.spotless:spotless-maven-plugin:2.43.0:check (default-cli) on project p: The following files had format violations:',

@@ -29,13 +29,23 @@ function prettierListe(t, racine, dir, code, err) {
   return exiger(m, code, 'prettier', err);
 }
 
-/** `ruff format --check` : « Would reformat: f » sur la sortie ; « error: Failed to parse f:l:c: … » sur stderr. */
+/**
+ * `ruff format --check` : « Would reformat: f » sur la sortie, « error: Failed to parse f:l:c: … » sur stderr.
+ * Ruff 0.17 (L1387) écrit « unformatted: … » ou « invalid-syntax: … », puis « --> f:l:c » à la ligne suivante (`f:l:c: unformatted: …` en `concise`) :
+ * seule la ligne qui suit l'en-tête est lue, le diff affiché ensuite peut contenir n'importe quoi. Un fichier compte une fois par règle.
+ */
 function ruffFormat(t, racine, dir, code, err) {
   const m = {};
-  for (const l of lignesDe(t)) {
+  const lignes = lignesDe(t);
+  const noter = (f, regle) => { m[`${chemin(racine, dir, f)}|${regle === 'invalid-syntax' ? 'syntax-error' : 'format'}`] = 1; };
+  lignes.forEach((l, i) => {
     const f = /^Would reformat: (.+)$/.exec(l);
-    if (f) ajouter(m, `${chemin(racine, dir, f[1].trim())}|format`);
-  }
+    if (f) { noter(f[1].trim(), 'unformatted'); return; }
+    const court = /^(\S.*?):\d+:\d+: (unformatted|invalid-syntax): /.exec(l);
+    if (court) { noter(court[1], court[2]); return; }
+    const long = /^(unformatted|invalid-syntax): /.exec(l), ou = long && /^ *--> (.+?)(?::\d+:\d+)?$/.exec(lignes[i + 1] ?? '');
+    if (ou) noter(ou[1], long[1]);
+  });
   for (const l of lignesDe(err)) {
     const e = /^error: Failed to parse ([^:]+):\d+:\d+:/.exec(l);
     if (e) ajouter(m, `${chemin(racine, dir, e[1])}|syntax-error`);

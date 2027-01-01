@@ -1,6 +1,6 @@
 // L1363 : le dossier de faits et le registre en texte, tels que les lisent le terminal et le juge.
 import { longDuration } from '../duree.js';
-import { ATTENTE, NON_CLASSE } from './config.js';
+import { ATTENTE, NON_CLASSE } from './inquisition-config.js';
 import type { Faits, LotFaits } from './faits.js';
 import type { Sentence } from './registre.js';
 

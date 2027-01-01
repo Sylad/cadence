@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { lireInquisition } from '../src/inquisition/config.js';
+import { lireInquisition } from '../src/inquisition/inquisition-config.js';
 import type { Faits } from '../src/inquisition/faits.js';
 import { envDuJuge, juger, lirePassages } from '../src/inquisition/juge.js';
 import type { LaunchOutcome } from '../src/session-claude/launch.js';

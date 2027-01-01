@@ -1,7 +1,7 @@
 // L1363 : `cadence inquisition faits | juger | guet | registre | expier` (docs/inquisition.md).
 import { existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { type ConfigInquisition, trouverInquisition } from '../inquisition/config.js';
+import { type ConfigInquisition, trouverInquisition } from '../inquisition/inquisition-config.js';
 import { lireFaits } from '../inquisition/faits.js';
 import { FENETRE_JOURS, guetter } from '../inquisition/guet.js';
 import { envDuJuge, juger } from '../inquisition/juge.js';

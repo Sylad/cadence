@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cmdInquisition } from '../src/cli/inquisition-commands.js';
-import { lireInquisition } from '../src/inquisition/config.js';
+import { lireInquisition } from '../src/inquisition/inquisition-config.js';
 import type { EarlyCtx } from '../src/cli/context.js';
 import { entreeDuLot } from './changelog-section.js';
 
@@ -27,6 +27,11 @@ describe('L1363 — aide, doc, changelog et skill de cadence inquisition', () =>
     expect(formes.map((f) => f.split(' ')[0])).toEqual(SOUS);
     for (const f of formes) expect(aide, f).toContain(f);
     expect(aide).toContain('docs/inquisition.md');
+  });
+
+  it('porte de fin : le binaire bin/cadence.js aiguille « cadence inquisition » vers la commande, et le golden master de son aide n\'est pas un refus d\'outil', () => {
+    expect(/\[((?:'[a-z-]+',? ?)+)\]\.includes\(tool\)/.exec(lire('bin/cadence.js'))![1]).toContain("'inquisition'");
+    for (const cas of ['aide--cadence-inquisition', 'refus--cadence-inquisition-faits', 'aide--cadence-inquisition-juger']) expect(lire(`test/golden/${cas}.txt`), cas).not.toContain('outil inconnu');
   });
 
   it('docs/inquisition.md : un schéma, chaque sous-commande avec ses options, chaque clé et chaque défaut lus dans le code', () => {

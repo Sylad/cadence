@@ -7,7 +7,7 @@ import { toDay } from '../dates.js';
 import { RafError } from '../plan/plan-types.js';
 import { releaseLock, takeLock } from '../porte/lock.js';
 import type { ClaudeFn } from '../session-claude/launch.js';
-import { commande, type ConfigInquisition, seuilDe } from './config.js';
+import { commande, type ConfigInquisition, seuilDe } from './inquisition-config.js';
 import { type Faits, lireFaits } from './faits.js';
 import { juger, lirePassages } from './juge.js';
 import { dossierEtat, ecrireJson, expier, lireRegistre } from './registre.js';

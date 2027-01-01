@@ -11,7 +11,7 @@ import { releaseLock, takeLock } from '../porte/lock.js';
 import { commitRefusal } from '../repo/repo-held.js';
 import { sandboxEnv } from '../session-claude/sandbox.js';
 import { maskSecrets } from '../session/state.js';
-import { commande, type ConfigInquisition } from './config.js';
+import { commande, type ConfigInquisition } from './inquisition-config.js';
 
 export const ETATS = ['ouverte', 'expiée', 'purgée', 'levée'] as const;
 export type Etat = (typeof ETATS)[number];

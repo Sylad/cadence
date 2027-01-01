@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { lireInquisition } from '../src/inquisition/config.js';
+import { lireInquisition } from '../src/inquisition/inquisition-config.js';
 import { dossierEtat, type Etat, ETATS, expier, inscrire, lireRegistre, type NouvelleSentence } from '../src/inquisition/registre.js';
 import { commit, tempDir } from './helpers.js';
 import { cadence, git, initGit, MAINTENANT } from './inquisition-helpers.js';

@@ -7,7 +7,7 @@ import { isObject } from '../config/yaml-keys.js';
 import { type ClaudeFn, DISALLOWED, type LaunchOutcome, SANS_CLAUDE_MD } from '../session-claude/launch.js';
 import { parseSession } from '../session-claude/result.js';
 import { sandboxEnv } from '../session-claude/sandbox.js';
-import type { ConfigInquisition } from './config.js';
+import type { ConfigInquisition } from './inquisition-config.js';
 import type { Faits } from './faits.js';
 import { type Decision, dossierEtat, ETATS, inscrire, type Jugement, lireRegistre, type NouvelleSentence } from './registre.js';
 import { rendreFaits, rendreSentence } from './texte.js';

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { journalDesRefus, noterRefus } from '../scripts/refus-journal.mjs';
 import { validateConfig } from '../src/config/config-set.js';
-import { lireInquisition, seuilDe, trouverInquisition } from '../src/inquisition/config.js';
+import { lireInquisition, seuilDe, trouverInquisition } from '../src/inquisition/inquisition-config.js';
 import { lirePassages } from '../src/inquisition/juge.js';
 import { dossierEtat } from '../src/inquisition/registre.js';
 import { appendFailedDelivery } from '../src/session/state.js';

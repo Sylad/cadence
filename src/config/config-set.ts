@@ -30,7 +30,7 @@ import { lireRevue } from '../../scripts/revue-conseillee.mjs';
 import { lireVitesse } from '../../scripts/vitesse.mjs';
 import { readYamlFile, readYamlKey } from './yaml-keys.js';
 import { readUxWidths } from './ux-keys.js';
-import { readInquisitionConfig } from '../inquisition/config.js';
+import { readInquisitionConfig } from '../inquisition/inquisition-config.js';
 import { clePorte } from '../../scripts/cle-porte.mjs';
 import { readMemoryIndexMax } from '../session/memory-index.js';
 import { readPriority } from '../lead/tirage.js';

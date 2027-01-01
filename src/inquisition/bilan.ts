@@ -1,6 +1,6 @@
 // L1363 : le bilan fermé des minutes d'un lot. Chaque instant entre le premier lancement et la fin du lot est rangé dans une seule cause, lue d'un champ
 // fixe (étape du run, étape de livraison, état du run qui attend) ; ce qu'aucun champ ne dit reste « non classé ». La somme des causes est le total.
-import { ATTENTE, CAUSES_TRAVAIL, NON_CLASSE } from './config.js';
+import { ATTENTE, CAUSES_TRAVAIL, NON_CLASSE } from './inquisition-config.js';
 
 export interface Troncon { debut: string; fin?: string }
 export interface RunLu {

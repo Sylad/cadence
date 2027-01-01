@@ -27,6 +27,10 @@ afterAll(cleanupTempDirs);
 // L1003 : le fichier allé au bout de ses tests (verts ou rouges) s'inscrit au journal, que la fin de run compare aux fichiers déclarés (test/fichiers-joues.ts).
 afterAll(() => noterFichierJoue(expect.getState().testPath));
 
+// Le nom de la première branche est celui d'un git sans réglage (master), comme sur la CI : un `init.defaultBranch=main` du poste rendait vert ici un test
+// rouge là-bas (test/docs-release.test.ts, publication 3.7.0 refusée le 01-01). Un test qui veut main le demande (`git init -b main`).
+if (!process.env.GIT_CONFIG_COUNT) Object.assign(process.env, { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'init.defaultBranch', GIT_CONFIG_VALUE_0: 'master' });
+
 // Le registre des vagues et les créneaux de sessions (L71) sont communs à tout l'utilisateur : jamais ceux de la
 // vraie machine, où une vague peut tourner.
 process.env.CADENCE_HOME = tempDir();

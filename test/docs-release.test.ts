@@ -57,7 +57,7 @@ const commiter = (dir: string, sujet = 'docs: relus') => { git(dir, 'add', '-A')
 function depot(cle = CLE): string {
   const dir = gitRepo();
   const remote = tempDir();
-  git(remote, 'init', '-q', '--bare');
+  git(remote, 'init', '-q', '--bare', '-b', 'main');
   git(dir, 'remote', 'add', 'origin', remote);
   write(dir, 'package.json', `${JSON.stringify({ name: 'outil-essai', version: '1.2.3' }, null, 2)}\n`);
   write(dir, 'CHANGELOG.md', '# Changelog\n\n## [Unreleased]\n\n### Added\n\n- A thing.\n\n## [1.2.3] - 2026-10-01\n\n### Fixed\n\n- Old.\n');

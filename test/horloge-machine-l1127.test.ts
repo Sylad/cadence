@@ -267,9 +267,14 @@ async function hote(ms: number, dansPath: string): Promise<string> {
 }
 
 /** Un `date` d'hôte : /proc/uptime plus une constante et `$(cat saut)` ms, stable même si l'horloge de cette machine ne l'est pas ; ou `corps`. */
+/** Le saut lu par le faux `date`, remplacé d'un coup : lu entre la troncature et l'écriture, un fichier vide rendait `date` muet et la veille finissait (CI du 01-01, essai 5). */
+function poser(saut: string, ms: string): void {
+  writeFileSync(`${saut}.neuf`, ms);
+  renameSync(`${saut}.neuf`, saut);
+}
 function fauxDate(dans: string, corps?: string): string {
   const saut = join(dans, 'saut');
-  writeFileSync(saut, '0');
+  poser(saut, '0');
   writeFileSync(join(dans, 'date'), `#!/bin/sh\n${corps ?? `read -r a b < /proc/uptime; echo $((1765000000000 + \${a%.*}\${a#*.}0 + $(cat ${saut})))`}\n`);
   chmodSync(join(dans, 'date'), 0o755);
   return saut;
@@ -305,8 +310,8 @@ describe.skipIf(!existsSync('/proc/uptime'))('L1127 — le script joué sur l\'h
 
   it('un saut de +2,4 s puis son retour sont écrits, à la précision de /proc/uptime', async () => {
     const bin = tempDir(), saut = fauxDate(bin);
-    setTimeout(() => writeFileSync(saut, String(VECU)), 1200);
-    setTimeout(() => writeFileSync(saut, '0'), 2600);
+    setTimeout(() => poser(saut, String(VECU)), 1200);
+    setTimeout(() => poser(saut, '0'), 2600);
     const { sauts, inconnu } = lireVeilleHote(await hote(4200, bin));
     expect(inconnu).toBeNull();
     expect(sauts).toHaveLength(2);
@@ -340,7 +345,7 @@ describe.skipIf(!existsSync('/proc/uptime'))('revue L1127 — la mesure demandé
     try {
       for (let i = 1; i <= 8; i++) {
         await attendre(70 * i); // la phase dans le pas de l'hôte change à chaque essai
-        writeFileSync(saut, String(i * VECU));
+        poser(saut, String(i * VECU));
         await attendre(100);
         await v.mesurer!();
         expect(v.sauts(), `essai ${i}`).toHaveLength(i);
@@ -444,7 +449,7 @@ describe.skipIf(!existsSync('/proc/uptime'))('L1127 — porte déportée : l\'ho
 
   it('un saut de l\'hôte est dit avec son nom, sous le rouge ; rien ne reste sur l\'hôte', async () => {
     const p = deporte('sleep 3; sh gate.sh'), saut = fauxDate(p.bin);
-    const t = setInterval(() => { if (p.remote.commands().some((c) => c.includes('sleep 3;'))) { clearInterval(t); setTimeout(() => writeFileSync(saut, String(VECU)), 1200); } }, 50);
+    const t = setInterval(() => { if (p.remote.commands().some((c) => c.includes('sleep 3;'))) { clearInterval(t); setTimeout(() => poser(saut, String(VECU)), 1200); } }, 50);
     const { code, l } = await porte(p, ici, { env: p.remote.env });
     clearInterval(t);
     expect(code).toBe(1);

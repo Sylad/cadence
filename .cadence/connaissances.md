@@ -1,5 +1,4 @@
 # Connaissances du projet
-- `readsResult` (`src/hook/claude-hook.ts:248`) prend un `do` qui suit un pipe pour une condition : `<porte> | grep x | while read l; do …` est refusé, pas corrigé. (L1280, 2026-12-31)
 - `nomsDuRun().entier` contient toutes les sous-tâches sœurs, même quand le run vise une seule sous-tâche. (L1342, 2026-12-31)
 - `garderLiensVivants` renvoie aussi les cibles optionnelles que `ecartsLockfile` écarte après un `npm ci` réussi. (L1355, 2026-12-31)
 - Au premier service, `checkLotsDone` examine uniquement le commit demandé, même si plusieurs commits du lot le précèdent. (L1358, 2026-12-31)
@@ -41,3 +40,4 @@
 - `borne()` écarte un tag local dès qu’une branche distante est connue et qu’aucune ne contient son commit. (L1364, 2027-01-01)
 - `tryGit` applique `trim()` à toute la sortie de `diff-tree`. Les 17 tests ciblés passent et les six nouveaux échouent sur le code de main. (L1392, 2027-01-01)
 - Le second avis préfixe ses identifiants par `avis2-` avant leur rapprochement avec ceux du premier avis. (L1133, 2027-01-01)
+- main avait déjà corrigé le saut intégral de copies-tenues dans ddb7e028d, sans ajouter fichiers-joues-l1003 à la porte rapide. (L1393, 2027-01-01)

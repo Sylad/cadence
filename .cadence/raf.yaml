@@ -9364,9 +9364,12 @@ lots:
     finished: 2027-01-01
   - id: L1375
     title: GitHub joue d'abord les tests changés depuis la dernière version et s'arrête au 3e rouge (publication 3.6.0 refusée après 43 min, run 53119150830)
+    config: true
     status: todo
     estimate: 0.25
     created: 2027-01-01
+    notes:
+      - { date: 2027-01-01, text: "01-01 12 h 32, accord du lead : config: true, le lot demande lui-même de changer vitest.config.ts (ordre des tests et bail sous CI=true) ; aucune autre config couverte" }
   - id: L1376
     title: "Lot à part de l'arbitrage de L1373 (.cadence/revues/cadence-L1373.md) : reprendre les 3 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
     status: todo

@@ -8430,7 +8430,7 @@ lots:
     finished: 2026-12-19
   - id: L1265
     title: "#98 (pro) : run.fastGate — un fichier de test supprimé qu'aucun fichier suivi n'importe ni ne cite ne fait plus jouer la suite complète (1 027 s mesurées chez le pro pour une feuille) ; un fichier supprimé encore importé ou cité choisit ses lecteurs, et la suite complète ne reste que si la dépendance ne peut pas se lire. Test sur le cas mesuré, rebase compris."
-    status: doing
+    status: done
     estimate: 1
     created: 2026-12-19
     notes:
@@ -8438,6 +8438,8 @@ lots:
       - { date: 2026-12-30, text: "Arbitrage du lead (30-12 06 h 45) : réduit au cas mesuré du ticket #98 : seul un fichier de TEST supprimé que rien n'importe ni ne cite évite la suite complète ; toute autre suppression la joue, comme sur main ; le choix des lecteurs sort du lot" }
       - { date: 2026-12-30, text: "issue #98 (ticket du compte pro que ce lot sert)" }
     started: 2027-01-01
+    review: { date: 2027-01-01, verdict: "conforme : revue auto f921849f3ae7a31e9b51d9270366d93a7e55907d (.cadence/revues/cadence-L1265.md), reporté sur main 34ed06e86", commit: 34ed06e8681292da253c34b370a9480d03c33ad9, time: "14:01", instant: "2027-01-01T13:01:25.360Z" }
+    finished: 2027-01-01
   - id: L1266
     title: "#99 (pro) : cadence run — un commit de .cadence/connaissances.md seul, ou avec le plan, sur la branche de base ne fait plus rejouer la porte (3 portes, environ 17 min chez le pro) : dePlan le compte comme un commit de plan, comme .cadence/raf.yaml. Un commit qui touche aussi un autre fichier la rejoue toujours."
     status: done

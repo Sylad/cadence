@@ -57,6 +57,13 @@ describe('la lecture de cette machine', () => {
     expect([lire(d).runs, lire(d).passes.map((p) => p.id)]).toEqual([[], ['r1']]);
     expect(etatDeCetteMachine(trouverSalle([d]), [d], {}, T).passes!.map((p) => [p.id, p.cout])).toEqual([['r1', 1.25]]);
   });
+  it.each<[string, unknown]>([['un objet', {}], ['un texte', 'session'], ['un trou', [null]], ['une heure impossible', [{ nom: 'session', depuis: 'x' }, { nom: 'fin', depuis: 'y' }]]])(
+    'un vieil état aux étapes mal formées (%s) est ignoré : la machine reste lue', (_, etapes) => {
+      const d = tempDir();
+      for (const [id, plus] of [['r1', {}], ['r2', { etapes }]] as const) { const f = etatRun(d, { ...ETAT, id, repo: join(d, 'alpha'), ...plus } as never); utimesSync(f, new Date(avant(100)), new Date(avant(100))); }
+      expect(lire(d).passes.map((p) => p.id)).toEqual(['r1']);
+    });
+  it('un début vide ou impossible : pas de passe', () => { expect([passe({ debut: '' }), passe({ debut: 'x' })]).toEqual([null, null]); });
   it('un état inchangé n’est pas relu ; réécrit avec la même taille et la même date, il l’est', () => {
     const d = tempDir(), f = etatRun(d, { ...ETAT, repo: join(d, 'alpha') } as never), memoire = memoireLocale(), date = statSync(f).mtime;
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 10_000 }); // écrit depuis plus de 2 s

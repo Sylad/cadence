@@ -133,6 +133,18 @@ describe('L1382 : l’histoire d’un lot, servie', () => {
     expect((await d('?lot=alpha%3AL1')).corps.total).toEqual({ duree: 40, cout: 1.5, auMoins: false });
     expect([JSON.stringify(v).includes('passes'), v.chiffres!.integres.n, v.chiffres!.couts]).toEqual([false, 2, { code: { total: 1.5, lots: 2, sans: 0 } }]);
   });
+  it('un run qui passe à ses Tests se voit à la lecture suivante, dans la même minute', async () => {
+    const session = { nom: 'Session', debut: '2026-12-30T16:30:00.000Z' }, porte = { nom: 'Porte', debut: '2026-12-30T16:50:00.000Z' };
+    let passages: object[] = [session];
+    const r = salle('', () => ({ runs: [{ id: 'r1', projet: 'alpha', lot: 'L1', demande: 'Lot L1', machine: 'tour', statut: 'vol', raison: '', etape: 'Session', etapes: [], passages, debut: session.debut, dernier: session.debut }] as never }));
+    utimesSync(r.fichier, new Date(session.debut), new Date(session.debut)); // au repos : rien d'autre que le run ne change
+    const d = await demander(r);
+    const etapes = async () => { await r.lire(); return ((await d('?lot=alpha%3AL1')).corps.passages as { etape: string }[]).map((p) => p.etape); };
+    expect(await etapes()).toEqual(['code']);
+    passages = [{ ...session, fin: porte.debut }, porte];
+    r.a('2026-12-30T18:00:10');
+    expect(await etapes()).toEqual(['code', 'tests']);
+  });
   it('une machine d’une version plus ancienne, sans passes : le coût est inconnu, pas nul', async () => {
     const r = salle(JOURNAL), v = await r.lire();
     expect([v.chiffres!.couts, v.chiffres!.integres.n]).toEqual([{ code: { total: 0, lots: 0, sans: 1 } }, 1]);

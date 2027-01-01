@@ -11,7 +11,7 @@ const PASSES_MS = 14 * 24 * 3600_000;
 const OUVERTS = new Set(['en-cours', 'attente', 'quota']);
 
 /** Le run passé d'un état ; null : il n'est pas fini, ou son état ne dit pas quand il l'a été (rien n'est supposé). */
-export function passeDeEtat(e: EtatBrut): PasseRun | null {
+function passeBrute(e: EtatBrut): PasseRun | null {
   const fin = e.clos || !OUVERTS.has(e.etat) ? finDuRun(e) : undefined;
   if (!fin) return null;
   const principale = e.integre && e.cible ? estPrincipale(e.repo, e.cible) : undefined;
@@ -37,6 +37,11 @@ const estPasse = (x: unknown): x is PasseRun => {
     && (p.lot === undefined || typeof p.lot === 'string') && (p.cout === undefined || typeof p.cout === 'number')
     && (p.lots === undefined || (Array.isArray(p.lots) && p.lots.every((l) => typeof l === 'string')));
 };
+
+/** Le run passé d'un état ; un état mal formé (étapes illisibles, heure impossible) n'en a pas : seul, il ne rend pas sa machine illisible. */
+export function passeDeEtat(e: EtatBrut): PasseRun | null {
+  try { const p = passeBrute(e); return estPasse(p) ? p : null; } catch { return null; }
+}
 
 /** Les passes qu'une autre machine rend ; absentes (une version plus ancienne) : rien n'en est su. Une passe mal formée est écartée, les autres restent. */
 export const passesLues = (x: unknown): { passes?: PasseRun[] } => (Array.isArray(x) ? { passes: x.filter(estPasse) } : {});

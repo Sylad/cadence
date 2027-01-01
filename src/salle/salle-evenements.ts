@@ -21,14 +21,16 @@ export function parType<T>(calcul: (type: string) => T): (type: string) => T {
 
 /** L1298 : le mot d'une ligne sans son suffixe « -auto » (« INTÉGRÉ-AUTO », « LIVRÉ-AUTO » : le même fait, sans geste du lead). */
 export const motDe = parType((type) => type.replace(/-auto$/, ''));
-export const estLance = (e: Evenement) => /^lanc[ée]$/.test(motDe(e.type));
+/** Un type est jugé une fois, pas à chacune de ses lignes. */
+const parMot = (mot: RegExp) => { const juge = parType((type) => mot.test(motDe(type))); return (e: Evenement): boolean => juge(e.type); };
+export const estLance = parMot(/^lanc[ée]$/);
 export const estRevue = (e: Evenement) => motDe(e.type) === 'revue';
-export const estLivraison = (e: Evenement) => /^livr[ée]$/.test(motDe(e.type));
+export const estLivraison = parMot(/^livr[ée]$/);
 /** L1298 : la seule définition d'une ligne d'intégration (en-tête et chiffres) ; « INTÉGRÉ-ÉCHEC » et « INTÉGRATION » n'en sont pas. */
-export const estIntegration = (e: Evenement) => /^int[ée]gr[ée]e?s?$/.test(motDe(e.type));
+export const estIntegration = parMot(/^int[ée]gr[ée]e?s?$/);
 
 /** L1347 : une valeur tirée d'une ligne ou d'un tableau de lignes, gardée tant que le même objet revient (il n'est jamais modifié sur place). */
-function garde<K extends object, T>(calcul: (k: K) => T): (k: K) => T {
+export function parObjet<K extends object, T>(calcul: (k: K) => T): (k: K) => T {
   const gardees = new WeakMap<K, { v: T }>();
   return (k) => {
     const avant = gardees.get(k);
@@ -38,8 +40,59 @@ function garde<K extends object, T>(calcul: (k: K) => T): (k: K) => T {
     return v;
   };
 }
-export const parLigne = <T>(calcul: (e: Evenement) => T) => garde(calcul);
-export const parTableau = <T>(calcul: (evs: readonly Evenement[]) => T) => garde(calcul);
+export const parLigne = <T>(calcul: (e: Evenement) => T) => parObjet(calcul);
+export const parTableau = <T>(calcul: (evs: readonly Evenement[]) => T) => parObjet(calcul);
+
+/** L1382 : un tableau de lignes qui en prolonge un autre (un journal qui grandit), et de quoi. Un seul pas est retenu : la mémoire ne grossit pas avec lui. */
+interface Ajout<L> { avant: readonly L[]; neuves: readonly L[] }
+const ajouts = new WeakMap<readonly unknown[], Ajout<unknown>>();
+export const ajoutDe = <L>(lignes: readonly L[]): Ajout<L> | undefined => ajouts.get(lignes) as Ajout<L> | undefined;
+export function prolonger<L>(avant: readonly L[], neuves: readonly L[]): L[] {
+  const lignes = avant.concat(neuves);
+  ajouts.delete(avant);
+  ajouts.set(lignes, { avant, neuves });
+  return lignes;
+}
+
+/** Un total de lignes, avancé par `pas` : d'un tableau qui en prolonge un autre, le total de celui-là reprend aux lignes neuves (il n'est donc plus à lire). */
+export function parPas<L, S>(vide: () => S, pas: (total: S, l: L) => void): (lignes: readonly L[]) => S {
+  const gardes = new WeakMap<readonly L[], S>();
+  return (lignes) => {
+    const deja = gardes.get(lignes);
+    if (deja) return deja;
+    const ajout = ajoutDe(lignes), avant = ajout && gardes.get(ajout.avant), total = avant ?? vide();
+    for (const l of avant ? ajout.neuves : lignes) pas(total, l);
+    if (avant) gardes.delete(ajout.avant);
+    gardes.set(lignes, total);
+    return total;
+  };
+}
+
+/** Une valeur tirée d'un tableau de lignes ; d'un tableau qui en prolonge un autre, tirée de la valeur de celui-là et des lignes neuves. */
+export function parAjout<T>(calcul: (evs: readonly Evenement[]) => T, suite: (avant: T, neuves: readonly Evenement[]) => T): (evs: readonly Evenement[]) => T {
+  const gardees = new WeakMap<readonly Evenement[], { v: T }>();
+  return (evs) => {
+    const deja = gardees.get(evs);
+    if (deja) return deja.v;
+    const ajout = ajoutDe(evs), avant = ajout && gardees.get(ajout.avant), v = avant ? suite(avant.v, ajout.neuves) : calcul(evs);
+    gardees.set(evs, { v });
+    return v;
+  };
+}
+
+/** Les lignes retenues par `garder` et écrites depuis moins de `duree` ; l'heure qui avance ne fait relire que les retenues. Une heure qui recule relit tout. */
+export function recentesDe(duree: number, garder: (e: Evenement) => boolean): (evs: readonly Evenement[], maintenant: Date) => readonly Evenement[] {
+  const gardees = new WeakMap<readonly Evenement[], { t: number; evs: readonly Evenement[] }>();
+  return (evs, maintenant) => {
+    const t = maintenant.getTime(), ajout = ajoutDe(evs), deja = gardees.get(evs), avant = ajout && gardees.get(ajout.avant);
+    let parmi = evs;
+    if (deja && t >= deja.t) parmi = deja.evs;
+    else if (avant && t >= avant.t) parmi = avant.evs.concat(ajout.neuves);
+    const retenues = parmi.filter((e) => garder(e) && t - instantDe(e) <= duree);
+    gardees.set(evs, { t, evs: retenues });
+    return retenues;
+  };
+}
 
 /** L'instant d'une ligne, en millisecondes. */
 export const instantDe = parLigne((e) => Date.parse(e.heure));
@@ -192,7 +245,7 @@ function jourLocal(maintenant: Date): (iso: string) => boolean {
  * `LANCÉ` du même lot, même machine, même minute, même texte sont deux lignes du journal, donc deux lancements ; chaque lecteur du fichier leur
  * donne les mêmes rangs, et la n-ième d'un lecteur est la n-ième d'un autre.
  */
-const cleLigne = parLigne((e) => JSON.stringify([e.heure, e.type, e.machine, e.lot, e.texte, e.fois ?? 1]));
+export const cleLigne = parLigne((e) => JSON.stringify([e.heure, e.type, e.machine, e.lot, e.texte, e.fois ?? 1]));
 
 /**
  * Les lignes des sources, chacune une fois (revue du 10-12 23 h 45 : un journal partagé, lu ici et exporté par `cadence salle --etat` de deux

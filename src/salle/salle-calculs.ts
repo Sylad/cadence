@@ -1,8 +1,8 @@
 // L1382 : ce que les runs et les lignes d'un lot donnent à compter (docs/salle.md, « Calculations ») : la moyenne de chaque étape, où passe le temps, le
 // coût du jour, la journée des machines et l'histoire d'un lot. Des fonctions pures ; une valeur inconnue n'est jamais comptée pour zéro.
 import { addDays, toDay } from '../dates.js';
-import { estIntegration } from './salle-evenements.js';
-import { correctionLancee, defautsDuRefus, motNu, verdictConforme, type JournalDuLot, type Journal, type LigneDuLot } from './salle-lignes.js';
+import { estIntegration, parObjet } from './salle-evenements.js';
+import { defautsDuRefus, motNu, verdictConforme, type JournalDuLot, type Journal, type LigneDuLot } from './salle-lignes.js';
 import { colonneDe } from './salle-lots.js';
 import { MINUTE, type RunDuLot, type Runs } from './salle-runs.js';
 import type { ColonneTravail, CoutsSalle, DonneesComplement, GroupeTemps, JourneeMachine, Moyennes, PassageLot, TempsSalle } from './salle-types.js';
@@ -18,9 +18,6 @@ const somme = (l: readonly number[]): number => l.reduce((a, b) => a + b, 0);
 /** Un morceau du temps d'un lot ; `fin` infinie : en cours. */
 interface Morceau { etape: PassageLot['etape']; debut: number; fin: number; run?: RunDuLot; resultat?: string; defauts?: number }
 
-/** Ce qui met fin à une relecture ou à une correction sur place sans la finir : elle est refaite, ou le lot est reparti. */
-const COUPE = new Set(['lance', 'integre', 'revue-echec', 'revue-vide', 'revue-perdue', 'correction-sur-place-echec']);
-
 const dits = (revue: LigneDuLot, suite: readonly LigneDuLot[]): Pick<Morceau, 'resultat' | 'defauts'> => {
   const verdict = verdictConforme(revue.e.texte);
   if (verdict !== false) return { resultat: verdict ? 'conforme' : 'sans verdict' };
@@ -28,21 +25,39 @@ const dits = (revue: LigneDuLot, suite: readonly LigneDuLot[]): Pick<Morceau, 'r
   return { resultat: 'à corriger', ...(defauts === undefined ? {} : { defauts }) };
 };
 
-/** Les relectures (RELECTURE → REVUE) et les corrections sur place (→ CORRIGÉ-SUR-PLACE) d'un lot ; une qui recommence repart de sa dernière ligne. */
-function surPlace(lignes: readonly LigneDuLot[]): Morceau[] {
-  const faits: Morceau[] = [];
-  let relecture: number | undefined, correction: number | undefined;
-  lignes.forEach((l, i) => {
-    const mot = motNu(l.e);
-    if (mot === 'relecture') relecture = l.t;
-    else if (correctionLancee(l.e)) correction = l.t;
-    else if (mot === 'revue' && relecture !== undefined) { faits.push({ etape: 'relecture', debut: relecture, fin: l.t, ...dits(l, lignes.slice(i + 1)) }); relecture = undefined; }
-    else if (mot === 'corrige-sur-place' && correction !== undefined) { faits.push({ etape: 'correction', debut: correction, fin: l.t }); correction = undefined; }
-    else if (COUPE.has(mot)) relecture = correction = undefined;
-  });
-  const ouverts = [{ etape: 'relecture' as const, debut: relecture }, { etape: 'correction' as const, debut: correction }];
-  return [...faits, ...ouverts.flatMap(({ etape, debut }) => (debut === undefined ? [] : [{ etape, debut, fin: Infinity }]))];
+type Paroles = JournalDuLot['parlantes'];
+/** Un passage sur place ; `mesure` : fini par la ligne qui le finit (REVUE, CORRIGÉ-SUR-PLACE), et non par une autre qui a mis le lot ailleurs. */
+type SurPlace = Morceau & { mesure: boolean };
+
+/**
+ * La relecture commencée à la ligne `i` : jusqu'à sa REVUE. Une preuve de Codex peut précéder le verdict ou s'y substituer : sans REVUE, elle finit la
+ * relecture. Toute autre ligne parlante du lot l'interrompt.
+ */
+function relectureDe(paroles: Paroles, i: number): SurPlace {
+  const debut = paroles[i]!.t, suite = paroles.slice(i + 1), k = suite.findIndex((p) => motNu(p.e) !== 'codex-prouve'), fin = k < 0 ? undefined : suite[k];
+  if (fin && motNu(fin.e) === 'revue') return { etape: 'relecture', debut, fin: fin.t, mesure: true, ...dits(fin, suite.slice(k + 1)) };
+  return { etape: 'relecture', debut, fin: (k === 0 ? fin : suite[0])?.t ?? Infinity, mesure: false };
 }
+
+/** Les lignes qu'une correction sur place écrit en route, reprise ou jugée sur ses commits, et la preuve de Codex : aucune ne la finit. */
+const EN_COURS = new Set(['correction-sur-place', 'codex-prouve']);
+
+/** La correction sur place commencée à la ligne `i`, reprises comprises : jusqu'à CORRIGÉ-SUR-PLACE ; toute autre ligne parlante du lot l'interrompt. */
+function correctionDe(paroles: Paroles, i: number): SurPlace {
+  const fin = paroles.slice(i + 1).find((p) => !EN_COURS.has(motNu(p.e)));
+  return { etape: 'correction', debut: paroles[i]!.t, fin: fin?.t ?? Infinity, mesure: !!fin && motNu(fin.e) === 'corrige-sur-place' };
+}
+
+/** Les relectures et les corrections sur place d'un lot. */
+const surPlace = parObjet(({ parlantes }: JournalDuLot): SurPlace[] => {
+  let enCorrection = false;
+  return parlantes.flatMap((p, i) => {
+    const reprise = p.sens === '8a' && enCorrection;
+    enCorrection = p.sens === '8a' || (enCorrection && EN_COURS.has(motNu(p.e)));
+    if (p.sens === '6') return [relectureDe(parlantes, i)];
+    return p.sens === '8a' && !reprise ? [correctionDe(parlantes, i)] : [];
+  });
+});
 
 /** Les séjours d'un run dans ses Tests (Porte et Intégré), bornés par sa fin. */
 const testsDe = (r: RunDuLot, fin: number): { debut: number; fin: number }[] => (r.etat?.passages ?? []).filter((p) => colonneDe(p.nom) === 'tests')
@@ -109,18 +124,18 @@ function boutABout(tous: readonly Morceau[], { debut, borne, ouvert }: Pick<Parc
 }
 
 /** Le parcours d'un lot. null : aucun run lu. */
-function parcoursDe(cle: string, runs: Runs, journal: Journal, maintenant: number): Parcours | null {
-  const siens = runs.duLot(cle), j = journal.lots.get(cle);
+function parcoursDe(cle: string, runs: Runs, journal: Journal, maintenant: number, portes = false): Parcours | null {
+  const siens = runs.duLot(cle, portes), j = journal.lots.get(cle);
   if (!siens.length) return null;
   const lance = j?.lignes.find((l) => motNu(l.e) === 'lance')?.t ?? Infinity, debut = Math.min(lance, siens[0]!.debut), { borne, ouvert } = borneDe(debut, siens, j, maintenant);
-  const tous = [...siens.flatMap((r, i) => morceauxDuRun(r, siens[i + 1])), ...surPlace(j?.lignes ?? [])].filter((m) => m.debut >= debut && (m.debut < borne || (m.debut === borne && m.fin === Infinity)))
+  const tous = [...siens.flatMap((r, i) => morceauxDuRun(r, siens[i + 1])), ...(j ? surPlace(j) : [])].filter((m) => m.debut >= debut && (m.debut < borne || (m.debut === borne && m.fin === Infinity)))
     .sort((a, b) => a.debut - b.debut || a.fin - b.fin);
   return { debut, borne, ouvert, morceaux: boutABout(tous, { debut, borne, ouvert }), runs: siens.filter((r) => r.debut <= borne) };
 }
 
 /** P15 : les passages d'un lot et son total ; null : aucun de ses runs n'est lu. */
 export function histoireDe(cle: string, runs: Runs, journal: Journal, maintenant: Date): { passages: PassageLot[]; total: { duree: number; cout?: number; auMoins: boolean } } | null {
-  const p = parcoursDe(cle, runs, journal, maintenant.getTime()), poses = new Set<RunDuLot>();
+  const p = parcoursDe(cle, runs, journal, maintenant.getTime(), true), poses = new Set<RunDuLot>();
   if (!p) return null;
   const passages = p.morceaux.map((m): PassageLot => {
     const pose = m.run && m.etape !== 'tests' && !poses.has(m.run) ? m.run : undefined, cout = pose?.etat?.cout;
@@ -146,9 +161,9 @@ function mesurerRun(r: RunDuLot, de: number, a: number, m: Record<ColonneTravail
 export function moyennesDe(runs: Runs, journal: Journal, maintenant: Date): Moyennes | null {
   const a = maintenant.getTime(), de = a - FENETRE_MS, m: Record<ColonneTravail, number[]> = { code: [], tests: [], relecture: [], correction: [] };
   for (const cle of new Set(runs.lus.map((r) => r.cle))) for (const r of runs.duLot(cle)) mesurerRun(r, de, a, m);
-  for (const { lignes } of journal.lots.values()) {
-    if (lignes.at(-1)!.t < de) continue;
-    for (const p of surPlace(lignes)) if (p.fin >= de && p.fin <= a && jour(p.debut) === jour(p.fin)) m[p.etape as ColonneTravail].push((p.fin - p.debut) / MINUTE);
+  for (const j of journal.lots.values()) {
+    if (j.lignes.at(-1)!.t < de) continue;
+    for (const p of surPlace(j)) if (p.mesure && p.fin >= de && p.fin <= a && jour(p.debut) === jour(p.fin)) m[p.etape as ColonneTravail].push((p.fin - p.debut) / MINUTE);
   }
   const moyenne = (l: number[]) => (l.length < MESURES_MIN ? null : { minutes: somme(l) / l.length, mesures: l.length });
   const toutes: Moyennes = { code: moyenne(m.code), tests: moyenne(m.tests), relecture: moyenne(m.relecture), correction: moyenne(m.correction) };
@@ -184,8 +199,9 @@ function groupe(nom: string, lots: readonly TempsDuLot[]): GroupeTemps {
 /** P9 : où passe le temps d'un lot : ceux d'aujourd'hui, sinon (moins de 5) ceux de 14 jours ; le projet qui a pris le plus de temps, puis les autres. */
 export function tempsDe(runs: Runs, journal: Journal, maintenant: Date): TempsSalle {
   const t = maintenant.getTime(), aujourdhui = toDay(maintenant), depuis = addDays(aujourdhui, 1 - JOURS);
+  const lus = new Set(runs.lus.map((r) => r.cle)); // un lot sans run lu a des Tests inconnus : il n'est pas même parcouru
   const lots = [...journal.lots].flatMap(([cle, j]) => {
-    const l = j.integre && jour(Date.parse(j.integre)) >= depuis ? tempsDuLot(cle, j, runs, journal, t) : null;
+    const l = j.integre && lus.has(cle) && jour(Date.parse(j.integre)) >= depuis ? tempsDuLot(cle, j, runs, journal, t) : null;
     return l ? [l] : [];
   });
   const duJour = lots.filter((l) => l.integre === aujourdhui), fenetre = duJour.length >= MESURES_MIN ? 1 : JOURS, retenus = fenetre === 1 ? duJour : lots;

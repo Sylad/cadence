@@ -6,7 +6,7 @@ import { closeSync, openSync, readSync, statSync, type Stats } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { isCalendarDay } from '../dates.js';
 import type { MachineConfig, SourceConfig } from './salle-config.js';
-import { instantDe, parTableau } from './salle-evenements.js';
+import { instantDe, parAjout, prolonger } from './salle-evenements.js';
 import { passesLues } from './salle-passes.js';
 import type { EtatMachine, Evenement, RunSalle } from './salle-types.js';
 
@@ -266,7 +266,7 @@ const FIN_DE_LIGNE = 10;
  * (une ligne en cours d'écriture, relue entière à la lecture suivante, ferait deux événements). `de` : la place du premier octet rendu.
  */
 function octetsDe(fichier: string, taille: number, debut: number, coupe: boolean): { octets: Buffer; de: number } {
-  const buf = Buffer.alloc(Math.max(0, taille - debut)), fd = openSync(fichier, 'r');
+  const buf = Buffer.allocUnsafe(Math.max(0, taille - debut)), fd = openSync(fichier, 'r');
   let lus = 0;
   try { lus = readSync(fd, buf, 0, buf.length, debut); } finally { closeSync(fd); }
   const fin = buf.subarray(0, lus).lastIndexOf(FIN_DE_LIGNE) + 1, premier = coupe ? buf.subarray(0, fin).indexOf(FIN_DE_LIGNE) + 1 : 0;
@@ -314,7 +314,7 @@ function lectureEntiere(s: SourceConfig, etat: Stats, cle: string, o: Datation &
 /** La lecture d'avant et ses lignes ajoutées ; un tableau neuf seulement si une ligne se lit dans l'ajout. */
 function avecSuite(avant: LectureGardee, suite: { octets: Buffer; de: number; texte: string }, cle: string, o: Datation): LectureGardee {
   const neuves = lireJournal(suite.texte, { ...o, vues: avant.vues });
-  return { ...avant, cle, octets: suite.octets, evs: neuves.length ? [...avant.evs, ...neuves] : avant.evs };
+  return { ...avant, cle, octets: suite.octets, evs: neuves.length ? prolonger(avant.evs, neuves) : avant.evs };
 }
 
 function lireUneSource(s: SourceConfig, maintenant: Date, lues?: SourcesLues): LectureSource {
@@ -329,7 +329,8 @@ function lireUneSource(s: SourceConfig, maintenant: Date, lues?: SourcesLues): L
 }
 
 const aUneDate = (e: Evenement) => !e.heureSeule && !e.panne;
-const derniereHeure = parTableau((evs) => evs.reduce((max, e) => (aUneDate(e) ? Math.max(max, instantDe(e)) : max), -Infinity));
+const plusTardive = (evs: readonly Evenement[], depuis: number): number => evs.reduce((max, e) => (aUneDate(e) ? Math.max(max, instantDe(e)) : max), depuis);
+const derniereHeure = parAjout((evs) => plusTardive(evs, -Infinity), (avant, neuves) => plusTardive(neuves, avant));
 /** Le dernier tri d'un tableau qui a des lignes futures : il vaut de la dernière heure retenue (`de`) à la première écartée (`avant`). */
 const triees = new WeakMap<Evenement[], { lues: Evenement[]; de: number; avant: number }>();
 

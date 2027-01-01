@@ -5,7 +5,7 @@ import { basename } from 'node:path';
 import { lotEtTache } from '../../scripts/lot-du-plan.mjs';
 import { coutsDe, histoireDe, journeeDe, moyennesDe, runsDuJour, tempsDe } from './salle-calculs.js';
 import { projetConnu } from './salle-evenements.js';
-import { indexerLignes, type Journal, type NomsConnus } from './salle-lignes.js';
+import { suiviDuJournal, type Journal, type NomsConnus } from './salle-lignes.js';
 import { horsLecture, lotsDeLaSalle, type EntreesLots } from './salle-lots.js';
 import { aRegarder, avecPhrases, phraseDe, questionNue } from './salle-phrases.js';
 import { runsDesLots, type RunLu, type Runs } from './salle-runs.js';
@@ -26,18 +26,6 @@ export interface EntreesParcours {
   /** L1382 (P6) : les runs passés de chaque machine qui les rend ; un même tableau d'une fois à l'autre n'a pas changé. */
   passes?: ReadonlyMap<string, readonly PasseRun[]>;
   maintenant: Date;
-}
-
-/** Les lignes rangées par lot, gardées tant que les mêmes tableaux et les mêmes noms reviennent. */
-function suiviDesLignes(): (lignes: EntreesParcours['lignes'], noms: NomsConnus) => Journal {
-  let avant: EntreesParcours['lignes'] = [], cle = '', journal: Journal | null = null;
-  return (lignes, noms) => {
-    const neuve = JSON.stringify([noms.connus, noms.machines, [...(noms.worktrees ?? [])]]);
-    if (journal && neuve === cle && avant.length === lignes.length && lignes.every((l, i) => l === avant[i])) return journal;
-    avant = lignes; cle = neuve;
-    journal = indexerLignes(lignes.flat(), noms);
-    return journal;
-  };
 }
 
 /** Ce que les plans disent des lots ; deux dossiers du même nom : on ne devine pas lequel est le projet. */
@@ -102,7 +90,7 @@ function suiviDesCouts(): (chiffres: ChiffresSalle, couts: CoutsSalle) => Chiffr
 
 /** La vue avec ses lots, et l'histoire d'un lot (P15) telle que la dernière vue la sait ; gardés par le serveur d'une composition à l'autre. */
 export function suiviDuParcours(): ((v: VueSalle, o: EntreesParcours) => VueSalle) & { histoire: (cle: string) => HistoireLot | null } {
-  const journalDe = suiviDesLignes(), plansDe = suiviDesPlans(), calculer = suiviDesCalculs(), avecCouts = suiviDesCouts();
+  const journalDe = suiviDuJournal(), plansDe = suiviDesPlans(), calculer = suiviDesCalculs(), avecCouts = suiviDesCouts();
   let derniere: { runs: Runs; journal: Journal; o: EntreesParcours; machines: readonly MachineSalle[] } | null = null;
   const composer = (v: VueSalle, o: EntreesParcours): VueSalle => {
     const { maintenant } = o, journal = journalDe(o.lignes, o.noms), complement = v.complement?.donnees ?? null;
@@ -131,7 +119,7 @@ function ditDuRun(etat: RunLu | undefined, machines: readonly MachineSalle[]): P
 function histoireDuLot(cle: string, { runs, journal, o, machines }: { runs: Runs; journal: Journal; o: EntreesParcours; machines: readonly MachineSalle[] }, plan: EntreesLots['plan']): HistoireLot | null {
   const suivi = runs.porteurDe(cle) ?? cle, h = histoireDe(suivi, runs, journal, o.maintenant);
   if (!h) return null;
-  const i = cle.indexOf(':'), projet = cle.slice(0, i), nom = cle.slice(i + 1), sansLot = nom.startsWith('#'), { etat } = runs.duLot(suivi).at(-1)!;
+  const i = cle.indexOf(':'), projet = cle.slice(0, i), nom = cle.slice(i + 1), sansLot = nom.startsWith('#'), { etat } = runs.duLot(suivi, true).at(-1)!;
   const { demande, ...dit } = ditDuRun(etat, machines), auPlan = sansLot ? undefined : plan(projet, nom), lots = etat?.lots ?? [];
   const titre = auPlan?.public ?? auPlan?.title ?? (suivi === cle ? demande : undefined) ?? '';
   return { cle, projet, lot: sansLot ? 'sans lot' : nom, titre, ...dit, ...(lots.length > 1 ? { lots } : {}), ...h };

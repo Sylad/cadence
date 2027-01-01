@@ -204,7 +204,7 @@ describe('revue du 11-12 (2) : une heure HH:MM ne date jamais d’aujourd’hui 
   describe('journal de plus de 1 Mio, une ligne de date par jour : les lignes qui ont perdu leur ligne de date', () => {
     const HIER = ['08:00\tlance\ttour\tp:L1\tlancé hier', '08:58\tetape\ttour\tp:L1\tPré-lecture', '23:30\tfini\ttour\tp:L1\tfini hier'];
     const AUJOURDHUI = ['2026-12-11', '09:05\tlance\ttour\tp:L1\trelancé'];
-    const bourre = Array.from({ length: 11_000 }, (_, i) => `# ${String(i).padStart(6, '0')} ${'x'.repeat(90)}`); // 1,1 Mio de commentaires
+    const bourre = Array.from({ length: 11_000 }, (_, i) => `# ${String(i).padStart(6, '0')} ${'x'.repeat(790)}`); // 8,4 Mio de commentaires, plus que la partie lue (L1382)
     const distante = (t: Date): EtatMachine => ({ lu: t.toISOString(), runs: [run('t2', 'p:L1', a('09:05'))] });
     const lire = async (lignes: string[]) => {
       const f = journal(lignes, a('09:05'));
@@ -219,7 +219,7 @@ describe('revue du 11-12 (2) : une heure HH:MM ne date jamais d’aujourd’hui 
       expect(r.lues).toEqual(['10 fini hier (heure seule)', '11 relancé']);
     });
 
-    it('le même journal sous 1 Mio (la ligne de date est lue) : mêmes compteurs, et « 23:30 » est datée du 10 pour de bon', async () => {
+    it('le même journal sous 8 Mio (la ligne de date est lue) : mêmes compteurs, et « 23:30 » est datée du 10 pour de bon', async () => {
       const r = await lire(['2026-12-10', ...HIER, ...AUJOURDHUI]);
       expect([r.lances, r.etapes, r.lues]).toEqual([1, [], ['10 fini hier', '11 relancé']]);
     });

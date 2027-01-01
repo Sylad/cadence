@@ -1,7 +1,8 @@
 // L1347 : ce que les lignes des sources déclarées disent de chaque lot (docs/salle.md, « Line types »). Le vocabulaire est celui qu'un moteur, quel
 // qu'il soit, peut écrire ; un type inconnu ne dit rien. Le type d'une ligne décide, et le verdict se lit à sa place seulement.
 import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
-import { auxNomsConnus, dedoublonner, estIntegration, instantDe, motDe, parType, projetConnu } from './salle-evenements.js';
+import { ajoutDe, estIntegration, motDe, parType, projetConnu } from './salle-evenements.js';
+import { rangerLignes, suiviDesRangees } from './salle-rangees.js';
 import type { Evenement, RegleLot } from './salle-types.js';
 
 /** Les projets du dossier, leurs worktrees et les machines déclarées : ce qu'il faut pour savoir de quel projet parle une ligne. */
@@ -164,14 +165,12 @@ export interface Journal {
 
 const LIVRAISONS = new Set(['livre', 'livraison-partielle', 'livraison-bloquee']);
 
-/**
- * Les lignes des sources, rangées par lot dans l'ordre du temps ; à la même minute, l'ordre d'écriture. Une ligne d'heure seule (son jour n'est pas
- * sûr) et une panne ne placent aucun lot.
- */
-export function indexerLignes(evs: readonly Evenement[], o: NomsConnus): Journal {
-  const parLot = new Map<string, { e: Evenement; t: number }[]>(), livraisons = new Map<string, Evenement>();
-  const lignes = dedoublonner(evs.filter((e) => !e.panne && !e.heureSeule).map(auxNomsConnus(o.connus, o.worktrees)))
-    .map((e) => ({ e, t: instantDe(e) })).sort((a, b) => a.t - b.t);
+/** Un journal et la dernière ligne de mise en ligne de chaque projet, d'où vient `bloquees`. */
+type Index = Journal & { livraisons: ReadonlyMap<string, Evenement> };
+
+/** L'index de lignes déjà rangées ; `avant` : celui des lignes qu'elles suivent, dont seuls les lots qu'elles nomment sont relus. */
+function indexer(lignes: readonly LigneDuLot[], o: NomsConnus, avant?: Index): Index {
+  const parLot = new Map<string, LigneDuLot[]>(), livraisons = new Map(avant?.livraisons);
   for (const l of lignes) {
     const projet = LIVRAISONS.has(motNu(l.e)) ? livraisonDe(l.e, o).projet : undefined;
     if (projet) livraisons.set(projet, l.e);
@@ -180,9 +179,34 @@ export function indexerLignes(evs: readonly Evenement[], o: NomsConnus): Journal
     if (siennes) siennes.push(l);
     else parLot.set(l.e.lot, [l]);
   }
-  return { lots: new Map([...parLot].map(([cle, siennes]) => [cle, journalDuLot(siennes)])),
+  const lots = new Map(avant?.lots);
+  for (const [cle, siennes] of parLot) lots.set(cle, journalDuLot([...(avant?.lots.get(cle)?.lignes ?? []), ...siennes]));
+  return { lots, livraisons,
     bloquees: [...livraisons].flatMap(([projet, e]) => (motNu(e) === 'livraison-bloquee' ? [{ projet, e }] : [])) };
 }
+
+/**
+ * Les lignes des sources, rangées par lot dans l'ordre du temps ; à la même minute, l'ordre d'écriture. Une ligne d'heure seule (son jour n'est pas
+ * sûr) et une panne ne placent aucun lot.
+ */
+export const indexerLignes = (evs: readonly Evenement[], o: NomsConnus): Journal => indexer(rangerLignes(evs, o), o);
+
+/** L1382 : le journal de plusieurs lectures, gardé d'une fois à l'autre ; une ligne ajoutée ne fait relire que son lot. */
+export function suiviDuJournal(): (lectures: readonly (readonly Evenement[])[], o: NomsConnus) => Journal {
+  const ranger = suiviDesRangees();
+  let cle = '', avant: { rangees: readonly LigneDuLot[]; index: Index } | null = null;
+  return (lectures, o) => {
+    const rangees = ranger(lectures, o), noms = JSON.stringify([o.connus, o.machines, [...(o.worktrees ?? [])]]), memes = avant && noms === cle ? avant : null;
+    if (memes?.rangees === rangees) return memes.index;
+    const ajout = ajoutDe(rangees);
+    avant = { rangees, index: memes && ajout?.avant === memes.rangees ? indexer(ajout.neuves, o, memes.index) : indexer(rangees, o) }; cle = noms;
+    return avant.index;
+  };
+}
+
+/** Le mot dit-il, seul, où en est un lot : une telle ligne fait sortir un lot de la fournée qui le porte. */
+const MOTS_PARLANTS = new Set(['lance', 'relecture', 'revue', 'question', ...SANS_VERDICT, ...ATTEND_RELECTEUR, ...EN_CORRECTION]);
+export const estParole = (e: Evenement): boolean => MOTS_PARLANTS.has(motNu(e));
 
 /** La dernière ligne, autre que LANCÉ et QUESTION, qui parle du lot : la seule qui met fin à un run ; aucune : -Infinity. */
 export function derniereSuite(j: JournalDuLot | undefined): number {

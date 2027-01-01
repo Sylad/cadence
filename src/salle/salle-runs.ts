@@ -1,7 +1,8 @@
 // L1382 : les runs de chaque lot, rapprochés de leurs lignes (docs/salle.md, « Calculations »). Un run lu (en cours dans la vue, ou passé : P6) apporte ses
 // étapes, son coût et sa fin ; une ligne LANCÉ sans run lu, seulement les lignes de sa suite. Des fonctions pures.
 import type { Fournee } from './salle-chiffres.js';
-import { finiRate, motNu, refuseAu, type Journal, type JournalDuLot, type LigneDuLot } from './salle-lignes.js';
+import { estIntegration, estLance } from './salle-evenements.js';
+import { estParole, finiRate, motNu, refuseAu, type Journal, type JournalDuLot, type LigneDuLot } from './salle-lignes.js';
 import type { MachineSalle, PassageRun, PasseRun, RunSalle } from './salle-types.js';
 
 /** Une ligne LANCÉ et le run qu'elle annonce : 10 min au plus, comme dans la chaîne des étapes (salle-evenements.ts). */
@@ -63,6 +64,9 @@ interface EntreesRuns {
 }
 
 /** Tous les runs lus, chacun une fois : un run encore dans la vue passe avant sa copie passée, sauf pour la fin et les étapes que celle-ci a notées. */
+/** Une heure impossible ne date aucun run : il est ignoré, comme une ligne. */
+const estDate = (r: RunLu): boolean => !Number.isNaN(r.debut) && !Number.isNaN(r.fin ?? 0) && !Number.isNaN(r.arret ?? 0);
+
 function runsLus(o: EntreesRuns): RunLu[] {
   const lus = new Map<string, RunLu>(), cleDuRun = (r: RunLu) => identite(r.id, r.projet, r.debut);
   for (const r of [...o.passes].flatMap(([machine, passes]) => passes.map((p) => luEnPasse({ ...p, projet: o.projet(p) }, machine)))) if (!lus.has(cleDuRun(r))) lus.set(cleDuRun(r), r);
@@ -71,14 +75,14 @@ function runsLus(o: EntreesRuns): RunLu[] {
     // fini selon son état mais encore bloqué dans la vue (il attend le lead) : il garde sa place, et sa fin
     if (!passe || r.vivant) lus.set(cleDuRun(r), passe ? { ...r, fin: passe.fin } : r);
   }
-  return [...lus.values()].sort((a, b) => a.debut - b.debut || a.id.localeCompare(b.id));
+  return [...lus.values()].filter(estDate).sort((a, b) => a.debut - b.debut || a.id.localeCompare(b.id));
 }
 
 export interface Runs {
   lus: readonly RunLu[];
-  /** Les runs d'un lot, du premier au dernier. */
-  duLot: (cle: string) => RunDuLot[];
-  /** Le porteur de la dernière fournée d'un lot qui n'a ni run ni lancement à lui. */
+  /** Les runs d'un lot, du premier au dernier ; `portes` : aussi ceux des fournées qui l'ont porté, pour son histoire seule (une fournée compte une fois). */
+  duLot: (cle: string, portes?: boolean) => RunDuLot[];
+  /** Le porteur de la fournée où est encore un lot (§ 3 de la fiche) : il n'a ni parlé ni eu de run depuis, et son porteur n'a pas été relancé seul. */
   porteurDe: (cle: string) => string | undefined;
 }
 
@@ -120,9 +124,15 @@ export function runsDesLots(o: EntreesRuns): Runs {
     ranger(parLot, r.cle, r);
     for (const lot of r.lots ?? []) if (lot !== r.lot) ranger(portes, `${r.projet}:${lot}`, r);
   }
-  const lances = (cle: string) => (o.journal.lots.get(cle)?.lignes ?? []).some((l) => motNu(l.e) === 'lance');
-  return { lus, porteurDe: (cle) => (parLot.has(cle) || lances(cle) ? undefined : portes.get(cle)?.at(-1)?.cle), duLot: (cle) => {
-    const j = o.journal.lots.get(cle), lignes = j?.lignes ?? [], siens = parLot.get(cle) ?? [];
+  const depuis = (cle: string, t: number) => (o.journal.lots.get(cle)?.lignes ?? []).filter((l) => l.t > t), relance = (cle: string, r: RunLu) => (parLot.get(cle)?.at(-1)?.debut ?? -Infinity) > r.debut;
+  const porteurDe = (cle: string): string | undefined => {
+    const r = portes.get(cle)?.at(-1);
+    if (!r || relance(cle, r) || relance(r.cle, r) || depuis(cle, r.debut).some((l) => estParole(l.e) || estIntegration(l.e))) return undefined;
+    return depuis(r.cle, r.debut + ECART_MAX).some((l) => estLance(l.e)) ? undefined : r.cle;
+  };
+  return { lus, porteurDe, duLot: (cle, avecPortes = false) => {
+    const j = o.journal.lots.get(cle), lignes = j?.lignes ?? [];
+    const siens = [...(parLot.get(cle) ?? []), ...(avecPortes ? portes.get(cle) ?? [] : [])].sort((a, b) => a.debut - b.debut);
     const departsLus = lignes.flatMap((l, i) => (motNu(l.e) === 'lance' ? [i] : [])), pris = rapprocher(departsLus, lignes, siens), annonces = new Set(pris.values());
     /** La place d'un run dans les lignes de son lot : après son LANCÉ, sinon à la minute de son lancement. */
     const departs = [...departsLus.map((i) => ({ i: i + 1, t: lignes[i]!.t, etat: pris.get(i), machine: lignes[i]!.e.machine })),

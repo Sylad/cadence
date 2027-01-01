@@ -245,3 +245,93 @@ describe('les runs d’un lot', () => {
     expect([x.total.duree, x.total.auMoins, x.passages.at(-1)!.fin]).toEqual([93, true, new Date('2026-12-11T09:04:00').toISOString()]); // 07:31 → 09:04
   });
 });
+
+describe('§ 3 : un lot porté sort de sa fournée', () => {
+  const dernier = (x: ReturnType<typeof monde>) => x.chiffres().performance.jours.at(-1);
+  const fournee = passe('L1', '2026-12-30', 'S09:00', '09:40', { lots: ['L1', 'L2', 'L3'] });
+  const base = ['09:00 LANCÉ tour alpha:L1', '09:40 A_REVOIR tour alpha:L1 : x', '09:50 REVUE alpha:L1 (tour/L1 d4b45c23b) : conforme', '10:00 INTÉGRÉ alpha:L1 : clos'];
+  it('resté dans la fournée : intégré avec elle', () => {
+    const x = monde(base, [fournee]);
+    expect([dernier(x), x.runs.porteurDe('alpha:L2')]).toEqual([{ jour: '2026-12-30', integres: 3, premierCoup: { n: 1, sur: 1 }, duree: 60 }, 'alpha:L1']);
+  });
+  it.each([['sa propre REVUE', '09:45 REVUE alpha:L2 (tour/L2 3a4e21f1b) : non conforme'], ['sa propre correction', '09:46 CORRECTION alpha:L2 : en file'], ['son propre lancement', '09:46 LANCÉ tour alpha:L2']])(
+    '%s, postérieure au lancement : il n’est ni intégré ni porté avec elle', (_, ligne) => {
+      const x = monde([...base, ligne], [fournee]);
+      expect([dernier(x)!.integres, x.runs.porteurDe('alpha:L2'), x.runs.porteurDe('alpha:L3')]).toEqual([2, undefined, 'alpha:L1']);
+    });
+  it('une ligne d’avant la fournée, ou qui ne dit rien du lot, ne l’en sort pas', () => {
+    expect(dernier(monde([...base, '08:30 REVUE alpha:L2 (tour/L2 3a4e21f1b) : non conforme', '09:30 NOTE alpha:L3 : vue'], [fournee]))!.integres).toBe(3);
+  });
+  it('sa propre REVUE le juge à part, et son histoire montre la fournée puis ses lignes', () => {
+    const x = monde([...base, '09:45 REVUE alpha:L2 (tour/L2 3a4e21f1b) : non conforme', '11:00 LANCÉ tour alpha:L2'], [fournee, passe('L2', '2026-12-30', 'S11:00', '11:30')]);
+    expect(dernier(x)!.premierCoup).toEqual({ n: 1, sur: 2 });
+    expect(morceaux(x.histoire('alpha:L2'))).toEqual(['code 09:00-09:40', 'attente 09:40-11:00', 'correction 11:00-11:30', 'attente 11:30-…']);
+  });
+  it('fournée ratée, puis le porteur relancé seul : son intégration ne vaut que pour lui', () => {
+    const x = monde(['09:00 LANCÉ tour alpha:L1', '09:30 FINI tour alpha:L1 rc=echec', '10:00 LANCÉ tour alpha:L1', '10:30 A_REVOIR tour alpha:L1 : x', '10:50 INTÉGRÉ alpha:L1 : clos'],
+      [passe('L1', '2026-12-30', 'S09:00', '09:30', { etat: 'echec', lots: ['L1', 'L2', 'L3'] }), passe('L1', '2026-12-30', 'S10:00', '10:30')]);
+    expect([dernier(x)!.integres, x.runs.porteurDe('alpha:L2')]).toEqual([1, undefined]);
+  });
+  it('le LANCÉ de la fournée elle-même, écrit jusqu’à 10 min après son départ, n’est pas une relance ; à 11 min, si', () => {
+    const n = (min: string) => dernier(monde([`09:${min} LANCÉ tour alpha:L1`, '10:00 INTÉGRÉ alpha:L1 : clos'], [fournee]))!.integres;
+    expect([n('10'), n('11')]).toEqual([3, 1]);
+  });
+});
+
+describe('une relecture ou une correction sur place finit toujours', () => {
+  const debut = ['09:00 LANCÉ tour alpha:L1', '09:30 A_REVOIR tour alpha:L1 : x'], p = [passe('L1', '2026-12-30', 'S09:00', '09:30')];
+  const lot = (...lignes: string[]) => morceaux(monde([...debut, ...lignes], p).histoire('alpha:L1')).slice(1);
+  /** La même suite de lignes sur cinq lots : ce qui s'en mesure. */
+  const mesures = (...lignes: string[]) => monde(['L1', 'L2', 'L3', 'L4', 'L5'].flatMap((l) => [...debut, ...lignes].map((x) => x.replaceAll('alpha:L1', `alpha:${l}`)))).moyennes();
+  const preuve = ['09:35 RELECTURE alpha:L1 : sonnet', '09:45 CODEX-PROUVÉ alpha:L1 : 1 défaut'];
+  it('une preuve de Codex sans REVUE finit la relecture, qui ne se mesure pas', () => {
+    const suite = [...preuve, '09:46 CORRECTION-SUR-PLACE alpha:L1 : lancée', '10:00 CORRIGÉ-SUR-PLACE alpha:L1 : prêt'];
+    expect(lot(...suite)).toEqual(['attente 09:30-09:35', 'relecture 09:35-09:45', 'correction 09:46-10:00', 'attente 10:00-…']);
+    expect(mesures(...suite)).toMatchObject({ relecture: null, correction: { minutes: 14, mesures: 5 } });
+  });
+  it('une preuve de Codex, puis la REVUE : la relecture va jusqu’à la REVUE et se mesure', () => {
+    const suite = [...preuve, '09:55 REVUE alpha:L1 (tour/L1 d4b45c23b) : conforme'];
+    expect(lot(...suite)).toEqual(['attente 09:30-09:35', 'relecture 09:35-09:55 conforme', 'attente 09:55-…']);
+    expect(mesures(...suite)!.relecture).toEqual({ minutes: 20, mesures: 5 });
+  });
+  it.each(['REVUE-ÉCHEC alpha:L1 : délai dépassé', 'REVUE-VIDE alpha:L1 : rien d’écrit', 'REVUE-PERDUE alpha:L1 : relue'])('%s interrompt la relecture, sans mesure', (ligne) => {
+    const suite = ['09:35 RELECTURE alpha:L1 : sonnet', `09:50 ${ligne}`];
+    expect(lot(...suite)).toEqual(['attente 09:30-09:35', 'relecture 09:35-09:50', 'attente 09:50-…']);
+    expect(mesures(...suite)).toBeNull();
+  });
+  it.each(['CORRECTION-SUR-PLACE-ÉCHEC alpha:L1 : rien de commité', 'CORRECTION alpha:L1 : en file'])('%s interrompt la correction, sans mesure', (ligne) => {
+    const suite = ['09:40 CORRECTION-SUR-PLACE alpha:L1 : lancée', `09:50 ${ligne}`];
+    expect(lot(...suite)).toEqual(['attente 09:30-09:40', 'correction 09:40-09:50', 'attente 09:50-…']);
+    expect(mesures(...suite)).toBeNull();
+  });
+  it('en cours : ouverte, et une seule à la fois', () => {
+    expect(lot('09:35 RELECTURE alpha:L1 : sonnet')).toEqual(['attente 09:30-09:35', 'relecture 09:35-…']);
+    expect(lot(...preuve, '09:46 CORRECTION-SUR-PLACE alpha:L1 : lancée')).toEqual(['attente 09:30-09:35', 'relecture 09:35-09:45', 'correction 09:46-…']);
+  });
+  it('une correction reprise se mesure depuis son début, comme le dit le moteur (le vrai journal du 30-12 : « 39 min »)', () => {
+    const suite = ['17:06 CORRECTION-SUR-PLACE alpha:L1 : lancée, 4 défaut(s), refus n° 1', '17:36 CORRECTION-SUR-PLACE alpha:L1 : délai de 30m dépassé, jugée sur ses commits',
+      '17:37 CORRECTION-SUR-PLACE alpha:L1 : reprise qualité, 2 ligne(s)', '17:45 CORRIGÉ-SUR-PLACE alpha:L1 : 4 défaut(s), 39 min'];
+    expect(lot(...suite)).toEqual(['attente 09:30-17:06', 'correction 17:06-17:45', 'attente 17:45-…']);
+    expect(mesures(...suite)!.correction).toEqual({ minutes: 39, mesures: 5 });
+  });
+});
+
+describe('des états mal datés ou à départager', () => {
+  it('une heure de début vide ou impossible : ce run est ignoré, les autres se mesurent, rien ne lève', () => {
+    for (const debut of ['', 'x']) {
+      const x = monde([], [...CINQ, passe('L9', J, 'S15:00', '15:30', { debut })], [machine([vol('L10', '17:00', { debut })])]);
+      expect([x.moyennes()!.code, x.histoire('alpha:L9'), x.histoire('alpha:L10')]).toEqual([{ minutes: 28, mesures: 5 }, null, null]);
+    }
+  });
+  it('deux runs à portée d’un LANCÉ : celui de sa machine, même plus loin', () => {
+    const journal = monde(['09:00 LANCÉ tour alpha:L1', '09:00 NOTE alpha:L1 : vue']).journal;
+    const runs = runsDesLots({ journal, machines: [], horsLecture: () => false, projet: (r) => r.projet,
+      passes: new Map([['portable', [passe('L1', '2026-12-30', 'S09:01', '09:30', { id: 'loin' })]], ['tour', [passe('L1', '2026-12-30', 'S09:05', '09:40', { id: 'ici' })]]]) });
+    expect(runs.duLot('alpha:L1').map((r) => [r.etat?.id, r.lignes.length])).toEqual([['ici', 1], ['loin', 0]]);
+  });
+  it('une source illisible : un jour à 0 intégré n’est pas mesuré ; sinon, c’est un vrai 0', () => {
+    const evs = lireJournal('2026-12-30 09:00 LANCÉ tour alpha:L1\n', { maintenant: T, source: 'moteur' });
+    const n = (illisibles: number) => calculsDeLaSalle({ lectures: [{ evs, tronque: false }], connus: CONNUS, maintenant: T, illisibles }).performance.jours.at(-1)!.integres;
+    expect([n(0), n(1)]).toEqual([0, null]);
+  });
+});

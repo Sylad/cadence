@@ -82,6 +82,14 @@ describe('L1382 : un journal qui grandit', () => {
     ecrire(ligne(5));
     expect(dit(lire())).toEqual(['n5']);
   });
+  it('grossi de plus de 9 Mio d’un coup : seule sa fin est lue, comme à une première lecture', () => {
+    const lire = suivre(), longue = (n: number) => `2027-03-02 10:03 FINI tour alpha:L1 : ${n} ${'x'.repeat(4000)}\n`;
+    ecrire(ligne(1));
+    lire();
+    ecrire(ligne(1) + Array.from({ length: 2600 }, (_, n) => longue(n)).join('')); // 2600 × 4 Ko : 10 Mio
+    const lues = lire();
+    expect([lues.length < 2200, lues]).toEqual([true, suivre()()]);
+  });
   it('une ligne ajoutée d’heure seule prend son jour dans le journal entier, comme à une première lecture', () => {
     const lire = suivre();
     ecrire('# 2027-03-01\n' + ligne(1));

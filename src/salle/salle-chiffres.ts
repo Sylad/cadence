@@ -3,8 +3,9 @@
 // ligne, des machines éteintes, n'a pas « 0 intégré »). Les lignes d'heure seule (jour pas sûr) et les pannes ne mesurent rien.
 import { addDays, toDay, type Day } from '../dates.js';
 import { SEUILS_DEFAUT, type SeuilsSalle } from './salle-config.js';
-import { auxNomsConnus, dedoublonner, estIntegration, estLance, estLivraison, estRevue, instantDe, motDe, parLigne } from './salle-evenements.js';
-import { livraisonDe, projetDuLot, verdictConforme } from './salle-lignes.js';
+import { estIntegration, estLance, estLivraison, estRevue, instantDe, motDe, parAjout, parLigne, parPas } from './salle-evenements.js';
+import { estParole, livraisonDe, projetDuLot, verdictConforme } from './salle-lignes.js';
+import { rangerLignes, suiviDesRangees, type LigneRangee } from './salle-rangees.js';
 import type { LectureSource } from './salle-sources.js';
 import type { ChiffresSalle, Evenement, MiseEnLigne, PerformanceSalle } from './salle-types.js';
 
@@ -27,7 +28,6 @@ export interface EntreesChiffres {
 export interface Fournee { porteur: string; portes: readonly string[]; debut: number }
 
 /** Une ligne datée : son instant et son jour local, calculés une fois. */
-interface Ligne { e: Evenement; t: number; jour: Day }
 
 const JOURS = 14;
 /** L1382 (P8) : les jours du graphique ; le record est le meilleur de ceux d'avant aujourd'hui. */
@@ -48,13 +48,11 @@ const jourDe = parLigne((e) => toDay(new Date(e.heure)));
 
 const mesure = (e: Evenement) => !e.panne && !e.heureSeule;
 
-/** Les lignes qui comptent, chacune une fois, dans l'ordre du temps (à la même minute, l'ordre du journal), jusqu'à la fin d'aujourd'hui. */
-function lignesComptees(evs: Evenement[], o: EntreesChiffres, aujourdhui: Day): Ligne[] {
-  return dedoublonner(evs.filter(mesure).map(auxNomsConnus(o.connus, o.worktrees)))
-    .map((e) => ({ e, t: instantDe(e), jour: jourDe(e) }))
-    .filter((l) => l.jour <= aujourdhui)
-    .sort((a, b) => a.t - b.t);
-}
+/** Les lignes qui comptent, jusqu'à la fin d'aujourd'hui ; rangées, celles de demain (l'heure d'avance d'une horloge) sont à la fin. */
+const jusquA = (lignes: readonly LigneRangee[], aujourdhui: Day): readonly LigneRangee[] => ((lignes.at(-1)?.jour ?? '') > aujourdhui ? lignes.filter((l) => l.jour <= aujourdhui) : lignes);
+
+const plusTot = (evs: readonly Evenement[], depuis: number): number => evs.reduce((min, e) => (mesure(e) ? Math.min(min, instantDe(e)) : min), depuis);
+const premierInstant = parAjout((evs) => plusTot(evs, Infinity), (avant, neuves) => plusTot(neuves, avant));
 
 /**
  * Le premier jour qu'une source donne en entier : null quand elle est lue depuis son début. Lue à partir de son milieu (plus de 8 Mio), elle a perdu
@@ -62,49 +60,66 @@ function lignesComptees(evs: Evenement[], o: EntreesChiffres, aujourdhui: Day): 
  */
 function premierJourEntier(s: LectureSource): Day | null {
   if (!s.tronque) return null;
-  const premiere = s.evs.filter(mesure).reduce((min, e) => Math.min(min, instantDe(e)), Infinity);
+  const premiere = premierInstant(s.evs);
   return premiere === Infinity ? '9999-12-31' as Day : addDays(toDay(new Date(premiere)), 1);
 }
 
 /** Les sources avec leur premier jour entier, et les lignes de leurs seuls jours entiers : une source lue en partie ne retire rien aux autres. */
-function joursEntiers(o: EntreesChiffres, aujourdhui: Day) {
-  const sources = o.lectures.map((s) => ({ evs: s.evs, entier: premierJourEntier(s) }));
-  const lignes = lignesComptees(sources.flatMap(({ evs, entier }) =>
-    (entier === null ? evs : evs.filter((e) => jourDe(e) >= entier))), o, aujourdhui);
+function joursEntiers(o: EntreesChiffres, lues: readonly LigneRangee[], aujourdhui: Day) {
+  const sources = o.lectures.map((s) => ({ evs: s.evs, entier: premierJourEntier(s) })), seule = sources.length === 1 ? sources[0]!.entier : null;
+  let lignes = lues;
+  if (seule !== null) lignes = lues.filter((l) => l.jour >= seule);
+  else if (sources.some((s) => s.entier !== null)) lignes = jusquA(rangerLignes(sources.flatMap(({ evs, entier }) => (entier === null ? evs : evs.filter((e) => jourDe(e) >= entier))), o), aujourdhui);
   // une source lue en partie qui écrit des intégrations manque aux jours d'avant : ils ne sont pas mesurés, quoi qu'en disent les autres
   const coupes = sources.flatMap(({ evs, entier }) => (entier !== null && evs.some(estIntegration) ? [entier] : []));
   const premier = [...(lignes[0] ? [lignes[0].jour] : []), ...coupes].sort().at(-1) ?? null;
-  /** Une source manque, ou n'a pas `jour` en entier : un 0 de ce jour n'est pas mesuré. */
-  const incomplet = (jour: Day) => !!o.illisibles || sources.some(({ entier }) => entier !== null && entier > jour);
-  return { lignes, premier, incomplet };
+  return { lignes, premier, incomplet: incompletDe(o) };
 }
 
-/** Un lot relancé seul après l'instant `t` : il est sorti de la fournée lancée à cet instant. */
-const relanceApres = (lancees: ReadonlyMap<string, number>, lot: string, t: number): boolean => (lancees.get(lot) ?? -Infinity) > t;
+/** Une source manque, ou n'a pas `jour` en entier : un 0 de ce jour n'est pas mesuré. */
+function incompletDe(o: EntreesChiffres): (jour: Day) => boolean {
+  const entiers = o.lectures.map(premierJourEntier);
+  return (jour) => !!o.illisibles || entiers.some((entier) => entier !== null && entier > jour);
+}
 
-/** Le premier INTÉGRÉ de chaque lot, les lignes étant dans l'ordre du temps. L1382 : celui du porteur d'une fournée vaut pour ses lots qui n'en sont pas sortis. */
-function premieresIntegrations(lues: Ligne[], fournees: readonly Fournee[]): Map<string, Ligne> {
-  const premieres = new Map<string, Ligne>(), parLot = new Map<string, Fournee[]>(), lancees = new Map<string, number>();
+/** Un LANCÉ et le départ de son run : 10 min au plus (salle-runs.ts). */
+const ECART_MS = 10 * MINUTE_MS;
+
+/**
+ * Les lots que porte la fournée d'une intégration : la dernière partie avant elle, dont le porteur n'a pas été relancé seul depuis. Un porté qui a parlé
+ * depuis en est sorti.
+ */
+function portesAu(t: number, fournees: readonly Fournee[], lancee: number, parole: (lot: string) => number): string[] {
+  const f = fournees.filter((x) => x.debut <= t + MINUTE_MS).sort((a, b) => a.debut - b.debut).at(-1);
+  return !f || lancee > f.debut + ECART_MS ? [] : f.portes.filter((lot) => parole(lot) <= f.debut);
+}
+
+/** Le premier INTÉGRÉ de chaque lot, les lignes étant dans l'ordre du temps. L1382 (§ 3 de la fiche) : celui d'une fournée vaut pour les lots qu'elle porte. */
+function premieresIntegrations(lues: readonly LigneRangee[], fournees: readonly Fournee[]): Map<string, LigneRangee> {
+  const premieres = new Map<string, LigneRangee>(), parLot = new Map<string, Fournee[]>(), lancees = new Map<string, number>(), paroles = new Map<string, number>();
   for (const f of fournees) parLot.set(f.porteur, [...(parLot.get(f.porteur) ?? []), f]);
+  const portes = new Set(fournees.flatMap((f) => f.portes)), garder = (lot: string, l: LigneRangee) => { if (!premieres.has(lot)) premieres.set(lot, l); };
   for (const l of lues) {
-    if (estLance(l.e)) lancees.set(l.e.lot, l.t);
-    if (!l.e.lot || !estIntegration(l.e) || premieres.has(l.e.lot)) continue;
-    premieres.set(l.e.lot, l);
-    const f = (parLot.get(l.e.lot) ?? []).filter((x) => x.debut <= l.t + MINUTE_MS).sort((a, b) => a.debut - b.debut).at(-1);
-    // sorti de la fournée, un lot sera compté par sa propre intégration
-    for (const lot of f?.portes ?? []) if (!premieres.has(lot) && !relanceApres(lancees, lot, f!.debut)) premieres.set(lot, l);
+    const { lot } = l.e;
+    if (portes.has(lot) && estParole(l.e)) paroles.set(lot, l.t);
+    if (parLot.has(lot) && estLance(l.e)) lancees.set(lot, l.t);
+    if (!lot || !estIntegration(l.e) || premieres.has(lot)) continue;
+    garder(lot, l);
+    for (const porte of portesAu(l.t, parLot.get(lot) ?? [], lancees.get(lot) ?? -Infinity, (x) => paroles.get(x) ?? -Infinity)) garder(porte, l);
   }
   return premieres;
 }
+
+const joursLus = parPas(() => new Set<Day>(), (jours, l: LigneRangee) => { jours.add(l.jour); });
 
 /**
  * Les lots intégrés, par jour ; un lot compte le jour de son premier INTÉGRÉ (L1382 : intégré deux jours, il comptait deux fois). Un jour lu sans
  * intégration a un ensemble vide, un jour sans ligne n'a pas d'entrée. L1347 (L1323) : un lot qu'une source écrit sans son projet (« L1 ») et une autre
  * avec (« alpha:L1 ») compte une fois ; deux projets qui ont chacun leur L1, deux fois.
  */
-function lotsParJour(lignes: Ligne[], depuis: Day | null, premieres: ReadonlyMap<string, Ligne>): Map<Day, Set<string>> {
+function lotsParJour(lignes: readonly LigneRangee[], depuis: Day | null, premieres: ReadonlyMap<string, LigneRangee>): Map<Day, Set<string>> {
   const jours = new Map<Day, Set<string>>();
-  for (const l of lignes) if (depuis !== null && l.jour >= depuis && !jours.has(l.jour)) jours.set(l.jour, new Set());
+  for (const jour of joursLus(lignes)) if (depuis !== null && jour >= depuis) jours.set(jour, new Set());
   for (const [lot, l] of premieres) jours.get(l.jour)?.add(lot);
   for (const lots of jours.values()) {
     const avecProjet = new Set([...lots].flatMap((l) => (l.includes(':') ? [l.slice(l.indexOf(':') + 1)] : [])));
@@ -128,22 +143,15 @@ interface Jugement { n: number; sur: number }
 
 /**
  * L1382 : du premier coup, par jour : parmi les lots dont la première REVUE avec verdict est de ce jour, ceux qu'elle dit conformes. Un jour sans lot
- * jugé n'a pas d'entrée. Un lot porté par une fournée et jugé avec elle ne compte pas à côté de son porteur.
+ * jugé n'a pas d'entrée. Une fournée est jugée par son porteur, une fois ; un lot qui a sa propre REVUE en est sorti.
  */
-function premiersCoups(lues: Ligne[], fournees: readonly Fournee[]): Map<Day, Jugement> {
-  const juges = new Set<string>(), lances = new Map<string, number>(), jours = new Map<Day, Jugement>(), portes = new Map<string, number>();
-  for (const f of fournees) for (const lot of f.portes) portes.set(lot, Math.max(f.debut, portes.get(lot) ?? -Infinity));
-  for (const l of lues) {
-    if (estLance(l.e)) lances.set(l.e.lot, l.t);
-    if (!l.e.lot || !estRevue(l.e) || juges.has(l.e.lot)) continue;
-    const verdict = verdictConforme(l.e.texte), porte = portes.get(l.e.lot) ?? Infinity;
-    if (verdict === null || (porte <= l.t && !relanceApres(lances, l.e.lot, porte))) continue;
-    juges.add(l.e.lot);
-    const j = jours.get(l.jour) ?? { n: 0, sur: 0 };
-    jours.set(l.jour, { n: j.n + (verdict ? 1 : 0), sur: j.sur + 1 });
-  }
-  return jours;
-}
+const premiersCoups = parPas(() => ({ juges: new Set<string>(), jours: new Map<Day, Jugement>() }), ({ juges, jours }, l: LigneRangee) => {
+  const verdict = l.e.lot && estRevue(l.e) && !juges.has(l.e.lot) ? verdictConforme(l.e.texte) : null;
+  if (verdict === null) return;
+  juges.add(l.e.lot);
+  const j = jours.get(l.jour) ?? { n: 0, sur: 0 };
+  jours.set(l.jour, { n: j.n + (verdict ? 1 : 0), sur: j.sur + 1 });
+});
 
 function premierCoupDe(j: Jugement | undefined, s: SeuilsSalle): ChiffresSalle['premierCoup'] {
   const { n, sur } = j ?? { n: 0, sur: 0 };
@@ -151,10 +159,12 @@ function premierCoupDe(j: Jugement | undefined, s: SeuilsSalle): ChiffresSalle['
     borne: { sousPourcent: s.premierCoup, desLots: s.premierCoupDes } };
 }
 
+/** Le premier LANCÉ lu de chaque lot. */
+const premiersLances = parPas(() => new Map<string, number>(), (lances, l: LigneRangee) => { if (l.e.lot && estLance(l.e) && !lances.has(l.e.lot)) lances.set(l.e.lot, l.t); });
+
 /** Par jour, les durées des lots, du premier LANCÉ lu au premier INTÉGRÉ ; un lot sans LANCÉ lu avant lui est hors du calcul. */
-function durees(lues: Ligne[], premieres: ReadonlyMap<string, Ligne>): Map<Day, number[]> {
-  const lances = new Map<string, number>(), jours = new Map<Day, number[]>();
-  for (const l of lues) if (l.e.lot && estLance(l.e) && !lances.has(l.e.lot)) lances.set(l.e.lot, l.t);
+function durees(lues: readonly LigneRangee[], premieres: ReadonlyMap<string, LigneRangee>): Map<Day, number[]> {
+  const lances = premiersLances(lues), jours = new Map<Day, number[]>();
   for (const [lot, fin] of premieres) {
     const debut = lances.get(lot);
     if (fin.e.lot !== lot || debut === undefined || debut > fin.t) continue; // porté : la fournée compte une fois, par son porteur
@@ -172,29 +182,30 @@ function delaiDe(duJour: number[], s: SeuilsSalle): ChiffresSalle['delai'] {
 const MIS_EN_REVUE: readonly string[] = ['fini', 'a_revoir', 'répondu', 're-revue'];
 
 /**
- * Les REVUE des 24 h glissantes, chacune depuis la dernière mise en revue de son lot (MIS_EN_REVUE) qu'aucune REVUE n'a encore servie : une mise en
- * revue sert une seule REVUE, un LANCÉ la retire (le lot est reparti), et elle peut dater d'avant les 24 h. Une REVUE sans elle est hors du calcul.
+ * Chaque REVUE et son attente depuis la dernière mise en revue de son lot (MIS_EN_REVUE) qu'aucune REVUE n'a encore servie : une mise en revue sert une
+ * seule REVUE, un LANCÉ la retire (le lot est reparti). Une REVUE sans elle est hors du calcul.
  */
-function attenteDe(lignes: Ligne[], maintenant: Date, s: SeuilsSalle): ChiffresSalle['attenteRelecture'] {
-  const mises = new Map<string, number>(), durees: number[] = [], debut = maintenant.getTime() - FENETRE_MS;
-  let vues = 0;
-  for (const l of lignes) {
-    if (l.t >= debut) vues++;
-    if (!l.e.lot) continue;
-    if (MIS_EN_REVUE.includes(motDe(l.e.type))) mises.set(l.e.lot, l.t);
-    else if (estLance(l.e)) mises.delete(l.e.lot);
-    else if (estRevue(l.e)) {
-      const mise = mises.get(l.e.lot);
-      mises.delete(l.e.lot);
-      if (mise !== undefined && l.t >= debut) durees.push((l.t - mise) / MINUTE_MS);
-    }
+const attentes = parPas(() => ({ mises: new Map<string, number>(), servies: [] as { t: number; minutes: number }[] }), ({ mises, servies }, l: LigneRangee) => {
+  if (!l.e.lot) return;
+  if (MIS_EN_REVUE.includes(motDe(l.e.type))) mises.set(l.e.lot, l.t);
+  else if (estLance(l.e)) mises.delete(l.e.lot);
+  else if (estRevue(l.e)) {
+    const mise = mises.get(l.e.lot);
+    mises.delete(l.e.lot);
+    if (mise !== undefined) servies.push({ t: l.t, minutes: (l.t - mise) / MINUTE_MS });
   }
+});
+
+/** Les attentes des REVUE des 24 h glissantes ; leur mise en revue peut dater d'avant. */
+function attenteDe(lignes: readonly LigneRangee[], maintenant: Date, s: SeuilsSalle): ChiffresSalle['attenteRelecture'] {
+  const debut = maintenant.getTime() - FENETRE_MS, vues = (lignes.at(-1)?.t ?? -Infinity) >= debut;
+  const durees = attentes(lignes).servies.filter((x) => x.t >= debut).map((x) => x.minutes);
   const minutes = mediane(durees);
   return { minutes, relectures: vues ? durees.length : null, rouge: minutes !== null && minutes >= s.attente, borne: { desMinutes: s.attente } };
 }
 
 /** La dernière livraison du jour de chaque projet, la plus récente d'abord ; null quand des lignes LIVRÉ existent sans qu'aucune nomme un projet. */
-function enLigneDe(livrees: Ligne[], o: EntreesChiffres): MiseEnLigne[] | null {
+function enLigneDe(livrees: readonly LigneRangee[], o: EntreesChiffres): MiseEnLigne[] | null {
   const parProjet = new Map<string, MiseEnLigne>();
   for (const { e } of livrees) {
     const { projet, sha } = livraisonDe(e, o);
@@ -205,7 +216,7 @@ function enLigneDe(livrees: Ligne[], o: EntreesChiffres): MiseEnLigne[] | null {
 }
 
 /** L1382 (P10) : les mises en ligne du jour, une par ligne LIVRÉ ; `hier` null : aucune ligne hier, ou jour lu en partie. */
-function livraisonsDe(lignes: Ligne[], jours: ReadonlyMap<Day, unknown>, aujourdhui: Day, o: EntreesChiffres): NonNullable<ChiffresSalle['livraisons']> {
+function livraisonsDe(lignes: readonly LigneRangee[], jours: ReadonlyMap<Day, unknown>, aujourdhui: Day, o: EntreesChiffres): NonNullable<ChiffresSalle['livraisons']> {
   const hier = addDays(aujourdhui, -1), livrees = lignes.filter((l) => estLivraison(l.e));
   const liste = livrees.filter((l) => l.jour === aujourdhui).reverse().map(({ e }) => {
     const { projet, sha } = livraisonDe(e, o);
@@ -234,7 +245,7 @@ function integresDe(n: number | null, record: { n: number; jour: Day } | null, o
 }
 
 /** Les étapes d'un jour qui a des lignes ; `misEnLigne` est null dès qu'une ligne LIVRÉ ne dit pas de quel projet : le compte n'est pas sûr. */
-function etapesDe(duJour: Ligne[], integres: number | null, o: EntreesChiffres): ChiffresSalle['etapes'] {
+function etapesDe(duJour: readonly LigneRangee[], integres: number | null, o: EntreesChiffres): ChiffresSalle['etapes'] {
   const revues = duJour.filter((l) => estRevue(l.e)), conformes = revues.filter((l) => verdictConforme(l.e.texte) === true).length;
   const livres = duJour.filter((l) => estLivraison(l.e)).map((l) => livraisonDe(l.e, o).projet);
   return { lances: duJour.filter((l) => estLance(l.e)).length, relus: revues.length, conformes, integres,
@@ -270,10 +281,10 @@ function sansFauxZero(c: ChiffresSalle, manque: { toujours: boolean; aujourdhui:
 interface Calculs { chiffres: ChiffresSalle; performance: PerformanceSalle }
 
 /** Les chiffres et les 30 jours de la salle à `maintenant` (docs/salle.md, « Figures ») ; le jour est le jour local. */
-export function calculsDeLaSalle(o: EntreesChiffres): Calculs {
-  const s = o.seuils ?? SEUILS_DEFAUT, aujourdhui = toDay(o.maintenant), lues = lignesComptees(o.lectures.flatMap((x) => x.evs), o, aujourdhui);
-  const { lignes, premier, incomplet } = joursEntiers(o, aujourdhui), debut = addDays(aujourdhui, 1 - JOURS), fournees = o.fournees ?? [];
-  const premieres = premieresIntegrations(lues, fournees), jours = lotsParJour(lignes, premier, premieres), juges = premiersCoups(lues, fournees), delais = durees(lues, premieres);
+export function calculsDeLaSalle(o: EntreesChiffres, rangees: readonly LigneRangee[] = rangerLignes(o.lectures.flatMap((x) => x.evs), o)): Calculs {
+  const s = o.seuils ?? SEUILS_DEFAUT, aujourdhui = toDay(o.maintenant), lues = jusquA(rangees, aujourdhui);
+  const { lignes, premier, incomplet } = joursEntiers(o, lues, aujourdhui), debut = addDays(aujourdhui, 1 - JOURS), fournees = o.fournees ?? [];
+  const premieres = premieresIntegrations(lues, fournees), jours = lotsParJour(lignes, premier, premieres), juges = premiersCoups(lues).jours, delais = durees(lues, premieres);
   const lots = jours.get(aujourdhui), n = lots?.size ?? null, record = recordDe(jours, aujourdhui);
   const duJour = lots ? lignes.filter((l) => l.jour === aujourdhui) : [];
   const chiffres = sansFauxZero({
@@ -303,18 +314,28 @@ export const chiffresDeLaSalle = (o: EntreesChiffres): ChiffresSalle => calculsD
 /** Un fichier inchangé : le même tableau, ou la même clé (un fichier daté du futur est relu à chaque fois, salle-sources.ts). */
 const memeLecture = (a: LectureSource, b: LectureSource) => a.evs === b.evs || (a.cle !== undefined && a.cle === b.cle);
 
+/** Les calculs à la minute suivante, rien d'autre n'ayant changé : seule l'attente de relecture, sur 24 h glissantes, bouge. */
+function aLaMinute({ chiffres, performance }: Calculs, o: EntreesChiffres, rangees: readonly LigneRangee[]): Calculs {
+  const aujourdhui = toDay(o.maintenant), attenteRelecture = attenteDe(jusquA(rangees, aujourdhui), o.maintenant, o.seuils ?? SEUILS_DEFAUT);
+  if (incompletDe(o)(addDays(aujourdhui, -1))) attenteRelecture.relectures = sansZero(attenteRelecture.relectures);
+  return { chiffres: { ...chiffres, attenteRelecture }, performance };
+}
+
 /**
  * Les chiffres gardés d'une lecture à l'autre : recomptés seulement quand une source a changé (memeLecture ; une source qui devient illisible n'a plus de
- * lecture), quand les fournées ou la minute ont changé. Un worktree ou un projet neuf est donc pris en compte à la minute suivante.
+ * lecture), une fournée, un nom ou l'heure (les seuils en dépendent, et le jour) ; à la minute, l'attente seule.
  */
 export function suiviDesChiffres(): (o: EntreesChiffres) => Calculs {
-  let minute = NaN, lues: readonly LectureSource[] = [], gardes: Calculs | null = null, fournees: EntreesChiffres['fournees'];
+  const ranger = suiviDesRangees();
+  let minute = NaN, cle = '', lues: readonly LectureSource[] = [], gardes: Calculs | null = null, fournees: EntreesChiffres['fournees'];
   return (o) => {
-    const m = Math.floor(o.maintenant.getTime() / MINUTE_MS);
-    const pareil = m === minute && fournees === o.fournees && lues.length === o.lectures.length && lues.every((s, i) => memeLecture(s, o.lectures[i]!));
-    if (gardes && pareil) return gardes;
-    minute = m; lues = o.lectures; fournees = o.fournees;
-    gardes = calculsDeLaSalle(o);
+    const m = Math.floor(o.maintenant.getTime() / MINUTE_MS), neuve = JSON.stringify([toDay(o.maintenant), o.maintenant.getHours(), o.illisibles, o.connus, [...(o.worktrees ?? [])], o.machines, o.seuils]);
+    const pareil = neuve === cle && fournees === o.fournees && lues.length === o.lectures.length && lues.every((s, i) => memeLecture(s, o.lectures[i]!));
+    if (gardes && pareil && m === minute) return gardes;
+    const lignes = ranger((pareil ? lues : o.lectures).map((l) => l.evs), o);
+    gardes = gardes && pareil ? aLaMinute(gardes, o, lignes) : calculsDeLaSalle(o, lignes);
+    if (!pareil) lues = o.lectures;
+    minute = m; cle = neuve; fournees = o.fournees;
     return gardes;
   };
 }

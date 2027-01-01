@@ -10,7 +10,7 @@ import { suiviDesChiffres, type EntreesChiffres } from './salle-chiffres.js';
 import { complementSansHeure, suiviDuComplement } from './salle-complement.js';
 import type { ConfigSalle, MachineConfig } from './salle-config.js';
 import {
-  auxNomsConnus, cleRun, compteursDuJour, estIntegration, etapesDesSources, filDeBord, instantDe, ligneBrute, livraisonConnue, parTableau, prelectureConnue, projetConnu,
+  auxNomsConnus, cleRun, compteursDuJour, estIntegration, etapesDesSources, filDeBord, ligneBrute, livraisonConnue, parTableau, prelectureConnue, projetConnu, recentesDe,
 } from './salle-evenements.js';
 import { aLInstant, enRetard, suivreLu, type SuiviLu } from './salle-fige.js';
 import { suiviDuJour, type EntreesJour } from './salle-jour.js';
@@ -107,9 +107,9 @@ const depassee = (r: RunSalle, x: RunSalle): boolean => arretee(r) && (x.statut 
  * L1347 : les lignes d'intégration qui rangent un run arrêté, aussi longtemps qu'il reste dans la salle (72 h) : sur 24 h, un lot intégré
  * redevenait « bloqué » le lendemain.
  */
-const integrations = parTableau((evs) => evs.filter(estIntegration));
+const integrations = recentesDe(ARRETE_MS, estIntegration);
 const integrationsRecentes = (lignes: readonly (readonly Evenement[])[], maintenant: Date): Evenement[] =>
-  lignes.flatMap((evs) => integrations(evs).filter((e) => maintenant.getTime() - instantDe(e) <= ARRETE_MS));
+  lignes.flatMap((evs) => integrations(evs, maintenant));
 
 /** Les sources qui ont écrit une ligne. */
 const nomsDeSource = parTableau((evs) => [...new Set(evs.flatMap((e) => (e.source && !e.panne ? [e.source] : [])))]);

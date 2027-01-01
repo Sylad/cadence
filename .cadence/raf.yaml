@@ -7278,13 +7278,16 @@ lots:
     finished: 2026-12-31
   - id: L1133
     title: "Revue bornée à la spec : un défaut hors des critères d'acceptance (cas de bord neuf, non écrit dans la fiche) part en sous-lot au lieu de rendre le lot non conforme ; la fiche d'écran liste, avant le code, les états de données (source figée, panne, horloge, minuit, course) — vécu 10-12 : salle des machines L1126, 6 passes en ~10 h, chaque revue trouvait des cas nouveaux que la maquette validée ne décrivait pas. Mesure : passes par lot visible, cible ≤ 2."
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-10
     notes:
       - { date: 2026-12-10, text: "10-12 21 h 55 : adopté par Sylvain (« ok reco ») avec deux règles du lead (regles/rituels-lead.md) : lots visibles découpés, fiche d'états jointe à la maquette. Le lot porte la partie outillée : la revue lit la fiche d'états et classe un cas hors fiche en sous-lot." }
       - { date: 2026-12-31, text: "31-12 : les états de données dans la fiche sont portés par L1327 ; reste ici la revue qui classe un cas hors fiche en sous-lot" }
       - { date: 2027-01-01, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : (1) une régression, une perte de données ou un trou de sécurité reste bloquant même hors de la fiche, le garder ? Recommandation : oui. (2) avec plan.requirePlanned et un lot sans fenêtre, le moteur ne choisit pas la fenêtre du sous-lot, il donne la commande au lead, le garder ? Recommandation : oui." }
+    review: { date: 2027-01-01, verdict: "conforme : revue auto dd503adca50798b2b578a13bd14fb8671bac69ed (.cadence/revues/cadence-L1133.md), reporté sur main d880b8481", commit: d880b848169aebbef4480f3ec2b52410f14e9382, time: "18:12", instant: "2027-01-01T17:12:04.217Z" }
+    started: 2027-01-01
+    finished: 2027-01-01
   - id: L1134
     title: "cadence run : une maquette (image ou page HTML passée en --piece) sans document de fonctionnement (spec .md) est refusée ou signalée au lancement (règle de Sylvain du 11-12 : une maquette va toujours avec un document qui explique son fonctionnement, destiné au développement ; vécu L1126 : 6 passes sur la maquette seule, ressemblance obtenue à la 1re passe avec maquette + spec)"
     status: dropped

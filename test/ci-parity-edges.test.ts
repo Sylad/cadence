@@ -139,6 +139,28 @@ describe('parité porte ↔ CI — bords (L499)', () => {
     expect(ci('pytest lent/test_a.py', {}, porte('pytest'))).toEqual(['pytest lent/test_a.py']);
   });
 
+  it('E19 ter — une porte qui retire une partie de sa suite (--exclude, --shard, -t, ce qui suit « -- ») ne couvre aucun fichier ; une option sans effet, si', () => {
+    const porte = (test: string) => `porte:\n  test: ${test}\n`;
+    const retirent = ['npx vitest run --exclude e2e/**', 'npx vitest run --dir src', 'npx vitest run --shard=1/3', 'npx vitest run --changed', 'npx vitest run -t unit',
+      'npx jest --testPathIgnorePatterns e2e', 'npx jest --onlyChanged'];
+    for (const t of retirent) {
+      const commande = `${t.includes('jest') ? 'npx jest' : 'npx vitest run'} e2e/a.test.ts`;
+      expect([t, ci(commande, {}, porte(t))]).toEqual([t, [commande]]);
+    }
+    for (const t of ['npx vitest run --coverage --reporter dot', 'npx vitest run --maxWorkers=$CADENCE_TEST_WORKERS', 'npx vitest run --bail 1 2>&1']) {
+      expect([t, ci('npx vitest run e2e/a.test.ts', {}, porte(t))]).toEqual([t, []]);
+    }
+    expect(ci('npx jest a.test.js', {}, porte('npx jest --ci --runInBand'))).toEqual([]);
+    // npm passe au script ce qui suit « -- »
+    const files = { 'package.json': '{"scripts":{"test":"vitest run"}}' }, un = 'npx vitest run e2e/a.test.ts';
+    expect(ci(un, files, porte('npm test -- --exclude e2e/**'))).toEqual([un]);
+    expect(ci(un, files, porte('npm test -- src/a.test.ts'))).toEqual([un]);
+    expect(ci(un, files, porte('npm test -- --coverage'))).toEqual([]);
+    // côté CI, à côté de ses fichiers : une option inconnue reste signalée, une option sans effet non
+    expect(ci(`${un} --environment jsdom`)).toEqual([`${un} --environment jsdom`]);
+    expect(ci(`${un} --coverage`)).toEqual([]);
+  });
+
   it('E20 — sous-shells : (cd backend && npm test) && (cd frontend && npx vitest run) est lu, le cd ne fuit pas hors de la parenthèse', () => {
     const files = { 'backend/package.json': '{"scripts":{"test":"jest"}}', 'frontend/package.json': '{"scripts":{"test":"vitest run"}}' };
     const gate = 'porte:\n  test:\n    - { dir: backend, run: npm test }\n    - { dir: frontend, run: npx vitest run }\n';

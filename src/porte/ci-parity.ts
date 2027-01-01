@@ -136,12 +136,15 @@ function segments(text: string): string[] {
   return lines.flatMap(splitLine);
 }
 
+/** Une commande feuille ; `passes` : ce que `npm run x -- …` ajoute au script déplié. */
+interface Feuille { command: string; passes: string }
+
 /**
  * Les commandes feuilles de `text`, `npm test` / `npm run x` (variables d'environnement et enveloppes devant comprises
  * : `CI=true npm test`) remplacés par le script de package.json de `dir` (suivi à travers les `cd`, que la parenthèse
  * fermante d'un sous-shell annule) quand il existe.
  */
-function leaves(repo: string, dir: string, text: string, depth = SCRIPT_DEPTH): string[] {
+function leaves(repo: string, dir: string, text: string, depth = SCRIPT_DEPTH): Feuille[] {
   let cwd = dir;
   const outer: string[] = [];
   return segments(text).flatMap((s) => {
@@ -163,7 +166,8 @@ function leaves(repo: string, dir: string, text: string, depth = SCRIPT_DEPTH): 
     const script = depth > 0 ? npmScript(s) : undefined;
     const scriptDir = script && posix.normalize(posix.join(cwd, script.dir));
     const body = script ? packageScripts(repo, scriptDir!)[script.name] : undefined;
-    return body === undefined ? [s] : leaves(repo, scriptDir!, body, depth - 1);
+    if (body === undefined) return [{ command: s, passes: '' }];
+    return leaves(repo, scriptDir!, body, depth - 1).map((f) => ({ ...f, passes: `${f.passes} ${script!.passes}`.trim() }));
   });
 }
 
@@ -175,16 +179,17 @@ const NPM_DIR_OPTION = /^(--prefix|-C|--dir|--cwd)(=(.*))?$/;
 /**
  * Le script npm qu'appelle `command` et le dossier de son package.json relatif à celui de la commande, lus mot à mot (L883) : options
  * de `NPM_QUIET_OPTION` et de dossier avant ou après le nom, `run` ou `run-script`, redirections (`2>&1`, `> gate.log`) écartées,
- * arguments après `--` ignorés. Une autre option (`--workspace`, `--filter`) ou un second argument : pas un appel qu'on sait déplier.
+ * arguments après `--` rendus à part (`passes`). Une autre option (`--workspace`, `--filter`) ou un second argument : pas un appel qu'on sait déplier.
  */
-function npmScript(command: string): { name: string; dir: string } | undefined {
+function npmScript(command: string): { name: string; dir: string; passes: string } | undefined {
   const [tool = '', ...all] = withoutRedirections(unwrap(command).split(/\s+/));
   if (!/^(npm|pnpm|yarn)$/.test(tool)) return undefined;
   const placed = withoutDirOption(all.includes('--') ? all.slice(0, all.indexOf('--')) : all);
   const rest = placed?.words.filter((w) => !NPM_QUIET_OPTION.test(w)) ?? [];
   const runs = tool === 'npm' ? ['run', 'run-script'] : ['run'];
   const [name, ...more] = runs.includes(rest[0] ?? '') ? rest.slice(1) : rest;
-  return placed && name && !more.length && /^\w[\w:.-]*$/.test(name) ? { name, dir: placed.dir } : undefined;
+  const passes = all.includes('--') ? all.slice(all.indexOf('--') + 1).join(' ') : '';
+  return placed && name && !more.length && /^\w[\w:.-]*$/.test(name) ? { name, dir: placed.dir, passes } : undefined;
 }
 
 /** `words` sans son option de dossier (`--prefix app`, `--prefix=app`) et ce dossier, `.` sans elle ; `undefined` pour une option sans valeur. */
@@ -243,13 +248,31 @@ function key(command: string): string {
 
 const isTest = (command: string): boolean => TEST_RUNNER.test(key(command)) || TEST_SCRIPT.test(key(command));
 
-/** Les lanceurs dont un argument nu ne fait que filtrer la suite de leur configuration ; pytest ou go test, eux, jouent un chemin hors d'elle. */
-const FILTERED_SUITE = /^(vitest run|jest) (?!-)/;
+/** Les options de vitest et de jest qui ne retirent rien de ce qui est joué ; toute autre (`--exclude`, `--shard`, `--changed`, `-t`, `--config`) le peut. */
+const SANS_EFFET = /^(-i|--(coverage(\.[\w.]+)?|no-coverage|color|no-color|silent|ci|verbose|bail|runInBand|forceExit|passWithNoTests|reporters?|maxWorkers|minWorkers|pool)(=\S*)?)$/;
+/** Celles dont la valeur peut être le mot suivant. */
+const AVEC_VALEUR = /^--(reporters?|maxWorkers|minWorkers|pool)$/;
 
-/** La porte joue `k`, ou la suite entière dont `k` ne nomme que des fichiers (`vitest run test/a.test.ts`) ; une option gardée dans la clé (`--config`) fait une autre suite. */
-function covered(played: Set<string>, k: string): boolean {
-  const suite = FILTERED_SUITE.exec(k)?.[1];
-  return played.has(k) || (suite !== undefined && played.has(suite) && !/\s-/.test(k));
+/** `vitest run` ou `jest` et les fichiers qu'il nomme, quand aucune de ses options ne change ce qui est joué ; undefined sinon (pytest ou go test, eux, jouent un
+ * chemin hors de la suite de leur configuration : jamais reconnus ici). */
+function suite(command: string): { lanceur: string; fichiers: string[] } | undefined {
+  const words = withoutRedirections(unwrap(command).trim().split(/\s+/));
+  const lanceur = /^(vitest run|jest)(?= |$)/.exec(words.join(' '))?.[1];
+  if (!lanceur) return undefined;
+  const fichiers: string[] = [];
+  for (let i = lanceur.split(' ').length; i < words.length; i++) {
+    const w = words[i]!, suivant = words[i + 1] ?? '-';
+    if (!w.startsWith('-')) fichiers.push(w);
+    else if (!SANS_EFFET.test(w)) return undefined;
+    else if (!suivant.startsWith('-') && (AVEC_VALEUR.test(w) || (w === '--bail' && /^\d+$/.test(suivant)))) i++;
+  }
+  return { lanceur, fichiers };
+}
+
+/** La porte joue `k`, ou la suite entière dont la commande ne nomme que des fichiers (`vitest run test/a.test.ts`). */
+function covered(played: Jouees, command: string, k: string): boolean {
+  const s = suite(command);
+  return played.cles.has(k) || (s !== undefined && s.fichiers.length > 0 && played.entieres.has(s.lanceur));
 }
 
 /**
@@ -275,10 +298,18 @@ function workflowRuns(file: string): { run: string; dir: string }[] {
   });
 }
 
+/** Ce que la porte joue : la clé de chaque commande, et les lanceurs dont elle joue la suite entière (aucun fichier, aucune option qui en retire). */
+interface Jouees { cles: Set<string>; entieres: Set<string> }
+
 /** Les commandes que la porte joue : `porte.test` (chaque partie dans son dossier) et `porte.build`. */
-function gateKeys(repo: string, test: GateTest | undefined, build: string | undefined): Set<string> {
+function gateKeys(repo: string, test: GateTest | undefined, build: string | undefined): Jouees {
   const parts = typeof test === 'string' || test === undefined ? [{ dir: '.', run: test }] : test.map((p) => ({ dir: posix.normalize(p.dir), run: p.run }));
-  return new Set([...parts, { dir: '.', run: build }].flatMap((p) => (p.run ? leaves(repo, p.dir, p.run).map(key) : [])));
+  const feuilles = [...parts, { dir: '.', run: build }].flatMap((p) => (p.run ? leaves(repo, p.dir, p.run) : []));
+  const entieres = feuilles.flatMap(({ command, passes }) => {
+    const s = suite(`${command} ${passes}`);
+    return s && !s.fichiers.length ? [s.lanceur] : [];
+  });
+  return { cles: new Set(feuilles.map((f) => key(f.command))), entieres: new Set(entieres) };
 }
 
 /** La porte lue (`test`, `build`) ; `refus` : la raison d'une porte refusée (`PorteRefusee`), vide pour un cadence.yaml illisible (il a sa propre erreur). */
@@ -310,7 +341,8 @@ function workflowFiles(dir: string): string[] {
  * et une porte refusée pour son ancien nom `orchestrate:`, un seul écart `{ refus }` : la parité n'est pas vérifiée. Une commande est
  * une commande de test (lanceur reconnu, `npm test` et `npm run <script>` dépliés par le package.json de son dossier) ; deux commandes sont la même si elles ne
  * diffèrent que par les variables d'environnement, `npx`, les redirections (`2>&1`, `> out.log`) et les options (`--coverage`) ; des fichiers nommés à
- * `vitest run` ou `jest` sont couverts par une porte qui joue la suite entière (L1327, L1377). Un fichier nommé à un autre lanceur, une configuration (`-c`, `--config`) ou un projet (`--project`, `--selectProjects`, `-p`) reste une autre commande.
+ * `vitest run` ou `jest` sont couverts par une porte qui joue la suite entière, aucune option de part ni d'autre n'en retirant (`SANS_EFFET`, L1327, L1377). Un fichier nommé
+ * à un autre lanceur, une configuration (`-c`, `--config`) ou un projet (`--project`, `--selectProjects`, `-p`) reste une autre commande.
  */
 export function ciParityGaps(repo: string): CiGap[] {
   const porte = gateOf(repo);
@@ -323,8 +355,8 @@ export function ciParityGaps(repo: string): CiGap[] {
   const gaps: CiGap[] = [];
   for (const workflow of workflowFiles(dir)) {
     for (const { run, dir: cwd } of workflowRuns(join(dir, workflow))) {
-      for (const command of leaves(repo, cwd, run)) {
-        if (!isTest(command) || covered(played, key(command)) || seen.has(key(command))) continue;
+      for (const { command } of leaves(repo, cwd, run)) {
+        if (!isTest(command) || covered(played, command, key(command)) || seen.has(key(command))) continue;
         seen.add(key(command));
         gaps.push({ command, workflow });
       }

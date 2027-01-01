@@ -9495,13 +9495,15 @@ lots:
     finished: 2027-01-01
   - id: L1388
     title: "Lot à part de l'arbitrage de L1265 (.cadence/revues/cadence-L1265.md) : reprendre les 2 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
-    status: todo
+    status: done
     estimate: 0.3
     created: 2027-01-01
     notes:
       - { date: 2027-01-01, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1265.md" }
       - { date: 2027-01-01, text: "CI rouge du 01-01 : status null = sortie > 1 Mo sous GITHUB_ACTIONS=true (reproduit en local avec cette variable). Corrigé. À ajouter au lot : un spawnSync de test rendu sans code dit sa cause (r.error) au lieu de « expected null to be 1 »" }
     review: { date: 2027-01-01, verdict: "conforme : les deux échecs du run 53144894560 corrigés, critères 1 à 3 tenus (relecture du 01-01, 2e1c2a9 et c349a0b) ; vert complet à confirmer par le prochain run GitHub", commit: c349a0b120fed157783691833919d542af298d1d, time: "15:21", instant: "2027-01-01T14:21:01.901Z" }
+    started: 2027-01-01
+    finished: 2027-01-01
   - id: L1389
     title: "Mise en service : le ménage n'efface plus la version de cadence qu'un run vivant a chargée"
     status: done

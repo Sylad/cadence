@@ -9307,9 +9307,11 @@ lots:
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "fiche : /home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-D153-doc-release.md (à joindre par --piece)" }
-    review: { date: 2027-01-01, verdict: "conforme : revue auto 226cdcaaa0444f7efa00e6e081bdbaa8a97f3805 (.cadence/revues/cadence-L1364.md), reporté sur main e09ebc784", commit: bf44299d3bbc5fb5e3d9ab3946ce6e3b09d366d5, time: "17:34", instant: "2027-01-01T16:34:31.855Z" }
+    review: { date: 2027-01-01, verdict: "Conforme : commit 6526f552e, 4 critères tenus, 0 bloquant (1 mineur : l1091 retire le réglage git neutre pour la fin de son fichier) — relecture indépendante, Sonnet", commit: 6526f552e3d86dcbcb5046302b98c9ecccb56052, time: "19:15", instant: "2027-01-01T18:15:42.878Z" }
     started: 2027-01-01
     finished: 2027-01-01
+    prior_reviews:
+      - { date: 2027-01-01, verdict: "conforme : revue auto 226cdcaaa0444f7efa00e6e081bdbaa8a97f3805 (.cadence/revues/cadence-L1364.md), reporté sur main e09ebc784", commit: bf44299d3bbc5fb5e3d9ab3946ce6e3b09d366d5, time: "17:34", instant: "2027-01-01T16:34:31.855Z" }
   - id: L1365
     title: Fournées proposées par fichiers communs, jouées dans une même session, avec leur gain mesuré (D-149)
     status: todo

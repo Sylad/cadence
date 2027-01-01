@@ -2,7 +2,7 @@
 // Jeu figé : test/fixtures/salle-acceptation/ (formes de src/salle/salle-types.ts et du § 6.2, noms inventés).
 import axe from 'axe-core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { a, contrastes, fermerTout, lotDe, ouvrir, teinte, vue, z, ZONES, type Page } from './salle-acceptation.js';
+import { a, contrastes, fermerTout, lotDe, ouvrir, teinte, vingtARegarder, vue, z, ZONES, type Page } from './salle-acceptation.js';
 
 afterEach(fermerTout);
 
@@ -78,6 +78,15 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 9, contras
         await p.frappe('Escape');
         await p.attendre(`[${bouton}] refermé`, 3000, () => !document.querySelector('dialog[open]'));
       }
+    }
+    // les deux détails qui n'existent qu'au-delà de la place : 20 entrées à regarder, 12 lots sur une machine
+    await p.taille(1920, 900);
+    await p.pousser(vingtARegarder());
+    for (const bouton of ['regarder-autres', 'machine-autres']) {
+      await p.clic(z(bouton));
+      await p.attendre(`le détail de [${bouton}]`, 3000, () => !!document.querySelector('dialog[open][data-testid="detail"]'));
+      fautes[bouton] = await axeCore(p);
+      await p.frappe('Escape');
     }
     expect(fautes).toEqual(Object.fromEntries(Object.keys(fautes).map((k) => [k, sansFaute])));
   }, 120_000);

@@ -74,8 +74,8 @@
   "temps": {
     "fenetre": 1,
     "groupes": [
-      {"nom": "alpha", "lots": 7, "attente": 52, "code": 41, "tests": 18, "relecture": 12, "correction": 21},
-      {"nom": "Autres", "lots": 4, "attente": 9, "code": 33, "tests": 15, "relecture": 8, "correction": 12}
+      {"nom": "alpha", "lots": 6, "attente": 52, "code": 41, "tests": 18, "relecture": 12, "correction": 21},
+      {"nom": "Autres", "lots": 5, "attente": 9, "code": 33, "tests": 15, "relecture": 8, "correction": 12}
     ]
   },
   "livraisons": {

@@ -38,7 +38,7 @@ const lignesDe = (p: Page, mots: string[]) => p.lire((q: string, l: string[]) =>
 
 /** Parcourt toute la page à Tab, depuis le début, et rend la zone et le nom de chaque arrêt. */
 async function arrets(p: Page) {
-  const vus: { zone: string | null; texte: string; bouton: boolean }[] = [];
+  const vus: { zone: string | null; testid: string | null; texte: string }[] = [];
   await p.lire(() => { // un blur seul laisserait Tab repartir de là où il était
     const debut = document.createElement('span');
     debut.tabIndex = -1;
@@ -68,12 +68,13 @@ it('jeu figé du critère 16 : 42 lots en file, 11 intégrés, 4 mises en ligne'
 });
 
 describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 16, au clavier seul', () => {
-  it('critère 16a : Tab suit l’ordre du § 4 de [etat] à [parcours] ; une carte [lot] se choisit par Entrée ou Espace et garde le focus ; « Voir la file » [afaire-ouvrir] montre 42 lignes, se ferme, rend le focus', async () => {
+  it('critère 16a : Tab suit l’ordre du § 4 de [etat] à [parcours] ; une carte [lot] se choisit par Entrée ou Espace et garde le focus', async () => {
     const p = await ouvrir(vue(), 1920, 900);
     const vus = await arrets(p), zones = traversees(vus).filter((x) => x !== null && ORDRE.indexOf(x) <= ORDRE.indexOf('parcours'));
     expect(zones.filter((x) => x !== 'regarder'), '[regarder] n’a d’arrêt que pour « et N autres »').toEqual(['etat', 'afaire', 'evenements', 'parcours']);
     expect(zones).toEqual(ORDRE.filter((x) => zones.includes(x)));
-    for (const lot of ['N101', 'N102', 'N103', 'N104', 'N105', 'N106', 'N108', 'N109', 'N110']) expect(vus.filter((e) => e.zone === 'parcours' && e.bouton && e.texte.replaceAll(' ', '').includes(lot)), lot).toHaveLength(1);
+    const cartes = vus.filter((e) => e.zone === 'parcours' && e.testid === 'lot').map((e) => /N\d{3}/.exec(e.texte)?.[0]);
+    expect(cartes, 'dans [parcours] : les rivières, puis Relecture, Correction, Entrée').toEqual(['N101', 'N102', 'N103', 'N104', 'N105', 'N106', 'N108', 'N109', 'N110']);
 
     for (const touche of ['Enter', ' ']) {
       await jusqua(p, z('lot'), 'N102');
@@ -82,7 +83,10 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 16, au cla
       await p.frappe('Escape');
       expect(await ici(p), 'Échap rend le lot par défaut').toMatchObject({ testid: 'lot', presse: 'false' });
     }
+  }, 90_000);
 
+  it('critère 16b : « Voir la file » [afaire-ouvrir] montre 42 lignes dans [detail], se ferme par Échap et par « Fermer », rend le focus', async () => {
+    const p = await ouvrir(vue(), 1920, 900);
     await jusqua(p, z('afaire-ouvrir'));
     await p.frappe('Enter');
     expect(await detailOuvert(p)).toBe(true);
@@ -99,9 +103,9 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 16, au cla
     await p.frappe('Enter');
     expect(await detailOuvert(p)).toBe(false);
     expect(await ici(p)).toMatchObject({ testid: 'afaire-ouvrir' });
-  }, 90_000);
+  }, 60_000);
 
-  it('critère 16b : l’histoire d’un lot choisi se lit dans [histoire] et par [histoire-detail] ; « Tout voir » [integres-ouvrir] montre toutes les lignes du jour, un intégré s’y choisit ; focus rendu ; Tab suit l’ordre du § 4', async () => {
+  it('critère 16b : l’histoire d’un lot choisi se lit dans [histoire] et par [histoire-detail], « Rien de lu sur ce lot » sinon ; « Tout voir » [integres-ouvrir] montre toutes les lignes du jour, un intégré s’y choisit ; focus rendu ; Tab suit l’ordre du § 4', async () => {
     const v = vue(), p = await ouvrir(v, 1920, 900);
     await jusqua(p, z('lot'), 'N102');
     await p.frappe('Enter');
@@ -116,6 +120,13 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 16, au cla
     await p.attendre('le lot par défaut, N211', 5000, (q: string) => /Histoire de[\s\u00a0]N211/.test(document.querySelector(q)!.textContent!), z('histoire'));
     await p.frappe('Enter');
     expect(await p.manque('detail', ['Total : 3 h 21, au moins 6,55 $'])).toEqual([]);
+    await p.frappe('Escape');
+
+    // un lot en cours dont rien n'a été lu
+    await jusqua(p, z('lot'), 'N101');
+    await p.frappe('Enter');
+    await p.attendre('« Rien de lu sur ce lot »', 5000, (q: string) => /Rien de lu sur ce lot/.test(document.querySelector(q)!.textContent!.replace(/[\s\u00a0]+/g, ' ')), z('histoire'));
+    expect(await p.manque('histoire', ['Rien de lu sur ce lot'])).toEqual([]);
     await p.frappe('Escape');
 
     await jusqua(p, z('integres-ouvrir'));

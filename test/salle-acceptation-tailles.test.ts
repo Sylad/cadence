@@ -1,7 +1,7 @@
 // L1348 : critères 5, 6, 7 et 8 de la fiche v11 (§ 12) : tailles d'écran, place des titres, textes jamais coupés ni superposés, 13 px au moins.
 // Jeu figé : test/fixtures/salle-acceptation/ (formes de src/salle/salle-types.ts et du § 6.2, noms inventés).
 import { afterEach, describe, expect, it } from 'vitest';
-import { cartesCoupees, fermerTout, lots, machineDe, miseEnPage, ouvrir, titresMalPlaces, vue, vueChargee, zonesCoupees, ZONES, type Page } from './salle-acceptation.js';
+import { cartesCoupees, fermerTout, lots, machineDe, miseEnPage, ouvrir, titresMalPlaces, vingtARegarder, vue, vueChargee, z, zonesCoupees, ZONES, type Page } from './salle-acceptation.js';
 
 afterEach(fermerTout);
 
@@ -106,12 +106,32 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critères 5 à 8, t
       expect(fautes).toEqual(Object.fromEntries(attendu.map((k) => [k, []])));
     }, 150_000);
 
-    it(`critère 8${lot} : aucun texte sous 13 px, à toutes les largeurs (${zonesA(lot, 1920, 1290).map((x) => `[${x}]`).join(' ')})`, async () => {
+    it(`critère 8${lot} : aucun texte sous 13 px, à toutes les largeurs (${zonesA(lot, 1920, 1290).map((x) => `[${x}]`).join(' ')}${lot === 'b' ? ', chaque [detail] ouvert, la bulle d’un graphique' : ''})`, async () => {
       const petits: Record<string, string[]> = {};
       const mesure = async (p: Page, nom: string, l: number, h: number) => { petits[nom] = [...(await p.lire(miseEnPage)).petits, ...(await p.lire(zonesCoupees, zonesA(lot, l, h), false)).filter((x) => x.endsWith('absente'))]; };
       const p = await ouvrir(vueChargee(), 1440, 900);
       for (const [l, h] of [...SANS_DEFILER, [2459, 630], [1440, 780], [1425, 780], ...ETROITES] as [number, number][]) { await p.taille(l, h); await mesure(p, `${l}×${h}`, l, h); }
       for (const [l, h] of TEXTE_32) await mesure(await ouvrir(vueChargee(), l, h, { texte: 32 }), `${l}×${h}, texte à 32 px`, l, 0);
+      if (lot === 'b') {
+        const q = await ouvrir(vingtARegarder(), 1920, 900), ouvreurs = ['afaire-ouvrir', 'journal-ouvrir', 'histoire-detail', 'integres-ouvrir', 'tableau-ouvrir'];
+        for (const [l, h, boutons] of [[1920, 900, [...ouvreurs, 'regarder-autres', 'machine-autres']], [390, 844, ouvreurs]] as [number, number, string[]][]) {
+          await q.taille(l, h);
+          for (const bouton of boutons) {
+            await q.clic(z(bouton));
+            await q.attendre(`le détail de [${bouton}]`, 3000, () => !!document.querySelector('dialog[open][data-testid="detail"]'));
+            petits[`${bouton} ${l}×${h}`] = (await q.lire(miseEnPage)).petits;
+            await q.frappe('Escape');
+            await q.attendre(`[${bouton}] refermé`, 3000, () => !document.querySelector('dialog[open]'));
+          }
+          const sans = (await q.lire(miseEnPage)).textes;
+          await q.lire((s: string) => { const g = document.querySelector<HTMLElement>(s)!; g.scrollIntoView({ block: 'center' }); g.focus({ preventScroll: true }); }, `${z('resultats')} [tabindex="0"]:not(button)`);
+          await q.frappe('Home');
+          const avec = await q.lire(miseEnPage);
+          expect(avec.textes, `une bulle est à l’écran à ${l}×${h}`).toBeGreaterThan(sans);
+          petits[`bulle ${l}×${h}`] = avec.petits;
+          await q.frappe('Escape');
+        }
+      }
       expect(petits).toEqual(Object.fromEntries(Object.keys(petits).map((k) => [k, []])));
     }, 120_000);
   });

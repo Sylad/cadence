@@ -78,7 +78,10 @@ async function retirerProfil(profil: string): Promise<void> {
     } catch (e) {
       if (essai >= 40) throw e;
     }
-    if (!existsSync(profil)) return;
+    if (!existsSync(profil)) {
+      await new Promise((ok) => setTimeout(ok, 150));
+      if (!existsSync(profil)) return; // L1348 : un processus fils qui finit d'écrire recrée le dossier juste après sa suppression
+    }
     if (essai >= 40) throw new Error(`profil de Chrome encore là après ${essai} suppressions : ${profil}`);
     await new Promise((ok) => setTimeout(ok, 50));
   }

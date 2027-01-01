@@ -95,7 +95,11 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critères 14, 15 et
         expect(presents(await p.texte(z('connexion')), ['Coupé depuis'])).toEqual([]);
         expect(await p.lire(() => (window as unknown as { temoin?: number }).temoin), 'la page n’a pas été rechargée').toBe(1);
         // et ce qui arrive ensuite est bien montré
-        await p.pousser(vue((v) => { v.chiffres.integres.n = 12; v.phrase.detail = '5 se codent, 2 sont relus'; }));
+        await p.pousser(vue((v) => {
+          v.lots.push({ ...lotDe(v, 'N211'), cle: 'alpha:N212', lot: 'N212', depuis: a('15:41'), rang: 0 });
+          v.chiffres.integres.n = v.performance.jours.at(-1)!.integres = 12;
+          v.phrase.detail = '5 se codent, 2 sont relus';
+        }));
         expect(lot === 'a' ? await p.manque('phrase', ['5 se codent, 2 sont relus']) : await p.manque('resultats', ['Intégrés aujourd’hui 12'])).toEqual([]);
       }));
     }, 90_000);

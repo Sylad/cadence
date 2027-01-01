@@ -84,6 +84,7 @@ const troisIntegres = (heure: string, rouge: boolean) => vue((v: Vue) => {
   for (const m of v.machines) m.lu = v.maintenant;
   Object.assign(v.chiffres.integres, { n: 3, rouge });
   v.performance.jours.at(-1)!.integres = 3;
+  v.lots = v.lots.filter((l) => l.colonne !== 'integres' || l.rang! <= 3);
   v.chiffres.enLigne = []; v.journee = []; v.evenements = [];
 });
 

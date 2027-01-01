@@ -2,7 +2,7 @@
 // src/salle/salle-types.ts et du § 6.2, noms inventés). Le serveur calcule la phrase, « À regarder » et la place des lots : chaque état les pose comme
 // les §§ 3, 4.1 et 4.2 les écrivent, et le test lit ce que la page en montre.
 import { afterEach, describe, expect, it } from 'vitest';
-import { a, animations, evenement, fermerTout, lotDe, lots, machineDe, ouvrir, presents, surEcran, teinte, teinteDe, vue, vueChargee, z, type Page, type PlaceLot, type Vue } from './salle-acceptation.js';
+import { a, animations, evenement, fermerTout, lotDe, lots, machineDe, manquants, ouvrir, presents, surEcran, teinte, teinteDe, vue, vueChargee, z, type Page, type PlaceLot, type Vue } from './salle-acceptation.js';
 
 afterEach(fermerTout);
 
@@ -44,6 +44,24 @@ async function riviere(p: Page, nom: string) {
   }, r.x, r.y);
   return { texte: r.texte, fond: teinte(rgb) };
 }
+/** La saturation de la couleur la plus présente au début de la barre d'une carte : une barre grise en a bien moins qu'une bleue. */
+async function barre(p: Page, lot: string) {
+  const c = (await carte(p, lot))!;
+  const rgb = await surEcran(p, (px, l, x: number, y: number, h: number) => {
+    const vus = new Map<string, number>();
+    for (let j = Math.round(y + h * 0.3); j < y + h * 0.7; j++) for (let i = Math.round(x) + 3; i < x + 9; i++) { const k = [...px.slice((j * l + i) * 4, (j * l + i) * 4 + 3)].join(); vus.set(k, (vus.get(k) ?? 0) + 1); }
+    return [...vus].sort((p1, p2) => p2[1] - p1[1])[0]![0].split(',').map(Number);
+  }, c.x, c.y, c.h);
+  return 1 - Math.min(...rgb) / Math.max(...rgb);
+}
+/** Ce qui bouge dans la boîte d'une rivière, l'eau dessinée derrière elle comprise. */
+const mouvements = (p: Page, nom: string) => p.lire((sel: string, n: string) => {
+  const r = [...document.querySelectorAll(sel)].find((x) => [...x.querySelectorAll('h3')].some((h) => h.textContent!.trim() === n))!.getBoundingClientRect();
+  return document.getAnimations().filter((x) => {
+    const b = x.playState === 'running' && (x.effect as KeyframeEffect).target?.getBoundingClientRect();
+    return b && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top;
+  }).length;
+}, z('machine'), nom);
 const sansMachine = (v: Vue, nom: string) => v.lots.filter((l) => l.machine !== nom);
 const relecture = (lot: string, plus: Partial<PlaceLot>): PlaceLot => ({ cle: `beta:${lot}`, projet: 'beta', lot, titre: 'Les dates suivent la langue', titreCourt: 'Les dates suivent la langue', colonne: 'relecture', actif: false, depuis: a('15:12'), ...plus });
 /** Rien n'a encore été lu : ni machine, ni journal, ni complément. */
@@ -86,12 +104,84 @@ const moteurArrete = () => vue((v) => {
 const correction = () => vue((v) => {
   v.lots.push(relecture('N111', { colonne: 'correction', actif: true, refus: 3, depuis: a('15:20'), rang: 1 }));
 });
+/** Le complément échoue depuis sa lecture de `lu` : le serveur garde ses dernières valeurs et dit l'échec (§ 6.2, « Donnée périmée »). */
+const perimee = (lu: string) => vue((v) => {
+  Object.assign(v.complement, { lu: a(lu), echec: 'délai dépassé' });
+  for (const m of v.machines) m.creneaux = undefined; // sinon la page retomberait sur `creneaux` (§ 6.2)
+  v.regarder = [...v.regarder.slice(0, 1), { niveau: 'jaune', sujet: 'Relevé des places', texte: 'ne répond plus : délai dépassé' }];
+});
+
+/**
+ * Le tableau « Phrases des événements » du § 8, chaque type ; la phrase, sa couleur (null : ni vert, ni jaune, ni rouge) et le mot où la lire. Un groupe
+ * tient dans les 4 lignes de [evenements]. Textes de REVUE, FINI, A_REVOIR, RELANCE, REFUS, RÉPONDU et LIVRÉ : formes du journal réel, telles que
+ * test/salle*.test.ts les citent ; CODEX-PROUVÉ, CORRIGÉ-SUR-PLACE, LIVRAISON-BLOQUÉE et BLOQUÉ : formes de la fiche, le dépôt n'en a pas d'exemple.
+ */
+type Cas = [type: string, lot: string, texte: string, machine: string, phrase: string | null, couleur?: 'vert' | 'jaune' | 'rouge', mot?: string];
+const PHRASES: Cas[][] = [
+  [['LANCÉ', 'alpha:N601', 'nord', 'nord', 'N601 lancé sur nord'],
+    ['FINI', 'alpha:N602', 'fini rc=1', 'nord', 'N602 arrêté sans finir', 'jaune', 'arrêté sans finir'],
+    ['FINI', 'alpha:N603', 'fini rc=integre', 'nord', 'N603 codé, attend un relecteur'],
+    ['RELECTURE', 'beta:N604', 'boréal, passe 1', '', 'N604 relu par boréal']],
+  [['REVUE', 'beta:N605', '(tour/N605 d4b45c23b) : non conforme → .cadence/revues/N605.md', '', 'N605 à corriger'],
+    ['CODEX-PROUVÉ', 'beta:N606', '2 défauts prouvés', '', 'N606 à corriger'],
+    ['REVUE', 'beta:N607', 'indécis (session de revue arrêtée sans ligne VERDICT) → N607.md', '', 'N607 relu sans verdict'],
+    ['CORRECTION-SUR-PLACE', 'gamma:N608', 'lancée', 'sud', 'N608 en correction']],
+  [['CORRIGÉ-SUR-PLACE', 'gamma:N609', '1 commit', 'sud', 'N609 corrigé'],
+    ['INTÉGRÉ', 'gamma:N610', 'sur la principale', '', 'N610 intégré', 'vert', 'intégré'],
+    ['INTÉGRÉ-ÉCHEC', 'alpha:N611', 'conflit au report', '', 'N611 : entrée ratée', 'jaune', 'entrée ratée'],
+    ['REVUE', 'alpha:N611', '(tour/N611 a1b2c3d4e) : conforme → .cadence/revues/N611.md', '', 'N611 conforme']],
+  [['SUITE-ÉCHEC', 'alpha:N612', 'porte rouge', '', 'N612 : entrée ratée', 'jaune', 'entrée ratée'],
+    ['REVUE', 'alpha:N612', 'conforme → .cadence/revues/N612.md', '', 'N612 conforme'],
+    ['LIVRÉ', 'gamma', 'en ligne au sha 1a2b3c4', '', 'gamma mis en ligne', 'vert', 'mis en ligne'],
+    ['LIVRAISON-BLOQUÉE', 'beta', 'essai rouge', '', 'beta : mise en ligne bloquée', 'jaune', 'mise en ligne bloquée']],
+  [['QUESTION', 'beta:N613', '(sud) : garder les deux formats ?', 'sud', 'N613 pose une question', 'jaune', 'pose une question'],
+    ['RÉPONDU', 'beta:N614', 'recommandation du run acceptée par le lead', 'sud', 'réponse donnée à N614'],
+    ['BLOQUÉ', 'gamma:N615', 'push refusé', 'sud', 'N615 bloqué', 'rouge', 'bloqué'],
+    ['RELANCE', 'gamma:N616', 'arrêté sans commit (rc=1), relancé au prochain passage', '', 'N616 relancé']],
+  [['BLOQUÉ', 'est', 'disque plein', 'est', 'est bloqué', 'rouge', 'bloqué'],
+    ['REFUS', 'gamma:N617', 'trop chaude', 'sud', 'N617 non lancé sur sud', 'jaune', 'non lancé sur'],
+    // le même lot, à une minute : une seule ligne
+    ['A_REVOIR', 'alpha:N618', '2 commit(s) gardés sur la branche tour/N618 jusqu’à la revue', 'nord', 'N618 codé, attend un relecteur'],
+    ['FINI', 'alpha:N618', 'fini rc=0', 'nord', 'N618 codé, attend un relecteur']],
+  // absents du tableau : omis
+  [['LEÇONS', 'alpha:N691', '2 leçons', '', null], ['SUITE', 'alpha:N692', 'porte', '', null], ['VOISINS', 'alpha:N693', 'N601', '', null],
+    ['LANCÉ', 'alpha:N619', 'est', 'est', 'N619 lancé sur est']],
+];
+/** Les événements d'un groupe, le plus récent d'abord, à une minute l'un de l'autre. */
+const journalDe = (cas: Cas[]) => cas.map(([type, lot, texte, machine], i) => evenement(`15:${40 - i}`, type, lot, texte, machine));
+/** Ce que `zone` dit mal de ces événements : phrase absente ou doublée, couleur fausse, type qui devait être omis. */
+async function phrasesFausses(p: Page, zone: string, cas: Cas[]) {
+  const texte = (await p.texte(zone)).replace(/[\s\u00a0\u202f]+/g, ' '), fautes: string[] = [];
+  for (const [type, lot, , , phrase, couleur, mot] of cas) {
+    const nom = lot.split(':').at(-1)!;
+    if (phrase === null) { if (texte.includes(nom)) fautes.push(`${type} : ${nom} devait être omis`); continue; }
+    if (!presents(texte, [phrase]).length) { fautes.push(`${type} : « ${phrase} » absent`); continue; }
+    if (texte.replaceAll(' ', '').split(phrase.replaceAll(' ', '')).length !== 2) fautes.push(`${type} : « ${phrase} » plus d'une fois`);
+    const lue = await p.lire((q: string, l: string, m: string) => {
+      const simple = (t: string | null) => (t ?? '').replace(/[\s\u00a0\u202f]+/g, ' ');
+      const li = [...document.querySelectorAll(`${q} li`)].filter((e) => e.checkVisibility() && simple(e.textContent).replaceAll(' ', '').includes(l.replaceAll(' ', '')))[0];
+      if (!li) return null;
+      const w = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) if (simple(n.textContent).includes(m)) return getComputedStyle(n.parentElement!).color.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+      return null;
+    }, zone, phrase, mot ?? phrase.split(' ').at(-1)!);
+    const t = lue && teinte(lue);
+    if (couleur ? t !== couleur : t === null || ['vert', 'jaune', 'rouge'].includes(t)) fautes.push(`${type} : « ${phrase} » en ${t} au lieu de ${couleur ?? 'blanc'}`);
+  }
+  return fautes;
+}
 
 // Joué partout, sans navigateur : un fichier dont tous les tests sont sautés ne fait pas son ménage et compte « non joué » (L1003).
 it('jeu figé du critère 10 : des noms inventés, chaque lot à une seule place', () => {
   const v = vue();
   expect([...new Set(v.lots.map((l) => l.projet))].sort()).toEqual(['alpha', 'beta', 'gamma']);
   expect(new Set(v.lots.map((l) => l.cle)).size).toBe(v.lots.length);
+});
+
+it('lecture des textes : espace insécable, apostrophe et balise entre deux mots ne comptent pas ; un nombre ou un mot voisin n’est pas pris pour l’attendu', () => {
+  expect(manquants('muette depuis\u00a012\u202fh\u00a058, à l\'arrêt, 8lots', ['muette depuis 12 h 58', 'à l’arrêt', '8 lots'])).toEqual([]);
+  expect(manquants('18 lots, 1 place fermées, 23 h 290', ['8 lots', '1 place fermée', '23 h 29'])).toEqual(['8 lots', '1 place fermée', '23 h 29']);
+  expect(presents('« non mesuré » (`N105`)', ['non mesuré', 'N105', 'N10'])).toEqual(['non mesuré', 'N105']);
 });
 
 describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 10, les états du § 8', () => {
@@ -118,7 +208,7 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 10, les é
 
   it('critère 10b, Normal : textes de [temps] [histoire] [journee] [resultats] [cadran], puis [plus] à 2464×1290', async () => {
     const p = await ouvrirSalle(vue());
-    expect(await p.manque('temps', ['Où passe le temps d’un lot', '52 min d’attente sur alpha', 'alpha', '7 lots', 'Autres', '4 lots', '2 h 24', '1 h 17', 'Attente 52 / 9', 'Code 41 / 33', 'Tests 18 / 15', 'Relecture 12 / 8', 'Correction 21 / 12'])).toEqual([]);
+    expect(await p.manque('temps', ['Où passe le temps d’un lot', '52 min d’attente sur alpha', 'alpha', '6 lots', 'Autres', '5 lots', '2 h 24', '1 h 17', 'Attente 52 / 9', 'Code 41 / 33', 'Tests 18 / 15', 'Relecture 12 / 8', 'Correction 21 / 12'])).toEqual([]);
     await p.attendre('l’histoire de N211', 5000, () => document.querySelector('[data-testid="histoire"]')!.textContent!.includes('N211'));
     expect(await p.manque('histoire', ['Histoire de N211', 'Tout lire', 'alpha, 3 h 21, dont 37 min à corriger, 20 min à relire, 1 h 18 d’attente'])).toEqual([]);
     expect(await p.manque('journee', ['La journée des machines', 'Une barre, un lot. Pleine : en cours. Contour : fini.', 'nord', 'sud', 'est', 'Aucun lot aujourd’hui'])).toEqual([]);
@@ -128,6 +218,45 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 10, les é
     await p.taille(2464, 1290);
     expect(await p.manque('plus', ['Journal complet', 'Travail hors lot', 'Aucun en ce moment', 'Coût par étape, aujourd’hui', 'au moins 31,40 $', 'compris dans Code', '7,05 $', 'inconnu'])).toEqual([]);
     expect(await p.texte(z('journal-ouvrir')), 'le journal est à l’écran : pas de bouton').toBe('');
+  }, 60_000);
+
+  it('critère 10a, phrases des événements : chaque type du tableau dans [evenements], sa phrase, sa couleur ; FINI et A_REVOIR en une ligne ; types absents omis', async () => {
+    const p = await ouvrirSalle(vue()), fautes: string[] = [];
+    for (const cas of PHRASES) {
+      await p.pousser(vue((v) => { v.evenements = journalDe(cas); }));
+      fautes.push(...await phrasesFausses(p, z('evenements'), cas));
+    }
+    expect(fautes).toEqual([]);
+  }, 60_000);
+
+  it('critère 10b, phrases des événements : les mêmes, toutes, dans le journal complet de [detail]', async () => {
+    const p = await ouvrirSalle(vue((v) => { v.evenements = journalDe(PHRASES.flat()); }));
+    await p.clic(z('journal-ouvrir'));
+    expect(await phrasesFausses(p, z('detail'), PHRASES.flat())).toEqual([]);
+  }, 60_000);
+
+  it('critère 10a, Donnée périmée : le complément échoue, ses valeurs restent 2 min suivies de leur heure, puis sont absentes ; « Relevé des places » dans [regarder]', async () => {
+    const p = await ouvrirSalle(perimee('15:41'));
+    expect((await riviere(p, 'nord'))!.texte).toMatch(/4 lots, 3 places.*71 °C.*à 15 h 41/);
+    expect(await p.manque('afaire', ['42', 'à 15 h 41'])).toEqual([]);
+    expect(await p.manque('regarder', ['Relevé des places', 'ne répond plus : délai dépassé'])).toEqual([]);
+    expect(await teinteDe(p, z('regarder'), 'Relevé des places')).toBe('jaune');
+
+    const v = perimee('15:39'); // plus de 2 min
+    delete v.totaux.afaire;
+    await p.pousser(v);
+    const nord = (await riviere(p, 'nord'))!.texte;
+    expect(presents(nord, ['4 lots', 'température inconnue'])).toEqual(['4 lots', 'température inconnue']);
+    expect(presents(`${nord} ${(await riviere(p, 'sud'))!.texte} ${await p.texte(z('parcours'))}`, ['3 places', '2 places', '6 places', '71 °C', '88 °C', 'trop chaude', 'à 15 h 39'])).toEqual([]);
+    expect(await p.manque('afaire', ['–', 'non mesuré'])).toEqual([]);
+    expect(presents(await p.texte(z('afaire')), ['42', 'N301'])).toEqual([]);
+    expect(await p.manque('regarder', ['Relevé des places', 'ne répond plus : délai dépassé'])).toEqual([]);
+  }, 60_000);
+
+  it('critère 10b, Donnée périmée : au-delà de 2 min, le travail hors lot de [plus] est « non mesuré »', async () => {
+    const p = await ouvrirSalle(perimee('15:39'), 2464, 1290);
+    expect(await p.manque('plus', ['Travail hors lot', 'non mesuré'])).toEqual([]);
+    expect(presents(await p.texte(z('plus')), ['Aucun en ce moment'])).toEqual([]);
   }, 60_000);
 
   it('critère 10a, Tests occupés : la carte [lot] est dans Tests, sur sa rangée, dans la rivière de sa [machine]', async () => {
@@ -205,6 +334,9 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 10, les é
     expect(c.texte).toContain('lu à 12 h 58');
     expect(c.cadres.filter((k) => k.startsWith('dashed'))).not.toEqual([]);
     expect(c.bouge).toBe(false);
+    expect(await mouvements(p, 'sud'), 'rien ne bouge dans la rivière muette, eau comprise').toBe(0);
+    expect(await mouvements(p, 'nord'), 'l’eau de nord coule').toBeGreaterThan(0);
+    expect(await barre(p, 'N106'), 'barre grise').toBeLessThan(0.7 * await barre(p, 'N102'));
     expect(await p.manque('parcours', ['5 lots, 4 places'])).toEqual([]);
     // le journal dit la suite de N105 : il a quitté la rivière
     expect(await p.manque('relecture', ['N105', 'relu sans verdict'])).toEqual([]);
@@ -249,6 +381,8 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 10, les é
     expect(presents(sud.texte, ['2 lots, 2 places', 'figée depuis 15 h 20'])).toEqual(['2 lots, 2 places', 'figée depuis 15 h 20']);
     expect(await teinteDe(p, z('machine'), 'figée depuis')).toBe('jaune');
     for (const lot of ['N105', 'N106']) expect(await carte(p, lot)).toMatchObject({ bouge: false, texte: expect.stringContaining('lu à 15 h 20') as string });
+    for (const lot of ['N105', 'N106']) expect(await barre(p, lot), `${lot} : barre grise`).toBeLessThan(0.7 * await barre(p, 'N102'));
+    expect(await mouvements(p, 'sud'), 'rien ne bouge dans la rivière figée, eau comprise').toBe(0);
     expect(await p.manque('regarder', ['n’envoie plus rien depuis 15 h 20'])).toEqual([]);
     expect(await p.manque('parcours', ['6 lots, 6 places'])).toEqual([]);
   }, 60_000);
@@ -399,6 +533,7 @@ describe.skipIf(!process.env.CADENCE_ACCEPTATION)('L1348 — critère 10, les é
       v.maintenant = a('00:01', 1);
       for (const m of v.machines) m.lu = v.maintenant;
       v.performance.jours = [...v.performance.jours.slice(1), { jour: '2026-03-18', integres: 0, premierCoup: null, duree: null }];
+      v.lots = v.lots.filter((l) => l.colonne !== 'integres');
       Object.assign(v.chiffres.integres, { n: 0 });
       Object.assign(v.chiffres.premierCoup, { n: 0, sur: 0, pourcent: null });
       Object.assign(v.chiffres.delai, { minutes: null, lots: 0 });

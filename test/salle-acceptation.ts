@@ -106,6 +106,13 @@ export const vueChargee = () => vue((v) => {
   v.regarder.find((r) => r.sujet === 'nord')!.texte = '12 lots pour 3 places';
 });
 
+/** Le jeu chargé, avec vingt entrées à regarder : [regarder-autres] et [machine-autres] sont à l'écran à 1920 × 900. */
+export const vingtARegarder = () => {
+  const v = vueChargee();
+  v.regarder = Array.from({ length: 20 }, (_, i) => ({ niveau: i < 2 ? 'rouge' : 'jaune', sujet: `N${501 + i}`, projet: 'alpha', texte: i < 2 ? 'bloqué : push refusé' : `1 h ${10 + i} de code`, depuis: a('12:10') }));
+  return v;
+};
+
 // ---------------------------------------------------------------- le serveur et la page
 
 /**
@@ -195,7 +202,9 @@ export async function ouvrir(v: Vue, largeur: number, hauteur: number, o: { barr
   const vues = () => lire(() => (window as unknown as { salleEtat?: () => { vues: number } }).salleEtat?.().vues ?? 0);
   const pose = () => lire(() => new Promise<void>((ok) => { requestAnimationFrame(() => requestAnimationFrame(() => ok())); }));
   await n.aller(s.url + ADRESSE);
-  await attendre(`la première vue de la page ${ADRESSE} (window.salleEtat().vues)`, 8000,
+  if (await lire(() => (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming).responseStatus === 404)) throw new Error(`page absente (404) : ${ADRESSE}`);
+  // 20 s : attente de mise en route, pas un critère ; 8 s ne suffisaient pas sur une machine chargée (28 de charge pour 12 cœurs)
+  await attendre(`la première vue de la page ${ADRESSE} (window.salleEtat().vues)`, 20_000,
     () => document.fonts.status === 'loaded' && ((window as unknown as { salleEtat?: () => { vues: number } }).salleEtat?.().vues ?? 0) >= 1);
   await pose();
   const texte = (sel: string) => lire(texteVisible, sel);
@@ -204,7 +213,7 @@ export async function ouvrir(v: Vue, largeur: number, hauteur: number, o: { barr
     /** Ce qu'il manque des textes de la fiche dans une zone. */
     manque: async (testid: string, attendus: string[]) => manquants(await texte(z(testid)), attendus),
     /** Une vue de plus, rendue. */
-    pousser: async (w: Vue) => { const avant = await vues(); s.pousser(w); await attendre('la vue poussée', 5000, (x: number) => (window as unknown as { salleEtat: () => { vues: number } }).salleEtat().vues > x, avant); await pose(); },
+    pousser: async (w: Vue) => { const avant = await vues(); s.pousser(w); await attendre('la vue poussée', 15_000, (x: number) => (window as unknown as { salleEtat: () => { vues: number } }).salleEtat().vues > x, avant); await pose(); },
     taille: async (l: number, h: number) => { await n.largeur(l, h); await pose(); },
     /** Un vrai clic au milieu de l'élément visible dont le texte contient `contenu`. */
     clic: async (sel: string, contenu = '') => {

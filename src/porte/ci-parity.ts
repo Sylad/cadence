@@ -255,9 +255,13 @@ const SANS_EFFET = new Set(('bail cache ci color coverage detectAsyncLeaks detec
   + 'noStackTrace passWithNoTests pool printConsoleTrace randomize reporter reporters retry run runInBand seed showSeed silent slowTestThreshold '
   + 'teardownTimeout testTimeout verbose vmMemoryLimit workerIdleMemoryLimit').split(' '));
 /** Leurs familles : `--coverage.<clé>`, `--sequence.<clé>`, les `--coverage…` et `--collectCoverage…` de jest. */
-const FAMILLES = /^(coverage|retry|sequence|outputFile|poolOptions|cache|diff)(\.[\w.]+)?$|^(coverage|collectCoverage)([A-Z]\w*)?$/;
+const FAMILLES = new Set(['coverage', 'retry', 'sequence', 'outputFile', 'poolOptions', 'cache', 'diff']);
+const COUVERTURE = /^(coverage|collectCoverage)([A-Z]\w*)?$/;
+const deFamille = (nom: string): boolean => (FAMILLES.has(nom.split('.', 1)[0]!) && /^\w+(\.[\w.]+)?$/.test(nom)) || COUVERTURE.test(nom);
 /** Celles dont la valeur, quelle qu'elle soit, peut être le mot suivant ; les autres n'y prennent qu'un nombre ou un booléen (`VALEUR`). */
-const AVEC_TEXTE = /^(reporters?|maxWorkers|minWorkers|pool|execArgv|diff|cache\.dir|outputFile(\..+)?|coverage\.(reporter|provider|reportsDirectory)|coverage(Directory|Provider|Reporters)|collectCoverageFrom)$/;
+const AVEC_TEXTE = new Set(('reporter reporters maxWorkers minWorkers pool execArgv diff cache.dir outputFile coverage.reporter coverage.provider '
+  + 'coverage.reportsDirectory coverageDirectory coverageProvider coverageReporters collectCoverageFrom').split(' '));
+const prendUnTexte = (nom: string): boolean => AVEC_TEXTE.has(nom) || /^outputFile\../.test(nom);
 const VALEUR = /^(true|false|passed-only|\d+(\.\d+)?(%|[KMG]i?B)?)$/i;
 
 const nomDOption = (mot: string): string => mot.split('=', 1)[0]!.replace(/^--(no-)?/, '').replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
@@ -266,10 +270,10 @@ const nomDOption = (mot: string): string => mot.split('=', 1)[0]!.replace(/^--(n
 function sansEffet(mot: string, lanceur: string, suivant: string): boolean {
   if (mot === '-i' || /^--(no-watch(-?all)?|watch(-?all)?=false)$/i.test(mot)) return true;
   if (lanceur === 'jest' && /^-w(=?\d+%?)?$/.test(mot)) return mot !== '-w' || VALEUR.test(suivant);
-  return mot.startsWith('--') && (SANS_EFFET.has(nomDOption(mot)) || FAMILLES.test(nomDOption(mot)));
+  return mot.startsWith('--') && (SANS_EFFET.has(nomDOption(mot)) || deFamille(nomDOption(mot)));
 }
 /** Vrai quand `suivant` est la valeur de l'option `mot`, pas un fichier. */
-const prend = (mot: string, suivant: string): boolean => !mot.includes('=') && !suivant.startsWith('-') && (AVEC_TEXTE.test(nomDOption(mot)) || VALEUR.test(suivant));
+const prend = (mot: string, suivant: string): boolean => !mot.includes('=') && !suivant.startsWith('-') && (prendUnTexte(nomDOption(mot)) || VALEUR.test(suivant));
 
 /** `vitest run` ou `jest` et les fichiers qu'il nomme, quand aucune de ses options ne change ce qui est joué ; undefined sinon (pytest ou go test, eux, jouent un
  * chemin hors de la suite de leur configuration : jamais reconnus ici). */

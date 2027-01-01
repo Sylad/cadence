@@ -6,7 +6,6 @@
 // disent les mêmes dépendances, elle en reçoit une copie à part, pour ne rien refaire de ce qui est là ; sinon elle part sans installation, comme sur
 // l'hôte. Un dossier ou un fichier déclaré qui n'est pas une installation (vendor/) lui est toujours donné, en copie à part : elle peut le lire sans le poser.
 // JavaScript sans dépendance ; sa déclaration est preparation-copie.d.mts.
-import { spawnSync } from 'node:child_process';
 import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, posix, relative } from 'node:path';
 import { construitDepuisLesSources, venvsDe } from './construction-copie.mjs';
@@ -225,6 +224,18 @@ const commandeDInstallation = (porte) => {
 /** L'arbre des sources au commit de la copie. */
 const arbreDe = (cwd) => gitSpawnSync(['rev-parse', 'HEAD^{tree}'], { cwd, encoding: 'utf8' }).stdout.trim();
 
+/** Vrai quand la préparation notée `p` vaut encore : réussie, même commande, mêmes dépendances, et mêmes sources si elle en construit quelque chose. */
+const dejaPreparee = (p, { commande, empreinte, arbre }) =>
+  Boolean(p) && !p.cause && p.commande === commande && p.empreinte === empreinte && (!p.arbre || p.arbre === arbre);
+
+/** La copie à part des dépendances reprises, puis la commande : `{ code, sortie }` de la première en échec, sinon de la commande. */
+function installerDansLeRun(cote, commande, cwd, delaiMs) {
+  const copie = cote.copie ? jouerDansLeRun(cote.copie, cwd, delaiMs) : { code: 0, sortie: '' };
+  if (copie.code !== 0) return copie;
+  cote.deplacer(); writeFileSync(cote.temoin, '');
+  return jouerDansLeRun(commande, cwd, delaiMs);
+}
+
 /**
  * Avant la porte d'un run : porte.gate.install du cadence.yaml de son worktree, jouée une fois (notée dans `e.preparation`, gardée d'une porte à l'autre et
  * par --reponse), et de nouveau si la commande ou ce qu'elle installe a changé (empreinteDe : une correction, la cible rebasée), si les sources ont changé et
@@ -236,17 +247,14 @@ export function preparerRun(e, out, { refus, cmds, delaiMs = DELAI_MS }) {
   const porte = cadenceYaml(e.worktree)?.porte, commande = commandeDInstallation(porte);
   if (!commande) { delete e.preparation; return; }
   const empreinte = empreinteDe(e.worktree, commande), arbre = arbreDe(e.worktree), p = e.preparation;
-  if (p && !p.cause && p.commande === commande && p.empreinte === empreinte && (!p.arbre || p.arbre === arbre)) return;
+  if (dejaPreparee(p, { commande, empreinte, arbre })) return;
   // jouée une seconde fois (échec, dépendances changées, 127), elle repart de rien : ce qui est là est ce qui n'a pas suffi
   const debut = Date.now(), cote = mettreDeCote(e.worktree, e.repo, porte, !p && reprend(commande, e.worktree, e.repo), out);
-  let r = { code: 1, sortie: '' }, suivis = [], construit = Boolean(p?.arbre) && p.commande === commande; // construite une fois, elle le reste
+  let r = { code: 1, sortie: '' }, suivis = [], construit = false;
   try {
-    r = cote.copie ? jouerDansLeRun(cote.copie, e.worktree, delaiMs) : { code: 0, sortie: '' };
-    if (r.code === 0) {
-      cote.deplacer(); writeFileSync(cote.temoin, '');
-      r = jouerDansLeRun(commande, e.worktree, delaiMs);
-      construit ||= r.code === 0 && construitDepuisLesSources(e.worktree, commande, cote.temoin);
-    }
+    r = installerDansLeRun(cote, commande, e.worktree, delaiMs);
+    // construite une fois, elle le reste
+    construit = (Boolean(p?.arbre) && p.commande === commande) || (r.code === 0 && construitDepuisLesSources(e.worktree, commande, cote.temoin));
   } finally { suivis = cote.finir(r.code === 0); }
   const fait = conclure({ qui: 'porte du run', racine: e.worktree, commande, out, reprises: cote.reprises }, r, Date.now() - debut, suivis);
   e.preparation = { ...fait, empreinte, ...(construit ? { arbre } : {}) };

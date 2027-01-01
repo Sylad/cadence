@@ -229,7 +229,7 @@ describe('L1351 — gate.install sans gate.host : docs/remote-gate.md dit vrai',
 
   it('chaque clé que la page dit désigner la machine fait bien jouer gate.install sur une autre machine', async () => {
     const page = readFileSync(new URL('../docs/remote-gate.md', import.meta.url), 'utf8');
-    const phrase = /`install` or `refs` without `host`.*?\. /.exec(page)![0];
+    const phrase = /Both serve when .*?\. /.exec(page)![0];
     const citees = Object.keys(poser).filter((cle) => new RegExp(`\`${cle}:?\``).test(phrase));
     expect(citees).toContain('lancement');
     for (const cle of citees) {
@@ -241,11 +241,11 @@ describe('L1351 — gate.install sans gate.host : docs/remote-gate.md dit vrai',
     }
   });
 
-  it('overflow et install, sans host : la porte joue en local, sans ssh', async () => {
+  it('overflow et install, sans host : la porte joue en local, sans ssh, install dans la copie jetable d\'ici (L1377)', async () => {
     const p = project({ ...LOCK });
     await gate(p, INSTALL(p), 'true', '', poser.overflow!(p));
     expect(p.remote.commands()).toEqual([]);
-    expect(installs(p)).toBe(0);
+    expect(installs(p)).toBe(1);
   });
 });
 

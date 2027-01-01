@@ -1448,8 +1448,8 @@
 
 - `scripts/compactages-run.mjs` : lit les `compact_boundary` des transcriptions de toutes les sessions du run (`transcriptDeSession` de reponse-revue.mjs), fil principal seul. `noterCompactages` est appelé par `fin()` (run.ts) et, après livraison et QA, par `finBoucle` (boucle.ts) ; il écrit `compactages` dans l'état, avec la durée et le seuil (`run.compactLossPercent`) du moment.
 - `inspect` (`compactions`, catégorie `compactage`) et `perf` (src/perf/perf-compactage.ts) ne lisent que l'état, jamais les transcriptions : un run d'avant L1304 est « non mesuré ».
-- Suite de revue (L1362) : un run refusé au lancement (`sansSessionJouee`, src/perf/perf-runs.ts : quatre champs `*_au_lancement`) ou en cours sans mesure n'est pas « non mesuré », il sort du compte ; un run repris garde la mesure de ses tours finis. `perf --json` nomme les runs à zéro (`sansCompactage`) et sans mesure (`nonMesures`).
-- `inspect` lit `fini-sans-integration` comme `integre` ; clos plus tard, ce run garde la fin de son étape « fin » (`finEcrite`), pas sa clôture.
+- Suite de revue (L1362) : un run refusé au lancement (`sansSessionJouee`, src/perf/perf-runs.ts : quatre champs `*_au_lancement`), tué pendant (`lancement`, lu par perf-compactage.ts seul : `suivant` tient pour ouvert un run qui se lance) ou en cours sans mesure n'est pas « non mesuré », il sort du compte ; un run repris garde la mesure de ses tours finis. `perf --json` nomme les runs à zéro (`sansCompactage`) et sans mesure (`nonMesures`).
+- `inspect` lit `fini-sans-integration` comme `integre` ; clos plus tard, ce run garde la fin de son étape « fin », pas sa clôture (`finDuRun`, la même règle pour `inspect`, `perf` et `corrections --until`).
 - La part est arrondie au dixième avant d'être comparée au seuil (`partCompactage`) ; une session illisible est dite même quand le reste vaut 0 (`aDireCompactages`).
 - Une durée absente est `null` / « durée inconnue », jamais 0. Le run déjà perdu en entier ne reçoit pas en plus la perte `compactage`.
 
@@ -1459,7 +1459,7 @@
 - `alreadyCounted` (cause) : minutes qu'une autre perte du même run compte déjà, retirées de `lostMinutes`. Porte rouge d'un run perdu en entier : toutes ; compactage : jusqu'au total des corrections (`fix`), l'état ne donnant pas l'heure des compactages.
 - Tests : test/inspect-runs-l854.test.ts (cas du ticket sur de vrais états), test/inspect-perf-nd-l854.test.ts (n/d), test/inspect-perf-compactage-l1304.test.ts (compactage, commande proposée jouée). Ils tournent à la porte rapide du run, à la porte complète (`npx vitest run`) avant l'arrivée sur main, puis en CI.
 - Décision : le critère 1 dit « de son verdict », les critères 2 et 4 mettent les 395 s de la porte rouge dans la somme ; la perte part donc du début de la porte rouge.
-- Laissé : une correction sans porte (régénération rouge) reste n/d, l'état n'en donne pas l'heure ; les autres causes comptent chacune le run entier (une correction après revue finie `porte-rouge` compte deux fois), hors périmètre ; `fini-sans-integration` n'est pas dans `FINIS`, ces runs ne sont pas inspectés.
+- Laissé : une correction sans porte (régénération rouge) reste n/d, l'état n'en donne pas l'heure ; les autres causes comptent chacune le run entier (une correction après revue finie `porte-rouge` compte deux fois), hors périmètre.
 - Contrôlé le 01-01 : lot lu en entier au plan ; tests des fichiers touchés et de leurs importeurs directs, jamais la suite entière ; une relecture par un sous-agent neuf (demande et diff, sans résumé) : 4 défauts mineurs, 3 corrigés, 1 dit dans docs/perf.md ; 200 000 suites de portes tirées au hasard, somme des parts toujours égale au total.
 
 ## cadence run --avec : une fournée dite par le run (L1346, D-149, D-140)

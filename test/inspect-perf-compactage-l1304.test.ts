@@ -12,7 +12,8 @@ import { tempDir } from './helpers.js';
 import type { Compactages } from '../scripts/compactages-run.mjs';
 import { inspectRuns, renderInspection, runDays } from '../src/inspect/inspect.js';
 import { compactagesDesRuns, compactagesLines } from '../src/perf/perf-compactage.js';
-import type { ProjectRun } from '../src/perf/perf-runs.js';
+import { escaladeDesRuns } from '../src/perf/perf-escalade.js';
+import { runsBetween, type ProjectRun } from '../src/perf/perf-runs.js';
 
 const TICKET: Compactages = { nombre: 22, ms: 54 * 60_000, sans_duree: 0, sessions_illisibles: 0, duree_s: 246 * 60, seuil_pct: 10 };
 const L856: Compactages = { nombre: 3, ms: 247202, sans_duree: 0, sessions_illisibles: 0, duree_s: 3096, seuil_pct: 10 };
@@ -31,6 +32,11 @@ const REFUS_AU_LANCEMENT: [string, Partial<ProjectRun>][] = [
   ['connexion perdue', { etat: 'connexion', connexion_au_lancement: true }],
   ['plafond de coût', { etat: 'plafond-cout', plafond: { au_lancement: true } }],
 ];
+/** Tué pendant la vérification du lancement (`lancement`, demarrerOuRefuser d'environnement-run.mjs), puis clos par le `--clore` que le refus conseille : aucune session. */
+const TUE_AU_LANCEMENT: Partial<ProjectRun> = { etat: 'en-cours', lancement: true, clos: { date: `${JOUR}T10:00:00.000Z` }, fin: undefined };
+/** Fini le 24-12 avec --sans-integration, clos le 30-12 après sa revue. */
+const CLOS_PLUS_TARD: Partial<ProjectRun> = { etat: 'fini-sans-integration', debut: '2026-12-24T08:00:00.000Z', fin: undefined,
+  clos: { date: '2026-12-30T09:00:00.000Z' }, etapes: [{ nom: 'fin', depuis: '2026-12-24T08:51:36.000Z' }] };
 
 describe('cadence inspect', () => {
   it('au-delà du seuil : les minutes de compactage sont perdues, avec leur cause et une proposition', () => {
@@ -109,6 +115,8 @@ describe('cadence inspect', () => {
     expect(dit({ etat: refus.etat! })).toContain('compactages : 3 en 4.1 min, sur 1 run(s) mesuré(s), 1 non mesuré(s)');
     const seul = inspectRuns([run('r2', 'L3', 1, refus)], JOUR, []);
     expect(seul.lots).toHaveLength(1); // le run reste inspecté
+    expect(dit(TUE_AU_LANCEMENT)).toContain('compactages : 3 en 4.1 min, sur 1 run(s) mesuré(s)');
+    expect(dit(TUE_AU_LANCEMENT).join('\n')).not.toContain('non mesuré');
     expect(renderInspection(seul).join('\n')).not.toContain('compactages :');
   });
   it('un run fini avec --sans-integration se lit comme le même run intégré : compactages, minutes perdues, portes', () => {
@@ -146,6 +154,7 @@ describe('cadence perf', () => {
     const dit = (...runs: ProjectRun[]) => compactagesLines(compactagesDesRuns(runs, windows))[2];
     expect(dit(mesure, enCours, ...refuses)).toBe('  3 en 4.1 min (1 run(s) mesuré(s) sur 1) · précédente n/d');
     expect(compactagesDesRuns([enCours, ...refuses], windows).current).toBeNull();
+    expect(compactagesDesRuns([run('tue', 'L6', 1, TUE_AU_LANCEMENT)], windows).current).toBeNull();
     // ce qui a eu une session finie sans mesure reste dans m : rendu à la porte, ou clos alors que son état disait « en cours »
     expect(dit(mesure, run('r4', 'L4', 10, { etat: 'environnement-perime' }))).toContain('(1 run(s) mesuré(s) sur 2)');
     expect(dit(mesure, { ...enCours, clos: { date: `${JOUR}T10:00:00Z` } })).toContain('(1 run(s) mesuré(s) sur 2)');
@@ -162,6 +171,14 @@ describe('cadence perf', () => {
     // une session illisible : le 0 n'est pas sûr, le run reste dans parRun seul ; sans lot, `lot` est null
     const douteux = compactagesDesRuns([run('r3', 'L3', 17, { compactages: ZERO_ET_PERDUE }), { ...run('r4', 'L4', 17), lot: undefined }], windows).current!;
     expect([douteux.parRun.map((r) => r.id), douteux.sansCompactage, douteux.nonMesures]).toEqual([['r3'], [], [{ id: 'r4', lot: null }]]);
+  });
+  it('un run fini avec --sans-integration et clos plus tard a la même fin pour inspect, les compactages, l\'escalade et corrections --until', () => {
+    const s = run('r1', 'L856', 51.6, { ...CLOS_PLUS_TARD, compactages: L856 });
+    expect(runDays([s])).toEqual(['2026-12-24']);
+    expect(compactagesDesRuns([s], windows)).toMatchObject({ current: null, previous: { runs: 1, mesures: 1, nombre: 3 } });
+    expect(escaladeDesRuns([s], windows)).toMatchObject({ current: null, previous: { runs: 1 } });
+    expect(runsBetween([s], '2026-12-25T00:00:00Z').map((r) => r.id)).toEqual(['r1']);
+    expect(runsBetween([{ ...s, etat: 'porte-rouge' }], '2026-12-25T00:00:00Z')).toEqual([]); // tout autre run clos finit à sa clôture
   });
   it('au plus dix runs au texte, le reste dans --json ; rien de mesuré se dit, aucun run ne dit rien', () => {
     const beaucoup = Array.from({ length: 12 }, (_, n) => run(`r${n}`, `L${n}`, 246, { compactages: { ...TICKET, ms: (n + 1) * 60_000 } }));

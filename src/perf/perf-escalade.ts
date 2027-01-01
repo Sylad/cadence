@@ -4,6 +4,7 @@
 import { toDay, type Day } from '../dates.js';
 import type { PerfResult, Windows } from './perf.js';
 import type { CompactagesFenetres } from './perf-compactage.js';
+import { finDuRun, type ProjectRun } from './perf-runs.js';
 
 /** Ce que la mesure lit d'un état de run (sous-ensemble de `Etat`, v2/src/run/run.ts). */
 interface EscaladeState {
@@ -11,6 +12,8 @@ interface EscaladeState {
   lot?: string;
   debut: string;
   fin?: string;
+  etat?: string;
+  etapes?: ProjectRun['etapes'];
   clos?: { date?: string };
   cout_usd?: number;
   modele?: string;
@@ -37,7 +40,7 @@ const escalade = (s: EscaladeState): boolean =>
   (s.passes ?? []).some((p) => p.modele === 'fable' && ESCALADE.test(p.raison ?? '')) || (s.modele === 'fable' && ESCALADE.test(s.modele_raison ?? ''));
 const cout = (s: EscaladeState) => (typeof s.cout_usd === 'number' && Number.isFinite(s.cout_usd) ? s.cout_usd : 0);
 const jour = (s: EscaladeState): Day | null => {
-  const t = Date.parse(s.fin ?? s.clos?.date ?? s.debut);
+  const t = Date.parse(finDuRun(s) ?? s.debut);
   return Number.isNaN(t) ? null : toDay(new Date(t));
 };
 

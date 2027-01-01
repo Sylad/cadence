@@ -2,7 +2,7 @@
 // les pertes classées par cause, la cause déjà vue un jour d'avant (récidive) et le lot du plan qui la traite, ou la commande `raf add` qui l'ouvrirait.
 // Base : l'agent inspecteur-travaux ; la source est l'état des runs (perf-runs.ts).
 import { toDay } from '../dates.js';
-import { finEcrite, sansSessionJouee, type ProjectRun } from '../perf/perf-runs.js';
+import { finDuRun, sansSessionJouee, type ProjectRun } from '../perf/perf-runs.js';
 import { court } from '../../scripts/pieces-run.mjs';
 import { compactagePerdu, direMesure, partCompactage } from '../../scripts/compactages-run.mjs';
 import { addParts, redGates, roundParts, sumParts, type RedGateParts } from './red-gate.js';
@@ -176,11 +176,9 @@ const RENDUS: Record<string, { cause: string; level: Level }> = {
 const causePerime = (s: ProjectRun) => (s.perime_au_lancement || s.interrompu_au_lancement
   ? 'environnement périmé au lancement (aucune session, 0 $)' : 'environnement périmé à la porte');
 
-/** La fin d'un run (instant), ou null : un run en cours, en attente, ou sans date de fin lisible n'est pas inspecté.
- * Un run fini sans intégration est clos après sa revue, parfois un autre jour : sa fin est celle qu'il a écrite, pas sa clôture. */
+/** La fin d'un run (instant), ou null : un run en cours, en attente, ou sans date de fin lisible n'est pas inspecté. */
 const endOf = (s: ProjectRun): number | null => {
-  const ecrite = s.etat === 'fini-sans-integration' ? finEcrite(s) : undefined;
-  const t = Date.parse(s.fin ?? ecrite ?? s.clos?.date ?? '');
+  const t = Date.parse(finDuRun(s) ?? '');
   return Number.isNaN(t) ? null : t;
 };
 /** Le jour (local, comme `raf`) où un run a fini. */

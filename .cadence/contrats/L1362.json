@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "Reprendre les 3 défaut(s) de classe « à suivre » de la revue /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1304.md",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-compactage-l1304.test.ts:151"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "title",
       "citation": "reprendre les 3 défaut(s) « à suivre » de sa relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-compactage-l1304.test.ts:151"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "Première revue, DÉFAUT 1",
       "citation": "le lead lance `cadence perf` pendant qu'un run tourne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-compactage-l1304.test.ts:151"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "Première revue, DÉFAUT 1",
       "citation": "ou après un run refusé au lancement",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-compactage-l1304.test.ts:151"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "Première revue, DÉFAUT 1",
       "citation": "même effet à src/inspect/inspect.ts:388 pour un run refusé au lancement",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-compactage-l1304.test.ts:112"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "Première revue, DÉFAUT 1, leçon",
       "citation": "jouer un run en cours et un run refusé au lancement, et vérifier que m ne compte que les runs mesurables",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-compactage-l1304.test.ts:151"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "Second avis Codex, DÉFAUT 1",
       "citation": "Le lead consulte `perf --json` pour deux runs, l’un mesuré à zéro et l’autre non mesuré, sans pouvoir identifier lequel.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-compactage-l1304.test.ts:164"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "Second avis Codex, DÉFAUT 1, leçon",
       "citation": "Permuter une mesure nulle et une mesure absente entre deux runs et vérifier que le JSON permet toujours de les distinguer.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-compactage-l1304.test.ts:164"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "Second avis Codex, DÉFAUT 2",
       "citation": "Le lead termine un run avec `--sans-integration`, puis consulte `inspect`, qui omet ses trois compactages et ses minutes perdues.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-compactage-l1304.test.ts:122"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "Second avis Codex, DÉFAUT 2, leçon",
       "citation": "Rejouer chaque nouvelle mesure de run avec le même état en `integre` puis en `fini-sans-integration` et comparer les résultats.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-compactage-l1304.test.ts:122"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "",
       "citation": "Chaque défaut avec son scénario comme test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-compactage-l1304.test.ts:112"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "",
       "citation": "rouge avant et vert après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "tenu, sans fichier qui le prouve : 8 tests vus rouges puis verts pour les trois défauts, 2 autres après la relecture"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "",
       "citation": "Le plus petit changement qui corrige",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "tenu, sans fichier qui le prouve : ajouts au JSON, `parRun` inchangé ; la fin partagée avec l'escalade et corrections --until vient de la relecture"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "",
       "citation": "ne touche pas aux mineurs",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "tenu, sans fichier qui le prouve : aucun mineur ancien repris"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "",
       "citation": "Tests ciblés seulement.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "écart : `npx vitest related` a été lancé une fois et a tiré 434 fichiers de test, presque toute la suite ; ensuite, seulement des fichiers nommés"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "",
       "citation": "ET la revue /home/sylvain_ladoire/projects/developpeur/.cadence/decisions/cadence-L1201.suite.md (lot L1356, un commit à son nom) : ses défauts « à suivre »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "la revue citée n'est pas sur cette machine (ni pièce jointe, ni .cadence/revues/) et rien de suivi par git ne donne ses défauts : rien d'inventé, voir DÉCISION-LEAD du dernier commit"
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "",
       "citation": "lot L1356, un commit à son nom",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "la revue citée n'est pas sur cette machine (ni pièce jointe, ni .cadence/revues/) et rien de suivi par git ne donne ses défauts : rien d'inventé, voir DÉCISION-LEAD du dernier commit"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "",
       "citation": "cadence-L1201.suite.md (lot L1356, un commit à son nom) : ses défauts « à suivre », mêmes règles",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "la revue citée n'est pas sur cette machine (ni pièce jointe, ni .cadence/revues/) et rien de suivi par git ne donne ses défauts : rien d'inventé, voir DÉCISION-LEAD du dernier commit"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "",
       "citation": "ET la revue /home/sylvain_ladoire/projects/developpeur/.cadence/decisions/cadence-L1329.suite.md (lot L1353, un commit à son nom) : ses défauts « à suivre »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "la revue citée n'est pas sur cette machine (ni pièce jointe, ni .cadence/revues/) et rien de suivi par git ne donne ses défauts : rien d'inventé, voir DÉCISION-LEAD du dernier commit"
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "",
       "citation": "lot L1353, un commit à son nom",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "la revue citée n'est pas sur cette machine (ni pièce jointe, ni .cadence/revues/) et rien de suivi par git ne donne ses défauts : rien d'inventé, voir DÉCISION-LEAD du dernier commit"
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "",
       "citation": "cadence-L1329.suite.md (lot L1353, un commit à son nom) : ses défauts « à suivre », mêmes règles",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "la revue citée n'est pas sur cette machine (ni pièce jointe, ni .cadence/revues/) et rien de suivi par git ne donne ses défauts : rien d'inventé, voir DÉCISION-LEAD du dernier commit"
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "",
       "citation": "ET la revue /home/sylvain_ladoire/projects/developpeur/.cadence/decisions/cadence-L1303.suite.md (lot L1303, déjà sur main) : ses défauts « à suivre »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "la revue citée n'est pas sur cette machine (ni pièce jointe, ni .cadence/revues/) et rien de suivi par git ne donne ses défauts : rien d'inventé, voir DÉCISION-LEAD du dernier commit"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "",
       "citation": "cadence-L1303.suite.md (lot L1303, déjà sur main) : ses défauts « à suivre », mêmes règles",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "la revue citée n'est pas sur cette machine (ni pièce jointe, ni .cadence/revues/) et rien de suivi par git ne donne ses défauts : rien d'inventé, voir DÉCISION-LEAD du dernier commit"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "lu dans .cadence/raf.yaml, notes comprises ; aucun fichier ne le prouve"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-compactage-l1304.test.ts:19"
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-compactage-l1304.test.ts:2"
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "",
       "citation": "la donnée de ce qui est montré doit se voir (une couche cochée est dessinée sur la carte, jamais une légende seule sur une carte vide)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne change aucun écran, aucune capture à prendre"
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne change aucun écran, aucune capture à prendre"
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "",
       "citation": "aucun état déduit d'un texte libre par motif : lire un champ fixe",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/perf/perf-compactage.ts:32"
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "",
       "citation": "sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-compactage-l1304.test.ts:77"
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : les commandes modifiées ne font que lire, elles n'écrivent aucun état"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot n'ajoute aucun message d'échec, de refus ou de remède"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "tenu, sans fichier qui le prouve : les trois revues absentes sont demandées au lead, pas devinées"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "écrit dans le message du dernier commit, pas dans un fichier"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne rend aucune preuve de durée"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne rend aucune preuve de durée"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne rend aucune preuve de durée"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne rend aucune preuve de durée"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne rend aucune preuve de durée"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "consigne de conduite, sans fichier qui la prouve : les tests rejoués l'ont été après un changement du code qu'ils lisent, sauf le fichier tombé sur un délai, rejoué seul"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "écart : `npx vitest related` a été lancé une fois et a tiré 434 fichiers de test, presque toute la suite ; ensuite, seulement des fichiers nommés"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "",
       "citation": "ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "tenu d'après le compte rendu de la relecture (fichiers nommés seulement), sans fichier qui le prouve"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "",
       "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "écart : `npx vitest related` a été lancé une fois et a tiré 434 fichiers de test, presque toute la suite ; ensuite, seulement des fichiers nommés"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun rouge de la porte de fin à comprendre"
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "",
       "citation": "si la demande est de MESURER la porte ou la suite, c'est accordé d'avance, trois passages et 25 min au plus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : la demande n'est pas de mesurer la porte ou la suite"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "",
       "citation": "jamais remis à un autre lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune mesure de la porte ou de la suite demandée"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "",
       "citation": "Leçons de nos derniers refus, à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "fait à la main sur le diff, puis par la relecture ; aucun fichier ne le prouve"
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "fait, sans fichier qui le prouve : la relecture a joué perf et inspect sur les états réels de la machine (19 mesurés sur 71 devient sur 68)"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/perf.md:106"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "",
       "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1462"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/perf/perf-runs.ts:224"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-compactage-l1304.test.ts:175"
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : les états sont lus une fois puis affichés, rien n'agit ensuite dessus"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot n'ajoute aucun message d'échec, de refus ou de remède"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "",
       "citation": "il ne doit ni accuser une cause voisine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot n'ajoute aucun message d'échec, de refus ou de remède"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "",
       "citation": "ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot n'ajoute aucun message d'échec, de refus ou de remède"
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "",
       "citation": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot n'ajoute aucun appariement de textes"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "",
       "citation": "des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot n'ajoute aucun appariement de textes"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot n'ajoute aucun message d'échec, de refus ou de remède"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot n'ajoute aucun message d'échec, de refus ou de remède"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "",
       "citation": "Pour toute clé de cache ou d'identité, chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune) et en faire un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot n'ajoute aucune clé de cache ou d'identité"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "",
       "citation": "Comparer chaque commande modifiée avant et après le lot avec la même entrée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "fait à la main, sans fichier qui le prouve : perf et inspect, texte et --json, joués avant et après sur le même dossier de 7 états ; seuls les écarts voulus"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "",
       "citation": "une option inconnue ou un cas auparavant refusé ne doit pas passer en silence",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune option ni aucun refus changé"
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "",
       "citation": "Tester chaque format documenté du champ lot (`projet:lot`, lot seul, `-`)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "partiel : lot seul (rendu `projet:lot`) et run sans lot sont testés (permutation --json) ; `-` et `projet:lot` ne sont pas joués, le lot ne change pas la lecture du champ"
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "",
       "citation": "vérifier qu’aucun nom de projet n’est inventé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-compactage-l1304.test.ts:164"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "",
       "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "faite par un sous-agent neuf general-purpose ; aucun fichier ne le prouve"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "tenu, sans fichier qui le prouve : il a reçu les chemins de la demande et du diff, sans résumé"
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "fait d'après son compte rendu, sans fichier qui le prouve"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "tenu : 4 défauts, chacun avec sa commande et sa sortie ; aucun fichier ne le prouve"
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-compactage-l1304.test.ts:175"
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": "",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "deux défauts de comportement ont un test vu rouge puis vert ; les deux autres (une phrase de carte.md, une ligne de code trop longue) n'ont pas de test"
+      }
     },
     {
       "n": 72,
@@ -649,7 +862,10 @@
       "ou": "",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "tenu, sans fichier qui le prouve : aucun mineur ancien repris hors de ce que la relecture a montré"
+      }
     },
     {
       "n": 73,
@@ -658,7 +874,10 @@
       "ou": "",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "tenu, sans fichier qui le prouve : une seule relecture lancée"
+      }
     },
     {
       "n": 74,
@@ -667,7 +886,10 @@
       "ou": "",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "écrit dans le message du dernier commit, pas dans un fichier"
+      }
     }
   ],
   "alertes": [

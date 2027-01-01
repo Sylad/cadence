@@ -43,6 +43,8 @@ interface RunState {
   /** Refusé au lancement : npm ci interrompu (L1061), connexion de Claude Code perdue (L922) — aucune session lancée, ni worktree ni branche. */
   interrompu_au_lancement?: boolean;
   connexion_au_lancement?: boolean;
+  /** Vrai pendant la vérification du lancement ; resté dans l'état, le processus y a été tué, avant toute session (L1061). */
+  lancement?: boolean;
   /** `abandon` : la raison d'un run clos sans avoir fini (`--clore --abandon`, L1188). */
   clos?: { date?: string; abandon?: string };
   /** Le mode de l'aiguillage, les pièces à lire en entier (chemins absolus) et leur taille en octets au lancement (L1276 ; absente d'un état plus ancien,
@@ -150,14 +152,14 @@ export function readRunStates(parent: string, projects: string[]): ProjectRun[] 
 
 /**
  * Les runs bornés de `cadence corrections` : `until` garde les runs commencés et finis jusque-là, pour une mesure que ni les runs suivants ni un run
- * en cours ne changent — un run clos (`--clore`, sans `fin`) finit à sa clôture, comme pour `cadence inspect` ; sans fin ni clôture lisible, il est écarté
+ * en cours ne changent — un run clos (`--clore`, sans `fin`) finit à sa clôture, ou à sa fin écrite s'il a fini sans intégration (`finDuRun`, comme pour `cadence inspect`) ; sans fin ni clôture lisible, il est écarté
  * sous `until` ; `since` garde les runs commencés strictement après.
  */
 export function runsBetween(states: ProjectRun[], until?: string, since?: string): ProjectRun[] {
   const limit = until === undefined ? Infinity : Date.parse(until);
   const from = since === undefined ? -Infinity : Date.parse(since);
   return states.filter((s) => Date.parse(s.debut) > from
-    && (until === undefined || (Date.parse(s.debut) <= limit && Date.parse(s.fin ?? s.clos?.date ?? '') <= limit)));
+    && (until === undefined || (Date.parse(s.debut) <= limit && Date.parse(finDuRun(s) ?? '') <= limit)));
 }
 
 /** Un journal de lot fait par `cadence run` (`runJournals`) : il ne porte ni budget, ni précheck, ni escalade, ni tests instables, ni décision de revue. */
@@ -190,7 +192,7 @@ export interface LastRun {
 }
 
 /** L1231 : l'heure de fin qu'un état de run écrit lui-même (sa dernière étape « fin »), ou undefined. */
-export function finEcrite(s: RunState): string | undefined {
+export function finEcrite(s: Pick<RunState, 'etapes'>): string | undefined {
   const e = Array.isArray(s.etapes) ? s.etapes.filter((x) => x?.nom === 'fin').at(-1) : undefined;
   return typeof e?.depuis === 'string' && !Number.isNaN(Date.parse(e.depuis)) ? e.depuis : undefined;
 }
@@ -214,6 +216,13 @@ export function lastRunByLot(repo: string): Map<string, LastRun> {
 /** Un run refusé au lancement, lu dans les champs de son état : aucune session jouée, rien à relire ni à mesurer. */
 export const sansSessionJouee = (s: Partial<RunState>): boolean =>
   !!s.perime_au_lancement || !!s.interrompu_au_lancement || !!s.connexion_au_lancement || !!s.plafond?.au_lancement;
+
+/**
+ * La fin d'un run, la même pour `inspect`, `perf` et `corrections --until` : `fin`, sinon sa clôture. Un run fini sans intégration est clos après
+ * sa revue, parfois un autre jour : sa fin est celle qu'il a écrite, pas sa clôture.
+ */
+export const finDuRun = (s: Partial<Pick<RunState, 'etat' | 'fin' | 'etapes' | 'clos'>>): string | undefined =>
+  s.fin ?? (s.etat === 'fini-sans-integration' ? finEcrite(s) : undefined) ?? s.clos?.date;
 
 /** Ce que `lastRunByLot` garde d'un état de run. */
 function dernierRun(s: RunState): LastRun & { debut: string } {

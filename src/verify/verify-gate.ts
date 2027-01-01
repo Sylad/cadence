@@ -29,7 +29,7 @@ import type { MachineDePorte } from '../lead/lancement.js';
 import { tryRemote } from './verify-gate-remote.js';
 import { GATE_TIMEOUT_MS, type Ran } from '../porte/remote-gate.js';
 import { ignorerPerime, lignesPerime, remettreANiveau } from '../../scripts/environnement-porte.mjs';
-import { codeDeLaPorte, ligneSansOutil, preparerCopie, type Preparation } from '../../scripts/preparation-copie.mjs'; // L1377 : porte.gate.install dans la copie jetable
+import { codeDeSortieJuge, ligneSansOutil, preparerCopie, type Preparation } from '../../scripts/preparation-copie.mjs'; // L1377 : porte.gate.install dans la copie jetable
 import { envSansAgent } from '../../scripts/rouges-porte.mjs';
 import { referenceParDefaut } from '../../scripts/verrou-lot.mjs'; // L963 : la référence des verrous changés par le lot
 import { lignePlafondAtteint, ligneRepli, plafondAtteint, sousPlafond, type Sonde } from '../../scripts/plafond-memoire.mjs'; // run.memoryMax, chaque commande dans un scope systemd plafonné
@@ -562,7 +562,7 @@ function direInstables(out: (line: string) => void, unstable: string[], depasse:
 }
 
 /** Le code à juger de chaque commande d'une étape : un par partie, ou le seul. */
-const codesDe = (r: Awaited<ReturnType<typeof runGate>>): number[] => (r.parts ?? [r]).map((p) => codeDeLaPorte(p.code, p.output)!);
+const codesDe = (r: Awaited<ReturnType<typeof runGate>>): number[] => (r.parts ?? [r]).map((p) => codeDeSortieJuge(p.code, p.output)!);
 
 /** Le code et la dernière ligne d'une porte à `red` étapes rouges ; `codes` et `sorties` : ceux des commandes de ces étapes. */
 function verdictDesEtapes(red: number, total: number, codes: number[], o: { short: string; relire: GateCtx['relire']; preparation?: Preparation; sorties: string[] }): { code: number; summary: string } {

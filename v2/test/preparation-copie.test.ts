@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { executerRun, repondreRun, type Etat } from '../src/run/run.js';
-import { codeDeLaPorte, excuserSansOutil, ligneSansOutil, preparerCopie, preparerRun, remettreDependances, sansOutil } from '../../scripts/preparation-copie.mjs';
+import { codeDeSortieJuge, excuserSansOutil, ligneSansOutil, preparerCopie, preparerRun, remettreDependances, sansOutil } from '../../scripts/preparation-copie.mjs';
 import { MARQUE } from '../../scripts/verrou-lot.mjs';
 import { attendre, commite, depot, fauxClaude, git, vivant } from './run-outils.js';
 
@@ -439,7 +439,7 @@ describe('sansOutil : les codes de sortie seuls', () => {
     ['le bilan cité par la sortie d\'une suite, avant le vrai', 1, `${BILAN(4, 4)}porte-tests (test) : ÉCHEC — 4 suite(s) rouge(s) sur 9 (1 s) : scripts\n`, 1],
     ['sans bilan', 1, 'AssertionError: 2 suite(s) en code 127\n', 1],
     ['un délai dépassé reste un délai', 124, BILAN(4, 4), 124],
-  ])('une commande sortie en %#, %s : code jugé', (_, code, sortie, juge) => expect(codeDeLaPorte(code, sortie)).toBe(juge));
+  ])('une commande sortie en %#, %s : code jugé', (_, code, sortie, juge) => expect(codeDeSortieJuge(code, sortie)).toBe(juge));
 });
 
 // Second avis de la relecture : chaque verify --gate et chaque run écartaient les dépendances puis réinstallaient tout, même une commande qui ne refait

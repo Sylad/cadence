@@ -32,7 +32,7 @@ export const sansOutil = (codes) => codes.some((c) => c === INTROUVABLE) && code
 const BILAN = /^(.+) : ÉCHEC — (\d+) suite\(s\) rouge\(s\)/;
 /** Le code à juger d'une commande de la porte : 127 aussi quand, sortie en 1, son dernier bilan « <nom> : ÉCHEC — N suite(s) rouge(s) » suit la ligne
  * « <nom> : N suite(s) en code 127 » du même N : toutes ses suites rouges le sont faute d'outil. */
-export function codeDeLaPorte(code, sortie) {
+export function codeDeSortieJuge(code, sortie) {
   if (code !== 1) return code;
   const lignes = sortie.split('\n'), i = lignes.findLastIndex((l) => BILAN.test(l));
   if (i < 1) return code;

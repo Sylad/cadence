@@ -1,5 +1,4 @@
 # Connaissances du projet
-- `nomsDuRun().entier` contient toutes les sous-tâches sœurs, même quand le run vise une seule sous-tâche. (L1342, 2026-12-31)
 - `garderLiensVivants` renvoie aussi les cibles optionnelles que `ecartsLockfile` écarte après un `npm ci` réussi. (L1355, 2026-12-31)
 - Au premier service, `checkLotsDone` examine uniquement le commit demandé, même si plusieurs commits du lot le précèdent. (L1358, 2026-12-31)
 - `readRunStates` date la fin d’un run non clos par la dernière modification du fichier d’état, même si celui-ci contient déjà `fin`. (L1304, 2026-12-31)
@@ -42,3 +41,4 @@
 - Le second avis préfixe ses identifiants par `avis2-` avant leur rapprochement avec ceux du premier avis. (L1133, 2027-01-01)
 - main avait déjà corrigé le saut intégral de copies-tenues dans ddb7e028d, sans ajouter fichiers-joues-l1003 à la porte rapide. (L1393, 2027-01-01)
 - Vitest lit le `bail` de chaque projet dans ses workers. Le régler uniquement à la racine ne suffit pas. (L1395, 2027-01-01)
+- `cadence salle --etat` exporte seulement les événements des dernières 24 h, même quand les runs arrêtés restent visibles 72 h. (L1347, 2027-01-01)

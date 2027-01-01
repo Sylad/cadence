@@ -1,6 +1,4 @@
 # Connaissances du projet
-- Le moteur conserve les refus par clé projet:lot, sans chemin absolu du dépôt, contrairement aux lancements. (L1303, 2026-12-31)
-- `runGate` joue toutes les parties séquentiellement, chacune avec son propre délai, même après une partie rouge. (L1331, 2026-12-31)
 - la note SARIF `ruleId` de `.cadence/connaissances.md` (L1330) est périmée depuis b8bf64358 ; seul le compte affiché (`scripts/analyse.mjs:266`) prend encore `total` et `lignes` pour des mesures. (L1330, 2026-12-31)
 - Le dossier du dernier passage est commun à toutes les clés historiques du moteur, même après un changement de racine. (L1303, 2026-12-31)
 - `motsSignes` supprime tous les astérisques, y compris les jokers Git entre guillemets. (L1334, 2026-12-31)
@@ -42,3 +40,4 @@
 - Le run 52754249040 indique une tentative 2 pour les deux jobs, mais Node 22 a démarré 41 minutes avant la relance de Node 24. (L1368, 2027-01-01)
 - le veilleur vérifie seulement les 256 octets précédant sa position de lecture. Une réécriture conservant ce suffixe peut laisser le dernier outil périmé. (L1274, 2027-01-01)
 - `src/salle/salle-tranche.ts` ne tient un run pour réglé que si son lot est `done` ou `dropped`, or un lot récurrent repasse à `todo` dès `raf done`. (L1290, 2027-01-01)
+- `test/mise-en-service-annulation-l1361.test.ts:212` fige dans `docs/fonctionnement.md` la suite « not `done`, unless every commit of that lot is reverted under the sha » ; toute précision se met après. (L1290, 2027-01-01)

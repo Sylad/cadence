@@ -9491,6 +9491,14 @@ lots:
     created: 2027-01-01
     notes:
       - { date: 2027-01-01, text: "défauts, scénarios et preuves rejouables : /home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1265.md" }
+  - id: L1389
+    title: "Mise en service : le ménage n'efface plus la version de cadence qu'un run vivant a chargée"
+    status: todo
+    estimate: 0.3
+    created: 2027-01-01
+    notes:
+      - { date: 2027-01-01, text: "Vécu 01-01 14 h 07 (L1385, run de 54 min perdu, 7,36 $) : ENOENT releases/c85c1b6f4a99/v2/briefs/bras-A.md. Cause : run lancé par le lien « service » ; copiesUtilisees (scripts/mise-en-service.mjs) résout ce lien au moment du ménage et trouve la copie neuve, pas celle que le run a chargée. Rejoué : avant bascule [vieille], après bascule [neuve] pour le même processus." }
+      - { date: 2027-01-01, text: "Critères : 1. un run vivant lancé par le lien protège la copie qu'il a chargée, après n'importe quel nombre de mises en service. 2. Test avec un vrai processus et une vraie bascule de lien, rouge sur le code d'avant. 3. Protection finie dès que le run est mort, y compris tué. 4. Run en pause sur question, repris après mise en service : repart ou dit clairement pourquoi non. 5. Vaut pour toute commande longue de cadence (verify --gate, moteur). Hors périmètre : nombre de copies gardées. Garde provisoire hors dépôt, à retirer ensuite : tenir() dans service-cadence.sh (Big-Blue seulement)." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

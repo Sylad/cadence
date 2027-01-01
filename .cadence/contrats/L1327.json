@@ -1,0 +1,1223 @@
+{
+  "lot": "L1327",
+  "consigne": "Avant de finir, écris pour CHAQUE point son champ \"rendu\" dans .cadence/contrats/L1327.json, puis commite ce fichier :\n- fait : {\"fait\": true, \"preuve\": \"chemin/du/fichier:ligne\"} — un fichier commité qui le prouve (un test de préférence), la ligne est facultative ;\n- non fait : {\"fait\": false, \"raison\": \"pourquoi\"}.\nNe change ni \"demande\", ni \"n\", ni \"texte\", ni \"source\", ni \"ou\", ni \"citation\", ne retire aucun point. Un point sans rendu valable rend le run « contrat incomplet » : ni intégré, ni fini.",
+  "demande": "La branche mini-blue/L1327 n'est pas sur cette machine : son travail est joint en patch tmp/patchs/cadence-L1327.patch, sans ses images — l'appliquer d'abord (git am --3way), puis : Lot L1327 : Deux défauts de qualité à corriger : revue conforme (/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1327.md) et tests verts ; refusé à l entrée par le cliquet de qualité pour deux vraies causes, et elles seules : scripts/options-run.mjs, une fonction de complexité 17 (la découper) ; src/session-claude/launch.ts, une expression régulière super-linéaire (sonarjs/super-linear-regex). Reprendre la branche mini-blue/L1327, la reporter sur main, corriger ces deux points sans changer le comportement, prouver par « node scripts/qualite.mjs --contre main » et les tests ciblés. Les longueurs de ligne signalées ne refusent rien : ne pas y toucher. (lire en entier le lot au plan, ses notes et précisions comprises) Fiche du lot : /home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1327.md, jointe en pièce : ses critères numérotés sont ceux de l'acceptation, ses voisins sont à traiter ou à laisser avec la raison, la recommandation de chacune de ses questions vaut décision du lead. Avant de rendre : (1) les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI), citée dans le test ; (1 bis) Capture de preuve d'un écran : la donnée de ce qui est montré doit se voir (une couche cochée est dessinée sur la carte, jamais une légende seule sur une carte vide) ; si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier ; (2) aucun état déduit d'un texte libre par motif : lire un champ fixe, sinon dire inconnu ; (3) relire l'état juste avant d'écrire ; (4) jouer la commande que chaque message conseille ; (5) s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas : finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> » ; (6) une preuve de durée tient en 3 tirages avant et 3 après, une seule version de node, sans charge fabriquée et en 15 min au plus au total : la machine est partagée, écris la charge à côté du chiffre ; un test déjà vert dont le code n'a pas changé ne se rejoue pas ; (7) la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture : la porte de fin la joue une fois, et te rend ses rouges ; pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent, et une suite entière seulement pour comprendre un rouge de la porte ; EXCEPTION : si la demande est de MESURER la porte ou la suite, c'est accordé d'avance, trois passages et 25 min au plus, jamais remis à un autre lot. Leçons de nos derniers refus, à contrôler une par une sur ton diff : (a) Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre ; (b) Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé et corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml) ; (c) Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant) et traiter tous les sites dans le même lot ; (d) Quand une valeur est lue avant d'agir (plan, tour, verdict, réglage), tester le cas où la source change entre la lecture et l'usage ; (e) Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée : il ne doit ni accuser une cause voisine ni se contredire ; (f) Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations et des formes voisines réelles, y compris en code en ligne ; (g) Pour toute clé de cache ou d'identité, chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune) et en faire un test ; (h) Tester chaque format documenté du champ lot (`projet:lot`, lot seul, `-`) et vérifier qu’aucun nom de projet n’est inventé ; (i) Pour chaque règle jugée par un test, nommer quand ce test tourne (porte, report du moteur, CI) et vérifier qu'il tourne avant l'arrivée sur main ; (j) Lister changelog.d/ au sha rendu et y trouver le fragment <lot>.md exigé par CLAUDE.md (L679) avant de rendre, même pour un lot qui ne touche que les tests. Puis, une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose) avec la demande du lot et le diff à lire lui-même, sans ton résumé ; il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un) et rend chaque défaut avec une commande qui le montre. Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand, avec un test vu rouge puis vert (en correction de revue, les mineurs anciens restent laissés) ; une seule relecture. Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) ».",
+  "points": [
+    {
+      "n": 1,
+      "texte": "Appliquer d'abord le patch joint cadence-L1327.patch, qui porte le travail de la branche absente de la machine.",
+      "source": "demande",
+      "ou": "",
+      "citation": "l'appliquer d'abord (git am --3way)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 2,
+      "texte": "Découper la fonction de complexité 17 de scripts/options-run.mjs.",
+      "source": "demande",
+      "ou": "",
+      "citation": "scripts/options-run.mjs, une fonction de complexité 17 (la découper)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 3,
+      "texte": "Corriger l'expression régulière super-linéaire de src/session-claude/launch.ts (sonarjs/super-linear-regex).",
+      "source": "demande",
+      "ou": "",
+      "citation": "src/session-claude/launch.ts, une expression régulière super-linéaire (sonarjs/super-linear-regex)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 4,
+      "texte": "Ne corriger que ces deux causes de refus du cliquet de qualité.",
+      "source": "demande",
+      "ou": "",
+      "citation": "pour deux vraies causes, et elles seules",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 5,
+      "texte": "Reprendre la branche mini-blue/L1327.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Reprendre la branche mini-blue/L1327",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 6,
+      "texte": "Reporter la branche sur main.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la reporter sur main",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 7,
+      "texte": "Les deux corrections ne changent pas le comportement.",
+      "source": "demande",
+      "ou": "",
+      "citation": "sans changer le comportement",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 8,
+      "texte": "Prouver la correction par « node scripts/qualite.mjs --contre main ».",
+      "source": "demande",
+      "ou": "",
+      "citation": "prouver par « node scripts/qualite.mjs --contre main »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 9,
+      "texte": "Prouver la correction par les tests ciblés.",
+      "source": "demande",
+      "ou": "",
+      "citation": "et les tests ciblés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 10,
+      "texte": "Ne pas toucher aux longueurs de ligne signalées.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Les longueurs de ligne signalées ne refusent rien : ne pas y toucher",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 11,
+      "texte": "Lire en entier le lot au plan, ses notes et précisions comprises.",
+      "source": "demande",
+      "ou": "",
+      "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 12,
+      "texte": "Les critères numérotés de la fiche du lot sont ceux de l'acceptation.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ses critères numérotés sont ceux de l'acceptation",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 13,
+      "texte": "Traiter chaque voisin de la fiche, ou le laisser en donnant la raison.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ses voisins sont à traiter ou à laisser avec la raison",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 14,
+      "texte": "Suivre la recommandation de chaque question de la fiche comme une décision du lead.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la recommandation de chacune de ses questions vaut décision du lead",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 15,
+      "texte": "Les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI).",
+      "source": "demande",
+      "ou": "",
+      "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 16,
+      "texte": "La vraie source des données est citée dans le test.",
+      "source": "demande",
+      "ou": "",
+      "citation": "citée dans le test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 17,
+      "texte": "Sur une capture de preuve d'un écran, la donnée de ce qui est montré se voit, jamais une légende seule sur une carte vide.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la donnée de ce qui est montré doit se voir",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 18,
+      "texte": "Si la sonde ne sert pas la donnée à montrer, la servir depuis un vrai fichier.",
+      "source": "demande",
+      "ou": "",
+      "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 19,
+      "texte": "Ne déduire aucun état d'un texte libre par motif.",
+      "source": "demande",
+      "ou": "",
+      "citation": "aucun état déduit d'un texte libre par motif",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 20,
+      "texte": "Lire un état dans un champ fixe, sinon dire inconnu.",
+      "source": "demande",
+      "ou": "",
+      "citation": "lire un champ fixe, sinon dire inconnu",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 21,
+      "texte": "Relire l'état juste avant d'écrire.",
+      "source": "demande",
+      "ou": "",
+      "citation": "relire l'état juste avant d'écrire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 22,
+      "texte": "Jouer la commande que chaque message conseille.",
+      "source": "demande",
+      "ou": "",
+      "citation": "jouer la commande que chaque message conseille",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 23,
+      "texte": "Ne pas contourner une décision manquante du lead (plafond, choix non écrit, accord).",
+      "source": "demande",
+      "ou": "",
+      "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 24,
+      "texte": "Si une décision du lead manque, finir le message du dernier commit par une ligne « DÉCISION-LEAD : » avec la question et la recommandation.",
+      "source": "demande",
+      "ou": "",
+      "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 25,
+      "texte": "Une preuve de durée tient en 3 tirages avant et 3 après.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 26,
+      "texte": "Une preuve de durée utilise une seule version de node.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une seule version de node",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 27,
+      "texte": "Une preuve de durée se fait sans charge fabriquée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "sans charge fabriquée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 28,
+      "texte": "Une preuve de durée prend 15 minutes au plus au total.",
+      "source": "demande",
+      "ou": "",
+      "citation": "en 15 min au plus au total",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 29,
+      "texte": "Écrire la charge de la machine à côté du chiffre de durée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "écris la charge à côté du chiffre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 30,
+      "texte": "Ne pas rejouer un test déjà vert dont le code n'a pas changé.",
+      "source": "demande",
+      "ou": "",
+      "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 31,
+      "texte": "Ne pas jouer la suite entière du projet dans la session, ni par la relecture.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 32,
+      "texte": "Pendant le lot, ne jouer que les tests des fichiers touchés et de ceux qui les importent.",
+      "source": "demande",
+      "ou": "",
+      "citation": "seulement les tests des fichiers touchés et de ceux qui les importent",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 33,
+      "texte": "Ne jouer une suite entière que pour comprendre un rouge de la porte.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une suite entière seulement pour comprendre un rouge de la porte",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 34,
+      "texte": "Si la demande est de mesurer la porte ou la suite, s'en tenir à trois passages et 25 minutes au plus.",
+      "source": "demande",
+      "ou": "",
+      "citation": "trois passages et 25 min au plus",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 35,
+      "texte": "Une mesure demandée de la porte ou de la suite n'est jamais remise à un autre lot.",
+      "source": "demande",
+      "ou": "",
+      "citation": "jamais remis à un autre lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 36,
+      "texte": "Contrôler une par une sur le diff les leçons des derniers refus.",
+      "source": "demande",
+      "ou": "",
+      "citation": "à contrôler une par une sur ton diff",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 37,
+      "texte": "Essayer le code sur la vraie entrée, pas sur un détail inventé, avant de rendre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 38,
+      "texte": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 39,
+      "texte": "Corriger toute phrase de documentation devenue fausse avant de rendre (règle docs.sync de cadence.yaml).",
+      "source": "demande",
+      "ou": "",
+      "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 40,
+      "texte": "Avant de modifier une fonction, chercher par grep ses appelants, ses doublons et les chemins voisins.",
+      "source": "demande",
+      "ou": "",
+      "citation": "grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 41,
+      "texte": "Traiter tous les sites trouvés dans le même lot.",
+      "source": "demande",
+      "ou": "",
+      "citation": "traiter tous les sites dans le même lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 42,
+      "texte": "Quand une valeur est lue avant d'agir, tester le cas où la source change entre la lecture et l'usage.",
+      "source": "demande",
+      "ou": "",
+      "citation": "tester le cas où la source change entre la lecture et l'usage",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 43,
+      "texte": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 44,
+      "texte": "Un message d'échec n'accuse pas une cause voisine.",
+      "source": "demande",
+      "ou": "",
+      "citation": "il ne doit ni accuser une cause voisine",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 45,
+      "texte": "Un message d'échec ne se contredit pas.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ni se contredire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 46,
+      "texte": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations.",
+      "source": "demande",
+      "ou": "",
+      "citation": "jouer deux reformulations",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 47,
+      "texte": "Pour tout appariement de textes, jouer des formes voisines réelles, y compris en code en ligne.",
+      "source": "demande",
+      "ou": "",
+      "citation": "des formes voisines réelles, y compris en code en ligne",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 48,
+      "texte": "Pour toute clé de cache ou d'identité, chercher deux entrées distinctes qui donnent la même clé et en faire un test.",
+      "source": "demande",
+      "ou": "",
+      "citation": "chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune) et en faire un test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 49,
+      "texte": "Tester chaque format documenté du champ lot : `projet:lot`, lot seul, `-`.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Tester chaque format documenté du champ lot (`projet:lot`, lot seul, `-`)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 50,
+      "texte": "Vérifier qu'aucun nom de projet n'est inventé.",
+      "source": "demande",
+      "ou": "",
+      "citation": "aucun nom de projet n’est inventé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 51,
+      "texte": "Pour chaque règle jugée par un test, nommer quand ce test tourne (porte, report du moteur, CI).",
+      "source": "demande",
+      "ou": "",
+      "citation": "nommer quand ce test tourne (porte, report du moteur, CI)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 52,
+      "texte": "Vérifier que ce test tourne avant l'arrivée sur main.",
+      "source": "demande",
+      "ou": "",
+      "citation": "vérifier qu'il tourne avant l'arrivée sur main",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 53,
+      "texte": "Avant de rendre, lister changelog.d/ au sha rendu et y trouver le fragment du lot exigé par CLAUDE.md, même pour un lot qui ne touche que les tests.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Lister changelog.d/ au sha rendu et y trouver le fragment <lot>.md exigé par CLAUDE.md (L679) avant de rendre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 54,
+      "texte": "Une fois les tests verts et avant de rendre, lancer une relecture par un sous-agent neuf (outil Agent, general-purpose).",
+      "source": "demande",
+      "ou": "",
+      "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 55,
+      "texte": "Donner au sous-agent la demande du lot et le diff à lire lui-même, sans résumé.",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 56,
+      "texte": "Le sous-agent cherche ce qui casse, en contrôlant les points de la demande et chaque critère du lot un par un.",
+      "source": "demande",
+      "ou": "",
+      "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 57,
+      "texte": "Le sous-agent rend chaque défaut avec une commande qui le montre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "rend chaque défaut avec une commande qui le montre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 58,
+      "texte": "Corriger tout défaut montré dans ce que ce run a écrit, petit ou grand.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 59,
+      "texte": "Chaque correction de défaut a un test vu rouge puis vert.",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec un test vu rouge puis vert",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 60,
+      "texte": "En correction de revue, laisser les défauts mineurs anciens.",
+      "source": "demande",
+      "ou": "",
+      "citation": "en correction de revue, les mineurs anciens restent laissés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 61,
+      "texte": "Faire une seule relecture.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une seule relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 62,
+      "texte": "Écrire dans le dernier commit la ligne « RELECTURE : » avec le nombre de défauts trouvés et corrigés.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 63,
+      "texte": "Une spec d'écran est prête quand une autre session peut la coder sans poser de question.",
+      "source": "plan",
+      "ou": "title",
+      "citation": "une spec d'écran est prête quand une autre session peut la coder",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 64,
+      "texte": "Une spec d'écran prête comprend une maquette et une fiche (comportement, règles de gestion).",
+      "source": "plan",
+      "ou": "title",
+      "citation": "maquette + fiche (comportement, règles de gestion)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 65,
+      "texte": "La maquette et la fiche sont relues par les experts UX et métier du projet.",
+      "source": "plan",
+      "ou": "title",
+      "citation": "relues par les experts UX et métier du projet",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 66,
+      "texte": "Après la relecture des experts, la maquette et la fiche sont lues à l'aveugle.",
+      "source": "plan",
+      "ou": "title",
+      "citation": "puis lues à l'aveugle",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 67,
+      "texte": "cadence run refuse un lot visible sans spec prête.",
+      "source": "plan",
+      "ou": "title",
+      "citation": "run refuse un lot visible sans spec prête",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 68,
+      "texte": "Aucun lot visible n'est codé tant que sa spec n'est pas prête.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "BUT",
+      "citation": "aucun lot visible n'est codé tant que sa spec n'est pas prête",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 69,
+      "texte": "Une spec prête est une maquette et une fiche que quelqu'un n'ayant pas suivi la conversation peut coder sans rien deviner.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "BUT",
+      "citation": "maquette + fiche que quelqu'un qui n'a pas suivi la conversation peut coder sans rien deviner",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 70,
+      "texte": "Les specs d'IHM sont vues par des skills, mémoires ou agents experts UI, UX et métier.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "DEMANDE",
+      "citation": "les specs concernant les ihm soient vu par des skills/memoire/agens expert ui/ux/métier",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 71,
+      "texte": "Les specs sont assez détaillées pour être reprises dans un lot plus tard, dans une autre session.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "DEMANDE",
+      "citation": "suffisament détaillées pour pouvoir etre reprise dans un lot plus tard dans une autre session",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 72,
+      "texte": "La rédaction des specs, faite par l'IA pour l'IA, est optimisée pour ne pas laisser de doute.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "DEMANDE",
+      "citation": "rédigé par l'IA pour l'IA, optimise la rédaction des spec pour ne pas douter",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 73,
+      "texte": "Réutiliser sans les doubler `templates/fiche.yaml` et `cadence spec check`.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "EXISTANT À RÉUTILISER",
+      "citation": "EXISTANT À RÉUTILISER, ne pas le doubler : `templates/fiche.yaml` et `cadence spec check`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 74,
+      "texte": "Réutiliser l'agent `ux-reviewer` en mode maquette.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "EXISTANT À RÉUTILISER",
+      "citation": "agent `ux-reviewer` en mode maquette",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 75,
+      "texte": "Réutiliser la garde L875 de `v2/src/run/lot-visible.ts` (maquette validée par l'humain).",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "EXISTANT À RÉUTILISER",
+      "citation": "garde L875 de `v2/src/run/lot-visible.ts`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 76,
+      "texte": "Réutiliser la section Spec step de `docs/spec.md`.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "EXISTANT À RÉUTILISER",
+      "citation": "`docs/spec.md` § Spec step",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 77,
+      "texte": "Pour un écran, `cadence spec check` exige `interactions` : geste → effet → retour visible.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 1",
+      "citation": "`interactions` (geste → effet → retour visible",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 78,
+      "texte": "Les `interactions` couvrent la souris, le clavier et le tactile.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 1",
+      "citation": "souris, clavier et tactile",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 79,
+      "texte": "Pour un écran, `cadence spec check` exige `donnees`, avec par champ affiché la source exacte, l'unité, le format et la valeur absente.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 1",
+      "citation": "`donnees` (par champ affiché : source exacte, unité, format, valeur absente)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 80,
+      "texte": "Pour un écran, `cadence spec check` exige `etats_donnees` : périmée, panne, partielle, changement de jour.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 1",
+      "citation": "`etats_donnees` (périmée, panne, partielle, changement de jour)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 81,
+      "texte": "Pour un écran, `cadence spec check` exige `hors_perimetre`.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 1",
+      "citation": "et `hors_perimetre`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 82,
+      "texte": "« sans objet » accompagné de sa raison est accepté.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 1",
+      "citation": "« sans objet » avec sa raison est accepté",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 83,
+      "texte": "Une clé absente n'est pas acceptée.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 1",
+      "citation": "une clé absente ne l'est pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 84,
+      "texte": "Une fiche existante sans ces clés donne un avertissement, pas un refus.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 1",
+      "citation": "Une fiche existante sans ces clés donne un avertissement, pas un refus",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 85,
+      "texte": "`cadence spec check` refuse les formulations douteuses « etc. », « si besoin », « adapté », « approprié », « à voir », « TODO ».",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 2",
+      "citation": "Formulations douteuses refusées par `cadence spec check`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 86,
+      "texte": "`cadence spec check` refuse « par exemple » dans un énoncé de règle.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 2",
+      "citation": "« par exemple » dans un énoncé de règle",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 87,
+      "texte": "Le refus d'une formulation douteuse nomme la ligne.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 2",
+      "citation": "ligne nommée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 88,
+      "texte": "La liste des formulations douteuses est dans un seul endroit.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 2",
+      "citation": "Liste dans un seul endroit",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 89,
+      "texte": "La liste des formulations douteuses est surchargeable dans `cadence.yaml`.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 2",
+      "citation": "surchargeable dans `cadence.yaml`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 90,
+      "texte": "La liste des formulations douteuses couvre le français et l'anglais.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 2",
+      "citation": "français et anglais",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 91,
+      "texte": "Les relecteurs sont déclarés par projet, jamais écrits dans le code.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 3",
+      "citation": "Relecteurs déclarés par projet, jamais écrits dans le code",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 92,
+      "texte": "La clé `spec.relecteurs` de `cadence.yaml` est une liste de { role: ux | metier, agent ou skill, quand: mots ou chemins }.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 3",
+      "citation": "clé `spec.relecteurs` de `cadence.yaml` = liste de { role: ux | metier, agent ou skill, quand: mots ou chemins }",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 93,
+      "texte": "Sans la clé `spec.relecteurs`, `ux-reviewer` est le seul relecteur.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 3",
+      "citation": "Sans la clé : `ux-reviewer` seul",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 94,
+      "texte": "Sans la clé, la sortie dit « aucun relecteur métier déclaré ».",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 3",
+      "citation": "la sortie dit « aucun relecteur métier déclaré »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 95,
+      "texte": "Une clé `spec.relecteurs` mal formée donne une erreur nommée.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 3",
+      "citation": "Clé mal formée : erreur nommée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 96,
+      "texte": "La lecture à l'aveugle est faite par une session neuve qui ne reçoit que la maquette et la fiche, ni la demande, ni la conversation, ni les avis.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 4",
+      "citation": "une session neuve ne reçoit QUE la maquette et la fiche (ni la demande, ni la conversation, ni les avis)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 97,
+      "texte": "Le lecteur à l'aveugle rend en JSON la liste des questions qu'il devrait poser pour coder.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 4",
+      "citation": "rend en JSON la liste des questions qu'elle devrait poser pour coder",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 98,
+      "texte": "Chaque question indique le champ ou la règle visés.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 4",
+      "citation": "chacune avec le champ ou la règle visés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 99,
+      "texte": "Zéro question fait passer la lecture à l'aveugle.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 4",
+      "citation": "Zéro question = passe",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 100,
+      "texte": "S'il y a des questions, chacune est corrigée dans la fiche.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 4",
+      "citation": "chaque question est corrigée dans la fiche",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 101,
+      "texte": "Après correction de la fiche, une seule relecture à l'aveugle a lieu.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 4",
+      "citation": "puis UNE relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 102,
+      "texte": "Les questions restantes après cette relecture montent à l'humain.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 4",
+      "citation": "s'il en reste, elles montent à l'humain",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 103,
+      "texte": "`cadence spec pret <fiche>` enchaîne check, relecteurs et lecture à l'aveugle.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 5",
+      "citation": "`cadence spec pret <fiche>` enchaîne check, relecteurs, lecture à l'aveugle",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 104,
+      "texte": "`cadence spec pret` écrit le résultat à côté de la fiche.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 5",
+      "citation": "écrit le résultat à côté de la fiche",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 105,
+      "texte": "Le résultat écrit contient l'empreinte de la fiche et de la maquette.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 5",
+      "citation": "avec l'empreinte de la fiche et de la maquette",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 106,
+      "texte": "Toute modification de la fiche ou de la maquette annule l'état « prêt ».",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 5",
+      "citation": "Toute modification de l'une ou de l'autre annule l'état « prêt »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 107,
+      "texte": "`cadence run` d'un lot `visible` ou `screen: page` sans spec prête s'arrête avant toute écriture.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 6",
+      "citation": "`cadence run` d'un lot `visible` ou `screen: page` sans spec prête s'arrête avant toute écriture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 108,
+      "texte": "À cet arrêt, `cadence run` dit ce qui manque.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 6",
+      "citation": "dit ce qui manque",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 109,
+      "texte": "À cet arrêt, `cadence run` donne la commande à jouer.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 6",
+      "citation": "et la commande à jouer",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 110,
+      "texte": "La passe de correction d'un lot déjà commencé est une exception au refus.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 6",
+      "citation": "passe de correction d'un lot déjà commencé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 111,
+      "texte": "L'option `--sans-spec \"<raison>\"` est une exception au refus.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 6",
+      "citation": "`--sans-spec \"<raison>\"`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 112,
+      "texte": "La raison donnée à `--sans-spec` est notée au plan.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 6",
+      "citation": "raison notée au plan",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 113,
+      "texte": "Une `fiche.yaml` vaut document de fonctionnement.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 6",
+      "citation": "Une `fiche.yaml` vaut document de fonctionnement",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 114,
+      "texte": "La validation humaine de la maquette (L875) est conservée.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 7",
+      "citation": "La validation humaine de la maquette (L875) reste",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 115,
+      "texte": "La validation humaine vient après les relecteurs : l'humain ne voit qu'une maquette déjà relue.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 7",
+      "citation": "vient APRÈS les relecteurs : l'humain ne voit qu'une maquette déjà relue",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 116,
+      "texte": "Mettre à jour `docs/spec.md`.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 8",
+      "citation": "Docs : `docs/spec.md`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 117,
+      "texte": "Mettre à jour `docs/lead.md`.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 8",
+      "citation": "`docs/lead.md`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 118,
+      "texte": "Mettre à jour `docs/v2/2026-11-09-cadence-run.md`.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 8",
+      "citation": "`docs/v2/2026-11-09-cadence-run.md`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 119,
+      "texte": "Mettre à jour les gabarits en français et en anglais.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 8",
+      "citation": "gabarits fr et en",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 120,
+      "texte": "Écrire une note de version.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "Critère 8",
+      "citation": "note de version",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 121,
+      "texte": "Écrire un test par critère d'acceptation.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "TESTS",
+      "citation": "un par critère",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 122,
+      "texte": "Tester une fiche modifiée après « prêt ».",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "TESTS",
+      "citation": "fiche modifiée après « prêt »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 123,
+      "texte": "Tester un agent déclaré introuvable.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "TESTS",
+      "citation": "agent déclaré introuvable",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 124,
+      "texte": "Tester un lecteur à l'aveugle qui rend un JSON illisible, jamais compté comme zéro question.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "TESTS",
+      "citation": "lecteur à l'aveugle qui rend un JSON illisible (jamais compté comme zéro question)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 125,
+      "texte": "Ne pas réécrire les fiches existantes.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "HORS PÉRIMÈTRE",
+      "citation": "HORS PÉRIMÈTRE : réécrire les fiches existantes",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 126,
+      "texte": "Ne pas traiter le jugement de l'écran codé (mode conformité).",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "HORS PÉRIMÈTRE",
+      "citation": "juger l'écran codé (mode conformité)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 127,
+      "texte": "Ne pas traiter la classification des défauts hors fiche en revue, qui reste à L1133.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "HORS PÉRIMÈTRE",
+      "citation": "la classification des défauts hors fiche en revue (reste à L1133)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 128,
+      "texte": "Les fichiers du lot sont src/spec*, v2/src/run/lot-visible.ts, templates/fiche*.yaml, docs/ et les tests.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "FICHIERS",
+      "citation": "src/spec*, v2/src/run/lot-visible.ts, templates/fiche*.yaml, docs/, tests",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 129,
+      "texte": "Si le tout dépasse un lot raisonnable, livrer d'abord les critères 1, 2, 5 et 6.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "FICHIERS",
+      "citation": "Si le tout dépasse un lot raisonnable, livrer d'abord 1, 2, 5, 6",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 130,
+      "texte": "En cas de découpe, rendre le reste en lot suivant, nommé.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "FICHIERS",
+      "citation": "rendre le reste en lot suivant, nommé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 131,
+      "texte": "Le coût attendu est de 2 à 3 sessions courtes par écran.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "COÛT ATTENDU",
+      "citation": "2 à 3 sessions courtes par écran",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 132,
+      "texte": "Mesurer la part des lots visibles conformes dès la 1re revue.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "MESURE",
+      "citation": "part des lots visibles conformes dès la 1re revue",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 133,
+      "texte": "Mesurer les passes par lot visible, avec une cible de 2 au plus.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "MESURE",
+      "citation": "passes par lot visible (cible 2 au plus)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 134,
+      "texte": "La mesure compare 10 lots visibles avant à 10 après.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "MESURE",
+      "citation": "10 lots visibles avant contre 10 après",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 135,
+      "texte": "Sans gain mesuré, le dispositif est retiré.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1327/fiches-cadence-L1327.md",
+      "ou": "MESURE",
+      "citation": "Sans gain : retiré",
+      "citation_verifiee": true,
+      "rendu": null
+    }
+  ],
+  "alertes": []
+}

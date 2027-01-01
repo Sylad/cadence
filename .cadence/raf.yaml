@@ -9373,6 +9373,11 @@ lots:
     estimate: 1
     after: [ L1363 ]
     created: 2027-01-01
+  - id: L1379
+    title: "cadence perf : fausse alerte ⚠ sur « durée de mur run » et « coût par lot livré » quand la fenêtre précédente n'a presque aucun run réel (vécu 01-01 : 73 min contre 0,1 min, +58909 %) ; un run de moins d'une minute ou sans commit ne compte pas dans la médiane, et la règle d'échantillon (R13) vaut aussi pour ces deux lignes ; test sur le cas vécu"
+    status: todo
+    estimate: 0.3
+    created: 2027-01-01
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

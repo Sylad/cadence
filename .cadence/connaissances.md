@@ -1,5 +1,4 @@
 # Connaissances du projet
-- `/flux` peut livrer ensemble la vue de connexion et celle du compteur du jour. `premiereVue` les sépare à la ligne vide. (L1329, 2026-12-31)
 - setuptools accepte une liste `file:` poursuivie après une virgule sur la ligne indentée suivante. (L1351, 2026-12-31)
 - `principal` fournit la cible des liens à restaurer, tandis que `arbre` change aussi le dossier conseillé pour la remise à niveau. (L1239, 2026-12-31)
 - Le test du voisin 4 sort en code 0 dès que le hook refuse, sans vérifier le message de refus ni son remède. (L1280, 2026-12-31)
@@ -41,3 +40,4 @@
 - les 19 anciens runs Cadence avec porte rouge examinés ont `duree_s` mais aucun `portes[].fin`. (L1386, 2027-01-01)
 - Ruff 0.17.6 avec `--stdin-filename` et `--check` ne produit pas les mêmes diagnostics qu’en lisant les fichiers sur disque. (L1387, 2027-01-01)
 - Le hook installé filtre lui-même l’étape `prepared` et appelle raf sans lui transmettre cette étape (`src/hook/hook.ts:41`). (L1385, 2027-01-01)
+- `copierDeps` lie en dur les dépendances au lancement, tandis que la préparation relit leur déclaration après la session. (L1377, 2027-01-01)

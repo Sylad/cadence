@@ -1,6 +1,4 @@
 # Connaissances du projet
-- setuptools accepte une liste `file:` poursuivie après une virgule sur la ligne indentée suivante. (L1351, 2026-12-31)
-- `principal` fournit la cible des liens à restaurer, tandis que `arbre` change aussi le dossier conseillé pour la remise à niveau. (L1239, 2026-12-31)
 - Le test du voisin 4 sort en code 0 dès que le hook refuse, sans vérifier le message de refus ni son remède. (L1280, 2026-12-31)
 - Le tirage remonte jusqu'au cadence.yaml du lead pour lire lancement:, même si le dépôt d'essai possède son propre cadence.yaml. (L1346, 2026-12-31)
 - `productionHead` exige un amont de production suivi. Une copie en HEAD détachée ne bénéficie pas de l’acceptation du plan seul. (L1201, 2026-12-31)
@@ -42,3 +40,4 @@
 - Le hook installé filtre lui-même l’étape `prepared` et appelle raf sans lui transmettre cette étape (`src/hook/hook.ts:41`). (L1385, 2027-01-01)
 - `copierDeps` lie en dur les dépendances au lancement, tandis que la préparation relit leur déclaration après la session. (L1377, 2027-01-01)
 - Sur GitHub, `bail` (L1375) arrête la suite aux premiers échecs : un run rouge ne liste pas tous les fichiers fautifs (873 sur 950 jamais joués le 01-01).
+- Le hook de lecture recompte les lignes du fichier à chaque invocation, même après un Read réussi. (L1389, 2027-01-01)

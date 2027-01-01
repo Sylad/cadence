@@ -10,7 +10,10 @@
       "ou": "title",
       "citation": "raf add --visible sans --public : dans un plan où les lots visibles ont\n  un titre public, la commande le réclame tout de suite",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:67"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "title",
       "citation": "au lieu de laisser la\n  porte de livraison rougir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:50 (le refus tombe à la commande, rien n'est écrit)"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/raf.yaml:9508 (geste de session, le fichier en montre le résultat)"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "(1)",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:53"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "(1)",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:49"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "(1 bis)",
       "citation": "la donnée de ce qui est montré doit se voir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun écran dans ce lot"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "(1 bis)",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune capture dans ce lot"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "(2)",
       "citation": "aucun état déduit d'un texte libre par motif",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/plan/titre-public.ts:20 (champs visible, public et status)"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "(2)",
       "citation": "lire un champ fixe, sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/plan/titre-public.ts:20 (champs fixes du plan ; sans champ, rien n'est réclamé)"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "(3)",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:142"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "(4)",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:67 (et 80, 126, 202 ; test/raf-visible.test.ts:60 et 90)"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "(5)",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1390.md:3 (aucune décision du lead ne manquait)"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "(5)",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune décision du lead ne manquait, donc pas de ligne DÉCISION-LEAD"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "(6)",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne demande aucune preuve de durée"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "(6)",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne demande aucune preuve de durée"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "(6)",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne demande aucune preuve de durée"
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "(6)",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne demande aucune preuve de durée"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "(6)",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne demande aucune preuve de durée"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "(6)",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:67 (geste de session : rejoués seulement les tests dont le code avait changé, et trois fichiers rouges faute de dist/)"
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "(7)",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:67 (geste de session : fichiers choisis, jamais la suite entière)"
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "(7)",
       "citation": "ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:167 (geste de session : la relecture n'a joué que quatre fichiers)"
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "(7)",
       "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:67 (geste de session : fichiers touchés et fichiers de test qui lisent ces modules, ces commandes ou ces docs, choisis par grep)"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "(7)",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun rouge de la porte à comprendre, la suite entière n'a pas été jouée"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "(7)",
       "citation": "si la demande est de MESURER la porte ou la suite, c'est accordé d'avance, trois passages et 25 min au plus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : la demande n'est pas de mesurer la porte ou la suite"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "(7)",
       "citation": "jamais remis à un autre lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : la demande n'est pas de mesurer la porte ou la suite"
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "",
       "citation": "Leçons de nos derniers refus, à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:50 (geste de session, le fichier en montre le résultat)"
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "(a)",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:53 (plus un essai de la relecture sur une copie du plan réel et de son archive)"
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "(b)",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/raf.md:61 (et 65, docs/deliver.md:37, docs/news.md, .cadence/carte.md:1522, src/cli.ts:58)"
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "(b)",
       "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/deliver.md:37"
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "(c)",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/raf-visible.test.ts:90 (raf visible, raf check et le plan en attente traités)"
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "(c)",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/raf-visible.test.ts:51"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "(d)",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:167 (et 142)"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "(e)",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:67"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "(e)",
       "citation": "il ne doit ni accuser une cause voisine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:94"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "(e)",
       "citation": "ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:126"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "(f)",
       "citation": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot n'apparie aucun texte, il lit les champs visible, public et status"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "(f)",
       "citation": "des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot n'apparie aucun texte, il lit les champs visible, public et status"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "(g)",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:67 (et 80, 126, 183, 202 ; test/raf-visible.test.ts:60 et 90)"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "(g)",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:80 (et 126 : dépôt tenu, 202 : RAF_FILE)"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "(h)",
       "citation": "Pour toute clé de cache ou d'identité, chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune clé de cache ni d'identité ajoutée"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "(h)",
       "citation": "en faire un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune clé de cache ni d'identité ajoutée"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "(i)",
       "citation": "Comparer chaque commande modifiée avant et après le lot avec la même entrée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "scripts/golden-master-cas.mjs:191 (397 cas rejoués ; 14 entrées comparées à la version d'avant par la relecture)"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "(i)",
       "citation": "une option inconnue ou un cas auparavant refusé ne doit pas passer en silence",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:94 (les contrôles des options passent avant la règle)"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "(i)",
       "citation": "un cas auparavant refusé ne doit pas passer en silence",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:94"
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "(j)",
       "citation": "Tester chaque format documenté du champ lot (`projet:lot`, lot seul, `-`)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne lit ni n'écrit le champ lot (`projet:lot`, `-`) ; raf add et raf visible prennent un lot du plan courant"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "(j)",
       "citation": "vérifier qu’aucun nom de projet n’est inventé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:60 (le plan des tests porte le nom réel du projet, cadence)"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "",
       "citation": "une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:167 (geste de session, sous-agent general-purpose ; le fichier en montre le résultat)"
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1390.json:1 (geste de session : demande et commande de diff seules)"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:167 (geste de session, le fichier en montre le résultat)"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:167 (geste de session, le fichier en montre le résultat)"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:167 (et 126, 183, 202 ; test/raf-visible.test.ts:90)"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:167 (et 126, 183, 202 ; test/raf-visible.test.ts:90 : vus rouges puis verts)"
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/raf.md:61 (geste de session, refusDrop, qui ne reprend pas RAF_FILE, est antérieur et laissé ; le fichier en montre le résultat)"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/cli.test.ts:167 (geste de session, le fichier en montre le résultat)"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1390.md:1 (ligne portée par le dernier commit)"
+      }
     }
   ],
   "alertes": [

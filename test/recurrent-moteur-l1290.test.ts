@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { passage } from '../src/lead/moteur.js';
@@ -49,7 +49,11 @@ function lanceRevu(dir: string, a: string, verdict: string): Lance {
   const wt = join(tempDir(), 'wt');
   git(dir, 'worktree', 'add', '-q', '-b', 'cadence/run-r1', wt);
   const sha = commit(wt, 'chore(L746): dépendances', a, 'x.test.ts');
-  return lance(dir, a, { fini: a, revue: { a, fichier: fichierRevue(dir, 'L746'), sha, pid: 1, verdict, fin: a } });
+  // L1325 : le moteur relit le fichier de la revue avant d'agir sur son verdict
+  const fichier = fichierRevue(dir, 'L746');
+  mkdirSync(join(fichier, '..'), { recursive: true });
+  writeFileSync(fichier, `projet: cadence\nlot: L746\nsha: ${sha}\npasse: 1\ndate: 2026-12-30 09:00\n---\n\nVERDICT: ${verdict}\n`);
+  return lance(dir, a, { fini: a, revue: { a, fichier, sha, pid: 1, verdict, fin: a } });
 }
 const fait = async (dir: string): Promise<void> => {
   expect((await cad(dir, CLOS, 'done', 'L746')).code).toBe(0);

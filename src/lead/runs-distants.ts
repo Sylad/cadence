@@ -99,13 +99,15 @@ function noterIllisibles(r: RunsDistants, vues: [string, EtatMachine][], etat: E
   const ignore = (run: RunVuGarde): boolean => !!run.run && etat.runsIgnores.includes(run.run);
   for (const [id, v] of vues) {
     const releve = 'erreur' in v ? vus.get(id) : undefined;
+    // dit avant ce relevé : entre ses propres runs, aucun n'en écarte un autre
+    const dits = new Set(r.finis.keys());
     for (const run of (releve?.runs ?? []).filter((x) => !ignore(x))) {
       const quand = `au dernier relevé lu (${releve!.lu.slice(0, 10)} ${releve!.lu.slice(11, 16)} UTC), machine illisible depuis`;
-      const dejaDit = r.finis.has(run.cle);
+      const dejaDit = dits.has(run.cle);
       if (run.enCours) {
         noterCles(r.incertains, run, `${run.quoi} ${quand} : fini ou non, à vérifier sur ${id} avant de relancer`);
         if (!dejaDit) ajouterRun(r.ailleurs, projetDe(run.cle), runGarde(run, id, `${run.quoi} ${quand}`));
-      } else for (const cle of cles(run)) noterFini(r, cle, `${run.quoi} ${quand}`, run.debut, r.finis.has(cle));
+      } else for (const cle of cles(run)) noterFini(r, cle, `${run.quoi} ${quand}`, run.debut, dits.has(cle));
     }
   }
 }

@@ -157,6 +157,19 @@ describe('L1368 — sur le tag v3.5.0, Node 22 joué sur main', () => {
     expect(preuve('24', [relance, rouge], vert24).texte).toContain('sans conclusion (cancelled) dans un run relancé');
   });
 
+  // `updated_at` : champ de l'API absent des relevés réduits, posé ici après la fin des jobs du run.
+  it('un run fini avant le départ du job retenu n’est pas lu : sa panne ne fait pas rejouer la suite ; encore actif après, il l’est', () => {
+    const vert = RUNS.find((r) => r.id === VERT)!;
+    const ancien = { ...vert, id: 3, created_at: '2026-12-29T07:00:00Z', run_started_at: '2026-12-29T07:00:00Z' };
+    sur(vert.head_sha);
+    expect(preuve('22', [vert, { ...ancien, updated_at: '2026-12-29T07:40:00Z' } as Run]).verte).toBe(OUI);
+    for (const actif of [{ ...ancien, updated_at: '2026-12-30T07:30:00Z' } as Run, ancien]) {
+      const r = preuve('22', [vert, actif]);
+      expect(r.verte).toBe(NON);
+      expect(r.texte).toContain('HTTP 503');
+    }
+  });
+
   it('un octet de code changé depuis le vert : suite jouée, le fichier est nommé ; le plan seul : sautée', () => {
     sur(VERSION);
     changer('.cadence/raf.yaml', 'lots: []\n');
@@ -176,6 +189,7 @@ describe('L1368 — sur le tag v3.5.0, Node 22 joué sur main', () => {
     const run = { ...RUNS.find((x) => x.id === R_CODE)!, id: 1, head_sha: premier, run_started_at: '2027-01-01T08:00:00Z' };
     for (const node of ['22', '24']) expect(preuve(node, [run, ...RUNS], { ...jobs, 1: jobs[R_CODE] }).verte).toBe(OUI);
     const doc = readFileSync(join(RACINE, 'docs/releasing.md'), 'utf8');
+    expect(doc).not.toMatch(/no suite has read yet|typecheck, the ratchet and `npm publish --dry-run` are/);
     expect(doc).toMatch(/^\| `tests\.yml`, Node 22 and Node 24 \| the first push to `main` after the version commit, even of the plan alone \|.*\| once per version of Node, npm does not wait for it \|$/m);
     expect(doc).not.toContain('They now see it at the next push of code to `main`');
   });
@@ -239,10 +253,11 @@ describe('L1368 — les workflows portent les noms que le script lit', () => {
     sur(VERSION);
     const sain = jouer();
     expect(sain.code, sain.texte).toBe(0);
-    changer('CHANGELOG.md', git('show', `${VERSION}:CHANGELOG.md`).replace(/^## \[3\.5\.0\].*\n/m, (m) => `${m}\n### Added\n\n- chose (L99999).\n`));
+    changer('CHANGELOG.md', git('show', `${VERSION}:CHANGELOG.md`).replace(/^## \[3\.5\.0\].*\n/m, (m) => `${m}\n### Added\n\n- chose ([doc](../docs/lead.md), L1).\n- chose (L99999).\n`));
     expect(preuve('22', RUNS, avec(job22(VERT))).verte).toBe(OUI);
     const fautif = jouer();
     expect(fautif.code).toBe(1);
+    expect(fautif.texte).toContain('le CHANGELOG du dépôt n’a plus de lien `](../docs/`');
     expect(fautif.texte).toContain("L99999 cité sous [3.5.0] mais aucun de ses commits n'est dans le tag");
   }, 120_000);
 });

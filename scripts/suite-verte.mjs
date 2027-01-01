@@ -59,7 +59,7 @@ function verdictDuJob(depot, run, nom) {
 /** { verte, raison } ; lève sur une panne. */
 function chercher() {
   const { GITHUB_REPOSITORY: depot, DEFAUT: branche, VERSION_NODE: version } = process.env;
-  if (!depot || !branche || !version) throw new Error('GITHUB_REPOSITORY, DEFAUT ou VERSION_NODE absent de l\'environnement');
+  if ([depot, branche, version].some((x) => !x)) throw new Error('GITHUB_REPOSITORY, DEFAUT ou VERSION_NODE absent de l\'environnement');
   const job = `tests (${version})`;
   const tag = `v${JSON.parse(readFileSync('package.json', 'utf8')).version}`;
   const tete = git('rev-parse', 'HEAD').stdout.trim();
@@ -71,6 +71,7 @@ function chercher() {
   const dits = [];
   for (const r of runsDe(depot, branche)) {
     if (git('merge-base', '--is-ancestor', r.head_sha, tete).status !== 0) continue;
+    if (dits.some((d) => d.quand >= r.updated_at)) continue; // fini avant le départ d'un job déjà lu : aucun des siens n'est parti après
     const e = ecartDeCode('.', r.head_sha, tete, undefined, tague);
     if (e !== null) {
       ecart ||= ` (le plus récent, ${r.head_sha}, diffère par ${e})`;

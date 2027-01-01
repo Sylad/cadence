@@ -264,14 +264,14 @@ describe('L1274 : qui travaille, et les étapes passées', () => {
     expect(derniereEcriture(r.e.worktree, SESSION, r.env)).toBe(tard.getTime());
   });
 
-  it('C5 : étapes de l\'état, chacune une fois ; la dernière porte avec son verdict et son heure ; sans heure à l\'état, aucune heure', () => {
+  it('C5 : étapes de l\'état, chacune une fois ; la dernière porte avec son verdict et son heure ; sans heure à l\'état, ni heure ni verdict (L1373)', () => {
     const t = new Date(2026, 11, 31, 17, 40), fin = new Date(2026, 11, 31, 9, 5).toISOString(), noms = (...n: string[]) => n.map((nom) => ({ nom }));
     const dit = (etat: object) => run(etat).fin(t.getTime()).replace(VIDE, '');
     const etapes = noms('session', 'porte', 'session', 'porte', 'revue');
     expect(dit({ etapes, portes: [{ ok: false, duree_s: 449.4 }, { ok: true, duree_s: 327.5, fin }] })).toBe(' ; étapes passées : session, porte verte à 09:05');
-    expect(dit({ etapes, portes: [{ ok: true, duree_s: 327.5, fin }, { ok: false, duree_s: 449.4 }] })).toBe(' ; étapes passées : session, porte rouge');
-    expect(dit({ etapes, portes: [{ ok: false }, { ok: true, duree_s: 327.5 }] })).toBe(' ; étapes passées : session, porte verte');
-    expect(dit({ etapes, portes: [{ ok: false }, { ok: true, fin: 'hier' }] })).toBe(' ; étapes passées : session, porte verte');
+    expect(dit({ etapes, portes: [{ ok: true, duree_s: 327.5, fin }, { ok: false, duree_s: 449.4 }] })).toBe(' ; étapes passées : session, porte');
+    expect(dit({ etapes, portes: [{ ok: false }, { ok: true, duree_s: 327.5 }] })).toBe(' ; étapes passées : session, porte');
+    expect(dit({ etapes, portes: [{ ok: false }, { ok: true, fin: 'hier' }] })).toBe(' ; étapes passées : session, porte');
     expect(dit({ etapes, portes: [{ ok: true, fin: new Date(2026, 11, 30, 23, 50).toISOString() }] })).toBe(' ; étapes passées : session, porte verte le 30-12 à 23:50');
     expect(dit({ etapes })).toBe(' ; étapes passées : session, porte'); // --sans-porte : aucun verdict à dire
     expect(dit({ etapes: noms('session', 'porte', 'revue', 'integration', 'qa') })).toBe(' ; étapes passées : session, porte, revue, intégration');
@@ -296,7 +296,7 @@ describe('L1274 : qui travaille, et les étapes passées', () => {
   });
 
   // Revue de L1274 : la porte de l'état réel cluster-sante-20261212131148-3589927.json (deux portes, leurs deux verdicts sans heure), arrêtée puis reprise.
-  it('une porte arrêtée sans verdict n\'est pas « passée » ; un verdict sans heure n\'est dit que si chaque porte entrée a le sien', () => {
+  it('une porte arrêtée sans verdict n\'est pas « passée » ; un verdict sans heure, d\'une porte qu\'on ne sait pas nommer, n\'est jamais dit', () => {
     const t = new Date(2026, 11, 31, 17, 40), a = (h: number) => new Date(2026, 11, 31, h).toISOString();
     const dit = (noms: string[], portes?: object[]) => run({ etapes: noms.map((nom, i) => ({ nom, depuis: a(8 + i) })), portes }).fin(t.getTime()).replace(VIDE, '');
     const reprise = ['session', 'porte', 'fin', 'session'], deux = ['session', 'porte', 'session', 'porte', 'session'];
@@ -305,7 +305,9 @@ describe('L1274 : qui travaille, et les étapes passées', () => {
     expect(dit(['session', 'porte', 'integration', 'porte', 'session'], [{ ok: true, fin: a(10) }])).toBe(''); // la seconde porte, arrêtée, n'hérite pas de la première
     expect(dit(['session', 'fin', 'session'], [{ ok: true, fin: a(10) }])).toBe(''); // verdict d'avant les étapes (266 états réels en ont sans étape) : aucune exception
     expect(dit(deux, [{ ok: true }])).toBe(''); // l'ancien verdict peut être celui de la première porte
-    expect(dit(deux, [{ ok: false }, { ok: false }])).toBe(' ; étapes passées : porte rouge');
+    expect(dit(deux, [{ ok: false }, { ok: false }])).toBe('');
+    // avatar-pandora-20261206182021-1930591.json : un verdict rouge, sans heure, d'avant que l'état note ses étapes ; repris, sa nouvelle porte est arrêtée
+    expect(dit(reprise, [{ ok: false }])).toBe('');
     expect(dit(['session', 'porte', 'session', 'porte', 'integration'], [{ ok: false }])).toBe(' ; étapes passées : session, porte'); // passée, verdict inconnu
   });
 

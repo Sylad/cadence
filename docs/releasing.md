@@ -52,7 +52,7 @@ The publication moves the npm dist-tag `latest` only; the `stable` channel moves
    Read it in the report; if you judge the case a false negative, run `git tag v<version>` again on the version commit before step 4.
 4. `git push origin main v<version>` (the tag already exists, step 2; `git tag v<version>` is not run twice) — the tag starts `.github/workflows/publish.yml`,
    which publishes to npm through Trusted Publishing (OIDC, no token stored anywhere): it checks the tag
-   matches `package.json`, `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` and that `CHANGELOG.md` has a `## [x.y.z]` section for it (no section, no publication), waits for `tests.yml` on Node 22 on the tag (job `node-minimal`, L1305: type-check, ratchet and package check; the suite only when no Node 22 job of `main` is green on the same code, L1368), then runs `npm publish --provenance`, where, unless the Node 24 job of `main` is already green on the same code ([who plays the suite](#who-plays-the-full-suite-and-when)), `prepublishOnly` runs the type-check, the quality ratchet (`npm run qualite`, [qualite.md](qualite.md): exit 1 when a measure other than the length of a line or a file got worse, 2 when a tool crashed or the baseline is missing) and the
+   matches `package.json`, `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` and that `CHANGELOG.md` has a `## [x.y.z]` section for it (no section, no publication), waits for `tests.yml` on Node 22 on the tag (job `node-minimal`, L1305: type-check, ratchet, package check and the tests of the version files, L1373; the suite only when no Node 22 job of `main` is green on the same code, L1368), then runs `npm publish --provenance`, where, unless the Node 24 job of `main` is already green on the same code ([who plays the suite](#who-plays-the-full-suite-and-when)), `prepublishOnly` runs the type-check, the quality ratchet (`npm run qualite`, [qualite.md](qualite.md): exit 1 when a measure other than the length of a line or a file got worse, 2 when a tool crashed or the baseline is missing) and the
    tests and `prepare` builds `dist/`; a red suite or such a measure that got worse stops the publication (fix the code, then `npm run qualite:cliquet` locks the gain); then it creates the GitHub release with that CHANGELOG section as its text. The trusted publisher is declared
    once on npmjs.com (package settings → Trusted Publisher → GitHub Actions, `Sylad/cadence`, `publish.yml`).
 5. Watch the run: `gh run watch` (or `gh run list --workflow publish.yml`).
@@ -373,9 +373,9 @@ Node 22 is played on `main`, next to Node 24, and between the last delivery and 
 | gate of the version commit | step 2, or `--suite` | same code as the green run | not replayed (the build is) |
 | `tests.yml`, Node 22 and Node 24 | a push of plan commits alone to `main` | same code as the green run | not replayed |
 | `tests.yml`, Node 22 and Node 24 | the push of the version commit to `main` | same code as the green run | not replayed |
-| `tests.yml`, Node 22 | the `v*` tag, called by `publish.yml` | same code as the green Node 22 job | not replayed (type-check, ratchet and `npm publish --dry-run` are) |
+| `tests.yml`, Node 22 | the `v*` tag, called by `publish.yml` | same code as the green Node 22 job | not replayed (type-check, ratchet, `npm publish --dry-run` and the tests of the version files, L1373, are) |
 | `npm publish` in `publish.yml` | after the Node 22 run | same code as the green Node 24 job | not replayed |
-| `tests.yml`, Node 22 and Node 24 | the first push to `main` after the version commit, even of the plan alone | the version files, which no suite has read yet | once per version of Node, npm does not wait for it |
+| `tests.yml`, Node 22 and Node 24 | the first push to `main` after the version commit, even of the plan alone | the version files, which no whole suite has read yet | once per version of Node, npm does not wait for it |
 
 Nothing is skipped on trust; each skip reads a proof, and without it the suite is played:
 
@@ -404,9 +404,9 @@ Nothing is skipped on trust; each skip reads a proof, and without it the suite i
   When the proof for Node 24 is there, `publish.yml` sends with `--ignore-scripts`: `npm ci` has already built `dist/`.
 - **What is no longer played before npm**: the tests that read the version files or the real plan (such as `test/changelog.test.ts` and
   `test/demarrage-lead.test.ts`) saw the version commit itself on Node 22, on the tag. They now see it at the next push to `main`, even of the
-  plan alone: without the tag on `HEAD`, a green run from before the version commit proves nothing about the version files. Five files that judge the
+  plan alone: without the tag on `HEAD`, a green run from before the version commit proves nothing about the version files. Six files that judge the
   version files are still played on the tag when the suite is skipped, and a red one stops npm (L1373, step « Tests des fichiers de version » of
-  `tests.yml`): `changelog`, `changelog-unreleased-titres-l568`, `changelog-fragments-l679`, `readme-accueil` and `probe-L539-bords`.
+  `tests.yml`): `changelog`, `changelog-unreleased-titres-l568`, `changelog-fragments-l679`, `readme-accueil`, `probe-L539-bords` and `release-whats-new-l1106`.
 
 ## Evaluating the plugin (before a release)
 

@@ -2,17 +2,19 @@
 
 ## Suites des revues de L1294, L1368 et L1274 (L1373)
 
-- CI, preuve (scripts/suite-verte.mjs) : de tous les runs au même contenu, le job parti le dernier (`started_at`) décide, plus le dernier run relancé : relancer le job Node 24 ne rend pas un vieux vert à Node 22. Même règle prudente dans `constatDe` (src/release/release-ci-main.ts, `gh run list` ne dit pas quels jobs sont rejoués) : vert par relance + rouge créé après son premier essai = rouge.
-- CI, tag : suite sautée = l'étape « Tests des fichiers de version » de tests.yml joue cinq fichiers de test (CHANGELOG, whats-new, numéros) ; rouge, elle bloque npm. Les y ajouter si un test neuf juge ce que le commit de version écrit. Un de ces rouges arrive après le tag, pas avant.
-- Battement (scripts/battement-run.mjs) : une porte arrêtée avant son verdict n'est pas « passée » ; un verdict sans heure n'est dit que si chaque étape « porte » a le sien.
+- CI, preuve (scripts/suite-verte.mjs) : de tous les runs au même contenu, le job parti le dernier (`started_at`) décide, plus le dernier run relancé : relancer le job Node 24 ne rend pas un vieux vert à Node 22 (un run fini, `updated_at`, avant le départ du job retenu n'est pas lu). Même règle prudente dans `constatDe` (src/release/release-ci-main.ts, `gh run list` ne dit pas quels jobs sont rejoués) : vert par relance + rouge créé après son premier essai = rouge.
+- CI, tag : suite sautée = l'étape « Tests des fichiers de version » de tests.yml joue six fichiers de test (CHANGELOG, whats-new, numéros) ; rouge, elle bloque npm. Les y ajouter si un test neuf juge ce que le commit de version écrit. Un de ces rouges arrive après le tag, pas avant.
+- Battement (scripts/battement-run.mjs) : une porte arrêtée avant son verdict n'est pas « passée » ; un verdict sans heure (état d'avant L1274) n'est jamais dit : « porte » seule si le run est allé plus loin.
 - L1294 : hausses de v2/budget.json déjà portées à 3.5.0 sur main (d492c81c2, df7f9b115) ; rien à changer, v2/test/budget.test.ts les garde.
+- Revue L1274, second avis, défaut 2 (un report « conflit seulement » a aussi porté 9e613beef, test/fournee-tirage-l1346.test.ts) : rejoué par `git range-diff ffb76f1fb~4..ffb76f1fb 3ed884c34..9e613beef`, seul fichier en plus ; rien à corriger, le retirer remettrait le test au rouge. Aucun test ne le garde : c'est un geste de report, pas un code.
+- Quand ces règles sont jugées : par la porte du run (suite entière) avant main, puis par tests.yml à chaque push ; les six fichiers du tag, en plus, avant npm.
 
 ## Après le tag, plus de suite rejouée quand elle est verte sur main (L1368, D-160, D-161)
 
 - Workflow : tests.yml joue Node 22 ET Node 24 en deux jobs parallèles à chaque push de main (diag/** : Node 24 seul). Sur le tag, le job Node 22 (publish.yml, `node-minimal`) saute `npm test` sur preuve ; typecheck, cliquet et `npm publish --dry-run` restent joués ; npm l'attend toujours.
 - Preuve (scripts/suite-verte.mjs) : lue dans le job `tests (<VERSION_NODE>)` et son étape `Run npm test`, jamais dans la conclusion du run. Absent, en cours, annulé, suite sautée = un run plus ancien du même code peut répondre ; rouge, ou relance sans conclusion = suite jouée.
 - Renommer le job, l'étape ou ajouter un axe à la matrice casse la preuve (la suite est alors jouée) : test/suite-verte-node-l1368.test.ts le rougit.
-- Conséquence : les tests qui lisent les fichiers de version, sauf cinq (L1373, plus bas), ne voient plus le commit de version avant npm, mais au push suivant de main, même de plan seul : il joue la suite une fois par version de Node, sans retenir npm.
+- Conséquence : les tests qui lisent les fichiers de version, sauf six (L1373, plus bas), ne voient plus le commit de version avant npm, mais au push suivant de main, même de plan seul : il joue la suite une fois par version de Node, sans retenir npm.
 - Tests : vraies réponses de l'API dans test/fixtures/ci-l1368, jouées sur les vrais commits du dépôt.
 
 ## Une garde en panne refuse (L1286, L1185) et le hook pipe corrige (L1280, L1271)

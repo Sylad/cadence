@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
-import { basename, dirname, join, relative, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { audit, reglagesAudit, gateWaiting, isNonConformingVerdict, nextUp, planCommits, workByLot } from '../plan/audit.js';
 import { PLAN_DEFAULT, PLAN_LEGACY, planLoader, readPlanConfig } from '../plan/plan-config.js';
 import { diffDays, type Day } from '../dates.js';
@@ -26,6 +26,7 @@ import { unpublishedField, unpublishedLine, type Unpublished } from '../release/
 import { reviewAdviceField, type ReviewAdvice } from '../review/review-advice.js';
 import { maquettesClosesSansLot } from '../ref/maquette-close.js';
 import { enRevueCourt, horsRevue, type LotEnRevue } from './en-revue.js';
+import { lotPrealable, type PlanDuTirage } from './prealable.js';
 import { KEPT_TITLE, UNDECIDED_BRANCH_HOURS, ageText, branchStaleness, keptLine, keptTrees, staleRefusal, type KeptTree } from '../porte/worktree.js';
 
 /** Le bloc `lead:` du cadence.yaml du dossier parent (absent = `undefined`) ; un `lead` qui n'est pas une table est refusé en nommant `key`. */
@@ -239,7 +240,7 @@ export interface TourRow extends DueRow {
    * combien de jours ils attendent ; absent quand aucun.
    */
   head?: { id: string; title: string; why: string; since?: Day; days: number }[];
-  /** Lots en attente d'une condition de tirage ; absent quand aucun lot n'en porte. */
+  /** Lots en attente d'une condition de tirage, ou (L1129) d'un lot encore ouvert que leur titre nomme ; absent quand aucun lot n'en porte. */
   waiting?: string[];
   /** Lots prêts dont aucune ressource (`uses:`) n'est prise par un lot en cours ; absent quand aucun n'est libre. */
   free?: FreeLot[];
@@ -398,6 +399,12 @@ export function planFacts(lots: Lot[], today: Day): Pick<TourRow, 'progress' | '
  */
 type Portee = 'tour' | 'tirage';
 
+/** L1129 : les lots prêts que `cadence suivant` tirerait, et les ids de ceux qu'il retient parce qu'ils en nomment un autre, encore ouvert. */
+function sansPrealable(ready: Lot[], p: PlanDuTirage): { tirables: Lot[]; retenus: string[] } {
+  const retenus = new Set(ready.filter((l) => lotPrealable(l, p)).map((l) => l.id));
+  return { tirables: ready.filter((l) => !retenus.has(l.id)), retenus: [...retenus] };
+}
+
 /** L'état du dépôt que dit la ligne : non commité, non poussé, livraison en cours, tâche locale du lead. */
 function repoField(root: string): string[] {
   const s = repoStatus(root);
@@ -407,8 +414,8 @@ function repoField(root: string): string[] {
   ];
 }
 
-/** Les faits de `cadence session start` pour un projet, sous forme de données ; lecture seule. */
-export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basename(dir), portee: Portee = 'tour'): TourRow {
+/** Les faits de `cadence session start` pour un projet, sous forme de données ; lecture seule. `o.projects` : les projets qu'un titre peut citer (L1129). */
+export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basename(dir), o: { portee?: Portee; projects?: string[] } = {}): TourRow {
   const row = empty(name);
   try {
     const root = gitRoot(dir) ?? dir;
@@ -421,13 +428,14 @@ export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basena
     // L1231 (#90) : un lot dont le dernier run attend le lead n'est ni « prochain » ni tirable ; le tour le dit en revue
     const { champ, ready } = horsRevue(root, doing, up.ready);
     Object.assign(row, champ);
-    if (portee === 'tirage') {
+    if (o.portee === 'tirage') {
       // Ce que les champs sautés refusent met aussi cette ligne en erreur : clé `docs:` ou `news:` mal écrite, projet hors de git, dépôt que git ne lit plus
       reglagesAudit(plan, root);
       stateDir(root);
       repoStatus(root);
       return Object.assign(row, headFields(lots, ready, today));
     }
+    const { tirables, retenus } = sansPrealable(ready, { lots, refs: plan.refs, today, project: name, projects: o.projects ?? [name] });
     const commits = planCommits(plan, root);
     const all = linkCommits(lots, commits, plan.refs);
     const work = workByLot(plan, root, all, doing.map((l) => l.id));
@@ -448,9 +456,9 @@ export function tourRow(dir: string, today: Day, idle = TOUR_IDLE, name = basena
     const stale = [...new Set(staleNotes(row.notes, lots).flatMap((n) => n.stale))];
     if (stale.length) row.staleNotes = stale;
     Object.assign(row, planFacts(lots, today), dueOf(known, today));
-    const waiting = [...gateWaiting(lots, blocked), ...apresWaiting(lots, blocked, today)].map((g) => g.lot.id);
+    const waiting = [...gateWaiting(lots, blocked), ...apresWaiting(lots, blocked, today)].map((g) => g.lot.id).concat(retenus);
     if (waiting.length) row.waiting = waiting;
-    Object.assign(row, headFields(lots, ready, today));
+    Object.assign(row, headFields(lots, tirables, today));
 
     row.repo = repoField(root);
     const kept = keptTrees(root);
@@ -499,7 +507,19 @@ export interface TourEntry {
 export function leadTourEntries(parent: string, today: Day, idle = TOUR_IDLE, depth?: number, portee: Portee = 'tour'): TourEntry[] {
   const { errors, projects } = tourProjects(parent, depth);
   const problems = errors.map((error): TourEntry => ({ row: { ...empty('cadence.yaml'), error } }));
-  return [...problems, ...withFree(projects.map((p) => ({ dir: p.dir, row: tourRow(p.dir, today, idle, p.name, portee) })), today)];
+  const noms = projetsVoisins(parent, projects);
+  return [...problems, ...withFree(projects.map((p) => ({ dir: p.dir, row: tourRow(p.dir, today, idle, p.name, { portee, projects: noms }) })), today)];
+}
+
+/**
+ * L1129 : les noms des projets du tour, et de ceux du dossier du lead (`findLeadDir`) quand le tour part de plus bas : depuis le dossier d'un seul projet,
+ * un titre qui cite un lot d'un voisin se lit comme depuis le dossier entier.
+ */
+export function projetsVoisins(parent: string, projects: { dir: string; name: string }[]): string[] {
+  const noms = new Map(projects.map((p) => [resolve(p.dir), p.name]));
+  const lead = findLeadDir(parent);
+  if (lead !== parent) for (const p of tourProjects(lead).projects) if (!noms.has(resolve(p.dir))) noms.set(resolve(p.dir), p.name);
+  return [...noms.values()];
 }
 
 /**
@@ -534,8 +554,8 @@ function withFree(rows: { dir: string; row: TourRow }[], today: Day): TourEntry[
   const free = readyFree(ok.map((x) => x.dir), cadenceHome(), today);
   return rows.map((x) => {
     const prets = x.row.error ? undefined : free.get(x.dir);
-    // L1231 : un lot en revue (`TourRow.enRevue`) n'est pas tirable
-    const retenus = new Set((x.row.enRevue ?? []).map((e) => e.id));
+    // L1231 : un lot en revue (`TourRow.enRevue`) n'est pas tirable ; L1129 : ni un lot qui en attend un autre (`TourRow.waiting`)
+    const retenus = new Set([...(x.row.enRevue ?? []).map((e) => e.id), ...(x.row.waiting ?? [])]);
     const f = prets?.filter((l) => !retenus.has(l.id));
     if (f?.length) x.row.free = f;
     return { dir: x.dir, row: x.row, ...(prets ? { prets } : {}) };

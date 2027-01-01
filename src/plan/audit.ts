@@ -557,6 +557,12 @@ export function closableLines(all: Lot[], readonly: boolean): string[] {
 }
 
 /**
+ * Un lot retient-il ceux qui l'attendent ? Tant qu'il est ouvert au plan. Un lot récurrent ne se clôt jamais : il retient tant que son passage est dû
+ * (échu ou démarré), plus en sommeil.
+ */
+export const retient = (dep: Lot, today: Day): boolean => isOpen(dep.status) && !(isRecurring(dep) && isDormant(dep, today));
+
+/**
  * Ce qui vient ensuite : lots en cours, puis lots prêts (dépendances closes, condition de tirage tenue, événement `apres:` passé).
  * En tête des prêts, ceux que l'humain a validés ou dont l'événement `apres:` est passé, le plus ancien d'abord (`headOf`) ; puis les gains rapides.
  * `today` juge un `apres:` daté (le jour local à défaut).
@@ -565,8 +571,7 @@ export function nextUp(all: Lot[], today: Day = toDay(new Date())): { doing: Lot
   // Un lot récurrent en sommeil (échéance à venir) n'est ni prêt ni bloqué ; échu ou démarré, il se tire et se suit comme un autre (L1290).
   const lots = all.filter((l) => !isDormant(l, today));
   const byId = new Map(all.map((l) => [l.id, l]));
-  // Un lot récurrent ne se clôt jamais : une dépendance `after:` vers lui retient tant que son passage est dû (échu ou démarré), plus en sommeil.
-  const holds = (id: string) => { const dep = byId.get(id); return dep !== undefined && isOpen(dep.status) && !(isRecurring(dep) && isDormant(dep, today)); };
+  const holds = (id: string) => { const dep = byId.get(id); return dep !== undefined && retient(dep, today); };
   const doing = lots.filter((l) => l.status === 'doing');
   const head = new Map<Lot, Head | null>();
   const ready = lots

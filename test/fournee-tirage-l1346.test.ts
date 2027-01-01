@@ -105,7 +105,9 @@ describe('L1346 critère 3 : une fournée d\'une machine distante tient tous ses
     expect(s.waiting.filter((w) => w.reason.includes('tourne')).map((w) => w.lot).sort()).toEqual(FOURNEE);
     expect(s.waiting[0]!.reason).toContain(`run ${DITE} en cours sur dark`);
     const temoin = await suivant(parentDistant([{ ...DISTANT, lots: undefined }], enCours));
-    expect(temoin.next?.lot).toBe('L1347');
+    // L1129 : L1347 (`after: [L1346]`) n'est pas repris pendant que L1346 tourne
+    expect(temoin.next?.lot).toBe('L1351');
+    expect(temoin.waiting.find((w) => w.lot === 'L1347')?.reason).toBe('L1347 attend L1346 (after:), pas encore clos au plan');
   });
 
   it('le moteur ne lance aucun lot porté ; témoin : sans lots, il lance L1351', async () => {

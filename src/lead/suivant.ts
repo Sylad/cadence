@@ -11,12 +11,13 @@ import { porteDuTirage } from '../porte/porte-du-lead.js';
 import { gitRoot } from '../git.js';
 import type { Day } from '../dates.js';
 import { headOf } from '../plan/apres.js';
-import { leadTourEntries, TITLE_MAX, truncate, type TourEntry } from './lead.js';
+import { leadTourEntries, projetsVoisins, TITLE_MAX, truncate, type TourEntry } from './lead.js';
 import { taken, takenLot, type FreeLot, type Taken } from '../plan/ready-free.js';
 import type { Lot, Plan } from '../plan/plan.js';
 import { isDormant, runsOfThisPass } from '../plan/recurring.js';
 import { currentState } from '../plan/plan-states.js';
 import { decisionPending, drawFilter } from './tirage.js';
+import { lotPrealable, type PlanDuTirage } from './prealable.js';
 import { cadenceHome, freeSlots, outsideSessions } from '../registre/registry.js';
 import { startedElsewhere } from '../plan/started-elsewhere.js';
 import { lastRunByLot, type LastRun } from '../perf/perf-runs.js';
@@ -243,7 +244,7 @@ function ouvrir(parent: string, today: Day, o: Tirage): { done: Suivant } | { or
   const rien = () => (skipped.length ? 'aucun lot tirable aux ressources libres dans un dépôt libre' : 'aucun lot tirable aux ressources libres');
   // L1211 : les lots qui tournent ailleurs tiennent leurs ressources, dans leur dépôt comme dans ceux qui les partagent
   const enCours = enCoursParDepot(o.ailleurs, (projet) => order.find((x) => x.project === projet)?.dir);
-  return { ordre: lotsDansLOrdre(open, home, waiting, enCours, { today, now: o.now }), rest: { slots, skipped, waiting, order }, rien };
+  return { ordre: lotsDansLOrdre(open, home, waiting, enCours, { today, now: o.now, projects: projetsVoisins(parent, order.map((x) => ({ dir: x.dir, name: x.project }))) }), rest: { slots, skipped, waiting, order }, rien };
 }
 
 /**
@@ -254,8 +255,17 @@ function ouvrir(parent: string, today: Day, o: Tirage): { done: Suivant } | { or
  * dossiers différents gardent chacun leurs lots).
  */
 function* lotsDansLOrdre(
-  open: OpenRepo[], home: string, waiting: Suivant['waiting'], enCours: Map<string, Set<string>>, { today, now }: { today: Day; now: Date },
+  open: OpenRepo[], home: string, waiting: Suivant['waiting'], enCours: Map<string, Set<string>>, { today, now, projects }: { today: Day; now: Date; projects: string[] },
 ): Generator<NextLot> {
+  // L1129 : les lots `ls` sans ceux qui nomment un lot encore ouvert (titre, `after:` du plan relu), dits dans `waiting`
+  const sansPrealable = (x: OpenRepo, ls: Lot[]): Lot[] => {
+    const p: PlanDuTirage = { lots: x.plan.lots(), refs: x.plan.refs, today, project: x.project, projects };
+    return ls.filter((l) => {
+      const reason = lotPrealable(l, p);
+      if (reason) waiting.push({ project: x.project, lot: l.id, reason });
+      return !reason;
+    });
+  };
   const lot = (x: OpenRepo, l: Pick<Lot, 'id' | 'title'> & { uses?: string[] }, kind: NextLot['kind'], head?: string): NextLot => ({
     project: x.project, lot: l.id, title: l.title, kind, dir: x.dir, ...(head ? { head } : {}),
     ...(x.parallel?.running.length ? { beside: x.parallel.running.map((r) => lotsDits(r) || r.quoi) } : {}), ...(l.uses?.length ? { uses: l.uses } : {}),
@@ -263,7 +273,7 @@ function* lotsDansLOrdre(
   for (const x of open) {
     const d = doingLots(x, home, now);
     waiting.push(...d.waiting.map((w) => ({ project: x.project, ...w })));
-    for (const l of d.resume) yield lot(x, l, 'en cours');
+    for (const l of sansPrealable(x, d.resume)) yield lot(x, l, 'en cours');
   }
   // Les lots tirables d'un dépôt, lus une fois au premier besoin : sans ceux que le tirage écarte, ni (L1094) ceux rendus en attente de revue, dits dans `waiting`
   const candidates = new Map<OpenRepo, FreeLot[]>();
@@ -277,10 +287,10 @@ function* lotsDansLOrdre(
     // passé `done` (ou repris, abandonné) entre les deux n'est plus neuf. Revue L1107 : il décide aussi des ressources — un lot qui prend depuis une
     // ressource qu'un autre lot passé en cours tient n'est plus libre, et ses `uses` sont ceux du plan relu, pas ceux du tour. L1290 : un lot
     // récurrent dont le passage vient d'être clos attend son échéance
-    const todo = x.free.flatMap((f): Lot[] => {
+    const todo = sansPrealable(x, x.free.flatMap((f): Lot[] => {
       const l = byId.get(f.id);
       return l?.status === 'todo' && !isDormant(l, today) && !excluded(l, x) ? [l] : [];
-    });
+    }));
     if (todo.length) pris ??= taken(open.map((o) => o.dir), home, enCours);
     const free = todo.filter((l) => !takenLot(pris!, x.dir, l))
       .map((l): FreeLot => ({ id: l.id, title: l.title, ...(l.uses?.length ? { uses: l.uses } : {}) }));

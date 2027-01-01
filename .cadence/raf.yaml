@@ -9175,6 +9175,7 @@ lots:
     created: 2026-12-31
     notes:
       - { date: 2027-01-01, text: "Sylvain, 01-01 12 h 26 : « ok reco », fiche v11 et ses six choix validés ; L1347a = L1347, L1347b = L1382, L1349a = L1349, L1349b = L1383 ; fiche jointe en pièce (spec-v11.md, § 13)" }
+      - { date: 2027-01-01, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : DÉCISION-LEAD : qui corrige R7 de test/fichiers-joues-l1003.test.ts, rouge sur test/copies-tenues.test.ts (L1389), fichier identique sur main ? Recommandation : L1389, en y ajoutant un `it` joué sans condition au premier niveau ; L1348 n'y touche pas." }
   - id: L1349
     title: "Salle v3, page neuve sous /neuve/ : parcours des lots en rivières, état et points à regarder (D-149)"
     status: todo

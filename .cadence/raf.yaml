@@ -9257,6 +9257,7 @@ lots:
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "fiche : /home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-inquisition.md (à joindre par --piece)" }
+      - { date: 2027-01-01, text: "Décision prise d'office (recommandation du run), à tenir pour acquise en revue : oui, le contrôle écrit par le juge est borné, dans le lot du bourreau et avant toute exécution automatique (recommandation du run) ; rien à changer dans L1363, à relire tel quel." }
   - id: L1364
     title: "Une version ne part pas avec une doc ou un schéma périmé : liste à confirmer avant toute porte (D-153)"
     status: todo

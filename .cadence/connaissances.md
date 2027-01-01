@@ -1,6 +1,4 @@
 # Connaissances du projet
-- Le tirage remonte jusqu'au cadence.yaml du lead pour lire lancement:, même si le dépôt d'essai possède son propre cadence.yaml. (L1346, 2026-12-31)
-- `productionHead` exige un amont de production suivi. Une copie en HEAD détachée ne bénéficie pas de l’acceptation du plan seul. (L1201, 2026-12-31)
 - une ouverture classée « meme » ne laisse aucune trace au rapport des sondes : `noterOuverture` sort avant d'enregistrer l'adresse (scripts/sondes-interaction.mjs:237 et 241). (L1229, 2026-12-31)
 - les 16 tests L1344 passent malgré ces deux défauts, car le contrôle des majeures intermédiaires dépend du texte du CHANGELOG. (L1344, 2026-12-31)
 - Le premier run validé de L1126 a codé son écran dans `templates/salle/salle.js`, extension absente de la liste `ECRAN`. (L1342, 2026-12-31)
@@ -41,3 +39,4 @@
 - Sur GitHub, `bail` (L1375) arrête la suite aux premiers échecs : un run rouge ne liste pas tous les fichiers fautifs (873 sur 950 jamais joués le 01-01).
 - Le hook de lecture recompte les lignes du fichier à chaque invocation, même après un Read réussi. (L1389, 2027-01-01)
 - `raf check` reçoit les lots sans le chemin du plan sélectionné, contrairement aux commandes d’écriture qui disposent de `--file` et `RAF_FILE`. (L1390, 2027-01-01)
+- le `npm ci` de cadence joue `prepare`, qui compile `dist/` et `v2/dist/` ; `porte.gate.install` y est donc rejouée (environ 17 s) à chaque porte d'un run dont le commit a changé. (L1377, 2027-01-01)

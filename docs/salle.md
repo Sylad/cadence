@@ -206,8 +206,8 @@ not it ends in `-AUTO` (`INTÉGRÉ-AUTO`, `LIVRÉ-AUTO`); `INTÉGRÉ-ÉCHEC` is 
 
 | Field | What it counts |
 |---|---|
-| `integres` | `n`: lots whose first `INTÉGRÉ` line is of today; `record`: the best of the 29 days before today, with its day (a tie: the latest). The lots of a batch (`lots` of a run) count with the lot that carries them |
-| `premierCoup` | among the lots whose first `REVUE` line with a verdict is of today, integrated or not, `n` that it says « conforme », out of `sur`; `pourcent`. A batch counts once |
+| `integres` | `n`: lots whose first `INTÉGRÉ` line is of today; `record`: the best of the 29 days before today, with its day (a tie: the latest). The lots of a batch (`lots` of a run) count with the lot that carries them, except one that left it ([Calculations](#calculations)) |
+| `premierCoup` | among the lots whose first `REVUE` line with a verdict is of today, integrated or not, `n` that it says « conforme », out of `sur`; `pourcent`. A batch counts once, by the lot that carries it; a lot with a review of its own counts on its own |
 | `delai` | median minutes, for the lots first integrated today, from the first `LANCÉ` to the first `INTÉGRÉ`, over `lots` lots; a lot whose `LANCÉ` was not read is left out |
 | `attenteRelecture` | over the last 24 h, median minutes from the line that sent the lot to review (`FINI`, `A_REVOIR`, `RÉPONDU` or `RE-REVUE`, the last one written) to its `REVUE`, over `relectures` reviews; each such line serves one `REVUE`, and a new `LANCÉ` drops it |
 | `etapes` | lines of the day: `lances`, `relus`, `conformes`, `renvois` (`relus` - `conformes`); `integres` (as above); `misEnLigne`: distinct projects with a `LIVRÉ` line |
@@ -365,6 +365,11 @@ state, the run ends at its first `FINI`, `A_REVOIR`, `INTÉGRÉ`, `QUESTION`, `R
 
 **Steps.** Tests: the steps `Porte` and `Intégré` of a run. Code: the rest of the run. Correction: that rest when the lot was refused at launch, and
 `CORRECTION-SUR-PLACE` to `CORRIGÉ-SUR-PLACE`. Review: `RELECTURE` to `REVUE`. Waiting: everything else, and the time from `QUESTION` to `RÉPONDU`.
+A review or a correction on the spot that another telling line of its lot interrupts (`REVUE-ÉCHEC`, `CORRECTION`, a new `RELECTURE`…) ends there: the story
+of the lot shows it, no mean counts it. A `CODEX-PROUVÉ` line ends a review only when no `REVUE` follows. A correction taken up again runs from its first line.
+
+**A lot carried by a batch** leaves it when it has a telling line or a run of its own after the batch started, and when the carrier is launched again
+alone: the integration of the carrier is then not its own.
 
 | Field | What it holds |
 |---|---|
@@ -376,8 +381,8 @@ state, the run ends at its first `FINI`, `A_REVOIR`, `INTÉGRÉ`, `QUESTION`, `R
 
 **`GET /histoire?lot=<project:lot>`** tells one lot, from its first `LANCÉ` to its first `INTÉGRÉ` or to now: `passages` (`etape`, `debut`, `fin`, the
 `cout` of a run on its first passage, `resultat` and `defauts` of a review), `total` (`duree` in minutes, `cout`, and `auMoins` when a part of the cost
-is unknown), the whole `question`, how to resume (`reprendre`), and the `lots` of a batch. Waits of a minute or less are not written. A lot carried by a
-batch has the story of its carrier. `404` `{"erreur":"lot inconnu"}`: nothing was read about this lot; `503` with the reason in `erreur`: nothing was read
+is unknown), the whole `question`, how to resume (`reprendre`), and the `lots` of a batch. Waits of a minute or less are not written. A lot still
+carried by a batch has the story of its carrier; one that left it, the runs of the batch, then its own. `404` `{"erreur":"lot inconnu"}`: nothing was read about this lot; `503` with the reason in `erreur`: nothing was read
 about it while a machine or a source cannot be read. Like the rest of the room, the route answers on the local address only.
 
 Tested by `test/salle-calculs.test.ts` (each expected value computed by hand, written beside it), `test/salle-passes.test.ts` and

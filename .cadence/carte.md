@@ -1596,7 +1596,9 @@
 - salle-runs.ts rapproche chaque `LANCÉ` du run lu (10 min, même machine d'abord) ; salle-calculs.ts en tire tout le reste, fonctions pures ; `suiviDesCalculs` (salle-parcours.ts) les garde tant que lignes, passes, runs et minute sont les mêmes.
 - Un run non lu ne se mesure pas et sort son lot de « où passe le temps » ; son coût est compté dans `sans`.
 - Un journal est relu par son ajout seul (`suiteDe`, salle-sources.ts) ; ses octets déjà lus sont comparés en entier, et une heure seule fait tout relire.
-- Le premier `INTÉGRÉ` d'un lot fait son jour ; une fournée (`lots` d'un run) intègre tous ses lots, mais compte une fois au premier coup et dans la durée.
+- Le premier `INTÉGRÉ` d'un lot fait son jour ; une fournée (`lots` d'un run) intègre les lots qu'elle porte encore, mais compte une fois au premier coup et dans la durée. Un porté en sort par une ligne parlante ou un run à lui, postérieurs (`porteurDe`, salle-runs.ts ; `portesAu`, salle-chiffres.ts ; `absorbe`, salle-lots.ts : même règle, trois lecteurs) ; le porteur relancé seul n'est plus la fournée.
+- Relecture et correction sur place (`surPlace`, salle-calculs.ts) finissent à la première autre ligne parlante du lot ; seules celles que finit `REVUE` ou `CORRIGÉ-SUR-PLACE` se mesurent. Une correction reprise part de sa première ligne.
+- Coût : un tableau de lignes qui grandit passe par `prolonger` (salle-evenements.ts), et ce qui s'en tire avance aux lignes neuves (`parPas`, `parAjout`, `recentesDe`, `suiviDesRangees`, `suiviDuJournal`). Un total de `parPas` est modifié sur place : ne jamais le rendre à la vue. Toute règle neuve sur les lignes s'ajoute au test « ceux d'un calcul de zéro » (test/salle-rangees.test.ts).
 ## cadence salle : tests d'acceptation navigateur de la page v3 (L1348)
 
 - `test/salle-acceptation-<sujet>.test.ts` (tailles 5 à 8, contraste 9, etats 10, limites 11 et 12, direct 14, 15 et 17, resultats 13 et 21, clavier 16), aides dans `test/salle-acceptation.ts`, jeu figé à noms inventés dans `test/fixtures/salle-acceptation/`. Écrits depuis la fiche v11, pas depuis la page : rouges tant que L1349 et L1383 ne l'ont pas livrée.

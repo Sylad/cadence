@@ -831,6 +831,17 @@ describe('verifyGate : porte.gate.install dans la copie jetable (L1377)', () => 
     expect(verdictFor(repo, sha)).toBeNull();
   });
 
+  it('une seule commande qui réunit ses suites, sortie en 1, son bilan les disant toutes en 127 (maritime) : code 2, rien noté', async () => {
+    const porte = 'echo "porte-tests (test) : 3 suite(s) en code 127 (outil introuvable, worktree non préparé) : back front e2e"\necho "porte-tests (test) : ÉCHEC — 3 suite(s) rouge(s) sur 3 (0 s) : back front e2e"\nexit 1\n';
+    const { repo } = project("porte:\n  gate:\n    install: 'true'\n  test: sh porte-tests.sh\n");
+    writeFileSync(join(repo, 'porte-tests.sh'), porte);
+    git(repo, 'add', '.'); git(repo, 'commit', '-q', '-m', 'porte réunie');
+    const sha = git(repo, 'rev-parse', 'HEAD').trim(), r = await gate(repo, sha);
+    expect(r.code).toBe(2);
+    expect(r.text.split('\n').at(-1)).toContain('environnement non préparé');
+    expect(verdictFor(repo, sha)).toBeNull();
+  });
+
   it('sans la clé : trois suites en 127 restent un rouge noté, comme avant', async () => {
     const { repo, sha } = troisSuites(null);
     const r = await gate(repo, sha);

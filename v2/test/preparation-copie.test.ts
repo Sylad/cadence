@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { executerRun, repondreRun, type Etat } from '../src/run/run.js';
-import { ligneSansOutil, preparerCopie, preparerRun, remettreDependances, sansOutil } from '../../scripts/preparation-copie.mjs';
+import { codeDeLaPorte, ligneSansOutil, preparerCopie, preparerRun, remettreDependances, sansOutil } from '../../scripts/preparation-copie.mjs';
 import { MARQUE } from '../../scripts/verrou-lot.mjs';
 import { attendre, commite, depot, fauxClaude, git, vivant } from './run-outils.js';
 
@@ -25,6 +25,15 @@ function projet(install: string, run = '../node_modules/.bin/suite'): string {
   git(repo, 'add', '-A'); git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'trois suites');
   return repo;
 }
+/** Les lignes de fin de scripts/porte-tests.sh de maritime, mot pour mot : une porte d'une seule commande qui réunit les suites `suites` et sort en 1. */
+const porteReunie = (suites: string) => `rouges=0; absents=0
+for c in ${suites}; do sh -c "$c"; code=$?; [ $code -eq 0 ] && continue; rouges=$((rouges + 1)); [ $code -eq 127 ] && absents=$((absents + 1)); done
+[ $rouges -eq 0 ] && exit 0
+[ $absents -gt 0 ] && echo "porte-tests (build) : $absents suite(s) en code 127 (outil introuvable, worktree non préparé) : api front — lancer d'abord « bash scripts/porte-preparer.sh »"
+echo "porte-tests (build) : ÉCHEC — $rouges suite(s) rouge(s) sur 2 (0 s) : api front"
+echo "FAILED porte::api"
+exit 1
+`;
 const relire = (e: Etat) => JSON.parse(readFileSync(e.fichier, 'utf8')) as Etat;
 function jouer(repo: string, actions: Parameters<typeof fauxClaude>[0]) {
   const appels: { args: string[]; env: NodeJS.ProcessEnv }[] = [], l: string[] = [];
@@ -79,6 +88,22 @@ describe('porte.gate.install dans un cadence run (L1377)', () => {
     expect(appels).toHaveLength(1);
     expect(e.detail).toContain('environnement non préparé : outil introuvable (code 127) alors que porte.gate.install (« true ») a réussi');
     expect(e.detail).not.toContain('en échec');
+  });
+
+  // La porte de maritime, le projet du cas vécu, est une seule commande qui réunit ses suites et sort en 1 : le 127 ne se lit que dans son bilan.
+  it.each([
+    ['toutes ses suites en 127 : aucune correction', "'node_modules/.bin/api' 'node_modules/.bin/front'", 1, 0],
+    ['une suite rouge pour de vrai parmi elles : sa correction est ouverte', "'node_modules/.bin/api' false", 2, 1],
+  ])('porte d\'une seule commande, sortie en 1, %s', (_, suites, sessions, corrections) => {
+    const repo = projet('exit 7');
+    writeFileSync(join(repo, 'porte-tests.sh'), porteReunie(suites));
+    writeFileSync(join(repo, 'cadence.yaml'), "porte:\n  gate: { install: 'exit 7' }\n  test: bash porte-tests.sh\n  build: bash porte-tests.sh\n");
+    git(repo, 'add', '-A'); git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'porte réunie');
+    const { e, appels, texte } = jouer(repo, [commite('fait.txt'), commite('fait2.txt')]);
+    expect(e.etat).toBe('porte-rouge');
+    expect(appels).toHaveLength(sessions);
+    expect(e.corrections ?? []).toHaveLength(corrections);
+    if (!corrections) expect(texte).toContain('aucune passe de correction (L1377)');
   });
 
   it('un vrai rouge (code 1) garde sa correction ; l\'installation n\'est pas rejouée par la seconde porte', () => {
@@ -404,4 +429,13 @@ describe('sansOutil : les codes de sortie seuls', () => {
     expect(sansOutil(codes)).toBe(attendu);
   });
   it('sans préparation (clé absente), un 127 n\'est pas requalifié', () => expect(ligneSansOutil(undefined, [127])).toBeNull());
+
+  const BILAN = (n: number, rouges: number) => `porte-tests (test) : ${n} suite(s) en code 127 (outil introuvable, worktree non préparé) : a\nporte-tests (test) : ÉCHEC — ${rouges} suite(s) rouge(s) sur 9 (1 s) : a\nFAILED porte::a\n`;
+  it.each([
+    ['toutes les suites rouges en 127', 1, BILAN(4, 4), 127],
+    ['une suite rouge pour une autre raison', 1, BILAN(3, 4), 1],
+    ['le bilan cité par la sortie d\'une suite, avant le vrai', 1, `${BILAN(4, 4)}porte-tests (test) : ÉCHEC — 4 suite(s) rouge(s) sur 9 (1 s) : scripts\n`, 1],
+    ['sans bilan', 1, 'AssertionError: 2 suite(s) en code 127\n', 1],
+    ['un délai dépassé reste un délai', 124, BILAN(4, 4), 124],
+  ])('une commande sortie en %#, %s : code jugé', (_, code, sortie, juge) => expect(codeDeLaPorte(code, sortie)).toBe(juge));
 });

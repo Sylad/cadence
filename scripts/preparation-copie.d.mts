@@ -3,6 +3,8 @@ export interface Preparation { commande: string; cause?: string; /** ce qu'elle 
 /** Ce que l'état d'un run en garde, d'une porte à l'autre. */
 export interface AvecPreparation { preparation?: Preparation }
 export function sansOutil(codes: number[]): boolean;
+/** `code`, ou 127 quand la sortie d'une commande sortie en 1 dit toutes ses suites rouges en code 127. */
+export function codeDeLaPorte(code: number | null, sortie: string): number | null;
 export function preparerCopie(o: { qui: string; racine: string; principal: string; commande: string | undefined; out: (l: string) => void },
   jouer: (commande: string) => Promise<{ code: number; output: string }>): Promise<Preparation | undefined>;
 export function preparerRun(e: AvecPreparation & { worktree: string; repo: string }, out: (l: string) => void, o: { refus?: string | null; cmds: string[]; delaiMs?: number }): void;

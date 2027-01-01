@@ -26,6 +26,18 @@ const INTROUVABLE = 127;
 /** Vrai quand tous les rouges de `codes` (un code de sortie par commande de la porte) sont des outils introuvables : aucune suite n'a rien jugé. */
 export const sansOutil = (codes) => codes.some((c) => c === INTROUVABLE) && codes.every((c) => c === 0 || c === INTROUVABLE);
 
+/** Le bilan d'une porte d'une seule commande qui réunit ses suites et sort en 1 (porte-tests.sh de maritime, le cas vécu). */
+const BILAN = /^(.+) : ÉCHEC — (\d+) suite\(s\) rouge\(s\)/;
+/** Le code à juger d'une commande de la porte : 127 aussi quand, sortie en 1, son dernier bilan « <nom> : ÉCHEC — N suite(s) rouge(s) » suit la ligne
+ * « <nom> : N suite(s) en code 127 » du même N : toutes ses suites rouges le sont faute d'outil. */
+export function codeDeLaPorte(code, sortie) {
+  if (code !== 1) return code;
+  const lignes = sortie.split('\n'), i = lignes.findLastIndex((l) => BILAN.test(l));
+  if (i < 1) return code;
+  const [, nom, rouges] = BILAN.exec(lignes[i]);
+  return lignes[i - 1].startsWith(`${nom} : ${rouges} suite(s) en code 127 `) ? INTROUVABLE : code;
+}
+
 /** Une ligne pour la cause : les premières lignes d'erreur de npm (sa dernière ne nomme que son journal), sinon la dernière ligne, comme remote-gate.ts. */
 function derniereCause(sortie) {
   const lignes = sansSecrets(sortie).split('\n').map((l) => l.trim()).filter(Boolean), npm = lignes.filter((l) => /^npm (?:error|ERR!) \S/.test(l));

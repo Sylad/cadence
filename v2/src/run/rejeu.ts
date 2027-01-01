@@ -9,7 +9,7 @@ import { codeDeSignal, DEJA_REJOUE, ligneSignalRejoue, outilsRejoues, rejouerSur
 import { jouerRejeu, rejeuDeCommandeJouee, rejeuxDesTests, rejouerRouges, WORKERS_REDUITS } from '../../../scripts/rejeu-rouges.mjs';
 import { jouerSousPlafond, lignePlafondAtteint, plafondDuRun } from '../../../scripts/plafond-memoire.mjs'; // la commande et son rejeu dans un scope systemd plafonné
 import { delaiSelonWorkers, ligneWorkers, workersDeLaMachine, type WorkersPorte } from '../../../scripts/workers-charge.mjs'; // les workers de la porte selon la charge
-import type { AvecPreparation } from '../../../scripts/preparation-copie.mjs'; import { suivreHorloge, type VeilleHorloge } from '../../../scripts/horloge-machine.mjs'; // L1127 : une horloge qui saute, dite avant les commandes et à côté d'un rouge
+import { codeDeLaPorte, type AvecPreparation } from '../../../scripts/preparation-copie.mjs'; import { suivreHorloge, type VeilleHorloge } from '../../../scripts/horloge-machine.mjs'; // L1127 : une horloge qui saute, dite avant les commandes et à côté d'un rouge
 import { noterDelaiCommandes } from '../../../scripts/etapes-du-run.mjs'; // L1214 : le délai des commandes, noté à l'entrée « porte » (lu par la salle)
 export { lignesRepli, plafondDuRun, plafondMemoireDuDepot, sessionPlafonnee, type Sonde } from '../../../scripts/plafond-memoire.mjs'; // pour run.ts, la session et le lancement sous run.memoryMax
 export { avecMesure } from '../../../scripts/passes-porte-rouge.mjs'; // les commits d'une correction, écrits à côté de la mesure qui les lit
@@ -76,7 +76,7 @@ function lancer(c: string, e: Joueur, out: (l: string) => void, ms: number, work
 
 /** Une commande de la porte ; en échec (pas un délai dépassé, pas un signal), ses rouges sont rejoués seuls d'abord. `ok` : verte, ou rouge de tests
  * sensibles seulement ; `signal` : tuée par un signal au rejeu aussi, aucune correction (L932). */
-type Jouee = { ok: boolean; sortie: string; stdout: string; signal?: number; code?: number | null }; // code : celui de la commande rouge (L1377)
+type Jouee = { ok: boolean; sortie: string; stdout: string; signal?: number; code?: number | null }; // code : celui à juger de la commande rouge (L1377, codeDeLaPorte)
 function jouerCommande(c: string, e: Joueur, out: (l: string) => void, ms: number, workers: number): Jouee {
   const { r, plafond, memoire, signal } = lancer(c, e, out, ms, workers);
   const stdout = r.stdout ?? '', tout = `${stdout}${r.stderr ?? ''}`;
@@ -88,7 +88,7 @@ function jouerCommande(c: string, e: Joueur, out: (l: string) => void, ms: numbe
     return { ok: false, sortie: `$ ${c}\n${tout.slice(-4000)}\n${ligneSignal(c, signal)}`, stdout, signal }; // aucune correction (L932)
   }
   const seul = r.status === null || r.status === 124 || r.error ? { vert: false, dit: '\nla commande n\'est pas allée au bout : rouge, rien n\'est rejoué seul ni excusé (L1345)' } : rejeuSeul(e, c, tout, out, memoire); // `node --test` attrape le signal du délai et sort en 1 (`error` le dit), `timeout` rend 124
-  return { ok: seul.vert, sortie: `$ ${c}\n${tout.slice(-4000)}${r.error ? `\n${r.error.message}` : ''}${seul.dit}`, stdout, code: r.status };
+  return { ok: seul.vert, sortie: `$ ${c}\n${tout.slice(-4000)}${r.error ? `\n${r.error.message}` : ''}${seul.dit}`, stdout, code: codeDeLaPorte(r.status, tout) };
 }
 
 /** L1377 : une commande sortie faute d'outil après porte.gate.install n'a rien jugé. */

@@ -174,7 +174,9 @@ It is bounded (30 minutes, the time limit of a gate command); Ctrl-C, or the run
 `porte du run : porte.gate.install (« npm ci ») jouée dans la copie : environnement préparé en 10,1 s`.
 
 When it fails, one line says why, `environnement non préparé : porte.gate.install (« npm ci ») en échec (code 1, 2,3 s) : …`, and the gate still plays with the earlier dependencies.
-A red made only of commands out with code 127 (tool not found) then judges nothing, whether the install failed or did not bring the tool:
+A red made only of commands out with code 127 (tool not found) then judges nothing, whether the install failed or did not bring the tool. A single command that
+gathers several suites and exits 1 counts as such when its last summary says every red suite was out with 127: the line `<name> : N suite(s) en code 127 …`
+followed by `<name> : ÉCHEC — N suite(s) rouge(s) …`, same name and same N (the form of maritime's `porte-tests.sh`). On such a red:
 
 - `cadence run` ends `porte-rouge` **without a correction session** and without a verdict. The commands after it still play: a real red among
   them opens its correction as usual. Once the environment is repaired,

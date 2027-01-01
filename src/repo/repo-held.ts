@@ -227,6 +227,24 @@ export function deferPlanWrite(
 }
 
 /**
+ * Complète sur place, sous le verrou de l'attente, la première écriture que `completer` reconnaît (il en rend les nouveaux mots, null pour les autres) ;
+ * faux quand aucune : elle a été appliquée entre-temps.
+ */
+export function completePending(root: string, completer: (argv: string[]) => string[] | null): boolean {
+  return withPendingLock(root, () => {
+    const pending = readPending(root);
+    for (const w of pending) {
+      const argv = completer(w.argv);
+      if (!argv) continue;
+      w.argv = argv;
+      writePending(root, pending);
+      return true;
+    }
+    return false;
+  });
+}
+
+/**
  * Une écriture jouée qui échoue, et ce que raf en a dit (sa ligne d'erreur, sans le « raf: » de tête). `stop` : la suite doit attendre aussi (une
  * écriture jouée avant elle pour elle, dont le commit de plan est refusé, L1110) — elle reste en attente, les suivantes y restent sans être jouées.
  */

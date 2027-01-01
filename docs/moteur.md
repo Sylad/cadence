@@ -280,6 +280,8 @@ the case coming back opens a new one. The defects are read once, with the verdic
 
 - The plan is held by a `cadence run`: the writes wait in the pending plan, proof included, and the line says
   `, 1 sous-lot(s) hors fiche dans le plan en attente (raf attente)`.
+  A sub-lot whose `raf add` is still waiting is not added a second time: what another review says of it (a proof) is joined to the note of that
+  pending `raf add`. When the engine does not write (bench due, red tests), the line gives that note in full, to record after `raf attente appliquer`.
 - `raf` refuses, the plan was modified meanwhile, the bench is due, the targeted tests are red, the integration was interrupted: whatever the outcome,
   the line ends with ` ; hors fiche à mettre en sous-lot : raf add …`, the commands to paste in the repository, with the cause of a refusal. A refusal does
   not hold back the review nor `raf done`.

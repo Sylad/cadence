@@ -1,5 +1,4 @@
 # Connaissances du projet
-- Le registre distingue `depot` et `repo`, mais le collecteur du panneau ne transmet que `repo` pour les runs affichés. (L1346, 2026-12-31)
 - `readsResult` (`src/hook/claude-hook.ts:248`) prend un `do` qui suit un pipe pour une condition : `<porte> | grep x | while read l; do …` est refusé, pas corrigé. (L1280, 2026-12-31)
 - `nomsDuRun().entier` contient toutes les sous-tâches sœurs, même quand le run vise une seule sous-tâche. (L1342, 2026-12-31)
 - `garderLiensVivants` renvoie aussi les cibles optionnelles que `ecartsLockfile` écarte après un `npm ci` réussi. (L1355, 2026-12-31)
@@ -41,3 +40,4 @@
 - `runsBetween` peut retenir un run que `runJournals` écarte ensuite tant qu’il reste non clos. (L1362, 2027-01-01)
 - `borne()` écarte un tag local dès qu’une branche distante est connue et qu’aucune ne contient son commit. (L1364, 2027-01-01)
 - `tryGit` applique `trim()` à toute la sortie de `diff-tree`. Les 17 tests ciblés passent et les six nouveaux échouent sur le code de main. (L1392, 2027-01-01)
+- Le second avis préfixe ses identifiants par `avis2-` avant leur rapprochement avec ceux du premier avis. (L1133, 2027-01-01)

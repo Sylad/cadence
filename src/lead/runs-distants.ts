@@ -96,19 +96,23 @@ export function runsDistants(parent: string, entries: TourEntry[], o: { env: Nod
  * et il compte au plafond de son dépôt (second avis de la revue L1096 : une coupure ssh après la grâce le faisait sortir du compte).
  */
 function noterIllisibles(r: RunsDistants, vues: [string, EtatMachine][], etat: Etat, vus: ReturnType<typeof lireRunsVus>): void {
-  const ignore = (run: RunVuGarde): boolean => !!run.run && etat.runsIgnores.includes(run.run);
   for (const [id, v] of vues) {
     const releve = 'erreur' in v ? vus.get(id) : undefined;
-    // dit avant ce relevé : entre ses propres runs, aucun n'en écarte un autre
-    const dits = new Set(r.finis.keys());
-    for (const run of (releve?.runs ?? []).filter((x) => !ignore(x))) {
-      const quand = `au dernier relevé lu (${releve!.lu.slice(0, 10)} ${releve!.lu.slice(11, 16)} UTC), machine illisible depuis`;
-      const dejaDit = dits.has(run.cle);
-      if (run.enCours) {
-        noterCles(r.incertains, run, `${run.quoi} ${quand} : fini ou non, à vérifier sur ${id} avant de relancer`);
-        if (!dejaDit) ajouterRun(r.ailleurs, projetDe(run.cle), runGarde(run, id, `${run.quoi} ${quand}`));
-      } else for (const cle of cles(run)) noterFini(r, cle, `${run.quoi} ${quand}`, run.debut, dits.has(cle));
-    }
+    if (releve) noterReleveGarde(r, id, releve, etat);
+  }
+}
+
+/** Les runs du dernier relevé lu d'une machine illisible, sauf ceux que le lead a fait oublier au moteur. */
+function noterReleveGarde(r: RunsDistants, id: string, releve: Releve, etat: Etat): void {
+  const ignore = (run: RunVuGarde): boolean => !!run.run && etat.runsIgnores.includes(run.run);
+  // dit avant ce relevé : entre ses propres runs, aucun n'en écarte un autre
+  const dits = new Set(r.finis.keys());
+  for (const run of releve.runs.filter((x) => !ignore(x))) {
+    const quand = `au dernier relevé lu (${releve.lu.slice(0, 10)} ${releve.lu.slice(11, 16)} UTC), machine illisible depuis`;
+    if (run.enCours) {
+      noterCles(r.incertains, run, `${run.quoi} ${quand} : fini ou non, à vérifier sur ${id} avant de relancer`);
+      if (!dits.has(run.cle)) ajouterRun(r.ailleurs, projetDe(run.cle), runGarde(run, id, `${run.quoi} ${quand}`));
+    } else for (const cle of cles(run)) noterFini(r, cle, `${run.quoi} ${quand}`, run.debut, dits.has(cle));
   }
 }
 

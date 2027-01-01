@@ -44,6 +44,15 @@ function basculer(r: Racine, ancienne: string, nouvelle: string) {
 }
 const notes = (r: Racine) => (existsSync(join(r.root, 'tenues')) ? readdirSync(join(r.root, 'tenues')) : []);
 
+// Toujours joué, même sans /proc : un fichier entièrement sauté ne s'inscrit pas au journal L1003 et refuse la publication (R7, fichiers-joues-l1003).
+it('la note laissée par un démarrage précédent de la machine ne tient rien et est retirée (L1389)', () => {
+  const root = tempDir(), note = join(root, 'tenues', `${process.pid}-1-00000000-0000-0000-0000-000000000000.json`);
+  mkdirSync(dirname(note), { recursive: true });
+  writeFileSync(note, JSON.stringify({ copies: [A], commande: 'x' }));
+  expect([...copiesTenues(root)]).toEqual([]);
+  expect(existsSync(note)).toBe(false);
+});
+
 describe.skipIf(!existsSync('/proc/self/stat'))('la copie de cadence qu\'un processus vivant a chargée (L1389)', () => {
   it.each([
     ['cadence', ['run', 'Lot L1389 : Lire le lot au plan', '--lot', 'L1389']],

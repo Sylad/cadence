@@ -1,0 +1,2771 @@
+{
+  "lot": "L1347",
+  "consigne": "Avant de finir, écris pour CHAQUE point son champ \"rendu\" dans .cadence/contrats/L1347.json, puis commite ce fichier :\n- fait : {\"fait\": true, \"preuve\": \"chemin/du/fichier:ligne\"} — un fichier commité qui le prouve (un test de préférence), la ligne est facultative ;\n- non fait : {\"fait\": false, \"raison\": \"pourquoi\"}.\nNe change ni \"demande\", ni \"n\", ni \"texte\", ni \"source\", ni \"ou\", ni \"citation\", ne retire aucun point. Un point sans rendu valable rend le run « contrat incomplet » : ni intégré, ni fini.",
+  "demande": "Lot L1347 : Coder la ligne L1347a de la fiche spec-v11.md jointe en pièce, § 13, et rien d'autre ; l'ancienne page marche encore. (lire en entier le lot au plan, ses notes et précisions comprises) Fiche du lot : /home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.md, jointe en pièce : ses critères numérotés sont ceux de l'acceptation, ses voisins sont à traiter ou à laisser avec la raison, la recommandation de chacune de ses questions vaut décision du lead. Avant de rendre : (1) les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI), citée dans le test ; (1 bis) Capture de preuve d'un écran : la donnée de ce qui est montré doit se voir (une couche cochée est dessinée sur la carte, jamais une légende seule sur une carte vide) ; si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier ; (2) aucun état déduit d'un texte libre par motif : lire un champ fixe, sinon dire inconnu ; (3) relire l'état juste avant d'écrire ; (4) jouer la commande que chaque message conseille ; (5) s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas : finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> » ; (6) une preuve de durée tient en 3 tirages avant et 3 après, une seule version de node, sans charge fabriquée et en 15 min au plus au total : la machine est partagée, écris la charge à côté du chiffre ; un test déjà vert dont le code n'a pas changé ne se rejoue pas ; (7) la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture : la porte de fin la joue une fois, et te rend ses rouges ; pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent, et une suite entière seulement pour comprendre un rouge de la porte ; EXCEPTION : si la demande est de MESURER la porte ou la suite, c'est accordé d'avance, trois passages et 25 min au plus, jamais remis à un autre lot. Leçons de nos derniers refus, à contrôler une par une sur ton diff : (a) Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre ; (b) Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé et corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml) ; (c) Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant) et traiter tous les sites dans le même lot ; (d) Quand une valeur est lue avant d'agir (plan, tour, verdict, réglage), tester le cas où la source change entre la lecture et l'usage ; (e) Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée : il ne doit ni accuser une cause voisine ni se contredire ; (f) Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations et des formes voisines réelles, y compris en code en ligne ; (g) Rejouer chaque message de refus ou de remède dans un test : la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape ; (h) Pour toute clé de cache ou d'identité, chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune) et en faire un test ; (i) Comparer chaque commande modifiée avant et après le lot avec la même entrée : une option inconnue ou un cas auparavant refusé ne doit pas passer en silence ; (j) Tester chaque format documenté du champ lot (`projet:lot`, lot seul, `-`) et vérifier qu’aucun nom de projet n’est inventé. Puis, une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose) avec la demande du lot et le diff à lire lui-même, sans ton résumé ; il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un) et rend chaque défaut avec une commande qui le montre. Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand, avec un test vu rouge puis vert (en correction de revue, les mineurs anciens restent laissés) ; une seule relecture. Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) ».",
+  "points": [
+    {
+      "n": 1,
+      "texte": "Coder la ligne L1347a du § 13 de spec-v11.md",
+      "source": "demande",
+      "ou": "",
+      "citation": "Coder la ligne L1347a de la fiche spec-v11.md jointe en pièce, § 13",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 2,
+      "texte": "Ne rien coder d'autre que la ligne L1347a",
+      "source": "demande",
+      "ou": "",
+      "citation": "et rien d'autre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 3,
+      "texte": "L'ancienne page de la salle marche encore après le lot",
+      "source": "demande",
+      "ou": "",
+      "citation": "l'ancienne page marche encore",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 4,
+      "texte": "Lire en entier le lot au plan, notes et précisions comprises",
+      "source": "demande",
+      "ou": "",
+      "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 5,
+      "texte": "Les critères numérotés de la fiche du lot sont ceux de l'acceptation",
+      "source": "demande",
+      "ou": "",
+      "citation": "ses critères numérotés sont ceux de l'acceptation",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 6,
+      "texte": "Traiter chaque voisin de la fiche ou le laisser en donnant la raison",
+      "source": "demande",
+      "ou": "",
+      "citation": "ses voisins sont à traiter ou à laisser avec la raison",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 7,
+      "texte": "Appliquer la recommandation de chaque question de la fiche comme décision du lead",
+      "source": "demande",
+      "ou": "",
+      "citation": "la recommandation de chacune de ses questions vaut décision du lead",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 8,
+      "texte": "Les données de test viennent d'une vraie source du projet",
+      "source": "demande",
+      "ou": "",
+      "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 9,
+      "texte": "La source réelle des données est citée dans le test",
+      "source": "demande",
+      "ou": "",
+      "citation": "citée dans le test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 10,
+      "texte": "Une capture de preuve d'écran laisse voir la donnée de ce qui est montré",
+      "source": "demande",
+      "ou": "",
+      "citation": "la donnée de ce qui est montré doit se voir",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 11,
+      "texte": "Si la sonde ne sert pas la donnée à montrer, la servir depuis un vrai fichier",
+      "source": "demande",
+      "ou": "",
+      "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 12,
+      "texte": "Ne déduire aucun état d'un texte libre par motif : lire un champ fixe, sinon dire inconnu",
+      "source": "demande",
+      "ou": "",
+      "citation": "aucun état déduit d'un texte libre par motif : lire un champ fixe, sinon dire inconnu",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 13,
+      "texte": "Relire l'état juste avant d'écrire",
+      "source": "demande",
+      "ou": "",
+      "citation": "relire l'état juste avant d'écrire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 14,
+      "texte": "Jouer la commande que chaque message conseille",
+      "source": "demande",
+      "ou": "",
+      "citation": "jouer la commande que chaque message conseille",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 15,
+      "texte": "Ne pas contourner une décision du lead manquante",
+      "source": "demande",
+      "ou": "",
+      "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 16,
+      "texte": "Si une décision manque, finir le message du dernier commit par une ligne DÉCISION-LEAD avec la question et la recommandation",
+      "source": "demande",
+      "ou": "",
+      "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 17,
+      "texte": "Une preuve de durée tient en 3 tirages avant et 3 après",
+      "source": "demande",
+      "ou": "",
+      "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 18,
+      "texte": "Une preuve de durée utilise une seule version de node",
+      "source": "demande",
+      "ou": "",
+      "citation": "une seule version de node",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 19,
+      "texte": "Une preuve de durée se fait sans charge fabriquée",
+      "source": "demande",
+      "ou": "",
+      "citation": "sans charge fabriquée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 20,
+      "texte": "Une preuve de durée prend 15 min au plus au total",
+      "source": "demande",
+      "ou": "",
+      "citation": "en 15 min au plus au total",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 21,
+      "texte": "Écrire la charge de la machine à côté du chiffre mesuré",
+      "source": "demande",
+      "ou": "",
+      "citation": "écris la charge à côté du chiffre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 22,
+      "texte": "Ne pas rejouer un test déjà vert dont le code n'a pas changé",
+      "source": "demande",
+      "ou": "",
+      "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 23,
+      "texte": "Ne pas jouer la suite entière du projet dans la session ni par la relecture, sauf pour comprendre un rouge de la porte",
+      "source": "demande",
+      "ou": "",
+      "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 24,
+      "texte": "Pendant le lot, jouer seulement les tests des fichiers touchés et de ceux qui les importent",
+      "source": "demande",
+      "ou": "",
+      "citation": "seulement les tests des fichiers touchés et de ceux qui les importent",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 25,
+      "texte": "Si la demande est de mesurer la porte ou la suite : trois passages et 25 min au plus, jamais remis à un autre lot",
+      "source": "demande",
+      "ou": "",
+      "citation": "si la demande est de MESURER la porte ou la suite, c'est accordé d'avance, trois passages et 25 min au plus, jamais remis à un autre lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 26,
+      "texte": "Contrôler une par une les leçons des derniers refus sur le diff",
+      "source": "demande",
+      "ou": "",
+      "citation": "à contrôler une par une sur ton diff",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 27,
+      "texte": "Leçon a : essayer le code sur la vraie entrée avant de rendre",
+      "source": "demande",
+      "ou": "",
+      "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 28,
+      "texte": "Leçon b : relire chaque doc, carte.md et aide CLI décrivant le comportement changé et corriger toute phrase devenue fausse",
+      "source": "demande",
+      "ou": "",
+      "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé et corriger toute phrase devenue fausse avant de rendre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 29,
+      "texte": "Leçon c : avant de modifier une fonction, chercher par grep ses appelants, doublons et chemins voisins",
+      "source": "demande",
+      "ou": "",
+      "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 30,
+      "texte": "Leçon c : traiter tous les sites trouvés dans le même lot",
+      "source": "demande",
+      "ou": "",
+      "citation": "traiter tous les sites dans le même lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 31,
+      "texte": "Leçon d : tester le cas où la source change entre la lecture et l'usage",
+      "source": "demande",
+      "ou": "",
+      "citation": "tester le cas où la source change entre la lecture et l'usage",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 32,
+      "texte": "Leçon e : provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
+      "source": "demande",
+      "ou": "",
+      "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 33,
+      "texte": "Leçon e : un message d'échec n'accuse pas une cause voisine et ne se contredit pas",
+      "source": "demande",
+      "ou": "",
+      "citation": "il ne doit ni accuser une cause voisine ni se contredire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 34,
+      "texte": "Leçon f : pour tout appariement de textes, jouer deux reformulations et des formes voisines réelles, y compris en code en ligne",
+      "source": "demande",
+      "ou": "",
+      "citation": "jouer deux reformulations et des formes voisines réelles, y compris en code en ligne",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 35,
+      "texte": "Leçon g : rejouer chaque message de refus ou de remède dans un test",
+      "source": "demande",
+      "ou": "",
+      "citation": "Rejouer chaque message de refus ou de remède dans un test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 36,
+      "texte": "Leçon g : la commande citée marche telle quelle, options comprises, depuis le dossier où on la tape",
+      "source": "demande",
+      "ou": "",
+      "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 37,
+      "texte": "Leçon h : pour toute clé de cache ou d'identité, tester deux entrées distinctes qui donnent la même clé",
+      "source": "demande",
+      "ou": "",
+      "citation": "chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune) et en faire un test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 38,
+      "texte": "Leçon i : comparer chaque commande modifiée avant et après le lot avec la même entrée",
+      "source": "demande",
+      "ou": "",
+      "citation": "Comparer chaque commande modifiée avant et après le lot avec la même entrée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 39,
+      "texte": "Leçon i : une option inconnue ou un cas auparavant refusé ne passe pas en silence",
+      "source": "demande",
+      "ou": "",
+      "citation": "une option inconnue ou un cas auparavant refusé ne doit pas passer en silence",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 40,
+      "texte": "Leçon j : tester chaque format documenté du champ lot",
+      "source": "demande",
+      "ou": "",
+      "citation": "Tester chaque format documenté du champ lot (`projet:lot`, lot seul, `-`)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 41,
+      "texte": "Leçon j : vérifier qu'aucun nom de projet n'est inventé",
+      "source": "demande",
+      "ou": "",
+      "citation": "vérifier qu’aucun nom de projet n’est inventé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 42,
+      "texte": "Une fois les tests verts, lancer une relecture par un sous-agent neuf general-purpose avant de rendre",
+      "source": "demande",
+      "ou": "",
+      "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 43,
+      "texte": "Le relecteur reçoit la demande du lot et lit lui-même le diff, sans résumé de l'auteur",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 44,
+      "texte": "Le relecteur contrôle les leçons et chaque critère du lot un par un",
+      "source": "demande",
+      "ou": "",
+      "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 45,
+      "texte": "Le relecteur rend chaque défaut avec une commande qui le montre",
+      "source": "demande",
+      "ou": "",
+      "citation": "rend chaque défaut avec une commande qui le montre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 46,
+      "texte": "Corriger tout défaut montré dans ce que ce run a écrit, petit ou grand",
+      "source": "demande",
+      "ou": "",
+      "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 47,
+      "texte": "Chaque correction de défaut a un test vu rouge puis vert",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec un test vu rouge puis vert",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 48,
+      "texte": "Faire une seule relecture",
+      "source": "demande",
+      "ou": "",
+      "citation": "une seule relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 49,
+      "texte": "Écrire dans le dernier commit la ligne RELECTURE avec les défauts trouvés et corrigés",
+      "source": "demande",
+      "ou": "",
+      "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 50,
+      "texte": "Le lot livre côté serveur la place unique de chaque lot, les textes et les flux de vie",
+      "source": "plan",
+      "ou": "title",
+      "citation": "Salle v3, serveur : place unique de chaque lot, textes et flux de vie (D-149)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 51,
+      "texte": "Le lot passe après L1346",
+      "source": "plan",
+      "ou": "after",
+      "citation": "- L1346",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 52,
+      "texte": "Suivre la fiche v11 et ses six choix validés",
+      "source": "plan",
+      "ou": "notes",
+      "citation": "fiche v11 et ses six choix validés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 53,
+      "texte": "Le périmètre comprend les paragraphes et critères que cite la ligne L1347a",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.md",
+      "ou": "ligne 2",
+      "citation": "paragraphes et critères qu'elle cite",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 54,
+      "texte": "Aucun nom de projet, de machine ou de lot tiré des dessins dans le code, les tests, les images ou la doc",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.md",
+      "ou": "ligne 5",
+      "citation": "aucun nom de projet, de machine ou de lot tiré de ces dessins dans le code, les tests, les images ou la doc",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 55,
+      "texte": "Le jeu figé emploie des noms inventés (alpha, beta)",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.md",
+      "ou": "ligne 5",
+      "citation": "noms inventés (alpha, beta) dans le jeu figé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 56,
+      "texte": "En cas de désaccord entre fiche et dessin, suivre la fiche",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.md",
+      "ou": "ligne 6",
+      "citation": "la fiche gagne",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 57,
+      "texte": "Dire au rapport tout désaccord entre fiche et dessin",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.md",
+      "ou": "ligne 6",
+      "citation": "le dire au rapport",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 58,
+      "texte": "Ne rien redessiner de la maquette v11 validée",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.md",
+      "ou": "ligne 6",
+      "citation": "ne rien redessiner",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 59,
+      "texte": "Ce qui n'est pas écrit dans la fiche se comporte comme dans docs/salle.md",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "Qui tranche",
+      "citation": "Ce qui n'est écrit nulle part ici se comporte comme dans `docs/salle.md`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 60,
+      "texte": "Garder les réglages salle existants, --etat, --ouvertures, les routes /vue et /flux et le panneau « La salle ne peut rien lire »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 1",
+      "citation": "`--etat`, `--ouvertures`, routes `/vue` et `/flux`, le panneau « La salle ne peut rien lire »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 61,
+      "texte": "Un lot est identifié par projet:lot ; deux runs du même lot font un seul lot",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "Deux runs du même lot font un seul lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 62,
+      "texte": "Un run sans lot a la clé projet:#<id du run>",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "clé `projet:#<id du run>`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 63,
+      "texte": "Un run sans lot est nommé « sans lot », avec sa demande coupée pour titre",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "nom affiché « sans lot », titre = sa `demande` coupée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 64,
+      "texte": "Un run sans lot suit les règles 1 à 4 et compte comme un lot",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "Il suit les règles 1 à 4 et compte comme un lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 65,
+      "texte": "Le run du lot est le dernier lancé, toutes machines confondues",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "le dernier lancé, toutes machines confondues",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 66,
+      "texte": "Un run qui porte relance ne compte pas comme run du lot",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "un run qui porte `relance` ne compte pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 67,
+      "texte": "Un run vivant est le run du lot en vol, attend ou bloque non arrete, non clos et sans tranche",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "statut `vol`, `attend` ou `bloque` non `arrete`, non clos, sans `tranche`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 68,
+      "texte": "Un run bloque ou attend cesse d'être vivant si une ligne parlante autre que LANCÉ ou QUESTION est postérieure à sa fin (sinon posee, sinon dernier)",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "s'il est `bloque` ou `attend` et qu'une ligne parlante autre que `LANCÉ` ou `QUESTION` est postérieure à sa `fin` (sinon `posee`, sinon `dernier`)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 69,
+      "texte": "Un run en vol sur une machine muette ou figée cesse d'être vivant si une telle ligne est postérieure à l'heure lu de la machine",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "s'il est en `vol` sur une machine muette ou figée et qu'une telle ligne est postérieure à l'heure `lu` de la machine",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 70,
+      "texte": "Un run arrêté en route : arrete vrai, dernier de moins de 72 h, lot hors de la file, sans ligne parlante ni run postérieurs",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "`dernier` de moins de 72 h, lot hors de la file, sans ligne parlante ni run postérieurs",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 71,
+      "texte": "Porter de 24 h à 72 h la durée pendant laquelle le serveur rend les runs arrete",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "à porter à 72 h pour les runs `arrete` (L1347a)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 72,
+      "texte": "Un run arrêté en route n'a aucune colonne mais une entrée rouge dans « À regarder »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "Aucune colonne ; une entrée rouge dans « À regarder »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 73,
+      "texte": "L'étape Code regroupe Lancé, Maquette, Session, Tests et toute étape inconnue",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "Code = `Lancé`, `Maquette`, `Session`, `Tests` et toute étape inconnue",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 74,
+      "texte": "L'étape Tests regroupe Porte et Intégré",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "Tests = `Porte` et `Intégré`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 75,
+      "texte": "L'étape Relecture regroupe Revue et QA",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "Relecture = `Revue` et `QA`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 76,
+      "texte": "Une étape refaite fait deux passages",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "une étape refaite fait deux passages",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 77,
+      "texte": "Le type d'une ligne est lu avec ou sans le suffixe -AUTO",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "type lu avec ou sans `-AUTO`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 78,
+      "texte": "Une ligne parlante est une ligne du lot dont le type est nommé aux règles 5 à 9, ou LANCÉ",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "une ligne du lot dont le type est nommé aux règles 5 à 9 du § 3, ou `LANCÉ`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 79,
+      "texte": "À la même minute, l'ordre d'écriture des lignes départage",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "À la même minute, l'ordre d'écriture départage",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 80,
+      "texte": "Le verdict d'une ligne REVUE est conforme, non conforme ou aucun (indécis, sans verdict)",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "conforme, non conforme, ou aucun (« indécis », « sans verdict »)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 81,
+      "texte": "Une REVUE sans verdict n'efface pas le dernier verdict",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "une `REVUE` sans verdict ne l'efface pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 82,
+      "texte": "Corriger verdictConforme, qui dit aujourd'hui « non conforme » pour un indécis",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "`verdictConforme` change",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 83,
+      "texte": "Un lot est refusé si son dernier verdict est non conforme",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "le dernier verdict est non conforme",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 84,
+      "texte": "Un lot est aussi refusé si une ligne de correction ou CODEX-PROUVÉ est postérieure au verdict, ou écrite sans verdict",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "est postérieure à ce verdict, ou écrite sans qu'il y en ait",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 85,
+      "texte": "Est actif : un run en vol sur une machine ni muette ni figée, une relecture ou correction sur place en cours, un travail hors lot",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "run en `vol` sur une machine ni muette ni figée ; relecture (règle 6) ou correction sur place (règle 8a) en cours ; travail hors lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 86,
+      "texte": "Un run qui attend ou est bloqué n'est pas actif",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "Un run qui attend ou est bloqué n'est pas actif",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 87,
+      "texte": "Un run en vol tient une place et un travail hors lot tient ses places",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "un run en `vol` : une. Un travail hors lot : ses `places`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 88,
+      "texte": "Un run qui attend ou est bloqué ne tient pas de place mais garde sa rangée",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "Un run qui attend ou est bloqué n'en tient pas ; il garde sa rangée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 89,
+      "texte": "Une machine est muette quand erreur est présente depuis 30 s ou plus",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "`erreur` présente depuis 30 s ou plus (`erreurDepuis`)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 90,
+      "texte": "Le jour est le jour local de la machine qui sert la page",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 2",
+      "citation": "jour local de la machine qui sert la page",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 91,
+      "texte": "Livrer placeDuLot, fonction pure seule à décider de la place d'un lot",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3",
+      "citation": "Une fonction pure `placeDuLot`, seule à décider",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 92,
+      "texte": "Colonnes, totaux, phrase et « À regarder » utilisent toutes placeDuLot",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3",
+      "citation": "colonnes, totaux, phrase et « À regarder » l'utilisent toutes",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 93,
+      "texte": "Un lot a une seule place, donnée par la première règle vraie dans l'ordre du tableau",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3",
+      "citation": "Un lot a une seule place. Première règle vraie, dans cet ordre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 94,
+      "texte": "Règle 1 : run vivant en étape Code, lot non refusé à son lancement → Code",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, règle 1",
+      "citation": "run vivant, étape Code, lot non refusé au moment de son lancement",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 95,
+      "texte": "Règle 2 : même run, lot refusé à son lancement → Correction, « en cours »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, règle 2",
+      "citation": "même run, lot refusé au moment de son lancement",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 96,
+      "texte": "Règle 3 : run vivant en étape Tests → Tests",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, règle 3",
+      "citation": "run vivant, étape Tests",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 97,
+      "texte": "Règle 4 : run vivant en étape Relecture → Relecture",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, règle 4",
+      "citation": "run vivant, étape Relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 98,
+      "texte": "Règle 5 : lot intégré dont le premier INTÉGRÉ est d'aujourd'hui → Intégrés",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, règle 5",
+      "citation": "son premier `INTÉGRÉ` étant d'aujourd'hui",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 99,
+      "texte": "Règle 5 sans aucune source déclarée : run integre fini aujourd'hui avec principale = true → Intégrés",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, règle 5",
+      "citation": "sans aucune source déclarée, run `integre` fini aujourd'hui avec `principale` = true",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 100,
+      "texte": "Règle 6 : dernière ligne parlante RELECTURE → Relecture, carte active",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, règle 6",
+      "citation": "dernière ligne parlante `RELECTURE`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 101,
+      "texte": "Règle 6 : la carte porte « par » suivi du texte de la ligne avant la première virgule",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, règle 6",
+      "citation": "« par <texte de la ligne avant la première virgule> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 102,
+      "texte": "Règle 7a : dernière ligne parlante = entrée ratée → Entrée, inerte, jaune, « ratée »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, règle 7a",
+      "citation": "dernière ligne parlante = entrée ratée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 103,
+      "texte": "Règle 7b : dernière ligne parlante REVUE conforme → Entrée, inerte, neutre, « conforme »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, règle 7b",
+      "citation": "dernière ligne parlante `REVUE` conforme",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 104,
+      "texte": "Règle 8a : CORRECTION-SUR-PLACE commençant par « lancée », « conflit seul » ou « reprise » → Correction, active, « en cours »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, règle 8a",
+      "citation": "dont le texte commence par « lancée », « conflit seul » ou « reprise »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 105,
+      "texte": "Règle 8b : REVUE non conforme, CODEX-PROUVÉ, CORRECTION, autre CORRECTION-SUR-PLACE ou son ÉCHEC → Correction, inerte, tireté, « en file »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, règle 8b",
+      "citation": "dernière ligne parlante `REVUE` non conforme, `CODEX-PROUVÉ`, `CORRECTION`, `CORRECTION-SUR-PLACE` (autre texte), `CORRECTION-SUR-PLACE-ÉCHEC`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 106,
+      "texte": "Règle 9a : REVUE sans verdict, REVUE-ÉCHEC ou REVUE-VIDE → Relecture, inerte, tireté, « relu sans verdict »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, règle 9a",
+      "citation": "dernière ligne parlante `REVUE` sans verdict, `REVUE-ÉCHEC`, `REVUE-VIDE`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 107,
+      "texte": "Règle 9b : FINI, A_REVOIR, RE-REVUE, REVUE-PERDUE, RÉPONDU ou CORRIGÉ-SUR-PLACE → Relecture, inerte, tireté, « attend un relecteur »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, règle 9b",
+      "citation": "dernière ligne parlante `FINI`, `A_REVOIR`, `RE-REVUE`, `REVUE-PERDUE`, `RÉPONDU`, `CORRIGÉ-SUR-PLACE`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 108,
+      "texte": "Règle 9c : dernière ligne parlante QUESTION → Relecture, inerte, jaune, « question »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, règle 9c",
+      "citation": "dernière ligne parlante `QUESTION`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 109,
+      "texte": "Règle 10 : lot dans la file → À faire, compté, jamais dessiné en carte",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, règle 10",
+      "citation": "compté, jamais dessiné en carte",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 110,
+      "texte": "Un lot qu'aucune règle ne place n'a aucune colonne",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3",
+      "citation": "| – | sinon | aucune | – |",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 111,
+      "texte": "Après INTÉGRÉ, seuls LANCÉ et RELECTURE rouvrent le lot",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3",
+      "citation": "après `INTÉGRÉ`, seuls `LANCÉ` et `RELECTURE` rouvrent le lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 112,
+      "texte": "Entrée ratée : ligne INTÉGRÉ-ÉCHEC ou SUITE-ÉCHEC d'un lot dont le dernier verdict est conforme",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3",
+      "citation": "ligne `INTÉGRÉ-ÉCHEC`, ou ligne `SUITE-ÉCHEC`, dont le lot a pour dernier verdict « conforme »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 113,
+      "texte": "Sans dernier verdict conforme, une telle ligne d'échec n'est pas parlante",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3",
+      "citation": "Sans ce verdict, la ligne n'est pas parlante",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 114,
+      "texte": "SUITE, LEÇONS, VOISINS et les autres types ne déplacent rien",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3",
+      "citation": "`SUITE`, `LEÇONS`, `VOISINS` et les autres types ne déplacent rien",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 115,
+      "texte": "LANCÉ et QUESTION ne mettent jamais fin à un run vivant",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3",
+      "citation": "`LANCÉ` et `QUESTION` ne mettent jamais fin à un run vivant",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 116,
+      "texte": "LANCÉ en dernier sans run vivant : aucune colonne, sauf règle 10",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3",
+      "citation": "`LANCÉ` en dernier sans run vivant : aucune colonne, sauf règle 10",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 117,
+      "texte": "Un FINI avec un rc= autre que integre ou 0 n'est pas parlant",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3",
+      "citation": "`FINI` avec un `rc=` autre que `integre` ou `0` : pas parlante",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 118,
+      "texte": "REVUE-PERDUE précédée d'une ligne de correction ou CODEX-PROUVÉ n'est pas parlante : le lot garde sa place",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3",
+      "citation": "pas parlante, le lot garde sa place",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 119,
+      "texte": "Les règles 7a et 9c exigent une dernière ligne parlante de moins de 72 h",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Âge",
+      "citation": "Dernière ligne parlante de moins de 72 h pour les règles 7a et 9c",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 120,
+      "texte": "Les règles 6, 7b, 8a, 8b, 9a et 9b exigent une ligne de moins de 24 h",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Âge",
+      "citation": "de moins de 24 h pour 6, 7b, 8a, 8b, 9a et 9b",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 121,
+      "texte": "Un lot placé par ces règles n'est ni done ni dropped dans son plan",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Âge",
+      "citation": "Le lot n'est ni `done` ni `dropped` dans son plan",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 122,
+      "texte": "Plan illisible, lot absent du plan ou sans status : l'âge seul décide",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Âge",
+      "citation": "Plan illisible, lot absent du plan ou sans `status` : l'âge seul décide",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 123,
+      "texte": "Le verdict des règles 1, 2 et 7a n'a pas de borne d'âge",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Âge",
+      "citation": "Le verdict des règles 1, 2 et 7a n'a pas de borne d'âge",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 124,
+      "texte": "Une ligne sans date ne place aucun lot",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Âge",
+      "citation": "Une ligne sans date ne place aucun lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 125,
+      "texte": "Un nom tout en majuscules sans chiffre, absent du plan, ne suit que la règle 6",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3",
+      "citation": "Un nom tout en majuscules sans chiffre, absent du plan (`<projet>:VERSION`) : règle 6 seulement",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 126,
+      "texte": "Une fournée fait une seule carte à la place du porteur, nommée « <porteur> + N »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Fournée",
+      "citation": "une seule carte, à la place du porteur, nom « <porteur> + N »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 127,
+      "texte": "Une fournée compte 1 + N dans les totaux de lots et 1 dans les places",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Fournée",
+      "citation": "Elle compte 1 + N dans les totaux de lots, 1 dans les places",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 128,
+      "texte": "L'INTÉGRÉ d'une fournée vaut 1 + N lots intégrés",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Fournée",
+      "citation": "Son `INTÉGRÉ` vaut 1 + N lots intégrés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 129,
+      "texte": "Premier coup, durée et moyennes comptent une fournée une seule fois",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Fournée",
+      "citation": "premier coup, durée et moyennes la comptent une fois",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 130,
+      "texte": "Un lot porté qui a sa propre ligne parlante ou son propre run, postérieurs, sort de la fournée",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Fournée",
+      "citation": "Un porté qui a sa propre ligne parlante ou son propre run, postérieurs, en sort",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 131,
+      "texte": "Un travail hors lot a sa carte dans la colonne qu'il nomme",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Travail hors lot",
+      "citation": "carte dans la colonne qu'il nomme",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 132,
+      "texte": "Un travail hors lot n'est compté dans aucun nombre de lots mais l'est dans les places de sa machine",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Travail hors lot",
+      "citation": "compté nulle part dans les nombres de lots, compté dans les places de sa machine",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 133,
+      "texte": "Une carte porte un seul signe, le premier vrai, qui donne couleur et note",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Signe d'une carte",
+      "citation": "un seul, le premier vrai. Il donne la couleur et la note",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 134,
+      "texte": "Signe machine muette ou figée : tireté gris, note « lu à 12 h 58 »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Signe d'une carte",
+      "citation": "tireté gris, barre grise, sans mouvement",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 135,
+      "texte": "Signe run bloque : rouge, « bloqué »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Signe d'une carte",
+      "citation": "| run `bloque` | rouge | « bloqué » |",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 136,
+      "texte": "Signe run qui attend une réponse ou règle 9c : jaune, « question »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Signe d'une carte",
+      "citation": "run qui attend une réponse, ou règle 9c",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 137,
+      "texte": "Signe run qui attend autre chose : tireté gris, raison passée par <raison>, heures écrites « 14 h 20 », coupée à 24 caractères",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Signe d'une carte",
+      "citation": "sa `raison`, passée par <raison> (§ 4.2), heures écrites « 14 h 20 », puis coupée à 24 caractères",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 138,
+      "texte": "Signe règle 7a : cadre jaune sans barre, « ratée »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Signe d'une carte",
+      "citation": "cadre jaune, sans barre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 139,
+      "texte": "Signe lent : jaune, « 2 fois plus », rapport arrondi à l'entier inférieur",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Signe d'une carte",
+      "citation": "« 2 fois plus » (rapport arrondi à l'entier inférieur)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 140,
+      "texte": "Signe en trop : cadre tireté jaune, barre bleue, « en trop »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Signe d'une carte",
+      "citation": "cadre tireté jaune, barre bleue",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 141,
+      "texte": "Signe travail hors lot : note « hors lot »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, Signe d'une carte",
+      "citation": "« hors lot »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 142,
+      "texte": "En trop : N = places tenues par des runs en vol moins les places de la machine ; les N derniers lancés sont en trop",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, En trop",
+      "citation": "Les N runs en `vol` lancés en dernier sont en trop",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 143,
+      "texte": "Places inconnues ou à 0 : aucun lot en trop",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, En trop",
+      "citation": "Places inconnues ou à 0 : jamais en trop",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 144,
+      "texte": "Un lot à la fois lent et en trop garde la note du lent et prend le cadre tireté",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 3, En trop",
+      "citation": "Un lot à la fois lent et en trop garde la note du lent et prend aussi le cadre tireté",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 145,
+      "texte": "Les textes sont rendus mot pour mot",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4",
+      "citation": "Textes mot pour mot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 146,
+      "texte": "Les pluriels des textes sont accordés",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4",
+      "citation": "Pluriels accordés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 147,
+      "texte": "La phrase d'état est la première vraie de la liste ordonnée",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.1",
+      "citation": "Première vraie",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 148,
+      "texte": "Phrase 1, rien lu encore : « Lecture en cours » + « N machines »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.1",
+      "citation": "rien lu encore : « Lecture en cours » + « N machines »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 149,
+      "texte": "Phrase 2 : « Ça coince » si un lot est bloqué, un run arrêté en route, une machine muette ou une source illisible",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.1",
+      "citation": "un lot bloqué, un run arrêté en route, une machine muette ou une source illisible : « Ça coince »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 150,
+      "texte": "« Ça coince » donne le décompte de chaque cause, termes nuls omis",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.1",
+      "citation": "« 1 lot bloqué, 1 lot arrêté en route, 1 machine muette, 1 source illisible », termes nuls omis",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 151,
+      "texte": "« Ça coince » ajoute « le reste avance » s'il reste une carte active",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.1",
+      "citation": "puis « le reste avance » s'il reste une carte active",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 152,
+      "texte": "« Ça coince » passe avant « Moteur arrêté »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.1",
+      "citation": "Passe avant le moteur arrêté",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 153,
+      "texte": "Phrase 3 : « Moteur arrêté » + « depuis … » puis au plus trois termes, ou « aucun lot en cours »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.1",
+      "citation": "« depuis 20 h 00 » puis au plus trois termes de la liste ci-dessous, ou « aucun lot en cours »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 154,
+      "texte": "Phrase 4 : « Ça avance » + trois termes au plus dès qu'une carte est active",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.1",
+      "citation": "au moins une carte active : « Ça avance » (point vert) + trois termes au plus",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 155,
+      "texte": "Aucun lot actif mais un travail hors lot : « <nom> en cours »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.1",
+      "citation": "Aucun lot actif mais un travail hors lot : « <nom> en cours »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 156,
+      "texte": "Phrase 5 : sinon « À l'arrêt » + trois termes au plus",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.1",
+      "citation": "sinon : « À l'arrêt » (sans point) + trois termes au plus",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 157,
+      "texte": "À l'arrêt avec tout à zéro : « aucun lot en cours », puis « N à faire » si la file n'est pas vide",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.1",
+      "citation": "tout à zéro : « aucun lot en cours », puis « N à faire » si la file n'est pas vide",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 158,
+      "texte": "Les termes sont donnés dans l'ordre fixé et seulement s'ils sont non nuls",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.1",
+      "citation": "Termes, dans cet ordre, non nuls",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 159,
+      "texte": "Les termes « se codent », « en tests », « sont relus », « se corrigent » ne comptent que les cartes actives",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.1",
+      "citation": "« N se codent », « N en tests », « N sont relus », « N se corrigent » (ces quatre : cartes **actives** seulement)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 160,
+      "texte": "Le terme « N attendent le quota » compte les runs à l'état quota",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.1",
+      "citation": "« N attendent le quota » (`etat: quota`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 161,
+      "texte": "Les termes suivants sont question, correction, relecteur, entrée, dans cet ordre",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.1",
+      "citation": "« N posent une question », « N attendent leur correction », « N attendent un relecteur », « N attendent leur entrée »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 162,
+      "texte": "Le nombre de « À regarder » compte les entrées, pas les lots",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "Le nombre compte les entrées, pas les lots",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 163,
+      "texte": "Zéro entrée donne « Rien à regarder »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "Zéro : « Rien à regarder » en blanc, sans ligne",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 164,
+      "texte": "Chaque entrée a un sujet, son projet, puis son texte",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "sujet en gras + projet en texte second, puis son texte",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 165,
+      "texte": "Les entrées suivent l'ordre du tableau, puis de la plus ancienne à la plus récente",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "celui du tableau, puis de la plus ancienne à la plus récente",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 166,
+      "texte": "Entrée rouge lot bloqué : « bloqué : <raison> »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "« bloqué : <raison> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 167,
+      "texte": "Entrée rouge run arrêté en route : « arrêté en route à … : <raison> », heure prise à fin, sinon dernier",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "« arrêté en route à 18 h 20 : <raison> » (heure : `fin`, sinon `dernier`)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 168,
+      "texte": "Entrée rouge machine muette : « ne répond plus depuis …, ses lots sont montrés tels qu'à cette heure »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "« ne répond plus depuis 12 h 58, ses lots sont montrés tels qu'à cette heure »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 169,
+      "texte": "Entrée rouge machine jamais lue et en erreur : « ne répond pas, ses lots sont inconnus »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "« ne répond pas, ses lots sont inconnus »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 170,
+      "texte": "Entrée rouge source illisible : « ne se lit plus : <raison> », la raison étant ce qui suit « illisible : »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "<raison> est ce qui suit « illisible : »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 171,
+      "texte": "L'événement de panne gagne un champ source portant le nom de la source",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "l'événement gagne un champ `source` (le nom)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 172,
+      "texte": "Entrée jaune moteur arrêté : sujet « Moteur », « arrêté depuis … : <raison> »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "« arrêté depuis 20 h 00 : <raison> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 173,
+      "texte": "Entrée jaune pour la question d'un run ou la règle 9c, avec la question entre guillemets",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "question d'un run ou règle 9c",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 174,
+      "texte": "Entrée jaune question du complément : sujet « Question », son texte",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "question du complément",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 175,
+      "texte": "Une seule entrée ratée : « conforme mais resté dehors, <durée> »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "« conforme mais resté dehors, 3 h 33 »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 176,
+      "texte": "Deux entrées ratées et plus sont groupées sous « N lots restés dehors », avec trois lots nommés et la durée maximale",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "« L1, L2, L3 et 2 autres : conformes, 3 h 33 au plus »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 177,
+      "texte": "Entrée jaune « mise en ligne bloquée : <texte court> » si la dernière ligne de livraison du projet est BLOQUÉE",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "parmi `LIVRÉ`, `LIVRAISON-PARTIELLE`, `LIVRAISON-BLOQUÉE` d'un projet, la dernière est `BLOQUÉE`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 178,
+      "texte": "Entrée jaune machine figée : « n'envoie plus rien depuis … »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "« n'envoie plus rien depuis 12 h 58 »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 179,
+      "texte": "Entrée jaune machine écartée ou places dépassées : « <raison>, 4 lots pour 3 places », chaque moitié seulement si vraie",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "« <raison>, 4 lots pour 3 places » (chaque moitié seulement si elle est vraie",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 180,
+      "texte": "Si le complément compte plus de places prises que de cartes : « 4 places prises pour 3 »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "le complément en compte plus que de cartes : « 4 places prises pour 3 »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 181,
+      "texte": "L'entrée machine écartée ou places dépassées ne paraît jamais pour une machine muette",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "Jamais pour une machine muette",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 182,
+      "texte": "Entrée jaune lot lent : « 1 h 14 de code, 2 fois plus que la moyenne »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "« 1 h 14 de code, 2 fois plus que la moyenne »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 183,
+      "texte": "Entrée jaune « Relecture » quand attenteRelecture.rouge : « un lot attend son relecteur 1 h 12, seuil 1 h »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "« un lot attend son relecteur 1 h 12, seuil 1 h »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 184,
+      "texte": "Entrée jaune complément en échec : sujet « Relevé des places », « ne répond plus : <raison> »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "« ne répond plus : <raison> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 185,
+      "texte": "La question vient de questionEntiere, sinon question, sinon du texte de la ligne QUESTION après son premier « ) : »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "`questionEntiere` (P5), sinon `question`, sinon le texte de la ligne `QUESTION` après son premier « ) : »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 186,
+      "texte": "Sans question lisible : « attend une réponse, question non lue », sans guillemets",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "« attend une réponse, question non lue », sans guillemets",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 187,
+      "texte": "La question est montrée sans « DÉCISION-LEAD : » en tête",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "Sans « DÉCISION-LEAD : » en tête",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 188,
+      "texte": "Une seule fonction produit <raison> et <texte court>, en suivant les étapes dans l'ordre",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "une seule fonction, dans cet ordre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 189,
+      "texte": "<raison> 1 : ôter en tête le nom du projet ou de la machine suivi de « : », puis rc=N",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "ôter en tête le nom du projet ou de la machine suivi de « : », puis `rc=N`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 190,
+      "texte": "<raison> 2 : « (s) » devient « s », ou rien si le dernier nombre écrit avant est 0 ou 1",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "« (s) » devient « s », ou rien si le dernier nombre écrit avant lui est 0 ou 1",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 191,
+      "texte": "<raison> 3 : ôter « la session » en tête",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "ôter « la session » en tête",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 192,
+      "texte": "<raison> 4 : couper au premier « — », « ( » ou « : » précédé d'une espace",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "couper au premier « — », « ( » ou « : » **précédé d'une espace**",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 193,
+      "texte": "<raison> 5 : au-delà de 90 caractères, couper au dernier mot entier et finir par « … »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.2",
+      "citation": "au-delà de 90 caractères, couper au dernier mot entier et finir par « … »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 194,
+      "texte": "Une valeur null ne devient jamais 0",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6",
+      "citation": "Une valeur `null` ne devient jamais 0",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 195,
+      "texte": "Au-delà de son âge maximal, une valeur n'est plus montrée comme actuelle",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6",
+      "citation": "au-delà, la valeur n'est plus montrée comme actuelle",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 196,
+      "texte": "Les places viennent du complément, sinon de creneaux, et 0 est une valeur",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.1",
+      "citation": "0 est une valeur",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 197,
+      "texte": "Places d'une machine muette traitées comme absentes ; figée ou en lecture : dernières connues",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.1",
+      "citation": "machine muette : comme absente ; figée ou en lecture : dernières connues",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 198,
+      "texte": "Les places prises viennent du complément, sinon des runs en vol",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.1",
+      "citation": "complément `prises` :149, sinon runs en `vol`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 199,
+      "texte": "Titre, public et status d'un lot viennent du plan du projet par lecteurDePlans ; à défaut, demande du run, sinon ligne vide",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.1",
+      "citation": "plan du projet, par `lecteurDePlans`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 200,
+      "texte": "Les données sont calculées au serveur ; la page ne recalcule que les durées qui avancent et le nombre de rangées",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2",
+      "citation": "Calculées au serveur ; la page ne recalcule que les durées qui avancent et le nombre de rangées",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 201,
+      "texte": "Ajouter les types des données dans src/salle/salle-types.ts",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2",
+      "citation": "Types à ajouter dans `src/salle/salle-types.ts`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 202,
+      "texte": "Source en panne : la dernière valeur reste, avec l'entrée rouge ou jaune du 4.2",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2",
+      "citation": "la dernière valeur reste, avec l'entrée rouge ou jaune du 4.2, sauf mention",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 203,
+      "texte": "P1 : produire lots: PlaceLot[] triés, avec les champs décrits",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P1",
+      "citation": "{ cle, projet, lot, titre, titreCourt, colonne, actif, machine?, depuis, rang?, signe?, note?, lots? }` triés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 204,
+      "texte": "P1 : produire les totaux par colonne",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P1",
+      "citation": "`totaux` par colonne",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 205,
+      "texte": "P1 : rang suit l'ordre des cartes du § 4.6",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P1",
+      "citation": "`rang` = ordre du § 4.6",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 206,
+      "texte": "Ordre des cartes : bloquées ; question ou lentes ; autres runs en vol du plus long au plus court ; en attente ; en trop",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4.6",
+      "citation": "bloquées ; question ou lentes ; autres runs en `vol`, du plus long au plus court ; en attente ; en trop",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 207,
+      "texte": "Titre court : champ public du lot dans son plan, sinon title",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4, Carte de lot",
+      "citation": "champ `public` du lot dans son plan, sinon `title`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 208,
+      "texte": "Titre court : ôter d'abord un préfixe de ticket, puis couper au premier séparateur situé après 12 caractères",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 4, Carte de lot",
+      "citation": "On ôte d'abord un préfixe de ticket (« #100 (…) : »), puis on coupe au premier « — », « ; », « ( » ou « : » **situé après 12 caractères**",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 209,
+      "texte": "P2 : produire phrase avec etat, titre et detail",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P2",
+      "citation": "| P2 | `phrase` |",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 210,
+      "texte": "P3 : produire regarder[] avec niveau, sujet, projet?, texte, depuis?",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P3",
+      "citation": "`{ niveau, sujet, projet?, texte, depuis? }`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 211,
+      "texte": "P3 : le serveur envoie les textes entiers, la page coupe",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P3",
+      "citation": "textes entiers ; la page coupe",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 212,
+      "texte": "P4 : produire RunSalle.passages, copie dans l'ordre de etapes[], fin = début du suivant",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P4",
+      "citation": "copie dans l'ordre de `etapes[]` de l'état (`src/salle/salle-etapes.ts:33`), `fin` = début du suivant",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 213,
+      "texte": "P4 : pour une machine d'une version plus ancienne, se rabattre sur etapes",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P4",
+      "citation": "machine d'une version plus ancienne : `etapes`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 214,
+      "texte": "P5 : produire questionEntiere, 4 000 signes au plus, dans /histoire et regarder[].texte",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P5",
+      "citation": "4 000 signes au plus, dans `/histoire` et `regarder[].texte`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 215,
+      "texte": "P5 : à défaut, question sans son suffixe « (question entière : <fichier>) »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P5",
+      "citation": "`question`, sans son suffixe « (question entière : <fichier>) »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 216,
+      "texte": "P11 : lire le champ file du complément, { n, lots }, dans l'ordre",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P11",
+      "citation": "`{ n, lots: [{ lot, projet, titre }] }`, dans l'ordre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 217,
+      "texte": "P11 : le serveur ajoute l'heure lue à la file",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P11",
+      "citation": "le serveur ajoute `lue` (heure)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 218,
+      "texte": "P11 : « À faire » = n moins les lots déjà placés par les règles 1 à 9, ôtés aussi de la liste",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P11",
+      "citation": "« À faire » = `n` moins les lots de `lots` déjà placés par les règles 1 à 9, ôtés aussi de la liste",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 219,
+      "texte": "P11 : sans file, entrées de suivre sans place + reste ; sans aucun des deux, « – », « non mesuré »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P11",
+      "citation": "entrées de `suivre` sans place + `reste` ; ni l'un ni l'autre : « – », « non mesuré »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 220,
+      "texte": "P12 : lire le champ travaux du complément (nom, detail, machine, debut, colonne, places)",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P12",
+      "citation": "| P12 | complément `travaux` |",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 221,
+      "texte": "P12 : travaux absent = « non mesuré » ; liste vide = « Aucun en ce moment »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P12",
+      "citation": "absent : « non mesuré » ; `[]` : « Aucun en ce moment »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 222,
+      "texte": "P13 : lire le champ moteur du complément (etat marche ou arrete, depuis?, raison?)",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P13",
+      "citation": "| P13 | complément `moteur` |",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 223,
+      "texte": "P13 : sans le champ moteur, rien n'est affirmé ni déduit d'un silence",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P13",
+      "citation": "rien n'est affirmé ; jamais déduit d'un silence",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 224,
+      "texte": "P14 : refus = nombre de REVUE non conformes du lot depuis son premier LANCÉ lu",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P14",
+      "citation": "refus = nombre de `REVUE` non conformes du lot depuis son premier `LANCÉ` lu",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 225,
+      "texte": "P14 : défauts = nombre devant « défaut » dans la première ligne CODEX-PROUVÉ ou CORRECTION-SUR-PLACE suivant le refus, sinon dans la REVUE",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P14",
+      "citation": "défauts = nombre placé devant « défaut » dans la première ligne `CODEX-PROUVÉ` ou `CORRECTION-SUR-PLACE` qui suit ce refus, sinon dans la `REVUE`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 226,
+      "texte": "P14 : refus à 0, rien ; défauts manquants, « à corriger »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P14",
+      "citation": "refus 0 : rien ; défauts : « à corriger »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 227,
+      "texte": "P17 : envoyer sur /flux un événement SSE nommé vie toutes les 5 s",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, P17",
+      "citation": "nommé, toutes les 5 s, sur `/flux`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 228,
+      "texte": "salle.complement contrôle file, travaux et moteur : un mauvais type écarte le champ et le dit",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2",
+      "citation": "mauvais type = champ écarté et dit",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 229,
+      "texte": "Complément en échec : ses valeurs restent 2 min suivies de « à <heure> », puis deviennent absentes",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, Donnée périmée",
+      "citation": "ses valeurs restent 2 min (4 relectures) suivies de « à 12 h 58 », puis deviennent absentes",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 230,
+      "texte": "L'entrée jaune « Relevé des places » paraît dès le premier échec du complément",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, Donnée périmée",
+      "citation": "l'entrée jaune « Relevé des places » paraît dès le premier échec",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 231,
+      "texte": "Machine non lue : sa rivière reste telle qu'à sa dernière lecture, sauf un lot dont une ligne du journal dit la suite",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, Donnée périmée",
+      "citation": "sa rivière reste telle qu'à sa dernière lecture, sans mouvement, sauf un lot dont une ligne du journal dit la suite",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 232,
+      "texte": "La durée d'une carte de machine muette ou figée s'arrête à l'heure lu",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2, Donnée périmée",
+      "citation": "La durée d'une carte de machine muette ou figée s'arrête à l'heure `lu`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 233,
+      "texte": "Ne jamais inventer température, écart, total « À faire », travail hors lot, moteur arrêté ou coût de relecture sans source",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2",
+      "citation": "Sans source, donc jamais inventé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 234,
+      "texte": "Garder dans ce lot les champs que lit l'ancienne page (commits30, jour, compteurs, prod, parProjet) : ils partent en L1349b",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2",
+      "citation": "L'ancienne page les lit : ils partent avec elle, en L1349b",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 235,
+      "texte": "attenteRelecture reste",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.2",
+      "citation": "`attenteRelecture` reste",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 236,
+      "texte": "Les lignes des types du § 6.3 sont lues",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 13, L1347a",
+      "citation": "lignes du § 6.3 lues",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 237,
+      "texte": "Tous les types de ligne sont facultatifs : sans eux, les places viennent des seuls runs",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.3",
+      "citation": "sans eux, les places viennent des seuls runs",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 238,
+      "texte": "Un type inconnu ne place ni ne déplace aucun lot et n'a pas de phrase",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.3",
+      "citation": "Un type inconnu ne place ni ne déplace aucun lot et n'a pas de phrase",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 239,
+      "texte": "Décrire les types de ligne dans docs/salle.md avec leurs sens",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.3",
+      "citation": "À décrire dans `docs/salle.md` avec ces sens",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 240,
+      "texte": "La description des types ne nomme aucun moteur, outil ou dossier",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 6.3",
+      "citation": "sans nommer aucun moteur, outil ou dossier",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 241,
+      "texte": "État machine muette : un lot dont le journal dit la suite quitte la rivière",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8",
+      "citation": "un lot dont le journal dit la suite a quitté la rivière",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 242,
+      "texte": "État moteur arrêté : les lots déjà partis continuent normalement",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8",
+      "citation": "les lots partis continuent normalement",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 243,
+      "texte": "État premier chargement : aucune valeur inventée, aucun 0",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8",
+      "citation": "aucune valeur inventée, aucun 0",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 244,
+      "texte": "État sans source déclarée : colonnes tirées des seuls runs",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8",
+      "citation": "colonnes tirées des seuls runs",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 245,
+      "texte": "État sans configuration : une machine locale, mêmes zones",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8",
+      "citation": "une machine `locale`, mêmes zones",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 246,
+      "texte": "État minuit : totaux du jour à 0 sans recharger",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8",
+      "citation": "totaux du jour à 0 sans recharger",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 247,
+      "texte": "Les types absents du tableau des phrases d'événements sont omis",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8, Phrases des événements",
+      "citation": "les types absents du tableau sont omis",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 248,
+      "texte": "La ligne d'origine de l'événement est donnée pour la bulle",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8, Phrases des événements",
+      "citation": "ligne d'origine dans la bulle",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 249,
+      "texte": "Phrase LANCÉ : « <lot> lancé sur <machine> »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8, Phrases des événements",
+      "citation": "« <lot> lancé sur <machine> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 250,
+      "texte": "Phrase FINI raté : « <lot> arrêté sans finir » (jaune)",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8, Phrases des événements",
+      "citation": "« <lot> arrêté sans finir » (jaune)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 251,
+      "texte": "Phrase FINI ou A_REVOIR : « <lot> codé, attend un relecteur »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8, Phrases des événements",
+      "citation": "« <lot> codé, attend un relecteur »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 252,
+      "texte": "FINI et A_REVOIR du même lot à moins de 2 min font une seule ligne",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8, Phrases des événements",
+      "citation": "même lot à moins de 2 min : une ligne",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 253,
+      "texte": "Phrase RELECTURE : « <lot> relu par <modèle> »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8, Phrases des événements",
+      "citation": "« <lot> relu par <modèle> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 254,
+      "texte": "Phrases REVUE selon le verdict : conforme, à corriger (aussi CODEX-PROUVÉ), relu sans verdict",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8, Phrases des événements",
+      "citation": "« <lot> conforme » / « <lot> à corriger » / « <lot> relu sans verdict »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 255,
+      "texte": "Phrases CORRECTION-SUR-PLACE lancée et CORRIGÉ-SUR-PLACE : « en correction » et « corrigé »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8, Phrases des événements",
+      "citation": "« <lot> en correction » / « <lot> corrigé »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 256,
+      "texte": "Phrases INTÉGRÉ (vert) et entrée ratée (jaune)",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8, Phrases des événements",
+      "citation": "« <lot> intégré » (vert) / « <lot> : entrée ratée » (jaune)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 257,
+      "texte": "Phrases LIVRÉ (vert) et LIVRAISON-BLOQUÉE (jaune)",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8, Phrases des événements",
+      "citation": "« <projet> mis en ligne » (vert) / « <projet> : mise en ligne bloquée » (jaune)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 258,
+      "texte": "Phrases QUESTION (jaune) et RÉPONDU",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8, Phrases des événements",
+      "citation": "« <lot> pose une question » (jaune) / « réponse donnée à <lot> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 259,
+      "texte": "Phrase BLOQUÉ : « <machine ou lot> bloqué » (rouge)",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8, Phrases des événements",
+      "citation": "« <machine ou lot> bloqué » (rouge)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 260,
+      "texte": "Phrases REFUS (jaune) et RELANCE",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8, Phrases des événements",
+      "citation": "« <lot> non lancé sur <machine> » (jaune) / « <lot> relancé »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 261,
+      "texte": "Les heures s'écrivent « 13 h 05 »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8, Formats",
+      "citation": "Formats : « 13 h 05 »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 262,
+      "texte": "Les durées s'écrivent « 0 min », « 45 min », « 1 h 10 », « 2 h », puis en jours à partir de 24 h",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8, Formats",
+      "citation": "« 0 min », « 45 min », « 1 h 10 », « 2 h », puis « 1 j », « 1 j 2 h » à partir de 24 h",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 263,
+      "texte": "Pourcentages et coûts s'écrivent « 36 % » et « 6,10 $ »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8, Formats",
+      "citation": "« 36 % » ; « 6,10 $ »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 264,
+      "texte": "Espaces insécables dans les heures et avant « % », « : », « ? », « ! »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 8, Formats",
+      "citation": "espaces insécables dans les heures et avant « % », « : », « ? », « ! »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 265,
+      "texte": "Livrer P1 à P5, P11 à P14 et P17",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 13, L1347a",
+      "citation": "P1 à P5, P11 à P14, P17",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 266,
+      "texte": "placeDuLot reçoit moyennes en entrée, null jusqu'à L1347b : ni barre ni « lent »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 13, L1347a",
+      "citation": "`placeDuLot`, qui reçoit `moyennes` en entrée (`null` jusqu'à L1347b : ni barre ni « lent »)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 267,
+      "texte": "Livrer un jeu figé versionné",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 13, L1347a",
+      "citation": "jeu figé versionné",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 268,
+      "texte": "Compléter serveurDeVues() pour qu'il envoie vie toutes les 5 s",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12",
+      "citation": "il lui faut `vie` toutes les 5 s et `/histoire`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 269,
+      "texte": "serveurDeVues() sert /histoire avec des réponses figées",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 13, L1347a",
+      "citation": "`serveurDeVues()` avec `vie` et `/histoire` (réponses figées)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 270,
+      "texte": "Les heures du jeu d'acceptation sont figées",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12",
+      "citation": "Heures figées",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 271,
+      "texte": "Critère 1 : chaque règle du § 3 a un cas qui la rend seule vraie",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 1",
+      "citation": "Chaque règle du § 3 a un cas qui la rend seule vraie",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 272,
+      "texte": "Critère 1 : chaque paire possible de règles a un test d'ordre, au moins 1/6, 4/5, 5/10, 7a/7b, 7b/10, 8b/10",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 1",
+      "citation": "chaque paire possible a un test d'ordre, au moins 1/6, 4/5, 5/10, 7a/7b, 7b/10, 8b/10",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 273,
+      "texte": "Critère 1 : la somme des cartes montrées et cachées égale chaque total",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 1",
+      "citation": "la somme des cartes montrées et cachées égale chaque total",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 274,
+      "texte": "Critère 1 : tester un run sans lot",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 1",
+      "citation": "Cas nommés : run sans lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 275,
+      "texte": "Critère 1 : tester un run arrêté en route",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 1",
+      "citation": "run sans lot ; run arrêté en route",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 276,
+      "texte": "Critère 1 : tester un verdict indécis, seul puis après un verdict",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 1",
+      "citation": "verdict indécis, seul puis après un verdict",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 277,
+      "texte": "Critère 1 : tester machine muette puis REVUE indécis → 9a",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 1",
+      "citation": "machine muette puis `REVUE` indécis → 9a",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 278,
+      "texte": "Critère 1 : tester CODEX-PROUVÉ puis run relancé → règle 2",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 1",
+      "citation": "`CODEX-PROUVÉ` puis run relancé → règle 2",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 279,
+      "texte": "Critère 1 : tester une correction après conflit de report",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 1",
+      "citation": "correction après conflit de report",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 280,
+      "texte": "Critère 1 : tester INTÉGRÉ puis REVUE-ÉCHEC",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 1",
+      "citation": "`INTÉGRÉ` puis `REVUE-ÉCHEC`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 281,
+      "texte": "Critère 1 : tester une ligne de 25 h (règle 8b)",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 1",
+      "citation": "ligne de 25 h (règle 8b)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 282,
+      "texte": "Critère 1 : tester une ligne de 71 h (règle 7a)",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 1",
+      "citation": "de 71 h (règle 7a)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 283,
+      "texte": "Critère 1 : tester une fournée",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 1",
+      "citation": "de 71 h (règle 7a) ; fournée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 284,
+      "texte": "Critère 2 : REVUE conforme puis SUITE-ÉCHEC → 7a",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 2",
+      "citation": "`REVUE` conforme puis `SUITE-ÉCHEC` → 7a",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 285,
+      "texte": "Critère 2 : SUITE-ÉCHEC sans verdict conforme → place inchangée",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 2",
+      "citation": "`SUITE-ÉCHEC` sans verdict conforme → place inchangée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 286,
+      "texte": "Critère 2 : INTÉGRÉ ensuite → règle 5",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 2",
+      "citation": "`INTÉGRÉ` ensuite → règle 5",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 287,
+      "texte": "Critère 4 : un run session, porte, session, porte rend 4 passages",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 4",
+      "citation": "Un run session, porte, session, porte rend 4 passages",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 288,
+      "texte": "Critère 4 : complément sans file, travaux, moteur → aucune valeur inventée",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 4",
+      "citation": "Complément sans `file`, `travaux`, `moteur` : aucune valeur inventée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 289,
+      "texte": "Critère 4 : complément avec un mauvais type → champ écarté et dit",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 4",
+      "citation": "avec un mauvais type : champ écarté et dit",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 290,
+      "texte": "Critère 4 : 4 en vol pour 3 places → le dernier lancé est en trop",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 4",
+      "citation": "4 en vol pour 3 → le dernier lancé est en trop",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 291,
+      "texte": "Critère 4 : 3 en vol et une question → aucun en trop",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 4",
+      "citation": "3 en vol et une question → aucun en trop",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 292,
+      "texte": "Critère 4 : places à 0 → aucun en trop, « fermée »",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 4",
+      "citation": "places à 0 → aucun en trop, « fermée »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 293,
+      "texte": "Critère 4 : machine muette avec 3 places au complément → « N lots » et total sans elles",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 4",
+      "citation": "machine muette avec 3 places au complément → « N lots » et total sans elles",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 294,
+      "texte": "Critère 4 : tester les quatre exemples de <raison> du 4.2",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 4",
+      "citation": "Les quatre exemples de <raison> du 4.2",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 295,
+      "texte": "Critère 18 : serveur et enfants ≤ 2 % d'un cœur en moyenne sur 40 s après 60 s de marche",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 18",
+      "citation": "Serveur et ses enfants ≤ 2 % d'un cœur en moyenne sur 40 s après 60 s de marche",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 296,
+      "texte": "Critère 18 : mesurer avec 3 machines, 5 runs, une source de 8 Mio et un client",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 12, critère 18",
+      "citation": "3 machines, 5 runs, une source de 8 Mio, un client",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 297,
+      "texte": "Mettre à jour la règle templates/salle/** de bounds dans cadence.yaml si un test/salle-*.test.ts est ajouté ou supprimé",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 13",
+      "citation": "Tout lot qui ajoute ou supprime un `test/salle-*.test.ts` met à jour la règle `templates/salle/**` de `bounds` dans `cadence.yaml`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 298,
+      "texte": "Écrire le paragraphe du lot dans docs/salle.md, en anglais",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 13",
+      "citation": "écrit son paragraphe de `docs/salle.md` (en anglais, comme ce fichier)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 299,
+      "texte": "Ne pas prendre releve-etats.py comme source de valeurs de test",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 7",
+      "citation": "il sert d'exemple de calcul, pas de source de valeurs de test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 300,
+      "texte": "Lots absorbés L1152 et L1323 : une ligne ou un jour impossible (29 février non bissextile, plus de 5 min dans le futur) est ignoré partout",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 7 et § 13",
+      "citation": "Une ligne ou un jour impossible (29 février d'une année non bissextile, ligne à plus de 5 min dans le futur) : ignoré partout",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 301,
+      "texte": "Lot absorbé L1323 : un lot n'est pas compté deux fois",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 13, Lots anciens absorbés",
+      "citation": "L1323 29 février et lot compté deux fois",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 302,
+      "texte": "Lot absorbé L1154 : prouver par un test qu'un run clos n'est plus affiché en vol",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 13, Lots anciens absorbés",
+      "citation": "semble déjà corrigé (`salle-etapes.ts:294`) : le prouver par un test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 303,
+      "texte": "Lot absorbé L1158 : une machine lue dans un dossier sans .cadence-run est rendue comme une erreur, donc muette avec la raison",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 13, Lots anciens absorbés",
+      "citation": "rendue comme une `erreur`, donc « muette » avec la raison",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 304,
+      "texte": "Lot absorbé L1159 : une étape rejouée est rendue par P4",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 13, Lots anciens absorbés",
+      "citation": "L1159 étape rejouée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 305,
+      "texte": "Lot absorbé L1160 : la coupure n'est plus silencieuse, grâce à P17",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 13, Lots anciens absorbés",
+      "citation": "L1160 coupure silencieuse",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 306,
+      "texte": "Lot absorbé L1243 : une correction en attente n'est plus dite « bloquée » (règle 8b)",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 13, Lots anciens absorbés",
+      "citation": "L1243 correction en attente dite « bloquée »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 307,
+      "texte": "Lots L1315 et L1339 : traiter seulement leur part « salle » ; la bande et le tour restent ouverts",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1347.pieces/spec-v11.md",
+      "ou": "§ 13, Lots anciens absorbés",
+      "citation": "la bande et le tour : à garder ouverts",
+      "citation_verifiee": true,
+      "rendu": null
+    }
+  ],
+  "alertes": []
+}

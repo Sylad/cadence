@@ -40,3 +40,4 @@
 - cinq noms de test existent en double (`cli.test.ts` dans `test/` et `v2/test/`, `banc.test.ts`…) ; une page qui cite l'un fait jouer la suite complète quand on supprime l'autre, car la recherche ne lit que le nom, pas le chemin. (L1265, 2027-01-01)
 - les 19 anciens runs Cadence avec porte rouge examinés ont `duree_s` mais aucun `portes[].fin`. (L1386, 2027-01-01)
 - Ruff 0.17.6 avec `--stdin-filename` et `--check` ne produit pas les mêmes diagnostics qu’en lisant les fichiers sur disque. (L1387, 2027-01-01)
+- Le hook installé filtre lui-même l’étape `prepared` et appelle raf sans lui transmettre cette étape (`src/hook/hook.ts:41`). (L1385, 2027-01-01)

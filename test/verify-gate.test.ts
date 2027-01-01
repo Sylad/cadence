@@ -821,6 +821,16 @@ describe('verifyGate : porte.gate.install dans la copie jetable (L1377)', () => 
     expect(verdictFor(repo, sha)).not.toBeNull();
   });
 
+  it('un 127 à côté d\'une étape dont les rouges sont verts rejoués seuls : le seul rouge est un outil introuvable, aucun verdict', async () => {
+    const { repo } = project(`porte:\n  gate:\n    install: 'true'\n  build: absent-l1377\n  test: sh gate.sh\n  testReplay: sh gate.sh {files}\n`);
+    writeFileSync(join(repo, 'gate.sh'), 'if [ -n "$1" ]; then echo " ✓ $*"; exit 0; fi\necho " FAIL  test/a.test.ts > charge"\nexit 1\n');
+    git(repo, 'add', '.'); git(repo, 'commit', '-q', '-m', 'porte');
+    const sha = git(repo, 'rev-parse', 'HEAD').trim(), r = await gate(repo, sha);
+    expect(r.text).toContain('verts rejoués seuls (instables sous charge)');
+    expect(r.code).toBe(2);
+    expect(verdictFor(repo, sha)).toBeNull();
+  });
+
   it('sans la clé : trois suites en 127 restent un rouge noté, comme avant', async () => {
     const { repo, sha } = troisSuites(null);
     const r = await gate(repo, sha);

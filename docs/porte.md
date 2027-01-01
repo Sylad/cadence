@@ -29,7 +29,7 @@ porte:
   worktreeFiles: [.termes-prives]  # ignored files the tests read, copied into the throwaway copy and the run's worktree too (L789, L1023)
 ```
 
-The known keys are `test`, `build`, `testReplay`, `testRelated`, `worktreeDeps`, `worktreeFiles`, `gate` (where it is played),
+The known keys are `test`, `build`, `testReplay`, `testRelated`, `worktreeDeps`, `worktreeFiles`, `gate` (where it is played, and the command that installs the dependencies before it),
 `accept` ([acceptation](acceptation.md)), `prodAccess` (`cadence run`), `verdict` (the pre-push of a read-only plan), `push` (below),
 `spec` (`dir` of the screen sheets) and `continue` (`cadence suivant`). The reference, the old name `orchestrate:` and
 **`cadence migrate`**, which renames it and removes the keys that only served the waves, are in

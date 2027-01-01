@@ -7,14 +7,12 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 import { onTermination } from '../proc.js';
-import { causeVenvMortes, declarePython, fichiersCites, scriptVenvMortes } from './remote-venv.js';
-import { git, gitFailure, ignoredDeps, isCopiedDep } from './worktree.js';
+import { causeVenvMortes, scriptVenvMortes } from './remote-venv.js';
+import { contenuAuSha, estLockfile, lockfileFingerprint } from '../../scripts/empreinte-dependances.mjs'; // L1377 : lue aussi par la préparation d'une copie locale
+import { gitFailure, ignoredDeps, isCopiedDep } from './worktree.js';
 import type { VeilleHorloge } from '../../scripts/horloge-machine.mjs';
 import { veilleHote } from './remote-horloge.js';
 import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
-
-/** Les lockfiles que l'empreinte couvre, à tout niveau du dépôt (R18). */
-const LOCKFILES = ['package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock', 'poetry.lock', 'uv.lock', 'Pipfile.lock', 'Cargo.lock', 'go.sum'];
 
 /**
  * Au-delà de cet âge, un worktree ou un cache temporaire laissé sur l'hôte est un orphelin (aucune commande de la porte
@@ -38,46 +36,12 @@ export const isSha = (s: string): boolean => /^[0-9a-f]{4,64}$/i.test(s);
  */
 export const shq = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
 
-/** Le fichier `f` au sha, liens symboliques suivis ; null quand le sha ne l'a pas, ou quand le lien mène hors du dépôt (ou nulle part). */
-function blobAuSha(repo: string, sha: string, f: string): Buffer | null {
-  const { stdout } = gitSpawnSync(['cat-file', '--batch', '--follow-symlinks'], { cwd: repo, maxBuffer: 1 << 28, input: `${sha}:${f}\n` });
-  const fin = stdout.indexOf('\n');
-  const taille = / blob (\d+)$/.exec(stdout.subarray(0, fin).toString())?.[1];
-  return taille ? stdout.subarray(fin + 1, fin + 1 + Number(taille)) : null;
-}
-
-/** Le contenu du fichier `f` au sha ; un lien qui mène hors du dépôt (ou nulle part) rend son propre texte. */
-const contenuAuSha = (repo: string, sha: string, f: string): Buffer =>
-  blobAuSha(repo, sha, f) ?? gitSpawnSync(['show', `${sha}:${f}`], { cwd: repo, maxBuffer: 1 << 28 }).stdout;
-
 /** Le même contenu lu sur le disque, sous `dir` ; null si le fichier manque. */
 function contenuDuDisque(dir: string, f: string): Buffer | null {
   const p = join(dir, f);
   const lien = lstatSync(p, { throwIfNoEntry: false })?.isSymbolicLink();
   if (lien && (!existsSync(p) || relative(realpathSync(dir), realpathSync(p)).startsWith('..'))) return Buffer.from(readlinkSync(p));
   return existsSync(p) ? readFileSync(p) : null;
-}
-
-const estLockfile = (f: string): boolean => LOCKFILES.includes(basename(f));
-
-/**
- * Empreinte des lockfiles et des fichiers de dépendances Python du sha (R3, R18), des fichiers que ceux-ci ou `install` citent, et de la commande
- * `install` qui les installe (L1351) ; null quand le sha n'a aucun de ces fichiers (pas de cache). `files` : leurs chemins dans le dépôt, triés.
- */
-export function lockfileFingerprint(repo: string, sha: string, install?: string): { fp: string; files: string[] } | null {
-  const suivis = git(repo, 'ls-tree', '-r', '--name-only', '-z', sha).split('\0').filter(Boolean);
-  const declares = suivis.filter((f) => (estLockfile(f) || declarePython(f)) && !f.split('/').includes('node_modules'));
-  const lire = (f: string): string | null => blobAuSha(repo, sha, f)?.toString() ?? (suivis.includes(f) ? '' : null);
-  const files = [...new Set([...declares, ...fichiersCites(declares.filter(declarePython), install, lire)])].sort();
-  if (!files.length) return null;
-  const h = createHash('sha256');
-  for (const f of files) {
-    h.update(`${f}\0`);
-    h.update(contenuAuSha(repo, sha, f));
-    h.update('\0');
-  }
-  if (install) h.update(`gate.install\0${install}\0`);
-  return { fp: h.digest('hex'), files };
 }
 
 /** Empreinte des mêmes fichiers dans le dossier `dir` du disque (R16) ; null si l'un manque. */

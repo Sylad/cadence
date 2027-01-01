@@ -123,10 +123,21 @@ export const cleRun = (yaml) => (yaml && typeof yaml === 'object' ? yaml.run : u
 /** L1116 : run.links du cadence.yaml analysé `yaml` du dépôt `repo`, refusé mal formé (cadence run le lit avant de créer son worktree). */
 export const liensDuDepot = (repo, yaml) => lireLiens(cleRun(yaml), join(repo, 'cadence.yaml'));
 
-/** Les node_modules et .venv de `racine` (quatre niveaux au plus), chemins relatifs ; `suffixe` : ceux qu'une préparation a mis de côté (L1377). */
-export function dossiersDeDependances(racine, suffixe = '') {
-  const r = spawnSync('find', [racine, '-maxdepth', '4', '(', '-name', '.git', '-o', '-name', '.cadence-run', ')', '-prune', '-o', '(', '-name', `node_modules${suffixe}`, '-o', '-name', `.venv${suffixe}`, ')', '-type', 'd', '-prune', '-print'], { encoding: 'utf8' });
+/** Les node_modules et .venv de `racine` (quatre niveaux au plus), chemins relatifs ; `liens` : aussi ceux qui sont un lien symbolique (L1377). */
+function dossiersDeDependances(racine, liens = false) {
+  const r = spawnSync('find', [racine, '-maxdepth', '4', '(', '-name', '.git', '-o', '-name', '.cadence-run', ')', '-prune', '-o', '(', '-name', 'node_modules', '-o', '-name', '.venv', ')', '(', '-type', 'd', ...(liens ? ['-o', '-type', 'l'] : []), ')', '-prune', '-print'], { encoding: 'utf8' });
   return r.stdout.split('\n').filter(Boolean).map((d) => d.slice(racine.length + 1));
+}
+
+/**
+ * L1377 : les dépendances non suivies par git de la copie `wt`, celles que copierDeps y pose et que porte.gate.install refait : node_modules et .venv, liens
+ * de run.links compris, et porte.worktreeDeps (`porte` : la clé porte: du cadence.yaml). Jamais un chemin sous un autre de la liste, ni hors de la copie.
+ */
+export function dependancesDeLaCopie(wt, porte) {
+  const present = (n) => existsSync(join(wt, n)) || isLien(join(wt, n));
+  const declares = chemins(porte && typeof porte === 'object' ? porte.worktreeDeps : null, 'worktreeDeps', () => {}).filter((n) => present(n) && typeof parentDans(wt, n) === 'string');
+  const noms = [...new Set([...dossiersDeDependances(wt, true), ...declares])];
+  return noms.filter((n) => !noms.some((x) => n.startsWith(`${x}/`)) && !gitSpawnSync(['--literal-pathspecs', 'ls-files', '--', n], { cwd: wt, encoding: 'utf8' }).stdout);
 }
 
 /**

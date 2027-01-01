@@ -1,5 +1,6 @@
 // Le garde d'un `npm ci` joué par la porte, le lancement ou la reprise d'un run (scripts/environnement-porte.mjs, npmCi) : `node npm-ci-garde.mjs
-// <pid du lanceur> <marque>`, dans le dossier à installer. Le lanceur attend dans spawnSync, boucle d'événements bloquée : il ne voit aucun signal.
+// <pid du lanceur> <marque> [commande…]`, dans le dossier à installer (L1377 : `commande`, celle de porte.gate.install ; absente, `npm ci`).
+// Le lanceur attend dans spawnSync, boucle d'événements bloquée : il ne voit aucun signal.
 // Le garde, lui, les voit (revue du 11-12, L1061) :
 // - Ctrl-C (SIGINT au groupe du lanceur, dont le garde) : npm l'attrape pendant le script d'installation d'une dépendance, écrit « npm error signal
 //   SIGINT » et sort en code 1, sans signal (mesuré) ; lu sur le seul code de npm, c'était « npm ci a échoué » et, avec CADENCE_PORTE_ENV=jouer, la
@@ -17,7 +18,8 @@ const GRACE_MS = 5000;
 /** L'écart entre deux regards sur le parent. */
 const REGARD_MS = 50;
 
-const [lanceur, marque] = process.argv.slice(2);
+const [lanceur, marque, ...donnee] = process.argv.slice(2);
+const [bin, ...args] = donnee.length ? donnee : ['npm', 'ci'];
 let npm = null, recu = null;
 
 const auGroupe = (s) => { try { process.kill(-npm.pid, s); } catch { /* npm et les siens sont finis */ } };
@@ -45,13 +47,13 @@ if (marque) writeFileSync(marque, String(process.pid));
 await new Promise((r) => { setImmediate(r); }); // un signal déjà reçu n'est remis à son écouteur qu'au tour de boucle suivant
 if (recu) finir(interrompu());
 
-npm = spawn('npm', ['ci'], { stdio: ['ignore', 'inherit', 'inherit'], detached: true });
+npm = spawn(bin, args, { stdio: ['ignore', 'inherit', 'inherit'], detached: true });
 npm.on('error', (e) => {
-  process.stderr.write(`npm ci n'a pas pu être lancé : ${e.message}\n`);
+  process.stderr.write(`${bin} ${args[0]} n'a pas pu être lancé : ${e.message}\n`);
   setImmediate(() => finir(recu ? interrompu() : 127)); // L1318 : un signal reçu pendant le lancement n'est lu, lui aussi, qu'au tour suivant
 });
 npm.on('exit', (code, signal) => {
-  if (recu) auGroupe('SIGKILL'); // un script d'installation resté derrière npm
+  if (recu || donnee.length) auGroupe('SIGKILL'); // un script d'installation resté derrière npm ; L1377 : rien de porte.gate.install ne tourne plus pendant la porte
   finir(recu ? interrompu() : signal ? 128 + (constants.signals[signal] ?? 0) : code ?? 1);
 });
 

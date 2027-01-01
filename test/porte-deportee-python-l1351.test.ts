@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, sy
 import { dirname, join } from 'node:path';
 import { readPorteConfig } from '../src/porte/porte-config.js';
 import { readVerifyConfig } from '../src/verify/verify-config.js';
-import { lockfileFingerprint } from '../src/porte/remote-gate.js';
+import { lockfileFingerprint } from '../scripts/empreinte-dependances.mjs';
 import { verifyGate } from '../src/verify/verify-gate.js';
 import { fakeRemote } from './fake-ssh.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';

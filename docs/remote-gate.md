@@ -161,19 +161,23 @@ thrown and the existing cache is used. A failed install publishes nothing. caden
 Since L1377 a declared `gate.install` is also played by the local gates, in the copy where the gate plays (on 01-01 a run had three suites out with code 127, tool not
 found, and a correction session was opened for a red that had nothing to do with the lot):
 
-- **`cadence run`**: in its worktree, once (again only if the command itself changes, or on `--reponse` after a red for a missing tool), after the session and before the first gate.
-  The gate replayed after a rebase keeps the prepared worktree;
+- **`cadence run`**: in its worktree, once, after the session and before the first gate. The gates that follow (after a correction, after a rebase) keep the prepared worktree.
+  It is played again only when it failed, when a gate lacked a tool, or when what it installs changed: the command, the files of the host's fingerprint (lockfiles, Python
+  dependency files) or a file of the repository the command names (`sh install.sh`);
 - **`cadence verify --gate`** (and `--tests`): in the throwaway copy, before the steps. Never in the main tree (`verify.inPlace: true`).
 
-As on the host, the command starts from a folder without dependencies: the `node_modules` and `.venv` taken from the main tree are set aside while it plays. Those it
-did not make again come back; if it fails, all come back. It must therefore install from nothing (`npm ci`, `uv sync`, `python3 -m venv .venv && …`), not complete an existing install.
-It is bounded (30 minutes, the time limit of a gate command), and one line says how long it took:
+As on the host, the command starts from a folder without dependencies: the dependencies taken from the main tree (`node_modules`, `.venv`, `porte.worktreeDeps`, and
+a `run.links` link of these names) are set aside while it plays, in `.cadence-avant-install/`, which git ignores by itself: the command never writes in the main tree through them. Those it
+did not make again come back; if it fails, or if the run is killed meanwhile, all come back and what it had begun is removed. A tracked file it rewrites (`npm install`, `uv sync`) is put
+back to the commit the gate judges, and one line names it. It must therefore install from nothing (`npm ci`, `uv sync`, `python3 -m venv .venv && …`), not complete an existing install.
+It is bounded (30 minutes, the time limit of a gate command); Ctrl-C, or the run killed, stops it. And one line says how long it took:
 `porte du run : porte.gate.install (« npm ci ») jouée dans la copie : environnement préparé en 10,1 s`.
 
 When it fails, one line says why, `environnement non préparé : porte.gate.install (« npm ci ») en échec (code 1, 2,3 s) : …`, and the gate still plays with the earlier dependencies.
 A red made only of commands out with code 127 (tool not found) then judges nothing, whether the install failed or did not bring the tool:
 
-- `cadence run` ends `porte-rouge` **without a correction session** and without a verdict. The run stops at its first red command, whose code decides. Once the environment is repaired,
+- `cadence run` ends `porte-rouge` **without a correction session** and without a verdict. The commands after it still play: a real red among
+  them opens its correction as usual. Once the environment is repaired,
   `cadence run --reponse <id> "environnement préparé"` plays `gate.install` again, then the gate;
 - `cadence verify --gate` exits with code 2, no verdict recorded.
 

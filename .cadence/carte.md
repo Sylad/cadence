@@ -10,10 +10,11 @@
 - Tests : test/copies-tenues.test.ts, test/mise-en-service.test.ts (L1389), v2/test/run-analyse-permise-l840.test.ts (L1389).
 ## porte.gate.install en local aussi (L1377)
 
-- scripts/preparation-copie.mjs : `preparerRun` (boucle de porte de v2/src/run/run.ts) et `preparerCopie` (`playLocal`, src/verify/verify-gate.ts) ; sur l'hôte, toujours `fillByInstall` (src/porte/remote-gate.ts). Jamais dans l'arbre principal.
-- Piège : node_modules et .venv d'un run sont liés en dur à l'arbre principal, et les scripts d'une .venv le visent : ils sont mis de côté (`*.avant-install`) pendant la commande, qui part de rien comme sur l'hôte.
-- Code 127 : le code de sortie seul, jamais le texte. Run : rendu `porte-rouge` par le chemin de L932 (`signal: 127`) ; verify --gate : code 2, rien noté. Sans la clé, un 127 garde sa correction.
-- `preparation` dans l'état du run : une installation par commande ; oubliée après un 127, la reprise la rejoue.
+- scripts/preparation-copie.mjs : `preparerRun` (boucle de porte de v2/src/run/run.ts) et `preparerCopie` (`playLocal`, src/verify/verify-gate.ts) ; sur l'hôte, toujours `fillByInstall` (src/porte/remote-gate.ts).
+- Piège : les dépendances d'un run tiennent à l'arbre principal (liens durs, lien de run.links, scripts d'une venv) : `dependancesDeLaCopie` (scripts/copie-run.mjs : node_modules, .venv, porte.worktreeDeps) les dit, elles sont mises de côté dans `.cadence-avant-install/` (ignoré par son propre .gitignore, liste écrite d'abord) pendant la commande. `remettreDependances` les rend après un échec, et avant chaque session après une coupure. Fichiers suivis réécrits : remis au commit.
+- La commande du run joue sous scripts/npm-ci-garde.mjs (Ctrl-C, run tué, délai), avec sa marque ; celle de verify --gate sous `sh`, arrêtée avec son groupe.
+- Code 127 : le code de sortie seul, jamais le texte. Run : les commandes suivantes jouent, un vrai rouge garde sa correction ; 127 seul, rendu `porte-rouge` par le chemin de L932 (`signal: 127`) ; verify --gate : code 2, rien noté. Sans la clé, un 127 garde sa correction.
+- `preparation` dans l'état du run : rejouée si elle a échoué, après un 127, ou si son `empreinte` change (`lockfileFingerprint`, celle de l'hôte, et les fichiers que la commande nomme).
 - Tests : v2/test/preparation-copie.test.ts, test/verify-gate.test.ts ; joués par la porte du run (suite entière) et la CI, avant main.
 
 ## Suites des revues de L1294, L1368 et L1274 (L1373)
@@ -1434,7 +1435,7 @@
 - Décision (revue de ef42cad, `retourExplicite`) : la valeur d'un retour est une adresse, absolue ou relative (`/app`, URL, page `.php`, `?page=orders`) ; sous une clé qui ne se lit que comme un retour (`redirect`, `return`, `goto`, `destination`, `came_from`, ou finie par `to|url|uri|path`) un nom de vue compte aussi (`redirect=dashboard`, base64 de Joomla), pas un nombre ni un drapeau (`redirect=1`) ; sous `next`, `back`, `continue`, `forward`, `callback`, `service`, `…page`, seule l'adresse compte. `login-required` route seul.
 ## Porte sur une autre machine : dépendances Python et cache (L1351)
 
-- Clé du cache de l'hôte = lockfiles + fichiers de dépendances Python + commande `gate.install` (`lockfileFingerprint`, src/porte/remote-gate.ts ; noms : `declarePython`, fichiers cités par `-r`, `-c` ou `file:` : `fichiersCites`, src/porte/remote-venv.ts). Sans install ni fichier Python, l'empreinte est celle d'avant : les caches déjà remplis servent encore. Fichiers Python seuls, sans install : pas de cache, comme avant.
+- Clé du cache de l'hôte = lockfiles + fichiers de dépendances Python + commande `gate.install` (`lockfileFingerprint`, scripts/empreinte-dependances.mjs depuis L1377 ; noms : `declarePython`, fichiers cités par `-r`, `-c` ou `file:` : `fichiersCites`, même module). Sans install ni fichier Python, l'empreinte est celle d'avant : les caches déjà remplis servent encore. Fichiers Python seuls, sans install : pas de cache, comme avant.
 - `.venv` : seul le lien de l'interpréteur est contrôlé, sur l'hôte, dans le worktree, à chaque porte ; mort = cache retiré, rempli de nouveau, sinon repli local avec le lien et le chemin absent. Piège : deux portes tournent en même temps ; un cache ne se retire que si son `.id` est celui qu'on a lu mort (`retirerCache`), et une copie se refait après avoir ôté la précédente (`lireCache`). Limite : les scripts d'une .venv (`.venv/bin/pytest`) portent le chemin du dossier d'installation ; écrire `.venv/bin/python -m pytest` dans porte.test.
 ## Maintenance des dépendances : dernière version permise, raison au plan (L1344, suite de L746)
 

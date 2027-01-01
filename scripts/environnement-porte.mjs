@@ -355,7 +355,7 @@ const DELAI_NPM_CI_MS = 15 * 60_000;
 const FIN_SORTIE = 8;
 
 /** Le garde d'un npm ci (scripts/npm-ci-garde.mjs) : il voit les signaux que ce processus, bloqué dans spawnSync, ne voit pas. */
-const GARDE = fileURLToPath(new URL('./npm-ci-garde.mjs', import.meta.url));
+export const GARDE = fileURLToPath(new URL('./npm-ci-garde.mjs', import.meta.url));
 /** Ce qu'on attend d'un garde encore vivant dans un dossier avant d'y toucher. */
 const ATTENTE_GARDE_MS = 10_000;
 
@@ -380,7 +380,7 @@ const texteDe = (f) => { try { return readFileSync(f, 'utf8').trim(); } catch { 
  * l'installation encore active était retirée sous npm. Borné : au-delà (pid repris par un autre processus), on continue ; la marque est retirée dans
  * tous les cas (un garde qui finit retire la sienne, un garde tué net la laisse).
  */
-function attendreLesGardes(dirs, delaiMs = ATTENTE_GARDE_MS) {
+export function attendreLesGardes(dirs, delaiMs = ATTENTE_GARDE_MS) {
   for (const m of dirs.map(marqueGarde)) {
     for (const fin = Date.now() + delaiMs; gardeVivant(m) && Date.now() < fin;) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
     rmSync(m, { force: true }); // la marque d'un garde tué net (kill -9), ou d'un pid repris : elle ne reste pas derrière lui

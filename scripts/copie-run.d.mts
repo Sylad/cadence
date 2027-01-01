@@ -5,5 +5,5 @@ export function copierDeps(repo: string, wt: string, porte?: unknown, run?: unkn
 export function cleRun(yaml: unknown): unknown;
 /** L1116 : run.links du cadence.yaml analysé `yaml` du dépôt `repo`, une Error s'il est mal formé. */
 export function liensDuDepot(repo: string, yaml: unknown): string[];
-/** L1377 : les node_modules et .venv de `racine`, chemins relatifs ; `suffixe` : ceux mis de côté. */
-export function dossiersDeDependances(racine: string, suffixe?: string): string[];
+/** L1377 : les dépendances non suivies de la copie `wt` (node_modules, .venv, liens compris, et porte.worktreeDeps), chemins relatifs. */
+export function dependancesDeLaCopie(wt: string, porte?: unknown): string[];

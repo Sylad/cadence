@@ -3,13 +3,17 @@
 // sorties en code 127, « outil introuvable, worktree non préparé », et une passe de correction ouverte. Les trois suites sont ici trois parties de porte.test
 // qui appellent un outil que seule l'installation pose ; le code 127 est celui du vrai shell, rien n'est simulé.
 // Quand ce fichier tourne : la porte rapide d'un lot qui touche le module, la suite entière de la porte de fin, et la CI, avant l'arrivée sur main.
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { executerRun, repondreRun, type Etat } from '../src/run/run.js';
-import { ligneSansOutil, preparerRun, sansOutil } from '../../scripts/preparation-copie.mjs';
-import { commite, depot, fauxClaude, git } from './run-outils.js';
+import { ligneSansOutil, preparerRun, remettreDependances, sansOutil } from '../../scripts/preparation-copie.mjs';
+import { MARQUE } from '../../scripts/verrou-lot.mjs';
+import { attendre, commite, depot, fauxClaude, git, vivant } from './run-outils.js';
 
+const MODULE = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../scripts/preparation-copie.mjs');
 const SUITES = ['back', 'front', 'e2e'];
 /** Un dépôt à trois suites, chacune par l'outil node_modules/.bin/suite ; `install` : porte.gate.install, absente si vide. */
 function projet(install: string, run = '../node_modules/.bin/suite'): string {
@@ -103,6 +107,81 @@ describe('porte.gate.install dans un cadence run (L1377)', () => {
     expect(l.filter((x) => x.includes('porte.gate.install'))).toHaveLength(1);
   });
 
+  // Un outil posé par l'installation pour chaque ligne de requirements.txt : ce que fait pip, sans réseau.
+  const PIP = 'mkdir -p .venv/bin\nwhile read -r o; do printf "#!/bin/sh\\nexit 0\\n" > .venv/bin/$o; chmod +x .venv/bin/$o; done < requirements.txt\n';
+  const python = (run: string) => {
+    const repo = projet('sh installe.sh', run);
+    writeFileSync(join(repo, 'installe.sh'), PIP); writeFileSync(join(repo, 'requirements.txt'), 'pytest\n');
+    git(repo, 'add', '-A'); git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'python');
+    return repo;
+  };
+  const ajouteRuff = (cwd: string) => { writeFileSync(join(cwd, 'requirements.txt'), 'pytest\nruff\n'); commite('ruff.txt')(cwd); };
+
+  it('une correction ajoute une dépendance : l\'installation est rejouée avant la porte suivante', () => {
+    const { e, l } = jouer(python('test -f ../ruff.txt && ../.venv/bin/ruff'), [commite('fait.txt'), ajouteRuff]);
+    expect(e.etat).toBe('integre');
+    expect(l.filter((x) => x.includes('environnement préparé en'))).toHaveLength(2);
+  });
+
+  it('la cible apporte une dépendance pendant la porte : l\'installation est rejouée avant la porte du sha rebasé', () => {
+    const repo = python('../.venv/bin/pytest && (test ! -f ../ruff.txt || ../.venv/bin/ruff) && sh "$AVANCE_L1377"'), avance = join(repo, '..', 'avance.sh');
+    writeFileSync(avance, `cd '${repo}' && [ -f ruff.txt ] || { printf 'pytest\\nruff\\n' > requirements.txt; echo v > ruff.txt; git add ruff.txt requirements.txt; git -c user.email=t@t -c user.name=t commit -qm ruff --no-verify; }\n`);
+    process.env.AVANCE_L1377 = avance;
+    try {
+      const { e, l } = jouer(repo, [commite('fait.txt')]);
+      expect(e.etat).toBe('integre');
+      expect(l.filter((x) => x.includes('environnement préparé en'))).toHaveLength(2);
+    } finally { delete process.env.AVANCE_L1377; }
+  });
+
+  it('installation cassée par le lot, réparée par la correction : rejouée', () => {
+    const repo = projet('sh installe.sh', 'test -f ../corrige.txt && ../node_modules/.bin/suite'), bon = readFileSync(join(repo, 'installe.sh'), 'utf8');
+    const casse = (cwd: string) => { writeFileSync(join(cwd, 'installe.sh'), 'exit 7\n'); commite('fait.txt')(cwd); };
+    const repare = (cwd: string) => { writeFileSync(join(cwd, 'installe.sh'), bon); commite('corrige.txt')(cwd); };
+    expect(jouer(repo, [casse, repare]).e.etat).toBe('integre');
+  });
+
+  it('script d\'installation changé par la correction, sans fichier de dépendances touché : rejouée', () => {
+    const repo = projet('sh installe.sh', 'test -f ../corrige.txt && ../node_modules/.bin/suite'), bon = readFileSync(join(repo, 'installe.sh'), 'utf8');
+    const incomplet = (cwd: string) => { writeFileSync(join(cwd, 'installe.sh'), 'true\n'); commite('fait.txt')(cwd); };
+    const complete = (cwd: string) => { writeFileSync(join(cwd, 'installe.sh'), bon); commite('corrige.txt')(cwd); };
+    expect(jouer(repo, [incomplet, complete]).e.etat).toBe('integre');
+  });
+
+  it.each([['127 puis 1', ['../node_modules/.bin/absent', 'test -f ../corrige.txt']], ['1 puis 127', ['test -f ../corrige.txt', '../node_modules/.bin/absent']]])(
+    'suites en %s : le vrai rouge ouvre sa correction, quel que soit l\'ordre ; le 127 resté seul n\'en ouvre pas', (_, [un, deux]) => {
+      const repo = projet('sh installe.sh');
+      writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  gate: { install: 'sh installe.sh' }\n  test:\n    - { dir: back, run: ${un} }\n    - { dir: front, run: ${deux} }\n`);
+      git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qam', 'deux suites');
+      const { e, appels } = jouer(repo, [commite('fait.txt'), commite('corrige.txt'), commite('de-trop.txt')]);
+      expect(appels).toHaveLength(2);
+      expect(e.corrections).toHaveLength(1);
+      expect(e.detail).toContain('environnement non préparé : outil introuvable (code 127)');
+    });
+
+  it('un fichier suivi réécrit par l\'installation est remis au commit, et dit : la cible qui avance n\'est pas un conflit', () => {
+    const repo = projet('sh installe.sh', '../node_modules/.bin/suite && sh "$AVANCE_L1377"'), avance = join(repo, '..', 'avance.sh');
+    writeFileSync(join(repo, 'installe.sh'), `${readFileSync(join(repo, 'installe.sh'), 'utf8').replace('echo jouee >> journal\n', '')}echo réécrit > uv.lock\n`); writeFileSync(join(repo, 'uv.lock'), 'verrou\n');
+    git(repo, 'add', '-A'); git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'uv');
+    writeFileSync(avance, `cd '${repo}' && [ -f voisin.txt ] || { echo v > voisin.txt; git add voisin.txt; git -c user.email=t@t -c user.name=t commit -qm voisin --no-verify; }\n`);
+    process.env.AVANCE_L1377 = avance;
+    try {
+      const { e, texte } = jouer(repo, [commite('fait.txt')]);
+      expect(e.etat).toBe('integre');
+      expect(texte).toContain('fichiers suivis réécrits par porte.gate.install, remis au commit : uv.lock');
+      expect(texte).not.toContain('aucun verdict noté');
+      expect(readFileSync(join(repo, 'uv.lock'), 'utf8')).toBe('verrou\n');
+    } finally { delete process.env.AVANCE_L1377; }
+  });
+
+  it('--sans-porte, aucune commande de porte : l\'installation n\'est pas jouée', () => {
+    const repo = projet('sh installe.sh'), l: string[] = [];
+    writeFileSync(join(repo, 'cadence.yaml'), "porte:\n  gate: { install: 'sh installe.sh' }\n");
+    git(repo, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qam', 'sans test');
+    executerRun({ repo, demande: 'x', exec: fauxClaude([commite('fait.txt')]), sansPorte: true, out: (x) => l.push(x) });
+    expect(l.join('\n')).not.toContain('porte.gate.install');
+  });
+
   it('sans la clé, rien ne change : aucune ligne de préparation, un rouge en 127 ouvre sa correction', () => {
     const { appels, texte, e } = jouer(projet(''), [commite('fait.txt'), commite('fait2.txt')]);
     expect(appels).toHaveLength(2);
@@ -117,7 +196,7 @@ describe('preparerRun : la copie et l\'arbre principal', () => {
     writeFileSync(join(wt, 'cadence.yaml'), `porte:\n  gate: { install: '${commande}' }\n`);
     mkdirSync(join(wt, '.venv')); writeFileSync(join(wt, '.venv', 'pyvenv.cfg'), 'avant');
     const l: string[] = [];
-    return { e: { repo, worktree: wt } as Parameters<typeof preparerRun>[0], wt, l, out: (x: string) => l.push(x) };
+    return { repo, e: { repo, worktree: wt } as Parameters<typeof preparerRun>[0], wt, l, out: (x: string) => l.push(x) };
   };
 
   it('la commande part sans dépendances, comme sur l\'hôte ; celles qu\'elle ne refait pas reviennent', () => {
@@ -127,16 +206,60 @@ describe('preparerRun : la copie et l\'arbre principal', () => {
     expect(readFileSync(join(c.wt, 'node_modules', 'neuf'), 'utf8')).toBe('neuf\n');
     expect(existsSync(join(c.wt, 'node_modules', 'dep'))).toBe(false);
     expect(readFileSync(join(c.wt, '.venv', 'pyvenv.cfg'), 'utf8')).toBe('avant');
-    expect(existsSync(join(c.wt, 'node_modules.avant-install'))).toBe(false);
+    expect(existsSync(join(c.wt, '.cadence-avant-install'))).toBe(false);
   });
 
-  it('en échec, l\'installation partielle est retirée et les dépendances d\'avant reviennent ; une préparation tuée est reprise de même', () => {
-    const c = copie('mkdir node_modules .venv; exit 3');
-    mkdirSync(join(c.wt, 'front', 'node_modules.avant-install', 'dep'), { recursive: true });
+  it('en échec, l\'installation partielle est retirée et les dépendances d\'avant reviennent', () => {
+    const c = copie('mkdir -p node_modules .venv front/node_modules/.bin; exit 3');
     preparerRun(c.e, c.out, { cmds: ['true'] });
     expect(existsSync(join(c.wt, 'node_modules', 'dep', 'index.js'))).toBe(true);
     expect(readFileSync(join(c.wt, '.venv', 'pyvenv.cfg'), 'utf8')).toBe('avant');
-    expect(statSync(join(c.wt, 'front', 'node_modules', 'dep')).isDirectory()).toBe(true);
+    expect(existsSync(join(c.wt, 'front', 'node_modules'))).toBe(false); // il n'y en avait pas : la porte ne joue pas sur une moitié d'installation
+  });
+
+  it('un lien node_modules (run.links) et porte.worktreeDeps sont mis de côté aussi : la commande n\'écrit pas dans l\'arbre principal', () => {
+    const c = copie('mkdir -p node_modules venv && touch node_modules/neuf && echo neuf > venv/activate');
+    writeFileSync(join(c.wt, 'cadence.yaml'), `${readFileSync(join(c.wt, 'cadence.yaml'), 'utf8')}  worktreeDeps: [venv]\n`);
+    renameSync(join(c.wt, 'node_modules'), join(c.wt, '..', 'ancien')); symlinkSync(join(c.repo, 'node_modules'), join(c.wt, 'node_modules'));
+    mkdirSync(join(c.repo, 'venv')); writeFileSync(join(c.repo, 'venv', 'activate'), 'principal');
+    spawnSync('cp', ['-al', join(c.repo, 'venv'), join(c.wt, 'venv')]);
+    preparerRun(c.e, c.out, { cmds: ['true'] });
+    expect(existsSync(join(c.wt, 'node_modules', 'neuf'))).toBe(true);
+    expect(existsSync(join(c.repo, 'node_modules', 'neuf'))).toBe(false);
+    expect(existsSync(join(c.repo, 'node_modules', 'dep', 'index.js'))).toBe(true);
+    expect(readFileSync(join(c.wt, 'venv', 'activate'), 'utf8')).toBe('neuf\n');
+    expect(readFileSync(join(c.repo, 'venv', 'activate'), 'utf8')).toBe('principal');
+  });
+
+  // Le vrai processus, dans son propre groupe, arrêté comme par un terminal (signal au groupe) ou seul (kill -9).
+  it.each([['Ctrl-C', 'SIGINT', true], ['le run tué seul', 'SIGKILL', false]] as const)(
+    '%s pendant l\'installation : elle s\'arrête, ce qui est de côté est ignoré de git et revient à la reprise', async (_, signal, groupe) => {
+      const c = copie('touch ../commencee; echo réécrit > suivi.txt; mkdir node_modules; sleep 2; touch ../trop-tard');
+      writeFileSync(join(c.wt, 'suivi.txt'), 'commit\n'); writeFileSync(join(c.wt, '.gitignore'), 'node_modules\n.venv\n'); git(c.wt, 'add', '-A'); git(c.wt, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'x');
+      const p = spawn(process.execPath, ['--input-type=module', '-e', `import { preparerRun } from ${JSON.stringify(MODULE)}; preparerRun(${JSON.stringify(c.e)}, () => {}, { cmds: ['true'] });`], { detached: true, stdio: 'ignore' });
+      await attendre(() => (existsSync(join(c.wt, '..', 'commencee')) ? true : undefined), 15_000, 'installation jamais commencée');
+      process.kill(groupe ? -p.pid! : p.pid!, signal);
+      await attendre(() => (vivant(p.pid!) ? undefined : true), 15_000, 'le run vit encore');
+      expect(git(c.wt, 'status', '--porcelain')).not.toMatch(/avant-install|venv/);
+      remettreDependances(c.wt);
+      expect(existsSync(join(c.wt, 'node_modules', 'dep', 'index.js'))).toBe(true);
+      expect(readFileSync(join(c.wt, '.venv', 'pyvenv.cfg'), 'utf8')).toBe('avant');
+      expect(git(c.wt, 'status', '--porcelain')).toBe('');
+      await new Promise((r) => { setTimeout(r, 2500); });
+      expect(existsSync(join(c.wt, '..', 'trop-tard'))).toBe(false);
+    });
+
+  it('coupure pendant l\'installation : la session reprise retrouve ses dépendances avant de travailler', () => {
+    const repo = projet('sh installe.sh', 'test -f ../corrige.txt'), l: string[] = [];
+    const pose = (cwd: string) => { mkdirSync(join(cwd, '.venv')); writeFileSync(join(cwd, '.venv', 'avant'), ''); commite('fait.txt')(cwd); };
+    const e = executerRun({ repo, demande: 'x', exec: fauxClaude([pose, commite('a.txt'), commite('b.txt'), commite('c.txt')]), out: (x) => l.push(x) });
+    const cote = join(e.worktree, '.cadence-avant-install');
+    mkdirSync(cote); writeFileSync(join(cote, '.gitignore'), '*\n'); writeFileSync(join(cote, 'liste.json'), JSON.stringify({ noms: ['.venv', 'node_modules'], modifies: [] }));
+    renameSync(join(e.worktree, '.venv'), join(cote, '0')); renameSync(join(e.worktree, 'node_modules'), join(cote, '1'));
+    let vu = false;
+    repondreRun(e.id, repo, 'reprends', { exec: fauxClaude([(cwd) => { vu = existsSync(join(cwd, '.venv', 'avant')) && existsSync(join(cwd, 'node_modules')); commite('corrige.txt')(cwd); }]), out: () => {} });
+    expect(vu).toBe(true);
+    expect(git(repo, 'ls-files')).not.toContain('avant-install');
   });
 
   it('délai dépassé : dit, et plus rien n\'installe après', async () => {
@@ -153,6 +276,59 @@ describe('preparerRun : la copie et l\'arbre principal', () => {
     preparerRun(c.e, c.out, { cmds: ['true'] });
     expect(c.l.join()).toContain('npm error code EUSAGE');
     expect(c.l.join()).not.toContain('A complete log');
+  });
+
+  it('npm ci réussi : node_modules porte la marque de son verrou (la porte n\'en rejoue pas un second), un lien file: sortant reste vivant', () => {
+    const c = copie('npm ci'), voisin = join(c.repo, '..', 'voisin'), paquet = { name: 'x', version: '1.0.0', dependencies: { voisin: 'file:../voisin' } };
+    mkdirSync(voisin); writeFileSync(join(voisin, 'package.json'), '{"name":"voisin","version":"1.0.0"}');
+    writeFileSync(join(c.repo, 'package.json'), JSON.stringify(paquet));
+    expect(spawnSync('npm', ['install', '--no-audit', '--no-fund'], { cwd: c.repo }).status).toBe(0);
+    for (const f of ['package.json', 'package-lock.json']) writeFileSync(join(c.wt, f), readFileSync(join(c.repo, f)));
+    preparerRun(c.e, c.out, { cmds: ['true'] });
+    expect(c.l.join()).toContain('environnement préparé');
+    expect(existsSync(join(c.wt, 'node_modules', MARQUE))).toBe(true);
+    expect(existsSync(join(c.wt, 'node_modules', 'voisin', 'package.json'))).toBe(true);
+  });
+
+  it.each([['//registre.exemple/:_authToken=npm_SECRET123', 'SECRET123'], ['authorization: Bearer SECRET123 refusé', 'SECRET123'], ['PIP_PASSWORD=SECRET123 pip', 'SECRET123'],
+    ['password: SECRET123', 'SECRET123'], ['https://u:SECRET123@registre.exemple/x injoignable', 'SECRET123']])('un secret de la sortie ne va ni au journal ni à l\'état : %s', (ligne, secret) => {
+    const c = copie('cat erreur.txt; exit 5');
+    writeFileSync(join(c.wt, 'erreur.txt'), ligne);
+    preparerRun(c.e, c.out, { cmds: ['true'] });
+    expect(c.l.join()).toContain('***');
+    expect(`${c.l.join()}${JSON.stringify(c.e)}`).not.toContain(secret);
+  });
+  it('une cause qui parle de jeton sans le montrer reste lisible', () => {
+    const c = copie('echo "invalid token: expected string" ; exit 5');
+    preparerRun(c.e, c.out, { cmds: ['true'] });
+    expect(c.l.join()).toContain('invalid token: expected string');
+  });
+
+  it('run.memoryMax : la commande joue dans un scope plafonné, sous son garde', () => {
+    // Un systemd-run et un systemctl de remplacement : le premier note ses options puis joue la commande, comme --scope.
+    const c = copie('touch ../jouee'), bin = join(c.wt, '..', 'bin'), notes = join(c.wt, '..', 'options');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'systemd-run'), `#!/bin/bash\necho "$@" >> '${notes}'\n[ "\${!#}" = true ] && exit 0\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n`, { mode: 0o755 });
+    writeFileSync(join(bin, 'systemctl'), '#!/bin/sh\necho LoadState=not-found\n', { mode: 0o755 });
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', `import { preparerRun } from ${JSON.stringify(MODULE)}; preparerRun(${JSON.stringify(c.e)}, console.log, { cmds: ['true'] });`],
+      { env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, CADENCE_MEMORY_MAX: '512M' }, encoding: 'utf8' });
+    expect(r.stdout).toContain('environnement préparé');
+    expect(existsSync(join(c.wt, '..', 'jouee'))).toBe(true);
+    expect(readFileSync(notes, 'utf8')).toMatch(/--unit=cadence-porte-.*MemoryMax=512M.*npm-ci-garde/);
+  });
+
+  it('commande qui ne peut pas démarrer (bash absent du PATH) : un échec dit, le run survit', () => {
+    const c = copie('true'), bin = join(c.wt, '..', 'bin');
+    mkdirSync(bin); for (const x of ['git', 'find']) symlinkSync(spawnSync('which', [x], { encoding: 'utf8' }).stdout.trim(), join(bin, x));
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', `import { preparerRun } from ${JSON.stringify(MODULE)}; preparerRun(${JSON.stringify(c.e)}, console.log, { cmds: ['true'] }); console.log('survivant');`], { env: { PATH: bin, CADENCE_MEMORY_MAX: 'false' }, encoding: 'utf8', detached: true });
+    expect(r.stdout).toContain('environnement non préparé');
+    expect(r.stdout).toContain('survivant');
+  });
+
+  it('registre qui refuse l\'intégration : la porte ne jouera pas, rien n\'est installé', () => {
+    const c = copie('touch ../jouee');
+    preparerRun(c.e, c.out, { refus: 'D-1 manque', cmds: ['true'] });
+    expect(existsSync(join(c.wt, '..', 'jouee'))).toBe(false);
   });
 });
 

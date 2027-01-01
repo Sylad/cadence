@@ -245,12 +245,17 @@ function memeIntegrite(a, b) {
 }
 
 const CLE_SECRETE = /token|auth|key|secret|sig|pass|cred|jwt|bearer|pwd/i;
+/** L1377 : les secrets hors d'une URL : un en-tête d'autorisation (`Bearer x`, `Authorization: Basic x`), une valeur affectée à un nom de secret (`.npmrc`,
+ * variable) ; « token: » suivi d'un mot n'en est pas un. */
+const HORS_URL = [/(\bbearer\s+)[^\s"',;]+/gi, /(\bauthorization\s*[:=]\s*\S+\s+)[^\s"',;]+/gi,
+  /((?:token|_auth|password|passwd|secret|apikey|api_key)\s*=\s*["']?)[^\s"'&#;,]+/gi, /((?:_auth|_authtoken|password|passwd)["']?\s*:\s*["']?)[^\s"'&#;,]+/gi];
 /**
  * Revue L1105 : `texte` sans les identifiants de ses URL — l'utilisateur et son mot de passe (`https://***@` ; revue r2 : nom compris,
  * l'utilisateur d'une URL ssh, `git@`, reste lisible) et valeur d'un paramètre de jeton (`?token=***`). Pour une cause écrite dans l'état d'un run.
  */
 export function sansSecrets(texte) {
-  return texte.split(/(\s+)/).map((mot) => sansParametreSecret(sansUtilisateur(mot))).join('');
+  const sansUrl = texte.split(/(\s+)/).map((mot) => sansParametreSecret(sansUtilisateur(mot))).join('');
+  return HORS_URL.reduce((t, forme) => t.replace(forme, '$1***'), sansUrl);
 }
 
 /**

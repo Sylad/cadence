@@ -13,6 +13,9 @@ export function remettreANiveau(o: { qui: string; racine: string; env?: Record<s
 export const JOUER_QUAND_MEME: string;
 /** L1061 : la marque (pid) du garde qui joue npm ci dans `dossier` (scripts/npm-ci-garde.mjs), hors du dossier. */
 export function marqueGarde(dossier: string): string;
+/** Le script du garde (L1377 : lu aussi par preparation-copie.mjs), et l'attente d'un garde encore vivant dans `dirs`, dont la marque est retirée. */
+export const GARDE: string;
+export function attendreLesGardes(dirs: string[], delaiMs?: number): void;
 /** Le nom, dans le dossier, du node_modules mis de côté pendant le npm ci de la porte. */
 export const MIS_DE_COTE: string;
 export function ecartsLockfile(dossier: string, o?: { apresCi?: boolean }): string[];

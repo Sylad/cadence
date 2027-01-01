@@ -1,13 +1,16 @@
 // L1377 : porte.gate.install jouée sur cette machine, dans la copie où la porte va jouer : le worktree d'un `cadence run` (v2/src/run/run.ts) et la copie
 // jetable de `cadence verify --gate` (src/verify/verify-gate.ts). Avant, seule la porte sur un hôte la jouait (src/porte/remote-gate.ts) : vécu du 01-01
 // (UXW-58), trois suites sorties en 127 faute d'outil installé, et une passe de correction ouverte pour un rouge sans rapport avec le lot.
-// Comme sur l'hôte, la commande part d'un dossier sans dépendances : node_modules et .venv repris de l'arbre principal sont mis de côté le temps qu'elle
-// joue (liés en dur, ou scripts d'une .venv qui visent l'arbre principal : une installation par-dessus y écrirait). JavaScript sans dépendance ; sa
-// déclaration est preparation-copie.d.mts.
-import { existsSync, renameSync, rmSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { dossiersDeDependances } from './copie-run.mjs';
+// Comme sur l'hôte, la commande part d'un dossier sans dépendances : celles reprises de l'arbre principal (node_modules, .venv, porte.worktreeDeps, liens de
+// run.links) sont mises de côté le temps qu'elle joue (liées en dur, en lien, ou scripts d'une venv qui visent l'arbre principal : une installation
+// par-dessus y écrirait). JavaScript sans dépendance ; sa déclaration est preparation-copie.d.mts.
+import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, posix } from 'node:path';
+import { dependancesDeLaCopie } from './copie-run.mjs';
 import { sansSecrets } from './ecarts-lockfile.mjs';
+import { lockfileFingerprint } from './empreinte-dependances.mjs';
+import { attendreLesGardes, GARDE, marqueGarde } from './environnement-porte.mjs';
+import { gitSpawnSync } from './git-tampon.mjs';
 import { garderLiensVivants } from './liens-sortants.mjs';
 import { jouerSousPlafond, lignePlafondAtteint, plafondDuRun } from './plafond-memoire.mjs';
 import { cadenceYaml } from './porte-du-run.mjs';
@@ -15,7 +18,8 @@ import { marquer } from './verrou-lot.mjs';
 
 /** Le délai de la commande dans un run : celui d'une commande de la porte (PORTE_MS, GATE_TIMEOUT_MS). */
 const DELAI_MS = 30 * 60_000;
-const MIS_DE_COTE = '.avant-install';
+/** Où la copie garde ses dépendances pendant l'installation : un dossier que git ignore de lui-même (son .gitignore), jamais commité par la session d'un run repris après une coupure. */
+const COTE = '.cadence-avant-install';
 /** Le code d'un shell qui ne trouve pas la commande. */
 const INTROUVABLE = 127;
 
@@ -28,29 +32,62 @@ function derniereCause(sortie) {
   return npm.length ? npm.slice(0, 3).join(' ; ') : lignes.at(-1) ?? 'aucune sortie';
 }
 
-/** node_modules et .venv de `racine` mis de côté ; rend `finir(ok)` : réussie, seuls ceux que la commande n'a pas refaits reviennent ; en échec, tous. */
-function mettreDeCote(racine, principal) {
-  for (const a of dossiersDeDependances(racine, MIS_DE_COTE)) remettre(join(racine, a)); // laissés par une préparation tuée
-  const noms = dossiersDeDependances(racine);
-  for (const n of noms) renameSync(join(racine, n), join(racine, n + MIS_DE_COTE));
-  return (ok) => {
-    for (const n of noms) {
-      const neuf = join(racine, n), ancien = neuf + MIS_DE_COTE;
-      if (!ok || !existsSync(neuf)) { remettre(ancien); continue; }
-      if (n.endsWith('node_modules')) garderLiensVivants([ancien, join(principal, n)], neuf, principal); // L1239 : un lien file: que npm repose mort
-      rmSync(ancien, { recursive: true, force: true });
-    }
-  };
-}
-function remettre(ancien) {
-  const nom = ancien.slice(0, -MIS_DE_COTE.length);
-  if (!existsSync(dirname(nom))) return;
-  rmSync(nom, { recursive: true, force: true });
-  renameSync(ancien, nom);
+const present = (f) => { try { lstatSync(f); return true; } catch { return false; } };
+const retirer = (f) => rmSync(f, { recursive: true, force: true });
+/** Les fichiers suivis de `racine` qui ne sont plus ceux de son commit. */
+const modifies = (racine) => gitSpawnSync(['diff', '--name-only', '-z', 'HEAD'], { cwd: racine, encoding: 'utf8' }).stdout.split('\0').filter(Boolean);
+/** Les fichiers suivis que la commande a réécrits (`avant` : ceux qui l'étaient déjà) remis au commit que la porte juge ; rend leurs noms. */
+function remettreSuivis(racine, avant) {
+  const reecrits = modifies(racine).filter((f) => !avant.includes(f));
+  if (reecrits.length) gitSpawnSync(['--literal-pathspecs', 'checkout', '-q', 'HEAD', '--', ...reecrits], { cwd: racine });
+  return reecrits;
 }
 
-/** Ce que la préparation rend et dit : `{ commande, cause? }`, une ligne par `out`. `r` : `{ code, sortie }` de la commande. */
-function conclure({ qui, racine, commande, out }, r, ms) {
+/** Les dépendances de `racine` mises de côté, leur liste écrite d'abord ; rend `finir(ok)`, qui rend les fichiers suivis remis au commit. */
+function mettreDeCote(racine, principal, porte) {
+  remettreDependances(racine); // laissées par une préparation tuée
+  const noms = dependancesDeLaCopie(racine, porte), avant = modifies(racine), cote = join(racine, COTE);
+  mkdirSync(cote);
+  writeFileSync(join(cote, '.gitignore'), '*\n');
+  writeFileSync(join(cote, 'liste.json'), JSON.stringify({ noms, modifies: avant }));
+  noms.forEach((n, i) => renameSync(join(racine, n), join(cote, String(i))));
+  return (ok) => {
+    if (!ok) return remettreDependances(racine);
+    for (const [i, n] of noms.entries()) {
+      const neuf = join(racine, n), ancien = join(cote, String(i));
+      if (!present(neuf)) remettre(ancien, neuf); // la commande ne l'a pas refait
+      else if (n.endsWith('node_modules')) garderLiensVivants([ancien, join(principal, n)], neuf, principal); // L1239 : un lien file: que npm repose mort
+    }
+    retirer(cote);
+    return remettreSuivis(racine, avant);
+  };
+}
+function remettre(ancien, nom) {
+  retirer(nom);
+  mkdirSync(dirname(nom), { recursive: true });
+  renameSync(ancien, nom);
+}
+/**
+ * Une installation en échec, ou coupée avec son run (avant la session reprise, et avant la suivante) : les dépendances d'avant reviennent, celles que la
+ * commande a commencées là où il n'y en avait pas sont retirées, les fichiers suivis reviennent au commit (leurs noms sont rendus). Rien de côté : rien.
+ */
+export function remettreDependances(racine) {
+  const cote = join(racine, COTE);
+  if (!present(cote)) return [];
+  attendreLesGardes([racine]); // une installation dont le run vient d'être tué s'arrête : rien n'est remis en place sous elle
+  let liste = null;
+  try { liste = JSON.parse(readFileSync(join(cote, 'liste.json'), 'utf8')); } catch { /* coupée avant que la liste soit écrite : rien n'a bougé */ }
+  if (!liste) { retirer(cote); return []; }
+  for (const [i, n] of liste.noms.entries()) if (present(join(cote, String(i)))) remettre(join(cote, String(i)), join(racine, n));
+  const suivis = remettreSuivis(racine, liste.modifies);
+  for (const n of dependancesDeLaCopie(racine, cadenceYaml(racine)?.porte)) if (!liste.noms.includes(n)) retirer(join(racine, n));
+  retirer(cote);
+  return suivis;
+}
+
+/** Ce que la préparation rend et dit : `{ commande, cause? }`, une ligne par `out`. `r` : `{ code, sortie }` de la commande ; `suivis` : ce que remettreSuivis a rendu. */
+function conclure({ qui, racine, commande, out }, r, ms, suivis) {
+  if (suivis.length) out(`${qui} : fichiers suivis réécrits par porte.gate.install, remis au commit : ${suivis.join(', ')}`);
   const duree = `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
   if (r.code === 0) {
     if (commande === 'npm ci') marquer(racine); // L963 : installé depuis ce verrou, la porte ne rejoue pas npm ci
@@ -65,41 +102,56 @@ function conclure({ qui, racine, commande, out }, r, ms) {
 /** Prépare la copie `racine` en jouant `commande` (absente : rien) par `jouer(commande)` (`{ code, output }`) : verify --gate, dont Ctrl-C arrête la commande. */
 export async function preparerCopie(o, jouer) {
   if (!o.commande) return undefined;
-  const finir = mettreDeCote(o.racine, o.principal), debut = Date.now();
-  let r = { code: 1, output: '' };
-  try { r = await jouer(o.commande); } finally { finir(r.code === 0); }
-  return conclure(o, { code: r.code, sortie: r.output }, Date.now() - debut);
+  const finir = mettreDeCote(o.racine, o.principal, cadenceYaml(o.racine)?.porte), debut = Date.now();
+  let r = { code: 1, output: '' }, suivis = [];
+  try { r = await jouer(o.commande); } finally { suivis = finir(r.code === 0); }
+  return conclure(o, { code: r.code, sortie: r.output }, Date.now() - debut, suivis);
 }
 
-/** La commande d'un run, sous son plafond mémoire et un délai ; au délai, son groupe entier est tué (rien n'installe plus pendant la porte). */
+/** Une valeur entre apostrophes pour bash. */
+const q = (t) => `'${t.replaceAll("'", "'\\''")}'`;
+/**
+ * La commande d'un run, sous son plafond mémoire, un délai, et le garde de npm ci (scripts/npm-ci-garde.mjs), qui voit ce que ce processus bloqué dans
+ * spawnSync ne voit pas : Ctrl-C, le run tué, le délai (SIGTERM). Le groupe entier de la commande est arrêté, rien n'installe plus après.
+ */
 function jouerDansLeRun(commande, cwd, delaiMs) {
-  const memoire = plafondDuRun(cwd);
-  const { r, plafond } = jouerSousPlafond(memoire, commande, { cwd, encoding: 'utf8', timeout: delaiMs, killSignal: 'SIGKILL', maxBuffer: 64 << 20, detached: true });
-  try { process.kill(-r.pid, 'SIGKILL'); } catch { /* groupe déjà vide */ }
+  const memoire = plafondDuRun(cwd), garde = ['exec', q(process.execPath), q(GARDE), process.pid, q(marqueGarde(cwd)), 'bash', '-c', q(commande)].join(' ');
+  const { r, plafond } = jouerSousPlafond(memoire, garde, { cwd, encoding: 'utf8', timeout: delaiMs, maxBuffer: 64 << 20 });
   const sortie = `${r.stdout ?? ''}${r.stderr ?? ''}`;
   if (plafond) return { code: r.status || 137, sortie: `${sortie}\n${lignePlafondAtteint('la commande', memoire)}` };
   if (r.error?.code === 'ETIMEDOUT') return { code: 124, sortie: `${sortie}\ndélai dépassé (${Math.round(delaiMs / 1000)} s)` };
   return { code: r.status ?? 1, sortie: r.error ? `${sortie}\n${r.error.message}` : sortie };
 }
 
+/** Ce dont le changement demande une nouvelle installation : l'empreinte du cache de l'hôte (lockfiles, fichiers Python, commande), et les fichiers du
+ * dépôt que la commande nomme (`sh installe.sh`). */
+function empreinteDe(cwd, commande) {
+  const mots = commande.split(/[\s"';&|()]+/).map((m) => posix.normalize(m)).filter((m) => m && !/^[-/$]|^\.\.?$|^\.\.\/|:/.test(m));
+  const arbre = mots.length ? gitSpawnSync(['ls-tree', 'HEAD', '--', ...mots], { cwd, encoding: 'utf8' }).stdout.split('\n') : [];
+  const nommes = arbre.filter((l) => / blob /.test(l) && mots.includes(l.slice(l.indexOf('\t') + 1)));
+  return [lockfileFingerprint(cwd, 'HEAD', commande)?.fp ?? '', ...nommes].join('\n');
+}
+
 /**
- * Avant la porte d'un run : porte.gate.install du cadence.yaml de son worktree, jouée une fois par commande (notée dans `e.preparation`, gardée d'une porte
- * à l'autre et par --reponse). Sans la clé, rien ; ni quand la porte ne jouera pas (`refus` du registre, aucune commande `cmds`). En échec, la ligne le dit et la porte joue avec les dépendances d'avant.
+ * Avant la porte d'un run : porte.gate.install du cadence.yaml de son worktree, jouée une fois (notée dans `e.preparation`, gardée d'une porte à l'autre et
+ * par --reponse), et de nouveau si la commande ou ce qu'elle installe a changé (empreinteDe : une correction, la cible rebasée), ou si elle avait échoué. Sans
+ * la clé, rien ; ni quand la porte ne jouera pas (`refus` du registre, aucune commande `cmds`). En échec, la porte joue avec les dépendances d'avant.
  */
 export function preparerRun(e, out, { refus, cmds, delaiMs = DELAI_MS }) {
   if (refus || !cmds.length) return;
-  const brut = cadenceYaml(e.worktree)?.porte?.gate?.install, commande = typeof brut === 'string' ? brut.trim() : '';
+  const porte = cadenceYaml(e.worktree)?.porte, brut = porte?.gate?.install, commande = typeof brut === 'string' ? brut.trim() : '';
   if (!commande) { delete e.preparation; return; }
-  if (e.preparation?.commande === commande) return;
-  const finir = mettreDeCote(e.worktree, e.repo), debut = Date.now();
-  let r = { code: 1, sortie: '' };
-  try { r = jouerDansLeRun(commande, e.worktree, delaiMs); } finally { finir(r.code === 0); }
-  e.preparation = conclure({ qui: 'porte du run', racine: e.worktree, commande, out }, r, Date.now() - debut);
+  const empreinte = empreinteDe(e.worktree, commande), p = e.preparation;
+  if (p && !p.cause && p.commande === commande && p.empreinte === empreinte) return;
+  const finir = mettreDeCote(e.worktree, e.repo, porte), debut = Date.now();
+  let r = { code: 1, sortie: '' }, suivis = [];
+  try { r = jouerDansLeRun(commande, e.worktree, delaiMs); } finally { suivis = finir(r.code === 0); }
+  e.preparation = { ...conclure({ qui: 'porte du run', racine: e.worktree, commande, out }, r, Date.now() - debut, suivis), empreinte };
 }
 
 /** Pourquoi un rouge de codes `codes` n'est pas un rouge du code, null s'il en est un, ou sans préparation (clé absente). */
 export const ligneSansOutil = (preparation, codes) => (preparation && sansOutil(codes)
-  ? `environnement non préparé : ${preparation.cause ?? `outil introuvable (code ${INTROUVABLE}) alors que porte.gate.install (« ${preparation.commande} ») a réussi : elle n'installe pas ce que la porte appelle`}` : null);
+  ? `environnement non préparé : ${preparation.cause ?? `outil introuvable (code ${INTROUVABLE}) alors que porte.gate.install (« ${preparation.commande} ») a réussi`}` : null);
 
 /**
  * Ce que la porte d'un run rend (`p` : ok, sortie, signal, et `code`, celui de sa commande rouge) et pourquoi son verdict ne se note pas (`excuses`). Rouge

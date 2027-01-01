@@ -564,7 +564,7 @@ function direInstables(out: (line: string) => void, unstable: string[], depasse:
 /** Le code de chaque commande d'une étape : un par partie, ou le seul. */
 const codesDe = (r: Awaited<ReturnType<typeof runGate>>): number[] => (r.parts ?? [r]).map((p) => p.code);
 
-/** Le code et la dernière ligne d'une porte à `red` étapes rouges ; `codes` : ceux de toutes ses commandes. */
+/** Le code et la dernière ligne d'une porte à `red` étapes rouges ; `codes` : ceux des commandes de ces étapes. */
 function verdictDesEtapes(red: number, total: number, codes: number[], o: { short: string; relire: GateCtx['relire']; preparation?: Preparation }): { code: number; summary: string } {
   const { short, relire, preparation } = o;
   const absent = ligneSansOutil(preparation, codes);
@@ -580,14 +580,13 @@ async function runSteps(
   { short, detail, horloge, relire, preparation }: { short: string; detail: Detail; horloge: SuiviHorloge; relire: GateCtx['relire']; preparation?: Preparation },
 ): Promise<{ code: number; summary: string }> {
   let red = 0;
-  const codes: number[] = []; // un par commande jouée, parties comprises (L1377)
+  const codes: number[] = []; // un par commande des étapes rouges, parties comprises (L1377) ; une étape excusée au rejeu n'en est pas une
   const delais: string[] = []; // L1331 : dites à la fin, après les lignes des étapes et avant le verdict
   for (const step of steps) {
     // Une commande tuée au plafond mémoire sort rouge (`sh`, jamais 0) et l'étape n'est alors jamais rejouée ni excusée ; un rejeu tué au plafond reste rouge
     // Revue L1127 : l'alerte d'horloge part avant CHAQUE commande (partie de la porte, rejeu), pas seulement en tête d'étape : `runGate` joue toutes les parties
     const { exec, atteint, temps } = suiviCommandes((cmd) => (horloge.avant(out), run(cmd)));
     const r = await runGate(exec, step.gate);
-    codes.push(...codesDe(r));
     const delai = lignesDelai(short, step, temps); // avant les rejeux, qui ont chacun leur délai ; gardées si l'étape est verte
     if (r.code === 0) {
       out(`✓ ${step.name} (${step.cmd})`);
@@ -616,6 +615,7 @@ async function runSteps(
       continue;
     }
     red++;
+    codes.push(...codesDe(r));
     out(`✗ ${step.name} (${step.cmd}) — code ${r.code}${ditPlafond(plafond, depasse) || ditCoupee(gateCoupee(r))}`);
     if (r.parts) out(`  parties rouges : ${r.parts.filter((p) => p.code !== 0).map((p) => `${p.part.dir} (code ${p.code})`).join(', ')}`);
     for (const n of still) out(`  - ${n}`);

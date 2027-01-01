@@ -70,7 +70,18 @@ describe('cadence inspect', () => {
     expect(perdu.lostMinutes).toBe(246);
     expect(renderInspection(perdu)).toContain('compactage beta:L11 (r1) : 22 fois, 54 min (22 % du run), au-delà du seuil de 10 %');
     const rouge = inspectRuns([run('r1', 'L11', 246, { compactages: TICKET, portes: [{ ok: false, duree_s: 600 }] })], JOUR, []);
-    expect(rouge.lostMinutes).toBe(64);
+    expect(rouge).toMatchObject({ lostMinutes: 54, unmeasured: 1 }); // porte sans heure de fin (avant la 3.6.0) : n/d, le compactage reste entier
+  });
+  it('L1386 : le compactage qui tient dans la correction d\'une porte rouge n\'est pas compté deux fois, et c\'est dit', () => {
+    const portes = (vert: string) => [{ ok: false, duree_s: 600, fin: '2026-12-29T09:00:00.000Z' }, { ok: true, duree_s: 600, fin: vert }];
+    const avec = (vert: string) => inspectRuns([run('r1', 'L11', 246, { compactages: TICKET, portes: portes(vert) })], JOUR, []);
+    const court = avec('2026-12-29T09:40:00.000Z'); // 30 min de correction pour 54 min de compactage : 24 sont forcément ailleurs
+    expect(court.causes.map((c) => [c.category, c.minutes, c.alreadyCounted])).toEqual([['compactage', 54, 30], ['porte rouge', 50, 0]]);
+    expect(court.lostMinutes).toBe(74);
+    expect(renderInspection(court)).toContain('    30 min retirée(s) du total perdu : la correction d\'une porte rouge du même run peut déjà les compter');
+    const long = avec('2026-12-29T10:30:00.000Z'); // 80 min de correction : les 54 min peuvent toutes y être
+    expect(long.causes.map((c) => [c.category, c.minutes, c.alreadyCounted])).toEqual([['porte rouge', 100, 0], ['compactage', 54, 54]]);
+    expect(long.lostMinutes).toBe(100);
   });
   it('une session sans transcription lisible est dite, même quand les autres n\'ont rien compacté', () => {
     expect(renderInspection(inspectRuns([run('r1', 'L11', 60, { compactages: ZERO_ET_PERDUE })], JOUR, [])))

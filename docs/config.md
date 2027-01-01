@@ -311,7 +311,7 @@ run:
 
 `cadence run` counts the compactions of its sessions and their minutes. Strictly above this share of the run, the minutes are lost time:
 the end line of the run gives them (« · compactage : 22 fois, 54 min (22 % du run) »), and `cadence inspect` and `cadence perf` add them to the lost time
-([docs/perf.md](perf.md#compaction-time-of-a-run-l1304)). Under it, or with `false`, `inspect` and `perf` still give the count and the minutes. The
+([docs/perf.md](perf.md#compaction-time-of-a-run-l1304); `inspect` counts once those that fit in the [correction of a red gate](perf.md#red-gate-time-l1386)). Under it, or with `false`, `inspect` and `perf` still give the count and the minutes. The
 threshold is read at the end of the run and kept with the measure: changing it does not rewrite past runs. A value that is not a number
 above 0 and at most 100, or `false`, is refused by `cadence run` before its worktree and by the validation of `cadence.yaml`.
 

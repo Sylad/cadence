@@ -33,13 +33,25 @@ describe('inspect : portes non mesurées (run sans champ portes, d\'avant L838)'
     expect(text.join('\n')).not.toMatch(/tests rouges à la porte : 0 min/);
   });
 
-  it('avec portes, chaque porte rouge garde sa durée ; plus de corrections que de portes rouges : le reste est n/d, compté à part', () => {
-    const i = inspectRuns([etat('L1', D, { corrections: [{}, {}], portes: [{ ok: false, duree_s: 120 }, { ok: true, duree_s: 60 }] })], D, []);
-    expect(i.causes[0]).toMatchObject({ category: 'porte rouge', count: 2, minutes: 2, unmeasured: 1 });
-    expect(renderInspection(i)).toContain('- porte rouge · tests rouges à la porte : 2 min (+ 1 de durée n/d), 2 fois, 1 lot(s) · détectée à : porte');
+  it('portes datées, chaque porte rouge est mesurée ; plus de corrections que de portes rouges : le reste est n/d, compté à part', () => {
+    const i = inspectRuns([etat('L1', D, { corrections: [{}, {}], portes: [{ ok: false, duree_s: 120, fin: `${D}T10:10:00.000Z` }, { ok: true, duree_s: 60, fin: `${D}T10:15:00.000Z` }] })], D, []);
+    expect(i.causes[0]).toMatchObject({ category: 'porte rouge', count: 2, minutes: 7, unmeasured: 1 });
+    expect(renderInspection(i)).toContain('- porte rouge · tests rouges à la porte : 7 min (+ 1 de durée n/d), 2 fois, 1 lot(s) · détectée à : porte');
     // plus de portes rouges que de corrections (la dernière rend le run) : une perte par porte rouge, toutes mesurées
-    const j = inspectRuns([etat('L1', D, { etat: 'porte-rouge', corrections: [{}], portes: [{ ok: false, duree_s: 60 }, { ok: false, duree_s: 120 }] })], D, []);
-    expect(j.causes.find((c) => c.category === 'porte rouge')).toMatchObject({ count: 2, minutes: 3, unmeasured: 0 });
+    const j = inspectRuns([etat('L1', D, { etat: 'porte-rouge', corrections: [{}], portes: [{ ok: false, duree_s: 60, fin: `${D}T10:10:00.000Z` }, { ok: false, duree_s: 120, fin: `${D}T10:20:00.000Z` }] })], D, []);
+    expect(j.causes.find((c) => c.category === 'porte rouge')).toMatchObject({ count: 2, minutes: 21, unmeasured: 0, noGreen: 2 });
+  });
+
+  it('une porte rouge sans heure de fin (état d\'avant la 3.6.0), ou aux heures qui se contredisent, est n/d : ni la porte seule, ni 0', () => {
+    const fin = `${D}T10:10:00.000Z`, plusTot = `${D}T10:05:00.000Z`;
+    for (const portes of [
+      [{ ok: false, duree_s: 395 }, { ok: true, duree_s: 854 }], [{ ok: false, duree_s: 395, fin }, { ok: true, duree_s: 854 }],
+      [{ ok: false, duree_s: 395, fin: 'hier' }, { ok: true, duree_s: 60, fin }], [{ ok: false, duree_s: 60, fin }, { ok: true, duree_s: 60, fin: plusTot }],
+    ]) {
+      const i = inspectRuns([etat('L1', D, { portes })], D, []);
+      expect(i).toMatchObject({ lostMinutes: 0, unmeasured: 1, causes: [{ category: 'porte rouge', minutes: null, alreadyCounted: 0 }] });
+      expect(renderInspection(i).join('\n')).not.toContain('correction et attentes');
+    }
   });
 
   it('le résumé du tour dit n/d pour une récidive de durée non mesurée', () => {

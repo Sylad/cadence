@@ -2,11 +2,11 @@
 // (temps par lot, pertes classées, niveau de détection, récidive, lot du plan, reprises du lead, tableau, résumé du tour, commande) et de L741
 // (cause traitée par un lot terminé après le jour inspecté). Les attentes de ressource de L644 étaient lues dans le journal de vague : sans vague, plus d'objet.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli.js';
-import { inspectRuns, measureRuns, parseRetakes, renderInspection, runDays, tourSummary, type PlanLot } from '../src/inspect/inspect.js';
+import { inspectRuns, measureRuns, parseRetakes, renderInspection, runDays, tourSummary, type Inspection, type PlanLot } from '../src/inspect/inspect.js';
 import { inspectFolder, tourInspectLines } from '../src/inspect/inspect-read.js';
 import type { ProjectRun } from '../src/perf/perf-runs.js';
 import { tempDir, testPackage } from './helpers.js';
@@ -24,7 +24,7 @@ const plan = (...lots: Array<Partial<PlanLot> & { title: string }>): PlanLot[] =
 describe('cadence inspect sur les runs (L854) — temps et pertes', () => {
   it('le temps d\'un lot : ses runs finis du jour, minutes de mur, minutes et nombre de portes, sessions, corrections par niveau et fin du dernier run', () => {
     const { lots, losses } = measureRuns([
-      etat('L1', D2, { etat: 'porte-rouge', portes: [{ ok: false, duree_s: 120 }, { ok: true, duree_s: 60 }], passes: [{}, {}], corrections: [{}] }, '09:00', '09:40'),
+      etat('L1', D2, { etat: 'porte-rouge', portes: [{ ok: false, duree_s: 120, fin: `${D2}T09:10:00.000Z` }, { ok: true, duree_s: 60, fin: `${D2}T09:30:00.000Z` }], passes: [{}, {}], corrections: [{}] }, '09:00', '09:40'),
       etat('L1', D2, { correction_revue: true, passes: [{}], portes: [] }, '10:00', '10:15'),
       etat('L2', D2, { etat: 'en-cours' }),
       etat('L3', D2, { fin: undefined }),
@@ -33,7 +33,7 @@ describe('cadence inspect sur les runs (L854) — temps et pertes', () => {
     expect(lots).toEqual([{ lot: 'alpha:L1', runs: 2, minutes: 55, gateMinutes: 3, gates: 2, sessions: 3, fixes: { porte: 1, revue: 1 }, last: 'integre',
       readings: [expect.objectContaining({ mode: null, pieces: null, bytes: null }), expect.objectContaining({ mode: null, pieces: null, bytes: null })] }]);
     expect(losses.map((l) => [l.category, l.cause, l.minutes, l.level])).toEqual([
-      ['porte rouge', 'tests rouges à la porte', 2, 'porte'],
+      ['porte rouge', 'tests rouges à la porte', 22, 'porte'],
       ['rendu au lead', 'porte rouge après corrections', 40, 'porte'],
       ['correction après revue', 'revue non conforme', 15, 'revue'],
     ]);
@@ -110,9 +110,9 @@ describe('cadence inspect sur les runs (L854) — récidive et plan', () => {
 
 describe('cadence inspect sur les runs (L854) — tableau et résumé', () => {
   it('le tableau : en-tête du jour, une ligne par lot (colonne élargie au plus long id), les corrections par niveau, une ligne par cause avec son niveau', () => {
-    const i = inspectRuns([etat('L1', D1, { etat: 'conflit' }), etat('L1', D2, { etat: 'conflit', corrections: [{}], portes: [{ ok: false, duree_s: 60 }, { ok: true, duree_s: 60 }] }), etat('Q4/donnees-123456', D2, { correction_revue: true })], D2, []);
+    const i = inspectRuns([etat('L1', D1, { etat: 'conflit' }), etat('L1', D2, { etat: 'conflit', corrections: [{}], portes: [{ ok: false, duree_s: 60, fin: `${D2}T10:10:00.000Z` }, { ok: true, duree_s: 60, fin: `${D2}T10:20:00.000Z` }] }), etat('Q4/donnees-123456', D2, { correction_revue: true })], D2, []);
     const out = renderInspection(i);
-    expect(out[0]).toBe(`inspection des runs du ${D2} : 2 lot(s), 60 min de runs, 61 min perdues`);
+    expect(out[0]).toBe(`inspection des runs du ${D2} : 2 lot(s), 60 min de runs, 60 min perdues`);
     const width = 'alpha:Q4/donnees-123456'.length + 2;
     expect(out[1]).toBe(`${'lot'.padEnd(width)}runs  minutes  porte   portes  sessions  mode     fin`);
     expect(out[2]).toBe(`${'alpha:L1'.padEnd(width)}1     30       2       2       0         n/d      conflit`);
@@ -120,7 +120,9 @@ describe('cadence inspect sur les runs (L854) — tableau et résumé', () => {
     expect(out[4]).toBe('compactages : non mesurés (2 run(s))'); // L1304 : ces états n'ont pas la mesure
     expect(out[5]).toBe('corrections : 2, détectées à la porte : 1, à la revue : 1');
     expect(out).toContain(`⚠ conflit · conflit de rebase : 30 min, 1 fois, 1 lot(s) · détectée à : intégration · RÉCIDIVE (déjà vue : ${D1})`);
-    expect(out).toContain('- porte rouge · tests rouges à la porte : 1 min, 1 fois, 1 lot(s) · détectée à : porte');
+    const rouge = out.indexOf('- porte rouge · tests rouges à la porte : 11 min, 1 fois, 1 lot(s) · détectée à : porte');
+    expect(out.slice(rouge + 1, rouge + 3)).toEqual(['    porte rouge 1 min + correction et attentes 9 min + porte rejouée 1 min',
+      '    11 min retirée(s) du total perdu : la perte du run entier les compte déjà']);
     expect(renderInspection(inspectRuns([etat('L1', D2)], D2, []))).toEqual([`inspection des runs du ${D2} : 1 lot(s), 30 min de runs, 0 min perdues`, expect.any(String), expect.any(String), 'compactages : non mesurés (1 run(s))', 'aucune perte mesurée']);
   });
 
@@ -156,6 +158,59 @@ function go(cwd: string, ...argv: string[]) {
   const code = run(argv, { cwd, env: { CADENCE_HOME: join(cwd, 'home') }, out: (l) => out.push(l), err: (l) => err.push(l), now: () => new Date(`${D2}T12:00:00Z`) }) as number;
   return { code, out: out.join('\n'), err: err.join('\n') };
 }
+
+/**
+ * L1386 : de vrais états de `cadence run` (test/fixtures/run-etats-l795, noms retirés, fin réelle dans fins.json) ; leurs portes, d'avant L838, manquent :
+ * les durées 395 s (rouge) et 854 s (verte) sont celles du ticket #107, notées au plan (L1386), sous la forme que porte-run.ts écrit.
+ */
+const ETATS = join(import.meta.dirname, 'fixtures', 'run-etats-l795');
+function reel(id: string, over: Partial<ProjectRun> = {}): ProjectRun {
+  const lire = (f: string) => JSON.parse(readFileSync(join(ETATS, f), 'utf8'));
+  return { ...lire(`alpha-${id}.json`), project: 'alpha', fin: lire('fins.json')[`alpha-${id}.json`], ...over };
+}
+const INTEGRE = '20261120124739-1613704', J20 = '2026-11-20';
+const porte = (ok: boolean, duree_s: number, fin: string) => ({ ciblee: false, ok, duree_s, fin });
+const ROUGE = porte(false, 395, `${J20}T13:05:00.000Z`), VERTE = porte(true, 854, `${J20}T13:50:00.000Z`);
+const rougeDe = (i: Inspection) => i.causes.find((c) => c.category === 'porte rouge');
+
+describe('cadence inspect sur les runs — une porte rouge compte jusqu\'au vert suivant (L1386, #107)', () => {
+  it('le cas du ticket : 395 s + correction + 854 s, le temps de la porte rouge au verdict vert, et non 6,6 min ; --json et texte donnent les trois parts', () => {
+    const root = dossier([reel(INTEGRE, { portes: [ROUGE, VERTE] })]);
+    const i = JSON.parse(go(root, 'inspect', '--json').out);
+    const total = Math.round((Date.parse(VERTE.fin) - Date.parse(ROUGE.fin) + 395_000) / 6000) / 10;
+    expect(total).toBe(51.6);
+    expect(rougeDe(i)).toMatchObject({ minutes: total, parts: { gate: 6.6, fix: 30.8, replay: 14.2 }, noGreen: 0, alreadyCounted: 0, count: 1 });
+    expect(i.lostMinutes).toBe(total);
+    const texte = go(root, 'inspect').out;
+    expect(texte).toContain('- porte rouge · tests rouges à la porte : 51.6 min, 1 fois');
+    expect(texte).toContain('    porte rouge 6.6 min + correction et attentes 30.8 min + porte rejouée 14.2 min');
+    expect(texte).not.toContain('sans porte verte');
+  });
+
+  it('deux rouges puis un vert : bout à bout jusqu\'au vert, une seule fois ; une porte verte d\'après n\'ajoute rien ; la somme des parts égale le total', () => {
+    const rouge2 = porte(false, 400, `${J20}T13:25:00.000Z`), apres = porte(true, 60, `${J20}T13:54:00.000Z`);
+    const c = rougeDe(inspectRuns([reel(INTEGRE, { portes: [ROUGE, rouge2, VERTE, apres] })], J20, []))!;
+    expect(c).toMatchObject({ count: 2, noGreen: 0, parts: { gate: 13.3, replay: 14.2 } });
+    expect(c.minutes).toBeCloseTo(51.6, 0);
+    expect(Math.round((c.parts!.gate + c.parts!.fix + c.parts!.replay) * 10) / 10).toBe(c.minutes);
+  });
+
+  it('fini sans vert : compté jusqu\'à la fin que le run a écrite, pas jusqu\'à sa clôture, et dit ; le run entier, déjà perdu, n\'est pas compté deux fois', () => {
+    const fini = reel('20261117115936-2839035', { fin: undefined, portes: [porte(false, 395, '2026-11-17T13:05:00.000Z')],
+      etapes: [{ nom: 'session', depuis: '2026-11-17T11:59:37.134Z' }, { nom: 'fin', depuis: '2026-11-17T13:20:00.000Z' }] });
+    const jour = runDays([fini])[0]!, i = inspectRuns([fini], jour, []);
+    expect(rougeDe(i)).toMatchObject({ minutes: 21.6, parts: { gate: 6.6, fix: 15, replay: 0 }, noGreen: 1, alreadyCounted: 21.6 });
+    expect(i.lostMinutes).toBe(i.totalMinutes);
+    expect(renderInspection(i)).toContain('    1 porte(s) rouge(s) sans porte verte ensuite : comptée(s) jusqu\'à la fin du run');
+    // sans étape « fin » écrite : la fin lue de l'état
+    expect(rougeDe(inspectRuns([reel(INTEGRE, { etat: 'porte-rouge', portes: [ROUGE] })], J20, []))).toMatchObject({ parts: { gate: 6.6, fix: 50.1, replay: 0 }, noGreen: 1 });
+  });
+
+  it('le vert d\'un autre run du même lot ne clôt pas la perte', () => {
+    const autre = reel('20261120140054-1782282', { portes: [porte(true, 300, `${J20}T14:20:00.000Z`)] });
+    expect(rougeDe(inspectRuns([reel(INTEGRE, { etat: 'porte-rouge', portes: [ROUGE] }), autre], J20, []))).toMatchObject({ count: 1, noGreen: 1, parts: { replay: 0 } });
+  });
+});
 
 describe('cadence inspect sur les runs (L854) — commande', () => {
   it('lit le dernier jour de runs, --jour en nomme un, --json donne l\'inspection ; --wave, un jour sans run, un dossier sans run et deux dossiers sont refusés', () => {

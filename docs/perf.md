@@ -187,7 +187,7 @@ the table now counts the minutes of each lot, of its gates and of its sessions. 
 - **Compactions of each run** (L1304). The day's total (`compactages : 22 en 54 min, sur 1 run(s) mesuré(s)`), then one line per run that
   compacted or has an unreadable session: `compactage alpha:L1 (r1) : 22 fois, 54 min (22 % du run), au-delà du seuil de 10 %`. See [below](#compaction-time-of-a-run-l1304).
 - **Losses by cause**, seven categories: `porte rouge`, `rendu au lead`, `refus d'intégration`, `conflit`, `correction après revue`,
-  `compactage` (« compactage au-delà du seuil », its minutes; not added to a run whose whole duration is already lost) and `reprise du lead`. The lead's by-hand takeovers are read from git: in each project of the folder, a commit whose subject is
+  `compactage` (« compactage au-delà du seuil », its minutes; not added to a run whose whole duration is already lost; counted once with the correction of a [red gate](#red-gate-time-l1386)) and `reprise du lead`. The lead's by-hand takeovers are read from git: in each project of the folder, a commit whose subject is
   `plan: <lot> … (correctif du lead)` or `… (rebase du lead)` is one `reprise du lead`, dated by the commit, with no minutes (git does not
   say how long the lead worked); a folder without git gives none. A run handed back `environnement-perime` has two labels (L1105):
   `environnement périmé à la porte` (its session worked, its gate found the environment stale) and `environnement périmé au lancement
@@ -195,6 +195,8 @@ the table now counts the minutes of each lot, of its gates and of its sessions. 
   read; a plan lot whose title holds `environnement périmé` treats both. A run handed back `sans-commit` has two labels too (L1236):
   `run sans commit` (its branch has no commit, files left or not) and `run au travail laissé hors du commit` (it committed, but a pass —
   work, gate correction, review pass of `run.loop`, contract resume — left files out of its commit), read from the detail of the state.
+- **Each minute once.** Under a cause, `N min retirée(s) du total perdu` gives the minutes that another loss of the same run already counts
+  (L1386): they stay in the cause, and are taken out of the day's `min perdues`.
 - **Recurrence.** A cause (same category, same label) already seen on one of the 30 previous days with runs is a `RÉCIDIVE` and comes
   first. Its line names the plan lot that treats it (a lot not dropped whose title holds the cause), or gives the ready
   `raf add --estimate 0.25 -- "<cause> : <mechanism> ; mesure : …"`; a lot finished after the inspected day could not act on it, and the
@@ -202,7 +204,27 @@ the table now counts the minutes of each lot, of its gates and of its sessions. 
 - **Lead tour.** `cadence lead tour` prints one `⚠ inspect <day> : récidive « … »` line after the project lines when the last day of runs
   has a recurrence; nothing otherwise.
 
-`--json` gives `compactions` (per run: `count`, `minutes`, `unknown`, `missingSessions`, `share`, `threshold`, `lost`), `lots` (each with `fixes` and `readings`: `run`, `mode`, `pieces` as `{ path, bytes }`, `bytes`), `causes` (with `seenIn`, `planLot`, `proposal`), `totalMinutes` and `lostMinutes`.
+`--json` gives `compactions` (per run: `count`, `minutes`, `unknown`, `missingSessions`, `share`, `threshold`, `lost`), `lots` (each with `fixes` and `readings`: `run`, `mode`, `pieces` as `{ path, bytes }`, `bytes`), `causes` (with `seenIn`, `planLot`, `proposal`, `alreadyCounted`, and for a measured `porte rouge` `parts` as `{ gate, fix, replay }` and `noGreen`), `totalMinutes` and `lostMinutes`.
+
+## Red gate time (L1386)
+
+`cadence inspect` used to count a red gate for its own duration: 6.6 min for a gate red after 395 s, when the session then had to correct
+and replay a gate of 854 s (ticket #107). The loss now goes from the start of the red gate to the next green verdict of the same run:
+
+```
+- porte rouge · tests rouges à la porte : 51.6 min, 1 fois, 1 lot(s) · détectée à : porte
+    porte rouge 6.6 min + correction et attentes 30.8 min + porte rejouée 14.2 min
+```
+
+- **Three parts**, whose sum is the loss: the red gate (`gate`), the correction and the waits up to the start of the next gate (`fix`), the
+  green gate that closes it (`replay`). A green gate is one the run moved on with, targeted or complete.
+- **Several reds in a row.** Each one stops where the next starts; end to end they cover the time up to the green once.
+- **No green.** The loss goes to the end of the run, and a line says so: `1 porte(s) rouge(s) sans porte verte ensuite : comptée(s) jusqu'à la fin
+  du run`. The end is the `fin` step the run wrote, otherwise the end read from its state. A green of another run of the lot closes nothing.
+- **Not measured.** The times come from the end of each gate, in the state since 3.6.0. An older run, or times that contradict each other, is
+  `n/d`, never the red gate alone.
+- **Nothing twice.** A run already lost whole (`porte-rouge`, correction after review…) takes its red gates out of the total. The state does not
+  say when a run compacted: the lost compaction minutes that fit in the corrections are taken out too, so the total can be low, never double.
 
 ## Compaction time of a run (L1304)
 

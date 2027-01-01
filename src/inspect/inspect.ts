@@ -5,6 +5,7 @@ import { toDay } from '../dates.js';
 import type { ProjectRun } from '../perf/perf-runs.js';
 import { court } from '../../scripts/pieces-run.mjs';
 import { compactagePerdu, direMesure, partCompactage } from '../../scripts/compactages-run.mjs';
+import { addParts, redGates, sumParts, type RedGateParts } from './red-gate.js';
 import { causeSansCommit } from '../../scripts/arbre-du-run.mjs'; // revue L1236 (défaut 1)
 
 type Category = 'porte rouge' | 'rendu au lead' | 'refus d\'intégration' | 'conflit' | 'correction après revue' | 'reprise du lead' | 'compactage';
@@ -22,6 +23,11 @@ interface Loss {
   /** Durée perdue ; null : non mesurée (porte d'un run sans `portes`, journal ancien ; reprise du lead, que git ne date pas en durée). */
   minutes: number | null;
   level: Level;
+  /** L1386 : la part de `minutes` qu'une autre perte du même run compte déjà ; retirée du total. */
+  alreadyCounted?: number;
+  /** L1386 : les trois parts d'une porte rouge mesurée, et si aucune porte verte ne l'a suivie. */
+  parts?: RedGateParts;
+  noGreen?: boolean;
 }
 
 export interface LotTime {
@@ -84,6 +90,11 @@ export interface Cause {
   minutes: number | null;
   /** Pertes de durée non mesurée (n/d), comptées à part de `minutes`. */
   unmeasured: number;
+  /** L1386 : les minutes qu'une autre perte du même run compte déjà, retirées de `lostMinutes`. */
+  alreadyCounted: number;
+  /** L1386 : pour « porte rouge » seulement, les trois parts (leur somme égale `minutes`) ; `noGreen` : portes rouges comptées jusqu'à la fin du run. */
+  parts?: RedGateParts;
+  noGreen?: number;
   lots: string[];
   count: number;
   level: Level;
@@ -108,7 +119,7 @@ export interface Inspection {
   compactions: Compaction[];
   causes: Cause[];
   totalMinutes: number;
-  /** Minutes perdues mesurées ; `unmeasured` : pertes de durée n/d, hors de ce compte. */
+  /** Minutes perdues mesurées, chacune une fois (`alreadyCounted` des causes retiré) ; `unmeasured` : pertes de durée n/d, hors de ce compte. */
   lostMinutes: number;
   unmeasured: number;
 }
@@ -122,6 +133,7 @@ export interface PlanLot {
   finished?: string;
 }
 
+const dixieme = (n: number) => Math.round(n * 10) / 10;
 const minutesOf = (ms: number) => Math.round((ms / 60_000) * 10) / 10;
 
 /**
@@ -182,12 +194,12 @@ const FINIS = new Set(['integre', 'porte-rouge', 'sans-commit', 'conflit', 'sans
  */
 function lossesOfRun(lot: string, s: ProjectRun, minutes: number): Loss[] {
   const out: Loss[] = [];
-  const reds = (s.portes ?? []).filter((p) => p.ok === false);
+  const reds = redGates(s, endOf(s)!);
   const fixes = Array.isArray(s.corrections) ? s.corrections.length : 0;
   // Une porte rouge rendue à la session est une correction ; sans `portes` (journal ancien), ou sans la porte rouge qui lui répond, sa durée est n/d.
   for (let i = 0; i < Math.max(fixes, reds.length); i++) {
-    const s = Number(reds[i]?.duree_s);
-    out.push({ lot, category: 'porte rouge', cause: 'tests rouges à la porte', minutes: reds[i] && Number.isFinite(s) ? minutesOf(s * 1000) : null, level: 'porte' });
+    const red = reds[i];
+    out.push({ lot, category: 'porte rouge', cause: 'tests rouges à la porte', minutes: red ? sumParts(red.parts) : null, level: 'porte', ...red });
   }
   if (s.correction_revue) out.push({ lot, category: 'correction après revue', cause: 'revue non conforme', minutes, level: 'revue' });
   if (s.etat === 'refus-integration') out.push({ lot, category: 'refus d\'intégration', cause: refusLabel(s.detail ?? ''), minutes, level: 'intégration' });
@@ -195,13 +207,19 @@ function lossesOfRun(lot: string, s: ProjectRun, minutes: number): Loss[] {
   else if (s.etat === 'environnement-perime') out.push({ lot, category: 'rendu au lead', cause: causePerime(s), level: null, minutes });
   else if (s.etat === 'sans-commit' && causeSansCommit(s.detail).laisse) out.push({ lot, category: 'rendu au lead', cause: 'run au travail laissé hors du commit', level: 'commit', minutes }); // revue L1236 : des commits, mais un fichier laissé
   else if (RENDUS[s.etat]) out.push({ lot, category: 'rendu au lead', ...RENDUS[s.etat]!, minutes });
-  return [...out, ...compactionLoss(lot, s, out)];
+  // L1386 : une autre perte compte le run entier, le temps de ses portes rouges compris.
+  const whole = out.some((l) => l.category !== 'porte rouge');
+  return [...out.map((l) => (whole && l.parts ? { ...l, alreadyCounted: l.minutes ?? 0 } : l)), ...compactionLoss(lot, s, out)];
 }
 
-/** L1304 : seule une porte rouge laisse le reste du run hors des pertes ; toute autre perte compte déjà le run entier, compactage compris. */
+/**
+ * L1304 : seule une porte rouge laisse le reste du run hors des pertes ; toute autre perte compte déjà le run entier, compactage compris.
+ * L1386 : l'état ne dit pas quand le run a compacté ; ce qui tient dans la correction d'une porte rouge est tenu pour déjà compté, jamais deux fois.
+ */
 function compactionLoss(lot: string, s: ProjectRun, others: Loss[]): Loss[] {
   if (!s.compactages || !compactagePerdu(s.compactages) || others.some((l) => l.category !== 'porte rouge')) return [];
-  return [{ lot, category: 'compactage', cause: 'compactage au-delà du seuil', minutes: minutesOf(s.compactages.ms), level: null }];
+  const minutes = minutesOf(s.compactages.ms), inFixes = dixieme(others.reduce((n, l) => n + (l.parts?.fix ?? 0), 0));
+  return [{ lot, category: 'compactage', cause: 'compactage au-delà du seuil', minutes, level: null, alreadyCounted: Math.min(minutes, inFixes) }];
 }
 
 /** Le chemin d'une pièce tel que le lead le nomme : relatif au worktree du run ou au dépôt, sinon absolu. */
@@ -217,7 +235,6 @@ function readingOf(s: ProjectRun): Reading {
   return { run: s.id, mode: s.mode ?? null, pieces, bytes: known ? pieces.reduce((n, p) => n + (p.bytes ?? 0), 0) : null };
 }
 
-const dixieme = (n: number) => Math.round(n * 10) / 10;
 function compactionOf(lot: string, s: ProjectRun): Compaction {
   const c = s.compactages, part = c ? partCompactage(c) : null;
   const known = c && (c.nombre === 0 || c.nombre > c.sans_duree);
@@ -266,8 +283,14 @@ export function measureRuns(states: ProjectRun[], retakes: Retake[] = []): Resul
   return { lots, losses, compactions: [...byLot].flatMap(([lot, runs]) => runs.map((s) => compactionOf(lot, s))) };
 }
 
+/** L1386 : les trois parts des portes rouges mesurées d'une cause, et celles qu'aucun vert n'a suivies ; rien quand aucune n'est mesurée. */
+function redGateSums(ls: Loss[]): Pick<Cause, 'parts' | 'noGreen'> {
+  const measured = ls.flatMap((l) => (l.parts ? [l.parts] : []));
+  return measured.length === 0 ? {} : { parts: measured.reduce(addParts), noGreen: ls.filter((l) => l.noGreen).length };
+}
+
 /** Les causes de plus de zéro occurrence, regroupées par catégorie et étiquette. */
-function groupCauses(losses: Loss[]): Array<Pick<Cause, 'category' | 'cause' | 'minutes' | 'unmeasured' | 'lots' | 'count' | 'level'>> {
+function groupCauses(losses: Loss[]): Array<Omit<Cause, 'seenIn' | 'planLot' | 'recidive' | 'proposal'>> {
   const map = new Map<string, Loss[]>();
   for (const l of losses) map.set(`${l.category}\u0000${l.cause}`, [...(map.get(`${l.category}\u0000${l.cause}`) ?? []), l]);
   return [...map.values()].map((ls) => ({
@@ -275,6 +298,8 @@ function groupCauses(losses: Loss[]): Array<Pick<Cause, 'category' | 'cause' | '
     cause: ls[0]!.cause,
     minutes: ls.every((l) => l.minutes === null) ? null : Math.round(ls.reduce((s, l) => s + (l.minutes ?? 0), 0) * 10) / 10,
     unmeasured: ls.filter((l) => l.minutes === null).length,
+    alreadyCounted: dixieme(ls.reduce((n, l) => n + (l.alreadyCounted ?? 0), 0)),
+    ...redGateSums(ls),
     lots: [...new Set(ls.map((l) => l.lot))],
     count: ls.length,
     level: ls[0]!.level,
@@ -340,7 +365,7 @@ export function inspectRuns(states: ProjectRun[], day: string, plan: PlanLot[], 
   });
   // Une durée n/d ne se classe pas : à minutes mesurées égales, la cause la plus fréquente d'abord.
   causes.sort((a, b) => Number(b.recidive) - Number(a.recidive) || (b.minutes ?? 0) - (a.minutes ?? 0) || b.count - a.count);
-  const lostMinutes = Math.round(causes.reduce((s, c) => s + (c.minutes ?? 0), 0) * 10) / 10;
+  const lostMinutes = Math.round(causes.reduce((s, c) => s + (c.minutes ?? 0) - c.alreadyCounted, 0) * 10) / 10;
   return {
     day, lots, compactions, causes, totalMinutes: Math.round(lots.reduce((s, l) => s + l.minutes, 0) * 10) / 10, lostMinutes,
     unmeasured: causes.reduce((s, c) => s + c.unmeasured, 0),
@@ -358,15 +383,25 @@ function durationOf(c: Cause): string {
 }
 const nd = (v: number | string | null) => (v === null ? 'n/d' : v);
 
-/** La ligne d'une cause, et la suite qu'elle appelle (lot du plan ou commande proposée). */
+/** L1386 : sous la ligne d'une cause, les parts de ses portes rouges et ce qui est retiré du total parce que déjà compté. */
+function detailLines(c: Cause): string[] {
+  const out: string[] = [];
+  if (c.parts) out.push(`    porte rouge ${c.parts.gate} min + correction et attentes ${c.parts.fix} min + porte rejouée ${c.parts.replay} min`);
+  if (c.noGreen) out.push(`    ${c.noGreen} porte(s) rouge(s) sans porte verte ensuite : comptée(s) jusqu'à la fin du run`);
+  const why = c.category === 'compactage' ? 'la correction d\'une porte rouge du même run peut déjà les compter' : 'la perte du run entier les compte déjà';
+  if (c.alreadyCounted > 0) out.push(`    ${c.alreadyCounted} min retirée(s) du total perdu : ${why}`);
+  return out;
+}
+
+/** La ligne d'une cause, son détail, et la suite qu'elle appelle (lot du plan ou commande proposée). */
 function causeLines(c: Cause): string[] {
   const more = c.seenIn.length > 3 ? `, +${c.seenIn.length - 3}` : '';
   const seen = c.seenIn.length > 0 ? ` · RÉCIDIVE (déjà vue : ${c.seenIn.slice(0, 3).join(', ')}${more})` : '';
   const level = c.level ? ` · détectée à : ${c.level}` : '';
-  const head = `${c.recidive ? '⚠' : '-'} ${c.category} · ${c.cause} : ${durationOf(c)}, ${c.count} fois, ${c.lots.length} lot(s)${level}${seen}`;
-  if (c.proposal) return [head, `    ${c.planLot ? `lot du plan à relire : ${c.planLot.id} (${c.planLot.status}) ; ` : ''}proposition : ${c.proposal}`];
-  if (c.planLot?.after) return [head, `    traitée après ce jour : ${c.planLot.id} (${c.planLot.status} le ${c.planLot.finished}), à mesurer sur les runs suivants`];
-  return c.planLot ? [head, `    au plan : ${c.planLot.id} (${c.planLot.status})`] : [head];
+  const head = [`${c.recidive ? '⚠' : '-'} ${c.category} · ${c.cause} : ${durationOf(c)}, ${c.count} fois, ${c.lots.length} lot(s)${level}${seen}`, ...detailLines(c)];
+  if (c.proposal) return [...head, `    ${c.planLot ? `lot du plan à relire : ${c.planLot.id} (${c.planLot.status}) ; ` : ''}proposition : ${c.proposal}`];
+  if (c.planLot?.after) return [...head, `    traitée après ce jour : ${c.planLot.id} (${c.planLot.status} le ${c.planLot.finished}), à mesurer sur les runs suivants`];
+  return c.planLot ? [...head, `    au plan : ${c.planLot.id} (${c.planLot.status})`] : head;
 }
 
 /** Les modes des runs d'un lot, chacun une fois (« leger+complet »). */

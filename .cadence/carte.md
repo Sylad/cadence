@@ -307,7 +307,7 @@
 
 ## Retrait des vagues R5, revue r1 : n/d jamais 0 (L854)
 
-- `cadence inspect` : un run sans `portes` (cadence d'avant L838) donne `n/d` dans les colonnes porte et portes du lot (`null` en `--json`, aussi quand un seul run du lot en manque) ; ses pertes « porte rouge » (une par correction, `Math.max(fixes, reds.length)`) ont `minutes: null`. Une cause somme ses durées mesurées et compte à part `unmeasured` : « durée n/d », « 7 min (+ 2 de durée n/d) » ; en-tête « N min perdues (+ k perte(s) de durée n/d) ». Les reprises du lead ont aussi `minutes: null` (texte inchangé). Décision : une durée n/d ne se classe pas, à minutes égales la cause la plus fréquente passe d'abord.
+- `cadence inspect` : un run sans `portes` (cadence d'avant L838) donne `n/d` dans les colonnes porte et portes du lot (`null` en `--json`, aussi quand un seul run du lot en manque) ; ses pertes « porte rouge » (une par correction, `Math.max(fixes, reds.length)`) ont `minutes: null` (L1386 : aussi une porte sans heure de fin). Une cause somme ses durées mesurées et compte à part `unmeasured` : « durée n/d », « 7 min (+ 2 de durée n/d) » ; en-tête « N min perdues (+ k perte(s) de durée n/d) ». Les reprises du lead ont aussi `minutes: null` (texte inchangé). Décision : une durée n/d ne se classe pas, à minutes égales la cause la plus fréquente passe d'abord.
 - `cadence perf --json` : `escalations`, `instables`, `ecartes`, `precheck.verdicts`, `precheck.cost` valent null (non mesurés) quand aucun journal de vague n'est lu (`measuredOnly`, `isRunJournal` de perf-runs.ts) ; un journal de vague (fixtures) les garde mesurés. L'aide de `cadence perf` ne promet plus tokens par estimate ni part de revue. Libellés : « lots rendus terminés à la main », « lots rendus au lead puis terminés à la main ».
 - `corrections --until` date un run clos par `clos.date`, comme inspect (`runsBetween`). Doc de `gate.readsPlan` (config.ts) réécrite sur le pre-push, sans vague. README et skills/lead restent pour R7.
 - Tests : test/inspect-perf-nd-l854.test.ts (M3 borne stricte de --since, M11, M12 fenêtre de 30 jours de runs des deux côtés, run clos, JSON null, aide, libellés), 2 cas de test/inspect-runs-l854.test.ts mis à jour.
@@ -1433,6 +1433,13 @@
 - `inspect` (`compactions`, catégorie `compactage`) et `perf` (src/perf/perf-compactage.ts) ne lisent que l'état, jamais les transcriptions : un run d'avant L1304 est « non mesuré ».
 - La part est arrondie au dixième avant d'être comparée au seuil (`partCompactage`) ; une session illisible est dite même quand le reste vaut 0 (`aDireCompactages`).
 - Une durée absente est `null` / « durée inconnue », jamais 0. Le run déjà perdu en entier ne reçoit pas en plus la perte `compactage`.
+
+## Temps d'une porte rouge dans inspect (L1386, #107)
+
+- `src/inspect/red-gate.ts` (`redGates`) : une perte par porte rouge, de son départ au verdict vert suivant du même run, en trois parts (`gate`, `fix`, `replay`) tirées de `portes[].duree_s` et `portes[].fin` (écrite depuis la 3.6.0). Des rouges successives se suivent bout à bout ; sans vert, jusqu'à l'étape « fin » (`finEcrite`), sinon la fin de l'état. Heure absente ou contradictoire : n/d.
+- `alreadyCounted` (cause) : minutes qu'une autre perte du même run compte déjà, retirées de `lostMinutes`. Porte rouge d'un run perdu en entier : toutes ; compactage : jusqu'au total des corrections (`fix`), l'état ne donnant pas l'heure des compactages.
+- Tests : test/inspect-runs-l854.test.ts (cas du ticket sur de vrais états), test/inspect-perf-nd-l854.test.ts (n/d), test/inspect-perf-compactage-l1304.test.ts (compactage).
+
 ## cadence run --avec : une fournée dite par le run (L1346, D-149, D-140)
 
 - `cadence run "<demande>" --lot L1 --avec L2,L3` pose `lots` (porteur en premier) dans l'état du run, son verrou et la sortie de `etat` ; absent pour un seul lot. Tout se lit par scripts/fournee-run.mjs (`lotsDuRun`, `champLots`, `lotsDits`, `citeLot`) : un lecteur qui prend `e.lot` seul ne voit que le porteur, voulu pour le contrat, la maquette, les Nouveautés, l'escalade et le coût.

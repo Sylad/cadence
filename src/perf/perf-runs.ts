@@ -33,8 +33,8 @@ interface RunState {
   /** Chaque session jouée ; `jetons` (L820) : ses compteurs et la part de ses agents de revue, absents d'une session sans result ou d'un état plus ancien. */
   passes?: { quoi?: string; modele?: string; raison?: string; jetons?: RunTokens }[];
   modele_raison?: string;
-  /** Chaque porte jouée, son issue et sa durée, lues par `cadence inspect`. */
-  portes?: { ok: boolean; duree_s: number }[];
+  /** Chaque porte jouée, son issue, sa durée et l'heure ISO de son verdict (L1274, absente avant la 3.6.0), lues par `cadence inspect`. */
+  portes?: { ok: boolean; duree_s: number; fin?: string }[];
   lot_visible?: boolean;
   /** L'escalade vers Fable refusée au plafond de coût du lot ; `au_lancement` : aucune session lancée. */
   plafond?: { au_lancement?: boolean };
@@ -190,7 +190,7 @@ export interface LastRun {
 }
 
 /** L1231 : l'heure de fin qu'un état de run écrit lui-même (sa dernière étape « fin »), ou undefined. */
-function finEcrite(s: RunState): string | undefined {
+export function finEcrite(s: RunState): string | undefined {
   const e = Array.isArray(s.etapes) ? s.etapes.filter((x) => x?.nom === 'fin').at(-1) : undefined;
   return typeof e?.depuis === 'string' && !Number.isNaN(Date.parse(e.depuis)) ? e.depuis : undefined;
 }

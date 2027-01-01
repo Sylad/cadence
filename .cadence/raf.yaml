@@ -9542,7 +9542,7 @@ lots:
       - { date: 2027-01-01, text: "reprend aussi les défauts « à suivre » de L1388 (relectures de L1265, L1385, L1386, L1387) et : un spawnSync de test rendu sans code dit sa cause (r.error)" }
   - id: L1392
     title: "Porte : un fichier de suivi rangé sous .cadence/ (brouillon d'essais retiré, plan) ne compte pas comme du code du lot dans le commit des tests d'acceptation"
-    status: todo
+    status: done
     estimate: 0.1
     quickwin: true
     created: 2027-01-01
@@ -9550,6 +9550,9 @@ lots:
       - { date: 2027-01-01, text: "fichiers : src/acceptation/acceptation-scellee.ts, test/acceptation-scellee.test.ts" }
       - { date: 2027-01-01, text: "Vécu le 01-01 16 h 39 (ol-companion, commit 1b98877) : le commit rouge crée l'acceptation et ses tests et RETIRE .cadence/tests-L287.patch, le brouillon d'où ils viennent ; codeDuCommit le compte comme du code, la porte refuse, livraison bloquée. Critères : C1 un commit rouge qui ajoute, modifie ou retire un fichier sous .cadence/ à la racine du dépôt passe ; C2 le même commit avec en plus un fichier de code (src/a.ts) reste refusé, et le refus ne nomme que ce fichier ; C3 un dossier nommé .cadence plus bas dans l'arbre (src/.cadence/x.ts) reste du code ; C4 chaque cas est un test rouge avant, vert après. Plus petit changement dans codeDuCommit ; la doc qui énumère les exclusions suit." }
       - { date: 2027-01-01, text: "fichiers : src/acceptation/acceptation-scellee.ts, test/porte-acceptation-scellee-l990.test.ts (le nom test/acceptation-scellee.test.ts d'une note plus haut n'existe pas)" }
+    review: { date: 2027-01-01, verdict: "conforme : revue auto 3bd5ceb3cbc115d70b9d20df17e9eda4f8e48c9d (.cadence/revues/cadence-L1392.md), reporté sur main ec5b04271", commit: ec5b04271907331c928c84f526452e78ecc6f7be, time: "17:41", instant: "2027-01-01T16:41:46.467Z" }
+    started: 2027-01-01
+    finished: 2027-01-01
   - id: L1393
     title: La porte rapide joue aussi le test qui énumère les fichiers de tests, et test/copies-tenues.test.ts n'est plus entièrement conditionnel
     status: todo

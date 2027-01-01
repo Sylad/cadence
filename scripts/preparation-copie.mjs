@@ -3,7 +3,8 @@
 // (UXW-58), trois suites sorties en 127 faute d'outil installé, et une passe de correction ouverte pour un rouge sans rapport avec le lot.
 // La commande n'écrit jamais à travers les dépendances reprises de l'arbre principal (node_modules, .venv, porte.worktreeDeps, liens de run.links : liées en
 // dur, en lien, ou scripts d'une venv qui visent l'arbre principal) : elles sont mises de côté le temps qu'elle joue. Quand la copie et l'arbre principal
-// disent les mêmes dépendances, elle en reçoit une copie à part, pour ne rien refaire de ce qui est là ; sinon elle part sans, comme sur l'hôte.
+// disent les mêmes dépendances, elle en reçoit une copie à part, pour ne rien refaire de ce qui est là ; sinon elle part sans installation, comme sur
+// l'hôte. Un dossier ou un fichier déclaré qui n'est pas une installation (vendor/) lui est toujours donné, en copie à part : elle peut le lire sans le poser.
 // JavaScript sans dépendance ; sa déclaration est preparation-copie.d.mts.
 import { spawnSync } from 'node:child_process';
 import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -48,6 +49,11 @@ function derniereCause(sortie) {
 const present = (f) => { try { lstatSync(f); return true; } catch { return false; } };
 const dossier = (f) => { try { return lstatSync(f).isDirectory(); } catch { return false; } };
 const retirer = (f) => rmSync(f, { recursive: true, force: true });
+/** Les noms d'une installation : ce que porte.gate.install refait. Un dossier à pyvenv.cfg en est une aussi. */
+const INSTALLE = /(^|\/)(node_modules|\.venv)$/;
+const venvsDe = (d) => spawnSync('find', [d, '-maxdepth', '5', '-name', 'pyvenv.cfg', '-print0'], { encoding: 'utf8' }).stdout.split('\0').filter(Boolean).map(dirname);
+/** Les installations que contient le dossier `d`, relativement à lui ; retirées d'une entrée donnée sans reprise. */
+const installationsDe = (d) => [...dossiersDeDependances(d, true).map((x) => join(d, x)), ...venvsDe(d)];
 /** Les fichiers suivis que la commande a réécrits (`avant` : ceux qui l'étaient déjà ; `parElle` : ceux qui sont de son fait) remis au commit que la porte
  * juge ; rend leurs noms. */
 function remettreSuivis(racine, avant, parElle = () => true) {
@@ -70,8 +76,7 @@ function editableVers(venv, principaux, racine) {
 /** Une copie à part d'une venv de l'arbre principal (`nom`, ou celles que ce dossier contient) déplacée dans la copie : ses scripts y jouent et n'écrivent plus
  * ailleurs. Une installation éditable qui vise l'arbre principal ferait juger son code : la venv est retirée, la commande la refait. */
 function deplacerVenvs(racine, principal, nom) {
-  const trouves = spawnSync('find', [join(racine, nom), '-maxdepth', '5', '-name', 'pyvenv.cfg', '-print0'], { encoding: 'utf8' }).stdout.split('\0').filter(Boolean);
-  for (const venv of trouves.map(dirname)) {
+  for (const venv of venvsDe(join(racine, nom))) {
     const avant = join(principal, relative(racine, venv));
     if (venv === avant) continue;
     const anciens = [...new Set([avant, present(avant) ? realpathSync(avant) : avant])];
@@ -91,8 +96,9 @@ const reprend = (commande, racine, principal) => {
   return empreinte !== '' && empreinte === empreinteDe(principal, commande);
 };
 
-/** Les dépendances de `racine` mises de côté, leur liste écrite d'abord. Rend `copie`, la commande qui donne une copie à part (liens durs rompus) de celles
- * que porte.gate.install reprend (`reprises` ; vide : aucune), `deplacer()` à jouer après elle, et `finir(ok)`, qui rend les fichiers suivis remis au commit. */
+/** Les dépendances de `racine` mises de côté, leur liste écrite d'abord. Rend `copie`, la commande qui donne une copie à part (liens durs rompus) des entrées
+ * et, avec `reprises`, des installations (vide : rien à donner), `deplacer()` à jouer après elle, `reprises`, vrai quand des dépendances sont vraiment
+ * reprises, et `finir(ok)`, qui rend les fichiers suivis remis au commit. Un lien (run.links) n'est jamais donné : l'écrire écrirait dans l'arbre principal. */
 function mettreDeCote(racine, principal, porte, reprises, out) {
   remettreDependances(racine, out); // laissées par une préparation tuée
   const noms = dependancesDeLaCopie(racine, porte), avant = modifies(racine), cote = join(racine, COTE);
@@ -100,19 +106,21 @@ function mettreDeCote(racine, principal, porte, reprises, out) {
   writeFileSync(join(cote, '.gitignore'), '*\n');
   writeFileSync(join(cote, 'liste.json'), JSON.stringify({ noms, modifies: avant, declarees: porte?.worktreeDeps }));
   noms.forEach((n, i) => renameSync(join(racine, n), join(cote, String(i))));
-  const aCopier = reprises ? noms.flatMap((n, i) => (lstatSync(join(cote, String(i))).isSymbolicLink() ? [] : [[`${COTE}/${i}`, n]])) : [];
+  const installation = (n, i) => INSTALLE.test(n) || present(join(cote, String(i), 'pyvenv.cfg'));
+  const aCopier = noms.flatMap((n, i) => (lstatSync(join(cote, String(i))).isSymbolicLink() || (!reprises && installation(n, i)) ? [] : [[`${COTE}/${i}`, n]]));
   const finir = (ok) => {
     if (!ok) return rendreDeCote(racine);
     for (const [i, n] of noms.entries()) {
       const ancien = join(cote, String(i));
       // un dossier déclaré qui contient des node_modules ou des .venv est un dossier du projet : refait en partie, le reste revient
-      rendreLeReste({ racine, principal, parPartie: !/(^|\/)(node_modules|\.venv)$/.test(n) && dossiersDeDependances(ancien).length > 0 }, ancien, n);
+      rendreLeReste({ racine, principal, parPartie: !INSTALLE.test(n) && installationsDe(ancien).length > 0 }, ancien, n);
     }
     retirer(cote);
     return remettreSuivis(racine, avant);
   };
   const copie = aCopier.map(([de, vers]) => `cp -a -- ${q(de)} ${q(vers)}`).join(' && ');
-  return { copie, deplacer: () => aCopier.forEach(([, n]) => deplacerVenvs(racine, principal, n)), finir };
+  const deplacer = () => aCopier.forEach(([, n]) => (reprises ? deplacerVenvs(racine, principal, n) : installationsDe(join(racine, n)).forEach(retirer)));
+  return { copie, reprises: reprises && aCopier.length > 0, deplacer, finir };
 }
 /** Après une installation réussie : ce qu'elle n'a pas refait revient, la dépendance entière ou, `parPartie`, ce qui manque au dossier ; un node_modules ou une
  * venv refaits le sont en entier (un paquet retiré ne revient pas). */
@@ -180,7 +188,7 @@ export async function preparerCopie(o, jouer) {
     r = cote.copie ? await jouer(cote.copie) : { code: 0, output: '' };
     if (r.code === 0) { cote.deplacer(); r = await jouer(o.commande); }
   } finally { suivis = cote.finir(r.code === 0); }
-  return conclure({ ...o, reprises: cote.copie !== '' }, { code: r.code, sortie: r.output }, Date.now() - debut, suivis);
+  return conclure({ ...o, reprises: cote.reprises }, { code: r.code, sortie: r.output }, Date.now() - debut, suivis);
 }
 
 /** Une valeur entre apostrophes pour bash. */
@@ -231,7 +239,7 @@ export function preparerRun(e, out, { refus, cmds, delaiMs = DELAI_MS }) {
     r = cote.copie ? jouerDansLeRun(cote.copie, e.worktree, delaiMs) : { code: 0, sortie: '' };
     if (r.code === 0) { cote.deplacer(); r = jouerDansLeRun(commande, e.worktree, delaiMs); }
   } finally { suivis = cote.finir(r.code === 0); }
-  e.preparation = { ...conclure({ qui: 'porte du run', racine: e.worktree, commande, out, reprises: cote.copie !== '' }, r, Date.now() - debut, suivis), empreinte };
+  e.preparation = { ...conclure({ qui: 'porte du run', racine: e.worktree, commande, out, reprises: cote.reprises }, r, Date.now() - debut, suivis), empreinte };
 }
 
 /** Pourquoi un rouge de codes `codes` n'est pas un rouge du code, null s'il en est un, ou sans préparation (clé absente). */

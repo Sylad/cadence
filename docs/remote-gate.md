@@ -174,8 +174,12 @@ names): what was taken is noted in the git folder of the copy, so a dependency r
   links broken, the scripts of a virtual environment moved to the copy), so a command that leaves what is there (`[ -d node_modules ] || …`) installs nothing again.
   A virtual environment with an editable install pointing at the main tree is not taken, nor is a `run.links` link. What is stale in the main tree stays stale:
   reinstall there;
-- **otherwise, no dependency at all**, as on the host: a lot that adds a dependency, a bare `npm ci` (it would delete the copy), no dependency file and no file named,
+- **otherwise, no installation at all**, as on the host: a lot that adds a dependency, a bare `npm ci` (it would delete the copy), no dependency file and no file named,
   and, in a run, any replay (after a failure, a change or a missing tool).
+
+In both cases a declared folder or file that is not an installation (not `node_modules`, not `.venv`, no `pyvenv.cfg` at its root: `vendor/`, a `file:` package) is
+given to the command as a copy of its own, without the installations it holds when nothing is taken over: the command may read it without installing it. A
+`run.links` link is never given: writing through it would write in the main tree.
 
 Those it did not make again come back, and so does what a declared folder that holds dependencies (`services`, with a `.venv` inside) had and the command did not make
 again; if it fails, or if the run is killed meanwhile, all come back and what it had begun is removed. A tracked file it rewrites (`npm install`, `uv sync`) is put back

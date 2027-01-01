@@ -1,5 +1,4 @@
 # Connaissances du projet
-- la note SARIF `ruleId` de `.cadence/connaissances.md` (L1330) est périmée depuis b8bf64358 ; seul le compte affiché (`scripts/analyse.mjs:266`) prend encore `total` et `lignes` pour des mesures. (L1330, 2026-12-31)
 - Le dossier du dernier passage est commun à toutes les clés historiques du moteur, même après un changement de racine. (L1303, 2026-12-31)
 - `motsSignes` supprime tous les astérisques, y compris les jokers Git entre guillemets. (L1334, 2026-12-31)
 - Le normaliseur du golden master remplace la version même au milieu d’un nombre plus long (`scripts/golden-master.mjs:168`). (L1294, 2026-12-31)
@@ -41,3 +40,4 @@
 - le veilleur vérifie seulement les 256 octets précédant sa position de lecture. Une réécriture conservant ce suffixe peut laisser le dernier outil périmé. (L1274, 2027-01-01)
 - `src/salle/salle-tranche.ts` ne tient un run pour réglé que si son lot est `done` ou `dropped`, or un lot récurrent repasse à `todo` dès `raf done`. (L1290, 2027-01-01)
 - `test/mise-en-service-annulation-l1361.test.ts:212` fige dans `docs/fonctionnement.md` la suite « not `done`, unless every commit of that lot is reverted under the sha » ; toute précision se met après. (L1290, 2027-01-01)
+- le script `repetition-github.sh` appartient au dossier parent du dépôt Cadence. (L1374, 2027-01-01)

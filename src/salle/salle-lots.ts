@@ -258,8 +258,16 @@ function groupeDe(l: PlaceLot, r: RunSalle | undefined): number {
   if (r?.statut === 'attend') return 3;
   return l.enTrop ? 4 : 2;
 }
-/** L'écart de deux heures en instants : un complément écrit les siennes avec leur décalage horaire. Sans heure : d'abord. */
-export const ecart = (a: string | undefined, b: string | undefined): number => (Date.parse(a ?? '') || 0) - (Date.parse(b ?? '') || 0);
+const enUtc = (h: string): boolean => h.length === 24 && h.endsWith('Z');
+/**
+ * L'ordre de deux heures, en instants : un complément écrit les siennes avec leur décalage horaire. Sans heure : d'abord. Deux heures UTC du même
+ * format se comparent telles quelles : les lots sont triés toutes les 2 s, et lire chaque date à chaque comparaison se voyait dans la mesure.
+ */
+export function ecart(a = '', b = ''): number {
+  if (a === b) return 0;
+  if (enUtc(a) && enUtc(b)) return a < b ? -1 : 1;
+  return (Date.parse(a) || 0) - (Date.parse(b) || 0);
+}
 const parAnciennete = (a: PlaceLot, b: PlaceLot): number => ecart(a.depuis, b.depuis) || a.cle.localeCompare(b.cle);
 
 /** « 4 lots, 3 places », « 2 lots, fermée », « 4 lots », ou « lots inconnus » d'une machine dont on n'a rien lu. */
@@ -317,6 +325,20 @@ function totauxDe(lots: readonly PlaceLot[], rivieres: readonly RiviereSalle[]):
 /** L'heure de la dernière ligne parlante d'un lot ; aucune : -Infinity. */
 const derniereParole = (j: JournalDuLot | undefined): number => j?.parlantes.at(-1)?.t ?? -Infinity;
 
+/** Les lots d'un journal que ses lignes pouvaient encore placer à l'instant `de` : plus tard, il n'y en a que moins. */
+const plausibles = new WeakMap<Journal, { de: number; lots: [string, JournalDuLot][] }>();
+/**
+ * Les lots que leurs lignes peuvent placer : ni ceux dont la dernière passe la plus longue des bornes, ni ceux intégrés un autre jour. Un journal de
+ * 30 jours en a des milliers d'autres, qu'il ne faut pas chercher au plan à chaque composition (2 s).
+ */
+function lotsRecents(journal: Journal, maintenant: Date): string[] {
+  const t = maintenant.getTime(), minuit = new Date(t).setHours(0, 0, 0, 0), avant = plausibles.get(journal);
+  const lots = (avant && t >= avant.de ? avant.lots : [...journal.lots])
+    .filter(([, j]) => t - derniereParole(j) < AGE_LONG_MS && !(j.parlantes.at(-1)!.sens === '5' && Date.parse(j.integre!) < minuit));
+  plausibles.set(journal, { de: t, lots });
+  return lots.map(([cle]) => cle);
+}
+
 /** Un run arrêté en route que rien n'a repris : ni ligne ni run postérieurs, ni la file, depuis moins de 72 h. */
 function arreteSeul(r: RunSalle, j: JournalDuLot | undefined, dansLaFile: boolean, maintenant: Date): boolean {
   return !!r.arrete && !r.tranche && !dansLaFile && maintenant.getTime() - Date.parse(r.dernier) < ARRETE_MS
@@ -329,7 +351,7 @@ const duPlan = (plan: ReturnType<EntreesLots['plan']>, demande = ''): Pick<Donne
 
 /** P1 : tous les lots de la salle à leur place, leurs totaux, et la rivière de chaque machine. */
 export function lotsDeLaSalle(o: EntreesLots): LotsSalle {
-  const lus = runsDesLots(o.machines), portes = portesDe(lus), file = fileDe(o.complement), t = o.maintenant.getTime();
+  const lus = runsDesLots(o.machines), portes = portesDe(lus), file = fileDe(o.complement);
   const dansLaFile = new Set(file.flatMap((l) => (l.cle ? [l.cle] : []))), places = new Map<string, PlaceLot>();
   const journalDe = (cle: string) => o.journal.lots.get(cle);
   /** Un lot porté par une fournée n'a pas sa place à lui, sauf une ligne ou un run à lui, postérieurs au lancement de la fournée. */
@@ -343,9 +365,7 @@ export function lotsDeLaSalle(o: EntreesLots): LotsSalle {
       ...duPlan(plan, lu?.r.demande), ...(lu && !porte ? { run: lu.r, machine: lu.m } : {}), ...(porte ? {} : { journal: journalDe(cle) }) });
     if (p) places.set(cle, p);
   };
-  // une ligne plus vieille que la plus longue des bornes ne place plus rien : son lot n'est pas cherché au plan
-  const recents = [...o.journal.lots].flatMap(([cle, j]) => (t - derniereParole(j) < AGE_LONG_MS ? [cle] : []));
-  for (const cle of new Set([...lus.keys(), ...recents, ...dansLaFile])) placer(cle);
+  for (const cle of new Set([...lus.keys(), ...lotsRecents(o.journal, o.maintenant), ...dansLaFile])) placer(cle);
   for (const [cle, l] of places) {
     const r = lus.get(cle)?.r, autres = (r?.lots ?? []).filter((x) => x !== r!.lot);
     const siens = autres.filter((x) => portes.get(`${r!.projet}:${x}`)?.porteur === cle && absorbe(`${r!.projet}:${x}`));

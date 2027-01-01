@@ -1,7 +1,7 @@
 // L1347 : ce que les lignes des sources déclarées disent de chaque lot (docs/salle.md, « Line types »). Le vocabulaire est celui qu'un moteur, quel
 // qu'il soit, peut écrire ; un type inconnu ne dit rien. Le type d'une ligne décide, et le verdict se lit à sa place seulement.
 import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
-import { auxNomsConnus, dedoublonner, estIntegration, instantDe, motDe, projetConnu } from './salle-evenements.js';
+import { auxNomsConnus, dedoublonner, estIntegration, instantDe, motDe, parType, projetConnu } from './salle-evenements.js';
 import type { Evenement, RegleLot } from './salle-types.js';
 
 /** Les projets du dossier, leurs worktrees et les machines déclarées : ce qu'il faut pour savoir de quel projet parle une ligne. */
@@ -49,7 +49,8 @@ export function livraisonDe(e: Evenement, o: NomsConnus): { projet: string | nul
 }
 
 /** Le mot d'une ligne sans « -auto » ni accent : « INTÉGRÉ-AUTO » → « integre », « CORRIGÉ-SUR-PLACE » → « corrige-sur-place ». */
-export const motNu = (e: Pick<Evenement, 'type'>): string => motDe(e.type).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const sansAccent = parType((type) => motDe(type).normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+export const motNu = (e: Pick<Evenement, 'type'>): string => sansAccent(e.type);
 
 /** Un FINI dont le `rc=` n'est ni `integre` ni `0` : le run n'a pas rendu son travail. */
 export function finiRate(e: Evenement): boolean {

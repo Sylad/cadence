@@ -1,7 +1,7 @@
 // L1347 (critère de coût) : ce que la salle garde d'une composition à l'autre, et quand elle cesse de le garder. Les lignes ont la forme de celles de
 // test/fixtures/salle-11-12/moteur.log.
 import { describe, expect, it } from 'vitest';
-import { auxNomsConnus } from '../src/salle/salle-evenements.js';
+import { auxNomsConnus, parType } from '../src/salle/salle-evenements.js';
 import { suiviDesLignesDuJour } from '../src/salle/salle-memo.js';
 import { lireJournal } from '../src/salle/salle-sources.js';
 import type { Evenement } from '../src/salle/salle-types.js';
@@ -37,6 +37,16 @@ describe('suiviDesLignesDuJour', () => {
   });
   it('la même ligne lue ici et par une autre machine : une fois', () => {
     expect(salle([[ligne('02T11:00')], [ligne('02T11:00')]])()).toHaveLength(1);
+  });
+});
+
+describe('parType', () => {
+  it('un type n’est calculé qu’une fois ; deux types voisins restent distincts, même au-delà de 1000 types', () => {
+    const vus: string[] = [], mot = parType((type) => { vus.push(type); return type.toUpperCase(); });
+    expect(['revue', 'revue-auto', 'revue', '__proto__', 'constructor'].map(mot)).toEqual(['REVUE', 'REVUE-AUTO', 'REVUE', '__PROTO__', 'CONSTRUCTOR']);
+    expect(vus).toEqual(['revue', 'revue-auto', '__proto__', 'constructor']);
+    for (let i = 0; i < 2100; i++) expect(mot(`t${i}`)).toBe(`T${i}`);
+    expect(mot('revue')).toBe('REVUE');
   });
 });
 

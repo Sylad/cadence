@@ -359,6 +359,17 @@ describe('les lots de la salle', () => {
     expect([s.lots.length, s.totaux.integres]).toEqual([1, 3]);
   });
 
+  it('un lot intégré un autre jour, sans run ni file, n’est plus cherché au plan ; l’horloge qui recule, son jour le rend', () => {
+    const journal = journalDe('2026-12-29 17:00 INTÉGRÉ alpha:L1 : x', '2026-12-29 17:00 INTÉGRÉ alpha:L2 : x', '17:00 INTÉGRÉ alpha:L3 : x', '2026-12-29 20:00 FINI tour alpha:L4 : x');
+    const a = (maintenant: Date, complement: EntreesLots['complement'] = null) => {
+      const cherches: string[] = [], s = lotsDeLaSalle({ maintenant, machines: [], journal, avecSources: true, complement, moyennes: null, plan: (_, lot) => { cherches.push(lot); return undefined; } });
+      return [cherches.sort(), s.lots.map((l) => l.cle), s.afaire.lots.map((l) => l.cle)];
+    };
+    expect(a(T)).toEqual([['L3', 'L4'], ['alpha:L4', 'alpha:L3'], []]);
+    expect(a(T, { file: { n: 1, lots: [{ projet: 'alpha', lot: 'L1' }] } })).toEqual([['L1', 'L3', 'L4'], ['alpha:L4', 'alpha:L3'], ['alpha:L1']]);
+    expect((a(new Date('2026-12-29T21:00:00'))[1] as string[]).filter((c) => c !== 'alpha:L3').sort()).toEqual(['alpha:L1', 'alpha:L2', 'alpha:L4']);
+    expect(a(T)[1]).toEqual(['alpha:L4', 'alpha:L3']);
+  });
   it('run arrêté en route : aucune colonne, rendu à part moins de 72 h ; une ligne ou un run postérieurs, ou la file, le retirent', () => {
     const arrete = (ms: number, plus: Partial<RunSalle> = {}) => r(1, { ...BLOQUE, arrete: true, debut: new Date(T.getTime() - ms - H).toISOString(), fin: new Date(T.getTime() - ms).toISOString(), dernier: new Date(T.getTime() - ms).toISOString(), ...plus });
     const a = (x: RunSalle, o: Parameters<typeof salle>[0] = {}) => salle({ machines: [machine([x])], ...o });

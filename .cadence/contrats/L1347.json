@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "Coder la ligne L1347a de la fiche spec-v11.md jointe en pièce, § 13",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-parcours.ts:78"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "et rien d'autre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1347.md:5"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "l'ancienne page marche encore",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-parcours.test.ts:39"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:274"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "",
       "citation": "ses critères numérotés sont ceux de l'acceptation",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:274"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "",
       "citation": "ses voisins sont à traiter ou à laisser avec la raison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "les voisins traités ou laissés sont dits dans le message final, pas dans un fichier"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "",
       "citation": "la recommandation de chacune de ses questions vaut décision du lead",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:274"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:476"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:476"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "",
       "citation": "la donnée de ce qui est montré doit se voir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "la page neuve n'est pas dans ce lot ; les captures de l'ancienne page sont hors du dépôt (dossier .captures)"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "la page neuve n'est pas dans ce lot ; les captures de l'ancienne page sont hors du dépôt (dossier .captures)"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "",
       "citation": "aucun état déduit d'un texte libre par motif : lire un champ fixe, sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lignes.ts:63"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-jour.test.ts:37"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-local.test.ts:32"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune décision du lead ne manque"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune décision du lead ne manque"
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1347.md:11"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1347.md:11"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1347.md:11"
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1347.md:11"
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1347.md:11"
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "consigne de session suivie : seuls les tests des fichiers touchés et de leurs importateurs ont été joués ; rien à montrer dans un fichier"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "consigne de session suivie : seuls les tests des fichiers touchés et de leurs importateurs ont été joués ; rien à montrer dans un fichier"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "",
       "citation": "seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "consigne de session suivie : seuls les tests des fichiers touchés et de leurs importateurs ont été joués ; rien à montrer dans un fichier"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "",
       "citation": "si la demande est de MESURER la porte ou la suite, c'est accordé d'avance, trois passages et 25 min au plus, jamais remis à un autre lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne mesure ni la porte ni la suite"
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "",
       "citation": "à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:274"
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:477"
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé et corriger toute phrase devenue fausse avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:299"
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:266"
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:266"
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-jour.test.ts:37"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:43"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "",
       "citation": "il ne doit ni accuser une cause voisine ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:43"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "",
       "citation": "jouer deux reformulations et des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:66"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-local.test.ts:32"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-local.test.ts:32"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "",
       "citation": "chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune) et en faire un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-parcours.test.ts:120"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "",
       "citation": "Comparer chaque commande modifiée avant et après le lot avec la même entrée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-memo.test.ts:66"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "",
       "citation": "une option inconnue ou un cas auparavant refusé ne doit pas passer en silence",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement.test.ts:18"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "",
       "citation": "Tester chaque format documenté du champ lot (`projet:lot`, lot seul, `-`)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:190"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "",
       "citation": "vérifier qu’aucun nom de projet n’est inventé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:190"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "",
       "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "fait : une relecture par un sous-agent neuf, après les tests verts ; trace dans le commit b4e0649c7, pas dans un fichier"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "fait : voir la ligne RELECTURE et la liste D1 à D7 du commit b4e0649c7, pas dans un fichier"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "fait : voir la ligne RELECTURE et la liste D1 à D7 du commit b4e0649c7, pas dans un fichier"
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "fait : voir la ligne RELECTURE et la liste D1 à D7 du commit b4e0649c7, pas dans un fichier"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-sources.test.ts:41"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-sources.test.ts:41"
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "fait : voir la ligne RELECTURE et la liste D1 à D7 du commit b4e0649c7, pas dans un fichier"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "fait : voir la ligne RELECTURE et la liste D1 à D7 du commit b4e0649c7, pas dans un fichier"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "title",
       "citation": "Salle v3, serveur : place unique de chaque lot, textes et flux de vie (D-149)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-parcours.ts:78"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "after",
       "citation": "- L1346",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1347.md:5"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "notes",
       "citation": "fiche v11 et ses six choix validés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1347.md:5"
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "ligne 2",
       "citation": "paragraphes et critères qu'elle cite",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1347.md:5"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "ligne 5",
       "citation": "aucun nom de projet, de machine ou de lot tiré de ces dessins dans le code, les tests, les images ou la doc",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/fixtures/salle-places/LISEZMOI.md:1"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "ligne 5",
       "citation": "noms inventés (alpha, beta) dans le jeu figé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/fixtures/salle-places/LISEZMOI.md:1"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "ligne 6",
       "citation": "la fiche gagne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucun désaccord relevé entre la fiche et le dessin sur la part serveur ; dit dans le message final"
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "ligne 6",
       "citation": "le dire au rapport",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucun désaccord relevé entre la fiche et le dessin sur la part serveur ; dit dans le message final"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "ligne 6",
       "citation": "ne rien redessiner",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1347.md:5"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "Qui tranche",
       "citation": "Ce qui n'est écrit nulle part ici se comporte comme dans `docs/salle.md`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:327"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "§ 1",
       "citation": "`--etat`, `--ouvertures`, routes `/vue` et `/flux`, le panneau « La salle ne peut rien lire »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-parcours.test.ts:39"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "§ 2",
       "citation": "Deux runs du même lot font un seul lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:338"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "§ 2",
       "citation": "clé `projet:#<id du run>`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:330"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "§ 2",
       "citation": "nom affiché « sans lot », titre = sa `demande` coupée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:330"
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "§ 2",
       "citation": "Il suit les règles 1 à 4 et compte comme un lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:330"
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "§ 2",
       "citation": "le dernier lancé, toutes machines confondues",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:338"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "§ 2",
       "citation": "un run qui porte `relance` ne compte pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:338"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "§ 2",
       "citation": "statut `vol`, `attend` ou `bloque` non `arrete`, non clos, sans `tranche`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:230"
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "§ 2",
       "citation": "s'il est `bloque` ou `attend` et qu'une ligne parlante autre que `LANCÉ` ou `QUESTION` est postérieure à sa `fin` (sinon `posee`, sinon `dernier`)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:217"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "§ 2",
       "citation": "s'il est en `vol` sur une machine muette ou figée et qu'une telle ligne est postérieure à l'heure `lu` de la machine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:113"
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "§ 2",
       "citation": "`dernier` de moins de 72 h, lot hors de la file, sans ligne parlante ni run postérieurs",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:373"
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": "§ 2",
       "citation": "à porter à 72 h pour les runs `arrete` (L1347a)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-local.test.ts:20"
+      }
     },
     {
       "n": 72,
@@ -649,7 +862,10 @@
       "ou": "§ 2",
       "citation": "Aucune colonne ; une entrée rouge dans « À regarder »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:373"
+      }
     },
     {
       "n": 73,
@@ -658,7 +874,10 @@
       "ou": "§ 2",
       "citation": "Code = `Lancé`, `Maquette`, `Session`, `Tests` et toute étape inconnue",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:27"
+      }
     },
     {
       "n": 74,
@@ -667,7 +886,10 @@
       "ou": "§ 2",
       "citation": "Tests = `Porte` et `Intégré`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:27"
+      }
     },
     {
       "n": 75,
@@ -676,7 +898,10 @@
       "ou": "§ 2",
       "citation": "Relecture = `Revue` et `QA`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:27"
+      }
     },
     {
       "n": 76,
@@ -685,7 +910,10 @@
       "ou": "§ 2",
       "citation": "une étape refaite fait deux passages",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:245"
+      }
     },
     {
       "n": 77,
@@ -694,7 +922,10 @@
       "ou": "§ 2",
       "citation": "type lu avec ou sans `-AUTO`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lignes.ts:53"
+      }
     },
     {
       "n": 78,
@@ -703,7 +934,10 @@
       "ou": "§ 2",
       "citation": "une ligne du lot dont le type est nommé aux règles 5 à 9 du § 3, ou `LANCÉ`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lignes.ts:73"
+      }
     },
     {
       "n": 79,
@@ -712,7 +946,10 @@
       "ou": "§ 2",
       "citation": "À la même minute, l'ordre d'écriture départage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:97"
+      }
     },
     {
       "n": 80,
@@ -721,7 +958,10 @@
       "ou": "§ 2",
       "citation": "conforme, non conforme, ou aucun (« indécis », « sans verdict »)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:105"
+      }
     },
     {
       "n": 81,
@@ -730,7 +970,10 @@
       "ou": "§ 2",
       "citation": "une `REVUE` sans verdict ne l'efface pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:105"
+      }
     },
     {
       "n": 82,
@@ -739,7 +982,10 @@
       "ou": "§ 2",
       "citation": "`verdictConforme` change",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:105"
+      }
     },
     {
       "n": 83,
@@ -748,7 +994,10 @@
       "ou": "§ 2",
       "citation": "le dernier verdict est non conforme",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:105"
+      }
     },
     {
       "n": 84,
@@ -757,7 +1006,10 @@
       "ou": "§ 2",
       "citation": "est postérieure à ce verdict, ou écrite sans qu'il y en ait",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:121"
+      }
     },
     {
       "n": 85,
@@ -766,7 +1018,10 @@
       "ou": "§ 2",
       "citation": "run en `vol` sur une machine ni muette ni figée ; relecture (règle 6) ou correction sur place (règle 8a) en cours ; travail hors lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:108"
+      }
     },
     {
       "n": 86,
@@ -775,7 +1030,10 @@
       "ou": "§ 2",
       "citation": "Un run qui attend ou est bloqué n'est pas actif",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:262"
+      }
     },
     {
       "n": 87,
@@ -784,7 +1042,10 @@
       "ou": "§ 2",
       "citation": "un run en `vol` : une. Un travail hors lot : ses `places`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:414"
+      }
     },
     {
       "n": 88,
@@ -793,7 +1054,10 @@
       "ou": "§ 2",
       "citation": "Un run qui attend ou est bloqué n'en tient pas ; il garde sa rangée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:414"
+      }
     },
     {
       "n": 89,
@@ -802,7 +1066,10 @@
       "ou": "§ 2",
       "citation": "`erreur` présente depuis 30 s ou plus (`erreurDepuis`)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:21"
+      }
     },
     {
       "n": 90,
@@ -811,7 +1078,10 @@
       "ou": "§ 2",
       "citation": "jour local de la machine qui sert la page",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-parcours.test.ts:83"
+      }
     },
     {
       "n": 91,
@@ -820,7 +1090,10 @@
       "ou": "§ 3",
       "citation": "Une fonction pure `placeDuLot`, seule à décider",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:160"
+      }
     },
     {
       "n": 92,
@@ -829,7 +1102,10 @@
       "ou": "§ 3",
       "citation": "colonnes, totaux, phrase et « À regarder » l'utilisent toutes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:160"
+      }
     },
     {
       "n": 93,
@@ -838,7 +1114,10 @@
       "ou": "§ 3",
       "citation": "Un lot a une seule place. Première règle vraie, dans cet ordre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:160"
+      }
     },
     {
       "n": 94,
@@ -847,7 +1126,10 @@
       "ou": "§ 3, règle 1",
       "citation": "run vivant, étape Code, lot non refusé au moment de son lancement",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:46"
+      }
     },
     {
       "n": 95,
@@ -856,7 +1138,10 @@
       "ou": "§ 3, règle 2",
       "citation": "même run, lot refusé au moment de son lancement",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:46"
+      }
     },
     {
       "n": 96,
@@ -865,7 +1150,10 @@
       "ou": "§ 3, règle 3",
       "citation": "run vivant, étape Tests",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:46"
+      }
     },
     {
       "n": 97,
@@ -874,7 +1162,10 @@
       "ou": "§ 3, règle 4",
       "citation": "run vivant, étape Relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:46"
+      }
     },
     {
       "n": 98,
@@ -883,7 +1174,10 @@
       "ou": "§ 3, règle 5",
       "citation": "son premier `INTÉGRÉ` étant d'aujourd'hui",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:46"
+      }
     },
     {
       "n": 99,
@@ -892,7 +1186,10 @@
       "ou": "§ 3, règle 5",
       "citation": "sans aucune source déclarée, run `integre` fini aujourd'hui avec `principale` = true",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:235"
+      }
     },
     {
       "n": 100,
@@ -901,7 +1198,10 @@
       "ou": "§ 3, règle 6",
       "citation": "dernière ligne parlante `RELECTURE`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:46"
+      }
     },
     {
       "n": 101,
@@ -910,7 +1210,10 @@
       "ou": "§ 3, règle 6",
       "citation": "« par <texte de la ligne avant la première virgule> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:46"
+      }
     },
     {
       "n": 102,
@@ -919,7 +1222,10 @@
       "ou": "§ 3, règle 7a",
       "citation": "dernière ligne parlante = entrée ratée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:46"
+      }
     },
     {
       "n": 103,
@@ -928,7 +1234,10 @@
       "ou": "§ 3, règle 7b",
       "citation": "dernière ligne parlante `REVUE` conforme",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:46"
+      }
     },
     {
       "n": 104,
@@ -937,7 +1246,10 @@
       "ou": "§ 3, règle 8a",
       "citation": "dont le texte commence par « lancée », « conflit seul » ou « reprise »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:66"
+      }
     },
     {
       "n": 105,
@@ -946,7 +1258,10 @@
       "ou": "§ 3, règle 8b",
       "citation": "dernière ligne parlante `REVUE` non conforme, `CODEX-PROUVÉ`, `CORRECTION`, `CORRECTION-SUR-PLACE` (autre texte), `CORRECTION-SUR-PLACE-ÉCHEC`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:46"
+      }
     },
     {
       "n": 106,
@@ -955,7 +1270,10 @@
       "ou": "§ 3, règle 9a",
       "citation": "dernière ligne parlante `REVUE` sans verdict, `REVUE-ÉCHEC`, `REVUE-VIDE`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:46"
+      }
     },
     {
       "n": 107,
@@ -964,7 +1282,10 @@
       "ou": "§ 3, règle 9b",
       "citation": "dernière ligne parlante `FINI`, `A_REVOIR`, `RE-REVUE`, `REVUE-PERDUE`, `RÉPONDU`, `CORRIGÉ-SUR-PLACE`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:46"
+      }
     },
     {
       "n": 108,
@@ -973,7 +1294,10 @@
       "ou": "§ 3, règle 9c",
       "citation": "dernière ligne parlante `QUESTION`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:46"
+      }
     },
     {
       "n": 109,
@@ -982,7 +1306,10 @@
       "ou": "§ 3, règle 10",
       "citation": "compté, jamais dessiné en carte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:46"
+      }
     },
     {
       "n": 110,
@@ -991,7 +1318,10 @@
       "ou": "§ 3",
       "citation": "| – | sinon | aucune | – |",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:64"
+      }
     },
     {
       "n": 111,
@@ -1000,7 +1330,10 @@
       "ou": "§ 3",
       "citation": "après `INTÉGRÉ`, seuls `LANCÉ` et `RELECTURE` rouvrent le lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:133"
+      }
     },
     {
       "n": 112,
@@ -1009,7 +1342,10 @@
       "ou": "§ 3",
       "citation": "ligne `INTÉGRÉ-ÉCHEC`, ou ligne `SUITE-ÉCHEC`, dont le lot a pour dernier verdict « conforme »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:199"
+      }
     },
     {
       "n": 113,
@@ -1018,7 +1354,10 @@
       "ou": "§ 3",
       "citation": "Sans ce verdict, la ligne n'est pas parlante",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:204"
+      }
     },
     {
       "n": 114,
@@ -1027,7 +1366,10 @@
       "ou": "§ 3",
       "citation": "`SUITE`, `LEÇONS`, `VOISINS` et les autres types ne déplacent rien",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:72"
+      }
     },
     {
       "n": 115,
@@ -1036,7 +1378,10 @@
       "ou": "§ 3",
       "citation": "`LANCÉ` et `QUESTION` ne mettent jamais fin à un run vivant",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:224"
+      }
     },
     {
       "n": 116,
@@ -1045,7 +1390,10 @@
       "ou": "§ 3",
       "citation": "`LANCÉ` en dernier sans run vivant : aucune colonne, sauf règle 10",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:64"
+      }
     },
     {
       "n": 117,
@@ -1054,7 +1402,10 @@
       "ou": "§ 3",
       "citation": "`FINI` avec un `rc=` autre que `integre` ou `0` : pas parlante",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:179"
+      }
     },
     {
       "n": 118,
@@ -1063,7 +1414,10 @@
       "ou": "§ 3",
       "citation": "pas parlante, le lot garde sa place",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:184"
+      }
     },
     {
       "n": 119,
@@ -1072,7 +1426,10 @@
       "ou": "§ 3, Âge",
       "citation": "Dernière ligne parlante de moins de 72 h pour les règles 7a et 9c",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:146"
+      }
     },
     {
       "n": 120,
@@ -1081,7 +1438,10 @@
       "ou": "§ 3, Âge",
       "citation": "de moins de 24 h pour 6, 7b, 8a, 8b, 9a et 9b",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:146"
+      }
     },
     {
       "n": 121,
@@ -1090,7 +1450,10 @@
       "ou": "§ 3, Âge",
       "citation": "Le lot n'est ni `done` ni `dropped` dans son plan",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:159"
+      }
     },
     {
       "n": 122,
@@ -1099,7 +1462,10 @@
       "ou": "§ 3, Âge",
       "citation": "Plan illisible, lot absent du plan ou sans `status` : l'âge seul décide",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:159"
+      }
     },
     {
       "n": 123,
@@ -1108,7 +1474,10 @@
       "ou": "§ 3, Âge",
       "citation": "Le verdict des règles 1, 2 et 7a n'a pas de borne d'âge",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:146"
+      }
     },
     {
       "n": 124,
@@ -1117,7 +1486,10 @@
       "ou": "§ 3, Âge",
       "citation": "Une ligne sans date ne place aucun lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:190"
+      }
     },
     {
       "n": 125,
@@ -1126,7 +1498,10 @@
       "ou": "§ 3",
       "citation": "Un nom tout en majuscules sans chiffre, absent du plan (`<projet>:VERSION`) : règle 6 seulement",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:168"
+      }
     },
     {
       "n": 126,
@@ -1135,7 +1510,10 @@
       "ou": "§ 3, Fournée",
       "citation": "une seule carte, à la place du porteur, nom « <porteur> + N »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:344"
+      }
     },
     {
       "n": 127,
@@ -1144,7 +1522,10 @@
       "ou": "§ 3, Fournée",
       "citation": "Elle compte 1 + N dans les totaux de lots, 1 dans les places",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:344"
+      }
     },
     {
       "n": 128,
@@ -1153,7 +1534,10 @@
       "ou": "§ 3, Fournée",
       "citation": "Son `INTÉGRÉ` vaut 1 + N lots intégrés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:356"
+      }
     },
     {
       "n": 129,
@@ -1162,7 +1546,10 @@
       "ou": "§ 3, Fournée",
       "citation": "premier coup, durée et moyennes la comptent une fois",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "la part calculée ici (durée, totaux, places) compte la fournée une fois ; premier coup et moyennes sont L1382"
+      }
     },
     {
       "n": 130,
@@ -1171,7 +1558,10 @@
       "ou": "§ 3, Fournée",
       "citation": "Un porté qui a sa propre ligne parlante ou son propre run, postérieurs, en sort",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:344"
+      }
     },
     {
       "n": 131,
@@ -1180,7 +1570,10 @@
       "ou": "§ 3, Travail hors lot",
       "citation": "carte dans la colonne qu'il nomme",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:445"
+      }
     },
     {
       "n": 132,
@@ -1189,7 +1582,10 @@
       "ou": "§ 3, Travail hors lot",
       "citation": "compté nulle part dans les nombres de lots, compté dans les places de sa machine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:445"
+      }
     },
     {
       "n": 133,
@@ -1198,7 +1594,10 @@
       "ou": "§ 3, Signe d'une carte",
       "citation": "un seul, le premier vrai. Il donne la couleur et la note",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:146"
+      }
     },
     {
       "n": 134,
@@ -1207,7 +1606,10 @@
       "ou": "§ 3, Signe d'une carte",
       "citation": "tireté gris, barre grise, sans mouvement",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:255"
+      }
     },
     {
       "n": 135,
@@ -1216,7 +1618,10 @@
       "ou": "§ 3, Signe d'une carte",
       "citation": "| run `bloque` | rouge | « bloqué » |",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:149"
+      }
     },
     {
       "n": 136,
@@ -1225,7 +1630,10 @@
       "ou": "§ 3, Signe d'une carte",
       "citation": "run qui attend une réponse, ou règle 9c",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:262"
+      }
     },
     {
       "n": 137,
@@ -1234,7 +1642,10 @@
       "ou": "§ 3, Signe d'une carte",
       "citation": "sa `raison`, passée par <raison> (§ 4.2), heures écrites « 14 h 20 », puis coupée à 24 caractères",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:262"
+      }
     },
     {
       "n": 138,
@@ -1243,7 +1654,10 @@
       "ou": "§ 3, Signe d'une carte",
       "citation": "cadre jaune, sans barre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:152"
+      }
     },
     {
       "n": 139,
@@ -1252,7 +1666,10 @@
       "ou": "§ 3, Signe d'une carte",
       "citation": "« 2 fois plus » (rapport arrondi à l'entier inférieur)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:280"
+      }
     },
     {
       "n": 140,
@@ -1261,7 +1678,10 @@
       "ou": "§ 3, Signe d'une carte",
       "citation": "cadre tireté jaune, barre bleue",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:248"
+      }
     },
     {
       "n": 141,
@@ -1270,7 +1690,10 @@
       "ou": "§ 3, Signe d'une carte",
       "citation": "« hors lot »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:445"
+      }
     },
     {
       "n": 142,
@@ -1279,7 +1702,10 @@
       "ou": "§ 3, En trop",
       "citation": "Les N runs en `vol` lancés en dernier sont en trop",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:414"
+      }
     },
     {
       "n": 143,
@@ -1288,7 +1714,10 @@
       "ou": "§ 3, En trop",
       "citation": "Places inconnues ou à 0 : jamais en trop",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:423"
+      }
     },
     {
       "n": 144,
@@ -1297,7 +1726,10 @@
       "ou": "§ 3, En trop",
       "citation": "Un lot à la fois lent et en trop garde la note du lent et prend aussi le cadre tireté",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:248"
+      }
     },
     {
       "n": 145,
@@ -1306,7 +1738,10 @@
       "ou": "§ 4",
       "citation": "Textes mot pour mot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:73"
+      }
     },
     {
       "n": 146,
@@ -1315,7 +1750,10 @@
       "ou": "§ 4",
       "citation": "Pluriels accordés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:73"
+      }
     },
     {
       "n": 147,
@@ -1324,7 +1762,10 @@
       "ou": "§ 4.1",
       "citation": "Première vraie",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:46"
+      }
     },
     {
       "n": 148,
@@ -1333,7 +1774,10 @@
       "ou": "§ 4.1",
       "citation": "rien lu encore : « Lecture en cours » + « N machines »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:38"
+      }
     },
     {
       "n": 149,
@@ -1342,7 +1786,10 @@
       "ou": "§ 4.1",
       "citation": "un lot bloqué, un run arrêté en route, une machine muette ou une source illisible : « Ça coince »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:46"
+      }
     },
     {
       "n": 150,
@@ -1351,7 +1798,10 @@
       "ou": "§ 4.1",
       "citation": "« 1 lot bloqué, 1 lot arrêté en route, 1 machine muette, 1 source illisible », termes nuls omis",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:46"
+      }
     },
     {
       "n": 151,
@@ -1360,7 +1810,10 @@
       "ou": "§ 4.1",
       "citation": "puis « le reste avance » s'il reste une carte active",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:46"
+      }
     },
     {
       "n": 152,
@@ -1369,7 +1822,10 @@
       "ou": "§ 4.1",
       "citation": "Passe avant le moteur arrêté",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:46"
+      }
     },
     {
       "n": 153,
@@ -1378,7 +1834,10 @@
       "ou": "§ 4.1",
       "citation": "« depuis 20 h 00 » puis au plus trois termes de la liste ci-dessous, ou « aucun lot en cours »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:52"
+      }
     },
     {
       "n": 154,
@@ -1387,7 +1846,10 @@
       "ou": "§ 4.1",
       "citation": "au moins une carte active : « Ça avance » (point vert) + trois termes au plus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:58"
+      }
     },
     {
       "n": 155,
@@ -1396,7 +1858,10 @@
       "ou": "§ 4.1",
       "citation": "Aucun lot actif mais un travail hors lot : « <nom> en cours »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:58"
+      }
     },
     {
       "n": 156,
@@ -1405,7 +1870,10 @@
       "ou": "§ 4.1",
       "citation": "sinon : « À l'arrêt » (sans point) + trois termes au plus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:65"
+      }
     },
     {
       "n": 157,
@@ -1414,7 +1882,10 @@
       "ou": "§ 4.1",
       "citation": "tout à zéro : « aucun lot en cours », puis « N à faire » si la file n'est pas vide",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:65"
+      }
     },
     {
       "n": 158,
@@ -1423,7 +1894,10 @@
       "ou": "§ 4.1",
       "citation": "Termes, dans cet ordre, non nuls",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-phrases.ts:27"
+      }
     },
     {
       "n": 159,
@@ -1432,7 +1906,10 @@
       "ou": "§ 4.1",
       "citation": "« N se codent », « N en tests », « N sont relus », « N se corrigent » (ces quatre : cartes **actives** seulement)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:58"
+      }
     },
     {
       "n": 160,
@@ -1441,7 +1918,10 @@
       "ou": "§ 4.1",
       "citation": "« N attendent le quota » (`etat: quota`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-phrases.ts:27"
+      }
     },
     {
       "n": 161,
@@ -1450,7 +1930,10 @@
       "ou": "§ 4.1",
       "citation": "« N posent une question », « N attendent leur correction », « N attendent un relecteur », « N attendent leur entrée »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-phrases.ts:27"
+      }
     },
     {
       "n": 162,
@@ -1459,7 +1942,10 @@
       "ou": "§ 4.2",
       "citation": "Le nombre compte les entrées, pas les lots",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-parcours.test.ts:20"
+      }
     },
     {
       "n": 163,
@@ -1468,7 +1954,10 @@
       "ou": "§ 4.2",
       "citation": "Zéro : « Rien à regarder » en blanc, sans ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:76"
+      }
     },
     {
       "n": 164,
@@ -1477,7 +1966,10 @@
       "ou": "§ 4.2",
       "citation": "sujet en gras + projet en texte second, puis son texte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:114"
+      }
     },
     {
       "n": 165,
@@ -1486,7 +1978,10 @@
       "ou": "§ 4.2",
       "citation": "celui du tableau, puis de la plus ancienne à la plus récente",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:114"
+      }
     },
     {
       "n": 166,
@@ -1495,7 +1990,10 @@
       "ou": "§ 4.2",
       "citation": "« bloqué : <raison> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:77"
+      }
     },
     {
       "n": 167,
@@ -1504,7 +2002,10 @@
       "ou": "§ 4.2",
       "citation": "« arrêté en route à 18 h 20 : <raison> » (heure : `fin`, sinon `dernier`)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:78"
+      }
     },
     {
       "n": 168,
@@ -1513,7 +2014,10 @@
       "ou": "§ 4.2",
       "citation": "« ne répond plus depuis 12 h 58, ses lots sont montrés tels qu'à cette heure »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:79"
+      }
     },
     {
       "n": 169,
@@ -1522,7 +2026,10 @@
       "ou": "§ 4.2",
       "citation": "« ne répond pas, ses lots sont inconnus »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:81"
+      }
     },
     {
       "n": 170,
@@ -1531,7 +2038,10 @@
       "ou": "§ 4.2",
       "citation": "<raison> est ce qui suit « illisible : »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:82"
+      }
     },
     {
       "n": 171,
@@ -1540,7 +2050,10 @@
       "ou": "§ 4.2",
       "citation": "l'événement gagne un champ `source` (le nom)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-sources.test.ts:53"
+      }
     },
     {
       "n": 172,
@@ -1549,7 +2062,10 @@
       "ou": "§ 4.2",
       "citation": "« arrêté depuis 20 h 00 : <raison> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:83"
+      }
     },
     {
       "n": 173,
@@ -1558,7 +2074,10 @@
       "ou": "§ 4.2",
       "citation": "question d'un run ou règle 9c",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:90"
+      }
     },
     {
       "n": 174,
@@ -1567,7 +2086,10 @@
       "ou": "§ 4.2",
       "citation": "question du complément",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:96"
+      }
     },
     {
       "n": 175,
@@ -1576,7 +2098,10 @@
       "ou": "§ 4.2",
       "citation": "« conforme mais resté dehors, 3 h 33 »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:97"
+      }
     },
     {
       "n": 176,
@@ -1585,7 +2110,10 @@
       "ou": "§ 4.2",
       "citation": "« L1, L2, L3 et 2 autres : conformes, 3 h 33 au plus »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:99"
+      }
     },
     {
       "n": 177,
@@ -1594,7 +2122,10 @@
       "ou": "§ 4.2",
       "citation": "parmi `LIVRÉ`, `LIVRAISON-PARTIELLE`, `LIVRAISON-BLOQUÉE` d'un projet, la dernière est `BLOQUÉE`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:100"
+      }
     },
     {
       "n": 178,
@@ -1603,7 +2134,10 @@
       "ou": "§ 4.2",
       "citation": "« n'envoie plus rien depuis 12 h 58 »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:102"
+      }
     },
     {
       "n": 179,
@@ -1612,7 +2146,10 @@
       "ou": "§ 4.2",
       "citation": "« <raison>, 4 lots pour 3 places » (chaque moitié seulement si elle est vraie",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:104"
+      }
     },
     {
       "n": 180,
@@ -1621,7 +2158,10 @@
       "ou": "§ 4.2",
       "citation": "le complément en compte plus que de cartes : « 4 places prises pour 3 »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:105"
+      }
     },
     {
       "n": 181,
@@ -1630,7 +2170,10 @@
       "ou": "§ 4.2",
       "citation": "Jamais pour une machine muette",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-phrases.ts:93"
+      }
     },
     {
       "n": 182,
@@ -1639,7 +2182,10 @@
       "ou": "§ 4.2",
       "citation": "« 1 h 14 de code, 2 fois plus que la moyenne »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:107"
+      }
     },
     {
       "n": 183,
@@ -1648,7 +2194,10 @@
       "ou": "§ 4.2",
       "citation": "« un lot attend son relecteur 1 h 12, seuil 1 h »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:109"
+      }
     },
     {
       "n": 184,
@@ -1657,7 +2206,10 @@
       "ou": "§ 4.2",
       "citation": "« ne répond plus : <raison> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:111"
+      }
     },
     {
       "n": 185,
@@ -1666,7 +2218,10 @@
       "ou": "§ 4.2",
       "citation": "`questionEntiere` (P5), sinon `question`, sinon le texte de la ligne `QUESTION` après son premier « ) : »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-phrases.ts:67"
+      }
     },
     {
       "n": 186,
@@ -1675,7 +2230,10 @@
       "ou": "§ 4.2",
       "citation": "« attend une réponse, question non lue », sans guillemets",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:88"
+      }
     },
     {
       "n": 187,
@@ -1684,7 +2242,10 @@
       "ou": "§ 4.2",
       "citation": "Sans « DÉCISION-LEAD : » en tête",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:85"
+      }
     },
     {
       "n": 188,
@@ -1693,7 +2254,10 @@
       "ou": "§ 4.2",
       "citation": "une seule fonction, dans cet ordre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-textes.ts:59"
+      }
     },
     {
       "n": 189,
@@ -1702,7 +2266,10 @@
       "ou": "§ 4.2",
       "citation": "ôter en tête le nom du projet ou de la machine suivi de « : », puis `rc=N`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-textes.ts:59"
+      }
     },
     {
       "n": 190,
@@ -1711,7 +2278,10 @@
       "ou": "§ 4.2",
       "citation": "« (s) » devient « s », ou rien si le dernier nombre écrit avant lui est 0 ou 1",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-textes.ts:59"
+      }
     },
     {
       "n": 191,
@@ -1720,7 +2290,10 @@
       "ou": "§ 4.2",
       "citation": "ôter « la session » en tête",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-textes.ts:59"
+      }
     },
     {
       "n": 192,
@@ -1729,7 +2302,10 @@
       "ou": "§ 4.2",
       "citation": "couper au premier « — », « ( » ou « : » **précédé d'une espace**",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-textes.ts:59"
+      }
     },
     {
       "n": 193,
@@ -1738,7 +2314,10 @@
       "ou": "§ 4.2",
       "citation": "au-delà de 90 caractères, couper au dernier mot entier et finir par « … »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-textes.ts:59"
+      }
     },
     {
       "n": 194,
@@ -1747,7 +2326,10 @@
       "ou": "§ 6",
       "citation": "Une valeur `null` ne devient jamais 0",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement.test.ts:14"
+      }
     },
     {
       "n": 195,
@@ -1756,7 +2338,10 @@
       "ou": "§ 6",
       "citation": "au-delà, la valeur n'est plus montrée comme actuelle",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement.test.ts:41"
+      }
     },
     {
       "n": 196,
@@ -1765,7 +2350,10 @@
       "ou": "§ 6.1",
       "citation": "0 est une valeur",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:431"
+      }
     },
     {
       "n": 197,
@@ -1774,7 +2362,10 @@
       "ou": "§ 6.1",
       "citation": "machine muette : comme absente ; figée ou en lecture : dernières connues",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:431"
+      }
     },
     {
       "n": 198,
@@ -1783,7 +2374,10 @@
       "ou": "§ 6.1",
       "citation": "complément `prises` :149, sinon runs en `vol`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:440"
+      }
     },
     {
       "n": 199,
@@ -1792,7 +2386,10 @@
       "ou": "§ 6.1",
       "citation": "plan du projet, par `lecteurDePlans`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:386"
+      }
     },
     {
       "n": 200,
@@ -1801,7 +2398,10 @@
       "ou": "§ 6.2",
       "citation": "Calculées au serveur ; la page ne recalcule que les durées qui avancent et le nombre de rangées",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-types.ts:187"
+      }
     },
     {
       "n": 201,
@@ -1810,7 +2410,10 @@
       "ou": "§ 6.2",
       "citation": "Types à ajouter dans `src/salle/salle-types.ts`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-types.ts:187"
+      }
     },
     {
       "n": 202,
@@ -1819,7 +2422,10 @@
       "ou": "§ 6.2",
       "citation": "la dernière valeur reste, avec l'entrée rouge ou jaune du 4.2, sauf mention",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:82"
+      }
     },
     {
       "n": 203,
@@ -1828,7 +2434,10 @@
       "ou": "§ 6.2, P1",
       "citation": "{ cle, projet, lot, titre, titreCourt, colonne, actif, machine?, depuis, rang?, signe?, note?, lots? }` triés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-types.ts:187"
+      }
     },
     {
       "n": 204,
@@ -1837,7 +2446,10 @@
       "ou": "§ 6.2, P1",
       "citation": "`totaux` par colonne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:160"
+      }
     },
     {
       "n": 205,
@@ -1846,7 +2458,10 @@
       "ou": "§ 6.2, P1",
       "citation": "`rang` = ordre du § 4.6",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:394"
+      }
     },
     {
       "n": 206,
@@ -1855,7 +2470,10 @@
       "ou": "§ 4.6",
       "citation": "bloquées ; question ou lentes ; autres runs en `vol`, du plus long au plus court ; en attente ; en trop",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:394"
+      }
     },
     {
       "n": 207,
@@ -1864,7 +2482,10 @@
       "ou": "§ 4, Carte de lot",
       "citation": "champ `public` du lot dans son plan, sinon `title`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:386"
+      }
     },
     {
       "n": 208,
@@ -1873,7 +2494,10 @@
       "ou": "§ 4, Carte de lot",
       "citation": "On ôte d'abord un préfixe de ticket (« #100 (…) : »), puis on coupe au premier « — », « ; », « ( » ou « : » **situé après 12 caractères**",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-textes.test.ts:44"
+      }
     },
     {
       "n": 209,
@@ -1882,7 +2506,10 @@
       "ou": "§ 6.2, P2",
       "citation": "| P2 | `phrase` |",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-phrases.ts:51"
+      }
     },
     {
       "n": 210,
@@ -1891,7 +2518,10 @@
       "ou": "§ 6.2, P3",
       "citation": "`{ niveau, sujet, projet?, texte, depuis? }`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-phrases.ts:143"
+      }
     },
     {
       "n": 211,
@@ -1900,7 +2530,10 @@
       "ou": "§ 6.2, P3",
       "citation": "textes entiers ; la page coupe",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-phrases.ts:143"
+      }
     },
     {
       "n": 212,
@@ -1909,7 +2542,10 @@
       "ou": "§ 6.2, P4",
       "citation": "copie dans l'ordre de `etapes[]` de l'état (`src/salle/salle-etapes.ts:33`), `fin` = début du suivant",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-etapes.test.ts:12"
+      }
     },
     {
       "n": 213,
@@ -1918,7 +2554,10 @@
       "ou": "§ 6.2, P4",
       "citation": "machine d'une version plus ancienne : `etapes`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lots.ts:31"
+      }
     },
     {
       "n": 214,
@@ -1927,7 +2566,10 @@
       "ou": "§ 6.2, P5",
       "citation": "4 000 signes au plus, dans `/histoire` et `regarder[].texte`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-etapes.test.ts:27"
+      }
     },
     {
       "n": 215,
@@ -1936,7 +2578,10 @@
       "ou": "§ 6.2, P5",
       "citation": "`question`, sans son suffixe « (question entière : <fichier>) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:87"
+      }
     },
     {
       "n": 216,
@@ -1945,7 +2590,10 @@
       "ou": "§ 6.2, P11",
       "citation": "`{ n, lots: [{ lot, projet, titre }] }`, dans l'ordre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement.test.ts:7"
+      }
     },
     {
       "n": 217,
@@ -1954,7 +2602,10 @@
       "ou": "§ 6.2, P11",
       "citation": "le serveur ajoute `lue` (heure)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-parcours.test.ts:126"
+      }
     },
     {
       "n": 218,
@@ -1963,7 +2614,10 @@
       "ou": "§ 6.2, P11",
       "citation": "« À faire » = `n` moins les lots de `lots` déjà placés par les règles 1 à 9, ôtés aussi de la liste",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:456"
+      }
     },
     {
       "n": 219,
@@ -1972,7 +2626,10 @@
       "ou": "§ 6.2, P11",
       "citation": "entrées de `suivre` sans place + `reste` ; ni l'un ni l'autre : « – », « non mesuré »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:461"
+      }
     },
     {
       "n": 220,
@@ -1981,7 +2638,10 @@
       "ou": "§ 6.2, P12",
       "citation": "| P12 | complément `travaux` |",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement.test.ts:7"
+      }
     },
     {
       "n": 221,
@@ -1990,7 +2650,10 @@
       "ou": "§ 6.2, P12",
       "citation": "absent : « non mesuré » ; `[]` : « Aucun en ce moment »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "textes de la page neuve (L1349) ; le serveur distingue absent et liste vide : test/salle-complement.test.ts"
+      }
     },
     {
       "n": 222,
@@ -1999,7 +2662,10 @@
       "ou": "§ 6.2, P13",
       "citation": "| P13 | complément `moteur` |",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement.test.ts:7"
+      }
     },
     {
       "n": 223,
@@ -2008,7 +2674,10 @@
       "ou": "§ 6.2, P13",
       "citation": "rien n'est affirmé ; jamais déduit d'un silence",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-phrases.ts:115"
+      }
     },
     {
       "n": 224,
@@ -2017,7 +2686,10 @@
       "ou": "§ 6.2, P14",
       "citation": "refus = nombre de `REVUE` non conformes du lot depuis son premier `LANCÉ` lu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:295"
+      }
     },
     {
       "n": 225,
@@ -2026,7 +2698,10 @@
       "ou": "§ 6.2, P14",
       "citation": "défauts = nombre placé devant « défaut » dans la première ligne `CODEX-PROUVÉ` ou `CORRECTION-SUR-PLACE` qui suit ce refus, sinon dans la `REVUE`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:299"
+      }
     },
     {
       "n": 226,
@@ -2035,7 +2710,10 @@
       "ou": "§ 6.2, P14",
       "citation": "refus 0 : rien ; défauts : « à corriger »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:269"
+      }
     },
     {
       "n": 227,
@@ -2044,7 +2722,10 @@
       "ou": "§ 6.2, P17",
       "citation": "nommé, toutes les 5 s, sur `/flux`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-serveur.ts:250"
+      }
     },
     {
       "n": 228,
@@ -2053,7 +2734,10 @@
       "ou": "§ 6.2",
       "citation": "mauvais type = champ écarté et dit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement.test.ts:18"
+      }
     },
     {
       "n": 229,
@@ -2062,7 +2746,10 @@
       "ou": "§ 6.2, Donnée périmée",
       "citation": "ses valeurs restent 2 min (4 relectures) suivies de « à 12 h 58 », puis deviennent absentes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement.test.ts:41"
+      }
     },
     {
       "n": 230,
@@ -2071,7 +2758,10 @@
       "ou": "§ 6.2, Donnée périmée",
       "citation": "l'entrée jaune « Relevé des places » paraît dès le premier échec",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:111"
+      }
     },
     {
       "n": 231,
@@ -2080,7 +2770,10 @@
       "ou": "§ 6.2, Donnée périmée",
       "citation": "sa rivière reste telle qu'à sa dernière lecture, sans mouvement, sauf un lot dont une ligne du journal dit la suite",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:113"
+      }
     },
     {
       "n": 232,
@@ -2089,7 +2782,10 @@
       "ou": "§ 6.2, Donnée périmée",
       "citation": "La durée d'une carte de machine muette ou figée s'arrête à l'heure `lu`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:255"
+      }
     },
     {
       "n": 233,
@@ -2098,7 +2794,10 @@
       "ou": "§ 6.2",
       "citation": "Sans source, donc jamais inventé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement.test.ts:14"
+      }
     },
     {
       "n": 234,
@@ -2107,7 +2806,10 @@
       "ou": "§ 6.2",
       "citation": "L'ancienne page les lit : ils partent avec elle, en L1349b",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-parcours.test.ts:39"
+      }
     },
     {
       "n": 235,
@@ -2116,7 +2818,10 @@
       "ou": "§ 6.2",
       "citation": "`attenteRelecture` reste",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:31"
+      }
     },
     {
       "n": 236,
@@ -2125,7 +2830,10 @@
       "ou": "§ 13, L1347a",
       "citation": "lignes du § 6.3 lues",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-lignes.ts:65"
+      }
     },
     {
       "n": 237,
@@ -2134,7 +2842,10 @@
       "ou": "§ 6.3",
       "citation": "sans eux, les places viennent des seuls runs",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:327"
+      }
     },
     {
       "n": 238,
@@ -2143,7 +2854,10 @@
       "ou": "§ 6.3",
       "citation": "Un type inconnu ne place ni ne déplace aucun lot et n'a pas de phrase",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:72"
+      }
     },
     {
       "n": 239,
@@ -2152,7 +2866,10 @@
       "ou": "§ 6.3",
       "citation": "À décrire dans `docs/salle.md` avec ces sens",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:327"
+      }
     },
     {
       "n": 240,
@@ -2161,7 +2878,10 @@
       "ou": "§ 6.3",
       "citation": "sans nommer aucun moteur, outil ou dossier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:327"
+      }
     },
     {
       "n": 241,
@@ -2170,7 +2890,10 @@
       "ou": "§ 8",
       "citation": "un lot dont le journal dit la suite a quitté la rivière",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:113"
+      }
     },
     {
       "n": 242,
@@ -2179,7 +2902,10 @@
       "ou": "§ 8",
       "citation": "les lots partis continuent normalement",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:58"
+      }
     },
     {
       "n": 243,
@@ -2188,7 +2914,10 @@
       "ou": "§ 8",
       "citation": "aucune valeur inventée, aucun 0",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:38"
+      }
     },
     {
       "n": 244,
@@ -2197,7 +2926,10 @@
       "ou": "§ 8",
       "citation": "colonnes tirées des seuls runs",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:235"
+      }
     },
     {
       "n": 245,
@@ -2206,7 +2938,10 @@
       "ou": "§ 8",
       "citation": "une machine `locale`, mêmes zones",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:33"
+      }
     },
     {
       "n": 246,
@@ -2215,7 +2950,10 @@
       "ou": "§ 8",
       "citation": "totaux du jour à 0 sans recharger",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-parcours.test.ts:83"
+      }
     },
     {
       "n": 247,
@@ -2224,7 +2962,10 @@
       "ou": "§ 8, Phrases des événements",
       "citation": "les types absents du tableau sont omis",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:142"
+      }
     },
     {
       "n": 248,
@@ -2233,7 +2974,10 @@
       "ou": "§ 8, Phrases des événements",
       "citation": "ligne d'origine dans la bulle",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-types.ts:89"
+      }
     },
     {
       "n": 249,
@@ -2242,7 +2986,10 @@
       "ou": "§ 8, Phrases des événements",
       "citation": "« <lot> lancé sur <machine> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:134"
+      }
     },
     {
       "n": 250,
@@ -2251,7 +2998,10 @@
       "ou": "§ 8, Phrases des événements",
       "citation": "« <lot> arrêté sans finir » (jaune)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:134"
+      }
     },
     {
       "n": 251,
@@ -2260,7 +3010,10 @@
       "ou": "§ 8, Phrases des événements",
       "citation": "« <lot> codé, attend un relecteur »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:134"
+      }
     },
     {
       "n": 252,
@@ -2269,7 +3022,10 @@
       "ou": "§ 8, Phrases des événements",
       "citation": "même lot à moins de 2 min : une ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:150"
+      }
     },
     {
       "n": 253,
@@ -2278,7 +3034,10 @@
       "ou": "§ 8, Phrases des événements",
       "citation": "« <lot> relu par <modèle> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:134"
+      }
     },
     {
       "n": 254,
@@ -2287,7 +3046,10 @@
       "ou": "§ 8, Phrases des événements",
       "citation": "« <lot> conforme » / « <lot> à corriger » / « <lot> relu sans verdict »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:137"
+      }
     },
     {
       "n": 255,
@@ -2296,7 +3058,10 @@
       "ou": "§ 8, Phrases des événements",
       "citation": "« <lot> en correction » / « <lot> corrigé »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:134"
+      }
     },
     {
       "n": 256,
@@ -2305,7 +3070,10 @@
       "ou": "§ 8, Phrases des événements",
       "citation": "« <lot> intégré » (vert) / « <lot> : entrée ratée » (jaune)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:134"
+      }
     },
     {
       "n": 257,
@@ -2314,7 +3082,10 @@
       "ou": "§ 8, Phrases des événements",
       "citation": "« <projet> mis en ligne » (vert) / « <projet> : mise en ligne bloquée » (jaune)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:134"
+      }
     },
     {
       "n": 258,
@@ -2323,7 +3094,10 @@
       "ou": "§ 8, Phrases des événements",
       "citation": "« <lot> pose une question » (jaune) / « réponse donnée à <lot> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:134"
+      }
     },
     {
       "n": 259,
@@ -2332,7 +3106,10 @@
       "ou": "§ 8, Phrases des événements",
       "citation": "« <machine ou lot> bloqué » (rouge)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:134"
+      }
     },
     {
       "n": 260,
@@ -2341,7 +3118,10 @@
       "ou": "§ 8, Phrases des événements",
       "citation": "« <lot> non lancé sur <machine> » (jaune) / « <lot> relancé »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-phrases.test.ts:134"
+      }
     },
     {
       "n": 261,
@@ -2350,7 +3130,10 @@
       "ou": "§ 8, Formats",
       "citation": "Formats : « 13 h 05 »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-textes.test.ts:45"
+      }
     },
     {
       "n": 262,
@@ -2359,7 +3142,10 @@
       "ou": "§ 8, Formats",
       "citation": "« 0 min », « 45 min », « 1 h 10 », « 2 h », puis « 1 j », « 1 j 2 h » à partir de 24 h",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-textes.test.ts:45"
+      }
     },
     {
       "n": 263,
@@ -2368,7 +3154,10 @@
       "ou": "§ 8, Formats",
       "citation": "« 36 % » ; « 6,10 $ »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "aucun texte du serveur n'écrit de pourcentage ni de coût dans ce lot : zones de la page et chiffres de L1382 et L1349"
+      }
     },
     {
       "n": 264,
@@ -2377,7 +3166,10 @@
       "ou": "§ 8, Formats",
       "citation": "espaces insécables dans les heures et avant « % », « : », « ? », « ! »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-textes.ts:7"
+      }
     },
     {
       "n": 265,
@@ -2386,7 +3178,10 @@
       "ou": "§ 13, L1347a",
       "citation": "P1 à P5, P11 à P14, P17",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-parcours.ts:78"
+      }
     },
     {
       "n": 266,
@@ -2395,7 +3190,10 @@
       "ou": "§ 13, L1347a",
       "citation": "`placeDuLot`, qui reçoit `moyennes` en entrée (`null` jusqu'à L1347b : ni barre ni « lent »)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-parcours.ts:72"
+      }
     },
     {
       "n": 267,
@@ -2404,7 +3202,10 @@
       "ou": "§ 13, L1347a",
       "citation": "jeu figé versionné",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/fixtures/salle-places/LISEZMOI.md:1"
+      }
     },
     {
       "n": 268,
@@ -2413,7 +3214,10 @@
       "ou": "§ 12",
       "citation": "il lui faut `vie` toutes les 5 s et `/histoire`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-navigateur.ts:48"
+      }
     },
     {
       "n": 269,
@@ -2422,7 +3226,10 @@
       "ou": "§ 13, L1347a",
       "citation": "`serveurDeVues()` avec `vie` et `/histoire` (réponses figées)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-parcours.test.ts:39"
+      }
     },
     {
       "n": 270,
@@ -2431,7 +3238,10 @@
       "ou": "§ 12",
       "citation": "Heures figées",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-jeu-fige.ts:18"
+      }
     },
     {
       "n": 271,
@@ -2440,7 +3250,10 @@
       "ou": "§ 12, critère 1",
       "citation": "Chaque règle du § 3 a un cas qui la rend seule vraie",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:46"
+      }
     },
     {
       "n": 272,
@@ -2449,7 +3262,10 @@
       "ou": "§ 12, critère 1",
       "citation": "chaque paire possible a un test d'ordre, au moins 1/6, 4/5, 5/10, 7a/7b, 7b/10, 8b/10",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:78"
+      }
     },
     {
       "n": 273,
@@ -2458,7 +3274,10 @@
       "ou": "§ 12, critère 1",
       "citation": "la somme des cartes montrées et cachées égale chaque total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:319"
+      }
     },
     {
       "n": 274,
@@ -2467,7 +3286,10 @@
       "ou": "§ 12, critère 1",
       "citation": "Cas nommés : run sans lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:330"
+      }
     },
     {
       "n": 275,
@@ -2476,7 +3298,10 @@
       "ou": "§ 12, critère 1",
       "citation": "run sans lot ; run arrêté en route",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:373"
+      }
     },
     {
       "n": 276,
@@ -2485,7 +3310,10 @@
       "ou": "§ 12, critère 1",
       "citation": "verdict indécis, seul puis après un verdict",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:105"
+      }
     },
     {
       "n": 277,
@@ -2494,7 +3322,10 @@
       "ou": "§ 12, critère 1",
       "citation": "machine muette puis `REVUE` indécis → 9a",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:113"
+      }
     },
     {
       "n": 278,
@@ -2503,7 +3334,10 @@
       "ou": "§ 12, critère 1",
       "citation": "`CODEX-PROUVÉ` puis run relancé → règle 2",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:121"
+      }
     },
     {
       "n": 279,
@@ -2512,7 +3346,10 @@
       "ou": "§ 12, critère 1",
       "citation": "correction après conflit de report",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:121"
+      }
     },
     {
       "n": 280,
@@ -2521,7 +3358,10 @@
       "ou": "§ 12, critère 1",
       "citation": "`INTÉGRÉ` puis `REVUE-ÉCHEC`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:133"
+      }
     },
     {
       "n": 281,
@@ -2530,7 +3370,10 @@
       "ou": "§ 12, critère 1",
       "citation": "ligne de 25 h (règle 8b)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:146"
+      }
     },
     {
       "n": 282,
@@ -2539,7 +3382,10 @@
       "ou": "§ 12, critère 1",
       "citation": "de 71 h (règle 7a)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:146"
+      }
     },
     {
       "n": 283,
@@ -2548,7 +3394,10 @@
       "ou": "§ 12, critère 1",
       "citation": "de 71 h (règle 7a) ; fournée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:344"
+      }
     },
     {
       "n": 284,
@@ -2557,7 +3406,10 @@
       "ou": "§ 12, critère 2",
       "citation": "`REVUE` conforme puis `SUITE-ÉCHEC` → 7a",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:199"
+      }
     },
     {
       "n": 285,
@@ -2566,7 +3418,10 @@
       "ou": "§ 12, critère 2",
       "citation": "`SUITE-ÉCHEC` sans verdict conforme → place inchangée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:204"
+      }
     },
     {
       "n": 286,
@@ -2575,7 +3430,10 @@
       "ou": "§ 12, critère 2",
       "citation": "`INTÉGRÉ` ensuite → règle 5",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:199"
+      }
     },
     {
       "n": 287,
@@ -2584,7 +3442,10 @@
       "ou": "§ 12, critère 4",
       "citation": "Un run session, porte, session, porte rend 4 passages",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-etapes.test.ts:12"
+      }
     },
     {
       "n": 288,
@@ -2593,7 +3454,10 @@
       "ou": "§ 12, critère 4",
       "citation": "Complément sans `file`, `travaux`, `moteur` : aucune valeur inventée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement.test.ts:14"
+      }
     },
     {
       "n": 289,
@@ -2602,7 +3466,10 @@
       "ou": "§ 12, critère 4",
       "citation": "avec un mauvais type : champ écarté et dit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-complement.test.ts:18"
+      }
     },
     {
       "n": 290,
@@ -2611,7 +3478,10 @@
       "ou": "§ 12, critère 4",
       "citation": "4 en vol pour 3 → le dernier lancé est en trop",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:414"
+      }
     },
     {
       "n": 291,
@@ -2620,7 +3490,10 @@
       "ou": "§ 12, critère 4",
       "citation": "3 en vol et une question → aucun en trop",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:414"
+      }
     },
     {
       "n": 292,
@@ -2629,7 +3502,10 @@
       "ou": "§ 12, critère 4",
       "citation": "places à 0 → aucun en trop, « fermée »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:423"
+      }
     },
     {
       "n": 293,
@@ -2638,7 +3514,10 @@
       "ou": "§ 12, critère 4",
       "citation": "machine muette avec 3 places au complément → « N lots » et total sans elles",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:431"
+      }
     },
     {
       "n": 294,
@@ -2647,7 +3526,10 @@
       "ou": "§ 12, critère 4",
       "citation": "Les quatre exemples de <raison> du 4.2",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-textes.test.ts:9"
+      }
     },
     {
       "n": 295,
@@ -2656,7 +3538,10 @@
       "ou": "§ 12, critère 18",
       "citation": "Serveur et ses enfants ≤ 2 % d'un cœur en moyenne sur 40 s après 60 s de marche",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:522"
+      }
     },
     {
       "n": 296,
@@ -2665,7 +3550,10 @@
       "ou": "§ 12, critère 18",
       "citation": "3 machines, 5 runs, une source de 8 Mio, un client",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:522"
+      }
     },
     {
       "n": 297,
@@ -2674,7 +3562,10 @@
       "ou": "§ 13",
       "citation": "Tout lot qui ajoute ou supprime un `test/salle-*.test.ts` met à jour la règle `templates/salle/**` de `bounds` dans `cadence.yaml`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "cadence.yaml:141"
+      }
     },
     {
       "n": 298,
@@ -2683,7 +3574,10 @@
       "ou": "§ 13",
       "citation": "écrit son paragraphe de `docs/salle.md` (en anglais, comme ce fichier)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/salle.md:274"
+      }
     },
     {
       "n": 299,
@@ -2692,7 +3586,10 @@
       "ou": "§ 7",
       "citation": "il sert d'exemple de calcul, pas de source de valeurs de test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/fixtures/salle-places/LISEZMOI.md:1"
+      }
     },
     {
       "n": 300,
@@ -2701,7 +3598,10 @@
       "ou": "§ 7 et § 13",
       "citation": "Une ligne ou un jour impossible (29 février d'une année non bissextile, ligne à plus de 5 min dans le futur) : ignoré partout",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-sources.test.ts:13"
+      }
     },
     {
       "n": 301,
@@ -2710,7 +3610,10 @@
       "ou": "§ 13, Lots anciens absorbés",
       "citation": "L1323 29 février et lot compté deux fois",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-chiffres.test.ts:14"
+      }
     },
     {
       "n": 302,
@@ -2719,7 +3622,10 @@
       "ou": "§ 13, Lots anciens absorbés",
       "citation": "semble déjà corrigé (`salle-etapes.ts:294`) : le prouver par un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-etapes.test.ts:39"
+      }
     },
     {
       "n": 303,
@@ -2728,7 +3634,10 @@
       "ou": "§ 13, Lots anciens absorbés",
       "citation": "rendue comme une `erreur`, donc « muette » avec la raison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-local.test.ts:30"
+      }
     },
     {
       "n": 304,
@@ -2737,7 +3646,10 @@
       "ou": "§ 13, Lots anciens absorbés",
       "citation": "L1159 étape rejouée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-etapes.test.ts:12"
+      }
     },
     {
       "n": 305,
@@ -2746,7 +3658,10 @@
       "ou": "§ 13, Lots anciens absorbés",
       "citation": "L1160 coupure silencieuse",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/salle/salle-serveur.ts:250"
+      }
     },
     {
       "n": 306,
@@ -2755,7 +3670,10 @@
       "ou": "§ 13, Lots anciens absorbés",
       "citation": "L1243 correction en attente dite « bloquée »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/salle-lots.test.ts:217"
+      }
     },
     {
       "n": 307,
@@ -2764,7 +3682,10 @@
       "ou": "§ 13, Lots anciens absorbés",
       "citation": "la bande et le tour : à garder ouverts",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1347.md:5"
+      }
     }
   ],
   "alertes": []

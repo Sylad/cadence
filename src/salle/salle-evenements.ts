@@ -5,8 +5,22 @@ import type { EtapeRun, Evenement, RunSalle } from './salle-types.js';
 
 const FIL_MAX = 200;
 
+const MOTS_MAX = 1000;
+/** L1347 : ce qui se tire du type d'une ligne, gardé par type : un journal de 100 000 lignes n'en a qu'une trentaine. */
+export function parType<T>(calcul: (type: string) => T): (type: string) => T {
+  const gardes = new Map<string, { v: T }>();
+  return (type) => {
+    const avant = gardes.get(type);
+    if (avant) return avant.v;
+    const v = calcul(type);
+    if (gardes.size >= MOTS_MAX) gardes.clear(); // un journal mal formé ne fait pas grossir la mémoire
+    gardes.set(type, { v });
+    return v;
+  };
+}
+
 /** L1298 : le mot d'une ligne sans son suffixe « -auto » (« INTÉGRÉ-AUTO », « LIVRÉ-AUTO » : le même fait, sans geste du lead). */
-export const motDe = (type: string) => type.replace(/-auto$/, '');
+export const motDe = parType((type) => type.replace(/-auto$/, ''));
 export const estLance = (e: Evenement) => /^lanc[ée]$/.test(motDe(e.type));
 export const estRevue = (e: Evenement) => motDe(e.type) === 'revue';
 export const estLivraison = (e: Evenement) => /^livr[ée]$/.test(motDe(e.type));

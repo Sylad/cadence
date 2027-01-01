@@ -296,8 +296,9 @@ The view says, for every lot, the one place it is in (L1347, page to come: the c
 - **Telling line**: a line that says something of the lot, knowing the ones before it. After an integration, only `LANCÉ` and `RELECTURE` open the lot
   again. A missed entry is `INTÉGRÉ-ÉCHEC` or `SUITE-ÉCHEC` of a lot whose last verdict is « conforme »; without that verdict, the line tells
   nothing. Neither does a `FINI` whose `rc=` is neither `integre` nor `0`, nor a `REVUE-PERDUE` right after a correction line.
-- **Live run**: a line never ends a run in flight on a machine that answers. A line written later ends a run that is blocked or waiting, and a run in
-  flight on a machine that is mute or frozen. A line of the same minute does not: which came first is unknown, the run stays.
+- **Live run**: a line never ends a run in flight on a machine that answers. A telling line written later, `LANCÉ` and `QUESTION` apart, ends a run
+  that is blocked or waiting, and a run in flight on a machine that is mute or frozen. A line of the same minute does not: which came first is
+  unknown, the run stays.
   A stopped run that nothing took up (no later line, no later run, not in the queue, not settled by the plan) is said in « À regarder » for 72 h.
 - **Age**: 72 h for rules 7a and 9c, 24 h for 6, 7b, 8a, 8b, 9a and 9b; beyond, the lot has no place. A lot that its plan says `done` or `dropped`
   has none either by these rules. A line without a sure day, or whose lot names no project, places no lot.
@@ -521,7 +522,8 @@ The room reads the state files and the sources every 2 s:
   the server, idle with a page connected, under 2 % of one core.
 - A line of a log is cut and dated once; what is drawn from the lines is kept until they change (L1347). Measured on 2027-01-01 (node 22, 40 s after
   60 s of run, 3 machines, 5 runs, an 8 MiB log that gains two lines meanwhile, one client, load 6 to 11 on 32 cores), the server and its
-  children took 1.57, 1.93 and 1.85 % of one core; 4.95, 4.27 and 5.50 % before.
+  children took 1.68, 1.95 and 1.77 % of one core; 4.95, 4.27 and 5.50 % before. On a busier computer each step takes longer: 2.75 % at a load of 17,
+  against 6.15 % before, measured together.
 - Every 5 s the stream sends the event `vie`, with the time of the last view: a page tells a quiet room from a dead server.
 - Measured in headless Chrome by `test/salle-mouvement-l1126.test.ts`: 300 views in a row (runs that advance, leave and arrive)
   leave the page with the same number of DOM nodes and the same kept state as after 50, and a heap that grew by less than 1 MB.

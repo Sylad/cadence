@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { executerRun, repondreRun, type Etat } from '../src/run/run.js';
-import { ligneSansOutil, preparerRun, remettreDependances, sansOutil } from '../../scripts/preparation-copie.mjs';
+import { ligneSansOutil, preparerCopie, preparerRun, remettreDependances, sansOutil } from '../../scripts/preparation-copie.mjs';
 import { MARQUE } from '../../scripts/verrou-lot.mjs';
 import { attendre, commite, depot, fauxClaude, git, vivant } from './run-outils.js';
 
@@ -329,6 +329,73 @@ describe('preparerRun : la copie et l\'arbre principal', () => {
     const c = copie('touch ../jouee');
     preparerRun(c.e, c.out, { refus: 'D-1 manque', cmds: ['true'] });
     expect(existsSync(join(c.wt, '..', 'jouee'))).toBe(false);
+  });
+});
+
+const ecrire = (d: string, f: string, t: string) => { mkdirSync(join(d, f, '..'), { recursive: true }); writeFileSync(join(d, f), t); };
+const lire = (d: string, f: string) => readFileSync(join(d, f), 'utf8');
+const valide = (d: string) => { git(d, 'add', '-A'); git(d, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'x', '--allow-empty'); };
+/** Une copie commitée avec porte.worktreeDeps (`deps`, le contenu de la liste YAML) et porte.gate.install. */
+function declaree(deps: string, install: string): string {
+  const wt = depot();
+  writeFileSync(join(wt, 'cadence.yaml'), `porte:\n  worktreeDeps: [${deps}]\n  gate: { install: '${install}' }\n`);
+  valide(wt);
+  return wt;
+}
+const preparer = (wt: string, repo = wt) => {
+  const l: string[] = [];
+  preparerRun({ repo, worktree: wt } as Parameters<typeof preparerRun>[0], (x) => l.push(x), { cmds: ['true'] });
+  return l.join('\n');
+};
+
+describe('porte.worktreeDeps : les chemins tels qu\'écrits (L1377, second avis et cas voisins)', () => {
+  it.each(['./node_modules', './.venv', './front/node_modules', './/vendor/'])('%s : la même dépendance que sans « ./ », préparée sans plantage', (declare) => {
+    const dossier = declare.replace(/^\.\/+/, '').replace(/\/$/, ''), wt = declaree(`"${declare}"`, 'mkdir -p outils');
+    ecrire(wt, join(dossier, 'la'), 'avant');
+    expect(preparer(wt)).toContain('environnement préparé');
+    expect(lire(wt, join(dossier, 'la'))).toBe('avant');
+    expect(existsSync(join(wt, '.cadence-avant-install'))).toBe(false);
+  });
+
+  it('un dossier suivi déclaré (services) ne cache pas la .venv qu\'il contient : mise de côté, l\'arbre principal n\'est pas écrit', () => {
+    const principal = depot(), wt = declaree('services', 'mkdir -p services/api/.venv && echo neuf >> services/api/.venv/activate');
+    ecrire(wt, 'services/api/app.py', 'x'); ecrire(wt, '.gitignore', 'node_modules\n.venv\n'); valide(wt);
+    ecrire(principal, 'services/api/.venv/activate', 'principal\n');
+    spawnSync('cp', ['-al', join(principal, 'services/api/.venv'), join(wt, 'services/api/.venv')]);
+    expect(preparer(wt, principal)).toContain('environnement préparé');
+    expect(lire(wt, 'services/api/.venv/activate')).toBe('neuf\n');
+    expect(lire(principal, 'services/api/.venv/activate')).toBe('principal\n');
+  });
+
+  it.each([
+    ['déclaré « ./services », installation qui ne le recrée pas', './services', 'mkdir outils'],
+    ['installation qui n\'en refait qu\'une partie : le reste revient', 'services', 'mkdir -p services/api/.venv services/web/node_modules'],
+  ])('%s : rien de ce que le dossier déclaré contenait n\'est perdu', (_, declare, install) => {
+    const wt = declaree(declare, install);
+    ecrire(wt, '.gitignore', 'node_modules\n.venv\nservices\n'); valide(wt);
+    ecrire(wt, 'services/api/config.ini', 'local'); ecrire(wt, 'services/data/gardee', 'd'); ecrire(wt, 'services/api/.venv/ancien', 'v');
+    expect(preparer(wt)).toContain('environnement préparé');
+    expect(lire(wt, 'services/api/config.ini')).toBe('local');
+    expect(lire(wt, 'services/data/gardee')).toBe('d');
+    // une .venv refaite l'est en entier ; pas refaite, elle revient
+    expect(existsSync(join(wt, 'services/api/.venv/ancien'))).toBe(install === 'mkdir outils');
+  });
+
+  it.each([
+    ['la même, écrite « ./vendor »', 'vendor', './vendor'],
+    ['son dossier parent', 'deps/vendor', 'deps'],
+    ['un dossier local en plus', 'vendor', 'vendor, data'],
+  ])('préparation coupée puis déclaration changée avant la reprise (%s) : tout revient, rien n\'est supprimé', (_, avant, apres) => {
+    const wt = declaree(avant, 'mkdir outils');
+    ecrire(wt, '.gitignore', 'node_modules\nvendor\ndeps\ndata\n'); valide(wt);
+    ecrire(wt, join(avant, 'local'), 'unique'); ecrire(wt, 'data/local', 'aussi');
+    void preparerCopie({ qui: 'verify', racine: wt, principal: wt, commande: 'mkdir outils', out: () => {} }, () => new Promise(() => {}));
+    writeFileSync(join(wt, 'cadence.yaml'), lire(wt, 'cadence.yaml').replace(`[${avant}]`, `[${apres}]`));
+    valide(wt); // commitée : une retouche non commitée serait remise au commit avant d'être lue
+    remettreDependances(wt);
+    expect(lire(wt, join(avant, 'local'))).toBe('unique');
+    expect(lire(wt, 'data/local')).toBe('aussi');
+    expect(existsSync(join(wt, '.cadence-avant-install'))).toBe(false);
   });
 });
 

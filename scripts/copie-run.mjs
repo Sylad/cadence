@@ -4,7 +4,7 @@
 // ou un `dist/` absent du worktree. Hors de v2/src : le noyau est à son budget de lignes (v2/budget.json). Sa déclaration est copie-run.d.mts.
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, lstatSync, mkdirSync, realpathSync, statSync, symlinkSync, unlinkSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, posix, resolve } from 'node:path';
 import { gitSpawnSync } from './git-tampon.mjs';
 import { refaireLiensSortants, sort } from './liens-sortants.mjs';
 import { lireLiens } from './regeneration.mjs';
@@ -17,14 +17,14 @@ function lier(depot, d, cible) {
   refaireLiensSortants(sort(depot, d) ? d : depot, d, cible);
 }
 
-/** Les chemins d'une clé : relatifs, sans « .. » ni motif, barre finale retirée ; les autres sont dits (verify --gate refuse la clé entière). */
+/** Les chemins d'une clé : relatifs, sans « .. » ni motif, mis sous une seule écriture (« ./vendor/ » est « vendor », L1377 : ils sont comparés entre eux) ; les
+ * autres sont dits (verify --gate refuse la clé entière). */
 function chemins(v, cle, dire) {
   if (v == null) return [];
   const liste = Array.isArray(v) ? v : [v], bons = [];
   for (const x of liste) {
-    let n = typeof x === 'string' ? x.trim() : '';
-    while (n.endsWith('/')) n = n.slice(0, -1);
-    if (!n || isAbsolute(n) || n.split(/[\\/]/).includes('..') || /[*?[]/.test(n)) dire(`⚠ porte.${cle} : « ${String(x)} » ignoré (chemin relatif au dépôt, exact, sans « .. »)`);
+    const ecrit = typeof x === 'string' ? x.trim() : '', n = ecrit && posix.normalize(ecrit).replace(/\/+$/, '');
+    if (!n || n === '.' || isAbsolute(n) || ecrit.split(/[\\/]/).includes('..') || /[*?[]/.test(n)) dire(`⚠ porte.${cle} : « ${String(x)} » ignoré (chemin relatif au dépôt, exact, sans « .. »)`);
     else bons.push(n);
   }
   return bons;
@@ -124,20 +124,21 @@ export const cleRun = (yaml) => (yaml && typeof yaml === 'object' ? yaml.run : u
 export const liensDuDepot = (repo, yaml) => lireLiens(cleRun(yaml), join(repo, 'cadence.yaml'));
 
 /** Les node_modules et .venv de `racine` (quatre niveaux au plus), chemins relatifs ; `liens` : aussi ceux qui sont un lien symbolique (L1377). */
-function dossiersDeDependances(racine, liens = false) {
+export function dossiersDeDependances(racine, liens = false) {
   const r = spawnSync('find', [racine, '-maxdepth', '4', '(', '-name', '.git', '-o', '-name', '.cadence-run', ')', '-prune', '-o', '(', '-name', 'node_modules', '-o', '-name', '.venv', ')', '(', '-type', 'd', ...(liens ? ['-o', '-type', 'l'] : []), ')', '-prune', '-print'], { encoding: 'utf8' });
   return r.stdout.split('\n').filter(Boolean).map((d) => d.slice(racine.length + 1));
 }
 
 /**
  * L1377 : les dépendances non suivies par git de la copie `wt`, celles que copierDeps y pose et que porte.gate.install refait : node_modules et .venv, liens
- * de run.links compris, et porte.worktreeDeps (`porte` : la clé porte: du cadence.yaml). Jamais un chemin sous un autre de la liste, ni hors de la copie.
+ * de run.links compris, et porte.worktreeDeps (`porte` : la clé porte: du cadence.yaml). Jamais un chemin suivi, ni sous un autre de la liste (un dossier
+ * déclaré mais suivi ne cache donc pas la .venv qu'il contient), ni hors de la copie.
  */
 export function dependancesDeLaCopie(wt, porte) {
   const present = (n) => existsSync(join(wt, n)) || isLien(join(wt, n));
   const declares = chemins(porte && typeof porte === 'object' ? porte.worktreeDeps : null, 'worktreeDeps', () => {}).filter((n) => present(n) && typeof parentDans(wt, n) === 'string');
-  const noms = [...new Set([...dossiersDeDependances(wt, true), ...declares])];
-  return noms.filter((n) => !noms.some((x) => n.startsWith(`${x}/`)) && !gitSpawnSync(['--literal-pathspecs', 'ls-files', '--', n], { cwd: wt, encoding: 'utf8' }).stdout);
+  const noms = [...new Set([...dossiersDeDependances(wt, true), ...declares])].filter((n) => !gitSpawnSync(['--literal-pathspecs', 'ls-files', '--', n], { cwd: wt, encoding: 'utf8' }).stdout);
+  return noms.filter((n) => !noms.some((x) => n.startsWith(`${x}/`)));
 }
 
 /**

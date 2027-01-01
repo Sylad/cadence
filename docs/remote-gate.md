@@ -168,7 +168,7 @@ found, and a correction session was opened for a red that had nothing to do with
 
 As on the host, the command starts from a folder without dependencies: the dependencies taken from the main tree (`node_modules`, `.venv`, `porte.worktreeDeps`, and
 a `run.links` link of these names) are set aside while it plays, in `.cadence-avant-install/`, which git ignores by itself: the command never writes in the main tree through them. Those it
-did not make again come back; if it fails, or if the run is killed meanwhile, all come back and what it had begun is removed. A tracked file it rewrites (`npm install`, `uv sync`) is put
+did not make again come back, and so does what a declared folder that holds dependencies (`services`, with a `.venv` inside) had and the command did not make again; if it fails, or if the run is killed meanwhile, all come back and what it had begun is removed. A tracked file it rewrites (`npm install`, `uv sync`) is put
 back to the commit the gate judges, and one line names it. It must therefore install from nothing (`npm ci`, `uv sync`, `python3 -m venv .venv && …`), not complete an existing install.
 It is bounded (30 minutes, the time limit of a gate command); Ctrl-C, or the run killed, stops it. And one line says how long it took:
 `porte du run : porte.gate.install (« npm ci ») jouée dans la copie : environnement préparé en 10,1 s`.

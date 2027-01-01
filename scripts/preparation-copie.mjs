@@ -4,9 +4,9 @@
 // Comme sur l'hôte, la commande part d'un dossier sans dépendances : celles reprises de l'arbre principal (node_modules, .venv, porte.worktreeDeps, liens de
 // run.links) sont mises de côté le temps qu'elle joue (liées en dur, en lien, ou scripts d'une venv qui visent l'arbre principal : une installation
 // par-dessus y écrirait). JavaScript sans dépendance ; sa déclaration est preparation-copie.d.mts.
-import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, posix } from 'node:path';
-import { dependancesDeLaCopie } from './copie-run.mjs';
+import { lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, posix } from 'node:path';
+import { dependancesDeLaCopie, dossiersDeDependances } from './copie-run.mjs';
 import { sansSecrets } from './ecarts-lockfile.mjs';
 import { lockfileFingerprint } from './empreinte-dependances.mjs';
 import { attendreLesGardes, GARDE, marqueGarde } from './environnement-porte.mjs';
@@ -33,6 +33,7 @@ function derniereCause(sortie) {
 }
 
 const present = (f) => { try { lstatSync(f); return true; } catch { return false; } };
+const dossier = (f) => { try { return lstatSync(f).isDirectory(); } catch { return false; } };
 const retirer = (f) => rmSync(f, { recursive: true, force: true });
 /** Les fichiers suivis de `racine` qui ne sont plus ceux de son commit. */
 const modifies = (racine) => gitSpawnSync(['diff', '--name-only', '-z', 'HEAD'], { cwd: racine, encoding: 'utf8' }).stdout.split('\0').filter(Boolean);
@@ -49,18 +50,28 @@ function mettreDeCote(racine, principal, porte) {
   const noms = dependancesDeLaCopie(racine, porte), avant = modifies(racine), cote = join(racine, COTE);
   mkdirSync(cote);
   writeFileSync(join(cote, '.gitignore'), '*\n');
-  writeFileSync(join(cote, 'liste.json'), JSON.stringify({ noms, modifies: avant }));
+  writeFileSync(join(cote, 'liste.json'), JSON.stringify({ noms, modifies: avant, declarees: porte?.worktreeDeps }));
   noms.forEach((n, i) => renameSync(join(racine, n), join(cote, String(i))));
   return (ok) => {
     if (!ok) return remettreDependances(racine);
     for (const [i, n] of noms.entries()) {
-      const neuf = join(racine, n), ancien = join(cote, String(i));
-      if (!present(neuf)) remettre(ancien, neuf); // la commande ne l'a pas refait
-      else if (n.endsWith('node_modules')) garderLiensVivants([ancien, join(principal, n)], neuf, principal); // L1239 : un lien file: que npm repose mort
+      const ancien = join(cote, String(i));
+      // un dossier déclaré qui contient des node_modules ou des .venv est un dossier du projet : refait en partie, le reste revient
+      rendreLeReste({ racine, principal, parPartie: !/(^|\/)(node_modules|\.venv)$/.test(n) && dossiersDeDependances(ancien).length > 0 }, ancien, n);
     }
     retirer(cote);
     return remettreSuivis(racine, avant);
   };
+}
+/** Après une installation réussie : ce qu'elle n'a pas refait revient, la dépendance entière ou, `parPartie`, ce qui manque au dossier ; un node_modules ou une
+ * venv refaits le sont en entier (un paquet retiré ne revient pas). */
+function rendreLeReste(o, ancien, nom) {
+  const neuf = join(o.racine, nom);
+  if (!present(neuf)) remettre(ancien, neuf);
+  else if (nom.endsWith('node_modules')) garderLiensVivants([ancien, join(o.principal, nom)], neuf, o.principal); // L1239 : un lien file: que npm repose mort
+  else if (o.parPartie && basename(nom) !== '.venv' && !present(join(neuf, 'pyvenv.cfg')) && dossier(ancien) && dossier(neuf)) {
+    for (const x of readdirSync(ancien)) rendreLeReste(o, join(ancien, x), posix.join(nom, x));
+  }
 }
 function remettre(ancien, nom) {
   retirer(nom);
@@ -80,7 +91,8 @@ export function remettreDependances(racine) {
   if (!liste) { retirer(cote); return []; }
   for (const [i, n] of liste.noms.entries()) if (present(join(cote, String(i)))) remettre(join(cote, String(i)), join(racine, n));
   const suivis = remettreSuivis(racine, liste.modifies);
-  for (const n of dependancesDeLaCopie(racine, cadenceYaml(racine)?.porte)) if (!liste.noms.includes(n)) retirer(join(racine, n));
+  // la déclaration notée à la mise de côté, pas celle du jour : changée entre-temps, une dépendance rendue passerait pour commencée par la commande
+  for (const n of dependancesDeLaCopie(racine, { worktreeDeps: liste.declarees })) if (!liste.noms.includes(n)) retirer(join(racine, n));
   retirer(cote);
   return suivis;
 }

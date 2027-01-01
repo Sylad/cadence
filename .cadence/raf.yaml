@@ -9310,6 +9310,13 @@ lots:
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "critères : 1. passé lead.arret, le garde laisse passer cadence --version, --help et cadence sans sous-commande ; 2. un vrai lancement reste refusé, aussi en deuxième position dans la même commande ; 3. le mot undefined ne sort plus du message ; 4. essai rejouant la commande du ticket #108, rouge avant. fichiers : src/gardes/arret-garde.ts, test/" }
+  - id: L1372
+    title: "Lot à part de l'arbitrage de L1294 (.cadence/decisions/cadence-L1294.txt) : la suite passe de 980 à 758 s, pas à la moitié ; ouvrir un lot de suite pour les fichiers 31 à 100, classés sans mutation (67 « protège », 3 « texte ou configuration », aucun doublon vu) ? Recommandation : oui, pour les"
+    status: todo
+    estimate: 0.3
+    created: 2027-01-01
+    notes:
+      - { date: 2027-01-01, text: "la suite passe de 980 à 758 s, pas à la moitié ; ouvrir un lot de suite pour les fichiers 31 à 100, classés sans mutation (67 « protège », 3 « texte ou configuration », aucun doublon vu) ? Recommandation : oui, pour les éprouver par mutation et accélérer les plus lents ; en attendre peu de retraits." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

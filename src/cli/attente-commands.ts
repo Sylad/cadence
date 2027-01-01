@@ -395,6 +395,8 @@ function refuseInternalOptions(command: string, c: EarlyCtx): void {
   for (const k of ['lot', 'precision'] as const) {
     if (c.values[k] !== undefined && !(command === 'demande' && c.rest[0] === 'new')) throw new RafError(`option inconnue : --${k} (seul raf demande new la lit) — raf ${command} ne la lit pas`);
   }
+  // --note n'appartient qu'à raf add : raf done L1 --note "x" l'ignorerait, et la note serait crue écrite.
+  if (c.values.note !== undefined && command !== 'add') throw new RafError(`option inconnue : --note (seul raf add la lit) — raf ${command} ne la lit pas ; une note : raf note <lot> "texte"`);
   if (c.values['sous-taches'] !== undefined && !(command === 'attente' && c.rest[0] === 'appliquer')) {
     throw new RafError('--sous-taches est réservé à raf attente appliquer : un cadence run de correction intégré y nomme les sous-tâches qu\'il clôt (L982)');
   }

@@ -271,13 +271,21 @@ order, one of them steps back.
 ## Defects outside the sheet: sub-lots (L1133)
 
 A review puts aside the major defects on a case that the lot's ready sheet does not write ([echanges-ia](echanges-ia.md#a-defect-outside-the-lots-sheet-hors_fiche-l1133)).
-When the engine notes that review, compliant or not, it first adds one lot per such defect: `raf add --under <lot>` (the parent lot for a
-sub-task), titled `Hors fiche de L12 (src/x.ts:42) : <scenario>`, then a `raf note` with the review, the proof and its output. A lot under
-another does not hold `raf done`, unlike a sub-task. All of it goes in the same plan commit as the review, and the line ends with
-`, hors fiche en sous-lot : L40, L41`. A lot with the same title already under the parent is not added twice.
-A refusal of `raf` (`plan.requirePlanned` with a parent lot that has no window) leaves the plan as it was: `SUITE alpha:L12 au lead : sous-lot hors fiche : raf add
-refusé : …` for a compliant review, `revue non notée au plan (…)` in the correction line for a non-compliant one. When the bench is due, the
-plan is not touched: the line gives the `raf add` commands to play. The second opinion's defects are filed the same way, under ids prefixed `avis2-`.
+When the engine notes that review, compliant or not, it first adds one lot per such case: `raf add --under <lot> --note=<proof>` (the parent lot
+for a sub-task), titled `Hors fiche de L12 (src/x.ts) : <scenario>`; the note holds the review, the full place, the proof and its output. A lot
+under another does not hold `raf done`, unlike a sub-task. All of it goes in the same plan commit as the review, and the line ends with
+`, hors fiche en sous-lot : L40, L41`. The title says whether two defects are the same case: same file (line numbers left out) and same scenario.
+An open or dropped lot with that title under the parent is not added twice; a proof it does not have yet is added to its notes. Once that lot is `done`,
+the case coming back opens a new one. The defects are read once, with the verdict: a review file rewritten during the targeted tests changes nothing.
+
+- The plan is held by a `cadence run`: the writes wait in the pending plan, proof included, and the line says
+  `, 1 sous-lot(s) hors fiche dans le plan en attente (raf attente)`.
+- `raf` refuses, the plan was modified meanwhile, the bench is due, the targeted tests are red, the integration was interrupted: whatever the outcome,
+  the line ends with ` ; hors fiche à mettre en sous-lot : raf add …`, the commands to paste in the repository, with the cause of a refusal. A refusal does
+  not hold back the review nor `raf done`.
+- `plan.requirePlanned` with a parent lot that has no window: the engine does not choose one. The command carries `--planned <today>..<today>`, to adjust.
+
+The second opinion's defects are filed the same way, under ids prefixed `avis2-`.
 
 ## A non-compliant review: the correction goes first (salon, L1104)
 

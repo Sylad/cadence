@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -439,6 +439,15 @@ describe('moteur : la revue jetable lit le JSON', () => {
     writeFileSync(join(b.depot, FICHE), 'sujet: {}\n');
     expect(await revoir(b.t(sha), b.env, T1, () => {})).toBe('conforme (revue JSON : D1 hors fiche, en sous-lot)');
     expect(readFileSync(b.vu, 'utf8')).toContain(`Fiche du lot : \`${FICHE}\``);
+  });
+
+  it('L1133 : fiche modifiée depuis « prête » par la branche relue : elle ne borne plus la revue', async () => {
+    const b = banc([revue({ defauts: [dehors('D1')] })]);
+    avecFiche(b);
+    appendFileSync(join(b.depot, FICHE), '\n# cas retiré par le run\n');
+    g(b.depot, 'add', '-A');
+    expect(await revoir(b.t(b.commit('y.txt')), b.env, T1, () => {})).toMatch(/^non conforme/);
+    expect(readFileSync(b.vu, 'utf8')).not.toContain('Fiche du lot');
   });
 
   it('L1133 : fiche jamais déclarée prête : non citée, le même défaut bloque', async () => {

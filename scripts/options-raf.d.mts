@@ -18,6 +18,7 @@ export declare const OPTIONS_RAF: {
   readonly after: { readonly type: 'string' };
   readonly uses: { readonly type: 'string' };
   readonly planned: { readonly type: 'string' };
+  readonly note: { readonly type: 'string' };
   readonly propose: { readonly type: 'boolean' };
   readonly apply: { readonly type: 'boolean' };
   readonly 'per-day': { readonly type: 'string' };

@@ -291,11 +291,11 @@ export async function revoir(travail: TravailRevue, env: NodeJS.ProcessEnv, now:
 
 /**
  * L1133 : les fiches du lot dans le worktree de la revue, donc au commit relu : celles que `cadence spec pret` a déclarées prêtes, comme au brief du run.
- * Un plan ou un dossier illisible ne donne pas de fiche : rien ne part alors en sous-lot, tout majeur bloque.
+ * Une fiche modifiée depuis (par la branche relue, peut-être) n'est plus prête : elle ne borne rien. Un plan ou un dossier illisible ne donne pas de fiche : rien ne part alors en sous-lot, tout majeur bloque.
  */
 function fichesDe(dir: string, lot: string): string[] {
   try {
-    return specsDuLot(dir, lot).map((s) => s.fiche);
+    return specsDuLot(dir, lot).filter((s) => s.prete).map((s) => s.fiche);
   } catch {
     return [];
   }

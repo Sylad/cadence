@@ -25,10 +25,11 @@ import { evalRefusal, filesOfCommits, readEvalEntries } from '../lot-evals.js';
 import { CODE_NON_JUGEE } from '../../scripts/eval-plugin.mjs';
 import { lotWork } from '../plan/audit.js';
 import { bancDu } from '../plan/banc-preuve.js';
+import type { Defaut } from '../../scripts/echanges-ia.mjs';
 import { conforme, nonConforme } from '../../scripts/revue-cle.mjs';
 import { reporterCommits } from './moteur-conflits.js';
 import { revueRefaite } from './moteur-revues.js';
-import { commandesSousLots, creerSousLots, ditSousLots } from './moteur-sous-lots.js';
+import { creerSousLots, horsFicheDe, resteSousLots } from './moteur-sous-lots.js';
 import { raisonDuMur, type Mur } from './moteur-quota.js';
 import { cleLot, ecrireEtat, journaliser, jourLocal, lireJournal, porteurIci, type EtatMoteur, type Lance } from './moteur-etat.js';
 import { GIT_MAX_BUFFER } from '../../scripts/git-tampon.mjs';
@@ -173,7 +174,10 @@ function nonConformesDuJour(home: string, l: Pick<Lance, 'projet' | 'lot'>, jour
 function reprendreIntegrations(p: SuiviIntegrations): void {
   for (const l of p.etat.lances.filter((x) => x.enIntegration)) {
     delete l.enIntegration;
-    if (!l.integration) noter(p, l, { suite: `intégration interrompue, main contient peut-être les commits de ${l.lot}` });
+    if (l.integration) continue;
+    const depot = l.depot ?? gitRoot(p.dirDe(l.projet)) ?? p.dirDe(l.projet);
+    const reste = l.revue?.sha ? resteSousLots({ depot, lot: l.lot, sha: l.revue.sha, horsFiche: horsFicheDe(l.revue.fichier), env: p.env }) : '';
+    noter(p, l, { suite: `intégration interrompue, main contient peut-être les commits de ${l.lot}${reste}` });
   }
 }
 
@@ -184,7 +188,7 @@ function integrer(p: SuiviIntegrations, l: Lance): void {
   delete l.attendEvals;
   ecrireEtat(p.home, p.etat);
   const verdict = conforme(l.revue!.verdict!) ? 'conforme' : 'non conforme';
-  const r = reporter({ depot, lot: l.lot, sha: l.revue!.sha!, fichier: l.revue!.fichier, env: p.env, cli: p.cli ?? cliPaquet, verdict, lance: l.a,
+  const r = reporterEtDire({ depot, lot: l.lot, sha: l.revue!.sha!, fichier: l.revue!.fichier, horsFiche: horsFicheDe(l.revue!.fichier), env: p.env, cli: p.cli ?? cliPaquet, verdict, lance: l.a,
     mur: () => {
       const mur = p.murCourant();
       return mur && raisonDuMur(mur, p.horloge());
@@ -268,6 +272,9 @@ interface Report {
   /** L1325 : la raison du mur de quota en vigueur à l'appel, null sans mur ; `evalsRetenues` : elle a retenu une éval de ce report. */
   mur: () => string | null;
   evalsRetenues?: boolean;
+  /** L1133 : les défauts hors fiche de la revue, lus avec le verdict ; `refusSousLot` : pourquoi raf n'a pas pris l'un d'eux. */
+  horsFiche: Defaut[];
+  refusSousLot?: string;
 }
 /** `refaire` (non conforme) : le code n'est pas sur la branche courante, la correction refait le lot depuis elle. */
 type Issue = { sha: string; dit: string; refaire?: boolean } | { suite: string; sha?: string };
@@ -293,6 +300,14 @@ function closAuPlan(plan: Plan, r: Report): string | null {
   if (runOfPastPass(lot, r.lance)) return `${r.lot} : passage déjà clos au plan : rien reporté`;
   r.clos = lot && isRecurring(lot) && !r.lot.includes('/') ? 'passage clos au plan' : 'plan à done';
   return null;
+}
+
+/** `reporter`, puis, quelle que soit l'issue, les défauts hors fiche qui ne sont pas au plan (L1133). Un lot qui attend est repris en entier. */
+function reporterEtDire(r: Report): Issue | { attendEvals: true } {
+  const i = reporter(r);
+  if ('attendEvals' in i) return i;
+  const reste = resteSousLots(r);
+  return 'suite' in i ? { ...i, suite: `${i.suite}${reste}` } : { ...i, dit: `${i.dit}${reste}` };
 }
 
 /**
@@ -390,23 +405,13 @@ function noterRevue(r: Report, verdict: string): string {
   const modifie = planModifie(r);
   if (modifie) return `revue non notée au plan (${modifie})`;
   const g = gardePlan(r);
-  const sous = sousLots(r);
-  if ('refus' in sous) return `revue non notée au plan (${g.remettre(sous.refus)})`;
+  const sous = creerSousLots(r);
   const rv = r.cli('raf', ['review', r.lot.split('/')[0]!, verdict], r.depot, r.env);
   if (rv.code !== 0) return `revue non notée au plan (${g.remettre(`raf review refusé : ${derniere(rv.sortie)}`)})`;
   const commande = commandeDuPlan(rv.sortie);
   const refus = commande ? jouer(r, 'sh', ['-c', commande]) : null;
   if (refus) return `revue non notée au plan (${g.remettre(`commit du plan refusé : ${refus}`)})`;
-  return `${commande ? `revue notée au plan, commitée ${court(tryGit(r.depot, ['rev-parse', 'HEAD'])!)}` : 'revue notée au plan sans commit'}${sous.dit}`;
-}
-
-/** L1133 : les sous-lots de la revue créés au plan, ou le refus de raf (l'appelant remet le plan d'avant). */
-function sousLots(r: Report): { dit: string } | { refus: string } {
-  try {
-    return { dit: ditSousLots(creerSousLots(r)) };
-  } catch (e) {
-    return { refus: `sous-lot hors fiche : ${(e as Error).message}` };
-  }
+  return `${commande ? `revue notée au plan, commitée ${court(tryGit(r.depot, ['rev-parse', 'HEAD'])!)}` : 'revue notée au plan sans commit'}${sous}`;
 }
 
 /**
@@ -504,13 +509,11 @@ function apresReport(r: Report, branche: string, base: string, tete: string): st
   const banc = bancALaTete(r);
   if (banc) {
     const id = lot.split('/')[0]!;
-    const ajouts = commandesSousLots(r).map((c) => `puis ${c} ; `).join('');
-    return { sha: tete, banc: `${court(tete)}, ${t.dit}, plan non touché ; ${banc} ; ${ajouts}puis raf review ${id} "${verdict}" et raf done ${id}` };
+    return { sha: tete, banc: `${court(tete)}, ${t.dit}, plan non touché ; ${banc} ; puis raf review ${id} "${verdict}" et raf done ${id}` };
   }
   // le contenu exact du plan avant raf, remis tel quel au moindre échec
   const { remettre } = gardePlan(r);
-  const sous = sousLots(r);
-  if ('refus' in sous) return remettre(sous.refus);
+  const sous = creerSousLots(r);
   const rv = cli('raf', ['review', lot.split('/')[0]!, verdict], depot, env);
   if (rv.code !== 0) return remettre(`raf review refusé (${derniere(rv.sortie)})`);
   const done = cli('raf', ['done', lot], depot, env);
@@ -521,7 +524,7 @@ function apresReport(r: Report, branche: string, base: string, tete: string): st
   const refus = commande ? jouer(r, 'sh', ['-c', commande]) : null;
   if (refus) return remettre(`commit du plan refusé (${refus})`);
   const fin = tryGit(depot, ['rev-parse', 'HEAD'])!;
-  return { sha: fin, dit: `${court(tete)}, ${t.dit}, ${r.clos ?? 'plan à done'} ${commande ? `commité ${court(fin)}` : 'sans commit'}${sous.dit}` };
+  return { sha: fin, dit: `${court(tete)}, ${t.dit}, ${r.clos ?? 'plan à done'} ${commande ? `commité ${court(fin)}` : 'sans commit'}${sous}` };
 }
 
 /**

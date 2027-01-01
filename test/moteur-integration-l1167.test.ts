@@ -10,6 +10,7 @@ import { fichierRevue, revueRefaite, verrouDe, type LancerRevue } from '../src/l
 import { rendu, type Cli } from '../src/lead/moteur-integration.js';
 import { blocSousLots } from '../scripts/echanges-ia.mjs';
 import { releaseLock, takeLock } from '../src/porte/lock.js';
+import { processStart } from '../src/proc.js';
 import { GEL_TTL_MS, poserGel } from '../src/repo/gel-release.js';
 import { sharedStateDir } from '../src/session/state.js';
 import { writeRun } from './creneaux-libres-commun-l598.js';
@@ -381,8 +382,15 @@ describe('L1133 — défauts hors fiche mis en sous-lots par le moteur', () => {
   /** Le bloc des sous-lots ajouté au fichier de la revue rendue, comme moteur-revues.ts l'écrit. */
   const horsFiche = (depot: string, defauts: ReturnType<typeof cas>[], lot = 'L1'): void => appendFileSync(fichierRevue(depot, lot), `\n${blocSousLots(defauts)}`);
   const sousLots = (depot: string) => Plan.load(join(depot, '.cadence/raf.yaml')).lots().filter((l) => l.parent === 'L1');
+  const note1 = (depot: string): string => sousLots(depot)[0]!.notes.map((n) => n.text).join('\n');
+  /** Les commandes `raf` que la ligne donne après « hors fiche à mettre en sous-lot », jouées telles quelles dans le dépôt. */
+  const jouerReste = (depot: string, ligne: string): void => {
+    const commandes = / ; hors fiche à mettre en sous-lot.*? : (raf (?:add|note) .*)$/.exec(ligne)![1]!;
+    const raf = `raf() { ${process.execPath} ${join(testPackage(), 'bin', 'raf.js')} "$@"; }`;
+    execFileSync('bash', ['-c', `set -e\n${raf}\n${commandes}`], { cwd: depot, env: env(), stdio: 'ignore' });
+  };
   const MINUIT = "minuit passe pendant que la page est ouverte : l'heure ne change plus";
-  const TITRE = `Hors fiche de L1 (src/salle/salle.ts:12) : ${MINUIT}`;
+  const TITRE = `Hors fiche de L1 (src/salle/salle.ts) : ${MINUIT}`;
 
   it('conforme : sous-lot ajouté avec sa preuve, lot à done, un seul commit du plan, « INTÉGRÉ » le nomme', async () => {
     const { p, depot } = await parent();
@@ -390,7 +398,7 @@ describe('L1133 — défauts hors fiche mis en sous-lots par le moteur', () => {
     horsFiche(depot, [cas('D1', MINUIT), cas('D2', `${MINUIT} (fuseau UTC)`)]);
     const l = passe(p), crees = sousLots(depot);
     expect(crees.map((x) => [x.title, x.status])).toEqual([[TITRE, 'todo'], [`${TITRE} (fuseau UTC)`, 'todo']]);
-    expect(crees[0]!.notes.map((n) => n.text).join()).toContain("preuve : node bin/cadence.js salle ; sortie : l'heure reste à 23 h 59");
+    expect(crees[0]!.notes.map((n) => n.text).join()).toContain("hors de sa fiche, src/salle/salle.ts:12 ; preuve : node bin/cadence.js salle ; sortie : l'heure reste à 23 h 59");
     expect(l.find((x) => x.startsWith('INTÉGRÉ')), l.join('\n')).toMatch(new RegExp(`, hors fiche en sous-lot : ${crees[0]!.id}, ${crees[1]!.id}$`));
     expect(statut(depot)).toBe('done');
     expect(g(depot, 'log', '--format=%s', '-3')).toMatch(/^plan: L1 terminé\nfeat\(L1\): x\ninit$/);
@@ -412,35 +420,127 @@ describe('L1133 — défauts hors fiche mis en sous-lots par le moteur', () => {
     expect(sousLots(depot)).toHaveLength(1);
   });
 
-  it('raf refuse le sous-lot (plan.requirePlanned, lot sans fenêtre) : sa vraie cause est dite, le plan et main restent ceux d\'avant', async () => {
+  it.each(['conforme', 'non conforme'])('raf refuse le sous-lot (plan.requirePlanned, lot sans fenêtre), revue %s : la revue est notée, la ligne dit la cause et la commande', async (verdict) => {
     const { p, depot } = await parent();
     const sha = brancheDuRun(depot, 'x.test.ts', 'vert\n');
     appendFileSync(join(depot, 'cadence.yaml'), 'plan:\n  requirePlanned: true\n');
     g(depot, 'commit', '-qam', 'chore: fenêtres exigées');
-    const avant = g(depot, 'rev-parse', 'HEAD'), plan = readFileSync(join(depot, '.cadence/raf.yaml'), 'utf8');
-    revueRendue(depot, sha, 'conforme');
+    revueRendue(depot, sha, verdict);
     horsFiche(depot, [cas('D1', MINUIT)]);
-    const suite = passe(p).find((x) => x.startsWith('SUITE'));
-    expect(suite).toContain('sous-lot hors fiche : raf add refusé : ');
-    expect(suite).toContain('plan.requirePlanned : une fenêtre prévue est exigée');
-    expect(readFileSync(join(depot, '.cadence/raf.yaml'), 'utf8')).toBe(plan);
-    expect(g(depot, 'rev-parse', 'HEAD')).toBe(avant);
+    const ligne = passe(p).find((x) => x.includes('hors fiche'))!;
+    expect(ligne).toContain('hors fiche à mettre en sous-lot, plan.requirePlanned : une fenêtre prévue est exigée');
+    expect(ligne).toContain('(fenêtre --planned à ajuster)');
+    expect(readFileSync(join(depot, '.cadence/raf.yaml'), 'utf8')).toMatch(/review:[^\n]*(\n\s+[^\n]*)*revue auto/);
+    expect(statut(depot) === 'done').toBe(verdict === 'conforme');
+    expect(sousLots(depot)).toEqual([]);
+    jouerReste(depot, ligne);
+    expect(sousLots(depot).map((x) => x.title)).toEqual([TITRE]);
+    expect(note1(depot)).toContain('preuve : node bin/cadence.js salle');
   });
 
-  it('banc dû : le plan n\'est pas touché, la ligne donne la commande du sous-lot, qui se joue telle quelle', async () => {
+  it('banc dû : le plan n\'est pas touché, la ligne donne la commande du sous-lot avec sa preuve, qui se joue telle quelle', async () => {
     const { p, depot } = await parent();
     const plan = Plan.load(join(depot, '.cadence/raf.yaml'));
     plan.setTitle('L1', 'alpha un, vérifié sur le banc', '2026-12-12');
     plan.save();
     g(depot, 'commit', '-qam', 'plan: L1 titre');
     revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme');
+    const scenario = "-x `date` $HOME l'heure ; \"fin\" !! \\n";
+    horsFiche(depot, [cas('D1', scenario)]);
+    const ligne = passe(p).find((x) => x.startsWith('SUITE'))!;
+    expect(ligne).toContain('banc dû');
+    expect(sousLots(depot)).toEqual([]);
+    jouerReste(depot, ligne);
+    expect(sousLots(depot).map((x) => x.title)).toEqual([TITRE.replace(MINUIT, scenario)]);
+    expect(note1(depot)).toContain("preuve : node bin/cadence.js salle ; sortie : l'heure reste à 23 h 59");
+  });
+
+  it.each([['conforme', 'SUITE'], ['non conforme', 'hors fiche']])('plan modifié pendant les tests, revue %s : la ligne donne les sous-lots qui restent à créer', async (verdict, mot) => {
+    const { p, depot } = await parent();
+    revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), verdict);
+    horsFiche(depot, [cas('D1', MINUIT)]);
+    const ligne = passe(p, { cli: cliAvec(() => appendFileSync(join(depot, '.cadence/raf.yaml'), '# note du lead\n')) }).find((x) => x.includes(mot))!;
+    expect(ligne).toContain('modifié pendant l\'intégration');
+    jouerReste(depot, ligne);
+    expect(sousLots(depot).map((x) => x.title)).toEqual([TITRE]);
+  });
+
+  it('tests ciblés rouges après une revue conforme : SUITE donne aussi les sous-lots', async () => {
+    const { p, depot } = await parent();
+    revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'ROUGE\n'), 'conforme');
     horsFiche(depot, [cas('D1', MINUIT)]);
     const ligne = passe(p).find((x) => x.startsWith('SUITE'))!;
-    expect(sousLots(depot)).toEqual([]);
-    const commande = /puis (raf add .*?) ; puis raf review/.exec(ligne)![1]!;
-    const raf = `raf() { ${process.execPath} ${join(testPackage(), 'bin', 'raf.js')} "$@"; }`;
-    execFileSync('bash', ['-c', `${raf}\n${commande}`], { cwd: depot, env: env(), stdio: 'ignore' });
+    expect(ligne).toContain('tests ciblés rouges');
+    jouerReste(depot, ligne);
+    expect(note1(depot)).toContain('preuve : node bin/cadence.js salle');
+  });
+
+  it('intégration interrompue (passage mort) : la ligne donne les sous-lots, rien n\'est au plan', async () => {
+    const { p, depot } = await parent();
+    revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme');
+    horsFiche(depot, [cas('D1', MINUIT)]);
+    const e = lireEtat(home);
+    e.lances[0]!.enIntegration = { pid: 999999 };
+    ecrireEtat(home, e);
+    const ligne = passe(p).find((x) => x.includes('intégration interrompue'))!;
+    jouerReste(depot, ligne);
     expect(sousLots(depot).map((x) => x.title)).toEqual([TITRE]);
+  });
+
+  it('fichier de revue réécrit pendant les tests ciblés : les sous-lots du verdict intégré sont créés', async () => {
+    const { p, depot } = await parent();
+    revueRendue(depot, brancheDuRun(depot, 'x.test.ts', 'vert\n'), 'conforme');
+    horsFiche(depot, [cas('D1', MINUIT)]);
+    passe(p, { cli: cliAvec(() => writeFileSync(fichierRevue(depot, 'L1'), '# revue en cours\n')) });
+    expect(sousLots(depot).map((x) => x.title)).toEqual([TITRE]);
+  });
+
+  it('plan tenu par un run : le sous-lot attend avec sa preuve, le lot reste intégré ; appliquée, l\'attente le crée une seule fois', async () => {
+    const { p, depot } = await parent();
+    const sha = brancheDuRun(depot, 'x.test.ts', 'vert\n'), wt = join(tempDir(), 'autre');
+    g(depot, 'worktree', 'add', '-q', '-b', 'cadence/run-r-beta', wt);
+    appendFileSync(join(wt, '.cadence/raf.yaml'), '# run\n');
+    g(wt, 'commit', '-qam', 'plan: run');
+    const tenu = join(depot, '.git/cadence/tenu', `run-${process.pid}.json`);
+    mkdirSync(join(tenu, '..'), { recursive: true });
+    writeFileSync(tenu, JSON.stringify({ pid: process.pid, start: processStart(process.pid), kind: 'run', label: 'cadence run 1', branch: 'main', since: '2026-12-12T09:30:00Z', worktree: wt }));
+    revueRendue(depot, sha, 'conforme');
+    horsFiche(depot, [cas('D1', MINUIT)]);
+    const ligne = passe(p).find((x) => x.startsWith('INTÉGRÉ'))!;
+    expect(ligne).toMatch(/, 1 sous-lot\(s\) hors fiche dans le plan en attente \(raf attente\)$/);
+    expect(existsSync(join(depot, 'x.test.ts'))).toBe(true);
+    // la même revue rejouée avant l'application n'en met pas un second en attente
+    revueRendue(depot, sha, 'conforme');
+    horsFiche(depot, [cas('D1', MINUIT)]);
+    expect(passe(p).join('\n')).not.toContain('à mettre en sous-lot');
+    rmSync(tenu);
+    cli('raf', ['attente', 'appliquer'], depot, env());
+    expect(sousLots(depot).map((x) => x.title)).toEqual([TITRE]);
+    expect(note1(depot)).toContain('preuve : node bin/cadence.js salle');
+  });
+
+  it('même cas, autre ligne ou autre preuve : un seul sous-lot, chaque preuve en note ; clos, le cas qui revient en ouvre un neuf', async () => {
+    const { p, depot } = await parent();
+    const sha = brancheDuRun(depot, 'x.test.ts', 'vert\n');
+    revueRendue(depot, sha, 'non conforme');
+    horsFiche(depot, [cas('D1', MINUIT), cas('D2', MINUIT, { preuve: 'node bin/cadence.js salle --json' })]);
+    passe(p);
+    expect(sousLots(depot)).toHaveLength(1);
+    expect(note1(depot)).toContain('preuve : node bin/cadence.js salle ;');
+    expect(note1(depot)).toContain('preuve : node bin/cadence.js salle --json ;');
+    revueRendue(depot, sha, 'non conforme');
+    horsFiche(depot, [cas('D1', MINUIT, { ou: 'src/salle/salle.ts:14-16', preuve: 'curl -s localhost:4173' })]);
+    passe(p);
+    expect(sousLots(depot)).toHaveLength(1);
+    expect(note1(depot)).toContain('src/salle/salle.ts:14-16 ; preuve : curl -s localhost:4173 ;');
+    const plan = Plan.load(join(depot, '.cadence/raf.yaml'));
+    plan.setStatus(sousLots(depot)[0]!.id, 'done', '2026-12-12');
+    plan.save();
+    g(depot, 'commit', '-qam', 'plan: sous-lot clos');
+    revueRendue(depot, sha, 'conforme');
+    horsFiche(depot, [cas('D1', MINUIT)]);
+    passe(p);
+    expect(sousLots(depot).map((x) => x.status)).toEqual(['done', 'todo']);
   });
 
   it('revue d\'une sous-tâche (L1/t1) : le sous-lot va sous le lot', async () => {

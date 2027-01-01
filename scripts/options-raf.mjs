@@ -21,6 +21,8 @@ export const OPTIONS_RAF = Object.freeze({
     after: { type: 'string' },
     uses: { type: 'string' },
     planned: { type: 'string' },
+    // raf add --note "texte" (L1133) : la première note du lot, écrite avec lui ; refusée ailleurs (attente-commands.ts).
+    note: { type: 'string' },
     propose: { type: 'boolean' },
     apply: { type: 'boolean' },
     'per-day': { type: 'string' },

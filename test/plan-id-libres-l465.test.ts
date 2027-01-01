@@ -134,6 +134,19 @@ describe('R4 — sous-lot à plat : parent: hors préfixe', () => {
     expect(lots.find((l) => l.id === 'AB-1.2')).toMatchObject({ parent: 'AB-1', created: '2026-11-02' });
     expect(lots.find((l) => l.id === 'AB-1')?.parent).toBeUndefined();
   });
+  it('raf add --note : la note est écrite avec le lot ou la sous-tâche ; vide, ou sur une autre commande, refusée sans rien écrire (L1133)', () => {
+    const dir = project();
+    cadence(dir, 'add', 'Père', '--id', 'AB-1');
+    cadence(dir, 'add', 'Fils', '--id', 'AB-2', '--under', 'AB-1', '--note=-x ; preuve : node bin/cadence.js salle');
+    cadence(dir, 'add', 'tâche', '--parent', 'AB-1', '--note', 'vue au banc');
+    const notes = (id: string) => planOf(dir).lots().find((l) => l.id === id)!.notes.map((n) => [n.date, n.text]);
+    expect(notes('AB-2')).toEqual([['2026-11-02', '-x ; preuve : node bin/cadence.js salle']]);
+    expect(notes('AB-1')).toEqual([['2026-11-02', '[AB-1/t1] vue au banc']]);
+    const before = plan(dir);
+    expect(cadence(dir, 'add', 'x', '--id', 'AB-3', '--note', ' ').err).toMatch(/--note vide/);
+    expect(cadence(dir, 'done', 'AB-2', '--note', 'fini').err).toMatch(/option inconnue : --note \(seul raf add la lit\)/);
+    expect(plan(dir)).toBe(before);
+  });
   it('R4 — parent inconnu, parent = soi-même, --under sur une sous-tâche : refusés, plan inchangé', () => {
     const dir = project();
     cadence(dir, 'add', 'Père', '--id', 'AB-1');

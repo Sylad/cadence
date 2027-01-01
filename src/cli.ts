@@ -51,7 +51,7 @@ const HELP = `cadence — une méthode de travail qui vit dans le dépôt ; raf 
 Une seule aide : « raf --help », « cadence --help » et « cadence help » impriment ce texte. « cadence raf … » est « raf … ».
 
   raf init [--project nom] [--prefix L] [--no-hook]   le plan seul ; cadence init y ajoute les mécanismes génériques (L922)
-  raf add "titre" [--estimate j] [--quickwin] [--visible [--screen page|component|journey]] [--spec] [--maquette] [--local] [--public "titre public"] [--every jours] [--after L2,L4] [--uses banc,passerelle] [--planned AAAA-MM-JJ..AAAA-MM-JJ] [--set champ=valeur]… [--parent L3] [--id AB-1.2 [--under AB-1]]
+  raf add "titre" [--estimate j] [--quickwin] [--visible [--screen page|component|journey]] [--spec] [--maquette] [--local] [--public "titre public"] [--every jours] [--after L2,L4] [--uses banc,passerelle] [--planned AAAA-MM-JJ..AAAA-MM-JJ] [--set champ=valeur]… [--note "texte"] [--parent L3] [--id AB-1.2 [--under AB-1]]
   raf estimate <id> <jours>   remplace l'estimation d'un lot existant (archivé compris) ; --id pose un identifiant libre conforme à plan.idPattern (cadence.yaml), --under en fait un sous-lot à plat (parent: AB-1, hors préfixe), --parent une sous-tâche ; --visible réclame --public quand un autre lot visible a un titre public
   raf public <id> "titre public" | --clear   titre du lot dans le langage du public (pages Nouveautés et Plan)
   raf apres <id> <lot|AAAA-MM-JJ> | <id> --clear   pose, remplace ou retire apres: (L1018) : le lot n'est tirable qu'une fois l'événement passé (lot clos, date atteinte), puis il passe en tête des tirables (raf now, lead tour, lead release, cadence suivant), comme un lot qu'une note dit « validé par » l'humain ; lead tour signale en ⚠ celui qui attend plus d'un jour

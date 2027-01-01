@@ -219,7 +219,7 @@ at most. A `⚠` is printed when the median of the current window exceeds it, an
 ```
 Revues : passes par lot visible
 ⚠ passes de revue par lot visible : médiane 3 sur 1 lot(s) (précédente n/d ; cible 2 au plus)
-  au-delà de la cible : cadence:L1011, 3 passes
+  au-delà de la cible : alpha:L12, 3 passes
 ```
 
 - A pass is a decided verdict (`conforme` or `non conforme`) of the plan: `review` and the earlier ones in `prior_reviews` (L1140). An undecided

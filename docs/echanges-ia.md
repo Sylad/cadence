@@ -71,7 +71,8 @@ it and the review reads it first. A major defect on a case that neither the shee
 The engine makes one lot per entry when it notes the review ([moteur](moteur.md#defects-outside-the-sheet-sub-lots-l1133)). The field has no
 effect, and the defect still blocks, in these cases; the review file says which one (`hors_fiche sans effet : D2 (…)`):
 
-- the lot has no ready sheet at the reviewed commit: nothing says what is outside;
+- the lot has no ready sheet at the reviewed commit, or the sheet changed since it was declared ready (by the reviewed branch itself, for instance):
+  nothing says what is outside;
 - the id is one of the major defects of the previous review: the correction was already asked for it;
 - the value is not the boolean `true` (read as absent, not listed).
 

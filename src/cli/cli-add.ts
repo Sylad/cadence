@@ -24,6 +24,7 @@ interface AddValues {
   uses?: string;
   planned?: string;
   set?: string[];
+  note?: string;
 }
 
 /** `raf add --parent <lot>` : une sous-tâche, qui ne porte aucune des options d'un lot. */
@@ -49,15 +50,22 @@ function usesOf(option: string | undefined, title: string, declared: Resources):
   return all.length ? all : undefined;
 }
 
+/** Ce que `raf add` sait du projet : la limite des titres publics, les ressources déclarées ; `sansTitre` reçoit le refus d'un lot visible sans titre public. */
+interface AddEnv { refuseLongTitle: (text: string) => void; declared: Resources; sansTitre: (refus: string) => void }
+
 /**
- * Ajoute un lot (ou, avec `--parent`, une sous-tâche) et rend son identifiant ; le plan n'est pas encore écrit. Un lot
- * reçoit aussi, après ses `--uses`, les ressources à chemins de `declared` que son titre cite. `sansTitre` reçoit le refus d'un lot visible sans titre public.
+ * Ajoute un lot (ou, avec `--parent`, une sous-tâche), sa première note (`--note`) avec lui, et rend son identifiant ; le plan n'est pas encore écrit.
  */
-export function addLot(
-  plan: Plan, values: AddValues, title: string, today: Day,
-  env: { refuseLongTitle: (text: string) => void; declared: Resources; sansTitre: (refus: string) => void },
-): string {
-  if (values.parent) return addSubTask(plan, values.parent, values, title);
+export function addLot(plan: Plan, values: AddValues, title: string, today: Day, env: AddEnv): string {
+  const note = values.note?.trim();
+  if (note === '') throw new RafError('--note vide : raf add "titre" --note "texte"');
+  const id = values.parent ? addSubTask(plan, values.parent, values, title) : newLot(plan, values, title, today, env);
+  if (note) plan.note(id, note, today);
+  return id;
+}
+
+/** Un lot, qui reçoit aussi, après ses `--uses`, les ressources à chemins de `declared` que son titre cite. */
+function newLot(plan: Plan, values: AddValues, title: string, today: Day, env: AddEnv): string {
   const estimate = values.estimate === undefined ? undefined : Number(values.estimate);
   if (estimate !== undefined && !(estimate > 0)) throw new RafError(`estimation invalide : ${values.estimate}`);
   const after = values.after ? values.after.split(',').map((s) => s.trim()).filter(Boolean) : undefined;

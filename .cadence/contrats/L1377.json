@@ -1,0 +1,668 @@
+{
+  "lot": "L1377",
+  "consigne": "Avant de finir, écris pour CHAQUE point son champ \"rendu\" dans .cadence/contrats/L1377.json, puis commite ce fichier :\n- fait : {\"fait\": true, \"preuve\": \"chemin/du/fichier:ligne\"} — un fichier commité qui le prouve (un test de préférence), la ligne est facultative ;\n- non fait : {\"fait\": false, \"raison\": \"pourquoi\"}.\nNe change ni \"demande\", ni \"n\", ni \"texte\", ni \"source\", ni \"ou\", ni \"citation\", ne retire aucun point. Un point sans rendu valable rend le run « contrat incomplet » : ni intégré, ni fini.",
+  "demande": "Lot L1377 : BUT : une porte de run n'est plus rouge faute de dépendances installées. CAUSE lue dans le code : porte.gate.install n'est joué que par la porte à distance (src/porte/remote-gate.ts), jamais dans la copie de travail d'un cadence run local (v2/src/run/run.ts, src/porte/worktree.ts). CRITÈRES : 1. quand porte.gate.install est déclaré, cadence run le joue dans sa copie une fois, avant la première porte (jamais pendant une vague d'édition de la session), avec un délai borné et sa durée dite sur une ligne ; 2. sans la clé, rien ne change ; 3. commande en échec : une ligne nette « environnement non préparé : <cause> », et la porte n'ouvre pas de passe de correction pour un rouge dont toutes les suites sortent en code 127 ; 4. même chose pour la porte rejouée après l'intégration et pour verify --gate local en copie jetable ; 5. test sur le cas vécu (UXW-58 : trois suites en 127, « outil introuvable, worktree non préparé »), rouge avant et vert après ; 6. docs/cadence-yaml et changelog.d à jour. Le plus petit changement ; réutiliser ce qui existe dans remote-gate. (lire en entier le lot au plan, ses notes et précisions comprises) Avant de rendre : (1) les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI), citée dans le test ; (1 bis) Capture de preuve d'un écran : la donnée de ce qui est montré doit se voir (une couche cochée est dessinée sur la carte, jamais une légende seule sur une carte vide) ; si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier ; (2) aucun état déduit d'un texte libre par motif : lire un champ fixe, sinon dire inconnu ; (3) relire l'état juste avant d'écrire ; (4) jouer la commande que chaque message conseille ; (5) s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas : finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> » ; (6) une preuve de durée tient en 3 tirages avant et 3 après, une seule version de node, sans charge fabriquée et en 15 min au plus au total : la machine est partagée, écris la charge à côté du chiffre ; un test déjà vert dont le code n'a pas changé ne se rejoue pas ; (7) la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture : la porte de fin la joue une fois, et te rend ses rouges ; pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent, et une suite entière seulement pour comprendre un rouge de la porte ; EXCEPTION : si la demande est de MESURER la porte ou la suite, c'est accordé d'avance, trois passages et 25 min au plus, jamais remis à un autre lot. Leçons de nos derniers refus, à contrôler une par une sur ton diff : (a) Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre ; (b) Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé et corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml) ; (c) Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant) et traiter tous les sites dans le même lot ; (d) Quand une valeur est lue avant d'agir (plan, tour, verdict, réglage), tester le cas où la source change entre la lecture et l'usage ; (e) Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée : il ne doit ni accuser une cause voisine ni se contredire ; (f) Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations et des formes voisines réelles, y compris en code en ligne ; (g) Pour chaque règle jugée par un test, nommer quand ce test tourne (porte, report du moteur, CI) et vérifier qu'il tourne avant l'arrivée sur main ; (h) Lister changelog.d/ au sha rendu et y trouver le fragment <lot>.md exigé par CLAUDE.md (L679) avant de rendre, même pour un lot qui ne touche que les tests ; (i) Simuler deux passages du même SHA, vert puis rouge, puis relancer seulement un job voisin du premier et vérifier que le rouge reste prioritaire ; (j) Avant d'écrire « seul endroit » dans la carte, chercher par grep le littéral du chemin dans scripts/, src/ et v2/, et nommer chaque autre copie. Puis, une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose) avec la demande du lot et le diff à lire lui-même, sans ton résumé ; il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un) et rend chaque défaut avec une commande qui le montre. Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand, avec un test vu rouge puis vert (en correction de revue, les mineurs anciens restent laissés) ; une seule relecture. Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) ».",
+  "points": [
+    {
+      "n": 1,
+      "texte": "Une porte de run n'est plus rouge faute de dépendances installées.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une porte de run n'est plus rouge faute de dépendances installées",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 2,
+      "texte": "Quand porte.gate.install est déclaré, cadence run joue cette commande dans sa copie de travail locale.",
+      "source": "demande",
+      "ou": "",
+      "citation": "quand porte.gate.install est déclaré, cadence run le joue dans sa copie",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 3,
+      "texte": "L'installation n'est jouée qu'une seule fois par run.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une fois",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 4,
+      "texte": "L'installation est jouée avant la première porte.",
+      "source": "demande",
+      "ou": "",
+      "citation": "avant la première porte",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 5,
+      "texte": "L'installation n'est jamais jouée pendant une vague d'édition de la session.",
+      "source": "demande",
+      "ou": "",
+      "citation": "jamais pendant une vague d'édition de la session",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 6,
+      "texte": "L'installation est soumise à un délai borné.",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec un délai borné",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 7,
+      "texte": "La durée de l'installation est dite sur une ligne.",
+      "source": "demande",
+      "ou": "",
+      "citation": "sa durée dite sur une ligne",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 8,
+      "texte": "Sans la clé porte.gate.install, le comportement reste inchangé.",
+      "source": "demande",
+      "ou": "",
+      "citation": "sans la clé, rien ne change",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 9,
+      "texte": "Si la commande d'installation échoue, une ligne nette « environnement non préparé : <cause> » est affichée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "commande en échec : une ligne nette « environnement non préparé : <cause> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 10,
+      "texte": "La porte n'ouvre pas de passe de correction pour un rouge dont toutes les suites sortent en code 127.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la porte n'ouvre pas de passe de correction pour un rouge dont toutes les suites sortent en code 127",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 11,
+      "texte": "Le même comportement s'applique à la porte rejouée après l'intégration.",
+      "source": "demande",
+      "ou": "",
+      "citation": "même chose pour la porte rejouée après l'intégration",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 12,
+      "texte": "Le même comportement s'applique à verify --gate local en copie jetable.",
+      "source": "demande",
+      "ou": "",
+      "citation": "pour verify --gate local en copie jetable",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 13,
+      "texte": "Un test couvre le cas vécu UXW-58 : trois suites en 127, « outil introuvable, worktree non préparé ».",
+      "source": "demande",
+      "ou": "",
+      "citation": "test sur le cas vécu (UXW-58 : trois suites en 127, « outil introuvable, worktree non préparé »)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 14,
+      "texte": "Le test du cas vécu est rouge avant le changement et vert après.",
+      "source": "demande",
+      "ou": "",
+      "citation": "rouge avant et vert après",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 15,
+      "texte": "La documentation docs/cadence-yaml est mise à jour.",
+      "source": "demande",
+      "ou": "",
+      "citation": "docs/cadence-yaml et changelog.d à jour",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 16,
+      "texte": "changelog.d est mis à jour.",
+      "source": "demande",
+      "ou": "",
+      "citation": "changelog.d à jour",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 17,
+      "texte": "Le changement livré est le plus petit possible.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Le plus petit changement",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 18,
+      "texte": "Ce qui existe déjà dans remote-gate est réutilisé.",
+      "source": "demande",
+      "ou": "",
+      "citation": "réutiliser ce qui existe dans remote-gate",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 19,
+      "texte": "Le lot au plan est lu en entier, notes et précisions comprises.",
+      "source": "demande",
+      "ou": "",
+      "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 20,
+      "texte": "Les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI).",
+      "source": "demande",
+      "ou": "",
+      "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 21,
+      "texte": "La source réelle des données de test est citée dans le test.",
+      "source": "demande",
+      "ou": "",
+      "citation": "citée dans le test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 22,
+      "texte": "Sur une capture de preuve d'un écran, la donnée de ce qui est montré est visible, jamais une légende seule sur une carte vide.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la donnée de ce qui est montré doit se voir",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 23,
+      "texte": "Si la sonde ne sert pas la donnée à montrer dans la capture, cette donnée est servie depuis un vrai fichier.",
+      "source": "demande",
+      "ou": "",
+      "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 24,
+      "texte": "Aucun état n'est déduit d'un texte libre par motif.",
+      "source": "demande",
+      "ou": "",
+      "citation": "aucun état déduit d'un texte libre par motif",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 25,
+      "texte": "L'état est lu dans un champ fixe, et à défaut il est dit inconnu.",
+      "source": "demande",
+      "ou": "",
+      "citation": "lire un champ fixe, sinon dire inconnu",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 26,
+      "texte": "L'état est relu juste avant d'écrire.",
+      "source": "demande",
+      "ou": "",
+      "citation": "relire l'état juste avant d'écrire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 27,
+      "texte": "La commande conseillée par chaque message est effectivement jouée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "jouer la commande que chaque message conseille",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 28,
+      "texte": "Une décision manquante du lead (plafond, choix non écrit, accord) n'est pas contournée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 29,
+      "texte": "S'il manque une décision du lead, le message du dernier commit finit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> ».",
+      "source": "demande",
+      "ou": "",
+      "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 30,
+      "texte": "Une preuve de durée tient en 3 tirages avant et 3 tirages après.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 31,
+      "texte": "Une preuve de durée est faite avec une seule version de node.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une seule version de node",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 32,
+      "texte": "Une preuve de durée est faite sans charge fabriquée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "sans charge fabriquée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 33,
+      "texte": "Une preuve de durée prend 15 min au plus au total.",
+      "source": "demande",
+      "ou": "",
+      "citation": "en 15 min au plus au total",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 34,
+      "texte": "La charge de la machine est écrite à côté du chiffre de durée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "écris la charge à côté du chiffre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 35,
+      "texte": "Un test déjà vert dont le code n'a pas changé n'est pas rejoué.",
+      "source": "demande",
+      "ou": "",
+      "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 36,
+      "texte": "La suite entière du projet n'est pas jouée dans la session.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 37,
+      "texte": "La suite entière du projet n'est pas jouée non plus par la relecture.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ni par la relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 38,
+      "texte": "Pendant le lot, seuls sont joués les tests des fichiers touchés et de ceux qui les importent.",
+      "source": "demande",
+      "ou": "",
+      "citation": "seulement les tests des fichiers touchés et de ceux qui les importent",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 39,
+      "texte": "Une suite entière n'est jouée que pour comprendre un rouge de la porte.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une suite entière seulement pour comprendre un rouge de la porte",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 40,
+      "texte": "Si la demande est de mesurer la porte ou la suite, la mesure est limitée à trois passages et 25 min au plus.",
+      "source": "demande",
+      "ou": "",
+      "citation": "si la demande est de MESURER la porte ou la suite, c'est accordé d'avance, trois passages et 25 min au plus",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 41,
+      "texte": "Une mesure demandée de la porte ou de la suite n'est jamais remise à un autre lot.",
+      "source": "demande",
+      "ou": "",
+      "citation": "jamais remis à un autre lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 42,
+      "texte": "Les leçons des derniers refus sont contrôlées une par une sur le diff.",
+      "source": "demande",
+      "ou": "",
+      "citation": "à contrôler une par une sur ton diff",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 43,
+      "texte": "Le code est essayé sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 44,
+      "texte": "Chaque doc, carte.md et aide CLI décrivant le comportement changé est relue avant de rendre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 45,
+      "texte": "Toute phrase de documentation devenue fausse est corrigée avant de rendre, selon la règle docs.sync de cadence.yaml.",
+      "source": "demande",
+      "ou": "",
+      "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 46,
+      "texte": "Avant de modifier une fonction, ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant) sont cherchés par grep.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 47,
+      "texte": "Tous les sites concernés trouvés sont traités dans le même lot.",
+      "source": "demande",
+      "ou": "",
+      "citation": "traiter tous les sites dans le même lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 48,
+      "texte": "Quand une valeur est lue avant d'agir (plan, tour, verdict, réglage), le cas où la source change entre la lecture et l'usage est testé.",
+      "source": "demande",
+      "ou": "",
+      "citation": "tester le cas où la source change entre la lecture et l'usage",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 49,
+      "texte": "L'échec réel est provoqué dans un test.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Provoquer l'échec réel dans un test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 50,
+      "texte": "Le message affiché est comparé à la cause mesurée de l'échec.",
+      "source": "demande",
+      "ou": "",
+      "citation": "comparer le message affiché à la cause mesurée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 51,
+      "texte": "Le message d'échec n'accuse pas une cause voisine.",
+      "source": "demande",
+      "ou": "",
+      "citation": "il ne doit ni accuser une cause voisine",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 52,
+      "texte": "Le message d'échec ne se contredit pas.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ni se contredire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 53,
+      "texte": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), deux reformulations sont jouées.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 54,
+      "texte": "Pour tout appariement de textes, des formes voisines réelles sont jouées, y compris en code en ligne.",
+      "source": "demande",
+      "ou": "",
+      "citation": "des formes voisines réelles, y compris en code en ligne",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 55,
+      "texte": "Pour chaque règle jugée par un test, le moment où ce test tourne (porte, report du moteur, CI) est nommé.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Pour chaque règle jugée par un test, nommer quand ce test tourne (porte, report du moteur, CI)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 56,
+      "texte": "Il est vérifié que chacun de ces tests tourne avant l'arrivée sur main.",
+      "source": "demande",
+      "ou": "",
+      "citation": "vérifier qu'il tourne avant l'arrivée sur main",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 57,
+      "texte": "changelog.d/ est listé au sha rendu avant de rendre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Lister changelog.d/ au sha rendu",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 58,
+      "texte": "Le fragment <lot>.md exigé par CLAUDE.md (L679) est présent dans changelog.d/, même pour un lot qui ne touche que les tests.",
+      "source": "demande",
+      "ou": "",
+      "citation": "y trouver le fragment <lot>.md exigé par CLAUDE.md (L679) avant de rendre, même pour un lot qui ne touche que les tests",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 59,
+      "texte": "Deux passages du même SHA, vert puis rouge, sont simulés.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Simuler deux passages du même SHA, vert puis rouge",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 60,
+      "texte": "Après relance d'un seul job voisin du premier passage, il est vérifié que le rouge reste prioritaire.",
+      "source": "demande",
+      "ou": "",
+      "citation": "relancer seulement un job voisin du premier et vérifier que le rouge reste prioritaire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 61,
+      "texte": "Avant d'écrire « seul endroit » dans la carte, le littéral du chemin est cherché par grep dans scripts/, src/ et v2/.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Avant d'écrire « seul endroit » dans la carte, chercher par grep le littéral du chemin dans scripts/, src/ et v2/",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 62,
+      "texte": "Chaque autre copie du chemin trouvée est nommée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "nommer chaque autre copie",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 63,
+      "texte": "Une fois les tests verts et avant de rendre, une relecture est faite dans la session par un sous-agent neuf (outil Agent, general-purpose).",
+      "source": "demande",
+      "ou": "",
+      "citation": "une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 64,
+      "texte": "Le sous-agent reçoit la demande du lot et le diff à lire lui-même, sans résumé de l'auteur.",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 65,
+      "texte": "Le sous-agent cherche ce qui casse en contrôlant les points listés et chaque critère du lot un par un.",
+      "source": "demande",
+      "ou": "",
+      "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 66,
+      "texte": "Le sous-agent rend chaque défaut avec une commande qui le montre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "rend chaque défaut avec une commande qui le montre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 67,
+      "texte": "Tout défaut montré dans ce que ce run a écrit est corrigé, petit ou grand.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 68,
+      "texte": "Chaque correction de défaut est accompagnée d'un test vu rouge puis vert.",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec un test vu rouge puis vert",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 69,
+      "texte": "En correction de revue, les défauts mineurs anciens restent laissés.",
+      "source": "demande",
+      "ou": "",
+      "citation": "en correction de revue, les mineurs anciens restent laissés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 70,
+      "texte": "Une seule relecture est faite.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une seule relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 71,
+      "texte": "Le dernier commit contient « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) ».",
+      "source": "demande",
+      "ou": "",
+      "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 72,
+      "texte": "cadence run joue porte.gate.install dans sa copie de travail avant la porte, en local aussi.",
+      "source": "plan",
+      "ou": "",
+      "citation": "en local aussi",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 73,
+      "texte": "Un outil introuvable (code 127) n'ouvre plus de passe de correction.",
+      "source": "plan",
+      "ou": "",
+      "citation": "un outil introuvable (code 127) n'ouvre plus de passe",
+      "citation_verifiee": true,
+      "rendu": null
+    }
+  ],
+  "alertes": [
+    "phrase de la demande citée par aucun point : « CAUSE lue dans le code : porte.gate.install n'est joué que par la porte à distance (src/porte/remote-gate.ts), jamais dans la copie de travail d'un cadence run local (v2/src/run/run.ts, src/porte/worktree.ts). »",
+    "phrase de la demande citée par aucun point : « CRITÈRES : 1. »"
+  ]
+}

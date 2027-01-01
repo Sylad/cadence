@@ -105,7 +105,8 @@ not yet pushed that:
 - changes an acceptation (beyond `vert`) **and the code** of the lot: anything but acceptation files, the listed tests,
   the sheets folder (`spec.dir`), test tooling (`test/`, `tests/`, `__tests__/`, `e2e/`, `fixtures/`, `*.test.*`,
   `*.spec.*`, a test runner's config at any depth: `vitest.config.*`, `playwright.config.*`, `jest.config.*`,
-  `cypress.config.*`, `*.acceptation.config.*`, L990/t1) and Markdown. The acceptance goes alone, red, before the code,
+  `cypress.config.*`, `*.acceptation.config.*`, L990/t1), cadence's tracking files (`.cadence/` at the root of the
+  repository only: plan, contracts, a draft removed; L1392) and Markdown. The acceptance goes alone, red, before the code,
   written by another session from the sheet: rewrite the unpushed commits to take the code out;
 - **seals by hand**: a fingerprint written when the file is created or while it is red (only `spec green` seals), or a
   fingerprint changed without a new `resceaux` entry (`test`, `avant`, `apres`, non-empty `raison`). Rewrite the

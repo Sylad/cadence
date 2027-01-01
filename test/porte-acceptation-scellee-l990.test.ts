@@ -2,7 +2,7 @@
 // commit, puis rescellé à la main après modification). Le geste du lead (`cadence spec reseal --reason`) et `cadence spec green` restent permis.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { readPorteConfig } from '../src/porte/porte-config.js';
 import { readVerifyConfig } from '../src/verify/verify-config.js';
@@ -160,6 +160,53 @@ describe('L990 : verify --gate refuse une acceptation scellée par la session qu
     const repo = depot();
     commit(repo, { [ACC]: acc({}), [TEST]: 'it("R1")\n', 'src/vitest.config.helpers.ts': 'export {};\n', 'src/app.config.ts': 'export {};\n' }, 'test(L7): acceptation');
     expect(ecarts(repo).map((e) => e.quoi)).toEqual(["crée l'acceptation et le code du lot dans le même commit (src/app.config.ts, src/vitest.config.helpers.ts)"]);
+  });
+
+  // Source (L1392) : note du 01-01 du lot L1392 dans .cadence/raf.yaml — ol-companion, commit 1b98877 : le commit rouge crée l'acceptation et ses
+  // tests et retire .cadence/tests-L287.patch, le brouillon d'où ils viennent. Les autres chemins sont ceux que ce dépôt suit sous .cadence/.
+  describe('L1392 : un fichier de suivi sous .cadence/ à la racine ne compte pas comme du code', () => {
+    const BROUILLON = '.cadence/tests-L287.patch';
+    const PLAN = '.cadence/raf.yaml';
+    const ROUGE = { [ACC]: acc({}), [TEST]: 'it("R1")\n' };
+
+    /** Le dépôt, avec le brouillon et le plan déjà suivis sur la branche du lot. */
+    function depotSuivi(): string {
+      const repo = depot();
+      commit(repo, { [BROUILLON]: '+it("R1")\n', [PLAN]: 'lots: []\n' }, 'plan: brouillon des essais');
+      return repo;
+    }
+
+    it.each<[string, (repo: string) => void]>([
+      ['ajouté', (repo) => ecrire(repo, { '.cadence/contrats/L7.json': '{}\n' })],
+      ['ajouté, nom accentué (que git cite entre guillemets)', (repo) => ecrire(repo, { '.cadence/brouillon-modifié.patch': '+x\n' })],
+      ['modifié', (repo) => ecrire(repo, { [PLAN]: 'lots: [L7]\n' })],
+      ['retiré (1b98877)', (repo) => rmSync(join(repo, BROUILLON))],
+    ])('C1 : fichier %s dans le commit rouge : la porte joue, verte', async (_cas, geste) => {
+      const repo = depotSuivi();
+      geste(repo);
+      commit(repo, ROUGE, 'test(L7): acceptation rouge');
+      const r = await porte(repo);
+      expect(r.text).not.toContain('acceptation scellée');
+      expect(r.text).toContain('✓ tests');
+      expect(r.code).toBe(0);
+    });
+
+    it('C2 : avec en plus un fichier de code, refusé, et le refus ne nomme que lui', async () => {
+      const repo = depotSuivi();
+      rmSync(join(repo, BROUILLON));
+      const sha = commit(repo, { ...ROUGE, [PLAN]: 'lots: [L7]\n', 'src/a.ts': 'export {};\n' }, 'test(L7): acceptation et code');
+      const r = await porte(repo);
+      expect(r.code).toBe(1);
+      expect(r.text).toContain(`${sha.slice(0, 7)} « test(L7): acceptation et code » : ${ACC} (lot L7) crée l'acceptation et le code du lot dans le même commit (src/a.ts)`);
+      expect(r.text).not.toContain('.cadence/');
+    });
+
+    it('C3 : un dossier .cadence plus bas dans l\'arbre, ou un nom voisin à la racine, reste du code', () => {
+      const repo = depotSuivi();
+      rmSync(join(repo, BROUILLON));
+      commit(repo, { ...ROUGE, 'src/.cadence/x.ts': 'export {};\n', '.cadence-run/y.ts': 'export {};\n' }, 'test(L7): acceptation');
+      expect(ecarts(repo).map((e) => e.quoi)).toEqual(["crée l'acceptation et le code du lot dans le même commit (.cadence-run/y.ts, src/.cadence/x.ts)"]);
+    });
   });
 
   it('L990/t2 : le remède dit de réécrire le commit fautif, et la porte repasse au vert une fois ce commit réécrit', async () => {

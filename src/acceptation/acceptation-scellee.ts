@@ -57,9 +57,14 @@ function outillageDeTest(f: string): boolean {
   return parts.some((p) => DOSSIERS_DE_TEST.has(p)) || ['.test.', '.spec.'].some((m) => nom.includes(m)) || CONFIG_DE_LANCEUR.test(nom);
 }
 
-/** Les fichiers du commit qui sont du code : ni une acceptation, ni un test listé, ni sous le dossier des fiches, ni de l'outillage de test, ni du Markdown. */
+/** Un fichier de suivi de cadence (plan, contrat, brouillon), à la racine du dépôt seulement ; git met entre guillemets un chemin accentué (L1392). */
+const SUIVI = /^"?\.cadence\//;
+
+/** Les fichiers du commit qui sont du code : ni une acceptation, ni un test listé, ni sous le dossier des fiches, ni de l'outillage de test, ni du suivi, ni du Markdown. */
 function codeDuCommit(fichiers: string[], listes: Set<string>, dir: string): string[] {
-  return fichiers.filter((f) => !isAcceptationFile(f) && !listes.has(posix.normalize(f)) && !f.startsWith(`${dir}/`) && !outillageDeTest(f) && !f.endsWith('.md'));
+  return fichiers.filter(
+    (f) => !isAcceptationFile(f) && !listes.has(posix.normalize(f)) && !f.startsWith(`${dir}/`) && !outillageDeTest(f) && !SUIVI.test(f) && !f.endsWith('.md'),
+  );
 }
 
 /**

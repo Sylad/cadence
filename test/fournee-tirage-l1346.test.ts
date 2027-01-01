@@ -183,7 +183,7 @@ describe('L1346 : les autres lecteurs d\'un run local vivant', () => {
   it('la bande : le collecteur donne la fournée du run d\'un dépôt tenu par une publication, la ligne dit « L1346 + 2 »', () => {
     const repo = depotFournee();
     vivant(repo, { lot: 'L1346', lots: FOURNEE });
-    noterPublication(home, repo, '3.4.0', 'banc', NOW);
+    noterPublication(home, repo, '3.4.0', 'banc', new Date()); // le collecteur lit l'heure réelle et tait une publication de plus de 6 h : pas NOW
     const lu = JSON.parse(spawnSync('python3', ['-I', '-c', COLLECTOR], { encoding: 'utf8', cwd: repo, env: { ...process.env, CADENCE_HOME: home } }).stdout) as { publications: unknown };
     expect(tenues(parsePublications(lu.publications), null)[0]!.detail).toContain('en cours : run r1 (L1346 + 2)');
   });

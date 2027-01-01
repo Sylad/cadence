@@ -348,7 +348,7 @@
       "citation_verifiee": true,
       "rendu": {
         "fait": false,
-        "raison": "sans objet : aucune suite entière jouée, aucun rouge de porte à comprendre"
+        "raison": "sans objet : aucune suite entière jouée ; le rouge de la porte rapide (test/fournee-tirage-l1346.test.ts) se comprenait avec ce seul fichier"
       }
     },
     {

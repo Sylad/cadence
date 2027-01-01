@@ -1,0 +1,63 @@
+# Documents relus contre leurs sources (docs.release de cadence.yaml), écrit par « cadence docs confirm ».
+# sources : empreinte du document et de ses sources relus ; un changement de source l'annule. sha : le commit relu.
+
+docs/cycle-run-dark.svg:
+  sha: 67d931dc3869086cd74a06fb7d4db295b1f5944a
+  sources: 1c1949207acfadb75d43956ea10bc790973fe0bd378023d7c07eaaa312f91fc9
+  date: 2027-01-01
+  reason: "Schéma rendu et regardé en clair et en sombre, relu contre les changements depuis v3.6.0 : la garde de spec avant le lancement (L1327) et la doc d'analyse reliée à la reprise (L1389) n'ajoutent pas d'étape ; références, session, porte et fast-forward sans push restent justes."
+docs/cycle-run-light.svg:
+  sha: 67d931dc3869086cd74a06fb7d4db295b1f5944a
+  sources: 1c1949207acfadb75d43956ea10bc790973fe0bd378023d7c07eaaa312f91fc9
+  date: 2027-01-01
+  reason: "Schéma rendu et regardé en clair et en sombre, relu contre les changements depuis v3.6.0 : la garde de spec avant le lancement (L1327) et la doc d'analyse reliée à la reprise (L1389) n'ajoutent pas d'étape ; références, session, porte et fast-forward sans push restent justes."
+docs/fonctionnement-lot-dark.svg:
+  sha: 67d931dc3869086cd74a06fb7d4db295b1f5944a
+  sources: 575efe3674eccbc8e1cef95684d4b4354c63a535cc50f02ded47229a206d3c37
+  date: 2027-01-01
+  reason: "Schéma rendu et regardé en clair et en sombre, relu contre les changements depuis v3.6.0 : raison obligatoire à raf drop (L1385), refus de livraison notés et documents à relire (L1363, L1364) ne changent ni les états d'un lot ni les modes du hook."
+docs/fonctionnement-lot-light.svg:
+  sha: 67d931dc3869086cd74a06fb7d4db295b1f5944a
+  sources: 575efe3674eccbc8e1cef95684d4b4354c63a535cc50f02ded47229a206d3c37
+  date: 2027-01-01
+  reason: "Schéma rendu et regardé en clair et en sombre, relu contre les changements depuis v3.6.0 : raison obligatoire à raf drop (L1385), refus de livraison notés et documents à relire (L1363, L1364) ne changent ni les états d'un lot ni les modes du hook."
+docs/fonctionnement-service-dark.svg:
+  sha: 67d931dc3869086cd74a06fb7d4db295b1f5944a
+  sources: 44b30c08dad45ec5ce02fcc42ee9bef8a0941036c0d0085d339bc7cabeb73a52
+  date: 2027-01-01
+  reason: "Schéma rendu et regardé en clair et en sombre, relu contre les changements depuis v3.6.0 : copies tenues par un processus vivant gardées (L1389), refus notés (L1363) ; contrôle d'ancêtre, lots cités clos et retour arrière restent justes."
+docs/fonctionnement-service-light.svg:
+  sha: 67d931dc3869086cd74a06fb7d4db295b1f5944a
+  sources: 44b30c08dad45ec5ce02fcc42ee9bef8a0941036c0d0085d339bc7cabeb73a52
+  date: 2027-01-01
+  reason: "Schéma rendu et regardé en clair et en sombre, relu contre les changements depuis v3.6.0 : copies tenues par un processus vivant gardées (L1389), refus notés (L1363) ; contrôle d'ancêtre, lots cités clos et retour arrière restent justes."
+docs/quickstart-dark.svg:
+  sha: 67d931dc3869086cd74a06fb7d4db295b1f5944a
+  sources: dc5ce61479414edcf58c5fb209fa3ad0605783919a2c883a5e85515aba774cf5
+  date: 2027-01-01
+  reason: "Schéma rendu et regardé en clair et en sombre, relu contre les changements depuis v3.6.0 : la garde de spec de cadence run (L1327) ne change ni les commandes ni les étapes montrées."
+docs/quickstart-light.svg:
+  sha: 67d931dc3869086cd74a06fb7d4db295b1f5944a
+  sources: dc5ce61479414edcf58c5fb209fa3ad0605783919a2c883a5e85515aba774cf5
+  date: 2027-01-01
+  reason: "Schéma rendu et regardé en clair et en sombre, relu contre les changements depuis v3.6.0 : la garde de spec de cadence run (L1327) ne change ni les commandes ni les étapes montrées."
+docs/with-your-tools-dark.svg:
+  sha: 67d931dc3869086cd74a06fb7d4db295b1f5944a
+  sources: fed9b2092e15923f1725b372dfc6c888bf14b2d9feaba6c87e60e1f621bd918b
+  date: 2027-01-01
+  reason: "Schéma rendu et regardé en clair et en sombre, relu contre les changements depuis v3.6.0 : refus de livraison notés (L1363), raison de raf drop (L1385) et clé docs.release (L1364) ; docs.sync et les branchements montrés restent justes."
+docs/with-your-tools-light.svg:
+  sha: 67d931dc3869086cd74a06fb7d4db295b1f5944a
+  sources: fed9b2092e15923f1725b372dfc6c888bf14b2d9feaba6c87e60e1f621bd918b
+  date: 2027-01-01
+  reason: "Schéma rendu et regardé en clair et en sombre, relu contre les changements depuis v3.6.0 : refus de livraison notés (L1363), raison de raf drop (L1385) et clé docs.release (L1364) ; docs.sync et les branchements montrés restent justes."
+docs/salle-des-machines.gif:
+  sha: 67d931dc3869086cd74a06fb7d4db295b1f5944a
+  sources: 7e458b56f13cc08b382c53aa3573c90b54a0c9447e0580643757018c459d0cf2
+  date: 2027-01-01
+  reason: "Image regardée (première et dernière vues) : depuis v3.6.0, salle-local.ts ne fait qu'exporter verrouVivant, rien ne change à l'écran."
+docs/salle-des-machines.png:
+  sha: 67d931dc3869086cd74a06fb7d4db295b1f5944a
+  sources: 426396f8c763a8f125b09fa17ce2790f1f1dbb5b1f7243d26ed79b1d112344ea
+  date: 2027-01-01
+  reason: "Image regardée : depuis v3.6.0, salle-local.ts ne fait qu'exporter verrouVivant, rien ne change à l'écran."

@@ -248,16 +248,28 @@ function key(command: string): string {
 
 const isTest = (command: string): boolean => TEST_RUNNER.test(key(command)) || TEST_SCRIPT.test(key(command));
 
-/** Les options de vitest et de jest qui ne retirent rien de ce qui est joué ; toute autre (`--exclude`, `--shard`, `--changed`, `-t`, `--config`) le peut. */
-const SANS_EFFET = new Set(['coverage', 'no-coverage', 'color', 'no-color', 'silent', 'ci', 'verbose', 'bail', 'runInBand', 'forceExit', 'passWithNoTests',
-  'reporter', 'reporters', 'maxWorkers', 'minWorkers', 'pool'].map((nom) => `--${nom}`));
-/** `-i`, une option de `SANS_EFFET` ou `--coverage.<clé>`, ces dernières avec ou sans `=valeur`. */
-function sansEffet(mot: string): boolean {
-  const nom = mot.split('=', 1)[0]!;
-  return mot === '-i' || SANS_EFFET.has(nom) || /^--coverage\.[\w.]+$/.test(nom);
+/** Les options de vitest et de jest qui ne retirent rien de ce qui est joué, sans « -- » ni « no- » et en camelCase ; toute autre (`--exclude`, `--shard`,
+ * `--changed`, `-t`, `--config`, `--watch`) le peut. */
+const SANS_EFFET = new Set(('bail cache ci color coverage detectAsyncLeaks detectLeaks detectOpenHandles disableConsoleIntercept errorOnDeprecated execArgv '
+  + 'expandSnapshotDiff fileParallelism forceExit hideSkippedTests hookTimeout includeTaskLocation isolate logHeapUsage maxConcurrency maxWorkers minWorkers '
+  + 'noStackTrace passWithNoTests pool printConsoleTrace randomize reporter reporters retry run runInBand seed showSeed silent slowTestThreshold '
+  + 'teardownTimeout testTimeout verbose vmMemoryLimit workerIdleMemoryLimit').split(' '));
+/** Leurs familles : `--coverage.<clé>`, `--sequence.<clé>`, les `--coverage…` et `--collectCoverage…` de jest. */
+const FAMILLES = /^(coverage|retry|sequence|outputFile|poolOptions|cache|diff)(\.[\w.]+)?$|^(coverage|collectCoverage)([A-Z]\w*)?$/;
+/** Celles dont la valeur, quelle qu'elle soit, peut être le mot suivant ; les autres n'y prennent qu'un nombre ou un booléen (`VALEUR`). */
+const AVEC_TEXTE = /^(reporters?|maxWorkers|minWorkers|pool|execArgv|diff|cache\.dir|outputFile(\..+)?|coverage\.(reporter|provider|reportsDirectory)|coverage(Directory|Provider|Reporters)|collectCoverageFrom)$/;
+const VALEUR = /^(true|false|passed-only|\d+(\.\d+)?(%|[KMG]i?B)?)$/i;
+
+const nomDOption = (mot: string): string => mot.split('=', 1)[0]!.replace(/^--(no-)?/, '').replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
+
+/** `-i`, le `-w` de jest (celui de vitest est `--watch`), un `--watch` coupé, ou une option de `SANS_EFFET` et de ses familles. */
+function sansEffet(mot: string, lanceur: string, suivant: string): boolean {
+  if (mot === '-i' || /^--(no-watch(-?all)?|watch(-?all)?=false)$/i.test(mot)) return true;
+  if (lanceur === 'jest' && /^-w(=?\d+%?)?$/.test(mot)) return mot !== '-w' || VALEUR.test(suivant);
+  return mot.startsWith('--') && (SANS_EFFET.has(nomDOption(mot)) || FAMILLES.test(nomDOption(mot)));
 }
-/** Celles dont la valeur peut être le mot suivant. */
-const AVEC_VALEUR = /^--(reporters?|maxWorkers|minWorkers|pool)$/;
+/** Vrai quand `suivant` est la valeur de l'option `mot`, pas un fichier. */
+const prend = (mot: string, suivant: string): boolean => !mot.includes('=') && !suivant.startsWith('-') && (AVEC_TEXTE.test(nomDOption(mot)) || VALEUR.test(suivant));
 
 /** `vitest run` ou `jest` et les fichiers qu'il nomme, quand aucune de ses options ne change ce qui est joué ; undefined sinon (pytest ou go test, eux, jouent un
  * chemin hors de la suite de leur configuration : jamais reconnus ici). */
@@ -269,8 +281,8 @@ function suite(command: string): { lanceur: string; fichiers: string[] } | undef
   for (let i = lanceur.split(' ').length; i < words.length; i++) {
     const w = words[i]!, suivant = words[i + 1] ?? '-';
     if (!w.startsWith('-')) fichiers.push(w);
-    else if (!sansEffet(w)) return undefined;
-    else if (!suivant.startsWith('-') && (AVEC_VALEUR.test(w) || (w === '--bail' && /^\d+$/.test(suivant)))) i++;
+    else if (!sansEffet(w, lanceur, suivant)) return undefined;
+    else if (prend(w, suivant)) i++;
   }
   return { lanceur, fichiers };
 }

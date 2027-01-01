@@ -161,8 +161,8 @@ porte:
   its package.json, whatever the shape of the call (L883): `npm run gate 2>&1 | tail -40`, `npm run -s gate`, `npm --prefix app
   run gate`, `bash -c "npm run gate"`; `--workspace` or `--filter` stays unfolded.
   Files named to `vitest run` or `jest` are covered by a gate that plays the whole suite from the same directory (L1327, L1377). A gate that may leave part of it out (`--exclude`, `--shard`,
-  `--changed`, `-t`, a file filter, also passed after `npm test --`) covers none, and neither is another `--config`; only options that remove nothing (`--coverage`,
-  `--reporter`, `--maxWorkers`, …) are ignored.
+  `--changed`, `-t`, a file filter, also passed after `npm test --`) covers none, and neither is another `--config`; only options that remove nothing are ignored, in any
+  of their spellings (`--coverage`, `--reporter`, `--maxWorkers`, `--testTimeout`, `--retry`, `--no-file-parallelism`, `--watch=false`, …).
 - **Where it is played.** In a throwaway copy of the sha, even when the main tree is clean at it (L1008: a commit of the lead
   during the gate no longer makes it « non probant »), whose dependencies come from `worktreeDeps` (default: every
   `node_modules` and `.venv`), plus the ignored files named by `worktreeFiles`; `verify.inPlace: true` plays it in the main tree

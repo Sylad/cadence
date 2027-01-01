@@ -161,6 +161,23 @@ describe('parité porte ↔ CI — bords (L499)', () => {
     expect(ci(`${un} --coverage`)).toEqual([]);
   });
 
+  it('E19 quinquies — une option qui ne retire rien de la suite la laisse entière, quelle que soit son écriture ; une option qui peut retirer, non', () => {
+    const porte = (test: string) => `porte:\n  test: ${test}\n`, un = 'npx vitest run test/a.test.ts', jest = 'npx jest a.test.js';
+    const neutres = ['--testTimeout=20000', '--testTimeout 20000', '--test-timeout=20000', '--retry=2', '--retry 2', '--retry.count 2', '--no-file-parallelism',
+      '--fileParallelism=false', '--hookTimeout 1000 --teardownTimeout 1000', '--isolate false', '--no-isolate', '--sequence.shuffle', '--logHeapUsage',
+      '--outputFile.junit=r.xml', '--outputFile r.xml', '--maxConcurrency 2', '--slowTestThreshold 900', '--watch=false', '--no-watch', '--run', '--no-cache', '--silent passed-only'];
+    for (const o of neutres) expect([o, ci(un, {}, porte(`npx vitest run ${o}`))]).toEqual([o, []]);
+    for (const o of ['--testTimeout=1', '--detectOpenHandles', '-w 2', '-w=50%', '--logHeapUsage --randomize', '--workerIdleMemoryLimit 1GB']) {
+      expect([o, ci(jest, {}, porte(`npx jest ${o}`))]).toEqual([o, []]);
+    }
+    // côté CI aussi, et ce qui suit « -- » d'un script npm
+    expect(ci(`${un} --testTimeout=20000 --retry 2`)).toEqual([]);
+    expect(ci(un, { 'package.json': '{"scripts":{"test":"vitest run"}}' }, porte('npm test -- --testTimeout 20000'))).toEqual([]);
+    for (const o of ['--allowOnly', '--tagsFilter lent', '--clearCache', '--listTags', '--typecheck.only', '--mergeReports', '--watch', '--testTimeout 20000 test/b.test.ts', '--no-file-parallelism test/b.test.ts']) {
+      expect([o, ci(un, {}, porte(`npx vitest run ${o}`))]).toEqual([o, [un]]);
+    }
+  });
+
   it('E19 quater — la suite entière ne couvre que les fichiers nommés depuis son dossier, quelle que soit la façon de le dire', () => {
     const porte = (dir: string) => `porte:\n  test:\n    - { dir: ${dir}, run: npx vitest run }\n`;
     const un = 'npx vitest run api.test.ts', etape = (wf: string, config = porte('front')) => ciParityGaps(project({ '.github/workflows/ci.yml': wf }, config)).map((g) => g.command);

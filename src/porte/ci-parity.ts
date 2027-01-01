@@ -136,8 +136,8 @@ function segments(text: string): string[] {
   return lines.flatMap(splitLine);
 }
 
-/** Une commande feuille ; `passes` : ce que `npm run x -- …` ajoute au script déplié. */
-interface Feuille { command: string; passes: string }
+/** Une commande feuille et le dossier où elle joue ; `passes` : ce que `npm run x -- …` ajoute au script déplié. */
+interface Feuille { command: string; passes: string; dir: string }
 
 /**
  * Les commandes feuilles de `text`, `npm test` / `npm run x` (variables d'environnement et enveloppes devant comprises
@@ -166,7 +166,7 @@ function leaves(repo: string, dir: string, text: string, depth = SCRIPT_DEPTH): 
     const script = depth > 0 ? npmScript(s) : undefined;
     const scriptDir = script && posix.normalize(posix.join(cwd, script.dir));
     const body = script ? packageScripts(repo, scriptDir!)[script.name] : undefined;
-    if (body === undefined) return [{ command: s, passes: '' }];
+    if (body === undefined) return [{ command: s, passes: '', dir: posix.join(cwd, '.') }];
     return leaves(repo, scriptDir!, body, depth - 1).map((f) => ({ ...f, passes: `${f.passes} ${script!.passes}`.trim() }));
   });
 }
@@ -269,14 +269,19 @@ function suite(command: string): { lanceur: string; fichiers: string[] } | undef
   return { lanceur, fichiers };
 }
 
-/** La porte joue `k`, ou la suite entière dont la commande ne nomme que des fichiers (`vitest run test/a.test.ts`). */
-function covered(played: Jouees, command: string, k: string): boolean {
+/** La porte joue `k`, ou, depuis le même dossier, la suite entière dont la commande ne nomme que des fichiers (`vitest run test/a.test.ts`). */
+function covered(played: Jouees, { command, dir }: Feuille, k: string): boolean {
   const s = suite(command);
-  return played.cles.has(k) || (s !== undefined && s.fichiers.length > 0 && played.entieres.has(s.lanceur));
+  return played.cles.has(k) || (s !== undefined && s.fichiers.length > 0 && played.entieres.has(suiteDans(dir, s.lanceur)));
 }
+/** La suite d'un lanceur est celle du dossier où il joue. */
+const suiteDans = (dir: string, lanceur: string): string => `${dir}\0${lanceur}`;
+
+/** `defaults.run.working-directory` d'un job ou d'un workflow. */
+const dossierParDefaut = (d: unknown): unknown => (isObject(d) && isObject(d.defaults) && isObject(d.defaults.run) ? d.defaults.run['working-directory'] : undefined);
 
 /**
- * Les commandes `run:` d'un workflow avec leur dossier de travail (étape, sinon défaut du job) ; vide si le fichier ne
+ * Les commandes `run:` d'un workflow avec leur dossier de travail (étape, sinon défaut du job, sinon du workflow) ; vide si le fichier ne
  * se lit pas ou n'a pas la forme attendue.
  */
 function workflowRuns(file: string): { run: string; dir: string }[] {
@@ -288,7 +293,7 @@ function workflowRuns(file: string): { run: string; dir: string }[] {
   }
   const jobs = isObject(doc) && isObject(doc.jobs) ? Object.values(doc.jobs) : [];
   return jobs.filter(isObject).flatMap((job) => {
-    const defaults = isObject(job.defaults) && isObject(job.defaults.run) ? job.defaults.run['working-directory'] : undefined;
+    const defaults = dossierParDefaut(job) ?? dossierParDefaut(doc);
     const steps = Array.isArray(job.steps) ? job.steps : [];
     return steps.filter(isObject).flatMap((step) => {
       if (typeof step.run !== 'string') return [];
@@ -298,16 +303,16 @@ function workflowRuns(file: string): { run: string; dir: string }[] {
   });
 }
 
-/** Ce que la porte joue : la clé de chaque commande, et les lanceurs dont elle joue la suite entière (aucun fichier, aucune option qui en retire). */
+/** Ce que la porte joue : la clé de chaque commande, et les suites qu'elle joue entières, par dossier (aucun fichier, aucune option qui en retire). */
 interface Jouees { cles: Set<string>; entieres: Set<string> }
 
 /** Les commandes que la porte joue : `porte.test` (chaque partie dans son dossier) et `porte.build`. */
 function gateKeys(repo: string, test: GateTest | undefined, build: string | undefined): Jouees {
   const parts = typeof test === 'string' || test === undefined ? [{ dir: '.', run: test }] : test.map((p) => ({ dir: posix.normalize(p.dir), run: p.run }));
   const feuilles = [...parts, { dir: '.', run: build }].flatMap((p) => (p.run ? leaves(repo, p.dir, p.run) : []));
-  const entieres = feuilles.flatMap(({ command, passes }) => {
+  const entieres = feuilles.flatMap(({ command, passes, dir }) => {
     const s = suite(`${command} ${passes}`);
-    return s && !s.fichiers.length ? [s.lanceur] : [];
+    return s && !s.fichiers.length ? [suiteDans(dir, s.lanceur)] : [];
   });
   return { cles: new Set(feuilles.map((f) => key(f.command))), entieres: new Set(entieres) };
 }
@@ -341,7 +346,7 @@ function workflowFiles(dir: string): string[] {
  * et une porte refusée pour son ancien nom `orchestrate:`, un seul écart `{ refus }` : la parité n'est pas vérifiée. Une commande est
  * une commande de test (lanceur reconnu, `npm test` et `npm run <script>` dépliés par le package.json de son dossier) ; deux commandes sont la même si elles ne
  * diffèrent que par les variables d'environnement, `npx`, les redirections (`2>&1`, `> out.log`) et les options (`--coverage`) ; des fichiers nommés à
- * `vitest run` ou `jest` sont couverts par une porte qui joue la suite entière, aucune option de part ni d'autre n'en retirant (`SANS_EFFET`, L1327, L1377). Un fichier nommé
+ * `vitest run` ou `jest` sont couverts par une porte qui joue la suite entière depuis le même dossier, aucune option de part ni d'autre n'en retirant (`SANS_EFFET`, L1327, L1377). Un fichier nommé
  * à un autre lanceur, une configuration (`-c`, `--config`) ou un projet (`--project`, `--selectProjects`, `-p`) reste une autre commande.
  */
 export function ciParityGaps(repo: string): CiGap[] {
@@ -355,8 +360,9 @@ export function ciParityGaps(repo: string): CiGap[] {
   const gaps: CiGap[] = [];
   for (const workflow of workflowFiles(dir)) {
     for (const { run, dir: cwd } of workflowRuns(join(dir, workflow))) {
-      for (const { command } of leaves(repo, cwd, run)) {
-        if (!isTest(command) || covered(played, command, key(command)) || seen.has(key(command))) continue;
+      for (const feuille of leaves(repo, cwd, run)) {
+        const { command } = feuille;
+        if (!isTest(command) || covered(played, feuille, key(command)) || seen.has(key(command))) continue;
         seen.add(key(command));
         gaps.push({ command, workflow });
       }

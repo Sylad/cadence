@@ -161,6 +161,23 @@ describe('parité porte ↔ CI — bords (L499)', () => {
     expect(ci(`${un} --coverage`)).toEqual([]);
   });
 
+  it('E19 quater — la suite entière ne couvre que les fichiers nommés depuis son dossier, quelle que soit la façon de le dire', () => {
+    const porte = (dir: string) => `porte:\n  test:\n    - { dir: ${dir}, run: npx vitest run }\n`;
+    const un = 'npx vitest run api.test.ts', etape = (wf: string, config = porte('front')) => ciParityGaps(project({ '.github/workflows/ci.yml': wf }, config)).map((g) => g.command);
+    const dans = (dir: string) => WF(`      - run: ${un}\n        working-directory: ${dir}\n`);
+    const defautDuJob = (dir: string) => WF(`      - run: ${un}\n`, `    defaults:\n      run:\n        working-directory: ${dir}\n`);
+    const defautDuWorkflow = (dir: string) => `defaults:\n  run:\n    working-directory: ${dir}\n${WF(`      - run: ${un}\n`)}`;
+    for (const wf of [dans('back'), WF(`      - run: ${un}\n`), WF(`      - run: cd back && ${un}\n`), defautDuJob('back'), defautDuWorkflow('back')]) expect([wf, etape(wf)]).toEqual([wf, [un]]);
+    for (const wf of [dans('front'), dans('./front'), dans('front/'), WF(`      - run: cd front/ && ${un}\n`), defautDuJob('front'), defautDuWorkflow('front')]) {
+      expect([wf, etape(wf)]).toEqual([wf, []]);
+      expect([wf, etape(wf, porte('./front/'))]).toEqual([wf, []]);
+    }
+    // porte à la racine, CI dans un sous-dossier par le défaut du workflow : sa suite n'est pas celle de la racine
+    expect(etape(defautDuWorkflow('back'), GATE)).toEqual([un]);
+    // le défaut du job l'emporte sur celui du workflow, l'étape sur les deux
+    expect(etape(`defaults:\n  run:\n    working-directory: back\n${defautDuJob('front')}`)).toEqual([]);
+  });
+
   it('E20 — sous-shells : (cd backend && npm test) && (cd frontend && npx vitest run) est lu, le cd ne fuit pas hors de la parenthèse', () => {
     const files = { 'backend/package.json': '{"scripts":{"test":"jest"}}', 'frontend/package.json': '{"scripts":{"test":"vitest run"}}' };
     const gate = 'porte:\n  test:\n    - { dir: backend, run: npm test }\n    - { dir: frontend, run: npx vitest run }\n';

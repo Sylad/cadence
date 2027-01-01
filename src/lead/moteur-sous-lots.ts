@@ -144,6 +144,22 @@ function joindre(r: Revue, t: string, texte: string): boolean {
 /** L'id au plan du sous-lot titré `t`, ouvert ou abandonné. */
 const idAuPlan = (lots: Lot[], r: Pick<Revue, 'lot'>, t: string): string | undefined => lots.find((l) => l.parent === parent(r) && l.title === t && l.status !== 'done')?.id;
 
+/** Joue un geste : `id`, le sous-lot écrit au plan ; `attend`, son écriture est en attente ; ni l'un ni l'autre quand il est refusé, la cause gardée. */
+function jouer(r: Revue, g: Geste, sansFenetre: string | undefined): { id?: string; attend?: boolean } {
+  if ('joindre' in g) return { attend: joindre(r, g.titre, g.joindre) };
+  if (g.args[0] === 'add' && sansFenetre) {
+    r.refusSousLot = sansFenetre;
+    return {};
+  }
+  const avant = readPending(r.depot).length, x = r.cli('raf', g.args, r.depot, r.env);
+  if (x.code !== 0) {
+    r.refusSousLot = `raf ${g.args[0]} refusé : ${uneLigne(x.sortie)}`;
+    return {};
+  }
+  const id = idAuPlan(planLoader(r.depot)().lots(), r, g.titre);
+  return readPending(r.depot).length > avant ? { attend: true } : { id };
+}
+
 /**
  * Écrit au plan ce qui y manque et rend ce que la ligne du salon en dit. Un refus de raf n'arrête rien : la revue se note quand même, la cause est
  * gardée pour `resteSousLots`, qui donne les commandes.
@@ -158,21 +174,8 @@ export function creerSousLots(r: Revue): string {
   }
   const sansFenetre = aFaire.length ? fenetre(r)?.refus : undefined;
   for (const g of aFaire) {
-    if ('joindre' in g) {
-      if (joindre(r, g.titre, g.joindre)) enFile.add(g.titre);
-      continue;
-    }
-    if (g.args[0] === 'add' && sansFenetre) {
-      r.refusSousLot = sansFenetre;
-      continue;
-    }
-    const avant = readPending(r.depot).length, x = r.cli('raf', g.args, r.depot, r.env);
-    if (x.code !== 0) {
-      r.refusSousLot = `raf ${g.args[0]} refusé : ${uneLigne(x.sortie)}`;
-      continue;
-    }
-    const id = idAuPlan(planLoader(r.depot)().lots(), r, g.titre);
-    if (readPending(r.depot).length > avant) enFile.add(g.titre);
+    const { id, attend } = jouer(r, g, sansFenetre);
+    if (attend) enFile.add(g.titre);
     else if (id) touches.add(id);
   }
   return `${touches.size ? `, hors fiche en sous-lot : ${[...touches].join(', ')}` : ''}${enFile.size ? `, ${enFile.size} sous-lot(s) hors fiche dans le plan en attente (raf attente)` : ''}`;

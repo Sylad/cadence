@@ -4,6 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { gitRoot } from '../git.js';
 import { planLoader } from '../plan/plan-config.js';
 import type { Lot } from '../plan/plan-types.js';
+import { runOfPastPass } from '../plan/recurring.js';
 import { porteDuTirage } from '../porte/porte-du-lead.js';
 import { runsInscrits } from '../registre/registry.js';
 import { lireRunsVus } from './finis-vus.js';
@@ -12,8 +13,12 @@ import { permise, trouverMoteur, type ConfigMoteur } from './moteur-config.js';
 import { correctionEnAttente } from './moteur-corrections.js';
 import { cleLot, lireEtat, nomAuMoteur, type EtatMoteur, type Lance } from './moteur-etat.js';
 import { REFUS_MAX } from './moteur-suivi.js';
+import type { Fini } from './runs-distants.js';
 import type { Ailleurs } from './suivant-runs.js';
 import { drawFilter } from './tirage.js';
+
+/** Ce qu'un lot récurrent dit de son passage clos (`runOfPastPass`). */
+type Passe = Parameters<typeof runOfPastPass>[0];
 
 /** Pourquoi le moteur ne tire jamais ce lot (pur), ou null : lot de banc, travail dans un autre dépôt. */
 export function horsMoteur(lot: Pick<Lot, 'title' | 'uses' | 'repos'>): string | null {
@@ -43,9 +48,12 @@ function dossierDuMoteur(etat: EtatMoteur, dir: string): string | null {
   }
 }
 
-/** Le dernier lancement par le moteur sous ce nom (une correction en est un autre), dans le dépôt `racine` quand il note le sien. */
-const dernier = (etat: EtatMoteur, cle: string, racine: string): Lance | undefined =>
-  etat.lances.filter((l) => cleLot(l.projet, l.lot) === cle && (!l.depot || resolve(l.depot) === racine)).at(-1);
+/**
+ * Le dernier lancement par le moteur sous ce nom (une correction en est un autre), dans le dépôt `racine` quand il note le sien ; avec `lot` (L1290),
+ * fini dans un passage clos d'un lot récurrent, il ne compte plus.
+ */
+const dernier = (etat: EtatMoteur, cle: string, racine: string, lot?: Passe): Lance | undefined => etat.lances
+  .filter((l) => cleLot(l.projet, l.lot) === cle && (!l.depot || resolve(l.depot) === racine) && !(l.fini && runOfPastPass(lot, l.a))).at(-1);
 
 /** Ce que l'état du moteur retient d'un lot fini ou refusé, ou null ; un lancement qui court encore ou dont la correction attend sera suivi d'effet. */
 function retenue(etat: EtatMoteur, cle: string, l: Lance | undefined): string | null {
@@ -61,7 +69,7 @@ interface Vu {
   etat: EtatMoteur;
   cfg: ConfigMoteur;
   /** Les runs finis ou incertains des autres machines (`runsDistants`), `projet:lot` → ce qu'on en sait. */
-  finis: Map<string, string>;
+  finis: Map<string, Fini[]>;
   incertains: Map<string, string>;
   /** projet → ses runs en cours hors du registre local (`runsDistants`). */
   ailleurs: Ailleurs;
@@ -77,8 +85,8 @@ function lotsQuiTournentIci(home: string, racine: string): Set<string | undefine
 }
 
 /** Ce que les machines disent d'un lot dont aucun run ne tourne : fini, à récupérer, ou incertain ; null : elles n'en disent rien. */
-function desRuns(v: Vu, cle: string): string | null {
-  const fini = v.finis.get(cle);
+function desRuns(v: Vu, cle: string, lot: Lot): string | null {
+  const fini = (v.finis.get(cle) ?? []).filter((f) => !runOfPastPass(lot, f.debut)).at(-1)?.quoi;
   if (fini) return `${fini}, à récupérer et intégrer${v.avecId.has(cle) ? ` — ${reprendre(cle)}` : ' (run sans id : il retient le lot tant que sa machine le montre)'}`;
   return v.incertains.get(cle) ?? null;
 }
@@ -94,13 +102,13 @@ function raisonSansLancement(v: Vu, projet: string, lot: Lot, o: { reglage: stri
 /** `racine` : le dépôt du lot ; `tourne` : un run du lot est en cours, ici ou sur une machine. */
 function raisonDe(v: Vu, projet: string, lot: Lot, o: { racine: string; reglage: string | null; tourne: boolean }): string | null {
   const cle = cleLot(projet, lot.id);
-  const l = dernier(v.etat, cle, o.racine);
+  const l = dernier(v.etat, cle, o.racine, lot);
   // ce nom n'a de lancement que dans un autre dépôt (le moteur passait d'un autre dossier) : ce que l'état et les machines disent de lui est à l'autre
-  const aUnAutre = !l && v.etat.lances.some((x) => cleLot(x.projet, x.lot) === cle);
+  const aUnAutre = !dernier(v.etat, cle, o.racine) && v.etat.lances.some((x) => cleLot(x.projet, x.lot) === cle);
   if (l && correctionEnAttente(v.etat, l)) return null;
   // un run du lot tourne (correction, relance, à la main) : ni ce que l'état retient ni un run fini d'avant ne disent rien de lui, rien n'est à oublier
   if (o.tourne) return aUnAutre ? null : v.incertains.get(cle) ?? null;
-  const dit = aUnAutre ? null : retenue(v.etat, cle, l) ?? desRuns(v, cle);
+  const dit = aUnAutre ? null : retenue(v.etat, cle, l) ?? desRuns(v, cle, lot);
   if (dit) return dit;
   if (l) return null; // il tourne, ou vient d'être lancé
   return raisonSansLancement(v, projet, lot, { reglage: o.reglage, ecarte: aUnAutre ? undefined : v.etat.ecartes?.[cle] });
@@ -158,12 +166,13 @@ export const lignesHorsMoteur = (l: LotHorsMoteur[] | undefined): string[] => (l
  * lancement se reconnaît au dépôt où il a été fait ; sans dépôt noté, comme un refus, au nom exact que le moteur donne au projet (`nomAuMoteur`) :
  * dossier du moteur inconnu, aucune commande n'est conseillée d'après un nom.
  */
-export function retenuParLeMoteur(home: string, root: string, lot: string): string | null {
+export function retenuParLeMoteur(home: string, root: string, lot: string, passe?: Passe): string | null {
   const etat = lireEtat(home);
   const racine = resolve(root);
   const dossier = dossierDuMoteur(etat, racine);
   const sienne = dossier === null ? null : cleLot(nomAuMoteur(dossier, racine), lot);
-  const l = etat.lances.filter((x) => x.lot === lot && (x.depot ? resolve(x.depot) === racine : cleLot(x.projet, x.lot) === sienne)).at(-1);
+  const l = etat.lances.filter((x) => x.lot === lot && (x.depot ? resolve(x.depot) === racine : cleLot(x.projet, x.lot) === sienne)
+    && !(x.fini && runOfPastPass(passe, x.a))).at(-1);
   if (l) {
     const cle = cleLot(l.projet, lot);
     const quand = `le moteur l'a lancé sur ${l.machine} le ${heure(l.a)} et ne le tirera plus`;

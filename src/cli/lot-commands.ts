@@ -110,7 +110,7 @@ export function cmdTodo(c: Ctx): number | Promise<number> {
   need(1, 'todo <id> [--reason texte]');
   const plan = loadPlan();
   // L1303 : un lot que le moteur a lancé reste hors de sa file, au plan ou non : dit aussi quand le lot est déjà todo (le refus suit)
-  const retenu = retenuParLeMoteur(cadenceHome(io.env), root, rest[0]);
+  const retenu = retenuParLeMoteur(cadenceHome(io.env), root, rest[0], plan.lots().find((l) => l.id === rest[0]));
   if (retenu && plan.lots().some((l) => l.id === rest[0] && l.status === 'todo')) io.out(`${rest[0]} : ${retenu}`);
   plan.putBack(rest[0], today, values.reason ?? '', () => lotWork(plan, root, rest[0]).length);
   plan.save();

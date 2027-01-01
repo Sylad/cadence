@@ -35,7 +35,7 @@ interface RunsDistants {
 }
 
 /** Un run fini : ce qu'en dit le tirage, et son début (ISO) quand il est connu. */
-interface Fini { quoi: string; debut?: string }
+export interface Fini { quoi: string; debut?: string }
 
 /** Note un run fini de `cle` ; `derriere` : un autre est déjà dit à sa place, celui-ci ne compte que si l'autre est d'un passage clos. */
 function noterFini(r: RunsDistants, cle: string, quoi: string, debut: string | undefined, derriere = false): void {

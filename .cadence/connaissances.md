@@ -1,5 +1,4 @@
 # Connaissances du projet
-- `.cadence/connaissances.md:38` et `:46` sont périmés, `avecSignes` et `motsSignes` n'existent plus. (L1334, 2026-12-31)
 - depuis L1240, `require("./scripts/environnement-run.mjs")` échoue avec `ERR_REQUIRE_ASYNC_MODULE` sous Node 22. Utiliser `await import(...)`. (L1239, 2026-12-31)
 - dans `verify --gate`, `sh` transforme un signal reçu directement par le processus en code 1, ce qui le rend invisible à `gateCoupee`. (L1345, 2026-12-31)
 - Le test L768 vérifie que `overflow` reste sans effet, mais ne détecte pas la promesse contraire ajoutée dans la documentation. (L1351, 2026-12-31)
@@ -41,3 +40,4 @@
 - `test/tmp-hygiene.ts:118` écarte un TMPDIR sous Git ou depuis lequel `yaml` se résout. (L1363, 2027-01-01)
 - Vitest 4.1.12 reporte le groupe 0 isolé à un seul worker après les autres groupes. (L1375, 2027-01-01)
 - un test qui contrôle le texte d'une page de `docs.sync` (README.md, docs/*.md) ou d'un fichier cité par plus de 10 tests (`skills/lead/SKILL.md`) n'est joué par la porte rapide que s'il est déclaré dans `bounds` de cadence.yaml ou touché par le lot. (L1244, 2027-01-01)
+- sans règle `**` dans `bounds`, un lot qui supprime un test feuille et touche une seule page `.md` que nul test ne cite rejoue la suite complète : `vitest related` répond « No test files found » (comme sur main). (L1265, 2027-01-01)

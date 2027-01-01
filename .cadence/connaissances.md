@@ -1,5 +1,4 @@
 # Connaissances du projet
-- dans `verify --gate`, `sh` transforme un signal reçu directement par le processus en code 1, ce qui le rend invisible à `gateCoupee`. (L1345, 2026-12-31)
 - Le test L768 vérifie que `overflow` reste sans effet, mais ne détecte pas la promesse contraire ajoutée dans la documentation. (L1351, 2026-12-31)
 - `test/moteur-quota-l1250.test.ts:511` (« cadence run tué (SIGKILL) ») a rougi joué avec 16 autres fichiers, puis passé seul (25 sur 25) : le rejouer seul avant d'accuser un lot. (L1303, 2026-12-31)
 - `test/plan-reel.ts` fournit déjà `lotsDuPlanReel()` pour lire ensemble les lots actifs et archivés. (L1344, 2026-12-31)
@@ -41,3 +40,4 @@
 - un test qui contrôle le texte d'une page de `docs.sync` (README.md, docs/*.md) ou d'un fichier cité par plus de 10 tests (`skills/lead/SKILL.md`) n'est joué par la porte rapide que s'il est déclaré dans `bounds` de cadence.yaml ou touché par le lot. (L1244, 2027-01-01)
 - sans règle `**` dans `bounds`, un lot qui supprime un test feuille et touche une seule page `.md` que nul test ne cite rejoue la suite complète : `vitest related` répond « No test files found » (comme sur main). (L1265, 2027-01-01)
 - `relativePaths` conserve le préfixe `./` de `worktreeDeps`, tandis que `dossierDePartie` le normalise pour `porte.test`. (L1377, 2027-01-01)
+- la parité porte ↔ CI (`key`, src/porte/ci-parity.ts:229) coupe la commande à sa première option : `vitest run --exclude x` et `vitest run` y sont la même commande. (L1327, 2027-01-01)

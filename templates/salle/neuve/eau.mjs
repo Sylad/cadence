@@ -49,7 +49,7 @@ function empile(salle, boite, d, { ratee, active }) {
   return { h, ferme: { x: l + 72, y: en.b } };
 }
 
-/** « refusé » descend vers Correction, « corrigé » remonte ; elles coulent quand une correction est active. */
+/** « refusé » descend vers Correction, « corrigé » remonte ; elles coulent dès que Correction n'est pas vide. */
 const fleches = (salle, boite, coule) => tous(salle, '.fleches span').map((s, i) => {
   const q = boite(s), x = i ? q.r + 10 : q.l - 10, a = i ? q.b - 6 : q.t + 6, z = i ? q.t + 6 : q.b - 6, k = i ? 1 : -1;
   return `<path class="${coule ? 'coule' : ''}" d="M${x} ${a}V${z}" stroke="${TRAIT}" stroke-width="2.5"/><path d="M${x - 7} ${z + k * 9}L${x} ${z}L${x + 7} ${z + k * 9}" stroke="${TRAIT}" stroke-width="2.5" fill="none"/>`;

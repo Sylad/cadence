@@ -12,6 +12,9 @@ const classeDe = (l) => CLASSE[l.signe] ?? (['8b', '9a', '9b'].includes(l.regle)
 /** La couleur d'un « + n autres » : jaune si une des cartes cachées est jaune, rouge ou en trop. */
 const aRegarder = (l) => l.enTrop || /jaune|rouge/.test(classeDe(l));
 
+/** Au-delà de tant de caractères, une note ne tient plus à côté de la durée dans la colonne étroite de Tests. */
+const NOTE_COURTE = 9;
+
 /** Les minutes écrites sur une carte : depuis son début, jusqu'à maintenant ou jusqu'à l'heure où elle s'arrête. */
 export const minutesDe = (l, maintenant) => ((l.jusqua ? Date.parse(l.jusqua) : maintenant) - Date.parse(l.depuis)) / 60_000;
 /** « N104/relais » : la partie avant « / » ne se coupe jamais. */
@@ -38,7 +41,8 @@ function travail(l, o) {
 
 /**
  * La carte d'un lot. `o` : maintenant, moyennes, choisi (la clé du lot choisi), large (disposition en colonnes), rang (sa rangée dans la rivière).
- * En colonnes, une carte de Tests est étroite : le lot, puis la note ou le projet avec la durée ; son titre est dans la bulle.
+ * En colonnes, une carte de Tests est étroite : le lot, puis la note ou le projet avec la durée ; son titre est dans la bulle. Une note qui ne
+ * tiendrait pas à côté de la durée a la seconde ligne pour elle seule.
  */
 export function carte(l, o) {
   const style = o.rang ? ` style="--r:${o.rang}"` : '', classe = o.rang ? l.colonne : '';
@@ -46,12 +50,13 @@ export function carte(l, o) {
   const b = barreDe(l, o.moyennes, o.maintenant), c = classeDe(l), du = `<span class="fin du">${duree(minutesDe(l, o.maintenant))}</span>`;
   const barre = b === null ? '' : `<span class="av" style="--l:${b.toFixed(2)}%"></span><span class="ar${l.actif ? ' respire' : ''}" style="--l:${b.toFixed(2)}%"></span><span class="mo"></span>`;
   const etroite = l.colonne === 'tests' && o.large, note = l.note || (l.colonne === 'tests' && !o.large ? 'en tests' : '');
+  const longue = etroite && (l.note?.length ?? 0) > NOTE_COURTE;
   const teinte = { jaune: ' j', rouge: ' ro' }[c] ?? '';
-  const l1 = `${nom(l.lot)}${etroite ? '' : `<span class="proj coupe">${esc(l.projet)}</span>${du}`}`;
-  const l2 = etroite ? `<span class="coupe${teinte}">${l.note ? dit(l.note) : esc(l.projet)}</span>${du}`
+  const l1 = `${nom(l.lot)}${longue ? du : etroite ? '' : `<span class="proj coupe">${esc(l.projet)}</span>${du}`}`;
+  const l2 = etroite ? `<span class="coupe${teinte}">${l.note ? dit(l.note) : esc(l.projet)}</span>${longue ? '' : du}`
     : `<span class="coupe">${dit(l.titreCourt)}</span>${note ? `<span class="fin note">${dit(note)}</span>` : ''}`;
   // « b » : la barre peut passer sous la note ; un texte jaune ne va pas sur du bleu
-  return `<button type="button" class="lot ${classe} ${c}${l.enTrop ? ` trop${b > 45 ? ' b' : ''}` : ''}" data-testid="lot" data-cle="${esc(l.cle)}" aria-pressed="${o.choisi === l.cle}"${style}`
+  return `<button type="button" class="lot ${classe} ${c}${l.enTrop ? ` trop${b > 45 ? ' b' : ''}` : ''}${longue ? ' longue' : ''}" data-testid="lot" data-cle="${esc(l.cle)}" aria-pressed="${o.choisi === l.cle}"${style}`
     + ` data-bulle="${dit(bulleDe(l))}"${l.actif ? ' data-actif="1"' : ''}>${barre}<span class="l1">${l1}</span><span class="l2">${l2}</span></button>`;
 }
 
@@ -65,9 +70,13 @@ export function liste(cartes, max, zone, vide, o) {
   return vues.map((l) => carte(l, o)).join('') + (cachees.length ? autres(cachees, `cartes:${zone}`, `${zone}-autres`) : '');
 }
 
+/** Le nom écrit d'une machine ; celle qui n'en a pas porte les cartes dont la machine n'est pas suivie (machinesDe). */
+export const nomDite = (m) => m.nom || 'Ailleurs';
+
 /** La ligne sous « 4 lots, 3 places » : la première vraie. `o.lue` : l'heure du relevé quand il ne répond plus (ses valeurs datent). */
 function etatDeMachine(m, r, o) {
   const date = o.lue ? ` à ${heure(o.lue)}` : '';
+  if (!m.nom) return '';
   if (r.muette) return `<b class="ro">muette depuis ${heure(r.muette)}</b>`;
   if (r.figee) return `<b class="j">figée depuis ${heure(r.figee)}</b>`;
   if (m.enLecture || !o.lu) return '<span class="g">lecture en cours</span>';
@@ -96,8 +105,8 @@ function finDeRiviere(m, r, coupe, o) {
 export function riviere({ m, r, cartes }, max, o) {
   const coupe = couper(cartes, r.libres ?? 0, max), rangs = Math.max(2, coupe.rangs);
   const places = coupe.vues.map((l, i) => (l.colonne === 'code' || l.colonne === 'tests' ? carte(l, { ...o, rang: i + 1 }) : renvoi(l, i + 1))).join('');
-  const id = `machine-${o.index}`, materiel = m.libelle ? ` tabindex="0" data-bulle="${dit(`${m.nom}\n${m.libelle}`)}"` : ` data-bulle="${esc(m.nom)}"`;
+  const id = `machine-${o.index}`, materiel = m.libelle ? ` tabindex="0" data-bulle="${dit(`${m.nom}\n${m.libelle}`)}"` : ` data-bulle="${esc(nomDite(m))}"`;
   return `<div class="riv${r.muette ? ' muet' : ''}" data-testid="machine" data-cle="machine ${esc(m.nom)}" role="group" aria-labelledby="${id}" style="--n:${rangs}">`
-    + `<div class="mach"><h3 id="${id}"${materiel}>${esc(m.nom)}</h3><div>${r.depasse ? `<b class="j">${dit(r.texte)}</b>` : dit(r.texte)}</div><div>${etatDeMachine(m, r, o)}</div></div>`
+    + `<div class="mach"><h3 id="${id}"${materiel}>${esc(nomDite(m))}</h3><div>${r.depasse ? `<b class="j">${dit(r.texte)}</b>` : dit(r.texte)}</div><div>${etatDeMachine(m, r, o)}</div></div>`
     + `${places}${finDeRiviere(m, r, coupe, o)}${o.rienEnTests ? '<div class="dit vide tests" style="--r:1">Rien ici</div>' : ''}</div>`;
 }

@@ -16,23 +16,28 @@ export const horloge = (e) => `${heure(e.horloge)}${e.secondes ? `<small>:${Stri
 
 const PHRASE = { coince: ['ro', 'rouge'], arrete: ['j', 'jaune'], avance: ['', 'vert'] };
 function etat(v, e) {
-  const [classe, point] = PHRASE[v.phrase?.etat] ?? ['', ''], p = v.phrase ?? { titre: 'Lecture en cours', detail: '' };
+  const dite = v.erreur ? { etat: 'coince', titre: 'Rien de lisible', detail: 'cadence.yaml est en erreur' } : v.phrase;
+  const [classe, point] = PHRASE[dite?.etat] ?? ['', ''], p = dite ?? { titre: 'Lecture en cours', detail: '' };
   return `<section class="etat" data-testid="etat"><div class="heure">${horloge(e)}</div><div class="conx" data-testid="connexion">${connexion(e)}</div>`
     + `<button type="button" id="mouv" data-testid="mouvement" aria-pressed="${e.arrete}">${e.arrete ? 'Relancer' : 'Arrêter'} le mouvement</button>`
     + `<div class="phrase" data-testid="phrase" aria-live="polite"><h2 class="${classe}">${point ? `<span class="pt" style="background:var(--${point})"></span>` : ''}${dit(p.titre)}</h2>${dit(p.detail)}</div></section>`;
 }
 
-/** La première lecture est faite : avant elle, aucun nombre et aucun « rien ici », que personne n'a encore constaté. */
-export const lueUneFois = (v) => !!v.totaux && v.phrase?.etat !== 'lecture';
+/** La première lecture est faite : avant elle, ou sans configuration lisible, aucun nombre et aucun « rien ici », que personne n'a constaté. */
+export const lueUneFois = (v) => !v.erreur && !!v.totaux && v.phrase?.etat !== 'lecture';
 
-/** Une question se lit sur 5 lignes, le reste sur 3 : celle du complément, ou d'un lot dont la carte en porte le signe. */
-const estQuestion = (x, lots) => (x.projet ? lots.some((l) => l.signe === 'question' && l.lot === x.sujet && l.projet === x.projet) : x.sujet === 'Question');
-export const entree = (x, lots) => `<li><div class="sujet"><b class="${x.niveau === 'rouge' ? 'ro' : 'j'}">${dit(x.sujet)}</b>${x.projet ? `<span class="g coupe">${esc(x.projet)}</span>` : ''}</div>`
-  + `<div class="texte${estQuestion(x, lots) ? ' question' : ''}">${dit(x.texte)}</div></li>`;
+/** Le run d'un lot attend : son entrée dans « À regarder » est alors sa question (un run qui attend son quota n'y est pas). */
+const attend = (v, l) => (v.machines ?? []).some((m) => m.runs?.some((r) => r.statut === 'attend' && r.projet === l.projet && r.lot === (l.lots?.[0] ?? l.lot)));
+/** Une question se lit sur 5 lignes, le reste sur 3 : celle du complément, ou d'un lot ; sur une machine muette, le signe de sa carte ne la dit plus. */
+const estQuestion = (x, v) => (x.projet ? (v.lots ?? []).some((l) => l.lot === x.sujet && l.projet === x.projet && (l.signe === 'question' || (l.signe === 'lu' && attend(v, l))))
+  : x.sujet === 'Question');
+export const entree = (x, v) => `<li><div class="sujet"><b class="${x.niveau === 'rouge' ? 'ro' : 'j'}">${dit(x.sujet)}</b>${x.projet ? `<span class="g coupe">${esc(x.projet)}</span>` : ''}</div>`
+  + `<div class="texte${estQuestion(x, v) ? ' question' : ''}">${dit(x.texte)}</div></li>`;
 function regarder(v) {
   const l = v.regarder ?? [], rien = lueUneFois(v) ? 'Rien à regarder' : 'À regarder', classe = l.some((x) => x.niveau === 'rouge') ? 'ro' : l.length ? 'j' : '';
-  return `<section class="regarder" data-testid="regarder" aria-labelledby="t-regarder"><h2 id="t-regarder" class="${classe}">${l.length ? `${l.length}${NB}à regarder` : rien}</h2>`
-    + `<ul id="reg">${l.map((x) => entree(x, v.lots ?? [])).join('')}</ul><button type="button" class="lien" id="regplus" data-testid="regarder-autres" data-ouvre="regarder" hidden></button></section>`;
+  return `<section class="regarder" data-testid="regarder" aria-labelledby="t-regarder"><div class="tete"><h2 id="t-regarder" class="${classe}">${l.length ? `${l.length}${NB}à regarder` : rien}</h2>`
+    + `<button type="button" class="lien" id="regplus" data-mesure data-testid="regarder-autres" data-ouvre="regarder" hidden></button></div>`
+    + `<ul id="reg">${l.map((x) => entree(x, v)).join('')}</ul></section>`;
 }
 
 /** L'heure du relevé du complément quand sa lecture échoue : ses valeurs datent, la page le dit ; null quand il est à jour. */
@@ -51,8 +56,8 @@ export const phrases = (v) => (v.evenements ?? []).filter((x) => x.phrase);
 /** La ligne telle que sa source l'a écrite : type, lot, machine, texte. */
 export const ligneDOrigine = (x) => [x.type, x.lot, x.machine, x.texte].filter(Boolean).join(' ');
 export const evenement = (x) => `<li data-bulle="${esc(ligneDOrigine(x))}"><span>${heure(x.heure)}</span><span class="${NIVEAU[x.phrase.niveau] ?? ''}">${dit(x.phrase.texte)}</span></li>`;
-const evenements = (v) => `<section class="evenements" data-testid="evenements" aria-labelledby="t-evenements"><h2 id="t-evenements">Derniers événements</h2>`
-  + `<ul class="ev">${phrases(v).slice(0, 24).map(evenement).join('')}</ul>${phrases(v).length ? lien('journal-ouvrir', 'journal', 'Journal complet') : ''}</section>`;
+const evenements = (v) => `<section class="evenements" data-testid="evenements" aria-labelledby="t-evenements"><div class="tete"><h2 id="t-evenements">Derniers événements</h2>`
+  + `${phrases(v).length ? lien('journal-ouvrir', 'journal', 'Journal complet') : ''}</div><ul class="ev">${phrases(v).slice(0, 24).map(evenement).join('')}</ul></section>`;
 
 const titre = (classe, id, nom, sous) => `<div class="th ${classe}"><h2 id="${id}">${nom}</h2><div class="g">${sous}</div></div>`;
 /** « 7 lots, 30 min en moyenne » ; la colonne étroite de Tests garde « en moyenne » pour la bulle et la lecture d'écran. */
@@ -70,11 +75,18 @@ function sousEntree({ n, ratees }) {
 const LEGENDE = [['Barre', 'le temps déjà passé'], ['Trait blanc', 'la durée moyenne'], ['Jaune', 'à regarder'], ['Rouge', 'en panne'], ['Cadre tireté', 'en trop, en attente']];
 const legende = () => `<section class="legende" data-testid="legende" aria-labelledby="t-legende"><h2 id="t-legende">Comment lire</h2><dl>${LEGENDE.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl></section>`;
 
-/** Les machines de la vue avec leur rivière et leurs cartes, dans l'ordre de la configuration. */
-export const machinesDe = (v) => (v.machines ?? []).flatMap((m) => {
-  const r = v.rivieres?.find((x) => x.machine === m.nom);
-  return r ? [{ m, r, cartes: (v.lots ?? []).filter((l) => l.machine === m.nom && l.colonne !== 'integres').sort((a, b) => (a.rang ?? 0) - (b.rang ?? 0)) }] : [];
-});
+/**
+ * Les machines de la vue avec leur rivière et leurs cartes, dans l'ordre de la configuration. Une carte de Code ou de Tests sans machine suivie (un travail
+ * hors lot qui n'en nomme pas, ou en nomme une autre) va dans une dernière rivière, sans nom de machine : aucune carte de la vue ne se perd.
+ */
+export function machinesDe(v) {
+  const suivies = (v.machines ?? []).flatMap((m) => {
+    const r = v.rivieres?.find((x) => x.machine === m.nom);
+    return r ? [{ m, r, cartes: (v.lots ?? []).filter((l) => l.machine === m.nom && l.colonne !== 'integres').sort((a, b) => (a.rang ?? 0) - (b.rang ?? 0)) }] : [];
+  });
+  const seules = (v.lots ?? []).filter((l) => (l.colonne === 'code' || l.colonne === 'tests') && !suivies.some(({ m }) => m.nom === l.machine));
+  return seules.length ? [...suivies, { m: { nom: '', lu: v.maintenant }, r: { machine: '', texte: 'machine non suivie' }, cartes: seules }] : suivies;
+}
 export const deColonne = (v, colonne) => (v.lots ?? []).filter((l) => l.colonne === colonne);
 
 /** Le parcours ; avant la première lecture, ses titres et ses machines seuls. */

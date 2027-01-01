@@ -7,10 +7,11 @@ export function suivreLeFlux({ vue, vie, coupure }) {
   let source = null, entendu = Date.now(), essai = Date.now(), coupe = false;
   const recu = () => { entendu = Date.now(); coupe = false; vie(); };
   const fermer = () => { source?.close(); source = null; };
+  // adresse relative : la page marche aussi derrière un relais qui lui donne un préfixe
   function ouvrir() {
     fermer();
     essai = Date.now();
-    source = new EventSource('/flux');
+    source = new EventSource('../flux');
     source.onmessage = (m) => { const v = JSON.parse(m.data); recu(); vue(v); };
     source.addEventListener('vie', recu);
   }

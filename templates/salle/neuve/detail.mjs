@@ -1,5 +1,5 @@
 // L1349 : le contenu du détail, un seul <dialog> : ce que les boutons « Voir la file », « et N autres », « + n autres » et « Journal complet » ouvrent.
-import { minutesDe } from './cartes.mjs';
+import { minutesDe, nomDite } from './cartes.mjs';
 import { dit, duree, esc, heure, NB, pluriel } from './textes.mjs';
 import { deColonne, entree, ligneDOrigine, machinesDe, phrases } from './zones.mjs';
 
@@ -22,13 +22,13 @@ const cartes = (lots, maintenant) => tableau(['Lot', 'Projet', 'Étape', 'Durée
 function cartesDe(v, quoi, maintenant) {
   if (!quoi.startsWith('machine:')) return { titre: ETAPE[quoi], corps: cartes(deColonne(v, quoi), maintenant) };
   const x = machinesDe(v).find(({ m }) => `machine:${m.nom}` === quoi);
-  return x ? { titre: esc(x.m.nom), corps: `<p class="g">${[x.m.libelle, x.r.texte].filter(Boolean).map(dit).join('<br>')}</p>${cartes(x.cartes, maintenant)}` } : null;
+  return x ? { titre: esc(nomDite(x.m)), corps: `<p class="g">${[x.m.libelle, x.r.texte].filter(Boolean).map(dit).join('<br>')}</p>${cartes(x.cartes, maintenant)}` } : null;
 }
 
 /** Le détail nommé par `quoi` (l'attribut `data-ouvre` de son bouton) ; null : ce qu'il montrait n'existe plus. */
 export function detail(quoi, v, maintenant) {
   if (quoi === 'file') return file(v);
-  if (quoi === 'regarder') return { titre: `${v.regarder.length}${NB}à regarder`, corps: `<ul class="regarder">${v.regarder.map((x) => entree(x, v.lots ?? [])).join('')}</ul>` };
+  if (quoi === 'regarder') return { titre: `${v.regarder.length}${NB}à regarder`, corps: `<ul class="regarder">${v.regarder.map((x) => entree(x, v)).join('')}</ul>` };
   if (quoi === 'journal') return { titre: 'Journal complet', corps: `<ul class="ev">${phrases(v).map((x) => `<li><span>${heure(x.heure)}</span><span>${dit(x.phrase.texte)}<br>${gris(esc(ligneDOrigine(x)))}</span></li>`).join('')}</ul>` };
   return quoi.startsWith('cartes:') ? cartesDe(v, quoi.slice('cartes:'.length), maintenant) : null;
 }

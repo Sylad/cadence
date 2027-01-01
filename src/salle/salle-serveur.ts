@@ -255,7 +255,7 @@ function repondre(req: IncomingMessage, res: ServerResponse, { vue, clients, ouv
     req.on('close', () => clients.delete(res));
     return;
   }
-  if (chemin === 'neuve') { res.writeHead(302, { location: '/neuve/' }); res.end(); return; } // sans « / », ses fichiers seraient cherchés à la racine
+  if (chemin === 'neuve') { res.writeHead(302, { location: 'neuve/' }); res.end(); return; } // sans « / », ses fichiers seraient cherchés à la racine
   if (chemin === null || !FICHIERS.has(chemin)) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); res.end('introuvable'); return; }
   // L1186 : un chargement de la page (pas son script, ses polices ni le flux) est une ouverture ; noté avant d'envoyer, jamais au prix de la page
   if (PAGES.has(chemin) && req.method === 'GET') ouverte();

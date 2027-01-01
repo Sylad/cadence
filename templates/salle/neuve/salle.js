@@ -22,23 +22,23 @@ const etat = () => ({ horloge: maintenant(), maintenant: coupure?.gele ?? mainte
   choisi, disposition: disposition() });
 const tousDe = (s) => [...salle.querySelectorAll(s)];
 
-/** « À regarder » ne montre que des entrées entières, les autres sont comptées ; les événements prennent la hauteur qui reste, 4 au moins en colonnes. */
+/** « À regarder » ne montre que des entrées entières, les autres sont comptées ; un texte coupé à ses lignes permises s'ouvre par « Tout lire » ; les événements prennent la hauteur qui reste, 4 au moins en colonnes. */
 function couperLeTexte(d) {
   const evs = tousDe('.evenements li'), entrees = tousDe('#reg li'), plus = salle.querySelector('#regplus');
+  const bas = (e) => e.getBoundingClientRect().bottom;
   evs.forEach((l, i) => { l.hidden = i >= 4; });
-  if (!d.fixe) return;
-  const zone = salle.querySelector('.g1').getBoundingClientRect().bottom - 10, bas = (e) => e.getBoundingClientRect().bottom;
-  for (let n = entrees.length; n > 1 && (plus.hidden ? bas(entrees[n - 1]) - 10 : bas(plus)) > zone;) {
-    entrees[--n].hidden = true;
-    plus.hidden = false;
-    plus.textContent = `et${NB}${pluriel(entrees.length - n, 'autre')}`;
-  }
-  const lien = salle.querySelector('.evenements .lien'), fond = salle.querySelector('.g2').getBoundingClientRect().bottom - 12;
-  if (d.bande && lien) for (const l of evs.slice(4)) { l.hidden = false; if (bas(lien) > fond) { l.hidden = true; break; } }
+  let n = entrees.length;
+  if (d.fixe) for (const zone = bas(salle.querySelector('.g1')); n > 1 && bas(entrees[n - 1]) > zone;) entrees[--n].hidden = true;
+  const coupe = tousDe('#reg li:not([hidden]) .texte').some((t) => t.scrollHeight > t.clientHeight + 1);
+  const mot = n < entrees.length ? `et${NB}${pluriel(entrees.length - n, 'autre')}` : coupe ? 'Tout lire' : '';
+  if (plus.textContent !== mot) plus.textContent = mot;
+  plus.hidden = !mot;
+  const fond = bas(salle.querySelector('.g2')) - 12;
+  if (d.bande) for (const l of evs.slice(4)) { l.hidden = false; if (bas(l) > fond) { l.hidden = true; break; } }
 }
 
 function rendreLeDetail() {
-  const d = ouvert && detail(ouvert, vue, maintenant());
+  const d = ouvert && detail(ouvert, vue, etat().maintenant);
   if (d) accorder(dialogue, `<div class="ligne"><h2 id="dt">${d.titre}</h2><button type="button" class="fermer" data-ferme>Fermer</button></div>${d.corps}`);
   return !!d;
 }
@@ -53,7 +53,7 @@ function rendre() {
   accorder(salle, page(vue, e, machines, rangs));
   couperLeTexte(e.disposition);
   const lots = vue.lots ?? [];
-  dessinerEau(salle, e.disposition, { ratee: !!vue.totaux?.entree.ratees, active: lots.some((l) => l.actif), correction: lots.some((l) => l.colonne === 'correction' && l.actif) });
+  dessinerEau(salle, e.disposition, { ratee: !!vue.totaux?.entree.ratees, active: lots.some((l) => l.actif), correction: lots.some((l) => l.colonne === 'correction') });
   rendreLeDetail();
   suivreBulle();
 }

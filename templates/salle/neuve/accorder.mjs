@@ -7,13 +7,14 @@ function attributs(a, b) {
   for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
 }
 function noeud(a, b) {
+  if (a.dataset?.mesure !== undefined) return; // ce que la page mesure et écrit elle-même
   if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
   attributs(a, b);
   if (a.id !== 'eau') enfants(a, b);
 }
 function enfants(a, b) {
   const nommes = new Map(), autres = [];
-  for (const n of a.childNodes) { const cle = cleDe(n); if (cle) nommes.set(cle, n); else autres.push(n); }
+  for (const n of a.childNodes) { const cle = cleDe(n); if (cle && !nommes.has(cle)) nommes.set(cle, n); else autres.push(n); }
   const voulus = [...b.childNodes].map((n) => {
     const cle = cleDe(n), i = cle ? -1 : autres.findIndex((x) => x.nodeName === n.nodeName), vieux = cle ? nommes.get(cle) : autres[i];
     if (vieux?.nodeName !== n.nodeName) return n;

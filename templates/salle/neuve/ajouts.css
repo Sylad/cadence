@@ -21,3 +21,10 @@ dialog .regarder .texte{display:block}
 @media(min-width:153.75em) and (min-height:37.5em) and (max-height:56.24em){.panne{grid-column:3}}
 /* la bulle */
 #bulle{position:fixed;z-index:5;max-width:min(40rem,calc(100vw - 1.6rem));padding:.8rem 1.2rem;background:#050b18;color:var(--blanc);border:1px solid #5677a8;white-space:pre-line;overflow-wrap:anywhere;pointer-events:none}
+/* un titre et son bouton sur une même ligne : le titre se plie d'abord ; le bouton ne passe dessous que si le plus long mot n'y tient pas (texte agrandi) */
+.tete{display:flex;flex-wrap:wrap;gap:0 .8rem;align-items:flex-end}.tete h2{flex:1 1 0;min-width:min-content}.tete .lien{flex:none}
+@media(min-width:90em) and (max-width:119.99em){.evenements .tete h2{font-size:2.3rem}}
+/* en six bandes la colonne est étroite : la ligne va jusqu'au bord de l'eau */
+@media(min-width:153.75em) and (min-height:37.5em) and (max-height:56.24em){.evenements .tete{margin-right:-2.4rem}.evenements .tete h2{font-size:1.9rem;line-height:2.2rem}}
+/* Tests, note longue : toute la seconde ligne */
+.lot.longue{padding-inline:.5rem}.lot.longue .l2{font-size:1.3rem;letter-spacing:-.01em}

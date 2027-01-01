@@ -178,7 +178,7 @@ it('le vrai serveur sert sous /neuve/ tous les fichiers de la page et ses police
   const polices = ['Staatliches.woff2', 'HankenGrotesk.woff2', 'OFL-Staatliches.txt', 'OFL-HankenGrotesk.txt'];
   for (const f of polices) { expect(existsSync(join(NEUVE, '..', 'polices', f))).toBe(true); expect([f, (await lire(`/polices/${f}`))[0]]).toEqual([f, 200]); }
   const r = await fetch(new URL('/neuve', url), { redirect: 'manual' });
-  expect([r.status, r.headers.get('location')]).toEqual([302, '/neuve/']);
+  expect([r.status, r.headers.get('location')]).toEqual([302, 'neuve/']);
   for (const absent of ['/neuve/absent.mjs', '/neuve/../index.html/', '/neuve/vue', '/neuve//']) expect([absent, (await lire(absent))[0]]).toEqual([absent, 404]);
   expect((await lire('/'))[2]).toBe(readFileSync(join(NEUVE, '..', 'index.html'), 'utf8'));
   expect(readFileSync(journal, 'utf8').trim().split('\n'), '/neuve/, neuve/index.html et /').toHaveLength(3);
@@ -263,6 +263,130 @@ describe('entre deux vues', () => {
     v.afaire.lots.push({ cle: 'beta:B77', projet: 'beta', lot: 'B77', titre: 'Arrivé entre-temps' });
     await pousser(v);
     expect(await n.eval(`[document.getElementById('detail').open, document.getElementById('detail').textContent.includes('Arrivé entre-temps'), document.activeElement.textContent]`)).toEqual([true, true, 'Fermer']);
+  }, 60_000);
+});
+
+describe('revue du 01-01', () => {
+  const QUESTION = 'La légende reste-t-elle ouverte ? '.repeat(12).trim();
+  const nombreuses = () => { const v = lireVue(); for (let i = 0; i < 12; i++) v.regarder.push({ niveau: 'jaune', sujet: `L30${i}`, projet: 'alpha', texte: 'attend depuis ce matin' }); return v; };
+  /** Le bouton est sur la ligne du titre : il la chevauche en hauteur, à sa droite, sans la recouvrir ni sortir de la page. */
+  const surLaLigne = (titre: string, bouton: string) => `(() => { const q = document.createRange(); q.selectNodeContents(document.querySelector('${titre}')); const t = q.getBoundingClientRect(), b = document.querySelector('${bouton}').getBoundingClientRect(); return b.height > 0 && b.top < t.bottom && b.bottom <= t.bottom + 12 && b.left >= t.right && b.right <= innerWidth; })()`;
+
+  it('« et N autres » garde le focus d’une vue à l’autre, sur la ligne de son titre', async () => {
+    const { n, pousser } = await ouverte(1920, 900, nombreuses());
+    await n.eval(`document.querySelector('#regplus').focus(); 0`);
+    const v = nombreuses();
+    v.evenements.pop();
+    await pousser(v);
+    expect(await n.eval(`[document.activeElement.id, /^et\\s\\d+\\sautres$/.test(document.querySelector('#regplus').textContent)]`)).toEqual(['regplus', true]);
+    expect(await n.eval(surLaLigne('#t-regarder', '#regplus'))).toBe(true);
+    await pousser(lireVue());
+    expect(await n.eval(`document.querySelector('#regplus').textContent.replace(/\\s/g, ' ')`), 'le compte suit la vue').toBe('et 3 autres');
+  }, 60_000);
+
+  it('deux cartes de même clé dans une vue : aucune ne reste à l’écran quand elles finissent', async () => {
+    const v = lireVue();
+    v.lots.push({ ...lotDe(v, 'L201') });
+    const { n, pousser } = await ouverte(1440, 900, v), cartes = `document.querySelectorAll('#salle .lot[data-cle="alpha:L201"]').length`;
+    expect(await n.eval(cartes)).toBe(2);
+    v.lots = v.lots.filter((l) => l.lot !== 'L201');
+    await pousser(v);
+    expect(await n.eval(cartes)).toBe(0);
+  }, 60_000);
+
+  it('« Journal complet » est sur la ligne de son titre, à toutes les largeurs', async () => {
+    const { n } = await ouverte(1920, 900);
+    for (const [l, h] of [[1920, 900], [2560, 720], [1440, 900], [840, 900], [390, 844], [320, 568]] as const) {
+      await n.largeur(l, h);
+      await n.eval('new Promise((ok) => setTimeout(ok, 100))');
+      expect([l, await n.eval(surLaLigne('#t-evenements', '[data-testid="journal-ouvrir"]'))]).toEqual([l, true]);
+    }
+  }, 60_000);
+
+  it('au clavier, la bulle reste quand la carte atteinte a fait défiler la page, et se ferme quand sa carte sort de l’écran', async () => {
+    const { n } = await ouverte(390, 700), lues: unknown[] = [];
+    for (let i = 0; i < 12; i++) {
+      await n.touche('Tab');
+      await n.eval('new Promise((ok) => setTimeout(ok, 120))');
+      const lu = await n.eval<unknown>(`(() => { const e = document.activeElement, b = document.getElementById('bulle'), r = b.getBoundingClientRect(); return e.matches('.lot') ? [e.dataset.cle, !b.hidden && b.textContent === e.dataset.bulle && r.top >= 0 && r.bottom <= innerHeight] : null; })()`);
+      if (lu) lues.push(lu);
+    }
+    expect(lues.length).toBeGreaterThan(5);
+    expect(lues.filter((x) => !(x as [string, boolean])[1])).toEqual([]);
+    await n.eval(`scrollTo(0, 0); new Promise((ok) => setTimeout(ok, 120)).then(() => 0)`);
+    expect(await n.eval(`document.getElementById('bulle').hidden`)).toBe(true);
+  }, 60_000);
+
+  it('les flèches coulent dès que Correction n’est pas vide, même en file ; vide : trait plein', async () => {
+    const v = lireVue(), fleches = `[...document.querySelectorAll('#eau path')].slice(-4).filter((p) => p.classList.contains('coule')).length`;
+    Object.assign(v.lots.find((l) => l.colonne === 'correction')!, { regle: '8b', actif: false });
+    const { n, pousser } = await ouverte(1440, 900, v);
+    expect(await n.eval(fleches)).toBe(2);
+    v.lots = v.lots.filter((l) => l.colonne !== 'correction');
+    await pousser(v);
+    expect(await n.eval(fleches)).toBe(0);
+  }, 60_000);
+
+  it('page coupée : les durées du détail ne bougent pas plus que celles des cartes', async () => {
+    const { n, attendre } = await ouverte(1920, 900);
+    await n.eval(`document.querySelector('[data-testid="journal-ouvrir"]').dataset.ouvre = 'cartes:machine:nord'; document.querySelector('[data-testid="journal-ouvrir"]').click(); window.vrai = Date.now; Date.now = () => vrai() + 25000; 0`);
+    await n.eval(`window.EventSource = class { close() {} addEventListener() {} }; 0`);
+    await attendre(`document.querySelector('[data-testid="connexion"]').textContent.startsWith('Coupé')`);
+    await n.eval(`window.minute = document.querySelector('.heure').textContent; Date.now = () => vrai() + 600000; 0`);
+    await attendre(`document.querySelector('.heure').textContent.slice(0, 7) !== minute.slice(0, 7)`);
+    expect((await n.eval<string>(`document.getElementById('detail').innerText`)).replace(/\s+/g, ' ')).toMatch(/L201 alpha Code 40 min/);
+  }, 60_000);
+
+  it('cadence.yaml en erreur : rien d’affirmé à côté de « La salle ne peut rien lire »', () => {
+    const v = { ...lireVue(), erreur: 'cadence.yaml:12 : clé inconnue', lots: [], regarder: [], phrase: { etat: 'arrete', titre: 'À l’arrêt', detail: 'aucun lot en cours' } };
+    const lu = lisible(page(v, { horloge: T, maintenant: T, recue: true, disposition: LARGE }, [], []));
+    expect(lu).toContain('La salle ne peut rien lire');
+    expect(lu).not.toMatch(/À l’arrêt|aucun lot en cours|Rien à regarder/);
+  });
+
+  it('un travail hors lot sans machine, ou d’une machine que la salle ne connaît pas, a sa carte dans sa colonne', () => {
+    const v = lireVue(), un = (lot: string, machine?: string) => ({ cle: `travail:${lot}`, projet: '', lot, titre: '', titreCourt: '', colonne: 'tests', actif: true, depuis: '', signe: 'horslot', note: 'hors lot', ...(machine ? { machine } : {}) }) as PlaceLot;
+    expect(machinesDe(v)).toHaveLength(3);
+    v.lots.push(un('Banc'), un('Publication', 'absente'));
+    const html = page(v, { horloge: T, maintenant: T, recue: true, disposition: LARGE }, machinesDe(v), [9, 9, 9, 9]);
+    expect(html.match(/data-cle="travail:(Banc|Publication)"/g)).toHaveLength(2);
+    expect(lisible(html)).toContain('Ailleurs machine non suivie');
+    expect(lisible(detail('cartes:machine:', v, T)!.corps)).toContain('Publication');
+  });
+
+  it('une carte de Tests dit sa note entière, la plus longue que le serveur envoie', async () => {
+    const v = lireVue();
+    Object.assign(lotDe(v, 'L202'), { signe: 'attente', note: 'quota, reprise à 14 h 20', actif: false });
+    const { n } = await ouverte(1440, 900, v);
+    for (const [l, h] of [[1440, 900], [1920, 900], [2560, 720], [840, 900], [320, 568]] as const) {
+      await n.largeur(l, h);
+      await n.eval('new Promise((ok) => setTimeout(ok, 100))');
+      expect([l, await n.eval(`(() => { const c = ${CARTE('alpha:L202')}; return [c.textContent.includes('reprise à 14'), [...c.querySelectorAll('.nom, .du, .l2 > *')].filter((e) => !e.matches('.coupe') || e.textContent.includes('quota')).every((e) => (getComputedStyle(e).overflowX === 'visible' || e.scrollWidth <= e.clientWidth) && e.getBoundingClientRect().right <= c.getBoundingClientRect().right)]; })()`)]).toEqual([l, [true, true]]);
+    }
+  }, 60_000);
+
+  it('la question d’un run se lit sur 5 lignes, même quand sa machine ne répond plus', () => {
+    const v = lireVue(), dite = () => page(v, { horloge: T, maintenant: T, recue: true, disposition: LARGE }, machinesDe(v), [9, 9, 9]).match(/class="texte question">[^<]*/g)!.length;
+    const avant = dite();
+    Object.assign(lotDe(v, 'L203'), { signe: 'lu', note: 'lu à 12 h 58' });
+    expect(dite()).toBe(avant);
+  });
+
+  it('un texte coupé à 5 lignes s’ouvre en entier par « Tout lire »', async () => {
+    const v = lireVue();
+    v.regarder = [{ niveau: 'jaune', sujet: 'Question', texte: QUESTION }];
+    const { n, pousser } = await ouverte(1920, 900, v), bouton = `document.querySelector('#regplus')`;
+    for (const [l, h] of [[1920, 900], [1440, 900], [390, 844]] as const) {
+      await n.largeur(l, h);
+      await n.eval('new Promise((ok) => setTimeout(ok, 100))');
+      expect([l, await n.eval(`[${bouton}.checkVisibility(), ${bouton}.textContent]`)]).toEqual([l, [true, 'Tout lire']]);
+    }
+    await n.eval(`${bouton}.click()`);
+    expect(await n.eval(`(() => { const t = document.querySelector('#detail .texte'); return [t.textContent.length, t.scrollHeight <= t.clientHeight + 1]; })()`)).toEqual([QUESTION.length, true]);
+    await n.eval(`document.getElementById('detail').close()`);
+    v.regarder = [{ niveau: 'jaune', sujet: 'Question', texte: 'Courte ?' }];
+    await pousser(v);
+    expect(await n.eval(`${bouton}.checkVisibility()`)).toBe(false);
   }, 60_000);
 });
 

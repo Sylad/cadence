@@ -399,15 +399,16 @@ either page counts in the opening log.
   Entrée. Everything comes from the fields of « Places » (`lots`, `totaux`, `rivieres`, `afaire`, `phrase`, `regarder`, `moyennes`, and the `phrase`
   of each event). The page counts nothing itself: it moves the time forward, and decides what fits.
 - **A card**: lot, project, how long, short title, note. Its bar is the time already spent, and the white mark at half the card is the average of the
-  step; without `moyennes`, no bar. A card whose place is held but which is under correction leaves « L36, en correction » on its row.
-- **What fits**: from 1920 px wide the page does not scroll (900 px high, 600 on a very wide screen). The longest river gives up rows first, free
+  step; without `moyennes`, no bar. A card whose place is held but which is under correction leaves « B32, en correction » on its row. Work that is
+  not a lot, on no machine the room follows, is drawn in a last river, « Ailleurs ».
+- **What fits**: from 1920 px wide the page does not scroll, if it is 900 px high at least (600 on a very wide screen). The longest river gives up rows first, free
   places before cards; « + n autres » then opens all the cards of the machine, yellow when one of the hidden ones needs a look. « À regarder » shows
-  whole entries only, and « et N autres » opens them all. Under 1920 px the page scrolls; under 1440 px the zones are stacked. The thresholds follow the
+  whole entries only, a question on 5 lines at most and the rest on 3; « et N autres », or « Tout lire » when a text is cut, opens them all in full. Under 1920 px the page scrolls; under 1440 px the zones are stacked. The thresholds follow the
   text size of the browser.
 - **Live**: the seconds run, and « Arrêter le mouvement » stops them with the water (kept in the browser, `salle.mouvement`), as the system setting for
   reduced motion does; the hour still moves on each minute. After 20 s without any message, « Coupé depuis 13 h 03 »: the last data stay, nothing moves,
   and the page connects again by itself. A hidden page closes its stream. An update does not recreate a card that did not change: focus and scroll stay.
-- **Keyboard and touch**: every card is a button (Enter or Space chooses it). The full title is in a bubble, on hover, focus and touch. Esc closes the
+- **Keyboard and touch**: the card of a lot is a button (Enter or Space chooses it). The full title is in a bubble, on hover, focus and touch. Esc closes the
   bubble, then the detail, then drops the choice.
 - **Nothing invented**: before the first read there is no number; an unknown value is « – » or « non mesuré »; when the complement fails, its values
   carry the hour they were read.

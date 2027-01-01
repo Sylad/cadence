@@ -9,7 +9,7 @@ captures:
 Une page neuve s'ouvre à côté de l'ancienne, à l'adresse de `cadence salle` suivie de `neuve/` : `http://127.0.0.1:4317/neuve/`. Elle répond à une question : où en est chaque lot ?
 
 - **Le trajet** : « À faire » alimente une rivière par machine. Chaque lot y a sa carte, dans Code puis dans Tests, et passe ensuite en Relecture, en Correction ou à l'Entrée.
-- **À regarder** : ce qui attend un geste est écrit en toutes lettres, question comprise. Ce qui ne tient pas est compté : « et 2 autres » ouvre tout.
+- **À regarder** : ce qui attend un geste est écrit sur place, avec le texte de chaque question. Ce qui ne tient pas est compté : « et 2 autres », ou « Tout lire » pour une longue question, ouvre tout en entier.
 - **Une machine muette** passe en rouge, avec l'heure de sa dernière réponse.
 - **Page coupée** : après 20 s sans nouvelles du serveur, elle dit « Coupé depuis 13 h 03 », garde les dernières données et se rebranche seule.
 - **Mouvement** : un bouton l'arrête, et la page s'en souvient.

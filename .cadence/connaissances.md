@@ -41,3 +41,4 @@
 - `tryGit` applique `trim()` à toute la sortie de `diff-tree`. Les 17 tests ciblés passent et les six nouveaux échouent sur le code de main. (L1392, 2027-01-01)
 - Le second avis préfixe ses identifiants par `avis2-` avant leur rapprochement avec ceux du premier avis. (L1133, 2027-01-01)
 - main avait déjà corrigé le saut intégral de copies-tenues dans ddb7e028d, sans ajouter fichiers-joues-l1003 à la porte rapide. (L1393, 2027-01-01)
+- Vitest lit le `bail` de chaque projet dans ses workers. Le régler uniquement à la racine ne suffit pas. (L1395, 2027-01-01)

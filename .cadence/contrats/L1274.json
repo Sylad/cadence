@@ -1,0 +1,1151 @@
+{
+  "lot": "L1274",
+  "consigne": "Avant de finir, écris pour CHAQUE point son champ \"rendu\" dans .cadence/contrats/L1274.json, puis commite ce fichier :\n- fait : {\"fait\": true, \"preuve\": \"chemin/du/fichier:ligne\"} — un fichier commité qui le prouve (un test de préférence), la ligne est facultative ;\n- non fait : {\"fait\": false, \"raison\": \"pourquoi\"}.\nNe change ni \"demande\", ni \"n\", ni \"texte\", ni \"source\", ni \"ou\", ni \"citation\", ne retire aucun point. Un point sans rendu valable rend le run « contrat incomplet » : ni intégré, ni fini.",
+  "demande": "Lot L1274 : CONFLIT SEULEMENT : la passe, revue conforme (/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1274.md, hors du dépôt, lecture permise), ne se reporte plus sur main (conflit : autres conflits : v2/src/run/cli.ts). Son code est joint en patch tmp/patchs/cadence-L1274.patch : l'appliquer (git am --3way), résoudre le conflit en gardant les deux intentions, ne rien changer d'autre, jouer les tests des fichiers en conflit, commiter. (lire en entier le lot au plan, ses notes et précisions comprises) Fiche du lot : /home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md, jointe en pièce : ses critères numérotés sont ceux de l'acceptation, ses voisins sont à traiter ou à laisser avec la raison, la recommandation de chacune de ses questions vaut décision du lead. Avant de rendre : (1) les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI), citée dans le test ; (1 bis) Capture de preuve d'un écran : la donnée de ce qui est montré doit se voir (une couche cochée est dessinée sur la carte, jamais une légende seule sur une carte vide) ; si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier ; (2) aucun état déduit d'un texte libre par motif : lire un champ fixe, sinon dire inconnu ; (3) relire l'état juste avant d'écrire ; (4) jouer la commande que chaque message conseille ; (5) s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas : finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> » ; (6) une preuve de durée tient en 3 tirages avant et 3 après, une seule version de node, sans charge fabriquée et en 15 min au plus au total : la machine est partagée, écris la charge à côté du chiffre ; un test déjà vert dont le code n'a pas changé ne se rejoue pas ; (7) la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture : la porte de fin la joue une fois, et te rend ses rouges ; pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent, et une suite entière seulement pour comprendre un rouge de la porte ; EXCEPTION : si la demande est de MESURER la porte ou la suite, c'est accordé d'avance, trois passages et 25 min au plus, jamais remis à un autre lot. Leçons de nos derniers refus, à contrôler une par une sur ton diff : (a) Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre ; (b) Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant) et traiter tous les sites dans le même lot ; (c) Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé et corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml) ; (d) Quand une valeur est lue avant d'agir (plan, tour, verdict, réglage), tester le cas où la source change entre la lecture et l'usage ; (e) Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée : il ne doit ni accuser une cause voisine ni se contredire ; (f) Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations et des formes voisines réelles, y compris en code en ligne ; (g) Rejouer chaque message de refus ou de remède dans un test : la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape ; (h) Pour toute clé de cache ou d'identité, chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune) et en faire un test ; (i) Tester deux entités voisines de même nom (projet et worktree homonymes, L11 et L118, beta:L18) avant de rendre : toute clé sans projet les confond ; (j) Avant de rendre, cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable : un critère sans code ni test sera refusé. Puis, une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose) avec la demande du lot et le diff à lire lui-même, sans ton résumé ; il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un) et rend chaque défaut avec une commande qui le montre. Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand, avec un test vu rouge puis vert (en correction de revue, les mineurs anciens restent laissés) ; une seule relecture. Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) ».",
+  "points": [
+    {
+      "n": 1,
+      "texte": "Seul le conflit est traité : la passe a déjà une revue conforme, aucun autre travail n'est à faire.",
+      "source": "demande",
+      "ou": "",
+      "citation": "CONFLIT SEULEMENT",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 2,
+      "texte": "Appliquer le patch tmp/patchs/cadence-L1274.patch avec git am --3way.",
+      "source": "demande",
+      "ou": "",
+      "citation": "l'appliquer (git am --3way)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 3,
+      "texte": "Résoudre le conflit avec main sur v2/src/run/cli.ts en gardant les deux intentions.",
+      "source": "demande",
+      "ou": "",
+      "citation": "résoudre le conflit en gardant les deux intentions",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 4,
+      "texte": "Ne rien changer d'autre que la résolution du conflit.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ne rien changer d'autre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 5,
+      "texte": "Jouer les tests des fichiers en conflit.",
+      "source": "demande",
+      "ou": "",
+      "citation": "jouer les tests des fichiers en conflit",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 6,
+      "texte": "Commiter le résultat.",
+      "source": "demande",
+      "ou": "",
+      "citation": "commiter",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 7,
+      "texte": "Lire en entier le lot au plan, ses notes et précisions comprises.",
+      "source": "demande",
+      "ou": "",
+      "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 8,
+      "texte": "Les critères numérotés de la fiche sont les critères d'acceptation du lot.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ses critères numérotés sont ceux de l'acceptation",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 9,
+      "texte": "Chaque voisin listé dans la fiche est traité, ou laissé avec la raison.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ses voisins sont à traiter ou à laisser avec la raison",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 10,
+      "texte": "La recommandation de chaque question de la fiche est appliquée comme décision du lead.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la recommandation de chacune de ses questions vaut décision du lead",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 11,
+      "texte": "Les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI).",
+      "source": "demande",
+      "ou": "",
+      "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 12,
+      "texte": "La source réelle des données de test est citée dans le test.",
+      "source": "demande",
+      "ou": "",
+      "citation": "citée dans le test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 13,
+      "texte": "Sur une capture de preuve d'un écran, la donnée de ce qui est montré se voit, jamais une légende seule sur une carte vide.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la donnée de ce qui est montré doit se voir (une couche cochée est dessinée sur la carte, jamais une légende seule sur une carte vide)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 14,
+      "texte": "Si la sonde ne sert pas la donnée montrée par la capture, la servir depuis un vrai fichier.",
+      "source": "demande",
+      "ou": "",
+      "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 15,
+      "texte": "Aucun état n'est déduit d'un texte libre par motif.",
+      "source": "demande",
+      "ou": "",
+      "citation": "aucun état déduit d'un texte libre par motif",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 16,
+      "texte": "Un état se lit dans un champ fixe ; à défaut, il est dit inconnu.",
+      "source": "demande",
+      "ou": "",
+      "citation": "lire un champ fixe, sinon dire inconnu",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 17,
+      "texte": "L'état est relu juste avant d'écrire.",
+      "source": "demande",
+      "ou": "",
+      "citation": "relire l'état juste avant d'écrire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 18,
+      "texte": "La commande que chaque message conseille est jouée avant de rendre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "jouer la commande que chaque message conseille",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 19,
+      "texte": "Une décision du lead manquante (plafond, choix non écrit, accord) n'est pas contournée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 20,
+      "texte": "S'il manque une décision du lead, le message du dernier commit finit par une ligne « DÉCISION-LEAD : » portant la question et la recommandation.",
+      "source": "demande",
+      "ou": "",
+      "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 21,
+      "texte": "Une preuve de durée tient en 3 tirages avant et 3 après.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 22,
+      "texte": "Une preuve de durée utilise une seule version de node.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une seule version de node",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 23,
+      "texte": "Une preuve de durée se fait sans charge fabriquée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "sans charge fabriquée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 24,
+      "texte": "Une preuve de durée prend 15 minutes au plus au total.",
+      "source": "demande",
+      "ou": "",
+      "citation": "en 15 min au plus au total",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 25,
+      "texte": "La charge de la machine est écrite à côté du chiffre de durée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "écris la charge à côté du chiffre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 26,
+      "texte": "Un test déjà vert dont le code n'a pas changé n'est pas rejoué.",
+      "source": "demande",
+      "ou": "",
+      "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 27,
+      "texte": "La suite entière du projet n'est jouée ni dans la session, ni par la relecture.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 28,
+      "texte": "Pendant le lot, seuls sont joués les tests des fichiers touchés et de ceux qui les importent.",
+      "source": "demande",
+      "ou": "",
+      "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 29,
+      "texte": "Une suite entière n'est jouée que pour comprendre un rouge de la porte.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une suite entière seulement pour comprendre un rouge de la porte",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 30,
+      "texte": "Si la demande est de mesurer la porte ou la suite, la mesure tient en trois passages et 25 minutes au plus.",
+      "source": "demande",
+      "ou": "",
+      "citation": "si la demande est de MESURER la porte ou la suite, c'est accordé d'avance, trois passages et 25 min au plus",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 31,
+      "texte": "Une mesure demandée de la porte ou de la suite n'est jamais remise à un autre lot.",
+      "source": "demande",
+      "ou": "",
+      "citation": "jamais remis à un autre lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 32,
+      "texte": "Les leçons des derniers refus sont contrôlées une par une sur le diff.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Leçons de nos derniers refus, à contrôler une par une sur ton diff",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 33,
+      "texte": "Le code est essayé sur la vraie entrée, pas sur un détail inventé, avant de rendre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 34,
+      "texte": "Avant de modifier une fonction, ses appelants, ses doublons et les chemins voisins sont cherchés par grep.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 35,
+      "texte": "Tous les sites trouvés sont traités dans le même lot.",
+      "source": "demande",
+      "ou": "",
+      "citation": "traiter tous les sites dans le même lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 36,
+      "texte": "Chaque doc, carte.md et aide CLI qui décrit le comportement changé est relu.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 37,
+      "texte": "Toute phrase de documentation devenue fausse est corrigée avant de rendre, selon la règle docs.sync de cadence.yaml.",
+      "source": "demande",
+      "ou": "",
+      "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 38,
+      "texte": "Quand une valeur est lue avant d'agir (plan, tour, verdict, réglage), le cas où la source change entre la lecture et l'usage est testé.",
+      "source": "demande",
+      "ou": "",
+      "citation": "tester le cas où la source change entre la lecture et l'usage",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 39,
+      "texte": "L'échec réel est provoqué dans un test et le message affiché est comparé à la cause mesurée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 40,
+      "texte": "Un message d'échec n'accuse pas une cause voisine.",
+      "source": "demande",
+      "ou": "",
+      "citation": "il ne doit ni accuser une cause voisine",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 41,
+      "texte": "Un message d'échec ne se contredit pas.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ni se contredire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 42,
+      "texte": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), deux reformulations sont jouées.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 43,
+      "texte": "Pour tout appariement de textes, des formes voisines réelles sont jouées, y compris en code en ligne.",
+      "source": "demande",
+      "ou": "",
+      "citation": "des formes voisines réelles, y compris en code en ligne",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 44,
+      "texte": "Chaque message de refus ou de remède est rejoué dans un test.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Rejouer chaque message de refus ou de remède dans un test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 45,
+      "texte": "La commande citée par un message marche telle quelle, options comprises, depuis le dossier où on la tape.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 46,
+      "texte": "Pour toute clé de cache ou d'identité, deux entrées distinctes donnant la même clé sont cherchées et font l'objet d'un test.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Pour toute clé de cache ou d'identité, chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune) et en faire un test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 47,
+      "texte": "Deux entités voisines de même nom (projet et worktree homonymes, L11 et L118, beta:L18) sont testées avant de rendre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Tester deux entités voisines de même nom (projet et worktree homonymes, L11 et L118, beta:L18) avant de rendre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 48,
+      "texte": "Avant de rendre, chaque critère d'acceptation numéroté est coché avec sa preuve rejouable (code ou test).",
+      "source": "demande",
+      "ou": "",
+      "citation": "cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 49,
+      "texte": "Une fois les tests verts et avant de rendre, une relecture est faite dans la session par un sous-agent neuf (outil Agent, general-purpose).",
+      "source": "demande",
+      "ou": "",
+      "citation": "une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 50,
+      "texte": "Le sous-agent relecteur reçoit la demande du lot et le diff à lire lui-même, sans résumé de l'auteur.",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 51,
+      "texte": "Le relecteur cherche ce qui casse : les points de la demande et chaque critère du lot, un par un.",
+      "source": "demande",
+      "ou": "",
+      "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 52,
+      "texte": "Le relecteur rend chaque défaut avec une commande qui le montre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "rend chaque défaut avec une commande qui le montre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 53,
+      "texte": "Tout défaut montré dans ce que ce run a écrit est corrigé, petit ou grand.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 54,
+      "texte": "Chaque correction de défaut s'accompagne d'un test vu rouge puis vert.",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec un test vu rouge puis vert",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 55,
+      "texte": "En correction de revue, les défauts mineurs anciens restent laissés.",
+      "source": "demande",
+      "ou": "",
+      "citation": "en correction de revue, les mineurs anciens restent laissés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 56,
+      "texte": "Une seule relecture est faite.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une seule relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 57,
+      "texte": "Le dernier commit porte la ligne « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) ».",
+      "source": "demande",
+      "ou": "",
+      "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 58,
+      "texte": "Le battement de run --fond nomme ce que fait la session même hors Bash.",
+      "source": "plan",
+      "ou": "title",
+      "citation": "le battement de run --fond nomme ce que fait la session",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 59,
+      "texte": "Le battement nomme le sous-agent en cours avec sa description et son âge.",
+      "source": "plan",
+      "ou": "title",
+      "citation": "sous-agent en cours (description, âge)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 60,
+      "texte": "À défaut de sous-agent en cours, le battement donne le dernier outil et son âge, sous la forme « dernier geste : Edit il y a 40 s ».",
+      "source": "plan",
+      "ou": "title",
+      "citation": "« dernier geste : Edit il y a 40 s »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 61,
+      "texte": "Le battement nomme les étapes passées : tests, porte verte à hh:mm, banc, auto-revue.",
+      "source": "plan",
+      "ou": "title",
+      "citation": "(tests, porte verte à hh:mm, banc, auto-revue)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 62,
+      "texte": "La mesure du lot donne 0 battement vide sur un run rejoué avec un sous-agent et un Edit.",
+      "source": "plan",
+      "ou": "title",
+      "citation": "0 battement vide sur un run rejoué avec un sous-agent et un Edit",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 63,
+      "texte": "Dans la résolution du conflit de v2/src/run/cli.ts (aide de cadence run), garder `${AIDE_AVEC}` venu de main.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1274.md",
+      "ou": "Pour l'intégration",
+      "citation": "garder `${AIDE_AVEC}`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 64,
+      "texte": "Dans la résolution du conflit de v2/src/run/cli.ts, garder la nouvelle ligne `--fond` du lot.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/.cadence/revues/cadence-L1274.md",
+      "ou": "Pour l'intégration",
+      "citation": "la nouvelle ligne `--fond`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 65,
+      "texte": "Si l'aide de cadence run change, les cas de test/golden/ sont réenregistrés avec `node scripts/golden-master.mjs --enregistrer` et leur diff est relu.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1274.patch",
+      "ou": "commit ffb76f1fb, .cadence/carte.md",
+      "citation": "la changer demande `node scripts/golden-master.mjs --enregistrer`, diff relu",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 66,
+      "texte": "Chaque point du contrat .cadence/contrats/L1274.json porte son champ « rendu » avant de finir.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1274.patch",
+      "ou": "commit aacfbd953, .cadence/contrats/L1274.json, consigne",
+      "citation": "Avant de finir, écris pour CHAQUE point son champ",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 67,
+      "texte": "Le fichier de contrat rempli est commité.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1274.patch",
+      "ou": "commit aacfbd953, .cadence/contrats/L1274.json, consigne",
+      "citation": "puis commite ce fichier",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 68,
+      "texte": "Un point fait du contrat cite comme preuve un fichier commité, un test de préférence.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1274.patch",
+      "ou": "commit aacfbd953, .cadence/contrats/L1274.json, consigne",
+      "citation": "un fichier commité qui le prouve (un test de préférence)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 69,
+      "texte": "Dans le contrat, aucun point n'est retiré.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/patchs/cadence-L1274.patch",
+      "ou": "commit aacfbd953, .cadence/contrats/L1274.json, consigne",
+      "citation": "ne retire aucun point",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 70,
+      "texte": "Une ligne de battement ne dit plus « aucune commande en cours » quand la session travaille (sous-agent, Read, Edit).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "But",
+      "citation": "Une ligne `battement` ne dit plus « aucune commande en cours » quand la session travaille (sous-agent, Read, Edit).",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 71,
+      "texte": "C1 : quand une commande Bash est en cours, la ligne reste inchangée au caractère près.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C1",
+      "citation": "Commande Bash en cours : ligne inchangée au caractère près.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 72,
+      "texte": "C2 : sans commande et avec un appel Agent/Task sans tool_result dans la transcription principale, la ligne dit « sous-agent en cours : <description> (depuis <durée>) ».",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C2",
+      "citation": "Pas de commande, un appel Agent/Task sans son tool_result dans la transcription principale : « sous-agent en cours : <description> (depuis <durée>) »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 73,
+      "texte": "C2 : plusieurs sous-agents en cours sont tous nommés, 3 au plus, puis « +N ».",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C2",
+      "citation": "Plusieurs : tous nommés, 3 au plus puis « +N ».",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 74,
+      "texte": "C3 : sinon, la ligne dit « dernier geste : <outil> il y a <durée> ».",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C3",
+      "citation": "Sinon : « dernier geste : <outil> il y a <durée> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 75,
+      "texte": "C3 : le dernier geste est le plus récent tool_use entre la transcription principale et celles des sous-agents.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C3",
+      "citation": "le plus récent tool_use entre transcription principale et sous-agents",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 76,
+      "texte": "C4 : transcription absente : repli sur « aucune commande en cours ».",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C4",
+      "citation": "Transcription absente",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 77,
+      "texte": "C4 : transcription illisible : repli sur « aucune commande en cours ».",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C4",
+      "citation": "illisible",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 78,
+      "texte": "C4 : dernière ligne de transcription coupée : repli sur « aucune commande en cours ».",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C4",
+      "citation": "dernière ligne coupée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 79,
+      "texte": "C4 : session vide : repli sur « aucune commande en cours ».",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C4",
+      "citation": "session vide : repli sur « aucune commande en cours »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 80,
+      "texte": "C4 : la lecture de la transcription ne lève jamais d'exception ; un battement ne tue pas le veilleur.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C4",
+      "citation": "jamais une exception (un battement ne tue pas le veilleur)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 81,
+      "texte": "C5 : les étapes passées sont affichées en fin de ligne.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C5",
+      "citation": "Fin de ligne : étapes passées",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 82,
+      "texte": "C5 : les étapes passées sont prises dans l'état seul.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C5",
+      "citation": "prises dans l'état seul",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 83,
+      "texte": "C5 : la porte verte est affichée avec son heure.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C5",
+      "citation": "Porte verte avec son heure",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 84,
+      "texte": "C5 : un champ d'heure optionnel est ajouté à `portes[]`.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C5",
+      "citation": "ajouter un champ d'heure à `portes[]`, optionnel",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 85,
+      "texte": "C5 : un ancien état sans champ d'heure n'affiche pas d'heure et n'invente rien.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C5",
+      "citation": "un ancien état sans ce champ n'affiche pas d'heure, n'invente rien",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 86,
+      "texte": "C6 : le préfixe de la ligne reste lisible par `heureBattement` (MOTIF).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C6",
+      "citation": "Le préfixe reste lisible par `heureBattement` (MOTIF, :23)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 87,
+      "texte": "C6 : le battement reste une seule ligne.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C6",
+      "citation": "la ligne reste UNE ligne",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 88,
+      "texte": "C6 : une description sur plusieurs lignes est aplatie.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C6",
+      "citation": "description sur plusieurs lignes ou très longue aplatie",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 89,
+      "texte": "C6 : une description très longue est coupée.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C6",
+      "citation": "très longue aplatie et coupée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 90,
+      "texte": "C7 : le rejeu d'un run fixture avec un sous-agent ouvert puis un Edit donne 0 battement « aucune commande en cours ».",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C7",
+      "citation": "Rejeu d'un run fixture avec un sous-agent ouvert puis un Edit : 0 battement « aucune commande en cours »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 91,
+      "texte": "C8 : la lecture est bornée : une transcription de plusieurs Mo n'est pas relue en entier à chaque battement si la fin suffit.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C8",
+      "citation": "Lecture bornée : pas de relecture entière d'une transcription de plusieurs Mo à chaque battement si la fin suffit",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 92,
+      "texte": "C8 : un Agent ouvert depuis longtemps est quand même trouvé.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C8",
+      "citation": "un Agent ouvert depuis longtemps doit quand même être trouvé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 93,
+      "texte": "C8 : un test couvre un Agent ouvert suivi de plus de 200 lignes après l'appel.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C8",
+      "citation": "tester avec plus de 200 lignes après l'appel",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 94,
+      "texte": "C9 : « tests, banc, auto-revue » ne sont dits que s'ils viennent d'un fait (étape, commande vue).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C9",
+      "citation": "ne les dire que s'ils viennent d'un fait (étape, commande vue)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 95,
+      "texte": "C9 : à défaut de fait, le fragment de changelog écrit que tests, banc et auto-revue ne sont pas couverts.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, C9",
+      "citation": "Sinon l'écrire dans le fragment de changelog comme non couvert.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 96,
+      "texte": "La preuve est la commande vitest sur les tests run-battement l1224, l1233 et l1274.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Critères, Preuve",
+      "citation": "npx vitest run v2/test/run-battement-l1224.test.ts v2/test/run-battement-l1233.test.ts v2/test/run-battement-l1274.test.ts",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 97,
+      "texte": "Une seule fonction donne le chemin de transcription, sans 4e copie.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Voisins",
+      "citation": "Une seule fonction de chemin de transcription ; ne pas écrire la 4e copie.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 98,
+      "texte": "La fonction de chemin de transcription est mise dans un script .mjs avec son .d.mts.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Voisins",
+      "citation": "La mettre dans un script .mjs (+ .d.mts)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 99,
+      "texte": "v2/src/inactif.ts est branché sur cette fonction commune.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Voisins",
+      "citation": "l'y brancher",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 100,
+      "texte": "`transcription` de src/salle/salle-local.ts:30 n'est traitée que si l'échange est d'une ligne.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Voisins",
+      "citation": "À traiter seulement si l'échange est d'une ligne",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 101,
+      "texte": "Si l'échange dans salle-local.ts dépasse une ligne, le laisser et le dire.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Voisins",
+      "citation": "sinon laisser et le dire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 102,
+      "texte": "`transcripts` de v2/hooks/lecture-obligatoire.mjs est laissé tel quel.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Voisins",
+      "citation": "v2/hooks/lecture-obligatoire.mjs `transcripts` : à laisser",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 103,
+      "texte": "noteSilence et noteBloquee sont laissées telles quelles.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Voisins",
+      "citation": "noteSilence (:262) et noteBloquee (inactif.ts) : à laisser",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 104,
+      "texte": "Vérifier que les tests de noteSilence et noteBloquee restent verts.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Voisins",
+      "citation": "vérifier que leurs tests restent verts",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 105,
+      "texte": "Reprise (`--reponse`) : l'état est relu à chaque battement, car l'id de session peut y changer.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Voisins",
+      "citation": "relire l'état à chaque battement",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 106,
+      "texte": "En phase porte ou intégration, sans session vivante, le « dernier geste » d'une session finie n'est pas affiché comme si elle travaillait.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Voisins",
+      "citation": "Phase porte ou intégration (aucune session vivante) : ne pas afficher « dernier geste » d'une session finie comme si elle travaillait.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 107,
+      "texte": "Un test couvre la phase porte ou intégration sans session vivante.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Voisins",
+      "citation": "À traiter, un test.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 108,
+      "texte": "Les attentes « aucune commande en cours » de run-battement-l1224.test.ts:153 et :226 restent vertes.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Voisins",
+      "citation": "les garder verts (sessions sans transcription)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 109,
+      "texte": "Les tests de run-battement-l1224.test.ts ne sont pas affaiblis.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Voisins",
+      "citation": "ne pas les affaiblir",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 110,
+      "texte": "`cadence inspect`, la salle et le HUD sont laissés tels quels.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Voisins",
+      "citation": "`cadence inspect`, la salle, le HUD : à laisser",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 111,
+      "texte": "Les entrées réelles listées dans la fiche sont lues.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Entrées réelles",
+      "citation": "vérifiées présentes ; à lire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 112,
+      "texte": "Une fixture anonymisée est tirée des entrées réelles.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Entrées réelles",
+      "citation": "en tirer une fixture anonymisée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 113,
+      "texte": "Aucun chemin de poste ne figure dans un test.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Entrées réelles",
+      "citation": "jamais un chemin de poste dans un test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 114,
+      "texte": "Réutiliser `duree`, `ligneBattement` et `derniereEcriture`.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "À réutiliser",
+      "citation": "`duree`, `ligneBattement`, `derniereEcriture`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 115,
+      "texte": "Réutiliser scripts/jetons-agents.mjs:39-53 pour repérer les appels Agent/Task.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "À réutiliser",
+      "citation": "scripts/jetons-agents.mjs:39-53 (repérer les appels Agent/Task)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 116,
+      "texte": "Réutiliser scripts/commandes-hote.mjs:164 pour le dernier tool_use d'un flux.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "À réutiliser",
+      "citation": "scripts/commandes-hote.mjs:164 (dernier tool_use d'un flux)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 117,
+      "texte": "Réutiliser scripts/relecture-compaction.mjs pour tolérer une ligne coupée.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "À réutiliser",
+      "citation": "scripts/relecture-compaction.mjs (ligne coupée tolérée)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 118,
+      "texte": "Livrer les modifications de scripts/battement-run.mjs et de son .d.mts.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Fichiers",
+      "citation": "scripts/battement-run.mjs et .d.mts",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 119,
+      "texte": "Le script de lecture de transcription est inscrit dans `files` de package.json.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Fichiers",
+      "citation": "script de lecture de transcription (à inscrire dans `files` de package.json)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 120,
+      "texte": "L'heure de porte est ajoutée dans v2/src/run/run.ts, dont le budget de 2133 peut être haussé d'office.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Fichiers",
+      "citation": "v2/src/run/run.ts (heure de porte, budget run 2133 : hausse d'office possible)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 121,
+      "texte": "La doc docs/v2/2026-11-09-cadence-run.md (lignes 260-271) est mise à jour.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Fichiers",
+      "citation": "docs/v2/2026-11-09-cadence-run.md:260-271",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 122,
+      "texte": "Le fragment changelog.d/L1274.md est livré.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Fichiers",
+      "citation": "changelog.d/L1274.md",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 123,
+      "texte": "Un test neuf est livré.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Fichiers",
+      "citation": "test neuf",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 124,
+      "texte": "La période du battement n'est pas modifiée (hors périmètre).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Fichiers, Hors périmètre",
+      "citation": "Hors périmètre : la période du battement",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 125,
+      "texte": "Les seuils de silence ne sont pas modifiés (hors périmètre).",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Fichiers, Hors périmètre",
+      "citation": "les seuils de silence",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 126,
+      "texte": "L'`input` des outils n'est jamais écrit dans le journal du battement.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Risque et question",
+      "citation": "ne jamais y mettre l'`input` des outils",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 127,
+      "texte": "Décision retenue : l'heure est mise dans `portes[]` sous forme de champ optionnel.",
+      "source": "/home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1274.md",
+      "ou": "Risque et question",
+      "citation": "Recommandation : oui, champ optionnel",
+      "citation_verifiee": true,
+      "rendu": null
+    }
+  ],
+  "alertes": []
+}

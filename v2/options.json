@@ -96,6 +96,7 @@
     "cadence2 --sans-spec": "docs/v2/2026-11-09-cadence-run.md",
     "cadence2 --vu": "docs/raf.md",
     "cadence2 --vu-depot": "docs/raf.md",
-    "cadence2 --revue": "docs/raf.md"
+    "cadence2 --revue": "docs/raf.md",
+    "cadence2 --tous": "docs/lead.md"
   }
 }

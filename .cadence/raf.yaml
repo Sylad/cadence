@@ -9467,12 +9467,15 @@ lots:
   - id: L1386
     title: "cadence inspect : une porte rouge compte du verdict rouge au vert suivant (porte rouge, correction, porte rejouée), issue #107"
     public: cadence inspect counts a red gate up to the next green one
-    status: todo
+    status: done
     estimate: 0.3
     quickwin: true
     created: 2027-01-01
     notes:
       - { date: 2027-01-01, text: "Issue #107 (compte pro, mesuré sur la 3.3.0). Critères : 1. la perte d'une porte rouge va de son verdict au verdict vert suivant du même run ; 2. --json et le texte montrent les trois parts : porte rouge, correction et attentes, porte rejouée ; leur somme égale le total ; 3. un run fini sans vert compte jusqu'à sa fin et le dit ; 4. cas du ticket rejoué à l'échelle, noms inventés : 395 s + correction + 854 s donnent le temps total entre les deux verdicts, et non 6,6 min ; 5. rien n'est compté deux fois avec la compaction (#106). Hors périmètre : les autres causes." }
+    review: { date: 2027-01-01, verdict: "conforme : revue auto ba9f4dba76a5843f08eb4b5d096112658b7b1fa5 (.cadence/revues/cadence-L1386.md), reporté sur main 2c42f59d4", commit: 2c42f59d40e2289b195e29214247da9624002889, time: "14:02", instant: "2027-01-01T13:02:58.521Z" }
+    started: 2027-01-01
+    finished: 2027-01-01
   - id: L1387
     title: "cadence analyse : lire la sortie de ruff format 0.17 (« unformatted: » puis « --> fichier »), sinon la porte de tout projet Python est rouge sans fichier"
     status: doing

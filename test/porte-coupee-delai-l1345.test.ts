@@ -83,8 +83,9 @@ describe('L1345 — une suite coupée à son délai n\'est jamais verte', () => 
     expect(p.rejeux()).toEqual([]);
   });
 
+  // --preserve-status : sans lui, le timeout d'uutils (Ubuntu 26.04, runner GitHub) rend 124 au lieu de 137.
   it('coupée par `timeout -s KILL` (code 137) : rouge aussi, la ligne dit le signal et non un délai (relecture du lot)', { timeout: 20 * DELAI }, async () => {
-    const p = projet((suite, rejeu) => `porte:\n  test: "timeout -s KILL ${Math.ceil(DELAI / 1000)} ${suite.replaceAll(/([ab])\.test/g, 'front/$1.test')}"\n  testReplay: "${rejeu}"\n`, 600_000);
+    const p = projet((suite, rejeu) => `porte:\n  test: "timeout --preserve-status -s KILL ${Math.ceil(DELAI / 1000)} ${suite.replaceAll(/([ab])\.test/g, 'front/$1.test')}"\n  testReplay: "${rejeu}"\n`, 600_000);
     const r = await porte(p);
     expect(r.code, r.texte).toBe(1);
     expect(r.texte).toContain(ROUGE);

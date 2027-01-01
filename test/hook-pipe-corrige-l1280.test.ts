@@ -26,6 +26,8 @@ for (const nom of ['npx', 'npm', 'git', 'tsc', 'cadence', 'raf', 'python3']) {
   writeFileSync(join(faux, nom), '#!/bin/sh\necho "ligne de $0"\nexit "${CODE:-0}"\n');
   chmodSync(join(faux, nom), 0o755);
 }
+// rg n'est pas installé partout (runner GitHub) : un vrai filtre, à son nom.
+writeFileSync(join(faux, 'rg'), '#!/bin/sh\nexec grep "$@"\n', { mode: 0o755 });
 const jouer = (command: string, code: number) => spawnSync('bash', ['-c', command], { encoding: 'utf8', env: { PATH: `${faux}:${process.env.PATH}`, CODE: String(code), TMPDIR: faux } });
 
 describe('L1280 — la commande corrigée rend le code de sortie de la commande de tête', () => {

@@ -7266,6 +7266,8 @@ lots:
     estimate: 1
     created: 2026-12-10
     finished: 2026-12-31
+    notes:
+      - { date: 2027-01-01, text: "Raison de l'abandon du 31-12, perdue par raf drop (texte donné sans --reason) : fait autrement, pertes et relectures entrent dans cadence avec L1363 (inquisition)" }
   - id: L1132
     title: "cadence run : compter les revues d'une sous-tâche (L12/t1) pour la bascule Fable de L726 — vécu 10-12 20 h 52 : L1126/t1 à sa 3e passe (2 non conformes) lancé en Opus, « revues non comptées : lot L1126/t1 absent du plan ». Mesure : 0 ligne « revues non comptées » pour une sous-tâche du plan."
     status: done
@@ -7357,6 +7359,7 @@ lots:
     created: 2026-12-11
     notes:
       - { date: 2026-12-11, text: "11-12 : 178 revues non conformes sur 396 du 04 au 11-12 (~90 h de passes), 25 % des lots à 3 revues ou plus (D-92 du dossier parent). Déjà posé côté moteur local : périmètre fermé dès la 2e revue, compte sur le lot entier, garde CAUSE_DE_FOND. À rendre générique dans cadence. Mesure : part des lots ≥ 3 revues, 25 % → < 10 %, relecture 18-12." }
+      - { date: 2027-01-01, text: "Raison de l'abandon du 31-12, perdue par raf drop (texte donné sans --reason) : remplacé par la règle d'entrée du 30-12 et D-152 (refus seulement si pire que main)" }
     finished: 2026-12-31
   - id: L1142
     title: "Fichiers de notes ajoutés en parallèle (.cadence/carte.md, changelog) : fusion par union posée par cadence init / cadence run (attribut merge=union), pour qu'un report ou une intégration ne bute plus sur deux notes ajoutées au même endroit"
@@ -7390,6 +7393,7 @@ lots:
     created: 2026-12-11
     notes:
       - { date: 2026-12-11, text: "11-12 20 h 57 (revue L1088 conforme) : git restore --staged déjà corrigé par L1088. Reste : (1) sous-shell suivi d'une redirection ou de 2>&1 — (cd docs && cat a.md b.md) > docs/p.md rend « relue » (régression), le cd déborde sur la commande suivante (relecture-compaction.mjs:181-189, :199-207) ; (2) cp -t /tmp docs/p.md rend « sans relecture » (:231) ; (3) écriture d'un sous-agent subagents/*.jsonl." }
+      - { date: 2027-01-01, text: "Raison de l'abandon du 31-12, perdue par raf drop (texte donné sans --reason) : cas de banc sans usage réel depuis le 12-12, restes (1) à (3) compris" }
     finished: 2026-12-31
   - id: L1147
     title: "Banc v2 : scripts/connaissances-run.mjs (importé par v2/scripts/perimetre.mjs:11 et bras.ts) entre dans l'empreinte et dans nonCommite ; v2/vitest.config.ts pose NODEVICE_SELECT pour la suite v2 lancée seule (ecran-juge-l1086 attend 120 s sous WSLg) — hors périmètre de la revue L1090 du 11-12 19 h 43 (recréé : le 1er commit ed27673a a été effacé par un reset de integrer-revu.sh)"
@@ -7397,6 +7401,8 @@ lots:
     estimate: 0.2
     created: 2026-12-11
     finished: 2026-12-31
+    notes:
+      - { date: 2027-01-01, text: "Raison de l'abandon du 31-12, perdue par raf drop (texte donné sans --reason) : outil de banc, aucun banc prévu ; à rouvrir si un banc le montre" }
   - id: L1148
     title: "Garde de tenue (ref-guard.ts:242, leftState) : quand l'arbre est sale avant la commande refusée (update-ref, branch -f, symbolic-ref), ne plus attribuer le travail en cours à cette commande ni conseiller git reset --merge (qui vide l'index) — hors périmètre de la revue L1064 du 11-12 20 h 28"
     status: todo
@@ -7515,12 +7521,16 @@ lots:
     estimate: 1
     created: 2026-12-12
     finished: 2026-12-31
+    notes:
+      - { date: 2027-01-01, text: "Raison de l'abandon du 31-12, perdue par raf drop (texte donné sans --reason) : outil de banc, aucun banc prévu" }
   - id: L1163
     title: "run : le premier refus de boucle.ts:121 rend la même dernière ligne que le suivant (cause indiscernable dans le journal) — hors périmètre de la revue L1149 du 12-12 (~/projects/developpeur/.cadence/revues/cadence-L1149.md)"
     status: dropped
     estimate: 1
     created: 2026-12-12
     finished: 2026-12-31
+    notes:
+      - { date: 2027-01-01, text: "Raison de l'abandon du 31-12, perdue par raf drop (texte donné sans --reason) : message de journal, aucun effet vu depuis le 12-12" }
   - id: L1164
     title: "hud lots : le panneau n'affiche plus aucun projet (« Lots illisibles : cadence lead tour n'a pas répondu ») — vécu 12-12 14 h 13 (Sylvain : « hud lots marche toujours? je ne vois plus la liste des projets ») : cadence lead tour --json met 23,7 s sur 16 projets (machine chargée, 6 runs), le mod ne lui laisse que 20 s (mods/cadence-hud register.tsx:286). Mesurer où le tour passe son temps et le ramener sous quelques secondes (cache, lecture parallèle, appels gh/réseau hors du chemin du panneau) ; un délai dépassé garde la dernière lecture affichée, datée, au lieu d'effacer la liste (invariant 5). Puis vérifier sur capture l'alignement de la liste et que les projets finis restent masqués. Mesure : durée du tour sous charge, panneau jamais vide quand une lecture a déjà réussi."
     status: done
@@ -9436,6 +9446,15 @@ lots:
     estimate: 1
     after: [ L1381 ]
     created: 2027-01-01
+  - id: L1385
+    title: raf drop sans raison refusé, et aucune commande raf n'ignore en silence un argument en trop
+    status: todo
+    estimate: 0.3
+    quickwin: true
+    created: 2027-01-01
+    notes:
+      - { date: 2027-01-01, text: "fichiers : src/cli/lot-commands.ts, src/cli.ts, src/lead/demandes-tour.ts, src/plan-states.ts, test/, changelog.d/L1385.md" }
+      - { date: 2027-01-01, text: "Vécu le 31-12 : raf drop L1131 « raison » (sans --reason) a abandonné six lots et jeté les six raisons sans rien dire ; condamnation I53. Critères : 1. raf drop <id> sans --reason, avec une raison vide, ou avec un texte en trop, sort en erreur, laisse le plan identique à l'octet près et donne la commande correcte. 2. Avec --reason, le lot passe à dropped et porte la note. 3. Les messages qui conseillent raf drop montrent --reason. 4. Toute commande raf qui reçoit un argument en trop (raf start, done, todo…) le refuse en le nommant ; un essai parcourt la table des commandes, donc une commande neuve est couverte. 5. Essai intitulé « drop sans raison refusé (L1131, L1147, L1162, L1163) ». Hors périmètre : les abandons plus anciens." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

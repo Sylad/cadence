@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chmodSync } from 'node:fs';
 import { parseSession, isQuotaMessage } from '../src/session-claude/result.js';
-import { BOUNDS_HOOK, buildArgs, buildLocalArgs, buildRetryArgs, realClaude, claudeConfigDir, enabledPlugins, settingsFiles, projectLogDir, readAgents, runSession, type StepSpec } from '../src/session-claude/launch.js';
+import { BOUNDS_HOOK, enTete, buildArgs, buildLocalArgs, buildRetryArgs, realClaude, claudeConfigDir, enabledPlugins, settingsFiles, projectLogDir, readAgents, runSession, type StepSpec } from '../src/session-claude/launch.js';
 
 import { AGENTS_DIR } from '../src/skills.js';
 import { tempDir } from './helpers.js';
@@ -245,6 +245,22 @@ describe('agents du paquet', () => {
     // StructuredOutput ajouté : sans lui, un agent aux outils restreints ne rend jamais structured_output (sonde réelle du 04-10)
     expect(agents['code-reviewer'].tools).toEqual(['Read', 'Grep', 'Glob', 'Bash', 'StructuredOutput']);
     expect(agents['code-reviewer'].description).toMatch(/Code reviewer/);
+  });
+});
+
+describe('en-tête que YAML refuse, lu clé par clé (enTete, L1327)', () => {
+  // La forme vient de test/spec-pret-l1327.test.ts (`installe`) : description non citée avec « : » dedans, comme les agents installés dans ~/.claude/agents.
+  const bloc = (suite: string) => `name: cartes\ndescription: Expert cartes (projet perso) : OACI, symboles.${suite}\nmodel: opus`;
+
+  it('les lignes en retrait se joignent par une espace, les espaces d une même ligne restent', () => {
+    expect(enTete(bloc('  \n  Exemple :  « les vagues ». \r\n \n\tFin.')).description).toBe('Expert cartes (projet perso) : OACI, symboles. Exemple :  « les vagues ». Fin.');
+  });
+
+  it('une longue suite d espaces se lit en temps linéaire', () => {
+    const debut = performance.now();
+    const lu = enTete(bloc(`${' '.repeat(150_000)}fin`)).description as string;
+    expect(lu.endsWith(' fin')).toBe(true);
+    expect(performance.now() - debut).toBeLessThan(2000); // plus de 6 s avec /\s*\n\s*/g, quelques ms sans retour arrière
   });
 });
 

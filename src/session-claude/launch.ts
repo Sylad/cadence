@@ -267,7 +267,7 @@ export function enTete(bloc: string): Record<string, unknown> {
   try { return (parse(lf) ?? {}) as Record<string, unknown>; } catch {
     return Object.fromEntries([...lf.matchAll(/^([A-Za-z][\w-]*):(.*(?:\n[ \t].*)*)/gm)].map(([, cle, v]) => [cle!,
       cle === 'tools' ? v!.split(/[,\n]/).map((t) => sansGuillemets(t.replace(/^\s*(?:- |\[)|\]\s*$/g, ''))).filter(Boolean)
-        : cle === 'omitClaudeMd' ? v!.trim() === 'true' : sansGuillemets(v!.replace(/\s*\n\s*/g, ' '))]));
+        : cle === 'omitClaudeMd' ? v!.trim() === 'true' : sansGuillemets(v!.replace(/\s+/g, (blancs) => blancs.includes('\n') ? ' ' : blancs))]));
   }
 }
 

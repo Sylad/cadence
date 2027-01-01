@@ -4,20 +4,26 @@
 /** Les options sans valeur et le champ qu'elles posent. */
 const DRAPEAUX = { '--sans-porte': 'sansPorte', '--complet': 'complet', '--relire': 'relire', '--sans-integration': 'sansIntegration' };
 
+/** Les options suivies d'une valeur et ce qu'elles en font ; `v` est undefined quand la valeur manque. Une Map : un mot de la demande n'y trouve jamais une méthode d'objet. */
+const A_VALEUR = new Map([
+  ['--piece', (o, v) => { o.pieces.push(v); }],
+  ['--taille', (o, v) => { o.taille = v; }],
+  ['--sans-spec', (o, v) => { o.sansSpec = v ?? ''; }],
+  ['--lot', (o, v) => { o.lot = v; }],
+  ['--avec', (o, v) => { o.avec = [o.avec, v ?? ''].filter((x) => x !== undefined).join(','); }], // L1346 : plusieurs --avec s'ajoutent
+  ['--registre', (o, v) => { o.registres.push(/^D-\d+$/.test(v ?? '') ? v : ''); }], // ou --demande-humaine : une seule des deux, et un id D-<n>
+  ['--modele', (o, v) => { o.choix = v ?? ''; }],
+]);
+
 /** Les options lues ; une valeur manquante reste vide ou undefined, cli.ts refuse alors l'usage. */
 export function optionsLancement(a) {
   const o = { pieces: [], mots: [], registres: [], taille: undefined, lot: undefined, avec: undefined, choix: undefined,
     sansPorte: false, complet: false, relire: false, sansIntegration: false, sansSpec: undefined };
   for (let i = 0; i < a.length; i++) {
-    if (a[i] === '--piece') o.pieces.push(a[++i]);
-    else if (a[i] === '--taille') o.taille = a[++i];
+    const lireValeur = A_VALEUR.get(a[i]);
+    if (lireValeur) lireValeur(o, a[++i]);
     else if (DRAPEAUX[a[i]]) o[DRAPEAUX[a[i]]] = true;
-    else if (a[i] === '--sans-spec') o.sansSpec = a[++i] ?? '';
-    else if (a[i] === '--lot') o.lot = a[++i];
-    else if (a[i] === '--avec') o.avec = [o.avec, a[++i] ?? ''].filter((x) => x !== undefined).join(','); // L1346 : plusieurs --avec s'ajoutent
     else if (a[i] === '--demande-humaine') o.registres.push('humaine');
-    else if (a[i] === '--registre') o.registres.push(/^D-\d+$/.test(a[++i] ?? '') ? a[i] : ''); // une seule des deux, et un id D-<n>
-    else if (a[i] === '--modele') o.choix = a[++i] ?? '';
     else if (!['--fond', '--sans-maquette', '--hors-ordre'].includes(a[i])) o.mots.push(a[i]);
   }
   return o;

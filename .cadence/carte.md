@@ -1438,7 +1438,10 @@
 
 - `src/inspect/red-gate.ts` (`redGates`) : une perte par porte rouge, de son départ au verdict vert suivant du même run, en trois parts (`gate`, `fix`, `replay`) tirées de `portes[].duree_s` et `portes[].fin` (écrite depuis la 3.6.0). Des rouges successives se suivent bout à bout ; sans vert, jusqu'à l'étape « fin » (`finEcrite`), sinon la fin de l'état. Heure absente ou contradictoire : n/d.
 - `alreadyCounted` (cause) : minutes qu'une autre perte du même run compte déjà, retirées de `lostMinutes`. Porte rouge d'un run perdu en entier : toutes ; compactage : jusqu'au total des corrections (`fix`), l'état ne donnant pas l'heure des compactages.
-- Tests : test/inspect-runs-l854.test.ts (cas du ticket sur de vrais états), test/inspect-perf-nd-l854.test.ts (n/d), test/inspect-perf-compactage-l1304.test.ts (compactage).
+- Tests : test/inspect-runs-l854.test.ts (cas du ticket sur de vrais états), test/inspect-perf-nd-l854.test.ts (n/d), test/inspect-perf-compactage-l1304.test.ts (compactage, commande proposée jouée). Ils tournent à la porte rapide du run, à la porte complète (`npx vitest run`) avant l'arrivée sur main, puis en CI.
+- Décision : le critère 1 dit « de son verdict », les critères 2 et 4 mettent les 395 s de la porte rouge dans la somme ; la perte part donc du début de la porte rouge.
+- Laissé : une correction sans porte (régénération rouge) reste n/d, l'état n'en donne pas l'heure ; les autres causes comptent chacune le run entier (une correction après revue finie `porte-rouge` compte deux fois), hors périmètre ; `fini-sans-integration` n'est pas dans `FINIS`, ces runs ne sont pas inspectés.
+- Contrôlé le 01-01 : lot lu en entier au plan ; tests des fichiers touchés et de leurs importeurs directs, jamais la suite entière ; une relecture par un sous-agent neuf (demande et diff, sans résumé) : 4 défauts mineurs, 3 corrigés, 1 dit dans docs/perf.md ; 200 000 suites de portes tirées au hasard, somme des parts toujours égale au total.
 
 ## cadence run --avec : une fournée dite par le run (L1346, D-149, D-140)
 

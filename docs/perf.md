@@ -195,8 +195,9 @@ the table now counts the minutes of each lot, of its gates and of its sessions. 
   read; a plan lot whose title holds `environnement périmé` treats both. A run handed back `sans-commit` has two labels too (L1236):
   `run sans commit` (its branch has no commit, files left or not) and `run au travail laissé hors du commit` (it committed, but a pass —
   work, gate correction, review pass of `run.loop`, contract resume — left files out of its commit), read from the detail of the state.
-- **Each minute once.** Under a cause, `N min retirée(s) du total perdu` gives the minutes that another loss of the same run already counts
-  (L1386): they stay in the cause, and are taken out of the day's `min perdues`.
+- **Minutes already counted.** Under `porte rouge` or `compactage`, `N min retirée(s) du total perdu` gives the minutes that another loss of the
+  same run already counts (L1386): they stay in the cause, and are taken out of the day's `min perdues`. The other causes each count the whole
+  run: a correction after review that ends `porte-rouge` is still counted under both.
 - **Recurrence.** A cause (same category, same label) already seen on one of the 30 previous days with runs is a `RÉCIDIVE` and comes
   first. Its line names the plan lot that treats it (a lot not dropped whose title holds the cause), or gives the ready
   `raf add --estimate 0.25 -- "<cause> : <mechanism> ; mesure : …"`; a lot finished after the inspected day could not act on it, and the
@@ -222,8 +223,9 @@ and replay a gate of 854 s (ticket #107). The loss now goes from the start of th
 - **No green.** The loss goes to the end of the run, and a line says so: `1 porte(s) rouge(s) sans porte verte ensuite : comptée(s) jusqu'à la fin
   du run`. The end is the `fin` step the run wrote, otherwise the end read from its state. A green of another run of the lot closes nothing.
 - **Not measured.** The times come from the end of each gate, in the state since 3.6.0. An older run, or times that contradict each other, is
-  `n/d`, never the red gate alone.
-- **Nothing twice.** A run already lost whole (`porte-rouge`, correction after review…) takes its red gates out of the total. The state does not
+  `n/d`, never the red gate alone. A correction that answers no gate (a red regeneration) is `n/d` too: the state has no time for it, and it may
+  already lie between a red gate and its green.
+- **Never twice with a red gate.** A run already lost whole (`porte-rouge`, correction after review…) takes its red gates out of the total. The state does not
   say when a run compacted: the lost compaction minutes that fit in the corrections are taken out too, so the total can be low, never double.
 
 ## Compaction time of a run (L1304)
@@ -239,4 +241,5 @@ On 29-12 a run of 246 min spent 54 min (22 %) in 22 compactions, and `cadence in
   minutes are lost time in `inspect` and `perf`, and the end line of `cadence run` gives them. The wall time is the one of that line, from the
   start of the run: time spent waiting for an answer or for the quota is in it, and lowers the share. The share is compared as printed, to
   one decimal: 10.04 % reads `10 %` and is not above 10 %. `perf` counts the minutes of every run above the threshold; `inspect` leaves out
-  those of a run whose whole duration is already lost (a failure, a correction after review), so its figure can be lower.
+  those of a run whose whole duration is already lost (a failure, a correction after review), and takes out of its total those that fit in the
+  correction of a [red gate](#red-gate-time-l1386), so its figure can be lower.

@@ -36,13 +36,16 @@ describe('cadence inspect', () => {
     expect(dit).toContain('compactage beta:L11 (r1) : 22 fois, 54 min (22 % du run), au-delà du seuil de 10 %');
     expect(i.causes[0]!.proposal).toMatch(/^raf add /);
   });
-  it('la commande proposée marche telle quelle, et inspect reconnaît ensuite le lot qu\'elle crée', async () => {
-    const etats = [run('r1', 'L11', 246, { compactages: TICKET })], cwd = tempDir(), plan = join(cwd, '.cadence', 'raf.yaml');
+  it.each([
+    ['compactage au-delà du seuil', { compactages: TICKET }],
+    ['tests rouges à la porte', { portes: [{ ok: false, duree_s: 395, fin: `${JOUR}T09:00:00.000Z` }, { ok: true, duree_s: 854, fin: `${JOUR}T09:45:00.000Z` }] }],
+  ])('« %s » : la commande proposée marche telle quelle, et inspect reconnaît ensuite le lot qu\'elle crée', async (cause, perte) => {
+    const etats = [run('r1', 'L11', 246, perte)], cwd = tempDir(), plan = join(cwd, '.cadence', 'raf.yaml');
     mkdirSync(join(cwd, '.cadence')); writeFileSync(plan, 'lots:\n  - id: L1\n    title: Un lot\n    status: todo\n    estimate: 1\n    created: 2026-12-29\n');
     const mots = execFileSync('bash', ['-c', `set -- ${inspectRuns(etats, JOUR, []).causes[0]!.proposal!.replace(/^raf /, '')}; printf '%s\\0' "$@"`], { encoding: 'utf8' }).split('\0').slice(0, -1);
     const err: string[] = [];
     expect([await cli(mots, { cwd, env: { RAF_TODAY: JOUR }, out: () => undefined, err: (l) => err.push(l), now: () => new Date(`${JOUR}T12:00:00`) }), err]).toEqual([0, []]);
-    const title = /title: ["']?(compactage au-delà du seuil .*)/.exec(readFileSync(plan, 'utf8'))![1]!;
+    const title = new RegExp(`title: ["']?(${cause} .*)`).exec(readFileSync(plan, 'utf8'))![1]!;
     const lot = { project: 'beta', id: 'L2', title, status: 'todo' };
     expect(inspectRuns(etats, JOUR, [lot]).causes[0]).toMatchObject({ planLot: { id: 'beta:L2' }, proposal: null });
   });

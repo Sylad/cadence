@@ -3,7 +3,7 @@
 // porte rejouée.
 import { finEcrite, type ProjectRun } from '../perf/perf-runs.js';
 
-/** Les trois parts d'une porte rouge, en minutes ; leur somme est la perte. */
+/** Les trois parts d'une porte rouge, en minutes ; leur somme est la perte. Exactes par porte, arrondies une seule fois, à la cause (`roundParts`). */
 export interface RedGateParts {
   /** La porte rouge elle-même. */
   gate: number;
@@ -19,9 +19,13 @@ interface RedGate {
 }
 
 const tenth = (n: number) => Math.round(n * 10) / 10;
-export const sumParts = (p: RedGateParts): number => tenth(p.gate + p.fix + p.replay);
-export const addParts = (a: RedGateParts, b: RedGateParts): RedGateParts =>
-  ({ gate: tenth(a.gate + b.gate), fix: tenth(a.fix + b.fix), replay: tenth(a.replay + b.replay) });
+export const sumParts = (p: RedGateParts): number => p.gate + p.fix + p.replay;
+export const addParts = (a: RedGateParts, b: RedGateParts): RedGateParts => ({ gate: a.gate + b.gate, fix: a.fix + b.fix, replay: a.replay + b.replay });
+/** Au dixième, en arrondissant les cumuls sous `total` (la perte affichée) : aucune part négative, et leur somme affichée égale ce total. */
+export function roundParts(p: RedGateParts, total: number): RedGateParts {
+  const toReplay = Math.min(total, tenth(p.gate + p.fix)), gate = Math.min(toReplay, tenth(p.gate));
+  return { gate, fix: tenth(toReplay - gate), replay: tenth(total - toReplay) };
+}
 
 const instant = (v: unknown): number => (typeof v === 'string' ? Date.parse(v) : NaN);
 const length = (v: unknown): number => (typeof v === 'number' && v >= 0 ? v * 1000 : NaN);
@@ -45,9 +49,7 @@ export function redGates(s: ProjectRun, end: number): (RedGate | null)[] {
     const nextStart = next ? instant(next.fin) - length(next.duree_s) : runEnd(s, verdict, end);
     const fix = nextStart - verdict;
     if (!Number.isFinite(gate + fix) || fix < -1000) return [null]; // 1 s : `duree_s` est arrondie, `fin` est écrite juste après elle
-    const min = (ms: number) => tenth(ms / 60_000);
-    const parts = { gate: min(gate), replay: min(replay), fix: 0 };
-    parts.fix = Math.max(0, tenth(min(gate + fix + replay) - parts.gate - parts.replay));
+    const parts = { gate: gate / 60_000, fix: Math.max(0, fix) / 60_000, replay: replay / 60_000 };
     return [{ parts, noGreen: !gates.slice(i + 1).some((g) => g.ok === true) }];
   });
 }

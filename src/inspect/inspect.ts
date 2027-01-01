@@ -5,7 +5,7 @@ import { toDay } from '../dates.js';
 import type { ProjectRun } from '../perf/perf-runs.js';
 import { court } from '../../scripts/pieces-run.mjs';
 import { compactagePerdu, direMesure, partCompactage } from '../../scripts/compactages-run.mjs';
-import { addParts, redGates, sumParts, type RedGateParts } from './red-gate.js';
+import { addParts, redGates, roundParts, sumParts, type RedGateParts } from './red-gate.js';
 import { causeSansCommit } from '../../scripts/arbre-du-run.mjs'; // revue L1236 (défaut 1)
 
 type Category = 'porte rouge' | 'rendu au lead' | 'refus d\'intégration' | 'conflit' | 'correction après revue' | 'reprise du lead' | 'compactage';
@@ -119,7 +119,7 @@ export interface Inspection {
   compactions: Compaction[];
   causes: Cause[];
   totalMinutes: number;
-  /** Minutes perdues mesurées, chacune une fois (`alreadyCounted` des causes retiré) ; `unmeasured` : pertes de durée n/d, hors de ce compte. */
+  /** Minutes perdues mesurées, `alreadyCounted` des causes retiré ; `unmeasured` : pertes de durée n/d, hors de ce compte. */
   lostMinutes: number;
   unmeasured: number;
 }
@@ -284,22 +284,23 @@ export function measureRuns(states: ProjectRun[], retakes: Retake[] = []): Resul
 }
 
 /** L1386 : les trois parts des portes rouges mesurées d'une cause, et celles qu'aucun vert n'a suivies ; rien quand aucune n'est mesurée. */
-function redGateSums(ls: Loss[]): Pick<Cause, 'parts' | 'noGreen'> {
+function redGateSums(ls: Loss[], total: number | null): Pick<Cause, 'parts' | 'noGreen'> {
   const measured = ls.flatMap((l) => (l.parts ? [l.parts] : []));
-  return measured.length === 0 ? {} : { parts: measured.reduce(addParts), noGreen: ls.filter((l) => l.noGreen).length };
+  return total === null || measured.length === 0 ? {} : { parts: roundParts(measured.reduce(addParts), total), noGreen: ls.filter((l) => l.noGreen).length };
 }
 
 /** Les causes de plus de zéro occurrence, regroupées par catégorie et étiquette. */
 function groupCauses(losses: Loss[]): Array<Omit<Cause, 'seenIn' | 'planLot' | 'recidive' | 'proposal'>> {
   const map = new Map<string, Loss[]>();
   for (const l of losses) map.set(`${l.category}\u0000${l.cause}`, [...(map.get(`${l.category}\u0000${l.cause}`) ?? []), l]);
+  const total = (ls: Loss[]) => (ls.every((l) => l.minutes === null) ? null : dixieme(ls.reduce((s, l) => s + (l.minutes ?? 0), 0)));
   return [...map.values()].map((ls) => ({
     category: ls[0]!.category,
     cause: ls[0]!.cause,
-    minutes: ls.every((l) => l.minutes === null) ? null : Math.round(ls.reduce((s, l) => s + (l.minutes ?? 0), 0) * 10) / 10,
+    minutes: total(ls),
     unmeasured: ls.filter((l) => l.minutes === null).length,
     alreadyCounted: dixieme(ls.reduce((n, l) => n + (l.alreadyCounted ?? 0), 0)),
-    ...redGateSums(ls),
+    ...redGateSums(ls, total(ls)),
     lots: [...new Set(ls.map((l) => l.lot))],
     count: ls.length,
     level: ls[0]!.level,

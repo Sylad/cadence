@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "suivre les cinq critères de sa note",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-runs-l854.test.ts:177"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1441"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "(1)",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-runs-l854.test.ts:163"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "(1)",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-runs-l854.test.ts:163"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "(1 bis)",
       "citation": "la donnée de ce qui est montré doit se voir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun écran ni capture dans ce lot"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "(1 bis)",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun écran ni capture dans ce lot"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "(2)",
       "citation": "aucun état déduit d'un texte libre par motif",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/inspect/red-gate.ts:46"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "(2)",
       "citation": "lire un champ fixe, sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-nd-l854.test.ts:45"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "(3)",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le code livré n'écrit aucun état, inspect ne fait que lire"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "(4)",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-compactage-l1304.test.ts:39"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "(5)",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1439"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "(5)",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune décision bloquante du lead ne manque ; le choix d'interprétation du critère 1 est écrit dans .cadence/carte.md"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "(6)",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot, qui change un calcul et non une vitesse"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "(6)",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot, qui change un calcul et non une vitesse"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "(6)",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot, qui change un calcul et non une vitesse"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "(6)",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot, qui change un calcul et non une vitesse"
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "(6)",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune preuve de durée dans ce lot, qui change un calcul et non une vitesse"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "(6)",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "non tenu à la lettre : après chaque correction, les fichiers de test d'inspect ont été rejoués en entier, tests déjà verts compris ; aucune suite entière"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "(7)",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1441"
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "(7)",
       "citation": "ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1441"
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "(7)",
       "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1441"
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "(7)",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1441"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "(7) EXCEPTION",
       "citation": "trois passages et 25 min au plus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : la demande n'est pas de mesurer la porte ni la suite"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "(7) EXCEPTION",
       "citation": "jamais remis à un autre lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : la demande n'est pas de mesurer la porte ni la suite"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "Leçons",
       "citation": "à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1441"
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "(a)",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-runs-l854.test.ts:163"
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "(b)",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/perf.md:210"
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "(b)",
       "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/perf.md:210"
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "(c)",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1441"
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "(c)",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/inspect/inspect.ts:211"
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "(d)",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : inspect lit chaque état une fois et n'agit pas dessus"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "(e)",
       "citation": "Provoquer l'échec réel dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-nd-l854.test.ts:45"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "(e)",
       "citation": "comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-nd-l854.test.ts:45"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "(e)",
       "citation": "il ne doit ni accuser une cause voisine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-compactage-l1304.test.ts:78"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "(e)",
       "citation": "ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-runs-l854.test.ts:211"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "(f)",
       "citation": "jouer deux reformulations",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun appariement de textes ajouté, tout se lit dans des champs fixes"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "(f)",
       "citation": "des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun appariement de textes ajouté, tout se lit dans des champs fixes"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "(g)",
       "citation": "Pour toute clé de cache ou d'identité, chercher deux entrées distinctes qui donnent la même clé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune clé de cache ni d'identité ajoutée"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "(g)",
       "citation": "en faire un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune clé ajoutée, donc aucune collision à tester"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "(h)",
       "citation": "Tester chaque format documenté du champ lot (`projet:lot`, lot seul, `-`)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "en partie : l'état d'un run porte le lot seul, affiché « projet:lot » (test/inspect-runs-l854.test.ts), et un run sans lot est écarté (même fichier) ; la forme « - » n'existe pas dans l'état et n'est pas testée"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "(h)",
       "citation": "vérifier qu’aucun nom de projet n’est inventé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-runs-l854.test.ts:163"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "(i)",
       "citation": "Pour chaque règle jugée par un test, nommer quand ce test tourne (porte, report du moteur, CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1438"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "(i)",
       "citation": "vérifier qu'il tourne avant l'arrivée sur main",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1438"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "(j)",
       "citation": "le fragment <lot>.md exigé par CLAUDE.md (L679)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1386.md:3"
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "(j)",
       "citation": "Lister changelog.d/ au sha rendu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1386.md:3"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "Relecture",
       "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1441"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "Relecture",
       "citation": "avec la demande du lot et le diff à lire lui-même",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1441"
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "Relecture",
       "citation": "sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1441"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "Relecture",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1441"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "Relecture",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1441"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "Relecture",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "4 défauts montrés, 3 corrigés ; le 4e (correction sans porte comptée n/d) est écrit dans docs/perf.md : l'état ne donne ni l'heure ni la nature de cette correction, rien ne permet de la placer"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "Relecture",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "seul le défaut d'arrondi touche le code : test vu rouge (33,4 au lieu de 33,2) puis vert ; les deux autres sont des phrases de doc, sans test"
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "Relecture",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1441"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "Relecture",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1441"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "notes, critère 1",
       "citation": "va de son verdict au verdict vert suivant",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-runs-l854.test.ts:177"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "notes, critère 1",
       "citation": "du même run",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-runs-l854.test.ts:222"
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "notes, critère 2",
       "citation": "--json et le texte montrent les trois parts",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-runs-l854.test.ts:177"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "notes, critère 2",
       "citation": "le texte montrent les trois parts",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/inspect/inspect.ts:390"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "notes, critère 2",
       "citation": "les trois parts : porte rouge",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/inspect/inspect.ts:390"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "notes, critère 2",
       "citation": "correction",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/inspect/inspect.ts:390"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "notes, critère 2",
       "citation": "porte rejouée ;",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/inspect/inspect.ts:390"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "notes, critère 2",
       "citation": "leur somme égale le total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-runs-l854.test.ts:198"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "notes, critère 3",
       "citation": "compte jusqu'à sa fin",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-runs-l854.test.ts:211"
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "notes, critère 3",
       "citation": "et le dit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/inspect/inspect.ts:391"
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "notes, critère 4",
       "citation": "cas du ticket rejoué à",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-runs-l854.test.ts:177"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "notes, critère 4",
       "citation": "noms inventés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-runs-l854.test.ts:163"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "notes, critère 4",
       "citation": "395 s + correction + 854 s donnent le temps",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-runs-l854.test.ts:177"
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "notes, critère 5",
       "citation": "rien n'est compté deux",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inspect-perf-compactage-l1304.test.ts:78"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "notes, hors périmètre",
       "citation": "les autres causes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:1440"
+      }
     }
   ],
   "alertes": [

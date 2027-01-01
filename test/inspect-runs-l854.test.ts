@@ -195,6 +195,19 @@ describe('cadence inspect sur les runs — une porte rouge compte jusqu\'au vert
     expect(Math.round((c.parts!.gate + c.parts!.fix + c.parts!.replay) * 10) / 10).toBe(c.minutes);
   });
 
+  it('plusieurs rouges de suite : les durées ne sont arrondies qu\'une fois, le temps perdu ne dépasse jamais celui du run', () => {
+    const a = (s: number) => new Date(Date.parse(`${J20}T13:00:00.000Z`) + s * 1000).toISOString();
+    const portes = [0, 1, 2, 3, 4].map((n) => porte(n === 4, 396, a((n + 1) * 399))); // 3 s entre deux portes : 5 × 399 s moins les 3 premières, 33,2 min
+    const i = inspectRuns([reel(INTEGRE, { debut: a(0), fin: a(1996), portes, etapes: [{ nom: 'fin', depuis: a(1996) }] })], J20, []);
+    expect(i).toMatchObject({ totalMinutes: 33.3, lostMinutes: 33.2 });
+    const { gate, fix, replay } = rougeDe(i)!.parts!;
+    expect([gate, fix, replay]).toEqual([26.4, 0.2, 6.6]);
+    // suite trouvée par tirage au hasard (relecture) : au demi-dixième près, l'ordre des additions donnait une somme à 0,1 du total
+    const fins = [[false, 831.7, '14:14.290'], [false, 738.2, '26:47.669'], [false, 736.4, '39:28.345'], [true, 268.3, '44:19.590']] as const;
+    const c = rougeDe(inspectRuns([reel(INTEGRE, { portes: fins.map(([ok, s, t]) => porte(ok, s, `${J20}T13:${t}Z`)) })], J20, []))!;
+    expect(Math.round((c.parts!.gate + c.parts!.fix + c.parts!.replay) * 10) / 10).toBe(c.minutes);
+  });
+
   it('fini sans vert : compté jusqu\'à la fin que le run a écrite, pas jusqu\'à sa clôture, et dit ; le run entier, déjà perdu, n\'est pas compté deux fois', () => {
     const fini = reel('20261117115936-2839035', { fin: undefined, portes: [porte(false, 395, '2026-11-17T13:05:00.000Z')],
       etapes: [{ nom: 'session', depuis: '2026-11-17T11:59:37.134Z' }, { nom: 'fin', depuis: '2026-11-17T13:20:00.000Z' }] });

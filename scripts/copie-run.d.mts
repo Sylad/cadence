@@ -7,5 +7,7 @@ export function cleRun(yaml: unknown): unknown;
 export function liensDuDepot(repo: string, yaml: unknown): string[];
 /** L1377 : les dépendances non suivies de la copie `wt` (node_modules, .venv, liens compris, et porte.worktreeDeps), chemins relatifs. */
 export function dependancesDeLaCopie(wt: string, porte?: unknown): string[];
+/** L1377 : note dans le dossier git de la copie `wt` les dépendances qui y ont été posées. */
+export function noterDependances(wt: string, noms: string[]): void;
 /** Les node_modules et .venv de `racine` (quatre niveaux au plus), chemins relatifs ; `liens` : les liens symboliques aussi. */
 export function dossiersDeDependances(racine: string, liens?: boolean): string[];

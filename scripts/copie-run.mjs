@@ -3,7 +3,7 @@
 // (L789), comme la copie jetable de verify --gate (src/porte/worktree.ts) ; étude L1019 § 6 : 4 passes de correction lancées sur un `.termes-prives`
 // ou un `dist/` absent du worktree. Hors de v2/src : le noyau est à son budget de lignes (v2/budget.json). Sa déclaration est copie-run.d.mts.
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, lstatSync, mkdirSync, realpathSync, statSync, symlinkSync, unlinkSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, posix, resolve } from 'node:path';
 import { gitSpawnSync } from './git-tampon.mjs';
 import { refaireLiensSortants, sort } from './liens-sortants.mjs';
@@ -129,14 +129,28 @@ export function dossiersDeDependances(racine, liens = false) {
   return r.stdout.split('\n').filter(Boolean).map((d) => d.slice(racine.length + 1));
 }
 
+/** Où la copie `wt` note ce qui y a été posé : dans son dossier git, jamais dans son arbre ; null hors d'un dépôt. */
+const noteDePose = (wt) => {
+  const r = gitSpawnSync(['rev-parse', '--absolute-git-dir'], { cwd: wt, encoding: 'utf8' });
+  return r.status === 0 ? join(r.stdout.trim(), 'cadence-deps.json') : null;
+};
+/** L1377 : les dépendances reprises de l'arbre principal dans la copie `wt`. La déclaration relue au moment de la porte peut les avoir oubliées (retirées par
+ * la session, la cible ou --config) : porte.gate.install les aurait laissées en place et écrit à travers. */
+export function noterDependances(wt, noms) {
+  const f = noteDePose(wt);
+  if (f) writeFileSync(f, JSON.stringify(noms));
+}
+const dependancesNotees = (wt) => { try { return JSON.parse(readFileSync(noteDePose(wt), 'utf8')); } catch { return []; } };
+
 /**
  * L1377 : les dépendances non suivies par git de la copie `wt`, celles que copierDeps y pose et que porte.gate.install refait : node_modules et .venv, liens
- * de run.links compris, et porte.worktreeDeps (`porte` : la clé porte: du cadence.yaml). Jamais un chemin suivi, ni sous un autre de la liste (un dossier
+ * de run.links compris, porte.worktreeDeps (`porte` : la clé porte: du cadence.yaml) et ce qui a été noté posé. Jamais un chemin suivi, ni sous un autre de la liste (un dossier
  * déclaré mais suivi ne cache donc pas la .venv qu'il contient), ni hors de la copie.
  */
 export function dependancesDeLaCopie(wt, porte) {
   const present = (n) => existsSync(join(wt, n)) || isLien(join(wt, n));
-  const declares = chemins(porte && typeof porte === 'object' ? porte.worktreeDeps : null, 'worktreeDeps', () => {}).filter((n) => present(n) && typeof parentDans(wt, n) === 'string');
+  const declarees = chemins(porte && typeof porte === 'object' ? porte.worktreeDeps : null, 'worktreeDeps', () => {});
+  const declares = [...declarees, ...dependancesNotees(wt)].filter((n) => present(n) && typeof parentDans(wt, n) === 'string');
   const noms = [...new Set([...dossiersDeDependances(wt, true), ...declares])].filter((n) => !gitSpawnSync(['--literal-pathspecs', 'ls-files', '--', n], { cwd: wt, encoding: 'utf8' }).stdout);
   return noms.filter((n) => !noms.some((x) => n.startsWith(`${x}/`)));
 }
@@ -155,7 +169,9 @@ export function copierDeps(repo, wt, porte, run) {
   const trouves = dossiersDeDependances(repo);
   // Une dépendance déclarée qui est un lien est reprise par son contenu (sa cible liée en dur), comme verify --gate la copie
   const declares = chemins(p.worktreeDeps, 'worktreeDeps', dire), absentes = declares.filter((n) => !existsSync(join(repo, n)));
-  for (const n of [...new Set([...trouves, ...declares.filter((x) => !absentes.includes(x))])]) {
+  const poses = [...new Set([...trouves, ...declares.filter((x) => !absentes.includes(x))])];
+  noterDependances(wt, poses);
+  for (const n of poses) {
     const cible = join(wt, n);
     if (existsSync(cible) || typeof parentDans(wt, n) !== 'string') continue;
     lier(realpathSync(repo), realpathSync(join(repo, n)), cible);

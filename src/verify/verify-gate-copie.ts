@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PorteConfig } from '../porte/porte-config.js';
 import { copyDeps, copyIgnoredFiles, ignoredDeps, isCopiedDep } from '../porte/worktree.js';
+import { noterDependances } from '../../scripts/copie-run.mjs';
 
 /**
  * Les dépendances non suivies copiées dans la copie jetable : `porte.worktreeDeps` (celles absentes de l'arbre
@@ -21,6 +22,7 @@ export async function copyGateDeps(repo: string, dir: string, config: PorteConfi
     // porte.worktreeFiles : un lien rendrait l'arbre principal à un test qui compare des chemins par realpath.
     copied = await copyDeps(repo, dir, ignoredDeps(repo).filter(isCopiedDep));
   }
+  noterDependances(dir, copied); // L1377 : porte.gate.install les met de côté, quoi que déclare le cadence.yaml du sha (--config)
   if (config.worktreeFiles) notes.push(...await copyGateFiles(repo, dir, config.worktreeFiles));
   return { copied, notes };
 }

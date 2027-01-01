@@ -167,7 +167,8 @@ found, and a correction session was opened for a red that had nothing to do with
 - **`cadence verify --gate`** (and `--tests`): in the throwaway copy, before the steps. Never in the main tree (`verify.inPlace: true`).
 
 The command never writes in the main tree through the dependencies taken from it (`node_modules`, `.venv`, `porte.worktreeDeps`, and a `run.links` link of these
-names): they are set aside while it plays, in `.cadence-avant-install/`, which git ignores by itself. What it starts from:
+names): what was taken is noted in the git folder of the copy, so a dependency removed from `porte.worktreeDeps` afterwards (by the session, the target branch or
+`--config`) is still covered. They are set aside while it plays, in `.cadence-avant-install/`, which git ignores by itself. What it starts from:
 
 - **the copy and the main tree declare the same dependencies** (the same files of the host's fingerprint and files named by the command): a copy of its own of them (hard
   links broken, the scripts of a virtual environment moved to the copy), so a command that leaves what is there (`[ -d node_modules ] || …`) installs nothing again.

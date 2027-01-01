@@ -78,6 +78,16 @@ describe('cadence run : après la porte verte, une avance disjointe de la cible 
     expect(e.portes?.map((p) => p.ciblee)).toEqual([false, false]);
   });
 
+  it('L1265 — la cible supprime un test que rien ne cite : porte ciblée sur le fichier du lot, pas de suite complète, la ligne dit la suppression', () => {
+    const { repo, trace } = depotVitest(1, `git -C $R rm -q seul-l1265.test.ts && git -C $R ${ID} commit -qm "lead retire"`), { l, out } = io();
+    writeFileSync(join(repo, 'seul-l1265.test.ts'), 'x'); git(repo, 'add', '-A'); git(repo, ...ID.split(' '), 'commit', '-qm', 'test seul');
+    const e = executerRun({ repo, demande: 'x', exec: fauxClaude([commite('fait.txt')]), out });
+    expect(e.etat).toBe('integre');
+    expect(trace()).toEqual(['complete', 'liee fait.txt']);
+    expect(l.join('\n')).toContain('la porte avait jugé le lot avant le rebase — 1 test(s) supprimé(s) ou déplacé(s) (seul-l1265.test.ts) que rien n\'importe ni ne cite');
+    expect(e.portes?.map((p) => p.ciblee)).toEqual([false, true]);
+  });
+
   it('porte ciblée rouge : la session corrige, et le lot corrigé repasse la porte complète', () => {
     const { repo, trace } = depotVitest(1, AJOUTE, '! test -f corrige.txt'), { l, out } = io();
     const e = executerRun({ repo, demande: 'x', exec: fauxClaude([commite('fait.txt'), commite('corrige.txt')]), out });

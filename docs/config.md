@@ -169,8 +169,18 @@ touched file that `docs.sync` names among its `docs`, or whose name more than `c
 no longer adds the tests that cite it — the tests `bounds` declares for it are still played, and the delivery gate plays the rest. Leaving
 tests out never turns a fast gate into a full one: when the lot touches no code and nothing else selects a test (a lot of pages only), the
 tests left out are taken back (« +n par citation (écartés pour « … », repris : …) »); when the command then finds no test (a page plus code
-that no test imports), it is played again with the tests left out, and the full suite only if that finds none either. **The full suite is played instead, and the run says why**, whenever the selection is uncertain: a file deleted or moved (the tests
-that imported it cannot be found from the diff), a file of `full` touched, a file outside `dir`, no file at all, or a command that finds no test
+that no test imports), it is played again with the tests left out, and the full suite only if that finds none either.
+**A deleted or moved test file that nothing imports or cites** (a leaf test, L1265) adds nothing: when the lot does nothing else, the
+gate plays no test and says « porte rapide (run.fastGate) : aucun test à jouer — 1 test(s) supprimé(s) ou déplacé(s) (…) que rien n'importe ni
+ne cite ; … ». A test file is `*.test.*`, `*.spec.*`, `test_*.py`, `*_test.py`, `*Test(s).java|kt|cs`; « imports or cites » means that its name
+without the extension appears as a whole word in a tracked file (a script, a config, a docs page, a test or a code comment counts), or that a
+tracked symbolic link leads to it. The tracking records do not count, no test depends on them: the `.cadence/` folder, the plan file that
+`plan:` declares elsewhere, `changelog.d/` and `CHANGELOG.md` (at the root of the repository). A
+file loaded by a glob or a computed path is not seen by this reading: declare the tests that list such a folder in `bounds`; the delivery gate,
+which plays the whole suite, is the net. The tests that `bounds` declares for a deleted test are played; one of them outside `dir` or missing
+from the disk plays the full suite instead.
+**The full suite is played instead, and the run says why**, whenever the selection is uncertain: any other file deleted or moved (the tests
+that read it cannot all be found), a deleted test that is still imported or cited, or whose folder is gone with it, a file of `full` touched, a file outside `dir`, no file at all, or a command that finds no test
 (`No test files found`, `No tests found`, `no tests ran`). A green fast gate records **no verdict** for the sha: the delivery gate plays the
 whole suite. A red test of a fast gate is first replayed alone, like one of the full gate (L842), through the replay of the suite it stands
 for (`testReplay`, deduced launcher, or the replay of the part whose folder is `dir`). The state of the run keeps each gate it played (`portes`: targeted or not, green or red, seconds) and the integrated detail says

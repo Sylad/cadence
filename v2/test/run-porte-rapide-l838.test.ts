@@ -45,6 +45,21 @@ describe('cadence run : porte rapide déclarée (run.fastGate, L838)', () => {
     expect(e.portes?.at(-1)).toMatchObject({ ciblee: false, ok: true });
   });
 
+  // L1265 (#98 du compte pro, titre du lot dans .cadence/raf.yaml : 1 027 s de suite complète pour un test feuille supprimé)
+  it('L1265 — le lot ne supprime qu\'un test que rien ne cite : ni suite complète ni commande liée, run intégré, aucun verdict, porte comptée ciblée', () => {
+    const { repo, trace } = depotRapide(), { l, out } = io();
+    writeFileSync(join(repo, 'seul-l1265.test.ts'), 'x'); git(repo, 'add', '-A'); git(repo, ...ID, 'commit', '-qm', 'test seul');
+    const supprime = (cwd: string) => { git(cwd, 'rm', '-q', 'seul-l1265.test.ts'); git(cwd, ...ID, 'commit', '-qm', 'retire le test'); };
+    const e = executerRun({ repo, demande: 'Fais-le', lot: 'L9', exec: fauxClaude([supprime]), out });
+    expect(e.etat).toBe('integre');
+    expect(lire(trace)).toBe('');
+    const ligne = 'porte rapide (run.fastGate) : aucun test à jouer — 1 test(s) supprimé(s) ou déplacé(s) (seul-l1265.test.ts) que rien n\'importe ni ne cite ; la suite complète se joue à la porte de livraison (cadence verify --gate)';
+    expect(l).toContain(ligne);
+    expect(e.detail).toContain(ligne);
+    expect(verdictPour(repo, git(repo, 'rev-parse', 'main'))).toBeNull();
+    expect(e.portes).toMatchObject([{ ciblee: true, ok: true }]);
+  });
+
   it('commande liée qui ne trouve aucun test : la suite complète joue ensuite', () => {
     const { repo, trace } = depotRapide('echo No test files found, exiting with code 1 {files}; exit 1'), { out } = io();
     const e = executerRun({ repo, demande: 'Fais-le', lot: 'L9', exec: fauxClaude([commite('fait.txt')]), out });

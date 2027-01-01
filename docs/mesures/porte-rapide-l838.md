@@ -29,7 +29,8 @@ complète reste jouée une fois, à la porte de livraison, car aucun verdict n'e
 Lecture : le gain est net pour un lot périphérique (L757 : ÷ 10). Il est faible pour un lot qui touche un module central, importé
 par presque tout (`scripts/analyse.mjs`, `scripts/etapes-porte.mjs` : 523 fichiers de test, 502 s, `src/cli.ts`, `v2/src/run/run.ts`) :
 `vitest related` suit le graphe d'import et retrouve alors presque toute la suite. Le repli sûr (fichier supprimé ou déplacé, fichier
-de `full`, `cadence.yaml`) joue la suite complète, comme avant.
+de `full`, `cadence.yaml`) joue la suite complète, comme avant. Depuis L1265, la suppression de tests que rien n'importe ni ne cite
+ne la joue plus ; toute autre suppression la joue toujours.
 
 ## Limites
 

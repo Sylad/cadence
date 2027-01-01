@@ -1,10 +1,11 @@
 // L1363, critère 1 : le dossier de faits. États réels : test/fixtures/run-etats-l795 ; demandes réelles : .cadence/demandes de ce dépôt ;
-// livraisons rouges, étapes et journal du moteur écrits par les fonctions qui les écrivent en service (appendFailedDelivery, appendStep, journaliser).
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+// livraisons rouges, étapes et journal du moteur écrits par les fonctions qui les écrivent en service (appendFailedDelivery, appendStep, journaliser) ;
+// la forme d'une ligne « suite » du moteur (projet nommé depuis le dossier du passage, `dossier`, `refus`) est celle que test/moteur-integration-l1167.test.ts lit du vrai moteur.
+import { appendFileSync, mkdirSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Faits } from '../src/inquisition/faits.js';
-import { journaliser } from '../src/lead/moteur-etat.js';
+import { ecrireEtat, journaliser, nomAuMoteur } from '../src/lead/moteur-etat.js';
 import { appendDelivery, appendFailedDelivery, appendStep } from '../src/session/state.js';
 import { commit, tempDir } from './helpers.js';
 import { cadence, ecrirePlan, etatsReels, git, MAINTENANT, poserEtat, projet } from './inquisition-helpers.js';
@@ -61,8 +62,8 @@ describe('faits : refus et échecs répétés', () => {
     poserEtat(parent, 'alpha-1.json', run('1', { etat: 'refus-integration', detail: 'main a bougé GH_TOKEN=abc123', etapes: [{ nom: 'session', depuis: '2026-11-23T10:00:00Z' }, { nom: 'fin', depuis: fin }] }), fin);
     appendFailedDelivery(etatGit(dir), '2026-11-23' as never, 'b'.repeat(40), 'CI rouge', 'ci');
     appendFailedDelivery(etatGit(dir), '2026-11-23' as never, 'b'.repeat(40), 'CI rouge', 'ci');
-    journaliser(home, { a: '2026-11-23T12:00:00Z', type: 'suite', projet: 'alpha', lot: 'L11', cause: 'push refusé', refus: 'integration' });
-    journaliser(home, { a: '2026-11-23T12:01:00Z', type: 'suite', projet: 'alpha', lot: 'L11', cause: 'revue non conforme' });
+    journaliser(home, { a: '2026-11-23T12:00:00Z', type: 'suite', projet: 'alpha', dossier: dir, lot: 'L11', cause: 'push refusé', refus: 'integration' });
+    journaliser(home, { a: '2026-11-23T12:01:00Z', type: 'suite', projet: 'alpha', dossier: dir, lot: 'L11', cause: 'revue non conforme' });
     const f = await lire();
     expect(f.refus.map((r) => [r.type, r.lot, r.motif])).toEqual([
       ['integration', 'L11', 'main a bougé GH_TOKEN=***'], ['livraison', undefined, 'ci : CI rouge'], ['livraison', undefined, 'ci : CI rouge'], ['integration', 'L11', 'push refusé'],
@@ -88,12 +89,81 @@ describe('faits : refus et échecs répétés', () => {
     expect((await lire()).repetes).toEqual([{ projet: 'alpha', lot: 'L11', quoi: 'porte rouge', fois: 2 }]);
   });
 
-  it('le journal du moteur qui nomme deux projets homonymes n\'est attribué à aucun, et c\'est dit', async () => {
-    for (const d of ['x', 'y']) { mkdirSync(join(parent, d)); projet(join(parent, d), 'alpha', [{ id: 'L11' }]); }
-    journaliser(home, { a: '2026-11-23T12:00:00Z', type: 'suite', projet: 'alpha', lot: 'L11', cause: 'push refusé', refus: 'integration' });
-    const f = await lire(parent, ['--depth', '2']);
-    expect(f.refus).toEqual([]);
-    expect(f.erreurs).toEqual(['journal du moteur : « alpha » désigne x/alpha et y/alpha, ses lignes ne sont attribuées à aucun']);
+  // revue de L1363, défaut 1 : le moteur nomme un projet par son chemin depuis le dossier de son passage (nomAuMoteur), pas par la fin de ce chemin
+  describe('journal du moteur', () => {
+    const moteur = (dossier?: string) => ecrireEtat(home, { ...(dossier ? { dossier } : {}), lances: [], refus: {}, trous: {}, questions: [], oublies: [], runsIgnores: [] });
+    const deux = () => ['x', 'y'].map((d) => { mkdirSync(join(parent, d)); return projet(join(parent, d), 'alpha', [{ id: 'L11' }]); }) as [string, string];
+
+    it('deux projets de même nom : le refus d\'intégration va à celui dont la ligne porte le dossier', async () => {
+      const [x] = deux();
+      moteur(parent);
+      expect(nomAuMoteur(parent, x)).toBe('x/alpha');
+      journaliser(home, { a: '2026-11-23T12:00:00Z', type: 'suite', projet: nomAuMoteur(parent, x), dossier: x, lot: 'L11', cause: 'push refusé', refus: 'integration' });
+      const f = await lire(parent, ['--depth', '2']);
+      expect(f.refus.map((r) => [r.projet, r.type, r.lot, r.motif])).toEqual([['x/alpha', 'integration', 'L11', 'push refusé']]);
+      expect(f.erreurs).toEqual([]);
+    });
+
+    it('une ligne sans dossier (lancement refusé) est attribuée par le dossier du passage, lu de l\'état du moteur', async () => {
+      const [, y] = deux();
+      moteur(parent);
+      for (const a of ['2026-11-23T12:00:00Z', '2026-11-23T12:10:00Z']) journaliser(home, { a, type: 'refus', machine: 'm1', projet: nomAuMoteur(parent, y), lot: 'L11', cause: 'ssh muet' });
+      const f = await lire(parent, ['--depth', '2']);
+      expect(f.repetes).toEqual([{ projet: 'y/alpha', lot: 'L11', quoi: 'lancement refusé par le moteur', fois: 2 }]);
+      expect(f.erreurs).toEqual([]);
+    });
+
+    it('le moteur passe dans un autre dossier : son « alpha » n\'est pas celui d\'ici, rien n\'est attribué', async () => {
+      projet(parent, 'alpha', [{ id: 'L11' }]);
+      const ailleurs = tempDir();
+      moteur(ailleurs);
+      journaliser(home, { a: '2026-11-23T12:00:00Z', type: 'suite', projet: 'alpha', dossier: join(ailleurs, 'alpha'), lot: 'L11', cause: 'push refusé', refus: 'integration' });
+      journaliser(home, { a: '2026-11-23T12:00:00Z', type: 'refus', projet: 'alpha', lot: 'L11', cause: 'ssh muet' });
+      const f = await lire();
+      expect([f.refus, f.repetes, f.erreurs]).toEqual([[], [], []]);
+    });
+
+    it('ligne sans dossier et état du moteur sans dossier de passage : laissée et dite, jamais attribuée par la fin du nom', async () => {
+      projet(parent, 'alpha', [{ id: 'L11' }]);
+      journaliser(home, { a: '2026-11-23T12:00:00Z', type: 'suite', projet: 'alpha', lot: 'L11', cause: 'push refusé', refus: 'integration' });
+      const f = await lire();
+      expect(f.refus).toEqual([]);
+      expect(f.erreurs).toEqual(['journal du moteur : 1 ligne(s) sans dossier, et l\'état du moteur ne dit pas d\'où il passe : non attribuée(s)']);
+    });
+  });
+
+  it('revue (3) : un refus d\'intégration sans étape « fin » garde la même identité quand son fichier d\'état est réécrit', async () => {
+    projet(parent, 'alpha', [{ id: 'L11' }]);
+    const f = poserEtat(parent, 'alpha-1.json', run('1', { etat: 'refus-integration', travail: [{ debut: '2026-11-23T10:00:00Z', fin: '2026-11-23T10:20:00Z' }] }), '2026-11-23T10:30:00Z');
+    const avant = (await lire()).refus;
+    utimesSync(f, new Date('2026-11-23T18:00:00Z'), new Date('2026-11-23T18:00:00Z'));
+    const apres = (await lire()).refus;
+    expect(avant.map((r) => r.a)).toEqual(['2026-11-23T10:20:00Z']);
+    expect(apres).toEqual(avant);
+  });
+
+  it('revue (10, 11) : la classe d\'une livraison rouge est son champ [classe], même quand le chemin du dépôt contient « | » ; sans ce champ, inconnue', async () => {
+    const bizarre = join(parent, 'a|b');
+    mkdirSync(bizarre);
+    const d = etatGit(projet(bizarre, 'alpha', [{ id: 'L11' }]));
+    appendFailedDelivery(d, '2026-11-23' as never, 'b'.repeat(40), 'CI rouge', 'ci');
+    appendFailedDelivery(d, '2026-11-23' as never, 'b'.repeat(40), 'CI rouge', 'ci');
+    // une ligne d'avant le champ [classe] : son libellé ressemble à celui d'une CI rouge, la classe n'en est pas déduite
+    appendFileSync(join(d, 'deliveries-failed.log'), `2026-11-23 ${'c'.repeat(40)} CI en échec (run 12)\n`);
+    const f = await lire(bizarre);
+    expect(f.repetes).toEqual([{ projet: 'alpha', quoi: 'livraison rouge (ci)', fois: 2 }]);
+    expect(f.refus.map((r) => r.motif)).toEqual(['ci : CI rouge', 'ci : CI rouge', 'classe inconnue : CI en échec (run 12)']);
+  });
+
+  it('revue (6, 7) : un dossier absent et une date qui n\'est pas une date ISO sont refusés, code 2', async () => {
+    const r = await cadence(['inquisition', 'faits', 'absent'], { cwd: parent, env: { CADENCE_HOME: home } });
+    expect([r.code, r.out]).toEqual([2, '']);
+    expect(r.err).toContain(`${join(parent, 'absent')} : dossier introuvable`);
+    for (const since of ['1', '2026', 'Nov 23 2026']) {
+      const s = await cadence(['inquisition', 'faits', '--since', since], { cwd: parent, env: { CADENCE_HOME: home } });
+      expect([s.code, s.err]).toEqual([2, `raf: --since invalide : ${since} (une date ISO, ex. 2026-10-10 ou 2026-10-10T18:31Z)`]);
+    }
+    expect((await cadence(['inquisition', 'faits', '--since', '2026-11-23'], { cwd: parent, env: { CADENCE_HOME: home } })).code).toBe(0);
   });
 });
 

@@ -36,8 +36,9 @@ notification or session setting: a timer runs it, a fresh session judges, a vers
 | `cadence inquisition expier <I-n> [folder]` | plays the control of one open sentence | register |
 
 `folder` defaults to the current directory: a project, or a parent folder whose projects are read down to `--depth` (default: `lead.depth`).
-`--since` is an ISO date (default: 7 days ago). Exit code: 0; 1 when the judge was called and gave no judgment; 2 for a malformed call, or
-a missing or malformed key.
+`--since` is an ISO date, `2026-10-10` or `2026-10-10T18:31Z` (default: 7 days ago). Exit code: 0; 1 when the judge was called and gave
+no judgment; 2 for a malformed call, a folder that does not exist, or a missing or malformed key. A message that advises a command
+writes it with the folder (`cadence inquisition juger /path/to/folder`), so it can be replayed from anywhere.
 
 ## The `inquisition:` key
 
@@ -79,25 +80,31 @@ Every fact is read from a fixed field; what no field says is written `inconnu` o
   the run stopped in (`attente après « refus-integration »`, `attente après un run mort en route`), and the rest `non classé`, always
   printed, even at 0. The minutes of the causes add up to the total of the line, to the minute:
   `alpha:L900 [done] 151 min (2 h 31 min) = porte 90 + session 40 + revue 15 + intégration 6 + non classé 0`.
-- **Refusals**, four kinds: integration (the state of a run, the answers that restarted it, the `suite` lines of the
-  [engine](moteur.md) journal), delivery (red deliveries, and deliveries refused before acting), publication (`cadence release`,
+- **Refusals**, four kinds: integration (the state of a run, the answers that restarted it, and the `suite` lines the
+  [engine](moteur.md) journals with `refus: "integration"` — a `banc dû`, whose code stays on the branch, is not one), delivery (red deliveries, and deliveries refused before acting), publication (`cadence release`,
   `cadence release stable`) and putting into service (`npm run service`). The last three are written, only when the key is declared, in
   `<CADENCE_HOME>/inquisition/refus.jsonl`. A malformed call (unknown option, `--dry-run`) is not a refusal, and neither is a
-  `cadence deliver --constat` that writes nothing: it records a deployment made elsewhere, it delivers nothing.
+  `cadence deliver --constat` that writes nothing: it records a deployment made elsewhere, it delivers nothing. An integration refusal
+  is dated by a field of the run state (its last `fin` step, else the end of its last stretch of work, else its start), never by the
+  date the file was written. A line of the engine journal goes to the project its `dossier` field names, else to the one its `projet`
+  names from the folder the engine passes in — never to a project that merely ends with the same name.
 - **Repeated failures**: the same failure twice or more on a lot (a run ended in the same state, a red gate, a run handed back then
-  restarted, a red delivery of the same class, a launch refused by the engine).
+  restarted, a red delivery of the same class, a launch refused by the engine). The class of a red delivery is the `[class]` field of its
+  line; a line written before that field is `classe inconnue`.
 - **Requests** of the register of requests: open with no lot, open while all its lots are closed, delivered with its effect not verified.
 - **Reviewed code and code in service**: the lots reviewed `conforme` whose commit is not in the code in service (the served copy of
   cadence for its own repository, otherwise the last green delivery); `code en service inconnu` when neither exists.
-- **`Non lu`**: what could not be read (a plan, a register, two projects of the same folder name in the engine journal), said instead of
-  a silent zero.
+- **`Non lu`**: what could not be read (a plan, a register, lines of the engine journal that name no folder when the engine state
+  does not say where it passes), said instead of a silent zero.
 
 ## The judge (`juger`)
 
 `juger` first plays the control of every open sentence, then starts one claude session with the facts and the register as data:
 `-p`, a random `--session-id`, `--safe-mode`, `--setting-sources ''`, `--settings` that disable every hook, the memory and every
 `CLAUDE.md`, `--strict-mcp-config`, `--no-session-persistence`, `--permission-mode dontAsk`, and the tools `Read`, `Grep` and `Glob`
-only. Its environment keeps none of the `CLAUDE*` variables of the caller except those that say where the account is. It is refused
+only. Its environment keeps none of the `CLAUDE*` variables of the caller except those that say where the account is, and no
+production credential except those of the provider chosen (`AWS_*` with `CLAUDE_CODE_USE_BEDROCK`, `GOOGLE_APPLICATION_CREDENTIALS`
+with `CLAUDE_CODE_USE_VERTEX`). It is refused
 inside a run session, like `guet` and `expier`: the judge starts outside any session.
 
 The judge answers in a fixed JSON form: new `sentences` (`titre`, `faute`, `cause`, `lots`, `peine`, `controle`) and `decisions` on the
@@ -125,7 +132,8 @@ is not committed.
 
 A decision outside this table is refused and said (`décision refusée — I-2 : le juge ne passe pas à « expiée », seul son contrôle le
 fait`); the rest of the judgment is written. A sentence with the same cause, lots and control as one still `ouverte` or `expiée` is not
-written twice. A register that cannot be read is refused and never overwritten. A sentence changed while its control was playing is
+written twice. A decision may carry a new `controle` only when it reopens a sentence (`ouverte`); with `purgée` or `levée` it is
+refused. A register that cannot be read is refused and never overwritten. A sentence changed while its control was playing is
 left as it is.
 
 ## The watch (`guet`)

@@ -139,8 +139,10 @@ interface Evenement {
   /** Les projets sautés par le tirage (ouverture, signal et fermeture d'un trou). */
   sautes?: Saute[];
   minutes?: number;
-  /** L1363 : une `suite` écrite parce que l'intégration a refusé (les autres suites viennent d'une revue ou d'une correction non lancée). */
+  /** L1363 : une `suite` écrite parce que l'intégration a refusé sans rien laisser sur la branche (un « banc dû », code reporté, n'en est pas un). */
   refus?: 'integration';
+  /** L1363 : le dossier du projet d'une `suite` d'intégration : `projet` n'est qu'un chemin depuis le dossier du passage. */
+  dossier?: string;
   /** Le fichier d'une revue jetable rendue (`revue`, L1167/t2) ; son verdict est dans `cause`. */
   fichier?: string;
 }
@@ -160,7 +162,7 @@ export const cleLot = (projet: string, lot: string): string => `${projet}:${lot}
 export const nomAuMoteur = (dossier: string, dir: string): string => relative(dossier, resolve(dir)).split(sep).join('/') || basename(dossier);
 
 /** L'inverse : le dossier du projet que `nom` désigne depuis `dossier` (`dossier` lui-même quand il est le projet). */
-function dossierNomme(dossier: string, nom: string): string {
+export function dossierNomme(dossier: string, nom: string): string {
   const sous = resolve(dossier, nom);
   return nom === basename(dossier) && !existsSync(sous) ? dossier : sous;
 }

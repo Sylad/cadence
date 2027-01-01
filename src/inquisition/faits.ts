@@ -1,14 +1,14 @@
 // L1363 : le dossier de faits de l'inquisition, lu sans modèle et sans rien écrire : le bilan des minutes de chaque lot, les refus, les échecs répétés,
 // les demandes sans suite, l'écart entre le code relu et le code en service. Chaque fait vient d'un champ fixe ; ce qu'aucun champ ne dit est « inconnu ».
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { basename, join, relative, sep } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
 import { lotsJoues } from '../../scripts/fournee-run.mjs';
 import { lireRefus, type RefusNote } from '../../scripts/refus-journal.mjs';
 import { depotPrincipal, etatsDesDepots } from '../../scripts/runs-du-lot.mjs';
 import { toDay } from '../dates.js';
 import { gitCommonDir, tryGit } from '../git.js';
 import { findProjects, isProject } from '../lead/lead.js';
-import { lireJournal } from '../lead/moteur-etat.js';
+import { dossierNomme, lireEtat, lireJournal } from '../lead/moteur-etat.js';
 import { planLoader } from '../plan/plan-config.js';
 import { readRegistre, sansAccent } from '../plan/demandes-registre.js';
 import type { Lot } from '../plan/plan-types.js';
@@ -16,10 +16,12 @@ import { cadenceHome } from '../registre/registry.js';
 import { verrouVivant } from '../salle/salle-local.js';
 import { servedCadence } from '../service-version.js';
 import { lastDelivery, maskSecrets, readFailedEntries } from '../session/state.js';
-import { type Bilan, bilanDuLot, type EtapeLivraison, finDuRun, type RunLu } from './bilan.js';
+import { type Bilan, bilanDuLot, type EtapeLivraison, type RunLu } from './bilan.js';
 
 type TypeRefus = 'integration' | 'livraison' | 'publication' | 'mise-en-service';
-export interface Refus { id: string; type: TypeRefus; projet: string; depot: string; lot?: string; a: string; motif: string }
+export interface Refus { id: string; type: TypeRefus; projet: string; depot: string; lot?: string; a: string; motif: string;
+  /** La classe d'une livraison rouge, lue du champ [classe] de sa ligne ; absente : aucune classe écrite. */
+  classe?: string }
 export interface LotFaits extends Bilan { projet: string; depot: string; lot: string; runs: string[]; etat: string }
 export interface Repete { projet: string; lot?: string; quoi: string; fois: number }
 export interface DemandeFaits { ou: string; id: string; quoi: string; texte: string }
@@ -79,12 +81,15 @@ function bilansDe(p: Projet, runs: RunDeProjet[], o: Lecture): LotFaits[] {
   });
 }
 
-/** Les refus d'intégration d'un run : son état, et ceux qu'une réponse du lead a déjà fait repartir (`reponses[].etat`). L'identité est la fin du tour refusé. */
-function refusDesRuns(p: Projet, runs: RunDeProjet[], o: Lecture): Refus[] {
+/**
+ * Les refus d'intégration d'un run : son état, et ceux qu'une réponse du lead a déjà fait repartir (`reponses[].etat`). L'identité est la fin du tour refusé,
+ * lue d'un champ de l'état (étape « fin », sinon dernier tronçon de travail, sinon début du run) : jamais la date d'écriture du fichier, qui change sans nouveau refus.
+ */
+function refusDesRuns(p: Projet, runs: RunDeProjet[]): Refus[] {
   return runs.flatMap((r) => {
     const fins = (r.etapes ?? []).filter((e) => e.nom === 'fin').map((e) => e.depuis);
     const repris = (r.reponses ?? []).filter((x) => x.etat === 'refus-integration').map((x) => fins.filter((f) => f <= x.date).at(-1) ?? x.date);
-    const courant = r.etat === 'refus-integration' && !r.vivant ? [fins.at(-1) ?? new Date(finDuRun(r, o.now.getTime())).toISOString()] : [];
+    const courant = r.etat === 'refus-integration' && !r.vivant ? [fins.at(-1) ?? r.travail?.at(-1)?.fin ?? r.debut] : [];
     return [...new Set([...repris, ...courant])].map((a): Refus => ({
       id: `integration|${p.depot}|${r.id}|${a}`, type: 'integration', projet: p.nom, depot: p.depot, ...(r.lots.length ? { lot: r.lots.join(', ') } : {}), a, motif: r.motif || `run ${r.id} : intégration refusée`,
     }));
@@ -96,9 +101,11 @@ function refusDeLivraison(p: Projet): Refus[] {
   if (!p.etat) return [];
   const vus = new Map<string, number>();
   return readFailedEntries(p.etat).map((f): Refus => {
-    const cle = `livraison|${p.depot}|${f.day}|${f.sha}|${f.cls ?? 'inconnue'}`, rang = (vus.get(cle) ?? 0) + 1;
+    // la classe déduite du libellé (ligne d'avant le champ [classe]) n'est pas un fait : inconnue
+    const classe = f.cls && !f.deduced ? f.cls : null;
+    const cle = `livraison|${p.depot}|${f.day}|${f.sha}|${classe ?? 'inconnue'}`, rang = (vus.get(cle) ?? 0) + 1;
     vus.set(cle, rang);
-    return { id: `${cle}|${rang}`, type: 'livraison', projet: p.nom, depot: p.depot, a: f.day, motif: `${f.cls ?? 'classe inconnue'} : ${f.reason}` };
+    return { id: `${cle}|${rang}`, type: 'livraison', projet: p.nom, depot: p.depot, a: f.day, motif: `${classe ?? 'classe inconnue'} : ${f.reason}`, ...(classe ? { classe } : {}) };
   });
 }
 
@@ -112,15 +119,22 @@ function refusNotes(p: Projet, notes: RefusNote[]): Refus[] {
   });
 }
 
-/** Le journal du moteur nomme un projet par son seul dossier : deux homonymes n'y sont pas distingués, leurs lignes sont laissées et dites. */
+/**
+ * Les lignes du journal du moteur, chacune au projet qu'elle désigne : par son champ `dossier` (suites d'intégration), sinon par `projet`, qui est un chemin
+ * depuis le dossier où le moteur passe (`dossier` de son état). Jamais par la fin du nom : `x/alpha` et `y/alpha` se confondraient. Sans l'un ni l'autre, dit.
+ */
 function journalDuMoteur(projets: Projet[], o: Lecture) {
-  const noms = new Map<string, Projet[]>();
-  for (const p of projets) noms.set(basename(p.dir), [...(noms.get(basename(p.dir)) ?? []), p]);
-  const lus = lireJournal(cadenceHome(o.env)).filter((e) => e.projet !== undefined && noms.has(e.projet) && Date.parse(e.a) >= o.depuis.getTime());
-  for (const [n, ps] of noms) {
-    if (ps.length > 1 && lus.some((e) => e.projet === n)) o.erreurs.push(`journal du moteur : « ${n} » désigne ${ps.map((p) => p.nom).join(' et ')}, ses lignes ne sont attribuées à aucun`);
-  }
-  return lus.flatMap((e) => { const ps = noms.get(e.projet!)!; return ps.length === 1 ? [{ e, p: ps[0]! }] : []; });
+  const home = cadenceHome(o.env), passage = lireEtat(home).dossier;
+  const parDossier = new Map(projets.map((p) => [reel(p.dir), p]));
+  let perdues = 0;
+  const lus = lireJournal(home).filter((e) => e.projet !== undefined && Date.parse(e.a) >= o.depuis.getTime()).flatMap((e) => {
+    const dossier = e.dossier ?? (passage ? dossierNomme(passage, e.projet!) : null);
+    if (!dossier) { perdues++; return []; }
+    const p = parDossier.get(reel(resolve(dossier)));
+    return p ? [{ e, p }] : [];
+  });
+  if (perdues) o.erreurs.push(`journal du moteur : ${perdues} ligne(s) sans dossier, et l'état du moteur ne dit pas d'où il passe : non attribuée(s)`);
+  return lus;
 }
 
 function repetitions(p: Projet, runs: RunDeProjet[], livraison: Refus[], moteur: { lot?: string }[]): Repete[] {
@@ -136,7 +150,7 @@ function repetitions(p: Projet, runs: RunDeProjet[], livraison: Refus[], moteur:
       (r.reponses ?? []).forEach((x) => ajouter(`run rendu « ${x.etat} » puis relancé`, lot));
     }
   }
-  livraison.forEach((f) => ajouter(`livraison rouge (${f.id.split('|')[4]})`));
+  livraison.forEach((f) => ajouter(`livraison rouge (${f.classe ?? 'classe inconnue'})`));
   moteur.forEach((e) => ajouter('lancement refusé par le moteur', e.lot));
   return [...compte.values()].filter((r) => r.fois >= 2).sort((a, b) => b.fois - a.fois);
 }
@@ -193,7 +207,7 @@ export function lireFaits(dossier: string, o: { env: NodeJS.ProcessEnv; now: Dat
     const siens = runs.get(p.depot) ?? [], bilans = bilansDe(p, siens, l), dansFenetre = new Set(bilans.flatMap((b) => b.runs)), livraison = refusDeLivraison(p).filter(recent);
     const duMoteur = moteur.filter((x) => x.p === p).map((x) => x.e);
     faits.lots.push(...bilans);
-    faits.refus.push(...refusDesRuns(p, siens, l).filter(recent), ...livraison,
+    faits.refus.push(...refusDesRuns(p, siens).filter(recent), ...livraison,
       ...refusNotes(p, notes).filter(recent),
       ...duMoteur.filter((e) => e.type === 'suite' && e.refus === 'integration')
         .map((e): Refus => ({ id: `integration|moteur|${p.depot}|${e.lot}|${e.a}`, type: 'integration', projet: p.nom, depot: p.depot, ...(e.lot ? { lot: e.lot } : {}), a: e.a, motif: e.cause ?? '' })));

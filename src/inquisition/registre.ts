@@ -11,7 +11,7 @@ import { releaseLock, takeLock } from '../porte/lock.js';
 import { commitRefusal } from '../repo/repo-held.js';
 import { sandboxEnv } from '../session-claude/sandbox.js';
 import { maskSecrets } from '../session/state.js';
-import type { ConfigInquisition } from './config.js';
+import { commande, type ConfigInquisition } from './config.js';
 
 export const ETATS = ['ouverte', 'expiée', 'purgée', 'levée'] as const;
 export type Etat = (typeof ETATS)[number];
@@ -58,6 +58,7 @@ const DU_JUGE: Readonly<Record<Etat, readonly Etat[]>> = { ouverte: ['levée'], 
 function refusDecision(s: Sentence | undefined, d: Decision): string | null {
   if (!s) return `${d.id} : sentence inconnue du registre`;
   if (d.etat === 'expiée') return `${d.id} : le juge ne passe pas à « expiée », seul son contrôle le fait`;
+  if (d.controle && d.etat !== 'ouverte') return `${d.id} : un contrôle ne se remplace que sur une sentence rouverte (« ouverte »), pas « ${d.etat} »`;
   if (s.etat === 'ouverte' && d.etat === 'ouverte') return d.controle && d.controle !== s.controle ? null : `${d.id} : déjà ouverte`;
   return DU_JUGE[s.etat].includes(d.etat) ? null : `${d.id} : de « ${s.etat} » à « ${d.etat} », passage refusé`;
 }
@@ -157,7 +158,7 @@ function aControler(c: ConfigInquisition, id: string | undefined): Sentence[] {
   const { sentences } = lireRegistre(c);
   if (id === undefined) return sentences.filter((s) => s.etat === 'ouverte');
   const s = sentences.find((x) => x.id === id);
-  if (!s) throw new RafError(`${id} : sentence inconnue de ${c.registre} (cadence inquisition registre les liste)`);
+  if (!s) throw new RafError(`${id} : sentence inconnue de ${c.registre} (${commande(c, 'registre')} les liste)`);
   if (s.etat !== 'ouverte') throw new RafError(`${id} est « ${s.etat} » : seul le contrôle d'une sentence ouverte se joue`);
   return [s];
 }

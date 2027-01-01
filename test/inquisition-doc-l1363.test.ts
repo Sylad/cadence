@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { cmdInquisition } from '../src/cli/inquisition-commands.js';
 import { lireInquisition } from '../src/inquisition/config.js';
 import type { EarlyCtx } from '../src/cli/context.js';
+import { entreeDuLot } from './changelog-section.js';
 
 const REPO = join(import.meta.dirname, '..');
 const lire = (f: string) => readFileSync(join(REPO, f), 'utf8');
@@ -53,8 +54,8 @@ describe('L1363 — aide, doc, changelog et skill de cadence inquisition', () =>
   });
 
   it('le fragment changelog.d/L1363.md annonce la commande sous Added ; le skill lead dit quoi lire et quoi ne pas écrire', () => {
-    const fragment = lire('changelog.d/L1363.md');
-    expect(fragment.startsWith('### Added\n')).toBe(true);
+    const fragment = entreeDuLot(REPO, 'L1363'); // le fragment du lot, puis la section publiée une fois le fragment assemblé
+    expect(fragment).toContain('(L1363, [docs/inquisition.md](docs/inquisition.md))');
     for (const s of SOUS) expect(fragment, s).toContain(`cadence inquisition ${s}`);
     const skill = lire('skills/lead/SKILL.md');
     for (const s of SOUS) expect(skill, s).toContain(`cadence inquisition ${s}`);
@@ -63,8 +64,10 @@ describe('L1363 — aide, doc, changelog et skill de cadence inquisition', () =>
 
   it('rien de propre au dossier de l\'auteur : ni chemin de poste, ni nom de projet, dans le code, la doc et le skill de l\'inquisition', () => {
     const fichiers = [...readdirSync(join(REPO, 'src/inquisition')).map((f) => `src/inquisition/${f}`), 'src/cli/inquisition-commands.ts', 'scripts/refus-journal.mjs',
-      'docs/inquisition.md', 'changelog.d/L1363.md'];
-    for (const f of fichiers) expect(lire(f), f).not.toMatch(/\/home\/|sylva|developpeur|mini-blue|inquisiteur|bourreau|acolyte/i);
+      'docs/inquisition.md'];
+    const PROPRE = /\/home\/|sylva|developpeur|mini-blue|inquisiteur|bourreau|acolyte/i;
+    for (const f of fichiers) expect(lire(f), f).not.toMatch(PROPRE);
+    expect(entreeDuLot(REPO, 'L1363')).not.toMatch(PROPRE);
     const section = lire('skills/lead/SKILL.md').split('## 6. The inquisition')[1]!;
     expect(section).not.toMatch(/\/home\/|sylva|developpeur/i);
   });

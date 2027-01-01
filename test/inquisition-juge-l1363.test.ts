@@ -122,6 +122,16 @@ describe('le juge est isolé (critère 2)', () => {
     expect(e).not.toHaveProperty('CLAUDECODE');
     expect(e.KUBECONFIG).not.toBe('/prod');
   });
+
+  it('revue (5) : le fournisseur gardé garde ses identifiants, ceux d\'un fournisseur non choisi sont retirés', () => {
+    const cles = { AWS_ACCESS_KEY_ID: 'a', AWS_SECRET_ACCESS_KEY: 'b', AWS_SESSION_TOKEN: 'c', GOOGLE_APPLICATION_CREDENTIALS: '/g.json', GH_TOKEN: 'g' };
+    expect(envDuJuge({ ...cles, CLAUDE_CODE_USE_BEDROCK: '1' })).toMatchObject({ AWS_ACCESS_KEY_ID: 'a', AWS_SECRET_ACCESS_KEY: 'b', AWS_SESSION_TOKEN: 'c' });
+    expect(envDuJuge({ ...cles, CLAUDE_CODE_USE_BEDROCK: '1' })).not.toHaveProperty('GOOGLE_APPLICATION_CREDENTIALS');
+    expect(envDuJuge({ ...cles, CLAUDE_CODE_USE_VERTEX: '1' })).toMatchObject({ GOOGLE_APPLICATION_CREDENTIALS: '/g.json' });
+    expect(envDuJuge({ ...cles, CLAUDE_CODE_USE_VERTEX: '1' })).not.toHaveProperty('AWS_ACCESS_KEY_ID');
+    for (const e of [envDuJuge(cles), envDuJuge({ ...cles, CLAUDE_CODE_USE_BEDROCK: '1' })]) expect(e).not.toHaveProperty('GH_TOKEN');
+    expect(Object.keys(envDuJuge(cles)).filter((k) => k in cles)).toEqual([]);
+  });
 });
 
 describe('un juge qui ne répond pas (critère 5)', () => {

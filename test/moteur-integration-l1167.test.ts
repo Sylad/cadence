@@ -200,6 +200,8 @@ describe('L1167/t4 — intégration d\'une revue conforme par le moteur', () => 
     expect(passe(a.p).find((x) => x.startsWith('SUITE'))).toBe('SUITE alpha:L1 au lead : plan .cadence/raf.yaml non commité : rien reporté');
     expect(g(a.depot, 'rev-parse', 'HEAD')).toBe(avantA);
     expect(readFileSync(join(a.depot, '.cadence/raf.yaml'), 'utf8')).toContain('# note du lead');
+    // L1363 : la ligne du journal dit le refus d'intégration et le dossier du projet (lus par cadence inquisition, sans deviner d'après le nom)
+    expect(lireJournal(home).filter((e) => e.type === 'suite')).toMatchObject([{ projet: 'alpha', lot: 'L1', refus: 'integration', dossier: a.depot }]);
 
     const b = await parent();
     const plan = Plan.load(join(b.depot, '.cadence/raf.yaml'));
@@ -344,6 +346,10 @@ describe('L1136 — lot qui cite le banc, intégré par le moteur', () => {
     expect(readFileSync(join(depot, '.cadence/raf.yaml'), 'utf8')).toBe(plan);
     expect(statut(depot)).not.toBe('done');
     expect(lireEtat(home).lances[0]!.integration).toMatchObject({ sha: tete, suite: expect.stringMatching(/^banc dû/) });
+    // revue de L1363 (2) : le code est reporté et gardé, ce n'est pas un refus d'intégration
+    const suites = lireJournal(home).filter((e) => e.type === 'suite');
+    expect(suites).toMatchObject([{ projet: 'alpha', lot: 'L1', dossier: depot }]);
+    expect(suites[0]).not.toHaveProperty('refus');
     expect(l.some((x) => x.startsWith('INTÉGRÉ'))).toBe(false);
     expect(passe(p).filter((x) => /^(INTÉGRÉ|SUITE)/.test(x))).toEqual([]);
     expect(g(depot, 'rev-parse', 'HEAD')).toBe(tete);

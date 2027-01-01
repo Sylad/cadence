@@ -7,7 +7,7 @@ import { toDay } from '../dates.js';
 import { RafError } from '../plan/plan-types.js';
 import { releaseLock, takeLock } from '../porte/lock.js';
 import type { ClaudeFn } from '../session-claude/launch.js';
-import { type ConfigInquisition, seuilDe } from './config.js';
+import { commande, type ConfigInquisition, seuilDe } from './config.js';
 import { type Faits, lireFaits } from './faits.js';
 import { juger, lirePassages } from './juge.js';
 import { dossierEtat, ecrireJson, expier, lireRegistre } from './registre.js';
@@ -56,7 +56,7 @@ async function passer(c: ConfigInquisition, o: OptsGuet, etat: string): Promise<
   const faits = lireFaits(c.racine, { env: o.env, now, depuis: debut(now, vus, c.seuils), depth: o.depth });
   faits.erreurs.forEach((e) => o.dire(`non lu : ${e}`));
   const expiees = lireRegistre(c).sentences.filter((s) => s.etat === 'expiée').map((s) => s.id);
-  if (expiees.length) o.dire(`à purger ou rouvrir par le juge : ${expiees.join(', ')} (cadence inquisition juger)`);
+  if (expiees.length) o.dire(`à purger ou rouvrir par le juge : ${expiees.join(', ')} (${commande(c, 'juger')})`);
   const neufs = declencheursDe(faits, c.seuils).filter((d) => !Object.hasOwn(vus.cles, d.cle));
   neufs.forEach((d) => o.dire(`déclencheur : ${d.dit}`));
   if (!neufs.length) {

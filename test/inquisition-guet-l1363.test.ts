@@ -84,6 +84,20 @@ describe('refus', () => {
   });
 });
 
+describe('revue (8) : la commande conseillée se rejoue telle quelle', () => {
+  it('une sentence expiée : le guet conseille juger avec le dossier, et la commande rejouée d\'ailleurs appelle le juge', async () => {
+    cle();
+    const sentence = { titre: 'T', faute: 'F', cause: 'porte', lots: ['alpha:L11'], peine: 'P', controle: 'true' };
+    const j = fauxJuge([{ structured: { sentences: [sentence], decisions: [] } }, { structured: { sentences: [], decisions: [{ id: 'I-1', etat: 'purgée', motif: 'tenu' }] } }]);
+    const env = { CADENCE_HOME: home, ...j.env }, ailleurs = tempDir();
+    expect((await cadence(['inquisition', 'juger'], { cwd: parent, env, now: MAINTENANT })).code).toBe(0);
+    const conseil = /à purger ou rouvrir par le juge : I-1 \((cadence inquisition juger \S+)\)/.exec((await cadence(['inquisition', 'guet', parent], { cwd: ailleurs, env, now: MAINTENANT })).out)?.[1];
+    expect(conseil).toBe(`cadence inquisition juger ${parent}`);
+    expect((await cadence(conseil!.split(' ').slice(1), { cwd: ailleurs, env, now: MAINTENANT })).out).toContain('I-1 : expiée → purgée (tenu)');
+    expect(j.appels()).toHaveLength(2);
+  });
+});
+
 describe('passages', () => {
   const refus = (n: number) => { for (let i = 0; i < n; i++) noterRefus({ type: 'publication', depot: alpha, motif: `r${i}`, maintenant: new Date(MAINTENANT.getTime() + i * 1000) }, { CADENCE_HOME: home }); };
 

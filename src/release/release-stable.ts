@@ -65,7 +65,11 @@ function stableRequest(rest: string[], reason: string | undefined, root: string,
   const current = steps[0];
   if (current?.version === version) throw new RafError(`release stable : ${version} est déjà la stable en cours (tag ${current.tag}) — rien à avancer`);
   const before = steps.find((s) => s.version === version);
-  if (before && !why) throw new RafError(`release stable : ${version} est déjà passée sur stable (tag ${before.tag}) — y revenir après un incident est un correctif : --reason "<incident>"`);
+  if (before && !why) {
+    const refus = `release stable : ${version} est déjà passée sur stable (tag ${before.tag}) — y revenir après un incident est un correctif : --reason "<incident>"`;
+    noterRefus({ type: 'publication', depot: root, version, motif: refus }); // L1363, comme le refus de la semaine
+    throw new RafError(refus);
+  }
   return { version, why };
 }
 

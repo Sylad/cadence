@@ -318,6 +318,8 @@ export interface FailedDelivery {
   sha: string;
   /** null : ligne d'avant la classe dont le libellé n'est pas reconnu, ou classe inconnue. */
   cls: FailClass | null;
+  /** L1363 : `cls` n'est pas écrite sur la ligne, elle est déduite du libellé (ligne d'avant la classe). */
+  deduced?: true;
   reason: string;
   tail: string[];
   /** Bloc de la livraison `--block` ; absent pour une livraison sans bloc. */
@@ -391,7 +393,7 @@ export function readFailedEntries(dir: string): FailedDelivery[] {
         const cls = written ?? (c ? null : classFromReason(reason));
         const b = /^\[bloc ([^\]]+)\] ?/.exec(reason);
         if (b) reason = reason.slice(b[0].length);
-        return [{ day: m[1] as Day, sha: m[2] ?? '', cls, reason, tail, ...(b ? { block: b[1]! } : {}) }];
+        return [{ day: m[1] as Day, sha: m[2] ?? '', cls, ...(cls && !written ? { deduced: true as const } : {}), reason, tail, ...(b ? { block: b[1]! } : {}) }];
       });
   } catch {
     return [];

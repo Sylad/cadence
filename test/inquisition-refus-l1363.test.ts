@@ -58,6 +58,13 @@ describe('refus notés', () => {
     expect(types()).toEqual([]);
     expect((await jouer('release', 'stable', '1.2.2')).code).toBe(2);
     expect(types()).toEqual([['publication', dir]]);
+    // revue (4) : le refus voisin, une version déjà passée sur stable redemandée sans raison
+    vi.stubEnv('GIT_COMMITTER_DATE', '2026-01-01T00:00:00Z'); // passée avant la stable en cours
+    git(dir, 'tag', '-a', 'stable/v1.2.2', '-m', 'stable', 'v1.2.2');
+    vi.stubEnv('GIT_COMMITTER_DATE', undefined as never);
+    const r = await jouer('release', 'stable', '1.2.2');
+    expect([r.code, r.err]).toEqual([2, expect.stringContaining('1.2.2 est déjà passée sur stable')]);
+    expect(lireRefus(home).map((x) => [x.type, x.version, x.motif])).toEqual([['publication', '1.2.2', expect.any(String)], ['publication', '1.2.2', expect.stringContaining('release stable : 1.2.2 est déjà passée sur stable (tag stable/v1.2.2)')]]);
   });
 
   it('mise en service : refusée, notée avec son motif ; sans la clé, le même refus ne note rien', () => {

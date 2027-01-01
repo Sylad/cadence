@@ -1,4 +1,5 @@
 // L1363 : `cadence inquisition faits | juger | guet | registre | expier` (docs/inquisition.md).
+import { existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type ConfigInquisition, trouverInquisition } from '../inquisition/config.js';
 import { lireFaits } from '../inquisition/faits.js';
@@ -23,10 +24,14 @@ function profondeur(c: EarlyCtx, dossier: string): number {
   return n;
 }
 
+/** Une date ISO : le jour, puis au besoin l'heure et son fuseau ; `Date.parse` seul lit aussi « 1 » ou « Nov 23 2026 ». */
+const JOUR_ISO = /^\d{4}-\d{2}-\d{2}$/, HEURE_ISO = /^\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?$/;
+const estIso = (d: string): boolean => { const [jour = '', heure] = d.split('T'); return JOUR_ISO.test(jour) && (heure === undefined || HEURE_ISO.test(heure)) && !Number.isNaN(Date.parse(d)); };
+
 function depuis(c: EarlyCtx): Date {
   const { since } = c.values;
   if (since === undefined) return new Date(c.io.now().getTime() - FENETRE_JOURS * 86_400_000);
-  if (Number.isNaN(Date.parse(since))) throw new RafError(`--since invalide : ${since} (une date ISO, ex. 2026-10-10T18:31Z)`);
+  if (!estIso(since)) throw new RafError(`--since invalide : ${since} (une date ISO, ex. 2026-10-10 ou 2026-10-10T18:31Z)`);
   return new Date(since);
 }
 
@@ -94,5 +99,7 @@ export function cmdInquisition(c: EarlyCtx): number | Promise<number> {
   if (autre) throw new RafError(`inquisition ${quoi} ne prend pas --${autre} ; ${USAGE}`);
   const run = c.io.env[RUN_SESSION_VAR];
   if (run && !sous.lecture) throw new RafError(`inquisition ${quoi} refusé dans une session de run (${run}) : le juge se lance hors de toute session de run`);
-  return sous.jouer(c, resolve(c.io.cwd, c.rest[dossierEn] ?? '.'));
+  const dossier = resolve(c.io.cwd, c.rest[dossierEn] ?? '.');
+  if (!existsSync(dossier) || !statSync(dossier).isDirectory()) throw new RafError(`${dossier} : dossier introuvable ; ${USAGE}`);
+  return sous.jouer(c, dossier);
 }

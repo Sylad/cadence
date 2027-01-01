@@ -10,7 +10,7 @@
 // « SUITE … au lead : banc dû — … », le lead joue le banc, le note, puis note la revue et clôt.
 import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { currentBranch, gitRoot, PROGRAM_COMMIT_VAR, tryGit } from '../git.js';
 import { planLoader, readPlanConfig } from '../plan/plan-config.js';
@@ -230,7 +230,8 @@ function noter(p: SuiviIntegrations, l: Lance, r: Issue): void {
   if ('suite' in r) {
     // L1136 : « banc dû », le code reste reporté (sha) et le lot ouvert au plan
     l.integration = { a, suite: r.suite, ...(r.sha ? { sha: r.sha } : {}) };
-    journaliser(p.home, { a, type: 'suite', projet: l.projet, lot: l.lot, cause: r.suite, refus: 'integration' });
+    // L1363 : lu par cadence inquisition ; un code reporté et gardé (sha) n'est pas un refus d'intégration
+    journaliser(p.home, { a, type: 'suite', projet: l.projet, dossier: resolve(p.dirDe(l.projet)), lot: l.lot, cause: r.suite, ...(r.sha ? {} : { refus: 'integration' as const }) });
     p.lignes.push(`SUITE ${lot} au lead : ${r.suite}`);
   } else {
     l.integration = { a, sha: r.sha };

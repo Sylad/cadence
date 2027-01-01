@@ -82,6 +82,23 @@ describe('passages du registre', () => {
   });
 });
 
+describe('revue (9) : le contrôle n\'est remplacé que sur une sentence rouverte', () => {
+  it('une décision « levée » ou « purgée » qui porte un contrôle est refusée, le contrôle reste', async () => {
+    await amener('expiée');
+    for (const e of ['levée', 'purgée']) {
+      const f = await decide(e, 'true');
+      expect(f.lignes[0]).toBe(`décision refusée — I-1 : un contrôle ne se remplace que sur une sentence rouverte (« ouverte »), pas « ${e} »`);
+      expect([etat(), lireRegistre(c()).sentences[0]!.controle]).toEqual(['expiée', NEUVE.controle]);
+    }
+  });
+
+  it('rouverte avec un contrôle : il remplace l\'ancien', async () => {
+    await amener('expiée');
+    await decide('ouverte', 'test -f autre');
+    expect([etat(), lireRegistre(c()).sentences[0]!.controle]).toEqual(['ouverte', 'test -f autre']);
+  });
+});
+
 describe('écriture du registre', () => {
   it('la même sentence n\'est pas inscrite deux fois ; un autre lot, une autre cause ou un autre contrôle l\'est', async () => {
     await inscrire(c(), { sentences: [NEUVE, { ...NEUVE, titre: 'autre titre' }], decisions: [] }, o());
@@ -140,7 +157,11 @@ describe('les messages de la commande', () => {
   it('expier une inconnue renvoie à la commande qui liste ; expier une levée est refusé', async () => {
     writeFileSync(join(racine, 'cadence.yaml'), 'inquisition: on\n');
     await amener('levée');
-    expect((await dit(['expier', 'I-11'])).err).toContain('I-11 : sentence inconnue de .cadence/inquisition.json (cadence inquisition registre les liste)');
+    expect((await dit(['expier', 'I-11'])).err).toContain(`I-11 : sentence inconnue de .cadence/inquisition.json (cadence inquisition registre ${racine} les liste)`);
+    // revue (8) : lancée d'ailleurs avec [dossier], la commande conseillée le porte, et rejouée telle quelle elle liste
+    const ailleurs = tempDir(), conseil = /\((cadence inquisition registre \S+) les liste\)/.exec((await dit(['expier', 'I-11', racine], ailleurs)).err)?.[1];
+    expect(conseil).toBe(`cadence inquisition registre ${racine}`);
+    expect((await dit(conseil!.split(' ').slice(2), ailleurs)).out).toContain('I-1 [levée] T');
     expect((await dit(['registre'])).out).toContain('I-1 [levée] T');
     expect((await dit(['expier', 'I-1'])).err).toContain('I-1 est « levée »');
   });

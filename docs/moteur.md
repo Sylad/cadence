@@ -246,7 +246,9 @@ uncommitted change of someone else is never discarded. The salon gets, journaled
 after 20 min). The exact content of the plan file is kept before `raf` writes it and put back as is on any failure; a plan modified while the
 targeted tests ran (an uncommitted note of the lead) is neither touched by `raf` nor committed: SUITE to the lead. The integration is marked in
 progress in the engine state before the cherry-pick; a pass that finds the mark (the previous pass died) tries nothing and says
-`SUITE alpha:L12 au lead : intégration interrompue, main contient peut-être les commits de L12`. Events are dated when written. Either way the
+`SUITE alpha:L12 au lead : intégration interrompue, main contient peut-être les commits de L12`. Events are dated when written. A `suite` line of the
+journal carries the folder of the project (`dossier`) and, when nothing was left on the branch, `refus: "integration"`: what
+[`cadence inquisition`](inquisition.md) reads. Either way the
 lot is not integrated again by the engine.
 After integrations, the pass reads the clock, the plan and the machines again before launching anything (targeted tests can take minutes).
 A repository whose main tree is read by a gate played in place (`verify.inPlace: true`, L1109) is left alone while it runs: the cherry-pick

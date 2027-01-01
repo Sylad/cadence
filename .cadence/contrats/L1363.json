@@ -10,7 +10,10 @@
       "ou": "",
       "citation": "l'appliquer d'abord (git am --3way)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/inquisition/faits.ts:1"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "",
       "citation": "Finir le travail coupé de mini-blue/L1363 (5ec7d39b7)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:44"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "",
       "citation": "1 rouge (config deliver invalide dans l'essai)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-refus-l1363.test.ts:29"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "",
       "citation": "quatre erreurs de type à corriger",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/cli/inquisition-commands.ts:1"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "",
       "citation": "restent les essais existants des fichiers modifiés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:1"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "",
       "citation": "la qualité",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/cli/inquisition-commands.ts:1"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "",
       "citation": "l'aide",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-doc-l1363.test.ts:24"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "",
       "citation": "la doc",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-doc-l1363.test.ts:32"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "",
       "citation": "le changelog",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-doc-l1363.test.ts:56"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "",
       "citation": "le skill lead",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "skills/lead/SKILL.md:368"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "",
       "citation": "la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:135"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "",
       "citation": "et le contrat",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1363.json:1"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "",
       "citation": "Suivre la fiche tmp/fiches/cadence-L1363.md",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:44"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "",
       "citation": "et le lot au plan",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:44"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-doc-l1363.test.ts:23"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "",
       "citation": "ses critères numérotés sont ceux de l'acceptation",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:44"
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "",
       "citation": "ses voisins sont à traiter ou à laisser avec la raison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-refus-l1363.test.ts:29"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "",
       "citation": "la recommandation de chacune de ses questions vaut décision du lead",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-guet-l1363.test.ts:104"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:171"
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:1"
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "",
       "citation": "la donnée de ce qui est montré doit se voir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : la commande n'a pas d'écran, aucune capture n'a été prise ; la preuve est la sortie des essais"
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune capture d'écran dans ce lot (commande en ligne seulement)"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "",
       "citation": "aucun état déduit d'un texte libre par motif",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:145"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "",
       "citation": "lire un champ fixe, sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:126"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-registre-l1363.test.ts:76"
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-guet-l1363.test.ts:88"
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/inquisition.md:1"
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/inquisition.md:1"
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne porte aucune preuve de durée"
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne porte aucune preuve de durée"
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne porte aucune preuve de durée"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le lot ne porte aucune preuve de durée"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun chiffre de durée n'est rendu"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-doc-l1363.test.ts:23"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-doc-l1363.test.ts:23"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "",
       "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:1"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "",
       "citation": "une suite entière seulement pour comprendre un rouge de la porte",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-doc-l1363.test.ts:23"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "",
       "citation": "si la demande est de MESURER la porte ou la suite, c'est accordé d'avance, trois passages et 25 min au plus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : la demande n'est pas de mesurer la porte ou la suite"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "",
       "citation": "jamais remis à un autre lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune mesure de la porte ou de la suite n'est demandée"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "",
       "citation": "Leçons de nos derniers refus, à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:97"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-bilan-l1363.test.ts:85"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/moteur-integration-l1167.test.ts:1"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-refus-l1363.test.ts:54"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/moteur.md:1"
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "",
       "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-doc-l1363.test.ts:32"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-registre-l1363.test.ts:76"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-registre-l1363.test.ts:56"
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "",
       "citation": "il ne doit ni accuser une cause voisine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:173"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "",
       "citation": "ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:158"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "",
       "citation": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:158"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "",
       "citation": "des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:145"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "",
       "citation": "Rejouer chaque message de refus ou de remède dans un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-registre-l1363.test.ts:157"
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "",
       "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-guet-l1363.test.ts:88"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "",
       "citation": "chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-registre-l1363.test.ts:136"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "",
       "citation": "et en faire un test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:135"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "",
       "citation": "Tester deux entités voisines de même nom (projet et worktree homonymes, L11 et L118, beta:L18) avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:36"
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "",
       "citation": "cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:44"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "",
       "citation": "un critère sans code ni test sera refusé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:44"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "",
       "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:135"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:135"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:135"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:135"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:135"
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:126"
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:135"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:135"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1363.md:1"
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "",
       "citation": "Inquisition dans cadence",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/cli.ts:241"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "",
       "citation": "faits, juge isolé, registre et guet",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/cli/inquisition-commands.ts:1"
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "",
       "citation": "indépendants de toute session",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:102"
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": ".cadence/contrats/L1363.json, consigne",
       "citation": "Avant de finir, écris pour CHAQUE point son champ",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1363.json:1"
+      }
     },
     {
       "n": 72,
@@ -649,7 +862,10 @@
       "ou": ".cadence/contrats/L1363.json, consigne",
       "citation": "puis commite ce fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1363.json:1"
+      }
     },
     {
       "n": 73,
@@ -658,7 +874,10 @@
       "ou": ".cadence/contrats/L1363.json, consigne",
       "citation": "un fichier commité qui le prouve (un test de préférence), la ligne est facultative",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1363.json:1"
+      }
     },
     {
       "n": 74,
@@ -667,7 +886,10 @@
       "ou": ".cadence/contrats/L1363.json, consigne",
       "citation": "non fait :",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1363.json:1"
+      }
     },
     {
       "n": 75,
@@ -676,7 +898,10 @@
       "ou": ".cadence/contrats/L1363.json, consigne",
       "citation": "Ne change ni",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1363.json:1"
+      }
     },
     {
       "n": 76,
@@ -685,7 +910,10 @@
       "ou": ".cadence/contrats/L1363.json, consigne",
       "citation": "ne retire aucun point",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1363.json:1"
+      }
     },
     {
       "n": 77,
@@ -694,7 +922,10 @@
       "ou": ".cadence/contrats/L1363.json, consigne",
       "citation": "Un point sans rendu valable rend le run « contrat incomplet » : ni intégré, ni fini.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1363.json:1"
+      }
     },
     {
       "n": 78,
@@ -703,7 +934,10 @@
       "ou": "But",
       "citation": "La mettre dans cadence",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "src/cli.ts:241"
+      }
     },
     {
       "n": 79,
@@ -712,7 +946,10 @@
       "ou": "But",
       "citation": "indépendante de toute conversation, notification ou réglage de session",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:102"
+      }
     },
     {
       "n": 80,
@@ -721,7 +958,10 @@
       "ou": "But",
       "citation": "Source à reprendre, à lire en entier : scripts/inquisition.sh, inquisition.py, cycle.py, bourreau.sh, acolytes.py",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "les scripts source sont dans le dossier parent, hors de la zone de lecture permise à ce run ; le run a fini le travail du patch sans les relire"
+      }
     },
     {
       "n": 81,
@@ -730,7 +970,10 @@
       "ou": "But",
       "citation": "leurs essais (scripts/essais/)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "les essais des scripts source (scripts/essais/ du dossier parent) sont hors de la zone de lecture permise à ce run"
+      }
     },
     {
       "n": 82,
@@ -739,7 +982,10 @@
       "ou": "But",
       "citation": ".claude/agents/inquisiteur.md du dossier parent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "l'agent .claude/agents/inquisiteur.md du dossier parent est hors de la zone de lecture permise à ce run (et sous .claude/)"
+      }
     },
     {
       "n": 83,
@@ -748,7 +994,10 @@
       "ou": "Critères, 1",
       "citation": "`cadence inquisition faits` : dossier de faits",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:26"
+      }
     },
     {
       "n": 84,
@@ -757,7 +1006,10 @@
       "ou": "Critères, 1",
       "citation": "sans modèle",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:26"
+      }
     },
     {
       "n": 85,
@@ -766,7 +1018,10 @@
       "ou": "Critères, 1",
       "citation": "bilan fermé des minutes de chaque lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-bilan-l1363.test.ts:85"
+      }
     },
     {
       "n": 86,
@@ -775,7 +1030,10 @@
       "ou": "Critères, 1",
       "citation": "chaque minute rangée dans une cause",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-bilan-l1363.test.ts:18"
+      }
     },
     {
       "n": 87,
@@ -784,7 +1042,10 @@
       "ou": "Critères, 1",
       "citation": "le reste affiché « non classé »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-bilan-l1363.test.ts:28"
+      }
     },
     {
       "n": 88,
@@ -793,7 +1054,10 @@
       "ou": "Critères, 1",
       "citation": "refus et échecs répétés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:59"
+      }
     },
     {
       "n": 89,
@@ -802,7 +1066,10 @@
       "ou": "Critères, 1",
       "citation": "échecs répétés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:84"
+      }
     },
     {
       "n": 90,
@@ -811,7 +1078,10 @@
       "ou": "Critères, 1",
       "citation": "demandes sans lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:171"
+      }
     },
     {
       "n": 91,
@@ -820,7 +1090,10 @@
       "ou": "Critères, 1",
       "citation": "ou sans effet vérifié",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:188"
+      }
     },
     {
       "n": 92,
@@ -829,7 +1102,10 @@
       "ou": "Critères, 1",
       "citation": "écart entre code relu et code en service",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-faits-l1363.test.ts:198"
+      }
     },
     {
       "n": 93,
@@ -838,7 +1114,10 @@
       "ou": "Critères, 2",
       "citation": "`cadence inquisition juger` : session neuve",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:102"
+      }
     },
     {
       "n": 94,
@@ -847,7 +1126,10 @@
       "ou": "Critères, 2",
       "citation": "lecture seule",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:102"
+      }
     },
     {
       "n": 95,
@@ -856,7 +1138,10 @@
       "ou": "Critères, 2",
       "citation": "lancée hors de toute session en cours",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-registre-l1363.test.ts:169"
+      }
     },
     {
       "n": 96,
@@ -865,7 +1150,10 @@
       "ou": "Critères, 2",
       "citation": "aucun crochet",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:90"
+      }
     },
     {
       "n": 97,
@@ -874,7 +1162,10 @@
       "ou": "Critères, 2",
       "citation": "aucun crochet, mémoire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:102"
+      }
     },
     {
       "n": 98,
@@ -883,7 +1174,10 @@
       "ou": "Critères, 2",
       "citation": "message ni notification du lead n'y entre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:102"
+      }
     },
     {
       "n": 99,
@@ -892,7 +1186,10 @@
       "ou": "Critères, 2",
       "citation": "ni notification du lead n'y entre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:102"
+      }
     },
     {
       "n": 100,
@@ -901,7 +1198,10 @@
       "ou": "Critères, 2",
       "citation": "essai : un crochet qui écrit un texte témoin, absent de la session du juge",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:90"
+      }
     },
     {
       "n": 101,
@@ -910,7 +1210,10 @@
       "ou": "Critères, 3",
       "citation": "Registre versionné",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-registre-l1363.test.ts:110"
+      }
     },
     {
       "n": 102,
@@ -919,7 +1222,10 @@
       "ou": "Critères, 3",
       "citation": "`ouverte` → `expiée` seulement si le contrôle écrit par le juge rend 0",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-registre-l1363.test.ts:56"
+      }
     },
     {
       "n": 103,
@@ -928,7 +1234,10 @@
       "ou": "Critères, 3",
       "citation": "seul le juge passe à `purgée`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-registre-l1363.test.ts:47"
+      }
     },
     {
       "n": 104,
@@ -937,7 +1246,10 @@
       "ou": "Critères, 3",
       "citation": "seul le juge passe à `purgée`, `levée`",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-registre-l1363.test.ts:86"
+      }
     },
     {
       "n": 105,
@@ -946,7 +1258,10 @@
       "ou": "Critères, 3",
       "citation": "ou rouvre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-registre-l1363.test.ts:95"
+      }
     },
     {
       "n": 106,
@@ -955,7 +1270,10 @@
       "ou": "Critères, 4",
       "citation": "`cadence inquisition guet` : à lancer par un minuteur",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-guet-l1363.test.ts:132"
+      }
     },
     {
       "n": 107,
@@ -964,7 +1282,10 @@
       "ou": "Critères, 4",
       "citation": "appelle le juge si une cause neuve dépasse un seuil de minutes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-guet-l1363.test.ts:42"
+      }
     },
     {
       "n": 108,
@@ -973,7 +1294,10 @@
       "ou": "Critères, 4",
       "citation": "à chaque refus de publication",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-guet-l1363.test.ts:75"
+      }
     },
     {
       "n": 109,
@@ -982,7 +1306,10 @@
       "ou": "Critères, 4",
       "citation": "d'intégration",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-guet-l1363.test.ts:75"
+      }
     },
     {
       "n": 110,
@@ -991,7 +1318,10 @@
       "ou": "Critères, 4",
       "citation": "de livraison",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-guet-l1363.test.ts:75"
+      }
     },
     {
       "n": 111,
@@ -1000,7 +1330,10 @@
       "ou": "Critères, 4",
       "citation": "de mise en service",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-guet-l1363.test.ts:75"
+      }
     },
     {
       "n": 112,
@@ -1009,7 +1342,10 @@
       "ou": "Critères, 4",
       "citation": "Seuils dans `cadence.yaml` (`inquisition:`)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-guet-l1363.test.ts:164"
+      }
     },
     {
       "n": 113,
@@ -1018,7 +1354,10 @@
       "ou": "Critères, 4",
       "citation": "sans plafond de passages par défaut",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-guet-l1363.test.ts:104"
+      }
     },
     {
       "n": 114,
@@ -1027,7 +1366,10 @@
       "ou": "Critères, 4",
       "citation": "coût de chaque passage noté",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-guet-l1363.test.ts:104"
+      }
     },
     {
       "n": 115,
@@ -1036,7 +1378,10 @@
       "ou": "Critères, 5",
       "citation": "Un juge muet",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:142"
+      }
     },
     {
       "n": 116,
@@ -1045,7 +1390,10 @@
       "ou": "Critères, 5",
       "citation": "tué",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:142"
+      }
     },
     {
       "n": 117,
@@ -1054,7 +1402,10 @@
       "ou": "Critères, 5",
       "citation": "sans réponse exploitable est dit",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:142"
+      }
     },
     {
       "n": 118,
@@ -1063,7 +1414,10 @@
       "ou": "Critères, 5",
       "citation": "rejoué une fois",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:158"
+      }
     },
     {
       "n": 119,
@@ -1072,7 +1426,10 @@
       "ou": "Critères, 6",
       "citation": "Sans la clé `inquisition:`, rien ne change",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-guet-l1363.test.ts:31"
+      }
     },
     {
       "n": 120,
@@ -1081,7 +1438,10 @@
       "ou": "Critères, 6",
       "citation": "Rien de propre au dossier de l'auteur dans le code",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-doc-l1363.test.ts:65"
+      }
     },
     {
       "n": 121,
@@ -1090,7 +1450,10 @@
       "ou": "Critères, 6",
       "citation": "ni la doc",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-doc-l1363.test.ts:65"
+      }
     },
     {
       "n": 122,
@@ -1099,7 +1462,10 @@
       "ou": "Critères, 7",
       "citation": "Aide",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-doc-l1363.test.ts:24"
+      }
     },
     {
       "n": 123,
@@ -1108,7 +1474,10 @@
       "ou": "Critères, 7",
       "citation": "docs/inquisition.md",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-doc-l1363.test.ts:32"
+      }
     },
     {
       "n": 124,
@@ -1117,7 +1486,10 @@
       "ou": "Critères, 7",
       "citation": "avec schéma",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-doc-l1363.test.ts:32"
+      }
     },
     {
       "n": 125,
@@ -1126,7 +1498,10 @@
       "ou": "Critères, 7",
       "citation": "changelog.d/",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-doc-l1363.test.ts:56"
+      }
     },
     {
       "n": 126,
@@ -1135,7 +1510,10 @@
       "ou": "Critères, 7",
       "citation": "skill `lead` à jour",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-doc-l1363.test.ts:56"
+      }
     },
     {
       "n": 127,
@@ -1144,7 +1522,10 @@
       "ou": "Hors périmètre",
       "citation": "Exécution automatique des sentences (bourreau) : lot suivant",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-registre-l1363.test.ts:176"
+      }
     },
     {
       "n": 128,
@@ -1153,7 +1534,10 @@
       "ou": "Hors périmètre",
       "citation": "Retrait des scripts du parent : geste du lead une fois le lot en service",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1363.md:1"
+      }
     },
     {
       "n": 129,
@@ -1162,7 +1546,10 @@
       "ou": "Preuve",
       "citation": "Dépôt d'essai avec journal synthétique",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:44"
+      }
     },
     {
       "n": 130,
@@ -1171,7 +1558,10 @@
       "ou": "Preuve",
       "citation": "bilan qui ferme à la minute près",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:44"
+      }
     },
     {
       "n": 131,
@@ -1180,7 +1570,10 @@
       "ou": "Preuve",
       "citation": "faux juge (commande injectée)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:44"
+      }
     },
     {
       "n": 132,
@@ -1189,7 +1582,10 @@
       "ou": "Preuve",
       "citation": "dont la sentence est inscrite",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:44"
+      }
     },
     {
       "n": 133,
@@ -1198,7 +1594,10 @@
       "ou": "Preuve",
       "citation": "expiée puis purgée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:44"
+      }
     },
     {
       "n": 134,
@@ -1207,7 +1606,10 @@
       "ou": "Preuve",
       "citation": "puis purgée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/inquisition-juge-l1363.test.ts:44"
+      }
     }
   ],
   "alertes": [

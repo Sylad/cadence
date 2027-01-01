@@ -64,6 +64,11 @@ function lireChemin(v: unknown, ou: string): string {
 }
 
 /** La valeur de la clé lue ; null quand elle vaut off (false) : comme si elle manquait. Vide, `on` ou true : les défauts. */
+/** La commande à rejouer telle quelle, d'où qu'on soit : elle porte le dossier de l'inquisition (entre apostrophes s'il le faut). */
+export function commande(c: Pick<ConfigInquisition, 'racine'>, sous: string): string {
+  return `cadence inquisition ${sous} ${/^[\w./+-]+$/.test(c.racine) ? c.racine : `'${c.racine.replaceAll('\'', '\'\\\'\'')}'`}`;
+}
+
 export function lireInquisition(v: unknown, racine: string): ConfigInquisition | null {
   if (v === false || v === 'off') return null;
   const ou = 'inquisition', c = table(v === true || v === 'on' ? null : v, ou, CLES);

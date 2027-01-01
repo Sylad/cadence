@@ -9500,12 +9500,15 @@ lots:
     review: { date: 2027-01-01, verdict: "conforme : les deux échecs du run 53144894560 corrigés, critères 1 à 3 tenus (relecture du 01-01, 2e1c2a9 et c349a0b) ; vert complet à confirmer par le prochain run GitHub", commit: c349a0b120fed157783691833919d542af298d1d, time: "15:21", instant: "2027-01-01T14:21:01.901Z" }
   - id: L1389
     title: "Mise en service : le ménage n'efface plus la version de cadence qu'un run vivant a chargée"
-    status: todo
+    status: done
     estimate: 0.3
     created: 2027-01-01
     notes:
       - { date: 2027-01-01, text: "Vécu 01-01 14 h 07 (L1385, run de 54 min perdu, 7,36 $) : ENOENT releases/c85c1b6f4a99/v2/briefs/bras-A.md. Cause : run lancé par le lien « service » ; copiesUtilisees (scripts/mise-en-service.mjs) résout ce lien au moment du ménage et trouve la copie neuve, pas celle que le run a chargée. Rejoué : avant bascule [vieille], après bascule [neuve] pour le même processus." }
       - { date: 2027-01-01, text: "Critères : 1. un run vivant lancé par le lien protège la copie qu'il a chargée, après n'importe quel nombre de mises en service. 2. Test avec un vrai processus et une vraie bascule de lien, rouge sur le code d'avant. 3. Protection finie dès que le run est mort, y compris tué. 4. Run en pause sur question, repris après mise en service : repart ou dit clairement pourquoi non. 5. Vaut pour toute commande longue de cadence (verify --gate, moteur). Hors périmètre : nombre de copies gardées. Garde provisoire hors dépôt, à retirer ensuite : tenir() dans service-cadence.sh (Big-Blue seulement)." }
+    review: { date: 2027-01-01, verdict: "conforme : revue auto a34e5f45b74e5cefc7e727d5aa31718ea024345e (.cadence/revues/cadence-L1389.md), reporté sur main f4b779379", commit: f4b7793791f460779d871203075fbc85559c3f88, time: "15:42", instant: "2027-01-01T14:42:33.346Z" }
+    started: 2027-01-01
+    finished: 2027-01-01
   - id: L1390
     title: "raf add --visible sans --public : dans un plan où les lots visibles ont un titre public, la commande le réclame tout de suite au lieu de laisser la porte de livraison rougir"
     status: todo

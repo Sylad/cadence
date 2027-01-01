@@ -9455,6 +9455,15 @@ lots:
     notes:
       - { date: 2027-01-01, text: "fichiers : src/cli/lot-commands.ts, src/cli.ts, src/lead/demandes-tour.ts, src/plan-states.ts, test/, changelog.d/L1385.md" }
       - { date: 2027-01-01, text: "Vécu le 31-12 : raf drop L1131 « raison » (sans --reason) a abandonné six lots et jeté les six raisons sans rien dire ; condamnation I53. Critères : 1. raf drop <id> sans --reason, avec une raison vide, ou avec un texte en trop, sort en erreur, laisse le plan identique à l'octet près et donne la commande correcte. 2. Avec --reason, le lot passe à dropped et porte la note. 3. Les messages qui conseillent raf drop montrent --reason. 4. Toute commande raf qui reçoit un argument en trop (raf start, done, todo…) le refuse en le nommant ; un essai parcourt la table des commandes, donc une commande neuve est couverte. 5. Essai intitulé « drop sans raison refusé (L1131, L1147, L1162, L1163) ». Hors périmètre : les abandons plus anciens." }
+  - id: L1386
+    title: "cadence inspect : une porte rouge compte du verdict rouge au vert suivant (porte rouge, correction, porte rejouée), issue #107"
+    public: cadence inspect counts a red gate up to the next green one
+    status: todo
+    estimate: 0.3
+    quickwin: true
+    created: 2027-01-01
+    notes:
+      - { date: 2027-01-01, text: "Issue #107 (compte pro, mesuré sur la 3.3.0). Critères : 1. la perte d'une porte rouge va de son verdict au verdict vert suivant du même run ; 2. --json et le texte montrent les trois parts : porte rouge, correction et attentes, porte rejouée ; leur somme égale le total ; 3. un run fini sans vert compte jusqu'à sa fin et le dit ; 4. cas du ticket rejoué à l'échelle, noms inventés : 395 s + correction + 854 s donnent le temps total entre les deux verdicts, et non 6,6 min ; 5. rien n'est compté deux fois avec la compaction (#106). Hors périmètre : les autres causes." }
 acknowledged:
   - { sha: eb82232e00456d002cd5186330ec83b8535f30cb, subject: "chore: 0.12.0 — plugin cadence-hud, raf ignore, avertissement titre public, revue à la taille du lot, precheck du livrable, orchestrate.ux qui lance l'app, README exigé à jour par les briefs ; CHANGELOG et What's new", date: 2026-10-08, reason: "publication 0.12.0 (bump de version, CHANGELOG, What's new)" }
   - { sha: c264534c28e5c8fd81d49e799584c3f33d353a5c, subject: "chore: 0.13.0 — orchestrate --status --watch et suivi de vague dans le skill lead, ids de lot avec /, cadence-hud en cellules et ASCII, actions v5 ; CHANGELOG et What's new", date: 2026-10-08 }

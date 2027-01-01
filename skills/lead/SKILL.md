@@ -364,3 +364,20 @@ file only to show the human a blocking finding or to commit the draft of an expe
 
 At the end, the `session-close` routine in each project touched, and `cadence session next` lines in
 each. Give the human one line per project: delivered, in progress, blocked (and why).
+
+## 6. The inquisition (`inquisition:` key)
+
+With an `inquisition:` key in the `cadence.yaml` of the parent folder (L1363, `docs/inquisition.md`), a judge outside every session
+judges the way of working on measured facts. It does not depend on this session: nothing you say, note or remember reaches it.
+
+- **Read, do not judge.** `cadence inquisition registre` lists the sentences (`I-n`, state, fault, penalty, control);
+  `cadence inquisition faits` prints the facts with no model: the minutes of each lot by cause, the refusals, the repeated failures,
+  the requests with no lot or no verified effect, the reviewed code not yet in service. Both only read.
+- **An open sentence is a gesture you owe**: do its penalty (a lot, a setting, a rule — the human decides what goes up to the human),
+  then run `cadence inquisition expier <I-n>`. Only its control returning 0 makes it `expiée`; only the judge purges it, lifts it or
+  reopens it. Never edit the register file, and never write a state in it by hand.
+- **The watch runs from a timer** (`cadence inquisition guet`), not from this session; `cadence inquisition juger` asks for one pass by
+  hand, from a terminal outside any run. A line `juge muet`, `tué` or `sans réponse exploitable` followed by `deux essais sans jugement`
+  goes to the human as it is.
+
+Without the key these commands refuse (`registre`, `juger`, `expier`) or say `rien à guetter` (`guet`), and nothing else changes.

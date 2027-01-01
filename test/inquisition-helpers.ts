@@ -10,7 +10,7 @@ const FINS = JSON.parse(readFileSync(join(FIXTURES, 'fins.json'), 'utf8')) as Re
 /** Le jour qui suit les six états réels du 17 au 23-11 (test/fixtures/run-etats-l795). */
 export const MAINTENANT = new Date('2026-11-24T12:00:00.000Z');
 
-export interface LotDuPlan { id: string; status?: string; review?: { verdict: string; commit: string; date?: string; instant?: string } }
+interface LotDuPlan { id: string; status?: string; review?: { verdict: string; commit: string; date?: string; instant?: string } }
 
 export const git = (dir: string, ...args: string[]): string => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
@@ -52,14 +52,14 @@ export function poserEtat(parent: string, fichier: string, etat: string | object
 }
 
 /** Le faux juge (test/fixtures/faux-juge.mjs) : ses réponses, dans l'ordre, et ce que chaque appel a reçu. */
-export interface AppelJuge { args: string[]; env: NodeJS.ProcessEnv; contexte: string; cwd: string }
+interface AppelJuge { args: string[]; env: NodeJS.ProcessEnv; contexte: string; cwd: string }
 export function fauxJuge(reponses: object[]): { env: NodeJS.ProcessEnv; appels: () => AppelJuge[] } {
   const dir = tempDir(), journal = join(dir, 'appels.jsonl');
   writeFileSync(join(dir, 'reponses.json'), JSON.stringify(reponses));
   return { env: { CADENCE_CLAUDE_BIN: join(FIXTURES, '..', 'faux-juge.mjs'), FAUX_JUGE: dir }, appels: () => (existsSync(journal) ? readJsonLines(journal) as AppelJuge[] : []) };
 }
 
-export interface Appel { cwd: string; env?: NodeJS.ProcessEnv; now?: Date }
+interface Appel { cwd: string; env?: NodeJS.ProcessEnv; now?: Date }
 export async function cadence(args: string[], o: Appel): Promise<{ code: number; out: string; err: string }> {
   const out: string[] = [], err: string[] = [];
   const code = await run(args, { cwd: o.cwd, env: { PATH: process.env.PATH, HOME: tempDir(), CADENCE_HOME: process.env.CADENCE_HOME, CADENCE_SERVICE_ROOT: process.env.CADENCE_SERVICE_ROOT, ...o.env }, out: (l) => out.push(l), err: (l) => err.push(l), now: () => o.now ?? MAINTENANT });

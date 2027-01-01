@@ -18,7 +18,7 @@ import { servedCadence } from '../service-version.js';
 import { lastDelivery, maskSecrets, readFailedEntries } from '../session/state.js';
 import { type Bilan, bilanDuLot, type EtapeLivraison, finDuRun, type RunLu } from './bilan.js';
 
-export type TypeRefus = 'integration' | 'livraison' | 'publication' | 'mise-en-service';
+type TypeRefus = 'integration' | 'livraison' | 'publication' | 'mise-en-service';
 export interface Refus { id: string; type: TypeRefus; projet: string; depot: string; lot?: string; a: string; motif: string }
 export interface LotFaits extends Bilan { projet: string; depot: string; lot: string; runs: string[]; etat: string }
 export interface Repete { projet: string; lot?: string; quoi: string; fois: number }

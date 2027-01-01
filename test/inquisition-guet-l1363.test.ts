@@ -141,10 +141,10 @@ describe('la clé inquisition:', () => {
       ['{ registre: ../x }', 'sous le dossier de cadence.yaml'], ['{ registre: /x }', 'sous le dossier de cadence.yaml'], ['{ juge: { effort: fort } }', 'inquisition.juge.effort'], ['{ passagesParJour: 1.5 }', 'inquisition.passagesParJour'], ['[1]', 'inquisition doit être une table']] as const) {
       cle(v);
       expect(() => trouverInquisition(alpha), v).toThrow(dit);
-      expect(() => validateConfig(join(parent, 'cadence.yaml')), v).toThrow(dit);
+      expect(() => validateConfig(join(parent, 'cadence.yaml'), parent), v).toThrow(dit);
     }
     cle('{ seuils: { porte: 1 } }');
-    expect(() => validateConfig(join(parent, 'cadence.yaml'))).not.toThrow();
+    expect(() => validateConfig(join(parent, 'cadence.yaml'), parent)).not.toThrow();
   });
 
   it('la clé la plus proche gagne, off compris ; un seuil d\'attente vaut pour toutes', () => {

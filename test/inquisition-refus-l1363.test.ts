@@ -23,7 +23,7 @@ const poser = (yaml: string) => {
 };
 const jouer = (...args: string[]) => cadence(args, { cwd: dir, env: { CADENCE_HOME: home } });
 const types = () => lireRefus(home).map((r) => [r.type, r.depot]);
-const DELIVER = 'deliver: { ci: none, script: "true" }\n';
+const DELIVER = 'deliver: { script: "true" }\n';
 
 describe('refus notés', () => {
   it('deliver : commit non poussé, noté avec la clé, jamais sans, ni en simulation, ni pour un appel mal formé', async () => {
@@ -48,7 +48,7 @@ describe('refus notés', () => {
     const r = await jouer('release', 'patch');
     expect(r.code).toBe(2);
     expect(types()).toEqual([['publication', dir]]);
-    expect(r.err.replaceAll('\n', ' ')).toContain(lireRefus(home)[0]!.motif.slice(0, 40));
+    expect(r.err.replaceAll('\n', ' ')).toContain(lireRefus(home)[0]!.motif!.slice(0, 40));
   });
 
   it('release stable : le refus de la semaine est noté, une version inconnue ne l\'est pas', async () => {

@@ -47,7 +47,7 @@ describe('faits : lots', () => {
     const dir = projet(parent, 'alpha', [{ id: 'L11', status: 'done' }]);
     const p = { etapes: [{ nom: 'session', depuis: '2026-11-23T10:00:00Z' }, { nom: 'fin', depuis: '2026-11-23T10:30:00Z' }], travail: [{ debut: '2026-11-23T10:00:00Z', fin: '2026-11-23T10:30:00Z' }] };
     poserEtat(parent, 'alpha-1.json', run('1', p), '2026-11-23T10:30:00Z');
-    appendStep(etatGit(dir), { etape: 'ci', sha: 'a'.repeat(40), lots: ['L11'], debut: '2026-11-23T11:00:00Z', fin: '2026-11-23T11:12:00Z', duree_s: 720, resultat: 'ok' });
+    appendStep(etatGit(dir), { projet: 'alpha', etape: 'ci', sha: 'a'.repeat(40), lots: ['L11'], debut: '2026-11-23T11:00:00Z', fin: '2026-11-23T11:12:00Z', duree_s: 720, resultat: 'ok' });
     const [l] = (await lire()).lots;
     expect(Object.fromEntries(l!.causes.map((c) => [c.cause, c.minutes]))).toEqual({ session: 30, ci: 12, 'attente:integre': 30 });
     expect((await lire(parent, ['--since', '2026-11-24T00:00Z'])).lots).toEqual([]);

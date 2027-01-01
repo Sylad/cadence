@@ -209,6 +209,7 @@ const RANGEES: Record<string, string> = {
   init: 'crée un plan là où il n y en a pas',
   import: 'écrit un plan natif dans --out, jamais le plan du projet sans --force',
   release: 'écrit les fichiers de version, pas le plan',
+  inquisition: 'lecture du plan ; écrit son registre (inquisition.registre) sous verrou, jamais le plan ; sur un dépôt tenu le registre est écrit sans commit (commitRefusal, L1363)',
   // n'écrivent ni le plan ni le registre
   lead: 'lecture', suivant: 'lecture', projets: 'lecture (L1118)', corrections: 'lecture', perf: 'lecture', inspect: 'lecture', cost: 'lecture', ref: 'lecture du plan',
   'claude-hook': 'lecture', session: 'notes de session, pas le plan', commits: 'lecture', show: 'lecture', list: 'lecture', export: 'lecture',

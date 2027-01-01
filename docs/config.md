@@ -552,6 +552,15 @@ conflict when the lot engine carries a reviewed lot over to the current branch (
 argument, reads its three versions in the index (`:1:`, `:2:`, `:3:`) and writes the merged file. Without an entry for every file in conflict, or
 when a command fails, the carry-over is abandoned as before. Recipe and refusals: [moteur](moteur.md#conflicts-settled-at-the-carry-over-conflicts-key).
 
+## The inquisition: `inquisition:`
+
+`inquisition:` (L1363) turns on `cadence inquisition juger`, `guet`, `registre` and `expier`, and the journal of the refusals of
+publication, delivery and putting into service: `on` for the defaults, or a table — `registre` (the versioned register, default
+`.cadence/inquisition.json`), `seuils` (minutes of one cause on one lot above which the watch calls the judge: `session` 240, `porte` 120,
+`attente` 240, `defaut` 60), `juge` (`modele`, default `opus`; `effort`; `delaiMin`, default 20), `controleMin` (default 5) and
+`passagesParJour` (no cap by default). It is read in the nearest `cadence.yaml` that declares it, going up; `off` turns it off. Without the
+key nothing is judged, written or journaled. A wrong value is refused naming the key. Detail: [inquisition](inquisition.md).
+
 ## Page speed in a real Chrome: `vitesse:`
 
 `vitesse:` (L1013) declares what `cadence vitesse` measures: the CDP endpoint of a Chrome with a screen (`cdp`), the app (`base`), the

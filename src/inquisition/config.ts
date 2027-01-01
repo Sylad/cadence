@@ -11,8 +11,8 @@ export const ATTENTE = 'attente', NON_CLASSE = 'non-classe';
 const CLES_SEUILS: readonly string[] = [...CAUSES_TRAVAIL, ATTENTE, NON_CLASSE, 'defaut'];
 
 /** Minutes cumulées d'une cause sur un lot au-delà desquelles le guet appelle le juge. */
-export const SEUILS_DEFAUT: Readonly<Record<string, number>> = { session: 240, porte: 120, attente: 240, defaut: 60 };
-export const REGISTRE_DEFAUT = '.cadence/inquisition.json';
+const SEUILS_DEFAUT: Readonly<Record<string, number>> = { session: 240, porte: 120, attente: 240, defaut: 60 };
+const REGISTRE_DEFAUT = '.cadence/inquisition.json';
 
 export interface ConfigInquisition {
   /** Le dossier du cadence.yaml qui porte la clé : le registre y vit, le juge y lit, les contrôles y sont joués. */

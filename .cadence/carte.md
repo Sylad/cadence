@@ -10,7 +10,7 @@
 - Quand ces règles sont jugées : par la porte du run (suite entière) avant main, puis par tests.yml à chaque push ; les six fichiers du tag, en plus, avant npm.
 ## GitHub joue d'abord les tests changés, et s'arrête tôt (L1375)
 
-- Workflow : avec CI=true (GitHub, et la répétition de `cadence release`), vitest.config.ts branche `TestsChangesDabord` (test/tests-changes-dabord.ts) à la racine, seul niveau où vitest lit le tri, et pose `bail: 3` dans chaque projet, car un worker lit celui de son projet. La porte ne pose pas CI : ordre de vitest, suite jusqu'au bout.
+- Workflow : avec CI=true (GitHub, et la répétition de `cadence release`), vitest.config.ts branche `TestsChangesDabord` (test/tests-changes-dabord.ts) à la racine, seul niveau où vitest lit le tri, et pose `bail: 3` dans chaque projet, car un worker lit celui de son projet. La porte ne pose pas CI (suite jusqu'au bout) mais ne la retire pas : exportée dans son shell, elle y coupe aussi la suite, et la ligne d'arrêt porte « Unhandled Error » pour que le rejeu (`hasUnnamedFailure`) n'excuse rien.
 - Tag : le dernier v<x.y.z> AVANT HEAD (`--no-contains HEAD`), car un run de tag porte déjà celui de la version publiée. Sans tag ou git en échec : ordre ordinaire, raison sur stderr.
 - bail : vitest compte aussi le fichier rouge, d'où un arrêt dès le 2e test rouge en général ; la liste des rouges peut être incomplète. Le contrôle L1003 et celui des dossiers temporaires le disent sans accuser un test (`suivreBail`, test/fichiers-joues.ts).
 - Tests : test/tests-changes-dabord.test.ts (diff réel 3.5.0 → L1374, vrai vitest), test/fichiers-joues-l1003.test.ts.

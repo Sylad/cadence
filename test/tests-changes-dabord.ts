@@ -16,7 +16,7 @@ const gitReel: Git = (racine, args) => {
 };
 
 /** Les `test/*.test.ts` changés depuis `tag`, ou la raison de garder l'ordre ordinaire. */
-export type Changes = { tag: string; fichiers: string[] } | { raison: string };
+type Changes = { tag: string; fichiers: string[] } | { raison: string };
 
 /**
  * `git diff --name-only <tag>..HEAD`, `tag` étant la dernière version AVANT HEAD : sur un run de tag, HEAD porte déjà le tag de la version qu'on

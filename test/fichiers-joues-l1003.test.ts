@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { rejouerRouges } from '../scripts/rejeu-rouges.mjs';
 import { JOURNAL_ENV, comparer, lireJournal, messageRestes, noterFichierJoue, suiteComplete } from './fichiers-joues.js';
 import { tempDir } from './helpers.js';
 
@@ -120,18 +121,34 @@ export default function setup(project) {
     expect(r.sortie).not.toContain('(L1003)');
   }, 150_000);
 
-  it('une suite que bail arrête sur ses tests rouges (L1375) le dit, sans accuser les fichiers qui n\'ont pas eu leur tour', () => {
-    const dir = suiteMiniature(`import { it } from 'vitest';\nit('vert', () => {});\n`, 3);
-    // espacés : vitest compte les rouges d'après des rapports envoyés par paquets, trois rouges instantanés d'un même fichier ne l'arrêteraient pas
-    writeFileSync(
-      join(dir, 'p/a.test.mjs'),
-      `import { it, expect } from 'vitest';\nfor (const n of [1, 2, 3, 4]) it('rouge ' + n, async () => { await new Promise((r) => setTimeout(r, 1000)); expect(1).toBe(2); });\n`,
-    );
+  // espacés : vitest compte les rouges d'après des rapports envoyés par paquets, trois rouges instantanés d'un même fichier ne l'arrêteraient pas
+  const ROUGES = `import { it, expect } from 'vitest';\nfor (const n of [1, 2, 3, 4]) it('rouge ' + n, async () => { await new Promise((r) => setTimeout(r, 1000)); expect(1).toBe(2); });\n`;
+  const LONG = `import { it } from 'vitest';\nfor (const n of [1, 2, 3, 4, 5, 6, 7, 8]) it('long ' + n, () => new Promise((r) => setTimeout(r, 800)));\n`;
+  const VERT = `import { it } from 'vitest';\nit('vert', () => {});\n`;
+
+  it('une suite que bail arrête (L1375) le dit, sans nommer les fichiers qui n\'ont pas eu leur tour, et le rejeu de la porte n\'en excuse aucun rouge', () => {
+    const dir = suiteMiniature(VERT, 3);
+    writeFileSync(join(dir, 'p/a.test.mjs'), ROUGES);
+    writeFileSync(join(dir, 'p/b.test.mjs'), LONG);
     const r = vitest(dir, ['run']);
     expect(r.code, r.sortie).toBe(1);
-    expect(r.sortie).toMatch(/\[tests\] suite arrêtée tôt sur ses tests rouges \(bail, L1375\) : [23] fichier\(s\) de test sans tour complet/);
+    expect(r.sortie).toContain('[tests] suite arrêtée tôt sur ses tests rouges (bail, L1375) : 2 fichier(s) de test sur 4 n\'ont pas eu leur tour, d\'autres ont pu être coupés en route');
     expect(r.sortie).not.toContain('non joué');
-    expect(readFileSync(join(dir, 'journal'), 'utf8')).not.toContain('/l/');
+    expect(r.sortie).toMatch(/Tests .*2 failed.*skipped/); // b, en cours, est coupé lui aussi
+    // CI=true exportée jusqu'à une porte locale : les rouges verts seuls y rendraient verte une suite à peine jouée
+    const rejoue = rejouerRouges(r.sortie, { forme: 'essai', cible: () => ({ commande: 'true', fichier: null }) }, () => { throw new Error('un rouge a été rejoué'); });
+    expect(rejoue.raison).toContain('ne rattache à aucun test');
+    expect(rejoue.sensibles).toEqual([]);
+  }, 150_000);
+
+  it('bail tombé quand tous les fichiers ont commencé : la suite coupée ne se dit pas complète (L1375)', () => {
+    const dir = suiteMiniature(VERT, 3);
+    for (const f of ['p/b.test.mjs', 'l/c.test.mjs', 'l/d.test.mjs']) rmSync(join(dir, f));
+    writeFileSync(join(dir, 'p/a.test.mjs'), ROUGES);
+    const r = vitest(dir, ['run']);
+    expect(r.code, r.sortie).toBe(1);
+    expect(r.sortie).toContain('suite arrêtée tôt sur ses tests rouges (bail, L1375) : 0 fichier(s) de test sur 1 ');
+    expect(r.sortie).not.toContain('joué(s) sur 1 déclaré(s)');
   }, 150_000);
 
   it('dossiers temporaires restés : un rouge qui les nomme, sauf quand bail a arrêté la suite avant son ménage (L1375)', () => {

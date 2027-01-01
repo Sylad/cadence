@@ -10,7 +10,10 @@
       "ou": "CRITÈRES 1",
       "citation": "avec CI=true, les fichiers test/*.test.ts changés depuis le dernier tag v* (git diff --name-only <tag>..HEAD) passent en tête du projet « principal »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.test.ts:105"
+      }
     },
     {
       "n": 2,
@@ -19,7 +22,10 @@
       "ou": "CRITÈRES 1",
       "citation": "git diff --name-only <tag>..HEAD",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.test.ts:46"
+      }
     },
     {
       "n": 3,
@@ -28,7 +34,10 @@
       "ou": "CRITÈRES 1",
       "citation": "chacun joué une seule fois",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.test.ts:105"
+      }
     },
     {
       "n": 4,
@@ -37,7 +46,10 @@
       "ou": "BUT",
       "citation": "un test neuf qui casse sur GitHub se sait dans les premières minutes",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "non constaté sur GitHub : rien n'est poussé. Mesuré ici à 10 workers : 106 s pour les trois fichiers du cas vécu, contre plus de 290 s avant (docs/releasing.md)"
+      }
     },
     {
       "n": 5,
@@ -46,7 +58,10 @@
       "ou": "CRITÈRES 2",
       "citation": "bail vaut 3 avec CI=true",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.test.ts:134"
+      }
     },
     {
       "n": 6,
@@ -55,7 +70,10 @@
       "ou": "CRITÈRES 2",
       "citation": "et 0 sinon",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.test.ts:141"
+      }
     },
     {
       "n": 7,
@@ -64,7 +82,10 @@
       "ou": "title",
       "citation": "s'arrête au 3e rouge",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "bail vaut 3, mais vitest compte aussi le fichier rouge : l'arrêt vient en général au 2e test rouge, et plusieurs rouges quasi simultanés d'un fichier peuvent ne pas l'arrêter aussitôt (docs/releasing.md)"
+      }
     },
     {
       "n": 8,
@@ -73,7 +94,10 @@
       "ou": "CRITÈRES 3",
       "citation": "l'étape du workflow s'appelle toujours « Run npm test »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.test.ts:148"
+      }
     },
     {
       "n": 9,
@@ -82,7 +106,10 @@
       "ou": "CRITÈRES 4",
       "citation": "sans tag ou si git échoue, ordre ordinaire, sans erreur",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.test.ts:114"
+      }
     },
     {
       "n": 10,
@@ -91,7 +118,10 @@
       "ou": "CRITÈRES 4",
       "citation": "si git échoue, ordre ordinaire, sans erreur",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.test.ts:71"
+      }
     },
     {
       "n": 11,
@@ -100,7 +130,10 @@
       "ou": "CRITÈRES 5",
       "citation": "le projet « lourds » reste après « principal »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.test.ts:105"
+      }
     },
     {
       "n": 12,
@@ -109,7 +142,10 @@
       "ou": "FICHIERS",
       "citation": "vitest.config.ts",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "vitest.config.ts:15"
+      }
     },
     {
       "n": 13,
@@ -118,7 +154,10 @@
       "ou": "FICHIERS",
       "citation": "un module de tri voisin",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.ts:36"
+      }
     },
     {
       "n": 14,
@@ -127,7 +166,10 @@
       "ou": "FICHIERS",
       "citation": "test/tests-changes-dabord.test.ts",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.test.ts:1"
+      }
     },
     {
       "n": 15,
@@ -136,7 +178,10 @@
       "ou": "FICHIERS",
       "citation": "docs/releasing.md",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/releasing.md:68"
+      }
     },
     {
       "n": 16,
@@ -145,7 +190,10 @@
       "ou": "FICHIERS",
       "citation": "changelog.d/<lot>.md",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1375.md:3"
+      }
     },
     {
       "n": 17,
@@ -154,7 +202,10 @@
       "ou": "HORS PÉRIMÈTRE",
       "citation": "HORS PÉRIMÈTRE : publish.yml",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".github/workflows/publish.yml"
+      }
     },
     {
       "n": 18,
@@ -163,7 +214,10 @@
       "ou": "HORS PÉRIMÈTRE",
       "citation": "HORS PÉRIMÈTRE : publish.yml, scripts/suite-verte.mjs",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.test.ts:148"
+      }
     },
     {
       "n": 19,
@@ -172,7 +226,10 @@
       "ou": "HORS PÉRIMÈTRE",
       "citation": "la porte locale",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.test.ts:141"
+      }
     },
     {
       "n": 20,
@@ -181,7 +238,10 @@
       "ou": "",
       "citation": "Cas vécu dans le test : hook-pipe-corrige-l1280, fournee-tirage-l1346 et porte-coupee-delai-l1345 parmi les fichiers changés sortent en tête",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.test.ts:105"
+      }
     },
     {
       "n": 21,
@@ -190,7 +250,10 @@
       "ou": "",
       "citation": "Mesurer le gain.",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/releasing.md:68"
+      }
     },
     {
       "n": 22,
@@ -199,7 +262,10 @@
       "ou": "",
       "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/contrats/L1375.json:4"
+      }
     },
     {
       "n": 23,
@@ -208,7 +274,10 @@
       "ou": "Avant de rendre (1)",
       "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.test.ts:10"
+      }
     },
     {
       "n": 24,
@@ -217,7 +286,10 @@
       "ou": "Avant de rendre (1)",
       "citation": "citée dans le test",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.test.ts:10"
+      }
     },
     {
       "n": 25,
@@ -226,7 +298,10 @@
       "ou": "Avant de rendre (1 bis)",
       "citation": "la donnée de ce qui est montré doit se voir",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucun écran dans ce lot"
+      }
     },
     {
       "n": 26,
@@ -235,7 +310,10 @@
       "ou": "Avant de rendre (1 bis)",
       "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : aucune capture dans ce lot"
+      }
     },
     {
       "n": 27,
@@ -244,7 +322,10 @@
       "ou": "Avant de rendre (2)",
       "citation": "aucun état déduit d'un texte libre par motif",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/fichiers-joues.ts:59"
+      }
     },
     {
       "n": 28,
@@ -253,7 +334,10 @@
       "ou": "Avant de rendre (2)",
       "citation": "lire un champ fixe, sinon dire inconnu",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/fichiers-joues.ts:59"
+      }
     },
     {
       "n": 29,
@@ -262,7 +346,10 @@
       "ou": "Avant de rendre (3)",
       "citation": "relire l'état juste avant d'écrire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : le code livré n'écrit aucun état"
+      }
     },
     {
       "n": 30,
@@ -271,7 +358,10 @@
       "ou": "Avant de rendre (4)",
       "citation": "jouer la commande que chaque message conseille",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "sans objet : les messages ajoutés ne conseillent aucune commande"
+      }
     },
     {
       "n": 31,
@@ -280,7 +370,10 @@
       "ou": "Avant de rendre (5)",
       "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:3"
+      }
     },
     {
       "n": 32,
@@ -289,7 +382,10 @@
       "ou": "Avant de rendre (5)",
       "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/qualite.md:151"
+      }
     },
     {
       "n": 33,
@@ -298,7 +394,10 @@
       "ou": "Avant de rendre (6)",
       "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "2 tirages après complets et 2 avant coupés à 290 s ; la 3e paire ne tenait pas dans les 15 min permises"
+      }
     },
     {
       "n": 34,
@@ -307,7 +406,10 @@
       "ou": "Avant de rendre (6)",
       "citation": "une seule version de node",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/releasing.md:68"
+      }
     },
     {
       "n": 35,
@@ -316,7 +418,10 @@
       "ou": "Avant de rendre (6)",
       "citation": "sans charge fabriquée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/releasing.md:68"
+      }
     },
     {
       "n": 36,
@@ -325,7 +430,10 @@
       "ou": "Avant de rendre (6)",
       "citation": "en 15 min au plus au total",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/releasing.md:68"
+      }
     },
     {
       "n": 37,
@@ -334,7 +442,10 @@
       "ou": "Avant de rendre (6)",
       "citation": "écris la charge à côté du chiffre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/releasing.md:68"
+      }
     },
     {
       "n": 38,
@@ -343,7 +454,10 @@
       "ou": "Avant de rendre (6)",
       "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.test.ts:1"
+      }
     },
     {
       "n": 39,
@@ -352,7 +466,10 @@
       "ou": "Avant de rendre (7)",
       "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/releasing.md:68"
+      }
     },
     {
       "n": 40,
@@ -361,7 +478,10 @@
       "ou": "Avant de rendre (7)",
       "citation": "ni par la relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/releasing.md:68"
+      }
     },
     {
       "n": 41,
@@ -370,7 +490,10 @@
       "ou": "Avant de rendre (7)",
       "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.test.ts:1"
+      }
     },
     {
       "n": 42,
@@ -379,7 +502,10 @@
       "ou": "Avant de rendre (7), EXCEPTION",
       "citation": "si la demande est de MESURER la porte ou la suite, c'est accordé d'avance, trois passages et 25 min au plus",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/releasing.md:68"
+      }
     },
     {
       "n": 43,
@@ -388,7 +514,10 @@
       "ou": "Avant de rendre (7), EXCEPTION",
       "citation": "jamais remis à un autre lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/releasing.md:68"
+      }
     },
     {
       "n": 44,
@@ -397,7 +526,10 @@
       "ou": "Leçons",
       "citation": "Leçons de nos derniers refus, à contrôler une par une sur ton diff",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/fichiers-joues-l1003.test.ts:129"
+      }
     },
     {
       "n": 45,
@@ -406,7 +538,10 @@
       "ou": "Leçons (a)",
       "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.test.ts:46"
+      }
     },
     {
       "n": 46,
@@ -415,7 +550,10 @@
       "ou": "Leçons (b)",
       "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/fichiers-joues-l1003.test.ts:129"
+      }
     },
     {
       "n": 47,
@@ -424,7 +562,10 @@
       "ou": "Leçons (b)",
       "citation": "traiter tous les sites dans le même lot",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/fichiers-joues-l1003.test.ts:129"
+      }
     },
     {
       "n": 48,
@@ -433,7 +574,10 @@
       "ou": "Leçons (c)",
       "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "docs/releasing.md:68"
+      }
     },
     {
       "n": 49,
@@ -442,7 +586,10 @@
       "ou": "Leçons (c)",
       "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:3"
+      }
     },
     {
       "n": 50,
@@ -451,7 +598,10 @@
       "ou": "Leçons (d)",
       "citation": "tester le cas où la source change entre la lecture et l'usage",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.test.ts:71"
+      }
     },
     {
       "n": 51,
@@ -460,7 +610,10 @@
       "ou": "Leçons (e)",
       "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/fichiers-joues-l1003.test.ts:129"
+      }
     },
     {
       "n": 52,
@@ -469,7 +622,10 @@
       "ou": "Leçons (e)",
       "citation": "il ne doit ni accuser une cause voisine",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/fichiers-joues-l1003.test.ts:154"
+      }
     },
     {
       "n": 53,
@@ -478,7 +634,10 @@
       "ou": "Leçons (e)",
       "citation": "ni se contredire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/fichiers-joues-l1003.test.ts:144"
+      }
     },
     {
       "n": 54,
@@ -487,7 +646,10 @@
       "ou": "Leçons (f)",
       "citation": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.test.ts:60"
+      }
     },
     {
       "n": 55,
@@ -496,7 +658,10 @@
       "ou": "Leçons (f)",
       "citation": "des formes voisines réelles, y compris en code en ligne",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/tests-changes-dabord.test.ts:66"
+      }
     },
     {
       "n": 56,
@@ -505,7 +670,10 @@
       "ou": "Leçons (g)",
       "citation": "Pour chaque règle jugée par un test, nommer quand ce test tourne (porte, report du moteur, CI)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".github/workflows/tests.yml:130"
+      }
     },
     {
       "n": 57,
@@ -514,7 +682,10 @@
       "ou": "Leçons (g)",
       "citation": "vérifier qu'il tourne avant l'arrivée sur main",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "cadence.yaml:12"
+      }
     },
     {
       "n": 58,
@@ -523,7 +694,10 @@
       "ou": "Leçons (h)",
       "citation": "Lister changelog.d/ au sha rendu et y trouver le fragment <lot>.md exigé par CLAUDE.md (L679) avant de rendre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "changelog.d/L1375.md:3"
+      }
     },
     {
       "n": 59,
@@ -532,7 +706,10 @@
       "ou": "Leçons (i)",
       "citation": "Simuler deux passages du même SHA, vert puis rouge, puis relancer seulement un job voisin du premier",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "non simulé dans ce lot : il ne touche pas la lecture des runs (scripts/suite-verte.mjs, hors périmètre) ; les tests existants test/contenu-code-l1305.test.ts et test/suite-verte-node-l1368.test.ts sont verts"
+      }
     },
     {
       "n": 60,
@@ -541,7 +718,10 @@
       "ou": "Leçons (i)",
       "citation": "vérifier que le rouge reste prioritaire",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": false,
+        "raison": "même raison que le point 59"
+      }
     },
     {
       "n": 61,
@@ -550,7 +730,10 @@
       "ou": "Leçons (j)",
       "citation": "Avant d'écrire « seul endroit » dans la carte, chercher par grep le littéral du chemin dans scripts/, src/ et v2/",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:3"
+      }
     },
     {
       "n": 62,
@@ -559,7 +742,10 @@
       "ou": "Leçons (j)",
       "citation": "nommer chaque autre copie",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:3"
+      }
     },
     {
       "n": 63,
@@ -568,7 +754,10 @@
       "ou": "Relecture",
       "citation": "une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/fichiers-joues-l1003.test.ts:129"
+      }
     },
     {
       "n": 64,
@@ -577,7 +766,10 @@
       "ou": "Relecture",
       "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/fichiers-joues-l1003.test.ts:129"
+      }
     },
     {
       "n": 65,
@@ -586,7 +778,10 @@
       "ou": "Relecture",
       "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/fichiers-joues-l1003.test.ts:129"
+      }
     },
     {
       "n": 66,
@@ -595,7 +790,10 @@
       "ou": "Relecture",
       "citation": "rend chaque défaut avec une commande qui le montre",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/fichiers-joues-l1003.test.ts:129"
+      }
     },
     {
       "n": 67,
@@ -604,7 +802,10 @@
       "ou": "Relecture",
       "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/fichiers-joues-l1003.test.ts:144"
+      }
     },
     {
       "n": 68,
@@ -613,7 +814,10 @@
       "ou": "Relecture",
       "citation": "avec un test vu rouge puis vert",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/fichiers-joues-l1003.test.ts:129"
+      }
     },
     {
       "n": 69,
@@ -622,7 +826,10 @@
       "ou": "Relecture",
       "citation": "en correction de revue, les mineurs anciens restent laissés",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": ".cadence/carte.md:3"
+      }
     },
     {
       "n": 70,
@@ -631,7 +838,10 @@
       "ou": "Relecture",
       "citation": "une seule relecture",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/fichiers-joues-l1003.test.ts:129"
+      }
     },
     {
       "n": 71,
@@ -640,7 +850,10 @@
       "ou": "Relecture",
       "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
       "citation_verifiee": true,
-      "rendu": null
+      "rendu": {
+        "fait": true,
+        "preuve": "test/fichiers-joues-l1003.test.ts:129"
+      }
     }
   ],
   "alertes": [

@@ -102,8 +102,13 @@ export async function controlerFichiersJoues(o: {
   // les fichiers déclarés : ceux que les projets de la config trouvent sur le disque, sans filtre
   const declares = (await o.project.vitest.globTestSpecifications()).map((s) => s.moduleId);
   const { ligne, manquants } = comparer(o.racine, declares, o.joues);
-  if (manquants.length && o.arreteeParBail) {
-    (o.dire ?? console.log)(`[tests] suite arrêtée tôt sur ses tests rouges (bail, L1375) : ${manquants.length} fichier(s) de test sans tour complet`);
+  if (o.arreteeParBail) {
+    // « Unhandled Error » : le signe que la porte lit (hasUnnamedFailure, scripts/rouges-porte.mjs) pour ne pas compter verte, par le rejeu de ses seuls
+    // rouges, une suite coupée (CI=true exportée jusqu'à elle).
+    (o.dire ?? console.log)(
+      `[tests] suite arrêtée tôt sur ses tests rouges (bail, L1375) : ${manquants.length} fichier(s) de test sur ${new Set(declares).size} n'ont pas eu leur tour, `
+        + 'd\'autres ont pu être coupés en route ; à compter comme « Unhandled Error » : aucun rouge ne s\'excuse par un rejeu',
+    );
     return null;
   }
   if (manquants.length) return messageManquants(ligne, manquants);

@@ -402,7 +402,7 @@ Nothing is skipped on trust; each skip reads a proof, and without it the suite i
   once per version of Node on `main`, once on the tag and once before `npm publish`: a slower publication, never an unchecked one.
   When the proof for Node 24 is there, `publish.yml` sends with `--ignore-scripts`: `npm ci` has already built `dist/`.
 - **What is no longer played before npm**: the few tests that read the version files or the real plan (`test/changelog.test.ts`,
-  `test/release-whats-new-l1106.test.ts`) saw the version commit itself on Node 22, on the tag. They now see it at the next push of code to `main`.
+  `test/readme-accueil.test.ts`) saw the version commit itself on Node 22, on the tag. They now see it at the next push of code to `main`.
 
 ## Evaluating the plugin (before a release)
 

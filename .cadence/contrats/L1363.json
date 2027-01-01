@@ -1,0 +1,1216 @@
+{
+  "lot": "L1363",
+  "consigne": "Avant de finir, écris pour CHAQUE point son champ \"rendu\" dans .cadence/contrats/L1363.json, puis commite ce fichier :\n- fait : {\"fait\": true, \"preuve\": \"chemin/du/fichier:ligne\"} — un fichier commité qui le prouve (un test de préférence), la ligne est facultative ;\n- non fait : {\"fait\": false, \"raison\": \"pourquoi\"}.\nNe change ni \"demande\", ni \"n\", ni \"texte\", ni \"source\", ni \"ou\", ni \"citation\", ne retire aucun point. Un point sans rendu valable rend le run « contrat incomplet » : ni intégré, ni fini.",
+  "demande": "La branche mini-blue/L1363 n'est pas sur cette machine : son travail est joint en patch tmp/patchs/cadence-L1363.patch, sans ses images — l'appliquer d'abord (git am --3way), puis : Lot L1363 : Finir le travail coupé de mini-blue/L1363 (5ec7d39b7) : 87 essais verts, 1 rouge (config deliver invalide dans l'essai), quatre erreurs de type à corriger ; restent les essais existants des fichiers modifiés, la qualité, l'aide, la doc, le changelog, le skill lead, la relecture et le contrat. Suivre la fiche tmp/fiches/cadence-L1363.md et le lot au plan. (lire en entier le lot au plan, ses notes et précisions comprises) Fiche du lot : /home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1363.md, jointe en pièce : ses critères numérotés sont ceux de l'acceptation, ses voisins sont à traiter ou à laisser avec la raison, la recommandation de chacune de ses questions vaut décision du lead. Avant de rendre : (1) les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI), citée dans le test ; (1 bis) Capture de preuve d'un écran : la donnée de ce qui est montré doit se voir (une couche cochée est dessinée sur la carte, jamais une légende seule sur une carte vide) ; si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier ; (2) aucun état déduit d'un texte libre par motif : lire un champ fixe, sinon dire inconnu ; (3) relire l'état juste avant d'écrire ; (4) jouer la commande que chaque message conseille ; (5) s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas : finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> » ; (6) une preuve de durée tient en 3 tirages avant et 3 après, une seule version de node, sans charge fabriquée et en 15 min au plus au total : la machine est partagée, écris la charge à côté du chiffre ; un test déjà vert dont le code n'a pas changé ne se rejoue pas ; (7) la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture : la porte de fin la joue une fois, et te rend ses rouges ; pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent, et une suite entière seulement pour comprendre un rouge de la porte ; EXCEPTION : si la demande est de MESURER la porte ou la suite, c'est accordé d'avance, trois passages et 25 min au plus, jamais remis à un autre lot. Leçons de nos derniers refus, à contrôler une par une sur ton diff : (a) Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre ; (b) Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant) et traiter tous les sites dans le même lot ; (c) Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé et corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml) ; (d) Quand une valeur est lue avant d'agir (plan, tour, verdict, réglage), tester le cas où la source change entre la lecture et l'usage ; (e) Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée : il ne doit ni accuser une cause voisine ni se contredire ; (f) Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations et des formes voisines réelles, y compris en code en ligne ; (g) Rejouer chaque message de refus ou de remède dans un test : la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape ; (h) Pour toute clé de cache ou d'identité, chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune) et en faire un test ; (i) Tester deux entités voisines de même nom (projet et worktree homonymes, L11 et L118, beta:L18) avant de rendre : toute clé sans projet les confond ; (j) Avant de rendre, cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable : un critère sans code ni test sera refusé. Puis, une fois tes tests verts, une relecture ICI avant de rendre : lance un sous-agent neuf (outil Agent, general-purpose) avec la demande du lot et le diff à lire lui-même, sans ton résumé ; il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un) et rend chaque défaut avec une commande qui le montre. Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand, avec un test vu rouge puis vert (en correction de revue, les mineurs anciens restent laissés) ; une seule relecture. Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) ».",
+  "points": [
+    {
+      "n": 1,
+      "texte": "Appliquer d'abord le patch tmp/patchs/cadence-L1363.patch avec git am --3way, avant tout autre travail.",
+      "source": "demande",
+      "ou": "",
+      "citation": "l'appliquer d'abord (git am --3way)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 2,
+      "texte": "Finir le travail coupé de la branche mini-blue/L1363 (commit 5ec7d39b7).",
+      "source": "demande",
+      "ou": "",
+      "citation": "Finir le travail coupé de mini-blue/L1363 (5ec7d39b7)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 3,
+      "texte": "L'essai rouge restant (config deliver invalide dans l'essai) est rendu vert.",
+      "source": "demande",
+      "ou": "",
+      "citation": "1 rouge (config deliver invalide dans l'essai)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 4,
+      "texte": "Les quatre erreurs de type sont corrigées.",
+      "source": "demande",
+      "ou": "",
+      "citation": "quatre erreurs de type à corriger",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 5,
+      "texte": "Les essais existants des fichiers modifiés sont joués et verts.",
+      "source": "demande",
+      "ou": "",
+      "citation": "restent les essais existants des fichiers modifiés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 6,
+      "texte": "La qualité reste à faire et est faite.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la qualité",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 7,
+      "texte": "L'aide reste à faire et est faite.",
+      "source": "demande",
+      "ou": "",
+      "citation": "l'aide",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 8,
+      "texte": "La doc reste à faire et est faite.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la doc",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 9,
+      "texte": "Le changelog reste à faire et est fait.",
+      "source": "demande",
+      "ou": "",
+      "citation": "le changelog",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 10,
+      "texte": "Le skill lead reste à mettre à jour et l'est.",
+      "source": "demande",
+      "ou": "",
+      "citation": "le skill lead",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 11,
+      "texte": "La relecture reste à faire et est faite.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 12,
+      "texte": "Le contrat reste à remplir et l'est.",
+      "source": "demande",
+      "ou": "",
+      "citation": "et le contrat",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 13,
+      "texte": "Suivre la fiche tmp/fiches/cadence-L1363.md.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Suivre la fiche tmp/fiches/cadence-L1363.md",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 14,
+      "texte": "Suivre le lot au plan.",
+      "source": "demande",
+      "ou": "",
+      "citation": "et le lot au plan",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 15,
+      "texte": "Lire en entier le lot au plan, notes et précisions comprises.",
+      "source": "demande",
+      "ou": "",
+      "citation": "lire en entier le lot au plan, ses notes et précisions comprises",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 16,
+      "texte": "Les critères numérotés de la fiche sont les critères d'acceptation et sont tous satisfaits.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ses critères numérotés sont ceux de l'acceptation",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 17,
+      "texte": "Les voisins cités par la fiche sont traités, ou laissés avec la raison donnée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ses voisins sont à traiter ou à laisser avec la raison",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 18,
+      "texte": "La recommandation de chaque question de la fiche est appliquée comme décision du lead.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la recommandation de chacune de ses questions vaut décision du lead",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 19,
+      "texte": "Les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI).",
+      "source": "demande",
+      "ou": "",
+      "citation": "les données de test viennent d'une vraie source du projet (registre, journal, état réel, image de CI)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 20,
+      "texte": "La vraie source des données est citée dans le test.",
+      "source": "demande",
+      "ou": "",
+      "citation": "citée dans le test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 21,
+      "texte": "Sur toute capture de preuve d'un écran, la donnée de ce qui est montré est visible.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la donnée de ce qui est montré doit se voir",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 22,
+      "texte": "Si la sonde de capture ne sert pas la donnée montrée, la servir depuis un vrai fichier.",
+      "source": "demande",
+      "ou": "",
+      "citation": "si ta sonde ne sert pas cette donnée, sers-la depuis un vrai fichier",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 23,
+      "texte": "Aucun état n'est déduit d'un texte libre par motif.",
+      "source": "demande",
+      "ou": "",
+      "citation": "aucun état déduit d'un texte libre par motif",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 24,
+      "texte": "Un état se lit dans un champ fixe ; à défaut, il est dit inconnu.",
+      "source": "demande",
+      "ou": "",
+      "citation": "lire un champ fixe, sinon dire inconnu",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 25,
+      "texte": "L'état est relu juste avant d'écrire.",
+      "source": "demande",
+      "ou": "",
+      "citation": "relire l'état juste avant d'écrire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 26,
+      "texte": "La commande conseillée par chaque message est jouée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "jouer la commande que chaque message conseille",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 27,
+      "texte": "S'il manque une décision du lead (plafond, choix non écrit, accord), ne pas la contourner.",
+      "source": "demande",
+      "ou": "",
+      "citation": "s'il te manque une décision du lead (plafond, choix non écrit, accord), ne la contourne pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 28,
+      "texte": "S'il manque une décision du lead, le message du dernier commit finit par une ligne « DÉCISION-LEAD : » avec la question et la recommandation.",
+      "source": "demande",
+      "ou": "",
+      "citation": "finis le message du dernier commit par une ligne « DÉCISION-LEAD : <la question, ta recommandation> »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 29,
+      "texte": "Une preuve de durée tient en 3 tirages avant et 3 après.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une preuve de durée tient en 3 tirages avant et 3 après",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 30,
+      "texte": "Une preuve de durée se fait sur une seule version de node.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une seule version de node",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 31,
+      "texte": "Une preuve de durée se fait sans charge fabriquée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "sans charge fabriquée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 32,
+      "texte": "Une preuve de durée prend 15 minutes au plus au total.",
+      "source": "demande",
+      "ou": "",
+      "citation": "en 15 min au plus au total",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 33,
+      "texte": "La charge de la machine est écrite à côté du chiffre de durée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "écris la charge à côté du chiffre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 34,
+      "texte": "Un test déjà vert dont le code n'a pas changé n'est pas rejoué.",
+      "source": "demande",
+      "ou": "",
+      "citation": "un test déjà vert dont le code n'a pas changé ne se rejoue pas",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 35,
+      "texte": "La suite entière du projet n'est jouée ni dans la session ni par la relecture.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la suite ENTIÈRE du projet ne se joue pas dans ta session, ni par la relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 36,
+      "texte": "Pendant le lot, ne jouer que les tests des fichiers touchés et de ceux qui les importent.",
+      "source": "demande",
+      "ou": "",
+      "citation": "pendant le lot, seulement les tests des fichiers touchés et de ceux qui les importent",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 37,
+      "texte": "Une suite entière n'est jouée que pour comprendre un rouge de la porte.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une suite entière seulement pour comprendre un rouge de la porte",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 38,
+      "texte": "Si la demande est de mesurer la porte ou la suite, s'en tenir à trois passages et 25 min au plus.",
+      "source": "demande",
+      "ou": "",
+      "citation": "si la demande est de MESURER la porte ou la suite, c'est accordé d'avance, trois passages et 25 min au plus",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 39,
+      "texte": "Une mesure demandée de la porte ou de la suite n'est jamais remise à un autre lot.",
+      "source": "demande",
+      "ou": "",
+      "citation": "jamais remis à un autre lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 40,
+      "texte": "Contrôler une par une, sur le diff, les leçons des derniers refus.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Leçons de nos derniers refus, à contrôler une par une sur ton diff",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 41,
+      "texte": "Avant de rendre, essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Essayer le code sur la vraie entrée (sortie vitest, ligne de journal, date avec heure, plan ou état réels), pas sur un détail inventé, avant de rendre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 42,
+      "texte": "Avant de modifier une fonction, chercher par grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant).",
+      "source": "demande",
+      "ou": "",
+      "citation": "Avant de modifier une fonction, grep ses appelants, ses doublons et les chemins voisins (manuel ou auto, local ou distant)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 43,
+      "texte": "Tous les sites concernés par une modification de fonction sont traités dans le même lot.",
+      "source": "demande",
+      "ou": "",
+      "citation": "traiter tous les sites dans le même lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 44,
+      "texte": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Relire chaque doc, carte.md et aide CLI qui décrit le comportement changé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 45,
+      "texte": "Toute phrase de documentation devenue fausse est corrigée avant de rendre (règle docs.sync de cadence.yaml).",
+      "source": "demande",
+      "ou": "",
+      "citation": "corriger toute phrase devenue fausse avant de rendre (règle docs.sync de cadence.yaml)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 46,
+      "texte": "Quand une valeur est lue avant d'agir (plan, tour, verdict, réglage), tester le cas où la source change entre la lecture et l'usage.",
+      "source": "demande",
+      "ou": "",
+      "citation": "tester le cas où la source change entre la lecture et l'usage",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 47,
+      "texte": "Un test provoque l'échec réel et compare le message affiché à la cause mesurée.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Provoquer l'échec réel dans un test et comparer le message affiché à la cause mesurée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 48,
+      "texte": "Un message d'échec n'accuse pas une cause voisine.",
+      "source": "demande",
+      "ou": "",
+      "citation": "il ne doit ni accuser une cause voisine",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 49,
+      "texte": "Un message d'échec ne se contredit pas.",
+      "source": "demande",
+      "ou": "",
+      "citation": "ni se contredire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 50,
+      "texte": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Pour tout appariement de textes (recouvrement, regex, préfixes, liens), jouer deux reformulations",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 51,
+      "texte": "Pour tout appariement de textes, jouer des formes voisines réelles, y compris en code en ligne.",
+      "source": "demande",
+      "ou": "",
+      "citation": "des formes voisines réelles, y compris en code en ligne",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 52,
+      "texte": "Chaque message de refus ou de remède est rejoué dans un test.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Rejouer chaque message de refus ou de remède dans un test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 53,
+      "texte": "La commande citée par un message marche telle quelle, options comprises, depuis le dossier où on la tape.",
+      "source": "demande",
+      "ou": "",
+      "citation": "la commande citée doit marcher telle quelle, options comprises, depuis le dossier où on la tape",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 54,
+      "texte": "Pour toute clé de cache ou d'identité, chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune).",
+      "source": "demande",
+      "ou": "",
+      "citation": "chercher deux entrées distinctes qui donnent la même clé (mtime et taille, nom court, ref commune)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 55,
+      "texte": "La collision de clé trouvée fait l'objet d'un test.",
+      "source": "demande",
+      "ou": "",
+      "citation": "et en faire un test",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 56,
+      "texte": "Tester deux entités voisines de même nom (projet et worktree homonymes, L11 et L118, beta:L18) avant de rendre, pour qu'aucune clé ne les confonde.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Tester deux entités voisines de même nom (projet et worktree homonymes, L11 et L118, beta:L18) avant de rendre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 57,
+      "texte": "Avant de rendre, cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable.",
+      "source": "demande",
+      "ou": "",
+      "citation": "cocher chaque critère d'acceptation numéroté du brief avec sa preuve rejouable",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 58,
+      "texte": "Chaque critère d'acceptation a du code ou un test qui le porte.",
+      "source": "demande",
+      "ou": "",
+      "citation": "un critère sans code ni test sera refusé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 59,
+      "texte": "Une fois les tests verts et avant de rendre, lancer une relecture par un sous-agent neuf (outil Agent, general-purpose).",
+      "source": "demande",
+      "ou": "",
+      "citation": "lance un sous-agent neuf (outil Agent, general-purpose)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 60,
+      "texte": "Le sous-agent reçoit la demande du lot et le diff à lire lui-même, sans résumé de l'auteur.",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec la demande du lot et le diff à lire lui-même, sans ton résumé",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 61,
+      "texte": "Le relecteur cherche ce qui casse, en contrôlant les points de la demande et chaque critère du lot un par un.",
+      "source": "demande",
+      "ou": "",
+      "citation": "il cherche ce qui casse (les points ci-dessus, chaque critère du lot un par un)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 62,
+      "texte": "Le relecteur rend chaque défaut avec une commande qui le montre.",
+      "source": "demande",
+      "ou": "",
+      "citation": "rend chaque défaut avec une commande qui le montre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 63,
+      "texte": "Tout défaut montré dans ce que ce run a écrit est corrigé, petit ou grand.",
+      "source": "demande",
+      "ou": "",
+      "citation": "Corrige TOUT défaut montré dans ce que CE run a écrit, petit ou grand",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 64,
+      "texte": "Chaque correction de défaut est accompagnée d'un test vu rouge puis vert.",
+      "source": "demande",
+      "ou": "",
+      "citation": "avec un test vu rouge puis vert",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 65,
+      "texte": "En correction de revue, les défauts mineurs anciens restent laissés.",
+      "source": "demande",
+      "ou": "",
+      "citation": "en correction de revue, les mineurs anciens restent laissés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 66,
+      "texte": "Une seule relecture est faite.",
+      "source": "demande",
+      "ou": "",
+      "citation": "une seule relecture",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 67,
+      "texte": "Le dernier commit porte la ligne « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) ».",
+      "source": "demande",
+      "ou": "",
+      "citation": "Écris dans le dernier commit « RELECTURE : <n> défaut(s) trouvé(s), <n> corrigé(s) »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 68,
+      "texte": "L'inquisition est dans cadence.",
+      "source": "plan",
+      "ou": "",
+      "citation": "Inquisition dans cadence",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 69,
+      "texte": "L'inquisition dans cadence comprend les faits, un juge isolé, un registre et un guet.",
+      "source": "plan",
+      "ou": "",
+      "citation": "faits, juge isolé, registre et guet",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 70,
+      "texte": "Les faits, le juge, le registre et le guet sont indépendants de toute session.",
+      "source": "plan",
+      "ou": "",
+      "citation": "indépendants de toute session",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 71,
+      "texte": "Avant de finir, écrire le champ « rendu » de chaque point dans .cadence/contrats/L1363.json.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-L1363.patch",
+      "ou": ".cadence/contrats/L1363.json, consigne",
+      "citation": "Avant de finir, écris pour CHAQUE point son champ",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 72,
+      "texte": "Le fichier de contrat .cadence/contrats/L1363.json est commité une fois rempli.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-L1363.patch",
+      "ou": ".cadence/contrats/L1363.json, consigne",
+      "citation": "puis commite ce fichier",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 73,
+      "texte": "Un point fait porte en preuve un fichier commité qui le prouve, un test de préférence.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-L1363.patch",
+      "ou": ".cadence/contrats/L1363.json, consigne",
+      "citation": "un fichier commité qui le prouve (un test de préférence), la ligne est facultative",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 74,
+      "texte": "Un point non fait porte sa raison.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-L1363.patch",
+      "ou": ".cadence/contrats/L1363.json, consigne",
+      "citation": "non fait :",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 75,
+      "texte": "Dans le contrat, ne changer ni la demande, ni le numéro, le texte, la source, le lieu ou la citation d'un point.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-L1363.patch",
+      "ou": ".cadence/contrats/L1363.json, consigne",
+      "citation": "Ne change ni",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 76,
+      "texte": "Aucun point n'est retiré du contrat.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-L1363.patch",
+      "ou": ".cadence/contrats/L1363.json, consigne",
+      "citation": "ne retire aucun point",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 77,
+      "texte": "Chaque point du contrat a un rendu valable, sans quoi le run est « contrat incomplet ».",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-L1363.patch",
+      "ou": ".cadence/contrats/L1363.json, consigne",
+      "citation": "Un point sans rendu valable rend le run « contrat incomplet » : ni intégré, ni fini.",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 78,
+      "texte": "L'inquisition est mise dans cadence, au lieu de rester une suite de scripts du lead.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "But",
+      "citation": "La mettre dans cadence",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 79,
+      "texte": "L'inquisition dans cadence ne dépend d'aucune conversation, notification ou réglage de session.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "But",
+      "citation": "indépendante de toute conversation, notification ou réglage de session",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 80,
+      "texte": "Lire en entier et reprendre les scripts source inquisition.sh, inquisition.py, cycle.py, bourreau.sh et acolytes.py du dossier parent.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "But",
+      "citation": "Source à reprendre, à lire en entier : scripts/inquisition.sh, inquisition.py, cycle.py, bourreau.sh, acolytes.py",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 81,
+      "texte": "Lire en entier et reprendre les essais de ces scripts (scripts/essais/).",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "But",
+      "citation": "leurs essais (scripts/essais/)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 82,
+      "texte": "Lire en entier et reprendre l'agent .claude/agents/inquisiteur.md du dossier parent.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "But",
+      "citation": ".claude/agents/inquisiteur.md du dossier parent",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 83,
+      "texte": "La commande `cadence inquisition faits` produit un dossier de faits.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 1",
+      "citation": "`cadence inquisition faits` : dossier de faits",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 84,
+      "texte": "`cadence inquisition faits` fonctionne sans modèle.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 1",
+      "citation": "sans modèle",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 85,
+      "texte": "Le dossier de faits contient le bilan fermé des minutes de chaque lot.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 1",
+      "citation": "bilan fermé des minutes de chaque lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 86,
+      "texte": "Chaque minute du bilan est rangée dans une cause.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 1",
+      "citation": "chaque minute rangée dans une cause",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 87,
+      "texte": "Les minutes restantes du bilan sont affichées « non classé ».",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 1",
+      "citation": "le reste affiché « non classé »",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 88,
+      "texte": "Le dossier de faits contient les refus.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 1",
+      "citation": "refus et échecs répétés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 89,
+      "texte": "Le dossier de faits contient les échecs répétés.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 1",
+      "citation": "échecs répétés",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 90,
+      "texte": "Le dossier de faits contient les demandes sans lot.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 1",
+      "citation": "demandes sans lot",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 91,
+      "texte": "Le dossier de faits contient les demandes sans effet vérifié.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 1",
+      "citation": "ou sans effet vérifié",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 92,
+      "texte": "Le dossier de faits contient l'écart entre le code relu et le code en service.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 1",
+      "citation": "écart entre code relu et code en service",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 93,
+      "texte": "La commande `cadence inquisition juger` lance le juge dans une session neuve.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 2",
+      "citation": "`cadence inquisition juger` : session neuve",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 94,
+      "texte": "La session du juge est en lecture seule.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 2",
+      "citation": "lecture seule",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 95,
+      "texte": "La session du juge est lancée hors de toute session en cours.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 2",
+      "citation": "lancée hors de toute session en cours",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 96,
+      "texte": "Aucun crochet du lead n'entre dans la session du juge.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 2",
+      "citation": "aucun crochet",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 97,
+      "texte": "Aucune mémoire du lead n'entre dans la session du juge.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 2",
+      "citation": "aucun crochet, mémoire",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 98,
+      "texte": "Aucun message du lead n'entre dans la session du juge.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 2",
+      "citation": "message ni notification du lead n'y entre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 99,
+      "texte": "Aucune notification du lead n'entre dans la session du juge.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 2",
+      "citation": "ni notification du lead n'y entre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 100,
+      "texte": "Un essai vérifie qu'un crochet écrivant un texte témoin laisse ce texte absent de la session du juge.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 2",
+      "citation": "essai : un crochet qui écrit un texte témoin, absent de la session du juge",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 101,
+      "texte": "Le registre est versionné.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 3",
+      "citation": "Registre versionné",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 102,
+      "texte": "Une entrée passe de `ouverte` à `expiée` seulement si le contrôle écrit par le juge rend 0.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 3",
+      "citation": "`ouverte` → `expiée` seulement si le contrôle écrit par le juge rend 0",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 103,
+      "texte": "Seul le juge passe une entrée à `purgée`.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 3",
+      "citation": "seul le juge passe à `purgée`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 104,
+      "texte": "Seul le juge passe une entrée à `levée`.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 3",
+      "citation": "seul le juge passe à `purgée`, `levée`",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 105,
+      "texte": "Seul le juge rouvre une entrée.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 3",
+      "citation": "ou rouvre",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 106,
+      "texte": "La commande `cadence inquisition guet` est faite pour être lancée par un minuteur.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 4",
+      "citation": "`cadence inquisition guet` : à lancer par un minuteur",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 107,
+      "texte": "Le guet appelle le juge si une cause neuve dépasse un seuil de minutes.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 4",
+      "citation": "appelle le juge si une cause neuve dépasse un seuil de minutes",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 108,
+      "texte": "Le guet appelle le juge à chaque refus de publication.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 4",
+      "citation": "à chaque refus de publication",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 109,
+      "texte": "Le guet appelle le juge à chaque refus d'intégration.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 4",
+      "citation": "d'intégration",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 110,
+      "texte": "Le guet appelle le juge à chaque refus de livraison.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 4",
+      "citation": "de livraison",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 111,
+      "texte": "Le guet appelle le juge à chaque refus de mise en service.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 4",
+      "citation": "de mise en service",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 112,
+      "texte": "Les seuils du guet se règlent dans `cadence.yaml`, sous la clé `inquisition:`.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 4",
+      "citation": "Seuils dans `cadence.yaml` (`inquisition:`)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 113,
+      "texte": "Par défaut, il n'y a pas de plafond de passages.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 4",
+      "citation": "sans plafond de passages par défaut",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 114,
+      "texte": "Le coût de chaque passage est noté.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 4",
+      "citation": "coût de chaque passage noté",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 115,
+      "texte": "Un juge muet est dit.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 5",
+      "citation": "Un juge muet",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 116,
+      "texte": "Un juge tué est dit.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 5",
+      "citation": "tué",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 117,
+      "texte": "Un juge sans réponse exploitable est dit.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 5",
+      "citation": "sans réponse exploitable est dit",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 118,
+      "texte": "Un juge muet, tué ou sans réponse exploitable est rejoué une fois.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 5",
+      "citation": "rejoué une fois",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 119,
+      "texte": "Sans la clé `inquisition:`, le comportement de cadence ne change pas.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 6",
+      "citation": "Sans la clé `inquisition:`, rien ne change",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 120,
+      "texte": "Le code ne contient rien de propre au dossier de l'auteur.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 6",
+      "citation": "Rien de propre au dossier de l'auteur dans le code",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 121,
+      "texte": "La documentation ne contient rien de propre au dossier de l'auteur.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 6",
+      "citation": "ni la doc",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 122,
+      "texte": "L'aide est à jour.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 7",
+      "citation": "Aide",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 123,
+      "texte": "docs/inquisition.md est livré et à jour.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 7",
+      "citation": "docs/inquisition.md",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 124,
+      "texte": "docs/inquisition.md contient un schéma.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 7",
+      "citation": "avec schéma",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 125,
+      "texte": "changelog.d/ est à jour pour ce lot.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 7",
+      "citation": "changelog.d/",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 126,
+      "texte": "Le skill `lead` est à jour.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Critères, 7",
+      "citation": "skill `lead` à jour",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 127,
+      "texte": "L'exécution automatique des sentences (bourreau) n'est pas faite dans ce lot.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Hors périmètre",
+      "citation": "Exécution automatique des sentences (bourreau) : lot suivant",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 128,
+      "texte": "Les scripts du parent ne sont pas retirés dans ce lot : ce geste revient au lead.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Hors périmètre",
+      "citation": "Retrait des scripts du parent : geste du lead une fois le lot en service",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 129,
+      "texte": "La preuve se fait dans un dépôt d'essai avec un journal synthétique.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Preuve",
+      "citation": "Dépôt d'essai avec journal synthétique",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 130,
+      "texte": "La preuve montre un bilan qui ferme à la minute près.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Preuve",
+      "citation": "bilan qui ferme à la minute près",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 131,
+      "texte": "La preuve utilise un faux juge fourni par une commande injectée.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Preuve",
+      "citation": "faux juge (commande injectée)",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 132,
+      "texte": "La preuve montre la sentence du faux juge inscrite.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Preuve",
+      "citation": "dont la sentence est inscrite",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 133,
+      "texte": "La preuve montre la sentence du faux juge expiée.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Preuve",
+      "citation": "expiée puis purgée",
+      "citation_verifiee": true,
+      "rendu": null
+    },
+    {
+      "n": 134,
+      "texte": "La preuve montre la sentence du faux juge purgée après son expiation.",
+      "source": "/home/sylva/projects/developpeur/.mini-blue-pieces/cadence-L1363/cadence-inquisition.md",
+      "ou": "Preuve",
+      "citation": "puis purgée",
+      "citation_verifiee": true,
+      "rendu": null
+    }
+  ],
+  "alertes": [
+    "document cité et pas donné : « /home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1363.md (fiche du lot : la pièce jointe s'appelle cadence-inquisition.md, rien ne prouve que c'est le même document) » (cité : « Fiche du lot : /home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1363.md, jointe en pièce ») — donne-le avec --piece <chemin>"
+  ]
+}

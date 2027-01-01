@@ -37,12 +37,12 @@ function sur(sha: string, tag = VERSION): void {
   git('read-tree', sha);
   writeFileSync(join(clone, 'package.json'), git('show', `${sha}:package.json`));
 }
-/** Un commit posé sur HEAD qui ne change que ce fichier ; HEAD et le tag le suivent. */
-function changer(fichier: string, texte: string): string {
+/** Un commit posé sur HEAD qui ne change que ce fichier ; HEAD le suit, le tag aussi sauf si `tag` dit où il reste. */
+function changer(fichier: string, texte: string, tag?: string): string {
   const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: clone, encoding: 'utf8', input: texte }).trim();
   git('update-index', '--add', '--cacheinfo', `100644,${blob},${fichier}`);
   const sha = git('commit-tree', git('write-tree'), '-p', 'HEAD', '-m', 'un octet');
-  sur(sha, sha);
+  sur(sha, tag ?? sha);
   return sha;
 }
 
@@ -143,6 +143,19 @@ describe('L1368 — sur le tag v3.5.0, Node 22 joué sur main', () => {
     const r = preuve('22', RUNS, avec(job22(VERT)));
     expect(r.verte).toBe(NON);
     expect(r.texte).toContain('diffère par bin/cadence.js');
+  });
+
+  it('après la version, le premier envoi de plan seul joue la suite (personne ne l’a jouée sur les fichiers de version), le suivant non ; la doc le dit', () => {
+    sur(VERSION);
+    const premier = changer('.cadence/raf.yaml', 'lots: []\n', VERSION);
+    const jobs = avec(job22(VERT));
+    for (const node of ['22', '24']) expect(preuve(node, RUNS, jobs).verte).toBe(NON);
+    changer('.cadence/raf.yaml', 'lots: [1]\n', VERSION);
+    const run = { ...RUNS.find((x) => x.id === R_CODE)!, id: 1, head_sha: premier, run_started_at: '2027-01-01T08:00:00Z' };
+    for (const node of ['22', '24']) expect(preuve(node, [run, ...RUNS], { ...jobs, 1: jobs[R_CODE] }).verte).toBe(OUI);
+    const doc = readFileSync(join(RACINE, 'docs/releasing.md'), 'utf8');
+    expect(doc).toMatch(/^\| `tests\.yml`, Node 22 and Node 24 \| the first push to `main` after the version commit, even of the plan alone \|.*\| once per version of Node, npm does not wait for it \|$/m);
+    expect(doc).not.toContain('They now see it at the next push of code to `main`');
   });
 
   it('API muette, pour les runs ou pour les jobs, ou version de Node non dite : suite jouée, la cause en avertissement', () => {

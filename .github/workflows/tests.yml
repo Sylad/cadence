@@ -118,7 +118,7 @@ jobs:
 
       # L1305, L1368 : des commits de plan seuls poussés sur main, ou le commit de version tagué (sur main comme sur le tag), n'ont pas d'autre code que celui que la CI a déjà
       # joué en entier ; la suite n'y est pas rejouée, sur preuve seulement (scripts/suite-verte.mjs) : le job de CETTE version de Node est vert sur le même contenu et a joué
-      # la suite. Tout autre push la joue, un lancement à la main toujours. Dans le doute (API en panne), elle est jouée ; sur un tag, rouge, elle bloque npm.
+      # la suite. Tout autre push la joue (le premier après une version aussi : ses fichiers de version n'ont pas été joués), un lancement à la main toujours. Dans le doute (API en panne), elle est jouée ; sur un tag, rouge, elle bloque npm.
       - name: La suite est-elle déjà verte sur ce code
         id: suite
         if: github.event_name == 'push'

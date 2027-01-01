@@ -1,5 +1,4 @@
 # Connaissances du projet
-- `.cadence/moteur-places.json` contient les décisions du moteur, ses capacités et occupations figurent dans `.cadence/places-releve.tsv`. (L1329, 2026-12-31)
 - Le lecteur SARIF accepte directement `ruleId`, y compris `total` et `lignes`, que le cliquet interprète désormais comme des suffixes de mesure. (L1330, 2026-12-31)
 - Le moteur conserve les refus par clé projet:lot, sans chemin absolu du dépôt, contrairement aux lancements. (L1303, 2026-12-31)
 - `runGate` joue toutes les parties séquentiellement, chacune avec son propre délai, même après une partie rouge. (L1331, 2026-12-31)
@@ -42,3 +41,4 @@
 - Le test moteur L1251 s’arrête ici avant `raf done` sur `spawnSync sh EPERM`. Les 81 tests de maquette et couverture passent. (L1251, 2026-12-31)
 - une publication faite pendant qu'un lot attend rend `v2/test/budget.test.ts` rouge pour toute hausse absente du commit de publication : sa `version` doit devenir la version publiée. (L1294, 2026-12-31)
 - Le run 52754249040 indique une tentative 2 pour les deux jobs, mais Node 22 a démarré 41 minutes avant la relance de Node 24. (L1368, 2027-01-01)
+- le veilleur vérifie seulement les 256 octets précédant sa position de lecture. Une réécriture conservant ce suffixe peut laisser le dernier outil périmé. (L1274, 2027-01-01)

@@ -8234,13 +8234,15 @@ lots:
       - { date: 2026-12-31, text: "Absorbé par la Salle v3 (L1347, L1349 ; D-149) : à clore avec elle, ne pas coder à part" }
   - id: L1244
     title: "#94 (pro) : la porte rapide (run.fastGate) ne rejoue plus la moitié de la suite parce qu'un lot touche un fichier commun que beaucoup de tests citent (README.md, RELEASE_NOTES.md, CHANGELOG, fiche.yaml : 102 fichiers de test pour 11 fichiers changés, L309 du pro) — un fichier non-code cité par plus de N tests (ou listé dans docs.sync) ne sélectionne plus par citation ; le run dit combien de tests chaque fichier a ajoutés. Test sur le cas mesuré."
-    status: doing
+    status: done
     estimate: 0.3
     created: 2026-12-18
     notes:
       - { date: 2026-12-30, text: "Arbitrage du lead (30-12 08 h 26) : DÉFAUTS 1 et 2 à corriger ; DÉFAUT 3 (docs écrit en chaîne, trouvé dans aucune configuration) hors du lot" }
       - { date: 2026-12-30, text: "issue #94 (ticket du compte pro que ce lot sert)" }
     started: 2027-01-01
+    review: { date: 2027-01-01, verdict: "conforme : revue auto ca252d35b7465149117ba06b8f7d10a3af82a95f (.cadence/revues/cadence-L1244.md), reporté sur main 8cb5ffabd", commit: 8cb5ffabda720a0fa488a657a5576f9d2eb9cbe1, time: "13:29", instant: "2027-01-01T12:29:57.508Z" }
+    finished: 2027-01-01
   - id: L1245
     title: "Demande du pro (18-12 10:56, L284 passe 7 : plus d'une heure avant le premier code pour passer une ligne de 3 à 2 lignes) : circuit court pour une retouche visuelle bornée — cadence run --retouche : mode léger forcé, fiche et règles scellées en lecture seule (un amendement = question au lead), captures avant/après à 2 largeurs au lieu du banc à 4, porte rapide ; refusé si le diff dépasse un plafond de fichiers ou de lignes déclaré. Mesure : durée jusqu'au premier commit."
     status: todo

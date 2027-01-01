@@ -164,8 +164,8 @@ L1231, mesuré à la première passe parmi les lots qui touchent `package.json` 
 de ces tableaux : sa sélection recomptée est de 514 fichiers de test sur 845, et elle n'a pas été remesurée. Les nombres de fichiers des
 autres lignes sont ceux de la première passe ; recomptés sur dark-blue, ils s'en écartent de 3 à 9 fichiers.
 
-**Ces « Après » datent d'avant la revue**, quand la règle `**` nommait 44 tests (11 s seuls). Elle en nomme 56, qui prennent 2 min 15 seuls
-(voir plus bas) : chaque porte rapide en reçoit jusqu'à 2 min de plus, non remesurées lot par lot. Un lot périphérique passerait d'environ
+**Ces « Après » datent d'avant la revue**, quand la règle `**` nommait 44 tests (11 s seuls). Elle en nommait 56 après la revue, qui prenaient
+2 min 15 seuls (voir plus bas ; 61 depuis L1393) : chaque porte rapide en reçoit jusqu'à 2 min de plus, non remesurées lot par lot. Un lot périphérique passerait d'environ
 50 s à moins de 3 min.
 
 Plusieurs de ces mesures ont eu des tests rouges (délais dépassés sous charge, cliquet dans un clone) ; seul `tests-temps-reel` (délai) a été lu en détail.
@@ -184,12 +184,12 @@ la porte (1,4 fois en moyenne du 08 au 30-12). Une suite, laissée au lead : ré
 
 La règle `paths: ['**']` de `bounds` (`cadence.yaml`) nomme les tests qui relisent tout le dépôt ou y lancent un outil : structure et budgets,
 imports, workflows, paquet publié, pages, configuration, cliquet de qualité, commandes documentées, évaluations. C'est une liste fermée : un test neuf
-de ce genre s'y ajoute. Deux tests qui tiennent une liste à partir d'un dossier ont leur propre règle, jouée quand ce dossier change :
-`test/porte-rapide-active-l1293.test.ts` (`test/salle-*.test.ts`) et `v2/test/agents-lecture-l1125.test.ts` (`v2/src/run/**`). Preuve : `test/porte-rapide-active-l1293.test.ts` joue un lot factice qui dépasse le budget d'un module sans toucher
+de ce genre s'y ajoute. Deux tests qui relisent chaque fichier d'un dossier ont leur propre règle, jouée quand ce dossier change :
+`v2/test/agents-lecture-l1125.test.ts` et `v2/test/perimetre-l1090.test.ts` (`v2/src/run/**`). Preuve : `test/porte-rapide-active-l1293.test.ts` joue un lot factice qui dépasse le budget d'un module sans toucher
 `v2/test/budget.test.ts` (la porte rapide est rouge avec la règle, verte sans), et vérifie pour treize fichiers pris dans la revue du lot et
 dans une porte rouge passée que le test qui les relit est sélectionné.
 
-**Durée : 2 min 15, au-delà des 60 s visées.** La liste jouée seule (`npx vitest run <la liste>`), trois tirages avant la revue et trois
+**Durée le 30-12 (56 tests) : 2 min 15, au-delà des 60 s visées.** La liste jouée seule (`npx vitest run <la liste>`), trois tirages avant la revue et trois
 après, le 30-12 sur dark-blue (12 cœurs, node v22.23.5), sans charge fabriquée :
 
 | Liste | Fichiers, tests | Tirages (charge 1 min, début → fin) |
@@ -213,3 +213,27 @@ sélectionnait pas ; les sortir de la liste ramènerait la durée sous la minute
 | `qualite-l483`, `qualite-l484` | les `export` jamais importés de `src/` et de `test/` | 4 s chacun |
 | `eval-lot-l755` | les cas de `evals/` et leur déclaration | 3 s |
 | `demarrage-lead` | les blocs de code de la page de démarrage du lead | 1 s |
+
+#### Les cinq tests ajoutés par L1393 (01-01)
+
+La CI de main était rouge le 01-01 (run GitHub 53157020189) : `test/fichiers-joues-l1003.test.ts` énumère les fichiers de tests, et L1389 en avait
+ajouté un qu'il refuse. La porte du lot était verte : ce test manquait à la règle `**`. Quatre autres tests qui énumèrent `test/`, `v2/test/` ou
+`src/` y manquaient aussi. `test/porte-rapide-active-l1293.test.ts` les cherche maintenant (par `test/enumerations-depot.ts`, qui lit les appels à
+`readdir`, `opendir` et `glob`) et rougit quand l'un d'eux n'est pas dans la règle. Il ne voit pas un dossier listé par `git ls-files` ou `find`,
+ni un chemin calculé dans `src/` ou `scripts/`.
+
+Chacun joué seul (`npx vitest run <fichier>`, temps de la commande), trois tirages le 01-01 sur Mini-blue (20 cœurs, node v22.23.5), sans charge
+fabriquée :
+
+| Test | Ce qu'il énumère | Tirages (charge 1 min, début → fin) |
+|---|---|---|
+| `salle-l1126` | `src/` | 18,1 s (2,09 → 1,83), 18,7 s (1,83 → 1,77), 18,2 s (1,77 → 1,45) |
+| `porte-rapide-active-l1293` | `test/`, `v2/test/`, par son aide | 15,5 s (1,44 → 1,83), 16,5 s (1,83 → 1,87), 17,5 s (1,87 → 2,25) |
+| `arguments-raf` | `src/` | 16,5 s (1,09 → 1,33), 15,5 s (1,33 → 1,40), 16,3 s (1,40 → 1,62) |
+| `fichiers-joues-l1003` | `test/`, `v2/test/` | 12,3 s (1,62 → 1,47), 12,6 s (1,47 → 1,55), 11,8 s (1,55 → 1,70) |
+| `inquisition-doc-l1363` | `src/` | 6,8 s (1,70 → 1,91), 6,1 s (1,91 → 1,92), 7,0 s (1,92 → 2,09) |
+
+`fichiers-joues-l1003` était rouge à ces trois tirages (1 test sur 10, avant la correction de `test/copies-tenues.test.ts`). Avant la garde de L1393,
+`porte-rapide-active-l1293` prenait 12,5 s, 10,9 s et 12,6 s. `v2/test/perimetre-l1090.test.ts`, ajouté à la seule règle `v2/src/run/**`, prend
+9,7 s, 10,3 s et 8,9 s (charge 2,26 → 2,53). La liste entière de 61 tests n'a pas été remesurée : bout à bout, les cinq prennent environ 70 s ;
+joués en parallèle avec les autres, ils doivent en ajouter moins.

@@ -176,17 +176,16 @@ bounds:
       - test/salle-tranche-l1232.test.ts
       - test/salle-v3-l1126.test.ts
   # Un test qui tient une liste à partir d'un dossier (L1293) est joué quand ce dossier change : un fichier ajouté n'a aucun lien d'import avec lui.
-  - paths: ['test/salle-*.test.ts']          # la liste templates/salle/** ci-dessus les nomme tous
-    tests: [test/porte-rapide-active-l1293.test.ts]
-  - paths: ['v2/src/run/**']                 # relit chaque fichier de v2/src/run
-    tests: [v2/test/agents-lecture-l1125.test.ts]
+  - paths: ['v2/src/run/**']                 # relisent chaque fichier de v2/src/run
+    tests: [v2/test/agents-lecture-l1125.test.ts, v2/test/perimetre-l1090.test.ts]
   # Toujours joués (L1293) : ces tests relisent tout le dépôt (structure, imports, code mort, budgets, workflows, paquet construit et publié, commandes des
   # pages, numéros de version). Aucun lien d'import ni nom de fichier ne les rattache à un lot : la porte rapide les joue donc quel que soit le fichier
-  # touché, même les longs (2 min 15 en tout, mesurées : docs/mesures/porte-rapide-l838.md). Un test qui énumère un dossier du dépôt ou y lance un outil
-  # (knip, tsc, npm run) s'ajoute ici.
+  # touché, même les longs (durées : docs/mesures/porte-rapide-l838.md). Un test qui énumère un dossier du dépôt ou y lance un outil
+  # (knip, tsc, npm run) s'ajoute ici ; pour test/, v2/test/ et src/ lus par readdir ou glob, test/porte-rapide-active-l1293.test.ts le vérifie (L1393).
   - paths: ['**']
     tests:
       - test/appels-reels-l1032.test.ts
+      - test/arguments-raf.test.ts
       - test/build-dist.test.ts
       - test/changelog-garde.test.ts
       - test/ci-mutualisee-l834.test.ts
@@ -198,9 +197,11 @@ bounds:
       - test/docs-publiees-l626.test.ts
       - test/docs-retrait-vagues-l856.test.ts
       - test/eval-lot-l755.test.ts
+      - test/fichiers-joues-l1003.test.ts
       - test/git-tampon-l1215.test.ts
       - test/golden-master-l1032.test.ts
       - test/golden-master-version-montee-l1106.test.ts
+      - test/inquisition-doc-l1363.test.ts
       - test/knip-production-l1047.test.ts
       - test/langues-surface-l603.test.ts
       - test/lead-skill-options-l1225.test.ts
@@ -213,6 +214,7 @@ bounds:
       - test/plan-reel-garde.test.ts
       - test/plugin-evals.test.ts
       - test/plugin-installe-l1079.test.ts
+      - test/porte-rapide-active-l1293.test.ts
       - test/porte-sans-attente-creneau-l768.test.ts
       - test/pret-tirable-l601.test.ts
       - test/probe-L485-bords.test.ts
@@ -234,6 +236,7 @@ bounds:
       - test/retrait-vagues-l854.test.ts
       - test/retrait-vagues-l855.test.ts
       - test/retraits-3-1-0-l1040-t1.test.ts
+      - test/salle-l1126.test.ts
       - test/skills.test.ts
       - test/stabilite-surface.test.ts
       - test/tests-temps-reel-l1270.test.ts

@@ -53,6 +53,35 @@ it('la note laissée par un démarrage précédent de la machine ne tient rien e
   expect(existsSync(note)).toBe(false);
 });
 
+// Sans processus vivant à lire : joué aussi là où /proc n'existe pas (L1393, R7 de test/fichiers-joues-l1003.test.ts). Les noms de notes ont la forme que
+// noterTenues écrit, `<pid>-<départ>-<boot>.json`, et `.<nom>.<pid>` pour sa copie en cours d'écriture ; l'identifiant de démarrage est d'une autre machine.
+describe('les notes des copies tenues, sans processus vivant (L1389)', () => {
+  const MORTE = '4242-987654-00000000-0000-0000-0000-000000000000.json';
+  const poser = (root: string, nom: string, texte: string) => { mkdirSync(join(root, 'tenues'), { recursive: true }); writeFileSync(join(root, 'tenues', nom), texte); };
+
+  it('sans dossier tenues : aucune copie tenue, et rien n\'est créé', () => {
+    const root = tempDir();
+    expect(copiesTenues(root)).toEqual(new Set());
+    expect(readdirSync(root)).toEqual([]);
+  });
+
+  it('la note d\'un processus mort est retirée, illisible ou non, sans lever ni rien tenir', () => {
+    const root = tempDir();
+    for (const texte of ['{"copies":', JSON.stringify({ copies: [A], commande: '0123456789abcdef' })]) {
+      poser(root, MORTE, texte);
+      expect(copiesTenues(root)).toEqual(new Set());
+      expect(readdirSync(join(root, 'tenues'))).toEqual([]);
+    }
+  });
+
+  it('un fichier de nom étranger n\'est ni lu ni retiré : copie en cours d\'écriture, autre fichier', () => {
+    const root = tempDir(), noms = [`.${MORTE}.4243`, 'LISEZMOI.md', 'x-1-y.json'];
+    for (const n of noms) poser(root, n, JSON.stringify({ copies: [A] }));
+    expect(copiesTenues(root)).toEqual(new Set());
+    expect(readdirSync(join(root, 'tenues')).sort()).toEqual([...noms].sort());
+  });
+});
+
 describe.skipIf(!existsSync('/proc/self/stat'))('la copie de cadence qu\'un processus vivant a chargée (L1389)', () => {
   it.each([
     ['cadence', ['run', 'Lot L1389 : Lire le lot au plan', '--lot', 'L1389']],

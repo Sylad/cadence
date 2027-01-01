@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { choisir, ensemble, etapeTests, lirePorteRapide } from '../scripts/porte-rapide.mjs';
+import { enumerationsDuDepot } from './enumerations-depot.js';
 import { porte, porteJouee } from './gate-sans-reprise.js';
 import { cleanupTempDirs, tempDir } from './helpers.js';
 
@@ -73,6 +74,11 @@ describe('L1293 — run.fastGate de ce dépôt', () => {
   it.each([
     ['test/salle-neuf.test.ts', 'test/porte-rapide-active-l1293.test.ts'],
     ['v2/src/run/neuf.ts', 'v2/test/agents-lecture-l1125.test.ts'],
+    ['v2/src/run/neuf.ts', 'v2/test/perimetre-l1090.test.ts'],
+    // L1393 : CI de main rouge le 01-01 (run GitHub 53157020189, sha 719a6959d) sur test/copies-tenues.test.ts, ajouté par L1389 ; la porte du lot était verte
+    ['test/copies-tenues.test.ts', 'test/fichiers-joues-l1003.test.ts'],
+    ['v2/test/neuf.test.ts', 'test/porte-rapide-active-l1293.test.ts'],
+    ['src/salle/neuf.ts', 'test/salle-l1126.test.ts'],
   ])('un lot qui ajoute %s joue %s, qui relit ce dossier', (ajoute, test) => {
     const choix = choisir(RACINE, [ajoute], [], lirePorteRapide(YAML.run, YAML.porte, 'cadence.yaml')!, YAML);
     expect(choix.fichiers).toContain(test);
@@ -117,6 +123,59 @@ describe('L1293 — run.fastGate de ce dépôt', () => {
     const sansRegle = jouer(YAML.bounds.filter((b) => !b.paths.includes('**')));
     expect(sansRegle.sortie).toMatch(/Test Files +1 passed/); // le seul test lié : la règle cassée ne se voyait qu'à la livraison
     expect(sansRegle.code, sansRegle.sortie).toBe(0);
+  });
+});
+
+describe('L1393 — un test qui énumère test/, v2/test/ ou src/ est dans la règle ** de bounds', () => {
+  const lus = enumerationsDuDepot(RACINE);
+  const manquants = (regle: string[]) => [...new Set(lus.filter((e) => !regle.includes(e.fichier)).map((e) => e.fichier))];
+
+  it('aucun ne manque', () => {
+    const dits = lus.filter((e) => !TOUJOURS.includes(e.fichier)).map((e) => `${e.fichier} (énumère ${e.dossier}/, ligne ${e.ligne})`);
+    expect(dits, 'la porte rapide ne jouerait pas ces tests quand un lot ajoute un fichier au dossier : les ajouter à `paths: [\'**\']` de bounds, dans cadence.yaml').toEqual([]);
+  });
+
+  it('chacun retiré de la règle est nommé, lui seul', () => {
+    const noms = [...new Set(lus.map((e) => e.fichier))];
+    // ce test-ci (par son aide), celui de la CI rouge, une fonction récursive, un glob, un dossier passé à une aide de test/
+    expect(noms).toEqual(expect.arrayContaining(['porte-rapide-active-l1293', 'fichiers-joues-l1003', 'git-tampon-l1215', 'salle-l1126', 'retrait-vagues-l850'].map((t) => `test/${t}.test.ts`)));
+    for (const n of noms) expect(manquants(TOUJOURS.filter((t) => t !== n))).toEqual([n]);
+  });
+
+  /** Les dossiers énumérés par un dépôt factice dont `test/a.test.ts` contient `code` (et `test/aide.ts`, `aide`). */
+  const dossiers = (code: string, aide = '') => {
+    const r = tempDir();
+    mkdirSync(join(r, 'test'));
+    writeFileSync(join(r, 'test/a.test.ts'), code);
+    writeFileSync(join(r, 'test/aide.ts'), aide);
+    return enumerationsDuDepot(r).map((e) => `${e.fichier} ${e.dossier}`);
+  };
+  it.each([
+    ['chemin relatif', "readdirSync('src')", ['src']],
+    ['sous-dossier', "readdirSync(join(process.cwd(), 'src/inquisition'))", ['src']],
+    ['import renommé', "import { readdirSync as lire } from 'node:fs';\nlire('v2/test')", ['v2/test']],
+    ['promesse', "import * as fs from 'node:fs/promises';\nawait fs.readdir(new URL('../src', import.meta.url).pathname)", ['src']],
+    ['fileURLToPath', "const r = fileURLToPath(new URL('..', import.meta.url));\nreaddirSync(`${r}/src`)", ['src']],
+    ['boucle', "for (const d of ['docs', 'test', 'src']) readdirSync(join(import.meta.dirname, '..', d))", ['src', 'test']],
+    ['racine, récursif', "readdirSync(process.cwd(), { recursive: true })", ['src', 'test', 'v2/test']],
+    ['racine, à plat', "readdirSync(process.cwd())", []],
+    ['glob et cwd', "globSync('*.test.ts', { cwd: join(process.cwd(), 'test') })", ['test']],
+    ['glob à accolades', "globSync('{src,v2/test}/**/*.ts')", ['src', 'v2/test']],
+    ['glob sur tout', "glob('**/*.ts')", ['src', 'test', 'v2/test']],
+    ['glob ailleurs', "globSync('docs/**/*.md'); globSync('src/cli.ts')", []],
+    ['données d\'un test', "readdirSync('test/fixtures/alpha'); globSync('test/fixtures/**')", []],
+    ['nom voisin', "readdirSync('src-vieux'); readdirSync('docs/src')", []],
+    ['dossier temporaire', "const src = join(tempDir(), 'src');\nreaddirSync(src)", []],
+    ['script écrit dans une chaîne (test/analyse-l801.test.ts)', "ecrire(`const fichiers = readdirSync('src').filter((f) => f.endsWith('.js'));`) // readdirSync('src')", []],
+  ])('forme lue : %s', (_nom, code, attendus) => {
+    expect(dossiers(code).sort()).toEqual(attendus.map((d) => `test/a.test.ts ${d}`));
+  });
+
+  it('une aide de test/ : le test qui lui passe le dossier est nommé ; un dossier fixé dans l\'aide nomme ceux qui l\'importent', () => {
+    const appel = "import { lister } from './aide.js';\nlister(join(process.cwd(), 'src'))";
+    expect(dossiers(appel, 'export function lister(d: string) { return readdirSync(d); }')).toEqual(['test/a.test.ts src']);
+    expect(dossiers("import { lister } from './aide.js';\nlister()", "export const lister = () => readdirSync('src');")).toEqual(['test/a.test.ts src']);
+    expect(dossiers("lister('src')", 'export function lister(d: string) { return readdirSync(d); }')).toEqual([]); // pas importée
   });
 });
 

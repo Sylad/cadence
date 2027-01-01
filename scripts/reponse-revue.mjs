@@ -5,6 +5,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative } from 'node:path';
+import { DOC_ANALYSE } from './commandes-du-brief.mjs';
 import { figuresCitees } from './figures.mjs';
 import { optionAvec } from './fournee-run.mjs';
 import { gitSpawnSync } from './git-tampon.mjs';
@@ -128,6 +129,25 @@ export function copierPieces(e, pieces) {
   e.pieces = [...(e.pieces ?? []), ...copies];
   e.pieces_octets = { ...e.pieces_octets, ...lecture(e.mode, copies).pieces_octets };
   return copies;
+}
+
+/**
+ * L1389 : la doc de cadence analyse, jointe au lancement, est lue dans la copie de cadence d'alors (`releases/<sha>/docs/analyse.md`). Un run en pause sur
+ * une question ne tient aucune copie (aucun processus) : reprise après des mises en service, la copie a pu partir, et le hook de lecture refusait toute
+ * écriture, faute d'un fichier que personne ne peut plus lire. Remplace dans `e` ce chemin disparu par `doc`, la même page de la copie qui reprend, et le
+ * dit par `out`. Toute autre pièce reste : elle n'est pas à cadence.
+ */
+export function relierDocAnalyse(e, out, doc = DOC_ANALYSE) {
+  const copies = dirname(dirname(dirname(doc)));
+  const partie = (e.pieces ?? []).find((p) => p !== doc && dirname(dirname(dirname(p))) === copies && p.endsWith('/docs/analyse.md') && !existsSync(p));
+  if (!partie) return;
+  e.pieces = [...new Set(e.pieces.map((p) => (p === partie ? doc : p)))];
+  if (e.pieces_octets) {
+    e.pieces_octets = { ...e.pieces_octets, ...lecture(e.mode, [doc]).pieces_octets };
+    delete e.pieces_octets[partie];
+  }
+  out(`cadence run ${e.id} : la copie de cadence du lancement n'est plus là (${dirname(dirname(partie))}) ; `
+    + `la session reprend avec la copie actuelle, et relira ${doc} avant d'écrire`);
 }
 
 /** Une reprise est la correction d'une revue d'après l'état du run (champ fixe), jamais d'après le texte : fini sans intégration, ou rendu avec une pièce

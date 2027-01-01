@@ -71,7 +71,21 @@ only by `npm run service -- <sha>`. The command refuses a sha that is not an anc
 sha that cites a lot not `done`, unless every commit of that lot is reverted under the sha, so a run cannot put unreviewed code in service (for a recurring lot, a commit of an [ended pass](raf.md#recurring-lots-every-l1290) counts as done).
 The lot's status (`todo`, `doing`, `dropped`) does not matter, nor does the title of the `git revert` when it undoes the commit
 exactly; in the middle of a series of reverts, the lot still blocks. In the
-working repository, `npm run build` is a typecheck only. A commit that only touches the plan or `.cadence/` (a « plan: » or « registre: » commit) never blocks, whatever lot it cites. The command keeps the copy in service and the 3 put in service before it (rollback), removes the older ones unless a live process still uses one, and says what it purged (number of copies, space freed). It also synchronises `plugins/cadence-hud` of the new copy into the local `cadence-hud` mod (`~/.claude/mods/cadence-hud`, `.claude-plugin/types` left alone), so the mod Claude Code loads is never an older release.
+working repository, `npm run build` is a typecheck only. A commit that only touches the plan or `.cadence/` (a « plan: » or « registre: » commit) never blocks, whatever lot it cites. The command keeps the copy in service and the 3 put in service before it (rollback), removes the older ones unless a live process still uses one ([below](#the-copy-a-live-command-has-loaded-l1389)), and says what it purged (number of copies, space freed). It also synchronises `plugins/cadence-hud` of the new copy into the local `cadence-hud` mod (`~/.claude/mods/cadence-hud`, `.claude-plugin/types` left alone), so the mod Claude Code loads is never an older release.
+
+### The copy a live command has loaded (L1389)
+
+A command launched through the `PATH` loads the copy in service at that moment, and reads some of its files much later (`cadence run` reads the
+brief of a correction after a red gate). Once the link has moved, its command line leads to the new copy: lived on 01-01, a run of 54 minutes lost
+because its copy had been removed. So `npm run service` notes, just before and just after it moves the link, every live process launched through it
+and the copy it loaded, in `~/.local/share/cadence/tenues/`. The copy then stays, whatever the number of versions put in service since, until that
+process ends, killed included; the next `npm run service` removes it. It holds for every command (`cadence run`, `verify --gate`, `moteur`, `salle`…),
+none has to declare itself. When in doubt the command keeps more: a process started within the minute before the switch holds both copies, and one
+older than the copy in service that was never noted holds them all. A note that cannot be written stops the command before the link moves; an
+unreadable note of a live process stops the removal, with a warning that names the file. This reads `/proc`: on macOS nothing is detected.
+
+A run paused on a question has no process, so it holds no copy. `cadence run --reponse` resumes it with the copy now in service; when the copy it
+was launched with is gone, the page `docs/analyse.md` joined to its brief is taken from the current copy, and the run says so.
 
 Since `npm run service` refuses a sha with open lots under it, the copy did not follow the releases by itself
 (lived on 01-12: 2.0.18 in service, 2.0.22 published). A tag `v<x.y.z>` of a **published** version skips that gate:

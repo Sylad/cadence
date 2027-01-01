@@ -12,6 +12,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
+import { copiesTenues, noterTenues, servieLe } from './copies-tenues.mjs';
 import { lireDerives } from './derives-du-plan.mjs';
 import { gitSpawnSync, gitSync } from './git-tampon.mjs';
 import { passeClose } from './passage-clos.mjs';
@@ -269,6 +270,21 @@ function replaceLink(target, link) {
 }
 
 /**
+ * L1389 : après la bascule, le lien ne dit plus quelle copie un processus vivant a chargée : notée ici, juste avant. Une note qui ne s'écrit pas lève,
+ * rien n'a changé. Rend la seconde lecture, à jouer juste après la bascule, pour un processus parti entre les deux. Rien au premier service.
+ */
+function noterAvantBascule({ root, releases, ancienne, nouvelle }) {
+  if (!ancienne) return () => {};
+  const tenue = { root, releases, ancienne, nouvelle, servieDepuis: servieLe(join(releases, ancienne, COMPLETE)) };
+  try {
+    noterTenues(tenue);
+  } catch (e) {
+    throw new Error(`mise en service interrompue, rien n'a changé : la copie que tient un processus vivant n'a pas pu être notée (${e.message})`);
+  }
+  return () => noterTenues({ ...tenue, apres: true });
+}
+
+/**
  * Construit <sha> dans <root>/releases/<sha12> puis bascule <root>/service et les liens du bin-dir.
  * Un tag `v<x.y.z>` qui pointe le commit publié (voir `versionPubliee`) passe sans la porte des lots ; tout autre rev la passe.
  * Met aussi à jour la copie locale du mod cadence-hud (`modDir`). `install(dir)` (défaut : npm ci sans scripts puis tsc) est injectable pour les tests, comme
@@ -297,6 +313,8 @@ export function mettreEnService({ repo, rev, root = defaultRoot(), binDir = defa
       throw new Error(`mise en service interrompue, rien n'a changé : ${e instanceof Error ? e.message : e}`);
     }
   }
+  // L1389 : la copie servie est relue ici, l'installation a duré des minutes
+  const noterApres = noterAvantBascule({ root, releases, ancienne: servedSha(root), nouvelle: sha.slice(0, 12) });
   // le marqueur date la dernière mise en service de la version (pas son installation) : l'ordre de mise en service décide de la rétention
   const now = new Date();
   utimesSync(join(dir, COMPLETE), now, now);
@@ -305,7 +323,8 @@ export function mettreEnService({ repo, rev, root = defaultRoot(), binDir = defa
   // La version est déjà en service : une purge qui échoue (droits, fichier tenu) est un avertissement, jamais un échec de la mise en service.
   let purge;
   try {
-    purge = purger({ repo, releases, current: sha.slice(0, 12), inUse: (r) => new Set([...inUse(r), ...copiesDesVaguesNonFinies(r, launchDirs)]) });
+    noterApres();
+    purge = purger({ repo, releases, current: sha.slice(0, 12), inUse: (r) => new Set([...inUse(r), ...copiesTenues(root), ...copiesDesVaguesNonFinies(r, launchDirs)]) });
   } catch (e) {
     purge = { removed: 0, kept: 0, freedBytes: 0, error: e instanceof Error ? e.message : String(e) };
   }
@@ -402,6 +421,7 @@ export function copiesDesVaguesNonFinies(releases, launchDirs) {
  * Dossiers des copies dont un processus vivant dépend : son cwd, son binaire ou un argument de sa ligne de commande
  * (`node …/bin/raf.js`), résolus par realpath ; et, pour chacun de ces chemins, le `node_modules` d'un dossier
  * ancêtre qui est un lien (l'instantané d'une vague, `tool/node_modules`, renvoie à la copie qui l'a lancée).
+ * Un chemin qui passe par le lien `service` y mène à la copie servie MAINTENANT : celle qu'il a chargée est notée à la bascule (copies-tenues.mjs, L1389).
  */
 export function copiesUtilisees(releases) {
   const used = new Set();

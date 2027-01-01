@@ -3,11 +3,13 @@
 // les deux gardes que Claude Code applique (les motifs de --disallowedTools, puis les hooks PreToolUse des réglages), comme dans une vraie session.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { executerRun, repondreRun } from '../src/run/run.js';
 import { analyseCitee, DOC_ANALYSE, leverPourCadence } from '../../scripts/commandes-du-brief.mjs';
+import { relierDocAnalyse } from '../../scripts/reponse-revue.mjs';
 import { commite, depot, fauxClaude, git } from './run-outils.js';
+import { dossierTemp } from './temp.js';
 
 type Appel = { args: string[]; env: NodeJS.ProcessEnv };
 type Hook = { matcher?: string; hooks: { command: string }[] };
@@ -71,6 +73,49 @@ describe('L840 : cadence analyse permise dans la session d un run, et seulement 
     expect(repondreRun(e.id, repo, 'la première', { exec, out: () => {} }).etat).toBe('integre');
     expect(vus[0]).toBe('permis');
     expect(vus[1]).toMatch(/^refusé/);
+  });
+
+  // L1389 : la copie c85c1b6f4a99 est celle que la mise en service du 01-01, 14 h 07, a effacée (note du lot L1389 au plan).
+  it('reprise après des mises en service qui ont effacé la copie du lancement : la session peut écrire, une fois la doc de la copie actuelle lue (L1389)', () => {
+    const repo = depot(), appels: Appel[] = [], dit: string[] = [], partie = join(dirname(DOC_ANALYSE), '..', '..', 'c85c1b6f4a99', 'docs', 'analyse.md');
+    const refus: string[] = [], transcript = join(dossierTemp('l1389-'), 's.jsonl');
+    const exec = fauxClaude([(cwd) => writeFileSync(`${cwd}.question.md`, 'Laquelle ?'), (cwd, args, env) => {
+      const ecrire = () => preToolUse(args).filter((x) => x.hooks[0].command.includes('lecture-obligatoire')).map((h) => spawnSync('bash', ['-c', h.hooks[0].command], { cwd,
+        env: { ...process.env, ...env }, encoding: 'utf8', input: JSON.stringify({ tool_name: 'Write', tool_input: { file_path: join(cwd, 'x.txt') }, cwd, transcript_path: transcript }) }).stderr).join('');
+      const lu = (f: string) => [{ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't1', name: 'Read', input: { file_path: f } }] } },
+        { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }] } }].map((l) => JSON.stringify(l)).join('\n');
+      writeFileSync(transcript, '');
+      refus.push(ecrire());
+      writeFileSync(transcript, `${lu(DOC_ANALYSE)}\n`);
+      refus.push(ecrire());
+      commite('fait.txt')(cwd);
+    }], appels);
+    const e = executerRun({ repo, demande: 'Adopte cadence analyse', exec, out: () => {} });
+    expect(e.etat).toBe('attente');
+    writeFileSync(e.fichier, readFileSync(e.fichier, 'utf8').replaceAll(DOC_ANALYSE, partie)); // l'état tel que l'ancienne copie l'a écrit
+    expect(repondreRun(e.id, repo, 'la première', { exec, out: (l) => dit.push(l) }).etat).toBe('integre');
+    expect(JSON.parse(appels[1].env.CADENCE_PIECES!)).toEqual([DOC_ANALYSE]);
+    expect(refus[0]).toContain(`Lis d'abord en entier`);
+    expect(refus[0]).toContain(DOC_ANALYSE);
+    expect(refus[1]).toBe('');
+    expect(dit.join('\n')).toContain(`la copie de cadence du lancement n'est plus là (${dirname(dirname(partie))})`);
+  });
+
+  it('relierDocAnalyse : seule la doc disparue d une autre copie change ; présente, d ailleurs, ou pièce de l utilisateur, elle reste (L1389)', () => {
+    const releases = dossierTemp('releases-'), doc = (c: string) => join(releases, c, 'docs', 'analyse.md');
+    for (const c of ['neuve', 'gardee']) { mkdirSync(dirname(doc(c)), { recursive: true }); writeFileSync(doc(c), '# Static analysis\n'); }
+    const etat = (...pieces: string[]) => ({ id: 'r1', etat: 'attente', worktree: '/w', mode: 'complet', pieces, pieces_octets: Object.fromEntries(pieces.map((p) => [p, 1])) });
+    const perdu = etat('/perdu/spec.md', doc('partie'));
+    const relier = (e: Parameters<typeof relierDocAnalyse>[0]) => { const dit: string[] = []; relierDocAnalyse(e, (l) => dit.push(l), doc('neuve')); return dit.join('\n'); };
+    expect(relier(perdu)).toContain(join(releases, 'partie'));
+    expect(perdu.pieces).toEqual(['/perdu/spec.md', doc('neuve')]);
+    expect(perdu.pieces_octets).toEqual({ '/perdu/spec.md': 1, [doc('neuve')]: 18 });
+    for (const p of [doc('gardee'), doc('neuve'), '/projet/x/docs/analyse.md', join(releases, 'partie', 'docs', 'perf.md'), join(releases, 'partie', 'v2', 'docs', 'analyse.md')]) {
+      const e = etat(p);
+      expect(relier(e), p).toBe('');
+      expect(e.pieces).toEqual([p]);
+    }
+    expect(relier({ id: 'r2', etat: 'attente', worktree: '/w' })).toBe(''); // état d'un run léger, sans pièces
   });
 
   it('avec des fiches nommées au brief : spec check et analyse permises ensemble, le brief dit les deux exceptions', () => {

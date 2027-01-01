@@ -1,5 +1,5 @@
 import { execFile, execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -496,8 +496,8 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
       if (p.exitCode !== null || p.signalCode !== null) return r();
       p.once('exit', () => r());
     });
-  const observable = async (ok: () => boolean) => {
-    for (let i = 0; i < 400 && !ok(); i++) await new Promise((r) => setTimeout(r, 25));
+  const observable = async (ok: () => boolean, tours = 400) => {
+    for (let i = 0; i < tours && !ok(); i++) await new Promise((r) => setTimeout(r, 25));
     expect(ok()).toBe(true);
   };
   const cwdDe = (pid: number | undefined) => {
@@ -514,6 +514,113 @@ describe('le code en service est une copie séparée du dépôt de travail (L195
       return '';
     }
   };
+
+  /** Un dépôt de projet dont la porte (`porte.test`) est `porte`, et un faux claude : sa 1re session commite fait.txt, les suivantes corrige.txt. */
+  const projet = (porte: (trace: string) => string) => {
+    const haut = tempDir(), repo = join(haut, 'projet'), bin = join(haut, 'bin'), trace = join(haut, 'trace');
+    for (const d of [repo, bin, trace]) mkdirSync(d, { recursive: true });
+    writeFileSync(join(repo, 'cadence.yaml'), `porte:\n  test: ${porte(trace)}\n`);
+    git(repo, 'init', '-q', '-b', 'main');
+    for (const [k, v] of [['user.email', 't@example.com'], ['user.name', 'T'], ['commit.gpgsign', 'false']]) git(repo, 'config', k, v);
+    commitAll(repo, 'base', 'cadence.yaml');
+    writeFileSync(join(bin, 'claude'), `#!/bin/bash
+f=corrige.txt; [ -f "${trace}/vu" ] || f=fait.txt; touch "${trace}/vu"
+echo ok > $f; git add -A; git commit -qm "ajoute $f"
+printf '{"session_id":"s","total_cost_usd":0,"result":"=== FINI ===","subtype":"success"}'
+`, { mode: 0o755 });
+    return { repo, trace, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } };
+  };
+
+  // Vécu du 01-01, 14 h 07 (note du lot L1389 au plan) : run de L1385 perdu après 54 min, ENOENT releases/c85c1b6f4a99/v2/briefs/bras-A.md. Ce brief n'est lu
+  // qu'à la correction d'une porte rouge, longtemps après le départ. Les mises en service tombent pendant la porte : pendant une session, la sauvegarde
+  // programmée du run (scripts/sauvegarde-run.mjs) nomme la copie et la garde par hasard ; pendant la porte, plus rien ne la nomme.
+  it('L1389 — un vrai cadence run lancé par le lien garde sa copie après six mises en service, et va au bout de sa correction', async () => {
+    const { dir, first } = workRepo();
+    const { root, binDir } = places();
+    const v2Dist = join(tempDir(), 'dist');
+    await promisify(execFile)(join(REPO, 'node_modules/.bin/tsc'), ['-p', join(REPO, 'v2/tsconfig.json'), '--outDir', v2Dist]);
+    const avecV2 = (d: string) => { install(d); cpSync(v2Dist, join(d, 'v2', 'dist'), { recursive: true }); };
+    mettreEnService({ repo: dir, rev: first, root, binDir, install: avecV2 });
+    const copie = join(root, 'releases', first.slice(0, 12)), attente = join(tempDir(), 'porte.sh');
+    writeFileSync(attente, 'touch "$1/porte"; for i in $(seq 1800); do [ -f "$1/go" ] && break; sleep 0.1; done; test -f corrige.txt\n');
+    const p = projet((trace) => `bash ${attente} ${trace}`);
+    const run = spawn(join(binDir, 'cadence'), ['run', 'Crée fait.txt'], { cwd: p.repo, env: p.env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let sortie = '';
+    for (const flux of [run.stdout, run.stderr]) flux.setEncoding('utf8').on('data', (d: string) => { sortie += d; });
+    try {
+      await observable(() => existsSync(join(p.trace, 'porte')), 2400);
+      enService(dir, root, binDir, ['b', 'c', 'd', 'e', 'f', 'g'], { install: avecV2 });
+      expect(existsSync(copie)).toBe(true);
+      writeFileSync(join(p.trace, 'go'), '');
+      await sorti(run);
+      expect(sortie).not.toContain('ENOENT');
+      expect(run.exitCode, sortie).toBe(0);
+      expect(git(p.repo, 'log', '--format=%s', '-2')).toBe('ajoute corrige.txt\najoute fait.txt');
+      enService(dir, root, binDir, ['h'], { install: avecV2 });
+      expect(existsSync(copie)).toBe(false); // fini : sa copie part à la mise en service suivante
+    } finally {
+      run.kill('SIGKILL');
+    }
+  }, delaiSousCharge(240_000));
+
+  it('L1389 — cadence verify --gate lancée par le lien garde sa copie ; tuée, elle ne la garde plus', async () => {
+    const { dir, first } = workRepo();
+    const { root, binDir } = places();
+    mettreEnService({ repo: dir, rev: first, root, binDir, install });
+    const copie = join(root, 'releases', first.slice(0, 12)), p = projet((trace) => `touch ${trace}/porte && sleep 120`);
+    const porte = spawn(join(binDir, 'cadence'), ['verify', '--gate', '--sha', git(p.repo, 'rev-parse', 'HEAD')], { cwd: p.repo, env: { ...p.env, TMPDIR: tempDir() }, stdio: 'ignore', detached: true });
+    try {
+      await observable(() => existsSync(join(p.trace, 'porte')), 2400);
+      enService(dir, root, binDir, ['b', 'c', 'd', 'e', 'f']);
+      expect(existsSync(copie)).toBe(true);
+      process.kill(-porte.pid!, 'SIGKILL');
+      await sorti(porte);
+      enService(dir, root, binDir, ['g']);
+      expect(existsSync(copie)).toBe(false);
+    } finally {
+      try { process.kill(-porte.pid!, 'SIGKILL'); } catch { /* déjà mort */ }
+    }
+  }, delaiSousCharge(180_000));
+
+  it('L1389 — le lien bascule pendant l\'installation (autre mise en service) : la copie notée est celle servie juste avant la bascule, pas au départ', async () => {
+    const { dir, first } = workRepo();
+    const { root, binDir } = places();
+    mettreEnService({ repo: dir, rev: first, root, binDir, install });
+    const [b] = enService(dir, root, binDir, ['b']);
+    mettreEnService({ repo: dir, rev: first, root, binDir, install }); // retour en arrière : first est servie quand la suivante commence
+    writeFileSync(join(dir, 'c.txt'), 'c');
+    const c = commitAll(dir, 'feat(L1): c', 'c.txt');
+    let p: ReturnType<typeof spawn> | undefined;
+    try {
+      mettreEnService({ repo: dir, rev: c, root, binDir, install: (d: string) => {
+        install(d);
+        mettreEnService({ repo: dir, rev: b, root, binDir, install, inUse: () => new Set([c.slice(0, 12)]) }); // npm ci, en cours, tient c par son cwd
+        p = spawn('node', ['-e', 'setTimeout(() => {}, 60000)', join(binDir, 'cadence')], { stdio: 'ignore' });
+        for (const fin = Date.now() + 10_000; !cmdlineDe(p.pid).includes(binDir) && Date.now() < fin;) execFileSync('sleep', ['0.02']);
+      } });
+      const [note] = readdirSync(join(root, 'tenues')).filter((n) => n.startsWith(`${p!.pid}-`));
+      const { copies } = JSON.parse(readFileSync(join(root, 'tenues', note), 'utf8')) as { copies: string[] };
+      expect(copies).toContain(b.slice(0, 12));
+      expect(copies).not.toContain(first.slice(0, 12));
+    } finally {
+      p?.kill();
+    }
+  }, delaiSousCharge(120_000));
+
+  it('L1389 — une note qui ne s\'écrit pas arrête la mise en service avant la bascule : la version servie ne change pas', async () => {
+    const { dir, first } = workRepo();
+    const { root, binDir } = places();
+    const ok = mettreEnService({ repo: dir, rev: first, root, binDir, install });
+    writeFileSync(join(root, 'tenues'), ''); // un fichier à la place du dossier
+    const p = spawn('node', ['-e', 'setTimeout(() => {}, 60000)', join(binDir, 'cadence')], { stdio: 'ignore' });
+    try {
+      await observable(() => cmdlineDe(p.pid).includes(binDir));
+      expect(() => enService(dir, root, binDir, ['b'])).toThrow(/mise en service interrompue, rien n'a changé : .*tenues/);
+      expect(readlinkSync(join(root, 'service'))).toBe(ok.dir);
+    } finally {
+      p.kill();
+    }
+  });
 
   /** Une vague de `launch` : `<launch>/.cadence/runs/<id>/` avec son wave.json et, si `modules`, l'instantané dont tool/node_modules y renvoie. */
   const faussVague = (launch: string, id: string, status: string, modules?: string) => {

@@ -1,5 +1,14 @@
 # Carte
 
+## Mise en service : la copie qu'un processus vivant a chargée (L1389)
+
+- Workflow : à chaque bascule du lien `service`, scripts/mise-en-service.mjs note (scripts/copies-tenues.mjs, `noterTenues`, avant puis après) chaque processus dont un argument mène à une copie par un lien, dans `<root>/tenues/<pid>-<départ>-<boot>.json`. La purge garde ces copies (`copiesTenues`) tant que le processus vit ; un zombie est mort. `copiesUtilisees` ne voit que les chemins directs (cwd, argument qui nomme `releases/<sha>`).
+- Doute = garder plus : processus de moins de 60 s à la bascule, les deux copies ; plus vieux que la copie servie et jamais noté (bascule par une version d'avant L1389), toutes.
+- Pendant une session, la sauvegarde programmée du run nomme la copie et la garde par hasard ; pendant la porte, rien. Un test du cas vécu met donc en service PENDANT la porte.
+- Reprise après question : aucun processus, donc aucune copie tenue. `relierDocAnalyse` (scripts/reponse-revue.mjs) remplace `docs/analyse.md` de la copie disparue par celle de la copie qui reprend ; brief, hooks et réglages sont déjà relus à chaque session.
+- Laissé : deux mises en service en même temps, la purge de l'une peut retirer l'installation inachevée de l'autre (sauf npm ou tsc en cours, vus par leur cwd).
+- Tests : test/copies-tenues.test.ts, test/mise-en-service.test.ts (L1389), v2/test/run-analyse-permise-l840.test.ts (L1389).
+
 ## Suites des revues de L1294, L1368 et L1274 (L1373)
 
 - CI, preuve (scripts/suite-verte.mjs) : de tous les runs au même contenu, le job parti le dernier (`started_at`) décide, plus le dernier run relancé : relancer le job Node 24 ne rend pas un vieux vert à Node 22 (un run fini, `updated_at`, avant le départ du job retenu n'est pas lu). Même règle prudente dans `constatDe` (src/release/release-ci-main.ts, `gh run list` ne dit pas quels jobs sont rejoués) : vert par relance + rouge créé après son premier essai = rouge.

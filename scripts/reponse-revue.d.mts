@@ -8,5 +8,6 @@ export function sessionAbsente(e: { worktree: string; session?: string }, env: R
 export function reprenable(e: { worktree: string; session?: string }, transcripts: Record<string, string | undefined> | null): boolean;
 export function refusDisparu(e: RunARevoir, o: { texte: string; pieces?: string[]; transcripts?: Record<string, string | undefined> | null }): void;
 export function copierPieces(e: RunARevoir, pieces: string[]): string[];
+export function relierDocAnalyse(e: RunARevoir, out: (l: string) => void, doc?: string): void;
 export function estRevue(e: { etat: string }, pieces: string[]): boolean;
 export function texteDeReprise(e: RunARevoir, texte: string, copies: string[]): string;

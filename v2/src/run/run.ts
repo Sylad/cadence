@@ -20,7 +20,7 @@ import { CONSIGNE_FINI, garderRapport, noterReponse, noterTravail, origineRappor
 import { argsDuRun, chargementDuRun, cheminWorktree, HOOKS, optionsDuRun, OUTILS_DU_LEAD, reglagesRun, type EtatChargement } from '../socle.js';
 import { briefRegistre, entreeCommitee, lignesEtatsRemis, preparerRegistre, registreAIntegrer, registreOuvert } from '../registre.js';
 import { fichiersNonCommites, nommerFichiers } from '../../../scripts/arbre-non-commite.mjs'; import * as arbre from '../../../scripts/arbre-du-run.mjs'; // même lecture que src/repo/repo-held.ts ; L1236 : ni rebase ni porte sur un arbre sale
-import { copierPieces, texteDeReprise } from '../../../scripts/reponse-revue.mjs'; // L1307
+import { copierPieces, relierDocAnalyse, texteDeReprise } from '../../../scripts/reponse-revue.mjs'; // L1307
 import { noterCompactages, suffixeCompactage, type Compactages } from '../../../scripts/compactages-run.mjs'; // L1304 : le temps de compactage du run
 import { refusReponseClos } from '../../../scripts/abandon-run.mjs';
 import { environnementDuRun, demarrerOuRefuser, refusReponse, refusTenuSansSession, vuSousVerrou, type AvecPerimeAuLancement } from '../../../scripts/environnement-run.mjs'; // même lecture que src/verify/verify-gate.ts, au lancement aussi
@@ -519,7 +519,7 @@ export function repondreRun(id: string, repo: string, reponse: string, o: Opts):
     // Un run clos n'a plus sa branche ; la session partirait pour rien et réécrirait son état
     if (e.clos) throw new Error(refusReponseClos(id, e.clos)); // L1188 : un run abandonné dit sa raison et son archive
     refusReponse(e, { out: o.out, texte: reponse, sauver, fond: Boolean(process.env.CADENCE_RUN_JOURNAL),
-      pieces: o.pieces, transcripts: o.exec ? null : process.env }); const texte = texteDeReprise(e, reponse, copierPieces(e, o.pieces ?? []));
+      pieces: o.pieces, transcripts: o.exec ? null : process.env }); relierDocAnalyse(e, o.out); const texte = texteDeReprise(e, reponse, copierPieces(e, o.pieces ?? []));
     // ci-dessus : refusé au lancement, session ou worktree disparu (L1307), ou environnement toujours périmé, aucune session ; puis une revue ou une réponse, d'après l'état repris
     // La réponse du lead, notée avec l'état qu'elle reprend (L919, bilan du banc) ; à une porte rouge, c'est une correction ;
     // de même au plafond de coût, sans escalade

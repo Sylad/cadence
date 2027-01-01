@@ -9,6 +9,7 @@
 import { parse } from 'yaml';
 import { FICHIER_CONNAISSANCES } from '../../scripts/connaissances-run.mjs';
 import { lireDerives } from '../../scripts/derives-du-plan.mjs';
+import { DOCS_RELEASE_FILE } from '../docsync/docs-release-file.js';
 import { fileAt } from '../git.js';
 
 /** Le dossier de cadence à la racine du dépôt : rien n'y est du code d'un lot. */
@@ -30,6 +31,9 @@ export function isRequestFile(file: string): boolean {
 export function isKnowledgeFile(file: string): boolean {
   return file === FICHIER_CONNAISSANCES.replaceAll('\\', '/'); // git nomme ses chemins avec des /
 }
+
+/** Les documents relus avant une version (`.cadence/docs-release.yaml`, L1364) : écrits par `cadence docs confirm` et commités seuls, sans être le travail d'un lot. */
+export const isDocsReleaseFile = (file: string): boolean => file === DOCS_RELEASE_FILE;
 
 /** Le plan et la configuration, chemins relatifs à la racine du dépôt. */
 export interface PlanSideRefs {

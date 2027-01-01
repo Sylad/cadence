@@ -96,6 +96,34 @@ not exist is skipped. In `CHANGELOG.md` the `## [Unreleased]` section becomes `#
 had nowhere to put the next lots' entries). In a repository that has a `changelog.d/` folder, cadence's own included, the section
 also gathers the **fragments** of that folder and the version commit removes them, see [CHANGELOG fragments](#changelog-fragments).
 
+### Documents to reread
+
+A version can carry a page or a diagram that the code left behind (L1364). With `docs.release` in `cadence.yaml`, `cadence release patch|minor|major`,
+`--dry-run` or not, first compares each declared document with its sources, before any gate and before writing anything:
+
+```yaml
+docs:
+  release:
+    - doc: docs/run-*.svg                   # a pattern or a list of patterns
+      from: [src/run/**, '!**/*.test.ts']   # what the document speaks of; `!` excludes
+```
+
+A document is listed when a commit since the latest version tag changed one of its sources and no later commit changed the document: the output gives
+the document, the sources and the commits. One listed document stops the command (exit code 1), nothing is played nor written. Two ways out:
+
+- the document is wrong: fix it and commit it. A commit that changes the source and the document together counts as done;
+- the document is still right: `cadence docs confirm <doc> --reason "<checked against what>"` records the sha it was reread at, the reason and a
+  fingerprint of its sources in `.cadence/docs-release.yaml`, then prints the command that commits this file. The release reads the committed file only.
+  A source that changes again cancels the confirmation.
+
+A light and a dark version of one image (`x-light.svg` and `x-dark.svg`, `clair` and `sombre` too) change together: one changed without the other is
+listed. `cadence release --suite` without a level, which resumes a prepared version, checks again until the tag is pushed.
+
+Everything is read in the commits: an uncommitted fix does not count, and `docs confirm` refuses while the document or one of its sources is uncommitted.
+A pattern that matches no tracked file is refused (exit code 2), so a renamed page does not leave the check silently. Without the key, nothing changes.
+Cadence does not judge whether a page is true: it says which ones to reread. Declare the files a document really speaks of; a list as wide as the
+repository would ring at every version.
+
 ### CHANGELOG fragments
 
 Since L679 cadence's own lots never edit `## [Unreleased]` of `CHANGELOG.md`: each lot writes its entry in

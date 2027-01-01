@@ -77,6 +77,24 @@ describe('docs.sync : lecture de la clé', () => {
     expect(() => read('docs: { sync: [{ paths: [""], docs: [b] }] }\n')).toThrow(/docs\.sync\[0\]\.paths/);
     expect(() => read('docs: { since: hier }\n')).toThrow(/docs\.since/);
   });
+
+  it('docs.release (L1364) : document et sources en motif ou en liste ; absente, la clé n\'est pas rendue', () => {
+    expect(read('docs:\n  release:\n    - doc: docs/fonctionnement-lot-*.svg\n      from: [v2/src/run/**, "!**/*.test.ts"]\n').release)
+      .toEqual([{ doc: ['docs/fonctionnement-lot-*.svg'], from: ['v2/src/run/**', '!**/*.test.ts'] }]);
+    expect(read(CONFIG)).not.toHaveProperty('release');
+  });
+
+  it.each([
+    ['release:', /docs\.release doit être une liste non vide/],
+    ['release: []', /docs\.release doit être une liste non vide/],
+    ['release: [README.md]', /docs\.release\[0\] doit être un objet/],
+    ['release: [{ doc: a, from: b, form: c }]', /docs\.release\[0\]\.form inconnu/],
+    ['release: [{ doc: a }]', /docs\.release\[0\]\.from : au moins un chemin/],
+    ['release: [{ doc: a, from: "!b" }]', /docs\.release\[0\]\.from : au moins un chemin/],
+    ['release: [{ doc: " ", from: b }]', /docs\.release\[0\]\.doc : au moins un chemin/],
+  ])('docs.release mal écrite est refusée : %s', (cle, attendu) => {
+    expect(() => read(`docs:\n  ${cle}\n`)).toThrow(attendu);
+  });
 });
 
 describe('docs.sync : motifs de chemins', () => {

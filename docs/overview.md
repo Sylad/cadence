@@ -67,7 +67,7 @@ The two plugins are independent. `cadence@cadence` carries the rituals, which ca
 | [docs/raf.md](raf.md) | the plan: commands, plan file, foreign plan formats, Gantt |
 | [docs/porte.md](porte.md) | the gate (`porte:`): the build and tests that `cadence run`, `verify --gate` and the pre-push play, the replay alone, a gate in parts, CI parity; [docs/acceptation.md](acceptation.md): the acceptance tests of a screen, red then sealed. The waves of `cadence orchestrate` and their five pages were removed in 3.0.0 (L850-L856) |
 | [docs/deliver.md](deliver.md) | delivery: wait for CI, deploy, verify the effect |
-| [docs/releasing.md](releasing.md) | releasing: `cadence release patch\|minor\|major` prepares the version commit (version fields, CHANGELOG, the missing forms of `docs/whats-new.md` written and checked) and prints the lead's steps; nothing is published by it |
+| [docs/releasing.md](releasing.md) | releasing: `cadence release patch\|minor\|major` stops on the documents to reread (`docs.release`, `cadence docs confirm`, L1364), prepares the version commit (version fields, CHANGELOG, the missing forms of `docs/whats-new.md` written and checked) and prints the lead's steps; nothing is published by it |
 | [docs/spec.md](spec.md) | the screen and back-end sheets, `cadence spec check\|qa\|reseal\|green` |
 | [docs/lead.md](lead.md) | the lead workflow and `cadence lead tour` |
 | [docs/salle.md](salle.md) | the machine room (`cadence salle`, L1126): a local page that shows live the runs of each machine, their steps, the log and the ladder of projects |

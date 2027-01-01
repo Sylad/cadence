@@ -5,6 +5,27 @@ docs:
     - paths: [src/**, bin/*.js, templates/**, agents/**, skills/**, '!**/*.test.ts']
       docs: [README.md, 'docs/*.md']
   since: 2026-10-09
+  # Documents à relire avant une version (L1364, D-153, docs/releasing.md#documents-to-reread) : `cadence release` s'arrête tant qu'une source a changé
+  # depuis la dernière version sans que le document ait changé ni été confirmé (`cadence docs confirm <doc> --reason "…"`). Chaque source est ce que le
+  # document affirme, pas tout le dépôt : une liste trop large sonnerait pour rien à chaque version.
+  release:
+    # commandes du départ, `cadence run`, `cadence salle`, paquet du plugin, et ce que la page des notions montre
+    - doc: README.md
+      from: [src/cli.ts, v2/src/run/cli.ts, .claude-plugin/marketplace.json, docs/concepts.md]
+    - doc: docs/cycle-run-*.svg
+      from: [v2/src/run/**]
+    # états d'un lot, verdicts exigés par `raf done`, modes de hook.autostart, suite d'une livraison
+    - doc: docs/fonctionnement-lot-*.svg
+      from: [src/plan/plan.ts, src/plan/plan-states.ts, src/plan/raf-close-checks.ts, src/cli/lot-commands.ts, src/hook/hook-config.ts, src/deliver/deliver.ts]
+    - doc: docs/fonctionnement-service-*.svg
+      from: [scripts/mise-en-service.mjs]
+    - doc: docs/quickstart-*.svg
+      from: [src/plan/plan-init.ts, src/cli/lead-commands.ts, v2/src/run/cli.ts, skills/lead/SKILL.md, skills/deliver/SKILL.md]
+    - doc: docs/with-your-tools-*.svg
+      from: [src/plan/plan-config.ts, src/plan/plan-commit.ts, src/docsync/docs-config.ts, src/hook/hook.ts, src/deliver/deliver.ts]
+    # l'image fixe et l'image animée de la salle
+    - doc: [docs/salle-des-machines.png, docs/salle-des-machines.gif]
+      from: [src/salle/**, templates/salle/**]
 
 # Porte « code modifié sans test » (L287) : le code du paquet sans fichier de test touché part en correction avant la revue.
 porte:

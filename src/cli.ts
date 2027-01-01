@@ -31,6 +31,7 @@ import { cmdRelecture } from './cli/relecture-command.js';
 import { claudeHook } from './hook/claude-hook.js';
 import { claudeHookGarde } from './gardes/gardes-hook.js';
 import { refCommand } from './ref/command.js';
+import { cmdDocs } from './cli/docs-command.js';
 import { releaseMarquee } from './release/release.js';
 import { cadenceHome } from './registre/registry.js';
 import { canalLine, distTags, releaseStable } from './release/release-stable.js';
@@ -137,6 +138,7 @@ Une seule aide : « raf --help », « cadence --help » et « cadence help » im
   cadence release stable <x.y.z> [--reason "<correctif bloquant>"]   avance le canal stable (dist-tag npm) sur une version publiée, une fois par semaine après le banc du samedi (refus à moins de 6 jours de la précédente ou en arrière, sauf correctif avec sa raison) ; n'écrit rien, imprime le tag stable/v<x.y.z> et le npm dist-tag add du lead (L972, docs/canaux.md)
   cadence --version --canal   la version installée et son canal npm (stable, latest ou hors canal), lu au registre
   cadence --version --empreinte   la version et l'empreinte des sources du code exécuté (3.1.1+0a1b2c3d4e5f : src/, v2/src/, bin/, scripts publiés, verrou des dépendances ; jamais dist/), comparée par le moteur entre le lead et une machine (L1073)
+  cadence docs confirm <doc> --reason "<vérifié contre quoi>"   note qu'un document de docs.release (cadence.yaml) a été relu contre ses sources et reste juste (.cadence/docs-release.yaml, à commiter) ; un nouveau changement de source l'annule ; cadence release [--dry-run] s'arrête (code 1) avant toute porte tant qu'un document dont une source a changé depuis la dernière version n'est ni corrigé ni confirmé (L1364, docs/releasing.md#documents-to-reread)
   cadence release patch|minor|major [--dry-run] [--force-niveau "<raison>"]   prépare le commit de version (package.json, package-lock.json, plugin.json, marketplace.json, CHANGELOG.md, qui assemble les fragments de changelog.d/ s'il existe et les retire) sans commiter ni publier ; écrit les formes manquantes de docs/whats-new.md (L753) et les vérifie, rejoue la CI de publication dans un clone jetable du commit de version, sans la suite de tests quand GitHub l'a déjà jouée verte sur ce code (L1354) (--dry-run aussi, sur le commit simulé, L918) et imprime les étapes du lead : refus sur un arbre sale, un [Unreleased] vide sans fragment, un fragment mal formé, une version déjà taguée ou un niveau sous celui que dicte le CHANGELOG (Added → minor, Removed ou entrée **Breaking** → major, L1041 ; --force-niveau et sa raison, écrite dans la section de la version, pour passer outre)
   cadence release patch|minor|major --suite | release --suite   prépare puis joue elle-même les étapes du lead (commit de version, tag, porte, éval enveloppée par scripts/eval-plugin.mjs, push, suivi du run, npm view, mise à jour du plugin), arrêtée au premier rouge (tag retiré à la porte ou à l'éval) ; sans patch|minor|major, reprend la release préparée là où git la montre (L924)
   cadence verify [--retry s] [--sha rév]   rejoue deliver.verify hors livraison : 0 vert (et, au sha de la dernière livraison rouge, l’inscrit au journal des livraisons), 1 effet rouge, 2 rien à vérifier
@@ -243,6 +245,7 @@ const BEFORE_PLAN: Record<string, (c: EarlyCtx) => number | Promise<number> | nu
   projets: cmdProjets,
   moteur: cmdMoteur,
   inquisition: cmdInquisition, // L1363
+  docs: cmdDocs, // L1364
   config: cmdConfig,
   corrections: (c) => corrections(c.rest, c.values, c.io),
   perf: (c) => perf(c.rest, c.values, c.today, c.io),

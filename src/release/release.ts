@@ -21,6 +21,8 @@ import { degelerApresPush, degelerSansEcrit, gelDeLaReprise, gelerLaRelease, tet
 import { lectures, refusSiChange, type Lectures } from './release-relu.js';
 import type { ReviewGuard } from '../push/push-review.js';
 import { gitSpawnSync } from '../../scripts/git-tampon.mjs';
+import { readDocsConfig } from '../docsync/docs-config.js';
+import { etatDocs, lignesPerimes } from '../docsync/docs-release.js';
 import { noterRefus } from '../../scripts/refus-journal.mjs';
 
 const PACKAGE = 'package.json';
@@ -415,6 +417,28 @@ export function releaseMarquee(d: Demande): number {
   }
 }
 
+function reglesDocs(d: Demande, version?: string) {
+  try {
+    return readDocsConfig(join(d.root, 'cadence.yaml')).release;
+  } catch (e) {
+    const visee = version ?? nextVersion(String(readJson(d.root, PACKAGE).version ?? ''), d.rest[0] as Bump);
+    throw new RafError(`release : ${visee} non publiée — la configuration (cadence.yaml) ne se lit pas, documents de docs.release non vérifiés : ${(e as Error).message.split('\n')[0]} ; corriger cadence.yaml`);
+  }
+}
+
+/**
+ * L1364 (D-153) : les documents de `docs.release` dont une source a changé depuis la dernière version, dits avant toute porte ; vrai : aucun. `version` :
+ * celle que la reprise publie. Une clé illisible ferme le contrôle, avec le geste qui le rouvre.
+ */
+function documentsRelus(d: Demande, version?: string): boolean {
+  const rules = reglesDocs(d, version);
+  if (!rules) return true;
+  const etat = inGit('la lecture des documents de docs.release', () => etatDocs(d.root, rules, version));
+  if (etat.perimes.length === 0) return true;
+  lignesPerimes(d.root, etat).forEach((l) => d.out(l));
+  return false;
+}
+
 /**
  * `release`, et la publication qu'elle ouvre (L956) : sans --dry-run et avec `marque`, elle tient le dépôt dès la première release (fumée, CI
  * rejouée), refusée comprise — le lead la reprend, rien ne doit partir entre deux ; l'étape dit le refus ou la suite. Un --dry-run ne tient rien.
@@ -423,6 +447,7 @@ function releaseOuverte(d: Demande): number {
   if (d.suite && d.rest.length === 0) return reprendre(d);
   const m = d.dryRun ? undefined : d.marque;
   const avant = m ? teteAvant(d.root) : null; // L1112 : relue après le gel, une intégration arrivée pendant la lecture du dépôt refuse
+  if (!documentsRelus(d)) return 1;
   const p = plan(d.root, d.rest[0] as Bump, d.today, d.forceNiveau);
   return m ? publier(d, p, m, avant) : prepare(p, d);
 }
@@ -479,7 +504,13 @@ function reprendreDepuis(d: Demande, info: InfoSuite, etape: (texte: string) => 
   const { depuis, files } = point;
   d.out(`release --suite : reprise de ${info.version} ${LIBELLES[depuis]}`);
   // Le tag poussé, la publication est partie : la reprise ne suit plus que le run. Avant, les lots relus d'abord (porte et éval coûtent).
-  if (depuis !== 'ci') garderPublication(d, info.version);
+  if (depuis !== 'ci') {
+    if (!documentsRelus(d, info.version)) {
+      etape('cadence release --suite : documents à relire');
+      return 1;
+    }
+    garderPublication(d, info.version);
+  }
   const wn = join(d.root, WHATS_NEW);
   if (depuis === 'commit' && existsSync(wn)) {
     const issues = whatsNewIssues(readFileSync(wn, 'utf8'), info.version);

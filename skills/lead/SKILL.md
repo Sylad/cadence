@@ -338,6 +338,12 @@ and says so on stderr: it is for the push the human explicitly asks ungated (a p
 sha, when the human says so), never the routine: the incident the hook answers (29-10, a project pushed with a red gate whose
 exit code a `| tail -1` had hidden) was exactly a push nobody had checked.
 
+**Before a version, the documents to reread (L1364).** Where `docs.release` is set, `cadence release` (`--dry-run` too) stops with
+exit 1 before any gate on each page or diagram whose sources changed since the last version. Play `--dry-run` first. For each
+document listed, open it (a diagram: rendered, light and dark), read the commits it names and compare claim by claim. Wrong: fix it, both
+versions of a diagram together, and commit. Still right: `cadence docs confirm <doc> --reason "<checked against what>"`, then the commit
+command it prints. Never confirm a document you have not opened. See `docs/releasing.md`.
+
 When HEAD holds the code of a lot not reviewed above the lot to deliver, never push or deliver HEAD.
 Push the lot's sha alone first (`git push origin <sha>:main`), then deliver it (`cadence deliver --dry-run --sha <sha>`, then
 `cadence deliver --sha <sha>`). The push comes first because with `ci: github` the CI wait looks for the run of that exact

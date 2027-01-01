@@ -19,7 +19,7 @@ import { commitBetweenPasses, commitOfPastPass, isDormant, isRecurring, passDone
 import { resourceIssues } from './resources.js';
 import { windowIssues } from './plan-window.js';
 import { isFragmentPath } from '../news/changelog-fragments.js';
-import { isKnowledgeFile, isRequestFile, planSideAt } from './plan-side.js';
+import { isDocsReleaseFile, isKnowledgeFile, isRequestFile, planSideAt } from './plan-side.js';
 import { rebasedCopies, runBranchCommits } from '../review/review-copy.js';
 import { isNonConformingVerdict } from './verdict.js';
 import { sansVersion } from '../../scripts/contenu-code.mjs';
@@ -116,7 +116,7 @@ export function isPlanOnly(sha: string, plan: Plan, root: string): boolean {
   const created = (f: string) => fileAt(root, `${sha}^`, f) === null && onlyInitKeys(fileAt(root, sha, f)); // cadence.yaml naît avec le plan : `raf init` puis la porte de tests, un seul commit
   const initScaffold = (f: string) => f === '.gitignore' && onlyInitGitignore(root, sha, f);
   const ownFile = (f: string) => own.has(f) && (f !== config || created(f) || onlyPlanKeyChanged(root, sha, f));
-  return files.length > 0 && files.every((f) => initScaffold(f) || isRequestFile(f) || isKnowledgeFile(f) || ownFile(f));
+  return files.length > 0 && files.every((f) => initScaffold(f) || isRequestFile(f) || isKnowledgeFile(f) || isDocsReleaseFile(f) || ownFile(f));
 }
 
 /**

@@ -53,9 +53,9 @@ describe('L602 — où cadence écrit', () => {
 describe('L602 — où une porte se déclare', () => {
   const gates = () => rows(page(), GATES_TITLE)
 
-  it('L602 — le tableau compte huit portes (evals : revue L755 ; analyse : L801 ; L855 : les cinq portes des vagues retirées), chacune avec son endroit et ce qu’elle refuse', () => {
+  it('L602 — le tableau compte neuf portes (evals : revue L755 ; analyse : L801 ; docs.release : L1364 ; L855 : les cinq portes des vagues retirées), chacune avec son endroit et ce qu’elle refuse', () => {
     const g = gates()
-    expect(g).toHaveLength(8)
+    expect(g).toHaveLength(9)
     for (const r of g) {
       expect(r, r[0]).toHaveLength(4)
       expect(['plan', 'cadence.yaml'], r[0]).toContain(r[2])
@@ -73,14 +73,15 @@ describe('L602 — où une porte se déclare', () => {
       else if (key === 'evals') expect(read('src/lot-evals.ts')).toContain("readYamlKey(file, 'evals')")
       else if (key === 'analyse') expect(read('src/config/config-set.ts')).toContain("readYamlKey(file, 'analyse')")
       else if (key === 'docs.sync') expect(cfg).toContain("const DOCS_KEYS = ['sync'")
+      else if (key === 'docs.release') expect(cfg).toContain('config.release = lireRelease(d.release')
       else expect(plan, key).toContain(`get ${key}()`)
     }
   })
 
-  it('L602 — les portes de revue et d’UX sont au plan, les six autres dans cadence.yaml (analyse : L801 ; L855)', () => {
+  it('L602 — les portes de revue et d’UX sont au plan, les sept autres dans cadence.yaml (analyse : L801 ; L855 ; docs.release : L1364)', () => {
     const where = gates().map((r) => r[2])
     expect(where.filter((w) => w === 'plan')).toHaveLength(2)
-    expect(where.filter((w) => w === 'cadence.yaml')).toHaveLength(6)
+    expect(where.filter((w) => w === 'cadence.yaml')).toHaveLength(7)
   })
 
   it('L602 — la page dit où la porte se joue : gate.host et verify.inPlace', () => {

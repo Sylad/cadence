@@ -62,6 +62,7 @@ export const ARGUMENTS: Readonly<Record<string, readonly Forme[]>> = {
   now: [{ max: 0, usage: 'raf now' }],
   ignore: [{ max: 1, usage: 'raf ignore <sha> | "<sujet exact>" [--reason texte]' }],
   'docs-ok': [{ max: 1, usage: 'raf docs-ok <lot> --reason texte' }],
+  docs: SOUS('cadence docs', { confirm: [2, '<doc> --reason "<vérifié contre quoi>"'] }),
   check: [{ max: 0, usage: 'raf check [--since date] [--idle 7]' }],
   gantt: [{ max: 0, usage: 'raf gantt [-o .cadence/gantt.html]' }],
   // git passe au pre-push le nom et l'adresse du distant, à reference-transaction l'étape de la transaction.

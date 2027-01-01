@@ -8972,11 +8972,14 @@ lots:
     created: 2026-12-31
   - id: L1327
     title: "D-141 : une spec d'écran est prête quand une autre session peut la coder sans poser de question : maquette + fiche (comportement, règles de gestion), relues par les experts UX et métier du projet, puis lues à l'aveugle ; cadence run refuse un lot visible sans spec prête"
-    status: todo
+    status: done
     estimate: 1
     created: 2026-12-31
     notes:
       - { date: 2026-12-31, text: "Fiche complète, 8 critères : /home/sylvain_ladoire/projects/developpeur/tmp/fiches/cadence-L1327.md" }
+    review: { date: 2027-01-01, verdict: "conforme : revue auto 49a3bd1391bd9033ad64859aed04b51f9995b7bb (.cadence/revues/cadence-L1327.md), reporté sur main 60b7da946", commit: 60b7da94611d7f836495df469a98b2c92f4ed6c8, time: "13:57", instant: "2027-01-01T12:57:16.847Z" }
+    started: 2027-01-01
+    finished: 2027-01-01
   - id: L1328
     title: "Lot à part de l'arbitrage de L1307 (.cadence/revues/cadence-L1307.md) : reprendre les 1 défaut(s) « à suivre » de sa relecture, le lot étant entré sans attendre (D-136)"
     status: done

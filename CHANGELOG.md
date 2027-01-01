@@ -81,6 +81,130 @@ reached npm): what they brought is part of the first tagged release, 0.5.0.
 
 ## [Unreleased]
 
+## [3.6.0] - 2027-01-01
+
+### Added
+
+- `porte.push: ci` in `cadence.yaml`: the `pre-push` hook lets the main branch go to `origin` without a verdict of the gate when a workflow starts on every push of that branch. A red verdict, another branch, another remote and the guard of the reviewed lots refuse as before; without the key nothing changes (L1354).
+- `cadence run "<request>" --lot L1 --avec L2,L3`: a run says which lots it carries (L1346, D-149, D-140,
+  [docs/v2/2026-11-09-cadence-run.md](docs/v2/2026-11-09-cadence-run.md)). Its state has `lots`, the lot of `--lot` first; while it lives,
+  every lot is held like the first one: `cadence suivant`, `raf now`, `cadence lead tour` and the engine neither propose nor launch it, and
+  its `uses:` and declared files are held, on this machine or on another one whose `etat` prints `lots`. The session gets the title and
+  notes of each lot and makes one commit per lot; the end of the run names the lots without a commit. `cadence run --liste` writes
+  `L1 + 2 (L2, L3)`, `cadence salle --etat` prints `lots`, and the status band names them. A lot that is unknown, closed, already carried by
+  a run (live, or stopped and resumable), or that depends on an open lot outside the list is refused before anything starts (exit code 2). Without `--avec`, nothing changes.
+- A lot has its commit when the **subject** of a commit of the run designates it, by the rule of `raf commits`; an id cited in passing does not
+  count. A further lot that a finished run left without a commit is not credited with that run by the panel, the measure of deliveries without
+  rework or the room. The panel shows one question or decision per run, and counts its cost once, on the lot of `--lot`.
+- `cadence inspect` and `cadence perf` give, for each run of `cadence run`, the number of compactions and their minutes, read in the transcripts of its sessions at the end of the run. A compaction without a recorded duration is counted and said `durée inconnue`, and a run without a readable transcript is `non mesuré`, never 0. Above `run.compactLossPercent` of the run's duration (new key of `cadence.yaml`, 10 by default, `false`: never), these minutes are lost time with their own cause, `compactage au-delà du seuil`, and the end line of `cadence run` gives them (L1304, #106, [docs/perf.md](docs/perf.md)).
+- `cadence analyse --contre <ref>` (L1294, [docs/analyse.md](docs/analyse.md#where-it-runs)): names each new test file whose name carries the id
+  of a lot of the native plan (“analyse : fichier de test au nom d'un lot : …”), so its cases go to the test file of the module instead. It never
+  refuses; `cadence run` repeats the line in its log and in the detail of the integrated run, and reads it again when it integrates. The ids come
+  from the `id` field of the active plan parsed as YAML (compact lots, `plan:` and `plan.path`, `plan.idPattern` ids), in the worktree and in the
+  other worktrees of the repository (a lot just added by `raf add`, not committed yet); a plan that cannot be read, or that `raf` refuses, is
+  said, not skipped.
+- `lead tour` prints `⚠ <project> · N récurrent(s) échu(s) à refaire` for the recurring lots that are due (`due` in `--json`) (L1290).
+- `raf check` warns about a recurring lot left `done`, which would never come back, with the command that restarts it; the exit code is unchanged (L1290).
+- The `etat` command of an engine machine may give `debut`, the start of a run: a finished run of an ended pass no longer holds a recurring lot (L1290).
+- The heartbeat of `cadence run --fond` names what the session is doing even when it is not a Bash command (L1274, issue #100, [docs/v2/2026-11-09-cadence-run.md](docs/v2/2026-11-09-cadence-run.md)): the running subagents (description and age, three at most then `+N`, background launches included), else the last tool and its age (`dernier geste : Edit il y a 40 s`), read from the session transcript; never the input of a tool. A line with a Bash command in progress is unchanged. The other lines end with the steps the run has passed, taken from its state: `étapes passées : session, porte verte à 17:12` (`portes[]` of the state gains an optional `fin`; an older state shows no time).
+- Not covered: the tests, bench and self-review that a session plays by itself are not steps of the run state, so the heartbeat does not list them as passed; it only names them while they run (Bash command or subagent).
+- `raf add --maquette` and `raf maquette <id> on|off` declare a **mockup lot** (`maquette: true` in the plan; shown by `raf show`, `raf list` and `raf list --json`). `raf done` refuses such a lot while a reference document it quotes has an element with no build lot (a lot not dropped, not itself a mockup lot, that quotes its id, unless its sheet justifies it as not taken) nor written exclusion; the document is named by one of its ids or by the path of its inventory (`…/inventaire.json`, or a JSON file whose `genre` is `inventaire` or `lecture`). Neither the mockup lot nor another mockup lot counts as a build lot; a mockup lot that names no inventory, a quoted document with no inventory, an invalid inventory or a refused exclusion is refused too; `--force` only warns and says the lot is closed. `screen: page`, `spec: true` or a sheet with `ecran.maquette` alone are not judged; a hand-written `maquette:` that is neither `true` nor `false` is reported by `raf check` (L1251, issue #96, [docs/ref.md](docs/ref.md#closing-a-mockup-lot-one-build-lot-per-element-l1251)).
+- `raf drop` of a build lot, `raf title` that removes an id from it, and `raf maquette <id> on` that turns it into a mockup lot, warn when they leave an element of an already closed mockup lot with no build lot nor written exclusion, or when its inventory can no longer be read; `cadence lead tour` lists such a closed mockup lot in the drift of its project (L1251, [docs/ref.md](docs/ref.md#closing-a-mockup-lot-one-build-lot-per-element-l1251)).
+
+### Changed
+
+- cadence's own CI plays the test suite on Node 22 and Node 24, in two parallel jobs, on every push to `main`. After a `v*` tag, the Node 22 job that npm waits for no longer replays it (24 min for 3.5.0) when the Node 22 job of `main` is green on the same code; a green Node 24 job alone is not a proof. Without that proof (job absent, red, running, cancelled, suite skipped, one byte of code changed, API down) the suite is played and a red one stops npm (L1368, [docs/releasing.md](docs/releasing.md#who-plays-the-full-suite-and-when)).
+- `cadence release` (`--dry-run` too) and the gate of the version commit no longer play the test suite when the CI of the branch already played it green on the same code: they say « suite non rejouée : verte sur GitHub, run <id> » and play the rest (the other commands of `prepublishOnly`, `npm pack --dry-run`, the build). Without that proof (no workflow, `gh` unreachable, a red, running or cancelled run, one byte of code changed, a run that skipped `npm test`) they behave as before (L1354, L1269).
+- Development dependencies raised to their latest allowed version published for at least 7 days: `typescript-eslint` 8.77.0 and `@types/node` 22.20.8;
+  the plan says why each other direct dependency stays where it is (L1344).
+- `cadence run` (L1294, [docs/v2/2026-11-09-cadence-run.md](docs/v2/2026-11-09-cadence-run.md)): the brief says where a test goes: one test per
+  visible behaviour, in the test file of the module touched, never in a file named after the lot; the tests of a screen or command that is replaced
+  are deleted, not rewritten.
+- cadence's own test suite (L1294, [docs/mesures/tri-tests-l1294.md](docs/mesures/tri-tests-l1294.md)): the 100 slowest files are measured and
+  classified; duplicate cases proven by mutation are gone, and cases that only wait now run side by side. The golden master is still replayed at
+  the next patch, minor and major versions.
+- cadence's own version guard (L1294): every line of `agents/`, `skills/` and `templates/` is read, not only the lines that name WCAG. An `x.y.z`
+  that the golden master would mask once the package reaches it is refused, unless it belongs to an earlier major than the package (a third-party
+  tool `1.x`) or is the current or an older published version (a `CHANGELOG.md` heading). The current version hard-coded in a file that the
+  golden master reads is caught by its three replays.
+- `raf done` on a recurring lot (`every:`) ends the pass instead of the lot: it goes back to `todo` with `last:` set to the day, and the output gives the
+  next due date. `raf drop` is the only way to stop the recurrence (L1290, [docs/raf.md](docs/raf.md#recurring-lots-every-l1290)).
+
+- A pass delivered after its `raf done` is noted on the recurring lot (dated note and `passed.delivered`); its late commits no longer block a delivery. A `gate:`
+  counts a recurring lot once a first pass is done (L1290).
+- `lead tour` no longer proposes to close an issue cited by a recurring lot after its `raf done`: the lot is never `done`, and nothing tells whether the pass
+  that cites the issue is done or published. `cadence release` still prints the `gh issue close` command (L1290).
+- When `cadence` is not on the `PATH`, the plugin says it once at the start of the session, to the user and to Claude, and still lets every call through (L1286).
+- The `pipe` hook of the plugin corrects the command instead of refusing it (L1280, L1271, [docs/lead.md](docs/lead.md)): a gate, test, push or delivery command followed by `| tail`, `| head` or `| grep` without `pipefail` runs with `set -o pipefail; ` in front, so its failure is no longer hidden (the exit code is that of the last failing stage, which may be the filter: 1 when `grep` finds nothing), and one line says so (`corrigé : pipefail ajouté …`). It still refuses when `pipefail` would falsify the result, the result of a `grep` used as a condition (`… | grep -q FAIL && …`, `rc=$?` or `case $?` after it, even behind `head` or `tail`; the refusal names the stage that decides and cites what to write in place of the pipe, filters as written), or would have no effect (`set +o pipefail` in the command, or the Monitor tool). A request for help (`--help`, `-h`) is no longer taken for a gate.
+- The engine, when `raf done` refuses a lot on several lines (a header, one line per gap, the remedy), gives the lead the header as the cause of its « SUITE … raf done refusé (…) » line, no longer the remedy line (L1251).
+- `cadence moteur`: a lot whose plan cites documents its repository does not track (mockup, spec, sheet) is launched with them, `{pieces}` in
+  `lancer` becoming `--piece <path>…`, or is not drawn and the cause is said (L1187, [docs/moteur.md](docs/moteur.md#the-moteur-key)). It used
+  to leave without them. **To do**: add `{pieces}` to the `lancer` of each machine; without it, such lots are no longer drawn there.
+  A path holds a lot back as missing only when the text names it without doubt: not a web route, a pattern, a variable, a URL or a file a
+  command writes. A line range (`spec.md:12-20`) still names the file.
+
+### Fixed
+
+- The `pipe` hook of the plugin no longer changes what a command concludes or plays (L1366, [docs/lead.md](docs/lead.md)): a redirection, a `| tail` or a `then` stuck to the end of a group (`{ npm test | grep -q FAIL; } 2>/dev/null && …`) no longer hides that the result of `grep` serves as a condition, and the command is refused as without it; when another pipe serves as a condition (`git log | head -5 && npm test | tail -3`), `pipefail` is set around the pipe of the gate alone, `(set -o pipefail; npm test | tail -3)`, or the command is refused with what to write when that pipe cannot be set apart. The body of a heredoc and a comment are read as text, not as pipes. `cadence --help` names these refusals.
+- Putting a copy of cadence in service (`npm run service -- <sha>`, L1361) no longer accepts a sha in the middle of a series of reverts: when a revert undoes a commit outside the range looked at (first installation, or work already in service), every commit of the lot under the sha must be reverted.
+- The same command recognises a full `git revert` whatever its title (`revert(L851): …`), by comparing its content with what git would write (git 2.40 or later); under such a title, a commit citing the lot that reverts only in part, or adds code, still refuses.
+- The docs and the `lead` skill say the rule in force since L1358: a lot not `done` passes when each of its commits is reverted under the sha, whatever its status.
+- Putting a copy of cadence in service (`npm run service -- <sha>`, L1358) no longer stops at a lot that was merged, then fully reverted, and set back to `todo`: a lot that is not done passes when each of its commits is reverted below the sha, whatever its status. One commit left in place still refuses.
+- `cadence run`, `cadence verify --gate`: a package inside the repository (`file:vendor/x`) deleted by the lot but still declared in `package.json` no longer comes back from the main tree after `npm ci`; the gate, `cadence run --reponse` and the launch refuse the environment (an optional dependency is just absent), and the fix names the folder to restore, commit or remove from `package.json`. A link that leaves the repository (`file:../neighbour`) is still given back its live target (L1355).
+- Remote gate: the fingerprint of the dependency cache covers the `porte.gate.install` command and the Python dependency files (`requirements*.txt`, `pyproject.toml`, `pdm.lock`, …) with the files they or `gate.install` cite (`-r`, `-c`, setuptools `file:`), so adding `gate.install` or changing one of them plays the installation instead of reusing an old cache; a cache filled by copy is never reused once `gate.install` is declared (L1351, [docs/remote-gate.md](docs/remote-gate.md#the-dependency-cache)).
+- Remote gate: a `.venv` whose interpreter leads to a path absent from the host is refused, and the fallback line names the link and the missing path (L1351).
+- A test suite killed at its delay (or by a signal) is never green. `cadence verify --gate` replayed alone the red test the suite had named before being killed
+  and, green alone, called the gate green although the rest of the suite was never played; the gate of `cadence run` did the same when the
+  launcher catches the signal (`node --test`). Such a command now stays red, nothing is replayed or excused, and `verify --gate` says so
+  (L1345, [docs/deliver.md](docs/deliver.md#verify---gate-replay-the-projects-gate-at-a-sha-l348)).
+- A mockup the human answered no longer counts as coded when the run committed no code (only the lot's contract or anything else under
+  `.cadence/`, the plan, the changelog or a news entry), even when other lots' commits reached the target branch during the run: the next run of
+  the lot asks for the mockup again instead of being told that the screen exists. Code committed before the answer counts: a screen written ahead
+  of its mockup, then approved, is not asked again. The run's state records it (`maquette.codee`), also when the
+  session ends in error; a run that was never integrated is read again on its branch. A state written by an earlier version, for a screen in
+  `.js` or `.ts`, counts as coded when one of the run's commits has the lot in its scope (L1342).
+- `cadence moteur oublier` takes a key without its parent folder (`project:L12` for `parent/project:L12`) when only one known lot matches, and
+  names the whole key; otherwise it exits with code 2 and lists the possible keys (L1303, #105,
+  [docs/moteur.md](docs/moteur.md#bilan-and-oublier)). It used to answer « rien à oublier » with code 0, and the lot stayed out of the queue.
+  `cadence moteur lu` follows the same rule.
+- A key names a project by its path from the folder the engine runs on: `raf todo` and `cadence suivant` never take `app` for `parent/app`,
+  also after `cadence moteur passe` moves to another folder, and `cadence suivant` advises nothing to forget while a run of the lot is going,
+  started by the engine or by hand (L1303).
+- `raf todo` on a lot the engine launched, or refused twice, prints the `cadence moteur oublier` command to type (L1303, #105).
+- `cadence suivant` (and `--tous`) names each ready lot the engine will not draw, with the reason; `horsMoteur` in `--json` (L1303, #105,
+  [docs/lead.md](docs/lead.md#suivant)).
+- `cadence run --lot`: a lot added with `raf add` but not committed yet is now seen by every reader of the run's plan. The news entry of a visible lot, the mockup step of a new screen and the screen-spec checks read the plan of the main tree, like the lot's text already did, not the committed plan of the worktree (L1291).
+- A commit that cites a recurring lot after its `raf done` and before its next pass opens (next due date, or `raf start`) is a follow-up of the ended pass:
+  it no longer holds the lot in review once it is due (`raf start` lists the follow-ups it finds in `passed.followups`; from the due date on, a commit is
+  work of the current pass, with or without `raf start`), while a `raf done` typed without `raf start`
+  still asks for the review of what was committed since the last one. A lot `after:` a recurring lot is no longer held for ever: it waits only
+  while that lot's pass is to do. The verdicts kept from an ended pass go in the `pass:` key of its dated note, never read as the lot's state: a kept
+  verdict quoting « à décider » no longer makes the lot wait for a decision (L1290).
+- `npm run service` accepts the commits of an ended pass of a recurring lot, which is never `done` (L1290).
+- A recurring lot that is due is now drawn by `cadence suivant`, `lead tour` and the engine; before, only `raf now` showed it. Seven monthly updates closed
+  on 2026-11-17 had never come back (L1290).
+- A guard that breaks down refuses the call instead of letting it through (L1286, L1185, [docs/gardes.md](docs/gardes.md#a-guard-that-breaks-down)): the plugin hooks `processus`, `pipe`, `arret` and `modele-agent`, and every guard of a `cadence run` session, now block when they crash, exceed 30 s (`onFailure: block`, Claude Code 2.1.295 or later) or receive an empty or truncated input. Reminders still never block, and the `attente` reminder now stops after 5 s, so a stuck `cadence` no longer delays the refusal.
+- A `gardes:` key with a refused value, or a `cadence.yaml` that cannot be read, no longer turns every guard off: they stay on, except those read as `off`, and `cadence init --verifier` and `cadence lead tour` name the fault (L1286, L1185). With an unreadable file, `arret` cannot know its hours and refuses nothing.
+- `cadence ref coverage`: an id glued to a letter, a digit or `_` (`Exemple#texte-1`, `exemple#texte-1a`) no longer counts as quoting `xemple#texte-1` or `exemple#texte-1` (L1251, [docs/ref.md](docs/ref.md#closing-a-mockup-lot-one-build-lot-per-element-l1251)).
+- `cadence run --reponse`: a run returned because a tool of its gate was missing now reads the gate of its worktree again and looks for the tools it calls today, with or without `--fond` (before, it kept looking for the names noted when the run stopped, and refused a run whose gate had been corrected since) (L1240).
+- `cadence run`: a dependency link that leaves the repository (`file:../neighbour`, `link:`) no longer points to nothing in the worktree of the run: it is remade to its live target, as `cadence verify --gate` does, also in the folders of `porte.worktreeFiles`; the environment check accepts it, and the `npm ci` cadence plays in the worktree gives it back its live target, also when the session played its own `npm ci` or `npm install`, at the gate of the run and on `cadence run --reponse` (before, the run was refused as out of date after a successful `npm ci`) (L1239).
+- `cadence sondes --storage-state` (issue #85, L1229, [docs/sondes-interaction.md](docs/sondes-interaction.md#behind-a-login)): a signed-in page whose query only contains « login » (`?view=login-history`, `?page=login-logs`, `?login-success`) is the same page again (code 0) instead of a sign-in page with « session expirée » and code 3. Only a real sign-in route counts without a password field (`?action=login`, `?task=user.login`, `?r=site/login`, `?r=login/index`, `?page=login/index.php`, `?page=login.xhtml`, `?route=%2Flogin%3Flang%3Dfr`, `?task=user_login`, `?view=login-form`, `?action=login-required`, `?page=staff-login`, `?page=login-2fa`, `?page=otp-login`, `?page=connexion-client`, a bare `?login`; not `?page=auth-2fa` nor `?page=connexion-admin`), or such a word next to a new return parameter: an address, absolute or relative (`?view=login-history&return_uri=%2Fapp`, `&returnUrl=%3Fpage%3Dorders`, `returnUri`, `backUrl`…; not the paging `&next=2`), or a view name under a key that only reads as a return (`&redirect=dashboard`, `&returnTo=home`; not `&redirect=1`).
+- `cadence deliver --sha <lot>` no longer fails its version check on a host that builds the pushed head (Cloudflare Pages: `ci: none`, no `deploy`, no `script`) when only plan commits
+  sit above the lot (L1201, [docs/deliver.md](docs/deliver.md#a-host-that-builds-the-pushed-head-a-plan-only-head-counts-as-the-sha-l1201)): the version of that head is accepted too, and the output says so. A commit above that touches anything else is still a failure, which now names it.
+  `cadence deliver --constat` and `cadence verify --sha` do the same.
+- `cadence moteur`: a pass killed half way is not played again by the next one (L1169, [docs/moteur.md](docs/moteur.md#a-pass)). Killed
+  during `recuperer`, the lot was said `FINI` a second time; killed right after it took back an interrupted launch, the lot stayed in
+  launch on disk and `douteux` was journaled twice, with a second refusal counted. A `recuperer` cut half way counts as one try of three.
+- `cadence moteur`: a machine ssh cannot reach (`lancer` ends with code 255) is paused, and no refusal is counted to the lots (L1168,
+  [docs/moteur.md](docs/moteur.md#the-moteur-key)). Each pass used to try as many lots as places, and two cuts took a lot out of the queue until
+  `cadence moteur oublier`. Now one trial launch per `grace` until ssh answers; the paused machine is a hole, reported once. A lot already refused
+  twice before this version still needs `cadence moteur oublier`.
+- `cadence moteur`: the lock of a pass is written in one step, and a pass that reads an empty lock no longer removes it (L1151,
+  [docs/moteur.md](docs/moteur.md#a-pass)). Before, a second pass that read the lock between its creation and its writing took it for a
+  dead one, and both passes could launch the same lot. An empty lock older than a minute is taken over.
+- A `cadence run` started in a git worktree now belongs to its main repository everywhere: `cadence suivant`, `raf next`, the slots, the engine (runs seen on a machine, quota, reviews), the machine room, `cadence perf`, the second reviewer and the HUD band name it by that repository, never by the folder of the worktree. The engine no longer reviews such a lot while its run still plays, and the commands the tour advises for it start from the folder where `cadence run` finds its state (L1139).
+- `cadence-hud`: a run started in a folder whose name begins with a dot is no longer missing from the band and the cadence panel (L1139).
+
 ## [3.5.0] - 2026-12-31
 
 ### Added

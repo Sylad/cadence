@@ -730,6 +730,7 @@ lots:
     cas: ["two sources: bank line kept"]   # optional (L1044): finite acceptance cases, before the code of an open criterion
     after: [L0]
     apres: L5            # optional (L1018): drawable once L5 is closed (or a day: 2026-12-05), then drawn first
+    drawable: false      # optional (L1097), written by hand: neither `cadence suivant` nor the engine draws the lot; absent or true: drawable
     planned: { from: 2026-10-05, to: 2026-10-07 }   # optional (L466): planned window, set by `raf plan`
     gate: { count: 8, spec: true }   # optional: not before 8 lots with `spec: true` are done (or `screen: page`)
     created: 2026-09-28

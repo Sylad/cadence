@@ -133,3 +133,44 @@ describe('tirage : un lot attend le lot que son titre ou sa clé after: nomme (L
     expect(ligne(clos, 'tirables')).toContain('cadence:L1047 ');
   });
 });
+
+describe('tirage : « non tirable » se lit en tête de note ou au champ drawable: (L1097)', () => {
+  /** Notes du plan de cadence au 2027-01-01 : L743, L758, L606, et les mêmes mots avec une capitale ou une espace devant. */
+  it.each([
+    'non tirable (06-12) : lot de banc, se lance sur mini-blue par le lead',
+    'non tirable (06-12) : lot de banc (ablation), lancé par le lead quand le banc est libre',
+    'non tirable jusqu\'à Q-MIG4 de maritime : la réversibilité de la bascule',
+    '  Non tirable (07-12) : attend Sylvain',
+  ])('note « %s » : écarté', async (note) => {
+    expect(await tires(projet([{ id: 'L743', title: 'Banc', notes: ['11-12 : mesure notée', note] }, { id: 'L9', title: 'Autre' }]).parent)).toEqual(['L9']);
+  });
+
+  /** L139 de claude-code-codex (cas vécu du 07-12), le titre de L1097 lui-même, puis les notes de L498 et L1113, qui citent le marqueur plus loin. */
+  it.each([
+    ['Reprend avatar-pandora L83, non tirable là-bas', undefined],
+    ['Tirage : le marqueur « non tirable » est cherché partout dans le titre et les notes, donc un titre qui cite un AUTRE lot écarte le lot à tort', undefined],
+    ['non tirable là-bas : avatar-pandora L83, repris ici', undefined],
+    ['Réglage', 'de `drawSettingsReport`, qui ne parle que de `exclude`. Le marqueur « non tirable » (continue.ts:57-59, 65) et `maxEstimate`'],
+    ['Mesure du bras témoin', 'Réponse (b) : non tirable par le moteur, apres 2026-12-30'],
+    ['Attribution', 'non tirables : L743 et L758, pas ce lot'],
+    ['Code en ligne', '`non tirable` est le marqueur cherché'],
+  ])('titre « %s », note « %s » : tirable', async (title, note) => {
+    expect(await tires(projet([{ id: 'L139', title, ...(note ? { notes: [note] } : {}) }]).parent)).toEqual(['L139']);
+  });
+
+  it('drawable: false écarte sans note ; drawable: true ou absent, non ; autre chose est dit par raf check et montré par raf show', async () => {
+    const { parent, dir } = projet([{ id: 'L1', title: 'A', drawable: false }, { id: 'L2', title: 'B', drawable: true }, { id: 'L3', title: 'C', drawable: 'non' }]);
+    expect(await tires(parent)).toEqual(['L2', 'L3']);
+    const check = await cad(dir, 'check');
+    expect(check.out + check.err).toContain('L3 : drawable : true ou false attendu (reçu « non »)');
+    expect(check.out + check.err).not.toMatch(/L[12] : drawable/);
+    expect((await cad(dir, 'show', 'L1')).out).toContain('drawable : false');
+    expect((await cad(dir, 'show', 'L2')).out).not.toContain('drawable');
+  });
+
+  it('une écriture de raf garde le champ', async () => {
+    const { parent, dir } = projet([{ id: 'L1', title: 'A', drawable: false }, { id: 'L2', title: 'B' }]);
+    await cad(dir, 'note', 'L1', 'mesuré');
+    expect(await tires(parent)).toEqual(['L2']);
+  });
+});

@@ -24,15 +24,20 @@ export function decisionPending(lot: Pick<Lot, 'title' | 'notes'>): boolean {
   return /à décider/i.test([lot.title, ...lot.notes.map((n) => n.text)].join('\n'));
 }
 
-/** Un lot marqué « non tirable » (titre ou note) n'est jamais tiré par `--continue` ; il reste lançable à la main. */
-function nonDrawable(lot: Pick<Lot, 'title' | 'notes'>): boolean {
-  return /non tirable/i.test([lot.title, ...lot.notes.map((n) => n.text)].join('\n'));
+/**
+ * Pourquoi un lot marqué « non tirable » n'est jamais tiré (il reste lançable à la main), ou null : le champ `drawable: false`, ou une note qui COMMENCE
+ * par le marqueur (« non tirable (date) : … »). L1097 : cherché partout, il écartait un lot dont le titre ou une note citait celui d'un autre.
+ */
+function nonDrawable(lot: Pick<Lot, 'notes' | 'drawable'>): string | null {
+  if (lot.drawable === false) return 'marqué drawable: false';
+  return lot.notes.some((n) => /^\s*non tirable(?!\p{L})/iu.test(n.text)) ? 'marqué « non tirable »' : null;
 }
 
 /** Pourquoi le réglage `porte.continue` du projet (et le marqueur « non tirable ») écarte ce lot du tirage, ou null quand il reste tirable. */
-export function drawFilter(lot: Pick<Lot, 'id' | 'title' | 'notes' | 'estimate'>, setting: PorteConfig['continue']): string | null {
+export function drawFilter(lot: Pick<Lot, 'id' | 'notes' | 'estimate' | 'drawable'>, setting: PorteConfig['continue']): string | null {
   if (setting?.exclude?.includes(lot.id)) return 'listé dans continue.exclude';
-  if (nonDrawable(lot)) return 'marqué « non tirable »';
+  const marque = nonDrawable(lot);
+  if (marque) return marque;
   if (setting?.maxEstimate !== undefined && lot.estimate !== undefined && lot.estimate > setting.maxEstimate) return `estimate ${lot.estimate} > continue.maxEstimate ${setting.maxEstimate}`;
   return null;
 }

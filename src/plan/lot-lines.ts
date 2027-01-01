@@ -40,6 +40,7 @@ function flagLines(lot: Lot): string[] {
   if (lot.visible) lines.push(lot.ux ? `ux : ${lot.ux.verdict}` : 'ux : absent');
   if (lot.spec) lines.push(lot.revue ? 'spec : revue' : 'spec : true');
   if (lot.maquette) lines.push('maquette : true');
+  if (lot.drawable === false) lines.push('drawable : false');
   if (lot.uses) lines.push(`uses : ${lot.uses.join(', ')}`);
   for (const [name, value] of Object.entries(lot.extras ?? {})) lines.push(`${name} : ${value}`);
   return lines;

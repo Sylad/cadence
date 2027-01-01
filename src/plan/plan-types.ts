@@ -15,7 +15,7 @@ export interface Note {
   text: string;
   /**
    * L1290 : ce que le passage clos d'un lot récurrent laisse (verdicts de revue et d'UX, livraison, acquittement de doc), dans un champ à part de la
-   * note : `text` reste une phrase fixe, et ce qui lit les notes par motif (« à décider », « non tirable », « validé par », issue citée, banc) ne lit
+   * note : `text` reste une phrase fixe, et ce qui lit les notes par motif (« à décider », « non tirable » en tête de note, « validé par », issue citée, banc) ne lit
    * pas un verdict archivé comme une consigne du passage à faire.
    */
   pass?: string;
@@ -90,6 +90,8 @@ export interface Lot {
   spec?: true; revue?: true; // revue : `spec: revue`, spec vraie d'un lot dont le sujet est la revue
   /** L1251 : lot de maquette déclaré (`raf add --maquette`, `raf maquette <id> on`) : `raf done` exige un lot de construction par élément montré ; jamais déduit de screen ni de spec. */
   maquette?: true;
+  /** L1097 : `drawable: false`, écrit à la main au plan : ni `cadence suivant` ni le moteur ne tirent le lot ; absent = tirable. */
+  drawable?: false;
   local?: true; // lot du lead (`raf add --local`) : fait à la main, `cadence local start` verrouille le dépôt ; absent = lot ordinaire
   /** Titre public du lot, en langage du public (pages Nouveautés et Plan) ; absent = pas de titre public. */
   public?: string;

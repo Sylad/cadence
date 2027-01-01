@@ -33,7 +33,7 @@ async function cad(dir: string, now: Date, ...argv: string[]) {
 const taper = (dir: string, now: Date, commande: string) => cad(dir, now, ...commande.split(' ').slice(1));
 
 /** Le dossier du lead : une machine `dark` ; les projets (chemin → n° du premier lot, titres) sous `parent`. */
-async function lead(projets: Record<string, { de?: number; lots: { title: string; repos?: string[] }[] }>, places = 1): Promise<string> {
+async function lead(projets: Record<string, { de?: number; lots: { title: string; repos?: string[]; note?: string }[] }>, places = 1): Promise<string> {
   const p = tempDir();
   writeFileSync(join(p, 'etat-dark.json'), '[]');
   writeFileSync(join(p, 'cadence.yaml'), ['depth: 2', 'moteur:', '  parDepot: 9', '  machines:', '    - id: dark', `      places: ${places}`,
@@ -47,6 +47,7 @@ async function lead(projets: Record<string, { de?: number; lots: { title: string
     const plan = Plan.load(f);
     for (const l of lots) {
       const id = plan.add(l.title, '2026-12-28', { estimate: 1 });
+      if (l.note) plan.note(id, l.note, '2026-12-28');
       if (l.repos) plan.setRepos(id, l.repos.map((path) => ({ path })));
     }
     plan.save();
@@ -443,7 +444,7 @@ describe('L1303 critère 4 — cadence suivant nomme les lots prêts que le mote
 
   it('chaque raison : refusé deux fois, banc, autre dépôt, exclu par le projet, affinité, intégré ; un lot tirable, en cours ou d\'un dossier sans clé moteur: n\'y est pas', async () => {
     const p = await lead({
-      'g/un': { lots: [{ title: 'Refusé' }, { title: 'Banc : bras Fable' }, { title: 'Ailleurs', repos: ['../x'] }, { title: 'Exclu (non tirable)' }, { title: 'Tirable' }, { title: 'Intégré' }, { title: 'Tourne' }] },
+      'g/un': { lots: [{ title: 'Refusé' }, { title: 'Banc : bras Fable' }, { title: 'Ailleurs', repos: ['../x'] }, { title: 'Exclu', note: 'non tirable (28-12) : lancé par le lead' }, { title: 'Tirable' }, { title: 'Intégré' }, { title: 'Tourne' }] },
       'g/deux': { lots: [{ title: 'Sans machine' }] },
     });
     writeFileSync(join(p, 'cadence.yaml'), readFileSync(join(p, 'cadence.yaml'), 'utf8').replace('  machines:', '  affinite: { g/deux: [mini] }\n  machines:') + "    - id: mini\n      lancer: 'true'\n      etat: 'echo []'\n");

@@ -48,6 +48,13 @@ function declares(raw: Record<string, unknown>, problems: string[]): { local?: t
   if (![undefined, null, true, false].includes(raw.maquette as never)) problems.push(`maquette : true ou false attendu (reçu « ${String(raw.maquette)} »)`);
   return Object.fromEntries(pris.map((k) => [k, true as const]));
 }
+
+/** `drawable: false` d'un lot que le tirage ne prend pas (L1097) ; ni true ni false : un problème dit par raf check, et le lot reste tirable. */
+function readDrawable(raw: unknown, problems: string[]): { drawable?: false } {
+  if (![undefined, null, true, false].includes(raw as never)) problems.push(`drawable : true ou false attendu (reçu « ${String(raw)} »)`);
+  return raw === false ? { drawable: false } : {};
+}
+
 /** `spec:` d'un lot : `true`, `false`, ou `revue` (spec vraie d'un lot dont le sujet est la revue) ; autre chose est un problème. */
 function readSpec(raw: unknown, problems: string[]): { spec?: true; revue?: true } {
   if (raw == null || raw === false) return {};
@@ -101,7 +108,7 @@ export function normalizeLot(raw: Record<string, unknown>, problems: string[] = 
     quickwin: raw.quickwin === true,
     visible: raw.visible === true,
     ...(screen ? { screen } : {}),
-    ...(spec ? { spec } : {}), ...(revue ? { revue } : {}), ...declares(raw, problems),
+    ...(spec ? { spec } : {}), ...(revue ? { revue } : {}), ...declares(raw, problems), ...readDrawable(raw.drawable, problems),
     ...(gate ? { gate } : {}),
     ...(typeof raw.public === 'string' && raw.public.trim() !== '' ? { public: raw.public.trim() } : {}),
     ...(typeof raw.goal === 'string' && raw.goal.trim() !== '' ? { goal: raw.goal.trim() } : {}),
